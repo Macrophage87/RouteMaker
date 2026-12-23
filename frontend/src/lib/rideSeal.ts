@@ -180,6 +180,9 @@ export interface OpenedAlert {
   mine: boolean;
 }
 
+/** Reports of one issue as one alert: the oldest's id, how many, and every report's id. */
+export type MergedAlert = OpenedAlert & { count: number; ids: string[] };
+
 function metres(a: { lon: number; lat: number }, b: { lon: number; lat: number }): number {
   const kx = 111_195 * Math.cos((((a.lat + b.lat) / 2) * Math.PI) / 180);
   return Math.hypot((a.lon - b.lon) * kx, (a.lat - b.lat) * 111_195);
@@ -190,8 +193,8 @@ function metres(a: { lon: number; lat: number }, b: { lon: number; lat: number }
  * oldest first, each joins the first earlier one of its kind (and words, for Other) within MERGE_WITHIN_M of its spot,
  * sent at most MERGE_WITHIN_S after that one's latest report. One's own alerts stay apart, so Clear clears only them.
  */
-export function mergeAlerts(alerts: readonly OpenedAlert[]): (OpenedAlert & { count: number })[] {
-  const groups: (OpenedAlert & { count: number })[] = [];
+export function mergeAlerts(alerts: readonly OpenedAlert[]): MergedAlert[] {
+  const groups: MergedAlert[] = [];
   for (const a of [...alerts].sort((x, y) => y.age_s - x.age_s)) {
     const into = a.mine
       ? undefined
@@ -205,8 +208,9 @@ export function mergeAlerts(alerts: readonly OpenedAlert[]): (OpenedAlert & { co
         );
     if (into) {
       into.count += 1;
+      into.ids.push(a.id);
       into.age_s = Math.min(into.age_s, a.age_s);
-    } else groups.push({ ...a, count: 1 });
+    } else groups.push({ ...a, count: 1, ids: [a.id] });
   }
   return groups;
 }

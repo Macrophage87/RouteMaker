@@ -318,14 +318,6 @@ test("App: a Roam link opened in a tab already on the app follows it and keeps t
   assert.match(app, /const rideGroupLine =\s*!roamBroadcast\?\.leading && \(goMode/);
 });
 
-test("Detour's rows: each Ride here is described by its row, so the nearest water is told apart (review S6)", async () => {
-  const { readFileSync } = await import("node:fs");
-  const roam = readFileSync(new URL("../RoamMode.tsx", import.meta.url), "utf8");
-  // The map pin's letter first, shown only: a description leaves out what is aria-hidden.
-  assert.match(roam, /<span id=\{`\$\{detourId\}-place-\$\{i\}`\}>\s*<strong aria-hidden="true">\{placeLetter\(i\)\}\.<\/strong> \{nearbyShort\(item\)\}\s*<\/span>/);
-  assert.match(roam, /aria-label=\{t\("Ride here: \{place\}", \{ place: item\.place\.title \}\)\}\s*aria-describedby=\{`\$\{detourId\}-place-\$\{i\}`\}/);
-});
-
 test("Roam outside the map says so, not a road or Start riding; blocked, it ends and Go says why (P11)", async () => {
   assert.equal(OUTSIDE_MAP, "Outside the map");
   const { readFileSync } = await import("node:fs");

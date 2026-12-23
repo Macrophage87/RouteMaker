@@ -325,6 +325,73 @@ class TestDerive:
         }
         assert stats["rows with trips"] == 3 and stats["miles by class"]
 
+    def test_the_junctions_carry_their_own_row_s_tier_and_path(self, segment_schemas) -> None:
+        """In order along each row: its ends and every vertex another row shares, none for a
+        plain bend, both for a row of no length."""
+        _, staging = segment_schemas
+        self.insert(
+            staging,
+            [(1, ((0, 0), (0, 0)), 1), (2, ((1, 0), (1, 1)), 4), (3, ((2, 0), (2, 0)), 3),
+             (4, ((1, 0), (3, 0)), 2)],
+        )  # fmt: skip
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {staging}.segment SET geometry = ST_MakeLine(ARRAY["
+                "ST_SetSRID(ST_MakePoint(%s, %s), 4326), ST_SetSRID(ST_MakePoint(%s, %s), 4326), "
+                "ST_SetSRID(ST_MakePoint(%s, %s), 4326), ST_SetSRID(ST_MakePoint(%s, %s), 4326)]) "
+                "WHERE osm_way_id = 1",
+                [LON, LAT, LON + STEP / 2, LAT, LON + STEP, LAT, LON + STEP, LAT - STEP],
+            )
+            cursor.execute(f"UPDATE {staging}.segment SET facility = 'path' WHERE osm_way_id = 4")
+            cursor.execute(
+                bc.pieces_sql(staging),
+                {"west": LON - 1, "south": LAT - 1, "east": LON + 1, "north": LAT + 1},
+            )
+            got = cursor.fetchall()
+            cursor.execute(f"SELECT id, osm_way_id FROM {staging}.segment")
+            way_of = dict(cursor.fetchall())
+        x, y = round(LON * G), round(LAT * G)
+        step = round(STEP * G)
+        assert [
+            (way_of[row], (kx - x) / step, (ky - y) / step, round(at_m), tier, path)
+            for row, kx, ky, at_m, tier, path in got
+        ] == [
+            (1, 0, 0, 0, 1, False),
+            (1, 1, 0, 87, 1, False),
+            (1, 1, -1, 198, 1, False),
+            (2, 1, 0, 0, 4, False),
+            (2, 1, 1, 111, 4, False),
+            (3, 2, 0, 0, 3, False),
+            (3, 2, 0, 0, 3, False),
+            (4, 1, 0, 0, 2, True),
+            (4, 3, 0, 173, 2, True),
+        ]
+
+    def test_two_docks_at_one_corner_and_two_ways_the_same_length(
+        self, segment_schemas, tmp_path
+    ) -> None:
+        """Trips between docks at one junction go nowhere, pairs to them add up, and of two
+        equal ways round the one reached first keeps every trip."""
+        _, staging = segment_schemas
+        self.insert(
+            staging,
+            [(1, ((0, 0), (1, 0)), 2), (2, ((1, 0), (2, 0)), 2),
+             (3, ((0, 0), (1, 0)), 2), (4, ((1, 0), (1, 0)), 2)],
+        )  # fmt: skip
+        corner = [LON, LAT]
+        (tmp_path / bc.FILE_NAME).write_text(
+            json.dumps(
+                {
+                    "stations": [["a", *corner], ["b", *corner], ["c", LON + 2 * STEP, LAT]],
+                    "pairs": [[0, 1, 3000], [0, 2, 900], [2, 1, 1500]],
+                    "days": 30,
+                }
+            )
+        )
+        stats = bc.derive(staging, tmp_path / bc.FILE_NAME)
+        assert self.popular(staging) == {1: (80, 2), 2: (80, 2), 3: (None, 0), 4: (None, 0)}
+        assert (stats["nodes"], stats["pieces"], stats["origins routed"]) == (3, 3, 1)
+
     def test_no_file_changes_nothing(self, segment_schemas, tmp_path) -> None:
         _, staging = segment_schemas
         self.insert(staging, [(1, ((0, 0), (1, 0)), 2)])

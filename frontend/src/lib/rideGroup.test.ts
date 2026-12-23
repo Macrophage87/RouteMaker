@@ -401,6 +401,7 @@ const alert = (over: Partial<RideAlert> = {}): RideAlert => ({
   lat: 38.9,
   age_s: 2,
   count: 1,
+  ids: [over.id ?? "a1"],
   mine: false,
   call_911: false,
   ...over,
@@ -414,7 +415,9 @@ test("an alert says what, where along the route and how long ago, live", () => {
   // New to this rider: announced; one's own, or one already said, is not.
   assert.deepEqual(newAlerts([], [alert(), alert({ id: "a2", mine: true })]).map((a) => a.id), ["a1"]);
   assert.deepEqual(newAlerts([alert()], [alert()]), []);
-  assert.deepEqual(newAlerts([alert()], [alert({ count: 2 })]).map((a) => a.count), [2]);
+  assert.deepEqual(newAlerts([alert()], [alert({ count: 2, ids: ["a1", "a2"] })]).map((a) => a.count), [2]);
+  // The first report of a merged two runs out: the one left, under its own id, was already said.
+  assert.deepEqual(newAlerts([alert({ count: 2, ids: ["a1", "a2"] })], [alert({ id: "a2" })]), []);
 });
 
 test("the API sends the token in a header and positions only in bodies", async () => {

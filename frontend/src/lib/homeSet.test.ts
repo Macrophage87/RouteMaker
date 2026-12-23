@@ -11,6 +11,7 @@ import { routeTitle } from "./offlineRoutes.ts";
 import { trackGpx } from "./gpxVerbatim.ts";
 import { planPointNames } from "./gpx.ts";
 import type { LonLat } from "./geo.ts";
+import { decodePlan, encodePlan } from "./planHash.ts";
 
 const src = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const app = src("../App.tsx");
@@ -159,6 +160,12 @@ test("privacy-2: a route's own name and its GPX file name a point at Home as Sta
   // No Home: names as before.
   assert.equal(nameWithoutHome((p) => labels.get(p.join()), null)(home), "1234 Elm St NW");
   assert.equal(named(undefined), undefined);
+  // From a reloaded plan (a link keeps five decimals) and from across the street, it is still Home; a street away is not.
+  const exact: LonLat = [-77.0364512, 38.8951234];
+  const near = nameWithoutHome(() => "a place", exact);
+  assert.equal(near(decodePlan(encodePlan([exact, station], "default")).points[0]), undefined);
+  assert.equal(near([-77.0364512, 38.8961]), undefined);
+  assert.equal(near([-77.0364512, 38.8971]), "a place");
   // App names saves, shared lines and kept routes through it.
   assert.match(app, /const fileNamed = nameWithoutHome\(\(point\) => namer\.name\(point\)\?\.name, myGo\.home\?\.point \?\? null\);/);
   assert.equal((app.match(/defaultRouteName\(fileNamed\(routedPoints\[0\]\)/g) ?? []).length, 2);

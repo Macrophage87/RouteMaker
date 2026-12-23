@@ -130,6 +130,8 @@ export function offlineLeg(way: OfflineWayBack, planned: RouteResponse): RouteRe
     trail_levels: [],
     dirt_trails: false,
     dirt_closed: false,
+    turns_at_m: null,
+    offline: true,
   };
 }
 

@@ -85,7 +85,7 @@ test("a FIT course decodes back: header, CRCs and Garmin's course message set, i
   assert.equal(fileId.get(1), 255, "manufacturer development: no device named");
   assert.ok(!fileId.has(3), "no serial number");
   assert.equal(fileId.get(4), COURSE_BASE_UNIX_S - FIT_EPOCH_UNIX_S, "time_created is the fixed base, not the clock");
-  assert.equal(messages[1].fields.get(5), "Default 1.9 mi");
+  assert.equal(messages[1].fields.get(5), "Everyday 1.9 mi");
   assert.equal(messages[1].fields.get(4), 2, "sport cycling");
   const lap = messages[2].fields;
   assert.equal(lap.get(9), Math.round(course.totalM * 100), "total distance, cm");
@@ -143,7 +143,7 @@ test("a profile's trimming reaches the FIT file, and names fit its length", () =
 test("FIT carries the OSM credit in the course name where the profile has room (PLAN.md's carve-out)", () => {
   const wide = deviceProfile("wahoo");
   const name = readFit(writeFit(compileCourse(sampleRoute({ distance_m: 3000 }), { ...wide, courseNameChars: 40 }, "fit"))).messages[1].fields.get(5);
-  assert.equal(name, "Default route, 1.9 mi (3.0 km) (c) OSM");
+  assert.equal(name, "Everyday route, 1.9 mi (3.0 km) (c) OSM");
 });
 
 test("the same route gives the same FIT bytes, and a different one different bytes", () => {

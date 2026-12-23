@@ -345,15 +345,15 @@ class TestTheAnswer:
 
     def test_a_stale_feed_is_labelled_and_an_unavailable_one_said(self) -> None:
         plan = wz.PlanZones(
-            status={"md": "stale", "va": "unavailable"}, passable=[ZONES["md-wz-flagger"]]
+            status={"md": "stale", "sha": "unavailable"}, passable=[ZONES["md-wz-flagger"]]
         )
         body = workzones.with_work_zones(self.body(), plan)
         texts = [e["text"] for e in body["description"]]
         cited = [e.get("citation") or "" for e in body["description"]]
         assert any(c.endswith(workzones.STALE_NOTE) for c in cited)
         assert (
-            "Work zones could not be checked for this route: Virginia's feed not available."
-            in texts
+            "Work zones could not be checked for this route: Maryland's Road Closure Reporter"
+            " not available." in texts
         )
         assert body["work_zones"]["stale"] == ["Maryland's feed"]
 
@@ -385,6 +385,22 @@ class TestTheAnswer:
         plan.affecting = {"md-closed"}
         summary = workzones.with_work_zones(self.body(), plan)["work_zones"]
         assert summary["on_route"] == [] and summary["routed_round"] == 1
+
+    def test_a_closure_ridden_in_two_stretches_warns_at_each_and_is_one_closure(self) -> None:
+        line = [(-77.03, 38.90), (-77.03, 38.92)]
+        zone = ZONES["md-wz-flagger"]
+        closed = replace(zone, zone_id="md-long", kind=wz.CLOSED, line=tuple(line))
+        body = self.body()
+        body["geometry"]["coordinates"] = [
+            [-77.05, 38.902], [-77.03, 38.902], [-77.03, 38.906], [-77.05, 38.906],
+            [-77.05, 38.914], [-77.03, 38.914], [-77.03, 38.918], [-77.05, 38.918],
+        ]  # fmt: skip
+        plan = wz.PlanZones(status={"md": "current"}, excluded=[closed])
+        summary = workzones.with_work_zones(body, plan)["work_zones"]
+        first, second = summary["on_route"]
+        assert first["to_m"] < second["from_m"] and summary["routed_round"] == 0
+        (row,) = summary["closures"]
+        assert row["from_m"] == first["from_m"]
 
     def test_no_zone_no_entry(self) -> None:
         body = workzones.with_work_zones(self.body(), wz.PlanZones(status={"md": "current"}))

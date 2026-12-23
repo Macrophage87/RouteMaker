@@ -135,6 +135,31 @@ def test_rollback_rebuild_undoes_an_import(deployment) -> None:
     assert count("live") == 1
 
 
+def test_a_rollback_lists_the_offline_packs_of_the_map_it_puts_back(deployment) -> None:
+    """A phone with no signal must not go on routing on the map just withdrawn."""
+    from core.offline_packs import manifest
+
+    run(NEW, "--overrides-read-at", READ_AT, "--confirm")
+    assert manifest()["build_id"] == NEW
+    call_command("rollback_rebuild", stdout=StringIO())
+    assert manifest()["build_id"] == NEW, "the dry run changes nothing"
+    call_command("rollback_rebuild", "--confirm", stdout=StringIO())
+    assert manifest()["build_id"] == OLD
+
+
+def test_packs_that_fail_leave_the_rollback_standing(deployment, monkeypatch) -> None:
+    run(NEW, "--overrides-read-at", READ_AT, "--confirm")
+
+    def fails(*args, **kwargs):
+        raise RuntimeError("no packs")
+
+    monkeypatch.setattr("pipeline.offline_packs.build_packs", fails)
+    err = StringIO()
+    call_command("rollback_rebuild", "--confirm", stdout=StringIO(), stderr=err)
+    assert serving(deployment) == {OLD}
+    assert "build_offline_packs" in err.getvalue()
+
+
 def test_a_swap_that_fails_is_undone_and_says_so(deployment, monkeypatch) -> None:
     def fails(*args, **kwargs):
         raise RuntimeError("disk full")
@@ -329,6 +354,118 @@ def test_an_override_approved_after_the_copy_refuses_the_swap(deployment) -> Non
 
     run(NEW, "--overrides-read-at", READ_AT, "--accept-later-overrides", "--confirm")
     assert serving(deployment) == {NEW}
+
+
+def audited(action: str, row: int, at: str, detail: str = "") -> None:
+    from datetime import datetime
+
+    from core.audit import record
+    from core.models import AuditLogEntry
+
+    record(None, action, "override", row, AuditLogEntry.Outcome.ALLOWED, detail=detail)
+    AuditLogEntry.objects.filter(pk=AuditLogEntry.objects.latest("id").pk).update(
+        at=datetime.fromisoformat(at)
+    )
+
+
+@pytest.mark.parametrize("action", ["change", "delete"])
+def test_an_override_changed_or_deleted_after_the_copy_refuses_the_swap(deployment, action) -> None:
+    """The box's map still has the row as it was, so the swap would put it back."""
+    from core.models import Override
+
+    before, after = "2026-10-03T12:00:00+00:00", "2026-10-05T12:00:00+00:00"
+    row = approve_override(before)
+    audited(action, approve_override(before), before)  # in the box's copy already
+    if action == "delete":
+        Override.objects.filter(pk=row).delete()
+    audited(action, row, after)
+
+    out = run(NEW, "--overrides-read-at", READ_AT)
+    assert "1 override(s) changed or deleted after 2026-10-04 07:00:00 UTC" in out
+    assert f"ids {row})" in out and "--confirm alone will refuse" in out
+    with pytest.raises(CommandError, match="--accept-later-overrides"):
+        run(NEW, "--overrides-read-at", READ_AT, "--confirm")
+    assert serving(deployment) == {OLD}
+    run(NEW, "--overrides-read-at", READ_AT, "--accept-later-overrides", "--confirm")
+    assert serving(deployment) == {NEW}
+
+
+def test_a_row_added_and_deleted_after_the_copy_holds_nothing(deployment) -> None:
+    from core.models import Override
+
+    row = approve_override("2026-10-05T11:00:00+00:00")
+    audited("add", row, "2026-10-05T11:00:00+00:00")
+    Override.objects.filter(pk=row).delete()
+    audited("delete", row, "2026-10-05T12:00:00+00:00")
+    out = run(NEW, "--overrides-read-at", READ_AT)
+    assert "changed or deleted" not in out and "will refuse" not in out
+
+
+def test_a_later_override_is_named_by_its_kind(deployment) -> None:
+    from core.models import Override
+
+    row = approve_override("2026-10-05T12:00:00+00:00")
+    Override.objects.filter(pk=row).update(kind=Override.Kind.SURFACE)
+    out = run(NEW, "--overrides-read-at", READ_AT)
+    assert "1 surface override(s) approved after" in out
+
+
+@pytest.mark.parametrize("note_only", [True, False])
+def test_a_level_a_file_changed_in_place_after_the_copy_refuses_the_swap(
+    deployment, tmp_path, note_only
+) -> None:
+    """A half step added to a row keeps the row; a new note or walkers alone do not hold the
+    swap."""
+    import json
+    from datetime import datetime
+
+    from core.models import Override, User
+
+    admin = User.objects.create(discord_user_id=881001, is_instance_admin=True)
+    value = {
+        "tier": 2,
+        "adjustment_id": "a-stretch",
+        "category": "other",
+        "visibility": "public",
+        "annotation_status": "approved",
+        "display": "map",
+        "public_note": "Quiet street.",
+    }
+    row = Override.objects.create(
+        kind=Override.Kind.STRESS,
+        osm_way_id=42,
+        value=value,
+        reason="rated",
+        evidence="facts",
+        approved=True,
+        approved_at=datetime.fromisoformat("2026-10-03T12:00:00+00:00"),
+    )
+
+    def load(value: dict) -> None:
+        rows = [{"kind": "stress", "osm_way_id": 42, "value": value, "reason": "r"}]
+        path = tmp_path / "rows.json"
+        path.write_text(json.dumps({"version": 1, "rows": [{**rows[0], "evidence": "e"}]}))
+        actor = str(admin.discord_user_id)
+        call_command(
+            "load_access_overrides", str(path), "--actor", actor, "--confirm", stdout=StringIO()
+        )
+
+    load({**value, "public_note": "Quiet street, 25 mph.", "walkers": "few"})
+    out = run(NEW, "--overrides-read-at", READ_AT)
+    assert "approved after" not in out and "--confirm alone will refuse" not in out
+
+    if note_only:
+        run(NEW, "--overrides-read-at", READ_AT, "--confirm")
+        assert serving(deployment) == {NEW}
+        return
+
+    load({**value, "half": True})
+    row.refresh_from_db()
+    assert row.value["half"] is True
+    with pytest.raises(CommandError) as refused:
+        run(NEW, "--overrides-read-at", READ_AT, "--confirm")
+    assert "--accept-later-overrides" in str(refused.value)
+    assert serving(deployment) == {OLD}
 
 
 def test_where_panel_edits_are_re_applied_a_later_admin_override_still_refuses(

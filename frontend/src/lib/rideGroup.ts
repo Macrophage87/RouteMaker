@@ -24,7 +24,7 @@ import { QUARTER_MILE, formatDistance } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import type { PresetId } from "./presets.ts";
-import { mergeAlerts, newRideSecret, openValue, rideSeal, sealValue, sendable, sendableLine, type OpenedAlert, type RideSeal } from "./rideSeal.ts";
+import { mergeAlerts, newRideSecret, openValue, rideSeal, sealValue, sendable, sendableLine, type MergedAlert, type OpenedAlert, type RideSeal } from "./rideSeal.ts";
 
 export const RIDE_LINK_TYPES: readonly PresetId[] = ["mass-ride", "group-ride"];
 export type RideLinkType = "mass-ride" | "group-ride";
@@ -974,6 +974,8 @@ export interface RideAlert {
   lat: number;
   age_s: number;
   count: number;
+  /** Every report merged into it (lib/rideSeal.ts mergeAlerts). */
+  ids: string[];
   mine: boolean;
   call_911: boolean;
 }
@@ -987,9 +989,10 @@ export function alertText(alert: RideAlert, line: readonly LonLat[], myAlongM: n
   return `${what}${where ? `, ${where}` : ""}, ${ageWords(alert.age_s + sinceS)}.${reported}`;
 }
 
-/** Alerts not seen before: announced at once (assertive; they are essentials, said even at Brief) and vibrated. */
+/** Alerts with a report not seen before (the first of a merged two running out leaves nothing new): announced at once (assertive; they are essentials, said even at Brief) and vibrated. */
 export function newAlerts(previous: readonly RideAlert[], next: readonly RideAlert[]): RideAlert[] {
-  return next.filter((a) => !a.mine && !previous.some((p) => p.id === a.id && p.count === a.count));
+  const seen = new Set(previous.flatMap((p) => p.ids));
+  return next.filter((a) => !a.mine && a.ids.some((id) => !seen.has(id)));
 }
 
 // ---- the API ---------------------------------------------------------------------------------------
@@ -1063,7 +1066,7 @@ async function openRead(seal: RideSeal, body: Record<string, unknown>): Promise<
 }
 
 /** An opened alert as the banner takes it: its label and Call 911 from the ride types' lists, as the server answered them. */
-function asRideAlert(a: OpenedAlert & { count: number }): RideAlert {
+function asRideAlert(a: MergedAlert): RideAlert {
   const kind = Object.values(ALERT_KINDS).flat().find((k) => k.id === a.kind);
   return { ...a, label: kind?.label ?? "", call_911: kind?.call911 === true };
 }
@@ -1200,7 +1203,7 @@ export async function sendAlert(origin: string, ride: string, token: string, typ
   const sealed = await sealValue(seal, "alert", { kind, text: words, lon: spot[0], lat: spot[1] });
   const answer = await post(origin, `/api/rides/${ride}/alerts`, { token, sealed }, send);
   if (answer.ok && typeof answer.body.id === "string") {
-    const alert = asRideAlert({ id: answer.body.id, kind, text: words, lon: spot[0], lat: spot[1], age_s: 0, mine: true, count: 1 });
+    const alert = asRideAlert({ id: answer.body.id, kind, text: words, lon: spot[0], lat: spot[1], age_s: 0, mine: true, count: 1, ids: [answer.body.id] });
     return { ok: true, alert };
   }
   return { ok: false, message: typeof answer.body.error === "string" ? answer.body.error : t("The alert was not sent; try again.") };

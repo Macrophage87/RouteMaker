@@ -74,8 +74,11 @@ export interface PresetOption {
 
 export const PRESETS: readonly PresetOption[] = [
   {
+    // "Everyday", "Calm" and "Cargo" (the owner's pick of 2026-12-23) were Default, Novice and Nervous and Cargo
+    // Bike: the names only, so ids, links and saved rides are as they were, and the search still finds the old names.
     id: "default",
-    label: "Default",
+    label: "Everyday",
+    keywords: "default",
     description: "Everyday riding that prefers paths and quiet streets, even when a busier road would be faster.",
     summary: "Everyday riding on paths and quiet streets.",
   },
@@ -121,7 +124,9 @@ export const PRESETS: readonly PresetOption[] = [
   },
   {
     id: "fast",
-    label: "Fast",
+    // "Fast" until the owner, 2026-12-23: "Maybe call fast more direct", "Or just direct" (More direct is Go's route option).
+    label: "Direct",
+    keywords: "fast",
     // The owner, 2026-11-20: "Make fast faster. Have that as the subtitle, direct as possible."
     description: "The most direct route, whatever the traffic.",
     summary: "As direct as possible.",
@@ -139,7 +144,8 @@ export const PRESETS: readonly PresetOption[] = [
   },
   {
     id: "cargo",
-    label: "Cargo Bike",
+    label: "Cargo",
+    keywords: "cargo bike",
     description:
       "A long, heavy bike, carrying cargo or with passengers (people or pets): gentle grades, no narrow barriers, times at a cargo bike's pace. With electric assist, e-bike rules and a little more speed, but hills still count.",
     summary: "Gentle hills and no narrow barriers.",
@@ -168,8 +174,8 @@ export const PRESETS: readonly PresetOption[] = [
   {
     // v0.7.0, Novice and Nervous (Stephen 2026-10-13), in Riding with kids' place (old links open it: PRESET_ALIASES).
     id: "novice",
-    label: "Novice and Nervous",
-    keywords: "beginner kids children calm",
+    label: "Calm",
+    keywords: "novice and nervous beginner kids children",
     description:
       "For riders new to traffic: every road is treated as one step busier than it is, and heavy-traffic roads are avoided however far round the calm way goes; other busy streets only where the calm way is not too much longer. Where a busy street is the only way, transit or bikeshare is offered too.",
     summary: "Busy streets avoided hard, for new riders.",

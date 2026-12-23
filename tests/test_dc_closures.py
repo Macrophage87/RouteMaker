@@ -74,6 +74,97 @@ class TestPermits:
             dc.parse_permits({"error": {"code": 400}}, NOW)
 
 
+# The TOPS layer's own field names (`TOPS_LAYER?f=json`, read 2026-12-23).
+TOPS_LAYER_FIELDS = (
+    "OBJECTID TrackingNumber Status EventTypeDescription OtherEventType ConstructionPermitNumber "
+    "ContractNumber ConstructionTrackingNumber PermitNumber SourcePermit ApplicationDate IssueDate "
+    "LastApprovalDate ParkingStartTime ParkingEndTime EffectiveDate ExpirationDate "
+    "ReadyForReviewDate AssignedDate LastUpdateDate EWRNumber TotalPermitFee TechnologyFee "
+    "InconvenientFee WorkLocationFullAddress TotalDepositAmount TotalMeterFee OwnerName "
+    "ApplicantCompany PermitteeName CurbLaneLength CurbLaneWidth SidewalkLength SidewalkWidth "
+    "AlleyLength AlleyWidth FrontYardLength FrontYardWidth SCELength SCEWidth BikeLaneLength "
+    "BikeLaneWidth IntersectionLength IntersectionWidth TravelLane1Length TravelLane1Width "
+    "TravelLane2Length TravelLane2Width TravelLane3Length TravelLane3Width TravelLane4Length "
+    "TravelLane4Width LocationID FiscalYear Ward Quadrant ZipCode ANC SMD NeighborhoodClusters "
+    "NeighborhoodNames BID AWI EDZ NIF HistoricDistrict Zoning PUD CFAR PSA PD DaysToAssign "
+    "DaysToApprove DaysToIssue StatusDescription XCoord YCoord OnSegX OnSegY Longitude Latitude "
+    "SHAPE StreetSegID IsRoadClosed IsCoveredWalkway CoveredWalkwayType GlobalID"
+).split()
+
+
+class TestPermitFields:
+    """The worker asks TOPS for `dc.TOPS_FIELDS` only, not `*` (memory audit 2026-12-23, W3)."""
+
+    def whole(self, **over) -> dict:
+        # Every field of the layer has a value of its own, so a field read but not asked for
+        # would change the permit read.
+        attributes = {name: f"{name} {i}" for i, name in enumerate(TOPS_LAYER_FIELDS)}
+        attributes.update(
+            {
+                "Status": "Issued",
+                "IsRoadClosed": "Y",
+                "BikeLaneLength": 40,
+                "EffectiveDate": 1760000000000,
+                "ExpirationDate": 1800000000000,
+                "Longitude": -77.03,
+                "Latitude": 38.9,
+                **over,
+            }
+        )
+        return attributes
+
+    def read(self, features: list[dict], fields: list[str] | None = None) -> list:
+        if fields is not None:
+            features = [
+                {**f, "properties": {k: v for k, v in f["properties"].items() if k in fields}}
+                for f in features
+            ]
+        return dc.parse_permits({"type": "FeatureCollection", "features": features}, NOW)
+
+    def test_every_field_asked_is_one_the_layer_has(self) -> None:
+        asked = dc.TOPS_FIELDS.split(",")
+        assert len(asked) == len(set(asked))
+        assert set(asked) <= set(TOPS_LAYER_FIELDS)
+
+    def test_the_fields_asked_read_the_same_permits_as_every_field(self) -> None:
+        point = {"type": "Point", "coordinates": [-77.0305, 38.8982]}
+        features = [
+            {"type": "Feature", "geometry": point, "properties": self.whole()},
+            # Known by its tracking number, then by its object id alone.
+            {"type": "Feature", "geometry": point, "properties": self.whole(PermitNumber=None)},
+            {
+                "type": "Feature",
+                "geometry": point,
+                "properties": self.whole(PermitNumber=None, TrackingNumber=None),
+            },
+            # No geometry: the point from Longitude and Latitude.
+            {"type": "Feature", "geometry": None, "properties": self.whole()},
+            # Left out: a lane-only permit, and one not in force.
+            {
+                "type": "Feature",
+                "geometry": point,
+                "properties": self.whole(IsRoadClosed="N", BikeLaneLength=0),
+            },
+            {"type": "Feature", "geometry": point, "properties": self.whole(Status="Cancelled")},
+        ]
+        everything = self.read(features)
+        assert len(everything) == 4
+        assert self.read(features, dc.TOPS_FIELDS.split(",")) == everything
+
+    def test_the_saved_page_reads_the_same_with_the_fields_asked(self) -> None:
+        document = json.loads(text("tops-permits.geojson"))
+        # The saved page's spellings, matched case-blind as parse_permits matches them.
+        asked = {f.lower() for f in dc.TOPS_FIELDS.split(",")}
+        layer = {f.lower() for f in TOPS_LAYER_FIELDS}
+        kept = [
+            k
+            for f in document["features"]
+            for k in f["properties"]
+            if k.lower() in asked or k.lower() not in layer
+        ]
+        assert self.read(document["features"], kept) == self.read(document["features"])
+
+
 class TestBlock:
     # A street running east, crossed by two others 100 m apart, with the permit between them.
     WAY = [(-77.0320, 38.9000), (-77.0300, 38.9000), (-77.0280, 38.9000)]
@@ -521,6 +612,22 @@ class TestNps:
         assert dc.notices_along(notices, downtown_east, NOW) == []
         assert all(isinstance(n, dc.Notice) for n in notices)
 
+    @pytest.mark.parametrize(
+        ("place", "near"),
+        [
+            ((-77.0600, 38.9040), True),  # Georgetown
+            ((-77.7300, 39.3240), True),  # Harpers Ferry, across the river
+            ((-78.1780, 39.6980), True),  # Hancock
+            ((-78.7620, 39.6490), True),  # Cumberland
+            ((-77.4105, 39.4143), False),  # Frederick
+            ((-77.7200, 39.6418), False),  # Hagerstown
+        ],
+    )
+    def test_the_canal_parks_notices_are_shown_along_the_whole_towpath(self, place, near) -> None:
+        notice = dc.Notice("nps-1", "nps", "Towpath closed", "", None, "choh")
+        ride = [place, (place[0] + 0.001, place[1])]
+        assert dc.notices_along([notice], ride, NOW) == ([notice] if near else [])
+
     def test_a_district_notice_is_only_on_a_route_that_enters_the_district(self) -> None:
         """Routing hunt 4, C4-3: the District's bounding box takes in Takoma Park, Silver
         Spring and Bethesda, so MPD's and AlertDC's downtown advisories were on rides wholly in
@@ -705,6 +812,54 @@ class TestDailyWindows:
         assert segment.daily is None
         assert wz.active(zone, self.at(14, 12))
         assert segment.end == self.at(16, 5)
+
+
+class TestTimesAsAgenciesWriteThem:
+    def window(self, text: str, posted: date) -> tuple[datetime, datetime | None]:
+        context = dc._Context()
+        dc._window(text, context, posted)
+        return (
+            context.start.astimezone(ZONE).replace(tzinfo=None),
+            context.end and context.end.astimezone(ZONE).replace(tzinfo=None),
+        )
+
+    def test_a_window_across_new_year_posted_after_it_began_last_year(self) -> None:
+        words = "from Monday, December 28 at 6 am through Friday, January 8 at 6 pm"
+        for posted in (date(2026, 12, 20), date(2027, 1, 3)):
+            assert self.window(words, posted) == (
+                datetime(2026, 12, 28, 6),
+                datetime(2027, 1, 8, 18),
+            )
+
+    @pytest.mark.parametrize(
+        ("words", "start", "end"),
+        [
+            ("Friday, November 13 between 4 and 9 p.m.", (16, 0), (21, 0)),
+            ("Friday, November 13 from 6 - 9 pm", (18, 0), (21, 0)),
+            ("Friday, November 13, 6:30–9:15 pm", (18, 30), (21, 15)),
+            ("Friday, November 13 from 9 to 11:30 am", (9, 0), (11, 30)),
+            # Past noon: "11 to 2 pm" begins in the morning, and "9 to 12 pm" too.
+            ("Friday, November 13 from 11 to 2 pm", (11, 0), (14, 0)),
+            ("Friday, November 13 from 9 to 12 pm", (9, 0), (12, 0)),
+            ("Friday, November 13 from 6 am to 9 pm", (6, 0), (21, 0)),
+        ],
+    )
+    def test_one_am_or_pm_for_both_times(self, words, start, end) -> None:
+        got = self.window(words, date(2026, 11, 10))
+        assert got == (datetime(2026, 11, 13, *start), datetime(2026, 11, 13, *end))
+
+    @pytest.mark.parametrize(
+        "words",
+        [
+            "Friday, November 13 at 9 pm",
+            "From November 13 to 9 pm",  # the day of the month, not an hour
+            "Closed from 7th Street to 9 pm on November 13",
+            "Route 5 to 9 pm on November 13",
+        ],
+    )
+    def test_a_number_that_is_no_time_is_not_read_as_one(self, words) -> None:
+        got = self.window(words, date(2026, 11, 10))
+        assert got == (datetime(2026, 11, 13, 21), None)
 
 
 class TestClockChangeNights:

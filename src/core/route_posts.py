@@ -653,14 +653,17 @@ def _date(day) -> str:
 # ---- Who may see what ----
 
 
-def is_admin(request) -> bool:
-    user = getattr(request, "user", None)
+def active_admin(user) -> bool:
     return bool(
         user is not None
         and user.is_authenticated
         and getattr(user, "is_active", False)
         and getattr(user, "is_instance_admin", False)
     )
+
+
+def is_admin(request) -> bool:
+    return active_admin(getattr(request, "user", None))
 
 
 def visible(post, request) -> bool:
@@ -1675,6 +1678,9 @@ def photo_link_upload(request, slug: str, token: str):
     post = _post(slug)
     # A draft only: what an assistant sends is seen by an admin before anyone else.
     if post is None or post.pk != post_pk or post.status != "draft":
+        return HttpResponse(status=404)
+    # The link speaks for the post's author, who must be an active instance admin.
+    if not active_admin(post.author):
         return HttpResponse(status=404)
     photo = post.photos.filter(pk=photo_pk).first()
     if photo is None:

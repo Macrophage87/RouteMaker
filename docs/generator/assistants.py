@@ -90,7 +90,7 @@ ride</strong>, <strong>Loop of N miles</strong>, <strong>Bike plus Metro</strong
 ride</strong>.</p>
 <p><strong>Why it goes this way.</strong> A one-way bike route of up to 25 mi between its points, in straight lines
 (our default), says why it goes the way it does when there is time for the extra plan: how much longer it is than
-Fast's route through the same points, how many fewer busy miles, and up to three busy roads it leaves, such as "leaves
+Direct's route through the same points, how many fewer busy miles, and up to three busy roads it leaves, such as "leaves
 Georgia Avenue (LTS 4) for the Metropolitan Branch Trail". That plans the same points once more on the server.</p>
 
 <p>Things you might ask:</p>
@@ -107,7 +107,7 @@ miles from a Metro station."</li>
 <li>rider weight, riding speed and cargo;</li>
 <li>the bikeshare bike and where to end.</li>
 </ul>
-<p>On the traffic slider, 70 is the app's Default and 80 keeps to low-stress ways unless avoiding them takes much
+<p>On the traffic slider, 70 is the app's Everyday and 80 keeps to low-stress ways unless avoiding them takes much
 longer; above 80 the calm search runs, which is slower on a long ride (our defaults).</p>
 <p>Each answer gives the distance, time, climbing and how much of the route is on each stress level; the roads it
 takes in order, with miles, stress level and designations such as Montgomery County Rustic Roads, scenic byways, the
@@ -180,7 +180,7 @@ only.</td></tr>
 <tr><th scope="row"><code>revise_route</code></th><td>Changes a draft (add, move or remove points; another ride type or setting; roads to avoid, by name, by a stretch of miles or as a line) and plans it again as a new draft. The old one stays. Its answer gives each figure before and after (miles, minutes, climb, miles on stress level 3 and up and on 4 and up, unpaved miles, junctions and junction waits), so the assistant can tell whether a change helped.</td></tr>
 <tr><th scope="row"><code>route_notes</code></th><td>Puts notes on a draft's route: a caution (a dangerous intersection) or a point of interest, each at a spot, a place or a mile along, in a few of your words, with an icon if you like. A note within 200 ft [60 m] of the route (our default) is a cue on the app's cue sheets and phone images, and Ride says it; one up to 0.25 mi [400 m] off is moved onto the route. Notes travel in the link.</td></tr>
 <tr><th scope="row"><code>route_segments</code></th><td>Reads a draft stretch by stretch: miles, road, stress level, bike facility, surface, average and steepest grade, climb, one-way, miles on bridges and minutes, plus every higher- and very-high-stress junction with its reason, steep grades and hazards. A long ride is read a page at a time.</td></tr>
-<tr><th scope="row"><code>ride_conditions</code></th><td>Says whether it is light or dark at the start and the finish of a ride at a given time (by civil dawn and dusk, as the app's Dawn and Dusk), when you arrive, and, within 48 hours, the National Weather Service alerts along the route and where rain is first forecast, through the site's own weather check (points rounded to about 0.7 mi; answers held in memory 2 minutes, never written to disk).</td></tr>
+<tr><th scope="row"><code>ride_conditions</code></th><td>Says whether it is light or dark at the start and the finish of a ride at a given time (by civil dawn and dusk, as the app's Dawn and Dusk), when you arrive, and, within 48 hours, the National Weather Service alerts along the route and where rain, a thunderstorm or a gale is first forecast, through the site's own weather check (points rounded to about 0.7 mi; answers held in memory 2 minutes, never written to disk).</td></tr>
 <tr><th scope="row"><code>my_routes</code></th><td>Through the connector on the web: lists your saved routes with their tags and whether each is fixed (narrowed by a tag or by words in the name or tags, or the archived ones instead), or opens one by name ("my commute") as a draft to read or revise (a fixed route with closures on its line comes
 with the suggestion to plan it again around them); opening one counts as opening it in the app. It never changes My routes. A connection allowed before this tool existed cannot read them until you disconnect and connect again. On your own computer the site refuses it.</td></tr>
 <tr><th scope="row"><code>my_drafts</code></th><td>Lists the routes the assistant planned for you and you have not saved, the newest version of each, newest first: name, miles, ride type, when it was made, days left and link, narrowed by words in the name if you ask, or the archived ones instead. So a recent one-off ("the sandwich shop loop from Tuesday") can be found again. <code>plan_route</code>, <code>plan_metro_loop</code> and <code>revise_route</code> take an optional name for the draft, the name Load route shows. <code>plan_route</code>
@@ -319,7 +319,7 @@ by train. Distances to Metro are in a straight line, from the same station file 
 {fig.MCP_LOOP}
 <ul>
 <li>The loop is centered on DC unless you name another center or a start.</li>
-<li>On Default it plans at traffic slider 80, low stress, unless you ask otherwise; other ride types
+<li>On Everyday it plans at traffic slider 80, low stress, unless you ask otherwise; other ride types
 keep their own starting setting. Mass Ride and the two-point ride types do not plan loops.</li>
 <li>The site plans at most 124 mi [200 km] of straight lines between points (our default), so past about 150 mi
 [241 km] the ring is kept smaller and the loop comes out short. The answer says so.</li>

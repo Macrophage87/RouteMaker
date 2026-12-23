@@ -116,9 +116,14 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
       setSaid(t("That could not be changed; try again shortly."));
     });
   };
+  // The latest route picked: one that answers after another was picked, or after the popup closed, opens nothing.
+  const latestPick = useRef(0);
   // Closed (or gone from the page) with Undo still offered: the delete goes through.
   useEffect(() => {
-    if (!open) flushGone();
+    if (!open) {
+      flushGone();
+      latestPick.current += 1;
+    }
   }, [open]);
   useEffect(() => () => flushGone(), []);
   const [failed, setFailed] = useState(false);
@@ -200,15 +205,11 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
   }, [open, signedIn]);
   // The focus follows the step: into the questions, and back to Open GPX file.
   const asked = gpx !== null;
-  const stepped = useRef(false);
+  const wasAsked = useRef(false);
   useEffect(() => {
-    if (!open) {
-      stepped.current = false;
-      return;
-    }
-    if (asked) gpxFirst.current?.focus();
-    else if (stepped.current) gpxOpener.current?.focus();
-    stepped.current = true;
+    if (open && asked) gpxFirst.current?.focus();
+    else if (open && wasAsked.current) gpxOpener.current?.focus();
+    wasAsked.current = open && asked;
   }, [asked, open]);
   useEffect(() => () => window.clearTimeout(undoTimer.current), []);
   const live = (saved ?? []).filter((r) => !r.archived_at);
@@ -296,6 +297,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
     });
   };
   const pick = (row: LoadRow) => {
+    const mine = ++latestPick.current;
     if (row.kind === "kept") {
       onOpenKept(row.kept);
       return;
@@ -303,6 +305,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
     if (row.kind === "draft") {
       setSaid(`Opening ${row.name}…`);
       void readShared(window.location.origin, row.id).then((route) => {
+        if (mine !== latestPick.current) return;
         if (route && route !== "gone" && route !== "revoked") onOpenDraft(route);
         else if (route === null) setSaid(DRAFT_UNREACHABLE());
         else {
@@ -314,6 +317,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
     }
     setSaid(`Opening ${row.name}…`);
     void readRoute(window.location.origin, row.id).then((route) => {
+      if (mine !== latestPick.current) return;
       if (route) onOpenSaved(route);
       else setSaid(DRAFT_UNREACHABLE());
     });

@@ -78,3 +78,18 @@ test("copyCorridor (the app hidden mid-ride, review RIDE-1): the hand-on sees wh
   await endCorridor();
   assert.equal((await ride).stopped, true);
 });
+
+test("Start ride also asks for the closed sites' squares along the route", async (t) => {
+  // Past the wait after the tests above, whose fetches failed.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 60_000 });
+  const asked: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: unknown) => {
+    asked.push(String(url));
+    throw new TypeError("Failed to fetch");
+  });
+  const ride = keepCorridor(LINE, true);
+  for (let i = 0; i < 50 && asked.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+  await endCorridor();
+  await ride;
+  assert.ok(asked.includes("/assets/cells-test.json"), asked.join());
+});

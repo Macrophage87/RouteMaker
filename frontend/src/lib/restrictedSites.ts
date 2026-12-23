@@ -153,6 +153,9 @@ export function restrictedLightPaint(): Array<{ id: string; paint: Record<string
   return restrictedLayers(false, "").map((layer) => ({ id: layer.id as string, paint: layer.paint as Record<string, unknown> }));
 }
 
+/** No sites: the source's data until the view comes near some (lib/restrictedFeed.ts). */
+const EMPTY_SITES = { type: "FeatureCollection", features: [] as unknown[] };
+
 /** The parts of a MapLibre map the layers use. */
 export interface RestrictedMap {
   getSource(id: string): unknown;
@@ -164,15 +167,16 @@ export interface RestrictedMap {
 }
 
 /**
- * Add the sites, once: the wash, hatch and edge over the base map's land and under its labels and the overlays (as
- * the coverage mask is: before the first label, or the first overlay layer, whichever comes first), the names over
- * the base map's labels and under the overlays (before the first overlay layer). `url` is the data file's.
+ * Add the sites' layers, once, with no sites yet (lib/restrictedFeed.ts gives the source the ones near the view): the
+ * wash, hatch and edge over the base map's land and under its labels and the overlays (as the coverage mask is: before
+ * the first label, or the first overlay layer, whichever comes first), the names over the base map's labels and under
+ * the overlays (before the first overlay layer).
  */
-export function addRestrictedSites(map: RestrictedMap, url: string, dark: boolean, overlayIds: ReadonlySet<string> = new Set()): boolean {
+export function addRestrictedSites(map: RestrictedMap, dark: boolean, overlayIds: ReadonlySet<string> = new Set()): boolean {
   if (map.getSource(RESTRICTED_SOURCE_ID)) return false;
   if (!map.hasImage(RESTRICTED_HATCH_IMAGE)) map.addImage(RESTRICTED_HATCH_IMAGE, hatchImage(RESTRICTED_STYLE.light.ink));
   if (!map.hasImage(RESTRICTED_HATCH_IMAGE_DARK)) map.addImage(RESTRICTED_HATCH_IMAGE_DARK, hatchImage(RESTRICTED_STYLE.dark.ink));
-  map.addSource(RESTRICTED_SOURCE_ID, { type: "geojson", data: url });
+  map.addSource(RESTRICTED_SOURCE_ID, { type: "geojson", data: EMPTY_SITES });
   const layers = map.getStyle().layers;
   // The base map's first label, not the contours' (lib/mapStyle.ts firstBaseLabel), which sit under its roads.
   const label = firstBaseLabel(layers);

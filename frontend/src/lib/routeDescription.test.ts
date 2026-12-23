@@ -93,14 +93,14 @@ test("the toggle's label does not change with its state, and its chevron is a sh
 test("the copied text is a heading line and one numbered line per entry, US units first", () => {
   assert.equal(
     descriptionText(route),
-    "RouteMaker Default route, 2.4 mi (3.8 km).\n" +
+    "RouteMaker Everyday route, 2.4 mi (3.8 km).\n" +
       "1. 0.0 to 1.2 mi (0.0 to 1.9 km): Capital Crescent Trail, traffic-free path.\n" +
       "2. 1.2 to 1.5 mi (1.9 to 2.4 km): Left onto Bethesda Avenue at a signal (Higher stress junction), busy road (LTS 3).\n",
   );
 });
 
 test("the text has just the heading line where there is nothing to list", () => {
-  assert.equal(descriptionText({ preset: "default", distance_m: 1609.344, description: null }), "RouteMaker Default route, 1.0 mi (1.6 km).\n");
+  assert.equal(descriptionText({ preset: "default", distance_m: 1609.344, description: null }), "RouteMaker Everyday route, 1.0 mi (1.6 km).\n");
 });
 
 test("the file name is beside the GPX file's, and says what it is", () => {
@@ -238,7 +238,7 @@ test("the toggle's label names the view where there is a choice, and the count o
 test("copy and download text follow the view shown, and say which it is", () => {
   const overview = descriptionText(withOverview, "overview");
   const full = descriptionText(withOverview, "full");
-  assert.match(overview, /^RouteMaker Default route, 2\.4 mi \(3\.8 km\)\. Overview, short stretches merged\.\n1\. 0\.0 to 1\.2 mi/);
+  assert.match(overview, /^RouteMaker Everyday route, 2\.4 mi \(3\.8 km\)\. Overview, short stretches merged\.\n1\. 0\.0 to 1\.2 mi/);
   assert.equal(overview.split("\n").length, 3);
   assert.match(full, /Full detail\.\n1\. .*\n2\. /);
   assert.equal(full.split("\n").length, 4);
@@ -308,7 +308,7 @@ test("the export puts the description in the route's desc after the ride type, o
   const gpx = writeGpx(out);
   const rte = gpx.slice(gpx.indexOf("<rte>"), gpx.indexOf("</rte>"));
   const desc = /<desc>([\s\S]*?)<\/desc>/.exec(rte)![1];
-  assert.match(desc, /^Ride type: Default\.\n\nRoute description, full detail:\n1\. 0\.0 to 1\.2 mi/);
+  assert.match(desc, /^Ride type: Everyday\.\n\nRoute description, full detail:\n1\. 0\.0 to 1\.2 mi/);
   assert.equal(desc.split("\n").filter((line) => /^\d+\. /.test(line)).length, 2);
   // Not in the track's one-line description.
   assert.doesNotMatch(gpx.slice(gpx.indexOf("<trk>")), /Route description/);

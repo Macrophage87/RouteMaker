@@ -3981,6 +3981,14 @@ class TestEasyMtbTrails:
         assert body["variant"] == "standard"
         assert body["dials"]["easy_mtb"] is False and body["easy_mtb"] is None
 
+    def test_the_answer_says_the_trail_levels_asked(self, client, facility_segments, router):
+        """The GPX file carries them from the answer (lib/gpxText.ts), so it opens as planned."""
+        for asked in ({"mtb_level": 4, "mtb_preferred": 3}, {"mtb_level": 0}, {}):
+            router(standard_router())
+            dials = post(client, {**good_body("mountain-bike"), **asked}).json()["dials"]
+            assert dials["mtb_level"] == asked.get("mtb_level")
+            assert dials["mtb_preferred"] == asked.get("mtb_preferred")
+
     @pytest.mark.parametrize("name", ["default", "trailmaxxing"])
     def test_on_it_rides_the_offroad_graph(self, name, client, facility_segments, router):
         fake = router(standard_router())

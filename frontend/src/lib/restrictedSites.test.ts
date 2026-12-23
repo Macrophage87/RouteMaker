@@ -17,6 +17,11 @@ import {
   restrictedLayers,
   restrictedLightPaint,
 } from "./restrictedSites.ts";
+import { restrictedSitesFeed } from "./restrictedFeed.ts";
+import { cellStore, type Box } from "./cellStore.ts";
+import { buildMapCells } from "./mapCellsPlugin.mjs";
+import { CELL_LAYERS } from "./mapCells.mjs";
+import { readFileSync } from "node:fs";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import { overlayDarkPaint, overlayLightPaint } from "./mapFlavour.ts";
 import { BASEMAP_SOURCE_ID } from "./mapStyle.ts";
@@ -45,17 +50,18 @@ test("closed sites: washes, hatches and edges the sites under the labels, and na
       { id: "places", type: "symbol" },
       { id: "stress-lines", type: "line" },
     ]);
-    assert.equal(addRestrictedSites(map, "/assets/x.json", false, new Set(["stress-lines"])), true);
+    assert.equal(addRestrictedSites(map, false, new Set(["stress-lines"])), true);
     assert.deepEqual(added.map((a) => [a.layer.id, a.before]), [
       [RESTRICTED_TINT_LAYER, "places"],
       ["restricted-sites-hatch", "places"],
       [RESTRICTED_EDGE_LAYER, "places"],
       [RESTRICTED_LABEL_LAYER, "stress-lines"],
     ]);
-    assert.deepEqual(map.getSource(RESTRICTED_SOURCE_ID), { type: "geojson", data: "/assets/x.json" });
+    // No sites yet: restrictedSitesFeed gives it those near the view.
+    assert.deepEqual(map.getSource(RESTRICTED_SOURCE_ID), { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     assert.equal(map.hasImage(RESTRICTED_HATCH_IMAGE), true);
     // Once only.
-    assert.equal(addRestrictedSites(map, "/assets/x.json", false), false);
+    assert.equal(addRestrictedSites(map, false), false);
   });
 
 test("closed sites: with the contours added first, still over the base map's roads, under its first label", () => {
@@ -67,7 +73,7 @@ test("closed sites: with the contours added first, still over the base map's roa
     base("roads", "line"),
     base("places", "symbol"),
   ]);
-  addRestrictedSites(map, "/assets/x.json", false);
+  addRestrictedSites(map, false);
   for (const a of added) if (a.layer.id !== RESTRICTED_LABEL_LAYER) assert.equal(a.before, "places", a.layer.id);
 });
 
@@ -147,4 +153,290 @@ test("closed sites: a gated community is drawn from zoom 14, the other sites fro
     assert.equal(at(14, GATED_KIND), true);
     assert.equal(at(10, "military"), true);
   }
+});
+
+// --- Only the sites near the view (the memory audit of 2026-12-23, finding 1) ---------------------------------------
+
+type Site = { properties?: Record<string, unknown> | null; geometry: { type: string; coordinates: unknown } };
+const siteFile = JSON.parse(readFileSync(new URL("../restricted-data/restricted-sites.json", import.meta.url), "utf8")) as { features: Site[] };
+
+/** A phone's view (412 x 915 CSS pixels) round `[lon, lat]` at `zoom`. */
+function viewAt([lon, lat]: [number, number], zoom: number): Box {
+  const deg = 360 / (512 * 2 ** zoom);
+  const w = (412 / 2) * deg;
+  const h = (915 / 2) * deg * Math.cos((lat * Math.PI) / 180);
+  return [lon - w, lat - h, lon + w, lat + h];
+}
+
+function boxOf(coords: unknown, box = [Infinity, Infinity, -Infinity, -Infinity]): number[] {
+  if (Array.isArray(coords) && typeof coords[0] === "number") {
+    box[0] = Math.min(box[0], coords[0]);
+    box[1] = Math.min(box[1], coords[1] as number);
+    box[2] = Math.max(box[2], coords[0]);
+    box[3] = Math.max(box[3], coords[1] as number);
+  } else if (Array.isArray(coords)) for (const c of coords) boxOf(c, box);
+  return box;
+}
+
+/** What each layer draws in `view` at `zoom` from `sites`, by the layers' own zoom ranges and filters: "layer:feature". */
+function drawnIn(sites: Site[], view: Box, zoom: number): string[] {
+  const out: string[] = [];
+  for (const layer of restrictedLayers(false) as Array<{ id: string; minzoom: number; filter: unknown }>) {
+    if (zoom < layer.minzoom) continue;
+    const { filter } = featureFilter(layer.filter as never, `layers[${layer.id}].filter`);
+    for (const site of sites) {
+      const [w, s, e, n] = boxOf(site.geometry.coordinates);
+      if (w > view[2] || e < view[0] || s > view[3] || n < view[1]) continue;
+      const type = site.geometry.type === "Point" ? 1 : site.geometry.type.endsWith("LineString") ? 2 : 3;
+      const ring = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 0 }];
+      const feature = { type, properties: site.properties ?? {}, geometry: type === 1 ? [[{ x: 0, y: 0 }]] : [ring] };
+      if (filter({ zoom: Math.floor(zoom) } as never, feature as never)) out.push(`${layer.id}:${JSON.stringify(site)}`);
+    }
+  }
+  return out.sort();
+}
+
+test("closed sites: round sites of every kind, at every zoom they show at, the map draws the same from the squares near the view", async () => {
+  // A site of each kind, and a named point, as the centres.
+  const kinds = new Map<string, Site>();
+  for (const f of siteFile.features) {
+    const key = f.geometry.type === "Point" ? (f.properties?.name ? "label" : "gate") : f.geometry.type.endsWith("LineString") ? "way" : String(f.properties?.kind);
+    if (!kinds.has(key)) kinds.set(key, f);
+  }
+  assert.deepEqual([...kinds.keys()].sort(), ["closed", "gate", "gated", "label", "military", "secured", "way"]);
+  let checked = 0;
+  for (const site of kinds.values()) {
+    const [w, s, e, n] = boxOf(site.geometry.coordinates);
+    for (const zoom of [9, 10, 11.5, 12, 13, 13.6, 14, 15, 16.5]) {
+      const view = viewAt([(w + e) / 2, (s + n) / 2], zoom);
+      // As the feed gives them.
+      const m = feedMap();
+      m.move([(w + e) / 2, (s + n) / 2], zoom);
+      restrictedSitesFeed(m.map, store);
+      await settle();
+      // The map draws a little past the view (a tile's buffer, a pan of half a view before the next feed).
+      const seen: Box = [view[0] - (view[2] - view[0]) / 2, view[1] - (view[3] - view[1]) / 2, view[2] + (view[2] - view[0]) / 2, view[3] + (view[3] - view[1]) / 2];
+      const all = drawnIn(siteFile.features, seen, zoom);
+      checked += all.length;
+      assert.deepEqual(drawnIn(m.fed.at(-1)?.features ?? [], seen, zoom), all, `zoom ${zoom}`);
+    }
+  }
+  assert.ok(checked > 50, "some sites were drawn");
+});
+
+/** The squares the build cuts, as the site serves them; `down` names (part of) those that fail, `wait` holds answers back. */
+const cut = buildMapCells(new URL("..", import.meta.url).pathname, CELL_LAYERS.filter((layer) => layer.name.startsWith("closed")));
+function site() {
+  const asked: string[] = [];
+  const state = { down: "", wait: Promise.resolve() };
+  const store = cellStore(`/assets/${cut.manifestFile}`, {
+    fetch: async (url: string) => {
+      asked.push(url.slice("/assets/".length));
+      await state.wait;
+      if (state.down && url.includes(state.down)) throw new TypeError("Failed to fetch");
+      return new Response(cut.files.get(url.slice("/assets/".length)));
+    },
+  });
+  return { asked, state, store };
+}
+const { store } = site();
+
+function feedMap() {
+  const fed: Array<{ features: Site[] }> = [];
+  let zoom = 8;
+  let view: Box = viewAt([-77.02, 38.87], zoom);
+  return {
+    fed,
+    move(to: [number, number], z: number) {
+      zoom = z;
+      view = viewAt(to, z);
+    },
+    map: {
+      getSource: (id: string) => (id === RESTRICTED_SOURCE_ID ? { setData: (d: { features: Site[] }) => void fed.push(d) } : undefined),
+      getZoom: () => zoom,
+      getBounds: () => ({ getWest: () => view[0], getSouth: () => view[1], getEast: () => view[2], getNorth: () => view[3] }),
+    },
+  };
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const gated = (d: { features: Site[] }) => d.features.some((f) => f.properties?.kind === GATED_KIND);
+
+const DC: [number, number] = [-77.02, 38.87];
+const BALTIMORE: [number, number] = [-76.6, 39.29];
+
+test("closed sites: only the squares near the view are fetched, the gated ones only from a zoom before theirs", async () => {
+  const m = feedMap();
+  const { asked, store } = site();
+  const feed = restrictedSitesFeed(m.map, store);
+  feed.update();
+  await settle();
+  assert.equal(asked.length, 0, "nothing fetched while zoomed out");
+  m.move(DC, 12);
+  feed.update();
+  feed.update();
+  await settle();
+  assert.equal(m.fed.length, 1);
+  assert.ok(m.fed[0].features.length > 0 && !gated(m.fed[0]));
+  assert.ok(m.fed[0].features.every((f) => !f.geometry.type.endsWith("LineString")), "the open ways are the API's");
+  assert.ok(asked.length <= 5 && asked.every((name) => !name.includes("gated")), asked.join());
+  m.move([-77.021, 38.871], 12);
+  feed.update();
+  await settle();
+  assert.equal(m.fed.length, 1, "a small pan feeds nothing new");
+  m.move(BALTIMORE, 12);
+  feed.update();
+  await settle();
+  assert.equal(m.fed.length, 2, "far off");
+  m.move(BALTIMORE, GATED_MIN_ZOOM - 1);
+  feed.update();
+  await settle();
+  assert.equal(m.fed.length, 3);
+  assert.ok(gated(m.fed[2]), "the gated areas, a zoom early");
+  m.move(BALTIMORE, 6);
+  feed.update();
+  feed.update();
+  assert.deepEqual([m.fed.length, m.fed[3].features.length], [4, 0], "let go when zoomed out");
+  assert.equal(new Set(asked).size, asked.length, "no square twice");
+});
+
+test("closed sites: what is drawn stays until the new squares are in, and a late answer never replaces a newer one", async () => {
+  const m = feedMap();
+  const { state, store } = site();
+  const feed = restrictedSitesFeed(m.map, store);
+  m.move(DC, 12);
+  feed.update();
+  await settle();
+  let arrive = () => {};
+  state.wait = new Promise((resolve) => (arrive = resolve));
+  m.move(BALTIMORE, 12);
+  feed.update();
+  await settle();
+  assert.equal(m.fed.length, 1, "nothing cleared while they load");
+  m.move(DC, 12);
+  feed.update();
+  await settle();
+  assert.deepEqual(m.fed[1], m.fed[0]);
+  arrive();
+  await settle();
+  assert.equal(m.fed.length, 2, "Baltimore's came after the rider was back in DC");
+});
+
+/** A feed whose answers the test gives, in any order: `answers[n]` is the nth ask's. */
+function heldFeed() {
+  const m = feedMap();
+  const answers: Array<{ box: Box; early: (rows: unknown[]) => void; whole: (rows: unknown[]) => void }> = [];
+  const rows = (_: readonly string[], box: Box, early: (rows: unknown[]) => void) =>
+    new Promise((resolve) => answers.push({ box, early, whole: (got) => resolve({ rows: got, complete: true, count: 1, all: false }) }));
+  const feed = restrictedSitesFeed(m.map, { rows } as never);
+  const go = async (to: [number, number], zoom = 12) => {
+    m.move(to, zoom);
+    feed.update();
+    await settle();
+  };
+  return { ...m, answers, go };
+}
+const siteAt = ([x, y]: [number, number]): Site => ({ geometry: { type: "Polygon", coordinates: [[[x, y], [x, y + 0.001], [x + 0.001, y], [x, y]]] } });
+
+test("closed sites: with one square slow, the sites already in are drawn before it comes", async () => {
+  const { fed, answers, go } = heldFeed();
+  await go(DC);
+  answers[0].early([siteAt(DC)]);
+  assert.deepEqual(fed.map((d) => d.features.length), [1]);
+  answers[0].whole([siteAt(DC), siteAt([DC[0], DC[1] + 0.001])]);
+  await settle();
+  assert.deepEqual(fed.map((d) => d.features.length), [1, 2]);
+});
+
+test("closed sites: while a pan's sites load, an answer from before it that covers the view is drawn, and one that does not is not", async () => {
+  for (const [degrees, drawn] of [[0.05, 1], [0.3, 0]] as const) {
+    const { fed, answers, go } = heldFeed();
+    await go(DC);
+    await go([DC[0] + degrees, DC[1]]);
+    assert.equal(answers.length, 2);
+    answers[0].whole([siteAt(DC)]);
+    await settle();
+    assert.equal(fed.length, drawn, `panned ${degrees} degrees`);
+    answers[1].whole([siteAt(DC)]);
+    await settle();
+    assert.equal(fed.length, drawn + 1);
+  }
+});
+
+test("closed sites: a square that fails leaves the others drawn, and is tried again later, not at every move", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  const m = feedMap();
+  const { asked, state, store } = site();
+  const feed = restrictedSitesFeed(m.map, store);
+  state.down = "gated";
+  m.move(DC, 14);
+  feed.update();
+  await settle();
+  assert.ok(m.fed.length === 1 && m.fed[0].features.length > 0 && !gated(m.fed[0]));
+  const before = asked.length;
+  feed.update();
+  await settle();
+  assert.equal(asked.length, before);
+  state.down = "";
+  t.mock.timers.tick(30_000);
+  feed.update();
+  await settle();
+  assert.ok(gated(m.fed[1]));
+});
+
+test("closed sites: with nothing loaded the map is left as it is, and tried again later", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  const m = feedMap();
+  const { asked, state, store } = site();
+  state.down = "cells-";
+  const feed = restrictedSitesFeed(m.map, store);
+  m.move(DC, 12);
+  feed.update();
+  await settle();
+  feed.update();
+  await settle();
+  assert.deepEqual([asked.length, m.fed.length], [1, 0]);
+  state.down = "";
+  t.mock.timers.tick(30_000);
+  feed.update();
+  await settle();
+  assert.equal(m.fed.length, 1);
+});
+
+test("closed sites: back online, a square that failed is tried again at once, without a move", async () => {
+  const m = feedMap();
+  const { asked, state, store } = site();
+  const events = new EventTarget();
+  m.move(DC, 14);
+  state.down = "gated";
+  restrictedSitesFeed(m.map, store, events);
+  await settle();
+  assert.ok(m.fed.length === 1 && !gated(m.fed[0]));
+  state.down = "";
+  events.dispatchEvent(new Event("online"));
+  await settle();
+  assert.ok(m.fed.length === 2 && gated(m.fed[1]));
+  const before = asked.length;
+  events.dispatchEvent(new Event("online"));
+  await settle();
+  assert.deepEqual([asked.length, m.fed.length], [before, 2], "with nothing missing, nothing is asked for");
+});
+
+test("closed sites: squares that come after the map is gone feed nothing, and nothing more is asked for", async () => {
+  const m = feedMap();
+  const { asked, state, store } = site();
+  const events = new EventTarget();
+  let arrive = () => {};
+  state.wait = new Promise((resolve) => (arrive = resolve));
+  m.move(DC, 12);
+  const feed = restrictedSitesFeed(m.map, store, events);
+  await settle();
+  feed.dispose();
+  arrive();
+  await settle();
+  const before = asked.length;
+  m.move(BALTIMORE, 12);
+  events.dispatchEvent(new Event("online"));
+  feed.update();
+  await settle();
+  assert.deepEqual([asked.length, m.fed.length], [before, 0]);
 });

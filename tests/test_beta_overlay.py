@@ -2918,7 +2918,10 @@ def test_the_runbook_records_the_servers_facts_and_checks_them_read_only() -> No
         assert fact in step1, fact
     assert "https://api.ipify.org" in step1 and "getent ahostsv4 beta.example.org" in step1
     assert '[ -n "$dns" ] && [ -n "$me" ] && [ "$dns" = "$me" ]' in step1  # re-check ops SF-A
-    assert "amazonaws" not in RUNBOOK and "7900" not in RUNBOOK
+    # The agencies' timetables on S3 are the only Amazon hosts it may name.
+    amazon = set(re.findall(r"[\w.-]*amazonaws[\w.-]*", RUNBOOK))
+    assert amazon <= {"mdotmta-gtfs.s3.amazonaws.com", "s3.amazonaws.com"}
+    assert "7900" not in RUNBOOK
     assert "uname -m; docker info -f '{{.Architecture}}'" in step1  # ops SF-G
     assert not re.search(
         r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", RUNBOOK.replace("127.0.0.1", "")
