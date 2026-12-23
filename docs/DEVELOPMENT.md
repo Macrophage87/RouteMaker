@@ -1592,7 +1592,7 @@ never sees the 409. Past 200 km the answer is 400 however it is asked. A
 route whose traces ran out of time comes back with that part of `stress_m` as
 `"unknown"`; treat it like any other unknown stretch.
 
-**The sliders, the ride time and Cargo Bike** (PUBLIC-DIALS, the owner's
+**The sliders, the ride time and Cargo** (PUBLIC-DIALS, the owner's
 requests of 2026-09-27; PLAN.md, "Owner amendments"). All optional and additive; a body without them is planned as
 before, at the preset's own starting positions:
 
@@ -1661,11 +1661,11 @@ curl -s -X POST http://localhost:8000/api/route -H 'Content-Type: application/js
   no days, which name every day (Clark Place NW's `no @ (06:00-10:15,14:45-19:15)`
   is car-free at weekday rush; supported since the round-1 mutation review).
   A condition it cannot read - a month range, `sunset` - closes nothing.
-- `carrying`: `cargo` or `people` ("Cargo with passengers", item 241), Cargo Bike only
+- `carrying`: `cargo` or `people` ("Cargo with passengers", item 241), Cargo only
   (400 elsewhere); it sets the stress slider's start (70, Default's, or 80).
-- `assist`: boolean, Cargo Bike only (400 elsewhere): electric assist. The ride
+- `assist`: boolean, Cargo only (400 elsewhere): electric assist. The ride
   routes on the e-bike graph (e-bike legality) at 18 km/h rather than 14; the
-  hills slider keeps Cargo Bike's start, since a heavy bike's motor rarely
+  hills slider keeps Cargo's start, since a heavy bike's motor rarely
   cancels a climb (the owner, 2026-09-27).
 - Mass Ride refuses `stress > 0` (400): the owner's "Lock at 0".
 - `intersections`, `calm_search` and `detour` (FOLLOWUP-INTERSECTIONS, additive):
@@ -2027,13 +2027,13 @@ model's forces (`routemaker.effort`, Martin et al. 1998: rolling resistance 0.00
   ever raises the floor a little. A heavier rider's own climbing time per foot of rise can
   still fall with the grade; that is time, not price.
 - **Electric assist** (since 2026-11-08, hunt finding E2). On the E-bike ride type and a ride
-  with electric assist (a share e-bike, Cargo Bike's assist toggle; `routing.assist_watts_for`)
+  with electric assist (a share e-bike, Cargo's assist toggle; `routing.assist_watts_for`)
   the climb is timed at the rider's power plus 250 W from the motor (`hill_cost.ASSIST_W`, an
   EU pedelec's continuous rating), never slower than without it and never faster than the flat
   speed. Before, the climb was timed at the rider's power alone against the motor's faster flat
   speed, so 0.6 mi (1 km) at 6% cost the E-bike ride type 0.59 mi (957 m) of flat against a
   plain bike's 0.49 mi (783 m); now it costs 89 ft (27 m). The steepness penalty is still the
-  slider's alone, so Cargo Bike's assisted ride keeps its hill-averse start.
+  slider's alone, so Cargo's assisted ride keeps its hill-averse start.
 
 The penalty is for choosing routes only: no time shown to riders includes it. Descents
 add nothing here; riding the brakes is still priced from the ride type's brake grade
@@ -2626,6 +2626,22 @@ area routes may be planned in, as a GeoJSON polygon feature - the
 out the rest of. `tests/test_coverage_api.py` holds every edge of it to the
 validator.
 
+Its `properties.ride_types` (`core/ride_places.py`; the owner, 2026-12-23) says where the
+bikeshare and transit ride types make sense, for the device to compare with the trip's start: no
+place is sent for it.
+
+```json
+{"bikeshare": [[west, south, east, north]],
+ "transit": {"step": 0.02, "rail": {"1945": [-3853, 12]}, "bus": {}}}
+```
+
+`bikeshare` is the area of the operator routing uses (`micromobility.ROUTING`); a box, since its
+license keeps its dock feed out of what we hand on. `transit` is rows of squares `step` degrees a
+side in reach of a loaded stop (`transit.BIKE_TO_STATION_M`, `RIDE_TO_STOP_M`), as runs: twelve
+squares from x -3853 in row 1945; a point's square is its degrees over `step`, rounded down. With
+28,000 stops it is about 3 KB gzipped, made once per timetable file and worker, reading the
+stops alone. A part left out means unknown, and hides nothing.
+
 ### Place search and place names: `GET /api/geocode`, `GET /api/reverse`
 
 Both are signed out (PLAN.md's owner amendments of 2026-09-27), in
@@ -2934,7 +2950,7 @@ table, within its ranges, for the owner to move:
 | On the free-flowing side, cross traffic controlled (item 169) | `PRIORITY_SIDE_FT` | 25 ft | 0-50 ft |
 | A trail crossing with no signal flag at it or within 30 m up the roads it crosses: a mapped crossing way, or a path, trail, cycletrack or sidewalk meeting the road at a node of its own | `MARKED_CROSSING_FACTOR`, `MARKED_CROSSING_MAX_SEVERITY` | x0.5, and never drawn red, worded "no signal mapped" as at any junction; the planner's avoidance passes (the score's red charge, the top figure, `top_by_leg`, the red pass) read one whose cost is red-level as the red it costs (`refine.avoidance_severity`, the 2026-11-08 hunt, J1) | item 185; from FOLLOWUP-SIGNAL-DERIVE a crossing node or crossing way tagged `crossing=traffic_signals` (or `crossing:signals=yes`) reaches the router's flag, so this is the crossing with no signal mapped on either. Round 1 said the Pennsylvania Ave and Virginia Ave cycletracks had no flag on the road's arms; that was wrong: the round-2 review found one within 30 m at 31 of 48 trail crossings, and those now read as signalized |
 | A divided road's two carriageways, crossed at one junction | `MEDIAN_REFUGE_FACTOR` | counted once, the costlier, x0.75; only two or more crossings, each of a one-way road of its own ways, with a name in common, never a turn or a slip lane with a crossing | items 185 and 196 ("x0.75 (Recommended)"); Mineta and Oregon read a refuge as a level lower (about x0.4 by the base costs), 0.75 keeps an unsignalized divided LTS 4 crossing red |
-| The same on a long bike (Cargo Bike, Tandem: `presets.LONG_BIKE_PRESETS`) where no signal holds the road | `LONG_BIKE_REFUGE_FACTOR`, `refuge_factor` | counted once, the costlier, x1.0: no refuge credit | Stephen, 2026-12-11: "probably don't give it"; a 2.5 m bike does not fit the island |
+| The same on a long bike (Cargo, Tandem: `presets.LONG_BIKE_PRESETS`) where no signal holds the road | `LONG_BIKE_REFUGE_FACTOR`, `refuge_factor` | counted once, the costlier, x1.0: no refuge credit | Stephen, 2026-12-11: "probably don't give it"; a 2.5 m bike does not fit the island |
 | Straight on along the same road (its way, or a name in common) where its tier rises | `Junction.continues` | no "Joining" cost | review r2: S Stonestreet Ave and Nebel St (1,200 ft), West St in Annapolis (3,000 ft) were "Joining" the road the rider was already on |
 | Left onto a busy road (item 166) | `MOVEMENT_FACTOR_ONTO["left"]` | x1.5 of the crossing | Copenhagen 154 ft left against 62 ft right; the review: lefts 2-3 times rights |
 | Right onto a busy road (item 166) | `MOVEMENT_FACTOR_ONTO["right"]` | x0.1 | "close to 0" |
@@ -3251,7 +3267,7 @@ unmeasured. The score charges it for each red (`refine.red_price_s`), and the wo
 counts each red a longer route takes off at that price at least (`refine.red_price_saved_m`:
 the price's riding at the plan's flat speed over `worth_ratio`, less what the junction's own
 cost counted), so one red avoided buys up to that much riding, where its cost alone bought
-twice 2,000 to 4,500 ft. Novice and Nervous keeps its own treatment of LTS 4 and up as Avoid.
+twice 2,000 to 4,500 ft. Low traffic keeps its own treatment of LTS 4 and up as Avoid.
 
 There is no cap on the detour. The search keeps the best-scoring candidate, and
 never one that is busier than the router's own route ("Traffic wins", OWNER-DECISIONS
@@ -5313,7 +5329,7 @@ the same popup, so Go plans with these settings too, from a link or from Plan (`
 
 A third, "Sharp turns" (the owner: "I find sharp turns pretty fun, but I hate standing at lights"),
 sits under the waits slider: 0 to 5 from the ride type's own weight (`dials.ts`
-`SHARP_TURN_WEIGHTS`, `fitSharpTurnWeight`; Road Bike 3x, Tandem and Cargo Bike 2x, others 1x, our defaults,
+`SHARP_TURN_WEIGHTS`, `fitSharpTurnWeight`; Road Bike 3x, Tandem and Cargo 2x, others 1x, our defaults,
 unmeasured), so a rider can lower it below the ride type's own, to 0. It weighs the sharp and
 U-turn extras and the seconds lost braking for turns (docs/stress/routing-costs.md), not waits.
 It travels as `sharpturns=N` (the app keeps it only when it differs from the ride type's own), `sharp_turn_weight`
@@ -5944,7 +5960,7 @@ ride may use them. The switch's hint says this in plain words
 
 E-bike rides (463a). The owner, 2026-10-09: "Most ebikes are allowed on
 multiuse trails." So an e-bike ride with the switch on, the E-bike ride type or
-electric assist on Cargo Bike, plans on the no-trail graph like any other ride,
+electric assist on Cargo, plans on the no-trail graph like any other ride,
 with no lock, at its assist pace. It does not get the e-bike graph's one rule,
 `bicycle=no` on ways tagged `electric_bicycle=no`
 (`pipeline.variants.bars_electric_bicycle`); with the trails gone, that rule
@@ -6385,10 +6401,16 @@ puts it, at most two presses away.
   `GoSheet` (inside the panel, `peek`/`half`/`full` by its handle) holds `PlaceSearch
   variant="go"` (the place is the destination, the start the rider's location, in one edit
   with the loop off: App `goTo`), the Home, Food, Water and Restroom chips (Home needs sign-in
-  and a Home; without one it opens My Go and says why), `RideChips` (Default, Cargo, Bikeshare
-  and More; a My Go ride that is none of them takes Bikeshare's place: `lib/myGo.ts`
-  `goRideChips`) and the Route section's Go variant. The Menu is the Settings sheet with
+  and a Home; without one it opens My Go and says why), `RideTypeButton` ("Ride type: Everyday",
+  opens the ride type popup) and the Route section's Go variant. The Menu is the Settings sheet with
   Plan, Suggest, GPX and an admin's Review on top; a Go sheet's Back reads "Close".
+- **Go's ride type popup** (the owner, 2026-12-23; `RideTypePopup.tsx`, loaded on first use with its
+  pictures and styles, in `app/Sheets.tsx` `RideSheet`): the commute types on one screen, More rides
+  (Favorites, Mine, Fun and training, Groups and work, search) and Settings (the Ride settings
+  screen, with Go starts on). A pick closes it. The type in use, Go's own and starred ones that are
+  not commute types get one extra row. Ride types that make no sense where the trip starts are left
+  out here, in Plan's dialog, in the lists of what Go starts on and in Low traffic's transit offer (`lib/ridePlaces.ts`, from
+  `GET /api/coverage`); the one in use never is.
 - **Go's start** (the owner, 2026-10-11: "in go, make the current location the starting
   location by default"; `lib/appMode.ts` `shouldAskGoStart`, `goStartLine`, `goRouteStart`):
   when Go opens with an empty plan, App asks for the location once (through Use my location's
@@ -6952,9 +6974,9 @@ stress page's cost table.
 |---|---|---|
 | Traffic slider start | 100 (the top) | "LTS 3+ avoided hard": the least stressful route, LTS 4, Avoid and red junctions ranked first, with the LTS 4 hold, as Trailmaxxing |
 | LTS 2 weight | 0.5 of LTS 3 (`KIDS_LTS2_WEIGHT`) | "LTS 2 allowed but costly": twice 240 (A)'s quarter; a metre of LTS 3 still counts two of LTS 2 |
-| Planning speed | 6.2 mph (10 km/h) | a child of about six to ten on their own bike; Hybrid's own is 11.2 mph (18 km/h), Cargo Bike 8.7 mph (14 km/h), Mass Ride 6 mph (9.7 km/h) |
-| Hills slider start | -80 (`use_hills` 0.2) | "gentler hills": more hill-averse than Cargo Bike (-60), short of Mass Ride (-95) |
-| Descent that costs | over 3% | a child brakes with small hands; Cargo Bike's figure |
+| Planning speed | 6.2 mph (10 km/h) | a child of about six to ten on their own bike; Hybrid's own is 11.2 mph (18 km/h), Cargo 8.7 mph (14 km/h), Mass Ride 6 mph (9.7 km/h) |
+| Hills slider start | -80 (`use_hills` 0.2) | "gentler hills": more hill-averse than Cargo (-60), short of Mass Ride (-95) |
+| Descent that costs | over 3% | a child brakes with small hands; Cargo's figure |
 | Living streets | 1.0 (fully preferred) | as Trailmaxxing |
 | Bicycle type, gates, surface | Hybrid; Valhalla's 30 s a gate; surface 0.25 | as Default |
 | Turn penalty | Default's 15 s (`presets.CALM_MANEUVER_PENALTY_S`, every setting since 2026-11-12) | as Default; item 254's higher charge for groups stays Group Ride's 30 s |
@@ -9251,7 +9273,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   busy metres read the timed closures on that graph, `routing.car_free_reading`: hunt 3, T3-4),
   round the closures to bicycles and the roads the rider
   marked closed (`workzones.foot_zones` with `on_foot` off), then with only the marked roads left
-  out where there is no way round. Walks stay on the standard graph. Novice and Nervous's options
+  out where there is no way round. Walks stay on the standard graph. Low traffic's options
   (`novice_legs`) price their legs at Novice's own sliders (the top of the traffic slider, hills
   `NOVICE_HILLS`), whatever the request sends: the page and the MCP tool send the transit ride
   type's starting dials (70 or 80, hills 0), which priced the "Novice" legs with Default's

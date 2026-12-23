@@ -96,7 +96,7 @@ def test_the_ride_types_page_gives_the_codes_slider_start_and_gate_price() -> No
     gravel = presets.stress_start("gravel")
     assert f'<tr><th scope="row">Gravel</th><td>{gravel}</td>' in page
     starts = re.search(r'<desc id="fig-starts-d">(.*?)</desc>', page, re.S).group(1)
-    assert re.search(rf"Default, Gravel,[^.]* {gravel}\.", starts)
+    assert re.search(rf"Everyday, Gravel,[^.]* {gravel}\.", starts)
     gate_min = (presets.CARGO_GATE_COST_S + presets.CARGO_GATE_PENALTY_S) / 60
     assert gate_min == 15
     assert re.search(rf"few gates or barriers \(each counts about {gate_min:.0f} minutes", page)

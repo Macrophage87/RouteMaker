@@ -5692,9 +5692,9 @@ RIDE_OPTIONS = {
         "enum": list(PRESETS),
         "default": "default",
         "description": (
-            "The ride type; pick the one that fits the ask. default: everyday riding."
+            "The ride type; pick the one that fits the ask. default: Everyday, for everyday riding."
             " trailmaxxing: the calmest route, directness second (stress 100, honours"
-            " target_miles). novice: Novice and Nervous, every road read one stress level up."
+            " target_miles). novice: Low traffic, every road read one stress level up."
             " group-ride: a club ride. mass-ride: a large group on the direct roadway (no loops,"
             " stress and hills held low). mountain-goat: seeks climbs. mountain-bike: trails by"
             " IMBA level. gravel: unpaved welcome. fast: as direct as possible. road-bike: a"
@@ -5716,7 +5716,7 @@ RIDE_OPTIONS = {
         "minimum": 0,
         "maximum": 100,
         "description": (
-            "The traffic-stress slider. 70 is Default; 80 keeps to low-stress ways unless"
+            "The traffic-stress slider. 70 is Everyday's; 80 keeps to low-stress ways unless"
             " avoiding them takes much longer (a good 'low stress' setting); above 80 a calm"
             " detour search accepts longer routes to avoid LTS 3, 4 and Avoid roads (slower to"
             " plan on a long ride); 100 is the calmest. Absent: the ride type's own."
@@ -5841,7 +5841,7 @@ RIDE_OPTIONS = {
     },
     "novice_legs": {
         "type": "boolean",
-        "description": "Transit ride types only: plan the bike legs as Novice and Nervous.",
+        "description": "Transit ride types only: plan the bike legs as Low traffic does.",
     },
     "trails_off": {
         "type": "boolean",
@@ -11407,7 +11407,7 @@ PROMPTS = (
         ],
         "text": (
             "Plan a family bike ride from {start}{end_said}{miles_said} with RouteMaker:"
-            " plan_route with ride type novice (Novice and Nervous){loop_said}. Aim for no miles"
+            " plan_route with ride type novice (Low traffic){loop_said}. Aim for no miles"
             " at LTS 3 and up: where busy_stretches is not empty, revise_route to avoid them or"
             " tell me where they are. Say the steep grades too." + SAY_IT_SHORT
         ),

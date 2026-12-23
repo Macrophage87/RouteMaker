@@ -135,7 +135,7 @@ has (bikeshare and bike plus transit included) and every setting (traffic stress
 time, trails, target distance, rider weight, riding speed, cargo load and assist, trail
 levels, Easy MTB trails, the bikeshare bike and ending, departure time).
 
-`easy_mtb` (Default and Trailmaxxing only, off unless asked) is the app's "Easy MTB trails"
+`easy_mtb` (Everyday and Trailmaxxing only, off unless asked) is the app's "Easy MTB trails"
 switch: the route may also ride mountain-bike trails rated 0 or 1 on `mtb:scale` or
 `mtb:scale:imba`, or unrated (mostly grass and dirt), on the off-road graph as Gravel does, and
 is steered off trails rated 2 or harder. The summary's `easy_mtb` says where the route still
@@ -290,7 +290,7 @@ argument is the path to `routemaker_mcp.py`, and the settings above are environm
 - The planner works from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley,
   and in Southwest Florida. One route stays in one area. Points outside the areas the site serves are
   refused.
-- Stress: 70 is the app's Default; 80 keeps to low-stress ways unless avoiding them takes much
+- Stress: 70 is the app's Everyday; 80 keeps to low-stress ways unless avoiding them takes much
   longer, and is what `plan_metro_loop` uses unless asked; above 80 the calm detour search runs,
   which is slower on a long ride.
 - A route planned for the first time in the app may differ a little from the one saved here if

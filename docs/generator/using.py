@@ -183,7 +183,7 @@ Clear says "Route cleared". </li>
 <li><strong>A later, calmer look:</strong> if the calmer-route search runs out of time, or the trip is over
 about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Fast); a calmer route found
 comes with a <strong>Use it</strong> button {c("rm_calmer_later")}.</li>
-<li><strong>Transit offer:</strong> on Novice and Nervous, when the only way through is a busy road,
+<li><strong>Transit offer:</strong> on Low traffic, when the only way through is a busy road,
 <strong>Own bike + transit</strong> and <strong>Bikeshare + transit</strong> appear beside the route,
 each naming the busy stretch it avoids. A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is
 counted with the alerts when Go's sheet is pulled down to the totals; in Plan, tap it for why it stays: no calmer way was found, or a
@@ -371,24 +371,24 @@ closes the screen, and in Go the Ride sheet behind it too, back to the route; Es
 <strong>Riding speed</strong> a slider from the ride type's own speed to 30 mph [48 km/h], starting at 6 mph [10 km/h]
 for the slowest cargo bikes.</li>
 <li><strong>My ride types</strong>: <strong>Save as my own ride type</strong> at the foot of Ride settings, once a
-slider is moved, keeps the ride type and every slider under a name you give; <strong>Create custom</strong> in the ride
-type list opens Ride settings with the name box first, its name selected to type over, and the settings under it;
-its one <strong>Save</strong> keeps it and goes back to the route. Your own are listed after Favorites in the ride type list;
+slider is moved, keeps the ride type and every slider under a name you give; <strong>Create custom</strong> in Plan's
+ride type list, or <strong>Create</strong> in Go's More rides, opens Ride settings with the name box first, its name selected to type over, and the settings under it;
+its one <strong>Save</strong> keeps it and goes back to the route. Your own are listed after Favorites in Plan's ride type list and under Mine in Go's More rides;
 picking one sets its ride type and every slider, and its bin removes it (Undo brings it back). Saving under a name you
 used replaces that one; up to 20 are kept, and a full list says so rather than dropping one. They are kept on this device, and in your account when signed in. <strong>Share ride settings</strong>, at the foot of Advanced, copies
 the settings as a short JSON text to send to someone, and loads one pasted in: only a ride type and its sliders,
 never a place or a route.</li>
-<li><strong>Go starts on</strong>, at the top of the ride type list, picks what Go starts on: Default, a ride
+<li><strong>Go starts on</strong>, at the top of Plan's ride type list and in Go's Ride settings, picks what Go starts on: Everyday, a ride
 type, or one of your own. The ride summary offers <strong>Make Go's default</strong> too, for the ride type you rode,
 where it is not Go's already. It is the same choice as Settings' Primary Go method.</li>
 <li><strong>Waiting at lights and stops</strong>, <strong>Sharp turns</strong> and <strong>Fewer turns</strong>, in the Ride settings, on every
 ride type but those on foot, Run, the transit ride types and the share-bike types. Waiting at lights and stops is a slider shown as a multiple of the expected stop, from the ride type's own
 weight to 5x: each second waiting at a signal, a stop sign or a gap in
 traffic counts that many seconds of riding when routes are compared, so a route with fewer stops can win even if it
-is a little longer. It starts at the ride type's own weight (Road Bike 3x; Group Ride, Cargo Bike, Tandem,
+is a little longer. It starts at the ride type's own weight (Road Bike 3x; Group Ride, Cargo, Tandem,
 Trailmaxxing, Gravel, Mountain Goat and Mountain Bike 2x; others 1x) and goes up to 5x (our default). The wait times shown stay the real ones.
 Sharp turns, from 0 to 5, sets how much a sharp turn or U-turn and the time lost braking for a turn count: it
-starts at 3 on Road Bike, 2 on Tandem and Cargo Bike and 1 on others (our defaults), and at 0 a sharp turn counts as a plain one.
+starts at 3 on Road Bike, 2 on Tandem and Cargo and 1 on others (our defaults), and at 0 a sharp turn counts as a plain one.
 Fewer turns counts each turn as 30 seconds of riding instead of 15 when routes are compared. It is not shown on
 Group Ride, Mass Ride, Road Bike and Tandem, which count 30 already. All three are kept in the plan's link and its GPX
 file, and Go plans with them too. See
@@ -411,12 +411,12 @@ route.</li>
 wherever pavement runs near, <strong>Paved and gravel</strong> (at first) plans as the ride type does, <strong>Easy MTB trails</strong> also
 uses mountain-bike trails rated Green and unrated ones (<a href="/about/trails.html#easy-mtb">Easy MTB trails</a>), and
 <strong>MTB trails up to Level 2, 3 or 4</strong> uses any trail up to that level, planned on Mountain Bike's map. All
-six are on Default, Trailmaxxing, Group Ride, Fast, Cargo Bike, Novice, Tandem and Mountain Bike; Gravel, Mountain
+six are on Everyday, Trailmaxxing, Group Ride, Fast, Cargo, Low traffic, Tandem and Mountain Bike; Gravel, Mountain
 Goat, E-bike and Mass Ride have Paved only and Paved and gravel. On Mountain Bike it is the hardest trail level (MTB trails up to
 Level 2 at first), and Paved and gravel or Paved only rides no mountain-bike trail. Not on Road Bike, always paved; or on foot,
 Run, the share-bike and transit ride types. Kept in the plan's link
 and its GPX file.</li>
-<li><strong>Cargo Bike</strong> asks what you carry: Carrying cargo, or Cargo with passengers.</li>
+<li><strong>Cargo</strong> asks what you carry: Carrying cargo, or Cargo with passengers.</li>
 <li><strong>Rider and bike weight</strong> (Settings, Riding) makes climbs cost what they cost you;
 it is kept private.</li>
 <li><strong>Map for no signal</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
@@ -918,7 +918,7 @@ about 820 ft [250 m]) in a street drawn at zoom 12 or 13 show from zoom 12, whil
 nothing and a dead end such as a cul-de-sac wait for zoom 14. On- and off-ramps wait for zoom 14 everywhere
 unless they have a bike lane or path or are a popular corridor.
 Where lines cross, the calmer way is drawn on top.</li>
-<li><strong>Steep grade marks</strong> (in the Traffic stress section): on Mass Ride, where this section is titled "Riders per minute at 6 to 8 mph (10 to 13 km/h)", and on Novice and Nervous, Cargo Bike, Tandem and E-bike, this section's key also has the route's <strong>steep grade</strong>
+<li><strong>Steep grade marks</strong> (in the Traffic stress section): on Mass Ride, where this section is titled "Riders per minute at 6 to 8 mph (10 to 13 km/h)", and on Low traffic, Cargo, Tandem and E-bike, this section's key also has the route's <strong>steep grade</strong>
 marks: a rounded orange square where the grade is over 5% and a red one over 8%, uphill or downhill (on E-bike,
 downhill only), with a
 ramp that rises left to right for uphill and falls for downhill in the direction you ride. From zoom 13 the
@@ -1193,7 +1193,7 @@ are signed in; changing it reloads the app, as Language does. In a ride's settin
 instead and the ride carries on; the reload waits until you press Done on the ride summary.</li>
 <li><strong>Spanish</strong> covers the whole app. It changes the app's words and the voice (Spanish cues are said
 in US Spanish). The route's own sentences come in Spanish too, in Go and Plan: the <strong>Directions</strong>, hazard
-and work-zone lines, steep grades, climbs, Novice and Nervous walk-your-bike lines and Avoid-rated junction
+and work-zone lines, steep grades, climbs, Low traffic walk-your-bike lines and Avoid-rated junction
 notices. Street, trail and place names and agency notices stay as
 written, and miles stay first. Go, Ride, Roam, Settings, the place search, Plan and the route's summary (the elevation chart and
 its key, stress figures, junction lists and the directions' controls), Suggest, My routes and shared links are in
