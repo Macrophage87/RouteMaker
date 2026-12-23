@@ -2659,7 +2659,10 @@ timetable is about to run out, the day it ends and why no newer one is in: three
 feed cannot be fetched, one week where it can (agencies mostly post the next timetable near the end),
 and for two weeks after. The check reads only the stored schedule's dates: the refresh reads a new
 schedule whole, as the api does, before it is stored, and a run whose result the api could not read
-fails and keeps the one held. On the beta they go to the alerts channel once a week, with no tag. If the
+fails and keeps the one held. So the check is silent about a stored schedule whose stops or patterns
+the api cannot read: one stored before v0.49.0, until the next refresh (three days at most), or one
+that a later release reads more strictly. The api then logs "the stored transit schedule could not be
+read" and uses the file, or Metro alone. On the beta they go to the alerts channel once a week, with no tag. If the
 refresh itself has not succeeded for eight nights (a schedule about ten days old), it is a stale task
 like any other.
 

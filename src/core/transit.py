@@ -1050,8 +1050,8 @@ def _read(path: Path, dates_only: bool = False) -> Schedule:
 
     `dates_only` is `schedule_alert`'s: a stored copy not already held is read for its systems and
     dates alone, and not kept. Its stops and patterns were read whole before it was stored
-    (scripts/merge_transit_schedule.py). An installed file, which nothing has checked, is still read
-    whole."""
+    (scripts/merge_transit_schedule.py), so damage there is not alerted, only logged by the api that
+    meets it. An installed file, which nothing has checked, is still read whole."""
     global _loaded
     why = "none is installed"
     for key in _copies(path):
