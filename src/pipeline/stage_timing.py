@@ -19,7 +19,8 @@ counts the worker and every child it starts; without a cgroup v2 only `getrusage
 recorded. `memory.peak` and `ru_maxrss` only ever rise, so a stage's own high-water mark
 is the sampled `anon_max_bytes` / `current_max_bytes`, and the stage whose end value of
 `cgroup.peak` is the first to reach the run's peak is where the peak was. A step has its
-own sampled `anon_max_bytes`, which names the step inside that stage.
+own `anon_max_bytes`, sampled the same way and read again at its end; a rise between
+samples is missed.
 """
 
 from __future__ import annotations
@@ -137,6 +138,8 @@ class _Sampler:
         try:
             yield highest
         finally:
+            # Read at the end too, so the stage and any outer step count what this one held.
+            self._take()
             # By identity: two nested steps can hold equal numbers.
             self._steps = [open_step for open_step in self._steps if open_step is not highest]
 

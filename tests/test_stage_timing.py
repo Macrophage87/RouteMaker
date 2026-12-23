@@ -92,6 +92,18 @@ def test_a_step_keeps_the_highest_memory_seen_while_it_ran(tmp_path):
     }
 
 
+def test_a_short_steps_memory_counts_for_its_outer_step_and_stage(tmp_path):
+    root = _cgroup(tmp_path, anon=100)
+    recorder = stage_timing.Recorder(cgroup=root, interval=3600)
+    with recorder.active(), recorder.stage("inject_tags"):
+        with recorder.step("outer"):
+            with recorder.step("short"):
+                (root / "memory.stat").write_text("anon 900\nfile 1\n")
+            (root / "memory.stat").write_text("anon 100\nfile 1\n")
+    stage = recorder.run["stages"][0]
+    assert stage["anon_max_bytes"] == stage["steps"]["outer"]["anon_max_bytes"] == 900
+
+
 def test_a_command_that_times_out_is_recorded_as_killed():
     recorder = stage_timing.Recorder(None)
     with recorder.active(), recorder.stage("build_tiles"):

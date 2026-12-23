@@ -3455,9 +3455,10 @@ the kernel takes back under pressure before it kills anything. `cgroup peak` (th
 `memory.peak`) and `maxrss` only ever rise, so they say which stage the attempt's peak was
 first reached in, and `anon max` and `in use max` are that stage's own highest values,
 sampled every 5 seconds (our default, unmeasured). A step's `highest` (`anon_max_bytes` in the
-file) is the same for that step, so it names the step a stage's peak came from. Where the
-container has no cgroup v2
-memory files only `maxrss` is recorded. The timings only watch: nothing a stage computes or
+file) is the same for that step, read once more as it ends, so it names the step a stage's peak
+came from. A rise and fall between two samples is missed, so a step shorter than 5 seconds may
+show only what it held at its end. Where the container has no cgroup v2 memory files only
+`maxrss` is recorded. The timings only watch: nothing a stage computes or
 writes depends on them, and a timings file that cannot be written is logged and ignored.
 ## Variant extract writers
 

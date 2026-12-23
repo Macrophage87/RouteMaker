@@ -706,7 +706,7 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
                     step = _metres(a, b)
                     corner[node_ids[i]].append((node_ids[i + 1], step, osm_id))
                     corner[node_ids[i + 1]].append((node_ids[i], step, osm_id))
-            continue
+    # A second pass over `ways` (so a list, never a generator), for these nodes only.
     wanted = set(corner).union(*(p[0] for p in pieces.values()))
     for osm_id, tags, node_ids, _coords in ways:
         if osm_id in closed or len(node_ids) < 2 or wanted.isdisjoint(node_ids):
