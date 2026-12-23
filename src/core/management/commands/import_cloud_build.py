@@ -25,9 +25,10 @@ dry run as well, and before anything is moved:
   the road panel's edits (from v0.4.0, the stress editor), the ones made after
   it are re-applied, as a rebuild does for edits made while it ran. Before that
   release nothing re-applies them, so an access override approved after it is
-  not in the box's map: the command names them and refuses the swap unless
-  `--accept-later-overrides` says they can wait for the next rebuild. A road reopened by a
-  ruling in Review (`core.stress_review`) is meant for the next rebuild and is only counted.
+  not in the box's map, nor is one changed or deleted since: the command names them and
+  refuses the swap unless `--accept-later-overrides` says they can wait for the next rebuild. A
+  road reopened by a ruling in Review (`core.stress_review`) is meant for the next
+  rebuild and is only counted.
 
 Both runs say how many of the build's segments carry each approved agency's stress rating
 (`agency_rating_counts`), and warn where an agency's is none: v0.8.0 shipped with no agency
@@ -177,6 +178,28 @@ def later_overrides(read_at: datetime, *, panel_reapplied: bool = False) -> list
     return [pk for pk in later if pk not in panel]
 
 
+def withdrawn_overrides(read_at: datetime, later: list[int]) -> list[int]:
+    """Overrides changed or deleted since the box's copy, from the audit log (an edit leaves
+    `approved_at` as it was, and a deletion leaves no row): the build still has them as they
+    were. Not those in `later`, already listed, nor a row added after the copy and deleted
+    again, which the build never had."""
+    from core.models import AuditLogEntry
+
+    since = AuditLogEntry.objects.filter(
+        model="override", at__gt=read_at, outcome=AuditLogEntry.Outcome.ALLOWED
+    )
+    added = set(since.filter(action="add").values_list("object_id", flat=True))
+    touched = since.filter(action__in=("change", "delete")).values_list("object_id", flat=True)
+    return sorted({int(pk) for pk in touched if pk.isdigit() and pk not in added} - set(later))
+
+
+def kinds_of(ids: list[int]) -> str:
+    from core.models import Override
+
+    found = Override.objects.filter(pk__in=ids).values_list("kind", flat=True)
+    return " and ".join(sorted(set(found)))
+
+
 def review_reopenings(read_at: datetime) -> tuple[list[int], list[int]]:
     """Review's reopenings of closed roads (access overrides of source `review`) that this build
     does not reflect: (approved after the box's copy, so not in it yet; undone after the box's
@@ -229,8 +252,8 @@ class Command(BaseCommand):
             "--accept-later-overrides",
             action="store_true",
             help=(
-                "Swap even though access overrides were approved after the box's copy was "
-                "taken and nothing re-applies them; they wait for the next rebuild."
+                "Swap even though overrides were approved, changed or deleted after the box's "
+                "copy was taken and nothing re-applies them; they wait for the next rebuild."
             ),
         )
         parser.add_argument(
@@ -366,10 +389,19 @@ class Command(BaseCommand):
         later = later_overrides(read_at, panel_reapplied=reapplies)
         if later:
             self.stdout.write(
-                f"{len(later)} access override(s) approved after "
+                f"{len(later)} {kinds_of(later)} override(s) approved after "
                 f"{read_at:%Y-%m-%d %H:%M:%S} UTC are not in this build (ids "
                 + ", ".join(map(str, later))
                 + "); they take effect at the next rebuild"
+            )
+
+        withdrawn = withdrawn_overrides(read_at, later)
+        if withdrawn:
+            self.stdout.write(
+                f"{len(withdrawn)} override(s) changed or deleted after "
+                f"{read_at:%Y-%m-%d %H:%M:%S} UTC are in this build as they were (ids "
+                + ", ".join(map(str, withdrawn))
+                + "); the next rebuild takes the change"
             )
 
         reopened, undone = review_reopenings(read_at)
@@ -389,11 +421,11 @@ class Command(BaseCommand):
                 + "); they close again at the next rebuild"
             )
 
-        if later and not options["accept_later_overrides"]:
+        if (later or withdrawn) and not options["accept_later_overrides"]:
             message = (
-                "access overrides approved after the box's copy was taken would not be in the "
-                "new map until the next rebuild. Run a fresh cloud rebuild, or pass "
-                "--accept-later-overrides to swap anyway."
+                "overrides approved, changed or deleted after the box's copy was taken would not "
+                "be in the new map as they are now until the next rebuild. Run a fresh cloud "
+                "rebuild, or pass --accept-later-overrides to swap anyway."
             )
             if options["confirm"]:
                 raise CommandError("nothing was imported: " + message)

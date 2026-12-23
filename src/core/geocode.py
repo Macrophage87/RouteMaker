@@ -36,6 +36,7 @@ import urllib.request
 from django.conf import settings
 
 from routemaker import coverage
+from routemaker.describe import ROUTE_NUMBER
 from routemaker.geo import Point, haversine
 
 # Photon's data is OpenStreetMap's (ODbL); the geocoder itself is Photon. Brief, as
@@ -194,12 +195,6 @@ LOCATE_TIMEOUT_S = 3.0
 # nearest named edge, a named trail is preferred, as the more particular name
 # (the Custis Trail beside Washington Boulevard, 2.6 m apart at one sample).
 TRAIL_PREFERENCE_M = 5
-
-# A route number ("US 29", "VA 237", "I 66") is listed with the street's name
-# on many edges, often first; the name is what a rider calls it.
-_ROUTE_REF = re.compile(
-    r"^(?:US|I|VA|MD|DC|SR|CR|Route|Rte)[ -]?\d+[A-Z]?(?: (?:Alt|Bus|Business|Truck))?$"
-)
 
 # Edge uses that are a crossing of water, not a place on land to be named for.
 FERRY_USES = frozenset({"ferry", "rail_ferry"})
@@ -627,7 +622,11 @@ def edge_name(located: list) -> dict | None:
             if use in FERRY_USES:
                 continue
             names = [n.strip() for n in info.get("names") or [] if isinstance(n, str) and n.strip()]
-            name = next((n for n in names if not _ROUTE_REF.match(n)), names[0]) if names else None
+            # A route number is listed with the street's name on many edges, often first; the
+            # name is what a rider calls it.
+            name = (
+                next((n for n in names if not ROUTE_NUMBER.match(n)), names[0]) if names else None
+            )
             edges.append((float(distance), use in TRAIL_USES, name, info.get("way_id")))
     named = [e for e in edges if e[2]]
     if not named:

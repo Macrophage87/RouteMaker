@@ -576,14 +576,14 @@ def locate_edges_many(
 
 def edge_facts(edges: list[dict], way_id: int) -> dict | None:
     """The name and kind of the way from the router's edges of it, or None."""
-    from .geocode import _ROUTE_REF
+    from routemaker.describe import ROUTE_NUMBER
 
     for edge in edges:
         info = edge.get("edge_info") or {}
         if info.get("way_id") != way_id:
             continue
         names = [n.strip() for n in info.get("names") or [] if isinstance(n, str) and n.strip()]
-        name = next((n for n in names if not _ROUTE_REF.match(n)), names[0]) if names else None
+        name = next((n for n in names if not ROUTE_NUMBER.match(n)), names[0]) if names else None
         classification = (edge.get("edge") or {}).get("classification") or {}
         return {
             "name": name,

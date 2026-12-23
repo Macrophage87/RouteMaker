@@ -831,6 +831,22 @@ class TestStressAdjustments:
         )
         assert Override.objects.get().value == ADJUSTMENT
 
+    def test_a_half_step_or_floor_change_is_said_where_the_tier_is_the_same(
+        self, admin, tmp_path
+    ) -> None:
+        from core.models import AuditLogEntry, Override
+
+        half = {**ADJUSTMENT, "tier": 3, "half": True, "at_least": True}
+        plain = {**ADJUSTMENT, "tier": 3}
+        Override.objects.create(
+            kind="stress", osm_way_id=100, value=half, reason="r", evidence="e", approved=True
+        )
+        path = write_rows(tmp_path, self.rows(plain))
+        assert "level at least 3.5 -> 3" in load(path, "--actor", str(admin.discord_user_id))
+        load(path, "--actor", str(admin.discord_user_id), "--confirm")
+        change = AuditLogEntry.objects.get(action="change")
+        assert "level at least 3.5 -> 3" in change.detail and "unchanged" not in change.detail
+
     def test_a_different_tier_is_still_a_conflict(self, admin, tmp_path) -> None:
         from core.models import Override
 

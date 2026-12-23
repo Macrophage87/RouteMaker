@@ -44,7 +44,6 @@ the off-road graph Gravel and Mountain Goat ride (Variant.OFFROAD).
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -77,7 +76,7 @@ TAG_REASONS = (
 )
 
 CANDIDATE_HIGHWAY = frozenset({"path", "footway", "pedestrian", "bridleway"})
-PRIVATE_ACCESS = frozenset({"private", "permit", "customers", "restricted"})
+PRIVATE_ACCESS = frozenset({"private", "permit", "customers", "restricted", "military"})
 PRIVATE_BICYCLE = frozenset({"private", "permit", "residents"})
 
 NATURAL_SURFACES = frozenset(
@@ -169,8 +168,6 @@ HIKING_ROUTES = frozenset({"hiking", "foot", "walking"})
 KEEPING_NETWORKS = frozenset({"ncn", "icn"})
 DISMOUNT_KEEP_M = 150.0
 
-_WIDTH = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(m|ft|')?\s*$")
-
 
 @dataclass(frozen=True)
 class WayRoutes:
@@ -202,11 +199,7 @@ NO_ROUTES = WayRoutes()
 
 
 def width_m(tags: dict[str, str]) -> float | None:
-    match = _WIDTH.match(tags.get("width") or "")
-    if not match:
-        return None
-    value = float(match.group(1))
-    return value * 0.3048 if match.group(2) in ("ft", "'") else value
+    return osm_tags.parse_width_m(tags.get("width"))
 
 
 def is_hard_surface(tags: dict[str, str]) -> bool:

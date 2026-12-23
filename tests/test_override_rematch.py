@@ -762,6 +762,46 @@ def test_load_approved_attaches_the_fixtures_fingerprints() -> None:
     assert loaded[2].fingerprint is None
 
 
+def test_a_row_set_by_hand_keeps_to_its_way_and_a_files_line_only_finds_a_missing_one() -> None:
+    """A level set in the road panel is for the road as it is now, so an older file's shape of
+    the way neither drops nor spreads it; it still finds the way where the id is gone."""
+    from pipeline.overrides import load_approved
+
+    class Row:
+        kind, osm_way_id, reason, fingerprint = "stress", 1, "", None
+
+        def __init__(self, source):
+            self.source, self.value = source, stress_row(1, tier=2).value
+
+    class Query(list):
+        def filter(self, **kwargs):
+            return self
+
+        order_by = only = lambda self, *args: self
+
+        def iterator(self, chunk_size=None):
+            return iter(self)
+
+    def rows(source):
+        class Model:
+            objects = Query([Row(source)])
+
+        return load_approved(Model, fingerprints={("stress", 1): fingerprint()})
+
+    merged = by_id(way(1, line(0, 0, 300)))
+    split = by_id(way(1, line(0, 0, 45)), way(2, line(0, 45, 45)))
+    gone = by_id(way(11, line(0, 0, 45)), way(12, line(0, 45, 45)))
+    for source in ("panel", "agent", "review", "admin"):
+        for ways in (merged, split):
+            out, report = rematch.resolve(rows(source), ways)
+            assert [r.osm_way_id for r in out] == [1], (source, report.entries)
+            assert [e.outcome for e in report.entries] == [rematch.OUTCOME_DRIFTED]
+        out, _ = rematch.resolve(rows(source), gone)
+        assert sorted(r.osm_way_id for r in out) == [11, 12]
+    assert rematch.resolve(rows("file"), merged)[0] == []
+    assert sorted(r.osm_way_id for r in rematch.resolve(rows("file"), split)[0]) == [1, 2]
+
+
 # --- Through the rebuild stage --------------------------------------------------
 
 

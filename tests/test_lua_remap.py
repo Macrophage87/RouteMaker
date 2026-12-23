@@ -1165,11 +1165,29 @@ def test_the_vehicle_tables_are_upstreams() -> None:
     assert set(upstream) == VEHICLE_VALUES
 
 
+def test_the_cycleway_values_that_open_a_footway_are_upstreams() -> None:
+    from pipeline.offline_network import CYCLEWAY_OPENS
+
+    result = _lua_driver(
+        'package.path = "lua/?.lua;lua/vendor/?.lua;" .. package.path\n'
+        'require("graph_upstream")\n'
+        'for k, v in pairs(cycleway) do if v == "true" then io.write(k, "\\n") end end'
+    )
+    assert result.returncode == 0, result.stderr
+    assert set(result.stdout.split()) == CYCLEWAY_OPENS
+
+
 UPSTREAM_OPEN_CASES = [
     {"bicycle": "no;yes"},
     {"bicycle": "yes;designated"},
     *({"vehicle": value} for value in sorted(VEHICLE_VALUES)),
     *({"access": "no", "vehicle": value} for value in sorted(VEHICLE_VALUES)),
+    {"access": "military"},
+    {"access": "restricted"},
+    {"access": "military", "vehicle": "yes"},
+    {"access": "restricted", "vehicle": "delivery"},
+    {"access": "restricted", "bicycle": "yes"},
+    {"vehicle": "military"},
     {"vehicle": "no;yes"},
     {"vehicle": "yes;designated"},
     {"vehicle": "private;yes"},

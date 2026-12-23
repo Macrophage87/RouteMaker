@@ -6507,7 +6507,9 @@ failure to write one is a warning in the log and never fails the rebuild.
   count it unmatched), plus `drifted` rows whose way is present but no longer
   looks like the one the row was written for. The log line is "override
   re-match: N rows, ...". A row typed into the admin has no fingerprint and can
-  only fail. Since hunt D1 (2026-11-08) a present way is also judged by length
+  only fail. A row set by hand (the road panel, Review, the re-rate agent, the admin) on a
+  way a file also rated applies to that way as it is now, split or merged; the file's
+  fingerprint serves only to find the way where its id is gone. Since hunt D1 (2026-11-08) a present way is also judged by length
   (`rematch.drift`): OSM keeps one id when it splits or merges a way, so a way
   much shorter than the stored line (a split) takes the row onto the new pieces
   along the rest of its line too (`rematched`, or `drifted` on its own piece where
@@ -8205,7 +8207,9 @@ running one and a wedged one. Let it finish, stop it, or clear it with
 schema becomes live again, each variant's `previous` tiles become `current`,
 and the settings rows name the build being served again. It is dry by default —
 run with no arguments it prints the build each variant would go back to and
-changes nothing — and `--confirm` is what performs it.
+changes nothing — and `--confirm` is what performs it. It then builds the offline
+region packs of the map put back, so phones stop fetching the withdrawn map's; if that
+fails it says so, and `build_offline_packs` does it.
 
 ```sh
 docker compose exec -T rebuild ./manage.py rollback_rebuild            # what would happen
@@ -10830,8 +10834,8 @@ The safety dump is the last resort.
 running, for a build id a rebuild would not write, when any graph lacks its `tiles.tar`
 or already serves the build, when `staging.segment` is missing or empty, when
 `--overrides-read-at` is not a UTC time in the past, and outside `rebuild`; `--confirm`
-also refuses while access overrides approved after `--overrides-read-at` are missing from
-the build, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
+also refuses while overrides approved after `--overrides-read-at` are missing from
+the build, or ones changed or deleted since (read from the audit log) are still in it, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
 edits made after that time (from v0.4.0, the stress editor), as a rebuild does for edits
 made while it ran, that check gives way to the re-apply; the scripts pass the dump's
 time.
