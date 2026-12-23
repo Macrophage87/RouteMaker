@@ -34,12 +34,10 @@ already exists (`/data` included: it holds other people's data).
 It does not touch the other sites, `nginx.conf`, the firewall, the system packages' configuration,
 or Docker's daemon settings. If a step seems to need any of those, **stop and ask the owner**.
 
-The memory budget is hard: every container has a cap (`compose.beta.yaml`, 10348 MiB = 10.11 GiB
-resident in all with the four trail routers, the 64M memcached and the 768M worker, 10604 MiB = 10.36 GiB at the startup peak, against about 11.3 GiB available to this stack
-(measured 2026-11-14); the resident ceiling is 10.15 GiB, the owner's choice 2026-12-23 (card "Raise ceiling to 10.15 GiB", from 9.9 GiB), for the
-worker at 768M after the nightly backup was OOM-killed at 512M; 9.9 GiB was the owner's choice 2026-12-13, for the
-smaller worker set: the standard router at 3 workers, 3 cpus and 1280M, Road Bike's router at 2 workers, 2 cpus and 600M, and memcached at
-`-m 48` in 64M (worker counts and caps our default, unmeasured); before that the owner, 2026-11-14, "Raise memory caps", after the standard router and the api were OOM-killed at 640M and 1450M), so a spike restarts a
+The memory budget is hard: every container has a cap (`compose.beta.yaml`): 10348 MiB = 10.11 GiB
+resident, 10604 MiB = 10.36 GiB at the startup peak, of about 11.3 GiB available to this stack (measured
+2026-11-14). The ceiling is 10.15 GiB (the owner, 2026-12-23, for the 768M worker); the history is in
+`compose.beta.yaml`. A spike restarts a
 RouteMaker container rather than starving another site. Every RouteMaker container also has
 `cpu_shares: 512` and `oom_score_adj: 500`: under CPU contention the other sites win, and a
 host-wide out-of-memory kill picks a RouteMaker process first.
@@ -605,7 +603,7 @@ each cached tile is keyed on the oid of the live segment table, and the restore 
 table afresh, so home's rows could never match. Until this runs, every map view draws its tiles
 live through the api's one draw slot, and a street-level screen takes 20-30 s. It runs inside the
 worker's cgroup (one draw at a time, `STRESS_PREDRAW_WORKERS=1`), not as a second api.
-`scripts/beta/predraw.sh` runs it with the worker's memory cap raised to 768M (our default,
+`scripts/beta/predraw.sh` runs it with the worker's memory cap raised to 1024M, 256M over its own 768M (our default,
 unmeasured; `RM_PREDRAW_WORKER_MEM`) and puts the cap back after: the first pre-draw after the
 four-area map was OOM-killed at 512M (exit 137, 2026-12-19), and a rerun at 768M peaked at 273 MiB.
 `import-result.sh --beta --swap` and the agent's pre-draw run it too. It runs

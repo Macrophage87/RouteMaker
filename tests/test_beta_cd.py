@@ -1530,21 +1530,21 @@ def _predraw(tmp_path: Path, **env: str) -> tuple[subprocess.CompletedProcess, l
 def test_predraw_raises_the_workers_cap_for_its_run_and_puts_it_back(tmp_path: Path) -> None:
     done, calls = _predraw(tmp_path, STUB_PREDRAW_RC="3")
     assert done.returncode == 3, done.stdout + done.stderr
-    raised = "docker update --memory 805306368 --memory-swap 805306368 w1"
+    raised = "docker update --memory 1073741824 --memory-swap 1073741824 w1"
     back = "docker update --memory 536870912 --memory-swap 536870912 w1"
     exec_ = "compose exec -T worker ./manage.py predraw_stress_tiles"
     assert calls.index(raised) < calls.index(exec_) < calls.index(back), calls
     assert calls.count(back) == 1
-    assert "768M for the pre-draw (was 512M)" in done.stdout and "back to 512M" in done.stdout
+    assert "1.0G for the pre-draw (was 512M)" in done.stdout and "back to 512M" in done.stdout
 
 
 def test_predraw_takes_its_cap_from_the_environment(tmp_path: Path) -> None:
-    done, calls = _predraw(tmp_path, RM_PREDRAW_WORKER_MEM="1G")
+    done, calls = _predraw(tmp_path, RM_PREDRAW_WORKER_MEM="1536M")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "docker update --memory 1073741824 --memory-swap 1073741824 w1" in calls
+    assert "docker update --memory 1610612736 --memory-swap 1610612736 w1" in calls
 
 
-@pytest.mark.parametrize("mem", ["805306368", "1073741824", "0"])
+@pytest.mark.parametrize("mem", ["1073741824", "1610612736", "0"])
 def test_predraw_never_lowers_a_cap(tmp_path: Path, mem: str) -> None:
     done, calls = _predraw(tmp_path, STUB_MEM=mem, STUB_SWAP=mem)
     assert done.returncode == 0, done.stdout + done.stderr
@@ -1556,7 +1556,7 @@ def test_predraw_leaves_a_recreated_worker_alone(tmp_path: Path) -> None:
     done, calls = _predraw(tmp_path, STUB_RECREATE="1")
     assert done.returncode == 0, done.stdout + done.stderr
     assert [c for c in calls if c.startswith("docker update")] == [
-        "docker update --memory 805306368 --memory-swap 805306368 w1"
+        "docker update --memory 1073741824 --memory-swap 1073741824 w1"
     ]
     assert "recreated meanwhile" in done.stdout
 
