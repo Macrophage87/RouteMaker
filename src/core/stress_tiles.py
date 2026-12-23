@@ -876,7 +876,8 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
             kept = " OR ".join([f"({level.predicate(has_facility)})", *extra])
             expression = carried.pop("car_free")
             carried["car_free"] = f"CASE WHEN {kept} THEN {expression} END"
-            carried["car_free_only"] = f"CASE WHEN NOT ({kept}) THEN {expression} END"
+            # IS NOT TRUE: a term is null where the road has no such figure (`calm_run_m`).
+            carried["car_free_only"] = f"CASE WHEN ({kept}) IS NOT TRUE THEN {expression} END"
     else:
         where = level.where or "true"
     # Only a road is drawn: a public road a bicycle may not use is left to the
