@@ -345,8 +345,11 @@ def to_street_fronts(
         alleys = alley_ways(ways) if alley_asked else frozenset()
     except routing.PlanCancelled:
         raise
-    except Exception:  # noqa: BLE001 - the route is planned to the points as asked
+    except Exception as error:  # noqa: BLE001 - the route is planned to the points as asked
         logger.warning("the street fronts of the stops could not be read", exc_info=True)
+        # A refusal is the router's answer for these points, and would come again.
+        if not isinstance(error, routing.RouterRefused):
+            routing._skipped_for_time()
         return points, []
     # Every path way within reach, not the nearest alone: a bike way the point may go to is told
     # from a last-resort sidewalk by the same one read.
@@ -361,6 +364,7 @@ def to_street_fronts(
         raise
     except Exception:  # noqa: BLE001 - the alley moves stand; no sidewalk point moves
         logger.warning("the last-resort sidewalks by the stops could not be read", exc_info=True)
+        routing._skipped_for_time()
         last_resort, busy = frozenset(), frozenset()
     out = [list(p) for p in points]
     moved = []
