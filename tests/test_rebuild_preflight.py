@@ -1,0 +1,162 @@
+"""`manage.py rebuild_preflight` (`pipeline.preflight`): every input a later stage reads,
+checked in the first minute, one numbered line each (build hardening, 2026-12-23)."""
+
+from __future__ import annotations
+
+import gzip
+import io
+import json
+import zipfile
+from pathlib import Path
+
+import pytest
+from django.core.management import call_command
+from rebuild_fixtures import write_reference_data
+from shapely.geometry import box
+
+from pipeline import preflight
+
+
+def _urban(path: Path, *boxes) -> Path:
+    path.write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {"type": "Feature", "properties": {}, "geometry": box(*b).__geo_interface__}
+                    for b in boxes
+                ],
+            }
+        )
+    )
+    return path
+
+
+def test_each_check_is_one_numbered_line_and_the_summary_comes_last() -> None:
+    def refused():
+        raise preflight.Refused("the file\nis gone")
+
+    def broken():
+        raise KeyError("x")
+
+    lines: list[str] = []
+    failed = preflight.run(
+        [("one", lambda: None), ("two", refused), ("three", broken)], out=lines.append
+    )
+    assert failed == 2
+    assert lines == [
+        "Test 1 of 3: one ... PASS",
+        "Test 2 of 3: two ... FAIL: the file is gone",
+        "Test 3 of 3: three ... FAIL: KeyError: 'x'",
+        "REBUILD PREFLIGHT: 2 OF 3 FAILED",
+    ]
+    lines.clear()
+    assert preflight.run([("one", lambda: None)], out=lines.append) == 0
+    assert lines[-1] == "REBUILD PREFLIGHT: ALL 1 PASSED"
+
+
+def test_an_area_the_urban_areas_were_never_installed_for_is_named(tmp_path) -> None:
+    """Launch risk A2: urban areas installed before maryland-delaware fail the build ~1 h in."""
+    path = _urban(tmp_path / "urban-areas.geojson", (-77.1, 38.8, -76.9, 39.0))
+    areas = [
+        ("dc-baltimore", box(-78.05, 38.2, -76.02, 39.72)),
+        ("maryland-delaware", box(-75.8, 38.4, -75.0, 39.8)),
+    ]
+    assert preflight.uncovered_areas(path, areas) == ["maryland-delaware"]
+
+
+def test_check_urban_fails_with_the_fix(tmp_path, settings) -> None:
+    settings.REBUILD_REFERENCE_DIR = tmp_path
+    _urban(tmp_path / "urban-areas.geojson", (0, 0, 1, 1))
+    with pytest.raises(preflight.Refused, match="no urban area in dc-baltimore; reinstall"):
+        preflight.check_urban()
+
+
+def _census(directory: Path, states=("DC",)) -> Path:
+    from pipeline.chunks import STATE_FIPS
+    from routemaker import setting
+
+    directory.mkdir(parents=True, exist_ok=True)
+    for state in states:
+        with zipfile.ZipFile(directory / setting.blocks_file_name(STATE_FIPS[state]), "w") as z:
+            z.writestr("blocks.dbf", b"")
+        with gzip.open(directory / setting.wac_file_name(state), "wt") as out:
+            out.write("w_geocode,C000\n")
+    return directory
+
+
+def test_census_files_are_checked_for_what_the_count_reads(tmp_path) -> None:
+    from pipeline.chunks import STATE_FIPS
+    from routemaker import setting
+
+    directory = _census(tmp_path / "census")
+    assert preflight.census_problems(directory, ("DC",)) == []
+    assert "missing from" in preflight.census_problems(directory, ("DC", "MD"))[0]
+    with zipfile.ZipFile(directory / setting.blocks_file_name(STATE_FIPS["DC"]), "w") as z:
+        z.writestr("a.dbf", b"")
+        z.writestr("b.dbf", b"")
+    with gzip.open(directory / setting.wac_file_name("DC"), "wt") as out:
+        out.write("geocode,jobs\n")
+    problems = preflight.census_problems(directory, ("DC",))
+    assert any("holds 2 .dbf files, not one" in p for p in problems)
+    assert any("has no w_geocode, C000 column" in p for p in problems)
+
+
+def test_a_missing_binary_is_named() -> None:
+    with pytest.raises(preflight.Refused, match="not on PATH: osmium"):
+        preflight.check_binaries(lambda name: None if name == "osmium" else f"/bin/{name}")
+
+
+def test_a_sentinel_street_the_roadway_block_lacks_is_caught_before_the_build(
+    tmp_path, settings
+) -> None:
+    from types import SimpleNamespace
+
+    from pipeline.run import sentinel_street_problems
+
+    class Reference:
+        road_blocks = (
+            SimpleNamespace(feature_id="1", facts=SimpleNamespace(name="CONNECTICUT AVE NW")),
+        )
+
+    settings.REBUILD_SENTINEL_LTS4_STREET = "NOT A STREET NW"
+    assert sentinel_street_problems(Reference()) == [
+        "the installed Roadway Block has no block named NOT A STREET NW, so its sentinel "
+        "cannot be checked"
+    ]
+    settings.REBUILD_SENTINEL_LTS4_STREET = ""
+    assert sentinel_street_problems(Reference()) == []
+    settings.REBUILD_SENTINEL_LTS4_STREET = "Connecticut Ave NW"
+    assert sentinel_street_problems(Reference()) == []
+
+
+@pytest.mark.django_db
+def test_the_command_passes_on_a_good_install_and_fails_on_a_broken_one(
+    tmp_path, settings, monkeypatch
+) -> None:
+    reference = write_reference_data(tmp_path)
+    _urban(reference / "urban-areas.geojson", settings.COVERAGE_BBOX)
+    settings.REBUILD_REFERENCE_DIR = reference
+    settings.REBUILD_CROSSINGS_FIXTURE = reference / "crossings.json"
+    settings.REBUILD_ALLOW_NO_AGENCY_LTS = True
+    settings.REBUILD_ALLOW_NO_NCR = True
+    settings.REBUILD_VOLUME_MIN_ROWS = 0
+    settings.REBUILD_CENSUS_DIR = None
+    monkeypatch.setattr(preflight, "check_binaries", lambda: None)
+
+    out = io.StringIO()
+    call_command("rebuild_preflight", stdout=out)
+    lines = out.getvalue().splitlines()
+    assert all(line.endswith("... PASS") for line in lines[:-1]), lines
+    assert lines[-1] == f"REBUILD PREFLIGHT: ALL {len(lines) - 1} PASSED"
+
+    (reference / "volume.json").unlink()
+    out = io.StringIO()
+    with pytest.raises(SystemExit) as exited:
+        call_command("rebuild_preflight", "--census-dir", str(tmp_path / "none"), stdout=out)
+    assert exited.value.code == 1
+    text = out.getvalue()
+    assert "reference data in" in text and "volume.json is absent" in text
+    assert "Census files in" in text and "missing from" in text
+    assert text.splitlines()[-1].startswith("REBUILD PREFLIGHT: ")
+    assert "FAILED" in text.splitlines()[-1]
