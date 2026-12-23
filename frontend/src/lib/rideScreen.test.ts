@@ -181,7 +181,7 @@ test("the rail starts below the ride group's bar where the bar is over it, so Se
   assert.equal(barOverlap(rail, { top: 0, bottom: 0, left: 0, right: 0 }), 0);
   // The rail's room shrinks by the overlap, so a full column turns to pills rather than reaching under the bar.
   const src = readFileSync(new URL("./railFit.ts", import.meta.url), "utf8");
-  assert.match(src, /const available = element\.clientHeight - clear;\s*const buttons = items\.length \+ movedNow\.current;\s*const fitNow = railFit\(available, buttons, large, iconsOnly\);/);
+  assert.match(src, /const available = element\.clientHeight - clear;\s*\/\/[^\n]*\n\s*const buttons = items\.length \+ Math\.min\(movedShown\.current, movable\);\s*const fitNow = railFit\(available, buttons, large, iconsOnly\);/);
   // A card that grows (Large text) moves the bars by a property on the page: measured again (v0.22.0).
   assert.match(src, /cardMoved\?\.observe\(app!, \{ attributes: true, attributeFilter: \["style"\] \}\);/);
   // Every group bar counts, and one that comes after the rail is measured too.
