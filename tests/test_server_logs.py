@@ -41,6 +41,9 @@ LOGGED = {
     f"/s/{SHARE}": "/s/:id",
     f"/s/{SHARE}/preview.png": "/s/:id/preview.png",
     "/mcp/gpx/tok_abc.def-123": "/mcp/gpx/:token",
+    "/routes/mall-loop/photos/send/tok_abc:def-123": "/routes/:slug/photos/send/:token",
+    "/network/gaps/figures/send/tok_abc:def-123": "/network/:slug/figures/send/:token",
+    "/network/gaps/files/send/tok_abc:def-123": "/network/:slug/files/send/:token",
     "/tiles/stress/16/18750/25074.pbf": "/tiles/stress/:zxy",
     "/tiles/mass/15/9375/12537.pbf": "/tiles/mass/:zxy",
     # Paths with nothing of the kind are logged as they are.
@@ -48,6 +51,7 @@ LOGGED = {
     "/api/shared-routes": "/api/shared-routes",
     "/api/me/shared-routes": "/api/me/shared-routes",
     "/api/reverse": "/api/reverse",
+    "/routes/mall-loop/photos/a1.jpg": "/routes/mall-loop/photos/a1.jpg",
     "/mcp": "/mcp",
     "/healthz": "/healthz",
 }

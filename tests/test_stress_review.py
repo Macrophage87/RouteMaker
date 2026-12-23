@@ -491,6 +491,13 @@ class TestMapView:
         alone = stress_review.map_view(["rebuild"], around(DROP), 5)
         assert drawn(alone) == {DROP} and alone["badges"]["features"] == []
 
+    def test_far_out_the_nightly_checks_roads_are_counted_too(self, tables) -> None:
+        live, staging = tables
+        stress_review.compute_rebuild(BUILD, live, staging)
+        ReviewItem.objects.update(queue="facts_changed", build_id="live-check")
+        far = stress_review.map_view(["facts_changed"], EVERYWHERE, 5)
+        assert [b["properties"]["count"] for b in far["badges"]["features"]] == [3]
+
     def test_a_badge_beside_a_road_alone_in_its_cell(self, tables) -> None:
         # Cells are CELL_PX screen pixels square in Web Mercator: a zoom where CLOSED and RISE
         # share a cell and DROP is alone in its own.

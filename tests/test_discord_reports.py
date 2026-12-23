@@ -5,7 +5,9 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
+from urllib.parse import parse_qsl
 
 import pytest
 
@@ -79,13 +81,14 @@ class FakeDiscord:
                 ]
             }
         if path.startswith(f"/channels/{BUGS}/threads/archived/public"):
-            query = dict(part.split("=", 1) for part in path.split("?", 1)[1].split("&"))
+            query = dict(parse_qsl(path.split("?", 1)[1]))  # as a server reads it
             older = sorted(
                 (t for t in self.threads.values() if t["thread_metadata"]["archived"]),
                 key=lambda t: t["thread_metadata"]["archive_timestamp"],
                 reverse=True,  # newest archived first, as Discord does
             )
             if "before" in query:
+                datetime.fromisoformat(query["before"])  # Discord takes only a valid time
                 older = [
                     t for t in older if t["thread_metadata"]["archive_timestamp"] < query["before"]
                 ]

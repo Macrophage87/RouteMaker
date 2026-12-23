@@ -80,8 +80,8 @@ server {
 # BEGIN stage:full
 # The path only, never the query string ($uri, not $request or $request_uri), no Referer, and
 # no client address or tester name ($remote_addr, $remote_user): none of them is needed here.
-# And not all of the path: a live ride's or a shared route's link id, an assistant's GPX token
-# and a map tile's z/x/y (which follows the rider's map to a few blocks) are logged as their
+# And not all of the path: a live ride's or a shared route's link id, an assistant's GPX and
+# upload tokens and a map tile's z/x/y (which follows the rider's map to a few blocks) are logged as their
 # route's shape, as the api's own access log does (src/config/access_log.py; the first regex
 # that matches wins, and tests/test_server_logs.py holds the two lists equal).
 map $uri $rmbeta_logpath {
@@ -91,6 +91,7 @@ map $uri $rmbeta_logpath {
     "~^/api/(?<rmbeta_lp_me>me/)?shared-routes/[^/]+(?<rmbeta_lp_rest>.*)$" /api/${rmbeta_lp_me}shared-routes/:id$rmbeta_lp_rest;
     "~^/s/[^/]+(?<rmbeta_lp_rest>.*)$" /s/:id$rmbeta_lp_rest;
     "~^/mcp/gpx/.*$" /mcp/gpx/:token;
+    "~^/(?<rmbeta_lp_blog>routes|network)/[^/]+/(?<rmbeta_lp_what>photos|figures|files)/send/.*$" /$rmbeta_lp_blog/:slug/$rmbeta_lp_what/send/:token;
     "~^/tiles/(?<rmbeta_lp_kind>[^/]+)/.*$" /tiles/$rmbeta_lp_kind/:zxy;
 }
 log_format rmbeta_noquery '[$time_local] "$request_method $rmbeta_logpath $server_protocol" $status $body_bytes_sent $request_time';

@@ -36,8 +36,9 @@ read by hand.
   `manage.py rerate_drafts --export` takes them to home.
 - **Cost.** At most `ROADS_PER_NIGHT` roads a night and `MONTH_CAP_USD` a calendar month, both
   our defaults (unmeasured); the spend is counted from each answer's own usage (`PRICES`) and
-  said in the run line. A road whose asks fail is tried again the next night, at most
-  `ASK_TRIES` times.
+  said in the run line. A road whose asks fail is tried again the next night, after
+  `ASK_TRIES` nights behind the others, and is counted in the run line. An outage is not the
+  road's failure (`_service_down`).
 - **Off** where the worker has no Claude credentials (`closure_agent.credentials`); agreed
   drafts are still applied.
 
@@ -513,6 +514,21 @@ def _tries_key(key: str) -> str:
     return hashlib.md5(key.encode(), usedforsecurity=False).hexdigest()[:16]
 
 
+def _service_down(error: Exception) -> bool:
+    """Whether an ask failed for want of the service (no connection, a refused sign-in, a rate
+    limit, a server error), which any other road's would have too."""
+    import anthropic
+
+    if isinstance(error, anthropic.APITimeoutError):
+        return False  # may be this road's own: a long answer
+    status = getattr(error, "status_code", None) or 0
+    return (
+        isinstance(error, (ConnectionError, anthropic.APIConnectionError))
+        or status in (401, 403, 429)
+        or status >= 500
+    )
+
+
 def run(
     client=None,
     get_json=None,
@@ -548,6 +564,11 @@ def run(
     apply_agreed(schema, now, tally)
     done = set(RerateDraft.objects.values_list("key", flat=True))
     roads = survey_roads(schema, now.date(), done) + changed_roads(schema)
+
+    def failing(road: Road) -> bool:
+        return tries.get(_tries_key(road.key), 0) >= ASK_TRIES
+
+    roads.sort(key=failing)  # the others keep their order
     spend = Spend()
     made = {"agreed": 0, "disputed": 0}
     waiting = failed = capped = osm_reads = 0
@@ -565,9 +586,6 @@ def run(
             continue
         if clock() - started > BUDGET_S:
             capped += 1
-            continue
-        tried = tries.get(_tries_key(road.key), 0)
-        if tried >= ASK_TRIES:
             continue
         if road.source == RerateDraft.Source.FACTS_CHANGED:
             if str(road.way) in until or osm_reads >= OSM_READS_PER_NIGHT:
@@ -591,7 +609,8 @@ def run(
             fields = rate(road, client, spend)
         except Exception as error:  # noqa: BLE001 - tried again the next night
             log.info("re-rate agent: way %s failed (%s)", road.way, type(error).__name__)
-            tries[_tries_key(road.key)] = tried + 1
+            if not _service_down(error):
+                tries[_tries_key(road.key)] = tries.get(_tries_key(road.key), 0) + 1
             failed += 1
             save()
             continue
@@ -616,10 +635,13 @@ def run(
     if clock() - started <= BUDGET_S:
         apply_agreed(schema, now, tally)
     week = f" | {week_line(now)}" if now.weekday() == 0 else ""
+    often = sum(map(failing, roads))
+    given_up = f" ({often} failed {ASK_TRIES} times or more)" if often else ""
     return (
         f"asked {asked} of {len(roads)} roads: {made['agreed']} agreed,"
         f" {made['disputed']} disputed,"
-        f" {failed} failed, {waiting} waiting for a settled edit, {capped} held for the caps;"
+        f" {failed} failed{given_up}, {waiting} waiting for a settled edit,"
+        f" {capped} held for the caps;"
         f" ${spend.usd:.2f} tonight ({spend.tokens:,} tokens), ${spent + spend.usd:.2f} in {month}"
         f" of ${MONTH_CAP_USD:.0f}; {tally.line()}{week}"
     )
@@ -846,7 +868,9 @@ def facts_moved(schema: str, draft: RerateDraft) -> list[str]:
 
 
 def _apply(draft: RerateDraft, schema: str, ways: list[int], now: datetime):
-    """Apply the draft's level to `ways` as one stress edit with no actor; the edit."""
+    """Apply the draft's level to `ways` as one stress edit with no actor; the edit. It is
+    stamped as it is made, never with `now`, the run's start: a map build that read its
+    overrides in between has only later edits replayed on it."""
     step = step_of(draft.level)
     spec = stress_edits.Spec(
         tier=int(step),
@@ -868,7 +892,6 @@ def _apply(draft: RerateDraft, schema: str, ways: list[int], now: datetime):
         ways,
         spec,
         stress_edits.token_of(rows, ways),
-        now=now,
         evidence=evidence,
         batch=len(ways) > 1,
         source=Override.Source.AGENT,

@@ -186,12 +186,46 @@ def test_a_road_already_ruled_on_is_left_to_the_ruling(changed) -> None:
 
 
 @db
-def test_failed_asks_are_tried_again_then_given_up(changed) -> None:
+def test_a_road_whose_asks_keep_failing_goes_last_and_is_said(changed, monkeypatch) -> None:
     for _ in range(agent.ASK_TRIES):
-        line = agent.run(client=Claude(RuntimeError("down")), get_json=osm(), now=NOW)
+        line = agent.run(client=Claude(ValueError("no answer")), get_json=osm(), now=NOW)
         assert "1 failed" in line
-    # Given up: no ask is made (the stand-in would raise IndexError on one).
-    assert agent.run(client=Claude(), get_json=osm(), now=NOW).startswith("asked 0 of 1")
+    assert f"(1 failed {agent.ASK_TRIES} times or more)" in line
+    # The road that has not failed is asked first.
+    make_segment(changed, 7002, 3, road_speed_mph=35, volume_aadt=4200, facility="none")
+    ReviewItem.objects.create(
+        queue=ReviewItem.Queue.FACTS_CHANGED, build_id="b1", osm_way_id=7002, new_step=2.0,
+        inputs="def", reason="Facts changed since rated: speed 25 -> 35 mph",
+    )  # fmt: skip
+    settled = lambda url: {"elements": [{"timestamp": SETTLED}]}  # noqa: E731
+    monkeypatch.setattr(agent, "ROADS_PER_NIGHT", 1)
+    agent.run(client=Claude(RATED, AGREE), get_json=settled, now=NOW)
+    assert list(RerateDraft.objects.values_list("osm_way_id", flat=True)) == [7002]
+    # One more try a night: an answer puts the other on the map after all.
+    line = agent.run(client=Claude(RATED, AGREE), get_json=settled, now=NOW)
+    assert "1 agreed" in line and "times or more" not in line
+
+
+@db
+def test_an_outage_is_no_try_of_the_roads_own(changed) -> None:
+    class Answered(Exception):
+        def __init__(self, status: int) -> None:
+            super().__init__(status)
+            self.status_code = status
+
+    for error in (ConnectionError("down"), Answered(401), Answered(429), Answered(529)):
+        assert "1 failed" in agent.run(client=Claude(error), get_json=osm(), now=NOW)
+    assert not BikeshareFeedCache.objects.get(key=agent.KEY).payload["tries"]
+
+
+@db
+def test_an_edit_is_stamped_when_it_is_made_not_when_the_run_began(changed) -> None:
+    """A map build that reads its overrides during the run has the edit replayed after it."""
+    agreed(changed)
+    read_at = timezone.now()
+    agent.apply_agreed(changed, read_at - timedelta(minutes=30))
+    edit = StressEdit.objects.get()
+    assert edit.at > read_at and live_override().approved_at > read_at
 
 
 @db
