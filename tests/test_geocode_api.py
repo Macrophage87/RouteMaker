@@ -1167,7 +1167,21 @@ class TestEdgeName:
         answer_ = located(([], 1.0, "road", 1)) + located((["Elsewhere Road"], 1.0, "road", 2))
         assert geocode.edge_name(answer_) is None
 
-    @pytest.mark.parametrize("ref", ["US 29", "VA 237", "I-66", "MD 355", "Route 7", "US 1 Bus"])
+    @pytest.mark.parametrize(
+        "ref",
+        [
+            "US 29",
+            "VA 237",
+            "I-66",
+            "MD 355",
+            "Route 7",
+            "US 1 Bus",
+            "PA 51",
+            "WV 9",
+            "DE 1",
+            "FL 867",
+        ],
+    )
     def test_a_street_is_named_by_its_name_not_its_route_number(self, ref) -> None:
         """Georgia Avenue's edges list "US 29" first (measured 2026-09-28)."""
         edge = geocode.edge_name(located(([ref, "Georgia Avenue Northwest"], 1.0, "road", 1)))

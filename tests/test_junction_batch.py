@@ -334,6 +334,17 @@ def test_a_declined_request_asked_again_off_the_schema_is_asked_again_later(tmp_
 
 
 @db
+def test_a_declined_request_whose_second_ask_fails_counts_as_a_try(tmp_path):
+    folder = _folder(tmp_path, [item("j1")])
+    client = Client()
+    client.beta.messages.create = lambda **params: (_ for _ in ()).throw(ValueError("down"))
+    jb.submit(client, folder, jb.asks(jb.candidates(folder, "first", jb.state(), {}), "first"))
+    client.replies = {"r00000": message([], stop="refusal")}
+    assert jb.collect(client, folder).failed == 1
+    assert jb.state()["tries"] == {"first:j1": 1}
+
+
+@db
 def test_reviews_and_tie_breaks_follow_the_answers(tmp_path):
     hard = [[arm(1, "primary", 4.0)], [arm(2, "primary", 4.0)]]
     folder = _folder(tmp_path, [item("j1"), item("j2"), item("j3", hard + [[arm(3, "path", 4.0)]])])
@@ -860,6 +871,10 @@ def test_a_batch_of_another_work_folder_is_passed_over(tmp_path):
     assert jb.pending(jb.state(), folder)["first"] == set()
     assert jb.take(folder, jb.state(), 1, tmp_path / "s1.jsonl") == ["j2"]
     assert jb.totals(folder, jb.state())["tiers"]["1"]["taken"] == 1
+    # Collecting here neither reads it nor waits on it.
+    done = jb.collect(Client(), folder)
+    assert (done.accepted, done.still_running) == (0, [])
+    assert jb.state()["batches"]["msgbatch_elsewhere"]["collected"] is False
 
 
 @db

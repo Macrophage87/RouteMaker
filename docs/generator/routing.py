@@ -120,7 +120,7 @@ trip spans over 19 mi [30 km] (not a loop), the route shows at once and a later 
 priority, for up to 90 seconds, or 4 minutes on a long trip whose points are all typed or map-picked places (our
 defaults). If it
 finds a route calmer by the search's own ranking and no busier, the route sheet says <strong>Calmer route
-found</strong> with a <strong>Use it</strong> button {c("rm_routing")}. Not on Fast, and not for a plan around roads
+found</strong> with a <strong>Use it</strong> button {c("rm_routing")}. Not on Direct, and not for a plan around roads
 you marked closed. Nothing of the look is kept past two minutes from the plan, or about five where every point is a
 typed or map-picked place.</li>
 <li><strong>Corridors first.</strong> On a trip over 19 mi [30 km] the later look first tries a few calm corridors
@@ -134,7 +134,7 @@ the middle; Go takes the one route found {c("rm_routing")}.</li>
 """
 
 ROUTE_TIME = f"""<h2 id="route-time">How a route's time is worked out</h2>
-<p>A route's time is the ride type's speed on flat, smooth road {c("valhalla_bicyclecost")} (11.2 mph [18 km/h] on Default), slowed for
+<p>A route's time is the ride type's speed on flat, smooth road {c("valhalla_bicyclecost")} (11.2 mph [18 km/h] on Everyday), slowed for
 climbs and rough surfaces, plus the waits at junctions {c("valhalla")}. A whole ride usually averages slower. To use your own
 speed, set <strong>Riding speed</strong> (Ride settings, under Advanced).</p>
 <p><strong>Riding speed.</strong> From 6 to 30 mph [10 to 48 km/h]. Climbs still slow you and junction waits still
@@ -144,10 +144,10 @@ account when you are signed in. It is never in a plan's link, so someone opening
 speed; a saved route or a Featured routes post keeps the times it was planned with.</p>
 
 <p><strong>Grade.</strong> The engine multiplies the flat pace by a fixed factor for each stretch's
-grade {c("valhalla_bicyclecost")}: slower up, faster down. On Default:</p>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Speed by grade on Default">
+grade {c("valhalla_bicyclecost")}: slower up, faster down. On Everyday:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Speed by grade on Everyday">
 <table>
-<caption>Speed by grade on Default</caption>
+<caption>Speed by grade on Everyday</caption>
 <thead><tr><th scope="col">Grade</th><th scope="col" class="num">Factor</th><th scope="col" class="num">Speed</th></tr></thead>
 <tbody>
 <tr><th scope="row">10% down or steeper</th><td class="num">2.2</td><td class="num">24.9 mph [40 km/h]</td></tr>
@@ -165,7 +165,7 @@ grade {c("valhalla_bicyclecost")}: slower up, faster down. On Default:</p>
 </div>
 <ul>
 <li><strong>Surface.</strong> Rough surfaces are slower, by how much depending on the bike the ride type
-asks the engine for {c("valhalla_bicyclecost")}. Default's hybrid bike rides compacted gravel at 80% of its pace,
+asks the engine for {c("valhalla_bicyclecost")}. Everyday's hybrid bike rides compacted gravel at 80% of its pace,
 dirt at 60% and loose gravel at 40%. The cross bike of Group Ride, Trailmaxxing, Gravel and Mountain Goat
 is as quick on compacted gravel and loses less on dirt (70%) and loose gravel (50%). Mountain Bike's
 mountain bike keeps its full pace on compacted gravel, 90% on dirt and 75% on loose gravel. Road Bike's
@@ -174,7 +174,7 @@ ride type, every way mapped plainly as gravel or fine gravel, road, track or pat
 on Road Bike's own map, gravel, fine gravel and compacted all count as gravel. Loose gravel is pebbles, sand, plain unpaved, or a mixed value with gravel in it such as
 gravel;dirt.</li>
 <li><strong>Junctions.</strong> Each junction adds its wait: 4 seconds at a District stop sign
-ridden as a yield {c("dc_safer_streets")}, 8 at other stops {c("fajans")} (at Default's 11.2 mph [18 km/h]; about a quarter second more or
+ridden as a yield {c("dc_safer_streets")}, 8 at other stops {c("fajans")} (at Everyday's 11.2 mph [18 km/h]; about a quarter second more or
 less for each km/h faster or slower, so 10 on Road Bike), about 4 to 24 at a signal by place, road and ride time,
 and 12 to 30 waiting for a gap in a busier road (<a href="#junctions">Junctions</a>). The time shown is the real
 wait. When routes are compared, some ride types count it more:
@@ -185,10 +185,10 @@ wait. When routes are compared, some ride types count it more:
 <tbody>
 <tr><th scope="row">Road Bike, Run</th><td>3×</td><td>a road rider loses their pace at every stop</td><td>our default</td></tr>
 <tr><th scope="row">Tandem</th><td>2×</td><td>both riders stop and start together</td><td>our default</td></tr>
-<tr><th scope="row">Cargo Bike</th><td>2×</td><td>a heavy bike is slow back to speed</td><td>our default</td></tr>
+<tr><th scope="row">Cargo</th><td>2×</td><td>a heavy bike is slow back to speed</td><td>our default</td></tr>
 <tr><th scope="row">Group Ride</th><td>2×</td><td>a red light splits the group, which waits to regroup</td><td>our default</td></tr>
 <tr><th scope="row">Trailmaxxing, Gravel, Mountain Goat, Mountain Bike</th><td>2×</td><td>on a pleasure ride, time is better spent riding</td><td>owner's choice; the 2 our default</td></tr>
-<tr><th scope="row">Fast</th><td>1×</td><td>a fast ride is about getting there soonest</td><td>owner's choice</td></tr>
+<tr><th scope="row">Direct</th><td>1×</td><td>a fast ride is about getting there soonest</td><td>owner's choice</td></tr>
 <tr><th scope="row">Every other ride type</th><td>1×</td><td>the real seconds</td><td>our default</td></tr>
 </tbody>
 </table>
@@ -196,14 +196,14 @@ wait. When routes are compared, some ride types count it more:
 Plan's <strong>Waiting at lights and stops</strong> slider, or an AI assistant, can raise a ride type's weight, up
 to five times, never lower it {c("rm_presets")}.</li>
 <li><strong>Gates.</strong> The engine adds a wait at a gate whose access isn't marked {c("valhalla")}:
-30 seconds on every ride type. On Cargo Bike and Tandem a gate, cycle barrier or narrow bollard counts about
+30 seconds on every ride type. On Cargo and Tandem a gate, cycle barrier or narrow bollard counts about
 15 minutes when choosing a route, though only the 30 seconds shows in the time, so their routes keep out of them
 where there is another way. A plain gate costs nothing on any ride type (the owner's
 choice) if it is open to bikes, has no tag for motor vehicles, is not locked, has no opening hours and is not mapped
-narrower than 4.9 ft [1.5 m]. Cargo Bike and Tandem can then use trails such as the Riverwalk, and narrow gaps keep
+narrower than 4.9 ft [1.5 m]. Cargo and Tandem can then use trails such as the Riverwalk, and narrow gaps keep
 their charge.</li>
-<li id="barriers"><strong>Barriers on Cargo Bike and Tandem.</strong> A
-Cargo Bike or Tandem route that crosses a stile, kissing gate, turnstile, steps or a gap mapped narrower than 3.3 ft
+<li id="barriers"><strong>Barriers on Cargo and Tandem.</strong> A
+Cargo or Tandem route that crosses a stile, kissing gate, turnstile, steps or a gap mapped narrower than 3.3 ft
 [1.0 m] is planned again round it, up to 4 times (our default), even where the way round is busier or longer. One
 within about 80 ft [25 m] of the start, a stop or the end stays. If one is still in the way the route says so ("No way
 round found: stile on this route. A cargo bike or tandem may not get through."); otherwise it lists the barriers it
@@ -215,11 +215,11 @@ again round it (up to 20 a plan, our default). It then shows as a hollow octagon
 it</strong>, or stays red with "No way round found." The choice is for this plan only, never in a link.</li>
 <li><strong>Sidewalks.</strong> A ridden sidewalk longer than 330 ft [100 m] is timed at 6 mph
 [9.7 km/h] (owner's choice); a shorter one is a connector, such as a cut-through between cul-de-sacs, and keeps the
-ride's pace. On Fast and Group Ride, and on any ride planned faster than 15 mph [24 km/h], such a sidewalk counts as
+ride's pace. On Direct and Group Ride, and on any ride planned faster than 15 mph [24 km/h], such a sidewalk counts as
 Avoid when routes are ranked: a price, never a closure, so a route with no other way still takes it {c("rm_presets")}. The
 100 m and the 15 mph are our defaults, unmeasured.</li>
 <li><strong>Walking.</strong> Where a way is marked walk your bike, the engine times it at walking
-pace, 3.1 mph [5 km/h] {c("valhalla_bicyclecost")}. Where Novice and Nervous suggests walking on the sidewalk past a
+pace, 3.1 mph [5 km/h] {c("valhalla_bicyclecost")}. Where Calm suggests walking on the sidewalk past a
 busy road, that stretch is timed at walking pace.</li>
 <li><strong>Singletrack.</strong> Mountain Bike times singletrack at no more than 6.2 mph [10 km/h], and Gravel and
 Mountain Goat time mountain-bike trails the same way (our default, the same for every terrain).</li>
@@ -234,7 +234,7 @@ path counts as having few walkers, with no slowing, by your start time
 where you set one, else now or the ride time you chose. Those hours are our own guess, not measured.
 Walkers don't change a path's traffic stress or its color on the map.</li>
 </ul>
-<p>Without a Riding speed, Cargo Bike's Electric assist switch times the trip at 11.2 mph
+<p>Without a Riding speed, Cargo's Electric assist switch times the trip at 11.2 mph
 [18 km/h]; on Bikeshare, choosing an e-bike times it at 12.4 mph [20 km/h]. Your weight in Settings and
 the Hills slider change which route is chosen, never the time shown: the climbing time in
 <a href="#hills">Hills</a> is used only to compare routes. On a ride, the time to go starts from this,
@@ -244,13 +244,13 @@ with each climb and junction wait counted where it is along the route, and then 
 
 COSTS = f"""<h2 id="costs">What each level costs</h2>
 <p>A route's cost is counted in <strong>calm miles</strong>: a mile of quiet street counts as 1, and a busier
-mile counts as if it were longer. On Default a mile of LTS 3 counts about 3 to 6 calm miles, and a mile of LTS 4
+mile counts as if it were longer. On Everyday a mile of LTS 3 counts about 3 to 6 calm miles, and a mile of LTS 4
 about 13 to 16.</p>
 <figure id="fig-costs" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 800 410" role="img" aria-labelledby="fig-costs-t fig-costs-d" focusable="false" style="min-width:576px">
 <title id="fig-costs-t">What a mile of busy road costs, by ride type</title>
-<desc id="fig-costs-d">Range bars of calm miles per mile at each ride type&#x27;s starting slider. Mass Ride: LTS 3 and LTS 4 both 1. Fast: LTS 3 1.21 to 1.36, LTS 4 2.11 to 2.34. Group Ride and Mountain Goat: 1.93 to 2.85 and 5.38 to 6.25. Road Bike: the same. Default, Gravel, E-bike and Cargo Bike carrying cargo: 2.88 to 5.79 and 12.85 to 15.83. Cargo Bike with passengers and Tandem: 3.16 to 6.84 and 15.61 to 19.42. Trailmaxxing with no target distance: 6 and 11.</desc>
+<desc id="fig-costs-d">Range bars of calm miles per mile at each ride type&#x27;s starting slider. Mass Ride: LTS 3 and LTS 4 both 1. Direct: LTS 3 1.21 to 1.36, LTS 4 2.11 to 2.34. Group Ride and Mountain Goat: 1.93 to 2.85 and 5.38 to 6.25. Road Bike: the same. Everyday, Gravel, E-bike and Cargo carrying cargo: 2.88 to 5.79 and 12.85 to 15.83. Cargo with passengers and Tandem: 3.16 to 6.84 and 15.61 to 19.42. Trailmaxxing with no target distance: 6 and 11.</desc>
 <defs><marker id="ah-costs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <line class="grid" x1="280.0" y1="8" x2="280.0" y2="364"/>
 <text class="ts" x="280.0" y="380" text-anchor="middle">0</text>
@@ -267,7 +267,7 @@ about 13 to 16.</p>
 <text class="ts" x="306.0" y="29" text-anchor="start">LTS 3: 1</text>
 <rect x="295.0" y="38" width="6.0" height="14" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
 <text class="ts" x="306.0" y="49" text-anchor="start">LTS 4: 1</text>
-<text class="t" x="270" y="86" text-anchor="end">Fast</text>
+<text class="t" x="270" y="86" text-anchor="end">Direct</text>
 <rect x="299.0" y="68" width="6.0" height="14" fill="#f3c81a" stroke="#1c1917" stroke-width="0.8"/>
 <text class="ts" x="312.48" y="79" text-anchor="start">LTS 3: 1.21 to 1.36</text>
 <rect x="315.0" y="88" width="6.0" height="14" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
@@ -282,7 +282,7 @@ about 13 to 16.</p>
 <text class="ts" x="339.3" y="179" text-anchor="start">LTS 3: 1.93 to 2.85</text>
 <rect x="376.8" y="188" width="15.7" height="14" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
 <text class="ts" x="400.5" y="199" text-anchor="start">LTS 4: 5.38 to 6.25</text>
-<text class="t" x="270" y="236" text-anchor="end">Default, Gravel, E-bike, Cargo (cargo)</text>
+<text class="t" x="270" y="236" text-anchor="end">Everyday, Gravel, E-bike, Cargo (cargo)</text>
 <rect x="331.8" y="218" width="52.4" height="14" fill="#f3c81a" stroke="#1c1917" stroke-width="0.8"/>
 <text class="ts" x="392.22" y="229" text-anchor="start">LTS 3: 2.88 to 5.79</text>
 <rect x="511.3" y="238" width="53.6" height="14" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
@@ -303,7 +303,7 @@ about 13 to 16.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 620" role="img" aria-labelledby="fig-costs-n-t fig-costs-n-d" focusable="false">
 <title id="fig-costs-n-t">What a mile of busy road costs, by ride type</title>
-<desc id="fig-costs-n-d">Range bars of calm miles per mile at each ride type&#x27;s starting slider. Mass Ride: LTS 3 and LTS 4 both 1. Fast: LTS 3 1.21 to 1.36, LTS 4 2.11 to 2.34. Group Ride and Mountain Goat: 1.93 to 2.85 and 5.38 to 6.25. Road Bike: the same. Default, Gravel, E-bike and Cargo Bike carrying cargo: 2.88 to 5.79 and 12.85 to 15.83. Cargo Bike with passengers and Tandem: 3.16 to 6.84 and 15.61 to 19.42. Trailmaxxing with no target distance: 6 and 11.</desc>
+<desc id="fig-costs-n-d">Range bars of calm miles per mile at each ride type&#x27;s starting slider. Mass Ride: LTS 3 and LTS 4 both 1. Direct: LTS 3 1.21 to 1.36, LTS 4 2.11 to 2.34. Group Ride and Mountain Goat: 1.93 to 2.85 and 5.38 to 6.25. Road Bike: the same. Everyday, Gravel, E-bike and Cargo carrying cargo: 2.88 to 5.79 and 12.85 to 15.83. Cargo with passengers and Tandem: 3.16 to 6.84 and 15.61 to 19.42. Trailmaxxing with no target distance: 6 and 11.</desc>
 <defs><marker id="ah-costs-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <line class="grid" x1="12.0" y1="8" x2="12.0" y2="540"/>
 <text class="ts" x="12.0" y="560" text-anchor="middle">0</text>
@@ -320,7 +320,7 @@ about 13 to 16.</p>
 <text class="ts" x="34.4" y="47" text-anchor="start">LTS 3: 1</text>
 <rect x="23.4" y="56" width="6.0" height="16" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
 <text class="ts" x="34.4" y="69" text-anchor="start">LTS 4: 1</text>
-<text class="t" x="10" y="102" text-anchor="start">Fast</text>
+<text class="t" x="10" y="102" text-anchor="start">Direct</text>
 <rect x="26.6" y="110" width="6.0" height="16" fill="#f3c81a" stroke="#1c1917" stroke-width="0.8"/>
 <text class="ts" x="39.584" y="123" text-anchor="start">LTS 3: 1.21 to 1.36</text>
 <rect x="39.4" y="132" width="6.0" height="16" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
@@ -335,7 +335,7 @@ about 13 to 16.</p>
 <text class="ts" x="61.040000000000006" y="275" text-anchor="start">LTS 3: 1.93 to 2.85</text>
 <rect x="89.5" y="284" width="12.5" height="16" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
 <text class="ts" x="110.0" y="297" text-anchor="start">LTS 4: 5.38 to 6.25</text>
-<text class="t" x="10" y="330" text-anchor="start">Default, Gravel, E-bike, Cargo (cargo)</text>
+<text class="t" x="10" y="330" text-anchor="start">Everyday, Gravel, E-bike, Cargo (cargo)</text>
 <rect x="53.5" y="338" width="41.9" height="16" fill="#f3c81a" stroke="#1c1917" stroke-width="0.8"/>
 <text class="ts" x="103.376" y="351" text-anchor="start">LTS 3: 2.88 to 5.79</text>
 <rect x="197.0" y="360" width="42.9" height="16" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
@@ -354,17 +354,17 @@ about 13 to 16.</p>
 <text class="ts" x="160.0" y="608" text-anchor="middle">(a quiet street = 1)</text>
 </svg>
 </div>
-<figcaption>Each bar is a range because faster and wider roads of the same level cost more. LTS 1 and 2 cost 1 (except on the ride types below that lean toward LTS 1). Trailmaxxing and Novice and Nervous also rank LTS 4 and Avoid ahead of everything else, so these figures understate how hard they avoid them. {c("rm_presets")}</figcaption>
+<figcaption>Each bar is a range because faster and wider roads of the same level cost more. LTS 1 and 2 cost 1 (except on the ride types below that lean toward LTS 1). Trailmaxxing and Calm also rank LTS 4 and Avoid ahead of everything else, so these figures understate how hard they avoid them. {c("rm_presets")}</figcaption>
 </figure><ul>
 <li><strong>Within a level.</strong> A level's per-mile cost is a range: faster and wider roads of the same level cost
 more, up to the top of the range {c("rm_presets")}. A half step (LTS 2.5, 3.5) costs halfway between its two levels.</li>
 <li><strong>LTS 1 and 2</strong> cost 1 calm mile a mile, with a tiny tiebreak toward the calmer one on every ride
-type; Trailmaxxing and Novice and Nervous lean further toward LTS 1.</li>
+type; Trailmaxxing and Calm lean further toward LTS 1.</li>
 <li><strong>Avoid.</strong> Each entry onto an Avoid road costs about 2.5 calm miles [4 km] on top of its miles.</li>
 <li><strong>The slider's two halves.</strong> From 0 to 80 the slider sets Valhalla's <code>use_roads</code> {c("valhalla")},
 from 1 at 0 down to 0.10 at 70 and 0 at 80. Past 80, RouteMaker's calm search accepts real extra distance for each
 mile of LTS 3 it avoids: 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 10 at 100 (our defaults, unmeasured).</li>
-<li><strong>Ranking at the calm end.</strong> At 100, and always on Trailmaxxing and Novice and Nervous, routes are
+<li><strong>Ranking at the calm end.</strong> At 100, and always on Trailmaxxing and Calm, routes are
 ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.</li>
 </ul>
 <p>The traffic slider sets how much more. The ride type sets where the slider starts:</p>
@@ -372,7 +372,7 @@ ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.<
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 830 322" role="img" aria-labelledby="fig-slider-t fig-slider-d" focusable="false" style="min-width:597px">
 <title id="fig-slider-t">What the traffic slider does</title>
-<desc id="fig-slider-d">A line chart over slider positions 0 to 100. The router&#x27;s willingness to use roads falls in a straight line from 1 at position 0 to 0.10 at 70 and reaches 0 at 80. Above 80 a second line, the calm search&#x27;s rate, rises steeply from 0 to 10: at 85 it is 0.6, at 90 1.8, at 95 4.4 and at 100 10 miles of detour accepted per mile of LTS 3 avoided. Ride types start at: Fast 10, Group Ride 40, Default and Gravel 70, Bikeshare 80, Novice and Trailmaxxing 100.</desc>
+<desc id="fig-slider-d">A line chart over slider positions 0 to 100. The router&#x27;s willingness to use roads falls in a straight line from 1 at position 0 to 0.10 at 70 and reaches 0 at 80. Above 80 a second line, the calm search&#x27;s rate, rises steeply from 0 to 10: at 85 it is 0.6, at 90 1.8, at 95 4.4 and at 100 10 miles of detour accepted per mile of LTS 3 avoided. Ride types start at: Direct 10, Group Ride 40, Everyday and Gravel 70, Bikeshare 80, Calm and Trailmaxxing 100.</desc>
 <defs><marker id="ah-slider" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <line class="grid" x1="60.0" y1="30" x2="60.0" y2="220"/>
 <text class="ts" x="60.0" y="238" text-anchor="middle">0</text>
@@ -418,11 +418,11 @@ ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.<
 <line class="ard" x1="550.0" y1="30" x2="550.0" y2="220"/>
 <line class="ard" x1="620.0" y1="30" x2="620.0" y2="220"/>
 <line class="ard" x1="760.0" y1="30" x2="760.0" y2="220"/>
-<text class="ts" x="134.0" y="44" text-anchor="start">Fast</text>
+<text class="ts" x="134.0" y="44" text-anchor="start">Direct</text>
 <text class="ts" x="344.0" y="44" text-anchor="start">Group</text>
-<text class="ts" x="546.0" y="44" text-anchor="end">Default, Gravel</text>
+<text class="ts" x="546.0" y="44" text-anchor="end">Everyday, Gravel</text>
 <text class="ts" x="624.0" y="44" text-anchor="start">Bikeshare</text>
-<text class="ts" x="746.0" y="112" text-anchor="end">Novice,</text>
+<text class="ts" x="746.0" y="112" text-anchor="end">Calm,</text>
 <text class="ts" x="746.0" y="126" text-anchor="end">Trailmaxxing</text>
 <text class="t" x="410" y="258" text-anchor="middle">Traffic slider position (0 = direct, 100 = calmest)</text>
 <path class="ln" d="M60,284 L100,284"/>
@@ -434,7 +434,7 @@ ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.<
 <div class="fig-narrow">
 <svg viewBox="0 0 320 498" role="img" aria-labelledby="fig-slider-n-t fig-slider-n-d" focusable="false">
 <title id="fig-slider-n-t">What the traffic slider does</title>
-<desc id="fig-slider-n-d">A line chart over slider positions 0 to 100. The router&#x27;s willingness to use roads falls in a straight line from 1 at position 0 to 0.10 at 70 and reaches 0 at 80. Above 80 a second line, the calm search&#x27;s rate, rises steeply from 0 to 10: at 85 it is 0.6, at 90 1.8, at 95 4.4 and at 100 10 miles of detour accepted per mile of LTS 3 avoided. Ride types start at: Fast 10, Group Ride 40, Default and Gravel 70, Bikeshare 80, Novice and Trailmaxxing 100.</desc>
+<desc id="fig-slider-n-d">A line chart over slider positions 0 to 100. The router&#x27;s willingness to use roads falls in a straight line from 1 at position 0 to 0.10 at 70 and reaches 0 at 80. Above 80 a second line, the calm search&#x27;s rate, rises steeply from 0 to 10: at 85 it is 0.6, at 90 1.8, at 95 4.4 and at 100 10 miles of detour accepted per mile of LTS 3 avoided. Ride types start at: Direct 10, Group Ride 40, Everyday and Gravel 70, Bikeshare 80, Calm and Trailmaxxing 100.</desc>
 <defs><marker id="ah-slider-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <line class="grid" x1="40.0" y1="20" x2="40.0" y2="196"/>
 <text class="ts" x="40.0" y="216" text-anchor="middle">0</text>
@@ -476,9 +476,9 @@ ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.<
 <text class="t" x="56" y="366" text-anchor="start">accepted per mile of LTS 3</text>
 <text class="t" x="56" y="386" text-anchor="start">avoided (right scale, 0 to 10)</text>
 <path class="ard" d="M10,413 L46,413"/>
-<text class="t" x="56" y="418" text-anchor="start">Where ride types start: Fast 10;</text>
-<text class="t" x="56" y="438" text-anchor="start">Group 40; Default, Gravel 70;</text>
-<text class="t" x="56" y="458" text-anchor="start">Bikeshare 80; Novice,</text>
+<text class="t" x="56" y="418" text-anchor="start">Where ride types start: Direct 10;</text>
+<text class="t" x="56" y="438" text-anchor="start">Group 40; Everyday, Gravel 70;</text>
+<text class="t" x="56" y="458" text-anchor="start">Bikeshare 80; Calm,</text>
 <text class="t" x="56" y="478" text-anchor="start">Trailmaxxing 100</text>
 </svg>
 </div>
@@ -522,10 +522,10 @@ count apart from waits, are the owner's choice. <strong>Fewer turns</strong> is 
 on the four ride types that already count 30. Arriving faster than a turn's corner speed, you brake and speed up
 again: a sharp turn costs about 3 seconds at 20 mph [32 km/h] and almost nothing at 11 mph [18 km/h]. Those seconds,
 and the extra count for a sharp turn or U-turn, are multiplied by a sharp-turn weight: 3 on Road Bike, 2 on Tandem
-and Cargo Bike, 1 elsewhere (our defaults) {c("rm_presets")}. Plan's <strong>Sharp turns</strong> slider sets it from 0 to 5;
+and Cargo, 1 elsewhere (our defaults) {c("rm_presets")}. Plan's <strong>Sharp turns</strong> slider sets it from 0 to 5;
 at 0 a sharp turn counts as a plain turn and braking costs nothing. A turn where you already stop or wait loses no
 extra time, and a switchback on a climb counts as one plain turn. On the 38 test trips of RouteMaker's route
-scorecard {c("rm_scorecard")}, counting 30 seconds cut turns by 4% at the Default setting with no more LTS 4, and by
+scorecard {c("rm_scorecard")}, counting 30 seconds cut turns by 4% at the Everyday setting with no more LTS 4, and by
 7% at 25 on the slider for 1.7 mi more LTS 4 in all (measured). The turns shown on the route are a plain count.</p></li>
 <li><strong>Stops and signals</strong>: the time a rider loses at each junction they give way at or wait
 at, counted as that much quiet riding: see <a href="#junction-time">Time lost at junctions</a>.</li>
@@ -548,10 +548,11 @@ route's riding on LTS 3, LTS 4 and Avoid, and accepts a longer route for less of
 
 JUNCTIONS = f"""<h2 id="junctions">Junctions</h2>
 <p>Crossing or turning onto a busy road is often the most stressful part of a ride, so each junction adds a cost in
-calm miles. Every junction has been rated move by move: across, left, straight on. A busy crossing with no signal can
+calm miles. From DC to Baltimore and in Southwest Florida, every junction has been rated move by move: across, left,
+straight on; elsewhere it is estimated (<a href="/about/coverage.html">Where it works</a>). A busy crossing with no signal can
 cost as much as 2 extra miles of quiet street. Quiet streets meeting cost nothing.</p>
 {fig.JUNCTION}<h3>Rated junctions</h3>
-<p>Every junction a bike rides through has been rated by RouteMaker's raters (AI agents working to RouteMaker's written rules, see <a href="/about/stress.html">Stress ratings</a>) from the evidence, movement by movement: straight across the busiest road, a left off or onto it,
+<p>There, every junction a bike rides through has been rated by RouteMaker's raters (AI agents working to RouteMaker's written rules, see <a href="/about/stress.html">Stress ratings</a>) from the evidence, movement by movement: straight across the busiest road, a left off or onto it,
 and straight on along it. Each movement has a stress level on the road scale and the seconds a rider loses there.
 The movement your route makes sets the junction's cost in place of the figures here; a right turn keeps them.
 A left counts only where it turns off or onto the busiest road, and straight on counts as
@@ -631,7 +632,7 @@ crossed road's speed, lanes and traffic, and by the time of day {c("odot_apm", "
 stops; then crossing, joining or turning left across it costs at least 1.86 calm mi [3.0 km], ten minutes of riding.
 An LTS 3.5 road gets halfway to both.</li>
 <li><strong>Weekends</strong> 0.85 times; <strong>night</strong> 0.5 times in towns.</li>
-<li><strong>A median refuge</strong> cuts a crossing to 0.75 times, but not on Cargo Bike or Tandem where no signal
+<li><strong>A median refuge</strong> cuts a crossing to 0.75 times, but not on Cargo or Tandem where no signal
 holds the road: a long bike does not fit the island. A marked trail crossing costs half.</li>
 <li><strong>No junction</strong> costs more than 2 calm miles [3.2 km].</li>
 </ul>
@@ -720,7 +721,7 @@ keeps going, and crossing it is priced as stopping and waiting for a gap (see
 <p>The routing engine times a junction at about a second, whatever controls it. So route times and the
 choice between routes also count the time a rider loses at each junction on the route. Signal waits were measured on
 the project owner's own rides, summarized in RouteMaker's junction notes {c("rm_junctions")}; the 8 seconds of a full
-stop follows the energy cost of stopping {c("fajans")} at Default's pace (derived):</p>
+stop follows the energy cost of stopping {c("fajans")} at Everyday's pace (derived):</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Time lost at a junction">
 <table>
 <caption>Time lost at a junction</caption>
@@ -773,13 +774,13 @@ HILLS = f"""<h2 id="hills">Hills</h2><p>The Hills slider is the steepest grade y
 climb costs its time. A climb steeper than your grade also costs a penalty, used only to choose the route. Avoiding
 hills never makes a route busier. Not sure? Leave the slider where your ride type puts it.</p>{fig.HILLS}
 <h3 id="steep-pitches">Very steep pitches</h3>
-<p><strong>Asked to go around.</strong> Where the Hills slider is at about 5% or lower (where Cargo Bike, Tandem, Group Ride,
-Novice and Nervous and Bikeshare's classic bike start; not on a Mass Ride), a route that still climbs a very steep
+<p><strong>Asked to go around.</strong> Where the Hills slider is at about 5% or lower (where Cargo, Tandem, Group Ride,
+Calm and Bikeshare's classic bike start; not on a Mass Ride), a route that still climbs a very steep
 pitch, past 8% for 330 ft [100 m] or more, is asked around up to three times. The way around is taken where it climbs
 less of such pitch, is worth its length at your hill cost, and is no busier. A pitch at the very start or end of a
 trip is asked around too, to within 160 ft [50 m] of the point: a place on a hill can often be reached from its other
 side. The 5%, the three tries and the 160 ft are our defaults, not measured.</p>
-<p><strong>Steep descents.</strong> On Cargo Bike, Tandem, E-bike and Novice and Nervous, a very steep descent of 10%
+<p><strong>Steep descents.</strong> On Cargo, Tandem, E-bike and Calm, a very steep descent of 10%
 or more is asked around the same way, at any Hills setting: those bikes brake hard on one. Where a very steep climb
 comes within about 0.9 mi [1.5 km] after a descent that dropped at least half its height, the descent and the low
 street between are kept out too, so the way around stays high.</p>
@@ -790,13 +791,13 @@ of that point, and taken where it is better with its walk counted and the walk d
 Where a way around loses only because it crosses a very high stress junction your route does not, it is asked for
 once more without that junction too. A very steep stretch still on the route is said with the route's notes. The 10%,
 0.9 mi, half and 1,000 ft are our defaults, not measured.</p>
-<p><strong>Pushing a cargo bike.</strong> On Cargo Bike without a motor, a very steep climb the rider cannot hold at
+<p><strong>Pushing a cargo bike.</strong> On Cargo without a motor, a very steep climb the rider cannot hold at
 5 mph [8 km/h] for as long as it lasts, at the bike's loaded weight and your Hills setting, counts as pushed when a
 way around it is weighed: its time on foot beside the bike, and four seconds more for each second pushed, the price
 pushing has everywhere else. So 850 ft [258 m] at 11% with passengers counts about 21 minutes, and a level way around
 wins unless it is far longer or crosses a very high stress junction. A way around may then be busier, by as much LTS 3
 as the pushing it saves is worth in flat riding. The pitch counts in part from where it is just past the rider and in
-full where it takes half again what the rider can hold; that half, and counting it on Cargo Bike only, are our
+full where it takes half again what the rider can hold; that half, and counting it on Cargo only, are our
 defaults, not measured.</p>
 
 
@@ -850,10 +851,10 @@ penalty, so a route you would have to push loses to almost any you can ride.</p>
 <tr><th scope="row">8%, the middle</th><td>8%</td><td>4.2 min</td><td>0.7 min</td></tr>
 <tr><th scope="row">8%</th><td>10%</td><td>4.2 min</td><td>1.9 min</td></tr>
 <tr><th scope="row">8%</th><td>12%</td><td>4.2 min</td><td>5.3 min</td></tr>
-<tr><th scope="row">Cargo Bike's start (3.8%)</th><td>4%</td><td>4.2 min</td><td>1.0 min</td></tr>
-<tr><th scope="row">Cargo Bike's start (3.8%)</th><td>6%</td><td>4.2 min</td><td>6.0 min</td></tr>
-<tr><th scope="row">Cargo Bike's start (3.8%)</th><td>10%, pushed</td><td>19.2 min</td><td>92.3 min</td></tr>
-<tr><th scope="row">Fast's start (10.8%)</th><td>12%</td><td>4.2 min</td><td>1.2 min</td></tr>
+<tr><th scope="row">Cargo's start (3.8%)</th><td>4%</td><td>4.2 min</td><td>1.0 min</td></tr>
+<tr><th scope="row">Cargo's start (3.8%)</th><td>6%</td><td>4.2 min</td><td>6.0 min</td></tr>
+<tr><th scope="row">Cargo's start (3.8%)</th><td>10%, pushed</td><td>19.2 min</td><td>92.3 min</td></tr>
+<tr><th scope="row">Direct's start (10.8%)</th><td>12%</td><td>4.2 min</td><td>1.2 min</td></tr>
 </tbody>
 </table>
 </div>
@@ -869,16 +870,16 @@ route is charged for counts its climbing as the flat riding it is worth.</p>
 <caption>Where a descent starts to cost, by ride type</caption>
 <thead><tr><th scope="col">Descents steeper than</th><th scope="col">Ride types</th></tr></thead>
 <tbody>
-<tr><th scope="row">3%</th><td>Cargo Bike</td></tr>
-<tr><th scope="row">4%</th><td>Mass Ride, Bikeshare, Bikeshare + transit, Novice and Nervous, Rebalance Ride</td></tr>
+<tr><th scope="row">3%</th><td>Cargo</td></tr>
+<tr><th scope="row">4%</th><td>Mass Ride, Bikeshare, Bikeshare + transit, Calm, Rebalance Ride</td></tr>
 <tr><th scope="row">5%</th><td>Group Ride, Tandem</td></tr>
-<tr><th scope="row">6%</th><td>Default, Own Bike + transit, Trailmaxxing, Gravel, E-bike</td></tr>
-<tr><th scope="row">Never</th><td>Fast, Road Bike, Mountain Bike, Mountain Goat</td></tr>
+<tr><th scope="row">6%</th><td>Everyday, Own Bike + transit, Trailmaxxing, Gravel, E-bike</td></tr>
+<tr><th scope="row">Never</th><td>Direct, Road Bike, Mountain Bike, Mountain Goat</td></tr>
 </tbody>
 </table>
 </div>
 <h3 id="steep">Steep grades</h3>
-<p>On Mass Ride and Novice and Nervous, a stretch of the route steeper than 5%, uphill or downhill, is a steep grade,
+<p>On Mass Ride and Calm, a stretch of the route steeper than 5%, uphill or downhill, is a steep grade,
 and one steeper than 8% a very steep grade {c("rm_hill_code")}. The grade is read in the direction you ride, the way the elevation
 chart reads it (across about 400 ft [120 m]); a stretch shorter than 330 ft [100 m], about a city block, is left out,
 so a driveway ramp or a noisy elevation sample is not marked. A very steep pitch shorter than that stays part of its
@@ -888,7 +889,7 @@ and the route's announcement says how many there are and names the steepest.</p>
 1,000 ft [300 m] of it (1 second a meter), and a very steep one about 20 minutes (4 seconds a meter), on top of the
 Hills setting's own price, at any Hills setting and in the calm search. Like the hill penalty, it never shows in a
 time.</p>
-<p><strong>Other ride types.</strong> Cargo Bike and Tandem get the same marks, uphill and downhill, and E-bike on
+<p><strong>Other ride types.</strong> Cargo and Tandem get the same marks, uphill and downhill, and E-bike on
 descents only, but none of the three adds this price: their climbs and descents are already priced through weight,
 assist and braking grade. On those three a very steep descent also counts when two routes are weighed for their
 distance: nothing at 8%, rising to about 0.46 seconds of flat riding per foot [1.5 s per meter] at 11% and beyond, so
@@ -918,11 +919,11 @@ is kept. Every ride type starts the slider somewhere, and you can move it:</p>
 <thead><tr><th scope="col">Starts at</th><th scope="col">Ride types</th></tr></thead>
 <tbody>
 <tr><th scope="row">1%</th><td>Mass Ride</td></tr>
-<tr><th scope="row">4%</th><td>Bikeshare (classic bike), Bikeshare + transit, Cargo Bike, Novice and Nervous, Rebalance Ride</td></tr>
+<tr><th scope="row">4%</th><td>Bikeshare (classic bike), Bikeshare + transit, Cargo, Calm, Rebalance Ride</td></tr>
 <tr><th scope="row">5%</th><td>Group Ride, Tandem</td></tr>
 <tr><th scope="row">7%</th><td>Bikeshare (e-bike)</td></tr>
-<tr><th scope="row">8%, the middle</th><td>Default, Own Bike + transit, Trailmaxxing, Gravel, Road Bike</td></tr>
-<tr><th scope="row">11%</th><td>Fast</td></tr>
+<tr><th scope="row">8%, the middle</th><td>Everyday, Own Bike + transit, Trailmaxxing, Gravel, Road Bike</td></tr>
+<tr><th scope="row">11%</th><td>Direct</td></tr>
 <tr><th scope="row">12%</th><td>E-bike, Mountain Bike</td></tr>
 <tr><th scope="row">The far right, Seeks hills</th><td>Mountain Goat</td></tr>
 </tbody>
@@ -933,8 +934,8 @@ is kept. Every ride type starts the slider somewhere, and you can move it:</p>
 
 RIDE_TYPES = f"""<h2 id="ride-types">How a ride type changes the costs</h2>
 <p>A ride type changes these costs, never the ratings {c("rm_presets")}: where the traffic slider starts, what each level costs,
-your pace, and how hills, waits and turns count. Fast prices a mile of LTS 4 at about 2 calm miles, Default at 13 to
-16. Novice and Nervous reads every road one level busier.</p>
+your pace, and how hills, waits and turns count. Direct prices a mile of LTS 4 at about 2 calm miles, Everyday at 13 to
+16. Calm reads every road one level busier.</p>
 <details class="more"><summary>More: How a ride type changes the costs</summary>
 <div class="more-body">
 
@@ -943,12 +944,12 @@ your pace, and how hills, waits and turns count. Fast prices a mile of LTS 4 at 
 <caption>Some ride types side by side, at their own slider start (calm miles per mile)</caption>
 <thead><tr><th scope="col">Ride type</th><th scope="col">Slider starts</th><th scope="col">LTS 3</th><th scope="col">LTS 4</th><th scope="col">Waits count</th><th scope="col">Turn</th><th scope="col">Sharp-turn weight</th></tr></thead>
 <tbody>
-<tr><th scope="row">Default</th><td>70</td><td>2.9 to 5.8</td><td>13 to 16</td><td>1×</td><td>15 s</td><td>1</td></tr>
-<tr><th scope="row">Fast</th><td>10</td><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>1×</td><td>15 s</td><td>1</td></tr>
+<tr><th scope="row">Everyday</th><td>70</td><td>2.9 to 5.8</td><td>13 to 16</td><td>1×</td><td>15 s</td><td>1</td></tr>
+<tr><th scope="row">Direct</th><td>10</td><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>1×</td><td>15 s</td><td>1</td></tr>
 <tr><th scope="row">Group Ride</th><td>40</td><td>1.9 to 2.9</td><td>5.4 to 6.3</td><td>2×</td><td>30 s</td><td>1</td></tr>
 <tr><th scope="row">Road Bike</th><td>-</td><td>1.9 to 2.9</td><td>5.4 to 6.3</td><td>3×</td><td>30 s</td><td>3</td></tr>
 <tr><th scope="row">Tandem</th><td>-</td><td>3.2 to 6.8</td><td>15.6 to 19.4</td><td>2×</td><td>30 s</td><td>2</td></tr>
-<tr><th scope="row">Cargo Bike (cargo)</th><td>-</td><td>2.9 to 5.8</td><td>13 to 16</td><td>2×</td><td>15 s</td><td>2</td></tr>
+<tr><th scope="row">Cargo (cargo)</th><td>-</td><td>2.9 to 5.8</td><td>13 to 16</td><td>2×</td><td>15 s</td><td>2</td></tr>
 <tr><th scope="row">Mass Ride</th><td>-</td><td>1</td><td>1</td><td>1×</td><td>30 s</td><td>1</td></tr>
 <tr><th scope="row">Trailmaxxing</th><td>100</td><td>6</td><td>11</td><td>2×</td><td>15 s</td><td>1</td></tr>
 </tbody>
@@ -967,7 +968,7 @@ work quite differently: <a href="/about/mass-ride.html">Mass Ride</a> and
 
 EXAMPLE = f"""<h2 id="example">A worked example</h2>
 <p>A short busy block can outweigh a shorter route. From Dupont Circle to Nationals Park, a route of
-4.4 mi [7.0 km] starts with one LTS 4 block, so both Default and Trailmaxxing take a calmer route of
+4.4 mi [7.0 km] starts with one LTS 4 block, so both Everyday and Trailmaxxing take a calmer route of
 4.7 mi [7.5 km] instead (planned on 19 October 2026).</p>
 {fig.EXAMPLE}
 <div class="table-wrap" tabindex="0" role="region" aria-label="Dupont Circle to Nationals Park: the two routes">
@@ -979,7 +980,7 @@ EXAMPLE = f"""<h2 id="example">A worked example</h2>
 <tr><th scope="row">Way</th><td>18th St north, Q St, 15th St cycle track, 9th St</td><td>18th St south, 17th St, L St, 11th St</td></tr>
 <tr><th scope="row">LTS 4</th><td>none</td><td>one block of 18th St NW, about 400 ft [120 m]</td></tr>
 <tr><th scope="row">LTS 3</th><td>5.5% of the way</td><td>7.1% of the way</td></tr>
-<tr><th scope="row">Chosen by</th><td>Default and Trailmaxxing</td><td>Neither</td></tr>
+<tr><th scope="row">Chosen by</th><td>Everyday and Trailmaxxing</td><td>Neither</td></tr>
 </tbody>
 </table>
 </div>
@@ -991,7 +992,7 @@ by DC's latest count of about 10,000 cars a day on two through lanes, and the
 <a href="/about/stress.html#review">2026 review of every road</a> kept that 3, so the same request may now
 go the shorter way: the example shows how the costs work, not today's route.</li>
 <li><strong>What it costs.</strong> In the routing engine's own cost, that one block counts for about
-1,000 seconds of riding, about 3 calm miles [5 km] at Default's 11.2 mph [18 km/h], under Default's costs
+1,000 seconds of riding, about 3 calm miles [5 km] at Everyday's 11.2 mph [18 km/h], under Everyday's costs
 and Trailmaxxing's alike. That is far more than the shorter
 route saves, so the longer route wins. Nothing else on the shorter route, such as its gates, bollards or
 short path links, costs much.</li>
@@ -1110,9 +1111,9 @@ roadwork there can be missing until someone reports it.</p>
 <caption>Closure sources by area</caption>
 <thead><tr><th scope="col">Area</th><th scope="col">Feeds</th><th scope="col">Pages read by the closure agent</th></tr></thead>
 <tbody>
-<tr><th scope="row">DC to Baltimore, Virginia, western Maryland</th><td>Maryland's and Virginia's work-zone feeds {c("md_wzdx")} (Virginia's where an access key is set up); Maryland's Road Closure Reporter {c("mdclosures")}; Montgomery County's copy, every 15 minutes; AlertDC, every minute; DDOT planned work {c("protrack")}, every 6 hours</td><td>about 25 agency and park pages, and the alerts of about 40 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
+<tr><th scope="row">DC to Baltimore, Virginia, western Maryland</th><td>Maryland's and Virginia's work-zone feeds {c("md_wzdx")} (Virginia's where an access key is set up); Maryland's Road Closure Reporter {c("mdclosures")}; Montgomery County's copy, every 15 minutes; AlertDC, every minute; DDOT planned work {c("protrack")}, every 6 hours</td><td>about 35 agency and park pages, and the alerts of about 50 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
 <tr><th scope="row">Pennsylvania and West Virginia</th><td>none</td><td>the agency and park pages for the area, every hour</td></tr>
-<tr><th scope="row">Southwest Florida</th><td>none</td><td>FDOT District One's RoadWatch for Sarasota, Manatee, Charlotte, Lee and Collier counties {c("fdot_roadwatch")}, the South Florida Water Management District, Charlotte County and Sanibel, and the alerts of 3 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
+<tr><th scope="row">Southwest Florida</th><td>none</td><td>FDOT District One's RoadWatch for Sarasota, Manatee, Charlotte, Lee and Collier counties {c("fdot_roadwatch")}, the South Florida Water Management District, Charlotte County and Sanibel, and the alerts of 2 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
 <tr><th scope="row">Everywhere</th><td>closures a RouteMaker reviewer entered or confirmed</td><td>-</td></tr>
 </tbody>
 </table>
@@ -1328,7 +1329,7 @@ from the Harvard Street NW entrance that no route passes over. This too is the o
 <h3>Ridden through</h3>
 <p>Paths in DC's circle parks, such as Dupont and Logan, are open: no rule clearly bars bikes, and
 riding there is common. The walks, paths and plazas on the US Capitol grounds are open as the Capitol
-Police Board's rules allow {c("capitolregs")}, and so do the walks on the Washington Monument grounds and
+Police Board's rules allow {c("capitolregs")}, and so are the walks on the Washington Monument grounds and
 in Constitution Gardens: the National Mall's rules allow bikes on sidewalks
 beside roads and on multi-use trails, and name no ban on the grounds' other walks {c("namacomp")}, so
 opening them is the owner's choice. These walks, and the circle parks', are shared with people on foot, so a ride
@@ -1451,14 +1452,14 @@ writes nothing.</p>
 ice and cold, flood, air-quality and blowing-dust advisories and Special Weather Statements, while they overlap your
 time there; never marine, beach, frost or freeze alerts.</li>
 <li><strong>Rain:</strong> the first point where at least 0.01 in [0.25 mm] is forecast in the 15 minutes you reach
-it, up to 4 hours ahead; 0.1 in [2.5 mm] or more in 15 minutes is heavy.</li>
+it, up to 4 hours ahead; 0.1 in [2.5 mm] or more in 15 minutes is heavy. Snow is named as snow.</li>
 <li><strong>Storm:</strong> the first point with a thunderstorm forecast as you reach it. <strong>Gale:</strong> the
 first with wind of 31 mph [50 km/h] or gusts of 46 mph [74 km/h].</li>
 </ul>
 <h3>The Ride weather sheet</h3>
 <p>It asks for each route shown, and again every 10 minutes while it shows, for up to 10 points along it rounded the
 same way, and gets their hours from the day before to two days ahead: Open-Meteo's temperature, dew point, wind and
-gusts, rain and its chance, snow depth, weather code and visibility, and, for at most 6 of them, the NWS's forecast
+gusts, rain and its chance, new snow and snow depth, weather code and visibility, and, for at most 6 of them, the NWS's forecast
 Wet Bulb Globe Temperature and chance of thunder (its 2.5 km gridded forecast). Where the NWS does not answer, the
 heat line says it is not available rather than guessing. Open-Meteo's hours also carry each hour's drying (reference
 evapotranspiration, how fast open ground dries): rain in the 24 hours before you leave, less each hour's drying, is
@@ -1534,7 +1535,7 @@ or more cost more, a descent more the steeper it is, up to four times as much at
 <caption>Ice levels</caption>
 <thead><tr><th scope="col">Level</th><th scope="col">When</th><th scope="col">Weight on every ice price</th></tr></thead>
 <tbody>
-<tr><th scope="row">Possible</th><td>near freezing after rain, melt or frost</td><td>× 0.5</td></tr>
+<tr><th scope="row">Possible</th><td>near freezing after rain, snow, melt or frost</td><td>× 0.5</td></tr>
 <tr><th scope="row">Likely</th><td>32 °F [0 °C] or colder after them, or snow on the ground</td><td>× 1</td></tr>
 <tr><th scope="row">Expected</th><td>freezing rain, or an NWS ice or winter storm alert</td><td>× 2</td></tr>
 <tr><th scope="row">Slight</th><td>possible, with the ice card at Reduced</td><td>× 0.25</td></tr>
@@ -1561,12 +1562,12 @@ asked for once and weighed the same way; it may be a little busier where the dir
 <li>A way around an unpaved stretch under snow may be busier by no more than that stretch's snow price, and a route
 that adds one is taken only where the busy road and junctions it removes, with any distance saved, are worth at
 least that price.</li>
-<li>Novice and Nervous reads every street one level busier, but a trail's snow is set aside only against a street
+<li>Calm reads every street one level busier, but a trail's snow is set aside only against a street
 busier by its real rating: against an LTS 2 street the snow counts in full.</li>
 <li>At the calm end of the traffic slider, the ice and snow a longer route adds must be matched by the busy road it
 takes off, foot for foot.</li>
 </ul>
-<h3>Narrow tires: Road Bike, Fast and Group Ride</h3>
+<h3>Narrow tires: Road Bike, Direct and Group Ride</h3>
 <p>Every snow price is doubled, and a trail or side path under snow counts as busy as an LTS 3 street when a way
 around it is weighed, so a plowed LTS 3 street beside a snowed trail is not turned down as the busier route; LTS 4,
 Avoid and worse junctions still count in full. Where a route rides more than about 1.2 mi [2 km] of trail under

@@ -330,6 +330,79 @@ def test_the_splice_keeps_the_route_either_side_and_scales_the_summary():
 # --- When it does nothing ---------------------------------------------------------------
 
 
+def move(kind: int, begin: int, end: int, km: float, seconds: float) -> dict:
+    return {
+        "type": kind,
+        "begin_shape_index": begin,
+        "end_shape_index": end,
+        "length": km,
+        "time": seconds,
+    }
+
+
+def turning_leg(a, b, km: float) -> dict:
+    """`round_leg`'s, with the router's directions: left, right, right, and off a last left."""
+    leg = round_leg(a, b, km)["legs"][0]
+    leg["summary"]["time"] = 100.0 * km
+    leg["maneuvers"] = [
+        move(1, 0, 1, 0.2, 20.0),
+        move(10, 1, 2, km - 0.4, 100.0 * (km - 0.4)),
+        move(10, 2, 3, 0.2, 20.0),
+        move(4, 3, 3, 0.0, 0.0),
+    ]
+    return leg
+
+
+def straight_leg() -> dict:
+    """40 km straight on, with a turn half way along the line: at the red crossing."""
+    leg = trip_of_line(THROUGH, 40.0)["legs"][0]
+    leg["maneuvers"] = [
+        move(1, 0, 10, 5.0, 500.0),
+        move(10, 10, 80, 35.0, 3500.0),
+        move(4, 80, 80, 0.0, 0.0),
+    ]
+    return leg
+
+
+def check_moves(leg: dict) -> None:
+    """The directions run along the whole of the leg's shape, and take its time."""
+    moves, last = leg["maneuvers"], len(routing.decode_polyline6(leg["shape"])) - 1
+    assert moves[0]["begin_shape_index"] == 0 and moves[-1]["end_shape_index"] == last
+    for one, two in zip(moves, moves[1:], strict=False):
+        assert one["end_shape_index"] == two["begin_shape_index"]
+    assert sum(m["time"] for m in moves) == pytest.approx(leg["summary"]["time"], rel=1e-3)
+
+
+def test_a_way_round_carries_its_own_directions():
+    leg = straight_leg()
+    shape = routing.decode_polyline6(leg["shape"])
+    i, j = red_crossings.stretch(shape, RED, 2000.0)
+    new = red_crossings.splice_leg(leg, shape, i, j, turning_leg(shape[i], shape[j], 5.0), 30.0)
+    check_moves(new)
+    # The turn at 5 km, left onto the way round, its two rights, and left again off it.
+    assert [m["type"] for m in new["maneuvers"]] == [1, 10, 15, 10, 10, 15, 4]
+    assert refine.turns_of({"legs": [new]}) == 5 and refine.turns_of({"legs": [leg]}) == 1
+
+
+def test_a_cut_route_keeps_its_directions_and_joins_them_again():
+    trip = {"legs": [straight_leg()], "summary": {"length": 40.0, "time": 4000.0}}
+    leg = trip["legs"][0]
+    shape = routing.decode_polyline6(leg["shape"])
+    steps = [routing.haversine_lonlat(a, b) for a, b in zip(shape, shape[1:], strict=False)]
+    along = [sum(steps[:k]) for k in range(len(shape))]
+    pieces = [red_crossings._piece(leg, shape, along, a, b) for a, b in ((0, 40), (40, 80))]
+    for piece in pieces:
+        check_moves(piece)
+    assert refine.turns_of({"legs": pieces}) == 1
+    second = routing.decode_polyline6(pieces[1]["shape"])
+    sub = turning_leg(second[10], second[20], 5.0)
+    changed = [pieces[0], red_crossings.splice_leg(pieces[1], second, 10, 20, sub, 30.0)]
+    check_moves(changed[1])
+    (joined,) = red_crossings.join({"legs": changed}, [0, 0], trip, pieces)["legs"]
+    check_moves(joined)
+    assert [m["type"] for m in joined["maneuvers"]] == [1, 10, 15, 10, 10, 15, 4]
+
+
 def test_a_plan_the_search_covered_is_left_alone(monkeypatch):
     router = Router(monkeypatch, readings(), window_answer())
     trip = plain_through()

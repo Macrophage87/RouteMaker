@@ -213,3 +213,10 @@ test("rain in the last day shows in the summary, and standing water as a line", 
   assert.match(screen.text(), /Standing water likely: 0\.4 in of rain in the last day/);
   assert.match(screen.text(), /Rain in the last day\s*0\.4 in, ended \d+:\d\d [AP]M/);
 });
+
+test("a snowy ride says snow, in its lines and its summary, and never rain", async () => {
+  const { screen } = await sheet(cell({ temp_f: 25, dew_f: 15, code: 73, rain_pct: 90 }));
+  assert.match(screen.text(), /Snow from the start/);
+  assert.match(screen.text(), /Snow\s*90% chance/);
+  assert.doesNotMatch(screen.text(), /Rain possible|in the rain|Soaking rain/);
+});

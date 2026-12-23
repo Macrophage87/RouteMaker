@@ -2,9 +2,10 @@
 import type { RouteProfile, RouteResponse } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
-import { WHENS, carryingWords, fitSharpTurnWeight, fitWaitWeight, hillsWords, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
+import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, hillsWords, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
 import type { ExportDials, GpxExport } from "./gpx.ts";
 import { JOIN_GAP_M, type ImportNote, type ImportedPlan } from "./gpxPlan.ts";
+import { isMtb } from "./mtbMode.ts";
 import { presetSaid, type PresetId } from "./presets.ts";
 import { gpxDescriptionText } from "./routeDescription.ts";
 import { FIDELITY_WITHIN_M, type Fidelity } from "./trackMatch.ts";
@@ -116,6 +117,9 @@ export function elevationsAlong(
 export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop = false, federal: readonly string[] = [], vias: readonly number[] = [], names: ReadonlyMap<number, string> = new Map(), details: ReadonlyMap<number, string> = new Map()): GpxExport {
   const waits = route.dials ? fitWaitWeight(route.preset as PresetId, route.dials.wait_weight) : undefined;
   const sharp = route.dials ? fitSharpTurnWeight(route.preset as PresetId, route.dials.sharp_turn_weight) : undefined;
+  const level = route.dials
+    ? fitTrailLevel(route.preset as PresetId, { mtbLevel: route.dials.mtb_level ?? undefined, easyMtb: route.dials.easy_mtb, paved: route.dials.paved })
+    : undefined;
   const dials: ExportDials | undefined = route.dials
     ? {
         stress: route.dials.stress,
@@ -128,6 +132,9 @@ export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop =
         ...(route.dials.easy_mtb === true && offersEasyMtb(route.preset as PresetId) ? { easyMtb: true } : {}),
         // Paved only (the Surface setting, or the All paved option), as the link carries it (paved=1).
         ...(route.dials.paved === true && offersPaved(route.preset as PresetId) ? { paved: true } : {}),
+        ...(level !== undefined ? { mtbLevel: level } : {}),
+        ...(isMtb(route.preset as PresetId) && route.dials.mtb_preferred ? { mtbPreferred: route.dials.mtb_preferred } : {}),
+        ...(route.dials.out_and_back === true ? { outAndBack: true } : {}),
         // Plan's Fewer turns and wait weight, as the link carries them (fewerturns=1, waits=N).
         ...(route.dials.fewer_turns === true && offersStopsAndTurns(route.preset as PresetId) ? { fewerTurns: true } : {}),
         ...(waits !== undefined ? { waitWeight: waits } : {}),

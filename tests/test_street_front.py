@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 
 import pytest
+from django.db import OperationalError
 from test_route_api import (
     VERTICES,
     good_body,
@@ -16,7 +17,7 @@ from test_route_api import (
     standard_router,
 )
 
-from core import routing, street_front
+from core import routing, street_front, timing
 
 # The real lookup, kept before the module's stand-in replaces it for every other test here.
 REAL_ALLEY_WAYS = street_front.alley_ways
@@ -367,6 +368,43 @@ class TestToStreetFronts:
         monkeypatch.setattr(routing, "_transport", fake)
         points = [[-77.0436, 38.9172], list(PLACE)]
         assert street_front.to_street_fronts(points, [1]) == (points, [])
+
+    @pytest.mark.parametrize(
+        ("error", "failures"),
+        [
+            (routing.RouterUnavailable("down"), 1),
+            (routing.RouterTimedOut("slow"), 1),
+            # The router's own answer for these points, the same next time.
+            (routing.RouterRefused(400, 171, "no edges"), 0),
+        ],
+    )
+    def test_points_not_read_keep_the_answer_out_of_the_cache(self, monkeypatch, error, failures):
+        def fake(url, payload, timeout):
+            raise error
+
+        monkeypatch.setattr(routing, "_transport", fake)
+        assert self.failures_of([1]) == failures
+
+    def test_a_sidewalk_read_that_fails_keeps_the_answer_out_of_the_cache(self, monkeypatch):
+        def down(ways):
+            raise OperationalError("restarting")
+
+        monkeypatch.setattr(
+            routing, "_transport", lambda url, p, t: [{"edges": []} for _ in p["locations"]]
+        )
+        monkeypatch.setattr(street_front, "alley_ways", lambda ways: frozenset())
+        monkeypatch.setattr(street_front, "path_ways", down)
+        assert self.failures_of([1]) == 1
+
+    def failures_of(self, indices):
+        recorder = timing.Timings()
+        token = timing.start(recorder)
+        try:
+            points = [[-77.0436, 38.9172], list(PLACE)]
+            assert street_front.to_street_fronts(points, indices) == (points, [])
+        finally:
+            timing.stop(token)
+        return recorder.failures
 
     def test_nothing_asked_asks_nothing(self, monkeypatch):
         monkeypatch.setattr(routing, "_transport", lambda *a: pytest.fail("asked"))

@@ -31,7 +31,7 @@ import { pointRows, type Place, type PlaceChoice } from "../lib/geocode.ts";
 import { VIA_MARKS, namePoints } from "../lib/pointKinds.ts";
 import { SaveOwnRideType, ShareSettings } from "../SaveOwnRideType.tsx";
 import { matchingOwn, useCreateRequests, useOwnRideTypes } from "../lib/ownRideTypes.ts";
-import type { GoDefault } from "../lib/rideTypeCards.ts";
+import { GoStartsOn, type GoDefault } from "../lib/rideTypeCards.ts";
 import { HighContrastShortcut, PlannerZoomNotice, RideSettings } from "../Sidebar.tsx";
 import { Icon } from "../Icon.tsx";
 import { PLANNER_EXTRAS, searchLede } from "../lib/sidebar.ts";
@@ -503,7 +503,7 @@ export interface RideSectionProps {
   commitDials: (next: Dials) => void;
   /** The route shown (its resolved "now"), or null. */
   route: RouteResponse | null;
-  /** Plan: the ride type's own button, first. Go's Ride sheet lists the ride types itself (RideGroupChips). */
+  /** Plan: the ride type's own button, first. Go's popup lists the ride types itself (RideTypePopup.tsx). */
   typeCard: boolean;
   /** The rider's riding speed in whole mph, or null for the ride type's own (lib/ridingSpeed.ts). */
   ridingSpeed?: RidingSpeedControl;
@@ -525,6 +525,10 @@ export interface RideSectionProps {
   onDone?: () => void;
   /** The page's status line: Create custom's "Saved as …", as its screen closes. */
   onSaid?: (text: string) => void;
+  /** Go: the ride type popup's Settings, or the climb figure (at the Hills slider), asks for the settings. */
+  ask?: { n: number; dial?: string };
+  /** At the end of the settings (Go's Start ride). */
+  end?: ReactNode;
 }
 
 /**
@@ -532,13 +536,14 @@ export interface RideSectionProps {
  * (OWNER-DECISIONS 312; edit-route redesign, Stephen 2026-10-18: one press to the ride types, not Edit then Change).
  */
 export const RideSection = planScoped(function RideSection(props: RideSectionProps) {
-  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, popout, shown, go, onDone, onSaid } = props;
+  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, popout, shown, go, onDone, onSaid, ask, end } = props;
+  const ownList = useOwnRideTypes().list;
   // The rider's own ride type this is, if any (lib/ownRideTypes.ts): the popup is named for it.
-  const matching = matchingOwn(useOwnRideTypes().list, preset, dials);
+  const matching = matchingOwn(ownList, preset, dials);
   const creates = useCreateRequests();
   const presetsSection = typeCard ? <RideTypePicker key="presets" preset={preset} dials={dials} onChoose={choosePreset} go={go} /> : null;
   return (
-    <RideSettings key="presets" summary={settingsSummary(preset, dials)} spoken={settingsSummarySpoken(preset, dials)} typeCard={presetsSection} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(preset) }), shown, openSignal: creates, onDone } : undefined}>
+    <RideSettings key="presets" summary={settingsSummary(preset, dials)} spoken={settingsSummarySpoken(preset, dials)} typeCard={presetsSection} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(preset) }), shown, openSignal: creates, onDone, ask, end } : undefined}>
       {/* Create custom's name first, then the settings it names (intuitiveness review, Stephen 2026-11-21). */}
       {popout && <SaveOwnRideType preset={preset} dials={dials} matching={matching} create onSaid={onSaid} />}
       <DialsPanel
@@ -552,6 +557,8 @@ export const RideSection = planScoped(function RideSection(props: RideSectionPro
         stopsAndTurns={popout}
         advanced={popout ? <ShareSettings preset={preset} dials={dials} matching={matching} onLoad={choosePreset} /> : undefined}
       />
+      {/* Go's settings (the owner's pick, 2026-12-23); in Plan it tops the ride type dialog. */}
+      {ask && go && <GoStartsOn go={go} own={ownList} id="ride-settings-go" />}
       {popout && <SaveOwnRideType preset={preset} dials={dials} matching={matching} />}
     </RideSettings>
   );

@@ -57,7 +57,7 @@ from django.conf import settings
 from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.utils import timezone
 
-from pipeline import overrides
+from pipeline import overrides, rematch
 from pipeline.schema import validate_schema_name
 from routemaker.stress import ADJUSTMENT_CATEGORIES, ADJUSTMENT_DISPLAYS
 
@@ -701,6 +701,29 @@ def facts_at_edit(schema: str, way_ids: list[int]) -> dict[int, dict]:
         return {}
 
 
+def shapes_at_edit(schema: str, way_ids: list[int]) -> dict[int, dict]:
+    """{way: its fingerprint (`pipeline.rematch`) on the live map}, stored on the rows a person
+    or the agent writes, so the level reaches both pieces where OSM later splits the way. The
+    live map keeps no road class, so it is null. A way a bicycle may not ride, or a table built
+    before `offline_way`, has none."""
+    try:
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(
+                f"SELECT osm_way_id, name, ST_AsGeoJSON(geometry, 7) FROM {schema}.offline_way "
+                "WHERE osm_way_id = ANY(%s)",
+                [way_ids],
+            )
+            rows = cursor.fetchall()
+    except DatabaseError:
+        logger.warning("stress edit: the shapes of ways %s could not be read", way_ids[:5])
+        return {}
+    found = {
+        int(way): rematch.fingerprint_of({"name": name}, json.loads(line)["coordinates"])
+        for way, name, line in rows
+    }
+    return {way: fp for way, fp in found.items() if rematch.fingerprint_problem(fp) is None}
+
+
 def apply(
     actor,
     way_ids: list[int],
@@ -768,6 +791,7 @@ def apply(
             # One new row a way, inert until the old one is out of the way (one live row a
             # way). A stretch's rows share the first row's adjustment id: one adjustment.
             created: list[Override] = []
+            shapes = shapes_at_edit(schema, way_ids)
             adjustment_id = adjustment_id or ""
             for way in way_ids:
                 new = Override.objects.create(
@@ -776,6 +800,7 @@ def apply(
                     value={},
                     reason=spec.reason.strip(),
                     evidence=evidence,
+                    fingerprint=shapes.get(way),
                     approved=False,
                     source=source,
                     created_by=actor,
@@ -918,6 +943,7 @@ def set_surface(actor, way_ids: list[int], surface: str | None, reason: str) -> 
         _lock_ways(way_ids)
         now = timezone.now()
         lives = _live_surfaces(way_ids, lock=True)
+        shapes = shapes_at_edit(schema, way_ids)
         for way in way_ids:
             old = lives.get(way)
             if old is None and surface is None:
@@ -930,6 +956,7 @@ def set_surface(actor, way_ids: list[int], surface: str | None, reason: str) -> 
                 value={"surface": surface},
                 reason=reason,
                 evidence=SURFACE_EVIDENCE,
+                fingerprint=shapes.get(way),
                 approved=False,
                 source=Override.Source.PANEL,
                 created_by=actor,

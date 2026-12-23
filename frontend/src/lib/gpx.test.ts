@@ -1,17 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import {
-  COPYRIGHT_AUTHOR,
-  GPX_NS_11,
-  GpxError,
-  MAX_GPX_BYTES,
-  MAX_GPX_POINTS,
-  PLAN_TYPE_PREFIX,
-  parseGpx,
-  writeGpx,
-  type GpxExport,
-} from "./gpx.ts";
+import { COPYRIGHT_AUTHOR, GPX_NS_11, MAX_GPX_BYTES, MAX_GPX_POINTS, PLAN_TYPE_PREFIX, writeGpx, type GpxExport,  } from "./gpx.ts";
+import { GpxError, parseGpx } from "./gpxParse.ts";
 import type { LonLat } from "./geo.ts";
 
 const FIXTURES = new URL("../../../fixtures/reference-routes/", import.meta.url);

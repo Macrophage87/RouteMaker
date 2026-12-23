@@ -57,7 +57,7 @@ Every release, patches included, gets docs reviewers before it goes to `main` (t
 2026-12-23), so:
 
 - **Every page, in full.** The reviewers read every page under `frontend/public/about/` from top
-  to bottom against the release branch's code, not memory or earlier notes. Split the 13 pages
+  to bottom against the release branch's code, not memory or earlier notes. Split the 14 pages
   among them, one or a few pages each.
 - **What changed outside the code** since the last release: map rebuilds, data loads, paused or
   stopped jobs, app store releases. A sentence about one says what is true now.

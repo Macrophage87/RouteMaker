@@ -719,6 +719,13 @@ case "$*" in
     echo "old-$r" ;;
   # STUB_LIVE_OLD=1: the last map update left live_old
   *"from pg_namespace where nspname = 'live_old'"*) echo "${STUB_LIVE_OLD:-0}" ;;
+  # STUB_JUNCTION_OLD: the mark on the rated junctions the last switch set aside
+  *"select obj_description(to_regnamespace('junction_old')"*) echo "${STUB_JUNCTION_OLD:-}" ;;
+  # STUB_MISFIT: the rated table a release changed since; STUB_LIVE_OID: the served map's id
+  *"select junction_old.misfit()"*) echo "${STUB_MISFIT:-}" ;;
+  *"select to_regclass('live.segment')::oid"*) echo "${STUB_LIVE_OID:-}" ;;
+  # STUB_TRADE_RC: the map tables' transaction fails
+  *"ALTER SCHEMA live RENAME TO live_swap"*) exit "${STUB_TRADE_RC:-0}" ;;
   "ps -q") [ -n "${STUB_IDS:-}" ] && printf '%s\\n' $STUB_IDS ;;
   *"--format {{.Health}}"*) echo healthy ;;
   # STUB_DBS: the database names postgis lists
@@ -3095,6 +3102,18 @@ def test_rollback_puts_the_previous_release_back_and_holds_the_undone_one(beta: 
     assert beta.head() == beta.v1
 
 
+def test_rollback_puts_the_previous_releases_agent_back(beta: Beta) -> None:
+    older = (BETA / "cd_logic.py").read_text() + "\n# v0.2.0's agent\n"
+    beta.release("v0.2.0", {"scripts/beta/cd_logic.py": older})
+    assert beta.agent("run", **UP).returncode == 0
+    beta.release("v0.3.0", {"scripts/beta/cd_logic.py": older + "# v0.3.0's agent\n"})
+    assert beta.agent("run", **UP).returncode == 0
+    assert (beta.cd / "bin" / "cd_logic.py").read_text().endswith("# v0.3.0's agent\n")
+    done = beta.agent("rollback", **UP)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (beta.cd / "bin" / "cd_logic.py").read_text() == older
+
+
 def test_rollback_needs_a_database_choice_when_the_release_carried_a_migration(beta: Beta) -> None:
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n", **MIG})
     assert beta.agent("run", **UP, STUB_PENDING="1").returncode == 0
@@ -3211,6 +3230,63 @@ def test_rollback_map_trades_the_graphs_and_tables_and_a_second_run_undoes_it(be
     again = beta.agent("rollback-map", **env)
     assert again.returncode == 0, again.stdout
     assert (std / "current").readlink() == Path("b2")
+
+
+def test_rollback_map_still_goes_back_to_an_older_build(beta: Beta) -> None:
+    # The refusal of an older map (import-result.sh --beta) is not in its way.
+    old, new = "20261211T070000Z", "20261218T135804Z"
+    std = beta.data / "tiles" / "standard"
+    for build in (old, new):
+        (std / build).mkdir(parents=True)
+    (std / "current").symlink_to(new)
+    (std / "previous").symlink_to(old)
+    done = beta.agent("rollback-map", **UP, STUB_ROUTERS_UP="1", STUB_LIVE_OLD="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (std / "current").readlink() == Path(old) and "map-rolled-back" in beta.status()
+    assert "import" not in beta.calls()
+
+
+def test_rollback_map_says_when_the_rated_junctions_go_back_too(beta: Beta) -> None:
+    _two_builds(beta)
+    env = {**UP, "STUB_LIVE_OLD": "1"}
+    said = "rated junctions: they came with this map"
+    assert said not in beta.agent("rollback-map", "--dry-run", **env).stdout
+    done = beta.agent("rollback-map", "--dry-run", **env, STUB_JUNCTION_OLD="with the map")
+    assert done.returncode == 0 and said in done.stdout
+    done = beta.agent("rollback-map", "--dry-run", **env, STUB_JUNCTION_OLD="alone")
+    assert done.returncode == 0 and said not in done.stdout
+
+
+def test_rollback_map_moves_nothing_when_the_ratings_cannot_go_back(beta: Beta) -> None:
+    std = _two_builds(beta)
+    env = {**UP, "STUB_LIVE_OLD": "1", "STUB_JUNCTION_OLD": "with the map"}
+    for args in (("--dry-run",), ()):
+        done = beta.agent("rollback-map", *args, **env, STUB_MISFIT="core_junctionrater")
+        assert done.returncode == 1
+        assert "Nothing has moved" in done.stdout and "--keep-ratings" in done.stdout
+        assert (std / "current").readlink() == Path("b2") and "RENAME" not in beta.calls()
+        assert not (beta.cd / "BROKEN").exists()
+    done = beta.agent("rollback-map", "--keep-ratings", **env, STUB_MISFIT="core_junctionrater")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (std / "current").readlink() == Path("b1")
+    assert "junction_old.trade()" not in beta.calls() and "RENAME TO live_swap" in beta.calls()
+    both = beta.agent("rollback-map", "--keep-ratings", "--graphs-only", **env)
+    assert both.returncode == 2 and "not both" in both.stderr
+
+
+def test_rollback_map_whose_tables_fail_puts_the_graphs_back(beta: Beta) -> None:
+    builds = [_two_builds(beta, v) for v in ("paved", "paved-weekend", "standard")]
+    env = {**UP, "STUB_LIVE_OLD": "1", "STUB_TRADE_RC": "3"}
+    done = beta.agent("rollback-map", **env, STUB_LIVE_OID="4711")
+    assert done.returncode == 1 and "nothing has changed" in beta.status()
+    for d in builds:
+        assert (d / "current").readlink() == Path("b2")
+        assert (d / "previous").readlink() == Path("b1")
+    assert not (beta.cd / "BROKEN").exists() and "restart valhalla" not in beta.calls()
+    # where the database cannot say it kept the old tables, nothing is guessed
+    done = beta.agent("rollback-map", **env)
+    assert done.returncode == 1 and (beta.cd / "BROKEN").exists()
+    assert "moved: paved-weekend paved standard" in beta.status()
 
 
 def test_rollback_map_without_live_old_or_with_graphs_only_leaves_the_tables(beta: Beta) -> None:
@@ -3467,7 +3543,8 @@ def test_the_release_workflow_runs_on_the_merge_and_tags_only_after_its_checks()
 STUB_IMPORT = """#!/bin/sh
 echo "import $*" >> "$STUB_LOG"
 case "$*" in *--check-go*) exit "${STUB_GO_RC:-0}" ;; esac
-case "$*" in *--swap*) exit "${STUB_SWAP_RC:-0}" ;; esac
+# STUB_SWAP_SAYS: what receive-data.sh printed on the way
+case "$*" in *--swap*) printf '%b' "${STUB_SWAP_SAYS:-}" >&2; exit "${STUB_SWAP_RC:-0}" ;; esac
 exit "${STUB_IMPORT_RC:-0}"
 """
 RUN = "s3://bucket/rebuild-checkpoints/transfer/cloud-20261112a"
@@ -3525,6 +3602,18 @@ def test_ship_held_deploys_the_code_then_installs_and_swaps_the_map(beta: Beta) 
     assert "up-to-date: v0.2.0" in beta.status()
 
 
+@pytest.mark.parametrize("how", [("--no-map",), ("--map", RUN)])
+def test_ship_held_reinstalls_the_agent_a_release_changed(beta: Beta, how) -> None:
+    newer = (BETA / "cd_logic.py").read_text() + "\n# a newer agent\n"
+    sha = _map_release(beta, {"scripts/beta/cd_logic.py": newer})
+    assert (beta.cd / "bin" / "cd_logic.py").read_text() != newer
+    # Reinstalled once the code is live, whatever the map's swap does after it.
+    beta.agent("ship-held", "v0.2.0", *how, STUB_SWAP_RC="1", **UP)
+    assert (beta.cd / "deployed-tag").read_text() == "v0.2.0\n"
+    assert (beta.cd / "bin" / "cd_logic.py").read_text() == newer
+    assert (beta.cd / "bin" / "FROM").read_text().strip() == sha
+
+
 def test_ship_held_with_a_map_asks_for_sudo_before_anything_changes(beta: Beta) -> None:
     _map_release(beta)
     beta.log.unlink()
@@ -3547,11 +3636,42 @@ def test_ship_held_keeps_a_pause_it_did_not_make(beta: Beta) -> None:
 
 def test_a_failed_map_swap_leaves_the_code_live_and_the_agent_paused(beta: Beta) -> None:
     _map_release(beta)
-    done = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_SWAP_RC="1")
+    said = "receive-data: the swap is committed: the beta now serves the new live\\n"
+    done = beta.agent(
+        "ship-held", "v0.2.0", "--map", RUN, **UP, STUB_SWAP_RC="1", STUB_SWAP_SAYS=said
+    )
     assert done.returncode == 1
-    assert "the map swap failed" in beta.status() and "rollback-map" in beta.status()
+    assert "the map swap failed" in beta.status()
+    assert "way back to the old map: auto-release.sh rollback-map" in beta.status()
     assert (beta.cd / "deployed-tag").read_text() == "v0.2.0\n"
     assert (beta.cd / "PAUSED").exists()
+
+
+@pytest.mark.parametrize(
+    ("said", "expected"),
+    [
+        ("receive-data: not enough room\\nimport-result: staging failed\\n", "Nothing was swapped"),
+        # its own advice quotes the words: only receive-data.sh's line counts
+        ('import-result: If it said \\"the swap is committed\\" above\\n', "Nothing was swapped"),
+        ("receive-data: tiles: standard current -> b3\\n", "The new graphs are installed"),
+    ],
+)
+def test_a_swap_that_was_never_committed_is_not_answered_with_rollback_map(
+    beta: Beta, said: str, expected: str
+) -> None:
+    _map_release(beta)
+    beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_SWAP_RC="2", STUB_SWAP_SAYS=said)
+    assert expected in beta.status() and "Do NOT run rollback-map" in beta.status()
+    assert "The way back to the old map: auto-release.sh rollback-map" not in beta.status()
+
+
+def test_ship_held_reinstalls_the_agent_before_the_map(beta: Beta) -> None:
+    newer = (BETA / "receive-data.sh").read_text() + "\n# a newer agent\n"
+    sha = _map_release(beta, {"scripts/beta/receive-data.sh": newer})
+    beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_SWAP_RC="1")
+    # though the map failed: the way back from here is the new agent's
+    assert (beta.cd / "bin" / "receive-data.sh").read_text() == newer
+    assert (beta.cd / "bin" / "FROM").read_text().strip() == sha
 
 
 def test_a_trail_router_left_unstarted_is_not_called_a_failed_swap(beta: Beta) -> None:
@@ -3569,7 +3689,7 @@ def test_ship_held_without_the_owners_go_changes_nothing(beta: Beta) -> None:
     # Box straight to beta (2026-12-21): the go is checked before the code ships.
     _map_release(beta)
     done = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_GO_RC="2")
-    assert done.returncode == 1 and "no owner's go that fits" in beta.status()
+    assert done.returncode == 1 and "the map was refused" in beta.status()
     assert beta.head() == beta.v1 and "--swap" not in beta.calls()
     assert not (beta.cd / "PAUSED").exists()
 
@@ -3581,6 +3701,54 @@ def test_ship_held_passes_accept_later_overrides_to_the_go_and_the_swap(beta: Be
     calls = beta.calls()
     assert f"--check-go --accept-later-overrides {RUN}" in calls
     assert f"--accept-later-overrides --swap {RUN}" in calls
+
+
+CODE = ("--go", "0123456789ab", "--accept-later-overrides")
+
+
+def test_ship_held_passes_the_code_to_the_go_and_the_swap(beta: Beta) -> None:
+    _map_release(beta)
+    done = beta.agent("ship-held", "v0.2.0", "--map", RUN, *CODE, "--allow-older-map", **UP)
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls, opts = beta.calls(), " ".join((*CODE, "--allow-older-map"))
+    assert f"--check-go {opts} {RUN}" in calls and f"{opts} --swap {RUN}" in calls
+
+
+def test_ship_held_refuses_a_malformed_code_before_anything(beta: Beta) -> None:
+    _map_release(beta)
+    beta.log.unlink()
+    for code in ("", "0123", "0123456789xy"):
+        done = beta.agent("ship-held", "v0.2.0", "--map", RUN, "--go", code, **UP)
+        assert done.returncode == 2 and "12-character approval code" in done.stderr
+    done = beta.agent("ship-held", "v0.2.0", "--no-map", *CODE, **UP)
+    assert done.returncode == 2 and "--go goes with --map" in done.stderr
+    done = beta.agent("ship-held", "v0.2.0", "--no-map", "--allow-older-map", **UP)
+    assert done.returncode == 2 and "--allow-older-map goes with --map" in done.stderr
+    assert not beta.log.exists() and beta.head() == beta.v1
+
+
+def test_ship_held_keeps_the_code_in_every_line_to_run_again(beta: Beta) -> None:
+    _map_release(beta, {"deploy/beta/401.html": "<p>x</p>\n"})
+    args = ("ship-held", "v0.2.0", "--map", RUN, *CODE, "--allow-older-map", "--junction-ratings")
+    opts = " ".join((*CODE, "--allow-older-map"))
+    first = beta.agent(*args, **UP)
+    assert first.returncode == 1
+    assert (
+        f"run: auto-release.sh ship-held v0.2.0 --map {RUN} {opts} --junction-ratings --accept"
+        in first.stdout
+    )
+    beta.agent(*args, "--allow-sha-mismatch", "--accept", **UP, STUB_SWAP_RC="2")
+    assert (
+        f"--beta --allow-sha-mismatch {RUN}, then " in beta.status()
+        and f"--beta --allow-sha-mismatch {opts} --junction-ratings --swap {RUN}." in beta.status()
+    )
+
+
+def test_a_map_that_did_not_download_names_the_code_for_the_next_try(beta: Beta) -> None:
+    _map_release(beta)
+    beta.agent("ship-held", "v0.2.0", "--map", RUN, *CODE, **UP, STUB_IMPORT_RC="1")
+    assert f"--beta {RUN}, then " in beta.status()
+    assert f"--beta {' '.join(CODE)} --swap {RUN}, and" in beta.status()
 
 
 def test_a_map_that_does_not_download_never_reaches_the_swap(beta: Beta) -> None:
@@ -4004,3 +4172,16 @@ def test_the_first_pass_records_older_maps_and_posts_a_live_one_with_notes(beta:
     _map_live(beta, "20261130T173941Z")
     beta.agent("run", **env)
     assert len(_map_posts(beta)) == 1 and not any("map-notes" in a for a in _alerts(beta))
+
+
+def test_ship_held_switches_the_junction_ratings_only_when_asked(beta: Beta) -> None:
+    _map_release(beta)
+    alone = beta.agent("ship-held", "v0.2.0", "--no-map", "--junction-ratings", **UP)
+    assert alone.returncode != 0 and "--junction-ratings goes with --map" in alone.stderr
+    args = ("ship-held", "v0.2.0", "--map", RUN, "--junction-ratings")
+    dry = beta.agent(*args, "--dry-run", **UP)
+    assert dry.returncode == 0 and "with its junction ratings" in dry.stdout
+    done = beta.agent(*args, **UP)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"--junction-ratings --swap {RUN}" in beta.calls()
+    assert "and its junction ratings" in beta.status()

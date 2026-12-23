@@ -25,7 +25,7 @@ a message naming `RM_BETA_HOST` when it is missing; on a server set up before v0
 | `~/routemaker-beta-passwords.txt` | Mode 600: the testers' passwords, for the owner to read and hand out | the owner deletes it (`shred -u`) |
 | `~/routemaker-beta-state/cd`, `~/.config/systemd/user/routemaker-beta-cd.*` | Only once continuous deployment is installed ("Continuous deployment", below): the release agent, its state, logs and pre-release snapshots, and its user timer | `auto-release.sh uninstall`, then `rm -rf` the `cd` directory |
 | `~/routemaker-beta-state/cd/bin/restart-routers.sh`, `~/.config/systemd/user/routemaker-beta-routers.*` | Only once the router hook is installed ("The routers after a map swap", below): the script and its user timer | `restart-routers.sh uninstall`, then `rm` the script |
-| `~/routemaker-beta-state/alert-webhook`, `~/routemaker-beta-state/release-webhook`, `~/routemaker-beta-state/alerts`, `~/.config/systemd/user/routemaker-beta-alert.*`, `~/.config/systemd/user/routemaker-beta-heartbeat.*`, `~/.config/systemd/user/routemaker-beta-scorecard.*`, `~/routemaker-beta-state/scorecard` | Only once alerts are installed ("Alerts", below): the Discord webhook addresses (mode 600), what was last posted, the check timer, the uptime heartbeat's timer, and the nightly route scorecard's timer and kept runs (docs/SCORECARD.md) | `alert.sh uninstall`, then `rm` the webhook files and the `alerts` and `scorecard` directories |
+| `~/routemaker-beta-state/alert-webhook`, `~/routemaker-beta-state/release-webhook`, `~/routemaker-beta-state/alerts`, `~/.config/systemd/user/routemaker-beta-alert.*`, `~/.config/systemd/user/routemaker-beta-heartbeat.*`, `~/.config/systemd/user/routemaker-beta-scorecard.*`, `~/.config/systemd/user/routemaker-beta-daily.*`, `~/routemaker-beta-state/scorecard` | Only once alerts are installed ("Alerts", below): the Discord webhook addresses (mode 600), what was last posted, the check timer, the uptime heartbeat's timer, the daily post's timer, and the nightly route scorecard's timer and kept runs (docs/SCORECARD.md) | `alert.sh uninstall`, then `rm` the webhook files and the `alerts` and `scorecard` directories |
 
 Every RouteMaker path above is created only after a check that it **does not exist yet**; if one
 does, stop and ask the owner. Nothing here changes the owner, group or mode of a directory that
@@ -259,13 +259,13 @@ database initialised with the old one. The required values and what is optional:
 | `BETA_API_PORT`, `BETA_WEB_CONCURRENCY` | yes | `8087`, `6` (two route plans at once, one worker always free; the checker refuses more) |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` | **no** | Planning works signed out. Leave empty and there is no sign-in. To enable it the owner adds `https://beta.example.org/auth/callback` to the Discord application and gives you the id and secret; edit `.env`, rerun the gate (`"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env`, which must print "beta compose: ok"), then `beta-compose.sh up -d api`. From v0.7.0 sign-in is on by itself once both keys are set (the Settings line "Sign in with Discord to save routes and sync settings across devices." appears); migration 0020 adds saved settings and routes. Ride links keep anonymous rider dots in the api container's `/dev/shm` (a tmpfs, memory only), so the api needs no volume for them. |
 | `BOOTSTRAP_INSTANCE_ADMIN_DISCORD_ID` | no | The beta's database carries **no accounts** (the dump strips them, OWNER-DECISIONS 367.3), so the owner claims instance admin afresh. Set this to the owner's Discord user id only if Discord sign-in is turned on, and have the owner sign in once promptly after the api starts. Otherwise leave it empty. |
-| `WMATA_API_KEY`, `MAPILLARY_ACCESS_TOKEN` | no | v0.7.0 live data. The owner pastes them into `.env` himself (nobody else reads or types them); then `beta-compose.sh up -d api`. Empty: timetable times only, no street photo. Allow outbound `api.wmata.com`, `graph.mapillary.com` and `*.fbcdn.net` from the api: the server fetches the photo's file from Mapillary's image host and serves the browser its own copy, so the CSP's `img-src` stays `'self'` and the browser never contacts Mapillary. Check: a Metro station's card says "live" and "Data: WMATA"; a road panel shows "Photo from <month year>" or "No street photo here." |
+| `WMATA_API_KEY`, `MAPILLARY_ACCESS_TOKEN` | no | v0.7.0 live data. The owner pastes them into `.env` himself (nobody else reads or types them); then `beta-compose.sh up -d api worker` (the worker fetches WMATA's timetables with the same key, from v0.48.0). Empty: timetable times only, no street photo. Allow outbound `api.wmata.com`, `graph.mapillary.com` and `*.fbcdn.net` from the api: the server fetches the photo's file from Mapillary's image host and serves the browser its own copy, so the CSP's `img-src` stays `'self'` and the browser never contacts Mapillary. Check: a Metro station's card says "live" and "Data: WMATA"; a road panel shows "Photo from <month year>" or "No street photo here." |
 | `SWIFTLY_API_KEY` | no | v0.46.0, MDOT MTA's and RTA Central Maryland's live arrivals on a stop's card (`core/live_arrivals.py`; docs/SOURCES.md has Swiftly's license, which the owner reviews first). The owner pastes it into `.env` himself; then `beta-compose.sh up -d api`. Empty: those cards say scheduled times. Allow outbound `api.goswift.ly` from the api. |
 | `CENSUS_API_KEY` | no | v0.35.0, the connector's `who_lives_along` (Census figures along a line). A free key from <https://api.census.gov/data/key_signup.html>; the owner pastes it into `.env` himself, then `beta-compose.sh up -d api`. Allow outbound `api.census.gov` and `tigerweb.geo.census.gov` from the api. Empty: the tool answers that the server has no Census key. Check: ask the connector who lives along a street. |
 | `FEEDBACK_WEBHOOK_URL` | no | v0.26.0 riders' Send feedback (`core/feedback.py`), read by the api: a webhook of the bug-reports forum on Discord, which the owner pastes himself; then `beta-compose.sh up -d api`. Empty: no Send feedback entry. Allow outbound `discord.com` from the api. Nothing a rider sends is kept on the server. |
 | `CLOSURE_FEED_BOT_TOKEN`, `CLOSURE_FEED_CHANNEL` | no | v0.34.0 the closure agent's posts to Discord #closure-feed (`core/closure_feed.py`), read by the **worker**: the owner's bot's token (the one in `$RM_STATE/discord/bot-token`, a secret the owner copies into `.env` himself) and the channel's name (default `closure-feed`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel and Send Messages in that channel. Empty token: nothing is posted. Allow outbound `discord.com` from the worker. Each closure the agent enters posts "Closed" and each it ends posts "Reopened", one message a page a run; moving one on a day posts nothing. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` (already in `.env`) for the map link. |
-| `RATING_CHANGES_CHANNEL` | no | v0.46.0 the re-rate agent's rating changes to Discord (`core/rating_feed.py`), by the **worker** with `CLOSURE_FEED_BOT_TOKEN`: the channel's name (default `rating-changes`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel and Send Messages there. |
-| `ANTHROPIC_IDENTITY_TOKEN_FILE`, `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` | no | Claude for the **worker**'s agents, under Workload Identity Federation (no API key; DEPLOYMENT.md): the hourly closure agent (v0.31.0) and, from v0.34.0, the nightly re-rate agent (`run_rerate_agent`, 07:41 UTC), which spends up to `MONTH_CAP_USD` ($60) a month on the same credentials. Check each night's run row or the run line (an `off: ...` line says why it did not run). Neither agent has a switch of its own: without these, both are off. On the beta the nightly facts check (07:11 UTC) fills its "Facts changed" queue; the junction check is off there (`JUNCTION_FACTS_CHECK_OFF=1`). Since v0.46.0 the re-rate agent applies the drafts its skeptic agrees with to the map, logged as stress edits; export them before each map update (OPERATIONS, "The re-rate agent on the worker"). |
+| `RATING_CHANGES_CHANNEL` | no | v0.46.0 the re-rate agent's nightly post to Discord (`core/rating_feed.py`), by the **worker** with `CLOSURE_FEED_BOT_TOKEN`: the channel's name (default `rating-changes`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel, Send Messages, Create Public Threads and Send Messages in Threads there. |
+| `ANTHROPIC_IDENTITY_TOKEN_FILE`, `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` | no | Claude for the **worker**'s agents, under Workload Identity Federation (no API key; DEPLOYMENT.md): the hourly closure agent (v0.31.0) and, from v0.34.0, the nightly re-rate agent (`run_rerate_agent`, 07:41 UTC), which spends up to `MONTH_CAP_USD` ($60) a month on the same credentials. Check each night's run row or the run line (an `off: ...` line says why it did not run). Neither agent has a switch of its own: without these, both are off. On the beta the nightly facts check (06:05 UTC) fills its "Facts changed" queue; the junction check is off there (`JUNCTION_FACTS_CHECK_OFF=1`). Since v0.46.0 the re-rate agent applies the drafts its skeptic agrees with to the map, logged as stress edits; export them before each map update (OPERATIONS, "The re-rate agent on the worker"). |
 | `DC311_API_KEY` | no | v0.7.0 Ride mode's 311 sent from the server (`core/dc311.py`), read by the api. The owner pastes it himself, only once DC issues one; then `beta-compose.sh up -d api`. Empty (as on beta): the problem stays in the rider's 311 log. Before setting it, put the DC 311 lines back in the privacy policy (`core/privacy_policy.py`, removed 2026-10-29 while the send is off). Allow outbound `app.311.dc.gov` from the api. Sending is for signed-in riders (signed out, the problem stays in the 311 log): each send needs a 15-minute ticket for that account from `GET /api/report311`, each account sends at most 10 an hour, and at most 60 reports an hour leave the server in all. |
 | `NPS_API_KEY` | no | v0.7.0 National Park Service closure alerts, read by the **worker** (`refresh_dc_closures`). The owner pastes it himself; then `beta-compose.sh up -d worker`. Empty: the NPS feed is skipped, the DC feeds still run. Allow outbound `developer.nps.gov` from the worker, beside the DC closure hosts below. |
 | `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET`, `GARMIN_REDIRECT_URI` | no | Garmin Connect (`core/garmin.py`): the Connect Developer Program app's client id and secret from Garmin's developer portal, and `https://beta.example.org/auth/garmin/callback`, which must match the portal's redirect exactly. Empty: Settings offers no Garmin connection. The host must reach `diauth.garmin.com` and `apis.garmin.com` (443). In the portal, point the deregistration notice at `https://beta.example.org/garmin/deregistrations`. Then `beta-compose.sh up -d api`. |
@@ -333,6 +333,22 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   v0.47.0); and once the rest of Virginia and the Delmarva are served `pw.virginiabeach.gov`,
   `www.norfolk.gov`, `www.suffolkva.us`, `www.danvilleva.gov`, `www.bristolva.gov`,
   `www.montgomerycountyva.gov`, `www.christiansburg.org`, `dnr.maryland.gov`, `newarkde.gov`.
+- **worker** (`refresh_transit_schedule`, at night every third day; docs/OPERATIONS.md, "Transit
+  schedule"): the agencies' timetables, `annapolis.maps.arcgis.com`, `api.wmata.com`,
+  `apps.charlottesville.gov`, `atcgtfsdownload.itcurves.us`, `bcta.rideralerts.com`,
+  `breezerider.tripsparkhost.com`, `butlerivl.availtec.com`, `charlescounty.tripshot.com`,
+  `dashbus.com`, `data.trilliumtransit.com`, `fact.rideralerts.com`, `feeds.mta.maryland.gov`,
+  `freedom.rideralerts.com`, `gis.stmaryscountymd.gov`, `gtfs.cat.cadavl.com`, `gtfs.gohrt.com`,
+  `gtfs.vre.org`, `gtfs.wata.cadavl.com`, `indigobus.availtec.com`, `live.camtranbus.com`,
+  `mmvta.rideralerts.com`, `ncata.rideralerts.com`, `omniride.com`, `passio3.com`,
+  `rapid.nationalrtap.org`, `realtimemcat.availtec.com`, `s3.amazonaws.com`, `site.busride.org`,
+  `wcta.rideralerts.com`, `www.arlingtontransit.com`, `www.fairfaxcounty.gov`, `www.fairfaxva.gov`,
+  `www.fredericksburgva.gov`, `www.leefl.gov`, `www.loudoun.gov`, `www.montgomerycountymd.gov`,
+  `www.portauthority.org`, `www.ridegrtc.com`, and where some of them redirect (seen 2026-12-23):
+  `mdotmta-gtfs.s3.amazonaws.com`, `mcg.montgomerycountymd.gov`, `lfportal.loudoun.gov`,
+  `www.dashbus.com`, `www.omniride.com`. `site.busride.org` is plain http (TCP 80). A host that is
+  blocked or refuses the server costs nothing but freshness: its agency keeps the timetable held,
+  and the operations page lists it.
 
 Undo: `rm .env` (only before the database exists; after, keep it).
 
@@ -448,11 +464,10 @@ invite itself adds nothing. The link is built into the front end, so
 repeat the same `--report-url` on every later ship that carries the front end (data updates and
 releases included), or the next `files` installs a notice without it.
 
-The bundle carries the transit ride types' schedule when it has been built at home
-(`$DATA_ROOT/tiles/transit/transit-schedule.json`, docs/OPERATIONS.md, "Transit schedule"). Without it
-`ship-data.sh` warns and leaves the `transit` part out, and the beta's transit plans say they are not
-available. Build it before shipping, and ship it again (`--without` every other part) when it is
-refreshed, at least every 45 days. Sending the agencies' timetables to our own server is not
+The beta fetches the transit timetables itself (docs/OPERATIONS.md, "Transit schedule"), so the bundle
+needs none. If a schedule has been built at home (`$DATA_ROOT/tiles/transit/transit-schedule.json`),
+the `transit` part carries it, and the beta uses it until its own is newer; without it `ship-data.sh`
+warns and goes on. Sending the agencies' timetables to our own server is not
 redistribution; the file is never committed (docs/SOURCES.md).
 
 It sends about 4 GB (see "What the bundle holds" below) and is resumable: if the connection drops the
@@ -872,14 +887,16 @@ that the update's `files` replaced has no `previous`: rollback A does not bring 
 
 **B by rename. Go back to the previous map tables while serving** (after a `db --update-data` from v0.18.0 on,
 which keeps the replaced tables as `live_old`): one short transaction puts them back, with the api and worker
-running. It changes only the map tables: `override` and the junction ratings stay home's new ones (the full
-B below puts those back too). Do it with rollback A, then restart the routers one at a time as in "New data only"
+running. It changes only the map tables, and the rated junctions if that update switched them
+(`--junction-ratings`): `override` and the approved junction ratings stay home's new ones (the full
+B below puts those back too). Refused with "other columns or indexes", nothing has changed: leave out the `-c`
+naming `junction_old` to put back the map alone. Do it with rollback A, then restart the routers one at a time as in "New data only"
 step 4:
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
 cd "$RM_SRC"
-scripts/beta/beta-compose.sh exec -T postgis psql -U routemaker -d routemaker -1 -v ON_ERROR_STOP=1 -c "SET LOCAL lock_timeout = '10s'" -c "DO \$\$ DECLARE t text; BEGIN FOR t IN SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname = 'live' ORDER BY tablename <> 'segment', tablename LOOP EXECUTE 'LOCK TABLE ' || t || ' IN ACCESS EXCLUSIVE MODE'; END LOOP; END \$\$" -c "DROP SCHEMA IF EXISTS live_bad CASCADE" -c "ALTER SCHEMA live RENAME TO live_bad" -c "ALTER SCHEMA live_old RENAME TO live" -c "TRUNCATE public.stress_tile_cache"
+scripts/beta/beta-compose.sh exec -T postgis psql -U routemaker -d routemaker -1 -v ON_ERROR_STOP=1 -c "SET LOCAL lock_timeout = '10s'" -c "DO \$\$ BEGIN IF obj_description(to_regnamespace('junction_old'), 'pg_namespace') = 'with the map' THEN PERFORM junction_old.trade(); END IF; END \$\$" -c "DO \$\$ DECLARE t text; BEGIN FOR t IN SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname = 'live' ORDER BY tablename <> 'segment', tablename LOOP EXECUTE 'LOCK TABLE ' || t || ' IN ACCESS EXCLUSIVE MODE'; END LOOP; END \$\$" -c "DROP SCHEMA IF EXISTS live_bad CASCADE" -c "ALTER SCHEMA live RENAME TO live_bad" -c "ALTER SCHEMA live_old RENAME TO live" -c "TRUNCATE public.stress_tile_cache"
 ```
 
 It locks every live table first (segment first, as the update does), so no request reads old and new
@@ -1016,8 +1033,9 @@ A rebuild run on the cloud box with `--beta-bundle` brings the tiles and databas
 instead of step 1: `scripts/cloud/import-result.sh --beta "$RUN_URL"`, then `--beta --swap`,
 which runs steps 2 to 5 below except `smoke-test.sh --public`, which you run once the
 pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
-owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review;
-OPERATIONS.md, "Box straight to beta"). Pause
+owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review, or
+`--go CODE --accept-later-overrides` with the change report's approval code), and refuses a map older than the one served unless given `--allow-older-map` (OPERATIONS.md,
+"Box straight to beta"). Pause
 continuous deployment first, as above, and resume it after. `$RM_INCOMING` holds one bundle at a
 time, home's or a cloud run's: the download replaces the one there, deleting files the run's
 `beta/` does not hold and downloading again any whose time differs (`aws s3 sync --delete
@@ -1052,8 +1070,9 @@ its own mark `.routemaker-incoming`).
    `pre-update` safety dump, then in **one short transaction** renames `live` to `live_old` and `live_next` to
    `live` (the rename the home rebuild's swap makes) and replaces the `override` data (and empties the beta's
    stress-tile cache, which the new `live` table makes stale). Requests queue for the second or two the rename
-   holds its locks; a reader that holds them longer costs the rename an attempt (five of 3 s, a few seconds apart,
-   so about 35 s of queued requests at worst), and if all five fail nothing has changed and `live_next` is kept for
+   holds its locks; a reader that holds a table longer costs the rename an attempt (five, each waiting 3 s for a busy
+   table, 2 to 8 s apart: requests queue for about 15 s in all, spread over 35 s, and longer only where several
+   tables are held at once), and if all five fail nothing has changed and `live_next` is kept for
    another try. Do not run it while the nightly backup runs (07:00 UTC, 2 AM ET in winter, 3 AM in summer, for a few
    minutes): its `pg_dump` holds the tables for minutes and every attempt fails. It leaves
    the beta's own accounts, sessions and audit log alone (`--replace-db` would delete them; it refuses while any
@@ -1074,6 +1093,52 @@ its own mark `.routemaker-incoming`).
    ( umask 077; setsid nohup sh -c 'scripts/beta/predraw.sh ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
    tail -n 3 "$RM_STATE/predraw.log"   # the step 8 pre-draw: poll for "predraw exit N" as step 8 says
    ```
+
+   **The rated junctions** (`core_junctionrater`, all-way stops and rated facts, about 2.1 million nodes) are in the
+   bundle's dump but stay as the beta has them unless the owner asks, map by map: they change riders' routes. Both
+   ways below need about **4.2 GB free** on `$RM_DATA` while they stage (with a map, on top of its own room) and keep
+   about **1.4 GB** (`junction_old`, the replaced ones) until the next update. Both refuse, with nothing changed,
+   ratings older than the beta's or with other columns or indexes, and leave a load the beta already serves as it is.
+   After either: `mark_all_way_stops --again`, as in step 4. Never run `load_junction_raters` on the beta: it needs
+   more memory than the worker has.
+
+   *With a map:* `--junction-ratings` on `ship-held --map` (or on `import-result.sh --beta --swap`, or on both
+   `db --update-data` lines here). They switch in the map's own transaction, and `rollback-map` takes them back with
+   the map. If a release has since changed those tables, `rollback-map` stops before it moves anything;
+   `rollback-map --keep-ratings` puts back the map alone.
+
+   *Ratings alone,* for a beta already on the bundle's map (no sudo, nothing to restart). The map is checked by its
+   tables' **row counts only**, so use the served map's own bundle:
+
+   ```sh
+   . "$HOME/routemaker-beta-state/vars.sh"
+   cd "$RM_SRC"
+   scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env db --junction-ratings-only
+   scripts/beta/receive-data.sh --env-file .env trade-junction-ratings   # the old ones back; again for the new
+   ```
+
+   `rollback-map` leaves ratings loaded alone where they are: to go back to the old map with its old ratings, run
+   `trade-junction-ratings` too.
+
+   **The first ship of v0.48.0, in this order.** The agent installed before it runs that ship, and does not know
+   `--junction-ratings`:
+
+   1. The code and the map, without the ratings. Add `--accept` or `--allow-sha-mismatch` only if the dry run or
+      the run asks for it:
+
+      ```sh
+      . "$HOME/routemaker-beta-state/vars.sh"
+      "$RM_STATE/cd/bin/auto-release.sh" ship-held v0.48.0 --map "$RUN_URL" --dry-run
+      "$RM_STATE/cd/bin/auto-release.sh" ship-held v0.48.0 --map "$RUN_URL"
+      ```
+
+      If the map fails, this old agent always names `rollback-map`. Run it only if the output has the line
+      `receive-data: the swap is committed`; otherwise it would go one map too far back, and the way on is to run
+      the swap again.
+   2. Once `status` says v0.48.0 is deployed, the new agent (later releases do this by themselves):
+      `"$RM_SRC/scripts/beta/auto-release.sh" install`
+   3. The ratings, if wanted: *Ratings alone* above, with `--allow-sha-mismatch` before `db` if step 1 needed it, then
+      `mark_all_way_stops --again`.
 
    The pre-draw is not optional: until it finishes, every map view draws its tiles live (step 8,
    "Draw the stress tiles"). Run it before telling the testers the update is in.
@@ -1457,7 +1522,8 @@ usual way forward.
 **Upgrading the agent.** A release that changes the agent's files (`auto-release.sh`, `cd_logic.py`,
 `receive-data.sh`, `frontend-build.sh`, `alert.sh`) says so in its report, and once it is deployed
 the agent copies them from the deployed checkout into `$RM_STATE/cd/bin`, so the next pass runs
-them. The systemd units are written only by `install`: rerun
+them (`ship-held` and `rollback` do the same from v0.48.0's agent on; an older one needs `install`
+after it). The systemd units are written only by `install`: rerun
 `"$RM_SRC/scripts/beta/auto-release.sh" install` (it keeps the state) when a release's notes say
 the units changed, or if the report says the copy failed. A release shipped by hand is not deployed
 by the agent, so `mark-deployed` leaves the old copies in `$RM_STATE/cd/bin`: when such a release
@@ -1501,9 +1567,12 @@ a `previous` build trades `current` and `previous` (moved as the directory's own
 image already on the host), then, if the last update left `live_old` and unless `--graphs-only`,
 `live` and `live_old` trade names in one short transaction (every live table locked first) and the
 stress-tile cache is emptied. The routers' settings rows follow (`sync_upstreams`), the running
-routers restart one at a time, the pre-draw runs, and the smoke tests. Home's overrides and junction
-ratings stay the newer ones, as in "B by rename". Because it trades places, running it again puts
-the newer map back. A Photon index has no `previous`: it is not rolled back. A failure part-way
+routers restart one at a time, the pre-draw runs, and the smoke tests. Home's overrides and approved
+junction ratings stay the newer ones, as in "B by rename"; the rated junctions go back too if that
+update switched them (`--keep-ratings` leaves them). If a release has since changed those tables it
+stops before anything moves; if the tables' transaction fails (a long reader, such as the nightly
+backup), it puts the graphs back, and nothing has changed. Because it trades places, running it again puts
+the newer map back. A Photon index has no `previous`: it is not rolled back. Any other failure part-way
 marks the agent BROKEN with what moved.
 
 **`ship-held vX.Y.Z --map RUN_URL`** replaces the per-release hand-ship scripts for a release held
@@ -1513,13 +1582,17 @@ descends from the deployed release, CI green), pauses the agent, deploys the cod
 agent's deploy (with its automatic rollback), then runs `scripts/cloud/import-result.sh --beta
 RUN_URL` and `--swap RUN_URL` (which asks for sudo for the files and the table rename, restarts the
 routers one at a time, pre-draws and smoke-tests), and resumes the agent if it paused it.
+`--junction-ratings` also switches in the map's rated junctions ("New data only", step 3).
+`--go CODE --accept-later-overrides` approves the map by the code on its change report, in place of
+`--approve-beta` at home. A map older than the one served is refused
+before anything changes, unless given `--allow-older-map` (OPERATIONS.md, "Box straight to beta").
 `--allow-sha-mismatch` passes through when the run was built from another commit than the tag;
 `--no-map` ships the code alone. A held release that needs nginx, a new data path or an api image
 built here lists those steps and stops; run again with `--accept` once you have read them, and it
 ships the same way (a data path's sudo line, printed in the refusal, goes first; the nginx site's
 sudo line is printed at the end). A compose image line, an odd file name, a removed migration and a
 migration that reads the map tables (it must run after the new map is in) are still shipped by hand. It also waits out a running pre-draw and the nightly backup's slot. If the map fails after the code is live, the code stays, the agent stays
-paused, and the report says what to run next.
+paused, and the report says what to run next: `rollback-map` only if the swap was committed.
 Typed over SSH, `ship-held` (but `--map`), `rollback` and `rollback-map` run on by themselves; a
 dropped connection stops only the view of them (`auto-release.sh status` then). With `--map` it
 stays in the terminal for sudo, and a dropped connection mid-deploy rolls the code back.
@@ -1630,11 +1703,13 @@ What is posted, each as one short message starting "RouteMaker beta:":
 - **The site:** every 10 minutes a user timer runs the local smoke tests (`smoke-test.sh --local --trails`:
   health, a route, a route on each trail graph (Mountain Bike, Gravel, Road Bike), place search, a
   tile; `export RM_ALERT_TRAILS=0` in `vars.sh` drops `--trails` on a host without trail routers) and `manage.py check_operations` in the worker (backups,
-  failed or wedged jobs, disk, the transit timetable's end). A failure seen twice in a row is
+  failed or wedged jobs, disk). A failure seen twice in a row is
   posted with its FAIL lines or the check's report; the same failure is posted again only once a
   day while it lasts, and "working again" when it clears. No check runs while a deploy pass holds
   the agent's lock (a deploy stops the api on purpose). The weekly rebuild's waiting job is
   reported as paused, not stale (above), so it never posts.
+- **A transit timetable about to run out:** posted at the first check that sees it, without
+  @everyone, and again once a week while it lasts (docs/OPERATIONS.md, "Transit schedule").
 - **What a tester sees** (backlog 2026-11-12, "Ready for a dozen testers"). The same check also
   posts:
   - the **public address** not answering: `https://$RM_BETA_HOST/healthz` asked from this host,
@@ -1649,13 +1724,29 @@ What is posted, each as one short message starting "RouteMaker beta:":
   - **restarts**: any container whose restart count went up since the last check, with "killed for
     memory" when Docker says so. A deploy recreates containers and starts their counts again,
     which is not posted.
+  - **memory kills inside a container** (a gunicorn worker, `pg_dump`), from the cgroup's
+    `oom_kill` count: the worker's or postgis's at once; the api's, with gunicorn's `SIGKILL`
+    and `WORKER TIMEOUT` lines, at 3 in an hour.
+  - **no nightly backup** by 07:45 UTC, at once. A killed backup reruns once by itself before
+    09:00 UTC; after that, `manage.py unwedge_job <id>`.
   - **the host short of memory or disk**: under 300 MiB available, or under 2048 MiB free on `/`,
     Docker's disk, `DATA_ROOT` or `$RM_STATE` (each disk once), seen twice in a row.
 
   Every number here is our default, unmeasured until beta carries a dozen riders; each can be set
   in `vars.sh`: `RM_ALERT_CERT_DAYS`, `RM_ALERT_5XX`, `RM_ALERT_SLOW_S`, `RM_ALERT_SLOW_N`,
-  `RM_ALERT_MEM_MIB`, `RM_ALERT_DISK_MIB`. These checks need nothing new installed beyond running
-  `alert.sh install` again, so the timer's copy is the new script.
+  `RM_ALERT_MEM_MIB`, `RM_ALERT_DISK_MIB`, `RM_ALERT_API_KILLS`, `RM_ALERT_WATCH_MIN`. Each deploy re-runs `alert.sh install` where
+  alerts are installed, so new or moved timers come with the release.
+- **The daily post**, 12:00 UTC, even when all is well: OK or ATTENTION, the last 24 h's memory
+  kills, the newest backup, free disk, certificate days and watch runs (under 100 is ATTENTION).
+  No post means the timers or the webhook stopped.
+- **Where**: the bot (`$RM_STATE/discord/bot-token`, the one that posts release notes) posts to
+  #health-summary (the owner, 2026-12-23); its id is found by name, at most once an hour, and kept
+  in `$RM_STATE/discord/health-channel` (write an id there to pick another channel). No bot, no
+  channel or a refused post: the webhook. The bot needs View Channel, Send Messages and "Mention
+  @everyone, @here and All Roles" there; without the last, alerts post but don't ping.
+- **Tags**: alerts tag @everyone (the owner, 2026-12-23, so a night alert reaches his phone); the
+  daily post, routine posts (scorecard, a deploy only waiting or held), clears and notes
+  don't. `$RM_STATE/alert-tag` changes it: `none`, or a user as `<@ID>`.
 - **The riders' status line** (the owner, 2026-11-12: one line in Go and Plan, only while
   degraded). The release agent writes `$RM_DATA/status/status.json` as `{"state": "updating"}`
   from the moment it stops the api until its pass ends; the same check writes
@@ -1762,8 +1853,9 @@ while a webhook is set, and nothing once `alert-webhook` is removed.
 post when the whole server is down, so a second user timer, `routemaker-beta-heartbeat`, installed
 by the same `alert.sh install`, pings a Healthchecks.io check every 5 minutes, and Healthchecks.io
 tells the owner when the pings stop. It pings only while the api's own `/healthz` on 127.0.0.1
-answers `ok`, so a dead api, database or Docker stops the pings just like a dead host, timer or
-network. It runs during a deploy pass too, so a deploy's planned downtime (usually under 5
+answers `ok` and a watch finished in the last 30 minutes, so a dead api, database or Docker, or a
+watch that stopped (its timer, a deploy lock held too long), stops the pings just like a dead host
+or network. It runs during a deploy pass too, so a deploy's planned downtime (usually under 5
 minutes, longer when a step is retried) also stops the pings: give the check a grace time well
 beyond that.
 

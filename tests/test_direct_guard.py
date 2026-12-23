@@ -1210,6 +1210,19 @@ class TestWorthItsMiles:
         got = routing._worth_first(own_option, options[0], [own_option, *options[1:]], ctx)
         return got[4]
 
+    def test_the_own_route_is_weighed_once_and_is_the_one_kept(self, monkeypatch) -> None:
+        """The ladder (`_fit_target`) hands the own route back in a tuple of its own: the plan
+        still sees its own route kept, and keeps the router's alternatives asked with it."""
+        own_trip, own_read = trip("own", 20.0), analysis("o", "1" * 200)
+        busy_trip, busy_read = trip("d", 12.8), analysis("d", "4" * 60 + "1" * 68)
+        reads = {id(own_trip): own_read, id(busy_trip): busy_read}
+        monkeypatch.setattr(refine, "analyse", lambda t, _ctx, _deadline: reads[id(t)])
+        own, copy = (own_trip, {}, {}, {}, None), (own_trip, {}, {}, {}, None)
+        said: dict = {}
+        fit = (busy_trip, {}, {}, {}, 40)
+        assert routing._worth_first(own, fit, [copy], context(), False, said) is own
+        assert [row["verdict"] for row in said["routes"]] == ["shortest", "kept"]
+
     def test_on_a_plan_for_ice_added_steep_descent_is_weighed_not_struck_out(
         self, monkeypatch
     ) -> None:

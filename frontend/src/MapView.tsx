@@ -121,7 +121,6 @@ import type { RailVisibility, Station, StationBadges, StationRole } from "./lib/
 import { attachRailInteraction, type StationFound } from "./railInteraction.ts";
 import { failedTiles, stressProbe, type TileErrorEvent } from "./lib/stressProtocol.ts";
 import federalLandUrl from "./federal-data/federal-land.json?url";
-import restrictedSitesUrl from "./restricted-data/restricted-sites.json?url&no-inline";
 import { addRestrictedSites } from "./lib/restrictedSites.ts";
 import { addDcMask } from "./lib/dcBoundary.ts";
 import { addFederalLand, loadFederalLand, setFederalVisibility, type FederalData, type FederalMap } from "./lib/federalLand.ts";
@@ -131,7 +130,7 @@ import { addWaterRestrooms, setWaterPrefs, waterLayerBefore, WATER_SOURCE_ID, ty
 import { addBeaches, type BeachData, type BeachMap } from "./lib/beaches.ts";
 import { attachWaterInteraction } from "./waterInteraction.ts";
 import { MASS_LAYER_IDS, massLayerIds } from "./massStyle.js";
-import { addClimbs, climbsUnder, CLIMBS_FROM_DEFAULT, CLIMBS_SOURCE_ID, setClimbsFrom, setClimbsOn, setTrailClimbs, subscribeHideBusy, type Climb, type ClimbCategory, type ClimbsMap } from "./lib/climbs.ts";
+import { addClimbs, climbsUnder, CLIMBS_FROM_DEFAULT, CLIMBS_SOURCE_ID, feedClimbs, fedClimbs, setClimbsFrom, setClimbsOn, setTrailClimbs, subscribeHideBusy, type Climb, type ClimbCategory, type ClimbsMap } from "./lib/climbs.ts";
 import { attachClimbInteraction } from "./climbInteraction.ts";
 import { climbCardAfterClose } from "./lib/climbCard.ts";
 import type { When } from "./lib/dials.ts";
@@ -429,7 +428,7 @@ interface Props {
   beaches?: BeachData | null;
   /** The rider's switches for their layer (lib/waterRestrooms.ts WaterPrefs): on, basic toilets, untreated water. */
   waterPrefs?: WaterPrefs;
-  /** The Climbs layer's climbs (lib/climbs.ts), once App has loaded them; null before. */
+  /** The Climbs layer's climbs near the view (app/useClimbs.ts); null before the first are in. */
   climbs?: readonly Climb[] | null;
   /** The Climbs switch (454: off until turned on). */
   climbsOn?: boolean;
@@ -778,6 +777,8 @@ export function MapView(props: Props) {
     return at >= 0 ? drawn[at].marker.getElement() : null;
   };
   const loaded = useRef(false);
+  // The same as state, for the markers drawn from the route alone: a route that came first gets them at the load.
+  const [mapLoaded, setMapLoaded] = useState(false);
   /** Set once the map has loaded: puts the federal-land layers in line with the prop. */
   const federalSync = useRef<(() => void) | null>(null);
   /** Set once the map has loaded: puts the water and restrooms layer in line with the props. */
@@ -973,18 +974,30 @@ export function MapView(props: Props) {
     /** True for the rest of the click that closed a climb card, so no water or federal card opens under it. */
     let climbClosing = false;
     let climbById = new Map<string, Climb>();
-    /** Add the Climbs layer when its data has come, then show or hide it with the switch. */
+    /** What the climbs' sources hold (lib/climbs.ts fedClimbs): fed again only when one of these changes. */
+    let climbsFed: { data: readonly Climb[] | null | undefined; on: boolean; from: ClimbCategory } | null = null;
+    /** Add the Climbs layer when its data has come, then show or hide it with the switch, holding only the climbs shown. */
     const syncClimbs = () => {
       const on = callbacks.current.climbsOn === true;
+      const from = callbacks.current.climbsFrom ?? CLIMBS_FROM_DEFAULT;
+      const data = callbacks.current.climbs;
       if (map.getSource(CLIMBS_SOURCE_ID)) {
         setClimbsOn(map as unknown as ClimbsMap, on);
-        setClimbsFrom(map as unknown as ClimbsMap, callbacks.current.climbsFrom ?? CLIMBS_FROM_DEFAULT);
-        climbCard?.close();
+        setClimbsFrom(map as unknown as ClimbsMap, from);
+        // More climbs near the view as the map moves: an open card stays.
+        const moved = climbsFed !== null && climbsFed.data !== data && climbsFed.on === on && climbsFed.from === from;
+        if (!climbsFed || climbsFed.data !== data || climbsFed.on !== on || climbsFed.from !== from) {
+          const fed = fedClimbs(data ?? [], on, from);
+          feedClimbs(map as unknown as ClimbsMap, fed);
+          climbById = new Map(fed.map((c) => [c.id, c]));
+          climbsFed = { data, on, from };
+        }
+        if (!moved) climbCard?.close();
         return;
       }
-      const data = callbacks.current.climbs;
       if (!data || data.length === 0) return;
-      climbById = new Map(data.map((c) => [c.id, c]));
+      climbsFed = { data, on, from };
+      climbById = new Map(fedClimbs(data, on, from).map((c) => [c.id, c]));
       // Under the street names, so a name is never drawn under a climb's dashes or summit (the owner, 2026-10-20:
       // "The climb dots go over the road name"): the names are placed first and a summit gives way to one, as two
       // summits give way to each other. Under the route, the water and the stations too. Without the names, the route.
@@ -992,7 +1005,7 @@ export function MapView(props: Props) {
       // all. In a ride the names are lifted over the route (lib/rideLabelOrder.ts): the climbs go under the route, and
       // under the names once home.
       const underNames = climbsTarget(map.getStyle().layers.map((layer) => layer.id), labelHomes.current);
-      addClimbs(map as unknown as ClimbsMap, data, on, iconPixelRatio(), underNames, callbacks.current.climbsFrom ?? CLIMBS_FROM_DEFAULT);
+      addClimbs(map as unknown as ClimbsMap, data, on, iconPixelRatio(), underNames, from);
     };
     const anyPopupOpen = () => popupsOpen(popup.current, rail, map.getContainer());
     /** Bring the federal-land layers in line with props.federalVisible, loading the data the first time. */
@@ -1496,6 +1509,8 @@ export function MapView(props: Props) {
     };
     document.addEventListener("visibilitychange", wakeStress);
     window.addEventListener("online", wakeStress);
+    /** The closed sites' feed (lib/restrictedFeed.ts), once the map and it have loaded. */
+    let restrictedFeed: { dispose(): void } | null = null;
 
     // A pan or zoom that got under way is not a long press.
     map.on("movestart", () => longPress.cancel());
@@ -1506,12 +1521,25 @@ export function MapView(props: Props) {
 
     map.on("load", () => {
       loaded.current = true;
+      setMapLoaded(true);
       // The grey outside the District, shown in Mass Ride mode only (OWNER-DECISIONS 418; lib/dcBoundary.ts):
       // over the base map, under its labels, the overlays and the route.
       addDcMask(map, callbacks.current.massArea === true, new Set(stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id)));
       // The closed sites (military areas, secure federal campuses, closed refuge land; lib/restrictedSites.ts): washed,
       // hatched and named, under the labels and the overlays. Always on: a map style, not a layer to choose.
-      addRestrictedSites(map, restrictedSitesUrl, darkMapOn(), new Set(stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id)));
+      // Only the sites near the view, from the zoom they show at (lib/restrictedFeed.ts).
+      addRestrictedSites(map, darkMapOn(), new Set(stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id)));
+      const feedSites = (): void =>
+        void import("./lib/restrictedFeed.ts").then(
+          ({ restrictedSitesFeed }) => {
+            if (disposed) return;
+            const sites = restrictedSitesFeed(map);
+            restrictedFeed = sites;
+            map.on("move", sites.update);
+          },
+          () => map.once("moveend", feedSites),
+        );
+      feedSites();
       // Plan mode's ghost (v0.7.0, lib/planFirst.ts): the route before the last update, dashed, under the route.
       map.addSource(GHOST_SOURCE, { type: "geojson", data: ghostData(callbacks.current.ghost) });
       map.addLayer({
@@ -2032,6 +2060,7 @@ export function MapView(props: Props) {
       stressCheck.cancel();
       document.removeEventListener("visibilitychange", wakeStress);
       window.removeEventListener("online", wakeStress);
+      restrictedFeed?.dispose();
       if (hoverFrame) cancelAnimationFrame(hoverFrame);
       gesture.cancel();
       longPress.cancel();
@@ -2047,6 +2076,7 @@ export function MapView(props: Props) {
       canvas.removeEventListener("mousedown", onRightDown);
       closePopup(false);
       loaded.current = false;
+      setMapLoaded(false);
       markers.current.forEach((m) => m.remove());
       markers.current = [];
       mapRef.current = null;
@@ -2375,7 +2405,7 @@ export function MapView(props: Props) {
       return new maplibregl.Marker({ element, anchor: "center" }).setLngLat([dock.lon, dock.lat]).addTo(map);
     });
     return () => drawn.forEach((marker) => marker.remove());
-  }, [props.route]);
+  }, [props.route, mapLoaded]);
 
   // A transit trip's lines past its first ride, and a text marker on each Metro and bus step, so the
   // dashed line is named in words as well as drawn (not buttons: they do nothing when pressed).
@@ -2396,7 +2426,7 @@ export function MapView(props: Props) {
       return new maplibregl.Marker({ element, anchor: "center" }).setLngLat([stop.lon, stop.lat]).addTo(map);
     });
     return () => drawn.forEach((marker) => marker.remove());
-  }, [props.route]);
+  }, [props.route, mapLoaded]);
 
   // The light times on the route (lib/lightTimes.ts): sunset and the end of civil twilight, or civil dawn
   // and sunrise, each where the rider will be then. A text label, named for a screen reader (the route
@@ -2445,7 +2475,7 @@ export function MapView(props: Props) {
     return () => {
       map.off("move", clear);
     };
-  }, [props.lightMarks]);
+  }, [props.lightMarks, mapLoaded]);
   useEffect(() => {
     const drawn = lightDrawn.current;
     return () => {
@@ -2505,7 +2535,7 @@ export function MapView(props: Props) {
       map.off("zoomend", place);
       marker?.remove();
     };
-  }, [props.route]);
+  }, [props.route, mapLoaded]);
 
   // After the map is made (its effect is above), so the hook finds it.
   // The tunnel check reads the rider's last fix and the route ahead (lib/tunnelDark.ts).
