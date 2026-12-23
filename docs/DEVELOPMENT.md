@@ -10151,8 +10151,8 @@ intersection list and the agency packet are not built yet.
   type and distance), distance, climb, descent and moving time, the route's warnings (the Avoid notice, the
   traffic-tolerant warning, parks to check before you go), the cue table, and the credits. **The handlebar strip**:
   a 3 by 11 inch page to print at actual size and cut out, the miles at 16 pt, the turn and the road (abbreviated
-  as on a unit's screen, "17th St NW") at 13 pt, a caution's short reason (Avoid-rated, Work zone, Crossing) small
-  under it, no notes on busier, calmer or unpaved stretches. Flagged crossings are notes to a course (the FIT and TCX
+  as on a unit's screen, "17th St NW") at 13 pt, a caution's short reason (Avoid-rated, Work zone, Crossing), a
+  circle's exit ("3rd exit") or the road crossed first small under it, a jog's later turns under the road, no notes on busier, calmer or unpaved stretches. Flagged crossings are notes to a course (the FIT and TCX
   budget can drop them) but a Caution on paper, as Ride says them.
 - **No place is named**, so a Home never is: the name is the ride type and distance, the plan's points Start,
   Stop N and Finish. Credits are `creditLine` (the GPX export's words) in every page's footer and once at the end.

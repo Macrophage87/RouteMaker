@@ -1291,6 +1291,13 @@ class DialsOut(Schema):
     easy_mtb: bool = Field(
         default=False, description="Whether the ride was planned with Easy MTB trails on."
     )
+    mtb_level: int | None = Field(
+        default=None,
+        description="The hardest trail level asked for, 0 for no MTB trails; null at the default.",
+    )
+    mtb_preferred: int | None = Field(
+        default=None, description="The preferred trail level asked for; null at the default."
+    )
     target_distance_m: int | None = Field(
         default=None,
         description="The rider's target distance the route was planned towards, if set.",
@@ -2306,6 +2313,10 @@ class DescriptionEntryOut(Schema):
             'lanes, for the client switch "Show bike lanes on high-stress roads" '
             "(OWNER-DECISIONS 275); null where that is `text`."
         ),
+    )
+    kinds: list[Literal["cobbles", "rails"]] | None = Field(
+        default=None,
+        description='On a "hazard": what it is, for the ride to word itself; null elsewhere.',
     )
     reason: str | None = Field(
         default=None,

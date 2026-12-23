@@ -56,6 +56,36 @@ test("parse: a tag cut at 80 characters has its last rule's days unknown", () =>
   assert.equal(parseHours(whole.slice(0, 80))![6], null);
 });
 
+test("parse: a day a cut tag no longer names is unknown, not closed", () => {
+  // The cut fell on the space after the last ";": Saturday's and Sunday's rules are gone whole.
+  const cut = "Mo 11:00-22:00; Tu 11:00-22:00; We 11:00-22:00; Th 11:00-22:00; Fr 11:00-04:00; ";
+  assert.equal(cut.length, 80);
+  assert.equal(parseHours(cut)![0], null);
+  assert.equal(parseHours(cut)![6], null);
+  assert.equal(openAt(cut, SUN_NOON), null);
+  assert.equal(openAt(cut, WED_NOON), true);
+  assert.match(hoursText(cut, SUN_NOON), /^Hours: .*…$/);
+  // A longer tag was never cut: its unnamed days are closed and its last rule is read.
+  const whole = "Mo 11:00-22:00; Tu 11:00-22:00; We 11:00-22:00; Th 11:00-22:00; Fr 11:00-04:00; Sa 11:00-04:00";
+  assert.equal(openAt(whole, SUN_NOON), false);
+  assert.equal(openAt(whole, at("2026-10-17T12:00")), true);
+});
+
+test("parse: a rule after a comma adds to the day; one after a semicolon replaces it", () => {
+  const lunchAndDinner = "Mo-Fr 11:30-14:30, Sa,Su 12:00-15:00, Mo-Su 17:00-22:00";
+  assert.equal(hoursText(lunchAndDinner, WED_NOON), "Open now · closes 2:30 PM");
+  assert.equal(openAt(lunchAndDinner, WED_9PM), true);
+  assert.equal(openAt("Mo-Su 11:30-14:30; Mo-Su 17:00-22:00", WED_NOON), false);
+  assert.equal(openAt("Mo-Su 10:00-20:00, We off", WED_NOON), false);
+  // Unknown stays unknown when a rule adds to it.
+  assert.equal(parseHours("We sunrise-14:00, Mo-Su 17:00-22:00")![3], null);
+});
+
+test("an end of 23:59 is midnight", () => {
+  assert.equal(hoursNow("Mo-Su 00:00-23:59", WED_NOON)!.always, true);
+  assert.equal(hoursText("Mo-Su 11:00-23:59", WED_NOON), "Open now · closes midnight");
+});
+
 test("open now, and when it changes", () => {
   assert.equal(openAt("Mo-Sa 10:00-19:00; Su off", WED_NOON), true);
   assert.equal(openAt("Mo-Sa 10:00-19:00; Su off", SUN_NOON), false);

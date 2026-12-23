@@ -9,7 +9,7 @@
  *
  * | Request                                   | Rule                                                  |
  * |-------------------------------------------|-------------------------------------------------------|
- * | navigation to / or /index.html            | network first, SHELL_TIMEOUT_MS, else the kept shell  |
+ * | navigation to / or /index.html            | network first, SHELL_TIMEOUT_MS or a 5xx: kept shell  |
  * | any other navigation                      | not intercepted (sign-in, the admin, /static, presets)|
  * | /assets/{food,climbs}-*.json, lang-*.js    | cache first; else fetched and kept on first use       |
  * | /assets/*                                 | precached at install; cache first                     |
@@ -163,16 +163,19 @@ export async function activate(scope, buildId) {
 async function shell(scope, request, buildId, timeoutMs) {
   const network = scope.fetch(request);
   network.catch(() => undefined);
+  let refused = null;
   const late = new Promise((resolve) => scope.setTimeout(() => resolve(null), timeoutMs));
   try {
     const answer = await Promise.race([network, late]);
-    if (answer) return answer;
+    // A server error is no app: the kept shell opens the kept routes. A sign-in or a 404 passes through.
+    if (answer && !(answer.status >= 500)) return answer;
+    refused = answer;
   } catch {
     // No network: the kept shell.
   }
   const cache = await scope.caches.open(buildCache(buildId));
   const kept = await cache.match(SHELL_KEY, ANY_VARY);
-  return kept ?? network;
+  return kept ?? refused ?? network;
 }
 
 /**

@@ -365,6 +365,23 @@ test("a jog (Q Street NW, 2026-10-16): each turn its own course point, a bear a 
   );
 });
 
+test("a jog's first course point says its own words: the crossing, the trail kept to, the trail led to", () => {
+  const stretch = (from: number, to: number, street: string, turn: object | null) =>
+    ({ kind: "stretch", from_m: from, to_m: to, from_mi: 0, to_mi: 0, street, tier: 2, facility: null, turn: turn && { onto: street, control: null, severity: null, ...turn }, text: "A stretch." });
+  const first = (street: string, turn: object) =>
+    compileCourse(
+      sampleRoute({
+        description: [stretch(0, 500, "Q Street Northwest", null), stretch(500, 530, street, turn), stretch(530, 3000, "Elm Street", { movement: "left" })],
+        leg_ends: [300],
+      } as never),
+      GENERIC,
+      "tcx",
+    ).cues[1].text;
+  assert.equal(first("path", { movement: "left", cross: "Western Avenue" }), "Cross Western Avenue.");
+  assert.equal(first("D Trail", { movement: "right", stay: true }), "Right to stay on D Trail.");
+  assert.equal(first("path", { movement: "right", toward: "Rock Creek Trail" }), "Right onto the path to Rock Creek Trail.");
+});
+
 test("a crossing's note says to cross the road it names, within the device's length", () => {
   assert.equal(crossName("Redland Road"), "Cross Redland Rd");
   assert.equal(crossName("unnamed road"), "Cross");

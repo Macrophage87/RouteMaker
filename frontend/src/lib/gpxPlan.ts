@@ -27,6 +27,7 @@ export const REFINE_ADD = 5;
 export const REFINE_GOAL = 0.97;
 import { haversineM, knownOutside, type LonLat } from "./geo.ts";
 import { PLAN_TYPE_PREFIX, parseDialsComment, type GpxFile, type GpxRoute } from "./gpx.ts";
+import { fitMtbLevel, isMtb } from "./mtbMode.ts";
 import { DEFAULT_PRESET, resolvePreset, type PresetId } from "./presets.ts";
 import { fitSharpTurnWeight, fitWaitWeight, isCarrying, isWhen, fitTrailLevel, offersEasyMtb, offersPaved, offersStopsAndTurns, type Dials } from "./dials.ts";
 import { cumulative, dedupe, fidelity, placesAlong, refineVias, significantIndexes, viaPoints, type Fidelity } from "./trackMatch.ts";
@@ -320,6 +321,9 @@ function rideOf(route: GpxRoute | undefined, notes: ImportNote[]): Pick<Imported
   // The hardest trail level (the Surface setting), as a link's level=N; held to what the ride type takes.
   const level = Number(fields.level);
   if (fields.level !== undefined && fitTrailLevel(id, { ...dials, mtbLevel: level }) !== undefined) dials.mtbLevel = level;
+  const preferred = fitMtbLevel(Number(fields.prefer));
+  if (isMtb(id) && preferred !== undefined) dials.mtbPreferred = preferred;
+  if (fields.outback === "1") dials.outAndBack = true;
   // Plan's Fewer turns and wait weight (Ride settings popup), as a link's fewerturns=1 and waits=N.
   if (fields.fewerturns === "1" && offersStopsAndTurns(id)) dials.fewerTurns = true;
   const waits = fitWaitWeight(id, Number(fields.waits));

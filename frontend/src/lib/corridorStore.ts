@@ -41,6 +41,7 @@ import {
   type TileJob,
 } from "./corridor.ts";
 import type { LonLat } from "./geo.ts";
+import { keptDatabase, resultOf } from "./keptDatabase.ts";
 import { keptRanges, keptTile } from "./offlineRouteStore.ts";
 import { fetchTile, httpUrl } from "./stressProtocol.ts";
 
@@ -54,35 +55,23 @@ const REV_HEADER = "X-Corridor-Rev";
 const budget = new ByteBudget();
 
 function indexedDbStore(): RangeStore & { all(): Promise<KeptRange[]> } {
-  let opened: Promise<IDBDatabase> | null = null;
-  const db = () =>
-    (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(CORRIDOR_DB, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("ranges", { keyPath: "key" });
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => {
-        opened = null;
-        reject(request.error);
-      };
-    }));
-  const read = async <T>(act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
-    const store = (await db()).transaction("ranges", "readonly").objectStore("ranges");
-    return new Promise<T>((resolve, reject) => {
-      const request = act(store);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-  };
+  const db = keptDatabase(CORRIDOR_DB, (made) => void made.createObjectStore("ranges", { keyPath: "key" }));
+  function read<T>(act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    return db("ranges", "readonly", (tx) => resultOf(act(tx.objectStore("ranges"))));
+  }
   // A write is done when its transaction completes; a quota error arrives as the transaction's abort.
-  const write = async (act: (store: IDBObjectStore) => void): Promise<void> => {
-    const tx = (await db()).transaction("ranges", "readwrite");
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onabort = () => reject(tx.error ?? new DOMException("aborted", "AbortError"));
-      tx.onerror = () => reject(tx.error);
-      act(tx.objectStore("ranges"));
-    });
-  };
+  const write = (act: (store: IDBObjectStore) => void): Promise<void> =>
+    db(
+      "ranges",
+      "readwrite",
+      (tx) =>
+        new Promise<void>((resolve, reject) => {
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error ?? new DOMException("aborted", "AbortError"));
+          tx.onerror = () => reject(tx.error);
+          act(tx.objectStore("ranges"));
+        }),
+    );
   return {
     get: (key) => read<KeptRange | undefined>((s) => s.get(key) as IDBRequest<KeptRange | undefined>),
     put: (range) => write((s) => void s.put(range)),

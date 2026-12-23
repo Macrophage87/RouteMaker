@@ -2701,4 +2701,18 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // Go and Plan's notice that a kept map for no signal is out of date (RegionPackNotice.tsx; needs a native check).
   "Map for no signal is out of date": "बिना सिग्नल के लिए नक्शा पुराना है",
   "Update ({size})": "अपडेट करें ({size})",
+  // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
+  "Bumpy, and slippery when wet.": "ऊबड़-खाबड़, और गीला होने पर फिसलन भरा।",
+  "Cross them square on, a wheel can drop into the groove.": "इन्हें सीधे समकोण पर पार करें, पहिया खाँचे में फँस सकता है।",
+  // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
+  "Red blaze": "लाल ट्रेल चिह्न",
+  "Orange blaze": "नारंगी ट्रेल चिह्न",
+  "Yellow blaze": "पीला ट्रेल चिह्न",
+  "Green blaze": "हरा ट्रेल चिह्न",
+  "Blue blaze": "नीला ट्रेल चिह्न",
+  "Purple blaze": "बैंगनी ट्रेल चिह्न",
+  "White blaze": "सफ़ेद ट्रेल चिह्न",
+  "Black blaze": "काला ट्रेल चिह्न",
+  "Brown blaze": "भूरा ट्रेल चिह्न",
+  "Pink blaze": "गुलाबी ट्रेल चिह्न",
 };

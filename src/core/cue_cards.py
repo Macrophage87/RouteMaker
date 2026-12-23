@@ -24,9 +24,9 @@ flagged crossing).
 from __future__ import annotations
 
 import math
-import unicodedata
 
 from routemaker import unnamed
+from routemaker.describe import ordinal
 
 from . import (
     cue_glyphs_head,
@@ -36,7 +36,7 @@ from . import (
     cue_glyphs_turn,
 )
 from .route_picture import Canvas
-from .share_preview import _glyph_data
+from .share_preview import _glyph_data, fold
 
 WIDTH, HEIGHT = 1179, 2556
 CLEAR_TOP = round(HEIGHT * 0.2)
@@ -185,7 +185,7 @@ def cue_rows(
                         "across": bool(turn.get("across")),
                     },
                 )
-                | {"_move": turn["movement"], "_road": road}
+                | {"reason": _turn_reason(turn), "_move": turn["movement"], "_road": road}
             )
         elif kind == "stretch" and turn.get("severity"):
             # A flagged junction carried straight on into a stretch, as Ride warns of it
@@ -212,6 +212,16 @@ def cue_rows(
 
 def _row(at: float, turn: str, road: str, arrow: dict) -> dict:
     return {"at_m": at, "turn": turn, "reason": "", "road": road, "then": "", "arrow": arrow}
+
+
+def _turn_reason(turn: dict) -> str:
+    """What the turn and road do not say: a circle's exit, or the road crossed before the turn
+    (lib/cueSheetPdf.ts rowOf)."""
+    if turn.get("exit"):
+        return f"{ordinal(turn['exit']['number'])} exit"
+    if turn.get("across") and not turn.get("cross"):
+        return f"Cross {abbreviate(_crossed(turn['across'])) or CROSS_UNNAMED} first"
+    return ""
 
 
 def _caution(at: float, reason: str, entry: dict) -> dict:
@@ -463,15 +473,6 @@ def draw_arrow(
 
 
 # --- the text ----------------------------------------------------------------------------------
-
-
-# The glyph tables are ASCII (and · ©): a rider's "Ben’s" or "Café" is folded to "Ben's", "Cafe".
-FOLD = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "..."})
-
-
-def fold(words: str) -> str:
-    text = unicodedata.normalize("NFKD", str(words).translate(FOLD))
-    return "".join(ch for ch in text if not unicodedata.combining(ch))
 
 
 def _width(words: str, g) -> int:

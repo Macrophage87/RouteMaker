@@ -7,10 +7,10 @@
  * Read (the OSM wiki's Key:opening_hours specification, the common part of it): "24/7"; rules split on ";" (and on
  * "," before a day, the spec's additional rule); each rule's days ("Mo-Fr", "Sa,Su"; none is every day) and times
  * ("10:00-18:00", several with ","), or "off"/"closed". A later rule for a day replaces an earlier one; a day no rule
- * names is closed; a time past midnight ("22:00-02:00") runs into the next day. Holidays ("PH off", "SH ...") are
+ * names is closed; after a "," it adds to them. A time past midnight ("22:00-02:00") runs into the next day. Holidays ("PH off", "SH ...") are
  * left out, as the app does not know the holidays. Anything else (months, weeks, sunrise, comments) is not read, so
- * nothing is claimed for it. The data files cut each tag at MAX_TEXT characters (scripts/build_water_restrooms.py),
- * so a tag that long has its last rule's days treated as unknown, and "Sa 11." is unknown, not closed.
+ * nothing is claimed for it. Older data files cut each tag at HOURS_CUT_AT characters, so in a tag just that long the
+ * last rule's days, and the days no rule names, are unknown, not closed.
  *
  * Plain data in, plain data out, so node --test runs all of it.
  */
@@ -18,7 +18,7 @@ import { t } from "./i18n.ts";
 
 /** The region's clock: the place's hours are its local time, whatever zone the phone is in. */
 export const HOURS_ZONE = "America/New_York";
-/** The data files' cut (scripts/build_water_restrooms.py MAX_TEXT): a tag this long may have lost its end. */
+/** Where older data files cut the tag: one of just this length may have lost its end; a longer one is whole. */
 export const HOURS_CUT_AT = 80;
 
 const DAY = 24 * 60;
@@ -61,7 +61,7 @@ function spans(times: string): Span[] | null {
     const m = /^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/.exec(part.trim());
     if (!m) return null;
     const from = minutes(m[1]);
-    const to = minutes(m[2]);
+    const to = m[2] === "23:59" ? DAY : minutes(m[2]); // 23:59 is written for midnight.
     if (from === null || to === null || from >= DAY) return null;
     // "18:00-24:00" ends at midnight; "22:00-26:00" is OSM's way to say 2 AM the next day.
     out.push([from, to > DAY ? to - DAY : to === DAY ? DAY : to]);
@@ -76,12 +76,12 @@ const HOLIDAY_AFTER = new RegExp(`^((?:${DAY_CODE}[-,\\s]*)+),\\s*(?:PH|SH)\\b`)
 const HOLIDAY_BEFORE = new RegExp(`^(?:PH|SH)\\s*,\\s*(?=${DAY_CODE})`);
 
 /** The rules of a tag: split on ";", and on "," where a day follows a time or "off" (an additional rule). */
-function rules(spec: string): string[] {
+function rules(spec: string): Array<{ rule: string; adds: boolean }> {
   return spec
     .split(";")
-    .flatMap((rule) => rule.split(ADDITIONAL))
-    .map((rule) => rule.trim().replace(HOLIDAY_AFTER, "$1").replace(HOLIDAY_BEFORE, ""))
-    .filter((rule) => rule && !HOLIDAY.test(rule));
+    .flatMap((part) => part.split(ADDITIONAL).map((rule, i) => ({ rule, adds: i > 0 })))
+    .map(({ rule, adds }) => ({ rule: rule.trim().replace(HOLIDAY_AFTER, "$1").replace(HOLIDAY_BEFORE, ""), adds }))
+    .filter(({ rule }) => rule && !HOLIDAY.test(rule));
 }
 
 // A list or a ride's Detour reads thousands of places' hours at once, most of them alike: each tag is read once.
@@ -100,12 +100,13 @@ function readHours(hours: string): Week | null {
   const spec = hours.trim();
   if (!spec) return null;
   if (spec === "24/7") return CODES.map(() => [[0, DAY] as Span]);
-  const cut = spec.length >= HOURS_CUT_AT;
+  // Measured untrimmed: the cut can fall on a space.
+  const cut = hours.length === HOURS_CUT_AT;
   const list = rules(spec);
   if (list.length === 0) return null;
-  const week: Array<readonly Span[] | null> = CODES.map(() => []);
+  const week: Array<readonly Span[] | null | undefined> = CODES.map(() => undefined);
   let anyRead = false;
-  for (const [i, rule] of list.entries()) {
+  for (const [i, { rule, adds }] of list.entries()) {
     const m = DAYS_RE.exec(rule);
     const days = m ? dayList(m[1].replace(/\s+/g, "")) : CODES.map((_, d) => d);
     if (!days) return null;
@@ -115,10 +116,14 @@ function readHours(hours: string): Week | null {
     // A rule with no days that cannot be read leaves nothing known; one with its days leaves just them unknown.
     if (read === null && !m) return null;
     if (read !== null) anyRead = true;
-    for (const d of days) week[d] = read;
+    for (const d of days) {
+      const before = week[d];
+      // "off" after a comma still closes the day.
+      week[d] = adds && before !== undefined && read?.length !== 0 ? before && read && [...before, ...read] : read;
+    }
   }
-  // Days no rule names are closed only where some rule could be read.
-  return anyRead ? week : null;
+  // Days no rule names are closed only where some rule could be read, and unknown where a rule may have been cut off.
+  return anyRead ? week.map((day) => (day === undefined ? (cut ? null : []) : day)) : null;
 }
 
 /** The weekday (0 Sunday) and the minute of the day at `at` on the region's clock. */
@@ -243,8 +248,8 @@ export function hoursClean(hours: string): string {
   if (spec === "24/7") return t("Open 24 hours");
   const names = DAY_NAMES();
   const code = (c: string) => names[CODES.indexOf(c as (typeof CODES)[number])] ?? c;
-  let list = rules(spec);
-  const cut = spec.length >= HOURS_CUT_AT;
+  let list = rules(spec).map(({ rule }) => rule);
+  const cut = hours.length === HOURS_CUT_AT;
   // A cut tag's last rule is shown only up to its last whole time span ("Sa 07:00-14:00,16:00-" is "Sat 7 AM–2 PM…").
   if (cut && list.length > 0) {
     const last = list[list.length - 1];

@@ -290,6 +290,17 @@ test("the shell: offline, the kept one; with none kept, the network's failure", 
   await assert.rejects(respond(empty, "shell", nav("/"), "b1"), /Failed to fetch/);
 });
 
+test("the shell: a server error gives way to the kept shell; a sign-in or a missing page passes through", async () => {
+  const kept = new Map([[`${ORIGIN}${SHELL_KEY}`, new FakeResponse(SHELL("b1"), 200, "kept-shell")]]);
+  for (const [status, label] of [[502, "kept-shell"], [530, "kept-shell"], [401, "refused"], [404, "refused"]]) {
+    const scope = fakeScope({ network: () => new FakeResponse("", status, "refused") });
+    scope.stores.set(buildCache("b1"), kept);
+    assert.equal((await respond(scope, "shell", nav("/"), "b1")).label, label, String(status));
+  }
+  const empty = fakeScope({ network: () => new FakeResponse("", 502, "refused") });
+  assert.equal((await respond(empty, "shell", nav("/"), "b1")).label, "refused");
+});
+
 test("the shell: a network slower than the timeout gives way to the kept shell", async () => {
   const scope = fakeScope({ network: () => new Promise(() => undefined) });
   scope.stores.set(buildCache("b1"), new Map([[`${ORIGIN}${SHELL_KEY}`, new FakeResponse(SHELL("b1"), 200, "kept-shell")]]));
