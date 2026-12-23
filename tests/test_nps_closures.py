@@ -923,17 +923,11 @@ def test_the_rebuild_refuses_without_the_ncr_file_unless_allowed(tmp_path):
 
 
 def test_the_help_text_names_both_levee_parks_and_when_a_road_stays_open():
-    import importlib
-    import sys
+    import re
     from pathlib import Path
 
-    generator = Path(__file__).resolve().parent.parent / "docs" / "generator"
-    sys.path.insert(0, str(generator))
-    try:
-        v400 = importlib.import_module("v400")
-    finally:
-        sys.path.remove(str(generator))
-    text = " ".join(" ".join(new.split()) for _old, new, _n in v400.R_NPS["routing"])
+    page = Path(__file__).resolve().parent.parent / "frontend" / "public" / "about" / "routing.html"
+    text = " ".join(re.sub(r"<[^>]+>", " ", page.read_text(encoding="utf-8")).split())
     assert "In both Everglades and Big Cypress, the South Florida Water Management" in text
     assert "the road's own map tags must show it open to cars. Otherwise it closes." in text
     assert "unpaved road open to cars stays open" not in text

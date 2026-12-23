@@ -231,14 +231,11 @@
 <figcaption>Where a rating comes from, and what it is used for.</figcaption>
 </figure>
 <ul>
-<li>Six levels: LTS 1, which suits children, to LTS 4 for the most traffic-tolerant riders, then 4.5 and
+<li>Six levels of traffic stress, on the Level of Traffic Stress (LTS) scale: LTS 1, which suits children, to LTS 4 for the most traffic-tolerant riders, then 4.5 and
 Avoid for the worst roads, with half steps between.</li>
-<li>A road's level is our raters' call from all its data, rider input included; roads not yet rated are
-estimated from the LTS tables. The agencies' ratings are shown beside ours on the road panel, never used as the level; Maryland SHA's
-5 (bicycles prohibited) still closes the road.</li>
+<li>A road's level is set by our raters from all its data, riders' input included. Roads not yet rated are estimated from the LTS tables. Agencies' ratings are shown for comparison only.</li>
 <li>Every road in the region has been rated again from all the data RouteMaker holds;
-any level that differed from an agency's, the estimate or the map was checked by skeptical reviewers. An agency's rating is evidence, not the final word: where we keep a different
-level, the road panel's Why line says why (<a href="#review">The 2026 review</a>).</li>
+where a new level differed from an agency's, a second reviewer checked it (<a href="#review">The 2026 review</a>).</li>
 <li>The level colors the map and sets what a road costs a route. Hills, pavement and scenery never
 change it.</li>
 <li>Riders can suggest a level from the road panel; every suggestion is reviewed by hand.</li>
@@ -274,11 +271,9 @@ change it.</li>
 
   <section>
     <h2 id="levels">The levels</h2>
-<p>The scale is Level of Traffic Stress (LTS), a widely used four-level scale for
-    bike riding, plus a fifth level of RouteMaker's own called Avoid. Each level below
-    gives the words the road panel and the map legend use.
-    On the map, each level also has its own line width and dash pattern, so the
-    levels can be told apart without color.</p>
+<p>The scale is Level of Traffic Stress (LTS), a widely used four-level scale <span class="cite">(<a href="#ref-24" aria-label="Source 24">24</a>, <a href="#ref-16" aria-label="Source 16">16</a>)</span>, plus RouteMaker's own fifth level, Avoid. Below are the words
+    the road panel and legend use. On the map each level also has its own line width and dash, so it reads without
+    color.</p>
 <details class="more"><summary>More: The levels</summary>
 <div class="more-body">
     
@@ -308,19 +303,40 @@ change it.</li>
     switch, in Settings, Display, changes the map to colors that don't rely
     on red and green, draws the lines a little bolder, and gives the street names stronger contrast.
     The dash patterns stay the same.</p>
+    <h3>Surfaces and sidewalks on the map</h3>
+    <p>Gravel and other unpaved surfaces not mapped as rough are gray. Dirt, grass and other natural surfaces,
+    and rutted tracks, are earth-toned. Both are darker when busier and have a dotted center line. The legend
+    has a Gravel row and a Dirt row. Your route's line and its elevation chart use the same colors, and the
+    route's sections say gravel or dirt in words.</p>
+    <p>A paved path has a solid line along each side; an unpaved trail has none. A trail with no surface mapped
+    may be either: it has short dashes and no side lines, unless it runs beside a road or was built for bikes,
+    which shows as paved. A short bridge is drawn like its trail; tap it for its own surface.</p>
+    <p>Most sidewalks show only on a route that rides them, or where one is the only link between trails;
+    routes still count its level. On your route's line, a sidewalk ridden as a last resort, or one beside a
+    street, is light gray with short dark breaks, like concrete slabs, not its level's color, and the route's
+    legend lists it as Sidewalk.</p>
   </div></details>
 </section>
 
   <section>
     <h2 id="popular">Popular corridors</h2>
-<p>The busiest bike corridors stand out in their own line. In a city the map builds up as a road
-    map does for cars: the busier corridors are among the first lines drawn, at zoom 12, the others
-    join at zoom 13, and every corridor is drawn over the plain streets of its level. The well-known corridors, such as Q Street, R Street and
-    Pennsylvania Avenue, are named at zoom 10 and 11 as the long trails are
-    (closer in, the base map names them). A
-    corridor never changes a rating or a route.</p>
+<p>The busiest bike corridors, modeled from a year of Capital Bikeshare trips <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>, are drawn bolder
+    than other streets, so the routes riders use most stand out. A corridor never changes a rating or a
+    route.</p>
 <details class="more"><summary>More: Popular corridors</summary>
 <div class="more-body">
+    <h3>How "busiest" is set</h3>
+    <p>Each pair of docks with trips between them is routed over the map's roads and paths with a plain bike
+    cost: a meter costs 1.0 at LTS 1, 1.15 at LTS 2, 1.5 at LTS 3, 2.2 at LTS 4 and 4.0 at Avoid, and 0.9 on a
+    traffic-free path. Every piece of road on the way takes that pair's trips a day. A dock is placed at the
+    nearest junction within 820 ft [250 m]. A street's class is set by the most trips a day any piece of it
+    carries: class 1 from 25, class 2 from 75 and class 3 from 200. All of these figures are our defaults, not
+    measured. The year of trips has about 11,900 trips a day over 870 docks.</p>
+    <h3>How they are drawn</h3>
+    <p>In a city the map builds up as a road map does for cars: the busier corridors are among the first
+    lines drawn, at zoom 12, the others join at zoom 13, and every corridor is drawn over the plain streets of
+    its level. The well-known corridors, such as Q Street, R Street and Pennsylvania Avenue, are named at zoom
+    10 and 11 as the long trails are (closer in, the base map names them).</p>
     
     <p>The corridors are modeled from a year of Capital Bikeshare trips <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>: each
     trip's two docks are joined by a route over RouteMaker's streets, so they are not traced from
@@ -335,29 +351,31 @@ change it.</li>
     track is mapped as a line of its own beside it, such as 15th Street NW beside its cycle track, is not drawn until
     zoom 15 and is faint from there on, so the bike way is the main line. A road only tagged as having one, with none
     mapped beside it, is drawn as usual.</p>
-  </div></details>
+  
+</div></details>
 </section>
 
   <section>
     <h2 id="rating">How a road gets its rating</h2>
-<p>Our raters, AI agents, set each road's level from all the data held for it: OpenStreetMap, traffic
-counts, speeds, lanes, bike facilities and riders' input. They start from the published LTS criteria and may depart
-from them, saying why; big departures get a second, skeptical review. The road panel's Why line shows their reasons.
-Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT's and Maryland SHA's
-    ratings are shown beside ours on the road panel, never used as the level, and the raters don't see them; a road
-    Maryland SHA rates 5 (bicycles prohibited) is still closed to bikes. The page
-    <a href="#which-rating">Which rating wins</a> explains
-    the order, with a diagram.</p>
+<p>AI raters set each road's level by following our written guideline, which starts from the
+published LTS tables <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span>. They weigh speed, lanes, bike lanes, traffic and road type. The road panel's
+Why line gives their reasons. Roads not yet rated are estimated from the same tables.</p>
 <details class="more"><summary>More: How a road gets its rating</summary>
 <div class="more-body">
+    <p>The raters use all the data held for a road: OpenStreetMap, traffic counts, speeds, lanes, bike
+    facilities and riders' input. They may depart from the published criteria, saying why; big departures get a
+    second, skeptical review. Montgomery County's, the District Department of Transportation's (DDOT) and the
+    Maryland State Highway Administration's (SHA) ratings are shown beside ours on the road panel, never used as
+    the level, and the raters don't see them. A road Maryland SHA rates 5 (bicycles prohibited) is still closed
+    to bikes. <a href="#which-rating">Which rating wins</a> gives the order, with a diagram.</p>
     
-    <p>The guideline starts from the published LTS method (Furth's definitions and tables), the same
+    <p>The guideline starts from the published LTS method (Furth's definitions and tables <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span>), the same
     on both sides of every county and state line. It weighs these, in this order:</p>
     <ol>
       <li><strong>Speed.</strong> The posted speed limit, and in the City of Alexandria
       the limit the city records for the street. Where none is mapped, it uses the
-      legal default in the District, 20 mph [32 km/h]. In Maryland's, Virginia's and
-      West Virginia's towns and cities it uses Maryland DOT's estimates by road type, 25 to
+      legal default in the District, 20 mph [32 km/h] <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span>. In Maryland's, Virginia's and
+      West Virginia's towns and cities it uses Maryland DOT's estimates by road type <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>, 25 to
       35 mph [40 to 56 km/h]. Virginia's and West Virginia's minor through streets take those states'
       own law, 25 mph [40 km/h], where Maryland's estimate is 30 mph [48 km/h]. Outside towns it uses 50 to 55 mph [80 to 89 km/h] on through
       roads. Where in doubt it assumes the faster figure. Otherwise each state's legal default
@@ -380,25 +398,17 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
       minor through road below "Fine for adults". A rater can still depart from
       either (see <a href="#corrections">Corrections</a>).</li>
       <li><strong>Surface.</strong> A rough surface, such as dirt or grass, keeps a
-      road out of the calmest level. On the map, gravel and other unpaved surfaces not mapped
-      as rough are gray. Dirt, grass and other natural surfaces, and rutted tracks, are
-      earth-toned. Both are darker when busier and have a dotted center line. The legend has a
-      Gravel row and a Dirt row. Your route's line and its elevation chart use the same colors,
-      and the route's sections say gravel or dirt in words. A paved path has a solid
-      line along each side; an unpaved trail has none. A trail with no surface mapped may be either:
-      it has short dashes and no side lines, unless it runs beside a road or was built for bikes,
-      which shows as paved. A short bridge is drawn like its trail; tap it for its own surface. Most sidewalks show only on a route that
-      rides them, or where it is the only link between trails; routes still count its level. On your route's
-      line a sidewalk ridden as a last resort, or one beside a street, is light gray with short dark breaks, like
-      concrete slabs, not its level's color, and the route's legend lists it as Sidewalk.</li>
+      road out of the calmest level. </li>
     </ol>
     <p>In the District, the city's own street records (posted speed, lanes, bike lanes and
     parking) take priority over the map's tags. The city's record can make a street one-way, but a street the map
-    shows as one-way stays one-way unless the owner has confirmed it is two-way, and Mass Ride keeps it one-way
+    shows as one-way stays one-way unless it has been confirmed two-way, and Mass Ride keeps it one-way
     either way. Roads a rater has rated take
     the rater's level (see <a href="#corrections">Corrections</a>).</p>
-    <p>Ratings are updated with each weekly map data update.</p>
-  </div></details>
+    <p>Ratings change in routes with each map update; re-rated roads change on the map overnight.</p>
+      <p>In the District, DDOT's bus lane layer <span class="cite">(<a href="#ref-34" aria-label="Source 34">34</a>)</span> is shown on the road panel and given to the raters as
+    information only; it never sets a level by itself.</p>
+</div></details>
 </section>
 
   <section>
@@ -445,7 +455,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
 <text class="ts" x="10" y="266" text-anchor="start">rates the road</text>
 </svg>
 </div>
-<figcaption>The first source that rates a road decides its level. Montgomery County's, DDOT's and Maryland SHA's ratings are shown beside ours on the road panel, never used as the level; a road Maryland SHA rates 5 (bicycles prohibited) is closed to bikes. Two rules sit above the estimate: a rural road open to cars is at least LTS 2, and an alley or other service road open to cars is at least LTS 1.5, unless a rater's call for that road sets its level.</figcaption>
+<figcaption>The first source that rates a road decides its level. Agencies' ratings are shown for comparison only.</figcaption>
 </figure>
 <details class="more"><summary>More: Which rating wins</summary>
 <div class="more-body">
@@ -456,7 +466,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
       input and corrections included, for reasons such as fast drivers, poor sightlines or a dangerous merge,
       with the reasons in the road panel's Why line. This includes the
       <a href="#review">2026 review of every road</a>, roads rated again when their facts change or riders
-      answer a survey spot on them, and the owner's own corrections.</li>
+      answer a survey spot on them, and corrections made by hand.</li>
       <li><strong>An estimate from the LTS tables.</strong> Where no rater has rated a road yet, its level is
       estimated from OpenStreetMap <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span> and
       street facts with the published tables the raters start from, described below, the same way on both
@@ -466,8 +476,8 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
     Stress <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>, DDOT's Bicycle Level of Traffic Stress in the
     District <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span> and Maryland DOT State Highway
     Administration's statewide ratings <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span> are read and
-    shown beside ours on the road panel, for comparison; none of them sets a road's level (the owner, 13 November
-    2026, after finding some badly off: Maryland SHA rated a 50 mph [80 km/h] road with 20,000 cars a day LTS 1). The one exception is
+    shown beside ours on the road panel, for comparison; none of them sets a road's level (since 13 November
+    2026; some were badly off: Maryland SHA rated a 50 mph [80 km/h] road with 20,000 cars a day LTS 1). The one exception is
     Maryland SHA's 5, which says bicycles are prohibited: that is about access, not stress, and closes the road. The
     table shows how each agency's level is read for the panel.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="How each agency&#x27;s levels are read">
@@ -571,7 +581,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
     did, unless a correction or one of the DDOT rules came first, so much of the agreement on those three charts is
     the map using the agency's level, and where they differed, the map's level came from a correction, a DDOT rule or
     the estimate. Since 13 November 2026 no agency's level is used (<a href="#which-rating">Which rating wins</a>). Arlington's index is not in that order at all,
-    though some of the owner's corrections there cite it, so its chart is the most independent of the four.
+    though some corrections there cite it, so its chart is the most independent of the four.
     The first <a href="#review">2026 review</a> weighed agency ratings as evidence. From the second, on
     9 November 2026, each road is rated from its own evidence without looking at any agency's rating, the
     estimate's or the map's, and only then compared: where they differ, our level needs a concrete fact to
@@ -785,7 +795,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
 <line class="axis" x1="10" y1="4" x2="10" y2="438"/>
 </svg>
 </div>
-<figcaption>Arlington County's Bike Comfort Index ratings against RouteMaker's map levels, 2026-11-06, over 202 mi [326 km]. The same level on 49.5%; within one and a half levels on 95.5%. Arlington rates comfort, not stress: Most Comfortable, Comfortable, Less Comfortable and Not Recommended are read as 1 to 4, and its unrated streets and trails are left out.</figcaption>
+<figcaption>Arlington County's Bike Comfort Index ratings against RouteMaker's map levels, 2026-11-06, over 202 mi [326 km]. The same level on 49.5%; within one and a half levels on 95.5%. Arlington rates comfort, not stress: Most Comfortable, Comfortable, Less Comfortable and Not Recommended are read as 1 to 4, and its unrated streets and trails are left out <span class="cite">(<a href="#ref-33" aria-label="Source 33">33</a>)</span>.</figcaption>
 </figure>
     <h3 id="test-cases">Test cases</h3>
     <p>The roads where the two agencies disagree most are kept as test cases. Whenever the ratings or
@@ -808,7 +818,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
 </tbody>
 </table>
 </div>
-    <p>Arlington's Bike Comfort Index is cited, not copied: where the owner's review rates an Arlington street
+    <p>Arlington's Bike Comfort Index is cited, not copied: where our review rates an Arlington street
     differently, the road panel's Why note says what the index calls it and why ours differs, such as "Arlington's
     Bike Comfort Index calls this street Most Comfortable; we rate it 1.5: one lane each way, under 1,000 cars a
     day." Every Arlington street the index rates ends its Why line with the index's level,
@@ -821,15 +831,16 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
 
   <section>
     <h2 id="review">The 2026 review of every road</h2>
-<p>On 1 November 2026 every road in the region open to bikes, about 78,900 miles [127,000 km], was rated
-    again from everything RouteMaker holds about it: its posted or default speed, lanes, traffic count, bike
-    lane or path, road type, and every agency rating that covers it. Roads with the same evidence
-    were rated together, on the full scale with half steps. Wherever the new level differed from an agency's,
-    from the estimate or from the map, skeptical reviewers checked it again, looking for a fact that would put
-    it higher or lower. AI agents did the rating and the checks, working
-    to RouteMaker's written rules, and the owner approved each state's results before they were loaded.</p>
+<p>In November 2026 every road open to bikes, about 78,900 miles [127,000 km], was rated again from all
+    the data we hold. Where a new level differed from an agency's, the estimate or the map, a second reviewer
+    checked it. Each state's results were approved before they were loaded.</p>
 <details class="more"><summary>More: The 2026 review of every road</summary>
 <div class="more-body">
+    <p>The first review began on 1 November 2026. Each road was rated from everything RouteMaker holds about
+    it: its posted or default speed, lanes, traffic count, bike lane or path, road type, and every agency rating
+    that covers it. Roads with the same evidence were rated together, on the full scale with half steps.
+    Skeptical reviewers checked every level that differed, looking for a fact that would put it higher or lower.
+    AI agents did the rating and the checks, working to RouteMaker's written rules.</p>
     <p>Agency ratings were treated as evidence, not as the final word. Where ours disagreed with an agency's,
     that was a reason to check our own facts harder, not to defer: the agency's level was kept only where a
     reviewer could name a fact our rating had missed. Agency ratings date from different years (DDOT's from
@@ -839,8 +850,7 @@ Roads not yet rated are estimated from the LTS tables. Montgomery County's, DDOT
     OpenStreetMap ways. Where we keep a level that differs from an agency's, the road panel's Why line gives the
     reason in a sentence. On one street it says that DDOT's 2020 layer gives 4, but the street is a 20 mph [32 km/h]
     two-lane residential street with no count showing through traffic, so it is LTS 2. Virginia and West Virginia publish no stress ratings RouteMaker uses, so
-    roads there were checked against the estimate and the map. Quiet residential streets stay at LTS 1, and the owner
-    chose to rate alleys and other service roads at LTS 1.5 (see <a href="#special">Special cases</a>).</p>
+    roads there were checked against the estimate and the map. Quiet residential streets stay at LTS 1, and alleys and other service roads are LTS 1.5 (owner's choice; see <a href="#special">Special cases</a>).</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Notable departures from the agencies">
 <table>
 <caption>Notable departures from the agencies</caption>
@@ -857,35 +867,41 @@ carry about 3,275 cars a day; that figure is for the group, not River Road's own
 </table>
 </div>
     <p>Each row is a stretch, not the whole road; elsewhere the same road may keep the agency's level.</p>
+    <h3>The second review</h3>
     <p>A second review, on 9 November 2026, rates every road again without looking at any agency's rating,
     the estimate's or the map's: from its class, its speed and whether that speed is posted, its lanes, its
     traffic count, its shoulder and any bike facility. Only then is our level compared with the others. Where
-    one differs, a skeptical reviewer tries to refute ours, and a change needs a concrete fact. This review
+    one differs, a skeptical reviewer tries to refute ours, and a change needs a concrete fact.</p>
+    <p>This review
     writes a Why line on every road it rates, not only where it differs: our reasoning first, then that the
     agency agrees (for example "MDOT SHA agrees"), or, where it does not, the agency's level and the facts
-    behind ours. A residential or minor street with no traffic count is judged by what is around it: homes
+    behind ours.</p>
+    <p>A residential or minor street with no traffic count is judged by what is around it: homes
     and jobs per square mile within half a mile, from the 2020 Census and the Census jobs data for 2023,
     and its Why line quotes both. Many jobs nearby no longer
-    raise a side street (the owner's choice, 12 November 2026): the through streets linking two main roads were
+    raise a side street (owner's choice): the through streets linking two main roads were
     checked by hand instead, and those that carry more, such as buses, shops or a campus, keep the higher level with
     that evidence in the Why line. Sparse homes never take a street below LTS 2. The thresholds are our
-    default and have not been measured. The review's results take effect as corrections from the next
-    map update after the owner approves them. Country roads follow the rural table in
+    default and have not been measured. The review's results are loaded as corrections once approved.
+    Country roads follow the rural table in
     <a href="#special">Special cases</a>.</p>
-  </div></details>
+  
+</div></details>
 </section>
 
   <section>
     <h2 id="places">What each place tells us</h2>
-<p>Every jurisdiction publishes different data, so the evidence behind a rating changes when you
-    cross a line. The District publishes the most: its own stress ratings, street-by-street records of
-    speed, lanes and bike lanes, traffic counts, pavement condition and its own closure feeds.
-    Montgomery County publishes its own ratings. The rest of Maryland has the state's ratings on state
-    roads only. Virginia, Pennsylvania and West Virginia publish no stress ratings RouteMaker can use, so a road's
-    level there rests on OpenStreetMap, traffic counts and riders' input. In Pennsylvania, PennDOT's speed limits and
-    lane counts win over the map's on state roads, and its shoulders and surfaces fill what the map leaves out.</p>
+<p>Each place publishes different data, so the evidence behind a rating changes when you cross a line.
+    The District publishes the most; Virginia, Pennsylvania and West Virginia publish no stress ratings we can
+    use.</p>
 <details class="more"><summary>More: What each place tells us</summary>
 <div class="more-body">
+    <p>The District publishes its own stress ratings, street-by-street records of speed, lanes and bike lanes,
+    traffic counts, pavement condition and its own closure feeds. Montgomery County publishes its own ratings.
+    The rest of Maryland has the state's ratings on state roads only. In Virginia, Pennsylvania and West
+    Virginia a road's level rests on OpenStreetMap, traffic counts and riders' input. In Pennsylvania,
+    PennDOT's speed limits and lane counts win over the map's on state roads, and its shoulders and surfaces
+    fill what the map leaves out.</p>
     
     <div class="table-wrap" tabindex="0" role="region" aria-label="What each place&#x27;s data covers">
 <table>
@@ -896,7 +912,7 @@ carry about 3,275 cars a day; that figure is for the group, not River Road's own
 <tr><th scope="row">Montgomery County</th><td>The county's LTS <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>; Maryland's on state roads, shown in the road panel</td><td>OpenStreetMap <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span></td><td>Maryland, state roads <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span></td><td>Maryland work zones <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span>; Purple Line construction closures; WSSC Water planned work (Plan's Potential closures layer only)</td><td>Rustic Roads on the Scenic layer</td></tr>
 <tr><th scope="row">Other Maryland counties, such as Prince George's, Howard and Anne Arundel</th><td>Maryland's LTS on state roads <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>; none elsewhere</td><td>OpenStreetMap</td><td>Maryland, state roads</td><td>Maryland work zones; Purple Line construction closures (Prince George's); county and town closures where the county posts them (not Howard) <span class="cite">(<a href="#ref-14" aria-label="Source 14">14</a>)</span>; WSSC Water planned work in Prince George's (Plan's Potential closures layer only)</td><td>Scenic Byways on the Scenic layer</td></tr>
 <tr><th scope="row">Baltimore City</th><td>Maryland's LTS on state roads; none elsewhere</td><td>OpenStreetMap, with the city's speeds, one-way streets, bike lanes and trails <span class="cite">(<a href="#ref-15" aria-label="Source 15">15</a>)</span></td><td>Maryland, state roads</td><td>Maryland work zones</td><td></td></tr>
-<tr><th scope="row">Virginia: Arlington, Fairfax and others</th><td>None</td><td>OpenStreetMap</td><td>VDOT</td><td>VDOT work zones</td><td>Arlington's Bike Comfort Index cited in the owner's review notes; Fairfax's map for comparison only</td></tr>
+<tr><th scope="row">Virginia: Arlington, Fairfax and others</th><td>None</td><td>OpenStreetMap</td><td>VDOT</td><td>VDOT work zones</td><td>Arlington's Bike Comfort Index cited in our review notes; Fairfax's map for comparison only</td></tr>
 <tr><th scope="row">City of Alexandria</th><td>None</td><td>OpenStreetMap, with the city's recorded speed limits <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span></td><td>VDOT</td><td>VDOT work zones</td><td></td></tr>
 <tr><th scope="row">Pennsylvania (Pittsburgh's counties)</th><td>None</td><td>OpenStreetMap, with PennDOT's speeds and lanes on state roads, and its shoulders and surfaces where the map has none <span class="cite">(<a href="#ref-7" aria-label="Source 7">7</a>)</span></td><td>PennDOT</td><td>Trail alerts (Great Allegheny Passage, Montour Trail, Butler Freeport Community Trail), PennDOT District 9
 detours and Ross Township notices, read by the closure agent</td><td></td></tr>
@@ -912,7 +928,8 @@ detours and Ross Township notices, read by the closure agent</td><td></td></tr>
       <li>DC's records win over OpenStreetMap for the same fact in the District, because the District
       updates them, many weekly.</li>
     </ul>
-  </div></details>
+  
+</div></details>
 </section>
 
   <section>
@@ -1114,7 +1131,7 @@ street, as set out under Table B.</figcaption>
     at least LTS 2. After those minimums, in a town, a two-way street rated LTS 3 with no bike facility and no
     side path beside it is LTS 3.5 from 12,000 vehicles a day and LTS 4 from 20,000.</p>
     <p>An unnamed path or protected lane mapped as its own way beside a named street,
-    once a flat LTS 1, takes a level from that street (the owner: fine for experienced riders, but not LTS 1): LTS
+    once a flat LTS 1, takes a level from that street (owner's choice: fine for experienced riders, but not LTS 1): LTS
     1.5 beside a street at LTS 3 or 3.5, and LTS 2 beside one at LTS 4 or above. It goes up half a level for every
     20 points a mile of crossings along it, each street, driveway or service road it crosses scoring that road's own
     level and a slip lane 2 more, and half a level more where it crosses a slip lane, never past 4.5. A named trail
@@ -1129,9 +1146,13 @@ street, as set out under Table B.</figcaption>
 
   <section>
     <h2 id="special">Special cases</h2>
-<p>A few kinds of road get a rule of their own: rural roads are never LTS 1, rural expressways, fast multilane highways and busy two-lane rural highways are LTS 4.5, motorways and some side-path roads are Avoid, and some DC park paths are open to bikes.</p>
+<p>A few kinds of road have a rule of their own: country roads, fast highways, motorways, roads with a
+    side path, service roads and some DC park paths. Open the box for each rule.</p>
 <details class="more"><summary>More: Special cases</summary>
 <div class="more-body">
+    <p>In short: rural roads are never LTS 1; rural expressways, fast multilane highways and busy two-lane
+    rural highways are LTS 4.5; motorways and some side-path roads are Avoid; and some DC park paths are open to
+    bikes.</p>
     
     <ul>
       <li><strong>Rural roads are at least LTS 2.</strong> LTS 1 is meant for children, and a rural road
@@ -1146,11 +1167,15 @@ street, as set out under Table B.</figcaption>
       rural highways stay LTS 4.5 (below). Where a road has no traffic count, the reviewer judges its likely
       band from its class and setting; a speed limit set by law or by default never makes a quiet country
       road high stress on its own. Slower country roads use the ordinary rules for the speed driven.
-      The table is the Oregon Department of Transportation's rural one (Analysis Procedures Manual, chapter
-      14, Exhibit 14-17) read a half step calmer, because the purposes differ. An agency rates country roads
-      to find the ones that need a shoulder or a bike lane. RouteMaker chooses among the country roads a rider
-      takes because they want to be out in the country, so it has to set the quietest apart from the busier
-      ones. That choice is the owner's.</li>
+      The bands start from the Oregon Department of Transportation's rural table (Analysis Procedures
+      Manual, chapter 14, Exhibit 14-17) <span class="cite">(<a href="#ref-25" aria-label="Source 25">25</a>)</span> and are set calmer on purpose. For a shoulder under 4 ft
+      [1.2 m], Oregon gives R2 under 400 cars a day, R3 at 400 to 1,500 and R4 above 1,500 (literature). Ours is
+      the same under 400, a half step calmer at 400 to 1,500, a full step calmer at 1,500 to 3,000, and the same
+      above 3,000. The 3,000 split is not in Oregon's table (owner's choice). Oregon takes one level off for a
+      4 to 6 ft [1.2 to 1.8 m] shoulder and up to two for 6 ft [1.8 m] or more; we take one off for any shoulder
+      of 4 ft or more (our default). Why calmer: an agency rates country roads to find the ones that need a
+      shoulder or a bike lane. RouteMaker chooses among the country roads a rider takes because they want to be
+      out in the country, so it has to set the quietest apart from the busier ones (owner's choice).</li>
       <li><strong>Rural expressways are LTS 4.5.</strong> A posted 50 mph [80 km/h] or faster expressway
       outside a town is very high stress, but often there is no way around it. The same road in a town
       is Avoid.</li>
@@ -1171,7 +1196,7 @@ street, as set out under Table B.</figcaption>
       road's own tags carry a track serving both directions, the road keeps the level its track earns; where they
       carry only a sidewalk open to bikes, or a track on one side of a two-way road, the road is LTS 4.5, as it may
       be the only way there; and a painted bike lane on the road is rated as the lane, as if the tag were not there,
-      because bikes are plainly allowed on it (the owner's ruling: the tag is a mapping error). A lane only for
+      because bikes are plainly allowed on it (owner's choice: the tag is then a mapping error). A lane only for
       riding against a one-way's traffic does not count (our default). With no side path mapped, the road is rated
       like any other road.</li>
       <li><strong>Parking aisles and driveways open to bikes</strong> are treated as ordinary service
@@ -1197,7 +1222,8 @@ street, as set out under Table B.</figcaption>
       street that only authorized vehicles drive, as on the Capitol grounds, counts as a path, and the webs of short
       walks on the Capitol and Washington Monument grounds are drawn on the map.</li>
     </ul>
-  </div></details>
+  
+</div></details>
 </section>
 
   <section>
@@ -1226,9 +1252,96 @@ street, as set out under Table B.</figcaption>
 <p><strong>Avoid</strong> roads are legal for bikes. Routes stay off them unless
     there is no reasonable other way. Every ride type adds a charge each time a route
     enters an Avoid road. On Default, the charge is about as much as 2.5 extra miles
-    [4 km] of quiet street.</p>
+    [4 km] of quiet street. <strong>Closed</strong> ways are never routed.</p>
+<figure id="fig-avoid-flow" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 640 252" role="img" aria-labelledby="fig-avoid-flow-t fig-avoid-flow-d" focusable="false" style="min-width:460px">
+<title id="fig-avoid-flow-t">How a way is treated, from closed to Avoid</title>
+<desc id="fig-avoid-flow-d">A decision flow. If bikes may not legally ride a way, or it is unclear, it is closed and never routed. If it is a sidewalk with no bike tag, it is a last resort: LTS 3 beside a 4.5 or Avoid road, otherwise LTS 4. If it is rated Avoid, a route pays a charge each time it enters it. Otherwise the way is priced by its level.</desc>
+<defs><marker id="ah-avoid-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bx" x="20" y="10" width="240" height="40" rx="6"/>
+<text class="tb" x="140.0" y="34.5" text-anchor="middle">May bikes legally ride it?</text>
+<path class="ar" d="M260,30 L386,30" marker-end="url(#ah-avoid-flow)"/><text class="ts" x="323.0" y="24" text-anchor="middle">No, or unclear</text>
+<rect class="bxa" x="390" y="10" width="240" height="40" rx="6"/>
+<text class="ts" x="510.0" y="26.5" text-anchor="middle">Closed to bikes:</text>
+<text class="ts" x="510.0" y="42.5" text-anchor="middle">never routed</text>
+<path class="ar" d="M140.0,50 L140.0,74" marker-end="url(#ah-avoid-flow)"/>
+<text class="ts" x="146.0" y="66" text-anchor="start">Yes</text>
+<rect class="bx" x="20" y="74" width="240" height="40" rx="6"/>
+<text class="tb" x="140.0" y="98.5" text-anchor="middle">A sidewalk with no bike tag?</text>
+<path class="ar" d="M260,94 L386,94" marker-end="url(#ah-avoid-flow)"/><text class="ts" x="323.0" y="88" text-anchor="middle">Yes</text>
+<rect class="bxa" x="390" y="74" width="240" height="40" rx="6"/>
+<text class="ts" x="510.0" y="90.5" text-anchor="middle">Last resort: LTS 3 beside a</text>
+<text class="ts" x="510.0" y="106.5" text-anchor="middle">4.5 or Avoid road, else LTS 4</text>
+<path class="ar" d="M140.0,114 L140.0,138" marker-end="url(#ah-avoid-flow)"/>
+<text class="ts" x="146.0" y="130" text-anchor="start">No</text>
+<rect class="bx" x="20" y="138" width="240" height="40" rx="6"/>
+<text class="tb" x="140.0" y="162.5" text-anchor="middle">Rated Avoid?</text>
+<path class="ar" d="M260,158 L386,158" marker-end="url(#ah-avoid-flow)"/><text class="ts" x="323.0" y="152" text-anchor="middle">Yes</text>
+<rect class="bxa" x="390" y="138" width="240" height="40" rx="6"/>
+<text class="ts" x="510.0" y="154.5" text-anchor="middle">Avoid: a charge each time</text>
+<text class="ts" x="510.0" y="170.5" text-anchor="middle">a route enters it</text>
+<path class="ar" d="M140.0,178 L140.0,202" marker-end="url(#ah-avoid-flow)"/>
+<text class="ts" x="146.0" y="194" text-anchor="start">No</text>
+<rect class="bx" x="20" y="202" width="240" height="40" rx="6"/>
+<text class="tb" x="140.0" y="226.5" text-anchor="middle">Priced by its level</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 450" role="img" aria-labelledby="fig-avoid-flow-n-t fig-avoid-flow-n-d" focusable="false">
+<title id="fig-avoid-flow-n-t">How a way is treated, from closed to Avoid</title>
+<desc id="fig-avoid-flow-n-d">A decision flow. If bikes may not legally ride a way, or it is unclear, it is closed and never routed. If it is a sidewalk with no bike tag, it is a last resort: LTS 3 beside a 4.5 or Avoid road, otherwise LTS 4. If it is rated Avoid, a route pays a charge each time it enters it. Otherwise the way is priced by its level.</desc>
+<defs><marker id="ah-avoid-flow-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bx" x="10" y="10" width="300" height="40" rx="6"/>
+<text class="tb" x="160.0" y="35.5" text-anchor="middle">May bikes legally ride it?</text>
+<path class="ar" d="M24,50 L24,98 L36,98" marker-end="url(#ah-avoid-flow-n)"/>
+<text class="ts" x="32" y="68" text-anchor="start">No, or unclear</text>
+<rect class="bxa" x="40" y="76" width="228" height="44" rx="6"/>
+<text class="ts" x="154.0" y="95.0" text-anchor="middle">Closed to bikes:</text>
+<text class="ts" x="154.0" y="112.0" text-anchor="middle">never routed</text>
+<path class="ar" d="M292,50 L292,140" marker-end="url(#ah-avoid-flow-n)"/>
+<text class="ts" x="286" y="132" text-anchor="end">Yes</text>
+<rect class="bx" x="10" y="140" width="300" height="40" rx="6"/>
+<text class="tb" x="160.0" y="165.5" text-anchor="middle">A sidewalk with no bike tag?</text>
+<path class="ar" d="M24,180 L24,228 L36,228" marker-end="url(#ah-avoid-flow-n)"/>
+<text class="ts" x="32" y="198" text-anchor="start">Yes</text>
+<rect class="bxa" x="40" y="206" width="228" height="44" rx="6"/>
+<text class="ts" x="154.0" y="225.0" text-anchor="middle">Last resort: LTS 3 beside a</text>
+<text class="ts" x="154.0" y="242.0" text-anchor="middle">4.5 or Avoid road, else LTS 4</text>
+<path class="ar" d="M292,180 L292,270" marker-end="url(#ah-avoid-flow-n)"/>
+<text class="ts" x="286" y="262" text-anchor="end">No</text>
+<rect class="bx" x="10" y="270" width="300" height="40" rx="6"/>
+<text class="tb" x="160.0" y="295.5" text-anchor="middle">Rated Avoid?</text>
+<path class="ar" d="M24,310 L24,358 L36,358" marker-end="url(#ah-avoid-flow-n)"/>
+<text class="ts" x="32" y="328" text-anchor="start">Yes</text>
+<rect class="bxa" x="40" y="336" width="228" height="44" rx="6"/>
+<text class="ts" x="154.0" y="355.0" text-anchor="middle">Avoid: a charge each time</text>
+<text class="ts" x="154.0" y="372.0" text-anchor="middle">a route enters it</text>
+<path class="ar" d="M292,310 L292,400" marker-end="url(#ah-avoid-flow-n)"/>
+<text class="ts" x="286" y="392" text-anchor="end">No</text>
+<rect class="bx" x="10" y="400" width="300" height="40" rx="6"/>
+<text class="tb" x="160.0" y="425.5" text-anchor="middle">Priced by its level</text>
+</svg>
+</div>
+<figcaption>Closed means never routed; Avoid means legal, but a route pays extra to use it.</figcaption>
+</figure>
 <details class="more"><summary>More: Avoid, and roads closed to bikes</summary>
 <div class="more-body">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="How each kind of way is treated">
+<table>
+<caption>How each kind of way is treated</caption>
+<thead><tr><th scope="col">Kind of way</th><th scope="col">Counted as</th><th scope="col">Limits</th></tr></thead>
+<tbody>
+<tr><th scope="row">Avoid road (legal, but no place to send anyone)</th><td>Avoid, with a charge on entry</td><td>Used only where there is no reasonable other way</td></tr>
+<tr><th scope="row">Closed to bikes, or access unclear</th><td>Not routed</td><td>Reopened only with evidence that bikes may use it</td></tr>
+<tr><th scope="row">Sidewalk with no bike tag, beside a 4.5 or Avoid road</th><td>LTS 3</td><td>Last resort; not on Road Bike, E-bike or Mass Ride</td></tr>
+<tr><th scope="row">Sidewalk with no bike tag, beside a calmer road</th><td>LTS 4</td><td>Only where nothing else connects</td></tr>
+<tr><th scope="row">Short footway, crosswalk or link joining bike ways</th><td>LTS 3</td><td>Up to 33 ft to 500 ft [10 to 150 m] by kind (below)</td></tr>
+<tr><th scope="row">Informal path of 160 ft [50 m] or less joining dead ends</th><td>Walked</td><td>Directions say to walk your bike</td></tr>
+</tbody>
+</table>
+</div>
+    <h3>Closed to bikes</h3>
     
     <p><strong>Closed to bikes</strong> is different. It means you may not ride
     there at all, and routes do not use it. Examples are roads and paths inside
@@ -1236,7 +1349,7 @@ street, as set out under Table B.</figcaption>
     and ways signed no bicycles. When
     it is unclear whether bikes are allowed, RouteMaker treats the way as closed. A
     closed way can be reopened by hand when there is evidence that bikes may use it, and an open one closed
-    by hand when the owner sees on the ground that it is not a way to ride. Such a closure is loaded by hand
+    by hand when it is seen on the ground not to be a way to ride. Such a closure is loaded by hand
     and takes effect at the map update after that. The first is a 360 ft [110 m] dirt path between houses in
     Silver Spring, from Elkhart Street to the Grace Church Road crossing at 3rd Avenue, which OpenStreetMap maps
     only as a path: it is closed, and no longer drawn as a trail.
@@ -1246,13 +1359,14 @@ street, as set out under Table B.</figcaption>
     1,500 mi [2,500 km] of tracks, no longer drawn in stress colors. Golf course cart paths, walks and drives are
     closed, as is a mapped cart path anywhere. Public streets, their sidewalks, numbered roads, ways on
     a bike route or tagged open to bikes, and trails that run on beyond the course stay open.
-    Zip-line courses (<code>highway=via_ferrata</code>) were never routed and are no longer drawn
+    Zip-line courses (OpenStreetMap tag <code>highway=via_ferrata</code>) were never routed and are no longer drawn
     in stress colors either.
     Airports are closed too, as working sites: their service roads, tracks and airfield paths are no longer
     routed or drawn, while public streets and the trails past them, such as the Mount Vernon Trail,
     stay open. Worn paths mapped as informal are usually closed, but a short
     one, 160 ft [50 m] or less, that links the dead end of a street or bike path to another way open
     to bikes, at least one of them a path, and that nothing else closes, is walked instead: routes may use it and say to walk your bike there.</p>
+    <h3>Sidewalks and short links</h3>
     <p>Sidewalks are the exception. A sidewalk or crosswalk with no bike
     tag is ridden as a last resort. Beside a road rated 4.5 or Avoid it counts as LTS 3, and a route
     takes it over that road from the middle of the traffic slider toward Calm at any cost. Beside a calmer road, LTS 4
@@ -1263,8 +1377,8 @@ street, as set out under Table B.</figcaption>
     bikes ride it, is priced as a path. A sidewalk beside calm roads only, rated below LTS 3, is priced above an LTS 4 road: the route keeps to the calm
     road, where drivers turning at driveways look for traffic, and rides that sidewalk only where nothing else
     connects. That holds where a rating calls the sidewalk a side path; where the map lets bikes use it,
-    it is priced as a sidewalk, and the calm road still wins.
-    Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep a link's price, not
+    it is priced as a sidewalk, and the calm road still wins.</p>
+    <p>Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep a link's price, not
     the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the street,
     and they walk a connector. A route's time on a sidewalk is figured at 6 mph [10 km/h], and every ride type on a bike counts that time
     when choosing a route: a stretch of sidewalk longer than about 330 ft [100 m] costs the minutes it takes at 6 mph
@@ -1273,7 +1387,8 @@ street, as set out under Table B.</figcaption>
     15 mph [24 km/h] weigh a stretch of sidewalk longer than about 330 ft [100 m], crosswalks included, as they
     weigh an Avoid road when
     choosing a route, so they take one only where nothing better goes; shorter connectors are not counted. The sidewalk
-    speed is the owner's figure; the length and the speed cut-off are our defaults, not measured. Where a bike path stops up to about 160 ft [50 m] short of a bike lane, side path or street, the
+    speed is the owner's choice; the length and the speed cut-off are our defaults, not measured.</p>
+    <p>Where a bike path stops up to about 160 ft [50 m] short of a bike lane, side path or street, the
     short footway between them counts as LTS 3. So does a plain footway (paved or of
 unknown surface, with no bike tag and no hiking marks) of up to 500 ft [150 m] from a street's dead end to a sidewalk,
 crosswalk, street or bike path, such as the path from the end of Flack Street to the Glenmont Metro; dirt paths and
@@ -1281,26 +1396,23 @@ hiking trails are left out. A crosswalk that carries a trail across a road, up t
 about 160 ft [50 m] long, counts as LTS 3 too, such as the Little Falls Trail's crossing of Arlington Road; the
 crossing itself is priced as a junction. So does a run of footways with no bike tag, up to 160 ft [50 m] long,
 joining a trail to another way open to bikes where riding round would take 1,000 ft [300 m] or more (our default,
-unmeasured), such as the footway from a cycleway to the service road by the Bethesda Trolley Trail (the owner's
-ask, 2026-11-20: "This happens a lot."). A footway of up to 33 ft [10 m] that
+unmeasured), such as the footway from a cycleway to the service road by the Bethesda Trolley Trail. A footway of up to 33 ft [10 m] that
 joins a trail to a corner crosswalk, a sidewalk or another trail is ridden too, so a side path reaches the
-crosswalk at its corner. A few feet of sidewalk with no bike tag (up to 33 ft
+crosswalk at its corner.</p>
+    <p>A few feet of sidewalk with no bike tag (up to 33 ft
 [10 m] in all) between a crosswalk and a trail or a sidewalk open to bikes is part of the trail's crossing, so it and
 the crosswalk are rated LTS 3, not LTS 4. A longer sidewalk stays a last resort. A traffic island between the two halves of a crosswalk is ridden as the crosswalk is, and a trail crossing
 through an island counts as one crossing, so a side path can reach a trail across a split crossing (Powder Mill
 Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
     time. Mass Ride rides no sidewalks, DC's downtown sidewalks stay closed, and escalators are closed to bikes, so routes take the
     elevator.</p>
-    <p>Mountain-bike trails are closed on most ride types. Mountain Bike rides all of
-    them. Gravel and Mountain Goat ride the ones with no rating
-    and the green (level 1) ones. A trail signed no bicycles stays closed on every ride type.
-    Default and the other ride types that skip dirt trails never plan onto an unrated dirt trail, but
-    a stop, via point or end you put on one is routed to along it, and along the dirt trails joined
-    to it. Starting on one is not enough, as whether it is rideable depends on the weather. Once you
-    are riding a dirt trail, or your route takes you onto one, every re-route on that ride may use
-    any dirt trail. Go round on a dirt trail during a ride keeps the rest of that ride off dirt
-    trails.
-    This is not on E-bike, Road Bike or Mass Ride, with electric assist or "Keep to roads, not trails" on.</p>
+    <h3>Mountain-bike and dirt trails</h3>
+    <p>Mountain-bike trails are closed on most ride types. Mountain Bike rides them up to the hardest level you
+    choose, and so do the everyday ride types with one of Surface's MTB trail choices. Gravel and Mountain Goat ride
+    unrated and Green (level 1) ones. A trail signed no bicycles stays closed on every ride type. A stop, via point
+    or end you put on an unrated dirt trail opens it on most other ride types: see
+    <a href="/about/trails.html#dirt-default">A dirt trail on other ride types</a>.</p>
+    <h3>Short links the trail rules close</h3>
     <p>A short link of 500 ft [150 m] or less that the trail rules alone close
     (a path kept for mountain bikes, a natural surface, an untagged park path, a footpath for walkers, a faint line,
     a hiking route or grade, a farm track or a work site) opens again where it joins ways open to bikes at
@@ -1308,44 +1420,65 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
     hiking-rated one, or one kept for mountain bikes, is walked, and the directions say to walk your bike; Gravel,
     Mountain Goat and Mountain Bike still ride one kept for mountain bikes. Private, military, golf, zoo, informal and
     singletrack paths, and any signed no bicycles, stay closed.</p>
-  </div></details>
+  
+</div></details>
 </section>
 
   <section>
     <h2 id="hazards">Cobblestones and rails in the road</h2>
-<p>Some roads have a known hazard: cobblestones (such as Georgetown's O and P
-    Streets NW), or rails set in the road (such as the old DC Streetcar tracks on
-    H Street NE). Routes price these roads as heavily as a
-    very busy road, so they use one only when the way round is as bad. The road keeps its own stress rating.
-    Mass Ride is the exception: it takes the big roads by design. Paths aren't
-    priced either: a path with a hazard is marked when a route uses it, not avoided.</p>
+<p>Some roads have cobblestones or old rails set in the road, such as Georgetown's O and P Streets NW
+    or H Street NE. Routes price them like a busy LTS 4 road, so they use one only when the way around is as
+    bad. The road keeps its own stress rating.</p>
 <details class="more"><summary>More: Cobblestones and rails in the road</summary>
 <div class="more-body">
+    <ul>
+      <li><strong>What counts:</strong> cobbles are OpenStreetMap's <code>surface=sett</code>,
+      <code>cobblestone</code>, <code>cobblestone:flattened</code> or <code>unhewn_cobblestone</code>. Rails are a
+      street-running tram line (<code>railway=tram</code>, an embedded railway, or a disused tram line whose rails
+      remain) along the road, or a road tagged <code>embedded_rails</code>.</li>
+      <li><strong>The reviewed list</strong> adds what the map misses: O and P Streets NW from Wisconsin Avenue to
+      35th Street (setts and old trolley tracks), and the old DC Streetcar rails on H Street NE and Benning Road
+      NE.</li>
+      <li><strong>The price:</strong> the road is priced as LTS 4 for every ride type, whatever its own level
+      (owner's choice). A path is never priced this way: a path with a hazard is marked when a route uses it,
+      not avoided.</li>
+      <li><strong>Mass Ride</strong> counts every level alike, so it leaves the rail streets out instead: it
+      crosses rails only square on, at a cross street, and moves a point on a rail street to the nearest cross
+      street. Where no route exists without them, it rides them and marks them.</li>
+    </ul>
     
-    <p>From then, when a route does ride one, a dark circle with an amber "!" marks it on the route,
+    <p>When a route does ride one, a dark circle with an amber "!" marks it on the route,
     the directions name it, and Ride warns you ahead. The rest of the map does not show
     them. Hazards come from OpenStreetMap, plus a short reviewed list for ones it
     misses.</p>
-  </div></details>
+  
+</div></details>
 </section>
 
   <section>
     <h2 id="corrections">Corrections</h2>
-<p>Map data is not always right. Raters rate a road again when its facts change or riders answer a
-    survey spot on it, and RouteMaker's owner can also change a road's rating up
-    or down, and can set a minimum ("at least this level"). Reasons include fast
-    drivers, poor sightlines, a dangerous merge, or one road being the better choice
-    among similar ones. Most corrections are hidden. Where a correction has a
-    published note, a route that uses that road says why. Notes describe the road and
-    its traffic, never a neighborhood or its people.</p>
+<p>Map data is not always right. A road is rated again when its facts change or riders answer a
+    survey spot on it, and its rating can also be corrected by hand. Where a correction has a published note, a
+    route that uses that road says why.</p>
 <details class="more"><summary>More: Corrections</summary>
 <div class="more-body">
+    <ul>
+      <li><strong>Survey spots</strong> are roads whose rating was a low-confidence call. The Survey spots layer
+      shows them, and a rider can tap one, or answer the ones a ride passed, to say what it is like there.</li>
+      <li><strong>A hand correction</strong> can move a road's level up or down, or set a minimum ("at least this
+      level"). A minimum only raises: the road gets the higher of its own level and the minimum, so a 3.5 minimum
+      raises a 3 road to 3.5 and leaves a 4 road as it is.</li>
+      <li><strong>Reasons</strong> include fast drivers, poor sightlines, a dangerous merge, or one road being the
+      better choice among similar ones. Most corrections are hidden. Notes describe the road and its traffic,
+      never a neighborhood or its people.</li>
+    </ul>
     
     <p>Re-rated roads change on the map overnight, and in routes with the map's following update. Other
     changes show at a later map update.</p>
-    <p>Signed-in riders can suggest a rating from the road panel, with Suggest a
-    change. Suggestions are reviewed and never applied automatically.</p>
-  </div></details>
+    <p>Anyone, signed in or not, can suggest a rating from the road panel, with Suggest a
+    change. A person reviews each suggestion; none is applied automatically.</p>
+  
+</div></details>
 </section>
 
   <section>
@@ -1353,8 +1486,101 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
 <p>A route is chosen by adding up the cost of every stretch it rides. The
     yardstick is a quiet street: a mile of quiet street counts as 1 calm mile. A
     busier stretch costs more, as if it were longer.</p>
+<figure id="fig-ride-costs" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 640 270" role="img" aria-labelledby="fig-ride-costs-t fig-ride-costs-d" focusable="false" style="min-width:460px">
+<title id="fig-ride-costs-t">What a mile of busy road costs on each ride type</title>
+<desc id="fig-ride-costs-d">Bars of calm miles per mile at each ride type&#x27;s starting slider, the top of each range: Fast 1.4 for LTS 3 and 2.3 for LTS 4; Group Ride and Mountain Goat 2.9 and 6.3; Default, Gravel, E-bike and Cargo 5.8 and 16; Cargo with passengers and Tandem 6.8 and 19; Trailmaxxing and Novice and Nervous 6 and 11; Mass Ride 1 and 1.</desc>
+<defs><marker id="ah-ride-costs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text class="t" x="240" y="56" text-anchor="end">Fast</text>
+<rect x="250" y="40" width="22.4" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="277.4" y="50" text-anchor="start">LTS 3: 1.4</text>
+<rect x="250" y="53" width="36.8" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="291.8" y="63" text-anchor="start">LTS 4: 2.3</text>
+<text class="t" x="240" y="90" text-anchor="end">Group Ride, Mountain Goat</text>
+<rect x="250" y="74" width="46.4" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="301.4" y="84" text-anchor="start">LTS 3: 2.9</text>
+<rect x="250" y="87" width="100.8" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="355.8" y="97" text-anchor="start">LTS 4: 6.3</text>
+<text class="t" x="240" y="124" text-anchor="end">Default, Gravel, E-bike, Cargo</text>
+<rect x="250" y="108" width="92.8" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="347.8" y="118" text-anchor="start">LTS 3: 5.8</text>
+<rect x="250" y="121" width="256.0" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="511.0" y="131" text-anchor="start">LTS 4: 16</text>
+<text class="t" x="240" y="158" text-anchor="end">Cargo with passengers, Tandem</text>
+<rect x="250" y="142" width="108.8" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="363.8" y="152" text-anchor="start">LTS 3: 6.8</text>
+<rect x="250" y="155" width="304.0" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="559.0" y="165" text-anchor="start">LTS 4: 19</text>
+<text class="t" x="240" y="192" text-anchor="end">Trailmaxxing, Novice and Nervous</text>
+<rect x="250" y="176" width="96.0" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="351.0" y="186" text-anchor="start">LTS 3: 6</text>
+<rect x="250" y="189" width="176.0" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="431.0" y="199" text-anchor="start">LTS 4: 11</text>
+<text class="t" x="240" y="226" text-anchor="end">Mass Ride</text>
+<rect x="250" y="210" width="16.0" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="271.0" y="220" text-anchor="start">LTS 3: 1</text>
+<rect x="250" y="223" width="16.0" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="271.0" y="233" text-anchor="start">LTS 4: 1</text>
+<line class="axis" x1="250" y1="244" x2="570" y2="244"/>
+<text class="ts" x="250.0" y="260" text-anchor="middle">0</text>
+<text class="ts" x="330.0" y="260" text-anchor="middle">5</text>
+<text class="ts" x="410.0" y="260" text-anchor="middle">10</text>
+<text class="ts" x="490.0" y="260" text-anchor="middle">15</text>
+<text class="ts" x="570.0" y="260" text-anchor="middle">20</text>
+<text class="ts" x="20" y="22" text-anchor="start">Top bar: LTS 3 (yellow). Bottom bar: LTS 4 (red). Calm miles a mile, top of each range.</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 462" role="img" aria-labelledby="fig-ride-costs-n-t fig-ride-costs-n-d" focusable="false">
+<title id="fig-ride-costs-n-t">What a mile of busy road costs on each ride type</title>
+<desc id="fig-ride-costs-n-d">Bars of calm miles per mile at each ride type&#x27;s starting slider, the top of each range: Fast 1.4 for LTS 3 and 2.3 for LTS 4; Group Ride and Mountain Goat 2.9 and 6.3; Default, Gravel, E-bike and Cargo 5.8 and 16; Cargo with passengers and Tandem 6.8 and 19; Trailmaxxing and Novice and Nervous 6 and 11; Mass Ride 1 and 1.</desc>
+<defs><marker id="ah-ride-costs-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text class="t" x="12" y="66" text-anchor="start">Fast</text>
+<rect x="12" y="72" width="16.0" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="32.96" y="82" text-anchor="start">LTS 3: 1.4</text>
+<rect x="12" y="89" width="26.2" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="43.22" y="99" text-anchor="start">LTS 4: 2.3</text>
+<text class="t" x="12" y="126" text-anchor="start">Group Ride, Mountain Goat</text>
+<rect x="12" y="132" width="33.1" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="50.06" y="142" text-anchor="start">LTS 3: 2.9</text>
+<rect x="12" y="149" width="71.8" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="88.82" y="159" text-anchor="start">LTS 4: 6.3</text>
+<text class="t" x="12" y="186" text-anchor="start">Default, Gravel, E-bike, Cargo</text>
+<rect x="12" y="192" width="66.1" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="83.12" y="202" text-anchor="start">LTS 3: 5.8</text>
+<rect x="12" y="209" width="182.4" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="199.4" y="219" text-anchor="start">LTS 4: 16</text>
+<text class="t" x="12" y="246" text-anchor="start">Cargo with passengers, Tandem</text>
+<rect x="12" y="252" width="77.5" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="94.52" y="262" text-anchor="start">LTS 3: 6.8</text>
+<rect x="12" y="269" width="216.6" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="233.6" y="279" text-anchor="start">LTS 4: 19</text>
+<text class="t" x="12" y="306" text-anchor="start">Trailmaxxing, Novice and Nervous</text>
+<rect x="12" y="312" width="68.4" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="85.4" y="322" text-anchor="start">LTS 3: 6</text>
+<rect x="12" y="329" width="125.4" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="142.4" y="339" text-anchor="start">LTS 4: 11</text>
+<text class="t" x="12" y="366" text-anchor="start">Mass Ride</text>
+<rect x="12" y="372" width="11.4" height="11" fill="#f3c81a" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="28.4" y="382" text-anchor="start">LTS 3: 1</text>
+<rect x="12" y="389" width="11.4" height="11" fill="#e3261c" stroke="#1c1917" stroke-width="0.6"/>
+<text class="ts" x="28.4" y="399" text-anchor="start">LTS 4: 1</text>
+<line class="axis" x1="12" y1="432" x2="240" y2="432"/>
+<text class="ts" x="12.0" y="448" text-anchor="middle">0</text>
+<text class="ts" x="69.0" y="448" text-anchor="middle">5</text>
+<text class="ts" x="126.0" y="448" text-anchor="middle">10</text>
+<text class="ts" x="183.0" y="448" text-anchor="middle">15</text>
+<text class="ts" x="240.0" y="448" text-anchor="middle">20</text>
+<text class="ts" x="12" y="26" text-anchor="start">Top bar: LTS 3 (yellow).</text>
+<text class="ts" x="12" y="44" text-anchor="start">Bottom bar: LTS 4 (red). Calm miles a mile.</text>
+</svg>
+</div>
+<figcaption>The calmer the ride type, the more a busy mile costs, so the longer the way around it will take.</figcaption>
+</figure>
 <details class="more"><summary>More: How ride types and the slider use the ratings</summary>
 <div class="more-body">
+
     
     <p>Their level adds nothing at LTS 1 or 2, except on Trailmaxxing, Cargo with passengers, Tandem and Novice and
     Nervous, where low-stress streets (LTS 2) count a little extra.
@@ -1403,7 +1629,7 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
       that are otherwise alike (our default). It fades the same way.</li>
       <li>Novice and Nervous reads every road and junction one level busier than it
       is, so it strongly prefers paths and LTS 1 streets, and has no limit on how far
-      it goes round a busy road (the owner's rule). Heavy-traffic roads (LTS 4 and 4.5) count as
+      it goes around a busy road (owner's choice). Heavy-traffic roads (LTS 4 and 4.5) count as
       Avoid: a way round them is always taken, however long; a way round an LTS 3 road must be worth its extra
       miles.</li>
       <li>On every ride type except Mass Ride, Walk, Walk + transit and Run, you can move the slider
@@ -1413,63 +1639,202 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
     </ul>
     <p><a href="/about/routing.html">Routing</a> lists everything else a route pays for, with a worked
     example.</p>
-  </div></details>
+      <h3>What each slider position does</h3>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="The traffic slider's positions">
+<table>
+<caption>The traffic slider's positions</caption>
+<thead><tr><th scope="col">Position</th><th scope="col">What changes</th></tr></thead>
+<tbody>
+<tr><th scope="row">0 to 70</th><td>The router's road weight (Valhalla's <code>use_roads</code>) falls in a straight line from 1.0 to 0.10, so busy roads cost more and more. Default starts at 70.</td></tr>
+<tr><th scope="row">70 to 80</th><td><code>use_roads</code> falls on from 0.10 to 0, the router's strongest setting.</td></tr>
+<tr><th scope="row">80 to 100</th><td>A calm search of RouteMaker's own adds distance to skip busy roads: the detour accepted for each mile of LTS 3 avoided rises from 0 to about 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 8.5 at 99. LTS 4 counts twice and Avoid three times. The route stays within 1.6 times the router's quickest route (and at least 1 mi [1.6 km] more), or, with a target distance, 1.6 times the target; Novice and Nervous have no such limit. The route says how much longer it is.</td></tr>
+<tr><th scope="row">100</th><td>Routes are ranked by stress first, as described above.</td></tr>
+</tbody>
+</table>
+</div>
+    <p>The positions and rates are our defaults, not measured.</p>
+</div></details>
 </section>
 
   <section>
     <h2 id="junctions">Junction warnings</h2>
-<p>Crossings and turns have a cost of their own, in calm miles: the extra
-    distance of quiet street they are worth. Crossing a busy road (LTS 3) from a stop
-    sign costs about 0.30 calm miles [0.49 km; 1,600 ft]. Crossing an LTS 4 road from
-    a stop sign costs about 0.76 calm miles [1.22 km; 4,000 ft]. A signal makes
-    crossings much cheaper (0.03 to 0.11 calm miles [0.05 to 0.18 km; 150 to 600
-    ft]). Left turns cost more than right turns, and changing lanes to reach a left
-    turn costs more on busier and faster roads. At a signal, a left turn never costs
-    more than a two-stage turn, 0.14 calm miles [0.23 km; 750 ft]. Faster, wider or
-    busier roads, and rural stop signs, cost more again. The hardest junctions, on LTS
-    4 roads with no signal, can cost up to 2 calm miles [3.22 km; 10,560 ft]. Quiet
-    streets meeting quiet streets cost almost nothing.</p>
-<p><strong>Rated junctions</strong> (from version 0.29.0). Every junction a bike rides through has also
-been rated by our raters from the evidence, movement by movement: straight across the busiest road, a left off or onto it,
-and straight on along it. Each movement has a stress level on the road scale and the seconds a rider loses there.
-The movement your route makes sets the junction's cost in place of these figures; a right turn keeps them. A
-movement rated below 2.5 costs nothing (the owner's choice), except a crossing or left rated 2 where you give way to
-traffic that does not stop: a stop sign or nothing on your side, a crosswalk alone included. That costs about 0.08 calm
-mi [400 ft], half a 2.5 (our default, unmeasured), so a signal or an all-way stop nearby can be worth a short way
-round. From 2.5 up it follows the same scale: about 0.15 calm
-mi [800 ft] at 2.5, 0.30 at 3, 0.53 at 3.5, 0.76 at 4 and 2 calm mi at 5; 4.5 sits halfway, about 1.4 calm mi (our
-default, unmeasured). Rush hour multiplies it as it does any junction. A divided road's crossing counts once, not at
-each half. A junction rating a rider suggested and a reviewer approved still comes first, and Mass Ride keeps its
-own junction reading.</p>
-<p>From version 0.30.1 a rated junction shows as a small dot in its level's stress color. Along your route, each
-junction the route marks is a dot in the color of the movement the route makes there. On the map, the junctions
-rated 3 or more, every junction with a traffic signal and every all-way stop show from zoom 17, and every rated
-junction only at the closest zoom, the route's own junctions included. The map shows a junction only where a road meets: where only paths and sidewalks join, as in a park,
-there is no dot. A junction on the route that the route does not mark keeps the map's dot, in the color of its hardest
-movement. A tap on a dot opens a card
-with each movement that can be made there, its level and its wait (the route's own movement marked). The card opens in the middle of the screen with the map dimmed; a tap
-beside it closes it. Under its title it says how the junction is controlled (a traffic signal, an all-way stop, a
-stop or yield sign, a crosswalk with neither, or none), marked "estimated" where the map has none, and it names each
-movement by its road, such as "Straight across Rhode Island Ave NE". On a ride, the
-turn card at a movement rated 3 or more has a border in that movement's color.</p>
-<p>From version 0.37.0 the card also draws the junction: its roads at their real directions with their names, a
-compass rose, and a dot on each way in; ways in that meet close together share one dot, which shows the
-movements from all of them. Tap a dot to see the movements from that way in, each an arrow in its level's
-color; a movement that cannot be made there is a gray dashed arrow ending in a cross, and the list says it is not
-possible. On a route, the card opens on the route's own way in with its maneuver drawn bold; elsewhere, on
-the way in of its hardest movement. Each movement is rated
-once, for its hardest approach, so the same movement has the same color from every direction. At the foot of the card, "What the rating
-rests on" lists what the raters were given: the signal or sign mapped there and each road's speed limit, traffic and lanes, as
-in a road's own panel. A value from a record shows its source; one inferred is marked "estimated". The card also says
-what no map holds (signal timing, which approaches stop, sight lines), which the raters took as the ordinary
-case. From v0.43.0, raters also get a computed wait for a gap where the busiest road does
-not stop, after Furth et al. <span class="cite">(<a href="#ref-20" aria-label="Source 20">20</a>)</span>,
-as a starting point for its seconds.</p>
+<p>Crossings and turns add to a route's cost. Crossing a busy road from a stop sign costs about as much
+    as a third of a mile of quiet street; a signal makes it far cheaper. The hardest junctions cost up to 2
+    miles. Orange and red markers flag the hard ones; tap one to see each move there.</p>
+<figure id="fig-junction-costs" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 640 276" role="img" aria-labelledby="fig-junction-costs-t fig-junction-costs-d" focusable="false" style="min-width:460px">
+<title id="fig-junction-costs-t">What a crossing costs a route</title>
+<desc id="fig-junction-costs-d">Bars of the base cost of crossing a road, in calm miles of quiet street: an LTS 3 road at a signal 0.03, an LTS 4 road at a signal 0.11, an LTS 3 road from a stop sign 0.30, an LTS 4 road from a stop sign 0.76, and the hardest junctions with no signal up to 2. Dashed lines mark the orange marker from 0.15 and the red marker from 0.59.</desc>
+<defs><marker id="ah-junction-costs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<line x1="246.2" y1="22" x2="246.2" y2="226" stroke="#c2410c" stroke-width="2" stroke-dasharray="5 3"/>
+<text class="ts" x="249.25" y="18" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">orange marker from 0.15</text>
+<line x1="323.2" y1="38" x2="323.2" y2="226" stroke="#c81e1e" stroke-width="2" stroke-dasharray="5 3"/>
+<text class="ts" x="326.25" y="34" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">red marker from 0.59</text>
+<text class="t" x="210" y="69" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">LTS 3 road, signal</text>
+<rect class="fillacc" x="220" y="56" width="5.2" height="16" rx="2"/>
+<text class="tb" x="231.25" y="69" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.03</text>
+<text class="t" x="210" y="103" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">LTS 4 road, signal</text>
+<rect class="fillacc" x="220" y="90" width="19.2" height="16" rx="2"/>
+<text class="tb" x="245.25" y="103" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.11</text>
+<text class="t" x="210" y="137" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">LTS 3 road, stop sign</text>
+<rect class="fillacc" x="220" y="124" width="52.5" height="16" rx="2"/>
+<text class="tb" x="278.5" y="137" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.30</text>
+<text class="t" x="210" y="171" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">LTS 4 road, stop sign</text>
+<rect class="fillacc" x="220" y="158" width="133.0" height="16" rx="2"/>
+<text class="tb" x="359.0" y="171" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.76</text>
+<text class="t" x="210" y="205" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Hardest, no signal (cap)</text>
+<rect class="fillacc" x="220" y="192" width="350.0" height="16" rx="2"/>
+<text class="tb" x="576.0" y="205" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">2.00</text>
+<line class="axis" x1="220" y1="230" x2="570" y2="230"/>
+<line class="axis" x1="220.0" y1="230" x2="220.0" y2="235"/>
+<text class="ts" x="220.0" y="248" text-anchor="middle">0</text>
+<line class="axis" x1="307.5" y1="230" x2="307.5" y2="235"/>
+<text class="ts" x="307.5" y="248" text-anchor="middle">0.5</text>
+<line class="axis" x1="395.0" y1="230" x2="395.0" y2="235"/>
+<text class="ts" x="395.0" y="248" text-anchor="middle">1</text>
+<line class="axis" x1="482.5" y1="230" x2="482.5" y2="235"/>
+<text class="ts" x="482.5" y="248" text-anchor="middle">1.5</text>
+<line class="axis" x1="570.0" y1="230" x2="570.0" y2="235"/>
+<text class="ts" x="570.0" y="248" text-anchor="middle">2</text>
+<text class="ts" x="395.0" y="266" text-anchor="middle">calm miles</text>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 350" role="img" aria-labelledby="fig-junction-costs-n-t fig-junction-costs-n-d" focusable="false">
+<title id="fig-junction-costs-n-t">What a crossing costs a route</title>
+<desc id="fig-junction-costs-n-d">Bars of the base cost of crossing a road, in calm miles of quiet street: an LTS 3 road at a signal 0.03, an LTS 4 road at a signal 0.11, an LTS 3 road from a stop sign 0.30, an LTS 4 road from a stop sign 0.76, and the hardest junctions with no signal up to 2. Dashed lines mark the orange marker from 0.15 and the red marker from 0.59.</desc>
+<defs><marker id="ah-junction-costs-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<line x1="31.3" y1="26" x2="31.3" y2="290" stroke="#c2410c" stroke-width="2" stroke-dasharray="5 3"/>
+<text class="ts" x="34.349999999999994" y="22" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">orange marker from 0.15</text>
+<line x1="88.1" y1="42" x2="88.1" y2="290" stroke="#c81e1e" stroke-width="2" stroke-dasharray="5 3"/>
+<text class="ts" x="91.11" y="38" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">red marker from 0.59</text>
+<text class="t" x="12" y="60" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">LTS 3 road, signal</text>
+<rect class="fillacc" x="12" y="66" width="3.9" height="16" rx="2"/>
+<text class="tb" x="21.869999999999997" y="79" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.03</text>
+<text class="t" x="12" y="106" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">LTS 4 road, signal</text>
+<rect class="fillacc" x="12" y="112" width="14.2" height="16" rx="2"/>
+<text class="tb" x="32.19" y="125" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.11</text>
+<text class="t" x="12" y="152" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">LTS 3 road, stop sign</text>
+<rect class="fillacc" x="12" y="158" width="38.7" height="16" rx="2"/>
+<text class="tb" x="56.699999999999996" y="171" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.30</text>
+<text class="t" x="12" y="198" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">LTS 4 road, stop sign</text>
+<rect class="fillacc" x="12" y="204" width="98.0" height="16" rx="2"/>
+<text class="tb" x="116.04" y="217" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">0.76</text>
+<text class="t" x="12" y="244" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">Hardest, no signal (cap)</text>
+<rect class="fillacc" x="12" y="250" width="258.0" height="16" rx="2"/>
+<text class="tb" x="276.0" y="263" text-anchor="start" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round">2.00</text>
+<line class="axis" x1="12" y1="294" x2="270" y2="294"/>
+<line class="axis" x1="12.0" y1="294" x2="12.0" y2="299"/>
+<text class="ts" x="12.0" y="312" text-anchor="middle">0</text>
+<line class="axis" x1="76.5" y1="294" x2="76.5" y2="299"/>
+<text class="ts" x="76.5" y="312" text-anchor="middle">0.5</text>
+<line class="axis" x1="141.0" y1="294" x2="141.0" y2="299"/>
+<text class="ts" x="141.0" y="312" text-anchor="middle">1</text>
+<line class="axis" x1="205.5" y1="294" x2="205.5" y2="299"/>
+<text class="ts" x="205.5" y="312" text-anchor="middle">1.5</text>
+<line class="axis" x1="270.0" y1="294" x2="270.0" y2="299"/>
+<text class="ts" x="270.0" y="312" text-anchor="middle">2</text>
+<text class="ts" x="141.0" y="330" text-anchor="middle">calm miles</text>
+</svg>
+</div>
+<figcaption>A signal makes a crossing far cheaper. Faster, wider and busier roads raise these base costs; markers turn orange from 0.15 and red from 0.59 calm miles <span class="cite">(<a href="#ref-31" aria-label="Source 31">31</a>)</span>.</figcaption>
+</figure>
 <details class="more"><summary>More: Junction warnings</summary>
 <div class="more-body">
+    <h3>The cost model</h3>
+    <p>Each crossing and turn is priced in calm miles, the extra distance of quiet street it is worth. The base
+    costs follow the published route-choice studies <span class="cite">(<a href="#ref-27" aria-label="Source 27">27</a>, <a href="#ref-28" aria-label="Source 28">28</a>)</span>, set at the top of their ranges (owner's choice).
+    Faster, wider or busier roads, and rural stop signs (x1.25), cost more again. The full model is in
+    our junction notes <span class="cite">(<a href="#ref-31" aria-label="Source 31">31</a>)</span>.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Base junction costs">
+<table>
+<caption>Base junction costs, before speed, lanes and traffic</caption>
+<thead><tr><th scope="col">Movement</th><th scope="col" class="num">Calm miles</th><th scope="col">Label</th></tr></thead>
+<tbody>
+<tr><th scope="row">Cross an LTS 3 road from a stop sign</th><td class="num">0.30 [0.49 km; 1,600 ft]</td><td>Literature (top of range)</td></tr>
+<tr><th scope="row">Cross an LTS 4 road from a stop sign</th><td class="num">0.76 [1.22 km; 4,000 ft]</td><td>Owner's choice (a little above the range)</td></tr>
+<tr><th scope="row">Cross at a signal</th><td class="num">0.03 to 0.11 [150 to 600 ft]</td><td>Our default</td></tr>
+<tr><th scope="row">Left turn at a signal, at most</th><td class="num">0.14 [0.23 km; 750 ft]</td><td>Our default: a two-stage turn</td></tr>
+<tr><th scope="row">Hardest junction, LTS 4, no signal, at most</th><td class="num">2.00 [3.22 km; 10,560 ft]</td><td>Owner's choice</td></tr>
+<tr><th scope="row">Quiet street meets quiet street</th><td class="num">almost nothing</td><td>Owner's choice</td></tr>
+</tbody>
+</table>
+</div>
+    <p>Left turns cost more than right turns, and changing lanes to reach a left turn costs more on busier and
+    faster roads.</p>
+    <h3>Rated junctions</h3>
+    <p>Our raters have also rated every junction a bike rides through, movement by movement: straight across the
+    busiest road, a left off or onto it, and straight on along it. Each movement has a stress level on the road
+    scale and the seconds a rider loses there. The movement your route makes sets the junction's cost in place of
+    the model's; a right turn keeps the model's. Raters also get a computed wait for a gap where the busiest road
+    does not stop, after Furth et al. <span class="cite">(<a href="#ref-20" aria-label="Source 20">20</a>)</span>, as a starting point for its seconds. A junction rating a rider
+    suggested and a reviewer approved still comes first, and Mass Ride keeps its own junction reading. A divided
+    road's crossing counts once, not at each half.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="What a rated movement costs">
+<table>
+<caption>What a rated movement costs</caption>
+<thead><tr><th scope="col">Rated level</th><th scope="col" class="num">Calm miles</th><th scope="col">Label</th></tr></thead>
+<tbody>
+<tr><th scope="row">Below 2.5</th><td class="num">0</td><td>Owner's choice</td></tr>
+<tr><th scope="row">2, giving way to traffic that does not stop</th><td class="num">0.08 [400 ft]</td><td>Our default, unmeasured (half a 2.5)</td></tr>
+<tr><th scope="row">2.5</th><td class="num">0.15 [800 ft]</td><td>Our default (halfway)</td></tr>
+<tr><th scope="row">3</th><td class="num">0.30</td><td>As the model's LTS 3 crossing</td></tr>
+<tr><th scope="row">3.5</th><td class="num">0.53</td><td>Our default (halfway)</td></tr>
+<tr><th scope="row">4</th><td class="num">0.76</td><td>As the model's LTS 4 crossing</td></tr>
+<tr><th scope="row">4.5</th><td class="num">about 1.4</td><td>Our default, unmeasured (halfway)</td></tr>
+<tr><th scope="row">5</th><td class="num">2</td><td>Owner's choice</td></tr>
+</tbody>
+</table>
+</div>
+    <p>"Giving way" means a stop sign or nothing on your side, a crosswalk alone included, so a signal or an
+    all-way stop nearby can be worth a short way around.</p>
+    <h3>Time of day</h3>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Junction costs by ride time">
+<table>
+<caption>Junction costs with a busy road, by ride time</caption>
+<thead><tr><th scope="col">Ride time</th><th scope="col" class="num">Multiplier</th></tr></thead>
+<tbody>
+<tr><th scope="row">Weekday rush, 7 to 10 AM and 4 to 7 PM</th><td class="num">x1.25</td></tr>
+<tr><th scope="row">Weekday rush, crossing or left onto an LTS 4 or Avoid road with no signal</th><td class="num">x2, at least 1.86 calm mi</td></tr>
+<tr><th scope="row">Other weekday hours to 9 PM</th><td class="num">x1.0</td></tr>
+<tr><th scope="row">Weekend daytime</th><td class="num">x0.85</td></tr>
+<tr><th scope="row">Night, 9 PM to 7 AM, in a city or suburb</th><td class="num">x0.5</td></tr>
+<tr><th scope="row">Night, outside them</th><td class="num">x0.85</td></tr>
+</tbody>
+</table>
+</div>
+    <p>The direction comes from a small sensor study <span class="cite">(<a href="#ref-30" aria-label="Source 30">30</a>)</span>, which found peak stress about 1.75 times off-peak;
+    the sizes are the owner's choice, milder because that sample is small. The night factors are our own
+    judgment. Quiet-street stops are not scaled.</p>
+    <h3>On the map and the junction card</h3>
+    <p>A rated junction shows as a small dot in its level's stress color. Along your route, each junction the
+    route marks is a dot in the color of the movement the route makes there. On the map, the junctions rated 3
+    or more, every junction with a traffic signal and every all-way stop show from zoom 17, and every rated
+    junction only at the closest zoom. A junction shows only where a road meets: where only paths and sidewalks
+    join, as in a park, there is no dot. A junction on the route that the route does not mark keeps the map's
+    dot, in the color of its hardest movement. On a ride, the turn card at a movement rated 3 or more has a border
+    in that movement's color.</p>
+    <p>A tap on a dot opens a card in the middle of the screen, with the map dimmed; a tap beside it closes it.
+    Under its title it says how the junction is controlled (a traffic signal, an all-way stop, a stop or yield
+    sign, a crosswalk with neither, or none), marked "estimated" where the map has none, and it names each
+    movement by its road, such as "Straight across Rhode Island Ave NE". It lists each movement that can be made
+    there, with its level and its wait, the route's own movement marked.</p>
+    <p>The card also draws the junction: its roads at their real directions with their names, a compass rose,
+    and a dot on each way in; ways in that meet close together share one dot. Tap a dot to see the movements from
+    that way in, each an arrow in its level's color. A movement a one-way rules out is a gray dashed arrow ending
+    in a cross; if no way in allows it, the list says it is not possible. An unrated movement is not drawn, but
+    the planner still prices it. On a route, the card opens on the route's own way in with its maneuver drawn
+    bold; elsewhere, on the way in of its hardest movement. Each movement is rated once, for its hardest
+    approach, so it has the same color from every direction.</p>
+    <p>At the foot of the card, "What the rating rests on" lists what the raters were given: the signal or sign
+    mapped there and each road's speed limit, traffic and lanes, as in a road's own panel. A value from a record
+    shows its source; one inferred is marked "estimated". The card also says what no map holds (signal timing,
+    which approaches stop, sight lines), which the raters took as the ordinary case.</p>
+    <h3>Speeds and warnings</h3>
     
     <p>Where no speed limit is mapped, junction costs use the legal default limit of
-    the District, Maryland, Virginia or West Virginia (see <a href="#sources">Sources</a>).</p>
+    the District, Maryland, Virginia or West Virginia <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>, <a href="#ref-21" aria-label="Source 21">21</a>, <a href="#ref-22" aria-label="Source 22">22</a>, <a href="#ref-23" aria-label="Source 23">23</a>)</span>.</p>
     <p>Every road at a junction, your own included, is priced by its traffic rather than its bike lane
     where that is busier than its level on the map, at every control, signals and all-way stops included: a
     bike lane does nothing for a rider waiting for a gap in the traffic beside it. A road with two or more
@@ -1486,15 +1851,12 @@ as a starting point for its seconds.</p>
     </ul>
     <p>Each warning in the route description describes the road, the movement and
     the control, in words.</p>
-    <p>The ride time you choose matters too. Junctions with a busy road count for
-    more at weekday rush hours (7 to 10 AM and 4 to 7 PM), a little less on weekend
-    days, and less at night (9 PM to 7 AM, every day). Traffic is usually calmer at
-    night, but not always.</p>
     <p>Each warning in the route's junction list, and the card a marker opens, gives
     that junction's own cost in calm miles, for example "Costs 0.74 calm mi (1.19 calm
     km), more at rush hour". The words after the figure appear only where the ride time
     changed it.</p>
-  </div></details>
+  
+</div></details>
 </section>
 
   <section>
@@ -1514,8 +1876,9 @@ as a starting point for its seconds.</p>
     point within half a mile [0.8 km] of it. So a quiet street that crosses many busy
     roads can read higher than a straight, busier one.</p>
     <ul>
-      <li>The scale is squeezed toward the top, so a stretch at 1.4 and a spike at 14
-      both show. 1 to 2 takes as much height as 5 to 10.</li>
+      <li>The scale is logarithmic, from 0.5 at the bottom (lower values sit on it) to a top of 2, 5,
+      10, 20, 50 and so on: the first above the route's highest value and at least 1.15 times the LTS 4 line.
+      So a stretch at 1.4 and a spike at 14 both show, and 1 to 2 takes as much height as 5 to 10.</li>
       <li>The area under the line is colored like the map: low stress, LTS 3 level,
       and LTS 4 level or higher, with the same patterns as the stress bar. Dotted
       lines mark where the color changes, for example "LTS 3 from 2.7" and "LTS 4 from
@@ -1546,32 +1909,128 @@ as a starting point for its seconds.</p>
 
   <section>
     <h2 id="mass-ride">Mass Ride</h2>
-    <p>Mass Ride plans for a large group that takes the whole lane, so traffic
-    stress hardly matters to it. Its slider is fixed at the most direct end. LTS 3
-    and LTS 4 cost nothing extra, and only Avoid roads are charged. Its map shows
-    how many riders a road can carry each minute instead of stress levels, in the
-    District only. Avoid roads show the word "AVOID". Its junction markers are
-    orange for a crossing of an LTS 3 road and red for LTS 4 or Avoid. Above its
-    elevation chart it shows riders per minute and the corker load instead of the stress chart.
-    <a href="/about/mass-ride.html">Mass Ride</a> explains its method.</p>
+<p>Mass Ride plans for a large group that takes the whole lane, so traffic stress hardly matters to it.
+    Its map shows how many riders each road can carry instead. <a href="/about/mass-ride.html">Mass Ride</a>
+    explains its method.</p>
+<details class="more"><summary>More: Mass Ride</summary>
+<div class="more-body">
+    <ul>
+      <li>Its traffic slider is fixed at the most direct end. LTS 3 and LTS 4 cost nothing extra, and only Avoid
+      roads are charged.</li>
+      <li>Its map shows riders per minute each road can carry, in the District only, instead of stress levels.
+      Avoid roads show the word "AVOID".</li>
+      <li>Its junction markers are orange for a crossing of an LTS 3 road and red for LTS 4 or Avoid.</li>
+      <li>Above its elevation chart it shows riders per minute and the corker load (how many riders must hold
+      cross traffic at the junctions ahead) instead of the stress chart <span class="cite">(<a href="#ref-32" aria-label="Source 32">32</a>)</span>.</li>
+    </ul>
+
+</div></details>
+
   </section>
 
   <section>
     <h2 id="planned">Half steps</h2>
-<p>Each road's level is a number, 1 to 5 (5 is Avoid). Some roads sit between two
-    levels. Half steps are 1.5 "Probably comfortable for older children", 2.5
-    "Fine for most confident adults", 3.5 "Stressful even for experienced cyclists"
-    and 4.5 "A very high-stress road". A half step costs halfway between its two
-    levels, in routing and in the stress chart. 4.5 is never treated as Avoid. On the
-    map, a half step looks like the level below it until zoom 15. From zoom 15 a paved half step has colors of its
-    own over the lower level's pattern: 1.5 a bright mint green, 2.5 a yellow green, 3.5 orange on red with a black edge
-    (LTS 4's look before version 0.16.0) and 4.5 dark red on red with a black edge. An unpaved one keeps its
-    level's brown or gray. A route, its stress bar and its legend show half steps in the same colors, and a screen reader names
+<p>Some roads fall between two levels, so they get a half step: 1.5, 2.5, 3.5 or 4.5. A half step counts
+    as halfway between its two levels. On the map it gets its own color when you zoom in close.</p>
+<figure id="fig-half-steps" class="has-narrow">
+<div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
+<svg viewBox="0 0 640 112" role="img" aria-labelledby="fig-half-steps-t fig-half-steps-d" focusable="false" style="min-width:460px">
+<title id="fig-half-steps-t">Whole levels and half steps on the map</title>
+<desc id="fig-half-steps-d">Nine swatches from LTS 1 to Avoid. In the default colors: 1 pale aqua, 1.5 bright mint, 2 green, 2.5 yellow green, 3 yellow, 3.5 orange on red, 4 red, 4.5 dark red on red, Avoid magenta. With High contrast each half step is the level below with a dash of the next level&#x27;s color.</desc>
+<defs><marker id="ah-half-steps" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text class="tb" x="167.0" y="24" text-anchor="middle">1</text>
+<text class="tb" x="221.0" y="24" text-anchor="middle">1.5</text>
+<text class="tb" x="275.0" y="24" text-anchor="middle">2</text>
+<text class="tb" x="329.0" y="24" text-anchor="middle">2.5</text>
+<text class="tb" x="383.0" y="24" text-anchor="middle">3</text>
+<text class="tb" x="437.0" y="24" text-anchor="middle">3.5</text>
+<text class="tb" x="491.0" y="24" text-anchor="middle">4</text>
+<text class="tb" x="545.0" y="24" text-anchor="middle">4.5</text>
+<text class="tb" x="599.0" y="24" text-anchor="middle">Avoid</text>
+<text class="t" x="130" y="52" text-anchor="end">Default colors</text>
+<rect x="142" y="34" width="50" height="26" fill="#b3e6e0" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="196" y="34" width="50" height="26" fill="#50d490" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="250" y="34" width="50" height="26" fill="#57a06c" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="304" y="34" width="50" height="26" fill="#9fb83a" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="358" y="34" width="50" height="26" fill="#f3c81a" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="412" y="34" width="50" height="26" fill="#f28c28" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="412" y="54" width="50" height="6" fill="#c81e1e"/>
+<rect x="466" y="34" width="50" height="26" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="520" y="34" width="50" height="26" fill="#560a0e" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="520" y="54" width="50" height="6" fill="#e3261c"/>
+<rect x="574" y="34" width="50" height="26" fill="#d6008f" stroke="#1c1917" stroke-width="0.8"/>
+<text class="t" x="130" y="92" text-anchor="end">High contrast</text>
+<rect x="142" y="74" width="50" height="26" fill="#d2eafc" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="196" y="74" width="50" height="26" fill="#d2eafc" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="206.0" y="84" width="30.0" height="6" fill="#5d99d2"/>
+<rect x="250" y="74" width="50" height="26" fill="#5d99d2" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="304" y="74" width="50" height="26" fill="#5d99d2" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="314.0" y="84" width="30.0" height="6" fill="#cd4b0a"/>
+<rect x="358" y="74" width="50" height="26" fill="#cd4b0a" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="412" y="74" width="50" height="26" fill="#cd4b0a" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="422.0" y="84" width="30.0" height="6" fill="#6a0a06"/>
+<rect x="466" y="74" width="50" height="26" fill="#6a0a06" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="520" y="74" width="50" height="26" fill="#6a0a06" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="530.0" y="84" width="30.0" height="6" fill="#08081e"/>
+<rect x="574" y="74" width="50" height="26" fill="#08081e" stroke="#1c1917" stroke-width="0.8"/>
+</svg>
+</div>
+<div class="fig-narrow">
+<svg viewBox="0 0 320 156" role="img" aria-labelledby="fig-half-steps-n-t fig-half-steps-n-d" focusable="false">
+<title id="fig-half-steps-n-t">Whole levels and half steps on the map</title>
+<desc id="fig-half-steps-n-d">Nine swatches from LTS 1 to Avoid. In the default colors: 1 pale aqua, 1.5 bright mint, 2 green, 2.5 yellow green, 3 yellow, 3.5 orange on red, 4 red, 4.5 dark red on red, Avoid magenta. With High contrast each half step is the level below with a dash of the next level&#x27;s color.</desc>
+<defs><marker id="ah-half-steps-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<text class="ts" x="28.0" y="22" text-anchor="middle">1</text>
+<text class="ts" x="60.0" y="22" text-anchor="middle">1.5</text>
+<text class="ts" x="92.0" y="22" text-anchor="middle">2</text>
+<text class="ts" x="124.0" y="22" text-anchor="middle">2.5</text>
+<text class="ts" x="156.0" y="22" text-anchor="middle">3</text>
+<text class="ts" x="188.0" y="22" text-anchor="middle">3.5</text>
+<text class="ts" x="220.0" y="22" text-anchor="middle">4</text>
+<text class="ts" x="252.0" y="22" text-anchor="middle">4.5</text>
+<text class="ts" x="284.0" y="22" text-anchor="middle">Avoid</text>
+<text class="t" x="12" y="48" text-anchor="start">Default colors</text>
+<rect x="14" y="56" width="28" height="26" fill="#b3e6e0" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="46" y="56" width="28" height="26" fill="#50d490" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="78" y="56" width="28" height="26" fill="#57a06c" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="110" y="56" width="28" height="26" fill="#9fb83a" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="142" y="56" width="28" height="26" fill="#f3c81a" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="174" y="56" width="28" height="26" fill="#f28c28" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="174" y="76" width="28" height="6" fill="#c81e1e"/>
+<rect x="206" y="56" width="28" height="26" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="238" y="56" width="28" height="26" fill="#560a0e" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="238" y="76" width="28" height="6" fill="#e3261c"/>
+<rect x="270" y="56" width="28" height="26" fill="#d6008f" stroke="#1c1917" stroke-width="0.8"/>
+<text class="t" x="12" y="112" text-anchor="start">High contrast</text>
+<rect x="14" y="120" width="28" height="26" fill="#d2eafc" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="46" y="120" width="28" height="26" fill="#d2eafc" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="51.6" y="130" width="16.8" height="6" fill="#5d99d2"/>
+<rect x="78" y="120" width="28" height="26" fill="#5d99d2" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="110" y="120" width="28" height="26" fill="#5d99d2" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="115.6" y="130" width="16.8" height="6" fill="#cd4b0a"/>
+<rect x="142" y="120" width="28" height="26" fill="#cd4b0a" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="174" y="120" width="28" height="26" fill="#cd4b0a" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="179.6" y="130" width="16.8" height="6" fill="#6a0a06"/>
+<rect x="206" y="120" width="28" height="26" fill="#6a0a06" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="238" y="120" width="28" height="26" fill="#6a0a06" stroke="#1c1917" stroke-width="0.8"/>
+<rect x="243.6" y="130" width="16.8" height="6" fill="#08081e"/>
+<rect x="270" y="120" width="28" height="26" fill="#08081e" stroke="#1c1917" stroke-width="0.8"/>
+</svg>
+</div>
+<figcaption>Half steps get their own colors from zoom 15. With High contrast, a half step is the level below with a dash of the next level's color.</figcaption>
+</figure>
+<details class="more"><summary>More: Half steps</summary>
+<div class="more-body">
+    <p>Each road's level is a number, 1 to 5 (5 is Avoid). A half step costs halfway between its two levels,
+    in routing and in the stress chart. 4.5 is never treated as Avoid. The idea follows Montgomery County's
+    2.5 <span class="cite">(<a href="#ref-26" aria-label="Source 26">26</a>)</span>; the published LTS scale has no half steps.</p>
+    <p>On the map, a half step looks like the level below it until zoom 15. From zoom 15 a paved half step has
+    colors of its own over the lower level's pattern: 1.5 a bright mint green, 2.5 a yellow green, 3.5 orange on
+    red with a black edge, and 4.5 dark red on red with a black edge. An unpaved one keeps its level's brown or
+    gray. A route, its stress bar and its legend show half steps in the same colors, and a screen reader names
     them, such as "LTS 3.5" (an older saved route's bar shows whole levels only). With High contrast on, whose
     map colors don't rely on red and green, a half step keeps the level below's look with a dash in the next
     level's color, on the route and the bar too.</p>
-<details class="more"><summary>More: Half steps</summary>
-<div class="more-body">
     
     <div class="table-wrap" tabindex="0" role="region" aria-label="Half steps">
 <table>
@@ -1585,26 +2044,38 @@ as a starting point for its seconds.</p>
 </tbody>
 </table>
 </div>
-  </div></details>
+  
+</div></details>
 </section>
 
   <section>
     <h2 id="why-differ">Why our ratings differ from the studies</h2>
-    <p>The levels come from the Level of Traffic Stress method (Mekuria, Furth and
-    Nixon, 2012, and Furth's later versions), the starting point of our raters' guideline, and
-    studies of where cyclists in Portland, Eugene and Copenhagen choose to ride. The
-    sources are listed under <a href="#sources">Sources</a>. We differ on purpose in a
-    few places. We add an Avoid level. We treat a road as closed to bicycles when it is
-    unclear whether they are allowed. We steer most people toward trails and calm
-    streets more than the studies suggest. Our crossing costs are our own choices,
-    set at the top of the published ranges, and higher for the worst crossings at the
-    owner's direction. We also chose the size of the rush-hour change ourselves,
-    because the one study behind it is small. The change at night is our own
-    judgment. The
-    full list, with a link to each source and the reason for each
-    difference, is on the page
-    <a href="https://github.com/Macrophage87/RouteMaker/blob/main/docs/stress/literature.md">Traffic
-    stress: our sources and where we differ (on GitHub)</a>.</p>
+<p>Our levels come from the Level of Traffic Stress (LTS) method <span class="cite">(<a href="#ref-24" aria-label="Source 24">24</a>, <a href="#ref-16" aria-label="Source 16">16</a>)</span> and from studies of where riders choose to
+    ride. We differ on purpose in a few places, mostly to steer people toward calmer streets.</p>
+<details class="more"><summary>More: Why our ratings differ from the studies</summary>
+<div class="more-body">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Where we differ from the studies">
+<table>
+<caption>Where we differ from the studies</caption>
+<thead><tr><th scope="col">Topic</th><th scope="col">The studies</th><th scope="col">RouteMaker</th><th scope="col">Why</th></tr></thead>
+<tbody>
+<tr><th scope="row">Levels</th><td>LTS 1 to 4 <span class="cite">(<a href="#ref-24" aria-label="Source 24">24</a>, <a href="#ref-16" aria-label="Source 16">16</a>)</span></td><td>Adds Avoid and half steps</td><td>A legal road nobody should be sent onto needs its own level; half steps follow Montgomery County's 2.5 <span class="cite">(<a href="#ref-26" aria-label="Source 26">26</a>)</span> (owner's choice)</td></tr>
+<tr><th scope="row">Unclear access</th><td>Not covered</td><td>Treated as closed</td><td>Never send a rider where bikes may be banned (owner's choice)</td></tr>
+<tr><th scope="row">Busy roads</th><td>Riders in Portland weighed LTS 3 and 4 roads mildly <span class="cite">(<a href="#ref-27" aria-label="Source 27">27</a>)</span></td><td>At Default a mile of LTS 3 costs 2.9 to 5.8 calm miles, LTS 4 13 to 16</td><td>Most people should be sent on trails and calm streets (owner's choice)</td></tr>
+<tr><th scope="row">Paths</th><td>A path felt 16% to 26% shorter <span class="cite">(<a href="#ref-27" aria-label="Source 27">27</a>)</span></td><td>A meter of path counts as about 0.55</td><td>A deeper discount, our own figure</td></tr>
+<tr><th scope="row">Crossings</th><td>About 0.15 to 0.62 mi each <span class="cite">(<a href="#ref-27" aria-label="Source 27">27</a>, <a href="#ref-28" aria-label="Source 28">28</a>)</span></td><td>0.30 for LTS 3, 0.76 for LTS 4, up to 2 for the worst</td><td>Top of the range, and higher for the worst (owner's choice)</td></tr>
+<tr><th scope="row">Left versus right</th><td>Alike in Eugene <span class="cite">(<a href="#ref-28" aria-label="Source 28">28</a>)</span>; a left about 2.5 times a right in Copenhagen <span class="cite">(<a href="#ref-29" aria-label="Source 29">29</a>)</span></td><td>A left onto a busy road x1.5, a right x0.1</td><td>Follows Copenhagen, widened for fast traffic</td></tr>
+<tr><th scope="row">Refuge island</th><td>One level lower in Oregon <span class="cite">(<a href="#ref-25" aria-label="Source 25">25</a>)</span></td><td>Cost x0.75</td><td>A milder credit, so a crossing of a divided LTS 4 road stays red (owner's choice)</td></tr>
+<tr><th scope="row">Rush hour</th><td>Peak stress about 1.75 times off-peak, a small sample <span class="cite">(<a href="#ref-30" aria-label="Source 30">30</a>)</span></td><td>x1.25</td><td>Milder, because the sample is small (owner's choice)</td></tr>
+<tr><th scope="row">Night</th><td>Not studied</td><td>x0.5 in cities, x0.85 outside</td><td>Our own judgment</td></tr>
+</tbody>
+</table>
+</div>
+    <p>The full list, with a link to each source and the reason for each difference, is in
+    <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/docs/stress/literature.md">Traffic stress: our sources and where we differ</a> (on GitHub).</p>
+
+</div></details>
+
   </section>
 
   <section>
@@ -1618,9 +2089,8 @@ as a starting point for its seconds.</p>
       lane, the number of lanes): use <strong>Edit in OSM</strong> in the road panel
       to fix it in OpenStreetMap. It needs a free OpenStreetMap account. Do not copy
       from Google Street View. The rating follows at a later map data update.</li>
-      <li><strong>The data is right but the rating feels wrong</strong>: if you are
-      signed in, use <strong>Suggest a change</strong> in the road panel. Otherwise, tell the
-      person who gave you access to RouteMaker, or use the Discord link in the beta
+      <li><strong>The data is right but the rating feels wrong</strong>: use
+      <strong>Suggest a change</strong> in the road panel, signed in or not, or use the Discord link in the beta
       notice (the "Beta" button in the map's corner). Include the page's address (it holds your
       route), the road, and what you expected.</li>
     </ul>

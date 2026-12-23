@@ -11,8 +11,9 @@ from pathlib import Path
 GENERATOR = Path(__file__).resolve().parent.parent / "docs" / "generator"
 sys.path.insert(0, str(GENERATOR))
 
+import build  # noqa: E402
+import common  # noqa: E402
 import sources  # noqa: E402
-import v430  # noqa: E402
 
 
 def test_every_entry_has_a_title_a_link_and_a_date() -> None:
@@ -63,13 +64,15 @@ def test_one_format_title_as_the_link() -> None:
 
 
 def test_every_key_a_page_lists_is_in_the_registry() -> None:
-    keys = [k for slots in v430.PAGE_SOURCES.values() for k, _ in slots] + [
-        k for k, _ in v430.STRESS_CITED
-    ]
-    keys += v430.STRESS_MORE
-    flat = [k for item in keys for k in ((item,) if isinstance(item, str) else item)]
-    flat += list(v430.RESEARCH_ROWS.values())
-    assert sorted(set(flat) - set(sources.REGISTRY)) == []
+    keys = []
+    for name in build.PAGES:
+        refs = getattr(build.importlib.import_module(name.replace("-", "_")), "REFS", None)
+        for item in refs.items if refs else []:
+            if isinstance(item, common.Text):
+                keys.append(item.key)
+            else:
+                keys += [item] if isinstance(item, str) else list(item)
+    assert keys and sorted(set(keys) - set(sources.REGISTRY)) == []
 
 
 def test_a_title_ending_in_a_question_mark_takes_no_full_stop() -> None:
