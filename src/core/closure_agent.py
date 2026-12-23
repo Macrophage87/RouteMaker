@@ -24,18 +24,20 @@ other NPS unit in our areas by its alerts alone (`nps_alerts_all`, `routemaker.n
   and ends when the agency drops it): entered with `agent_key` `a:SOURCE:HASH` (`closure_key`,
   from the drawn line's two ends), its last day the page's (at most
   `reviewed_closures.AGENT_AHEAD_DAYS` ahead), or, with none, today only; moved on to the end of
-  tomorrow at each read of the page's current text that still lists it, and ended at the first
-  that does not. A page that could not be read, or whose current text Claude has not read yet
-  (its asks failed, or the day's asks are spent), changes nothing, so an undated closure lapses
+  tomorrow at each read of the page's current text that still lists it (the page's days, where it
+  moves them), and ended at the first that does not, unless a closure on the page could not be
+  read from the map, or was first not placed that day (it may be this one, worded anew). A page
+  that could not be read, or whose current text Claude has not read yet (its asks failed, or the
+  day's asks are spent), changes nothing, so an undated closure lapses
   on its own by the end of the next day at most. The agent writes as no account
   (`reviewed_closures.WORKER`).
 - **Brake.** At most `NEW_PER_PAGE` new closures from one page at a read and `NEW_PER_DAY` a day,
   all pages together; the rest wait for a later run. Runs save their work and then fail, so the
-  operations alert says so: for `HOLD_ALERT_S` after one held any back; when the worker lost the
-  credentials it had; at the `FAIL_AFTER_RUNS`th run in a row that read no page or whose asks all
-  failed or were given up; and while a page read through before has not been for
-  `SOURCE_STALE_S` (one never read through is named "never read" in the run line). A text
-  whose asks were given up is asked once more each day.
+  operations alert says so: for `HOLD_ALERT_S` after one held any back; while a listed closure is
+  refused; when the worker lost the credentials it had; at the `FAIL_AFTER_RUNS`th run in a row
+  that read no page or whose asks all failed or were given up; and while a page read through
+  before has not been for `SOURCE_STALE_S` (one never read through is named "never read" in the
+  run line). A text whose asks were given up is asked once more each day.
 - **Off** where the worker has no Claude credentials: the Workload Identity Federation variables
   (`ANTHROPIC_FEDERATION_RULE_ID` and the rest, the SDK's own) or `ANTHROPIC_API_KEY`. The SDK
   reads them; nothing here does, and none is written anywhere.
@@ -889,6 +891,10 @@ def read(
     return f"{text}\n\nThe park's alerts:\n{found}".lstrip()
 
 
+# The park links in NOVA Parks' home page's menu: a page without them is not that page.
+NOVA_LAYOUT = 'href="/parks'
+
+
 def _read(source: Source, get, today: date | None, clock) -> str:
     if source.key == "mpd":
         # A changed search or an error page fails the read, so no advisory's closure is ended.
@@ -903,17 +909,21 @@ def _read(source: Source, get, today: date | None, clock) -> str:
             texts.append(f"{url}\n{mpd_release(get(url))}")
         return "\n\n".join(texts)
     if source.key == "nova":
-        items = []
-        for url in pa.nova_links(get(pa.NOVA.page)):
-            item = pa.nova_item(url, get(url))
-            if item is not None:
-                items.append(item)
+        home = get(pa.NOVA.page)
+        if NOVA_LAYOUT not in home:
+            raise ValueError("not NOVA Parks' home page")
+        items = [pa.nova_item(url, get(url)) for url in pa.nova_links(home)]
+        if None in items:
+            raise ValueError("a NOVA Parks alert without its title")
     elif source.key == "choh":
         items = pa.choh_items(get(pa.CHOH.page))
     elif source.key == "aacounty":
         items = pa.aacounty_items(get(pa.AACOUNTY.page))
     else:
         return page_text(get(source.page))
+    if not items and source.key != "nova":
+        # NOVA may have no alert; these two pages always list places or entries.
+        raise ValueError(f"{source.name}'s page listed nothing")
     return "\n\n".join(f"{i.place}: {i.text} ({i.link})" for i in items)
 
 
@@ -1034,6 +1044,11 @@ def alert_key(source: Source, found: dict) -> str:
     return f"a:{source.key}:{hashlib.sha256(words.encode()).hexdigest()[:12]}"
 
 
+def _ends(row: ReviewedClosure) -> list:
+    """A row's line by its two ends, whole though it is kept in pieces (`rc.pieces`)."""
+    return [row.lines[0][0], row.lines[-1][-1]]
+
+
 def closure_key(source: Source, line: list) -> str:
     """An agent closure's key: its source and its line's two ends (to about 10 m, either way
     round), so the same stretch keeps its key however Claude words its way and places."""
@@ -1068,12 +1083,14 @@ def place(source: Source, found: dict, get_json) -> list[list] | None:
 
 def drawn(
     source: Source, found: list[dict], get_json, before: list[dict] | None = None
-) -> tuple[list[dict], int, int]:
-    """Each closure Claude found that can be drawn, ready to enter; how many could not be drawn;
-    and how many the map could not be read for (each of those keeps its line from `before`, the
-    last drawing, where it has one, and is drawn again at the next read)."""
+) -> tuple[list[dict], list[str], int]:
+    """Each closure Claude found that can be drawn, ready to enter; the `alert_key` of each that
+    could not be drawn; and how many the map could not be read for (each of those keeps its line
+    from `before`, the last drawing, where it has one, and is drawn again at the next read)."""
     old = {item["key"]: item for item in before or []}
-    out, missed, unread = [], 0, 0
+    out: list[dict] = []
+    missed: list[str] = []
+    unread = 0
     for item in found:
         key = alert_key(source, item)
         try:
@@ -1085,7 +1102,7 @@ def drawn(
                 out.append(dict(old[key], redraw=True))
             continue
         if not lines:
-            missed += 1
+            missed.append(key)
             if key in old:
                 out.append(old[key])  # drawn before: kept, not ended, while the map is unclear
             continue
@@ -1126,19 +1143,27 @@ def _osm_getter(sleep=time.sleep):
 # --- Closing ------------------------------------------------------------------------------
 
 
-def apply(source: Source, wanted: list[dict], today: date, allow: int | None = None) -> dict:
+def apply(
+    source: Source,
+    wanted: list[dict],
+    today: date,
+    allow: int | None = None,
+    whole: bool = True,
+) -> dict:
     """Enter, extend and end this source's agent closures so they match `wanted`, entering at
     most `allow` new ones (the rest are counted `held`). A closure is matched by its line
     (`closure_key`), so one entered under an older key, or one Claude words differently, is the
     same closure. One a person ended (from the road panel's list) is not entered again: the
-    person's word stands. One starting past `reviewed_closures.AGENT_AHEAD_DAYS` waits."""
-    counts = {"entered": 0, "extended": 0, "ended": 0, "refused": 0, "held": 0}
+    person's word stands. One starting past `reviewed_closures.AGENT_AHEAD_DAYS` waits. Where
+    `wanted` is not all the page lists (`whole` False), none is ended: the one missing may be
+    it, worded anew. `failed` counts the refused that a person should look at."""
+    counts = {"entered": 0, "extended": 0, "ended": 0, "refused": 0, "held": 0, "failed": 0}
     feed: list[tuple] = []  # posted to Discord at the end (core.closure_feed)
     prefix = f"a:{source.key}:"
     mine = ReviewedClosure.objects.filter(agent_key__startswith=prefix, created_by__isnull=True)
 
     def key_of(row) -> str:
-        return closure_key(source, row.lines[0]) if row.lines else row.agent_key
+        return closure_key(source, _ends(row)) if row.lines else row.agent_key
 
     live: dict[str, ReviewedClosure] = {}
     extra: list[ReviewedClosure] = []
@@ -1167,9 +1192,9 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
                 continue
             try:
                 if key in live:
-                    before = live[key].end
-                    closure = rc.extend(rc.WORKER, live[key].pk, last or None)
-                    counts["extended"] += closure.end != before
+                    before = live[key]
+                    closure = rc.extend(rc.WORKER, before.pk, last or None, first or None)
+                    counts["extended"] += (closure.start, closure.end) != (before.start, before.end)
                 elif not all(coverage.inside(p[0], p[1]) for p in line):
                     # Off the map: refused, not held, so far closures don't trip the brake.
                     counts["refused"] += 1
@@ -1190,7 +1215,8 @@ def apply(source: Source, wanted: list[dict], today: date, allow: int | None = N
             except stress_edits.EditRefused as why:
                 log.info("closure agent: %s %s refused: %s", source.key, key, why)
                 counts["refused"] += 1
-    for closure in [c for key, c in live.items() if key not in keep]:
+                counts["failed"] += 1
+    for closure in [c for key, c in live.items() if whole and key not in keep]:
         feed.append((rc.end_now(rc.WORKER, closure.pk), False, False))
         counts["ended"] += 1
     for closure in extra:  # a second row of one closure: housekeeping, not posted
@@ -1257,7 +1283,7 @@ def run(
     used = int(calls.get("n") or 0) if calls.get("day") == today.isoformat() else 0
     new = state.get("new") or {}
     new_today = int(new.get("n") or 0) if new.get("day") == today.isoformat() else 0
-    totals = {"entered": 0, "extended": 0, "ended": 0, "refused": 0, "held": 0}
+    totals = {"entered": 0, "extended": 0, "ended": 0, "refused": 0, "held": 0, "failed": 0}
     asked = missed = unread = read_ok = screened = ask_failed = 0
     failed, cut, capped, gave_up, waiting, late = [], [], [], [], [], []
     # Without the NPS key the units read by their alerts alone are passed over, as before them.
@@ -1346,19 +1372,30 @@ def run(
                         "read_on": today.isoformat(),
                         "found": found,
                         "closures": kept.get("closures"),
+                        "unplaced_since": kept.get("unplaced_since"),
                     }
                     redraw = True
         if kept.get("hash") == digest:
             kept["good_at"] = now.isoformat()
             if redraw:
-                wanted, kept["unplaced"], lost = drawn(
+                wanted, unplaced, lost = drawn(
                     source, kept.get("found") or [], get_json, kept.get("closures")
                 )
+                kept["unplaced"] = len(unplaced)
+                since = kept.get("unplaced_since") or {}
+                kept["unplaced_since"] = {k: since.get(k) or today.isoformat() for k in unplaced}
                 kept["closures"], kept["unread"] = wanted, lost
                 unread += lost
             missed += int(kept.get("unplaced") or 0)
             allow = max(0, min(NEW_PER_PAGE, NEW_PER_DAY - new_today))
-            for name, count in apply(source, kept.get("closures") or [], today, allow).items():
+            # One the map was not read for, or first not placed today, may be a live closure
+            # worded anew: none of the page's is ended meanwhile.
+            whole = (
+                not kept.get("unread")
+                and today.isoformat() not in (kept.get("unplaced_since") or {}).values()
+            )
+            counts = apply(source, kept.get("closures") or [], today, allow, whole)
+            for name, count in counts.items():
                 totals[name] += count
                 if name == "entered":
                     new_today += count
@@ -1421,6 +1458,8 @@ def run(
             f"held {held['n']} new closures at {held['at'][:16]}: at most {NEW_PER_PAGE} from"
             f" one page at a read and {NEW_PER_DAY} a day"
         )
+    if totals["failed"]:
+        problems.append(f"{totals['failed']} closure(s) listed but not entered or moved")
     if int(state.get("failing_runs") or 0) >= FAIL_AFTER_RUNS:
         problems.append(
             f"no page read, or every ask failed or was given up, since"
