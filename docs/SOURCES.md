@@ -1989,7 +1989,7 @@ plan names its source. No key is needed for any of them.
 | PRT buses, light rail ("the T") and inclines | portauthority.org `GTFS.zip`, route types 3, 1 and 7 | <https://www.rideprt.org/Services/bikes/>: a rack on every bus; two bikes a light-rail car, on and off only at high-platform stations; Monongahela Incline one bike, upper level; Duquesne Incline two |
 | Mountain Line (Morgantown) | site.busride.org `google_transit.zip`, over plain http: the host's https certificate does not name it (checked 2026-12-19) | <https://www.busride.org/bicycles>: all buses on regular routes |
 | MCAT (Manatee) | realtimemcat.availtec.com `GTFS-Zip.ashx` | <https://www.mymanatee.org/departments/mcat>: all buses and trolleys |
-| LeeTran | leegov.com `leetran/Documents/GTFS.zip` | <https://www.leegov.com/leetran/Pages/Bicycles.aspx>: all buses |
+| LeeTran | leefl.gov `DocumentCenter/View/2084/GTFS-ZIP` (linked from <https://www.leefl.gov/620/General-Transit-Feed-Specification>) | <https://www.leefl.gov/698/Bicycles>: all buses |
 | Collier Area Transit | gtfs.cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus |
 
 - **The T's stations.** PRT's feed does not say which stations have high platforms. A bike boards

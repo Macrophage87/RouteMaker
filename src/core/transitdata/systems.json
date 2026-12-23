@@ -1043,12 +1043,12 @@
       "mode": "bus",
       "words": "LeeTran {route}",
       "idle_notes": false,
-      "feed": {"file": "leetran-gtfs.zip", "url": "https://www.leegov.com/leetran/Documents/GTFS.zip"},
+      "feed": {"file": "leetran-gtfs.zip", "url": "https://www.leefl.gov/DocumentCenter/View/2084/GTFS-ZIP"},
       "bike": {
         "vehicle": "all",
         "station": "any",
         "rule": "Use the front bike rack.",
-        "source": "https://www.leegov.com/leetran/Pages/Bicycles.aspx"
+        "source": "https://www.leefl.gov/698/Bicycles"
       },
       "credit": "LeeTran GTFS (scheduled times)"
     },

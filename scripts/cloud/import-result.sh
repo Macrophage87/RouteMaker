@@ -98,6 +98,8 @@
 #   --check-go              --beta: check the owner's go against RUN_URL/beta/ and stop
 #   --accept-later-overrides  --beta: swap even though home's ratings changed after the box
 #                           read them (at home it goes after --, to import_cloud_build)
+#   --junction-ratings      --beta --swap: the bundle's rated junctions too, which change riders'
+#                           routes; without it the beta keeps its own (receive-data.sh)
 #   --incoming DIR          --beta: where the bundle is downloaded [$RM_INCOMING]
 #   --state DIR             --beta: the runbook's state directory [$RM_STATE, or
 #                           ~/routemaker-beta-state]
@@ -127,7 +129,7 @@ note() { echo "import-result: $*"; }
 live_dir=$(cd "$here/../.." && pwd)
 stage="" profile="" swap=0 preflight=0 safety=1 allow_mismatch=0 remove_tars=0 url="" extra=()
 beta=0 incoming=${RM_INCOMING:-} beta_state=${RM_STATE:-$HOME/routemaker-beta-state}
-approve=0 check_go=0 accept_late=0
+approve=0 check_go=0 accept_late=0 junction_opt=()
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--live-dir) [ $# -ge 2 ] || die "$1 needs a value"; live_dir=$2; shift 2 ;;
@@ -142,6 +144,7 @@ while [ $# -gt 0 ]; do
 		--approve-beta) approve=1; shift ;;
 		--check-go) check_go=1; shift ;;
 		--accept-later-overrides) accept_late=1; shift ;;
+		--junction-ratings) junction_opt=(--junction-ratings); shift ;;
 		--incoming) [ $# -ge 2 ] || die "$1 needs a value"; incoming=$2; shift 2 ;;
 		--state) [ $# -ge 2 ] || die "$1 needs a value"; beta_state=$2; shift 2 ;;
 		--) shift; extra=("$@"); break ;;
@@ -160,6 +163,7 @@ run=${url##*/}
 [ "$approve" = 0 ] || [ "$beta$swap" = 00 ] || die "--approve-beta runs at home, without --beta or --swap"
 [ "$beta" = 1 ] || [ "$check_go$accept_late" = 00 ] ||
 	die "--check-go and --accept-later-overrides are --beta's (at home: --swap RUN_URL -- --accept-later-overrides)"
+[ "$beta" = 1 ] || [ ${#junction_opt[@]} = 0 ] || die "--junction-ratings is --beta's (home has its ratings already)"
 
 AWS=${CLOUD_AWS:-aws}
 DOCKER=${CLOUD_DOCKER:-docker}
@@ -482,11 +486,11 @@ if [ "$beta" = 1 ]; then
 	# first, while the beta serves; the tile links and the rename then follow within seconds.
 	# The api and worker are never stopped.
 	note "staging the new database tables beside the served ones (the beta keeps serving)"
-	receive_ db --update-data --stage-only ||
+	receive_ db --update-data ${junction_opt[@]+"${junction_opt[@]}"} --stage-only ||
 		die "staging the database failed; nothing served has changed. Look at the error above, then run --swap again"
 	note "installing the graphs (each one's old build stays as \`previous\`)"
 	sudo_receive files
-	if ! sudo_receive db --update-data; then
+	if ! sudo_receive db --update-data ${junction_opt[@]+"${junction_opt[@]}"}; then
 		die "db --update-data failed. If it said \"the swap is committed\" above, the beta serves the new tables: restart the routers by hand (${routers[*]}), then \`$bcompose up -d --force-recreate\` each trail router whose tiles are here, \`sync_upstreams\` and the stress-tile pre-draw. Otherwise its swap rolled back in one transaction, so the database is as it was and the beta still serves it; the new graphs are installed (rollback A puts the old ones back), or run --swap again"
 	fi
 	# One at a time, so only one ride type is briefly unanswered at once; the api plans a ride

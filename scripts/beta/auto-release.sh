@@ -21,7 +21,7 @@
 #   auto-release.sh retry vX.Y.Z      allow a held or failed tag to be tried again
 #   auto-release.sh hold vX.Y.Z [REASON]   keep a tag from being deployed (after a rollback by hand)
 #   auto-release.sh ship-held vX.Y.Z [--map RUN_URL | --no-map] [--accept] [--allow-sha-mismatch]
-#                                     [--accept-later-overrides] [--dry-run]
+#                                     [--accept-later-overrides] [--junction-ratings] [--dry-run]
 #                                     the owner's one command for any held release: its code through
 #                                     the agent's deploy, then the cloud run's map if it needs one
 #                                     (import-result.sh --beta, then --swap); --accept takes the
@@ -30,7 +30,7 @@
 #   auto-release.sh rollback [--dry-run] [--keep-db | --restore-db] [--force]
 #                                     the owner's one command to put the previous release back (the
 #                                     deployed one is then held); "rollback" below explains the flags
-#   auto-release.sh rollback-map [--dry-run] [--graphs-only]
+#   auto-release.sh rollback-map [--dry-run] [--graphs-only | --keep-ratings]
 #                                     the owner's one command to put the previous map back (graphs and
 #                                     map tables trade places with the ones the last update replaced;
 #                                     run it again to undo it); "rollback-map" below says what it does
@@ -817,6 +817,18 @@ in_progress_line() {
 # connection dropping: the deploy is rolled back now, output to the run log, not left for a pass
 # that the pause would keep from it (v0.42.0, 2026-12-15).
 hup_rolls_back=0
+# What a map swap that did not finish left, and the way on, from what receive-data.sh said in this
+# run's log. rollback-map is named only once the swap was committed: before that `live_old` is the
+# map before the served one, and it would go one map too far back.
+map_way_back() {
+	if grep -q '^receive-data: the swap is committed' "$run_log"; then
+		echo "The new map's tables are in. The way back to the old map: auto-release.sh rollback-map."
+	elif grep -q '^receive-data: tiles: .* current -> ' "$run_log"; then
+		echo "The new graphs are installed, all or some, but the tables are still the old map's. Put right what is named above and run the swap again ($RM_SRC/scripts/cloud/import-result.sh --beta --swap, with the same options), or put the old graphs back by hand (docs/BETA-RUNBOOK.md, rollback A). Do NOT run rollback-map: its tables would go one map too far back."
+	else
+		echo "Nothing was swapped: the old map is still served whole. Do NOT run rollback-map, which would go one map too far back. Put right what is named above and run the swap again ($RM_SRC/scripts/cloud/import-result.sh --beta, then --beta --swap, with the same options)."
+	fi
+}
 on_signal() { # signal-name exit-code
 	trap - TERM INT HUP
 	if [ "$1" = HUP ] && [ "$hup_rolls_back" = 1 ] && [ -f "$progress" ] && [ -n "$deploy_tag" ]; then
@@ -829,7 +841,7 @@ on_signal() { # signal-name exit-code
 		printf 'interrupted=%s SIG%s\n' "$(utc)" "$1" >>"$progress"
 		finish interrupted "${deploy_tag:-a deploy}: the pass was stopped (SIG$1) mid-deploy after steps ${done_steps:-none}; $(rolled_back_when) ($progress)"
 	elif [ -n "$map_importing" ]; then
-		finish interrupted "$deploy_tag's code is live, but the pass was stopped (SIG$1) while the map was $map_importing; the agent stays paused. Look at what import-result.sh left (its swap undoes itself on failure; auto-release.sh rollback-map puts the previous map back), then auto-release.sh resume"
+		finish interrupted "$deploy_tag's code is live, but the pass was stopped (SIG$1) while the map was $map_importing; the agent stays paused. $(map_way_back) Then auto-release.sh resume"
 	elif [ -n "$deploy_tag" ] && [ "$(deployed_tag)" = "$deploy_tag" ]; then
 		if [ "$predraw_started" = 1 ]; then
 			finish deployed "$deploy_tag ($deploy_new), was $deploy_old_tag; WARNING: the pass was stopped (SIG$1) during the pre-draw: the tiles not yet drawn are drawn on request"
@@ -1540,11 +1552,13 @@ follow() { # output-file: shown as it grows until the pass ends; returns the pas
 #   --accept              the owner has read the listed nginx, data-path and image steps
 #   --allow-sha-mismatch  the run was built from another commit than the tag (as import-result.sh)
 #   --accept-later-overrides  install the map though home's ratings changed after the box read them
+#   --junction-ratings    with --map: the map's rated junctions too, which change riders' routes;
+#                         without it the beta keeps the ones it has (receive-data.sh)
 #   --dry-run             the checks and the plan; changes nothing (downloads only the owner's go)
 # With --map, before anything changes, the tag's import-result.sh --check-go: the owner's go for
 # this run (import-result.sh --approve-beta at home) must be there, or nothing ships.
-ship_held_pass() { # tag map-url no-map allow dry accept accept-late
-	local tag=$1 map=$2 no_map=$3 allow=$4 dry=$5 accept=$6 late=$7 cur cur_sha new verdict gate_file why ci_image="" other hard map_reasons we_paused=0 rc import rerun
+ship_held_pass() { # tag map-url no-map allow dry accept accept-late junction-ratings
+	local tag=$1 map=$2 no_map=$3 allow=$4 dry=$5 accept=$6 late=$7 junctions=$8 cur cur_sha new verdict gate_file why ci_image="" other hard map_reasons we_paused=0 rc import rerun
 	cur=$(deployed_tag); cur_sha=$(deployed_sha)
 	[ ! -f "$cd_dir/BROKEN" ] || { finish broken "a rollback failed earlier and needs the owner (see $cd_dir/BROKEN)"; return 1; }
 	[ "$(leftover)" = none ] || { finish error "a stopped pass left $progress; let a pass deal with it first (auto-release.sh status)"; return 1; }
@@ -1580,7 +1594,7 @@ ship_held_pass() { # tag map-url no-map allow dry accept accept-late
 	if [ -n "$other" ]; then
 		printf '%s\n' "$other" | while IFS= read -r why; do say "owner step: $why"; done
 		if [ "$accept" != 1 ]; then
-			rerun="auto-release.sh ship-held $tag${map:+ --map $map}$([ "$no_map" = 1 ] && printf ' --no-map')${allow:+ --allow-sha-mismatch}${late:+ --accept-later-overrides} --accept"
+			rerun="auto-release.sh ship-held $tag${map:+ --map $map}$([ "$no_map" = 1 ] && printf ' --no-map')${allow:+ --allow-sha-mismatch}${late:+ --accept-later-overrides}${junctions:+ --junction-ratings} --accept"
 			[ "$(kv data_root "$gate_file")" != 1 ] || say "first, with sudo (the data directories): git -C \"$RM_SRC\" show $new:scripts/prepare_data_root.sh | sudo sh -s -- --env-file \"$RM_SRC/.env\""
 			[ "$(kv nginx_template "$gate_file")" != 1 ] || say "after it, with sudo, the nginx site (this command prints the line when the code is live)"
 			rm -f "$gate_file"; finish error "$tag needs the owner steps above; once you have read them, run: $rerun"; return 1
@@ -1605,7 +1619,7 @@ ship_held_pass() { # tag map-url no-map allow dry accept accept-late
 		rm -f "$gate_file"; finish error "the map has no owner's go that fits (above); nothing was changed"; return 1
 	fi
 	if [ "$dry" = 1 ]; then
-		say "dry run: would deploy $tag's code (frontend=$(kv frontend "$gate_file") migrations=$(kv migrations "$gate_file") compose_changed=$(kv compose_changed "$gate_file") routers_restart=$(kv routers_restart "$gate_file")${ci_image:+ image=$ci_image})$([ -n "$map" ] && echo ", then install and swap the map from $map")"
+		say "dry run: would deploy $tag's code (frontend=$(kv frontend "$gate_file") migrations=$(kv migrations "$gate_file") compose_changed=$(kv compose_changed "$gate_file") routers_restart=$(kv routers_restart "$gate_file")${ci_image:+ image=$ci_image})$([ -n "$map" ] && echo ", then install and swap the map from $map${junctions:+ with its junction ratings}")"
 		rm -f "$gate_file"; finish dry-run "$tag would be shipped"; return 0
 	fi
 	! predraw_running || { rm -f "$gate_file"; finish error "a stress-tile pre-draw is running; try again after it"; return 1; }
@@ -1640,6 +1654,8 @@ ship_held_pass() { # tag map-url no-map allow dry accept accept-late
 		return 1
 	fi
 	rm -f "$cd_dir/hold/$tag" "$cd_dir/failed/$tag"
+	# As after a pass's deploy, and before the map: a rollback-map typed after a failed swap must
+	# be this release's, which knows what its swap changes.
 	[ "$agent_changed" != 1 ] || reinstall_agent
 	prune; prune_deployed "$new" "$cur_sha"
 	say "step: $tag's code is live and recorded as deployed"
@@ -1656,14 +1672,14 @@ ship_held_pass() { # tag map-url no-map allow dry accept accept-late
 		fi
 		map_importing="being swapped in"
 		say "step: swap the map in (sudo is asked for the files and the table rename)"
-		"$import" --beta --state "$RM_STATE" ${allow:+--allow-sha-mismatch} ${late:+--accept-later-overrides} --swap "$map" 2>&1 | tee -a "$run_log"
+		"$import" --beta --state "$RM_STATE" ${allow:+--allow-sha-mismatch} ${late:+--accept-later-overrides} ${junctions:+--junction-ratings} --swap "$map" 2>&1 | tee -a "$run_log"
 		swap_rc=${PIPESTATUS[0]}
 		if [ "$swap_rc" = 3 ]; then
 			# The map is in and good; only a trail router is not running (import-result.sh).
 			finish error "$tag's code is live and the map is swapped in, but a trail router did not start (above). Start it: $RM_SRC/scripts/beta/beta-compose.sh up -d --force-recreate <router>; run smoke-test.sh --local --trails; then auto-release.sh resume. Do not roll the map back for this"
 			return 1
 		elif [ "$swap_rc" != 0 ]; then
-			finish error "$tag's code is live, but the map swap failed (above; import-result.sh says what it left). The way back to the old map: auto-release.sh rollback-map. Then auto-release.sh resume"
+			finish error "$tag's code is live, but the map swap failed (above). $(map_way_back) Then auto-release.sh resume"
 			return 1
 		fi
 		map_importing=""
@@ -1671,7 +1687,7 @@ ship_held_pass() { # tag map-url no-map allow dry accept accept-late
 	fi
 	[ "$we_paused" = 0 ] || rm -f "$cd_dir/PAUSED"
 	[ "$nginx_after" != 1 ] || say "last step, with sudo (the nginx site changed): . \"\$HOME/routemaker-beta-state/vars.sh\" && cd \"\$RM_SRC\" && RENDER_NGINX_FORCE=1 scripts/beta/render-nginx.sh --stage full --out \"\$RM_STATE/routemaker-beta.full.conf\" && sudo install -m 644 \"\$RM_STATE/routemaker-beta.full.conf\" \"\$NGINX_SITE\" && sudo nginx -t && sudo nginx -s reload"
-	finish deployed "$tag ($new), was $cur: shipped by ship-held$([ -n "$map" ] && echo " with the map from $map")${predraw_warning:+; WARNING: $predraw_warning}$([ "$we_paused" = 0 ] && echo '; the agent was paused before and stays paused')"
+	finish deployed "$tag ($new), was $cur: shipped by ship-held$([ -n "$map" ] && echo " with the map from $map${junctions:+ and its junction ratings}")${predraw_warning:+; WARNING: $predraw_warning}$([ "$we_paused" = 0 ] && echo '; the agent was paused before and stays paused')"
 	return 0
 }
 
@@ -1699,7 +1715,7 @@ sudo_first() { # what needs it
 		</dev/null >/dev/null 2>&1 9>&- &
 }
 cmd_ship_held() {
-	local tag="" map="" no_map=0 allow="" dry=0 accept=0 late="" stamp args=("$@")
+	local tag="" map="" no_map=0 allow="" dry=0 accept=0 late="" junctions="" stamp args=("$@")
 	while [ $# -gt 0 ]; do
 		case "$1" in
 			--map) [ $# -ge 2 ] || die "--map needs the run's s3:// address"; map=$2; shift ;;
@@ -1707,6 +1723,7 @@ cmd_ship_held() {
 			--allow-sha-mismatch) allow=1 ;;
 			--accept) accept=1 ;;
 			--accept-later-overrides) late=1 ;;
+			--junction-ratings) junctions=1 ;;
 			--dry-run) dry=1 ;;
 			-*) die "ship-held: unknown option $1" ;;
 			*) [ -z "$tag" ] || die "ship-held takes one tag"; tag=$1 ;;
@@ -1715,6 +1732,7 @@ cmd_ship_held() {
 	done
 	is_semver "$tag" || die "ship-held needs a vX.Y.Z tag"
 	[ -z "$map" ] || [ "$no_map" = 0 ] || die "ship-held: --map or --no-map, not both"
+	[ -z "$junctions" ] || [ -n "$map" ] || die "ship-held: --junction-ratings goes with --map"
 	case "$map" in '' | s3://?*) ;; *) die "--map takes the cloud run's s3:// address" ;; esac
 	case "$map" in *[!A-Za-z0-9._~:/=+-]*) die "--map: an address with a character a run's address does not use" ;; esac
 	dry_run=$dry
@@ -1742,7 +1760,7 @@ cmd_ship_held() {
 		say "auto-release ship-held $tag at $stamp (dry run: changes nothing)"
 	fi
 	say "run log: $run_log"
-	ship_held_pass "$tag" "$map" "$no_map" "$allow" "$dry" "$accept" "$late"; local rc=$?
+	ship_held_pass "$tag" "$map" "$no_map" "$allow" "$dry" "$accept" "$late" "$junctions"; local rc=$?
 	trap - TERM INT HUP
 	rm -f "$report"
 	return "$rc"
@@ -1897,14 +1915,18 @@ cmd_rollback() {
 }
 
 # --- rollback-map: the previous map back, by the owner's command ---------------------------------
-# `auto-release.sh rollback-map [--dry-run] [--graphs-only]`: rollback A and "B by rename" of
+# `auto-release.sh rollback-map [--dry-run] [--graphs-only | --keep-ratings]`: rollback A and "B by rename" of
 # docs/BETA-RUNBOOK.md in one line, with no sudo. Each graph's `current` and `previous` links trade
 # places, and (unless --graphs-only, or there is no `live_old`) the served map tables `live` and the
 # ones the last update replaced, `live_old`, trade names in one short transaction, so running it a
 # second time puts the newer map back. Then the routers' settings rows follow the links, the routers
 # restart one at a time, the stress tiles are pre-drawn, and the smoke tests run. Home's overrides
-# and junction ratings stay the newer ones (as in "B by rename"). Run by the owner only; it holds
-# the agent's lock, so no deploy runs meanwhile. A failure or a stop part-way marks the agent BROKEN
+# and approved junction ratings (junction_override) stay the newer ones (as in "B by rename"); the
+# rated junctions trade back too where that update switched them (--junction-ratings), unless
+# --keep-ratings, which moves the map alone. Where a release has since changed those tables, so they
+# cannot trade back, it stops before anything moves and names --keep-ratings. Run by the owner only;
+# it holds the agent's lock, so no deploy runs meanwhile. If the tables' transaction fails, the
+# graphs are put back and nothing has changed. Any other failure or a stop part-way marks the agent BROKEN
 # with what had moved (a re-run would trade every pair again, so the owner puts the rest right by
 # hand, as rollback A and "B by rename", then runs mark-deployed).
 map_variants() { # each graph with both a current and a previous link
@@ -1933,20 +1955,28 @@ has_live_old() { # postgis answers whether a live_old schema is there
 	n=$(bc exec -T postgis psql -U "$pguser" -d "$pgdb" -At -c "select count(*) from pg_namespace where nspname = 'live_old'" </dev/null 2>>"$run_log") || return 2
 	[ "$n" = 1 ]
 }
-swap_tables() { # live and live_old trade names in one transaction, every live table locked first
+map_db() { # sql: one answer from the database (nothing, and not 0, where postgis does not answer)
 	local pguser pgdb
+	pguser=$(env_value PGUSER); pgdb=$(env_value PGDATABASE)
+	bc exec -T postgis psql -U "${pguser:-routemaker}" -d "${pgdb:-routemaker}" -v ON_ERROR_STOP=1 -At -c "$1" </dev/null 2>>"$run_log"
+}
+swap_tables() { # keep-ratings(0|1): live and live_old trade names in one transaction, every live table locked first
+	local pguser pgdb ratings="PERFORM junction_old.trade()"
+	# Kept: the other map then goes with them too, so running it again leaves them again.
+	[ "${1:-0}" = 0 ] || ratings="COMMENT ON SCHEMA junction_old IS 'with the map, apart'"
 	pguser=$(env_value PGUSER); pguser=${pguser:-routemaker}
 	pgdb=$(env_value PGDATABASE); pgdb=${pgdb:-routemaker}
 	case "$pguser$pgdb" in *[!A-Za-z0-9_]*) say "FAILED: PGUSER or PGDATABASE in .env is not a plain name"; return 1 ;; esac
 	step "trade the map tables live and live_old (one transaction)" bc exec -T postgis psql -U "$pguser" -d "$pgdb" -1 -v ON_ERROR_STOP=1 \
 		-c "SET LOCAL lock_timeout = '10s'" \
+		-c "DO \$\$ BEGIN IF obj_description(to_regnamespace('junction_old'), 'pg_namespace') = 'with the map' THEN $ratings; END IF; END \$\$" \
 		-c "DO \$\$ DECLARE t text; BEGIN FOR t IN SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname = 'live' ORDER BY tablename <> 'segment', tablename LOOP EXECUTE 'LOCK TABLE ' || t || ' IN ACCESS EXCLUSIVE MODE'; END LOOP; END \$\$" \
 		-c "DROP SCHEMA IF EXISTS live_swap CASCADE" -c "ALTER SCHEMA live RENAME TO live_swap" \
 		-c "ALTER SCHEMA live_old RENAME TO live" -c "ALTER SCHEMA live_swap RENAME TO live_old" \
 		-c "TRUNCATE public.stress_tile_cache" </dev/null
 }
-rollback_map_pass() { # dry-run graphs-only
-	local dry=$1 graphs_only=$2 variants v tables=0 r ok=1 done_what=""
+rollback_map_pass() { # dry-run graphs-only keep-ratings
+	local dry=$1 graphs_only=$2 keep_ratings=$3 variants v tables=0 r ok=1 done_what="" mark misfit served=""
 	[ ! -f "$cd_dir/BROKEN" ] || { finish broken "a rollback failed earlier and needs the owner (see $cd_dir/BROKEN)"; return 1; }
 	[ "$(leftover)" = none ] || { finish error "a stopped pass left $progress; let a pass deal with it first (auto-release.sh status)"; return 1; }
 	variants=$(map_variants | tr '\n' ' '); variants=${variants% }
@@ -1954,7 +1984,21 @@ rollback_map_pass() { # dry-run graphs-only
 	for v in $variants; do say "graph $v: $(basename "$(readlink "$RM_DATA/tiles/$v/current")") now, back to $(basename "$(readlink "$RM_DATA/tiles/$v/previous")")"; done
 	if [ "$graphs_only" = 0 ]; then
 		has_live_old; case $? in
-			0) tables=1; say "map tables: live and live_old trade names (home's overrides and junction ratings stay as they are)" ;;
+			0) tables=1; say "map tables: live and live_old trade names (home's overrides and approved junction ratings stay as they are)"
+				mark=$(map_db "select obj_description(to_regnamespace('junction_old'), 'pg_namespace')") && served=$(map_db "select to_regclass('live.segment')::oid") ||
+					{ finish error "postgis did not answer about the map's tables; nothing changed"; return 1; }
+				if [ "$mark" = "with the map" ] && [ "$keep_ratings" = 1 ]; then
+					say "rated junctions: those served now stay (--keep-ratings), though they came with this map"
+				elif [ "$mark" = "with the map" ]; then
+					misfit=$(map_db "select junction_old.misfit()") || { finish error "postgis did not answer about the rated junctions; nothing changed"; return 1; }
+					if [ -n "$misfit" ]; then
+						finish error "the map's rated junctions cannot go back with it: a release since then changed $misfit's columns or indexes. Nothing has moved. To put back the map alone and keep the ratings served now: auto-release.sh rollback-map --keep-ratings"
+						return 1
+					fi
+					say "rated junctions: they came with this map, so they trade back with it"
+				elif [ -n "$mark" ]; then
+					say "rated junctions: those served now stay (loaded or traded apart from the map; receive-data.sh trade-junction-ratings trades them)"
+				fi ;;
 			1) say "map tables: there is no live_old (the last update carried no tables), so only the graphs go back" ;;
 			*) finish error "postgis did not answer whether live_old is there; nothing changed"; return 1 ;;
 		esac
@@ -1970,7 +2014,22 @@ rollback_map_pass() { # dry-run graphs-only
 	done
 	if [ "$ok" = 1 ] && [ "$tables" = 1 ]; then
 		map_moved="$map_moved tables(started)"
-		if swap_tables; then map_moved="${map_moved% tables(started)} tables"; done_what="$done_what tables"; else ok=0; fi
+		if swap_tables "$keep_ratings"; then map_moved="${map_moved% tables(started)} tables"; done_what="$done_what tables"
+		elif [ -n "$served" ] && [ "$(map_db "select to_regclass('live.segment')::oid")" = "$served" ]; then
+			# One transaction, rolled back: the served tables are the same ones. The graphs go back
+			# to them, so the map served is one build again.
+			map_moved="${map_moved% tables(started)}"
+			say "the tables did not trade (above), so the graphs are put back to match them"
+			for v in $variants; do
+				swap_links "$v" || { ok=0; break; }
+				map_moved="${map_moved# "$v"}"; done_what="${done_what# "$v"}"
+			done
+			if [ "$ok" = 1 ]; then
+				map_moved=""
+				finish error "the map tables could not trade (above; a long reader such as the nightly backup is the usual cause), and the graphs were put back: nothing has changed. Run rollback-map again"
+				return 1
+			fi
+		else ok=0; fi
 	fi
 	if [ "$ok" = 0 ]; then
 		{ echo "$(utc) rollback-map stopped part-way: moved${done_what:- nothing}"; cat "$report"; } >"$cd_dir/BROKEN"
@@ -2010,15 +2069,17 @@ map_signal() { # signal-name exit-code
 	exit "$2"
 }
 cmd_rollback_map() {
-	local dry=0 graphs_only=0 stamp args=("$@")
+	local dry=0 graphs_only=0 keep_ratings=0 stamp args=("$@")
 	while [ $# -gt 0 ]; do
 		case "$1" in
 			--dry-run) dry=1 ;;
 			--graphs-only) graphs_only=1 ;;
-			*) die "rollback-map: unknown argument $1 (--dry-run, --graphs-only)" ;;
+			--keep-ratings) keep_ratings=1 ;;
+			*) die "rollback-map: unknown argument $1 (--dry-run, --graphs-only, --keep-ratings)" ;;
 		esac
 		shift
 	done
+	[ "$graphs_only$keep_ratings" != 11 ] || die "rollback-map: --graphs-only or --keep-ratings, not both (--graphs-only leaves every table)"
 	dry_run=$dry
 	[ "$dry" = 1 ] || detach rollback-map "${args[@]}"
 	mkdir -p "$cd_dir/runs" && chmod 700 "$cd_dir"
@@ -2037,7 +2098,7 @@ cmd_rollback_map() {
 		say "auto-release rollback-map at $stamp"
 	fi
 	say "run log: $run_log"
-	rollback_map_pass "$dry" "$graphs_only"; local rc=$?
+	rollback_map_pass "$dry" "$graphs_only" "$keep_ratings"; local rc=$?
 	trap - TERM INT HUP
 	rm -f "$report"
 	return "$rc"

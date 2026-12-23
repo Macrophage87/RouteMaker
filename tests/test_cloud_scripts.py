@@ -3618,6 +3618,26 @@ def test_on_the_beta_the_swap_is_the_runbooks_new_data_update(fake, beta) -> Non
     assert "valhalla-offroad" not in calls and "valhalla-mtb" not in calls
 
 
+def test_on_the_beta_the_junction_ratings_switch_only_when_asked_for(fake, beta) -> None:
+    assert beta.run().returncode == 0
+    assert beta.run("--swap").returncode == 0
+    assert "--junction-ratings" not in fake.calls()
+    (fake.dir / "calls.log").unlink()
+
+    done = beta.run("--junction-ratings", "--swap")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    # both halves of the update: the staging and the swap
+    assert "db --update-data --junction-ratings --stage-only" in calls
+    assert "db --update-data --junction-ratings\n" in calls
+
+
+def test_the_junction_ratings_flag_is_the_betas(fake, home) -> None:
+    done = fake.run(IMPORT, "--live-dir", str(home), "--junction-ratings", fake.url)
+    assert done.returncode == 2 and "--junction-ratings is --beta's" in done.stderr
+
+
 def test_on_the_beta_the_swap_predraws_through_predraw_sh(fake, beta) -> None:
     # scripts/beta/predraw.sh raises the worker's cap for the pre-draw (OOM-killed at 512M,
     # 2026-12-19); it is told which compose wrapper and docker to use.
