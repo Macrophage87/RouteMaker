@@ -152,8 +152,6 @@ Florida). The dated figures below each section are their first builds.
 | trail-miles.json | 178 markers | 80,265 | `10a268e4160a5cb2085fa25f73ca328ac999ba93b5ad159e9dbf309a2d3b6dea` |
 | bike-parking.json | 7,956 | 422,081 | `02246659148e4270106d74e1ba77216580d276f34578e2efab1d5a98707cea91` |
 
-food.json is over `build_food.py`'s 3,000,000-byte warning (3,286,946 before this refresh).
-
 Generated on the build host on 2026-10-18 for v0.9.0, from the 2026-10-09 extract
 (`<DATA_ROOT>/extracts/source.osm.pbf`), with the rules above and the v0.7.0 stands
 and shops: 2,442 points, 162,605 bytes, sha256

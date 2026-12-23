@@ -1229,7 +1229,7 @@ def test_the_box_runs_restore_rebuild_export_upload_and_powers_off(fake, home) -
     ), "the box gets its own secrets"
     assert "WEEKLY_REBUILD_PAUSED=1" in env and f"DATA_ROOT={data}" in env
     override = (fake.root / "box" / "build" / "compose.override.yaml").read_text()
-    assert "memory: 36G" in override
+    assert "memory: 44G" in override
     assert 'REBUILD_MAX_ATTEMPTS: "2"' in override, "two attempts of the job at most"
 
 
@@ -1294,8 +1294,8 @@ def test_postgis_on_the_box_is_sized_from_its_memory_and_keeps_the_logging_setti
 ) -> None:
     import yaml
 
-    # A box of exactly 64 GiB with the 36G rebuild cap: 64 - 36 - 2 = 26 GiB for PostGIS (a
-    # real r7i.2xlarge reports a little less, so about 25 GiB).
+    # A box of exactly 64 GiB with the 44G rebuild cap: 64 - 44 - 2 = 18 GiB for PostGIS (a
+    # real r7i.2xlarge reports a little less, so about 16 GiB).
     override, _ = _box_settings(fake, home, 64 * 1024 * 1024, 8)
     postgis = override["services"]["postgis"]
     base = yaml.safe_load((REPO / "compose.yaml").read_text())["services"]["postgis"]
@@ -1306,16 +1306,16 @@ def test_postgis_on_the_box_is_sized_from_its_memory_and_keeps_the_logging_setti
     flags = _pg_flags(override)
     assert flags == {
         **_pg_flags({"services": {"postgis": base}}),
-        "shared_buffers": "6656MB",
-        "maintenance_work_mem": "1664MB",
+        "shared_buffers": "4608MB",
+        "maintenance_work_mem": "1152MB",
         "max_parallel_maintenance_workers": "4",
         "synchronous_commit": "off",
         "max_wal_size": "8GB",
         "checkpoint_timeout": "30min",
     }
     assert "fsync" not in flags and "work_mem" not in flags, "nothing that risks the data or a plan"
-    assert postgis["deploy"]["resources"]["limits"] == {"memory": "26624M", "cpus": "8"}
-    assert override["services"]["rebuild"]["deploy"]["resources"]["limits"]["memory"] == "36G"
+    assert postgis["deploy"]["resources"]["limits"] == {"memory": "18432M", "cpus": "8"}
+    assert override["services"]["rebuild"]["deploy"]["resources"]["limits"]["memory"] == "44G"
     assert "-j 4 /cloud-in/db/routemaker.dump" in fake.calls(), "a job per vCPU, at most 4"
     assert "cat > /tmp/cloud.dump" not in fake.calls(), "no second copy of the dump"
     run_in = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "in"
@@ -1369,7 +1369,7 @@ def test_a_one_day_deadline_leaves_the_launchers_power_off(fake, home) -> None:
 
 
 def test_a_memory_cap_that_leaves_postgis_no_room_is_refused_before_anything(fake, home) -> None:
-    # 32 GB (m7i.2xlarge): the 36G default does not fit beside PostGIS's 4G and the system's 2G;
+    # 32 GB (m7i.2xlarge): the 44G default does not fit beside PostGIS's 4G and the system's 2G;
     # the box used to start the rebuild over-committed and fail hours later.
     assert send(fake, home).returncode == 0
     (fake.dir / "meminfo").write_text(f"MemTotal:       {32 * 1000 * 1000} kB\n")
@@ -1378,7 +1378,7 @@ def test_a_memory_cap_that_leaves_postgis_no_room_is_refused_before_anything(fak
     done, _ = box(fake)
 
     assert done.returncode == 2
-    assert "Test 7 of 9: the rebuild's memory cap (36G) leaves PostGIS its 4G" in done.stderr
+    assert "Test 7 of 9: the rebuild's memory cap (44G) leaves PostGIS its 4G" in done.stderr
     assert "--rebuild-memory" in done.stderr and "31250 MiB" in done.stderr
     assert "--recursive" not in fake.calls() and "compose" not in fake.calls(), "nothing done"
 
@@ -2133,7 +2133,7 @@ def test_a_box_run_ends_passed_with_its_log(fake, home) -> None:
             "the box's database is free for this run",
             "room on the box's disk for this run",
             "the rebuild's disk gate will pass",
-            "the rebuild's memory cap (36G) leaves PostGIS its 4G and the system 2G",
+            "the rebuild's memory cap (44G) leaves PostGIS its 4G and the system 2G",
             "the timezone database is fetched (pipeline.tiles fetch-timezones)",
             "the pipeline's own checks of this run's inputs (manage.py rebuild_preflight)",
         ),
@@ -4747,11 +4747,11 @@ def test_contours_and_photon_are_built_beside_the_rebuild_and_come_home_checksum
 
 
 def test_with_the_extras_on_postgis_gives_up_their_caps(fake, home, extras_env) -> None:
-    # 64 GiB less the 36G rebuild, 2 GiB for the system, 2 GB contours and 3 GB Photon.
+    # 64 GiB less the 44G rebuild, 2 GiB for the system, 2 GB contours and 3 GB Photon.
     override, _ = _box_settings(
         fake, home, 64 * 1024 * 1024, 8, "--contours", "--photon", **extras_env
     )
-    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "21504M"
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "13312M"
 
 
 def test_a_failed_extra_is_a_warning_and_the_map_still_comes_home(fake, home, extras_env) -> None:
@@ -4797,7 +4797,7 @@ def test_a_short_disk_skips_the_extras_and_still_builds(fake, home, extras_env) 
     import yaml
 
     override = yaml.safe_load((fake.root / "box" / "build" / "compose.override.yaml").read_text())
-    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "26624M"
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "18432M"
 
 
 # --- the Census setting file (--census) ----------------------------------------------------

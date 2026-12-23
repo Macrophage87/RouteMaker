@@ -166,8 +166,9 @@
 #   --repo-url URL         cloned into --build-dir when it is missing
 #                          [https://github.com/Macrophage87/RouteMaker.git]
 #   --data-root DIR        the box's DATA_ROOT [/srv/routemaker/data]
-#   --rebuild-memory SIZE  the rebuild container's memory cap [36G]: 2026-12-18's build peaked at
-#                          28.4 G under 36G; the pre-flight refuses a cap that leaves PostGIS less
+#   --rebuild-memory SIZE  the rebuild container's memory cap [44G]: 2026-12-23's build stages
+#                          peaked at 23.2 GB, and the next map has about 1.4 times the
+#                          roads; the pre-flight refuses a cap that leaves PostGIS less
 #                          than its 4G and the system 2G
 #   --tile-threads N       REBUILD_TILE_CONCURRENCY [4]
 #   --graph-parallelism N  REBUILD_GRAPH_PARALLELISM [2]
@@ -247,7 +248,7 @@ data_root=/srv/routemaker/data
 # Our default (unmeasured): the box's parallel settings (docs/OPERATIONS.md, "Rebuilding on
 # the cloud box"); unset anywhere else, each is 1.
 graph_parallelism=2 conflation_workers=2 extract_writers=2
-rebuild_memory=36G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
+rebuild_memory=44G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
 from_boot=0 preflight_only=0
 fresh=0 contours=0 photon=0 census=0 notes=0
 notes_ids=()
@@ -303,7 +304,7 @@ run=${url##*/}
 case "$build_dir" in /?*) ;; *) die "--build-dir must be an absolute path, not $build_dir" ;; esac
 case "$data_root" in /?*/?*) ;; *) die "--data-root must be an absolute path at least two levels deep, not $data_root" ;; esac
 [[ "$data_root" =~ ^[A-Za-z0-9._/-]+$ ]] || die "--data-root has a character .env should not carry"
-[[ "$rebuild_memory" =~ ^[0-9]+[MG]$ ]] || die "--rebuild-memory must look like 36G"
+[[ "$rebuild_memory" =~ ^[0-9]+[MG]$ ]] || die "--rebuild-memory must look like 44G"
 [[ "$tile_threads" =~ ^[1-9][0-9]?$ ]] || die "--tile-threads must be a whole number of at least 1"
 [[ "$graph_parallelism" =~ ^[1-9][0-9]?$ ]] || die "--graph-parallelism must be a whole number of at least 1"
 [[ "$conflation_workers" =~ ^[1-9][0-9]?$ ]] || die "--conflation-workers must be a whole number of at least 1"

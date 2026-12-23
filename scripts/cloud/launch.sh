@@ -97,7 +97,7 @@
 #   --photon             passed to box-rebuild.sh: also build the place search index on the
 #                        box (downloads GraphHopper's dump; only after the owner's yes,
 #                        docs/DEPLOYMENT.md "Photon")
-#   --rebuild-memory SIZE  passed to box-rebuild.sh: the rebuild container's memory cap (36G)
+#   --rebuild-memory SIZE  passed to box-rebuild.sh: the rebuild container's memory cap (44G)
 #   --deadline-hours N   passed to box-rebuild.sh: give up on the job after N hours; under
 #                        --timeout-hours
 #   --census             passed to box-rebuild.sh: also make the Census setting file (people,
@@ -246,7 +246,7 @@ fi
 	die "--keep-resuming is for the spot box: the on-demand box is never reclaimed"
 [ "$fresh" = 0 ] || [ "$refire" = 1 ] || die "--fresh goes with --refire"
 [ -z "$rebuild_memory" ] || [[ "$rebuild_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
-	die "--rebuild-memory must look like 36G"
+	die "--rebuild-memory must look like 44G"
 if [ -n "$deadline_hours" ]; then
 	[[ "$deadline_hours" =~ ^[1-9][0-9]?$ ]] && [ "$deadline_hours" -lt "$timeout_hours" ] ||
 		die "--deadline-hours must be a whole number under --timeout-hours ($timeout_hours), or the launcher stops waiting first"

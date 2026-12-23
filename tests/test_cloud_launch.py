@@ -1643,7 +1643,7 @@ def test_the_import_gets_no_allow_sha_mismatch_unless_asked(fake) -> None:
     [
         (["--allow-commit", "abc123"], "whole 40-character commit"),
         (["--allow-commit", "c" * 40], "goes with --no-send"),
-        (["--rebuild-memory", "lots"], "--rebuild-memory must look like 36G"),
+        (["--rebuild-memory", "lots"], "--rebuild-memory must look like 44G"),
         (["--deadline-hours", "30"], "under --timeout-hours (30)"),
         (["--deadline-hours", "0"], "under --timeout-hours"),
     ],

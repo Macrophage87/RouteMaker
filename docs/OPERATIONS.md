@@ -3573,7 +3573,7 @@ own does not leave them running, holding its output open.
 
 **Memory is the limit, not cores.** Each build is an estimated 4 to 7 GB at 2 to 4
 threads on the production extracts (not yet recorded per graph), on top of what the
-rebuild's own process still holds. Two at once is meant for the 36 GB cap on the cloud
+rebuild's own process still holds. Two at once is meant for the 44 GB cap on the cloud
 box; 4 at once needs a box with about 64 GB and a higher cap. **A rebuild on the PC, in
 the `rebuild` container's 8G limit, should leave `REBUILD_GRAPH_PARALLELISM` unset (or
 1)**: two builds at once there are likely past the limit. A rebuild that dies with
@@ -3769,14 +3769,15 @@ count), so each worker copies the pages holding the way lines in its own slice. 
 workers together copy about one extra set of way lines (estimated 2-4 GB for the
 three-area trial, from about 110 bytes a vertex), plus a few tens of MB each for the
 agency lines and their own answers. That extra memory is held only while a matcher
-runs, and it is released when the workers exit. The rebuild's memory cap was 26 GB (36 GB
-since 2026-12-23) and its observed peak 16.6 GB with the serial matching. Measured on
+runs, and it is released when the workers exit. The rebuild's memory cap was 26 GB (44 GB
+now) and its observed peak 16.6 GB with the serial matching. Measured on
 2026-12-11: the first
 three-area build (dc-baltimore, virginia, southwest-florida) at 4 workers went over the 26 GB
 cap in `conflate_volume`. The rebuild held about 9.8 GB and each worker was killed at about
 10.7 GB resident, so every attempt failed at the same step. The box now starts 2 workers
 (`--conflation-workers`), and that build was refired with 2 workers and
-`--rebuild-memory 36G`, now the default. If a rebuild is short of memory while matching, give
+`--rebuild-memory 36G`. The default is 44G since v0.48.0 (our default): the 2026-12-23 build stages
+peaked at 23.2 GB, and the next map has about 1.4 times the roads. If a rebuild is short of memory while matching, give
 `box-rebuild.sh --refire` a lower `--conflation-workers` (1 is the old single-process
 matching) or a higher `--rebuild-memory` (PostGIS gets the box's memory less the rebuild cap
 and 2 GiB, never under 4 GiB). Elsewhere, set `REBUILD_CONFLATION_WORKERS=1` and recreate the rebuild service as
@@ -10723,7 +10724,7 @@ the defaults, so build those here.
    Closing the window does not stop it. It fetches and checks the inputs, checks out
    the manifest's commit in a separate clone (`~/rm-build`), writes that clone's own
    `.env` (fresh random values for the four secrets, `WEEKLY_REBUILD_PAUSED=1`, `REBUILD_TILE_CONCURRENCY=4`)
-   and a `compose.override.yaml` giving `rebuild` 36 GiB (`--rebuild-memory`) and one retry
+   and a `compose.override.yaml` giving `rebuild` 44 GiB (`--rebuild-memory`) and one retry
    (`REBUILD_MAX_ATTEMPTS=2`; none for out of memory, HTTP 404, a full disk or a code
    error), unpacks the inputs, builds the two images, fetches the timezone database,
    restores `db.tar` into the database a fresh postgis volume starts with and loads the
@@ -10827,14 +10828,14 @@ the defaults, so build those here.
 
    PostgreSQL on the box is sized from the box's memory each time the script runs
    (`compose.override.yaml`; every value is our default, unmeasured): PostGIS's cap is the
-   memory left beside the rebuild's cap (`--rebuild-memory`, 36G) and 2 GiB for the
+   memory left beside the rebuild's cap (`--rebuild-memory`, 44G) and 2 GiB for the
    system, never less than compose's 4G; `shared_buffers` is a quarter of that (at most
    8 GiB), `maintenance_work_mem` a sixteenth (at most 2 GiB),
    `max_parallel_maintenance_workers` half the vCPUs (at most 4), plus
    `synchronous_commit=off`, `max_wal_size=8GB` and `checkpoint_timeout=30min`, and a 1 GiB
    `/dev/shm`. On a 64 GiB r7i.2xlarge (a little under 64 GiB as the kernel reports it) that is a cap
-   of about 25 GiB, 8 GiB of shared buffers and 2 GiB for each index build. A box under
-   about 44 GiB needs a smaller `--rebuild-memory`: the box's pre-flight refuses a cap that
+   of about 16 GiB, 4 GiB of shared buffers and 1 GiB for each index build. A box under
+   about 50 GiB needs a smaller `--rebuild-memory`: the box's pre-flight refuses a cap that
    leaves PostGIS less than 4G.
    These change how fast the database works, not what it returns: no setting that steers
    the query planner (`work_mem`, the parallel query workers, `effective_cache_size`) is

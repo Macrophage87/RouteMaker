@@ -142,6 +142,18 @@ def test_lists_each_shown_noteless_stretch_once_with_its_ways_and_facts(rated, t
 
 
 @db
+def test_only_a_stretchs_first_row_carries_its_override_rows(rated) -> None:
+    """A stretch can span thousands of ways: all its rows on each made memory grow by the square."""
+    from core import noteless_ratings
+
+    row(12, "second")
+    segment(rated, 12, stress_adjustment_id="second")
+    rows = list(noteless_ratings._rows(rated))
+    assert [len(r["override_rows"] or []) for r in rows] == [2, 0, 0, 1]
+    assert [(r["osm_way_id"], r["ordinal"]) for r in rows] == [(10, 0), (10, 1), (11, 0), (12, 0)]
+
+
+@db
 def test_names_and_classes_come_from_the_extract(rated, tmp_path) -> None:
     import osmium
     from osmium.osm.mutable import Node, Way
