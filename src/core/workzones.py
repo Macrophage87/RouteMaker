@@ -1961,8 +1961,9 @@ def closures_on(
     treats both as closures: `rules.severity` red). Each comes with its stretch along the
     line (`from_m`, `to_m`, on the line as sent; one ridden in two stretches comes twice) and
     one line of words: street, from and to along the route, until when. One with no end given,
-    on a ride later than now, says it "may still apply" (`may_still_apply`). The ids in `bypass` are left out of `closures`
-    and listed in `bypassed`. The closures that may happen, DDOT's permits
+    on a ride later than now, says it "may still apply" (`may_still_apply`). The ids in
+    `bypass` are left out of `closures` and listed in `bypassed`. The closures that may happen,
+    DDOT's permits
     (`rules.possible`), are never asked about (v0.9.1, the owner: "flag, but not necessarily
     stop anyone"); `now_only` is accepted and changes nothing more.
 
