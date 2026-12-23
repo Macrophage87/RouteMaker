@@ -294,7 +294,10 @@ class TestEndpoint:
         monkeypatch.setattr(routing, "_served_variant", lambda variant: variant)
         monkeypatch.setattr(routing, "trace_leg", lambda *a, **k: None)
         saturday = _next_saturday_at_nine()
-        if "depart_at" in asked:
+        if "depart_at" not in asked:
+            # Not today's day of the week, which picks the weekend graph on a Saturday or Sunday.
+            asked = {**asked, "when": "weekday_offpeak"}
+        else:
             asked = {**asked, "depart_at": saturday.replace(tzinfo=None).isoformat()}
         body = {"start": list(START), "target_distance_m": 10 * MILE, **asked}
         answer = self.post(client, body)

@@ -225,8 +225,8 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
     either way. Roads a rater has rated take
     the rater's level (see <a href="#corrections">Corrections</a>).</p>
     <p>Ratings change in routes with each map update; re-rated roads change on the map overnight.</p>
-      <p>In the District, DDOT's bus lane layer {c("ddot_bus_lanes")} is shown on the road panel and given to the raters as
-    information only; it never sets a level by itself.</p>
+      <p>{next_map("0.46.0", "From the next map update, DDOT's bus lanes in the District", "DDOT's bus lanes in the District")} {c("ddot_bus_lanes")} show on the road panel and go to the raters as
+    information only; they never set a level by themselves.</p>
     <p>{next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate,", "A road nobody counted shows an estimate,")} for
     information only: from federal highway data {c("fhwa_hpms")}, or from similar counted roads.</p>
 </section>
@@ -944,7 +944,7 @@ ROUTES = f"""  <section>
 <tbody>
 <tr><th scope="row">0 to 70</th><td>The router's road weight (Valhalla's <code>use_roads</code>) falls in a straight line from 1.0 to 0.10, so busy roads cost more and more. Everyday starts at 70.</td></tr>
 <tr><th scope="row">70 to 80</th><td><code>use_roads</code> falls on from 0.10 to 0, the router's strongest setting.</td></tr>
-<tr><th scope="row">80 to 100</th><td>A calm search of RouteMaker's own adds distance to skip busy roads: the detour accepted for each mile of LTS 3 avoided rises from 0 to about 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 8.5 at 99. LTS 4 counts twice and Avoid three times. The route stays within 1.6 times the router's quickest route (and at least 1 mi [1.6 km] more), or, with a target distance, 1.6 times the target; Calm have no such limit. The route says how much longer it is.</td></tr>
+<tr><th scope="row">80 to 100</th><td>A calm search of RouteMaker's own adds distance to skip busy roads: the detour accepted for each mile of LTS 3 avoided rises from 0 to about 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 8.5 at 99. LTS 4 counts twice and Avoid three times. The route stays within 1.6 times the router's quickest route (and at least 1 mi [1.6 km] more), or, at 100 with a target distance, 1.25 times the target (1.6 on Trailmaxxing). Calm has no limit unless you set a target. The route says how much longer it is.</td></tr>
 <tr><th scope="row">100</th><td>Routes are ranked by stress first, as described above.</td></tr>
 </tbody>
 </table>
@@ -1182,7 +1182,7 @@ STRESS_CHART = """  <section>
       shows at its true level.</li>
       <li>Avoid stretches are magenta blocks marked "AVOID", or "A" where short. Just
       above the stress chart, each marked junction is drawn in its level's stress color: a triangle for LTS 3 to 3.5
-      and a diamond for LTS 4 or more. It is filled where riders rated it, and hollow where no one has yet and the
+      and a diamond for LTS 4 or more. It is filled where our raters rated it, and hollow where the
       planner estimated it. Ride's graph of the road ahead marks junctions the same way. Other crossings count in the line but
       have no marker.</li>
     </ul>

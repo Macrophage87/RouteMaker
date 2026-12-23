@@ -5,7 +5,7 @@ AREAS below: change it there when a rating load, a feed or a map goes live, then
 outlines are coverage-map.json, drawn by scripts/areas/draw_coverage_map.py.
 """
 
-from common import OPEN, Refs, next_map, page
+from common import OPEN, Refs, next_release, page
 from figures import coverage as fig
 
 REFS = Refs([
@@ -30,15 +30,15 @@ LEVELS = [
     (4, "Live updates", f'Closures found automatically {c("rm_closure_agent")}, and live train and bus times.'),
 ]
 
-_LIVE_SOON = next_map("0.46.0", "", " Live arrivals where the agency publishes them.")
+_LIVE_SOON = next_release("0.48.0", "", " Live arrivals where the agency publishes them.")
 
 # `also` is what an area has past its level; `gaps`, what is missing within it.
 AREAS = [
     {
         "key": "dc-baltimore", "level": 4, "name": "Washington, DC to Baltimore",
         "also": "",
-        "gaps": next_map(
-            "0.46.0",
+        "gaps": next_release(
+            "0.48.0",
             "Live times are Metro's trains and Metrobus only; every other system shows its timetable.",
             "Live arrivals show only where the agency publishes them; other systems show their timetable.",
         ),
@@ -51,12 +51,12 @@ AREAS = [
     {
         "key": "western-md-pittsburgh", "level": 2, "name": "Western Maryland and Pittsburgh",
         "also": f"Closures from trail, park and road agency pages.{_LIVE_SOON}",
-        "gaps": "Junctions are estimated. Buses in Cumberland and Morgantown are missing.",
+        "gaps": "Junctions are estimated. No buses in Morgantown.",
     },
     {
-        "key": "southwest-florida", "level": 1, "name": "Southwest Florida",
-        "also": f"Rated junctions. Closures from road and park agency pages.{_LIVE_SOON}",
-        "gaps": "No buses for Fort Myers or Naples, so not level 2 yet.",
+        "key": "southwest-florida", "level": 3, "name": "Southwest Florida",
+        "also": f"Closures from road and park agency pages.{_LIVE_SOON}",
+        "gaps": "No live times for Fort Myers buses. No bikeshare on the map.",
     },
     {"key": "virginia-rest", "level": 0, "name": "The rest of Virginia"},
     {"key": "west-virginia", "level": 0, "name": "The rest of West Virginia"},

@@ -362,8 +362,8 @@ is read by a person; that report has no automatic threshold.</li>
 bad build can be put back.</li>
 </ul>
 {fig.TIME}
-<p>The base map, contour lines, place search index and transit timetables are refreshed on their own,
-less often. Contours are drawn every 20 to 1,000 ft [6 to 305 m], by zoom (our default), from USGS 1/3 arc-second
+<p>The base map, contour lines and place search index are refreshed on their own, less often; transit
+timetables, every three days. Contours are drawn every 20 to 1,000 ft [6 to 305 m], by zoom (our default), from USGS 1/3 arc-second
 elevation with GDAL {c("gdal")}.</p>
 
 """
@@ -486,8 +486,9 @@ has room to fit along it.</figcaption>
 <div class="more-body">
 
 <ul>
-<li><strong>Stress tiles</strong> are Mapbox Vector Tiles {c("mvt_spec")} with one layer, drawn by PostGIS's ST_AsMVT
-{c("postgis_mvt")} for zooms 7 to 16. Zooms 7 to 11 hold only the long traffic-free trails; from 12 every road is drawn,
+<li><strong>Stress tiles</strong> are Mapbox Vector Tiles {c("mvt_spec")}, drawn by PostGIS's ST_AsMVT
+{c("postgis_mvt")} for zooms 7 to 16. Zooms 7 to 11 hold the long traffic-free trails, the
+busiest bike corridors, long calm roads and mountain-bike trails; from 12 every road is drawn,
 merged one feature per class; from 14 one feature per segment (our defaults). The map asks for nothing past zoom
 14 and draws 15 and 16 from it.</li>
 <li><strong>Caching.</strong> A tile's ETag is the live road table's identity, which a rebuild replaces, so a
@@ -536,7 +537,7 @@ clear</td></tr>
 <tr><th scope="row">DC Water active work zones {c("protrack")}</th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
 <tr><th scope="row">WSSC Water main construction {c("protrack")}</th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
 <tr><th scope="row">National Park Service alerts {c("mpd")}</th><td>Every 30 minutes, and hourly by the closure agent</td><td>Park notes; closures the agent can place</td></tr>
-<tr><th scope="row">Transit timetables (GTFS)</th><td>Refreshed about every 45 days</td><td>Scheduled transit times</td></tr>
+<tr><th scope="row">Transit timetables (GTFS)</th><td>Every three days, at night</td><td>Scheduled transit times</td></tr>
 </tbody>
 </table>
 </div>
@@ -693,8 +694,8 @@ to do everything. Thousands of automated tests guard each release.</p>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA {c("wcag22")} for everything outside the
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests</strong> (counted on this release's code): about 14,000 Python tests, run against a real PostGIS
-database, and about 5,000 front-end tests in some 450 files, run in Node. A browser check drives the app in Chromium
+<li><strong>Tests</strong> (counted on this release's code): about 15,000 Python tests, run against a real PostGIS
+database, and about 5,400 front-end tests in some 490 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run {c("rm_scorecard")}. It reports;

@@ -54,12 +54,12 @@ def _after_request() -> _Worker:
 
 
 def test_a_worker_over_the_limit_is_retired(rss, no_look) -> None:
-    rss["mb"] = 151
+    rss["mb"] = 251
     assert _after_request().alive is False
 
 
 def test_a_worker_at_or_under_the_limit_keeps_serving(rss, no_look) -> None:
-    rss["mb"] = 150
+    rss["mb"] = 250
     assert _after_request().alive is True
     rss["mb"] = 94
     assert _after_request().alive is True

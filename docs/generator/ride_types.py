@@ -754,7 +754,7 @@ direct route with heavy-traffic road that cannot be walked is never used, howeve
 direct route is not used, one route between the two is read the same way: the calmest route the ride type finds at a
 busier Traffic setting that is no more than 1.5 times the direct one.</li>
 <li><strong>Transit offered:</strong> where a route still has to use real LTS 3 or worse, or is more than 1.5 times
-the most direct one, RouteMaker offers transit and bikeshare instead. Its Own Bike + transit and Bikeshare + transit
+the most direct one, RouteMaker offers transit and bikeshare instead, where there are any. Its Own Bike + transit and Bikeshare + transit
 offers also try riding to a station or stop near where the busiest stretch begins, taking the train or bus past it
 and riding on; that trip's row says "skips the busy stretch".</li>
 <li><strong>Busy stretches flagged:</strong> a busy stretch left on the route is flagged in one line, with the road
@@ -863,7 +863,7 @@ TRANSIT = f"""<h2 id="transit">Bikeshare</h2>
 165 ft [50 m] of riding counts as "on your way". The station lists always show the three best stations,
 with e-bike counts.</p>
 <p>Riding together: in Go, the party size (👥 and a number, with − and +; 1 to 8 people, 1 unless you change it)
-shows under the ride types on Bikeshare, Bikeshare + transit and Rebalance Ride, and each tap plans again. The plan then takes a bike only from a dock with one of
+shows under <strong>Ride type</strong> on Bikeshare, Bikeshare + transit and Rebalance Ride, and each tap plans again. The plan then takes a bike only from a dock with one of
 your kind for each of you, and returns them only to a dock with a free slot for each; a party of two or more starts at a
 dock, not at an e-bike outside one. On the ride, a planned dock left with fewer bikes or free slots than your party is
 treated as an empty or full one, and Ride to the nearest dock looks for room for all of you. It travels in the route's

@@ -2231,6 +2231,22 @@ def _feed_folder(tmp_path, name: str, calendar: list[str], dates: list[str], tri
     return folder
 
 
+def test_a_space_before_a_holidays_service_id_still_changes_that_day(tmp_path) -> None:
+    """Ride On's calendar_dates.txt writes " 3,20261225,1": read with the space, Christmas ran the
+    full weekday timetable."""
+    folder = _feed_folder(
+        tmp_path,
+        "spaced",
+        ["1,1,1,1,1,1,0,0,20261201,20261231", "3,0,0,0,0,0,0,1,20261201,20261231"],
+        [" 1,20261225,2", " 3,20261225,1"],
+        [f"R,1,wk{i}" for i in range(9)] + [f"R,3,su{i}" for i in range(4)],
+    )
+    with build.open_feed(folder) as feed:
+        trips = build.daily_trips(feed)
+    assert trips[date(2026, 12, 24)] == 9
+    assert trips[date(2026, 12, 25)] == 4
+
+
 def test_a_late_added_date_or_special_service_does_not_hide_the_end_of_regular_service(
     tmp_path,
 ) -> None:

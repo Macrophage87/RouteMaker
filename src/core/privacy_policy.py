@@ -82,7 +82,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2026-12-22", "December 22, 2026")
+LAST_UPDATED = ("2026-12-23", "December 23, 2026")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -234,8 +234,8 @@ SECTIONS: list[tuple[str, str]] = [
         + _ul(
             [
                 "planning or re-planning a route from where you are;",
-                "naming a place, or finding the nearest water, restroom, food, repair or "
-                "bikeshare docks;",
+                "naming a place, or finding the nearest water, restroom, food, repair, "
+                "campsite or bikeshare docks;",
                 "a Detour search (a way round something ahead);",
                 "the weather along your route;",
                 "in Roam (riding with no set route), where you are, every 5 minutes;",
@@ -568,6 +568,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "(distance, time, climb and the streets ridden), never your GPS track, with the "
                 "link and key of a ride you follow;",
                 "the map along your last ride’s route, for riding with no signal, for 24 hours;",
+                "squares of map data you have looked at or ridden through, each about 38 mi "
+                "(61 km) wide, for use with no signal;",
                 "in the Android app, the site address.",
             ]
         )
