@@ -654,31 +654,19 @@ CALM_STREET_RULE = (
 )
 
 
-# The ways a zoomed-out tile draws, read once for its lines and its names, one part per rule
-# (`picked_rules`). As one OR of the rules PostgreSQL read every road in the tile, twice: it prices
-# the whole geometry index just under the partial indexes together. Apart, each rule is read
-# through its own (`pipeline.schema`: OVERVIEW, ZOOMED_OUT and RIDE_INDEX_PREDICATE).
-# ORDER BY s.id below: the parts come back in any order, and the same map must give the same bytes.
-_PICKED = """    SELECT s.* FROM {table} AS s
-    WHERE s.geometry && ST_Transform(
-              ST_TileEnvelope(%(z)s, %(x)s, %(y)s, margin => %(margin)s), 4326)
-      {coverage}
-      AND {where}"""
-
 _MERGED = """
 WITH bounds AS (SELECT ST_TileEnvelope(%(z)s, %(x)s, %(y)s) AS env),
-picked AS MATERIALIZED (
-{picked}
-),
 features AS (
     SELECT {columns},
            ST_AsMVTGeom(
-               ST_Simplify(
-                   ST_Collect(ST_Transform({geometry}, 3857) ORDER BY s.id), %(unit)s
-               ),
+               ST_Simplify(ST_Collect(ST_Transform({geometry}, 3857)), %(unit)s),
                bounds.env, %(extent)s, %(buffer)s, true
            ) AS geom
-    FROM picked AS s, bounds
+    FROM {table} AS s, bounds
+    WHERE s.geometry && ST_Transform(
+              ST_TileEnvelope(%(z)s, %(x)s, %(y)s, margin => %(margin)s), 4326)
+      {coverage}
+      AND {where}
     GROUP BY {group_by}, bounds.env
 )
 {names}
@@ -793,7 +781,7 @@ names AS (
            ST_AsMVTGeom(
                ST_Simplify(
                    ST_LineMerge(
-                       ST_CollectionExtract(ST_Collect(ST_Transform({geometry}, 3857){order}), 2)
+                       ST_CollectionExtract(ST_Collect(ST_Transform({geometry}, 3857)), 2)
                    ),
                    %(name_unit)s
                ),
@@ -823,44 +811,18 @@ def _table() -> str:
 _COVERAGE_BOX = "ST_MakeEnvelope(%(c_west)s, %(c_south)s, %(c_east)s, %(c_north)s, 4326)"
 
 
-def trails_where(level: Level, optional: frozenset[str]) -> str:
-    """The trails a zoomed-out level (one with a predicate) draws, over the segment table as `s`."""
+def zoomed_out_where(level: Level, optional: frozenset[str]) -> tuple[str, list[str]]:
+    """The ways a zoomed-out level (one with a predicate) draws, over the segment table as
+    `s`, and its popular and calm terms; `pipeline.bike_network` finds their stray bits."""
     has_car_free = CAR_FREE_COLUMN in optional
     where = level.predicate(FACILITY_COLUMN in optional, has_car_free)
     if level.long_trails is not None and all(c in optional for c in LONG_TRAIL_COLUMNS):
         rule = long_trails_predicate(level.long_trails, has_car_free)
         where = f"({where}) AND {rule}"
-    return where
-
-
-def zoomed_out_where(level: Level, optional: frozenset[str]) -> tuple[str, list[str]]:
-    """All the ways a zoomed-out level draws, and its popular and calm terms;
-    `pipeline.bike_network` finds their stray bits."""
-    where = trails_where(level, optional)
     extra = popular_and_calm(level, optional)
     if extra:
         where = " OR ".join([f"({where})", *extra])
     return where, extra
-
-
-def picked_rules(level: Level, optional: frozenset[str]) -> list[str]:
-    """The rules a zoomed-out level draws a way by, each leaving out the ways of those before it
-    (IS NOT TRUE: a term is null where the road has no such figure), so no way is drawn twice."""
-    rules = [trails_where(level, optional)]
-    extra = popular_and_calm(level, optional)
-    if extra:
-        rules.append(" OR ".join(extra))
-    if STRAY_ZOOM_COLUMN in optional:
-        # A stray bit of what this zoom draws ("These bits too": `pipeline.bike_network`).
-        rules = [f"({rule}) AND s.{STRAY_ZOOM_COLUMN} < {level.min_zoom}" for rule in rules]
-    if MTB_ONLY_COLUMN in optional:
-        # Every mountain-bike trail at every zoom (ZOOMED_OUT_MTB): the map draws them this far
-        # out only in the Mountain Bike ride type, and every other ride type leaves them out.
-        rules.append(ZOOMED_OUT_MTB)
-    return [
-        " AND ".join([f"({rule})", *(f"({before}) IS NOT TRUE" for before in rules[:i])])
-        for i, rule in enumerate(rules)
-    ]
 
 
 def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = False) -> str:
@@ -899,10 +861,15 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
             tag = f"s.{TRAIL_TAGS_COLUMN} ->> '{key}'"
             carried[name] = f"CASE WHEN s.{MTB_LEVEL_COLUMN} IS NOT NULL THEN {tag} END"
     if level.predicate is not None:
-        rules = picked_rules(level, optional)
-        extra = popular_and_calm(level, optional)
+        where, extra = zoomed_out_where(level, optional)
+        if STRAY_ZOOM_COLUMN in optional:
+            # A stray bit of what this zoom draws ("These bits too": `pipeline.bike_network`).
+            where = f"({where}) AND s.{STRAY_ZOOM_COLUMN} < {level.min_zoom}"
         if MTB_ONLY_COLUMN in optional:
-            extra.append(ZOOMED_OUT_MTB)
+            # Every mountain-bike trail at every zoom (ZOOMED_OUT_MTB): the map draws them this far
+            # out only in the Mountain Bike ride type, and every other ride type leaves them out.
+            where = f"({where}) OR {ZOOMED_OUT_MTB}"
+            extra = [*extra, ZOOMED_OUT_MTB]
         if has_car_free:
             # A road closed to cars at set times is in a zoomed-out tile that
             # would not otherwise hold it only for those times: it carries them
@@ -914,7 +881,7 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
             # IS NOT TRUE: a term is null where the road has no such figure (`calm_run_m`).
             carried["car_free_only"] = f"CASE WHEN ({kept}) IS NOT TRUE THEN {expression} END"
     else:
-        rules = [level.where or "true"]
+        where = level.where or "true"
     # Only a road is drawn: a public road a bicycle may not use is left to the
     # base map ("You can just leave the public roads where bikes aren't allowed
     # as unmarked, using the base map", OWNER-DECISIONS 89), and a way no
@@ -925,23 +892,16 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
         # An alley is carried only at street level, marked `alley`, where the
         # map draws it only from close in, faint (OWNER-DECISIONS 100).
         if level.merged:
-            drawn = f"s.{MAP_CLASS_COLUMN} = 'road'"
+            where = f"({where}) AND s.{MAP_CLASS_COLUMN} = 'road'"
         else:
-            drawn = f"s.{MAP_CLASS_COLUMN} IN ('road', 'alley')"
+            where = f"({where}) AND s.{MAP_CLASS_COLUMN} IN ('road', 'alley')"
             carried["alley"] = f"CASE WHEN s.{MAP_CLASS_COLUMN} = 'alley' THEN true END"
     else:
-        drawn = f"NOT {MOTOR_ONLY_RULE}"
+        where = f"({where}) AND NOT {MOTOR_ONLY_RULE}"
     if level.dense:
         carried["dense"] = DENSE_RULE
     geometry = f"ST_ClipByBox2D(s.geometry, {_COVERAGE_BOX})" if clip else "s.geometry"
     coverage = f"AND s.geometry && {_COVERAGE_BOX}" if clip else ""
-    wheres = [f"({rule}) AND {drawn}" for rule in rules]
-    source, where, picked, order = _table(), wheres[0], "", ""
-    if level.predicate is not None:
-        picked = "\n    UNION ALL\n".join(
-            _PICKED.format(table=source, coverage=coverage, where=w) for w in wheres
-        )
-        source, where, order = "picked", "true", " ORDER BY s.id"
     names = names_tile = ""
     if "trail_name" in carried:
         # The names' own layer (TRAIL_NAME_LAYER): the ways named, with a car-free road's
@@ -961,8 +921,7 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
             columns=", ".join(f"{expression} AS {n}" for n, expression in name_columns.items()),
             group_by=", ".join(name_columns.values()),
             name=name,
-            table=source,
-            order=order,
+            table=_table(),
             geometry=geometry,
             coverage=coverage,
             where=" AND ".join(named),
@@ -970,7 +929,6 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
         names_tile = _NAMES_TILE
     return template.format(
         table=_table(),
-        picked=picked,
         cell=DENSE_CELL_M,
         where=where,
         geometry=geometry,
