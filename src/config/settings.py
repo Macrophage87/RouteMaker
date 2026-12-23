@@ -569,8 +569,9 @@ PHOTON_LANGUAGES = ("en",)
 # threshold. Until a first build has been measured there is no current set to
 # size the second from, so a floor applies: the three DC-area variants at
 # 3.5.1 are expected well under it, and it is the number to revise once the
-# measured size table exists.
-DISK_GATE_FRACTION = 0.8
+# measured size table exists. DISK_GATE_FRACTION is settable for a host that serves nothing
+# (a cloud build box), where the alert it stands for does not apply.
+DISK_GATE_FRACTION = float(os.environ.get("DISK_GATE_FRACTION") or 0.8)
 REBUILD_MIN_FREE_BYTES = int(os.environ.get("REBUILD_MIN_FREE_BYTES", 20 * 1024**3))
 
 # Threads valhalla_build_tiles builds with (`mjolnir.concurrency` in each

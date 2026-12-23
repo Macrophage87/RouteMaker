@@ -5689,7 +5689,8 @@ def build_handlers(
                 "no merged extract to build admin data from; FETCH_EXTRACT produces it"
             )
         admin_source: Path | None = None
-        timezone_source: Path | None = None
+        # Fetched before the rebuild (a cloud box's, `tiles.TIMEZONE_CACHE`): every graph copies it.
+        timezone_source: Path | None = tiles.cached_timezone_db(context.work_dir)
         concurrency = _setting("REBUILD_TILE_CONCURRENCY")
         parallelism = _setting("REBUILD_GRAPH_PARALLELISM")
 

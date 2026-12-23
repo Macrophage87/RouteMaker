@@ -19,12 +19,17 @@ is what `previous` points at, and the disk gate is what makes room for it.
 
 from __future__ import annotations
 
+import argparse
+import functools
 import json
 import logging
 import os
 import shlex
 import shutil
+import sqlite3
+import subprocess
 import sys
+import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -283,22 +288,88 @@ def tile_build_commands(
     if timezone_source is not None:
         timezone = ["cp", str(timezone_source), str(timezone_db)]
     else:
-        partial = f"{timezone_db}.part"
-        timezone = [
-            "sh",
-            "-c",
-            f"cd {shlex.quote(str(timezone_db.parent))} && "
-            f"valhalla_build_timezones > {shlex.quote(partial)} && "
-            f"{shlex.quote(sys.executable)} -c {shlex.quote(TIMEZONE_PART_CHECK)} "
-            f"{shlex.quote(partial)} && "
-            f"mv {shlex.quote(partial)} {shlex.quote(str(timezone_db))}",
-        ]
+        timezone = timezone_command(timezone_db)
     return [
         admins,
         timezone,
         ["valhalla_build_tiles", "-c", str(config_path), str(pbf)],
         ["valhalla_build_extract", "-c", str(config_path), "-v"],
     ]
+
+
+def timezone_command(timezone_db: Path) -> list[str]:
+    """`valhalla_build_timezones` into `timezone_db`, through a checked `.part`
+    (tile_build_commands says why each piece is there)."""
+    partial = f"{timezone_db}.part"
+    return [
+        "sh",
+        "-c",
+        f"cd {shlex.quote(str(timezone_db.parent))} && "
+        f"valhalla_build_timezones > {shlex.quote(partial)} && "
+        f"{shlex.quote(sys.executable)} -c {shlex.quote(TIMEZONE_PART_CHECK)} "
+        f"{shlex.quote(partial)} && "
+        f"mv {shlex.quote(partial)} {shlex.quote(str(timezone_db))}",
+    ]
+
+
+# The timezone database fetched before a rebuild starts, under the rebuild's work directory
+# (REBUILD_WORK_DIR). `valhalla_build_timezones` downloads about 100 MB from GitHub, and at
+# BUILD_TILES that is hours into the rebuild; a cloud box fetches it first instead
+# (`python -m pipeline.tiles fetch-timezones`), so a GitHub outage fails in minute one, and the
+# build copies the file like any other variant's copy (`cached_timezone_db`).
+TIMEZONE_CACHE = Path("cache") / "tz_world.sqlite"
+
+
+def timezone_db_problem(path: Path) -> str | None:
+    """Why `path` is not a timezone database with rows in it, or None when it is."""
+    try:
+        connection = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)
+        try:
+            rows = connection.execute(f"SELECT count(*) FROM {TIMEZONE_TABLE}").fetchone()[0]
+        finally:
+            connection.close()
+    except sqlite3.Error as error:
+        return f"{path} is not a timezone database: {error}"
+    return None if rows > 0 else f"{path} has no {TIMEZONE_TABLE} rows"
+
+
+def cached_timezone_db(work_dir: Path) -> Path | None:
+    """The fetched timezone database under `work_dir`, when there is a good one."""
+    path = Path(work_dir) / TIMEZONE_CACHE
+    if not path.is_file():
+        return None
+    problem = timezone_db_problem(path)
+    if problem is not None:
+        logger.warning("not using the fetched timezone database: %s", problem)
+        return None
+    return path
+
+
+def fetch_timezone_db(
+    destination: Path,
+    attempts: int = 3,
+    wait_s: float = 30,
+    run: Callable[[list[str]], object] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Fetch the timezone database to `destination`, trying `attempts` times.
+
+    A good one already there is kept. Raises the last attempt's
+    SubprocessError when every attempt fails.
+    """
+    run = run or functools.partial(subprocess.run, check=True, timeout=1800)
+    destination = Path(destination)
+    if destination.is_file() and timezone_db_problem(destination) is None:
+        return
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    for attempt in range(1, attempts + 1):
+        try:
+            run(timezone_command(destination))
+            return
+        except subprocess.SubprocessError:  # a failure, or 30 minutes with no end
+            if attempt == attempts:
+                raise
+            sleep(wait_s * attempt)
 
 
 # --- Promotion ----------------------------------------------------------------
@@ -846,6 +917,13 @@ class DiskGateRefused(RuntimeError):
     """A second full tile set would not fit; the rebuild does not start."""
 
 
+# A file beside the variant directories naming, in bytes, the tile set a cloud box deleted to
+# make room (scripts/cloud/box-rebuild.sh, at restore). The next build writes a set of about
+# that size, so the gate reserves it as if it were still served; without it the gate falls to
+# its floor and the box runs out of disk hours later, at the tile build or the export.
+DELETED_SET_FILE = "deleted-set-bytes"
+
+
 def directory_bytes(path: Path) -> int:
     total = 0
     for root, _dirs, files in os.walk(path, followlinks=False):
@@ -867,6 +945,43 @@ def current_set_bytes(tiles_dir: Path) -> int:
     return total
 
 
+def deleted_set_bytes(tiles_dir: Path) -> int:
+    """The size DELETED_SET_FILE records; 0 when there is none or it is not a number."""
+    try:
+        return max(int((Path(tiles_dir) / DELETED_SET_FILE).read_text().strip()), 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def disk_gate(
+    *,
+    total: int,
+    used: int,
+    free: int,
+    set_bytes: int,
+    source_bytes: int,
+    minimum_free: int,
+    fraction: float,
+) -> DiskGate:
+    """The gate's arithmetic alone, on numbers: no disk is read.
+
+    `check_disk_gate` hands it the volume as it is; a box's pre-flight
+    (`python3 -m pipeline.tiles gate ...`) hands it the volume as it will be
+    once the box's own clean-up has run, so the refusal comes before the box
+    has spent anything. Raises DiskGateRefused, or returns the gate.
+    """
+    required = max(set_bytes + (len(Variant) + 1) * source_bytes, minimum_free)
+    fraction_after = (used + required) / total if total else 1.0
+    gate = DiskGate(total, used, free, required, fraction_after)
+    if free < required or fraction_after > fraction:
+        raise DiskGateRefused(
+            f"a second tile set needs {required / 1024**3:.1f} GiB; the data volume has "
+            f"{free / 1024**3:.1f} GiB free and would be {fraction_after:.0%} full, "
+            f"over the {fraction:.0%} gate. Grow the volume, which is an online resize."
+        )
+    return gate
+
+
 def check_disk_gate(
     tiles_dir: Path,
     source_bytes: int,
@@ -876,8 +991,9 @@ def check_disk_gate(
 ) -> DiskGate:
     """Refuse a rebuild that cannot fit a second full set on the data volume.
 
-    A second set is the served tiles again, plus the four variant extracts the
-    build writes from the source (the weekend twin among them), plus the
+    A second set is the served tiles again (or the set a cloud box deleted to
+    make room, DELETED_SET_FILE, when that is larger), plus the variant extracts
+    the build writes from the source (the weekend twin among them), plus the
     source once more for scratch. With
     no served set yet there is nothing to measure, so the configured floor
     stands in until the first build has been sized. The gate is the plan's
@@ -886,16 +1002,15 @@ def check_disk_gate(
     tiles_dir = Path(tiles_dir)
     tiles_dir.mkdir(parents=True, exist_ok=True)
     usage = disk_usage(str(tiles_dir))
-    required = max(current_set_bytes(tiles_dir) + (len(Variant) + 1) * source_bytes, minimum_free)
-    fraction_after = (usage.used + required) / usage.total if usage.total else 1.0
-    gate = DiskGate(usage.total, usage.used, usage.free, required, fraction_after)
-    if usage.free < required or fraction_after > fraction:
-        raise DiskGateRefused(
-            f"a second tile set needs {required / 1024**3:.1f} GiB; the data volume has "
-            f"{usage.free / 1024**3:.1f} GiB free and would be {fraction_after:.0%} full, "
-            f"over the {fraction:.0%} gate. Grow the volume, which is an online resize."
-        )
-    return gate
+    return disk_gate(
+        total=usage.total,
+        used=usage.used,
+        free=usage.free,
+        set_bytes=max(current_set_bytes(tiles_dir), deleted_set_bytes(tiles_dir)),
+        source_bytes=source_bytes,
+        minimum_free=minimum_free,
+        fraction=fraction,
+    )
 
 
 def check_resume_disk_gate(
@@ -913,7 +1028,8 @@ def check_resume_disk_gate(
     already, so `used` counts them; reserving them again would refuse - and the
     refusal is terminal - the resume that needs one graph's room, on exactly the
     volume where keeping the rest mattered. Each graph still to build is sized as
-    its variant's served graph; with none served yet, as its share of the floor.
+    its variant's served graph; with none served yet, as its share of the floor
+    (or of the set a cloud box deleted, DELETED_SET_FILE, when that is larger).
     """
     tiles_dir = Path(tiles_dir)
     tiles_dir.mkdir(parents=True, exist_ok=True)
@@ -925,7 +1041,7 @@ def check_resume_disk_gate(
         if build_id is not None:
             graphs += directory_bytes(build_dir(tiles_dir, variant, build_id))
         else:
-            graphs += minimum_free // len(Variant)
+            graphs += max(minimum_free, deleted_set_bytes(tiles_dir)) // len(Variant)
     required = graphs + source_bytes
     fraction_after = (usage.used + required) / usage.total if usage.total else 1.0
     gate = DiskGate(usage.total, usage.used, usage.free, required, fraction_after)
@@ -938,3 +1054,86 @@ def check_resume_disk_gate(
             "Grow the volume, which is an online resize."
         )
     return gate
+
+
+# --- The export's room ------------------------------------------------------------
+
+
+def export_bytes(tiles_dir: Path, build_id: str, extras: Iterable[Path] = ()) -> int:
+    """What a cloud box's export copies: every variant's build directory, plus `extras`."""
+    total = sum(directory_bytes(build_dir(tiles_dir, v, build_id)) for v in Variant)
+    for path in map(Path, extras):
+        if path.is_dir():
+            total += directory_bytes(path)
+        elif path.exists():
+            total += path.stat().st_size
+    return total
+
+
+# --- Called from the cloud scripts (python -m pipeline.tiles ...) ---------------------
+# Standard library only, as is everything this module imports, so a box runs it with the
+# host's python3 and PYTHONPATH=<checkout>/src before any image is pulled.
+
+GIB = 1024**3
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m pipeline.tiles")
+    commands = parser.add_subparsers(dest="command", required=True)
+    gate = commands.add_parser("gate", help="the disk gate on given numbers, in bytes")
+    for name in ("total", "used", "free", "set", "source", "min-free"):
+        gate.add_argument(f"--{name}", type=int, required=True)
+    gate.add_argument("--fraction", type=float, default=0.8)
+    room = commands.add_parser("export-room", help="room under OUT for the export of BUILD")
+    room.add_argument("tiles_dir", type=Path)
+    room.add_argument("build_id")
+    room.add_argument("out", type=Path)
+    room.add_argument("extras", type=Path, nargs="*")
+    fetch = commands.add_parser("fetch-timezones", help="the timezone database, to DEST")
+    fetch.add_argument("destination", type=Path)
+    fetch.add_argument("--attempts", type=int, default=3)
+    args = parser.parse_args(argv)
+
+    if args.command == "gate":
+        try:
+            verdict = disk_gate(
+                total=args.total,
+                used=args.used,
+                free=args.free,
+                set_bytes=args.set,
+                source_bytes=args.source,
+                minimum_free=args.min_free,
+                fraction=args.fraction,
+            )
+        except DiskGateRefused as refused:
+            print(refused)
+            return 1
+        print(
+            f"a second tile set needs {verdict.required / GIB:.1f} GiB and leaves the volume "
+            f"{verdict.fraction_after:.0%} full (gate {args.fraction:.0%})"
+        )
+        return 0
+    if args.command == "export-room":
+        need = export_bytes(args.tiles_dir, args.build_id, args.extras)
+        need += need // 20 + GIB  # a margin, and the database dump beside the graphs
+        free = shutil.disk_usage(args.out).free
+        if free < need:
+            print(
+                f"the export needs {need / GIB:.1f} GiB and {args.out} has {free / GIB:.1f} GiB "
+                "free. Grow the volume (an online resize), then run the same command again: "
+                "it carries on at the export"
+            )
+            return 1
+        print(f"the export needs {need / GIB:.1f} GiB; {free / GIB:.1f} GiB free")
+        return 0
+    try:
+        fetch_timezone_db(args.destination, attempts=args.attempts)
+    except subprocess.SubprocessError as error:
+        print(f"could not fetch the timezone database ({error}); GitHub may be down, try later")
+        return 1
+    print(f"timezone database: {args.destination}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
