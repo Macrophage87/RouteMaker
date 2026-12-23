@@ -153,6 +153,9 @@ export function restrictedLightPaint(): Array<{ id: string; paint: Record<string
   return restrictedLayers(false, "").map((layer) => ({ id: layer.id as string, paint: layer.paint as Record<string, unknown> }));
 }
 
+/** No sites: the source's data until the view comes near some (restrictedSitesFeed). */
+const EMPTY_SITES = { type: "FeatureCollection", features: [] as unknown[] };
+
 /** The parts of a MapLibre map the layers use. */
 export interface RestrictedMap {
   getSource(id: string): unknown;
@@ -164,15 +167,16 @@ export interface RestrictedMap {
 }
 
 /**
- * Add the sites, once: the wash, hatch and edge over the base map's land and under its labels and the overlays (as
- * the coverage mask is: before the first label, or the first overlay layer, whichever comes first), the names over
- * the base map's labels and under the overlays (before the first overlay layer). `url` is the data file's.
+ * Add the sites' layers, once, with no sites yet (restrictedSitesFeed gives the source the ones near the view): the
+ * wash, hatch and edge over the base map's land and under its labels and the overlays (as the coverage mask is: before
+ * the first label, or the first overlay layer, whichever comes first), the names over the base map's labels and under
+ * the overlays (before the first overlay layer).
  */
-export function addRestrictedSites(map: RestrictedMap, url: string, dark: boolean, overlayIds: ReadonlySet<string> = new Set()): boolean {
+export function addRestrictedSites(map: RestrictedMap, dark: boolean, overlayIds: ReadonlySet<string> = new Set()): boolean {
   if (map.getSource(RESTRICTED_SOURCE_ID)) return false;
   if (!map.hasImage(RESTRICTED_HATCH_IMAGE)) map.addImage(RESTRICTED_HATCH_IMAGE, hatchImage(RESTRICTED_STYLE.light.ink));
   if (!map.hasImage(RESTRICTED_HATCH_IMAGE_DARK)) map.addImage(RESTRICTED_HATCH_IMAGE_DARK, hatchImage(RESTRICTED_STYLE.dark.ink));
-  map.addSource(RESTRICTED_SOURCE_ID, { type: "geojson", data: url });
+  map.addSource(RESTRICTED_SOURCE_ID, { type: "geojson", data: EMPTY_SITES });
   const layers = map.getStyle().layers;
   // The base map's first label, not the contours' (lib/mapStyle.ts firstBaseLabel), which sit under its roads.
   const label = firstBaseLabel(layers);
@@ -182,4 +186,141 @@ export function addRestrictedSites(map: RestrictedMap, url: string, dark: boolea
     map.addLayer(layer, layer.type === "symbol" ? underOverlays : underLabels);
   }
   return true;
+}
+
+// --- Only the sites near the view ----------------------------------------------------------------------------------
+
+/**
+ * The memory audit of 2026-12-23 (finding 1): the whole file (26,777 features) indexed in MapLibre's worker cost about
+ * 88 MB in every session, Ride included, though a phone shows a few sites at a time and none below RESTRICTED_MIN_ZOOM.
+ * So the map's source holds only what can be drawn near the view: the areas and named points (the gates and open ways
+ * are the API's), none below RESTRICTED_MIN_ZOOM, the gated areas (most of the file) only from GATED_MIN_ZOOM, each a
+ * zoom level early so a pinch never waits on them, and only within a view's width and height of the view on each side,
+ * fed again once the view is within half a view of that box's edge. The layers' own zoom rules are unchanged, so what
+ * the map draws is the same.
+ */
+
+/** [west, south, east, north]. */
+export type Box = readonly [number, number, number, number];
+
+interface SiteFeature {
+  type: "Feature";
+  properties?: { kind?: string; name?: string } | null;
+  geometry?: { type: string; coordinates: unknown } | null;
+}
+
+/**
+ * The drawn sites, each kept as its JSON text (a third of the parsed objects' memory, read again only for the few
+ * fed), with their boxes and whether each is gated.
+ */
+export interface SiteIndex {
+  features: string[];
+  /** West, south, east, north of each feature, four to a feature. */
+  boxes: Float64Array;
+  gated: Uint8Array;
+}
+
+function growBox(box: number[], coords: unknown): void {
+  if (!Array.isArray(coords)) return;
+  if (typeof coords[0] === "number") {
+    const [x, y] = coords as number[];
+    box[0] = Math.min(box[0], x);
+    box[1] = Math.min(box[1], y);
+    box[2] = Math.max(box[2], x);
+    box[3] = Math.max(box[3], y);
+    return;
+  }
+  for (const c of coords) growBox(box, c);
+}
+
+const isDrawn = (f: SiteFeature) =>
+  f.geometry?.type === "Polygon" || f.geometry?.type === "MultiPolygon" || (f.geometry?.type === "Point" && typeof f.properties?.name === "string");
+
+/** The file's features the layers can draw, with their boxes. */
+export function indexSites(collection: unknown): SiteIndex {
+  const all = (collection as { features?: SiteFeature[] } | null)?.features;
+  const drawn = Array.isArray(all) ? all.filter(isDrawn) : [];
+  const boxes = new Float64Array(drawn.length * 4);
+  const gated = new Uint8Array(drawn.length);
+  drawn.forEach((f, i) => {
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    growBox(box, f.geometry?.coordinates);
+    boxes.set(box, i * 4);
+    gated[i] = f.properties?.kind === GATED_KIND ? 1 : 0;
+  });
+  return { features: drawn.map((f) => JSON.stringify(f)), boxes, gated };
+}
+
+/** The sites to give the map for `box` at `zoom`: none below a zoom level before the layers show (see above). */
+export function sitesIn(index: SiteIndex, box: Box, zoom: number): { type: "FeatureCollection"; features: SiteFeature[] } {
+  const features: SiteFeature[] = [];
+  if (zoom >= RESTRICTED_MIN_ZOOM - 1) {
+    const gated = zoom >= GATED_MIN_ZOOM - 1;
+    const [w, s, e, n] = box;
+    const b = index.boxes;
+    index.features.forEach((f, i) => {
+      if (b[i * 4] > e || b[i * 4 + 2] < w || b[i * 4 + 1] > n || b[i * 4 + 3] < s) return;
+      if (!gated && index.gated[i]) return;
+      features.push(JSON.parse(f) as SiteFeature);
+    });
+  }
+  return { type: "FeatureCollection", features };
+}
+
+/** `box` grown by `by` of its own width and height on each side. */
+const grown = ([w, s, e, n]: Box, by: number): Box => [w - (e - w) * by, s - (n - s) * by, e + (e - w) * by, n + (n - s) * by];
+const holds = (outer: Box, inner: Box) => inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3];
+const fetchJson = (url: string): Promise<unknown> => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+/** A failed load's wait before the next try (our default, unmeasured). */
+const RETRY_MS = 30_000;
+/** Which sites a zoom feeds: none, all but the gated, all. */
+const tier = (zoom: number) => (zoom < RESTRICTED_MIN_ZOOM - 1 ? 0 : zoom < GATED_MIN_ZOOM - 1 ? 1 : 2);
+
+/** The parts of a MapLibre map the feed uses. */
+export interface RestrictedFeedMap {
+  getSource(id: string): unknown;
+  getZoom(): number;
+  getBounds(): { getWest(): number; getSouth(): number; getEast(): number; getNorth(): number };
+}
+
+/**
+ * Keep the source fed with the sites near the view: call `update` on every move (cheap until the view nears the fed
+ * box's edge or crosses a zoom tier). `load` fetches the file at `url`, the first time a zoom shows sites; a failed load is
+ * tried again at a move RETRY_MS later.
+ */
+export function restrictedSitesFeed(map: RestrictedFeedMap, url: string, load: (url: string) => Promise<unknown> = fetchJson): { update(): void } {
+  let index: SiteIndex | null = null;
+  let loading = false;
+  let failedAt = -Infinity;
+  let fed: { box: Box; tier: number } | null = null;
+  const update = () => {
+    const zoom = map.getZoom();
+    const t = tier(zoom);
+    if (t === 0 && (fed === null || fed.tier === 0)) return;
+    const b = map.getBounds();
+    const view: Box = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+    if (fed && fed.tier === t && (t === 0 || holds(fed.box, grown(view, 0.5)))) return;
+    if (!index) {
+      if (loading || Date.now() - failedAt < RETRY_MS) return;
+      loading = true;
+      void load(url)
+        .then((data) => {
+          index = indexSites(data);
+        })
+        .catch(() => {
+          failedAt = Date.now();
+        })
+        .finally(() => {
+          loading = false;
+          if (index) update();
+        });
+      return;
+    }
+    const source = map.getSource(RESTRICTED_SOURCE_ID) as { setData?: (data: object) => void } | undefined;
+    if (!source?.setData) return;
+    const box = grown(view, 1);
+    source.setData(t === 0 ? EMPTY_SITES : sitesIn(index, box, zoom));
+    fed = { box, tier: t };
+  };
+  return { update };
 }
