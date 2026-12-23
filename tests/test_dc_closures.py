@@ -74,6 +74,97 @@ class TestPermits:
             dc.parse_permits({"error": {"code": 400}}, NOW)
 
 
+# The TOPS layer's own field names (`TOPS_LAYER?f=json`, read 2026-12-23).
+TOPS_LAYER_FIELDS = (
+    "OBJECTID TrackingNumber Status EventTypeDescription OtherEventType ConstructionPermitNumber "
+    "ContractNumber ConstructionTrackingNumber PermitNumber SourcePermit ApplicationDate IssueDate "
+    "LastApprovalDate ParkingStartTime ParkingEndTime EffectiveDate ExpirationDate "
+    "ReadyForReviewDate AssignedDate LastUpdateDate EWRNumber TotalPermitFee TechnologyFee "
+    "InconvenientFee WorkLocationFullAddress TotalDepositAmount TotalMeterFee OwnerName "
+    "ApplicantCompany PermitteeName CurbLaneLength CurbLaneWidth SidewalkLength SidewalkWidth "
+    "AlleyLength AlleyWidth FrontYardLength FrontYardWidth SCELength SCEWidth BikeLaneLength "
+    "BikeLaneWidth IntersectionLength IntersectionWidth TravelLane1Length TravelLane1Width "
+    "TravelLane2Length TravelLane2Width TravelLane3Length TravelLane3Width TravelLane4Length "
+    "TravelLane4Width LocationID FiscalYear Ward Quadrant ZipCode ANC SMD NeighborhoodClusters "
+    "NeighborhoodNames BID AWI EDZ NIF HistoricDistrict Zoning PUD CFAR PSA PD DaysToAssign "
+    "DaysToApprove DaysToIssue StatusDescription XCoord YCoord OnSegX OnSegY Longitude Latitude "
+    "SHAPE StreetSegID IsRoadClosed IsCoveredWalkway CoveredWalkwayType GlobalID"
+).split()
+
+
+class TestPermitFields:
+    """The worker asks TOPS for `dc.TOPS_FIELDS` only, not `*` (memory audit 2026-12-23, W3)."""
+
+    def whole(self, **over) -> dict:
+        # Every field of the layer has a value of its own, so a field read but not asked for
+        # would change the permit read.
+        attributes = {name: f"{name} {i}" for i, name in enumerate(TOPS_LAYER_FIELDS)}
+        attributes.update(
+            {
+                "Status": "Issued",
+                "IsRoadClosed": "Y",
+                "BikeLaneLength": 40,
+                "EffectiveDate": 1760000000000,
+                "ExpirationDate": 1800000000000,
+                "Longitude": -77.03,
+                "Latitude": 38.9,
+                **over,
+            }
+        )
+        return attributes
+
+    def read(self, features: list[dict], fields: list[str] | None = None) -> list:
+        if fields is not None:
+            features = [
+                {**f, "properties": {k: v for k, v in f["properties"].items() if k in fields}}
+                for f in features
+            ]
+        return dc.parse_permits({"type": "FeatureCollection", "features": features}, NOW)
+
+    def test_every_field_asked_is_one_the_layer_has(self) -> None:
+        asked = dc.TOPS_FIELDS.split(",")
+        assert len(asked) == len(set(asked))
+        assert set(asked) <= set(TOPS_LAYER_FIELDS)
+
+    def test_the_fields_asked_read_the_same_permits_as_every_field(self) -> None:
+        point = {"type": "Point", "coordinates": [-77.0305, 38.8982]}
+        features = [
+            {"type": "Feature", "geometry": point, "properties": self.whole()},
+            # Known by its tracking number, then by its object id alone.
+            {"type": "Feature", "geometry": point, "properties": self.whole(PermitNumber=None)},
+            {
+                "type": "Feature",
+                "geometry": point,
+                "properties": self.whole(PermitNumber=None, TrackingNumber=None),
+            },
+            # No geometry: the point from Longitude and Latitude.
+            {"type": "Feature", "geometry": None, "properties": self.whole()},
+            # Left out: a lane-only permit, and one not in force.
+            {
+                "type": "Feature",
+                "geometry": point,
+                "properties": self.whole(IsRoadClosed="N", BikeLaneLength=0),
+            },
+            {"type": "Feature", "geometry": point, "properties": self.whole(Status="Cancelled")},
+        ]
+        everything = self.read(features)
+        assert len(everything) == 4
+        assert self.read(features, dc.TOPS_FIELDS.split(",")) == everything
+
+    def test_the_saved_page_reads_the_same_with_the_fields_asked(self) -> None:
+        document = json.loads(text("tops-permits.geojson"))
+        # The saved page's spellings, matched case-blind as parse_permits matches them.
+        asked = {f.lower() for f in dc.TOPS_FIELDS.split(",")}
+        layer = {f.lower() for f in TOPS_LAYER_FIELDS}
+        kept = [
+            k
+            for f in document["features"]
+            for k in f["properties"]
+            if k.lower() in asked or k.lower() not in layer
+        ]
+        assert self.read(document["features"], kept) == self.read(document["features"])
+
+
 class TestBlock:
     # A street running east, crossed by two others 100 m apart, with the permit between them.
     WAY = [(-77.0320, 38.9000), (-77.0300, 38.9000), (-77.0280, 38.9000)]

@@ -761,91 +761,147 @@ def drawn_at(schema, tier: int, way=WAY) -> None:
         )
 
 
-@db
-def test_a_new_level_is_posted_to_the_rating_changes_channel(changed, settings, monkeypatch):
-    """The owner, 2026-12-22: "Anytime this happens, have it push to rating-changes"."""
-    from core import closure_feed
+class Discord:
+    """A stand-in for Discord's API: nothing leaves the test."""
 
-    posts = []
-    answers = {
-        "/users/@me/guilds": [{"id": "1"}],
-        "/guilds/1/channels": [{"id": "9", "type": 0, "name": "rating-changes"}],
-    }
-    monkeypatch.setattr(closure_feed, "_channel", {})
-    monkeypatch.setattr(
-        closure_feed,
-        "_call",
-        lambda method, path, body=None: (
-            posts.append((path, body)) if method == "POST" else answers[path]
-        ),
+    def __init__(self, monkeypatch, settings, no_threads=False):
+        from core import closure_feed
+
+        self.posts: list[tuple[str, dict]] = []
+        self.no_threads = no_threads
+        settings.CLOSURE_FEED_BOT_TOKEN = "token-secret"
+        settings.CSRF_TRUSTED_ORIGINS = ["https://beta.example.org"]
+        monkeypatch.setattr(closure_feed, "_channel", {})
+        monkeypatch.setattr(closure_feed, "_call", self.call)
+
+    def call(self, method, path, body=None):
+        import urllib.error
+
+        if method == "GET":
+            return {
+                "/users/@me/guilds": [{"id": "1"}],
+                "/guilds/1/channels": [{"id": "9", "type": 0, "name": "rating-changes"}],
+            }[path]
+        if path.endswith("/threads") and self.no_threads is True:
+            raise urllib.error.HTTPError(path, 403, "Missing Permissions", None, None)
+        if path == "/channels/77/messages" and self.no_threads == "no writing":
+            raise urllib.error.HTTPError(path, 403, "Missing Permissions", None, None)
+        self.posts.append((path, body))
+        return {"id": "77" if path.endswith("/threads") else "50"}
+
+
+def checked(succeeded=True) -> None:
+    from core.models import ScheduledRun
+
+    ScheduledRun.objects.create(
+        task="check_rated_facts", started_at=NOW - timedelta(minutes=30), succeeded=succeeded
     )
-    settings.CSRF_TRUSTED_ORIGINS = ["https://beta.example.org"]
-    settings.CLOSURE_FEED_BOT_TOKEN = "token"
+
+
+def night(**fields):
+    tally = agent.Tally()
+    for name, value in fields.items():
+        setattr(tally, name, value)
+    return tally
+
+
+@db
+def test_a_run_with_few_changes_is_one_post(changed, settings, monkeypatch):
+    """The owner, 2026-12-22 and 23: each run posts to #rating-changes."""
+    discord = Discord(monkeypatch, settings)
+    checked()
     drawn_at(changed, 2)
-    agreed(changed)
-    assert agent.apply_agreed(changed, NOW) == "applied 1 to the map"
-    [(path, body)] = posts
+    line = agent.run(client=Claude(RATED, AGREE), get_json=osm(), now=NOW)
+    assert "not posted" not in line
+    [(path, body)] = discord.posts
     assert path == "/channels/9/messages" and body["allowed_mentions"] == {"parse": []}
-    road, why, spot = body["content"].splitlines()
+    head, change = body["content"].split("\n\n")
+    assert head.startswith("**Nightly re-rate, ")
+    assert "1 road rated, 1 changed level." in head and "tonight" in head and "⚠️" not in head
+    road, why, spot = change.splitlines()
     assert road == "**Oak Street**: LTS 2 → LTS 3" and why == RATED["why"]
     assert spot.startswith("Map: <https://beta.example.org/#at=-7")
-    # Nothing new the next night, nor when a map update's dropped change is put back.
+    # A night with nothing to do says so; a change put back after a map update is not a change.
     home_update(changed)
-    assert "1 again" in agent.apply_agreed(changed, NOW + timedelta(days=1))
-    assert len(posts) == 1
+    assert "1 again" in agent.run(client=Claude(), get_json=osm(), now=NOW + timedelta(hours=1))
+    assert len(discord.posts) == 2
+    assert "0 roads rated, no levels changed." in discord.posts[1][1]["content"]
+
+
+@db
+def test_many_changes_go_in_a_thread_under_the_summary(changed, settings, monkeypatch):
+    from core import rating_feed
+
+    checked()
+    drafts = [agreed(changed, key=f"k{i}", level="5", why="x" * 190) for i in range(20)]
+    run = night(changes=drafts, rated=30, disputed=4, later=900, usd=1.5, month_usd=12.0)
+    discord, naps = Discord(monkeypatch, settings), []
+    assert rating_feed.post(run, changed, NOW, sleep=naps.append)
+    paths = [path for path, _ in discord.posts]
+    assert paths[:2] == ["/channels/9/messages", "/channels/9/messages/50/threads"]
+    assert set(paths[2:]) == {"/channels/77/messages"} and 1 < len(paths[2:]) < 5
+    assert discord.posts[0][1]["content"].endswith(
+        "30 roads rated, 20 changed level, 4 disputed, 900 left for later nights.\n"
+        "$1.50 tonight, $12.00 this month."
+    )
+    assert sum(b["content"].count("→ Avoid") for _, b in discord.posts[2:]) == 20
+    # No permission to make a thread, or to write in one: they go in the channel.
+    for refused in (True, "no writing"):
+        discord = Discord(monkeypatch, settings, no_threads=refused)
+        assert rating_feed.post(run, changed, NOW, sleep=naps.append)
+        told = [b["content"] for path, b in discord.posts if path == "/channels/9/messages"]
+        assert sum(content.count("→ Avoid") for content in told) == 20
+
+
+@db
+def test_a_night_whose_asks_failed_says_so(changed, settings, monkeypatch):
+    discord = Discord(monkeypatch, settings)
+    checked()
+    agent.run(client=Claude(), get_json=osm(), now=NOW)
+    assert "0 roads rated, no levels changed." in discord.posts[0][1]["content"]
+    assert "⚠️ 1 could not be rated." in discord.posts[0][1]["content"]
 
 
 @db
 def test_a_failed_post_leaves_the_change_and_is_said(changed, settings, monkeypatch, caplog):
     from core import closure_feed
 
-    settings.CLOSURE_FEED_BOT_TOKEN = "token-secret"
+    Discord(monkeypatch, settings)
 
-    def down(body, channel):
+    def down(method, path, body=None):
         raise OSError("token-secret")
 
-    monkeypatch.setattr(closure_feed, "_post", down)
-    drawn_at(changed, 2)
-    agreed(changed)
-    line = agent.apply_agreed(changed, NOW)
-    assert line == "applied 1 to the map; 1 not posted to Discord"
+    monkeypatch.setattr(closure_feed, "_call", down)
+    line = agent.run(client=Claude(RATED, AGREE), get_json=osm(), now=NOW)
+    assert "applied 1 to the map" in line and line.endswith("; not posted to Discord")
     assert live_row(changed, WAY)["stress_tier"] == 3
     assert "token-secret" not in caplog.text
 
 
 @db
-def test_an_unchanged_level_posts_nothing_and_many_share_messages(changed, settings, monkeypatch):
+def test_discord_asking_to_wait_is_asked_once_more(changed, settings, monkeypatch):
+    import urllib.error
+
     from core import closure_feed, rating_feed
 
-    settings.CLOSURE_FEED_BOT_TOKEN = "token"
-    sent, naps = [], []
-    monkeypatch.setattr(
-        closure_feed, "_post", lambda body, channel: sent.append((channel, body)) or 200
-    )
-    same = agreed(changed, key="same", level="2")
-    assert rating_feed.post([same], changed) == 0 and not sent
-    many = [agreed(changed, key=f"k{i}", level="5", why="x" * 190) for i in range(20)]
-    assert rating_feed.post(many, changed, sleep=naps.append) == 0
-    assert 1 < len(sent) < 5 and len(naps) == len(sent) - 1
-    assert {channel for channel, _ in sent} == {"rating-changes"}
-    assert sum(b["content"].count("→ Avoid") for _, b in sent) == 20
-    monkeypatch.setattr(closure_feed, "_post", lambda body, channel: 403)
-    assert rating_feed.post(many, changed) == 20
-    # Told to slow down: waits as asked, then sends the same message once more.
-    answers = [429, 200]
-    monkeypatch.setattr(closure_feed, "_post", lambda body, channel: answers.pop(0))
-    monkeypatch.setattr(closure_feed, "_wait", {"s": 3.0})
-    naps.clear()
-    assert rating_feed.post(many[:1], changed, sleep=naps.append) == 0 and naps == [3.0]
+    discord, naps = Discord(monkeypatch, settings), []
+    refuse = [urllib.error.HTTPError("", 429, "", {"Retry-After": "3"}, None)]
+
+    def call(method, path, body=None):
+        if method == "POST" and refuse:
+            raise refuse.pop()
+        return discord.call(method, path, body)
+
+    monkeypatch.setattr(closure_feed, "_call", call)
+    assert rating_feed.post(night(), changed, NOW, sleep=naps.append)
+    assert naps == [3.0] and len(discord.posts) == 1
 
 
 @db
 def test_any_way_whose_level_changed_is_posted(changed, settings, monkeypatch):
-    from core import closure_feed, rating_feed
+    from core import rating_feed
 
-    settings.CLOSURE_FEED_BOT_TOKEN = "token"
-    sent = []
-    monkeypatch.setattr(closure_feed, "_post", lambda body, channel: sent.append(body) or 200)
+    discord = Discord(monkeypatch, settings)
     monkeypatch.setattr(rating_feed, "_points", lambda schema, ways: 1 / 0)  # no links, still sent
     edit = StressEdit.objects.create(
         osm_way_ids=[WAY, WAY + 1],
@@ -856,29 +912,23 @@ def test_any_way_whose_level_changed_is_posted(changed, settings, monkeypatch):
         after={},
     )
     draft = agreed(changed, old_step=3.0, level="3", applied_edit=edit.pk)
-    assert rating_feed.post([draft], changed) == 0
-    assert "LTS 3 and LTS 3.5 → LTS 3\n" in sent[0]["content"]
+    same = agreed(changed, key="same", old_step=3.0, level="3")
+    assert rating_feed.post(night(changes=[draft, same]), changed, NOW)
+    content = discord.posts[0][1]["content"]
+    assert "1 changed level" in content and "LTS 3 and LTS 3.5 → LTS 3\n" in content
 
 
 @db
-def test_a_run_cut_short_still_posts_what_it_applied(changed, settings, monkeypatch):
-    from core import closure_feed
-
-    settings.CLOSURE_FEED_BOT_TOKEN = "token"
-    sent = []
-    monkeypatch.setattr(closure_feed, "_post", lambda body, channel: sent.append(body) or 200)
+def test_a_run_cut_short_or_a_facts_check_that_failed_is_said(changed, settings, monkeypatch):
+    """The first night on the beta (2026-12-23): the check was killed, so the run rated nothing."""
+    discord = Discord(monkeypatch, settings)
+    checked(succeeded=False)
     drawn_at(changed, 2)
     agreed(changed)
-    second = agreed(changed, key="second")
-    real = agent.facts_moved
-
-    def moved(schema, draft):
-        if draft.pk == second.pk:
-            raise RuntimeError
-        return real(schema, draft)
-
-    monkeypatch.setattr(agent, "facts_moved", moved)
-    monkeypatch.setattr(agent, "_changed_ways", lambda draft: [])
-    with pytest.raises(RuntimeError):
-        agent.apply_agreed(changed, NOW)
-    assert len(sent) == 1
+    monkeypatch.setattr(agent, "survey_roads", lambda *a: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        agent.run(client=Claude(), get_json=osm(), now=NOW)
+    [(_, body)] = discord.posts
+    assert "The run stopped early." in body["content"]
+    assert "facts check before it did not finish" in body["content"]
+    assert "**Oak Street**: LTS 2 → LTS 3" in body["content"]

@@ -748,10 +748,16 @@ SIDEWALK_RULES = (sidewalks.RULE, sidewalks.LAST_RESORT_RULE)
 
 
 def compute_rebuild(
-    build_id: str, live: str, staging: str, *, router: _Router | None = None
+    build_id: str,
+    live: str,
+    staging: str,
+    *,
+    router: _Router | None = None,
+    stretches: bool = True,
 ) -> int:
     """The rebuild's changes: every way in both tables whose level or bicycle access differs,
     less the ridden sidewalks and crosswalks whose only change is their level (`SIDEWALK_RULES`).
+    `stretches=False` leaves the ways ungrouped (core.change_report groups them by name).
     """
     validate_schema_name(live)
     validate_schema_name(staging)
@@ -803,7 +809,8 @@ def compute_rebuild(
             count = cursor.rowcount
         _fill_facts(Queue.REBUILD, staging, build_id)
         write_state(Queue.REBUILD, build_id)
-    group_stretches(Queue.REBUILD, staging, build_id, router=router)
+    if stretches:
+        group_stretches(Queue.REBUILD, staging, build_id, router=router)
     return count
 
 

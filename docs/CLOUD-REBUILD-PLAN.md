@@ -87,8 +87,8 @@ so a second run started on a box that still holds an earlier run's checkpoints, 
 unpacked inputs reads and overwrites them, and a refire of the earlier run afterwards would
 find the later run's state. Today one box serves one run at a time and a new run restores
 the database and unpacks its inputs again, so nothing resumes across runs (the run key
-differs), but nothing stops two runs' state from mixing either. Per-run data roots (or a
-check that refuses a run when another run's state is on the box) would close it.
+differs), and `box-rebuild.sh` refuses to carry on a run whose database a later run replaced
+(2026-12-23). Per-run data roots would let both be kept.
 
 1. **Wire the store into the rebuild.** A setting naming the store (unset means version 1
    exactly), a run key given to the rebuild, and in `pipeline.run`: publish the source,

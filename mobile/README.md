@@ -266,6 +266,14 @@ it cannot be found at run time the bridge is removed rather than left open). Wha
 a frame inside the site's own page (the site embeds none), and the moment between a back or forward
 navigation's commit and its `onPageStarted`.
 
+## When Android stops the page for memory
+
+On a long ride Android may stop the WebView's page process to free memory. Capacitor leaves that unhandled, so
+before v0.48.0 Android closed the app. Now `RendererGone.java` destroys the dead WebView and recreates the activity,
+which loads the site again. The ride's location service and turn card stop with it; the site's "Resume your ride?"
+offers the ride back (a tap, so a locked phone waits for the rider). A second loss within a minute closes the app,
+rather than reloading in a loop. Android 8 and later.
+
 ## Privacy
 
 Positions stay on the phone, as on the website: the plugin hands each fix to the page, the page uses

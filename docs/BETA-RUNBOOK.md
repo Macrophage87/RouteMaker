@@ -34,12 +34,10 @@ already exists (`/data` included: it holds other people's data).
 It does not touch the other sites, `nginx.conf`, the firewall, the system packages' configuration,
 or Docker's daemon settings. If a step seems to need any of those, **stop and ask the owner**.
 
-The memory budget is hard: every container has a cap (`compose.beta.yaml`, 10348 MiB = 10.11 GiB
-resident in all with the four trail routers, the 64M memcached and the 768M worker, 10604 MiB = 10.36 GiB at the startup peak, against about 11.3 GiB available to this stack
-(measured 2026-11-14); the resident ceiling is 10.15 GiB, the owner's choice 2026-12-23 (card "Raise ceiling to 10.15 GiB", from 9.9 GiB), for the
-worker at 768M after the nightly backup was OOM-killed at 512M; 9.9 GiB was the owner's choice 2026-12-13, for the
-smaller worker set: the standard router at 3 workers, 3 cpus and 1280M, Road Bike's router at 2 workers, 2 cpus and 600M, and memcached at
-`-m 48` in 64M (worker counts and caps our default, unmeasured); before that the owner, 2026-11-14, "Raise memory caps", after the standard router and the api were OOM-killed at 640M and 1450M), so a spike restarts a
+The memory budget is hard: every container has a cap (`compose.beta.yaml`): 10348 MiB = 10.11 GiB
+resident, 10604 MiB = 10.36 GiB at the startup peak, of about 11.3 GiB available to this stack (measured
+2026-11-14). The ceiling is 10.15 GiB (the owner, 2026-12-23, for the 768M worker); the history is in
+`compose.beta.yaml`. A spike restarts a
 RouteMaker container rather than starving another site. Every RouteMaker container also has
 `cpu_shares: 512` and `oom_score_adj: 500`: under CPU contention the other sites win, and a
 host-wide out-of-memory kill picks a RouteMaker process first.
@@ -266,7 +264,7 @@ database initialised with the old one. The required values and what is optional:
 | `CENSUS_API_KEY` | no | v0.35.0, the connector's `who_lives_along` (Census figures along a line). A free key from <https://api.census.gov/data/key_signup.html>; the owner pastes it into `.env` himself, then `beta-compose.sh up -d api`. Allow outbound `api.census.gov` and `tigerweb.geo.census.gov` from the api. Empty: the tool answers that the server has no Census key. Check: ask the connector who lives along a street. |
 | `FEEDBACK_WEBHOOK_URL` | no | v0.26.0 riders' Send feedback (`core/feedback.py`), read by the api: a webhook of the bug-reports forum on Discord, which the owner pastes himself; then `beta-compose.sh up -d api`. Empty: no Send feedback entry. Allow outbound `discord.com` from the api. Nothing a rider sends is kept on the server. |
 | `CLOSURE_FEED_BOT_TOKEN`, `CLOSURE_FEED_CHANNEL` | no | v0.34.0 the closure agent's posts to Discord #closure-feed (`core/closure_feed.py`), read by the **worker**: the owner's bot's token (the one in `$RM_STATE/discord/bot-token`, a secret the owner copies into `.env` himself) and the channel's name (default `closure-feed`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel and Send Messages in that channel. Empty token: nothing is posted. Allow outbound `discord.com` from the worker. Each closure the agent enters posts "Closed" and each it ends posts "Reopened", one message a page a run; moving one on a day posts nothing. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` (already in `.env`) for the map link. |
-| `RATING_CHANGES_CHANNEL` | no | v0.46.0 the re-rate agent's rating changes to Discord (`core/rating_feed.py`), by the **worker** with `CLOSURE_FEED_BOT_TOKEN`: the channel's name (default `rating-changes`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel and Send Messages there. |
+| `RATING_CHANGES_CHANNEL` | no | v0.46.0 the re-rate agent's nightly post to Discord (`core/rating_feed.py`), by the **worker** with `CLOSURE_FEED_BOT_TOKEN`: the channel's name (default `rating-changes`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel, Send Messages, Create Public Threads and Send Messages in Threads there. |
 | `ANTHROPIC_IDENTITY_TOKEN_FILE`, `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` | no | Claude for the **worker**'s agents, under Workload Identity Federation (no API key; DEPLOYMENT.md): the hourly closure agent (v0.31.0) and, from v0.34.0, the nightly re-rate agent (`run_rerate_agent`, 07:41 UTC), which spends up to `MONTH_CAP_USD` ($60) a month on the same credentials. Check each night's run row or the run line (an `off: ...` line says why it did not run). Neither agent has a switch of its own: without these, both are off. On the beta the nightly facts check (06:05 UTC) fills its "Facts changed" queue; the junction check is off there (`JUNCTION_FACTS_CHECK_OFF=1`). Since v0.46.0 the re-rate agent applies the drafts its skeptic agrees with to the map, logged as stress edits; export them before each map update (OPERATIONS, "The re-rate agent on the worker"). |
 | `DC311_API_KEY` | no | v0.7.0 Ride mode's 311 sent from the server (`core/dc311.py`), read by the api. The owner pastes it himself, only once DC issues one; then `beta-compose.sh up -d api`. Empty (as on beta): the problem stays in the rider's 311 log. Before setting it, put the DC 311 lines back in the privacy policy (`core/privacy_policy.py`, removed 2026-10-29 while the send is off). Allow outbound `app.311.dc.gov` from the api. Sending is for signed-in riders (signed out, the problem stays in the 311 log): each send needs a 15-minute ticket for that account from `GET /api/report311`, each account sends at most 10 an hour, and at most 60 reports an hour leave the server in all. |
 | `NPS_API_KEY` | no | v0.7.0 National Park Service closure alerts, read by the **worker** (`refresh_dc_closures`). The owner pastes it himself; then `beta-compose.sh up -d worker`. Empty: the NPS feed is skipped, the DC feeds still run. Allow outbound `developer.nps.gov` from the worker, beside the DC closure hosts below. |
@@ -605,7 +603,7 @@ each cached tile is keyed on the oid of the live segment table, and the restore 
 table afresh, so home's rows could never match. Until this runs, every map view draws its tiles
 live through the api's one draw slot, and a street-level screen takes 20-30 s. It runs inside the
 worker's cgroup (one draw at a time, `STRESS_PREDRAW_WORKERS=1`), not as a second api.
-`scripts/beta/predraw.sh` runs it with the worker's memory cap raised to 768M (our default,
+`scripts/beta/predraw.sh` runs it with the worker's memory cap raised to 1024M, 256M over its own 768M (our default,
 unmeasured; `RM_PREDRAW_WORKER_MEM`) and puts the cap back after: the first pre-draw after the
 four-area map was OOM-killed at 512M (exit 137, 2026-12-19), and a rerun at 768M peaked at 273 MiB.
 `import-result.sh --beta --swap` and the agent's pre-draw run it too. It runs
