@@ -12,14 +12,16 @@ scripts/build_transit_schedule.py, then runs this over the folder it built them 
     held-older.json      the other copy, installed or stored, for an agency only it has
 
 and writes `schedule.json.gz`, the new schedule, and `outcome.json`, where each system's
-timetable came from. **A failed feed does not lose its agency**: where it failed, is empty
-or has ended, its held timetable is carried over (`choose`), and what is carried ends where its
-known days end (`rewindowed`): past that it is "not covered", never "no service". A timetable
-posted before it starts goes in beside the one held, a second row of its system.
+timetable came from and what was held but damaged. **A failed feed does not lose its agency**:
+where it failed, is empty or has ended, its held timetable is carried over (`choose`), and what is
+carried ends where its known days end (`rewindowed`): past that it is "not covered", never "no
+service". A timetable posted before it starts goes in beside the one held, a second row of its
+system.
 
 The new schedule is read whole, as the api reads it (core.transit), before it is written: one the
 api could not read is never stored, and the run fails. The alert (`core.transit.schedule_alert`)
-reads only its dates. A held schedule is read so too, and left out where it cannot be.
+reads only its dates. What is held is read so too, a timetable at a time: a damaged one is left
+out, and said, and the others are kept.
 
 A run of its own, so its memory goes back when it ends. Standard library only, and so is
 core.transit.
@@ -48,23 +50,27 @@ FEWER_KNOWN_DAYS = 10
 
 
 def split(doc: dict) -> list[dict]:
-    """A schedule's timetables, each by itself: its system's row, its services' calendars, and its
-    stops and patterns, which name the others by their place in this piece."""
-    pieces = [{"system": s, "services": [], "stops": [], "patterns": []} for s in doc["systems"]]
-    service_at, stop_at = [], []
-    for service in doc["services"]:
-        own = pieces[service["system"]]["services"]
-        service_at.append(len(own))
-        own.append(service["days"])
-    for stop in doc["stops"]:
-        own = pieces[stop["system"]]["stops"]
-        stop_at.append(len(own))
-        own.append(stop)
+    """A schedule's rows by timetable: its system's row, its services and stops by their place in
+    the whole schedule, and its patterns, which name them by it (`numbered`)."""
+    pieces = [{"system": s, "services": {}, "stops": {}, "patterns": []} for s in doc["systems"]]
+    for kind in ("services", "stops"):
+        for i, row in enumerate(doc[kind]):
+            pieces[row["system"]][kind][i] = row
     for pattern in doc["patterns"]:
-        pattern["stops"] = [stop_at[i] for i in pattern["stops"]]
-        pattern["trips"] = {service_at[int(k)]: v for k, v in pattern["trips"].items()}
         pieces[pattern["system"]]["patterns"].append(pattern)
     return pieces
+
+
+def numbered(piece: dict) -> dict:
+    """One of `split`'s timetables by itself: its services' calendars, and its stops and patterns,
+    which name the others by their place in this piece."""
+    service_at = {i: at for at, i in enumerate(piece["services"])}
+    stop_at = {i: at for at, i in enumerate(piece["stops"])}
+    for pattern in piece["patterns"]:
+        pattern["stops"] = [stop_at[i] for i in pattern["stops"]]
+        pattern["trips"] = {service_at[int(k)]: v for k, v in pattern["trips"].items()}
+    services = [service["days"] for service in piece["services"].values()]
+    return {**piece, "services": services, "stops": list(piece["stops"].values())}
 
 
 def rewindowed(piece: dict, was: date, start: date, days: int = DAYS) -> dict:
@@ -207,8 +213,10 @@ def joined(pieces: list[dict], start: date, built: datetime) -> dict:
     return doc
 
 
-def read(path: Path, start: date) -> dict[str, list[dict]]:
-    """Each system's timetables in a schedule file, on the window from `start`; {} for no file."""
+def read(path: Path, start: date, damaged: list[str] | None = None) -> dict[str, list[dict]]:
+    """Each system's timetables in a schedule file, on the window from `start`; {} for no file.
+    With `damaged`, each is first read as the api reads it, and one that cannot be is left out,
+    with a line there."""
     if not path.exists():
         return {}
     doc = json.loads(path.read_text())
@@ -216,8 +224,23 @@ def read(path: Path, start: date) -> dict[str, list[dict]]:
         raise ValueError(f"{path.name} is not schema {SCHEMA}")
     was = date.fromisoformat(doc["start"])
     found: dict[str, list[dict]] = {}
-    for piece in split(doc):
-        found.setdefault(piece["system"]["id"], []).append(rewindowed(piece, was, start))
+    for rows in split(doc):
+        try:
+            piece = numbered(rows)
+            if damaged is not None:
+                # `joined` writes in the patterns it is given.
+                alone = {**piece, "patterns": [dict(p) for p in piece["patterns"]]}
+                whole = joined([alone], was, datetime.now().astimezone()) | {"days": doc["days"]}
+                read_by_the_api(json.dumps(whole).encode())
+            found.setdefault(piece["system"]["id"], []).append(rewindowed(piece, was, start))
+        except MemoryError:
+            raise
+        except Exception as error:  # noqa: BLE001 - whatever is wrong with it, it is not used
+            if damaged is None:
+                raise
+            system = rows["system"]
+            sid = system.get("id") if isinstance(system, dict) else None
+            damaged.append(f"{sid or 'an agency with no id'}: {type(error).__name__}: {error}")
     return found
 
 
@@ -225,18 +248,22 @@ def read_json(path: Path) -> dict:
     return json.loads(path.read_text()) if path.exists() else {}
 
 
-def merge(folder: Path, start: date, built: datetime) -> tuple[dict, dict]:
-    """The new schedule, and each listed system's outcome: {"from", "why", "fetched" (its
-    feed was, used or not), "ends", "fewer_since" (the first refresh of a feed `far_fewer`)}."""
+def merge(folder: Path, start: date, built: datetime) -> tuple[dict, dict, list[str]]:
+    """The new schedule; each listed system's outcome: {"from", "why", "fetched" (its feed was,
+    used or not), "ends", "fewer_since" (the first refresh of a feed `far_fewer`)}; and a line for
+    each held timetable, or whole held schedule, that could not be read and was not used."""
     failed, before = read_json(folder / "failed.json"), read_json(folder / "before.json")
     held: dict[str, list[dict]] = {}
+    unread: list[str] = []
     for name in ("held-older.json", "held.json"):
+        damaged: list[str] = []
         try:
-            if (folder / name).exists():
-                read_by_the_api((folder / name).read_bytes())
-            held.update(read(folder / name, start))
+            held.update(read(folder / name, start, damaged))
+        except MemoryError:
+            raise
         except Exception as error:  # noqa: BLE001 - whatever is wrong with it, it is not used
-            print(f"{name} could not be read: {error}", file=sys.stderr)
+            damaged = [f"every agency: {type(error).__name__}: {error}"]
+        unread += [f"{name} could not be read for {line}"[:300] for line in damaged]
     pieces, outcome = [], {}
     for config in load_systems():
         sid = config["id"]
@@ -257,7 +284,7 @@ def merge(folder: Path, start: date, built: datetime) -> tuple[dict, dict]:
                 ends = min(ends, first_day(rows[1], start) - timedelta(days=1))
             outcome[sid]["ends"] = ends.isoformat()
         pieces.extend(rows)
-    return joined(pieces, start, built), outcome
+    return joined(pieces, start, built), outcome, unread
 
 
 def read_by_the_api(body: bytes) -> None:
@@ -277,7 +304,9 @@ def main(argv: list[str] | None = None) -> int:
         help="the new schedule's build time (default now)",
     )  # fmt: skip
     args = parser.parse_args(argv)
-    doc, outcome = merge(args.folder, args.date, args.built)
+    doc, outcome, unread = merge(args.folder, args.date, args.built)
+    for line in unread:
+        print(line, file=sys.stderr)
     if not doc["patterns"]:
         print("no agency has a timetable: nothing written", file=sys.stderr)
         return 2
@@ -286,7 +315,9 @@ def main(argv: list[str] | None = None) -> int:
     del doc
     read_by_the_api(body)
     (args.folder / "schedule.json.gz").write_bytes(gzip.compress(body, 6))
-    (args.folder / "outcome.json").write_text(json.dumps({"built": built, "feeds": outcome}))
+    (args.folder / "outcome.json").write_text(
+        json.dumps({"built": built, "feeds": outcome, "unread": unread})
+    )
     return 0
 
 

@@ -2510,8 +2510,10 @@ last refresh. If it is three days old, or there is none (the first night after a
 restore), it fetches every feed in `src/core/transitdata/systems.json`, builds each by itself in its
 own process, and stores the result in the database (`core.transit_refresh`; the `transit-schedule` and
 `transit-refresh` rows of `bikeshare_feed_cache`, which no dump or data shipment carries). It took
-31 s for 51 feeds on 2026-12-23, without WMATA's; the largest process, Metrobus' build, takes 178 MB
-(both measured on a cloud machine); the stored schedule is 2.8 MB with them.
+31 s for 51 feeds on 2026-12-23, without WMATA's. The largest process, the merge, takes 231 MB where
+there is a file as well as a stored schedule and 167 MB where there is one of them (a 13 MB schedule,
+Metrobus' part made up from other agencies'); Metrobus' build takes 178 MB (all measured on a cloud
+machine). The stored schedule is 2.8 MB with WMATA's.
 WMATA's feeds need `WMATA_API_KEY` in `.env`, the key the live trains use. The api sees a new
 schedule within a minute.
 
@@ -2519,6 +2521,10 @@ schedule within a minute.
   ended, the timetable held is kept, up to its own feed's last day. The run row and the
   operations page say which and why ("mcat: HTTP 403; kept the one held, to 2027-06-04").
   A night with nothing fetched at all fails the run and is tried again the next night.
+- **A damaged timetable among those held** is dropped by itself and the others are kept. The run's
+  detail and the worker's log name it ("held.json could not be read for mcat: ..."; held-older.json is
+  the older of the file and the stored schedule). Its agency is left out only if its feed is down too
+  and no other copy has it.
 - **The next timetable, posted early,** is stored beside the one held and takes over on its first
   day. An agency with no other is left out until then.
 - **A feed with under half the trips held** over its next two weeks may be a broken one: the

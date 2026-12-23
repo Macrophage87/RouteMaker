@@ -13,6 +13,7 @@ import importlib.util
 import io
 import json
 import logging
+import math
 import re
 import sys
 import tracemalloc
@@ -531,6 +532,64 @@ def test_a_damaged_held_schedule_is_replaced_by_the_next_refresh(both, monkeypat
 
 
 # --- a timetable posted before it starts -----------------------------------------------------
+
+
+def with_nan(body: bytes, system: str) -> bytes:
+    """A schedule with one of `system`'s stops at latitude NaN."""
+    doc = json.loads(body)
+    at = next(i for i, s in enumerate(doc["systems"]) if s["id"] == system)
+    next(s for s in doc["stops"] if s["system"] == at)["point"][1] = math.nan
+    return json.dumps(doc).encode()
+
+
+@pytest.fixture
+def three(agencies, monkeypatch, settings) -> Path:
+    """MARC, MCAT and VRE stored; since then VRE's and MCAT's feeds are down."""
+    agencies.zips = {"marc": GOOD, "mcat": GOOD, "vre": GOOD}
+    on(monkeypatch, TODAY)
+    transit_refresh.refresh()
+    agencies.zips = {"marc": GOOD}
+    return settings.TRANSIT_SCHEDULE_PATH
+
+
+@db
+def test_one_damaged_held_timetable_costs_its_own_agency_alone(three, monkeypatch, caplog) -> None:
+    store(with_nan(stored_body(), "mcat"), monkeypatch)
+    detail = transit_refresh.refresh()
+    monkeypatch.setattr(transit, "_stored_seen", None)
+    assert ids(transit.load(three, TODAY)) == {"wmata-rail", "marc", "vre"}
+    assert outcome("vre")["from"] == "held" and outcome("mcat")["from"] == "none"
+    said = "held.json could not be read for mcat: ValueError"
+    assert said in detail and said in caplog.text
+    assert "read for vre" not in detail
+
+
+@db
+def test_a_damaged_held_timetable_gives_way_to_the_older_copys(three, monkeypatch) -> None:
+    install(three, {"mcat": GOOD}, TODAY, built="2026-12-01T00:00:00-05:00")
+    store(with_nan(stored_body(), "mcat"), monkeypatch)
+    transit_refresh.refresh()
+    monkeypatch.setattr(transit, "_stored_seen", None)
+    assert ids(transit.load(three, TODAY)) == {"wmata-rail", "marc", "mcat", "vre"}
+
+
+@db
+def test_a_held_schedule_that_is_no_schedule_is_said(three, monkeypatch) -> None:
+    store(b"[", monkeypatch)
+    assert "held.json could not be read for every agency: " in transit_refresh.refresh()
+    assert outcome("marc")["from"] == "feed" and outcome("vre")["from"] == "none"
+
+
+@pytest.mark.parametrize("name", ["read", "read_by_the_api"])
+def test_a_merge_out_of_memory_fails_and_drops_no_agency(tmp_path, monkeypatch, name) -> None:
+    install(tmp_path / "held.json", {"mcat": GOOD}, TODAY)
+
+    def full(*args):
+        raise MemoryError
+
+    monkeypatch.setattr(merge, name, full)
+    with pytest.raises(MemoryError):
+        merge.merge(tmp_path, TODAY, datetime.now(UTC))
 
 
 def system_ids(schedule) -> list[str]:
