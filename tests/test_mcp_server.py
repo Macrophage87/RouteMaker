@@ -383,6 +383,13 @@ def test_the_link_is_the_page_s_own_fragment() -> None:
             {"easy_mtb": True},
             {"easyMtb": True},
         ),
+        (
+            "default",
+            {"stress": 70, "hills": 0, "loop": True},
+            {"out_and_back": True},
+            {"loop": True, "outAndBack": True},
+        ),
+        ("bikeshare", {"stress": 80, "hills": 0}, {"bike": "classic", "party": 3}, {"party": 3}),
     ],
 )
 def test_the_page_reads_the_link_as_the_plan_it_was(tmp_path, preset, dials, sent, expected):
@@ -411,6 +418,66 @@ def test_the_page_reads_the_link_as_the_plan_it_was(tmp_path, preset, dials, sen
     kept = mcp.page_dials(dials, sent)
     for key, value in expected.items():
         assert kept.get(key) == value, (key, kept)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node for the page's own code")
+@pytest.mark.parametrize(
+    ("preset", "dials"),
+    [
+        (
+            "default",
+            {
+                "loop": True,
+                "outAndBack": True,
+                "when": "night",
+                "trailsOff": True,
+                "paved": True,
+                "fewerTurns": True,
+                "waitWeight": 2.5,
+                "sharpTurnWeight": 0,
+                "targetDistanceM": 32187,
+            },
+        ),
+        ("trailmaxxing", {"easyMtb": True, "mtbLevel": 3}),
+        ("cargo", {"carrying": "people", "assist": True}),
+        ("mountain-bike", {"mtbLevel": 3, "mtbPreferred": 1}),
+        ("mass-ride", {"rideSize": 900}),
+        ("bike-transit", {"noviceLegs": True}),
+        ("bikeshare", {"bike": "ebike", "ending": "outside_dock", "party": 3}),
+        ("rebalance", {"bike": "classic", "party": 2}),
+        ("bikeshare-transit", {"party": 4}),
+    ],
+)
+def test_every_setting_the_apps_link_carries_comes_back_in_the_connectors(
+    tmp_path, preset, dials
+) -> None:
+    """The app's link, read by the connector and written again, opens the same settings."""
+    plan_hash = Path(__file__).resolve().parents[1] / "frontend/src/lib/planHash.ts"
+    script = tmp_path / "round.mts"
+    script.write_text(
+        f"import {{ decodePlan, encodePlan }} from {json.dumps(str(plan_hash))};\n"
+        "const [points, preset, dials, link] = JSON.parse(process.argv[2]);\n"
+        "const first = link || encodePlan(points, preset, dials);\n"
+        "console.log(JSON.stringify([first, decodePlan(first).dials]));\n"
+    )
+
+    def page(*given):
+        done = subprocess.run(
+            ["node", str(script), json.dumps(given)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        )
+        return json.loads(done.stdout.strip().splitlines()[-1])
+
+    points = [(-77.03651, 38.89768), (-77.00911, 38.88990)][: 1 if preset == "rebalance" else 2]
+    link, opened = page(points, preset, {"stress": 60, "hills": 0, **dials}, None)
+    assert {k: opened.get(k) for k in dials} == dials  # the case is one the page keeps
+    points, vias, kept, options = mcp.parse_fragment(link)
+    sent = mcp.request_body(points, vias, kept, options)
+    again = mcp.plan_fragment(points, vias, kept, options, sent)
+    assert page(None, None, None, again)[1] == opened
 
 
 # --- Planning against the stand-in ----------------------------------------------------------
@@ -1062,6 +1129,41 @@ def test_a_new_ride_type_starts_from_its_own_settings(tools) -> None:
     sent = StandIn.routes[-1]
     assert sent["preset"] == "fast" and sent["when"] == "weekend"
     assert "mtb_level" not in sent and sent.get("stress") is None
+
+
+def test_a_departure_time_stays_with_a_new_ride_type_but_not_onto_the_docks(tools) -> None:
+    first = tools.call(
+        "plan_route",
+        {"points": [[-77.03, 38.9], [-77.02, 38.91]], "depart_at": "2026-12-26T09:00"},
+    )
+    for preset, kept in (
+        ("road-bike", "2026-12-26T09:00"),
+        ("bike-transit", "2026-12-26T09:00"),
+        ("bikeshare", None),
+    ):
+        tools.call("revise_route", {"draft_id": first["draft_id"], "preset": preset})
+        assert StandIn.routes[-1].get("depart_at") == kept, preset
+
+
+def test_a_links_way_back_and_party_are_planned_and_kept(tools) -> None:
+    """The app's Out and back (`outback=1`) and share-bike party (`party=3`)."""
+    base = "#p=-77.03,38.9;-77.02,38.91&v=2&stress=70&hills=0"
+    out = tools.call("open_link", {"link": f"{base}&preset=default&loop=1&outback=1"})
+    assert StandIn.routes[-1]["out_and_back"] is True and "outback=1" in out["link"]
+    out = tools.call("revise_route", {"draft_id": out["draft_id"], "preset": "gravel"})
+    assert StandIn.routes[-1]["out_and_back"] is True and "outback=1" in out["link"]
+    # Run plans its own loops: no Out and back there.
+    tools.call("revise_route", {"draft_id": out["draft_id"], "preset": "run"})
+    assert "out_and_back" not in StandIn.routes[-1]
+    out = tools.call("open_link", {"link": f"{base}&preset=bikeshare&bike=classic&party=3"})
+    assert StandIn.routes[-1]["party"] == 3 and "party=3" in out["link"]
+    out = tools.call("revise_route", {"draft_id": out["draft_id"], "preset": "bikeshare-transit"})
+    assert StandIn.routes[-1]["party"] == 3 and "party=3" in out["link"]
+    out = tools.call("revise_route", {"draft_id": out["draft_id"], "preset": "default"})
+    assert "party" not in StandIn.routes[-1] and "party=" not in out["link"]
+    # As the page reads it: at most 8, and only on the share-bike ride types.
+    assert mcp.parse_fragment(f"{base}&preset=bikeshare&party=40")[3]["party"] == 8
+    assert mcp.parse_fragment(f"{base}&preset=default&party=3")[3]["party"] is None
 
 
 @pytest.mark.parametrize(
@@ -1931,6 +2033,12 @@ def test_plan_route_takes_a_rebalance_rides_start_alone(tools, stand_in) -> None
     sent = StandIn.routes[-1]
     assert sent["preset"] == "rebalance" and len(sent["points"]) == 1
     assert out["link"].startswith(stand_in + "/s/")
+    # Its own link opens again; another ride type still needs an end.
+    plain = "#" + out["link"].split("#", 1)[1].split("&route=")[0]
+    again = tools.call("open_link", {"link": plain})
+    assert again["preset"] == "rebalance" and again["points"] == out["points"]
+    with pytest.raises(mcp.ToolError, match="at least a start and an end"):
+        mcp.parse_fragment(plain.replace("rebalance", "default"))
 
 
 def test_the_summary_says_where_road_bike_fell_back_to_another_map() -> None:

@@ -1790,6 +1790,9 @@ def plan_fragment(
         parts.append(f"targetmi={dials['target_distance_m'] / METRES_PER_MILE:.1f}")
     if dials.get("loop"):
         parts.append("loop=1")
+    # Out and back (planHash.ts `outback`): the same way back.
+    if sent.get("out_and_back"):
+        parts.append("outback=1")
     if sent.get("bike"):
         parts.append(f"bike={sent['bike']}")
         if sent["bike"] == "ebike" and sent.get("ending") == "outside_dock":
@@ -1801,6 +1804,8 @@ def plan_fragment(
         parts.append(f"prefer={sent['mtb_preferred']}")
     if preset == "mass-ride" and sent.get("ride_size"):
         parts.append(f"riders={sent['ride_size']}")
+    if sent.get("party"):
+        parts.append(f"party={sent['party']}")
     return "#" + "&".join(parts)
 
 
@@ -1820,6 +1825,8 @@ def page_dials(dials: dict, sent: dict) -> dict:
         "trailsOff": bool(dials.get("trails_off")),
         "loop": bool(dials.get("loop")),
     }
+    if sent.get("out_and_back"):
+        kept["outAndBack"] = True
     if dials.get("easy_mtb"):
         kept["easyMtb"] = True
     # The page's fitDials keeps it on `PAVED_PRESETS` alone.
@@ -1835,6 +1842,7 @@ def page_dials(dials: dict, sent: dict) -> dict:
         "mtbLevel": sent.get("mtb_level"),
         "mtbPreferred": sent.get("mtb_preferred"),
         "rideSize": sent.get("ride_size"),
+        "party": sent.get("party"),
         "waitWeight": half_step(sent["wait_weight"], 1)
         if sent.get("wait_weight") and half_step(sent["wait_weight"], 1) > 1
         else None,
@@ -1848,6 +1856,12 @@ def page_dials(dials: dict, sent: dict) -> dict:
 
 
 PRESET_ALIASES = {"kids": "novice"}  # planHash.ts PRESET_ALIASES
+# The ride types planned from the docks as they are now (core/presets.py BIKESHARE_PRESETS): the
+# site refuses a departure time on them.
+DOCK_PRESETS = frozenset({"bikeshare", "rebalance"})
+# Those that take a party, and its most riders (dials.ts offersParty; core/bikeshare.py PARTY_MAX).
+PARTY_PRESETS = DOCK_PRESETS | {"bikeshare-transit"}
+PARTY_MAX = 8
 # presets.ts AVOID_GRAVEL_BECOMES: the ride types an old Avoid gravel link turns into Road Bike.
 AVOID_GRAVEL_BECOMES = ("default", "fast", "gravel", "mountain-goat")
 STRESS_DEFAULT_AT = 70  # dials.ts: the stress slider's Default
@@ -1946,7 +1960,8 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
 
     points = [point for point in fragment_points(params) if inside_coverage(point)]
     points = points[:MAX_POINTS]  # the page opens the first MAX_POINTS too
-    if len(points) < 2:
+    # A Rebalance Ride's link holds its start alone.
+    if len(points) < (1 if one("preset") == "rebalance" else 2):
         raise ToolError("that link holds no route (it needs at least a start and an end)")
     vias = sorted(
         int(i)
@@ -1998,12 +2013,17 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
         "wait_weight": weight("waits", 1),
         "sharp_turn_weight": weight("sharpturns", 0),
         "loop": one("loop") == "1",
+        # Not on Run, as the page reads it (dials.ts fitDials).
+        "out_and_back": one("outback") == "1" and preset != "run",
         "bike": one("bike") if one("bike") in ("classic", "ebike") else None,
         "ending": "outside_dock" if one("ending") == "outside" else None,
         "mtb_level": number("level"),
         "mtb_preferred": number("prefer"),
         "ride_size": (None if number("riders") is None else min(2000, max(100, number("riders")))),
     }
+    # How many ride together on share bikes, 2 to 8, as the page reads it (dials.ts fitParty).
+    party = number("party") if preset in PARTY_PRESETS else None
+    options["party"] = min(PARTY_MAX, party) if party is not None and party >= 2 else None
     # The trail level as the page reads it (dials.ts fitTrailLevel): Mountain Bike's 0 to 4,
     # elsewhere 2 to 4 beside Easy MTB trails, never with Paved only.
     level = options["mtb_level"]
@@ -10071,8 +10091,13 @@ class Server:
                 "sharp_turn_weight",
             )
             if preset != "run":
-                # A riding speed is no running pace: the run starts at Run's own.
-                kept = (*kept, "cycling_speed_kmh")
+                # A riding speed is no running pace: the run starts at Run's own. Nor does Run
+                # come back the same way.
+                kept = (*kept, "cycling_speed_kmh", "out_and_back")
+            if preset not in DOCK_PRESETS:
+                kept = (*kept, "depart_at")
+            if preset in PARTY_PRESETS:
+                kept = (*kept, "party")
             if preset in EASY_MTB_PRESETS:
                 kept = (*kept, "easy_mtb")
                 # A harder trail level beside it (the Surface setting) stays with it.
