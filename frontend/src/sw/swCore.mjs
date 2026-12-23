@@ -11,7 +11,7 @@
  * |-------------------------------------------|-------------------------------------------------------|
  * | navigation to / or /index.html            | network first, SHELL_TIMEOUT_MS, else the kept shell  |
  * | any other navigation                      | not intercepted (sign-in, the admin, /static, presets)|
- * | /assets/{food,climbs}-*.json, lang-*.js    | cache first; else fetched and kept on first use       |
+ * | /assets/{food,campsites,climbs}-*.json, lang-*.js | cache first; else fetched and kept on first use       |
  * | /assets/*                                 | precached at install; cache first                     |
  * | /favicon.*, /icons/*, /licenses.txt       | stale-while-revalidate                                |
  * | /basemap/fonts/*, /basemap/sprites/*      | the kept routes' bucket first, else the network       |
@@ -51,7 +51,8 @@ export const SKIP_WAITING = "SKIP_WAITING";
  * Assets left out of the precache, so an install does not download them: the Find food places
  * (about 555 KB compressed; lib/food.ts), which most rides never open, and the Climbs layer's file
  * (about 400 KB compressed; lib/climbs.ts), loaded only when the layer, off by default, is turned on, and the
- * federal land (about 87 KB compressed; lib/federalLand.ts), which only Mass Ride uses (review fe-perf-6), and the closed
+ * federal land (about 87 KB compressed; lib/federalLand.ts), which only Mass Ride uses (review fe-perf-6), the Campsites
+ * layer's file (about 19 KB compressed; lib/campsites.ts), loaded only when the layer is turned on, and the closed
  * sites (3.8 MB, about 0.8 MB compressed; lib/restrictedSites.ts), which the map fetches unread once it has loaded, so it
  * is kept for a ride without signal, and reads when first zoomed in near them. Fetched the first time the
  * page asks, kept then in the build's cache (so a search works offline after one use), and carried
@@ -63,7 +64,7 @@ export const SKIP_WAITING = "SKIP_WAITING";
  * downloaded at the install and not before the page starts.
  */
 export const LANG_ASSET = /^\/assets\/lang-([a-z]+)-[^/]*\.js$/;
-export const LAZY_ASSET = /^\/assets\/(?:(?:food|climbs|intervals|federal-land|restricted-sites)-[^/]*\.json|lang-(?!es-)[^/]*\.js)$/;
+export const LAZY_ASSET = /^\/assets\/(?:(?:food|campsites|climbs|intervals|federal-land|restricted-sites)-[^/]*\.json|lang-(?!es-)[^/]*\.js)$/;
 
 /** The build's own cache: its assets and its shell. */
 export function buildCache(buildId) {

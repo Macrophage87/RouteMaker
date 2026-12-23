@@ -346,6 +346,8 @@ const GO_RIDE_ALSO = [
   "lib/neighbours.ts",
   "lib/progressive.ts",
   "lib/stopCard.ts",
+  // The Campsites layer's cards, opened in Ride and Roam too (2026-12-23).
+  "lib/campsites.ts",
   "lib/appWorker.ts",
   "lib/transit.ts",
   "lib/avoidJunctions.ts",

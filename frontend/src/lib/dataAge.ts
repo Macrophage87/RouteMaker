@@ -4,7 +4,7 @@
  *
  * Two dates, because they move apart. The map (roads, levels, routing) is the server's: its build day comes with
  * GET /api/coverage (`core.api.map_data_date`), so a map swap shows without a front-end release. The places a rider
- * acts on (food, places to see, water and restrooms, repair stands, racks, trail mile markers) are files built into
+ * acts on (food, places to see, water and restrooms, repair stands, racks, trail mile markers, campsites) are files built into
  * the front end from an extract, dated in amenity-data/as-of.json by scripts/refresh_places.py, which runs after each
  * map rebuild (docs/OPERATIONS.md, "Refreshing the places after a map rebuild"). Their line says the oldest of them,
  * so it never claims a file is newer than it is. The barrier list is the api's and not a place, so it is left out.
@@ -13,7 +13,7 @@ import AS_OF from "../amenity-data/as-of.json" with { type: "json" };
 import { locale, t } from "./i18n.ts";
 
 /** The snapshots the "Places and racks" date covers: as-of.json's names. */
-export const PLACE_FILES = ["water-restrooms", "food", "places", "trail-miles", "bike-parking"] as const;
+export const PLACE_FILES = ["water-restrooms", "food", "places", "trail-miles", "bike-parking", "campsites"] as const;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 

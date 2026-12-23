@@ -15,6 +15,8 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
     "refresh_places", REPO / "scripts" / "refresh_places.py"
@@ -32,6 +34,7 @@ def test_every_extract_snapshot_and_builder_is_listed() -> None:
         "places",
         "trail-miles",
         "bike-parking",
+        "campsites",
         "restricted-sites",
         "beaches",
         "barriers",
@@ -106,6 +109,35 @@ def test_cities_fetches_the_racks_and_dates_them_today(tmp_path, monkeypatch) ->
     doc = json.loads(mod.AS_OF.read_text())
     assert set(doc["extract"].values()) == {"2026-11-09"}
     assert doc["cities"] == datetime.now(UTC).date().isoformat()
+
+
+def test_campgrounds_fetches_recreation_gov_again_for_the_campsites_alone(tmp_path, monkeypatch):
+    pbf, calls, run = _setup(tmp_path, monkeypatch)
+    mod.main(["--pbf", str(pbf), "--campgrounds"], run=run)
+    assert {c[0]: c[2] for c in calls if c[2]} == {"campsites": ["--fetch-ridb"]}
+
+
+def _put_back(args, fails, run, capsys) -> str:
+    """What the refresh says to restore when the builder of `fails` stops it."""
+
+    def stops(python, snapshot, given, day, extra):
+        if snapshot.name == fails:
+            raise mod.subprocess.CalledProcessError(1, snapshot.script)
+        run(python, snapshot, given, day, extra)
+
+    with pytest.raises(mod.subprocess.CalledProcessError):
+        mod.main(args, run=stops)
+    return capsys.readouterr().out.split("Put back: ")[1]
+
+
+@pytest.mark.parametrize("fails", ["campsites", "barriers"])
+def test_a_failure_names_recreation_govs_cut_when_it_was_fetched(
+    fails, tmp_path, monkeypatch, capsys
+) -> None:
+    pbf, _, run = _setup(tmp_path, monkeypatch)
+    cut = "frontend/src/amenity-data/ridb-campsites.json"
+    assert cut in _put_back(["--pbf", str(pbf), "--campgrounds"], fails, run, capsys)
+    assert cut not in _put_back(["--pbf", str(pbf)], fails, run, capsys)
 
 
 def test_a_failed_builder_leaves_the_dates_file_alone(tmp_path, monkeypatch, capsys) -> None:

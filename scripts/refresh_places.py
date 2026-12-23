@@ -2,28 +2,32 @@
 """Refresh every snapshot built from the OSM extract, in one step, after each map rebuild.
 
 Backlog item "Data that says how old it is" (2026-11-13): the places riders act on in the moment
-(Find food, Places to see, water and restrooms, repair stands, racks, trail mile markers), the
-restricted sites and their gates, and the barrier list Cargo and Tandem plan round are committed
-files built from the extract by hand, and nothing in the rebuild refreshed them, so they drifted
-weeks behind the map. This runs each builder against the rebuild's own extract, then writes
-`frontend/src/amenity-data/as-of.json`, the dates Settings' About line shows ("Places and racks
-from Nov 10, 2026"), and prints a short change report (each file's count before and after, how
-many added and removed) for the rebuild's thread. It reads only the extract (and, with --cities,
-DDOT's and BCDOT's rack layers); it writes only the files below, in this checkout. Check the
-report, then commit the files: the front-end files reach riders with the next front-end build,
-`barriers.json` and `restricted-sites.json` reach the router with the next api image (a hand
-ship). docs/OPERATIONS.md, "Refreshing the places after a map rebuild".
+(Find food, Places to see, water and restrooms, repair stands, racks, trail mile markers,
+campsites), the restricted sites and their gates, and the barrier list Cargo and Tandem plan round
+are committed files built from the extract by hand, and nothing in the rebuild refreshed them, so
+they drifted weeks behind the map. This runs each builder against the rebuild's own extract, then
+writes `frontend/src/amenity-data/as-of.json`, the dates Settings' About line shows ("Places and
+racks from Nov 10, 2026"), and prints a short change report (each file's count before and after,
+how many added and removed) for the rebuild's thread. It reads only the extract (and, with
+--cities, DDOT's and BCDOT's rack layers, and with --campgrounds, Recreation.gov's export); it
+writes only the files below, in this checkout. Check the report, then commit the files: the
+front-end files reach riders with the next front-end build, `barriers.json` and
+`restricted-sites.json` reach the router with the next api image (a hand ship). docs/OPERATIONS.md,
+"Refreshing the places after a map rebuild".
 
 Run on the build host with pyosmium (the builders need it), under the heavy-job lock: each
 builder reads the whole extract in turn, one at a time.
 
     flock <the host's heavy.lock> .venv311/bin/python scripts/refresh_places.py \\
-        --pbf <DATA_ROOT>/extracts/source.osm.pbf [--cities]
+        --pbf <DATA_ROOT>/extracts/source.osm.pbf [--cities] [--campgrounds]
 
 --cities fetches DDOT's and BCDOT's racks again (network); without it the racks the file already
-holds from the cities are kept, with their old date. --extract-date names the extract's day when
-the file's modified time is not it (a copy that lost its time); by default it is the day the file
-was last written, which is the day the rebuild downloaded and clipped it (`pipeline.source`).
+holds from the cities are kept, with their old date. --campgrounds fetches Recreation.gov's
+federal campgrounds again (about 250 MB, no key); without it the campsites use the committed cut,
+`ridb-campsites.json`, which holds its own date (the builder refuses a new cut under 80% of it).
+--extract-date names the extract's day when the file's modified time is not it (a copy that lost
+its time); by default it is the day the file was last written, which is the day the
+rebuild downloaded and clipped it (`pipeline.source`).
 """
 
 from __future__ import annotations
@@ -41,6 +45,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO / "scripts"
 AMENITY = REPO / "frontend" / "src" / "amenity-data"
+# The cut of Recreation.gov that --campgrounds also writes.
+RIDB_CUT = AMENITY / "ridb-campsites.json"
 AS_OF = AMENITY / "as-of.json"
 BARRIERS = REPO / "src" / "core" / "geodata" / "barriers.json"
 
@@ -121,6 +127,13 @@ SNAPSHOTS: tuple[Snapshot, ...] = (
         "bike-parking",
         AMENITY / "bike-parking.json",
         "build_bike_parking.py",
+        lambda pbf, _: ["--pbf", str(pbf)],
+        _ids("points"),
+    ),
+    Snapshot(
+        "campsites",
+        AMENITY / "campsites.json",
+        "build_campsites.py",
         lambda pbf, _: ["--pbf", str(pbf)],
         _ids("points"),
     ),
@@ -216,6 +229,9 @@ def main(argv: list[str] | None = None, run: Callable[..., None] = run_builder) 
     parser.add_argument(
         "--cities", action="store_true", help="fetch DDOT's and BCDOT's racks again (network)"
     )
+    parser.add_argument(
+        "--campgrounds", action="store_true", help="fetch Recreation.gov's export again (network)"
+    )
     parser.add_argument("--extract-date", help="the extract's day, YYYY-MM-DD (default: its mtime)")
     parser.add_argument("--python", default=sys.executable, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -228,17 +244,21 @@ def main(argv: list[str] | None = None, run: Callable[..., None] = run_builder) 
     for snapshot in SNAPSHOTS:
         before = read_items(snapshot)
         extra = ["--ddot", "--baltimore"] if snapshot.name == "bike-parking" and args.cities else []
+        own = [snapshot.path]
+        if snapshot.name == "campsites" and args.campgrounds:
+            extra = ["--fetch-ridb"]
+            own.append(RIDB_CUT)
         try:
             run(args.python, snapshot, args.pbf, day, extra)
         except subprocess.CalledProcessError:
             # Its own file may be half written too, so it is named with the ones already done.
-            changed = " ".join(os.path.relpath(p, REPO) for p in [*done, snapshot.path])
+            changed = " ".join(os.path.relpath(p, REPO) for p in [*done, *own])
             print(
                 f"refresh: {snapshot.name} failed; as-of.json not written. "
                 f"Put back: git restore {changed}"
             )
             raise
-        done.append(snapshot.path)
+        done += own
         lines.append(change_line(snapshot.name, before, read_items(snapshot)))
 
     today = datetime.now(UTC).date().isoformat()

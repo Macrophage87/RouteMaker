@@ -259,6 +259,7 @@ import { sharedFood } from "./app/foodData.ts";
 // inlined data: URL is refused by the edge's connect-src 'self'. Its own hashed file under
 // /assets/ also lets the service worker leave it out of the precache (swCore.mjs LAZY_ASSET).
 import placesUrl from "./amenity-data/places.json?url&no-inline";
+import campsitesUrl from "./amenity-data/campsites.json?url&no-inline";
 // trail-miles.json too, until scripts/build_trail_miles.py fills it; precached (not LAZY_ASSET), as a ride's
 // 311 report and "Where am I?" read it in a dead spot.
 import trailMilesUrl from "./amenity-data/trail-miles.json?url&no-inline";
@@ -266,6 +267,7 @@ import { loadTrailMiles, MILE_MIN_ZOOM, type TrailMiles } from "./lib/trailMiles
 import { TrailMilesOverlay } from "./app/trailMilesOverlay.ts";
 import { loadRepair, nearestRepair, repairFoundSaid, repairTitle, REPAIR_NO_ORIGIN, REPAIR_UNAVAILABLE, type RepairNearby, type RepairPlace } from "./lib/repair.ts";
 import { loadPlaces, placesSaid, placesToSee, readPlacesLayer, savePlacesLayer, sightsForGo, PLACES_NONE, PLACES_PAGE, PLACES_UNAVAILABLE, type PlaceFilter, type SightPlace, type SightResult } from "./lib/places.ts";
+import { CAMPSITES_UNAVAILABLE, readCampsitesLayer, saveCampsitesLayer } from "./lib/campsitesPref.ts";
 import { FoodOverlay, PlacesOverlay, PlacesSheet, RepairSheet, RepairStandsOverlay } from "./app/PlacesSheets.tsx";
 import { closeStopCard, openStopCard, setStopCardFrame } from "./app/mapOverlay.ts";
 import { ADD_AS_STOP, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
@@ -279,6 +281,8 @@ import { useSeeEveryone } from "./app/useSeeEveryone.ts";
 import { ScenicOverlay } from "./app/ScenicOverlay.tsx";
 import { IntervalsOverlay, useIntervals } from "./app/IntervalsOverlay.tsx";
 import { SurveyOverlay, useSurveySpots } from "./app/SurveyOverlay.tsx";
+// The Campsites layer: loaded the first time its switch is on.
+const CampsitesOverlay = later(() => import("./app/CampsitesOverlay.ts").then((m) => m.CampsitesOverlay));
 // A survey spot's card: loaded when a spot first opens (the first-load budget), then kept mounted by <Once>.
 const SurveyCard = later(() => import("./SurveyCard.tsx").then((m) => m.SurveyCard));
 import { loadSurveyMine, spotsNear, spotsPassed, readSurveyLayer, saveSurveyLayer, surveyCountText, surveyRun, surveyRunNext, surveyRunProgress, SURVEY_SIGN_IN, SURVEY_UNAVAILABLE, type SurveyMine, type SurveyRun, type SurveySpot } from "./lib/surveySpots.ts";
@@ -394,7 +398,6 @@ import { NoteDialog, noteSaid, noteTooLongSaid, notesFullSaid, type NoteAsk } fr
 import { KIND_ICON, MAX_NOTES, PAGE_NOTES, noteIcon, notesFit, type NoteIcon, type NoteKind, type RouteNote } from "./lib/routeNotes.ts";
 import { StopNameDialog, type StopNameAsk } from "./StopNameDialog.tsx";
 import { editStop } from "./lib/stopEdit.ts";
-import { LoadRouteDialog } from "./LoadRouteDialog.tsx";
 import { LOAD_ROUTE, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
 import { askBeforeStart, looksLikePhone, rememberStartAnyway } from "./lib/startOnComputer.ts";
 import type { ShareCardSource } from "./ShareCardDialog.tsx";
@@ -402,6 +405,8 @@ const WeatherSheet = later(() => import("./WeatherSheet.tsx").then((m) => m.Weat
 // The ice and snow card (2026-12-06): on the few days it shows, so loaded then (the first-load budget).
 const IceCard = later(() => import("./IceCard.tsx").then((m) => m.IceCard));
 const WinterMarks = later(() => import("./app/WinterMarks.ts").then((m) => m.WinterMarks));
+// Load route's popup: nothing of it shows until its button is pressed, so loaded then (the first-load budget).
+const LoadRouteDialog = later(() => import("./LoadRouteDialog.tsx").then((m) => m.LoadRouteDialog));
 const ShareCardDialog = later(() => import("./ShareCardDialog.tsx").then((m) => m.ShareCardDialog));
 // Check a route (Plan, an opened file only): loaded on first use, its module with it.
 const CheckRoute = later(() => import("./CheckRoute.tsx").then((m) => m.CheckRoute));
@@ -1021,6 +1026,14 @@ export function App() {
   const changePlacesOn = (on: boolean) => {
     setPlacesOnState(on);
     savePlacesLayer(on);
+  };
+  // Campsites (lib/campsites.ts; the owner, 2026-12-23): one switch in Layers, off by default, kept on this device, and
+  // shown in a ride and Roam too; its code and its file are fetched the first time it is on (app/CampsitesOverlay.ts).
+  const [campsitesOn, setCampsitesOnState] = useState<boolean>(() => readCampsitesLayer());
+  const [campsitesMissing, setCampsitesMissing] = useState(false);
+  const changeCampsitesOn = (on: boolean) => {
+    setCampsitesOnState(on);
+    saveCampsitesLayer(on);
   };
   const [placesData, setPlacesData] = useState<SightPlace[] | "unavailable" | null>(null);
   const placesLoad = useRef(false);
@@ -7237,6 +7250,7 @@ export function App() {
   const planBar = planFirst && (barRoute || barSave || barLoad || can.undo || can.redo || points.length > 0);
   // Load route's popup, and where it was opened from: Plan's bar (an empty plan) or Go's More (its Load route chip).
   const [loadOpen, setLoadOpen] = useState<"plan" | "go" | null>(null);
+  const loadShown = loadOpen === "plan" ? barLoad : loadOpen === "go" && mode === "go" && !riding;
   // A popup closed by a mode change or a ride (not by its own Close) does not open again on the way back.
   useEffect(() => setLoadOpen(null), [mode, riding]);
   const gpxInput = useRef<HTMLInputElement | null>(null);
@@ -8028,6 +8042,9 @@ export function App() {
       <RepairStandsOverlay getMap={getMap} places={Array.isArray(repairData) ? repairData : null} on={waterPrefs.on && !onBike} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={stopActionFor} />
       <RacksOverlay getMap={getMap} racks={racks} on={waterPrefs.on && !onBike} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={rackActionFor} />
       <PlacesOverlay getMap={getMap} places={Array.isArray(placesData) ? placesData : null} on={placesOn && !onBike} actionFor={stopActionFor} />
+      <Once when={campsitesOn}>
+        <CampsitesOverlay getMap={getMap} url={campsitesUrl} on={campsitesOn} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={stopActionFor} onMissing={setCampsitesMissing} />
+      </Once>
       <FoodOverlay getMap={getMap} results={grocery ? null : foodAll} on={letteredOf === "food" && !onBike} actionFor={stopActionFor} />
       <TrailMilesOverlay getMap={getMap} data={trailMiles} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} />
       {/* Not in Go, and not on the Mass Ride map (lib/scenicLayer.ts scenicShown). */}
@@ -8114,42 +8131,44 @@ export function App() {
         </LiveRiderPoint>
       )}
       <PlanKeysDialog open={keysOpen && mode === "plan" && !riding} on={keysOn} onSwitch={switchKeys} onClose={() => setKeysOpen(false)} />
-      <LoadRouteDialog
-        open={loadOpen === "plan" ? barLoad : loadOpen === "go" && mode === "go" && !riding}
-        onClose={() => setLoadOpen(null)}
-        signedIn={me.signed_in}
-        signIn={signInFromSave}
-        preset={preset}
-        onGpx={(choice) => {
-          // The picker opens within the press; the popup goes, and the file opens as Save & load's Open GPX… does, on
-          // the ride type chosen and followed as chosen. Cancelled, the choice is dropped.
-          const input = gpxInput.current;
-          if (!input) return;
-          gpxChoice.current = choice;
-          input.addEventListener("cancel", () => (gpxChoice.current = null), { once: true });
-          input.click();
-          setLoadOpen(null);
-        }}
-        onOpenSaved={(route) => {
-          setLoadOpen(null);
-          openSaved(route);
-        }}
-        onOpenDraft={(route) => {
-          setLoadOpen(null);
-          openSaved(route, SHARED_OPENED(route.name));
-        }}
-        onDraftSaved={(id) => {
-          // Saved from the list while on screen: a ride on it no longer offers Save route.
-          if (draftOpen.current?.id === id) draftOpen.current = null;
-        }}
-        onDraftDeleted={(id) => {
-          if (draftOpen.current?.id === id) draftOpen.current = null;
-        }}
-        onOpenKept={(route) => {
-          setLoadOpen(null);
-          openKept(route);
-        }}
-      />
+      <Once when={loadShown}>
+        <LoadRouteDialog
+          open={loadShown}
+          onClose={() => setLoadOpen(null)}
+          signedIn={me.signed_in}
+          signIn={signInFromSave}
+          preset={preset}
+          onGpx={(choice) => {
+            // The picker opens within the press; the popup goes, and the file opens as Save & load's Open GPX… does, on
+            // the ride type chosen and followed as chosen. Cancelled, the choice is dropped.
+            const input = gpxInput.current;
+            if (!input) return;
+            gpxChoice.current = choice;
+            input.addEventListener("cancel", () => (gpxChoice.current = null), { once: true });
+            input.click();
+            setLoadOpen(null);
+          }}
+          onOpenSaved={(route) => {
+            setLoadOpen(null);
+            openSaved(route);
+          }}
+          onOpenDraft={(route) => {
+            setLoadOpen(null);
+            openSaved(route, SHARED_OPENED(route.name));
+          }}
+          onDraftSaved={(id) => {
+            // Saved from the list while on screen: a ride on it no longer offers Save route.
+            if (draftOpen.current?.id === id) draftOpen.current = null;
+          }}
+          onDraftDeleted={(id) => {
+            if (draftOpen.current?.id === id) draftOpen.current = null;
+          }}
+          onOpenKept={(route) => {
+            setLoadOpen(null);
+            openKept(route);
+          }}
+        />
+      </Once>
       {viewStop && (
         <StopCard stop={viewStop.stop} place={viewStop.place} pin={viewStop.pin} line={(shown?.geometry.coordinates ?? []) as LonLat[]} onClose={() => setViewStop(null)} />
       )}
@@ -8687,6 +8706,7 @@ export function App() {
                 goKey: mode === "go",
                 climbsStatus, climbsAlong, zoom, facilitiesShown, scenicDrawn: scenicShown(scenicOn, mode, massMap),
                 placesOn, changePlacesOn, placesStatus: placesData === "unavailable" ? PLACES_UNAVAILABLE : Array.isArray(placesData) && placesData.length === 0 ? PLACES_NONE : "",
+                campsites: { on: campsitesOn, onChange: changeCampsitesOn, status: campsitesOn && campsitesMissing ? CAMPSITES_UNAVAILABLE : "" },
                 // Plan's alone (the brief: "not in Go"); null leaves the section out of Go's Layers.
                 scenic: mode === "go" ? null : { on: scenicOn, onChange: changeScenicOn, status: scenicStatus(scenicOn, stress !== "unavailable", placesData ?? "loading") },
                 // Intervals: Go and Plan, not the Mass Ride map, where it never draws.
