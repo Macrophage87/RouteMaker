@@ -8058,7 +8058,7 @@ export function App() {
             setZoom(z);
           });
         }}
-        onCanvasFocus={(focused) => setCrosshair((c) => ({ ...c, canvas: focused }))}
+        onCanvasFocus={(focused) => setCrosshair((c) => (c.canvas === focused ? c : { ...c, canvas: focused }))}
         rail={rail}
         railClosedReason={railClosedReason}
         railStatusNow={railStatusNow}
