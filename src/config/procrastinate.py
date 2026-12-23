@@ -1680,7 +1680,8 @@ def backup_excluded_schemas() -> tuple[str, ...]:
     a build that did not swap; a pg_dump reading it would also hold locks a rebuild running
     across 07:00 drops and alters), the beta's staged update (`live_next`,
     scripts/beta/receive-data.sh) and the tables its rollback by rename sets aside (`live_bad`,
-    docs/BETA-RUNBOOK.md). Each is a whole copy of the live tables, so
+    docs/BETA-RUNBOOK.md), and the rated junctions staged and set aside the same way
+    (`junction_next`, `junction_old`). Each is a whole copy of the live tables, so
     keeping them would double or triple every dump and its restore time, and neither is
     something a restore from a backup goes back to: a restore brings back `live`, the graph
     it was taken from. (After such a restore `rollback_rebuild` refuses, for want of a
@@ -1693,6 +1694,8 @@ def backup_excluded_schemas() -> tuple[str, ...]:
         settings.SEGMENT_SCHEMA_STAGING,
         f"{live}_next",
         f"{live}_bad",
+        "junction_next",
+        "junction_old",
     )
 
 

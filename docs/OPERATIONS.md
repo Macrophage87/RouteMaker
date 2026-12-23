@@ -11428,7 +11428,10 @@ A go for another run or another bundle is refused. If home's ratings changed aft
 box read them, the beta refuses until the map is rebuilt, or takes it anyway with
 `--accept-later-overrides` (on ship-held or `import-result.sh --beta --swap`); those
 ratings then wait for the next map, as at home. Approve again just before shipping if
-ratings may have changed since. Rollback is unchanged: `auto-release.sh rollback-map`.
+ratings may have changed since. The rated junctions stay the beta's own unless ship-held is given
+`--junction-ratings` (BETA-RUNBOOK, "New data only", step 3); the go does not check whether they
+changed since the box read them, but the update prints both load times. Rollback is `auto-release.sh
+rollback-map`, which takes the map's rated junctions back with it (`--keep-ratings`: the map alone).
 
 Home's live map does not change. It catches up later: swap the same build at home
 (`--swap`, with `-- --accept-later-overrides` if ratings changed), or take the next build;

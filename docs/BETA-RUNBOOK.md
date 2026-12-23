@@ -872,14 +872,16 @@ that the update's `files` replaced has no `previous`: rollback A does not bring 
 
 **B by rename. Go back to the previous map tables while serving** (after a `db --update-data` from v0.18.0 on,
 which keeps the replaced tables as `live_old`): one short transaction puts them back, with the api and worker
-running. It changes only the map tables: `override` and the junction ratings stay home's new ones (the full
-B below puts those back too). Do it with rollback A, then restart the routers one at a time as in "New data only"
+running. It changes only the map tables, and the rated junctions if that update switched them
+(`--junction-ratings`): `override` and the approved junction ratings stay home's new ones (the full
+B below puts those back too). Refused with "other columns or indexes", nothing has changed: leave out the `-c`
+naming `junction_old` to put back the map alone. Do it with rollback A, then restart the routers one at a time as in "New data only"
 step 4:
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
 cd "$RM_SRC"
-scripts/beta/beta-compose.sh exec -T postgis psql -U routemaker -d routemaker -1 -v ON_ERROR_STOP=1 -c "SET LOCAL lock_timeout = '10s'" -c "DO \$\$ DECLARE t text; BEGIN FOR t IN SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname = 'live' ORDER BY tablename <> 'segment', tablename LOOP EXECUTE 'LOCK TABLE ' || t || ' IN ACCESS EXCLUSIVE MODE'; END LOOP; END \$\$" -c "DROP SCHEMA IF EXISTS live_bad CASCADE" -c "ALTER SCHEMA live RENAME TO live_bad" -c "ALTER SCHEMA live_old RENAME TO live" -c "TRUNCATE public.stress_tile_cache"
+scripts/beta/beta-compose.sh exec -T postgis psql -U routemaker -d routemaker -1 -v ON_ERROR_STOP=1 -c "SET LOCAL lock_timeout = '10s'" -c "DO \$\$ BEGIN IF obj_description(to_regnamespace('junction_old'), 'pg_namespace') = 'with the map' THEN PERFORM junction_old.trade(); END IF; END \$\$" -c "DO \$\$ DECLARE t text; BEGIN FOR t IN SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname = 'live' ORDER BY tablename <> 'segment', tablename LOOP EXECUTE 'LOCK TABLE ' || t || ' IN ACCESS EXCLUSIVE MODE'; END LOOP; END \$\$" -c "DROP SCHEMA IF EXISTS live_bad CASCADE" -c "ALTER SCHEMA live RENAME TO live_bad" -c "ALTER SCHEMA live_old RENAME TO live" -c "TRUNCATE public.stress_tile_cache"
 ```
 
 It locks every live table first (segment first, as the update does), so no request reads old and new
@@ -1052,8 +1054,9 @@ its own mark `.routemaker-incoming`).
    `pre-update` safety dump, then in **one short transaction** renames `live` to `live_old` and `live_next` to
    `live` (the rename the home rebuild's swap makes) and replaces the `override` data (and empties the beta's
    stress-tile cache, which the new `live` table makes stale). Requests queue for the second or two the rename
-   holds its locks; a reader that holds them longer costs the rename an attempt (five of 3 s, a few seconds apart,
-   so about 35 s of queued requests at worst), and if all five fail nothing has changed and `live_next` is kept for
+   holds its locks; a reader that holds a table longer costs the rename an attempt (five, each waiting 3 s for a busy
+   table, 2 to 8 s apart: requests queue for about 15 s in all, spread over 35 s, and longer only where several
+   tables are held at once), and if all five fail nothing has changed and `live_next` is kept for
    another try. Do not run it while the nightly backup runs (07:00 UTC, 2 AM ET in winter, 3 AM in summer, for a few
    minutes): its `pg_dump` holds the tables for minutes and every attempt fails. It leaves
    the beta's own accounts, sessions and audit log alone (`--replace-db` would delete them; it refuses while any
@@ -1074,6 +1077,52 @@ its own mark `.routemaker-incoming`).
    ( umask 077; setsid nohup sh -c 'scripts/beta/predraw.sh ; echo "predraw exit $?"' < /dev/null > "${RM_STATE:?set RM_STATE (section 0)}/predraw.log" 2>&1 & )
    tail -n 3 "$RM_STATE/predraw.log"   # the step 8 pre-draw: poll for "predraw exit N" as step 8 says
    ```
+
+   **The rated junctions** (`core_junctionrater`, all-way stops and rated facts, about 2.1 million nodes) are in the
+   bundle's dump but stay as the beta has them unless the owner asks, map by map: they change riders' routes. Both
+   ways below need about **4.2 GB free** on `$RM_DATA` while they stage (with a map, on top of its own room) and keep
+   about **1.4 GB** (`junction_old`, the replaced ones) until the next update. Both refuse, with nothing changed,
+   ratings older than the beta's or with other columns or indexes, and leave a load the beta already serves as it is.
+   After either: `mark_all_way_stops --again`, as in step 4. Never run `load_junction_raters` on the beta: it needs
+   more memory than the worker has.
+
+   *With a map:* `--junction-ratings` on `ship-held --map` (or on `import-result.sh --beta --swap`, or on both
+   `db --update-data` lines here). They switch in the map's own transaction, and `rollback-map` takes them back with
+   the map. If a release has since changed those tables, `rollback-map` stops before it moves anything;
+   `rollback-map --keep-ratings` puts back the map alone.
+
+   *Ratings alone,* for a beta already on the bundle's map (no sudo, nothing to restart). The map is checked by its
+   tables' **row counts only**, so use the served map's own bundle:
+
+   ```sh
+   . "$HOME/routemaker-beta-state/vars.sh"
+   cd "$RM_SRC"
+   scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env db --junction-ratings-only
+   scripts/beta/receive-data.sh --env-file .env trade-junction-ratings   # the old ones back; again for the new
+   ```
+
+   `rollback-map` leaves ratings loaded alone where they are: to go back to the old map with its old ratings, run
+   `trade-junction-ratings` too.
+
+   **The first ship of v0.48.0, in this order.** The agent installed before it runs that ship, and does not know
+   `--junction-ratings`:
+
+   1. The code and the map, without the ratings. Add `--accept` or `--allow-sha-mismatch` only if the dry run or
+      the run asks for it:
+
+      ```sh
+      . "$HOME/routemaker-beta-state/vars.sh"
+      "$RM_STATE/cd/bin/auto-release.sh" ship-held v0.48.0 --map "$RUN_URL" --dry-run
+      "$RM_STATE/cd/bin/auto-release.sh" ship-held v0.48.0 --map "$RUN_URL"
+      ```
+
+      If the map fails, this old agent always names `rollback-map`. Run it only if the output has the line
+      `receive-data: the swap is committed`; otherwise it would go one map too far back, and the way on is to run
+      the swap again.
+   2. Once `status` says v0.48.0 is deployed, the new agent (later releases do this by themselves):
+      `"$RM_SRC/scripts/beta/auto-release.sh" install`
+   3. The ratings, if wanted: *Ratings alone* above, with `--allow-sha-mismatch` before `db` if step 1 needed it, then
+      `mark_all_way_stops --again`.
 
    The pre-draw is not optional: until it finishes, every map view draws its tiles live (step 8,
    "Draw the stress tiles"). Run it before telling the testers the update is in.
@@ -1457,7 +1506,8 @@ usual way forward.
 **Upgrading the agent.** A release that changes the agent's files (`auto-release.sh`, `cd_logic.py`,
 `receive-data.sh`, `frontend-build.sh`, `alert.sh`) says so in its report, and once it is deployed
 the agent copies them from the deployed checkout into `$RM_STATE/cd/bin`, so the next pass runs
-them (`ship-held` and `rollback` do the same). The systemd units are written only by `install`: rerun
+them (`ship-held` and `rollback` do the same from v0.48.0's agent on; an older one needs `install`
+after it). The systemd units are written only by `install`: rerun
 `"$RM_SRC/scripts/beta/auto-release.sh" install` (it keeps the state) when a release's notes say
 the units changed, or if the report says the copy failed. A release shipped by hand is not deployed
 by the agent, so `mark-deployed` leaves the old copies in `$RM_STATE/cd/bin`: when such a release
@@ -1501,9 +1551,12 @@ a `previous` build trades `current` and `previous` (moved as the directory's own
 image already on the host), then, if the last update left `live_old` and unless `--graphs-only`,
 `live` and `live_old` trade names in one short transaction (every live table locked first) and the
 stress-tile cache is emptied. The routers' settings rows follow (`sync_upstreams`), the running
-routers restart one at a time, the pre-draw runs, and the smoke tests. Home's overrides and junction
-ratings stay the newer ones, as in "B by rename". Because it trades places, running it again puts
-the newer map back. A Photon index has no `previous`: it is not rolled back. A failure part-way
+routers restart one at a time, the pre-draw runs, and the smoke tests. Home's overrides and approved
+junction ratings stay the newer ones, as in "B by rename"; the rated junctions go back too if that
+update switched them (`--keep-ratings` leaves them). If a release has since changed those tables it
+stops before anything moves; if the tables' transaction fails (a long reader, such as the nightly
+backup), it puts the graphs back, and nothing has changed. Because it trades places, running it again puts
+the newer map back. A Photon index has no `previous`: it is not rolled back. Any other failure part-way
 marks the agent BROKEN with what moved.
 
 **`ship-held vX.Y.Z --map RUN_URL`** replaces the per-release hand-ship scripts for a release held
@@ -1513,13 +1566,14 @@ descends from the deployed release, CI green), pauses the agent, deploys the cod
 agent's deploy (with its automatic rollback), then runs `scripts/cloud/import-result.sh --beta
 RUN_URL` and `--swap RUN_URL` (which asks for sudo for the files and the table rename, restarts the
 routers one at a time, pre-draws and smoke-tests), and resumes the agent if it paused it.
+`--junction-ratings` also switches in the map's rated junctions ("New data only", step 3).
 `--allow-sha-mismatch` passes through when the run was built from another commit than the tag;
 `--no-map` ships the code alone. A held release that needs nginx, a new data path or an api image
 built here lists those steps and stops; run again with `--accept` once you have read them, and it
 ships the same way (a data path's sudo line, printed in the refusal, goes first; the nginx site's
 sudo line is printed at the end). A compose image line, an odd file name, a removed migration and a
 migration that reads the map tables (it must run after the new map is in) are still shipped by hand. It also waits out a running pre-draw and the nightly backup's slot. If the map fails after the code is live, the code stays, the agent stays
-paused, and the report says what to run next.
+paused, and the report says what to run next: `rollback-map` only if the swap was committed.
 Typed over SSH, `ship-held` (but `--map`), `rollback` and `rollback-map` run on by themselves; a
 dropped connection stops only the view of them (`auto-release.sh status` then). With `--map` it
 stays in the terminal for sudo, and a dropped connection mid-deploy rolls the code back.
