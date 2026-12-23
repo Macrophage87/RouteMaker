@@ -83,7 +83,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   (`tests/test_mass_tiles.py`). Credit: the line above, on the map, and "District of Columbia
   boundary: © OpenStreetMap contributors (ODbL)." under the Mass Ride legend.
 - Also: **Pennsylvania's and West Virginia's outlines** (OSM relations 162109 and 162068, ODbL),
-  simplified to about 0.01 degrees, read from Nominatim on 2026-12-23, in
+  simplified to about 0.01 degrees and drawn in by as much (so the C&O towpath, on Maryland's bank
+  of the Potomac, is in neither), read from Nominatim on 2026-12-23, in
   `src/core/geodata/states-without-closure-feeds.geojson`: a ride wholly inside them says its closures
   come only from agency pages (`core.workzones`).
 - Also: **the Washington Monument grounds and Constitution Gardens** (v0.12.4,
