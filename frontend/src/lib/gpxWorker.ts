@@ -3,8 +3,8 @@
  * hold the map. The file comes from the rider's own disk and goes nowhere:
  * this worker makes no request.
  */
-import { readGpx } from "./gpxImport.ts";
+import { importJob, type ImportJob } from "./gpxImport.ts";
 
-self.onmessage = async (event: MessageEvent<Blob>) => {
-  self.postMessage(await readGpx(event.data));
+self.onmessage = async (event: MessageEvent<ImportJob>) => {
+  self.postMessage(await importJob(event.data));
 };

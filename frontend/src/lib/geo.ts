@@ -44,14 +44,18 @@ export const SOUTHWEST_FLORIDA_BBOX: Box = [-82.75, 25.65, -80.7, 27.45];
 /**
  * The map's areas (core.api.coverage_geometry, routemaker.coverage): the home box and every separate area the
  * site may serve (settings.KNOWN_COVERAGE_AREAS) until GET /api/coverage answers, then one ring per area it
- * serves (with last visit's rings before them meanwhile, lib/openingView.ts). Starting with them keeps a link into Southwest Florida that is read before the answer (the page's own
- * #p=, a shared /s/ link) from losing its points; a site that does not serve the area refuses the route itself.
- * Virginia's joined boxes are not among them until their map is built. A later area (Southwest Florida, the
+ * serves (with last visit's rings before them meanwhile, lib/openingView.ts). They are only a start: nothing a link
+ * names is dropped for being outside them (lib/planHash.ts); the site refuses a point it does not serve itself.
+ * A later area (Southwest Florida, the
  * owner, 2026-11-23) is its own island of roads, so a point is covered in any of them and the land between them
  * is not. An area of several boxes (the home area with Virginia joined, the owner, 2026-12-08) is one ring
  * around them, not a rectangle.
  */
 let areas: readonly (readonly LonLat[])[] = [COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX].map(boxRing);
+/** Whether GET /api/coverage has said which areas the site serves. */
+let served = false;
+/** The opened link's points: the map pans to them until the areas are known. */
+let linked: readonly LonLat[] = [];
 
 function boxRing([west, south, east, north]: Box): LonLat[] {
   return [[west, south], [east, south], [east, north], [west, north], [west, south]];
@@ -70,7 +74,7 @@ export function coverageAreas(): readonly Box[] {
 
 /** Take the areas as boxes; an empty list keeps the ones held. */
 export function setCoverageAreas(next: readonly Box[]): void {
-  if (next.length > 0) areas = next.map(boxRing);
+  setCoverageRings(next.map(boxRing));
 }
 
 /**
@@ -82,8 +86,19 @@ export function addKeptRings(kept: readonly (readonly number[])[][]): void {
 }
 
 /** Take the areas' rings GET /api/coverage served; an empty list keeps the ones held. */
-export function setCoverageRings(next: readonly (readonly number[])[][]): void {
-  if (next.length > 0) areas = next.map((ring) => ring.map((p) => [p[0], p[1]] as LonLat));
+export function setCoverageRings(next: readonly (readonly (readonly number[])[])[]): void {
+  if (next.length === 0) return;
+  areas = next.map((ring) => ring.map((p) => [p[0], p[1]] as LonLat));
+  served = true;
+}
+
+/** The areas GET /api/coverage served; null until it has answered. */
+export function servedRings(): readonly (readonly LonLat[])[] | null {
+  return served ? areas : null;
+}
+
+export function holdLinked(points: readonly LonLat[]): void {
+  linked = points;
 }
 
 /** Whether the point is inside the ring or on its edge (the API's boxes take their edges too). */
@@ -110,10 +125,20 @@ export function areaOf(point: LonLat): Box | null {
 /** How far past the areas' rectangle the map may be panned, degrees. */
 export const MAX_BOUNDS_PAD = 0.4;
 
-/** The one rectangle around every area: how far the map may be panned. */
+/** The one rectangle around every area (and an opened link's points, until the areas are known): how far the map may be panned. */
 export function coverageEnvelope(): Box {
   const all = areas.flat();
-  return ringBox(all);
+  return ringBox(served ? all : [...all, ...linked]);
+}
+
+/** A place on the earth the map can show. */
+export function isPlace([lon, lat]: LonLat): boolean {
+  return Math.abs(lon) <= 180 && Math.abs(lat) <= 85;
+}
+
+/** Outside every area the site says it serves; false until it has said. */
+export function knownOutside(point: LonLat): boolean {
+  return served && !insideCoverage(point);
 }
 
 export function insideCoverage(point: LonLat): boolean {

@@ -44,7 +44,7 @@ import {
   type RailStatus,
 } from "./lib/railClosures.ts";
 import { onSharedTick } from "./lib/sharedTick.ts";
-import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, insideCoverage, setCoverageRings, type LonLat } from "./lib/geo.ts";
+import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, holdLinked, insideCoverage, knownOutside, setCoverageRings, type LonLat } from "./lib/geo.ts";
 import { formatDistance, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
@@ -52,7 +52,7 @@ import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "
 import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
-import { keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
+import { DC_CENTRE, keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
 import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
@@ -164,7 +164,7 @@ import { movePoint, planEdits, travelSaid, type Snapshot as PlanSnapshot } from 
 import { mapWhen } from "./lib/rideTime.ts";
 import { registerStressProtocol } from "./lib/stressProtocol.ts";
 import { corridorStress } from "./lib/corridorStore.ts";
-import { refreshStressTiles } from "./lib/mapStyle.ts";
+import { OPENING_ZOOM, refreshStressTiles } from "./lib/mapStyle.ts";
 import * as maplibregl from "maplibre-gl";
 import {
   FINDING_LOCATION,
@@ -512,6 +512,7 @@ const OPEN_AT = atFromHash(window.location.hash);
 // Without a spot in the link, the map opens near the rider's last location (lib/openingView.ts), with last visit's
 // areas, so it neither opens on DC nor holds the spot outside its pan limits.
 restoreAreas();
+holdLinked(OPEN_AT ? [OPEN_AT, ...initialPlan.points] : initialPlan.points);
 const OPEN_NEAR = OPEN_AT ? null : readLastSpot();
 // A shared route's link (v0.7.0, "share the identical route"; lib/sharedRoutes.ts): the exact line it names is
 // read before the link's first plan is answered, so the line opens unchanged rather than planned again.
@@ -1888,6 +1889,7 @@ export function App() {
       groupSecretOwn.current = linked === null;
       setGroupSecret(linked ?? newRideSecret());
       ownSecrets.current!.forget();
+      if (!own) forgetOpenRoute();
       editedFrom.current = null;
       setConfirmedKm(null);
       // Another plan: undo does not reach back into the one before it.
@@ -1903,6 +1905,8 @@ export function App() {
       setPoints(VIA_MARKS.detailsAt(VIA_MARKS.iconAt(VIA_MARKS.nameAt(VIA_MARKS.markDrawn(VIA_MARKS.markAt(plan.points, plan.vias), plan.drawn), plan.names), plan.icons), plan.details));
       // And its start or end asked for exactly where it is (`ex`, 2026-12-14), on the same pairs, before they are drawn.
       VIA_MARKS.markExact(plan.points, plan.exact);
+      // Its points stay where they are, at a station too.
+      plan.points.forEach((point) => wayInKept.current.add(lonLatKey(point)));
       // And its notes (2026-11-10); an older link has none.
       setNotes(plan.notes);
       // The link's ride type comes with its own secret, or none: not a change of type that makes one.
@@ -2736,7 +2740,7 @@ export function App() {
   // A point at a station's way in moves to the one quickest to ride to (lib/stationWayIn.ts; Stephen 2026-10-20 at
   // Shady Grove: "Somehow it missed one of the metro entrances"): asked once for each point and where its leg comes
   // from, with a bike only, never during a ride. The moves of one change are one edit and one sentence, so Undo puts
-  // them back. Kept as they are: the plan's points when the page opened (a link, a saved plan), an elevator the
+  // them back. Kept as they are: the points of a plan opened (a link, a saved plan, a file), an elevator the
   // rider tapped, and a way in a move left (so an Undo of it stands).
   const wayInAsked = useRef(new Set<string>());
   const wayInKept = useRef(new Set<string>(initialPlan.points.map(lonLatKey)));
@@ -2750,7 +2754,7 @@ export function App() {
     });
     if (asking.length === 0) return;
     const asked = points;
-    void Promise.all(asking.map((check) => requestNearest(check.from, wayInPlaces(check), preset, dials))).then((results) => {
+    void Promise.all(asking.map((check) => requestNearest(check.from, wayInPlaces(check), preset, planDials))).then((results) => {
       // Only onto the plan as it was asked about: a later edit has its own question.
       const current = pointsRef.current;
       if (ridingNow.current || rideRef.current.preset !== preset || current.length !== asked.length || current.some((p, i) => p !== asked[i])) {
@@ -2948,7 +2952,8 @@ export function App() {
         stations: RAIL_STATIONS,
         closedReason: (station) => closedReason(station, { metro: true, marc: false }, railClosures),
         onFoot: () => endsOnFoot(ride.preset),
-        request: (from, places) => requestNearest(from, places, ride.preset, ride.dials),
+        // With what the plan adds to its request (planDials): the rider's speed and closure choices.
+        request: (from, places) => requestNearest(from, places, ride.preset, planDialsNow.current),
         route: nearestRoute.current,
       });
       if (outcome.fix) {
@@ -3855,7 +3860,7 @@ export function App() {
     orderingRef.current = true;
     setOrdering(true);
     announce(FINDING_ORDER_SAID);
-    const result = await requestStopOrder(stops.points, ride.preset, ride.dials);
+    const result = await requestStopOrder(stops.points, ride.preset, planDialsNow.current);
     orderingRef.current = false;
     setOrdering(false);
     const now = rideRef.current;
@@ -3904,6 +3909,7 @@ export function App() {
     const opened = plan.points.slice(0, MAX_POINTS);
     const kinds = importedKinds(plan.pointNames, opened.length);
     VIA_MARKS.nameAt(VIA_MARKS.markAt(opened, kinds.vias), kinds.names);
+    opened.forEach((point) => wayInKept.current.add(lonLatKey(point)));
     // A file is a new plan: the notes of the one before do not come with it (Undo brings them back, notesCleared).
     notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list };
     setNotes([]);
@@ -4609,6 +4615,7 @@ export function App() {
     // The kept plan carries its own Mass Ride ride size (keptPlanKey): the route was chosen for it.
     const hash = kept.plan;
     if (window.location.hash !== hash) {
+      forgetOpenRoute();
       ownHashOpen.current = true;
       window.location.hash = hash;
     }
@@ -4680,13 +4687,19 @@ export function App() {
   const [savedNote, setSavedNote] = useState<{ key: string; savedM: number; todayM: number } | { key: string; closed: true } | null>(null);
   const [myRoutesVersion, setMyRoutesVersion] = useState(0);
   // The saved route on screen (opened from My routes, or saved last): in Plan, saved again under its own name it
-  // is a new version of that route (lib/savedRoutes.ts versionOf). A new file, a shared route or Clear forget it.
+  // is a new version of that route (lib/savedRoutes.ts versionOf). A new file, a link, a kept or shared route or Clear forget it.
   const openSavedRoute = useRef<OpenSaved | null>(null);
   // A fixed saved route's line (the owner, 2026-11-10), while it is the route shown: a ride on it is never re-routed
   // (lib/rideTrip.ts fixedRide), off it the way back. Matched by the line's own array, which no re-plan reuses.
   const fixedLine = useRef<RouteResponse["geometry"]["coordinates"] | null>(null);
   // The assistant's draft on screen, if one was opened (lib/drafts.ts).
   const draftOpen = useRef<OpenDraft | null>(null);
+  /** Another plan opened in its place: the next save is a new saved route. */
+  const forgetOpenRoute = () => {
+    openSavedRoute.current = null;
+    draftOpen.current = null;
+    fixedLine.current = null;
+  };
   // A full account's question (FullAccountDialog): the save waiting on it, sent again with make_room on Delete.
   const [roomAsk, setRoomAsk] = useState<{ propose: RoomProposal; body: SaveBody; name: string } | null>(null);
   // After a save (here, or after a full account's Delete): the route on screen is that saved route in Plan, and saved
@@ -4758,10 +4771,10 @@ export function App() {
     const pressed = why !== "open";
     if (pressed && closureChecking.current) return;
     if (pressed) closureChecking.current = true;
-    // At the plan's ride time (its When), with the closures it routes through anyway (v0.7.0).
+    // At the plan's ride time (its When or Leave at; Start ride is now), with the closures it routes through anyway (v0.7.0).
     // Go, and Start ride from either view, check only the closures known to be on (v0.9.1, lib/dials.ts closuresNow).
     const nowOnly = !!planDials.closuresNow || why === "ride";
-    const found = await checkClosures(origin, line, fetch, { when: planDials.when, bypass: planDials.closureBypass, nowOnly }).finally(() => {
+    const found = await checkClosures(origin, line, fetch, { when: planDials.when, startAt: why === "ride" ? undefined : planDials.startAt, bypass: planDials.closureBypass, nowOnly }).finally(() => {
       if (pressed) closureChecking.current = false;
     });
     if (!found || found.closures.length === 0) {
@@ -4802,6 +4815,7 @@ export function App() {
       retry();
       return;
     }
+    const asked = pointsRef.current;
     const stretches = closedStretches(pending.line, pending.closures, pending.index);
     announce(t("Finding a way round the closures."));
     const detours = await Promise.all(
@@ -4818,6 +4832,10 @@ export function App() {
         return result.ok ? result.route.geometry.coordinates.map(([lon, lat]) => [lon, lat] as LonLat) : null;
       }),
     );
+    // Onto the plan it was asked for alone: not one changed or opened meanwhile (a fitting round's points are the
+    // file's own). The file is checked again on its next download or ride.
+    const now = pointsRef.current;
+    if (rideRef.current.imported !== file || (now !== asked && now !== importBase.current?.points)) return;
     const failed = detours.filter((d) => d === null).length;
     announce(reroutedSaid(stretches.length, failed));
     if (failed === stretches.length) return;
@@ -4840,6 +4858,8 @@ export function App() {
     const { matched: _snapped, ...unsnapped } = file;
     const next: ImportedPlan = { ...unsnapped, verbatim: { text: null, track }, reference: track.map(([lon, lat]) => [lon, lat] as LonLat) };
     commit(kept, { ...rideRef.current, imported: next });
+    // Planned at once, as an opened file is: one press, no Update route after it.
+    setRouteAsk((n) => n + 1);
     pending.afterGpx?.(track);
   };
   // Check a route's Use this way (CheckRoute.tsx, the owner's pick 2026-11-13): the calmer way goes into the file's
@@ -5444,20 +5464,6 @@ export function App() {
       live = false;
     };
   }, []);
-  // A saved route or assistant's draft shown as saved, on a day with possible ice or snow it was not planned for (the
-  // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): the ice card shows it
-  // not adjusted, Off pressed (IceCard onAdjust), and its Full or Reduced plans it again with its own via points at that
-  // mode's level (the owner, 2026-12-11: "Adjust for ice should do the full reduced off"). A fixed route and an opened
-  // file are asked too ("Offer it even if gpx locked"): a file followed, by the rules or exactly, whenever a level is
-  // held, its line never priced for ice. Not a shared ride, whose line is the leader's, nor Plan's Use kept route, nor a
-  // ride. Asked by the level held, not the mode: Off chosen earlier this visit still offers Full and Reduced.
-  const savedStand = savedShown.current;
-  const heldLevel = iceLevelFor(winterHeld, "full", points[0], Date.now());
-  const savedIceAsk =
-    !riding &&
-    sharedOpen?.ride !== true &&
-    ((savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && savedNeedsIce(savedStand.answer.ice, heldLevel)) ||
-      (imported !== null && fileNeedsIce(fileShown(), heldLevel)));
   // Its Full or Reduced (IceCard: onMode, then onAdjust; Off, already shown, does nothing): the mode's level is noted as
   // asked, so the routing effect plans nothing again when planDials catches up.
   const loadedIceMode = (to: IceMode) => {
@@ -6224,6 +6230,21 @@ export function App() {
     if (noWeather) setWinterHeld(null);
     else if (wxLib && leadSheet) setWinterHeld((held) => wxLib.holdWinter(held, winterNow, winterArea, Date.now(), winterRide));
   }, [wxLib, leadSheet, winterNow, winterArea, winterRide, noWeather]);
+  // A saved route or assistant's draft shown as saved, on a day with possible ice or snow it was not planned for (the
+  // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): the ice card shows it
+  // not adjusted, Off pressed (IceCard onAdjust), and its Full or Reduced plans it again with its own via points at that
+  // mode's level (the owner, 2026-12-11: "Adjust for ice should do the full reduced off"). A fixed route and an opened
+  // file are asked too ("Offer it even if gpx locked"): a file followed, by the rules or exactly, whenever a level is
+  // held, its line never priced for ice. Not a shared ride, whose line is the leader's, nor Plan's Use kept route, nor a
+  // ride. Asked by the level held, not the mode: Off chosen earlier this visit still offers Full and Reduced.
+  // Worked out here, after `shown` and `stale`, which fileShown reads.
+  const savedStand = savedShown.current;
+  const heldLevel = iceLevelFor(winterHeld, "full", points[0], Date.now());
+  const savedIceAsk =
+    !riding &&
+    sharedOpen?.ride !== true &&
+    ((savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && savedNeedsIce(savedStand.answer.ice, heldLevel)) ||
+      (imported !== null && fileNeedsIce(fileShown(), heldLevel)));
   const iceCardShown = winterHeld !== null && winterHeld.area === winterArea;
   // Why the card shows (the owner, 2026-12-07: "Add more description as to why that rating"): the weather's readings,
   // then riders' reports on this route.
@@ -7980,6 +8001,8 @@ export function App() {
                 [w - MAX_BOUNDS_PAD, s - MAX_BOUNDS_PAD],
                 [e + MAX_BOUNDS_PAD, n + MAX_BOUNDS_PAD],
               ]);
+              // A spot link's place, now known to be off this map: the map opens as usual.
+              if (OPEN_AT && knownOutside(OPEN_AT)) map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
               if (addCoverageMask(map, coverage)) setCoverageShown(true);
             }
           });

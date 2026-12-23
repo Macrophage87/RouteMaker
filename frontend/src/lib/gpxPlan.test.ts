@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fidelity } from "./trackMatch.ts";
-import { COVERAGE_BBOX, haversineM, insideCoverage, type LonLat } from "./geo.ts";
+import { COVERAGE_BBOX, haversineM, insideCoverage, setCoverageAreas, type LonLat } from "./geo.ts";
 import { GPX_NS_11, PLAN_TYPE_PREFIX, parseGpx, writeGpx, type GpxFile } from "./gpx.ts";
 import {
   IMPORT_MAX_POINTS,
@@ -27,6 +27,9 @@ import {
   startFit,
   type ImportNote,
 } from "./gpxPlan.ts";
+
+// The areas the site says it serves (GET /api/coverage).
+setCoverageAreas([COVERAGE_BBOX]);
 
 const M_LAT = 1 / 111_195;
 const M_LON = 1 / (111_195 * Math.cos((38.9 * Math.PI) / 180));
@@ -267,11 +270,11 @@ test("a far group of several close segments counts as one part left out, and a l
   assert.deepEqual(note(plan.notes, "far-parts"), { kind: "far-parts", count: 1 });
 });
 
-test("a file entirely outside the area is refused as such", () => {
+test("a file entirely outside the area is refused as such, with no limits of one area named", () => {
   const far = line([-80, 40], [-80.1, 40.1], 10);
   assert.throws(
     () => planFromGpx(file({ tracks: [{ segments: [far] }], waypoints: [{ lon: -80, lat: 40 }] })),
-    (e: unknown) => e instanceof ImportError && e.code === "outside",
+    (e: unknown) => e instanceof ImportError && e.code === "outside" && e.message === "Nothing in this file is inside the area this map covers.",
   );
 });
 

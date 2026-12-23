@@ -1881,6 +1881,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Start: {note}": "Başlangıç: {note}",
   "Stop {number}: {note}": "Durak {number}: {note}",
   "End: {note}": "Bitiş: {note}",
+  "Via point: {note}": "Ara nokta: {note}",
   "Mass Ride stays in DC": "Mass Ride DC içinde kalır",
   "Mass Ride is calibrated to road data only available inside DC, so its start, stops and end must be in the District. To ride outside DC, switch to Group Ride with trails off.": "Mass Ride yalnızca DC içinde bulunan yol verilerine göre ayarlandığından başlangıç, duraklar ve varış Bölge içinde olmalıdır. DC dışında sürmek için patikasız Grup Sürüşü'a geçin.",
   "Switch to Group Ride, trails off": "Patikasız Grup Sürüşü'a geç",
