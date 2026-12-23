@@ -61,3 +61,10 @@ test("a spot link opens its spot before the areas are known, and the usual map o
   await off.wait(600);
   assert.equal(off.map.center.lng, -77.03);
 });
+
+test("a Reach link opens the sheet with its heading in focus, and the rings' choices once their code is in", async () => {
+  const page = await openApp({ hash: "#p=-77.03000,38.90000&preset=default&v=2&reach=from", answer: site(DC) });
+  assert.equal(document.activeElement?.id, "sheet-reach-title");
+  await page.until(() => page.all("radio", "From the point")[0]);
+  assert.equal(document.activeElement?.id, "sheet-reach-title", "the focus stays");
+});

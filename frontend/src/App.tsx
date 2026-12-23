@@ -14,7 +14,8 @@ const RoadInfoDialog = later(() => import("./RoadInfoDialog.tsx").then((m) => m.
 import { GoSpotDialog, type SpotRequest } from "./GoSpotDialog.tsx";
 import { routeSpotAt, routeSpotToleranceM } from "./lib/routeSpot.ts";
 import { MapTools } from "./MapTools.tsx";
-import { ReachSheet } from "./ReachSheet.tsx";
+// The rings, on first use (the first-load budget); the sheet itself, below, opens at once.
+const ReachSheet = later(() => import("./ReachSheet.tsx").then((m) => m.ReachSheet));
 import { REACH_DEFAULT, reachFromHash, type ReachView } from "./lib/reach.ts";
 import { t } from "./lib/i18n.ts";
 import { APP_VERSION, versionShort } from "./lib/appVersion.ts";
@@ -205,7 +206,7 @@ import {
   withWork,
   type FavoritePlace,
 } from "./lib/favoritePlaces.ts";
-import { BottomBar } from "./Sidebar.tsx";
+import { BottomBar, SheetFrame } from "./Sidebar.tsx";
 import {
   copyText,
   COPY_LINK_DONE,
@@ -8818,22 +8819,24 @@ export function App() {
                 signInAvailable: me.sign_in,
               }}
             />
-            <ReachSheet
-              open={view === "reach" && !goMode && !riding}
-              onBack={sheetNav.back}
-              backLabel={sheetNav.backLabel("reach")}
-              getMap={getMap}
-              mapReady={mapReady}
-              points={points}
-              loop={loopVias}
-              preset={preset}
-              dials={dials}
-              runPaceKmh={paceKmh(runPace)}
-              view={reachView}
-              onView={setReachView}
-              home={myGo.home?.point ?? null}
-              onRideSettings={(opener) => openView("ride", opener, true)}
-            />
+            <SheetFrame id="sheet-reach" title={SHEET_TITLES.reach} open={view === "reach" && !goMode && !riding} onBack={sheetNav.back} backLabel={sheetNav.backLabel("reach")}>
+              <Once when={view === "reach"}>
+                <ReachSheet
+                  open={view === "reach" && !goMode && !riding}
+                  getMap={getMap}
+                  mapReady={mapReady}
+                  points={points}
+                  loop={loopVias}
+                  preset={preset}
+                  dials={dials}
+                  runPaceKmh={paceKmh(runPace)}
+                  view={reachView}
+                  onView={setReachView}
+                  home={myGo.home?.point ?? null}
+                  onRideSettings={(opener) => openView("ride", opener, true)}
+                />
+              </Once>
+            </SheetFrame>
             <NearestSheet nav={sheetNav}>
               <NearestFinder {...nearestProps} folded={false} />
             </NearestSheet>
