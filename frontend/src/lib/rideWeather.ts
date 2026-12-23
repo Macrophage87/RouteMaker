@@ -86,7 +86,10 @@ export interface Issue {
   alert?: WeatherAlert;
   /** How likely this issue makes ice or snow under the wheels (`winterLevel`); absent on every other issue. */
   winter?: WinterLevel;
-  /** On "Ice possible": the moisture that makes it (`recentMoisture`) and the air then, for the ice card's reasons. */
+  /**
+   * On "Ice possible": the moisture that makes it (`recentMoisture`) and the air then, for the ice card's reasons.
+   * Absent after snow: the card says the line itself.
+   */
   iceCause?: { cause: "rain" | "melt" | "frost"; temp: number };
 }
 
@@ -198,6 +201,7 @@ export const TRAILS_SOFT = 0.1;
 export const THUNDER_PCT = 15;
 const THUNDER_CODES = new Set([95, 96, 99]);
 const FREEZING_CODES = new Set([56, 57, 66, 67]);
+const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86]);
 /** Wind, mph: NWS Wind Advisory 31 sustained or 46 gusts (LITERATURE); strong 20 / 35 and gusty 25 OUR DEFAULT. */
 export const WIND_ADVISORY = 31;
 export const GUST_ADVISORY = 46;
@@ -286,19 +290,33 @@ function hourAt(cell: HourCell, ms: number): number {
 
 const val = (xs: (number | null)[], i: number): number | null => (i >= 0 && i < xs.length && typeof xs[i] === "number" ? (xs[i] as number) : null);
 
+/** New snow in an hour that holds 0.01 in of water, at Open-Meteo's 7 to 1. */
+const SNOWFALL_WET_IN = 0.07;
+
+/** Whether the forecast has snow falling in the moment's hour. */
+const snowing = ({ cell, p }: Pick<Moment, "cell" | "p">): boolean => SNOW_CODES.has(val(cell.code, p) ?? -1) || (val(cell.snowfall_in ?? [], p) ?? 0) >= SNOWFALL_WET_IN;
+
+/** The chance of snow in the moment's hour, where what may fall is snow: snow forecast, or none and the air at or below freezing. */
+function snowChance(m: Moment): number | null {
+  const chance = val(m.cell.rain_pct, m.p) ?? 0;
+  const frozen = (val(m.cell.temp_f, m.i) ?? Infinity) <= 32 && (val(m.cell.rain_in, m.p) ?? 0) < 0.01 && !FREEZING_CODES.has(val(m.cell.code, m.p) ?? -1);
+  return snowing(m) ? Math.max(1, chance) : frozen && chance >= RAIN_CHANCE ? chance : null;
+}
+
 /**
- * Rain in the 24 hours up to the end of the moment's own hour, melt in the 24 before its nearest hour, or frost in the
- * 12 before it: what turns a freeze into ice. 24 hours (12 until the review of 2026-12-09), so an afternoon's melt still
- * counts at the next morning's refreeze; frost stays at 12, as it does not outlast its morning. The hours, 0.01 in (the
- * NWS's measurable rain) and the 2 °F frost spread are OUR DEFAULT, unmeasured.
+ * Rain or snow in the 24 hours up to the end of the moment's own hour, melt in the 24 before its nearest hour, or
+ * frost in the 12 before it: what turns a freeze into ice. 24 hours (12 until the review of 2026-12-09), so an
+ * afternoon's melt still counts at the next morning's refreeze; frost stays at 12, as it does not outlast its morning.
+ * The hours, 0.01 in (the NWS's measurable rain) and the 2 °F frost spread are OUR DEFAULT, unmeasured.
  */
-function recentMoisture({ cell, i, p }: Moment): "rain" | "melt" | "frost" | null {
+function recentMoisture({ cell, i, p }: Moment): "rain" | "snow" | "melt" | "frost" | null {
   for (let k = Math.max(0, i - 24); k <= Math.max(i, p); k++) {
     const rain = val(cell.rain_in, k) ?? 0;
     const snow = val(cell.snow_in, k) ?? 0;
     const temp = val(cell.temp_f, k);
     const dew = val(cell.dew_f, k);
     if (rain >= 0.01) return "rain";
+    if ((val(cell.snowfall_in ?? [], k) ?? 0) >= SNOWFALL_WET_IN || (k === p && snowing({ cell, p }))) return "snow";
     if (k > i) break;
     if (snow > 0 && temp !== null && temp > 32) return "melt";
     if (k >= i - 12 && temp !== null && dew !== null && temp <= 32 && temp - dew <= 2) return "frost";
@@ -437,7 +455,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
       return temp !== null && temp <= ICE_AIR_F && recentMoisture(m) ? temp : null;
     });
     const cause = ice ? recentMoisture(ice[0]) : null;
-    if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first."), winter: ice[1] <= 32 ? "likely" : "possible", ...(cause ? { iceCause: { cause, temp: ice[1] } } : {}) });
+    if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: cause === "snow" ? t("Ice possible {when}: {temp} after snow", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }) : t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first."), winter: ice[1] <= 32 ? "likely" : "possible", ...(cause && cause !== "snow" ? { iceCause: { cause, temp: ice[1] } } : {}) });
   }
 
   // Heat: the NWS's WBGT where the rider is.
@@ -503,7 +521,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
     const wet = firstWhere((m) => {
       const r = val(m.cell.rain_in, m.p) ?? 0;
       const p = val(m.cell.rain_pct, m.p) ?? 0;
-      return r >= RAIN_WET || p >= RAIN_CHANCE ? Math.max(1, p) : null;
+      return r >= RAIN_WET || (p >= RAIN_CHANCE && snowChance(m) === null) ? Math.max(1, p) : null;
     });
     if (wet) out.push({ kind: "rain", rank: 13, at: wet[0].atMs, text: t("Rain possible {when} ({pct}%): wet roads", { when: when(wet[0], startMs, riding), pct: Math.round(wet[1]) }) });
   }
@@ -532,7 +550,13 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   const head = headwindStretch(ms);
   if (head) out.push({ kind: "wind", rank: 13, at: head.at, text: t("Headwind {speed}, {range}", { speed: mphText(head.mph), range: formatMileRange(head.fromM, head.toM) }) });
 
-  // Snow on the ground and fog.
+  // Snow falling, or a chance of it; snow on the ground; fog.
+  const falls = firstWhere((m) => snowing(m));
+  if (falls) out.push({ kind: "snow", rank: 8, at: falls[0].atMs, text: t("Snow {when}, {where}", { when: when(falls[0], startMs, riding), where: where(falls[0], first, riding) }) });
+  else {
+    const chance = firstWhere(snowChance);
+    if (chance) out.push({ kind: "snow", rank: 13, at: chance[0].atMs, text: t("Snow possible {when} ({pct}%)", { when: when(chance[0], startMs, riding), pct: Math.round(chance[1]) }) });
+  }
   const snow = firstWhere((m) => {
     const s = val(m.cell.snow_in, m.i) ?? 0;
     return s >= SNOW_DEPTH ? s : null;
@@ -652,6 +676,8 @@ function strip(lead: Issue | undefined, ms: Moment[], paceMph: number): RideWeat
 function clearOver(kind: IssueKind, rank: number, ms: Moment[], startMs: number, paceMph: number, riding: boolean): boolean {
   // Freezing air with no moisture on record has no ice line, but is not "above 34°F".
   if (kind === "ice" && ms.some((m) => (val(m.cell.temp_f, m.i) ?? 0) <= ICE_AIR_F)) return false;
+  // Rain that has turned to snow is not "dry".
+  if ((kind === "rain" || kind === "coldwet") && ms.some((m) => snowChance(m) !== null)) return false;
   const kinds: IssueKind[] = kind === "rain" || kind === "coldwet" ? ["rain", "coldwet"] : kind === "cold" ? ["cold", "frostbite"] : [kind];
   return !findIssues(ms, startMs, paceMph, riding).some((f) => kinds.includes(f.kind) && ((kind !== "cold" && kind !== "wind") || f.rank <= rank));
 }
@@ -724,9 +750,11 @@ function summarize(ms: Moment[], startMs: number, paceMph: number): SummaryRow[]
   }
   const pct = Math.max(0, ...nums((m) => val(m.cell.rain_pct, m.p)));
   const rate = Math.max(0, ...nums((m) => val(m.cell.rain_in, m.p)));
-  if (nums((m) => val(m.cell.rain_pct, m.p)).length > 0 || nums((m) => val(m.cell.rain_in, m.p)).length > 0) rows.push({
+  const snow = rate < 0.01 && ms.some((m) => snowChance(m) !== null);
+  // Snow forecast with no chance given has no figure to show, and is never "Dry".
+  if ((!snow || pct >= 10) && (nums((m) => val(m.cell.rain_pct, m.p)).length > 0 || nums((m) => val(m.cell.rain_in, m.p)).length > 0)) rows.push({
     kind: "rain",
-    label: t("Rain"),
+    label: snow ? t("Snow") : t("Rain"),
     value: rate >= 0.01 ? t("{pct}% chance, up to {amount} an hour", { pct: Math.round(pct), amount: rainAmount(rate) }) : pct >= 10 ? t("{pct}% chance", { pct: Math.round(pct) }) : t("Dry"),
   });
   const past = pastRain(ms, startMs);

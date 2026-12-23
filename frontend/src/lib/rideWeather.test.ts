@@ -351,3 +351,29 @@ test("snow still to fall is not said to have fallen", () => {
   snowy.snowfall_in = snowy.time.map((_, k) => (k - 24 === 1 ? 1 : 0));
   assert.deepEqual(rideWeather(report(snowy), POINTS, START + 40 * 60_000, PACE).winterWhy, []);
 });
+
+test("snow is called snow, never rain", () => {
+  const snowing = (h: number) => ({ temp_f: 25, dew_f: 15, code: h >= -3 ? 73 : 3, rain_pct: h >= -3 ? 90 : 0 });
+  const c = cell(snowing);
+  c.snowfall_in = c.time.map((_, k) => (k - 24 >= -3 ? 0.3 : 0));
+  const sheet = rideWeather(report(c), POINTS, START, PACE);
+  assert.ok(sheet.issues.some((i) => i.text === "Snow from the start, at the start"));
+  for (const text of [...sheet.issues.map((i) => i.text), ...sheet.winterWhy]) assert.doesNotMatch(text, /rain|water/i);
+  assert.deepEqual(sheet.summary.find((r) => r.kind === "rain"), { kind: "rain", label: "Snow", value: "90% chance" });
+  // Ice still leads and still sets the plan's winter level, by its real cause.
+  assert.match(sheet.issues[0].text, /^Ice possible from the start: 25°F after snow$/);
+  assert.equal(winterLevel(sheet), "likely");
+  // Snow with no chance given: no row, never "Dry".
+  assert.equal(rideWeather(report(cell(() => ({ temp_f: 25, code: 73 }))), POINTS, START, PACE).summary.some((r) => r.kind === "rain"), false);
+  // Only a chance, in freezing air.
+  const chance = rideWeather(report(cell(() => ({ temp_f: 25, dew_f: 5, rain_pct: 40 }))), POINTS, START, PACE);
+  assert.ok(chance.issues.some((i) => i.text === "Snow possible from the start (40%)"));
+  assert.ok(!chance.issues.some((i) => i.kind === "rain"));
+  // Just above freezing with no snow forecast, a chance is of rain.
+  assert.ok(rideWeather(report(cell(() => ({ temp_f: 35, dew_f: 5, rain_pct: 40 }))), POINTS, START, PACE).issues.some((i) => i.kind === "rain"));
+});
+
+test("an hour when the rain has turned to snow is not called dry", () => {
+  const c = cell((h) => (h < 3 ? { temp_f: 40, rain_in: 0.05, rain_pct: 90 } : { temp_f: 36, code: 73, rain_pct: 90 }));
+  assert.equal(rideWeather(report(c), POINTS, START, PACE).window, null);
+});

@@ -9948,6 +9948,7 @@ class Server:
                         "starts": eastern(now + timedelta(seconds=rain.get("starts_in_s") or 0)),
                         "inches_in_15_min": rain.get("inches"),
                         "heavy": bool(rain.get("heavy")),
+                        "snow": bool(rain.get("snow")),
                     }
                 keys = ("event", "severity", "onset", "ends", "area", "instruction", "url")
                 out["weather"] = {
