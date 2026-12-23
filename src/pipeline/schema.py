@@ -885,6 +885,14 @@ CREATE TABLE {schema}.segment (
     -- DDOT's bus lanes. No migration: the table is created whole on every rebuild, and every
     -- reader checks for the column.
     ddot_bus_lane   jsonb,
+    -- An estimate of the traffic on a road no agency counted (`pipeline.traffic_estimates`):
+    -- `aadt`, `low` and `high` (the usual range, a Census estimate's only), `source` (hpms or
+    -- census), `year`, `average` (the number looks shared by many roads) and `maryland` (made
+    -- from Maryland's counts, left out of the download). The road panel and the raters read it;
+    -- information only, never a level or a price, and never in `volume_aadt`. Null on a counted
+    -- road, a path, a service road and a ramp. No migration: the table is created whole on
+    -- every rebuild, and every reader checks for the column.
+    volume_estimate jsonb,
     -- A trail's blaze color (TRAIL_BLAZE_COLUMN; BLAZE_COLORS), for its label and directions.
     -- Null elsewhere. No migration: the table is created whole on every rebuild, and the tiles
     -- carry it only where the live table has it.

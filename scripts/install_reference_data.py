@@ -86,6 +86,13 @@ the raters' Bus lane facts and nothing else (`pipeline.bus_lanes`):
 
     --ddot-bus-lanes ddot-bus-lanes.geojson   DDOT / DC GIS, Bus Lanes layer
 
+FHWA's HPMS traffic figures go to `hpms-traffic.jsonl.gz`, optional, read for the traffic
+estimate on roads no agency counted and nothing else (`pipeline.traffic_estimates`):
+
+    --hpms hpms-pa.jsonl.gz --hpms hpms-wv.jsonl.gz    one per state, all in one run
+
+each as `scripts/fetch_hpms.py` stored it.
+
 The Scenic layer's agency lines go to `scenic.json`, optional, read by the
 rebuild's scenic stage (`pipeline.scenic_layer`; v0.8.0), never by the classifier:
 
@@ -136,6 +143,7 @@ docs/DEVELOPMENT.md, "Reference data", for where each input comes from.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import math
 import os
@@ -930,6 +938,13 @@ def main(argv: list[str] | None = None) -> int:
         "--ddot-bus-lanes", type=Path, help="DDOT Bus Lanes layer, GeoJSON as fetched"
     )
     parser.add_argument(
+        "--hpms",
+        type=Path,
+        action="append",
+        default=[],
+        help="FHWA HPMS sections of one state (scripts/fetch_hpms.py); repeats, all states at once",
+    )
+    parser.add_argument(
         "--rustic-roads", type=Path, help="Montgomery County Rustic Roads, GeoJSON as fetched"
     )
     parser.add_argument(
@@ -1146,6 +1161,24 @@ def main(argv: list[str] | None = None) -> int:
         target = reference / bus_lanes.FILE_NAME
         target.write_text(json.dumps(rows, separators=(",", ":")))
         print(f"wrote {target}: {len(rows)} bus lane records")
+
+    if args.hpms:
+        from routemaker import hpms
+
+        def sections():
+            for path in args.hpms:
+                with gzip.open(path, "rt", encoding="utf-8") as lines:
+                    yield from map(json.loads, lines)
+
+        rows = hpms.rows(sections())
+        target = reference / hpms.FILE_NAME
+        part = target.with_name(target.name + ".part")
+        with gzip.open(part, "wt", encoding="utf-8") as out:
+            for row in rows:
+                out.write(json.dumps(row, separators=(",", ":")) + "\n")
+        part.replace(target)
+        averages = sum(row["average"] for row in rows)
+        print(f"wrote {target}: {len(rows)} HPMS lines, {averages} look like area averages")
 
     if args.rustic_roads or args.scenic_byways:
         # Both sources in one file, written whole: a rerun with one flag replaces the

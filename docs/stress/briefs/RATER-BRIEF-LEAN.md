@@ -59,6 +59,11 @@ counts nearby): weigh it against the road's lanes, class and role, and say which
 1,500 to 3,000: 3. 3,000 to 18,000: 4. Above that: 4.5. About a level lower with a real shoulder.
 Country traffic is fast when it comes, so country roads start at 2.
 
+**Estimated traffic:** "Not counted; about ..." is an estimate, weaker than a count. Weigh its range
+against what the road does. An area average says little about any one road: a cut-through or a road
+linking towns can carry far more, a dead end far less. Census estimates come from counted roads,
+often the busier ones, and are roughest on small streets.
+
 **No count:** judge the traffic from what the road does. As a start: residential 1 in town and 2 in
 the country; minor road 2; collector (tertiary) 2.5; secondary 3 in town and 3.5 in the country;
 primary 3.5 to 4; trunk 4. Narrow, winding, unpaved, dead-end or access-only roads are usually

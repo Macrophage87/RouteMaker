@@ -48,6 +48,7 @@ from routemaker import (
     facility,
     gated,
     hazards,
+    hpms,
     lane_overrides,
     mallgrounds,
     massflow,
@@ -122,6 +123,7 @@ from . import (
     stage_timing,
     states,
     tiles,
+    traffic_estimates,
     trail_closures,
     trail_routes,
     trail_uses,
@@ -1049,6 +1051,11 @@ class RebuildContext:
     # DDOT's bus lane record per street it reached (`pipeline.bus_lanes.match`): the road
     # panel's and the raters' facts (`segment.ddot_bus_lane`), nothing the level reads.
     bus_lane_by_way: dict[int, dict] = field(default_factory=dict)
+    # Each way's state (`states.way_states`), kept from CLASSIFY_STRESS for the traffic
+    # estimates; and the estimate of each road no agency counted (`pipeline.traffic_estimates`,
+    # `segment.volume_estimate`), made once the levels are set and read by none.
+    state_by_way: dict[int, str] = field(default_factory=dict)
+    volume_estimates: dict[int, dict] = field(default_factory=dict)
     class_tags_by_way: dict[int, dict[str, str]] = field(default_factory=dict)
     # The one thing of the overlay the graph takes too: the direction of
     # traffic the District's record decided (OWNER-DECISIONS 216, "Enforce on
@@ -1337,6 +1344,8 @@ class RebuildContext:
             "road_facts_by_way",
             "pci_by_way",
             "bus_lane_by_way",
+            "state_by_way",
+            "volume_estimates",
             "class_tags_by_way",
             "routing_tags_by_way",
             "road_attr_sources",
@@ -3782,6 +3791,7 @@ def build_handlers(
             # Terminal, like a refused override: a fifth attempt reads the
             # same extract and finds the same boundaries.
             raise ValidationFailed(str(missing)) from missing
+        context.state_by_way = state_of
         # Every state of the areas being built is required (`states.required_states`), so
         # one whose boundary did not close has refused above. A placed state with no law
         # entry reads the generic tables; said out loud (`routemaker.state_law`).
@@ -5889,6 +5899,25 @@ def build_handlers(
     def volume_check_of(osm_id: int, stress) -> str | None:
         return volume_check(osm_id, stress, context)
 
+    @stage_timing.step
+    def estimate_traffic() -> None:
+        """An estimate for each road no agency counted, for the road panel and the raters
+        (`pipeline.traffic_estimates`). Here, after every level is set, so none can read it;
+        and never a reason to fail."""
+        reference = context.require_reference()
+        try:
+            context.volume_estimates = traffic_estimates.make(
+                context.ways,
+                context.stress_by_way,
+                context.state_by_way,
+                reference.urban_way_ids,
+                reference.setting_by_way,
+                context.reference_dir / hpms.FILE_NAME,
+            )
+        except Exception:  # noqa: BLE001 - information for people, never a reason to fail
+            logger.exception("traffic estimates: not made; uncounted roads say so alone")
+            context.volume_estimates = {}
+
     def write_segments() -> None:
         from .schema import create_segment_indexes, schema_exists
 
@@ -5900,6 +5929,7 @@ def build_handlers(
 
         reference = context.require_reference()
         classify_facilities()
+        estimate_traffic()
         dc_rules = massflow.DcRules(
             wide_lane_ft=_setting("MASS_RIDE_DC_WIDE_LANE_FT"),
             wide_lane_cap_ft=_setting("MASS_RIDE_DC_WIDE_LANE_CAP_FT"),
@@ -6056,6 +6086,7 @@ def build_handlers(
                         **pavement.panel_columns(context.pci_by_way.get(way.osm_id)),
                         # DDOT's bus lane record and what OSM maps there (information only).
                         ddot_bus_lane=context.bus_lane_by_way.get(way.osm_id),
+                        volume_estimate=context.volume_estimates.get(way.osm_id),
                         road_speed_mph=_smallint(getattr(stress, "speed_mph", None)),
                         road_default_speed_mph=_smallint(
                             getattr(stress, "default_speed_mph", None)

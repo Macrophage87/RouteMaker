@@ -47,7 +47,7 @@ SEGMENT_COLUMNS = (
     "scenic, hazard, "
     "facility_shown, trail_tags, stress_computed_half, button_operated, "
     "pavement_pci, pavement_surveyed, walkers, road_lanes_fewer, volume_check, ddot_bus_lane, "
-    "trail_blaze"
+    "trail_blaze, volume_estimate"
 )
 
 
@@ -200,6 +200,7 @@ def _segment_values(row: dict) -> tuple:
         row.get("volume_check"),
         _json_or_none(row.get("ddot_bus_lane")),
         row.get("trail_blaze"),
+        _json_or_none(row.get("volume_estimate")),
     )
 
 

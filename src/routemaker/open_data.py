@@ -31,6 +31,7 @@ rack file, and `core.open_data_export` reads nothing else.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Mapping
 
 from . import agency_lts
@@ -220,7 +221,29 @@ ROAD_FIELDS: tuple[tuple[str, str], ...] = (
     ("hazard", "TEXT"),
     ("scenic", "TEXT"),
     ("md_count_linked", "BOOLEAN"),
+    ("aadt_estimate", "INTEGER"),
+    ("aadt_estimate_low", "INTEGER"),
+    ("aadt_estimate_high", "INTEGER"),
+    ("aadt_estimate_source", "TEXT"),
+    ("aadt_estimate_average", "BOOLEAN"),
 )
+
+
+def traffic_estimate(row: Mapping) -> dict:
+    """The traffic estimate of a road no agency counted (`pipeline.traffic_estimates`). Blank
+    where Maryland's counts or its report to the federal data went into it, as its counts are
+    until its waiver."""
+    found = row.get("volume_estimate")
+    found = json.loads(found) if isinstance(found, str) else found or {}
+    if found.get("maryland") or row.get("volume_aadt") is not None:
+        found = {}
+    return {
+        "aadt_estimate": found.get("aadt"),
+        "aadt_estimate_low": found.get("low"),
+        "aadt_estimate_high": found.get("high"),
+        "aadt_estimate_source": found.get("source"),
+        "aadt_estimate_average": bool(found.get("average")) if found else None,
+    }
 
 
 def road_row(row: Mapping, access: Mapping[str, tuple[bool, str]]) -> dict:
@@ -263,6 +286,7 @@ def road_row(row: Mapping, access: Mapping[str, tuple[bool, str]]) -> dict:
         "hazard": row.get("hazard"),
         "scenic": open_scenic(row.get("scenic")),
         "md_count_linked": md_count,
+        **traffic_estimate(row),
     }
     return out
 
@@ -474,6 +498,14 @@ FIELD_NOTES = {
     "scenic": "Scenic designations (rustic roads, East Coast Greenway, US Bike Routes).",
     "md_count_linked": "True where the traffic count used is Maryland's (MDOT SHA), left out "
     "of aadt and linked in the README.",
+    "aadt_estimate": "Daily traffic estimated for a road no agency counted. Not a count, and no "
+    "level is set from it (blank where counted, where there is none, or where it rests on "
+    "Maryland's data).",
+    "aadt_estimate_low": "The low end of the usual range (census estimates only).",
+    "aadt_estimate_high": "The high end of the usual range (census estimates only).",
+    "aadt_estimate_source": "hpms (the state's figure in FHWA's Highway Performance Monitoring "
+    "System 2024) or census (typical of counted roads of the same type and setting).",
+    "aadt_estimate_average": "True where the hpms figure looks like one average for many roads.",
     "row_id": "The reviewed row's id, stable across map rebuilds.",
     "formula_lts": "The starting estimate from the published LTS tables, before any rater's row.",
     "change": "Whether the row raised (up) or lowered (down) the formula's level.",

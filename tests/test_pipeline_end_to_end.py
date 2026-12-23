@@ -4128,6 +4128,60 @@ def test_a_poor_pci_reaches_the_graph_as_its_band(workspace, states, monkeypatch
     assert "\n100,41.5,poor,pci,2026-02-27,p-1\n" in report
 
 
+def test_a_traffic_estimate_reaches_its_own_column_and_changes_nothing_else(
+    workspace, states, monkeypatch
+) -> None:
+    """An HPMS line along the toy road's way 100 (`pipeline.traffic_estimates`) is written to
+    `volume_estimate`, never `volume_aadt`; every other column of the table and the graph's tags
+    are the same with it, without it, and where the estimate fails."""
+    import gzip
+
+    from pipeline import traffic_estimates
+    from pipeline.extract import read_ways
+    from routemaker import hpms
+
+    staging = settings.SEGMENT_SCHEMA_STAGING
+
+    def built(source, root):
+        context, _ = run_pipeline(source, root, skip=NOT_SWAPPED)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"SELECT osm_way_id, volume_estimate, volume_aadt FROM {staging}.segment"
+            )
+            stored = {way: (value, count) for way, value, count in cursor.fetchall()}
+            cursor.execute(
+                f"SELECT (to_jsonb(s) - 'id' - 'volume_estimate')::text FROM {staging}.segment s "
+                "ORDER BY osm_way_id, ordinal"
+            )
+            rest = cursor.fetchall()
+        tags = {w.osm_id: w.tags for w in read_ways(context.variant_pbf(Variant.STANDARD))}
+        return stored, rest, tags
+
+    source, root = workspace
+    (root / "reference").mkdir(exist_ok=True)
+    line = {
+        "id": "hpms-0", "state": 11, "aadt": 7000, "year": 2023, "class": 5, "name": "TEST ROAD",
+        "ref": None, "average": False, "coordinates": [[-77.02, 38.90], [-76.98, 38.90]],
+    }  # fmt: skip
+    with gzip.open(root / "reference" / hpms.FILE_NAME, "wt") as out:
+        out.write(json.dumps(line) + "\n")
+    stored, rest, tags = built(source, root)
+    value, count = stored[100]
+    assert json.loads(value) == {"aadt": 7000, "source": "hpms", "year": 2023}
+    assert count is None
+
+    without, rest_without, tags_without = built(*_fresh_workspace())
+    assert all(value is None for value, _count in without.values())
+    assert (rest_without, tags_without) == (rest, tags)
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("no estimates")
+
+    monkeypatch.setattr(traffic_estimates, "make", broken)
+    failed, rest_failed, _tags = built(*_fresh_workspace())
+    assert all(value is None for value, _count in failed.values()) and rest_failed == rest
+
+
 def test_a_ddot_bus_lane_reaches_the_segment_table_and_nothing_else(workspace, states) -> None:
     """DDOT's bus lane record along the toy road's way 100 (`pipeline.bus_lanes`) is written to
     its row's `ddot_bus_lane` for the road panel and the raters, with what OSM maps there; the

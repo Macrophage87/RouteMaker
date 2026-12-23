@@ -71,6 +71,7 @@ Contents:
 - [Park agency trail closures (v0.26.0)](#park-agency-trail-closures-v0260)
 - [Deer-management closures (v0.12.3)](#deer-management-closures-v0123)
 - [DDOT bus lanes](#ddot-bus-lanes)
+- [Traffic estimates (HPMS)](#traffic-estimates-hpms)
 - [DC pavement condition (DC-PCI)](#dc-pavement-condition-dc-pci)
 - [Agency traffic signals (signals.json)](#agency-traffic-signals-signalsjson)
 - [Flashing beacons (no rebuild)](#flashing-beacons-no-rebuild)
@@ -7350,6 +7351,30 @@ raters only (`pipeline.bus_lanes`): no level, price or graph tag reads them. To 
    a shared bus-bike lane on N, a bus lane on N, none on N)`. Without the file it logs
    `... ddot-bus-lanes.json is absent, so DDOT's bus lanes are not read`, and nothing else
    changes. The road panel's "Bus lane" line appears once the rebuilt table is live.
+
+## Traffic estimates (HPMS)
+
+A road no agency counted gets a labeled estimate for the road panel and the raters
+(`pipeline.traffic_estimates`; docs/SOURCES.md, "HPMS traffic figures (FHWA)"): the federal HPMS
+figure where one matches, else one from Census homes and jobs and counted roads like it. No level,
+price or graph tag reads it. The Census part needs `--census` on the box or an installed
+`setting.json`; without either it uses road facts alone. To install HPMS:
+
+1. On the host, one run per state of the areas built (whole states; `--bbox=W,S,E,N` cuts one down):
+
+   ```
+   for s in DC MD VA WV PA DE FL; do python3 scripts/fetch_hpms.py --state $s --out-dir ~/rmdata/datasets; done
+   ```
+
+   and copy the `hpms-*` folders to `$DATA_ROOT/reference/inputs/` as for DC-PCI below.
+2. In the rebuild container, every state in one run (a rerun replaces the whole file):
+   `python scripts/install_reference_data.py --data-root /data --hpms
+   /data/reference/inputs/hpms-dc/hpms-dc.jsonl.gz --hpms ...`. It prints
+   `wrote .../hpms-traffic.jsonl.gz: N HPMS lines, N look like area averages`.
+3. The cloud box needs nothing more: `send-inputs.sh` sends the whole reference folder.
+4. The rebuild logs `traffic estimates: N roads with no count: N from HPMS (...), N from Census and
+   like roads, N with none`. Without the file it warns and uses the Census part alone; a failure
+   leaves roads "Not counted" and never stops the build.
 
 ## DC pavement condition (DC-PCI)
 

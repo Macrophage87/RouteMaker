@@ -58,6 +58,7 @@ ROAD_COLUMNS = (
     "volume_source",
     "volume_aadt",
     "volume_year",
+    "volume_estimate",
     "facility",
     "is_trail_class",
     "is_unpaved",

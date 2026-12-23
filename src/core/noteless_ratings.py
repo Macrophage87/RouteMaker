@@ -173,6 +173,8 @@ def _raw(row: dict) -> dict:
         "aadt_year": row.get("volume_year"),
         "aadt_source": row.get("volume_source"),
         "count_check": row.get("volume_check"),
+        # Never in `aadt`: an estimate for a road no agency counted.
+        "aadt_estimate": si._json(row.get("volume_estimate")),
         "lanes": row.get("road_lanes"),
         "lanes_fewer": row.get("road_lanes_fewer"),
         "oneway": row.get("road_oneway"),
