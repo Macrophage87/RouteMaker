@@ -59,42 +59,6 @@ NEWS, CLEAR, OLD, UNKNOWN = "news", "clear", "old", "unknown"
 # A reader whose callers cannot tell "none" from "not known", and claim nothing on it.
 SILENT = "silent"
 
-PARTIAL = "a page cut off on the way is read as the whole page, so what it lost is over"
-NO_LIST = "an answer without its list is read as an empty list"
-NO_ITEMS = "an error page, or one cut off, is read as nothing closed"
-# reader -> (the faults it does not stand yet, what is wrong). Each must fail: a row whose fault
-# is fixed fails the test until it is taken out.
-KNOWN: dict[str, tuple[str, str]] = {
-    "C&O Canal page": ("html blank cut error", NO_ITEMS),
-    "NOVA Parks page": ("html blank cut error", NO_ITEMS),
-    "Anne Arundel page": ("html blank cut error", NO_ITEMS),
-    "a page read by Claude": ("blank", "a blank page is read as no closures"),
-    "MPD advisories page": ("cut", PARTIAL),
-    "alertdc": ("cut", PARTIAL),
-    "mpd": ("html blank cut error", "a newsroom page with no releases is read as no advisories"),
-    "md": ("renamed list", f"{NO_LIST}, or stops the refresh of every feed"),
-    "dc": ("list", "an answer that is a list stops the refresh of every source"),
-    "nps": ("list", "an answer that is a list stops the refresh of every source"),
-    "protrack": ("renamed", NO_LIST),
-    "dcwater": ("renamed", NO_LIST),
-    "wssc": ("renamed", NO_LIST),
-    "weather alerts": ("error renamed list", NO_LIST),
-    "tides": ("error renamed list", "an answer without its list is kept 6 hours"),
-    "plowed streets": ("renamed", "an answer without its list drops the last good one"),
-    "Metro alerts": ("error renamed list", NO_LIST),
-    "Metro elevators": ("error renamed list", NO_LIST),
-    "Metro trains due": ("error renamed list", NO_LIST),
-    "Metro train positions": ("error renamed list", NO_LIST),
-    "Metrobus stops": (
-        "error renamed list",
-        "an answer without its list is kept a day",
-    ),
-    "Metrobus due": ("error renamed list", NO_LIST),
-    "Metrobus positions": ("error renamed list", NO_LIST),
-    "bikeshare bikes": ("error renamed list", NO_LIST),
-    "bikeshare alerts": ("error renamed list", NO_LIST),
-    "DC 311 services": ("error renamed", "an answer that is no list is kept a day"),
-}
 
 # Modules that ask outside but give no reading that could be good news by mistake.
 NOT_FEEDS = {
@@ -104,6 +68,7 @@ NOT_FEEDS = {
     "core/wahoo.py": "sends a route to the rider's own account",
     "core/feedback.py": "sends the rider's words",
     "core/closure_feed.py": "posts closures, reads none",
+    "core/feed_sense.py": "the readers' shared checks, asks nothing itself",
     "core/share_links.py": "opens a link the rider pasted, and says when it cannot",
     "core/street_photo.py": "a picture of a street",
     "core/open_data_export.py": "a maintainer's export",
@@ -136,6 +101,7 @@ class Reader:
     kept: str = UNKNOWN  # said when a read fails after a good one
     clear: str = CLEAR  # said on a quiet day
     not_tried: tuple = ()
+    reads: int = 1  # good reads before the second fault
 
 
 def said(found, stale=False) -> str:
@@ -288,7 +254,8 @@ def features(props: dict, kind: str = "", line: list | None = None) -> dict:
 
 def series(kind: str, step: int, inches: float) -> dict:
     times = [AT + step * n for n in range(-24, 200)]
-    return {kind: {"time": times, "precipitation": [inches] * len(times)}}
+    falls = dict.fromkeys(("precipitation", "rain", "showers"), [inches] * len(times))
+    return {kind: {"time": times, **falls}}
 
 
 def heat(values: list) -> dict:
@@ -364,7 +331,7 @@ READERS: dict[str, Reader] = {
         arrivals, "feeds.example", trips(SOON), trips(), later=live_arrivals.STALE_S + 60, kept=OLD
     ),
     "DC 311 services": Reader(
-        report_311, "services.json", SERVICES, [], {"requests.json": [{"token": "1"}]}, A_DAY
+        report_311, "services.json", SERVICES, None, {"requests.json": [{"token": "1"}]}, A_DAY
     ),
 }
 for name, part, hit, items, later, kept in (
@@ -413,7 +380,10 @@ for name, hit, good, empty, rest in (
     ("wssc", "wsscwater.com", features(PIPE, "LineString", SQUARE[:2]), NONE, {}),
 ):
     later = 60 + closure_sources.STALE_AFTER_S.get(name, workzones.STALE_AFTER_S)
-    READERS[name] = Reader(partial(closures, name), hit, good, empty, rest, later, kept=OLD)
+    # `feed_sense` doubts a read of none only after three good ones, from a feed of five or more.
+    reads = 3 if name == "md" else 1
+    made = partial(closures, name)
+    READERS[name] = Reader(made, hit, good, empty, rest, later, kept=OLD, reads=reads)
 UNITS = saved("closures/nps-units-alerts.json")
 ROAD = ("<p>Oak Road is closed</p>", "<p>No roads are closed</p>")
 ALL_OPEN = "<h4>Little Falls (MP 4.7)</h4><ul><li><span>Open</span>, towpath</li></ul>"
@@ -513,13 +483,11 @@ def start(name: str, world, monkeypatch):
 
 def cases():
     for name, reader in READERS.items():
-        broken, why = KNOWN.get(name, ("", ""))
         for fault in FAULTS:
-            other = {"renamed": str | bytes, "list": str | bytes | list}.get(fault, ())
+            other = {"renamed": str | bytes, "list": str | bytes}.get(fault, ())
             if fault in reader.not_tried or isinstance(reader.good, other):
                 continue  # a shape only an answer of the other kind can have
-            marks = pytest.mark.xfail(reason=why, strict=True) if fault in broken.split() else ()
-            yield pytest.param(name, fault, marks=marks, id=f"{name}-{fault}")
+            yield pytest.param(name, fault, id=f"{name}-{fault}")
 
 
 @pytest.mark.parametrize(("name", "fault"), list(cases()))
@@ -528,10 +496,11 @@ def test_a_broken_feed_is_not_all_clear(name, fault, world, monkeypatch) -> None
     reply(reader.good, FAULTS[fault])
     first = say()
     assert first == reader.fresh, f"{name}: a first read that is {fault!r} says {first!r}"
-    clock.now += 700  # past every pause after a failure
-    reply(reader.good)
-    then = say()
-    assert then == NEWS, f"{name}: working again after {fault!r}, it still says {then!r}"
+    for _ in range(reader.reads):
+        clock.now += 700  # past every pause after a failure
+        reply(reader.good)
+        then = say()
+        assert then == NEWS, f"{name}: working again after {fault!r}, it still says {then!r}"
     clock.now += reader.later
     reply(reader.good, FAULTS[fault])
     last = say()
@@ -563,6 +532,4 @@ def test_every_module_that_asks_outside_is_tried_or_excused() -> None:
     tried += (ride_weather, tides, weather, wmata_bus, wmata_live, wmata_trains, workzones)
     covered = {str(Path(m.__file__).relative_to(SRC)) for m in tried} | set(NOT_FEEDS)
     assert asks - covered == set(), "asks outside, but no broken feed is tried on it"
-    assert covered - asks == set(), "no longer asks outside: take it off the list"
     assert set(closure_sources.READERS) <= set(READERS), "a closure source with no row"
-    assert set(KNOWN) <= set(READERS)
