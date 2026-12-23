@@ -234,6 +234,18 @@ def test_the_gate_reserves_the_set_a_cloud_box_deleted(tmp_path) -> None:
     resume = tiles.check_resume_disk_gate(tmp_path, [Variant.MTB], GIB, 20 * GIB, 0.8, roomy)
     assert resume.required == 35 * GIB // len(Variant) + GIB
 
+    # What a box records before it deletes: the served set only, not `previous` too.
+    for variant in Variant:
+        (make_build(tmp_path, variant, "old") / "tiles.tar").write_bytes(b"\0" * 100)
+        (make_build(tmp_path, variant, "new") / "tiles.tar").write_bytes(b"\0" * 1000)
+        tiles.promote(tmp_path, variant, "old")
+        tiles.promote(tmp_path, variant, "new")
+    done = subprocess.run(
+        [sys.executable, "-m", "pipeline.tiles", "set-bytes", str(tmp_path)],
+        cwd=REPO / "src", capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    assert int(done.stdout) == len(Variant) * 1000
+
     # Unreadable, it is not there.
     (tmp_path / tiles.DELETED_SET_FILE).write_text("lots")
     assert tiles.check_disk_gate(tmp_path, GIB, 20 * GIB, 0.8, roomy).required == 20 * GIB

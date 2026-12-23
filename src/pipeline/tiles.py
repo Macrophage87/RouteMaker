@@ -1089,6 +1089,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     room.add_argument("build_id")
     room.add_argument("out", type=Path)
     room.add_argument("extras", type=Path, nargs="*")
+    sized = commands.add_parser("set-bytes", help="the size of the set TILES_DIR serves")
+    sized.add_argument("tiles_dir", type=Path)
     fetch = commands.add_parser("fetch-timezones", help="the timezone database, to DEST")
     fetch.add_argument("destination", type=Path)
     fetch.add_argument("--attempts", type=int, default=3)
@@ -1112,6 +1114,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"a second tile set needs {verdict.required / GIB:.1f} GiB and leaves the volume "
             f"{verdict.fraction_after:.0%} full (gate {args.fraction:.0%})"
         )
+        return 0
+    if args.command == "set-bytes":
+        print(current_set_bytes(args.tiles_dir))
         return 0
     if args.command == "export-room":
         need = export_bytes(args.tiles_dir, args.build_id, args.extras)
