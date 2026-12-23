@@ -413,7 +413,7 @@ words do not fit on one line, they get up to a fifth smaller to stay on one line
 that they go onto two lines inside each button at full size; where a single word is still too wide, the words get
 smaller, to half size at most; only where even that does not fit does one go under the other, at
 full size. Off the route, <strong>Reroute</strong> and <strong>Keep going</strong> sit just under them, at the
-same full size. The round buttons down the right edge have a word under each unless Icons only on ride buttons is on (Locate, Text, Share live, Dock on a bikeshare ride, Detour, 311, More, and Everyone above Locate while other riders' dots are on the map, shown pressed while its view is on), and a
+same full size. The round buttons down the right edge have a word under each (Locate, Text, Share live, Dock on a bikeshare ride, Detour, 311, More, and Everyone above Locate while other riders' dots are on the map, shown pressed while its view is on) unless Icons only on ride buttons is on, and a
 screen reader hears each by its full name, such as "Go round: road closed ahead".</li>
 <li>When a ride ends, "Ride ended." is said and the focus goes to <strong>Done</strong>; the figures
 follow on the <strong>ride summary</strong> card. The elevation chart and the stress bar, under <strong>Details</strong>, each have a text
