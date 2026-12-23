@@ -3617,7 +3617,7 @@ export function App() {
   };
   // One of the rider's own ride types (lib/ownRideTypes.ts) from Go's Ride sheet: its ride type and every slider.
   const pickOwnAndClose = (own: OwnRideType) => {
-    const setup = ownSetup(own);
+    const setup = ownSetup(own, dials);
     choosePreset(setup.preset, setup.dials);
     announceExtra(`${own.name}.`);
     if (modeRef.current === "go" && viewNow.current === "ride") backToPlanner();
@@ -3898,7 +3898,7 @@ export function App() {
     // (Stephen 2026-10-24); a stop keeps the file's name for it as its own.
     const opened = plan.points.slice(0, MAX_POINTS);
     const kinds = importedKinds(plan.pointNames, opened.length);
-    VIA_MARKS.nameAt(VIA_MARKS.markAt(opened, kinds.vias), kinds.names);
+    VIA_MARKS.detailsAt(VIA_MARKS.nameAt(VIA_MARKS.markAt(opened, kinds.vias), kinds.names), plan.pointDetails ?? new Map());
     opened.forEach((point) => wayInKept.current.add(lonLatKey(point)));
     // A file is a new plan: the notes of the one before do not come with it (Undo brings them back, notesCleared).
     notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list };

@@ -105,7 +105,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   };
 
   const pickOwn = (choice: OwnRideType) => {
-    const setup = ownSetup(choice);
+    const setup = ownSetup(choice, dials);
     onChoose(setup.preset, setup.dials);
     close();
   };
