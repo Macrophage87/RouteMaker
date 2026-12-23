@@ -152,7 +152,8 @@ Each has the default this plan would use if the owner says "go with the defaults
 4. **Region and instance type.** *Default: the region closest to the serving host; a
    memory-optimised type with at least 32 GB and 8 vCPUs* (the classification and a
    4-thread tile build; `REBUILD_TILE_CONCURRENCY=4`, as OPERATIONS.md suggests once 3.9.1
-   rebuilds are clean). To be measured on the first run, not assumed.
+   rebuilds are clean). To be measured on the first run, not assumed. (Cap now 36G: a
+   box under ~44 GiB needs a smaller `--rebuild-memory`.)
 5. **The durable store: S3 or EBS?** *Default: S3* for the checkpoints (survives any instance
    and zone; the S3 store implements the interface already defined), with the box's working
    disk a fresh volume per instance. Lifecycle: delete a run's objects after 14 days.
