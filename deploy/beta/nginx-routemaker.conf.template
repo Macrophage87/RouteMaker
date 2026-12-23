@@ -81,9 +81,9 @@ server {
 # The path only, never the query string ($uri, not $request or $request_uri), no Referer, and
 # no client address or tester name ($remote_addr, $remote_user): none of them is needed here.
 # And not all of the path: a live ride's or a shared route's link id, an assistant's GPX and
-# upload tokens and a map tile's z/x/y (which follows the rider's map to a few blocks) are logged as their
-# route's shape, as the api's own access log does (src/config/access_log.py; the first regex
-# that matches wins, and tests/test_server_logs.py holds the two lists equal).
+# upload tokens and a map tile's z/x/y (which follows the rider's map to a few blocks) are
+# logged as their route's shape, as the api's own access log does (src/config/access_log.py; the
+# first regex that matches wins, and tests/test_server_logs.py holds the two lists equal).
 map $uri $rmbeta_logpath {
     default $uri;
     "~^/api/rides/[^/]+/alerts/[^/]+(?<rmbeta_lp_rest>.*)$" /api/rides/:id/alerts/:id$rmbeta_lp_rest;
