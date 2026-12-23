@@ -4853,7 +4853,8 @@ export function App() {
       const dials = pending.nowOnly ? { ...planDials, closuresNow: true, startAt: undefined } : planDials;
       const result = await askTwice(() => requestRoute(ends, rideRef.current.preset, { dials, routeOnly: true }), live);
       if (!live()) {
-        setSavedNote(null);
+        // Its own note alone: a saved route opened meanwhile keeps its Update offer.
+        setSavedNote((was) => (was && "said" in was ? null : was));
         return;
       }
       busy ||= !result.ok && unanswered(result.error);
