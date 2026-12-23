@@ -93,11 +93,24 @@ fi
 # follows the rider's map to a few blocks. config.access_log.Logger writes each
 # of those as its route's shape (/api/rides/:id/here, /tiles/stress/:zxy), so
 # the method, status and timing of every request stay in the log.
+#
+# Workers are recycled. A sync worker keeps the memory a large plan grew it to,
+# and without a recycle the beta's six workers sat at 170 to 542 MB each and its
+# 2 GiB api was OOM-killed many times a day (2026-12-21 to 12-23). The config
+# module (src/config/gunicorn_conf.py) retires a worker after a request that left
+# it over GUNICORN_RECYCLE_RSS_MB resident (300: our default, unmeasured), unless
+# a later look for a calmer route runs in it. --max-requests (plus up to the
+# jitter, so they do not all restart at once) is the backstop: 200 and 50, our
+# default, unmeasured. A worker restarts only between requests, so no request is
+# cut off. The flags below override the config module's settings.
 exec gunicorn config.wsgi:application \
+    --config python:config.gunicorn_conf \
     --bind "${GUNICORN_BIND:-0.0.0.0:8000}" \
     --workers "${WEB_CONCURRENCY}" \
     --timeout "${GUNICORN_TIMEOUT:-100}" \
     --graceful-timeout "${GUNICORN_GRACEFUL_TIMEOUT:-30}" \
+    --max-requests "${GUNICORN_MAX_REQUESTS:-200}" \
+    --max-requests-jitter "${GUNICORN_MAX_REQUESTS_JITTER:-50}" \
     --access-logfile - \
     --logger-class config.access_log.Logger \
     --access-logformat '%(t)s "%(m)s %(U)s" %(s)s %(b)s %(D)s "%(a)s"' \
