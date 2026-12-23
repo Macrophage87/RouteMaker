@@ -50,7 +50,7 @@ import {
   type Place,
   type Timers,
 } from "./geocode.ts";
-import { COVERAGE_BBOX, MAX_POINTS, type LonLat } from "./geo.ts";
+import { COVERAGE_BBOX, MAX_POINTS, setCoverageAreas, type LonLat } from "./geo.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
 import { readFileSync } from "node:fs";
 
@@ -728,6 +728,9 @@ test("a picked place keeps the name it was found by; one outside the map is refu
   assert.deepEqual(placeFromSearch(PLACE, remember), [PLACE.lon, PLACE.lat]);
   assert.deepEqual(remembered, [[[PLACE.lon, PLACE.lat], PLACE.name, PLACE.label]]);
   const outside = { ...PLACE, lon: COVERAGE_BBOX[2] + 0.5 };
+  // Refused only once the site has said which areas it serves (a first visit beyond the home area, v0.48.2).
+  assert.deepEqual(placeFromSearch(outside, () => {}), [outside.lon, outside.lat]);
+  setCoverageAreas([COVERAGE_BBOX]);
   assert.equal(placeFromSearch(outside, remember), null);
   assert.equal(remembered.length, 1, "nothing remembered for a place refused");
 });

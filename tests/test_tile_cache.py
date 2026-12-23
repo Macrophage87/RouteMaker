@@ -25,6 +25,7 @@ from test_route_api import hold_slots, our_advisory_locks
 from test_stress_tiles import CENTRE, CLASSES, insert, tile_of, url
 
 from core import ratelimit, stress_tiles, tile_cache
+from pipeline import swap
 
 db = pytest.mark.django_db(transaction=True)
 
@@ -470,6 +471,13 @@ class TestPredrawProbes:
         tile_cache.predraw()
         assert seen and all(t is not None and t >= 3 * stress_tiles.DRAW_TIMEOUT_MS for t in seen)
         assert stress_tiles.PREDRAW_TIMEOUT_MS >= 3 * stress_tiles.DRAW_TIMEOUT_MS
+
+    def test_a_predrawn_tile_ends_inside_a_swaps_tries(self) -> None:
+        tries = swap.DEFAULT_ATTEMPTS
+        waits_s = swap.DEFAULT_BACKOFF_S * sum(range(1, tries))
+        assert (
+            stress_tiles.PREDRAW_TIMEOUT_MS < tries * swap.DEFAULT_LOCK_TIMEOUT_MS + waits_s * 1000
+        )
 
     def test_a_timed_out_tile_is_counted_and_the_rest_are_drawn(self, live, monkeypatch) -> None:
         real = stress_tiles.render

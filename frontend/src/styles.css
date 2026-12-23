@@ -1554,6 +1554,11 @@ button.secondary {
     max-height: 22vh;
     overflow-y: auto;
   }
+
+  /* The scales stand on the credits: opened, Help would lift them over the zoom buttons, so they wait until it closes. */
+  .maplibregl-ctrl-bottom-right:has(.maplibregl-compact-show) .maplibregl-ctrl-scale {
+    display: none;
+  }
 }
 
 /* --- Ride type, its dialog, and the sliders (RideTypePicker, DialsPanel) --- */
@@ -7513,10 +7518,10 @@ dialog.plan-ride-settings h2:focus {
     bottom: var(--go-sheet-h, calc(100% - 64px));
   }
 
-  /* Open, Help keeps to the space above Go's sheet, below Go's bar and the scales (P8): a taller sheet, a
+  /* Open, Help keeps to the space above Go's sheet, below Go's bar and the zoom buttons (P8): a taller sheet, a
      shorter Help, which scrolls. */
   .app.go-mode .maplibregl-ctrl-attrib.maplibregl-compact-show .map-info-body {
-    max-height: clamp(96px, calc(100vh - var(--go-sheet-h, 34vh) - 230px), 22vh);
+    max-height: clamp(96px, calc(100vh - var(--go-sheet-h, 34vh) - 260px), 22vh);
   }
 }
 
@@ -10641,6 +10646,8 @@ summary.closure-notices-heading {
   right: calc(60px + var(--out-w, 0px));
   z-index: 2;
   display: flex;
+  /* A second row rather than under the zoom buttons or off the screen; the chips follow (--plan-bar-h, App.tsx). */
+  flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 8px;
@@ -10693,13 +10700,17 @@ summary.closure-notices-heading {
 .plan-map-bar .plan-bar-route {
   white-space: nowrap;
 }
-/* A phone, or a narrow map between the panels: "Save" and "Start" (their names stay Save route and Start ride). */
+/* A phone, or a narrow map between the panels: "Save" and "Start" (their names stay Save route and Start ride), without
+   their icons, so they fit on one row with Undo; words too long for the row wrap in the button. */
 @container (max-width: 459px) {
-  .plan-map-bar .plan-bar-wide {
+  .plan-map-bar .plan-bar-wide,
+  .plan-map-bar .plan-bar-route svg {
     display: none;
   }
   .plan-map-bar .plan-bar-route {
-    padding: 0 16px;
+    padding: 0 12px;
+    max-width: 100cqw;
+    white-space: normal;
   }
 }
 
@@ -10784,7 +10795,7 @@ summary.closure-notices-heading {
 }
 
 .app:has(.plan-map-bar) .map-chips {
-  top: 72px;
+  top: calc(20px + var(--plan-bar-h, 52px));
 }
 
 /* Manual mode on (v0.10.0, Stephen 2026-10-20: "make it clear that manual mode is being used"): a label just under
@@ -10816,21 +10827,22 @@ summary.closure-notices-heading {
 }
 
 .app:has(.plan-bar-manual-badge) .map-chips {
-  top: 108px;
+  top: calc(56px + var(--plan-bar-h, 52px));
 }
 
 @media (max-width: 720px) {
   .plan-map-bar {
     left: 10px;
-    right: 50px;
+    right: 58px;
+    gap: 6px;
   }
 
   .app:has(.plan-map-bar) .map-chips {
-    top: 72px;
+    top: calc(20px + var(--plan-bar-h, 52px));
   }
 
   .app:has(.plan-bar-manual-badge) .map-chips {
-    top: 108px;
+    top: calc(56px + var(--plan-bar-h, 52px));
   }
   /* A card opened near the top of the map would sit under the bar and hide its close button (as for the chips,
      above): the bar steps aside until the card closes. */

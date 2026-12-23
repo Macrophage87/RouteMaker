@@ -46,7 +46,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.48.0"
+SERVER_VERSION = "0.48.2"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -2482,7 +2482,7 @@ def summary(answer: dict) -> dict:
         # The same to the minute, hills and junction waits counted (the mass ride prompt's
         # riding time needs it on a ride with no stop, which has no `legs`).
         "minutes": round((answer.get("duration_s") or 0) / 60),
-        "climb": feet_text(answer.get("climb_m") or 0.0),
+        **({"climb": feet_text(answer.get("climb_m") or 0.0)} if climb_known(answer) else {}),
         "traffic_stress": shares(
             stress,
             {
@@ -4485,6 +4485,12 @@ def turn_count(answer: dict) -> int | None:
     )
 
 
+def climb_known(answer: dict) -> bool:
+    """Whether the answer's climb is a figure at all: the site answers 0 up and 0 down, with no
+    elevation profile, for a line whose heights it does not have (a walk)."""
+    return bool(answer.get("climb_m") or answer.get("descent_m") or answer.get("profile"))
+
+
 def figures(answer: dict) -> dict:
     """The route in the numbers a rider weighs one plan against another by: its turns among
     them (the backlog's "fewer turns" item, 2026-11-12), so "the same but fewer turns" can be
@@ -4495,7 +4501,11 @@ def figures(answer: dict) -> dict:
     return {
         "miles": round((answer.get("distance_m") or 0.0) / METRES_PER_MILE, 2),
         "minutes": round((answer.get("duration_s") or 0.0) / 60, 1),
-        "climb_ft": round((answer.get("climb_m") or 0.0) * FEET_PER_METRE),
+        **(
+            {"climb_ft": round((answer.get("climb_m") or 0.0) * FEET_PER_METRE)}
+            if climb_known(answer)
+            else {}
+        ),
         "miles_lts_3_up": round(
             sum(stress.get(k, 0.0) or 0.0 for k in ("3", "4", "5")) / METRES_PER_MILE, 2
         ),
@@ -4683,7 +4693,7 @@ def leg_rows(plan: Plan) -> list[dict]:
                 "from_mi": round(a, 1),
                 "miles": round(b - a, 1),
                 "minutes": round(clock(b) - clock(a)),
-                "climb_ft": round(_gain_ft(answer, a, b)),
+                **({"climb_ft": round(_gain_ft(answer, a, b))} if climb_known(answer) else {}),
                 "miles_lts_3_up": round(busy, 1),
             }
         )
