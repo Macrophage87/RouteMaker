@@ -269,7 +269,9 @@ case "$1" in
       echo "timezone database: ${@: -1}"; exit 0 ;;
     esac
     # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
-    # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails.
+    # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails;
+    # places_fails_once: this once; places_replace: this once the rebuild replaces the extract
+    # under it; places_hang: it goes on for a minute.
     while [ $# -gt 0 ]; do
       [ "$1" = -v ] && case "$2" in
         *:/work) tree=${2%:/work} ;;
@@ -279,6 +281,13 @@ case "$1" in
     done
     echo "refresh: food"
     [ -e "$FAKE_DIR/places_fails" ] && { echo "Traceback: no osmium" >&2; exit 1; }
+    rm "$FAKE_DIR/places_fails_once" 2>/dev/null && exit 137
+    if rm "$FAKE_DIR/places_replace" 2>/dev/null; then
+      echo "a newer clip" >"$root/extracts/new"
+      mv "$root/extracts/new" "$root/extracts/source.osm.pbf"
+      sleep 60
+    fi
+    [ ! -e "$FAKE_DIR/places_hang" ] || sleep 60
     echo new >"$tree/frontend/src/amenity-data/food.json"
     echo new >"$tree/src/core/geodata/barriers.json"
     echo census >"$after/barrier-census-2026-12-01.md"
@@ -1608,8 +1617,10 @@ def test_a_reboot_for_another_run_leaves_the_box_and_its_line_to_it(fake, home) 
     assert boot_lines(fake) == [f"@reboot bash box-rebuild.sh {other} # rm-box-rebuild"]
 
 
-def reclaimed_mid_run(fake) -> None:
-    """A run fired and waiting on its job, stopped by a shutdown's SIGTERM."""
+def reclaimed_mid_run(fake, until="FROM procrastinate_jobs WHERE id") -> None:
+    """A run fired and waiting on its job, stopped by a shutdown's SIGTERM once `until` is in
+    the calls (or is true)."""
+    reached = until if callable(until) else lambda: until in fake.calls()
     (fake.dir / "job_status").write_text("doing\n" * 200)
     data = fake.root / "box" / "data"
     proc = subprocess.Popen(
@@ -1630,7 +1641,7 @@ def reclaimed_mid_run(fake) -> None:
     try:
         for _ in range(200):
             # the job's first poll comes after `mark fire`, so the signal lands in the wait
-            if "FROM procrastinate_jobs WHERE id" in fake.calls() and boot_lines(fake):
+            if reached() and boot_lines(fake):
                 break
             time.sleep(0.1)
         proc.send_signal(signal.SIGTERM)
@@ -4450,6 +4461,149 @@ def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_re
     assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
     assert "after-build.tar" in (out / "SHA256SUMS").read_text()
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
+
+
+REFRESH = re.compile(r"--entrypoint python3 (\w+) scripts/refresh_places\.py")
+
+
+def places_beside(fake, home, status: str, fetched_by: int = 7) -> Path:
+    """A run whose rebuild (job 7) has fetched its extract, as its stage timings say; returns
+    the places step's folder."""
+    _, home_data = home
+    (home_data / "extracts" / "source.osm.pbf").write_text("clipped")
+    assert send(fake, home).returncode == 0
+    data = fake.root / "box" / "data"
+    built_tiles(data)
+    reports = data / "rebuild" / "reports"
+    reports.mkdir(parents=True)
+    stages = [{"stage": "fetch_extract", "outcome": "completed"}]
+    (reports / "stage-timings.json").write_text(
+        json.dumps({"runs": [{"job_id": fetched_by, "stages": stages}]})
+    )
+    (fake.dir / "job_status").write_text(status)
+    return fake.root / "home" / "cloud-runs" / "cloud-20261011" / "places"
+
+
+def refreshed(fake) -> bool:
+    names = tar_names(fake.in_bucket("out") / "after-build.tar")
+    return "places/frontend/src/amenity-data/food.json" in names and "made" not in names
+
+
+def test_the_places_are_made_beside_the_build_and_taken_after_it(fake, home) -> None:
+    places_beside(fake, home, "doing\n" * 3 + "succeeded\n")
+
+    done, _ = box(fake, CLOUD_POLL_S="1")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    assert REFRESH.findall(calls) == ["places"], "once, in a service no sampler takes for the build"
+    assert calls.index("refresh_places.py") < calls.index("build_climbs")
+    assert "places refreshed: 2 files changed" in done.stdout
+    assert refreshed(fake)
+    override = (fake.root / "box" / "build" / "compose.override.yaml").read_text()
+    assert "extends: { file: compose.yaml, service: rebuild }" in override
+
+
+def test_the_places_wait_for_this_jobs_fetch(fake, home) -> None:
+    """An extract from an earlier run lies there until the fetch: nothing starts from it."""
+    places_beside(fake, home, "doing\n" * 3 + "succeeded\n", fetched_by=6)
+
+    done, _ = box(fake, CLOUD_POLL_S="1")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    assert REFRESH.findall(calls) == ["rebuild"], "made after the build, as before"
+    assert calls.index("build_climbs") < calls.index("refresh_places.py")
+    assert refreshed(fake)
+
+
+def test_a_replaced_extract_has_the_places_made_again_from_it(fake, home) -> None:
+    folder = places_beside(fake, home, "doing\n" * 6 + "succeeded\n")
+    (fake.dir / "places_replace").touch()
+
+    done, data = box(fake, CLOUD_POLL_S="1")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "a retry replaced the extract" in done.stdout
+    assert REFRESH.findall(fake.calls()) == ["places", "places"]
+    assert "docker rm -f rm-box-places" in fake.calls()
+    inode = (data / "extracts" / "source.osm.pbf").stat().st_ino
+    assert (folder / "made").read_text().startswith(f"{inode} ")
+    assert refreshed(fake)
+
+
+def test_places_that_read_a_replaced_extract_are_never_sent(fake, home) -> None:
+    """Replaced after the last poll of the wait: step after sees it and makes them again."""
+    places_beside(fake, home, "doing\nsucceeded\n")
+    (fake.dir / "places_replace").touch()
+
+    done, _ = box(fake, CLOUD_POLL_S="3")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert REFRESH.findall(fake.calls()) == ["places", "rebuild"]
+    assert refreshed(fake)
+
+
+def test_places_that_fail_beside_the_build_are_made_after_it(fake, home) -> None:
+    places_beside(fake, home, "doing\n" * 4 + "succeeded\n")
+    (fake.dir / "places_fails_once").touch()
+
+    done, _ = box(fake, CLOUD_POLL_S="1")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert REFRESH.findall(fake.calls()) == ["places", "rebuild"], "one try beside the build"
+    assert "WARNING: no places" not in done.stdout and refreshed(fake)
+
+
+def test_places_that_hang_never_hold_the_map(fake, home) -> None:
+    places_beside(fake, home, "doing\ndoing\nsucceeded\n")
+    (fake.dir / "places_hang").touch()
+
+    done, _ = box(fake, CLOUD_POLL_S="1", CLOUD_PLACES_LIMIT_S="4")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no places from this run" in done.stdout
+    assert REFRESH.findall(fake.calls()) == ["places"], "not started again after the limit"
+    assert tar_names(fake.in_bucket("out") / "after-build.tar") == [
+        "climbs.json",
+        "intervals.json",
+        "places-report.txt",
+    ]
+
+
+def places_running(fake) -> bool:
+    found = subprocess.run(["pgrep", "-f", f"box-places.sh {fake.root}/"], capture_output=True)
+    return found.returncode == 0
+
+
+def test_a_failed_build_stops_the_places(fake, home) -> None:
+    places_beside(fake, home, "doing\ndoing\nfailed\n")
+    (fake.dir / "places_hang").touch()
+
+    done, _ = box(fake, CLOUD_POLL_S="1")
+
+    assert done.returncode == 1
+    assert REFRESH.findall(fake.calls()) == ["places"]
+    assert "docker rm -f rm-box-places" in fake.calls().split("refresh_places.py")[1]
+    assert not places_running(fake)
+
+
+def test_after_a_reclaim_the_places_are_started_again_and_finished_ones_kept(fake, home) -> None:
+    folder = places_beside(fake, home, "")
+    (fake.dir / "places_hang").touch()
+    reclaimed_mid_run(fake, until="refresh_places.py")
+    assert not places_running(fake) and not (folder / "made").exists()
+
+    (fake.dir / "places_hang").unlink()
+    reclaimed_mid_run(fake, until=lambda: (folder / "made").exists())
+    assert REFRESH.findall(fake.calls()) == ["places", "places"], "started again"
+
+    (fake.dir / "job_status").write_text("doing\ndoing\nsucceeded\n")
+    built_tiles(fake.root / "box" / "data")
+    done, _ = box(fake, "--from-boot", CLOUD_POLL_S="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert REFRESH.findall(fake.calls()) == ["places", "places"], "the finished files are kept"
+    assert refreshed(fake)
 
 
 def test_the_graphs_go_home_without_the_loose_tiles_they_were_packed_from(fake, home) -> None:

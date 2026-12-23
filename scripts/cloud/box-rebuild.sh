@@ -80,8 +80,9 @@
 #             no note of ours, with their facts, and the notes a rider cannot read: hidden or
 #             proposed; on in every run, no downloads), and
 #             scripts/refresh_places.py (places, restricted sites, beaches,
-#             the barrier snapshot) in a git worktree of the run's commit under
-#             ~/cloud-runs/<run>/places-tree, removed after. A failure here is a warning, as for
+#             the barrier snapshot; scripts/cloud/box-places.sh), which reads only the extract:
+#             started in step wait once the extract is fetched, collected here, and made here
+#             where that failed or read another extract. A failure here is a warning, as for
 #             beta: the run goes on without that file
 #   report    the change report (scripts/cloud/box-report.sh): the old map against the new one and
 #             a fixed set of test routes, one HTML file for the owner to read on his phone. In the
@@ -520,6 +521,8 @@ on_exit() {
 	fi
 	# The notes step's token refresher and token, whatever ended this script in that step.
 	if declare -F notes_token_drop >/dev/null; then notes_token_drop; fi
+	# The places files being made: a run that carries on starts them again.
+	if declare -F places_stop >/dev/null; then places_stop; fi
 	# A shutdown (a spot reclaim) is not the run's end: the @reboot line carries it on, from
 	# the step it was in (a step is marked done only once it has finished).
 	if [ "$signalled" = 1 ] && ! own_power_off_due; then return 0; fi
@@ -1154,6 +1157,17 @@ services:
     environment:
       REBUILD_MAX_ATTEMPTS: "2"$census_env
 $census_rebuild
+  # refresh_places.py beside the build (box-places.sh). A service of its own, so that whatever finds
+  # the build's container by its compose service (a memory sampler) never takes this one for it.
+  # Its cap: 7.0 GB was the most seen, file cache included (2026-12-23). First to go if the box
+  # itself runs out of memory.
+  places:
+    extends: { file: compose.yaml, service: rebuild }
+    profiles: [places]
+    oom_score_adj: 1000
+    deploy:
+      resources:
+        limits: { memory: 8G }
   postgis:
     # compose.yaml's four logging settings first: this list replaces that one.
     command:
@@ -1556,9 +1570,58 @@ rebuild_restarts() {
 	[ -n "$id" ] || return 0
 	"$DOCKER" inspect -f '{{.RestartCount}} {{.State.OOMKilled}}' "$id" 2>/dev/null || true
 }
+# --- places beside the build --------------------------------------------------------------
+# refresh_places.py reads only the clipped extract, so it runs beside the build (box-places.sh)
+# instead of after it, where it took 43 minutes (2026-12-23). Nothing here can end the run: step
+# after takes the files only when they came from the extract the map was built from, and makes
+# them itself otherwise.
+box_places=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/box-places.sh
+places_dir="$work/places" places_pid="" places_for=""
+extract_id() { stat -c '%i %s %y' "$data_root/extracts/source.osm.pbf" 2>/dev/null; }
+places_made() { [ "$(cat "$places_dir/made" 2>/dev/null)" = "$1" ]; }
+places_start() { # SERVICE EXTRACT_ID
+	setsid bash "$box_places" "$build_dir" "$commit" "$data_root" "$places_dir" "$1" \
+		</dev/null >>"$places_dir.log" 2>&1 9>&- &
+	places_pid=$! places_for=$2
+}
+places_stop() {
+	[ -n "$places_pid" ] || return 0
+	# Its whole session (docker's client and git), then the container the client leaves.
+	if kill -0 "$places_pid" 2>/dev/null; then
+		pkill -KILL -s "$places_pid" 2>/dev/null || true
+		timeout 30 "$DOCKER" rm -f rm-box-places >/dev/null 2>&1 || true
+	fi
+	wait "$places_pid" 2>/dev/null || true
+	places_pid=""
+}
+# Whether an attempt of this job has finished its fetch (pipeline.stage_timing): until then the
+# extract there may be an earlier one.
+extract_fetched() {
+	$SUDO cat "$data_root/rebuild/reports/stage-timings.json" 2>/dev/null |
+		python3 -I -c 'import json, sys
+sys.exit(not any(str(run.get("job_id")) == sys.argv[1] and stage["stage"] == "fetch_extract"
+                 and stage["outcome"] == "completed"
+                 for run in json.load(sys.stdin)["runs"] for stage in run["stages"]))' "$job" 2>/dev/null
+}
+# At each poll while the job runs: started once the extract is there, and again when a retry
+# replaced it. One that failed is not tried again before step after. A copy of this script that
+# carries on after a reclaim keeps finished files, and starts again where there are none.
+places_tick() {
+	local id
+	id=$(extract_id) || return 0
+	if [ -n "$places_pid" ]; then
+		[ "$places_for" != "$id" ] || return 0
+		note "a retry replaced the extract; making the places files again from the new one"
+		places_stop
+	fi
+	! places_made "$id" && extract_fetched || return 0
+	places_start places "$id"
+	note "making the places files beside the build; the log is $places_dir.log"
+}
 mem_hint="refire with more memory: the same command with --refire --rebuild-memory <more than $rebuild_memory> (the box has $box_mib MiB)"
 wait_fail() {
 	fail_reason=$1 fail_hint=$2
+	places_stop
 	note "rebuild job $job: $1; its log is saved under $work"
 	save_log
 	send_failed_logs
@@ -1658,6 +1721,7 @@ if ! done_already wait; then
 			step wait "job $job $status${attempts:+, $attempts failed attempt(s)}"
 			last_report=$now
 		fi
+		if [ "$status" = doing ]; then places_tick || true; fi
 		sleep "$POLL_S"
 	done
 	save_log
@@ -1708,44 +1772,38 @@ after_noteless() {
 	done
 	$SUDO rm -rf "$data_root/rebuild/noteless"
 }
-# refresh_places.py in a worktree of the run's commit (so ~/rm-build stays clean), in the
-# pipeline image (it has pyosmium), as this user so the worktree stays ours. Only the files it
-# changed are kept, under places/ at their path in the repository, with its report and the
-# barrier census.
-places_tree="$work/places-tree"
-drop_places_tree() {
-	"$GIT" -C "$build_dir" worktree remove --force "$places_tree" >/dev/null 2>&1 || rm -rf "$places_tree"
-	"$GIT" -C "$build_dir" worktree prune || true
-}
+# The places files made beside the build (places_tick), taken when they came from the extract
+# there now. Else they are made here, with the build's own memory cap; not after a run stopped at
+# its time limit, which would hold the map as long again.
 after_places() {
-	local tree=$places_tree changed rel
-	if [ ! -f "$data_root/extracts/source.osm.pbf" ]; then
+	local id rc=0
+	if ! id=$(extract_id); then
+		places_stop
 		after_warn places "no extract under $data_root/extracts"
 		return 0
 	fi
-	drop_places_tree
-	if ! "$GIT" -C "$build_dir" worktree add --quiet --detach "$tree" "$commit"; then
-		after_warn places "could not make a worktree of $commit"
-		return 0
+	if [ -n "$places_pid" ] && [ "$places_for" = "$id" ]; then
+		! kill -0 "$places_pid" 2>/dev/null || note "waiting for the places files started beside the build"
+		wait "$places_pid" || rc=$?
+	else
+		places_stop
 	fi
-	if compose run --rm --no-deps -T --user "$(id -u):$(id -g)" \
-		-v "$tree:/work" -v "$after:/after" -e HOME=/after -e PYTHONPATH=/work/src -w /work \
-		--entrypoint python3 rebuild scripts/refresh_places.py --pbf /data/extracts/source.osm.pbf \
-		</dev/null >"$after/places-report.txt" 2>&1 &&
-		changed=$("$GIT" -C "$tree" diff --name-only); then
-		while IFS= read -r rel; do
-			[ -n "$rel" ] || continue
-			mkdir -p "$after/places/$(dirname "$rel")"
-			cp "$tree/$rel" "$after/places/$rel"
-		done <<<"$changed"
-		note "places refreshed: $(grep -c . <<<"$changed" || true) files changed; the report is places-report.txt"
+	if ! places_made "$id" && [ "$rc" != 124 ]; then
+		places_start rebuild "$id"
+		wait "$places_pid" || true
+	fi
+	places_pid=""
+	rm -rf "$after/places"
+	if places_made "$id" && cp -R "$places_dir/." "$after/"; then
+		rm -f "$after/made"
+		note "places refreshed: $(find "$after/places" -type f 2>/dev/null | grep -c . || true) files changed; the report is places-report.txt"
 		! grep -q CHECK "$after/places-report.txt" ||
 			note "WARNING: the places report has CHECK lines (a file shrank); read it before committing"
 	else
-		rm -rf "$after/places"
-		after_warn places "refresh_places.py failed; its output is places-report.txt in after-build.tar"
+		rm -rf "$after/places" "$after/made"
+		cp "$places_dir/places-report.txt" "$after/" 2>/dev/null || true
+		after_warn places "refresh_places.py failed; its output is places-report.txt in after-build.tar, and $places_dir.log"
 	fi
-	drop_places_tree
 }
 # --- report ------------------------------------------------------------------------------
 # The change report beside after and beta (box-report.sh). Started again if a reclaim stopped it;
