@@ -1009,6 +1009,10 @@ REVIEW_READERS = {
     # The nightly facts-changed check against the live map (2026-12-10): writes the
     # facts-changed queue's own listings beside the rebuild's, for the re-rate agent.
     "src/core/rated_facts_live.py",
+    # The cloud box's change report for the owner (2026-12-23): the rebuild's changes alone,
+    # computed there from the two maps and rolled back.
+    "src/core/change_report.py",
+    "src/core/management/commands/change_report.py",
 }
 
 

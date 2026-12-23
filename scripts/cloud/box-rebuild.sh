@@ -15,7 +15,8 @@
 #   (check)   first, every check the box can make, each a numbered PASS or FAIL (--preflight-only
 #             makes them alone and changes nothing): no other copy running; the bucket's
 #             MANIFEST.txt and SHA256SUMS whole, and the same as the box's copy; MANIFEST's commit
-#             the one this run started with; room for four times the inputs, counting what
+#             the one this run started with; the database free for this run (no other run's build
+#             waiting for its upload); room for four times the inputs, counting what
 #             prune-early and the restore free; each extra's scratch (--contours, --photon,
 #             --census; one without room is skipped); the rebuild's own disk gate (pipeline.tiles,
 #             with the disk as it will be at the gate); the memory cap beside PostGIS's 4G; with
@@ -26,7 +27,7 @@
 #   prune-early  each OLDER finished run's bulk on the box (its inputs' tars but its dump, its
 #             out/, beta/, after/ and extras/; all in S3), and the inputs' tars (never the dump) of
 #             an unfinished run no newer than this one (fetched again from S3 if it is carried on;
-#             never of one built but not uploaded, which is a WARNING in the checks),
+#             never of one built but not uploaded: the checks stop a new run while there is one),
 #             and the earlier runs' graphs under DATA_ROOT/tiles (not after this run has fired;
 #             their size kept in tiles/deleted-set-bytes for the rebuild's gate), deleted before
 #             this run fetches; the dumps wait for step prune
@@ -82,6 +83,11 @@
 #             the barrier snapshot) in a git worktree of the run's commit under
 #             ~/cloud-runs/<run>/places-tree, removed after. A failure here is a warning, as for
 #             beta: the run goes on without that file
+#   report    the change report (scripts/cloud/box-report.sh): the old map against the new one and
+#             a fixed set of test routes, one HTML file for the owner to read on his phone. In the
+#             background beside after and beta; the export waits for it for 30 minutes at most
+#             (CLOUD_REPORT_WAIT_S), less when it is done sooner, then stops it and takes the page
+#             it makes from what it has. A failure is a warning
 #   beta      only with --beta-bundle: the beta server's data bundle (tiles and database,
 #             the parts a "New data only" update takes), staged by scripts/beta/ship-data.sh
 #             from this box's stack exactly as it is staged at home. A failure here is a
@@ -94,7 +100,7 @@
 #             (extract.tar), the elevation tiles the rebuild fetched that in/elevation.tar
 #             lacks (elevation-new.tar), the after step's files (after-build.tar, and
 #             noteless-ratings.jsonl.gz with noteless-ratings-summary.json and
-#             unshown-notes.jsonl.gz),
+#             unshown-notes.jsonl.gz), the change report (change-report.html),
 #             the extras' contours.pmtiles and photon.tar, --census's setting.json (the
 #             rebuild's),
 #             MANIFEST.txt and SHA256SUMS
@@ -217,6 +223,9 @@
 # CLOUD_CONTOURS_GB [16], CLOUD_PHOTON_GB [25], CLOUD_CENSUS_GB [3], CLOUD_EXTRAS_WAIT_S [10800],
 # CLOUD_CURL [curl], CLOUD_CENSUS_S3 [s3://<bucket>/rebuild-checkpoints/cache/census],
 # CLOUD_NOTES_S3 [s3://<bucket>/rebuild-checkpoints/cache/notes], CLOUD_NOTES_WAIT_S [10800],
+# CLOUD_BOX_REPORT [box-report.sh beside this], CLOUD_REPORT_WAIT_S [1800],
+# CLOUD_REPORT_GRACE_S [60],
+# CLOUD_REPORT_S3 [s3://<bucket>/rebuild-checkpoints/cache/test-routes],
 # CLOUD_TOKEN_DIR [/dev/shm/routemaker-anthropic-<uid>], CLOUD_TOKEN_SCRIPT
 # [box-anthropic-token.sh beside this], CLOUD_DF [df], CLOUD_STATUS_S [600], CLOUD_RETRY_S [30],
 # CLOUD_UNWEDGE_S [600].
@@ -329,6 +338,8 @@ fi
 # database and fire under the first. The lock goes when this process ends.
 lock_file="${work%/*}/.box-rebuild.lock"
 holder_file="${work%/*}/.box-rebuild.run"
+# The run whose restore the database holds.
+db_run_file="${work%/*}/.box-rebuild.db"
 if [ "$preflight_only" = 1 ]; then
 	: # a test below: it never takes the lock
 elif exec 9>"$lock_file" && ! flock -n 9; then
@@ -408,9 +419,10 @@ if [ "$refire" = 1 ] && [ "$preflight_only" = 0 ]; then
 	# Whether the new job may resume: kept in the state, not only in this process, so an
 	# @reboot copy (which never has --refire or --fresh) fires the way this one would have.
 	# A run fired before these files existed has fire.done: it counts as fired.
+	rm -f "$state/report.done"
 	[ ! -e "$state/fire.done" ] || touch "$state/fired-before"
 	if [ "$fresh" = 1 ]; then touch "$state/fresh-wanted"; else rm -f "$state/fresh-wanted"; fi
-	rm -f "$state/fire.done" "$state/job" "$state/failed-after-swap" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/beta.done" "$state/export.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
+	rm -f "$state/fire.done" "$state/job" "$state/failed-after-swap" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/beta.done" "$state/export.done" "$state/map-sent.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
 fi
 # --notes and its ids (none secret), remembered for the run like the extras.
 if [ "$notes" = 1 ]; then
@@ -639,7 +651,8 @@ prunable() {
 # Built, its result not uploaded: this disk holds the only copy, so its files stay.
 built_not_sent() {
 	local st="${work%/*}/$1/state"
-	{ [ -e "$st/wait.done" ] || [ -e "$st/export.done" ]; } && ! other_finished "$1"
+	{ [ -e "$st/wait.done" ] || [ -e "$st/export.done" ]; } && [ ! -e "$st/map-sent.done" ] &&
+		! other_finished "$1"
 }
 # An unfinished run no newer than this one (a failed run, yesterday's among them): this run's
 # restore replaces the database it built from, so its inputs' tars on the box are only a copy of
@@ -703,7 +716,7 @@ early_prune_paths() {
 # The last, the pipeline's own (rebuild_preflight), needs the stack: it runs just before the fire.
 census_wanted=0
 for x in ${wanted[@]+"${wanted[@]}"}; do [ "$x" != census ] || census_wanted=1; done
-sf_begin box-rebuild $((8 + ${#wanted[@]} + census_wanted))
+sf_begin box-rebuild $((9 + ${#wanted[@]} + census_wanted))
 # shellcheck disable=SC2034 # read by sf_finish (scripts/lib/script-format.sh)
 [ "$preflight_only" = 1 ] || sf_log="$HOME/cloud-rebuild.log"
 step preflight
@@ -758,11 +771,24 @@ started=$(cat "$state/commit" 2>/dev/null || true)
 	die "this run was started at commit $started and MANIFEST.txt names $commit; send the inputs to a new run name, or remove $state to start this run again"
 sf_pass
 
-for other in "${work%/*}"/*/; do
-	other=$(basename "$other")
-	[ "$other" != "$run" ] && built_not_sent "$other" || continue
-	note "WARNING: run $other is built but not uploaded, and this run takes its place on the box. To keep it, run box-rebuild.sh $parent/$other first"
-done
+# One database serves every run on the box, and each restore replaces it. So a run that has not
+# restored stops while another's build may be only here, and one whose database a later run
+# replaced stops rather than build or export that run's map as its own.
+sf_test "the box's database is free for this run"
+db_run=$(cat "$db_run_file" 2>/dev/null || true)
+if ! done_already restore; then
+	for other in "${work%/*}"/*/; do
+		other=$(basename "$other")
+		[ "$other" != "$run" ] && built_not_sent "$other" || continue
+		# Not exported, and its database replaced since: nothing is left to save.
+		[ -e "${work%/*}/$other/state/export.done" ] || [ "${db_run:-$other}" = "$other" ] || continue
+		die "run $other is built and its result is not seen in S3. To keep it, first run on the box: box-rebuild.sh $parent/$other. To give it up, delete its @reboot line (crontab -e), then ${work%/*}/$other"
+	done
+elif [ "${db_run:-$run}" != "$run" ] && ! done_already export; then
+	die "run $db_run has replaced this run's database. Send the inputs to a new run name, or remove $state to start this run again"
+fi
+sf_pass
+
 sf_test "room on the box's disk for this run (its inputs, unpacked, and its result)"
 read -r _ _ free <<<"$(disk_of "$work")"
 [[ "$free" =~ ^[0-9]+$ ]] || die "cannot read the free space under ${work%/*}"
@@ -1347,6 +1373,7 @@ step restore
 if ! done_already restore; then
 	note "restoring $backup into a fresh database"
 	compose down
+	echo "$run" >"$db_run_file"
 	$SUDO rm -rf "${data_root:?}/postgres"
 	# The earlier runs' graphs went at step prune-early; prepare_data_root.sh puts
 	# tiles/<variant>/current back.
@@ -1392,6 +1419,10 @@ if ! done_already restore; then
 	# synchronous_commit is off on the box, so the last commits could still be lost to a
 	# reclaim: a checkpoint makes the whole restore durable before it is marked done, so a
 	# restart never skips a restore it lost.
+	# Which map the run was sent, and its table's schema: a rename keeps the oid, so the change
+	# report can tell this map from an earlier try's of the same run in live_old.
+	psql_ "SELECT 'live'::regnamespace::oid || ' ' || max(build_id) FROM valhalla_upstream" \
+		>"$state/old-map" 2>/dev/null || rm -f "$state/old-map"
 	psql_ "CHECKPOINT" >/dev/null || die "the checkpoint after the restore failed. Rerun this command to restore again"
 	mark restore
 fi
@@ -1691,6 +1722,75 @@ after_places() {
 	fi
 	drop_places_tree
 }
+# --- report ------------------------------------------------------------------------------
+# The change report beside after and beta (box-report.sh). Started again if a reclaim stopped it;
+# finished before the export, which renames the new table. Waited for at most CLOUD_REPORT_WAIT_S
+# (our default, 30 minutes), then stopped: it has CLOUD_REPORT_GRACE_S to make its page from what
+# it has. In a session of its own, so that whatever it started can be killed with it.
+box_report=${CLOUD_BOX_REPORT:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/box-report.sh}
+report_dir="$work/report" report_pid=""
+report_start() {
+	local old_map new_build oid bucket=${url#s3://} is_home=0 made_for=""
+	new_build=$(psql_ "SELECT max(build_id) FROM valhalla_upstream") || return 1
+	old_map=$(cat "$state/old-map" 2>/dev/null || true)
+	oid=$(psql_ "SELECT to_regnamespace('live_old')::oid") || return 1
+	[ -z "$old_map" ] || [ "${old_map%% *}" != "$oid" ] || is_home=1
+	mkdir -p "$report_dir"
+	# A copy an earlier run of this command started may still be at work: its folder, with its
+	# lock, is never removed under it.
+	if ! flock -n "$report_dir/.lock" true; then
+		read -r report_pid made_for <"$report_dir/.lock" || true
+		if [ "$made_for" = "$new_build" ]; then
+			note "the change report an earlier copy of this command started is still being made; keeping it"
+			return 0
+		fi
+		note "stopping an earlier change report, of ${made_for:-an unknown build}"
+		report_stop
+	fi
+	rm -f "$report_dir"/change-report.html*
+	setsid bash "$box_report" "$build_dir" "$data_root" "$report_dir" \
+		"${CLOUD_REPORT_S3:-s3://${bucket%%/*}/rebuild-checkpoints/cache/test-routes}" \
+		"$new_build" "${old_map#* }" "$is_home" </dev/null >"$report_dir/report.log" 2>&1 9>&- &
+	report_pid=$!
+	note "making the change report in the background; its log is $report_dir/report.log"
+}
+# Until the report has ended, or this many seconds have gone.
+report_wait() {
+	local until=$((SECONDS + $1))
+	while kill -0 "$report_pid" 2>/dev/null && [ "$SECONDS" -lt "$until" ]; do sleep 0.2; done
+}
+# It ends itself on the TERM; whatever is left of its session then goes, and its commands in the
+# container and its routers are cleared again, as a killed copy could not.
+report_stop() {
+	[ -n "$report_pid" ] || return 0
+	kill -TERM "$report_pid" 2>/dev/null || true
+	report_wait "${CLOUD_REPORT_GRACE_S:-60}"
+	pkill -KILL -s "$report_pid" 2>/dev/null || true
+	kill -KILL "$report_pid" 2>/dev/null || true
+	wait "$report_pid" 2>/dev/null || true
+	timeout -k 5 90 bash "$box_report" --clean "$build_dir" </dev/null 9>&- ||
+		note "WARNING: could not clear what the change report left running"
+	report_pid=""
+}
+report_finish() {
+	local wait_s=${CLOUD_REPORT_WAIT_S:-1800}
+	if [ -n "$report_pid" ] && kill -0 "$report_pid" 2>/dev/null; then
+		note "waiting for the change report, $wait_s s at most"
+		report_wait "$wait_s"
+	fi
+	report_stop
+	if [ -s "$report_dir/change-report.html" ]; then
+		note "the change report is made"
+		grep WARNING "$report_dir/report.log" 2>/dev/null || true
+	else
+		note "WARNING: no change report from this run; the end of its log, $report_dir/report.log:"
+		tail -n 20 "$report_dir/report.log" 2>/dev/null || true
+	fi
+}
+if ! done_already report && ! done_already export; then
+	report_start || note "WARNING: the change report was not started"
+fi
+
 if ! done_already after; then
 	if done_already export; then
 		after_warn "after-build files" "the export already renamed the table they are built from"
@@ -1754,6 +1854,11 @@ if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
 		esac
 	done
 fi
+if ! done_already report && ! done_already export; then
+	report_finish || note "WARNING: the change report's step stopped"
+	mark report
+fi
+
 if ! done_already export; then
 	builds=$(served_build)
 	[ "${builds%% *}" = 1 ] || die "the settings rows name more than one build ($builds); the swap did not finish"
@@ -1817,6 +1922,13 @@ if ! done_already export; then
 			note "WARNING: could not put $f in $work/out"
 		fi
 	done
+	if [ -s "$report_dir/change-report.html" ]; then
+		if ln -f "$report_dir/change-report.html" "$work/out/change-report.html"; then
+			extras+=(change-report.html)
+		else
+			note "WARNING: could not put change-report.html in $work/out"
+		fi
+	fi
 	# The extras' files, linked (not copied) into out/.
 	if [ "$census_on" = 1 ]; then
 		mkdir -p "$census_out"
@@ -1893,6 +2005,7 @@ if ! done_already upload; then
 		upload_fail "the build to $url/out/"
 	retry3 "$AWS" s3 cp "$work/out/SHA256SUMS" "$url/out/SHA256SUMS" --only-show-errors ||
 		upload_fail "$url/out/SHA256SUMS"
+	mark map-sent
 	if done_already beta; then
 		# The stage holds links to the graphs; `aws s3 cp` follows them. Its manifest and
 		# checksums go last, so a bundle that stopped part way is one receive-data.sh refuses.
@@ -2100,6 +2213,7 @@ ckpt_off=""
 [ -z "$newest_log" ] || ckpt_off=$(zcat "$newest_log" 2>/dev/null | grep -o 'checkpoint bookkeeping failed while [^;]*' | tail -n1) || true
 [ -z "$ckpt_off" ] || note "WARNING: checkpoints off (${ckpt_off#checkpoint bookkeeping }): a retry of this build would have started over"
 note "done: build $(sed -n 's/^build=//p' "$work/out/MANIFEST.txt") is at $url/out/"
+[ ! -s "$work/out/change-report.html" ] || note "what it changed, to read on a phone: $url/out/change-report.html"
 note "next, at home: scripts/cloud/import-result.sh $url"
 [ ! -e "$state/notes-wanted" ] || note "the notes (--notes): $url/notes/ (import-result.sh fetches them)"
 if done_already beta; then

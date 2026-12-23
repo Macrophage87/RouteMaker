@@ -399,7 +399,8 @@ def _road_name(row: dict, named: dict[int, dict]) -> str:
 
 def _road(row: dict, name: str) -> dict:
     tier, half = int(row["stress_tier"]), row.get("stress_half") is True
-    facts = [f for f in info.road_facts(row) if f["input"]]
+    # Without the traffic estimate: the rating does not rest on it.
+    facts = [f for f in info.road_facts({**row, "volume_estimate": None}) if f["input"]]
     path = bool(row.get("is_trail_class")) or info.is_mtb_trail(row)
     return {
         "name": name,
