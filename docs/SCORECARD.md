@@ -77,9 +77,10 @@ direct from Default is `--stress 25` (`core.presets.stress_notches("default", 70
 ## Nightly on beta
 
 The owner, 2026-11-12, chose both: nightly on beta's own routers, and on the PC when he starts it.
-On beta, `scripts/beta/alert.sh scorecard` runs from a systemd user timer at 3 AM Eastern (our
-default), on the host, beside the alert timers. It plans the whole set through the api's own
-POST /api/route on 127.0.0.1, so riders' routing slots and rate limits apply to it as to anyone:
+On beta, `scripts/beta/alert.sh scorecard` runs from a systemd user timer at 05:15 UTC (our
+default, in UTC so it never meets the 07:00 UTC backup), on the host, beside the alert timers.
+It plans the whole set through the api's own POST /api/route on 127.0.0.1, so riders' routing
+slots and rate limits apply to it as to anyone:
 one plan at a time, a 2 s pause, a plan refused as busy (429 or 503) tries once more a minute
 later, and no new plan starts after 90 minutes (all our defaults, unmeasured). Runs are kept in
 `$RM_STATE/scorecard/` (the last 60, our default), never in the database or the repository.

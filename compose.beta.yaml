@@ -39,8 +39,11 @@
 #   service            cap      cpus  measured idle        why this cap
 #   postgis            1024M    1.5   0.21 GB              shared_buffers 256M + ~40 backends' work_mem
 #                                                          + 64M maintenance (pg_restore) + page cache
-#   api                2048M    2.0   0.55 GB at 7 workers 6 workers is about 0.48 GB; the rest is for
-#                                                          two route plans and tile draws at once.
+#   api                2048M    2.0   0.55 GB at 7 workers 6 workers: 170 MB each fresh, 266-542 MB
+#                                                          after large plans (2026-12-23, OOM-killed);
+#                                                          now data preloaded in the master and shared,
+#                                                          workers recycled (gunicorn_conf.py): 6 with
+#                                                          all data read 2.0 -> 0.97 GB PSS (local)
 #                                                          1450M until 2026-11-14: OOM-killed at
 #                                                          1.42 GB under heavy plans and traces
 #   photon             1300M    1.0   1.04 GB at -Xmx1g    heap 896M + direct buffers capped at 192M
@@ -182,6 +185,12 @@ services:
       ROUTE_CACHE_LOCATION: memcached:11211
       # The calmer-route search's later look (core.calmer_later; 0: off).
       CALMER_LATER: ${CALMER_LATER:-1}
+      # Two glibc malloc arenas, not up to eight per host core, for a worker's many threads
+      # (router pool, later look, timers), so less freed memory is kept. Effect unmeasured.
+      MALLOC_ARENA_MAX: "2"
+      # A worker holding over this many MB of its own (not shared with the master) is retired
+      # (src/config/gunicorn_conf.py; 0: off).
+      GUNICORN_RECYCLE_RSS_MB: ${GUNICORN_RECYCLE_RSS_MB:-200}
     # Started with the api, but never a reason the api does not start: a memcached that is
     # missing or down is passed over, and each plan is made as if nothing were kept.
     depends_on:
@@ -219,6 +228,8 @@ services:
       # The road facts check runs here: it feeds the re-rate agent. Junction re-rates run at home.
       JUNCTION_FACTS_CHECK_OFF: "1"
       STRESS_PREDRAW_WORKERS: "1"
+      # Two glibc malloc arenas for the task threads, as on the api. Effect unmeasured.
+      MALLOC_ARENA_MAX: "2"
       ANTHROPIC_IDENTITY_TOKEN_FILE: ${ANTHROPIC_IDENTITY_TOKEN_FILE:-/run/anthropic-wif/token}
       ANTHROPIC_WORKSPACE_ID: ${ANTHROPIC_WORKSPACE_ID:-}
     volumes:

@@ -1274,10 +1274,15 @@ def test_corridor_options_keep_the_connectors_call_budget(monkeypatch) -> None:
 
 
 def test_corridor_options_cut_short_are_not_kept(monkeypatch) -> None:
-    for limited in ("busy", "time"):
+    # Each reason passes, so the next ask may find the corridors: not kept.
+    for limited in ("busy", "time", "memory", "corridor_read"):
         info = {"asked": 0, "limited": limited}
         _, _found, failures, _asked = _stage(monkeypatch, 970.0, 1000.0, info=info)
-        assert failures == 1
+        assert failures == 1, limited
+    # One that would be the same next time is kept.
+    info = {"asked": 0, "limited": "untraceable"}
+    _, _found, failures, _asked = _stage(monkeypatch, 970.0, 1000.0, info=info)
+    assert failures == 0
     _, found, failures, _asked = _stage(
         monkeypatch, 970.0, 1000.0, raises=routing.DeadlineExceeded("late")
     )
@@ -1572,6 +1577,26 @@ def test_a_far_trip_from_the_location_keeps_two_minutes(held_threads) -> None:
     calmer_later.offer(answered, original, None, routing.clock(), far=True)
     until = held_threads[0].args[-4]
     assert until == pytest.approx(routing.clock() + calmer_later.KEEP_S, abs=1)
+
+
+def test_no_far_look_while_memory_is_tight(held_threads, monkeypatch, tmp_path) -> None:
+    # Beta, 2026-12-23: a worker OOM-killed about every two minutes once every far trip looked.
+    limit, stat = tmp_path / "memory.max", tmp_path / "memory.stat"
+    limit.write_text("2147483648\n")
+    stat.write_text(f"anon {int(0.95 * 2147483648)}\nfile 100\n")
+    monkeypatch.setattr(ratelimit, "MEMORY_FILES", ((str(limit), str(stat), "anon"),))
+    answered, original = answered_as(None)
+    offered = calmer_later.offer(answered, original, None, routing.clock(), far=True)
+    assert offered is answered and held_threads == []
+    # A search that ran out of time is still looked at again.
+    answered, original = answered_as("time")
+    offered = calmer_later.offer(answered, original, None, routing.clock(), far=True)
+    assert offered["calm_search"]["later"]
+    # Room again (beta's usual 76%): the far look runs.
+    stat.write_text(f"anon {int(0.76 * 2147483648)}\n")
+    answered, original = answered_as(None)
+    offered = calmer_later.offer(answered, original, None, routing.clock(), far=True)
+    assert offered["calm_search"]["later"]
 
 
 @pytest.mark.parametrize(("limited", "loop"), [(None, True), ("seeking", False)])

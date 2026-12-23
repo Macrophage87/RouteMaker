@@ -2413,3 +2413,112 @@ def test_the_heartbeat_still_beats_when_closing_fails(monkeypatch) -> None:
 
     run = ScheduledRun.objects.filter(task="worker_heartbeat").latest("started_at")
     assert run.succeeded and "closed" not in run.detail
+
+
+# --- A nightly backup killed mid-dump (the worker's OOM kill, 2026-12-23) ---------------------
+
+
+def backup_night():
+    """(now, tick): ten minutes after the newest backup time, with a dead backup job that
+    started a minute after it, as the rows a SIGKILL leaves."""
+    from core.runs import backup_tick
+
+    tick = backup_tick()
+    started = tick + timedelta(minutes=1)
+    job_id = make_job("nightly_backup", "doing", timezone.now() - started, worker="gone")
+    return tick + timedelta(minutes=10), tick, job_id
+
+
+@db
+def test_a_killed_backup_is_requeued_once_a_night_by_the_heartbeat() -> None:
+    from core.runs import requeue_killed_backup
+
+    now, _, job_id = backup_night()
+    assert requeue_killed_backup(now)["id"] == job_id
+    assert job_status(job_id) == "todo"
+    # Killed again: the second death is the operator's (unwedge_job), not another requeue.
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE procrastinate_jobs SET status = 'doing' WHERE id = %s", [job_id])
+    assert requeue_killed_backup(now + timedelta(minutes=5)) is None
+    assert job_status(job_id) == "doing"
+
+
+@db
+def test_a_killed_backup_is_left_alone_late_in_the_morning_or_from_an_earlier_night() -> None:
+    from core.runs import requeue_killed_backup
+
+    now, tick, job_id = backup_night()
+    assert requeue_killed_backup(tick + timedelta(hours=2)) is None
+    assert requeue_killed_backup(now + timedelta(days=1)) is None  # tomorrow's tick is newer
+    assert job_status(job_id) == "doing"
+
+
+@db
+def test_a_backup_whose_worker_still_beats_is_never_requeued() -> None:
+    from core.runs import backup_tick, requeue_killed_backup
+
+    tick = backup_tick()
+    job_id = make_job(
+        "nightly_backup", "doing", timezone.now() - tick - timedelta(minutes=1), worker="stale"
+    )
+    # Silent for a minute: past unwedge_job's 30 s, inside the 5 minutes this one asks.
+    assert requeue_killed_backup(tick + timedelta(minutes=10)) is None
+    assert job_status(job_id) == "doing"
+
+
+@db
+def test_no_requeue_once_a_backup_has_succeeded_tonight() -> None:
+    from core.models import ScheduledRun
+    from core.runs import requeue_killed_backup
+
+    now, tick, job_id = backup_night()
+    ScheduledRun.objects.create(
+        task="nightly_backup",
+        started_at=tick + timedelta(minutes=2),
+        finished_at=now,
+        succeeded=True,
+    )
+    assert requeue_killed_backup(now) is None
+    assert job_status(job_id) == "doing"
+
+
+@db
+def test_check_operations_says_when_tonights_backup_is_missing() -> None:
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    from core.models import ScheduledRun
+    from core.runs import STALE_AFTER, backup_tick, missing_backup
+
+    now = timezone.now()
+    deployment_up_since(timedelta(days=3))
+    for task in STALE_AFTER:
+        ScheduledRun.objects.create(
+            task=task, started_at=now - timedelta(minutes=1), finished_at=now, succeeded=True
+        )
+    ScheduledRun.objects.filter(task="nightly_backup").update(started_at=now - timedelta(hours=25))
+    out = StringIO()
+    with pytest.raises(SystemExit) as exit_code:
+        call_command("check_operations", stdout=out)
+    printed = out.getvalue()
+    # The newest backup time 45 minutes past is always under 25 hours ago.
+    assert exit_code.value.code == 1
+    assert "no backup: no nightly_backup has succeeded since" in printed, printed
+    assert "1 nightly backup missing" in printed
+    # 44 minutes after the backup time it is not yet late; 46, it is.
+    tick = backup_tick(now)
+    assert missing_backup(tick + timedelta(minutes=44)) != tick
+    assert missing_backup(tick + timedelta(minutes=46)) == tick
+
+
+@db
+def test_the_heartbeat_names_the_backup_it_requeued(monkeypatch) -> None:
+    import core.runs
+    from config.procrastinate import worker_heartbeat
+    from core.models import ScheduledRun
+
+    monkeypatch.setattr(core.runs, "requeue_killed_backup", lambda now=None: {"id": 41})
+    worker_heartbeat(timestamp=0)
+    run = ScheduledRun.objects.filter(task="worker_heartbeat").latest("started_at")
+    assert run.succeeded and "requeued killed backup 41" in run.detail
