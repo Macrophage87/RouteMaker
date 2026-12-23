@@ -71,6 +71,7 @@ Contents:
 - [Park agency trail closures (v0.26.0)](#park-agency-trail-closures-v0260)
 - [Deer-management closures (v0.12.3)](#deer-management-closures-v0123)
 - [DDOT bus lanes](#ddot-bus-lanes)
+- [Traffic estimates (HPMS)](#traffic-estimates-hpms)
 - [DC pavement condition (DC-PCI)](#dc-pavement-condition-dc-pci)
 - [Agency traffic signals (signals.json)](#agency-traffic-signals-signalsjson)
 - [Flashing beacons (no rebuild)](#flashing-beacons-no-rebuild)
@@ -7353,6 +7354,35 @@ raters only (`pipeline.bus_lanes`): no level, price or graph tag reads them. To 
    a shared bus-bike lane on N, a bus lane on N, none on N)`. Without the file it logs
    `... ddot-bus-lanes.json is absent, so DDOT's bus lanes are not read`, and nothing else
    changes. The road panel's "Bus lane" line appears once the rebuilt table is live.
+
+## Traffic estimates (HPMS)
+
+A road no agency counted gets a labeled estimate for the road panel and the raters
+(`pipeline.traffic_estimates`; docs/SOURCES.md, "HPMS traffic figures (FHWA)"): the federal HPMS
+figure where one matches, else one from Census homes and jobs and counted roads like it. No level,
+price or graph tag reads it. The Census part needs `--census` on the box or an installed
+`setting.json`; without either the estimate comes from like roads alone and says so. To install HPMS:
+
+1. On the host, one run per state of the areas built (whole states; `--bbox=W,S,E,N` cuts one down):
+
+   ```
+   for s in DC MD VA WV PA DE FL; do python3 scripts/fetch_hpms.py --state $s --out-dir ~/rmdata/datasets; done
+   ```
+
+   and copy the `hpms-*` folders to `$DATA_ROOT/reference/inputs/` as for DC-PCI below.
+2. In the rebuild container, every state in one run (a rerun replaces the whole file, so check the
+   line it prints for each state):
+   `python scripts/install_reference_data.py --data-root /data --hpms
+   /data/reference/inputs/hpms-dc/hpms-dc.jsonl.gz --hpms ...`. It holds one state at a time:
+   two million made-up sections took 0.6 GB and 86 s (2026-12-23).
+3. The cloud box needs nothing more: `send-inputs.sh` sends the whole reference folder.
+4. The rebuild logs `traffic estimates: N roads with no count: N from HPMS (...), N from like
+   roads and the Census, N from like roads alone, N with none`. Without the file it warns and uses
+   the rest alone. An error leaves roads "Not counted" and the build goes on; running out of memory
+   would still stop it, so the lines are matched one half-degree tile at a time.
+   Measured on made-up maps of repeated DC-area roads (2026-12-23): 208,000 roads added 0.5 GB and
+   105 s on one worker; 624,000 added 1.4 GB and 139 s on four. Not yet measured on a real build;
+   by those, 2.5 million roads would add about 3 GB.
 
 ## DC pavement condition (DC-PCI)
 

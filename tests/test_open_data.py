@@ -136,6 +136,20 @@ class TestRoadRow:
         assert (dc["aadt"], dc["aadt_year"], dc["aadt_source"]) == (12000, 2024, "ddot")
         assert dc["md_count_linked"] is False
 
+    def test_an_estimate_is_never_the_count_and_marylands_is_left_out(self):
+        estimate = {"aadt": 1200, "low": 400, "high": 3000, "source": "census"}
+        out = open_data.road_row(seg(volume_estimate=json.dumps(estimate)), ACCESS)
+        assert out["aadt"] is None and out["aadt_estimate"] == 1200
+        assert (out["aadt_estimate_low"], out["aadt_estimate_high"]) == (400, 3000)
+        assert (out["aadt_estimate_source"], out["aadt_estimate_average"]) == ("census", False)
+        for row in (
+            seg(volume_estimate={**estimate, "maryland": True}),
+            seg(volume_estimate=estimate, volume_aadt=900, volume_source="vdot"),
+            seg(),
+        ):
+            out = open_data.road_row(row, ACCESS)
+            assert out["aadt_estimate"] is None and out["aadt_estimate_source"] is None
+
     def test_open_agency_levels_are_carried(self):
         row = seg(stress_ratings=ratings("ddot", agencies=[("ddot", 2.5), ("moco", 3)]))
         out = open_data.road_row(row, ACCESS)

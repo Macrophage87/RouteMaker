@@ -1031,7 +1031,7 @@ limit, traffic, through lanes, bike lane, shoulder, bike lane width, parking bes
 as "Suburban: about 1,600 people and about 390 jobs within half a mile of a spot here" (from the 2020 Census and the
 Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")} The band is a label only; whether the road is urban or rural, from Census
 urban areas {c("census")}, is what the level reads. In DC, pavement from DDOT's survey
-shows too; it does not change the level either.{next_map("0.46.0", " From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only.", " DDOT's bus lanes show too, and that bikes may use them; information only.")} Paths and trails have no facts.</li>
+shows too; it does not change the level either.{next_map("0.46.0", " From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only.", " DDOT's bus lanes show too, and that bikes may use them; information only.")} {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Paths and trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
 <li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one {c("mapillary_api")}, and <strong>Edit in
