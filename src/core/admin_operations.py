@@ -43,6 +43,7 @@ from .runs import (
     unmeasured_disk_message,
     wedged_jobs,
 )
+from .transit_refresh import not_fetched
 
 # How many of each list the page shows. Enough to see a pattern, few enough that
 # the page stays one screen.
@@ -109,6 +110,8 @@ class ScheduledRunAdmin(admin.ModelAdmin):
             ),
             # The transit timetables' end, the same line `check_operations` alerts with.
             "transit_alert": transit.schedule_alert(settings.TRANSIT_SCHEDULE_PATH),
+            # The agencies whose timetable is not their newly fetched feed, and why.
+            "transit_not_fetched": not_fetched(transit.refresh_status().get("feeds") or {}),
             "failed_jobs": failed_jobs(RECENT_FAILURES),
             "recent_runs": ScheduledRun.objects.order_by("-started_at")[:RECENT_RUNS],
             **(extra_context or {}),

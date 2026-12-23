@@ -8,7 +8,6 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
-import { SheetFrame } from "./Sidebar.tsx";
 import { Icon } from "./Icon.tsx";
 import type { Dials } from "./lib/dials.ts";
 import type { LonLat } from "./lib/geo.ts";
@@ -38,7 +37,7 @@ import {
   type ReachDirection,
   type ReachView,
 } from "./lib/reach.ts";
-import { SHEET_TITLES, copyText } from "./lib/sidebar.ts";
+import { copyText } from "./lib/sidebar.ts";
 import { t } from "./lib/i18n.ts";
 
 const SOURCE = "reach";
@@ -98,8 +97,6 @@ function outerBounds(answer: ReachAnswer): [[number, number], [number, number]] 
 
 interface Props {
   open: boolean;
-  onBack: () => void;
-  backLabel: string;
   getMap: () => MapLibreMap | null;
   /** The map has loaded (MapView's onReady): rings that came before it are drawn then. */
   mapReady: boolean;
@@ -116,7 +113,7 @@ interface Props {
   onRideSettings: (opener: HTMLElement) => void;
 }
 
-export function ReachSheet({ open, onBack, backLabel, getMap, mapReady, points, loop, preset, dials, runPaceKmh, view, onView, home, onRideSettings }: Props) {
+export function ReachSheet({ open, getMap, mapReady, points, loop, preset, dials, runPaceKmh, view, onView, home, onRideSettings }: Props) {
   const [answer, setAnswer] = useState<ReachAnswer | null>(null);
   const [said, setSaid] = useState("");
   const [busy, setBusy] = useState(false);
@@ -207,120 +204,118 @@ export function ReachSheet({ open, onBack, backLabel, getMap, mapReady, points, 
   const names = reachPointNames(points, loop);
 
   return (
-    <SheetFrame id="sheet-reach" title={SHEET_TITLES.reach} open={open} onBack={onBack} backLabel={backLabel}>
-      <div className="reach-sheet">
-        <p className="reach-answer" role="status" aria-live="polite" aria-busy={busy}>
-          {answer && !busy ? reachSentence(answer, points.length) : said}
+    <div className="reach-sheet">
+      <p className="reach-answer" role="status" aria-live="polite" aria-busy={busy}>
+        {answer && !busy ? reachSentence(answer, points.length) : said}
+      </p>
+      {notes.map((note) => (
+        <p key={note} className="hint">
+          {note}
         </p>
-        {notes.map((note) => (
-          <p key={note} className="hint">
-            {note}
-          </p>
+      ))}
+
+      <fieldset className="reach-choice">
+        <legend>{t("Rings")}</legend>
+        <label>
+          <input type="radio" name="reach-direction" checked={view.direction === "from"} onChange={() => direction("from")} /> {multi ? t("From the points") : t("From the point")}
+        </label>
+        <label>
+          <input type="radio" name="reach-direction" checked={view.direction === "to"} onChange={() => direction("to")} /> {multi ? t("To the points") : t("To the point")}
+        </label>
+      </fieldset>
+
+      <fieldset className="reach-choice">
+        <legend>{t("Minutes")}</legend>
+        {REACH_MINUTES.map((m) => (
+          <label key={m}>
+            <input
+              type="checkbox"
+              checked={view.minutes.includes(m)}
+              aria-describedby={view.minutes.length === 1 && view.minutes.includes(m) ? "reach-minutes-hint" : undefined}
+              onChange={() => onView({ ...view, minutes: toggleMinutes(view.minutes, m) })}
+            />{" "}
+            {t("{minutes} min", { minutes: m })}
+          </label>
         ))}
+        {view.minutes.length === 1 && (
+          <p id="reach-minutes-hint" className="hint">
+            {t("At least one ring stays on.")}
+          </p>
+        )}
+      </fieldset>
 
+      {multi && (
         <fieldset className="reach-choice">
-          <legend>{t("Rings")}</legend>
+          <legend>{t("Several points")}</legend>
           <label>
-            <input type="radio" name="reach-direction" checked={view.direction === "from"} onChange={() => direction("from")} /> {multi ? t("From the points") : t("From the point")}
+            <input type="radio" name="reach-combine" checked={view.combine === "any"} onChange={() => combine("any")} /> {t("Any of them")}
           </label>
           <label>
-            <input type="radio" name="reach-direction" checked={view.direction === "to"} onChange={() => direction("to")} /> {multi ? t("To the points") : t("To the point")}
+            <input type="radio" name="reach-combine" checked={view.combine === "all"} onChange={() => combine("all")} /> {t("All of them")}
+          </label>
+          <label>
+            <input type="radio" name="reach-combine" checked={view.combine === "each"} onChange={() => combine("each")} /> {t("Side by side")}
           </label>
         </fieldset>
+      )}
 
-        <fieldset className="reach-choice">
-          <legend>{t("Minutes")}</legend>
-          {REACH_MINUTES.map((m) => (
-            <label key={m}>
-              <input
-                type="checkbox"
-                checked={view.minutes.includes(m)}
-                aria-describedby={view.minutes.length === 1 && view.minutes.includes(m) ? "reach-minutes-hint" : undefined}
-                onChange={() => onView({ ...view, minutes: toggleMinutes(view.minutes, m) })}
-              />{" "}
-              {t("{minutes} min", { minutes: m })}
-            </label>
+      {!onFoot && !sideBySide(points.length, view) && answer?.calm_offered !== false && (
+        <div>
+          <label className="reach-calm">
+            <input type="checkbox" checked={view.calm} onChange={(e) => onView({ ...view, calm: e.target.checked })} /> {t("Low-stress streets")}
+          </label>
+          <p className="hint">{t("Dashed: the same minutes on Low-stress streets only.")}</p>
+        </div>
+      )}
+
+      <p className="reach-ride">
+        {t("{rideType}, with your Ride settings.", { rideType: presetLabel(preset) })}{" "}
+        <button type="button" className="link" onClick={(e) => onRideSettings(e.currentTarget)}>
+          {t("Change")}
+        </button>
+      </p>
+
+      {answer && (
+        <details className="reach-rings">
+          <summary>{t("Ring by ring")}</summary>
+          {answer.groups.map((group, g) => (
+            <div key={g}>
+              {answer.groups.length > 1 && (
+                <h3>
+                  {/* The colour its rings have on the map (reachFeatures), beside the marker's own name. */}
+                  <span className="reach-key" aria-hidden="true" style={{ background: REACH_COLOURS[(group.point ?? g) % REACH_COLOURS.length] }} />
+                  {names[group.point ?? g] ?? t("Point {number}", { number: (group.point ?? g) + 1 })}
+                </h3>
+              )}
+              <ul>
+                {group.rings.map((ring) => (
+                  <li key={ring.minutes}>
+                    <strong>{t("{minutes} min", { minutes: ring.minutes })}</strong>: {areaText(ring.area_sq_mi, ring.area_km2)}; {placesText(ring.places)}.
+                  </li>
+                ))}
+              </ul>
+              {group.metro_stations.length > 0 && <p className="hint">{t("Metro: {stations}.", { stations: group.metro_stations.join(", ") })}</p>}
+            </div>
           ))}
-          {view.minutes.length === 1 && (
-            <p id="reach-minutes-hint" className="hint">
-              {t("At least one ring stays on.")}
-            </p>
-          )}
-        </fieldset>
+        </details>
+      )}
 
-        {multi && (
-          <fieldset className="reach-choice">
-            <legend>{t("Several points")}</legend>
-            <label>
-              <input type="radio" name="reach-combine" checked={view.combine === "any"} onChange={() => combine("any")} /> {t("Any of them")}
-            </label>
-            <label>
-              <input type="radio" name="reach-combine" checked={view.combine === "all"} onChange={() => combine("all")} /> {t("All of them")}
-            </label>
-            <label>
-              <input type="radio" name="reach-combine" checked={view.combine === "each"} onChange={() => combine("each")} /> {t("Side by side")}
-            </label>
-          </fieldset>
+      <p>
+        <button type="button" className="chip" onClick={share} disabled={!answer} aria-describedby={answer ? undefined : "reach-share-hint"}>
+          <Icon name="link" size={16} />
+          {t("Share these rings")}
+        </button>
+        {!answer && (
+          <span id="reach-share-hint" className="hint">
+            {" "}
+            {t("Ready once the rings are drawn.")}
+          </span>
         )}
-
-        {!onFoot && !sideBySide(points.length, view) && answer?.calm_offered !== false && (
-          <div>
-            <label className="reach-calm">
-              <input type="checkbox" checked={view.calm} onChange={(e) => onView({ ...view, calm: e.target.checked })} /> {t("Low-stress streets")}
-            </label>
-            <p className="hint">{t("Dashed: the same minutes on Low-stress streets only.")}</p>
-          </div>
-        )}
-
-        <p className="reach-ride">
-          {t("{rideType}, with your Ride settings.", { rideType: presetLabel(preset) })}{" "}
-          <button type="button" className="link" onClick={(e) => onRideSettings(e.currentTarget)}>
-            {t("Change")}
-          </button>
-        </p>
-
-        {answer && (
-          <details className="reach-rings">
-            <summary>{t("Ring by ring")}</summary>
-            {answer.groups.map((group, g) => (
-              <div key={g}>
-                {answer.groups.length > 1 && (
-                  <h3>
-                    {/* The colour its rings have on the map (reachFeatures), beside the marker's own name. */}
-                    <span className="reach-key" aria-hidden="true" style={{ background: REACH_COLOURS[(group.point ?? g) % REACH_COLOURS.length] }} />
-                    {names[group.point ?? g] ?? t("Point {number}", { number: (group.point ?? g) + 1 })}
-                  </h3>
-                )}
-                <ul>
-                  {group.rings.map((ring) => (
-                    <li key={ring.minutes}>
-                      <strong>{t("{minutes} min", { minutes: ring.minutes })}</strong>: {areaText(ring.area_sq_mi, ring.area_km2)}; {placesText(ring.places)}.
-                    </li>
-                  ))}
-                </ul>
-                {group.metro_stations.length > 0 && <p className="hint">{t("Metro: {stations}.", { stations: group.metro_stations.join(", ") })}</p>}
-              </div>
-            ))}
-          </details>
-        )}
-
-        <p>
-          <button type="button" className="chip" onClick={share} disabled={!answer} aria-describedby={answer ? undefined : "reach-share-hint"}>
-            <Icon name="link" size={16} />
-            {t("Share these rings")}
-          </button>
-          {!answer && (
-            <span id="reach-share-hint" className="hint">
-              {" "}
-              {t("Ready once the rings are drawn.")}
-            </span>
-          )}
-          {sharesHome(points, home) && <span className="hint"> {t("The link shows rings from your Home.")}</span>}
-        </p>
-        <p className="hint" role="status">
-          {shareSaid}
-        </p>
-      </div>
-    </SheetFrame>
+        {sharesHome(points, home) && <span className="hint"> {t("The link shows rings from your Home.")}</span>}
+      </p>
+      <p className="hint" role="status">
+        {shareSaid}
+      </p>
+    </div>
   );
 }

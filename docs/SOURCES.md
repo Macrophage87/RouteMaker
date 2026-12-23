@@ -60,7 +60,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   restrooms layer, by `scripts/build_water_restrooms.py`); the same README's "Places to
   eat" (restaurants, cafes and the like, farm stands and markets, the planner's Find food
   search, by `scripts/build_food.py`); and its "Places to see" (points of interest by
-  category, by `scripts/build_places.py`); and its "Trail mile markers" (posted trail mile
+  category, by `scripts/build_places.py`); its "Campsites" (`scripts/build_campsites.py`); and
+  its "Trail mile markers" (posted trail mile
   markers and the long named trails' lines, for the 311 report, "Where am I?", the road panel and
   the markers on the map, by `scripts/build_trail_miles.py`; their mile 0 and posts from the
   National Park Service's "Mount Vernon Trail Mile 0"
@@ -82,6 +83,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   `src/core/geodata/dc-boundary.geojson` (the tiles), are the same bytes
   (`tests/test_mass_tiles.py`). Credit: the line above, on the map, and "District of Columbia
   boundary: © OpenStreetMap contributors (ODbL)." under the Mass Ride legend.
+- Also: **the outlines of Pennsylvania, West Virginia, Delaware and Virginia** (OSM relations 162109,
+  162068, 162110 and 224042, ODbL), simplified together to about 0.001 degrees, read from
+  polygons.openstreetmap.fr on 2026-12-23, in `src/core/geodata/state-outlines.geojson`: a ride is
+  told only of the closure sources of the states it enters (`core.workzones.SOURCE_STATES`).
 - Also: **the Washington Monument grounds and Constitution Gardens** (v0.12.4,
   `src/routemaker/mallgrounds.py`): the grounds' two outlines and the six walk-only places
   (the Monument's plaza, the Vietnam Veterans Memorial, the Three Soldiers, the Vietnam Women's
@@ -295,6 +300,35 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   confirmation. The item's `licenseInfo` and `accessInformation` are empty (read 2026-12-21).
   **For the owner to confirm.**
 
+## HPMS traffic figures (FHWA)
+
+- Credit: `FHWA Highway Performance Monitoring System (HPMS)`
+- Dataset: **HPMS Spatial All Sections - 2024**, data.transportation.gov `42um-tgh5`
+  (<https://data.transportation.gov/d/42um-tgh5>): every state's road sections with the daily
+  traffic it reported (`aadt`, and the date behind it, `aadt_d`). Read 2026-12-23.
+- Publisher: Federal Highway Administration, Office of Highway Policy Information.
+- License: Public Domain U.S. Government (`USGOV_WORKS`, <https://www.usa.gov/government-works>),
+  as the dataset's own record states.
+- Use: a labeled traffic estimate on roads no agency counted (`pipeline.traffic_estimates`,
+  `segment.volume_estimate`), for the road panel and the raters. Never a count, a level, a price or
+  a graph tag. The rest get the median and usual range of this build's counted roads
+  of the same class, setting, lanes and speed, and, where known, homes and jobs nearby
+  (`census`; `roads` where homes and jobs were not used). It rests on at least 20 separate streets.
+- Averages: many states report one number for a county's local roads (506 a day on 99% of
+  local routes in a Pittsburgh sample), so local roads and repeated numbers say "may be an area
+  average".
+- Maryland: an estimate from Maryland's counts or its HPMS sections is left out of the open data
+  download, as its counts are.
+- Checked 2026-12-23. Matching: on DC, Maryland and Virginia roads that have an agency count, HPMS
+  was within a factor of two on 92% to 100% of ways in every group; both likely come from the same
+  state counts, so this checks the matching, not the counts. Like-roads estimate, on counted streets
+  left out of it: within a factor of two on 67% (primary 77%, tertiary 57%, residential 54%,
+  unclassified 38%), and inside its range on 78%. With a whole state left out: Pennsylvania 62%,
+  Virginia 59%, Maryland 63%, Florida 40% (no homes or jobs in that test). Counted small roads are often the
+  busier ones, so quiet streets may be estimated high.
+- Fetched with `scripts/fetch_hpms.py`, installed with `scripts/install_reference_data.py --hpms`
+  (OPERATIONS.md, "Traffic estimates (HPMS)"). Not yet installed for a rebuild.
+
 ## VDOT traffic volume
 
 - Credit: `VDOT`
@@ -502,6 +536,54 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   copyright without a statute allowing it: public domain (the owner, 2026-11-26, citing the
   Department of State's public records presentation,
   <https://soe.dos.state.fl.us/pdf/GC_Presentation-Public_Records-Final_20191210.pdf>). Published in the public data release.
+
+## Recreation.gov (campsites)
+
+- Credit: `Data Source: Recreation.gov`
+- Dataset: the Recreation Information Database (RIDB) full export, CSV,
+  <https://ridb.recreation.gov/downloads/RIDBFullExport_V1_CSV.zip> (no key; the export of
+  2026-12-21, retrieved 2026-12-23).
+- Use: the federal campgrounds of the Campsites layer (`scripts/build_campsites.py`): which exist,
+  whether they take reservations, a fee where the text states one, water, toilets and showers, and
+  the booking page. The cut is `frontend/src/amenity-data/ridb-campsites.json`.
+- Licence: free to use with the credit above, in those words.
+
+## C&O Canal campsites
+
+- Credit: `National Park Service, C&O Canal`
+- Pages, read 2026-12-23: "Primitive Campsites"
+  <https://www.nps.gov/choh/planyourvisit/primitive-campsites.htm> and the reservable campgrounds
+  <https://www.nps.gov/choh/planyourvisit/reservable-campgrounds.htm>.
+- Use: the canal's 31 hiker-biker campsites and 6 campgrounds in the Campsites layer: fee,
+  reservations, water and its season, toilets, the one-night limit and the mile
+  (`frontend/src/amenity-data/agency-campsites.json`, each with its page). Their places are
+  OpenStreetMap's, or Recreation.gov's where OpenStreetMap has none.
+- Licence: works of the US government, public domain.
+
+## Great Allegheny Passage campsites
+
+- Credit: `Great Allegheny Passage Conservancy`
+- Pages, read 2026-12-23: each trailside hiker-biker campground's own under
+  <https://gaptrail.org/amenities/>, listed in `agency-campsites.json`.
+- Use: the same facts for the trail's hiker-biker campgrounds, each linked from its card.
+- Facts only, with a link to the page; no text or picture is republished.
+
+## Montour Trail campsites
+
+- Credit: `Montour Trail Council`
+- Page, read 2026-12-23: <https://montourtrail.org/campsites/>.
+- Use: the same facts for the trail's three hiker-biker campsites (Boggs, Kurnick, Gill Hall).
+- Facts only, with a link to the page; no text or picture is republished.
+
+## Other agencies' campsite pages
+
+- Pages, read 2026-12-23, each listed in `agency-campsites.json` with what it says: the National
+  Park Service's on Greenbelt Park and the Everglades, Maryland DNR's on Green Ridge State Forest,
+  Hart-Miller Island, Point Lookout and Cunningham Falls, and those of Prince George's County
+  Parks, NOVA Parks and Florida State Parks.
+- Use: facts for Greenbelt and Green Ridge, and why a few places are left out (reached only by
+  boat, closed, or youth groups only).
+- Facts only; no text or picture is republished.
 
 ## NPS National Capital Region road centerlines (36 CFR 4.30)
 
@@ -857,6 +939,8 @@ No credit: nothing from these is used.
   (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, off until built; drawn by
   `scripts/areas/draw_outlines.py`). Pennsylvania's
   OpenStreetMap extract comes from Geofabrik like the others when that area is on.
+  The whole county file, simplified, also draws the maps on the help page Where it works
+  (`docs/generator/coverage-map.json`, by `scripts/areas/draw_coverage_map.py`; 2026-12-23).
 - Dataset: **2023 cartographic boundary files, 1:500,000**: places for Delaware, Florida, Maryland,
   Virginia and West Virginia (`cb_2023_<10, 12, 24, 51, 54>_place_500k`; Delaware's added
   2026-12-22), county subdivisions for Pennsylvania
@@ -1805,11 +1889,25 @@ committed. No WMATA GTFS is committed.
   scheduled", the same word as a timetable's, and the plan's credit line names the source:
   "WMATA, wmata.com (typical service)".
 
-The feeds, and the compact file built from them (`transit-schedule.json`), stay on the host. They
-are never committed (see the terms below). The tests use a small fixture invented for the purpose
+The feeds, and the schedule built from them, stay on the server: the worker fetches them every few days
+and keeps the schedule in its database. They are never committed (see the terms below), with one
+exception, LeeTran's (next). The tests use a small fixture invented for the purpose
 (`tests/data/transit/make_fixture.py`), which holds no agency data. Fetch and build steps:
 docs/OPERATIONS.md, "Transit schedule". Systems, rules and sources are listed in one file:
 `src/core/transitdata/systems.json`.
+
+### LeeTran's timetable in this repository
+
+`src/core/transitdata/seeds/leetran-gtfs.zip`, because leefl.gov refuses servers (403).
+
+- What: LeeTran's GTFS, version S1000230 (2026-11-19 to 2027-04-21), saved from the county's site
+  2026-12-23 and cut by `scripts/trim_gtfs.py` to what the build reads (no tracks, fares or contacts).
+- Licence: Florida public records (Florida Constitution article I, section 24; Florida Statutes
+  chapter 119, which covers counties), public domain as for the Florida agencies above (the owner,
+  2026-11-26). The zip holds no licence or terms of its own, and the Mobility Database, which
+  republishes this feed (mdb-324), lists none. The county's own page could not be read from the cloud.
+- Credit: "LeeTran GTFS (scheduled times)", with its plans and its stops.
+- No other agency's timetable is committed, Florida's others included: their sites answer.
 
 ### In use (v0.6.0)
 
@@ -1883,7 +1981,7 @@ became open, flagged, and a system barring bikes went in for walking: next secti
 is our default, not measured: at least hourly through a
 weekday midday (10 am to 3 pm), read from each feed. Each system is in systems.json with its feed,
 its rule (one short line) and the agency's own page, read 2026-12-18. The feeds' terms were not
-read one by one: like the feeds above, they stay on the host and are never committed, and each
+read one by one: like the feeds above, they stay on the server and are never committed, and each
 plan names its source. No key is needed for any of them.
 
 | System | Feed | Bike rule, from |
@@ -1905,8 +2003,8 @@ plan names its source. No key is needed for any of them.
 | PRT buses, light rail ("the T") and inclines | portauthority.org `GTFS.zip`, route types 3, 1 and 7 | <https://www.rideprt.org/Services/bikes/>: a rack on every bus; two bikes a light-rail car, on and off only at high-platform stations; Monongahela Incline one bike, upper level; Duquesne Incline two |
 | Mountain Line (Morgantown) | site.busride.org `google_transit.zip`, over plain http: the host's https certificate does not name it (checked 2026-12-19) | <https://www.busride.org/bicycles>: all buses on regular routes |
 | MCAT (Manatee) | realtimemcat.availtec.com `GTFS-Zip.ashx` | <https://www.mymanatee.org/departments/mcat>: all buses and trolleys |
-| LeeTran | leegov.com `leetran/Documents/GTFS.zip` | <https://www.leegov.com/leetran/Pages/Bicycles.aspx>: all buses |
-| Collier Area Transit | gtfs.cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus |
+| LeeTran | leefl.gov `DocumentCenter/View/2084/GTFS-ZIP` (linked from <https://www.leefl.gov/620/General-Transit-Feed-Specification>); a copy is committed (above) | <https://www.leefl.gov/698/Bicycles>: all buses |
+| Collier Area Transit | gtfs.cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus. Its feed lists service on the six holidays its FAQ says it does not run (<https://www.ridecat.com/about-cat/faqs/>, read 2026-12-23), so none is planned (`no_service`) |
 
 - **The T's stations.** PRT's feed does not say which stations have high platforms. A bike boards
   and leaves only at the stations it names "... STATION" (23 of 51: downtown, the Overbrook and
@@ -2036,9 +2134,10 @@ notice, and say when rain is coming.
   = standing water likely; 0.1 in fallen but dried = dirt trails may be soft. Both cut-offs are our
   default, unmeasured; ET0 runs ahead of puddles in shade and behind on dark pavement in sun.
 - **Snow and ice (v0.36.0, ice-adjusted routes):** the same hourly call adds `snowfall` (new snow in the hour)
-  beside `snow_depth`; with temperature, rain and WMO codes 56/57/66/67 (freezing drizzle and rain) they set the
-  ice level (possible / likely / expected) and the ice card's reasons (`frontend/src/lib/rideWeather.ts`). New snow
-  under 0.1 in is not said; snow on the ground counts from 0.5 in. Our defaults, unmeasured.
+  beside `snow_depth`; rain is `rain` plus `showers`, as `precipitation` counts snow too. With temperature, rain and
+  WMO codes 56/57/66/67 (freezing drizzle and rain) they set the ice level (possible / likely / expected) and the ice
+  card's reasons (`frontend/src/lib/rideWeather.ts`). New snow under 0.1 in is not said; snow on the ground counts
+  from 0.5 in. Our defaults, unmeasured.
 - **Checked, not used:** Pirate Weather (minutely precipitation, needs a key:
   <https://pirateweather.readthedocs.io/en/latest/API/>); Google's minute forecast (experimental,
   paid key: <https://developers.google.com/maps/documentation/weather/minute-forecast>); Weatherbit

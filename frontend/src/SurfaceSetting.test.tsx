@@ -95,7 +95,7 @@ test("choosing Paved only plans again with it, and it travels in the link, the r
   assert.equal(picker()!.value, "paved");
 });
 
-test("MTB level 3 on Fast: Easy MTB trails with the level, in the request, the link and the summary", async () => {
+test("MTB level 3 on Direct: Easy MTB trails with the level, in the request, the link and the summary", async () => {
   const { commits } = await section("fast", true);
   await pick(picker()!, "mtb-3");
   const dials = fitDials("fast", commits.at(-1)!);

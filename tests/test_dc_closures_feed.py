@@ -651,3 +651,61 @@ def test_a_planned_work_outage_never_fails_the_closures_run() -> None:
     later = NOW + timedelta(days=2)
     line = sources.refresh(Net(fail=("wsscwater",)), no_sleep, lambda: later, Placer(), force=True)
     assert "wssc failed" in line
+
+
+class TestAnOutageWhilePlacing:
+    """A look-up that could not be made is made again at the next refresh, not in 6 hours."""
+
+    @pytest.mark.parametrize("what", ["geocoder", "database", "router"])
+    def test_the_place_is_looked_for_again_at_the_next_refresh(self, what) -> None:
+        from django.db import OperationalError
+
+        from core import geocode, routing
+
+        down = {
+            "geocoder": geocode.Unavailable("timed out"),
+            "database": OperationalError("the server is starting"),
+            "router": routing.RouterUnavailable("timed out"),
+        }[what]
+
+        def failing():
+            raise down
+
+        first = sources.Places({}, NOW, 5)
+        assert first.get("a", failing) is None
+        assert first.used == {}
+        line = [[-77.03, 38.90], [-77.03, 38.91]]
+        later = sources.Places(first.used, NOW + timedelta(minutes=15), 5)
+        assert later.get("a", lambda: line) == line
+
+    def test_a_place_really_not_found_waits(self) -> None:
+        first = sources.Places({}, NOW, 5)
+        assert first.get("a", lambda: None) is None
+        later = sources.Places(first.used, NOW + timedelta(hours=1), 5)
+        assert later.get("a", lambda: pytest.fail("looked for too soon")) is None
+
+    def test_two_failures_in_a_row_stop_the_refreshs_look_ups(self) -> None:
+        from core import geocode
+
+        asked = []
+
+        def failing():
+            asked.append(1)
+            raise geocode.Unavailable("timed out")
+
+        places = sources.Places({}, NOW, 40)
+        for key in "abcde":
+            assert places.get(key, failing) is None
+        assert len(asked) == 2 and places.used == {}
+
+    def test_a_segment_whose_router_is_down_is_not_read_as_off_its_street(
+        self, monkeypatch
+    ) -> None:
+        from core import routing
+
+        def down(url, payload, timeout):
+            raise routing.RouterUnavailable("timed out")
+
+        monkeypatch.setattr(routing, "_transport", down)
+        with pytest.raises(sources.PlaceLater):
+            sources.DatabasePlacer("public")._along([(-77.03, 38.90), (-77.02, 38.90)], "K St NW")

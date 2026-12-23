@@ -331,7 +331,7 @@ class TestRebalanceApi:
         ("changes", "message"),
         [
             ({"bike": "ebike", "ending": "outside_dock"}, "Rebalance Ride ends at a station"),
-            ({"assist": True}, "assist applies to the Cargo Bike"),
+            ({"assist": True}, "assist applies to the Cargo ride type"),
             ({"loop": True}, "does not plan loops"),
         ],
     )

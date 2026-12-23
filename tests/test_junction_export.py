@@ -132,6 +132,23 @@ def test_live_facts_reach_the_arm_and_the_gap_wait():
     big = next(a for leg in item["legs"] for a in leg["arms"] if a["osm_way"] == 1)
     assert (big["level"], big["through_lanes_each_way"], big["aadt"]) == (3.5, 2, 20000)
     assert item["gap_wait_s"] and item["gap_wait_s"] > 10
+    assert "aadt_estimate" not in big
+
+
+def test_an_estimate_is_its_own_field_never_the_count_nor_the_gap_wait():
+    def arm(live):
+        ways = crossing()
+        ways[0].live = {2: {"level": 3.5, "lanes_each_way": 1, "speed_mph": 35, **live}}
+        (item,) = items(ways, {4: {"highway": "stop"}, 5: {"highway": "stop"}})
+        found = next(a for leg in item["legs"] for a in leg["arms"] if a["osm_way"] == 1)
+        return item["gap_wait_s"], found
+
+    estimate = {"aadt": 9000, "low": 4000, "high": 15000, "source": "census", "maryland": True}
+    wait, big = arm({"count_estimate": estimate})
+    assert big["aadt"] is None and big["aadt_source"] is None
+    assert big["aadt_estimate"] == {"aadt": 9000, "low": 4000, "high": 15000, "source": "census"}
+    assert wait == arm({})[0]
+    assert "aadt_estimate" not in arm({"count": 500, "count_estimate": estimate})[1]
 
 
 # --- From the live map ------------------------------------------------------------------------

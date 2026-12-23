@@ -127,7 +127,7 @@
   <nav class="docs" aria-label="RouteMaker documentation">
   <ul>
     <li><span class="group">Start here</span>
-      <ul><li><a href="/about/how-it-works.html">Overview</a></li><li><a href="/about/using.html">Using RouteMaker</a></li><li><a href="/about/accessibility.html">Accessibility</a></li></ul></li>
+      <ul><li><a href="/about/how-it-works.html">Overview</a></li><li><a href="/about/coverage.html">Where it works</a></li><li><a href="/about/using.html">Using RouteMaker</a></li><li><a href="/about/accessibility.html">Accessibility</a></li></ul></li>
     <li><span class="group">How routes are chosen</span>
       <ul><li><a href="/about/ride-types.html">Ride types</a></li><li><a href="/about/stress.html">Stress ratings</a></li><li><a href="/about/routing.html">Routing</a></li></ul></li>
     <li><span class="group">Special rides</span>
@@ -379,7 +379,7 @@ ride</strong>, <strong>Loop of N miles</strong>, <strong>Bike plus Metro</strong
 ride</strong>.</p>
 <p><strong>Why it goes this way.</strong> A one-way bike route of up to 25 mi between its points, in straight lines
 (our default), says why it goes the way it does when there is time for the extra plan: how much longer it is than
-Fast's route through the same points, how many fewer busy miles, and up to three busy roads it leaves, such as "leaves
+Direct's route through the same points, how many fewer busy miles, and up to three busy roads it leaves, such as "leaves
 Georgia Avenue (LTS 4) for the Metropolitan Branch Trail". That plans the same points once more on the server.</p>
 
 <p>Things you might ask:</p>
@@ -396,7 +396,7 @@ miles from a Metro station."</li>
 <li>rider weight, riding speed and cargo;</li>
 <li>the bikeshare bike and where to end.</li>
 </ul>
-<p>On the traffic slider, 70 is the app's Default and 80 keeps to low-stress ways unless avoiding them takes much
+<p>On the traffic slider, 70 is the app's Everyday and 80 keeps to low-stress ways unless avoiding them takes much
 longer; above 80 the calm search runs, which is slower on a long ride (our defaults).</p>
 <p>Each answer gives the distance, time, climbing and how much of the route is on each stress level; the roads it
 takes in order, with miles, stress level and designations such as Montgomery County Rustic Roads, scenic byways, the
@@ -468,7 +468,7 @@ only.</td></tr>
 <tr><th scope="row"><code>revise_route</code></th><td>Changes a draft (add, move or remove points; another ride type or setting; roads to avoid, by name, by a stretch of miles or as a line) and plans it again as a new draft. The old one stays. Its answer gives each figure before and after (miles, minutes, climb, miles on stress level 3 and up and on 4 and up, unpaved miles, junctions and junction waits), so the assistant can tell whether a change helped.</td></tr>
 <tr><th scope="row"><code>route_notes</code></th><td>Puts notes on a draft's route: a caution (a dangerous intersection) or a point of interest, each at a spot, a place or a mile along, in a few of your words, with an icon if you like. A note within 200 ft [60 m] of the route (our default) is a cue on the app's cue sheets and phone images, and Ride says it; one up to 0.25 mi [400 m] off is moved onto the route. Notes travel in the link.</td></tr>
 <tr><th scope="row"><code>route_segments</code></th><td>Reads a draft stretch by stretch: miles, road, stress level, bike facility, surface, average and steepest grade, climb, one-way, miles on bridges and minutes, plus every higher- and very-high-stress junction with its reason, steep grades and hazards. A long ride is read a page at a time.</td></tr>
-<tr><th scope="row"><code>ride_conditions</code></th><td>Says whether it is light or dark at the start and the finish of a ride at a given time (by civil dawn and dusk, as the app's Dawn and Dusk), when you arrive, and, within 48 hours, the National Weather Service alerts along the route and where rain is first forecast, through the site's own weather check (points rounded to about 0.7 mi; answers held in memory 2 minutes, never written to disk).</td></tr>
+<tr><th scope="row"><code>ride_conditions</code></th><td>Says whether it is light or dark at the start and the finish of a ride at a given time (by civil dawn and dusk, as the app's Dawn and Dusk), when you arrive, and, within 48 hours, the National Weather Service alerts along the route and where rain, a thunderstorm or a gale is first forecast, through the site's own weather check (points rounded to about 0.7 mi; answers held in memory 2 minutes, never written to disk).</td></tr>
 <tr><th scope="row"><code>my_routes</code></th><td>Through the connector on the web: lists your saved routes with their tags and whether each is fixed (narrowed by a tag or by words in the name or tags, or the archived ones instead), or opens one by name ("my commute") as a draft to read or revise (a fixed route with closures on its line comes
 with the suggestion to plan it again around them); opening one counts as opening it in the app. It never changes My routes. A connection allowed before this tool existed cannot read them until you disconnect and connect again. On your own computer the site refuses it.</td></tr>
 <tr><th scope="row"><code>my_drafts</code></th><td>Lists the routes the assistant planned for you and you have not saved, the newest version of each, newest first: name, miles, ride type, when it was made, days left and link, narrowed by words in the name if you ask, or the archived ones instead. So a recent one-off ("the sandwich shop loop from Tuesday") can be found again. <code>plan_route</code>, <code>plan_metro_loop</code> and <code>revise_route</code> take an optional name for the draft, the name Load route shows. <code>plan_route</code>
@@ -718,7 +718,7 @@ by train. Distances to Metro are in a straight line, from the same station file 
 
 <ul>
 <li>The loop is centered on DC unless you name another center or a start.</li>
-<li>On Default it plans at traffic slider 80, low stress, unless you ask otherwise; other ride types
+<li>On Everyday it plans at traffic slider 80, low stress, unless you ask otherwise; other ride types
 keep their own starting setting. Mass Ride and the two-point ride types do not plan loops.</li>
 <li>The site plans at most 124 mi [200 km] of straight lines between points (our default), so past about 150 mi
 [241 km] the ring is kept smaller and the loop comes out short. The answer says so.</li>
@@ -955,8 +955,8 @@ the app, a route planned again may differ a little. A saved route keeps the line
 <h2 id="sources">Sources</h2>
 <ol class="refs">
   <li id="ref-1"><a href="https://modelcontextprotocol.io/">Model Context Protocol</a>.</li>
-  <li id="ref-2">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/mcp/README.md">MCP server and its README</a> (mcp/README.md), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/mcp/routemaker_mcp.py">mcp/routemaker_mcp.py</a> (v0.47.2).</li>
-  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/src/core/connector.py">Web connector, at /mcp on the site</a> (src/core/connector.py) (v0.47.2).</li>
+  <li id="ref-2">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/mcp/README.md">MCP server and its README</a> (mcp/README.md), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/mcp/routemaker_mcp.py">mcp/routemaker_mcp.py</a> (v0.48.0).</li>
+  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/src/core/connector.py">Web connector, at /mcp on the site</a> (src/core/connector.py) (v0.48.0).</li>
   <li id="ref-4">DC GIS. <a href="https://opendata.dc.gov/datasets/ab5661e1a4d74a338ee51cd9533ac787">Metro Station Entrances in DC</a> (item ab5661e1a4d74a338ee51cd9533ac787). DC Open Data. CC BY 4.0.</li>
   <li id="ref-5">Parecki, Hardt and Lodderstedt. <a href="https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/">The OAuth 2.1 Authorization Framework</a> (Internet-Draft draft-ietf-oauth-v2-1-18, work in progress, 2026). IETF. Richer, Jones, Bradley, Machulak and Hunt. <a href="https://datatracker.ietf.org/doc/html/rfc7591">OAuth 2.0 Dynamic Client Registration Protocol</a> (RFC 7591, 2015). IETF.</li>
   <li id="ref-6">Sakimura, Bradley and Agarwal. <a href="https://www.rfc-editor.org/rfc/rfc7636">Proof Key for Code Exchange by OAuth Public Clients</a> (RFC 7636, 2015). IETF.</li>
@@ -967,12 +967,12 @@ the app, a route planned again may differ a little. A saved route keeps the line
   <li id="ref-11">Anthropic. <a href="https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp">Get started with custom connectors using remote MCP</a>. Claude Help Center.</li>
   <li id="ref-12">Furth, Mekuria and Nixon. <a href="https://doi.org/10.3141/2587-06">Network Connectivity for Low-Stress Bicycling</a> (Transportation Research Record 2587(1), 41-49, 2016).</li>
   <li id="ref-13">U.S. Census Bureau. <a href="https://www.census.gov/data/developers/data-sets/acs-5year.html">American Community Survey 5-Year Data (2009-2024)</a> (2020-2024 estimates; tables B01003, B08301, B25044 and B19013). U.S. public domain.</li>
-  <li id="ref-14">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.2/src/pipeline/gap_list.py">Gaps in the calm network</a> (src/pipeline/gap_list.py) (v0.47.2).</li>
+  <li id="ref-14">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.0/src/pipeline/gap_list.py">Gaps in the calm network</a> (src/pipeline/gap_list.py) (v0.48.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/architecture.html">Architecture</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.47.2. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.48.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

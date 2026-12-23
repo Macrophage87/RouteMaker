@@ -303,9 +303,9 @@ Dependabot's) and by hand (Actions, "CI", Run workflow), not on the push to main
 CI runs once per release, and the release workflow and the beta's release agent
 take the merged pull request head's run for main's commit when the trees are
 identical. Pull requests into a release branch start no run.
-`tests/test_mutants_apply.py` runs every `scripts/mutants_*.py --check` (a text
-match, no tests): a change that rewrites a line a mutant targets fails there, and
-re-anchors or drops that mutant in the same change.
+The mutation scripts (`scripts/mutants_*.py`) that later sections name were removed in v0.48.0:
+nobody ran the passes, and keeping their text matches current failed CI more often than anything
+else. They are in git history before that release.
 
 Then the database and the suite, from the checkout:
 
@@ -384,6 +384,11 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/frontend:/app" -w /
   project builds with.
 - `npm run build` typechecks (`tsc --noEmit`) and then builds `dist/`, which
   is not committed; `npm run typecheck` is the first half alone.
+  It also cuts the closed sites, climbs, intervals and food files into zoom 9
+  squares, `dist/assets/cell-*.json`, listed by one `cells-*.json` manifest
+  (`frontend/src/lib/mapCellsPlugin.mjs`). The app reads the
+  squares near the view, along a route or, for a "nearest" list, in rings that widen
+  (`frontend/src/lib/cellStore.ts`, loaded on demand). The source files stay as they are, and a new one is cut by the next build.
 - `npm run dev` serves the UI with hot reload and proxies `/api`, `/tiles` and
   `/basemap` to a stack, rewriting `Origin` and `Referer` to that stack's own
   because the base map refuses any other origin. `DEV_STACK` names the stack;
@@ -1587,7 +1592,7 @@ never sees the 409. Past 200 km the answer is 400 however it is asked. A
 route whose traces ran out of time comes back with that part of `stress_m` as
 `"unknown"`; treat it like any other unknown stretch.
 
-**The sliders, the ride time and Cargo Bike** (PUBLIC-DIALS, the owner's
+**The sliders, the ride time and Cargo** (PUBLIC-DIALS, the owner's
 requests of 2026-09-27; PLAN.md, "Owner amendments"). All optional and additive; a body without them is planned as
 before, at the preset's own starting positions:
 
@@ -1656,11 +1661,11 @@ curl -s -X POST http://localhost:8000/api/route -H 'Content-Type: application/js
   no days, which name every day (Clark Place NW's `no @ (06:00-10:15,14:45-19:15)`
   is car-free at weekday rush; supported since the round-1 mutation review).
   A condition it cannot read - a month range, `sunset` - closes nothing.
-- `carrying`: `cargo` or `people` ("Cargo with passengers", item 241), Cargo Bike only
+- `carrying`: `cargo` or `people` ("Cargo with passengers", item 241), Cargo only
   (400 elsewhere); it sets the stress slider's start (70, Default's, or 80).
-- `assist`: boolean, Cargo Bike only (400 elsewhere): electric assist. The ride
+- `assist`: boolean, Cargo only (400 elsewhere): electric assist. The ride
   routes on the e-bike graph (e-bike legality) at 18 km/h rather than 14; the
-  hills slider keeps Cargo Bike's start, since a heavy bike's motor rarely
+  hills slider keeps Cargo's start, since a heavy bike's motor rarely
   cancels a climb (the owner, 2026-09-27).
 - Mass Ride refuses `stress > 0` (400): the owner's "Lock at 0".
 - `intersections`, `calm_search` and `detour` (FOLLOWUP-INTERSECTIONS, additive):
@@ -2022,13 +2027,13 @@ model's forces (`routemaker.effort`, Martin et al. 1998: rolling resistance 0.00
   ever raises the floor a little. A heavier rider's own climbing time per foot of rise can
   still fall with the grade; that is time, not price.
 - **Electric assist** (since 2026-11-08, hunt finding E2). On the E-bike ride type and a ride
-  with electric assist (a share e-bike, Cargo Bike's assist toggle; `routing.assist_watts_for`)
+  with electric assist (a share e-bike, Cargo's assist toggle; `routing.assist_watts_for`)
   the climb is timed at the rider's power plus 250 W from the motor (`hill_cost.ASSIST_W`, an
   EU pedelec's continuous rating), never slower than without it and never faster than the flat
   speed. Before, the climb was timed at the rider's power alone against the motor's faster flat
   speed, so 0.6 mi (1 km) at 6% cost the E-bike ride type 0.59 mi (957 m) of flat against a
   plain bike's 0.49 mi (783 m); now it costs 89 ft (27 m). The steepness penalty is still the
-  slider's alone, so Cargo Bike's assisted ride keeps its hill-averse start.
+  slider's alone, so Cargo's assisted ride keeps its hill-averse start.
 
 The penalty is for choosing routes only: no time shown to riders includes it. Descents
 add nothing here; riding the brakes is still priced from the ride type's brake grade
@@ -2621,6 +2626,22 @@ area routes may be planned in, as a GeoJSON polygon feature - the
 out the rest of. `tests/test_coverage_api.py` holds every edge of it to the
 validator.
 
+Its `properties.ride_types` (`core/ride_places.py`; the owner, 2026-12-23) says where the
+bikeshare and transit ride types make sense, for the device to compare with the trip's start: no
+place is sent for it.
+
+```json
+{"bikeshare": [[west, south, east, north]],
+ "transit": {"step": 0.02, "rail": {"1945": [-3853, 12]}, "bus": {}, "walk": {"1945": [-3850, 4]}}}
+```
+
+`bikeshare` is the area of the operator routing uses (`micromobility.ROUTING`); a box, since its
+license keeps its dock feed out of what we hand on. `transit` is rows of squares `step` degrees a
+side in reach, by bike or on foot, of a stop in the timetable `transit.load` plans on, as runs: twelve
+squares from x -3853 in row 1945; a point's square is its degrees over `step`, rounded down. With
+28,000 stops it is about 3 KB gzipped, made once per timetable file and worker, reading the
+stops alone. A part left out means unknown, and hides nothing.
+
 ### Place search and place names: `GET /api/geocode`, `GET /api/reverse`
 
 Both are signed out (PLAN.md's owner amendments of 2026-09-27), in
@@ -2929,7 +2950,7 @@ table, within its ranges, for the owner to move:
 | On the free-flowing side, cross traffic controlled (item 169) | `PRIORITY_SIDE_FT` | 25 ft | 0-50 ft |
 | A trail crossing with no signal flag at it or within 30 m up the roads it crosses: a mapped crossing way, or a path, trail, cycletrack or sidewalk meeting the road at a node of its own | `MARKED_CROSSING_FACTOR`, `MARKED_CROSSING_MAX_SEVERITY` | x0.5, and never drawn red, worded "no signal mapped" as at any junction; the planner's avoidance passes (the score's red charge, the top figure, `top_by_leg`, the red pass) read one whose cost is red-level as the red it costs (`refine.avoidance_severity`, the 2026-11-08 hunt, J1) | item 185; from FOLLOWUP-SIGNAL-DERIVE a crossing node or crossing way tagged `crossing=traffic_signals` (or `crossing:signals=yes`) reaches the router's flag, so this is the crossing with no signal mapped on either. Round 1 said the Pennsylvania Ave and Virginia Ave cycletracks had no flag on the road's arms; that was wrong: the round-2 review found one within 30 m at 31 of 48 trail crossings, and those now read as signalized |
 | A divided road's two carriageways, crossed at one junction | `MEDIAN_REFUGE_FACTOR` | counted once, the costlier, x0.75; only two or more crossings, each of a one-way road of its own ways, with a name in common, never a turn or a slip lane with a crossing | items 185 and 196 ("x0.75 (Recommended)"); Mineta and Oregon read a refuge as a level lower (about x0.4 by the base costs), 0.75 keeps an unsignalized divided LTS 4 crossing red |
-| The same on a long bike (Cargo Bike, Tandem: `presets.LONG_BIKE_PRESETS`) where no signal holds the road | `LONG_BIKE_REFUGE_FACTOR`, `refuge_factor` | counted once, the costlier, x1.0: no refuge credit | Stephen, 2026-12-11: "probably don't give it"; a 2.5 m bike does not fit the island |
+| The same on a long bike (Cargo, Tandem: `presets.LONG_BIKE_PRESETS`) where no signal holds the road | `LONG_BIKE_REFUGE_FACTOR`, `refuge_factor` | counted once, the costlier, x1.0: no refuge credit | Stephen, 2026-12-11: "probably don't give it"; a 2.5 m bike does not fit the island |
 | Straight on along the same road (its way, or a name in common) where its tier rises | `Junction.continues` | no "Joining" cost | review r2: S Stonestreet Ave and Nebel St (1,200 ft), West St in Annapolis (3,000 ft) were "Joining" the road the rider was already on |
 | Left onto a busy road (item 166) | `MOVEMENT_FACTOR_ONTO["left"]` | x1.5 of the crossing | Copenhagen 154 ft left against 62 ft right; the review: lefts 2-3 times rights |
 | Right onto a busy road (item 166) | `MOVEMENT_FACTOR_ONTO["right"]` | x0.1 | "close to 0" |
@@ -3246,7 +3267,7 @@ unmeasured. The score charges it for each red (`refine.red_price_s`), and the wo
 counts each red a longer route takes off at that price at least (`refine.red_price_saved_m`:
 the price's riding at the plan's flat speed over `worth_ratio`, less what the junction's own
 cost counted), so one red avoided buys up to that much riding, where its cost alone bought
-twice 2,000 to 4,500 ft. Novice and Nervous keeps its own treatment of LTS 4 and up as Avoid.
+twice 2,000 to 4,500 ft. Calm keeps its own treatment of LTS 4 and up as Avoid.
 
 There is no cap on the detour. The search keeps the best-scoring candidate, and
 never one that is busier than the router's own route ("Traffic wins", OWNER-DECISIONS
@@ -5216,6 +5237,28 @@ pipeline is run (`scripts/acceptance.py --only A1 A2` is the short gate).
 what each image installs and why, the `collectstatic` deploy step, and the list
 of things that still stop a `docker compose up`.
 
+### Whole-map data in the api's memory (2026-12-23)
+
+Closed sites, barriers, climbs, intervals and Reach's places are read whole, once, in gunicorn's
+master (`config.gunicorn_conf`) and shared by its workers. They are kept as `routemaker.compact`
+has them: each line's points in one array, and a lookup by box that reads only the rows near it. A
+worker that reads a Python object copies its page, so a loop over every row costs each worker its
+own copy of them: ask `compact.near` or `compact.by_id` instead. Measured locally on copies of the
+files laid side by side (the five data sets alone; a worker's own is after one plan and one of each
+lookup, and grows with the places asked about: 43 MB after 400 on today's map):
+
+| Map | Shared, before | Shared, now | Each worker's own, before | Now |
+|---|---|---|---|---|
+| Today's | 245 MB | 94 MB | 179 MB | 18 MB |
+| 4 times | 945 MB | 341 MB | 720 MB | 19 MB |
+| 19 times | 4.3 GB | 1.5 GB | 3.4 GB | 19 MB |
+
+Under gunicorn with the api's own settings (7 workers, a stub router, 400 mixed requests), 71 workers
+were retired for passing the then 150 MB limit before, and none now.
+
+19 times does not fit the api's 2 GiB with the rest of the app: it needs the rows' own fields in
+arrays too, a file built once and mapped into memory, or a table. Tests: tests/test_compact.py.
+
 ### Logs and the rider's position (OWNER-DECISIONS 395, 401)
 
 395 says the rider's position is "never stored or logged beyond the route request, like any
@@ -5308,7 +5351,7 @@ the same popup, so Go plans with these settings too, from a link or from Plan (`
 
 A third, "Sharp turns" (the owner: "I find sharp turns pretty fun, but I hate standing at lights"),
 sits under the waits slider: 0 to 5 from the ride type's own weight (`dials.ts`
-`SHARP_TURN_WEIGHTS`, `fitSharpTurnWeight`; Road Bike 3x, Tandem and Cargo Bike 2x, others 1x, our defaults,
+`SHARP_TURN_WEIGHTS`, `fitSharpTurnWeight`; Road Bike 3x, Tandem and Cargo 2x, others 1x, our defaults,
 unmeasured), so a rider can lower it below the ride type's own, to 0. It weighs the sharp and
 U-turn extras and the seconds lost braking for turns (docs/stress/routing-costs.md), not waits.
 It travels as `sharpturns=N` (the app keeps it only when it differs from the ride type's own), `sharp_turn_weight`
@@ -5539,7 +5582,7 @@ router, and no memory limit changed. The frontend reads `mtb.limited` and `easy_
 not `variant`, for its notices; Road Bike's `variant` check (`lib/roadBike.ts`) does not apply.
 Best order (`core.stoporder`) and map matching (`core.map_match`) still use the ride's own graph,
 down its fallback chain where it is not served (`routing._served_variant`); map matching takes
-the ride time and "Easy MTB trails" from the request (`/api/match` `when`, `easy_mtb`).
+the ride time and the trails from the request (`/api/match` `when`, `easy_mtb`, `mtb_level`).
 Tests: `TestWeekendPlannedTwice`, `TestWeekendClosureNear` and `TestWeekendWins` in
 tests/test_route_dials.py; tests/test_presets.py.
 
@@ -5939,7 +5982,7 @@ ride may use them. The switch's hint says this in plain words
 
 E-bike rides (463a). The owner, 2026-10-09: "Most ebikes are allowed on
 multiuse trails." So an e-bike ride with the switch on, the E-bike ride type or
-electric assist on Cargo Bike, plans on the no-trail graph like any other ride,
+electric assist on Cargo, plans on the no-trail graph like any other ride,
 with no lock, at its assist pace. It does not get the e-bike graph's one rule,
 `bicycle=no` on ways tagged `electric_bicycle=no`
 (`pipeline.variants.bars_electric_bicycle`); with the trails gone, that rule
@@ -6380,10 +6423,16 @@ puts it, at most two presses away.
   `GoSheet` (inside the panel, `peek`/`half`/`full` by its handle) holds `PlaceSearch
   variant="go"` (the place is the destination, the start the rider's location, in one edit
   with the loop off: App `goTo`), the Home, Food, Water and Restroom chips (Home needs sign-in
-  and a Home; without one it opens My Go and says why), `RideChips` (Default, Cargo, Bikeshare
-  and More; a My Go ride that is none of them takes Bikeshare's place: `lib/myGo.ts`
-  `goRideChips`) and the Route section's Go variant. The Menu is the Settings sheet with
+  and a Home; without one it opens My Go and says why), `RideTypeButton` ("Ride type: Everyday",
+  opens the ride type popup) and the Route section's Go variant. The Menu is the Settings sheet with
   Plan, Suggest, GPX and an admin's Review on top; a Go sheet's Back reads "Close".
+- **Go's ride type popup** (the owner, 2026-12-23; `RideTypePopup.tsx`, loaded on first use with its
+  pictures and styles, in `app/Sheets.tsx` `RideSheet`): the commute types on one screen, More rides
+  (Favorites, Mine, Fun and training, Groups and work, search) and Settings (the Ride settings
+  screen, with Go starts on). A pick closes it. The type in use, Go's own and starred ones that are
+  not commute types get one extra row. Ride types that make no sense where the trip starts are left
+  out here, in Plan's dialog, in the lists of what Go starts on and in Calm's transit offer (`lib/ridePlaces.ts`, from
+  `GET /api/coverage`); the one in use never is.
 - **Go's start** (the owner, 2026-10-11: "in go, make the current location the starting
   location by default"; `lib/appMode.ts` `shouldAskGoStart`, `goStartLine`, `goRouteStart`):
   when Go opens with an empty plan, App asks for the location once (through Use my location's
@@ -6947,9 +6996,9 @@ stress page's cost table.
 |---|---|---|
 | Traffic slider start | 100 (the top) | "LTS 3+ avoided hard": the least stressful route, LTS 4, Avoid and red junctions ranked first, with the LTS 4 hold, as Trailmaxxing |
 | LTS 2 weight | 0.5 of LTS 3 (`KIDS_LTS2_WEIGHT`) | "LTS 2 allowed but costly": twice 240 (A)'s quarter; a metre of LTS 3 still counts two of LTS 2 |
-| Planning speed | 6.2 mph (10 km/h) | a child of about six to ten on their own bike; Hybrid's own is 11.2 mph (18 km/h), Cargo Bike 8.7 mph (14 km/h), Mass Ride 6 mph (9.7 km/h) |
-| Hills slider start | -80 (`use_hills` 0.2) | "gentler hills": more hill-averse than Cargo Bike (-60), short of Mass Ride (-95) |
-| Descent that costs | over 3% | a child brakes with small hands; Cargo Bike's figure |
+| Planning speed | 6.2 mph (10 km/h) | a child of about six to ten on their own bike; Hybrid's own is 11.2 mph (18 km/h), Cargo 8.7 mph (14 km/h), Mass Ride 6 mph (9.7 km/h) |
+| Hills slider start | -80 (`use_hills` 0.2) | "gentler hills": more hill-averse than Cargo (-60), short of Mass Ride (-95) |
+| Descent that costs | over 3% | a child brakes with small hands; Cargo's figure |
 | Living streets | 1.0 (fully preferred) | as Trailmaxxing |
 | Bicycle type, gates, surface | Hybrid; Valhalla's 30 s a gate; surface 0.25 | as Default |
 | Turn penalty | Default's 15 s (`presets.CALM_MANEUVER_PENALTY_S`, every setting since 2026-11-12) | as Default; item 254's higher charge for groups stays Group Ride's 30 s |
@@ -7412,8 +7461,8 @@ here", "Add as stop"), announcements and the GPX (`summary.pointName`, `pointTex
 `gpx.planPointName`, `loop.loopStops`). Inside a sentence the start is "the start" ("Stop 2 added,
 between Stop 1 and the start"), and a change that renames the points is announced: the toggle, a
 ride type into or out of Mass Ride (which has no loop), and an undo or redo that brings another loop
-state back (`pointText.loopChangeSaid`). A new ride type keeps the toggle, as it keeps Keep to roads
-(`rideTypeDialog.choose`), so only Mass Ride turns the loop off; it keeps the flag unused (it is no
+state back (`pointText.loopChangeSaid`). A new ride type, the rider's own ones included, keeps the toggle
+with Out and back and Leave at where it takes them (`rideTypeDialog.tripKept`), as it keeps Keep to roads, so only Mass Ride turns the loop off; it keeps the flag unused (it is no
 moved setting there, and Reset keeps it), and the next ride type brings the loop back.
 Dragging the route line works on the closing leg too: the
 legs run over the points and the start again (`lineEdit.legPoints`), so the API's `leg_ends` fit
@@ -9171,7 +9220,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   service day turns over at 3 am.
 - **Waits.** From the next three or four departures (two leaving the same minute count once): if
   every gap is 15 min or less, the wait is half the mean gap. Otherwise (a near pair before a long
-  gap included) the plan takes the next departure, names it and the one after, and returns it as
+  gap, or a first departure more than one gap away, included) the plan takes the next departure, names it and the one after, and returns it as
   `transit.departure`. A routed first ride that misses it moves to the next catchable departure
   (and names the one after that); with none within the hour the option is dropped. Where
   several routes run between two stops, the ride is what boarding the first to come gives (their
@@ -9246,7 +9295,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   busy metres read the timed closures on that graph, `routing.car_free_reading`: hunt 3, T3-4),
   round the closures to bicycles and the roads the rider
   marked closed (`workzones.foot_zones` with `on_foot` off), then with only the marked roads left
-  out where there is no way round. Walks stay on the standard graph. Novice and Nervous's options
+  out where there is no way round. Walks stay on the standard graph. Calm's options
   (`novice_legs`) price their legs at Novice's own sliders (the top of the traffic slider, hills
   `NOVICE_HILLS`), whatever the request sends: the page and the MCP tool send the transit ride
   type's starting dials (70 or 80, hills 0), which priced the "Novice" legs with Default's
@@ -9978,12 +10027,14 @@ writes `index.html`'s `<meta name="routemaker-build">` and emits `dist/sw.js` (t
 `export` words dropped, then the build id and the list of every `/assets/*` file) and `dist/sw-kill.js`.
 Its rules (`ruleFor`, an allowlist; the table is at the top of the file): the shell network first,
 falling back after `SHELL_TIMEOUT_MS` (3 s) to the kept copy; `/assets/*` precached and cache first,
-but for `LAZY_ASSET` (the Find food places, `/assets/food-*.json`, about 555 KB compressed, and the
-Climbs layer's `/assets/climbs-*.json`, about 400 KB compressed, off until turned on, and the
-intervals, federal-land and closed-sites files, `/assets/intervals-*.json`, `/assets/federal-land-*.json`
-and `/assets/restricted-sites-*.json`), which no
+but for `LAZY_ASSET` (the federal-land file, `/assets/federal-land-*.json`, and the languages' catalogs), which no
 install downloads: kept in the build's cache on first use, and copied into the next build's cache at
 its install while its hashed name is unchanged (`lazyList` in `swPlugin.mjs`);
+the map cells and their manifest (`/assets/cell-*.json`, `/assets/cells-*.json`) kept on first use in
+`routemaker-app-cells`, which updates leave alone: one copy of each square, and where a new build's copy cannot be
+had, the one kept before. Start ride and keeping a route also fetch the squares within a mile of the
+line (`keep` in `cellStore.ts`): the closed sites' and food's, and the climbs' and intervals' while their layer is on;
+a downloaded area brings every closed site's;
 the favicon, icons and licence notices stale-while-revalidate; the base map's glyphs and sprite from
 the kept routes' bucket first. Everything else is not intercepted at all (no `respondWith`):
 `/api/*`, `/auth/*`, `/tiles/*`, the base map archive, the admin, every other navigation and every
@@ -10147,8 +10198,8 @@ intersection list and the agency packet are not built yet.
   type and distance), distance, climb, descent and moving time, the route's warnings (the Avoid notice, the
   traffic-tolerant warning, parks to check before you go), the cue table, and the credits. **The handlebar strip**:
   a 3 by 11 inch page to print at actual size and cut out, the miles at 16 pt, the turn and the road (abbreviated
-  as on a unit's screen, "17th St NW") at 13 pt, a caution's short reason (Avoid-rated, Work zone, Crossing) small
-  under it, no notes on busier, calmer or unpaved stretches. Flagged crossings are notes to a course (the FIT and TCX
+  as on a unit's screen, "17th St NW") at 13 pt, a caution's short reason (Avoid-rated, Work zone, Crossing), a
+  circle's exit ("3rd exit") or the road crossed first small under it, a jog's later turns under the road, no notes on busier, calmer or unpaved stretches. Flagged crossings are notes to a course (the FIT and TCX
   budget can drop them) but a Caution on paper, as Ride says them.
 - **No place is named**, so a Home never is: the name is the ride type and distance, the plan's points Start,
   Stop N and Finish. Credits are `creditLine` (the GPX export's words) in every page's footer and once at the end.

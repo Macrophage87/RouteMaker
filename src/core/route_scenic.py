@@ -48,12 +48,12 @@ def designations_of(pieces: list) -> list[str | None]:
     if not pieces:
         return []
     none: list[str | None] = [None] * len(pieces)
+    from .routing import _skipped_for_time, plan_cursor
+
     try:
         schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
         if not segment_info.has_columns(schema, SCENIC_COLUMN):
             return none
-        from .routing import plan_cursor
-
         with plan_cursor() as cursor:
             cursor.execute(
                 _SCENIC_JOIN.format(schema=schema, column=SCENIC_COLUMN),
@@ -66,6 +66,7 @@ def designations_of(pieces: list) -> list[str | None]:
             rows = cursor.fetchall()
     except Exception:  # noqa: BLE001 - a table that fails, or a plan out of time, says none
         logger.warning("the route's scenic roads could not be read", exc_info=True)
+        _skipped_for_time()
         return none
     return [designation_of(row[0]) for row in rows]
 

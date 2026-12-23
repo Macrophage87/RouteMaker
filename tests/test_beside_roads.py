@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import pytest
 
-from core import beside_roads
+from core import beside_roads, timing
 from core.dedodge import encode_polyline6
-from core.routing import Piece
+from core.routing import Piece, RouterRefused, RouterTimedOut, RouterUnavailable
 from routemaker import describe
 
 # East-West Highway near Rock Creek Forest Elementary runs about north-east.
@@ -508,6 +508,35 @@ class TestClassesOf:
         assert 77 not in beside_roads._class_cache
         monkeypatch.setattr(beside_roads, "_locate", primary_beside)
         assert beside_roads.classes_of(pieces, roadside(pieces)) == {77: "primary"}
+
+    @pytest.mark.parametrize(
+        ("error", "failures"),
+        [
+            (RouterUnavailable("down"), 1),
+            # Slow, or a spot it will not take: the plan is kept with the plain words.
+            (RouterTimedOut("slow"), 0),
+            (RouterRefused(400, 171, "no edges"), 0),
+        ],
+    )
+    @pytest.mark.parametrize("read", ["names", "classes"])
+    def test_only_a_router_that_is_down_keeps_the_answer_out_of_the_cache(
+        self, monkeypatch, error, failures, read
+    ):
+        def fail(spots, timeout_s):
+            raise error
+
+        monkeypatch.setattr(beside_roads, "_locate", fail)
+        recorder = timing.Timings()
+        token = timing.start(recorder)
+        try:
+            if read == "names":
+                assert beside_roads.names_of(service_pieces()) == {}
+            else:
+                pieces = service_pieces(use="cycleway")
+                assert beside_roads.classes_of(pieces, roadside(pieces)) == {}
+        finally:
+            timing.stop(token)
+        assert recorder.failures == failures
 
     def test_an_error_answer_or_an_unanswered_spot_is_not_remembered(self, monkeypatch):
         from core import routing

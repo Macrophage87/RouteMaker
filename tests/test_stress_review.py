@@ -491,6 +491,13 @@ class TestMapView:
         alone = stress_review.map_view(["rebuild"], around(DROP), 5)
         assert drawn(alone) == {DROP} and alone["badges"]["features"] == []
 
+    def test_far_out_the_nightly_checks_roads_are_counted_too(self, tables) -> None:
+        live, staging = tables
+        stress_review.compute_rebuild(BUILD, live, staging)
+        ReviewItem.objects.update(queue="facts_changed", build_id="live-check")
+        far = stress_review.map_view(["facts_changed"], EVERYWHERE, 5)
+        assert [b["properties"]["count"] for b in far["badges"]["features"]] == [3]
+
     def test_a_badge_beside_a_road_alone_in_its_cell(self, tables) -> None:
         # Cells are CELL_PX screen pixels square in Web Mercator: a zoom where CLOSED and RISE
         # share a cell and DROP is alone in its own.
@@ -1009,6 +1016,10 @@ REVIEW_READERS = {
     # The nightly facts-changed check against the live map (2026-12-10): writes the
     # facts-changed queue's own listings beside the rebuild's, for the re-rate agent.
     "src/core/rated_facts_live.py",
+    # The cloud box's change report for the owner (2026-12-23): the rebuild's changes alone,
+    # computed there from the two maps and rolled back.
+    "src/core/change_report.py",
+    "src/core/management/commands/change_report.py",
 }
 
 

@@ -51,6 +51,8 @@ export interface MatchRide {
   assist?: boolean;
   /** "Easy MTB trails" on (dials.ts easyMtbOn): the off-road graph, where those trails are open. */
   easyMtb?: boolean;
+  /** The hardest trail level where it is not the default (dials.ts fitTrailLevel): it chooses the graph too. */
+  mtbLevel?: number;
   /** The ride time set, or null/absent for the time of the moment: a weekend time takes a weekend graph. */
   when?: When | null;
 }
@@ -67,6 +69,7 @@ export async function matchTrack(origin: string, line: readonly LonLat[], ride: 
         trails_off: ride.trailsOff === true,
         assist: ride.assist === true,
         ...(ride.easyMtb === true ? { easy_mtb: true } : {}),
+        mtb_level: ride.mtbLevel,
         ...(ride.when ? { when: ride.when } : {}),
       }),
     });

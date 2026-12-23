@@ -392,6 +392,95 @@ def test_a_plan_cut_at_the_pass_keeps_its_effort_and_counts_the_walk(client, mon
     }
 
 
+def cut_plan(client, monkeypatch, use: str | None = None, **ride) -> dict:
+    """The answer of a plan whose end is cut at the pass above: the router's trace of the ride
+    as cut ends there too. `use`: every edge's."""
+    from test_route_api import (
+        LAT,
+        STANDARD_EDGES,
+        VERTICES,
+        post,
+        route_answer,
+        standard_router,
+        trace_answer,
+    )
+
+    point = [VERTICES[3][0], LAT + 0.002]
+    fake = standard_router()
+    whole = fake.answers["route"]
+    walk = route_answer([([VERTICES[3], tuple(point)], 0.25, [])])
+    walk["trip"]["legs"][0]["summary"]["time"] = 40.0
+
+    def trace(payload):
+        shape = routing.decode_polyline6(payload["encoded_polyline"])
+        last = len(shape) - 1
+        answer = trace_answer(VERTICES[: last + 1], [e for e in STANDARD_EDGES if e[2] <= last])
+        for edge in answer["edges"] if use else []:
+            edge["use"] = use
+        return answer
+
+    fake.answers["route"] = lambda p: walk if p.get("costing") == "pedestrian" else whole
+    fake.answers["trace_attributes"] = trace
+    monkeypatch.setattr(routing, "_transport", fake)
+    monkeypatch.setattr(routing, "_is_promoted", lambda variant: True)
+    answer = post(client, {"points": [list(VERTICES[0]), point], **ride})
+    assert answer.status_code == 200, answer.content
+    body = answer.json()
+    assert body["end_pass"]["refused"] is None
+    return body
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("weekday_clock", "segments")
+def test_the_door_to_door_time_has_the_sidewalks_slower_pace(client, monkeypatch) -> None:
+    body = cut_plan(client, monkeypatch, use="sidewalk", preset="default")
+    assert body["door_to_door"]["duration_s"] == pytest.approx(body["duration_s"] + 40.0)
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("weekday_clock", "segments")
+@pytest.mark.parametrize(
+    ("ride", "field", "figure"),
+    [
+        ({"preset": "mountain-bike"}, "mtb", "over_level_m"),
+        ({"preset": "default", "easy_mtb": True}, "easy_mtb", "harder_m"),
+    ],
+)
+def test_a_trail_past_the_cut_is_not_in_the_trail_figures(
+    client, monkeypatch, ride, field, figure
+) -> None:
+    # Way 303, past the pass, is a level 4 trail the ride no longer reaches.
+    monkeypatch.setattr(routing.mtb, "way_traits", lambda ways: {303: (True, 4, True)})
+    monkeypatch.setattr(routing.easy_mtb, "way_levels", lambda ways: {303: 4})
+    body = cut_plan(client, monkeypatch, **ride)
+    assert body[field][figure] == 0.0
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("weekday_clock", "segments")
+@pytest.mark.parametrize(
+    ("ride", "field"),
+    [
+        ({"preset": "mountain-bike"}, "mtb"),
+        ({"preset": "default", "easy_mtb": True}, "easy_mtb"),
+    ],
+)
+def test_a_cut_ride_still_says_its_trail_search_ran_out_of_time(
+    client, monkeypatch, ride, field
+) -> None:
+    """The answer cache reads it (`route_cache.keepable`): the next ask searches again."""
+    module = getattr(routing, field)
+    settle = module.settle
+
+    def out_of_time(*args, **kwargs):
+        trip, info = settle(*args, **kwargs)
+        return trip, {**info, "limited": "time"}
+
+    monkeypatch.setattr(module, "settle", out_of_time)
+    body = cut_plan(client, monkeypatch, **ride)
+    assert body[field]["limited"] == "time"
+
+
 # The R7 panel, E-bike 3: King St Metro to Rosslyn began on a one-way service road whose exit
 # turns away from the trip, rode about 500 m out and back with a U-turn in a 10 m stub, and
 # came back past the start. The end's rule (`pass_walk_end`), at the start.
