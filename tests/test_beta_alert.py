@@ -132,7 +132,7 @@ class Box:
         return [json.loads(line) for line in path.read_text().splitlines() if line]
 
     def posts(self) -> list[str]:
-        """The posted texts without an alert's leading @everyone tag (tests of the tag use bodies)."""
+        """Posted texts without the leading @everyone tag (tag tests read bodies)."""
         return [body["content"].removeprefix("@everyone ") for body in self.bodies()]
 
 
