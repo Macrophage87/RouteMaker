@@ -2353,6 +2353,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Going around it. Planning again.": "돌아갑니다. 다시 경로를 찾는 중입니다.",
   "Going through it again. Planning again.": "다시 이곳으로 지나갑니다. 다시 경로를 찾는 중입니다.",
   "No way round found.": "돌아갈 길을 찾지 못했습니다.",
+  "Your route": "내 경로",
   "Your route goes around it.": "경로가 이곳을 돌아갑니다.",
   "A cargo bike or tandem may not get through.": "화물 자전거나 탠덤은 지나가지 못할 수 있습니다.",
   "Check it fits your bike.": "자전거가 지나갈 수 있는지 확인하세요.",

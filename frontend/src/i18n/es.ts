@@ -3032,6 +3032,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Going around it. Planning again.": "Rodeándolo. Calculando de nuevo.",
   "Going through it again. Planning again.": "Pasando por ahí otra vez. Calculando de nuevo.",
   "No way round found.": "No se encontró otro camino.",
+  "Your route": "Su ruta",
   "Your route goes around it.": "Tu ruta lo rodea.",
   "A cargo bike or tandem may not get through.": "Una bici de carga o un tándem puede no pasar.",
   "Check it fits your bike.": "Comprueba que tu bici quepa.",

@@ -2353,6 +2353,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Going around it. Planning again.": "而家兜過去。重新規劃緊。",
   "Going through it again. Planning again.": "再喺度過。重新規劃緊。",
   "No way round found.": "搵唔到兜路。",
+  "Your route": "你條路線",
   "Your route goes around it.": "你條路線兜過咗佢。",
   "A cargo bike or tandem may not get through.": "貨運單車或者雙人單車可能過唔到。",
   "Check it fits your bike.": "睇吓你架單車過唔過到。",

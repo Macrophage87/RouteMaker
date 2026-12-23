@@ -2353,6 +2353,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Going around it. Planning again.": "On le contourne. Nouveau calcul.",
   "Going through it again. Planning again.": "On repasse par là. Nouveau calcul.",
   "No way round found.": "Aucun détour trouvé.",
+  "Your route": "Votre itinéraire",
   "Your route goes around it.": "Votre itinéraire le contourne.",
   "A cargo bike or tandem may not get through.": "Un vélo cargo ou un tandem risque de ne pas passer.",
   "Check it fits your bike.": "Vérifiez que votre vélo passe.",

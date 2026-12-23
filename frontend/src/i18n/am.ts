@@ -2353,6 +2353,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Going around it. Planning again.": "ዙሪያውን እየሄድን ነው። እንደገና እያቀድን ነው።",
   "Going through it again. Planning again.": "እንደገና በዚያ እያለፍን ነው። እንደገና እያቀድን ነው።",
   "No way round found.": "ሌላ መንገድ አልተገኘም።",
+  "Your route": "መንገድዎ",
   "Your route goes around it.": "መንገድዎ ይዞረዋል።",
   "A cargo bike or tandem may not get through.": "የጭነት ብስክሌት ወይም ታንደም ላያልፍ ይችላል።",
   "Check it fits your bike.": "ብስክሌትዎ እንደሚያልፍ ያረጋግጡ።",

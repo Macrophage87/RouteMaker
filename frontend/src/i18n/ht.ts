@@ -2353,6 +2353,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Going around it. Planning again.": "N ap fè wonn li. N ap planifye ankò.",
   "Going through it again. Planning again.": "N ap pase ladan l ankò. N ap planifye ankò.",
   "No way round found.": "Pa jwenn lòt chemen.",
+  "Your route": "Wout ou",
   "Your route goes around it.": "Wout ou a fè wonn li.",
   "A cargo bike or tandem may not get through.": "Yon bisiklèt chaj oswa yon tandèm ka pa pase.",
   "Check it fits your bike.": "Verifye bisiklèt ou a ka pase.",
