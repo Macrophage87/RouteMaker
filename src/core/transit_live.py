@@ -691,10 +691,11 @@ def station(point, live: wmata_live.Snapshot | None) -> dict | None:
         )
     trains.sort(key=lambda t: (t["line"], t["minutes"][0], t["toward"]))
     lines = live.lines_at(found)
-    elevators = [
-        {"words": wmata_live.elevator_words(found.name), "where": o.where}
-        for o in live.elevators_out(found)
-    ][:1]
+    # As a plan through the station says it (`annotate`): the stairs only where none works.
+    words = wmata_live.elevator_words if _blocked(found, live) else wmata_live.spare_elevator_words
+    elevators = [{"words": words(found.name), "where": o.where} for o in live.elevators_out(found)][
+        :1
+    ]
     return {
         "station": found.name,
         "trains": trains,
