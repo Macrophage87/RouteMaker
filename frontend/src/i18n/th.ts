@@ -734,7 +734,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This link includes your Home as the destination.": "ลิงก์นี้รวมบ้านของคุณเป็นจุดหมาย",
   "This link includes your Home as the start.": "ลิงก์นี้รวมบ้านของคุณเป็นจุดเริ่มต้น",
   "This link includes your Home as a point on the route.": "ลิงก์นี้รวมบ้านของคุณเป็นจุดหนึ่งบนเส้นทาง",
-  "Water, restroom, food, repair or search": "น้ำ ห้องน้ำ อาหาร ซ่อม หรือค้นหา",
+  "Water, restroom, food, repair, campsite or search": "น้ำ ห้องน้ำ อาหาร ซ่อม ที่ตั้งแคมป์ หรือค้นหา",
   "Search": "ค้นหา",
   "Coffee, grocery, address": "กาแฟ ร้านของชำ ที่อยู่",
   "Nearest water": "น้ำที่ใกล้ที่สุด",

@@ -734,7 +734,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This link includes your Home as the destination.": "እዚ ሊንክ ገዛኻ ከም መዕለቢ ሒዙ ኣሎ።",
   "This link includes your Home as the start.": "እዚ ሊንክ ገዛኻ ከም መበገሲ ሒዙ ኣሎ።",
   "This link includes your Home as a point on the route.": "እዚ ሊንክ ገዛኻ ከም ሓደ ነጥቢ መንገዲ ሒዙ ኣሎ።",
-  "Water, restroom, food, repair or search": "ማይ፣ ሽቓቕ፣ መግቢ፣ ጽገና ወይ ምድላይ",
+  "Water, restroom, food, repair, campsite or search": "ማይ፣ ሽቓቕ፣ መግቢ፣ ጽገና፣ ቦታ ካምፕ ወይ ምድላይ",
   "Search": "ድለ",
   "Coffee, grocery, address": "ቡን፣ ሸቐጥ፣ ኣድራሻ",
   "Nearest water": "ዝቐረበ ማይ",

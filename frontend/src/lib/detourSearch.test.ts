@@ -78,12 +78,12 @@ function deps(over: Partial<DetourDeps> = {}) {
   return { d, asked };
 }
 
-test("Detour offers water, restroom, food and repair, and says so on its button", () => {
+test("Detour offers water, restroom, food, repair and campsites, and says so on its button", () => {
   assert.deepEqual(
     DETOUR_CHOICES.map((c) => c.kind),
-    ["water", "restroom", "food", "repair"],
+    ["water", "restroom", "food", "repair", "camp"],
   );
-  assert.equal(DETOUR_SUMMARY, "Water, restroom, food, repair or search");
+  assert.equal(DETOUR_SUMMARY, "Water, restroom, food, repair, campsite or search");
 });
 
 test("words for a button are that button; food's general words are Food; anything else is a search", () => {

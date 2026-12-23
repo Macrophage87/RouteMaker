@@ -1503,7 +1503,7 @@ export function RideMode({
   const detourId = useId();
   const detourHeading = useRef<HTMLHeadingElement>(null);
   const detourButton = useRef<HTMLButtonElement>(null);
-  // The kind picked (Water, Restroom, Food, Repair): its row of buttons gives way to its name and Change (the UI review,
+  // The kind picked (Water, Restroom, Food, Repair, Campsite): its row of buttons gives way to its name and Change (the UI review,
   // 2026-10-28), so the list comes up the menu; Change brings the buttons back. Each opening starts with them.
   const [detourKind, setDetourKind] = useState<DetourKind | null>(null);
   const detourChange = useRef<HTMLButtonElement>(null);

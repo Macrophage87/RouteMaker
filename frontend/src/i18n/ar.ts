@@ -734,7 +734,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This link includes your Home as the destination.": "هذا الرابط يتضمن منزلك كوجهة.",
   "This link includes your Home as the start.": "هذا الرابط يتضمن منزلك كبداية.",
   "This link includes your Home as a point on the route.": "هذا الرابط يتضمن منزلك كنقطة على المسار.",
-  "Water, restroom, food, repair or search": "ماء، دورة مياه، طعام، إصلاح أو بحث",
+  "Water, restroom, food, repair, campsite or search": "ماء، دورة مياه، طعام، إصلاح، موقع تخييم أو بحث",
   "Search": "بحث",
   "Coffee, grocery, address": "قهوة، بقالة، عنوان",
   "Nearest water": "أقرب ماء",

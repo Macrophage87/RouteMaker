@@ -3,16 +3,14 @@
  * include food too and anything that a user would search for", then "repair stands too". Before, Ride mode's Detour
  * offered water and restrooms (the owner, 2026-10-10) and Roam's water, restrooms and food.
  *
- * Four buttons, each the three nearest by bike from the rider: Water, Restroom, Food (Find food's places,
- * lib/food.ts) and Repair (repair stands and bike shops, lib/repair.ts). Under them one search box takes anything
+ * Five buttons, each the three nearest by bike from the rider: Water, Restroom, Food (Find food's places,
+ * lib/food.ts), Repair (repair stands and bike shops, lib/repair.ts) and Campsite (lib/campsites.ts; the owner,
+ * 2026-12-23: "I would ride on the C&O and camp when I feel tired", "Campsites should be it's own button"). Under them one search box takes anything
  * else: a cuisine or a food place's name ("pizza", "coffee"), which matches Find food's places as Find food does, and
  * any name or address, which goes to the place search (GET /api/geocode, as Where to? asks; "grocery" and "bike shop"
- * there find the nearest such shops, core/geocode.py TAG_SEARCHES). A word for one of the four ("water",
+ * there find the nearest such shops, core/geocode.py TAG_SEARCHES). A word for one of the five ("water",
  * "bathroom", "pump") is that button. Both kinds of match are measured by bike together (POST /api/nearest) and the
  * three nearest offered, so a rider choosing a lunch stop sees the nearest by riding, not by name.
- *
- * "Campsite" and its like list the nearest campsites (lib/campsites.ts; the owner, 2026-12-23: "I would ride on the C&O
- * and camp when I feel tired"), with no button of their own.
  *
  * Privacy (the owner, 2026-10-22: nothing kept on the server): the rider's point goes in the riding-distance
  * request, as it always has for water; the place search gets it rounded to about half a mile (geocode.ts
@@ -44,20 +42,21 @@ import { foodNearestPlaces } from "./roam.ts";
 import type { WaterPoint } from "./waterRestrooms.ts";
 import { t } from "./i18n.ts";
 
-/** What a detour finds: one of the menu's four buttons, or "camp", which only the search box's words ask for. */
+/** What a detour finds: one of the menu's five buttons. */
 export type DetourKind = "water" | "restroom" | "food" | "repair" | "camp";
 
 /** The menu's buttons, in order, with their icons (lib/iconPaths.ts). */
-export const DETOUR_CHOICES: ReadonlyArray<{ kind: DetourKind; label: string; icon: "water" | "wc" | "food" | "wrench" }> = [
+export const DETOUR_CHOICES: ReadonlyArray<{ kind: DetourKind; label: string; icon: "water" | "wc" | "food" | "wrench" | "tent" }> = [
   { kind: "water", label: t("Water"), icon: "water" },
   { kind: "restroom", label: t("Restroom"), icon: "wc" },
   // "Eat", as the map's chips say it (P12).
   { kind: "food", label: t("Eat"), icon: "food" },
   { kind: "repair", label: t("Repair"), icon: "wrench" },
+  { kind: "camp", label: t("Campsite"), icon: "tent" },
 ];
 
 /** The Detour button's summary (rideStops.detourButtonName lower-cases it). */
-export const DETOUR_SUMMARY = t("Water, restroom, food, repair or search");
+export const DETOUR_SUMMARY = t("Water, restroom, food, repair, campsite or search");
 /** The search box's label and its example words. */
 export const DETOUR_SEARCH_LABEL = t("Search");
 export const DETOUR_SEARCH_HINT = t("Coffee, grocery, address");
