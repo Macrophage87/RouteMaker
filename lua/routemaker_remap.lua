@@ -302,11 +302,17 @@ end
 M.VEHICLE_CLOSES = { emergency = true, psv = true }
 
 --- Whether the way is kept to emergency or public service vehicles, and no tag upstream reads
--- for a bicycle before `vehicle` says otherwise.
+-- for a bicycle before `vehicle` opens it. A value that opens nothing (`cycleway=no`) does not
+-- count, and `bicycle:forward` / `bicycle:backward` still speak for their own direction.
 function M.vehicle_closes_for_bicycle(tags)
   if not M.VEHICLE_CLOSES[tags.vehicle] then return false end
-  for _, key in ipairs(M.BICYCLE_SPECIFIC_KEYS) do
-    if tags[key] ~= nil then return false end
+  for key, opens in pairs({
+    bicycle = M.UPSTREAM_BICYCLE_OPENS, bicycle_road = M.UPSTREAM_BICYCLE_OPENS,
+    cyclestreet = M.UPSTREAM_BICYCLE_OPENS, cycleway = M.UPSTREAM_CYCLEWAY_OPENS,
+  }) do
+    for part in (tags[key] or ""):gmatch("[^;]+") do
+      if opens[part] then return false end
+    end
   end
   return true
 end
@@ -331,6 +337,13 @@ M.UPSTREAM_BICYCLE_OPENS = {
   dismount = true, lane = true, track = true, shared = true, shared_lane = true, sidepath = true,
   share_busway = true, allowed = true, private = true, official = true, permit = true,
   residents = true,
+}
+
+--- The values upstream's `cycleway` table reads as open, held to it by the same test.
+M.UPSTREAM_CYCLEWAY_OPENS = {
+  yes = true, designated = true, use_sidepath = true, permissive = true, destination = true,
+  dismount = true, lane = true, track = true, shared = true, shared_lane = true, sidepath = true,
+  share_busway = true, allowed = true, private = true, cyclestreet = true, crossing = true,
 }
 
 --- Whether a directional `vehicle:forward` / `vehicle:backward` value would open that

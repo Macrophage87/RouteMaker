@@ -1130,6 +1130,19 @@ for _, value in ipairs({ "emergency", "psv" }) do
   end
   check("unless a bicycle tag opens it",
     bike_of({ highway = "service", vehicle = value, bicycle = "yes" }) == "true/true")
+  check("or a cycleway tag does",
+    bike_of({ highway = "service", vehicle = value, cycleway = "lane" }) == "true/true")
+  for _, tag in ipairs({
+    { "cycleway", "no" }, { "cycleway", "none" }, { "cycleway", "separate" },
+    { "bicycle_road", "no" }, { "cyclestreet", "no" }, { "bicycle", "unknown" },
+  }) do
+    local case = { highway = "service", vehicle = value, [tag[1]] = tag[2] }
+    check("vehicle=" .. value .. " stays closed with " .. tag[1] .. "=" .. tag[2],
+      bike_of(case) == "false/false" or bike_of(case) == "dropped", bike_of(case))
+  end
+  local one = { highway = "service", vehicle = value, ["bicycle:forward"] = "yes" }
+  check("a direction's own bicycle tag opens that direction alone",
+    bike_of(one) == "true/false", bike_of(one))
 end
 check("vehicle=yes opens a footway (a bicycle is a vehicle)",
   bike_of({ highway = "footway", vehicle = "yes" }) == "true/true",
@@ -1337,6 +1350,13 @@ for value, opens in pairs(bicycle) do
 end
 for value in pairs(remap.UPSTREAM_BICYCLE_OPENS) do
   check("UPSTREAM_BICYCLE_OPENS holds only upstream's values: " .. value, bicycle[value] == "true")
+end
+for value, opens in pairs(cycleway) do
+  check("UPSTREAM_CYCLEWAY_OPENS agrees with upstream on " .. value,
+    (remap.UPSTREAM_CYCLEWAY_OPENS[value] == true) == (opens == "true"), value)
+end
+for value in pairs(remap.UPSTREAM_CYCLEWAY_OPENS) do
+  check("UPSTREAM_CYCLEWAY_OPENS holds only upstream's values: " .. value, cycleway[value] == "true")
 end
 
 -- A cemetery's ways (OWNER-DECISIONS 98): open, but destination-only, so a route may enter
