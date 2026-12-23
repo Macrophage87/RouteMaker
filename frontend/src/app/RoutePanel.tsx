@@ -24,7 +24,7 @@ import { calmSearchNote, detourLineShort, detourShort, detourView, paceText, sti
 import { isCancelKey } from "../lib/sheet.ts";
 import { useStressStyle } from "../useStressStyle.ts";
 import { CandidatePicker } from "../lib/candidatePicker.ts";
-import { candidateRoute, candidateRows, withoutCorridors } from "../lib/candidates.ts";
+import { candidateRoute, candidateRows } from "../lib/candidates.ts";
 import { isStartOption, NEIGHBOUR_NAME, neighbourStarts, withoutStartOptions } from "../lib/neighbours.ts";
 import { loopNote, loopNoteShort } from "../lib/loop.ts";
 import { mtbNotes } from "../lib/mtbMode.ts";
@@ -416,10 +416,9 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
   // route chosen (a ride on it just ended, or its line pressed on the map), the group holds every route, so the chosen
   // one shows checked (the v0.41.0 accessibility review, S1): none checked would say no route is chosen.
   const startChosen = choice > 0 && isStartOption(candidateRoute(answer, choice)?.neighbour);
-  // Go takes the one route found, without the later look's other calm corridors that Plan lists (Stephen, 2026-12-22).
+  // Go's answer comes without the later look's other calm corridors that Plan lists (App's goAnswer; Stephen, 2026-12-22).
   const goRoutes = goMode && !startChosen ? withoutStartOptions(answer) : answer;
-  const pickable = goMode && goRoutes ? withoutCorridors(goRoutes) : goRoutes;
-  const pickerRows = candidateRows(pickable);
+  const pickerRows = candidateRows(goRoutes);
   return (
     <section key="route" aria-labelledby="route-heading" aria-busy={stale} className={goMode ? "route-section go-route" : "route-section"}>
       <h2 id="route-heading" ref={routeHeadingRef} tabIndex={-1} className={goMode ? "visually-hidden" : undefined}>
@@ -490,7 +489,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
           onScrub={setScrubPoint}
           picker={
             pickerRows === null ? null : (
-              <CandidatePicker answer={pickable} choice={choice} onChoose={choose} colours={choicesShownFor(goMode, pickable) ? choiceColours(pickable) : null} />
+              <CandidatePicker answer={goRoutes} choice={choice} onChoose={choose} colours={choicesShownFor(goMode, goRoutes) ? choiceColours(goRoutes) : null} />
             )
           }
           pickerCount={pickerRows?.length ?? 0}
