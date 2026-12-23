@@ -84,6 +84,7 @@ import json
 import math
 import sys
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -256,15 +257,27 @@ def merge_duplicates(places: list[Place]) -> list[Place]:
 
 def read_extract(path: Path) -> tuple[list[Place], Counter]:
     """The places in the extract, and how many secured areas left out, by kind."""
-    import osmium
-
-    elements: list[water.Element] = []
-    secured: list[water.SecuredArea] = []
 
     def wanted(t) -> bool:
         if not any(k in t for k in KEYS):
             return False
         return category_of(dict(t)) is not None
+
+    elements, secured = read_elements(path, wanted)
+    kept, left_out = water.leave_out_secured(elements, secured)
+    found = [p for e in kept if (p := classify(e.osm, e.tags, e.lon, e.lat))]
+    return merge_duplicates(found), left_out
+
+
+def read_elements(
+    path: Path, wanted: Callable[..., bool]
+) -> tuple[list[water.Element], list[water.SecuredArea]]:
+    """The extract's elements whose tags are `wanted`, each at its point, and its secured areas
+    (also scripts/build_campsites.py's reader)."""
+    import osmium
+
+    elements: list[water.Element] = []
+    secured: list[water.SecuredArea] = []
 
     class Handler(osmium.SimpleHandler):
         def node(self, n):
@@ -317,9 +330,7 @@ def read_extract(path: Path) -> tuple[list[Place], Counter]:
                 return
 
     Handler().apply_file(str(path), locations=True)
-    kept, left_out = water.leave_out_secured(elements, secured)
-    found = [p for e in kept if (p := classify(e.osm, e.tags, e.lon, e.lat))]
-    return merge_duplicates(found), left_out
+    return elements, secured
 
 
 # --- Where an area sits -------------------------------------------------------------------

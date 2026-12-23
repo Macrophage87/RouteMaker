@@ -1258,6 +1258,21 @@ def test_an_upload_link_runs_out() -> None:
 
 
 @db
+def test_an_upload_link_is_for_an_active_instance_admins_post() -> None:
+    admin = make_user(is_instance_admin=True)
+    post = described_draft(admin)
+    link = route_posts.photo_link_path(post, post.photos.first())
+    for change in ({"is_instance_admin": False}, {"is_banned": True}, {"is_deleted": True}):
+        type(admin).objects.filter(pk=admin.pk).update(**change)
+        answer = Client().post(link, phone_jpeg(), content_type="image/jpeg")
+        assert answer.status_code == 404, change
+        type(admin).objects.filter(pk=admin.pk).update(
+            is_instance_admin=True, is_banned=False, is_deleted=False
+        )
+    assert Client().post(link, phone_jpeg(), content_type="image/jpeg").status_code == 201
+
+
+@db
 def test_signed_out_a_draft_and_a_missing_post_say_the_same_with_the_way_in() -> None:
     admin = make_user(is_instance_admin=True)
     make_post(admin, status=RoutePost.Status.DRAFT)

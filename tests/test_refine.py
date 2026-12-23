@@ -5856,7 +5856,8 @@ class TestCorridorFirst:
         asked: list = []
         monkeypatch.setattr(refine, "analyse", lambda trip, ctx, deadline, **kw: reads["o"])
         monkeypatch.setattr(routing, "decode_polyline6", lambda shape: [])
-        monkeypatch.setattr(trailseek, "corridor_segments", lambda *a, **kw: [])
+        monkeypatch.setattr(trailseek, "midline_segments", lambda *a, **kw: trailseek.MidLines([]))
+        monkeypatch.setattr(refine.ratelimit, "memory_tight", lambda: False)
         found = [
             trailseek.MidCorridor(via, 0.0, 20_000.0 - i)
             for i, via in enumerate(corridors if corridors is not None else self.VIAS)
@@ -5919,6 +5920,32 @@ class TestCorridorFirst:
         )
         assert asked == ["c0"] and info["limited"] == "busy"
         assert kept["legs"][0]["shape"] == "c0"
+
+    def test_tight_memory_or_another_corridor_read_in_the_worker_asks_for_none(
+        self, monkeypatch
+    ) -> None:
+        asked = self.world(monkeypatch, {"o": analysis("o", "3" * 40)})
+        monkeypatch.setattr(refine.ratelimit, "memory_tight", lambda: True)
+        kept, info = refine.corridor_first(trip_of("o", 4.0), context(rate=10.0))
+        assert asked == [] and info["limited"] == "memory" and kept["legs"][0]["shape"] == "o"
+        monkeypatch.setattr(refine.ratelimit, "memory_tight", lambda: False)
+        with refine._corridor_read:
+            _kept, info = refine.corridor_first(trip_of("o", 4.0), context(rate=10.0))
+        assert asked == [] and info["limited"] == "corridor_read"
+        # Given back after a read that failed too.
+        monkeypatch.setattr(trailseek, "midline_segments", lambda *a, **kw: 1 / 0)
+        _kept, info = refine.corridor_first(trip_of("o", 4.0), context(rate=10.0))
+        assert info["limited"] == "table" and not refine._corridor_read.locked()
+
+    def test_how_many_each_rule_removed_is_logged(self, monkeypatch, caplog) -> None:
+        self.world(monkeypatch, {"o": analysis("o", "3" * 40)}, corridors=[])
+        monkeypatch.setattr(
+            trailseek, "midline_corridors", lambda *a, stats=None, **kw: stats.update(short=4) or []
+        )
+        with caplog.at_level("INFO", logger="core.refine"):
+            refine.corridor_first(trip_of("o", 4.0), context(rate=10.0))
+        logged = [r.getMessage() for r in caplog.records if "corridor filters" in r.getMessage()]
+        assert logged == ["corridor filters: {'ways': 0, 'capped': False, 'short': 4}"]
 
     def test_a_busy_router_asks_for_no_corridor_at_all(self, monkeypatch) -> None:
         asked = self.world(monkeypatch, {"o": analysis("o", "3" * 40)})

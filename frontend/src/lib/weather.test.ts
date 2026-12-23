@@ -125,6 +125,7 @@ test("rain in one line: when, and where on the route, miles first", () => {
   assert.equal(rainLine(rain({ index: 0, starts_in_s: 300, heavy: true }), [0], true), "Heavy rain expected within 15 min, where you are.");
   assert.equal(rainLine(rain({ index: 0, starts_in_s: 0 }), [0], false), "Rain expected within 15 min, at the start.");
   assert.equal(rainLine(rain({ starts_in_s: 5400 }), [0, 8000], true), "Rain expected in about 1 h 30 min, near mile 5.0 (8.0 km).");
+  assert.equal(rainLine(rain({ snow: true, heavy: true }), [0, 8000], true), "Snow expected in about 45 min, near mile 5.0 (8.0 km).");
 });
 
 test("a ride says rain when it first comes, when it gets close, and when it turns heavy, not again each check", () => {

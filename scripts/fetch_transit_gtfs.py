@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Download the region's static GTFS feeds on the host, once per data refresh.
+"""Download the region's static GTFS feeds.
+
+The beta's worker runs this for each feed (core.transit_refresh); it also runs by hand on a PC.
 
 TRANSIT-ASSIST. One zip per feed in src/core/transitdata/systems.json (WMATA Metro and Metrobus,
 MDOT MTA, VRE, the region's bus agencies, Pittsburgh Regional Transit and the rest; a zip several
@@ -7,7 +9,8 @@ systems share is fetched once; docs/SOURCES.md has each one's bike rule and page
 need a developer key (WMATA Transit Data Terms of Use,
 <https://developer.wmata.com/license>; register at <https://developer.wmata.com/signup/>): it is
 read from the environment variable the system names (`WMATA_API_KEY`) and sent only as WMATA's
-`api_key` request header; it is never printed, logged or written. The other feeds need none.
+`api_key` request header, never to another host by a redirect; it is never printed, logged or
+written. The other feeds need none.
 
     export WMATA_API_KEY=...   # in the shell, from the operator's own records
     python3 scripts/fetch_transit_gtfs.py --out-dir ~/rmdata/transit
@@ -15,10 +18,9 @@ read from the environment variable the system names (`WMATA_API_KEY`) and sent o
 writes each system's zip under the name systems.json gives it, and a README beside them with
 the URL, size, sha256 and retrieval time of each. Then `scripts/build_transit_schedule.py`
 compacts them into the file the API reads (docs/OPERATIONS.md, "Transit schedule"). The zips
-are the agencies' data: they stay on the host and are never committed.
+are the agencies' data: they are never committed (LeeTran's seed is the one exception).
 
-Standard library only, so it runs on the host without the virtualenv. The cloud proxy cannot
-reach the agencies' servers, which is why this runs on the home PC.
+Standard library only, so it runs on the host without the virtualenv.
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from datetime import UTC, datetime
@@ -40,15 +43,45 @@ SYSTEMS = Path(__file__).resolve().parents[1] / "src" / "core" / "transitdata" /
 USER_AGENT = "RouteMaker-data-fetch/1.0 (bike route planner)"
 RETRIES = 3
 REQUIRED = {"stops.txt", "trips.txt", "stop_times.txt", "routes.txt"}
+# The most one feed may weigh: the largest measured is 20 MB (2026-12-23), and Metrobus' is not
+# known.
+MAX_BYTES = 100_000_000
+
+
+class Refused(RuntimeError):
+    """An answer not taken, and not worth asking for again."""
+
+
+class _SameHostOnly(urllib.request.HTTPRedirectHandler):
+    """For a request with a key in its headers: urllib sends them on wherever it is redirected."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        was, to = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        if (was.scheme, was.netloc) != (to.scheme, to.netloc):
+            raise Refused("a redirect to another host was refused")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open(request: urllib.request.Request, keyed: bool):
+    if keyed:
+        return urllib.request.build_opener(_SameHostOnly).open(request, timeout=300)
+    return urllib.request.urlopen(request, timeout=300)  # noqa: S310 - fixed https URLs
 
 
 def fetch(url: str, headers: dict[str, str]) -> bytes:
+    """The feed at `url`. `headers` hold its key, if it needs one."""
     last = "no answer"
     for attempt in range(RETRIES):
         try:
             request = urllib.request.Request(url, headers={**headers, "User-Agent": USER_AGENT})
-            with urllib.request.urlopen(request, timeout=300) as response:  # noqa: S310 - fixed https URLs
-                return response.read()
+            with _open(request, bool(headers)) as response:
+                body = response.read(MAX_BYTES + 1)
+            if len(body) > MAX_BYTES:
+                raise Refused(f"it is over {MAX_BYTES // 1_000_000} MB")
+            return body
+        except Refused as error:
+            last = str(error)
+            break
         except urllib.error.HTTPError as error:
             # The status only: it tells a rejected key (401, 403) from an outage (5xx).
             last = f"HTTP {error.code}"

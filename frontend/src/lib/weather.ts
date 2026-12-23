@@ -47,6 +47,8 @@ export interface WeatherRain {
   starts_in_s: number;
   inches: number;
   heavy: boolean;
+  /** It falls as snow; missing from an older server. */
+  snow?: boolean;
 }
 
 /**
@@ -209,7 +211,7 @@ export function alertUrgent(alert: WeatherAlert): boolean {
  * you are."; before Start the first point is "at the start".
  */
 export function rainLine(rain: WeatherRain, alongM: readonly number[], riding: boolean): string {
-  const what = rain.heavy ? t("Heavy rain") : t("Rain");
+  const what = rain.snow ? t("Snow") : rain.heavy ? t("Heavy rain") : t("Rain");
   return t("{what} expected {when}, {where}.", { what, ...whenWhere(rain, alongM, riding) });
 }
 

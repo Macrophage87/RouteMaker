@@ -68,7 +68,17 @@ export const RideSettings = planScoped(function RideSettings({
    * the map, titled `popout.title`, instead of under the line; Go too (2026-11-21). `shown` false (Go's Ride sheet
    * closed) closes the popup with it, so it is never left open behind a closed sheet.
    */
-  popout?: { title: string; shown?: boolean; openSignal?: number; onDone?: () => void };
+  popout?: {
+    title: string;
+    shown?: boolean;
+    openSignal?: number;
+    onDone?: () => void;
+    /** Go: no line and no Adjust; the ride type popup's Settings opens it (the owner's pick, 2026-12-23). Each new `n`
+     *  opens it, the focus on its title or on the slider named. */
+    ask?: { n: number; dial?: string };
+    /** After the settings, above Done (Go's Start ride). */
+    end?: ReactNode;
+  };
   children?: ReactNode;
 }): ReactElement {
   const [open, setOpen] = useState(false);
@@ -92,6 +102,18 @@ export const RideSettings = planScoped(function RideSettings({
     setOpen(true);
     if (dialog && !dialog.open) openDialog(dialog);
   }, [openSignal, hidden]);
+  const ask = popout?.ask;
+  const askAtMount = useRef(ask?.n);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!ask || ask.n === askAtMount.current || hidden || !dialog) return;
+    askAtMount.current = ask.n;
+    setOpen(true);
+    if (!dialog.open) openDialog(dialog);
+    const dial = ask.dial ? dialog.querySelector<HTMLElement>(`[data-dial="${ask.dial}"]`) : null;
+    dial?.scrollIntoView?.({ block: "center" });
+    (dial?.querySelector<HTMLElement>("input:not([disabled])") ?? dialog.querySelector<HTMLElement>("h2"))?.focus({ preventScroll: true });
+  }, [ask, hidden]);
   // UI-CLEANUP (the approved mockup's Plan): the summary's parts as a row of chips (traffic, hills, when, then
   // anything else set), all one button, so the row is one press and one name.
   const chips = summary === "" ? [] : summary.split(" · ");
@@ -123,9 +145,9 @@ export const RideSettings = planScoped(function RideSettings({
     };
     return h(
       "section",
-      { className: "ride-settings", "aria-label": "Ride" },
+      ask ? { className: "ride-settings-away" } : { className: "ride-settings", "aria-label": "Ride" },
       typeCard ?? null,
-      h(
+      ask ? null : h(
         "h2",
         { id: "ride-settings-heading", className: "ride-line" },
         h(
@@ -163,6 +185,7 @@ export const RideSettings = planScoped(function RideSettings({
           { className: "plan-ride-settings-body" },
           h("h2", { id: titleId, tabIndex: -1 }, popout.title),
           children,
+          popout.end ?? null,
           // Done closes the screen, and in Go the Ride sheet behind it (the tap-count review: Done, then Close), so one
           // press is back on the route. A save from the name box presses it too (SaveOwnRideType.tsx).
           h(

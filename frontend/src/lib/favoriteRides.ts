@@ -107,7 +107,7 @@ export function useFavoriteRides(): PresetId[] {
   return useSyncExternalStore(subscribe, snapshot, () => EMPTY);
 }
 
-/** The star's spoken name: "Favorite Cargo Bike"; pressed when it is one. */
+/** The star's spoken name: "Favorite Cargo"; pressed when it is one. */
 export function favoriteLabel(id: PresetId): string {
   return `Favorite ${presetSaid(id)}`;
 }

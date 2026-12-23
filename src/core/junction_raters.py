@@ -37,8 +37,12 @@ def _version() -> tuple:
     from .models import JunctionRater
 
     # A load replaces every row, so its rows' ids are all new: the highest id (read from the
-    # primary key's index, not the table) says which load is in.
-    return (JunctionRater.objects.aggregate(last=Max("id"))["last"],)
+    # primary key's index, not the table) says which load is in. With the table's own number: a
+    # map update switches in home's table (scripts/beta/receive-data.sh), whose ids are home's.
+    last = JunctionRater.objects.aggregate(last=Max("id"))["last"]
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT to_regclass(%s)::oid::bigint", [JunctionRater._meta.db_table])
+        return (last, cursor.fetchone()[0])
 
 
 _NEAR_SQL = """
@@ -58,7 +62,7 @@ def near(points: Sequence[tuple[float, float]]) -> tuple[RaterRating, ...]:
 
     if not points:
         return ()
-    from .routing import plan_cursor
+    from .routing import _skipped_for_time, plan_cursor
 
     sql = _NEAR_SQL.format(table=JunctionRater._meta.db_table)
     found: dict[int, RaterRating] = {}
@@ -75,6 +79,7 @@ def near(points: Sequence[tuple[float, float]]) -> tuple[RaterRating, ...]:
                     )
     except DatabaseError:
         logger.warning("the junction ratings could not be read", exc_info=True)
+        _skipped_for_time()
         return ()
     return tuple(found.values())
 
@@ -378,7 +383,7 @@ def medians() -> dict[tuple[str, str], float]:
 def loaded() -> bool:
     """Whether any ratings are loaded: with none, a plan reads none (no query a candidate)."""
     try:
-        return _version() != (None,)
+        return _version()[0] is not None
     except DatabaseError:
         return False
 

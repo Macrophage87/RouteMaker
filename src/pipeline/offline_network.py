@@ -20,8 +20,8 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from routemaker import sidewalks
-from routemaker.facility import SHARED_SIDEWALK_PREFIX
+from routemaker import sidewalks, trailaccess
+from routemaker.facility import SHARED_SIDEWALK_PREFIX, public_vehicle_grant
 from routemaker.tags import ONEWAY_JUNCTIONS
 
 # Edge flags, as frontend lib/offlineRouter.ts reads them.
@@ -38,6 +38,28 @@ AVOID_LEVEL2 = 10
 
 # Access reasons (`routemaker.facility.bike_access_reason`) that leave a way open to a bicycle.
 OPEN_REASONS = frozenset({None, "override_open", "bicycle_use_sidepath"})
+
+# Classes the router opens only on a tag that speaks for bicycles (a hallway or a lift a mapper
+# opens is a real link), beside the footways `trailaccess.upstream_open` reads. Any class in neither
+# this nor `sidewalks.OPEN_ROAD_HIGHWAY` is no way to ride: `construction`, `proposed`, ...
+OPEN_ON_BICYCLE_TAG = sidewalks.MOTORWAY_HIGHWAY | {
+    "busway",
+    "bus_guideway",
+    "corridor",
+    "elevator",
+    "platform",
+}
+# The bare `cycleway` values that open a footway in the router (upstream's `cycleway` table,
+# held equal by tests/test_lua_remap.py).
+CYCLEWAY_OPENS = frozenset(
+    {
+        "yes", "designated", "use_sidepath", "permissive", "destination", "dismount", "lane",
+        "track", "shared", "shared_lane", "sidepath", "share_busway", "allowed", "private",
+        "cyclestreet", "crossing",
+    }
+)  # fmt: skip
+# And those that open it against the way's order alone (its `bike_reverse` table).
+OPPOSITE = frozenset({"opposite", "opposite_lane", "opposite_track"})
 
 _EARTH_M = 6_371_008.8
 
@@ -95,6 +117,43 @@ def bicycle_direction(tags: Mapping[str, str]) -> int:
     return 0
 
 
+def router_rides(tags: Mapping[str, str]) -> bool:
+    """Whether the router's class rules let a bicycle on the way, from its tags alone. The
+    closures that have a reason (`bike_access_reason`) are read apart."""
+    highway = tags.get("highway")
+    granted = any(
+        tags.get(key) in trailaccess.UPSTREAM_BICYCLE_OPEN
+        for key in ("bicycle", "bicycle:forward", "bicycle:backward")
+    )
+    if highway in sidewalks.MOTORWAY_HIGHWAY:
+        return granted
+    opened = (
+        granted
+        or tags.get("cycleway") in CYCLEWAY_OPENS
+        or "yes" in (tags.get("bicycle_road"), tags.get("cyclestreet"))
+    )
+    if highway in trailaccess.CANDIDATE_HIGHWAY:
+        return opened or trailaccess.upstream_open(dict(tags))
+    if highway in OPEN_ON_BICYCLE_TAG:
+        return opened or public_vehicle_grant(dict(tags))
+    # Steps are open in the router, and walked.
+    return highway in sidewalks.OPEN_ROAD_HIGHWAY or highway == "steps"
+
+
+def contraflow_only(tags: Mapping[str, str]) -> bool:
+    """Whether the router opens a way its class closes only against the way's order, for a
+    contraflow lane (`cycleway=opposite_lane`)."""
+    highway = tags.get("highway")
+    return (
+        highway in trailaccess.CANDIDATE_HIGHWAY | OPEN_ON_BICYCLE_TAG
+        and highway not in sidewalks.MOTORWAY_HIGHWAY
+        and not router_rides(tags)
+        and any(
+            tags.get(key) in OPPOSITE for key in ("cycleway", "cycleway:left", "cycleway:right")
+        )
+    )
+
+
 def level2_of(tier: int, half: bool) -> int:
     """The stress level times 2: tier 1 is 2, a half step 3.5 is 7, Avoid (tier 5) is 10."""
     tier = max(1, min(int(tier), 5))
@@ -117,11 +176,17 @@ def offline_way(
     unpaved: bool | None,
     mtb_only: bool,
     sidewalk: bool = False,
+    opened: bool = False,
 ) -> OfflineWay | None:
     """The way as the network takes it, or None where a bicycle may not ride it (an access
-    reason that closes it, a singletrack trail kept for mountain biking, which the way back never
-    sends a rider onto) or it has under two located nodes."""
+    reason that closes it, a class the router keeps closed, a singletrack trail kept for
+    mountain biking, which the way back never sends a rider onto) or it has under two located
+    nodes. `opened`: the rebuild opens this footway itself, whatever its tags say (a ridden
+    sidewalk or link, a station's way in, a short walked link)."""
     if access_reason not in OPEN_REASONS or mtb_only or not tags.get("highway"):
+        return None
+    contraflow = not opened and contraflow_only(tags)
+    if not opened and not contraflow and not router_rides(tags):
         return None
     if len(coordinates) < 2 or len(located) != len(coordinates):
         return None
@@ -132,7 +197,7 @@ def offline_way(
         flags |= EDGE_UNPAVED
     if sidewalk:
         flags |= EDGE_SIDEWALK
-    direction = bicycle_direction(tags)
+    direction = -1 if contraflow else bicycle_direction(tags)
     name = tags.get("name") or None
     return OfflineWay(
         osm_id=osm_id,

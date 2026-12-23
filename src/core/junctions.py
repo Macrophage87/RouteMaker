@@ -242,7 +242,7 @@ def busy_by_tier(points: Sequence[tuple[int, float, float]]) -> set[int]:
         return set()
     from django.db import DatabaseError
 
-    from .routing import plan_cursor
+    from .routing import _skipped_for_time, plan_cursor
 
     schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
     arrays = [list(column) for column in zip(*points, strict=True)]
@@ -254,6 +254,7 @@ def busy_by_tier(points: Sequence[tuple[int, float, float]]) -> set[int]:
             return {int(row[0]) for row in cursor.fetchall()}
     except DatabaseError:
         logger.warning("the junctions' tiers could not be read", exc_info=True)
+        _skipped_for_time()
         return TiersUnread()
 
 

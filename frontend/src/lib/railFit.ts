@@ -86,10 +86,13 @@ export function useRailFit(rail: RefObject<HTMLElement | null>, iconsOnly = fals
 export function useRailFitMoves(rail: RefObject<HTMLElement | null>, iconsOnly: boolean, movable: number): { fit: RailFit; moved: number } {
   const [fit, setFit] = useState<RailFit>("under");
   const [moved, setMoved] = useState(0);
-  const movedNow = useRef(0);
+  // The moves the rail on screen already shows: two measurements before React draws the first one's must not count its
+  // buttons twice (Text and Share live jumped between the rail and More).
+  const movedShown = useRef(0);
   useLayoutEffect(() => {
-    // Fewer can move now (Share live gone): no more counted as moved than can be.
-    movedNow.current = Math.min(movedNow.current, movable);
+    movedShown.current = moved;
+  }, [moved]);
+  useLayoutEffect(() => {
     const element = rail.current;
     if (!element) return;
     const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => measure());
@@ -112,11 +115,11 @@ export function useRailFitMoves(rail: RefObject<HTMLElement | null>, iconsOnly: 
       }
       element.style.paddingTop = clear > 0 ? `${clear}px` : "";
       const available = element.clientHeight - clear;
-      const buttons = items.length + movedNow.current;
+      // Fewer can move now (Share live gone): no more counted as moved than can be.
+      const buttons = items.length + Math.min(movedShown.current, movable);
       const fitNow = railFit(available, buttons, large, iconsOnly);
       setFit(fitNow);
-      movedNow.current = fitNow === "pill" ? railMoves(available, buttons, movable) : 0;
-      setMoved(movedNow.current);
+      setMoved(fitNow === "pill" ? railMoves(available, buttons, movable) : 0);
     };
     measure();
     resized?.observe(element);

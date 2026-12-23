@@ -70,6 +70,27 @@ def test_emails_and_phone_numbers_are_taken_out_of_other() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "words",
+    [
+        "2019-2021",
+        "the 1200-1300 14th St block",
+        "closed 2019-2021, 2 lanes",
+        "crashes 2019 - 2021 5 of them",
+        "5600 to 5800, 2 of 3",
+    ],
+)
+def test_years_and_block_ranges_stay(words) -> None:
+    assert quick.screen(words) == words
+
+
+@pytest.mark.parametrize(
+    "number", ["555-0123", "2025550123", "202 5550-1234", "+65 6123-4567", "1-202-555-0123"]
+)
+def test_a_number_with_a_dash_is_still_a_phone_number(number) -> None:
+    assert quick.screen(f"call {number} now") == "call [removed] now"
+
+
 def test_a_device_is_a_salted_hash_of_its_address_and_the_day() -> None:
     today = quick.device_hash(ADDRESS, date(2026, 10, 15))
     assert len(today) == 64 and ADDRESS not in today

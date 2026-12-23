@@ -71,6 +71,7 @@ from .route_posts import (
     _plain,
     _respond,
     _text,
+    active_admin,
     clean_jpeg,
     is_admin,
     jpeg_size,
@@ -1470,10 +1471,7 @@ def link_upload(request, slug: str, what: str, token: str):
         return HttpResponse(status=404)
     # The link speaks for the post's author: once they are no longer an active instance admin,
     # it is refused like an expired one.
-    author = post.author
-    if not (
-        author is not None and author.is_active and getattr(author, "is_instance_admin", False)
-    ):
+    if not active_admin(post.author):
         return HttpResponse(status=404)
     model = NetworkPostFigure if kind == "figure" else NetworkPostFile
     field = "image" if kind == "figure" else "data"

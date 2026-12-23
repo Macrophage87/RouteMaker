@@ -6,7 +6,7 @@
 import type { DescriptionEntry } from "./api.ts";
 import { cardDistance } from "./format.ts";
 import { t } from "./i18n.ts";
-import { saysNothing, turnWords, wayWords } from "./navigate.ts";
+import { crossWords, saysNothing, turnWords, wayWords, withoutFullStop } from "./navigate.ts";
 import { stressSegments, type BarKey } from "./stressBar.ts";
 
 /** A level's key in the stress bar: "2.5" is the half step after 2. */
@@ -25,8 +25,6 @@ export interface StepLine {
   warn: string | null;
 }
 
-const noStop = (text: string) => text.replace(/\.$/, "");
-
 /** A stretch's one line; null for any other entry (a junction, a stop, a closure, a climb), which keeps its sentence. */
 export function stepLine(entry: DescriptionEntry): StepLine | null {
   if (entry.kind !== "stretch") return null;
@@ -35,9 +33,9 @@ export function stepLine(entry: DescriptionEntry): StepLine | null {
   if (turn?.exit || turn?.across) return null;
   const street = turn?.onto ?? entry.street;
   let words: string | null = null;
-  if (turn?.cross) words = noStop(t("Cross {road}.", { road: turn.cross }));
+  if (turn?.cross) words = withoutFullStop(crossWords(turn.cross));
   else if (turn?.movement && turn.movement !== "straight") {
-    words = noStop(turnWords(turn.movement, street, turn.stay === true, turn.exit ?? null, turn.toward ?? null));
+    words = withoutFullStop(turnWords(turn.movement, street, turn.stay === true, turn.exit ?? null, turn.toward ?? null));
   } else if (street && !/^this part of the route$/i.test(street.trim())) {
     // "The path" for a path with no name, as a sentence starts.
     const way = saysNothing(street) && /path/i.test(street) ? wayWords("path") : wayWords(street);

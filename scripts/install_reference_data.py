@@ -86,6 +86,13 @@ the raters' Bus lane facts and nothing else (`pipeline.bus_lanes`):
 
     --ddot-bus-lanes ddot-bus-lanes.geojson   DDOT / DC GIS, Bus Lanes layer
 
+FHWA's HPMS traffic figures go to `hpms-traffic.jsonl.gz`, optional, read for the traffic
+estimate on roads no agency counted and nothing else (`pipeline.traffic_estimates`):
+
+    --hpms hpms-pa.jsonl.gz --hpms hpms-wv.jsonl.gz    one per state, all in one run
+
+each as `scripts/fetch_hpms.py` stored it.
+
 The Scenic layer's agency lines go to `scenic.json`, optional, read by the
 rebuild's scenic stage (`pipeline.scenic_layer`; v0.8.0), never by the classifier:
 
@@ -136,6 +143,7 @@ docs/DEVELOPMENT.md, "Reference data", for where each input comes from.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import math
 import os
@@ -930,6 +938,13 @@ def main(argv: list[str] | None = None) -> int:
         "--ddot-bus-lanes", type=Path, help="DDOT Bus Lanes layer, GeoJSON as fetched"
     )
     parser.add_argument(
+        "--hpms",
+        type=Path,
+        action="append",
+        default=[],
+        help="FHWA HPMS sections of one state (scripts/fetch_hpms.py); repeats, all states at once",
+    )
+    parser.add_argument(
         "--rustic-roads", type=Path, help="Montgomery County Rustic Roads, GeoJSON as fetched"
     )
     parser.add_argument(
@@ -1146,6 +1161,34 @@ def main(argv: list[str] | None = None) -> int:
         target = reference / bus_lanes.FILE_NAME
         target.write_text(json.dumps(rows, separators=(",", ":")))
         print(f"wrote {target}: {len(rows)} bus lane records")
+
+    if args.hpms:
+        from routemaker import hpms
+
+        def sections(paths):
+            for path in paths:
+                with gzip.open(path, "rt", encoding="utf-8") as lines:
+                    yield from map(json.loads, lines)
+
+        # One state in memory at a time: a whole state is up to a million sections.
+        by_state: dict[str, list[Path]] = {}
+        for path in args.hpms:
+            first = next(sections([path]), None)
+            if first is None:
+                parser.error(f"{path} holds no section")
+            by_state.setdefault(str(first["stateid"]), []).append(path)
+        target = reference / hpms.FILE_NAME
+        part = target.with_name(target.name + ".part")
+        with gzip.open(part, "wt", encoding="utf-8") as out:
+            for state, paths in sorted(by_state.items()):
+                count = averages = 0
+                for row in hpms.rows(sections(paths)):
+                    out.write(json.dumps(row, separators=(",", ":")) + "\n")
+                    count += 1
+                    averages += row["average"]
+                print(f"HPMS state {state}: {count} lines, {averages} look like area averages")
+        part.replace(target)
+        print(f"wrote {target}: {len(by_state)} states")
 
     if args.rustic_roads or args.scenic_byways:
         # Both sources in one file, written whole: a rerun with one flag replaces the

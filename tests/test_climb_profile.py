@@ -110,6 +110,16 @@ class TestTheProfile:
             climbprofile.profile(climbprofile.find("abc123"))
         assert climbprofile._kept == {}
 
+    def test_a_refusal_is_asked_again_the_next_time(self, climbs_file, monkeypatch) -> None:
+        def refuse(url, payload, timeout):
+            raise routing.RouterRefused(400, 442, "no path")
+
+        monkeypatch.setattr(routing, "_transport", refuse)
+        found = climbprofile.find("abc123")
+        assert climbprofile.profile(found) is None
+        monkeypatch.setattr(routing, "_transport", lambda *a: trip([10.0, 12.0, 14.0, 16.0]))
+        assert climbprofile.profile(found) is not None
+
 
 @db
 class TestTheEndpoint:

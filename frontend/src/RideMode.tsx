@@ -254,6 +254,7 @@ import {
   type DetourKind,
 } from "./lib/detourSearch.ts";
 import type { FoodPlace } from "./lib/food.ts";
+import type { NearestPlace } from "./lib/nearest.ts";
 import type { RepairPlace } from "./lib/repair.ts";
 import { NEXT_RACK_TEXT, arrivalRacks as racksOnArrival, rackPoint, rideNextRackLine, type BikeRack, type RackNear } from "./lib/bikeParking.ts";
 import type { WaterPoint } from "./lib/waterRestrooms.ts";
@@ -900,6 +901,7 @@ export function RideMode({
   water,
   food = noPlaces,
   repair = noPlaces,
+  campsites = noPlaces,
   racks,
   onShowRack,
   geocode = noSearch,
@@ -965,10 +967,12 @@ export function RideMode({
   resumeStats?: RideStats | null;
   /** The water layer's points, loaded if they are not yet (App's ensureWater); for the detours. */
   water?: () => Promise<WaterPoint[] | null>;
-  /** Find food's places, loaded if they are not yet (App's ensureFood); for the detours (Stephen 2026-10-24). */
-  food?: () => Promise<FoodPlace[] | null>;
+  /** Find food's places nearest the rider (app/foodData.ts foodNear); for the detours (Stephen 2026-10-24). */
+  food?: (from: LonLat, query: string) => Promise<FoodPlace[] | null>;
   /** The repair stands and bike shops, loaded if they are not yet; for the detours. */
   repair?: () => Promise<RepairPlace[] | null>;
+  /** The campsites (lib/campsites.ts loadCampsitePlaces): fetched as this opens, so the service worker keeps them for a detour with no signal. */
+  campsites?: () => Promise<NearestPlace[] | null>;
   /**
    * The bike racks, loaded if they are not yet (App's ensureRacks): once arrived near a rack, the next ones for a full
    * rack (Stephen, 2026-11-01: "In DC often the problem is that Bike racks are full. So maybe a way to find other ones").
@@ -1294,6 +1298,9 @@ export function RideMode({
   const askedOrder = useRef<{ ticket: number; order: readonly LonLat[] | null } | null>(null);
   // The ticket of the automatic re-plan under way (off route, not asked for), voided once back on the planned route.
   const autoReplan = useRef<number | null>(null);
+  // The ticket of the last one asked on the line of a rough route found on the phone, to replace it (onOnline).
+  const upgradeTicket = useRef<number | null>(null);
+  const onRough = () => offlineRoute.current !== null && offlineRoute.current === routeRef.current;
   // Where the last new route was asked from, until the rider is on its line (lib/navigate.ts replanHeld).
   const replannedFrom = useRef<LonLat | null>(null);
   // The stops and via points the rider came near (NEAR_STOP_M): left again, a re-route takes them as reached.
@@ -1496,7 +1503,7 @@ export function RideMode({
   const detourId = useId();
   const detourHeading = useRef<HTMLHeadingElement>(null);
   const detourButton = useRef<HTMLButtonElement>(null);
-  // The kind picked (Water, Restroom, Food, Repair): its row of buttons gives way to its name and Change (the UI review,
+  // The kind picked (Water, Restroom, Food, Repair, Campsite): its row of buttons gives way to its name and Change (the UI review,
   // 2026-10-28), so the list comes up the menu; Change brings the buttons back. Each opening starts with them.
   const [detourKind, setDetourKind] = useState<DetourKind | null>(null);
   const detourChange = useRef<HTMLButtonElement>(null);
@@ -1678,6 +1685,9 @@ export function RideMode({
   }, [wake, noteWake]);
 
   // The detour's own status (below): said like an answer, since the rider asked for it.
+  useEffect(() => {
+    void campsites();
+  }, [campsites]);
   const [detourStatus, setDetourStatus] = useState("");
   const [detourList, setDetourList] = useState<DetourFound | null>(null);
   // A new list (a new search, a detour or Instead chosen, a re-plan): a kept row's index would point at another place,
@@ -1692,7 +1702,7 @@ export function RideMode({
   const sayDetour = useCallback((text: string, shown = text) => {
     setDetourStatus(shown);
     // Shown in the detour's menu while it is open; by the side buttons otherwise (the dock's, a re-plan's outcome).
-    if (!detourOpenRef.current) showToast(shown);
+    if (!detourOpenRef.current) showToast(shown || text);
     // On demand, as Where am I? is: through the rider's outputs, and the polite region with neither chosen.
     announcer.current?.answer(text);
     if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
@@ -1804,6 +1814,7 @@ export function RideMode({
         gate.finish(false);
         if (ticket !== replanTicket.current) return;
         setReplanning(false);
+        if (upgrade) return;
         setReplanNote(REPLAN_NO_SIGNAL);
         tell(noSignalSaid(wayBack(modelRef.current, rideRef.current)));
       }, REPLAN_TIMEOUT_MS);
@@ -1820,6 +1831,10 @@ export function RideMode({
       let note = REPLAN_FOUND;
       let skippedVia = false;
       const voided = () => ended.current || ticket !== replanTicket.current;
+      // Riding a rough route found on the phone, asked again as the signal returns (onOnline): with no new route the
+      // ride goes on as it is, nothing said.
+      const upgrade = autoReplan.current === ticket && !check && !current.off && onRough();
+      if (upgrade) upgradeTicket.current = ticket;
       // Never back onto a road the rider marked closed: a way back joins the route past it.
       const closed = blockedUntil.current?.model === modelRef.current ? blockedUntil.current.untilM : -Infinity;
       // Off a route the rider chose over the first, the way back to it ahead first (routing audit D15; the owner,
@@ -1854,7 +1869,8 @@ export function RideMode({
           reordered = quicker;
         } else if (answered && !quicker) jumpedRef.current = false;
       }
-      const backFirst = !reordered && rejoinsFirst(routeRef.current, { asked, detour: !!via, check, restart: !!done, skip: skip !== undefined || !!back || !!order }, loopRide);
+      // Nor where the phone itself planned the route still ridden: the server plans the whole of it, once.
+      const backFirst = !reordered && !(routeRef.current.phone_plan && onRough()) && rejoinsFirst(routeRef.current, { asked, detour: !!via, check, restart: !!done, skip: skip !== undefined || !!back || !!order }, loopRide);
       if (backFirst) {
         const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, keptPoints, ask, voided, closed, leftLine?.untilM);
         if ("route" in back) {
@@ -1895,7 +1911,7 @@ export function RideMode({
         // No new route to the end: the way back to the planned route, which goes on from there (lib/rejoin.ts;
         // the owner, 2026-10-17), unless it was tried first. Not for a detour, whose place the planned route does not
         // pass. The no-signal timer runs on through it.
-        if (!result.ok && !backFirst && !via && !check && startsWayBack(result.error.kind) && !voided()) {
+        if (!result.ok && !backFirst && !via && !check && !upgrade && startsWayBack(result.error.kind) && !voided()) {
           const kept = keptPoints;
           const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, kept, ask, voided, closed, leftLine?.untilM);
           if ("route" in back) {
@@ -1910,7 +1926,7 @@ export function RideMode({
       // planned line does not lead to. Ridden only until the signal is back: the `online` retry below then plans again
       // from where the rider is (offlineRoute).
       let rough = false;
-      if (!found && failed === "network" && !via && !check && !done && !voided()) {
+      if (!found && failed === "network" && !via && !check && !done && !upgrade && !voided()) {
         const net = offlineNet.current;
         // The last network fetched, even for an earlier route of this ride (a new one is fetched only with a signal): it
         // covers the planned line this ride set out on, which a way back or a re-plan mostly keeps to.
@@ -1977,7 +1993,7 @@ export function RideMode({
       setReplanning(false);
       if (!found) {
         // Already told "No signal" at the timeout: not said again.
-        if (released) return false;
+        if (released || upgrade) return false;
         const said = failed === "network" ? REPLAN_NO_SIGNAL : REPLAN_FAILED;
         setReplanNote(said);
         tell(failed === "network" ? noSignalSaid(wayBack(modelRef.current, rideRef.current)) : said);
@@ -2055,6 +2071,8 @@ export function RideMode({
   // they are (startReached, onFix). Stephen, 2026-11-06: "Make sure to route from there, because many locations can be
   // quite large ... We shouldn't expect them to go to a specific one."
   const beforeStart = useRef<{ route: RouteResponse; plan: { points: LonLat[]; loop: boolean }; asked: boolean } | null>(null);
+  // What the rider can change on the way there, as it was: changed, the planned route is not put back (startReached).
+  const startWith = useRef({ dials, blocked: blockedRef.current, mtbDone: mtbDone.current });
   // The way to the start (lib/rejoin.ts toStartRoute): from here to the start, planned on its own, then the planned
   // route unchanged, so a chosen route, a file or a group's shared line stays as it was. Answers whether it was taken;
   // not taken (no route, no signal, a newer ask), the ride goes on as before.
@@ -2086,6 +2104,7 @@ export function RideMode({
       }
       const was = plan.current;
       beforeStart.current = { route: routeRef.current, plan: was, asked };
+      startWith.current = { dials: dialsRef.current, blocked: blockedRef.current, mtbDone: mtbDone.current };
       // The start as a stop of its own, named and numbered 1, so the cue says "Stop 1, Start."; the plan's own pairs after it.
       const first = VIA_MARKS.named([start[0], start[1]], t("Start"));
       startStop.current = first;
@@ -2142,6 +2161,10 @@ export function RideMode({
     const back = beforeStart.current;
     if (!back) return;
     beforeStart.current = null;
+    // Less traffic, a road closed, a stop done or skipped, a new order: the route ridden now has it and runs through the
+    // start as its next stop, so it stays.
+    const was = startWith.current;
+    if (dialsRef.current !== was.dials || blockedRef.current !== was.blocked || mtbDone.current !== was.mtbDone || orderDue.current || back.plan.points.some((p) => lingeredRef.current.has(p))) return;
     startStop.current = null;
     // A re-plan still under way on the way there is dropped: its answer would bring the way to the start back.
     autoReplan.current = null;
@@ -2154,7 +2177,7 @@ export function RideMode({
     announcer.current?.drop();
     modelRef.current = modelOf(back.route, back.plan.points);
     setRoute(back.route);
-    if (!trip && keepLeft) keepLeftRide({ route: back.route, points: back.plan.points, loop: back.plan.loop, preset, dials: dialsRef.current, fixed: fixedRef.current }, VIA_MARKS, Date.now());
+    if (!trip && keepLeft) keepLeftRide({ route: back.route, points: back.plan.points, loop: back.plan.loop, preset, dials: dialsRef.current, fixed: fixedRef.current, replans: rideReplans(loopRide, blockedRef.current, dirtRidden.current, dirtClosed.current, mtbDone.current) }, VIA_MARKS, Date.now());
     otherRef.current = null;
     setOther(null);
     onStandard.current = false;
@@ -2384,7 +2407,8 @@ export function RideMode({
       // Only while the start is still the next point: skipped, passed, or a detour put before it, the way there is over.
       const startWas = beforeStart.current?.plan.points[0];
       if (startWas && startStop.current && plan.current.points[1] !== startStop.current) beforeStart.current = null;
-      else if (startWas && !toStartAsking.current && fix.accuracyM <= POOR_FIX_M && haversineM(fix.point, startWas) <= START_NEAR_M) {
+      // Nor while a re-route the rider asked for is under way: its answer decides.
+      else if (startWas && !toStartAsking.current && !(gate.busy && autoReplan.current === null) && fix.accuracyM <= POOR_FIX_M && haversineM(fix.point, startWas) <= START_NEAR_M) {
         startReachedRef.current();
       }
       // Choosing where to dock (a Rebalance Ride at its crowded dock): the marker only moves until a dock is chosen.
@@ -2521,8 +2545,8 @@ export function RideMode({
       if (out.events.some((e) => e.kind === "back-on-route") || (keepRef.current && !out.state.off)) setKeepPlanned(false);
       // Back on it with an automatic re-plan still under way: its answer is dropped (voided, as Keep does), so a late
       // new route from the off-route spot never replaces the one the rider is riding (2026-11-04 review). The rider's
-      // own asks (Re-plan from here, a detour, Road closed) stand.
-      if (voidsAutoReplan(out.state, autoReplan.current, replanTicket.current)) {
+      // own asks (Re-plan from here, a detour, Road closed) stand, and so does one asked on a rough route's line to replace it.
+      if (voidsAutoReplan(out.state, autoReplan.current, replanTicket.current, upgradeTicket.current === autoReplan.current)) {
         autoReplan.current = null;
         replanTicket.current += 1;
         setReplanning(false);
@@ -2735,8 +2759,7 @@ export function RideMode({
     const onOnline = () => {
       gate.online();
       const state = rideRef.current;
-      const rough = offlineRoute.current !== null && offlineRoute.current === routeRef.current;
-      if (rough && !keepRef.current && !fixedRef.current && !restartOpen.current && !uturns.current.held && state.goodFix && state.goodFix.accuracyM <= OFF_SURE_M) {
+      if (onRough() && !state.arrived && !keepRef.current && !fixedRef.current && !restartOpen.current && !uturns.current.held && state.goodFix && state.goodFix.accuracyM <= OFF_SURE_M) {
         void replan(state.goodFix.point);
         return;
       }
@@ -2747,11 +2770,11 @@ export function RideMode({
     // checks it (lib/offlinePlan.ts), for a phone whose signal came back without it ever saying it was offline.
     let checking = false;
     const timer = window.setInterval(() => {
-      if (checking || ended.current || offlineRoute.current === null || offlineRoute.current !== routeRef.current || !navigator.onLine) return;
+      if (checking || ended.current || !onRough() || !navigator.onLine) return;
       checking = true;
       void plannerReachable().then((back) => {
         checking = false;
-        if (back && !ended.current && offlineRoute.current !== null && offlineRoute.current === routeRef.current) onOnline();
+        if (back && !ended.current && onRough()) onOnline();
       });
     }, OFFLINE_RECHECK_MS);
     return () => {
@@ -3215,6 +3238,8 @@ export function RideMode({
     gate.online();
     void replan(fix.point, undefined, true);
   };
+  // Walking to the dock, the answer to any press that would plan a ride from here and skip the dock: the walk again.
+  const walkFirst = () => (tripRef.current.walking && approach ? approachWords(approach, rideRef.current.fix?.point ?? null).spoken : null);
   const replanNow = () => {
     // The rider asked, so the press is answered, as Detour's is (review RIDE-5): through the rider's
     // outputs, and the polite region with neither chosen.
@@ -3222,9 +3247,9 @@ export function RideMode({
       announcer.current?.answer(text);
       if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
     };
-    // Walking to the dock: the walk again, not a ride from here that would skip the dock.
-    if (tripRef.current.walking && approach) {
-      answer(approachWords(approach, rideRef.current.fix?.point ?? null).spoken);
+    const walk = walkFirst();
+    if (walk) {
+      answer(walk);
       return;
     }
     // A re-plan still under way (or one kept waiting after Keep the planned route) holds the gate.
@@ -3342,8 +3367,9 @@ export function RideMode({
       answer(EASE_AT_END[which]);
       return;
     }
-    if (tripRef.current.walking && approach) {
-      answer(approachWords(approach, rideRef.current.fix?.point ?? null).spoken);
+    const walk = walkFirst();
+    if (walk) {
+      answer(walk);
       return;
     }
     if (replanning || gate.busy) {
@@ -3395,6 +3421,7 @@ export function RideMode({
           water,
           food,
           repair,
+          campsites,
           geocode,
           request: (from, places) => requestNearest(from, places, preset, legDials({ ...dialsRef.current, loop: false }, preset, legBike)),
         },
@@ -3402,12 +3429,17 @@ export function RideMode({
       );
       if (ended.current) return;
       if (outcome.found) setDetourList(outcome.found);
-      sayDetour(outcome.said);
+      sayDetour(outcome.said, outcome.shown);
     } finally {
       detourBusy.current = false;
     }
   };
   const detour = (item: Nearby) => {
+    const walk = walkFirst();
+    if (walk) {
+      sayDetour(walk);
+      return;
+    }
     const here = rideRef.current.goodFix?.point ?? rideRef.current.fix?.point;
     if (!here) {
       sayDetour(NO_FIX_YET);
@@ -3473,6 +3505,11 @@ export function RideMode({
     void replan(here, undefined, true, back, false, undefined, done);
   };
   const changeStop = (stop: RideStopMark, place: { point: LonLat; title: string }) => {
+    const walk = walkFirst();
+    if (walk) {
+      sayDetour(walk);
+      return;
+    }
     const here = rideRef.current.goodFix?.point ?? rideRef.current.fix?.point;
     const skip = stopIndex(stop);
     if (!here || skip < 0) {
@@ -3667,6 +3704,11 @@ export function RideMode({
       dockButton.current?.focus();
     }
     const say = (text: string) => sayDetour(lead ? `${lead} ${text}` : text);
+    const walk = walkFirst();
+    if (walk) {
+      say(walk);
+      return;
+    }
     if (dockBusy.current) {
       say(STILL_SEARCHING);
       return;
@@ -4334,6 +4376,8 @@ export function RideMode({
       sayDetour(NO_FIX_YET);
       return;
     }
+    // The route planned before the closure is not put back at the start (startReached).
+    beforeStart.current = null;
     setKeepPlanned(false);
     sayDetour(ROAD_CLOSED_FINDING);
     if (gate.busy) {
@@ -5080,7 +5124,7 @@ export function RideMode({
                           void findDetour({ kind });
                         }}
                       >
-                        <Icon name={icon} size={20} />
+                        <Icon name={icon} size={24} />
                         {label}
                       </button>
                     ))}
@@ -5090,6 +5134,7 @@ export function RideMode({
                       <button
                         type="button"
                         className="secondary detour-road-closed"
+                        aria-label={ROAD_CLOSED_NAME}
                         onClick={() => {
                           setDetourOpen(false);
                           // Closed before roadClosed() speaks, so its words come as a toast, not into the hidden menu;
@@ -5099,8 +5144,8 @@ export function RideMode({
                           roadClosed();
                         }}
                       >
-                        <Icon name="barrier" size={20} />
-                        {ROAD_CLOSED_NAME}
+                        <Icon name="barrier" size={24} />
+                        {ROAD_CLOSED_TEXT}
                       </button>
                     )}
                   </div>
@@ -5159,6 +5204,13 @@ export function RideMode({
                           {/* Short on screen (the map pin's letter, the name, how far, ahead or behind), the whole line for screen readers. */}
                           <span aria-hidden="true">
                             <strong>{placeLetter(i)}.</strong> {detourRowShown(item, detourSide(i))}
+                            {/* A campsite's are what a tired rider chooses by. */}
+                            {detourList.kind === "camp" && (
+                              <>
+                                <br />
+                                {item.place.details.join(" ")}
+                              </>
+                            )}
                           </span>
                           <span className="visually-hidden">{nearbyText(item)}</span>
                           <span className="actions">

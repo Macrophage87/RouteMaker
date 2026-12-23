@@ -99,7 +99,7 @@ test("the offline way back is said as found, also to the stoker", () => {
 test("Ride fetches the network with each route and uses it when a re-plan fails for no signal", () => {
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   assert.match(ride, /fetchOfflineNetwork\(route\.geometry\.coordinates as LonLat\[\], \{ preset, stress: dialsRef\.current\.stress, carrying: dialsRef\.current\.carrying \}, undefined, undefined, \(\) => current && !ended\.current\)/);
-  assert.match(ride, /if \(!found && failed === "network" && !via && !check && !done && !voided\(\)\) \{/);
+  assert.match(ride, /if \(!found && failed === "network" && !via && !check && !done && !upgrade && !voided\(\)\) \{/);
   assert.match(ride, /const joinFrom = Math\.max\(progressM, closed\);/);
   assert.match(ride, /offlineWayBackRoute\(net\.network, routeRef\.current, here, joinFrom, keptPoints\)/);
   // Off that network: the kept region pack covering the rider (lib/regionPack.ts ridePacks, tested there by behaviour),
@@ -107,9 +107,8 @@ test("Ride fetches the network with each route and uses it when a re-plan fails 
   assert.match(ride, /levelFactor: net\?\.network\.levelFactor \?\? pack\.levelFactor/);
   assert.match(ride, /window\.addEventListener\("offline", open\);/);
   assert.match(ride, /note = REPLAN_OFFLINE;/);
-  // Ridden only until the signal is back: then planned again on the server.
+  // Ridden only until the signal is back: then planned again on the server (ridden in RideMode.test.tsx).
   assert.match(ride, /offlineRoute\.current = rough \? found : null;/);
-  assert.match(ride, /const rough = offlineRoute\.current !== null && offlineRoute\.current === routeRef\.current;/);
 });
 
 test("a long route's line is thinned before it is sent, its ends kept", async () => {

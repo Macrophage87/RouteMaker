@@ -5,6 +5,8 @@ straight lines between their points (`straight_legs`), the rest routed as asked.
 
 from __future__ import annotations
 
+import math
+
 import pytest
 from test_route_api import (  # noqa: F401 (fixtures)
     VERTICES,
@@ -68,8 +70,21 @@ class TestStraightLeg:
         a, b = VERTICES[0], VERTICES[1]
         samples = routing.samples_along(a, b, 30)
         metres = haversine(Point(*a), Point(*b))
-        assert len(samples) == round(metres / 30) + 1
+        assert len(samples) == math.ceil(metres / 30) + 1
         assert samples[0] == a and samples[-1] == pytest.approx(b)
+
+    @pytest.mark.parametrize("metres", [10.0, 30.0, 44.0, 50.0, 72.0, 100.0, 134.0])
+    def test_a_steady_street_has_its_own_grade_on_the_profile(self, metres) -> None:
+        """The heights are where the profile places them, so no leg length steepens it."""
+        a = (-77.03, 38.9)
+        per_degree = haversine(Point(*a), Point(a[0], a[1] + 0.001)) / 0.001
+        b = (a[0], a[1] + metres / per_degree)
+        heights = [(p[1] - a[1]) * per_degree * 0.06 for p in routing.samples_along(a, b, 30)]
+        profile = routing.grade_profile({"legs": [routing.straight_leg(a, b, 18.0, heights)]})
+        placed = [(m, h) for m, h in profile if h is not None]
+        assert placed[-1][0] == pytest.approx(metres, abs=0.01)
+        for m, h in placed:
+            assert h == pytest.approx(m * 0.06, abs=0.01)
 
 
 @db
