@@ -746,7 +746,8 @@ def _own_context(fn):
 
 
 def _skipped_for_time() -> None:
-    """A check left out because too little of the budget was left for it: counted as a
+    """A check left out because too little of the budget was left for it, or a read of the
+    segment table that failed (its names, walks or notes are then missing): counted as a
     failed router call, so the plan answered without it is not kept in the answer cache
     (`core.route_cache.keepable`)."""
     timing.record_call(0.0, True)
@@ -2941,7 +2942,6 @@ def _twin_timed_out(variant: str) -> bool:
     return False
 
 
-def _mark_twin(variant: str, ok: bool) -> None:
 def _twin_unanswered(variant: str, error: RouterUnavailable) -> None:
     """Remember that twin `variant`'s router did not answer: down at once where it could not be
     reached, and where it was only slow at the second timeout in a row (`_twin_timed_out`)."""
@@ -2951,6 +2951,7 @@ def _twin_unanswered(variant: str, error: RouterUnavailable) -> None:
         logger.warning("the %s router timed out; this request alone falls back", variant)
 
 
+def _mark_twin(variant: str, ok: bool) -> None:
     global _offroad_failed_at, _mtb_failed_at, _paved_failed_at, _paved_weekend_failed_at
     if ok:
         _twin_timeouts.pop(variant, None)
@@ -5766,6 +5767,7 @@ def trail_level_spans(leg_runs: list, pieces: list[Piece]) -> list[dict]:
         traits = mtb.way_traits([p.way_id for p in pieces])
     except Exception:  # noqa: BLE001 - a route is answered without its trail levels
         logger.warning("the trail levels could not be read", exc_info=True)
+        _skipped_for_time()
         return []
     # An unrated mountain-bike trail is level 0 (Stephen, 2026-11-07: "on unrated, give that a
     # color too"); an ordinary path or road has none.
@@ -5820,6 +5822,7 @@ def walk_spans(leg_runs: list, pieces: list[Piece]) -> list[tuple[float, float]]
             walking = {row[0] for row in cursor.fetchall()}
     except Exception:  # noqa: BLE001 - a route is answered without its walk notes
         logger.warning("the walk-your-bike ways could not be read", exc_info=True)
+        _skipped_for_time()
         return []
     if not walking:
         return []
@@ -5934,6 +5937,7 @@ def _tagged_button_ways(ways: list[int]) -> frozenset[int] | None:
         raise
     except Exception:  # noqa: BLE001 - a route is timed without the map's beg buttons
         logger.warning("the button-operated crossings could not be read", exc_info=True)
+        _skipped_for_time()
         return None
 
 
@@ -6575,6 +6579,7 @@ def sidepath_names_of(pieces: list[Piece]) -> dict[int, str]:
             return names
     except Exception:  # noqa: BLE001 - the description says "path" without them
         logger.warning("the street-side names of unnamed ways could not be read", exc_info=True)
+        _skipped_for_time()
         return {}
 
 
@@ -6601,6 +6606,7 @@ def way_blazes_of(pieces: list[Piece]) -> dict[int, str]:
             return {int(way): str(blaze) for way, blaze, count in cursor.fetchall() if count == 1}
     except Exception:  # noqa: BLE001 - the directions show no blaze without them
         logger.warning("the trails' blaze colors could not be read", exc_info=True)
+        _skipped_for_time()
         return {}
 
 
@@ -6645,6 +6651,7 @@ def unnamed_blazed_names(pieces: list[Piece], blazes: dict[int, str], names) -> 
             }
     except Exception:  # noqa: BLE001 - the description says "path" without them
         logger.warning("the unnamed blazed ways could not be read", exc_info=True)
+        _skipped_for_time()
         return {}
 
 
@@ -8811,6 +8818,7 @@ def not_public_ends(pieces: list[Piece], leg_runs: list, count: int) -> list[dic
             closed = {int(row[0]) for row in cursor.fetchall()}
     except Exception:  # noqa: BLE001 - a route is answered without its end notes
         logger.warning("the not-public end roads could not be read", exc_info=True)
+        _skipped_for_time()
         return []
     return [
         {"index": index, "reason": "not_public", "note": t(NOT_PUBLIC_NOTE)}
