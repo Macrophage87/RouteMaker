@@ -67,7 +67,7 @@ ENGINE = """<figure id="fig-engine" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 184" role="img" aria-labelledby="fig-engine-t fig-engine-d" focusable="false" style="min-width:547px">
 <title id="fig-engine-t">How a route is planned</title>
-<desc id="fig-engine-d">Five steps from left to right. Map data from OpenStreetMap with RouteMaker&#x27;s stress ratings is built into a road graph with each way&#x27;s stress written in. Valhalla plans on it with the ride type&#x27;s bike options. RouteMaker&#x27;s calm search asks for other routes, up to five rounds, and keeps the calmest worth its distance. Where the search runs out of time, or the trip is long, a later look of up to 90 seconds may find a calmer route, trying calm corridors first on long trips.</desc>
+<desc id="fig-engine-d">Five steps from left to right. Map data from OpenStreetMap with RouteMaker&#x27;s stress ratings is built into a road graph with each way&#x27;s stress written in. Valhalla plans on it with the ride type&#x27;s bike options. RouteMaker&#x27;s calm search asks for other routes, up to five rounds, and keeps the calmest worth its distance. Where the search runs out of time, or the trip is long, a later look, usually of up to 90 seconds, may find a calmer route, trying calm corridors first on long trips.</desc>
 <defs><marker id="ah-engine" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="20" width="130" height="66" rx="6"/>
 <text class="tb" x="75.0" y="41.5" text-anchor="middle">Map</text>
@@ -94,7 +94,7 @@ ENGINE = """<figure id="fig-engine" class="has-narrow">
 <text class="ts" x="683.0" y="57.5" text-anchor="middle">the calmest worth</text>
 <text class="ts" x="683.0" y="73.5" text-anchor="middle">its distance</text>
 <rect class="bx" x="468" y="120" width="282" height="52" rx="6"/>
-<text class="tb" x="609.0" y="142.5" text-anchor="middle">Later look (up to 90 s)</text>
+<text class="tb" x="609.0" y="142.5" text-anchor="middle">Later look (about 90 s)</text>
 <text class="ts" x="609.0" y="158.5" text-anchor="middle">long trips: calm corridors first</text>
 <path class="ard" d="M535,86 L535,120" marker-end="url(#ah-engine)"/>
 <path class="ard" d="M690,120 L690,86" marker-end="url(#ah-engine)"/>
@@ -104,7 +104,7 @@ ENGINE = """<figure id="fig-engine" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 504" role="img" aria-labelledby="fig-engine-n-t fig-engine-n-d" focusable="false">
 <title id="fig-engine-n-t">How a route is planned</title>
-<desc id="fig-engine-n-d">Five steps from left to right. Map data from OpenStreetMap with RouteMaker&#x27;s stress ratings is built into a road graph with each way&#x27;s stress written in. Valhalla plans on it with the ride type&#x27;s bike options. RouteMaker&#x27;s calm search asks for other routes, up to five rounds, and keeps the calmest worth its distance. Where the search runs out of time, or the trip is long, a later look of up to 90 seconds may find a calmer route, trying calm corridors first on long trips.</desc>
+<desc id="fig-engine-n-d">Five steps from left to right. Map data from OpenStreetMap with RouteMaker&#x27;s stress ratings is built into a road graph with each way&#x27;s stress written in. Valhalla plans on it with the ride type&#x27;s bike options. RouteMaker&#x27;s calm search asks for other routes, up to five rounds, and keeps the calmest worth its distance. Where the search runs out of time, or the trip is long, a later look, usually of up to 90 seconds, may find a calmer route, trying calm corridors first on long trips.</desc>
 <defs><marker id="ah-engine-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="40" y="8" width="240" height="62" rx="6"/>
 <text class="tb" x="160.0" y="34.5" text-anchor="middle">Map</text>
@@ -126,7 +126,7 @@ ENGINE = """<figure id="fig-engine" class="has-narrow">
 <text class="tb" x="160.0" y="370.5" text-anchor="middle">Route</text>
 <text class="ts" x="160.0" y="390.5" text-anchor="middle">the calmest worth its distance</text>
 <rect class="bx" x="40" y="434" width="240" height="62" rx="6"/>
-<text class="tb" x="160.0" y="460.5" text-anchor="middle">Later look, up to 90 s</text>
+<text class="tb" x="160.0" y="460.5" text-anchor="middle">Later look, about 90 s</text>
 <text class="ts" x="160.0" y="480.5" text-anchor="middle">calm corridors first</text>
 <path class="ard" d="M160,406 L160,434" marker-end="url(#ah-engine-n)"/>
 </svg>

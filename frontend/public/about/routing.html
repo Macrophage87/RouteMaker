@@ -245,7 +245,7 @@ asks for other routes and keeps the calmest one worth its extra distance.</p>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 184" role="img" aria-labelledby="fig-engine-t fig-engine-d" focusable="false" style="min-width:547px">
 <title id="fig-engine-t">How a route is planned</title>
-<desc id="fig-engine-d">Five steps from left to right. Map data from OpenStreetMap with RouteMaker&#x27;s stress ratings is built into a road graph with each way&#x27;s stress written in. Valhalla plans on it with the ride type&#x27;s bike options. RouteMaker&#x27;s calm search asks for other routes, up to five rounds, and keeps the calmest worth its distance. Where the search runs out of time, or the trip is long, a later look of up to 90 seconds may find a calmer route, trying calm corridors first on long trips.</desc>
+<desc id="fig-engine-d">Five steps from left to right. Map data from OpenStreetMap with RouteMaker&#x27;s stress ratings is built into a road graph with each way&#x27;s stress written in. Valhalla plans on it with the ride type&#x27;s bike options. RouteMaker&#x27;s calm search asks for other routes, up to five rounds, and keeps the calmest worth its distance. Where the search runs out of time, or the trip is long, a later look, usually of up to 90 seconds, may find a calmer route, trying calm corridors first on long trips.</desc>
 <defs><marker id="ah-engine" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="20" width="130" height="66" rx="6"/>
 <text class="tb" x="75.0" y="41.5" text-anchor="middle">Map</text>
@@ -272,7 +272,7 @@ asks for other routes and keeps the calmest one worth its extra distance.</p>
 <text class="ts" x="683.0" y="57.5" text-anchor="middle">the calmest worth</text>
 <text class="ts" x="683.0" y="73.5" text-anchor="middle">its distance</text>
 <rect class="bx" x="468" y="120" width="282" height="52" rx="6"/>
-<text class="tb" x="609.0" y="142.5" text-anchor="middle">Later look (up to 90 s)</text>
+<text class="tb" x="609.0" y="142.5" text-anchor="middle">Later look (about 90 s)</text>
 <text class="ts" x="609.0" y="158.5" text-anchor="middle">long trips: calm corridors first</text>
 <path class="ard" d="M535,86 L535,120" marker-end="url(#ah-engine)"/>
 <path class="ard" d="M690,120 L690,86" marker-end="url(#ah-engine)"/>
@@ -282,7 +282,7 @@ asks for other routes and keeps the calmest one worth its extra distance.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 504" role="img" aria-labelledby="fig-engine-n-t fig-engine-n-d" focusable="false">
 <title id="fig-engine-n-t">How a route is planned</title>
-<desc id="fig-engine-n-d">Five steps from left to right. Map data from OpenStreetMap with RouteMaker&#x27;s stress ratings is built into a road graph with each way&#x27;s stress written in. Valhalla plans on it with the ride type&#x27;s bike options. RouteMaker&#x27;s calm search asks for other routes, up to five rounds, and keeps the calmest worth its distance. Where the search runs out of time, or the trip is long, a later look of up to 90 seconds may find a calmer route, trying calm corridors first on long trips.</desc>
+<desc id="fig-engine-n-d">Five steps from left to right. Map data from OpenStreetMap with RouteMaker&#x27;s stress ratings is built into a road graph with each way&#x27;s stress written in. Valhalla plans on it with the ride type&#x27;s bike options. RouteMaker&#x27;s calm search asks for other routes, up to five rounds, and keeps the calmest worth its distance. Where the search runs out of time, or the trip is long, a later look, usually of up to 90 seconds, may find a calmer route, trying calm corridors first on long trips.</desc>
 <defs><marker id="ah-engine-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="40" y="8" width="240" height="62" rx="6"/>
 <text class="tb" x="160.0" y="34.5" text-anchor="middle">Map</text>
@@ -304,7 +304,7 @@ asks for other routes and keeps the calmest one worth its extra distance.</p>
 <text class="tb" x="160.0" y="370.5" text-anchor="middle">Route</text>
 <text class="ts" x="160.0" y="390.5" text-anchor="middle">the calmest worth its distance</text>
 <rect class="bx" x="40" y="434" width="240" height="62" rx="6"/>
-<text class="tb" x="160.0" y="460.5" text-anchor="middle">Later look, up to 90 s</text>
+<text class="tb" x="160.0" y="460.5" text-anchor="middle">Later look, about 90 s</text>
 <text class="ts" x="160.0" y="480.5" text-anchor="middle">calm corridors first</text>
 <path class="ard" d="M160,406 L160,434" marker-end="url(#ah-engine-n)"/>
 </svg>
@@ -327,8 +327,10 @@ each by its calm-mile cost, then excludes the busiest stretches and the worst cr
 (our default) <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span>. It runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the top of
 the slider is searched leg by leg past 19 mi [30 km]. An ordinary plan has about 40 seconds in all, a long calm ride
 up to 90 (our defaults).</li>
-<li><strong>Calmer route found.</strong> Where the search ran out of time, or did not run on a trip that long, the
-route shows at once and a later look carries on at the lowest priority, for up to 90 seconds (our default). If it
+<li><strong>Calmer route found.</strong> Where the search ran out of time, did not run on a trip that long, or the
+trip spans over 19 mi [30 km] (not a loop), the route shows at once and a later look carries on at the lowest
+priority, for up to 90 seconds, or 4 minutes on a long trip whose points are all typed or map-picked places (our
+defaults). If it
 finds a route calmer by the search's own ranking and no busier, the route sheet says <strong>Calmer route
 found</strong> with a <strong>Use it</strong> button <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span>. Not on Fast, and not for a plan around roads
 you marked closed. Nothing of the look is kept past two minutes from the plan, or about five where every point is a
@@ -460,7 +462,7 @@ about 13 to 16.</p>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 800 410" role="img" aria-labelledby="fig-costs-t fig-costs-d" focusable="false" style="min-width:576px">
 <title id="fig-costs-t">What a mile of busy road costs, by ride type</title>
-<desc id="fig-costs-d">Range bars of calm miles per mile at each ride type&#x27;s starting slider. Mass Ride: LTS 3 and LTS 4 both 1. Fast: LTS 3 1.22 to 1.36, LTS 4 2.11 to 2.34. Group Ride and Mountain Goat: 1.93 to 2.85 and 5.38 to 6.25. Road Bike: the same. Default, Gravel, E-bike and Cargo Bike carrying cargo: 2.88 to 5.79 and 12.85 to 15.83. Cargo Bike with passengers and Tandem: 3.16 to 6.84 and 15.61 to 19.42. Trailmaxxing with no target distance: 6 and 11.</desc>
+<desc id="fig-costs-d">Range bars of calm miles per mile at each ride type&#x27;s starting slider. Mass Ride: LTS 3 and LTS 4 both 1. Fast: LTS 3 1.21 to 1.36, LTS 4 2.11 to 2.34. Group Ride and Mountain Goat: 1.93 to 2.85 and 5.38 to 6.25. Road Bike: the same. Default, Gravel, E-bike and Cargo Bike carrying cargo: 2.88 to 5.79 and 12.85 to 15.83. Cargo Bike with passengers and Tandem: 3.16 to 6.84 and 15.61 to 19.42. Trailmaxxing with no target distance: 6 and 11.</desc>
 <defs><marker id="ah-costs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <line class="grid" x1="280.0" y1="8" x2="280.0" y2="364"/>
 <text class="ts" x="280.0" y="380" text-anchor="middle">0</text>
@@ -479,7 +481,7 @@ about 13 to 16.</p>
 <text class="ts" x="306.0" y="49" text-anchor="start">LTS 4: 1</text>
 <text class="t" x="270" y="86" text-anchor="end">Fast</text>
 <rect x="299.0" y="68" width="6.0" height="14" fill="#f3c81a" stroke="#1c1917" stroke-width="0.8"/>
-<text class="ts" x="312.48" y="79" text-anchor="start">LTS 3: 1.22 to 1.36</text>
+<text class="ts" x="312.48" y="79" text-anchor="start">LTS 3: 1.21 to 1.36</text>
 <rect x="315.0" y="88" width="6.0" height="14" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
 <text class="ts" x="330.12" y="99" text-anchor="start">LTS 4: 2.11 to 2.34</text>
 <text class="t" x="270" y="136" text-anchor="end">Group Ride, Mountain Goat</text>
@@ -513,7 +515,7 @@ about 13 to 16.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 620" role="img" aria-labelledby="fig-costs-n-t fig-costs-n-d" focusable="false">
 <title id="fig-costs-n-t">What a mile of busy road costs, by ride type</title>
-<desc id="fig-costs-n-d">Range bars of calm miles per mile at each ride type&#x27;s starting slider. Mass Ride: LTS 3 and LTS 4 both 1. Fast: LTS 3 1.22 to 1.36, LTS 4 2.11 to 2.34. Group Ride and Mountain Goat: 1.93 to 2.85 and 5.38 to 6.25. Road Bike: the same. Default, Gravel, E-bike and Cargo Bike carrying cargo: 2.88 to 5.79 and 12.85 to 15.83. Cargo Bike with passengers and Tandem: 3.16 to 6.84 and 15.61 to 19.42. Trailmaxxing with no target distance: 6 and 11.</desc>
+<desc id="fig-costs-n-d">Range bars of calm miles per mile at each ride type&#x27;s starting slider. Mass Ride: LTS 3 and LTS 4 both 1. Fast: LTS 3 1.21 to 1.36, LTS 4 2.11 to 2.34. Group Ride and Mountain Goat: 1.93 to 2.85 and 5.38 to 6.25. Road Bike: the same. Default, Gravel, E-bike and Cargo Bike carrying cargo: 2.88 to 5.79 and 12.85 to 15.83. Cargo Bike with passengers and Tandem: 3.16 to 6.84 and 15.61 to 19.42. Trailmaxxing with no target distance: 6 and 11.</desc>
 <defs><marker id="ah-costs-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <line class="grid" x1="12.0" y1="8" x2="12.0" y2="540"/>
 <text class="ts" x="12.0" y="560" text-anchor="middle">0</text>
@@ -532,7 +534,7 @@ about 13 to 16.</p>
 <text class="ts" x="34.4" y="69" text-anchor="start">LTS 4: 1</text>
 <text class="t" x="10" y="102" text-anchor="start">Fast</text>
 <rect x="26.6" y="110" width="6.0" height="16" fill="#f3c81a" stroke="#1c1917" stroke-width="0.8"/>
-<text class="ts" x="39.584" y="123" text-anchor="start">LTS 3: 1.22 to 1.36</text>
+<text class="ts" x="39.584" y="123" text-anchor="start">LTS 3: 1.21 to 1.36</text>
 <rect x="39.4" y="132" width="6.0" height="16" fill="#e3261c" stroke="#1c1917" stroke-width="0.8"/>
 <text class="ts" x="53.696" y="145" text-anchor="start">LTS 4: 2.11 to 2.34</text>
 <text class="t" x="10" y="178" text-anchor="start">Group Ride, Mountain Goat</text>
@@ -1187,7 +1189,7 @@ penalty that grows quickly with the power past that pace:</p>
 <thead><tr><th scope="col">Power a climb takes, as a share of FTP, weighed by how long it lasts</th><th scope="col">Penalty for each second of it</th></tr></thead>
 <tbody>
 <tr><th scope="row">70%</th><td>0.06 s</td></tr>
-<tr><th scope="row">80%</th><td>0.24 s</td></tr>
+<tr><th scope="row">80%</th><td>0.23 s</td></tr>
 <tr><th scope="row">90%</th><td>0.52 s</td></tr>
 <tr><th scope="row">100%</th><td>1 s</td></tr>
 <tr><th scope="row">110%</th><td>1.8 s</td></tr>
@@ -1199,11 +1201,12 @@ penalty that grows quickly with the power past that pace:</p>
 so each stretch is weighed as the steady effort it equals over the whole climb, by the critical power
 model <span class="cite">(<a href="#ref-21" aria-label="Source 21">21</a>)</span>, with FTP taken as critical power: the power it takes divided by 1 plus (70 seconds ÷
 the climb's riding time). A 2-minute pitch weighs a little over a third less, a 20-minute climb about 5%
-less. Your own grade costs nothing past its time for up to about 7 minutes, 0.62 mi [1 km], and only a
-little more on a longer climb: about 1 minute over 1.2 mi [2 km]. A climb runs until the road drops more
+less. Your own grade adds no steepness penalty for up to about 7 minutes, 0.62 mi [1 km], and under a minute
+over 1.2 mi [2 km]. A steeper climb never costs less than the same rise at a gentler grade, and that floor adds a
+little to each penalty, as in the table below. A climb runs until the road drops more
 than 10 ft [3 m] below its top or runs level for about 2,000 ft [600 m], so small bumps in the elevation data and the points you add
 do not split it into short pitches. At 3%, a 1,000 ft [300 m] pitch at 6% costs 1.2 minutes of extra
-time and 1.0 minute of penalty.</p>
+time and 1.7 minutes of penalty.</p>
 <p><strong>Pushing.</strong> Where riding a stretch would cost more than pushing the bike up it, it is
 pushed, at three quarters of the standard hiking speed <span class="cite">(<a href="#ref-22" aria-label="Source 22">22</a>)</span>: 1.9 mph [3.1 km/h] at 6%, 1.7 mph
 [2.7 km/h] at 10% and 1.4 mph [2.2 km/h] at 15%. Each second pushed costs its time plus 4 seconds of
@@ -1213,13 +1216,13 @@ penalty, so a route you would have to push loses to almost any you can ride.</p>
 <caption>What a climb of 0.62 mi [1 km], on its own, costs a rider and bike of 198 lb [90 kg] at 11 mph [18 km/h]</caption>
 <thead><tr><th scope="col">Your grade</th><th scope="col">The climb</th><th scope="col">Extra time over the flat</th><th scope="col">Penalty</th></tr></thead>
 <tbody>
-<tr><th scope="row">8%, the middle</th><td>8%</td><td>4.2 min</td><td>none</td></tr>
-<tr><th scope="row">8%</th><td>10%</td><td>4.2 min</td><td>1.7 min</td></tr>
-<tr><th scope="row">8%</th><td>12%</td><td>4.2 min</td><td>5.2 min</td></tr>
-<tr><th scope="row">Cargo Bike's start (3.8%)</th><td>4%</td><td>4.2 min</td><td>0.2 min</td></tr>
+<tr><th scope="row">8%, the middle</th><td>8%</td><td>4.2 min</td><td>0.7 min</td></tr>
+<tr><th scope="row">8%</th><td>10%</td><td>4.2 min</td><td>1.9 min</td></tr>
+<tr><th scope="row">8%</th><td>12%</td><td>4.2 min</td><td>5.3 min</td></tr>
+<tr><th scope="row">Cargo Bike's start (3.8%)</th><td>4%</td><td>4.2 min</td><td>1.0 min</td></tr>
 <tr><th scope="row">Cargo Bike's start (3.8%)</th><td>6%</td><td>4.2 min</td><td>6.0 min</td></tr>
-<tr><th scope="row">Cargo Bike's start (3.8%)</th><td>10%, pushed</td><td>19.2 min</td><td>90.2 min</td></tr>
-<tr><th scope="row">Fast's start (10.8%)</th><td>12%</td><td>4.2 min</td><td>0.6 min</td></tr>
+<tr><th scope="row">Cargo Bike's start (3.8%)</th><td>10%, pushed</td><td>19.2 min</td><td>92.3 min</td></tr>
+<tr><th scope="row">Fast's start (10.8%)</th><td>12%</td><td>4.2 min</td><td>1.2 min</td></tr>
 </tbody>
 </table>
 </div>
@@ -2115,7 +2118,7 @@ keep the full adjustment, halve it, or turn it off.</p>
 
 <h3>Levels</h3>
 <p>A plan is for ice when the ride's weather says ice or snow is possible, likely or expected, or riders reported
-snow or ice on the route today or yesterday <span class="cite">(<a href="#ref-45" aria-label="Source 45">45</a>)</span>. Then steep descents (past 5%) and bridges of 100 ft [30 m]
+snow or ice on the route today or yesterday <span class="cite">(<a href="#ref-45" aria-label="Source 45">45</a>)</span>. Then steep descents (past 5%) and bridges of 33 ft [10 m]
 or more cost more, a descent more the steeper it is, up to four times as much at 11% and beyond.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Ice levels">
 <table>
