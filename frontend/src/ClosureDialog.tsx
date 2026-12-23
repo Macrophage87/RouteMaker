@@ -66,7 +66,7 @@ export function ClosureDialog({ ask, onReroute, onAnyway, onCancel }: { ask: Clo
             <p id={leadId}>{closureLead(ask.why, ask.onFoot)}</p>
             <ul role="list" className="closure-list">
               {ask.closures.map((c) => (
-                <li key={c.id}>
+                <li key={`${c.id}:${c.from_m}`}>
                   {c.text}
                   {/* v0.7.0: the DC sources' closures name their source, linked, as the map's card does. */}
                   {c.source_name && (

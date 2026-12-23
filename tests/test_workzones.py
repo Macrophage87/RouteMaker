@@ -426,6 +426,22 @@ class TestAlong:
             (passage,) = wz.along(route, [self.TRAIL])
             assert passage.to_m - passage.from_m == pytest.approx(ridden_m, abs=60)
 
+    def test_a_closure_ridden_in_two_stretches_is_two_passages(self) -> None:
+        """Not one from the first metre to the last, over the miles ridden elsewhere."""
+        m = self.M
+        for ridden_m in (300, 1_700):  # under and over 60% of it in all
+            left, back = 38.92 + ridden_m * m, 38.92 + 2_000 * m
+            route = [(-77.05, 38.92), (-77.03, 38.92), (-77.03, left), (-77.06, left),
+                     (-77.06, back), (-77.03, back), (-77.03, back + ridden_m * m),
+                     (-77.05, back + ridden_m * m)]  # fmt: skip
+            found = wz.along(route, [self.TRAIL])
+            assert [round(p.to_m - p.from_m) for p in found] == [
+                pytest.approx(ridden_m, abs=60)
+            ] * 2, found
+            # Ridden out and back is one stretch, not many.
+            there = [(-77.03, 38.92), (-77.03, left)]
+            assert len(wz.along([*there, (-77.03, 38.92)], [self.TRAIL])) == 1
+
     def test_a_long_closure_crossed_met_or_ridden_a_few_metres_is_not_ridden(self) -> None:
         end = 38.958
         for route in (
@@ -506,7 +522,7 @@ def _along_every_segment(coordinates, zones):
             for i in nearby:
                 a, b = route[i], route[i + 1]
                 d = wz._to_segment(s, a, b)
-                if d < best:
+                if d < best - 0.01:
                     seg = math.dist(a, b)
                     t = (
                         0.0
@@ -525,8 +541,7 @@ def _along_every_segment(coordinates, zones):
         near = [at for off, at in met if off <= wz.ALONG_M]
         if len(near) < wz.ALONG_SHARE * len(samples):
             near = wz._ridden(samples, met, wz.ALONG_M)
-        if near:
-            found.append(wz.Passage(zone, min(near), max(near)))
+        found += [wz.Passage(zone, start, end) for start, end in wz._stretches(near)]
     return sorted(found, key=lambda p: (p.from_m, p.zone.zone_id))
 
 
