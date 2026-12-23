@@ -11198,6 +11198,39 @@ the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, c
 `out/`. A failure is a warning. By hand: `./manage.py noteless_ratings --out <folder>`
 (`--pbf <extract>` adds the ways' names).
 
+### The change report from the box
+
+Every run writes `out/change-report.html`: the old map against the new one in one file, to read on
+a phone (the owner, 2026-12-23: ordinary rebuilds are approved from a report with test routes). It
+approves nothing; how a map is approved and goes live is unchanged.
+
+- **What it shows:** a verdict from plain checks with the abnormal ones first, miles by stress
+  level, the biggest changes by road name with a map link, the test routes, and the home PC's own
+  county report, folded. Miles found in only one map are shown on their own. Every limit is our
+  default, unmeasured (`src/routemaker/change_report.py`).
+- **Not fully checked:** a part that was not finished (the comparison, a test route not reached or
+  answered as busy, a route with no old one beside it) is named, and the page is then never worded
+  as a pass. With no comparison at all there is still a page, which says so.
+- **How:** `scripts/cloud/box-report.sh`, in the background beside the after and beta steps, while
+  the new map is `live` and the old one `live_old`. `manage.py change_report` compares them with
+  Review's rebuild list and `core.stress_changes`; then three routers and the api, with no port
+  published, plan the scorecard's 38 trips (`docs/SCORECARD.md`; no stability or contrast plans).
+- **Old test routes:** the old graphs are not on the box. Each build's answers are kept in
+  `s3://<bucket>/rebuild-checkpoints/cache/test-routes/<build>.json`, and a report reads the file
+  of the map its build was sent. Only a run that reached every trip is kept. None is there for a map
+  built before this, or past the bucket's 14-day rule; the page then shows the new routes alone.
+  Each side is planned by its own build's app version, so a routing change shows too.
+- **"Old" is the PC's live map at the send**, not the beta's: where the PC has skipped a swap, the
+  change riders would see differs.
+- **The export waits for it** for 30 minutes at most (`CLOUD_REPORT_WAIT_S`, 1800 seconds; our
+  default, unmeasured), and goes on as soon as it is done. Past that it is stopped, with a minute to
+  make its page from what it has; its commands in the rebuild container and its routers are cleared
+  after it (`box-report.sh --clean <build folder>` does the same by hand). A failure is only a
+  WARNING with the end of `~/cloud-runs/<run>/report/report.log`, and that log says how long each
+  half took. A command run again while its report is still being made keeps that report.
+- **Private:** it reads the two segment schemas and `reference/counties.geojson`, never riders'
+  suggestions, pending agencies' ratings, overrides or accounts (`tests/test_change_report.py`).
+
 ### Notes for the noteless ratings on the box
 
 `--notes` (to `launch.sh` or `box-rebuild.sh`; off unless asked for, and **only after the
