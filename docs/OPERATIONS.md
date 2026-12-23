@@ -4471,12 +4471,23 @@ area goes to level 4, add its closure sources:
   out, with why. Give the page's final address: the agent follows no redirect to another host.
 - **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
   (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
-  owner (docs/SOURCES.md, "Work zones").
+  owner (docs/SOURCES.md, "Work zones"). Name it in `NAMES`, and in `SOURCE_STATES` with its
+  state; a state new to the home map needs its outline in `src/core/geodata/state-outlines.geojson`,
+  feed or not, or a ride there is told of Maryland's feeds.
 - **Closure feeds** (`core.closure_sources`) and the NPS units in the area
   (`routemaker.nps_units.UNITS`).
 - **The worker's outbound hosts**: "The closure agent on the worker" below, docs/BETA-RUNBOOK.md
   "Outbound hosts" and deploy/beta/env.beta.template.
 - **docs/SOURCES.md**: each new page or feed.
+
+Give the area a sample trip under `areas` in `fixtures/test-places.json`, which
+`tests/test_every_area.py` and `frontend/src/lib/everyArea.test.ts` run in every area; a check it
+fails is a rule that still has only the older areas in mind.
+
+When the area goes on, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
+reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them: Roanoke, Norfolk
+and Virginia Beach with `virginia-rest`; Dover, Wilmington, Newark and Ocean City with
+`maryland-delaware`.
 
 The owner, 2026-12-20: "Try to find a land manager or some relevant map every time you add a
 mountain trail." MORE's guide covers only the home box, so before an area goes on, list the land
@@ -6843,7 +6854,9 @@ shows it the same day. It almost always means the page or layer changed shape (A
 turning into an HTML list in 2026), or a changed field made the parser drop most items: fetch it by
 hand and compare with its sample in `tests/data/closures`. A source that is often empty or small
 (Montgomery County's closures) never trips it, and MPD and AlertDC are left out (their closures end
-in the reading, so few or none left is real news). Once the kept copy is past its "Dropped after"
+in the reading, so few or none left is real news). Whatever the counts, a reply cut off on the way,
+one without its list (an error, a new format) and a newsroom page with no release on it are failed
+reads. Once the kept copy is past its "Dropped after"
 age the read is taken and the counts start again from it, so the source is not judged again until
 it has 3 reads of its new size. Counts are zones and notices,
 so a closure along several stretches counts each. 8, 3, 5, 20 and a fifth are our default,
@@ -7184,8 +7197,9 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   tomorrow; a dated one to the page's own first and last days, sooner or later); ended at the first
   read that does not, but none of a page's are ended on the day one of its closures is first not
   placed, or first not read on the map (it may be the live one, worded anew). A C&O, Anne Arundel
-  or NOVA Parks page without its own layout counts as not read; one that lists nothing closed is
-  read. One longer than 6.2 mi
+  or NOVA Parks page without its own layout, or changed in part, counts as not read (one with it
+  and nothing closed is read as clear), as does any page that is blank or cut off on the way. One
+  longer than 6.2 mi
   (10 km) is entered as one closure in pieces; a listed closure that is refused fails the run, so
   the operations alert names it. A page that cannot be read, or whose current
   text Claude has not read (its asks failed, or the day's are spent: the run line says "not

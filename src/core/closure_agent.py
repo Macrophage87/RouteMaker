@@ -68,7 +68,7 @@ from django.utils import timezone
 from routemaker import coverage, dc_closures, nps_units, osm_place
 from routemaker import park_alerts as pa
 
-from . import closure_feed, closure_sources, stress_edits
+from . import closure_feed, closure_sources, feed_sense, stress_edits
 from . import reviewed_closures as rc
 from .models import BikeshareFeedCache, ReviewedClosure
 from .runs import STALE_AFTER
@@ -746,7 +746,7 @@ def http_get(url: str, limit: int = PAGE_READ_MAX, opener=None, headers: dict | 
         )
         try:
             with opener.open(request, timeout=FETCH_TIMEOUT_S) as answer:
-                return answer.read(limit).decode("utf-8", "replace")
+                return feed_sense.body(answer, limit).decode("utf-8", "replace")
         except urllib.error.HTTPError as answer:
             if answer.code not in (301, 302, 303, 307, 308):
                 raise
@@ -891,9 +891,23 @@ def read(
     return f"{text}\n\nThe park's alerts:\n{found}".lstrip()
 
 
-# The park links in NOVA Parks' home page's menu ("/parks/upton-hill-regional-park", read live
-# 2026-12-23): a page without them is not that page.
-NOVA_LAYOUT = 'href="/parks'
+# What NOVA Parks' and the C&O's pages always have, with or without a closure: one without it is
+# another page, or one whose markup changed so that its reader finds nothing. NOVA Parks' menu
+# links its parks, and the C&O gives a place with its milepost a state ("Open").
+LAYOUT = {
+    "nova": re.compile('href="/parks'),
+    "choh": re.compile(r"(?i)<h4>[^<]*\bMP\s*\d[^<]*</h4>\s*<ul>\s*<li>\s*(?:<p>\s*)?<span\b"),
+}
+
+
+def _agency_page(agency: pa.Agency, get) -> str:
+    page = get(agency.page)
+    if not LAYOUT[agency.key].search(page):
+        raise ValueError(f"not {agency.name}'s page")
+    # Part of it changed: what the reader can't see would be taken as over.
+    if agency is pa.CHOH and pa.choh_unread(page):
+        raise ValueError(f"places or states not read on {agency.name}'s page")
+    return page
 
 
 def _read(source: Source, get, today: date | None, clock) -> str:
@@ -910,26 +924,23 @@ def _read(source: Source, get, today: date | None, clock) -> str:
             texts.append(f"{url}\n{mpd_release(get(url))}")
         return "\n\n".join(texts)
     if source.key == "nova":
-        home = get(pa.NOVA.page)
-        if NOVA_LAYOUT not in home:
-            raise ValueError("not NOVA Parks' home page")
+        home = _agency_page(pa.NOVA, get)
         items = [pa.nova_item(url, get(url)) for url in pa.nova_links(home)]
         if None in items:
             raise ValueError("a NOVA Parks alert without its title")
-        listed = True
     elif source.key == "choh":
-        page = get(pa.CHOH.page)
-        items = pa.choh_items(page)
-        listed = bool(items) or pa.choh_page(page)
+        items = pa.choh_items(_agency_page(pa.CHOH, get))
     elif source.key == "aacounty":
         page = get(pa.AACOUNTY.page)
         items = pa.aacounty_items(page)
-        listed = bool(items) or pa.aacounty_page(page)
+        if pa.aacounty_unread(page) or not (items or pa.aacounty_page(page)):
+            raise ValueError(f"not {source.name}'s page, or changed in part")
     else:
-        return page_text(get(source.page))
-    if not listed:
-        # Everything open, or no closing listed, is an answer; another page is not.
-        raise ValueError(f"not {source.name}'s page")
+        text = page_text(get(source.page))
+        if not text:
+            # Blank text means "no closures" (`run`): a page is never blank, only broken.
+            raise ValueError(f"{source.name}'s page was blank")
+        return text
     return "\n\n".join(f"{i.place}: {i.text} ({i.link})" for i in items)
 
 

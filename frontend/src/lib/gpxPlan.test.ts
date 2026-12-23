@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fidelity } from "./trackMatch.ts";
 import { COVERAGE_BBOX, haversineM, insideCoverage, setCoverageAreas, type LonLat } from "./geo.ts";
-import { GPX_NS_11, PLAN_TYPE_PREFIX, parseGpx, writeGpx, type GpxFile } from "./gpx.ts";
+import { GPX_NS_11, PLAN_TYPE_PREFIX, writeGpx, type GpxFile } from "./gpx.ts";
+import { parseGpx } from "./gpxParse.ts";
 import {
   IMPORT_MAX_POINTS,
   IMPORT_START_POINTS,

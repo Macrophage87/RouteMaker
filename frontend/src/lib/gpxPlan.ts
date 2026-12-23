@@ -26,7 +26,7 @@ export const REFINE_ROUNDS = 3;
 export const REFINE_ADD = 5;
 export const REFINE_GOAL = 0.97;
 import { haversineM, knownOutside, type LonLat } from "./geo.ts";
-import { PLAN_TYPE_PREFIX, parseDialsComment, type GpxFile, type GpxRoute } from "./gpx.ts";
+import { PLAN_TYPE_PREFIX, parseDialsComment, type GpxFile, type GpxPoint, type GpxRoute } from "./gpx.ts";
 import { fitMtbLevel, isMtb } from "./mtbMode.ts";
 import { DEFAULT_PRESET, resolvePreset, type PresetId } from "./presets.ts";
 import { fitSharpTurnWeight, fitWaitWeight, isCarrying, isWhen, fitTrailLevel, offersEasyMtb, offersPaved, offersStopsAndTurns, type Dials } from "./dials.ts";
@@ -135,6 +135,8 @@ export interface ImportedPlan {
   dials?: Partial<Dials>;
   /** The names the file gives the plan's points, index for index (undefined where it gives none). */
   pointNames?: Array<string | undefined>;
+  /** The stops' details by index, from a RouteMaker export alone: another app's descriptions are not the rider's. */
+  pointDetails?: ReadonlyMap<number, string>;
   /** What the points came from. */
   source: "route" | "track" | "waypoints";
   /** The file's line inside the coverage box, simplified for drawing; empty when the file has none. */
@@ -333,6 +335,9 @@ function rideOf(route: GpxRoute | undefined, notes: ImportNote[]): Pick<Imported
   return { preset: id, dials };
 }
 
+const detailsOf = (route: GpxRoute | undefined, points: readonly GpxPoint[]): ReadonlyMap<number, string> =>
+  new Map(route?.type?.startsWith(PLAN_TYPE_PREFIX) ? points.flatMap((p, i) => (p.desc ? [[i, p.desc] as const] : [])) : []);
+
 export function planFromGpx(file: GpxFile, maxPoints: number = IMPORT_MAX_POINTS): ImportedPlan {
   const notes: ImportNote[] = [];
   if (file.skipped > 0) notes.push({ kind: "skipped", count: file.skipped });
@@ -378,6 +383,7 @@ export function planFromGpx(file: GpxFile, maxPoints: number = IMPORT_MAX_POINTS
       points: routeLine,
       ...rideOf(route, notes),
       pointNames: route.points.map((p) => p.name),
+      pointDetails: detailsOf(route, route.points),
       source: "route",
     });
   }
@@ -389,8 +395,8 @@ export function planFromGpx(file: GpxFile, maxPoints: number = IMPORT_MAX_POINTS
   const routeInside = routeLine.filter(onMap);
   if (routeInside.length >= 2 && routeInside.length <= maxPoints) {
     notes.push({ kind: "outside", share: 1 - routeInside.length / routeLine.length });
-    const names = (route?.points ?? []).filter((p) => onMap([p.lon, p.lat])).map((p) => p.name);
-    return withTail({ points: routeInside, ...rideOf(route, notes), pointNames: names, source: "route" });
+    const kept = (route?.points ?? []).filter((p) => onMap([p.lon, p.lat]));
+    return withTail({ points: routeInside, ...rideOf(route, notes), pointNames: kept.map((p) => p.name), pointDetails: detailsOf(route, kept), source: "route" });
   }
   const waypoints: LonLat[] = file.waypoints.map((p) => [p.lon, p.lat]);
   const waypointsInside = waypoints.filter(onMap);

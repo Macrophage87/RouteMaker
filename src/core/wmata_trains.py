@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from . import wmata_live
+from . import feed_sense, wmata_live
 
 API = wmata_live.API
 POSITIONS_URL = f"{API}/TrainPositions/TrainPositions?contentType=json"
@@ -119,6 +119,10 @@ def build(docs: dict[str, Any], as_of: float, stale: bool = False) -> Board:
     routes = parse_routes(docs.get("routes"))
     if not routes:
         raise wmata_live.Unavailable("the standard routes could not be read")
+    try:
+        feed_sense.rows(docs.get("positions"), "TrainPositions")
+    except ValueError as error:
+        raise wmata_live.Unavailable(str(error)) from None
     return Board(as_of, routes, parse_positions(docs.get("positions")), stale)
 
 

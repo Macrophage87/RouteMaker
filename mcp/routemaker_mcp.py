@@ -10090,8 +10090,8 @@ class Server:
         if preset != plan.preset:
             # A new ride type starts from its own settings, as in the app; keep the shape of the
             # ride (a loop, the ride time) and what this call sets.
-            # The followed line, the roads to avoid and the rider's pace are the rider's, not
-            # the ride type's: they stay too.
+            # The followed line, the roads to avoid and the rider's weight and pace are the
+            # rider's, not the ride type's: they stay too.
             # Keep to roads stays too, and Easy MTB trails between the ride types that offer
             # it, as the app's rideTypeDialog.choose keeps trailsOff and easyMtb.
             kept = (
@@ -10111,6 +10111,7 @@ class Server:
                 "paved",
                 "wait_weight",
                 "sharp_turn_weight",
+                "system_weight_kg",
             )
             if preset != "run":
                 # A riding speed is no running pace: the run starts at Run's own. Nor does Run

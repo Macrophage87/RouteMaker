@@ -95,7 +95,7 @@ test("a file in any area the site serves opens: before the site has said which, 
   const pittsburgh = new Blob([(await GOOD.text()).replaceAll("38.9", "40.4").replaceAll("-77.0", "-79.9")]);
   assert.ok((await readGpx(pittsburgh)).ok, "kept until the areas are known");
   const { COVERAGE_BBOX, setCoverageAreas } = await import("./geo.ts");
-  const { importJob } = await import("./gpxImport.ts");
+  const { importJob } = await import("./gpxRead.ts");
   setCoverageAreas([COVERAGE_BBOX]);
   try {
     assert.equal((await readGpx(pittsburgh)).ok, false);

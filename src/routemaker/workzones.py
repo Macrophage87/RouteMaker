@@ -1384,14 +1384,10 @@ class PlanZones:
     """The zones in force for one plan: the closures it routes round (as polygons),
     and the zones it may pass with a penalty."""
 
-    status: dict[str, str]  # source -> "current", "stale" or "unavailable"
+    # source -> "current", "stale" or "unavailable", for the whole map
+    # (`core.workzones.status_for` keeps the ride's own).
+    status: dict[str, str]
     exclude: list[list[list[float]]] = field(default_factory=list)
-    # The ride's map area has no closure source of its own (`core.workzones.SOURCE_AREAS`):
-    # the route says closures are not checked there (review 2026-12-02, R5).
-    unsourced: bool = False
-    # Its area's closures come only from the closure agent's pages (`core.workzones.pages_only`):
-    # the route says what is read there.
-    pages_only: bool = False
     excluded: list[Zone] = field(default_factory=list)
     # Closures that could not be excluded (near a point placed, or past the router's
     # limits): they are warned of as unknown-access closures are.

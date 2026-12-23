@@ -44,7 +44,7 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from functools import lru_cache
+from functools import lru_cache, reduce
 from pathlib import Path
 
 from routemaker import coverage
@@ -137,7 +137,7 @@ def http_get(url: str, timeout: float) -> bytes:
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
-            body = response.read(MAX_BYTES + 1)
+            body = feed_sense.body(response, MAX_BYTES + 1)
     except urllib.error.HTTPError as error:
         raise FeedError(f"HTTP {error.code}") from None
     except Exception as error:  # noqa: BLE001 - every failure is a FeedError
@@ -161,8 +161,9 @@ def read_feed(
             sleep(RETRY_WAIT_S * attempt)
         try:
             document = json.loads(fetch(url, TIMEOUT_S))
+            feed_sense.rows(document, "features")
             zones = rules.parse_feed(document, source)
-        except (FeedError, ValueError) as error:
+        except (FeedError, *feed_sense.MISREAD) as error:
             last = error
             continue
         return zones, feed_sense.frozen(document, now or _now())
@@ -559,7 +560,8 @@ def snapshot(now: datetime | None = None) -> Snapshot:
         found = _load(now or _now())
     except Exception:  # noqa: BLE001 - a plan is answered without work zones
         logger.warning("work zones could not be read", exc_info=True)
-        found = Snapshot(status=dict.fromkeys(public(), UNAVAILABLE))
+        # Every feed served here, one that needs a key too: a ride hears only of its own states'.
+        found = Snapshot(status={s: UNAVAILABLE for s in FEEDS if wanted_here(s)})
     with _lock:
         _cached = (clock, found)
     return found
@@ -604,31 +606,54 @@ EVERY_AREA = "*"
 SOURCE_AREAS: dict[str, str] = {"reviewer": EVERY_AREA}  # `reviewed_closures.SOURCE`
 
 
-# Pennsylvania and West Virginia join the home area's map and have no work-zone feed: a ride
-# wholly inside them is told so, not what Maryland's feed is doing. Outlines to about 1 km,
-# drawn in by as much, so a ride along the line (the C&O towpath) keeps Maryland's.
-NO_FEED_STATES = (
-    Path(__file__).resolve().parent / "geodata" / "states-without-closure-feeds.geojson"
-)
-# A line is tested at up to about this many of its points.
-NO_FEED_SAMPLES = 100
+# The home area's map runs over several states, so there a source is told of only on a ride that
+# enters a state it covers: with Maryland's feed down, that is nothing to a ride in Richmond.
+# `REST` is the home area outside the outlines below, Maryland and the District: what a source not
+# named here covers. A state the map grows into needs its outline, or it counts as `REST`.
+REST = "MD, DC"
+SOURCE_STATES: dict[str, frozenset[str]] = {
+    "md": frozenset({REST}),
+    "va": frozenset({"VA"}),
+    "fcpa": frozenset({"VA"}),
+    "de": frozenset({"DE"}),
+    "nps": frozenset({REST, "VA", "DE"}),
+    "park_alert": frozenset({REST, "VA"}),
+}
+STATE_OUTLINES = Path(__file__).resolve().parent / "geodata" / "state-outlines.geojson"
+_outlines_lock = threading.Lock()  # a prepared shape is not safe to share between threads
 
 
 @lru_cache(maxsize=1)
-def _no_feed_polygons() -> list:
-    found = json.loads(NO_FEED_STATES.read_text())["features"]
-    return [f["geometry"]["coordinates"] for f in found]
+def _outlines() -> tuple[dict, object]:
+    """Each outlined state's shape, and all of them as one, prepared for quick tests."""
+    from django.contrib.gis.geos import GEOSGeometry
+
+    shapes = {
+        f["properties"]["state"]: GEOSGeometry(json.dumps(f["geometry"]))
+        for f in json.loads(STATE_OUTLINES.read_text())["features"]
+    }
+    whole = reduce(lambda a, b: a.union(b), shapes.values())
+    return {state: shape.prepared for state, shape in shapes.items()}, whole.prepared
 
 
-def _no_feed_state(points) -> bool:
-    """Whether every one of `points` is in a state with no work-zone feed."""
-    from routemaker import cbd
+def _states(points) -> set[str]:
+    """The states the line through `points` enters, `REST` for any of it outside the outlines."""
+    return _states_on(tuple((float(p[0]), float(p[1])) for p in points))
 
-    points = [(float(p[0]), float(p[1])) for p in points]
-    step = max(1, len(points) // NO_FEED_SAMPLES)
-    return bool(points) and all(
-        cbd.in_polygons(p, _no_feed_polygons()) for p in (points[-1], *points[::step])
-    )
+
+@lru_cache(maxsize=4)  # one plan asks several times of its one line
+def _states_on(points: tuple[tuple[float, float], ...]) -> set[str]:
+    from django.contrib.gis.geos import LineString, Point
+
+    line = LineString(points, srid=4326) if len(points) > 1 else Point(points[0], srid=4326)
+    with _outlines_lock:
+        shapes, whole = _outlines()
+        found = {state for state, shape in shapes.items() if shape.intersects(line)}
+        return found if whole.covers(line) else found | {REST}
+
+
+def _covers(source: str, states: set[str]) -> bool:
+    return bool(SOURCE_STATES.get(source, {REST}) & states)
 
 
 def source_area(source: str) -> str:
@@ -642,14 +667,18 @@ def _area_of(points) -> str | None:
 
 
 def status_for(status: dict[str, str], points) -> dict[str, str]:
-    """`status` with only the sources that cover the area `points` are in, or only those of
-    every area in a state with no feed; all of it where they are in no one area."""
+    """`status` with only the sources that cover the area `points` are in and, in the home
+    area, a state the line through them enters; all of it where they are in no one area."""
     area = _area_of(points)
     if area is None:
         return dict(status)
-    if not _own_feed(area, points):
-        area = EVERY_AREA
-    return {s: v for s, v in status.items() if source_area(s) in (area, EVERY_AREA)}
+    states = _states(points) if area == coverage.HOME else None
+    return {
+        s: v
+        for s, v in status.items()
+        if source_area(s) == EVERY_AREA
+        or (source_area(s) == area and (states is None or _covers(s, states)))
+    }
 
 
 def agent_reads(area: str) -> bool:
@@ -664,9 +693,10 @@ def agent_reads(area: str) -> bool:
 
 
 def _own_feed(area: str, points) -> bool:
-    if area not in {coverage.HOME, *SOURCE_AREAS.values()}:
-        return False
-    return area != coverage.HOME or not _no_feed_state(points)
+    if area != coverage.HOME:
+        return area in SOURCE_AREAS.values()
+    states = _states(points)
+    return any(_covers(feed, states) for feed in FEEDS)
 
 
 def unsourced(points) -> bool:
@@ -714,7 +744,7 @@ def plan_zones(
         found.zones,
         at or ride_moment(when, now),
         points,
-        status_for(found.status, points),
+        found.status,  # `with_work_zones` tells the ride's own part of it, by its line
         now=now,
         bypass=bypass,
         reserve=reserve,
@@ -724,8 +754,6 @@ def plan_zones(
         crossings=zone_crossings,
     )
     plan.notices = list(found.notices)
-    plan.unsourced = unsourced(points)
-    plan.pages_only = pages_only(points)
     return plan
 
 
@@ -1800,20 +1828,15 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
         if notice.url:
             said += f" {notice.url}"
         added.insert(0, _entry(None, scale, said))
-    unchecked = (
-        no_source_text()
-        if plan.unsourced
-        else pages_only_text()
-        if plan.pages_only
-        else unchecked_text(plan.status)
-    )
+    status = status_for(plan.status, coordinates)
+    unchecked = area_text(coordinates, plan.status)
     if unchecked:
         added.insert(0, _entry(None, scale, unchecked))
     if passages:
         added.insert(0, _entry(None, scale, t(rules.DISCLAIMER)))
     for key in ("description", "description_overview"):
         body[key] = _merge(body.get(key), added)
-    stale = sorted(s for s, v in plan.status.items() if v == STALE)
+    stale = sorted(s for s, v in status.items() if v == STALE)
     body["work_zones"] = {
         "on_route": [
             {
@@ -1836,10 +1859,10 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
             for p in passages
         ],
         "routed_round": len(plan.excluded) - len(missed) + len(plan.avoided),
-        "status": dict(plan.status),
+        "status": status,
         "stale": [NAMES.get(s, s) for s in stale],
         "unchecked": unchecked,
-        "sources": [rules.SOURCES[s] for s in sorted(plan.status) if s in rules.SOURCES],
+        "sources": [rules.SOURCES[s] for s in sorted(status) if s in rules.SOURCES],
         "disclaimer": t(rules.DISCLAIMER),
         "ride_at": None if plan.at is None else plan.at.isoformat(),
         "closures": map_rows(coordinates, plan, passages, scale, now),

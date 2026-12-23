@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";
-import { parseGpx, writeGpx } from "./gpx.ts";
+import { writeGpx } from "./gpx.ts";
+import { parseGpx } from "./gpxParse.ts";
 import { planFromGpx, type ImportedPlan } from "./gpxPlan.ts";
 import {
   FIDELITY_WARN_BELOW,

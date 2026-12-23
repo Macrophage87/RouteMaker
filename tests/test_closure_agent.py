@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.utils import timezone
+from test_park_alerts import AA_PAGE, CHOH_PAGE
 from test_reviewed_closures import midday
 from test_stress_edits import LAT, LON
 from test_suggestions import live
@@ -1659,6 +1660,45 @@ def test_a_page_without_its_own_layout_fails_its_read(monkeypatch, key) -> None:
         agent.read(agent.BY_KEY[key], page("We'll be right back"))
 
 
+@pytest.mark.parametrize(
+    "key, page_name, old, new",
+    [
+        ("choh", "CHOH_PAGE", "h4>", "h3>"),
+        ("aacounty", "AA_PAGE", "zn-alert-list-entry", "zn-entry"),
+        ("aacounty", "AA_PAGE", "zn-title", "zn-heading"),
+    ],
+)
+def test_a_page_whose_markup_changed_fails_its_read(monkeypatch, key, page_name, old, new) -> None:
+    """Its reader finds nothing there, which is not the page saying nothing is closed."""
+    monkeypatch.delenv("NPS_API_KEY", raising=False)
+    saved = {"CHOH_PAGE": CHOH_PAGE, "AA_PAGE": AA_PAGE}[page_name]
+    assert agent.read(agent.BY_KEY[key], lambda url: saved)
+    ranger = "<h1>Closings, Cancellations</h1><h4>Plan Like A Ranger</h4><p>Bring water.</p>"
+    with pytest.raises(ValueError):
+        agent.read(agent.BY_KEY[key], lambda url: ranger + saved.replace(old, new))
+
+
+def test_a_page_changed_in_part_fails_its_read(monkeypatch) -> None:
+    """What the reader no longer sees would be ended, though the page still lists it."""
+    monkeypatch.delenv("NPS_API_KEY", raising=False)
+
+    def place(n: int, tag: str) -> str:
+        return f"<h4>Lock {n} (MP {n})</h4><ul><li><{tag}>Closed</{tag}>, towpath</li></ul>"
+
+    choh = agent.BY_KEY["choh"]
+    whole = "".join(place(n, "span") for n in range(10))
+    assert "Lock 9" in agent.read(choh, lambda url: whole)
+    beside = whole + "<ul><li><strong>Closed</strong>, lot</li></ul>"  # a second state there
+    for changed in (place(10, "strong") + whole, whole.replace("h4>", "h3>", 2), beside):
+        with pytest.raises(ValueError):
+            agent.read(choh, lambda url, page=changed: page)
+    county = agent.BY_KEY["aacounty"]
+    assert agent.read(county, lambda url: AA_PAGE)
+    for name in ("zn-alert-list-entry", "zn-title", "zn-body"):
+        with pytest.raises(ValueError):
+            agent.read(county, lambda url, name=name: AA_PAGE.replace(name, "zn-other", 1))
+
+
 def test_nova_parks_with_no_alert_is_read_and_an_alert_with_no_title_is_not() -> None:
     home = '<nav><a href="/parks/upton-hill-regional-park">Upton Hill</a></nav>'
     nova = agent.BY_KEY["nova"]
@@ -1675,7 +1715,9 @@ def test_nova_parks_with_no_alert_is_read_and_an_alert_with_no_title_is_not() ->
         ("choh", "<h4>Log Wall (MP 11)</h4><ul><li><span>Open</span>, Towpath.</li></ul>"),
         (
             "aacounty",
-            "<h1><span>Closings, Cancellations, &amp; Delays</span></h1><p>Listed below</p>",
+            # The page's own chrome has "zn-title" too, as live.
+            '<h1><span>Closings, Cancellations, &amp; Delays</span></h1><div class="zn-title">'
+            'Contact Information</div><div class="alerts-list-paragraph"> </div>',
         ),
     ],
 )

@@ -7,7 +7,7 @@ import type { RouteResponse } from "./api.ts";
 import { startDials } from "./dials.ts";
 import type { LonLat } from "./geo.ts";
 import { rideModel } from "./navigate.ts";
-import { parseGpx } from "./gpx.ts";
+import { parseGpx } from "./gpxParse.ts";
 import { readGpx } from "./gpxImport.ts";
 import { trackGpx, verbatimDownload, verbatimFileName } from "./gpxVerbatim.ts";
 import {

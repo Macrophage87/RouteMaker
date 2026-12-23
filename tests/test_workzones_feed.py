@@ -345,15 +345,15 @@ class TestTheAnswer:
 
     def test_a_stale_feed_is_labelled_and_an_unavailable_one_said(self) -> None:
         plan = wz.PlanZones(
-            status={"md": "stale", "va": "unavailable"}, passable=[ZONES["md-wz-flagger"]]
+            status={"md": "stale", "sha": "unavailable"}, passable=[ZONES["md-wz-flagger"]]
         )
         body = workzones.with_work_zones(self.body(), plan)
         texts = [e["text"] for e in body["description"]]
         cited = [e.get("citation") or "" for e in body["description"]]
         assert any(c.endswith(workzones.STALE_NOTE) for c in cited)
         assert (
-            "Work zones could not be checked for this route: Virginia's feed not available."
-            in texts
+            "Work zones could not be checked for this route: Maryland's Road Closure Reporter"
+            " not available." in texts
         )
         assert body["work_zones"]["stale"] == ["Maryland's feed"]
 

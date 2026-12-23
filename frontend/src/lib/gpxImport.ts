@@ -3,9 +3,9 @@
  * one, and never uploaded. Signed out there is nowhere to upload it to, and a
  * track is a record of where someone rides.
  */
-import { GpxError, MAX_GPX_BYTES, parseGpx } from "./gpx.ts";
-import { servedRings, setCoverageRings } from "./geo.ts";
-import { ImportError, planFromGpx, verbatimTrack, type ImportedPlan } from "./gpxPlan.ts";
+import { MAX_GPX_BYTES } from "./gpx.ts";
+import { servedRings } from "./geo.ts";
+import type { ImportedPlan } from "./gpxPlan.ts";
 
 export type ImportOutcome = { ok: true; plan: ImportedPlan } | { ok: false; message: string };
 
@@ -29,24 +29,15 @@ export function gpxAccept(userAgent: string = globalThis.navigator?.userAgent ??
  */
 export const OPENS_WHAT = "RouteMaker opens GPX files (.gpx), such as a route or ride exported from another app.";
 
-/** Anything unexpected is still a sentence, not a stack trace. */
-function failure(error: unknown): ImportOutcome {
-  if (error instanceof GpxError && error.code === "not-gpx") return { ok: false, message: `${error.message} ${OPENS_WHAT}` };
-  if (error instanceof GpxError || error instanceof ImportError) return { ok: false, message: error.message };
-  return { ok: false, message: `The file could not be read as GPX. ${OPENS_WHAT}` };
-}
-
-/** The whole import, from the file's bytes to a plan; what the worker runs. */
+/** The whole import, from the file's bytes to a plan. The reader is loaded on first use (the first-load budget). */
 export async function readGpx(file: Blob): Promise<ImportOutcome> {
-  if (file.size > MAX_GPX_BYTES) return { ok: false, message: "The file is larger than 20 MB." };
+  let reader: typeof import("./gpxRead.ts");
   try {
-    const text = await file.text();
-    const parsed = parseGpx(text);
-    // The file itself is kept beside the plan, for a verbatim export and a saved route.
-    return { ok: true, plan: { ...planFromGpx(parsed), verbatim: { text, track: verbatimTrack(parsed) } } };
-  } catch (error) {
-    return failure(error);
+    reader = await import("./gpxRead.ts");
+  } catch {
+    return { ok: false, message: "The file could not be opened. Reload the page and try again." };
   }
+  return reader.readGpx(file);
 }
 
 type WorkerLike = {
@@ -60,12 +51,6 @@ type WorkerLike = {
 export interface ImportJob {
   file: Blob;
   areas: ReturnType<typeof servedRings>;
-}
-
-/** The worker's side: the file read with the page's areas. */
-export function importJob({ file, areas }: ImportJob): Promise<ImportOutcome> {
-  if (areas) setCoverageRings(areas);
-  return readGpx(file);
 }
 
 /**

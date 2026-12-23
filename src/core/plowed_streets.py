@@ -26,6 +26,8 @@ from collections.abc import Callable
 
 from routemaker import plowed as rules
 
+from . import feed_sense
+
 logger = logging.getLogger(__name__)
 
 USER_AGENT = "RouteMaker (https://github.com/Macrophage87/RouteMaker, 1)"
@@ -106,9 +108,7 @@ class Feed:
             if geometry:
                 query.update({"outSR": 4326, "geometryPrecision": 6})
             doc = json.loads(self.fetch(f"{url}?{urllib.parse.urlencode(query)}", TIMEOUT_S))
-            if "error" in doc:
-                raise ValueError("the server answered an error")
-            features = doc.get("features") or []
+            features = feed_sense.rows(doc, "features")
             out.extend(features)
             if not doc.get("exceededTransferLimit") or not features:
                 return out

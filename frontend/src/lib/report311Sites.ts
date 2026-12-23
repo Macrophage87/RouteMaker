@@ -183,7 +183,7 @@ export const JURISDICTIONS = {
 } satisfies Record<string, Jurisdiction>;
 
 /** A state road department's: an entry there names no area. */
-export const STATE_SITES: ReadonlySet<string> = new Set(["md", "va", "pa", "wv", "fl"]);
+export const STATE_SITES: ReadonlySet<string> = new Set(["md", "va", "de", "pa", "wv", "fl"]);
 
 /** A jurisdiction's id (core/report_log.py JURISDICTION_IDS); "none": looked up, and none the log names. */
 export type WhereId = keyof typeof JURISDICTIONS | "none";
