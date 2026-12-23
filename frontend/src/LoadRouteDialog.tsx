@@ -205,15 +205,11 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
   }, [open, signedIn]);
   // The focus follows the step: into the questions, and back to Open GPX file.
   const asked = gpx !== null;
-  const stepped = useRef(false);
+  const wasAsked = useRef(false);
   useEffect(() => {
-    if (!open) {
-      stepped.current = false;
-      return;
-    }
-    if (asked) gpxFirst.current?.focus();
-    else if (stepped.current) gpxOpener.current?.focus();
-    stepped.current = true;
+    if (open && asked) gpxFirst.current?.focus();
+    else if (open && wasAsked.current) gpxOpener.current?.focus();
+    wasAsked.current = open && asked;
   }, [asked, open]);
   useEffect(() => () => window.clearTimeout(undoTimer.current), []);
   const live = (saved ?? []).filter((r) => !r.archived_at);

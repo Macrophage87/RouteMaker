@@ -2617,6 +2617,10 @@ timetable; check each before building, and update systems.json's `feed.url` wher
 - Ending early (2026-12-18's fetch): Freedom Transit (2026-12-31), Mid Mon Valley (2027-01-17),
   Ride On, GRTC and WATA (each inside the 45 days).
 - A dated address: GRTC, St. Mary's STS, FXBGO and the Charm City Circulator.
+- LeeTran (Fort Myers): leegov.com now sends its zip to leefl.gov, which refuses the cloud (403 on
+  2026-12-23) and may refuse the script at home too. Then open <https://www.leefl.gov/leetran/gtfs> in a
+  browser and save the zip as `leetran-gtfs.zip` in the feeds folder before building. The last copy we
+  could read (the Mobility Database's, from April 2026) ended 2026-11-18.
 
 A system whose timetable has run out drops from the map's transit layer and from plans on its last
 day until a newer feed is fetched and built (next paragraphs); nothing else breaks.
