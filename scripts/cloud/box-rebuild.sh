@@ -26,7 +26,7 @@
 #   prune-early  each OLDER finished run's bulk on the box (its inputs' tars but its dump, its
 #             out/, beta/, after/ and extras/; all in S3), and the inputs' tars (never the dump) of
 #             an unfinished run no newer than this one (fetched again from S3 if it is carried on;
-#             never of one built but not uploaded, which is a WARNING in the checks),
+#             never of one built but not uploaded: the checks stop a new run while there is one),
 #             and the earlier runs' graphs under DATA_ROOT/tiles (not after this run has fired;
 #             their size kept in tiles/deleted-set-bytes for the rebuild's gate), deleted before
 #             this run fetches; the dumps wait for step prune
@@ -703,7 +703,7 @@ early_prune_paths() {
 # The last, the pipeline's own (rebuild_preflight), needs the stack: it runs just before the fire.
 census_wanted=0
 for x in ${wanted[@]+"${wanted[@]}"}; do [ "$x" != census ] || census_wanted=1; done
-sf_begin box-rebuild $((8 + ${#wanted[@]} + census_wanted))
+sf_begin box-rebuild $((9 + ${#wanted[@]} + census_wanted))
 # shellcheck disable=SC2034 # read by sf_finish (scripts/lib/script-format.sh)
 [ "$preflight_only" = 1 ] || sf_log="$HOME/cloud-rebuild.log"
 step preflight
@@ -758,11 +758,18 @@ started=$(cat "$state/commit" 2>/dev/null || true)
 	die "this run was started at commit $started and MANIFEST.txt names $commit; send the inputs to a new run name, or remove $state to start this run again"
 sf_pass
 
-for other in "${work%/*}"/*/; do
-	other=$(basename "$other")
-	[ "$other" != "$run" ] && built_not_sent "$other" || continue
-	note "WARNING: run $other is built but not uploaded, and this run takes its place on the box. To keep it, run box-rebuild.sh $parent/$other first"
-done
+# This run's restore replaces the database such a build may still be in. Once this run has
+# restored, stopping it would save nothing.
+sf_test "no other run on this box is built but not uploaded"
+if ! done_already restore; then
+	for other in "${work%/*}"/*/; do
+		other=$(basename "$other")
+		[ "$other" != "$run" ] && built_not_sent "$other" || continue
+		die "run $other is built but not uploaded, and this run would replace it. To keep it, carry it on first: launch.sh --no-send $parent/$other. To give it up, delete ${work%/*}/$other on the box"
+	done
+fi
+sf_pass
+
 sf_test "room on the box's disk for this run (its inputs, unpacked, and its result)"
 read -r _ _ free <<<"$(disk_of "$work")"
 [[ "$free" =~ ^[0-9]+$ ]] || die "cannot read the free space under ${work%/*}"

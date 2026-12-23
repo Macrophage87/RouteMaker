@@ -10606,7 +10606,9 @@ the defaults, so build those here.
    graph folders under `DATA_ROOT/tiles` (their size kept in `tiles/deleted-set-bytes`, which
    the rebuild's disk gate reserves; the box serves nothing; build memory, 2026-12-22;
    `tiles/transit/` and `tiles/offline-packs/`, which the beta step stages from, stay). A
-   run built but not uploaded keeps its files, and the checks name it. So a run that fails
+   run built but not uploaded keeps its files, and a new run stops at its checks until that
+   one is carried on (`launch.sh --no-send` with its URL) or its folder on the box is
+   deleted. So a run that fails
    has already deleted the older finished runs' `out/`, `beta/` and input tars from the box;
    they remain in S3 until its 14-day lifecycle rule expires them. Before it fetches, a run
    checks the box has room (four times its inputs; a numbered FAIL line says how much is
