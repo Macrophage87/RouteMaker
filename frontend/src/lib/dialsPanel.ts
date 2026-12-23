@@ -42,7 +42,6 @@ import {
   seeksClimbs,
   offersAssist,
   offersStopsAndTurns,
-  fitTrailLevel,
   showsFewerTurns,
   fitWaitWeight,
   ownWaitWeight,
@@ -426,16 +425,9 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
   // A Mass Ride hides Make it a loop and keeps it for the next ride type
   // (OWNER-DECISIONS 374): there it is no moved setting, and Reset keeps it.
   const hiddenLoop = preset === "mass-ride" && dials.loop === true;
-  const start = {
-    ...plain,
-    ...(dials.trailsOff ? { trailsOff: true } : {}),
-    // The rider's own switch, as Keep to roads: going back to the ride type's settings keeps it.
-    ...(dials.easyMtb ? { easyMtb: true } : {}),
-    // Paved only and the trail level likewise (the Surface setting, 2026-11-21).
-    ...(dials.paved ? { paved: true } : {}),
-    ...(fitTrailLevel(preset, dials) !== undefined ? { mtbLevel: dials.mtbLevel } : {}),
-    ...(hiddenLoop ? { loop: true } : {}),
-  };
+  // Every other choice (the trails, the surface, Leave at, the party, how an e-bike ends) stays as the rider set it.
+  const { waitWeight: _w, sharpTurnWeight: _s, fewerTurns: _f, targetDistanceM: _t, rideSize: _r, loop: _l, outAndBack: _o, ...kept } = dials;
+  const start: Dials = { ...kept, stress: plain.stress, hills: plain.hills, ...(hiddenLoop ? { loop: true } : {}) };
   const moved =
     fitWaitWeight(preset, dials.waitWeight) !== undefined ||
     fitSharpTurnWeight(preset, dials.sharpTurnWeight) !== undefined ||

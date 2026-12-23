@@ -4,6 +4,7 @@
  * track is a record of where someone rides.
  */
 import { GpxError, MAX_GPX_BYTES, parseGpx } from "./gpx.ts";
+import { servedRings, setCoverageRings } from "./geo.ts";
 import { ImportError, planFromGpx, verbatimTrack, type ImportedPlan } from "./gpxPlan.ts";
 
 export type ImportOutcome = { ok: true; plan: ImportedPlan } | { ok: false; message: string };
@@ -51,9 +52,21 @@ export async function readGpx(file: Blob): Promise<ImportOutcome> {
 type WorkerLike = {
   onmessage: ((event: MessageEvent<ImportOutcome>) => void) | null;
   onerror: ((event: unknown) => void) | null;
-  postMessage: (message: Blob) => void;
+  postMessage: (message: ImportJob) => void;
   terminate: () => void;
 };
+
+/** What the worker is sent: the file, and the map's areas, which it has no other way to know (null: not known yet). */
+export interface ImportJob {
+  file: Blob;
+  areas: ReturnType<typeof servedRings>;
+}
+
+/** The worker's side: the file read with the page's areas. */
+export function importJob({ file, areas }: ImportJob): Promise<ImportOutcome> {
+  if (areas) setCoverageRings(areas);
+  return readGpx(file);
+}
 
 /**
  * Read `file` in a worker made by `makeWorker`, or here on the page when no
@@ -72,7 +85,7 @@ export async function importGpx(file: Blob, makeWorker: (() => WorkerLike) | nul
   const answer = await new Promise<ImportOutcome | null>((resolve) => {
     running.onmessage = (event) => resolve(event.data);
     running.onerror = () => resolve(null);
-    running.postMessage(file);
+    running.postMessage({ file, areas: servedRings() });
   });
   running.terminate();
   return answer ?? readGpx(file);

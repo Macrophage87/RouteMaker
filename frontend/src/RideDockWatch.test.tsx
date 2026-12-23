@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
-import { render } from "./testSupport/render.ts";
+import { click, render } from "./testSupport/render.ts";
 import { RideMode } from "./RideMode.tsx";
 import type { BikesharePlan, RouteResponse } from "./lib/api.ts";
 import { startDials } from "./lib/dials.ts";
@@ -78,6 +78,7 @@ async function shareRide(
   serve: (url: string, body: { points?: LonLat[]; preset?: string } | null) => Response,
   onNewPickup?: (here: LonLat, was: WatchedDock) => Promise<boolean>,
   output: CueOutput = readRidePrefs(null).output,
+  water: LonLat | null = null,
 ) {
   const asked: Array<{ points: LonLat[]; preset: string }> = [];
   const looked: string[] = [];
@@ -116,6 +117,7 @@ async function shareRide(
       onEnd={() => {}}
       geoEnv={geo as never}
       onNewPickup={onNewPickup}
+      water={water ? async () => [{ id: "n1", lon: water[0], lat: water[1], water: "p" as const, name: "Fountain" }] : undefined}
     />,
   );
   const fix = async (point: LonLat, heading: number) => {
@@ -240,5 +242,37 @@ test("a pick-up dock with bikes, or a docks feed that fails: nothing said, the t
     } finally {
       r.done();
     }
+  }
+});
+
+test("still walking to the pick-up dock: Dock and Detour answer with the walk, and plan no ride that skips the dock", async () => {
+  const r = await shareRide(
+    shareRoute(true),
+    (url, body) => {
+      if (url.startsWith("/api/bikeshare/docks")) return json(docksAnswer([{ dock: PICKUP, classic: 4, docks: 9 }, { dock: ROOM, classic: 2, docks: 6 }]));
+      if (url === "/api/nearest") return json({ by: "straight_line", places: (body?.points ?? []).slice(1).map(() => ({ distance_m: 400, time_s: 80 })) });
+      if (url === "/api/route" && body?.points) return json(lineRoute(body.points[0], body.points[body.points.length - 1], "default"));
+      return json({}, 404);
+    },
+    undefined,
+    undefined,
+    along(700),
+  );
+  try {
+    await r.fix(along(0, -300), 0);
+    await click(r.screen.button(/^Ride to the nearest dock/));
+    await click(r.screen.button(/^Closest dock/));
+    await r.wait(80);
+    assert.deepEqual(r.asked, [], "no ride from the walk");
+    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^Walk to 4th & E St NW/);
+    await click(r.screen.button(/^Detour:/));
+    await click(r.screen.button("Water"));
+    await r.wait(80);
+    await click(r.screen.button(/^Detour here: /));
+    await r.wait(80);
+    assert.deepEqual(r.asked, []);
+    assert.match(r.screen.container.querySelector(".nearest-status")?.textContent ?? "", /^Walk to 4th & E St NW/);
+  } finally {
+    r.done();
   }
 });

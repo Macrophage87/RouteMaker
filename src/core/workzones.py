@@ -44,6 +44,8 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
 
 from routemaker import coverage
 from routemaker import workzones as rules
@@ -602,6 +604,33 @@ EVERY_AREA = "*"
 SOURCE_AREAS: dict[str, str] = {"reviewer": EVERY_AREA}  # `reviewed_closures.SOURCE`
 
 
+# Pennsylvania and West Virginia join the home area's map and have no work-zone feed: a ride
+# wholly inside them is told so, not what Maryland's feed is doing. Outlines to about 1 km,
+# drawn in by as much, so a ride along the line (the C&O towpath) keeps Maryland's.
+NO_FEED_STATES = (
+    Path(__file__).resolve().parent / "geodata" / "states-without-closure-feeds.geojson"
+)
+# A line is tested at up to about this many of its points.
+NO_FEED_SAMPLES = 100
+
+
+@lru_cache(maxsize=1)
+def _no_feed_polygons() -> list:
+    found = json.loads(NO_FEED_STATES.read_text())["features"]
+    return [f["geometry"]["coordinates"] for f in found]
+
+
+def _no_feed_state(points) -> bool:
+    """Whether every one of `points` is in a state with no work-zone feed."""
+    from routemaker import cbd
+
+    points = [(float(p[0]), float(p[1])) for p in points]
+    step = max(1, len(points) // NO_FEED_SAMPLES)
+    return bool(points) and all(
+        cbd.in_polygons(p, _no_feed_polygons()) for p in (points[-1], *points[::step])
+    )
+
+
 def source_area(source: str) -> str:
     """The map area `source` covers (`SOURCE_AREAS`)."""
     return SOURCE_AREAS.get(source, coverage.HOME)
@@ -613,11 +642,13 @@ def _area_of(points) -> str | None:
 
 
 def status_for(status: dict[str, str], points) -> dict[str, str]:
-    """`status` with only the sources that cover the area `points` are in; all of it where they
-    are in no one area."""
+    """`status` with only the sources that cover the area `points` are in, or only those of
+    every area in a state with no feed; all of it where they are in no one area."""
     area = _area_of(points)
     if area is None:
         return dict(status)
+    if not _own_feed(area, points):
+        area = EVERY_AREA
     return {s: v for s, v in status.items() if source_area(s) in (area, EVERY_AREA)}
 
 
@@ -626,25 +657,30 @@ def agent_reads(area: str) -> bool:
     those the map serves), such as FDOT District One's RoadWatch in Southwest Florida."""
     from . import closure_agent  # imported when asked: it is a heavier module than this one
 
-    return any(s.map_area == area and closure_agent.served(s) for s in closure_agent.SOURCES)
+    return any(
+        (s.map_area or coverage.HOME) == area and closure_agent.served(s)
+        for s in closure_agent.SOURCES
+    )
 
 
-def _own_feed(area: str) -> bool:
-    return area in {coverage.HOME, *SOURCE_AREAS.values()}
+def _own_feed(area: str, points) -> bool:
+    if area not in {coverage.HOME, *SOURCE_AREAS.values()}:
+        return False
+    return area != coverage.HOME or not _no_feed_state(points)
 
 
 def unsourced(points) -> bool:
     """Whether the map area `points` are in has no closure source of its own, not even the
     closure agent's pages (`agent_reads`)."""
     area = _area_of(points)
-    return area is not None and not _own_feed(area) and not agent_reads(area)
+    return area is not None and not _own_feed(area, points) and not agent_reads(area)
 
 
 def pages_only(points) -> bool:
     """Whether the map area `points` are in has its closures from the closure agent's pages
     alone (`agent_reads`), with no work-zone feed of its own."""
     area = _area_of(points)
-    return area is not None and not _own_feed(area) and agent_reads(area)
+    return area is not None and not _own_feed(area, points) and agent_reads(area)
 
 
 def plan_zones(
@@ -1146,12 +1182,13 @@ def measure_delays(
                     )
     if plan.bypassed:
         line = _trip_line(answer["trip"])
-        for passage in rules.along(line, plan.bypassed):
-            ring = rules.polygon(passage.zone)
+        passing = rules.along(line, plan.bypassed)
+        for zone in {p.zone.zone_id: p.zone for p in passing}.values():
+            ring = rules.polygon(zone)
             if ring is None:
                 continue
             other = ask(rings + [ring])
-            plan.delays[passage.zone.zone_id] = (
+            plan.delays[zone.zone_id] = (
                 None if other is None else max(0.0, _trip_time(other["trip"]) - base)
             )
 
@@ -1661,7 +1698,8 @@ def map_rows(coordinates, plan: rules.PlanZones, passages, scale: float, now) ->
     """The closures to draw for a route: on it, or in force within `MAP_NEAR_M` of it."""
     if len(coordinates) < 2:
         return []
-    on_route = {p.zone.zone_id: p for p in passages}
+    # A closure ridden in two stretches is one row, at the first.
+    on_route = {p.zone.zone_id: p for p in reversed(passages)}
     index = _RouteIndex(coordinates, MAP_NEAR_M)
     rows = []
     for zone in plan.every_zone():
@@ -1707,7 +1745,8 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
     # a closure that could not be left out, not counted as routed round. Those that changed
     # the route (`plan.affecting`) are left out of the check: the standard way through them
     # (`plan.through`) runs along them on purpose, and the detour does not.
-    missed = rules.along(coordinates, [z for z in plan.excluded if z.zone_id not in plan.affecting])
+    off = [z for z in plan.excluded if z.zone_id not in plan.affecting]
+    missed = {p.zone.zone_id: p.zone for p in rules.along(coordinates, off)}
     if missed:
         logger.info("closures: the route runs along %d closure(s) it was to go round", len(missed))
     passages = rules.along(
@@ -1715,7 +1754,7 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
         [
             *plan.passable,
             *plan.unexcluded,
-            *(p.zone for p in missed),
+            *missed.values(),
             *plan.bypassed,
             *plan.uncertain,
             *plan.lanes,
@@ -1920,10 +1959,11 @@ def closures_on(
     planner matches it: `ride_moment`), else now. A closure is a work zone or DC closure
     closed to bicycles, or with every lane closed and bicycles not mentioned (the planner
     treats both as closures: `rules.severity` red). Each comes with its stretch along the
-    line (`from_m`, `to_m`, on the line as sent) and one line of words: street, from and to
-    along the route, until when. One with no end given, on a ride later than now, says it
-    "may still apply" (`may_still_apply`). The ids in `bypass` are left out of `closures`
-    and listed in `bypassed`. The closures that may happen, DDOT's permits
+    line (`from_m`, `to_m`, on the line as sent; one ridden in two stretches comes twice) and
+    one line of words: street, from and to along the route, until when. One with no end given,
+    on a ride later than now, says it "may still apply" (`may_still_apply`). The ids in
+    `bypass` are left out of `closures` and listed in `bypassed`. The closures that may happen,
+    DDOT's permits
     (`rules.possible`), are never asked about (v0.9.1, the owner: "flag, but not necessarily
     stop anyone"); `now_only` is accepted and changes nothing more.
 

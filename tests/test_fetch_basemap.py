@@ -17,8 +17,10 @@ on its own rather than only while both are wrong.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import tarfile
@@ -26,6 +28,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from django.conf import settings
 
 REPO = Path(__file__).resolve().parents[1]
 FETCH = REPO / "scripts" / "fetch_basemap.sh"
@@ -104,6 +107,53 @@ case "$url" in
     *) exit 22 ;;
 esac
 """
+
+
+@pytest.mark.parametrize(
+    "areas",
+    [
+        "dc-baltimore",
+        "dc-baltimore,southwest-florida",
+        ",".join(["dc-baltimore", *settings.KNOWN_JOINED_AREAS, "southwest-florida"]),
+    ],
+)
+def test_the_script_alone_covers_every_area_named(tmp_path: Path, areas: str) -> None:
+    """The documented command mounts only the script, into an image with no Python."""
+    script = tmp_path / "fetch_basemap.sh"
+    script.write_text(TEXT)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool in ("tr", "cat", "dirname"):
+        (bin_dir / tool).symlink_to(shutil.which(tool))
+    done = subprocess.run(
+        ["/bin/sh", str(script), "--print-stamps"],
+        capture_output=True,
+        text=True,
+        env={"PATH": str(bin_dir), "RM_COVERAGE_AREAS": areas},
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    boxes = [list(settings.COVERAGE_BBOX)]
+    for name in areas.split(","):
+        file = settings.JOINED_AREAS_DIR / f"{name}.json"
+        if file.is_file():
+            boxes += json.loads(file.read_text())["boxes"]
+    if "southwest-florida" in areas:
+        boxes.append(list(settings.SOUTHWEST_FLORIDA_BBOX))
+    found = re.search(r"^\.region\.source build=\d+ bbox=(\S+)$", done.stdout, re.M).group(1)
+    assert [[float(v) for v in box.split(",")] for box in found.split(";")] == boxes
+
+
+def test_an_area_the_script_does_not_know_is_refused(tmp_path: Path) -> None:
+    done = subprocess.run(
+        ["sh", str(FETCH), "--print-stamps"],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "RM_COVERAGE_AREAS": "dc-baltimore,atlantis"},
+        check=False,
+    )
+    assert done.returncode == 2 and "atlantis" in done.stderr
+    assert done.stdout == ""
 
 
 class Host:

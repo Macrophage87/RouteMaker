@@ -18,6 +18,7 @@
 import type { LonLat } from "./geo.ts";
 import { readableGraph, type CorridorGraph } from "./offlineRouter.ts";
 import { t } from "./i18n.ts";
+import { keptDatabase, resultOf } from "./keptDatabase.ts";
 import { isIos } from "./installOffer.ts";
 import { keepSquaresOnce } from "./keptSquares.ts";
 
@@ -361,30 +362,10 @@ export interface PackStore {
   keys?(): Promise<string[]>;
 }
 
-let opened: Promise<IDBDatabase> | null = null;
-
-function db(): Promise<IDBDatabase> {
-  if (typeof indexedDB === "undefined") return Promise.reject(new Error("no IndexedDB"));
-  return (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(REGION_PACK_DB, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("pack");
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => {
-      opened = null;
-      reject(request.error);
-    };
-  }));
-}
+const db = keptDatabase(REGION_PACK_DB, (made) => void made.createObjectStore("pack"));
 
 function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return db().then(
-    (open) =>
-      new Promise<T>((resolve, reject) => {
-        const request = act(open.transaction("pack", mode).objectStore("pack"));
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      }),
-  );
+  return db("pack", mode, (tx) => resultOf(act(tx.objectStore("pack"))));
 }
 
 export const indexedDbStore: PackStore = {

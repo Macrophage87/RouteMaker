@@ -168,7 +168,7 @@ def classify(osm: str, tags: dict[str, str], lon: float, lat: float) -> Place | 
         kind=kind,
         name=name,
         cuisine=cuisines(tags.get("cuisine")),
-        hours=water._text(tags.get("opening_hours")),
+        hours=water._text(tags.get("opening_hours"), water.MAX_HOURS),
         website=website_of(tags),
     )
 

@@ -16,10 +16,10 @@
  */
 import type { RouteResponse } from "./api.ts";
 import { parkNoticesOf, noticeMarkerName } from "./closureMap.ts";
-import { abbreviateStreet, creditLine, routeCues, type CourseCueType, type RouteCue } from "./course.ts";
+import { abbreviateStreet, creditLine, crossedRoad, routeCues, type CourseCueType, type RouteCue } from "./course.ts";
 import type { CueArrow } from "./cueArrow.ts";
 import { routeWarning } from "./dialsPanel.ts";
-import type { TurnMovement } from "./navigate.ts";
+import { CROSS_UNNAMED, ordinalEn, type TurnMovement } from "./navigate.ts";
 import { formatClimb, formatDistance, formatDuration, formatMileMarker } from "./format.ts";
 import { CREATOR } from "./gpx.ts";
 import { exportFileName, exportName } from "./gpxText.ts";
@@ -38,7 +38,7 @@ export interface CueRow {
   atM: number;
   /** "Left", "Right", "Start", "Stop 1", "Caution", "Walk", "Note", "Finish". */
   turn: string;
-  /** A hazard's short reason, "Avoid-rated", "Work zone" or "Crossing"; "" otherwise. */
+  /** A hazard's short reason ("Avoid-rated", "Work zone", "Crossing"), a circle's exit ("3rd exit") or the road crossed before the turn; "" otherwise. */
   reason: string;
   /** The street, in full as the API names it, or "" where it has none. */
   road: string;
@@ -77,7 +77,7 @@ function rowOf(cue: RouteCue): CueRow {
     const caution = cue.note.kind === "caution";
     return { type: cue.type, hazard: caution, atM: cue.atM, turn: caution ? "Caution" : "Note", reason: "", road: cue.note.text, notes: "", arrow: { kind: caution ? "caution" : "note" }, then: "", own: true };
   }
-  const plainTurn = (cue.type === "left" || cue.type === "right" || cue.type === "slight_left" || cue.type === "slight_right") && !cue.turnText;
+  const plainTurn = (cue.type === "left" || cue.type === "right" || cue.type === "slight_left" || cue.type === "slight_right") && !cue.turnText && !cue.across && !cue.exit;
   const hazard = cue.kind === "hazard";
   // A crossing between two turns (Ride's `cross` turn): "Cross" and the road, as the connector's cue cards say it
   // (fixtures/cues/expected, the cue bench), not a note.
@@ -89,12 +89,12 @@ function rowOf(cue: RouteCue): CueRow {
     // A flagged crossing is a note to a course (it can be dropped there) but a caution on paper, as Ride says it.
     // A U-turn is a left to a course (course.ts fromRide) but "U-turn" on paper, as its arrow draws it.
     turn: hazard ? "Caution" : crossTurn ? "Cross" : cue.kind === "turn" && cue.movement === "uturn" ? "U-turn" : cue.type === "stop" ? cue.name : TURN_WORDS[cue.type],
-    reason: hazard ? (REASONS[cue.source ?? ""] ?? "") : "",
+    reason: hazard ? (REASONS[cue.source ?? ""] ?? "") : cue.exit ? `${ordinalEn(cue.exit)} exit` : cue.acrossRoad ? `Cross ${abbreviateStreet(crossedRoad(cue.acrossRoad)) || CROSS_UNNAMED}` : "",
     road: crossTurn ? (cue.crossRoad ?? "") : (cue.street ?? ""),
     // A turn's words are the turn and the street, already in the row; "Start." and "Stop 1." say no more either.
     notes: plainTurn || cue.type === "start" || cue.type === "stop" ? "" : cue.text,
     arrow: arrowOf(cue, hazard),
-    then: (cue.then ?? []).map((t) => `then ${THEN_WORDS[t.movement]}${t.street ? ` onto ${abbreviateStreet(t.street)}` : ""}`).join(", "),
+    then: (cue.then ?? []).map((t) => `then ${t.exit ? `${ordinalEn(t.exit)} exit` : THEN_WORDS[t.movement]}${t.street ? ` onto ${abbreviateStreet(t.street)}` : ""}`).join(", "),
     // Only where the road shown is the street the blaze is for (not a crossed road).
     ...(cue.blaze && !crossTurn && cue.street ? { blaze: cue.blaze } : {}),
   };

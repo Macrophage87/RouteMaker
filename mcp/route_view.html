@@ -722,8 +722,13 @@
       if (v.picture_link) button("Picture", false, () =>
         request("ui/open-link", { url: v.picture_link }).catch(() => { status.textContent = "Ask for a picture in the chat."; }));
       // Saving stays the assistant's, on the rider's word: the button asks in the chat.
+      // The MCP Apps package takes a list of blocks, the specification's text one block: the list
+      // first, then the one, unless the rider said no.
+      const words = { type: "text", text: "Save this route to My routes." };
+      const ask = (content) => request("ui/message", { role: "user", content });
       button("Save to My routes", false, () =>
-        request("ui/message", { role: "user", content: { type: "text", text: "Save this route to My routes." } })
+        ask([words])
+          .catch((error) => { if (/denied/i.test(error.message)) throw error; return ask(words); })
           .catch(() => { status.textContent = "Ask in the chat to save it."; }));
     }
     row.appendChild(status);

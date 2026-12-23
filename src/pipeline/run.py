@@ -6107,6 +6107,11 @@ def build_handlers(
                 walk_bike=way.osm_id in context.walk_bike,
                 unpaved=inferred_unpaved(way.tags),
                 mtb_only=way.osm_id in context.mtb_only,
+                opened=way.osm_id in context.sidewalk_rides
+                or way.osm_id in context.walk_links
+                or way.osm_id in context.platform_walks
+                or way.osm_id in context.destination_only
+                or bool(context.short_links.get(way.osm_id)),
                 # Drawn as concrete on the phone, as the route line draws it (`sidewalk`).
                 sidewalk=offline_network.ridden_sidewalk(
                     stress.rule, getattr(stress, "adjustment", None) is not None, side_name

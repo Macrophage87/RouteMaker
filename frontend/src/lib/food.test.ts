@@ -13,6 +13,7 @@ import {
   ON_ROUTE_M,
   detourOf,
   foodFoundSaid,
+  foodHoursText,
   foodHowFar,
   foodKindText,
   foodMoreSaid,
@@ -29,6 +30,7 @@ import {
 } from "./food.ts";
 import { FOOD_FIRST, FOOD_SUMMARY, FoodFinder, foodRowsShown, type FoodFinderProps } from "./foodFinder.ts";
 import { appSource } from "../testSupport/appSource.mjs";
+import { HOURS_CUT_AT } from "./openingHours.ts";
 
 const place = (id: string, name: string, cuisine: string[], lon = -77.0, lat = 38.9, kind: FoodPlace["kind"] = "r"): FoodPlace => ({
   id,
@@ -307,4 +309,11 @@ test("Show all on map (Stephen 2026-10-29): one button over a list of two or mor
   assert.ok(all.indexOf(">Show all on map<") < all.indexOf('<ol role="list"'), "above the list");
   assert.doesNotMatch(renderToStaticMarkup(createElement(FoodFinder, { ...baseProps, results: results.slice(0, 1), total: 1, onShowAll: () => undefined })), /Show all on map/);
   assert.doesNotMatch(renderToStaticMarkup(createElement(FoodFinder, { ...baseProps, results, total: 2 })), /Show all on map/);
+});
+
+test("hours cut on a space keep their length, so a day whose rule was cut off is not called closed", () => {
+  const h = "Mo 11:00-22:00; Tu 11:00-22:00; We 11:00-22:00; Th 11:00-22:00; Fr 11:00-04:00; ";
+  assert.equal(h.length, HOURS_CUT_AT);
+  const [place] = parseFood([{ id: "n1", x: -77.03, y: 38.92, k: "r", n: "Chili", h }]);
+  assert.doesNotMatch(foodHoursText(place, new Date("2026-10-18T13:00-04:00"))!, /Closed now/);
 });

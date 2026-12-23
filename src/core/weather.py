@@ -82,6 +82,8 @@ HEAVY_IN = 0.1
 # WMO weather codes for a thunderstorm, and those with hail.
 STORM_CODES = frozenset({95, 96, 99})
 HAIL_CODES = frozenset({96, 99})
+# Those for snow, snow grains and snow showers.
+SNOW_CODES = frozenset({71, 73, 75, 77, 85, 86})
 # The NWS Wind Advisory levels, mph (LITERATURE: weather.gov/lwx/WarningsDefined), the ride weather
 # sheet's top wind tier (lib/rideWeather.ts WIND_ADVISORY, GUST_ADVISORY).
 GALE_WIND_MPH = 31.0
@@ -302,12 +304,18 @@ def _extra(step: tuple, k: int) -> float | None:
 def first_rain(
     points: Sequence[Point], series: Sequence[Sequence[tuple]], now: float
 ) -> dict | None:
-    """The first point where rain is forecast as the rider gets there, or None."""
+    """The first point where rain, or snow (`snow`: Open-Meteo's `precipitation` counts both), is
+    forecast as the rider gets there, or None."""
     first = _first_where(points, series, now, lambda step: step[1] >= RAIN_MIN_IN)
     if first is None:
         return None
     inches = first[3][1]
-    return {**_found(first, now), "inches": round(inches, 3), "heavy": inches >= HEAVY_IN}
+    return {
+        **_found(first, now),
+        "inches": round(inches, 3),
+        "heavy": inches >= HEAVY_IN,
+        "snow": _extra(first[3], 2) in SNOW_CODES,
+    }
 
 
 def first_storm(

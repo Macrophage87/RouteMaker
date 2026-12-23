@@ -1622,7 +1622,7 @@ def _listed(queues: list[str], build: str) -> tuple[str, list]:
         parts.append("(queue = %s AND build_id = %s)")
         params += [Queue.REBUILD.value, build]
     if others:
-        parts.append("(queue = ANY(%s) AND build_id = '')")
+        parts.append("queue = ANY(%s)")
         params.append(others)
     return "(" + " OR ".join(parts or ["false"]) + ")", params
 
@@ -1878,7 +1878,7 @@ def _set_levels(
     try:
         with transaction.atomic():
             edit = stress_edits.apply(
-                actor, ways, spec, expected, now=now, evidence=evidence, batch=True
+                actor, ways, spec, expected, evidence=evidence, batch=True
             ).edit
             made = [_record(actor, i, decision, target, reason, now, edit, None) for i in items]
     except stress_edits.EditRefused as refusal:

@@ -1,0 +1,196 @@
+/** What Plan's buttons ask for and leave behind, in the whole App (testSupport/openApp.ts). */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { act } from "react";
+import { openApp, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
+import { choose, click } from "./testSupport/render.ts";
+
+const FOUR = "#p=-77.05000,38.90000;-77.04000,38.91000;-77.03000,38.90500;-77.02000,38.92000&preset=default&v=2";
+
+/** The site, signed in, with a route for every plan; `own` answers first. */
+const site = (own: Answer = () => undefined): Answer => async (path, body: any) =>
+  (await own(path, body)) ?? (path === "/api/me" ? { signed_in: true } : path === "/api/route" ? plannedRoute(body.points) : null);
+
+const bodies = (page: Page, path: string) => page.asked.filter((r) => r.path === path).map((r) => r.body);
+
+/** Presses a button once it is there. */
+const press = async (page: Page, name: string | RegExp) => click(await page.until(() => page.all("button", name)[0]));
+
+type Line = [number, number][];
+
+/** My routes holding one route, "Commute", as the site keeps it. */
+const kept = (line: Line, more: Record<string, unknown> = {}): Answer => {
+  const row = { id: 7, name: "Commute", source: "plan", distance_m: 5000, preset: "default", created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z", tags: ["Work"], fixed: false, archived_at: null, ...more };
+  const hash = `#p=${line[0].join()};${line[line.length - 1].join()}&preset=default&v=2`;
+  const whole = { gpx: "", line, inputs: { hash, points: [line[0], line[line.length - 1]], preset: "default", dials: {} }, answer: plannedRoute(line), ...row };
+  return (path) => (path === "/api/me/routes" ? { routes: [row] } : path === "/api/me/routes/7" ? whole : undefined);
+};
+
+async function openCommute(page: Page) {
+  await press(page, /^Load route/);
+
+  await press(page, /^Commute/);
+  await page.until(() => points());
+}
+
+/** Pastes a link with two stops into the tab. */
+async function openLink(page: Page, hash: string) {
+  await act(async () => {
+    window.location.hash = hash;
+  });
+  await page.until(() => page.all("button", "Remove Stop 2")[0]);
+}
+
+const points = () => new URLSearchParams(window.location.hash.slice(1)).get("q");
+
+const EAST: Line = Array.from({ length: 21 }, (_, i) => [Number((-77.05 + i * 0.001).toFixed(3)), 38.9]);
+
+test("a link opened after a saved route is not saved as that route", async () => {
+  const page = await openApp({ mode: "plan", answer: site(kept(EAST)) });
+  await openCommute(page);
+  const name = async () => {
+    await press(page, "Save route");
+    const box = page.container.querySelector<HTMLInputElement>('input[maxlength="120"]');
+    assert.ok(box);
+    const offered = box.value;
+    await click(page.button("Cancel"));
+    return offered;
+  };
+  assert.equal(await name(), "Commute", "the saved route itself is offered its own name");
+  await openLink(page, FOUR);
+  assert.notEqual(await name(), "Commute");
+});
+
+test("a saved route ending at a station keeps its end, though another way in is quicker", async () => {
+  // Spring Hill's two elevators.
+  const line: Line = [[-77.25, 38.935], [-77.24101, 38.92916]];
+  const quicker: Answer = (path) => (path === "/api/nearest" ? { by: "riding", places: [{ distance_m: 900, time_s: 400 }, { distance_m: 500, time_s: 100 }] } : undefined);
+  const page = await openApp({ mode: "plan", answer: site((path, body) => quicker(path, body) ?? kept(line)(path, body)) });
+  await openCommute(page);
+  await page.until(() => page.all("button", "Remove End")[0]);
+  await page.wait(500);
+  assert.ok(!page.text().includes("quicker to reach by bike"), "the end was moved");
+});
+
+test("a download is checked for closures at the plan's Leave at", async () => {
+  const page = await openApp({ mode: "plan", hash: FOUR, answer: site() });
+  await press(page, /^Ride settings/);
+  const when = await page.until(() => page.all("combobox").find((el) => el.textContent?.includes("Leave at")));
+  await choose(when, "start");
+  await press(page, "Done");
+  await press(page, "Update route");
+  const planned = await page.until(() => bodies(page, "/api/route").at(-1)?.depart_at);
+  await page.until(() => page.all("button", "Update route").length === 0);
+  await press(page, "Download GPX");
+  assert.equal((await page.until(() => bodies(page, "/api/closures/check").at(-1))).depart_at, planned);
+});
+
+const GPX = `<gpx version="1.1" creator="t" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Commute</name><trkseg>${EAST.map(([lon, lat]) => `<trkpt lat="${lat}" lon="${lon}"></trkpt>`).join("")}</trkseg></trk></gpx>`;
+
+test("a GPX file opens with its route", async () => {
+  const page = await openApp({ mode: "plan", answer: site(kept(EAST, { source: "gpx", gpx: GPX, answer: null })) });
+  await openCommute(page);
+  await page.until(() => page.all("button", "Download GPX")[0]);
+});
+
+test("a saved GPX file read late does not come onto a plan opened meanwhile", async () => {
+  const page = await openApp({ mode: "plan", answer: site(kept(EAST, { source: "gpx", gpx: GPX, answer: null })) });
+  const text = Blob.prototype.text;
+  let read = () => {};
+  const held = new Promise<void>((resolve) => (read = resolve));
+  let reading = false;
+  Blob.prototype.text = async function (this: Blob) {
+    reading = true;
+    await held;
+    return text.call(this);
+  };
+  try {
+    await press(page, /^Load route/);
+    await press(page, /^Commute/);
+    await page.until(() => reading);
+    await openLink(page, FOUR);
+    const opened = points();
+    read();
+    await page.wait(300);
+    assert.equal(points(), opened);
+    assert.ok(page.all("button", "Remove Stop 2")[0]);
+  } finally {
+    Blob.prototype.text = text;
+  }
+});
+
+/** A saved file whose line has a closure on it; the ways round come once `release` is called. */
+async function reroutingFile() {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const closure = { id: "c", kind: "closed", road: "Main Street", from_m: 700, to_m: 900, end: null, source: "x", text: "Main Street, closed." };
+  let holding = false;
+  const page = await openApp({
+    mode: "plan",
+    answer: site(async (path, body: any) => {
+      if (path === "/api/closures/check") return { closures: [closure], unchecked: null };
+      if (path === "/api/route" && holding && body.points.length === 2 && body.points[0][0] > -77.05) {
+        await held;
+        return plannedRoute([body.points[0], [-77.04, 38.905], body.points[1]]);
+      }
+      return kept(EAST, { source: "gpx", gpx: GPX, answer: null })(path, body);
+    }),
+  });
+  await openCommute(page);
+  holding = true;
+  await press(page, "Reroute around it");
+  return { page, release };
+}
+
+test("the way round a closure goes into the opened file and is planned at once", async () => {
+  const { page, release } = await reroutingFile();
+  const followed = () => bodies(page, "/api/route").flatMap((body) => body.follow ?? []);
+  await page.until(() => followed().length === 1);
+  release();
+  const [file, rerouted] = await page.until(() => followed().length === 2 && followed());
+  assert.notEqual(rerouted, file, "the line with the way round is followed, with no Update route pressed");
+});
+
+test("the way round a closure does not come onto another plan opened meanwhile", async () => {
+  const { page, release } = await reroutingFile();
+  await openLink(page, FOUR);
+  await page.until(() => page.all("button", "Save route")[0]);
+  release();
+  await page.wait(500);
+  assert.equal(page.all("button", "Update route").length, 0, "the plan opened is as it was");
+  assert.ok(!page.text().includes("Rerouted around"));
+});
+
+test("Best order asks at the rider's own speed", async () => {
+  const page = await openApp({ mode: "plan", stored: { "routemaker.speed": "8" }, hash: FOUR, answer: site() });
+  await press(page, "Best order");
+  assert.equal(bodies(page, "/api/stop-order")[0]?.cycling_speed_kmh, bodies(page, "/api/route")[0].cycling_speed_kmh);
+  assert.ok(bodies(page, "/api/stop-order")[0].cycling_speed_kmh > 0);
+});
+
+test("a Group Ride changed after its link went out is asked about before it goes out again; a link opened since is not", async (t) => {
+  const sent: string[] = [];
+  Object.defineProperty(navigator, "share", { configurable: true, value: async ({ url }: { url: string }) => void sent.push(url) });
+  t.after(() => delete (navigator as any).share);
+  const page = await openApp({ mode: "plan", hash: FOUR.replace("default", "group-ride"), answer: site() });
+  const asked = () => page.text().includes("Same ride or a new one?");
+  const share = async () => {
+    await press(page, "Share");
+    await press(page, "Share route");
+    await page.wait(200);
+  };
+  await share();
+  assert.equal(sent.length, 1, "its first link goes out unasked");
+  await press(page, "Remove Stop 2");
+  await press(page, "Update route");
+  await share();
+  assert.ok(asked(), "changed since");
+  await act(async () => {
+    page.container.querySelector(".same-ride-dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  assert.ok(!asked());
+  await openLink(page, "#p=-77.06000,38.90000;-77.05500,38.91000;-77.03500,38.90500;-77.02500,38.92000&preset=group-ride&v=2");
+  await share();
+  assert.ok(!asked(), "another plan, whose link has not gone out");
+  assert.equal(sent.length, 2);
+});

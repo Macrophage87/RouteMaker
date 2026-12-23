@@ -341,6 +341,8 @@ const GO_RIDE_ALSO = [
   "RegionPackSetting.tsx",
   "lib/regionPack.ts",
   "AvoidNotice.tsx",
+  // The blaze beside a trail's name on Ride's turn card, read by screen readers.
+  "BlazeChip.tsx",
   "lib/accessMode.ts",
   "lib/skipLink.ts",
   "lib/neighbours.ts",

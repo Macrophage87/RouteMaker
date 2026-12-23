@@ -31,6 +31,13 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    the reviewers the known-deferred list so they don't report it again. The ops reviewer has any
    new or changed job, cache or data format run at the beta's memory and data size before the
    merge, and reports the peak.
+   **Bug screen** (the owner, 2026-12-23: "also do a bug test screen on each release"). About six
+   agents split the code changed since the last tag by area, and read each changed file whole with
+   its callers. Each proves a bug by running the real code (a script, a rendered page, a fake
+   feed), then argues against it. A second agent writes the failing test before the fix, and drops
+   what it cannot make fail. One agent builds the page and drives it in a browser: plan, open a
+   link and a GPX file, save, load, start a ride. A crash, lost data or an unsafe route holds the
+   release; the rest goes to the next one.
 3. **Local checks before each push** (for a pull request, `merge_pr.py` runs the quick ones): `ruff check src tests scripts mcp`, `ruff format --check src
    tests scripts mcp`, `npm test` and `npm run build` in `frontend/` if it changed, and pytest for
    the areas touched. The full suites, browser and a11y included, are CI's run on the release

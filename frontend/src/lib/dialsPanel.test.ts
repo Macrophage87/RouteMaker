@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PRESETS } from "./presets.ts";
-import { HILLS_MAX, HILLS_MIN, STRESS_MAX, TRAFFIC_TOLERANT_WARNING, hillsWords, startDials } from "./dials.ts";
+import { PRESETS, type PresetId } from "./presets.ts";
+import { HILLS_MAX, HILLS_MIN, STRESS_MAX, TRAFFIC_TOLERANT_WARNING, hillsWords, startDials, type Dials } from "./dials.ts";
 import {
   AVOID_NOTE,
   CALM_HOW,
@@ -118,6 +118,17 @@ test("going back to the ride type's settings resets the sliders and keeps the re
   assert.equal(panelView("cargo", start).reset, null);
   const moved = { ...start, stress: 40, hills: 20 };
   assert.deepEqual(panelView("cargo", moved).reset, start);
+  // The trip's own choices are no sliders: the party, the e-bike's ending, Leave at, a novice's transit legs, the trails.
+  const kept: [PresetId, Partial<Dials>][] = [
+    ["bikeshare", { bike: "ebike", ending: "outside_dock", party: 4 }],
+    ["default", { startAt: "2026-12-26T09:00", trailsOff: true }],
+    ["bike-transit", { noviceLegs: true }],
+    ["mountain-bike", { mtbLevel: 3, mtbPreferred: 1 }],
+  ];
+  for (const [preset, own] of kept) {
+    const at = { ...startDials(preset, null, null, false, own.bike ?? null), ...own };
+    assert.deepEqual(panelView(preset, { ...at, stress: 20, waitWeight: 3, sharpTurnWeight: 0, fewerTurns: true, targetDistanceM: 20_000 }).reset, at, preset);
+  }
 });
 
 test("the route summary warns for a traffic-tolerant plan, and only then", () => {

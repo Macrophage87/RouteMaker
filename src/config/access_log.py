@@ -7,6 +7,8 @@ itself and would say where someone is or let a reader open their link later:
   /api/rides/<id>, and its alerts' ids       a live ride's link
   /api/shared-routes/<id>, /s/<id>           a shared route (and the owner's revoke of one)
   /mcp/gpx/<token>                           an assistant's GPX download
+  /routes/<slug>/photos/send/<token>, and    an assistant's upload link
+    /network's figures and files
   /tiles/stress/<z>/<x>/<y>.pbf, and mass    the map the rider is looking at, to a few blocks
 
 each logged as its route's shape (`/api/rides/:id/here`, `/tiles/stress/:zxy`), so the method,
@@ -39,6 +41,10 @@ REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"^/s/[^/]+(?P<rest>.*)$"), r"/s/:id\g<rest>"),
     (re.compile(r"^/mcp/gpx/.*$"), "/mcp/gpx/:token"),
+    (
+        re.compile(r"^/(?P<blog>routes|network)/[^/]+/(?P<what>photos|figures|files)/send/.*$"),
+        r"/\g<blog>/:slug/\g<what>/send/:token",
+    ),
     (re.compile(r"^/tiles/(?P<kind>[^/]+)/.*$"), r"/tiles/\g<kind>/:zxy"),
 )
 

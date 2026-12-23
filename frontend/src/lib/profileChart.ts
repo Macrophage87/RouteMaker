@@ -982,7 +982,7 @@ export function ridersSentences(route: Pick<RouteResponse, "stress_spans">, prof
   const avoid = profile.avoid ?? [];
   if (avoid.length > 0) {
     const at = listWords(avoid.slice(0, 3).map((r) => miles(r.from_m)));
-    sentences.push(`${avoid.length === 1 ? "One stretch is" : `${avoid.length} stretches are`} marked Avoid, no capacity given, from mile${avoid.length === 1 ? "" : "s"} ${at}${avoid.length > 3 ? " and more" : ""}.`);
+    sentences.push(`${avoid.length === 1 ? "One stretch is" : `${avoid.length} stretches are`} marked Avoid, no capacity given, from ${metricFirst() ? "km" : `mile${avoid.length === 1 ? "" : "s"}`} ${at}${avoid.length > 3 ? " and more" : ""}.`);
   }
   return sentences;
 }
@@ -1042,7 +1042,7 @@ export interface ClimbRow {
 /** The climbs table (OWNER-DECISIONS 322: start mile, length, gain, average and maximum grade, stress; 328(c): the capacity drop). `spans`: the route's stress sections, so the Stress cell is said the map's way (`climbStress`). */
 export function climbRows(profile: RouteProfile, kind: ChartKind, spans?: readonly StressSpan[]): ClimbRow[] {
   return profile.climbs.map((c: ProfileClimb) => ({
-    start: `Mile ${miles(c.from_m)}`,
+    start: mileWord(c.from_m),
     length: formatDistance(c.to_m - c.from_m),
     gain: formatClimb(c.gain_m),
     average: `${Math.round(c.avg_grade_pct)}%`,
@@ -1112,7 +1112,7 @@ export function bottleneckRows(profile: RouteProfile): BottleneckRow[] {
   const close = () => {
     if (from !== null) {
       const length = to - from > 0 ? formatDistance(to - from) : `under ${formatDistance(profile.interval_m || 30)}`;
-      rows.push({ start: `Mile ${miles(from)}`, length, lowest: `About ${lowest} a minute` });
+      rows.push({ start: mileWord(from), length, lowest: `About ${lowest} a minute` });
     }
     from = null;
     lowest = Infinity;
@@ -1141,7 +1141,7 @@ export function crossingCaption(profile: RouteProfile): string {
 /** The intersections table's rows; with the corker load, each row also says the load at that junction (`load`, the Corker load chart in words). */
 export function crossingRows(profile: RouteProfile, load?: CorkerLoad | null): CrossingRow[] {
   return (profile.crossings ?? []).map((c) => ({
-    mile: `Mile ${miles(c.m)}`,
+    mile: mileWord(c.m),
     street: crossingName(c),
     marker: crossingMarkerWords(c),
     corkers: c.corkers_needed ? `${corkersFor(c)} needed: ${corkerBasisWords(c)}` : "No corkers needed",
@@ -1906,7 +1906,7 @@ export function corkerSentences(profile: RouteProfile, load: CorkerLoad | null):
   } else {
     const from = miles(peak.from_m);
     const to = miles(peak.to_m);
-    const where = from === to ? `with the head around mile ${from}` : `with the head from mile ${from} to ${to}`;
+    const where = from === to ? `with the head around ${milePlace(peak.from_m)}` : `with the head from ${milePlace(peak.from_m)} to ${to}`;
     const more = load.steps.filter((s) => s !== peak && s.to_m > s.from_m && s.corkers === peak.corkers).length;
     const also = more === 0 ? "" : `, and at ${more} more ${more === 1 ? "place" : "places"}`;
     sentences.push(`The most held at once is ${heldWords(peak)}, ${where}${also}.`);

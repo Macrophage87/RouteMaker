@@ -232,6 +232,25 @@ def test_a_frequent_service_waits_half_its_headway(schedule) -> None:
     assert sunday.reach(eastern.index, 12 * 60) == {}
 
 
+def test_before_a_frequent_services_first_departure_the_wait_is_until_it() -> None:
+    """The planner agrees with the station card: a line every 12 min whose first bus is at 6:00
+    is not "every 12 min" at 5:20."""
+    buses = _two_bus_routes(("S2", 30, 6 * 60))
+
+    def hop(minute: int) -> transit.Hop:
+        day = transit._Day(buses, transit.moment_of(at(2026, 11, 4, 5, 0)), bike=False)
+        return day.reach(0, minute)[1]
+
+    early = hop(5 * 60 + 20)
+    assert not early.frequent and (early.depart, early.wait_s) == (6 * 60, 40 * 60)
+    assert early.later[:2] == (6 * 60 + 12, 6 * 60 + 24)
+    leg = transit._transit_leg(buses, early, False, False, date(2026, 11, 4))
+    assert leg.words().startswith("Board bus S2 at 6:00 am scheduled")
+    # Within one interval of the first bus, and all day after it, a rider just turns up.
+    for minute in (5 * 60 + 50, 6 * 60 + 1, 12 * 60):
+        assert hop(minute).frequent and hop(minute).wait_s == 6 * 60, minute
+
+
 def test_frequent_means_every_gap_short_over_three_or_four_departures() -> None:
     # Every 6 min: frequent, the mean gap.
     assert transit.headway([480, 486, 492, 498]) == 6
@@ -1392,6 +1411,19 @@ def test_no_bike_on_metro_on_a_blackout_date_said_plainly_and_metro_on_foot_stil
     )
     assert any(leg.system == "Metro" for o in share.options for leg in o.legs if leg.transit)
     assert not transit.block(share, schedule)["bike_blackout"]
+
+
+def test_a_day_metro_bars_bikes_still_plans_the_other_trains(schedule, monkeypatch) -> None:
+    when = at(2026, 9, 30, 7, 0)
+    monkeypatch.setattr(transit, "bike_blackout", lambda day, *_path: day == when.date())
+    plan = plan_bike(schedule, NOMA, BALTIMORE, when)
+    systems = {leg.system for o in plan.options for leg in o.legs if leg.transit}
+    assert "MARC" in systems and "Metro" not in systems
+    assert plan.notes[0] == "Bikes aren't allowed on Metro today (September 30)."
+    # A trip only Metro makes: the ride, and no word that Metro is not running.
+    metro_only = plan_bike(schedule, CAPITOL_HILL, DOWNTOWN, when)
+    assert not any(leg.system == "Metro" for o in metro_only.options for leg in o.legs)
+    assert not any("No Metro, train or bus" in note for note in metro_only.notes)
 
 
 def test_beyond_the_installed_timetables_only_the_direct_ride_is_offered(schedule) -> None:

@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-23",
+ "updated": "2026-12-23",
  "closures": [
   {
    "id": "wod-falls-church-crosswalks",
@@ -101,9 +101,9 @@
    "advisory": "https://www.nps.gov/choh/planyourvisit/potomac-dam-5.htm",
    "posted": "2026-11-12",
    "road": "C&O Canal towpath at Dam No. 5, miles 106 to 106.8",
-   "reason": "Towpath closed for the Dam No. 5 project; NPS detours riders across the canal to Dam No. 5 Road. No end date given: checked again monthly.",
+   "reason": "Towpath closed for the Dam No. 5 project; NPS detours riders across the canal to Dam No. 5 Road. NPS expects the work to last through winter 2026/2027, weather dependent.",
    "first_day": "2026-11-12",
-   "last_day": "2026-12-12",
+   "last_day": "2027-03-19",
    "end_estimated": true,
    "ways": [
     1447601267,

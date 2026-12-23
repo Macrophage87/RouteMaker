@@ -1452,14 +1452,14 @@ writes nothing.</p>
 ice and cold, flood, air-quality and blowing-dust advisories and Special Weather Statements, while they overlap your
 time there; never marine, beach, frost or freeze alerts.</li>
 <li><strong>Rain:</strong> the first point where at least 0.01 in [0.25 mm] is forecast in the 15 minutes you reach
-it, up to 4 hours ahead; 0.1 in [2.5 mm] or more in 15 minutes is heavy.</li>
+it, up to 4 hours ahead; 0.1 in [2.5 mm] or more in 15 minutes is heavy. Snow is named as snow.</li>
 <li><strong>Storm:</strong> the first point with a thunderstorm forecast as you reach it. <strong>Gale:</strong> the
 first with wind of 31 mph [50 km/h] or gusts of 46 mph [74 km/h].</li>
 </ul>
 <h3>The Ride weather sheet</h3>
 <p>It asks for each route shown, and again every 10 minutes while it shows, for up to 10 points along it rounded the
 same way, and gets their hours from the day before to two days ahead: Open-Meteo's temperature, dew point, wind and
-gusts, rain and its chance, snow depth, weather code and visibility, and, for at most 6 of them, the NWS's forecast
+gusts, rain and its chance, new snow and snow depth, weather code and visibility, and, for at most 6 of them, the NWS's forecast
 Wet Bulb Globe Temperature and chance of thunder (its 2.5 km gridded forecast). Where the NWS does not answer, the
 heat line says it is not available rather than guessing. Open-Meteo's hours also carry each hour's drying (reference
 evapotranspiration, how fast open ground dries): rain in the 24 hours before you leave, less each hour's drying, is
@@ -1535,7 +1535,7 @@ or more cost more, a descent more the steeper it is, up to four times as much at
 <caption>Ice levels</caption>
 <thead><tr><th scope="col">Level</th><th scope="col">When</th><th scope="col">Weight on every ice price</th></tr></thead>
 <tbody>
-<tr><th scope="row">Possible</th><td>near freezing after rain, melt or frost</td><td>× 0.5</td></tr>
+<tr><th scope="row">Possible</th><td>near freezing after rain, snow, melt or frost</td><td>× 0.5</td></tr>
 <tr><th scope="row">Likely</th><td>32 °F [0 °C] or colder after them, or snow on the ground</td><td>× 1</td></tr>
 <tr><th scope="row">Expected</th><td>freezing rain, or an NWS ice or winter storm alert</td><td>× 2</td></tr>
 <tr><th scope="row">Slight</th><td>possible, with the ice card at Reduced</td><td>× 0.25</td></tr>

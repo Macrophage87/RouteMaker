@@ -196,14 +196,15 @@ def pace_of(kmh: float | None) -> float:
     return min(RUN_PACE_MAX_KMH, max(RUN_PACE_MIN_KMH, float(kmh)))
 
 
-def is_dark(at: datetime, when: str | None = None) -> bool:
-    """Whether a run at `at` is after civil dusk or before civil dawn in Washington, or is set
-    for the night (`ridetime.NIGHT`)."""
+def is_dark(at: datetime, when: str | None = None, start: Sequence[float] | None = None) -> bool:
+    """Whether a run at `at` is after civil dusk or before civil dawn at its `start` ([lon, lat];
+    Washington's where none is given), or is set for the night (`ridetime.NIGHT`)."""
     if when == NIGHT:
         return True
     moment = at if at.tzinfo is not None else at.replace(tzinfo=deer_closures.ZONE)
     local = moment.astimezone(deer_closures.ZONE)
-    dawn, dusk = deer_closures.sun_times(local.date(), altitude_deg=CIVIL_TWILIGHT_DEG)
+    place = {} if start is None else {"lon": float(start[0]), "lat": float(start[1])}
+    dawn, dusk = deer_closures.sun_times(local.date(), altitude_deg=CIVIL_TWILIGHT_DEG, **place)
     return not (dawn <= moment <= dusk)
 
 
@@ -231,10 +232,13 @@ def estimated_s(
     return max(straight * ROUTED_PER_STRAIGHT, float(target_m or 0.0)) / speed_ms
 
 
-def is_dark_over(at: datetime, seconds: float, when: str | None = None) -> bool:
+def is_dark_over(
+    at: datetime, seconds: float, when: str | None = None, start: Sequence[float] | None = None
+) -> bool:
     """Whether a run leaving at `at` and taking `seconds` counts as after dark (Stephen,
     2026-11-09): its start or its finish is between civil dusk and civil dawn (`is_dark`)."""
-    return is_dark(at, when) or is_dark(at + timedelta(seconds=max(seconds, 0.0)), when)
+    finish = at + timedelta(seconds=max(seconds, 0.0))
+    return is_dark(at, when, start) or is_dark(finish, when, start)
 
 
 def zones_reach_m(points: Sequence[Sequence[float]], target_m: float | None) -> float:

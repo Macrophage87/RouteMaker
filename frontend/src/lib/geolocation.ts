@@ -478,11 +478,15 @@ export function linkLocationNote(points: readonly LonLat[], from: readonly LonLa
  */
 export const LINK_HOME_NEAR_M = 150;
 
+/** Whether a point counts as the Home (LINK_HOME_NEAR_M). */
+export function atHome(point: LonLat, home: LonLat): boolean {
+  const kx = 111_320 * Math.cos((home[1] * Math.PI) / 180);
+  return Math.hypot((point[0] - home[0]) * kx, (point[1] - home[1]) * 111_320) <= LINK_HOME_NEAR_M;
+}
+
 function linkHomeNote(points: readonly LonLat[], home: LonLat | null): string {
   if (!home) return "";
-  const kx = 111_320 * Math.cos((home[1] * Math.PI) / 180);
-  const isHome = (point: LonLat | undefined) =>
-    point !== undefined && Math.hypot((point[0] - home[0]) * kx, (point[1] - home[1]) * 111_320) <= LINK_HOME_NEAR_M;
+  const isHome = (point: LonLat | undefined) => point !== undefined && atHome(point, home);
   if (points.length > 1 && isHome(points[points.length - 1])) return LINK_HAS_HOME_END;
   if (isHome(points[0])) return LINK_HAS_HOME_START;
   return points.some(isHome) ? LINK_HAS_HOME_POINT : "";
