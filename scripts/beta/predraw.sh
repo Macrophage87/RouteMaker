@@ -2,7 +2,7 @@
 # The beta's stress-tile pre-draw (`manage.py predraw_stress_tiles`, exec'd in the worker), run
 # with the worker's memory cap raised for its length and put back after.
 #
-# Why: the pre-draw is a second Django process in the worker's cgroup (compose.beta.yaml, 512M,
+# Why: the pre-draw is a second Django process in the worker's cgroup (compose.beta.yaml, 768M,
 # no swap), beside the procrastinate worker and whatever periodic job runs meanwhile. The first
 # pre-draw after the four-area map (ship-held v0.44.0, 2026-12-19 20:10 UTC) was OOM-killed there
 # (exit 137); the owner's rerun at 768M peaked at 273 MiB, but drew only the tiles the first left
@@ -11,8 +11,8 @@
 # it, as the owner did by hand. A mitigation, not a cause fixed.
 #
 # Usage: predraw.sh   (the pre-draw's output, then its exit status as this script's)
-# Env:   RM_PREDRAW_WORKER_MEM  the raised cap [768M: our default (unmeasured) for a first
-#                               pre-draw after a map swap; the rerun's 273 MiB peak is a floor]
+# Env:   RM_PREDRAW_WORKER_MEM  the raised cap [1024M: 256M over the worker's own 768M since
+#                               v0.47.1, as 768M was over its 512M; our default, unmeasured]
 #        RM_PREDRAW_COMPOSE     beta-compose.sh [beside this script]
 #        DOCKER                 docker [docker]
 # A cap is never lowered: a worker already at or above the raised one (or with none) is left as
@@ -24,7 +24,7 @@ compose=${RM_PREDRAW_COMPOSE:-$here/beta-compose.sh}
 docker_=${DOCKER:-docker}
 note() { echo "predraw: $*"; }
 
-raised=$(numfmt --from=iec "${RM_PREDRAW_WORKER_MEM:-768M}" 2>/dev/null) || raised=""
+raised=$(numfmt --from=iec "${RM_PREDRAW_WORKER_MEM:-1024M}" 2>/dev/null) || raised=""
 id="" mem="" swap="" changed=0
 put_back() {
 	[ "$changed" = 1 ] || return 0

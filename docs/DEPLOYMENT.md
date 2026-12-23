@@ -1229,7 +1229,8 @@ that fetches the new `sw.js` while the edge still serves the old `index.html`
 finds the two builds' ids differ, refuses to install it, and tries again on
 its next load. Older
 hashed files are left behind: they are what a tab opened before the deploy
-still asks for, and they cost about 2 MB a release. `cp -n` leaves a hashed
+still asks for, and they cost about 2 MB a release, or up to about 65 MB when
+all the map data changed (its whole files and their squares). `cp -n` leaves a hashed
 file that is already there alone rather than rewriting it under a reader
 (its name is its content, so it is the same file). The files are copied one
 by one into `assets/` rather than as `cp -R /dist/assets /out/`: with `-n`,
