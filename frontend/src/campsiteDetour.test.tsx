@@ -1,5 +1,5 @@
-// "Campsite" typed in a ride's Detour and Roam's Nearby (lib/detourSearch.ts), rendered: the nearest campsites, each with
-// what a tired rider chooses by, and no button of their own.
+// Campsites in a ride's Detour and Roam's Nearby (lib/detourSearch.ts), rendered: the button and the typed word list the
+// nearest, each with what a tired rider chooses by.
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
@@ -65,8 +65,20 @@ test("a ride's Detour: 'campsite' lists the nearest with their kind and water, o
   assert.ok(screen.button("Detour here: Swains Lock"));
   // The rows say it all on screen; the status line does not say them again.
   assert.equal(screen.container.querySelector(".ride-detour .nearest-status")?.textContent, "");
-  // The menu's own buttons are as they were.
-  assert.equal(screen.all("button", /^Camp/).length, 0);
+});
+
+test("Campsite is a button in a ride's Detour and Roam's Nearby: one press lists the nearest", async () => {
+  answerNearest();
+  const ride = await render(<RideMode {...shared} route={ROUTE} points={[LINE[0], LINE[49]]} loop={false} onPrefs={() => {}} campsites={async () => CAMPS} />);
+  const roam = await render(<RoamMode {...shared} getMap={() => null} onDetour={async () => null} onLocationOff={() => {}} campsites={async () => CAMPS} />);
+  for (const [screen, menu] of [[ride, /^Detour/], [roam, /^Nearby/]] as const) {
+    await settle();
+    await click(screen.button(menu));
+    await click(screen.button("Campsite"));
+    await settle();
+    assert.match(screen.text(), /Nearest campsites/);
+    assert.equal(screen.container.querySelectorAll(".nearest-list li").length, 2);
+  }
 });
 
 test("starting a ride or Roam fetches the campsites, before any search, so they are kept for no signal", async () => {

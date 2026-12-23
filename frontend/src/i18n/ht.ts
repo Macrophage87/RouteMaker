@@ -734,7 +734,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This link includes your Home as the destination.": "Lyen sa a gen Lakay ou kòm destinasyon.",
   "This link includes your Home as the start.": "Lyen sa a gen Lakay ou kòm depa.",
   "This link includes your Home as a point on the route.": "Lyen sa a gen Lakay ou kòm yon pwen sou wout la.",
-  "Water, restroom, food, repair or search": "Dlo, twalèt, manje, reparasyon oswa rechèch",
+  "Water, restroom, food, repair, campsite or search": "Dlo, twalèt, manje, reparasyon, kote pou kanpe oswa rechèch",
   "Search": "Chèche",
   "Coffee, grocery, address": "Kafe, makèt, adrès",
   "Nearest water": "Dlo ki pi pre",
