@@ -13369,39 +13369,27 @@ def _plan(
     )
     # What the start's pass rule cut and why (`pass_walk_start`); null where it cut nothing.
     answered["start_cut"] = start_cut
-    if start_cut is not None and mtb_level_held and mtb_info is not None:
+    cut_short = start_cut is not None or pass_walk is not None
+    if cut_short and mtb_level_held and mtb_info is not None:
         # Mountain Bike's figures are the route's as ridden (round 10; r9 panel 2026-12-11,
-        # Mountain Bike 1: `mtb.lts4_m` said 339 m of a route cut to 242 m). Read from the
-        # trace the answer just made of the route as cut; kept as they were where it cannot.
+        # Mountain Bike 1: `mtb.lts4_m` said 339 m of a route cut to 242 m), whichever end was
+        # cut. Read from the trace the answer just made of the route as cut; kept as they were
+        # where it cannot. Easy MTB trails' the same way.
         again = mtb.reread(
             trip, variant, trace_costing, when, deadline, traces, dials.mtb_level,
             dials.mtb_preferred,
         )  # fmt: skip
         if again is not None:
             mtb_info.update({**again, "limited": mtb_info.get("limited")})
+    if cut_short and easy_held and easy_info is not None:
+        again = easy_mtb.reread(trip, variant, trace_costing, deadline, traces, easy_asked)
+        if again is not None:
+            easy_info.update({**again, "rounds": easy_info.get("rounds", 0)})
     # The pass that rule weighed, taken or not, and why not (`refused`); null where the route
     # never comes back past its start.
     answered["start_pass"] = start_pass or None
     # The same for the end's pass (`pass_walk_end`).
     answered["end_pass"] = end_pass or None
-    # The trip with its walk-ins: `distance_m` and `duration_s` are the ride's own (the app's
-    # moving time and pace), so a ride cut short for a walk read quicker than the trip is
-    # (round 10: 11.7 min beside a 3.8 min walk). Null where nothing is walked.
-    walks = [walk for walk in (answered["walk_in"] or {}).values() if walk]
-    answered["door_to_door"] = (
-        {
-            "distance_m": round(
-                answered["distance_m"] + sum(float(w["distance_m"]) for w in walks), 1
-            ),
-            "duration_s": round(
-                answered["duration_s"] + sum(float(w["duration_s"]) for w in walks), 1
-            ),
-            "walk_m": round(sum(float(w["distance_m"]) for w in walks), 1),
-            "walk_s": round(sum(float(w["duration_s"]) for w in walks), 1),
-        }
-        if walks
-        else None
-    )
     timing.step("walk_in")
     _wait_for_delays(delays)
     body = work_zones.with_work_zones(answered, zones_plan)
@@ -13527,6 +13515,21 @@ def _plan(
         )  # fmt: skip
 
     _with_mtb(body, mtb_info, easy_info, trip)
+    # The trip with its walk-ins: `distance_m` and `duration_s` are the ride's own (the app's
+    # moving time and pace), so a ride cut short for a walk read quicker than the trip is
+    # (round 10: 11.7 min beside a 3.8 min walk). Null where nothing is walked. Read
+    # once the ride has its own time, the slower sidewalks and singletrack in it.
+    walks = [walk for walk in (body["walk_in"] or {}).values() if walk]
+    body["door_to_door"] = (
+        {
+            "distance_m": round(body["distance_m"] + sum(float(w["distance_m"]) for w in walks), 1),
+            "duration_s": round(body["duration_s"] + sum(float(w["duration_s"]) for w in walks), 1),
+            "walk_m": round(sum(float(w["distance_m"]) for w in walks), 1),
+            "walk_s": round(sum(float(w["duration_s"]) for w in walks), 1),
+        }
+        if walks
+        else None
+    )
     body["avoid_search"] = avoid_info
     body["avoid_alternate"] = None
     if avoid_list:
