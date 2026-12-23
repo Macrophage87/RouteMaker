@@ -43,6 +43,14 @@ def test_a_closure_along_the_line_is_named_with_its_stretch(zones) -> None:
     assert found["unchecked"] is None
 
 
+def test_a_long_closure_ridden_in_part_is_named(zones) -> None:
+    """A destination partway along a long closed trail: 1 mi of its 4 is ridden."""
+    trail = ((-77.0350, 38.9000), (-76.9600, 38.9000))
+    zones(zone("md-1", wz.CLOSED, trail))
+    (c,) = workzones.closures_on(LINE, NOW)["closures"]
+    assert 400 < c["from_m"] < 500 and 1650 < c["to_m"] < 1750
+
+
 def test_a_penalty_a_crossing_and_an_ended_closure_are_not_closures(zones) -> None:
     zones(
         zone("md-p", wz.PENALTY, ALONG),

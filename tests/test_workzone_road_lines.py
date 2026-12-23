@@ -153,9 +153,9 @@ class TestRules:
 
 class TestRouting:
     def test_a_route_along_the_road_meets_the_placed_zone_not_the_straight_line(self) -> None:
-        # The straight line is up to 400 m off the road, so a ride along the road missed its
-        # heads-up and penalty; on the road, the route runs along it.
-        assert wz.along(ROAD, [zone()]) == []
+        # The straight line is up to 400 m off the road, so a ride along the road met it only
+        # where the two happen to meet; on the road, the route runs along all of it.
+        assert sum(p.to_m - p.from_m for p in wz.along(ROAD, [zone()])) < 400
         placed = zone(line=ROAD)
         assert [p.zone.zone_id for p in wz.along(ROAD, [placed])] == ["md-georgia"]
 
