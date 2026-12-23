@@ -43,7 +43,7 @@ class Feeds:
 
     def __call__(self, url: str, timeout: float) -> bytes:
         self.urls.append(url)
-        source = "va" if "iteriscloud" in url else "md"
+        source = "va" if "iteriscloud" in url else "de" if "e-dot.com" in url else "md"
         answer = self.answers[source]
         if isinstance(answer, list):
             answer = answer.pop(0)
@@ -65,6 +65,21 @@ class TestRefresh:
         assert line == "work zones: md 5 zones"
         stored = BikeshareFeedCache.objects.get(key=workzones.KEY).payload["feeds"]
         assert set(stored) == {"md"} and len(stored["md"]["zones"]) == 5
+
+    def test_delaware_is_read_only_once_its_area_is_served(self, settings) -> None:
+        from config import settings as config_settings
+
+        assert "de" not in workzones.configured() and "de" not in workzones.public()
+        assert "de" not in workzones.snapshot(NOW).status
+        settings.COVERAGE_JOINED = {
+            **(settings.COVERAGE_JOINED or {}),
+            "maryland-delaware": config_settings._joined_area("maryland-delaware"),
+        }
+        assert workzones.configured()["de"] == workzones.FEEDS["de"]
+        feeds = Feeds(md=SAMPLE, de=SAMPLE)
+        line = workzones.refresh(feeds, no_sleep, lambda: NOW)
+        assert feeds.urls == [workzones.FEEDS["md"], workzones.FEEDS["de"]]
+        assert line == "work zones: md 5 zones, de 5 zones"
 
     def test_virginia_with_the_key_and_the_key_is_never_logged(self, monkeypatch, caplog) -> None:
         monkeypatch.setenv(workzones.TOKEN_ENV, KEY)

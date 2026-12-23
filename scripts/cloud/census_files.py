@@ -20,10 +20,9 @@ from pipeline.chunks import STATE_FIPS  # noqa: E402 - needs the path above
 from pipeline.source import AREA_STATES  # noqa: E402
 from routemaker import setting  # noqa: E402
 
-BLOCKS = (
-    "https://www2.census.gov/geo/tiger/TIGER{year}/TABBLOCK20/tl_{year}_{fips:02d}_tabblock20.zip"
-)
-WAC = "https://lehd.ces.census.gov/data/lodes/{version}/{st}/wac/{st}_wac_S000_JT00_{year}.csv.gz"
+# The file names are `routemaker.setting`'s, which the rebuild looks for in REBUILD_CENSUS_DIR.
+BLOCKS = "https://www2.census.gov/geo/tiger/TIGER{year}/TABBLOCK20/{name}"
+WAC = "https://lehd.ces.census.gov/data/lodes/{version}/{st}/wac/{name}"
 
 
 def states(areas: str) -> list[str]:
@@ -38,9 +37,10 @@ def files(areas: str) -> list[tuple[str, str]]:
     version = setting.LODES_VERSION.replace(" ", "")
     out = []
     for state in states(areas):
-        out.append(("blocks", BLOCKS.format(year=setting.BLOCKS_YEAR, fips=STATE_FIPS[state])))
-        st = state.lower()
-        out.append(("wac", WAC.format(version=version, st=st, year=setting.LODES_YEAR)))
+        name = setting.blocks_file_name(STATE_FIPS[state])
+        out.append(("blocks", BLOCKS.format(year=setting.BLOCKS_YEAR, name=name)))
+        name = setting.wac_file_name(state)
+        out.append(("wac", WAC.format(version=version, st=state.lower(), name=name)))
     return out
 
 

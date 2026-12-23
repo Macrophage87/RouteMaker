@@ -91,7 +91,11 @@ def router(monkeypatch):
             raise segment_info.RouterSilent("down")
         return Fake.answers.get(costing, [])
 
+    def many(spots, costing, timeout_s=None):
+        return [fake(lat, lon, costing) for lon, lat in spots]
+
     monkeypatch.setattr(segment_info, "locate_edges", fake)
+    monkeypatch.setattr(segment_info, "locate_edges_many", many)
     segment_info.forget_columns()
     yield Fake
     segment_info.forget_columns()

@@ -44,6 +44,14 @@ MOST_ROADS = 8
 ARM_M = 20.0
 ARM_MIN_M = 4.0
 SAME_ARM_DEG = 25.0
+# Which arms a bike may not ride in by or out along (a one-way, a bike ban one way), read from
+# the router's bicycle edges at the junction's nodes: only where it has at most this many nodes,
+# so a divided road's other carriageway is never missed (our default), and an edge is an arm's
+# when its heading is within ARM_MATCH_DEG of it (our default, unmeasured).
+DIRECTION_NODES = 4
+ARM_MATCH_DEG = 45.0
+# `located`'s mark that the router did not answer: no more is asked of it for the card.
+SILENT = "silent"
 
 # The control the map tags (the run's `control_tagged`), strongest first.
 CONTROL_ORDER = ("signal", "stop", "yield", "crosswalk only", "none", "")
@@ -237,10 +245,28 @@ def _add_arm(arms: list[float], bearing: float | None) -> None:
 
 def _edges_at(node: tuple[float, float], located: dict) -> list[dict]:
     """The router's edges at a node, asked once for the card (`located` keeps them); raises
-    `RouterSilent` as `locate_edges` does."""
+    `RouterSilent` as `locate_edges` does, and again without asking once it has (`SILENT`)."""
+    if located.get(SILENT):
+        raise info.RouterSilent("the router did not answer this card")
     if node not in located:
-        located[node] = info.locate_edges(node[1], node[0], "bicycle")
+        try:
+            located[node] = info.locate_edges(node[1], node[0], "bicycle")
+        except info.RouterSilent:
+            located[SILENT] = True
+            raise
     return located[node]
+
+
+def _locate(nodes: list[tuple[float, float]], located: dict) -> None:
+    """Ask the router for every node `located` lacks in one request; a silent router is
+    remembered (`SILENT`), so nothing asks it again."""
+    missing = [n for n in nodes if n not in located]
+    if not missing or located.get(SILENT):
+        return
+    try:
+        located.update(zip(missing, info.locate_edges_many(missing, "bicycle"), strict=True))
+    except info.RouterSilent:
+        located[SILENT] = True
 
 
 def stop_nodes(nodes: list[tuple[float, float]], controls: list[str]) -> list[tuple[float, float]]:
@@ -279,6 +305,60 @@ def _stored_all_way(junction: str) -> bool:
     except DatabaseError:
         logger.warning("the stored all-way stops could not be read", exc_info=True)
         return False
+
+
+def _blocked(
+    nodes: list[tuple[float, float]], roads: list[tuple[dict, set[int]]], located: dict
+) -> None:
+    """Set each road's `no_entry` and `no_exit`: its arms a bike may not ride in by toward the
+    junction, and out along away from it, as the router's bicycle edges at the nodes say. An
+    arm is judged only where the router lists an edge there; it is closed one way only where no
+    road with an arm at that bearing (within SAME_ARM_DEG) is open that way, so a divided road's
+    two one-way carriageways, two roads here, do not close each other's arms. With no word (a
+    silent router, too many nodes) nothing is said, and the card claims nothing is impossible."""
+    if len(nodes) > DIRECTION_NODES:
+        return
+    from .junctions import AT_END, AT_START
+
+    edges: list[dict] = []
+    for node in nodes:
+        try:
+            found = _edges_at(node, located)
+        except info.RouterSilent:
+            return
+        for e in found:
+            lon, lat = e.get("correlated_lon"), e.get("correlated_lat")
+            if lon is None or lat is None or e.get("heading") is None:
+                continue
+            if abs(lon - node[0]) <= APPROACH_DEG and abs(lat - node[1]) <= APPROACH_DEG:
+                edges.append(e)
+    # (arm, "in" or "out", whether a bike may ride it that way), from every road.
+    marks: list[tuple[float, str, bool]] = []
+    for road, ways in roads:
+        for e in edges:
+            if (e.get("edge_info") or {}).get("way_id") not in ways:
+                continue
+            along = float(e.get("percent_along") or 0.0)
+            if along >= AT_END:
+                way, arm = "in", float(e["heading"]) + 180
+            elif along <= AT_START:
+                way, arm = "out", float(e["heading"])
+            else:
+                continue
+            near = [a for a in road["arms"] if _apart(a, arm) <= ARM_MATCH_DEG]
+            if not near:
+                continue
+            access = (e.get("edge") or {}).get("access")
+            ok = access.get("bicycle", True) is not False if isinstance(access, dict) else True
+            marks.append((min(near, key=lambda a: _apart(a, arm)), way, ok))
+
+    def closed(arm: float, way: str) -> bool:
+        here = [m for m in marks if _apart(m[0], arm) <= SAME_ARM_DEG]
+        return bool(here) and not any(m[1] == way and m[2] for m in here)
+
+    for road, _ in roads:
+        road["no_entry"] = [a for a in road["arms"] if closed(a, "in")]
+        road["no_exit"] = [a for a in road["arms"] if closed(a, "out")]
 
 
 def _names(
@@ -348,6 +428,9 @@ def junction_facts(lon: float, lat: float) -> dict:
         }
     nodes, controls, loaded_at, junction = found
     located: dict = {}
+    # The router asked once for all the nodes where `_blocked` reads them all.
+    if len(nodes) <= DIRECTION_NODES:
+        _locate(nodes, located)
     all_way = _all_way_at(nodes, controls, located, junction)
     control = _control_fact(controls, all_way)
     try:
@@ -367,6 +450,7 @@ def junction_facts(lon: float, lat: float) -> dict:
         _add_arm(arms, row.get("ahead_deg"))
     roads: list[dict] = []
     seen: dict[tuple, dict] = {}
+    ways_of: dict[int, set[int]] = {}
     for way, row in by_way.items():
         road = _road(row, _road_name(row, named))
         # A street split at the junction is two ways with the same facts: one line, both arms.
@@ -374,10 +458,14 @@ def junction_facts(lon: float, lat: float) -> dict:
         if key in seen:
             for arm in arms_of[way]:
                 _add_arm(seen[key]["arms"], arm)
+            ways_of[id(seen[key])].add(way)
             continue
         road["arms"] = list(arms_of[way])
         seen[key] = road
+        ways_of[id(road)] = {way}
         roads.append(road)
+    if roads:
+        _blocked(nodes, [(r, ways_of[id(r)]) for r in roads], located)
     # The busiest road first, as the raters rate across it.
     roads.sort(key=lambda r: (r["path"], -r["step"]))
     roads = roads[:MOST_ROADS]

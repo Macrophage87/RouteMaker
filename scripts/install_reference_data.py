@@ -57,11 +57,18 @@ volume-conflation stage (OWNER-DECISIONS 151, 159; PLAN.md item 183):
     --penndot penndot-roadwaysegments.geojson --penndot penndot-roadwayadmin.geojson \\
         --penndot penndot-roadwayshoulder.geojson --penndot penndot-pennsylvanialocalroads.geojson
                                                       PennDOT RMS and local roads; repeat
+    --deldot deldot-speed.geojson --deldot deldot-lanes.geojson    DelDOT FirstMap; repeat
+    --wvdoh wvdoh-speed-1.geojson --wvdoh wvdoh-lanes-1.geojson --wvdoh wvdoh-surface-1.geojson
+                                                      WVDOH Publication_LRS, per box; repeat
 
 FDOT's daily counts install as a --volume: `--volume fdot-aadt.geojson --volume-source fdot
 --aadt-property AADT` (the `Annual_Average_Daily_Traffic_TDA` layer), and PennDOT's as
 `--volume penndot-roadwaytraffic.geojson --volume-source penndot --aadt-property CUR_AADT`
 (each row's year is its own `BASE_ADT_YR`; one carriageway's count is taken twice).
+DelDOT's install as `--volume deldot-aadt.geojson --volume-source deldot --aadt-property
+CURRENT_AADT` (both directions already; each row's year is its `YEAR_LAST_COUNTED`), and
+WVDOH's as `--volume wvdoh-aadt-1.geojson --volume-source wvdoh --aadt-property AADT` (each
+row's year its `AADT_YEAR`; a carriageway's count added to the other's, as PennDOT's).
 
 Each is the layer exactly as `scripts/fetch_agency_layer.py` stored it; the
 posted speed, lanes by direction, one-way, bike facility, parking and count are
@@ -181,6 +188,8 @@ SOURCE_TIERS = {
     "vdot": "state",
     "fdot": "state",
     "penndot": "state",
+    "deldot": "state",
+    "wvdoh": "state",
     "mdot-sha": "state",
     # Derived from OSM's own tagging rather than surveyed by anyone.
     "osm": "osm",
@@ -277,6 +286,57 @@ def joined_boxes(names) -> list[tuple[float, float, float, float]]:
     return found
 
 
+# Agencies adapted for a joined area added after the ones already served publish more than
+# that area: DelDOT and WVDOH their whole states, and a WVDOH box takes in
+# western-md-pittsburgh's Morgantown and Davis. Their rows are clipped to their own area's
+# outline (src/config/areas, drawn less every older area's ground), so installing them never
+# writes facts onto roads already rated without them.
+AGENCY_AREAS = {"deldot": "maryland-delaware", "wvdoh": "west-virginia"}
+_grounds: dict[str, object] = {}
+
+
+def own_ground(agency: str):
+    """The outline an agency's rows are kept inside (`AGENCY_AREAS`), or None for an agency
+    installed wherever its files reach."""
+    area = AGENCY_AREAS.get(agency)
+    if area is None:
+        return None
+    if area not in _grounds:
+        from shapely.geometry import shape
+        from shapely.prepared import prep
+
+        areas = REPO / "src" / "config" / "areas"
+        found = json.loads(
+            (areas / json.loads((areas / f"{area}.json").read_text())["outline"]).read_text()
+        )
+        ground = shape(found.get("geometry", found) if found.get("type") == "Feature" else found)
+        _grounds[area] = (ground, prep(ground))
+    return _grounds[area]
+
+
+def clip_to_own_ground(agency: str, coordinates) -> list[list[list[float]]]:
+    """A line's pieces on its agency's own ground (`own_ground`): the line whole where it
+    lies inside, none where it lies outside."""
+    found = own_ground(agency)
+    if found is None:
+        return [coordinates]
+    from shapely.geometry import LineString
+
+    ground, prepared = found
+    line = LineString([(x, y) for x, y, *_ in coordinates])
+    if prepared.covers(line):
+        return [coordinates]
+    if not prepared.intersects(line):
+        return []
+    clipped = line.intersection(ground)
+    pieces = getattr(clipped, "geoms", [clipped])
+    return [
+        [[x, y] for x, y, *_ in piece.coords]
+        for piece in pieces
+        if piece.geom_type == "LineString" and not piece.is_empty
+    ]
+
+
 def coverage_boxes() -> list[tuple[float, float, float, float]]:
     names = [n.strip() for n in os.environ.get("RM_COVERAGE_AREAS", "").split(",")]
     boxes = [COVERAGE_BBOX, *joined_boxes(names)]
@@ -357,23 +417,42 @@ PENNDOT_PAIR_M = 60.0
 PENNDOT_PAIR_SHARE = 0.5
 
 
-def penndot_opposite_counts(features: Sequence) -> dict[int, float]:
-    """For each PennDOT carriageway record (`agency_roads.penndot_carriageway`), by its
+def _penndot_carriageway(properties) -> tuple[str, str, float] | None:
+    from routemaker import agency_roads
+
+    direction = agency_roads.penndot_carriageway(properties)
+    if not direction or not agency_roads.penndot_count(properties):
+        return None
+    return (properties.get("ST_RT_NO") or "").strip(), direction, float(properties["CUR_AADT"])
+
+
+def _wvdoh_carriageway(properties) -> tuple[str, str, float] | None:
+    from routemaker import agency_roads
+
+    route = agency_roads.wvdoh_carriageway(properties)
+    if route is None or not agency_roads.wvdoh_count(properties):
+        return None
+    return route[0], route[1], float(properties["AADT"])
+
+
+def penndot_opposite_counts(
+    features: Sequence, carriageway=_penndot_carriageway
+) -> dict[int, float]:
+    """For each carriageway record (PennDOT's `agency_roads.penndot_carriageway` by
+    default; `carriageway` gives a record's route, direction and count, or None), by its
     position in `features` ((geometry, properties) pairs), the other carriageway's count:
     the records of the same route in the opposite direction within PENNDOT_PAIR_M,
     weighted by how much of this one each runs beside; none where they run beside less
     than PENNDOT_PAIR_SHARE of it (`penndot_count` then takes its own twice)."""
     from shapely import affinity
 
-    from routemaker import agency_roads
-
     opposite = {"N": "S", "S": "N", "E": "W", "W": "E"}
     lines: dict[int, tuple[str, str, object, float]] = {}
     for number, (geometry, properties) in enumerate(features):
-        direction = agency_roads.penndot_carriageway(properties)
-        if direction and agency_roads.penndot_count(properties) and not geometry.is_empty:
-            route = (properties.get("ST_RT_NO") or "").strip()
-            lines[number] = (route, direction, geometry, float(properties["CUR_AADT"]))
+        record = carriageway(properties)
+        if record and not geometry.is_empty:
+            route, direction, count = record
+            lines[number] = (route, direction, geometry, count)
     if not lines:
         return {}
     # Metres, near enough over one region: degrees of longitude shrink with latitude.
@@ -399,7 +478,13 @@ def penndot_opposite_counts(features: Sequence) -> dict[int, float]:
     return found
 
 
-def volume_rows(volume: Path, source: str, year: int | None, aadt_property: str) -> list[dict]:
+def volume_rows(
+    volume: Path,
+    source: str,
+    year: int | None,
+    aadt_property: str,
+    seen: set | None = None,
+) -> list[dict]:
     """Agency count lines in the shape `conflation.AgencyFeature` is built from.
 
     Bidirectional AADT is the one definition; an agency publishing directional
@@ -433,6 +518,7 @@ def volume_rows(volume: Path, source: str, year: int | None, aadt_property: str)
         year = mdot_aadt.current_year({key for _, properties in features for key in properties})
     skipped = 0
     rows = []
+    this_file: set = set()
     # A Maryland section's line stops at the busy junctions either side of its station
     # (`mdot_aadt.cut_at_junctions`): past one, the station did not count that traffic.
     cut: dict[int, list[tuple[float, float]]] = {}
@@ -452,18 +538,22 @@ def volume_rows(volume: Path, source: str, year: int | None, aadt_property: str)
             if line != [(x, y) for x, y, *_ in g.coords]
         )
         print(f"  {volume}: {shortened} Maryland sections cut at a busy junction")
-    penndot = agency == "penndot"
-    opposite = penndot_opposite_counts(features) if penndot else {}
+    # Agencies whose rows carry their own count and year (`agency_roads`): PennDOT's and
+    # WVDOH's a carriageway's one direction, added to the other carriageway's (found by
+    # `penndot_opposite_counts`); DelDOT's both ways already, grown from the year last counted.
+    counted = {
+        "penndot": (agency_roads.penndot_count, _penndot_carriageway),
+        "wvdoh": (agency_roads.wvdoh_count, _wvdoh_carriageway),
+        "deldot": (lambda properties, _other: agency_roads.deldot_count(properties), None),
+    }.get(agency)
+    opposite = penndot_opposite_counts(features, counted[1]) if counted and counted[1] else {}
     for number, (geometry, properties) in enumerate(features):
         value = properties.get(aadt_property)
         if value in (None, ""):
             continue
         row_year = year
-        # PennDOT's `roadwaytraffic` (`agency_roads.penndot_count`): a carriageway's count
-        # is one direction's, added to the other carriageway's, and each row names the
-        # year of its own count.
-        if penndot:
-            count = agency_roads.penndot_count(properties, opposite.get(number))
+        if counted:
+            count = counted[0](properties, opposite.get(number))
             if count is None:
                 skipped += 1
                 continue
@@ -482,14 +572,30 @@ def volume_rows(volume: Path, source: str, year: int | None, aadt_property: str)
         if maryland and not mdot_aadt.usable(properties):
             skipped += 1
             continue
+        # MDOT SHA is fetched once per box (the home box's file and the Eastern Shore's), and
+        # a section touching two boxes is in both files: installed once, by its object id.
+        # Only against earlier files: one file's rows are what they were before.
+        if maryland and seen is not None and properties.get("OBJECTID") is not None:
+            if properties["OBJECTID"] in seen:
+                continue
+            this_file.add(properties["OBJECTID"])
         lines = (
             [geometry]
             if geometry.geom_type == "LineString"
             else list(getattr(geometry, "geoms", []))
         )
-        for part, line in enumerate(lines):
-            if line.geom_type != "LineString":
-                continue
+        pieces = [
+            piece
+            for line in lines
+            if line.geom_type == "LineString"
+            for piece in clip_to_own_ground(
+                agency,
+                [[x, y] for x, y in cut[number]]
+                if number in cut
+                else [[x, y] for x, y, *_ in line.coords],
+            )
+        ]
+        for part, coordinates in enumerate(pieces):
             rows.append(
                 {
                     # Agency, then the file it came from, then the agency's own
@@ -499,11 +605,7 @@ def volume_rows(volume: Path, source: str, year: int | None, aadt_property: str)
                     # keys exclusivity on this id, so two counties' counts
                     # sharing an id would have one claiming the other's span.
                     "id": f"{agency}-{volume.stem}-{properties.get('OBJECTID', number)}-{part}",
-                    "coordinates": (
-                        [[x, y] for x, y in cut[number]]
-                        if number in cut
-                        else [[x, y] for x, y, *_ in line.coords]
-                    ),
+                    "coordinates": coordinates,
                     "aadt": int(float(value)),
                     "source": tier,
                     "agency": agency,
@@ -524,6 +626,8 @@ def volume_rows(volume: Path, source: str, year: int | None, aadt_property: str)
             )
     if skipped:
         print(f"  {volume}: {skipped} rows not installed (no count above zero, or LOC_ERROR set)")
+    if seen is not None:
+        seen |= this_file
     return rows
 
 
@@ -535,6 +639,8 @@ def roadway_rows(
     vdot_speed: Sequence[Path] = (),
     vdot_lanes: Sequence[Path] = (),
     penndot: Sequence[Path] = (),
+    deldot: Sequence[Path] = (),
+    wvdoh: Sequence[Path] = (),
 ) -> list[dict]:
     """Agency street blocks in the shape `ReferenceData.load_road_blocks` reads.
 
@@ -572,6 +678,22 @@ def roadway_rows(
 
         return parse
 
+    def deldot_parser():
+        # As VDOT's: a first pass finds where each direction of a divided road has lanes.
+        carriageways = agency_roads.DeldotCarriageways(
+            feature
+            for path in deldot
+            for feature in agency_roads.iter_features(path)
+            if agency_roads.deldot_layer(feature.get("properties") or {}) == "lanes"
+        )
+
+        def parse(feature):
+            properties = feature.get("properties") or {}
+            other = carriageways.other_recorded(properties, feature.get("geometry"))
+            return agency_roads.parse_deldot(properties, other_recorded=other)
+
+        return parse
+
     layers = (
         (roadway_block, "dc", by_properties(agency_roads.parse_dc_roadway_block)),
         (baltimore, "baltimore", by_properties(agency_roads.parse_baltimore_centerline)),
@@ -590,10 +712,17 @@ def roadway_rows(
             (path, f"penndot-{index}", by_properties(agency_roads.parse_penndot))
             for index, path in enumerate(penndot, 1)
         ),
+        # DelDOT's and WVDOH's layers, each file read by its own fields.
+        *((path, f"deldot-{index}", "deldot") for index, path in enumerate(deldot, 1)),
+        *(
+            (path, f"wvdoh-{index}", by_properties(agency_roads.parse_wvdoh))
+            for index, path in enumerate(wvdoh, 1)
+        ),
     )
     # A record touching two boxes is in both boxes' files: installed once.
     seen: set[tuple[str, object]] = set()
     lanes_parser = None
+    deldot_parse = None
     for path, prefix, parse in layers:
         if path is None:
             continue
@@ -603,6 +732,9 @@ def roadway_rows(
         if parse is None:
             lanes_parser = lanes_parser or vdot_lanes_parser()
             parse = lanes_parser
+        elif parse == "deldot":
+            deldot_parse = deldot_parse or deldot_parser()
+            parse = deldot_parse
         kept = 0
         for number, feature in enumerate(agency_roads.iter_features(path)):
             properties = feature.get("properties") or {}
@@ -620,6 +752,10 @@ def roadway_rows(
                 layer = prefix.rsplit("-", 1)[0]
             elif prefix.startswith("penndot-"):
                 layer = f"penndot-{agency_roads.penndot_layer(properties)}"
+            elif prefix.startswith("deldot-"):
+                layer = f"deldot-{agency_roads.deldot_layer(properties)}"
+            elif prefix.startswith("wvdoh-"):
+                layer = f"wvdoh-{agency_roads.wvdoh_layer(properties)}"
             if layer is not None:
                 if (layer, object_id) in seen:
                     continue
@@ -631,7 +767,13 @@ def roadway_rows(
             contest = None
             if prefix.startswith("penndot-"):
                 contest = "-".join([layer, *sorted(facts.shoulder_ft)])
-            for part, line in enumerate(lines(feature.get("geometry"))):
+            agency = prefix.split("-", 1)[0]
+            pieces = [
+                piece
+                for line in lines(feature.get("geometry"))
+                for piece in clip_to_own_ground(agency, line)
+            ]
+            for part, line in enumerate(pieces):
                 if len(line) < 2:
                     continue
                 rows.append(
@@ -756,6 +898,26 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--deldot",
+        type=Path,
+        action="append",
+        default=[],
+        help=(
+            "DelDOT's FirstMap SPEED LIMIT or ROADWAY LANE SHOULDER MEDIAN layer, "
+            "GeoJSON as fetched; repeats"
+        ),
+    )
+    parser.add_argument(
+        "--wvdoh",
+        type=Path,
+        action="append",
+        default=[],
+        help=(
+            "WVDOH's Publication_LRS speed limit, through lanes or surface type layer, "
+            "GeoJSON as fetched; repeats (one per box)"
+        ),
+    )
+    parser.add_argument(
         "--alexandria-streets",
         type=Path,
         help="City of Alexandria Transport Streets (CC0), GeoJSON as fetched",
@@ -843,6 +1005,8 @@ def main(argv: list[str] | None = None) -> int:
         *args.vdot_speed,
         *args.vdot_lanes,
         *args.penndot,
+        *args.deldot,
+        *args.wvdoh,
         args.dc_pci,
         args.ddot_bus_lanes,
         args.rustic_roads,
@@ -911,10 +1075,11 @@ def main(argv: list[str] | None = None) -> int:
         years = _per_volume(parser, "--volume-year", args.volume_year, args.volume, None)
         properties = _per_volume(parser, "--aadt-property", args.aadt_property, args.volume, "AADT")
         rows: list[dict] = []
+        maryland_seen: set = set()
         for path, source, year, aadt_property in zip(
             args.volume, sources, years, properties, strict=True
         ):
-            produced = volume_rows(path, source, year, aadt_property)
+            produced = volume_rows(path, source, year, aadt_property, maryland_seen)
             print(f"  {path}: {len(produced)} count lines from {source} ({source_tier(source)})")
             rows.extend(produced)
         if len({row["id"] for row in rows}) != len(rows):
@@ -936,6 +1101,8 @@ def main(argv: list[str] | None = None) -> int:
         *args.vdot_speed,
         *args.vdot_lanes,
         *args.penndot,
+        *args.deldot,
+        *args.wvdoh,
     )
     if any(street_layers):
         try:
@@ -947,6 +1114,8 @@ def main(argv: list[str] | None = None) -> int:
                 args.vdot_speed,
                 args.vdot_lanes,
                 args.penndot,
+                args.deldot,
+                args.wvdoh,
             )
         except InternalOnlySource as refused:
             parser.error(str(refused))
