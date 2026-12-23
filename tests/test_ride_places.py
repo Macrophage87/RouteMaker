@@ -4,8 +4,10 @@ sense like bikeshare where there isn't one")."""
 
 from __future__ import annotations
 
+import base64
+import gzip
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -21,7 +23,13 @@ FORT_MYERS = (-81.8723, 26.6406)
 WINCHESTER = (-78.1633, 39.1857)
 LURAY = (-78.4594, 38.6651)
 
-RAIL, BUS, ENDED = 0, 1, 2
+RAIL, BUS, ENDED, NEXT = 0, 1, 2, 3
+
+
+@pytest.fixture(autouse=True)
+def nothing_stored(monkeypatch):
+    monkeypatch.setattr(transit, "_stored_built", lambda: None)
+    monkeypatch.setattr(transit, "_stored_seen", None)
 
 
 def schedule(path, stops, start="2026-12-01", days=60):
@@ -31,9 +39,20 @@ def schedule(path, stops, start="2026-12-01", days=60):
             {
                 "version": 1,
                 "systems": [
-                    {"name": "Light rail", "mode": "rail"},
-                    {"name": "Buses", "mode": transit.BUS},
-                    {"name": "Old buses", "mode": transit.BUS, "last_day": "2026-12-20"},
+                    {"id": "light", "name": "Light rail", "mode": "rail"},
+                    {"id": "buses", "name": "Buses", "mode": transit.BUS},
+                    {
+                        "id": "old",
+                        "name": "Old buses",
+                        "mode": transit.BUS,
+                        "last_day": "2026-12-20",
+                    },
+                    {
+                        "id": "buses",
+                        "name": "Buses",
+                        "mode": transit.BUS,
+                        "first_day": "2026-12-28",
+                    },
                 ],
                 "start": start,
                 "days": days,
@@ -61,8 +80,8 @@ def at(described: dict, point) -> dict:
         "bikeshare": any(
             w <= point[0] <= e and s <= point[1] <= n for w, s, e, n in described["bikeshare"]
         ),
-        "rail": there(places["rail"]),
-        "bus": there(places["bus"]),
+        "bike": there(places["rail"]) or there(places["bus"]),
+        "walk": there(places["walk"]),
     }
 
 
@@ -77,22 +96,22 @@ def described(tmp_path):
 
 class TestPlaces:
     def test_dc_has_everything(self, described) -> None:
-        assert at(described, DC) == {"bikeshare": True, "rail": True, "bus": True}
+        assert at(described, DC) == {"bikeshare": True, "bike": True, "walk": True}
 
     def test_pittsburgh_has_transit_and_no_bikeshare_routing(self, described) -> None:
         """POGOH's docks are on the map, but no Bikeshare route is planned there."""
-        assert at(described, PITTSBURGH) == {"bikeshare": False, "rail": True, "bus": True}
+        assert at(described, PITTSBURGH) == {"bikeshare": False, "bike": True, "walk": True}
 
     def test_a_town_with_only_a_bus(self, described) -> None:
-        assert at(described, WINCHESTER) == {"bikeshare": False, "rail": False, "bus": True}
+        assert at(described, WINCHESTER) == {"bikeshare": False, "bike": True, "walk": True}
 
     def test_fort_myers_has_neither_until_its_buses_are_loaded(self, tmp_path, described) -> None:
-        assert at(described, FORT_MYERS) == {"bikeshare": False, "rail": False, "bus": False}
+        assert at(described, FORT_MYERS) == {"bikeshare": False, "bike": False, "walk": False}
         loaded = schedule(tmp_path / "with-leetran.json", [(FORT_MYERS, BUS)])
         assert at(ride_places.described(loaded, DAY), FORT_MYERS) == {
             "bikeshare": False,
-            "rail": False,
-            "bus": True,
+            "bike": True,
+            "walk": True,
         }
 
     def test_a_town_with_none(self, described) -> None:
@@ -106,8 +125,8 @@ class TestTransitSquares:
     def test_no_file_leaves_metro_alone(self, tmp_path) -> None:
         """As `transit.load`: Metro's typical timetable is always there."""
         out = ride_places.described(tmp_path / "none.json", DAY)
-        assert at(out, DC) == {"bikeshare": True, "rail": True, "bus": False}
-        assert out["transit"]["bus"] == {}
+        assert at(out, DC) == {"bikeshare": True, "bike": True, "walk": True}
+        assert not at(out, WINCHESTER)["bike"]
 
     @pytest.mark.parametrize("text", ["", "not json", "{}", '{"systems": []', "[]"])
     def test_an_unreadable_file_leaves_transit_unsaid(self, tmp_path, text) -> None:
@@ -118,26 +137,54 @@ class TestTransitSquares:
 
     def test_a_timetable_that_does_not_reach_the_day_is_not_counted(self, tmp_path) -> None:
         path = schedule(tmp_path / "old.json", [(WINCHESTER, BUS)], start="2026-01-01", days=30)
-        assert not at(ride_places.described(path, DAY), WINCHESTER)["bus"]
+        assert not at(ride_places.described(path, DAY), WINCHESTER)["bike"]
 
     def test_a_system_that_has_ended_is_not_counted(self, tmp_path) -> None:
         path = schedule(tmp_path / "ended.json", [(WINCHESTER, ENDED), (LURAY, BUS)])
         out = ride_places.described(path, DAY)
-        assert not at(out, WINCHESTER)["bus"]
-        assert at(ride_places.described(path, date(2026, 12, 19)), WINCHESTER)["bus"]
+        assert not at(out, WINCHESTER)["bike"]
+        assert at(ride_places.described(path, date(2026, 12, 19)), WINCHESTER)["bike"]
 
     def test_a_stop_reaches_as_far_as_the_planner_goes_to_one(self, tmp_path) -> None:
         path = schedule(tmp_path / "one.json", [(WINCHESTER, BUS), (LURAY, RAIL)])
         out = ride_places.described(path, DAY)
-        lon, lat = WINCHESTER
-        reach = transit.RIDE_TO_STOP_M / 111_320
-        assert at(out, (lon, lat + reach * 0.99))["bus"]
-        # A square's rounding is all it adds.
-        assert not at(out, (lon, lat + reach + 3 * ride_places.STEP))["bus"]
-        lon, lat = LURAY
-        reach = transit.BIKE_TO_STATION_M / 111_320
-        assert at(out, (lon, lat - reach * 0.99))["rail"]
-        assert not at(out, (lon, lat - reach - 3 * ride_places.STEP))["rail"]
+        for (lon, lat), how, reach_m in (
+            (WINCHESTER, "bike", transit.RIDE_TO_STOP_M),
+            (WINCHESTER, "walk", transit.WALK_TO_STOP_M),
+            (LURAY, "bike", ride_places.BIKE_REACH_M),
+            (LURAY, "walk", transit.WALK_TO_STATION_M),
+        ):
+            reach = reach_m / 111_320
+            assert at(out, (lon, lat - reach * 0.99))[how]
+            # A square's rounding is all it adds.
+            assert not at(out, (lon, lat - reach - 3 * ride_places.STEP))[how]
+
+    def test_a_timetable_that_has_not_started_leaves_the_one_in_force(self, tmp_path) -> None:
+        """As `transit.load`: an agency's next timetable waits for its first day."""
+        path = schedule(tmp_path / "next.json", [(WINCHESTER, BUS), (LURAY, NEXT)])
+        now = ride_places.described(path, DAY)
+        assert at(now, WINCHESTER)["bike"] and not at(now, LURAY)["bike"]
+        then = ride_places.described(path, date(2026, 12, 28))
+        assert at(then, LURAY)["bike"] and not at(then, WINCHESTER)["bike"]
+
+    @pytest.mark.django_db
+    def test_the_timetable_the_worker_stored_counts(self, tmp_path, monkeypatch) -> None:
+        """Agencies' new timetables go to the database (`core.transit_refresh`), not the file."""
+        from core import transit_refresh
+        from core.models import BikeshareFeedCache
+
+        body = schedule(tmp_path / "x.json", [(FORT_MYERS, BUS)]).read_bytes()
+        BikeshareFeedCache.objects.create(
+            key=transit_refresh.SCHEDULE_KEY,
+            payload={"gzip": base64.b64encode(gzip.compress(body)).decode()},
+            fetched_at=datetime(2030, 1, 1, tzinfo=UTC),
+        )
+        monkeypatch.setattr(transit, "_stored_built", transit_refresh.stored_built)
+        none = tmp_path / "none.json"
+        assert at(ride_places.described(none, DAY), FORT_MYERS)["bike"]
+        older = schedule(tmp_path / "older.json", [(WINCHESTER, BUS)])
+        out = ride_places.described(older, DAY)
+        assert at(out, FORT_MYERS)["bike"] and not at(out, WINCHESTER)["bike"]
 
     def test_neighbors_are_one_run(self) -> None:
         assert ride_places._rows({(1, 5), (2, 5), (3, 5), (7, 5), (-4, 6)}) == {
@@ -149,10 +196,10 @@ class TestTransitSquares:
         import os
 
         path = schedule(tmp_path / "s.json", [(LURAY, BUS)])
-        assert not at(ride_places.described(path, DAY), WINCHESTER)["bus"]
+        assert not at(ride_places.described(path, DAY), WINCHESTER)["bike"]
         schedule(path, [(WINCHESTER, BUS)])
         os.utime(path, (1, 1))
-        assert at(ride_places.described(path, DAY), WINCHESTER)["bus"]
+        assert at(ride_places.described(path, DAY), WINCHESTER)["bike"]
 
     def test_the_schedule_is_not_loaded_for_it(self, tmp_path, monkeypatch) -> None:
         """`transit.load` keeps most of a worker's memory; the map's first GET must not."""

@@ -19,28 +19,32 @@ type Rows = Readonly<Record<string, readonly number[]>>;
 
 export interface RidePlaces {
   bikeshare: readonly (readonly number[])[] | null;
-  transit: { step: number; rail: Rows; bus: Rows } | null;
+  /** Where a station or a bus stop is a bike ride away, and where either is a walk away. */
+  transit: { step: number; rail: Rows; bus: Rows; walk: Rows } | null;
 }
 
 /** What is there: true too where it is not known. */
 export interface Here {
   bikeshare: boolean;
+  /** In reach by bike. */
   rail: boolean;
   bus: boolean;
+  /** Either in reach on foot. */
+  walkTransit: boolean;
 }
 
 const isRows = (value: unknown): value is Rows => typeof value === "object" && value !== null && Object.values(value).every((row) => Array.isArray(row));
 
 /** GET /api/coverage's `properties.ride_types`; a part missing or not understood is null (hide nothing for it). */
 export function parseRidePlaces(properties: Record<string, unknown> | null | undefined): RidePlaces {
-  const raw = (properties?.ride_types ?? {}) as { bikeshare?: unknown; transit?: { step?: unknown; rail?: unknown; bus?: unknown } };
+  const raw = (properties?.ride_types ?? {}) as { bikeshare?: unknown; transit?: { step?: unknown; rail?: unknown; bus?: unknown; walk?: unknown } };
   const boxes = raw.bikeshare;
   const transit = raw.transit;
   return {
     bikeshare: Array.isArray(boxes) && boxes.every((box) => Array.isArray(box) && box.length === 4) ? boxes : null,
     transit:
-      transit && typeof transit.step === "number" && transit.step > 0 && isRows(transit.rail) && isRows(transit.bus)
-        ? { step: transit.step, rail: transit.rail, bus: transit.bus }
+      transit && typeof transit.step === "number" && transit.step > 0 && isRows(transit.rail) && isRows(transit.bus) && isRows(transit.walk)
+        ? { step: transit.step, rail: transit.rail, bus: transit.bus, walk: transit.walk }
         : null,
   };
 }
@@ -54,20 +58,21 @@ function inRows(rows: Rows, step: number, [lon, lat]: LonLat): boolean {
 
 export function whatIsAt(places: RidePlaces | null, at: LonLat | null): Here {
   const { bikeshare = null, transit = null } = places ?? {};
-  if (!at) return { bikeshare: true, rail: true, bus: true };
+  if (!at) return { bikeshare: true, rail: true, bus: true, walkTransit: true };
   return {
     bikeshare: !bikeshare || bikeshare.some(([w, s, e, n]) => at[0] >= w && at[0] <= e && at[1] >= s && at[1] <= n),
     rail: !transit || inRows(transit.rail, transit.step, at),
     bus: !transit || inRows(transit.bus, transit.step, at),
+    walkTransit: !transit || inRows(transit.walk, transit.step, at),
   };
 }
 
 /** Whether a ride type makes sense there. */
 export function makesSense(id: PresetId, here: Here): boolean {
-  const transit = here.rail || here.bus;
   if (id === "bikeshare" || id === "rebalance") return here.bikeshare;
-  if (id === "bike-transit" || id === "walk-transit") return transit;
-  return id !== "bikeshare-transit" || (here.bikeshare && transit);
+  if (id === "bike-transit") return here.rail || here.bus;
+  if (id === "walk-transit") return here.walkTransit;
+  return id !== "bikeshare-transit" || (here.bikeshare && (here.rail || here.bus));
 }
 
 /** The ride types of a list that make sense there; the one in use (`keep`) always. */
@@ -83,7 +88,7 @@ const answers = new Map<string, Here>();
 
 function hereNow(): Here {
   const here = whatIsAt(places, places && spot());
-  const key = `${here.bikeshare}${here.rail}${here.bus}`;
+  const key = `${here.bikeshare}${here.rail}${here.bus}${here.walkTransit}`;
   if (!answers.has(key)) answers.set(key, here);
   return answers.get(key)!;
 }

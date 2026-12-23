@@ -195,11 +195,10 @@ traffic ridden on the road itself rather than across it; that is listed at any l
 icons and minutes (the words in the app's language; a Metro line keeps its own name, such as "Red Line", beside its
 colored dot, so color is never the only cue), the next departure, and any live alerts or elevator warnings. <strong>Steps, in order</strong>
 and the other trips are folded shut. Plan shows everything open.</li>
-<li><strong>Ride types:</strong> the <strong>Ride type</strong> button in Go names the one in use, with "(changed)" once
-you move its sliders. It opens the everyday types on one screen, with your starred types and what Go starts on; a tap picks
-one. <strong>More rides</strong> has the rest, a search box and the stars, which are kept with your account when you are
-signed in. <strong>Settings</strong> has the sliders and <strong>Go starts on</strong>. Bikeshare and transit types show
-only where the app can plan them from your start. The route's climb figure opens the ride settings at the Hills slider. After
+<li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
+screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
+sliders and <strong>Go starts on</strong>. Bikeshare and transit types show only when you start near bikeshare or transit.
+The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
 RouteMaker as the destination.</li>
@@ -362,7 +361,7 @@ router won't take; turning it on during a loop turns the loop off, and "Loop off
 <h3>How it rides</h3>
 <ul>
 <li><strong>Ride type</strong> and its <strong>traffic</strong> and <strong>hills</strong> sliders:
-<a href="/about/ride-types.html">Ride types</a>. In Plan and Go, <strong>Adjust</strong> on the Ride settings line opens
+<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line, and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
 every ride setting on a screen of its own, titled with the ride type: on a computer a full-height panel beside the
 sidebar, with the map and Route still in reach; on a phone the whole screen. Traffic, Hills, Surface and When come
 first; Riding speed, Waiting at lights and stops, Sharp turns, Fewer turns, Keep to roads and Share ride settings are
@@ -1012,7 +1011,7 @@ lettered pins, which stay until another sheet opens. In Eat, Water, Repair and P
 button is a filled <strong>Ride here</strong>, then <strong>Show on map</strong>, which opens the place's card.</li>
 <li><strong>Reach</strong>, the last of Plan's Find buttons, draws rings on the map of where you can get to in 15, 30,
 45 and 60 minutes (our defaults) from the plan's points, by the plan's ride type and Ride settings (Walk and Run on foot; Bikeshare on the share bike, the classic at 8 mph
-[13 km/h] or the e-bike where you chose it; the transit ride types have no rings yet). At Calm and Calmest the rings
+[13 km/h] or the e-bike where you chose it; the transit ride types have no rings yet). With the Traffic slider at Calm or Calmest the rings
 are drawn at Low-stress, since they show where low-stress ways reach in the time, not a calm route's long detours.
 Mountain Bike's rings take trails of every level, and say so; a plan keeps to yours. A point off the ride type's map
 is left out, with a note. Choose <strong>From the point</strong> or <strong>To the point</strong>, and
@@ -1168,8 +1167,8 @@ SETTINGS = f"""<h2 id="settings">Settings and your account</h2>
 keep your settings and routes on every device.</p>
 {fig.USE_SETTINGS}<ul>
 <li><strong>My Go:</strong> <strong>Home</strong> (once set, one line with <strong>Change</strong>) and
-<strong>Primary Go method</strong>, the ride type Go opens in (Bikeshare or Bikeshare + transit among them);
-Go's ride chips start with it, after the ride type in use if you picked another. Kept with your account when you are signed in, otherwise on
+<strong>Primary Go method</strong>, the ride type Go opens in (Bikeshare or Bikeshare + transit among them).
+Both are kept with your account when you are signed in, otherwise on
 this device. The app opens in Go on a phone and in Plan on a computer, a shared route
 included; a tab keeps the view it was last in, and pressing Go or Plan counts for that tab only. Without a place in
 the link, the map opens near where you last were, rounded to about 0.6 mi [1 km] and kept on this device only,

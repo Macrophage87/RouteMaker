@@ -2632,12 +2632,12 @@ place is sent for it.
 
 ```json
 {"bikeshare": [[west, south, east, north]],
- "transit": {"step": 0.02, "rail": {"1945": [-3853, 12]}, "bus": {}}}
+ "transit": {"step": 0.02, "rail": {"1945": [-3853, 12]}, "bus": {}, "walk": {"1945": [-3850, 4]}}}
 ```
 
 `bikeshare` is the area of the operator routing uses (`micromobility.ROUTING`); a box, since its
 license keeps its dock feed out of what we hand on. `transit` is rows of squares `step` degrees a
-side in reach of a loaded stop (`transit.BIKE_TO_STATION_M`, `RIDE_TO_STOP_M`), as runs: twelve
+side in reach, by bike or on foot, of a stop in the timetable `transit.load` plans on, as runs: twelve
 squares from x -3853 in row 1945; a point's square is its degrees over `step`, rounded down. With
 28,000 stops it is about 3 KB gzipped, made once per timetable file and worker, reading the
 stops alone. A part left out means unknown, and hides nothing.

@@ -374,7 +374,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Move it to the end to end the ride": "सवारी खत्म करने के लिए इसे अंत तक ले जाएँ",
   "Slide it to the right to end the ride.": "सवारी खत्म करने के लिए इसे दाईं ओर खिसकाएँ।",
   "Slide to end": "खत्म करने के लिए खिसकाएँ",
-  "Calmer": "शांत",
+  "Calmer": "ज़्यादा शांत",
   "Flatter": "समतल",
   "More: change the route or the map, and ride settings": "और: रास्ता या नक्शा बदलें, और सवारी की सेटिंग्ज़",
   "Ride settings": "सवारी की सेटिंग्ज़",

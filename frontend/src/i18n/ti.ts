@@ -374,7 +374,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Move it to the end to end the ride": "ጉዕዞ ንምውዳእ ክሳብ መወዳእታ ኣንቀሳቕሶ",
   "Slide it to the right to end the ride.": "ጉዕዞ ንምውዳእ ናብ የማን ስሓቦ።",
   "Slide to end": "ንምውዳእ ስሓብ",
-  "Calmer": "ህዱእ",
+  "Calmer": "ዝያዳ ህዱእ",
   "Flatter": "ጽፉፍ",
   "More: change the route or the map, and ride settings": "ተወሳኺ፦ መንገዲ ወይ ካርታ ቀይር፣ ከምኡውን ቅጥዕታት ጉዕዞ",
   "Ride settings": "ቅጥዕታት ጉዕዞ",

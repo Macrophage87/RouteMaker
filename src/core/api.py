@@ -803,8 +803,8 @@ class RouteIn(Schema):
     novice_legs: StrictBool = Field(
         default=False,
         description=(
-            "Transit ride types only (v0.7.0, Calm): plan the bike legs as Low"
-            " traffic does, every road read one level of traffic stress up, so the page can"
+            "Transit ride types only (v0.7.0, Calm): plan the bike legs as Calm"
+            " does, every road read one level of traffic stress up, so the page can"
             " offer Own bike + Transit and Bikeshare + Transit beside a Calm route"
             " that still uses LTS 3 or worse (its `novice.transit`)."
         ),

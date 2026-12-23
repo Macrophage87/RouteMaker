@@ -13,10 +13,10 @@ import { PRESETS, type PresetId } from "./lib/presets.ts";
 import { setRidePlaces, setRideSpot } from "./lib/ridePlaces.ts";
 
 const WALKS: [number, number] = [-77.03, 38.91];
-/** Bikeshare, a train and a bus within reach, or not. */
+/** Bikeshare, a train and a bus within reach (on foot too), or not. */
 function there(bikeshare: boolean, rail: boolean, bus: boolean) {
   const square = { [Math.floor(WALKS[1] / 0.02)]: [Math.floor(WALKS[0] / 0.02), 1] };
-  setRidePlaces({ bikeshare: bikeshare ? [[-78, 38, -76, 40]] : [], transit: { step: 0.02, rail: rail ? square : {}, bus: bus ? square : {} } });
+  setRidePlaces({ bikeshare: bikeshare ? [[-78, 38, -76, 40]] : [], transit: { step: 0.02, rail: rail ? square : {}, bus: bus ? square : {}, walk: rail || bus ? square : {} } });
   setRideSpot(() => WALKS);
 }
 

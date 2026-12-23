@@ -7,7 +7,7 @@ import { choose, click } from "./testSupport/render.ts";
 
 const BOX = { type: "Polygon", coordinates: [[[-80, 37], [-76, 37], [-76, 40], [-80, 40], [-80, 37]]] };
 /** Bikeshare and transit round DC alone. */
-const RIDE_TYPES = { bikeshare: [[-77.3, 38.7, -76.8, 39.1]], transit: { step: 0.02, rail: { "1945": [-3853, 12] }, bus: {} } };
+const RIDE_TYPES = { bikeshare: [[-77.3, 38.7, -76.8, 39.1]], transit: { step: 0.02, bus: {}, rail: { "1945": [-3853, 12] }, walk: { "1945": [-3853, 12] } } };
 const site = (own: Answer = () => undefined): Answer => async (path, body: any) =>
   (await own(path, body)) ??
   (path === "/api/coverage" ? { type: "Feature", geometry: BOX, properties: { ride_types: RIDE_TYPES } } : path === "/api/me" ? { signed_in: false } : path === "/api/route" ? plannedRoute(body.points, { preset: body.preset, climb_m: 90 }) : null);

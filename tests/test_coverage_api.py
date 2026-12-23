@@ -101,7 +101,7 @@ class TestRideTypes:
 
     def test_the_same_for_everyone_and_asks_for_no_place(self, client) -> None:
         said = client.get(PATH).json()["properties"]["ride_types"]
-        assert said["bikeshare"] and said["transit"]["rail"]
+        assert said["bikeshare"] and said["transit"]["rail"] and said["transit"]["walk"]
         elsewhere = client.get(PATH, {"lon": -81.87, "lat": 26.64}).json()["properties"]
         assert elsewhere["ride_types"] == said
 
