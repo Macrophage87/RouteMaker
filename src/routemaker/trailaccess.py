@@ -164,6 +164,8 @@ UPSTREAM_VEHICLE_ACCESS = {
         True,
     ),
 }
+# Values its table does not know, which this project's remap closes as it does the same `access`.
+REMAP_VEHICLE_CLOSES = frozenset({"emergency", "psv"})
 HIKING_ROUTES = frozenset({"hiking", "foot", "walking"})
 KEEPING_NETWORKS = frozenset({"ncn", "icn"})
 DISMOUNT_KEEP_M = 150.0
@@ -230,9 +232,10 @@ def upstream_open(tags: dict[str, str]) -> bool:
     the way, a restricted one (`private`, `delivery`, ...) only where the class
     and `access` leave it open (the remap's `vehicle_reopens_for_bicycle`
     closes the rest), and `no`, `agricultural`, `forestry` or `discouraged`
-    close it; then access; then impassability (`smoothness=impassable` closes
-    from 3.6.0, valhalla/valhalla#5023); then the class default (path open;
-    footway, pedestrian, bridleway closed), whatever `sac_scale` says, which
+    (and `emergency` or `psv`, in the remap) close it; then access; then
+    impassability (`smoothness=impassable` closes from 3.6.0,
+    valhalla/valhalla#5023); then the class default (path open; footway,
+    pedestrian, bridleway closed), whatever `sac_scale` says, which
     upstream does not read for a bicycle."""
     highway = tags.get("highway")
     if highway not in CANDIDATE_HIGHWAY:
@@ -250,7 +253,7 @@ def upstream_open(tags: dict[str, str]) -> bool:
             if all(part in osm_tags.PERMISSIVE_ACCESS for part in parts):
                 return True
             return highway == "path" and tags.get("access") not in UPSTREAM_ACCESS_CLOSED
-        if UPSTREAM_VEHICLE_ACCESS.get(vehicle) is False:
+        if UPSTREAM_VEHICLE_ACCESS.get(vehicle) is False or vehicle in REMAP_VEHICLE_CLOSES:
             return False
     if tags.get("access") in UPSTREAM_ACCESS_CLOSED:
         return False

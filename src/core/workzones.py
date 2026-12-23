@@ -605,7 +605,8 @@ SOURCE_AREAS: dict[str, str] = {"reviewer": EVERY_AREA}  # `reviewed_closures.SO
 
 
 # Pennsylvania and West Virginia join the home area's map and have no work-zone feed: a ride
-# wholly inside them is told so, not what Maryland's feed is doing. Outlines to about 1 km.
+# wholly inside them is told so, not what Maryland's feed is doing. Outlines to about 1 km,
+# drawn in by as much, so a ride along the line (the C&O towpath) keeps Maryland's.
 NO_FEED_STATES = (
     Path(__file__).resolve().parent / "geodata" / "states-without-closure-feeds.geojson"
 )
@@ -1181,12 +1182,13 @@ def measure_delays(
                     )
     if plan.bypassed:
         line = _trip_line(answer["trip"])
-        for passage in rules.along(line, plan.bypassed):
-            ring = rules.polygon(passage.zone)
+        passing = rules.along(line, plan.bypassed)
+        for zone in {p.zone.zone_id: p.zone for p in passing}.values():
+            ring = rules.polygon(zone)
             if ring is None:
                 continue
             other = ask(rings + [ring])
-            plan.delays[passage.zone.zone_id] = (
+            plan.delays[zone.zone_id] = (
                 None if other is None else max(0.0, _trip_time(other["trip"]) - base)
             )
 
@@ -1696,7 +1698,8 @@ def map_rows(coordinates, plan: rules.PlanZones, passages, scale: float, now) ->
     """The closures to draw for a route: on it, or in force within `MAP_NEAR_M` of it."""
     if len(coordinates) < 2:
         return []
-    on_route = {p.zone.zone_id: p for p in passages}
+    # A closure ridden in two stretches is one row, at the first.
+    on_route = {p.zone.zone_id: p for p in reversed(passages)}
     index = _RouteIndex(coordinates, MAP_NEAR_M)
     rows = []
     for zone in plan.every_zone():
@@ -1742,7 +1745,8 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
     # a closure that could not be left out, not counted as routed round. Those that changed
     # the route (`plan.affecting`) are left out of the check: the standard way through them
     # (`plan.through`) runs along them on purpose, and the detour does not.
-    missed = rules.along(coordinates, [z for z in plan.excluded if z.zone_id not in plan.affecting])
+    off = [z for z in plan.excluded if z.zone_id not in plan.affecting]
+    missed = {p.zone.zone_id: p.zone for p in rules.along(coordinates, off)}
     if missed:
         logger.info("closures: the route runs along %d closure(s) it was to go round", len(missed))
     passages = rules.along(
@@ -1750,7 +1754,7 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
         [
             *plan.passable,
             *plan.unexcluded,
-            *(p.zone for p in missed),
+            *missed.values(),
             *plan.bypassed,
             *plan.uncertain,
             *plan.lanes,
@@ -1955,10 +1959,11 @@ def closures_on(
     planner matches it: `ride_moment`), else now. A closure is a work zone or DC closure
     closed to bicycles, or with every lane closed and bicycles not mentioned (the planner
     treats both as closures: `rules.severity` red). Each comes with its stretch along the
-    line (`from_m`, `to_m`, on the line as sent) and one line of words: street, from and to
-    along the route, until when. One with no end given, on a ride later than now, says it
-    "may still apply" (`may_still_apply`). The ids in `bypass` are left out of `closures`
-    and listed in `bypassed`. The closures that may happen, DDOT's permits
+    line (`from_m`, `to_m`, on the line as sent; one ridden in two stretches comes twice) and
+    one line of words: street, from and to along the route, until when. One with no end given,
+    on a ride later than now, says it "may still apply" (`may_still_apply`). The ids in
+    `bypass` are left out of `closures` and listed in `bypassed`. The closures that may happen,
+    DDOT's permits
     (`rules.possible`), are never asked about (v0.9.1, the owner: "flag, but not necessarily
     stop anyone"); `now_only` is accepted and changes nothing more.
 

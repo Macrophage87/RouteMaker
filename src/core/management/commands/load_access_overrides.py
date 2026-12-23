@@ -101,6 +101,9 @@ COMMAND = "load_access_overrides"
 # In every audit entry's detail: the attribution is a claim, not a sign-in.
 ACTOR_NOTE = "actor named on the command line (--actor), not authenticated"
 KINDS = frozenset({"access", "stress"})
+# In the audit entry of a change to a row's note or walkers alone, which holds no map swap
+# (`import_cloud_build.withdrawn_overrides`).
+LEVEL_UNCHANGED = "the level unchanged"
 # A retirement's audit entry starts with this, then `<way> <value as JSON>; kind <kind>;
 # decided <YYYY-MM-DD>;` (`retirement_detail`), so a later load can find it (`retirements`).
 RETIRED_PREFIX = "retired; way "
@@ -633,8 +636,8 @@ class Command(BaseCommand):
                         AuditLogEntry.Outcome.ALLOWED,
                         detail=(
                             f"{retirement_detail(entry, decided)}; value (walkers only) "
-                            f"{json.dumps(before)} -> {json.dumps(existing.value)}; the level "
-                            f"unchanged; {entry['reason']}; {source}"
+                            f"{json.dumps(before)} -> {json.dumps(existing.value)}; "
+                            f"{LEVEL_UNCHANGED}; {entry['reason']}; {source}"
                         ),
                     )
                     continue
@@ -666,8 +669,8 @@ class Command(BaseCommand):
                         AuditLogEntry.Outcome.ALLOWED,
                         detail=(
                             f"value (walkers only); way {row['osm_way_id']} "
-                            f"{json.dumps(before)} -> {json.dumps(row['value'])}; the level "
-                            f"unchanged; walkers: {row['reason']}; evidence: "
+                            f"{json.dumps(before)} -> {json.dumps(row['value'])}; "
+                            f"{LEVEL_UNCHANGED}; walkers: {row['reason']}; evidence: "
                             f"{row['evidence']}; {source}"
                         ),
                     )
@@ -677,11 +680,14 @@ class Command(BaseCommand):
                     existing.value = row["value"]
                     existing.reason = row["reason"]
                     existing.evidence = row["evidence"]
+                    existing.source = Override.Source.FILE  # its level and words are the file's now
                     if any(before.get(k) != row["value"].get(k) for k in ("half", "at_least")):
                         # A new level: a build whose copy is older does not hold it
                         # (`import_cloud_build.later_overrides`).
                         existing.approved_at = now
-                    existing.save(update_fields=["value", "reason", "evidence", "approved_at"])
+                    existing.save(
+                        update_fields=["value", "reason", "evidence", "approved_at", "source"]
+                    )
                     record(
                         actor,
                         "change",
@@ -691,7 +697,7 @@ class Command(BaseCommand):
                         detail=(
                             f"value, reason, evidence; way {row['osm_way_id']} "
                             f"{json.dumps(before)} -> {json.dumps(row['value'])}; "
-                            f"{level_change(before, row['value']) or 'the level unchanged'}; "
+                            f"{level_change(before, row['value']) or LEVEL_UNCHANGED}; "
                             f"{source}"
                         ),
                     )
@@ -729,7 +735,10 @@ class Command(BaseCommand):
                     existing.approved_at = now
                     existing.reason = row["reason"]
                     existing.evidence = row["evidence"]
-                    existing.save(update_fields=["approved", "approved_at", "reason", "evidence"])
+                    existing.source = Override.Source.FILE
+                    existing.save(
+                        update_fields=["approved", "approved_at", "reason", "evidence", "source"]
+                    )
                 record(
                     actor,
                     "approve",

@@ -130,6 +130,9 @@ ALONG_SHARE = 0.6
 # is. That stretch must lie as near as the strip's half width (`HALF_WIDTH_M`): the Capital
 # Crescent Trail runs within `ALONG_M` of the C&O towpath for about 1 mi and is not it.
 ALONG_MIN_M = 100.0
+# A zone ridden in stretches further apart than `ALONG_MIN_M` along the route is one passage a
+# stretch; a second one shorter than this is a street crossing it (our default).
+STRETCH_MIN_M = 40.0
 # A zone's ends are trimmed by this much before it is excluded, so the cross streets
 # at each end stay open; and the half width of the strip excluded either side.
 TRIM_M = 20.0
@@ -1033,7 +1036,8 @@ def along(
     coordinates: Sequence[Sequence[float]], zones: Iterable[Zone], near_m: float = ALONG_M
 ) -> list[Passage]:
     """The zones the route's line (lon, lat pairs, in order) runs along, in route
-    order: at least `ALONG_SHARE` of the zone's trimmed line within `near_m` (`ALONG_M`) of it,
+    order, a zone ridden in two stretches as two passages (`_stretches`): at least
+    `ALONG_SHARE` of the zone's trimmed line within `near_m` (`ALONG_M`) of it,
     or a stretch of it ridden (`_ridden`). A street the route only crosses is not along it."""
     if len(coordinates) < 2:
         return []
@@ -1090,7 +1094,7 @@ def along(
             for i in nearby:
                 a, b = route[i], route[i + 1]
                 d = _to_segment(s, a, b)
-                if d < best:
+                if d < best - 0.01:  # a cm, so a road ridden out and back is met on the way out
                     seg = math.dist(a, b)
                     t = (
                         0.0
@@ -1108,10 +1112,25 @@ def along(
             met.append((best, at))
         near = [at for off, at in met if off <= near_m]
         if len(near) < ALONG_SHARE * len(samples):
-            near = _ridden(samples, met, near_m)
-        if near:
-            found.append(Passage(zone, min(near), max(near)))
+            # A straight line between a closure's two ends is not where its road runs: a road
+            # it crosses at a slant is no part of it.
+            near = [] if zone.approximate else _ridden(samples, met, near_m)
+        found += [Passage(zone, start, end) for start, end in _stretches(near)]
     return sorted(found, key=lambda p: (p.from_m, p.zone.zone_id))
+
+
+def _stretches(near: Sequence[float]) -> list[tuple[float, float]]:
+    """The stretches of the route (metres along it, first and last) that `near`, the metres where
+    it meets a zone's samples, fall in: parted where the route is off the zone for more than
+    `ALONG_MIN_M`. The longest is kept whatever its length, the others from `STRETCH_MIN_M`."""
+    out: list[tuple[float, float]] = []
+    for at in sorted(near):
+        if out and at - out[-1][1] <= ALONG_MIN_M:
+            out[-1] = (out[-1][0], at)
+        else:
+            out.append((at, at))
+    longest = max(out, key=lambda s: s[1] - s[0], default=None)
+    return [s for s in out if s == longest or s[1] - s[0] >= STRETCH_MIN_M]
 
 
 def _ridden(
@@ -1459,7 +1478,7 @@ class PlanZones:
         return list(seen.values())
 
     def penalties_s(self, passages: Iterable[Passage]) -> float:
-        return sum(p.zone.penalty_s for p in passages)
+        return sum({p.zone.zone_id: p.zone.penalty_s for p in passages}.values())
 
 
 def detour_reach_m(points: Sequence[Sequence[float]], allowed_m: float) -> float:

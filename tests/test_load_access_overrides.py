@@ -792,6 +792,7 @@ class TestStressAdjustments:
         path = write_rows(tmp_path, self.rows(ADJUSTMENT))
         load(path, "--actor", str(admin.discord_user_id), "--confirm")
         (row,) = Override.objects.all()
+        Override.objects.update(source=Override.Source.AGENT)
         approved = {**ADJUSTMENT, "annotation_status": "approved"}
         # The owner's words and the evidence for the approval are the new
         # row's, not the old one's (L3).
@@ -808,6 +809,7 @@ class TestStressAdjustments:
         (after,) = Override.objects.all()
         assert (after.pk, after.value, after.approved) == (row.pk, approved, True)
         assert (after.reason, after.evidence) == ("Approved as written.", "owner, 2026-09-28")
+        assert after.source == Override.Source.FILE, "its words are the file's now"
         change = AuditLogEntry.objects.get(action="change")
         assert '"proposed"' in change.detail and '"approved"' in change.detail
         assert "update" not in load(path, "--actor", str(admin.discord_user_id)), "then present"

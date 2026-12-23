@@ -7123,9 +7123,10 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   `reviewed_closures.AGENT_AHEAD_DAYS`, 28, ahead, reading "at least through" it), or today only;
   moved on at each read of the page's current text while it lists it (to the end of the region's
   tomorrow; a dated one to the page's own first and last days, sooner or later); ended at the first
-  read that does not, but none of a page's are ended while the map cannot be read for one of its
-  closures, nor on the day one is first not placed (it may be the live one, worded anew). A C&O,
-  Anne Arundel or NOVA Parks page without its own layout counts as not read. One longer than 6.2 mi
+  read that does not, but none of a page's are ended on the day one of its closures is first not
+  placed, or first not read on the map (it may be the live one, worded anew). A C&O, Anne Arundel
+  or NOVA Parks page without its own layout counts as not read; one that lists nothing closed is
+  read. One longer than 6.2 mi
   (10 km) is entered as one closure in pieces; a listed closure that is refused fails the run, so
   the operations alert names it. A page that cannot be read, or whose current
   text Claude has not read (its asks failed, or the day's are spent: the run line says "not
@@ -10871,7 +10872,7 @@ running, for a build id a rebuild would not write, when any graph lacks its `til
 or already serves the build, when `staging.segment` is missing or empty, when
 `--overrides-read-at` is not a UTC time in the past, and outside `rebuild`; `--confirm`
 also refuses while overrides approved after `--overrides-read-at` are missing from
-the build, or ones changed or deleted since (read from the audit log) are still in it, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
+the build, or ones changed or deleted since (read from the audit log; not a note or walkers a file changed alone) are still in it, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
 edits made after that time (from v0.4.0, the stress editor), as a rebuild does for edits
 made while it ran, that check gives way to the re-apply; the scripts pass the dump's
 time.

@@ -1120,6 +1120,17 @@ check("vehicle=no closes a residential street to bicycles",
 check("vehicle=agricultural now closes it too",
   bike_of({ highway = "residential", vehicle = "agricultural" }) ~= "true/true",
   bike_of({ highway = "residential", vehicle = "agricultural" }))
+for _, value in ipairs({ "emergency", "psv" }) do
+  for _, class in ipairs({ "residential", "service", "track", "path" }) do
+    for _, tier in ipairs({ "1", "4" }) do
+      local case = { highway = class, vehicle = value, ["rm:stress_tier"] = tier }
+      check("vehicle=" .. value .. " closes a " .. class .. " at tier " .. tier,
+        bike_of(case) == "false/false" or bike_of(case) == "dropped", bike_of(case))
+    end
+  end
+  check("unless a bicycle tag opens it",
+    bike_of({ highway = "service", vehicle = value, bicycle = "yes" }) == "true/true")
+end
 check("vehicle=yes opens a footway (a bicycle is a vehicle)",
   bike_of({ highway = "footway", vehicle = "yes" }) == "true/true",
   bike_of({ highway = "footway", vehicle = "yes" }))
