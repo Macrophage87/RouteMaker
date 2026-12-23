@@ -46,7 +46,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.46.1"
+SERVER_VERSION = "0.47.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -109,8 +109,8 @@ THINK: contextvars.ContextVar[dict | None] = contextvars.ContextVar("THINK", def
 THOUGHT = {
     "looking": "a longer look for a calmer route has started: send the same call again after"
     " retry_after_s",
-    "found": "found a calmer route: use this draft, not the first; other corridors, if any,"
-    " are in alternatives; don't send again",
+    "found": "found a calmer route: use this draft, not the first; other corridors: see"
+    " alternatives; don't send again",
     "replanned": "the calmer route was re-planned to add a station or drop an out-and-back;"
     " use this draft",
     "none": "no calmer route: the first call's draft stands; don't send again",
@@ -5935,7 +5935,7 @@ ALTERNATIVES = {
         " compare, revise, read with route_segments or save. An alternative's draft keeps"
         " its own line when revised (a new pace, another ride type) until its points change"
         " or a road is avoided: then it plans through its points."
-        " Past 19 mi (30 km): other named corridors instead."
+        " Past 19 mi (30 km): also other named corridors."
     ),
 }
 

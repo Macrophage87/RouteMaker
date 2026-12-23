@@ -16,8 +16,7 @@ row. Where the row covers both sides of a divided road, the sentence may describ
   waits within 5 s or 1.5 times on 75 to 100%. 228 where raters differed or the level moved a lot
   got a third look, with the exact position of the rating.
 - **Unchanged:** 288 where the crossing can't be ridden there or the record doesn't fit the point,
-  226 whose rating came out the same, and 2 that the trail junction patch
-  (`reports/trail-junction-left-20261222`) handles.
+  226 whose rating came out the same, and 2 left to a separate patch for those trail junctions.
 
 The router limits a rated wait to between 0.5 and 2 times its own figure (`rater_ratio`), and most of
 these waits were already at that limit, so the new levels change routes more than the waits do.

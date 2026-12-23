@@ -90,7 +90,8 @@ if [ "$1" = s3api ]; then
       [ -d "$u" ] || gone CompleteMultipartUpload
       python3 -I - "$parts" "$u" "$FAKE_S3/$b/$k" <<'PY' || exit 254
 import base64, hashlib, json, pathlib, sys
-parts, u, out = json.load(open(sys.argv[1]))["Parts"], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+parts = json.load(open(sys.argv[1]))["Parts"]
+u, out = pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
 assert [p["PartNumber"] for p in parts] == list(range(1, len(parts) + 1)), parts
 assert len(parts) == len(list(u.glob("part-*"))), "a part S3 holds is not listed"
 data = b""
@@ -104,7 +105,9 @@ out.write_bytes(data)
 PY
       mkdir -p "$(dirname "$FAKE_DIR/meta/$b/$k")"; cp "$u/meta" "$FAKE_DIR/meta/$b/$k"
       echo "$b/$k" >>"$FAKE_DIR/s3-order.log"; rm -rf "$u" ;;
-    abort-multipart-upload) [ -d "$u" ] || gone AbortMultipartUpload; rm -rf "$u"; echo "$id" >>"$FAKE_DIR/aborted.log" ;;
+    abort-multipart-upload)
+      [ -d "$u" ] || gone AbortMultipartUpload
+      rm -rf "$u"; echo "$id" >>"$FAKE_DIR/aborted.log" ;;
   esac
   exit 0
 fi
@@ -326,7 +329,8 @@ case "$1" in
         # FAKE_DIR/new_tiles: elevation tiles the rebuild fetches for a new area.
         [ -d "$FAKE_DIR/new_tiles" ] && cp -r "$FAKE_DIR/new_tiles/." "$root/elevation/"
         # The graphs the rebuild writes (built_tiles), put back after the restore cleared tiles/.
-        [ -d "$root/../built-tiles" ] && mkdir -p "$root/tiles" && cp -r "$root/../built-tiles/." "$root/tiles/"
+        [ -d "$root/../built-tiles" ] && mkdir -p "$root/tiles" \
+          && cp -r "$root/../built-tiles/." "$root/tiles/"
         [ -e "$FAKE_DIR/rebuild_now_fails" ] && { echo "already in flight" >&2; exit 1; }
         # pipeline.census_setting at LOAD_REFERENCE_DATA: with the Census folder set in the
         # override, the folder mounted at /census is recorded and setting.json written to the
@@ -681,11 +685,15 @@ def test_a_dropped_upload_carries_on_the_same_upload_and_sends_no_part_twice(fak
     sent = parts_sent(fake)
     assert len(sent) == len(set(sent)) == 12, "4 tars of 3 parts, each sent once"
     calls = fake.calls()
-    assert calls.count("create-multipart-upload") == 4, "db.tar's upload is the first one, carried on"
+    assert calls.count("create-multipart-upload") == 4, (
+        "db.tar's upload is the first one, carried on"
+    )
     assert "abort-multipart-upload" not in calls
     order = (fake.dir / "s3-order.log").read_text().splitlines()
     assert order[-1].endswith("in/SHA256SUMS")
-    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+    assert (
+        subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+    )
     assert not list((stage(fake) / ".uploads").glob("*.tar")), "finished uploads leave no state"
 
 
@@ -697,7 +705,9 @@ def test_a_rerun_after_a_pc_restart_keeps_the_dump_and_sends_only_what_is_missin
     manifest = (stage(fake) / "MANIFEST.txt").read_text()
     (fake.dir / "parts_ok").unlink()
     # Ratings edited after the dump: the run keeps the first dump's fingerprint (the freeze).
-    (fake.dir / "ratings").write_text("override=3:cc junction_override=1:bb avoid_junction=0:- newest=20261011T000000Z\n")
+    (fake.dir / "ratings").write_text(
+        "override=3:cc junction_override=1:bb avoid_junction=0:- newest=20261011T000000Z\n"
+    )
     (fake.dir / "s3-order.log").unlink()
 
     again = send_in_parts(fake, home)
@@ -748,7 +758,9 @@ def test_a_stage_that_no_longer_matches_is_dumped_again_and_its_old_upload_abort
     assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 2
     assert "reference.tar: aborting the upload begun for an older copy of it" in again.stdout
     assert len((fake.dir / "aborted.log").read_text().split()) == 1
-    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+    assert (
+        subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+    )
 
 
 def test_an_upload_s3_no_longer_has_is_begun_again(fake, home) -> None:
@@ -761,7 +773,9 @@ def test_an_upload_s3_no_longer_has_is_begun_again(fake, home) -> None:
 
     assert again.returncode == 0, again.stdout + again.stderr
     assert "db.tar: S3 no longer has its upload; beginning again" in again.stdout
-    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+    assert (
+        subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=fake.in_bucket("in")).returncode == 0
+    )
 
 
 def test_a_half_written_part_record_is_sent_again(fake, home) -> None:
