@@ -162,7 +162,7 @@ def test_a_queue_a_build_left_unwired_shows_the_listings(k_street) -> None:
 
 
 @db
-def test_the_facts_come_from_what_the_worker_has(k_street, stored) -> None:
+def test_the_facts_come_from_what_the_worker_has(k_street, stored, monkeypatch) -> None:
     """Without the override files: a facts file by adjustment id, an exported re-rate draft's
     facts, an own-picks evidence sentence; a hand-written row has none."""
     from core.models import RerateDraft
@@ -198,7 +198,11 @@ def test_the_facts_come_from_what_the_worker_has(k_street, stored) -> None:
         facts={"speed_mph": 25, "count": 900},
     )
     pin(8109, adjustment=f"{ADJUSTMENT_PREFIX}2026-12-05-{group.pk}")
-    found = live_check.stored()
+    monkeypatch.setattr(live_check, "CHUNK", 2)  # a batch at a time, nothing lost between two
+    batches = list(live_check.stored())
+    assert len(batches) > 1
+    found = {way: rated for batch in batches for way, rated in batch.items()}
+    assert sum(map(len, batches)) == len(found)  # no way in two batches
     assert found[8109].facts["speed_mph"] == 25 and "count" not in found[8109].facts
     assert found[K_ST].facts == STALE
     assert found[8106].facts["speed_mph"] == 25
@@ -342,7 +346,17 @@ def test_a_note_that_disagrees_with_the_facts_is_listed(segment_schemas, stored)
 @db
 def test_a_note_that_agrees_with_the_facts_is_not_listed(segment_schemas, stored) -> None:
     schema, _ = segment_schemas
-    make_segment(schema, CALVERT, 3, road_lanes=1, volume_aadt=9000, stress_adjustment_id="a")
+    # A note-only row states no speed when rated, so the map's speed is no change (2026-12-23:
+    # every such road with a speed would have been listed).
+    make_segment(
+        schema,
+        CALVERT,
+        3,
+        road_speed_mph=25,
+        road_lanes=1,
+        volume_aadt=9000,
+        stress_adjustment_id="a",
+    )
     pin_noted(CALVERT, "a", "One lane each way, 25 mph, about 9,500 cars a day.")
     live_check.check(schema)
     assert not ReviewItem.objects.filter(queue=QUEUE).exists()
@@ -369,6 +383,7 @@ def test_note_only_listings_are_capped_a_night_and_kept_once_listed(
     is not added."""
     schema, _ = segment_schemas
     monkeypatch.setattr(live_check, "NOTE_ONLY_PER_NIGHT", 2)
+    monkeypatch.setattr(live_check, "CHUNK", 1)  # listed over several batches too
     ways = [8201, 8202, 8203, 8204]
     for way in ways:
         make_segment(schema, way, 3, road_lanes=1, volume_aadt=9000, stress_adjustment_id="n")

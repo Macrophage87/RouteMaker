@@ -43,6 +43,10 @@ from .chunks import STATE_FIPS
 
 logger = logging.getLogger(__name__)
 
+# Under the rebuild's reports/: written when --census asked for the counts and none were made,
+# one line saying why, for the box to turn into a FAIL line (the build itself goes on).
+FAILED_NAME = "census-failed.txt"
+
 
 def state_files(directory: Path, states: Sequence[str]) -> tuple[list, list[str]]:
     """[(state, blocks file, jobs file), ...] for the states, and the files missing."""

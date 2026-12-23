@@ -2098,6 +2098,10 @@ def test_a_graph_fingerprint_that_cannot_be_measured_does_not_fail_the_rebuild(
     assert outcome.error is None, outcome.error
     assert Stage.VALIDATE_TILES in outcome.report.completed
     assert not outcome.context.checkpoints
+    # Said on the run row, so a later failure that starts over is no surprise.
+    assert "checkpoints off (bookkeeping failed while fingerprinting the" in (
+        outcome.context.checkpoint_summary()
+    )
     assert built(outcome.binaries) == ORDER
     assert not any((env.build_dir(v) / checkpoint.GRAPH_MANIFEST).exists() for v in ORDER)
 
