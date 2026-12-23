@@ -93,11 +93,18 @@ fi
 # follows the rider's map to a few blocks. config.access_log.Logger writes each
 # of those as its route's shape (/api/rides/:id/here, /tiles/stress/:zxy), so
 # the method, status and timing of every request stay in the log.
+#
+# The app and its data files are preloaded in the master and workers recycled by memory
+# (src/config/gunicorn_conf.py, GUNICORN_RECYCLE_OWN_MB);
+# --max-requests with jitter is the backstop (200 and 50: our default, unmeasured).
 exec gunicorn config.wsgi:application \
+    --config python:config.gunicorn_conf \
     --bind "${GUNICORN_BIND:-0.0.0.0:8000}" \
     --workers "${WEB_CONCURRENCY}" \
     --timeout "${GUNICORN_TIMEOUT:-100}" \
     --graceful-timeout "${GUNICORN_GRACEFUL_TIMEOUT:-30}" \
+    --max-requests "${GUNICORN_MAX_REQUESTS:-200}" \
+    --max-requests-jitter "${GUNICORN_MAX_REQUESTS_JITTER:-50}" \
     --access-logfile - \
     --logger-class config.access_log.Logger \
     --access-logformat '%(t)s "%(m)s %(U)s" %(s)s %(b)s %(D)s "%(a)s"' \

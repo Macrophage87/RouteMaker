@@ -581,6 +581,23 @@ def test_the_api_entrypoint_uses_the_worker_count_compose_hands_it(tmp_path) -> 
     assert workers_of(argv) == 3, argv
 
 
+def test_the_api_entrypoint_recycles_its_workers(tmp_path) -> None:
+    """A sync worker keeps the memory a large plan grew it to; without a recycle the
+    beta's 2 GiB api was OOM-killed many times a day (2026-12-21 to 12-23)."""
+    argv = run_entrypoint(tmp_path, nproc=64, WEB_CONCURRENCY="3")
+    # The config module's hook retires a worker grown past its resident limit
+    # (tests/test_gunicorn_conf.py); --max-requests is the backstop.
+    assert argv[argv.index("--config") + 1] == "python:config.gunicorn_conf", argv
+    assert (Path(__file__).parents[1] / "src" / "config" / "gunicorn_conf.py").is_file()
+    assert argv[argv.index("--max-requests") + 1] == "200", argv
+    assert argv[argv.index("--max-requests-jitter") + 1] == "50", argv
+    argv = run_entrypoint(
+        tmp_path, nproc=64, GUNICORN_MAX_REQUESTS="500", GUNICORN_MAX_REQUESTS_JITTER="100"
+    )
+    assert argv[argv.index("--max-requests") + 1] == "500", argv
+    assert argv[argv.index("--max-requests-jitter") + 1] == "100", argv
+
+
 def test_the_api_entrypoint_derives_its_fallback_from_a_cpu_budget(tmp_path) -> None:
     """The fallback, for a container run by hand with no WEB_CONCURRENCY.
 
