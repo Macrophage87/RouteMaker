@@ -584,6 +584,37 @@ class TestStationAlertsApi:
         assert client.get("/api/transit/closures").json()["alerts"] == []
 
 
+@db
+@pytest.mark.usefixtures("weekday_clock")
+def test_another_systems_closed_station_of_the_same_name_hides_nothing_of_metros(
+    client, installed, monkeypatch
+) -> None:
+    """VRE runs no weekend trains, and its real timetable names its stations "Union Station" and
+    "Crystal City", as Metro's are."""
+    from dataclasses import replace
+
+    from core import transit
+
+    real = transit.closed_stations
+
+    def with_vres_union_station(schedule, moment):
+        vre = replace(schedule.systems[0], name="VRE")
+        stop = replace(schedule.stops[0], name="Union Station")
+        shut = transit.Closed(stop, vre, "no VRE weekend service")
+        return [*real(schedule, moment), shut]
+
+    monkeypatch.setattr(transit, "closed_stations", with_vres_union_station)
+    out = wmata_live.Outage("B03", "Union Station", "ELEVATOR", "Street", None)
+    live = replace(_with_incidents("Expect delays."), outages=(out,))
+    monkeypatch.setattr(wmata_live.client, "snapshot", lambda: live)
+    body = client.get("/api/transit/closures").json()
+    assert [(a["name"], a["elevator_out"]) for a in body["alerts"]] == [("Union Station", True)]
+    live = _with_incidents("Union Station is closed.")
+    monkeypatch.setattr(wmata_live.client, "snapshot", lambda: live)
+    stations = client.get("/api/transit/closures").json()["stations"]
+    assert {s["system"] for s in stations if s["name"] == "Union Station"} == {"VRE", "Metro"}
+
+
 def test_a_stretch_a_trains_way_or_a_closed_entrance_closes_no_station() -> None:
     from dataclasses import replace
 

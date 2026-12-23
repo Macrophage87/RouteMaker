@@ -150,6 +150,7 @@ export function loopShapesBody(start: LonLat, preset: PresetId, dials: Dials, ta
   if (dials.trailsOff) body.trails_off = true;
   if (dials.easyMtb) body.easy_mtb = true;
   body.mtb_level = fitTrailLevel(preset, dials);
+  if (dials.startAt) body.depart_at = dials.startAt;
   // As the plan prices them (review 2026-12-02, R2): the shapes are measured on the route the plan would ride.
   if (dials.fewerTurns) body.fewer_turns = true;
   if (dials.paved) body.paved = true;

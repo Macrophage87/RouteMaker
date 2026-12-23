@@ -194,7 +194,8 @@ CONTENT_TYPE = "application/vnd.mapbox-vector-tile"
 # 16: the trails' names in a layer of their own, a joined line per name (TRAIL_NAME_LAYER).
 # 17: a sidewalk's `sidewalk` (SIDEWALK_RULE), which the map leaves to the route.
 # 18: a blazed way with no name carries "Unnamed Trail" and its blaze (`unnamed_blazed`).
-FORMAT_VERSION = 18
+# 19: `car_free_only` no longer on a road the tile holds anyway (a popular one, a long calm run).
+FORMAT_VERSION = 19
 
 # Five minutes (OWNER-DECISIONS 460.6, "5 min sounds good"): an instance admin's change in
 # the road panel (core.stress_edits) is in the tiles at once, and other riders' browsers
@@ -875,7 +876,7 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
             kept = " OR ".join([f"({level.predicate(has_facility)})", *extra])
             expression = carried.pop("car_free")
             carried["car_free"] = f"CASE WHEN {kept} THEN {expression} END"
-            carried["car_free_only"] = f"CASE WHEN NOT {kept} THEN {expression} END"
+            carried["car_free_only"] = f"CASE WHEN NOT ({kept}) THEN {expression} END"
     else:
         where = level.where or "true"
     # Only a road is drawn: a public road a bicycle may not use is left to the

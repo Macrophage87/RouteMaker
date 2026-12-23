@@ -288,6 +288,16 @@ StationId = Annotated[str, Field(min_length=1, max_length=64)]
 NeighbourKind = Literal["direct", "calmer", "fewer_turns", "paved", "less_waiting"]
 
 
+def _check_trail_level(body: RouteIn | LoopShapesIn) -> None:
+    """Refuses an `mtb_level` the ride type does not take."""
+    if body.mtb_level is None or body.preset == presets.MOUNTAIN_BIKE:
+        return
+    if not (body.easy_mtb and body.preset in presets.EASY_MTB_PRESETS):
+        raise ValueError("mtb_level applies to Mountain Bike, or with easy_mtb")
+    if body.mtb_level == 0:
+        raise ValueError("mtb_level 0 applies to the Mountain Bike ride type only")
+
+
 class RouteIn(Schema):
     model_config = ConfigDict(extra="forbid")
 
@@ -977,14 +987,7 @@ class RouteIn(Schema):
                 "Mass Ride does not look for climbs: a field that slows below balance speed on a"
                 " climb walks, so the hills slider stops at the fastest time"
             )
-        if (
-            self.mtb_level is not None
-            and self.preset != presets.MOUNTAIN_BIKE
-            and not (self.easy_mtb and self.preset in presets.EASY_MTB_PRESETS)
-        ):
-            raise ValueError("mtb_level applies to Mountain Bike, or with easy_mtb")
-        if self.mtb_level == 0 and self.preset != presets.MOUNTAIN_BIKE:
-            raise ValueError("mtb_level 0 applies to the Mountain Bike ride type only")
+        _check_trail_level(self)
         if self.mtb_preferred is not None and self.preset != presets.MOUNTAIN_BIKE:
             raise ValueError("mtb_preferred applies to the Mountain Bike ride type only")
         if self.easy_mtb and self.preset not in presets.EASY_MTB_PRESETS:
@@ -2582,6 +2585,10 @@ class ProfileOut(Schema):
             "Mass Ride only: the stretches on a leg that could not be traced, where neither"
             " the width nor the junctions are known."
         ),
+    )
+    outside_dc: list[ProfileRangeOut] | None = Field(
+        default=None,
+        description="Mass Ride only: the stretches outside DC (427), which carry no figure.",
     )
     calm: ProfileCalmOut | None = Field(
         default=None,
@@ -5746,9 +5753,8 @@ class LoopShapesIn(Schema):
     assist: StrictBool = Field(default=False, description="As a plan's.")
     trails_off: StrictBool = Field(default=False, description="As a plan's.")
     easy_mtb: StrictBool = Field(default=False, description="As a plan's.")
-    mtb_level: StrictInt | None = Field(
-        default=None, ge=0, le=mtbmode.LEVELS[-1], description="As a plan's."
-    )
+    mtb_level: StrictInt | None = Field(default=None, ge=0, le=4, description="As a plan's.")
+    depart_at: datetime | None = Field(default=None, description="As a plan's.")
     fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
     paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
@@ -5767,6 +5773,11 @@ class LoopShapesIn(Schema):
         description="Roads the rider marked closed, as a plan's: left out of every shape.",
     )
 
+    @field_validator("depart_at")
+    @classmethod
+    def _depart_near_now(cls, value: datetime | None) -> datetime | None:
+        return near_now(value)
+
     @field_validator("start")
     @classmethod
     def start_inside(cls, start: list[float]) -> list[float]:
@@ -5778,6 +5789,7 @@ class LoopShapesIn(Schema):
     def a_loop_ride_type(self):
         if not bike_loop.offered(self.preset):
             raise ValueError(f"{self.preset} does not plan a loop from a start and a distance")
+        _check_trail_level(self)
         return self
 
 
@@ -5847,17 +5859,19 @@ class LoopShapesOut(Schema):
 def route_loop_shapes(request, body: LoopShapesIn):
     watch = plan_cancel.watch_for(request)
     watching = routing.watch_cancel(watch)
-    no_trails = _no_mtb_trails(body)
+    when, at = _start_time(body)
     dials = routing.Dials(
         stress=body.stress,
         hills=body.hills,
-        when=body.when,
+        when=when,
+        zones_at=at,
         carrying=body.carrying,
         assist=body.assist,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
-        mtb_level=None if no_trails else body.mtb_level,
-        mtb_done=no_trails,
+        # On the graph its plan takes, Mountain Bike's level 0 included (`_no_mtb_trails`).
+        mtb_level=None if _no_mtb_trails(body) else body.mtb_level,
+        mtb_done=_no_mtb_trails(body),
         fewer_turns=body.fewer_turns,
         paved=body.paved,
         avoid_gravel=body.preset == presets.ROAD_BIKE,
@@ -5899,8 +5913,9 @@ def _same_docks(body: RouteIn) -> bool:
 
 def _neighbour(body: RouteIn, started: float) -> dict | None:
     """One notch's plan, through the route cache, or None: whatever goes wrong, the option
-    is left out. Without the request's timing recorder, as a transit trip's later rides."""
-    token = timing.start(None)
+    is left out. With a timing recorder of its own, not the request's: the route cache reads
+    its count of failed router calls."""
+    token = timing.start(timing.Timings())
     try:
         if body.preset == presets.BIKESHARE:
             # Only the ride between the rider's docks changes (`_same_docks`).
@@ -6588,6 +6603,7 @@ def _run_body(body: RouteIn, started: float | None) -> dict:
             zones_at,
             run_plan.estimated_s(body.points, pace_kmh, body.loop, target_m),
             body.when,
+            body.points[0],
         ),
         loop=body.loop,
         target_m=target_m,
@@ -6609,7 +6625,8 @@ def _run_body(body: RouteIn, started: float | None) -> dict:
         run = run_plan.plan(body.points, ask, run_plan.Router(until))
     calls = run.calls
     first_s = routing.clock() - first_started
-    if not ask.dark and run_plan.is_dark(zones_at + timedelta(seconds=run.seconds), body.when):
+    finish = zones_at + timedelta(seconds=run.seconds)
+    if not ask.dark and run_plan.is_dark(finish, body.when, body.points[0]):
         # The estimate said the run ends in daylight, the planned run ends after dusk: plan it
         # once more with lit ways, inside the same deadline, only where as much time is left as
         # the first plan took, and keep it only where it ran whole (no call cut, no loop's
@@ -7300,7 +7317,8 @@ def transit_closures(request, params: Query[ClosuresIn], response: HttpResponse)
     # 2026-10-18), struck through on the map as a timetable closure is. Short-lived, so cached
     # for a minute, not five.
     live = wmata_live.client.snapshot() if params.at is None else None
-    named = {s["name"] for s in stations}
+    # Metro's own alone: another system's station may have the same name (VRE's Union Station).
+    named = {s["name"] for s in stations if s["system"] == transit_live.METRO}
     seen: set[str] = set()
     for code in live.closed() if live is not None else {}:
         station = live.stations.get(code)
@@ -7320,11 +7338,11 @@ def transit_closures(request, params: Query[ClosuresIn], response: HttpResponse)
     return {
         "service_day": moment.service_day.isoformat(),
         "stations": stations,
-        "alerts": _station_alerts(live, {s["name"] for s in stations}),
+        "alerts": _station_alerts(live, named | seen),
     }
 
 
-def _station_alerts(live, closed_names: set[str]) -> list[dict]:
+def _station_alerts(live, closed_metro: set[str]) -> list[dict]:
     """The Metro stations a WMATA incident names, and those with an elevator out, for their
     small badges on the map (the owner, 2026-10-18: "Put a little notice marker on all the
     stations that have alerts", "For elevator out, use an X'd out elevator icon"). A closed
@@ -7336,7 +7354,7 @@ def _station_alerts(live, closed_names: set[str]) -> list[dict]:
     out: dict[str, dict] = {}
     for code in sorted(named | lifts):
         station = live.stations.get(code)
-        if station is None or station.name in closed_names:
+        if station is None or station.name in closed_metro:
             continue
         item = out.setdefault(
             station.name,
@@ -7763,8 +7781,10 @@ def _plan(
     far: bool = False,
 ):
     started = getattr(request, "routing_started", None)
-    # A rider's plan on this worker: a later look running here gives way at once.
-    calmer_later.give_way()
+    # A rider's plan on this worker: a later look running here gives way at once (an ordinary
+    # plan's in `_planned`, once no kept answer is found for it).
+    if body.preset in presets.TRANSIT_PRESETS or body.preset in presets.BIKESHARE_PRESETS:
+        calmer_later.give_way()
     if body.preset in presets.TRANSIT_PRESETS:
         try:
             return Status(200, _transit_body(body, started))
@@ -7812,6 +7832,7 @@ def _plan(
             typed=calmer_later.typed(request),
             think=calmer_later.think(request),
             far=far,
+            making=calmer_later.give_way,
         )
         return Status(200, planned)
     except (
@@ -7828,19 +7849,24 @@ def _blocked(body: RouteIn) -> tuple[tuple[tuple[float, float], ...], ...]:
     return tuple(tuple((p[0], p[1]) for p in line) for line in body.blocked_lines)
 
 
-def _bike_dials(body: RouteIn) -> routing.Dials:
-    """The dials of a bike-only plan (not Bikeshare's nor a transit trip's), as asked.
-
-    With a start time (`depart_at`, Plan's day and time; the owner, 2026-11-13: Plan only),
-    the ride time is that moment's where the rider chose none, and the closures are those in
-    force then, as a transit trip's are (`_ride_when`)."""
+def _start_time(body: RouteIn | LoopShapesIn) -> tuple[str | None, datetime | None]:
+    """The ride time and the closures' moment a bike ride is planned at. With a start time
+    (`depart_at`, Plan's day and time; the owner, 2026-11-13: Plan only), the ride time is that
+    moment's where the rider chose none, and the closures are those in force then, as a transit
+    trip's are (`_ride_when`)."""
     at = body.depart_at
     if at is not None and at.tzinfo is None:
         at = at.replace(tzinfo=ridetime.ZONE)
+    return body.when or (ridetime.when_at(at) if at is not None else None), at
+
+
+def _bike_dials(body: RouteIn) -> routing.Dials:
+    """The dials of a bike-only plan (not Bikeshare's nor a transit trip's), as asked."""
+    when, at = _start_time(body)
     return routing.Dials(
         stress=body.stress,
         hills=body.hills,
-        when=body.when or (ridetime.when_at(at) if at is not None else None),
+        when=when,
         zones_at=at,
         closure_bypass=tuple(body.closure_bypass),
         closures_now=body.closures_now,
@@ -7930,6 +7956,7 @@ def _planned(
     typed: bool = False,
     think: bool = False,
     far: bool = False,
+    making: Callable[[], None] | None = None,
 ) -> dict:
     """The plan's answer, from the short-term cache where an identical request was
     answered within its life (`core.route_cache`, v0.7.0 "Faster routing" step 5), else
@@ -7937,7 +7964,8 @@ def _planned(
     or does not run on a trip this long, is followed by a later look for a calmer route
     (`core.calmer_later`); `typed`: no point is the rider's location, so it may keep longer;
     `think`: the connector's `think` asked for it; `far`: a trip past the alternates span, which
-    always gets the look."""
+    always gets the look; `making` is called where the plan is made, not answered from the
+    cache."""
     timings = timing.current()
     # The dials' ride time where they have one: a start time's (`_bike_dials`), not now's.
     when = dials.when or body.when or routing.default_when()
@@ -7960,7 +7988,9 @@ def _planned(
         if kept is not None:
             if timings is not None:
                 timings.note("cache", "hit")
-            return kept
+            return calmer_later.again(kept, key.key) if later else kept
+    if making is not None:
+        making()
     if timings is not None:
         timings.note("cache", "miss" if key is not None else "off")
     failures_before = timings.failures if timings is not None else 0
@@ -8064,6 +8094,10 @@ def _planned(
             think=think,
             far=far,
         )
+        token = (answered.get("calm_search") or {}).get("later")
+        if token and key is not None:
+            arrived = started if started is not None else routing.clock()
+            calmer_later.remember(token, key.key, arrived + calmer_later.keep_s(typed))
     return answered
 
 
@@ -9082,6 +9116,10 @@ class SegmentInfoOut(Schema):
     half_steps: bool | None = Field(
         default=None,
         description="Whether the road data can hold a half step yet; null with no road.",
+    )
+    last_resort: bool = Field(
+        default=False,
+        description="A sidewalk routes use as a last resort: said in place of the level.",
     )
     open: bool | None = Field(
         default=None, description="Whether a bicycle may use it; null when not known."
