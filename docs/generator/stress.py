@@ -871,18 +871,6 @@ CORRECTIONS = """  <section>
 
 """
 
-# The numbers the cost table under fig-ride-costs draws, held to the code by tests/test_about_figures_match_code.py.
-# Row -> (ride types, LTS 3 and LTS 4 calm miles a mile, low and high).
-COST_TABLE = {
-    "Fast": ((("fast", None),), (1.2, 1.4), (2.1, 2.3)),
-    "Group Ride, Mountain Goat": ((("group-ride", None), ("mountain-goat", None)), (1.9, 2.9), (5.4, 6.3)),
-    "Default, Gravel, E-bike, Cargo Bike carrying cargo": (
-        (("default", None), ("gravel", None), ("ebike", None), ("cargo", "cargo")), (2.9, 5.8), (13, 16)),
-    "Cargo Bike with passengers, Tandem": ((("cargo", "people"), ("tandem", None)), (3.2, 6.8), (16, 19)),
-    "Trailmaxxing, Novice and Nervous": ((("trailmaxxing", None), ("novice", None)), (6, 6), (11, 11)),
-    "Mass Ride": ((("mass-ride", None),), (1, 1), (1, 1)),
-}
-
 ROUTES = f"""  <section>
     <h2 id="routes">How ride types and the slider use the ratings</h2>
 <p>A route is chosen by adding up the cost of every stretch it rides. The
@@ -963,12 +951,6 @@ ROUTES = f"""  <section>
 </section>
 
 """
-
-# The numbers fig-junction-costs draws, held to the code by tests/test_about_figures_match_code.py.
-# Crossing -> base cost in calm miles, and the orange and red markers' thresholds (`intersections`).
-JUNCTION_COSTS_MI = {"signal, LTS 3": 0.03, "signal, LTS 4": 0.11, "stop, LTS 3": 0.30, "stop, LTS 4": 0.76,
-                     "hardest": 2}
-JUNCTION_MARKERS_MI = {"orange": 0.15, "red": 0.59}
 
 JUNCTIONS = f"""  <section>
     <h2 id="junctions">Junction warnings</h2><p>Crossings and turns add to a route's cost. Crossing a busy road from a stop sign costs about as much

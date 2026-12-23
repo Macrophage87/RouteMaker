@@ -158,10 +158,6 @@ RATING_FLOW = """<figure id="fig-rating-flow" class="has-narrow">
 <figcaption>The raters and the second check are Claude, an AI model made by Anthropic.</figcaption>
 </figure>"""
 
-# The numbers fig-calm-miles draws, held to the code by tests/test_about_figures_match_code.py.
-# Default's LTS 4 calm miles a mile, low and high, and an LTS 4 crossing from a stop sign, calm miles.
-CALM_MILES_DRAWN = {"default_lts4": (13, 16), "stop_lts4": 0.76}
-
 CALM_MILES = """<figure id="fig-calm-miles" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 640 180" role="img" aria-labelledby="fig-calm-miles-t fig-calm-miles-d" focusable="false" style="min-width:460px">

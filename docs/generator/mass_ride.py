@@ -133,11 +133,6 @@ figures differ. Each section below says what the paper found, then what the app 
 
 """
 
-# The numbers fig-formula draws, held to the code by tests/test_about_figures_match_code.py.
-# The flow formula's factors and its one-lane result (`routemaker.flow`), and riders a minute a foot.
-FORMULA_DRAWN = {"utilisation": 0.7, "density_per_m2": 0.37, "pace_ms": 1.9, "lane_ft": 11, "lane_rpm": 100,
-                 "rpm_per_ft": 9.0}
-
 FLOW = f"""<h2 id="flow">Flow capacity</h2><p>A road's carrying capacity is how many riders pass a point each minute. A lane 11 ft [3.35 m] wide carries
 about 100 riders a minute; two lanes about 200.</p><figure id="fig-formula" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
@@ -282,12 +277,6 @@ to 120, a little above its central 90. The app takes no separate capacity drop a
 figure already describes the bunched state {c("rm_flow_calibration")}.</p>
 
 """
-
-# The numbers fig-length draws, held to the code by tests/test_about_figures_match_code.py.
-# (riders, 11 ft lanes) -> group length at the 7 mph cruise (`flow.group_length_m`): feet and
-# meters at 500 riders, miles at 2,000.
-LENGTH_FT_M = {(500, 2): (1560, 475), (500, 1): (3110, 949)}
-LENGTH_MI = {(2000, 2): 1.18, (2000, 1): 2.36}
 
 LENGTH = f"""<h2 id="length">Density and group length</h2><p>A bigger group, or a narrower road, makes a longer group, and a longer group holds each crossing longer. On two
 lanes, 500 riders are about 1,560 ft [475 m] long.</p><figure id="fig-length" class="has-narrow">
@@ -522,12 +511,6 @@ one road's approaches, not by all its actual approaches.</p>
 
 """
 
-# The numbers fig-hold draws, held to the code by tests/test_about_figures_match_code.py.
-# (riders, lanes) -> minutes one junction is held (`flow.group_length_m` at `flow.CRUISE_PACE_MS`),
-# and the proposed longest hold (`mass_route.HOLD_MINUTES`).
-HOLD_DRAWN = {(100, 2): 0.5, (500, 2): 2.5, (500, 1): 5.1, (2000, 2): 10.1}
-HOLD_MAX_MIN = 5
-
 CLEARANCE = f"""<h2 id="clearance">Crossing clearance</h2>
 <p>A crossing stays held until the last rider is through: about 2 minutes for 200 riders on one lane, about 10 for
 1,000. That is several light cycles, which is why big rides cork.</p>
@@ -700,12 +683,6 @@ COMPARE = f"""<h2 id="compare">The paper and the app side by side</h2>
 </div>
 
 """
-
-# The numbers fig-need draws, held to the code by tests/test_about_figures_match_code.py.
-# Ride size -> riders a minute needed (`mass_route.need_per_min`); what one and two lanes carry
-# (`flow.level_riders_per_min`), and the ride size past which each costs extra.
-NEED_DRAWN = {100: 20, 2000: 400}
-NEED_LANES = {1: (100, 500), 2: (200, 1000)}
 
 ROUTING = f"""<h2 id="routing">How the routing differs</h2>
 <p>Mass Ride keeps to roads, never rides against traffic, avoids hills and turns, and judges each road by how many

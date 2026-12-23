@@ -78,12 +78,6 @@ GLANCE_TRAILS = """<figure id="fig-glance-trails" class="has-narrow">
 <figcaption>One job each: trails, climbs, or mixed surfaces.</figcaption>
 </figure>"""
 
-# The numbers fig-goat-budget draws, held to the code by tests/test_about_figures_match_code.py.
-# A 10 mi direct route and a 13 mi detour: the climbing the 3 extra miles must add, feet, the feet
-# a mile (`routing.CLIMB_PER_EXTRA_M`), and the longest route as a share of the direct one
-# (`presets.seek_distance_ratio` at Mountain Goat's hills).
-GOAT_BUDGET_DRAWN = {"direct_mi": 10, "detour_mi": 13, "climb_ft": 237, "ft_per_mi": 79, "ratio": 1.5, "longest_mi": 15}
-
 GOAT_BUDGET = """<figure id="fig-goat-budget" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 640 232" role="img" aria-labelledby="fig-goat-budget-t fig-goat-budget-d" focusable="false" style="min-width:460px">
