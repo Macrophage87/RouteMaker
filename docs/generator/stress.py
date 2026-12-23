@@ -3,7 +3,7 @@ frontend/src/lib/stressPage.test.ts and the a11y suite.
 """
 
 import agency_compare
-from common import FOLD_CSS, GLANCE_CSS, VERSION, Refs, fold, nav_items, next_link
+from common import FOLD_CSS, GLANCE_CSS, VERSION, Refs, fold, nav_items, next_link, next_map
 from figures import stress as fig
 
 REFS = Refs([
@@ -41,6 +41,7 @@ REFS = Refs([
     ("rm_flow_code", "rm_dcbp_counts"),
     "arlington_bci",
     "ddot_bus_lanes",
+    "fhwa_hpms",
 ])
 c = REFS.c
 
@@ -226,6 +227,8 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
     <p>Ratings change in routes with each map update; re-rated roads change on the map overnight.</p>
       <p>In the District, DDOT's bus lane layer {c("ddot_bus_lanes")} is shown on the road panel and given to the raters as
     information only; it never sets a level by itself.</p>
+    <p>{next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate,", "A road nobody counted shows an estimate,")} for
+    information only: from federal highway data {c("fhwa_hpms")}, or from similar counted roads.</p>
 </section>
 
 """

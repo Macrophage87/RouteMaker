@@ -345,7 +345,7 @@ def _initials(words: list[str]) -> str:
     return "".join(w[0] for w in words if w not in _FILLER)
 
 
-_ORDINALS = {
+ORDINALS = {
     word: f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
     for n, word in enumerate(
         "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth"
@@ -361,7 +361,7 @@ def _key(name: str) -> str:
     from .dc_closures import street_key
 
     # The quadrant is kept: "Fourth Street NW" is not 4th Street Southwest.
-    return " ".join(_ORDINALS.get(w, w) for w in street_key(name).split())
+    return " ".join(ORDINALS.get(w, w) for w in street_key(name).split())
 
 
 def _named(tags: dict, name: str) -> bool:
