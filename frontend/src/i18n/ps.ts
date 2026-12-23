@@ -1208,6 +1208,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route {rank} of {of} chosen: ": "{rank} لار له {of} څخه وټاکل شوه: ",
   "Route planned: ": "لار محاسبه شوه: ",
   "{distance}, {time} moving time, climb {climb}.": "{distance}، {time} حرکت، {climb} ختنه.",
+  "{distance}, {time} moving time.": "{distance}، {time} حرکت.",
   "Walk your bike {distance} to where the ride starts.": "بایسکل {distance} پلی بوځئ تر هغه ځایه چې چلول پیلېږي.",
   "Walk your bike the last {distance} to your destination.": "وروستي {distance} بایسکل پلی تر منزله بوځئ.",
   "Walk {distance} to the start": "پیل ته {distance} پلی",

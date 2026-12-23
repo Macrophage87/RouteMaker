@@ -1208,6 +1208,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route {rank} of {of} chosen: ": "Wout {rank} sou {of} chwazi: ",
   "Route planned: ": "Wout kalkile: ",
   "{distance}, {time} moving time, climb {climb}.": "{distance}, {time} k ap woule, monte {climb}.",
+  "{distance}, {time} moving time.": "{distance}, {time} k ap woule.",
   "Walk your bike {distance} to where the ride starts.": "Mache ak bisiklèt ou {distance} rive kote woulib la kòmanse.",
   "Walk your bike the last {distance} to your destination.": "Mache ak bisiklèt ou dènye {distance} yo rive kote ou prale.",
   "Walk {distance} to the start": "Mache {distance} rive nan depa a",

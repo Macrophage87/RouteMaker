@@ -1208,6 +1208,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route {rank} of {of} chosen: ": "{of} में से रास्ता {rank} चुना गया: ",
   "Route planned: ": "रास्ता निकाला गया: ",
   "{distance}, {time} moving time, climb {climb}.": "{distance}, {time} चलना, {climb} चढ़ाई।",
+  "{distance}, {time} moving time.": "{distance}, {time} चलना।",
   "Walk your bike {distance} to where the ride starts.": "जहाँ सवारी शुरू होती है वहाँ तक साइकिल {distance} पैदल ले जाएँ।",
   "Walk your bike the last {distance} to your destination.": "आख़िरी {distance} साइकिल पैदल अपनी मंज़िल तक ले जाएँ।",
   "Walk {distance} to the start": "शुरुआत तक {distance} पैदल",

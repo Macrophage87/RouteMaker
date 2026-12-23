@@ -734,6 +734,7 @@ export const ES: Readonly<Record<string, string>> = {
   "{name} route chosen: ": "Ruta {name} elegida: ",
   "Route {rank} of {of} chosen: ": "Ruta {rank} de {of} elegida: ",
   "{distance}, {time} moving time, climb {climb}.": "{distance}, {time} en movimiento, subida de {climb}.",
+  "{distance}, {time} moving time.": "{distance}, {time} en movimiento.",
   "{over} over your target of {target}.": "{over} más que su objetivo de {target}.",
   Note: "Nota",
   Warning: "Advertencia",

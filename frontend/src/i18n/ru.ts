@@ -1208,6 +1208,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route {rank} of {of} chosen: ": "Выбран маршрут {rank} из {of}: ",
   "Route planned: ": "Маршрут построен: ",
   "{distance}, {time} moving time, climb {climb}.": "{distance}, {time} в движении, подъём {climb}.",
+  "{distance}, {time} moving time.": "{distance}, {time} в движении.",
   "Walk your bike {distance} to where the ride starts.": "Проведите велосипед {distance} до начала поездки.",
   "Walk your bike the last {distance} to your destination.": "Последние {distance} проведите велосипед до места назначения.",
   "Walk {distance} to the start": "Пешком {distance} до старта",

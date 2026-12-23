@@ -1208,6 +1208,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Route {rank} of {of} chosen: ": "已选第 {rank} 条（共 {of} 条）：",
   "Route planned: ": "路线已计算：",
   "{distance}, {time} moving time, climb {climb}.": "{distance}，移动 {time}，爬升 {climb}。",
+  "{distance}, {time} moving time.": "{distance}，移动 {time}。",
   "Walk your bike {distance} to where the ride starts.": "推车步行 {distance} 到骑行起点。",
   "Walk your bike the last {distance} to your destination.": "最后 {distance} 推车步行到目的地。",
   "Walk {distance} to the start": "步行 {distance} 到起点",
