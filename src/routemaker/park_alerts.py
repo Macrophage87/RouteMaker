@@ -164,8 +164,9 @@ def nova_item(url: str, page: str) -> Item | None:
 
 # NPS, C&O Canal: "<h4>Little Falls (MP 4.7)</h4> <ul><li><span>Work Alert</span>, ...</li>".
 _CHOH_PLACE = re.compile(r"<h4>(.*?)</h4>", re.S | re.I)
-# A state's line: a list item that opens with a coloured state ("<li><span ...>Closed</span>, ...").
-_CHOH_STATE = re.compile(r"<li>\s*<span\b", re.I)
+# A state's line: a list item that opens with a coloured state ("<li><span ...>Closed</span>, ..."),
+# in a paragraph of its own at some places ("<li><p><span ...>Towpath Detour</span>").
+_CHOH_STATE = re.compile(r"<li\b[^>]*>\s*(?:<p\b[^>]*>\s*)?<span\b", re.I)
 _NUMBER = r"(\d+(?:\.\d+)?)"
 _MILES = re.compile(rf"\bMP\s*{_NUMBER}", re.I)
 # A stretch in the words: "Miles 106 - 106.8", "between milepost 84.4 and milepost 89.1".
@@ -175,6 +176,30 @@ _STRETCH = re.compile(
     re.I,
 )
 OPEN = re.compile(r"^\s*open\b", re.I)
+
+
+# A place's heading, whatever its level or attributes.
+_CHOH_HEADING = re.compile(r"<h([1-6])\b[^>]*>(.*?)</h\1>", re.S | re.I)
+
+
+# A list item that opens with other emphasis, where a state is expected.
+_CHOH_OTHER_STATE = re.compile(r"<li\b[^>]*>\s*(?:<p\b[^>]*>\s*)?<(?:strong|b|em|i|u|font)\b", re.I)
+
+
+def choh_unread(page: str) -> int:
+    """How much of the page the reader below cannot see: places with a milepost that have no state
+    or an unknown heading, and items whose state is marked up another way. None on 2026-12-23."""
+    places = list(_CHOH_PLACE.finditer(page))
+    ends = [*(m.start() for m in places), len(page)][1:]
+    read = other = 0
+    for m, end in zip(places, ends, strict=True):
+        if _MILES.search(_text(m.group(1))):
+            # To the next heading: the last place is followed by the page's other lists.
+            block = re.split(r"<h[1-6]\b", page[m.end() : end], maxsplit=1, flags=re.I)[0]
+            read += bool(_CHOH_STATE.search(block))
+            other += len(_CHOH_OTHER_STATE.findall(block))
+    named = sum(bool(_MILES.search(_text(m.group(2)))) for m in _CHOH_HEADING.finditer(page))
+    return named - read + other
 
 
 def choh_items(page: str) -> list[Item]:
@@ -212,6 +237,31 @@ _AA_ENTRY = re.compile(r'<div class="zn-alert-list-entry\b', re.I)
 _AA_BADGE = re.compile(r'<span class="badge[^"]*">(.*?)<', re.S | re.I)
 _AA_TITLE = re.compile(r'<h3 class="zn-title">(.*?)</h3>', re.S | re.I)
 _AA_BODY = re.compile(r'<div class="zn-body">(.*?)</div>', re.S | re.I)
+
+
+_AA_HEADING = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.S | re.I)
+
+
+_AA_EMPTY = re.compile(r'class="alerts-list-paragraph">\s*</div>', re.I)
+
+
+def aacounty_unread(page: str) -> int:
+    """How many of the entries the reader below cannot see, by their boxes, titles or words."""
+    starts = [m.start() for m in _AA_ENTRY.finditer(page)]
+    ends = [*starts, len(page)][1:]
+    entries = [page[a:b] for a, b in zip(starts, ends, strict=True)]
+    whole = sum(bool(_AA_TITLE.search(e) and _AA_BODY.search(e)) for e in entries)
+    return max(len(entries), len(_AA_TITLE.findall(page))) - whole
+
+
+def aacounty_page(page: str) -> bool:
+    """Whether `page` is the closings page with no entry: its own heading, and its list empty. Not
+    seen live: that the list stays in the page when empty is assumed, and one without it is not
+    read."""
+    return _AA_EMPTY.search(page) is not None and any(
+        _text(m.group(1)).lower().startswith("closings, cancellations")
+        for m in _AA_HEADING.finditer(page)
+    )
 
 
 def aacounty_items(page: str) -> list[Item]:
@@ -345,7 +395,7 @@ def _initials(words: list[str]) -> str:
     return "".join(w[0] for w in words if w not in _FILLER)
 
 
-_ORDINALS = {
+ORDINALS = {
     word: f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
     for n, word in enumerate(
         "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth"
@@ -361,7 +411,7 @@ def _key(name: str) -> str:
     from .dc_closures import street_key
 
     # The quadrant is kept: "Fourth Street NW" is not 4th Street Southwest.
-    return " ".join(_ORDINALS.get(w, w) for w in street_key(name).split())
+    return " ".join(ORDINALS.get(w, w) for w in street_key(name).split())
 
 
 def _named(tags: dict, name: str) -> bool:

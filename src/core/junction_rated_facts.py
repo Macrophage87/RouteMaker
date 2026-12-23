@@ -163,7 +163,8 @@ def changes(leg: list, now: dict) -> list[str]:
     if was is not None and is_ is not None and abs(is_ - was) >= LEVEL_STEP:
         out.append(f"level {_step(was)} -> {_step(is_)}")
     count, now_count = stored["count"], now.get("count")
-    if now_count is not None:
+    # A count a ratings set withheld (`core.ratings_set`) is not compared.
+    if now_count is not None and count != rated_facts.UNSTATED:
         if count is None:
             out.append(f"count now {now_count:,} a day (none when rated)")
         elif abs(now_count - count) > rated_facts.COUNT_MARGIN * count:

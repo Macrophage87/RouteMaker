@@ -3,7 +3,7 @@
 // is lettered as the map's markers are (lib/letteredPlaces.ts); a Go row has Ride here first, as Eat's and Water's rows do,
 // and Show on map, which opens the place's card on the map (what's there, its website: lib/stopCard.ts). App.tsx keeps
 // the state; the lists are lib/repair.ts's and lib/places.ts's.
-import { useId, type ReactNode } from "react";
+import { useId, useMemo, useRef, type ReactNode } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { setSource, stopCard, useMap } from "./mapOverlay.ts";
 import { foodWords, repairWords, sightWords } from "../lib/stopWords.ts";
@@ -40,7 +40,8 @@ import {
   type SightResult,
 } from "../lib/places.ts";
 import { WATER_MIN_ZOOM } from "../lib/waterRestrooms.ts";
-import { FOOD_LAYER, FOOD_SOURCE_ID, foodGeoJson, foodLayer, type FoodResult } from "../lib/food.ts";
+import { FOOD_LAYER, FOOD_SOURCE_ID, foodGeoJson, foodLayer, parseFood, searchFood, type FoodResult, type FoodSearch } from "../lib/food.ts";
+import { useCellsInView } from "./cells.ts";
 import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
 import { SHEET_TITLES, type PanelView } from "../lib/sidebar.ts";
 import type { SheetNav } from "./Sheets.tsx";
@@ -282,25 +283,41 @@ export function PlacesOverlay({ getMap, places, on, actionFor }: { getMap: () =>
   return null;
 }
 
-/** Every food place a search found, as dots under the lettered pins, while the Food sheet is open. */
-export function FoodOverlay({ getMap, results, on, actionFor }: { getMap: () => MapLibreMap | null; results: readonly FoodResult[] | null; on: boolean; actionFor: StopActionFor }) {
+/**
+ * Every food place a search found near the map's view, as dots under the lettered pins, while the Food sheet is open.
+ * `results` is the list's own; a search near the rider (`search.scope`) has more on the map than its list has loaded.
+ */
+export function FoodOverlay({ getMap, results, search, on, actionFor }: { getMap: () => MapLibreMap | null; results: readonly FoodResult[] | null; search: FoodSearch | null; on: boolean; actionFor: StopActionFor }) {
+  const show = on && results !== null && results.length > 0;
+  const seen = useCellsInView(getMap, show && search?.scope === "near" ? "food" : "", 0);
+  const dots = useMemo(() => (show ? (seen?.rows.length && search ? searchFood(parseFood(seen.rows), search) : results) : null), [show, seen, search, results]);
+  const byId = useMemo(() => new Map(dots?.map((r) => [r.place.id, r])), [dots]);
+  const byIdNow = useRef(byId);
+  byIdNow.current = byId;
   useMap(
     getMap,
     (map) => {
-      if (!on || !results || results.length === 0) {
+      if (!dots) {
         if (map.getLayer(FOOD_LAYER)) map.setLayoutProperty(FOOD_LAYER, "visibility", "none");
         return;
       }
-      setSource(map, FOOD_SOURCE_ID, foodGeoJson(results));
+      setSource(map, FOOD_SOURCE_ID, foodGeoJson(dots));
       if (!map.getLayer(FOOD_LAYER)) map.addLayer(foodLayer() as never, map.getLayer(ROUTE_BOTTOM_LAYER) ? ROUTE_BOTTOM_LAYER : undefined);
       map.setLayoutProperty(FOOD_LAYER, "visibility", "visible");
-      const byId = new Map(results.map((r) => [r.place.id, r]));
+    },
+    [dots],
+  );
+  // Apart from the dots, so a card stays open while more dots load as the map moves.
+  useMap(
+    getMap,
+    (map) => {
+      if (!show) return;
       return stopCard(map, FOOD_LAYER, (id) => {
-        const r = byId.get(id);
+        const r = byIdNow.current.get(id);
         return r ? { point: [r.place.lon, r.place.lat], words: foodWords(r, new Date()) } : null;
       }, actionFor);
     },
-    [results, on, actionFor],
+    [show, search, actionFor],
   );
   return null;
 }

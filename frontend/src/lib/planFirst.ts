@@ -90,7 +90,7 @@ export function planSentences(
     if (end >= 0) sentences.push([...lead(t("End at "), t("End near "), [{ name: nameAt(end), index: end }]), { text: "." }]);
     else if (!loop) sentences.push([{ text: t("End: tap the map or search for a place.") }]);
   }
-  // The words around the ride type, in the language's own order ("Default ride", "Recorrido Default").
+  // The words around the ride type, in the language's own order ("Everyday ride", "Recorrido Diario").
   const rideLink: Phrase = { text: words.ride, target: { kind: "ride" } };
   // A ride type named as a ride already (Group Ride, Mass Ride, Rebalance Ride) stands alone: never "Mass Ride ride"
   // (the audit's P14).

@@ -406,6 +406,36 @@ class TestSupersede:
         rows = pipeline_overrides.load_approved(fingerprints={})
         assert [r.value["tier"] for r in rows] == [4]
 
+    def test_the_level_reaches_both_pieces_where_osm_later_splits_the_way(self, live) -> None:
+        from types import SimpleNamespace
+
+        from pipeline import rematch
+
+        def way(osm_id, *lons, name="A Street"):
+            tags = {"highway": "secondary", "name": name}
+            return SimpleNamespace(osm_id=osm_id, tags=tags, coordinates=[(x, LAT) for x in lons])
+
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"INSERT INTO {live}.offline_way (osm_way_id, node_ids, geometry, level2, name) "
+                "VALUES (%s, '{1,2}', ST_GeomFromText(%s, 4326), 6, 'A Street')",
+                [WAY, f"LINESTRING({LON} {LAT}, {LON + 0.002} {LAT})"],
+            )
+        edit(live, make_user(), 4)
+        rows = pipeline_overrides.load_approved(fingerprints={})
+        half = LON + 0.001
+        whole = way(WAY, LON, LON + 0.002)
+        assert rematch.resolve(rows, {WAY: whole})[1].entries == ()
+        # The piece that keeps the id, and the new one; a sidewalk beside them is not it.
+        pieces = [way(WAY, LON, half), way(9, half, LON + 0.002)]
+        pieces.append(way(10, LON, LON + 0.002, name=None))
+        found, _ = rematch.resolve(rows, {w.osm_id: w for w in pieces})
+        assert [(r.osm_way_id, r.value["tier"]) for r in found] == [(WAY, 4), (9, 4)]
+        # And where neither piece keeps it.
+        pieces[0] = way(8, LON, half)
+        found, _ = rematch.resolve(rows, {w.osm_id: w for w in pieces})
+        assert sorted(r.osm_way_id for r in found) == [8, 9]
+
     def test_two_live_stress_rows_on_a_way_are_refused_by_the_database(self, live) -> None:
         self.file_row()
         with pytest.raises(IntegrityError), transaction.atomic():

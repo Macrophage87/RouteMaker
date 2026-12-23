@@ -550,9 +550,13 @@ function QueueView({ queue, label, summary, getMap, say, asked, onCurrent, onStr
     say(text);
   };
 
+  // Only the newest question's answer is shown: a slower one for the filter or page before never replaces it.
+  const loadAsked = useRef(0);
   const load = useCallback(
     async (number: number, keep: number | null = null) => {
+      const asking = ++loadAsked.current;
       const found = await fetchRoads(origin, queue, filters, { page: number, perPage, all });
+      if (asking !== loadAsked.current) return null;
       if (typeof found === "string") {
         setProblem(found);
         return null;
@@ -648,7 +652,9 @@ function QueueView({ queue, label, summary, getMap, say, asked, onCurrent, onStr
     async (way: number) => {
       opening.current = way;
       const found = await fetchRoads(origin, queue, NO_FILTERS, { all: true, way });
-      if (opening.current === way) opening.current = null;
+      // Another road was asked for since, or this one is open already.
+      if (opening.current !== way) return;
+      opening.current = null;
       if (typeof found === "string" || found.items.length === 0) return;
       const road = found.items[0];
       setCurrent(road);

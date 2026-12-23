@@ -27,7 +27,7 @@ export interface HighlightMap {
   getLayer(id: string): unknown;
   addLayer(layer: object, before?: string): unknown;
   setPaintProperty?(layer: string, name: string, value: unknown): unknown;
-  isStyleLoaded?(): unknown;
+  getLayersOrder?(): string[];
 }
 
 type Line = LonLat[] | null;
@@ -115,8 +115,9 @@ let hover: Line = null;
 const maps = new Set<HighlightMap>();
 
 function draw(map: HighlightMap): void {
-  // Not before the style is ready (a map just made); the next trail lit draws it.
-  if (map.isStyleLoaded && !map.isStyleLoaded()) return;
+  // Not before the style is there (a map just made has no layers); the next trail lit draws it. Not isStyleLoaded():
+  // it is false while any tile loads, and a trail lit or let go then would never be drawn.
+  if (map.getLayersOrder?.().length === 0) return;
   const data = trailHighlightData([panel, hover]);
   const source = map.getSource(TRAIL_HIGHLIGHT_SOURCE_ID) as { setData?: (d: unknown) => void } | undefined;
   if (source?.setData) source.setData(data);

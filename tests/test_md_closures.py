@@ -223,7 +223,7 @@ class TestReader:
             json.dumps({**layer(), "exceededTransferLimit": True}).encode(),
         ):
             fetch = Fetch({"RoadClosureActive": good, "RoadClosurePlanned": bad})
-            with pytest.raises(FeedError):
+            with pytest.raises((FeedError, ValueError)):  # `refresh` takes both as failed
                 cs.read_sha(fetch, None, None, NOW, lambda s: None)
 
 

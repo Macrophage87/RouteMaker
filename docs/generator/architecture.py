@@ -226,7 +226,7 @@ leave the server.</li>
 <tr><th scope="row">Roads only</th><td>No trails or paths</td><td>Mass Ride; Keep to roads, not trails</td></tr>
 <tr><th scope="row">E-bike</th><td>Leaves out ways closed to e-bikes</td><td>E-bike; Cargo and Bikeshare with assist</td></tr>
 <tr><th scope="row">Weekend</th><td>Roads closed to cars at weekends count as paths</td><td>Weekend rides on the standard graph; weekend Gravel, Mountain Goat, Mountain Bike, Easy MTB trails and e-bike rides near a road closed to cars at weekends are planned on it too, and the better route is kept</td></tr>
-<tr><th scope="row">Off-road</th><td>Unpaved roads and trails open</td><td>Gravel, Mountain Goat; Default and similar ride types when a point is on a dirt trail; Default and the other bikes of your own with Surface's Easy MTB trails</td></tr>
+<tr><th scope="row">Off-road</th><td>Unpaved roads and trails open</td><td>Gravel, Mountain Goat; Everyday and similar ride types when a point is on a dirt trail; Everyday and the other bikes of your own with Surface's Easy MTB trails</td></tr>
 <tr><th scope="row">Mountain bike</th><td>Rated mountain-bike trails open by level</td><td>Mountain Bike; Surface's MTB trails up to Level 2, 3 or 4 on the other bikes of your own</td></tr>
 <tr><th scope="row">Paved</th><td>Gravel, fine gravel and compacted priced as gravel; winding trails priced as an LTS 3 street</td><td>Road Bike</td></tr>
 <tr><th scope="row">Paved weekend</th><td>The paved graph, with roads closed to cars at weekends counted as paths</td><td>Road Bike at the weekend; while it is down, the paved graph</td></tr>
@@ -362,8 +362,8 @@ is read by a person; that report has no automatic threshold.</li>
 bad build can be put back.</li>
 </ul>
 {fig.TIME}
-<p>The base map, contour lines, place search index and transit timetables are refreshed on their own,
-less often. Contours are drawn every 20 to 1,000 ft [6 to 305 m], by zoom (our default), from USGS 1/3 arc-second
+<p>The base map, contour lines and place search index are refreshed on their own, less often; transit
+timetables, every three days. Contours are drawn every 20 to 1,000 ft [6 to 305 m], by zoom (our default), from USGS 1/3 arc-second
 elevation with GDAL {c("gdal")}.</p>
 
 """
@@ -400,7 +400,7 @@ connection and try again."; 20 s for a Detour, the dock list and search during a
 </div>
 <ul>
 <li><strong>Later look.</strong> If the calm search runs out of time or skips a long trip, and on every trip
-over about 19 mi [30 km] in straight lines (not a loop, and not on Fast), the route shows at once and the search goes on when the planner is
+over about 19 mi [30 km] in straight lines (not a loop, and not on Direct), the route shows at once and the search goes on when the planner is
 free; a calmer route found is offered with one button. On such a long trip it first tries up to three calm
 corridors, such as long trails, across the trip's middle, and stops while others are planning. Plan lists up to two
 other corridors that work to choose from.</li>
@@ -486,8 +486,9 @@ has room to fit along it.</figcaption>
 <div class="more-body">
 
 <ul>
-<li><strong>Stress tiles</strong> are Mapbox Vector Tiles {c("mvt_spec")} with one layer, drawn by PostGIS's ST_AsMVT
-{c("postgis_mvt")} for zooms 7 to 16. Zooms 7 to 11 hold only the long traffic-free trails; from 12 every road is drawn,
+<li><strong>Stress tiles</strong> are Mapbox Vector Tiles {c("mvt_spec")}, drawn by PostGIS's ST_AsMVT
+{c("postgis_mvt")} for zooms 7 to 16. Zooms 7 to 11 hold the long traffic-free trails, the
+busiest bike corridors, long calm roads and mountain-bike trails; from 12 every road is drawn,
 merged one feature per class; from 14 one feature per segment (our defaults). The map asks for nothing past zoom
 14 and draws 15 and 16 from it.</li>
 <li><strong>Caching.</strong> A tile's ETag is the live road table's identity, which a rebuild replaces, so a
@@ -536,7 +537,7 @@ clear</td></tr>
 <tr><th scope="row">DC Water active work zones {c("protrack")}</th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
 <tr><th scope="row">WSSC Water main construction {c("protrack")}</th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
 <tr><th scope="row">National Park Service alerts {c("mpd")}</th><td>Every 30 minutes, and hourly by the closure agent</td><td>Park notes; closures the agent can place</td></tr>
-<tr><th scope="row">Transit timetables (GTFS)</th><td>Refreshed about every 45 days</td><td>Scheduled transit times</td></tr>
+<tr><th scope="row">Transit timetables (GTFS)</th><td>Every three days, at night</td><td>Scheduled transit times</td></tr>
 </tbody>
 </table>
 </div>
@@ -556,7 +557,8 @@ not you.</p>
 <h3 id="apps-app">The app</h3>
 <ul>
 <li><strong>Installable app.</strong> The site installs as an app. Its service worker keeps the app's own files for
-offline starts but never caches routes, tiles or account data unless you choose Keep for offline on a planned route
+offline starts, and the closed sites, climbs, intervals and places to eat where you have looked, but never caches
+routes, tiles or account data unless you choose Keep for offline on a planned route
 (up to 10).</li>
 <li><strong>Ride on first use.</strong> Ride mode's code loads when a ride starts, or in the background once the page
 is idle, and is then kept with the app's other files, so rides start offline. With neither, Start says the ride
@@ -692,8 +694,8 @@ to do everything. Thousands of automated tests guard each release.</p>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA {c("wcag22")} for everything outside the
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests</strong> (counted on this release's code): about 14,000 Python tests, run against a real PostGIS
-database, and about 5,000 front-end tests in some 450 files, run in Node. A browser check drives the app in Chromium
+<li><strong>Tests</strong> (counted on this release's code): about 15,000 Python tests, run against a real PostGIS
+database, and about 5,400 front-end tests in some 490 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run {c("rm_scorecard")}. It reports;

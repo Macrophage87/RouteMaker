@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Popup, type Map as MapLibreMap, type MapMouseEvent } from "maplibre-gl";
 import type { LonLat } from "../lib/geo.ts";
 import type { FeatureCards } from "../lib/mapGlue.ts";
-import { fitPopup } from "../lib/popupFit.ts";
+import { fitPopup, holdInRide, rideRoom } from "../lib/popupFit.ts";
 import { stopCardElement, type StopAction, type StopActionFor, type StopCardWords } from "../lib/stopCard.ts";
 
 /** Run `draw` once the map is there (App sets it when MapView is ready), and again when its inputs change. */
@@ -77,13 +77,17 @@ export function closeStopCard(layer?: string) {
   stopPopup = null;
 }
 
-/** Open a stop's card at `point`, kept clear of the panel; `focus` moves the focus into it (a keyboard pick). */
+/** Open a stop's card at `point`, kept clear of the panel and a ride's buttons; `focus` moves the focus into it (a keyboard pick). */
 export function openStopCard(map: MapLibreMap, point: LonLat, words: StopCardWords, action: StopAction | null, focus = false, from: string | null = null) {
   closeStopCard();
   // A keyboard pick: the focus goes back where it was (the list's row, the sheet) when the card closes.
   const returnTo = focus && document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   const body = stopCardElement(words, action, () => closeStopCard());
-  const popup = new Popup({ closeButton: true, maxWidth: "260px", className: "rail-popup place-popup", offset: 12, focusAfterOpen: focus })
+  // In a ride the card goes above its place, or under it where there is no room above, and is held clear of the ride's
+  // buttons (lib/popupFit.ts holdInRide): no side anchors (the far paddings), as the card itself is moved sideways.
+  const room = rideRoom(map.getContainer());
+  const padding = room ? { top: room.top, bottom: 0, left: -9999, right: -9999 } : undefined;
+  const popup = new Popup({ closeButton: true, maxWidth: `${room ? Math.min(260, room.right - room.left) : 260}px`, className: "rail-popup place-popup", offset: 12, focusAfterOpen: focus, padding })
     .setLngLat(point)
     .setDOMContent(body)
     .addTo(map);
@@ -92,14 +96,19 @@ export function openStopCard(map: MapLibreMap, point: LonLat, words: StopCardWor
   element?.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeStopCard();
   });
+  // After the card's own move, which MapLibre listens for first.
+  const hold = () => element && holdInRide(map.getContainer(), element, map.project(point));
+  if (room) map.on("move", hold);
   popup.on("close", () => {
+    map.off("move", hold);
     if (stopPopup === popup) stopPopup = null;
     const lost = document.activeElement === document.body || !document.activeElement?.isConnected;
     if (lost && returnTo?.isConnected) returnTo.focus();
   });
   stopPopup = popup;
   stopFrom = from;
-  if (element && stopFrame) fitPopup(map, element, stopFrame.padding(), stopFrame.instant());
+  if (room) hold();
+  else if (element && stopFrame) fitPopup(map, element, stopFrame.padding(), stopFrame.instant());
 }
 
 /**

@@ -91,6 +91,22 @@ test("the way back never aims past a stop not yet reached, so none is skipped", 
   assert.ok(targets.every((t) => t.atM <= 1500.01), JSON.stringify(targets));
 });
 
+test("joined: where the route turns round at a signal is the way back's own, else the planned route's while still ahead", () => {
+  const turning = { ...planned(), turns_at_m: 900 };
+  // Joined at 700 m, 300 m of way back first: the planned turn is 500 m along.
+  close(joinRoutes(leg(700), turning, 700, new Map()).turns_at_m ?? -1, 500);
+  assert.equal(joinRoutes(leg(700), { ...turning, turns_at_m: 200 }, 700, new Map()).turns_at_m, null, "behind the join: gone");
+  close(joinRoutes({ ...leg(700), turns_at_m: 150 }, planned(), 700, new Map()).turns_at_m ?? -1, 150);
+  assert.equal(joinRoutes(leg(700), planned(), 700, new Map()).turns_at_m, null);
+});
+
+test("joined: planned on the phone where either part still ridden was", () => {
+  assert.equal(joinRoutes({ ...leg(700), offline: true }, planned(), 700, new Map()).offline, true);
+  assert.equal(joinRoutes(leg(700), { ...planned(), offline: true }, 700, new Map()).offline, true);
+  assert.equal(joinRoutes(leg(700), planned(), 700, new Map()).offline, false);
+  assert.equal(joinRoutes(leg(2000), { ...planned(), offline: true }, 2000, new Map()).offline, false, "nothing of the planned route left");
+});
+
 test("joined: the way back, its turn onto the route, then the planned route from there with its own turns", () => {
   const joined = joinRoutes(leg(700), planned(), 700, new Map());
   const line = joined.geometry.coordinates;
@@ -230,7 +246,7 @@ test("Ride mode: a re-plan that finds no route asks for the way back, not for a 
   assert.match(askRoute, /confirmLong: true/);
   assert.match(askRoute, /blocked: blockedRef\.current/);
   // The way back asked after no route to the end, past the stretch left: rendered in RideMode.test.tsx.
-  assert.match(replan, /if \(!result\.ok && !backFirst && !via && !check && startsWayBack\(result\.error\.kind\) && !voided\(\)\)/);
+  assert.match(replan, /if \(!result\.ok && !backFirst && !via && !check && !upgrade && startsWayBack\(result\.error\.kind\) && !voided\(\)\)/);
   // The no-signal timer runs until the way back settles.
   assert.ok(replan.lastIndexOf("window.clearTimeout(timer);") > replan.lastIndexOf("await wayBackRoute("));
   assert.match(replan, /setReplanNote\(note\);\s*tell\(note\);/);

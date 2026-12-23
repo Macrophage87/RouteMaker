@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from test_coverage_areas import two_areas  # noqa: F401  (a fixture)
 
 from core import presets, refine, routing, run_plan, walk_pricing
 from core.dedodge import encode_polyline6
@@ -141,6 +142,20 @@ class TestDials:
         assert run_plan.is_dark_over(before_dusk, 60 * 60)
         # Starting before civil dawn is dark however long the run.
         assert run_plan.is_dark_over(datetime(2026, 11, 2, 5, 30, tzinfo=EASTERN), 3 * 3600)
+
+    @pytest.mark.parametrize(
+        ("at", "in_naples", "in_washington"),
+        [
+            (datetime(2026, 12, 23, 17, 45, tzinfo=EASTERN), False, True),
+            (datetime(2027, 6, 21, 20, 58, tzinfo=EASTERN), True, False),
+            (datetime(2027, 6, 21, 5, 45, tzinfo=EASTERN), True, False),
+        ],
+    )
+    def test_dark_is_the_suns_where_the_run_starts(self, at, in_naples, in_washington) -> None:
+        naples = [-81.79, 26.14]
+        assert run_plan.is_dark(at, start=naples) is in_naples
+        assert run_plan.is_dark(at, start=START) is in_washington
+        assert run_plan.is_dark_over(at, 0, start=naples) is in_naples
 
     def test_the_finish_is_estimated_from_the_target_or_the_straight_lines(self) -> None:
         pace = 10.8  # 3 m/s
@@ -899,6 +914,21 @@ class TestTheApi:
         if day <= now:
             day = day.replace(year=now.year + 1)
         return deer_closures.sun_times(day.date(), altitude_deg=run_plan.CIVIL_TWILIGHT_DEG)[1]
+
+    def test_a_run_in_naples_is_dark_by_the_sun_there(
+        self,
+        client,
+        fake_router,
+        two_areas,  # noqa: F811
+    ) -> None:
+        # A quarter of an hour after Washington's civil dusk it is still light in Naples.
+        at = self._dusk_next_21_december() + timedelta(minutes=15)
+        for points, dark in (([list(START), list(END)], True), ([[-81.79, 26.14]] * 2, False)):
+            points = [points[0], [points[0][0] + 0.02, points[0][1]]]
+            asked = {"points": points, "preset": "run", "depart_at": at.isoformat()}
+            response = post(client, asked)
+            assert response.status_code == 200, response.content
+            assert response.json()["run"]["dark"] is dark
 
     def test_a_run_starting_before_dusk_and_ending_after_it_favours_lit_ways(
         self, client, fake_router

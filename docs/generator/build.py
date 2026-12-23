@@ -18,7 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 # Every page in frontend/public/about, in build order.
 PAGES = [
     "how-it-works", "using", "accessibility", "stress", "routing", "ride-types", "architecture",
-    "assistants", "acknowledgements", "mass-ride", "trails", "welcome", "android-beta",
+    "assistants", "acknowledgements", "mass-ride", "trails", "coverage", "welcome", "android-beta",
 ]  # fmt: skip
 DEFAULT_OUT = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "public" / "about"
 

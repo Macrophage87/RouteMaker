@@ -7,6 +7,9 @@ the groundwork only: what the chunks are, the range of minted ids each one owns,
 floors each one is held to. Today's rebuild is still one chunk, the whole map
 (`WHOLE_MAP`), and every value it reads from here is the value it used before.
 
+The plan has since moved to pieces made of whole counties, with metros kept whole across state
+lines (docs/chunked-build/pieces.json). They replace the state table below when they are built.
+
 Nothing here names a map area. A chunk is made of states, and the states of a build come
 from the areas being built (`pipeline.source.AREA_STATES`); the only list in this file is
 the merges, which are data.
@@ -32,12 +35,8 @@ STATE_FIPS: dict[str, int] = {
     "WI": 55, "WY": 56, "PR": 72,
 }  # fmt: skip
 
-# States prepared together. Every other state is a chunk of its own. A chunk is prepared with
-# an overlap strip of its neighbors, which is the answer for any cut, along a river or a land
-# border, so a metro across a state line (New York, Philadelphia, Pittsburgh's GAP into
-# Maryland) does not by itself call for a merge. A merge is the rare exception, for a state too
-# small to be a chunk: DC, merged with Maryland. Virginia stays apart, cut along the Potomac;
-# Pennsylvania along the Mason-Dixon line (the proof tests are in docs/CHUNKED-BUILD-PLAN.md).
+# States prepared together, from the earlier plan of one chunk a state; every other state is a
+# chunk of its own. Superseded by the county pieces (docs/CHUNKED-BUILD-PLAN.md).
 MERGED_CHUNKS: dict[str, tuple[str, ...]] = {
     "dc-md": ("DC", "MD"),
 }

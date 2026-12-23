@@ -16,16 +16,16 @@ async function picker(preset: PresetId = "default", dials: Dials = startDials(pr
 test("one button shows the ride type in use, and Change opens the ride types", async () => {
   const { screen } = await picker("default");
   assert.equal(screen.all("dialog").length, 0, "closed at first");
-  const opener = screen.button(/^Default.*Change$/);
+  const opener = screen.button(/^Everyday.*Change$/);
   assert.equal(opener.getAttribute("aria-haspopup"), "dialog");
   await click(opener);
   assert.ok(screen.dialog("Choose a ride type"));
 });
 
-test("Cargo Bike's loads are a group named for cargo or passengers, each button named by its label", async () => {
+test("Cargo's loads are a group named for cargo or passengers, each button named by its label", async () => {
   const { screen } = await picker("default");
   await click(screen.button(/Change$/));
-  const loads = screen.get("group", "Cargo Bike: cargo or passengers");
+  const loads = screen.get("group", "Cargo: cargo or passengers");
   const names = [...loads.querySelectorAll("button")].map((b) => b.textContent ?? "");
   for (const load of CARRYINGS) assert.ok(names.some((n) => n.startsWith(load.label)), load.label);
 });
@@ -39,7 +39,7 @@ test("each load shows its short summary, and a screen reader hears the full hint
   assert.equal(button.textContent?.split(passengers.hint).length, 2, "the full hint is there once, for the screen reader");
 });
 
-test("choosing Cargo with passengers chooses Cargo Bike carrying people, and closes the ride types", async () => {
+test("choosing Cargo with passengers chooses Cargo carrying people, and closes the ride types", async () => {
   const { screen, chosen } = await picker("default");
   await click(screen.button(/Change$/));
   await click(screen.button(/^Cargo with passengers/));
@@ -51,6 +51,6 @@ test("choosing Cargo with passengers chooses Cargo Bike carrying people, and clo
 
 test("the button names the load in use in the interface's words", async () => {
   const { screen } = await picker("cargo", startDials("cargo", "people"));
-  assert.match(screen.button(/Change$/).textContent ?? "", /, cargo with passengers/);
+  assert.match(screen.button(/Change$/).textContent ?? "", /^Cargo with passengers/);
   assert.doesNotMatch(screen.text(), /carrying people/i);
 });

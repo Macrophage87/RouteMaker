@@ -18,7 +18,47 @@
   ],
   "outside": [
     {"name": "Philadelphia", "lon": -75.1652, "lat": 39.9526},
-    {"name": "Richmond", "lon": -77.4360, "lat": 37.5407},
-    {"name": "Pittsburgh", "lon": -79.9959, "lat": 40.4406}
-  ]
+    {"name": "New York", "lon": -74.0060, "lat": 40.7128},
+    {"name": "Cleveland", "lon": -81.6944, "lat": 41.4993},
+    {"name": "Raleigh", "lon": -78.6382, "lat": 35.7796},
+    {"name": "Miami", "lon": -80.1900, "lat": 25.7700}
+  ],
+  "about_areas": "One sample trip for every map area in src/config/settings.py (tests/test_every_area.py and frontend/src/lib/everyArea.test.ts fail on an area without one). from and to are landmarks in the area and beyond every other; names and report311 are as above. highway is a numbered state road there, with its street name. feeds are the work-zone feeds (core.workzones.FEEDS) that cover the trip, [] where the area has only the closure agent's pages. sunset is the region's clock at from on 2026-12-21.",
+  "areas": {
+    "dc-baltimore": {
+      "from": {"name": "Lincoln Memorial", "lon": -77.0502, "lat": 38.8893, "names": {"state": "District of Columbia", "county": "", "city": "Washington"}, "report311": "dc"},
+      "to": {"name": "Bethesda Metro Center", "lon": -77.0941, "lat": 38.9845, "names": {"state": "Maryland", "county": "Montgomery County", "city": "Bethesda"}, "report311": "moco"},
+      "highway": ["MD 355", "Wisconsin Avenue"], "feeds": ["md"], "sunset": "16:49"
+    },
+    "southwest-florida": {
+      "from": {"name": "Cambier Park, Naples", "lon": -81.7975, "lat": 26.1406, "names": {"state": "Florida", "county": "Collier County", "city": "Naples"}, "report311": "naples"},
+      "to": {"name": "Riverside Park, Bonita Springs", "lon": -81.7787, "lat": 26.3398, "names": {"state": "Florida", "county": "Lee County", "city": "Bonita Springs"}, "report311": "bonita-springs"},
+      "highway": ["FL 84", "Davis Boulevard"], "feeds": [], "sunset": "17:40"
+    },
+    "virginia": {
+      "from": {"name": "Maymont", "lon": -77.4776, "lat": 37.5363, "names": {"state": "Virginia", "county": "", "city": "Richmond"}, "report311": "richmond"},
+      "to": {"name": "Virginia State Capitol", "lon": -77.4336, "lat": 37.5388, "names": {"state": "Virginia", "county": "", "city": "Richmond"}, "report311": "richmond"},
+      "highway": ["VA 147", "Cary Street Road"], "feeds": ["va"], "sunset": "16:54"
+    },
+    "western-md-pittsburgh": {
+      "from": {"name": "Point State Park", "lon": -80.013, "lat": 40.4416, "names": {"state": "Pennsylvania", "county": "Allegheny County", "city": "Pittsburgh"}, "report311": "pittsburgh"},
+      "to": {"name": "Schenley Plaza", "lon": -79.953, "lat": 40.4425, "names": {"state": "Pennsylvania", "county": "Allegheny County", "city": "Pittsburgh"}, "report311": "pittsburgh"},
+      "highway": ["PA 51", "Saw Mill Run Boulevard"], "feeds": [], "sunset": "16:56"
+    },
+    "virginia-rest": {
+      "from": {"name": "Roanoke Star", "lon": -79.9323, "lat": 37.251, "names": {"state": "Virginia", "county": "", "city": "Roanoke"}, "report311": "roanoke-city"},
+      "to": {"name": "Elmwood Park", "lon": -79.9398, "lat": 37.2686, "names": {"state": "Virginia", "county": "", "city": "Roanoke"}, "report311": "roanoke-city"},
+      "highway": ["VA 419", "Electric Road"], "feeds": ["va"], "sunset": "17:05"
+    },
+    "west-virginia": {
+      "from": {"name": "West Virginia State Capitol", "lon": -81.6123, "lat": 38.3365, "names": {"state": "West Virginia", "county": "Kanawha County", "city": "Charleston"}, "report311": "wv"},
+      "to": {"name": "Coonskin Park", "lon": -81.577, "lat": 38.386, "names": {"state": "West Virginia", "county": "Kanawha County", "city": ""}, "report311": "wv"},
+      "highway": ["WV 61", "MacCorkle Avenue"], "feeds": [], "sunset": "17:09"
+    },
+    "maryland-delaware": {
+      "from": {"name": "The Green, Dover", "lon": -75.527, "lat": 39.1567, "names": {"state": "Delaware", "county": "Kent County", "city": "Dover"}, "report311": "dover-de"},
+      "to": {"name": "Killens Pond State Park", "lon": -75.539, "lat": 38.985, "names": {"state": "Delaware", "county": "Kent County", "city": ""}, "report311": "de"},
+      "highway": ["DE 8", "Forrest Avenue"], "feeds": ["de"], "sunset": "16:42"
+    }
+  }
 }

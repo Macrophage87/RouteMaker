@@ -33,11 +33,14 @@ from __future__ import annotations
 import json
 import logging
 import math
+import sys
+from array import array
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from routemaker.compact import Cells, Line
 from routemaker.geo import haversine_lonlat
 
 logger = logging.getLogger(__name__)
@@ -83,7 +86,7 @@ CLEARANCE_M = 25.0
 _CELL = 0.001
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Barrier:
     """One barrier node, or one flight of steps (kind `steps`, located at its middle)."""
 
@@ -92,9 +95,9 @@ class Barrier:
     lat: float
     width_m: float | None
     # Points on the barrier's own way(s) beside it: matched against the line, and excluded.
-    beside: tuple[tuple[float, float], ...]
+    beside: Sequence[tuple[float, float]]
     # A flight of steps' vertices; empty for a node barrier.
-    line: tuple[tuple[float, float], ...] = ()
+    line: Sequence[tuple[float, float]] = ()
 
 
 def impassable(barrier: Barrier) -> bool:
@@ -130,15 +133,13 @@ def width_unmapped(barrier: Barrier) -> bool:
 # -- the snapshot ----------------------------------------------------------------------------
 
 
-def _cell(lon: float, lat: float) -> tuple[int, int]:
-    return (math.floor(lon / _CELL), math.floor(lat / _CELL))
-
-
 @dataclass
 class Index:
     barriers: list[Barrier]
-    nodes: dict[tuple[int, int], list[int]]
-    steps: dict[tuple[int, int], list[tuple[int, int]]]  # cell -> (barrier index, vertex index)
+    nodes: Cells  # the barrier nodes, by their place in `barriers`
+    steps: Cells  # the steps' vertices, by their place in the next two
+    step_barrier: array
+    step_vertex: array
     built: str | None
 
     @property
@@ -149,22 +150,21 @@ class Index:
 def index_of(data: dict) -> Index:
     """The lookup for a snapshot (`geodata/barriers.json`)."""
     barriers: list[Barrier] = []
-    nodes: dict[tuple[int, int], list[int]] = {}
-    steps: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    step_barrier, step_vertex = array("i"), array("i")
     for row in data.get("barriers") or []:
         lon, lat, kind, width, beside = row
         barriers.append(
             Barrier(
-                kind=str(kind),
+                kind=sys.intern(str(kind)),
                 lon=float(lon),
                 lat=float(lat),
                 width_m=None if width is None else float(width),
-                beside=tuple((float(x), float(y)) for x, y in beside),
+                beside=Line(beside),
             )
         )
-        nodes.setdefault(_cell(lon, lat), []).append(len(barriers) - 1)
+    nodes = Cells(_CELL, ((b.lon, b.lat, b.lon, b.lat) for b in barriers))
     for line in data.get("steps") or []:
-        vertices = tuple((float(x), float(y)) for x, y in line)
+        vertices = Line(line)
         if len(vertices) < 2:
             continue
         # The middle of the flight: its middle vertex, or its middle segment's midpoint.
@@ -176,13 +176,15 @@ def index_of(data: dict) -> Index:
         )
         barriers.append(
             Barrier(
-                kind=STEPS, lon=mid[0], lat=mid[1], width_m=None, beside=(first_mid,),
+                kind=STEPS, lon=mid[0], lat=mid[1], width_m=None, beside=Line((first_mid,)),
                 line=vertices,
             )
         )  # fmt: skip
-        for j, (x, y) in enumerate(vertices):
-            steps.setdefault(_cell(x, y), []).append((len(barriers) - 1, j))
-    return Index(barriers=barriers, nodes=nodes, steps=steps, built=data.get("built"))
+        step_barrier.extend([len(barriers) - 1] * len(vertices))
+        step_vertex.extend(range(len(vertices)))
+    corners = (barriers[b].line[j] for b, j in zip(step_barrier, step_vertex, strict=True))
+    steps = Cells(_CELL, ((x, y, x, y) for x, y in corners))
+    return Index(barriers, nodes, steps, step_barrier, step_vertex, data.get("built"))
 
 
 @lru_cache(maxsize=1)
@@ -198,13 +200,6 @@ def snapshot() -> Index:
 
 
 # -- matching a line -------------------------------------------------------------------------
-
-
-def _near(index: dict, lon: float, lat: float) -> Iterable:
-    cx, cy = _cell(lon, lat)
-    for dx in (-1, 0, 1):
-        for dy in (-1, 0, 1):
-            yield from index.get((cx + dx, cy + dy), ())
 
 
 def _to_segment_m(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -237,7 +232,7 @@ def crossings(line: Sequence[Sequence[float]], index: Index | None = None) -> li
         if i:
             along += haversine_lonlat(line[i - 1], line[i])
         here = (lon, lat)
-        for b in _near(index.nodes, lon, lat):
+        for b in index.nodes.around(lon, lat):
             if b in found:
                 continue
             barrier = index.barriers[b]
@@ -247,7 +242,8 @@ def crossings(line: Sequence[Sequence[float]], index: Index | None = None) -> li
             if any(_to_segment_m(p, a, z) <= ALONG_M for p in barrier.beside for a, z in sides):
                 found[b] = along
         steps_here: dict[int, int] = {}
-        for b, j in _near(index.steps, lon, lat):
+        for corner in index.steps.around(lon, lat):
+            b, j = index.step_barrier[corner], index.step_vertex[corner]
             vertex = index.barriers[b].line[j]
             if haversine_lonlat(here, vertex) <= MATCH_M:
                 steps_here[b] = j

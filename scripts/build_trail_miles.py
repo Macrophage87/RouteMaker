@@ -64,7 +64,8 @@ Where mile 0 is, for each line (each joined piece of a trail on its own):
 - with one marker, the line runs away from the trail's MILE_ZERO end where the
   table has the trail, else from the end that makes the figure closest to its
   distance along; `s` is the post's metres less its metres along, so the
-  computed mile agrees with it;
+  computed mile agrees with it; one that puts the line's first point more than
+  FIT_RESIDUAL_M before mile 0 counts as no post;
 - with none, only a trail in MILE_ZERO whose mile-0 point lies within
   MILE_ZERO_NEAR_M (about a mile, 1.5 km) of an end of this line gets a line,
   starting there, `s` 0. Any other line is left out: no mile is guessed for it.
@@ -459,7 +460,9 @@ def orient(
         if backwards:
             line.reverse()
             along = total - along
-        return line, round(posted - along)
+        if posted - along >= -FIT_RESIDUAL_M:
+            return line, round(posted - along)
+        # Mile 0 far along the line: which way the miles run is not known, so as if no post.
     if zero is None:
         return None
     if metres(line[-1], zero) < metres(line[0], zero):

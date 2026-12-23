@@ -51,8 +51,10 @@ export interface FoodFinderProps {
   status: string;
   /** The results shown (a page or more of them), in order; null before a search. */
   results: readonly FoodResult[] | null;
-  /** How many matched in all. */
+  /** How many matched in all, or so far where that is not known (app/foodData.ts). */
   total: number;
+  /** Which search the results are from: another starts at the first few again. Absent: another `total` does. */
+  searchNumber?: number;
   onMore: () => void;
   /** The rest of the page shown (its Show more): how many rows show now, for the status line to say. */
   onRest?: (shown: number) => void;
@@ -82,7 +84,8 @@ export function FoodFinder(props: FoodFinderProps): ReactElement {
   // The rest of the page, behind Show more until asked for; a new search starts at the first few again.
   const [rest, setRest] = useState(false);
   const firstId = results?.[0]?.place.id;
-  useEffect(() => setRest(false), [firstId, total]);
+  const search = props.searchNumber ?? total;
+  useEffect(() => setRest(false), [firstId, search]);
   const shown = foodRowsShown(found, rest);
   useEffect(() => {
     const from = focusFrom.current;

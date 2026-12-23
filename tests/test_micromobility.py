@@ -139,6 +139,19 @@ def test_docks_in_the_view_with_their_counts():
     assert docks["Shut"].closed and docks["Silent"].closed and not docks["Open"].closed
 
 
+def test_a_dock_that_does_not_rent_has_no_bikes_and_one_that_takes_none_back_no_slots():
+    snapshot = street(
+        dock("No rent", 0, 7, 3, ebikes=2, renting=False),
+        dock("No return", 100, 7, 3, ebikes=2, returning=False),
+    )
+    lon, lat = snapshot.stations[0].lon, snapshot.stations[0].lat
+    box = (lon - 0.01, lat - 0.01, lon + 0.01, lat + 0.01)
+    docks = {d.name: d for d in micromobility.docks_in(snapshot, box)}
+    assert not any(d.closed for d in docks.values())
+    counts = {name: (d.classic, d.ebikes, d.docks) for name, d in docks.items()}
+    assert counts == {"No rent": (0, 0, 3), "No return": (5, 2, 0)}
+
+
 def test_free_bikes_have_no_ids_and_rounded_positions():
     snapshot = street()
     snapshot = gbfs.Snapshot(

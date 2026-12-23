@@ -100,7 +100,7 @@ import math
 from collections import defaultdict
 from collections.abc import Callable, Sequence, Set
 
-from . import surfaces, trailaccess
+from . import facility, surfaces, trailaccess
 from . import tags as osm_tags
 from .facility import _angle_between, _bearing, _point_segment_m, _samples
 from .geo import area_projection
@@ -213,6 +213,8 @@ def bicycle_open(tags: dict[str, str]) -> bool:
     if highway in MOTORWAY_HIGHWAY:
         return bicycle in ("yes", "designated", "permissive", "official")
     if highway not in OPEN_ROAD_HIGHWAY:
+        return False
+    if bicycle in (None, facility.USE_SIDEPATH) and tags.get("motorroad") == "yes":
         return False
     if bicycle is not None:
         return any(part.strip() in GRANTING_BICYCLE for part in bicycle.split(";"))
@@ -704,11 +706,19 @@ def trail_crossings(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> s
                     step = _metres(a, b)
                     corner[node_ids[i]].append((node_ids[i + 1], step, osm_id))
                     corner[node_ids[i + 1]].append((node_ids[i], step, osm_id))
+    # A second pass over `ways` (so a list, never a generator), for these nodes only.
+    wanted = set(corner).union(*(p[0] for p in pieces.values()))
+    for osm_id, tags, node_ids, _coords in ways:
+        if osm_id in closed or len(node_ids) < 2 or wanted.isdisjoint(node_ids):
+            continue
+        if tags.get("footway") in ("sidewalk", *CROSSWALK_KINDS) and is_link_candidate(tags):
             continue
         if not bicycle_open(tags):
             continue
         trail = tags.get("highway") in TRAIL_HIGHWAY
         for node in node_ids:
+            if node not in wanted:
+                continue
             open_at[node].add(osm_id)
             if trail:
                 trail_at[node].add(osm_id)
