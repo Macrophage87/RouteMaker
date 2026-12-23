@@ -48,8 +48,8 @@ export const BUS_NAME_MIN_ZOOM = 17;
 export const COMMUTER_MIN_ZOOM = 18;
 /**
  * A commuter bus stop's tile, violet so it is told from the plain bus tile, Metro's lines and the route's blue (the
- * owner, 2026-12-23: "Commuter busses and metro busses should have different colors"): the light map's 4.2:1 or more
- * on its surfaces, its white bus 7.1:1; the dark map's 3.4:1 or more, its near-black bus 5.4:1.
+ * owner, 2026-12-23: "Commuter busses and metro busses should have different colors"): the light map's 4.3:1 on its background
+ * (#ccc), its white bus 7.0:1, and apart from the restroom marker; the dark map's 3.4:1 or more, its near-black bus 5.4:1.
  */
 export const COMMUTER_TILE = "#7e22ce";
 export const COMMUTER_TILE_DARK_MAP = "#a78bfa";
