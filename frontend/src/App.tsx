@@ -44,7 +44,7 @@ import {
   type RailStatus,
 } from "./lib/railClosures.ts";
 import { onSharedTick } from "./lib/sharedTick.ts";
-import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, insideCoverage, setCoverageRings, type LonLat } from "./lib/geo.ts";
+import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, holdLinked, insideCoverage, knownOutside, setCoverageRings, type LonLat } from "./lib/geo.ts";
 import { formatDistance, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
@@ -52,7 +52,7 @@ import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "
 import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
-import { keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
+import { DC_CENTRE, keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
 import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
@@ -164,7 +164,7 @@ import { movePoint, planEdits, travelSaid, type Snapshot as PlanSnapshot } from 
 import { mapWhen } from "./lib/rideTime.ts";
 import { registerStressProtocol } from "./lib/stressProtocol.ts";
 import { corridorStress } from "./lib/corridorStore.ts";
-import { refreshStressTiles } from "./lib/mapStyle.ts";
+import { OPENING_ZOOM, refreshStressTiles } from "./lib/mapStyle.ts";
 import * as maplibregl from "maplibre-gl";
 import {
   FINDING_LOCATION,
@@ -512,6 +512,7 @@ const OPEN_AT = atFromHash(window.location.hash);
 // Without a spot in the link, the map opens near the rider's last location (lib/openingView.ts), with last visit's
 // areas, so it neither opens on DC nor holds the spot outside its pan limits.
 restoreAreas();
+holdLinked(OPEN_AT ? [OPEN_AT, ...initialPlan.points] : initialPlan.points);
 const OPEN_NEAR = OPEN_AT ? null : readLastSpot();
 // A shared route's link (v0.7.0, "share the identical route"; lib/sharedRoutes.ts): the exact line it names is
 // read before the link's first plan is answered, so the line opens unchanged rather than planned again.
@@ -7980,6 +7981,8 @@ export function App() {
                 [w - MAX_BOUNDS_PAD, s - MAX_BOUNDS_PAD],
                 [e + MAX_BOUNDS_PAD, n + MAX_BOUNDS_PAD],
               ]);
+              // A spot link's place, now known to be off this map: the map opens as usual.
+              if (OPEN_AT && knownOutside(OPEN_AT)) map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
               if (addCoverageMask(map, coverage)) setCoverageShown(true);
             }
           });
