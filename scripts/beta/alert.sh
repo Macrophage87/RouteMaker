@@ -16,7 +16,14 @@
 #                                  certificate is near its end; when the api's log shows server
 #                                  errors or slow route plans; and when a container restarts or
 #                                  is killed for memory, or the host runs low on memory or disk
-#                                  (docs/BETA-RUNBOOK.md, "Alerts"). Skipped while a deploy pass runs.
+#                                  (docs/BETA-RUNBOOK.md, "Alerts"). Out-of-memory kills inside a
+#                                  container (its cgroup's oom_kill count) are posted at once for
+#                                  the worker and postgis; the api's, with its gunicorn workers'
+#                                  SIGKILL and WORKER TIMEOUT lines, at 3 in an hour. Skipped
+#                                  while a deploy pass runs.
+#   alert.sh daily                 one short post a day, even when all is well: memory kills,
+#                                  the api's killed workers, the newest backup, disk, certificate
+#                                  and how many watch runs finished in 24 h
 #   alert.sh status updating|done  the release agent's calls around a deploy: riders' status line
 #                                  says "Updating" until done (see "The riders' status line")
 #   alert.sh send KEY ID MESSAGE   post MESSAGE unless KEY last posted the same ID (within a day)
@@ -24,7 +31,8 @@
 #   alert.sh clear KEY MESSAGE     KEY is fine: post MESSAGE if KEY had posted, and forget it
 #   alert.sh heartbeat             ping HEALTHCHECK_PING_URL from the beta's .env (an off-host
 #                                  uptime check, such as Healthchecks.io), only while the api's
-#                                  local /healthz answers ok; unset, nothing is pinged
+#                                  local /healthz answers ok and a watch finished in the last 30
+#                                  minutes; unset, nothing is pinged
 #   alert.sh scorecard             the nightly route scorecard (docs/SCORECARD.md): plan the fixed
 #                                  trips on the local api, keep the run in $RM_STATE/scorecard, and
 #                                  post once what moved since the nights before; nothing when
@@ -33,9 +41,9 @@
 #                                  10 minutes for a deploy or watch pass; a run that fails is
 #                                  posted once that day.
 #   alert.sh scorecard-report      the newest kept run's whole table, against the nights before
-#   alert.sh install [--no-enable] copy this script into $RM_STATE/cd/bin and write three systemd
+#   alert.sh install [--no-enable] copy this script into $RM_STATE/cd/bin and write four systemd
 #                                  --user timers: `watch` about every 10 minutes, `heartbeat`
-#                                  every 5, `scorecard` at 3 AM Eastern
+#                                  every 5, `scorecard` at 05:15 UTC, `daily` at 12:00 UTC
 #   alert.sh uninstall             stop and remove those timers (keeps the webhook and state)
 #
 # Release notes go to a second channel, one riders can read and not post in:
@@ -56,19 +64,23 @@
 # HEALTHCHECK_PING_URL, BETA_API_PORT and RM_BETA_HOST; it never sources the file.
 # CURL names the curl binary [curl]; RM_ALERT_COMPOSE and RM_ALERT_SMOKE stand in for
 # beta-compose.sh and smoke-test.sh, and RM_ALERT_DOCKER, RM_ALERT_OPENSSL, RM_ALERT_DF and
-# RM_ALERT_MEMINFO for docker, openssl, df and /proc/meminfo (the tests use stubs).
+# RM_ALERT_MEMINFO for docker, openssl, df and /proc/meminfo, RM_ALERT_PROC and
+# RM_ALERT_CGROUP_ROOT for /proc and /sys/fs/cgroup (the tests use stubs).
 # Thresholds, all our defaults and unmeasured until beta has a dozen riders; any can be set in
 # vars.sh: RM_ALERT_TRAILS (1: the smoke tests plan on the trail graphs too; 0 for a host
 # without trail routers), RM_ALERT_CERT_DAYS (14), RM_ALERT_5XX (3 in the last 10 minutes),
 # RM_ALERT_SLOW_S (30 s for a route plan) and RM_ALERT_SLOW_N (3 of them), RM_ALERT_MEM_MIB
 # (300 MiB available), RM_ALERT_DISK_MIB (2048 MiB free on /, Docker's disk,
-# DATA_ROOT and RM_STATE).
+# DATA_ROOT and RM_STATE), RM_ALERT_API_KILLS (3 api workers killed or timed out in an hour),
+# RM_ALERT_WATCH_MIN (30: the heartbeat pings only if a watch finished this recently),
+# RM_ALERT_DAILY_RUNS (100 watch runs in a day; fewer makes the daily post say ATTENTION).
 set -uo pipefail
 export LC_ALL=C
 
 UNIT=routemaker-beta-alert
 HEARTBEAT_UNIT=routemaker-beta-heartbeat
 SCORECARD_UNIT=routemaker-beta-scorecard
+DAILY_UNIT=routemaker-beta-daily
 # Discord refuses a message over 2000 characters.
 MAX_CHARS=1900
 # A failure that lasts is posted again once a day, so a muted channel is not the only record.
@@ -176,7 +188,7 @@ failing() { # key id message
 }
 
 cmd_watch() {
-	local out rc fails
+	local out rc fails backup ran=""
 	# A deploy stops the api on purpose: no alert for that (the agent reports its own result).
 	# The lock is held for the whole check, so a deploy cannot start under it (its pass waits
 	# for the next timer tick).
@@ -202,17 +214,30 @@ cmd_watch() {
 		: >"$state/rider-strike"
 	fi
 	out=$("${RM_ALERT_COMPOSE:-$RM_SRC/scripts/beta/beta-compose.sh}" exec -T worker ./manage.py check_operations 2>&1 </dev/null); rc=$?
-	if [ "$rc" = 0 ]; then
+	# Only a finished check can clear anything: a worker that is down prints no summary line.
+	{ [ "$rc" = 0 ] || grep -qE '^[0-9]+ stale task\(s\), ' <<<"$out"; } && ran=1
+	# Tonight's backup missing (45 minutes late) is posted at once, under its own key.
+	backup=$(grep '^no backup:' <<<"$out")
+	if [ -n "$backup" ]; then
+		cmd_send backup-missing "$(printf '%s' "$backup" | sha256sum | cut -c1-16)" "$backup (a killed one reruns once by 09:00 UTC; docs/BETA-RUNBOOK.md, \"Alerts\")"
+	elif [ -n "$ran" ]; then
+		cmd_clear backup-missing "the nightly backup has succeeded again"
+	fi
+	out=$(printf '%s\n' "$out" | grep -v '^no backup:' | grep -v '^[[:space:]]*$')
+	if [ "$rc" = 0 ] || { [ -n "$backup" ] && [ -n "$ran" ] && ! grep -qvE '^[0-9]+ stale task\(s\), ' <<<"$out"; }; then
 		cmd_clear operations "check_operations is clear again"
 	else
-		out=$(printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | head -n 12)
+		out=$(printf '%s\n' "$out" | head -n 12)
 		failing operations "$(same_id "$out")" "check_operations reports:"$'\n'"$out"
 	fi
 	watch_pc_pull
 	watch_public
 	watch_api_log
 	watch_containers
+	watch_memory_kills
 	watch_host
+	note_event watch 1
+	prune_events
 	return 0
 }
 
@@ -230,9 +255,9 @@ status_dir() { printf '%s' "${RM_STATUS_DIR:-${RM_DATA:+$RM_DATA/status}}"; }
 parts_of() {
 	local fails parts=""
 	fails=$(printf '%s\n' "$1" | grep '^FAIL')
-	printf '%s\n' "$fails" | grep -qE 'healthz|a route comes back' && parts="$parts routing"
-	printf '%s\n' "$fails" | grep -qE 'graph' && parts="$parts trails"
-	printf '%s\n' "$fails" | grep -qE 'place search|place name' && parts="$parts search"
+	grep -qE 'healthz|a route comes back' <<<"$fails" && parts="$parts routing"
+	grep -qE 'graph' <<<"$fails" && parts="$parts trails"
+	grep -qE 'place search|place name' <<<"$fails" && parts="$parts search"
 	printf '%s' "${parts# }"
 }
 
@@ -286,14 +311,10 @@ watch_public() {
 		failing public "$code" "the public address does not answer (/healthz through nginx and TLS: HTTP $code). Check nginx (sudo nginx -t), DNS and the certificate."
 	fi
 	rm -f "$body"
-	command -v "${RM_ALERT_OPENSSL:-openssl}" >/dev/null 2>&1 || return 0
-	end=$(timeout 20 "${RM_ALERT_OPENSSL:-openssl}" s_client -servername "$host" -connect "$host:443" </dev/null 2>/dev/null |
-		"${RM_ALERT_OPENSSL:-openssl}" x509 -noout -enddate 2>/dev/null | sed -n 's/^notAfter=//p')
-	[ -n "$end" ] || return 0
-	end=$(date -u -d "$end" +%s 2>/dev/null) || return 0
-	days=$(((end - $(date -u +%s)) / 86400))
+	read -r days end < <(cert_days "$host")
+	[ -n "${days:-}" ] || return 0
 	if [ "$days" -lt "${RM_ALERT_CERT_DAYS:-14}" ]; then
-		cmd_send certificate "$(date -u -d "@$end" +%F)" "the public address's certificate ends in $days days ($(date -u -d "@$end" +%F)); its renewal has failed. See sudo certbot renew --dry-run."
+		cmd_send certificate "$end" "the public address's certificate ends in $days days ($end); its renewal has failed. See sudo certbot renew --dry-run."
 	else
 		cmd_clear certificate "the certificate was renewed ($days days left)"
 	fi
@@ -304,8 +325,9 @@ watch_public() {
 # route plans, which a tester sees as a failed or endless plan and may never report.
 watch_api_log() {
 	local lines n5 slow
-	lines=$("${RM_ALERT_COMPOSE:-$RM_SRC/scripts/beta/beta-compose.sh}" logs --no-color --no-log-prefix --since 10m api 2>/dev/null </dev/null |
-		grep -oE '"[A-Z]+ [^" ]+" [0-9]{3} [0-9-]+ [0-9]+') || lines=""
+	# Kept for watch_memory_kills: gunicorn's master logs each worker it lost here too.
+	api_log=$("${RM_ALERT_COMPOSE:-$RM_SRC/scripts/beta/beta-compose.sh}" logs --no-color --no-log-prefix --since 10m api 2>/dev/null </dev/null)
+	lines=$(printf '%s\n' "$api_log" | grep -oE '"[A-Z]+ [^" ]+" [0-9]{3} [0-9-]+ [0-9]+') || lines=""
 	# 500, 502, 504 and up: a 503 is the planner's own "busy, try again" when both routing
 	# slots are full, which the slow-plans check below reports as what it is.
 	n5=$(printf '%s\n' "$lines" | awk '$3 ~ /^5/ && $3 != 503' | grep -c .)
@@ -340,17 +362,88 @@ watch_containers() {
 	[ -z "$news" ] || cmd_send restarts "$(printf '%s' "$now" | sha256sum | cut -c1-16)" "containers restarted since the last check:"$'\n'"$news"
 }
 
-# The host itself: memory available to new processes (beta has no swap, so a spike kills a
-# container) and free space on /, on Docker's disk, and on the data and state folders (DATA_ROOT:
-# postgres, tiles, backups, the front end; RM_STATE: the pre-release snapshots), each disk once.
-watch_host() {
-	local avail root data dir line free mount seen=" " low=""
-	avail=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' "${RM_ALERT_MEMINFO:-/proc/meminfo}" 2>/dev/null)
-	if [ -n "$avail" ] && [ "$avail" -lt "${RM_ALERT_MEM_MIB:-300}" ]; then
-		failing memory "low" "the host has only $avail MiB of memory available (under ${RM_ALERT_MEM_MIB:-300}); the next spike kills a container"
+# --- Kills inside a container, and the day's record ----------------------------------------------
+# A kernel OOM kill of a process that is not the container's PID 1 (a gunicorn worker, pg_dump
+# under the worker, a postgres backend) restarts nothing, so watch_containers never sees it. The
+# container's cgroup counts it: oom_kill in memory.events (cgroup v2) or memory.oom_control (v1).
+# Counts are kept per container id in $state/oom-counts (a recreate is a new id from 0), and
+# each check's kills go to $state/events ("time kind count", two days kept) for the api's hourly
+# count, the daily post and the heartbeat's "a watch finished lately".
+note_event() { # kind count
+	[ "${2:-0}" -gt 0 ] 2>/dev/null || return 0
+	mkdir -p "$state" && chmod 700 "$state"
+	printf '%s %s %s\n' "$(date +%s)" "$1" "$2" >>"$state/events"
+}
+events_since() { # seconds kind-regex: the total
+	awk -v since=$(($(date +%s) - $1)) -v kind="$2" '$1 >= since && $2 ~ kind { n += $3 } END { print n + 0 }' "$state/events" 2>/dev/null || echo 0
+}
+prune_events() {
+	[ -f "$state/events" ] || return 0
+	awk -v since=$(($(date +%s) - 2 * 86400)) '$1 >= since' "$state/events" >"$state/events.new" && mv -f "$state/events.new" "$state/events"
+}
+
+# The file holding a container's oom_kill count: from the cgroup /proc/PID/cgroup names (any
+# driver), else docker's usual places for the systemd and cgroupfs drivers. Nothing printed when
+# none is readable (no count, no alert).
+oom_file() { # pid full-id
+	local proc=${RM_ALERT_PROC:-/proc} root=${RM_ALERT_CGROUP_ROOT:-/sys/fs/cgroup} v2 v1 f
+	v2=$(sed -n 's/^0:://p' "$proc/$1/cgroup" 2>/dev/null | head -n 1)
+	v1=$(sed -n 's/^[0-9]*:[^:]*memory[^:]*://p' "$proc/$1/cgroup" 2>/dev/null | head -n 1)
+	[ "$v2" != / ] || v2=""
+	[ "$v1" != / ] || v1=""
+	for f in ${v2:+"$root$v2/memory.events"} "$root/system.slice/docker-$2.scope/memory.events" \
+		"$root/docker/$2/memory.events" ${v1:+"$root/memory$v1/memory.oom_control"} \
+		"$root/memory/system.slice/docker-$2.scope/memory.oom_control" "$root/memory/docker/$2/memory.oom_control"; do
+		[ -r "$f" ] && grep -q '^oom_kill ' "$f" && { printf '%s' "$f"; return 0; }
+	done
+	return 1
+}
+
+watch_memory_kills() {
+	local ids="" rows="" id pid svc f n prev="$state/oom-counts" now="" first=0 old rise urgent="" api_oom=0 api_kill api_timeout hour
+	mkdir -p "$state" && chmod 700 "$state"
+	[ -f "$prev" ] || first=1
+	command -v "${RM_ALERT_DOCKER:-docker}" >/dev/null 2>&1 &&
+		ids=$("${RM_ALERT_COMPOSE:-$RM_SRC/scripts/beta/beta-compose.sh}" --profile offroad ps -q 2>/dev/null </dev/null | grep -E '^[0-9a-f]+$')
+	# shellcheck disable=SC2086
+	[ -z "$ids" ] || rows=$("${RM_ALERT_DOCKER:-docker}" inspect -f '{{.Id}} {{.State.Pid}} {{index .Config.Labels "com.docker.compose.service"}}' $ids 2>/dev/null </dev/null)
+	while read -r id pid svc; do
+		[ -n "$svc" ] && [[ $id =~ ^[0-9a-f]+$ ]] && [[ $pid =~ ^[1-9][0-9]*$ ]] || continue
+		f=$(oom_file "$pid" "$id") || continue
+		n=$(awk '$1 == "oom_kill" { print $2 + 0; exit }' "$f")
+		now="$now$id $svc ${n:-0}"$'\n'
+		[ "$first" = 0 ] || continue
+		# A container not in the last check's list started since, so from 0.
+		old=$(awk -v id="$id" '$1 == id { print $3 }' "$prev")
+		rise=$((${n:-0} - ${old:-0}))
+		[ "$rise" -gt 0 ] || continue
+		note_event "oom-$svc" "$rise"
+		case "$svc" in
+			api) api_oom=$rise ;;
+			worker | postgis) urgent="$urgent$svc: $rise kill(s) for memory since the last check"$'\n' ;;
+		esac
+	done <<<"$rows"
+	[ -z "$now" ] || printf '%s' "$now" >"$prev"
+	[ -z "$urgent" ] || cmd_send memory-kills "$(printf '%s' "$now" | sha256sum | cut -c1-16)" \
+		"killed for memory inside a container (its job is lost):"$'\n'"$urgent"
+	# The api's gunicorn workers: a memory kill shows as both a count and a SIGKILL line, so the
+	# larger of the two; a timeout is its own line.
+	api_kill=$(printf '%s\n' "${api_log:-}" | grep -c 'was sent SIGKILL')
+	[ "$api_oom" -le "$api_kill" ] || api_kill=$api_oom
+	api_timeout=$(printf '%s\n' "${api_log:-}" | grep -c 'WORKER TIMEOUT')
+	note_event api-kill "$api_kill"
+	note_event api-timeout "$api_timeout"
+	hour=$(events_since 3600 '^api-(kill|timeout)$')
+	if [ "$hour" -ge "${RM_ALERT_API_KILLS:-3}" ]; then
+		cmd_send api-kills "api-kills" "the api lost $hour gunicorn workers in the last hour (memory or timeout), each failing its request. See docs/BETA-RUNBOOK.md, \"Alerts\"."
 	else
-		cmd_clear memory "the host's memory is back over ${RM_ALERT_MEM_MIB:-300} MiB available"
+		cmd_clear api-kills "the api's workers are holding up again (under ${RM_ALERT_API_KILLS:-3} lost in an hour)"
 	fi
+}
+
+# Free space on /, Docker's disk, DATA_ROOT and RM_STATE, one line per disk: "dir free-MiB".
+disks_free() {
+	local root data dir line free mount seen=" "
 	root=""
 	command -v "${RM_ALERT_DOCKER:-docker}" >/dev/null 2>&1 && root=$("${RM_ALERT_DOCKER:-docker}" info -f '{{.DockerRootDir}}' 2>/dev/null </dev/null)
 	data=${RM_DATA:-$(env_value DATA_ROOT)}
@@ -360,8 +453,77 @@ watch_host() {
 		[ -n "$free" ] || continue
 		case "$seen" in *" $mount "*) continue ;; esac
 		seen="$seen$mount "
-		[ "$free" -lt "${RM_ALERT_DISK_MIB:-2048}" ] && low="$low $dir ($free MiB free)"
+		printf '%s %s\n' "$dir" "$free"
 	done
+}
+
+# Days left on the public address's certificate, or nothing when it cannot be read.
+cert_days() { # host
+	local end
+	command -v "${RM_ALERT_OPENSSL:-openssl}" >/dev/null 2>&1 || return 0
+	end=$(timeout 20 "${RM_ALERT_OPENSSL:-openssl}" s_client -servername "$1" -connect "$1:443" </dev/null 2>/dev/null |
+		"${RM_ALERT_OPENSSL:-openssl}" x509 -noout -enddate 2>/dev/null | sed -n 's/^notAfter=//p')
+	[ -n "$end" ] || return 0
+	end=$(date -u -d "$end" +%s 2>/dev/null) || return 0
+	printf '%s %s\n' $(((end - $(date -u +%s)) / 86400)) "$(date -u -d "@$end" +%F)"
+}
+
+# The daily post (12:00 UTC), sent whatever it says, so a day without one is itself the alarm.
+cmd_daily() {
+	local kills api_kill api_timeout runs newest at bytes name disks host cert bad="" text line
+	kills=$(awk -v since=$(($(date +%s) - 86400)) '$1 >= since && $2 ~ /^oom-/ { n[substr($2, 5)] += $3 } END { for (s in n) printf "%s %d, ", s, n[s] }' "$state/events" 2>/dev/null)
+	kills=${kills%, }
+	api_kill=$(events_since 86400 '^api-kill$')
+	api_timeout=$(events_since 86400 '^api-timeout$')
+	runs=$(events_since 86400 '^watch$')
+	[ -z "$kills" ] && [ "$api_kill" = 0 ] && [ "$api_timeout" = 0 ] || bad=1
+	[ "$runs" -ge "${RM_ALERT_DAILY_RUNS:-100}" ] || bad=1
+	# Read through the worker: the backups folder is 0700 for the containers' uid, and this
+	# script has no sudo.
+	newest=$("${RM_ALERT_COMPOSE:-$RM_SRC/scripts/beta/beta-compose.sh}" exec -T worker \
+		find /data/backups -maxdepth 1 -name 'routemaker-*.dump.age' -printf '%T@ %s %f\n' 2>/dev/null </dev/null |
+		grep -E '^[0-9]+(\.[0-9]+)? [0-9]+ routemaker-' | sort -n | tail -n 1)
+	if read -r at bytes name <<<"$newest" && [ -n "$name" ]; then
+		at=$((($(date +%s) - ${at%.*}) / 3600))
+		line="backup: $name, $at h old, $((bytes / 1048576)) MB"
+		[ "$at" -lt 25 ] || bad=1
+	else
+		line="backup: none found"
+		bad=1
+	fi
+	disks=$(disks_free | while read -r d f; do
+		printf '%s %s GiB%s, ' "$d" "$((f / 1024))" "$([ "$f" -ge "${RM_ALERT_DISK_MIB:-2048}" ] || echo ' (low)')"
+	done)
+	case "$disks" in *"(low)"*) bad=1 ;; esac
+	host=${RM_BETA_HOST:-$(env_value RM_BETA_HOST)}
+	host=${host:-${RM_CD_HOST:-}}
+	cert=""
+	[ -z "$host" ] || cert=$(cert_days "$host")
+	if [ -n "$cert" ] && [ "${cert%% *}" -lt "${RM_ALERT_CERT_DAYS:-14}" ]; then bad=1; fi
+	text="daily, last 24 h: ${bad:+ATTENTION}"
+	[ -n "$bad" ] || text="${text}OK"
+	text="$text"$'\n'"memory kills: ${kills:-none}; api workers lost: $api_kill killed, $api_timeout timed out"
+	text="$text"$'\n'"$line"
+	text="$text"$'\n'"disk free: ${disks%, }${cert:+ | certificate: ${cert%% *} days}"
+	text="$text"$'\n'"watch: $runs runs"
+	post "$text"
+	return 0
+}
+
+# The host itself: memory available to new processes (beta has no swap, so a spike kills a
+# container) and free space on /, on Docker's disk, and on the data and state folders (DATA_ROOT:
+# postgres, tiles, backups, the front end; RM_STATE: the pre-release snapshots), each disk once.
+watch_host() {
+	local avail dir free low=""
+	avail=$(awk '/^MemAvailable:/ { print int($2 / 1024) }' "${RM_ALERT_MEMINFO:-/proc/meminfo}" 2>/dev/null)
+	if [ -n "$avail" ] && [ "$avail" -lt "${RM_ALERT_MEM_MIB:-300}" ]; then
+		failing memory "low" "the host has only $avail MiB of memory available (under ${RM_ALERT_MEM_MIB:-300}); the next spike kills a container"
+	else
+		cmd_clear memory "the host's memory is back over ${RM_ALERT_MEM_MIB:-300} MiB available"
+	fi
+	while read -r dir free; do
+		[ -n "$free" ] && [ "$free" -lt "${RM_ALERT_DISK_MIB:-2048}" ] && low="$low $dir ($free MiB free)"
+	done < <(disks_free)
 	if [ -n "$low" ]; then
 		failing disk "$(printf '%s' "$low" | sed 's/[0-9]* MiB//')" "the host is short of disk:$low (under ${RM_ALERT_DISK_MIB:-2048} MiB). See docs/BETA-RUNBOOK.md, \"Disk\" under continuous deployment."
 	else
@@ -446,10 +608,12 @@ env_value() {
 
 # The off-host uptime check: the service tells the owner when the pings stop, which covers what
 # nothing on this host can report (the host, Docker, the timers or the webhook gone). It pings
-# only while the api answers its own health check, so a dead api stops the pings like a dead host.
-# Exit 0 whether or not it pinged: a missing or odd setting is a line in the journal, not a failure.
+# only while the api answers its own health check and a watch finished in the last
+# RM_ALERT_WATCH_MIN minutes, so a dead api, or a watch that stopped (its timer, a stuck lock),
+# stops the pings like a dead host. Exit 0 whether or not it pinged: a missing or odd setting is
+# a line in the journal, not a failure.
 cmd_heartbeat() {
-	local url port host answer code
+	local url port host answer code last
 	url=$(env_value HEALTHCHECK_PING_URL)
 	[ -n "$url" ] || { echo "alert: no HEALTHCHECK_PING_URL in .env; not pinged"; return 0; }
 	good_webhook "$url" || { echo "alert: HEALTHCHECK_PING_URL is not a plain https:// address; not pinged" >&2; return 0; }
@@ -462,6 +626,11 @@ cmd_heartbeat() {
 		ok*) ;;
 		*) echo "alert: the api's /healthz did not answer ok; not pinged"; return 0 ;;
 	esac
+	last=$(awk '$2 == "watch" { t = $1 } END { print t + 0 }' "$state/events" 2>/dev/null)
+	if [ $(($(date +%s) - ${last:-0})) -gt $((${RM_ALERT_WATCH_MIN:-30} * 60)) ]; then
+		echo "alert: no watch has finished in ${RM_ALERT_WATCH_MIN:-30} minutes; not pinged"
+		return 0
+	fi
 	# The address goes to curl as a config on standard input, like the webhook: never an argument.
 	code=$(printf 'url = "%s"\n' "$url" | "${CURL:-curl}" -K - -sS --max-time 10 --retry 2 -o /dev/null -w '%{http_code}' 2>/dev/null) || code=000
 	case "$code" in
@@ -618,29 +787,54 @@ UNITEOF
 	cat >"$unit_dir/$SCORECARD_UNIT.timer" <<UNITEOF
 # Written by scripts/beta/alert.sh install (docs/SCORECARD.md).
 [Unit]
-Description=RouteMaker beta: the route scorecard at 3 AM Eastern
+Description=RouteMaker beta: the route scorecard at 05:15 UTC
 
 [Timer]
-OnCalendar=*-*-* 03:00:00 America/New_York
+# In UTC, so it never meets the 07:00 UTC backup.
+OnCalendar=*-*-* 05:15:00 UTC
 RandomizedDelaySec=5min
 
 [Install]
 WantedBy=timers.target
 UNITEOF
-	echo "installed $bin/alert.sh; units: $unit_dir/$UNIT.{service,timer}, $unit_dir/$HEARTBEAT_UNIT.{service,timer}, $unit_dir/$SCORECARD_UNIT.{service,timer}"
+	cat >"$unit_dir/$DAILY_UNIT.service" <<UNITEOF
+# Written by scripts/beta/alert.sh install (docs/BETA-RUNBOOK.md, "Alerts").
+[Unit]
+Description=RouteMaker beta: the daily summary post
+
+[Service]
+Type=oneshot
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=RM_VARS=$vars
+ExecStart="$bin/alert.sh" daily
+TimeoutStartSec=5min
+UNITEOF
+	cat >"$unit_dir/$DAILY_UNIT.timer" <<UNITEOF
+# Written by scripts/beta/alert.sh install (docs/BETA-RUNBOOK.md, "Alerts").
+[Unit]
+Description=RouteMaker beta: the daily summary at 12:00 UTC
+
+[Timer]
+OnCalendar=*-*-* 12:00:00 UTC
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
+UNITEOF
+	echo "installed $bin/alert.sh; units: $unit_dir/{$UNIT,$HEARTBEAT_UNIT,$SCORECARD_UNIT,$DAILY_UNIT}.{service,timer}"
 	[ -n "$(webhook)" ] || echo "no webhook yet: alert.sh set-webhook, then alert.sh test"
 	[ -n "$(env_value HEALTHCHECK_PING_URL)" ] || echo "no HEALTHCHECK_PING_URL in .env yet: the heartbeat pings nothing until it is there"
 	if [ "$enable" = 1 ]; then
-		systemctl --user daemon-reload && systemctl --user enable --now "$UNIT.timer" "$HEARTBEAT_UNIT.timer" "$SCORECARD_UNIT.timer" ||
+		systemctl --user daemon-reload && systemctl --user enable --now "$UNIT.timer" "$HEARTBEAT_UNIT.timer" "$SCORECARD_UNIT.timer" "$DAILY_UNIT.timer" ||
 			die "systemctl --user could not enable the timers"
-		echo "timers enabled: $(systemctl --user is-active "$UNIT.timer" "$HEARTBEAT_UNIT.timer" "$SCORECARD_UNIT.timer" | tr '\n' ' ')"
+		echo "timers enabled: $(systemctl --user is-active "$UNIT.timer" "$HEARTBEAT_UNIT.timer" "$SCORECARD_UNIT.timer" "$DAILY_UNIT.timer" | tr '\n' ' ')"
 	else
-		echo "not enabled (--no-enable): systemctl --user daemon-reload && systemctl --user enable --now $UNIT.timer $HEARTBEAT_UNIT.timer $SCORECARD_UNIT.timer"
+		echo "not enabled (--no-enable): systemctl --user daemon-reload && systemctl --user enable --now $UNIT.timer $HEARTBEAT_UNIT.timer $SCORECARD_UNIT.timer $DAILY_UNIT.timer"
 	fi
 }
 cmd_uninstall() {
 	local unit_dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user unit
-	for unit in "$UNIT" "$HEARTBEAT_UNIT" "$SCORECARD_UNIT"; do
+	for unit in "$UNIT" "$HEARTBEAT_UNIT" "$SCORECARD_UNIT" "$DAILY_UNIT"; do
 		systemctl --user disable --now "$unit.timer" 2>/dev/null || true
 		rm -f "$unit_dir/$unit.service" "$unit_dir/$unit.timer"
 	done
@@ -660,6 +854,7 @@ main() {
 		watch) cmd_watch ;;
 		status) [ $# = 1 ] || die "status updating|done"; cmd_status "$1" ;;
 		heartbeat) cmd_heartbeat ;;
+		daily) cmd_daily ;;
 		scorecard) cmd_scorecard ;;
 		scorecard-report) "$py" "$RM_SRC/scripts/route_scorecard.py" report --dir "$(scorecard_dir)" ;;
 		test) post "test message from alert.sh test; alerts reach this channel" ;;
