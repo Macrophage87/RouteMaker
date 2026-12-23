@@ -940,6 +940,8 @@ No credit: nothing from these is used.
   (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, off until built; drawn by
   `scripts/areas/draw_outlines.py`). Pennsylvania's
   OpenStreetMap extract comes from Geofabrik like the others when that area is on.
+  The whole county file, simplified, also draws the maps on the help page Where it works
+  (`docs/generator/coverage-map.json`, by `scripts/areas/draw_coverage_map.py`; 2026-12-23).
 - Dataset: **2023 cartographic boundary files, 1:500,000**: places for Delaware, Florida, Maryland,
   Virginia and West Virginia (`cb_2023_<10, 12, 24, 51, 54>_place_500k`; Delaware's added
   2026-12-22), county subdivisions for Pennsylvania

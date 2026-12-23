@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { ASK_TIME_LIMIT_MS } from "./api.ts";
 import {
   DETOUR_CHOICES,
   DETOUR_SUMMARY,
@@ -59,6 +60,7 @@ function deps(over: Partial<DetourDeps> = {}) {
     water: async () => WATER,
     food: async () => FOOD,
     repair: async () => REPAIR,
+    campsites: async () => null,
     geocode: async (query, at) => {
       asked.geocode.push({ query, near: at });
       return { ok: true, places: [geoPlace("Safeway", 400)], attribution: [] };
@@ -163,6 +165,79 @@ test("a button's word typed in the box asks no place search", async () => {
   assert.match(out.said, /restroom/i);
   assert.equal(detourFindingSaid({ query: "restroom" }), "Finding the nearest restrooms.");
   assert.equal(detourFindingSaid({ query: "tacos" }), "Searching for “tacos”.");
+});
+
+const camp = (id: string, miles: number, notTonight = false, hikerBiker = false): NearestPlace => ({
+  id,
+  kind: "water",
+  // The stand-in request's riding distance is 1.2 times the straight one.
+  point: near((miles * 1609.344) / 1.2),
+  title: id,
+  details: [],
+  ...(notTonight ? { notTonight: "Reservation required." } : {}),
+  ...(hikerBiker ? { hikerBiker } : {}),
+});
+
+test("the words for a campsite ask for one, and nothing goes to the place search", async () => {
+  for (const word of ["campsite", "Campsites", "camp", "camping", "campground", "campgrounds", "tent", "camp site", "camp sites", "hiker-biker", "Hiker biker", "tents", "camp ground", "camp grounds", "hiker-biker campsite", "hiker biker campsites", "campsites near me", "nearest campground", "the nearest camp site"]) {
+    assert.equal(kindForQuery(word), "camp", word);
+  }
+  for (const name of ["Camp Springs", "Camping World", "Camp David", "campsite road", "Tent City", "nearest", "near me", "Hiker Biker Trail", "camp springs near me"]) {
+    assert.notEqual(kindForQuery(name), "camp", name);
+  }
+  const { d, asked } = deps({ campsites: async () => [camp("Near", 1)] });
+  const out = await findDetour(d, { query: "campsite" });
+  assert.equal(asked.geocode.length, 0);
+  assert.equal(out.found?.kind, "camp");
+  assert.equal(out.found?.heading, "Nearest campsites");
+  assert.match(out.said, /^Campsites, nearest first\. Near: 1\.0 mi/);
+  assert.equal(detourFindingSaid({ query: "camping" }), "Finding campsites.");
+});
+
+test("a campsite to book is listed, but counts as 10 mi farther than one to stop at tonight", async () => {
+  const shown = async (...sites: NearestPlace[]) => (await findDetour(deps({ campsites: async () => sites }).d, { query: "camp" })).found?.items.map((i) => i.place.title);
+  assert.deepEqual(await shown(camp("Booked", 1, true), camp("A", 3), camp("B", 5), camp("C", 9)), ["A", "B", "C"]);
+  assert.deepEqual(await shown(camp("Booked", 1, true), camp("A", 3), camp("B", 5), camp("C", 13)), ["Booked", "A", "B"], "the third to stop at is too far");
+  assert.deepEqual(await shown(camp("Booked", 1, true), camp("Booked too", 2, true)), ["Booked", "Booked too"], "nothing else near");
+  const { said } = await findDetour(deps({ campsites: async () => [camp("Booked", 1, true), camp("A", 3)] }).d, { query: "camp" });
+  assert.match(said, /Booked: [^.]*\.[^:]*Reservation required\. A: (?!.*Reservation)/, "the voice says which is to book");
+  // Many to book close by do not keep the others from being measured at all.
+  const booked = Array.from({ length: 9 }, (_, i) => camp(`Booked ${i}`, 1 + i / 10, true));
+  assert.deepEqual(await shown(...booked, camp("A", 3), camp("B", 5), camp("C", 9)), ["A", "B", "C"]);
+});
+
+test("with no signal the campsites are still listed, by straight line and said so; none to read says so", async () => {
+  const offline = { request: async () => ({ ok: false as const, message: "No signal." }) };
+  const out = await findDetour(deps({ ...offline, campsites: async () => [camp("Far", 5), camp("Near", 1)] }).d, { query: "tent" });
+  assert.deepEqual(out.found?.items.map((i) => i.place.title), ["Near", "Far"]);
+  assert.equal(out.shown, "Straight-line distances.");
+  assert.match(out.said, /in a straight line.* Straight-line distances\.$/);
+  assert.equal((await findDetour(deps().d, { query: "tent" })).said, "Campsites are unavailable for now.");
+  assert.equal((await findDetour(deps({ campsites: async () => [] }).d, { query: "tent" })).said, "No campsites found nearby.");
+});
+
+test("with no riding distances, hiker-biker sites come before one across the river, but not from far off", async () => {
+  // By the C&O near mile 60: the campground over the Potomac is nearer in a straight line and 24.6 mi to ride.
+  const across = camp("Across the river", 1.8);
+  const [two, seven, far] = [camp("Huckleberry Hill", 2.2, false, true), camp("Next", 7, false, true), camp("Far", 60, false, true)];
+  const list = async (request: DetourDeps["request"], ...sites: NearestPlace[]) =>
+    (await findDetour(deps({ request, campsites: async () => sites }).d, { query: "campsite" })).found?.items.map((i) => i.place.title);
+  const noSignal: DetourDeps["request"] = async () => ({ ok: false, message: "No signal." });
+  const noRouter: DetourDeps["request"] = async (from, places) => ({ ok: true, answer: { by: "straight_line", places: places.map(() => ({ distance_m: 1, time_s: null })) } });
+  for (const request of [noSignal, noRouter]) {
+    assert.deepEqual(await list(request, across, two, seven, far), ["Huckleberry Hill", "Next", "Across the river"]);
+  }
+  // Many others close by do not crowd them out.
+  assert.deepEqual((await list(noSignal, ...Array.from({ length: 20 }, (_, i) => camp(`Other ${i}`, 1)), two))?.[0], "Huckleberry Hill");
+  // With riding distances the nearest to ride leads, whatever its kind.
+  assert.deepEqual(await list(deps().d.request, across, two), ["Across the river", "Huckleberry Hill"]);
+});
+
+test("a campsite load that stalls is given up, so the next search is not kept waiting", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const stalled = findDetour(deps({ campsites: () => new Promise(() => {}) }).d, { query: "campsite" });
+  t.mock.timers.tick(ASK_TIME_LIMIT_MS);
+  assert.equal((await stalled).said, "Campsites are unavailable for now.");
 });
 
 test("too short a search asks nothing", async () => {

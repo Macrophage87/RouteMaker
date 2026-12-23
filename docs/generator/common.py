@@ -58,6 +58,7 @@ NARROW_LH = 20
 # special rides, behind the scenes. Each entry: (slug, page title, menu label).
 GROUPS = [
     ("Start here", [("how-it-works", "How RouteMaker works", "Overview"),
+                    ("coverage", "Where it works", "Where it works"),
                     ("using", "Using RouteMaker", "Using RouteMaker"),
                     ("accessibility", "Accessibility", "Accessibility")]),
     ("How routes are chosen", [("ride-types", "Ride types", "Ride types"),

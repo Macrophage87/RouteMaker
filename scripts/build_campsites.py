@@ -31,6 +31,9 @@ airports, military sites and prisons (the water layer's rule and code). A campsi
 OpenStreetMap has must also be one somebody answers for (`_stated`): a public or trail operator,
 a named one inside public land, a stated fee, access, tents or reservation, or a website where the
 name says campground. A nameless one needs the public operator, and one for groups only as well.
+Nor may it be one reached only on foot along the Appalachian Trail (`by_the_trail_only`), where
+bicycles are not allowed: the trail's compendium authorizes them on no trail, "None at this time"
+(<https://www.nps.gov/appa/learn/management/compendium.htm>, read 2026-12-23).
 
 What is left out of Recreation.gov's "Campground" type: picnic pavilions and other day-use places
 (no site in its Campsites table is TypeOfUse Overnight), places with only cabins, RV, boat-in
@@ -74,7 +77,8 @@ each map rebuild):
 --fetch-ridb downloads Recreation.gov's export again (about 250 MB, no key), or --ridb <zip>
 reads a copy; without either the committed cut is used. --overpass <json> (repeatable) reads saved
 Overpass answers in place of an extract (`out center tags`, one box each), where no extract can
-be had; those have no secured areas or grounds to leave out.
+be had; those have no secured areas or grounds to leave out, and no ways, so the Appalachian
+Trail's shelters stay in.
 """
 
 from __future__ import annotations
@@ -85,6 +89,7 @@ import difflib
 import html
 import io
 import json
+import math
 import re
 import shutil
 import sys
@@ -95,6 +100,7 @@ import zipfile
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, fields, replace
+from itertools import pairwise
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -136,6 +142,11 @@ OSM_TWICE_M = 500.0
 PART_M = 800.0
 # A campsite this close to a scout, church or members' camp is one of its own.
 GROUNDS_M = 800.0
+# A campsite this close to the Appalachian Trail is on it, unless a road or a trail open to bikes
+# comes within REACHED_M. Our defaults, set from the extract of 2026-12-23: the trail's shelters
+# are up to 400 m off it and 240 m or more from a road, the campgrounds by it within 60 m of one.
+ON_THE_AT_M = 800.0
+REACHED_M = 150.0
 # A new cut of Recreation.gov with fewer than this share of the last one's campgrounds is refused.
 SHRINK = 0.8
 
@@ -192,6 +203,12 @@ PLAIN_WORDS = frozenset(
     "hike biker bikers bike biking hbo overnight primitive backcountry recreation recreational "
     "area rec family site sites tent tents park shelter".split()
 )
+THE_AT = re.compile(r"^Appalachian (National Scenic )?Trail\b", re.I)
+# Ways a bicycle may use only where OpenStreetMap says so, and ways no one rides.
+ON_FOOT = frozenset("path footway steps pedestrian bridleway track corridor platform".split())
+NOT_RIDDEN = frozenset(
+    "motorway motorway_link raceway construction proposed abandoned razed".split()
+)
 # Whole answers, or left unknown.
 YES = frozenset({"yes", "hot", "cold"})
 
@@ -241,14 +258,21 @@ def kind_of(c: Camp) -> str:
     return "u"
 
 
+def _own_words(name: str | None) -> list[str]:
+    plain = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
+    plain = re.sub(r"\([^)]*\)", " ", plain).replace("'", "")
+    return [w for w in re.findall(r"[a-z0-9]+", plain) if w not in PLAIN_WORDS]
+
+
+def name_words(name: str | None) -> frozenset[str]:
+    return frozenset(_own_words(name))
+
+
 def name_key(name: str | None) -> str:
     """What tells one campsite's name from another's: "Fifteen Mile Creek Campsite" and
     "Fifteenmile Creek Campground" are both "fifteenmilecreek"; "" for a name with nothing
     of its own ("Campground")."""
-    plain = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
-    plain = re.sub(r"\([^)]*\)", " ", plain).replace("'", "")
-    words = re.findall(r"[a-z0-9]+", plain)
-    return "".join(w for w in words if w not in PLAIN_WORDS)
+    return "".join(_own_words(name))
 
 
 def same_place(a: Camp, b: Camp, same_name_m: float = SAME_NAME_M) -> float | None:
@@ -258,11 +282,15 @@ def same_place(a: Camp, b: Camp, same_name_m: float = SAME_NAME_M) -> float | No
     if ka and ka == kb:
         return apart if apart <= same_name_m else None
     if ka and kb:
+        wa, wb = name_words(a.name), name_words(b.name)
         short, long = sorted((ka, kb), key=len)
-        # A name inside the other, spelled a letter apart ("Mathews", "Matthews Arm"), or the same
-        # long start ("W.P. Franklin N", "W.P. Franklin Lock and Dam Campground").
+        # A name inside the other; its words in any order ("Boggs Campsite, Montour Trail",
+        # "Montour Trail - Boggs Trailhead Campsite"); spelled a letter apart ("Mathews",
+        # "Matthews Arm"); or the same long start ("W.P. Franklin N", "W.P. Franklin Lock and Dam
+        # Campground").
         alike = (
             (len(short) >= 5 and short in long)
+            or (min(len(wa), len(wb)) >= 2 and (wa <= wb or wb <= wa))
             or difflib.SequenceMatcher(None, short, long).ratio() >= 0.92
             or (len(short) >= 10 and short[:10] == long[:10])
         ) and bool(a.group) == bool(b.group)
@@ -520,6 +548,82 @@ def osm_camps(elements: list[water.Element], grounds: Grounds) -> list[Camp]:
         if c := from_osm(e.osm, e.tags, e.lon, e.lat, e.osm in ours):
             found.append(c)
     return found
+
+
+Line = tuple[tuple[float, float], ...]
+
+
+def open_to_bikes(tags) -> bool:
+    """A road, or a path or track where bicycles are said to be allowed."""
+    said = tags.get("bicycle") in ("yes", "designated", "permissive")
+    if tags.get("highway") in NOT_RIDDEN:
+        return False
+    if tags.get("highway") in ON_FOOT:
+        return said
+    return said or (tags.get("bicycle") != "no" and places.is_open_to_public(tags))
+
+
+def read_ways(path: Path, camps: list[Camp]) -> tuple[list[Line], list[Line]]:
+    """The Appalachian Trail's ways near `camps`, and the ways open to bikes near them. The trail's
+    are those its route relations hold (many are nameless), or that have its name."""
+    import osmium
+
+    size = 0.02  # degrees: a square and its neighbors reach past ON_THE_AT_M
+    near = {
+        (int(c.lon // size) + i, int(c.lat // size) + j)
+        for c in camps
+        for i in (-1, 0, 1)
+        for j in (-1, 0, 1)
+    }
+    of_the_at: set[int] = set()
+    trail: list[Line] = []
+    rideable: list[Line] = []
+
+    class Routes(osmium.SimpleHandler):
+        def relation(self, r):
+            if r.tags.get("route") == "hiking" and THE_AT.search(r.tags.get("name", "")):
+                of_the_at.update(m.ref for m in r.members if m.type == "w")
+
+    class Ways(osmium.SimpleHandler):
+        def way(self, w):
+            if "highway" not in w.tags:
+                return
+            line = tuple((n.location.lon, n.location.lat) for n in w.nodes if n.location.valid())
+            if not any((int(x // size), int(y // size)) in near for x, y in line):
+                return
+            tags = dict(w.tags)
+            if open_to_bikes(tags):
+                rideable.append(line)
+            elif w.id in of_the_at or THE_AT.search(tags.get("name", "")):
+                trail.append(line)
+
+    Routes().apply_file(str(path))
+    Ways().apply_file(str(path), locations=True)
+    return trail, rideable
+
+
+def _metres_to(c: Camp, line: Line) -> float:
+    """From a campsite to the nearest point of a line, on a local plane."""
+    ky = 111_195.0
+    kx = ky * math.cos(math.radians(c.lat))
+    at = [((x - c.lon) * kx, (y - c.lat) * ky) for x, y in line]
+    best = min(math.hypot(x, y) for x, y in at)
+    for (ax, ay), (bx, by) in pairwise(at):
+        dx, dy = bx - ax, by - ay
+        if length := dx * dx + dy * dy:
+            t = min(max(-(ax * dx + ay * dy) / length, 0.0), 1.0)
+            best = min(best, math.hypot(ax + t * dx, ay + t * dy))
+    return best
+
+
+def by_the_trail_only(c: Camp, trail: list[Line], rideable: list[Line]) -> bool:
+    """Whether a campsite only OpenStreetMap has is by the Appalachian Trail with no road or trail
+    open to bikes that reaches it. What an agency or Recreation.gov lists is left to them."""
+    return (
+        c.by == "o"
+        and any(_metres_to(c, line) <= ON_THE_AT_M for line in trail)
+        and not any(_metres_to(c, line) <= REACHED_M for line in rideable)
+    )
 
 
 def from_overpass(paths: Iterable[Path]) -> list[water.Element]:
@@ -1106,12 +1210,12 @@ def main(argv: list[str] | None = None) -> int:
     ridb = [c for c in ridb if c.id in open_ids]
 
     camps, unplaced = together(load_agency(AGENCY), ridb, osm, no_tents)
+    camps = [c for c in camps if water.in_coverage(c.lon, c.lat)]
+    trail, rideable = read_ways(args.pbf, camps) if args.pbf else ([], [])
+    on_foot = [c for c in camps if by_the_trail_only(c, trail, rideable)]
+    camps = [c for c in camps if c not in on_foot]
     links = load_links(AGENCY)
-    camps = [
-        replace(c, website=links.get(c.website, c.website))
-        for c in camps
-        if water.in_coverage(c.lon, c.lat)
-    ]
+    camps = [replace(c, website=links.get(c.website, c.website)) for c in camps]
     size = write_document(document(camps), args.out)
     by = Counter(kind_of(c) for c in camps)
     print(f"{len(camps)} campsites ({', '.join(f'{w} {by[k]}' for k, w in KINDS.items())})")
@@ -1119,6 +1223,9 @@ def main(argv: list[str] | None = None) -> int:
           f"no water stated: {sum(c.water is None for c in camps)}")  # fmt: skip
     lo = ", ".join(f"{k} {n}" for k, n in sorted(left_out.items())) or "none"
     print(f"left out inside airports, military sites and prisons: {sum(left_out.values())} ({lo})")
+    if on_foot:
+        names = ", ".join(c.name or c.id for c in on_foot)
+        print(f"left out, reached on foot by the Appalachian Trail: {names}")
     if unplaced:
         print(f"agency sites no source places, left off the map: {', '.join(unplaced)}")
     print(f"{args.out}: {size:,} bytes")

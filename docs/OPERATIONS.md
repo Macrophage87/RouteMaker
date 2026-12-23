@@ -2635,7 +2635,8 @@ only through the published GTFS. With fewer than 21 days left, the api logs "the
 runs out ..." once a day, `manage.py check_operations` alerts ("transit: the schedule runs out
 on ..."; exit 1) and the admin operations page shows the same line under "Transit schedule". An
 unreadable file alerts too; no file installed does not. Three weeks leaves room for a refresh by
-hand when the end falls on a holiday week.
+hand when the end falls on a holiday week. If a refresh brings in an agency the help page "Where it
+works" lists as missing, update `AREAS` in `docs/generator/coverage.py`.
 
 **A feed that ends inside the window.** The file records each system's own last day of regular
 service (`last_day`): the last day that runs at least a quarter of a usual day's trips inside a
@@ -4378,7 +4379,7 @@ Turned on together, by name, only with a map built from them:
 less the ones before it, so none overlap. As for the other joined areas, rerun
 `install_reference_data.py`, `fetch_basemap.sh`, `import_photon.sh`, `refresh_places.py` and the
 contours with the same `RM_COVERAGE_AREAS`, and fetch VDOT's layers once per new Virginia box.
-Not yet built: closure sources and the rest of their 311 sites.
+Still needed before they go on: the rest of their 311 sites. Closure sources wait for level 4.
 
 Each area's state road layers are fetched once per box (the owner's go per download), with a new
 `--out-dir`, and installed with the other street layers in one run of `install_reference_data.py`
@@ -4446,8 +4447,21 @@ Huntington).
 
 ## When the map grows to a new area
 
+The five levels of support (the owner, 2026-12-23), shown to riders on the help page Where it works:
+
+- **Level 0:** scheduled.
+- **Level 1:** road ratings, with trails and the like, and 311 links; junctions are estimated.
+- **Level 2:** the transit network, mostly just the schedule, and bikeshare where available.
+- **Level 3:** rated junctions.
+- **Level 4:** automated closures and transit times.
+
+Start with as much on level 1 as possible and build up as warranted. So a new area needs its 311
+sites before it goes on, and its closure sources only when it goes to level 4 (the owner,
+2026-12-23: "311 at level 1, closures at level 4"). When an area's level or extras change, edit
+`AREAS` in `docs/generator/coverage.py` and rebuild the pages.
+
 The owner, 2026-12-18: "Make it a standing rule to update closure lists as we expand." Before an
-area goes on, add its closure sources:
+area goes to level 4, add its closure sources:
 
 - **Closure agent pages** (`core.closure_agent.SOURCES`, with the area's `map_area`): state and
   county parks, trail groups, counties' and cities' road closures, the state DOT's district pages.
@@ -4763,12 +4777,10 @@ water layer's refresh by hand, and a later refresh runs the same:
 (after a map rebuild, `scripts/refresh_places.py` runs it with the
 others), then records the printed counts, size and digest in
 `frontend/src/amenity-data/README.md` ("Places to eat", "Status") and commits
-the file. It is a hashed asset under `/assets/`, fetched on the first search
-only (2.3 MB, 555 KB with `gzip -9`, for the committed file) and left out of the service worker's
-precache, so installing the app does not download it (`LAZY_ASSET` in
-`frontend/src/sw/swCore.mjs`); no edge, compose or deploy change. The
-release's checks add: the hashed `food-*.json` asset gives 200, `immutable`,
-compressed, and a search for "pizza" in Washington lists places.
+the file. The build cuts it into zoom 9 squares, and a search fetches only those it needs, on first
+use (`docs/DEVELOPMENT.md`, "routemaker-app-cells"), so installing the app downloads none of it; no
+edge, compose or deploy change. The release's checks add: a `cell-food-*.json` asset gives 200,
+`immutable`, compressed, and a search for "pizza" in Washington lists places.
 
 Three more credits ride with the agency layers (`docs/DEVELOPMENT.md`,
 "Agency street layers"; sources and licences in `fixtures/datasets/README.md`),
@@ -5323,9 +5335,13 @@ name in their `<head>`.
 `/sw.js` is written by the build (`frontend/src/sw/swPlugin.mjs` from `swCore.mjs`)
 and carries the build's id; `index.html` carries the same id in `<meta
 name="routemaker-build">`. What it does, and what it never touches, is the table
-in `frontend/src/sw/swCore.mjs`: it precaches the build's `/assets/*` (but
-the Find food places, `/assets/food-*.json`, kept only once a search fetches
-them) and `index.html`, answers a navigation to `/` from the network first (3 s, then the
+in `frontend/src/sw/swCore.mjs`: it precaches the build's `/assets/*` and
+`index.html`, but not the campsites, the federal land and the languages other than
+Spanish (kept in the build's cache once used), nor the map cells,
+`/assets/cell-*.json` and `cells-*.json` (the closed sites, climbs, intervals and
+places to eat, in squares: each kept, in a cache that updates leave, once a view, a
+kept route or a downloaded area fetches it). It answers a navigation to `/` from the
+network first (3 s, then the
 kept copy), and passes through everything else, `/api/*`, `/auth/*`, `/tiles/*`,
 the base map archive, the admin path and every non-GET included. It caches no API
 answer and nothing private.

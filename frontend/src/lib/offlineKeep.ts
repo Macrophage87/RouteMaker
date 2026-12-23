@@ -18,7 +18,7 @@
 import { FetchSource, PMTiles } from "pmtiles";
 import { BASEMAP } from "../stressStyle.js";
 import { ByteBudget, CorridorSource, prefetchCorridor, type KeptRange, type PrefetchResult, type RangeStore, type TileJob } from "./corridor.ts";
-import { corridorStress, styleExtraUrls, stressTileUrl, type CorridorSnapshot } from "./corridorStore.ts";
+import { corridorStress, keepSquares, styleExtraUrls, stressTileUrl, type CorridorSnapshot } from "./corridorStore.ts";
 import type { LonLat } from "./geo.ts";
 import { LAST_RIDE_ID, canKeep, keptFor, keptId, keptRecord, orphans, progressSaver, unreferenced, type KeepOutcome, type KeptRoute } from "./offlineRoutes.ts";
 import * as idb from "./offlineRouteStore.ts";
@@ -166,6 +166,7 @@ const corridorWalk: MapWalk = (line, keeping, signal) => {
       if (extraSignal.aborted) return;
       await keeping.keepUrl(url, () => fetch(url, { signal: extraSignal })).catch(() => false);
     }
+    await keepSquares(line, extraSignal);
   };
   return prefetchCorridor(line, { fetch: fetchJob, extras, full: () => keeping.budget.full, signal, done: new Set() });
 };
@@ -441,4 +442,14 @@ async function sweepNow(): Promise<void> {
 /** The kept answer for a plan, when the planner cannot be reached (App.tsx's route scheduler). */
 export async function keptAnswerFor<A>(plan: string): Promise<KeptRoute<A> | undefined> {
   return keptFor(await store.listKept<A>(), plan);
+}
+
+/** The squares of the map data along every kept route, for one kept before the app had them (lib/keptSquares.ts); whether all are in. */
+export async function keptRoutesSquares(): Promise<boolean> {
+  let whole = true;
+  for (const { answer } of store.anyKept() ? await store.listKeptOrThrow<{ geometry?: { coordinates?: LonLat[] } } | null>() : []) {
+    const line = answer?.geometry?.coordinates;
+    if (line?.length) whole = (await keepSquares(line)) && whole;
+  }
+  return whole;
 }

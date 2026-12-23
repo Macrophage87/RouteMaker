@@ -121,8 +121,7 @@ import type { RailVisibility, Station, StationBadges, StationRole } from "./lib/
 import { attachRailInteraction, type StationFound } from "./railInteraction.ts";
 import { failedTiles, stressProbe, type TileErrorEvent } from "./lib/stressProtocol.ts";
 import federalLandUrl from "./federal-data/federal-land.json?url";
-import restrictedSitesUrl from "./restricted-data/restricted-sites.json?url&no-inline";
-import { addRestrictedSites, restrictedSitesFeed } from "./lib/restrictedSites.ts";
+import { addRestrictedSites } from "./lib/restrictedSites.ts";
 import { addDcMask } from "./lib/dcBoundary.ts";
 import { addFederalLand, loadFederalLand, setFederalVisibility, type FederalData, type FederalMap } from "./lib/federalLand.ts";
 import type { FederalStatus } from "./lib/federalLegend.ts";
@@ -429,7 +428,7 @@ interface Props {
   beaches?: BeachData | null;
   /** The rider's switches for their layer (lib/waterRestrooms.ts WaterPrefs): on, basic toilets, untreated water. */
   waterPrefs?: WaterPrefs;
-  /** The Climbs layer's climbs (lib/climbs.ts), once App has loaded them; null before. */
+  /** The Climbs layer's climbs near the view (app/useClimbs.ts); null before the first are in. */
   climbs?: readonly Climb[] | null;
   /** The Climbs switch (454: off until turned on). */
   climbsOn?: boolean;
@@ -985,13 +984,15 @@ export function MapView(props: Props) {
       if (map.getSource(CLIMBS_SOURCE_ID)) {
         setClimbsOn(map as unknown as ClimbsMap, on);
         setClimbsFrom(map as unknown as ClimbsMap, from);
+        // More climbs near the view as the map moves: an open card stays.
+        const moved = climbsFed !== null && climbsFed.data !== data && climbsFed.on === on && climbsFed.from === from;
         if (!climbsFed || climbsFed.data !== data || climbsFed.on !== on || climbsFed.from !== from) {
           const fed = fedClimbs(data ?? [], on, from);
           feedClimbs(map as unknown as ClimbsMap, fed);
           climbById = new Map(fed.map((c) => [c.id, c]));
           climbsFed = { data, on, from };
         }
-        climbCard?.close();
+        if (!moved) climbCard?.close();
         return;
       }
       if (!data || data.length === 0) return;
@@ -1508,7 +1509,7 @@ export function MapView(props: Props) {
     };
     document.addEventListener("visibilitychange", wakeStress);
     window.addEventListener("online", wakeStress);
-    /** The closed sites' feed (lib/restrictedSites.ts), once the map has loaded. */
+    /** The closed sites' feed (lib/restrictedFeed.ts), once the map and it have loaded. */
     let restrictedFeed: { dispose(): void } | null = null;
 
     // A pan or zoom that got under way is not a long press.
@@ -1526,11 +1527,19 @@ export function MapView(props: Props) {
       addDcMask(map, callbacks.current.massArea === true, new Set(stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id)));
       // The closed sites (military areas, secure federal campuses, closed refuge land; lib/restrictedSites.ts): washed,
       // hatched and named, under the labels and the overlays. Always on: a map style, not a layer to choose.
-      // Only the sites near the view, from the zoom they show at (lib/restrictedSites.ts restrictedSitesFeed).
+      // Only the sites near the view, from the zoom they show at (lib/restrictedFeed.ts).
       addRestrictedSites(map, darkMapOn(), new Set(stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id)));
-      const sites = restrictedSitesFeed(map, restrictedSitesUrl);
-      restrictedFeed = sites;
-      map.on("move", sites.update);
+      const feedSites = (): void =>
+        void import("./lib/restrictedFeed.ts").then(
+          ({ restrictedSitesFeed }) => {
+            if (disposed) return;
+            const sites = restrictedSitesFeed(map);
+            restrictedFeed = sites;
+            map.on("move", sites.update);
+          },
+          () => map.once("moveend", feedSites),
+        );
+      feedSites();
       // Plan mode's ghost (v0.7.0, lib/planFirst.ts): the route before the last update, dashed, under the route.
       map.addSource(GHOST_SOURCE, { type: "geojson", data: ghostData(callbacks.current.ghost) });
       map.addLayer({
