@@ -259,7 +259,9 @@ Eat sheet's places to eat by cuisine or name ("pizza", "coffee"), and is also se
 for any name, shop or address ("grocery", "bike shop"), with your position rounded to 0.01 degree, a grid about
 0.6 mile [1 km] across (our default) {c("rm_place_privacy")}. The matches from both are measured by bike
 together and the three nearest are listed. A word for one of the
-buttons ("bathroom", "pump", "lunch") does that button's search instead. <strong>Ride here</strong> starts an ordinary ride there, and
+buttons ("bathroom", "pump", "lunch") does that button's search instead. "Campsite" lists the nearest campsites, not groups-only
+ones. One that needs booking or a permit, or is closed for the season, counts as 10 miles [16 km] farther (our
+default). <strong>Ride here</strong> starts an ordinary ride there, and
 ending that ride brings you back to roaming.</li>
 <li><strong>Large text</strong> and <strong>311</strong> work as they do in a ride; Roam's 311 logs the road you are
 on, the next one when it is close, and the spot.</li>
@@ -648,7 +650,9 @@ round does, for when you pressed Detour at a closure's sign. What you type there
 Eat sheet's places to eat by cuisine or name ("pizza", "coffee"), and is also sent to the place search, as Where to? does,
 for any name, shop or address ("grocery", "bike shop"), with your position rounded to a grid about 0.6 mile [1 km]
 across. The matches from both are measured by bike together and the three nearest are listed. A word for one of the
-buttons ("bathroom", "pump", "lunch") does that button's search instead. Each place it lists leads with its name, how far it is, and whether it is ahead or behind; once you
+buttons ("bathroom", "pump", "lunch") does that button's search instead. "Campsite" lists the nearest campsites, not groups-only
+ones. One that needs booking or a permit, or is closed for the season, counts as 10 miles [16 km] farther (our
+default). Each place it lists leads with its name, how far it is, and whether it is ahead or behind; once you
 have picked a kind, its buttons give way to the kind and <strong>Change</strong>. The places are lettered A, B, C
 in the list and as pins on the map while the menu is open; a row's <strong>Show on map</strong> closes the menu,
 keeping the list, and shows the place with you on the map, and <strong>Where am I?</strong> or 30 seconds left alone

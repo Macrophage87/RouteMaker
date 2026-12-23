@@ -1059,10 +1059,12 @@ JUNCTIONS = f"""  <section>
     <p>Left turns cost more than right turns, and changing lanes to reach a left turn costs more on busier and
     faster roads.</p>
     <h3>Rated junctions</h3>
-    <p>Our raters have also rated every junction a bike rides through, movement by movement: straight across the
+    <p>From DC to Baltimore and in Southwest Florida, our raters have also rated every junction a bike rides through,
+    movement by movement: straight across the
     busiest road, a left off or onto it, and straight on along it. Each movement has a stress level on the road
     scale and the seconds a rider loses there. The movement your route makes sets the junction's cost in place of
-    the model's; a right turn keeps the model's. Raters also get a computed wait for a gap where the busiest road
+    the model's; a right turn keeps the model's. Elsewhere junctions are estimated
+    (<a href="/about/coverage.html">Where it works</a>). Raters also get a computed wait for a gap where the busiest road
     does not stop, after Furth et al. {c("furth2026")}, as a starting point for its seconds. A junction rating a rider
     suggested and a reviewer approved still comes first, and Mass Ride keeps its own junction reading. A divided
     road's crossing counts once, not at each half.</p>

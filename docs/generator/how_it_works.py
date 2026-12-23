@@ -30,7 +30,8 @@ then looks for the route with the least stress for the kind of ride you chose.</
 {fig.OVERVIEW}
 <ul>
 <li><strong>Start here:</strong> <a href="/about/using.html">Using RouteMaker</a>, how to use Go, Plan, the
-ride screen and the rest; <a href="/about/accessibility.html">Accessibility</a>, for screen readers, the
+ride screen and the rest; <a href="/about/coverage.html">Where it works</a>, the areas the map covers and what
+each has; <a href="/about/accessibility.html">Accessibility</a>, for screen readers, the
 keyboard, high contrast and spoken cues.</li>
 <li><strong>How routes are chosen:</strong> <a href="/about/ride-types.html">Ride types</a>, then
 <a href="/about/stress.html">Stress ratings</a> and <a href="/about/routing.html">Routing</a> for the

@@ -5,14 +5,16 @@
  * drawn in Go, Plan, Ride and Roam alike.
  *
  * The data is amenity-data/campsites.json, built by scripts/build_campsites.py from OpenStreetMap, Recreation.gov and
- * the C&O Canal's and the Great Allegheny Passage's own pages. It is fetched the first time the layer is on and kept by
- * the service worker from then (sw/swCore.mjs LAZY_ASSET), so it is there with no signal.
+ * the C&O Canal's and the Great Allegheny Passage's own pages. It is fetched when the layer is on, and when a ride or
+ * Roam starts, and kept by the service worker from then (sw/swCore.mjs LAZY_ASSET), so a ride that started with a signal
+ * has it when the signal is gone.
  *
  * A fact no source states is said to be unknown, never guessed: a rider who counts on it is out there at dusk.
  */
 import type { LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
+import type { NearestPlace } from "./nearest.ts";
 import { openNowText, type StopCardWords } from "./stopCard.ts";
 import { APPROXIMATE_SHORT } from "./waterRestrooms.ts";
 
@@ -84,21 +86,51 @@ export function campsiteKindText(c: Campsite): string {
   return words.join(" ");
 }
 
-/** Whether the C&O Canal's pumps are off at `at`: mid-November to mid-April, on the map's own calendar. */
-export function canalWaterOff(at: Date): boolean {
+/** The day at `at` on the map's own calendar, as month and day: 1115 is November 15. */
+function monthDay(at: Date): number {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "numeric", day: "numeric" }).formatToParts(at);
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-  const day = get("month") * 100 + get("day");
+  return get("month") * 100 + get("day");
+}
+
+/** Whether the C&O Canal's pumps are off at `at`: mid-November to mid-April. */
+export function canalWaterOff(at: Date): boolean {
+  const day = monthDay(at);
   return day >= 1115 || day < 415;
 }
 
-/** Water, known or not, then the toilets and showers that are known. */
+/** Water, known or not. */
+function campsiteWater(c: Campsite, at: Date): string {
+  if (c.ws === "c" && canalWaterOff(at)) return t("Water off until mid-April.");
+  return c.w === "p" ? t("Drinking water.") : c.w === "t" ? t("Treat the water.") : c.w === "n" ? t("No water.") : t("Water unknown.");
+}
+
+/** Water, then the toilets and showers that are known. */
 export function campsiteAmenities(c: Campsite, at: Date): string {
-  const off = c.ws === "c" && canalWaterOff(at);
-  const words = [off ? t("Water off until mid-April.") : c.w === "p" ? t("Drinking water.") : c.w === "t" ? t("Treat the water.") : c.w === "n" ? t("No water.") : t("Water unknown.")];
+  const words = [campsiteWater(c, at)];
   if (c.t) words.push(c.t === "y" ? t("Toilets.") : t("No toilets."));
   if (c.s) words.push(c.s === "y" ? t("Showers.") : t("No showers."));
   return words.join(" ");
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Whether the months it is open ("Apr-Oct", "Mar 30-Nov 30") leave `at` out; false when they cannot be read. */
+function outOfSeason(hours: string | undefined, at: Date): boolean {
+  const [, m1, d1 = "1", m2, d2 = "31"] = /^([A-Z][a-z]{2})(?: (\d+))?-([A-Z][a-z]{2})(?: (\d+))?$/.exec(hours ?? "") ?? [];
+  const from = (MONTHS.indexOf(m1) + 1) * 100 + Number(d1);
+  const to = (MONTHS.indexOf(m2) + 1) * 100 + Number(d2);
+  if (from < 100 || to < from) return false;
+  const day = monthDay(at);
+  return day < from || day > to;
+}
+
+const closedNow = () => `${t("Closed now")}.`;
+
+/** The months it is open, "Closed now." first when today is not in them. */
+function campsiteSeason(c: Campsite, at: Date): string {
+  const months = openNowText(c.h, at) ?? "";
+  return outOfSeason(c.h, at) ? `${closedNow()} ${months}` : months;
 }
 
 /** The card: what kind, what is there, when, and its limits, a short line each. */
@@ -114,7 +146,7 @@ export function campsiteWords(c: Campsite, at: Date): StopCardWords {
     campsiteKindText(c),
     bare ? "" : campsiteAmenities(c, at),
     c.ws === "c" ? (canalWaterOff(at) ? "" : t("Water off mid-Nov to mid-April.")) : c.ws === "s" ? t("Water in season only.") : "",
-    openNowText(c.h, at) ?? "",
+    campsiteSeason(c, at),
     limits.join(" "),
     c.ap ? APPROXIMATE_SHORT : "",
   ];
@@ -122,6 +154,42 @@ export function campsiteWords(c: Campsite, at: Date): StopCardWords {
 }
 
 export const campsitePoint = (c: Campsite): LonLat => [c.x, c.y];
+
+// --- A ride's Detour (lib/detourSearch.ts) ------------------------------------
+
+/**
+ * The campsites as places to ride to, groups-only ones left out, each with what kind it is and its water. One a tired
+ * rider cannot simply stop at tonight (a reservation or permit needed, or closed for the season) has the reason in
+ * `notTonight`, so Detour offers it after the others near it and says why.
+ */
+export function campsiteNearestPlaces(campsites: readonly Campsite[], at: Date): NearestPlace[] {
+  return campsites.filter((c) => !c.g).map((c) => {
+    const why = [c.r === "y" ? t("Reservation required.") : "", c.pm ? t("Permit needed.") : "", outOfSeason(c.h, at) ? closedNow() : ""];
+    const notTonight = why.filter(Boolean).join(" ");
+    return {
+      id: c.id,
+      kind: "water" as const,
+      point: campsitePoint(c),
+      title: c.n ?? t("Campsite"),
+      details: [
+        campsiteKindText(c),
+        c.pm ? t("Permit needed.") : "",
+        // Nothing known at all is said once, by the kind.
+        !c.fee && !c.r && !c.w ? "" : campsiteWater(c, at),
+        c.ws === "s" ? t("Water in season only.") : "",
+        campsiteSeason(c, at),
+      ].filter(Boolean),
+      ...(c.hb ? { hikerBiker: true as const } : {}),
+      ...(notTonight ? { notTonight } : {}),
+    };
+  });
+}
+
+/** The file as those places, for a ride or Roam that asks for a campsite; null if it cannot be had. */
+export async function loadCampsitePlaces(url: string): Promise<NearestPlace[] | null> {
+  const campsites = await loadCampsites(url);
+  return campsites && campsiteNearestPlaces(campsites, new Date());
+}
 
 // --- The map ----------------------------------------------------------------
 
