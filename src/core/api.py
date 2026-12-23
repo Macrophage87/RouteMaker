@@ -6599,6 +6599,7 @@ def _run_body(body: RouteIn, started: float | None) -> dict:
             zones_at,
             run_plan.estimated_s(body.points, pace_kmh, body.loop, target_m),
             body.when,
+            body.points[0],
         ),
         loop=body.loop,
         target_m=target_m,
@@ -6620,7 +6621,8 @@ def _run_body(body: RouteIn, started: float | None) -> dict:
         run = run_plan.plan(body.points, ask, run_plan.Router(until))
     calls = run.calls
     first_s = routing.clock() - first_started
-    if not ask.dark and run_plan.is_dark(zones_at + timedelta(seconds=run.seconds), body.when):
+    finish = zones_at + timedelta(seconds=run.seconds)
+    if not ask.dark and run_plan.is_dark(finish, body.when, body.points[0]):
         # The estimate said the run ends in daylight, the planned run ends after dusk: plan it
         # once more with lit ways, inside the same deadline, only where as much time is left as
         # the first plan took, and keep it only where it ran whole (no call cut, no loop's

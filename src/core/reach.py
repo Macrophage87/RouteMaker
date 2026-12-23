@@ -238,9 +238,9 @@ def _polygons_only(geom: GEOSGeometry) -> GEOSGeometry:
 
 
 def _ride(
-    preset_name: str, dials: routing.Dials, run_pace_kmh: float | None
+    preset_name: str, dials: routing.Dials, run_pace_kmh: float | None, start: list[float]
 ) -> tuple[str, str, dict]:
-    """(variant, costing, costing_options) for a ride type's rings."""
+    """(variant, costing, costing_options) for a ride type's rings from `start`."""
     if preset_name == presets.RUN:
         # The run's own settings (hills, tracks, living streets, lit ways after dark), as
         # `run_plan` asks for its legs.
@@ -248,7 +248,7 @@ def _ride(
         ask = run_plan.RunAsk(
             pace_kmh=run_plan.pace_of(run_pace_kmh),
             hills=0 if dials.hills is None else dials.hills,
-            dark=run_plan.is_dark(work_zones.ride_moment(when), when),
+            dark=run_plan.is_dark(work_zones.ride_moment(when), when, start),
         )
         return routing.Variant.STANDARD.value, "pedestrian", run_plan.costing_options(ask)
     if preset_name in ON_FOOT:
@@ -481,7 +481,7 @@ def reach(
     reverse = direction == TO
     used = stress_of(preset_name, dials)
     own = dials if used is None or used == dials.stress else _with_stress(dials, used)
-    own_options = _ride(preset_name, own, run_pace_kmh)[2]
+    own_options = _ride(preset_name, own, run_pace_kmh, moved[0])[2]
 
     def exclusions(rings: list[int]) -> list:
         reach_m = zones_reach_m(own_options, rings)
@@ -512,7 +512,7 @@ def reach(
     )
 
     def asks(layer_dials: routing.Dials) -> list[_Ask]:
-        variant, costing, options = _ride(preset_name, layer_dials, run_pace_kmh)
+        variant, costing, options = _ride(preset_name, layer_dials, run_pace_kmh, moved[0])
         return [
             _Ask(
                 variant,
