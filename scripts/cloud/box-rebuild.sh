@@ -568,8 +568,10 @@ manifest() { sed -n "s/^$1=//p" "$manifest_file" | tail -n1; }
 # its own inputs, as a new run does (what it had built there is gone). One already exported
 # has only its upload left, which reads none of it.
 data_owner_file="$data_root/.cloud-run"
-claim_data() { echo "$url" | $SUDO tee "$data_owner_file" >/dev/null; }
-data_owner=$(cat "$data_owner_file" 2>/dev/null || true)
+# The run's name alone, on a box last used before that record: read until this one is written.
+older_owner_file="${work%/*}/.box-rebuild.db"
+claim_data() { echo "$url" | $SUDO tee "$data_owner_file" >/dev/null && rm -f "$older_owner_file"; }
+data_owner=$(cat "$data_owner_file" 2>/dev/null || sed "s|^|${url%/*}/|" "$older_owner_file" 2>/dev/null || true)
 data_replaced=0
 if [ -n "$data_owner" ] && [ "$data_owner" != "$url" ] && ! done_already export &&
 	{ done_already data || done_already restore || done_already fire; }; then

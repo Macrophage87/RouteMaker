@@ -2076,6 +2076,21 @@ def test_a_refire_never_replaces_a_later_runs_only_copy(fake, home, args) -> Non
     assert "pg_restore" not in calls and "run_rebuild_now" not in calls
 
 
+def test_a_refire_reads_the_older_record_of_whose_data_the_box_holds(fake, home) -> None:
+    """A box last used before `.cloud-run` named the later run in `.box-rebuild.db`."""
+    later = used_by_a_later_run(fake, home)
+    (later / "state" / "upload.done").write_text("x\n")
+    (fake.root / "box" / "data" / ".cloud-run").unlink()
+    older = later.parent / ".box-rebuild.db"
+    older.write_text(f"{later.name}\n")
+
+    done, _ = box(fake, "--refire")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "pg_restore" in fake.calls(), "it restores its own database again"
+    assert not older.exists(), "read once"
+
+
 @pytest.mark.parametrize("args", [("--refire",), ("--refire", "--preflight-only")])
 def test_a_refire_goes_ahead_once_the_later_runs_result_is_in_s3(fake, home, args) -> None:
     """It unpacks and restores its own inputs again; the pre-flight says the same."""
