@@ -674,6 +674,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {count} nearest {noun} {how} from {from}, nearest first.": "{from}에서 {how} 가까운 {noun} {count}곳, 가까운 순.",
   "Least detour first.": "우회가 적은 순.",
   "Straight-line distances (router busy).": "직선 거리 (경로 검색기 바쁨).",
+  "Straight-line distances.": "직선 거리.",
   "Finding the nearest {noun}.": "가장 가까운 {noun}을(를) 찾는 중.",
   "No {noun} on the map to search.": "지도에 검색할 {noun}이(가) 없습니다.",
   "Water and restrooms are unavailable for now; try again shortly.": "물과 화장실을 지금 사용할 수 없습니다. 잠시 후 다시 시도하세요.",

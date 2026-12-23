@@ -674,6 +674,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {count} nearest {noun} {how} from {from}, nearest first.": "{from}{how}最近的{count}个{noun}，最近的在前。",
   "Least detour first.": "绕行最少的在前。",
   "Straight-line distances (router busy).": "直线距离（路线规划繁忙）。",
+  "Straight-line distances.": "直线距离。",
   "Finding the nearest {noun}.": "正在查找最近的{noun}。",
   "No {noun} on the map to search.": "地图上没有可查找的{noun}。",
   "Water and restrooms are unavailable for now; try again shortly.": "饮水和洗手间暂时不可用；请稍后再试。",

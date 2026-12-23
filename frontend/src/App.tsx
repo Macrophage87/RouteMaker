@@ -283,7 +283,7 @@ import { IntervalsOverlay, useIntervals } from "./app/IntervalsOverlay.tsx";
 import { SurveyOverlay, useSurveySpots } from "./app/SurveyOverlay.tsx";
 // The Campsites layer: loaded the first time its switch is on.
 const CampsitesOverlay = later(() => import("./app/CampsitesOverlay.ts").then((m) => m.CampsitesOverlay));
-// The same file for a ride's or Roam's Detour, with the layer off too: read when a campsite is asked for.
+// The same file for a ride's or Roam's Detour, with the layer off too: each fetches it as it opens.
 const loadCampsitesToRide = () => import("./lib/campsites.ts").then((m) => m.loadCampsitePlaces(campsitesUrl)).catch(() => null);
 // A survey spot's card: loaded when a spot first opens (the first-load budget), then kept mounted by <Once>.
 const SurveyCard = later(() => import("./SurveyCard.tsx").then((m) => m.SurveyCard));

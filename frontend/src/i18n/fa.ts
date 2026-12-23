@@ -674,6 +674,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {count} nearest {noun} {how} from {from}, nearest first.": "نزدیک‌ترین {noun} ({count})، {how} از {from}، نزدیک‌ترین اول.",
   "Least detour first.": "کمترین انحراف اول.",
   "Straight-line distances (router busy).": "مسافت‌های خط مستقیم (مسیریاب مشغول است).",
+  "Straight-line distances.": "مسافت‌های خط مستقیم.",
   "Finding the nearest {noun}.": "در حال یافتن نزدیک‌ترین {noun}.",
   "No {noun} on the map to search.": "هیچ {noun} روی نقشه برای جستجو نیست.",
   "Water and restrooms are unavailable for now; try again shortly.": "آب و سرویس‌های بهداشتی فعلاً در دسترس نیستند؛ کمی بعد امتحان کنید.",

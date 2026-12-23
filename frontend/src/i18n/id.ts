@@ -674,6 +674,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {count} nearest {noun} {how} from {from}, nearest first.": "{count} {noun} terdekat {how} dari {from}, yang terdekat dulu.",
   "Least detour first.": "Jalan memutar paling sedikit dulu.",
   "Straight-line distances (router busy).": "Jarak garis lurus (router sibuk).",
+  "Straight-line distances.": "Jarak garis lurus.",
   "Finding the nearest {noun}.": "Mencari {noun} terdekat.",
   "No {noun} on the map to search.": "Tidak ada {noun} di peta untuk dicari.",
   "Water and restrooms are unavailable for now; try again shortly.": "Air dan toilet sedang tidak tersedia; coba lagi sebentar lagi.",

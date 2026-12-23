@@ -674,6 +674,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {count} nearest {noun} {how} from {from}, nearest first.": "{count} {noun} ki pi pre {how} depi {from}, pi pre a an premye.",
   "Least detour first.": "Mwens detou an premye.",
   "Straight-line distances (router busy).": "Distans an liy dwat (sèvis wout la okipe).",
+  "Straight-line distances.": "Distans an liy dwat.",
   "Finding the nearest {noun}.": "N ap chèche {noun} ki pi pre yo.",
   "No {noun} on the map to search.": "Pa gen {noun} sou kat la pou chèche.",
   "Water and restrooms are unavailable for now; try again shortly.": "Dlo ak twalèt pa disponib kounye a; eseye ankò talè.",

@@ -64,8 +64,9 @@ export interface NearestPlace {
   name?: string;
   /** Short sentences after the title: "Bottle filler.", "Red line." */
   details: string[];
-  /** A campsite a rider cannot simply stop at tonight (lib/campsites.ts). */
-  notTonight?: boolean;
+  /** A hiker-biker campsite, and why a campsite is not one to simply stop at tonight: "Reservation required." (lib/campsites.ts). */
+  hikerBiker?: true;
+  notTonight?: string;
 }
 
 /**

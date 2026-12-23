@@ -173,7 +173,7 @@ export function RoamMode({
   food: () => Promise<FoodPlace[] | null>;
   /** The repair stands and bike shops, loaded if they are not yet; for the detours. */
   repair?: () => Promise<RepairPlace[] | null>;
-  /** The campsites, loaded when a detour asks for one (lib/campsites.ts loadCampsitePlaces). */
+  /** The campsites (lib/campsites.ts loadCampsitePlaces): fetched as this opens, so the service worker keeps them for a detour with no signal. */
   campsites?: () => Promise<NearestPlace[] | null>;
   /** The place search, through the page's one geocoding gate; for Detour's search box. */
   geocode?: DetourDeps["geocode"];
@@ -496,6 +496,9 @@ export function RoamMode({
     if (back) back.focus();
     else detourHeading.current?.focus();
   }, [detourOpen]);
+  useEffect(() => {
+    void campsites();
+  }, [campsites]);
   const [detourStatus, setDetourStatus] = useState("");
   const [found, setFound] = useState<DetourFound | null>(null);
   const [query, setQuery] = useState("");

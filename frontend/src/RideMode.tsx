@@ -971,7 +971,7 @@ export function RideMode({
   food?: () => Promise<FoodPlace[] | null>;
   /** The repair stands and bike shops, loaded if they are not yet; for the detours. */
   repair?: () => Promise<RepairPlace[] | null>;
-  /** The campsites, loaded when a detour asks for one (lib/campsites.ts loadCampsitePlaces). */
+  /** The campsites (lib/campsites.ts loadCampsitePlaces): fetched as this opens, so the service worker keeps them for a detour with no signal. */
   campsites?: () => Promise<NearestPlace[] | null>;
   /**
    * The bike racks, loaded if they are not yet (App's ensureRacks): once arrived near a rack, the next ones for a full
@@ -1682,6 +1682,9 @@ export function RideMode({
   }, [wake, noteWake]);
 
   // The detour's own status (below): said like an answer, since the rider asked for it.
+  useEffect(() => {
+    void campsites();
+  }, [campsites]);
   const [detourStatus, setDetourStatus] = useState("");
   const [detourList, setDetourList] = useState<DetourFound | null>(null);
   // A new list (a new search, a detour or Instead chosen, a re-plan): a kept row's index would point at another place,

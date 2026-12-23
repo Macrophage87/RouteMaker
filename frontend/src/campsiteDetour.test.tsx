@@ -26,7 +26,7 @@ const fix = { coords: { longitude: LINE[0][0], latitude: LINE[0][1], accuracy: 5
 const geoEnv = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => (setTimeout(() => ok(fix), 0), 1), clearWatch: () => {}, getCurrentPosition: () => {} } } as never;
 const CAMPS: NearestPlace[] = [
   { id: "a", kind: "water", point: LINE[40], title: "Swains Lock", details: ["Hiker-biker. Free. First come.", "Water off until mid-April."] },
-  { id: "b", kind: "water", point: LINE[20], title: "Lake Farm", details: ["Paid. Reservation required.", "Drinking water."], notTonight: true },
+  { id: "b", kind: "water", point: LINE[20], title: "Lake Farm", details: ["Paid. Reservation required.", "Drinking water."], notTonight: "Reservation required." },
 ];
 
 const realFetch = globalThis.fetch;
@@ -67,6 +67,16 @@ test("a ride's Detour: 'campsite' lists the nearest with their kind and water, o
   assert.equal(screen.container.querySelector(".ride-detour .nearest-status")?.textContent, "");
   // The menu's own buttons are as they were.
   assert.equal(screen.all("button", /^Camp/).length, 0);
+});
+
+test("starting a ride or Roam fetches the campsites, before any search, so they are kept for no signal", async () => {
+  answerNearest();
+  let asked = 0;
+  const campsites = async () => (asked++, CAMPS);
+  await render(<RideMode {...shared} route={ROUTE} points={[LINE[0], LINE[49]]} loop={false} onPrefs={() => {}} campsites={campsites} />);
+  assert.equal(asked, 1);
+  await render(<RoamMode {...shared} getMap={() => null} onDetour={async () => null} onLocationOff={() => {}} campsites={campsites} />);
+  assert.equal(asked, 2);
 });
 
 test("Roam's Nearby lists them the same", async () => {

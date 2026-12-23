@@ -1794,6 +1794,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Estimates; check hours (OpenStreetMap).": "Son estimados; verifique el horario (OpenStreetMap).",
   "Least detour first.": "Menor desvío primero.",
   "Straight-line distances (router busy).": "Distancias en línea recta (el enrutador está ocupado).",
+  "Straight-line distances.": "Distancias en línea recta.",
   "From:": "Desde:",
   "Show all {count}": "Mostrar los {count}",
   "Open with the Throne app or text THRONE to 202-751-3694.": "Ábralo con la aplicación Throne o envíe THRONE por texto al 202-751-3694.",

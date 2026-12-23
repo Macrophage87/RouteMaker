@@ -674,6 +674,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {count} nearest {noun} {how} from {from}, nearest first.": "በጣም ቅርብ {noun} ({count})፣ {how} ከ{from}፣ ቅርቡ መጀመሪያ።",
   "Least detour first.": "አነስተኛ ማለፊያ መጀመሪያ።",
   "Straight-line distances (router busy).": "የቀጥታ መስመር ርቀቶች (አቅጣጫ ሰጪው ተይዟል)።",
+  "Straight-line distances.": "የቀጥታ መስመር ርቀቶች።",
   "Finding the nearest {noun}.": "በጣም ቅርብ {noun} በመፈለግ ላይ።",
   "No {noun} on the map to search.": "ለመፈለግ በካርታው ላይ {noun} የለም።",
   "Water and restrooms are unavailable for now; try again shortly.": "ውሃ እና መጸዳጃ ቤቶች አሁን አይገኙም፤ ትንሽ ቆይተው ይሞክሩ።",

@@ -674,6 +674,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The {count} nearest {noun} {how} from {from}, nearest first.": "Os {count} {noun} mais próximos {how} a partir de {from}, o mais próximo primeiro.",
   "Least detour first.": "Menor desvio primeiro.",
   "Straight-line distances (router busy).": "Distâncias em linha reta (roteador ocupado).",
+  "Straight-line distances.": "Distâncias em linha reta.",
   "Finding the nearest {noun}.": "Procurando {noun} mais próximos.",
   "No {noun} on the map to search.": "Nenhum {noun} no mapa para procurar.",
   "Water and restrooms are unavailable for now; try again shortly.": "Água e banheiros estão indisponíveis agora; tente de novo em breve.",

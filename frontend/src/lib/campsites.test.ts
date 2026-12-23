@@ -57,17 +57,24 @@ test("limits and a rounded point are said", () => {
 test("as a ride's detour: its kind and water in a line, groups-only sites left out, and which are not for tonight", () => {
   const places = (facts: Partial<Campsite>, day = "2026-07-01") => campsiteNearestPlaces([site(facts)], new Date(`${day}T17:00:00Z`));
   const canal = { k: "h", n: "Marble Quarry", hb: 1, fee: "n", r: "n", w: "t", ws: "c", t: "y" } as const;
-  assert.deepEqual(places(canal), [{ id: "n1", kind: "water", point: [-77.24, 39.03], title: "Marble Quarry", details: ["Hiker-biker. Free. First come.", "Treat the water."] }]);
+  assert.deepEqual(places(canal), [{ id: "n1", kind: "water", point: [-77.24, 39.03], title: "Marble Quarry", details: ["Hiker-biker. Free. First come.", "Treat the water."], hikerBiker: true }]);
   assert.deepEqual(places(canal, "2026-12-23")[0].details, ["Hiker-biker. Free. First come.", "Water off until mid-April."]);
   assert.deepEqual(places({ g: 1 }), []);
   assert.deepEqual([places({})[0].title, places({})[0].details, places({})[0].notTonight], ["Campsite", ["Details unknown."], undefined]);
-  assert.deepEqual([places({ k: "r", fee: "y", r: "y" })[0].details, places({ r: "y" })[0].notTonight], [["Paid. Reservation required.", "Water unknown."], true]);
-  assert.deepEqual([places({ pm: 1 })[0].details, places({ pm: 1 })[0].notTonight], [["Details unknown.", "Permit needed."], true]);
+  assert.deepEqual([places({ k: "r", fee: "y", r: "y" })[0].details, places({ r: "y" })[0].notTonight], [["Paid. Reservation required.", "Water unknown."], "Reservation required."]);
+  assert.deepEqual([places({ pm: 1 })[0].details, places({ pm: 1 })[0].notTonight], [["Details unknown.", "Permit needed."], "Permit needed."]);
   assert.equal(places({ r: "a" })[0].notTonight, undefined, "takes reservations, needs none");
-  const seasons = (h: string) => ["2026-03-29", "2026-03-30", "2026-07-01", "2026-11-30", "2026-12-01"].map((day) => places({ h }, day)[0].notTonight === true);
+  const seasons = (h: string) => ["2026-03-29", "2026-03-30", "2026-07-01", "2026-11-30", "2026-12-01"].map((day) => places({ h }, day)[0].notTonight === "Closed now.");
   assert.deepEqual(seasons("Mar 30-Nov 30"), [true, false, false, false, true]);
   assert.deepEqual(seasons("Apr-Oct"), [true, true, false, true, true]);
   assert.deepEqual(seasons("by request"), [false, false, false, false, false], "hours that cannot be read claim nothing");
+});
+
+test("closed for the season it says so, on the card and in the detour's row", () => {
+  const apr = site({ fee: "y", h: "Apr-Oct" });
+  const said = (day: string) => [campsiteWords(apr, new Date(`${day}T17:00:00Z`)).lines.at(-1), campsiteNearestPlaces([apr], new Date(`${day}T17:00:00Z`))[0].details.at(-1)];
+  assert.ok(said("2026-12-23").every((s) => /^Closed now\. .*Apr.*Oct/.test(s ?? "")), String(said("2026-12-23")));
+  assert.ok(said("2026-07-01").every((s) => /^(?!Closed).*Apr.*Oct/.test(s ?? "")), String(said("2026-07-01")));
 });
 
 test("the file is read, a broken row or file is not", async () => {
