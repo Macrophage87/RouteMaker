@@ -4499,15 +4499,11 @@ can't tell when a box has grown or overlaps an area already listed:
 
 ## Map chunks (groundwork)
 
-To grow toward the whole United States, the rebuild will prepare the map in chunks and then
-build the Valhalla graphs once over all of them (docs/CHUNKED-BUILD-PLAN.md). A chunk is a
-state (`pipeline.chunks`). Each chunk will be prepared with an overlap strip of its neighbors'
-roads, which is what lets a cut fall anywhere, a river or a land border, so a metro across a
-state line stays split between its states. A merge is the rare exception: DC is merged with
-Maryland because DC is too small to be a chunk of its own. Today's areas fall in five chunks:
-DC with Maryland, Virginia, West Virginia, Pennsylvania and Florida; Western Maryland and
-Pittsburgh spans the first, Pennsylvania and West Virginia. Today's rebuild is still one chunk,
-the whole map, and its output is unchanged.
+To grow toward the whole United States, the rebuild will prepare the map in pieces of whole
+counties and then build the Valhalla graphs once over all of them; the plan, the pieces and when
+it will be built are in docs/CHUNKED-BUILD-PLAN.md. The code (`pipeline.chunks`) still has an
+earlier plan's table, one chunk a state. Today's rebuild is one chunk, the whole map, and its
+output is unchanged.
 
 Two things already go through the chunk. The ids the rebuild mints, for the border-control
 nodes at state lines and for the no-U-turn relations at medians' ends, come from a reserved
@@ -7978,8 +7974,8 @@ Refresh it about once a year: the classes are for drawing, not routing, and chan
 ## Refreshing the places after a map rebuild
 
 Backlog item "Data that says how old it is" (2026-11-13). The places riders act on in the moment
-(Find food, Places to see, water and restrooms, repair stands, bike racks, trail mile markers), the
-restricted sites with their gates, and the barrier list Cargo and Tandem plan round are committed
+(Find food, Places to see, water and restrooms, repair stands, bike racks, trail mile markers,
+campsites), the restricted sites with their gates, and the barrier list Cargo and Tandem plan round are committed
 files built from the OSM extract, and the rebuild does not write them. So after every map rebuild,
 once the swap is done, refresh them all from that rebuild's extract in one step, on the build host
 (pyosmium; each builder reads the whole extract in turn, so under the heavy-job lock with at least
@@ -7998,12 +7994,15 @@ only its own build's extract there. A cloud run does this on the box: copy from
 `<stage>/after-build/places/` instead ("Rebuilding on the cloud box", step 3).
 
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
-already in the file are kept, with their old date. The extract's day is the file's modified day
+already in the file are kept, with their old date. Add `--campgrounds` each spring to fetch
+Recreation.gov's campgrounds again (about 250 MB, no key), and read the pages in
+`agency-campsites.json` again then, those behind its `leave_out` too (a closed campground may be
+open again). A new cut with under 80% of the last one's campgrounds is refused, and the old kept. The extract's day is the file's modified day
 (the day the rebuild downloaded and clipped it); give `--extract-date YYYY-MM-DD` when a copy lost
 it. It writes, in the checkout it runs from:
 
 - `frontend/src/amenity-data/` `water-restrooms.json`, `food.json`, `places.json`,
-  `trail-miles.json`, `bike-parking.json`, and `as-of.json` (each file's extract day, and the day
+  `trail-miles.json`, `bike-parking.json`, `campsites.json`, and `as-of.json` (each file's extract day, and the day
   the cities' racks were fetched);
 - `frontend/src/restricted-data/restricted-sites.json` (the restricted sites and their gates; the
   api image copies it too);

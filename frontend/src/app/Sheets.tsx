@@ -29,6 +29,7 @@ import { MtbTrailsSwitch } from "../lib/mtbTrailsSwitch.ts";
 import { setTopoLines, TopoLinesSwitch } from "../lib/topoLines.ts";
 import { stressShowable, terrainLayers, terrainStatus, terrainTitle } from "../lib/terrainSection.ts";
 import { LayerSection } from "../lib/layerSection.ts";
+import { CAMPSITES_HINT, CAMPSITES_TITLE } from "../lib/campsitesPref.ts";
 import { AccessibilitySwitch } from "../lib/accessibilitySwitch.ts";
 import { AvoidStairsSwitch } from "../AvoidStairsSwitch.tsx";
 import { ACCESS_FINE_TUNE, ACCESS_HELP, ACCESS_LABEL } from "../lib/accessMode.ts";
@@ -137,6 +138,8 @@ export interface LayersSheetProps {
   placesOn: boolean;
   changePlacesOn: (on: boolean) => void;
   placesStatus: string;
+  /** The Campsites layer (lib/campsites.ts): one switch, off by default. */
+  campsites: { on: boolean; onChange: (on: boolean) => void; status: string };
   /** Bikeshare docks and free e-bikes (v0.7.0; BikeshareDocks.tsx): Capital Bikeshare's switch. */
   bikeshare: { operators: readonly OperatorInfo[]; choices: Record<string, boolean>; onChange: (next: Record<string, boolean>) => void; status: string };
   /** The Scenic layer (v0.8.0; lib/scenicLayer.ts): one switch, off by default; null in Go, which leaves it out. */
@@ -156,7 +159,7 @@ export const PLACES_LAYER_HINT = t("Museums, gardens, viewpoints and more. Place
 
 /** The Layers sheet: the map's switches, in the mockup's order, each section with its own key. */
 export function LayersSheet(props: LayersSheetProps) {
-  const { nav, massMap, zoom, facilitiesShown, scenicDrawn, stress, stressVisible, setStressVisible, showHighLanes, preset, federalOn, setFederalOn, federalStatus, federalData, points, waterPrefs, changeWaterPrefs, waterStatus, rail, setRail, showMtbTrails, showTopoLines, topoReady, climbsOn, changeClimbsOn, climbsFrom, changeClimbsFrom, climbsStatus, climbsAlong, placesOn, changePlacesOn, placesStatus, bikeshare, scenic, intervals, survey, permits, goKey } = props;
+  const { nav, massMap, zoom, facilitiesShown, scenicDrawn, stress, stressVisible, setStressVisible, showHighLanes, preset, federalOn, setFederalOn, federalStatus, federalData, points, waterPrefs, changeWaterPrefs, waterStatus, rail, setRail, showMtbTrails, showTopoLines, topoReady, climbsOn, changeClimbsOn, climbsFrom, changeClimbsFrom, climbsStatus, climbsAlong, placesOn, changePlacesOn, placesStatus, campsites, bikeshare, scenic, intervals, survey, permits, goKey } = props;
   // The Trails and terrain section's layers that can show, and its row's words (lib/terrainSection.ts).
   const terrain = { mtb: showMtbTrails, climbs: climbsOn, topo: showTopoLines, stressAvailable: stressShowable(stress), topoReady, climbsStatus, ...(intervals ? { intervals: intervals.on, intervalsStatus: intervals.status } : {}) };
   return (
@@ -228,6 +231,16 @@ export function LayersSheet(props: LayersSheetProps) {
         status={placesStatus}
       >
         <p className="hint">{PLACES_LAYER_HINT}</p>
+      </LayerSection>
+
+      <LayerSection
+        id="campsites"
+        title={CAMPSITES_TITLE}
+        layers={[{ key: "campsites", label: CAMPSITES_TITLE, on: campsites.on }]}
+        onLayers={(next) => campsites.onChange(next.campsites)}
+        status={campsites.status}
+      >
+        <p className="hint">{CAMPSITES_HINT}</p>
       </LayerSection>
 
       {/* OWNER-DECISIONS 454's optional layers, off until turned on, in every ride type. A layer's extra
