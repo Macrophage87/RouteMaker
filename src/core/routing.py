@@ -67,6 +67,7 @@ import itertools
 import json
 import logging
 import math
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -273,6 +274,138 @@ def following_up(follow_up) -> Iterator[None]:
         yield
     finally:
         _follow_up.reset(token)
+
+
+# The connector's `alternatives` on a long trip (Stephen, 2026-12-22): {"done": bool} while asked.
+_corridor_options: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
+    "corridor_options", default=None
+)
+# Claims `done` once a request, against a sibling plan on the pool that shares the dict.
+_corridor_claim = threading.Lock()
+# The stage's time after the plan, and its latest end from arrival. Our defaults, unmeasured.
+CORRIDOR_OPTIONS_S = 20.0
+CORRIDOR_OPTIONS_END_S = 75.0
+# The share of the stage the router calls take. Our default, unmeasured.
+CORRIDOR_OPTIONS_ASK_SHARE = 0.6
+
+
+@contextmanager
+def corridor_options(asked: bool) -> Iterator[None]:
+    """Plans made inside answer a long trip's other corridors where `asked` (`_corridor_stage`)."""
+    token = _corridor_options.set({"done": False} if asked else None)
+    try:
+        yield
+    finally:
+        _corridor_options.reset(token)
+
+
+@dataclass
+class _LongSlot:
+    """The long slot a request holds (`api._route_answered`): given back once, and only by the
+    thread that took it (an advisory lock is its connection's)."""
+
+    release: Callable[[], None] | None
+    thread: int = field(default_factory=threading.get_ident)
+
+    def ours(self) -> bool:
+        return self.thread == threading.get_ident()
+
+    def give_back(self) -> None:
+        give, self.release = self.release, None
+        if give is not None:
+            give()
+
+
+_long_slot: contextvars.ContextVar[_LongSlot | None] = contextvars.ContextVar(
+    "long_slot", default=None
+)
+
+
+@contextmanager
+def long_slot_held(release: Callable[[], None]) -> Iterator[None]:
+    """Plans made inside hold the long slot: `release` runs once, before the stage or here."""
+    held = _LongSlot(release)
+    token = _long_slot.set(held)
+    try:
+        yield
+    finally:
+        _long_slot.reset(token)
+        held.give_back()
+
+
+def corridor_options_wanted(points: list, loop: bool, fixed: bool, more_after: bool) -> bool:
+    """Whether a plan answers its other corridors: asked and not yet run, past
+    `alternates_span_ok`, not a loop, a line followed or the later look.
+
+    A plan holding the long slot gives it back before the stage, so it runs the stage only
+    where that is the request's last routing work: on the slot's own thread, and `more_after`
+    False (no weekend plan to weigh it against, no Fast candidates after it)."""
+    asked = _corridor_options.get()
+    held = _long_slot.get()
+    return bool(
+        asked is not None
+        and not asked.get("done")
+        and getattr(_follow_up.get(), "against", None) is None
+        and (held is None or (held.ours() and not more_after))
+        and len(points) == 2
+        and not loop
+        and not fixed
+        and not alternates_span_ok(points)
+    )
+
+
+def _claim_corridor_options() -> bool:
+    """Whether this plan is the one to run the stage: True once a request."""
+    asked = _corridor_options.get()
+    if asked is None:
+        return False
+    with _corridor_claim:
+        if asked["done"]:
+            return False
+        asked["done"] = True
+        return True
+
+
+def _corridors_busy() -> bool:
+    """Whether another plan or Go's route options want the router: the stage gives way."""
+    from . import calmer_later
+
+    return calmer_later._others_routing() or calmer_later._options_running()
+
+
+def _corridor_stage(trip: dict, ctx, started: float, deadline: Deadline):
+    """The plan's other corridors (`refine.corridor_first`, `refine.other_corridors`) and the
+    deadline to read them by: `CORRIDOR_OPTIONS_S` from now, never past `CORRIDOR_OPTIONS_END_S`
+    from arrival or the connector's cap (`long_calm_capped`). An answer whose stage started and
+    gave way or ran out of time is not kept in the answer cache (`_skipped_for_time`)."""
+    from . import refine
+
+    now = clock()
+    end = started + min(CORRIDOR_OPTIONS_END_S, _long_calm_cap_s.get() or math.inf)
+    until = min(end, now + CORRIDOR_OPTIONS_S)
+    # No time left: no stage, and nothing cut short, so the answer may still be kept.
+    if until <= now or not _claim_corridor_options():
+        return deadline, []
+    # Ordinary low-priority work from here, as the later look: another long plan may start.
+    held = _long_slot.get()
+    if held is not None:
+        held.give_back()
+    stage = Deadline(min(end, max(deadline.at, until)), deadline.per_call_s)
+    # The segment table's reads may run to the stage's end too (`plan_cursor`).
+    _plan_ends.set(max(_plan_ends.get() or 0.0, stage.at))
+    ask_until = now + (until - now) * CORRIDOR_OPTIONS_ASK_SHARE
+    ctx.corridors = []
+    try:
+        _kept, info = refine.corridor_first(trip, ctx, _corridors_busy, stop_at=ask_until)
+    except PlanCancelled:
+        raise
+    except DeadlineExceeded:
+        _skipped_for_time()
+        return stage, []
+    logger.info("corridor options: %s", info)
+    if info.get("limited") in ("busy", "time"):
+        _skipped_for_time()
+    return stage, refine.other_corridors(trip, ctx)
 
 
 def search_scale() -> float:
@@ -5539,6 +5672,25 @@ def _early_alternates_wanted(
     )
 
 
+def corridor_first_wanted(points: list, loop: bool, fixed: bool) -> bool:
+    """Whether a plan asks for its trip through a few corridors before it searches
+    (`refine.corridor_first`): only in the calmer-route search's later look
+    (`core.calmer_later`, at the lowest priority, so the route answered at once is never
+    slowed), on a start and an end past `refine.LONG_CALM_SPAN_M` of straight line, where the
+    router's alternatives are not asked (`alternates_span_ok`), not a loop or a line followed."""
+    from . import refine
+
+    follow_up = _follow_up.get()
+    return bool(
+        follow_up is not None
+        and getattr(follow_up, "against", None) is not None
+        and len(points) == 2
+        and not loop
+        and not fixed
+        and straight_span_m(points) > refine.LONG_CALM_SPAN_M
+    )
+
+
 def _refine_limit(
     preset_name: str,
     points: list,
@@ -9482,7 +9634,11 @@ def _weekend_plan(
     on_pool = parallel.inside()
     slot: dict = {}
     try:
-        body = _plan_alone(points, preset_name, long_ride, started, dials, quick, candidates, slot)
+        # Only the ride's own plan answers its other corridors (`_corridor_stage`).
+        with corridor_options(False):
+            body = _plan_alone(
+                points, preset_name, long_ride, started, dials, quick, candidates, slot
+            )
         return _WeekendPlan(body, slot.get("ranking"), recorder.failures)
     except PlanCancelled:
         raise
@@ -9848,7 +10004,9 @@ def _fast_candidate(
     on_pool = parallel.inside()
     try:
         at = dataclasses.replace(dials, stress=position)
-        body = _plan_graphs(points, preset_name, long_ride, started, at, quick, candidates)
+        # Only the ride's own plan answers its other corridors (`_corridor_stage`).
+        with corridor_options(False):
+            body = _plan_graphs(points, preset_name, long_ride, started, at, quick, candidates)
         return _FastCandidate(body, None, recorder.failures, recorder.total_s())
     except PlanCancelled:
         raise
@@ -11821,10 +11979,19 @@ def _plan(
                 "limited": "target_distance",
                 "no_fit": True,
             }
-        elif long_calm:
-            trip, refined = refine.refine_long(trip, refine_context)
         else:
-            trip, refined = refine.refine(trip, refine_context)
+            # In the later look at a long trip, the calmest of a few corridors through its
+            # middle first (`refine.corridor_first`; Stephen, 2026-12-22), which the search
+            # then starts from. Never in the plan answered at once.
+            if corridor_first_wanted(points, loop, fixed):
+                trip, corridors = refine.corridor_first(
+                    trip, refine_context, getattr(_follow_up.get(), "busy", None)
+                )
+                logger.info("corridor first: %s", corridors)
+            if long_calm:
+                trip, refined = refine.refine_long(trip, refine_context)
+            else:
+                trip, refined = refine.refine(trip, refine_context)
     elif refine_context.rate > 0 and not quick and not fixed:
         # A calm search was asked for and could not run: say so.
         refined = {
@@ -13413,13 +13580,46 @@ def _plan(
             continue
         except (DeadlineExceeded, RouterUnavailable, NoRoute):
             break
+    follow_up = _follow_up.get()
+    if follow_up is not None:
+        # The final route, for the calmer-route search's later look (`core.calmer_later`),
+        # read before the other corridors below so that they can never cost it the route.
+        follow_up.final(variant, trip, refine_context, deadline)
+    # The later look's other calm corridors through a long trip's middle, each a whole route
+    # of its own after the routes to choose from, named for the way it takes there
+    # (`refine.other_corridors`; Stephen, 2026-12-22: "Possibly show the different corridors
+    # if they exist"). Only in the look (`refine.corridor_first`), and only where it found a
+    # calmer route.
+    found_calmer = follow_up is not None and bool(getattr(follow_up, "calmer", {}).get(variant))
+    others = refine.other_corridors(trip, refine_context) if found_calmer else []
+    staged = False
+    # A weekend plan to weigh it against (`_plan_twice`) or Fast's candidates come after it.
+    more_after = _ranking_slot.get() is not None or _fast_direct_asked(preset_name, dials)
+    if not others and corridor_options_wanted(points, loop, fixed, more_after):
+        # The connector's `alternatives` on a long trip (Stephen, 2026-12-22: "Have the MCP
+        # server present options too"), in a budget of their own. `_answer` reads `deadline`.
+        deadline, others = _corridor_stage(trip, refine_context, started, deadline)
+        staged = True
+    for found, name in others:
+        # The stage's routes give way to other plans as its asks did, memory and all.
+        if deadline.at - clock() < ALTERNATE_MIN_S or (staged and _corridors_busy()):
+            if staged:
+                _skipped_for_time()
+            break
+        try:
+            refine.analyse(found, refine_context, deadline)
+            candidate = work_zones.with_work_zones(_answer(found, None, True), zones_plan)
+            _with_mtb(candidate, _offered_mtb(found), _offered_easy(found), found)
+            candidate["walk_in"] = walk_in_for(candidate, body)
+            candidate["corridor"] = {"name": name}
+            candidates.append({**candidate, "rank": len(candidates) + 2})
+        except StraySideRoute:
+            continue
+        except (DeadlineExceeded, RouterUnavailable, NoRoute):
+            break
     body["candidates"] = candidates or None
     body["rank"] = 1 if candidates else None
     timing.mark("more")
-    follow_up = _follow_up.get()
-    if follow_up is not None:
-        # The final route, for the calmer-route search's later look (`core.calmer_later`).
-        follow_up.final(variant, trip, refine_context, deadline)
     slot = _ranking_slot.get()
     if slot is not None and slot.get("gate"):
         # `_plan_twice` with no weekend closure round the ride's points: the route's own box

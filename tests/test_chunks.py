@@ -24,8 +24,8 @@ def test_dc_and_maryland_are_one_chunk_and_virginia_and_florida_are_alone() -> N
 def test_every_state_of_every_area_has_a_chunk() -> None:
     """The chunks follow the states, not the areas: every state an area downloads has one."""
     states = {s for area in source.AREA_STATES.values() for s in area}
-    assert {c.key for c in chunks.chunks_of(states)} == {"dc-md", "fl", "pa", "va", "wv"}
-    assert [c.slot for c in chunks.chunks_of(states)] == [11, 12, 42, 51, 54]
+    assert {c.key for c in chunks.chunks_of(states)} == {"de", "dc-md", "fl", "pa", "va", "wv"}
+    assert [c.slot for c in chunks.chunks_of(states)] == [10, 11, 12, 42, 51, 54]
 
 
 def test_western_maryland_and_pittsburgh_spans_three_chunks() -> None:

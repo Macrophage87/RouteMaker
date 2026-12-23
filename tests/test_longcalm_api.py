@@ -503,7 +503,7 @@ class TestTheLongCalmRide:
         monkeypatch.setattr(
             api,
             "_plan",
-            lambda request, body, response, long_ride, long_calm=False: (
+            lambda request, body, response, long_ride, long_calm=False, far=False: (
                 seen.append((long_ride, long_calm)),
                 api.Status(400, {"error": "stop"}),
             )[1],

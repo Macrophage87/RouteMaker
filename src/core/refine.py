@@ -473,6 +473,9 @@ class Context:
     # answer's own first, then up to ALT_MAX - 1 others (`pick_candidates`); set by
     # `refine` and `refine_long` where `options` is collected.
     candidates: list = field(default_factory=list)
+    # The later look's workable corridors (`corridor_first`): (trip, MidCorridor) each no
+    # busier than the router's own and not too long, for `other_corridors`.
+    corridors: list = field(default_factory=list)
     # The hold's reference they were picked against (`pick_candidates`), for picking
     # them again where the answer changes after the search (`dedodge.settle`).
     candidate_reference: list = field(default_factory=list)
@@ -6406,6 +6409,153 @@ def _start_leg(
         _got, leg_info = refine(firsts[j], sub)
         return sub, parallel.done(leg_info)
     return sub, parallel.submit(_leg_search, firsts[j], sub, watch)
+
+
+# Corridor first (`core.calmer_later`'s look on a trip past LONG_CALM_SPAN_M; Stephen,
+# 2026-12-22): the most of the look's time left the corridors' asks may take, so the search
+# after them keeps the rest, and how long the band's table read may take. Our defaults,
+# unmeasured.
+CORRIDOR_SHARE = 1 / 3
+CORRIDOR_TABLE_TIMEOUT_S = 5.0
+
+
+def corridor_first(
+    trip: dict,
+    ctx: Context,
+    busy: Callable[[], bool] | None = None,
+    stop_at: float | None = None,
+):
+    """The trip through the calmest of a few calm corridors through its middle
+    (`trailseek.midline_corridors`), or the router's own `trip` where none is calmer, and what
+    was done. Each corridor is one router call through a point on it (`_through`, one at a
+    time), read for its stress alone and kept only where it is no busier than the best so far
+    and better by the search's own ranking (`better`), and not too long for the plan's ceiling
+    or direct guard (`too_long`). The search then starts from the route kept. Asked only in the
+    later look, at the lowest priority: where `busy` says another plan wants the router, no
+    more corridors are asked and the best so far is kept. `stop_at`: when the asks end, where
+    not CORRIDOR_SHARE of the time left (the connector's corridor options,
+    `routing._corridor_stage`)."""
+    info: dict = {"corridors": 0, "asked": 0, "chosen": None, "limited": None}
+    start, end = ctx.points[0][:2], ctx.points[-1][:2]
+    if stop_at is None:
+        now = routing.clock()
+        stop_at = now + max(0.0, ctx.deadline.at - now) * CORRIDOR_SHARE
+    if busy is not None and busy():
+        info["limited"] = "busy"
+        return trip, info
+    try:
+        best = analyse(
+            trip, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s), with_events=False
+        )
+        if best is None:
+            info["limited"] = "untraceable"
+            return trip, info
+        shape = [
+            p
+            for leg in trip.get("legs") or []
+            for p in routing.decode_polyline6(leg.get("shape", ""))
+        ]
+        band = trailseek.corridor_band_m(haversine(Point(*start), Point(*end)))
+        segments = trailseek.corridor_segments(
+            ctx.schema,
+            [[tuple(start), tuple(end)]],
+            band,
+            ctx.with_facility,
+            routing.car_free_reading(ctx.when, ctx.variant),
+            ctx.avoid_gravel,
+            timeout_s=min(CORRIDOR_TABLE_TIMEOUT_S, max(0.1, stop_at - routing.clock())),
+            avoid_winding=ctx.avoid_gravel,
+        )
+        corridors = trailseek.midline_corridors(
+            segments, start, end, shape, band, stop_at=stop_at, clock=_cancellable_clock
+        )
+    except routing.PlanCancelled:
+        raise
+    except (routing.DeadlineExceeded, routing.RouterUnavailable, trailseek.SeekOutOfTime):
+        info["limited"] = "time"
+        return trip, info
+    except Exception:  # noqa: BLE001 - the look searches the router's own route
+        logger.warning("corridor first could not read the corridors", exc_info=True)
+        info["limited"] = "table"
+        return trip, info
+    info["corridors"] = len(corridors)
+    kept = trip
+    first = best
+    for corridor in corridors:
+        if busy is not None and busy():
+            info["limited"] = "busy"
+            break
+        if stop_at - routing.clock() < trailseek.SEEK_ROUND_MIN_S:
+            info["limited"] = "time"
+            break
+        info["asked"] += 1
+        read, candidate = _through([corridor.via], stop_at, ctx, (), 0, with_events=False)
+        if read == "time":
+            info["limited"] = "time"
+            break
+        if read is None or too_long(read.length_m, ctx, read):
+            continue
+        exposure = read.rated_exposure_m + read.avoid_junction_m + read.red_m
+        if exposure > first.rated_exposure_m + first.avoid_junction_m + first.red_m:
+            continue
+        # Workable, to show beside the route found (`other_corridors`).
+        ctx.corridors.append((candidate, corridor))
+        if exposure > best.rated_exposure_m + best.avoid_junction_m + best.red_m:
+            continue
+        if better(read, best, ctx):
+            kept, best = candidate, read
+            info["chosen"] = round(corridor.run_m)
+    return kept, info
+
+
+def _cancellable_clock() -> float:
+    """`routing.clock`, raising PlanCancelled where the look was cancelled or gave way
+    (`routing.check_cancel`), so a corridor search the seek times stops with it."""
+    routing.check_cancel(poll=False)
+    return routing.clock()
+
+
+# The most other corridors shown beside the route found (with it, at most three).
+CORRIDOR_ROUTES_MAX = 2
+
+
+def other_corridors(trip: dict, ctx: Context) -> list[tuple[dict, str | None]]:
+    """The workable corridors (`corridor_first`) whose way through the trip's middle is not
+    the final `trip`'s, each with the name of the way at its through point (None unnamed), at
+    most CORRIDOR_ROUTES_MAX: shown beside the route found (Stephen, 2026-12-22: "Possibly show
+    the different corridors if they exist")."""
+    if not ctx.corridors:
+        return []
+    start, end = ctx.points[0][:2], ctx.points[-1][:2]
+    shape = [
+        p for leg in trip.get("legs") or [] for p in routing.decode_polyline6(leg.get("shape", ""))
+    ]
+    out = []
+    for found, corridor in ctx.corridors:
+        if found is trip or trailseek.crosses_middle_near(shape, start, end, corridor.across_m):
+            continue
+        out.append((found, corridor_name(found, corridor.via)))
+    return out[:CORRIDOR_ROUTES_MAX]
+
+
+def corridor_name(trip: dict, via) -> str | None:
+    """The name of the way `trip` rides where it passes nearest `via`, from its maneuvers."""
+    best: tuple[float, str] | None = None
+    for leg in trip.get("legs") or []:
+        shape = routing.decode_polyline6(leg.get("shape", ""))
+        if not shape:
+            continue
+        gaps = [haversine(Point(*p[:2]), Point(*via[:2])) for p in shape]
+        at = min(range(len(gaps)), key=gaps.__getitem__)
+        if best is not None and gaps[at] >= best[0]:
+            continue
+        for maneuver in leg.get("maneuvers") or []:
+            if maneuver.get("begin_shape_index", 0) <= at <= maneuver.get("end_shape_index", -1):
+                names = maneuver.get("street_names") or []
+                if names:
+                    best = (gaps[at], str(names[0]))
+                break
+    return None if best is None else best[1]
 
 
 @_timed

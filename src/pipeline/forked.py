@@ -12,11 +12,14 @@ Fork, not spawn: a child starts with the parent's memory, so nothing is pickled 
 way in (the ways, the agency features and their index are read where they lie, the
 pages shared copy-on-write) and only each slice's answers are pickled on the way back,
 which keeps every float exact. A child touching an object still copies the page it is
-on (its reference count changes), so the extra memory is about the pages of the ways
-the children read - at most one extra copy of the way lines across all children
-together, since each reads only its slice - plus each child's own working set. The
-cyclic collector is frozen across the fork (`gc.freeze`) so a child's collection does
-not walk, and so copy, the whole inherited heap.
+on (its reference count changes), and the objects a task reads are strewn across the
+heap among everything else, so a task that reads the extract's own objects copies about
+the pages of everything it reads: measured on the rebuild box, four conflation workers
+reading the ways' lines added 15 GB to an 11.8 GB process (memory lens, 2026-12-22). A
+task that reads much should read a packed copy made before the fork, with no Python
+object per item (`pipeline.conflation.WayView`, and `will_fork` to make it only when it
+will be read). The cyclic collector is frozen across the fork (`gc.freeze`) so a child's
+collection does not walk, and so copy, the whole inherited heap.
 
 Where fork is not available, with one worker, or for a list too short to be worth a
 fork, the function runs over the whole list in this process: the code path every test
@@ -81,6 +84,10 @@ MIN_PARALLEL_ITEMS = 5_000
 _task: Callable[[int, int], object] | None = None
 # Set in a child, so a task that itself calls `map_slices` runs serially there.
 _in_child = False
+# `run_apart` forks only while this is True. The test suite turns it off
+# (tests/conftest.py): it keeps the override files' parse for the whole session, which
+# a child's parse would not fill, and every rebuild test would read them again.
+RUN_APART = True
 
 
 def can_fork() -> bool:
@@ -143,6 +150,32 @@ def slices(count: int, pieces: int) -> list[tuple[int, int]]:
     return out
 
 
+def run_apart(task: Callable[[], T], deadline: float | None = None) -> T:
+    """`task()` in one forked child, its answer pickled back (with `map_slices`' signal,
+    deadline and failure handling); here where fork is not available, in a child, or with
+    `RUN_APART` off.
+
+    For a step that reads large files to get a small answer (the override files, ~460 MB
+    of JSON, for the rows' fingerprints and the facts-changed report): parsed here, the
+    documents' millions of small objects would be freed when the step ends but the
+    memory would stay with the process, its arenas pinned by the long-lived objects
+    allocated among them (the standing-set lens, 2026-12-22, measured +320 MB kept for
+    the facts-changed report alone). Parsed in a child, they go with the child. `task`
+    must write nothing this process reads afterwards except through its return value."""
+    if not RUN_APART or _in_child or not can_fork():
+        return task()
+    return _fan_out(lambda _start, _stop: task(), [(0, 1)], 1, deadline, time.monotonic)[0]
+
+
+def will_fork(count: int, workers: int, min_items: int | None = None) -> bool:
+    """Whether `map_slices` with these arguments measures the slices in forked children
+    rather than in one call here, so a caller can pack what the children read first
+    (`pipeline.conflation.WayView`) only when they will read it."""
+    if min_items is None:
+        min_items = MIN_PARALLEL_ITEMS
+    return worker_cap(workers) > 1 and count >= max(min_items, 2) and not _in_child and can_fork()
+
+
 def map_slices(
     task: Callable[[int, int], T],
     count: int,
@@ -162,13 +195,22 @@ def map_slices(
     when it passes, the children are killed and `RebuildTimedOut` is raised. Any failure
     (a child's error, a dead child's `BrokenProcessPool`) kills the remaining children
     before it reaches the caller. `workers` is capped by `worker_cap`."""
-    global _task
-    if min_items is None:
-        min_items = MIN_PARALLEL_ITEMS
-    workers = worker_cap(workers)
-    if workers <= 1 or count < max(min_items, 2) or _in_child or not can_fork():
+    if not will_fork(count, workers, min_items):
         return [task(0, count)]
+    workers = worker_cap(workers)
     parts = slices(count, workers * SLICES_PER_WORKER)
+    return _fan_out(task, parts, workers, deadline, clock)
+
+
+def _fan_out(
+    task: Callable[[int, int], T],
+    parts: list[tuple[int, int]],
+    workers: int,
+    deadline: float | None,
+    clock: Callable[[], float],
+) -> list[T]:
+    """`task` over `parts` in up to `workers` forked children, in order (`map_slices`)."""
+    global _task
     _task = task
     gc.freeze()
     try:

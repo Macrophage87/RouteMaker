@@ -83,15 +83,59 @@ test("at a T the side street has nowhere to cross to, and only the lefts with a 
   assert.ok(!arrows.some((a) => a.move === "left" && a.from === 270));
 });
 
-test("a movement the roads allow but the ratings leave out is drawn as not possible, and said so", async () => {
+test("an unrated move a one-way rules out is drawn and said as not possible, from that way only", async () => {
+  // 4th St one-way northbound: no riding in from its north arm, nor out along its south arm.
+  const roads = [FACTS.roads[0], { ...FACTS.roads[1], no_entry: [0], no_exit: [180] }];
   const moves = J.moves.filter((m) => m.move !== "left");
-  const lefts = junctionArrows(FACTS.roads, moves).filter((a) => a.move === "left");
-  assert.equal(lefts.length, 4);
-  assert.ok(lefts.every((a) => a.level === null));
+  const card = ratedMapCardBody({ ...J, moves });
+  await attachJunctionFacts(card, J, moves, null, undefined, answering({ ...FACTS, roads }));
+  // The left in from the north, the left off Rhode Island into the south arm, and the rated crossing in from the north:
+  // a grey dashed arrow with a cross.
+  assert.equal(card.querySelectorAll(".junction-arrow-impossible").length, 3);
+  const label = (heading: string) =>
+    [...card.querySelectorAll("button.junction-way")].map((b) => b.getAttribute("aria-label") ?? "").find((l) => l.startsWith(heading)) ?? "";
+  assert.match(label("Heading south"), /Left turn onto or off Rhode Island Ave NE: not possible here/);
+  // Northbound the left is legal, only unrated: not drawn, not called impossible.
+  assert.doesNotMatch(label("Heading north"), /Left turn/);
+  // Some lefts can be made, so the list does not say the left is impossible.
+  assert.doesNotMatch(card.querySelector(".junction-card-moves")?.textContent ?? "", /not possible/);
+});
+
+test("an unrated move every way in rules out is said in the list", async () => {
+  const roads = [{ ...FACTS.roads[0], no_entry: [90, 270], no_exit: [90, 270] }, FACTS.roads[1]];
+  const moves = J.moves.filter((m) => m.move !== "left");
+  const card = ratedMapCardBody({ ...J, moves });
+  await attachJunctionFacts(card, J, moves, null, undefined, answering({ ...FACTS, roads }));
+  assert.match(card.querySelector(".junction-card-moves")?.textContent ?? "", /Left turn onto or off Rhode Island Ave NE: not possible here/);
+});
+
+test("an unrated left the roads allow both ways is not drawn and not called impossible", async () => {
+  const moves = J.moves.filter((m) => m.move !== "left");
   const card = ratedMapCardBody({ ...J, moves });
   await attachJunctionFacts(card, J, moves, null, undefined, answering(FACTS));
-  assert.equal(card.querySelectorAll(".junction-arrow-impossible").length, 4, "a grey dashed arrow with a cross");
-  assert.match(card.querySelector(".junction-card-moves")?.textContent ?? "", /Left turn onto or off Rhode Island Ave NE: not possible here/);
+  assert.equal(card.querySelectorAll(".junction-arrow-impossible").length, 0);
+  assert.equal(card.querySelectorAll(".junction-arrow-left").length, 0);
+  assert.doesNotMatch(card.textContent ?? "", /not possible/);
+  const labels = [...card.querySelectorAll("button.junction-way")].map((b) => b.getAttribute("aria-label") ?? "").join(" ");
+  assert.doesNotMatch(labels, /Left turn|not possible/);
+});
+
+test("a rated move whose way in or out a one-way closes is drawn as not possible from there, rated elsewhere", async () => {
+  // 4th St one-way northbound: no riding in from its north arm, nor out along its south arm.
+  const roads = [FACTS.roads[0], { ...FACTS.roads[1], no_entry: [0], no_exit: [180] }];
+  const card = ratedMapCardBody(J);
+  await attachJunctionFacts(card, J, J.moves, null, undefined, answering({ ...FACTS, roads }));
+  // Across and the left in from the north, and the left off Rhode Island into the south arm.
+  assert.equal(card.querySelectorAll(".junction-arrow-impossible").length, 3);
+  const label = (heading: string) =>
+    [...card.querySelectorAll("button.junction-way")].map((b) => b.getAttribute("aria-label") ?? "").find((l) => l.startsWith(heading)) ?? "";
+  assert.match(label("Heading south"), /Straight across Rhode Island Ave NE: not possible here/);
+  assert.doesNotMatch(label("Heading south"), /LTS/);
+  assert.match(label("Heading north"), /Straight across Rhode Island Ave NE LTS 3/);
+  // Each is made from some way in, so the list keeps its rated rows and says nothing is impossible.
+  const list = card.querySelector(".junction-card-moves")?.textContent ?? "";
+  assert.match(list, /Straight across Rhode Island Ave NE/);
+  assert.doesNotMatch(list, /not possible/);
 });
 
 test("the drawing opens on the hardest movement's way in, a tap shows another way's; a compass rose and the road names", async () => {

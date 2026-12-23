@@ -2396,8 +2396,8 @@ class TestLongRideTime:
         monkeypatch.setattr(ratelimit, "acquire", long_slot_taken)
         response = post(client, long_body(160, confirm_long=True))
         assert response.status_code == 503
-        assert response.json()["error"] == ratelimit.LONG_ROUTING_IN_FLIGHT.deployment_busy
-        assert "code" not in response.json()
+        # Waits its turn (Stephen, 2026-12-22): resent after its Retry-After, never timed out.
+        assert response.json()["code"] == "long_queued"
 
     def test_a_late_long_call_gets_what_is_left_of_the_long_budget(
         self, client, segments, router, clock
@@ -2716,8 +2716,8 @@ class TestContentType:
         refused_before_the_router(client, router, body)
 
 
-def hold_slots(pairs):
-    """Take advisory locks on a connection of its own, as another worker would."""
+def other_connection():
+    """A database connection of its own, as another worker's, in autocommit."""
     import psycopg2
 
     db_settings = connection.settings_dict
@@ -2729,6 +2729,12 @@ def hold_slots(pairs):
         port=db_settings["PORT"],
     )
     other.autocommit = True
+    return other
+
+
+def hold_slots(pairs):
+    """Take advisory locks on a connection of its own, as another worker would."""
+    other = other_connection()
     with other.cursor() as cursor:
         for pair in pairs:
             cursor.execute("SELECT pg_advisory_lock(%s, %s)", list(pair))
@@ -2856,7 +2862,7 @@ class TestInFlight:
             other.close()
         assert refused.status_code == 503
         assert int(refused["Retry-After"]) >= 1
-        assert "long ride" in refused.json()["error"]
+        assert refused.json()["code"] == "long_queued"
         assert short.status_code == 200, "an ordinary plan is not held up by a long one"
         assert fake.endpoints() == ["route", "trace_attributes"]
 
@@ -2889,16 +2895,32 @@ class TestInFlight:
         finally:
             other.close()
 
+    @override_settings(ROUTING_CONCURRENCY=3)
     def test_a_long_ride_is_not_held_up_by_ordinary_ones(self, client, segments, router) -> None:
-        """The long slots are a separate pool: ordinary routes holding most of
-        the ordinary slots leave the long slot free."""
+        """The long slots are a separate pool: ordinary routes holding some of the ordinary
+        slots leave the long slot free, while one slot stays free beside its own."""
         router(long_router())
-        other = hold_slots(self.deployment_slots()[:-1])
+        other = hold_slots(self.deployment_slots()[:-2])
         try:
             response = post(client, long_body(160, confirm_long=True))
         finally:
             other.close()
         assert response.status_code == 200
+
+    @override_settings(ROUTING_CONCURRENCY=3)
+    def test_a_long_ride_waits_its_turn_for_the_last_ordinary_slot(
+        self, client, segments, router
+    ) -> None:
+        """Stephen, 2026-12-22: under load short plans come first, so a long ride that would
+        take the last slot is told to come back (503 `long_queued`) and plans nothing."""
+        fake = router(long_router())
+        other = hold_slots(self.deployment_slots()[:-1])
+        try:
+            response = post(client, long_body(160, confirm_long=True))
+        finally:
+            other.close()
+        assert response.status_code == 503 and response.json()["code"] == "long_queued"
+        assert fake.endpoints() == []
 
     def test_the_long_slots_are_released(self, client, segments, router) -> None:
         router(long_router())

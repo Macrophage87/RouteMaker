@@ -1,275 +1,48 @@
 """Accessibility: the settings for seeing, hearing and using RouteMaker without the map, and how to use
 them ("Add an accessibility setting for documentation and how to use those settings", the owner,
 2026-10-20). Labels are the app's own, from frontend/src (accessibilitySwitch.ts, accessMode.ts,
-announceLevel.ts, rideOutput.ts, navigate.ts, skipLink.ts, app/Sheets.tsx, stressStyle.js)."""
-from common import NARROW_LH, NARROW_W, RELEASE, V11, LTS, LazyRefs, arrow, box, figure, page, path_arrow, table, text
-import glance
+announceLevel.ts, rideOutput.ts, navigate.ts, skipLink.ts, app/Sheets.tsx, stressStyle.js).
+"""
 
-GH = "https://github.com/Macrophage87/RouteMaker/blob/main"
-import common as _c
-# v0.12.1 (#440): the ride screen's gear became More, which holds the ride settings.
-RIDE_SET = ("More, then the Settings gear, during a ride" if _c.V124 else "More, during a ride") if _c.V121 else "Ride settings"
-# v0.12.5 (#544): the phone's compass turns the map until the first GPS heading.
-COMPASS = (""" At the start of a ride or Roam, before GPS gives a heading (it needs you moving), the map turns
-to the way the phone faces, from its compass, and GPS takes over once you move. On an iPhone, pressing
-Start ride or Roam asks for motion and orientation access; without it the map stays north up until you
-move. The compass readings are never stored or sent.""" if _c.V125 else "")
-COMPASS_MOTION = (""" At the start of a ride, the map turns to the phone's compass in a jump, at most once
-a second, rather than smoothly.""" if _c.V125 else "")
-R = LazyRefs([
-    ("wcag", 'W3C, Web Content Accessibility Guidelines 2.2. <a href="https://www.w3.org/TR/WCAG22/">w3.org/TR/WCAG22</a>'),
-    ("atkinson", 'Braille Institute, Atkinson Hyperlegible, and the Atkinson Hyperlegible Next project. <a href="https://www.brailleinstitute.org/freefont/">brailleinstitute.org/freefont</a>; <a href="https://github.com/googlefonts/atkinson-hyperlegible-next">github.com/googlefonts/atkinson-hyperlegible-next</a>'),
-    ("contrast", 'The prefers-contrast and forced-colors media features, Media Queries Level 5. <a href="https://www.w3.org/TR/mediaqueries-5/#prefers-contrast">w3.org/TR/mediaqueries-5</a>'),
-    ("code", f'RouteMaker\'s accessibility settings, in the code. <a href="{GH}/frontend/src/lib/accessibilitySwitch.ts">accessibilitySwitch.ts</a>, <a href="{GH}/frontend/src/lib/accessMode.ts">accessMode.ts</a>, <a href="{GH}/frontend/src/lib/announceLevel.ts">announceLevel.ts</a>, <a href="{GH}/frontend/src/lib/rideOutput.ts">rideOutput.ts</a>'),
-    ("mobile", f'RouteMaker\'s Android app. <a href="{GH}/mobile/README.md">mobile/README.md</a>'),
+from common import Refs, page
+from figures import accessibility as fig
+
+REFS = Refs([
+    "rm_a11y_code",
+    "w3c_mq5",
+    "atkinson",
+    "rm_android",
+    "wcag22",
+    "rm_stress_style",
+    "machado2009",
+    "sharma2005",
+    "android_darktheme",
+    "android_live_update",
+    "android_pip",
+    "rm_a11y_check",
 ])
-c = R.c
+c = REFS.c
 
 
-# Phone layouts: each figure below also gets a NARROW_W-wide drawing, the same content restacked.
-NW = NARROW_W - 20
-NC = NARROW_W / 2
-
-
-def nlines(x, y, rows, cls="ts", anchor="start"):
-    return "\n".join(text(x, y + i * NARROW_LH, r, cls, anchor) for i, r in enumerate(rows))
-
-# ---- Figure: where the settings are --------------------------------------------------------
-F = "a11y-where"
-g = []
-g.append(box(10, 14, 220, 50, ["Plan: the last button in", "the planner's bottom bar"], "bxa"))
-g.append(box(10, 84, 220, 50, ["Go: Menu", ""], "bxa"))
-g.append(box(270, 14, 480, 34, ["Settings"], "bx"))
-g.append(arrow(F, 232, 39, 268, 31))
-g.append(arrow(F, 232, 109, 268, 39))
-g.append(text(280, 72, "Riding", "tb"))
-for i, s in enumerate(["Say cues with", "How much to say", "Large text during a ride"]):
-    g.append(box(280, 80 + i * 36, 220, 30, [s], "bx", bold_first=False))
-g.append(text(520, 72, "Display", "tb"))
-for i, s in enumerate(["High contrast", "Accessibility mode", "Announcements"]):
-    g.append(box(520, 80 + i * 36, 220, 30, [s], "bx", bold_first=False))
-n = []
-BW, BX = NARROW_W - 58, NARROW_W - 26
-n.append(box(10, 8, BW, 54, ["Plan: the last button in", "the planner's bottom bar"], "bxa", lh=NARROW_LH))
-n.append(box(10, 72, BW, 36, ["Go: Menu"], "bxa", lh=NARROW_LH))
-n.append(f'<path class="ar" d="M{10 + BW},35 L{BX},35"/>')
-n.append(f'<path class="ar" d="M{10 + BW},90 L{BX},90"/>')
-n.append(path_arrow(F + "-n", f"M{BX},35 L{BX},126"))
-n.append(box(10, 130, NW, 36, ["Settings"], "bx", lh=NARROW_LH))
-y = 196
-for head, items in [("Riding", ["Say cues with", "How much to say", "Large text during a ride"]),
-                    ("Display", ["High contrast", "Accessibility mode", "Announcements"])]:
-    n.append(text(10, y, head, "tb"))
-    y += 10
-    for s_ in items:
-        n.append(box(10, y, NW, 34, [s_], "bx", bold_first=False, lh=NARROW_LH))
-        y += 40
-    y += 28
-where_narrow = (y - 20, "\n".join(n))
-fig_where = figure(
-    F, "Where the accessibility settings are",
-    "In Plan, Settings is the last button in the bar at the bottom of the planner; in Go, it is the Menu. The Settings page has "
-    "a Riding section with Say cues with, How much to say and Large text during a ride, and a Display section "
-    "with High contrast, Accessibility mode and Announcements.",
-    760, 196, "\n".join(g),
-    "Six settings in two sections of one page.",
-    narrow=where_narrow,
-)
-
-# ---- Figure: the stress map without color --------------------------------------------------
-F = "a11y-dashes"
-g = []
-rows = [(1, "LTS 1", "solid, thinnest", None, 2.5), (2, "LTS 2", "dashed", "16 4", 3.25),
-        (3, "LTS 3", "short dashes", "8 1.6", 4.25), (4, "LTS 4", "long dashes", "32 4", 5),
-        (5, "Avoid", "dash and dot, thickest", "18 5 3 5", 6.5)]
-for i, (lv, name, words, dash, w) in enumerate(rows):
-    y = 26 + i * 38
-    fill, _ = LTS[lv]
-    d = f' stroke-dasharray="{dash}"' if dash else ""
-    g.append(text(10, y + 5, name, "tb"))
-    g.append(f'<line x1="110" y1="{y}" x2="430" y2="{y}" class="halo" stroke="#1c1917" stroke-width="{w * 2 + 2}"{d} stroke-linecap="butt" opacity="0.25"/>')
-    g.append(f'<line x1="110" y1="{y}" x2="430" y2="{y}" stroke="{fill}" stroke-width="{w * 2}"{d} stroke-linecap="butt"/>')
-    g.append(text(450, y + 5, words, "ts"))
-n = []
-for i, (lv, name, words, dash, w) in enumerate(rows):
-    y = 24 + i * 62
-    fill, _ = LTS[lv]
-    d = f' stroke-dasharray="{dash}"' if dash else ""
-    n.append(text(10, y, name, "tb"))
-    n.append(text(84, y, words, "ts"))
-    ly = y + 22
-    n.append(f'<line x1="10" y1="{ly}" x2="310" y2="{ly}" class="halo" stroke="#1c1917" stroke-width="{w * 2 + 2}"{d} stroke-linecap="butt" opacity="0.25"/>')
-    n.append(f'<line x1="10" y1="{ly}" x2="310" y2="{ly}" stroke="{fill}" stroke-width="{w * 2}"{d} stroke-linecap="butt"/>')
-dashes_narrow = (24 + 4 * 62 + 40, "\n".join(n))
-fig_dashes = figure(
-    F, "Each stress level has its own line, not only its own color",
-    "The stress map draws each level with its own dash pattern and width, so it can be read without color. "
-    "LTS 1 is a solid line, the thinnest. LTS 2 is dashed. LTS 3 has short dashes. LTS 4 has long dashes. "
-    "Avoid is a dash and dot, the thickest. High contrast keeps these patterns and changes only the colors "
-    "and the weight.",
-    760, 214, "\n".join(g),
-    "The map's own dash patterns, drawn larger here. Each road's level is also said in words in its road panel.",
-    narrow=dashes_narrow,
-)
-
-# ---- Figure: keys ---------------------------------------------------------------------------
-F = "a11y-keys"
-g = []
-keys = [("Arrows", "move the map"), ("+  and  -", "zoom in and out"), ("I", "road info at the map center"),
-        ("Ctrl+Z", "undo a change to the points"), ("Ctrl+Shift+Z", "redo (or Ctrl+Y)"), ("A to Z", "pick a lettered place")]
-for i, (k, what) in enumerate(keys):
-    col, row = divmod(i, 3)
-    x, y = 10 + col * 380, 14 + row * 50
-    g.append(box(x, y, 130, 38, [k], "bxa"))
-    g.append(text(x + 142, y + 24, what, "t"))
-g.append(text(10, 182, "In the ride panel:", "tb"))
-for i, (k, what) in enumerate([("W or C", "Where am I?"), ("T", "large text on or off")]):
-    x = 140 + i * 250
-    g.append(box(x, 164, 80, 30, [k], "bxa"))
-    g.append(text(x + 92, 184, what, "t"))
-n = []
-y = 8
-KEY_ROWS = [("Arrows", ["move the map"]), ("+  and  -", ["zoom in and out"]), ("I", ["road info at the", "map center"]),
-            ("Ctrl+Z", ["undo a change to", "the points"]), ("Ctrl+Shift+Z", ["redo (or Ctrl+Y)"]), ("A to Z", ["pick a lettered", "place"])]
-for k, what in KEY_ROWS:
-    h = 38 if len(what) == 1 else 50
-    n.append(box(10, y, 130, h, [k], "bxa", lh=NARROW_LH))
-    n.append(nlines(154, y + h / 2 + 5.5 - (len(what) - 1) * NARROW_LH / 2, what, "t"))
-    y += h + 10
-y += 22
-n.append(text(10, y, "In the ride panel:", "tb"))
-y += 12
-for k, what in [("W or C", "Where am I?"), ("T", "large text on or off")]:
-    n.append(box(10, y, 130, 38, [k], "bxa", lh=NARROW_LH))
-    n.append(text(154, y + 24.5, what, "t"))
-    y += 48
-keys_narrow = (y, "\n".join(n))
-fig_keys = figure(
-    F, "Keys on the map",
-    "With the map focused: the arrow keys move the map, plus and minus zoom, I gives road info at the map "
-    "center, Ctrl+Z undoes a change to the points and Ctrl+Shift+Z or Ctrl+Y redoes it, and a letter picks a lettered "
-    "place. During a ride, with focus in the ride panel, W or C says where you are and centers the map on you, and T turns large text on or off.",
-    760, 208, "\n".join(g),
-    "These keys work whether Accessibility mode is on or off.",
-    narrow=keys_narrow,
-)
-
-# ---- Figure: how much a ride says ----------------------------------------------------------
-F = "a11y-cues"
-g = []
-X0, X1 = 170, 740
-g.append(text(10, 22, "Approaching a turn:", "tb"))
-for x, lab in ((X0, "well before"), (480, "close to it"), (X1 - 20, "at the turn")):
-    g.append(text(x, 22, lab, "ts", "middle" if x != X0 else "start"))
-rows = [("Full", [(X0 + 40, "early cue"), (480, "again"), (X1 - 20, "now")]),
-        ("Stoker", [(X0 + 40, "once ahead"), (X1 - 20, "as it happens")]),
-        ("Quiet", [])]
-for i, (name, marks) in enumerate(rows):
-    y = 52 + i * 44
-    g.append(text(10, y + 5, name, "tb"))
-    g.append(f'<line class="axis" x1="{X0}" y1="{y}" x2="{X1}" y2="{y}"/>')
-    for x, lab in marks:
-        g.append(f'<circle cx="{x}" cy="{y}" r="7" class="fillacc"/>')
-        g.append(text(x, y - 12, lab, "ts", "middle"))
-    if not marks:
-        g.append(text((X0 + X1) / 2, y - 8, "nothing until you arrive; ask Where am I? any time", "ts", "middle"))
-n = []
-N0, N1 = 10, 310
-COLS = {"well before": 55, "close to it": 160, "at the turn": 265}
-n.append(text(10, 22, "Approaching a turn:", "tb"))
-for lab, x in COLS.items():
-    n.append(text(x, 48, lab, "ts", "middle"))
-NROWS = [("Full", [(55, "early cue"), (160, "again"), (265, "now")]),
-         ("Stoker", [(55, "once ahead"), (265, "as it happens")]),
-         ("Quiet", [])]
-y = 84
-for name, marks in NROWS:
-    n.append(text(10, y, name, "tb"))
-    ay = y + 22
-    n.append(f'<line class="axis" x1="{N0}" y1="{ay}" x2="{N1}" y2="{ay}"/>')
-    for x, lab in marks:
-        n.append(f'<circle cx="{x}" cy="{ay}" r="7" class="fillacc"/>')
-        n.append(text(x, ay + 28, lab, "ts", "middle"))
-    if not marks:
-        n.append(nlines(NC, ay + 28, ["nothing until you arrive; ask", "Where am I? any time"], "ts", "middle"))
-    y += 90
-cues_narrow = (y - 12, "\n".join(n))
-fig_cues = figure(
-    F, "How much each setting says at a turn",
-    "On Full, a turn is said well before it, again close to it, and at the turn. On Stoker, each turn is said "
-    "once ahead and as it happens, with busy crossings and stops. On Quiet, nothing is said until you "
-    "arrive, and you can ask Where am I? at any time.",
-    760, 176, "\n".join(g),
-    "The three choices of How much to say. Say cues with picks whose voice says them.",
-    narrow=cues_narrow,
-)
-
-summary = table(
-    "Every accessibility setting",
-    ["Setting", "Where", "What it does", "Kept"],
-    [
-        ["High contrast", "Settings, Display", "Bolder map lines, stronger borders and text, darker street names, and map colors that don't rely on red and green. Off unless your device asks for more contrast.", "On this device"],
-        ["Accessibility mode", "Settings, Display; also the first button on every page", "Adds Map tools by the map's zoom buttons, to add a point, set a destination or get road info at the map center.", "On this device"],
-        ["Announcements", "Settings, Display", "Brief: the route, guidance and errors. Full: also what the app is doing. Unset, Go is brief and Plan is full.", "On this device"],
-    ] + ([
-        ["Language", "Settings, Display", "Phone's language, English or Español: the app's words, the route's sentences and the voice. Street names and agency notices stay as written. Choosing a different language reloads the page. Phone's language unless you choose.", "On this device"],
-    ] if _c.V130 else []) + [
-        ["Say cues with", "Settings, Riding; " + RIDE_SET, "My screen reader, RouteMaker's voice, Both, or Neither (on screen only). RouteMaker's voice unless you choose.", "On this device"],
-        ["How much to say", "Settings, Riding; " + RIDE_SET, "Full, Stoker or Quiet (below). Full unless you choose.", "On this device"],
-        ["Large text during a ride", "Settings, Riding; the Large text button during a ride", "The next turn as big as it fits on the top half of the screen, with the map below and larger street names, for bright sun or near sight. Off unless you turn it on.", "On this device"],
-        ["Turn the map to my heading", RIDE_SET[0].upper() + RIDE_SET[1:], "The map turns with you during a ride" + (", from the phone's compass until GPS gives a heading" if _c.V125 else "") + ". On unless you turn it off.", "On this device"],
-    ],
-)
-
-# v0.10.2 (brought forward from v0.11.0): station names larger than street names, and the place names.
-import common
-# v0.12.1 (#434): in a ride, street and major-trail names are placed before shops, place names and icons.
-# v0.12.1 (#451): cards and menus close after 30 s untouched, except in accessibility mode.
-IDLE_CLOSE = ("""
-<li>During a ride or Roam, map cards, the road info and the side menus close after 30 seconds with no touch, wheel
-or key, and the map goes back to you. In accessibility mode nothing closes on its own, since a screen reader's
-reading touches nothing. A menu that closes with the focus in it hands the focus to its button; a map card hands
-it to the map.</li>""" if common.V121 else "")
-RIDE_NAMES = ("""
-<li>In a ride, street and major-trail names are placed before shop and neighborhood names and the water,
-restroom and repair icons, which give way to them, and are drawn over the route, so the streets around you,
-your route's own included, keep their names. Station names and hazard marks still come first.</li>""" if common.V121 else "")
-# v0.12.2 (#479): the route line carries the names of the streets and paths it follows.
-ROUTE_LINE_NAMES = ("""
-<li>The route line itself is named: each named street or path it follows is labeled along the line, in
-the street names' type and white outline (15 px, or 20 px and shortened in a ride), with paths in the
-major-trail names' purple, and darker in accessibility mode like the other names. A stretch with no
-name is left unlabeled. In a ride the route's names come before the other street names, so the street
-you are on keeps its name. The labels are drawn on the map only; <strong>Directions</strong> with
-<strong>Full detail</strong> says every name in words, so a screen reader hears them there.</li>""" if common.V122 else "")
-CUE_CHOICE = ("""Start ride starts at once, in Plan and Go, with RouteMaker's
-voice saying every turn until you change them in Settings, Riding, or in """ + ("More, then the Settings gear," if common.V124 else "More") + """ during a ride.""" if common.V121 else
-"""The first Start ride in Plan asks both (Go never asks);
-you can change them later in Settings, Riding, or in Ride settings during a ride.""")
-DCA = (" National Airport's station is labeled National Airport (DCA), and the base map's own airport\nnames are left off near the airport stations." if common.V12 else "")
-INTERSTATE = (" Interstate names and route shields wait for zoom 14, where every road is drawn at full strength;\nUS and state route numbers show as the base map has them." if V11 else "")
-STATION_NAMES = ' Metro and MARC station names are drawn larger than street names (18 px, 24 px while riding)\nand on top of the map\'s pins and route, from city zoom in. Where names crowd, the station with the\nmost lines keeps its name. Town names are in extra-bold type, and neighborhood names in\nextra-bold small capitals, both on the same white outline. Every other name on the map (parks, water,\ntrails, scenic spots, route numbers) is in the street names\' type and outline too.' if RELEASE >= (0, 10, 2) else ""
-
-# v0.12.4 (#513): arrival times, spoken.
-A_WHERE = (''', and how far the next stop and the end are and when you should reach them: "1.2 miles
-to stop 2, arriving about 6:42 AM"''' if common.V124 else "")
-A_ARRIVE = (""" The to-go line under the turn is read in full: "To stop 2, 1.2 mi (1.9 km), about 8 min,
-arriving about 6:42 AM".""" if common.V124 else "")
-body = f"""
+INTRO = f"""
 <p class="lead">RouteMaker is built to be used without seeing the map: with a screen reader, a keyboard,
 large text or high contrast. This page lists every accessibility setting, where it is, and how to use
 it.</p>
 
-{glance.panel(glance.accessibility(), '''<ul>
-<li>All the settings are on the Settings page: in Plan, the last button in the bar at the bottom of the
-planner; in Go, the Menu.</li>
-<li><strong>High contrast</strong> for stronger lines, text and colors; <strong>Accessibility
-mode</strong> for keyboard and screen reader map tools; <strong>Announcements</strong> for how much a
-screen reader is told.</li>
-<li>For rides: <strong>Say cues with</strong>, <strong>How much to say</strong> and <strong>Large text
-during a ride</strong>.</li>
+<div class="glance">
+<h2 id="glance">At a glance</h2>
+{fig.GLANCE_A11Y}
+<ul>
+<li>All the settings are in Settings: <a href="#where">where to find it</a>.</li>
+<li><strong>Accessibility mode</strong> turns on three things at once: <strong>High contrast</strong>,
+<strong>Large text during a ride</strong>, and map tools for keyboard and screen reader. You can then turn the
+first two off on their own. It also shows one map scale, in your units, not two.</li>
+<li><strong>Screen-reader detail</strong> sets how much a screen reader is told.</li>
+<li>For rides: <strong>Say cues with</strong> and <strong>How much to say</strong>.</li>
 <li>Every setting is kept on the device you set it on.</li>
-</ul>''', 'What the stress levels mean: <a href="/about/stress.html">Stress ratings</a>. Turn cues and leaving the route: <a href="/about/routing.html#riding">While you ride</a>.')}
+</ul>
+<p class="find"><strong>Looking for something else?</strong> What the stress levels mean: <a href="/about/stress.html">Stress ratings</a>. Turn cues and leaving the route: <a href="/about/routing.html#riding">While you ride</a>.</p>
+</div>
 
 <nav class="toc" aria-label="On this page">
 <p><strong>On this page</strong></p>
@@ -284,44 +57,152 @@ during a ride</strong>.</li>
 </ul>
 </nav>
 
-<h2 id="where">Where the settings are</h2>
-<p>Open Settings: in Plan it is the last button in the bar at the bottom of the planner, and in Go it is
-the Menu. The
-riding settings are under Riding and the rest under Display. Each is kept on the device you set it on,
-not in your account, so set them once on each phone or computer you use{c('code')}.</p>
-{fig_where}
-{summary}
+"""
 
-<h2 id="seeing">Seeing the map</h2>
-<p>High contrast makes the map and the panels stronger, and the stress map never relies on color
-alone: each level has its own dash pattern and width.</p>
-{fig_dashes}
+WHERE = f"""<h2 id="where">Where the settings are</h2>
+<p>Open Settings: in Plan it is the last button in the bar at the bottom of the planner, and in Go it is
+the Settings gear on the top bar. It has three tabs: the
+riding settings are under Riding and the rest under Display, and Account has your account. Each is kept on the device you set it on,
+not in your account, so set them once on each phone or computer you use {c("rm_a11y_code")}.</p>
+{fig.A11Y_WHERE}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Every accessibility setting">
+<table>
+<caption>Every accessibility setting</caption>
+<thead><tr><th scope="col">Setting</th><th scope="col">Where</th><th scope="col">What it does</th><th scope="col">Kept</th></tr></thead>
+<tbody>
+<tr><th scope="row">High contrast</th><td>Settings, Display, under Accessibility mode; More, then the Settings gear, during a ride</td><td>Bolder map lines, stronger borders and text, stronger street names, and map colors that don't rely on red and green. Off unless your device asks for more contrast.</td><td>On this device</td></tr>
+<tr><th scope="row">Accessibility mode</th><td>Settings, Display; also the first button on every page</td><td>Turns on High contrast, Large text during a ride and Map tools by the map's zoom buttons together (Map tools adds a point, sets a destination or gets road info at the map center); off turns all three off. High contrast and Large text can then be set on their own.</td><td>On this device</td></tr>
+<tr><th scope="row">Screen-reader detail</th><td>Settings, Display</td><td>Brief: the route, guidance and errors. Full: also what the app is doing. Unset, Go is brief and Plan is full.</td><td>On this device</td></tr>
+<tr><th scope="row">Language</th><td>Settings, Display</td><td>Phone default or one of 21 languages, all but English first drafts. Spanish: the whole app, the route's
+sentences and the voice. The other 19: Go, Ride, Roam, Settings and the route's sentences, with Plan in English,
+and the cues spoken in English where the phone has no voice for the language; Arabic, Farsi and Pashto read right to
+left. Street names and agency notices stay as written. Choosing a different language reloads the page. Phone default unless you choose: a phone set to any of the
+21 opens Go and Ride in it, drafts included.</td><td>On this device</td></tr>
+<tr><th scope="row">Units</th><td>Settings, Display; More, then the Settings gear, during a ride</td><td>Miles and feet, or Kilometers and meters: figures on screen metric first with US units in brackets (Ride's Next and To the end in the first unit
+only, both said), and the voice and screen-reader figures say meters and kilometers. Miles and feet unless you choose. Changing it reloads the page, except during a ride: there it changes at once
+and the ride carries on, and the page reloads when you press Done on the ride summary.</td><td>On this device; with your account when signed in</td></tr>
+<tr><th scope="row">Colors</th><td>Settings, Display; More, then the Settings gear, during a ride</td><td>Sunrise and sunset (light by day, dark from sunset to sunrise), Phone's setting, Always light or Always dark. Sunrise and sunset unless you choose.</td><td>On this device</td></tr>
+<tr><th scope="row">Phone emoji on map signs</th><td>Settings, Display</td><td>Off, note and stop signs show the app's Noto pictures; on, your phone's own emoji. Off unless you turn it on (our default).</td><td>On this device</td></tr>
+<tr><th scope="row">Say cues with</th><td>Settings, Riding; More, then the Settings gear, during a ride</td><td>My screen reader, App voice, Screen reader + voice, or Neither (on screen only). App voice unless you choose.</td><td>On this device</td></tr>
+<tr><th scope="row">How much to say</th><td>Settings, Riding; More, then the Settings gear, during a ride</td><td>Full, Turns only or Quiet (below). Full unless you choose.</td><td>On this device</td></tr>
+<tr><th scope="row">Large text during a ride</th><td>Settings, Display, under Accessibility mode; the Large text button during a ride</td><td>The next turn as big as it fits on the top half of the screen, with the map below and larger street names, for bright sun or near sight. Off unless you turn it on.</td><td>On this device</td></tr>
+<tr><th scope="row">North up</th><td>The compass button at the map's top left, during a ride or Roam</td><td>Pressed, the map keeps north up. Not pressed, the map turns with you, from the phone's compass until GPS gives a heading. Not pressed unless you press it.</td><td>On this device</td></tr>
+</tbody>
+</table>
+</div>
+
+"""
+
+SEEING = f"""<h2 id="seeing">Seeing the map</h2>
+<p>High contrast makes the map and the panels stronger. The stress map, which shows each road's Level of Traffic
+Stress (LTS), never relies on color alone: each level has its own dash pattern and width.</p>
+{fig.A11Y_DASHES}
 <ul>
 <li><strong>High contrast</strong> (Settings, Display) draws the stress lines and their outlines
-bolder, makes the panel's borders and gray text stronger, darkens the street names on the map, and
+bolder, makes the panel's borders and gray text stronger, gives the street names on the map stronger contrast, and
 switches the stress map to colors that don't rely on red and green. The dash patterns stay the same.
-It turns on by itself when your device asks for more contrast{c('contrast')} and you haven't chosen,
-and then says so; you can turn it off there. Map layers says where it is.</li>
+It turns on by itself when your device asks for more contrast {c("w3c_mq5")} and you haven't chosen,
+and then says so; you can turn it off there. It is in Settings, Display, under Accessibility mode.</li>
 <li><strong>Fonts.</strong> The app is set in Atkinson Hyperlegible, and the street names on the map in
 Atkinson Hyperlegible Next, typefaces designed by the Braille Institute for low-vision
-readers{c('atkinson')}. Street names sit on a white outline so they stay readable over the colored
-lines. Major trails are named along the line in purple, from the zoom where every street appears: a
-trail on a regional or longer bike route (or, if paved, a long walking route), or a named trail at least
-2.5 mi [4 km] long (5 mi [8 km] if unpaved). Close in, every path's name is purple too.{STATION_NAMES}{DCA}{INTERSTATE}</li>
+readers {c("atkinson")}. Vietnamese and Turkish use the device's own fonts, as
+Atkinson Hyperlegible lacks some of their letters, and the other scripts (Arabic, Chinese, Ge'ez and the rest) take
+the device's fonts for their letters. Street names sit on a white outline (a dark one on the dark map) so they stay readable over the colored
+lines.</li>
 <li><strong>Text size.</strong> Panels follow your browser's or phone's zoom. During a ride, the
-<strong>Large text</strong> button (Aa) makes the next turn as big as it fits on the top half of the
+<strong>Large text</strong> button (Text) makes the next turn as big as it fits on the top half of the
 screen, with no ride text under 16 pt, and makes the map's street names larger.</li>
-<li><strong>Dark mode</strong> follows your device for the panels; the map stays light, so the stress
-colors read the same. Windows' contrast themes are supported{c('contrast')}.</li>
+<li><strong>Light and dark colors</strong> follow the sun unless you choose otherwise: light by day and dark
+from sunset to sunrise, the map included, which can save battery (below). Settings, Display, Colors can
+instead follow your phone's setting, or stay always light or always dark. During a ride or Roam the map is also dark
+from sunset to sunrise unless you chose Always light, and in a tunnel the whole screen turns dark, panels included, then goes
+back to your Colors choice once you are out. The map's zoom buttons, scale and credits turn dark
+whenever the map does. The stress colors stay the same; on the dark map, a line whose color would not stand out gets a white
+edge. Windows' contrast themes are supported {c("w3c_mq5")}.</li>
 <li><strong>Less motion.</strong> When your device asks for reduced motion, the turning section arrows
-and the sliding of points as you reorder them are turned off.{COMPASS_MOTION}</li>
+and the sliding of points as you reorder them are turned off. At the start of a ride, the map turns to the phone's compass in a jump, at most once
+a second, rather than smoothly.</li>
+</ul>
+<h3>Line patterns, in detail</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Each level's line on the map">
+<table>
+<caption>Each level's line on the map</caption>
+<thead><tr><th scope="col">Level</th><th scope="col">Dash pattern (dash, gap, in line widths)</th><th scope="col" class="num">Width (px)</th></tr></thead>
+<tbody>
+<tr><th scope="row">LTS 1</th><td>solid</td><td class="num">2.5</td></tr>
+<tr><th scope="row">LTS 2</th><td>4, 1</td><td class="num">3.25</td></tr>
+<tr><th scope="row">LTS 3</th><td>2, 0.4</td><td class="num">4.25</td></tr>
+<tr><th scope="row">LTS 4</th><td>8, 1</td><td class="num">5</td></tr>
+<tr><th scope="row">Avoid</th><td>5, 1, 0.5, 1 (dash and dot)</td><td class="num">6.5</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>The share of the line that is inked, times its width, rises
+from LTS 1 to Avoid, so a busier road looks heavier even without color (owner's choice) {c("rm_stress_style")}.</li>
+<li>Half steps (1.5, 2.5, 3.5, 4.5) look like the level below, with a dash of the next level's color from street
+level.</li>
+<li>Each line has a casing, a solid edge under it, so every level is at least 3:1 against every surface of the base
+map and the legend's panel: WCAG 1.4.11 Non-text Contrast {c("wcag22")}. A test measures this from the colors
+(stressContrast.test.ts) {c("rm_stress_style")}.</li>
+<li>High contrast switches to a color-blind-friendly palette. It is tested by simulating protan, deutan and tritan
+vision at full severity (Machado and others' model) {c("machado2009")} and holding neighboring levels at least 20 apart in
+CIEDE2000 color difference {c("sharma2005")}, and LTS 2 and 3 at least 35. Its colors also get darker level by level, by at
+least 1.4:1 a step, so the order holds in grayscale (measured, in the same test). The default two-tone colors do not
+keep the grayscale order.</li>
+<li>Dark colors can save battery; how much depends on the phone's screen {c("android_darktheme")}.</li>
+<li>Route numbers in shields: 7.6:1 on the light map and 8.3:1 on the dark map (measured from the colors; a test
+holds them at 7:1 or more, darkMap.test.ts) {c("rm_stress_style")}.</li>
+</ul>
+<h3>Where map labels sit</h3>
+<ul>
+<li>Major trails are named along the line, from the zoom where every street appears: a
+trail on a regional or longer bike route (or, if paved, a long walking route), or a named trail at least
+2.5 mi [4 km] long (5 mi [8 km] if unpaved). A major trail's name is placed over the base map's own
+labels: street names, route numbers, parks and neighborhoods give way to it, while station names, the route
+and its stops stay on top. It can bend with a creek trail's curves.</li>
+<li>Close in, every path is named too.</li>
+<li>Metro and MARC station names are drawn larger than street names (18 px, 24 px while riding)
+and on top of the map's pins and route, from city zoom in. Where names crowd, the station with the
+most lines keeps its name.</li>
+<li>Town names are in extra-bold type, and neighborhood names in
+extra-bold small capitals, both on the same outline.</li>
+<li>Parks, nature reserves, woods, cemeteries and other green places, such as
+Rock Creek Park, Druid Hill Park and Arlington National Cemetery, are named in green over the neighborhood names and
+under the town names, the bigger ones from further out and the smaller only close in; golf courses only close in.</li>
+<li>A closed site's name has "No public access" under it, and both show only zoomed in.</li>
+<li>Every other name on the map (parks, water,
+trails, scenic spots, route numbers) is in the street names' type and outline too.</li>
+<li>National Airport's station is labeled National Airport (DCA), and the base map's own airport
+names are left off near the airport stations.</li>
+<li>Interstate names and shields wait for zoom 14, where every road is drawn at full strength;
+US and state route numbers show from zoom 13, in their shields in a quiet gray, quieter than the street names but still
+easy to read (contrasts above).</li>
 </ul>
 
-<h2 id="screen-reader">With a screen reader or keyboard</h2>
+"""
+
+SCREEN_READER = f"""<h2 id="screen-reader">With a screen reader or keyboard</h2>
 <p>Everything you can do on the map can also be done without it. Turn on <strong>Accessibility
-mode</strong> for Map tools, choose how much you are told with <strong>Announcements</strong>, and use
+mode</strong> for Map tools, choose how much you are told with <strong>Screen-reader detail</strong>, and use
 the directions and junction lists to read a route.</p>
-{fig_keys}
+{fig.A11Y_KEYS}
+<p>In Plan on a computer, <strong>?</strong> lists Plan's own shortcuts, and its <strong>Use single-key
+shortcuts</strong> switch turns the one-character ones off, for speech input or stray presses.</p>
+<details class="more"><summary>More: With a screen reader or keyboard</summary>
+<div class="more-body">
+
+<h3>Plan's shortcuts</h3>
+<p>On a computer, <strong>?</strong> (or <strong>Keyboard shortcuts</strong> under Points, Tips) opens the list:
+<strong>/</strong> the search box, <strong>Enter</strong> route, <strong>R</strong> reverse the points,
+<strong>L</strong> one way, loop or out and back, <strong>[</strong> and <strong>]</strong> previous or next point,
+<strong>Delete</strong> remove the point in focus, <strong>S</strong> save, <strong>E</strong> download the GPX,
+and <strong>1</strong> to <strong>5</strong> open a fold of the route summary. None acts in a text box, list,
+select or slider, and Enter only with the focus on the map or the page. <strong>Use single-key shortcuts</strong>, in the list, turns
+off the one-character keys (WCAG 2.1.4), kept on this device; Enter, Delete, Ctrl+Z and Ctrl+Enter still work. Escape
+or Close shuts the list and puts the focus back where it was.</p>
+
+
 <h3>Getting started</h3>
 <ol>
 <li>Press Tab once: the first button on the page is <strong>Accessibility mode</strong>. Turn it on,
@@ -329,7 +210,8 @@ and focus moves to Map tools, by the map's zoom buttons. It is also in Settings,
 Plan's panel says how to use Map tools.</li>
 <li>Press Tab again for <strong>Skip to the route planner</strong> (<strong>Skip to ride mode</strong>
 during a ride). The planner is a landmark named Route planner.</li>
-<li>Type places into From, To and Add a stop in the planner. Stops can be put in another order with the
+<li>Type places into From, To and Add a stop in the planner; Enter in an empty Add a stop box plans the
+route. Stops can be put in another order with the
 keyboard, or removed, there too, without the map.</li>
 </ol>
 <h3>Map tools</h3>
@@ -337,37 +219,126 @@ keyboard, or removed, there too, without the map.</li>
 at map center</strong> (in Go, <strong>Set destination at map center</strong>) and <strong>Road info at
 map center</strong>. Move the map with the arrow keys, then choose one. Escape closes Map tools and
 returns focus to its button. The keys above work whether Accessibility mode is on or off; with NVDA or
-JAWS, the map's keys need focus mode.</p>
-<h3>Announcements</h3>
-<p>Announcements in Settings, Display, sets what screen readers are told. <strong>Brief</strong> says
+JAWS, the map's keys need focus mode. On a touch screen the zoom buttons are 44 px [about 0.3 in], and the map's
+compass shows only while the map is turned away from north.</p>
+<p>Each level, surface, bike facility and trail difficulty in the map key is a button that fades or shows it; Shift+Enter shows only that one. A faded row is
+dimmed and italic, not only recolored.</p>
+<h3>Screen-reader detail</h3>
+<p>Screen-reader detail, in Settings, Display, sets what screen readers are told. <strong>Brief</strong> says
 the route, guidance and errors. <strong>Full</strong> also says what the app is doing, such as "Finding
 your location" and "Planning a route". If you leave it unset, Go is brief and Plan is full. Routes,
 guidance and errors are always said.</p>
 <h3>Reading a route</h3>
 <ul>
 <li><strong>Directions</strong> is the route as a numbered list, with each road's stress level and each
-warning in words. <strong>Full detail</strong> adds more, and the list can be copied or downloaded as
+warning in words, one line a step. <strong>Full detail</strong> gives the full sentences, and the list can be copied or downloaded as
 text.</li>
 <li><strong>The junction list</strong> in the route summary names each stressful junction and how far
 along it is; each row opens the same card as the marker on the map.</li>
+<li><strong>Junction dots</strong> on the map are buttons: Tab reaches each one, and it is named by its level, for
+example "Junction rated LTS 4". Enter opens its card of movements; Escape closes the card and puts focus back on the
+dot. Tab stays inside the card while it is open.</li>
 <li><strong>Road info</strong> says a road's name, level and why, in words: street names on the map
 itself are pictures a screen reader can't reach.</li>
 <li><strong>Manual mode</strong> in Plan says when it turns on and off, and a label under the map's bar
 says it is on.</li>
+<li><strong>The elevation chart</strong>: arrow keys move along the route, Page Up and Page Down further, Home and
+End to the ends, C and Shift+C to the next and previous climb. In Plan, Enter centers the map there, and Shift with
+the arrow keys picks a stretch, said in words (miles, climb, steepest grade, worst stress); Escape lets it go. On a
+busy or steep stretch, <strong>Try to avoid this stretch</strong> looks for a way round and says what it found.</li>
 </ul>
 
-<h2 id="riding">During a ride</h2>
-<p>Choose who says the cues and how much they say. {CUE_CHOICE}</p>
-{fig_cues}
+</div></details>
+"""
+
+RIDING = f"""<h2 id="riding">During a ride</h2>
+<p>Choose who says the cues and how much they say. Start ride starts at once, in Plan and Go, with the app's
+voice saying every turn until you change them in Settings, Riding, or in More, then the Settings gear, during a ride.</p>
+{fig.A11Y_CUES}<h3>Standards these follow</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Ride behaviors and the WCAG 2.2 success criteria they meet">
+<table>
+<caption>Ride behaviors and the WCAG 2.2 success criteria they meet</caption>
+<thead><tr><th scope="col">Behavior</th><th scope="col">WCAG 2.2 success criterion</th></tr></thead>
+<tbody>
+<tr><th scope="row">Nothing closes on its own in accessibility mode</th><td>2.2.1 Timing Adjustable (A)</td></tr>
+<tr><th scope="row">The map's zoom buttons, 44 px on a touch screen</th><td>2.5.5 Target Size, Enhanced (AAA); 2.5.8 Target Size, Minimum (AA)</td></tr>
+<tr><th scope="row">Less motion when the device asks</th><td>2.3.3 Animation from Interactions (AAA)</td></tr>
+<tr><th scope="row">Single-key shortcuts can be turned off</th><td>2.1.4 Character Key Shortcuts (A)</td></tr>
+<tr><th scope="row">Focus goes back to the button that opened a card</th><td>2.4.3 Focus Order (A)</td></tr>
+<tr><th scope="row">A sentence in place of each graph</th><td>1.1.1 Non-text Content (A)</td></tr>
+<tr><th scope="row">"Ride ended.", "Large text on" and other news said without moving focus</th><td>4.1.3 Status Messages (AA)</td></tr>
+</tbody>
+</table>
+</div>
+<p>News is said through ARIA live regions: polite for most (role status), assertive for errors and alerts
+(role alert). A stop's card is a dialog named by its heading, and its details are a region. The End ride control is a
+slider. Sources: WCAG 2.2 {c("wcag22")}.</p>
+<p>Where each number comes from: 30 seconds for weak-GPS estimates (our default, unmeasured); 30 seconds for
+auto-close and 2 minutes before the compass stops (owner's choices); up to a fifth smaller for End ride and Go round
+(our default, unmeasured); the 16 pt floor of the ride summary (owner's choice) and the 20 px floor of the turn card (our default,
+unmeasured); ride labels grow by 20/15, the street
+names' own step from 15 px to 20 px.</p>
+<h3>Before you start</h3>
 <ul>
-<li><strong>Say cues with</strong>: <strong>My screen reader</strong>, <strong>RouteMaker's
-voice</strong>, <strong>Both</strong>, or <strong>Neither (on screen only)</strong>. Cues never move
+<li>On a day with possible ice or snow, the ice card before Start is read as text: whether the route is adjusted, how
+strongly, and why, including whether riders reported snow or ice on the route. The snowflake's report menu is a list
+of buttons.</li>
+<li>In a browser, RouteMaker asks to keep the screen on during a ride and says so if it can't.</li>
+</ul>
+<h3>Cues</h3>
+<ul>
+<li><strong>Say cues with</strong>: <strong>My screen reader</strong>, <strong>App
+voice</strong>, <strong>Screen reader + voice</strong>, or <strong>Neither (on screen only)</strong>. Cues never move
 focus.</li>
-<li><strong>How much to say</strong>: <strong>Full</strong>, every turn, early and again close to it;
-<strong>Stoker</strong>, each turn once ahead and as it happens, with busy crossings and stops, made for
-a blind stoker on a tandem; <strong>Quiet</strong>, only arrival.</li>
-<li><strong>Where am I?</strong> says where you are at any time and centers the map on you again{A_WHERE}; on a
-keyboard, press W or C while focus is in the ride panel.{A_ARRIVE}</li>
+<li><strong>For a phone in a pocket</strong> (our defaults, no switch): the app voice plays one short beep before
+a turn's cue and two lower ones before "off route" (in the Android app also for a screen reader with the phone
+locked). At a turn the phone buzzes once, long, for left, bear left or a U-turn, and twice, short, for right or bear
+right (not with Neither; the Android app skips it on a phone set to silent; an iPhone browser cannot buzz). When GPS is weak while you
+ride the line, turns are still said for up to 30 seconds as estimates, such as "In about 500 feet, turn left" and
+"About here: turn left", then pause until a good fix.</li>
+<li><strong>How much to say</strong>: <strong>Full</strong>, every turn, early and again close to it, and just past a turn onto a stretch of a
+mile [1.6 km] or more, how far it goes on: "Continue on Washington and Old Dominion Trail for 2 miles.";
+<strong>Turns only</strong>, each turn once ahead and as it happens, with busy crossings and stops, made for
+a blind stoker (the rear rider) on a tandem; <strong>Quiet</strong>, only arrival.</li>
+<li><strong>Walks and transit</strong> use the same voice and settings: a walk or run is said turn by turn, each crosswalk
+and busy crossing included, and on a train or bus "Next stop" is said one stop before yours, then "Get off here"
+(<a href="/about/using.html#ride">Ride</a>).</li>
+</ul>
+<h3>Graphs and Where am I?</h3>
+<ul>
+<li><strong>Graphs of the road ahead</strong> (More, during a ride) are pictures a screen reader skips. Each bubble
+says its graph's name and whether it is on, and a screen reader hears each graph's heading and one sentence instead,
+such as how much the next 2 mi [3.2 km] climbs and its steepest grade. Stress is a thin ribbon in the stress colors,
+with no numbers, and its sentence says the main level and the worst ahead
+("Mostly LTS 2, up to LTS 3 in 0.4 miles."), then the next two trails or bike lanes ("Trail in 0.2 miles, for 1.1
+miles."), naming a mountain-bike trail by its level ("Blue trail (level 2) in 0.3 miles"), where the
+ribbon shows the trail's color. A graph with no room on the screen, as can happen with Large text, is still in that sentence, and the app
+says which ones it could not draw.</li>
+<li><strong>Where am I?</strong> says where you are at any time and centers the map on you again, and how far the next stop and the end are and when you should reach them: "1.2 miles
+to stop 2, arriving about 6:42 AM". On a train or bus it says the line and the stop to get off, and on board the stops
+and time left ("3 stops left, about 6 minutes, arriving about 10:24 PM"); on a
+keyboard, press W or C while focus is in the ride panel. The to-go line under the turn is read in full. Its Next line is a button, named "Next stop: Union Market,
+1.2 mi. Open stop" and described by its time ("about 8 min, arriving about 6:42 AM"), and To the end is read in both
+units ("To the end: 4.5 mi (7.2 km), about 25 min, arriving about 7:05 AM").</li>
+</ul>
+<h3>Stop cards</h3>
+<ul>
+<li>A stop's pin on the map is a button named
+"Stop 3, Botanic Garden. Open stop", described as "Press and hold, or double-tap and hold, for stop options"; a touch opens it by holding,
+and Enter or Space on the focused pin, or a screen reader's own press (its double-tap), opens it too. Either opens the stop's card, a dialog
+whose heading is the stop's name; the focus moves to that heading. In Go and on a shared link, a stop's
+pin is a button named "Stop 2, Union Market. Open stop" that opens a read-only card the same way, with Close only;
+Close puts the focus back on the pin. A stop's details follow it as a
+region named "Stop details", read as plain text, and the Next line's name then ends "Open stop to see its details".
+Plan's stop dialog has a Details text box of several lines, where Enter starts a new line. The card's map is a picture named "Map around the
+stop", and the line under it says where you are from the stop, such as "You are 0.6 mi (1.0 km) southwest", whether the map
+shows you as a dot or an arrow. Close, Escape or Back closes it and puts the focus back on the button or pin that
+opened it; after Skip, Mark done or Make next (a later stop's card) the focus goes to the Next line, or to Where am I? when no stop is left. The note
+after skipping or marking a stop holds its Undo button while the focus is on it; what is said ends "Undo is on the
+note.", and Undo says the stop is back ("Union Market is back.").</li>
+</ul>
+<h3>How cues are worded</h3>
+<ul>
 <li>Cues say when the route goes onto a <strong>service road</strong>, alley or parking aisle, and name
 the main road beside it: "Left onto the service road beside East-West Highway."</li>
 <li>At a <strong>traffic circle</strong> the cue counts the exits: "Take the 3rd exit onto P Street NW
@@ -379,46 +350,130 @@ draws an unusual junction as a picture, the cue says the same as it would with a
 curling up onto a bridge, is said on the side you actually turn.</li>
 <li>A trail's or climb's elevation profile names the compass direction at each end, and a screen reader
 hears it, such as "Runs north to south."</li>
+</ul>
+<h3>The ride screen</h3>
+<ul>
 <li>The <strong>Large text</strong> button (T on a keyboard, in the ride panel) turns large text on and off; a screen
 reader hears whether it is pressed, and each press says "Large text on" or "off".</li>
 <li>With <strong>Say cues with</strong> set to <strong>My screen reader</strong>, the map is hidden from
 the screen reader during a ride, so swiping goes from the next turn straight to the ride's buttons.</li>
-<li><strong>Turn the map to my heading</strong>, in {RIDE_SET}, turns the map with you; turn it off
-to keep north up.{COMPASS}</li>
+</ul>
+<h3>Compass</h3>
+<ul>
+<li>The <strong>compass</strong> button at the map's top left, during a ride or Roam, turns with the map and
+switches north up on and off; a screen reader hears it as "North up" and whether it is pressed. With it not pressed,
+the default, the map turns with you. At the start of a ride or Roam, before GPS gives a heading (it needs you moving), the map turns
+to the way the phone faces, from its compass, and GPS takes over once you move. To save battery the compass also stops after 2 minutes without a GPS
+heading, or when the page goes out of sight, and does not start again by itself. On an iPhone, pressing
+Start ride or Roam asks for motion and orientation access; without it the map stays north up until you
+move. The compass readings are never stored or sent.</li>
+</ul>
+<h3>Sharing a ride</h3>
+<ul>
+<li>A screen reader hears each <strong>Share live</strong> button with "Hold it, right-click it, or press
+Shift+F10 for a QR code to scan instead.", and Shift+F10 is given as its keyboard shortcut. The code opens in a
+dialog named "Scan to follow"; the code itself is an image named "QR code for the live link". The dialog has
+Close, and Start ride when it was opened beside Start.</li>
+<li>On a phone, a leader's Share ride or Share live link starts the ride (or Roam) by itself and says "Following the
+leader live. If you hear no directions, tap the screen once.": a phone may keep the voice quiet until
+your first tap, so the first tap lets it speak.</li>
+</ul>
+<h3>Text and labels in a ride</h3>
+<ul>
 <li>In a ride the map's street names are larger and shortened (R St NW), and the turn card uses fewer
 words (0.2 mi, not In 0.2 mi; 20 min, not about 20 min) so its type and arrow can be larger. A screen
-reader still hears the whole sentence, including "about".</li>{RIDE_NAMES}{ROUTE_LINE_NAMES}{IDLE_CLOSE}
+reader still hears the whole sentence, including "about". The card's instruction never shrinks below
+20 px, and the line under it and the weak-GPS turn list are at least 20 px. Steep grades, trail mile markers,
+mountain-bike trail names and climb numbers grow with the street names (by 20/15) during a ride.</li>
+<li>In a ride, street and major-trail names are placed before shop and neighborhood names and the water,
+restroom and repair icons, which give way to them, and are drawn over the route, so the streets around you,
+your route's own included, keep their names. Station names and hazard marks still come first.</li>
+<li>The route line itself is named: each named street or path it follows is labeled along the line, in
+the street names' type and outline (15 px, or 20 px and shortened in a ride), and darker in accessibility mode like the other names. A stretch with no
+name is left unlabeled. In a ride the route's names come before the other street names, so the street
+you are on keeps its name. The labels are drawn on the map only; <strong>Directions</strong> with
+<strong>Full detail</strong> says every name in words, so a screen reader hears them there.</li>
+</ul>
+<h3>Auto-close</h3>
+<ul>
+<li>During a ride or Roam, map cards, the road info and the side menus close after 30 seconds with no touch, wheel,
+key or focus move, and the map goes back to you. In accessibility mode nothing closes on its own, since a screen
+reader's reading touches nothing. A dialog with the focus in it, such as Ride settings or the join sheet, stays
+open, and so does a map card or side menu while it holds a keyboard's or screen reader's focus; one a finger tapped
+still closes. The group's "Show me as a dot?" question still closes, as its No. A menu that closes with the focus in it hands the focus to its button; a map card hands
+it to the map.</li>
+</ul>
+<h3>Buttons and the end of a ride</h3>
+<ul>
 <li><strong>End ride</strong> is a slider, so it isn't ended by a stray tap; the arrow keys or End move
 it too.</li>
-<li><strong>End ride</strong> and <strong>Road closed</strong> have larger text, and stay on one line on
-the narrowest phones.</li>
+<li><strong>End ride</strong> and <strong>Go round</strong> share the top row, with larger text. Where their
+words do not fit on one line, they get up to a fifth smaller to stay on one line (our default, unmeasured); past
+that they go onto two lines inside each button at full size; where a single word is still too wide, the words get
+smaller, to half size at most; only where even that does not fit does one go under the other, at
+full size. Off the route, <strong>Reroute</strong> and <strong>Keep going</strong> sit just under them, at the
+same full size. The round buttons down the right edge have a word under each (Locate, Text, Share live, Detour, 311, More, and Everyone above Locate while other riders' dots are on the map, shown pressed while its view is on), and a
+screen reader hears each by its full name, such as "Go round: road closed ahead".</li>
 <li>When a ride ends, "Ride ended." is said and the focus goes to <strong>Done</strong>; the figures
-follow on the <strong>ride summary</strong> card. The elevation chart and the stress bar each have a text
-version beside them. The summary stays until you choose Done or Undo. It is always in
+follow on the <strong>ride summary</strong> card. The elevation chart and the stress bar, under <strong>Details</strong>, each have a text
+version beside them. The summary stays until you choose Done or Keep riding. It is always in
 large text, one figure to a line, with nothing smaller than 16 pt.</li>
 </ul>
 
-<h2 id="android">In the Android app</h2>
-<p>The Android app keeps cues going with the screen locked{c('mobile')}.</p>
-<ul>
-<li>Cues are said with the phone's own text-to-speech, and location keeps working with the screen
-locked, shown by a "Riding with RouteMaker" notification. It never asks for location all the time.</li>
-<li>The latest cue is shown in a silent notification, so TalkBack doesn't say each cue twice.</li>
-<li>A short buzz confirms when a long press picks up the route line, and Group Ride alerts buzz and are
-said at once.</li>
-<li>In a browser, RouteMaker asks to keep the screen on during a ride and says so if it can't.</li>
-</ul>
-
-<h2 id="standards">What RouteMaker aims for</h2>
-<p>The aim is WCAG 2.2 level AA{c('wcag')} for everything outside the map itself, with nothing shown by
-color alone and a non-map way to do every action. Screen reader users and blind stokers on tandems are
-part of the intended audience, and each release is checked in a real browser for focus order, contrast
-and screen reader names.</p>
 """
 
-body, refs = R.finish(body)
+ANDROID = f"""<h2 id="android">In the Android app</h2>
+<p>The Android app keeps cues going with the screen locked {c("rm_android")}.</p>
+<ul>
+<li>Cues are said with the phone's own text-to-speech engine, and location keeps working with the screen
+locked through a location foreground service, shown by a "Riding with RouteMaker" notification. It never asks for
+location all the time (no background location permission) {c("rm_android")}.</li>
+<li>The lock screen shows a turn card: the next turn's distance counting down, its street, and the turn after
+it, such as "Then in 0.3 mi · Right". It makes no sound of its own, and TalkBack reads it once, not at each
+update. Off route it says "Off the planned route." On Android 16 it asks to be a Live Update, which can also show
+on the lock screen and as a chip in the status bar, where the phone allows it {c("android_live_update")}.</li>
+<li>With a ride going, leaving the app with Home (Android 8 or later, in an updated app) shrinks it to a small window
+in a corner that shows the same next turn; tap it to come back. Android's Picture-in-picture setting for RouteMaker
+turns it off. Android 12 and later start the window on their own; Android 8 to 11 start it when you leave the app
+{c("rm_android", "android_pip")}.</li>
+<li>On a train or bus trip, the lock screen's card and the corner window show the minutes to the next train or bus while
+you wait, then the time and stops to the stop to get off, and "Get off at next stop".</li>
+<li>A short buzz confirms when a long press picks up the route line, and Group Ride and Mass Ride alerts buzz and are
+said at once. Riding, the ride voice says them too, after the sentence it is saying, in your language; in the phone
+app they are said with the screen locked.</li>
+</ul>
+
+"""
+
+STANDARDS = f"""<h2 id="standards">What RouteMaker aims for</h2>
+<p>The aim is WCAG 2.2 level AA {c("wcag22")} for everything outside the map itself, with nothing shown by
+color alone and a non-map way to do every action. Screen reader users and blind stokers on tandems are
+part of the intended audience. Each release is checked in a real browser.</p>
+<details class="more"><summary>More: What RouteMaker aims for</summary>
+<div class="more-body">
+<ul>
+<li>The check runs in Chromium against the app with a test server: focus order, Escape, focus going back where it
+came from, focus-ring contrast, accessible names, and the credits at 375 px wide, among others. It runs in five
+parts in CI, and a release goes out only when the <code>a11y</code> check passes {c("rm_a11y_check")}.</li>
+<li>Known gaps: the map itself (street names on it are pictures; Road info and Directions say them in words), and the
+map's snow and ice report badges, which a screen reader cannot reach yet.</li>
+</ul>
+</div></details>
+
+"""
+
 html = page(
-    "accessibility", "Accessibility",
+    "accessibility",
+    "Accessibility",
     "RouteMaker's accessibility settings, where they are and how to use them: high contrast, accessibility mode, announcements and ride cues.",
-    body, refs,
+    "".join([
+        INTRO,
+        WHERE,
+        SEEING,
+        SCREEN_READER,
+        RIDING,
+        ANDROID,
+        STANDARDS,
+    ]),
+    REFS,
 )

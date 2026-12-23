@@ -28,6 +28,9 @@ export interface JunctionRoad {
   facts: RoadFact[];
   /** The directions it leaves the junction by, degrees from north. */
   arms: number[];
+  /** Its arms a bike may not ride in by, or out along (a one-way, from the router); absent from an older server. */
+  no_entry?: number[];
+  no_exit?: number[];
 }
 
 export interface JunctionFacts {
@@ -143,8 +146,10 @@ function nearestWay(ways: readonly number[], bearing: number): number | null {
 
 export interface JunctionArrow {
   move: RatedMove["move"];
-  /** Its rated level; null where the junction has the shape for it but the raters left it unrated (it cannot be made there). */
+  /** Its rated level; null where the raters left it unrated. */
   level: number | null;
+  /** Its way in cannot be ridden in by, or its way out ridden out along (a one-way): it cannot be made there. */
+  blocked: boolean;
   /** The way in and the way out, degrees from north (the arms'). */
   from: number;
   to: number;
@@ -228,18 +233,26 @@ export function junctionWays(roads: readonly JunctionRoad[], froms: readonly num
 }
 
 /**
- * Each rated movement from every approach where it can be made: riding along the busiest road from each of its arms
+ * Each rated movement, and each a one-way rules out (`blocked`), from every approach the shape allows: riding along the busiest road from each of its arms
  * straight on; crossing it from each quieter arm straight over to the opposite arm (none at a T);
  * a left from each quieter arm onto it and from each of its arms off it, where an arm lies to the left.
  */
 export function junctionArrows(roads: readonly JunctionRoad[], moves: readonly RatedMove[]): JunctionArrow[] {
+  // Unrated is not impossible: the router prices it all the same, so an unrated movement is drawn only where a one-way
+  // rules it out (the owner, 2026-12-09: "make it clear when a particular manuver isn't possible").
+  return shapeArrows(roads, moves).filter((a) => a.level !== null || a.blocked);
+}
+
+/** Every movement the shape allows, rated or not. */
+function shapeArrows(roads: readonly JunctionRoad[], moves: readonly RatedMove[]): JunctionArrow[] {
   const { main, quiet } = junctionArms(roads);
   const level = (name: RatedMove["move"]) => moves.find((m) => m.move === name)?.level;
+  const noEntry = roads.flatMap((r) => r.no_entry ?? []);
+  const noExit = roads.flatMap((r) => r.no_exit ?? []);
+  const blocked = (from: number, to: number) => noEntry.some((a) => apart(a, from) < 1) || noExit.some((a) => apart(a, to) < 1);
   const out: JunctionArrow[] = [];
   const add = (move: RatedMove["move"], from: number, to: number) => {
-    // A movement the roads allow in shape but the ratings leave out cannot be made: drawn as such, not left out
-    // (the owner, 2026-12-09: "make it clear when a particular manuver isn't possible").
-    out.push({ move, level: level(move) ?? null, from, to, d: arrowPath(move, from, to) });
+    out.push({ move, level: level(move) ?? null, blocked: blocked(from, to), from, to, d: arrowPath(move, from, to) });
   };
   for (const a of main) {
     const to = mostOpposite(main, a);
@@ -302,7 +315,7 @@ export function junctionDiagramSvg(
     (a, b) => Number(lifted(a)) - Number(lifted(b)) || (a.level ?? 0) - (b.level ?? 0),
   );
   for (const arrow of arrows) {
-    if (arrow.level === null) {
+    if (arrow.blocked || arrow.level === null) {
       // Not possible: a grey dashed line ending in a cross, no colour.
       const end = at(at([CX, CY], arrow.to, reach(arrow.move) - END_GAP), arrow.to + 90, OFFSET[arrow.move]);
       const k = 6;
@@ -462,7 +475,7 @@ export function junctionDiagram(
           arrows
             .filter((arrow) => arrow.from === way)
             .map((arrow) =>
-              arrow.level === null
+              arrow.blocked || arrow.level === null
                 ? t("{move}: not possible here", { move: words(arrow.move) })
                 : `${words(arrow.move)} ${ratedLevelText(arrow.level)}`,
             ),
@@ -483,8 +496,9 @@ export function junctionDiagram(
   figure.append(group);
   // On a route, its own way in; else, with a movement to show, the first way in it can be made from.
   // With neither, the way in of the hardest movement, so the drawing never opens bare (simplicity review, v0.37.0).
-  const hardest = arrows.filter((a) => a.level !== null).sort((a, b) => (b.level ?? 0) - (a.level ?? 0))[0]?.from ?? null;
-  const highlighted = highlight ? (arrows.find((a) => a.move === highlight && a.level !== null)?.from ?? null) : null;
+  const possible = arrows.filter((a) => !a.blocked && a.level !== null);
+  const hardest = possible.sort((a, b) => (b.level ?? 0) - (a.level ?? 0))[0]?.from ?? null;
+  const highlighted = highlight ? (possible.find((a) => a.move === highlight)?.from ?? null) : null;
   const first = routeFrom ?? highlighted ?? hardest;
   if (first !== null) show(first);
   return figure;
@@ -719,8 +733,11 @@ export async function attachJunctionFacts(
         if (move && row.textContent?.startsWith(plain)) row.textContent = movementWords(move, main) + row.textContent.slice(plain.length);
       });
     }
-    // Each movement the roads allow in shape that cannot be made, said in the list too.
-    const shapes = new Set(junctionArrows(facts.roads, moves).filter((a) => a.level === null).map((a) => a.move));
+    // Each unrated movement no way in allows (a one-way's wrong way), said in the list too.
+    const all = shapeArrows(facts.roads, moves);
+    const shapes = new Set(
+      all.filter((a) => a.level === null && all.every((b) => b.move !== a.move || b.blocked)).map((a) => a.move),
+    );
     if (list) {
       for (const move of ["cross", "left", "along"] as const) {
         if (!shapes.has(move)) continue;

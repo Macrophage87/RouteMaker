@@ -32,14 +32,27 @@ import { darkMapOn } from "../stressStyle.js";
 import { t } from "./i18n.ts";
 
 export const STOPS_SOURCE = "transit-stops";
-export const [RAIL_STOPS, BUS_STOPS, STOP_NAMES] = STOP_LAYERS;
+export const [RAIL_STOPS, BUS_STOPS, STOP_NAMES, COMMUTER_STOPS] = STOP_LAYERS;
 export const STOP_ICON = "transit-rail-stop";
 export const BUS_ICON = "transit-bus-stop";
+export const COMMUTER_BUS_ICON = "transit-commuter-bus-stop";
 /** As the server's (core.transit MAP_RAIL_MIN_ZOOM, MAP_BUS_MIN_ZOOM). */
 export const RAIL_MIN_ZOOM = 10;
 export const BUS_MIN_ZOOM = 15;
 /** A bus stop's name only at the closest zooms: they crowd before. */
 export const BUS_NAME_MIN_ZOOM = 17;
+/**
+ * A commuter bus stop, icon and name, only fully zoomed in (the map's MAP_MAX_ZOOM; the owner, 2026-12-23: "Only show
+ * the commuter bus at full zoom, as they are way less frequent").
+ */
+export const COMMUTER_MIN_ZOOM = 18;
+/**
+ * A commuter bus stop's tile, violet so it is told from the plain bus tile, Metro's lines and the route's blue (the
+ * owner, 2026-12-23: "Commuter busses and metro busses should have different colors"): the light map's 4.3:1 on its background
+ * (#ccc), its white bus 7.0:1, and apart from the restroom marker; the dark map's 3.4:1 or more, its near-black bus 5.4:1.
+ */
+export const COMMUTER_TILE = "#7e22ce";
+export const COMMUTER_TILE_DARK_MAP = "#a78bfa";
 export const STOP_NAME_MIN_ZOOM = 12;
 /** The box asked for is snapped to this grid, in degrees, so a pan back is the browser's cache. */
 export const RAIL_GRID = 1;
@@ -64,6 +77,8 @@ export interface MapStop {
   bike?: "yes" | "no" | "unclear";
   /** A rail station's lines' colours, "#FB1303" (the feed's route_color); absent or empty where none. */
   colors?: string[];
+  /** A commuter bus stop: rush hour only, or a commuter agency (core.transit MapStop.commuter); absent: not one. */
+  commuter?: boolean;
 }
 
 /** The card's system line: the system's name, then its bike word where a bike may not board or the rule is unclear. */
@@ -118,11 +133,12 @@ export function diamondIcon(pixelRatio = 2, dark = false, colours?: readonly str
 /**
  * A bus stop: a bus seen from the front (windshield, headlights, wheels) on a rounded tile, so it reads as a bus and
  * not as a junction's dot. The bus white on a near-black tile on the light map; dark on a light tile on the dark one.
+ * A commuter stop's tile is violet (COMMUTER_TILE), its bus the same.
  */
-export function busIcon(pixelRatio = 2, dark = false): Raster {
+export function busIcon(pixelRatio = 2, dark = false, commuter = false): Raster {
   const size = Math.round(BUS_ICON_PX * pixelRatio);
   const u = size / 16;
-  const tile = hexToRgb(dark ? OUTLINE_DARK_MAP : OUTLINE);
+  const tile = hexToRgb(commuter ? (dark ? COMMUTER_TILE_DARK_MAP : COMMUTER_TILE) : dark ? OUTLINE_DARK_MAP : OUTLINE);
   const bus = hexToRgb(dark ? OUTLINE : "#ffffff");
   /** Inside the rectangle [x0, x1] by [y0, y1] (in sixteenths) with corners rounded by r. */
   const inRound = (x: number, y: number, x0: number, y0: number, x1: number, y1: number, r: number) => {
@@ -196,7 +212,7 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
     features.push({
       type: "Feature" as const,
       geometry: { type: "Point" as const, coordinates: point },
-      properties: { kind: "station", id, name: stop.name, label: stopLabel(stop), bus: stop.bus, faded: stop.bike === "no", icon: stopIconId(colors) },
+      properties: { kind: "station", id, name: stop.name, label: stopLabel(stop), bus: stop.bus, commuter: stop.bus && stop.commuter === true, faded: stop.bike === "no", icon: stopIconId(colors) },
     });
   }
   return { stations, data: { type: "FeatureCollection" as const, features } };
@@ -205,23 +221,26 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
 /** The layers, bottom first. */
 export function stopLayers(dark = darkMapOn()) {
   const bus = ["==", ["get", "bus"], true];
+  const commuter = ["==", ["get", "commuter"], true];
   const faded = ["==", ["get", "faded"], true];
   const fade = (opacity: number) => ["case", faded, opacity, 1];
-  return [
-    {
-      id: BUS_STOPS,
-      type: "symbol",
-      source: STOPS_SOURCE,
-      minzoom: BUS_MIN_ZOOM,
-      filter: bus,
-      layout: {
-        "icon-image": BUS_ICON,
-        "icon-size": ["interpolate", ["linear"], ["zoom"], BUS_MIN_ZOOM, 0.8, 18, 1.2],
-        "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
-      },
-      paint: { "icon-opacity": fade(FADED_ICON) },
+  const busLayer = (id: string, minzoom: number, filter: unknown[], icon: string) => ({
+    id,
+    type: "symbol",
+    source: STOPS_SOURCE,
+    minzoom,
+    filter,
+    layout: {
+      "icon-image": icon,
+      "icon-size": ["interpolate", ["linear"], ["zoom"], BUS_MIN_ZOOM, 0.8, 18, 1.2],
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
     },
+    paint: { "icon-opacity": fade(FADED_ICON) },
+  });
+  return [
+    busLayer(BUS_STOPS, BUS_MIN_ZOOM, ["all", bus, ["!", commuter]], BUS_ICON),
+    busLayer(COMMUTER_STOPS, COMMUTER_MIN_ZOOM, ["all", bus, commuter], COMMUTER_BUS_ICON),
     {
       id: RAIL_STOPS,
       type: "symbol",
@@ -242,10 +261,18 @@ export function stopLayers(dark = darkMapOn()) {
       source: STOPS_SOURCE,
       minzoom: STOP_NAME_MIN_ZOOM,
       layout: {
-        // A station's name from city zoom; a bus stop's only at street level. Where two crowd, a stop a bike boards at
-        // keeps its name (lower first).
+        // A station's name from city zoom; a bus stop's only at street level, a commuter stop's fully zoomed in, as its
+        // icon. Where two crowd, a stop a bike boards at keeps its name (lower first).
         "symbol-sort-key": ["case", faded, 1, 0],
-        "text-field": ["step", ["zoom"], ["case", bus, "", ["get", "label"]], BUS_NAME_MIN_ZOOM, ["get", "label"]],
+        "text-field": [
+          "step",
+          ["zoom"],
+          ["case", bus, "", ["get", "label"]],
+          BUS_NAME_MIN_ZOOM,
+          ["case", commuter, "", ["get", "label"]],
+          COMMUTER_MIN_ZOOM,
+          ["get", "label"],
+        ],
         "text-font": [LABEL_FONT],
         "text-size": ["case", bus, STATION_NAME_SIZE - 4, STATION_NAME_SIZE],
         "text-anchor": "top",
@@ -276,9 +303,10 @@ export function setStopsFlavour(map: FlavourMap, pixelRatio: number, dark: boole
     const { width, height, data } = diamondIcon(pixelRatio, dark, colours);
     map.updateImage(id, { width, height, data });
   }
-  if (map.hasImage(BUS_ICON)) {
-    const { width, height, data } = busIcon(pixelRatio, dark);
-    map.updateImage(BUS_ICON, { width, height, data });
+  for (const [id, commuter] of [[BUS_ICON, false], [COMMUTER_BUS_ICON, true]] as const) {
+    if (!map.hasImage(id)) continue;
+    const { width, height, data } = busIcon(pixelRatio, dark, commuter);
+    map.updateImage(id, { width, height, data });
   }
   for (const layer of stopLayers(dark)) {
     if (!layer.paint || !map.getLayer(layer.id)) continue;
@@ -323,9 +351,10 @@ export function attachTransitStops(
     const { width, height, data, pixelRatio } = diamondIcon(ratio, darkMapOn());
     map.addImage(STOP_ICON, { width, height, data }, { pixelRatio });
   }
-  if (!map.hasImage(BUS_ICON)) {
-    const { width, height, data, pixelRatio } = busIcon(ratio, darkMapOn());
-    map.addImage(BUS_ICON, { width, height, data }, { pixelRatio });
+  for (const [id, commuter] of [[BUS_ICON, false], [COMMUTER_BUS_ICON, true]] as const) {
+    if (map.hasImage(id)) continue;
+    const { width, height, data, pixelRatio } = busIcon(ratio, darkMapOn(), commuter);
+    map.addImage(id, { width, height, data }, { pixelRatio });
   }
   if (!map.getSource(STOPS_SOURCE)) map.addSource(STOPS_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   const before = map.getLayer(ROUTE_BOTTOM_LAYER) ? ROUTE_BOTTOM_LAYER : undefined;

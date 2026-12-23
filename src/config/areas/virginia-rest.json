@@ -1,0 +1,11 @@
+{
+ "_about": "The rest of Virginia beyond the home box and the virginia area, as part of the home map (config.settings.COVERAGE_JOINED), its own file so that Virginia, already served, does not grow before this ground is built. The owner, 2026-12-22: 'the rest of Virginia, including the parts of the map that would share a square with West Virginia and the Delmarva peninsula', then 'All of the delmarva peninsula', and of all of West Virginia 'Let's do that then' (West Virginia and the rest of the Delmarva are areas of their own, west-virginia and maryland-delaware). Boxes: the strip below 37.1 from Cumberland Gap to Virginia Beach; Southwest Virginia, Roanoke and Lynchburg west of -78.76; Highland and Bath west of -79.49; the Eastern Shore. The road clip takes the outline (US Census Bureau 2023 cartographic state boundary, public domain, 2 km buffer, cut to the boxes less the home box and less the western-md-pittsburgh and virginia outlines), so the boxes' corners of North Carolina, Tennessee, Kentucky, West Virginia and Maryland bring no roads in. Drawn by scripts/areas/draw_outlines.py.",
+ "states": ["VA"],
+ "outline": "virginia-rest-outline.geojson",
+ "boxes": [
+  [-83.7, 36.52, -75.22, 37.1],
+  [-83.7, 37.1, -78.76, 38.2],
+  [-79.91, 38.2, -79.49, 38.62],
+  [-76.02, 37.1, -75.22, 38.05]
+ ]
+}

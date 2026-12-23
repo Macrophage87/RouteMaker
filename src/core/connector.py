@@ -76,6 +76,7 @@ ACCESS_LIFETIME = timedelta(hours=1)
 REFRESH_REUSE_GRACE = timedelta(seconds=60)
 TOKEN_SALT = "connector.rotated-token"
 THINK_SALT = "connector.think"
+QUEUED_SALT = "connector.queued"
 REFRESH_LIFETIME = timedelta(days=30)
 # What one tools/call may spend: gunicorn ends a request at 100 s (docker/api-entrypoint.sh); 55 s
 # was sized under its old 60 s and is kept, so a call plans again no later than it did.
@@ -188,11 +189,33 @@ class InProcessApi:
             return self._route(body, headers)
 
     def _route(self, body: dict, headers: dict | None = None) -> dict:
+        from . import calmer_later, routing
+
+        # A long trip told to wait its turn is Busy at once (no worker sleeps on it), and its
+        # resends, taken by any worker, say how long it has waited (`X-Queued-S`).
+        queued = self._queued_name(body)
+        since = calmer_later.read(queued, "queued").get("since")
+        asked = dict(headers or {})
+        if isinstance(since, (int, float)):
+            asked["X-Queued-S"] = str(max(0, int(time.time() - since)))
         for attempt in range(2):
-            status, payload, response = self._request("POST", "/api/route", body, headers=headers)
+            status, payload, response = self._request(
+                "POST", "/api/route", body, headers=asked or None
+            )
             if status == 200 and isinstance(payload, dict):
+                if since is not None:
+                    calmer_later.keep(queued, {}, routing.clock(), "queued")
                 return payload
             code = payload.get("code") if isinstance(payload, dict) else None
+            if status in (429, 503) and code == "long_queued":
+                if not isinstance(since, (int, float)):
+                    calmer_later.keep(
+                        queued,
+                        {"since": time.time()},
+                        routing.clock() + self._module.QUEUE_KEEP_S,
+                        "queued",
+                    )
+                raise self._module.long_queued()
             if attempt or status not in (429, 503) or code == "long_ride_timed_out":
                 break
             # Busy (parallel calls share the rider's two plans in flight): one short wait.
@@ -215,6 +238,13 @@ class InProcessApi:
 
     def calmer(self, token):
         return self._module.Api.calmer(self, token)
+
+    def _queued_name(self, body: dict) -> str:
+        """The shared cache's name for this rider's long trip of `body` waiting its turn: a keyed
+        digest, so it says nothing of the ride; what it keeps is the first wait's time alone,
+        for QUEUE_KEEP_S (180 s) at most."""
+        digest = salted_hmac(QUEUED_SALT, f"{self.user.pk}:{self._module._body_key(body)}")
+        return digest.hexdigest()[:40]
 
     def _thought_name(self, body: dict) -> str:
         """The shared cache's name for a `think` plan of `body` by this rider: a keyed digest,
