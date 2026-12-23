@@ -2539,6 +2539,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Nothing of note in the forecast for this ride.": "ኣብ ትንበያ ናይዚ ጉዕዞ ዝጥቀስ የለን።",
   "Checked {time}": "ዝተፈትሸ {time}",
   "Heat (WBGT) not available right now": "ዋዒ (WBGT) ሕጂ ኣይርከብን",
+  // Alerts the weather service did not answer for (lib/weather.ts; v0.48.2; needs a native check).
+  "Weather alerts may be missing": "መጠንቀቕታታት ኩነታት ኣየር ዘይምሉእ ክኸውን ይኽእል",
   "Share image": "ስእሊ ኣካፍል",
   "Weather: {temp} at the start": "ኩነታት ኣየር፦ {temp} ኣብ መበገሲ",
   "{count} more": "{count} ተወሳኺ",

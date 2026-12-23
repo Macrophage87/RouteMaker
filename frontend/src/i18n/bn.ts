@@ -2539,6 +2539,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Nothing of note in the forecast for this ride.": "এই সফরের পূর্বাভাসে উল্লেখযোগ্য কিছু নেই।",
   "Checked {time}": "{time}-এ যাচাই",
   "Heat (WBGT) not available right now": "গরম (WBGT) এখন পাওয়া যাচ্ছে না",
+  // Alerts the weather service did not answer for (lib/weather.ts; v0.48.2; needs a native check).
+  "Weather alerts may be missing": "আবহাওয়া সতর্কতা অসম্পূর্ণ হতে পারে",
   "Share image": "ছবি শেয়ার করুন",
   "Weather: {temp} at the start": "আবহাওয়া: শুরুতে {temp}",
   "{count} more": "আরও {count}টি",

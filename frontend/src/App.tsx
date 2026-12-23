@@ -372,6 +372,7 @@ import type { Planner, WorstStretch } from "./lib/worstStretches.ts";
 import { NO_ALERTS, ROUTE_WEATHER_MS, weatherPoints } from "./lib/weather.ts";
 import { countUse } from "./lib/usage.ts";
 import { useWeather } from "./useWeather.ts";
+import { WeatherLines } from "./WeatherLines.tsx";
 import { useRideHours } from "./useRideHours.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
 import { areaOf, fileNeedsIce, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
@@ -6267,6 +6268,7 @@ export function App() {
     (wxLib && leadSheet) || iceCardShown ? (
       <>
         {wxLib && leadSheet && <WeatherLead line={wxLib.leadLine(leadSheet)} temp={leadTemp === null ? null : wxLib.formatTemp(leadTemp)} urgent={(leadSheet.issues[0]?.rank ?? 99) <= 2} onOpen={() => setWeatherSheetOpen(true)} />}
+        <WeatherLines report={weather} riding={false} now={minute} part="unchecked" />
         {iceCardShown && <IceCard mode={iceMode} route={shown} why={iceWhy} onMode={savedIceAsk ? loadedIceMode : iceOff} onAdjust={savedIceAsk ? adjustForIce : undefined} />}
       </>
     ) : null;
@@ -8304,6 +8306,7 @@ export function App() {
           points={sheetPoints}
           paceMs={sheetPace}
           alerts={weather?.alerts ?? NO_ALERTS}
+          alertsUnchecked={!weather || weather.unchecked.includes("alerts")}
           plannedStartMs={startsMs}
           name={imported?.name ?? null}
           onClose={closeWeatherSheet}

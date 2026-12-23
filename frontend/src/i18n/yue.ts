@@ -2539,6 +2539,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Nothing of note in the forecast for this ride.": "呢次行程嘅天氣預報冇乜要留意。",
   "Checked {time}": "{time}查過",
   "Heat (WBGT) not available right now": "而家攞唔到高溫（WBGT）數據",
+  // Alerts the weather service did not answer for (lib/weather.ts; v0.48.2; needs a native check).
+  "Weather alerts may be missing": "天氣警報可能唔齊",
   "Share image": "分享圖片",
   "Weather: {temp} at the start": "天氣：起點{temp}",
   "{count} more": "仲有{count}項",

@@ -3213,6 +3213,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Nothing of note in the forecast for this ride.": "Nada que destacar en el pronóstico para este recorrido.",
   "Checked {time}": "Consultado {time}",
   "Heat (WBGT) not available right now": "Calor (WBGT) no disponible ahora",
+  // Alerts the weather service did not answer for (lib/weather.ts; v0.48.2; needs a native check).
+  "Weather alerts may be missing": "Pueden faltar alertas meteorológicas",
   "Share image": "Compartir imagen",
   "Weather: {temp} at the start": "Clima: {temp} en el inicio",
   "{count} more": "{count} más",

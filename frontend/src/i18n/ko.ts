@@ -2539,6 +2539,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Nothing of note in the forecast for this ride.": "이번 라이딩 예보에 특별한 사항이 없습니다.",
   "Checked {time}": "{time} 확인",
   "Heat (WBGT) not available right now": "더위(WBGT) 정보를 지금 볼 수 없습니다",
+  // Alerts the weather service did not answer for (lib/weather.ts; v0.48.2; needs a native check).
+  "Weather alerts may be missing": "기상 경보가 누락되었을 수 있습니다",
   "Share image": "이미지 공유",
   "Weather: {temp} at the start": "날씨: 출발지에서 {temp}",
   "{count} more": "{count}개 더",
