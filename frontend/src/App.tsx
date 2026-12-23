@@ -4759,10 +4759,10 @@ export function App() {
     const pressed = why !== "open";
     if (pressed && closureChecking.current) return;
     if (pressed) closureChecking.current = true;
-    // At the plan's ride time (its When), with the closures it routes through anyway (v0.7.0).
+    // At the plan's ride time (its When or Leave at; Start ride is now), with the closures it routes through anyway (v0.7.0).
     // Go, and Start ride from either view, check only the closures known to be on (v0.9.1, lib/dials.ts closuresNow).
     const nowOnly = !!planDials.closuresNow || why === "ride";
-    const found = await checkClosures(origin, line, fetch, { when: planDials.when, bypass: planDials.closureBypass, nowOnly }).finally(() => {
+    const found = await checkClosures(origin, line, fetch, { when: planDials.when, startAt: why === "ride" ? undefined : planDials.startAt, bypass: planDials.closureBypass, nowOnly }).finally(() => {
       if (pressed) closureChecking.current = false;
     });
     if (!found || found.closures.length === 0) {

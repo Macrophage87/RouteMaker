@@ -11884,6 +11884,15 @@ def closures_check(request):
     when = extra.get("when")
     if problem is None and when is not None and when not in ridetime.WHENS:
         problem = f"when is one of {', '.join(ridetime.WHENS)}."
+    # Plan's Leave at, as /route takes it (`RouteIn.depart_at`): the line at that start.
+    at = None
+    if problem is None and extra.get("depart_at") is not None:
+        try:
+            at = near_now(datetime.fromisoformat(extra["depart_at"]))
+        except (TypeError, ValueError):
+            problem = "depart_at is an ISO 8601 time within a year of now."
+        else:
+            at = at if at.tzinfo is not None else at.replace(tzinfo=ridetime.ZONE)
     bypass = extra.get("bypass") or []
     if problem is None and (
         not isinstance(bypass, list)
@@ -11897,7 +11906,9 @@ def closures_check(request):
         problem = "now_only is true or false."
     if problem:
         return _error(400, problem)
-    return JsonResponse(work_zones.closures_on(line, when=when, bypass=bypass, now_only=now_only))
+    return JsonResponse(
+        work_zones.closures_on(line, at=at, when=when, bypass=bypass, now_only=now_only)
+    )
 
 
 WEATHER_BODY_MAX_BYTES = 4096
