@@ -5444,20 +5444,6 @@ export function App() {
       live = false;
     };
   }, []);
-  // A saved route or assistant's draft shown as saved, on a day with possible ice or snow it was not planned for (the
-  // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): the ice card shows it
-  // not adjusted, Off pressed (IceCard onAdjust), and its Full or Reduced plans it again with its own via points at that
-  // mode's level (the owner, 2026-12-11: "Adjust for ice should do the full reduced off"). A fixed route and an opened
-  // file are asked too ("Offer it even if gpx locked"): a file followed, by the rules or exactly, whenever a level is
-  // held, its line never priced for ice. Not a shared ride, whose line is the leader's, nor Plan's Use kept route, nor a
-  // ride. Asked by the level held, not the mode: Off chosen earlier this visit still offers Full and Reduced.
-  const savedStand = savedShown.current;
-  const heldLevel = iceLevelFor(winterHeld, "full", points[0], Date.now());
-  const savedIceAsk =
-    !riding &&
-    sharedOpen?.ride !== true &&
-    ((savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && savedNeedsIce(savedStand.answer.ice, heldLevel)) ||
-      (imported !== null && fileNeedsIce(fileShown(), heldLevel)));
   // Its Full or Reduced (IceCard: onMode, then onAdjust; Off, already shown, does nothing): the mode's level is noted as
   // asked, so the routing effect plans nothing again when planDials catches up.
   const loadedIceMode = (to: IceMode) => {
@@ -6224,6 +6210,21 @@ export function App() {
     if (noWeather) setWinterHeld(null);
     else if (wxLib && leadSheet) setWinterHeld((held) => wxLib.holdWinter(held, winterNow, winterArea, Date.now(), winterRide));
   }, [wxLib, leadSheet, winterNow, winterArea, winterRide, noWeather]);
+  // A saved route or assistant's draft shown as saved, on a day with possible ice or snow it was not planned for (the
+  // owner, 2026-12-11: "ask if there's a winter penalty. It can use the same vias and adjust."): the ice card shows it
+  // not adjusted, Off pressed (IceCard onAdjust), and its Full or Reduced plans it again with its own via points at that
+  // mode's level (the owner, 2026-12-11: "Adjust for ice should do the full reduced off"). A fixed route and an opened
+  // file are asked too ("Offer it even if gpx locked"): a file followed, by the rules or exactly, whenever a level is
+  // held, its line never priced for ice. Not a shared ride, whose line is the leader's, nor Plan's Use kept route, nor a
+  // ride. Asked by the level held, not the mode: Off chosen earlier this visit still offers Full and Reduced.
+  // Worked out here, after `shown` and `stale`, which fileShown reads.
+  const savedStand = savedShown.current;
+  const heldLevel = iceLevelFor(winterHeld, "full", points[0], Date.now());
+  const savedIceAsk =
+    !riding &&
+    sharedOpen?.ride !== true &&
+    ((savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && savedNeedsIce(savedStand.answer.ice, heldLevel)) ||
+      (imported !== null && fileNeedsIce(fileShown(), heldLevel)));
   const iceCardShown = winterHeld !== null && winterHeld.area === winterArea;
   // Why the card shows (the owner, 2026-12-07: "Add more description as to why that rating"): the weather's readings,
   // then riders' reports on this route.
