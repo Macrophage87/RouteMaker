@@ -37,16 +37,46 @@ def test_rebuilding_every_page_gives_the_committed_pages(tmp_path: Path) -> None
     assert stale == [], f"rebuild with: python3 docs/generator/build.py ({stale})"
 
 
-def test_every_next_map_promise_is_retired_once_that_map_is_in_service(tmp_path: Path) -> None:
-    """D6: "From the next map update" is said only until that release's map is the one ridden; with
-    every map in service no page still promises one (common.next_map)."""
-    build(tmp_path, DOCS_MAP_RELEASE="99.0.0")
-    promise = re.compile(
-        r"next\s+map\s+(update|rebuild)(?!\s+after)|until\s+the\s+next\s+map|once\s+it\s+opens|same\s+update",
-        re.I,
-    )
-    left = {p.name: promise.findall(p.read_text(encoding="utf-8")) for p in tmp_path.glob("*.html")}
-    assert {name: found for name, found in sorted(left.items()) if found} == {}
+# Time-bound promises: what a later map or app release will change. Each must be written with
+# common.next_map or common.next_release, so it reads as done once that release is in service
+# (docs/generator/README.md). The 2026-12-23 drift report found ones that never expired.
+PROMISE = re.compile(
+    r"next\s+map\s+(update|rebuild)(?!\s+after)"
+    r"|\b(from|after|until)\s+(the\s+|its\s+)?(app's\s+)?next\s+(map|app|update|rebuild|release|version)"
+    r"|\b(with|in)\s+the\s+(app's\s+)?next\s+(map|app|update|rebuild)"
+    r"|\bthe\s+app's\s+next\s+update"
+    r"|\bonce\s+[\w'\s]{0,40}?\bis\s+(next\s+)?(filled\s+in|rebuilt|loaded)"
+    r"|\bwaits?\s+for\s+[\w'\s]{0,40}?\bto\s+be\s+(rebuilt|filled\s+in|loaded)"
+    r"|\bonce\s+it\s+opens|\bcoming\s+soon\b|\bsame\s+update\b",
+    re.I,
+)
+
+
+def test_the_promise_check_catches_a_promise() -> None:
+    for line in (
+        "From the next map update, trail names show in their blaze color.",
+        "Send to Wahoo comes with the app's next update.",
+        "Once RouteMaker's list of barriers is filled in, a route avoids them.",
+        "Once the climb list is next rebuilt, each climb is named.",
+        "Some of this waits for the climb list to be rebuilt.",
+        "Climb counts change after the next rebuild.",
+        "The app shows a share sheet from its next update.",
+        "Coming soon: an iPhone app.",
+    ):
+        assert PROMISE.search(line), line
+
+
+def test_no_page_still_promises_once_every_release_is_in_service(tmp_path: Path) -> None:
+    """With every map and app release in service, no page may still say something is coming: a
+    promise not written with next_map or next_release never expires."""
+    build(tmp_path, DOCS_RELEASE="99.0.0", DOCS_MAP_RELEASE="99.0.0")
+    left = {}
+    for p in sorted(tmp_path.glob("*.html")):
+        text = " ".join(re.sub(r"<[^>]+>", " ", p.read_text(encoding="utf-8")).split())
+        found = [text[max(0, m.start() - 60) : m.end() + 20] for m in PROMISE.finditer(text)]
+        if found:
+            left[p.name] = found
+    assert left == {}
 
 
 def test_the_ride_types_page_gives_the_codes_slider_start_and_gate_price() -> None:
@@ -97,13 +127,14 @@ def test_each_page_is_written_in_one_module_with_no_version_layers() -> None:
     """The 2026-12-23 drift report: fixes landed in one release layer while old wording lived on
     in another, and new layers restated it. Each page is now one module, edited in place
     (docs/generator/README.md); no layer module, LAYERS list or release gate may come back.
-    A change still to ship is written with common.next_map."""
+    A change still to ship is written with common.next_release or common.next_map."""
     files = sorted(GENERATOR.rglob("*.py"))
     layers = [p.name for p in files if re.fullmatch(r"v\d.*\.py|.*fix\.py|mapnow\.py", p.name)]
     assert layers == []
     gate = re.compile(r"\bLAYERS\b|\bRELEASE\s*[<>]|\bV\d{2,3}\b|^def apply\(", re.M)
+    allowed = "return now if RELEASE >= _v(release) else soon"
     found = {
-        p.name: gate.findall(p.read_text(encoding="utf-8"))
+        p.name: gate.findall(p.read_text(encoding="utf-8").replace(allowed, ""))
         for p in files + [GENERATOR / "README.md"]
     }
     assert {name: hits for name, hits in found.items() if hits} == {}

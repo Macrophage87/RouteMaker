@@ -12,7 +12,7 @@ from html import escape
 # The release the pages describe, printed in each footer and in links to the code: the repository's
 # own version (pyproject.toml), so a release branch's pages name that release once
 # scripts/bump_version.py has run. DOCS_RELEASE overrides it (tests only). It gates no text: a page
-# says what the code does now.
+# says what the code does now; a change still to ship is written with next_release.
 _PYPROJECT = pathlib.Path(__file__).resolve().parents[2] / "pyproject.toml"
 _VERSION = tomllib.loads(_PYPROJECT.read_text(encoding="utf-8"))["project"]["version"]
 VERSION = os.environ.get("DOCS_RELEASE", _VERSION)
@@ -39,6 +39,12 @@ def next_map(release: str, soon: str, now: str) -> str:
     """`soon` ("From the next map update, ...") until the map built for `release` is in service, then `now`.
     Every promise of a map change is written with it, so it is said plainly once that map is in."""
     return now if map_live(release) else soon
+
+
+def next_release(release: str, soon: str, now: str) -> str:
+    """`soon` ("From v0.48.0, ...") until the pages describe `release` or later, then `now`. Every
+    promise of a change in a later release is written with it."""
+    return now if RELEASE >= _v(release) else soon
 
 
 # Phone layouts ("The documentation diagrams don't seem to work well on phones", the owner, 2026-10-21):
