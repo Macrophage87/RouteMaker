@@ -118,6 +118,20 @@ def test_a_station_cards_trains_say_which_track_they_leave_from() -> None:
             assert tracks[train.destination] == f"{train.station}:{train.group}"
 
 
+def test_a_station_card_says_the_stairs_only_where_no_other_elevator_works(monkeypatch) -> None:
+    triangle = [-77.0282, 38.8937]  # its street elevator is out
+    monkeypatch.setattr(transit_live, "street_elevators", lambda _station: 2)
+    spare = transit_live.station(triangle, snapshot())
+    assert [e["words"] for e in spare["elevators"]] == [
+        "A street elevator is out at Federal Triangle: use another one."
+    ]
+    monkeypatch.setattr(transit_live, "street_elevators", lambda _station: 1)
+    only = transit_live.station(triangle, snapshot())
+    assert [e["words"] for e in only["elevators"]] == [
+        "Elevator out at Federal Triangle: carry your bike on the stairs."
+    ]
+
+
 def test_a_line_is_the_same_line_by_its_colour() -> None:
     assert wmata_live.same_line("Red Line", "RED")
     assert wmata_live.same_line("Metrorail Orange Line", "Orange Line")

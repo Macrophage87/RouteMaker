@@ -9175,7 +9175,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   service day turns over at 3 am.
 - **Waits.** From the next three or four departures (two leaving the same minute count once): if
   every gap is 15 min or less, the wait is half the mean gap. Otherwise (a near pair before a long
-  gap included) the plan takes the next departure, names it and the one after, and returns it as
+  gap, or a first departure more than one gap away, included) the plan takes the next departure, names it and the one after, and returns it as
   `transit.departure`. A routed first ride that misses it moves to the next catchable departure
   (and names the one after that); with none within the hour the option is dropped. Where
   several routes run between two stops, the ride is what boarding the first to come gives (their

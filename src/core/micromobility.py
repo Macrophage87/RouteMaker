@@ -181,7 +181,8 @@ class Dock:
 
 def docks_in(snapshot: gbfs.Snapshot, box: Box) -> list[Dock]:
     """The docks in the box with their counts now; a dock not in service, or silent for half an
-    hour, is closed (its counts are not trusted). At most MAX_DOCKS."""
+    hour, is closed (its counts are not trusted); one that only rents has no slots, one that only
+    takes bikes back has no bikes. At most MAX_DOCKS."""
     out: list[Dock] = []
     for station in snapshot.stations:
         if not _inside(station.lon, station.lat, box):
@@ -199,14 +200,16 @@ def docks_in(snapshot: gbfs.Snapshot, box: Box) -> list[Dock]:
         ):
             dock = Dock(station.station_id, station.name, station.lon, station.lat, 0, 0, 0, True)
         else:
+            classic = status.classic if status.ebikes_known else None
+            ebikes = min(status.ebikes, status.bikes) if status.ebikes_known else None
             dock = Dock(
                 station.station_id,
                 station.name,
                 station.lon,
                 station.lat,
-                status.classic if status.ebikes_known else None,
-                min(status.ebikes, status.bikes) if status.ebikes_known else None,
-                status.docks,
+                classic if status.renting else 0,
+                ebikes if status.renting else 0,
+                status.docks if status.returning else 0,
                 False,
             )
         out.append(dock)
