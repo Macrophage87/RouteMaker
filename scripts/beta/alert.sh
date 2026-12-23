@@ -28,6 +28,8 @@
 #                                  says "Updating" until done (see "The riders' status line")
 #   alert.sh send KEY ID MESSAGE   post MESSAGE unless KEY last posted the same ID (within a day)
 #   alert.sh note MESSAGE          post MESSAGE (no repeat check)
+# Alerts (send and failing checks) tag @everyone; $RM_STATE/alert-tag changes that ("none", or
+# a user as <@ID>). The daily post, clears and notes are untagged.
 #   alert.sh clear KEY MESSAGE     KEY is fine: post MESSAGE if KEY had posted, and forget it
 #   alert.sh heartbeat             ping HEALTHCHECK_PING_URL from the beta's .env (an off-host
 #                                  uptime check, such as Healthchecks.io), only while the api's
@@ -125,13 +127,20 @@ post_to() { # file setter text
 	[ -n "$url" ] || { echo "alert: no webhook set (alert.sh $2); not posted: ${3%%$'\n'*}"; return 3; }
 	good_webhook "$url" || { echo "alert: $1 does not hold a plain https:// address; not posted" >&2; return 3; }
 	body=$(mktemp)
-	# allowed_mentions: no @everyone or role ping, whatever a message happens to contain.
-	ALERT_TEXT=$3 ALERT_MAX=$MAX_CHARS PYTHONUTF8=1 "$py" -c '
-import json, os, sys
-text, limit = os.environ["ALERT_TEXT"], int(os.environ["ALERT_MAX"])
+	# allowed_mentions: only the tag put in front here pings, whatever a message happens to contain.
+	ALERT_TEXT=$3 ALERT_TAG=${4:-} ALERT_MAX=$MAX_CHARS PYTHONUTF8=1 "$py" -c '
+import json, os, re, sys
+text, tag, limit = os.environ["ALERT_TEXT"], os.environ["ALERT_TAG"], int(os.environ["ALERT_MAX"])
 if len(text) > limit:
     text = text[:limit] + "..."
-json.dump({"content": text, "allowed_mentions": {"parse": []}}, sys.stdout)' >"$body" ||
+allowed = {"parse": []}
+if tag in ("@everyone", "@here"):
+    allowed = {"parse": ["everyone"]}
+elif re.fullmatch(r"<@!?[0-9]+>", tag):
+    allowed = {"parse": [], "users": [re.sub(r"[^0-9]", "", tag)]}
+else:
+    tag = ""
+json.dump({"content": (tag + " " + text) if tag else text, "allowed_mentions": allowed}, sys.stdout)' >"$body" ||
 		{ rm -f "$body"; echo "alert: could not build the message" >&2; return 3; }
 	code=$(printf 'url = "%s"\n' "$url" | "${CURL:-curl}" -K - -sS --max-time 20 -o /dev/null -w '%{http_code}' \
 		-H 'Content-Type: application/json' --data-binary "@$body" 2>/dev/null) || code=000
@@ -142,9 +151,9 @@ json.dump({"content": text, "allowed_mentions": {"parse": []}}, sys.stdout)' >"$
 }
 # The owner's channel: a message that cannot be sent at all (no webhook yet) counts as done, so
 # the repeat checks and the agent behave as they did before alerts were set up.
-post() {
+post() { # text [tag]
 	local rc
-	post_to "$hook_file" set-webhook "RouteMaker beta: $1"; rc=$?
+	post_to "$hook_file" set-webhook "RouteMaker beta: $1" "${2:-}"; rc=$?
 	[ "$rc" != 3 ] || return 0
 	return "$rc"
 }
@@ -152,6 +161,15 @@ post() {
 # A failure's repeat-check id: its words without their numbers, so "running for 610s" and "12
 # GiB free" are the same failure at the next check, not a new one to post.
 same_id() { printf '%s' "$1" | sed 's/[0-9][0-9.]*/N/g' | sha256sum | cut -c1-16; }
+
+# Who an alert (send, or a failing check) tags: $RM_STATE/alert-tag's first line, else @everyone
+# (the owner, 2026-12-23: @everyone so a night alert reaches his phone). "none" tags no one; a
+# user is <@ID>. Daily posts, clears and notes never tag.
+alert_tag() {
+	local t=@everyone
+	[ -f "$RM_STATE/alert-tag" ] && t=$(head -n 1 "$RM_STATE/alert-tag" | tr -d '\r')
+	[ "$t" = none ] || printf '%s' "$t"
+}
 
 key_ok() { [[ $1 =~ ^[a-z0-9-]+$ ]] || die "a key is lower-case letters, digits and dashes ('$1')"; }
 
@@ -163,7 +181,7 @@ cmd_send() { # key id message
 	if [ -f "$file" ] && [ "$(head -n 1 "$file")" = "$2" ] && [ -z "$(find "$file" -mmin +"$REPEAT_MIN" 2>/dev/null)" ]; then
 		return 0
 	fi
-	if post "$3"; then printf '%s\n%s\n' "$2" "$3" >"$file"; fi
+	if post "$3" "$(alert_tag)"; then printf '%s\n%s\n' "$2" "$3" >"$file"; fi
 	return 0
 }
 cmd_clear() { # key message
