@@ -1996,7 +1996,9 @@ Mountain Bike's trails need none: they are read through `segment_ride_geom_idx`.
 planned in as a GeoJSON polygon feature - `settings.COVERAGE_BBOX`, the box the
 route endpoint's validator enforces - with an hour's `Cache-Control`, limited
 to 60 a minute per address (`core.ratelimit.COVERAGE`). The map greys out
-everything outside it. Should the region become a drawn polygon, the validator
+everything outside it. Its `properties.ride_types` says where the bikeshare and transit
+ride types show (docs/DEVELOPMENT.md); a newly loaded timetable's stops count within the hour.
+Should the region become a drawn polygon, the validator
 and this endpoint change together (`core.api.coverage_ring`).
 
 ## Change LTS: an instance admin's stress edits (OWNER-DECISIONS 441g, 441h, 460)

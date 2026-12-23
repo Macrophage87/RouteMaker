@@ -96,6 +96,17 @@ class TestCoverage:
 
 
 @db
+class TestRideTypes:
+    """Where the bikeshare and transit ride types make sense (the owner, 2026-12-23)."""
+
+    def test_the_same_for_everyone_and_asks_for_no_place(self, client) -> None:
+        said = client.get(PATH).json()["properties"]["ride_types"]
+        assert said["bikeshare"] and said["transit"]["rail"]
+        elsewhere = client.get(PATH, {"lon": -81.87, "lat": 26.64}).json()["properties"]
+        assert elsewhere["ride_types"] == said
+
+
+@db
 class TestMapDate:
     """The live map's date rides on the coverage answer, for Settings' About line (backlog item
     "Data that says how old it is", 2026-11-13)."""
@@ -109,16 +120,16 @@ class TestMapDate:
         ValhallaUpstream.objects.create(
             variant="weekend", url="u", build_id="20261201T000000Z", previous_build_id=""
         )
-        assert client.get(PATH).json()["properties"] == {"map_data": "2026-11-10"}
+        assert client.get(PATH).json()["properties"]["map_data"] == "2026-11-10"
 
     def test_nothing_before_a_first_build_or_for_an_id_that_is_not_a_date(self, client) -> None:
         from core.models import ValhallaUpstream
 
-        assert client.get(PATH).json()["properties"] == {}
+        assert "map_data" not in client.get(PATH).json()["properties"]
         row = ValhallaUpstream.objects.create(
             variant="standard", url="u", build_id="", previous_build_id=""
         )
-        assert client.get(PATH).json()["properties"] == {}
+        assert "map_data" not in client.get(PATH).json()["properties"]
         row.build_id = "manual"
         row.save()
-        assert client.get(PATH).json()["properties"] == {}
+        assert "map_data" not in client.get(PATH).json()["properties"]
