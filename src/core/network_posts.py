@@ -231,12 +231,16 @@ STYLE = (
     ".figure-bars .bar{cursor:pointer}.figure-bars .bar:focus{outline:none}"
     ".figure-bars .bar:focus-visible rect:not(.hit),.figure-bars .bar:hover rect:not(.hit),"
     ".figure-bars .bar.on rect:not(.hit){stroke:var(--ink);stroke-width:2}"
+    # A row with no bars still shows the keyboard's focus.
+    ".figure-bars .bar:focus-visible rect.hit{stroke:var(--ink);stroke-width:2}"
     ".figure-legend{display:flex;flex-wrap:wrap;gap:.25rem .9rem;margin:.4rem 0;padding:0;"
     "list-style:none;font-size:.9rem}"
     ".swatch{display:inline-block;width:.9rem;height:.9rem;margin-right:.35rem;"
     "border-radius:3px;vertical-align:-2px}"
     ".figure-tip{min-height:1.5rem;margin:.35rem 0;padding:.35rem .6rem;"
     "border-left:4px solid var(--accent);background:var(--card)}"
+    ".figure-numbers{margin:.35rem 0;font-size:.9rem}.figure-numbers summary{padding:.6rem 0;"
+    "cursor:pointer}.figure-numbers ul{margin:0;padding-left:1.2rem}"
     "@media (min-width:64rem){main:has(.network-layout){max-width:76rem}"
     "article:has(.network-layout)>:not(.network-layout){max-width:46rem}"
     ".network-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:1.5rem;"
@@ -541,11 +545,6 @@ VIEW_NAME_MAX = 40
 VIEW_LABEL_MAX = 40
 VIEW_UNIT_MAX = 16
 HEX_RE = re.compile(r"#[0-9a-fA-F]{6}")
-VIEW_HELP = (
-    'A view of the data file, as {"kind": "areas", "value": "stress", "name": "name",'
-    ' "bins": [1, 2, 3], "colors": ["#1a9850", "#fee08b", "#d73027"]}: kind areas, points'
-    " (with size) or bars (category and series)."
-)
 
 
 def _property(spec: dict, key: str, *, required: bool) -> tuple[str | None, str | None]:

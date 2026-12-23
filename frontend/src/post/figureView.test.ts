@@ -94,7 +94,9 @@ test("a live map is named by the figure's alt text, has its legend, and a tap sh
   };
   const figure = screen.container.querySelector<HTMLElement>("figure")!;
   assert.equal(await enhanceFigure(figure, { load: async () => WARDS, drawMap: async () => drawMap }), true);
-  assert.equal(screen.all("img", "Map of the wards by stress").length, 1);
+  // A group, not an image: it holds the map's own buttons, which an image's would hide.
+  assert.equal(screen.all("group", "Map of the wards by stress").length, 1);
+  assert.equal(screen.all("img", "Map of the wards by stress").length, 0);
   assert.match(screen.text(), /Calm.*Busy.*Very busy/);
   assert.match(screen.text(), /Tap an area for its numbers\./);
   tap!("");
@@ -102,6 +104,28 @@ test("a live map is named by the figure's alt text, has its legend, and a tap sh
   await click(screen.button("Image"));
   await click(screen.button("Interactive"));
   assert.ok(resized >= 2, "the map fits its box again when it comes back");
+});
+
+test("a map's numbers are also a folded list under it, one row an area or dot, for the keyboard and a screen reader", async () => {
+  const view: BinnedView = { kind: "points", name: "stop", value: "trips", bins: [0, 100], colors: ["#a1d99b", "#15803d"] };
+  const stops = JSON.stringify({
+    type: "FeatureCollection",
+    features: [
+      { type: "Feature", properties: { stop: "Union Station", trips: 1200 }, geometry: { type: "Point", coordinates: [-77.006, 38.897] } },
+      { type: "Feature", properties: { stop: "Nowhere", trips: 5 }, geometry: null },
+      { type: "Feature", properties: { stop: "Eastern Market", trips: 40 }, geometry: { type: "Point", coordinates: [-76.996, 38.884] } },
+    ],
+  });
+  const screen = await renderHtml(figureHtml(view, "/network/dc/files/stops.geojson", "Map of trips by stop"));
+  const figure = screen.container.querySelector<HTMLElement>("figure")!;
+  assert.equal(await enhanceFigure(figure, { load: async () => stops, drawMap: async () => () => ({ resize() {} }) }), true);
+  const numbers = screen.container.querySelector("details")!;
+  assert.equal(numbers.querySelector("summary")!.textContent, "Numbers");
+  assert.equal(numbers.hasAttribute("open"), false, "folded until asked for");
+  const rows = [...numbers.querySelectorAll("li")].map((li) => li.textContent);
+  assert.deepEqual(rows, ["Union Station · trips: 1,200", "Eastern Market · trips: 40"], "only what the map draws");
+  await click(screen.button("Image"));
+  assert.ok(!shown(numbers), "put away with the map");
 });
 
 test("when the data does not load or holds nothing to draw, the picture stays and no switch shows", async () => {
