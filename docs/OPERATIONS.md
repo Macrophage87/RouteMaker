@@ -4298,7 +4298,7 @@ state boundaries (public domain), joined, 2 km buffer, cut to the boxes less the
 less Virginia's outline (the rectangle's box overlaps Virginia's; the clip's polygons must not).
 So the boxes' corners of Bedford and Cambria PA (Johnstown), Preston WV and Ohio bring no roads
 in. Virginia's outline reaches 2 km into West Virginia, so turn the two areas on together: with
-this one alone, that strip along the state line brings no roads in. Both outlines are drawn by one script kept in the project's files (`draw_outlines.py`, 2026-12-17). Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
+this one alone, that strip along the state line brings no roads in. Both outlines were drawn by a one-off script on 2026-12-17, not kept in the repo. Unlike Virginia it adds a download, Pennsylvania's Geofabrik extract; Pennsylvania's
 law is `routemaker.state_law` "PA" (35 mph in town, 25 on residential streets, 55 elsewhere;
 75 Pa.C.S. 3362), and its boundary is required in the build like every state of an area that is on
 (`pipeline.states.required_states`). Offline packs: Greater Pittsburgh, and Western Maryland as part of
