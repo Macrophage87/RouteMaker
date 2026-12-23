@@ -65,6 +65,33 @@ def test_a_stage_records_time_memory_steps_and_children(tmp_path):
     assert child["maxrss_bytes"] >= size > child["worker_rss_at_spawn_bytes"]
 
 
+def test_a_step_keeps_the_highest_memory_seen_while_it_ran(tmp_path):
+    """A short rise inside one step is that step's (and its outer step's) and no other's."""
+    root = _cgroup(tmp_path, anon=100)
+    recorder = stage_timing.Recorder(cgroup=root, interval=3600)
+
+    def hold(anon):
+        (root / "memory.stat").write_text(f"anon {anon}\nfile 1\n")
+        recorder._sampler._take()
+
+    with recorder.active(), recorder.stage("inject_tags"):
+        with recorder.step("outer"):
+            with recorder.step("spike"):
+                hold(900)
+                hold(200)
+            with recorder.step("quiet"):
+                hold(300)
+        with recorder.step("later"):
+            hold(150)
+    steps = recorder.run["stages"][0]["steps"]
+    assert {name: step["anon_max_bytes"] for name, step in steps.items()} == {
+        "outer > spike": 900,
+        "outer > quiet": 300,
+        "outer": 900,
+        "later": 150,
+    }
+
+
 def test_a_command_that_times_out_is_recorded_as_killed():
     recorder = stage_timing.Recorder(None)
     with recorder.active(), recorder.stage("build_tiles"):

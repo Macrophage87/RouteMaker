@@ -18,7 +18,8 @@ which a cloud run carries home in `reports.tar`. Memory is the container's cgrou
 counts the worker and every child it starts; without a cgroup v2 only `getrusage` is
 recorded. `memory.peak` and `ru_maxrss` only ever rise, so a stage's own high-water mark
 is the sampled `anon_max_bytes` / `current_max_bytes`, and the stage whose end value of
-`cgroup.peak` is the first to reach the run's peak is where the peak was.
+`cgroup.peak` is the first to reach the run's peak is where the peak was. A step has its
+own sampled `anon_max_bytes`, which names the step inside that stage.
 """
 
 from __future__ import annotations
@@ -115,6 +116,8 @@ class _Sampler:
         self.interval = interval
         self.anon_max: int | None = None
         self.current_max: int | None = None
+        # The highest `anon` while each open step ran, one single-item list per step.
+        self._steps: list[list[int]] = []
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -122,8 +125,20 @@ class _Sampler:
         now = _cgroup_memory(self.root)
         if "anon" in now:
             self.anon_max = max(self.anon_max or 0, now["anon"])
+            for highest in list(self._steps):
+                highest[0] = max(highest[0], now["anon"])
         if "current" in now:
             self.current_max = max(self.current_max or 0, now["current"])
+
+    @contextlib.contextmanager
+    def step(self) -> Iterator[list[int]]:
+        highest = [0]
+        self._steps.append(highest)
+        try:
+            yield highest
+        finally:
+            # By identity: two nested steps can hold equal numbers.
+            self._steps = [open_step for open_step in self._steps if open_step is not highest]
 
     def _loop(self) -> None:
         while not self._stop.wait(self.interval):
@@ -162,6 +177,7 @@ class Recorder:
             "stages": [],
         }
         self._current: dict[str, Any] | None = None
+        self._sampler: _Sampler | None = None
         self._steps: list[str] = []
         self._lock = threading.Lock()
 
@@ -183,7 +199,7 @@ class Recorder:
             self.run["stages"].append(entry)
         wall, (cpu, children) = time.monotonic(), _cpu()
         # Made before the `try`, so `finally` has it even when starting it fails.
-        sampler = _Sampler(self.cgroup, self.interval)
+        sampler = self._sampler = _Sampler(self.cgroup, self.interval)
         try:
             with sampler:
                 yield
@@ -203,6 +219,7 @@ class Recorder:
             )
             with self._lock:
                 self._current = None
+            self._sampler = None
             self._log(entry)
             for path, totals in entry["steps"].items():
                 if totals.get("quiet"):
@@ -243,19 +260,23 @@ class Recorder:
 
         The stack of open steps is this recorder's, shared by every thread: a step
         is for the rebuild's own thread, not for steps run concurrently in threads."""
-        if self._current is None:
+        sampler = self._sampler
+        if self._current is None or sampler is None:
             yield
             return
         self._steps.append(name)
         path = " > ".join(self._steps)
         wall, (cpu, children) = time.monotonic(), _cpu()
+        highest = [0]
         try:
-            yield
+            with sampler.step() as highest:
+                yield
         finally:
             self._steps.pop()
             cpu_end, children_end = _cpu()
             spent = time.monotonic() - wall
             memory = _cgroup_memory(self.cgroup)
+            anon_max = max(highest[0], memory["anon"]) if "anon" in memory else None
             with self._lock:
                 if self._current is not None:
                     totals = self._current["steps"].setdefault(
@@ -267,17 +288,20 @@ class Recorder:
                     totals["children_cpu_s"] = round(
                         totals["children_cpu_s"] + children_end - children, 3
                     )
+                    if anon_max is not None:
+                        totals["anon_max_bytes"] = max(totals.get("anon_max_bytes", 0), anon_max)
                     totals["anon_end_bytes"] = memory.get("anon")
                     totals["file_end_bytes"] = memory.get("file")
                     if quiet:
                         totals["quiet"] = True
             if not quiet:
                 logger.info(
-                    "step %s: %.1f s wall, %.1f s cpu; anon %s, file cache %s",
+                    "step %s: %.1f s wall, %.1f s cpu; anon %s, highest %s, file cache %s",
                     path,
                     spent,
                     cpu_end - cpu,
                     _gib(memory.get("anon")),
+                    _gib(anon_max),
                     _gib(memory.get("file")),
                 )
 

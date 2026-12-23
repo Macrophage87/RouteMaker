@@ -5,8 +5,26 @@ whole map in one process, then builds the eight Valhalla graphs from it. Prepara
 grows with the map. This plan prepares the map in pieces of similar size and joins them before
 one graph build, so routes cross every cut and riders never see one.
 
-**When:** after the West Virginia and Delmarva map (the owner, 2026-12-23: "We'll build this
-after the WV and delmarva map"). Only the groundwork at the end is built.
+**When:** decided near 15 million OSM ways; the next map has about 3.8 million. The owner picked
+"Slim first, decide later" on 2026-12-23, replacing "We'll build this after the WV and delmarva
+map" from that morning. Only the groundwork at the end is built.
+
+## First, a slimmer build
+
+A comparison of ten approaches on 2026-12-23 found that memory goes to how each way is stored. One
+whole-map rule, run on made-up ways, would need about 190 GB for the lower 48 as stored today and
+about 16 GB reading flat files, in the same Python. A Rust rewrite alone would save only 1.7
+times. With ways in flat files, one whole-map build might take about 27 hours for the lower 48,
+against about 24 in pieces, and needs no strip, no join and no proof that pieces match. All are
+estimates. In order:
+
+1. Record each step's highest memory, and cut the two rules that listed every node
+   (`divided.median_uturns`, `sidewalks.trail_crossings`). Done for v0.48.0.
+2. Read the numbers from the West Virginia and Delmarva build. If it fits, stop there for now.
+3. Build the eight graphs as separate spot jobs, from the finished extracts.
+4. Keep ways in flat files, and run rating and closures on several processors.
+5. Then decide on pieces. They win if rating and closures still take over six hours on eight
+   processors (our default).
 
 ## The pieces
 
@@ -55,7 +73,7 @@ rules run on small made-up inputs with a cut all gave a wrong answer. So the bui
    calm runs, bridges, bikeshare corridors and the bike network; floors, checks and reports; the
    eight graphs.
 
-**The strip:** 5 km around the piece's own ways, whole ways only, plus six connected sidewalks
+**The strip:** 5 km around the piece's own ways, whole ways only, plus 13 connected sidewalks
 and every way beside an agency line one of its own ways touches. The longest stack of
 distance-limited rules is about 2 km; 5 km is our default, unmeasured. Preparing one piece at
 5 km and at 10 km must agree.
@@ -88,12 +106,20 @@ Graphs built apart do not join where regions touch: a grid cut in two and tiled 
 matched the whole in 0 of 29 tiles. Two islands with no road between them did match.
 
 Splitting saves little time today: with the slow database steps fixed, perhaps half an hour.
-Its gain is memory, and only once the after phase holds compact records. The West Virginia and Delmarva build is counted at 3.8 million ways and should
-still fit one box.
+Its gain is memory, and only once the after phase holds compact records. The West Virginia and
+Delmarva build is counted at 3.8 million ways and should still fit one box.
 
-## Steps
+## Steps, if the pieces are built
 
-1. **Measure:** peak memory and time per stage on the West Virginia and Delmarva build.
+Four corrections from the same comparison:
+
+- Traffic estimates pool counted streets across states, and the federal count (HPMS) match is a
+  contest across tiles. Both run after the join.
+- "Six connected sidewalks" is too few: the rule can reach 13.
+- Every way needs exactly one answer per graph. A lost way would keep plain OSM tags, silently.
+- Pieces send a side path's level from before `rate_side_paths` steps it, or it is stepped twice.
+
+1. **Measure:** peak memory and time per step on the West Virginia and Delmarva build.
 2. **Steady order:** fix the results that depend on row ids, group numbers or an unbroken tie, in
    their own release, since fixing them may change the map once.
 3. **The three phases and their proof test,** on small made-up maps before any real one: the
