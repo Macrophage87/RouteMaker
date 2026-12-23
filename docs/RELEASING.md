@@ -19,9 +19,9 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    the branch lacks, merge main in. Open the release pull request into main as a draft now: CI
    runs on the release branch from here, and each push replaces the run still going. Post the go
    card.
-2. **Review, while CI runs.** Label the release pull request `in-review`: from here only fixes the
-   reviewers ask for go in, labelled `review-fix`; everything else targets the next release
-   branch. Reviewer agents, one per lens: correctness, ops, spec, scope,
+2. **Review, while CI runs.** Make the next release branch from this one, then label the release
+   pull request `in-review`: from here only the reviewers' fixes go in, labelled `review-fix`;
+   everything else targets the next branch. Reviewer agents, one per lens: correctness, ops, spec, scope,
    tests, a11y, simplicity (it flags wordy new text and proposes the shorter wording) and docs,
    patches included (the owner, 2026-11-28: "One reviewer per lens is better. The cost isn't
    huge"). The docs lens is several reviewers, the 13 help pages split among them, each saving a report
@@ -30,8 +30,8 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    changed. A fix is re-checked by the reviewer that asked for it, on the fix's diff only. Give
    the reviewers the known-deferred list so they don't report it again. The ops reviewer has any
    new or changed job, cache or data format run at the beta's memory and data size before the
-   merge, and reports the peak; "should be fine" is not a result.
-3. **Local checks before each push:** `ruff check src tests scripts mcp`, `ruff format --check src
+   merge, and reports the peak.
+3. **Local checks before each push** (for a pull request, `merge_pr.py` runs the quick ones): `ruff check src tests scripts mcp`, `ruff format --check src
    tests scripts mcp`, `npm test` and `npm run build` in `frontend/` if it changed, and pytest for
    the areas touched. The full suites, browser and a11y included, are CI's run on the release
    branch; don't repeat them locally.
@@ -60,34 +60,32 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    is deployed and the map is live on the beta, the agent publishes the map's data release on
    GitHub and posts the notes to the changelog, linked to each other (docs/BETA-RUNBOOK.md, "Map
    releases").
-8. **After.** Make the next release branch from main; open pull requests target it. Once a map
+8. **After.** Merge main into the next release branch. Once a map
    swap on the beta is confirmed, raise `MAP_RELEASE` in `docs/generator/common.py` (or set
    `DOCS_MAP_RELEASE`) to that map's release and rebuild the help pages, so "From the next map
    update" sentences it carries are said plainly.
 
 ## Merging a pull request into the release branch
 
-`python3 scripts/merge_pr.py NUMBER`, on a checkout of its branch, after its one review. It runs
-the quick checks CI would fail on and refuses a description that leaves a question of the template
-blank, a tagged release, or a frozen branch. The reviewer reads both answers: was the thing asked
-for tried, and is any other place that uses or states it missing?
+`python3 scripts/merge_pr.py NUMBER`, on a clean checkout of its branch, after its one review. The
+reviewer reads both answers in the description: was it tried, and is another place that uses or
+states it missing?
 
 ## A test that fails, then passes on a re-run
 
-Once: re-run it, and name the test in the release pull request. The second time, on any branch, it
-is a bug. Ask what a rider would see before asking what is wrong with the test, and fix one or the
-other; no more re-runs. "Not from this change" means it is already live.
+Re-run it once and name it in the release pull request. The second time, on any branch, it is a
+bug: ask what a rider would see, then fix the app or the test.
 
 ## The try-out, after each deploy
 
 One agent uses the beta at 390 px wide, as a rider would, and does the release's new features and
 these ten:
 
-1. Go: route to a grocery store, and start the ride.
+1. Go: route to a grocery store, and start the ride with a simulated location.
 2. Plan: a route with a stop and a via point; undo, then redo.
 3. Change ride type and two settings, copy the link, and open it in a fresh window: same route,
    same settings.
-4. Save that route, reload, open it, then archive it.
+4. Save that route, reload, open it, then archive it (signed in, if a test sign-in is there).
 5. Download the GPX and open it again.
 6. Bike and Metro, with a transfer.
 7. Routes in Virginia, Pittsburgh and, where it is served, Southwest Florida.
@@ -101,7 +99,7 @@ try. A rider-facing bug goes into the next release, or a patch if it is serious.
 
 ## Is it working?
 
-Each release adds a line to `/mnt/project-files/releases/scorecard.md`: did the first CI run pass,
+Each release adds a line to `/mnt/project-files/releases/release-log.md`: did the first CI run pass,
 and which bugs found after shipping came in with that release. Over v0.48.0 to v0.52.0 the goals
 are four first runs in five, and at most one such bug.
 

@@ -27,7 +27,7 @@
 ## Merging into a release branch
 
 - Merge a reviewed pull request with `python3 scripts/merge_pr.py NUMBER` (docs/RELEASING.md), not
-  the GitHub button or API. The owner, 2026-12-23, picked "Build all five".
+  the GitHub button or API.
 
 ## Front-end tests
 
