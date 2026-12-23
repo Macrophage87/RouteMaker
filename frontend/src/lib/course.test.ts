@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { haversineM, type LonLat } from "./geo.ts";
-import { parseGpx } from "./gpx.ts";
+import { parseGpx } from "./gpxParse.ts";
 import { DEFAULT_PROFILE, DEVICE_PROFILES, deviceProfile, type DeviceProfile } from "./deviceProfiles.ts";
 import {
   FIT_NAME_CREDIT,
