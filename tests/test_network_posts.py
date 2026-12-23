@@ -1038,3 +1038,147 @@ def test_the_admin_takes_chips_one_per_line_and_checks_them() -> None:
         instance=NetworkPostSection(post=post),
     )
     assert not long.is_valid() and "chips" in long.errors
+
+
+# ---- Figures drawn live from a data file (the owner, 2026-12-22: "Can these images be made
+# interactive as well, with the option to keep and see the static image?") ----
+
+AREAS = {
+    "kind": "areas",
+    "name": "ward",
+    "value": "stress",
+    "bins": [1, 2, 3],
+    "colors": ["#1A9850", "#fee08b", "#d73027"],
+    "labels": ["Calm", "Busy", "Very busy"],
+    "extra": ["trips"],
+}
+POINTS = {
+    "kind": "points",
+    "name": "crossing",
+    "value": "stress",
+    "size": "trips",
+    "bins": [1, 3],
+    "colors": ["#1a9850", "#d73027"],
+}
+TRIPS_CSV = b"place,before\nA,1\n"
+BARS = {
+    "kind": "bars",
+    "category": "place",
+    "series": [
+        {"key": "before", "label": "Before", "color": "#9ca3af"},
+        {"key": "after", "label": "After", "color": "#15803d"},
+    ],
+    "unit": "trips",
+}
+
+
+def test_a_view_is_checked_and_kept_to_what_draws_it() -> None:
+    clean = network_posts.clean_view
+    assert clean(None, "") == (None, None)
+    made, problem = clean({**AREAS, "note": "dropped"}, "wards.geojson")
+    assert problem is None and "note" not in made and made["colors"][0] == "#1a9850"
+    assert clean(POINTS, "crossings.json")[1] is None
+    assert clean(BARS, "trips.csv")[1] is None
+    for view, name, words in (
+        (AREAS, "", "come together"),
+        (None, "wards.geojson", "come together"),
+        (AREAS, "wards.exe", "data_file"),
+        ({**AREAS, "kind": "pie"}, "wards.geojson", "kind is areas, points or bars"),
+        (AREAS, "wards.csv", "areas reads a .geojson or .json file"),
+        (BARS, "trips.geojson", "bars reads a .csv or .json file"),
+        ({**AREAS, "value": 3}, "w.json", "value is a property's name"),
+        ({**AREAS, "name": ""}, "w.json", "name is a property's name"),
+        ({**AREAS, "bins": [3, 2, 1]}, "w.json", "bins, 1 to 8 numbers, ascending"),
+        ({**AREAS, "bins": [1, "2", 3]}, "w.json", "ascending"),
+        ({**AREAS, "bins": list(range(9)), "colors": ["#000000"] * 9}, "w.json", "bins"),
+        ({**AREAS, "colors": ["red", "#fee08b", "#d73027"]}, "w.json", "colors"),
+        ({**AREAS, "colors": ["#1a9850"]}, "w.json", 'one "#rrggbb" for each bin'),
+        ({**AREAS, "labels": ["Calm"]}, "w.json", "labels"),
+        ({**AREAS, "extra": ["a", "b", "c", "d", "e"]}, "w.json", "extra"),
+        ({**POINTS, "size": 4}, "w.json", "size"),
+        ({**BARS, "series": []}, "t.csv", "series, a list of 1 to 8"),
+        ({**BARS, "series": [{"key": "a", "color": "#fff"}]}, "t.csv", "color"),
+        ({**BARS, "category": None}, "t.csv", "category"),
+        ({**BARS, "unit": "x" * 17}, "t.csv", "unit"),
+    ):
+        made, problem = clean(view, name)
+        assert made is None and words in problem, (view, name, problem)
+
+
+@db
+def test_an_assistant_names_a_figure_s_data_file_and_view_and_bad_ones_are_refused() -> None:
+    _, token = admin_token()
+    sent = {
+        **POST,
+        "files": [{"name": "wards.geojson"}, {"name": "trips.csv"}],
+        "figures": [
+            {"alt_text": "Wards by stress", "data_file": "wards.geojson", "view": AREAS},
+            {"alt_text": "Trips", "place": 1, "data_file": "trips.csv", "view": BARS},
+            {"alt_text": "A picture only"},
+        ],
+    }
+    out = call(token, "draft_network_post", sent)
+    assert not out["isError"], out
+    wards, trips, plain = NetworkPost.objects.get().figures.order_by("position")
+    assert wards.data_file == "wards.geojson" and wards.view["kind"] == "areas"
+    assert trips.view == BARS and (plain.data_file, plain.view) == ("", None)
+    for figure, words in (
+        ({"alt_text": "x", "data_file": "other.geojson", "view": AREAS}, "not one of the files"),
+        ({"alt_text": "x", "data_file": "wards.geojson", "view": {**AREAS, "bins": [2, 1]}},
+         "figure 1, view: bins"),
+        ({"alt_text": "x", "view": AREAS}, "come together"),
+    ):  # fmt: skip
+        refused = call(token, "draft_network_post", {**sent, "replace": True, "figures": [figure]})
+        assert refused["isError"] and words in refused["content"][0]["text"], refused
+
+
+@db
+def test_a_live_figure_has_its_switch_its_picture_and_its_data_and_runs_the_script() -> None:
+    post = make_post()
+    NetworkPostSection.objects.create(post=post, position=1, heading="Trips")
+    NetworkPostFile.objects.create(post=post, name="trips.csv", data=TRIPS_CSV, size=17)
+    NetworkPostFile.objects.create(post=post, name="wards.geojson")  # its data not sent yet
+    live = with_figure(
+        post, alt_text="Trips before and after", place=1, data_file="trips.csv", view=BARS
+    )
+    waiting = with_figure(
+        post, alt_text="Wards", key="fedcba9876543210", data_file="wards.geojson", view=AREAS
+    )
+    html = Client().get("/network/dc-barriers").content.decode()
+    assert '<script type="module" src="/post.js"></script>' in html
+    assert f'<figure class="photo live" data-view="figure-data-{live.pk}">' in html
+    assert (
+        '<div class="view-switch" role="group" aria-label="Show the figure as" hidden>'
+        '<button type="button" aria-pressed="true">Interactive</button>'
+        '<button type="button" aria-pressed="false">Image</button></div>'
+    ) in html
+    # The picture stays, with its alt text, as the fallback and the Image choice.
+    assert 'alt="Trips before and after"' in html and 'alt="Wards"' in html
+    start = html.index(f'<script id="figure-data-{live.pk}" type="application/json">')
+    data = json.loads(html[html.index(">", start) + 1 : html.index("</script>", start)])
+    assert data == {"view": BARS, "data": "/network/dc-barriers/files/trips.csv"}
+    # A figure whose data file has not come yet is only its picture.
+    assert f'"figure-data-{waiting.pk}"' not in html
+    assert html.count('class="view-switch"') == 1
+
+
+@db
+def test_a_post_whose_figures_are_only_pictures_has_no_script() -> None:
+    post = make_post()
+    NetworkPostFile.objects.create(post=post, name="trips.csv", data=TRIPS_CSV, size=17)
+    with_figure(post, place=0)
+    html = Client().get("/network/dc-barriers").content.decode()
+    assert "<script" not in html and "photo live" not in html
+
+
+@db
+def test_the_admin_checks_a_figure_s_view() -> None:
+    from django.core.exceptions import ValidationError
+
+    post = make_post()
+    figure = NetworkPostFigure(post=post, alt_text="A", data_file="w.geojson", view={"kind": "pie"})
+    with pytest.raises(ValidationError):
+        figure.full_clean()
+    figure.view = AREAS
+    figure.full_clean()
+    assert figure.view["colors"][0] == "#1a9850"

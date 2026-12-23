@@ -1063,6 +1063,10 @@ services:
       # 0 reads the extract once per reader again, as up to v0.36
       # (docs/OPERATIONS.md, "The order of the stages"). Empty: on, the shared read.
       REBUILD_SHARED_READ: ${REBUILD_SHARED_READ:-}
+      # A folder of the build's states' Census files, inside this container: the rebuild
+      # counts its roads' Setting from them (pipeline.census_setting). box-rebuild.sh
+      # --census sets it in its compose.override.yaml. Empty: the installed setting.json.
+      REBUILD_CENSUS_DIR: ${REBUILD_CENSUS_DIR:-}
       # 0 turns the rebuild's checkpoints off (docs/OPERATIONS.md, "Rebuild
       # checkpoints"). Empty: on.
       REBUILD_CHECKPOINTS: ${REBUILD_CHECKPOINTS:-}

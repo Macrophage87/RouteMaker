@@ -24,13 +24,14 @@ ordinary case of each movement:
 - `left`: turning left off or onto the busiest road.
 - `along`: what the junction adds for a rider going straight through on the main road, or on a
   path beside it: 1 when it adds nothing, however stressful the road. A trail crossing a road is
-  `cross`. When two roads are alike, rate the harder and name it.
+  `cross`, plus `left` for riders joining or leaving the road there; a trail ending at a road (a
+  T) is `left` only. When two roads are alike, rate the harder and name it.
 
-Leave out a movement that cannot be made. Levels mean what they mean for roads (Furth): 1 a child
-can do it, 2 easy for most adults, 3 takes confidence, 4 hard even for confident riders, 4.5 very
-hard but sometimes the only way, 5 not a real option. The planner turns a level into a cost in
-quiet riding: about 100 ft for 1.5, 500 ft for 2, a third of a mile for 3, three quarters of a
-mile for 4, two miles for 5.
+Leave out a movement that cannot be made; leaving it out does not ban it. Levels mean what they
+mean for roads (Furth): 1 a child can do it, 2 easy for most adults, 3 takes confidence, 4 hard
+even for confident riders, 4.5 very hard but sometimes the only way, 5 not a real option. The
+planner turns a level into a cost in quiet riding: about 100 ft for 1.5, 500 ft for 2, a third of
+a mile for 3, three quarters of a mile for 4, two miles for 5.
 
 ## Lane counts
 
