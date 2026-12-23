@@ -15,18 +15,11 @@ type Place = { name: string; lon: number; lat: number; names: { city: string }; 
 type Trip = { from: Place; to: Place; sunset: string };
 const areas = (JSON.parse(readFileSync(new URL("../../../fixtures/test-places.json", import.meta.url), "utf8")) as { areas: Record<string, Trip> }).areas;
 
-const LINK = "a link opened before coverage loads loses its points";
 const CITY = "the search box says the map does not reach this city (due before the area is served)";
 /** What is wrong, by check and area: each must fail until it is fixed, and then its row goes. */
 const KNOWN: Record<string, string> = {
-  "link virginia": LINK,
-  "link western-md-pittsburgh": LINK,
-  "link virginia-rest": LINK,
-  "link west-virginia": LINK,
-  "link maryland-delaware": LINK,
   "city virginia-rest": CITY,
   "city maryland-delaware": CITY,
-  "311 maryland-delaware": "a report on a Delaware state road gives the road department as its place",
 };
 
 function check(name: string, area: string, run: () => void): void {
