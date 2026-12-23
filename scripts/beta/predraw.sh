@@ -2,7 +2,7 @@
 # The beta's stress-tile pre-draw (`manage.py predraw_stress_tiles`, exec'd in the worker), run
 # with the worker's memory cap raised for its length and put back after.
 #
-# Why: the pre-draw is a second Django process in the worker's cgroup (compose.beta.yaml, 512M,
+# Why: the pre-draw is a second Django process in the worker's cgroup (compose.beta.yaml, 768M,
 # no swap), beside the procrastinate worker and whatever periodic job runs meanwhile. The first
 # pre-draw after the four-area map (ship-held v0.44.0, 2026-12-19 20:10 UTC) was OOM-killed there
 # (exit 137); the owner's rerun at 768M peaked at 273 MiB, but drew only the tiles the first left

@@ -34,9 +34,10 @@ already exists (`/data` included: it holds other people's data).
 It does not touch the other sites, `nginx.conf`, the firewall, the system packages' configuration,
 or Docker's daemon settings. If a step seems to need any of those, **stop and ask the owner**.
 
-The memory budget is hard: every container has a cap (`compose.beta.yaml`, 10092 MiB = 9.86 GiB
-resident in all with the four trail routers and the 64M memcached, 10348 MiB = 10.11 GiB at the startup peak, against about 11.3 GiB available to this stack
-(measured 2026-11-14); the resident ceiling is 9.9 GiB, the owner's choice 2026-12-13 (card "Raise to 9.9 GiB", from 9.3 GiB), for the
+The memory budget is hard: every container has a cap (`compose.beta.yaml`, 10348 MiB = 10.11 GiB
+resident in all with the four trail routers, the 64M memcached and the 768M worker, 10604 MiB = 10.36 GiB at the startup peak, against about 11.3 GiB available to this stack
+(measured 2026-11-14); the resident ceiling is 10.15 GiB, the owner's choice 2026-12-23 (card "Raise ceiling to 10.15 GiB", from 9.9 GiB), for the
+worker at 768M after the nightly backup was OOM-killed at 512M; 9.9 GiB was the owner's choice 2026-12-13, for the
 smaller worker set: the standard router at 3 workers, 3 cpus and 1280M, Road Bike's router at 2 workers, 2 cpus and 600M, and memcached at
 `-m 48` in 64M (worker counts and caps our default, unmeasured); before that the owner, 2026-11-14, "Raise memory caps", after the standard router and the api were OOM-killed at 640M and 1450M), so a spike restarts a
 RouteMaker container rather than starving another site. Every RouteMaker container also has
@@ -353,7 +354,7 @@ from `.env` (the rendered config holds every secret), only the table and any pro
 prints a problem, stop and report it. It checks: no caddy or rebuild; a memory cap, CPU cap and
 `memswap_limit` on every container; `cpu_shares` below 1024 and `oom_score_adj` at least 500 on
 every container; only the api publishing a port and only on `127.0.0.1`; the resident total under
-9.9 GiB (the owner's choice 2026-12-13; the four trail routers always counted) and the startup peak (plus the largest one-shot) leaving 0.39 GiB of the 11.3 GiB available to this stack; at most
+10.15 GiB (the owner's choice 2026-12-23; the four trail routers always counted) and the startup peak (plus the largest one-shot) leaving 0.39 GiB of the 11.3 GiB available to this stack; at most
 six gunicorn workers with one left free beside the routing, geocoding and tile pools; Photon's heap
 plus capped direct buffers inside its cap; the weekly rebuild paused; every long-running service
 restarting `unless-stopped` and Django debug off; and in `.env`, no `COMPOSE_PROFILES` or

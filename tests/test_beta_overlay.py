@@ -112,7 +112,7 @@ def test_the_only_published_port_is_the_apis_on_loopback(rendered: dict) -> None
 
 
 @needs_docker
-def test_the_resident_total_is_about_9_86_gib_and_the_peak_counts_the_one_shot() -> None:
+def test_the_resident_total_is_about_10_11_gib_and_the_peak_counts_the_one_shot() -> None:
     # With the two trail routers (the owner, 2026-10-20: "Both, raise limit to 7.1 GB") and the
     # worker at 512M for the pre-draw (2026-10-25, ceiling 7.35 GiB), and the api workers'
     # shared answer cache at 24M (audit S14; the owner, 2026-10-27, "about 16 MB"), and the
@@ -121,13 +121,14 @@ def test_the_resident_total_is_about_9_86_gib_and_the_peak_counts_the_one_shot()
     # the standard and weekend routers at 1024M and the api at 2048M after the OOM kills of
     # 2026-11-14 (the owner, "Raise memory caps"; about 11.3 GiB measured available that day),
     # and the smaller worker set under a 9.9 GiB ceiling (the owner's choice 2026-12-13, "Raise
-    # to 9.9 GiB"): the standard router 1280M, Road Bike's 600M, memcached 64M.
+    # to 9.9 GiB"): the standard router 1280M, Road Bike's 600M, memcached 64M; and the worker
+    # at 768M under 10.15 GiB (the owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB").
     services = beta.render(offroad=True)["services"]
-    assert beta.resident_bytes(services) == 10092 * 1024**2  # compose.beta.yaml's header
+    assert beta.resident_bytes(services) == 10348 * 1024**2  # compose.beta.yaml's header
     assert (
-        beta.peak_bytes(services) == (10092 + 256) * 1024**2
+        beta.peak_bytes(services) == (10348 + 256) * 1024**2
     )  # plus migrate, the largest one-shot
-    assert round(10092 / 1024, 2) == 9.86 and round(11.3 - 10348 / 1024, 2) == 1.19
+    assert round(10348 / 1024, 2) == 10.11 and round(11.3 - 10604 / 1024, 2) == 0.94
     assert beta.resident_bytes(services) / 1024**3 <= beta.MAX_RESIDENT_GB
     assert not any(
         "resident total" in p or "startup peak" in p for p in beta.check({"services": services})
@@ -177,7 +178,7 @@ def test_the_smaller_worker_set_fits_the_per_worker_rule_and_the_9_9_gib_ceiling
     assert not beta.check_valhalla(
         {n: dict(s) for n, s in services.items() if n in ("valhalla-standard", "valhalla-paved")}
     )
-    assert beta.MAX_RESIDENT_GB == 9.9
+    assert beta.MAX_RESIDENT_GB == 10.15
 
 
 @needs_docker
@@ -488,9 +489,9 @@ def test_the_checker_refuses_renderer_and_bot() -> None:
 def test_the_memory_constants_are_the_reviewed_figures() -> None:
     # Measured 2026-11-14: 7133 MiB available plus the 4478 MiB the stack held.
     assert beta.HOST_AVAILABLE_GB == 11.3
-    # The owner's choice 2026-12-13, "Raise to 9.9 GiB" (9.3 GiB from 2026-11-14): 10092 MiB
-    # = 9.86 GiB resident.
-    assert beta.MAX_RESIDENT_GB == 9.9
+    # The owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB" (9.9 GiB from 2026-12-13), for
+    # the worker at 768M: 10348 MiB = 10.105 GiB resident.
+    assert beta.MAX_RESIDENT_GB == 10.15
     assert beta.PEAK_MARGIN_GB == 0.39
     assert beta.PHOTON_OTHER_NATIVE_MB == 192
     assert beta.POSTGRES_MAX_SHARED_BUFFERS_FRACTION == 0.30
@@ -503,9 +504,9 @@ def _cap(service: dict, mb: int) -> None:
     service["memswap_limit"] = f"{mb}M"
 
 
-@pytest.mark.parametrize(("api_mb", "ok"), [(4461, True), (4462, False)])
-def test_the_resident_ceiling_is_exactly_nine_point_nine_gib(api_mb: int, ok: bool) -> None:
-    # good() is 7126 MiB resident with a 1450M api; 10137.6 MiB is 9.9 GiB exactly
+@pytest.mark.parametrize(("api_mb", "ok"), [(4717, True), (4718, False)])
+def test_the_resident_ceiling_is_exactly_10_15_gib(api_mb: int, ok: bool) -> None:
+    # good() is 7126 MiB resident with a 1450M api; 10393.6 MiB is 10.15 GiB exactly
     found = problems_for(lambda s: _cap(s["api"], api_mb))
     assert (not any("resident total" in p for p in found)) is ok, found
 
