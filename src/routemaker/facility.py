@@ -166,9 +166,6 @@ VEHICLE_GRANTS = frozenset(
     }
 )  # fmt: skip
 ACCESS_CLOSES = frozenset({"no", "agricultural", "forestry", "discouraged", "emergency", "psv"})
-# The `access` / `vehicle` values the remap closes itself, since upstream does not (its
-# `CLOSED_TO_THE_PUBLIC`; held equal by tests/test_lua_remap.py).
-CLOSED_BY_REMAP = frozenset({"military", "restricted"})
 
 
 def _restricted_vehicle_grant_on_open_class(tags: dict[str, str]) -> bool:
@@ -179,8 +176,7 @@ def _restricted_vehicle_grant_on_open_class(tags: dict[str, str]) -> bool:
     return (
         vehicle is not None
         and tags.get("highway") in TRAIL_OPEN_BY_DEFAULT
-        and tags.get("access") not in ACCESS_CLOSES | CLOSED_BY_REMAP
-        and vehicle not in CLOSED_BY_REMAP
+        and tags.get("access") not in ACCESS_CLOSES
         and any(part.strip() in VEHICLE_GRANTS for part in vehicle.split(";"))
     )
 

@@ -16,6 +16,7 @@ def v(tags, routes=ta.NO_ROUTES, in_park=False):
     "tags, reason",
     [
         ({"access": "private"}, "private"),
+        ({"access": "military"}, "private"),
         ({"access": "permit"}, "private"),
         ({"access": "customers", "surface": "asphalt"}, "private"),
         ({"bicycle": "permit"}, "private"),

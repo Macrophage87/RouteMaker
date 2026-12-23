@@ -1165,17 +1165,6 @@ def test_the_vehicle_tables_are_upstreams() -> None:
     assert set(upstream) == VEHICLE_VALUES
 
 
-def test_the_access_the_remap_closes_itself_is_the_map_s() -> None:
-    from routemaker import facility
-
-    result = _lua_driver(
-        'package.path = "lua/?.lua;" .. package.path\n'
-        'for k in pairs(require("routemaker_remap").CLOSED_TO_THE_PUBLIC) do io.write(k, "\\n") end'
-    )
-    assert result.returncode == 0, result.stderr
-    assert set(result.stdout.split()) == facility.CLOSED_BY_REMAP
-
-
 def test_the_cycleway_values_that_open_a_footway_are_upstreams() -> None:
     from pipeline.offline_network import CYCLEWAY_OPENS
 

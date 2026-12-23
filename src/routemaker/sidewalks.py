@@ -195,9 +195,7 @@ STREET_HIGHWAY = frozenset(
     {"residential", "unclassified", "living_street", "tertiary", "tertiary_link", "road"}
 )
 GRANTING_BICYCLE = trailaccess.UPSTREAM_BICYCLE_OPEN - trailaccess.PRIVATE_BICYCLE
-CLOSING_ACCESS = (
-    trailaccess.UPSTREAM_ACCESS_CLOSED | trailaccess.PRIVATE_ACCESS | facility.CLOSED_BY_REMAP
-)
+CLOSING_ACCESS = trailaccess.UPSTREAM_ACCESS_CLOSED | trailaccess.PRIVATE_ACCESS
 CLOSING_FOOT = frozenset({"no", "private", "use_sidepath"})
 
 _EARTH_M = 6_371_008.8

@@ -76,7 +76,7 @@ TAG_REASONS = (
 )
 
 CANDIDATE_HIGHWAY = frozenset({"path", "footway", "pedestrian", "bridleway"})
-PRIVATE_ACCESS = frozenset({"private", "permit", "customers", "restricted"})
+PRIVATE_ACCESS = frozenset({"private", "permit", "customers", "restricted", "military"})
 PRIVATE_BICYCLE = frozenset({"private", "permit", "residents"})
 
 NATURAL_SURFACES = frozenset(
@@ -243,20 +243,16 @@ def upstream_open(tags: dict[str, str]) -> bool:
         # A list still standing after the narrowing is grants alone, which
         # upstream reads part by part (valhalla/valhalla#5560).
         return any(part.strip() in UPSTREAM_BICYCLE_OPEN for part in bicycle.split(";"))
-    # What upstream closes, and what the remap closes for it (`closed_without_bicycle_tag`).
-    closing_access = UPSTREAM_ACCESS_CLOSED | facility.CLOSED_BY_REMAP
     vehicle = tags.get("vehicle")
-    if vehicle in facility.CLOSED_BY_REMAP:
-        return False
     if vehicle is not None:
         parts = [part.strip() for part in vehicle.split(";")]
         if any(UPSTREAM_VEHICLE_ACCESS.get(part) for part in parts):
             if all(part in osm_tags.PERMISSIVE_ACCESS for part in parts):
                 return True
-            return highway == "path" and tags.get("access") not in closing_access
+            return highway == "path" and tags.get("access") not in UPSTREAM_ACCESS_CLOSED
         if UPSTREAM_VEHICLE_ACCESS.get(vehicle) is False:
             return False
-    if tags.get("access") in closing_access:
+    if tags.get("access") in UPSTREAM_ACCESS_CLOSED:
         return False
     if tags.get("impassable") == "yes" or tags.get("smoothness") == "impassable":
         return False
