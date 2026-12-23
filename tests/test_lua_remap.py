@@ -1176,6 +1176,18 @@ def test_the_access_the_remap_closes_itself_is_the_map_s() -> None:
     assert set(result.stdout.split()) == facility.CLOSED_BY_REMAP
 
 
+def test_the_cycleway_values_that_open_a_footway_are_upstreams() -> None:
+    from pipeline.offline_network import CYCLEWAY_OPENS
+
+    result = _lua_driver(
+        'package.path = "lua/?.lua;lua/vendor/?.lua;" .. package.path\n'
+        'require("graph_upstream")\n'
+        'for k, v in pairs(cycleway) do if v == "true" then io.write(k, "\\n") end end'
+    )
+    assert result.returncode == 0, result.stderr
+    assert set(result.stdout.split()) == CYCLEWAY_OPENS
+
+
 UPSTREAM_OPEN_CASES = [
     {"bicycle": "no;yes"},
     {"bicycle": "yes;designated"},
