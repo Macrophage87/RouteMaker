@@ -80,8 +80,8 @@ BOX_MARGIN_DEG = 0.02
 _GRID = 10_000_000
 
 # Each point carries its row's tier and path, rather than joining `cand` again at the end:
-# PostgreSQL plans a cursor for its first rows, so it ran that join as a nested loop that
-# read every row of the box for every vertex (over an hour on the metro map).
+# PostgreSQL plans a cursor for its first rows, so it can run that join as a nested loop that
+# reads every row of the box for every vertex: probably why the step took over an hour.
 _PIECES = """
 WITH cand AS (
     SELECT id, geometry,

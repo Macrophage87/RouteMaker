@@ -1224,12 +1224,12 @@ class TestRoadside:
         assert (got[3], got[4]) == (False, False)
 
     def test_three_fifths_of_the_places_along_it_decide(self, segment_schemas) -> None:
-        """Places 20 m apart, both ends counted: 80 m of trail is five places."""
+        """Places up to 20 m apart, both ends counted: just under 80 m of trail is five places."""
         _live, staging = segment_schemas
         road(staging, 1, None, (0, 0), (100, 0), tier=2, calm=None)
-        # Up the road's side, then square away from it: 40 m along is three places of five.
-        trail(staging, 2, (0, 10), (40, 10), (40, 50))
-        trail(staging, 3, (0, 10), (10, 10), (10, 80))  # two of five
+        # Along the road's side, then square away from it: just under 80 m, so five places.
+        trail(staging, 2, (0, 10), (38, 10), (38, 48))  # three of five, exactly the fraction
+        trail(staging, 3, (0, 10), (10, 10), (10, 76))  # two of five
         trail_routes.derive_roadside(staging)
         got = roadsides(staging)
         assert (got[2], got[3]) == (True, False)

@@ -482,7 +482,7 @@ WHERE s.id = runs.id
 # 43 m of longitude and 56 m of latitude at 39 N, more than ROADSIDE_M).
 _ROADSIDE_SEARCH_DEG = 0.0005
 # Each trail asks for itself, in a subquery rather than a join to the table: the planner
-# guesses far too few open trails, and compared every row of the map with every one of them.
+# guessed far too few open trails, so PostgreSQL compared every row of the map with each one.
 # OFFSET 0 keeps the count and each point worked out once, not again in every comparison.
 _DERIVE_ROADSIDE = """
 UPDATE {schema}.segment AS t
