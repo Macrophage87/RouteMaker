@@ -719,6 +719,13 @@ case "$*" in
     echo "old-$r" ;;
   # STUB_LIVE_OLD=1: the last map update left live_old
   *"from pg_namespace where nspname = 'live_old'"*) echo "${STUB_LIVE_OLD:-0}" ;;
+  # STUB_JUNCTION_OLD: the mark on the rated junctions the last switch set aside
+  *"select obj_description(to_regnamespace('junction_old')"*) echo "${STUB_JUNCTION_OLD:-}" ;;
+  # STUB_MISFIT: the rated table a release changed since; STUB_LIVE_OID: the served map's id
+  *"select junction_old.misfit()"*) echo "${STUB_MISFIT:-}" ;;
+  *"select to_regclass('live.segment')::oid"*) echo "${STUB_LIVE_OID:-}" ;;
+  # STUB_TRADE_RC: the map tables' transaction fails
+  *"ALTER SCHEMA live RENAME TO live_swap"*) exit "${STUB_TRADE_RC:-0}" ;;
   "ps -q") [ -n "${STUB_IDS:-}" ] && printf '%s\\n' $STUB_IDS ;;
   *"--format {{.Health}}"*) echo healthy ;;
   # STUB_DBS: the database names postgis lists
@@ -3213,6 +3220,49 @@ def test_rollback_map_trades_the_graphs_and_tables_and_a_second_run_undoes_it(be
     assert (std / "current").readlink() == Path("b2")
 
 
+def test_rollback_map_says_when_the_rated_junctions_go_back_too(beta: Beta) -> None:
+    _two_builds(beta)
+    env = {**UP, "STUB_LIVE_OLD": "1"}
+    said = "rated junctions: they came with this map"
+    assert said not in beta.agent("rollback-map", "--dry-run", **env).stdout
+    done = beta.agent("rollback-map", "--dry-run", **env, STUB_JUNCTION_OLD="with the map")
+    assert done.returncode == 0 and said in done.stdout
+    done = beta.agent("rollback-map", "--dry-run", **env, STUB_JUNCTION_OLD="alone")
+    assert done.returncode == 0 and said not in done.stdout
+
+
+def test_rollback_map_moves_nothing_when_the_ratings_cannot_go_back(beta: Beta) -> None:
+    std = _two_builds(beta)
+    env = {**UP, "STUB_LIVE_OLD": "1", "STUB_JUNCTION_OLD": "with the map"}
+    for args in (("--dry-run",), ()):
+        done = beta.agent("rollback-map", *args, **env, STUB_MISFIT="core_junctionrater")
+        assert done.returncode == 1
+        assert "Nothing has moved" in done.stdout and "--keep-ratings" in done.stdout
+        assert (std / "current").readlink() == Path("b2") and "RENAME" not in beta.calls()
+        assert not (beta.cd / "BROKEN").exists()
+    done = beta.agent("rollback-map", "--keep-ratings", **env, STUB_MISFIT="core_junctionrater")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (std / "current").readlink() == Path("b1")
+    assert "junction_old.trade()" not in beta.calls() and "RENAME TO live_swap" in beta.calls()
+    both = beta.agent("rollback-map", "--keep-ratings", "--graphs-only", **env)
+    assert both.returncode == 2 and "not both" in both.stderr
+
+
+def test_rollback_map_whose_tables_fail_puts_the_graphs_back(beta: Beta) -> None:
+    builds = [_two_builds(beta, v) for v in ("paved", "paved-weekend", "standard")]
+    env = {**UP, "STUB_LIVE_OLD": "1", "STUB_TRADE_RC": "3"}
+    done = beta.agent("rollback-map", **env, STUB_LIVE_OID="4711")
+    assert done.returncode == 1 and "nothing has changed" in beta.status()
+    for d in builds:
+        assert (d / "current").readlink() == Path("b2")
+        assert (d / "previous").readlink() == Path("b1")
+    assert not (beta.cd / "BROKEN").exists() and "restart valhalla" not in beta.calls()
+    # where the database cannot say it kept the old tables, nothing is guessed
+    done = beta.agent("rollback-map", **env)
+    assert done.returncode == 1 and (beta.cd / "BROKEN").exists()
+    assert "moved: paved-weekend paved standard" in beta.status()
+
+
 def test_rollback_map_without_live_old_or_with_graphs_only_leaves_the_tables(beta: Beta) -> None:
     std = _two_builds(beta)
     done = beta.agent("rollback-map", **UP)
@@ -3467,7 +3517,8 @@ def test_the_release_workflow_runs_on_the_merge_and_tags_only_after_its_checks()
 STUB_IMPORT = """#!/bin/sh
 echo "import $*" >> "$STUB_LOG"
 case "$*" in *--check-go*) exit "${STUB_GO_RC:-0}" ;; esac
-case "$*" in *--swap*) exit "${STUB_SWAP_RC:-0}" ;; esac
+# STUB_SWAP_SAYS: what receive-data.sh printed on the way
+case "$*" in *--swap*) printf '%b' "${STUB_SWAP_SAYS:-}" >&2; exit "${STUB_SWAP_RC:-0}" ;; esac
 exit "${STUB_IMPORT_RC:-0}"
 """
 RUN = "s3://bucket/rebuild-checkpoints/transfer/cloud-20261112a"
@@ -3547,11 +3598,42 @@ def test_ship_held_keeps_a_pause_it_did_not_make(beta: Beta) -> None:
 
 def test_a_failed_map_swap_leaves_the_code_live_and_the_agent_paused(beta: Beta) -> None:
     _map_release(beta)
-    done = beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_SWAP_RC="1")
+    said = "receive-data: the swap is committed: the beta now serves the new live\\n"
+    done = beta.agent(
+        "ship-held", "v0.2.0", "--map", RUN, **UP, STUB_SWAP_RC="1", STUB_SWAP_SAYS=said
+    )
     assert done.returncode == 1
-    assert "the map swap failed" in beta.status() and "rollback-map" in beta.status()
+    assert "the map swap failed" in beta.status()
+    assert "way back to the old map: auto-release.sh rollback-map" in beta.status()
     assert (beta.cd / "deployed-tag").read_text() == "v0.2.0\n"
     assert (beta.cd / "PAUSED").exists()
+
+
+@pytest.mark.parametrize(
+    ("said", "expected"),
+    [
+        ("receive-data: not enough room\\nimport-result: staging failed\\n", "Nothing was swapped"),
+        # its own advice quotes the words: only receive-data.sh's line counts
+        ('import-result: If it said \\"the swap is committed\\" above\\n', "Nothing was swapped"),
+        ("receive-data: tiles: standard current -> b3\\n", "The new graphs are installed"),
+    ],
+)
+def test_a_swap_that_was_never_committed_is_not_answered_with_rollback_map(
+    beta: Beta, said: str, expected: str
+) -> None:
+    _map_release(beta)
+    beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_SWAP_RC="2", STUB_SWAP_SAYS=said)
+    assert expected in beta.status() and "Do NOT run rollback-map" in beta.status()
+    assert "The way back to the old map: auto-release.sh rollback-map" not in beta.status()
+
+
+def test_ship_held_reinstalls_the_agent_before_the_map(beta: Beta) -> None:
+    newer = (BETA / "receive-data.sh").read_text() + "\n# a newer agent\n"
+    sha = _map_release(beta, {"scripts/beta/receive-data.sh": newer})
+    beta.agent("ship-held", "v0.2.0", "--map", RUN, **UP, STUB_SWAP_RC="1")
+    # though the map failed: the way back from here is the new agent's
+    assert (beta.cd / "bin" / "receive-data.sh").read_text() == newer
+    assert (beta.cd / "bin" / "FROM").read_text().strip() == sha
 
 
 def test_a_trail_router_left_unstarted_is_not_called_a_failed_swap(beta: Beta) -> None:
@@ -4004,3 +4086,16 @@ def test_the_first_pass_records_older_maps_and_posts_a_live_one_with_notes(beta:
     _map_live(beta, "20261130T173941Z")
     beta.agent("run", **env)
     assert len(_map_posts(beta)) == 1 and not any("map-notes" in a for a in _alerts(beta))
+
+
+def test_ship_held_switches_the_junction_ratings_only_when_asked(beta: Beta) -> None:
+    _map_release(beta)
+    alone = beta.agent("ship-held", "v0.2.0", "--no-map", "--junction-ratings", **UP)
+    assert alone.returncode != 0 and "--junction-ratings goes with --map" in alone.stderr
+    args = ("ship-held", "v0.2.0", "--map", RUN, "--junction-ratings")
+    dry = beta.agent(*args, "--dry-run", **UP)
+    assert dry.returncode == 0 and "with its junction ratings" in dry.stdout
+    done = beta.agent(*args, **UP)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"--junction-ratings --swap {RUN}" in beta.calls()
+    assert "and its junction ratings" in beta.status()
