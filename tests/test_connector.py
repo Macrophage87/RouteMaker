@@ -549,6 +549,18 @@ class TestConnector:
         older = store.get(draft_id)
         assert older.trim_spurs is True and older.intervals is None
 
+    def test_a_draft_keeps_its_stops_details(self) -> None:
+        # save_route, revise_route and the draft's link all read them back, by point index.
+        user = make_user()
+        store = connector.DatabaseDrafts(user, a_grant(user))
+        module = connector.mcp_module()
+        points = [(-77.03, 38.9), (-77.025, 38.905), (-77.02, 38.91)]
+        details = {1: "Milk\nEggs"}
+        plan = module.Plan(points, [], "default", {}, None, {}, details=details)
+        kept = store.get(store.put(module.Draft(plan, {"stop_details": details}, None, "x")))
+        assert kept.plan.details == details and kept.options["stop_details"] == details
+        assert "sd=1%3AMilk%0AEggs" in kept.fragment({"stress": 70, "hills": 0})
+
     def test_a_ride_draft_keeps_its_ride_key(self) -> None:
         # revise_route reads it back, so a revised ride link is the same ride.
         user = make_user()
