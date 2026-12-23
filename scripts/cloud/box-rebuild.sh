@@ -812,7 +812,7 @@ early_paths=$(early_prune_paths)
 freed=0
 if [ -n "$early_paths" ]; then
 	mapfile -t early_list <<<"$early_paths"
-	freed=$($SUDO du -scb -- "${early_list[@]}" 2>/dev/null | tail -n1 | cut -f1)
+	freed=$($SUDO du -scb -- "${early_list[@]}" 2>/dev/null | tail -n1 | cut -f1) || true
 	[[ "$freed" =~ ^[0-9]+$ ]] || freed=0
 fi
 # What step prune-early frees counts: it runs before the fetch.
