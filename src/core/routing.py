@@ -2942,6 +2942,15 @@ def _twin_timed_out(variant: str) -> bool:
 
 
 def _mark_twin(variant: str, ok: bool) -> None:
+def _twin_unanswered(variant: str, error: RouterUnavailable) -> None:
+    """Remember that twin `variant`'s router did not answer: down at once where it could not be
+    reached, and where it was only slow at the second timeout in a row (`_twin_timed_out`)."""
+    if not isinstance(error, RouterTimedOut):
+        _mark_twin(variant, False)
+    elif not _twin_timed_out(variant):
+        logger.warning("the %s router timed out; this request alone falls back", variant)
+
+
     global _offroad_failed_at, _mtb_failed_at, _paved_failed_at, _paved_weekend_failed_at
     if ok:
         _twin_timeouts.pop(variant, None)
@@ -11040,10 +11049,7 @@ def _plan(
                 # failure is remembered for WEEKEND_FAILURE_TTL_S.
                 if variant not in TWIN_VARIANTS:
                     raise
-                if not isinstance(error, RouterTimedOut):
-                    _mark_twin(variant, False)
-                elif not _twin_timed_out(variant):
-                    logger.warning("the %s router timed out; this plan alone falls back", variant)
+                _twin_unanswered(variant, error)
                 if weekend_beside:
                     raise
                 fallback = twin_fallback(variant)
