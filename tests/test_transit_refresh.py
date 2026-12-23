@@ -6,7 +6,9 @@ own processes; only the download is stood in for, by `Agencies`."""
 
 from __future__ import annotations
 
+import base64
 import csv
+import gzip
 import importlib.util
 import io
 import json
@@ -425,6 +427,16 @@ def stored_body() -> bytes:
     return transit_refresh.stored()[1]
 
 
+def store(body: bytes, monkeypatch) -> None:
+    """`body` in the stored row, and nothing known of the one before it."""
+    BikeshareFeedCache.objects.filter(key=transit_refresh.SCHEDULE_KEY).update(
+        payload={"gzip": base64.b64encode(gzip.compress(body)).decode()}, fetched_at=timezone.now()
+    )
+    monkeypatch.setattr(transit, "_stored_seen", None)
+    monkeypatch.setattr(transit, "_loaded", None)
+    monkeypatch.setattr(transit, "_broken", {})
+
+
 @db
 def test_the_build_and_the_merge_write_stops_then_patterns_last(both) -> None:
     """The api reads the schedule in that order (core.transit._one_at_a_time): a key between them
@@ -445,6 +457,77 @@ def test_a_schedule_is_read_the_same_a_row_at_a_time_as_whole(both) -> None:
         json.dumps(doc, indent=1),
     ):
         assert transit.parse_json(written.encode()) == transit.parse(doc)
+
+
+@db
+def test_the_alert_reads_only_the_stored_schedules_dates(both, monkeypatch) -> None:
+    store(stored_body(), monkeypatch)
+    monkeypatch.setattr(transit, "Pattern", None)
+    monkeypatch.setattr(transit, "Stop", None)
+    assert transit.schedule_alert(both, TODAY) is None
+    assert "MCAT" in transit.schedule_alert(both, date(2027, 5, 30))
+    assert transit._loaded is None
+
+
+@db
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("schema", 1), ("bands", []), ("systems", None), ("start", "soon"), ("days", 3)],
+)
+def test_the_alert_says_when_the_stored_schedule_is_not_this_codes(
+    both, monkeypatch, name, value
+) -> None:
+    store(json.dumps({**json.loads(stored_body()), name: value}).encode(), monkeypatch)
+    assert "could not be read" in transit.schedule_alert(both, TODAY)
+    # The file, where there is one, is what is read then: its own dates are the ones told.
+    install(both, {"mcat": GOOD}, TODAY)
+    assert transit.schedule_alert(both, TODAY) is None
+    assert "runs out on" in transit.schedule_alert(both, TODAY + timedelta(days=40))
+
+
+def damaged(body: bytes) -> bytes:
+    """A schedule whose dates are fine and whose first pattern's run times are not."""
+    doc = json.loads(body)
+    doc["patterns"][0]["runs"] = [[0]] * len(transit.BANDS)
+    return json.dumps(doc).encode()
+
+
+@db
+def test_an_installed_file_with_damaged_patterns_is_still_alerted(
+    monkeypatch, settings, agencies
+) -> None:
+    path = settings.TRANSIT_SCHEDULE_PATH
+    install(path, {"mcat": GOOD}, TODAY)
+    monkeypatch.setattr(transit, "_stored_seen", None)
+    assert transit.schedule_alert(path, TODAY) is None
+    path.write_bytes(damaged(path.read_bytes()))
+    assert "run times do not match" in transit.schedule_alert(path, TODAY)
+
+
+@db
+def test_a_schedule_the_api_could_not_read_is_never_stored(both, monkeypatch, tmp_path) -> None:
+    kept = stored_body()
+    joined = merge.joined
+
+    def bad(*args):
+        return json.loads(damaged(json.dumps(joined(*args)).encode()))
+
+    (tmp_path / "mcat.json").write_bytes(kept)
+    args = [str(tmp_path), "--date", TODAY.isoformat()]
+    monkeypatch.setattr(merge, "joined", bad)
+    with pytest.raises(transit.Unavailable):
+        merge.main(args)
+    assert not (tmp_path / "schedule.json.gz").exists()
+    monkeypatch.setattr(merge, "joined", joined)
+    assert merge.main(args) == 0
+
+
+@db
+def test_a_damaged_held_schedule_is_replaced_by_the_next_refresh(both, monkeypatch) -> None:
+    store(damaged(stored_body()), monkeypatch)
+    transit_refresh.refresh()
+    monkeypatch.setattr(transit, "_stored_seen", None)
+    assert route_read(both) == "stored"
 
 
 # --- a timetable posted before it starts -----------------------------------------------------

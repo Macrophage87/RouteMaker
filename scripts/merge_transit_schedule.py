@@ -17,7 +17,12 @@ or has ended, its held timetable is carried over (`choose`), and what is carried
 known days end (`rewindowed`): past that it is "not covered", never "no service". A timetable
 posted before it starts goes in beside the one held, a second row of its system.
 
-A run of its own, so its memory goes back when it ends. Standard library only.
+The new schedule is read whole, as the api reads it (core.transit), before it is written: one the
+api could not read is never stored, and the run fails. The alert (`core.transit.schedule_alert`)
+reads only its dates. A held schedule is read so too, and left out where it cannot be.
+
+A run of its own, so its memory goes back when it ends. Standard library only, and so is
+core.transit.
 """
 
 from __future__ import annotations
@@ -30,7 +35,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from statistics import median
 
-from build_transit_schedule import BANDS, DAYS, SCHEMA, load_systems
+from build_transit_schedule import BANDS, DAYS, REPO, SCHEMA, load_systems
 
 # A fetched feed that ends sooner than this, and sooner than what is held, is an old copy.
 ENDS_SOON_DAYS = 14
@@ -227,8 +232,10 @@ def merge(folder: Path, start: date, built: datetime) -> tuple[dict, dict]:
     held: dict[str, list[dict]] = {}
     for name in ("held-older.json", "held.json"):
         try:
+            if (folder / name).exists():
+                read_by_the_api((folder / name).read_bytes())
             held.update(read(folder / name, start))
-        except (ValueError, KeyError, TypeError, IndexError) as error:
+        except Exception as error:  # noqa: BLE001 - whatever is wrong with it, it is not used
             print(f"{name} could not be read: {error}", file=sys.stderr)
     pieces, outcome = [], {}
     for config in load_systems():
@@ -253,6 +260,14 @@ def merge(folder: Path, start: date, built: datetime) -> tuple[dict, dict]:
     return joined(pieces, start, built), outcome
 
 
+def read_by_the_api(body: bytes) -> None:
+    """Raises where the api could not read this schedule."""
+    sys.path.insert(0, str(REPO / "src"))
+    from core import transit
+
+    transit.parse_json(body)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path)
@@ -266,9 +281,12 @@ def main(argv: list[str] | None = None) -> int:
     if not doc["patterns"]:
         print("no agency has a timetable: nothing written", file=sys.stderr)
         return 2
+    built = doc["built"]
     body = json.dumps(doc, separators=(",", ":")).encode()
+    del doc
+    read_by_the_api(body)
     (args.folder / "schedule.json.gz").write_bytes(gzip.compress(body, 6))
-    (args.folder / "outcome.json").write_text(json.dumps({"built": doc["built"], "feeds": outcome}))
+    (args.folder / "outcome.json").write_text(json.dumps({"built": built, "feeds": outcome}))
     return 0
 
 

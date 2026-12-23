@@ -1036,14 +1036,21 @@ def _one_at_a_time(text: str) -> dict:
     return doc
 
 
-def parse_json(body: bytes) -> Schedule:
-    """`parse` of a schedule's JSON."""
-    return parse(_one_at_a_time(body.decode()))
+def parse_json(body: bytes, dates_only: bool = False) -> Schedule:
+    """`parse` of a schedule's JSON; with `dates_only`, without its stops and patterns, which are
+    then neither decoded nor checked."""
+    doc = _one_at_a_time(body.decode())
+    return parse({**doc, "stops": (), "patterns": ()} if dates_only else doc)
 
 
-def _read(path: Path) -> Schedule:
+def _read(path: Path, dates_only: bool = False) -> Schedule:
     """The latest built copy of the schedule that can be read (with typical Metro where it has no
-    WMATA rail GTFS), kept until there is a later one; `Unavailable` when none can be."""
+    WMATA rail GTFS), kept until there is a later one; `Unavailable` when none can be.
+
+    `dates_only` is `schedule_alert`'s: a stored copy not already held is read for its systems and
+    dates alone, and not kept. Its stops and patterns were read whole before it was stored
+    (scripts/merge_transit_schedule.py). An installed file, which nothing has checked, is still read
+    whole."""
     global _loaded
     why = "none is installed"
     for key in _copies(path):
@@ -1054,6 +1061,8 @@ def _read(path: Path) -> Schedule:
             continue
         try:
             key, body = _body(path, key)
+            if dates_only and key[0] == "stored":
+                return parse_json(body, dates_only=True)
             schedule = with_typical_metro(parse_json(body))
         except OSError as error:  # not read this time; the next request tries again
             why = str(error)
@@ -1282,7 +1291,7 @@ def schedule_alert(path: Path, today: date | None = None) -> str | None:
     if not _copies(path):
         return None
     try:
-        schedule = _read(path)
+        schedule = _read(path, dates_only=True)
     except Unavailable as error:
         return f"transit: {error} ({path})"
     today = today or datetime.now(ZONE).date()

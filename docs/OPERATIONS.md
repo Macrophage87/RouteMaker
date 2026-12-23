@@ -2651,7 +2651,9 @@ only through the published GTFS.
 **Alerts.** `manage.py check_operations` (exit 1) and the admin operations page name each agency whose
 timetable is about to run out, the day it ends and why no newer one is in: three weeks ahead where its
 feed cannot be fetched, one week where it can (agencies mostly post the next timetable near the end),
-and for two weeks after. On the beta they go to the alerts channel once a week, with no tag. If the
+and for two weeks after. The check reads only the stored schedule's dates: the refresh reads a new
+schedule whole, as the api does, before it is stored, and a run whose result the api could not read
+fails and keeps the one held. On the beta they go to the alerts channel once a week, with no tag. If the
 refresh itself has not succeeded for eight nights (a schedule about ten days old), it is a stale task
 like any other.
 
