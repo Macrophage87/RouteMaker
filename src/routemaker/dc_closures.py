@@ -273,6 +273,13 @@ class Permit:
 # DDOT's "Occupancy Permits (via DDOT TOPS)" layer, as read by core.closure_sources.
 TOPS_LAYER = "https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/TOPS/MapServer/1"
 _ID_FIELDS = ("PERMITNUMBER", "PERMIT_NUMBER", "TRACKINGNUMBER")
+# The fields core.closure_sources asks of the layer (its `outFields`): of the layer's 86 (read
+# 2026-12-23), the ones `parse_permits` reads, by the layer's own names. Never a name the layer
+# lacks, which would fail the query. A field read here must be added (tests/test_dc_closures.py).
+TOPS_FIELDS = (
+    "OBJECTID,TrackingNumber,PermitNumber,Status,IsRoadClosed,BikeLaneLength,"
+    "EffectiveDate,ExpirationDate,Longitude,Latitude"
+)
 
 
 def permit_url(field: str | None, value) -> str:
