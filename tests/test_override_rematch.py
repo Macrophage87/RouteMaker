@@ -802,6 +802,31 @@ def test_a_row_set_by_hand_keeps_to_its_way_and_a_files_line_only_finds_a_missin
     assert sorted(r.osm_way_id for r in rematch.resolve(rows("file"), split)[0]) == [1, 2]
 
 
+@pytest.mark.parametrize(
+    "kind,value",
+    [
+        ("stress", stress_row(1, tier=2).value),
+        ("surface", {"surface": "gravel"}),
+    ],
+)
+def test_a_row_set_by_hand_with_its_own_shape_stays_on_a_merged_way(kind, value) -> None:
+    """The shape stored with a road-panel row (`core.stress_edits.shapes_at_edit`) has no road
+    class. It carries the row onto both pieces of a split, and never drops it in a merge."""
+    own = {**rematch.fingerprint_of({"name": "Harford Road"}, line(0, 0, 100)), "highway": None}
+    row = Override(kind, 1, value, fingerprint=own)
+    merged = by_id(way(1, line(0, 0, 900)))
+    rows, report = rematch.resolve([row], merged)
+    assert rows == [row]
+    (entry,) = report.entries
+    assert (entry.outcome, entry.new_way_ids) == ("drifted", (1,))
+    assert "set by hand" in entry.reason and "bicycles" not in entry.reason
+
+    split = by_id(way(1, line(0, 0, 50)), way(2, line(0, 50, 50)))
+    rows, report = rematch.resolve([row], split)
+    assert [(r.osm_way_id, r.value) for r in rows] == [(1, value), (2, value)]
+    assert [e.outcome for e in report.entries] == ["rematched"]
+
+
 # --- Through the rebuild stage --------------------------------------------------
 
 

@@ -6510,12 +6510,14 @@ failure to write one is a warning in the log and never fails the rebuild.
   re-match: N rows, ...". A row typed into the admin has no fingerprint and can
   only fail. A row set by hand (the road panel, Review, the re-rate agent, the admin) on a
   way a file also rated applies to that way as it is now, split or merged; the file's
-  fingerprint serves only to find the way where its id is gone. Since hunt D1 (2026-11-08) a present way is also judged by length
+  fingerprint serves only to find the way where its id is gone. A row set in the road panel,
+  Review or by the agent also stores the way's own line as it was then: it stays on a merged
+  way (`drifted`) and reaches the new pieces of a split one (`rematched`). Since hunt D1 (2026-11-08) a present way is also judged by length
   (`rematch.drift`): OSM keeps one id when it splits or merges a way, so a way
   much shorter than the stored line (a split) takes the row onto the new pieces
   along the rest of its line too (`rematched`, or `drifted` on its own piece where
   they cannot be found), and a way much longer (a merge) does not take the row at
-  all (`failed`: re-point it), except an access row that closes the way to
+  all (`failed`: re-point it), except a row set by hand, an access row that closes the way to
   bicycles (330) and a stress row at LTS 4 or Avoid, which warn of the road
   rather than vouch for it. The curated speed limits (`fixtures/speed/`) and bike lanes
   (`fixtures/bike_lanes/`) follow the same rules for each row that stores a

@@ -666,7 +666,8 @@ def resolve(
     A row set by hand that has only an older file's fingerprint (`fingerprint_is_older`)
     applies to its way as it is; the file's line serves only where the way is missing. One
     whose fingerprint has no class (`core.stress_edits.shapes_at_edit`: the live map keeps
-    none) takes its way's own name and class, and any class where the way is missing.
+    none) takes its way's own name and class, and any class where the way is missing. That row
+    was set by hand too, so it stays on a merged way and is reported `drifted`.
     """
     fingerprints = fingerprints if fingerprints is not None else {}
 
@@ -715,6 +716,20 @@ def resolve(
             continue
         if kind == DRIFT_SPLIT:
             split.append(row)
+            continue
+        own = getattr(row, "fingerprint", None)
+        if kind == DRIFT_MERGED and own is not None and own["highway"] is None:
+            entries.append(
+                Entry(
+                    row.kind,
+                    row.osm_way_id,
+                    OUTCOME_DRIFTED,
+                    (row.osm_way_id,),
+                    "OSM merged another way into this one since the row was set by hand: it "
+                    "applies to the way as it is now",
+                    fp["name"],
+                )
+            )
             continue
         if kind == DRIFT_MERGED and not _warns(row):
             dropped.add(id(row))
