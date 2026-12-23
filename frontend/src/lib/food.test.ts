@@ -314,6 +314,6 @@ test("Show all on map (Stephen 2026-10-29): one button over a list of two or mor
 test("hours cut on a space keep their length, so a day whose rule was cut off is not called closed", () => {
   const h = "Mo 11:00-22:00; Tu 11:00-22:00; We 11:00-22:00; Th 11:00-22:00; Fr 11:00-04:00; ";
   assert.equal(h.length, HOURS_CUT_AT);
-  const [place] = parseFood({ points: [{ id: "n1", x: -77.03, y: 38.92, k: "r", n: "Chili", h }] })!;
+  const [place] = parseFood([{ id: "n1", x: -77.03, y: 38.92, k: "r", n: "Chili", h }]);
   assert.doesNotMatch(foodHoursText(place, new Date("2026-10-18T13:00-04:00"))!, /Closed now/);
 });
