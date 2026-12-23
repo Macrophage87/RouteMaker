@@ -4488,15 +4488,11 @@ can't tell when a box has grown or overlaps an area already listed:
 
 ## Map chunks (groundwork)
 
-To grow toward the whole United States, the rebuild will prepare the map in chunks and then
-build the Valhalla graphs once over all of them (docs/CHUNKED-BUILD-PLAN.md). A chunk is a
-state (`pipeline.chunks`). Each chunk will be prepared with an overlap strip of its neighbors'
-roads, which is what lets a cut fall anywhere, a river or a land border, so a metro across a
-state line stays split between its states. A merge is the rare exception: DC is merged with
-Maryland because DC is too small to be a chunk of its own. Today's areas fall in five chunks:
-DC with Maryland, Virginia, West Virginia, Pennsylvania and Florida; Western Maryland and
-Pittsburgh spans the first, Pennsylvania and West Virginia. Today's rebuild is still one chunk,
-the whole map, and its output is unchanged.
+To grow toward the whole United States, the rebuild will prepare the map in pieces of whole
+counties and then build the Valhalla graphs once over all of them; the plan, the pieces and when
+it will be built are in docs/CHUNKED-BUILD-PLAN.md. The code (`pipeline.chunks`) still has an
+earlier plan's table, one chunk a state. Today's rebuild is one chunk, the whole map, and its
+output is unchanged.
 
 Two things already go through the chunk. The ids the rebuild mints, for the border-control
 nodes at state lines and for the no-U-turn relations at medians' ends, come from a reserved
