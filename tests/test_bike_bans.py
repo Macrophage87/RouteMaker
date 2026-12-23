@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import io
+from types import SimpleNamespace
 
 from routemaker import bike_bans
 
@@ -45,6 +46,24 @@ class TestPlace:
         assert bike_bans.inside(DOWNTOWN)
         assert not bike_bans.inside(BETHESDA)
         assert not bike_bans.inside([])
+
+
+def test_only_the_districts_park_footways_are_asked_about_the_parks() -> None:
+    def way(osm_id, tags, coordinates=DOWNTOWN):
+        return SimpleNamespace(osm_id=osm_id, tags=tags, coordinates=coordinates)
+
+    ways = [
+        way(1, {"highway": "footway"}),
+        way(2, {"highway": "footway"}, BETHESDA),
+        way(3, {"highway": "footway", "footway": "sidewalk"}),
+        way(4, {"highway": "footway", "footway": "crossing"}),
+        way(5, {"highway": "footway", "bicycle": "no"}),
+        way(6, {"highway": "footway"}),
+        way(7, {"highway": "residential"}),
+        way(8, {"highway": "bridleway"}),
+        way(9, {"highway": "footway"}, []),
+    ]
+    assert bike_bans.park_decides(ways, {6: "zoo"}, bike_bans.dc_polygons()) == {1, 8}
 
 
 def test_the_report_is_what_review_reads_longest_first() -> None:

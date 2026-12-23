@@ -5207,8 +5207,10 @@ def build_handlers(
         """`dc-bike-bans.csv`, the ways in the District a bicycle is kept off, for
         Review's "DC no-bike ways" queue (`routemaker.bike_bans`; the owner, 2026-10-17)."""
         dc = bike_bans.dc_polygons()
+        # The park outlines are the slow test, so only the ways it can decide are asked.
+        ask = bike_bans.park_decides(context.ways, context.no_bicycle, dc)
         in_park = restricted_areas.ways_inside(
-            placed, parks, lambda tags: tags.get("highway") in bike_bans.CLASS_CLOSED_HIGHWAY
+            (row for row in placed if row[0] in ask), parks, lambda tags: True
         )
         listed = []
         for way in context.ways:
