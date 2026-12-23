@@ -88,7 +88,7 @@ from pydantic import (
 
 from config.access_log import logged_path
 from routemaker import coverage as coverage_areas
-from routemaker import effort, ice_spots, lang, ridetime
+from routemaker import effort, ice_spots, lang, mtbmode, ridetime
 from routemaker.geo import Point, haversine
 
 from . import (
@@ -5746,6 +5746,9 @@ class LoopShapesIn(Schema):
     assist: StrictBool = Field(default=False, description="As a plan's.")
     trails_off: StrictBool = Field(default=False, description="As a plan's.")
     easy_mtb: StrictBool = Field(default=False, description="As a plan's.")
+    mtb_level: StrictInt | None = Field(
+        default=None, ge=0, le=mtbmode.LEVELS[-1], description="As a plan's."
+    )
     fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
     paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
@@ -5844,6 +5847,7 @@ class LoopShapesOut(Schema):
 def route_loop_shapes(request, body: LoopShapesIn):
     watch = plan_cancel.watch_for(request)
     watching = routing.watch_cancel(watch)
+    no_trails = _no_mtb_trails(body)
     dials = routing.Dials(
         stress=body.stress,
         hills=body.hills,
@@ -5852,6 +5856,8 @@ def route_loop_shapes(request, body: LoopShapesIn):
         assist=body.assist,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
+        mtb_level=None if no_trails else body.mtb_level,
+        mtb_done=no_trails,
         fewer_turns=body.fewer_turns,
         paved=body.paved,
         avoid_gravel=body.preset == presets.ROAD_BIKE,
@@ -7876,7 +7882,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
     )
 
 
-def _no_mtb_trails(body: RouteIn) -> bool:
+def _no_mtb_trails(body: RouteIn | LoopShapesIn) -> bool:
     """Mountain Bike at level 0 (the Surface setting's Gravel or Paved only, the owner,
     2026-11-21: "People here can and should be able to adjust to anything"): no mountain-bike
     trail, planned as Ride's "End mountain biking" plans (`Dials.mtb_done`)."""
@@ -8240,6 +8246,7 @@ def match_track(request):
         "trails_off",
         "assist",
         "easy_mtb",
+        "mtb_level",
         "when",
     }:
         return _error(400, "Send the track as an object with points and a ride type.")
@@ -8249,11 +8256,15 @@ def match_track(request):
     trails_off = body.get("trails_off", False)
     assist = body.get("assist", False)
     # "Easy MTB trails" and the ride time choose the graph as they do the route's (hunt 3, P3-3:
-    # an Easy MTB track snapped on a graph that closes its trails, a weekday ride on Saturday's).
+    # an Easy MTB track snapped on a graph that closes its trails, a weekday ride on Saturday's),
+    # and so does the hardest trail level.
     easy = body.get("easy_mtb", False)
+    level = body.get("mtb_level")
     when = body.get("when")
     if not all(isinstance(v, bool) for v in (trails_off, assist, easy)):
         return _error(400, "trails_off, assist and easy_mtb are true or false.")
+    if level is not None and (type(level) is not int or level not in (0, *mtbmode.LEVELS)):
+        return _error(400, "mtb_level is 0 to 4.")
     if when is not None and when not in ridetime.WHENS:
         return _error(400, "Not a ride time this planner offers.")
     try:
@@ -8269,6 +8280,7 @@ def match_track(request):
             assist=assist,
             easy_mtb=easy,
             when=when,
+            mtb_level=level,
         )
     except routing.RouterRefused:
         return _error(

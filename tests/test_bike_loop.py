@@ -258,6 +258,28 @@ class TestEndpoint:
             assert bicycle["avoid_bad_surfaces"] == presets.PAVED_SURFACE_AVOIDANCE
             assert bicycle["maneuver_penalty"] == presets.FEWER_TURNS_PENALTY_S
 
+    def test_the_hardest_trail_level_chooses_the_graph(self, client, monkeypatch) -> None:
+        """As a plan: harder trails than the easy ones are open on the Mountain Bike graph."""
+        monkeypatch.setattr(routing, "_is_promoted", lambda variant: True)
+        graphs = set()
+        ask = FakeAsk(factor=1.3)
+
+        def fake_ask(variant, endpoint, payload, deadline):
+            graphs.add(variant)
+            return ask(payload, 1.0)
+
+        monkeypatch.setattr(bike_loop.stoporder, "_ask", fake_ask)
+        monkeypatch.setattr(bike_loop.stoporder, "ride_exclusions", lambda *a, **k: [])
+        monkeypatch.setattr(routing, "trace_leg", lambda *a, **k: None)
+        ride = {"start": list(START), "target_distance_m": 20 * MILE, "when": "weekday_offpeak"}
+        trails = {**ride, "preset": "default", "easy_mtb": True, "mtb_level": 3}
+        answer = self.post(client, trails)
+        assert answer.status_code == 200, answer.content
+        assert graphs == {"mtb"}
+        graphs.clear()
+        self.post(client, {**ride, "preset": "mountain-bike", "mtb_level": 0})
+        assert graphs == {"standard"}
+
     def test_the_corners_split_legs_and_the_start_breaks(self, client, monkeypatch) -> None:
         seen: list[dict] = []
         ask = FakeAsk(factor=1.3)

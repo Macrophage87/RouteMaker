@@ -5543,7 +5543,7 @@ router, and no memory limit changed. The frontend reads `mtb.limited` and `easy_
 not `variant`, for its notices; Road Bike's `variant` check (`lib/roadBike.ts`) does not apply.
 Best order (`core.stoporder`) and map matching (`core.map_match`) still use the ride's own graph,
 down its fallback chain where it is not served (`routing._served_variant`); map matching takes
-the ride time and "Easy MTB trails" from the request (`/api/match` `when`, `easy_mtb`).
+the ride time and the trails from the request (`/api/match` `when`, `easy_mtb`, `mtb_level`).
 Tests: `TestWeekendPlannedTwice`, `TestWeekendClosureNear` and `TestWeekendWins` in
 tests/test_route_dials.py; tests/test_presets.py.
 

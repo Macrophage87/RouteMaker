@@ -10,7 +10,7 @@
  * device.
  */
 import type { Dials } from "./dials.ts";
-import { closureFields } from "./dials.ts";
+import { closureFields, fitTrailLevel } from "./dials.ts";
 import type { LonLat } from "./geo.ts";
 import { METRES_PER_MILE, formatClimb, formatDistance } from "./format.ts";
 import { describeError, type RouteError } from "./api.ts";
@@ -149,6 +149,7 @@ export function loopShapesBody(start: LonLat, preset: PresetId, dials: Dials, ta
   if (dials.assist) body.assist = true;
   if (dials.trailsOff) body.trails_off = true;
   if (dials.easyMtb) body.easy_mtb = true;
+  body.mtb_level = fitTrailLevel(preset, dials);
   // As the plan prices them (review 2026-12-02, R2): the shapes are measured on the route the plan would ride.
   if (dials.fewerTurns) body.fewer_turns = true;
   if (dials.paved) body.paved = true;
