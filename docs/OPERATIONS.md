@@ -2500,17 +2500,56 @@ day").
 
 ## Transit schedule (TRANSIT-ASSIST, v0.6.0)
 
-The Own Bike + 🚆🚌 and Bikeshare + 🚶🚆🚌 ride types read one file:
-`$DATA_ROOT/tiles/transit/transit-schedule.json` (`settings.TRANSIT_SCHEDULE_PATH`). It sits under
-the tiles folder, which the web container already mounts read-only, so there is no new mount, and
-a weekly rebuild leaves it alone (it replaces only its own variant folders). Without the file,
-transit plans use Metro alone, on its committed typical timetable
-(`src/core/transitdata/metro-typical.json`, from wmata.com; docs/SOURCES.md). A file that cannot
-be read answers 503 `transit_unavailable` ("Transit times are not available on this server right
-now."), and `GET /api/transit/closures` and `GET /api/transit/station-times` answer 503 too
-(the station cards then show no times). Every other ride type is unaffected.
+The Own Bike + 🚆🚌 and Bikeshare + 🚶🚆🚌 ride types and the map's stops read one schedule, built from
+the agencies' GTFS. **It keeps itself current; there is nothing to do by hand.**
 
-**The map's transit layer (v0.44.0).** The same file feeds `GET /api/transit/stops?w=&s=&e=&n=&zoom=`:
+**How it stays current.** Each night at 05:17 UTC the worker's `refresh_transit_schedule` looks at the
+last refresh. If it is three days old, or there is none (the first night after a deploy), it
+fetches every feed in `src/core/transitdata/systems.json`, builds each by itself in its own process,
+and stores the result in the database (`core.transit_refresh`; the `transit-schedule` and
+`transit-refresh` rows of `bikeshare_feed_cache`, which no dump or data shipment carries). It took
+31 s for 51 feeds on 2026-12-23, with the largest process at 172 MB; the stored schedule is 2.3 MB.
+WMATA's feeds need `WMATA_API_KEY` in `.env`, the key the live trains use. The api sees a new
+schedule within a minute.
+
+- **An agency is never lost.** Where its feed fails, is broken or empty, has ended, or is the next
+  timetable posted early, the timetable held is kept, up to its own feed's last day. The run row
+  and the operations page say which and why ("mcat: HTTP 403; kept the one held, to 2027-06-04").
+  A night with nothing fetched at all fails the run and is tried again the next night.
+- **Run it now:** `docker compose exec worker ./manage.py refresh_transit_schedule` (a few minutes; it
+  prints where each timetable came from).
+- **A new agency** is one more entry in systems.json, its host in docs/BETA-RUNBOOK.md ("Outbound
+  hosts") and on the server's outbound list, and its line in docs/SOURCES.md. If the help page
+  "Where it works" lists it as missing, update `AREAS` in `docs/generator/coverage.py`.
+- **A site that refuses servers.** LeeTran's (leefl.gov) answers 403 to them. A trimmed copy of its
+  timetable is committed in `src/core/transitdata/seeds/`, used when the fetch fails and it runs
+  longer than what is held. When the alert says LeeTran is running out, open
+  <https://www.leefl.gov/620/General-Transit-Feed-Specification> in a browser, save the zip, and run
+  `python3 scripts/trim_gtfs.py <zip> src/core/transitdata/seeds/leetran-gtfs.zip`; the next release
+  carries it. Only an agency whose data may be republished can have one (docs/SOURCES.md).
+- **Holidays a feed gets wrong.** systems.json `no_service` names the days an agency says it does not
+  run (Collier CAT's feed lists service on them all).
+
+**The fallback, a file.** The api also reads `$DATA_ROOT/tiles/transit/transit-schedule.json`
+(`settings.TRANSIT_SCHEDULE_PATH`), if there is one; whichever was built later is used, and a
+stored copy that cannot be read gives way to the file. The file can be built on any PC:
+
+    export WMATA_API_KEY=...   # in the shell, from your own records; never in a committed file
+    python3 scripts/fetch_transit_gtfs.py --out-dir ~/rmdata/transit
+    python3 scripts/build_transit_schedule.py --feeds ~/rmdata/transit \
+        --out "$DATA_ROOT/tiles/transit/transit-schedule.json"
+
+The zips and the built file are the agencies' data: never commit them (docs/SOURCES.md, "Transit
+timetables"). `ship-data.sh`'s `transit` part carries the file to the beta (docs/BETA-RUNBOOK.md).
+
+With neither, transit plans use Metro alone, on its committed typical timetable
+(`src/core/transitdata/metro-typical.json`, from wmata.com; docs/SOURCES.md). A file that cannot be
+read, with nothing stored, answers 503 `transit_unavailable` ("Transit times are not available on this
+server right now."), and `GET /api/transit/closures` and `GET /api/transit/station-times` answer
+503 too (the station cards then show no times). Every other ride type is unaffected.
+
+**The map's transit layer (v0.44.0).** The same schedule feeds
+`GET /api/transit/stops?w=&s=&e=&n=&zoom=`:
 the stations and bus stops inside the map's view (`core.transit.map_stops`), each with `bike`
 `yes`, `no` (the agency bars bikes, or a station its rule leaves out: shown for walk + transit and
 for parking the bike; its card says "No bikes") or `unclear` (a bus agency that states no rule:
@@ -2536,33 +2575,13 @@ draws such a station as a diamond of its lines' colours and its card with each l
 gets none. A station with none (an older schedule) is the green `OTHER_RAIL` diamond until the file
 is rebuilt. No track lines.
 
-**No WMATA key yet.** Build without it: the fetch skips WMATA, and the build reports
-"wmata-rail: no feed given, left out (the API runs Metro on its typical timetable)". MARC and
-the MTA systems come from their GTFS, Metro from the typical timetable, and Metrobus is left out.
-Once a build includes WMATA's rail GTFS, it replaces the typical timetable with no other step.
+**Without a WMATA key** Metro runs on the typical timetable and Metrobus is left out. Once a schedule
+includes WMATA's rail GTFS, it replaces the typical timetable with no other step.
 When WMATA changes its published hours or train frequency, edit `hours` and `lines` in
 metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line/<colour>/info`).
 
-**Build it on the home PC.** Some agencies' servers cannot be reached from the cloud.
+**What the build does.**
 
-    export WMATA_API_KEY=...   # in the shell, from your own records; never in a committed file
-    python3 scripts/fetch_transit_gtfs.py --out-dir ~/rmdata/transit
-    .venv/bin/python scripts/build_transit_schedule.py --feeds ~/rmdata/transit \
-        --out "$DATA_ROOT/tiles/transit/transit-schedule.json"
-
-- The fetch writes one zip per system in `src/core/transitdata/systems.json`, plus a README with
-  each zip's URL, size, sha256 and time. The key is read from the environment variable only and is
-  never printed. `--only marc` fetches one system. The systems: WMATA Metro and Metrobus (key),
-  MARC, Light RailLink, Metro SubwayLink, VRE and, since 2026-12-18, the bus agencies and
-  Pittsburgh's rail below (no key). A zip several systems share (`prt-gtfs.zip`: PRT's buses,
-  light rail and inclines; `hrt-gtfs.zip`) is fetched once. A failed download says its
-  HTTP status: a 401 or 403 from WMATA means the key is wrong or expired, and is not retried; a
-  5xx or a network error is retried 3 times.
-- The build prints a report: stops and patterns per system, any Metro platform it could not match
-  to the map's stations, and any system whose zip is missing (left out, not fatal).
-- The zips and the built file are the agencies' data. Keep them on the host and never commit them
-  (docs/SOURCES.md, "Transit timetables").
-- The web process reads the file again when it changes, so no restart is needed.
 - Rail lines follow their tracks (Stephen, 2026-11-04: "Can't you find the shape files for the
   routes?"). The build reads each rail feed's `shapes.txt` and stores each pattern's track, cut at
   its stops; the report says "<system>: N of M patterns follow their track". A feed with no
@@ -2611,48 +2630,30 @@ took 62 s, the build 25 s, and the file grew from 7.0 MB to 9.3 MB (1.6 MB gzipp
 three runs 0.61 to 0.63 s), once per change of the file. Freedom Transit's feed then ended 2026-12-31
 and Mid Mon Valley's 2027-01-17: the build warns, as above.
 
-**Feeds to check at each refresh.** These ran short of the 45 days when last fetched, or are
-fetched from an address with a date or version in it that the agency replaces with each new
-timetable; check each before building, and update systems.json's `feed.url` where it moved:
+**Addresses that move.** GRTC, St. Mary's STS, FXBGO and the Charm City Circulator are fetched from an
+address with a date or version in it. When one is reported as not fetched (HTTP 404), find the new
+one and update systems.json's `feed.url`.
 
-- Ending early (2026-12-18's fetch): Freedom Transit (2026-12-31), Mid Mon Valley (2027-01-17),
-  Ride On, GRTC and WATA (each inside the 45 days).
-- A dated address: GRTC, St. Mary's STS, FXBGO and the Charm City Circulator.
-- LeeTran (Fort Myers): the county moved its site to leefl.gov, which refuses the cloud (403 on
-  2026-12-23) and may refuse the script at home too. Then open
-  <https://www.leefl.gov/620/General-Transit-Feed-Specification> in a browser and save the zip as
-  `leetran-gtfs.zip` in the feeds folder before building. The copy
-  saved that way on 2026-12-23 runs to 2027-04-21.
+**The window.** The schedule holds 400 days from the day before it was built, or to each feed's own end
+if that is sooner. A plan for a later date uses Metro's typical timetable alone, with the note "Only
+Metro is planned: the other timetables installed cover ... to ...". Planned closures reach the plans
+only through the published GTFS.
 
-A system whose timetable has run out drops from the map's transit layer and from plans on its last
-day until a newer feed is fetched and built (next paragraphs); nothing else breaks.
-
-**Refresh at least every 45 days.** The file holds 45 days of service from the build date
-(`--date`, default yesterday in Washington, so tonight's trips after midnight are covered on
-any host's time zone). A plan for a later date (or any plan once the file has run out) uses
-Metro's typical timetable alone, which needs no refresh, with the note "Only Metro is planned: the
-other timetables installed cover ... to ...". Refresh as well when an agency publishes a new
-timetable, for example a MARC or VRE schedule change or a Metro shutdown. Planned closures reach the plans
-only through the published GTFS. With fewer than 21 days left, the api logs "the transit schedule
-runs out ..." once a day, `manage.py check_operations` alerts ("transit: the schedule runs out
-on ..."; exit 1) and the admin operations page shows the same line under "Transit schedule". An
-unreadable file alerts too; no file installed does not. Three weeks leaves room for a refresh by
-hand when the end falls on a holiday week. If a refresh brings in an agency the help page "Where it
-works" lists as missing, update `AREAS` in `docs/generator/coverage.py`.
+**Alerts.** `manage.py check_operations` (exit 1) and the admin operations page name each agency whose
+timetable is about to run out, the day it ends and why no newer one is in: three weeks ahead where its
+feed cannot be fetched, one week where it can (agencies mostly post the next timetable near the end),
+and for two weeks after. On the beta they go to the alerts channel once a week, with no tag. If the
+refresh itself has not succeeded for eight nights (a schedule about ten days old), it is a stale task
+like any other.
 
 **A feed that ends inside the window.** The file records each system's own last day of regular
 service (`last_day`): the last day that runs at least a quarter of a usual day's trips inside a
 week of regular service, so a lone holiday or special date added after the timetable's end, or
-one special service with a far end date, is not taken for the end (it was, hunt M1). The build
-warns "<system>: its timetable ends ..., before the window's last day", and names any service
-on later days, which is left out with it. After that day the system is left out of plans and of the map's closed stations (it is not
+one special service with a far end date, is not taken for the end (it was, hunt M1).
+After that day the system is left out of plans and of the map's closed stations (it is not
 covered, not closed), with the note "MARC is not planned for this date: its installed timetable
-ends ..."; Metro's WMATA GTFS gives way to its typical timetable. The 21-day alert counts down to
-the earliest such end ("transit: MARC's timetable runs out on ..."): fetch a newer feed and build
-again.
-
-**The beta** gets the schedule in its data bundle (`ship-data.sh`'s `transit` part;
-docs/BETA-RUNBOOK.md). Ship it again after each refresh.
+ends ..."; Metro's WMATA GTFS gives way to its typical timetable. An agency carried over from an older
+schedule ends, the same way, where the days that schedule knew end.
 
 **Bike blackout dates** (Metro, special events): July 4 is built in. Add other dates by hand to
 `src/core/transitdata/metro-bike-blackouts.json` as WMATA announces them. On such a date Own Bike +
