@@ -170,7 +170,7 @@ export function RoamMode({
   preset: PresetId;
   dials: Dials;
   water: () => Promise<WaterPoint[] | null>;
-  food: () => Promise<FoodPlace[] | null>;
+  food: (from: LonLat, query: string) => Promise<FoodPlace[] | null>;
   /** The repair stands and bike shops, loaded if they are not yet; for the detours. */
   repair?: () => Promise<RepairPlace[] | null>;
   /** The campsites (lib/campsites.ts loadCampsitePlaces): fetched as this opens, so the service worker keeps them for a detour with no signal. */

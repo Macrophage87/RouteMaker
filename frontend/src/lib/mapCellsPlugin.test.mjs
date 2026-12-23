@@ -18,14 +18,14 @@ const manifest = JSON.parse(files.get(manifestFile));
 const temp = mkdtempSync(join(tmpdir(), "map-cells-"));
 after(() => rmSync(temp, { recursive: true, force: true }));
 
-/** A layer's rows by position, from all its cells; a row in several cells must be the same in each. */
+/** A layer's rows by place, from all its cells; a row in several cells must be the same in each. */
 function joined(name, into = new Map()) {
   for (const file of Object.values(manifest.layers[name].cells)) {
     const { at, rows } = JSON.parse(files.get(file));
     assert.equal(at.length, rows.length);
-    at.forEach((position, i) => {
-      if (into.has(position)) assert.deepEqual(rows[i], into.get(position));
-      else into.set(position, rows[i]);
+    at.forEach((place, i) => {
+      if (into.has(place)) assert.deepEqual(rows[i], into.get(place));
+      else into.set(place, rows[i]);
     });
   }
   return into;
@@ -41,15 +41,50 @@ test("joining a file's cells gives back its rows, unchanged and in order", () =>
     const layers = CELL_LAYERS.filter((layer) => layer.file === file);
     const rows = new Map();
     for (const layer of layers) joined(layer.name, rows);
-    const source = layers[0].rows(JSON.parse(readFileSync(join(SRC, file), "utf8")));
-    const sorted = [...rows].sort(([a], [b]) => a - b);
+    const source = [...layers[0].rows(JSON.parse(readFileSync(join(SRC, file), "utf8")))];
+    // Climbs of one gain and intervals of one length, to the meter, are by id.
+    const size = { "climb-data/climbs.json": "r", "interval-data/intervals.json": "l" }[file];
+    if (size) source.sort((a, b) => b[size] - a[size] || (a.id < b.id ? -1 : 1));
+    const sorted = [...rows].sort(([a], [b]) => (a < b ? -1 : 1));
     assert.equal(sorted.length, source.length, file);
     // Row by row: a diff of the whole list runs out of memory. As JSON, so -0 is 0.
-    sorted.forEach(([at, row], i) => {
-      assert.equal(at, i, file);
-      assert.equal(JSON.stringify(row), JSON.stringify(source[i]), `${file}, row ${i}`);
-    });
+    sorted.forEach(([, row], i) => assert.equal(JSON.stringify(row), JSON.stringify(source[i]), `${file}, row ${i}`));
   }
+});
+
+test("a row added to a file renames only the cells it is in", () => {
+  const far = [-90.1, 30.1];
+  const added = {
+    closed: [{ properties: { site: "w1", kind: "military" }, geometry: { type: "Point", coordinates: far } }],
+    "closed-gated": [{ properties: { site: "g1", kind: "gated" }, geometry: { type: "Point", coordinates: far } }],
+    climbs: [{ id: "0", c: "1", r: 5000, line: [far, far] }],
+    "climbs-5": [{ id: "0", c: "5", r: 5000, line: [far, far] }],
+    intervals: [{ id: "0", l: 90000, line: [far, far] }],
+    food: [{ id: "n1", x: far[0], y: far[1] }],
+  };
+  for (const layer of CELL_LAYERS) {
+    const rows = layer.rows(JSON.parse(readFileSync(join(SRC, layer.file), "utf8")));
+    const cut = (all) => splitLayer({ ...layer, rows: () => all }, null).cells;
+    const before = cut(rows);
+    const after = cut([...added[layer.name], ...rows]);
+    assert.deepEqual([...after].filter(([key, text]) => before.get(key) !== text).map(([key]) => key), [[...cellsTouched({ type: "Point", coordinates: far })][0]], layer.name);
+  }
+});
+
+test("a closed site keeps what it is known by when another comes before it in the file", () => {
+  const site = (id, kind) => ({ properties: { site: id, kind }, geometry: { type: "Point", coordinates: [-77, 38.9] } });
+  const places = (...rows) => JSON.parse([...splitLayer(CELL_LAYERS[0], { features: rows }).cells.values()][0]).at;
+  const [w5, r2, w9] = [site("w5", "military"), site("r2", "military"), site("w9", "secured")];
+  const [, before] = places(w5, r2, w9);
+  const [, , after, last] = places(w5, site("w7", "military"), r2, w9);
+  assert.notEqual(before, after);
+  assert.equal(before.split("|")[1], after.split("|")[1]);
+  assert.ok(after < last);
+});
+
+test("two rows with one place stop the build", () => {
+  const row = { id: "n1", x: -77, y: 38.9 };
+  assert.throws(() => splitLayer(CELL_LAYERS.find((l) => l.name === "food"), { points: [row, row] }), /two rows of food/);
 });
 
 test("the manifest names each layer's cells and its rows in the whole map, and every file is named once", () => {
@@ -105,7 +140,7 @@ test("cutting the same files again gives the same files", () => {
 });
 
 test("a change to one row renames its cell and the manifest only", () => {
-  const layer = { name: "t", rows: (doc) => doc, geometry: (row) => ({ type: "Point", coordinates: corner(row.x, 190.5) }) };
+  const layer = { name: "t", rows: (doc) => doc, geometry: (row) => ({ type: "Point", coordinates: corner(row.x, 190.5) }), places: () => (row) => String(row.x) };
   const cut = (n) => splitLayer(layer, [{ x: 140.5, n }, { x: 141.5, n: 1 }]).cells;
   assert.notEqual(cut(1).get("140/190"), cut(2).get("140/190"));
   assert.equal(cut(1).get("141/190"), cut(2).get("141/190"));
@@ -119,7 +154,7 @@ function smallApp() {
   writeFileSync(join(root, "index.html"), '<!doctype html><html><head></head><body><script type="module" src="/main.js"></script></body></html>');
   writeFileSync(join(root, "main.js"), 'import("./lazy.js").then((m) => m.go());');
   writeFileSync(join(root, "lazy.js"), 'import { mapCellsManifestUrl } from "virtual:map-cells"; export const go = () => fetch(mapCellsManifestUrl);');
-  const layer = { name: "points", file: "points.json", rows: (doc) => doc, geometry: (row) => ({ type: "Point", coordinates: [row.x, row.y] }) };
+  const layer = { name: "points", file: "points.json", rows: (doc) => doc, geometry: (row) => ({ type: "Point", coordinates: [row.x, row.y] }), places: () => () => "0" };
   const plugins = [mapCells(join(root, "src"), [layer]), appWorker()];
   return { root, layer, options: { root, configFile: false, logLevel: "silent", cacheDir: join(root, ".cache"), plugins } };
 }
@@ -148,7 +183,7 @@ test("the dev server answers the manifest and its cells, and 404 for one that is
     const { layers } = await (await fetch(site + mapCellsManifestUrl)).json();
     assert.equal(layers.points.count, 1);
     const [file] = Object.values(layers.points.cells);
-    assert.deepEqual(await (await fetch(`${site}/assets/${file}`)).json(), { at: [0], rows: [{ x: -77, y: 38.9 }] });
+    assert.deepEqual(await (await fetch(`${site}/assets/${file}`)).json(), { at: ["0"], rows: [{ x: -77, y: 38.9 }] });
     assert.equal((await fetch(`${site}/assets/cell-points-1-1-0000000000.json`)).status, 404);
   } finally {
     await server.close();

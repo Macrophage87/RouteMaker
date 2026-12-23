@@ -1,8 +1,10 @@
 /**
  * Cuts the whole-map data files into zoom 9 tile squares ("cells"), so the app can load only the ones a view needs.
  *
- * A row is stored whole in every cell its geometry touches, with its position in the full file: joined cells drop the
- * repeats and sort by it, which gives the source's rows back in order. The source files are not changed.
+ * A row is stored whole in every cell its geometry touches, with its place in the full file: joined cells drop the
+ * repeats and sort by it, which gives the source's rows back in order. A place is a text made from the row's own id and
+ * size, not its row number, which one added row would shift in every later cell: so a cell changes, and is downloaded
+ * again, only when a row in it does, and cells of two builds join (sw/swCore.mjs). The source files are not changed.
  */
 
 /** About 38 miles (61 km) across here: a phone view is one to four cells. */
@@ -14,12 +16,50 @@ function gatedSites(features) {
 }
 const siteOf = ({ properties: p }) => p.site ?? p.gate ?? p.open;
 
+/** A whole number as text that sorts as the numbers do. */
+function sortable(n, width) {
+  const text = n.toString(36).padStart(width, "0");
+  if (!Number.isInteger(n) || n < 0 || text.length > width) throw new Error(`map cells: no place for ${n}`);
+  return text;
+}
+
+const KINDS = ["military", "secured", "closed", "gated"];
+/**
+ * The closed sites' places: by kind, then OSM way id, as the file has them. A relation (or a hand-drawn site) follows
+ * some way in the file, so its place is that way's and how many come between; then the row's number within its site.
+ * That can change while the row does not, so after a "|" comes what a cell of another build knows the row by (a gated
+ * site always has a way's id, so its place does not).
+ */
+function sitePlaces(features) {
+  const kinds = new Map(features.filter((f) => f.properties.kind).map((f) => [f.properties.site, f.properties.kind]));
+  let [site, kind, way, after, piece] = [null, null, 0, 0, 0];
+  return (row) => {
+    const id = siteOf(row);
+    if (id === site) piece++;
+    else {
+      const own = /^[wg]\d+$/.test(id) ? Number(id.slice(1)) : null;
+      if (kinds.get(id) !== kind) [kind, way, after] = [kinds.get(id), 0, 0];
+      [way, after] = own === null ? [way, after + 1] : [own, 0];
+      [site, piece] = [id, 0];
+    }
+    return sortable(KINDS.indexOf(kind), 1) + sortable(way, 7) + sortable(after, 2) + sortable(piece, 2) + (kind === "gated" ? "" : `|${id}.${piece}`);
+  };
+}
+
+/**
+ * The biggest first, as the file has them; those equal to the meter by id, not as the file has them. Known by the id
+ * alone: a build can measure the same climb anew.
+ */
+const biggestFirst = (size) => () => (row) => `${sortable(9_999_999 - row[size], 5)}|${row.id}`;
+
 const line = (row) => ({ type: "LineString", coordinates: row.line });
 
 /**
- * The layers: `file` under src/, `rows` its list, `geometry` a row's GeoJSON geometry, and `pick`, for a layer that
- * holds part of its file, which makes the test of a row. The closed sites are two layers because gated communities are
- * drawn only from zoom 14 and the rest from zoom 10 (lib/restrictedSites.ts).
+ * The layers: `file` under src/, `rows` its list, `geometry` a row's GeoJSON geometry, `places`, which makes what gives
+ * each row its place, called in the file's order, and `pick`, for a layer that holds part of its file, which makes the
+ * test of a row. The closed sites are two layers because gated communities are
+ * drawn only from zoom 14 and the rest from zoom 10 (lib/restrictedSites.ts); the climbs because Category 5, most of
+ * them, shows only when a rider asks for it (lib/climbs.ts climbCells).
  */
 export const CELL_LAYERS = [
   {
@@ -27,6 +67,7 @@ export const CELL_LAYERS = [
     file: "restricted-data/restricted-sites.json",
     rows: (doc) => doc.features,
     geometry: (row) => row.geometry,
+    places: sitePlaces,
     pick: (rows) => {
       const gated = gatedSites(rows);
       return (row) => !gated.has(siteOf(row));
@@ -37,14 +78,33 @@ export const CELL_LAYERS = [
     file: "restricted-data/restricted-sites.json",
     rows: (doc) => doc.features,
     geometry: (row) => row.geometry,
+    places: sitePlaces,
     pick: (rows) => {
       const gated = gatedSites(rows);
       return (row) => gated.has(siteOf(row));
     },
   },
-  { name: "climbs", file: "climb-data/climbs.json", rows: (doc) => doc.climbs, geometry: line },
-  { name: "intervals", file: "interval-data/intervals.json", rows: (doc) => doc.intervals, geometry: line },
-  { name: "food", file: "amenity-data/food.json", rows: (doc) => doc.points, geometry: (row) => ({ type: "Point", coordinates: [row.x, row.y] }) },
+  { name: "climbs", file: "climb-data/climbs.json", rows: (doc) => doc.climbs, geometry: line, places: biggestFirst("r"), pick: () => (row) => row.c !== "5" },
+  { name: "climbs-5", file: "climb-data/climbs.json", rows: (doc) => doc.climbs, geometry: line, places: biggestFirst("r"), pick: () => (row) => row.c === "5" },
+  {
+    name: "intervals",
+    file: "interval-data/intervals.json",
+    // The reader is lib/intervals.ts parseIntervals, in the same build. A version it does not read needs a new layer name
+    // too: with no signal after an update, the last build's squares are read (sw/swCore.mjs).
+    rows: (doc) => {
+      if (doc.version !== 1) throw new Error(`map cells: intervals.json is version ${doc.version}, not 1`);
+      return doc.intervals;
+    },
+    geometry: line,
+    places: biggestFirst("l"),
+  },
+  {
+    name: "food",
+    file: "amenity-data/food.json",
+    rows: (doc) => doc.points,
+    geometry: (row) => ({ type: "Point", coordinates: [row.x, row.y] }),
+    places: () => (row) => row.id[0] + sortable(Number(row.id.slice(1)), 7),
+  },
 ];
 
 /** A longitude and latitude in cell units (Web Mercator, as the map draws it). */
@@ -140,16 +200,20 @@ const byCell = ([a], [b]) => {
 
 /**
  * One layer cut up: its row count, and each cell's JSON by "x/y", west to east. A cell is `{at, rows}`: the rows as the
- * source has them, and each one's position in the source's whole list.
+ * source has them, and each one's place (CELL_LAYERS). No two rows share what they are known by.
  */
 export function splitLayer(layer, doc) {
   const all = layer.rows(doc);
   const picked = layer.pick?.(all) ?? (() => true);
+  const placeOf = layer.places(all);
   const cells = new Map();
-  let count = 0;
-  all.forEach((row, at) => {
-    if (!picked(row)) return;
-    count++;
+  const places = new Set();
+  for (const row of all) {
+    const at = placeOf(row);
+    if (!picked(row)) continue;
+    const known = at.slice(at.indexOf("|") + 1);
+    if (places.has(known)) throw new Error(`map cells: two rows of ${layer.name} at ${at}`);
+    places.add(known);
     const json = JSON.stringify(row);
     for (const key of cellsTouched(layer.geometry(row))) {
       const cell = cells.get(key) ?? { at: [], rows: [] };
@@ -157,7 +221,7 @@ export function splitLayer(layer, doc) {
       cell.at.push(at);
       cell.rows.push(json);
     }
-  });
-  const text = ({ at, rows }) => `{"at":[${at}],"rows":[\n${rows.join(",\n")}\n]}\n`;
-  return { count, cells: new Map([...cells].sort(byCell).map(([key, cell]) => [key, text(cell)])) };
+  }
+  const text = ({ at, rows }) => `{"at":${JSON.stringify(at)},"rows":[\n${rows.join(",\n")}\n]}\n`;
+  return { count: places.size, cells: new Map([...cells].sort(byCell).map(([key, cell]) => [key, text(cell)])) };
 }

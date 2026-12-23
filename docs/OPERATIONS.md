@@ -4767,12 +4767,10 @@ water layer's refresh by hand, and a later refresh runs the same:
 (after a map rebuild, `scripts/refresh_places.py` runs it with the
 others), then records the printed counts, size and digest in
 `frontend/src/amenity-data/README.md` ("Places to eat", "Status") and commits
-the file. It is a hashed asset under `/assets/`, fetched on the first search
-only (2.3 MB, 555 KB with `gzip -9`, for the committed file) and left out of the service worker's
-precache, so installing the app does not download it (`LAZY_ASSET` in
-`frontend/src/sw/swCore.mjs`); no edge, compose or deploy change. The
-release's checks add: the hashed `food-*.json` asset gives 200, `immutable`,
-compressed, and a search for "pizza" in Washington lists places.
+the file. The build cuts it into zoom 9 squares, and a search fetches only those it needs, on first
+use (`docs/DEVELOPMENT.md`, "routemaker-app-cells"), so installing the app downloads none of it; no
+edge, compose or deploy change. The release's checks add: a `cell-food-*.json` asset gives 200,
+`immutable`, compressed, and a search for "pizza" in Washington lists places.
 
 Three more credits ride with the agency layers (`docs/DEVELOPMENT.md`,
 "Agency street layers"; sources and licences in `fixtures/datasets/README.md`),
@@ -5325,9 +5323,13 @@ name in their `<head>`.
 `/sw.js` is written by the build (`frontend/src/sw/swPlugin.mjs` from `swCore.mjs`)
 and carries the build's id; `index.html` carries the same id in `<meta
 name="routemaker-build">`. What it does, and what it never touches, is the table
-in `frontend/src/sw/swCore.mjs`: it precaches the build's `/assets/*` (but
-the Find food places, `/assets/food-*.json`, kept only once a search fetches
-them) and `index.html`, answers a navigation to `/` from the network first (3 s, then the
+in `frontend/src/sw/swCore.mjs`: it precaches the build's `/assets/*` and
+`index.html`, but not the campsites, the federal land and the languages other than
+Spanish (kept in the build's cache once used), nor the map cells,
+`/assets/cell-*.json` and `cells-*.json` (the closed sites, climbs, intervals and
+places to eat, in squares: each kept, in a cache that updates leave, once a view, a
+kept route or a downloaded area fetches it). It answers a navigation to `/` from the
+network first (3 s, then the
 kept copy), and passes through everything else, `/api/*`, `/auth/*`, `/tiles/*`,
 the base map archive, the admin path and every non-GET included. It caches no API
 answer and nothing private.

@@ -4225,8 +4225,23 @@ if (mine(1)) {
 }
 
 // ---- 24b. Find food (FOOD-SEARCH, owner 2026-10-11; lib/food.ts, lib/foodFinder.ts) ----
+// Serves `points` as the whole map's places to eat: one square (lib/mapCells.mjs), or none when there are no points.
+const foodStub = (points) => `(() => {
+  const points = ${points};
+  const json = (body) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+  const real = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = String(input?.url ?? input);
+    if (url.includes("cell-food-")) return json({ at: points.map((_, i) => String(i).padStart(2, "0")), rows: points });
+    const response = await real(input, init);
+    if (!/\\/cells-[^/]*\\.json/.test(url)) return response;
+    const manifest = await response.json();
+    manifest.layers.food = { count: points.length, cells: points.length ? { "146/195": "cell-food-146-195-stub.json" } : {} };
+    return json(manifest);
+  };
+})();`;
 if (mine(1)) {
-  // The committed file (15,480 places since #92) answers a search across the whole area.
+  // The committed file (15,480 places since #92) answers a search; how many match in the whole map is not known.
   const p = await open({ ride: false, junctions: false });
   const openFood = "(() => { if (document.getElementById('sheet-food')?.hidden !== false) [...document.querySelectorAll('.map-chip')].find((c) => c.textContent.trim() === 'Eat')?.click(); const d = document.querySelector('.food-sheet'); return !!d; })()";
   await p.eval(openFood);
@@ -4234,17 +4249,14 @@ if (mine(1)) {
   await p.eval("document.getElementById('food-query').focus(); true");
   await p.type("crab");
   await p.enter();
-  await p.waitFor("document.querySelectorAll('.food-list li').length > 0 && /^[\\d,]+ places? match/.test(document.querySelector('.food-status')?.textContent ?? '')", 15000);
+  await p.waitFor("document.querySelectorAll('.food-list li').length > 0 && /^Nearest matches/.test(document.querySelector('.food-status')?.textContent ?? '')", 15000);
   const real = await p.eval("(() => ({ status: document.querySelector('.food-status')?.textContent ?? '', items: document.querySelectorAll('.food-list li').length }))()");
-  check("food: the committed file answers a search: crab in the whole area lists places and says how many match", real.items > 0 && /^[\d,]+ places? match “crab” in the whole area/.test(real.status), JSON.stringify(real));
+  check("food: the committed file answers a search: crab lists the nearest places and says so", real.items > 0 && /^Nearest matches for “crab”/.test(real.status), JSON.stringify(real));
   await p.close();
 }
 if (mine(1)) {
   // An empty file (a fresh checkout before a data build) still says so, served in place of the real one.
-  const EMPTY_FOOD = `(() => {
-    const real = window.fetch.bind(window);
-    window.fetch = (input, init) => /food[^/]*\.json/.test(String(input?.url ?? input)) ? Promise.resolve(new Response(JSON.stringify({ source: "test", points: [] }), { headers: { "Content-Type": "application/json" } })) : real(input, init);
-  })();`;
+  const EMPTY_FOOD = foodStub(`[]`);
   const p = await open({ ride: false, junctions: false, init: EMPTY_FOOD });
   const openFood = "(() => { if (document.getElementById('sheet-food')?.hidden !== false) [...document.querySelectorAll('.map-chip')].find((c) => c.textContent.trim() === 'Eat')?.click(); const d = document.querySelector('.food-sheet'); return !!d; })()";
   await p.eval(openFood);
@@ -4258,11 +4270,7 @@ if (mine(1)) {
 }
 if (mine(8)) {
   // Twelve crab places along the default route's area, served in place of the file.
-  const FOOD_STUB = `(() => {
-    const points = Array.from({ length: 12 }, (_, i) => ({ id: "n" + (i + 1), x: -77.03 + i * 0.002, y: 38.905 + (i % 3) * 0.001, k: "r", n: "Crab place " + (i + 1), c: "seafood;crab", h: "Mo-Su 11:00-22:00", web: "https://example.org/" + (i + 1) }));
-    const real = window.fetch.bind(window);
-    window.fetch = (input, init) => /food[^/]*\.json/.test(String(input?.url ?? input)) ? Promise.resolve(new Response(JSON.stringify({ source: "test", points }), { headers: { "Content-Type": "application/json" } })) : real(input, init);
-  })();`;
+  const FOOD_STUB = foodStub(`Array.from({ length: 12 }, (_, i) => ({ id: "n" + (i + 1), x: -77.03 + i * 0.002, y: 38.905 + (i % 3) * 0.001, k: "r", n: "Crab place " + (i + 1), c: "seafood;crab", h: "Mo-Su 11:00-22:00", web: "https://example.org/" + (i + 1) }))`);
   const p = await open({ ride: false, junctions: false, init: FOOD_STUB });
   const openFood = "(() => { if (document.getElementById('sheet-food')?.hidden !== false) [...document.querySelectorAll('.map-chip')].find((c) => c.textContent.trim() === 'Eat')?.click(); const d = document.querySelector('.food-sheet'); return !!d; })()";
   await p.eval(openFood);
@@ -4321,11 +4329,7 @@ if (mine(8)) {
   await p.close();
 }
 if (mine(1)) {
-  const FOOD_STUB = `(() => {
-    const points = Array.from({ length: 4 }, (_, i) => ({ id: "n" + (i + 1), x: -77.03 + i * 0.002, y: 38.905, k: "c", n: "A cafe with a rather long name number " + (i + 1), c: "coffee_shop", web: "https://example.org/" + (i + 1) }));
-    const real = window.fetch.bind(window);
-    window.fetch = (input, init) => /food[^/]*\.json/.test(String(input?.url ?? input)) ? Promise.resolve(new Response(JSON.stringify({ source: "test", points }), { headers: { "Content-Type": "application/json" } })) : real(input, init);
-  })();`;
+  const FOOD_STUB = foodStub(`Array.from({ length: 4 }, (_, i) => ({ id: "n" + (i + 1), x: -77.03 + i * 0.002, y: 38.905, k: "c", n: "A cafe with a rather long name number " + (i + 1), c: "coffee_shop", web: "https://example.org/" + (i + 1) }))`);
   const p = await open({ ride: false, junctions: false, init: FOOD_STUB, width: 320, height: 800, mobile: true });
   await p.eval("(() => { if (document.getElementById('sheet-food')?.hidden !== false) [...document.querySelectorAll('.map-chip')].find((c) => c.textContent.trim() === 'Eat')?.click(); const d = document.querySelector('.food-sheet'); document.getElementById('food-query').focus(); return true; })()");
   await p.type("coffee");

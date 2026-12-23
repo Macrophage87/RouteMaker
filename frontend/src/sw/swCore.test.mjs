@@ -7,6 +7,7 @@ import { test } from "node:test";
 import vm from "node:vm";
 import {
   APP_CACHE_PREFIX,
+  CELL_CACHE,
   OFFLINE_BUCKET,
   SHELL_KEY,
   SKIP_WAITING,
@@ -102,13 +103,13 @@ test("buildOf reads the build id that the plugin writes", () => {
 });
 
 test("activate deletes only older builds' caches: never the static cache, a ride's corridor or the kept routes", () => {
-  const names = [buildCache("new"), buildCache("old1"), buildCache("old2"), STATIC_CACHE, "routemaker-corridor-v1", OFFLINE_BUCKET, "someone-else"];
+  const names = [buildCache("new"), buildCache("old1"), buildCache("old2"), STATIC_CACHE, CELL_CACHE, "routemaker-corridor-v1", OFFLINE_BUCKET, "someone-else"];
   assert.deepEqual(staleCaches(names, "new"), [buildCache("old1"), buildCache("old2")]);
 });
 
 test("the kill switch deletes every cache of the worker's and nothing else", () => {
-  const names = [buildCache("a"), STATIC_CACHE, "routemaker-corridor-v1", OFFLINE_BUCKET, "x"];
-  assert.deepEqual(workerCaches(names), [buildCache("a"), STATIC_CACHE]);
+  const names = [buildCache("a"), STATIC_CACHE, CELL_CACHE, "routemaker-corridor-v1", OFFLINE_BUCKET, "x"];
+  assert.deepEqual(workerCaches(names), [buildCache("a"), STATIC_CACHE, CELL_CACHE]);
   assert.ok(!OFFLINE_BUCKET.startsWith(APP_CACHE_PREFIX) && !"routemaker-corridor-v1".startsWith(APP_CACHE_PREFIX));
 });
 
@@ -159,8 +160,13 @@ function fakeScope({ network } = {}) {
             scope.matchOptions.push(options ?? null);
             return store.get(keyOf(request));
           },
-          put: async (request, response) => void store.set(keyOf(request), response),
+          // As a browser: a file put again goes to the end of the keys.
+          put: async (request, response) => {
+            store.delete(keyOf(request));
+            store.set(keyOf(request), response);
+          },
           keys: async () => [...store.keys()].map((url) => ({ url })),
+          delete: async (request) => store.delete(keyOf(request)),
           add: async (url) => {
             const response = await scope.fetch(url);
             if (!response.ok) throw new Error(`${url} ${response.status}`);
@@ -246,7 +252,7 @@ test("activate deletes older builds' caches, keeps the kept routes and the corri
   const scope = fakeScope({ network: site("b2") });
   for (const name of [buildCache("b1"), buildCache("b2"), STATIC_CACHE, OFFLINE_BUCKET, "routemaker-corridor-v1"]) scope.stores.set(name, new Map());
   await activate(scope, "b2");
-  assert.deepEqual([...scope.stores.keys()].sort(), [buildCache("b2"), STATIC_CACHE, "routemaker-corridor-v1", OFFLINE_BUCKET].sort());
+  assert.deepEqual([...scope.stores.keys()].sort(), [buildCache("b2"), STATIC_CACHE, CELL_CACHE, "routemaker-corridor-v1", OFFLINE_BUCKET].sort());
   assert.deepEqual(scope.log.at(-1), ["claim"]);
 });
 
@@ -415,21 +421,63 @@ test("the precache list is the build's assets only: not index.html, the worker, 
   assert.deepEqual(precacheList(["index.html", "sw.js", "licenses.txt", "assets/b.js", "assets/a.css", "favicon.svg", "icons/icon-192.png"]), ["/assets/a.css", "/assets/b.js"]);
 });
 
-test("the Find food places and the climbs are left out of the precache and listed as lazy: an install does not download them", () => {
-  const names = ["index.html", "assets/index-1.js", "assets/food-Ab12.json", "assets/climbs-Cd34.json", "assets/campsites-Ef56.json", "assets/water-restrooms-9.json"];
-  assert.deepEqual(precacheList(names), ["/assets/index-1.js", "/assets/water-restrooms-9.json"]);
-  assert.deepEqual(lazyList(names), ["/assets/campsites-Ef56.json", "/assets/climbs-Cd34.json", "/assets/food-Ab12.json"]);
-  assert.equal(ruleFor(get("/assets/food-Ab12.json"), ORIGIN), "lazy");
-  assert.equal(ruleFor(get("/assets/climbs-Cd34.json"), ORIGIN), "lazy");
-  assert.equal(ruleFor(get("/assets/foodish.js"), ORIGIN), "precache");
-  assert.equal(ruleFor(get("/assets/climbs-Cd34.js"), ORIGIN), "precache");
+// ---- the map cells (lib/cellStore.ts) ---------------------------------------------------------------
+
+const cellUrl = (n) => `/assets/cell-closed-${n}-195-ab.json`;
+/** Ask the worker for `path`, and let it finish keeping it. */
+async function askCell(scope, path, build = "b1") {
+  const kept = [];
+  const answer = await respond(scope, "cell", get(path), build, (p) => kept.push(p));
+  await Promise.all(kept);
+  return answer;
+}
+
+test("the map cells and their manifest have a rule of their own", () => {
+  for (const path of [cellUrl(1), "/assets/cells-ab.json"]) assert.equal(ruleFor(get(path), ORIGIN), "cell", path);
+  for (const path of ["/assets/cellStore-ab.js", "/assets/cellsx.js"]) assert.equal(ruleFor(get(path), ORIGIN), "precache", path);
 });
 
-test("the closed sites file is lazy: the install does not download its 3.8 MB, the map fetches it once loaded", () => {
-  const names = ["assets/index-1.js", "assets/restricted-sites-Ab12.json", "assets/restricted-sitesx.js"];
-  assert.deepEqual(precacheList(names), ["/assets/index-1.js", "/assets/restricted-sitesx.js"]);
-  assert.deepEqual(lazyList(names), ["/assets/restricted-sites-Ab12.json"]);
-  assert.equal(ruleFor(get("/assets/restricted-sites-Ab12.json"), ORIGIN), "lazy");
+test("a map cell looked at is kept, answers with no signal, and stays across an update", async () => {
+  let down = false;
+  const scope = fakeScope({ network: async () => (down ? Promise.reject(new TypeError("Failed to fetch")) : new FakeResponse("rows")) });
+  await askCell(scope, cellUrl(1));
+  await activate(scope, "b2");
+  down = true;
+  assert.equal(await (await askCell(scope, cellUrl(1), "b2")).text(), "rows");
+  await assert.rejects(askCell(scope, cellUrl(2), "b2"), "one never seen fails, not an empty answer");
+});
+
+test("no map cell is dropped for another, however many are looked at", async () => {
+  const scope = fakeScope({ network: async () => new FakeResponse("rows") });
+  await askCell(scope, "/assets/cells-ab.json");
+  for (let n = 0; n < 1000; n++) await askCell(scope, cellUrl(n));
+  assert.equal(scope.stores.get(CELL_CACHE).size, 1001);
+});
+
+for (const [what, before, after, beside] of [
+  ["manifest", "/assets/cells-01.json", "/assets/cells-02.json", "/assets/cell-closed-1-195-01.json"],
+  ["square", "/assets/cell-closed-1-195-01.json", "/assets/cell-closed-1-195-02.json", "/assets/cell-closed-gated-1-195-01.json"],
+]) {
+  test(`with no signal for a new build's ${what}, or the edge failing, the copy kept before answers; online, the new one replaces it`, async () => {
+    let network = async (url) => new FakeResponse(url);
+    const scope = fakeScope({ network: (url) => network(url) });
+    await askCell(scope, before);
+    await askCell(scope, beside);
+    for (const failing of [() => Promise.reject(new TypeError("Failed to fetch")), async () => new FakeResponse("no", 503)]) {
+      network = failing;
+      assert.equal(await (await askCell(scope, after, "b2")).text(), ORIGIN + before);
+    }
+    network = async (url) => new FakeResponse(url);
+    assert.equal(await (await askCell(scope, after, "b2")).text(), ORIGIN + after);
+    assert.deepEqual([...scope.stores.get(CELL_CACHE).keys()], [ORIGIN + beside, ORIGIN + after]);
+  });
+}
+
+test("a map cell the edge refuses is not kept", async () => {
+  const scope = fakeScope({ network: async () => new FakeResponse("no", 503) });
+  assert.equal((await askCell(scope, cellUrl(1))).status, 503);
+  assert.equal((await askCell(scope, "/assets/cells-ab.json")).status, 503);
+  assert.equal(scope.stores.get(CELL_CACHE).size, 0);
 });
 
 test("a language's catalog (assets/lang-*.js) is lazy: an install does not download all 19 (v0.14.0 review)", () => {
@@ -458,24 +506,24 @@ test("the federal land, only Mass Ride's, is lazy too; the worker starts once th
 
 test("install does not fetch a lazy asset", async () => {
   const scope = fakeScope({ network: site("b1") });
-  installWorker(scope, { buildId: "b1", assets: ASSETS, lazy: ["/assets/food-1.json"] });
+  installWorker(scope, { buildId: "b1", assets: ASSETS, lazy: ["/assets/federal-land-1.json"] });
   const { settled } = await scope.dispatch("install");
   assert.equal(settled[0].status, "fulfilled");
-  assert.ok(!scope.log.some(([what, url]) => what === "fetch" && url.endsWith("/assets/food-1.json")));
-  assert.equal(scope.stores.get(buildCache("b1")).has(`${ORIGIN}/assets/food-1.json`), false);
+  assert.ok(!scope.log.some(([what, url]) => what === "fetch" && url.endsWith("/assets/federal-land-1.json")));
+  assert.equal(scope.stores.get(buildCache("b1")).has(`${ORIGIN}/assets/federal-land-1.json`), false);
 });
 
 test("a lazy asset: fetched on first use and kept, then answered from the cache (offline too)", async () => {
   let down = false;
   const up = site("b1");
   const scope = fakeScope({ network: (url, request) => (down ? Promise.reject(new TypeError("Failed to fetch")) : up(url, request)) });
-  installWorker(scope, { buildId: "b1", assets: [], lazy: ["/assets/food-1.json"] });
-  const first = await scope.dispatch("fetch", { request: get("/assets/food-1.json") });
+  installWorker(scope, { buildId: "b1", assets: [], lazy: ["/assets/federal-land-1.json"] });
+  const first = await scope.dispatch("fetch", { request: get("/assets/federal-land-1.json") });
   assert.equal((await first.responded).label, "network");
   await Promise.all(first.settled);
-  assert.ok(scope.stores.get(buildCache("b1")).has(`${ORIGIN}/assets/food-1.json`));
+  assert.ok(scope.stores.get(buildCache("b1")).has(`${ORIGIN}/assets/federal-land-1.json`));
   down = true;
-  const again = await scope.dispatch("fetch", { request: get("/assets/food-1.json") });
+  const again = await scope.dispatch("fetch", { request: get("/assets/federal-land-1.json") });
   assert.equal((await again.responded).label, "network");
 });
 
@@ -490,19 +538,19 @@ test("an update fetches a changed catalog of a language the rider used, and leav
 
 test("a lazy asset is not kept when the edge refuses it", async () => {
   const scope = fakeScope({ network: async () => new FakeResponse("no", 404, "missing") });
-  const answer = await respond(scope, "lazy", get("/assets/food-1.json"), "b1");
+  const answer = await respond(scope, "lazy", get("/assets/federal-land-1.json"), "b1");
   assert.equal(answer.status, 404);
-  assert.equal(scope.stores.get(buildCache("b1")).has(`${ORIGIN}/assets/food-1.json`), false);
+  assert.equal(scope.stores.get(buildCache("b1")).has(`${ORIGIN}/assets/federal-land-1.json`), false);
 });
 
 test("an update carries a lazy asset the rider already has, when the new build's file is the same; a changed file waits", async () => {
   const scope = fakeScope({ network: site("b2") });
-  scope.stores.set(buildCache("b1"), new Map([[`${ORIGIN}/assets/food-1.json`, new FakeResponse("f", 200, "kept-food")]]));
-  await precache(scope, "b2", ASSETS, ["/assets/food-1.json"]);
-  assert.equal(scope.stores.get(buildCache("b2")).get(`${ORIGIN}/assets/food-1.json`)?.label, "kept-food");
+  scope.stores.set(buildCache("b1"), new Map([[`${ORIGIN}/assets/federal-land-1.json`, new FakeResponse("f", 200, "kept-land")]]));
+  await precache(scope, "b2", ASSETS, ["/assets/federal-land-1.json"]);
+  assert.equal(scope.stores.get(buildCache("b2")).get(`${ORIGIN}/assets/federal-land-1.json`)?.label, "kept-land");
   const changed = fakeScope({ network: site("b3") });
-  changed.stores.set(buildCache("b1"), new Map([[`${ORIGIN}/assets/food-1.json`, new FakeResponse("f", 200, "kept-food")]]));
-  await precache(changed, "b3", ASSETS, ["/assets/food-2.json"]);
-  assert.equal(changed.stores.get(buildCache("b3")).has(`${ORIGIN}/assets/food-1.json`), false);
-  assert.equal(changed.stores.get(buildCache("b3")).has(`${ORIGIN}/assets/food-2.json`), false);
+  changed.stores.set(buildCache("b1"), new Map([[`${ORIGIN}/assets/federal-land-1.json`, new FakeResponse("f", 200, "kept-land")]]));
+  await precache(changed, "b3", ASSETS, ["/assets/federal-land-2.json"]);
+  assert.equal(changed.stores.get(buildCache("b3")).has(`${ORIGIN}/assets/federal-land-1.json`), false);
+  assert.equal(changed.stores.get(buildCache("b3")).has(`${ORIGIN}/assets/federal-land-2.json`), false);
 });

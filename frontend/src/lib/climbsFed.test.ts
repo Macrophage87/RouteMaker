@@ -15,10 +15,9 @@ import {
   feedClimbs,
   fedClimbs,
   parseClimbs,
-  type Climb,
 } from "./climbs.ts";
 
-const climbs = parseClimbs(JSON.parse(readFileSync(new URL("../climb-data/climbs.json", import.meta.url), "utf8"))) as Climb[];
+const climbs = parseClimbs(JSON.parse(readFileSync(new URL("../climb-data/climbs.json", import.meta.url), "utf8")).climbs);
 
 /** The ids the map draws from `data` with the layer's filter at zoom 14. */
 function drawn(data: { features: Array<{ properties: Record<string, unknown>; geometry: { type: string } }> }, filter: unknown[]): string[] {

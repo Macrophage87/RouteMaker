@@ -16,11 +16,11 @@ import {
   restrictedDarkPaint,
   restrictedLayers,
   restrictedLightPaint,
-  restrictedSitesFeed,
-  indexSites,
-  sitesIn,
-  type Box,
 } from "./restrictedSites.ts";
+import { restrictedSitesFeed } from "./restrictedFeed.ts";
+import { cellStore, type Box } from "./cellStore.ts";
+import { buildMapCells } from "./mapCellsPlugin.mjs";
+import { CELL_LAYERS } from "./mapCells.mjs";
 import { readFileSync } from "node:fs";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import { overlayDarkPaint, overlayLightPaint } from "./mapFlavour.ts";
@@ -196,9 +196,7 @@ function drawnIn(sites: Site[], view: Box, zoom: number): string[] {
   return out.sort();
 }
 
-test("closed sites: round sites of every kind, at every zoom they show at, the map draws the same from the sites near the view", () => {
-  const index = indexSites(siteFile);
-  assert.ok(index.features.length < siteFile.features.length / 2, "the gates and open ways are left out");
+test("closed sites: round sites of every kind, at every zoom they show at, the map draws the same from the squares near the view", async () => {
   // A site of each kind, and a named point, as the centres.
   const kinds = new Map<string, Site>();
   for (const f of siteFile.features) {
@@ -211,26 +209,37 @@ test("closed sites: round sites of every kind, at every zoom they show at, the m
     const [w, s, e, n] = boxOf(site.geometry.coordinates);
     for (const zoom of [9, 10, 11.5, 12, 13, 13.6, 14, 15, 16.5]) {
       const view = viewAt([(w + e) / 2, (s + n) / 2], zoom);
-      // As the feed gives them: the view grown by a view on each side.
-      const fedBox: Box = [view[0] - (view[2] - view[0]), view[1] - (view[3] - view[1]), view[2] + (view[2] - view[0]), view[3] + (view[3] - view[1])];
+      // As the feed gives them.
+      const m = feedMap();
+      m.move([(w + e) / 2, (s + n) / 2], zoom);
+      restrictedSitesFeed(m.map, store);
+      await settle();
       // The map draws a little past the view (a tile's buffer, a pan of half a view before the next feed).
       const seen: Box = [view[0] - (view[2] - view[0]) / 2, view[1] - (view[3] - view[1]) / 2, view[2] + (view[2] - view[0]) / 2, view[3] + (view[3] - view[1]) / 2];
       const all = drawnIn(siteFile.features, seen, zoom);
       checked += all.length;
-      assert.deepEqual(drawnIn(sitesIn(index, fedBox, zoom).features as Site[], seen, zoom), all, `zoom ${zoom}`);
+      assert.deepEqual(drawnIn(m.fed.at(-1)?.features ?? [], seen, zoom), all, `zoom ${zoom}`);
     }
   }
   assert.ok(checked > 50, "some sites were drawn");
 });
 
-test("closed sites: none fed below where they show; the gated areas only from a zoom before theirs", () => {
-  const index = indexSites(siteFile);
-  const dc: Box = [-77.6, 38.5, -76.4, 39.5];
-  assert.equal(sitesIn(index, dc, 8.9).features.length, 0);
-  const z10 = sitesIn(index, dc, 10).features;
-  assert.ok(z10.length > 0 && z10.every((f) => f.properties?.kind !== GATED_KIND));
-  assert.ok(sitesIn(index, dc, GATED_MIN_ZOOM - 1).features.some((f) => f.properties?.kind === GATED_KIND));
-});
+/** The squares the build cuts, as the site serves them; `down` names (part of) those that fail, `wait` holds answers back. */
+const cut = buildMapCells(new URL("..", import.meta.url).pathname, CELL_LAYERS.filter((layer) => layer.name.startsWith("closed")));
+function site() {
+  const asked: string[] = [];
+  const state = { down: "", wait: Promise.resolve() };
+  const store = cellStore(`/assets/${cut.manifestFile}`, {
+    fetch: async (url: string) => {
+      asked.push(url.slice("/assets/".length));
+      await state.wait;
+      if (state.down && url.includes(state.down)) throw new TypeError("Failed to fetch");
+      return new Response(cut.files.get(url.slice("/assets/".length)));
+    },
+  });
+  return { asked, state, store };
+}
+const { store } = site();
 
 function feedMap() {
   const fed: Array<{ features: Site[] }> = [];
@@ -249,125 +258,185 @@ function feedMap() {
     },
   };
 }
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const gated = (d: { features: Site[] }) => d.features.some((f) => f.properties?.kind === GATED_KIND);
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const DC: [number, number] = [-77.02, 38.87];
+const BALTIMORE: [number, number] = [-76.6, 39.29];
 
-test("closed sites: the file is read once a zoom shows them, fed near the view, again only far off or at another zoom tier", async () => {
+test("closed sites: only the squares near the view are fetched, the gated ones only from a zoom before theirs", async () => {
   const m = feedMap();
-  let loads = 0;
-  const warmed: string[] = [];
-  const feed = restrictedSitesFeed(m.map, "/assets/x.json", {
-    load: async () => {
-      loads++;
-      return siteFile;
-    },
-    warm: async (url) => warmed.push(url),
-    events: new EventTarget(),
-  });
+  const { asked, store } = site();
+  const feed = restrictedSitesFeed(m.map, store);
   feed.update();
   await settle();
-  assert.equal(loads, 0, "not read while zoomed out");
-  assert.deepEqual(warmed, ["/assets/x.json"], "fetched unread at once, for the service worker to keep");
-  m.move([-77.02, 38.87], 12);
+  assert.equal(asked.length, 0, "nothing fetched while zoomed out");
+  m.move(DC, 12);
   feed.update();
   feed.update();
   await settle();
-  assert.equal(loads, 1);
   assert.equal(m.fed.length, 1);
-  assert.ok(m.fed[0].features.length > 0 && m.fed[0].features.every((f) => f.properties?.kind !== GATED_KIND));
+  assert.ok(m.fed[0].features.length > 0 && !gated(m.fed[0]));
+  assert.ok(m.fed[0].features.every((f) => !f.geometry.type.endsWith("LineString")), "the open ways are the API's");
+  assert.ok(asked.length <= 5 && asked.every((name) => !name.includes("gated")), asked.join());
   m.move([-77.021, 38.871], 12);
   feed.update();
+  await settle();
   assert.equal(m.fed.length, 1, "a small pan feeds nothing new");
-  m.move([-76.6, 39.29], 12);
+  m.move(BALTIMORE, 12);
   feed.update();
+  await settle();
   assert.equal(m.fed.length, 2, "far off");
-  m.move([-76.6, 39.29], 14.2);
+  m.move(BALTIMORE, GATED_MIN_ZOOM - 1);
   feed.update();
-  assert.equal(m.fed.length, 3, "the gated areas' zoom");
-  assert.ok(m.fed[2].features.some((f) => f.properties?.kind === GATED_KIND));
-  m.move([-76.6, 39.29], 6);
+  await settle();
+  assert.equal(m.fed.length, 3);
+  assert.ok(gated(m.fed[2]), "the gated areas, a zoom early");
+  m.move(BALTIMORE, 6);
   feed.update();
-  assert.equal(m.fed.length, 4);
-  assert.equal(m.fed[3].features.length, 0, "let go when zoomed out");
   feed.update();
-  assert.equal(m.fed.length, 4);
-  assert.equal(loads, 1);
+  assert.deepEqual([m.fed.length, m.fed[3].features.length], [4, 0], "let go when zoomed out");
+  assert.equal(new Set(asked).size, asked.length, "no square twice");
 });
 
-test("closed sites: a failed fetch is not tried again at every move", async () => {
+test("closed sites: what is drawn stays until the new squares are in, and a late answer never replaces a newer one", async () => {
   const m = feedMap();
-  let loads = 0;
-  m.move([-77.02, 38.87], 12);
-  const feed = restrictedSitesFeed(m.map, "/assets/x.json", {
-    load: async () => {
-      loads++;
-      throw new Error("offline");
-    },
-    warm: async () => assert.fail("read at once when zoomed in: no second fetch"),
-    events: new EventTarget(),
-  });
+  const { state, store } = site();
+  const feed = restrictedSitesFeed(m.map, store);
+  m.move(DC, 12);
+  feed.update();
+  await settle();
+  let arrive = () => {};
+  state.wait = new Promise((resolve) => (arrive = resolve));
+  m.move(BALTIMORE, 12);
+  feed.update();
+  await settle();
+  assert.equal(m.fed.length, 1, "nothing cleared while they load");
+  m.move(DC, 12);
+  feed.update();
+  await settle();
+  assert.deepEqual(m.fed[1], m.fed[0]);
+  arrive();
+  await settle();
+  assert.equal(m.fed.length, 2, "Baltimore's came after the rider was back in DC");
+});
+
+/** A feed whose answers the test gives, in any order: `answers[n]` is the nth ask's. */
+function heldFeed() {
+  const m = feedMap();
+  const answers: Array<{ box: Box; early: (rows: unknown[]) => void; whole: (rows: unknown[]) => void }> = [];
+  const rows = (_: readonly string[], box: Box, early: (rows: unknown[]) => void) =>
+    new Promise((resolve) => answers.push({ box, early, whole: (got) => resolve({ rows: got, complete: true, count: 1, all: false }) }));
+  const feed = restrictedSitesFeed(m.map, { rows } as never);
+  const go = async (to: [number, number], zoom = 12) => {
+    m.move(to, zoom);
+    feed.update();
+    await settle();
+  };
+  return { ...m, answers, go };
+}
+const siteAt = ([x, y]: [number, number]): Site => ({ geometry: { type: "Polygon", coordinates: [[[x, y], [x, y + 0.001], [x + 0.001, y], [x, y]]] } });
+
+test("closed sites: with one square slow, the sites already in are drawn before it comes", async () => {
+  const { fed, answers, go } = heldFeed();
+  await go(DC);
+  answers[0].early([siteAt(DC)]);
+  assert.deepEqual(fed.map((d) => d.features.length), [1]);
+  answers[0].whole([siteAt(DC), siteAt([DC[0], DC[1] + 0.001])]);
+  await settle();
+  assert.deepEqual(fed.map((d) => d.features.length), [1, 2]);
+});
+
+test("closed sites: while a pan's sites load, an answer from before it that covers the view is drawn, and one that does not is not", async () => {
+  for (const [degrees, drawn] of [[0.05, 1], [0.3, 0]] as const) {
+    const { fed, answers, go } = heldFeed();
+    await go(DC);
+    await go([DC[0] + degrees, DC[1]]);
+    assert.equal(answers.length, 2);
+    answers[0].whole([siteAt(DC)]);
+    await settle();
+    assert.equal(fed.length, drawn, `panned ${degrees} degrees`);
+    answers[1].whole([siteAt(DC)]);
+    await settle();
+    assert.equal(fed.length, drawn + 1);
+  }
+});
+
+test("closed sites: a square that fails leaves the others drawn, and is tried again later, not at every move", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  const m = feedMap();
+  const { asked, state, store } = site();
+  const feed = restrictedSitesFeed(m.map, store);
+  state.down = "gated";
+  m.move(DC, 14);
+  feed.update();
+  await settle();
+  assert.ok(m.fed.length === 1 && m.fed[0].features.length > 0 && !gated(m.fed[0]));
+  const before = asked.length;
+  feed.update();
+  await settle();
+  assert.equal(asked.length, before);
+  state.down = "";
+  t.mock.timers.tick(30_000);
+  feed.update();
+  await settle();
+  assert.ok(gated(m.fed[1]));
+});
+
+test("closed sites: with nothing loaded the map is left as it is, and tried again later", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  const m = feedMap();
+  const { asked, state, store } = site();
+  state.down = "cells-";
+  const feed = restrictedSitesFeed(m.map, store);
+  m.move(DC, 12);
+  feed.update();
   await settle();
   feed.update();
   await settle();
-  assert.equal(loads, 1);
-  assert.equal(m.fed.length, 0);
+  assert.deepEqual([asked.length, m.fed.length], [1, 0]);
+  state.down = "";
+  t.mock.timers.tick(30_000);
+  feed.update();
+  await settle();
+  assert.equal(m.fed.length, 1);
 });
 
-test("closed sites: back online, a failed fetch is tried again at once", async () => {
+test("closed sites: back online, a square that failed is tried again at once, without a move", async () => {
   const m = feedMap();
+  const { asked, state, store } = site();
   const events = new EventTarget();
-  let warms = 0;
-  let online = false;
-  m.move([-77.02, 38.87], 12);
-  restrictedSitesFeed(m.map, "/assets/x.json", {
-    load: async () => (online ? siteFile : Promise.reject(new Error("offline"))),
-    warm: async () => warms++,
-    events,
-  });
+  m.move(DC, 14);
+  state.down = "gated";
+  restrictedSitesFeed(m.map, store, events);
   await settle();
-  assert.equal(m.fed.length, 0);
-  online = true;
+  assert.ok(m.fed.length === 1 && !gated(m.fed[0]));
+  state.down = "";
   events.dispatchEvent(new Event("online"));
   await settle();
-  assert.equal(m.fed.length, 1, "fed without waiting for a move");
-  assert.equal(warms, 0);
-});
-
-test("closed sites: a fetch to keep it offline that failed is tried again back online", async () => {
-  const m = feedMap();
-  const events = new EventTarget();
-  let warms = 0;
-  restrictedSitesFeed(m.map, "/assets/x.json", {
-    load: async () => assert.fail("not read while zoomed out"),
-    warm: async () => {
-      warms++;
-      if (warms === 1) throw new Error("offline");
-    },
-    events,
-  });
-  await settle();
+  assert.ok(m.fed.length === 2 && gated(m.fed[1]));
+  const before = asked.length;
   events.dispatchEvent(new Event("online"));
   await settle();
-  events.dispatchEvent(new Event("online"));
-  await settle();
-  assert.equal(warms, 2, "once more after the failure, then not again");
+  assert.deepEqual([asked.length, m.fed.length], [before, 2], "with nothing missing, nothing is asked for");
 });
 
-test("closed sites: a load that ends after the map is gone feeds nothing", async () => {
+test("closed sites: squares that come after the map is gone feed nothing, and nothing more is asked for", async () => {
   const m = feedMap();
+  const { asked, state, store } = site();
   const events = new EventTarget();
-  let finish: (data: unknown) => void = () => undefined;
-  m.move([-77.02, 38.87], 12);
-  const feed = restrictedSitesFeed(m.map, "/assets/x.json", {
-    load: () => new Promise((resolve) => (finish = resolve)),
-    warm: async () => undefined,
-    events,
-  });
+  let arrive = () => {};
+  state.wait = new Promise((resolve) => (arrive = resolve));
+  m.move(DC, 12);
+  const feed = restrictedSitesFeed(m.map, store, events);
+  await settle();
   feed.dispose();
-  finish(siteFile);
+  arrive();
   await settle();
+  const before = asked.length;
+  m.move(BALTIMORE, 12);
   events.dispatchEvent(new Event("online"));
   feed.update();
   await settle();
-  assert.equal(m.fed.length, 0);
+  assert.deepEqual([asked.length, m.fed.length], [before, 0]);
 });

@@ -182,7 +182,8 @@ export interface DetourDeps {
   /** Where the rider is (the ride's own fix). */
   here: LonLat;
   water: () => Promise<WaterPoint[] | null>;
-  food: () => Promise<FoodPlace[] | null>;
+  /** Find food's places nearest `from` that match the words (every place for ""), enough to rank. */
+  food: (from: LonLat, query: string) => Promise<FoodPlace[] | null>;
   repair: () => Promise<RepairPlace[] | null>;
   /** The campsites as places (campsites.ts loadCampsitePlaces), fetched as the ride starts: that file is not in the first load. */
   campsites: () => Promise<NearestPlace[] | null>;
@@ -335,7 +336,7 @@ export async function findDetour(deps: DetourDeps, ask: DetourAsk): Promise<Deto
       : { said: outcome.said };
   }
   if (kind === "food") {
-    const data = await deps.food();
+    const data = await deps.food(deps.here, "");
     if (!data) return { said: FOOD_NOT_READY };
     return rank(deps, "food", foodNearestPlaces(data));
   }
@@ -353,11 +354,11 @@ export async function findDetour(deps: DetourDeps, ask: DetourAsk): Promise<Deto
   // The box's own words: Find food's matches and the place search's answers, measured together.
   const terms = foodTerms(query);
   const [food, searched] = await Promise.all([
-    deps.food().catch(() => null),
+    // A word that means every place ("anything") is not a food search here: only the place search answers it.
+    terms.all ? null : deps.food(deps.here, query).catch(() => null),
     deps.geocode(query, roundedBias(deps.here)).catch((): GeoResult => ({ ok: false, status: 0 })),
   ]);
-  // A word that means every place ("anything") is not a food search here: only the place search answers it.
-  const foodMatches = food && !terms.all ? foodNearestPlaces(food.filter((p) => matchesFood(p, terms))) : [];
+  const foodMatches = food ? foodNearestPlaces(food.filter((p) => matchesFood(p, terms))) : [];
   const found = searched.ok ? searchedPlaces(searched.places) : [];
   const places = mergeCandidates(foodMatches, found);
   // Neither answered: say why the place search did not, rather than that nothing matches.
