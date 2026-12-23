@@ -37,7 +37,11 @@ What is kept, and nothing else (core.transit's docstring has the method):
 - **patterns:** per stop order of each route, the median run time from its first stop to each
   later one per band of the service day (core.transit.BANDS), and every trip's departure from the
   first stop by service id, with whether the trip takes a bike (systems.json `bike.vehicle`;
-  `trip` reads GTFS `bikes_allowed`; `bike.no_routes` names the routes that take none).
+  `trip` reads GTFS `bikes_allowed`; `bike.no_routes` names the routes that take none), and the
+  places in its stop order where riders may not get on (`no_board`) or off (`no_alight`: GTFS
+  `pickup_type` and `drop_off_type` 1; a phone-ahead stop, 2 or 3, counts as served), written only
+  where there are any. A stop with neither (a yard) is left out, and so are the routes
+  systems.json `skip_routes` names (an agency's test routes).
 - **GTFS ids:** each stop's GTFS stop ids (`ids`: a station's platforms and parent) and each
   system's kept routes by GTFS route id (`route_ids`), so a realtime feed's predictions, which
   name stops and routes by id, find the stop a card is open for (core.live_arrivals).
@@ -398,17 +402,24 @@ def kept_routes(feed, config: dict) -> tuple[set[str] | None, set[str]]:
     several systems: PRT's buses, its light rail and its inclines). None keeps every route.
     `bike.no_routes`: a pattern matched in full against a route's short name (else its id), for
     the routes whose buses carry no bike by the agency's own rule (OmniRide's commuter Express);
-    their trips are kept for the walking ride types, with no bike."""
+    their trips are kept for the walking ride types, with no bike.
+    `skip_routes`: a pattern matched the same way, for routes in the feed that no rider can take
+    (Fairfax Connector's test routes)."""
     types = {str(t) for t in config.get("route_types") or ()}
     no_bike = config["bike"].get("no_routes")
     pattern = re.compile(no_bike) if no_bike else None
-    kept: set[str] | None = set() if types else None
+    skip = re.compile(config["skip_routes"]) if config.get("skip_routes") else None
+    kept: set[str] | None = set() if types or skip else None
     without: set[str] = set()
     for row in _rows(feed, "routes.txt"):
         route = row["route_id"]
-        if kept is not None and (row.get("route_type") or "").strip() in types:
-            kept.add(route)
         short = (row.get("route_short_name") or "").strip() or route
+        if (
+            kept is not None
+            and (not types or (row.get("route_type") or "").strip() in types)
+            and not (skip and skip.fullmatch(short))
+        ):
+            kept.add(route)
         if pattern is not None and pattern.fullmatch(short):
             without.add(route)
     return kept, without
@@ -443,6 +454,12 @@ def interpolated(rows: list[tuple]) -> list[tuple[int, str, int]]:
     return out
 
 
+def _barred(value: str | None) -> bool:
+    """A stop time's `pickup_type` or `drop_off_type`: 1 is none there; blank is as usual, and a
+    phone-ahead stop (2, 3) is served."""
+    return (value or "").strip() == "1"
+
+
 def patterns(
     feed,
     services: dict[str, str],
@@ -452,8 +469,9 @@ def patterns(
     routes: set[str] | None = None,
     no_bike: frozenset[str] | set[str] = frozenset(),
 ) -> list[dict]:
-    """Per (route, stop order): median runs per band, and each trip's first departure (minutes
-    of the service day, times two, plus 1 where it takes a bike) by service id.
+    """Per (route, stop order, where riders get on and off): median runs per band, and each trip's
+    first departure (minutes of the service day, times two, plus 1 where it takes a bike) by
+    service id.
 
     `stop_key` maps a GTFS stop id to the output's stop index, or None to drop the stop.
     `routes` (`kept_routes`): only these route ids' trips, None for all; `no_bike`: route ids
@@ -478,6 +496,8 @@ def patterns(
         if wanted(row)
     }
     times: dict[str, list[tuple[int, str, int]]] = {}
+    # (trip, stop sequence) -> (riders may get on, and off), where they may not do both
+    limits: dict[tuple[str, int], tuple[bool, bool]] = {}
     for row in _rows(feed, "stop_times.txt"):
         trip = row["trip_id"]
         if trip not in trips:
@@ -486,6 +506,9 @@ def patterns(
         if seconds is None:
             seconds = _seconds(row.get("arrival_time"))
         distance = (row.get("shape_dist_traveled") or "").strip()
+        no_on, no_off = _barred(row.get("pickup_type")), _barred(row.get("drop_off_type"))
+        if no_on or no_off:
+            limits[trip, int(row["stop_sequence"])] = (not no_on, not no_off)
         times.setdefault(trip, []).append(
             (
                 int(row["stop_sequence"]),
@@ -499,27 +522,41 @@ def patterns(
         repeat.setdefault(row["trip_id"], []).append(
             (_seconds(row["start_time"]), _seconds(row["end_time"]), int(row["headway_secs"]))
         )
-    # (name, stops) -> {"runs": band -> [runs], "trips": service -> [encoded departures]}
+    # (name, stops, no_board, no_alight) ->
+    # {"runs": band -> [runs], "trips": service -> [encoded departures]}
     found: dict[tuple, dict] = {}
     for trip, raw in times.items():
         raw.sort(key=lambda r: r[0])
         rows = interpolated(raw)
         route, service, bike = trips[trip]
-        stops, deps = [], []
-        for _seq, stop_id, seconds in rows:
+        stops, deps, served = [], [], []
+        for seq, stop_id, seconds in rows:
             key = stop_key(stop_id)
-            if key is None or (stops and stops[-1] == key):
+            on, off = limits.get((trip, seq), (True, True))
+            if key is None or not (on or off):
+                continue
+            if stops and stops[-1] == key:
+                served[-1] = (served[-1][0] or on, served[-1][1] or off)
                 continue
             stops.append(key)
             deps.append(seconds)
+            served.append((on, off))
         if len(stops) < 2:
             continue
+        # Nobody gets off at the first stop or on at the last, whether or not the feed says so.
+        no_board = tuple(i for i, (on, _off) in enumerate(served[:-1]) if not on)
+        no_alight = tuple(i for i, (_on, off) in enumerate(served) if i and not off)
         runs = [d - deps[0] for d in deps]
         starts = [deps[0]]
         if trip in repeat:
-            starts = [t for begin, end, every in repeat[trip] for t in range(begin, end, every)]
+            # From the trip's first stop in the feed, which may be one left out above.
+            lead = deps[0] - rows[0][2]
+            starts = [
+                t + lead for begin, end, every in repeat[trip] for t in range(begin, end, every)
+            ]
         pattern = found.setdefault(
-            (names.get(route, route), tuple(stops)), {"runs": {}, "trips": {}, "shape": ""}
+            (names.get(route, route), tuple(stops), no_board, no_alight),
+            {"runs": {}, "trips": {}, "shape": ""},
         )
         # The first trip's track that names one: the pattern's line on the map (shapes.txt).
         if not pattern["shape"] and shape_of.get(trip):
@@ -530,7 +567,7 @@ def patterns(
                 pattern["runs"].setdefault(band, []).append(runs)
             pattern["trips"].setdefault(service, []).append((first // 60) * 2 + bike)
     out = []
-    for (name, stops), found_pattern in sorted(found.items()):
+    for (name, stops, no_board, no_alight), found_pattern in sorted(found.items()):
         runs = []
         for index in range(len(BANDS)):
             rows = found_pattern["runs"].get(index)
@@ -547,6 +584,8 @@ def patterns(
                 "trips": {
                     sid: sorted(deps) for sid, deps in sorted(found_pattern["trips"].items())
                 },
+                **({"no_board": list(no_board)} if no_board else {}),
+                **({"no_alight": list(no_alight)} if no_alight else {}),
                 **({"shape_id": found_pattern["shape"]} if found_pattern["shape"] else {}),
             }
         )

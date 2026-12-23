@@ -329,7 +329,8 @@ client = Feeds()
 
 def _pattern_for(schedule, system: int, platforms, trip: gtfs_rt.TripUpdate, pos: int, route):
     """The scheduled pattern through the card's stop that this trip runs: the one holding most of
-    its later stops (by their GTFS ids), its route's first, then the longest. None where no
+    its later stops (by their GTFS ids), its route's first, then one that lets riders on here, then
+    the longest; and whether that one lets riders on here. (None, True) where no
     pattern leaving here holds any of them (a feed that gives only the next stop): its way is
     then not said."""
     later = set()
@@ -338,8 +339,8 @@ def _pattern_for(schedule, system: int, platforms, trip: gtfs_rt.TripUpdate, pos
         if found is not None:
             later.add(found.index)
     if not later:
-        return None
-    best, best_key = None, None
+        return None, True
+    best, best_key, best_boards = None, None, True
     for platform in platforms:
         for p_index, at in schedule.at_stop.get(platform.index, ()):
             pattern = schedule.patterns[p_index]
@@ -348,10 +349,12 @@ def _pattern_for(schedule, system: int, platforms, trip: gtfs_rt.TripUpdate, pos
             overlap = len(later.intersection(pattern.stops[at + 1 :]))
             if overlap == 0:
                 continue
-            key = (overlap, route is not None and pattern.route == route, len(pattern.stops))
+            boards = pattern.boards_at(at)
+            named = route is not None and pattern.route == route
+            key = (overlap, named, boards, len(pattern.stops))
             if best_key is None or key > best_key:
-                best, best_key = pattern, key
-    return best
+                best, best_key, best_boards = pattern, key, boards
+    return best, best_boards
 
 
 def system_arrivals(
@@ -359,7 +362,8 @@ def system_arrivals(
 ) -> list[Arrival]:
     """One system's next arrivals at the card's platforms, by line and way."""
     route_names = dict(system.route_ids)
-    ids = {i for p in platforms for i in p.ids}
+    # Only the platforms where some bus lets riders on: elsewhere none is one to board.
+    ids = {i for p in platforms if schedule.serves(p.index, True) for i in p.ids}
     found: dict[tuple[str, str | None], list[int]] = {}
     for stop_id in ids:
         for when, number, pos in reading.at_stop.get(stop_id, ()):
@@ -367,7 +371,9 @@ def system_arrivals(
                 continue
             trip = reading.trips[number]
             named = route_names.get(trip.route_id) if trip.route_id else None
-            pattern = _pattern_for(schedule, system.index, platforms, trip, pos, named)
+            pattern, boards = _pattern_for(schedule, system.index, platforms, trip, pos, named)
+            if not boards:
+                continue
             if pattern is None and pos == len(trip.stops) - 1 and len(trip.stops) > 1:
                 continue  # the trip ends here
             route = named or (pattern.route if pattern is not None else None)

@@ -2567,6 +2567,12 @@ metro-typical.json from each line's page (`https://www.wmata.com/ridertools/line
   `shapes.txt`, a bus, or Metro on its typical timetable is drawn straight from stop to stop, as
   before. A schedule built before this keeps working, with straight lines, until the next refresh.
 
+- Riders board only where the feed lets them on and get off only where it lets them off
+  (`pickup_type` and `drop_off_type` 1 in `stop_times.txt`: most commuter bus stops are one or the
+  other). A stop with neither (a rail yard) is left out, and so are the routes systems.json
+  `skip_routes` names (Fairfax Connector's test routes). A schedule built before 2026-12-23 keeps
+  working, with every stop taken as both, until the next build.
+
 **More systems (2026-12-18).** The owner: rail "if they allow bikes and have reasonable headways",
 and "Do all the busses too". systems.json now also lists LocalLink (MDOT MTA), Ride On, Fairfax
 Connector, DASH, ART, CUE, Loudoun County Transit (local buses only: `bike.no_routes` takes the

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -163,6 +164,19 @@ def test_a_bus_that_ends_at_the_stop_is_not_one_to_board(schedule) -> None:
     body = feed(trip("b1", stop("1002", int(NOW) + 60), stop("1003", int(NOW) + 300)))
     found, _ = arrivals(schedule, body, point=BUS_BAY)
     assert found == []
+
+
+def test_a_bus_that_only_lets_riders_off_at_the_stop_is_not_one_to_board(schedule) -> None:
+    stanton = next(s.index for s in schedule.stops if s.ids == ("1002",))
+    patterns = [
+        replace(p, no_board=frozenset({p.stops.index(stanton)})) if stanton in p.stops else p
+        for p in schedule.patterns
+    ]
+    drop_off = replace(schedule, patterns=patterns)
+    whole = trip("b1", stop("1002", int(NOW) + 60), stop("1003", int(NOW) + 300))
+    only_next = trip("b2", stop("1002", int(NOW) + 120))
+    assert arrivals(schedule, feed(whole, only_next))[0]
+    assert arrivals(drop_off, feed(whole, only_next))[0] == []
 
 
 def test_no_feed_no_key_or_no_prediction_is_no_live_times(schedule, settings, monkeypatch) -> None:

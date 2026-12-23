@@ -450,6 +450,18 @@ class Pattern:
     # empty where the feed has none (scripts/build_transit_schedule.py shape_cuts).
     shape: tuple[tuple[float, float], ...] = ()
     cuts: tuple[int, ...] = ()
+    # The places in `stops` where riders may not get on, and may not get off (a commuter bus's
+    # stops: on at one end, off at the other). Empty in a schedule built before they were read.
+    no_board: frozenset[int] = frozenset()
+    no_alight: frozenset[int] = frozenset()
+
+    def boards_at(self, pos: int) -> bool:
+        """Whether riders get on at place `pos`: never at the last stop."""
+        return pos < len(self.stops) - 1 and pos not in self.no_board
+
+    def alights_at(self, pos: int) -> bool:
+        """Whether riders get off at place `pos`: never at the first stop."""
+        return pos > 0 and pos not in self.no_alight
 
     def runs_at(self, minute: float) -> tuple[int, ...]:
         """The run times of the band at `minute`, else the nearest band's."""
@@ -527,6 +539,13 @@ class Schedule:
         for stop in self.stops:
             self.grid.setdefault(_cell(stop.point), []).append(stop.index)
         self._by_id: dict[tuple[int, str], int] | None = None
+
+    def serves(self, stop: int, boarding: bool) -> bool:
+        """Whether any pattern lets riders on (`boarding`) or off at the stop."""
+        return any(
+            self.patterns[p].boards_at(pos) if boarding else self.patterns[p].alights_at(pos)
+            for p, pos in self.at_stop.get(stop, ())
+        )
 
     def stop_by_id(self, system: int, stop_id: str) -> Stop | None:
         """A system's stop by one of its GTFS stop ids (`Stop.ids`), or None."""
@@ -784,7 +803,18 @@ def parse(doc: dict) -> Schedule:
         if len(cuts) != len(stops_of) or any(not 0 <= c < len(shape) for c in cuts):
             shape, cuts = (), ()
         patterns.append(
-            Pattern(i, int(p["system"]), str(p["route"]), stops_of, runs, trips, shape, cuts)
+            Pattern(
+                i,
+                int(p["system"]),
+                str(p["route"]),
+                stops_of,
+                runs,
+                trips,
+                shape,
+                cuts,
+                frozenset(int(x) for x in p.get("no_board") or ()),
+                frozenset(int(x) for x in p.get("no_alight") or ()),
+            )
         )
     return Schedule(
         systems,
@@ -1566,6 +1596,8 @@ class _Day:
             if patterns is not None and p_index not in patterns:
                 continue
             pattern = schedule.patterns[p_index]
+            if not pattern.boards_at(pos):
+                continue
             trips = self.trips_from(pattern, pos, minute)
             if not trips or trips[0][0] - minute > self.max_wait_min:
                 continue
@@ -1575,7 +1607,9 @@ class _Day:
             runs = pattern.runs_at(trips[0][1])
             for later in range(pos + 1, len(pattern.stops)):
                 to = pattern.stops[later]
-                if to == stop or (targets is not None and to not in targets):
+                if to == stop or not pattern.alights_at(later):
+                    continue
+                if targets is not None and to not in targets:
                     continue
                 if self.bike and not schedule.stops[to].bike:
                     continue
@@ -2112,14 +2146,17 @@ def _quicker(*ends: _End | None) -> _End | None:
     return min(found, key=lambda e: e.seconds) if found else None
 
 
-def _candidates(schedule: Schedule, point, bike: bool, rail_m: float, bus_m: float):
-    """The stops tried at one end: the nearest stations (routed first), the nearest of every
-    rail system, and the nearest bus stops. Returns (nearest stations, the rest)."""
+def _candidates(
+    schedule: Schedule, point, bike: bool, rail_m: float, bus_m: float, *, boarding: bool
+):
+    """The stops tried at one end, of those where riders get on (`boarding`) or off: the
+    nearest stations (routed first), the nearest of every rail system, and the nearest bus stops.
+    Returns (nearest stations, the rest)."""
     rail, others, per_system, buses = [], [], {}, []
     for distance, stop in schedule.near(point, max(rail_m, bus_m)):
         if bike and not stop.bike:
             continue
-        if not schedule.at_stop.get(stop.index):
+        if not schedule.serves(stop.index, boarding):
             continue
         if stop.rail and distance <= rail_m:
             if len(rail) < STATION_CANDIDATES:
@@ -2543,6 +2580,8 @@ def _runs(day: _Day, patterns: list[Pattern]) -> bool:
     minute = day.moment.minute
     for pattern in patterns:
         for pos in range(len(pattern.stops) - 1):
+            if not pattern.boards_at(pos):
+                continue
             deps = day.departures(pattern, pos, minute)
             if deps and deps[0] - minute <= day.max_wait_min:
                 return True
@@ -2861,8 +2900,8 @@ def station_times(
             (p_index, pos)
             for platform in platforms
             for p_index, pos in schedule.at_stop.get(platform.index, ())
-            # it ends here: nothing leaves on it
-            if pos < len(schedule.patterns[p_index].stops) - 1
+            # it ends here, or only lets riders off: nobody leaves on it
+            if schedule.patterns[p_index].boards_at(pos)
         )
         # Each route's ways are read against its longest pattern through this station, not the
         # system's: MARC's feed names all three lines "MARC", and against the Brunswick Line's
@@ -2980,11 +3019,11 @@ def _search_days(day: _Day, moments: list[Moment], starts, ends, speed: float) -
     return found
 
 
-def _hop_stops(schedule: Schedule, point, other, bike: bool) -> list[Stop]:
+def _hop_stops(schedule: Schedule, point, other, bike: bool, *, boarding: bool) -> list[Stop]:
     """The stations and stops a hop past a busy stretch tries at one of its ends, `point`:
     only those nearer it than the stretch's `other` end, so the hop boards before the
     stretch and gets off after it."""
-    near, more = _candidates(schedule, point, bike, HOP_NEAR_M, HOP_NEAR_M)
+    near, more = _candidates(schedule, point, bike, HOP_NEAR_M, HOP_NEAR_M, boarding=boarding)
     return [s for s in near + more if _distance(s.point, point) < _distance(s.point, other)]
 
 
@@ -3039,8 +3078,10 @@ def plan_bike(
         ),
         direct=True,
     )
-    near_start, more_start = _candidates(schedule, start, True, reach_m, RIDE_TO_STOP_M)
-    near_end, more_end = _candidates(schedule, end, True, reach_m, RIDE_TO_STOP_M)
+    near_start, more_start = _candidates(
+        schedule, start, True, reach_m, RIDE_TO_STOP_M, boarding=True
+    )
+    near_end, more_end = _candidates(schedule, end, True, reach_m, RIDE_TO_STOP_M, boarding=False)
     hops: list[Option] = []
     if not _window_note(schedule, moment):
         starts = [
@@ -3071,11 +3112,11 @@ def plan_bike(
         if hop:
             hop_starts = [
                 _ride_to(schedule, start, s, None, speed_kmh, day.pricing)
-                for s in _hop_stops(schedule, hop[0], hop[1], True)
+                for s in _hop_stops(schedule, hop[0], hop[1], True, boarding=True)
             ]
             hop_ends = {
                 s.index: _ride_from(schedule, end, s, None, speed_kmh, day.pricing)
-                for s in _hop_stops(schedule, hop[1], hop[0], True)
+                for s in _hop_stops(schedule, hop[1], hop[0], True, boarding=False)
             }
             hops = _worth_the_wait(
                 _hops(day, moments, hop_starts, hop_ends, speed_kmh), direct.total_s
@@ -3171,8 +3212,12 @@ def plan_bikeshare(
         )
     # Bikeshare directly there first, so its ride has the router before anything else.
     direct = _share_direct(start, end, services, snapshot, party)
-    near_start, more_start = _candidates(schedule, start, False, BIKE_TO_STATION_M, WALK_TO_STOP_M)
-    near_end, more_end = _candidates(schedule, end, False, BIKE_TO_STATION_M, WALK_TO_STOP_M)
+    near_start, more_start = _candidates(
+        schedule, start, False, BIKE_TO_STATION_M, WALK_TO_STOP_M, boarding=True
+    )
+    near_end, more_end = _candidates(
+        schedule, end, False, BIKE_TO_STATION_M, WALK_TO_STOP_M, boarding=False
+    )
     hops: list[Option] = []
     if not _window_note(schedule, moment):
         # The walks to and from the nearest stations walked by the router (hunt 4, X4-1).
@@ -3199,12 +3244,12 @@ def plan_bikeshare(
             hop_starts = _best_few(
                 [
                     _share_to(schedule, s, start, snapshot, party)
-                    for s in _hop_stops(schedule, hop[0], hop[1], False)
+                    for s in _hop_stops(schedule, hop[0], hop[1], False, boarding=True)
                 ],
                 STATION_CANDIDATES + BUS_STOPS_NEAR,
             )
             hop_ends = {}
-            for s in _hop_stops(schedule, hop[1], hop[0], False):
+            for s in _hop_stops(schedule, hop[1], hop[0], False, boarding=False):
                 shared = _share_from(schedule, s, end, snapshot, party)
                 if shared is not None:
                     hop_ends[s.index] = shared
@@ -3250,8 +3295,12 @@ def plan_walk_transit(schedule, start, end, when: datetime, services: Services) 
     day = _Day(schedule, moment, bike=False)
     found: list[Option] = []
     notes = _window_note(schedule, moment)
-    near_start, more_start = _candidates(schedule, start, False, WALK_TO_STATION_M, WALK_TO_STOP_M)
-    near_end, more_end = _candidates(schedule, end, False, WALK_TO_STATION_M, WALK_TO_STOP_M)
+    near_start, more_start = _candidates(
+        schedule, start, False, WALK_TO_STATION_M, WALK_TO_STOP_M, boarding=True
+    )
+    near_end, more_end = _candidates(
+        schedule, end, False, WALK_TO_STATION_M, WALK_TO_STOP_M, boarding=False
+    )
     if not _window_note(schedule, moment):
         # The walks to and from the nearest stations walked by the router, as Own Bike + 🚆🚌
         # rides to its own (hunt 4, X4-1: a station across a channel ranked first on the
