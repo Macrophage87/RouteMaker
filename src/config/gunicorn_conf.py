@@ -1,20 +1,13 @@
 """gunicorn's settings for the api (docker/api-entrypoint.sh: `-c python:config.gunicorn_conf`).
 
-The app and its big committed data files are loaded once, in the master, and shared with the
-workers copy-on-write (`preload_app`, `when_ready`). Loaded lazily, each of six workers kept its
-own copy (about +250 MB a worker with all of them, measured locally 2026-12-23), and the 2 GiB
-api was OOM-killed many times a day (2026-12-21 to 12-23). `gc.freeze()` keeps a worker's
-collections off the shared objects' headers, which would otherwise copy their pages.
+The app and its committed data files load once in the master and are shared copy-on-write
+(preload_app, when_ready); gc.freeze() keeps workers from copying those pages.
 
-A worker that has grown past GUNICORN_RECYCLE_RSS_MB of memory of its own (private pages, not
-the ones it shares with the master) is retired after the request it has just answered, and the
-arbiter forks a fresh one in its place. A sync worker keeps the memory a large plan grew it to.
-`--max-requests` (the entrypoint) stays as the backstop.
-
-A worker running a later look for a calmer route (core.calmer_later) is not retired: the look
-is a daemon thread of this process, and the worker's exit would cut it off. The look calls
-`retire_after_look` as it ends, so a worker the look grew is retired then, not after its next
-request.
+A worker holding more than GUNICORN_RECYCLE_OWN_MB of memory of its own (USS: not the pages it
+shares with the master) is retired after its request and a fresh one forked; `--max-requests`
+(the entrypoint) is the backstop. Not while a later look for a calmer route (core.calmer_later)
+runs in it, a daemon thread its exit would cut off: the look calls `retire_after_look` as it
+ends.
 
 Nothing here imports Django at import time: the arbiter loads this module before the app.
 With the app preloaded, a HUP does not load new code; a deploy recreates the container.
@@ -28,10 +21,8 @@ import os
 import sys
 import threading
 
-# MB of a worker's own memory (USS). Measured locally (2026-12-23, 6 workers): 14 MB idle, 94 MB
-# having read every data file; the master about 400 MB, shared. 200 keeps six full workers and
-# the master near 1.6 GB of the 2 GiB cap; unmeasured on the beta. 0 turns the check off.
-RECYCLE_RSS_MB_DEFAULT = 200
+# MB of a worker's own memory (USS); 150 is our default, unmeasured on the beta. 0: off.
+RECYCLE_OWN_MB_DEFAULT = 150
 
 preload_app = True
 
@@ -56,13 +47,15 @@ _LOOK_THREAD = "calmer-later"
 _worker = None
 _serving = False
 _retired_by_look = False
+# Whether this worker has logged that it cannot measure its own memory.
+_unmeasured_logged = False
 
 
-def _recycle_rss_mb() -> int:
+def _recycle_own_mb() -> int:
     try:
-        return int(os.environ.get("GUNICORN_RECYCLE_RSS_MB", RECYCLE_RSS_MB_DEFAULT))
+        return int(os.environ.get("GUNICORN_RECYCLE_OWN_MB", RECYCLE_OWN_MB_DEFAULT))
     except ValueError:
-        return RECYCLE_RSS_MB_DEFAULT
+        return RECYCLE_OWN_MB_DEFAULT
 
 
 def _private_kb(smaps_rollup: str) -> int | None:
@@ -77,22 +70,15 @@ def _private_kb(smaps_rollup: str) -> int | None:
 
 def _own_bytes() -> int | None:
     """The memory this process alone holds (USS, from /proc/self/smaps_rollup): pages shared
-    with the master copy-on-write are not counted (about 3 ms a read, measured locally). The
-    resident set (/proc/self/statm) where the kernel has no smaps_rollup; None where neither
-    is known."""
+    with the master copy-on-write are not counted (about 3 ms a read, measured locally). None
+    where the kernel has no smaps_rollup: the resident set would count the shared pages, and
+    every preloaded worker would be over the limit."""
     try:
         with open("/proc/self/smaps_rollup", encoding="ascii") as rollup:
             kb = _private_kb(rollup.read())
-        if kb is not None:
-            return kb * 1024
-    except (OSError, ValueError, IndexError):
-        pass
-    try:
-        with open("/proc/self/statm", "rb") as statm:
-            pages = int(statm.read().split()[1])
     except (OSError, ValueError, IndexError):
         return None
-    return pages * os.sysconf("SC_PAGE_SIZE")
+    return None if kb is None else kb * 1024
 
 
 def _look_running() -> bool:
@@ -110,11 +96,17 @@ def _look_running() -> bool:
 
 
 def _retire_if_over(worker, when: str) -> bool:
-    limit_mb = _recycle_rss_mb()
+    global _unmeasured_logged
+    limit_mb = _recycle_own_mb()
     if worker is None or limit_mb <= 0 or not worker.alive:
         return False
     own = _own_bytes()
-    if own is None or own <= limit_mb * 1024 * 1024 or _look_running():
+    if own is None:
+        if not _unmeasured_logged:
+            _unmeasured_logged = True
+            worker.log.warning("No /proc/self/smaps_rollup: only --max-requests recycles workers")
+        return False
+    if own <= limit_mb * 1024 * 1024 or _look_running():
         return False
     worker.log.info(
         "Retiring worker %s: %d MB of its own, over %d MB", when, own // (1024 * 1024), limit_mb
@@ -128,34 +120,28 @@ def when_ready(server) -> None:
     worker would load for itself, close any database connection, and freeze the collector so
     the workers share it all. A load that fails (a file missing in development) is logged and
     left to the worker, as before."""
-    _load_shared(server.log)
-
-
-def _load_shared(log) -> None:
-    loads = [("the urlconf", _urlconf)]
-    loads += [(f"{module}.{name}", _call(module, name)) for module, name in SHARED_LOADS]
-    loads.append(("routemaker.lang.catalog", _catalogs))
-    for what, load in loads:
+    for module, name in SHARED_LOADS:
+        try:
+            getattr(importlib.import_module(module), name)()
+        except Exception as exc:  # noqa: BLE001 - never a reason the api does not start
+            server.log.warning("Not preloaded: %s: %s", f"{module}.{name}", exc)
+    for what, load in (("the urlconf", _urlconf), ("the catalogs", _catalogs)):
         try:
             load()
-        except Exception:  # noqa: BLE001 - never a reason the api does not start
-            log.exception("Not preloaded: %s (each worker loads it itself)", what)
+        except Exception as exc:  # noqa: BLE001
+            server.log.warning("Not preloaded: %s: %s", what, exc)
     try:
         from django.db import connections
 
         connections.close_all()
     except Exception:  # noqa: BLE001
-        log.exception("Could not close the master's database connections")
+        server.log.exception("Could not close the master's database connections")
     gc.collect()
     gc.freeze()
 
 
-def _urlconf() -> object:
-    return importlib.import_module("django.urls").get_resolver().url_patterns
-
-
-def _call(module: str, name: str):
-    return lambda: getattr(importlib.import_module(module), name)()
+def _urlconf() -> None:
+    importlib.import_module("django.urls").get_resolver().url_patterns  # noqa: B018 - loads it
 
 
 def _catalogs() -> None:

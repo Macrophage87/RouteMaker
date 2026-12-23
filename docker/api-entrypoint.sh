@@ -95,7 +95,7 @@ fi
 # the method, status and timing of every request stay in the log.
 #
 # The app and its data files are preloaded in the master and workers recycled by memory
-# (src/config/gunicorn_conf.py, GUNICORN_RECYCLE_RSS_MB);
+# (src/config/gunicorn_conf.py, GUNICORN_RECYCLE_OWN_MB);
 # --max-requests with jitter is the backstop (200 and 50: our default, unmeasured).
 exec gunicorn config.wsgi:application \
     --config python:config.gunicorn_conf \
