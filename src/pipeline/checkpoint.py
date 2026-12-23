@@ -143,6 +143,9 @@ CHECKPOINT_SETTINGS: dict[str, str] = {
     #    swap and the reconcile, which no checkpoint skips.
     # Its content is digested (src, fixtures, lua, valhalla); the path is where it lives.
     "BASE_DIR": IGNORED,
+    # The same for the reference data (`reference_digest`); its floor only refuses a build.
+    "REBUILD_REFERENCE_DIR": IGNORED,
+    "REBUILD_VOLUME_MIN_ROWS": IGNORED,
     "REBUILD_TILE_CONCURRENCY": IGNORED,
     # Forked conflation workers: the answers are the serial ones bit for bit.
     "REBUILD_CONFLATION_WORKERS": IGNORED,

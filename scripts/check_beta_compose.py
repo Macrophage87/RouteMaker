@@ -123,8 +123,12 @@ ONE_SHOT = {"migrate"}
 # and 1280M, Road Bike's router at 2 workers, 2 cpus and 600M, and memcached at -m 48 in a 64M
 # cap. So: 10092 MiB = 9.855 GiB resident, and the startup peak 10348 MiB = 10.105 GiB leaves
 # about 1.19 GiB of the 11.3; the 0.39 GiB margin is the floor, unchanged.
+# Then 10.15 GiB, the owner's choice 2026-12-23 (card "Raise ceiling to 10.15 GiB"), for the
+# worker at 768M: at 512M it was OOM-killed during the nightly backup (2026-12-23). So: 10348 MiB
+# = 10.105 GiB resident, and the startup peak 10604 MiB = 10.355 GiB leaves about 0.94 GiB of the
+# 11.3; the 0.39 GiB margin is the floor, unchanged.
 HOST_AVAILABLE_GB = 11.3
-MAX_RESIDENT_GB = 9.9
+MAX_RESIDENT_GB = 10.15
 # The startup peak (resident plus the largest one-shot) must leave the host at least this much.
 PEAK_MARGIN_GB = 0.39
 
