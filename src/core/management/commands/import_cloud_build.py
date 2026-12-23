@@ -182,14 +182,19 @@ def withdrawn_overrides(read_at: datetime, later: list[int]) -> list[int]:
     """Overrides changed or deleted since the box's copy, from the audit log (an edit leaves
     `approved_at` as it was, and a deletion leaves no row): the build still has them as they
     were. Not those in `later`, already listed, nor a row added after the copy and deleted
-    again, which the build never had."""
+    again, which the build never had, nor one whose note or walkers alone a file changed."""
+    from core.management.commands.load_access_overrides import LEVEL_UNCHANGED
     from core.models import AuditLogEntry
 
     since = AuditLogEntry.objects.filter(
         model="override", at__gt=read_at, outcome=AuditLogEntry.Outcome.ALLOWED
     )
     added = set(since.filter(action="add").values_list("object_id", flat=True))
-    touched = since.filter(action__in=("change", "delete")).values_list("object_id", flat=True)
+    touched = (
+        since.filter(action__in=("change", "delete"))
+        .exclude(action="change", detail__contains=f"; {LEVEL_UNCHANGED}; ")
+        .values_list("object_id", flat=True)
+    )
     return sorted({int(pk) for pk in touched if pk.isdigit() and pk not in added} - set(later))
 
 

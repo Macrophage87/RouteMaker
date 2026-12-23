@@ -410,10 +410,12 @@ def test_a_later_override_is_named_by_its_kind(deployment) -> None:
     assert "1 surface override(s) approved after" in out
 
 
+@pytest.mark.parametrize("note_only", [True, False])
 def test_a_level_a_file_changed_in_place_after_the_copy_refuses_the_swap(
-    deployment, tmp_path
+    deployment, tmp_path, note_only
 ) -> None:
-    """A half step added to a row keeps the row; a new note alone does not hold the swap."""
+    """A half step added to a row keeps the row; a new note or walkers alone do not hold the
+    swap."""
     import json
     from datetime import datetime
 
@@ -448,8 +450,14 @@ def test_a_level_a_file_changed_in_place_after_the_copy_refuses_the_swap(
             "load_access_overrides", str(path), "--actor", actor, "--confirm", stdout=StringIO()
         )
 
-    load({**value, "public_note": "Quiet street, 25 mph."})
-    assert "approved after" not in run(NEW, "--overrides-read-at", READ_AT)
+    load({**value, "public_note": "Quiet street, 25 mph.", "walkers": "few"})
+    out = run(NEW, "--overrides-read-at", READ_AT)
+    assert "approved after" not in out and "--confirm alone will refuse" not in out
+
+    if note_only:
+        run(NEW, "--overrides-read-at", READ_AT, "--confirm")
+        assert serving(deployment) == {NEW}
+        return
 
     load({**value, "half": True})
     row.refresh_from_db()
