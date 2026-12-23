@@ -893,7 +893,7 @@ ROUTES = f"""  <section>
         </thead>
         <tbody>
           <tr><th scope="row">Fast</th><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>LTS 4, plus entry charge</td></tr>
-          <tr><th scope="row">Group Ride, Mountain Goat</th><td>1.9 to 2.9</td><td>5.4 to 6.3</td><td>LTS 4, plus entry charge</td></tr>
+          <tr><th scope="row">Group Ride, Road Bike, Mountain Goat</th><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>LTS 4, plus entry charge</td></tr>
           <tr><th scope="row">Default, Gravel, E-bike, Cargo Bike carrying cargo</th><td>2.9 to 5.8</td><td>13 to 16</td><td>LTS 4, plus entry charge</td></tr>
           <tr><th scope="row">Cargo Bike with passengers, Tandem</th><td>3.2 to 6.8</td><td>16 to 19</td><td>LTS 4, plus entry charge</td></tr>
           <tr><th scope="row">Trailmaxxing, Novice and Nervous</th><td>6</td><td>11, avoided before anything else</td><td>16, avoided before anything else</td></tr>
