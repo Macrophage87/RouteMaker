@@ -217,6 +217,203 @@ def test_a_build_landing_exactly_on_the_gate_is_allowed(tmp_path) -> None:
         )
 
 
+def test_the_gate_reserves_the_set_a_cloud_box_deleted(tmp_path) -> None:
+    """A box deletes the last run's graphs at restore, so nothing is served and
+    the gate fell to its floor - 20 GiB for a set that is 35 - and the disk ran
+    out hours later. The size the box records stands in for the served set."""
+    roomy = usage(150 * GIB, 30 * GIB)
+    assert tiles.check_disk_gate(tmp_path, GIB, 20 * GIB, 0.8, roomy).required == 20 * GIB
+
+    (tmp_path / tiles.DELETED_SET_FILE).write_text(f"{35 * GIB}\n")
+    gate = tiles.check_disk_gate(tmp_path, GIB, 20 * GIB, 0.8, roomy)
+    assert gate.required == 35 * GIB + 9 * GIB
+    with pytest.raises(tiles.DiskGateRefused):
+        tiles.check_disk_gate(tmp_path, GIB, 20 * GIB, 0.8, usage(150 * GIB, 80 * GIB))
+
+    # A resume with nothing served sizes each graph still to build as its share of it.
+    resume = tiles.check_resume_disk_gate(tmp_path, [Variant.MTB], GIB, 20 * GIB, 0.8, roomy)
+    assert resume.required == 35 * GIB // len(Variant) + GIB
+
+    # What a box records before it deletes: the served set only, not `previous` too.
+    for variant in Variant:
+        (make_build(tmp_path, variant, "old") / "tiles.tar").write_bytes(b"\0" * 100)
+        (make_build(tmp_path, variant, "new") / "tiles.tar").write_bytes(b"\0" * 1000)
+        tiles.promote(tmp_path, variant, "old")
+        tiles.promote(tmp_path, variant, "new")
+    done = subprocess.run(
+        [sys.executable, "-m", "pipeline.tiles", "set-bytes", str(tmp_path)],
+        cwd=REPO / "src", capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    assert int(done.stdout) == len(Variant) * 1000
+
+    # Unreadable, it is not there.
+    (tmp_path / tiles.DELETED_SET_FILE).write_text("lots")
+    assert tiles.check_disk_gate(tmp_path, GIB, 20 * GIB, 0.8, roomy).required == 20 * GIB
+
+
+def test_the_gate_on_numbers_alone_is_what_the_box_preflight_asks(tmp_path) -> None:
+    """Last night's numbers, which refused at minute 12: projected instead, they
+    refuse before the box has fetched anything; the same box with its clean-up
+    counted passes."""
+    numbers = {"total": 150 * GIB, "set_bytes": 0, "source_bytes": 2 * GIB}
+    with pytest.raises(tiles.DiskGateRefused, match="online resize"):
+        tiles.disk_gate(
+            **numbers, used=110 * GIB, free=40 * GIB, minimum_free=34 * GIB, fraction=0.8
+        )
+    gate = tiles.disk_gate(
+        **numbers, used=60 * GIB, free=90 * GIB, minimum_free=34 * GIB, fraction=0.8
+    )
+    assert gate.required == 34 * GIB
+
+    def cli(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, "-m", "pipeline.tiles", *args],
+            cwd=REPO / "src",
+            capture_output=True,
+            text=True,
+        )
+
+    def gate_cli(used: int) -> subprocess.CompletedProcess:
+        free = 150 * GIB - used
+        return cli(
+            "gate", f"--total={150 * GIB}", f"--used={used}", f"--free={free}", "--set=0",
+            f"--source={2 * GIB}", f"--min-free={34 * GIB}", "--fraction=0.8",
+        )  # fmt: skip
+
+    refused = gate_cli(110 * GIB)
+    assert refused.returncode == 1 and "over the 80% gate" in refused.stdout
+    passed = gate_cli(60 * GIB)
+    assert passed.returncode == 0 and "needs 34.0 GiB" in passed.stdout
+
+
+def test_the_cloud_scripts_entry_imports_nothing_outside_the_standard_library() -> None:
+    """A box runs `python3 -m pipeline.tiles` with the host's python3, before any
+    image is pulled: with Django (or anything else installed) out of reach, it
+    still runs."""
+    script = (
+        "import sys; sys.path[:0] = [sys.argv[1]]\n"
+        "import importlib.abc\n"
+        "OURS = ('pipeline', 'routemaker')\n"
+        "class Block(importlib.abc.MetaPathFinder):\n"
+        "    def find_spec(self, name, path, target=None):\n"
+        "        top = name.split('.')[0]\n"
+        "        if top not in sys.stdlib_module_names and top[0] != '_' and top not in OURS:\n"
+        "            raise ImportError(name)\n"
+        "sys.meta_path.insert(0, Block())\n"
+        "import pipeline.tiles; sys.exit(pipeline.tiles.main(['gate', '--total=10', '--used=1',"
+        " '--free=9', '--set=0', '--source=0', '--min-free=1']))\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", script, str(REPO / "src")], capture_output=True, text=True
+    )
+    assert done.returncode == 0, done.stderr
+
+
+def test_the_export_room_counts_the_build_directories(tmp_path) -> None:
+    for variant in Variant:
+        (make_build(tmp_path / "tiles", variant, "b1") / "tiles.tar").write_bytes(b"\0" * 1000)
+    extract = tmp_path / "source.osm.pbf"
+    extract.write_bytes(b"\0" * 500)
+    assert tiles.export_bytes(tmp_path / "tiles", "b1", [extract, tmp_path / "gone"]) == (
+        len(Variant) * 1000 + 500
+    )
+
+    def room(free: int) -> int:
+        real = shutil.disk_usage
+        shutil.disk_usage = lambda path: shutil._ntuple_diskusage(10**15, 10**15 - free, free)
+        try:
+            return tiles.main(["export-room", str(tmp_path / "tiles"), "b1", str(tmp_path)])
+        finally:
+            shutil.disk_usage = real
+
+    assert room(2 * GIB) == 0
+    assert room(GIB) == 1, "a GiB is the margin for the dump; there is none left for the graphs"
+
+
+def test_a_fetched_timezone_database_is_what_every_graph_copies(tmp_path) -> None:
+    assert tiles.cached_timezone_db(tmp_path) is None
+    cached = tmp_path / tiles.TIMEZONE_CACHE
+    cached.parent.mkdir(parents=True)
+    cached.write_bytes(b"")  # what a failed redirect leaves
+    assert tiles.cached_timezone_db(tmp_path) is None
+    write_sqlite_database(cached, tiles.TIMEZONE_TABLE, rows=False)
+    assert tiles.cached_timezone_db(tmp_path) is None
+    write_sqlite_database(cached, tiles.TIMEZONE_TABLE)
+    assert tiles.cached_timezone_db(tmp_path) == cached
+
+    commands = tiles.tile_build_commands(
+        tmp_path / "c.json",
+        tmp_path / "v.pbf",
+        admin_pbf=tmp_path / "m.pbf",
+        admin_db=tmp_path / "admin.sqlite",
+        timezone_db=tmp_path / "tz.sqlite",
+        timezone_source=tiles.cached_timezone_db(tmp_path),
+    )
+    assert commands[1] == ["cp", str(cached), str(tmp_path / "tz.sqlite")]
+
+
+def test_the_timezone_fetch_is_tried_again_and_then_fails(tmp_path) -> None:
+    destination = tmp_path / "cache" / "tz_world.sqlite"
+    calls: list[list[str]] = []
+    waits: list[float] = []
+
+    def flaky(command: list[str]) -> None:
+        calls.append(command)
+        if len(calls) < 3:
+            raise subprocess.CalledProcessError(1, command)
+        write_sqlite_database(destination, tiles.TIMEZONE_TABLE)
+
+    tiles.fetch_timezone_db(destination, attempts=3, wait_s=10, run=flaky, sleep=waits.append)
+    assert len(calls) == 3 and waits == [10, 20]
+    assert "valhalla_build_timezones" in calls[0][-1]
+
+    # A good one already there is kept.
+    tiles.fetch_timezone_db(destination, run=flaky, sleep=waits.append)
+    assert len(calls) == 3
+
+    destination.unlink()
+
+    def down(command: list[str]) -> None:
+        raise subprocess.CalledProcessError(6, command)
+
+    with pytest.raises(subprocess.CalledProcessError):
+        tiles.fetch_timezone_db(destination, attempts=2, run=down, sleep=waits.append)
+
+
+def test_the_timezone_fetch_from_the_command_line(tmp_path) -> None:
+    """`python -m pipeline.tiles fetch-timezones`, as a box runs it in the rebuild
+    image, with a stand-in valhalla_build_timezones on PATH."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "valhalla_build_timezones"
+    fake.write_text(
+        "#!/bin/sh\n"
+        f'{sys.executable} -c "import sqlite3,sys,tempfile,os; p=tempfile.mktemp(); '
+        f"c=sqlite3.connect(p); c.execute('CREATE TABLE {tiles.TIMEZONE_TABLE} (n)'); "
+        "c.execute('INSERT INTO tz_world VALUES (1)'); c.commit(); c.close(); "
+        "sys.stdout.buffer.write(open(p,'rb').read()); os.unlink(p)\"\n"
+    )
+    fake.chmod(0o755)
+    destination = tmp_path / "rebuild" / "cache" / "tz_world.sqlite"
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+
+    done = subprocess.run(
+        [sys.executable, "-m", "pipeline.tiles", "fetch-timezones", str(destination)],
+        cwd=REPO / "src", env=env, capture_output=True, text=True,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert tiles.cached_timezone_db(tmp_path / "rebuild") == destination
+
+    fake.write_text("#!/bin/sh\nexit 6\n")
+    destination.unlink()
+    done = subprocess.run(
+        [sys.executable, "-m", "pipeline.tiles", "fetch-timezones", "--attempts=1",
+         str(destination)],
+        cwd=REPO / "src", env=env, capture_output=True, text=True,
+    )  # fmt: skip
+    assert done.returncode == 1 and "could not fetch the timezone database" in done.stdout
+
+
 def test_trace_attributes_parses_stdout_and_never_the_log_on_stderr(tmp_path) -> None:
     """`valhalla_service <config> <action> <json>` answers one request without
     starting the server, and in that mode it forces logging to stderr so that
