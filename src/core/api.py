@@ -2586,6 +2586,10 @@ class ProfileOut(Schema):
             " the width nor the junctions are known."
         ),
     )
+    outside_dc: list[ProfileRangeOut] | None = Field(
+        default=None,
+        description="Mass Ride only: the stretches outside DC (427), which carry no figure.",
+    )
     calm: ProfileCalmOut | None = Field(
         default=None,
         description=(
@@ -9106,6 +9110,10 @@ class SegmentInfoOut(Schema):
     half_steps: bool | None = Field(
         default=None,
         description="Whether the road data can hold a half step yet; null with no road.",
+    )
+    last_resort: bool = Field(
+        default=False,
+        description="A sidewalk routes use as a last resort: said in place of the level.",
     )
     open: bool | None = Field(
         default=None, description="Whether a bicycle may use it; null when not known."
