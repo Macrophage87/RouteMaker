@@ -5,6 +5,9 @@
  * counts toward their total, for a Freezing Saddles side prize (the honor system). The answers are evidence for the
  * next re-rate, never a rating by themselves (server: core/survey_spots.py).
  *
+ * Which spots were answered is kept on this device only (`SURVEY_DONE_KEY`), and the map leaves them out here; the
+ * account keeps only the count.
+ *
  * One switch in the Layers sheet, off by default, kept on this device. Its words are English and Spanish only, as
  * the Interval stretches layer's are (i18n.ts planStaysEnglish): each English is kept in a constant not exported.
  */
@@ -107,7 +110,9 @@ export interface SurveyQuestion {
 }
 
 export interface SurveyMine {
-  done: string[];
+  /** Spots the rider answered, on any device. */
+  answered: number;
+  /** Those answered "Today". */
   count: number;
   /** A permit spot's answer that closed the road (an admin's Fully closed). */
   closed?: boolean;
@@ -132,14 +137,41 @@ export function saveSurveyLayer(on: boolean, storage: Pick<Storage, "setItem"> |
   }
 }
 
-/** Every spot not yet answered by the signed-in rider, or null when the server has none. */
+/** The spots answered on this device: the map leaves them out here. */
+export const SURVEY_DONE_KEY = "routemaker.surveyDone";
+/** More than every spot there is (about 6,000, and the permits'): the oldest go first past it. */
+const DONE_MAX = 20_000;
+
+export function readSurveyDone(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): Set<string> {
+  try {
+    const list: unknown = JSON.parse(storage?.getItem(SURVEY_DONE_KEY) ?? "[]");
+    return new Set(Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function keepSurveyDone(id: string, storage: Pick<Storage, "getItem" | "setItem"> | undefined = globalThis.localStorage): void {
+  const done = readSurveyDone(storage);
+  done.delete(id);
+  done.add(id);
+  try {
+    storage?.setItem(SURVEY_DONE_KEY, JSON.stringify([...done].slice(-DONE_MAX)));
+  } catch {
+    // A private window: the spot leaves the map for this page only.
+  }
+}
+
+/** Every spot the server has, less those answered on this device, or null when the server has none. */
 export async function loadSurveySpots(origin: string, fetcher: Fetch = net): Promise<SurveySpot[] | null> {
   const q = new URLSearchParams(Object.entries(SURVEY_BOX).map(([k, v]) => [k, String(v)]));
   try {
     const r = await fetcher(`${origin}/api/survey/spots?${q}`, { credentials: "same-origin" });
     if (!r.ok) return null;
     const body = (await r.json()) as { spots?: SurveySpot[] };
-    return Array.isArray(body.spots) ? body.spots : null;
+    if (!Array.isArray(body.spots)) return null;
+    const done = readSurveyDone();
+    return body.spots.filter((s) => !done.has(s.id));
   } catch {
     return null;
   }
@@ -185,10 +217,16 @@ export async function sendSurveyAnswers(
       headers: { "Content-Type": "application/json", ...(csrf ? { "X-CSRFToken": csrf } : {}) },
       body: JSON.stringify({ spot, answers }),
     });
-    if (r.status === 409) return { ok: false, said: SURVEY_ALREADY };
+    if (r.status === 409) {
+      // One answer per spot per day: answered today already, so it leaves this device's map too.
+      keepSurveyDone(spot);
+      return { ok: false, said: SURVEY_ALREADY };
+    }
     if (r.status === 401 || r.status === 403) return { ok: false, said: SURVEY_SIGN_IN };
     if (!r.ok) return { ok: false, said: SURVEY_FAILED };
-    return { ok: true, mine: (await r.json()) as SurveyMine };
+    const mine = (await r.json()) as SurveyMine;
+    keepSurveyDone(spot);
+    return { ok: true, mine };
   } catch {
     return { ok: false, said: SURVEY_FAILED };
   }

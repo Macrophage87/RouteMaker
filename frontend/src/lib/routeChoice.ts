@@ -10,6 +10,7 @@
 import type { RouteResponse } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { formatDistanceChange, formatDuration } from "./format.ts";
+import { hasCorridors } from "./candidates.ts";
 import { NEIGHBOUR_NAME } from "./neighbours.ts";
 import { routeCasing } from "./routeColours.ts";
 
@@ -33,6 +34,11 @@ export function choiceColour(route: RouteResponse, index: number): string {
   if (route.neighbour?.kind === "direct") return CHOICE_DIRECT;
   if (route.neighbour?.kind === "calmer") return CHOICE_TRAILMAXXED;
   return CHOICE_OTHER;
+}
+
+/** Whether the choice is drawn on the map: in Go, and in Plan where it holds the later look's other calm corridors. */
+export function choicesShownFor(go: boolean, picked: RouteResponse | null): boolean {
+  return go || hasCorridors(picked);
 }
 
 /** The routes in the choice: the answer and its routes to choose from, in row order. */

@@ -173,9 +173,11 @@ def ratings_by_way(
     for feature in features:
         by_agency[ratings[feature.feature_id].agency].append(feature)
     found: dict[int, list[AgencyRating]] = defaultdict(list)
+    # The ways packed once for every agency's call (`conflation.block_view`).
+    view = conflation.block_view(entries, names, required, free)
     for agency, own in sorted(by_agency.items()):
         result = conflation.conflate_blocks(
-            entries, own, names, name_required=required, name_free=free
+            entries, own, names, name_required=required, name_free=free, view=view
         )
         for way_id, shares in result.matched.items():
             found[way_id].append(worst_rating(shares, ratings, lengths.get(way_id, 0.0)))

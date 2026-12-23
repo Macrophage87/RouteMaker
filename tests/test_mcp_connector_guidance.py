@@ -5,6 +5,7 @@ ready-made prompts and the playbook in the server's instructions, and each plan'
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import itertools
 import json
@@ -525,3 +526,62 @@ def test_no_why_when_the_call_has_no_time_for_another_plan():
     call = mcp.Call(deadline=time.monotonic() + 1)  # far less than one plan's budget
     out = server.call("plan_route", {"points": [at(0), at(2)], "test": True}, call)
     assert "why" not in out and len(site.sent) == 1
+
+
+def test_a_long_trip_waiting_its_turn_is_busy_at_once_with_retry_after_s(pauses):
+    """Stephen, 2026-12-22: under load a long trip waits its turn; the assistant asks again."""
+    queued = (503, {"error": "busy", "code": "long_queued"}, {"Retry-After": "5"})
+    api = Scripted([queued])
+    with pytest.raises(mcp.Busy) as refused:
+        mcp.Api.route(api, {"points": [], "preset": "default"})
+    assert refused.value.retry_after_s == mcp.QUEUE_RETRY_S
+    assert "is busy; long trips wait their turn" in str(refused.value)
+    assert pauses == [] and len(api.asked) == 1
+
+
+def test_a_long_trip_resent_says_how_long_it_has_waited(pauses, monkeypatch):
+    """The site plans a long trip that has waited long enough however busy (X-Queued-S)."""
+
+    class Heard(Scripted):
+        def _request(self, method, path, body=None, headers=None, timeout=30):
+            self.headers.append(dict(headers or {}))
+            return super()._request(method, path, body, headers, timeout)
+
+    queued = (503, {"error": "busy", "code": "long_queued"}, {"Retry-After": "5"})
+    api = Heard([queued, (200, {"ok": 1}, {})])
+    api.headers = []
+    clock = [1000.0]
+    monkeypatch.setattr(mcp.time, "monotonic", lambda: clock[0])
+    body = {"points": [[-77.03, 38.9], [-76.61, 39.31]], "preset": "default"}
+    with pytest.raises(mcp.Busy):
+        mcp.Api.route(api, body)
+    # Kept by the body's digest: no coordinates in memory.
+    (key,) = api._queued
+    assert key == hashlib.sha256(mcp._body_key(body).encode()).hexdigest()
+    assert "77.03" not in key
+    clock[0] += 40
+    assert mcp.Api.route(api, body) == {"ok": 1}
+    assert api.headers == [{}, {"X-Queued-S": "40"}]
+    assert api._queued == {}
+
+
+def test_a_long_trip_s_first_wait_is_kept_no_longer_than_three_minutes(pauses, monkeypatch):
+    class Heard(Scripted):
+        def _request(self, method, path, body=None, headers=None, timeout=30):
+            self.headers.append(dict(headers or {}))
+            return super()._request(method, path, body, headers, timeout)
+
+    queued = (503, {"error": "busy", "code": "long_queued"}, {"Retry-After": "5"})
+    api = Heard([queued, queued, queued])
+    api.headers = []
+    clock = [1000.0]
+    monkeypatch.setattr(mcp.time, "monotonic", lambda: clock[0])
+    body = {"points": [], "preset": "default"}
+    assert mcp.QUEUE_KEEP_S <= 180
+    for step in (0, mcp.QUEUE_KEEP_S - 1, 1):
+        clock[0] += step
+        with pytest.raises(mcp.Busy):
+            mcp.Api.route(api, body)
+    # Past QUEUE_KEEP_S the first wait is pruned as it is read: the third counts afresh.
+    assert api.headers == [{}, {"X-Queued-S": str(int(mcp.QUEUE_KEEP_S - 1))}, {}]
+    assert list(api._queued.values()) == [clock[0]]

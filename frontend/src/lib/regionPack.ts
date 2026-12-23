@@ -80,6 +80,10 @@ const AREA_NAMES: Readonly<Record<string, string>> = {
   "Frederick to Cumberland": t("Frederick to Cumberland"),
   "Greater Pittsburgh": t("Greater Pittsburgh"),
   "Central Virginia and Shenandoah Valley": t("Central Virginia and Shenandoah Valley"),
+  "West Virginia": t("West Virginia"),
+  "Southwest Virginia": t("Southwest Virginia"),
+  "Delmarva": t("Delmarva"),
+  "Hampton Roads and Southside": t("Hampton Roads and Southside"),
   // Frederick to Cumberland where Western Maryland is not served.
   "Northwest exurbs": t("Northwest exurbs"),
   // Before 2026-12-20.
