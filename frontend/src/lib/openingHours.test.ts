@@ -84,6 +84,8 @@ test("parse: a rule after a comma adds to the day; one after a semicolon replace
 test("an end of 23:59 is midnight", () => {
   assert.equal(hoursNow("Mo-Su 00:00-23:59", WED_NOON)!.always, true);
   assert.equal(hoursText("Mo-Su 11:00-23:59", WED_NOON), "Open now · closes midnight");
+  assert.equal(hoursClean("Apr-Oct 11:00-23:59"), hoursClean("Apr-Oct 11:00-24:00"));
+  assert.match(hoursClean("Apr-Oct 11:00-23:59"), /11 AM–midnight$/);
 });
 
 test("open now, and when it changes", () => {

@@ -93,6 +93,32 @@ test("a GPX file opens with its route", async () => {
   await page.until(() => page.all("button", "Download GPX")[0]);
 });
 
+test("a saved GPX file read late does not come onto a plan opened meanwhile", async () => {
+  const page = await openApp({ mode: "plan", answer: site(kept(EAST, { source: "gpx", gpx: GPX, answer: null })) });
+  const text = Blob.prototype.text;
+  let read = () => {};
+  const held = new Promise<void>((resolve) => (read = resolve));
+  let reading = false;
+  Blob.prototype.text = async function (this: Blob) {
+    reading = true;
+    await held;
+    return text.call(this);
+  };
+  try {
+    await press(page, /^Load route/);
+    await press(page, /^Commute/);
+    await page.until(() => reading);
+    await openLink(page, FOUR);
+    const opened = points();
+    read();
+    await page.wait(300);
+    assert.equal(points(), opened);
+    assert.ok(page.all("button", "Remove Stop 2")[0]);
+  } finally {
+    Blob.prototype.text = text;
+  }
+});
+
 /** A saved file whose line has a closure on it; the ways round come once `release` is called. */
 async function reroutingFile() {
   let release = () => {};

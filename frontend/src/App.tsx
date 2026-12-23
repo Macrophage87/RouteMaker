@@ -1880,8 +1880,8 @@ export function App() {
       groupSecretOwn.current = linked === null;
       setGroupSecret(linked ?? newRideSecret());
       ownSecrets.current!.forget();
-      if (!own) forgetOpenRoute();
       editedFrom.current = null;
+      if (!own) forgetOpenRoute();
       setConfirmedKm(null);
       // Another plan: undo does not reach back into the one before it.
       history.current.clear();
@@ -4685,8 +4685,11 @@ export function App() {
   const fixedLine = useRef<RouteResponse["geometry"]["coordinates"] | null>(null);
   // The assistant's draft on screen, if one was opened (lib/drafts.ts).
   const draftOpen = useRef<OpenDraft | null>(null);
+  // Counts the routes and files opened, so a file read late does not open over the plan opened after it.
+  const opens = useRef(0);
   /** Another plan opened in its place: the next save is a new saved route. */
   const forgetOpenRoute = () => {
+    opens.current += 1;
     openSavedRoute.current = null;
     draftOpen.current = null;
     fixedLine.current = null;
@@ -5290,6 +5293,7 @@ export function App() {
     const plan = choice ? withGpxChoice(asOpened, choice) : asOpened;
     // Another file is not the saved route on screen (a saved file reopened sets it again, openSaved).
     openSavedRoute.current = null;
+    opens.current += 1;
     openImported(plan);
     if (plan.verbatim && check) void checkThen("open", plan.verbatim.track, true, () => {});
   };
@@ -5302,6 +5306,7 @@ export function App() {
   }, [route]);
   // My routes: open as saved (the line unchanged), or export.
   const openSaved = (saved: Pick<SavedRoute, "name" | "source" | "distance_m" | "line" | "inputs" | "answer" | "gpx" | "tags" | "fixed"> & { id?: number | string; draft_until?: string | null }, said = saved.fixed ? OPENED_FIXED_SAID(saved.name) : OPENED_SAID(saved.name), check = true) => {
+    const opening = (opens.current += 1);
     // A choice from Load route's popup is for a file picked there, not a saved route.
     gpxChoice.current = null;
     // Nor are the last saved route's quiet requests, not yet sent, this one's.
@@ -5328,6 +5333,7 @@ export function App() {
       // The link's own plan (the same points) is answered by that line too while the file is read.
       keepShown();
       void readGpx(new Blob([saved.gpx])).then((outcome) => {
+        if (opening !== opens.current) return;
         if (!outcome.ok) {
           announce(outcome.message);
           return;

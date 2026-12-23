@@ -3187,7 +3187,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Freezing rain {when}, {where}": "Lluvia helada {when}, {where}",
   "It glazes every surface; tyres have almost no grip on glaze.": "Cubre de hielo toda superficie; los neumáticos casi no tienen agarre sobre ese hielo.",
   "Ice possible {when}: {temp} after rain, melt or frost": "Posible hielo {when}: {temp} después de lluvia, deshielo o escarcha",
-  "Ice possible {when}: {temp} after snow": "Posible hielo {when}: {temp} después de nieve",
+  "Ice possible {when}: {temp} after snow": "Posible hielo {when}: {temp} después de nevar",
   "Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first.": "El hielo negro parece pavimento mojado. Puentes, pasarelas y senderos a la sombra se congelan primero.",
   "extreme": "extremo",
   "high": "alto",

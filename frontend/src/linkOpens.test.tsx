@@ -34,13 +34,17 @@ for (const [who, stored] of [
 ] as const) {
   test(`${who}: a link into an area beyond the home one keeps its plan, on the page and in the address`, async () => {
     const page = await openApp({ hash: IN_PITTSBURGH, stored, answer: site(DC, PITTSBURGH) });
+    const pansThere = () => {
+      const [[west, south], [east, north]] = page.map.maxBounds;
+      return west < -80 && south < 40.44 && east > -79.95 && north > 40.45;
+    };
+    assert.ok(pansThere(), "the map pans there before the areas are known");
     await page.wait(600);
     assert.equal(planned(page)[0], 3, "the whole plan is asked for");
     const kept = new URLSearchParams(window.location.hash.slice(1));
     assert.ok(kept.get("q"), "the address still has the points");
     assert.equal(kept.get("via"), "1");
-    const [[west, south], [east, north]] = page.map.maxBounds;
-    assert.ok(west < -80 && south < 40.44 && east > -79.95 && north > 40.45, "the map pans there");
+    assert.ok(pansThere(), "and after");
   });
 }
 

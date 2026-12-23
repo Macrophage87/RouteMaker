@@ -6,11 +6,11 @@
  *
  * Read (the OSM wiki's Key:opening_hours specification, the common part of it): "24/7"; rules split on ";" (and on
  * "," before a day, the spec's additional rule); each rule's days ("Mo-Fr", "Sa,Su"; none is every day) and times
- * ("10:00-18:00", several with ","), or "off"/"closed". A later rule for a day replaces an earlier one; a day no rule
- * names is closed; after a "," it adds to them. A time past midnight ("22:00-02:00") runs into the next day. Holidays ("PH off", "SH ...") are
- * left out, as the app does not know the holidays. Anything else (months, weeks, sunrise, comments) is not read, so
- * nothing is claimed for it. Older data files cut each tag at HOURS_CUT_AT characters, so in a tag just that long the
- * last rule's days, and the days no rule names, are unknown, not closed.
+ * ("10:00-18:00", several with ","), or "off"/"closed". A later rule for a day replaces an earlier one, or adds to it
+ * after a ","; a day no rule names is closed. A time past midnight ("22:00-02:00") runs into the next day. Holidays
+ * ("PH off", "SH ...") are left out, as the app does not know the holidays. Anything else (months, weeks, sunrise,
+ * comments) is not read, so nothing is claimed for it. Older data files cut each tag at HOURS_CUT_AT characters, so in
+ * a tag just that long the last rule's days, and the days no rule names, are unknown, not closed.
  *
  * Plain data in, plain data out, so node --test runs all of it.
  */
@@ -54,6 +54,9 @@ function minutes(hhmm: string): number | null {
   return Number(m[2]) < 60 && v <= 48 * 60 ? v : null;
 }
 
+/** A span's end: 23:59 is written for midnight. */
+const endMinutes = (hhmm: string) => (hhmm === "23:59" ? DAY : minutes(hhmm));
+
 function spans(times: string): Span[] | null {
   if (times === "off" || times === "closed") return [];
   const out: Span[] = [];
@@ -61,7 +64,7 @@ function spans(times: string): Span[] | null {
     const m = /^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/.exec(part.trim());
     if (!m) return null;
     const from = minutes(m[1]);
-    const to = m[2] === "23:59" ? DAY : minutes(m[2]); // 23:59 is written for midnight.
+    const to = endMinutes(m[2]);
     if (from === null || to === null || from >= DAY) return null;
     // "18:00-24:00" ends at midnight; "22:00-26:00" is OSM's way to say 2 AM the next day.
     out.push([from, to > DAY ? to - DAY : to === DAY ? DAY : to]);
@@ -261,7 +264,7 @@ export function hoursClean(hours: string): string {
     rule
       .replace(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/g, (all, a: string, b: string) => {
         const from = minutes(a);
-        const to = minutes(b);
+        const to = endMinutes(b);
         return from === null || to === null ? all : spanText(from, to);
       })
       .replace(new RegExp(`\\b${DAY_CODE}\\b`, "g"), code)

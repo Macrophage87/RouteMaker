@@ -116,9 +116,9 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
       setSaid(t("That could not be changed; try again shortly."));
     });
   };
-  // Closed (or gone from the page) with Undo still offered: the delete goes through.
   // The latest route picked: one that answers after another was picked, or after the popup closed, opens nothing.
   const latestPick = useRef(0);
+  // Closed (or gone from the page) with Undo still offered: the delete goes through.
   useEffect(() => {
     if (!open) {
       flushGone();
