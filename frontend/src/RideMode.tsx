@@ -1294,6 +1294,8 @@ export function RideMode({
   const askedOrder = useRef<{ ticket: number; order: readonly LonLat[] | null } | null>(null);
   // The ticket of the automatic re-plan under way (off route, not asked for), voided once back on the planned route.
   const autoReplan = useRef<number | null>(null);
+  // The ticket of the last one asked on the line of a rough route found on the phone, to replace it (onOnline).
+  const upgradeTicket = useRef<number | null>(null);
   const onRough = () => offlineRoute.current !== null && offlineRoute.current === routeRef.current;
   // Where the last new route was asked from, until the rider is on its line (lib/navigate.ts replanHeld).
   const replannedFrom = useRef<LonLat | null>(null);
@@ -1825,6 +1827,7 @@ export function RideMode({
       // Riding a rough route found on the phone, asked again as the signal returns (onOnline): with no new route the
       // ride goes on as it is, nothing said.
       const upgrade = autoReplan.current === ticket && !check && !current.off && onRough();
+      if (upgrade) upgradeTicket.current = ticket;
       // Never back onto a road the rider marked closed: a way back joins the route past it.
       const closed = blockedUntil.current?.model === modelRef.current ? blockedUntil.current.untilM : -Infinity;
       // Off a route the rider chose over the first, the way back to it ahead first (routing audit D15; the owner,
@@ -1859,7 +1862,8 @@ export function RideMode({
           reordered = quicker;
         } else if (answered && !quicker) jumpedRef.current = false;
       }
-      const backFirst = !reordered && rejoinsFirst(routeRef.current, { asked, detour: !!via, check, restart: !!done, skip: skip !== undefined || !!back || !!order }, loopRide);
+      // Nor where the phone itself planned the ride: the server plans the whole of it, once.
+      const backFirst = !reordered && !(plannedRoute.offline && onRough()) && rejoinsFirst(routeRef.current, { asked, detour: !!via, check, restart: !!done, skip: skip !== undefined || !!back || !!order }, loopRide);
       if (backFirst) {
         const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, keptPoints, ask, voided, closed, leftLine?.untilM);
         if ("route" in back) {
@@ -2534,8 +2538,8 @@ export function RideMode({
       if (out.events.some((e) => e.kind === "back-on-route") || (keepRef.current && !out.state.off)) setKeepPlanned(false);
       // Back on it with an automatic re-plan still under way: its answer is dropped (voided, as Keep does), so a late
       // new route from the off-route spot never replaces the one the rider is riding (2026-11-04 review). The rider's
-      // own asks (Re-plan from here, a detour, Road closed) stand, and so does one that replaces a rough route.
-      if (voidsAutoReplan(out.state, autoReplan.current, replanTicket.current, onRough())) {
+      // own asks (Re-plan from here, a detour, Road closed) stand, and so does one asked on a rough route's line to replace it.
+      if (voidsAutoReplan(out.state, autoReplan.current, replanTicket.current, upgradeTicket.current === autoReplan.current)) {
         autoReplan.current = null;
         replanTicket.current += 1;
         setReplanning(false);

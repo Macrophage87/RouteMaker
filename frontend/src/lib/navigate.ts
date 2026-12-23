@@ -1568,7 +1568,6 @@ function joinJogs(cues: Cue[]): void {
   }
 }
 
-/** Which cues a verbosity level says unprompted (plan section 3's table; Quiet: arrival only). */
 /**
  * Ride's line for a known road hazard, from its kinds: what and where, then what to do, with no miles along the route.
  * An older server sends no kinds: its sentence is cut instead (roadHazardWords).
@@ -1594,6 +1593,7 @@ export function roadHazardWords(text: string): string {
   return `${m[1]} ${m[2]} ${m[3]}. ${m[4].charAt(0).toUpperCase()}${m[4].slice(1)}`;
 }
 
+/** Which cues a verbosity level says unprompted (plan section 3's table; Quiet: arrival only). */
 export function says(level: Verbosity, cue: Pick<Cue, "kind" | "tier" | "severity"> & Pick<Partial<Cue>, "source" | "note">): boolean {
   if (cue.kind === "stop" || cue.kind === "end") return true;
   if (level === "quiet") return false;
@@ -2067,10 +2067,10 @@ function firstPlace(model: RideModel, state: RideState, fix: RideFix, accuracyM:
 /**
  * Whether the automatic re-plan under way (`autoTicket`, while it is the latest `ticket`) is dropped at this ride state:
  * once back on the planned route, its late answer never replaces the route the rider is riding (2026-11-04 review).
- * A `rough` route found on the phone is there to be replaced, so on it the answer still counts until arrival.
+ * One asked on the line to replace a rough route found on the phone (`upgrade`) still counts until arrival.
  */
-export function voidsAutoReplan(state: RideState, autoTicket: number | null, ticket: number, rough = false): boolean {
-  return !state.off && (!rough || state.arrived) && autoTicket !== null && autoTicket === ticket;
+export function voidsAutoReplan(state: RideState, autoTicket: number | null, ticket: number, upgrade = false): boolean {
+  return !state.off && (!upgrade || state.arrived) && autoTicket !== null && autoTicket === ticket;
 }
 
 /**

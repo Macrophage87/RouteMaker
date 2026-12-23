@@ -131,7 +131,7 @@ function easterly(from: LonLat, metres: number, viaM?: number): RouteResponse {
  * The planned ride: 4,000 m due east, a via point at 2,000 m. The fake planner's way through the via point reaches it
  * 420 s (7 minutes) later than the planned route would from the rider's place; its way without it goes straight on.
  */
-async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offline?: boolean; held?: Promise<void> } = {}) {
+async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offline?: boolean; loop?: boolean; held?: Promise<void> } = {}) {
   const { VIA_MARKS } = await import("./lib/pointKinds.ts");
   const points = [along(0), VIA_MARKS.via(along(2000)), along(4000)];
   const planned = { ...easterly(along(0), 4000, 2000), ...(over.offline ? { offline: true } : {}) };
@@ -156,7 +156,7 @@ async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offlin
   let send: ((position: unknown) => void) | null = null;
   const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
   const element = ride();
-  const screen = await render(<RideMode {...element.props} route={planned} points={points} geoEnv={geo as never} />);
+  const screen = await render(<RideMode {...element.props} route={planned} points={points} loop={over.loop === true} geoEnv={geo as never} />);
   // The phone's clock, moved on 3 s a fix, so the fixes' own times (rideWatch.ts fixTime) and the ride's clocks agree.
   const realNow = Date.now;
   let at = realNow();
@@ -293,6 +293,63 @@ test("on a rough route as the signal returns: the server's route is taken, thoug
     r.done();
   }
 });
+
+// The re-route asked for off the line is no longer wanted once the rider is back on it, whoever made the route they ride.
+for (const offline of [false, true]) {
+  test(`back on ${offline ? "a rough" : "the planned"} route before an automatic re-route is answered: the ride goes on as it is`, async () => {
+    let answer = () => {};
+    const r = await viaRide({ offline, held: new Promise((resolve) => (answer = resolve)) });
+    try {
+      await r.rideEast(0, 1000);
+      await r.goNorth(1000);
+      assert.equal(r.asked.length, 1, "asked off the line");
+      for (let n = 60; n >= 0; n -= 15) await r.fix(along(1000, n), 180);
+      await r.rideEast(1015, 1060);
+      answer();
+      await r.settle();
+      assert.doesNotMatch(r.screen.text(), /New route found|No signal|Finding/);
+      assert.match(r.screen.text(), /To the end1\.8 mi/, "the 4 km line still ridden, not the 5.1 km one answered");
+    } finally {
+      answer();
+      r.done();
+    }
+  });
+}
+
+test("on the line, a re-route the rider asked for is still taken", async () => {
+  let answer = () => {};
+  const r = await viaRide({ held: new Promise((resolve) => (answer = resolve)) });
+  try {
+    await r.rideEast(0, 1000);
+    await click(r.screen.button(ROAD_CLOSED_NAME));
+    await r.rideEast(1015, 1060);
+    answer();
+    await r.settle();
+    assert.match(r.screen.text(), /New route found\./);
+  } finally {
+    answer();
+    r.done();
+  }
+});
+
+for (const off of [false, true]) {
+  test(`on a loop planned on the phone, the signal back ${off ? "as the rider turns off it" : "on the line"}: the server plans the whole way, not only back to the phone's line`, async () => {
+    const r = await viaRide({ offline: true, loop: true });
+    try {
+      await r.rideEast(0, 600);
+      if (off) await r.goNorth(600);
+      else {
+        await act(async () => void window.dispatchEvent(new Event("online")));
+        await r.settle();
+      }
+      assert.equal(r.asked.length, 1);
+      assert.ok(same(r.asked[0][r.asked[0].length - 1], along(0)), "to the loop's end");
+      assert.match(r.screen.text(), /New route found\./);
+    } finally {
+      r.done();
+    }
+  });
+}
 
 test("on a rough route as the signal returns, no route from the server: the ride goes on as it is, nothing said", async () => {
   const r = await viaRide({ offline: true, noRouteToEnd: true });
