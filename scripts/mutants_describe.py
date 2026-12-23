@@ -131,7 +131,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
     (
         "label: first name always",
         D,
-        "        if not _ROUTE_NUMBER.match(name.strip()):",
+        "        if not ROUTE_NUMBER.match(name.strip()):",
         "        if True:",
         PURE,
     ),

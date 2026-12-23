@@ -86,7 +86,7 @@ MUTANTS: list[tuple[str, str, str, str, list[str]]] = [
         "if d <= self.radius and best is None:",
         SEEK,
     ),
-    ("nearest: one cell only", TS, "for i in (cx - 1, cx, cx + 1):", "for i in (cx,):", SEEK),
+    ("nearest: one cell only", TS, "\n        for i in (cx - 1, cx, cx + 1):", "\n        for i in (cx,):", SEEK),
     ("route: gaps not filled", TS, "for k in range(1, n):", "for k in range(1, 1):", SEEK),
     (
         "band: min and max swapped",

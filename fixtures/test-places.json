@@ -18,7 +18,7 @@
   ],
   "outside": [
     {"name": "Philadelphia", "lon": -75.1652, "lat": 39.9526},
-    {"name": "Richmond", "lon": -77.4360, "lat": 37.5407},
-    {"name": "Pittsburgh", "lon": -79.9959, "lat": 40.4406}
+    {"name": "New York", "lon": -74.0060, "lat": 40.7128},
+    {"name": "Cleveland", "lon": -81.6944, "lat": 41.4993}
   ]
 }
