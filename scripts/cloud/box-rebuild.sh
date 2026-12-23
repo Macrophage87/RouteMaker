@@ -815,7 +815,7 @@ on=(${jobs_on[@]+"${jobs_on[@]}"})
 # restored database replace the last run's. The set it reserves is the one served now, or the
 # one prune-early deletes (it records its size in tiles/deleted-set-bytes for the gate).
 src_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/src
-tiles_py() { $SUDO env PYTHONPATH="$src_dir" python3 -m pipeline.tiles "$@"; }
+tiles_py() { $SUDO env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$src_dir" python3 -m pipeline.tiles "$@"; }
 fired_now=0 refiring=0
 if done_already fire && [ "$refire" = 0 ]; then fired_now=1; fi
 if [ -e "$state/fired-before" ] || { [ "$refire" = 1 ] && done_already fire; }; then refiring=1; fi
@@ -831,7 +831,7 @@ else
 	done_already images || at_gate=$((at_gate + 3 * G))
 	if [ "$census_on" = 1 ] && ! done_already census; then at_gate=$((at_gate + $(extra_gb census) * G)); fi
 	extract_now=$(tar -tvf "$work/in/extracts.tar" 2>/dev/null | awk '$NF ~ /source\.osm\.pbf$/ { print $3; exit }')
-	source_est=$(PYTHONPATH="$src_dir" python3 -c 'from pipeline.source import ESTIMATED_BYTES as b; print(b)')
+	source_est=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$src_dir" python3 -c 'from pipeline.source import ESTIMATED_BYTES as b; print(b)')
 	set_now=$(tiles_py set-bytes "$data_root/tiles" 2>/dev/null) || set_now=0
 	set_gone=$(cat "$data_root/tiles/deleted-set-bytes" 2>/dev/null) || set_gone=0
 	[[ "$set_gone" =~ ^[0-9]+$ ]] && [ "$set_gone" -gt "$set_now" ] && set_now=$set_gone
@@ -1413,6 +1413,7 @@ send_failed_logs() {
 			note "WARNING: could not upload the end of ~/cloud-rebuild.log"
 	fi
 }
+served_build() { psql_ "SELECT count(DISTINCT build_id) || ' ' || max(build_id) FROM valhalla_upstream"; }
 # --- fire --------------------------------------------------------------------------------
 step fire
 resumed=0
@@ -1457,6 +1458,8 @@ if ! done_already fire; then
 		1) die "$fail_reason; nothing was fired. Fix the inputs and send them again" ;;
 		*) sf_skip "this build has no rebuild_preflight" ;;
 	esac
+	# The build served before this job, so a job that fails is never taken for its swap.
+	served_build >"$state/build-before" || die "could not read the build the settings rows name; nothing was fired"
 	out=$(compose exec -T rebuild ./manage.py run_rebuild_now "${fire_args[@]}" </dev/null)
 	echo "$out"
 	job=$(sed -n 's/.*as job \([0-9][0-9]*\) .*/\1/p' <<<"$out" | head -n1)
@@ -1500,8 +1503,10 @@ wait_fail() {
 swapped_build() {
 	local builds variant
 	[ "$(psql_ "SELECT to_regnamespace('live_old') IS NOT NULL" 2>/dev/null)" = t ] || return 1
-	builds=$(psql_ "SELECT count(DISTINCT build_id) || ' ' || max(build_id) FROM valhalla_upstream" 2>/dev/null) || return 1
+	builds=$(served_build 2>/dev/null) || return 1
 	[ "${builds%% *}" = 1 ] || return 1
+	# After a --refire, live_old may be an earlier job's: this job's swap named another build.
+	[ -e "$state/build-before" ] && [ "$builds" != "$(cat "$state/build-before")" ] || return 1
 	for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
 		$SUDO test -f "$data_root/tiles/$variant/${builds#* }/tiles.tar" || return 1
 	done
@@ -1736,7 +1741,7 @@ if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
 	done
 fi
 if ! done_already export; then
-	builds=$(psql_ "SELECT count(DISTINCT build_id) || ' ' || max(build_id) FROM valhalla_upstream")
+	builds=$(served_build)
 	[ "${builds%% *}" = 1 ] || die "the settings rows name more than one build ($builds); the swap did not finish"
 	build=${builds#* }
 	[[ "$build" =~ ^[0-9]{8}T[0-9]{6}Z(-[0-9]+)?$ ]] || die "the settings rows name no build id: '$build'"

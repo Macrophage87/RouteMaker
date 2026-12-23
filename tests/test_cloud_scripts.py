@@ -311,7 +311,10 @@ case "$1" in
           head -n1 "$FAKE_DIR/job_status"
           [ "$(wc -l <"$FAKE_DIR/job_status")" -gt 1 ] && sed -i 1d "$FAKE_DIR/job_status"
         fi ;;
-      *"count(DISTINCT build_id)"*) cat "$FAKE_DIR/builds" 2>/dev/null || echo "1 BUILD" ;;
+      # The build served: home's until a job was fired (its swap names the new one).
+      *"count(DISTINCT build_id)"*)
+        [ -e "$FAKE_DIR/fired.log" ] || { echo "1 20261001T070000Z"; exit 0; }
+        cat "$FAKE_DIR/builds" 2>/dev/null || echo "1 BUILD" ;;
       *"max(build_id)"*) echo BUILD ;;
       *"to_regnamespace('live') IS NOT NULL"*) echo t ;;
       # FAKE_DIR/live_old: the swap ran (a job that failed after it).
@@ -2024,6 +2027,23 @@ def test_a_job_that_failed_after_its_swap_still_exports_the_build(fake, home) ->
     assert f"WARNING: rebuild job 7 failed after its swap; build {BUILD} is whole" in done.stdout
     assert (fake.in_bucket("out") / "SHA256SUMS").exists()
     assert not fake.in_bucket("failed").exists()
+
+
+def test_a_refired_job_that_failed_before_its_swap_is_not_taken_for_the_earlier_build(
+    fake, home
+) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+    built_tiles(fake.root / "box" / "data")
+    first, _ = box(fake)
+    assert first.returncode == 1
+    (fake.dir / "live_old").touch()  # an earlier job's swap; the served build stays the same
+
+    done, _ = box(fake, "--refire")
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "failed after its swap" not in done.stdout
+    assert not fake.in_bucket("out").exists()
 
 
 def test_a_failed_job_without_its_swap_ends_the_run(fake, home) -> None:
