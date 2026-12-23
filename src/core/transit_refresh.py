@@ -65,8 +65,9 @@ FETCH_TIMEOUT_S = 90
 BUILD_TIMEOUT_S = 180
 MERGE_TIMEOUT_S = 180
 # The most memory each of the three may take (address space, which runs past what it uses): the
-# largest used 173 MB on 2026-12-23, and Metrobus' build is not measured. The worker has 2 GB.
-MEMORY_BYTES = 1024**3
+# largest used 173 MB on 2026-12-23, and Metrobus' build is not measured. The beta's worker has
+# 768 MB in all: a build over this fails alone, and its agency keeps the timetable held.
+MEMORY_BYTES = 512 * 1024**2
 # No feed is started after this long: with every address silent, the rest are carried over.
 BUDGET_S = 15 * 60
 FETCHES_AT_ONCE = 4
