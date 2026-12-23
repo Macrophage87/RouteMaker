@@ -2040,9 +2040,10 @@ notice, and say when rain is coming.
   = standing water likely; 0.1 in fallen but dried = dirt trails may be soft. Both cut-offs are our
   default, unmeasured; ET0 runs ahead of puddles in shade and behind on dark pavement in sun.
 - **Snow and ice (v0.36.0, ice-adjusted routes):** the same hourly call adds `snowfall` (new snow in the hour)
-  beside `snow_depth`; with temperature, rain and WMO codes 56/57/66/67 (freezing drizzle and rain) they set the
-  ice level (possible / likely / expected) and the ice card's reasons (`frontend/src/lib/rideWeather.ts`). New snow
-  under 0.1 in is not said; snow on the ground counts from 0.5 in. Our defaults, unmeasured.
+  beside `snow_depth`; rain is `rain` plus `showers`, as `precipitation` counts snow too. With temperature, rain and
+  WMO codes 56/57/66/67 (freezing drizzle and rain) they set the ice level (possible / likely / expected) and the ice
+  card's reasons (`frontend/src/lib/rideWeather.ts`). New snow under 0.1 in is not said; snow on the ground counts
+  from 0.5 in. Our defaults, unmeasured.
 - **Checked, not used:** Pirate Weather (minutely precipitation, needs a key:
   <https://pirateweather.readthedocs.io/en/latest/API/>); Google's minute forecast (experimental,
   paid key: <https://developers.google.com/maps/documentation/weather/minute-forecast>); Weatherbit
