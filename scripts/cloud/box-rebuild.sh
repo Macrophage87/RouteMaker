@@ -552,6 +552,23 @@ env_value() { sed -n "s/^$1=//p" "$build_dir/.env" | tail -n1; }
 psql_() { compose exec -T postgis psql -U "$pguser" -d "$pgdb" -AtX -v ON_ERROR_STOP=1 -c "$1" </dev/null; }
 manifest_file="$work/in/MANIFEST.txt"
 manifest() { sed -n "s/^$1=//p" "$manifest_file" | tail -n1; }
+
+# Whose data the data root and its database hold: the box has one of each, shared by its runs.
+# A run carried on or refired after another used the box unpacks, restores and builds again from
+# its own inputs, as a new run does (what it had built there is gone). One already exported
+# has only its upload left, which reads none of it.
+data_owner_file="$data_root/.cloud-run"
+claim_data() { echo "$url" | $SUDO tee "$data_owner_file" >/dev/null; }
+data_owner=$(cat "$data_owner_file" 2>/dev/null || true)
+if [ "$preflight_only" = 0 ] && [ -n "$data_owner" ] && [ "$data_owner" != "$url" ] && ! done_already export &&
+	{ done_already data || done_already restore || done_already fire; }; then
+	note "$data_root and its database hold another run's data ($data_owner); this run unpacks, restores and builds again from its own inputs"
+	for x in data restore census fire wait after beta failed; do rm -f "$state/$x.done"; done
+	rm -f "$state/job" "$state/fired-before" "$state/fresh-wanted" "$state/failed-after-swap"
+	for f in reference.tar elevation.tar extracts.tar "$(manifest backup 2>/dev/null || true)"; do
+		[ -f "$work/in/$f" ] || rm -f "$state/fetch.done"
+	done
+fi
 G=1073741824
 # Size, used and free bytes of the volume a path is on (its nearest folder that exists).
 DF=${CLOUD_DF:-df}
@@ -1145,6 +1162,7 @@ step data
 if ! done_already data; then
 	note "preparing $data_root and unpacking the inputs"
 	(cd "$build_dir" && $SUDO sh scripts/prepare_data_root.sh --env-file ./.env)
+	claim_data
 	for part in reference elevation extracts; do
 		$SUDO rm -rf "${data_root:?}/$part"
 		$SUDO tar -C "$data_root" --numeric-owner -xf "$work/in/$part.tar"
@@ -1734,7 +1752,7 @@ step export
 # --- export ------------------------------------------------------------------------------
 # The extras' jobs first, for 3 hours at most (CLOUD_EXTRAS_WAIT_S), so the map is uploaded well
 # before the launcher's timeout: launch.sh stops the box once out/SHA256SUMS is there (with
-# --notes, once notes/notes.done is too), so everything else goes into out/ before it. A failed
+# --beta or --notes, once the bundle or notes/notes.done is too), so everything else goes into out/ before it. A failed
 # or late one is a warning.
 if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
 	jobs_deadline=$(($(date +%s) + ${CLOUD_EXTRAS_WAIT_S:-10800}))

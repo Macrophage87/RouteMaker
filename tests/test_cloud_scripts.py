@@ -2428,6 +2428,90 @@ def test_a_failure_before_the_fire_sends_its_reason(fake, home) -> None:
     assert reason.startswith("step=preflight\nreason=the box has ")
 
 
+def another_run(fake, name: str) -> str:
+    """The run's inputs, sent again under another name, its reference files its own."""
+    url = fake.url.rsplit("/", 1)[0] + f"/{name}"
+    there = fake.in_bucket("in").parent.parent / name / "in"
+    shutil.copytree(fake.in_bucket("in"), there)
+    made = fake.root / f"ref-{name}" / "reference"
+    made.mkdir(parents=True)
+    (made / "whose").write_text(name)
+    subprocess.run(
+        ["tar", "-C", str(made.parent), "-cf", str(there / "reference.tar"), "reference"],
+        check=True,
+    )
+    sums = [
+        line
+        for line in (there / "SHA256SUMS").read_text().splitlines()
+        if not line.endswith("reference.tar")
+    ]
+    digest = hashlib.sha256((there / "reference.tar").read_bytes()).hexdigest()
+    (there / "SHA256SUMS").write_text("\n".join([*sums, f"{digest}  reference.tar"]) + "\n")
+    return url
+
+
+@pytest.mark.parametrize("args", [("--refire",), ()])
+def test_a_run_carried_on_after_another_used_the_box_builds_from_its_own_data(
+    fake, home, args
+) -> None:
+    failed_once(fake, home)
+    other = another_run(fake, "cloud-20261012")
+    (fake.dir / "job_status").write_text("failed\n")
+    where = ("--build-dir", str(fake.root / "box" / "build"), "--data-root")
+    data = fake.root / "box" / "data"
+    first = fake.run(BOX, *where, str(data), "--no-stop", other)
+    assert first.returncode == 1, first.stdout + first.stderr
+    assert (data / "reference" / "whose").read_text() == "cloud-20261012"
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(data)
+    (fake.dir / "calls.log").unlink()
+
+    done, _ = box(fake, *args)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not (data / "reference" / "whose").exists(), "this run's reference files, unpacked again"
+    calls = fake.calls()
+    assert calls.index("pg_restore --no-owner") < calls.index("run_rebuild_now --fresh")
+    assert "hold another run's data" in done.stdout
+
+
+def test_a_run_whose_dump_is_gone_never_builds_from_another_runs_database(fake, home) -> None:
+    failed_once(fake, home)
+    other = another_run(fake, "cloud-20261012")
+    data = fake.root / "box" / "data"
+    where = ("--build-dir", str(fake.root / "box" / "build"), "--data-root", str(data))
+    first = fake.run(BOX, *where, "--no-stop", other)
+    assert first.returncode == 0, first.stdout + first.stderr
+    (fake.in_bucket("in") / "db.tar").unlink()
+    (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "in" / "db.tar").unlink(missing_ok=True)
+    before = len(fired(fake))
+
+    done, _ = box(fake, "--no-stop", "--refire")
+
+    assert done.returncode != 0
+    assert len(fired(fake)) == before, "nothing fired"
+
+
+def test_a_finished_export_is_still_uploaded_after_another_run_used_the_box(fake, home) -> None:
+    """What is left of such a run is its upload, which reads nothing of the data."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    data = fake.root / "box" / "data"
+    built_tiles(data)
+    assert box(fake, "--no-stop")[0].returncode == 0
+    state = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state"
+    for step in ("upload", "prune"):
+        (state / f"{step}.done").unlink()
+    (data / ".cloud-run").write_text("s3://bucket/another/run\n")
+    (fake.dir / "calls.log").unlink()
+
+    done, _ = box(fake, "--no-stop")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "pg_restore" not in fake.calls() and "run_rebuild_now" not in fake.calls()
+    assert (data / ".cloud-run").read_text() == "s3://bucket/another/run\n"
+
+
 def test_a_build_clone_another_run_moved_is_checked_out_again(fake, home) -> None:
     assert send(fake, home).returncode == 0
     (fake.dir / "job_status").write_text("failed\n")
