@@ -297,6 +297,20 @@ function M.vehicle_reopens_for_bicycle(tags)
   return not M.BICYCLE_BY_DEFAULT_HIGHWAY[tags.highway] or M.ACCESS_CLOSES[tags.access] == true
 end
 
+-- The `vehicle` values that close a way as the same `access` does (`ACCESS_CLOSES`) and that
+-- upstream's `vehicle` table does not know. The same set as `trailaccess.REMAP_VEHICLE_CLOSES`.
+M.VEHICLE_CLOSES = { emergency = true, psv = true }
+
+--- Whether the way is kept to emergency or public service vehicles, and no tag upstream reads
+-- for a bicycle before `vehicle` says otherwise.
+function M.vehicle_closes_for_bicycle(tags)
+  if not M.VEHICLE_CLOSES[tags.vehicle] then return false end
+  for _, key in ipairs(M.BICYCLE_SPECIFIC_KEYS) do
+    if tags[key] ~= nil then return false end
+  end
+  return true
+end
+
 -- The `access` / `vehicle` values that keep the public off a way, though upstream neither
 -- closes them nor reads them as destination-only (it knows no `military`, and reads
 -- `restricted` as a plain grant).
@@ -801,7 +815,7 @@ function M.remap_way(tags, derived)
   -- `access` would have closed the way. A motorway is closed on any grant: a
   -- mapper who means bicycles on an interstate says `bicycle=yes`, which is
   -- left to speak for itself. Only narrows.
-  if M.vehicle_reopens_for_bicycle(tags) then
+  if M.vehicle_reopens_for_bicycle(tags) or M.vehicle_closes_for_bicycle(tags) then
     out.bicycle = "no"
   end
 
@@ -841,9 +855,9 @@ function M.remap_way(tags, derived)
     out.bicycle = "no"
   end
 
-  -- A motor-vehicle-only road, unless a bicycle tag or a write above opens it. Before the stress penalty,
-  -- whose value upstream reads as a bicycle tag: with one, Valhalla skips its own closing of
-  -- `motorroad=yes` (countryaccess.cc, `GetAccess`), which reaches only primary and up.
+  -- A motor-vehicle-only road, unless a bicycle tag or a write above opens it. Before the
+  -- stress penalty, whose value upstream reads as a bicycle tag: with one, Valhalla skips its own
+  -- closing of `motorroad=yes` (countryaccess.cc, `GetAccess`), which reaches only primary and up.
   local motorroad_closed = out.bicycle == nil and M.untagged_motorroad(tags, derived)
   if motorroad_closed then
     out.bicycle = "no"

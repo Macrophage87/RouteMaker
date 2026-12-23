@@ -97,6 +97,9 @@ def test_closed_and_singletrack_ways_are_left_out():
         {"highway": "pedestrian"},
         {"highway": "bridleway"},
         {"highway": "path", "vehicle": "agricultural"},
+        {"highway": "path", "vehicle": "psv"},
+        {"highway": "busway", "vehicle": "private"},
+        {"highway": "motorway", "vehicle": "yes"},
     ],
 )
 def test_a_way_the_router_keeps_closed_is_left_out(tags):
@@ -115,6 +118,9 @@ def test_a_way_the_router_keeps_closed_is_left_out(tags):
         {"highway": "pedestrian", "bicycle_road": "yes"},
         {"highway": "pedestrian", "cyclestreet": "yes"},
         {"highway": "elevator", "bicycle": "yes"},
+        {"highway": "busway", "vehicle": "yes"},
+        {"highway": "busway", "cycleway": "lane"},
+        {"highway": "corridor", "bicycle_road": "yes"},
         {"highway": "motorway", "bicycle": "designated"},
         {"highway": "path"},
         {"highway": "cycleway"},
@@ -126,6 +132,13 @@ def test_a_way_the_router_keeps_closed_is_left_out(tags):
 )
 def test_a_way_the_router_rides_stays_in(tags):
     assert _way(tags=tags) is not None
+
+
+def test_a_contraflow_lane_opens_a_footway_against_its_order_alone():
+    for tags in ({"cycleway": "opposite_lane"}, {"cycleway:left": "opposite_track"}):
+        for highway in ("footway", "busway"):
+            assert _way(tags={"highway": highway, **tags}).direction == -1
+    assert _way(tags={"highway": "path", "cycleway": "opposite_lane"}).direction == 0
 
 
 def test_a_footway_the_rebuild_opens_stays_in():

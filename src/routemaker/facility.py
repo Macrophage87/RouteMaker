@@ -149,7 +149,7 @@ def physically_closed(tags: dict[str, str]) -> bool:
     return tags.get("impassable") == "yes" or tags.get("smoothness") == "impassable"
 
 
-def _public_vehicle_grant(tags: dict[str, str]) -> bool:
+def public_vehicle_grant(tags: dict[str, str]) -> bool:
     vehicle = tags.get("vehicle")
     return vehicle is not None and all(
         part.strip() in PERMISSIVE_ACCESS for part in vehicle.split(";")
@@ -192,7 +192,7 @@ def trail_open_to_bicycle(tags: dict[str, str]) -> bool:
         return any(part.strip() in BICYCLE_ALLOWED for part in bicycle.split(";"))
     if physically_closed(tags):
         return False
-    if _public_vehicle_grant(tags) or _restricted_vehicle_grant_on_open_class(tags):
+    if public_vehicle_grant(tags) or _restricted_vehicle_grant_on_open_class(tags):
         return True
     return tags.get("highway") in TRAIL_OPEN_BY_DEFAULT and _unrestricted(
         tags, ("access", "vehicle")
