@@ -144,8 +144,7 @@ class Command(BaseCommand):
         # that refusal arrived - so the first an operator heard of it was a
         # rebuild that did not run, a week after it could have been fixed.
         headroom = disk_headroom()
-        # The transit ride types' timetables, when installed: under three weeks left
-        # (`transit.STALE_DAYS`) is an alert.
+        # The transit ride types' timetables about to run out (`transit.schedule_alert`).
         transit_alert = transit.schedule_alert(settings.TRANSIT_SCHEDULE_PATH)
         # Routers left on last week's graph after a swap: nothing restarts them on
         # its own, and nothing else notices until a new closure is not routed.
@@ -267,7 +266,7 @@ class Command(BaseCommand):
             else "1 volume(s) not measured"
         )
         invalid = ", 1 setting(s) invalid" if bad_budget is not None else ""
-        invalid += ", 1 transit schedule to rebuild" if transit_alert is not None else ""
+        invalid += ", transit timetables running out" if transit_alert is not None else ""
         invalid += f", {len(routers)} router(s) on an old build" if routers else ""
         invalid += ", 1 interrupted swap" if interrupted is not None else ""
         invalid += ", 1 nightly backup missing" if no_backup is not None else ""

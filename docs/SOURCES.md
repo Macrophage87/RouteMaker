@@ -1889,11 +1889,25 @@ committed. No WMATA GTFS is committed.
   scheduled", the same word as a timetable's, and the plan's credit line names the source:
   "WMATA, wmata.com (typical service)".
 
-The feeds, and the compact file built from them (`transit-schedule.json`), stay on the host. They
-are never committed (see the terms below). The tests use a small fixture invented for the purpose
+The feeds, and the schedule built from them, stay on the server: the worker fetches them every few days
+and keeps the schedule in its database. They are never committed (see the terms below), with one
+exception, LeeTran's (next). The tests use a small fixture invented for the purpose
 (`tests/data/transit/make_fixture.py`), which holds no agency data. Fetch and build steps:
 docs/OPERATIONS.md, "Transit schedule". Systems, rules and sources are listed in one file:
 `src/core/transitdata/systems.json`.
+
+### LeeTran's timetable in this repository
+
+`src/core/transitdata/seeds/leetran-gtfs.zip`, because leefl.gov refuses servers (403).
+
+- What: LeeTran's GTFS, version S1000230 (2026-11-19 to 2027-04-21), saved from the county's site
+  2026-12-23 and cut by `scripts/trim_gtfs.py` to what the build reads (no tracks, fares or contacts).
+- Licence: Florida public records (Florida Constitution article I, section 24; Florida Statutes
+  chapter 119, which covers counties), public domain as for the Florida agencies above (the owner,
+  2026-11-26). The zip holds no licence or terms of its own, and the Mobility Database, which
+  republishes this feed (mdb-324), lists none. The county's own page could not be read from the cloud.
+- Credit: "LeeTran GTFS (scheduled times)", with its plans and its stops.
+- No other agency's timetable is committed, Florida's others included: their sites answer.
 
 ### In use (v0.6.0)
 
@@ -1967,7 +1981,7 @@ became open, flagged, and a system barring bikes went in for walking: next secti
 is our default, not measured: at least hourly through a
 weekday midday (10 am to 3 pm), read from each feed. Each system is in systems.json with its feed,
 its rule (one short line) and the agency's own page, read 2026-12-18. The feeds' terms were not
-read one by one: like the feeds above, they stay on the host and are never committed, and each
+read one by one: like the feeds above, they stay on the server and are never committed, and each
 plan names its source. No key is needed for any of them.
 
 | System | Feed | Bike rule, from |
@@ -1989,8 +2003,8 @@ plan names its source. No key is needed for any of them.
 | PRT buses, light rail ("the T") and inclines | portauthority.org `GTFS.zip`, route types 3, 1 and 7 | <https://www.rideprt.org/Services/bikes/>: a rack on every bus; two bikes a light-rail car, on and off only at high-platform stations; Monongahela Incline one bike, upper level; Duquesne Incline two |
 | Mountain Line (Morgantown) | site.busride.org `google_transit.zip`, over plain http: the host's https certificate does not name it (checked 2026-12-19) | <https://www.busride.org/bicycles>: all buses on regular routes |
 | MCAT (Manatee) | realtimemcat.availtec.com `GTFS-Zip.ashx` | <https://www.mymanatee.org/departments/mcat>: all buses and trolleys |
-| LeeTran | leefl.gov `DocumentCenter/View/2084/GTFS-ZIP` (linked from <https://www.leefl.gov/620/General-Transit-Feed-Specification>) | <https://www.leefl.gov/698/Bicycles>: all buses |
-| Collier Area Transit | gtfs.cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus |
+| LeeTran | leefl.gov `DocumentCenter/View/2084/GTFS-ZIP` (linked from <https://www.leefl.gov/620/General-Transit-Feed-Specification>); a copy is committed (above) | <https://www.leefl.gov/698/Bicycles>: all buses |
+| Collier Area Transit | gtfs.cat.cadavl.com `GTFS_CAT.zip` | <https://www.ridecat.com/rider-info/bike-n-ride/>: every bus. Its feed lists service on the six holidays its FAQ says it does not run (<https://www.ridecat.com/about-cat/faqs/>, read 2026-12-23), so none is planned (`no_service`) |
 
 - **The T's stations.** PRT's feed does not say which stations have high platforms. A bike boards
   and leaves only at the stations it names "... STATION" (23 of 51: downtown, the Overbrook and

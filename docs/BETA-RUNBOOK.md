@@ -259,7 +259,7 @@ database initialised with the old one. The required values and what is optional:
 | `BETA_API_PORT`, `BETA_WEB_CONCURRENCY` | yes | `8087`, `6` (two route plans at once, one worker always free; the checker refuses more) |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` | **no** | Planning works signed out. Leave empty and there is no sign-in. To enable it the owner adds `https://beta.example.org/auth/callback` to the Discord application and gives you the id and secret; edit `.env`, rerun the gate (`"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env`, which must print "beta compose: ok"), then `beta-compose.sh up -d api`. From v0.7.0 sign-in is on by itself once both keys are set (the Settings line "Sign in with Discord to save routes and sync settings across devices." appears); migration 0020 adds saved settings and routes. Ride links keep anonymous rider dots in the api container's `/dev/shm` (a tmpfs, memory only), so the api needs no volume for them. |
 | `BOOTSTRAP_INSTANCE_ADMIN_DISCORD_ID` | no | The beta's database carries **no accounts** (the dump strips them, OWNER-DECISIONS 367.3), so the owner claims instance admin afresh. Set this to the owner's Discord user id only if Discord sign-in is turned on, and have the owner sign in once promptly after the api starts. Otherwise leave it empty. |
-| `WMATA_API_KEY`, `MAPILLARY_ACCESS_TOKEN` | no | v0.7.0 live data. The owner pastes them into `.env` himself (nobody else reads or types them); then `beta-compose.sh up -d api`. Empty: timetable times only, no street photo. Allow outbound `api.wmata.com`, `graph.mapillary.com` and `*.fbcdn.net` from the api: the server fetches the photo's file from Mapillary's image host and serves the browser its own copy, so the CSP's `img-src` stays `'self'` and the browser never contacts Mapillary. Check: a Metro station's card says "live" and "Data: WMATA"; a road panel shows "Photo from <month year>" or "No street photo here." |
+| `WMATA_API_KEY`, `MAPILLARY_ACCESS_TOKEN` | no | v0.7.0 live data. The owner pastes them into `.env` himself (nobody else reads or types them); then `beta-compose.sh up -d api worker` (the worker fetches WMATA's timetables with the same key, from v0.48.0). Empty: timetable times only, no street photo. Allow outbound `api.wmata.com`, `graph.mapillary.com` and `*.fbcdn.net` from the api: the server fetches the photo's file from Mapillary's image host and serves the browser its own copy, so the CSP's `img-src` stays `'self'` and the browser never contacts Mapillary. Check: a Metro station's card says "live" and "Data: WMATA"; a road panel shows "Photo from <month year>" or "No street photo here." |
 | `SWIFTLY_API_KEY` | no | v0.46.0, MDOT MTA's and RTA Central Maryland's live arrivals on a stop's card (`core/live_arrivals.py`; docs/SOURCES.md has Swiftly's license, which the owner reviews first). The owner pastes it into `.env` himself; then `beta-compose.sh up -d api`. Empty: those cards say scheduled times. Allow outbound `api.goswift.ly` from the api. |
 | `CENSUS_API_KEY` | no | v0.35.0, the connector's `who_lives_along` (Census figures along a line). A free key from <https://api.census.gov/data/key_signup.html>; the owner pastes it into `.env` himself, then `beta-compose.sh up -d api`. Allow outbound `api.census.gov` and `tigerweb.geo.census.gov` from the api. Empty: the tool answers that the server has no Census key. Check: ask the connector who lives along a street. |
 | `FEEDBACK_WEBHOOK_URL` | no | v0.26.0 riders' Send feedback (`core/feedback.py`), read by the api: a webhook of the bug-reports forum on Discord, which the owner pastes himself; then `beta-compose.sh up -d api`. Empty: no Send feedback entry. Allow outbound `discord.com` from the api. Nothing a rider sends is kept on the server. |
@@ -333,6 +333,22 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   v0.47.0); and once the rest of Virginia and the Delmarva are served `pw.virginiabeach.gov`,
   `www.norfolk.gov`, `www.suffolkva.us`, `www.danvilleva.gov`, `www.bristolva.gov`,
   `www.montgomerycountyva.gov`, `www.christiansburg.org`, `dnr.maryland.gov`, `newarkde.gov`.
+- **worker** (`refresh_transit_schedule`, at night every third day; docs/OPERATIONS.md, "Transit
+  schedule"): the agencies' timetables, `annapolis.maps.arcgis.com`, `api.wmata.com`,
+  `apps.charlottesville.gov`, `atcgtfsdownload.itcurves.us`, `bcta.rideralerts.com`,
+  `breezerider.tripsparkhost.com`, `butlerivl.availtec.com`, `charlescounty.tripshot.com`,
+  `dashbus.com`, `data.trilliumtransit.com`, `fact.rideralerts.com`, `feeds.mta.maryland.gov`,
+  `freedom.rideralerts.com`, `gis.stmaryscountymd.gov`, `gtfs.cat.cadavl.com`, `gtfs.gohrt.com`,
+  `gtfs.vre.org`, `gtfs.wata.cadavl.com`, `indigobus.availtec.com`, `live.camtranbus.com`,
+  `mmvta.rideralerts.com`, `ncata.rideralerts.com`, `omniride.com`, `passio3.com`,
+  `rapid.nationalrtap.org`, `realtimemcat.availtec.com`, `s3.amazonaws.com`, `site.busride.org`,
+  `wcta.rideralerts.com`, `www.arlingtontransit.com`, `www.fairfaxcounty.gov`, `www.fairfaxva.gov`,
+  `www.fredericksburgva.gov`, `www.leefl.gov`, `www.loudoun.gov`, `www.montgomerycountymd.gov`,
+  `www.portauthority.org`, `www.ridegrtc.com`, and where some of them redirect (seen 2026-12-23):
+  `mdotmta-gtfs.s3.amazonaws.com`, `mcg.montgomerycountymd.gov`, `lfportal.loudoun.gov`,
+  `www.dashbus.com`, `www.omniride.com`. `site.busride.org` is plain http (TCP 80). A host that is
+  blocked or refuses the server costs nothing but freshness: its agency keeps the timetable held,
+  and the operations page lists it.
 
 Undo: `rm .env` (only before the database exists; after, keep it).
 
@@ -448,11 +464,10 @@ invite itself adds nothing. The link is built into the front end, so
 repeat the same `--report-url` on every later ship that carries the front end (data updates and
 releases included), or the next `files` installs a notice without it.
 
-The bundle carries the transit ride types' schedule when it has been built at home
-(`$DATA_ROOT/tiles/transit/transit-schedule.json`, docs/OPERATIONS.md, "Transit schedule"). Without it
-`ship-data.sh` warns and leaves the `transit` part out, and the beta's transit plans say they are not
-available. Build it before shipping, and ship it again (`--without` every other part) when it is
-refreshed, at least every 45 days. Sending the agencies' timetables to our own server is not
+The beta fetches the transit timetables itself (docs/OPERATIONS.md, "Transit schedule"), so the bundle
+needs none. If a schedule has been built at home (`$DATA_ROOT/tiles/transit/transit-schedule.json`),
+the `transit` part carries it, and the beta uses it until its own is newer; without it `ship-data.sh`
+warns and goes on. Sending the agencies' timetables to our own server is not
 redistribution; the file is never committed (docs/SOURCES.md).
 
 It sends about 4 GB (see "What the bundle holds" below) and is resumable: if the connection drops the
@@ -1018,8 +1033,9 @@ A rebuild run on the cloud box with `--beta-bundle` brings the tiles and databas
 instead of step 1: `scripts/cloud/import-result.sh --beta "$RUN_URL"`, then `--beta --swap`,
 which runs steps 2 to 5 below except `smoke-test.sh --public`, which you run once the
 pre-draw has finished (OPERATIONS.md, "The beta server from the same run"). `--swap` needs the
-owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review;
-OPERATIONS.md, "Box straight to beta"). Pause
+owner's go for the run (`import-result.sh --approve-beta "$RUN_URL"` at home, after review, or
+`--go CODE --accept-later-overrides` with the change report's approval code), and refuses a map older than the one served unless given `--allow-older-map` (OPERATIONS.md,
+"Box straight to beta"). Pause
 continuous deployment first, as above, and resume it after. `$RM_INCOMING` holds one bundle at a
 time, home's or a cloud run's: the download replaces the one there, deleting files the run's
 `beta/` does not hold and downloading again any whose time differs (`aws s3 sync --delete
@@ -1567,6 +1583,9 @@ agent's deploy (with its automatic rollback), then runs `scripts/cloud/import-re
 RUN_URL` and `--swap RUN_URL` (which asks for sudo for the files and the table rename, restarts the
 routers one at a time, pre-draws and smoke-tests), and resumes the agent if it paused it.
 `--junction-ratings` also switches in the map's rated junctions ("New data only", step 3).
+`--go CODE --accept-later-overrides` approves the map by the code on its change report, in place of
+`--approve-beta` at home. A map older than the one served is refused
+before anything changes, unless given `--allow-older-map` (OPERATIONS.md, "Box straight to beta").
 `--allow-sha-mismatch` passes through when the run was built from another commit than the tag;
 `--no-map` ships the code alone. A held release that needs nginx, a new data path or an api image
 built here lists those steps and stops; run again with `--accept` once you have read them, and it
@@ -1684,11 +1703,13 @@ What is posted, each as one short message starting "RouteMaker beta:":
 - **The site:** every 10 minutes a user timer runs the local smoke tests (`smoke-test.sh --local --trails`:
   health, a route, a route on each trail graph (Mountain Bike, Gravel, Road Bike), place search, a
   tile; `export RM_ALERT_TRAILS=0` in `vars.sh` drops `--trails` on a host without trail routers) and `manage.py check_operations` in the worker (backups,
-  failed or wedged jobs, disk, the transit timetable's end). A failure seen twice in a row is
+  failed or wedged jobs, disk). A failure seen twice in a row is
   posted with its FAIL lines or the check's report; the same failure is posted again only once a
   day while it lasts, and "working again" when it clears. No check runs while a deploy pass holds
   the agent's lock (a deploy stops the api on purpose). The weekly rebuild's waiting job is
   reported as paused, not stale (above), so it never posts.
+- **A transit timetable about to run out:** posted at the first check that sees it, without
+  @everyone, and again once a week while it lasts (docs/OPERATIONS.md, "Transit schedule").
 - **What a tester sees** (backlog 2026-11-12, "Ready for a dozen testers"). The same check also
   posts:
   - the **public address** not answering: `https://$RM_BETA_HOST/healthz` asked from this host,

@@ -404,6 +404,24 @@ def test_facts_with_a_part_left_out_never_read_as_a_pass() -> None:
     assert "Could not read the areas." in page
 
 
+def test_the_approval_code_has_one_hidden_place_with_the_verdict_beside_it() -> None:
+    def place(facts) -> str:
+        page = change_report.page(facts, routes(mall={}), routes(mall={}), TRIPS)
+        assert page.count("APPROVAL-CODE") == 2
+        assert "Approval code" not in re.sub(r"<!--.*?-->", "", page, flags=re.S)
+        # box-rebuild.sh's sed takes the one line that starts with it.
+        return re.search(r"^<!--code (.*) code-->$", page, re.M).group(1)
+
+    quiet = place(good())
+    assert "--go APPROVAL-CODE --accept-later-overrides" in quiet
+    assert "checked" not in quiet and "Look closer" not in quiet
+    gap, bad = good(), good()
+    del gap["miles"]
+    bad["areas"][0]["new"] = 0
+    assert "<b>Not fully checked. Of " in place(gap)
+    assert "<b>Look closer. 1 of " in place(bad)
+
+
 def test_a_page_without_the_comparison_names_what_is_missing(tmp_path) -> None:
     (tmp_path / "new.json").write_text(json.dumps(routes(mall={})))
     args = ["--facts", str(tmp_path / "none.json"), "--build", BUILD, "--old-build", OLD_BUILD]

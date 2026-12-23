@@ -556,6 +556,18 @@ def _cell(row: dict, key: str, show) -> str:
     return "–" if row.get(key) is None else show(row[key])
 
 
+def _code_place(state: str, headline: str, under: str) -> str:
+    """The approval code's card, hidden in a comment and on one line: box-rebuild.sh takes it out of
+    the comment, with the code, once the beta's bundle is final. With no bundle it stays hidden."""
+    warn = "" if state == "ok" else f"<b>{headline}. {_e(under)}</b><br>"
+    return (
+        '<!--code <div class="card">Approval code: <b>APPROVAL-CODE</b><br>'
+        f"{warn}To ship this map, add <code>--go APPROVAL-CODE --accept-later-overrides</code> to "
+        "the ship-held line. Any ratings changed on the PC since this build started wait for the "
+        "next map.</div> code-->"
+    )
+
+
 def page(
     facts: dict,
     new_routes: dict | None = None,
@@ -590,6 +602,7 @@ def page(
     out.append(
         f'<main><section class="verdict {state}"><h1>{headline}</h1><p>{_e(under)}</p></section>'
         f'<p class="soft">New map {_e(_day(build))}. {compared}</p>'
+        f"\n{_code_place(state, headline, under)}\n"
     )
     bad = [c for c in found if c["state"] != "ok"]
     if bad:

@@ -68,6 +68,7 @@
 #   unpacked to DATA_ROOT/photon.next, as at home.
 #   With --swap: refuses unless the owner's go (--approve-beta, below) names this run's bundle
 #   and says home's ratings did not change after the box read them (or --accept-later-overrides),
+#   or --go gives this bundle's code; refuses a map older than the one served (--allow-older-map),
 #   and unless what is in --incoming was downloaded from this run, and,
 #   where continuous deployment is installed, unless it is paused with no pass running and
 #   no deploy left half done. Then receive-data.sh verify, `db --update-data --stage-only`
@@ -95,7 +96,13 @@
 #
 # Options:
 #   --beta                  the beta server's mode (above)
-#   --check-go              --beta: check the owner's go against RUN_URL/beta/ and stop
+#   --check-go              --beta: check the owner's go against RUN_URL/beta/, and that the map
+#                           is not older than the one served, and stop
+#   --go CODE               --beta: the approval code on the box's change report, in place of
+#                           beta-go.txt. It cannot tell whether home's ratings changed after the
+#                           box read them, so it needs --accept-later-overrides too
+#   --allow-older-map       --beta: swap even though the map is older than the one served, or one
+#                           of the two builds cannot be read
 #   --accept-later-overrides  --beta: swap even though home's ratings changed after the box
 #                           read them (at home it goes after --, to import_cloud_build)
 #   --junction-ratings      --beta --swap: the bundle's rated junctions too, which change riders'
@@ -129,7 +136,7 @@ note() { echo "import-result: $*"; }
 live_dir=$(cd "$here/../.." && pwd)
 stage="" profile="" swap=0 preflight=0 safety=1 allow_mismatch=0 remove_tars=0 url="" extra=()
 beta=0 incoming=${RM_INCOMING:-} beta_state=${RM_STATE:-$HOME/routemaker-beta-state}
-approve=0 check_go=0 accept_late=0 junction_opt=()
+approve=0 check_go=0 accept_late=0 junction_opt=() go_code="" allow_older=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--live-dir) [ $# -ge 2 ] || die "$1 needs a value"; live_dir=$2; shift 2 ;;
@@ -144,6 +151,12 @@ while [ $# -gt 0 ]; do
 		--approve-beta) approve=1; shift ;;
 		--check-go) check_go=1; shift ;;
 		--accept-later-overrides) accept_late=1; shift ;;
+		--go)
+			[ $# -ge 2 ] || die "$1 needs a value"
+			go_code=${2,,}
+			[[ "$go_code" =~ ^[0-9a-f]{12}$ ]] || die "--go takes the 12-character approval code from the change report, not '$2'"
+			shift 2 ;;
+		--allow-older-map) allow_older=1; shift ;;
 		--junction-ratings) junction_opt=(--junction-ratings); shift ;;
 		--incoming) [ $# -ge 2 ] || die "$1 needs a value"; incoming=$2; shift 2 ;;
 		--state) [ $# -ge 2 ] || die "$1 needs a value"; beta_state=$2; shift 2 ;;
@@ -163,6 +176,7 @@ run=${url##*/}
 [ "$approve" = 0 ] || [ "$beta$swap" = 00 ] || die "--approve-beta runs at home, without --beta or --swap"
 [ "$beta" = 1 ] || [ "$check_go$accept_late" = 00 ] ||
 	die "--check-go and --accept-later-overrides are --beta's (at home: --swap RUN_URL -- --accept-later-overrides)"
+[ "$beta" = 1 ] || [ "$go_code$allow_older" = 0 ] || die "--go and --allow-older-map are --beta's"
 [ "$beta" = 1 ] || [ ${#junction_opt[@]} = 0 ] || die "--junction-ratings is --beta's (home has its ratings already)"
 
 AWS=${CLOUD_AWS:-aws}
@@ -356,16 +370,26 @@ if [ "$beta" = 1 ]; then
 	bx="${incoming%/}.box-extras"
 	incoming_mark=.routemaker-incoming
 	# The owner's go (--approve-beta at home): for this run, for the bundle in $1 (its
-	# MANIFEST.txt and SHA256SUMS), and home's ratings unchanged since the box read them.
+	# MANIFEST.txt and SHA256SUMS), and home's ratings unchanged since the box read them. Or
+	# --go: the code on the change report (box-rebuild.sh), which is the start of the same sha256.
 	go_check() {
-		local dir=$1 go approve_cmd="scripts/cloud/import-result.sh --approve-beta $url" late
+		local dir=$1 go approve_cmd="scripts/cloud/import-result.sh --approve-beta $url" late sum
+		sum=$(cat "$dir/MANIFEST.txt" "$dir/SHA256SUMS" | sha256sum | cut -d' ' -f1)
+		if [ -n "$go_code" ]; then
+			[ "${sum:0:12}" = "$go_code" ] ||
+				die "the code $go_code is not for the map in $url/beta/; use the one on that run's own change report, or the bundle has changed since"
+			[ "$accept_late" = 1 ] ||
+				die "--go also needs --accept-later-overrides: any ratings changed on the PC since this build started will wait for the next map"
+			note "the owner's go by code $go_code. Ratings changed on the PC after this build started, if any, wait for the next map (--accept-later-overrides)"
+			return 0
+		fi
 		go=$(mktemp)
 		aws_ s3 cp "$url/beta-go.txt" "$go" --only-show-errors >/dev/null 2>&1 || : >"$go"
 		go_text=$(cat "$go"); rm -f "$go"
 		[ -n "$go_text" ] || die "no owner's go for $run; after review, at home: $approve_cmd"
 		gv() { sed -n "s/^$1=//p" <<<"$go_text" | tail -n1; }
 		[ "$(gv run)" = "$run" ] || die "the go names run '$(gv run)', not $run; at home: $approve_cmd"
-		[ "$(gv bundle_sha256)" = "$(cat "$dir/MANIFEST.txt" "$dir/SHA256SUMS" | sha256sum | cut -d' ' -f1)" ] ||
+		[ "$(gv bundle_sha256)" = "$sum" ] ||
 			die "the go is for another bundle than this run's beta/; at home: $approve_cmd"
 		late=$(gv late_ratings)
 		case "$late" in
@@ -375,12 +399,44 @@ if [ "$beta" = 1 ]; then
 		esac
 		note "the owner's go for build $(gv build), given $(gv approved_at)$([ "$late" = yes ] && echo "; home's later ratings wait for the next map (--accept-later-overrides)")"
 	}
+	# Build ids on stdin, one a line, oldest first (-2 before -10); fails on none or on another name.
+	by_age() {
+		local id keyed=""
+		while read -r id; do
+			[[ "$id" =~ ^([0-9]{8}T[0-9]{6}Z)(-([0-9]+))?$ ]] || return 1
+			keyed+="${BASH_REMATCH[1]} ${BASH_REMATCH[3]:-0} $id"$'\n'
+		done
+		[ -n "$keyed" ] || return 1
+		printf '%s' "$keyed" | LC_ALL=C sort -k1,1 -k2,2n | cut -d' ' -f3
+	}
+	# Refuses a map (the bundle in $1) older than the one served: the newest build a graph's
+	# `current` link names, which receive-data.sh moves and rollback-map trades. The same build
+	# passes, so a swap that stopped can be run again.
+	older_check() {
+		local new live why link
+		new=$(sed -n 's/^tiles=//p' "$1/MANIFEST.txt" | tr ' ' '\n' | sed 's/^[^=]*=//' | by_age | sed -n 1p) || new=""
+		live=$(for link in "$data_root"/tiles/*/current; do
+			[ ! -L "$link" ] || basename "$(readlink "$link")"
+		done | by_age | tail -n1) || live=""
+		if [ -z "$new" ]; then
+			why="cannot tell which build this run's map is (MANIFEST.txt's tiles= line)"
+		elif [ -z "$live" ]; then
+			why="cannot tell which build the beta serves (the current links under $data_root/tiles)"
+		elif [ "$(printf '%s\n' "$new" "$live" | by_age | sed -n 1p)" != "$live" ]; then
+			why="this map, build $new, is older than the one the beta serves, $live"
+		else
+			return 0
+		fi
+		[ "$allow_older" = 1 ] || die "$why; to install it anyway, add --allow-older-map"
+		note "$why; going ahead (--allow-older-map)"
+	}
 	if [ "$check_go" = 1 ]; then
 		gd=$(mktemp -d)
 		aws_ s3 cp "$url/beta/MANIFEST.txt" "$gd/MANIFEST.txt" --only-show-errors &&
 			aws_ s3 cp "$url/beta/SHA256SUMS" "$gd/SHA256SUMS" --only-show-errors ||
 			{ rm -rf "$gd"; die "$url/beta/ has no finished bundle"; }
 		go_check "$gd"
+		older_check "$gd"
 		rm -rf "$gd"
 		exit 0
 	fi
@@ -481,6 +537,7 @@ if [ "$beta" = 1 ]; then
 	[ -s "$incoming/MANIFEST.txt" ] && [ "$(cat "$incoming/.cloud-run" 2>/dev/null)" = "$url" ] ||
 		die "$incoming does not hold this run's bundle: run this without --swap first"
 	go_check "$incoming"
+	older_check "$incoming"
 	receive_ verify
 	# The staging swap (the owner, 2026-11-02): the slow restore runs beside the served tables
 	# first, while the beta serves; the tile links and the rename then follow within seconds.

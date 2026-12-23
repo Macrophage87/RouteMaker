@@ -312,7 +312,9 @@ case "$1" in
       # The map the run was sent, and its table's schema once the box has swapped (box-report.sh).
       # FAKE_DIR/old_oid: another schema is in live_old (an earlier try's map).
       *"'live'::regnamespace::oid"*) echo "16500 OLDMAP" ;;
-      *"to_regnamespace('live_old')::oid"*) cat "$FAKE_DIR/old_oid" 2>/dev/null || echo 16500 ;;
+      *"to_regnamespace('live_old')::oid"*)
+        [ ! -e "$FAKE_DIR/oid_fails" ] || exit 1
+        cat "$FAKE_DIR/old_oid" 2>/dev/null || echo 16500 ;;
       *"SELECT status FROM procrastinate_jobs"*)
         if [ -s "$FAKE_DIR/job_status" ]; then
           head -n1 "$FAKE_DIR/job_status"
@@ -3455,16 +3457,27 @@ exit 0
 """
 
 
-def write_go(fake, **fields: str) -> None:
-    """The owner's go (import-result.sh --approve-beta) for the bundle now in the bucket."""
+def bundle_sha256(fake) -> str:
     bundle = fake.in_bucket("beta")
-    digest = hashlib.sha256(
+    return hashlib.sha256(
         (bundle / "MANIFEST.txt").read_bytes() + (bundle / "SHA256SUMS").read_bytes()
     ).hexdigest()
+
+
+def serve(beta, build: str, variant: str = "standard") -> None:
+    """The build a graph's `current` link names on the beta."""
+    folder = beta.data / "tiles" / variant
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "current").unlink(missing_ok=True)
+    (folder / "current").symlink_to(build)
+
+
+def write_go(fake, **fields: str) -> None:
+    """The owner's go (import-result.sh --approve-beta) for the bundle now in the bucket."""
     go = {
         "run": "cloud-20261011",
         "build": BUILD,
-        "bundle_sha256": digest,
+        "bundle_sha256": bundle_sha256(fake),
         "late_ratings": "no",
         "approved_at": "20261012T080000Z",
         **fields,
@@ -3522,6 +3535,7 @@ def beta(fake):
             )
 
     Beta.live, Beta.data = live, data
+    serve(Beta, OLD_MAP)
     return Beta()
 
 
@@ -4036,7 +4050,124 @@ def test_on_the_beta_check_go_reads_the_go_and_installs_nothing(fake, beta) -> N
     assert beta.run("--check-go").returncode == 2
 
 
+def test_on_the_beta_the_code_stands_in_for_the_go_file(fake, beta) -> None:
+    fake.in_bucket("beta-go.txt").unlink()
+    code = ("--go", bundle_sha256(fake)[:12].upper(), "--accept-later-overrides")
+
+    checked = beta.run("--check-go", *code)
+
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+    assert "receive" not in fake.calls() and not beta.incoming.exists()
+    assert "Ratings changed on the PC after this build started" in checked.stdout
+    assert beta.run().returncode == 0
+    done = beta.run(*code, "--swap")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "db --update-data" in fake.calls() and "beta-go.txt" not in fake.calls()
+
+
+def test_on_the_beta_the_code_alone_is_refused_as_it_cannot_see_later_ratings(fake, beta) -> None:
+    # A clean go file is there too: with --go it is not read.
+    code = ("--go", bundle_sha256(fake)[:12])
+    assert beta.run().returncode == 0
+    for step in ("--check-go", "--swap"):
+        done = beta.run(step, *code)
+        assert done.returncode == 2 and "--go also needs --accept-later-overrides" in done.stderr
+    assert "db --update-data" not in fake.calls()
+
+
+@pytest.mark.parametrize("code", ["0" * 12, "", "abc", "g" * 12, "0" * 64])
+def test_on_the_beta_a_wrong_code_is_refused(fake, beta, code) -> None:
+    assert beta.run().returncode == 0
+    for step in ("--check-go", "--swap"):
+        done = beta.run(step, "--go", code, "--accept-later-overrides")
+        assert done.returncode == 2
+        said = "is not for the map in" if code == "0" * 12 else "12-character approval code"
+        assert said in done.stderr
+    assert "db --update-data" not in fake.calls()
+
+
+def test_on_the_beta_a_bundle_changed_since_the_code_is_refused(fake, beta) -> None:
+    code = ("--go", bundle_sha256(fake)[:12], "--accept-later-overrides")
+    assert beta.run("--check-go", *code).returncode == 0
+    (fake.in_bucket("beta") / "SHA256SUMS").write_text("other sums")
+    assert beta.run("--check-go", *code).returncode == 2
+    assert beta.run().returncode == 0
+
+    done = beta.run(*code, "--swap")
+
+    assert done.returncode == 2 and "is not for the map in" in done.stderr
+    assert "db --update-data" not in fake.calls()
+
+
+# --- never an older map than the one served ---
+
+
+@pytest.mark.parametrize("by_code", [False, True])
+@pytest.mark.parametrize(
+    ("served", "said"),
+    [
+        ("20261011T093013Z", "is older than the one the beta serves, 20261011T093013Z"),
+        (f"{BUILD}-2", f"is older than the one the beta serves, {BUILD}-2"),
+        ("by-hand", "cannot tell which build the beta serves"),
+        (None, "cannot tell which build the beta serves"),
+    ],
+)
+def test_on_the_beta_an_older_or_unknown_map_needs_its_own_option(
+    fake, beta, served, said, by_code
+) -> None:
+    go = ("--go", bundle_sha256(fake)[:12], "--accept-later-overrides") if by_code else ()
+    assert beta.run().returncode == 0
+    if served:
+        serve(beta, served, "ebike")  # one graph is enough: the newest one served counts
+    else:
+        (beta.data / "tiles" / "standard" / "current").unlink()
+    for step in ("--check-go", "--swap"):
+        done = beta.run(step, *go)
+        assert done.returncode == 2 and said in done.stderr and "--allow-older-map" in done.stderr
+    assert "db --update-data" not in fake.calls()
+
+    done = beta.run("--swap", *go, "--allow-older-map")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "going ahead (--allow-older-map)" in done.stdout
+
+
+@pytest.mark.parametrize("served", [BUILD, "20261011T093011Z", "20261011T093011Z-3"])
+def test_on_the_beta_the_same_map_again_or_a_newer_one_passes(fake, beta, served) -> None:
+    serve(beta, served)
+    done = beta.run("--check-go")
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_on_the_beta_a_bundle_is_as_old_as_its_oldest_graph(fake, beta) -> None:
+    tiles = f"tiles=standard=20261011T093013Z ebike={BUILD}\n"
+    (fake.in_bucket("beta") / "MANIFEST.txt").write_text(tiles)
+    write_go(fake)
+    serve(beta, "20261011T093013Z")
+    done = beta.run("--check-go")
+    assert done.returncode == 2 and f"build {BUILD}, is older" in done.stderr
+
+
+def test_on_the_beta_a_second_suffix_is_compared_as_a_number(fake, beta) -> None:
+    (fake.in_bucket("beta") / "MANIFEST.txt").write_text(f"tiles=standard={BUILD}-10\n")
+    write_go(fake)
+    serve(beta, f"{BUILD}-2")
+    assert beta.run("--check-go").returncode == 0
+    serve(beta, f"{BUILD}-11")
+    assert beta.run("--check-go").returncode == 2
+
+
+def test_on_the_beta_a_bundle_that_names_no_build_is_refused(fake, beta) -> None:
+    (fake.in_bucket("beta") / "MANIFEST.txt").write_text("bundle_format=1\n")
+    write_go(fake)
+    done = beta.run("--check-go")
+    assert done.returncode == 2 and "cannot tell which build this run's map is" in done.stderr
+
+
 def test_the_beta_flags_are_refused_at_home(fake, result) -> None:
+    for flags in (("--go", "0" * 12), ("--allow-older-map",)):
+        done = importing(fake, result, *flags, "--swap")
+        assert done.returncode == 2 and "are --beta's" in done.stderr
     for flag in ("--accept-later-overrides", "--check-go"):
         done = importing(fake, result, flag, "--swap")
         assert done.returncode == 2 and "at home: --swap RUN_URL --" in done.stderr
@@ -5928,6 +6059,90 @@ def test_a_change_report_that_fails_is_a_warning(fake, home) -> None:
     assert (out / "SHA256SUMS").exists() and not (out / "change-report.html").exists()
     assert "change-report" not in (out / "MANIFEST.txt").read_text()
     assert "compose rm -sf valhalla-standard" in fake.calls()
+
+
+def test_the_report_carries_the_code_of_the_bundle_that_was_sent(
+    fake, home, ship_data, beta
+) -> None:
+    shutil.rmtree(fake.in_bucket("beta"))  # the fixture's: the box makes its own
+    fake.in_bucket("beta-go.txt").unlink()
+    run = report_run(fake, home)
+
+    done = run_box_with_bundle(fake, ship_data)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    out = fake.in_bucket("out")
+    page = (out / "change-report.html").read_text()
+    code = bundle_sha256(fake)[:12]
+    assert f'<div class="card">Approval code: <b>{code}</b><br><b>Not fully checked. ' in page
+    assert "<!--code" not in page and "code-->" not in page and "APPROVAL-CODE" not in page
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
+    # The page made beside the beta step has none: it is added once the bundle is final.
+    assert code not in (run / "report" / "change-report.html").read_text()
+    (fake.dir / "powered_off").unlink()  # the beta is another machine
+    checked = beta.run("--check-go", "--go", code, "--accept-later-overrides")
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
+def test_an_export_run_again_puts_in_the_code_of_the_bundle_it_kept(fake, home, ship_data) -> None:
+    run = report_run(fake, home)
+    (fake.dir / "staging_absent").write_text("f\n")  # the export stops after the beta step
+    assert run_box_with_bundle(fake, ship_data).returncode != 0
+    assert (run / "state" / "beta.done").exists()
+    (fake.dir / "staging_absent").unlink()
+    (fake.dir / "powered_off").unlink(missing_ok=True)
+
+    done = run_box_with_bundle(fake, ship_data)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    page = (fake.in_bucket("out") / "change-report.html").read_text()
+    assert f"Approval code: <b>{bundle_sha256(fake)[:12]}</b>" in page
+
+
+@pytest.mark.parametrize("starts", [True, False])
+def test_after_a_refire_the_code_is_never_on_the_first_builds_report(
+    fake, home, ship_data, starts
+) -> None:
+    run = report_run(fake, home)
+    (fake.dir / "staging_absent").write_text("f\n")  # the export stops after the beta step
+    assert run_box_with_bundle(fake, ship_data).returncode != 0
+    (fake.dir / "staging_absent").unlink()
+    (fake.dir / "powered_off").unlink(missing_ok=True)
+    first = run / "report" / "change-report.html"
+    first.write_text(first.read_text().replace("<h1>", "<h1>First build: "))
+    if not starts:
+        (fake.dir / "oid_fails").touch()  # the new report cannot start
+
+    box_dir = fake.root / "box"
+    dirs = ("--build-dir", str(box_dir / "build"), "--data-root", str(box_dir / "data"))
+    done = fake.run(BOX, *dirs, "--refire", fake.url, CLOUD_SHIP_DATA=str(ship_data))
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    page = (fake.in_bucket("out") / "change-report.html").read_text()
+    assert bundle_sha256(fake)[:12] in page and "First build" not in page
+    assert ("The change report failed" in page) is not starts
+
+
+@pytest.mark.parametrize("bundle", ["not asked for", "failed"])
+def test_with_no_beta_bundle_the_report_shows_no_code(fake, home, ship_data, bundle) -> None:
+    report_run(fake, home)
+    (fake.dir / "ship_fails").touch()
+    done = run_box_with_bundle(fake, ship_data) if bundle == "failed" else box(fake)[0]
+    assert done.returncode == 0, done.stdout + done.stderr
+    page = (fake.in_bucket("out") / "change-report.html").read_text()
+    assert "Approval code" not in re.sub(r"<!--.*?-->", "", page, flags=re.S)
+
+
+def test_a_failed_report_says_so_beside_the_code(fake, home, ship_data) -> None:
+    report_run(fake, home)
+    (fake.dir / "page_fails").touch()
+    done = run_box_with_bundle(fake, ship_data)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no change report from this run" in done.stdout
+    page = (fake.in_bucket("out") / "change-report.html").read_text()
+    assert "The change report failed: nothing in this map was checked." in page
+    assert f"Approval code: <b>{bundle_sha256(fake)[:12]}</b>" in page
+    assert "change-report.html" in (fake.in_bucket("out") / "MANIFEST.txt").read_text()
 
 
 def test_a_change_report_script_that_cannot_run_is_a_warning(fake, home) -> None:
