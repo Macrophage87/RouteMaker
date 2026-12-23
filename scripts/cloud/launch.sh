@@ -477,8 +477,10 @@ EOF
 # The box's own checks, before the rebuild's command: as ubuntu, the run's commit checked out
 # in ~/RouteMaker, then box-rebuild.sh --preflight-only with the same options (it changes
 # nothing on disk). Never while a box-rebuild.sh runs there (it runs from that checkout). Its
-# last line says which: box-preflight-passed, box-preflight-failed, box-preflight-busy or
-# box-preflight-unsupported (a commit whose box-rebuild.sh has no --preflight-only).
+# last line says which: box-preflight-passed, box-preflight-failed, box-preflight-busy (another
+# run's), box-preflight-carrying (this run's own copy, the @reboot line's after a reclaim: the
+# rebuild's command waits for it) or box-preflight-unsupported (a commit whose box-rebuild.sh
+# has no --preflight-only).
 preflight_script() {
 	printf 'run_url=%q commit=%q repo_url=%q bucket_region=%q\n' "$url" "$1" "$repo_url" "$bucket_region"
 	printf 'box_args=('
@@ -489,6 +491,8 @@ set -uo pipefail
 export PATH="$PATH:/snap/bin" AWS_REGION="$bucket_region" AWS_DEFAULT_REGION="$bucket_region"
 l=$HOME/cloud-runs/.box-rebuild.lock
 if i=$(stat -c %i "$l" 2>/dev/null) && grep -q ":$i " /proc/locks; then
+	h=$(cat "$HOME/cloud-runs/.box-rebuild.run" 2>/dev/null || true)
+	if [ "${h%/}" = "$run_url" ]; then echo box-preflight-carrying; exit 0; fi
 	echo box-preflight-busy; exit 1
 fi
 cd "$HOME" && { [ -d RouteMaker/.git ] || git clone --quiet "$repo_url" RouteMaker; } &&
@@ -889,6 +893,7 @@ else
 	[ -z "${sf_log:-}" ] || printf '%s\n' "box preflight:" "$out" >>"$sf_log"
 	case "$out" in
 		*box-preflight-unsupported*) sf_skip "box-rebuild.sh at $commit has no --preflight-only" ;;
+		*box-preflight-carrying*) sf_skip "this run's own box-rebuild.sh carries it on there already" ;;
 		Success*box-preflight-passed*) sf_pass ;;
 		*box-preflight-busy*)
 			die "box-rebuild.sh already runs on the box $instance: another run is using it. Wait for it, or follow it with --attach" ;;

@@ -1603,6 +1603,17 @@ def test_a_commit_without_the_box_preflight_skips_it(fake) -> None:
     )
 
 
+def test_a_box_carrying_this_run_on_after_a_reclaim_skips_its_preflight(fake) -> None:
+    """The @reboot copy of this run holds the lock: the rebuild's command waits for it."""
+    (fake.dir / "preflight").write_text("Success\tbox-preflight-carrying\n")
+
+    done = fake.run(URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "--preflight-only) ... SKIPPED (this run's own box-rebuild.sh carries it on" in done.stdout
+    assert fake.called("--comment RouteMaker rebuild")
+
+
 def test_a_box_where_box_rebuild_already_runs_fails_its_preflight(fake) -> None:
     (fake.dir / "preflight").write_text("Failed\tbox-preflight-busy\n")
 
