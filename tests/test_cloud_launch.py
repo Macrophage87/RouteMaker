@@ -100,10 +100,6 @@ case "$1 $2" in
         echo $((n - 1)) >"$FAKE_DIR/notes_after"
         [ "$n" -le 0 ]; exit ;;
     esac
-    # The network check's look at the run's folder. FAKE_DIR/net_down: no answer.
-    case "$3" in
-      */cloud-*/) [ ! -e "$FAKE_DIR/net_down" ] || exit 255; exit 1 ;;
-    esac
     n=$(cat "$FAKE_DIR/result_after" 2>/dev/null || echo 99)
     echo $((n - 1)) >"$FAKE_DIR/result_after"
     [ "$n" -le 0 ] ;;
@@ -112,6 +108,8 @@ case "$1 $2" in
     # one that has not arrived.
     key=""; while [ $# -gt 0 ]; do [ "$1" = --key ] && key=$2; shift; done
     name=${key##*/}
+    # The network check: like the real launcher (no s3:ListBucket), S3 answers 403 (254).
+    if [ "$name" = .s3-check ]; then [ ! -e "$FAKE_DIR/net_down" ] || exit 255; exit 254; fi
     [ "$(cat "$FAKE_DIR/missing" 2>/dev/null)" != "$name" ] || exit 254
     printf '%s\n' "$name" | sha256sum | cut -d' ' -f1 ;;
   "s3 cp")
@@ -1226,7 +1224,9 @@ def test_the_box_starts_only_after_every_input_has_arrived(fake) -> None:
 
     assert done.returncode == 0, done.stdout + done.stderr
     calls = fake.calls()
-    heads = [i for i, line in enumerate(calls) if "s3api head-object" in line]
+    heads = [
+        i for i, line in enumerate(calls) if "s3api head-object" in line and ".s3-check" not in line
+    ]
     assert len(heads) == 3, "each file SHA256SUMS names"
     assert position(calls, "send-inputs.sh") < heads[0]
     assert heads[-1] < position(calls, "ec2 start-instances")
@@ -1339,3 +1339,13 @@ def test_no_walk_away_while_box_rebuild_is_not_seen_running(fake) -> None:
         done.stdout
     )
     assert len(fake.called("--comment RouteMaker job check")) == 15
+
+
+def test_the_network_check_needs_no_bucket_listing(fake) -> None:
+    """2026-12-22: the launcher's key has no s3:ListBucket, so S3 answers 403. That is an
+    answer, not a dropped connection: the launch goes on."""
+    done = fake.run(URL)
+
+    assert "S3 answers three times in a row ... PASS" in done.stdout + done.stderr
+    assert fake.called("in/.s3-check")
+    assert not [c for c in fake.calls() if c.endswith(f"s3 ls {URL}/")]
