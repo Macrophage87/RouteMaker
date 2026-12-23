@@ -718,7 +718,8 @@ near the start: going there first." The start becomes stop 1, named Start, the p
 and the route after the start is ridden as planned, whether a route you picked, a file followed exactly or a group's
 shared line. On the way there, once you are within 650 ft [200 m] of the start, it says "You are at the start of the
 ride." and the planned route takes over from where you are, so a big start with many entrances, such as Union Station,
-needs no one spot reached. <strong>Mark done</strong> on the start's card (press the Next line) marks the start reached where you
+needs no one spot reached. If you changed the ride on the way (Calmer, Go round, a stop skipped), the changed route stays instead, with
+the start as its next stop. <strong>Mark done</strong> on the start's card (press the Next line) marks the start reached where you
 are: Next moves on to stop 2, and once you leave the line the new route goes on from where you are without the
 start; if no way is found, it says so
 and the ride goes on as with Join from here. <strong>Join
