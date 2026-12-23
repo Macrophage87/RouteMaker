@@ -25,6 +25,9 @@
     "text": "National Park Service, National Capital Region",
     "html": "National Park Service, National Capital Region"
   },
+  { "text": "Data Source: Recreation.gov", "html": "Data Source: Recreation.gov" },
+  { "text": "National Park Service, C&O Canal", "html": "National Park Service, C&O Canal" },
+  { "text": "Great Allegheny Passage Conservancy", "html": "Great Allegheny Passage Conservancy" },
   { "text": "Photon", "html": "Photon" },
   { "text": "Capital Bikeshare", "html": "Capital Bikeshare" },
   {

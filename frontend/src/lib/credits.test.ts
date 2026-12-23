@@ -36,6 +36,10 @@ test("the credits are short source names, exactly these, OpenStreetMap first (OW
       "PennDOT",
       // v0.40.0: which park roads are open to cars, for 36 CFR 4.30 (pipeline.nps_roads).
       "National Park Service, National Capital Region",
+      // v0.48.0: the Campsites layer (scripts/build_campsites.py), Recreation.gov's in the words it asks for.
+      "Data Source: Recreation.gov",
+      "National Park Service, C&O Canal",
+      "Great Allegheny Passage Conservancy",
       "Photon",
       "Capital Bikeshare",
       // v0.45.0: POGOH's docks in Pittsburgh (CC BY 4.0, the owner 2026-12-19), linked to the licence.
