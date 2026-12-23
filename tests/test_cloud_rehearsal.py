@@ -49,22 +49,6 @@ _spec = importlib.util.spec_from_file_location("strict_aws", STRICT)
 strict_aws = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(strict_aws)
 
-# Areas of the same fix wave make these pass; until they are merged, they are expected to fail.
-LAUNCH_FORMAT = pytest.mark.xfail(
-    reason="launch area: 'ALL Y TESTS PASSED. You can walk away.' after the preflight and fire",
-    strict=False,
-)
-LAUNCH_PREFLIGHT = pytest.mark.xfail(
-    reason="launch area: the box preflight over SSM as a numbered test", strict=False
-)
-LAUNCH_IAM = pytest.mark.xfail(
-    reason="launch area: IAM probes (start/stop --dry-run) as numbered tests", strict=False
-)
-LAUNCH_HANDOFF = pytest.mark.xfail(
-    reason="launch area: after the hand-off, closing the window leaves the box running",
-    strict=False,
-)
-
 # --- home's stand-ins --------------------------------------------------------------------------
 
 FAKE_GIT = f"""#!/usr/bin/env bash
@@ -510,14 +494,12 @@ def test_a_failed_rebuild_ends_failed_with_the_box_stopped(world) -> None:
     assert "--refire" in done.stderr
 
 
-@LAUNCH_FORMAT
 def test_walk_away_is_said_once_after_the_last_numbered_test(world) -> None:
     done = world.launch(URL)
     assert done.returncode == 0, done.stderr[-3000:]
     assert walk_away_problems(done) == []
 
 
-@LAUNCH_PREFLIGHT
 def test_the_box_preflight_runs_before_the_rebuild_is_fired(world) -> None:
     done = world.launch(URL)
     assert done.returncode == 0, done.stderr[-3000:]
@@ -525,7 +507,6 @@ def test_the_box_preflight_runs_before_the_rebuild_is_fired(world) -> None:
     assert "preflight" in kinds and kinds.index("preflight") < kinds.index("rebuild")
 
 
-@LAUNCH_PREFLIGHT
 def test_a_failing_box_preflight_is_a_numbered_fail_and_nothing_is_fired(world) -> None:
     world.set_box(
         preflight_ok=False,
@@ -539,7 +520,6 @@ def test_a_failing_box_preflight_is_a_numbered_fail_and_nothing_is_fired(world) 
     assert world.state()["instances"][SPOT]["state"] in ("stopped", "stopping")
 
 
-@LAUNCH_IAM
 def test_a_box_the_key_may_not_start_fails_a_numbered_test_before_any_upload(world) -> None:
     w = world.state()
     w["policy_vars"]["instance-id"] = OTHER  # the policy names another box
@@ -551,7 +531,6 @@ def test_a_box_the_key_may_not_start_fails_a_numbered_test_before_any_upload(wor
     assert not {"s3api upload-part", "s3api create-multipart-upload", "s3 cp"} & set(world.ops())
 
 
-@LAUNCH_HANDOFF
 def test_closing_the_window_after_the_hand_off_leaves_the_box_running(world) -> None:
     world.set_box(rebuild_steps=10**9)  # the rebuild runs on
     proc = subprocess.Popen(
@@ -581,3 +560,24 @@ def test_closing_the_window_after_the_hand_off_leaves_the_box_running(world) -> 
     assert world.state()["instances"][SPOT]["state"] == "running"
     stops = [c for c in world.calls() if "stop-instances" in c and "--dry-run" not in c]
     assert stops == [], "the launcher stopped the box after the hand-off"
+
+
+def test_a_restamp_copies_an_old_runs_inputs_inside_the_bucket_within_the_keys_policy(
+    world,
+) -> None:
+    """send-inputs.sh --restamp (launch.sh --no-send then builds it): a copy inside S3 with
+    --copy-props none, which the launcher's key may make, and a new MANIFEST and SHA256SUMS."""
+    assert world.launch(URL).returncode == 0
+    new = URL + "-again"
+    done = subprocess.run(
+        ["bash", str(REPO / "scripts" / "cloud" / "send-inputs.sh"), "--live-dir", str(world.live),
+         "--restamp", "cloud-20261223-rehearsal", new],
+        env=world.env, cwd=world.root, capture_output=True, text=True, timeout=120,
+    )  # fmt: skip
+    assert done.returncode == 0, done.stdout[-2000:] + done.stderr[-2000:]
+    assert_clean(world)
+    assert world.obj(f"{new}/in/db.tar").read_bytes() == world.obj(f"{URL}/in/db.tar").read_bytes()
+    manifest = world.obj(f"{new}/in/MANIFEST.txt").read_text()
+    assert "run=cloud-20261223-rehearsal-again" in manifest
+    assert "restamped_from=cloud-20261223-rehearsal" in manifest
+    assert any("--copy-props" in c for c in world.calls())
