@@ -27,18 +27,23 @@ The twelve icons of route notes and stops (Stephen 2026-11-10: "Allow both", "We
 pictures by default (`frontend/src/app/iconArt.tsx`, Vite `?url`: each a file of its own, shown in an `<img>`).
 Downloaded 2026-11-10 from the same commit, `2D/svg/emoji_u<code>.svg`, into an empty directory and read before
 they were copied in: `<svg>` with paths, groups and gradients, no script, no event attribute, no `href` but the
-files' own `#` gradient ids, no external reference. Committed exactly as downloaded;
+files' own `#` gradient ids, no external reference. Committed exactly as downloaded but for `u1f374` and `u1f573`:
+on 2026-12-23 their private Adobe Illustrator data (the `i:aipgf` element, most of each file) was removed and a comment
+saying so added. Chromium draws each the same before and after, pixel for pixel, at 18 sizes from 16 to 512 px. As
+downloaded, `u1f374` was 52,617 bytes, sha256
+`20aad3b1d514df37e7e9a94a16d681db11f1e3aa79024e031e1b8b69c666f115`, and `u1f573` 45,050 bytes, sha256
+`0b8176881c391b9586f34934f45d95db9b0328d07047b111dd1619a6fc8e2f58`.
 `frontend/src/lib/stopIcons.test.ts` holds the sha256 and those checks. Same licence (Apache 2.0, the notice above).
 
 | File | Emoji | Bytes | sha256 |
 | --- | --- | --- | --- |
-| `noto-emoji-u1f374.svg` | U+1F374 fork and knife | 52,617 | `20aad3b1d514df37e7e9a94a16d681db11f1e3aa79024e031e1b8b69c666f115` |
+| `noto-emoji-u1f374.svg` | U+1F374 fork and knife | 7,656 | `4915d0596e54ded7ce674fc75a0c3f7cde6b6966e51bc77d84d5aec254668227` |
 | `noto-emoji-u1f3de.svg` | U+1F3DE national park | 9,237 | `089a1527f476a23ecba055b59edbe4d0225c06d1c53dcc1fb6967006f3459c75` |
 | `noto-emoji-u1f4a7.svg` | U+1F4A7 droplet | 852 | `d4751fed323d453bc85a3366c01f1a0bf0f5ca5260bf48e6eb4b150c2af86dfa` |
 | `noto-emoji-u1f4cd.svg` | U+1F4CD round pushpin | 1,233 | `c410eebb03aa1ac88d10563ca204f118e79303f6d4c7294945e1165766679fbf` |
 | `noto-emoji-u1f4f7.svg` | U+1F4F7 camera | 4,331 | `7e0572c943b5a8d2b1e11ecebda3521f40dd37ae10578a9d9d59a8e5945a6895` |
 | `noto-emoji-u1f527.svg` | U+1F527 wrench | 2,371 | `585050ccfcdaa032b836e008b71995086b4f734352cf6ab933d173e8add83976` |
-| `noto-emoji-u1f573.svg` | U+1F573 hole | 45,050 | `0b8176881c391b9586f34934f45d95db9b0328d07047b111dd1619a6fc8e2f58` |
+| `noto-emoji-u1f573.svg` | U+1F573 hole | 3,391 | `49c91a97a773359a6a223aa960011d5943e526fa3b35dd371bd85685490573d7` |
 | `noto-emoji-u1f697.svg` | U+1F697 automobile | 3,745 | `0ed788aa0d922d69a031b7ece7e862e254b9cd07e3c7e6974e0f5ac5694cb549` |
 | `noto-emoji-u1f6a7.svg` | U+1F6A7 construction sign | 9,805 | `cde40e90038b77fdeeefae35deb5c0f002e57d02619a4b2f9d0398da39a74103` |
 | `noto-emoji-u1f6bb.svg` | U+1F6BB restroom | 2,813 | `7c1684ce488d8cc18946f651a313fcbd5203387ffaac48c57e44fc95ad07b244` |
