@@ -318,11 +318,12 @@ sha256 here and commit the file. `test_bundled_file_is_well_formed` in
 ## Campsites
 
 `campsites.json` is the Campsites layer (`src/lib/campsites.ts`; the owner, 2026-12-23), fetched
-only when the layer is on. What counts, what is left out, how the three sources are merged and how
+when the layer is on, and when a ride or Roam starts. What counts, what is left out, how the three sources are merged and how
 the kind is set are in the docstring of `scripts/build_campsites.py`. The managing agency's page
 wins, then Recreation.gov, then OpenStreetMap; a fact none states is left out, and the card says it
 is unknown. A campsite only OpenStreetMap has is kept only when somebody answers for it (a public
-or trail operator, public land, or a stated fact), so fewer pins, each to be relied on.
+or trail operator, public land, or a stated fact), so fewer pins, each to be relied on. The Appalachian
+Trail is closed to bicycles, so its shelters and camps no road or bikeable trail reaches are left out.
 
 One campsite per line, short keys:
 
@@ -353,14 +354,15 @@ cut of Recreation.gov's export for every area, served or not; `--fetch-ridb` (or
 ### Status
 
 Generated 2026-12-23 from that day's OpenStreetMap extracts (openstreetmap.fr's us-south and
-us-northeast, clipped to the four served areas by the builder): 259 campsites, 42,850 bytes, sha256
-`a491c99c849dc3567055b7c9c1cda060cb4d4460b2876af5211306b543556514`; 36 left out inside airports
-and military sites. No source states a fee for 114 of them, or water for 161.
+us-northeast, clipped to the four served areas by the builder): 249 campsites, 41,721 bytes, sha256
+`df7f9d90b8fdd481fdd9118cd5fc1df9850c869b5b46cb4c1b1964a852bf2cf0`; 36 left out inside airports
+and military sites, and 9 reached on foot by the Appalachian Trail. No source states a fee for 107
+of them, or water for 153.
 
 | Area | Hiker-biker | Free | Paid, first come | Reservation required | Details unknown | All |
 | --- | --- | --- | --- | --- | --- | --- |
-| dc-baltimore | 17 | 3 | 0 | 24 | 35 | 79 |
-| western-md-pittsburgh | 21 | 2 | 10 | 8 | 88 | 129 |
+| dc-baltimore | 17 | 0 | 0 | 24 | 31 | 72 |
+| western-md-pittsburgh | 21 | 2 | 10 | 8 | 85 | 126 |
 | virginia | 0 | 0 | 0 | 0 | 15 | 15 |
 | southwest-florida | 0 | 0 | 0 | 1 | 35 | 36 |
 

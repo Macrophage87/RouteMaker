@@ -8,8 +8,11 @@
  * else: a cuisine or a food place's name ("pizza", "coffee"), which matches Find food's places as Find food does, and
  * any name or address, which goes to the place search (GET /api/geocode, as Where to? asks; "grocery" and "bike shop"
  * there find the nearest such shops, core/geocode.py TAG_SEARCHES). A word for one of the four ("water",
- * "bathroom", "pump") is that button. Both kinds of match are measured by bike together (POST /api/nearest) and
- * the three nearest offered, so a rider choosing a lunch stop sees the nearest by riding, not by name.
+ * "bathroom", "pump") is that button. Both kinds of match are measured by bike together (POST /api/nearest) and the
+ * three nearest offered, so a rider choosing a lunch stop sees the nearest by riding, not by name.
+ *
+ * "Campsite" and its like list the nearest campsites (lib/campsites.ts; the owner, 2026-12-23: "I would ride on the C&O
+ * and camp when I feel tired"), with no button of their own.
  *
  * Privacy (the owner, 2026-10-22: nothing kept on the server): the rider's point goes in the riding-distance
  * request, as it always has for water; the place search gets it rounded to about half a mile (geocode.ts
@@ -18,14 +21,16 @@
  * Plain data in, plain data out, so node --test runs all of it; the menus are RideMode.tsx and RoamMode.tsx.
  */
 import { foodTerms, matchesFood, normaliseQuery, type FoodPlace } from "./food.ts";
+import { ASK_TIME_LIMIT_MS, withTimeLimit } from "./api.ts";
 import { BIAS_ROUNDING_DEG, MIN_QUERY_CHARS, normalQuery, placeType, type GeoResult, type Place } from "./geocode.ts";
 import { haversineM, insideCoverage, type LonLat } from "./geo.ts";
+import { CAMPSITES_UNAVAILABLE } from "./campsitesPref.ts";
 import { LOCATION_OUTSIDE } from "./geolocation.ts";
 import {
   NEAREST_CANDIDATES,
+  NEAREST_SHOWN,
   findingSaid,
   nearbyShort,
-  nearestInStraightLine,
   rankNearest,
   rideLocate,
   searchNearest,
@@ -39,7 +44,8 @@ import { foodNearestPlaces } from "./roam.ts";
 import type { WaterPoint } from "./waterRestrooms.ts";
 import { t } from "./i18n.ts";
 
-export type DetourKind = "water" | "restroom" | "food" | "repair";
+/** What a detour finds: one of the menu's four buttons, or "camp", which only the search box's words ask for. */
+export type DetourKind = "water" | "restroom" | "food" | "repair" | "camp";
 
 /** The menu's buttons, in order, with their icons (lib/iconPaths.ts). */
 export const DETOUR_CHOICES: ReadonlyArray<{ kind: DetourKind; label: string; icon: "water" | "wc" | "food" | "wrench" }> = [
@@ -63,11 +69,12 @@ export function detourHeading(kind: DetourKind | "search", query = ""): string {
   if (kind === "restroom") return t("Nearest restrooms");
   if (kind === "food") return t("Nearest places to eat");
   if (kind === "repair") return t("Nearest repair stands and bike shops");
+  if (kind === "camp") return t("Nearest campsites");
   return t("Nearest matches for “{query}”", { query: normalQuery(query) });
 }
 
 /**
- * Words that ask for one of the buttons: typed in the box, they are that button's search (a "restroom" sent to the
+ * Words that ask for one of the buttons: typed in the box, they are that search (a "restroom" sent to the
  * place search would find places named Restroom, not the nearest one). Lower case, as normaliseQuery leaves them.
  */
 const KIND_WORDS: Readonly<Record<string, DetourKind>> = {
@@ -103,14 +110,19 @@ const KIND_WORDS: Readonly<Record<string, DetourKind>> = {
   tools: "repair",
 };
 
+/** The whole of a search for a campsite, "near me" or "nearest" with it or not: never a name ("Camp Springs", "Camping World"). */
+const CAMP_WORDS =
+  /^((the )?(nearest|closest) )?(camp(ing|sites?|grounds?| sites?| grounds?)?|tents?|hiker[- ]biker( camp ?(sites?|grounds?))?)( near ?(me|by))?$/;
+
 /** Find food's words for every place that mean more than food in a general search box: those go to the place search. */
 const NOT_ONLY_FOOD = new Set(["all", "any", "anything", "everything"]);
 
-/** The button a typed word stands for, food's general words included ("lunch" is Food); null for anything else. */
+/** The kind a typed word stands for, food's general words included ("lunch" is Food); null for anything else. */
 export function kindForQuery(query: string): DetourKind | null {
   const q = normaliseQuery(query);
   if (!q) return null;
   if (KIND_WORDS[q]) return KIND_WORDS[q];
+  if (CAMP_WORDS.test(q)) return "camp";
   return foodTerms(q).all && !NOT_ONLY_FOOD.has(q) ? "food" : null;
 }
 
@@ -172,6 +184,8 @@ export interface DetourDeps {
   water: () => Promise<WaterPoint[] | null>;
   food: () => Promise<FoodPlace[] | null>;
   repair: () => Promise<RepairPlace[] | null>;
+  /** The campsites as places (campsites.ts loadCampsitePlaces), fetched as the ride starts: that file is not in the first load. */
+  campsites: () => Promise<NearestPlace[] | null>;
   /** The place search (through the page's one geocoding gate), near the rounded point given. */
   geocode: (query: string, near: LonLat | undefined) => Promise<GeoResult>;
   /** How far each place is to ride (requestNearest, on the ride's own settings). */
@@ -190,11 +204,14 @@ export interface DetourFound {
 
 export interface DetourOutcome {
   said: string;
+  /** The status line on screen where it is not `said`: a campsite list's leaves out what its rows say, so on a small phone they are not pushed out of sight. */
+  shown?: string;
   found?: DetourFound;
 }
 
 export const FOOD_NOT_READY = t("The places to eat are unavailable for now; try again shortly.");
 export const REPAIR_NOT_READY = t("Repair stands and bike shops are unavailable for now; try again shortly.");
+const STRAIGHT_LINE_SHORT = t("Straight-line distances.");
 export const SEARCH_TOO_SHORT = t("Type at least {count} letters to search.", { count: MIN_QUERY_CHARS });
 
 /** Said as a search starts. */
@@ -203,12 +220,21 @@ export function detourFindingSaid(ask: DetourAsk): string {
   if (kind === "water" || kind === "restroom") return findingSaid(kind);
   if (kind === "food") return t("Finding the nearest places to eat.");
   if (kind === "repair") return t("Finding the nearest repair stands and bike shops.");
+  if (kind === "camp") return t("Finding campsites.");
   return t("Searching for “{query}”.", { query: normalQuery("query" in ask ? ask.query : "") });
 }
 
+type RankedKind = "food" | "repair" | "camp" | "search";
+
 /** The status line once a list is in: how many, of what, and the list's rows, so a voice says them all. */
-export function detourFoundSaid(kind: "food" | "repair" | "search", items: readonly Nearby[], query = ""): string {
+export function detourFoundSaid(kind: RankedKind, items: readonly Nearby[], query = ""): string {
   const q = { query: normalQuery(query), count: items.length };
+  if (kind === "camp") {
+    const said = items.map((i) => [nearbyShort(i), i.place.notTonight ?? ""].filter(Boolean).join(" "));
+    // By straight line the hiker-biker ones come first, not the nearest.
+    return (items[0]?.byBike ? [t("Campsites, nearest first."), ...said] : [`${t("Nearest campsites")}.`, ...said, STRAIGHT_LINE_SHORT]).join(" ");
+  }
+  const rows = items.map(nearbyShort).join(" ");
   const lead =
     kind === "food"
       ? items.length === 1
@@ -221,25 +247,61 @@ export function detourFoundSaid(kind: "food" | "repair" | "search", items: reado
         : items.length === 1
           ? t("The nearest match for “{query}” by bike.", q)
           : t("The {count} nearest matches for “{query}” by bike, nearest first.", q);
-  return `${lead} ${items.map(nearbyShort).join(" ")}`;
+  return `${lead} ${rows}`;
 }
 
 /** Nothing found for a kind, or the box's words. */
 export function detourNoneSaid(kind: DetourKind | "search", query = ""): string {
   if (kind === "food") return t("No places to eat found nearby.");
   if (kind === "repair") return t("No repair stands or bike shops found nearby.");
+  if (kind === "camp") return t("No campsites found nearby.");
   return t("Nothing near you matches “{query}”.", { query: normalQuery(query) });
 }
 
+/**
+ * How much farther a campsite a rider cannot simply stop at tonight (a reservation or permit needed, or closed for the
+ * season) counts as being: 10 mi (16 km), about an hour's ride. So one is offered only where fewer than three others are
+ * within that much of it. Our default, unmeasured.
+ */
+export const NOT_TONIGHT_M = 16_000;
+
+/** The `n` least by `metres`, a place not for tonight counted as NOT_TONIGHT_M farther. */
+function tonightFirst<T>(items: readonly T[], n: number, place: (item: T) => NearestPlace, metres: (item: T) => number): T[] {
+  return items
+    .map((item) => ({ item, counted: metres(item) + (place(item).notTonight ? NOT_TONIGHT_M : 0) }))
+    .sort((a, b) => a.counted - b.counted)
+    .slice(0, n)
+    .map(({ item }) => item);
+}
+
+/**
+ * The campsites with no riding distances to go by. A straight line crosses the Potomac where no bridge does (by the C&O
+ * near mile 60, Harpers Ferry Campground is 1.8 mi [2.9 km] off and 24.6 mi [39.6 km] to ride), and the hiker-biker ones
+ * are on the trails themselves: any other counts as NOT_TONIGHT_M farther, both to be chosen and in the list, so none far
+ * off is put before a campground close by.
+ */
+function campsitesByStraightLine(here: LonLat, places: readonly NearestPlace[]): Nearby[] {
+  const items = places.map((place) => ({ place, distanceM: haversineM(here, place.point), timeS: null, byBike: false }));
+  const counted = (i: Nearby) => i.distanceM + (i.place.hikerBiker ? 0 : NOT_TONIGHT_M);
+  return tonightFirst(items, NEAREST_SHOWN, (i) => i.place, counted).sort((a, b) => counted(a) - counted(b));
+}
+
 /** Measured by bike and ranked: the three nearest, or what went wrong. */
-async function rank(deps: DetourDeps, kind: "food" | "repair" | "search", places: readonly NearestPlace[], query = ""): Promise<DetourOutcome> {
+async function rank(deps: DetourDeps, kind: RankedKind, places: readonly NearestPlace[], query = ""): Promise<DetourOutcome> {
   if (places.length === 0) return { said: detourNoneSaid(kind, query) };
-  const candidates = nearestInStraightLine(deps.here, places, NEAREST_CANDIDATES);
+  const candidates = tonightFirst(places, NEAREST_CANDIDATES, (p) => p, (p) => haversineM(deps.here, p.point));
   const result = await deps.request(deps.here, candidates);
-  if (!result.ok) return { said: t("The search failed. {message}", { message: result.message }) };
-  const items = rankNearest(candidates, result.answer);
+  // With no signal (much of the C&O) a tired rider still gets the campsites, by straight line, and is told so.
+  const straight = kind === "camp" && (!result.ok || result.answer.by !== "riding");
+  if (!result.ok && !straight) return { said: t("The search failed. {message}", { message: result.message }) };
+  // Chosen with tonight's first, then listed nearest first.
+  const items =
+    straight || !result.ok
+      ? campsitesByStraightLine(deps.here, places)
+      : tonightFirst(rankNearest(candidates, result.answer, candidates.length), NEAREST_SHOWN, (i) => i.place, (i) => i.distanceM).sort((a, b) => a.distanceM - b.distanceM);
   if (items.length === 0) return { said: detourNoneSaid(kind, query) };
-  return { said: detourFoundSaid(kind, items, query), found: { kind, heading: detourHeading(kind, query), items } };
+  const shown = kind === "camp" ? { shown: items[0].byBike ? "" : STRAIGHT_LINE_SHORT } : {};
+  return { said: detourFoundSaid(kind, items, query), ...shown, found: { kind, heading: detourHeading(kind, query), items } };
 }
 
 /** Why the place search gave nothing to use. */
@@ -281,6 +343,12 @@ export async function findDetour(deps: DetourDeps, ask: DetourAsk): Promise<Deto
     const data = await deps.repair();
     if (!data) return { said: REPAIR_NOT_READY };
     return rank(deps, "repair", repairNearestPlaces(data, deps.now?.() ?? new Date()));
+  }
+  if (kind === "camp") {
+    // A time limit, as every request a rider waits on has: a stalled load would leave every later search waiting.
+    const places = await withTimeLimit(ASK_TIME_LIMIT_MS, () => deps.campsites(), () => null);
+    if (!places) return { said: CAMPSITES_UNAVAILABLE };
+    return rank(deps, "camp", places);
   }
   // The box's own words: Find food's matches and the place search's answers, measured together.
   const terms = foodTerms(query);

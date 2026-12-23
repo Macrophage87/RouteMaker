@@ -296,6 +296,7 @@ def test_two_records_are_one_campsite_by_name_and_distance() -> None:
     [
         ("Mathews Arm Campground", "Matthews Arm"),
         ("Mitchell Landing", "Mitchell's Landing"),
+        ("Boggs Campsite, Montour Trail", "Montour Trail - Boggs Trailhead Campsite"),
         ("W.P. Franklin N", "W.P. Franklin Lock and Dam Campground"),
     ],
 )
@@ -555,6 +556,53 @@ def test_a_cut_far_smaller_than_the_last_is_refused(tmp_path) -> None:
     assert len(mod.load_ridb(out)[0]) == 8
 
 
+# --- The Appalachian Trail, closed to bikes ---
+
+
+@pytest.mark.parametrize(
+    "tags, rides",
+    [
+        ({"highway": "residential"}, True),
+        ({"highway": "service", "access": "private"}, False),
+        ({"highway": "secondary", "bicycle": "no"}, False),
+        ({"highway": "motorway"}, False),
+        ({"highway": "path"}, False),
+        ({"highway": "path", "bicycle": "designated"}, True),
+        ({"highway": "track"}, False),
+        ({"highway": "cycleway"}, True),
+    ],
+)
+def test_which_ways_a_bike_may_reach_a_campsite_by(tags, rides) -> None:
+    assert mod.open_to_bikes(tags) is rides
+
+
+def test_a_shelter_only_the_appalachian_trail_reaches_is_left_out(tmp_path) -> None:
+    osmium = pytest.importorskip("osmium")
+
+    path = tmp_path / "x.osm.pbf"
+    x, y = AT
+    with osmium.SimpleWriter(str(path)) as w:
+        new = osmium.osm.mutable
+        ends = [(x, y - 0.02), (x, y + 0.05), (x + 0.003, y + 0.03), (x + 0.02, y + 0.03)]
+        for i, at in enumerate(ends, 1):
+            w.add_node(new.Node(id=i, location=at))
+        # Nameless, as much of the trail is mapped: its route says what it is.
+        w.add_way(new.Way(id=1, nodes=[1, 2], tags={"highway": "path", "bicycle": "no"}))
+        w.add_way(new.Way(id=2, nodes=[3, 4], tags={"highway": "tertiary"}))
+        route = {"type": "route", "route": "hiking", "name": "Appalachian Trail"}
+        w.add_relation(new.Relation(id=1, members=[("w", 1, "")], tags=route))
+    shelter = camp("Ridge Shelter", by="o")
+    by_a_road = camp("Gap Camping Area", 30, by="o")
+    by_a_road = replace(by_a_road, lon=x + 0.002)
+    elsewhere = replace(shelter, lon=x + 0.012)
+    trail, rideable = mod.read_ways(path, [shelter, by_a_road, elsewhere])
+    assert (len(trail), len(rideable)) == (1, 1)
+    assert mod.by_the_trail_only(shelter, trail, rideable)
+    assert not mod.by_the_trail_only(by_a_road, trail, rideable), "a road reaches it"
+    assert not mod.by_the_trail_only(elsewhere, trail, rideable), "not on the trail"
+    assert not mod.by_the_trail_only(replace(shelter, by="ro"), trail, rideable), "an agency's"
+
+
 # --- Saved Overpass answers, the files ---
 
 
@@ -633,13 +681,16 @@ def test_the_committed_file_keeps_to_the_rules() -> None:
     assert not [p["n"] for p in points if p.get("pm") and p.get("fee") == "n"]
     for dry in ("Camp Roosevelt", "Jess Judy", "Poplar Grove", "Burns Lake"):
         assert [p["w"] for n, p in named.items() if n.startswith(dry)] == ["n"], dry
-    for treat in ("Annapolis Rock", "Rocky Run"):
-        assert {p["w"] for n, p in named.items() if n.startswith(treat)} == {"t"}, treat
     for booked in ("Greenbelt", "Owens Creek"):
         (p,) = [p for n, p in named.items() if n.startswith(booked)]
         assert (p["k"], p.get("g")) == ("r", None), booked
     gone = ("Rohrbach", "Camp Round Meadow", "Patriots Path", "Adirondack", "Lopez River")
     assert not [n for n in named if n.startswith(gone)]
+    # On foot by the Appalachian Trail; the one a road reaches stays. Boggs is one campsite.
+    on_foot = ("Annapolis Rock", "Ed Garvey", "Rocky Run", "Crampton Gap", "Pogo", "Raven Rock")
+    assert not [n for n in named if n.startswith(on_foot)]
+    assert any(n.startswith("Dahlgren") for n in named)
+    assert len([p for p in points if "Boggs" in p.get("n", "")]) == 1
     for lon, lat in ((-76.19, 39.69), (-77.86, 37.67), (-80.01, 41.05)):
         assert _near(points, lon, lat) == []
     assert not [n for n in named if mod.A_PITCH.match(n) or n.endswith(" Loop")]

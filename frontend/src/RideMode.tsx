@@ -254,6 +254,7 @@ import {
   type DetourKind,
 } from "./lib/detourSearch.ts";
 import type { FoodPlace } from "./lib/food.ts";
+import type { NearestPlace } from "./lib/nearest.ts";
 import type { RepairPlace } from "./lib/repair.ts";
 import { NEXT_RACK_TEXT, arrivalRacks as racksOnArrival, rackPoint, rideNextRackLine, type BikeRack, type RackNear } from "./lib/bikeParking.ts";
 import type { WaterPoint } from "./lib/waterRestrooms.ts";
@@ -900,6 +901,7 @@ export function RideMode({
   water,
   food = noPlaces,
   repair = noPlaces,
+  campsites = noPlaces,
   racks,
   onShowRack,
   geocode = noSearch,
@@ -969,6 +971,8 @@ export function RideMode({
   food?: () => Promise<FoodPlace[] | null>;
   /** The repair stands and bike shops, loaded if they are not yet; for the detours. */
   repair?: () => Promise<RepairPlace[] | null>;
+  /** The campsites (lib/campsites.ts loadCampsitePlaces): fetched as this opens, so the service worker keeps them for a detour with no signal. */
+  campsites?: () => Promise<NearestPlace[] | null>;
   /**
    * The bike racks, loaded if they are not yet (App's ensureRacks): once arrived near a rack, the next ones for a full
    * rack (Stephen, 2026-11-01: "In DC often the problem is that Bike racks are full. So maybe a way to find other ones").
@@ -1678,6 +1682,9 @@ export function RideMode({
   }, [wake, noteWake]);
 
   // The detour's own status (below): said like an answer, since the rider asked for it.
+  useEffect(() => {
+    void campsites();
+  }, [campsites]);
   const [detourStatus, setDetourStatus] = useState("");
   const [detourList, setDetourList] = useState<DetourFound | null>(null);
   // A new list (a new search, a detour or Instead chosen, a re-plan): a kept row's index would point at another place,
@@ -1692,7 +1699,7 @@ export function RideMode({
   const sayDetour = useCallback((text: string, shown = text) => {
     setDetourStatus(shown);
     // Shown in the detour's menu while it is open; by the side buttons otherwise (the dock's, a re-plan's outcome).
-    if (!detourOpenRef.current) showToast(shown);
+    if (!detourOpenRef.current) showToast(shown || text);
     // On demand, as Where am I? is: through the rider's outputs, and the polite region with neither chosen.
     announcer.current?.answer(text);
     if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
@@ -3395,6 +3402,7 @@ export function RideMode({
           water,
           food,
           repair,
+          campsites,
           geocode,
           request: (from, places) => requestNearest(from, places, preset, legDials({ ...dialsRef.current, loop: false }, preset, legBike)),
         },
@@ -3402,7 +3410,7 @@ export function RideMode({
       );
       if (ended.current) return;
       if (outcome.found) setDetourList(outcome.found);
-      sayDetour(outcome.said);
+      sayDetour(outcome.said, outcome.shown);
     } finally {
       detourBusy.current = false;
     }
@@ -5159,6 +5167,13 @@ export function RideMode({
                           {/* Short on screen (the map pin's letter, the name, how far, ahead or behind), the whole line for screen readers. */}
                           <span aria-hidden="true">
                             <strong>{placeLetter(i)}.</strong> {detourRowShown(item, detourSide(i))}
+                            {/* A campsite's are what a tired rider chooses by. */}
+                            {detourList.kind === "camp" && (
+                              <>
+                                <br />
+                                {item.place.details.join(" ")}
+                              </>
+                            )}
                           </span>
                           <span className="visually-hidden">{nearbyText(item)}</span>
                           <span className="actions">
