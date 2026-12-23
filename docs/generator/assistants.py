@@ -239,11 +239,13 @@ between in the quickest order.</td></tr>
 stretches by street and the corkers, so an assistant can move a via point onto a wider street and plan again.</td></tr>
 <tr><th scope="row">Options</th><td>Time the route at your own pace; weigh waits at lights and stop signs more than
 the ride type does (up to five times); leave out a road; follow a line you already have.</td></tr>
-<tr><th scope="row">Alternatives</th><td>The other routes its search found at the same settings, each as its own draft
-with its extra miles and minutes against the chosen route. Past 19 mi [30 km], other named calm corridors through the
-trip's middle instead.</td></tr>
+<tr><th scope="row">Alternatives</th><td>Up to 3 other routes its search found at the same settings, each as its own
+draft with its extra miles and minutes against the chosen route; <code>revise_route</code> offers them too. Past 19 mi
+[30 km] in straight lines, the other calm corridors through the trip's middle instead, each named by its way there,
+found in the time left after the plan. When none is found, the answer says no other route was found.</td></tr>
 <tr><th scope="row"><code>think</code></th><td>For a trip that can wait, looks longer for a calmer route; the assistant
-asks again later.</td></tr>
+asks again later. A calmer route it finds comes with any other calm corridors as alternatives. Not with Alternatives
+or the best order of stops.</td></tr>
 </tbody>
 </table>
 </div>
@@ -461,7 +463,7 @@ Windows with the copy in WSL.</p>
 """
 
 LIMITS = f"""<h2 id="limits">Limits</h2>
-<p>The planner works from Pittsburgh and Baltimore to Richmond and the northern Shenandoah Valley, and in Southwest
+<p>The planner works from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and in Southwest
 Florida (one area per route). A long loop can take a while: up to a minute per request on the web, a few minutes on
 your own computer.</p>
 <ul>
@@ -474,9 +476,11 @@ Trailmaxxing's top {c("rm_connector")}.</li>
 assistant gives up first, raise its tool timeout (Claude Code: <code>MCP_TOOL_TIMEOUT=600000</code>, in
 milliseconds) or ask for fewer plans.</li>
 <li><strong>Calls sent together.</strong> Their place searches wait their turn, about 4 seconds in all per request
-(our default). A busy route planner is waited out once, for the time it asks and at most 30 seconds; past that the
-assistant is told to try again shortly. A long trip the planner puts behind shorter ones is told at once to ask again
-in 15 seconds (our default); after 90 seconds of waiting it is planned however busy the planner is.</li>
+(our default). A busy route planner is waited out once, for the time it asks, at most 3 seconds on the web and 30 on
+your own computer; past that the assistant is told to try again shortly. When the planner is busy, a trip over 19 mi
+[30 km] in straight lines waits behind shorter ones: the assistant is told at once to ask again in 15 seconds. After
+90 seconds of waiting it no longer gives way to shorter plans, though a ride over 93 mi [150 km], or a long one at
+Trailmaxxing's top, still waits for the site's one long-ride slot (our defaults).</li>
 <li><strong>Changes in between.</strong> If closures or the map change between planning and opening the route in
 the app, a route planned again may differ a little. A saved route keeps the line exactly as planned.</li>
 </ul>
