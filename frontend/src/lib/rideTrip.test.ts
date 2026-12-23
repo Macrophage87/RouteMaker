@@ -355,7 +355,7 @@ test("the ride screen and the trip panel wire Ride the rest and the walk through
   assert.match(ride, /for \(const note of stepped\.notes\) notify\(note\);/);
   assert.match(ride, /void onRideRest\(restFrom\(tripRef\.current\.lastGood, Date\.now\(\)\)\)/);
   // Re-plan from here while walking repeats the walk.
-  assert.match(ride, /if \(tripRef\.current\.walking && approach\) \{\n\s*answer\(approachWords\(/);
+  assert.match(ride, /const walk = walkFirst\(\);\n\s*if \(walk\) \{\n\s*answer\(walk\);/);
   assert.match(ride, /notify\(restReadySaid\(rest\)\);/);
   assert.match(ride, /<button type="button" onClick=\{rideTheRest\} aria-describedby=/);
   const summary = readFileSync(new URL("../TransitSummary.tsx", import.meta.url), "utf8");

@@ -141,6 +141,8 @@ def services() -> list[dict]:
     query = urllib.parse.urlencode({"jurisdiction_id": JURISDICTION})
     answer = _get(f"{ENDPOINT}/services.json?{query}")
     rows = [row for row in answer if isinstance(row, dict)] if isinstance(answer, list) else []
+    if not rows:
+        raise ValueError("no services listed")  # not kept: the next report asks again
     _services = (now, rows)
     return rows
 

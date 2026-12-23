@@ -1,9 +1,12 @@
-"""The api's gunicorn hook: a worker grown past its resident limit is retired after its request,
-but not while a later look for a calmer route runs in it (src/config/gunicorn_conf.py)."""
+"""The api's gunicorn hooks (src/config/gunicorn_conf.py): the data files are loaded once in the
+master and the collector frozen before the fork; a worker grown past its limit of memory of its
+own is retired after its request, but not while a later look for a calmer route runs in it."""
 
 from __future__ import annotations
 
+import gc
 import logging
+import os
 import sys
 import threading
 import types
@@ -27,14 +30,15 @@ def fresh_state(monkeypatch):
     monkeypatch.setattr(gunicorn_conf, "_worker", None)
     monkeypatch.setattr(gunicorn_conf, "_serving", False)
     monkeypatch.setattr(gunicorn_conf, "_retired_by_look", False)
+    monkeypatch.setattr(gunicorn_conf, "_unmeasured_logged", False)
 
 
 @pytest.fixture
 def rss(monkeypatch):
     """Stand the worker's resident set in, in MB."""
     held = {"mb": 0}
-    monkeypatch.setattr(gunicorn_conf, "_rss_bytes", lambda: held["mb"] * MB)
-    monkeypatch.delenv("GUNICORN_RECYCLE_RSS_MB", raising=False)
+    monkeypatch.setattr(gunicorn_conf, "_own_bytes", lambda: held["mb"] * MB)
+    monkeypatch.delenv("GUNICORN_RECYCLE_OWN_MB", raising=False)
     return held
 
 
@@ -50,14 +54,14 @@ def _after_request() -> _Worker:
 
 
 def test_a_worker_over_the_limit_is_retired(rss, no_look) -> None:
-    rss["mb"] = 301
+    rss["mb"] = 251
     assert _after_request().alive is False
 
 
 def test_a_worker_at_or_under_the_limit_keeps_serving(rss, no_look) -> None:
-    rss["mb"] = 300
+    rss["mb"] = 250
     assert _after_request().alive is True
-    rss["mb"] = 170
+    rss["mb"] = 94
     assert _after_request().alive is True
 
 
@@ -86,17 +90,20 @@ def test_a_look_thread_not_yet_in_running_holds_the_worker_too(rss, no_look) -> 
 
 def test_the_limit_comes_from_the_environment(rss, no_look, monkeypatch) -> None:
     rss["mb"] = 400
-    monkeypatch.setenv("GUNICORN_RECYCLE_RSS_MB", "500")
+    monkeypatch.setenv("GUNICORN_RECYCLE_OWN_MB", "500")
     assert _after_request().alive is True
-    monkeypatch.setenv("GUNICORN_RECYCLE_RSS_MB", "350")
+    monkeypatch.setenv("GUNICORN_RECYCLE_OWN_MB", "350")
     assert _after_request().alive is False
-    monkeypatch.setenv("GUNICORN_RECYCLE_RSS_MB", "0")  # off
+    monkeypatch.setenv("GUNICORN_RECYCLE_OWN_MB", "0")  # off
     assert _after_request().alive is True
 
 
-def test_an_unknown_resident_set_retires_nothing(no_look, monkeypatch) -> None:
-    monkeypatch.setattr(gunicorn_conf, "_rss_bytes", lambda: None)
-    assert _after_request().alive is True
+def test_an_unknown_own_memory_retires_nothing_and_is_logged_once(no_look, monkeypatch, caplog):
+    monkeypatch.setattr(gunicorn_conf, "_own_bytes", lambda: None)
+    with caplog.at_level(logging.WARNING):
+        assert _after_request().alive is True
+        assert _after_request().alive is True
+    assert caplog.text.count("smaps_rollup") == 1
 
 
 def test_a_worker_already_leaving_is_left_alone(rss, no_look) -> None:
@@ -108,9 +115,47 @@ def test_a_worker_already_leaving_is_left_alone(rss, no_look) -> None:
 
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="/proc is Linux's")
-def test_the_resident_set_is_read_from_proc() -> None:
-    got = gunicorn_conf._rss_bytes()
+def test_the_memory_of_its_own_is_read_from_proc() -> None:
+    got = gunicorn_conf._own_bytes()
     assert got is not None and 1 * MB < got < 64 * 1024 * MB
+
+
+# A preloaded worker's /proc/self/smaps_rollup (trimmed): 412 MB resident, of which 52 MB its own.
+_ROLLUP = """\
+55d4c0a1e000-7ffd8a9f5000 ---p 00000000 00:00 0                          [rollup]
+Rss:              421888 kB
+Pss:              118272 kB
+Shared_Clean:      30720 kB
+Shared_Dirty:     337920 kB
+Private_Clean:      4096 kB
+Private_Dirty:     49152 kB
+Referenced:       421888 kB
+Anonymous:        391168 kB
+Swap:                  0 kB
+"""
+
+
+def test_the_measure_is_the_private_pages_not_the_shared_ones() -> None:
+    assert gunicorn_conf._private_kb(_ROLLUP) == 4096 + 49152
+
+
+def test_a_rollup_without_both_private_lines_is_not_a_measure() -> None:
+    assert gunicorn_conf._private_kb("Rss: 421888 kB\nPrivate_Dirty: 49152 kB\n") is None
+    assert gunicorn_conf._private_kb("") is None
+
+
+def test_no_rollup_is_no_measure_not_the_resident_set(monkeypatch) -> None:
+    # With the app preloaded the resident set counts the pages shared with the master: every
+    # worker would be over the limit.
+    real_open = open
+
+    def no_rollup(path, *args, **kwargs):
+        if path == "/proc/self/smaps_rollup":
+            raise FileNotFoundError(path)
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", no_rollup)
+    assert gunicorn_conf._own_bytes() is None
 
 
 def test_the_module_sets_no_gunicorn_setting_but_the_hook() -> None:
@@ -119,10 +164,93 @@ def test_the_module_sets_no_gunicorn_setting_but_the_hook() -> None:
     gunicorn_config = pytest.importorskip("gunicorn.config")
     known = gunicorn_config.Config().settings
     assert {name for name in vars(gunicorn_conf) if name in known} == {
+        "preload_app",
+        "when_ready",
         "post_worker_init",
         "pre_request",
         "post_request",
     }
+
+
+def test_the_app_is_preloaded() -> None:
+    assert gunicorn_conf.preload_app is True
+
+
+def test_the_master_loads_each_data_file_then_freezes(monkeypatch) -> None:
+    called = []
+    for module, name in gunicorn_conf.SHARED_LOADS:
+        monkeypatch.setattr(f"{module}.{name}", lambda what=f"{module}.{name}": called.append(what))
+    monkeypatch.setattr(gunicorn_conf, "_urlconf", lambda: called.append("urlconf"))
+    monkeypatch.setattr(gunicorn_conf, "_catalogs", lambda: called.append("catalogs"))
+    monkeypatch.setattr("django.db.connections.close_all", lambda: called.append("close"))
+    monkeypatch.setattr(gc, "freeze", lambda: called.append("freeze"))
+    gunicorn_conf.when_ready(types.SimpleNamespace(log=logging.getLogger("test.arbiter")))
+    assert called == [
+        *(f"{module}.{name}" for module, name in gunicorn_conf.SHARED_LOADS),
+        "urlconf",
+        "catalogs",
+        "close",
+        "freeze",
+    ]
+
+
+def test_the_loads_are_the_big_files_every_plan_or_tool_reads() -> None:
+    assert {
+        ("routemaker.restricted_sites", "sites"),
+        ("core.barriers", "snapshot"),
+        ("core.hillseek", "load"),
+        ("core.intervals_near", "load"),
+    } <= set(gunicorn_conf.SHARED_LOADS)
+
+
+def test_a_load_that_fails_is_logged_and_the_rest_still_run(monkeypatch, caplog) -> None:
+    called = []
+
+    def missing():
+        raise FileNotFoundError("climbs.json")
+
+    for module, name in gunicorn_conf.SHARED_LOADS:
+        monkeypatch.setattr(f"{module}.{name}", lambda what=name: called.append(what))
+    monkeypatch.setattr("core.hillseek.load", missing)
+    monkeypatch.setattr(gunicorn_conf, "_urlconf", lambda: None)
+    monkeypatch.setattr(gunicorn_conf, "_catalogs", lambda: None)
+    monkeypatch.setattr(gc, "freeze", lambda: called.append("freeze"))
+    with caplog.at_level(logging.WARNING):
+        gunicorn_conf.when_ready(types.SimpleNamespace(log=logging.getLogger("test.arbiter")))
+    assert "Not preloaded: core.hillseek.load: climbs.json" in caplog.text
+    assert "Traceback" not in caplog.text
+    assert called[-1] == "freeze" and "spots" in called
+
+
+def _socket_fds() -> int | None:
+    """The sockets this process holds open, or None without /proc."""
+    try:
+        fds = os.listdir("/proc/self/fd")
+    except OSError:
+        return None
+    count = 0
+    for fd in fds:
+        try:
+            count += os.readlink(f"/proc/self/fd/{fd}").startswith("socket:")
+        except OSError:  # the fd listdir itself held, closed since
+            pass
+    return count
+
+
+def test_the_real_loads_open_no_connection_and_start_no_thread(monkeypatch) -> None:
+    # What the master holds at the fork is shared by every worker: no thread, no open
+    # database connection and no other socket may be among it.
+    from django.db import connections
+
+    monkeypatch.setattr(gc, "freeze", lambda: None)
+    before = set(threading.enumerate())
+    sockets = _socket_fds()
+    gunicorn_conf.when_ready(types.SimpleNamespace(log=logging.getLogger("test.arbiter")))
+    assert set(threading.enumerate()) == before
+    assert all(connection.connection is None for connection in connections.all())
+    if sockets is None:
+        pytest.skip("no /proc/self/fd")
+    assert _socket_fds() == sockets
 
 
 def test_a_look_that_ends_retires_the_worker_it_grew(rss, no_look) -> None:

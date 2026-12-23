@@ -366,6 +366,16 @@ def arms_of(nodes: Sequence[int], found: Mapping[int, list[tuple[Way, int]]], no
     return out
 
 
+def aadt_estimate(live: Mapping) -> dict:
+    """The arm's traffic estimate where no agency counted it (`pipeline.traffic_estimates`), in
+    its own field so it is never read as a count; nothing where there is none."""
+    found = live.get("count_estimate")
+    if live.get("count") is not None or not found:
+        return {}
+    keys = ("aadt", "low", "high", "source", "average")
+    return {"aadt_estimate": {k: found[k] for k in keys if k in found}}
+
+
 def _arm(way: Way, node: int, direction: str, heading: int, approach, inside: set[int]) -> dict:
     tags = way.tags
     live = way.live.get(node) or {}
@@ -383,6 +393,7 @@ def _arm(way: Way, node: int, direction: str, heading: int, approach, inside: se
         "speed_source": live.get("speed_source") if road else None,
         "aadt": live.get("count") if road else None,
         "aadt_source": live.get("count_source") if road else None,
+        **aadt_estimate(live if road else {}),
         "oneway": direction != "both",
         "direction": direction,
         "bearing": heading,

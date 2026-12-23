@@ -43,6 +43,14 @@ def test_a_closure_along_the_line_is_named_with_its_stretch(zones) -> None:
     assert found["unchecked"] is None
 
 
+def test_a_long_closure_ridden_in_part_is_named(zones) -> None:
+    """A destination partway along a long closed trail: 1 mi of its 4 is ridden."""
+    trail = ((-77.0350, 38.9000), (-76.9600, 38.9000))
+    zones(zone("md-1", wz.CLOSED, trail))
+    (c,) = workzones.closures_on(LINE, NOW)["closures"]
+    assert 400 < c["from_m"] < 500 and 1650 < c["to_m"] < 1750
+
+
 def test_a_penalty_a_crossing_and_an_ended_closure_are_not_closures(zones) -> None:
     zones(
         zone("md-p", wz.PENALTY, ALONG),
@@ -76,6 +84,32 @@ def test_the_endpoint(client, zones) -> None:
         **headers,
     )
     assert bad.status_code == 400
+
+
+@pytest.mark.django_db
+def test_the_endpoint_checks_the_line_at_the_rides_start(client, zones) -> None:
+    """A closure over before the start is not on the ride; one that begins before it is. No
+    offset is Washington's time, as `depart_at` is on /api/route."""
+    now = datetime.now(UTC)
+    zones(
+        zone("md-over", wz.CLOSED, ALONG, end=now + timedelta(days=2)),
+        zone("md-later", wz.CLOSED, ALONG, start=now + timedelta(days=3)),
+    )
+
+    def ids(**extra):
+        response = client.post(
+            "/api/closures/check",
+            data=json.dumps({"line": LINE, **extra}),
+            content_type="application/json",
+            HTTP_X_FORWARDED_FOR="198.51.100.12",
+        )
+        return response.status_code, [c["id"] for c in response.json().get("closures", [])]
+
+    saturday = (now + timedelta(days=5)).strftime("%Y-%m-%dT%H:%M")
+    assert ids() == (200, ["md-over"])
+    assert ids(depart_at=saturday) == (200, ["md-later"])
+    for bad in ("tomorrow", 5, True, "9999-12-31T23:59"):
+        assert ids(depart_at=bad)[0] == 400, bad
 
 
 @pytest.mark.parametrize(

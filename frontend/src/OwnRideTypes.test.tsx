@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { choose, click, render, type } from "./testSupport/render.ts";
 import { RideSection } from "./app/Planner.tsx";
 import { RideTypePicker } from "./RideTypePicker.tsx";
-import { RideGroupChips } from "./app/Sheets.tsx";
 import { startDials, type Dials } from "./lib/dials.ts";
 import { freeName, matchingOwn, ownNow, ownPlan, ownSetup, parseOwn, readShareJson, reloadOwn, setGoOwn, setOwn, shareJson, withSaved } from "./lib/ownRideTypes.ts";
 const ownPlanOf = (s: { preset: PresetId; dials: Dials }) => ownPlan(s.preset, s.dials);
@@ -28,7 +27,7 @@ test("the popup offers Save as my own ride type once a slider is moved, and the 
   await click(screen.button("Save as my own ride type"));
   const box = document.querySelector<HTMLInputElement>(".own-ride-save input")!;
   assert.equal(document.querySelector(`label[for="${box.id}"]`)?.textContent, "Name");
-  assert.equal(box.value, "My Fast", "a name to start from");
+  assert.equal(box.value, "My Direct", "a name to start from");
   await type(box, "Saturday coffee ride");
   await click(screen.button("Save"));
   assert.ok(screen.dialog("Ride settings: Saturday coffee ride"), "the popup is named for it");
@@ -46,15 +45,15 @@ test("the ride type list shows My ride types first; picking one sets its ride ty
   setOwn(withSaved([], "Saturday coffee ride", "fast", coffee));
   const chosen: { preset: PresetId; dials: Dials }[] = [];
   const screen = await render(<RideTypePicker preset="default" dials={startDials("default")} onChoose={(preset, dials) => chosen.push({ preset, dials })} />);
-  await click(screen.button(/^Default/));
+  await click(screen.button(/^Everyday/));
   assert.ok(screen.get("heading", "My ride types"));
   const card = screen.button("Saturday coffee ride");
-  assert.match(card.textContent ?? "", /Fast · .*waits count 3x/);
+  assert.match(card.textContent ?? "", /Direct · .*waits count 3x/);
   await click(card);
   assert.equal(chosen.at(-1)?.preset, "fast");
   assert.equal(chosen.at(-1)?.dials.waitWeight, 3);
   assert.equal(chosen.at(-1)?.dials.sharpTurnWeight, 0);
-  await click(screen.button(/^Default/));
+  await click(screen.button(/^Everyday/));
   await click(screen.button("Remove Saturday coffee ride"));
   assert.equal(screen.all("button", "Saturday coffee ride").length, 0);
   assert.equal(ownNow().list.length, 0);
@@ -73,20 +72,37 @@ test("saving under a name already used replaces that one; names are folded and c
   assert.deepEqual(parseOwn([{ id: "a1", name: "x", plan: "#preset=fast&q=1,2" }]), [], "never a route's points");
 });
 
+test("picking an own ride type keeps the trip: its loop, Out and back and Leave at", async () => {
+  setOwn(withSaved([], "Coffee", "fast", { ...coffee, loop: true, outAndBack: true }, "a1"));
+  const trip = { loop: true, outAndBack: true, startAt: "2026-12-26T09:00" };
+  const picked: Dials[] = [];
+  const picker = (dials: Dials) => <RideTypePicker preset="default" dials={dials} onChoose={(_id, next) => picked.push(next)} />;
+  const screen = await render(picker(startDials("default")));
+  const pick = async (dials: Dials) => {
+    await screen.rerender(picker(dials));
+    await click(screen.button(/^Everyday/));
+    await click(screen.button(/^Coffee/));
+  };
+  await pick({ ...startDials("default"), ...trip });
+  assert.deepEqual(picked[0], { ...coffee, ...trip });
+  await pick(startDials("default"));
+  assert.deepEqual(picked[1], coffee, "and brings no trip of its own");
+});
+
 // The owner, 2026-12-12: "The extra spot for make go's default is making things more spread out." One "Go starts on"
 // select at the top of the list, not a button under every card.
 test("the ride type list has one Go starts on select, not a button under each card; it sets a built-in or own ride type", async () => {
   setOwn(withSaved([], "Coffee", "fast", coffee, "a1"));
   const set: string[] = [];
   const screen = await render(<RideTypePicker preset="default" dials={startDials("default")} onChoose={() => {}} go={{ current: "own:a1", onSet: (k) => set.push(k) }} />);
-  await click(screen.button(/^Default/));
+  await click(screen.button(/^Everyday/));
   assert.equal(screen.all("combobox", "Go starts on").length, 1, "one, at the top");
   assert.equal(screen.all("button", /Go's default/).length, 0, "no button under the cards");
   const go = screen.get("combobox", "Go starts on") as HTMLSelectElement;
   assert.equal(go.value, "own:a1", "says what Go starts on now");
   const options = [...go.options];
   assert.equal(options[0].value, "default");
-  assert.equal(options[0].textContent, "Default");
+  assert.equal(options[0].textContent, "Everyday");
   assert.ok(options.some((o) => o.value === "gravel" && o.textContent === "Gravel"));
   assert.ok(!options.some((o) => o.value === "mass-ride"), "Mass Ride is never Go's");
   assert.equal(options.filter((o) => o.value === "default").length, 1);
@@ -101,16 +117,20 @@ test("the ride type list has one Go starts on select, not a button under each ca
 
 test("without Go's default the list has no Go starts on select", async () => {
   const screen = await render(<RideTypePicker preset="default" dials={startDials("default")} onChoose={() => {}} />);
-  await click(screen.button(/^Default/));
+  await click(screen.button(/^Everyday/));
   assert.equal(screen.all("combobox", "Go starts on").length, 0);
 });
 
-test("Go's ride type sheet has the same Go starts on select at the top, and no button under the cards", async () => {
+test("Go's ride settings have the same Go starts on select", async () => {
   setOwn(withSaved([], "Coffee", "fast", coffee, "a1"));
   const set: string[] = [];
-  const screen = await render(
-    <RideGroupChips preset="default" dials={startDials("default")} onPick={() => {}} onPickOwn={() => {}} go={{ current: "cargo", onSet: (k) => set.push(k) }} open />,
+  const section = (n: number) => (
+    <RideSection preset="default" dials={startDials("default")} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard={false} popout ask={{ n }} go={{ current: "cargo", onSet: (k) => set.push(k) }} />
   );
+  const screen = await render(section(0));
+  assert.equal(screen.all("dialog").length, 0);
+  await screen.rerender(section(1));
+  screen.dialog("Ride settings: Everyday");
   const go = screen.get("combobox", "Go starts on") as HTMLSelectElement;
   assert.equal(go.value, "cargo");
   assert.equal(screen.all("button", /Go's default/).length, 0);
@@ -219,7 +239,7 @@ test("a full list of own ride types says so and keeps all twenty; Remove can be 
   assert.ok(ownNow().list.some((o) => o.name === "Ride 0"), "the oldest is still there");
 
   const picker = await render(<RideTypePicker preset="default" dials={startDials("default")} onChoose={() => {}} />);
-  await click(picker.button(/^Default/));
+  await click(picker.button(/^Everyday/));
   const at = ownNow().list.findIndex((o) => o.name === "Ride 3");
   await click(picker.button("Remove Ride 3"));
   assert.equal(ownNow().list.length, 19);

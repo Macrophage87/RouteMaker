@@ -341,11 +341,15 @@ const GO_RIDE_ALSO = [
   "RegionPackSetting.tsx",
   "lib/regionPack.ts",
   "AvoidNotice.tsx",
+  // The blaze beside a trail's name on Ride's turn card, read by screen readers.
+  "BlazeChip.tsx",
   "lib/accessMode.ts",
   "lib/skipLink.ts",
   "lib/neighbours.ts",
   "lib/progressive.ts",
   "lib/stopCard.ts",
+  // The Campsites layer's cards, opened in Ride and Roam too (2026-12-23).
+  "lib/campsites.ts",
   "lib/appWorker.ts",
   "lib/transit.ts",
   "lib/avoidJunctions.ts",

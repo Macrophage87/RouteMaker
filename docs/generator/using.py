@@ -25,6 +25,7 @@ REFS = Refs([
     "mapillary_api",
     ("protrack", "dcwater", "wssc"),
     ("cabi_gbfs", "pogoh_gbfs"),
+    ("ridb", "choh_campsites"),
     "osm",
     "garmin_courses",
     "wahoo_api",
@@ -167,7 +168,7 @@ hears that day and time too.</li>
 (<strong>Send link</strong> or <strong>Share live</strong>),
 kept at its bottom edge however far the sheet is pulled up; it is Go's only Start ride. From the top, it shows the
 time and distance, the stress bar, any warnings, the route card with <strong>Add a stop</strong> and the bike rack
-button on one row under it, then the ride types. </li>
+button on one row under it, then <strong>Ride type</strong>.</li>
 <li><strong>How it rides:</strong> a plain line says how the
 route rides, such as "Mostly calm · 1.1 mi on paths and protected lanes · busy road for 0.2 mi", with the gravel
 and dirt miles added where it has 0.05 mi [80 m] or more of unpaved riding (Plan's line too), over a bar of its
@@ -180,9 +181,9 @@ the totals, red for a Severe or Extreme one. <strong>Details</strong> has the re
 Bikeshare fold and its routes list start closed (the routes chip opens it), so the half sheet fits one phone screen.
 Clear says "Route cleared". </li>
 <li><strong>A later, calmer look:</strong> if the calmer-route search runs out of time, or the trip is over
-about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Fast); a calmer route found
+about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Direct); a calmer route found
 comes with a <strong>Use it</strong> button {c("rm_calmer_later")}.</li>
-<li><strong>Transit offer:</strong> on Novice and Nervous, when the only way through is a busy road,
+<li><strong>Transit offer:</strong> on Calm, near transit or bikeshare, when the only way through is a busy road,
 <strong>Own bike + transit</strong> and <strong>Bikeshare + transit</strong> appear beside the route,
 each naming the busy stretch it avoids. A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is
 counted with the alerts when Go's sheet is pulled down to the totals; in Plan, tap it for why it stays: no calmer way was found, or a
@@ -194,11 +195,10 @@ traffic ridden on the road itself rather than across it; that is listed at any l
 icons and minutes (the words in the app's language; a Metro line keeps its own name, such as "Red Line", beside its
 colored dot, so color is never the only cue), the next departure, and any live alerts or elevator warnings. <strong>Steps, in order</strong>
 and the other trips are folded shut. Plan shows everything open.</li>
-<li><strong>Ride types:</strong> Go shows them as one row of buttons that scrolls sideways: the one in use
-first, then your default, the starred ones and the transit ones. A button whose sliders you moved says
-"(changed)". <strong>Ride type &amp; settings</strong> lists every type in four groups, Common, Transportation,
-Adventure and Group, with a search box, and closes once you pick one. A star puts a type you use first, and is kept
-with your account when you are signed in. The route's climb figure opens the ride settings at the Hills slider. After
+<li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
+screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
+sliders and <strong>Go starts on</strong>. Bikeshare and transit types show only when you start near bikeshare or transit.
+The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
 RouteMaker as the destination.</li>
@@ -251,14 +251,16 @@ about half a mile [800 m], each on one line with how far it is in a straight lin
 (0.2 km)", and its stress level as a color swatch (in words for a screen reader). Railways and tunnels are left
 out. They are
 read from the map already on your phone, so nothing is sent.</li>
-<li><strong>Nearby</strong> (the Detour button) has four buttons, <strong>Water</strong>, <strong>Restroom</strong>, <strong>Eat</strong> and
-<strong>Repair</strong> (repair stands and bike shops), each listing the three nearest by bike, and a
+<li><strong>Nearby</strong> (the Detour button) has five buttons, <strong>Water</strong>, <strong>Restroom</strong>, <strong>Eat</strong>,
+<strong>Repair</strong> (repair stands and bike shops) and <strong>Campsite</strong>, each listing the three nearest by bike, and a
 <strong>Search</strong> box for anything else. What you type there, at least 3 letters, is matched against the
 Eat sheet's places to eat by cuisine or name ("pizza", "coffee"), and is also sent to the place search, as Where to? does,
 for any name, shop or address ("grocery", "bike shop"), with your position rounded to 0.01 degree, a grid about
 0.6 mile [1 km] across (our default) {c("rm_place_privacy")}. The matches from both are measured by bike
 together and the three nearest are listed. A word for one of the
-buttons ("bathroom", "pump", "lunch") does that button's search instead. <strong>Ride here</strong> starts an ordinary ride there, and
+buttons ("bathroom", "pump", "lunch") does that button's search instead. <strong>Campsite</strong> leaves out
+groups-only sites. One that needs booking or a permit, or is closed for the season, counts as 10 miles [16 km] farther (our
+default). <strong>Ride here</strong> starts an ordinary ride there, and
 ending that ride brings you back to roaming.</li>
 <li><strong>Large text</strong> and <strong>311</strong> work as they do in a ride; Roam's 311 logs the road you are
 on, the next one when it is close, and the spot.</li>
@@ -359,7 +361,7 @@ router won't take; turning it on during a loop turns the loop off, and "Loop off
 <h3>How it rides</h3>
 <ul>
 <li><strong>Ride type</strong> and its <strong>traffic</strong> and <strong>hills</strong> sliders:
-<a href="/about/ride-types.html">Ride types</a>. In Plan and Go, <strong>Adjust</strong> on the Ride settings line opens
+<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line, and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
 every ride setting on a screen of its own, titled with the ride type: on a computer a full-height panel beside the
 sidebar, with the map and Route still in reach; on a phone the whole screen. Traffic, Hills, Surface and When come
 first; Riding speed, Waiting at lights and stops, Sharp turns, Fewer turns, Keep to roads and Share ride settings are
@@ -368,24 +370,24 @@ closes the screen, and in Go the Ride sheet behind it too, back to the route; Es
 <strong>Riding speed</strong> a slider from the ride type's own speed to 30 mph [48 km/h], starting at 6 mph [10 km/h]
 for the slowest cargo bikes.</li>
 <li><strong>My ride types</strong>: <strong>Save as my own ride type</strong> at the foot of Ride settings, once a
-slider is moved, keeps the ride type and every slider under a name you give; <strong>Create custom</strong> in the ride
-type list opens Ride settings with the name box first, its name selected to type over, and the settings under it;
-its one <strong>Save</strong> keeps it and goes back to the route. Your own are listed after Favorites in the ride type list;
+slider is moved, keeps the ride type and every slider under a name you give; <strong>Create custom</strong> in Plan's
+ride type list, or <strong>Create</strong> in Go's More rides, opens Ride settings with the name box first, its name selected to type over, and the settings under it;
+its one <strong>Save</strong> keeps it and goes back to the route. Your own are listed after Favorites in Plan's ride type list and under Mine in Go's More rides;
 picking one sets its ride type and every slider, and its bin removes it (Undo brings it back). Saving under a name you
 used replaces that one; up to 20 are kept, and a full list says so rather than dropping one. They are kept on this device, and in your account when signed in. <strong>Share ride settings</strong>, at the foot of Advanced, copies
 the settings as a short JSON text to send to someone, and loads one pasted in: only a ride type and its sliders,
 never a place or a route.</li>
-<li><strong>Go starts on</strong>, at the top of the ride type list, picks what Go starts on: Default, a ride
+<li><strong>Go starts on</strong>, at the top of Plan's ride type list and in Go's Ride settings, picks what Go starts on: Everyday, a ride
 type, or one of your own. The ride summary offers <strong>Make Go's default</strong> too, for the ride type you rode,
 where it is not Go's already. It is the same choice as Settings' Primary Go method.</li>
 <li><strong>Waiting at lights and stops</strong>, <strong>Sharp turns</strong> and <strong>Fewer turns</strong>, in the Ride settings, on every
 ride type but those on foot, Run, the transit ride types and the share-bike types. Waiting at lights and stops is a slider shown as a multiple of the expected stop, from the ride type's own
 weight to 5x: each second waiting at a signal, a stop sign or a gap in
 traffic counts that many seconds of riding when routes are compared, so a route with fewer stops can win even if it
-is a little longer. It starts at the ride type's own weight (Road Bike 3x; Group Ride, Cargo Bike, Tandem,
+is a little longer. It starts at the ride type's own weight (Road Bike 3x; Group Ride, Cargo, Tandem,
 Trailmaxxing, Gravel, Mountain Goat and Mountain Bike 2x; others 1x) and goes up to 5x (our default). The wait times shown stay the real ones.
 Sharp turns, from 0 to 5, sets how much a sharp turn or U-turn and the time lost braking for a turn count: it
-starts at 3 on Road Bike, 2 on Tandem and Cargo Bike and 1 on others (our defaults), and at 0 a sharp turn counts as a plain one.
+starts at 3 on Road Bike, 2 on Tandem and Cargo and 1 on others (our defaults), and at 0 a sharp turn counts as a plain one.
 Fewer turns counts each turn as 30 seconds of riding instead of 15 when routes are compared. It is not shown on
 Group Ride, Mass Ride, Road Bike and Tandem, which count 30 already. All three are kept in the plan's link and its GPX
 file, and Go plans with them too. See
@@ -408,12 +410,12 @@ route.</li>
 wherever pavement runs near, <strong>Paved and gravel</strong> (at first) plans as the ride type does, <strong>Easy MTB trails</strong> also
 uses mountain-bike trails rated Green and unrated ones (<a href="/about/trails.html#easy-mtb">Easy MTB trails</a>), and
 <strong>MTB trails up to Level 2, 3 or 4</strong> uses any trail up to that level, planned on Mountain Bike's map. All
-six are on Default, Trailmaxxing, Group Ride, Fast, Cargo Bike, Novice, Tandem and Mountain Bike; Gravel, Mountain
+six are on Everyday, Trailmaxxing, Group Ride, Direct, Cargo, Calm, Tandem and Mountain Bike; Gravel, Mountain
 Goat, E-bike and Mass Ride have Paved only and Paved and gravel. On Mountain Bike it is the hardest trail level (MTB trails up to
 Level 2 at first), and Paved and gravel or Paved only rides no mountain-bike trail. Not on Road Bike, always paved; or on foot,
 Run, the share-bike and transit ride types. Kept in the plan's link
 and its GPX file.</li>
-<li><strong>Cargo Bike</strong> asks what you carry: Carrying cargo, or Cargo with passengers.</li>
+<li><strong>Cargo</strong> asks what you carry: Carrying cargo, or Cargo with passengers.</li>
 <li><strong>Rider and bike weight</strong> (Settings, Riding) makes climbs cost what they cost you;
 it is kept private.</li>
 <li><strong>Map for no signal</strong> (Settings, Riding) says what is on this phone or computer; <strong>Manage</strong>
@@ -640,14 +642,16 @@ watches, with no dot of their own, sees the dots move every 15 seconds. <strong>
 <strong>Riders</strong>, which opens who is where, Show me as a dot and your role, with its own Close. Roam, Plan
 while watching a ride, and rides without Share live keep the riders count as a button of its own: a person icon and the number, which
 a screen reader hears in words.</li>
-<li><strong>Detour</strong> has four buttons, <strong>Water</strong>, <strong>Restroom</strong>, <strong>Eat</strong> and
-<strong>Repair</strong> (repair stands and bike shops), each listing the three nearest by bike, and a
-<strong>Search</strong> box for anything else. Below them, <strong>Go round: road closed ahead</strong> does what Go
-round does, for when you pressed Detour at a closure's sign. What you type there, at least 3 letters, is matched against the
+<li><strong>Detour</strong> has five buttons, <strong>Water</strong>, <strong>Restroom</strong>, <strong>Eat</strong>,
+<strong>Repair</strong> (repair stands and bike shops) and <strong>Campsite</strong>, each listing the three nearest by bike, and a
+<strong>Search</strong> box for anything else. Beside the five, <strong>Go round</strong> does what the Go round button at the top
+does, for when you pressed Detour at a closure's sign. What you type there, at least 3 letters, is matched against the
 Eat sheet's places to eat by cuisine or name ("pizza", "coffee"), and is also sent to the place search, as Where to? does,
 for any name, shop or address ("grocery", "bike shop"), with your position rounded to a grid about 0.6 mile [1 km]
 across. The matches from both are measured by bike together and the three nearest are listed. A word for one of the
-buttons ("bathroom", "pump", "lunch") does that button's search instead. Each place it lists leads with its name, how far it is, and whether it is ahead or behind; once you
+buttons ("bathroom", "pump", "lunch") does that button's search instead. <strong>Campsite</strong> leaves out
+groups-only sites. One that needs booking or a permit, or is closed for the season, counts as 10 miles [16 km] farther (our
+default). Each place it lists leads with its name, how far it is, and whether it is ahead or behind; once you
 have picked a kind, its buttons give way to the kind and <strong>Change</strong>. The places are lettered A, B, C
 in the list and as pins on the map while the menu is open; a row's <strong>Show on map</strong> closes the menu,
 keeping the list, and shows the place with you on the map, and <strong>Where am I?</strong> or 30 seconds left alone
@@ -718,7 +722,8 @@ near the start: going there first." The start becomes stop 1, named Start, the p
 and the route after the start is ridden as planned, whether a route you picked, a file followed exactly or a group's
 shared line. On the way there, once you are within 650 ft [200 m] of the start, it says "You are at the start of the
 ride." and the planned route takes over from where you are, so a big start with many entrances, such as Union Station,
-needs no one spot reached. <strong>Mark done</strong> on the start's card (press the Next line) marks the start reached where you
+needs no one spot reached. If you changed the ride on the way (Calmer, Go round, a stop skipped), the changed route stays instead, with
+the start as its next stop. <strong>Mark done</strong> on the start's card (press the Next line) marks the start reached where you
 are: Next moves on to stop 2, and once you leave the line the new route goes on from where you are without the
 start; if no way is found, it says so
 and the ride goes on as with Join from here. <strong>Join
@@ -814,8 +819,9 @@ Ride).</li>
 <li><strong>A link opened during a ride</strong> asks "Leave your ride to open this link?" first; yes ends the
 ride and opens the link. A link to a spot only moves the map.</li>
 <li><strong>No signal:</strong> at Start ride, the map within about 1,000 ft [300 m] either side of the
-route is kept on your device, so dead spots still show the stress lines. It is cleared when the ride
-ends. Only map tiles are kept, never where you were. If none of it could be kept, a line in the panel at
+route is kept on your device, so dead spots still show the stress lines. Its tiles are cleared by
+another route's ride or after a day; the closed sites and places to eat near it stay. Only map data is kept, never
+where you were. If none of it could be kept, a line in the panel at
 the bottom of the screen says "Map not saved offline: it needs a signal." (shown, not said); the route line and the cues work
 without it. Off the route with no signal to plan again, the ride says where the planned route is ("No signal: the
 planned route is still shown. The planned route is 400 feet to the northeast.") and draws a dashed line from you to
@@ -911,7 +917,7 @@ about 820 ft [250 m]) in a street drawn at zoom 12 or 13 show from zoom 12, whil
 nothing and a dead end such as a cul-de-sac wait for zoom 14. On- and off-ramps wait for zoom 14 everywhere
 unless they have a bike lane or path or are a popular corridor.
 Where lines cross, the calmer way is drawn on top.</li>
-<li><strong>Steep grade marks</strong> (in the Traffic stress section): on Mass Ride, where this section is titled "Riders per minute at 6 to 8 mph (10 to 13 km/h)", and on Novice and Nervous, Cargo Bike, Tandem and E-bike, this section's key also has the route's <strong>steep grade</strong>
+<li><strong>Steep grade marks</strong> (in the Traffic stress section): on Mass Ride, where this section is titled "Riders per minute at 6 to 8 mph (10 to 13 km/h)", and on Calm, Cargo, Tandem and E-bike, this section's key also has the route's <strong>steep grade</strong>
 marks: a rounded orange square where the grade is over 5% and a red one over 8%, uphill or downhill (on E-bike,
 downhill only), with a
 ramp that rises left to right for uphill and falls for downhill in the direction you ride. From zoom 13 the
@@ -932,12 +938,14 @@ stands.</li>
 <li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations and, close in, bus stops, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and names its line,
 such as Penn Line. Other rail stations are diamonds in their lines' colors; close in, bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
-Tap one for its times and whether bikes may board (bus stops: with a transit ride type). {next_map("0.46.0", "From the next map update, live arrivals show where the agency publishes them, marked live.", "Live arrivals show where the agency publishes them, marked live.")} MARC and VRE cards have a <strong>Timetable</strong> of today's
+Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
 remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
 at each, and POGOH's in Pittsburgh, from each system's live feed {c("cabi_gbfs")}.</li>
 <li><strong>Places to see</strong>: museums, gardens, viewpoints and more. Off unless you turn it
 on.</li>
+<li><strong>Campsites</strong> (off by default): hiker-biker sites and campgrounds, as tents {c("ridb")}. A tap
+says if it is free, paid or needs a reservation, and its water, toilets and showers. Works offline once loaded.</li>
 <li><strong>Trails and terrain</strong> (in Go and Plan, <strong>Trails, terrain and training</strong>, which adds
 Interval stretches beside Climbs): trail ratings, climbs and topo lines; see
 <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a>.</li>
@@ -1003,7 +1011,7 @@ lettered pins, which stay until another sheet opens. In Eat, Water, Repair and P
 button is a filled <strong>Ride here</strong>, then <strong>Show on map</strong>, which opens the place's card.</li>
 <li><strong>Reach</strong>, the last of Plan's Find buttons, draws rings on the map of where you can get to in 15, 30,
 45 and 60 minutes (our defaults) from the plan's points, by the plan's ride type and Ride settings (Walk and Run on foot; Bikeshare on the share bike, the classic at 8 mph
-[13 km/h] or the e-bike where you chose it; the transit ride types have no rings yet). At Calm and Calmest the rings
+[13 km/h] or the e-bike where you chose it; the transit ride types have no rings yet). With the Traffic slider at Calm or Calmest the rings
 are drawn at Low-stress, since they show where low-stress ways reach in the time, not a calm route's long detours.
 Mountain Bike's rings take trails of every level, and say so; a plan keeps to yours. A point off the ride type's map
 is left out, with a note. Choose <strong>From the point</strong> or <strong>To the point</strong>, and
@@ -1031,7 +1039,7 @@ limit, traffic, through lanes, bike lane, shoulder, bike lane width, parking bes
 as "Suburban: about 1,600 people and about 390 jobs within half a mile of a spot here" (from the 2020 Census and the
 Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")} The band is a label only; whether the road is urban or rural, from Census
 urban areas {c("census")}, is what the level reads. In DC, pavement from DDOT's survey
-shows too; it does not change the level either.{next_map("0.46.0", " From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only.", " DDOT's bus lanes show too, and that bikes may use them; information only.")} Paths and trails have no facts.</li>
+shows too; it does not change the level either.{next_map("0.46.0", " From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only.", " DDOT's bus lanes show too, and that bikes may use them; information only.")} {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Paths and trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
 <li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one {c("mapillary_api")}, and <strong>Edit in
@@ -1159,8 +1167,8 @@ SETTINGS = f"""<h2 id="settings">Settings and your account</h2>
 keep your settings and routes on every device.</p>
 {fig.USE_SETTINGS}<ul>
 <li><strong>My Go:</strong> <strong>Home</strong> (once set, one line with <strong>Change</strong>) and
-<strong>Primary Go method</strong>, the ride type Go opens in (Bikeshare or Bikeshare + transit among them);
-Go's ride chips start with it, after the ride type in use if you picked another. Kept with your account when you are signed in, otherwise on
+<strong>Primary Go method</strong>, the ride type Go opens in (Bikeshare or Bikeshare + transit among them).
+Both are kept with your account when you are signed in, otherwise on
 this device. The app opens in Go on a phone and in Plan on a computer, a shared route
 included; a tab keeps the view it was last in, and pressing Go or Plan counts for that tab only. Without a place in
 the link, the map opens near where you last were, rounded to about 0.6 mi [1 km] and kept on this device only,
@@ -1184,7 +1192,7 @@ are signed in; changing it reloads the app, as Language does. In a ride's settin
 instead and the ride carries on; the reload waits until you press Done on the ride summary.</li>
 <li><strong>Spanish</strong> covers the whole app. It changes the app's words and the voice (Spanish cues are said
 in US Spanish). The route's own sentences come in Spanish too, in Go and Plan: the <strong>Directions</strong>, hazard
-and work-zone lines, steep grades, climbs, Novice and Nervous walk-your-bike lines and Avoid-rated junction
+and work-zone lines, steep grades, climbs, Calm walk-your-bike lines and Avoid-rated junction
 notices. Street, trail and place names and agency notices stay as
 written, and miles stay first. Go, Ride, Roam, Settings, the place search, Plan and the route's summary (the elevation chart and
 its key, stress figures, junction lists and the directions' controls), Suggest, My routes and shared links are in

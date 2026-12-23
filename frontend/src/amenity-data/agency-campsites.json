@@ -1,0 +1,188 @@
+{
+  "about": "The managing agencies' own words on the campsites along the C&O Canal Towpath and the Great Allegheny Passage, and on a few others where the records mislead: a hand list, each fact read on the page named. scripts/build_campsites.py lays it over Recreation.gov's and OpenStreetMap's records, and it wins where they differ. A fact the page does not give is left out, never guessed. A canal site is placed by OpenStreetMap where it maps the site by name, else by the National Park Service's own point in Recreation.gov's data (ridb); a Great Allegheny Passage site by OpenStreetMap, else by its page's map; one with neither is left off the map. links gives the moved addresses (null for a dead one). leave_out names the places an agency's page rules out for a rider, each with its box (west, south, east, north). See frontend/src/amenity-data/README.md.",
+  "pages": {
+    "choh-hiker-biker": {
+      "publisher": "National Park Service",
+      "url": "https://www.nps.gov/choh/planyourvisit/primitive-campsites.htm",
+      "read": "2026-12-23",
+      "says": "No fee; first-come, first-served; no reservations. Stays limited to one night per site, per trip. All sites have a chemical toilet and non-potable well water; Swains Lock's is municipal and potable. Water is turned off from mid-November to mid-April each year."
+    },
+    "choh-reservable": {
+      "publisher": "National Park Service",
+      "url": "https://www.nps.gov/choh/planyourvisit/reservable-campgrounds.htm",
+      "read": "2026-12-23",
+      "says": "By reservation only. All sites have a chemical toilet and potable well water, turned off from mid-November to mid-April. Marsden Tract is a group campground, $40 per site per night in peak season and $20 outside it. The other campgrounds' fees are not on the page."
+    },
+    "gap-connellsville": {
+      "publisher": "Great Allegheny Passage Conservancy",
+      "url": "https://gaptrail.org/amenities/connellsville-hiker-biker-campground/",
+      "read": "2026-12-23",
+      "says": "Campsites are free and first-come, first-served. A water fountain and a composting toilet."
+    },
+    "gap-roundbottom": {
+      "publisher": "Great Allegheny Passage Conservancy",
+      "url": "https://gaptrail.org/amenities/roundbottom-hiker-biker-campground/",
+      "read": "2026-12-23",
+      "says": "Free and first-come, first-served; no reservations are required or accepted. A composting toilet and a well with non-potable water."
+    },
+    "gap-cedar-creek": {
+      "publisher": "Great Allegheny Passage Conservancy",
+      "url": "https://gaptrail.org/amenities/cedar-creek-hiker-bike-campground/",
+      "read": "2026-12-23",
+      "says": "First-come, first-served and free for trail users only. Two night maximum stay. No shower facilities; potable water, but not during the winter months."
+    },
+    "gap-dravo": {
+      "publisher": "Great Allegheny Passage Conservancy",
+      "url": "https://gaptrail.org/amenities/dravo-hiker-biker-campground/",
+      "read": "2026-12-23",
+      "says": "Free and first-come, first-served; no reservations are required or accepted. Composting toilets and potable water."
+    },
+    "gap-high-bridge": {
+      "publisher": "Great Allegheny Passage Conservancy",
+      "url": "https://gaptrail.org/new-bicyclist-friendly-campsites-open-in-ohiopyle-state-park/",
+      "read": "2026-12-23",
+      "says": "Bicyclist-focused, fee-based; advance reservations are required, one night only. A composting toilet; no sinks, showers or water on site."
+    },
+    "montour": {
+      "publisher": "Montour Trail Council",
+      "url": "https://montourtrail.org/campsites/",
+      "read": "2026-12-23",
+      "says": "Reservations are not necessary, no charge, first-come, first-served; only for people hiking or biking through; no more than two nights in a row. Boggs and Gill Hall have no water at the site. A fountain near Kurnick runs from about early April to mid-October. A portable toilet year-round at Gill Hall, March to November near the other two."
+    },
+    "greenbelt": {
+      "publisher": "National Park Service",
+      "url": "https://www.nps.gov/thingstodo/camping-in-greenbelt-park-maryland.htm",
+      "read": "2026-12-23",
+      "says": "Reservations are required year round, through Recreation.gov, $20 per campsite. A loop is for youth and organized groups; the others are not."
+    },
+    "green-ridge": {
+      "publisher": "Maryland Department of Natural Resources",
+      "url": "https://dnr.maryland.gov/forests/Pages/publiclands/western_greenridgeforest.aspx",
+      "read": "2026-12-23",
+      "says": "Headquarters at 28700 Headquarters Drive NE, Flintstone; self-registration for camping at the outdoor kiosk when the office is closed, cash or check only. The forest's Recreation and Trails page: about 100 primitive campsites across the forest, $10 per night; a backcountry permit from headquarters or a kiosk. The state's Camping page: primitive campsites in state forests are first-come, first-served."
+    },
+    "pink-jeep": {
+      "publisher": "Recreation.gov (National Park Service)",
+      "url": "https://www.recreation.gov/camping/campgrounds/10214622",
+      "read": "2026-12-23",
+      "says": "In the Bear Island Unit, off Bear Island Grade; reached on foot, by bicycle or with an off-road vehicle permit. Backcountry permits are required for all campers. No fresh water. Vault toilets. (Recreation.gov's own point for it is 20 miles away.)"
+    },
+    "everglades": {
+      "publisher": "National Park Service",
+      "url": "https://www.nps.gov/ever/planyourvisit/wilderness-trip-planner.htm",
+      "read": "2026-12-23",
+      "says": "Wilderness permits are required for all overnight camping but in the drive-in campgrounds: $21, and $2 per person per night. Chickees stand along rivers and bays where there is no dry land; ground sites are mounds among mangroves along bays and rivers; beach sites are on the coast."
+    },
+    "hart-miller": {
+      "publisher": "Maryland Department of Natural Resources",
+      "url": "https://dnr.maryland.gov/publiclands/Pages/central/hartmiller.aspx",
+      "read": "2026-12-23",
+      "says": "An island; accessible only by personal boat."
+    },
+    "patuxent": {
+      "publisher": "Prince George's County Department of Parks and Recreation",
+      "url": "https://www.pgparks.com/prp-campsites",
+      "read": "2026-12-23",
+      "says": "Iron Pot Landing and White Oak Landing are water-access only: guests may reach them only by canoe or kayak."
+    },
+    "point-lookout": {
+      "publisher": "Maryland Department of Natural Resources",
+      "url": "https://dnr.maryland.gov/publiclands/Pages/southern/PtLookout/Camping.aspx",
+      "read": "2026-12-23",
+      "says": "Reservations for the campground are suspended for repairs. Put it back when the page says it is open."
+    },
+    "blue-ridge": {
+      "publisher": "NOVA Parks",
+      "url": "https://www.novaparks.com/cabins-camping/camping",
+      "read": "2026-12-23",
+      "says": "Blue Ridge Regional Park: by reservation, only to organized youth groups."
+    },
+    "cunningham-manor": {
+      "publisher": "Maryland Department of Natural Resources",
+      "url": "https://dnr.maryland.gov/publiclands/Pages/western/CunninghamFalls/Camping.aspx",
+      "read": "2026-12-23",
+      "says": "Manor Area campground: only self-contained units (with a restroom inside) are permitted, and those without reservations are not guaranteed access. The William Houck Area is not so limited."
+    },
+    "cayo-costa": {
+      "publisher": "Florida State Parks",
+      "url": "https://www.floridastateparks.org/CayoCosta",
+      "read": "2026-12-23",
+      "says": "An island, accessible only by boat; overnight stays suspended since 2025."
+    }
+  },
+  "links": {
+    "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73635": "https://www.fs.usda.gov/r08/gwj/recreation/camp-run-campground",
+    "https://www.fs.usda.gov/recarea/gwj/recarea/?recid=73739": "https://www.fs.usda.gov/r08/gwj/recreation/hawk-recreation-area",
+    "https://www.fs.usda.gov/recarea/gwj/null/recarea/?recid=73869&actid=29": "https://www.fs.usda.gov/r08/gwj/recreation/north-river-campground",
+    "https://www.fs.usda.gov/recarea/mnf/recarea/?recid=7003": "https://www.fs.usda.gov/r09/monongahela/recreation/red-creek-campground",
+    "https://www.pgparks.com/3411/Camp-Sites-Pavilion-Rentals": "https://www.pgparks.com/prp-campsites",
+    "https://outdoors.pgparks.com/3248/Cosca-Regional-Park": "https://www.pgparks.com/parks_trails/cosca-regional-park",
+    "https://www.dcnr.pa.gov/StateParks/FindAPark/OhiopyleStatePark/Pages/Stay.aspx": "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-parks/find-a-park/ohiopyle-state-park/stay",
+    "https://wvstateparks.com/places-to-stay/campgrounds/blackwater-falls-camping/": "https://wvstateparks.com/parks/blackwater-falls-state-park/lodging/camping-at-blackwater-falls/",
+    "https://www.canaanresort.com/accommodations/camping/": "https://www.canaanresort.com/stay/camping",
+    "https://www.newport-news.org/visitors/things-to-do/outdoors-and-recreation/camping/": "https://www.visitnewportnews.com/stay/camping/",
+    "https://campatshenandoahvalley.com": "https://spaciousskiescampgrounds.com/shenandoah-views/",
+    "https://www.twinriversrvcampground.com/": null,
+    "https://toursrca.business.site": null
+  },
+  "leave_out": [
+    {"name": "Everglades backcountry (Gulf Coast)", "why": "reached only by boat, with a paid permit", "page": "everglades", "box": [-81.6, 25.55, -81.15, 25.84]},
+    {"name": "Hart-Miller and Pleasure Islands", "why": "reached only by boat", "page": "hart-miller", "box": [-76.41, 39.225, -76.35, 39.27]},
+    {"name": "Cayo Costa", "why": "reached only by boat", "page": "cayo-costa", "box": [-82.28, 26.6, -82.2, 26.72]},
+    {"name": "Iron Pot Landing", "why": "reached only by canoe or kayak", "page": "patuxent", "box": [-76.73, 38.788, -76.71, 38.798]},
+    {"name": "White Oak Landing", "why": "reached only by canoe or kayak", "page": "patuxent", "box": [-76.712, 38.737, -76.692, 38.747]},
+    {"name": "Point Lookout State Park Campground", "why": "closed for repairs", "page": "point-lookout", "box": [-76.35, 38.04, -76.31, 38.08]},
+    {"name": "Blue Ridge Regional Park", "why": "organized youth groups only", "page": "blue-ridge", "box": [-77.875, 39.07, -77.85, 39.09]},
+    {"name": "Cunningham Falls, Manor Area", "why": "self-contained units only, no tents", "page": "cunningham-manor", "box": [-77.45, 39.58, -77.425, 39.6]}
+  ],
+  "sites": [
+    {"id": "choh-16.6", "name": "Swains Lock", "mile": 16.6, "ridb": "251603", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "potable", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-26.1", "name": "Horsepen Branch", "mile": 26.1, "ridb": "251604", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-30.5", "name": "Chisel Branch", "mile": 30.5, "ridb": "251605", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-34.4", "name": "Turtle Run", "mile": 34.4, "ridb": "251606", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-38.2", "name": "Marble Quarry", "mile": 38.2, "ridb": "251607", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-42.5", "name": "Indian Flats", "mile": 42.5, "ridb": "251601", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-47.6", "name": "Calico Rocks", "mile": 47.6, "ridb": "251602", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-50.3", "name": "Bald Eagle Island", "mile": 50.3, "ridb": "251585", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-62.9", "name": "Huckleberry Hill", "mile": 62.9, "ridb": "251590", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-75.2", "name": "Killiansburg Cave", "mile": 75.2, "ridb": "251591", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-79.2", "name": "Horseshoe Bend", "mile": 79.2, "ridb": "251592", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-82.7", "name": "Big Woods", "mile": 82.7, "ridb": "251584", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-90.9", "name": "Opequon Junction", "mile": 90.9, "ridb": "251593", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-95.2", "name": "Cumberland Valley", "mile": 95.2, "ridb": "251594", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-101.2", "name": "Jordan Junction", "mile": 101.2, "ridb": "251595", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-110", "name": "North Mountain", "mile": 110.0, "ridb": "251596", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-116", "name": "Licking Creek", "mile": 116.0, "ridb": "251597", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-120.6", "name": "Little Pool", "mile": 120.6, "ridb": "251598", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-126.4", "name": "White Rock", "mile": 126.4, "ridb": "251599", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-129.9", "name": "Leopards Mill", "mile": 129.9, "ridb": "251600", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-133.6", "name": "Cacapon Junction", "mile": 133.6, "ridb": "251586", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-139.2", "name": "Indigo Neck", "mile": 139.2, "ridb": "251587", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-144.5", "name": "Devils Alley", "mile": 144.5, "ridb": "251588", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-149.4", "name": "Stickpile Hill", "mile": 149.4, "ridb": "251589", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-154.1", "name": "Sorrel Ridge", "mile": 154.1, "ridb": "258565", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-156.9", "name": "Purslane Run", "mile": 156.9, "ridb": "258566", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-162.1", "name": "Town Creek", "mile": 162.1, "ridb": "258567", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-164.8", "name": "Potomac Forks", "mile": 164.8, "ridb": "258564", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-169.1", "name": "Pigmans Ferry", "mile": 169.1, "ridb": "258563", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-175.3", "name": "Irons Mountain", "mile": 175.3, "ridb": "258562", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-180.1", "name": "Evitts Creek", "mile": 180.1, "ridb": "258561", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "water_season": "canal", "toilets": "yes", "nights": 1},
+    {"id": "choh-11.5", "name": "Marsden Tract Campground", "mile": 11.5, "ridb": "251544", "page": "choh-reservable", "reservation": "required", "water": "potable", "water_season": "canal", "toilets": "yes", "fee": "yes", "group": true},
+    {"id": "choh-69.4", "name": "Antietam Creek Campground", "mile": 69.4, "ridb": "252970", "page": "choh-reservable", "reservation": "required", "water": "potable", "water_season": "canal", "toilets": "yes"},
+    {"id": "choh-110.4", "name": "McCoys Ferry Campground", "mile": 110.4, "ridb": "252969", "page": "choh-reservable", "reservation": "required", "water": "potable", "water_season": "canal", "toilets": "yes"},
+    {"id": "choh-140", "name": "Fifteenmile Creek Campground", "mile": 140.0, "ridb": "252968", "page": "choh-reservable", "reservation": "required", "water": "potable", "water_season": "canal", "toilets": "yes"},
+    {"id": "choh-156.1", "name": "Paw Paw Tunnel Campground", "mile": 156.1, "ridb": "252971", "page": "choh-reservable", "reservation": "required", "water": "potable", "water_season": "canal", "toilets": "yes"},
+    {"id": "choh-173.3", "name": "Spring Gap Campground", "mile": 173.3, "ridb": "252967", "page": "choh-reservable", "reservation": "required", "water": "potable", "water_season": "canal", "toilets": "yes"},
+    {"id": "gap-89.4", "name": "Connellsville Hiker-Biker Campground", "mile": 89.4, "lon": -79.602852, "lat": 40.021279, "page": "gap-connellsville", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "potable", "toilets": "yes"},
+    {"id": "gap-99.6", "name": "Roundbottom Hiker-Biker Campground", "mile": 99.6, "lon": -79.727329, "lat": 40.072319, "page": "gap-roundbottom", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "treat", "toilets": "yes"},
+    {"id": "gap-110.2", "name": "Cedar Creek Hiker-Biker Campground", "mile": 110.2, "lon": -79.767217, "lat": 40.176898, "page": "gap-cedar-creek", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "potable", "water_season": "seasonal", "showers": "no", "nights": 2},
+    {"id": "gap-122.6", "name": "Dravo Hiker-Biker Campground", "mile": 122.6, "lon": -79.778404, "lat": 40.288847, "page": "gap-dravo", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "potable", "toilets": "yes"},
+    {"id": "gap-72.6", "name": "High Bridge Biking Campsites", "mile": 72.6, "page": "gap-high-bridge", "hiker_biker": true, "fee": "yes", "reservation": "required", "water": "no", "toilets": "yes", "showers": "no", "nights": 1},
+    {"id": "montour-11.5", "name": "Boggs Campsite, Montour Trail", "mile": 11.5, "lon": -80.29088, "lat": 40.4345, "page": "montour", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "no", "nights": 2},
+    {"id": "montour-25.5", "name": "Kurnick Campsite, Montour Trail", "mile": 25.5, "lon": -80.17184, "lat": 40.31261, "page": "montour", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "potable", "water_season": "seasonal", "nights": 2},
+    {"id": "montour-40.5", "name": "Gill Hall Campsite, Montour Trail", "mile": 40.5, "lon": -79.95559, "lat": 40.27872, "page": "montour", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "no", "toilets": "yes", "nights": 2},
+    {"id": "greenbelt", "name": "Greenbelt Campground", "ridb": "232474", "page": "greenbelt", "fee": "yes", "reservation": "required", "group": false},
+    {"id": "green-ridge", "name": "Green Ridge State Forest headquarters", "lon": -78.44310, "lat": 39.66508, "page": "green-ridge", "fee": "yes", "reservation": "no", "permit": true},
+    {"id": "pink-jeep", "name": "Pink Jeep Campground", "lon": -81.29516, "lat": 26.21651, "ridb": "10214622", "page": "pink-jeep", "water": "no", "toilets": "yes", "permit": true}
+  ]
+}

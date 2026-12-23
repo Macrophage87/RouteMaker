@@ -359,6 +359,7 @@ OPTIONAL_COLUMNS = (
     "pavement_surveyed",
     "ddot_bus_lane",
     "trail_blaze",
+    "volume_estimate",
 )
 REQUIRED_COLUMNS = (
     "osm_way_id",
@@ -576,14 +577,14 @@ def locate_edges_many(
 
 def edge_facts(edges: list[dict], way_id: int) -> dict | None:
     """The name and kind of the way from the router's edges of it, or None."""
-    from .geocode import _ROUTE_REF
+    from routemaker.describe import ROUTE_NUMBER
 
     for edge in edges:
         info = edge.get("edge_info") or {}
         if info.get("way_id") != way_id:
             continue
         names = [n.strip() for n in info.get("names") or [] if isinstance(n, str) and n.strip()]
-        name = next((n for n in names if not _ROUTE_REF.match(n)), names[0]) if names else None
+        name = next((n for n in names if not ROUTE_NUMBER.match(n)), names[0]) if names else None
         classification = (edge.get("edge") or {}).get("classification") or {}
         return {
             "name": name,
@@ -1228,7 +1229,11 @@ def traffic_rows(row: dict) -> list[dict]:
         )
         rows.append(_row("Traffic volume", value + count_check(row), source))
     elif not path:
-        rows.append(_row("Traffic volume", "No count", None))
+        estimate = estimated_traffic(row)
+        if estimate:
+            rows.append(_row("Traffic volume", f"No count; estimated {estimate[0]}", estimate[1]))
+        else:
+            rows.append(_row("Traffic volume", "No count", None))
     return rows
 
 
@@ -1292,6 +1297,46 @@ def riding_rows(row: dict) -> list[dict]:
     if row.get("walk_bike"):
         rows.append(_row("Walk your bike", "Yes: a short stretch where riding is not allowed", OSM))
     return rows
+
+
+ESTIMATE_SOURCES = {
+    "hpms": "Federal highway data",
+    "census": "Census data and similar roads",
+    "roads": "Similar counted roads",
+}
+_ALIKE = "Typical of counted roads like this one; eight in ten fall in this range."
+TRAFFIC_ESTIMATE_DETAIL = {
+    "hpms": "Reported by the state to the Federal Highway Administration (HPMS 2024).",
+    "census": _ALIKE,
+    "roads": _ALIKE,
+}
+
+
+def estimated_traffic(row: dict) -> tuple[str, str] | None:
+    """The traffic estimate of a road with no count (`segment.volume_estimate`;
+    `pipeline.traffic_estimates`) as (words, source); None on a counted road, where none was
+    made, and from an older table."""
+    record = _json(row.get("volume_estimate"))
+    if row.get("volume_aadt") is not None or not isinstance(record, dict):
+        return None
+    if not record.get("aadt"):
+        return None
+    words = f"about {int(record['aadt']):,} a day"
+    if record.get("low") and record.get("high"):
+        words += f" (usually {int(record['low']):,} to {int(record['high']):,})"
+    elif record.get("average"):
+        words += " (may be an area average)"
+    source = ESTIMATE_SOURCES.get(str(record.get("source")), "Estimate")
+    return words, f"{source}, {record['year']}" if record.get("year") else source
+
+
+def traffic_estimate_detail(row: dict) -> str:
+    record = _json(row.get("volume_estimate")) or {}
+    words = [TRAFFIC_ESTIMATE_DETAIL.get(str(record.get("source")), "")]
+    if record.get("average"):
+        words.append("May be one average for many roads; this one could differ a lot.")
+    words.append("It does not change the level.")
+    return " ".join(w for w in words if w)
 
 
 BUS_LANE_LABEL = "Bus lane"
@@ -2015,14 +2060,19 @@ def road_facts(row: dict) -> list[dict]:
             )
         )
     else:
+        estimate = estimated_traffic(row)
         facts.append(
             fact(
                 "traffic",
                 "Traffic",
-                "Not counted",
+                f"Not counted; {estimate[0]}" if estimate else "Not counted",
                 ESTIMATED,
-                "Read from the road's type",
-                detail=f"{ESTIMATE_DETAIL} {FACT_USE['traffic']}",
+                estimate[1] if estimate else "Read from the road's type",
+                detail=(
+                    traffic_estimate_detail(row)
+                    if estimate
+                    else f"{ESTIMATE_DETAIL} {FACT_USE['traffic']}"
+                ),
             )
         )
     lanes = row.get("road_lanes")

@@ -168,6 +168,24 @@ def test_one_marker_sets_the_way_and_the_start_from_the_post():
     assert start == pytest.approx(11 * mod.METRES_PER_MILE, abs=5)
 
 
+def test_one_post_that_puts_the_lines_start_far_before_mile_0_sets_no_mile():
+    line = [(LON, 38.90), (LON, 38.95)]
+    middle = mod.Marker("n1", LON, 38.90 + 1.5 * MILE_DEG, 0)
+    assert mod.orient(line, [middle]) is None
+    # A known mile 0 still gives the line.
+    oriented, start = mod.orient(line, [middle], (LON, 38.90))
+    assert oriented[0] == (LON, 38.90) and start == 0
+    # Mile 0's own post a little way in from the end still counts.
+    near = mod.Marker("n2", LON, 38.90 + 0.1 * MILE_DEG, 0)
+    assert mod.orient(line, [near])[1] == pytest.approx(-0.1 * mod.METRES_PER_MILE, abs=5)
+
+
+def test_no_line_in_the_file_starts_far_before_mile_0():
+    path = Path(mod.__file__).parents[1] / "frontend/src/amenity-data/trail-miles.json"
+    for trail in json.loads(path.read_text())["trails"]:
+        assert trail["s"] >= -mod.FIT_RESIDUAL_M, trail["n"]
+
+
 def test_road_mileposts_beside_a_trail_are_left_out():
     ways = {"Custis Trail": [_way(1, 38.90, 38.95)]}
     road = [(500 + i, LON + 0.0002, 38.90 + i * 0.0025) for i in range(21)]  # 17 m east

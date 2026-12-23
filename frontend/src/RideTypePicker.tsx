@@ -27,6 +27,7 @@ import { rideSections, rideTypeCount, rideTypeSections, RideTypeSearch } from ".
 import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favoriteRides.ts";
 import { matchingOwn, ownSetup, removeOwn, requestCreate, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { GoStartsOn, OwnRideCards, ownSummary, type GoDefault } from "./lib/rideTypeCards.ts";
+import { lookAgain, offered, useRidePlaces } from "./lib/ridePlaces.ts";
 import { planScoped } from "./lib/planScope.ts";
 
 interface Props {
@@ -65,7 +66,11 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   // Favorites (Stephen 2026-10-19): starred ride types first, under their own heading (lib/favoriteRides.ts).
   const favorites = useFavoriteRides();
   // The same groups as Go's Ride sheet and Settings' Primary Go method (P3): favorites, Common, then the rest.
-  const groups = rideTypeSections(query, favorites);
+  // Those that make sense at the trip's start, and always the one in use (the owner, 2026-12-23; lib/ridePlaces.ts).
+  const here = useRidePlaces();
+  const groups = rideTypeSections(query, favorites)
+    .map((group) => ({ ...group, ids: offered(group.ids, here, preset) }))
+    .filter((group) => group.ids.length > 0);
   // One screen in the popup (the owner, 2026-10-28), as Go's Ride sheet has it: favorites and Common open, the rest
   // in their groups, folded (the one in use opens its group); a search shows every match flat.
   const folded = rideSections(query, undefined, favorites).folded;
@@ -77,6 +82,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   const custom = !mine && isCustom(preset, dials);
 
   const open = () => {
+    lookAgain();
     dialogRef.current?.showModal();
     cardRefs.current.get(PRESETS[initialCard(preset)].id)?.focus();
   };
@@ -105,7 +111,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   };
 
   const pickOwn = (choice: OwnRideType) => {
-    const setup = ownSetup(choice);
+    const setup = ownSetup(choice, dials);
     onChoose(setup.preset, setup.dials);
     close();
   };
@@ -165,10 +171,12 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                 <>
                   {t("Custom (based on")} <PresetName id={preset} />)
                 </>
+              ) : dials.carrying === "people" ? (
+                carrying?.label
               ) : (
                 <PresetName id={preset} />
               )}
-              {carrying ? `, ${carrying.label.toLowerCase()}` : ""}
+              {carrying && (mine || custom || dials.carrying !== "people") ? `, ${carrying.label.toLowerCase()}` : ""}
               {dials.assist ? t(", electric assist") : ""}
               {dials.bike ? `, ${bikeLabel(dials.bike).toLowerCase()}` : ""}
             </strong>

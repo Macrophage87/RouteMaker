@@ -548,7 +548,19 @@ def test_write_segments_writes_the_access_reason_and_side_path_name(tmp_path, mo
     monkeypatch.setattr(run_module.bike_network, "connect", lambda schema: {})
     monkeypatch.setattr(run_module.bike_network, "mark", lambda schema: {})
     monkeypatch.setattr(run_module.bike_network, "mark_strays", lambda schema: {})
+    # And the offline network is told which footways the rebuild itself opens.
+    opened: dict[int, bool] = {}
+    whole = run_module.offline_network.offline_way
+
+    def offline_way(osm_id, *args, **kwargs):
+        opened[osm_id] = kwargs["opened"]
+        return whole(osm_id, *args, **kwargs)
+
+    monkeypatch.setattr(run_module.offline_network, "offline_way", offline_way)
+    context.walk_links = {WITH_PATH}
+    context.short_links = {NO_PATH: True}
     handlers[Stage.WRITE_SEGMENTS]()
+    assert {way for way, is_open in opened.items() if is_open} == {WITH_PATH, NO_PATH}
     by_way = {row["osm_way_id"]: row for row in written}
     assert by_way[WITH_PATH]["bike_access_reason"] == "bicycle_use_sidepath"
     assert by_way[WITH_PATH]["sidepath_name"] == "Riverwalk Trail"

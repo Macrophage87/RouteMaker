@@ -139,9 +139,6 @@ test("Ride settings in reach: More at the end of the side buttons opens them jus
   assert.match(top, /\{!walking && !ride\.arrived && \(\s*<button type="button" className="secondary ride-road-closed" onClick=\{roadClosed\} aria-label=\{ROAD_CLOSED_NAME\} title=\{ROAD_CLOSED_NAME\}>/);
   // Road closed keeps its words at every size (the owner, 2026-10-20: "make everything have the big button").
   assert.match(top, /<span className="ride-top-label">\{ROAD_CLOSED_TEXT\}<\/span>/);
-  // Detour's menu has Go round too (the owner, 2026-11-05), for a rider who pressed Detour at a closure; it closes
-  // the menu and does what the top-row button does, which stays.
-  assert.match(ride, /className="secondary detour-road-closed"\s+onClick=\{\(\) => \{\s*setDetourOpen\(false\);[^]*?detourOpenRef\.current = false;\s*whereRef\.current\?\.focus\(\);\s*roadClosed\(\);\s*\}\}\s*>\s*<Icon name="barrier" size=\{20\} \/>\s*\{ROAD_CLOSED_NAME\}/);
   // No size query hides it (the Plan bar's own @container, styles.css, is the only one, and names no ride label).
   assert.doesNotMatch(css, /\.ride-top-label \{\s*position: absolute;/);
   assert.deepEqual([...css.matchAll(/@container[^{]*\{([^@]*)/g)].map((m) => /ride-/.test(m[1])), [false]);
@@ -209,14 +206,6 @@ test("Ride settings in reach: More at the end of the side buttons opens them jus
   assert.match(ride, /setStacked\(overflows\);/);
   assert.match(ride, /\$\{stacked \? " ride-top-stack" : ""\}/);
   assert.match(ride, /\{light && !cornerFits && \(\s*<p className="ride-light-below" aria-hidden="true">/);
-});
-
-test("Go's Ride sheet offers Start ride for the route its changes planned (the owner: start from the edit default)", () => {
-  const sheet = app.slice(app.indexOf("<RideSheet nav={sheetNav}>"), app.indexOf("</RideSheet>"));
-  assert.match(sheet, /\{goMode && shown && !stale && !riding && rideableRoute\(shown\) && \(/);
-  // The same Start as the route panel's (its closure check first), the sheet closed.
-  assert.match(sheet, /showPlanner\(false\);\s*startRideChecked\(\);/);
-  assert.equal(sheet.match(/Start ride/g)?.length, 1);
 });
 
 test("End ride in Plan keeps the plan and its routes; part way it starts where the rider is, and Undo takes that back", () => {

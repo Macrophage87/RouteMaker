@@ -40,8 +40,8 @@ test("the groups are the owner's: Transportation (Rebalance Ride with it, P3), A
   assert.deepEqual([...group.ids], ["group-ride", "mass-ride"]);
 });
 
-test("F9. Go's More ride types: the common types first, the other groups folded; a search shows them all flat", () => {
-  // The four exist, and are Default, Novice and Nervous, Bikeshare and Own Bike + transit.
+test("F9. The common types first, the other groups folded; a search shows them all flat", () => {
+  // The four exist, and are Everyday, Calm, Bikeshare and Own Bike + transit.
   for (const id of COMMON_RIDE_TYPES) assert.ok(PRESETS.some((p) => p.id === id), id);
   assert.deepEqual([...COMMON_RIDE_TYPES], ["default", "novice", "bikeshare", "bike-transit"]);
   const plain = rideSections("");
@@ -56,11 +56,6 @@ test("F9. Go's More ride types: the common types first, the other groups folded;
   assert.equal(searched.folded, false);
   assert.deepEqual(searched.common, []);
   assert.deepEqual(searched.groups.flatMap((g) => g.ids), ["mountain-goat", "mountain-bike"]);
-  const sheets = src("../app/Sheets.tsx");
-  const go = sheets.slice(sheets.indexOf("export function RideGroupChips("), sheets.indexOf("export function RideChips("));
-  assert.match(go, /<details key=\{group\.id\} className="fold ride-sheet-fold" open=\{group\.ids\.includes\(preset\) \|\| undefined\}>/);
-  assert.ok(go.indexOf('<h4 id="ride-sheet-common">{t("Common")}</h4>') < go.indexOf("groups.map"), "the common types first");
-  assert.doesNotMatch(go, /className="ride-group"/);
 });
 
 test("an empty search shows every group and every type", () => {
@@ -128,25 +123,11 @@ test("the search box has a label and a polite status; no match is shown as well 
   assert.match(empty, /<p role="status" aria-live="polite" class="visually-hidden"><\/p>/);
 });
 
-test("Go's More ride types and Plan's dialog: the search first, then each group under a real heading", () => {
-  const sheets = src("../app/Sheets.tsx");
-  const go = sheets.slice(sheets.indexOf("export function RideGroupChips("), sheets.indexOf("export function RideChips("));
-  assert.match(go, /<RideTypeSearch id="ride-sheet-search"/);
-  // Go: the list under its own h3, the groups as h4 under it, so the Ride line's "Ride type" h3 after
-  // it in the sheet is not read as a fourth group; each group named once, by its heading.
-  assert.match(go, /<section ref=\{scopeRef\} className="ride-groups" aria-labelledby="ride-sheet-types">\s*<h3 id="ride-sheet-types" className="visually-hidden">\s*\{t\("Every ride type"\)\}\s*<\/h3>/);
-  // Review F9: a search's groups are ride-sheet-group (.ride-group is the group ride overlay's, absolutely placed).
-  assert.match(go, /<section key=\{group\.id\} className="ride-sheet-group" aria-labelledby=\{`ride-sheet-\$\{group\.id\}`\}>\s*<h4 id=\{`ride-sheet-\$\{group\.id\}`\}>\{group\.label\}<\/h4>/);
-  assert.match(sheets, /role=\{label \? "group" : undefined\} aria-label=\{label\}/);
-  // Go: the search is cleared whenever the sheet is left (as Plan's dialog on closing).
-  assert.match(go, /useEffect\(\(\) => \{\s*if \(!open\) setQuery\(""\);\s*\}, \[open\]\);/);
-  // P3: a pick closes the sheet.
-  assert.match(src("../App.tsx"), /<RideGroupChips preset=\{preset\} dials=\{dials\} onPick=\{pickRideAndClose\} onPickOwn=\{pickOwnAndClose\} go=\{goDefault\} open=\{view === "ride"\} \/>/);
-  assert.ok(go.indexOf("<RideTypeSearch") < go.indexOf("groups.map"), "the search comes before the groups");
+test("Plan's dialog: the search first, then each group under a real heading", () => {
   const plan = src("../RideTypePicker.tsx");
   assert.match(plan, /<RideTypeSearch id="ride-types-search"/);
   // Each group under its heading; in the popup (the owner, 2026-10-28) the groups after Favorites and Common are
-  // folded, as Go's sheet folds them, the one in use open, its heading then read and the fold's summary shown.
+  // folded, the one in use open, its heading then read and the fold's summary shown.
   assert.match(plan, /<GroupFold key=\{group\.id\} fold=\{folded && !OPEN_GROUPS\.includes\(group\.id\)\} label=\{group\.label\} count=\{group\.ids\.length\} open=\{group\.ids\.includes\(preset\)\}>\s*<section className="ride-type-group" aria-labelledby=\{`ride-types-\$\{group\.id\}`\}>\s*<h3 id=\{`ride-types-\$\{group\.id\}`\} className=\{folded && !OPEN_GROUPS\.includes\(group\.id\) \? "visually-hidden" : undefined\}>\{group\.label\}<\/h3>/);
   assert.match(plan, /const folded = rideSections\(query, undefined, favorites\)\.folded;/);
   assert.match(plan, /const OPEN_GROUPS: readonly string\[\] = \["favorites", "common"\];/);
@@ -155,16 +136,6 @@ test("Go's More ride types and Plan's dialog: the search first, then each group 
   // use takes the focus (cleared on open, the card would not be there yet to focus).
   assert.match(plan, /const onClose = \(\) => \{\s*setQuery\(""\);\s*openerRef\.current\?\.focus\(\);/);
   assert.doesNotMatch(plan, /setQuery\(""\);\s*dialogRef\.current\?\.showModal\(\);/);
-  // The two ids differ, so both can be in the page (Go's sheet holds the Ride line, whose dialog has its own).
-  const goId = go.match(/<RideTypeSearch id="([^"]+)"/)?.[1];
-  const planId = plan.match(/<RideTypeSearch id="([^"]+)"/)?.[1];
-  assert.ok(goId && planId);
-  assert.notEqual(goId, planId);
-});
-
-test("Go's three main buttons are as the transit lane left them", () => {
-  const app = src("../App.tsx");
-  assert.match(app, /<RideChips\s+ids=\{goRideChips\(myGo\.ride, preset, favoriteRides\)\}[^>]*more=\{\(opener\) => openView\("ride", opener\)\}/);
 });
 
 test("the transit types are found by transit, walk, train or bus, though their names show emoji", () => {
@@ -189,22 +160,7 @@ test("P3: one grouping everywhere: Common, Transportation, Adventure, Group (fav
   assert.ok(!starred.find((g) => g.id === "adventure")?.ids.includes("gravel"));
   // A search: its matches, without Common.
   assert.deepEqual(rideTypeSections("mountain").map((g) => [g.id, [...g.ids]]), [["adventure", ["mountain-goat", "mountain-bike"]]]);
-  // Plan's dialog and Settings' Primary Go method (option groups) take them.
-  assert.match(src("../RideTypePicker.tsx"), /const groups = rideTypeSections\(query, favorites\);/);
-  const sheets = src("../app/Sheets.tsx");
-  assert.match(sheets, /label=\{t\("Primary Go method"\)\}[\s\S]{0,200}groups=\{rideTypeSections\(\)\}/);
-  assert.doesNotMatch(sheets, /Go's ride type"\)/);
   assert.match(src("../SettingRow.tsx"), /<optgroup key=\{group\.label\} label=\{group\.label\}>/);
-});
-
-// The chips themselves (the one in use first, then Ride type & settings, "(changed)") are rendered in
-// app/RideChips.test.tsx.
-test("P3: Go's chips are one sideways row", () => {
-  const css = src("../styles.css");
-  assert.match(css, /\.chip-row\.ride-chips \{\s*flex-wrap: nowrap;\s*overflow-x: auto;/);
-  assert.match(css, /\.chip-row\.ride-chips \.chip \{\s*flex: none;\s*white-space: nowrap;/);
-  // No two-column grid of chips on a phone any more.
-  assert.doesNotMatch(css, /\.go-sheet \.ride-chips \{\s*display: grid;/);
 });
 
 test("P3: Go's climb figure is a button to the Hills slider; the Ride sheet closes on a pick and shows the totals", () => {
@@ -212,7 +168,6 @@ test("P3: Go's climb figure is a button to the Hills slider; the Ride sheet clos
   assert.match(panel, /<button type="button" className="go-climb" onClick=\{\(event\) => go\.onClimb\?\.\(event\.currentTarget\)\} aria-describedby="go-climb-hint">/);
   const app = src("../App.tsx");
   assert.match(app, /onClimb: openHills,/);
-  assert.match(app, /sheet\?\.querySelector<HTMLElement>\('\[data-dial="hills"\]'\)/);
   assert.match(src("../DialsPanel.tsx"), /label=\{t\("Hills"\)\}\s*dial="hills"/);
   // A pick in the Ride sheet goes back; a changed ride shows Go's sheet from the top.
   assert.match(app, /const pickRideAndClose = \(id: PresetId\) => \{\s*pickRide\(id\);\s*if \(modeRef\.current === "go" && viewNow\.current === "ride"\) backToPlanner\(\);/);

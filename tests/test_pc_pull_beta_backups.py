@@ -293,7 +293,7 @@ def test_without_rsync_it_copies_by_ssh_or_scp(env, sudo: str, via: str) -> None
 
 
 def test_a_beta_whose_backups_stopped_is_reported(env) -> None:
-    put(env["remote"], name(24 * 3))
+    put(env["remote"], name(31))  # one missed night, and the pull later than 13:00 UTC
 
     result = run(env)
 

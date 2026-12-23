@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { click, render } from "./testSupport/render.ts";
 import { RouteSummary, type RouteActionsProps } from "./app/RoutePanel.tsx";
 import type { NoviceNote, RouteResponse } from "./lib/api.ts";
+import { setRidePlaces, setRideSpot } from "./lib/ridePlaces.ts";
 import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 
 const BUSY: NoviceNote = {
@@ -148,4 +149,19 @@ test("go, at peek: a busy stretch kept is counted with the alerts; a long calm r
   await busy.unmount();
   const calm = await card("go", { ...BUSY, busy_m: 40, busiest: { name: "Georgia Avenue", metres: 40, level: 4 }, over_ceiling: false }, [], true);
   assert.doesNotMatch(calm.text(), /\balerts?\b/);
+});
+
+test("with no transit or bikeshare at the start (the owner, 2026-12-23) none is offered: a busy road is still flagged, a long way round says nothing", async () => {
+  setRideSpot(() => [-77.05, 38.9]);
+  setRidePlaces({ bikeshare: [], transit: { step: 0.02, rail: {}, bus: {}, walk: {} } });
+  try {
+    const busy = await card("go", BUSY);
+    assert.ok(busy.get("group", FLAG));
+    assert.equal(busy.container.querySelector(".novice-trips"), null);
+    const long = await card("go", { ...BUSY, busy_m: 0, busiest: null });
+    assert.equal(long.container.querySelector(".novice-offer"), null);
+  } finally {
+    setRidePlaces(null);
+    setRideSpot(() => null);
+  }
 });

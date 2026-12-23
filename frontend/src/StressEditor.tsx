@@ -151,12 +151,12 @@ export function StressEditor({ origin, wayId, title, onClose, onChanged }: Props
       return;
     }
     setError(null);
-    setSaving(true);
     const target = saveTarget(state, extent, stretch);
     if (target === null) {
       fail(null, STRETCH_WAIT);
       return;
     }
+    setSaving(true);
     const outcome = await saveEdit(
       origin,
       {

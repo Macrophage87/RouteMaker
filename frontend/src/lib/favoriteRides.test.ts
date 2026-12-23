@@ -49,7 +49,7 @@ test("Plan's dialog: the favorites first, in starred order, and not again in the
   assert.deepEqual([...searched[0].ids], ["mountain-bike"]);
 });
 
-test("Go's More ride types: favorites before Common, and neither repeated", () => {
+test("favorites, then Common, and neither repeated", () => {
   const plain = rideSections("", undefined, ["mass-ride", "novice"]);
   assert.deepEqual(plain.favorites, ["mass-ride", "novice"]);
   assert.deepEqual(plain.common, ["default", "bikeshare", "bike-transit"]);
@@ -58,18 +58,15 @@ test("Go's More ride types: favorites before Common, and neither repeated", () =
   const searched = rideSections("mountain", undefined, ["mountain-goat"]);
   assert.deepEqual(searched.favorites, ["mountain-goat"]);
   assert.deepEqual(searched.groups.flatMap((g) => g.ids), ["mountain-bike"]);
-  const sheets = src("../app/Sheets.tsx");
-  const go = sheets.slice(sheets.indexOf("export function RideGroupChips("), sheets.indexOf("export function RideChips("));
-  assert.ok(go.indexOf('<h4 id="ride-sheet-favorites">{t("Favorites")}</h4>') < go.indexOf('<h4 id="ride-sheet-common">{t("Common")}</h4>'));
 });
 
 test("the star is a toggle button named for its ride type, its state said", () => {
   const off = renderToStaticMarkup(createElement(FavoriteStar, { id: "cargo", on: false, onToggle: () => {} }));
-  assert.match(off, /<button type="button" class="ride-fav"[^>]* aria-pressed="false" aria-label="Favorite Cargo Bike"/);
+  assert.match(off, /<button type="button" class="ride-fav"[^>]* aria-pressed="false" aria-label="Favorite Cargo"/);
   assert.match(off, /<svg[^>]*aria-hidden="true"/);
   const on = renderToStaticMarkup(createElement(FavoriteStar, { id: "cargo", on: true, onToggle: () => {} }));
   assert.match(on, /aria-pressed="true"/);
-  assert.equal(favoriteLabel("cargo"), "Favorite Cargo Bike");
+  assert.equal(favoriteLabel("cargo"), "Favorite Cargo");
 });
 
 test("Go's cards carry the star only when asked; Plan's dialog has it on every card", () => {
@@ -82,11 +79,8 @@ test("Go's cards carry the star only when asked; Plan's dialog has it on every c
   assert.match(starred, /aria-pressed="true" aria-label="Favorite Gravel/);
   const picker = src("../RideTypePicker.tsx");
   assert.match(picker, /<FavoriteStar id=\{option\.id\}/);
-  // P3: Plan's dialog has Go's grouping, favorites first (lib/rideTypeGroups.ts rideTypeSections).
-  assert.match(picker, /const groups = rideTypeSections\(query, favorites\);/);
-  // Both pickers hand toggleFromPicker their own part of the page, so the focus follows the star there.
+  // It hands toggleFromPicker its own part of the page, so the focus follows the star there (Go's: RideTypePopup.test.tsx).
   assert.match(picker, /toggleFromPicker\(id, dialogRef\.current\)/);
-  assert.match(src("../app/Sheets.tsx"), /toggleFromPicker\(id, scopeRef\.current\)/);
 });
 
 test("favorites sync with the account's settings", () => {

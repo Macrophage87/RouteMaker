@@ -20,7 +20,10 @@ from django.db import connection, transaction
 
 from core.models import (
     AvoidJunction,
+    JunctionAllWay,
     JunctionOverride,
+    JunctionRatedFacts,
+    JunctionRater,
     JunctionSuggestion,
     Override,
     StressEdit,
@@ -135,3 +138,76 @@ def test_the_update_statements_run_on_the_head_schema() -> None:
     junction.refresh_from_db()
     assert road.status == "approved" and road.edit_id is None
     assert junction.override_id is None and junction.avoid_id is None
+
+
+JUNCTION_TABLES = re.search(r"^junction_tables=\(([a-z_ ]+)\)", SCRIPT, re.M).group(1).split()
+
+
+@db
+def test_the_rated_junction_tables_can_move_whole_and_name_nobody() -> None:
+    """--junction-ratings moves these tables between schemas and picks their entries out of the
+    dump by name: a key to or from one would stay behind, and an index named another way would
+    not travel (the script's check would then refuse the bundle)."""
+    assert set(JUNCTION_TABLES) == {
+        m._meta.db_table for m in (JunctionRater, JunctionAllWay, JunctionRatedFacts)
+    }
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "select conname from pg_constraint where contype = 'f' and"
+            " (conrelid = any(%s::regclass[]) or confrelid = any(%s::regclass[]))",
+            [JUNCTION_TABLES, JUNCTION_TABLES],
+        )
+        assert cursor.fetchall() == []
+        cursor.execute(
+            "select tablename, indexname from pg_indexes"
+            " where schemaname = 'public' and tablename = any(%s)",
+            [JUNCTION_TABLES],
+        )
+        indexes = cursor.fetchall()
+        cursor.execute(
+            "select column_name from information_schema.columns"
+            " where table_schema = 'public' and table_name = any(%s)",
+            [JUNCTION_TABLES],
+        )
+        columns = {name for (name,) in cursor.fetchall()}
+    assert len(indexes) >= 10
+    for table, index in indexes:
+        assert index.startswith(f"{table}_") or index.startswith("core_jallway_"), index
+    # No account, name or rider's words: a new column is looked at before it ships whole.
+    moves = {f"{m}_{part}" for m in ("cross", "left", "along") for part in ("stress", "delay_s")}
+    assert columns == moves | {
+        "id", "junction", "node", "location", "control", "loaded_at", "all_way", "checked_at",
+        "facts", "rated", "source", "changed",
+    }  # fmt: skip
+
+
+@db
+def test_a_switched_in_table_is_another_version_even_with_the_same_ids() -> None:
+    """The route cache's key and the medians follow the table, not only its newest id: home's
+    table can carry the very ids the beta's had."""
+    from core import junction_raters
+
+    assert not junction_raters.loaded()
+    JunctionRater.objects.create(junction="j1", node=1, location=Point(-77, 38.9, srid=4326))
+    assert junction_raters.loaded()
+    before = junction_raters.digest()
+    assert junction_raters.digest() == before
+    with connection.cursor() as cursor:
+        cursor.execute("CREATE SCHEMA junction_swap_test")
+        cursor.execute("ALTER TABLE core_junctionrater SET SCHEMA junction_swap_test")
+        cursor.execute(
+            "CREATE TABLE core_junctionrater AS TABLE junction_swap_test.core_junctionrater"
+        )
+    assert junction_raters.digest() != before
+
+
+def test_the_nightly_backup_leaves_the_spare_rated_junctions_out() -> None:
+    from config.procrastinate import backup_excluded_schemas
+
+    assert {"junction_next", "junction_old"} <= set(backup_excluded_schemas())
+
+
+def test_the_bundle_carries_the_rated_junctions() -> None:
+    ship = (REPO / "scripts" / "beta" / "ship-data.sh").read_text()
+    lists = ship.split("EXCLUDED_TABLE_DATA=(", 1)[1].split("RIDER_REASON_BLANKED", 1)[0]
+    assert not [t for t in JUNCTION_TABLES if t in lists]

@@ -79,6 +79,76 @@ def test_closed_and_singletrack_ways_are_left_out():
     assert _way(coordinates=[(-77.0, 38.9)], located=[0], node_ids=[10]) is None
 
 
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {"highway": "construction", "construction": "motorway"},
+        {"highway": "proposed", "bicycle": "yes"},
+        {"highway": "raceway"},
+        {"highway": "platform"},
+        {"highway": "corridor", "indoor": "yes"},
+        {"highway": "elevator"},
+        {"highway": "via_ferrata", "bicycle": "yes"},
+        {"highway": "busway"},
+        {"highway": "motorway"},
+        {"highway": "footway"},
+        {"highway": "footway", "footway": "sidewalk"},
+        {"highway": "footway", "cycleway": "no"},
+        {"highway": "pedestrian"},
+        {"highway": "bridleway"},
+        {"highway": "path", "vehicle": "agricultural"},
+        {"highway": "path", "vehicle": "psv"},
+        {"highway": "busway", "vehicle": "private"},
+        {"highway": "motorway", "vehicle": "yes"},
+    ],
+)
+def test_a_way_the_router_keeps_closed_is_left_out(tags):
+    assert _way(tags=tags) is None
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {"highway": "footway", "bicycle": "yes"},
+        {"highway": "footway", "bicycle": "dismount"},
+        {"highway": "footway", "bicycle": "destination"},
+        {"highway": "footway", "bicycle:forward": "yes"},
+        {"highway": "footway", "cycleway": "crossing"},
+        {"highway": "footway", "vehicle": "yes"},
+        {"highway": "pedestrian", "bicycle_road": "yes"},
+        {"highway": "pedestrian", "cyclestreet": "yes"},
+        {"highway": "elevator", "bicycle": "yes"},
+        {"highway": "busway", "vehicle": "yes"},
+        {"highway": "busway", "cycleway": "lane"},
+        {"highway": "corridor", "bicycle_road": "yes"},
+        {"highway": "motorway", "bicycle": "designated"},
+        {"highway": "path"},
+        {"highway": "cycleway"},
+        {"highway": "steps"},
+        {"highway": "track"},
+        {"highway": "service", "access": "destination"},
+        {"highway": "trunk_link"},
+    ],
+)
+def test_a_way_the_router_rides_stays_in(tags):
+    assert _way(tags=tags) is not None
+
+
+def test_a_contraflow_lane_opens_a_footway_against_its_order_alone():
+    for tags in ({"cycleway": "opposite_lane"}, {"cycleway:left": "opposite_track"}):
+        for highway in ("footway", "busway"):
+            assert _way(tags={"highway": highway, **tags}).direction == -1
+    assert _way(tags={"highway": "path", "cycleway": "opposite_lane"}).direction == 0
+
+
+def test_a_footway_the_rebuild_opens_stays_in():
+    """A ridden sidewalk, a station's way in, a short link: no tag of their own says so."""
+    sidewalk = {"highway": "footway", "footway": "sidewalk"}
+    assert _way(tags=sidewalk) is None
+    assert _way(tags=sidewalk, opened=True) is not None
+    assert _way(tags=sidewalk, opened=True, access_reason="cbd_sidewalk") is None
+
+
 def test_flags_and_located_nodes():
     way = _way(walk_bike=True, unpaved=True, node_ids=[9, 10, 11, 12], located=[1, 2, 3])
     assert way.flags == EDGE_WALK | EDGE_UNPAVED
@@ -99,7 +169,9 @@ def test_a_ridden_sidewalk_is_flagged_as_the_route_line_marks_it():
     assert ridden_sidewalk("path", False, SHARED_SIDEWALK_PREFIX + "Little Falls Parkway")
     assert not ridden_sidewalk("path", False, "Little Falls Parkway")
     assert not ridden_sidewalk(None, False, None)
-    sidewalk = _way(tags={"highway": "footway", "footway": "sidewalk"}, tier=1, sidewalk=True)
+    sidewalk = _way(
+        tags={"highway": "footway", "footway": "sidewalk"}, tier=1, sidewalk=True, opened=True
+    )
     assert sidewalk.flags == EDGE_SIDEWALK
     assert sidewalk.level2 == 2
     assert _way().flags & EDGE_SIDEWALK == 0
