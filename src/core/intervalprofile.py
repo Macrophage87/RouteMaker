@@ -105,7 +105,9 @@ def profile(stretch: intervals_near.Stretch) -> dict | None:
         answer = body_of(stretch, trip)
         if answer is not None:
             break
-    _kept[key] = answer
-    while len(_kept) > KEEP:
-        _kept.popitem(last=False)
+    if answer is not None:
+        # A refusal (a router mid-restart, say) is no answer for the process's life.
+        _kept[key] = answer
+        while len(_kept) > KEEP:
+            _kept.popitem(last=False)
     return answer
