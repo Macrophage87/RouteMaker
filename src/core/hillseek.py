@@ -54,15 +54,16 @@ pool (`core.parallel`) to start the caller's asks together.
 
 from __future__ import annotations
 
-import json
 import logging
 import math
+import sys
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from routemaker import climb_categories, climb_exclusions
+from routemaker import climb_categories, climb_exclusions, compact
 from routemaker import profile as profile_rules
+from routemaker.compact import Line, Rows
 from routemaker.describe import point_words
 from routemaker.geo import Point, haversine
 from routemaker.lang import spanish, t
@@ -159,7 +160,7 @@ def _metres(a: Sequence[float], b: Sequence[float]) -> float:
     return haversine(Point(a[0], a[1]), Point(b[0], b[1]))
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Climb:
     """One categorised climb from the file, its line from its foot to its summit."""
 
@@ -168,7 +169,7 @@ class Climb:
     length_m: float
     gain_m: float
     grade_pct: float
-    line: tuple[LonLat, ...]
+    line: Sequence[LonLat]  # a compact.Line, from the file
     unpaved: bool = False
     name: str | None = None
     # What most of it is ridden on ("p" path, "g" gravel, "m" mountain-bike trail, "" road)
@@ -191,12 +192,12 @@ class Climb:
 
 # --- The file ----------------------------------------------------------------------
 
-_cache: dict[str, tuple[tuple[int, int], tuple[Climb, ...] | None]] = {}
+_cache: dict[str, tuple[tuple[int, int], Rows | None]] = {}
 # The paths found missing, so that a host without the file logs it once, not every plan.
 _missing: set[str] = set()
 
 
-def parse(doc: object) -> tuple[Climb, ...] | None:
+def parse(doc: object) -> Rows | None:
     """The climbs of the file's document, or None where it is not the file's shape. An
     entry that is not a categorised climb with a line is left out, and so is one taken
     off by hand for not being a public way open to bikes (`routemaker.climb_exclusions`)."""
@@ -208,17 +209,17 @@ def parse(doc: object) -> tuple[Climb, ...] | None:
     out: list[Climb] = []
     for row in rows:
         try:
-            line = tuple((float(lon), float(lat)) for lon, lat in row["line"])
+            line = Line(row["line"])
             climb = Climb(
                 id=str(row["id"]),
-                category=str(row["c"]),
+                category=sys.intern(str(row["c"])),
                 length_m=float(row["l"]),
                 gain_m=float(row["r"]),
                 grade_pct=float(row["g"]),
                 line=line,
                 unpaved=bool(row.get("u")),
                 name=row.get("n") or None,
-                surface=str(row.get("s") or ""),
+                surface=sys.intern(str(row.get("s") or "")),
                 busy=bool(row.get("b")),
             )
         except (KeyError, TypeError, ValueError):
@@ -227,10 +228,10 @@ def parse(doc: object) -> tuple[Climb, ...] | None:
             continue
         if len(line) >= 2 and climb.category in CATEGORY_RANK and climb.length_m > 0:
             out.append(climb)
-    return tuple(out)
+    return Rows(tuple(out), (c.line.box for c in out), (c.id for c in out))
 
 
-def load(path: Path | str | None = None) -> tuple[Climb, ...] | None:
+def load(path: Path | str | None = None) -> Rows | None:
     """The climbs in the Climbs layer's file, read once and again only when it
     changes; None where there is no file or it cannot be read (the seek then does
     not run)."""
@@ -249,7 +250,7 @@ def load(path: Path | str | None = None) -> tuple[Climb, ...] | None:
     if cached is not None and cached[0] == key:
         return cached[1]
     try:
-        climbs = parse(json.loads(path.read_bytes()))
+        climbs = parse(compact.read_json(path))
     except (OSError, ValueError):
         climbs = None
     if climbs is None:
@@ -328,9 +329,12 @@ def in_corridor(
 ) -> list[Climb]:
     """The climbs a route within `budget_m` could ride, best first (`circuity`: as
     `estimate_m`'s)."""
+    # The straight lines alone fit the budget, so the foot is this near the start and the summit
+    # this near the end.
+    reach = budget_m / circuity
     near = [
         c
-        for c in climbs
+        for c in compact.near(climbs, compact.around(start, reach), compact.around(end, reach))
         if not (avoid_gravel and c.unpaved) and estimate_m(start, end, (c,), circuity) <= budget_m
     ]
     return sorted(near, key=lambda c: preference(c, start, end, circuity))
@@ -552,7 +556,7 @@ def candidates_for_naming(
     reach = route_m + 2 * ON_CLIMB_M
     return [
         c
-        for c in climbs
+        for c in compact.near(climbs, compact.around(start, reach), compact.around(end, reach))
         if _metres(start, c.foot) + _metres(c.foot, c.summit) + _metres(c.summit, end) <= reach
     ]
 
