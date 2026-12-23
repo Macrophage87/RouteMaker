@@ -2,7 +2,7 @@
 
 The owner, 2026-10-31: "make a page that will include a webpage guide to joining the beta. I have a
 google group that they can join, which will then add themselves to it and then download the app."
-Not in the docs menu: it is a page we send testers a link to (Discord, the signup form's reply).
+Not in the docs menu: it is a page we send testers a link to (Discord); it is the beta signup itself.
 """
 
 import re

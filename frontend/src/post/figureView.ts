@@ -3,7 +3,8 @@
  * owner, 2026-12-22: "Can these images be made interactive as well, with the option to keep and see the static
  * image?"). A figure that names one of the post's data files and a view of it gets an Image / Interactive switch: the
  * live view shows by default once it is drawn, and the picture, which is all a reader without script sees, is the
- * Image choice. A tap or click (or Enter on a bar) puts the numbers in the line under the view.
+ * Image choice. A tap or click (or Enter on a bar) puts the numbers in the line under the view; a map's numbers are
+ * also in a folded Numbers list under it, for the keyboard and a screen reader.
  *
  *   areas   GeoJSON polygons colored by a numeric property in bins, on the site's base map (figureMap.ts)
  *   points  GeoJSON points as dots colored the same way, sized by another property
@@ -269,6 +270,24 @@ export function drawBars(doc: Document, host: HTMLElement, rows: readonly BarRow
   if (Resize) new Resize(() => draw()).observe(host);
 }
 
+/** A map's numbers as a folded list, one row an area or dot (the readout a tap shows), for the keyboard and a
+ * screen reader: a tap on the map is all the map itself gives them. */
+function numbersList(doc: Document, data: GeoCollection, view: BinnedView): HTMLElement {
+  const details = doc.createElement("details");
+  details.className = "figure-numbers";
+  const summary = doc.createElement("summary");
+  summary.textContent = "Numbers";
+  const list = doc.createElement("ul");
+  for (const feature of data.features) {
+    if (!feature.geometry) continue;
+    const li = doc.createElement("li");
+    li.textContent = readout(feature.properties, view);
+    list.append(li);
+  }
+  details.append(summary, list);
+  return details;
+}
+
 function legend(doc: Document, items: { color: string; label: string }[]): HTMLElement {
   const list = doc.createElement("ul");
   list.className = "figure-legend";
@@ -350,9 +369,10 @@ export async function enhanceFigure(figure: HTMLElement, options: FigureOptions 
       if (!data || data.features.length === 0) throw new Error("no features");
       const box = doc.createElement("div");
       box.className = "figure-map";
-      box.setAttribute("role", "img");
+      // A group, not an image: it holds the map's own buttons (zoom, credits).
+      box.setAttribute("role", "group");
       box.setAttribute("aria-label", img?.alt ?? "");
-      host.append(box, legend(doc, legendItems(view)), tip);
+      host.append(box, legend(doc, legendItems(view)), tip, numbersList(doc, data, view));
       const draw = await (options.drawMap ?? (() => import("./figureMap.ts").then((m) => m.drawMap)))();
       resize = draw(box, data, view, show).resize;
     } else throw new Error("unknown view");

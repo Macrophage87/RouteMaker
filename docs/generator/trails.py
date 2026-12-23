@@ -600,7 +600,7 @@ designates it for bikes (above).</p>
 <p>Gravel and Mountain Goat also skip a Green trail mapped as closed when wet. "Keep to roads, not
 trails" takes any ride type off trails. The mountain-bike trail layer draws only trails a bike may
 use, and names them along the line from zoom 15. Major trails are named along the line from
-zoom 10, and from zoom 15 every other path too. {next_map("0.46.0", "From the next map update, trail names show in their blaze color, and directions and cue sheets show the blaze beside the name.", "Trail names show in their blaze color, and directions and cue sheets show the blaze beside the name.")} Unnamed blazed ways show as Unnamed Trail, Path or Road.</p>
+zoom 10, and from zoom 15 every other path too. {next_map("0.46.0", "From the next map update, trail names show in their blaze color, directions and cue sheets show the blaze beside the name, and unnamed blazed ways show as Unnamed Trail, Path or Road.", "Trail names show in their blaze color, directions and cue sheets show the blaze beside the name, and unnamed blazed ways show as Unnamed Trail, Path or Road.")}</p>
 
 <h3 id="dirt-default">A dirt trail on other ride types</h3>
 <p>Default and the other ride types that skip dirt trails never plan onto one by themselves. But a stop, via point or end you put on a dirt trail is routed to along it, and along the dirt
@@ -1092,7 +1092,7 @@ the roles above stay the same.</p>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 800 350" role="img" aria-labelledby="fig-weigh-t fig-weigh-d" focusable="false" style="min-width:576px">
 <title id="fig-weigh-t">How Gravel, Mountain Goat and Mountain Bike weigh traffic, hills and surface</title>
-<desc id="fig-weigh-d">Three scales with a dot for each ride type. Traffic slider start, from 0 direct to 100 calmest: Gravel 70, Mountain Goat 40, Mountain Bike 80. Hills slider start, from minus 100 (avoid hills) to plus 100: Gravel 0 (an 8% grade), Mountain Goat 100 (seek climbs), Mountain Bike 50 (a 12% grade). Rough-surface avoidance, from 0 to 1: Gravel 0, Mountain Goat 0.1, Mountain Bike 0.</desc>
+<desc id="fig-weigh-d">Three scales with a dot for each ride type. Traffic slider start, from 0 direct to 100 calmest: Gravel 70, Mountain Goat 40, Mountain Bike 80. Hills slider start, from minus 100 (avoid hills) to plus 100: Gravel 0 (an 8% grade), Mountain Goat 100 (seek climbs), Mountain Bike 50 (about an 11.5% grade). Rough-surface avoidance, from 0 to 1: Gravel 0, Mountain Goat 0.1, Mountain Bike 0.</desc>
 <defs><marker id="ah-weigh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="216" y="95" text-anchor="end">Traffic slider start</text>
 <line class="axis" x1="230" y1="90" x2="760" y2="90"/>
@@ -1149,7 +1149,7 @@ the roles above stay the same.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 504" role="img" aria-labelledby="fig-weigh-n-t fig-weigh-n-d" focusable="false">
 <title id="fig-weigh-n-t">How Gravel, Mountain Goat and Mountain Bike weigh traffic, hills and surface</title>
-<desc id="fig-weigh-n-d">Three scales with a dot for each ride type. Traffic slider start, from 0 direct to 100 calmest: Gravel 70, Mountain Goat 40, Mountain Bike 80. Hills slider start, from minus 100 (avoid hills) to plus 100: Gravel 0 (an 8% grade), Mountain Goat 100 (seek climbs), Mountain Bike 50 (a 12% grade). Rough-surface avoidance, from 0 to 1: Gravel 0, Mountain Goat 0.1, Mountain Bike 0.</desc>
+<desc id="fig-weigh-n-d">Three scales with a dot for each ride type. Traffic slider start, from 0 direct to 100 calmest: Gravel 70, Mountain Goat 40, Mountain Bike 80. Hills slider start, from minus 100 (avoid hills) to plus 100: Gravel 0 (an 8% grade), Mountain Goat 100 (seek climbs), Mountain Bike 50 (about an 11.5% grade). Rough-surface avoidance, from 0 to 1: Gravel 0, Mountain Goat 0.1, Mountain Bike 0.</desc>
 <defs><marker id="ah-weigh-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="10" y="20" text-anchor="start">Traffic slider start</text>
 <line class="axis" x1="22" y1="126" x2="298" y2="126"/>

@@ -83,7 +83,8 @@ test("Plan's route section lists the corridors as radios with their colors; Go d
 });
 
 test("Go's route section takes the one route found", async () => {
-  const go = await section("go", found);
+  // As App passes Go's answer (goAnswer): without the other corridors.
+  const go = await section("go", withoutCorridors(found));
   assert.equal(go.all("radio").length, 0);
   assert.equal(document.querySelectorAll(".candidate-swatch").length, 0);
 });

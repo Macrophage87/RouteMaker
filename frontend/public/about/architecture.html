@@ -503,7 +503,23 @@ wins</a>), writes the levels into the map data with a Lua script that Valhalla's
 builds each router graph.</p>
 <ul>
 <li><strong>When.</strong> Scheduled, it runs each Tuesday at 08:00 UTC (our default). The schedule can be paused
-and the rebuild run by hand instead, for example on a rented cloud machine, with the finished map copied in.</li>
+and the rebuild run by hand instead, for example on a rented cloud machine, with the finished map copied in. While
+RouteMaker is under active development the schedule is paused and the map is rebuilt by hand; the map in service
+was built on December 18, 2026.</li>
+<li><strong>On a rented cloud machine.</strong> The server sends the machine a copy of the map's database (no
+accounts, and no names on the ratings) and its inputs, in parts, each file checked by its SHA-256. If the connection drops or the
+computer sending them restarts, sending again carries on from the last part, and the machine starts only once
+everything has arrived. The machine stops itself when idle: 45 minutes with no job since it started, or 30
+minutes after its job ended (our defaults, unmeasured).</li>
+<li><strong>Setting.</strong> When asked, the rebuild counts the people, homes and jobs near each road (the
+Setting line) from U.S. Census blocks and jobs files, for every area it builds, from its own fresh copy of
+OpenStreetMap. If that fails, the map is built with the setting file already installed.</li>
+<li><strong>Memory.</strong> The rebuild's parallel steps read packed copies of the road data instead of each
+copying it. On test data shaped like the rebuild's, two steps' extra memory fell from about 1.4 to 0.3 GB and from
+2.3 to 0.35 KB a road (not yet measured on a full build); the map made is the same.</li>
+<li><strong>Ratings changed meanwhile.</strong> Before a map built on the rented machine goes live, a fingerprint
+of every approved rating, hashed row by row and then in blocks of 10,000, is compared with the one taken when the
+inputs were sent, so a rating changed at home in between is not lost.</li>
 <li><strong>Checks that stop it.</strong> Before the swap, automatic checks fail the build if a reference busy
 street no longer rates LTS 4, if roads closed to the public (military, secured, works) open, if a rating rule is
 broken, or if the router tiles cannot be read back. Then a report of every rating that changed, totaled by county,
@@ -671,11 +687,15 @@ connection and try again."; 20 s for a Detour, the dock list and search during a
 </table>
 </div>
 <ul>
-<li><strong>Later look.</strong> If the calm search runs out of time or skips a long trip, the route shows at once
-and the search goes on when the planner is free; a calmer route found is offered with one button. On a trip over
-about 19 mi [30 km] it first tries a few calm corridors, such as long trails, and stops while others are planning.
-Plan lists any other corridor that works to choose from. When the planner is busy, a long trip waits behind shorter
-ones.</li>
+<li><strong>Later look.</strong> If the calm search runs out of time or skips a long trip, and on every trip
+over about 19 mi [30 km] in straight lines (not a loop, and not on Fast), the route shows at once and the search goes on when the planner is
+free; a calmer route found is offered with one button. On such a long trip it first tries up to three calm
+corridors, such as long trails, across the trip's middle, and stops while others are planning. Plan lists up to two
+other corridors that work to choose from.</li>
+<li><strong>Long trips wait their turn.</strong> When every planner is busy, a trip over about 19 mi [30 km] is
+told to wait ("Busy; long trips wait their turn.") and the app asks again every 5 seconds, for up to 3 minutes;
+after 90 seconds it is planned however busy the server is (our defaults, unmeasured). A plan in Go and a re-plan
+during a ride never wait. An idle server plans long trips at once.</li>
 <li><strong>What is kept, and where.</strong> A plan's answer is held in memory for 2 minutes (5 for the
 later look when every point is a searched or picked place, not your location or Home), so asking again (Undo, or
 opening it again) is answered at once. Bikeshare, transit, Walk and Run answers are not kept at all. The workers
@@ -1234,7 +1254,7 @@ short rider-facing notes.</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1"><a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/README.md">RouteMaker source code</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/PLAN.md">PLAN.md</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/docs/OPERATIONS.md">docs/OPERATIONS.md</a> (v0.46.1).</li>
+  <li id="ref-1"><a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.0/README.md">RouteMaker source code</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.0/PLAN.md">PLAN.md</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.0/docs/OPERATIONS.md">docs/OPERATIONS.md</a> (v0.47.0).</li>
   <li id="ref-2">Valhalla contributors. <a href="https://github.com/valhalla/valhalla">Valhalla routing engine</a> (3.9.1). MIT. Also: <a href="https://valhalla.github.io/valhalla/">documentation</a>.</li>
   <li id="ref-3">Geofabrik. <a href="https://download.geofabrik.de/">OpenStreetMap extracts</a>. ODbL 1.0. OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. ODbL 1.0.</li>
   <li id="ref-4">OSM Code. <a href="https://osmcode.org/">Osmium tool and PyOsmium</a>. GPL 3; BSD-2-Clause.</li>
@@ -1276,15 +1296,15 @@ short rider-facing notes.</li>
   <li id="ref-40">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
   <li id="ref-41">District Department of Transportation. <a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">Occupancy permits via DDOT TOPS</a>. CC BY 4.0.</li>
   <li id="ref-42">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
-  <li id="ref-43">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.46.1).</li>
-  <li id="ref-44">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.46.1).</li>
-  <li id="ref-45">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/src/core/refine.py">refine.py</a> (v0.46.1).</li>
-  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.46.1/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.46.1).</li>
+  <li id="ref-43">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.47.0).</li>
+  <li id="ref-44">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.47.0).</li>
+  <li id="ref-45">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.0/src/core/refine.py">refine.py</a> (v0.47.0).</li>
+  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.47.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.47.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.46.1. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.47.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

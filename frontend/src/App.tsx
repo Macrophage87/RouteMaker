@@ -52,7 +52,7 @@ import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "
 import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
-import { keepAreas, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
+import { keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
 import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
@@ -310,6 +310,7 @@ import { followLine } from "./lib/gpxMatch.ts";
 import { fetchHazards, type HazardCollection } from "./lib/massHazards.ts";
 import { visibleCentreOffset } from "./lib/visibleCentre.ts";
 import { NARROW, useLongerThan, useMinute, useNarrow, useSettled } from "./app/hooks.ts";
+import { useHere } from "./app/useHere.ts";
 import { leaveNowArriveMs } from "./lib/arrival.ts";
 import { routeLightMarks, sameLightMarks, type LightMark } from "./lib/lightTimes.ts";
 import { fitStart, offersStartTime, startMs } from "./lib/startTime.ts";
@@ -1238,14 +1239,11 @@ export function App() {
   // design (and in this tab's sessionStorage for a sign-in round trip only: lib/signIn.ts). Whether a
   // point came from the location is whether its object is in `fromHere` (linkLocationNote); a drag of
   // such a point adds the moved one too (movedFromHere), so the note stays.
-  const [here, setHere] = useState<Fix | null>(null);
+  // The point alone, rounded to about 1 km, is kept on this device for where the map opens next time (useHere).
+  const [here, setHere] = useHere();
   // For Go's look-up again after a rough fix (goRoughAgain), which reads the fix's accuracy outside a render.
   const hereRef = useRef(here);
   hereRef.current = here;
-  // The map opens near here next time (lib/openingView.ts: to about 1 km, on this device only).
-  useEffect(() => {
-    if (here) writeLastSpot(here.point);
-  }, [here?.point]); // eslint-disable-line react-hooks/exhaustive-deps -- kept when the point moves, not its accuracy
   // Every point that came from a look-up, or a drag of one, for the link note (the start may be an earlier
   // one than `here`). Not capped: a few points of memory, and a cap could drop a start still in the plan.
   const [fromHere, setFromHere] = useState<LonLat[]>([]);
@@ -3051,9 +3049,7 @@ export function App() {
     const bar = document.querySelector(".go-top")?.getBoundingClientRect().bottom ?? 0;
     const panel = panelRef.current?.getBoundingClientRect() ?? null;
     const offset = visibleCentreOffset(map.getContainer().getBoundingClientRect(), bar, panel, window.matchMedia(NARROW).matches);
-    const to = { center: point, zoom: Math.max(map.getZoom(), zoom), offset };
-    if (jump) map.easeTo({ ...to, animate: false });
-    else map.flyTo(to);
+    moveMap(map, { center: point, zoom: Math.max(map.getZoom(), zoom), offset }, jump);
   };
   // A list's Show on map (Find food, Water, Restroom, Metro, Sights, Repair): the place in the part of the map the
   // sheet leaves (it was under a phone's sheet: Stephen 2026-10-29, "you should see a marker for the location"), its

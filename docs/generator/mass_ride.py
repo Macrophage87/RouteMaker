@@ -793,8 +793,8 @@ adds. RouteMaker weighs each of the router's routes this way and keeps
 the one that leaves DC least, then the cheapest; the router's own route stays unless another saves more than 5
 seconds. Busier roads are not held
 against a Mass Ride's choice, as a corked ride is judged by what a road carries.</p>
-<p>The router offers other routes only between two points up to 15.5 mi [25 km] apart, or 31 mi [50 km]
-when the Hills slider seeks climbs. With stops, or on a loop, each leg between two of your points is asked for and chosen
+<p>The router offers other routes only between two points up to 15.5 mi [25 km] apart.
+With stops, or on a loop, each leg between two of your points is asked for and chosen
 this way by itself, and the legs joined. With a via point, or a longer ride or leg, the route is the router's
 own, and the app only reports what the ride size needs and where the route falls short.</p>
 <p>A route that comes back onto a street while its own tail is still there also pays for it: where it rides a

@@ -2904,7 +2904,7 @@ class SteepGradeOut(Schema):
 
 class IceSpotOut(Schema):
     """A stretch where ice forms first, on a route planned for possible ice or snow
-    (`routemaker.ice_spots`): a steep descent (past 5%) or a bridge of 100 ft (30 m) or more, in
+    (`routemaker.ice_spots`): a steep descent (past 5%) or a bridge of 33 ft (10 m) or more, in
     whole metres along the route."""
 
     kind: Literal["descent", "bridge", "report"]

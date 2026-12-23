@@ -230,10 +230,7 @@ SECTIONS: list[tuple[str, str]] = [
             "“Riding with RouteMaker” notification showing. The app never asks for "
             "location all the time."
         )
-        + _p(
-            "Your positions stay on your device. One goes to the server only as part of "
-            "something you use, and the server answers without storing it:"
-        )
+        + _p("Your position goes to the server only for these, and is not stored:")
         + _ul(
             [
                 "planning or re-planning a route from where you are;",
@@ -247,10 +244,8 @@ SECTIONS: list[tuple[str, str]] = [
             ]
         )
         + _p(
-            "A route planned from where you are is kept in the server’s memory for 2 minutes at "
-            "most, so asking again is quick. A route between places you typed or picked, none of "
-            "them your location, may be kept up to 5 minutes while RouteMaker looks for a calmer "
-            "one. Then it is forgotten."
+            "The server keeps a route in memory for 2 minutes (up to 5 while it looks for a "
+            "calmer route between places you typed or picked), then forgets it."
         )
         + _p(
             "A route’s link holds its points, so a route planned from your location carries "
@@ -281,8 +276,6 @@ SECTIONS: list[tuple[str, str]] = [
                 "hour in one spot.",
                 "As leader, your phone also sends your route and the path you have ridden, less "
                 "its first 650 ft (200 m). The server keeps each in memory for 2 minutes.",
-                "Speaking a message or a search uses your browser's or phone's speech "
-                "recognition (Google's or Apple's), not RouteMaker's.",
             ]
         )
         + _details(RIDE_CRYPTO_SUMMARY, RIDE_DETAILS + RIDE_CRYPTO),
@@ -326,8 +319,7 @@ SECTIONS: list[tuple[str, str]] = [
                 "label).",
                 "Favorites: the places you save, Work among them (each one point and its name).",
                 "Your 311 log (below).",
-                "Your survey count: two numbers, the spots you answered and those you answered "
-                "Today. Not which spots: that list stays on your device.",
+                "Your survey count (two numbers). Which spots you answered stays on your device.",
                 "The AI assistant apps you connected, with the routes each one planned that you "
                 "have not saved (drafts), for a week.",
             ]

@@ -1020,6 +1020,15 @@ def test_corridors_are_asked_for_only_in_a_look_at_a_long_trip() -> None:
         assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=True)
 
 
+def test_a_trip_just_at_the_long_span_is_not_asked_through_corridors(monkeypatch) -> None:
+    span = routing.straight_span_m([US, FREDERICK])
+    with routing.following_up(calmer_later.FollowUp(90.0, {}, long=True)):
+        monkeypatch.setattr(refine, "LONG_CALM_SPAN_M", span)
+        assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+        monkeypatch.setattr(refine, "LONG_CALM_SPAN_M", span - 1)
+        assert routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+
+
 def test_a_look_says_busy_once_another_plan_wants_the_router(monkeypatch) -> None:
     look = calmer_later.FollowUp(90.0, {}, long=True)
     # The look's own slot alone, or with route options beside it: not busy.

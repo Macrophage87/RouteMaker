@@ -208,12 +208,12 @@ class TestPage:
         for claim in (
             "The Census Bureau, when an AI assistant app asks who lives along a route: up to 20",
             "Some voices run online",  # rideOutput.ts: the browser's speechSynthesis
-            "may be kept up to 5 minutes",  # calmer_later.KEEP_TYPED_S
-            "2 minutes at most",  # route_cache
+            "up to 5 while it looks for a calmer route",  # calmer_later.KEEP_TYPED_S
+            "in memory for 2 minutes",  # route_cache
             "shown to everyone on the Mass Ride map",  # mass_hazards.approved_layer
             "posts what you type to the project's Discord",  # core.feedback
             "Your survey count",  # models.SurveyTally
-            "that list stays on your device",  # surveySpots.ts SURVEY_DONE_KEY
+            "Which spots you answered stays on your device",  # surveySpots.ts SURVEY_DONE_KEY
             # gpxImport.ts: the file as it came
             "keeps the file as it came, with any times, heart rate or other data in it",
             "in the audit log too",  # account_deletion.CONTRIBUTIONS

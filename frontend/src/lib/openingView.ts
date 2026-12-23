@@ -12,6 +12,31 @@ import { addKeptRings, insideCoverage, type LonLat } from "./geo.ts";
 
 export const AREAS_KEY = "routemaker.mapAreas";
 
+/** Where the map opens with no spot in the link and none kept. */
+export const DC_CENTRE: LonLat = [-77.03, 38.9];
+
+/** Where the map opens: a link's spot (`#at=`), else the rider's last spot, else DC. */
+export function openingCentre(openAt: LonLat | null | undefined, lastSpot: LonLat | null | undefined): LonLat {
+  return openAt ?? lastSpot ?? DC_CENTRE;
+}
+
+interface MapMove {
+  center: LonLat;
+  zoom: number;
+  offset?: [number, number];
+}
+
+/** A move of the map: `jump` is there at once (the first move to the rider: a flight from far away only costs
+ * time), else a flight. */
+export function moveMap(
+  map: { flyTo(to: MapMove): unknown; easeTo(to: MapMove & { animate: boolean }): unknown },
+  to: MapMove,
+  jump: boolean,
+): void {
+  if (jump) map.easeTo({ ...to, animate: false });
+  else map.flyTo(to);
+}
+
 /** The areas kept from the last visit, set as the map's (lib/geo.ts) until the API answers. */
 export function restoreAreas(store: KeyValueStore | null = browserStore()): void {
   try {
