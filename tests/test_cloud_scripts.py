@@ -18,6 +18,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -28,6 +29,7 @@ SEND = REPO / "scripts" / "cloud" / "send-inputs.sh"
 BOX = REPO / "scripts" / "cloud" / "box-rebuild.sh"
 IMPORT = REPO / "scripts" / "cloud" / "import-result.sh"
 BUILD = "20261011T093012Z"
+OLD_MAP = "20261001T093012Z"
 COMMIT = "a" * 40
 VARIANTS = ("standard", "no-trail", "ebike", "weekend", "offroad", "mtb", "paved", "paved-weekend")
 
@@ -176,6 +178,9 @@ case "$2" in
     if [ "$recursive" = 1 ]; then
       [ -d "$src" ] || exit 1
       [ -e "$FAKE_DIR/cp_fails" ] && exit 1
+      # FAKE_DIR/cp_rec_fail_n: the next n folder copies fail (the network drops)
+      n=$(cat "$FAKE_DIR/cp_rec_fail_n" 2>/dev/null || echo 0)
+      if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$FAKE_DIR/cp_rec_fail_n"; exit 1; fi
       mkdir -p "$dst"
       # Like the real one: every file under src, links followed, excludes matched on the
       # path relative to src.
@@ -206,7 +211,8 @@ case "$2" in
 esac
 """
 
-FAKE_DOCKER = r"""#!/usr/bin/env bash
+FAKE_DOCKER = (
+    r"""#!/usr/bin/env bash
 printf 'docker %s\n' "$*" >>"$FAKE_DIR/calls.log"
 [ "$1" = info ] && [ -e "$FAKE_DIR/docker_info_fails" ] && exit 1
 # build_contours.py in GDAL's image (box-extra.sh): it writes contours.pmtiles into the folder
@@ -218,12 +224,15 @@ if [ "$1" = run ]; then
   esac
   exit 0
 fi
+# The rebuild container's restarts and whether it was OOM-killed (FAKE_DIR/inspect).
+if [ "$1" = inspect ]; then cat "$FAKE_DIR/inspect" 2>/dev/null || echo "0 false"; exit 0; fi
 [ "$1" = compose ] || exit 0
 shift
 [ "$1" = --profile ] && shift 2
 root=$(sed -n 's/^DATA_ROOT=//p' .env 2>/dev/null | tail -n1)
 case "$1" in
-  ps) cat "$FAKE_DIR/offroad_running" 2>/dev/null; exit 0 ;;
+  ps) case "$*" in *" rebuild"*) echo rebuild-container ;;
+        *) cat "$FAKE_DIR/offroad_running" 2>/dev/null ;; esac; exit 0 ;;
   run)
     # note_batch run (box-rebuild.sh --notes): records the token and the state it was given,
     # then writes what the real one does into the folder mounted at /notes.
@@ -252,6 +261,13 @@ case "$1" in
       echo '{"requests": {}}' >"$notes/requests/msgbatch_1.json"
       exit 0 ;;
     esac
+    # The timezone database fetched before the fire. FAKE_DIR/timezones_fail: GitHub is down.
+    case "$*" in *"pipeline.tiles fetch-timezones"*)
+      printf '%s\n' "$*" >>"$FAKE_DIR/timezones.log"
+      [ -e "$FAKE_DIR/timezones_fail" ] &&
+        { echo "could not fetch the timezone database; GitHub may be down, try later"; exit 1; }
+      echo "timezone database: ${@: -1}"; exit 0 ;;
+    esac
     # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
     # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails.
     while [ $# -gt 0 ]; do
@@ -275,19 +291,62 @@ case "$1" in
     service=$1; shift
     all="$*"
     case "$all" in
+      # The rebuild's cgroup (FAKE_DIR/memory_events: its oom_kill line).
+      *memory.events*) cat "$FAKE_DIR/memory_events" 2>/dev/null || echo "oom_kill 0" ;;
+      # The pipeline's own pre-flight. FAKE_DIR/no_rebuild_preflight: a build without it;
+      # FAKE_DIR/rebuild_preflight_fails: an input missing.
+      *"rebuild_preflight"*)
+        [ -e "$FAKE_DIR/no_rebuild_preflight" ] && { echo "Unknown command" >&2; exit 1; }
+        printf '%s\n' "$all" >>"$FAKE_DIR/rebuild_preflight.log"
+        case "$all" in *--help*) echo "usage: rebuild_preflight"; exit 0 ;; esac
+        [ -e "$FAKE_DIR/rebuild_preflight_fails" ] &&
+          { echo "Test 2 of 3: reference/volume.json ... FAIL: missing"; exit 1; }
+        echo "Test 1 of 1: inputs ... PASS" ;;
+      *"SELECT attempts FROM procrastinate_jobs"*) cat "$FAKE_DIR/attempts" 2>/dev/null ;;
       # Photon inside its container (import-result.sh's test searches). FAKE_DIR/photon_answer:
       # what /reverse and /api answer instead of a place in the home box.
       *"localhost:2322/status"*) echo '{"status":"Ok"}' ;;
       *"localhost:2322/"*)
         printf '%s\n' "${all#*localhost:2322}" >>"$FAKE_DIR/photon-queries.log"
         cat "$FAKE_DIR/photon_answer" 2>/dev/null || echo $PHOTON_PLACE ;;
+      # The map the run was sent, and its table's schema once the box has swapped (box-report.sh).
+      # FAKE_DIR/old_oid: another schema is in live_old (an earlier try's map).
+      *"'live'::regnamespace::oid"*) echo "16500 OLDMAP" ;;
+      *"to_regnamespace('live_old')::oid"*) cat "$FAKE_DIR/old_oid" 2>/dev/null || echo 16500 ;;
       *"SELECT status FROM procrastinate_jobs"*)
         if [ -s "$FAKE_DIR/job_status" ]; then
           head -n1 "$FAKE_DIR/job_status"
           [ "$(wc -l <"$FAKE_DIR/job_status")" -gt 1 ] && sed -i 1d "$FAKE_DIR/job_status"
         fi ;;
-      *"count(DISTINCT build_id)"*) cat "$FAKE_DIR/builds" 2>/dev/null || echo "1 BUILD" ;;
+      # The build served: home's until a job was fired (its swap names the new one).
+      *"count(DISTINCT build_id)"*)
+        [ -e "$FAKE_DIR/fired.log" ] || { echo "1 20261001T070000Z"; exit 0; }
+        cat "$FAKE_DIR/builds" 2>/dev/null || echo "1 BUILD" ;;
       *"max(build_id)"*) echo BUILD ;;
+      # The change report's facts, its test routes and its page (the real one makes it).
+      # FAKE_DIR/facts_fails, routes_fails: that part fails; routes_hang: it plans one trip and
+      # goes on for a minute; route_status: the status its one trip ends with.
+      *"manage.py change_report"*)
+        [ -e "$FAKE_DIR/facts_fails" ] && { echo "live_old.segment does not exist" >&2; exit 1; }
+        mkdir -p "$root/rebuild/change-report"
+        home=true; case "$all" in *--old-not-home*) home=false ;; esac
+        echo '{"build": "BUILD", "old_build": "OLDMAP", "graphs": {"standard": true},' \
+          '"old_is_home": '"$home}" \
+          >"$root/rebuild/change-report/facts.json" ;;
+      *"cat >/data/rebuild/change-report/old-routes.json"*)
+        mkdir -p "$root/rebuild/change-report"
+        cat >"$root/rebuild/change-report/old-routes.json" ;;
+      *"route_scorecard.py http"*)
+        [ -e "$FAKE_DIR/routes_fails" ] && exit 1
+        mkdir -p "$root/rebuild/change-report"
+        echo '{"rows": {"mall|default|base": {"trip": "mall", "preset": "default",' \
+          '"variant": "base", "status":' "$(cat "$FAKE_DIR/route_status" 2>/dev/null || echo 200)" \
+          ', "miles": 3.0, "minutes": 20.0}}}' >"$root/rebuild/change-report/routes.json"
+        [ ! -e "$FAKE_DIR/routes_hang" ] || sleep 60 ;;
+      *"-m routemaker.change_report"*)
+        [ -e "$FAKE_DIR/page_fails" ] && exit 1
+        # shellcheck disable=SC2086
+        PYTHONPATH="$REPO/src" python3 $(sed "s|/data/|$root/|g" <<<"${all#*python3 }") ;;
       *"to_regnamespace('live') IS NOT NULL"*) echo t ;;
       *"to_regclass('staging.segment')"*) echo t ;;
       *"to_regnamespace('staging') IS NULL"*)
@@ -338,8 +397,12 @@ case "$1" in
         if grep -q '_CENSUS_DIR: /census$' compose.override.yaml 2>/dev/null; then
           census=$(sed -n 's|^ *- "\(.*\):/census:ro"$|\1|p' compose.override.yaml)
           ls "$census" >"$FAKE_DIR/census_seen"
-          [ -e "$FAKE_DIR/census_fails" ] ||
+          if [ -e "$FAKE_DIR/census_fails" ]; then
+            mkdir -p "$root/rebuild/reports"
+            echo "missing tl_2020_24_tabblock20.zip" >"$root/rebuild/reports/census-failed.txt"
+          else
             echo '{"1": [10, 4, 3, 0.8]}' >"$root/rebuild/setting.json"
+          fi
         fi
         echo "queued weekly_rebuild as job 7 on the rebuild queue. The rebuild service runs it." ;;
       *unwedge_job*) echo "requeued" ;;
@@ -349,10 +412,13 @@ case "$1" in
     esac ;;
 esac
 exit 0
-""".replace("BUILD", BUILD).replace(
-    "$PHOTON_PLACE",
-    '\'{"features":[{"geometry":{"coordinates":[-77.03,38.96]},'
-    '"properties":{"name":"Takoma Park"}}]}\'',
+""".replace("BUILD", BUILD)
+    .replace("OLDMAP", OLD_MAP)
+    .replace(
+        "$PHOTON_PLACE",
+        '\'{"features":[{"geometry":{"coordinates":[-77.03,38.96]},'
+        '"properties":{"name":"Takoma Park"}}]}\'',
+    )
 )
 
 FAKE_SUDO = r"""#!/usr/bin/env bash
@@ -406,6 +472,16 @@ esac
 """
 
 
+# The box's disk: `df -B1 --output=size,used,avail`, from FAKE_DIR/df ("size used avail" in
+# bytes) when a test sets it, else a 145 GiB volume with 40 GiB used.
+FAKE_DF = r"""#!/usr/bin/env bash
+echo "1B-blocks Used Avail"
+cat "$FAKE_DIR/df" 2>/dev/null || echo "155692564480 42949672960 112742891520"
+"""
+
+GIB = 1024**3
+
+
 @pytest.fixture
 def fake(tmp_path):
     bin_dir = tmp_path / "bin"
@@ -416,6 +492,7 @@ def fake(tmp_path):
         ("sudo", FAKE_SUDO),
         ("git", FAKE_GIT),
         ("crontab", FAKE_CRONTAB),
+        ("df", FAKE_DF),
     ):
         path = bin_dir / name
         path.write_text(body)
@@ -448,8 +525,13 @@ def fake(tmp_path):
         "CLOUD_FIRE_PROBE_WAIT_S": "0",
         "CLOUD_LAUNCH_MARKER": str(state / "launch-marker"),
         "CLOUD_SEND_BACKOFF_S": "0",
+        "CLOUD_DF": str(bin_dir / "df"),
+        "CLOUD_RETRY_S": "0",
+        # an r7i.2xlarge's 64 GiB (a test may give another)
+        "CLOUD_MEMINFO": str(state / "meminfo"),
         "AWS_DEFAULT_REGION": "us-west-2",
     }
+    (state / "meminfo").write_text(f"MemTotal:       {64 * 1024 * 1024} kB\n")
 
     class Fake:
         root = tmp_path
@@ -647,7 +729,8 @@ def test_send_numbers_its_checks_asks_for_sudo_first_and_ends_passed(fake, home)
 
 
 # --- 2026-12-22: a send that carries on after a drop or a PC restart -------------------
-# The tars here are about 10 KB, so 4 KB parts make each a multipart upload of 3 parts.
+# The tars here are about 10 KB, so 4 KB parts make each a multipart upload of 3 parts (this fake
+# takes parts under S3's 5 MiB minimum; CLOUD_TEST_SMALL_PARTS lets send-inputs.sh send them).
 
 
 def send_in_parts(fake, home, **env: str):
@@ -655,8 +738,20 @@ def send_in_parts(fake, home, **env: str):
     return fake.run(
         SEND, "--live-dir", str(live), fake.url,
         CLOUD_SHIP_DATA=str(fake.root / "bin" / "ship-db"), CLOUD_SEND_PART_BYTES="4096",
-        CLOUD_SEND_TRIES="2", **env,
+        CLOUD_TEST_SMALL_PARTS="1", CLOUD_SEND_TRIES="2", **env,
     )  # fmt: skip
+
+
+def test_parts_under_s3s_minimum_are_refused_before_anything_is_sent(fake, home) -> None:
+    live, _ = home
+    done = fake.run(
+        SEND, "--live-dir", str(live), fake.url,
+        CLOUD_SHIP_DATA=str(fake.root / "bin" / "ship-db"), CLOUD_SEND_PART_BYTES="4096",
+    )  # fmt: skip
+
+    assert done.returncode == 2
+    assert "CLOUD_SEND_PART_BYTES must be 5 MiB (5242880) or more" in done.stderr
+    assert not fake.in_bucket("in").exists(), "nothing sent"
 
 
 def parts_sent(fake) -> list[str]:
@@ -1132,7 +1227,8 @@ def test_the_box_runs_restore_rebuild_export_upload_and_powers_off(fake, home) -
     ), "the box gets its own secrets"
     assert "WEEKLY_REBUILD_PAUSED=1" in env and f"DATA_ROOT={data}" in env
     override = (fake.root / "box" / "build" / "compose.override.yaml").read_text()
-    assert "memory: 26G" in override
+    assert "memory: 36G" in override
+    assert 'REBUILD_MAX_ATTEMPTS: "2"' in override, "two attempts of the job at most"
 
 
 def _box_settings(fake, home, mem_kib: int, cpus: int, *extra: str, **more: str):
@@ -1185,8 +1281,8 @@ def test_postgis_on_the_box_is_sized_from_its_memory_and_keeps_the_logging_setti
 ) -> None:
     import yaml
 
-    # A box of exactly 64 GiB with the 26G rebuild cap: 64 - 26 - 2 = 36 GiB for PostGIS (a
-    # real r7i.2xlarge reports a little less, so about 35 GiB).
+    # A box of exactly 64 GiB with the 36G rebuild cap: 64 - 36 - 2 = 26 GiB for PostGIS (a
+    # real r7i.2xlarge reports a little less, so about 25 GiB).
     override, _ = _box_settings(fake, home, 64 * 1024 * 1024, 8)
     postgis = override["services"]["postgis"]
     base = yaml.safe_load((REPO / "compose.yaml").read_text())["services"]["postgis"]
@@ -1197,16 +1293,16 @@ def test_postgis_on_the_box_is_sized_from_its_memory_and_keeps_the_logging_setti
     flags = _pg_flags(override)
     assert flags == {
         **_pg_flags({"services": {"postgis": base}}),
-        "shared_buffers": "8192MB",
-        "maintenance_work_mem": "2048MB",
+        "shared_buffers": "6656MB",
+        "maintenance_work_mem": "1664MB",
         "max_parallel_maintenance_workers": "4",
         "synchronous_commit": "off",
         "max_wal_size": "8GB",
         "checkpoint_timeout": "30min",
     }
     assert "fsync" not in flags and "work_mem" not in flags, "nothing that risks the data or a plan"
-    assert postgis["deploy"]["resources"]["limits"] == {"memory": "36864M", "cpus": "8"}
-    assert override["services"]["rebuild"]["deploy"]["resources"]["limits"]["memory"] == "26G"
+    assert postgis["deploy"]["resources"]["limits"] == {"memory": "26624M", "cpus": "8"}
+    assert override["services"]["rebuild"]["deploy"]["resources"]["limits"]["memory"] == "36G"
     assert "-j 4 /cloud-in/db/routemaker.dump" in fake.calls(), "a job per vCPU, at most 4"
     assert "cat > /tmp/cloud.dump" not in fake.calls(), "no second copy of the dump"
     run_in = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "in"
@@ -1259,12 +1355,27 @@ def test_a_one_day_deadline_leaves_the_launchers_power_off(fake, home) -> None:
     assert "shutdown -P" not in fake.calls()
 
 
-def test_on_a_small_box_postgis_keeps_its_own_cap_and_settings_fit_it(fake, home) -> None:
-    # 32 GB (m7i.2xlarge): nothing left beside the 26G cap, so PostGIS keeps compose's 4G.
-    override, _ = _box_settings(fake, home, 32 * 1000 * 1000, 2)
+def test_a_memory_cap_that_leaves_postgis_no_room_is_refused_before_anything(fake, home) -> None:
+    # 32 GB (m7i.2xlarge): the 36G default does not fit beside PostGIS's 4G and the system's 2G;
+    # the box used to start the rebuild over-committed and fail hours later.
+    assert send(fake, home).returncode == 0
+    (fake.dir / "meminfo").write_text(f"MemTotal:       {32 * 1000 * 1000} kB\n")
+    (fake.dir / "calls.log").unlink()
+
+    done, _ = box(fake)
+
+    assert done.returncode == 2
+    assert "Test 7 of 9: the rebuild's memory cap (36G) leaves PostGIS its 4G" in done.stderr
+    assert "--rebuild-memory" in done.stderr and "31250 MiB" in done.stderr
+    assert "--recursive" not in fake.calls() and "compose" not in fake.calls(), "nothing done"
+
+
+def test_on_a_small_box_postgis_settings_fit_what_the_cap_leaves(fake, home) -> None:
+    # 32 GB with a 24G cap: 31250 - 24576 - 2048 = 4626 MiB for PostGIS.
+    override, _ = _box_settings(fake, home, 32 * 1000 * 1000, 2, "--rebuild-memory", "24G")
     flags = _pg_flags(override)
-    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "4096M"
-    assert flags["shared_buffers"] == "1024MB" and flags["maintenance_work_mem"] == "256MB"
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "4626M"
+    assert flags["shared_buffers"] == "1156MB" and flags["maintenance_work_mem"] == "289MB"
     assert flags["max_parallel_maintenance_workers"] == "1"
     assert "-j 2 /cloud-in/db/routemaker.dump" in fake.calls(), "a job per vCPU"
 
@@ -1527,7 +1638,7 @@ def test_the_reboot_line_itself_runs_under_sh_and_carries_the_run_on(fake, home)
     assert "run_rebuild_now" not in fake.calls()
     assert boot_lines(fake) == []
     # carried on: the disk check was made when the inputs were fetched, and says so
-    assert "Test 1 of 1: room on the box's disk for this run" in log
+    assert "Test 5 of 9: room on the box's disk for this run" in log
     assert "... SKIPPED (its inputs were fetched before; carrying the run on)" in log
 
 
@@ -1749,7 +1860,7 @@ def test_an_older_finished_runs_bulk_goes_before_the_build_and_its_dump_after(fa
     assert not any((old_box / part).exists() for part in ("out", "beta", "extras"))
     assert (old_s3 / "db.tar").exists(), "the dumps wait for a finished run"
     out = done.stdout
-    assert out.index("deleting an older finished run's files") < out.index("firing the rebuild")
+    assert out.index("deleting an earlier run's files on the box") < out.index("fetching")
 
 
 def test_the_restore_clears_earlier_runs_graphs_but_a_refire_keeps_this_runs(fake, home) -> None:
@@ -1818,9 +1929,11 @@ def test_a_newer_runs_dump_and_a_waiting_runs_inputs_are_never_pruned(fake, home
     assert "keeping run cloud-20261002's dump: that run has no uploaded result" in done.stdout
 
 
-def test_an_older_failed_run_keeps_its_inputs_for_a_refire(fake, home) -> None:
+def test_an_older_failed_run_keeps_its_dump_and_fetches_its_tars_again(fake, home) -> None:
     """A failed run is built again with --refire from the same inputs: only a run whose result
-    was uploaded loses them."""
+    was uploaded loses its dump. Its other inputs' tars on the box are a copy of S3's (and this
+    run's restore replaces what they built), so they go before this run fetches (2026-12-22:
+    room); it fetches them again if it is carried on."""
     transfer = fake.bucket / "bucket" / "rebuild-checkpoints" / "transfer"
     s3_in = transfer / "cloud-20261002" / "in"
     s3_in.mkdir(parents=True)
@@ -1835,6 +1948,7 @@ def test_an_older_failed_run_keeps_its_inputs_for_a_refire(fake, home) -> None:
         (old_box / "in" / name).write_text("x")
     (old_box / "in" / "MANIFEST.txt").write_text("read_at=20261002T070000Z\n")
     (old_box / "state" / "failed.done").write_text("x\n")
+    (old_box / "state" / "fetch.done").write_text("x\n")
     assert send(fake, home).returncode == 0
     (fake.dir / "job_status").write_text("succeeded\n")
     built_tiles(fake.root / "box" / "data")
@@ -1843,11 +1957,105 @@ def test_an_older_failed_run_keeps_its_inputs_for_a_refire(fake, home) -> None:
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert (s3_in / "db.tar").exists()
-    assert sorted(p.name for p in (old_box / "in").iterdir()) == [
-        "MANIFEST.txt",
-        "db.tar",
-        "reference.tar",
-    ]
+    assert sorted(p.name for p in (old_box / "in").iterdir()) == ["MANIFEST.txt", "db.tar"]
+    assert not (old_box / "state" / "fetch.done").exists(), "carried on, it fetches them again"
+    assert done.stdout.index(f"{old_box}/in/reference.tar") < done.stdout.index("fetching")
+
+
+def built_not_uploaded(fake, *steps: str) -> Path:
+    """An earlier run on the box whose build finished and whose result is not in S3."""
+    old_box = fake.root / "home" / "cloud-runs" / "cloud-20261002"
+    for folder in ("in", "state", "out"):
+        (old_box / folder).mkdir(parents=True)
+    for name in ("in/db.tar", "in/reference.tar", "out/tiles-standard.tar"):
+        (old_box / name).write_text("x")
+    (old_box / "in" / "MANIFEST.txt").write_text("read_at=20261002T070000Z\n")
+    for name in steps:
+        (old_box / "state" / f"{name}.done").write_text("x\n")
+    return old_box
+
+
+@pytest.mark.parametrize("steps", [("fetch", "wait"), ("fetch", "wait", "export")])
+@pytest.mark.parametrize("args", [(), ("--preflight-only",)])
+def test_a_new_run_stops_while_another_is_built_but_not_uploaded(fake, home, steps, args) -> None:
+    """Its result is only on this box, and a new run's restore would replace its database."""
+    old_box = built_not_uploaded(fake, *steps)
+    assert send(fake, home).returncode == 0
+    (fake.dir / "calls.log").unlink()
+
+    done, _ = box(fake, *args)
+
+    assert done.returncode != 0
+    assert "Test 4 of 9: the box's database is free for this run ... FAIL" in done.stderr
+    assert re.search(r"box-rebuild\.sh s3://\S+/cloud-20261002\. To give it up", done.stderr)
+    for name in ("in/reference.tar", "out/tiles-standard.tar", "state/fetch.done"):
+        assert (old_box / name).exists(), name
+    calls = fake.calls()
+    assert "--recursive" not in calls and "pg_restore" not in calls, "nothing fetched or restored"
+
+
+@pytest.mark.parametrize(
+    "way", ["uploaded", "map uploaded, not the beta", "in S3", "deleted", "lost"]
+)
+def test_a_new_run_goes_ahead_with_no_other_build_to_save(fake, home, way) -> None:
+    steps = ("fetch", "wait") if way == "lost" else ("fetch", "wait", "export")
+    old_box = built_not_uploaded(fake, *steps)
+    assert send(fake, home).returncode == 0
+    if way == "uploaded":
+        (old_box / "state" / "upload.done").write_text("x\n")
+    elif way == "map uploaded, not the beta":
+        (old_box / "state" / "map-sent.done").write_text("x\n")
+    elif way == "in S3":
+        sent = fake.in_bucket("in").parent.parent / "cloud-20261002" / "out"
+        sent.mkdir(parents=True)
+        (sent / "SHA256SUMS").write_text("x\n")
+    elif way == "lost":
+        # A later run's restore already replaced its database, and it was never exported.
+        (old_box.parent / ".box-rebuild.db").write_text("cloud-20261003\n")
+    else:
+        shutil.rmtree(old_box)
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_run_that_has_restored_carries_on_beside_an_unsaved_build(fake, home) -> None:
+    """The database is this run's already: stopping would strand it and save nothing."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+    built_tiles(fake.root / "box" / "data")
+    first, _ = box(fake, "--no-stop")
+    assert first.returncode != 0
+    old_box = built_not_uploaded(fake, "fetch", "wait", "export")
+    (fake.dir / "job_status").write_text("succeeded\n")
+
+    done, _ = box(fake, "--refire")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    for name in ("in/reference.tar", "out/tiles-standard.tar", "state/fetch.done"):
+        assert (old_box / name).exists(), name
+
+
+def test_a_refire_stops_once_a_later_run_replaced_its_database(fake, home) -> None:
+    """2026-12-23 review: run A fails, B restores and builds; A's --refire skips its restore, so
+    it would build over B's only copy."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+    built_tiles(fake.root / "box" / "data")
+    assert box(fake, "--no-stop")[0].returncode != 0
+    owner = fake.root / "home" / "cloud-runs" / ".box-rebuild.db"
+    assert owner.read_text() == "cloud-20261011\n"
+    owner.write_text("cloud-20261012\n")
+    (fake.dir / "calls.log").unlink()
+
+    done, _ = box(fake, "--refire")
+
+    assert done.returncode != 0
+    assert "run cloud-20261012 has replaced this run's database" in done.stderr
+    assert "run_rebuild_now" not in fake.calls(), "nothing fired"
 
 
 def test_a_box_short_of_disk_refuses_before_fetching(fake, home) -> None:
@@ -1857,9 +2065,9 @@ def test_a_box_short_of_disk_refuses_before_fetching(fake, home) -> None:
     done, _ = box(fake, CLOUD_FREE_FACTOR="999999999999")
 
     assert done.returncode == 2
-    assert "Test 1 of 1: room on the box's disk for this run" in done.stderr
+    assert "Test 5 of 9: room on the box's disk for this run" in done.stderr
     assert "... FAIL" in done.stderr and "du -sh" in done.stderr
-    assert "s3 cp" not in fake.calls(), "nothing fetched"
+    assert "--recursive" not in fake.calls(), "nothing fetched"
 
 
 def test_a_box_run_ends_passed_with_its_log(fake, home) -> None:
@@ -1870,10 +2078,467 @@ def test_a_box_run_ends_passed_with_its_log(fake, home) -> None:
     done, _ = box(fake)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "Test 1 of 1: room on the box's disk for this run" in done.stdout
+    for n, test in enumerate(
+        (
+            "no other box-rebuild.sh is running on this box",
+            "the run's inputs in the bucket are whole, and the same as the box's copy",
+            "MANIFEST.txt's commit is the one this run started with",
+            "the box's database is free for this run",
+            "room on the box's disk for this run",
+            "the rebuild's disk gate will pass",
+            "the rebuild's memory cap (36G) leaves PostGIS its 4G and the system 2G",
+            "the timezone database is fetched (pipeline.tiles fetch-timezones)",
+            "the pipeline's own checks of this run's inputs (manage.py rebuild_preflight)",
+        ),
+        start=1,
+    ):
+        assert re.search(rf"Test {n} of 9: {re.escape(test)}.* \.\.\. PASS", done.stdout), test
+    out = done.stdout
+    assert out.index("Test 7 of 9") < out.index("fetching") < out.index("Test 8 of 9")
+    assert out.index("building the api") < out.index("Test 8 of 9"), "timezones after the images"
+    assert out.index("Test 9 of 9") < out.index("as job 7"), "the pipeline's checks before the fire"
     log = fake.root / "home" / "cloud-rebuild.log"
     assert f"box-rebuild: PASSED. Log: {log}" in done.stdout
     assert "sudo poweroff" in fake.calls()
+
+
+def test_the_timezone_database_is_fetched_before_the_fire(fake, home) -> None:
+    """Where run.py's tile build reads it (tiles.cached_timezone_db: /data/rebuild/cache)."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "timezones_fail").touch()
+
+    done, _ = box(fake)
+
+    assert done.returncode == 2
+    assert "Test 8 of 9: the timezone database is fetched" in done.stderr
+    assert "... FAIL" in done.stderr and "GitHub may be down" in done.stderr
+    assert "run_rebuild_now --fresh" not in fake.calls(), "nothing fired"
+    reason = (fake.in_bucket("failed") / "REASON.txt").read_text()
+    assert "GitHub may be down" in reason
+
+    (fake.dir / "timezones_fail").unlink()
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    done, _ = box(fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    fetched = (fake.dir / "timezones.log").read_text().split()
+    assert fetched[-1] == "/data/rebuild/cache/tz_world.sqlite"
+    assert "run --rm --no-deps -T rebuild" in fake.calls()
+
+
+def test_prune_early_records_the_served_sets_size_for_the_gate(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    tiles = fake.root / "box" / "data" / "tiles"
+    for variant in VARIANTS:
+        (tiles / variant / "20261001T070000Z").mkdir(parents=True)
+        (tiles / variant / "20261001T070000Z" / "tiles.tar").write_bytes(b"x" * 1000)
+        (tiles / variant / "current").symlink_to("20261001T070000Z")
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (tiles / "deleted-set-bytes").read_text().strip() == str(1000 * len(VARIANTS))
+    assert not (tiles / "standard" / "20261001T070000Z").exists(), "the old graphs went"
+
+
+def swap_journal(fake, state: str, job: int) -> None:
+    """What pipeline.promotion leaves beside the graphs."""
+    path = fake.root / "box" / "data" / "tiles" / "swap-journal.json"
+    path.write_text(json.dumps({"state": state, "job_id": job, "build_id": BUILD}))
+
+
+def test_a_job_that_failed_after_its_swap_still_exports_the_build(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("doing\nfailed\n")
+    built_tiles(fake.root / "box" / "data")
+    swap_journal(fake, "swapped", 7)
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"WARNING: rebuild job 7 failed after its swap; build {BUILD} is whole" in done.stdout
+    assert (fake.in_bucket("out") / "SHA256SUMS").exists()
+    assert not fake.in_bucket("failed").exists()
+    manifest = (fake.in_bucket("out") / "MANIFEST.txt").read_text()
+    assert "job_status=failed-after-swap\n" in manifest
+    assert "job_reason=" in manifest
+
+
+@pytest.mark.parametrize(("state", "job"), [("swapping", 7), ("swapped", 6)])
+def test_a_swap_still_open_or_another_jobs_is_not_exported(fake, home, state, job) -> None:
+    """A swap that neither finished nor undid itself, and an earlier job's after a refire."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+    built_tiles(fake.root / "box" / "data")
+    swap_journal(fake, state, job)
+
+    done, _ = box(fake)
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "failed after its swap" not in done.stdout
+    assert not fake.in_bucket("out").exists()
+
+
+def test_a_refired_job_that_failed_before_its_swap_is_not_taken_for_the_earlier_build(
+    fake, home
+) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+    built_tiles(fake.root / "box" / "data")
+    first, _ = box(fake)
+    assert first.returncode == 1
+    swap_journal(fake, "swapped", 6)  # an earlier job's
+
+    done, _ = box(fake, "--refire")
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "failed after its swap" not in done.stdout
+    assert not fake.in_bucket("out").exists()
+
+
+def test_a_failed_job_without_its_swap_ends_the_run(fake, home) -> None:
+    (fake.dir / "job_status").write_text("failed\n")
+
+    done, reason = _failed_fast(fake, home)
+
+    assert "ended failed" in reason
+    assert not fake.in_bucket("out").exists()
+
+
+def test_an_export_without_room_stops_before_the_tars(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    # A build far larger than any test disk (sparse: it takes no room).
+    free = shutil.disk_usage(fake.root).free // GIB
+    _sparse(fake.root / "box" / "built-tiles" / "standard" / BUILD / "big", free + 10)
+
+    done, _ = box(fake)
+
+    assert done.returncode == 2
+    assert "the export needs" in done.stderr and "Grow the volume" in done.stderr
+    reason = (fake.in_bucket("failed") / "REASON.txt").read_text()
+    assert reason.startswith("step=export\n"), reason
+    assert not list((fake.root / "home" / "cloud-runs" / "cloud-20261011" / "out").glob("*.tar"))
+
+
+# --- the box's pre-flight, and failing fast -------------------------------------------------
+
+
+def _sparse(path: Path, gib: int) -> None:
+    """A file `du -b` counts as GIB GiB that takes no room on the test's disk."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as f:
+        f.truncate(gib * GIB)
+
+
+def _older_finished_run(fake, gib: int) -> Path:
+    """An older run whose result is uploaded, with GIB GiB of result still on the box."""
+    transfer = fake.bucket / "bucket" / "rebuild-checkpoints" / "transfer" / "cloud-20261001"
+    (transfer / "in").mkdir(parents=True)
+    (transfer / "in" / "MANIFEST.txt").write_text("read_at=20261001T070000Z\n")
+    (transfer / "out").mkdir()
+    (transfer / "out" / "SHA256SUMS").write_text("x\n")
+    old = fake.root / "home" / "cloud-runs" / "cloud-20261001"
+    (old / "in").mkdir(parents=True)
+    (old / "in" / "MANIFEST.txt").write_text("read_at=20261001T070000Z\n")
+    _sparse(old / "out" / "tiles-standard.tar", gib)
+    return old
+
+
+def test_preflight_only_makes_every_check_and_changes_nothing(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    old = _older_finished_run(fake, 1)
+    graphs = fake.root / "box" / "data" / "tiles" / "standard" / "20261001T070000Z"
+    graphs.mkdir(parents=True)
+    (fake.dir / "calls.log").unlink()
+    before = sorted(p.relative_to(fake.root) for p in fake.root.rglob("*"))
+
+    done, _ = box(fake, "--preflight-only")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    assert [line.split(":")[0] for line in lines[:-1]] == [f"Test {n} of 9" for n in range(1, 10)]
+    assert all(line.endswith(("PASS", ")")) for line in lines[:-1]), lines
+    assert "Test 8 of 9: the timezone database" in lines[7] and "SKIPPED" in lines[7]
+    assert "Test 9 of 9: the pipeline's own checks" in lines[8] and "SKIPPED" in lines[8]
+    assert lines[-1] == "BOX PREFLIGHT: ALL 9 PASSED"
+    after = sorted(p.relative_to(fake.root) for p in fake.root.rglob("*"))
+    changed = set(after) ^ set(before)
+    assert changed <= {Path("fake/calls.log")}, changed
+    assert not (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state").exists()
+    assert (old / "out" / "tiles-standard.tar").exists() and graphs.exists()
+    assert "crontab" not in fake.calls() and "shutdown" not in fake.calls()
+    assert not (fake.dir / "crontab").exists()
+
+
+def test_the_room_counts_what_prune_early_frees_and_the_gate_is_the_pipelines(fake, home) -> None:
+    """2026-12-22: the rebuild's own gate refused 12 minutes in (96% > 80%). The box's pre-flight
+    works it out with pipeline.tiles first, with the disk as prune-early leaves it."""
+    assert send(fake, home).returncode == 0
+    # 145 GiB, 125 used: (125 + 3 new image layers + the 20 GiB floor) / 145 = 102%.
+    (fake.dir / "df").write_text(f"{145 * GIB} {125 * GIB} {20 * GIB}\n")
+
+    refused, _ = box(fake, "--preflight-only")
+
+    assert refused.returncode == 2
+    assert "Test 6 of 9: the rebuild's disk gate will pass" in refused.stderr
+    assert "... FAIL" in refused.stderr and "over the 80% gate" in refused.stderr
+    assert "BOX PREFLIGHT: FAILED" in refused.stderr
+    assert "PASSED" not in refused.stdout
+
+    # An older finished run's 40 GiB result on the box: prune-early frees it first, 75% then.
+    old = _older_finished_run(fake, 40)
+    done, _ = box(fake, "--preflight-only")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "BOX PREFLIGHT: ALL 9 PASSED" in done.stdout
+    assert (old / "out").exists(), "the pre-flight deletes nothing"
+
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    run, _ = box(fake)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert not (old / "out").exists()
+    assert run.stdout.index(f"{old}/out") < run.stdout.index("fetching")
+
+
+def test_the_gate_check_is_made_by_the_pipelines_own_function() -> None:
+    script = BOX.read_text()
+    assert "tiles_py gate --total" in script and "import ESTIMATED_BYTES" in script
+    assert "check_disk_gate" not in script, "the pure function, on the numbers the box works out"
+
+
+def test_preflight_refuses_a_manifest_of_another_commit_than_the_run_started_with(
+    fake, home
+) -> None:
+    """A run whose inputs were sent again at another commit (2026-12-22: the box would build
+    v0.46.0's box-rebuild.sh) is refused in minute one, not carried on."""
+    assert send(fake, home).returncode == 0
+    state = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state"
+    state.mkdir(parents=True)
+    (state / "commit").write_text("b" * 40 + "\n")
+
+    done, _ = box(fake, "--preflight-only")
+
+    assert done.returncode == 2
+    assert "Test 3 of 9: MANIFEST.txt's commit is the one this run started with ... FAIL" in (
+        done.stderr
+    )
+    assert f"started at commit {'b' * 40}" in done.stderr and "new run name" in done.stderr
+
+
+def test_preflight_refuses_while_another_runs_copy_holds_the_box(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    runs = fake.root / "home" / "cloud-runs"
+    lock = runs / ".box-rebuild.lock"
+    lock.touch()
+    holder = subprocess.Popen(["flock", str(lock), "sleep", "30"])
+    try:
+        for _ in range(50):
+            if subprocess.run(["flock", "-n", str(lock), "true"]).returncode:
+                break
+            time.sleep(0.1)
+        (runs / ".box-rebuild.run").write_text("s3://bucket/rebuild-checkpoints/transfer/other\n")
+        other, _ = box(fake, "--preflight-only")
+        (runs / ".box-rebuild.run").write_text(fake.url + "\n")
+        same, _ = box(fake, "--preflight-only")
+    finally:
+        holder.kill()
+        holder.wait()
+
+    assert other.returncode == 2
+    assert "Test 1 of 9: no other box-rebuild.sh is running on this box ... FAIL" in other.stderr
+    assert same.returncode == 0, same.stdout + same.stderr
+    assert "SKIPPED (this run is being carried on by the copy already running)" in same.stdout
+
+
+def test_preflight_refuses_a_census_run_whose_files_cannot_be_reached(
+    fake, home, extras_env
+) -> None:
+    (fake.dir / "curl_down").touch()
+    assert send(fake, home).returncode == 0
+
+    done, _ = box(fake, "--census", "--preflight-only", **extras_env)
+
+    assert done.returncode == 2
+    assert "Test 9 of 11: the Census files can be fetched (--census) ... FAIL" in done.stderr
+    assert "without --census" in done.stderr
+    assert "--max-time 30" in fake.calls(), "a census.gov that hangs is not waited on"
+
+
+def test_a_failing_pipeline_preflight_fires_nothing_and_says_why(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "rebuild_preflight_fails").touch()
+
+    done, _ = box(fake)
+
+    assert done.returncode == 2
+    assert "Test 9 of 9: the pipeline's own checks" in done.stderr and "... FAIL" in done.stderr
+    assert "reference/volume.json" in done.stderr
+    assert "run_rebuild_now --fresh" not in fake.calls(), "nothing fired"
+    assert "poweroff" not in fake.calls(), "before the fire the box stays up"
+    reason = (fake.in_bucket("failed") / "REASON.txt").read_text()
+    assert "step=fire\n" in reason and "rebuild_preflight failed" in reason
+
+
+def test_a_build_without_the_pipeline_preflight_fires_as_before(fake, home) -> None:
+    (fake.dir / "no_rebuild_preflight").touch()
+    done, _ = box_run(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Test 9 of 9: the pipeline's own checks" in done.stdout
+    assert "SKIPPED (this build has no rebuild_preflight)" in done.stdout
+
+
+def _failed_fast(fake, home, **env: str):
+    assert send(fake, home).returncode == 0
+    built_tiles(fake.root / "box" / "data")
+    done, _ = box(fake, CLOUD_DEADLINE_S="600", **env)
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "sudo poweroff" in fake.calls()
+    reason = (fake.in_bucket("failed") / "REASON.txt").read_text()
+    assert reason.startswith("step=wait\n"), reason
+    assert list(fake.in_bucket("failed").glob("rebuild-*.log.gz")), "the log goes with it"
+    return done, reason
+
+
+def test_an_out_of_memory_kill_ends_the_run_at_the_next_poll(fake, home) -> None:
+    (fake.dir / "job_status").write_text("doing\n" * 100)
+    # the rebuild's cgroup: none at the start of the wait, one at the next poll
+    (fake.dir / "memory_events").write_text("oom_kill 0\n")
+    calls = fake.dir / "calls.log"
+    trigger = fake.root / "bin" / "oom-later"
+    trigger.write_text(
+        f"#!/bin/sh\ngrep -q 'SELECT status FROM procrastinate_jobs' {calls} 2>/dev/null &&"
+        f" echo 'oom_kill 1' >{fake.dir / 'memory_events'}\nexit 0\n"
+    )
+    trigger.chmod(0o755)
+    real_docker = fake.env["CLOUD_DOCKER"]
+    docker = fake.root / "bin" / "docker-oom"
+    docker.write_text(f'#!/bin/sh\n{trigger}\nexec {real_docker} "$@"\n')
+    docker.chmod(0o755)
+
+    done, reason = _failed_fast(fake, home, CLOUD_DOCKER=str(docker))
+
+    assert "ran out of memory" in done.stdout and "giving up" not in done.stdout
+    assert "--rebuild-memory" in reason and "--refire" in reason
+
+
+def test_a_restarted_rebuild_container_ends_the_run(fake, home) -> None:
+    (fake.dir / "job_status").write_text("doing\n" * 100)
+    (fake.dir / "inspect").write_text("0 false\n")
+    calls = fake.dir / "calls.log"
+    docker = fake.root / "bin" / "docker-restart"
+    docker.write_text(
+        f"#!/bin/sh\ngrep -q 'SELECT status FROM procrastinate_jobs' {calls} 2>/dev/null &&"
+        f" echo '1 true' >{fake.dir / 'inspect'}\nexec {fake.env['CLOUD_DOCKER']} \"$@\"\n"
+    )
+    docker.chmod(0o755)
+
+    done, reason = _failed_fast(fake, home, CLOUD_DOCKER=str(docker))
+
+    assert "OOM-killed" in reason and "--rebuild-memory" in reason
+
+
+def test_a_job_whose_retries_are_spent_ends_the_run(fake, home) -> None:
+    # a build older than REBUILD_MAX_ATTEMPTS keeps retrying; the box stops at two attempts
+    (fake.dir / "job_status").write_text("doing\ntodo\n" + "todo\n" * 50)
+    (fake.dir / "attempts").write_text("2\n")
+
+    done, reason = _failed_fast(fake, home)
+
+    assert "failed 2 times" in reason
+
+
+def test_a_worker_lost_twice_ends_the_run(fake, home) -> None:
+    (fake.dir / "job_status").write_text("doing\n" * 100)
+
+    done, reason = _failed_fast(fake, home, CLOUD_UNWEDGE_S="0")
+
+    assert fake.calls().count("unwedge_job 7") == 2
+    assert "lost its worker a second time" in reason
+
+
+def test_the_box_keeps_a_one_line_report_of_its_step_in_the_bucket(fake, home) -> None:
+    done, _ = box_run(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    status = (fake.in_bucket("") / "status.txt").read_text()
+    assert re.fullmatch(r"\S+ run=cloud-20261011 step=finished disk=\d+%\n", status), status
+    sent = (fake.dir / "s3-order.log").read_text()
+    # one at each of preflight, fetch, restore, fire, wait, export and upload
+    assert sent.count("cloud-20261011/status.txt") >= 7, sent
+    assert not (fake.in_bucket("failed") / "REASON.txt").exists()
+
+
+def test_a_dropped_fetch_and_upload_are_tried_again(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    (fake.dir / "cp_rec_fail_n").write_text("1")  # the fetch's first try
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "that failed (try 1 of 3)" in done.stdout
+    assert (fake.in_bucket("out") / "SHA256SUMS").exists()
+
+
+def test_an_upload_that_fails_keeps_the_build_and_never_says_refire(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    # the build is exported; then the network drops for the three tries of the upload
+    real_docker = fake.env["CLOUD_DOCKER"]
+    docker = fake.root / "bin" / "docker-drop"
+    docker.write_text(
+        f'#!/bin/sh\ncase "$*" in *pg_dump*) echo 3 >{fake.dir / "cp_rec_fail_n"} ;; esac\n'
+        f'exec {real_docker} "$@"\n'
+    )
+    docker.chmod(0o755)
+
+    done, _ = box(fake, CLOUD_DOCKER=str(docker))
+
+    assert done.returncode == 2
+    assert "could not upload the build" in done.stderr
+    assert "sudo poweroff" in fake.calls()
+    reason = (fake.in_bucket("failed") / "REASON.txt").read_text()
+    assert "step=upload\n" in reason and "kept on the box" in reason and "never --refire" in reason
+    assert boot_lines(fake), "starting the box carries the upload on by itself"
+    state = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state"
+    assert (state / "export.done").exists() and not (state / "upload.done").exists()
+
+    (fake.dir / "powered_off").unlink()  # the box started again
+    again, _ = box(fake)
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "run_rebuild_now" not in again.stdout and (fake.in_bucket("out") / "SHA256SUMS").exists()
+
+
+def test_a_failure_before_the_fire_sends_its_reason(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    done, _ = box(fake, CLOUD_FREE_FACTOR="999999999999")
+    assert done.returncode == 2
+    reason = (fake.in_bucket("failed") / "REASON.txt").read_text()
+    assert reason.startswith("step=preflight\nreason=the box has ")
+
+
+def test_a_build_clone_another_run_moved_is_checked_out_again(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("failed\n")
+    assert box(fake, "--no-stop")[0].returncode == 1
+    (fake.dir / "head").write_text("c" * 40 + "\n")  # another run's checkout since
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    (fake.dir / "calls.log").unlink()
+
+    done, _ = box(fake, "--refire")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "checking it out again" in done.stdout
+    calls = fake.calls()
+    assert f"checkout --quiet --detach {COMMIT}" in calls and "compose build api rebuild" in calls
 
 
 def test_a_second_copy_on_the_box_refuses_while_the_first_runs(fake, home) -> None:
@@ -2081,6 +2746,23 @@ def test_the_import_installs_restores_and_dry_runs_without_swapping(fake, result
     # Run as root on the owner's checkout, git refuses it as "dubious ownership" without this.
     assert f"git -c safe.directory={result[0]} -C {result[0]} rev-parse HEAD" in calls
     assert "import-result: installed." in done.stdout, "launch.sh reads this line"
+
+
+def test_the_import_says_when_the_job_failed_after_its_swap(fake, result) -> None:
+    out = fake.in_bucket("out")
+    with (out / "MANIFEST.txt").open("a") as f:
+        f.write("job_status=failed-after-swap\njob_reason=RebuildAbandoned: the drift report\n")
+    subprocess.run(
+        "sha256sum -- MANIFEST.txt staging.dump tiles-*.tar > SHA256SUMS",
+        shell=True,
+        cwd=out,
+        check=True,
+    )
+
+    done = importing(fake, result)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: build" in done.stdout and "the drift report" in done.stdout
 
 
 def _box_notes(fake) -> Path:
@@ -2428,6 +3110,7 @@ def test_the_import_refuses_a_stage_inside_the_checkout(fake, result) -> None:
         BOX,
         IMPORT,
         REPO / "scripts" / "cloud" / "box-extra.sh",
+        REPO / "scripts" / "cloud" / "box-report.sh",
         REPO / "scripts" / "cloud" / "box-anthropic-token.sh",
         REPO / "scripts" / "cloud" / "box-idle-stop.sh",
     ],
@@ -2886,11 +3569,11 @@ def test_on_the_beta_the_swap_holds_the_deploy_lock_against_the_router_timer(fak
     assert subprocess.run(["flock", "-n", str(lock), "true"]).returncode == 0
 
 
-@pytest.mark.parametrize(("available_mib", "started"), [(11000, True), (6000, False)])
+@pytest.mark.parametrize(("available_mib", "started"), [(11100, True), (6000, False)])
 def test_on_the_beta_the_swap_starts_road_bikes_routers_only_with_room(
     fake, beta, available_mib, started
 ) -> None:
-    # The agent's gate (RM_CD_PAVED_MIN_MIB, 10748 MiB of available memory plus what the
+    # The agent's gate (RM_CD_PAVED_MIN_MIB, 11004 MiB of available memory plus what the
     # project's containers hold): the beta has a thin margin and no swap.
     for variant in ("paved", "paved-weekend"):
         (beta.data / "tiles" / variant / BUILD).mkdir(parents=True, exist_ok=True)
@@ -2909,7 +3592,7 @@ def test_on_the_beta_the_swap_starts_road_bikes_routers_only_with_room(
         assert start in calls, calls
     else:
         assert "--force-recreate valhalla-paved" not in calls, calls
-        assert "valhalla-paved-weekend left stopped: 6000 MiB of the 10748" in done.stdout
+        assert "valhalla-paved-weekend left stopped: 6000 MiB of the 11004" in done.stdout
     assert "beta-compose exec -T api ./manage.py sync_upstreams" in calls
 
 
@@ -3448,7 +4131,7 @@ def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_re
     ], "only the changed files, with the report and the census"
     assert (
         "extras=noteless-ratings.jsonl.gz noteless-ratings-summary.json unshown-notes.jsonl.gz "
-        "after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+        "change-report.html after-build.tar\n" in (out / "MANIFEST.txt").read_text()
     )
     assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
     assert "after-build.tar" in (out / "SHA256SUMS").read_text()
@@ -3538,7 +4221,8 @@ def test_only_elevation_tiles_the_inputs_lack_are_sent_home(fake, home) -> None:
     assert tar_names(out / "elevation-new.tar") == ["elevation/N38/N38W077.hgt"]
     assert (
         "extras=elevation-new.tar noteless-ratings.jsonl.gz noteless-ratings-summary.json "
-        "unshown-notes.jsonl.gz after-build.tar\n" in (out / "MANIFEST.txt").read_text()
+        "unshown-notes.jsonl.gz change-report.html after-build.tar\n"
+        in (out / "MANIFEST.txt").read_text()
     )
     assert "elevation-new.tar" in (out / "SHA256SUMS").read_text()
 
@@ -3659,6 +4343,8 @@ PHOTON_IMAGE = re.search(
 
 FAKE_CURL = r"""#!/usr/bin/env bash
 printf 'curl %s\n' "$*" >>"$FAKE_DIR/calls.log"
+# FAKE_DIR/curl_down: nothing answers (census.gov down).
+[ -e "$FAKE_DIR/curl_down" ] && exit 7
 while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
 echo "downloaded" >"$out"
 """
@@ -3701,7 +4387,7 @@ def test_the_extras_are_off_by_default(fake, home) -> None:
     done, _ = box_run(fake, home)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "Test 1 of 1:" in done.stdout and "Test 2" not in done.stdout
+    assert "Test 9 of 9: the pipeline's own checks" in done.stdout and "Test 10" not in done.stdout
     assert not (fake.root / "home" / "cloud-runs" / "cloud-20261011" / "extras").exists()
     calls = fake.calls()
     assert "build_contours.py" not in calls and "curl" not in calls, "nothing downloaded"
@@ -3715,10 +4401,10 @@ def test_contours_and_photon_are_built_beside_the_rebuild_and_come_home_checksum
     done, _ = box_run(fake, home, "--contours", "--photon", **extras_env)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "Test 2 of 3: room for the topo lines (--contours), about 16 GB more ... PASS" in (
+    assert "Test 6 of 11: room for the topo lines (--contours), about 16 GB more ... PASS" in (
         done.stdout
     )
-    assert "Test 3 of 3: room for the place search index (--photon)" in done.stdout
+    assert "Test 7 of 11: room for the place search index (--photon)" in done.stdout
     calls = fake.calls()
     # Started after the images, beside the rebuild; the export after both.
     assert calls.index("compose build api rebuild") < calls.index("build_contours.py")
@@ -3729,6 +4415,7 @@ def test_contours_and_photon_are_built_beside_the_rebuild_and_come_home_checksum
     assert "--memory 2g" in contours and f"{work}/extras/contours/work:/work" in contours
     assert "basemap" not in contours, "never the served basemap"
     assert "photon-dump-usa-1.0-latest.jsonl.zst.md5" in calls
+    assert "--speed-time 120" in calls, "a stalled download gives up and resumes"
     assert "areas=dc-baltimore" in calls, "the run's coverage areas"
 
     out = fake.in_bucket("out")
@@ -3748,11 +4435,11 @@ def test_contours_and_photon_are_built_beside_the_rebuild_and_come_home_checksum
 
 
 def test_with_the_extras_on_postgis_gives_up_their_caps(fake, home, extras_env) -> None:
-    # 64 GiB less the 26G rebuild, 2 GiB for the system, 2 GB contours and 3 GB Photon.
+    # 64 GiB less the 36G rebuild, 2 GiB for the system, 2 GB contours and 3 GB Photon.
     override, _ = _box_settings(
         fake, home, 64 * 1024 * 1024, 8, "--contours", "--photon", **extras_env
     )
-    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "31744M"
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "21504M"
 
 
 def test_a_failed_extra_is_a_warning_and_the_map_still_comes_home(fake, home, extras_env) -> None:
@@ -3773,28 +4460,24 @@ def test_a_failed_extra_is_a_warning_and_the_map_still_comes_home(fake, home, ex
 
 
 def test_a_short_disk_skips_the_extras_and_still_builds(fake, home, extras_env) -> None:
-    small = fake.root / "small-disk"
-    small.mkdir()
-    (small / "df").write_text(f"#!/bin/sh\necho Avail\necho {5 * 1024**3}\n")
-    (small / "df").chmod(0o755)
+    (fake.dir / "df").write_text(f"{1000 * GIB} {100 * GIB} {5 * GIB}\n")
 
     done, _ = box_run(
         fake,
         home,
         "--contours",
         "--photon",
-        PATH=f"{small}:{os.environ['PATH']}",
         CLOUD_MEMINFO=str(_meminfo(fake, 64 * 1024 * 1024)),
         **extras_env,
     )
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "Test 1 of 3: room on the box's disk for this run" in done.stdout
+    assert "Test 5 of 11: room on the box's disk for this run" in done.stdout
     assert re.search(
-        r"Test 2 of 3: room for the topo lines .* SKIPPED \(WARNING: 5 GB free", done.stdout
+        r"Test 6 of 11: room for the topo lines .* SKIPPED \(WARNING: 5 GB free", done.stdout
     )
     assert re.search(
-        r"Test 3 of 3: room for the place search .* 25 GB more ... SKIPPED \(WARNING", done.stdout
+        r"Test 7 of 11: room for the place search .* 25 GB more ... SKIPPED \(WARNING", done.stdout
     )
     calls = fake.calls()
     assert "build_contours.py" not in calls and "curl" not in calls
@@ -3802,7 +4485,7 @@ def test_a_short_disk_skips_the_extras_and_still_builds(fake, home, extras_env) 
     import yaml
 
     override = yaml.safe_load((fake.root / "box" / "build" / "compose.override.yaml").read_text())
-    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "36864M"
+    assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "26624M"
 
 
 # --- the Census setting file (--census) ----------------------------------------------------
@@ -3833,9 +4516,11 @@ def test_census_fetches_every_states_files_for_the_rebuild_to_count_its_own_road
     done, data = census_run(fake, home, extras_env)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "Test 2 of 2: room for the Census setting file (--census), about 3 GB more ... PASS" in (
-        done.stdout
+    assert (
+        "Test 6 of 11: room for the Census setting file (--census), about 3 GB more ... PASS"
+        in done.stdout
     )
+    assert "Test 9 of 11: the Census files can be fetched (--census) ... PASS" in done.stdout
     calls = fake.calls()
     # Each state of the run's areas (dc-baltimore: DC, MD, VA, WV), blocks and jobs.
     for name in CENSUS_FILES:
@@ -3846,7 +4531,7 @@ def test_census_fetches_every_states_files_for_the_rebuild_to_count_its_own_road
     kept = fake.root / "home" / "cloud-runs" / ".census"
     override = yaml.safe_load((fake.root / "box" / "build" / "compose.override.yaml").read_text())
     rebuild = override["services"]["rebuild"]
-    assert rebuild["environment"] == {"REBUILD_CENSUS_DIR": "/census"}
+    assert rebuild["environment"] == {"REBUILD_MAX_ATTEMPTS": "2", "REBUILD_CENSUS_DIR": "/census"}
     assert rebuild["volumes"] == [f"{kept}:/census:ro"], "read-only"
     assert sorted((fake.dir / "census_seen").read_text().split()) == sorted(
         [*CENSUS_FILES, "SHA256SUMS"]
@@ -3855,6 +4540,8 @@ def test_census_fetches_every_states_files_for_the_rebuild_to_count_its_own_road
     # The rebuild's own file goes home.
     out = fake.in_bucket("out")
     assert (out / "setting.json").read_text() == '{"1": [10, 4, 3, 0.8]}\n'
+    checks = (fake.dir / "rebuild_preflight.log").read_text().splitlines()
+    assert checks[-1].endswith("rebuild_preflight"), "the Census files checked before the fire"
     assert re.search(r"^extras=.*setting\.json", (out / "MANIFEST.txt").read_text(), re.M)
     assert " setting.json\n" in (out / "SHA256SUMS").read_text()
     # The downloads are kept with their checksums, for the next run.
@@ -3946,6 +4633,9 @@ def test_a_rebuild_that_made_no_setting_file_is_a_warning_and_the_map_is_built(
     assert done.returncode == 0, done.stdout + done.stderr
     assert "WARNING: no setting.json from this run: the rebuild wrote no" in done.stdout
     assert "census setting' lines say why" in done.stdout
+    assert "FAIL: no Census setting file from this run (--census): missing tl_2020_24" in (
+        done.stdout
+    ), "pipeline.census_setting's reason, as a FAIL line at the end"
     assert "run_rebuild_now --fresh" in fake.calls()
     out = fake.in_bucket("out")
     assert not (out / "setting.json").exists()
@@ -3958,8 +4648,13 @@ def test_a_census_download_that_fails_is_a_warning_and_the_map_is_built(
     done, _ = census_run(fake, home, {**extras_env, "CLOUD_CURL": "false"})
 
     assert done.returncode == 0, done.stdout + done.stderr
+    assert "Test 9 of 11: the Census files can be fetched (--census) ... SKIPPED (WARNING" in (
+        done.stdout
+    ), "the owner's choice: the map is built without it"
     assert "WARNING: no setting.json from this run: could not download" in done.stdout
     assert "run_rebuild_now --fresh" in fake.calls()
+    checks = (fake.dir / "rebuild_preflight.log").read_text().splitlines()
+    assert checks[-1].endswith("rebuild_preflight --no-census"), "no files to check, no FAIL"
 
 
 def _census_cache(fake) -> Path:
@@ -3974,7 +4669,9 @@ def test_census_keeps_its_downloads_in_the_bucket_checksums_last(fake, home, ext
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=cache).returncode == 0
     assert sorted(p.name for p in cache.iterdir()) == sorted([*CENSUS_FILES, "SHA256SUMS"])
     order = [
-        line for line in (fake.dir / "s3-order.log").read_text().splitlines() if "cache/" in line
+        line
+        for line in (fake.dir / "s3-order.log").read_text().splitlines()
+        if "cache/census/" in line
     ]
     assert order[-1].endswith("cache/census/SHA256SUMS"), order
     assert "8 file(s) kept in s3://bucket/rebuild-checkpoints/cache/census" in done.stdout
@@ -4047,7 +4744,7 @@ def test_census_is_off_by_default(fake, home, extras_env) -> None:
     assert "install_reference_data.py" not in fake.calls() and "curl" not in fake.calls()
     assert not (fake.in_bucket("out") / "setting.json").exists()
     override = yaml.safe_load((fake.root / "box" / "build" / "compose.override.yaml").read_text())
-    assert "environment" not in override["services"]["rebuild"]
+    assert override["services"]["rebuild"]["environment"] == {"REBUILD_MAX_ATTEMPTS": "2"}
     assert "volumes" not in override["services"]["rebuild"]
 
 
@@ -4962,3 +5659,312 @@ def test_idle_stop_installs_a_timer_that_survives_a_reboot(idle) -> None:
     )
     calls = (idle.dir / "calls.log").read_text()
     assert "systemctl enable --now routemaker-idle-stop.timer" in calls
+
+
+# --- the change report ---------------------------------------------------------------
+
+
+def report_run(fake, home) -> Path:
+    """A sent run ready to build; the run's folder on the box."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    return fake.root / "home" / "cloud-runs" / "cloud-20261011"
+
+
+ROUTES_CACHE = "bucket/rebuild-checkpoints/cache/test-routes"
+
+
+def test_the_box_makes_the_change_report_and_lists_it_with_its_checksum(fake, home) -> None:
+    report_run(fake, home)
+    kept = fake.bucket / ROUTES_CACHE / f"{OLD_MAP}.json"
+    kept.parent.mkdir(parents=True)
+    row = {"trip": "mall", "preset": "default", "variant": "base", "status": 200}
+    kept.write_text(json.dumps({"rows": {"mall|default|base": {**row, "miles": 2, "minutes": 15}}}))
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    out = fake.in_bucket("out")
+    page = (out / "change-report.html").read_text()
+    assert "Union Station to Constitution Gardens, 18th St NW" in page
+    assert "5 min slower" in page, "the old map's kept routes are beside the new"
+    assert "earlier try" not in page
+    assert " change-report.html\n" in (out / "SHA256SUMS").read_text()
+    assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
+    extras = re.search(r"^extras=(.*)$", (out / "MANIFEST.txt").read_text(), re.M).group(1)
+    assert "change-report.html" in extras.split()
+    assert (fake.bucket / ROUTES_CACHE / f"{BUILD}.json").exists(), "kept for the next build"
+
+    calls = fake.calls()
+    rename = calls.index("ALTER SCHEMA live RENAME TO staging")
+    routers = "valhalla-standard valhalla-paved valhalla-offroad api"
+    assert calls.index(f"compose up -d --no-deps {routers}") < rename
+    assert calls.index(f"compose rm -sf {routers}") < rename, "gone before the table is renamed"
+    # Neither the page nor the calls that made it name the bucket or the site.
+    assert "bucket" not in page and "example.org" not in page and "http://" not in page
+
+
+def test_the_change_report_says_when_the_old_side_is_an_earlier_try(fake, home) -> None:
+    report_run(fake, home)
+    (fake.dir / "old_oid").write_text("17000\n")
+    done, _ = box(fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "earlier try" in (fake.in_bucket("out") / "change-report.html").read_text()
+
+
+def test_without_a_finished_comparison_there_is_still_a_page(fake, home) -> None:
+    report_run(fake, home)
+    (fake.dir / "facts_fails").touch()
+    done, _ = box(fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the maps were not compared" in done.stdout
+    page = (fake.in_bucket("out") / "change-report.html").read_text()
+    assert "Not fully checked" in page and "Nothing abnormal" not in page
+    assert "The two maps were not compared." in page
+    assert "Union Station to Constitution Gardens" in page, "the test routes are there"
+
+
+def test_test_routes_not_all_reached_are_not_kept_for_the_next_build(fake, home) -> None:
+    report_run(fake, home)
+    (fake.dir / "route_status").write_text("503\n")
+    fuller = fake.bucket / ROUTES_CACHE / f"{BUILD}.json"
+    fuller.parent.mkdir(parents=True)
+    fuller.write_text("an earlier, fuller run")
+    done, _ = box(fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (fake.in_bucket("out") / "change-report.html").exists()
+    assert fuller.read_text() == "an earlier, fuller run"
+
+
+def test_a_change_report_that_fails_is_a_warning(fake, home) -> None:
+    report_run(fake, home)
+    (fake.dir / "page_fails").touch()
+    done, _ = box(fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no change report from this run" in done.stdout
+    out = fake.in_bucket("out")
+    assert (out / "SHA256SUMS").exists() and not (out / "change-report.html").exists()
+    assert "change-report" not in (out / "MANIFEST.txt").read_text()
+    assert "compose rm -sf valhalla-standard" in fake.calls()
+
+
+def test_a_change_report_script_that_cannot_run_is_a_warning(fake, home) -> None:
+    report_run(fake, home)
+    done, _ = box(fake, CLOUD_BOX_REPORT="/nonexistent")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no change report from this run" in done.stdout
+
+
+def test_a_change_report_without_its_test_routes_is_still_made(fake, home) -> None:
+    report_run(fake, home)
+    (fake.dir / "routes_fails").touch()
+    done, _ = box(fake)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "None were planned" in (fake.in_bucket("out") / "change-report.html").read_text()
+
+
+def report_stub(fake, body: str) -> str:
+    """A box-report.sh of the test's own: its DIR is $3, and --clean is only recorded."""
+    path = fake.root / "stub-report.sh"
+    path.write_text(
+        '#!/usr/bin/env bash\n[ "$1" = --clean ] && { echo "report clean" >>"$FAKE_DIR/calls.log"; '
+        f"exit 0; }}\n{body}\n"
+    )
+    return str(path)
+
+
+def test_as_shipped_the_export_waits_for_the_report_and_no_longer(fake, home) -> None:
+    report_run(fake, home)
+    stub = report_stub(fake, 'sleep 8; echo late >"$3/change-report.html"')
+    began = time.monotonic()
+    done, _ = box(fake, CLOUD_BOX_REPORT=stub)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "waiting for the change report, 1800 s at most" in done.stdout
+    assert (fake.in_bucket("out") / "change-report.html").read_text() == "late\n"
+    assert time.monotonic() - began < 50
+
+
+def test_a_report_that_will_not_stop_is_killed_whole_and_cleared_after(fake, home) -> None:
+    report_run(fake, home)
+    stub = report_stub(
+        fake,
+        "trap '' TERM\nset -m\nsleep 300 & echo $! >\"$FAKE_DIR/child\"\n"
+        'echo half >"$3/change-report.html"\nwhile :; do sleep 1; done',
+    )
+    done, _ = box(fake, CLOUD_BOX_REPORT=stub, CLOUD_REPORT_WAIT_S="1", CLOUD_REPORT_GRACE_S="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert gone(int((fake.dir / "child").read_text())), "its child in another process group too"
+    calls = fake.calls()
+    assert calls.index("report clean") < calls.index("ALTER SCHEMA live RENAME TO staging")
+    assert (fake.in_bucket("out") / "change-report.html").read_text() == "half\n"
+
+
+@pytest.mark.parametrize("same_build", [True, False])
+def test_a_rerun_leaves_the_lock_of_a_report_still_running(fake, home, same_build) -> None:
+    """The same build's report is kept and waited for; another build's is stopped first."""
+    run = report_run(fake, home)
+    folder = run / "report"
+    folder.mkdir(parents=True)
+    lock = folder / ".lock"
+    made_for = BUILD if same_build else OLD_MAP
+    earlier = subprocess.Popen(
+        [
+            "bash",
+            "-c",
+            f'exec 8>>"$1/.lock"; flock 8; echo "$$ {made_for}" >"$1/.lock"; '
+            'for i in $(seq 100); do sleep 0.1; done 8>&-; echo earlier >"$1/change-report.html"',
+            "earlier",
+            str(folder),
+        ],
+        start_new_session=True,
+    )
+    # Collected as it ends, as init does for one whose parent is gone.
+    threading.Thread(target=earlier.wait, daemon=True).start()
+    try:
+        until = time.monotonic() + 10
+        while not (lock.exists() and lock.read_text()) and time.monotonic() < until:
+            time.sleep(0.05)
+        inode = lock.stat().st_ino
+        done, _ = box(fake)
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert lock.stat().st_ino == inode, "the lock file is the one that was held"
+        page = (fake.in_bucket("out") / "change-report.html").read_text()
+        assert (page == "earlier\n") is same_build
+        assert ("manage.py change_report" in fake.calls()) is not same_build
+        assert earlier.wait(timeout=10) == (0 if same_build else -signal.SIGTERM)
+    finally:
+        if earlier.poll() is None:
+            os.killpg(earlier.pid, signal.SIGKILL)
+            earlier.wait()
+
+
+def gone(pid: int) -> bool:
+    """Whether a process has ended (a zombie nobody has collected yet counts)."""
+    until = time.monotonic() + 5
+    while time.monotonic() < until:
+        try:
+            if Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z":
+                return True
+        except FileNotFoundError:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+# A rebuild container for box-report.sh alone. As with the real one, a command run by `exec` is
+# not docker's child: killing the client leaves it running.
+CONTAINER_DOCKER = r"""#!/usr/bin/env bash
+shift
+case "$1" in
+  up) touch "$FAKE_DIR/routers"; echo up >>"$FAKE_DIR/calls.log" ;;
+  rm) rm -f "$FAKE_DIR/routers"; echo rm >>"$FAKE_DIR/calls.log" ;;
+  exec)
+    shift
+    while :; do case "$1" in -T) shift ;; -e) export "$2"; shift 2 ;; *) break ;; esac; done
+    shift
+    cd "$FAKE_DIR/app"
+    PATH="$FAKE_DIR/app:$PATH" setsid "${@//\/data\//$FAKE_DIR/data/}" <&0 & wait $! ;;
+esac
+"""
+# In place of its programs: the comparison and the test routes note their pid and go on for
+# five minutes; the real page.
+CONTAINER_PYTHON = r"""#!/usr/bin/env bash
+case "$*" in
+  *route_scorecard.py*) echo $$ >"$FAKE_DIR/routes.at"; exec sleep 300 ;;
+  *routemaker.change_report*) PYTHONPATH="$REPO/src" exec "$REAL_PYTHON" "$@" ;;
+esac
+"""
+CONTAINER_MANAGE = r"""#!/usr/bin/env bash
+echo $$ >"$FAKE_DIR/facts.at"; exec sleep 300
+"""
+
+
+@pytest.mark.parametrize("killed", [False, True])
+def test_stopping_the_report_stops_what_it_started_in_the_container(fake, killed) -> None:
+    """On a TERM by itself; after a KILL, by --clean."""
+    app = fake.dir / "app"
+    (fake.dir / "data" / "rebuild").mkdir(parents=True)
+    app.mkdir()
+    docker = fake.root / "container-docker"
+    for path, body in (
+        (docker, CONTAINER_DOCKER),
+        (app / "python3", CONTAINER_PYTHON),
+        (app / "manage.py", CONTAINER_MANAGE),
+    ):
+        path.write_text(body)
+        path.chmod(0o755)
+    script = str(REPO / "scripts" / "cloud" / "box-report.sh")
+    folder = fake.root / "report"
+    env = {**fake.env, "CLOUD_DOCKER": str(docker), "REAL_PYTHON": sys.executable}
+    report = subprocess.Popen(
+        ["bash", script, str(fake.root), str(fake.dir / "data"), str(folder), "s3://bucket/kept"]
+        + [BUILD, OLD_MAP, "1"],
+        env=env,
+        start_new_session=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    marks = [fake.dir / "facts.at", fake.dir / "routes.at"]
+    inside: list[int] = []
+    try:
+        until = time.monotonic() + 20
+        while not all(m.exists() and m.read_text() for m in marks) and time.monotonic() < until:
+            time.sleep(0.05)
+        inside = [int(m.read_text()) for m in marks]
+        assert (fake.dir / "routers").exists()
+        if killed:
+            subprocess.run(["pkill", "-KILL", "-s", str(report.pid)], check=True)
+            report.wait(timeout=10)
+            clean = subprocess.run(["bash", script, "--clean", str(fake.root)], env=env, timeout=40)
+            assert clean.returncode == 0
+        else:
+            report.terminate()
+            report.wait(timeout=40)
+            page = (folder / "change-report.html").read_text()
+            assert "Not fully checked" in page and "The two maps were not compared." in page
+        assert all(gone(pid) for pid in inside)
+        assert not (fake.dir / "routers").exists()
+        assert not (fake.bucket / "bucket" / "kept" / f"{BUILD}.json").exists()
+    finally:
+        for pid in (report.pid, *inside):
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        report.wait()
+
+
+def test_past_the_wait_the_page_is_made_from_the_routes_planned(fake, home) -> None:
+    """The routes would go on for a minute."""
+    report_run(fake, home)
+    (fake.dir / "routes_hang").touch()
+    began = time.monotonic()
+    done, _ = box(fake, CLOUD_REPORT_WAIT_S="3")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert time.monotonic() - began < 30
+    page = (fake.in_bucket("out") / "change-report.html").read_text()
+    assert "Union Station to Constitution Gardens" in page
+    assert (
+        "out of time"
+        in (fake.root / "home/cloud-runs/cloud-20261011/report/report.log").read_text()
+    )
+
+
+def test_a_resumed_run_keeps_a_finished_change_report(fake, home) -> None:
+    run = report_run(fake, home)
+    (fake.dir / "staging_absent").write_text("f\n")  # the export stops after the report
+    done, _ = box(fake)
+    assert done.returncode != 0
+    assert (run / "state" / "report.done").exists()
+    made = (run / "report" / "change-report.html").read_text()
+    asked = fake.calls().count("manage.py change_report")
+    assert asked == 1
+    (fake.dir / "staging_absent").unlink()
+    (fake.dir / "powered_off").unlink(missing_ok=True)
+
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert fake.calls().count("manage.py change_report") == asked, "not made again"
+    assert (fake.in_bucket("out") / "change-report.html").read_text() == made

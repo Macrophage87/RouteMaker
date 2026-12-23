@@ -52,8 +52,8 @@ export const SKIP_WAITING = "SKIP_WAITING";
  * (about 555 KB compressed; lib/food.ts), which most rides never open, and the Climbs layer's file
  * (about 400 KB compressed; lib/climbs.ts), loaded only when the layer, off by default, is turned on, and the
  * federal land (about 87 KB compressed; lib/federalLand.ts), which only Mass Ride uses (review fe-perf-6), and the closed
- * sites (3.8 MB, about 0.8 MB compressed; lib/restrictedSites.ts), which the map fetches once it has loaded, so the sites
- * are shaded a moment after the first paint and not downloaded with the install. Fetched the first time the
+ * sites (3.8 MB, about 0.8 MB compressed; lib/restrictedSites.ts), which the map fetches unread once it has loaded, so it
+ * is kept for a ride without signal, and reads when first zoomed in near them. Fetched the first time the
  * page asks, kept then in the build's cache (so a search works offline after one use), and carried
  * into the next build's cache at its install while the file is unchanged.
  */

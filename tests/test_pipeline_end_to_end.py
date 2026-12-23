@@ -3606,6 +3606,7 @@ def test_the_rebuild_counts_its_own_roads_setting_from_the_census_files(
     assert 200 not in counted, "the trail has no Setting line"
     written = json.loads((root / "work" / "setting.json").read_text())
     assert written == {str(k): v for k, v in counted.items()}, "for the box to send home"
+    assert not (root / "work" / "reports" / "census-failed.txt").exists()
     roads = len(counted)
     assert f"dc-baltimore: {roads} of {roads} roads counted, 1 with people, homes or jobs" in (
         caplog.text
@@ -3624,6 +3625,26 @@ def test_a_census_folder_missing_a_state_is_a_warning_and_the_installed_file_is_
     assert context.reference.setting_by_way == {100: [1, 1, 1, 0.5]}
     assert "tl_2020_54_tabblock20.zip, wv_wac_S000_JT00_2023.csv.gz missing" in caplog.text
     assert not (root / "work" / "setting.json").exists(), "last run's file never goes home"
+    # --census asked for the counts: the build went on, and says so for the box's FAIL line.
+    failed = (root / "work" / "reports" / "census-failed.txt").read_text()
+    assert failed.startswith("census setting not made: tl_2020_54_tabblock20.zip")
+
+
+def test_a_census_count_that_raises_is_written_down_for_the_box(
+    workspace, states, monkeypatch
+) -> None:
+    from pipeline import census_setting
+
+    def broken(*args, **kwargs):
+        raise ValueError("a zip with two .dbf files")
+
+    monkeypatch.setattr(census_setting, "make", broken)
+    census = _census_files(workspace[1] / "census")
+    context, root = _reference_stages_only(workspace, census)
+    assert context.reference.setting_by_way == {100: [1, 1, 1, 0.5]}, "the build went on"
+    assert (root / "work" / "reports" / "census-failed.txt").read_text() == (
+        "census setting not made: ValueError: a zip with two .dbf files\n"
+    )
 
 
 def test_failing_area_shapes_still_keep_the_counts_and_setting_json(
@@ -5336,6 +5357,23 @@ def test_a_rebuild_that_loses_the_long_trails_is_refused(
     assert f"sentinel way {ALPHA_WEST_ID}" in str(caught.value.cause)
 
 
+def test_a_lost_military_outline_fails_at_inject_tags_not_hours_later(
+    tmp_path, segment_schemas, states, settings
+) -> None:
+    """The closure sentinels read only the in-memory classification, so they run where it
+    is made (build hardening, 2026-12-23): the segment write, ~2.5 h on the full map, never
+    starts."""
+    settings.REBUILD_SENTINEL_MILITARY_MIN_CLOSED = {"Fort Nowhere": 1}
+    source = install_source_extract(tmp_path)
+    with pytest.raises(RebuildFailed) as caught:
+        run_pipeline(source, tmp_path)
+    assert caught.value.stage is Stage.INJECT_TAGS
+    from pipeline.run import ValidationFailed
+
+    assert isinstance(caught.value.cause, ValidationFailed)
+    assert "'Fort Nowhere': (0, 1)" in str(caught.value.cause)
+
+
 def ride_rows(schema: str) -> dict[int, tuple]:
     with connection.cursor() as cursor:
         cursor.execute(
@@ -5539,7 +5577,8 @@ def test_a_reference_street_the_roadway_block_does_not_have_is_refused(
     source, root = workspace
     with pytest.raises(RebuildFailed) as caught:
         run_pipeline(source, root, roadway=[reference_road_block(30)])
-    assert caught.value.stage is Stage.VALIDATE_SEGMENTS
+    # Read from the reference data alone, so refused when it loads, not hours later.
+    assert caught.value.stage is Stage.LOAD_REFERENCE_DATA
     assert "no block named NOT A STREET NW" in str(caught.value.cause)
 
 

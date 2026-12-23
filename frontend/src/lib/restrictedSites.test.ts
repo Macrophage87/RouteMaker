@@ -16,7 +16,12 @@ import {
   restrictedDarkPaint,
   restrictedLayers,
   restrictedLightPaint,
+  restrictedSitesFeed,
+  indexSites,
+  sitesIn,
+  type Box,
 } from "./restrictedSites.ts";
+import { readFileSync } from "node:fs";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import { overlayDarkPaint, overlayLightPaint } from "./mapFlavour.ts";
 import { BASEMAP_SOURCE_ID } from "./mapStyle.ts";
@@ -45,17 +50,18 @@ test("closed sites: washes, hatches and edges the sites under the labels, and na
       { id: "places", type: "symbol" },
       { id: "stress-lines", type: "line" },
     ]);
-    assert.equal(addRestrictedSites(map, "/assets/x.json", false, new Set(["stress-lines"])), true);
+    assert.equal(addRestrictedSites(map, false, new Set(["stress-lines"])), true);
     assert.deepEqual(added.map((a) => [a.layer.id, a.before]), [
       [RESTRICTED_TINT_LAYER, "places"],
       ["restricted-sites-hatch", "places"],
       [RESTRICTED_EDGE_LAYER, "places"],
       [RESTRICTED_LABEL_LAYER, "stress-lines"],
     ]);
-    assert.deepEqual(map.getSource(RESTRICTED_SOURCE_ID), { type: "geojson", data: "/assets/x.json" });
+    // No sites yet: restrictedSitesFeed gives it those near the view.
+    assert.deepEqual(map.getSource(RESTRICTED_SOURCE_ID), { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     assert.equal(map.hasImage(RESTRICTED_HATCH_IMAGE), true);
     // Once only.
-    assert.equal(addRestrictedSites(map, "/assets/x.json", false), false);
+    assert.equal(addRestrictedSites(map, false), false);
   });
 
 test("closed sites: with the contours added first, still over the base map's roads, under its first label", () => {
@@ -67,7 +73,7 @@ test("closed sites: with the contours added first, still over the base map's roa
     base("roads", "line"),
     base("places", "symbol"),
   ]);
-  addRestrictedSites(map, "/assets/x.json", false);
+  addRestrictedSites(map, false);
   for (const a of added) if (a.layer.id !== RESTRICTED_LABEL_LAYER) assert.equal(a.before, "places", a.layer.id);
 });
 
@@ -147,4 +153,221 @@ test("closed sites: a gated community is drawn from zoom 14, the other sites fro
     assert.equal(at(14, GATED_KIND), true);
     assert.equal(at(10, "military"), true);
   }
+});
+
+// --- Only the sites near the view (the memory audit of 2026-12-23, finding 1) ---------------------------------------
+
+type Site = { properties?: Record<string, unknown> | null; geometry: { type: string; coordinates: unknown } };
+const siteFile = JSON.parse(readFileSync(new URL("../restricted-data/restricted-sites.json", import.meta.url), "utf8")) as { features: Site[] };
+
+/** A phone's view (412 x 915 CSS pixels) round `[lon, lat]` at `zoom`. */
+function viewAt([lon, lat]: [number, number], zoom: number): Box {
+  const deg = 360 / (512 * 2 ** zoom);
+  const w = (412 / 2) * deg;
+  const h = (915 / 2) * deg * Math.cos((lat * Math.PI) / 180);
+  return [lon - w, lat - h, lon + w, lat + h];
+}
+
+function boxOf(coords: unknown, box = [Infinity, Infinity, -Infinity, -Infinity]): number[] {
+  if (Array.isArray(coords) && typeof coords[0] === "number") {
+    box[0] = Math.min(box[0], coords[0]);
+    box[1] = Math.min(box[1], coords[1] as number);
+    box[2] = Math.max(box[2], coords[0]);
+    box[3] = Math.max(box[3], coords[1] as number);
+  } else if (Array.isArray(coords)) for (const c of coords) boxOf(c, box);
+  return box;
+}
+
+/** What each layer draws in `view` at `zoom` from `sites`, by the layers' own zoom ranges and filters: "layer:feature". */
+function drawnIn(sites: Site[], view: Box, zoom: number): string[] {
+  const out: string[] = [];
+  for (const layer of restrictedLayers(false) as Array<{ id: string; minzoom: number; filter: unknown }>) {
+    if (zoom < layer.minzoom) continue;
+    const { filter } = featureFilter(layer.filter as never, `layers[${layer.id}].filter`);
+    for (const site of sites) {
+      const [w, s, e, n] = boxOf(site.geometry.coordinates);
+      if (w > view[2] || e < view[0] || s > view[3] || n < view[1]) continue;
+      const type = site.geometry.type === "Point" ? 1 : site.geometry.type.endsWith("LineString") ? 2 : 3;
+      const ring = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 0 }];
+      const feature = { type, properties: site.properties ?? {}, geometry: type === 1 ? [[{ x: 0, y: 0 }]] : [ring] };
+      if (filter({ zoom: Math.floor(zoom) } as never, feature as never)) out.push(`${layer.id}:${JSON.stringify(site)}`);
+    }
+  }
+  return out.sort();
+}
+
+test("closed sites: round sites of every kind, at every zoom they show at, the map draws the same from the sites near the view", () => {
+  const index = indexSites(siteFile);
+  assert.ok(index.features.length < siteFile.features.length / 2, "the gates and open ways are left out");
+  // A site of each kind, and a named point, as the centres.
+  const kinds = new Map<string, Site>();
+  for (const f of siteFile.features) {
+    const key = f.geometry.type === "Point" ? (f.properties?.name ? "label" : "gate") : f.geometry.type.endsWith("LineString") ? "way" : String(f.properties?.kind);
+    if (!kinds.has(key)) kinds.set(key, f);
+  }
+  assert.deepEqual([...kinds.keys()].sort(), ["closed", "gate", "gated", "label", "military", "secured", "way"]);
+  let checked = 0;
+  for (const site of kinds.values()) {
+    const [w, s, e, n] = boxOf(site.geometry.coordinates);
+    for (const zoom of [9, 10, 11.5, 12, 13, 13.6, 14, 15, 16.5]) {
+      const view = viewAt([(w + e) / 2, (s + n) / 2], zoom);
+      // As the feed gives them: the view grown by a view on each side.
+      const fedBox: Box = [view[0] - (view[2] - view[0]), view[1] - (view[3] - view[1]), view[2] + (view[2] - view[0]), view[3] + (view[3] - view[1])];
+      // The map draws a little past the view (a tile's buffer, a pan of half a view before the next feed).
+      const seen: Box = [view[0] - (view[2] - view[0]) / 2, view[1] - (view[3] - view[1]) / 2, view[2] + (view[2] - view[0]) / 2, view[3] + (view[3] - view[1]) / 2];
+      const all = drawnIn(siteFile.features, seen, zoom);
+      checked += all.length;
+      assert.deepEqual(drawnIn(sitesIn(index, fedBox, zoom).features as Site[], seen, zoom), all, `zoom ${zoom}`);
+    }
+  }
+  assert.ok(checked > 50, "some sites were drawn");
+});
+
+test("closed sites: none fed below where they show; the gated areas only from a zoom before theirs", () => {
+  const index = indexSites(siteFile);
+  const dc: Box = [-77.6, 38.5, -76.4, 39.5];
+  assert.equal(sitesIn(index, dc, 8.9).features.length, 0);
+  const z10 = sitesIn(index, dc, 10).features;
+  assert.ok(z10.length > 0 && z10.every((f) => f.properties?.kind !== GATED_KIND));
+  assert.ok(sitesIn(index, dc, GATED_MIN_ZOOM - 1).features.some((f) => f.properties?.kind === GATED_KIND));
+});
+
+function feedMap() {
+  const fed: Array<{ features: Site[] }> = [];
+  let zoom = 8;
+  let view: Box = viewAt([-77.02, 38.87], zoom);
+  return {
+    fed,
+    move(to: [number, number], z: number) {
+      zoom = z;
+      view = viewAt(to, z);
+    },
+    map: {
+      getSource: (id: string) => (id === RESTRICTED_SOURCE_ID ? { setData: (d: { features: Site[] }) => void fed.push(d) } : undefined),
+      getZoom: () => zoom,
+      getBounds: () => ({ getWest: () => view[0], getSouth: () => view[1], getEast: () => view[2], getNorth: () => view[3] }),
+    },
+  };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("closed sites: the file is read once a zoom shows them, fed near the view, again only far off or at another zoom tier", async () => {
+  const m = feedMap();
+  let loads = 0;
+  const warmed: string[] = [];
+  const feed = restrictedSitesFeed(m.map, "/assets/x.json", {
+    load: async () => {
+      loads++;
+      return siteFile;
+    },
+    warm: async (url) => warmed.push(url),
+    events: new EventTarget(),
+  });
+  feed.update();
+  await settle();
+  assert.equal(loads, 0, "not read while zoomed out");
+  assert.deepEqual(warmed, ["/assets/x.json"], "fetched unread at once, for the service worker to keep");
+  m.move([-77.02, 38.87], 12);
+  feed.update();
+  feed.update();
+  await settle();
+  assert.equal(loads, 1);
+  assert.equal(m.fed.length, 1);
+  assert.ok(m.fed[0].features.length > 0 && m.fed[0].features.every((f) => f.properties?.kind !== GATED_KIND));
+  m.move([-77.021, 38.871], 12);
+  feed.update();
+  assert.equal(m.fed.length, 1, "a small pan feeds nothing new");
+  m.move([-76.6, 39.29], 12);
+  feed.update();
+  assert.equal(m.fed.length, 2, "far off");
+  m.move([-76.6, 39.29], 14.2);
+  feed.update();
+  assert.equal(m.fed.length, 3, "the gated areas' zoom");
+  assert.ok(m.fed[2].features.some((f) => f.properties?.kind === GATED_KIND));
+  m.move([-76.6, 39.29], 6);
+  feed.update();
+  assert.equal(m.fed.length, 4);
+  assert.equal(m.fed[3].features.length, 0, "let go when zoomed out");
+  feed.update();
+  assert.equal(m.fed.length, 4);
+  assert.equal(loads, 1);
+});
+
+test("closed sites: a failed fetch is not tried again at every move", async () => {
+  const m = feedMap();
+  let loads = 0;
+  m.move([-77.02, 38.87], 12);
+  const feed = restrictedSitesFeed(m.map, "/assets/x.json", {
+    load: async () => {
+      loads++;
+      throw new Error("offline");
+    },
+    warm: async () => assert.fail("read at once when zoomed in: no second fetch"),
+    events: new EventTarget(),
+  });
+  await settle();
+  feed.update();
+  await settle();
+  assert.equal(loads, 1);
+  assert.equal(m.fed.length, 0);
+});
+
+test("closed sites: back online, a failed fetch is tried again at once", async () => {
+  const m = feedMap();
+  const events = new EventTarget();
+  let warms = 0;
+  let online = false;
+  m.move([-77.02, 38.87], 12);
+  restrictedSitesFeed(m.map, "/assets/x.json", {
+    load: async () => (online ? siteFile : Promise.reject(new Error("offline"))),
+    warm: async () => warms++,
+    events,
+  });
+  await settle();
+  assert.equal(m.fed.length, 0);
+  online = true;
+  events.dispatchEvent(new Event("online"));
+  await settle();
+  assert.equal(m.fed.length, 1, "fed without waiting for a move");
+  assert.equal(warms, 0);
+});
+
+test("closed sites: a fetch to keep it offline that failed is tried again back online", async () => {
+  const m = feedMap();
+  const events = new EventTarget();
+  let warms = 0;
+  restrictedSitesFeed(m.map, "/assets/x.json", {
+    load: async () => assert.fail("not read while zoomed out"),
+    warm: async () => {
+      warms++;
+      if (warms === 1) throw new Error("offline");
+    },
+    events,
+  });
+  await settle();
+  events.dispatchEvent(new Event("online"));
+  await settle();
+  events.dispatchEvent(new Event("online"));
+  await settle();
+  assert.equal(warms, 2, "once more after the failure, then not again");
+});
+
+test("closed sites: a load that ends after the map is gone feeds nothing", async () => {
+  const m = feedMap();
+  const events = new EventTarget();
+  let finish: (data: unknown) => void = () => undefined;
+  m.move([-77.02, 38.87], 12);
+  const feed = restrictedSitesFeed(m.map, "/assets/x.json", {
+    load: () => new Promise((resolve) => (finish = resolve)),
+    warm: async () => undefined,
+    events,
+  });
+  feed.dispose();
+  finish(siteFile);
+  await settle();
+  events.dispatchEvent(new Event("online"));
+  feed.update();
+  await settle();
+  assert.equal(m.fed.length, 0);
 });

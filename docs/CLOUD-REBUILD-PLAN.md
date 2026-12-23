@@ -87,8 +87,8 @@ so a second run started on a box that still holds an earlier run's checkpoints, 
 unpacked inputs reads and overwrites them, and a refire of the earlier run afterwards would
 find the later run's state. Today one box serves one run at a time and a new run restores
 the database and unpacks its inputs again, so nothing resumes across runs (the run key
-differs), but nothing stops two runs' state from mixing either. Per-run data roots (or a
-check that refuses a run when another run's state is on the box) would close it.
+differs), and `box-rebuild.sh` refuses to carry on a run whose database a later run replaced
+(2026-12-23). Per-run data roots would let both be kept.
 
 1. **Wire the store into the rebuild.** A setting naming the store (unset means version 1
    exactly), a run key given to the rebuild, and in `pipeline.run`: publish the source,
@@ -152,7 +152,8 @@ Each has the default this plan would use if the owner says "go with the defaults
 4. **Region and instance type.** *Default: the region closest to the serving host; a
    memory-optimised type with at least 32 GB and 8 vCPUs* (the classification and a
    4-thread tile build; `REBUILD_TILE_CONCURRENCY=4`, as OPERATIONS.md suggests once 3.9.1
-   rebuilds are clean). To be measured on the first run, not assumed.
+   rebuilds are clean). To be measured on the first run, not assumed. (Cap now 36G: a
+   box under ~44 GiB needs a smaller `--rebuild-memory`.)
 5. **The durable store: S3 or EBS?** *Default: S3* for the checkpoints (survives any instance
    and zone; the S3 store implements the interface already defined), with the box's working
    disk a fresh volume per instance. Lifecycle: delete a run's objects after 14 days.

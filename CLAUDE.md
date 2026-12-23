@@ -24,6 +24,11 @@
   owner, 2026-11-12: "When a test route is made from an agent, it somehow keeps loading on my
   account in beta. Archive them when done."
 
+## Merging into a release branch
+
+- Merge a reviewed pull request with `python3 scripts/merge_pr.py NUMBER` (docs/RELEASING.md), not
+  the GitHub button or API.
+
 ## Front-end tests
 
 - New front-end tests render the component and check what the rider sees (`frontend/TESTING.md`,
