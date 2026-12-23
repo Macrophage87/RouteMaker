@@ -225,6 +225,12 @@ function stripTurn(row: CueRow): Part[] {
   return [{ text: row.turn, size: 13, font: "bold" }, ...(row.reason ? [{ text: row.reason, size: 7, font: "regular" as const }] : [])];
 }
 
+/** The strip's road cell: the road, and a jog's later turns under it, which have no row of their own. */
+function stripRoad(row: CueRow): Part[] {
+  const road: Part = { text: row.own ? row.road : abbreviateStreet(row.road), size: 13, font: "regular" };
+  return row.then ? [road, { text: row.then, size: 9, font: "bold" }] : [road];
+}
+
 /** The PDF file of a cue sheet for the route shown. `vias` are the plan's via points by index, not cues, as in Ride. */
 export function cueSheetPdf(route: SheetRoute, kind: CueSheetKind, vias: readonly number[] = [], names: ReadonlyMap<number, string> = new Map()): Uint8Array<ArrayBuffer> {
   return cueSheetDocument(route, kind, vias, names).bytes;
@@ -285,7 +291,7 @@ export function cueSheetDocument(route: SheetRoute, kind: CueSheetKind, vias: re
         font: "bold",
       },
       { head: "Turn", width: 50, cell: stripTurn, font: "bold" },
-      { head: "Road", width: STRIP.width - 24 - 54 - 50, cell: (r) => (r.own ? r.road : abbreviateStreet(r.road)), font: "regular", blazed: true },
+      { head: "Road", width: STRIP.width - 24 - 54 - 50, cell: stripRoad, font: "regular", blazed: true },
     ],
     13,
     8,

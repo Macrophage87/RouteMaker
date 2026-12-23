@@ -670,6 +670,11 @@ export function ordinal(n: number): string {
   if (language() === "es") return `${n}.ª`;
   // The other languages put the number in their own sentence ("Prenez la sortie {nth}", "{nth}番目の出口").
   if (language() !== "en") return String(n);
+  return ordinalEn(n);
+}
+
+/** English whatever the language: the cue sheet's short words are. */
+export function ordinalEn(n: number): string {
   if ([11, 12, 13].includes(n % 100)) return `${n}th`;
   return `${n}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
 }
@@ -704,6 +709,7 @@ export function wayWords(street: string): string {
 /** The API's ways by what they are, as each language's catalog words them (the Spanish has its own rules above). */
 function wayWordsOther(street: string): string {
   if (street === CROSS_UNNAMED) return t("the road");
+  if (street === "unnamed road") return t("an unnamed road");
   const lane = /^(.+) (protected )?bike lane$/.exec(street);
   if (lane) return t(lane[2] ? "the protected bike lane on {street}" : "the bike lane on {street}", { street: lane[1] });
   const kind = /^(path|sidewalk|service road|alley|parking aisle)\b(?: beside (.+))?/.exec(street);
@@ -725,6 +731,7 @@ const WAY_ES: readonly [RegExp, string][] = [
   [/^service road\b/, "la vía de servicio"],
   [/^alley\b/, "el callejón"],
   [/^parking aisle\b/, "el pasillo del estacionamiento"],
+  [/^unnamed road\b/, "una calle sin nombre"],
   [/^Unnamed Trail$/, "el sendero sin nombre"],
   [/^Unnamed Path$/, "el camino sin nombre"],
   [/^Unnamed Road$/, "la calle sin nombre"],
@@ -1291,7 +1298,7 @@ export function rideModel(
                 : sentenceOf(entry),
         ...(kind === "hazard" && entry.kind === "junction" && !entry.group ? { rideText: crossingWords(entry.street, entry.turn?.control) } : {}),
         ...(kind === "hazard" && entry.kind === "junction" && entry.group && entry.group.count > 0 ? { card: signalsCard(entry.group, sentenceOf(entry), route.preset === "mass-ride") } : {}),
-        ...(entry.kind === "hazard" ? { rideText: roadHazardWords(entry.text) } : {}),
+        ...(entry.kind === "hazard" ? { rideText: hazardWords(entry) } : {}),
         // A stretch entered straight on at a flagged junction (D25): Ride's words, not the API's sentence.
         ...(kind === "hazard" && entry.kind === "stretch" ? { rideText: flaggedOntoWords(entry, before) } : {}),
         ...(entry.kind === "avoid" ? { rideText: avoidWords(entry) } : {}),
@@ -1562,6 +1569,19 @@ function joinJogs(cues: Cue[]): void {
 }
 
 /** Which cues a verbosity level says unprompted (plan section 3's table; Quiet: arrival only). */
+/**
+ * Ride's line for a known road hazard, from its kinds: what and where, then what to do, with no miles along the route.
+ * An older server sends no kinds: its sentence is cut instead (roadHazardWords).
+ */
+function hazardWords(entry: DescriptionEntry): string {
+  if (!entry.kinds?.length) return roadHazardWords(entry.text);
+  const street = entry.street ?? "an unnamed road";
+  const what = entry.kinds.map((k) => (k === "rails" ? t("rails in the road") : t("cobblestones"))).join(t(" and "));
+  const head = t("{what} on {road}", { what, road: street === "an unnamed road" ? t("an unnamed road") : street });
+  const advice = entry.kinds.map((k) => (k === "rails" ? t("Cross them square on, a wheel can drop into the groove.") : t("Bumpy, and slippery when wet.")));
+  return [head.charAt(0).toUpperCase() + head.slice(1) + fullStop(), ...advice].join(" ");
+}
+
 /**
  * Ride's short line for a known road hazard (v0.10.0), from the directions' sentence ("Rails in the road on H
  * Street Northeast, 0.4 to 1.2 mi (...): cross them square on, ..."): "Rails in the road on H Street Northeast.

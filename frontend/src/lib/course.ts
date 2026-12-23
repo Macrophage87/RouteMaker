@@ -29,7 +29,7 @@ import { COPYRIGHT_AUTHOR, CREATOR } from "./gpx.ts";
 import { elevationsAlong, exportFileName, exportName } from "./gpxText.ts";
 import { writeFit } from "./fit.ts";
 import { writeTcx } from "./tcx.ts";
-import { CROSS_UNNAMED, rideModel, saysNothing, turnWords, type Cue, type TurnMovement } from "./navigate.ts";
+import { CROSS_UNNAMED, crossWords, rideModel, saysNothing, turnWords, type Cue, type TurnMovement } from "./navigate.ts";
 import { presetSaid } from "./presets.ts";
 import { PAGE_NOTES, type NoteKind, type RouteNote } from "./routeNotes.ts";
 
@@ -313,6 +313,9 @@ export interface RouteCue {
   then?: readonly { movement: TurnMovement; street: string | null }[];
   /** A turn onto a path just across a road (Ride's `across`): drawn across the road's two edges. */
   across?: boolean;
+  /** That road, and a circle's exit by number: said on the cue sheet, where the turn and street alone leave them out. */
+  acrossRoad?: string;
+  exit?: number;
   /** A short path straight across a road between two turns (Ride's `cross` turn): drawn straight over it. */
   cross?: boolean;
   /** That road, for a `cross` turn's row ("Cross" and the road, as the connector's cue cards say it); "" with no name. */
@@ -348,10 +351,11 @@ export function routeCues(route: CompiledRoute, vias: readonly number[] = [], na
       kind: cue.kind,
       ...(cue.source ? { source: cue.source } : {}),
       ...(cue.joined ? { joined: true } : {}),
-      ...(cue.then && cue.movement ? { turnText: turnWords(cue.movement, cue.street, false, cue.exit ?? null) } : {}),
+      ...(cue.then && cue.movement ? { turnText: cue.cross ? crossWords(cue.cross) : turnWords(cue.movement, cue.street, cue.stay === true, cue.exit ?? null, cue.toward ?? null) } : {}),
       ...(cue.kind === "turn" && cue.movement ? { movement: cue.movement } : {}),
       ...(cue.kind === "turn" && cue.then?.length ? { then: cue.then.map((t) => ({ movement: t.movement, street: named(t.street) })) } : {}),
-      ...(cue.kind === "turn" && cue.across ? { across: true } : {}),
+      ...(cue.kind === "turn" && cue.across ? { across: true, acrossRoad: cue.across } : {}),
+      ...(cue.kind === "turn" && cue.exit ? { exit: cue.exit.number } : {}),
       ...((cue.kind === "turn" && cue.cross) || cue.kind === "crossing" ? { cross: true } : {}),
       ...(cue.kind === "turn" && cue.cross ? { crossRoad: crossedRoad(cue.cross) } : {}),
       ...(cue.kind === "stop" && cue.stop != null ? { stop: cue.stop } : {}),
