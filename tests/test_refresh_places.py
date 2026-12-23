@@ -32,6 +32,7 @@ def test_every_extract_snapshot_and_builder_is_listed() -> None:
         "places",
         "trail-miles",
         "bike-parking",
+        "campsites",
         "restricted-sites",
         "beaches",
         "barriers",
@@ -106,6 +107,12 @@ def test_cities_fetches_the_racks_and_dates_them_today(tmp_path, monkeypatch) ->
     doc = json.loads(mod.AS_OF.read_text())
     assert set(doc["extract"].values()) == {"2026-11-09"}
     assert doc["cities"] == datetime.now(UTC).date().isoformat()
+
+
+def test_campgrounds_fetches_recreation_gov_again_for_the_campsites_alone(tmp_path, monkeypatch):
+    pbf, calls, run = _setup(tmp_path, monkeypatch)
+    mod.main(["--pbf", str(pbf), "--campgrounds"], run=run)
+    assert {c[0]: c[2] for c in calls if c[2]} == {"campsites": ["--fetch-ridb"]}
 
 
 def test_a_failed_builder_leaves_the_dates_file_alone(tmp_path, monkeypatch, capsys) -> None:
