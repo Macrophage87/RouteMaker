@@ -113,22 +113,32 @@ def match(
     assist: bool = False,
     easy_mtb: bool = False,
     when: str | None = None,
+    mtb_level: int | None = None,
 ):
     """The snapped line and the share of `points` that matched a way.
 
-    On the graph the ride itself routes on (`presets.variant_for_ride`, as `routing.plan`
+    On the graph the ride itself routes on (`routing.ride_variant`, as `routing.plan`
     chooses it): "Keep to roads, not trails" snaps to the no-trail graph, electric assist to the
-    e-bike one, "Easy MTB trails" to the off-road one, and the ride time (`when`, or the time of
-    the moment) chooses a weekend graph as the plan's does. A twin graph not served is passed
-    over for the graph it falls back to (`routing._served_variant`). Raises
+    e-bike one, "Easy MTB trails" to the off-road one (with harder trails, `mtb_level`, to the
+    Mountain Bike one; Mountain Bike at 0 to the one without its trails), and the ride time
+    (`when`, or the time of the moment) chooses a weekend graph as the plan's
+    does. A twin graph not served is passed over for the graph it falls back to
+    (`routing._served_variant`). Raises
     routing.RouterRefused when the matcher finds no way along the track,
     routing.RouterUnavailable or routing.DeadlineExceeded, and KeyError for an unknown preset.
     """
     assist = assist and presets.PRESETS[preset_name].assist_speed_kmh is not None
-    easy = easy_mtb and preset_name in presets.EASY_MTB_PRESETS and not trails_off
-    variant = presets.variant_for_ride(
-        preset_name, when or routing.default_when(), assist, trails_off, easy
+    # Mountain Bike's level 0 is planned as `mtb_done` (`api._no_mtb_trails`).
+    no_trails = preset_name == presets.MOUNTAIN_BIKE and mtb_level == 0
+    dials = routing.Dials(
+        assist=assist,
+        trails_off=trails_off,
+        easy_mtb=easy_mtb,
+        mtb_level=None if no_trails else mtb_level,
+        mtb_done=no_trails,
+        when=when,
     )
+    variant = routing.ride_variant(preset_name, dials)
     # As the plan does (hunt 3, P3-3): Road Bike's weekend graph is not asked before a build of
     # it is promoted, and the paved graph is asked in its place.
     variant = routing._served_variant(variant)

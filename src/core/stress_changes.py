@@ -212,6 +212,10 @@ def summary(
     return lines
 
 
-def report(live: str, staging: str, reference_dir: Path) -> list[str]:
+def report(
+    live: str, staging: str, reference_dir: Path, unmatched: Unpaired | None = None
+) -> list[str]:
+    """`unmatched`: `unpaired`'s answer, where the caller has it already."""
     counties = load_counties(Path(reference_dir) / COUNTIES_FILE)
-    return summary(changes(live, staging, counties), bool(counties), unpaired(live, staging))
+    found = changes(live, staging, counties)
+    return summary(found, bool(counties), unmatched or unpaired(live, staging))

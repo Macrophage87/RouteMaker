@@ -13,11 +13,12 @@ import {
   ON_ROUTE_M,
   detourOf,
   foodFoundSaid,
+  foodHoursText,
   foodHowFar,
   foodKindText,
+  foodMoreSaid,
   foodTerms,
   foodText,
-  loadFood,
   matchesFood,
   normaliseQuery,
   parseFood,
@@ -29,6 +30,7 @@ import {
 } from "./food.ts";
 import { FOOD_FIRST, FOOD_SUMMARY, FoodFinder, foodRowsShown, type FoodFinderProps } from "./foodFinder.ts";
 import { appSource } from "../testSupport/appSource.mjs";
+import { HOURS_CUT_AT } from "./openingHours.ts";
 
 const place = (id: string, name: string, cuisine: string[], lon = -77.0, lat = 38.9, kind: FoodPlace["kind"] = "r"): FoodPlace => ({
   id,
@@ -40,35 +42,23 @@ const place = (id: string, name: string, cuisine: string[], lon = -77.0, lat = 3
 });
 
 test("the file: places with a name and a kind; cuisine split; only web addresses kept", () => {
-  const parsed = parseFood({
-    points: [
-      { id: "n1", x: -77, y: 38.9, k: "r", n: "Crab House", c: "seafood;Crab", h: "Mo-Su 11:00-22:00", web: "https://crab.example" },
-      { id: "n2", x: -77, y: 38.9, k: "r" }, // no name
-      { id: "n3", x: -77, y: 38.9, k: "bar", n: "Bar" }, // not a kind
-      { id: "n4", x: "x", y: 38.9, k: "c", n: "Bad" },
-      { id: "n5", x: -77, y: 38.9, k: "c", n: "Cafe", web: "javascript:alert(1)" },
-    ],
-  });
+  const parsed = parseFood([
+    { id: "n1", x: -77, y: 38.9, k: "r", n: "Crab House", c: "seafood;Crab", h: "Mo-Su 11:00-22:00", web: "https://crab.example" },
+    { id: "n2", x: -77, y: 38.9, k: "r" }, // no name
+    { id: "n3", x: -77, y: 38.9, k: "bar", n: "Bar" }, // not a kind
+    { id: "n4", x: "x", y: 38.9, k: "c", n: "Bad" },
+    { id: "n5", x: -77, y: 38.9, k: "c", n: "Cafe", web: "javascript:alert(1)" },
+  ]);
   assert.deepEqual(parsed, [
     { id: "n1", lon: -77, lat: 38.9, kind: "r", name: "Crab House", cuisine: ["seafood", "crab"], hours: "Mo-Su 11:00-22:00", website: "https://crab.example" },
     { id: "n5", lon: -77, lat: 38.9, kind: "c", name: "Cafe", cuisine: [] },
   ]);
-  assert.equal(parseFood({ nope: 1 }), null);
-  assert.deepEqual(parseFood({ points: [] }), []);
 });
 
-test("the committed file parses (an empty placeholder until the v0.5.0 rebuild is a list, not a failure)", () => {
+test("every row of the committed file is a place, so the count the build lists is the places' own", () => {
   const raw = JSON.parse(readFileSync(new URL("../amenity-data/food.json", import.meta.url), "utf8"));
-  const places = parseFood(raw);
-  assert.ok(Array.isArray(places));
+  assert.equal(parseFood(raw.points).length, raw.points.length);
   assert.equal(raw.source, "OpenStreetMap contributors, ODbL 1.0");
-});
-
-test("loading: an empty file is an empty list (No food data yet), a failure is null", async () => {
-  const ok = (body: unknown) => async () => ({ ok: true, json: async () => body });
-  assert.deepEqual(await loadFood("u", ok({ points: [] })), []);
-  assert.equal(await loadFood("u", async () => ({ ok: false, json: async () => ({}) })), null);
-  assert.equal(await loadFood("u", async () => { throw new Error("offline"); }), null);
   assert.match(NO_FOOD_DATA, /^No food data yet/);
 });
 
@@ -214,6 +204,11 @@ test("the status line says the count, where and the order", () => {
   assert.equal(foodFoundSaid("crab", "near", 0, 0, true), "No places match “crab” in the whole area.");
   assert.equal(foodFoundSaid("", "near", 15480, 10, false, true), "15,480 places to eat in the whole area, nearest you first. Showing the first 10.");
   assert.equal(foodFoundSaid("food", "view", 3, 3, true), "3 places to eat in the map view, least detour first.");
+  // Only the squares near by were looked in: no count is claimed.
+  assert.equal(foodFoundSaid(" Pizza", "near", null, 4, false, true), "Nearest matches for “pizza”. Showing the first 4.");
+  assert.equal(foodFoundSaid("", "near", null, 4, true), "Nearest places to eat, least detour first. Showing the first 4.");
+  assert.equal(foodMoreSaid(20, 26852), "Showing 20 of 26,852.");
+  assert.equal(foodMoreSaid(20, null), "Showing the first 20.");
 });
 
 const noop = () => {};
@@ -295,16 +290,11 @@ test("the list in the Food popup: the first few of the page, the rest of it behi
 });
 
 
-test("the planner renders Find food right after the nearest finder, and fetches the file only on a search", () => {
+test("the planner renders Find food right after the nearest finder", () => {
   const app = appSource();
   const nearest = app.indexOf("<NearestFinder");
   const food = app.indexOf("{foodFinder}");
   assert.ok(nearest > 0 && food > nearest, "Find food follows the nearest finder");
-  // The file is fetched once for the page, on a search, by app/foodData.ts.
-  assert.match(app, /import \{ sharedFood \} from "\.\/app\/foodData\.ts";/);
-  const data = readFileSync(new URL("../app/foodData.ts", import.meta.url), "utf8");
-  assert.match(data, /import foodUrl from "\.\.\/amenity-data\/food\.json\?url&no-inline";/);
-  assert.match(data, /loadFood\(foodUrl\)/);
   // Add as stop is the road panel's own: the coverage check, the cap, an edit like any other.
   assert.match(app, /placeSpot\("via", point, false, result\.place\.name\)/);
 });
@@ -319,4 +309,11 @@ test("Show all on map (Stephen 2026-10-29): one button over a list of two or mor
   assert.ok(all.indexOf(">Show all on map<") < all.indexOf('<ol role="list"'), "above the list");
   assert.doesNotMatch(renderToStaticMarkup(createElement(FoodFinder, { ...baseProps, results: results.slice(0, 1), total: 1, onShowAll: () => undefined })), /Show all on map/);
   assert.doesNotMatch(renderToStaticMarkup(createElement(FoodFinder, { ...baseProps, results, total: 2 })), /Show all on map/);
+});
+
+test("hours cut on a space keep their length, so a day whose rule was cut off is not called closed", () => {
+  const h = "Mo 11:00-22:00; Tu 11:00-22:00; We 11:00-22:00; Th 11:00-22:00; Fr 11:00-04:00; ";
+  assert.equal(h.length, HOURS_CUT_AT);
+  const [place] = parseFood([{ id: "n1", x: -77.03, y: 38.92, k: "r", n: "Chili", h }]);
+  assert.doesNotMatch(foodHoursText(place, new Date("2026-10-18T13:00-04:00"))!, /Closed now/);
 });

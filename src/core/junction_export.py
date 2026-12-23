@@ -177,7 +177,7 @@ WHERE c.geometry && ST_MakeEnvelope(%(w)s, %(s)s, %(e)s, %(n)s, 4326)
 _LIVE_SQL = """
 SELECT DISTINCT ON (p.node, s.osm_way_id)
        p.node, s.osm_way_id, {step}, s.road_speed_mph, {default_speed}, s.road_lanes,
-       s.volume_aadt, s.volume_source, s.facility, s.is_trail_class
+       s.volume_aadt, s.volume_source, {estimate}, s.facility, s.is_trail_class
 FROM unnest(%s::bigint[], %s::bigint[], %s::float8[], %s::float8[]) AS p(node, way, lon, lat)
 JOIN {schema}.segment AS s ON s.osm_way_id = p.way
 ORDER BY p.node, s.osm_way_id, s.geometry <-> ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)
@@ -214,7 +214,11 @@ def live_pieces(schema: str, wanted: list[tuple[int, ji.Way, tuple[float, float]
         return
     have = segment_info.live_columns(schema)
     default = "s.road_default_speed_mph" if "road_default_speed_mph" in have else "NULL::smallint"
-    sql = _LIVE_SQL.format(schema=schema, step=jrf._step_sql(schema), default_speed=default)
+    # Absent on a table built before it (`pipeline.traffic_estimates`).
+    estimate = "s.volume_estimate" if "volume_estimate" in have else "NULL::jsonb"
+    sql = _LIVE_SQL.format(
+        schema=schema, step=jrf._step_sql(schema), default_speed=default, estimate=estimate
+    )
     by = {(node, way.id): way for node, way, _ in wanted}
     with connection.cursor() as cursor:
         for start in range(0, len(wanted), CHUNK):
@@ -239,6 +243,7 @@ def live_pieces(schema: str, wanted: list[tuple[int, ji.Way, tuple[float, float]
                 lanes,
                 count,
                 source,
+                estimate,
                 facility,
                 trail,
             ) in cursor.fetchall():
@@ -259,6 +264,7 @@ def live_pieces(schema: str, wanted: list[tuple[int, ji.Way, tuple[float, float]
                     "lanes_each_way": lanes,
                     "count": count,
                     "count_source": source,
+                    "count_estimate": _json(estimate),
                     "facility": "path" if trail else (facility or "none"),
                 }
 

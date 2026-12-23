@@ -54,6 +54,8 @@ from typing import Any, Protocol
 
 from routemaker.lang import t
 
+from . import feed_sense
+
 logger = logging.getLogger(__name__)
 
 KEY_ENV = "WMATA_API_KEY"
@@ -476,10 +478,19 @@ def parse_outages(doc) -> tuple[Outage, ...]:
     return tuple(out)
 
 
+# Each document's list, by the document's name.
+LISTS = {"predictions": "Trains", "incidents": "Incidents", "elevators": "ElevatorIncidents"}
+
+
 def build(docs: dict[str, Any], as_of: float, stale: bool = False) -> Snapshot:
     stations = parse_stations(docs.get("stations"))
     if not stations:
         raise Unavailable("the station list could not be read")
+    for name, items in LISTS.items():
+        try:
+            feed_sense.rows(docs.get(name), items)
+        except ValueError as error:
+            raise Unavailable(f"{name}: {error}") from None
     return Snapshot(
         as_of=as_of,
         stations=stations,

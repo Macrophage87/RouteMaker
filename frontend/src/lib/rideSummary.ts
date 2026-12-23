@@ -1,6 +1,6 @@
 /**
  * The one-line summary of the ride settings, for the sidebar's "Ride" button
- * (OWNER-DECISIONS 312, mockup v3): "Default · quiet streets · hills up to 8% ·
+ * (OWNER-DECISIONS 312, mockup v3): "Everyday · quiet streets · hills up to 8% ·
  * now". It names the ride type, what the Traffic and Hills sliders are set to,
  * and when; a target distance ("about 20 mi (32.2 km)", miles first), a loop or
  * "avoid gravel" is added only when it is set. It never
@@ -48,12 +48,15 @@ export function whenShort(when: Dials["when"], startAt?: string): string {
   return label ? whenInSentence(label) : t("now");
 }
 
-/** The ride type as the summary names it: "Default", "Custom (based on Default)", with its load and assist. */
+/** The ride type as the summary names it: "Everyday", "Custom (based on Everyday)", with its load and assist. */
 export function rideTypeShort(preset: PresetId, dials: Dials, name: (id: PresetId) => string = presetLabel): string {
   const carrying = CARRYINGS.find((c) => c.id === dials.carrying);
+  const custom = isCustom(preset, dials);
+  // "Cargo with passengers", not "Cargo, cargo with passengers".
+  const whole = carrying?.id === "people" && !custom;
   return (
-    (isCustom(preset, dials) ? t("Custom (based on {type})", { type: name(preset) }) : name(preset)) +
-    (carrying ? `, ${carrying.label.toLowerCase()}` : "") +
+    (custom ? t("Custom (based on {type})", { type: name(preset) }) : whole ? carrying.label : name(preset)) +
+    (carrying && !whole ? `, ${carrying.label.toLowerCase()}` : "") +
     (dials.assist ? t(", electric assist") : "")
   );
 }
@@ -103,7 +106,7 @@ export function rideSummaryParts(preset: PresetId, dials: Dials, name: (id: Pres
   ];
 }
 
-/** What is shown: "Default · quiet streets · hills up to 8% · now". */
+/** What is shown: "Everyday · quiet streets · hills up to 8% · now". */
 export function rideSummary(preset: PresetId, dials: Dials): string {
   return rideSummaryParts(preset, dials).join(" · ");
 }

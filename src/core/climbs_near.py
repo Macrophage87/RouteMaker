@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import math
 
+from routemaker import compact
+
 from . import hillseek
 
 METRES_PER_MILE = 1609.344
@@ -82,7 +84,7 @@ def near(
     dlat = (reach_m + 5_000) / 111_320
     dlon = dlat / max(0.1, math.cos(math.radians(lat)))
     found = []
-    for climb in climbs:
+    for climb in compact.near(climbs, (lon - dlon, lat - dlat, lon + dlon, lat + dlat)):
         if climb.grade_pct < min_grade:
             continue
         if on_minutes:

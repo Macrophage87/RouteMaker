@@ -158,6 +158,12 @@ def test_the_words_cannot_pass_for_the_apps_own_or_carry_contact_details(discord
     assert footer == " version: 0.26.0"
 
 
+def test_a_block_range_reaches_the_owner(discord) -> None:
+    sent, _ = discord
+    feedback.send("glass in the 1200-1300 block of 14th St", {})
+    assert "1200-1300 block" in sent[0]["content"]
+
+
 def test_a_riders_own_backslashes_cannot_undo_the_escaping(discord) -> None:
     sent, _ = discord
     feedback.send("\\[here\\](https://example.org/)", {})

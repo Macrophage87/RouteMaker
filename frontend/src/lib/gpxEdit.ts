@@ -37,10 +37,10 @@ export function rideAfterImport(
     return { preset: now.preset, dials };
   }
   // Whether the ride is a loop is the file's (loop=1 in its sliders), so a
-  // loop the page had on before is not carried as the dialog carries it.
+  // loop the page had on before is not carried as the dialog carries it, nor its Leave at.
   const dials = plan.dials
     ? fitDials(plan.preset, { when: now.dials.when, ...plan.dials })
-    : choose(plan.preset, null, { ...now.dials, loop: false });
+    : choose(plan.preset, null, { ...now.dials, loop: false, outAndBack: false, startAt: undefined });
   return { preset: plan.preset, dials };
 }
 
@@ -66,7 +66,7 @@ export function namesToKeep(plan: Pick<ImportedPlan, "points" | "pointNames">): 
  */
 export function asKept(
   plan: ImportedPlan,
-  at: { points: LonLat[]; preset: PresetId; dials: Dials; vias?: readonly number[]; names?: ReadonlyMap<number, string> } | null,
+  at: { points: LonLat[]; preset: PresetId; dials: Dials; vias?: readonly number[]; names?: ReadonlyMap<number, string>; details?: ReadonlyMap<number, string> } | null,
   answer: RouteResponse | null,
 ): ImportedPlan {
   if (!at || !answer || at.points.length < 2) return plan;
@@ -74,5 +74,5 @@ export function asKept(
   // Other points than the file's: named as the kept plan's link names them (2026-10-24), so its stops and via points
   // open as they were kept (a named point opens as a stop, an unnamed one as a via point: pointKinds.ts importedKinds).
   const kept = at.points.map((_, i) => (at.vias?.includes(i) ? VIA_POINT_NAME : (at.names?.get(i) ?? `Stop ${i}`)));
-  return { ...plan, points: at.points, pointNames: same ? plan.pointNames : kept, preset: at.preset, dials: at.dials, exact: answer.follows_exactly === true };
+  return { ...plan, points: at.points, pointNames: same ? plan.pointNames : kept, pointDetails: at.details, preset: at.preset, dials: at.dials, exact: answer.follows_exactly === true };
 }

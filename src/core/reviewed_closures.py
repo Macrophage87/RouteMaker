@@ -59,6 +59,9 @@ URL_MAX = 500
 # A drawn line: at most this many points and this long (6.2 mi).
 LINE_MAX_POINTS = 200
 LINE_MAX_M = 10_000.0
+# The worker's longer line is cut into pieces of at most this (`pieces`): a little under the
+# limit, as a piece is measured a segment at a time.
+LINE_PIECE_M = LINE_MAX_M * 0.99
 # At most this many closures in force at once, so the router's limits are not swamped by entries.
 OPEN_MAX = 200
 # At most this many in force at once entered by one account, not counting those an admin's Yes at
@@ -213,6 +216,20 @@ def clean_line(line) -> list[list[float]]:
     return out
 
 
+def pieces(line: list) -> list[list]:
+    """The worker's drawn line cut at its points into lines `clean_line` takes, end to end."""
+    out: list[list] = [[line[0]]]
+    metres = 0.0
+    for a, b in zip(line, line[1:], strict=False):
+        step = _metres([a, b])
+        if len(out[-1]) > 1 and (metres + step > LINE_PIECE_M or len(out[-1]) >= LINE_MAX_POINTS):
+            out.append([a])
+            metres = 0.0
+        out[-1].append(b)
+        metres += step
+    return out
+
+
 def way_lines(way_ids: list[int]) -> list[list[list[float]]]:
     """Each way's line from the live segment table, in its pieces' order; NotFound for a way
     the table does not have."""
@@ -309,7 +326,8 @@ def _make(
     if line is not None and way_ids:
         raise stress_edits.Invalid("Send the road pieces or a drawn line, not both.", "line")
     if line is not None:
-        ways, lines, road = [], [clean_line(line)], ""
+        drawn = pieces(line) if user is WORKER else [line]
+        ways, lines, road = [], [clean_line(piece) for piece in drawn], ""
     else:
         ways = _ways(way_ids)
         lines = way_lines(ways)
@@ -458,14 +476,17 @@ def end_now(user, closure_id: int) -> ReviewedClosure:
     return closure
 
 
-def extend(user, closure_id: int, end_day=None) -> ReviewedClosure:
+def extend(user, closure_id: int, end_day=None, start_day=None) -> ReviewedClosure:
     """Move a closure's last day on to `end_day`, the region's tomorrow where none is given (an
     agent's, while its alert is still up). A closure that lasts to that day already is left as
     it is, so the agent may ask at every check; to end one sooner, `end_now`. An open-ended one
-    given a last day takes that day, even a sooner one, and reads "through" it from then on."""
+    given a last day takes that day, even a sooner one, and reads "through" it from then on.
+    The worker's takes the days its agency's page gives, sooner or later: the last (`end_day`),
+    and the first (`start_day`, the worker's alone)."""
     _check(user)
     today = timezone.now().astimezone(_zone_info()).date()
-    last = _day(end_day, "end") or today + timedelta(days=1)
+    first = _day(start_day, "start") if user is WORKER else None
+    last = _day(end_day, "end") or max(today + timedelta(days=1), first or today)
     with transaction.atomic():
         closure = ReviewedClosure.objects.select_for_update().filter(pk=closure_id).first()
         if closure is None:
@@ -476,21 +497,25 @@ def extend(user, closure_id: int, end_day=None) -> ReviewedClosure:
         far = user is WORKER and last > today + timedelta(AGENT_AHEAD_DAYS)
         if far:
             last = today + timedelta(AGENT_AHEAD_DAYS)
-        _, ends = window(None, last.isoformat())
+        begins, ends = window(first and first.isoformat(), last.isoformat())
+        before = (closure.start, closure.end, closure.open_ended)
+        if first:
+            closure.start = begins
         if far:
             # Kept short of the agency's far day: "at least through" the day it is moved to.
-            if closure.open_ended and closure.end == ends:
-                return closure
-            closure.open_ended = True
-        elif end_day and closure.open_ended:
+            closure.end, closure.open_ended = ends, True
+        elif end_day and (closure.open_ended or user is WORKER):
             # The agency has given a last day now: its day stands, sooner or later than the one
             # moved on each read, and the closure reads "through" it.
-            closure.open_ended = False
-        elif closure.end is None or ends <= closure.end:
-            return closure  # it lasts to that day already: nothing to write
-        closure.end = ends  # never past: `window` refuses a last day already gone
+            closure.end, closure.open_ended = ends, False
+        elif closure.end is not None and ends > closure.end:
+            closure.end = ends  # never past: `window` refuses a last day already gone
+        if (closure.start, closure.end, closure.open_ended) == before:
+            return closure  # it has those days already: nothing to write
+        if closure.end is not None and closure.end <= closure.start:
+            raise stress_edits.Invalid("The last day is before the first.", "end")
         closure.extended_at = now
-        closure.save(update_fields=["end", "open_ended", "extended_at"])
+        closure.save(update_fields=["start", "end", "open_ended", "extended_at"])
     audit.record(
         _account(user), "closure_extend", "reviewed_closure", closure.pk,
         AuditLogEntry.Outcome.ALLOWED, detail=f"to {last.isoformat()}",

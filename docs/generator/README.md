@@ -5,13 +5,13 @@ the HTML, then rebuild every page from the repository root:
 
     python3 docs/generator/build.py
 
-It writes all 13 pages into `frontend/public/about/`. `tests/test_about_pages_build.py` fails when a
+It writes all 14 pages into `frontend/public/about/`. `tests/test_about_pages_build.py` fails when a
 committed page is not what the generator builds.
 
 Each page is one module (`how-it-works.html` is `how_it_works.py`), holding the page as the current
 release describes it: one string per section, in page order, its diagrams in `figures/<page>.py`.
 To change a page, edit its module directly. Never add a version layer that patches a page; the
-test fails on one (drift report, 2026-12-23). Keep the 13 pages separate; never merge them (the
+test fails on one (drift report, 2026-12-23). Keep the 14 pages separate; never merge them (the
 owner, 2026-12-23).
 
 - A citation is `c("key")`, a key of the page's `REFS` list; the list draws each source from

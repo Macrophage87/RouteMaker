@@ -127,9 +127,17 @@ def test_first_rain_is_where_the_rider_will_be() -> None:
         "starts_in_s": 3600,
         "inches": 0.05,
         "heavy": False,
+        "snow": False,
     }
     assert weather.first_rain(points, [steps(dry)] * 3, NOW) is None
     assert weather.first_rain(points, [steps(wet), steps(dry), steps(dry)], NOW)["heavy"] is True
+
+
+def test_the_first_rain_says_when_it_is_snow() -> None:
+    """The 15-minute `precipitation` holds snow too; the weather code tells which."""
+    point = [(-77.0, 38.9, 0)]
+    for code, snow in ((73, True), (85, True), (61, False), (66, False), (None, False)):
+        assert weather.first_rain(point, [[(NOW + 900, 0.03, code)]], NOW)["snow"] is snow
 
 
 def storm_doc(codes, gusts, winds=None):

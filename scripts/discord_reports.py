@@ -68,6 +68,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -431,7 +432,7 @@ class Forums:
             while True:
                 path = f"/channels/{forum_id}/threads/archived/public?limit=100"
                 if before:
-                    path += f"&before={before}"
+                    path += f"&before={urllib.parse.quote(before, safe='')}"
                 page = self.api.get(path)
                 threads = page.get("threads", [])
                 for thread in threads:

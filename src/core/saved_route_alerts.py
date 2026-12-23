@@ -56,7 +56,8 @@ def alerts_for(line, now: datetime | None = None) -> list[dict]:
         return []
     found = workzones.closures_on(coordinates, at=now, now=now)
     out = []
-    for row in found["closures"][:MOST]:
+    once = {row["id"]: row for row in found["closures"]}  # one ridden in two stretches
+    for row in list(once.values())[:MOST]:
         where = row["road"] or row["title"]
         until = _until(row["end"], row.get("source_key"), bool(row.get("open_ended")))
         out.append(

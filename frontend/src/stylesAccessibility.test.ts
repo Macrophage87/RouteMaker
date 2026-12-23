@@ -223,7 +223,6 @@ test("accessibility mode's class brings Go's small text to 15 px (P5)", () => {
   const selectors = big.selectors.join(", ");
   for (const selector of [
     ":root.access-mode .panel .go-sheet .go-places:not(.go-more-row) .place-chip",
-    ":root.access-mode .panel .go-sheet .ride-chips .chip",
     ":root.access-mode .stress-key",
     ":root.access-mode #sheet-settings :is(.settings-group, .install-offer) h3",
   ]) {

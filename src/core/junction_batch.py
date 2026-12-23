@@ -840,13 +840,14 @@ def collect(client, folder: Path) -> Collected:
             done.failed += 1
 
     for batch_id, batch in found["batches"].items():
-        if batch["collected"]:
+        path = folder / "requests" / f"{batch_id}.json"
+        if batch["collected"] or not path.is_file():  # another work folder's (`pending`)
             continue
         got = caller.call(lambda c, b=batch_id: c.messages.batches.retrieve(b))
         if got.processing_status != "ended":
             done.still_running.append(batch_id)
             continue
-        held = json.loads((folder / "requests" / f"{batch_id}.json").read_text())
+        held = json.loads(path.read_text())
         pass_ = batch["pass"]
         before, accepted_before = done.usd, done.accepted
         # Read whole inside the call, so a 401 part-way is retried from the start.
@@ -899,6 +900,7 @@ def collect(client, folder: Path) -> Collected:
                 message = ask_now(caller, Ask(model, pass_, items, earlier))
             except Exception:  # noqa: BLE001 - asked again at the next submit
                 again(pass_, ids)
+                save(found)
                 continue
             done.refused += 1
             again(pass_, _take(folder, found, done, pass_, model, "now", message, ids, False))

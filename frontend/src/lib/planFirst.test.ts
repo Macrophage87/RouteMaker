@@ -21,7 +21,7 @@ import {
 } from "./planFirst.ts";
 
 const p = (lon: number, lat = 38.9): LonLat => [lon, lat];
-const words = { ride: "Default", traffic: "Balanced", hills: "Avoids hills" };
+const words = { ride: "Everyday", traffic: "Balanced", hills: "Avoids hills" };
 
 test("the plan reads as sentences: start, stops, via points, end, then the ride", () => {
   const marks = new ViaMarks();
@@ -36,7 +36,7 @@ test("the plan reads as sentences: start, stops, via points, end, then the ride"
   const sentences = planSentences(points, marks.isVia, false, (q) => names.get(q), words);
   assert.equal(
     sentencesText(sentences),
-    "Start at Union Station. Stop at Eastern Market, then Union Market. Pass through Rock Creek Trail (via). End at Silver Spring. Default ride, balanced, avoids hills.",
+    "Start at Union Station. Stop at Eastern Market, then Union Market. Pass through Rock Creek Trail (via). End at Silver Spring. Everyday ride, balanced, avoids hills.",
   );
   // Each name links to its point; the ride type and each slider to their editors.
   const targets = sentences.flat().flatMap((phrase) => (phrase.target ? [phrase.target] : []));
@@ -67,7 +67,7 @@ test("a spot named for what is near it is said \"near\", never \"at near\" (P10)
   const none = new ViaMarks().isVia;
   const near = (q: LonLat) => (q[0] === -77 ? "Connecticut Avenue Northwest" : "near Capitol Stones");
   const text = sentencesText(planSentences([p(-77), p(-76.99)], none, false, near, words));
-  assert.equal(text, "Start at Connecticut Avenue Northwest. End near Capitol Stones. Default ride, balanced, avoids hills.");
+  assert.equal(text, "Start at Connecticut Avenue Northwest. End near Capitol Stones. Everyday ride, balanced, avoids hills.");
   assert.doesNotMatch(text, /at near/);
   const loop = sentencesText(planSentences([p(-76.99), p(-77)], none, true, near, words));
   assert.match(loop, /^Start and finish near Capitol Stones\. Stop at Connecticut Avenue Northwest\./);
@@ -75,14 +75,14 @@ test("a spot named for what is near it is said \"near\", never \"at near\" (P10)
 
 test("an unfinished plan says what to do next, and a loop starts and finishes at its start", () => {
   const none = new ViaMarks().isVia;
-  assert.equal(sentencesText(planSentences([], none, false, () => undefined, { ride: "Default", traffic: null, hills: null })), "Start: tap the map or search for a place. Default ride.");
+  assert.equal(sentencesText(planSentences([], none, false, () => undefined, { ride: "Everyday", traffic: null, hills: null })), "Start: tap the map or search for a place. Everyday ride.");
   assert.equal(
     sentencesText(planSentences([p(-77)], none, false, () => undefined, words)),
-    "Start at a point on the map. End: tap the map or search for a place. Default ride, balanced, avoids hills.",
+    "Start at a point on the map. End: tap the map or search for a place. Everyday ride, balanced, avoids hills.",
   );
   assert.equal(
     sentencesText(planSentences([p(-77), p(-77.1)], none, true, () => "Here", words)),
-    "Start and finish at Here. Stop at Here. Default ride, balanced, avoids hills.",
+    "Start and finish at Here. Stop at Here. Everyday ride, balanced, avoids hills.",
   );
 });
 
