@@ -134,6 +134,13 @@ ENGINE = """<figure id="fig-engine" class="has-narrow">
 <figcaption>A plan answers at once; a later look can offer a calmer route afterwards.</figcaption>
 </figure>"""
 
+# The numbers fig-junction draws, held to the code by tests/test_about_figures_match_code.py.
+# Movement -> base cost, feet of quiet street (`intersections`' *_FT constants).
+JUNCTION_FT = {
+    "stop, LTS 4": 4000, "stop, LTS 3": 1600, "left, LTS 4": 4000, "left, LTS 3": 800,
+    "signal, LTS 4": 600, "signal, LTS 3": 150, "all-way stop": 75,
+}
+
 JUNCTION = """<figure id="fig-junction" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 840 260" role="img" aria-labelledby="fig-junction-t fig-junction-d" focusable="false" style="min-width:600px">

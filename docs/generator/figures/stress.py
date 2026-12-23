@@ -268,6 +268,18 @@ AVOID_FLOW = """<figure id="fig-avoid-flow" class="has-narrow">
 <figcaption>Closed means never routed; Avoid means legal, but a route pays extra to use it.</figcaption>
 </figure>"""
 
+# The numbers fig-ride-costs draws, held to the code by tests/test_about_figures_match_code.py.
+# Row -> (ride types, LTS 3 and LTS 4 calm miles a mile at the start of the slider, the top of the
+# five modeled roads' range).
+RIDE_COSTS_DRAWN = {
+    "Fast": ((("fast", None),), 1.4, 2.3),
+    "Group Ride, Mountain Goat": ((("group-ride", None), ("mountain-goat", None)), 2.9, 6.3),
+    "Default, Gravel, E-bike, Cargo": ((("default", None), ("gravel", None), ("ebike", None), ("cargo", "cargo")), 5.8, 16),
+    "Cargo with passengers, Tandem": ((("cargo", "people"), ("tandem", None)), 6.8, 19),
+    "Trailmaxxing, Novice and Nervous": ((("trailmaxxing", None), ("novice", None)), 6, 11),
+    "Mass Ride": ((("mass-ride", None),), 1, 1),
+}
+
 RIDE_COSTS = """<figure id="fig-ride-costs" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 640 270" role="img" aria-labelledby="fig-ride-costs-t fig-ride-costs-d" focusable="false" style="min-width:460px">

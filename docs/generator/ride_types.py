@@ -64,6 +64,16 @@ transit.</li>
 
 """
 
+# The numbers fig-starts draws, held to the code by tests/test_about_figures_match_code.py.
+# Ride type (and carrying choice) -> where it starts the traffic slider (`presets.stress_start`).
+STARTS_DRAWN = {
+    ("mass-ride", None): 0, ("fast", None): 10, ("group-ride", None): 40, ("mountain-goat", None): 40,
+    ("road-bike", None): 40, ("default", None): 70, ("gravel", None): 70, ("ebike", None): 70,
+    ("bike-transit", None): 70, ("cargo", "cargo"): 70, ("cargo", "people"): 80, ("tandem", None): 80,
+    ("bikeshare", None): 80, ("bikeshare-transit", None): 80, ("rebalance", None): 80,
+    ("mountain-bike", None): 80, ("novice", None): 100, ("trailmaxxing", None): 100,
+}
+
 COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <figure id="fig-starts" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
@@ -470,6 +480,14 @@ each part of the run gets its share, and the way with the most trail and fewest 
 taken.</li>
 </ul>
 """
+
+# The numbers fig-weights draws, held to the code by tests/test_about_figures_match_code.py.
+# Weight set -> (ride types drawn under it, its LTS 2, LTS 3, LTS 4 and Avoid weights) (`presets.Exposure`).
+WEIGHTS_DRAWN = {
+    "Standard": (("default", "fast", "group-ride"), (0.03, 1, 2, 3)),
+    "Stress-averse": (("bikeshare", "rebalance", "bikeshare-transit", "mountain-bike"), (0.03, 1, 8, 16)),
+    "Not in control": (("trailmaxxing", "tandem"), (0.25, 1, 8, 16)),
+}
 
 COSTS = f"""<h2 id="costs">How much a busy road costs</h2>
 <p>RouteMaker compares routes in calm miles: a mile of quiet street counts as 1, and a busier mile
@@ -879,6 +897,13 @@ since midnight, kept on this device only. <strong>Do another trip</strong> plans
 <strong>Finish session</strong> ends.</p>
 """
 
+# The numbers fig-fast-busy draws, held to the code by tests/test_about_figures_match_code.py.
+# Miles of one unbroken LTS 4 stretch -> minutes a more direct route must save to add it
+# (`presets.fast_direct_reading`), the rate for each mile, and what 4.5 and Avoid count as.
+FAST_BUSY_DRAWN = {0.25: 1, 0.5: 2, 1: 4, 2: 10, 3: 18}
+FAST_BUSY_RATES = (4, 6, 8)
+FAST_BUSY_WEIGHTS = {"LTS 4.5": 1.25, "Avoid": 1.5}
+
 ADVENTURE = f"""<h2 id="adventure">Adventure ride types</h2>
 <p>For riding for its own sake:</p>
 <ul>
@@ -1151,6 +1176,11 @@ from; for a point outside DC, the app offers Group Ride with trails off. Its met
 
 </div></details>
 """
+
+# The numbers fig-notches draws, held to the code by tests/test_about_figures_match_code.py.
+# The Traffic slider's named notches (`presets.STRESS_NOTCHES`).
+NOTCHES = ((10, "Traffic tolerant"), (25, "Direct"), (40, "Balanced"), (70, "Prefers quiet"),
+           (80, "Low-stress"), (90, "Calm"), (100, "Calm at any cost"))
 
 OPTIONS = f"""<h2 id="options">Options for any ride type</h2>
 <p>Two sliders and a few switches work on any ride type: how much traffic you accept, how you feel about hills, and

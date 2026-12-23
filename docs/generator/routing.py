@@ -240,6 +240,22 @@ with each climb and junction wait counted where it is along the route, and then 
 
 """
 
+# The numbers fig-costs draws, held to the code by tests/test_about_figures_match_code.py.
+# Row -> (ride types, LTS 3 and LTS 4 calm miles a mile at the start of the slider, low and high of
+# the five modeled roads). Also fig-slider: position -> `use_roads`, and above 80 the calm rate.
+COSTS_DRAWN = {
+    "Mass Ride": ((("mass-ride", None),), (1, 1), (1, 1)),
+    "Fast": ((("fast", None),), (1.22, 1.36), (2.11, 2.34)),
+    "Group Ride, Mountain Goat": ((("group-ride", None), ("mountain-goat", None)), (1.93, 2.85), (5.38, 6.25)),
+    "Road Bike": ((("road-bike", None),), (1.93, 2.85), (5.38, 6.25)),
+    "Default, Gravel, E-bike, Cargo (cargo)": (
+        (("default", None), ("gravel", None), ("ebike", None), ("cargo", "cargo")), (2.88, 5.79), (12.85, 15.83)),
+    "Cargo with passengers, Tandem": ((("cargo", "people"), ("tandem", None)), (3.16, 6.84), (15.61, 19.42)),
+    "Trailmaxxing (no target)": ((("trailmaxxing", None),), (6, 6), (11, 11)),
+}
+SLIDER_USE_ROADS = {0: 1, 70: 0.10, 80: 0}
+SLIDER_CALM_RATE = {85: 0.6, 90: 1.8, 95: 4.4, 100: 10}
+
 COSTS = f"""<h2 id="costs">What each level costs</h2>
 <p>A route's cost is counted in <strong>calm miles</strong>: a mile of quiet street counts as 1, and a busier
 mile counts as if it were longer. On Default a mile of LTS 3 counts about 3 to 6 calm miles, and a mile of LTS 4
@@ -543,6 +559,10 @@ route's riding on LTS 3, LTS 4 and Avoid, and accepts a longer route for less of
 <p>None of these change a road's rating: they change only what a route through it costs.</p>
 
 """
+
+# The numbers fig-junction-rated draws, held to the code by tests/test_about_figures_match_code.py.
+# Rated level -> calm miles (`intersections.RATER_COST_FT`; "2, give way" is RATER_GIVE_WAY_FT).
+RATED_DRAWN = {"2, give way": 0.08, "2.5": 0.15, "3": 0.30, "3.5": 0.53, "4": 0.76, "4.5": 1.4, "5": 2.0}
 
 JUNCTIONS = f"""<h2 id="junctions">Junctions</h2>
 <p>Crossing or turning onto a busy road is often the most stressful part of a ride, so each junction adds a cost in
@@ -1472,6 +1492,12 @@ high tide within 90 minutes of when you pass the station is the last issue, such
 </div></details>
 
 """
+
+# The numbers fig-ice draws, held to the code by tests/test_about_figures_match_code.py.
+# Ice level -> weight on every ice price (`ice_spots.LEVELS`); a level 5 report's minutes, the days
+# it takes to halve and the day it is gone (`winter_reports`).
+ICE_DRAWN = {"slight": 0.25, "possible": 0.5, "likely": 1, "expected": 2}
+ICE_REPORT = {"minutes": 60, "halving_days": 1, "gone_days": 7}
 
 ICE = f"""<h2 id="ice">Ice and snow</h2>
 <p>When ice or snow is likely, or riders reported it on the route, RouteMaker plans for ice: steep descents, bridges
