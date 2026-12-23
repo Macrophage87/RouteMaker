@@ -222,9 +222,13 @@ same_id() { printf '%s' "$1" | sed 's/[0-9][0-9.]*/N/g' | sha256sum | cut -c1-16
 # Who an alert tags: $RM_STATE/alert-tag's first line, else @everyone (the owner, 2026-12-23, so
 # a night alert reaches his phone). "none" tags no one; a user is <@ID>.
 QUIET_KEYS=" transit scorecard scorecard-failed kept-db reports-live slow-plans "
-alert_tag() { # key id
+# check_operations' lines that mean a backup may be lost: only these tag an operations alert
+# (a missing backup posts under its own key, backup-missing, tagged).
+DATA_LOSS_LINES='^(stale: |wedged job: [0-9]+ )nightly_backup '
+alert_tag() { # key id [message]
 	local t=@everyone
 	case "$QUIET_KEYS" in *" $1 "*) return 0 ;; esac
+	[ "$1" != operations ] || grep -qE "$DATA_LOSS_LINES" <<<"${3-}" || return 0
 	[ "$1" != deploy ] || case "$2" in waiting* | held* | interrupted* | disk) return 0 ;; esac
 	[ -f "$RM_STATE/alert-tag" ] && t=$(head -n 1 "$RM_STATE/alert-tag" | tr -d '\r' | xargs)
 	case "$t" in none) ;; @everyone | @here | "<@"[0-9!]*">") printf '%s' "$t" ;;
@@ -241,7 +245,7 @@ cmd_send() { # key id message
 	if [ -f "$file" ] && [ "$(head -n 1 "$file")" = "$2" ] && [ -z "$(find "$file" -mmin +"$REPEAT_MIN" 2>/dev/null)" ]; then
 		return 0
 	fi
-	if post "$3" "$(alert_tag "$1" "$2")"; then printf '%s\n%s\n' "$2" "$3" >"$file"; fi
+	if post "$3" "$(alert_tag "$1" "$2" "$3")"; then printf '%s\n%s\n' "$2" "$3" >"$file"; fi
 	return 0
 }
 cmd_clear() { # key message
@@ -309,7 +313,8 @@ cmd_watch() {
 	elif [ -n "$ran" ]; then
 		cmd_clear transit "no transit timetable is about to run out"
 	fi
-	out=$(printf '%s\n' "$out" | grep -v '^no backup:' | grep -v '^transit:' | grep -v '^[[:space:]]*$')
+	# A pause is said, not alerted (check_operations exits 0 on it alone): left out of the post.
+	out=$(printf '%s\n' "$out" | grep -vE '^(no backup|transit|paused):|^[[:space:]]*$')
 	if [ "$rc" = 0 ] || { [ -n "$backup$transit" ] && [ -n "$ran" ] && ! grep -qvE '^[0-9]+ stale task\(s\), ' <<<"$out"; }; then
 		cmd_clear operations "check_operations is clear again"
 	else

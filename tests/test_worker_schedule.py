@@ -2475,12 +2475,16 @@ def test_no_dump_is_kept_past_the_week_deleted_accounts_are_promised() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
-def test_the_heartbeat_task_writes_a_row_that_the_alert_reads() -> None:
+def test_the_heartbeat_task_writes_a_row_that_the_alert_reads(monkeypatch) -> None:
     """The plan's worker health check. A stalled worker stops writing every
     other alert row too, but their windows are 26 and 12 hours, so without this
     a dead worker takes half a day to notice."""
+    from core import runs
     from core.models import ScheduledRun
     from core.runs import stale_tasks
+
+    # Off the schedule: a scheduled task never seen is one whose first tick has not come.
+    monkeypatch.setattr(runs, "scheduled_task_names", lambda: set())
 
     now = timezone.now()
     # A deployment old enough for the heartbeat's ten-minute window to have
@@ -2521,11 +2525,15 @@ def test_the_verification_refuses_a_dump_that_carries_what_it_must_not() -> None
 
 
 @pytest.mark.django_db
-def test_an_alert_reads_the_absence_of_a_recent_success() -> None:
+def test_an_alert_reads_the_absence_of_a_recent_success(monkeypatch) -> None:
     """A rebuild that stopped being scheduled emits no error at all, so an alert
     built on errors stays silent through exactly the outage it exists for."""
+    from core import runs
     from core.models import ScheduledRun
     from core.runs import STALE_AFTER, stale_tasks
+
+    # Nothing on the schedule: a scheduled task never seen has not had its first tick.
+    monkeypatch.setattr(runs, "scheduled_task_names", lambda: set())
 
     now = timezone.now()
     # A deployment that has been up long enough for every window to have
