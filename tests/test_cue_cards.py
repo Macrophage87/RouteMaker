@@ -76,6 +76,28 @@ def test_a_blazed_trail_with_no_name_is_named_unnamed_trail_and_an_unnamed_road_
     assert [r["road"] for r in rows] == ["K St NW", "Unnamed Trl", "", ""]
 
 
+def test_a_turn_across_a_road_and_a_circles_exit_say_so() -> None:
+    """As the phone images from Plan (lib/cueSheetPdf.ts rowOf): the arrow alone does not."""
+    circle = {"number": 3, "circle": "Dupont Circle Northwest"}
+    rows = cue_cards.cue_rows(
+        _answer(
+            [
+                _stretch(0, "K Street Northwest"),
+                _stretch(400, "Q Street Northwest", "left", across="16th Street Northwest"),
+                _stretch(900, "path", "right", across="the road"),
+                _stretch(1500, "P Street Northwest", "left", exit=circle),
+            ]
+        )
+    )
+    assert [r["reason"] for r in rows] == [
+        "",
+        "Cross 16th St NW first",
+        "Cross the road first",
+        "3rd exit",
+        "",
+    ]
+
+
 def test_a_jog_is_one_row_and_one_arrow_through_its_turns() -> None:
     answer = _answer(
         [

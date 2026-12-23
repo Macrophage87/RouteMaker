@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 
 from . import preview_basemap, preview_glyphs, preview_glyphs_small, route_view_map
-from .share_preview import _glyph_data, text_width
+from .share_preview import _glyph_data, fold, text_width
 
 WIDTH = 1200
 PAD = 40
@@ -113,7 +113,7 @@ class Canvas:
         data = _glyph_data(g.__name__)
         colour = rgb(colour)
         x, top = round(x), round(baseline) - g.ASCENT
-        for ch in words:
+        for ch in fold(words):
             advance, left, width, offset = g.GLYPHS.get(ch) or g.GLYPHS["?"]
             for row in range(g.HEIGHT):
                 base = offset + row * width
