@@ -11535,14 +11535,15 @@ def my_shared_routes(request):
     errors_as_json,
 )
 def my_drafts(request):
-    """Listed in Load route beside the saved routes, each route's newest revision (the owner,
+    """Listed in Load route beside the saved routes, each route's newest linked revision (the owner,
     2026-11-09: "They should be listed just like saved routes, just ones that disappear"), with
     when it goes. Opened by its link's id (GET /api/shared-routes/{id}); saved with POST
     /api/me/routes and `from_draft`."""
-    from .connector import newest_drafts
+    from .connector import linked_revision, newest_drafts
     from .models import ConnectorDraft, SharedRoute
 
-    drafts = newest_drafts(ConnectorDraft.objects.filter(user=request.user))
+    newest = newest_drafts(ConnectorDraft.objects.filter(user=request.user))
+    drafts = [row for row in map(linked_revision, newest) if row is not None]
     links = {
         link.connector_draft_id: link
         for link in SharedRoute.objects.filter(
@@ -11558,7 +11559,7 @@ def my_drafts(request):
     out = []
     for draft in drafts:
         link = links.get(draft.pk)
-        if link is None:  # its link was never kept: nothing to open
+        if link is None:  # its link was turned off: nothing to open
             continue
         out.append(
             {

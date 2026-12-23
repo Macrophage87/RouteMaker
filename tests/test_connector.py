@@ -1493,6 +1493,36 @@ class TestDraftsListed:
         found = call(token, "my_drafts", {"search": "sandwich"})["structuredContent"]["drafts"]
         assert [d["draft_id"] for d in found] == [revised["draft_id"]]
 
+    def test_a_revision_with_no_link_leaves_the_route_listed(self, planner) -> None:
+        """Stop names given to cue_cards make a revision with no link of its own: Load route
+        lists the route by its newest linked revision, until it is saved or deleted."""
+        user, tokens, _ = tokens_for()
+        token = tokens["access_token"]
+        points = [[-77.03, 38.9], [-77.025, 38.905], [-77.02, 38.91]]
+        planned = call(token, "plan_route", {"points": points, "name": "Coffee ride"})
+        first = planned["structuredContent"]
+        named = {"draft_id": first["draft_id"], "stop_names": {"1": "Coffee"}}
+        call(token, "cue_cards", named)
+        browser, _user, csrf = signed_in(user)
+
+        def listed() -> list:
+            return [d["id"] for d in browser.get("/api/me/drafts", **addr()).json()["drafts"]]
+
+        route_id = self.route_id(first)
+        assert listed() == [route_id]
+        # A link the rider turned off brings back no earlier one.
+        revised = call(token, "revise_route", {"draft_id": first["draft_id"]})["structuredContent"]
+        newest = SharedRoute.objects.filter(pk=self.route_id(revised))
+        newest.update(revoked_at=timezone.now())
+        assert listed() == []
+        ConnectorDraft.objects.filter(draft_id=revised["draft_id"]).delete()
+        assert listed() == [route_id]
+        shared = browser.get(f"/api/shared-routes/{route_id}", **addr()).json()
+        body = {k: shared[k] for k in ("name", "source", "line", "distance_m", "inputs")}
+        r = send(browser, "post", "/api/me/routes", {**body, "from_draft": route_id}, csrf)
+        assert r.status_code == 201, r.content
+        assert listed() == []
+
     def test_drafts_are_not_shared_links_and_are_only_the_rider_s(self, planner) -> None:
         user, tokens, _ = tokens_for()
         self.plan(tokens["access_token"])

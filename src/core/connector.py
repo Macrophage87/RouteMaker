@@ -689,6 +689,26 @@ def newest_drafts(rows, archived: bool = False) -> list:
     return out
 
 
+def linked_revision(row):
+    """`row`, or where no link was ever made for it (stop names given to cue_cards, a share the
+    site refused), the newest earlier revision of its route with one, still kept and not saved;
+    None without any."""
+    if row.shared_links.exists():
+        return row
+    root = row.root or row.draft_id
+    return (
+        ConnectorDraft.objects.filter(
+            Q(root=root) | Q(draft_id=root),
+            user_id=row.user_id,
+            created_at__gte=timezone.now() - ConnectorDraft.KEPT,
+            saved_at__isnull=True,
+            shared_links__isnull=False,
+        )
+        .order_by("-created_at", "-pk")
+        .first()
+    )
+
+
 def mark_saved(row) -> None:
     """The route this draft is was saved: it and the earlier drafts of its route are no longer
     listed. A later revision is a new draft, listed again."""
