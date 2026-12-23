@@ -4691,7 +4691,7 @@ export function App() {
   // A saved route's line about today's map (more than 5% apart in distance), with Update route.
   // A fixed route's (the owner, 2026-11-10: "Update route can be offered when a closure occurs on a road"): closures on
   // its line now, with Update route; never the distance line, its line being the route.
-  const [savedNote, setSavedNote] = useState<{ key: string; savedM: number; todayM: number } | { key: string; closed: true } | null>(null);
+  const [savedNote, setSavedNote] = useState<{ key: string; savedM: number; todayM: number } | { key: string; closed: true } | { key: string; said: string } | null>(null);
   const [myRoutesVersion, setMyRoutesVersion] = useState(0);
   // The saved route on screen (opened from My routes, or saved last): in Plan, saved again under its own name it
   // is a new version of that route (lib/savedRoutes.ts versionOf). A new file, a link, a kept or shared route or Clear forget it.
@@ -4827,7 +4827,18 @@ export function App() {
     }
     const asked = pointsRef.current;
     const stretches = closedStretches(pending.line, pending.closures, pending.index);
-    announce(t("Finding a way round the closures."));
+    // Shown by the route too, in the saved route's note's place: a busy planner can take a while.
+    const show = (said: string) => {
+      announce(said);
+      setSavedNote({ key: routedKey.current ?? "", said });
+    };
+    show(t("Finding a way round the closures."));
+    // Only onto the plan it was asked for: not one changed, opened or ridden meanwhile (a fitting round's points are
+    // the file's own). The file is checked again on its next download or ride.
+    const live = () => {
+      const now = pointsRef.current;
+      return !ridingNow.current && rideRef.current.imported === file && (now === asked || now === importBase.current?.points);
+    };
     // One after the other, a busy planner asked once more (v0.48.2): all at once, its small pool refused some.
     const detours: (LonLat[] | null)[] = [];
     let busy = false;
@@ -4840,17 +4851,22 @@ export function App() {
       // The detours go round what the check found: on Start ride, only the closures known to be on.
       // A detour on Start ride is for now, never Plan's start time (lib/startTime.ts).
       const dials = pending.nowOnly ? { ...planDials, closuresNow: true, startAt: undefined } : planDials;
-      const result = await askTwice(() => requestRoute(ends, rideRef.current.preset, { dials, routeOnly: true }));
+      const result = await askTwice(() => requestRoute(ends, rideRef.current.preset, { dials, routeOnly: true }), live);
+      if (!live()) {
+        setSavedNote(null);
+        return;
+      }
       busy ||= !result.ok && unanswered(result.error);
       detours.push(result.ok ? result.route.geometry.coordinates.map(([lon, lat]) => [lon, lat] as LonLat) : null);
     }
-    // Onto the plan it was asked for alone: not one changed or opened meanwhile (a fitting round's points are the
-    // file's own). The file is checked again on its next download or ride.
-    const now = pointsRef.current;
-    if (rideRef.current.imported !== file || (now !== asked && now !== importBase.current?.points)) return;
     const failed = detours.filter((d) => d === null).length;
-    announce(reroutedSaid(stretches.length, failed, busy));
-    if (failed === stretches.length) return;
+    const said = reroutedSaid(stretches.length, failed, busy);
+    if (failed === stretches.length) {
+      show(said);
+      return;
+    }
+    setSavedNote(null);
+    announce(said);
     const track = spliceDetours(pending.line, stretches, detours).map((v) => [...v]) as NonNullable<ImportedPlan["verbatim"]>["track"];
     // The plan's own points inside a closed stretch go; the rest stay where the file put them.
     const inside = (p: LonLat) => {
@@ -5515,13 +5531,17 @@ export function App() {
   const savedNoteShown = sharedNote ? (
     <p className="notice saved-note">{sharedNote}</p>
   ) : savedNote && savedNote.key === routedKey.current ? (
+    "said" in savedNote ? (
+      <p className="notice saved-note">{savedNote.said}</p>
+    ) : (
       <p className="notice saved-note">
         {"closed" in savedNote ? closureLead("open") : differenceLine(savedNote.savedM, savedNote.todayM)}{" "}
         <button type="button" className="link" onClick={updateSaved}>
           {UPDATE_ROUTE()}
         </button>
       </p>
-    ) : null;
+    )
+  ) : null;
 
   const backToRideOpener = () => {
     const opener = rideOpener.current;

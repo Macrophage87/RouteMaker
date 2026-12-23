@@ -483,9 +483,9 @@ full width under the map while it is open. Not on Mass Ride or a transit trip.</
 route while you would ride it, such as a thunderstorm, ice, heat, strong gusts or a National Weather Service alert, with
 "+2" for two more, or just the temperature at the start when nothing is of note. Until it comes, the route's warnings
 show any NWS alert in force along it, each with an <strong>NWS notice</strong> link, and a rain line such as "Rain
-expected in about 20 min, near mile 5.0 (8.0 km)." with <strong>Forecast: Open-Meteo</strong> beside it {c("nws_api", "openmeteo")}. "Weather alerts may be missing"
-means the alerts could not be checked for some or all of the route; Ride weather's sources say it too, in a ride as well. Leaving now,
-or at a plan's start time up to 40 hours ahead (not when the plan's traffic is set to a time of week). </p>
+expected in about 20 min, near mile 5.0 (8.0 km)." with <strong>Forecast: Open-Meteo</strong> beside it {c("nws_api", "openmeteo")}.
+Leaving now, or at a plan's start time up to 40 hours ahead (not when the plan's traffic is set to a time of week). "Weather alerts may be missing" means they could not be checked for
+some or all of the route.</p>
 <p>The line opens
 <strong>Ride weather</strong>, which nearly fills the screen: <strong>Leaving</strong> (Now, or any half hour in the next
 day); the most urgent issue and what it does to a rider; for heat, cold, wind, rain or a thunderstorm, its figure hour by

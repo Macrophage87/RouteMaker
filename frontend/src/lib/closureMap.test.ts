@@ -426,7 +426,7 @@ test("after a ride, closures added during it go under the names that came home",
 
 test("a detour the planner was too busy to look for is not said as no way round", () => {
   assert.match(reroutedSaid(2, 2), /^No way round/);
-  assert.equal(reroutedSaid(2, 2, true), "The planner is busy; the route is as it was. Try again in a moment.");
+  assert.equal(reroutedSaid(2, 2, true), "The planner is busy; the route is as it was. Try again soon.");
   assert.equal(reroutedSaid(3, 1, true), "Rerouted around 2 of 3 closures; the planner was busy for the rest.");
   assert.match(reroutedSaid(2, 0, false), /^Rerouted around the 2 closures/);
 });

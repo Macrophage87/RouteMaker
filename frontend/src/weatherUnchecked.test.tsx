@@ -47,6 +47,13 @@ for (const mode of ["go", "plan"] as const) {
   });
 }
 
+test("the whole check failing says it too, beside the weather line", async () => {
+  const page = await openApp({ mode: "go", hash: HASH, answer: (path, body) => (path === "/api/weather/check" ? new Response("{}", { status: 503 }) : weather([])(path, body)) });
+  await page.until(() => page.all("button", /^Weather: /)[0]);
+  await page.until(() => times([...document.querySelectorAll(".weather-lines")].map(seen).join(" ")) === 1);
+  await page.unmount();
+});
+
 const LINE: LonLat[] = Array.from({ length: 50 }, (_, i) => [-77.05 + i * 0.0005, 38.9]);
 const ROUTE = { geometry: { type: "LineString", coordinates: LINE }, distance_m: 2150, duration_s: 500, preset: "default", stress_spans: [{ from_m: 0, to_m: 2150, tier: 2, facility: null }], description: [], steps: [] } as unknown as RouteResponse;
 
