@@ -167,3 +167,30 @@ test("Best order asks at the rider's own speed", async () => {
   assert.equal(bodies(page, "/api/stop-order")[0]?.cycling_speed_kmh, bodies(page, "/api/route")[0].cycling_speed_kmh);
   assert.ok(bodies(page, "/api/stop-order")[0].cycling_speed_kmh > 0);
 });
+
+test("a Group Ride changed after its link went out is asked about before it goes out again; a link opened since is not", async (t) => {
+  const sent: string[] = [];
+  Object.defineProperty(navigator, "share", { configurable: true, value: async ({ url }: { url: string }) => void sent.push(url) });
+  t.after(() => delete (navigator as any).share);
+  const page = await openApp({ mode: "plan", hash: FOUR.replace("default", "group-ride"), answer: site() });
+  const asked = () => page.text().includes("Same ride or a new one?");
+  const share = async () => {
+    await press(page, "Share");
+    await press(page, "Share route");
+    await page.wait(200);
+  };
+  await share();
+  assert.equal(sent.length, 1, "its first link goes out unasked");
+  await press(page, "Remove Stop 2");
+  await press(page, "Update route");
+  await share();
+  assert.ok(asked(), "changed since");
+  await act(async () => {
+    page.container.querySelector(".same-ride-dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  assert.ok(!asked());
+  await openLink(page, "#p=-77.06000,38.90000;-77.05500,38.91000;-77.03500,38.90500;-77.02500,38.92000&preset=group-ride&v=2");
+  await share();
+  assert.ok(!asked(), "another plan, whose link has not gone out");
+  assert.equal(sent.length, 2);
+});

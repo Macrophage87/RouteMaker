@@ -747,7 +747,8 @@ def _own_context(fn):
 
 def _skipped_for_time() -> None:
     """A check left out because too little of the budget was left for it, or a read of the
-    segment table that failed (its names, walks or notes are then missing): counted as a
+    segment table that failed (its names, walks or notes are then missing), or a road look-up
+    of a router that is down (`beside_roads`, `street_front`): counted as a
     failed router call, so the plan answered without it is not kept in the answer cache
     (`core.route_cache.keepable`)."""
     timing.record_call(0.0, True)
@@ -12479,7 +12480,7 @@ def _plan(
     if easy_held and easy_info is not None and trip is not easy_trip:
         again = easy_mtb.reread(trip, variant, trace_costing, deadline, traces, easy_asked)
         if again is not None:
-            easy_info.update({**again, "rounds": easy_info.get("rounds", 0)})
+            easy_info.update(easy_mtb.read_again(easy_info, again))
 
     timing.step("avoid")
     # A long calm plan searched in legs of its own answers in the plan's legs: the
@@ -13389,7 +13390,7 @@ def _plan(
     if cut_short and easy_held and easy_info is not None:
         again = easy_mtb.reread(trip, variant, trace_costing, deadline, traces, easy_asked)
         if again is not None:
-            easy_info.update({**again, "rounds": easy_info.get("rounds", 0)})
+            easy_info.update(easy_mtb.read_again(easy_info, again))
     # The pass that rule weighed, taken or not, and why not (`refused`); null where the route
     # never comes back past its start.
     answered["start_pass"] = start_pass or None

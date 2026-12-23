@@ -338,8 +338,6 @@ fi
 # database and fire under the first. The lock goes when this process ends.
 lock_file="${work%/*}/.box-rebuild.lock"
 holder_file="${work%/*}/.box-rebuild.run"
-# The run whose restore the database holds.
-db_run_file="${work%/*}/.box-rebuild.db"
 if [ "$preflight_only" = 1 ]; then
 	: # a test below: it never takes the lock
 elif exec 9>"$lock_file" && ! flock -n 9; then
@@ -572,8 +570,12 @@ manifest() { sed -n "s/^$1=//p" "$manifest_file" | tail -n1; }
 data_owner_file="$data_root/.cloud-run"
 claim_data() { echo "$url" | $SUDO tee "$data_owner_file" >/dev/null; }
 data_owner=$(cat "$data_owner_file" 2>/dev/null || true)
-if [ "$preflight_only" = 0 ] && [ -n "$data_owner" ] && [ "$data_owner" != "$url" ] && ! done_already export &&
+data_replaced=0
+if [ -n "$data_owner" ] && [ "$data_owner" != "$url" ] && ! done_already export &&
 	{ done_already data || done_already restore || done_already fire; }; then
+	data_replaced=1
+fi
+if [ "$data_replaced" = 1 ] && [ "$preflight_only" = 0 ]; then
 	note "$data_root and its database hold another run's data ($data_owner); this run unpacks, restores and builds again from its own inputs"
 	for x in data restore census fire wait after beta failed; do rm -f "$state/$x.done"; done
 	rm -f "$state/job" "$state/fired-before" "$state/fresh-wanted" "$state/failed-after-swap"
@@ -788,21 +790,18 @@ started=$(cat "$state/commit" 2>/dev/null || true)
 	die "this run was started at commit $started and MANIFEST.txt names $commit; send the inputs to a new run name, or remove $state to start this run again"
 sf_pass
 
-# One database serves every run on the box, and each restore replaces it. So a run that has not
-# restored stops while another's build may be only here, and one whose database a later run
-# replaced stops rather than build or export that run's map as its own.
+# One database serves every run on the box, and each restore replaces it. So a run that is to
+# restore (a new one, or one whose data a later run replaced) stops while another's build may be
+# only here.
 sf_test "the box's database is free for this run"
-db_run=$(cat "$db_run_file" 2>/dev/null || true)
-if ! done_already restore; then
+if [ "$data_replaced" = 1 ] || ! done_already restore; then
 	for other in "${work%/*}"/*/; do
 		other=$(basename "$other")
 		[ "$other" != "$run" ] && built_not_sent "$other" || continue
 		# Not exported, and its database replaced since: nothing is left to save.
-		[ -e "${work%/*}/$other/state/export.done" ] || [ "${db_run:-$other}" = "$other" ] || continue
+		[ -e "${work%/*}/$other/state/export.done" ] || [ "${data_owner##*/}" = "$other" ] || [ -z "$data_owner" ] || continue
 		die "run $other is built and its result is not seen in S3. To keep it, first run on the box: box-rebuild.sh $parent/$other. To give it up, delete its @reboot line (crontab -e), then ${work%/*}/$other"
 	done
-elif [ "${db_run:-$run}" != "$run" ] && ! done_already export; then
-	die "run $db_run has replaced this run's database. Send the inputs to a new run name, or remove $state to start this run again"
 fi
 sf_pass
 
@@ -1394,7 +1393,6 @@ step restore
 if ! done_already restore; then
 	note "restoring $backup into a fresh database"
 	compose down
-	echo "$run" >"$db_run_file"
 	$SUDO rm -rf "${data_root:?}/postgres"
 	# The earlier runs' graphs went at step prune-early; prepare_data_root.sh puts
 	# tiles/<variant>/current back.

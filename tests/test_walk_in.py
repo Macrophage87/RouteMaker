@@ -456,6 +456,31 @@ def test_a_trail_past_the_cut_is_not_in_the_trail_figures(
     assert body[field][figure] == 0.0
 
 
+@pytest.mark.django_db
+@pytest.mark.usefixtures("weekday_clock", "segments")
+@pytest.mark.parametrize(
+    ("ride", "field"),
+    [
+        ({"preset": "mountain-bike"}, "mtb"),
+        ({"preset": "default", "easy_mtb": True}, "easy_mtb"),
+    ],
+)
+def test_a_cut_ride_still_says_its_trail_search_ran_out_of_time(
+    client, monkeypatch, ride, field
+) -> None:
+    """The answer cache reads it (`route_cache.keepable`): the next ask searches again."""
+    module = getattr(routing, field)
+    settle = module.settle
+
+    def out_of_time(*args, **kwargs):
+        trip, info = settle(*args, **kwargs)
+        return trip, {**info, "limited": "time"}
+
+    monkeypatch.setattr(module, "settle", out_of_time)
+    body = cut_plan(client, monkeypatch, **ride)
+    assert body[field]["limited"] == "time"
+
+
 # The R7 panel, E-bike 3: King St Metro to Rosslyn began on a one-way service road whose exit
 # turns away from the trip, rode about 500 m out and back with a U-turn in a 10 m stub, and
 # came back past the start. The end's rule (`pass_walk_end`), at the start.

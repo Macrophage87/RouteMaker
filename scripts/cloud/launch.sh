@@ -990,6 +990,13 @@ began=$(date +%s)
 deadline=$((began + TIMEOUT_S))
 last_report=$began
 failing=0
+# Another poll AWS did not answer: said at the third in a row, then at every tenth.
+note_failing() {
+	failing=$((failing + 1))
+	if [ "$failing" = 3 ] || [ $((failing % 10)) = 0 ]; then
+		note "WARNING: AWS calls are failing (signed out? run \`aws login --remote${profile:+ --profile $profile}\` in another window); still waiting"
+	fi
+}
 last_confirm=0
 if [ "$attach" = 1 ]; then
 	walk_away
@@ -1012,10 +1019,7 @@ while :; do
 	if [ -z "$status" ] || [ -z "$state" ]; then
 		# Usually a sign-in that ran out (a command just sent can also be unknown for a moment).
 		# The box carries on regardless, and powers off at the end.
-		failing=$((failing + 1))
-		if [ "$failing" = 3 ] || [ $((failing % 10)) = 0 ]; then
-			note "WARNING: AWS calls are failing (signed out? run \`aws login --remote${profile:+ --profile $profile}\` in another window); still waiting"
-		fi
+		note_failing
 	else
 		failing=0
 	fi
@@ -1104,6 +1108,7 @@ if [ "$beta" = 1 ]; then
 		# Looked once more after the end is seen: it may have arrived in between.
 		[ -z "$ended" ] || break
 		state=$(box_state 2>/dev/null) || state=""
+		if [ -n "$state" ]; then failing=0; else note_failing; fi
 		case "$state" in stopping | stopped | shutting-down | terminated) ended="the box is $state"; continue ;; esac
 		if [ -n "$command_id" ]; then
 			status=$(aws_box ssm get-command-invocation --command-id "$command_id" --instance-id "$instance" \
@@ -1133,6 +1138,7 @@ if [ "$notes" = 1 ]; then
 			break
 		fi
 		state=$(box_state 2>/dev/null) || state=""
+		if [ -n "$state" ]; then failing=0; else note_failing; fi
 		case "$state" in
 			stopping | stopped | shutting-down | terminated)
 				note "WARNING: the box is $state with no notes.done; import-result.sh fetches whatever reached $url/notes/"
