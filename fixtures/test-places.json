@@ -28,7 +28,7 @@
     "dc-baltimore": {
       "from": {"name": "Lincoln Memorial", "lon": -77.0502, "lat": 38.8893, "names": {"state": "District of Columbia", "county": "", "city": "Washington"}, "report311": "dc"},
       "to": {"name": "Bethesda Metro Center", "lon": -77.0941, "lat": 38.9845, "names": {"state": "Maryland", "county": "Montgomery County", "city": "Bethesda"}, "report311": "moco"},
-      "highway": ["MD 355", "Wisconsin Avenue"], "feeds": ["md", "va"], "sunset": "16:49"
+      "highway": ["MD 355", "Wisconsin Avenue"], "feeds": ["md"], "sunset": "16:49"
     },
     "southwest-florida": {
       "from": {"name": "Cambier Park, Naples", "lon": -81.7975, "lat": 26.1406, "names": {"state": "Florida", "county": "Collier County", "city": "Naples"}, "report311": "naples"},

@@ -78,7 +78,7 @@ def test_a_ride_at_home_still_names_its_feed_that_is_down(two_areas) -> None:
 def test_only_the_rides_own_areas_sources_are_reported(two_areas) -> None:
     status = {**DOWN, reviewed_closures.SOURCE: workzones.CURRENT}
     assert workzones.status_for(status, BONITA) == {reviewed_closures.SOURCE: "current"}
-    assert workzones.status_for(status, DOWNTOWN) == status
+    assert workzones.status_for(status, DOWNTOWN) == {"md": "unavailable", "reviewer": "current"}
     assert workzones.SOURCE_AREAS[reviewed_closures.SOURCE] == workzones.EVERY_AREA
 
 
@@ -117,3 +117,31 @@ def test_a_ride_in_a_state_with_no_feed_says_its_closures_come_from_pages(
 @pytest.mark.parametrize("points", [CUMBERLAND, HAGERSTOWN, [*PITTSBURGH, *CUMBERLAND]])
 def test_a_ride_that_reaches_maryland_still_names_its_feed(with_the_west, points) -> None:
     assert "Maryland's feed not available" in said(points)
+
+
+RICHMOND = [[-77.4776, 37.5363], [-77.4336, 37.5388]]
+ROSSLYN = [[-77.0710, 38.8967], [-77.0850, 38.8900]]
+# Beside the river on Maryland's bank, a street's width from the outline of the state across it.
+TOWPATH = [[-77.2470, 39.0020], [-77.2480, 39.0060]]
+
+
+@pytest.mark.parametrize("points", [RICHMOND, ROSSLYN])
+def test_a_ride_within_virginia_is_not_told_of_marylands_feed(two_areas, settings, points) -> None:
+    settings.COVERAGE_JOINED = {"virginia": settings_area("virginia")}
+    assert said(points) is None
+    assert workzones.closures_on(points)["unchecked"] is None
+
+
+def test_a_ride_on_marylands_bank_is_told_of_marylands_feed(two_areas) -> None:
+    assert "Maryland's feed not available" in said(TOWPATH)
+
+
+def test_a_route_that_crosses_into_maryland_between_two_points_in_virginia_is_told(
+    two_areas,
+) -> None:
+    """What is said goes by the route's line: the rider's own points are both in Virginia."""
+    ends = [[-77.0710, 38.8967], [-77.0500, 38.8050]]
+    plan = workzones.plan_zones(ends, "weekday_offpeak")
+    line = [ends[0], [-77.0365, 38.8977], [-77.0070, 38.7900], ends[1]]
+    text = workzones.with_work_zones(body(line), plan)["work_zones"]["unchecked"]
+    assert "Maryland's feed not available" in text

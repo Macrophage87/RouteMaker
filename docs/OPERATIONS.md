@@ -4450,7 +4450,9 @@ area goes on, add its closure sources:
   out, with why. Give the page's final address: the agent follows no redirect to another host.
 - **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
   (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
-  owner (docs/SOURCES.md, "Work zones").
+  owner (docs/SOURCES.md, "Work zones"). Name it in `NAMES`, and in `SOURCE_STATES` with its
+  state; a state new to the home map needs its outline in `src/core/geodata/state-outlines.geojson`,
+  feed or not, or a ride there is told of Maryland's feeds.
 - **Closure feeds** (`core.closure_sources`) and the NPS units in the area
   (`routemaker.nps_units.UNITS`).
 - **The worker's outbound hosts**: "The closure agent on the worker" below, docs/BETA-RUNBOOK.md
@@ -4460,6 +4462,11 @@ area goes on, add its closure sources:
 Give the area a sample trip under `areas` in `fixtures/test-places.json`, which
 `tests/test_every_area.py` and `frontend/src/lib/everyArea.test.ts` run in every area; a check it
 fails is a rule that still has only the older areas in mind.
+
+When the area goes on, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
+reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them: Roanoke, Norfolk
+and Virginia Beach with `virginia-rest`; Dover, Wilmington, Newark and Ocean City with
+`maryland-delaware`.
 
 The owner, 2026-12-20: "Try to find a land manager or some relevant map every time you add a
 mountain trail." MORE's guide covers only the home box, so before an area goes on, list the land
