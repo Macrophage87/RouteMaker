@@ -5,10 +5,12 @@ by a factor, so the sizing can be checked against known answers."""
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta
 
 import pytest
 
 from core import bike_loop, dedodge, presets, routing
+from routemaker import ridetime
 from routemaker.geo import Point, haversine
 
 START = (-77.0365, 38.8977)
@@ -205,6 +207,12 @@ class TestOffered:
 PATH = "/api/route/loop-shapes"
 
 
+def _next_saturday_at_nine() -> datetime:
+    now = datetime.now(ridetime.ZONE)
+    day = now + timedelta(days=(5 - now.weekday()) % 7 or 7)
+    return day.replace(hour=9, minute=0, second=0, microsecond=0)
+
+
 @pytest.mark.django_db
 class TestEndpoint:
     def post(self, client, body: dict):
@@ -257,6 +265,50 @@ class TestEndpoint:
             bicycle = payload["costing_options"]["bicycle"]
             assert bicycle["avoid_bad_surfaces"] == presets.PAVED_SURFACE_AVOIDANCE
             assert bicycle["maneuver_penalty"] == presets.FEWER_TURNS_PENALTY_S
+
+    @pytest.mark.parametrize(
+        ("asked", "graph"),
+        [
+            ({"preset": "mountain-bike", "mtb_level": 0}, "standard"),
+            ({"preset": "trailmaxxing", "easy_mtb": True, "mtb_level": 3}, "mtb"),
+            ({"preset": "default", "depart_at": "SATURDAY"}, "weekend"),
+        ],
+    )
+    def test_the_trail_level_and_the_start_time_choose_the_graph_as_the_plans_do(
+        self, client, monkeypatch, asked, graph
+    ) -> None:
+        graphs: set[str] = set()
+        moments: list = []
+        ask = FakeAsk(factor=1.3)
+
+        def fake_ask(variant, endpoint, payload, deadline):
+            graphs.add(variant)
+            return ask(payload, 1.0)
+
+        def no_zones(*args, **kwargs):
+            moments.append(kwargs.get("at"))
+            return None
+
+        monkeypatch.setattr(bike_loop.stoporder, "_ask", fake_ask)
+        monkeypatch.setattr(bike_loop.stoporder.work_zones, "plan_zones", no_zones)
+        monkeypatch.setattr(routing, "_served_variant", lambda variant: variant)
+        monkeypatch.setattr(routing, "trace_leg", lambda *a, **k: None)
+        saturday = _next_saturday_at_nine()
+        if "depart_at" not in asked:
+            # Not today's day of the week, which picks the weekend graph on a Saturday or Sunday.
+            asked = {**asked, "when": "weekday_offpeak"}
+        else:
+            asked = {**asked, "depart_at": saturday.replace(tzinfo=None).isoformat()}
+        body = {"start": list(START), "target_distance_m": 10 * MILE, **asked}
+        answer = self.post(client, body)
+        assert answer.status_code == 200, answer.content
+        assert graphs == {graph}
+        # The closures are those in force at the start time.
+        assert moments == [saturday if "depart_at" in asked else None]
+
+    def test_a_trail_level_a_plan_would_refuse_is_refused(self, client, stand_in) -> None:
+        body = {"start": list(START), "target_distance_m": 10 * MILE, "preset": "default"}
+        assert self.post(client, {**body, "mtb_level": 3}).status_code == 400
 
     def test_the_corners_split_legs_and_the_start_breaks(self, client, monkeypatch) -> None:
         seen: list[dict] = []

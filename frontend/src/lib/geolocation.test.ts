@@ -694,7 +694,7 @@ test("privacy: nothing in the feature's code stores, logs or sends the position"
   const warm = body(app, "const goWarmFix", "const goTo");
   assert.match(warm, /void locate\(geoEnv\)\.then\(/);
   assert.doesNotMatch(warm, LEAKS);
-  const fresh = body(app, "const freshHere", "const foodSeq");
+  const fresh = body(app, "const freshHere", "const freshWanted");
   assert.match(fresh, /const press = gate\.begin\(\);[\s\S]*await locate\(geoEnv\);\s*if \(!gate\.finish\(press\)\) return null;/);
   // A Go destination waiting on the gate is settled by this answer too (the review of PR #208).
   assert.match(fresh, /if \(goWaiting\(\)\) \{\s*settleGoWaiting\(result\);/);

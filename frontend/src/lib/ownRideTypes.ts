@@ -15,6 +15,7 @@
 import { useSyncExternalStore } from "react";
 import { decodePlan, encodePlan } from "./planHash.ts";
 import { TRIP_DIALS, startDials as startDialsFor, type Dials } from "./dials.ts";
+import { tripKept } from "./rideTypeDialog.ts";
 import { presetLabel, resolvePreset, type PresetId } from "./presets.ts";
 
 export const OWN_KEY = "routemaker.own-ride-types";
@@ -52,10 +53,10 @@ export function ownPlan(preset: PresetId, dials: Dials): string {
   return encodePlan([], preset, kept);
 }
 
-/** The ride type and sliders one holds. */
-export function ownSetup(own: OwnRideType): { preset: PresetId; dials: Dials } {
-  const decoded = decodePlan(own.plan);
-  return { preset: decoded.preset, dials: decoded.dials };
+/** The ride type and sliders one holds, picked on a trip planned with `now`: its loop and Leave at stay (unless it has its own ride time). */
+export function ownSetup(own: OwnRideType, now?: Dials): { preset: PresetId; dials: Dials } {
+  const { preset, dials } = decodePlan(own.plan);
+  return { preset, dials: now ? { ...dials, ...tripKept(preset, dials.when ? { ...now, startAt: undefined } : now) } : dials };
 }
 
 /** A name as kept: spaces folded, at most OWN_NAME_MAX characters. */

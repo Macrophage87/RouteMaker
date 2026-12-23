@@ -126,6 +126,10 @@ def test_untagged_roads_and_paths_inside_a_base_are_closed_and_perimeter_ways_ar
         ({"highway": "trunk", "ref": "US 1", "name": "Richmond Highway"}, ra.WHY_PUBLIC_ROUTE),
         ({"highway": "primary", "ref": "SR 611;SR 999"}, ra.WHY_PUBLIC_ROUTE),
         ({"highway": "primary", "ref": "MD 198"}, ra.WHY_PUBLIC_ROUTE),
+        *(
+            ({"highway": "secondary", "ref": ref}, ra.WHY_PUBLIC_ROUTE)
+            for ref in ("WV 9", "PA 51", "FL 82", "DE 1", "VA 7", "DC 295", "CR 865", "I 95")
+        ),
         # Montezuma Ave at Quantico: the state's number beside the base's own.
         ({"highway": "tertiary", "ref": "SR 641;MCB 3"}, ra.WHY_PUBLIC_ROUTE),
     ],
@@ -777,6 +781,11 @@ def designated_found():
     data = json.loads(DESIGNATED.read_text())
     ways = [(w["id"], w["tags"], [tuple(p) for p in w["coords"]]) for w in data["ways"]]
     return {m.way_id: m for m in ra.military_closures(ways, _areas(data["areas"]))}
+
+
+@pytest.mark.parametrize("ref", ["MCB 1", "Route 7", "P 5", "WVA 9"])
+def test_a_number_no_public_road_agency_gives_is_not_a_public_route(ref):
+    assert not ra.public_route({"highway": "secondary", "ref": ref})
 
 
 def test_motor_vehicle_no_does_not_close_a_signed_path():

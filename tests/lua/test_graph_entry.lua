@@ -1120,6 +1120,30 @@ check("vehicle=no closes a residential street to bicycles",
 check("vehicle=agricultural now closes it too",
   bike_of({ highway = "residential", vehicle = "agricultural" }) ~= "true/true",
   bike_of({ highway = "residential", vehicle = "agricultural" }))
+for _, value in ipairs({ "emergency", "psv" }) do
+  for _, class in ipairs({ "residential", "service", "track", "path" }) do
+    for _, tier in ipairs({ "1", "4" }) do
+      local case = { highway = class, vehicle = value, ["rm:stress_tier"] = tier }
+      check("vehicle=" .. value .. " closes a " .. class .. " at tier " .. tier,
+        bike_of(case) == "false/false" or bike_of(case) == "dropped", bike_of(case))
+    end
+  end
+  check("unless a bicycle tag opens it",
+    bike_of({ highway = "service", vehicle = value, bicycle = "yes" }) == "true/true")
+  check("or a cycleway tag does",
+    bike_of({ highway = "service", vehicle = value, cycleway = "lane" }) == "true/true")
+  for _, tag in ipairs({
+    { "cycleway", "no" }, { "cycleway", "none" }, { "cycleway", "separate" },
+    { "bicycle_road", "no" }, { "cyclestreet", "no" }, { "bicycle", "unknown" },
+  }) do
+    local case = { highway = "service", vehicle = value, [tag[1]] = tag[2] }
+    check("vehicle=" .. value .. " stays closed with " .. tag[1] .. "=" .. tag[2],
+      bike_of(case) == "false/false" or bike_of(case) == "dropped", bike_of(case))
+  end
+  local one = { highway = "service", vehicle = value, ["bicycle:forward"] = "yes" }
+  check("a direction's own bicycle tag opens that direction alone",
+    bike_of(one) == "true/false", bike_of(one))
+end
 check("vehicle=yes opens a footway (a bicycle is a vehicle)",
   bike_of({ highway = "footway", vehicle = "yes" }) == "true/true",
   bike_of({ highway = "footway", vehicle = "yes" }))
@@ -1152,6 +1176,41 @@ check("but on a road open by its class it reads as upstream reads it",
 check("and a public vehicle grant on access=no stands",
   bike_of({ highway = "residential", access = "no", vehicle = "yes" }) == "true/true",
   bike_of({ highway = "residential", access = "no", vehicle = "yes" }))
+-- A military or restricted way is not the public's: destination-only, as a private one is, so
+-- a route may end there and never cuts through.
+for _, value in ipairs({ "military", "restricted", "private" }) do
+  for _, class in ipairs({ "residential", "service", "track", "path" }) do
+    for _, key in ipairs({ "access", "vehicle" }) do
+      for _, tier in ipairs({ "1", "4" }) do
+        local _, out = transform_way({ highway = class, [key] = value, ["rm:stress_tier"] = tier })
+        check(key .. "=" .. value .. " makes a " .. class .. " destination-only at tier " .. tier,
+          out.private == "true" and out.bike_forward == "true" and out.bike_backward == "true",
+          tostring(out.private) .. " " .. tostring(out.bike_forward))
+      end
+    end
+  end
+end
+for _, value in ipairs({ "military", "restricted" }) do
+  local _, out = transform_way({ highway = "service", access = value, bicycle = "yes" })
+  check("a bicycle tag still passes along access=" .. value,
+    out.private ~= "true" and out.bike_forward == "true", out.private)
+  for _, key in ipairs({ "access", "vehicle" }) do
+    check(key .. "=" .. value .. " opens no footway",
+      bike_of({ highway = "footway", [key] = value }) ~= "true/true")
+  end
+  check("nor a closed road",
+    bike_of({ highway = "residential", access = "no", vehicle = value }) ~= "true/true")
+end
+for _, case in ipairs({ { motorroad = "yes" } }) do
+  local tags = { highway = "primary", oneway = "yes", cycleway = "opposite_lane" }
+  for k, v in pairs(case) do tags[k] = v end
+  check("a contraflow lane does not reopen a closed one-way", bike_of(tags) == "false/false", bike_of(tags))
+  tags["bicycle:backward"] = "yes"
+  check("a directional bicycle tag still opens its own direction",
+    bike_of(tags) == "false/true", bike_of(tags))
+end
+check("access=private stays open to its own door",
+  bike_of({ highway = "residential", access = "private" }) == "true/true")
 check("a cycleway tag speaks before vehicle and is not overwritten", (function()
   local changes = remap.remap_way({ highway = "footway", vehicle = "private", cycleway = "track" }, {})
   return changes.bicycle == nil
@@ -1291,6 +1350,13 @@ for value, opens in pairs(bicycle) do
 end
 for value in pairs(remap.UPSTREAM_BICYCLE_OPENS) do
   check("UPSTREAM_BICYCLE_OPENS holds only upstream's values: " .. value, bicycle[value] == "true")
+end
+for value, opens in pairs(cycleway) do
+  check("UPSTREAM_CYCLEWAY_OPENS agrees with upstream on " .. value,
+    (remap.UPSTREAM_CYCLEWAY_OPENS[value] == true) == (opens == "true"), value)
+end
+for value in pairs(remap.UPSTREAM_CYCLEWAY_OPENS) do
+  check("UPSTREAM_CYCLEWAY_OPENS holds only upstream's values: " .. value, cycleway[value] == "true")
 end
 
 -- A cemetery's ways (OWNER-DECISIONS 98): open, but destination-only, so a route may enter

@@ -62,7 +62,7 @@ test("P12: each place sheet is named as its chip: Eat, Repair, Places to see (Go
   assert.match(chips, /\{t\("Find"\)\}[\s\S]*\{t\("Eat"\)\}[\s\S]*\{t\("Water"\)\}[\s\S]*\{t\("Places to see"\)\}/);
   assert.match(src("../app/PlacesSheets.tsx"), /<SheetFrame id="sheet-places" title=\{SHEET_TITLES\.places\}/);
   // A ride's Detour says Eat as the chips do.
-  assert.deepEqual(DETOUR_CHOICES.map((c) => c.label), ["Water", "Restroom", "Eat", "Repair"]);
+  assert.deepEqual(DETOUR_CHOICES.map((c) => c.label), ["Water", "Restroom", "Eat", "Repair", "Campsite"]);
 });
 
 test("P12: Info was three things: Details (the route), Tips (Plan's how-to), Road info (the road panel)", () => {

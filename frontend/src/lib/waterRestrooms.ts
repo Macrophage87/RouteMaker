@@ -132,7 +132,8 @@ export function parseWaterRestrooms(value: unknown): WaterPoint[] | null {
     if (raw.fee === "yes" || raw.fee === "no") p.fee = raw.fee;
     if (raw.wc === "yes" || raw.wc === "limited" || raw.wc === "no") p.wheelchair = raw.wc;
     const hours = text(raw.h);
-    if (hours) p.hours = hours;
+    // Untrimmed: its length says whether an older data file cut it short (openingHours.ts HOURS_CUT_AT).
+    if (hours) p.hours = raw.h as string;
     const seasonal = text(raw.s);
     if (seasonal) p.seasonal = seasonal;
     if (raw.b === 1 && p.water === "p") p.bottle = true;

@@ -17,7 +17,7 @@ reconsidered and why.
 
 ## Status
 
-Release 0.47.2. The planner (the map, the ride types, transit and bikeshare
+Release 0.48.0. The planner (the map, the ride types, transit and bikeshare
 trips, saved and shared routes, sign-in with Discord, Google or Apple) runs as an
 open beta: anyone can sign up from the app, and no account is needed to plan or ride.
 It works from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and in
@@ -60,8 +60,9 @@ prints the next step:
 [PLAYBOOK section 7, "The first rebuild"](docs/PLAYBOOK.md#7-the-first-rebuild--a4).
 Once a build is promoted, the same command starts the routers too, through
 `scripts/boot/start-stack.sh`, which leaves running containers alone: after
-pulling new code, `scripts/local-up.sh -- --force-recreate-all` puts the new
-images into service (it stops a rebuild that is running).
+pulling new code, `scripts/local-up.sh -- --force-recreate-all` runs the
+new code's database migrations and puts the new images into service (it stops a
+rebuild that is running).
 
 It needs the internet on a first run: Docker Hub, ghcr.io, pypi.org,
 deb.debian.org, registry.npmjs.org, build.protomaps.com and github.com, plus

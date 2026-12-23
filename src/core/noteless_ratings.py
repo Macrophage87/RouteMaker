@@ -109,9 +109,11 @@ def way_tags(pbf: Path, ways: set[int]) -> dict[int, dict[str, str]]:
 
 def _rows(schema: str) -> Iterator[dict]:
     """The segment rows of the listed stretches, in adjustment, way and piece order, each with
-    its override value (`override_value`), length in metres and start point."""
+    its length in metres and start point, and on a stretch's first row alone its override rows
+    (`override_rows`): one adjustment can span over 6,000 ways, and with all of them on every row
+    memory grew by the square (the likely cause of the 2026-12-23 build's 35 GB peak)."""
     schema = validate_schema_name(schema)
-    columns = _columns(schema)
+    columns = list(dict.fromkeys((*_columns(schema), "osm_way_id", "ordinal")))
     select = ", ".join(f"s.{c}" for c in columns)
     sql = f"""
         WITH o AS (
@@ -121,13 +123,20 @@ def _rows(schema: str) -> Iterator[dict]:
                    ) ORDER BY osm_way_id, id) AS override_rows
             FROM override WHERE {_NOTELESS} AND {_SHOWN}
             GROUP BY 1
+        ), listed AS (
+            SELECT {select},
+                   ST_Length(s.geometry::geography) AS length_m,
+                   ST_X(ST_StartPoint(s.geometry)) AS lon, ST_Y(ST_StartPoint(s.geometry)) AS lat,
+                   row_number() OVER (
+                       PARTITION BY s.stress_adjustment_id ORDER BY s.osm_way_id, s.ordinal
+                   ) AS nth
+            FROM {schema}.segment AS s
+            WHERE s.stress_adjustment_note IS NULL
+              AND s.stress_adjustment_id IN (SELECT adj FROM o)
         )
-        SELECT {select}, o.override_rows,
-               ST_Length(s.geometry::geography) AS length_m,
-               ST_X(ST_StartPoint(s.geometry)) AS lon, ST_Y(ST_StartPoint(s.geometry)) AS lat
-        FROM {schema}.segment AS s JOIN o ON o.adj = s.stress_adjustment_id
-        WHERE s.stress_adjustment_note IS NULL
-        ORDER BY s.stress_adjustment_id, s.osm_way_id, s.ordinal
+        SELECT listed.*, o.override_rows
+        FROM listed LEFT JOIN o ON listed.nth = 1 AND o.adj = listed.stress_adjustment_id
+        ORDER BY listed.stress_adjustment_id, listed.nth
     """
     # A named (server-side) cursor streams the rows; psycopg2 allows one only in a transaction.
     with transaction.atomic(), connection.connection.cursor(name="noteless_ratings") as cursor:
@@ -173,6 +182,8 @@ def _raw(row: dict) -> dict:
         "aadt_year": row.get("volume_year"),
         "aadt_source": row.get("volume_source"),
         "count_check": row.get("volume_check"),
+        # Never in `aadt`: an estimate for a road no agency counted.
+        "aadt_estimate": si._json(row.get("volume_estimate")),
         "lanes": row.get("road_lanes"),
         "lanes_fewer": row.get("road_lanes_fewer"),
         "oneway": row.get("road_oneway"),

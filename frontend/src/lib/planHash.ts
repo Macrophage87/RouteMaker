@@ -6,7 +6,7 @@
  * some rides are unpermitted. Nothing here is saved; saving is for signed-in
  * riders (owner decision, 2026-09-26).
  */
-import { MAX_POINTS, insideCoverage, type LonLat } from "./geo.ts";
+import { MAX_POINTS, isPlace, knownOutside, type LonLat } from "./geo.ts";
 import { AVOID_GRAVEL_BECOMES, PRESET_ALIASES, parsePreset, type PresetId } from "./presets.ts";
 import { VIA_MARKS, decodeDrawn, decodeExact, exactIndices, decodeStopDetails, decodeStopIcons, decodeStopNames, decodeVias, drawnLegs, encodeStopDetails, encodeStopIcons, encodeStopNames, stopDetails, stopIcons, stopNames } from "./pointKinds.ts";
 import { STRESS_DEFAULT_AT, fitDials, isBike, isCarrying, isWhen, type Dials } from "./dials.ts";
@@ -182,7 +182,7 @@ export const AT_ZOOM = 16;
 /**
  * A spot on the map to open at (`#at=lon,lat`), or null: the link a rider suggestion's Discord post
  * carries (core/suggestions.py `map_url`; OWNER-DECISIONS 2026-10-10). Only a spot inside the covered
- * area; anything else opens the map as usual.
+ * area, once the areas are known (App checks again when they come); anything else opens the map as usual.
  */
 export function atFromHash(hash: string): LonLat | null {
   const raw = new URLSearchParams(hash.replace(/^#/, "")).get("at");
@@ -190,7 +190,7 @@ export function atFromHash(hash: string): LonLat | null {
   const parts = raw.split(",");
   if (parts.length !== 2) return null;
   const point: LonLat = [Number(parts[0]), Number(parts[1])];
-  if (!Number.isFinite(point[0]) || !Number.isFinite(point[1]) || !insideCoverage(point)) return null;
+  if (!isPlace(point) || knownOutside(point)) return null;
   return point;
 }
 
@@ -214,11 +214,16 @@ export function hashAction(hash: string, onBike: boolean): HashAction {
   return onBike ? { do: "ask" } : { do: "open", plan };
 }
 
+/**
+ * Every point the link names is kept, on this site's map or not: a plan planned between the points left would start,
+ * end or stop somewhere else with nothing said, and `via`, `sn` and the rest count the points by place. The API
+ * refuses a point it does not serve, in words.
+ */
 export function decodePlan(hash: string): Plan {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const points: LonLat[] = [];
   for (const point of linkPoints(params)) {
-    if (!Number.isFinite(point[0]) || !Number.isFinite(point[1]) || !insideCoverage(point)) continue;
+    if (!isPlace(point)) continue;
     points.push(point);
     if (points.length === MAX_POINTS) break;
   }
@@ -260,5 +265,5 @@ export function decodePlan(hash: string): Plan {
     mtbLevel: numberOrUndefined(params.get("level")),
     mtbPreferred: numberOrUndefined(params.get("prefer")),
   });
-  return { points, vias: decodeVias(params.get("via"), points.length), drawn: decodeDrawn(params.get("line"), points.length), exact: decodeExact(params.get("ex"), points.length), names: decodeStopNames(params.getAll("sn"), points.length), icons: decodeStopIcons(params.getAll("si"), points.length), details: decodeStopDetails(params.getAll("sd"), points.length), notes: decodeNotes(params.getAll("nt")).filter((note) => insideCoverage(note.at)), preset, dials };
+  return { points, vias: decodeVias(params.get("via"), points.length), drawn: decodeDrawn(params.get("line"), points.length), exact: decodeExact(params.get("ex"), points.length), names: decodeStopNames(params.getAll("sn"), points.length), icons: decodeStopIcons(params.getAll("si"), points.length), details: decodeStopDetails(params.getAll("sd"), points.length), notes: decodeNotes(params.getAll("nt")).filter((note) => isPlace(note.at)), preset, dials };
 }

@@ -53,7 +53,14 @@ import math
 from dataclasses import dataclass
 
 from routemaker import trace_junctions
-from routemaker.geo import Point, bearing, bearing_delta, haversine
+from routemaker.geo import (
+    Point,
+    bearing,
+    bearing_delta,
+    bearing_lonlat,
+    haversine,
+    haversine_lonlat,
+)
 
 from . import presets, refine, routing
 
@@ -455,13 +462,100 @@ def encode_polyline6(points: list) -> str:
     return "".join(out)
 
 
+# Valhalla's maneuver types: straight on, and the arrivals.
+CONTINUE = 8
+ARRIVALS = frozenset({4, 5, 6})
+# At a joint of a splice a line setting off (or coming in) within this of the old one's way
+# keeps the old maneuver there, and one bending less than this is no turn (Valhalla's own
+# least right or left).
+SAME_WAY_DEG = 45.0
+
+
+def moves_between(moves: list, along: list[float], a: int, b: int) -> list[dict]:
+    """The part of a leg's maneuvers between its shape's vertices `a` and `b`, their indices
+    counted from `a`: one cut across has its share of the length and time, and goes straight
+    on from the cut. `along`: metres to each vertex."""
+    last, out = len(along) - 1, []
+    for move in moves:
+        begin = min(int(move.get("begin_shape_index") or 0), last)
+        end = min(int(move.get("end_shape_index") or begin), last)
+        if begin == end:
+            # An arrival: with the leg's end, not with a cut there.
+            low = high = begin
+            if not (a <= begin < b or begin == b == last):
+                continue
+            share = 1.0
+        else:
+            low, high = max(begin, a), min(end, b)
+            if low >= high:
+                continue
+            whole = along[end] - along[begin]
+            share = (along[high] - along[low]) / whole if whole > 0 else 1.0
+        kept = {**move, "begin_shape_index": low - a, "end_shape_index": high - a}
+        for key in ("length", "time", "cost"):
+            if key in move and share < 1.0:
+                kept[key] = float(move[key] or 0.0) * share
+        if begin < low:
+            kept["type"] = CONTINUE
+        out.append(kept)
+    return out
+
+
+def shifted(moves: list, by: int) -> list[dict]:
+    """The maneuvers with their shape indices moved up by `by`."""
+    keys = ("begin_shape_index", "end_shape_index")
+    return [{**move, **{k: int(move.get(k) or 0) + by for k in keys}} for move in moves]
+
+
+def _bend(before: float, after: float) -> int:
+    """Valhalla's type for a bend from one bearing to another."""
+    right, size = (after - before) % 360.0 < 180.0, bearing_delta(before, after)
+    if size < SAME_WAY_DEG:
+        return CONTINUE
+    if size <= 135.0:
+        return 10 if right else 15
+    if size < 160.0:
+        return 11 if right else 14
+    return 12 if right else 13
+
+
+def spliced_moves(leg: dict, shape: list, i: int, j: int, sub: dict, sub_shape: list) -> list:
+    """The leg's maneuvers with `sub`'s in place of those between vertices `i` and `j`, on the
+    spliced shape: its turns are the ones the ranking weighs (`refine.weigh_turns`) and its
+    times the ride's marks (`time_marks.router_marks`). The maneuver at each joint is the
+    leg's own where the way there is the same, else the bend the new line makes."""
+    along = [0.0]
+    for a, b in zip(shape, shape[1:], strict=False):
+        along.append(along[-1] + haversine_lonlat(a, b))
+    head = moves_between(leg["maneuvers"], along, 0, i) if i else []
+    old = moves_between(leg["maneuvers"], along, i, j)
+    tail = moves_between(leg["maneuvers"], along, j, len(shape) - 1)
+    last = len(sub_shape) - 1
+    middle = [dict(m) for m in sub.get("maneuvers") or [] if m.get("type") not in ARRIVALS]
+    if not middle:
+        took = sub.get("summary") or {}
+        middle = [{"type": CONTINUE, "begin_shape_index": 0, "end_shape_index": last}]
+        middle[0].update({key: took[key] for key in ("length", "time") if key in took})
+    sets_off = bearing_lonlat(sub_shape[0], sub_shape[1])
+    if old and bearing_delta(sets_off, bearing_lonlat(shape[i], shape[i + 1])) < SAME_WAY_DEG:
+        middle[0]["type"] = old[0]["type"]
+    elif i:
+        middle[0]["type"] = _bend(bearing_lonlat(shape[i - 1], shape[i]), sets_off)
+    if tail and j < len(shape) - 1:
+        comes_in = bearing_lonlat(sub_shape[-2], sub_shape[-1])
+        if bearing_delta(comes_in, bearing_lonlat(shape[j - 1], shape[j])) >= SAME_WAY_DEG:
+            tail[0]["type"] = _bend(comes_in, bearing_lonlat(shape[j], shape[j + 1]))
+    return [*head, *shifted(middle, i), *shifted(tail, i + last)]
+
+
 def splice_leg(
     leg: dict, shape: list, edges: list[Edge], dodge: Dodge, sub: dict, interval_m: float
 ) -> dict | None:
     """The leg with the dodge cut out and `sub` (the router's leg between the
     dodge's two ends) in its place; None where the router's ends are not the
     dodge's. The leg's length, time and cost less the dodge's share of them, plus
-    the replacement's; its elevation likewise by `interval_m`."""
+    the replacement's; its elevation likewise by `interval_m`; its maneuvers by
+    `spliced_moves`."""
     out_edge, in_edge = dodge.before.last, dodge.after.first
     sub_shape = routing.decode_polyline6(sub.get("shape", ""))
     if len(sub_shape) < 2:
@@ -482,6 +576,8 @@ def splice_leg(
         if key in before and key in after:
             summary[key] = before[key] * (1.0 - share) + after[key]
     new = {**leg, "shape": encode_polyline6(points), "summary": summary}
+    if leg.get("maneuvers"):
+        new["maneuvers"] = spliced_moves(leg, shape, out_edge.end, in_edge.begin, sub, sub_shape)
     heights, sub_heights = leg.get("elevation"), sub.get("elevation")
     if heights:
         start_m = sum(e.metres for e in edges if e.end <= out_edge.end)

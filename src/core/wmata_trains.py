@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from . import wmata_live
+from . import feed_sense, wmata_live
 
 API = wmata_live.API
 POSITIONS_URL = f"{API}/TrainPositions/TrainPositions?contentType=json"
@@ -119,6 +119,10 @@ def build(docs: dict[str, Any], as_of: float, stale: bool = False) -> Board:
     routes = parse_routes(docs.get("routes"))
     if not routes:
         raise wmata_live.Unavailable("the standard routes could not be read")
+    try:
+        feed_sense.rows(docs.get("positions"), "TrainPositions")
+    except ValueError as error:
+        raise wmata_live.Unavailable(str(error)) from None
     return Board(as_of, routes, parse_positions(docs.get("positions")), stale)
 
 
@@ -133,10 +137,29 @@ class Approach:
     away: int  # stations still to call at before the boarding station, the boarding one counted
 
 
+def _reaches(board: Board, train: TrainAt, boarding: set[str], alighting: set[str]) -> bool:
+    """Whether a train goes on from `boarding` to `alighting` before it ends: some line's track
+    runs through the two and on to its destination (a Silver train to New Carrollton leaves
+    Silver's own track for Orange's). One whose destination is not known, or on no track, may."""
+    listed = False
+    for circuits in board.routes.values():
+        stations = [c.station for c in circuits if c.station]
+        if train.destination not in stations:
+            continue
+        listed = True
+        here = next((i for i, s in enumerate(stations) if s in boarding), None)
+        there = next((i for i, s in enumerate(stations) if s in alighting), None)
+        if here is None or there is None:
+            continue
+        if here < there <= stations.index(train.destination):
+            return True
+    return not listed
+
+
 def next_train(board: Board, line: str, boarding: set[str], alighting: set[str]) -> Approach | None:
     """The nearest train of `line` ("Red Line") coming to a station (`boarding`, its codes: its
-    own and its other platforms') on the track that goes on to `alighting`; None where there is
-    none, or the line runs no track between the two."""
+    own and its other platforms') on the track that goes on to `alighting`, and that itself goes
+    that far (`_reaches`); None where there is none, or the line runs no track between the two."""
     code = CODES.get(line) or next(
         (c for n, c in CODES.items() if wmata_live.same_line(n, line)), None
     )
@@ -154,7 +177,10 @@ def next_train(board: Board, line: str, boarding: set[str], alighting: set[str])
         behind = [
             index[t.circuit]
             for t in board.trains
-            if t.line == code and t.circuit in index and index[t.circuit] <= here
+            if t.line == code
+            and t.circuit in index
+            and index[t.circuit] <= here
+            and _reaches(board, t, boarding, alighting)
         ]
         if not behind:
             return None
