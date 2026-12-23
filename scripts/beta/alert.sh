@@ -106,8 +106,11 @@ load_vars() {
 		case "${!v}" in /?*) ;; *) die "$v ('${!v}') is not an absolute path" ;; esac
 	done
 	py=${RM_PY:-python3}
+	DISCORD_API=${RM_DISCORD_API:-https://discord.com/api/v10}
 	hook_file="$RM_STATE/alert-webhook"
 	release_hook_file="$RM_STATE/release-webhook"
+	bot_token_file="$RM_STATE/discord/bot-token"
+	bot_channel_file="$RM_STATE/discord/health-channel"
 	state="$RM_STATE/alerts"
 	cd_dir="$RM_STATE/cd"
 }
@@ -122,11 +125,19 @@ good_webhook() {
 # webhook, a bad address, no message built). The address goes to curl as a config on standard
 # input and the body as a file, so neither is in a process listing; the address is never printed.
 # Python builds the body and cuts it to Discord's limit by characters, never inside one.
-post_to() { # file setter text
-	local url body code
-	url=$(webhook "$1")
-	[ -n "$url" ] || { echo "alert: no webhook set (alert.sh $2); not posted: ${3%%$'\n'*}"; return 3; }
-	good_webhook "$url" || { echo "alert: $1 does not hold a plain https:// address; not posted" >&2; return 3; }
+post_to() { # file|bot:CHANNEL setter text [tag]
+	local url body code auth=""
+	case "$1" in
+	bot:*)
+		url="$DISCORD_API/channels/${1#bot:}/messages"
+		auth=$(head -n 1 "$bot_token_file" | tr -d '\r\n')
+		;;
+	*)
+		url=$(webhook "$1")
+		[ -n "$url" ] || { echo "alert: no webhook set (alert.sh $2); not posted: ${3%%$'\n'*}"; return 3; }
+		good_webhook "$url" || { echo "alert: $1 does not hold a plain https:// address; not posted" >&2; return 3; }
+		;;
+	esac
 	body=$(mktemp)
 	# allowed_mentions: only the tag put in front here pings, whatever a message happens to contain.
 	ALERT_TEXT=$3 ALERT_TAG=${4:-} ALERT_MAX=$MAX_CHARS PYTHONUTF8=1 "$py" -c '
@@ -143,17 +154,48 @@ else:
     tag = ""
 json.dump({"content": (tag + " " + text) if tag else text, "allowed_mentions": allowed}, sys.stdout)' >"$body" ||
 		{ rm -f "$body"; echo "alert: could not build the message" >&2; return 3; }
-	code=$(printf 'url = "%s"\n' "$url" | "${CURL:-curl}" -K - -sS --max-time 20 -o /dev/null -w '%{http_code}' \
+	# The bot's token, like the webhook address, goes to curl only on standard input.
+	code=$({ printf 'url = "%s"\n' "$url"; [ -z "$auth" ] || printf 'header = "Authorization: Bot %s"\n' "$auth"; } |
+		"${CURL:-curl}" -K - -sS --max-time 20 -o /dev/null -w '%{http_code}' \
 		-H 'Content-Type: application/json' --data-binary "@$body" 2>/dev/null) || code=000
 	rm -f "$body"
 	case "$code" in 2??) echo "alert: posted: ${3%%$'\n'*}"; return 0 ;; esac
-	echo "alert: the webhook answered HTTP $code; not posted: ${3%%$'\n'*}" >&2
+	local via="the webhook"
+	[ -z "$auth" ] || via="Discord (the bot)"
+	echo "alert: $via answered HTTP $code; not posted: ${3%%$'\n'*}" >&2
 	return 1
 }
-# The owner's channel: a message that cannot be sent at all (no webhook yet) counts as done, so
-# the repeat checks and the agent behave as they did before alerts were set up.
+# The bot's channel id: $RM_STATE/discord/health-channel, else found once by name (the owner,
+# 2026-12-23: bikebot posts to #health-summary) and kept there. Empty: no bot or no such channel.
+bot_channel() {
+	[ -s "$bot_token_file" ] || return 0
+	[ -s "$bot_channel_file" ] || ALERT_TOKEN_FILE=$bot_token_file ALERT_API=$DISCORD_API \
+		ALERT_CHANNEL=${RM_ALERT_CHANNEL:-health-summary} "$py" -c '
+import json, os, sys, urllib.request
+api, name = os.environ["ALERT_API"], os.environ["ALERT_CHANNEL"].lstrip("#").lower()
+token = open(os.environ["ALERT_TOKEN_FILE"]).readline().strip()
+def get(path):
+    req = urllib.request.Request(api + path, headers={"Authorization": "Bot " + token})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r)
+found = [c["id"] for g in get("/users/@me/guilds") for c in get("/guilds/" + str(g["id"]) + "/channels")
+         if c.get("type") == 0 and str(c.get("name", "")).lower() == name]
+if len(found) != 1:
+    sys.exit(f"alert: {len(found)} text channels named {name} for the bot; posting by webhook")
+print(found[0])' >"$bot_channel_file.new" 2>/dev/null && mv "$bot_channel_file.new" "$bot_channel_file"
+	rm -f "$bot_channel_file.new"
+	[ ! -s "$bot_channel_file" ] || head -n 1 "$bot_channel_file" | tr -dc '0-9'
+}
+
+# The owner's channel: the bot's when it has one, else (or when the bot's post fails) the webhook.
+# A message that cannot be sent at all (neither set up) counts as done, so the repeat checks and
+# the agent behave as they did before alerts were set up.
 post() { # text [tag]
-	local rc
+	local rc ch
+	ch=$(bot_channel)
+	if [ -n "$ch" ]; then
+		post_to "bot:$ch" bot "RouteMaker beta: $1" "${2:-}" && return 0
+	fi
 	post_to "$hook_file" set-webhook "RouteMaker beta: $1" "${2:-}"; rc=$?
 	[ "$rc" != 3 ] || return 0
 	return "$rc"
