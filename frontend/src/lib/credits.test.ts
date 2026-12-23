@@ -40,6 +40,7 @@ test("the credits are short source names, exactly these, OpenStreetMap first (OW
       "Data Source: Recreation.gov",
       "National Park Service, C&O Canal",
       "Great Allegheny Passage Conservancy",
+      "Montour Trail Council",
       "Photon",
       "Capital Bikeshare",
       // v0.45.0: POGOH's docks in Pittsburgh (CC BY 4.0, the owner 2026-12-19), linked to the licence.

@@ -5,7 +5,7 @@
 import { t } from "./i18n.ts";
 
 export const CAMPSITES_TITLE = t("Campsites");
-export const CAMPSITES_HINT = t("Hiker-biker sites and campgrounds. Tap a tent for details.");
+export const CAMPSITES_HINT = t("Tap a tent for details.");
 export const CAMPSITES_UNAVAILABLE = t("Campsites are unavailable for now.");
 export const CAMPSITES_PREF_KEY = "routemaker.campsitesLayer";
 

@@ -12,14 +12,29 @@ test("a hiker-biker site on the canal: what it is, its water and season, and its
   const words = campsiteWords(site({ k: "h", n: "Turtle Run", hb: 1, fee: "n", r: "n", w: "t", ws: "c", t: "y", nt: 1, mi: 34.4, web: "https://www.nps.gov/x" }), NOON);
   assert.deepEqual(words, {
     title: "Turtle Run",
-    lines: ["Hiker-biker. Free. First come.", "Treat the water. Toilets.", "Water off mid-Nov to mid-April.", "Mile 34.4. One night at each site."],
+    lines: ["Hiker-biker. Free. First come.", "Treat the water. Toilets.", "Water off mid-Nov to mid-April.", "Mile 34.4. One night."],
     website: "https://www.nps.gov/x",
   });
 });
 
+test("out of the canal's season the card says its water is off, and claims none", () => {
+  const canal = { k: "h", hb: 1, fee: "n", r: "n", w: "t", ws: "c", t: "y" } as const;
+  const on = (day: string, facts: Partial<Campsite> = canal) => campsiteWords(site(facts), new Date(`${day}T17:00:00Z`)).lines.slice(1);
+  assert.deepEqual(on("2026-11-14"), ["Treat the water. Toilets.", "Water off mid-Nov to mid-April."]);
+  assert.deepEqual(on("2026-11-15"), ["Water off until mid-April. Toilets."]);
+  assert.deepEqual(on("2027-01-10", { ...canal, w: "p" }), ["Water off until mid-April. Toilets."]);
+  assert.deepEqual(on("2027-04-14"), ["Water off until mid-April. Toilets."]);
+  assert.deepEqual(on("2027-04-15"), ["Treat the water. Toilets.", "Water off mid-Nov to mid-April."]);
+  assert.deepEqual(on("2027-01-10", { fee: "n", w: "p", ws: "s" }), ["Drinking water.", "Water in season only."], "another trail's season is its own");
+});
+
+test("the months a campsite is open are said in full", () => {
+  assert.equal(campsiteWords(site({ fee: "y", h: "Mar 30-Nov 30" }), NOON).lines[2], "Hours: Mar 30-Nov 30.");
+});
+
 test("each kind's first line says what is known, and what is not is said to be unknown", () => {
   const first = (facts: Partial<Campsite>) => lines(facts)[0];
-  assert.equal(first({ k: "f", fee: "n" }), "Free. Reservations unknown.");
+  assert.equal(first({ k: "f", fee: "n" }), "Free.");
   assert.equal(first({ k: "p", fee: "y", r: "n" }), "Paid. First come.");
   assert.equal(first({ k: "r", fee: "y", r: "y" }), "Paid. Reservation required.");
   assert.equal(first({ k: "r", r: "y" }), "Reservation required. Fee unknown.");
@@ -36,7 +51,7 @@ test("a site nobody describes is one line; missing water is said, missing toilet
 });
 
 test("limits and a rounded point are said", () => {
-  assert.deepEqual(lines({ fee: "y", r: "y", w: "p", ws: "s", g: 1, pm: 1, nt: 2, ap: 1 }).slice(1), ["Drinking water.", "Water in season only.", "Groups only. Permit needed. Two nights at most.", "Pin is approximate."]);
+  assert.deepEqual(lines({ fee: "y", r: "y", w: "p", ws: "s", g: 1, pm: 1, nt: 2, ap: 1 }).slice(1), ["Drinking water.", "Water in season only.", "Groups only. Permit needed. Two nights.", "Pin is approximate."]);
 });
 
 test("the file is read, a broken row or file is not", async () => {
@@ -50,7 +65,7 @@ test("every committed campsite can be shown", () => {
   const doc = JSON.parse(readFileSync(new URL("../amenity-data/campsites.json", import.meta.url), "utf8")) as { points: unknown[] };
   const campsites = parseCampsites(doc)!;
   assert.equal(campsites.length, doc.points.length);
-  assert.ok(campsites.length > 400);
+  assert.ok(campsites.length > 200);
   for (const c of campsites) {
     const words = campsiteWords(c, NOON);
     assert.ok(words.title && words.lines.length > 0 && words.lines.length <= 6, c.id);

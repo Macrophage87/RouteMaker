@@ -535,6 +535,23 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Use: the same facts for the trail's hiker-biker campgrounds, each linked from its card.
 - Facts only, with a link to the page; no text or picture is republished.
 
+## Montour Trail campsites
+
+- Credit: `Montour Trail Council`
+- Page, read 2026-12-23: <https://montourtrail.org/campsites/>.
+- Use: the same facts for the trail's three hiker-biker campsites (Boggs, Kurnick, Gill Hall).
+- Facts only, with a link to the page; no text or picture is republished.
+
+## Other agencies' campsite pages
+
+- Pages, read 2026-12-23, each listed in `agency-campsites.json` with what it says: the National
+  Park Service's on Greenbelt Park and the Everglades, Maryland DNR's on Green Ridge State Forest,
+  Hart-Miller Island, Point Lookout and Cunningham Falls, and those of Prince George's County
+  Parks, NOVA Parks and Florida State Parks.
+- Use: facts for Greenbelt and Green Ridge, and why a few places are left out (reached only by
+  boat, closed, or youth groups only).
+- Facts only; no text or picture is republished.
+
 ## NPS National Capital Region road centerlines (36 CFR 4.30)
 
 - Credit: `National Park Service, National Capital Region`

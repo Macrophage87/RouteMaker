@@ -940,8 +940,7 @@ at each, and POGOH's in Pittsburgh, from each system's live feed {c("cabi_gbfs")
 <li><strong>Places to see</strong>: museums, gardens, viewpoints and more. Off unless you turn it
 on.</li>
 <li><strong>Campsites</strong> (off by default): hiker-biker sites and campgrounds, as tents {c("ridb")}. A tap
-says if it is free, paid or needs a reservation, and its water, toilets and showers. What no source says is
-marked unknown. Once it has loaded, it works with no signal and shows during a ride too.</li>
+says if it is free, paid or needs a reservation, and its water, toilets and showers. Works offline once loaded.</li>
 <li><strong>Trails and terrain</strong> (in Go and Plan, <strong>Trails, terrain and training</strong>, which adds
 Interval stretches beside Climbs): trail ratings, climbs and topo lines; see
 <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a>.</li>

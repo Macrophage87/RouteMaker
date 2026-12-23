@@ -9,26 +9,36 @@ reservation, amentities, etc."
 Three sources, merged into one point per campsite. Where two differ on a fact the managing agency
 wins: the first here that states it is kept, and a fact none states stays unknown.
 
-1. `agency-campsites.json`, a hand list of what the National Park Service and the Great Allegheny
-   Passage Conservancy say of the campsites along the C&O Canal Towpath and the Great Allegheny
-   Passage, each with its page and the day it was read.
+1. `agency-campsites.json`, a hand list of what the managing agencies' own pages say: the
+   campsites along the C&O Canal Towpath, the Great Allegheny Passage and the Montour Trail, and
+   a few others, each with its page and the day it was read.
 2. `ridb-campsites.json`, the federal campgrounds of Recreation.gov (RIDB), cut from its bulk
    export by --ridb or --fetch-ridb (below). "Data Source: Recreation.gov".
 3. OpenStreetMap, from the project's own extract: tourism=camp_site, and tourism=caravan_site with
    tents=yes (<https://wiki.openstreetmap.org/wiki/Tag:tourism%3Dcamp_site>).
 
+A tired rider arrives at dusk trusting the card, so a claim needs a source and a doubtful pin is
+left out: fewer campsites that hold beat many that may not.
+
 What is left out of OpenStreetMap's: access=private, no or anything else but yes, public,
 permissive, designated, customers or permit (unclear access is closed); reservation=members_only;
-the scouts' own camps (scout=yes, or by name, operator or website) and staff areas; informal=yes
-(nobody's official site); tents=no; an RV park or a cabin camp by name with no tents=yes; a pitch
-(tourism=camp_pitch, camp_site=camp_pitch), and one mapped as a campsite of its own: a numbered or
-nameless one within PITCH_M of a named campsite; closed, disused and abandoned ones; and those
-inside airports, military sites and prisons (the water layer's rule and code).
+scout, church, summer and members' camps (by tag, name, operator or website), whatever lies in
+their mapped grounds or by one of them, and naturists' (nudism other than no); staff and horse
+camps; places reached by boat; informal=yes (nobody's official site); tents=no; an RV park or a
+cabin camp by name with no tents=yes; a whole park or forest mapped as one campsite; a single
+pitch, tagged or by name ("Site G1"); closed, disused and abandoned ones; and those inside
+airports, military sites and prisons (the water layer's rule and code). A campsite only
+OpenStreetMap has must also be one somebody answers for (`_stated`): a public or trail operator,
+a named one inside public land, a stated fee, access, tents or reservation, or a website where the
+name says campground. A nameless one needs the public operator, and one for groups only as well.
 
 What is left out of Recreation.gov's "Campground" type: picnic pavilions and other day-use places
-(no site in its Campsites table is TypeOfUse Overnight), and places with only cabins, RV, boat-in
-or horse sites, or with only sites held back by the managers (MANAGEMENT). A campground it
-lists with no sites at all (first come, not booked there) is kept when its name says it is one.
+(no site in its Campsites table is TypeOfUse Overnight), places with only cabins, RV, boat-in
+or horse sites, or with only sites held back by the managers (MANAGEMENT), and those it says are
+not public, take no tents or are dormitories (NOT_FOR_TENTS; kept in the cut as "left_out", so
+OpenStreetMap's pins of them go too). A campground it lists with no sites at all (first come, not
+booked there) is kept when its name says it is one. The hand list's "leave_out" does the same for
+places an agency's page rules out.
 
 The kind ("k"), one of five:
 - "h" hiker-biker: the agency's page calls it that, or its name does;
@@ -38,9 +48,20 @@ The kind ("k"), one of five:
 - "u" details unknown: the sources do not say enough for one of the above. A place that takes
   reservations but does not say they are required is here, with what is known of it kept.
 
+Facts read with care:
+- free: OpenStreetMap's fee=no counts only with an operator or a website to check it against, and
+  never where a permit is needed;
+- drinking water, from OpenStreetMap alone, counts only with an operator or a website too, and at
+  a backcountry site is "treat it";
+- "reservation required" from any source beats Recreation.gov's "takes reservations", which is
+  only that it is booked there;
+- groups only: not where Recreation.gov lists ordinary tent sites;
+- opening_hours: a season of whole months and days (`season_of`), never office hours.
+
 Recreation.gov states facts mostly in prose. Only plain statements are read: "first-come,
-first-served basis only", "No first-come", "advance reservation only", "$20 per night", and the
-amenities its campsites list; bookable online is "takes reservations", never "required".
+first-served basis only", "No first-come", "advance reservation only", "$20 per night", "No fresh
+water is available" (`says_no_water`, which beats a listed amenity), and the amenities its
+campsites list; bookable online is "takes reservations", never "required".
 
 The files ridb-campsites.json and agency-campsites.json hold every area's sites; the written
 campsites.json holds those in the map's areas (RM_COVERAGE_AREAS, as the other places files).
@@ -53,13 +74,14 @@ each map rebuild):
 --fetch-ridb downloads Recreation.gov's export again (about 250 MB, no key), or --ridb <zip>
 reads a copy; without either the committed cut is used. --overpass <json> (repeatable) reads saved
 Overpass answers in place of an extract (`out center tags`, one box each), where no extract can
-be had; those have no secured areas to leave out.
+be had; those have no secured areas or grounds to leave out.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import difflib
 import html
 import io
 import json
@@ -88,8 +110,8 @@ RIDB = AMENITY / "ridb-campsites.json"
 RIDB_URL = "https://ridb.recreation.gov/downloads/RIDBFullExport_V1_CSV.zip"
 SOURCE = "OpenStreetMap contributors, ODbL 1.0"
 ALSO = (
-    "Data Source: Recreation.gov; National Park Service and Great Allegheny Passage "
-    "Conservancy pages (agency-campsites.json)"
+    "Data Source: Recreation.gov; National Park Service, Great Allegheny Passage Conservancy, "
+    "Montour Trail Council and Maryland DNR pages (agency-campsites.json)"
 )
 
 KINDS = {
@@ -110,6 +132,12 @@ SAME_SPOT_M = 60.0
 PITCH_M = 400.0
 # Two OpenStreetMap elements of one name this close are one campsite mapped twice.
 OSM_TWICE_M = 500.0
+# One campground's loops and group areas, mapped apart (the same page or the same "X - " name).
+PART_M = 800.0
+# A campsite this close to a scout, church or members' camp is one of its own.
+GROUNDS_M = 800.0
+# A new cut of Recreation.gov with fewer than this share of the last one's campgrounds is refused.
+SHRINK = 0.8
 
 HIKER_BIKER = re.compile(
     r"\b(hiker|hike)[\s/&-]*(and )?bik|\bbik(e|er|ers|ing)[\s-](in|camp)", re.I
@@ -117,7 +145,47 @@ HIKER_BIKER = re.compile(
 NO_TENTS = re.compile(r"\bRV\b|\bcabins?\b", re.I)
 SCOUTS = re.compile(r"\bscouts?\b|bsa\b|\bBCMSR\b|heart of virginia council", re.I)
 STAFF = re.compile(r"\bstaff\b", re.I)
-A_PITCH = re.compile(r"^((camp ?)?site|pitch|tent( pad)?|#|no\.?)?\s*#?\s*(\d+[a-z]?|[a-z])$", re.I)
+HORSES = re.compile(r"\b(horses?|equestrian)\b", re.I)
+# Whose camp it is, by name, operator or website: not the public's.
+MEMBERS = re.compile(
+    r"\b(bible|church|christian|ministr(y|ies)|missionary|(arch)?diocese|methodist|presbyterian|"
+    r"baptist|episcopal|lutheran|retreat cent(er|re)|and ?retreats?\b|ymca|ywca|4-?h\b|"
+    r"easter ?seals|summer[ -]camps?|for children|(owners?'?|sports?m[ae]n'?s?|members'?) "
+    r"(association|club))",
+    re.I,
+)
+NO_PUBLIC = re.compile(
+    r"no public access|private (park|property)|no overnight camping|guided retreats", re.I
+)
+BY_BOAT = re.compile(
+    r"\b(paddle|canoe|kayak|boat)[ -]?(in|only|camp(s|ing|sites?)?|to)\b|"
+    r"chickee|chickadee|\bwater trail\b",
+    re.I,
+)
+# Land and trails open to the public, by who runs them or what they are called.
+PUBLIC = re.compile(
+    r"\bnational (park|forest|preserve|seashore|recreation area|wildlife refuge)|park service|"
+    r"forest service|\busfs\b|\bfdacs\b|natural resources|department of|\bstate (park|forest)|"
+    r"\bcounty\b|\bparks\b|\bpark (authority|district)|recreation (&|and) parks|"
+    r"water management district|corps of engineers|conservancy|land (&|and) water trust|"
+    r"\btrail (club|council|conservancy|association)",
+    re.I,
+)
+PUBLIC_LAND = re.compile(
+    r"\b(national|state|county|regional) (historical )?(park|forest|preserve|seashore|"
+    r"recreation area|reserve|natural area)|wildlife management area",
+    re.I,
+)
+ON_A_TRAIL = re.compile(r"\btrail (-|–|head|camp|shelter)", re.I)
+A_CAMPGROUND = re.compile(r"camp(ground|sites?\b|ing\b|[ -]resort)|\bRV\b|\bKOA\b|jellystone", re.I)
+GROUPS = re.compile(r"\byouth (group|camp)|\bgroup (camp|tent|site)|\borganized group", re.I)
+A_PITCH = re.compile(
+    r"^((camp ?)?(ground )?site|pitch|tent( pad)?|group (camping area|(camp)?site)|#|no\.?)?"
+    r"\s*#?\s*-?\s*([a-z]{0,2}-?\d+[a-z]?|[a-z])$|^group (camp)?site$",
+    re.I,
+)
+A_LOOP = re.compile(r"\s+-\s+[^-]*\b(loop|campground)$|\s+(small|large) group campground$", re.I)
+BOOKED_AT = re.compile(r"recreation\.gov/camping/campgrounds/(\d+)", re.I)
 # Words that say "campsite" and not which one, left out when names are compared.
 PLAIN_WORDS = frozenset(
     "a and the at in of campground campgrounds campsite campsites camp camping camps hiker hikers "
@@ -153,6 +221,10 @@ class Camp:
     website: str | None = None
     # The point is a rounded one, up to a mile off.
     approx: bool | None = None
+    # An OpenStreetMap one's Recreation.gov id, from its website; and whether it says enough of
+    # itself to stand alone (`_stated`). Neither is written.
+    booked_as: str | None = None
+    stated: bool | None = None
     # Which sources it comes from: "a" the agency's page, "r" Recreation.gov, "o" OpenStreetMap.
     by: str = ""
 
@@ -187,7 +259,13 @@ def same_place(a: Camp, b: Camp, same_name_m: float = SAME_NAME_M) -> float | No
         return apart if apart <= same_name_m else None
     if ka and kb:
         short, long = sorted((ka, kb), key=len)
-        alike = len(short) >= 5 and short in long and bool(a.group) == bool(b.group)
+        # A name inside the other, spelled a letter apart ("Mathews", "Matthews Arm"), or the same
+        # long start ("W.P. Franklin N", "W.P. Franklin Lock and Dam Campground").
+        alike = (
+            (len(short) >= 5 and short in long)
+            or difflib.SequenceMatcher(None, short, long).ratio() >= 0.92
+            or (len(short) >= 10 and short[:10] == long[:10])
+        ) and bool(a.group) == bool(b.group)
         return apart if alike and apart <= LIKE_NAME_M else None
     return apart if apart <= NO_NAME_M else None
 
@@ -202,6 +280,12 @@ def laid_over(first: Camp, then: Camp) -> Camp:
     # A season is the season of the same source's water.
     if first.water is not None:
         fill.pop("water_season", None)
+    # Required, from any source, beats "booked there", which does not say whether it is.
+    if first.reservation == "a" and then.reservation == "y":
+        fill["reservation"] = "y"
+    # A permit has its own fee: OpenStreetMap's fee=no does not speak of it.
+    if (first.permit or then.permit) and then.by == "o" and fill.get("fee") == "n":
+        fill["fee"] = None
     # OpenStreetMap maps the place itself; an agency's point may be its gate, or a rounded one.
     if "o" in then.by and "o" not in first.by:
         fill |= {"id": then.id, "lon": then.lon, "lat": then.lat, "approx": None}
@@ -217,22 +301,94 @@ def is_campsite(tags) -> bool:
     return kind == "camp_site" or (kind == "caravan_site" and tags.get("tents") == "yes")
 
 
-def from_osm(osm: str, tags: dict[str, str], lon: float, lat: float) -> Camp | None:
+def _whose(tags) -> str:
+    """Whose place it is, for the rules on names; apostrophes made plain."""
+    said = (tags.get(k, "") for k in ("name", "operator", "website"))
+    return " ".join(said).replace("’", "'")
+
+
+def not_the_publics(tags) -> bool:
+    """A scout, church, summer or members' camp, a naturists' one, or a place that says it is
+    private."""
+    whose = _whose(tags)
+    said = " ".join(tags.get(k, "") for k in ("description", "note", "fixme"))
+    return bool(
+        tags.get("scout") == "yes"
+        or tags.get("nudism", "no") != "no"
+        or tags.get("reservation") == "members_only"
+        or tags.get("leisure") == "summer_camp"
+        or tags.get("amenity") in ("events_venue", "place_of_worship", "monastery")
+        or tags.get("landuse") == "religious"
+        or tags.get("operator:type") == "religious"
+        or SCOUTS.search(whose)
+        or MEMBERS.search(whose)
+        or NO_PUBLIC.search(said)
+    )
+
+
+def by_the_public(tags) -> bool:
+    """Run by a public body or a trail's club: its operator, or a .gov page."""
+    host = urlsplit(water.website_of(tags) or "").hostname or ""
+    return (
+        tags.get("operator:type") in ("public", "government")
+        or bool(PUBLIC.search(tags.get("operator", "")))
+        or host.endswith(".gov")
+    )
+
+
+def _stated(tags, name: str | None, in_public_land: bool) -> bool:
+    """Whether a campsite only OpenStreetMap has is one somebody answers for (the docstring)."""
+    if by_the_public(tags):
+        return True
+    if not name or tags.get("group_only") == "yes" or GROUPS.search(name):
+        return False
+    # "Camp Fraser" in a park is as likely a youth camp as a campsite.
+    a_camp = re.match(r"camp \w", name, re.I) and tags.get("backcountry") != "yes"
+    return bool(
+        (in_public_land and not a_camp)
+        or ON_A_TRAIL.search(name)
+        or any(tags.get(k) for k in ("fee", "access", "reservation"))
+        or tags.get("tents") == "yes"
+        or (water.website_of(tags) and A_CAMPGROUND.search(name))
+    )
+
+
+_MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
+_DAY = rf"{_MONTH}(?: \d{{1,2}})?"
+_SEASON = re.compile(rf"^({_DAY})\s*-\s*({_DAY})(?:\s+open|:?\s+24/7|:?\s+00:00-24:00)?$")
+_OUT_OF_SEASON = re.compile(rf"^{_DAY}\s*-\s*{_DAY}:?\s+(?:closed|off)$", re.I)
+
+
+def season_of(hours: str | None) -> str | None:
+    """The months a campsite is open, "Mar 30-Nov 30", when that is all its opening_hours say.
+    Clock hours are the office's, and a value read in part could be wrong: both are left out."""
+    rules = [" ".join(r.split()) for r in (hours or "").split(";") if r.strip()]
+    seasons = [m for r in rules if (m := _SEASON.match(r))]
+    if len(seasons) != 1 or not all(_SEASON.match(r) or _OUT_OF_SEASON.match(r) for r in rules):
+        return None
+    return f"{seasons[0][1]}-{seasons[0][2]}"
+
+
+def from_osm(
+    osm: str, tags: dict[str, str], lon: float, lat: float, in_public_land: bool = False
+) -> Camp | None:
     """The campsite an OpenStreetMap element maps, or None when a rider cannot pitch there."""
     name = water._text(tags.get("name"))
     if name and len(name) < 2:  # a stray letter, not a name
         name = None
-    whose = " ".join(tags.get(k, "") for k in ("name", "operator", "website"))
     permit = tags.get("access") == "permit"
+    said = " ".join(tags.get(k, "") for k in ("name", "note", "description", "website"))
     if (
         not is_campsite(tags)
-        or tags.get("scout") == "yes"
-        or SCOUTS.search(whose)
+        or not_the_publics(tags)
         or STAFF.search(name or "")
+        or HORSES.search(name or "")
+        or BY_BOAT.search(said if "water trail" not in said.lower() else name or "")
         or tags.get("informal") == "yes"
         or tags.get("camp_site") == "camp_pitch"
+        or tags.get("boundary") in ("protected_area", "national_park")
+        or tags.get("leisure") == "nature_reserve"
         or tags.get("tents") == "no"
-        or tags.get("reservation") == "members_only"
         or tags.get("opening_hours", "").strip().lower() in ("closed", "off")
         or not places.is_open_to_public({**tags, "access": "yes"} if permit else tags)
         or (tags.get("tents") != "yes" and NO_TENTS.search(name or ""))
@@ -242,25 +398,128 @@ def from_osm(osm: str, tags: dict[str, str], lon: float, lat: float) -> Camp | N
     def yes_no(value: str | None) -> str | None:
         return "y" if value in YES else "n" if value == "no" else None
 
-    drinking = tags.get("drinking_water")
+    website = https_only(water.website_of(tags))
+    booked = BOOKED_AT.search(website or "")
+    fee = yes_no(tags.get("fee"))
+    answered_for = tags.get("operator") or website
+    if fee == "n" and (permit or not answered_for):
+        fee = None
+    drinking = {"yes": "p", "no": "n", "untreated": "t"}.get(tags.get("drinking_water", ""))
+    if drinking == "p" and tags.get("backcountry") == "yes":
+        drinking = "t"
+    if drinking == "p" and not answered_for:
+        drinking = None
+    if drinking is None and says_no_water(said, group=True):
+        drinking = "n"
     booking = {"required": "y", "yes": "a", "recommended": "a", "no": "n"}
+    group = tags.get("group_only") == "yes" or GROUPS.search(name or "")
     return Camp(
         id=osm,
         name=name,
         lon=round(lon, 5),
         lat=round(lat, 5),
         hiker_biker=True if HIKER_BIKER.search(name or "") else None,
-        fee=yes_no(tags.get("fee")),
+        fee=fee,
         reservation=booking.get(tags.get("reservation", "")),
-        water={"yes": "p", "no": "n", "untreated": "t"}.get(drinking or ""),
+        water=drinking,
         toilets=yes_no(tags.get("toilets")),
         showers=yes_no(tags.get("shower")),
-        group=True if tags.get("group_only") == "yes" else None,
+        group=True if group else None,
         permit=True if permit else None,
-        hours=water._text(tags.get("opening_hours")),
-        website=water.website_of(tags),
+        hours=season_of(tags.get("opening_hours")),
+        website=website,
+        booked_as=f"rg{int(booked[1])}" if booked else None,
+        stated=_stated(tags, name, in_public_land),
         by="o",
     )
+
+
+@dataclass(frozen=True)
+class Grounds:
+    """The mapped areas that say whose land a campsite is on."""
+
+    private: tuple[water.SecuredArea, ...] = ()
+    public: tuple[water.SecuredArea, ...] = ()
+
+
+def grounds_kind(tags) -> str | None:
+    """ "private" for a scout, church or members' ground, "public" for a park or forest open to
+    all, None for any other area."""
+    if tags.get("tourism") in ("camp_site", "caravan_site", "camp_pitch"):
+        return None
+    land = (
+        tags.get("boundary") in ("protected_area", "national_park")
+        or tags.get("leisure") in ("nature_reserve", "park")
+        or tags.get("landuse") in ("forest", "recreation_ground")
+    )
+    if land and tags.get("access") not in ("private", "no"):
+        if by_the_public(tags) or PUBLIC_LAND.search(tags.get("name", "")):
+            return "public"
+    private = (
+        tags.get("leisure") == "summer_camp"
+        or tags.get("landuse") == "religious"
+        or tags.get("amenity") in ("place_of_worship", "monastery")
+        or (land and (SCOUTS.search(_whose(tags)) or MEMBERS.search(_whose(tags))))
+    )
+    return "private" if private else None
+
+
+def read_grounds(path: Path) -> Grounds:
+    """The extract's grounds, by whose they are."""
+    import osmium
+
+    found: dict[str, list[water.SecuredArea]] = {"private": [], "public": []}
+
+    class Handler(osmium.SimpleHandler):
+        def area(self, a):
+            t = a.tags
+            if not any(k in t for k in ("leisure", "boundary", "landuse", "amenity")):
+                return
+            kind = grounds_kind(dict(t))
+            if kind is None:
+                return
+            try:
+                for outer in a.outer_rings():
+                    ring = tuple((n.lon, n.lat) for n in outer)
+                    holes = tuple(
+                        tuple((n.lon, n.lat) for n in inner) for inner in a.inner_rings(outer)
+                    )
+                    found[kind].append(water.SecuredArea(kind, ring, holes))
+            except osmium.InvalidLocationError:
+                return
+
+    Handler().apply_file(str(path), locations=True)
+    return Grounds(tuple(found["private"]), tuple(found["public"]))
+
+
+def _inside(elements: list[water.Element], areas: tuple[water.SecuredArea, ...]) -> set[str]:
+    boxed = [(a, a.box()) for a in areas if len(a.outer) >= 3]
+    return {
+        e.osm
+        for e in elements
+        if any(
+            w <= e.lon <= east and s <= e.lat <= n and a.holds(e.lon, e.lat)
+            for a, (w, s, east, n) in boxed
+        )
+    }
+
+
+def osm_camps(elements: list[water.Element], grounds: Grounds) -> list[Camp]:
+    """OpenStreetMap's campsites, less those on, or right by, a scout, church or members' camp."""
+    ours = _inside(elements, grounds.public)
+    theirs = _inside(elements, grounds.private) - ours
+    private = [e for e in elements if not_the_publics(e.tags) and is_campsite(e.tags)]
+    found = []
+    for e in elements:
+        alone = not by_the_public(e.tags) and e.osm not in ours
+        if alone and (
+            e.osm in theirs
+            or any(water._metres(e.lon, e.lat, p.lon, p.lat) <= GROUNDS_M for p in private)
+        ):
+            continue
+        if c := from_osm(e.osm, e.tags, e.lon, e.lat, e.osm in ours):
+            found.append(c)
+    return found
 
 
 def from_overpass(paths: Iterable[Path]) -> list[water.Element]:
@@ -280,12 +539,13 @@ def from_overpass(paths: Iterable[Path]) -> list[water.Element]:
 
 
 def without_pitches(camps: list[Camp]) -> list[Camp]:
-    """The campsites, less the single pitches mapped as campsites inside a named one."""
+    """The campsites, less the single pitches: one named as a pitch, or a nameless one inside a
+    named campsite."""
     named = [c for c in camps if c.name and not A_PITCH.match(c.name)]
     return named + [
         c
         for c in camps
-        if (not c.name or A_PITCH.match(c.name))
+        if not c.name
         and not any(water._metres(c.lon, c.lat, n.lon, n.lat) <= PITCH_M for n in named)
     ]
 
@@ -315,6 +575,41 @@ def osm_once(camps: list[Camp]) -> list[Camp]:
     return kept
 
 
+def _campground_of(name: str | None) -> str:
+    return A_LOOP.sub("", name or "")
+
+
+def one_campground(camps: list[Camp]) -> list[Camp]:
+    """One pin for a campground whose loops are mapped apart, or a group area beside one: the
+    ordinary one with the most facts, under the name they share."""
+    kept: list[Camp] = []
+    for c in sorted(camps, key=lambda c: (bool(c.group), -_known(c), c.id)):
+        name = _campground_of(c.name)
+        part_of = next(
+            (
+                i
+                for i, k in enumerate(kept)
+                if water._metres(c.lon, c.lat, k.lon, k.lat) <= PART_M
+                and (
+                    c.group
+                    or (c.website and c.website == k.website)
+                    or (name != c.name and name_key(name) == name_key(_campground_of(k.name)))
+                    or (c.name or "").endswith(" Loop")
+                    and (k.name or "").endswith(" Loop")
+                )
+            ),
+            None,
+        )
+        if part_of is None:
+            kept.append(c)
+        elif name != c.name and name_key(name) == name_key(_campground_of(kept[part_of].name)):
+            kept[part_of] = replace(kept[part_of], name=name)
+    return [
+        replace(k, name=_campground_of(k.name)) if (k.name or "").endswith(" Loop") else k
+        for k in kept
+    ]
+
+
 # --- Recreation.gov -----------------------------------------------------------------------
 
 # The site types a rider with a tent can use.
@@ -340,6 +635,50 @@ A_FEE = re.compile(
     r"purchase and claim a site",
     re.I,
 )
+NOT_FOR_TENTS = re.compile(
+    r"\bnot a public campground|\bonly scouts\b|"
+    r"\btents( or temporary structures)? are not (permitted|allowed) inside|\bdormitor(y|ies)\b",
+    re.I,
+)
+NEEDS_PERMIT = re.compile(
+    r"\bmust (also )?(carry|have|obtain) an? (free )?(backcountry|camping|wilderness) permit", re.I
+)
+# Hookups are for RVs: "no water or electric hookups" says nothing of drinking water.
+HOOKUPS = re.compile(
+    r"\b(potable )?(water|electric(al|ity)?|sew(er|age))\b"
+    r"([ ,/]+(and|or|and/or)?[ ,/]*(water|electric(al|ity)?|sew(er|age))\b)*[ -]*hook-?ups?",
+    re.I,
+)
+A_NO_WATER = re.compile(
+    r"\bno (\w+ or )?((fresh|potable|drinking|running) )*water\b(?! ski| craft)|"
+    r"\bno [\w ,-]*,? or ((fresh|potable|drinking) )?water\b|"
+    r"\bwater (is|will) not (be )?(available|provided|on[- ]?site)|"
+    r"\b(bring|pack in) your (own )?((potable|drinking) )?water\b",
+    re.I,
+)
+# A "no water" that is of a season, of a place nearby or of the dump station, not of the campsite.
+NOT_ALWAYS = re.compile(
+    r"\b(season(al)?|off-?season|winter|spring|summer|fall|cold(er)?|freez\w+|months?|peak|"
+    r"until|from|after|before|during|when|if|trail ?heads?|dump station|parking|picnic area|"
+    r"day[- ]use|beach|(jan|febr)uary|march|april|june|july|august|(sept|nov|dec)ember|october|"
+    r"temporar\w+)\b",
+    re.I,
+)
+OF_GROUPS = re.compile(r"\bgroup (camp|site)", re.I)
+
+
+def says_no_water(words: str, group: bool) -> bool:
+    """Whether a campground's own words plainly say it has no water, at any time."""
+    for sentence in re.split(r"(?<=[.!?])\s+", HOOKUPS.sub("hookups", words)):
+        if not A_NO_WATER.search(sentence) or NOT_ALWAYS.search(sentence):
+            continue
+        # A family campground's page also tells of the group campground nearby.
+        if OF_GROUPS.search(sentence) and not group:
+            continue
+        return True
+    return False
+
+
 MAX_ZIP_MEMBER = 400_000_000
 TABLES = ("Facilities", "Campsites", "CampsiteAttributes", "Links")
 
@@ -362,7 +701,7 @@ def https_only(url: str | None) -> str | None:
 
 def tidy_name(name: str) -> str | None:
     """ "SENECA SHADOWS" as "Seneca Shadows", and "CRANESNEST CAMPGROUND (VA)" without its state."""
-    name = re.sub(r"\s*\((?:[A-Z]{2}|HBO)\)", "", plain_text(name))
+    name = re.sub(r"\s*\((?:[A-Z]{2}|HBO)\)|\s+Permits$", "", plain_text(name))
     if name.isupper():
         name = re.sub(r"[A-Za-z][A-Za-z']*", lambda m: m[0].capitalize(), name)
     return water._text(name)
@@ -391,8 +730,9 @@ def _amenities(names: set[str]) -> dict[str, str]:
     return found
 
 
-def ridb_camps(tables: dict[str, Iterable[dict[str, str]]], boxes) -> list[Camp]:
-    """Recreation.gov's campgrounds in `boxes` where a rider can pitch a tent."""
+def ridb_camps(tables: dict[str, Iterable[dict[str, str]]], boxes) -> tuple[list[Camp], list[Camp]]:
+    """Recreation.gov's campgrounds in `boxes` where a rider can pitch a tent, and those it says are
+    no place for one (NOT_FOR_TENTS)."""
     facilities: dict[str, dict[str, str]] = {}
     for row in tables["Facilities"]:
         if row["FacilityTypeDescription"] != "Campground" or row["Enabled"] != "true":
@@ -422,7 +762,7 @@ def ridb_camps(tables: dict[str, Iterable[dict[str, str]]], boxes) -> list[Camp]
             if url := https_only(row["URL"]):
                 pages.setdefault(row["EntityID"], url)
 
-    found = []
+    found, left_out = [], []
     for fid, row in facilities.items():
         name = tidy_name(row["FacilityName"])
         overnight = {t for t, night in types[fid] if night and TENT_TYPES.search(t)}
@@ -431,13 +771,19 @@ def ridb_camps(tables: dict[str, Iterable[dict[str, str]]], boxes) -> list[Camp]
             continue
         bookable = row["Reservable"] == "true"
         words = plain_text(row["FacilityDescription"] + " " + row["FacilityUseFeeDescription"])
+        group = bool(overnight) and all(t.startswith("GROUP") for t in overnight)
+        listed_there = _amenities(amenities[fid])
+        if says_no_water(words, group):
+            listed_there.pop("water_season", None)
+            listed_there["water"] = "n"
+        permit = NEEDS_PERMIT.search(words) or row["FacilityName"].strip().endswith("Permits")
         reservation = "a" if bookable else None
         if FIRST_COME_ONLY.search(words):
             reservation = "n"
         elif BOOK_FIRST.search(words):
             reservation = "y"
         lon, lat = float(row["FacilityLongitude"]), float(row["FacilityLatitude"])
-        found.append(
+        (left_out if NOT_FOR_TENTS.search(words) else found).append(
             Camp(
                 id=f"rg{int(fid)}",
                 name=name,
@@ -446,13 +792,16 @@ def ridb_camps(tables: dict[str, Iterable[dict[str, str]]], boxes) -> list[Camp]
                 hiker_biker=True if HIKER_BIKER.search(name) else None,
                 fee="n" if NO_FEE.search(words) else "y" if A_FEE.search(words) else None,
                 reservation=reservation,
-                group=True if overnight and all(t.startswith("GROUP") for t in overnight) else None,
+                # False, and not unknown, where it lists ordinary sites: OpenStreetMap's
+                # group_only=yes is then of a part.
+                group=group if overnight else None,
+                permit=True if permit else None,
                 website=f"https://www.recreation.gov/camping/campgrounds/{int(fid)}"
                 if bookable
                 else https_only(row["FacilityReservationURL"]) or pages.get(fid),
                 approx=True if _rounded(lon, lat) else None,
                 by="r",
-                **_amenities(amenities[fid]),
+                **listed_there,
             )
         )
     # The same campground listed twice, bookable and not: the bookable one first.
@@ -470,7 +819,7 @@ def ridb_camps(tables: dict[str, Iterable[dict[str, str]]], boxes) -> list[Camp]
             once.append(c)
         else:
             once[twin] = laid_over(once[twin], c)
-    return sorted(once, key=lambda c: int(c.id[2:]))
+    return sorted(once, key=lambda c: int(c.id[2:])), left_out
 
 
 def every_box() -> list[tuple[float, float, float, float]]:
@@ -480,8 +829,9 @@ def every_box() -> list[tuple[float, float, float, float]]:
     return [water.COVERAGE_BBOX, water.SOUTHWEST_FLORIDA_BBOX, *joined]
 
 
-def read_ridb(path: Path) -> tuple[list[Camp], str]:
-    """The campgrounds in Recreation.gov's export, and the export's day."""
+def read_ridb(path: Path) -> tuple[list[Camp], list[Camp], str]:
+    """The campgrounds in Recreation.gov's export, those left out by its own words, and the
+    export's day."""
     csv.field_size_limit(10_000_000)
     with zipfile.ZipFile(path) as z:
         members = {t: z.getinfo(f"{t}_API_v1.csv") for t in TABLES}
@@ -493,9 +843,9 @@ def read_ridb(path: Path) -> tuple[list[Camp], str]:
             with z.open(member) as f:
                 yield from csv.DictReader(io.TextIOWrapper(f, "utf-8-sig", newline=""))
 
-        camps = ridb_camps({t: rows(m) for t, m in members.items()}, every_box())
+        camps, left_out = ridb_camps({t: rows(m) for t, m in members.items()}, every_box())
         day = "{:04d}-{:02d}-{:02d}".format(*members["Facilities"].date_time[:3])
-    return camps, day
+    return camps, left_out, day
 
 
 def fetch_ridb(to: Path) -> None:
@@ -504,21 +854,36 @@ def fetch_ridb(to: Path) -> None:
         shutil.copyfileobj(answer, out)
 
 
-def write_ridb(camps: list[Camp], day: str, out: Path) -> None:
-    rows = []
-    for c in camps:
-        row = {f.name: v for f in fields(Camp) if (v := getattr(c, f.name)) is not None}
-        del row["by"]
-        rows.append(json.dumps(row, ensure_ascii=False, separators=(",", ":")))
+def write_ridb(camps: list[Camp], left_out: list[Camp], day: str, out: Path) -> None:
+    """Write the cut. One far smaller than the last is refused: a truncated or changed export
+    reads as fewer campgrounds, not as an error."""
+    if out.is_file():
+        had = len(load_ridb(out)[0])
+        if len(camps) < SHRINK * had:
+            raise ValueError(
+                f"{out.name}: {len(camps)} campgrounds where the last cut had {had}, under "
+                f"{SHRINK:.0%}; the old one is kept. If the drop is real, delete it first"
+            )
+
+    def row(c: Camp) -> str:
+        facts = {f.name: v for f in fields(Camp) if (v := getattr(c, f.name)) is not None}
+        del facts["by"]
+        return json.dumps(facts, ensure_ascii=False, separators=(",", ":"))
+
     head = json.dumps({"source": "Data Source: Recreation.gov", "url": RIDB_URL, "export": day})
-    out.write_text(
-        head[:-1] + ', "campgrounds": [\n' + ",\n".join(rows) + "\n]}\n", encoding="utf-8"
+    lists = ", ".join(
+        f'"{key}": [\n' + ",\n".join(map(row, those)) + "\n]"
+        for key, those in (("campgrounds", camps), ("left_out", left_out))
     )
+    out.write_text(f"{head[:-1]}, {lists}}}\n", encoding="utf-8")
 
 
-def load_ridb(path: Path) -> list[Camp]:
+def load_ridb(path: Path) -> tuple[list[Camp], list[Camp]]:
+    """The cut's campgrounds, and those Recreation.gov's own words leave out."""
     doc = json.loads(path.read_text(encoding="utf-8"))
-    return [Camp(**row, by="r") for row in doc["campgrounds"]]
+    return tuple(
+        [Camp(**row, by="r") for row in doc.get(k, [])] for k in ("campgrounds", "left_out")
+    )
 
 
 # --- The agencies' pages --------------------------------------------------------------------
@@ -531,6 +896,36 @@ _ANSWERS = {
     "toilets": {"yes": "y", "no": "n"},
     "showers": {"yes": "y", "no": "n"},
 }
+
+
+@dataclass(frozen=True)
+class LeaveOut:
+    """A place an agency's page rules out: whatever the other sources have in its box."""
+
+    name: str
+    box: tuple[float, float, float, float]
+
+    def holds(self, c: Camp) -> bool:
+        w, s, e, n = self.box
+        return w <= c.lon <= e and s <= c.lat <= n
+
+
+def load_links(path: Path) -> dict[str, str | None]:
+    """The hand list's moved and dead addresses: where each is now, or None."""
+    links = json.loads(path.read_text(encoding="utf-8")).get("links", {})
+    if any(to is not None and https_only(to) is None for to in links.values()):
+        raise ValueError("links: an address must be a plain https one, or null")
+    return links
+
+
+def load_leave_out(path: Path) -> list[LeaveOut]:
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    found = []
+    for place in doc.get("leave_out", []):
+        if place["page"] not in doc["pages"] or not place.get("why"):
+            raise ValueError(f"{place.get('name')}: needs a page and a reason")
+        found.append(LeaveOut(place["name"], tuple(place["box"])))
+    return found
 
 
 def load_agency(path: Path) -> list[tuple[Camp, str | None]]:
@@ -557,6 +952,7 @@ def load_agency(path: Path) -> list[tuple[Camp, str | None]]:
             lat=s.get("lat"),
             hiker_biker=s.get("hiker_biker"),
             group=s.get("group"),
+            permit=s.get("permit"),
             nights=s.get("nights"),
             mile=s.get("mile"),
             website=doc["pages"][s["page"]]["url"],
@@ -570,26 +966,39 @@ def load_agency(path: Path) -> list[tuple[Camp, str | None]]:
 # --- Together -----------------------------------------------------------------------------
 
 
-def _absorb(camp: Camp, others: list[Camp]) -> tuple[Camp, list[Camp]]:
-    """`camp` with every record of the same campsite in `others` under it, and the rest."""
+def _absorb(
+    camp: Camp, others: list[Camp], booked_as: str | None = None
+) -> tuple[Camp, list[Camp]]:
+    """`camp` with every record of the same campsite in `others` under it, and the rest. A record
+    that links Recreation.gov's page for it (`booked_as`) is one."""
     near = []
     for o in others:
         apart = water._metres(camp.lon, camp.lat, o.lon, o.lat)
-        if apart <= SAME_SPOT_M or same_place(camp, o) is not None:
+        linked = booked_as is not None and o.booked_as == booked_as
+        if apart <= SAME_SPOT_M or linked or same_place(camp, o) is not None:
             near.append((apart, o))
+    if not near:
+        return camp, others
     # The same name first, then the nearest.
     near.sort(key=lambda n: (name_key(n[1].name) != name_key(camp.name), n[0]))
     for _, o in near:
         camp = laid_over(camp, o)
     taken = {id(o) for _, o in near}
-    return camp, [o for o in others if id(o) not in taken]
+    # Again from the mapped point: a rounded one may be too far from the campsite's other parts.
+    return _absorb(camp, [o for o in others if id(o) not in taken], booked_as)
 
 
 def together(
-    agency: list[tuple[Camp, str | None]], ridb: list[Camp], osm: list[Camp]
+    agency: list[tuple[Camp, str | None]],
+    ridb: list[Camp],
+    osm: list[Camp],
+    left_out: list[Camp] = (),
 ) -> tuple[list[Camp], list[str]]:
-    """One record per campsite, and the agency list's sites that no source places."""
+    """One record per campsite, and the agency list's sites that no source places. `left_out` are
+    the places Recreation.gov's words rule out: OpenStreetMap's records of them go."""
     osm = without_pitches(osm_once(osm))
+    for c in left_out:
+        _, osm = _absorb(c, osm, c.id)
     out: list[Camp] = []
     unplaced: list[str] = []
     by_id = {c.id: c for c in ridb}
@@ -606,12 +1015,12 @@ def together(
             camp = laid_over(camp, named[0])
             osm = [o for o in osm if o is not named[0]]
         else:
-            camp, osm = _absorb(camp, osm)
+            camp, osm = _absorb(camp, osm, f"rg{fid}" if fid else None)
         out.append(camp)
     for camp in by_id.values():
-        camp, osm = _absorb(camp, osm)
+        camp, osm = _absorb(camp, osm, camp.id)
         out.append(camp)
-    return out + osm, unplaced
+    return out + one_campground([c for c in osm if c.stated is not False]), unplaced
 
 
 def document(camps: list[Camp]) -> dict:
@@ -654,6 +1063,11 @@ def write_document(doc: dict, out: Path) -> int:
     return len(text.encode("utf-8"))
 
 
+def near_coverage(lon: float, lat: float, by: float = 0.05) -> bool:
+    boxes = water.coverage_boxes()
+    return any(w - by <= lon <= e + by and s - by <= lat <= n + by for w, s, e, n in boxes)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     osm_from = parser.add_mutually_exclusive_group(required=True)
@@ -678,17 +1092,26 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.pbf:
         elements, secured = places.read_elements(args.pbf, is_campsite)
+        grounds = read_grounds(args.pbf)
     else:
-        elements, secured = from_overpass(args.overpass), []
+        elements, secured, grounds = from_overpass(args.overpass), [], Grounds()
     kept, left_out = water.leave_out_secured(elements, secured)
-    osm = [c for e in kept if (c := from_osm(e.osm, e.tags, e.lon, e.lat))]
-    ridb = load_ridb(RIDB)
+    # A little over the edge too: what a campsite there is part of may lie outside.
+    kept = [e for e in kept if near_coverage(e.lon, e.lat)]
+    leave_out = load_leave_out(AGENCY)
+    osm = [c for c in osm_camps(kept, grounds) if not any(p.holds(c) for p in leave_out)]
+    ridb, no_tents = load_ridb(RIDB)
     booked = [water.Element(c.id, {}, c.lon, c.lat) for c in ridb]
     open_ids = {e.osm for e in water.leave_out_secured(booked, secured)[0]}
     ridb = [c for c in ridb if c.id in open_ids]
 
-    camps, unplaced = together(load_agency(AGENCY), ridb, osm)
-    camps = [c for c in camps if water.in_coverage(c.lon, c.lat)]
+    camps, unplaced = together(load_agency(AGENCY), ridb, osm, no_tents)
+    links = load_links(AGENCY)
+    camps = [
+        replace(c, website=links.get(c.website, c.website))
+        for c in camps
+        if water.in_coverage(c.lon, c.lat)
+    ]
     size = write_document(document(camps), args.out)
     by = Counter(kind_of(c) for c in camps)
     print(f"{len(camps)} campsites ({', '.join(f'{w} {by[k]}' for k, w in KINDS.items())})")

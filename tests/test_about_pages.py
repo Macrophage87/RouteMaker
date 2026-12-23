@@ -160,6 +160,7 @@ def test_the_acknowledgements_credit_every_source_the_map_credits() -> None:
         "Data Source: Recreation.gov",
         "C&amp;O",
         "Great Allegheny Passage Conservancy",
+        "Montour Trail Council",
         "Photon",
         "Capital Bikeshare",
         # POGOH's docks in Pittsburgh (v0.45.0, CC BY 4.0).

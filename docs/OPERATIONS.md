@@ -7938,7 +7938,8 @@ only its own build's extract there. A cloud run does this on the box: copy from
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
 already in the file are kept, with their old date. Add `--campgrounds` each spring to fetch
 Recreation.gov's campgrounds again (about 250 MB, no key), and read the pages in
-`agency-campsites.json` again then. The extract's day is the file's modified day
+`agency-campsites.json` again then, those behind its `leave_out` too (a closed campground may be
+open again). A new cut with under 80% of the last one's campgrounds is refused, and the old kept. The extract's day is the file's modified day
 (the day the rebuild downloaded and clipped it); give `--extract-date YYYY-MM-DD` when a copy lost
 it. It writes, in the checkout it runs from:
 

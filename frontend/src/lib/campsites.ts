@@ -47,7 +47,7 @@ export interface Campsite {
   nt?: number;
   /** The trail's mile. */
   mi?: number;
-  /** OpenStreetMap's opening_hours. */
+  /** The months it is open, "Apr-Oct", from OpenStreetMap; never clock hours. */
   h?: string;
   web?: string;
   /** The point is a rounded one. */
@@ -79,13 +79,23 @@ export function campsiteKindText(c: Campsite): string {
   if (c.fee) words.push(c.fee === "y" ? t("Paid.") : t("Free."));
   if (c.r) words.push(c.r === "y" ? t("Reservation required.") : c.r === "a" ? t("Takes reservations.") : t("First come."));
   if (!c.fee) words.push(t("Fee unknown."));
-  if (!c.r) words.push(t("Reservations unknown."));
+  // Of a free site it is not asked: there is nothing to book.
+  if (!c.r && c.fee !== "n") words.push(t("Reservations unknown."));
   return words.join(" ");
 }
 
+/** Whether the C&O Canal's pumps are off at `at`: mid-November to mid-April, on the map's own calendar. */
+export function canalWaterOff(at: Date): boolean {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "numeric", day: "numeric" }).formatToParts(at);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const day = get("month") * 100 + get("day");
+  return day >= 1115 || day < 415;
+}
+
 /** Water, known or not, then the toilets and showers that are known. */
-export function campsiteAmenities(c: Campsite): string {
-  const words = [c.w === "p" ? t("Drinking water.") : c.w === "t" ? t("Treat the water.") : c.w === "n" ? t("No water.") : t("Water unknown.")];
+export function campsiteAmenities(c: Campsite, at: Date): string {
+  const off = c.ws === "c" && canalWaterOff(at);
+  const words = [off ? t("Water off until mid-April.") : c.w === "p" ? t("Drinking water.") : c.w === "t" ? t("Treat the water.") : c.w === "n" ? t("No water.") : t("Water unknown.")];
   if (c.t) words.push(c.t === "y" ? t("Toilets.") : t("No toilets."));
   if (c.s) words.push(c.s === "y" ? t("Showers.") : t("No showers."));
   return words.join(" ");
@@ -97,13 +107,13 @@ export function campsiteWords(c: Campsite, at: Date): StopCardWords {
     c.mi === undefined ? "" : t("Mile {mile}.", { mile: c.mi }),
     c.g ? t("Groups only.") : "",
     c.pm ? t("Permit needed.") : "",
-    c.nt === 1 ? t("One night at each site.") : c.nt === 2 ? t("Two nights at most.") : "",
+    c.nt === 1 ? t("One night.") : c.nt === 2 ? t("Two nights.") : "",
   ].filter(Boolean);
   const bare = !c.fee && !c.r && !c.w && !c.t && !c.s;
   const lines = [
     campsiteKindText(c),
-    bare ? "" : campsiteAmenities(c),
-    c.ws === "c" ? t("Water off mid-Nov to mid-April.") : c.ws === "s" ? t("Water in season only.") : "",
+    bare ? "" : campsiteAmenities(c, at),
+    c.ws === "c" ? (canalWaterOff(at) ? "" : t("Water off mid-Nov to mid-April.")) : c.ws === "s" ? t("Water in season only.") : "",
     openNowText(c.h, at) ?? "",
     limits.join(" "),
     c.ap ? APPROXIMATE_SHORT : "",

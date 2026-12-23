@@ -24,9 +24,10 @@ builder reads the whole extract in turn, one at a time.
 --cities fetches DDOT's and BCDOT's racks again (network); without it the racks the file already
 holds from the cities are kept, with their old date. --campgrounds fetches Recreation.gov's
 federal campgrounds again (about 250 MB, no key); without it the campsites use the committed cut,
-`ridb-campsites.json`, which holds its own date. --extract-date names the extract's day when
-the file's modified time is not it (a copy that lost its time); by default it is the day the file
-was last written, which is the day the rebuild downloaded and clipped it (`pipeline.source`).
+`ridb-campsites.json`, which holds its own date (the builder refuses a new cut under 80% of it).
+--extract-date names the extract's day when the file's modified time is not it (a copy that lost
+its time); by default it is the day the file was last written, which is the day the
+rebuild downloaded and clipped it (`pipeline.source`).
 """
 
 from __future__ import annotations
@@ -44,6 +45,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO / "scripts"
 AMENITY = REPO / "frontend" / "src" / "amenity-data"
+# The cut of Recreation.gov that --campgrounds also writes.
+RIDB_CUT = AMENITY / "ridb-campsites.json"
 AS_OF = AMENITY / "as-of.json"
 BARRIERS = REPO / "src" / "core" / "geodata" / "barriers.json"
 
@@ -241,19 +244,21 @@ def main(argv: list[str] | None = None, run: Callable[..., None] = run_builder) 
     for snapshot in SNAPSHOTS:
         before = read_items(snapshot)
         extra = ["--ddot", "--baltimore"] if snapshot.name == "bike-parking" and args.cities else []
+        own = [snapshot.path]
         if snapshot.name == "campsites" and args.campgrounds:
             extra = ["--fetch-ridb"]
+            own.append(RIDB_CUT)
         try:
             run(args.python, snapshot, args.pbf, day, extra)
         except subprocess.CalledProcessError:
             # Its own file may be half written too, so it is named with the ones already done.
-            changed = " ".join(os.path.relpath(p, REPO) for p in [*done, snapshot.path])
+            changed = " ".join(os.path.relpath(p, REPO) for p in [*done, *own])
             print(
                 f"refresh: {snapshot.name} failed; as-of.json not written. "
                 f"Put back: git restore {changed}"
             )
             raise
-        done.append(snapshot.path)
+        done += own
         lines.append(change_line(snapshot.name, before, read_items(snapshot)))
 
     today = datetime.now(UTC).date().isoformat()
