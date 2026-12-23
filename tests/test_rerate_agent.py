@@ -137,7 +137,8 @@ def test_a_changed_road_is_rated_again_and_its_agreed_draft_applied(changed) -> 
     }
     # The rater saw what changed, why the road had its level, and the live map's facts.
     asked = claude.asked[0]["messages"][0]["content"]
-    assert "speed 25 -> 35 mph" in asked and PINNED["public_note"] in asked
+    assert "speed 25 -> 35 mph" in asked
+    assert f"Why it was given that level: {PINNED['public_note']}" in asked
     assert "<road>" in asked
     # The brief is the system prompt, cached; the skeptic reads the rater's answer.
     assert "lean brief" in claude.asked[0]["system"][0]["text"]
