@@ -169,7 +169,7 @@ GRAVEL = f"""<h2 id="gravel">Gravel: for mixed surfaces</h2>
 <p>Gravel mixes pavement with gravel and dirt. Unpaved roads cost nothing extra, and it will go up to a
 quarter longer to ride more of them, but never onto busier roads.</p><ul>
 <li><strong>Bike:</strong> it plans with the router's cyclocross bike type {c("valhalla_costing")}, which takes gravel in its stride. Unpaved roads and paths cost nothing extra, so a gravel road competes with pavement on distance and traffic alone.</li>
-<li><strong>Search:</strong> between two points, and on a loop's way out, it looks for gravel roads, towpaths and dirt paths near the line and keeps the route with the largest unpaved share, up to 1.25 times as long as the direct one.</li>
+<li><strong>Search:</strong> between two points, and on a loop's way out and back, it looks for gravel roads, towpaths and dirt paths near the line and keeps the route with the largest unpaved share, up to 1.25 times as long as the direct one.</li>
 <li><strong>Limits:</strong> it does not ask for a stretch that would add under a quarter mile [0.4 km] of dirt. It leaves the direct route only for at least a quarter mile [0.4 km] more unpaved, at least as much as the extra distance, and never for busier roads. These figures are our defaults, not measured.</li>
 <li><strong>Trails:</strong> it may ride unrated trails and Green trails.</li>
 <li><strong>Traffic slider:</strong> starts at 70, as on Default.</li>

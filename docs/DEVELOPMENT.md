@@ -384,6 +384,10 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/frontend:/app" -w /
   project builds with.
 - `npm run build` typechecks (`tsc --noEmit`) and then builds `dist/`, which
   is not committed; `npm run typecheck` is the first half alone.
+  It also cuts the closed sites, climbs, intervals and food files into zoom 9
+  squares, `dist/assets/cell-*.json`, listed by one `cells-*.json` manifest
+  (`frontend/src/lib/mapCellsPlugin.mjs`). Nothing in the app reads them yet; the
+  source files stay as they are, and a new one is cut by the next build.
 - `npm run dev` serves the UI with hot reload and proxies `/api`, `/tiles` and
   `/basemap` to a stack, rewriting `Origin` and `Referer` to that stack's own
   because the base map refuses any other origin. `DEV_STACK` names the stack;

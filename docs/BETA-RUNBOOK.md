@@ -34,11 +34,10 @@ already exists (`/data` included: it holds other people's data).
 It does not touch the other sites, `nginx.conf`, the firewall, the system packages' configuration,
 or Docker's daemon settings. If a step seems to need any of those, **stop and ask the owner**.
 
-The memory budget is hard: every container has a cap (`compose.beta.yaml`, 10092 MiB = 9.86 GiB
-resident in all with the four trail routers and the 64M memcached, 10348 MiB = 10.11 GiB at the startup peak, against about 11.3 GiB available to this stack
-(measured 2026-11-14); the resident ceiling is 9.9 GiB, the owner's choice 2026-12-13 (card "Raise to 9.9 GiB", from 9.3 GiB), for the
-smaller worker set: the standard router at 3 workers, 3 cpus and 1280M, Road Bike's router at 2 workers, 2 cpus and 600M, and memcached at
-`-m 48` in 64M (worker counts and caps our default, unmeasured); before that the owner, 2026-11-14, "Raise memory caps", after the standard router and the api were OOM-killed at 640M and 1450M), so a spike restarts a
+The memory budget is hard: every container has a cap (`compose.beta.yaml`): 10348 MiB = 10.11 GiB
+resident, 10604 MiB = 10.36 GiB at the startup peak, of about 11.3 GiB available to this stack (measured
+2026-11-14). The ceiling is 10.15 GiB (the owner, 2026-12-23, for the 768M worker); the history is in
+`compose.beta.yaml`. A spike restarts a
 RouteMaker container rather than starving another site. Every RouteMaker container also has
 `cpu_shares: 512` and `oom_score_adj: 500`: under CPU contention the other sites win, and a
 host-wide out-of-memory kill picks a RouteMaker process first.
@@ -107,7 +106,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 - Docker's root may be on the root disk rather than on `/data` (that is why binds never create
   their source: "Reboot and a late `/data`"), so its free space is checked on its own;
 - available memory, plus what this project's own running containers already hold, is at least
-  the 10748 MiB threshold below (the 10348 MiB startup peak plus the checker's 0.39 GiB margin); the
+  the 11004 MiB threshold below (the 10604 MiB startup peak plus the checker's 0.39 GiB margin); the
   containers' share counts because a redeploy replaces them rather than adding to them;
 - an x86_64 machine (the api image is built at home, on x86_64);
 - `beta.example.org` resolves to this server's own public address (checked live below; the
@@ -115,7 +114,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
-free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 10748 MiB: the 10348 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 10092 MiB = 9.86 GiB resident)
+free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 11004 MiB: the 10604 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 10348 MiB = 10.11 GiB resident)
 uname -m; docker info -f '{{.Architecture}}'   # both x86_64: the api image is built at home on x86_64; anything else is a stop
 df -h /data /                            # /data: at least 25 GB free (bundle 4 GB, installed copy 4 GB, backups)
 findmnt -no SOURCE,FSTYPE,OPTIONS /data  # a filesystem of its own; nofail in the options is expected (see "Reboot and a late /data")
@@ -353,7 +352,7 @@ from `.env` (the rendered config holds every secret), only the table and any pro
 prints a problem, stop and report it. It checks: no caddy or rebuild; a memory cap, CPU cap and
 `memswap_limit` on every container; `cpu_shares` below 1024 and `oom_score_adj` at least 500 on
 every container; only the api publishing a port and only on `127.0.0.1`; the resident total under
-9.9 GiB (the owner's choice 2026-12-13; the four trail routers always counted) and the startup peak (plus the largest one-shot) leaving 0.39 GiB of the 11.3 GiB available to this stack; at most
+10.15 GiB (the owner's choice 2026-12-23; the four trail routers always counted) and the startup peak (plus the largest one-shot) leaving 0.39 GiB of the 11.3 GiB available to this stack; at most
 six gunicorn workers with one left free beside the routing, geocoding and tile pools; Photon's heap
 plus capped direct buffers inside its cap; the weekly rebuild paused; every long-running service
 restarting `unless-stopped` and Django debug off; and in `.env`, no `COMPOSE_PROFILES` or
@@ -604,7 +603,7 @@ each cached tile is keyed on the oid of the live segment table, and the restore 
 table afresh, so home's rows could never match. Until this runs, every map view draws its tiles
 live through the api's one draw slot, and a street-level screen takes 20-30 s. It runs inside the
 worker's cgroup (one draw at a time, `STRESS_PREDRAW_WORKERS=1`), not as a second api.
-`scripts/beta/predraw.sh` runs it with the worker's memory cap raised to 768M (our default,
+`scripts/beta/predraw.sh` runs it with the worker's memory cap raised to 1024M, 256M over its own 768M (our default,
 unmeasured; `RM_PREDRAW_WORKER_MEM`) and puts the cap back after: the first pre-draw after the
 four-area map was OOM-killed at 512M (exit 137, 2026-12-19), and a rerun at 768M peaked at 273 MiB.
 `import-result.sh --beta --swap` and the agent's pre-draw run it too. It runs
@@ -1568,7 +1567,7 @@ and `$RM_DATA/tiles/mtb/current` exist):
 . "$HOME/routemaker-beta-state/vars.sh"
 cd "$RM_SRC"
 scripts/beta/auto-release.sh install                                  # the agent that knows the trail routers
-"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # "beta compose: ok", 9.86 GiB resident
+"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # "beta compose: ok", 10.11 GiB resident
 scripts/beta/beta-compose.sh up -d valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend
 ```
 

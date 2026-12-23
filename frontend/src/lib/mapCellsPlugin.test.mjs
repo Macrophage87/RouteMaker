@@ -1,0 +1,161 @@
+// The map cells: every whole-map data file cut into squares, joined back exactly, and written beside the bundle.
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { build, createServer } from "vite";
+import { CELL_LAYERS, cellsTouched, splitLayer } from "./mapCells.mjs";
+import { buildMapCells, mapCells } from "./mapCellsPlugin.mjs";
+import { GATED_KIND } from "./restrictedSites.ts";
+import { appWorker } from "../sw/swPlugin.mjs";
+
+const SRC = fileURLToPath(new URL("../", import.meta.url));
+const { files, manifestFile } = buildMapCells(SRC);
+const manifest = JSON.parse(files.get(manifestFile));
+
+const temp = mkdtempSync(join(tmpdir(), "map-cells-"));
+after(() => rmSync(temp, { recursive: true, force: true }));
+
+/** A layer's rows by position, from all its cells; a row in several cells must be the same in each. */
+function joined(name, into = new Map()) {
+  for (const file of Object.values(manifest.layers[name].cells)) {
+    const { at, rows } = JSON.parse(files.get(file));
+    assert.equal(at.length, rows.length);
+    at.forEach((position, i) => {
+      if (into.has(position)) assert.deepEqual(rows[i], into.get(position));
+      else into.set(position, rows[i]);
+    });
+  }
+  return into;
+}
+
+/** Corner of cell x, y as [lon, lat]. */
+const corner = (x, y) => [(x / 512) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 512))) * 180) / Math.PI];
+const ring = (x0, y0, x1, y1) => [corner(x0, y0), corner(x1, y0), corner(x1, y1), corner(x0, y1), corner(x0, y0)];
+const touched = (type, coordinates) => [...cellsTouched({ type, coordinates })].sort();
+
+test("joining a file's cells gives back its rows, unchanged and in order", () => {
+  for (const file of new Set(CELL_LAYERS.map((layer) => layer.file))) {
+    const layers = CELL_LAYERS.filter((layer) => layer.file === file);
+    const rows = new Map();
+    for (const layer of layers) joined(layer.name, rows);
+    const source = layers[0].rows(JSON.parse(readFileSync(join(SRC, file), "utf8")));
+    const sorted = [...rows].sort(([a], [b]) => a - b);
+    assert.equal(sorted.length, source.length, file);
+    // Row by row: a diff of the whole list runs out of memory. As JSON, so -0 is 0.
+    sorted.forEach(([at, row], i) => {
+      assert.equal(at, i, file);
+      assert.equal(JSON.stringify(row), JSON.stringify(source[i]), `${file}, row ${i}`);
+    });
+  }
+});
+
+test("the manifest names each layer's cells and its rows in the whole map, and every file is named once", () => {
+  assert.equal(manifest.zoom, 9);
+  assert.deepEqual(Object.keys(manifest.layers), CELL_LAYERS.map((layer) => layer.name));
+  for (const layer of CELL_LAYERS) assert.equal(manifest.layers[layer.name].count, joined(layer.name).size, layer.name);
+  const named = Object.values(manifest.layers).flatMap((layer) => Object.values(layer.cells));
+  assert.deepEqual([...named, manifestFile].sort(), [...files.keys()].sort());
+  for (const name of files.keys()) assert.match(name, /^cells?-[a-z0-9-]+\.json$/);
+});
+
+test("gated communities and their gates are a layer of their own", () => {
+  const kinds = (name) => new Set([...joined(name).values()].map((row) => row.properties.kind));
+  assert.deepEqual(kinds("closed-gated"), new Set([GATED_KIND, undefined]));
+  assert.ok(!kinds("closed").has(GATED_KIND));
+  const gated = new Set([...joined("closed-gated").values()].flatMap((row) => row.properties.site ?? []));
+  for (const row of joined("closed").values()) assert.ok(!gated.has(row.properties.gate));
+});
+
+test("a polygon is in the cells it covers with no corner in them, and not in one wholly in its hole", () => {
+  const outer = ring(140.5, 190.5, 144.5, 194.5);
+  assert.equal(touched("Polygon", [outer]).length, 25);
+  assert.ok(touched("Polygon", [outer]).includes("142/192"));
+  const holed = touched("Polygon", [outer, ring(141.9, 191.9, 143.1, 193.1)]);
+  assert.equal(holed.length, 24);
+  assert.ok(!holed.includes("142/192"));
+  assert.deepEqual(touched("MultiPolygon", [[outer], [ring(150.2, 190.2, 150.4, 190.4)]]).length, 26);
+});
+
+test("a line is in a cell it crosses between points, and not in one only its bounding box covers", () => {
+  assert.deepEqual(touched("LineString", [corner(140.5, 190.5), corner(142.5, 190.5)]), ["140/190", "141/190", "142/190"]);
+  assert.deepEqual(touched("LineString", [corner(140.5, 190.9), corner(141.2, 191.5)]), ["140/190", "140/191", "141/191"]);
+  assert.deepEqual(touched("MultiLineString", [[corner(140.5, 190.5), corner(140.6, 190.6)], [corner(150.5, 190.5), corner(150.6, 190.5)]]), ["140/190", "150/190"]);
+});
+
+test("a point is in its cell, and in both when it lies on their shared edge", () => {
+  assert.deepEqual(touched("Point", corner(140.5, 190.5)), ["140/190"]);
+  assert.deepEqual(touched("Point", corner(140, 190.5)), ["139/190", "140/190"]);
+});
+
+test("a geometry that cannot be placed stops the build", () => {
+  assert.throws(() => cellsTouched({ type: "GeometryCollection" }), /cannot place/);
+  assert.throws(() => cellsTouched({ type: "Point", coordinates: [undefined, undefined] }), /no usable coordinates/);
+  assert.throws(() => cellsTouched({ type: "LineString", coordinates: [] }), /no usable coordinates/);
+  assert.throws(() => cellsTouched({ type: "LineString", coordinates: [corner(140.5, 190.5), [undefined, 38.9], corner(141.5, 190.5)] }), /no usable coordinates/);
+});
+
+test("cutting the same files again gives the same files", () => {
+  const again = buildMapCells(SRC);
+  assert.equal(again.manifestFile, manifestFile);
+  assert.deepEqual([...again.files.keys()], [...files.keys()]);
+  for (const [name, text] of files) assert.ok(again.files.get(name) === text, name);
+});
+
+test("a change to one row renames its cell and the manifest only", () => {
+  const layer = { name: "t", rows: (doc) => doc, geometry: (row) => ({ type: "Point", coordinates: corner(row.x, 190.5) }) };
+  const cut = (n) => splitLayer(layer, [{ x: 140.5, n }, { x: 141.5, n: 1 }]).cells;
+  assert.notEqual(cut(1).get("140/190"), cut(2).get("140/190"));
+  assert.equal(cut(1).get("141/190"), cut(2).get("141/190"));
+});
+
+/** A one-page app that loads the manifest's address on first use, with a one-row layer. */
+function smallApp() {
+  const root = mkdtempSync(join(temp, "app-"));
+  mkdirSync(join(root, "src"));
+  writeFileSync(join(root, "src/points.json"), JSON.stringify([{ x: -77, y: 38.9 }]));
+  writeFileSync(join(root, "index.html"), '<!doctype html><html><head></head><body><script type="module" src="/main.js"></script></body></html>');
+  writeFileSync(join(root, "main.js"), 'import("./lazy.js").then((m) => m.go());');
+  writeFileSync(join(root, "lazy.js"), 'import { mapCellsManifestUrl } from "virtual:map-cells"; export const go = () => fetch(mapCellsManifestUrl);');
+  const layer = { name: "points", file: "points.json", rows: (doc) => doc, geometry: (row) => ({ type: "Point", coordinates: [row.x, row.y] }) };
+  const plugins = [mapCells(join(root, "src"), [layer]), appWorker()];
+  return { root, layer, options: { root, configFile: false, logLevel: "silent", cacheDir: join(root, ".cache"), plugins } };
+}
+
+test("a build writes the cells beside the bundle, out of sw.js, and its lazy part holds the manifest's address", async () => {
+  const { root, layer, options } = smallApp();
+  await build(options);
+  const expected = buildMapCells(join(root, "src"), [layer]);
+  const assets = readdirSync(join(root, "dist/assets"));
+  for (const [name, text] of expected.files) assert.equal(readFileSync(join(root, "dist/assets", name), "utf8"), text);
+  const worker = readFileSync(join(root, "dist/sw.js"), "utf8");
+  const lazy = assets.find((name) => name.startsWith("lazy-"));
+  assert.ok(worker.includes(lazy), "sw.js lists the bundle's own files");
+  for (const name of expected.files.keys()) assert.ok(!worker.includes(name), name);
+  const holding = assets.filter((name) => name.endsWith(".js") && readFileSync(join(root, "dist/assets", name), "utf8").includes(`/assets/${expected.manifestFile}`));
+  assert.deepEqual(holding, [lazy]);
+});
+
+test("the dev server answers the manifest and its cells, and 404 for one that is not there", async () => {
+  const { options } = smallApp();
+  const server = await createServer({ ...options, server: { port: 0, host: "127.0.0.1" } });
+  try {
+    await server.listen();
+    const { mapCellsManifestUrl } = await server.ssrLoadModule("virtual:map-cells");
+    const site = `http://127.0.0.1:${server.httpServer.address().port}`;
+    const { layers } = await (await fetch(site + mapCellsManifestUrl)).json();
+    assert.equal(layers.points.count, 1);
+    const [file] = Object.values(layers.points.cells);
+    assert.deepEqual(await (await fetch(`${site}/assets/${file}`)).json(), { at: [0], rows: [{ x: -77, y: 38.9 }] });
+    assert.equal((await fetch(`${site}/assets/cell-points-1-1-0000000000.json`)).status, 404);
+  } finally {
+    await server.close();
+  }
+});
+
+test("a front-end test can import the manifest's address", async () => {
+  const { mapCellsManifestUrl } = await import("virtual:map-cells");
+  assert.equal(mapCellsManifestUrl, "/assets/cells-test.json");
+});
