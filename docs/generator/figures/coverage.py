@@ -81,7 +81,7 @@ def _legend(fid, areas, x, y, step):
 
 
 def _names(areas, level):
-    return ", ".join(a["name"] for a in areas if a["level"] == level)
+    return "; ".join(a["name"] for a in areas if a["level"] == level)
 
 
 def today(areas):
@@ -125,10 +125,12 @@ def today(areas):
 def long_term(areas, pieces):
     """The lower 48 in the planned pieces; on a phone the map is cut in two, west over east."""
     us = MAPS["us"]
-    now = ", ".join(a["name"] for a in areas if a["level"])
+    now = "; ".join(a["name"] for a in areas if a["level"])
+    # One color for what is on the map: the numbers here are pieces, not levels.
+    flat = [{**a, "level": 3 if a["level"] else 0} for a in areas]
     desc = (
-        f"The lower 48 states divided into {len(pieces)} numbered pieces, all planned, level 0. Colored in: the areas on "
-        f"the map now, {now}. Striped: the areas next, {_names(areas, 0)}. The pieces are listed by number below."
+        f"The lower 48 states divided into {len(pieces)} numbered pieces. Solid: on the map now, {now}. "
+        f"Striped: next, {_names(areas, 0)}. The pieces are listed by number under More, below."
     )
     fid = "pieces"
 
@@ -140,7 +142,7 @@ def long_term(areas, pieces):
                 out.append(text(round(x + px * k + dx), round(y + py * k + dy + 4), n, "num", "middle"))
         return "\n".join(out)
 
-    wide = "\n".join([_hatch(fid, 1), _shapes(us, areas, fid, 0, 0, 1), numbers(0, 0, 1, 0, us["width"])])
+    wide = "\n".join([_hatch(fid, 1), _shapes(us, flat, fid, 0, 0, 1), numbers(0, 0, 1, 0, us["width"])])
     # Two windows on one drawing: the west's right edge and the east's left edge overlap a little.
     cut, k = 400, 0.78
     tall = round(us["height"] * k)
@@ -152,7 +154,7 @@ def long_term(areas, pieces):
         f'<clipPath id="half-e"><rect x="0" y="0" width="{NARROW_W}" height="{tall}"/></clipPath></defs>',
         text(4, 14, "West", "tb"),
         f'<g transform="translate(0,20)"><g clip-path="url(#half-w)">',
-        _shapes(us, areas, n, 0, 0, k, ' id="lower-48"'),
+        _shapes(us, flat, n, 0, 0, k, ' id="lower-48"'),
         f"</g>{numbers(0, 0, k, 0, cut)}</g>",
         text(4, tall + 44, "East", "tb"),
         f'<g transform="translate(0,{tall + 50})"><g clip-path="url(#half-e)">'
@@ -160,6 +162,6 @@ def long_term(areas, pieces):
     ])
     return figure(
         fid, "The long-term map: the lower 48 in planned pieces", desc, 760, us["height"] + 4, wide,
-        "Every numbered piece is planned. Color marks what the map has today; stripes, what is next.",
+        "Solid: on the map today. Striped: next. Numbers are pieces, not levels; their names are under More.",
         narrow=(2 * tall + 56, narrow),
     )

@@ -552,7 +552,7 @@ calm miles. From DC to Baltimore and in Southwest Florida, every junction has be
 straight on; elsewhere it is estimated (<a href="/about/coverage.html">Where it works</a>). A busy crossing with no signal can
 cost as much as 2 extra miles of quiet street. Quiet streets meeting cost nothing.</p>
 {fig.JUNCTION}<h3>Rated junctions</h3>
-<p>In those two areas, every junction a bike rides through has been rated by RouteMaker's raters (AI agents working to RouteMaker's written rules, see <a href="/about/stress.html">Stress ratings</a>) from the evidence, movement by movement: straight across the busiest road, a left off or onto it,
+<p>There, every junction a bike rides through has been rated by RouteMaker's raters (AI agents working to RouteMaker's written rules, see <a href="/about/stress.html">Stress ratings</a>) from the evidence, movement by movement: straight across the busiest road, a left off or onto it,
 and straight on along it. Each movement has a stress level on the road scale and the seconds a rider loses there.
 The movement your route makes sets the junction's cost in place of the figures here; a right turn keeps them.
 A left counts only where it turns off or onto the busiest road, and straight on counts as

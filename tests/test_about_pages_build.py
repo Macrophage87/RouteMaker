@@ -5,6 +5,7 @@ exactly the committed files, and the generator builds every page there is.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -144,3 +145,11 @@ def test_each_page_is_written_in_one_module_with_no_version_layers() -> None:
         for p in files + [GENERATOR / "README.md"]
     }
     assert {name: hits for name, hits in found.items() if hits} == {}
+
+
+def test_the_coverage_map_names_the_planned_pieces() -> None:
+    """The long-term map's numbers and names are those of the build plan's list."""
+    plan = json.loads((ROOT / "docs" / "chunked-build" / "pieces.json").read_text("utf-8"))
+    drawn = json.loads((GENERATOR / "coverage-map.json").read_text("utf-8"))["us"]["names"]
+    assert [p["number"] for p in plan["pieces"]] == list(range(1, len(drawn) + 1))
+    assert [p["name"].replace("\u2013", " to ") for p in plan["pieces"]] == drawn

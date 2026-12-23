@@ -2625,7 +2625,8 @@ only through the published GTFS. With fewer than 21 days left, the api logs "the
 runs out ..." once a day, `manage.py check_operations` alerts ("transit: the schedule runs out
 on ..."; exit 1) and the admin operations page shows the same line under "Transit schedule". An
 unreadable file alerts too; no file installed does not. Three weeks leaves room for a refresh by
-hand when the end falls on a holiday week.
+hand when the end falls on a holiday week. If a refresh brings in an agency the help page "Where it
+works" lists as missing, update `AREAS` in `docs/generator/coverage.py`.
 
 **A feed that ends inside the window.** The file records each system's own last day of regular
 service (`last_day`): the last day that runs at least a quarter of a usual day's trips inside a
@@ -4368,7 +4369,7 @@ Turned on together, by name, only with a map built from them:
 less the ones before it, so none overlap. As for the other joined areas, rerun
 `install_reference_data.py`, `fetch_basemap.sh`, `import_photon.sh`, `refresh_places.py` and the
 contours with the same `RM_COVERAGE_AREAS`, and fetch VDOT's layers once per new Virginia box.
-Not yet built: closure sources and the rest of their 311 sites.
+Still needed before they go on: the rest of their 311 sites. Closure sources wait for level 4.
 
 Each area's state road layers are fetched once per box (the owner's go per download), with a new
 `--out-dir`, and installed with the other street layers in one run of `install_reference_data.py`

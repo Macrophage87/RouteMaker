@@ -22,7 +22,7 @@ c = REFS.c
 PIECES = fig.MAPS["us"]["names"]
 
 LEVELS = [
-    (0, "Scheduled", "Planned. Nothing there on the map yet."),
+    (0, "Scheduled", "Planned, not on the map yet."),
     (1, "Roads and trails", "Roads and paths rated for traffic stress, trails included. Junctions are estimated. "
         "Links to local 311 sites."),
     (2, "Transit", f'Bus and train timetables {c("gtfs")}, and bikeshare where there is one {c("cabi_gbfs")}.'),
@@ -56,7 +56,7 @@ AREAS = [
     {
         "key": "southwest-florida", "level": 1, "name": "Southwest Florida",
         "also": f"Rated junctions. Closures from road and park agency pages.{_LIVE_SOON}",
-        "gaps": "Buses are in for Sarasota and Manatee counties only, not Fort Myers or Naples, so it isn't level 2 yet.",
+        "gaps": "No buses for Fort Myers or Naples, so not level 2 yet.",
     },
     {"key": "virginia-rest", "level": 0, "name": "The rest of Virginia"},
     {"key": "west-virginia", "level": 0, "name": "The rest of West Virginia"},
@@ -91,9 +91,8 @@ def _areas():
 
 
 INTRO = """
-<p class="lead">RouteMaker's map covers Washington, DC to Baltimore, Virginia from Richmond to the Shenandoah
-Valley, western Maryland and Pittsburgh, and Southwest Florida. Some areas have more than others: a level from 0 to 4
-says how much.</p>
+<p class="lead">RouteMaker covers Washington, DC to Baltimore, Virginia from Richmond to the Shenandoah Valley,
+western Maryland and Pittsburgh, and Southwest Florida. Each area has a level, 0 to 4, for how much it has.</p>
 
 """
 
@@ -108,10 +107,10 @@ LEVELS_TEXT = f"""<h2 id="levels">The five levels</h2>{OPEN}
 </tbody>
 </table>
 </div>
-<p class="note"><strong>Below level 4, closures aren't tracked</strong> unless the area's line below lists them. A map
-with no closures there doesn't mean nothing is closed.</p>
-<p>These levels say how much the map has. They are not the <a href="/about/stress.html">stress ratings</a>, LTS 1 to
-4, which say how a road feels to ride.</p>
+<p class="note"><strong>Below level 4, closures aren't tracked</strong> unless the area's line below says so. No
+closures shown doesn't mean nothing is closed.</p>
+<p>These are not the <a href="/about/stress.html">stress ratings</a>, LTS 1 to 4, which say how a road feels to
+ride.</p>
 
 """
 
@@ -126,29 +125,24 @@ NOW = f"""<h2 id="areas">Today and next</h2>{OPEN}
 </tbody>
 </table>
 </div>
-<p>311 links open the right local website for a street problem you log in Reports. Closures read from agency pages cover
-only what those agencies post.</p>
+<p>Closures from agency pages cover only what those agencies post.</p>
 
 """
 
 LATER = f"""<h2 id="long-term">The long-term map</h2>{OPEN}
-<p>The plan is all of the lower 48 states, in {len(PIECES)} pieces. The aim is level 1 in as many places as
-possible first, then more where it's warranted. Past the areas marked next, there is no set order, and nothing here has
-a date.</p>
+<p>The plan is the lower 48 states, in {len(PIECES)} pieces: level 1 in as many places as possible first, then more
+where it's warranted. There are no dates, and no set order after the areas marked next.</p>
 {fig.long_term(AREAS, PIECES)}
 <details class="more"><summary>More: how levels and pieces are decided</summary>
 <div class="more-body">
 <h3>How an area gets its level</h3>
-<p>An area's level is the highest one it meets with every level below it, across most of the area. What it has past
-that is listed beside it. So Southwest Florida, with rated junctions but few of its buses, is at level 1.</p>
+<p>An area's level is the highest one it meets, with every level below it, across most of the area.</p>
 <h3>How the pieces are drawn</h3>
 <ul>
-<li>Each is a group of whole counties {c("census_cb")}, and a metro area stays in one piece, across state lines. One
-county, Queen Anne's in Maryland, goes with the Delmarva instead of Baltimore.</li>
-<li>Borders run where few roads cross.</li>
-<li>Pieces are similar in size, about 1.4 to 1.6 million OpenStreetMap roads and paths each, so any of them can be
-prepared on the same kind of machine {c("rm_pieces")}.</li>
-<li>They are only how the map gets built. A route would cross from one to the next as if the line weren't there.</li>
+<li>Each is a group of whole counties {c("census_cb")}. Metro areas stay whole, even across state lines, and borders
+run where few roads cross.</li>
+<li>Each has about 1.4 to 1.6 million OpenStreetMap roads and paths, so any can be prepared on the same kind of machine
+{c("rm_pieces")}. Routes would cross between them as normal.</li>
 </ul>
 <h3>The {len(PIECES)} pieces</h3>
 <ol class="pieces">
