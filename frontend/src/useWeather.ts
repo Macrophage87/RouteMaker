@@ -30,7 +30,10 @@ export function useWeather(
       if (!sent) return;
       ranAt = Date.now();
       void checkWeather(window.location.origin, sent).then((answer) => {
-        if (live && answer) setReport({ key, report: answer });
+        if (!live) return;
+        // A failed first check says so; a later one leaves the last answer up.
+        const none: WeatherReport = { alerts: [], rain: null, unchecked: ["alerts"], alongM: sent.alongM };
+        setReport((was) => (answer ? { key, report: answer } : was?.key === key ? was : { key, report: none }));
       });
     };
     run();

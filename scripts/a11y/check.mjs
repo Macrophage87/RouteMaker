@@ -338,6 +338,24 @@ if (mine(6)) for (const [label, size] of [["phone", { width: 390, height: 844, m
   await p.close();
 }
 
+// ---- 1b2. The same bar with a step to give back: it wraps rather than run under the zoom buttons (Clear covered half of
+// Zoom in at 390 px) or off the screen, and Find steps down under it (v0.48.2) ----
+if (mine(4)) for (const width of [320, 390]) for (const text of ["100%", "200%"]) {
+  const p = await open({ width, height: 844, mobile: true, ride: false });
+  await p.eval(`document.documentElement.style.fontSize = '${text}'; document.querySelector('.plan-map-bar button[aria-label="Clear the plan"]').click(); true`);
+  await sleep(600);
+  await p.eval("document.querySelector('.plan-map-bar button[data-history=undo]').click(); true");
+  await sleep(2500);
+  const found = await p.eval(`(() => { const all = [...document.querySelectorAll('.plan-map-bar button, .maplibregl-ctrl-top-right button, .map-chips button')].filter((b) => b.getClientRects().length)
+    .map((b) => { const r = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label') || b.textContent.trim(), l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+    const small = all.filter((x) => x.l < 0 || x.r > innerWidth || x.r - x.l < 44 || x.b - x.t < 44).map((x) => x.name);
+    const over = all.flatMap((x, i) => all.slice(i + 1).filter((y) => x.l < y.r - 0.5 && y.l < x.r - 0.5 && x.t < y.b - 0.5 && y.t < x.b - 0.5).map((y) => x.name + ' / ' + y.name));
+    return { names: all.map((x) => x.name), small, over }; })()`);
+  check(`plan bar (${width} px, text ${text}): with Redo in it, every button is whole, 44 px and clear of the zoom buttons and Find`,
+    found.names.includes("Redo") && found.names.includes("Clear the plan") && found.names.includes("Zoom in") && found.small.length === 0 && found.over.length === 0, JSON.stringify(found));
+  await p.close();
+}
+
 // ---- 1c. Save route in the big button's place (the owner, 2026-10-21): signed in, a route up to date and chosen (one
 // route is chosen as drawn) shows Save route there; it opens the name form, and a change brings Update route back ----
 if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, mobile: true }], ["computer", { width: 1280, height: 900 }]]) {

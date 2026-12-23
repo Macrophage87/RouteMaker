@@ -68,7 +68,7 @@ export const STEPS_LABEL = t("Steps, in order");
  */
 export const OPTIONS_LABEL = t("Trips, best first, counting busy roads");
 /** The legend's words for the rides: each is coloured by traffic stress, as the route is. */
-export const RIDES_LEGEND = t("Every ride is coloured by traffic stress, as on the route, and a thin solid line is a ride whose streets could not be read in time.");
+export const RIDES_LEGEND = t("Every ride is colored by traffic stress, as on the route, and a thin solid line is a ride whose streets could not be read in time.");
 /**
  * Said under every transit plan: the timetables carry only the closures an agency published in them. The API's own
  * note (core/transit.py SCHEDULED_WORDS), said here once, not also in the notes (P11).
