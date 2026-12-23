@@ -1,0 +1,59 @@
+{
+  "answered": ["stress","hills","when","carrying","assist","avoid_gravel","fewer_turns","paved","wait_weight","sharp_turn_weight","trails_off","easy_mtb","target_distance_m","system_weight_kg","loop","out_and_back"],
+  "plans": [
+    {
+      "preset": "mountain-bike", "points": [[-77.0317,38.9076],[-77.0402,38.9215],[-77.0508,38.93],[-77.0369,38.9412]], "vias": [1], "exact": [0,2],
+      "names": {"2":"Market"}, "icons": {"2":"coffee"}, "details": {"2":"Milk\nEggs"}, "notes": [{"at":[-77.045,38.925],"kind":"caution","text":"Busy crossing"}],
+      "dials": {"stress":100,"hills":-20,"when":null,"carrying":null,"assist":false,"fewerTurns":true,"waitWeight":4,"sharpTurnWeight":0,"targetDistanceM":16093,"startAt":"2026-12-26T09:00","systemWeightKg":110,"ridingSpeedKmh":20,"loop":true,"outAndBack":true,"mtbLevel":4,"mtbPreferred":3},
+      "link": "#q=jol2OwkvtHj1B82CniCk1B82CgmC&via=1&ex=0,2&sn=2%3AMarket&nt=c,-77.04500,38.92500,Busy+crossing&si=2%3Acoffee&sd=2%3AMilk%0AEggs&preset=mountain-bike&v=2&stress=100&hills=-20&fewerturns=1&waits=4&sharpturns=0&targetmi=10.0&loop=1&outback=1&level=4&prefer=3",
+      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215],[-77.0508,38.93],[-77.0369,38.9412]],"preset":"mountain-bike","stress":100,"hills":-20,"fewer_turns":true,"wait_weight":4,"sharp_turn_weight":0,"target_distance_m":16093,"system_weight_kg":110,"cycling_speed_kmh":20,"loop":true,"depart_at":"2026-12-26T09:00","out_and_back":true,"mtb_level":4,"mtb_preferred":3,"via_points":[1],"exact_points":[0,2]},
+      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"mountain-bike","stress":100,"hills":-20,"fewer_turns":true,"wait_weight":4,"sharp_turn_weight":0,"cycling_speed_kmh":20,"out_and_back":true,"mtb_level":4,"mtb_preferred":3},
+      "loop": {"start":[-77.0317,38.9076],"target_distance_m":30000,"preset":"mountain-bike","stress":100,"hills":-20,"fewer_turns":true,"cycling_speed_kmh":20}
+    },
+    {
+      "preset": "cargo", "points": [[-77.0317,38.9076],[-77.0402,38.9215],[-77.0508,38.93],[-77.0369,38.9412]], "vias": [1], "drawn": [2], "exact": [3],
+      "names": {"2":"Market"}, "icons": {"2":"coffee"}, "details": {"2":"Milk\nEggs"}, "notes": [{"at":[-77.045,38.925],"kind":"caution","text":"Busy crossing"}],
+      "dials": {"stress":40,"hills":10,"when":"night","carrying":"people","assist":true,"trailsOff":true,"paved":true,"fewerTurns":true,"waitWeight":3,"sharpTurnWeight":3.5,"closureBypass":["dc:1"],"barrierAvoid":[[-77.04,38.92]],"ice":"likely"},
+      "link": "#q=jol2OwkvtHj1B82CniCk1B82CgmC&via=1&line=2&ex=3&sn=2%3AMarket&nt=c,-77.04500,38.92500,Busy+crossing&si=2%3Acoffee&sd=2%3AMilk%0AEggs&preset=cargo&v=2&stress=40&hills=10&when=night&carrying=people&assist=1&trailsoff=1&paved=1&fewerturns=1&waits=3&sharpturns=3.5",
+      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215],[-77.0508,38.93],[-77.0369,38.9412]],"preset":"cargo","stress":40,"hills":10,"when":"night","carrying":"people","assist":true,"trails_off":true,"fewer_turns":true,"paved":true,"wait_weight":3,"sharp_turn_weight":3.5,"closure_bypass":["dc:1"],"ice":"likely","barrier_avoid":[[-77.04,38.92]],"via_points":[1],"straight_legs":[2],"exact_points":[3]},
+      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"cargo","stress":40,"hills":10,"when":"night","carrying":"people","assist":true,"trails_off":true,"fewer_turns":true,"paved":true,"wait_weight":3,"sharp_turn_weight":3.5,"closure_bypass":["dc:1"]},
+      "loop": {"start":[-77.0317,38.9076],"target_distance_m":30000,"preset":"cargo","stress":40,"hills":10,"closure_bypass":["dc:1"],"when":"night","carrying":"people","assist":true,"trails_off":true,"fewer_turns":true,"paved":true}
+    },
+    {
+      "preset": "trailmaxxing", "points": [[-77.0317,38.9076],[-77.0402,38.9215]],
+      "dials": {"stress":60,"hills":30,"when":"weekend","carrying":null,"assist":false,"easyMtb":true,"mtbLevel":3,"closuresNow":true},
+      "link": "#q=jol2OwkvtHj1B82C&preset=trailmaxxing&v=2&stress=60&hills=30&when=weekend&easymtb=1&level=3",
+      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215]],"preset":"trailmaxxing","stress":60,"hills":30,"when":"weekend","easy_mtb":true,"mtb_level":3,"closures_now":true},
+      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"trailmaxxing","stress":60,"hills":30,"when":"weekend","easy_mtb":true,"mtb_level":3,"closures_now":true},
+      "loop": {"start":[-77.0317,38.9076],"target_distance_m":30000,"preset":"trailmaxxing","stress":60,"hills":30,"closures_now":true,"when":"weekend","easy_mtb":true}
+    },
+    {
+      "preset": "mass-ride", "points": [[-77.0317,38.9076],[-77.0402,38.9215]],
+      "dials": {"stress":0,"hills":-30,"when":"weekday_rush","carrying":null,"assist":false,"rideSize":1200},
+      "link": "#q=jol2OwkvtHj1B82C&preset=mass-ride&v=2&stress=0&hills=-30&when=weekday_rush&riders=1200",
+      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215]],"preset":"mass-ride","stress":0,"hills":-30,"when":"weekday_rush","ride_size":1200},
+      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"mass-ride","stress":0,"hills":-30,"when":"weekday_rush","ride_size":1200}
+    },
+    {
+      "preset": "bikeshare", "points": [[-77.0317,38.9076],[-77.0402,38.9215]],
+      "dials": {"stress":60,"hills":0,"when":"weekday_offpeak","carrying":null,"assist":false,"bike":"ebike","ending":"outside_dock","pickupStation":"dc-31201","party":4},
+      "link": "#q=jol2OwkvtHj1B82C&preset=bikeshare&v=2&stress=60&hills=0&when=weekday_offpeak&bike=ebike&ending=outside&party=4",
+      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215]],"preset":"bikeshare","stress":60,"hills":0,"when":"weekday_offpeak","bike":"ebike","ending":"outside_dock","pickup_station":"dc-31201","party":4},
+      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"default","stress":60,"hills":0,"when":"weekday_offpeak","party":4}
+    },
+    {
+      "preset": "bikeshare-transit", "points": [[-77.0317,38.9076],[-77.0402,38.9215]],
+      "dials": {"stress":60,"hills":0,"when":"weekend","carrying":null,"assist":false,"transitOption":"metro-a03>metro-a06","noviceLegs":true,"noviceHop":[[-77.035,38.91],[-77.038,38.918]],"party":3},
+      "link": "#q=jol2OwkvtHj1B82C&preset=bikeshare-transit&v=2&stress=60&hills=0&when=weekend&novice=1&party=3",
+      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215]],"preset":"bikeshare-transit","stress":60,"hills":0,"when":"weekend","transit_option":"metro-a03>metro-a06","novice_legs":true,"novice_hop":[[-77.035,38.91],[-77.038,38.918]],"party":3},
+      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"default","stress":60,"hills":0,"when":"weekend","transit_option":"metro-a03>metro-a06","novice_legs":true,"novice_hop":[[-77.035,38.91],[-77.038,38.918]],"party":3}
+    },
+    {
+      "preset": "rebalance", "points": [[-77.0317,38.9076]],
+      "dials": {"stress":60,"hills":0,"when":"weekend","carrying":null,"assist":false,"bike":"ebike","dropoffStation":"dc-31202","party":2},
+      "link": "#q=jol2OwkvtH&preset=rebalance&v=2&stress=60&hills=0&when=weekend&bike=ebike&party=2",
+      "request": {"points":[[-77.0317,38.9076]],"preset":"rebalance","stress":60,"hills":0,"when":"weekend","bike":"ebike","dropoff_station":"dc-31202","party":2},
+      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"default","stress":60,"hills":0,"when":"weekend","party":2}
+    }
+  ]
+}
