@@ -5909,8 +5909,9 @@ def _same_docks(body: RouteIn) -> bool:
 
 def _neighbour(body: RouteIn, started: float) -> dict | None:
     """One notch's plan, through the route cache, or None: whatever goes wrong, the option
-    is left out. Without the request's timing recorder, as a transit trip's later rides."""
-    token = timing.start(None)
+    is left out. With a timing recorder of its own, not the request's: the route cache reads
+    its count of failed router calls."""
+    token = timing.start(timing.Timings())
     try:
         if body.preset == presets.BIKESHARE:
             # Only the ride between the rider's docks changes (`_same_docks`).
