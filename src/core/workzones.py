@@ -137,7 +137,7 @@ def http_get(url: str, timeout: float) -> bytes:
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
-            body = response.read(MAX_BYTES + 1)
+            body = feed_sense.body(response, MAX_BYTES + 1)
     except urllib.error.HTTPError as error:
         raise FeedError(f"HTTP {error.code}") from None
     except Exception as error:  # noqa: BLE001 - every failure is a FeedError
@@ -161,8 +161,9 @@ def read_feed(
             sleep(RETRY_WAIT_S * attempt)
         try:
             document = json.loads(fetch(url, TIMEOUT_S))
+            feed_sense.rows(document, "features")
             zones = rules.parse_feed(document, source)
-        except (FeedError, ValueError) as error:
+        except (FeedError, *feed_sense.MISREAD) as error:
             last = error
             continue
         return zones, feed_sense.frozen(document, now or _now())

@@ -40,7 +40,7 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from typing import Any
 
-from . import wmata_live
+from . import feed_sense, wmata_live
 
 logger = logging.getLogger(__name__)
 
@@ -336,7 +336,7 @@ class Buses:
         self._kept = Kept(wall)
         self.calls = 0
 
-    def _get(self, url: str, key, ttl: float, parse) -> Reading | None:
+    def _get(self, url: str, key, ttl: float, items: str, parse) -> Reading | None:
         """One document, from the kept copy or WMATA (counted in the budget); None: no reading."""
         found, value = self._kept.get(key)
         if found:
@@ -345,10 +345,12 @@ class Buses:
             return None
         self.calls += 1
         try:
-            reading = Reading(parse(json.loads(self._fetch(url, TIMEOUT_S))), self._wall())
+            document = json.loads(self._fetch(url, TIMEOUT_S))
+            feed_sense.rows(document, items)
+            reading = Reading(parse(document), self._wall())
         except (wmata_live.Unavailable, ValueError) as error:
             if not isinstance(error, wmata_live.Unavailable):
-                error = f"{urllib.parse.urlsplit(url).path}: not JSON"
+                error = f"{urllib.parse.urlsplit(url).path}: not JSON, or no {items}"
             logger.warning("wmata bus: %s", error)
             self._kept.put(key, None, FAILED_TTL_S)
             return None
@@ -363,19 +365,29 @@ class Buses:
         query = urllib.parse.urlencode(
             {"Lat": f"{lat:.5f}", "Lon": f"{lon:.5f}", "Radius": STOP_SEARCH_M}
         )
-        got = self._get(f"{STOPS_URL}?{query}", ("stops", lon, lat), STOPS_TTL_S, parse_stops)
+        got = self._get(
+            f"{STOPS_URL}?{query}", ("stops", lon, lat), STOPS_TTL_S, "Stops", parse_stops
+        )
         return None if got is None else stop_for(got.value, point, route)
 
     def predictions(self, stop_id: str) -> Reading | None:
         query = urllib.parse.urlencode({"StopID": stop_id})
         return self._get(
-            f"{PREDICTIONS_URL}?{query}", ("next", stop_id), PREDICTIONS_TTL_S, parse_predictions
+            f"{PREDICTIONS_URL}?{query}",
+            ("next", stop_id),
+            PREDICTIONS_TTL_S,
+            "Predictions",
+            parse_predictions,
         )
 
     def positions(self, route: str) -> Reading | None:
         query = urllib.parse.urlencode({"RouteID": route})
         return self._get(
-            f"{POSITIONS_URL}?{query}", ("where", route.upper()), POSITIONS_TTL_S, parse_positions
+            f"{POSITIONS_URL}?{query}",
+            ("where", route.upper()),
+            POSITIONS_TTL_S,
+            "BusPositions",
+            parse_positions,
         )
 
     def next_buses(

@@ -168,7 +168,8 @@ MAX_NEW_PLACES = {DC: 3000, MPD: 40, ALERTDC: 40, DCWATER: 400}
 # so. Once the kept copy is past `DROP_AFTER_S` it is not used anyway, and the read is taken;
 # from then on the counts start again from it. MPD and AlertDC are left out (`EMPTY_IS_NEWS`):
 # their closures end in the reading (a reopening, an item aging out), so few or none left is
-# real news, and keeping the old copy would route round roads open again.
+# real news, and keeping the old copy would route round roads open again. A page that is not
+# their list at all still fails its read (`read_mpd`, `dc_closures.parse_alertdc`).
 EMPTY_IS_NEWS = frozenset({MPD, ALERTDC})
 
 Fetch = Callable[[str, float, dict], bytes]
@@ -189,7 +190,7 @@ def http_get(url: str, timeout: float, headers: dict | None = None) -> bytes:
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
-            body = response.read(MAX_BYTES + 1)
+            body = feed_sense.body(response, MAX_BYTES + 1)
     except urllib.error.HTTPError as error:
         raise FeedError(f"HTTP {error.code}") from None
     except Exception as error:  # noqa: BLE001 - every failure is a FeedError
@@ -473,10 +474,8 @@ def read_dc(fetch: Fetch, placer, places: Places, now: datetime, sleep) -> tuple
             }
         )
         document = json.loads(_get(fetch, f"{URLS[DC]}?{query}", {}, sleep))
-        if isinstance(document, dict) and document.get("error"):
-            raise FeedError("the layer refused the query")
+        count = len(feed_sense.rows(document, "features"))
         permits.extend(dc.parse_permits(document, now))
-        count = len(document.get("features") or [])
         more = document.get("exceededTransferLimit") or (document.get("properties") or {}).get(
             "exceededTransferLimit"
         )
@@ -593,6 +592,9 @@ def read_mpd(fetch: Fetch, placer, places: Places, now: datetime, sleep) -> tupl
     """MPD's traffic advisories, newest first: their segments placed, the rest as text.
     Every other release is passed over on its title and never fetched."""
     listing = _get(fetch, URLS[MPD], {"Accept": "text/html"}, sleep).decode("utf-8", "replace")
+    if "/release/" not in listing:
+        # The newsroom always lists releases, if not always an advisory: this is another page.
+        raise FeedError("MPD's newsroom listed no releases")
     advisories = []
     for title, url in dc.traffic_advisory_links(listing)[:MPD_MAX_RELEASES]:
         try:
@@ -622,7 +624,9 @@ def read_nps(fetch: Fetch, placer, places: Places, now: datetime, sleep) -> tupl
         {"X-Api-Key": nps_key(), "Accept": "application/json"},
         sleep,
     )
-    return [], dc.parse_nps(json.loads(body))
+    document = json.loads(body)
+    feed_sense.rows(document, "data")
+    return [], dc.parse_nps(document)
 
 
 def _planned_layer(fetch: Fetch, source: str, now: datetime, sleep) -> dict:
@@ -637,8 +641,7 @@ def _planned_layer(fetch: Fetch, source: str, now: datetime, sleep) -> dict:
         }
     )
     document = json.loads(_get(fetch, f"{URLS[source]}?{query}", {}, sleep))
-    if not isinstance(document, dict) or document.get("error"):
-        raise FeedError("the layer refused the query")
+    feed_sense.rows(document, "features")
     more = document.get("exceededTransferLimit") or (document.get("properties") or {}).get(
         "exceededTransferLimit"
     )
@@ -685,8 +688,7 @@ def _reporter_layers(fetch: Fetch, urls, sleep) -> list[dict]:
     documents = []
     for url in urls:
         document = json.loads(_get(fetch, f"{url}?{query}", {}, sleep))
-        if not isinstance(document, dict) or document.get("error") or "features" not in document:
-            raise FeedError("the Road Closure Reporter refused the query")
+        feed_sense.rows(document, "features")
         if document.get("exceededTransferLimit") or (document.get("properties") or {}).get(
             "exceededTransferLimit"
         ):
@@ -859,7 +861,7 @@ def refresh(
             zones, notices = READERS[source](read_fetch, placer, places, moment, bounded_sleep)
             if source in BARRED_CHECKED:
                 zones = workzones.without_barred(zones)
-        except (FeedError, ValueError) as error:
+        except (FeedError, *feed_sense.MISREAD) as error:
             if out_of_time():
                 # Cut short by the refresh's budget, not a failure of the source: its copy is
                 # kept unchanged, so it is due again at the next tick (re-check of the review).

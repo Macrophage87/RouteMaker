@@ -52,6 +52,8 @@ from datetime import UTC, datetime
 
 from routemaker import coverage
 
+from . import feed_sense
+
 logger = logging.getLogger(__name__)
 
 USER_AGENT = "RouteMaker (https://github.com/Macrophage87/RouteMaker, 1)"
@@ -406,7 +408,9 @@ class Weather:
     def _alerts_at(self, at: tuple[float, float]) -> list[dict]:
         lat, lon = at
         query = urllib.parse.urlencode({"point": f"{lat:.2f},{lon:.2f}"})
-        return parse_alerts(json.loads(self.fetch(f"{ALERTS_URL}?{query}", TIMEOUT_S)), at)
+        document = json.loads(self.fetch(f"{ALERTS_URL}?{query}", TIMEOUT_S))
+        feed_sense.rows(document, "features")
+        return parse_alerts(document, at)
 
     def _rain_at(self, cells: list[tuple[float, float]]) -> list[list[tuple]]:
         query = urllib.parse.urlencode(
