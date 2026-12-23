@@ -222,9 +222,9 @@ same_id() { printf '%s' "$1" | sed 's/[0-9][0-9.]*/N/g' | sha256sum | cut -c1-16
 # Who an alert tags: $RM_STATE/alert-tag's first line, else @everyone (the owner, 2026-12-23, so
 # a night alert reaches his phone). "none" tags no one; a user is <@ID>.
 QUIET_KEYS=" transit scorecard scorecard-failed kept-db reports-live slow-plans "
-# check_operations' lines that mean a backup may be lost: only these tag an operations alert
+# check_operations' lines that mean backups may be lost (a dead worker runs none): only these tag
 # (a missing backup posts under its own key, backup-missing, tagged).
-DATA_LOSS_LINES='^(stale: |wedged job: [0-9]+ )nightly_backup '
+DATA_LOSS_LINES='^(stale: (nightly_backup|worker_heartbeat) |wedged job: [0-9]+ nightly_backup )'
 alert_tag() { # key id [message]
 	local t=@everyone
 	case "$QUIET_KEYS" in *" $1 "*) return 0 ;; esac
