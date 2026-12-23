@@ -6816,7 +6816,8 @@ unmeasured (`src/core/feed_sense.py`).
    records in a layer fails the read (`more than 2000 records`), keeping the last good copy.
 6. A segment that cannot be placed (Photon finds no street, or Valhalla's route between the
    cross streets leaves the named street) is shown as text with its link, never guessed;
-   it is looked for again after 6 hours.
+   it is looked for again after 6 hours. Where Photon, the router or the database did not answer,
+   it is looked for again at the next refresh (two in a row stop that refresh's look-ups).
 
 Closures follow the ride time (the When setting); with Plan's Leave at (v0.27.0, #1239: `depart_at`
 on a bike plan, not Bikeshare or Rebalance Ride) they are those in force at that start. Go
@@ -6852,7 +6853,7 @@ out.
 1. `python scripts/ddot_advisories.py watch --days 45` lists the dated advisories on every
    DDOT advisories page changed in that time whose link is not yet in the file's `seen`.
    It first prints a `CHECK:` line for each hand-kept date due a look: a guessed last day
-   (`"end_estimated": true`) within 30 days, this file, the Purple Line's or Fairfax's park alerts' not updated in 45
+   (`"end_estimated": true`) within 30 days or past (until the entry is changed or removed), this file, the Purple Line's or Fairfax's park alerts' not updated in 45
    days, and the deer schedules' assumed season (14 days ahead) or last night (30 days ahead).
 2. Read each one (the link is the release, PDF or Word). For a closure, add an entry:
    `id`, `project`, `page` (the advisories page, which the card links), `advisory` (the
@@ -7118,7 +7119,12 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   `a:SOURCE:HASH:n` are matched by their line): entered with the page's days (the last at most
   `reviewed_closures.AGENT_AHEAD_DAYS`, 28, ahead, reading "at least through" it), or today only;
   moved on at each read of the page's current text while it lists it (to the end of the region's
-  tomorrow); ended at the first read that does not. A page that cannot be read, or whose current
+  tomorrow; a dated one to the page's own first and last days, sooner or later); ended at the first
+  read that does not, but none of a page's are ended while the map cannot be read for one of its
+  closures, nor on the day one is first not placed (it may be the live one, worded anew). A C&O,
+  Anne Arundel or NOVA Parks page without its own layout counts as not read. One longer than 6.2 mi
+  (10 km) is entered as one closure in pieces; a listed closure that is refused fails the run, so
+  the operations alert names it. A page that cannot be read, or whose current
   text Claude has not read (its asks failed, or the day's are spent: the run line says "not
   moved on until Claude reads the page"), changes nothing, so an undated closure lapses by itself
   by the end of the next day at most. One a person ends (the road panel's list) is not entered

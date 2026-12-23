@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from routemaker import park_alerts
 from routemaker import workzones as wz
 
 SAMPLE = Path(__file__).resolve().parent / "data" / "workzones" / "wzdx-v4-sample.geojson"
@@ -412,6 +413,53 @@ class TestAlong:
         crossing = [(-77.0320, 38.9515), (-77.0280, 38.9515)]
         assert wz.along(crossing, [zones()["md-wz-closed-bikes"]]) == []
 
+    # A trail 4 mi (6.4 km) long, north along x = -77.03, and the metres of a latitude degree.
+    TRAIL = wz.Zone("t", "reviewer", wz.CLOSED, 0, ((-77.03, 38.90), (-77.03, 38.958)),
+                    "Trail", None, None, None)  # fmt: skip
+    M = 1 / 111_195
+
+    def test_a_long_closure_ridden_in_part_is_found_where_it_is_ridden(self) -> None:
+        """Under 60% of it, as when the destination is halfway along a closed trail."""
+        for ridden_m in (150, 2_000, 3_500):
+            turn = 38.91 + ridden_m * self.M
+            route = [(-77.05, 38.91), (-77.03, 38.91), (-77.03, turn), (-77.01, turn)]
+            (passage,) = wz.along(route, [self.TRAIL])
+            assert passage.to_m - passage.from_m == pytest.approx(ridden_m, abs=60)
+
+    def test_a_long_closure_crossed_met_or_ridden_a_few_metres_is_not_ridden(self) -> None:
+        end = 38.958
+        for route in (
+            # Straight across, and at a slant.
+            [(-77.05, 38.92), (-77.01, 38.92)],
+            [(-77.035, 38.915), (-77.025, 38.925)],
+            # A jog of 60 m along it between two offset streets.
+            [(-77.05, 38.92), (-77.03, 38.92), (-77.03, 38.92 + 60 * self.M),
+             (-77.01, 38.92 + 60 * self.M)],
+            # Up to its far end and off, touching it, and on from its end the way it runs.
+            [(-77.05, end), (-77.03, end), (-77.01, end)],
+            [(-77.03, end), (-77.03, end + 0.02)],
+            # Crossed again and again, 1 mi apart: no one stretch of it is ridden.
+            [(-77.05, 38.91), (-77.02, 38.91), (-77.02, 38.925), (-77.05, 38.925),
+             (-77.05, 38.94), (-77.02, 38.94)],
+        ):  # fmt: skip
+            assert wz.along(route, [self.TRAIL]) == [], route
+
+    def test_the_trail_beside_a_long_closed_one_is_not_it(self) -> None:
+        """The Capital Crescent Trail, 30 to 50 ft from the C&O towpath for about 1 mi."""
+        towpath = [
+            wz.Zone(f"t{n}", "nps", wz.CLOSED, 0, tuple(map(tuple, line)), "Towpath",
+                    None, None, None)
+            for n, line in enumerate(park_alerts.trail_lines("choh", 0, 6))
+        ]  # fmt: skip
+        assert towpath
+        assert wz.along(_reference_route("trail-bethesda-loop.gpx"), towpath) == []
+
+    def test_a_crossing_far_off_does_not_stretch_the_part_ridden(self) -> None:
+        route = [(-77.05, 38.91), (-77.03, 38.91), (-77.03, 38.92), (-77.01, 38.92),
+                 (-77.01, 38.94), (-77.05, 38.94)]  # fmt: skip
+        (passage,) = wz.along(route, [self.TRAIL])
+        assert passage.to_m - passage.from_m == pytest.approx(0.01 * 111_195, abs=60)
+
 
 def _along_every_segment(coordinates, zones):
     """`along` as it was before audit round 3, S27: each zone's box tested against every
@@ -429,13 +477,13 @@ def _along_every_segment(coordinates, zones):
     found = []
     for zone in zones:
         points = [wz._xy(lon, lat, lat0) for lon, lat in zone.line]
-        if not any(box[0] <= x <= box[2] and box[1] <= y <= box[3] for x, y in points):
+        zx = [x for x, _ in points]
+        zy = [y for _, y in points]
+        if max(zx) < box[0] or min(zx) > box[2] or max(zy) < box[1] or min(zy) > box[3]:
             continue
         if wz._length(points) < 1.0:
             continue
         samples = wz._samples(wz._trim(points, wz.TRIM_M))
-        zx = [x for x, _ in points]
-        zy = [y for _, y in points]
         near_box = (
             min(zx) - wz.ALONG_M,
             min(zy) - wz.ALONG_M,
@@ -452,7 +500,7 @@ def _along_every_segment(coordinates, zones):
         ]
         if not nearby:
             continue
-        near = []
+        met = []
         for s in samples:
             best, at = math.inf, 0.0
             for i in nearby:
@@ -473,9 +521,11 @@ def _along_every_segment(coordinates, zones):
                         )
                     )
                     best, at = d, cumulative[i] + t * seg
-            if best <= wz.ALONG_M:
-                near.append(at)
-        if near and len(near) >= wz.ALONG_SHARE * len(samples):
+            met.append((best, at))
+        near = [at for off, at in met if off <= wz.ALONG_M]
+        if len(near) < wz.ALONG_SHARE * len(samples):
+            near = wz._ridden(samples, met, wz.ALONG_M)
+        if near:
             found.append(wz.Passage(zone, min(near), max(near)))
     return sorted(found, key=lambda p: (p.from_m, p.zone.zone_id))
 

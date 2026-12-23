@@ -44,6 +44,8 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
 
 from routemaker import coverage
 from routemaker import workzones as rules
@@ -602,6 +604,32 @@ EVERY_AREA = "*"
 SOURCE_AREAS: dict[str, str] = {"reviewer": EVERY_AREA}  # `reviewed_closures.SOURCE`
 
 
+# Pennsylvania and West Virginia join the home area's map and have no work-zone feed: a ride
+# wholly inside them is told so, not what Maryland's feed is doing. Outlines to about 1 km.
+NO_FEED_STATES = (
+    Path(__file__).resolve().parent / "geodata" / "states-without-closure-feeds.geojson"
+)
+# A line is tested at up to about this many of its points.
+NO_FEED_SAMPLES = 100
+
+
+@lru_cache(maxsize=1)
+def _no_feed_polygons() -> list:
+    found = json.loads(NO_FEED_STATES.read_text())["features"]
+    return [f["geometry"]["coordinates"] for f in found]
+
+
+def _no_feed_state(points) -> bool:
+    """Whether every one of `points` is in a state with no work-zone feed."""
+    from routemaker import cbd
+
+    points = [(float(p[0]), float(p[1])) for p in points]
+    step = max(1, len(points) // NO_FEED_SAMPLES)
+    return bool(points) and all(
+        cbd.in_polygons(p, _no_feed_polygons()) for p in (points[-1], *points[::step])
+    )
+
+
 def source_area(source: str) -> str:
     """The map area `source` covers (`SOURCE_AREAS`)."""
     return SOURCE_AREAS.get(source, coverage.HOME)
@@ -613,11 +641,13 @@ def _area_of(points) -> str | None:
 
 
 def status_for(status: dict[str, str], points) -> dict[str, str]:
-    """`status` with only the sources that cover the area `points` are in; all of it where they
-    are in no one area."""
+    """`status` with only the sources that cover the area `points` are in, or only those of
+    every area in a state with no feed; all of it where they are in no one area."""
     area = _area_of(points)
     if area is None:
         return dict(status)
+    if not _own_feed(area, points):
+        area = EVERY_AREA
     return {s: v for s, v in status.items() if source_area(s) in (area, EVERY_AREA)}
 
 
@@ -626,25 +656,30 @@ def agent_reads(area: str) -> bool:
     those the map serves), such as FDOT District One's RoadWatch in Southwest Florida."""
     from . import closure_agent  # imported when asked: it is a heavier module than this one
 
-    return any(s.map_area == area and closure_agent.served(s) for s in closure_agent.SOURCES)
+    return any(
+        (s.map_area or coverage.HOME) == area and closure_agent.served(s)
+        for s in closure_agent.SOURCES
+    )
 
 
-def _own_feed(area: str) -> bool:
-    return area in {coverage.HOME, *SOURCE_AREAS.values()}
+def _own_feed(area: str, points) -> bool:
+    if area not in {coverage.HOME, *SOURCE_AREAS.values()}:
+        return False
+    return area != coverage.HOME or not _no_feed_state(points)
 
 
 def unsourced(points) -> bool:
     """Whether the map area `points` are in has no closure source of its own, not even the
     closure agent's pages (`agent_reads`)."""
     area = _area_of(points)
-    return area is not None and not _own_feed(area) and not agent_reads(area)
+    return area is not None and not _own_feed(area, points) and not agent_reads(area)
 
 
 def pages_only(points) -> bool:
     """Whether the map area `points` are in has its closures from the closure agent's pages
     alone (`agent_reads`), with no work-zone feed of its own."""
     area = _area_of(points)
-    return area is not None and not _own_feed(area) and agent_reads(area)
+    return area is not None and not _own_feed(area, points) and agent_reads(area)
 
 
 def plan_zones(

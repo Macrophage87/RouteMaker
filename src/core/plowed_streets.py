@@ -224,8 +224,9 @@ class Feed:
             self._busy = False
 
     def current(self, wait: bool = False) -> rules.Plowed | None:
-        """What was last read; starts a read when it is REFRESH_S old (`wait`: read now, for
-        tests and scripts)."""
+        """What was last read, None where that is over KEEP_GOOD_S old (the first plan after a
+        gap does not get a past storm's streets); starts a read when it is REFRESH_S old
+        (`wait`: read now, for tests and scripts)."""
         with self._lock:
             stale = self.clock() - self._read_at >= REFRESH_S
             start = stale and not self._busy
@@ -237,7 +238,7 @@ class Feed:
             else:
                 threading.Thread(target=self.refresh, daemon=True).start()
         with self._lock:
-            return self._answer
+            return self._answer if self.clock() - self._good_at <= KEEP_GOOD_S else None
 
 
 _shared: Feed | None = None
