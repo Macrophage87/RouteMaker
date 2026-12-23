@@ -82,8 +82,9 @@
 #             scripts/refresh_places.py (places, restricted sites, beaches,
 #             the barrier snapshot; scripts/cloud/box-places.sh), which reads only the extract:
 #             started in step wait once the extract is fetched, collected here, and made here
-#             where that failed or read another extract. A failure here is a warning, as for
-#             beta: the run goes on without that file
+#             where that failed or read another extract. It holds the map for 60 minutes at
+#             most, both tries together (CLOUD_PLACES_LIMIT_S), then is stopped. A failure here
+#             is a warning, as for beta: the run goes on without that file
 #   report    the change report (scripts/cloud/box-report.sh): the old map against the new one and
 #             a fixed set of test routes, one HTML file for the owner to read on his phone. In the
 #             background beside after and beta; the export waits for it for 30 minutes at most
@@ -228,7 +229,7 @@
 # CLOUD_CURL [curl], CLOUD_CENSUS_S3 [s3://<bucket>/rebuild-checkpoints/cache/census],
 # CLOUD_NOTES_S3 [s3://<bucket>/rebuild-checkpoints/cache/notes], CLOUD_NOTES_WAIT_S [10800],
 # CLOUD_BOX_REPORT [box-report.sh beside this], CLOUD_REPORT_WAIT_S [1800],
-# CLOUD_REPORT_GRACE_S [60],
+# CLOUD_REPORT_GRACE_S [60], CLOUD_PLACES_LIMIT_S [3600],
 # CLOUD_REPORT_S3 [s3://<bucket>/rebuild-checkpoints/cache/test-routes],
 # CLOUD_TOKEN_DIR [/dev/shm/routemaker-anthropic-<uid>], CLOUD_TOKEN_SCRIPT
 # [box-anthropic-token.sh beside this], CLOUD_DF [df], CLOUD_STATUS_S [600], CLOUD_RETRY_S [30],
@@ -1589,7 +1590,8 @@ places_stop() {
 	# Its whole session (docker's client and git), then the container the client leaves.
 	if kill -0 "$places_pid" 2>/dev/null; then
 		pkill -KILL -s "$places_pid" 2>/dev/null || true
-		timeout 30 "$DOCKER" rm -f rm-box-places >/dev/null 2>&1 || true
+		kill -KILL "$places_pid" 2>/dev/null || true
+		timeout -k 5 30 "$DOCKER" rm -f rm-box-places >/dev/null 2>&1 || true
 	fi
 	wait "$places_pid" 2>/dev/null || true
 	places_pid=""
@@ -1774,23 +1776,36 @@ after_noteless() {
 }
 # The places files made beside the build (places_tick), taken when they came from the extract
 # there now. Else they are made here, with the build's own memory cap; not after a run stopped at
-# its time limit, which would hold the map as long again.
+# its time limit. Both waits share one deadline, CLOUD_PLACES_LIMIT_S from here (our default, 60
+# minutes, unmeasured), whatever box-places.sh's own timer does: then the map goes on without them.
+places_wait() { # DEADLINE, in $SECONDS; 124 when it stopped them there
+	while kill -0 "$places_pid" 2>/dev/null; do
+		if [ "$SECONDS" -ge "$1" ]; then
+			places_stop
+			return 124
+		fi
+		sleep 1
+	done
+	wait "$places_pid"
+}
 after_places() {
-	local id rc=0
+	local id rc=0 why limit=${CLOUD_PLACES_LIMIT_S:-3600}
+	local until=$((SECONDS + limit))
 	if ! id=$(extract_id); then
 		places_stop
 		after_warn places "no extract under $data_root/extracts"
 		return 0
 	fi
 	if [ -n "$places_pid" ] && [ "$places_for" = "$id" ]; then
-		! kill -0 "$places_pid" 2>/dev/null || note "waiting for the places files started beside the build"
-		wait "$places_pid" || rc=$?
+		! kill -0 "$places_pid" 2>/dev/null || note "waiting for the places files started beside the build, $limit s at most"
+		places_wait "$until" || rc=$?
 	else
 		places_stop
 	fi
 	if ! places_made "$id" && [ "$rc" != 124 ]; then
+		rc=0
 		places_start rebuild "$id"
-		wait "$places_pid" || true
+		places_wait "$until" || rc=$?
 	fi
 	places_pid=""
 	rm -rf "$after/places"
@@ -1801,8 +1816,13 @@ after_places() {
 			note "WARNING: the places report has CHECK lines (a file shrank); read it before committing"
 	else
 		rm -rf "$after/places" "$after/made"
-		cp "$places_dir/places-report.txt" "$after/" 2>/dev/null || true
-		after_warn places "refresh_places.py failed; its output is places-report.txt in after-build.tar, and $places_dir.log"
+		why="refresh_places.py failed"
+		[ "$rc" != 124 ] || why="stopped at the $limit s limit, and the map goes on without them"
+		{
+			echo "NO PLACES FILES FROM THIS RUN: $why"
+			cat "$places_dir/places-report.txt" 2>/dev/null || true
+		} >"$after/places-report.txt"
+		after_warn places "$why; its output is places-report.txt in after-build.tar, and $places_dir.log"
 	fi
 }
 # --- report ------------------------------------------------------------------------------

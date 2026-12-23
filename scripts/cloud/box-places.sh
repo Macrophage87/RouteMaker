@@ -13,7 +13,7 @@
 # from (its inode, size and time), written only if that extract was still there at the end.
 #
 # Exits 0 once DIR/made is written, 124 when it was stopped at CLOUD_PLACES_LIMIT_S (our default,
-# 2 hours, unmeasured: it took 43 minutes on 2026-12-23), 1 on any other failure. Environment
+# 60 minutes, unmeasured: it took 43 minutes on 2026-12-23), 1 on any other failure. Environment
 # (for tests): CLOUD_DOCKER [docker], CLOUD_GIT [git].
 set -Euo pipefail
 
@@ -21,17 +21,19 @@ set -Euo pipefail
 build_dir=$1 commit=$2 pbf=$3/extracts/source.osm.pbf dir=$4 service=$5
 DOCKER=${CLOUD_DOCKER:-docker}
 GIT=${CLOUD_GIT:-git}
-limit=${CLOUD_PLACES_LIMIT_S:-7200}
+limit=${CLOUD_PLACES_LIMIT_S:-3600}
 tree="$dir-tree"
 note() { echo "box-places: $(date -u +%H:%M:%SZ) $*"; }
 extract_id() { stat -c '%i %s %y' "$pbf" 2>/dev/null; }
+# Bounded: a Docker that does not answer must not hold this.
+drop_container() { timeout -k 5 30 "$DOCKER" rm -f rm-box-places >/dev/null 2>&1 || true; }
 drop_tree() {
 	"$GIT" -C "$build_dir" worktree remove --force "$tree" >/dev/null 2>&1 || rm -rf "$tree"
 	"$GIT" -C "$build_dir" worktree prune || true
 }
 
 # One a copy killed with its session, or a reboot, left.
-"$DOCKER" rm -f rm-box-places >/dev/null 2>&1 || true
+drop_container
 exec 8>"$dir.lock"
 flock -w 60 8 || { note "another copy is still running"; exit 1; }
 made_from=$(extract_id) || { note "no extract at $pbf"; exit 1; }
@@ -50,7 +52,7 @@ SECONDS=0 rc=0
 	--entrypoint python3 "$service" scripts/refresh_places.py --pbf /data/extracts/source.osm.pbf) \
 	</dev/null >"$dir/places-report.txt" 2>&1 8>&- || rc=$?
 # A client stopped at the limit leaves its container.
-"$DOCKER" rm -f rm-box-places >/dev/null 2>&1 || true
+drop_container
 if [ "$rc" = 0 ]; then
 	changed=$("$GIT" -C "$tree" diff --name-only) || rc=1
 	while [ "$rc" = 0 ] && IFS= read -r rel; do

@@ -226,6 +226,8 @@ if [ "$1" = run ]; then
 fi
 # The rebuild container's restarts and whether it was OOM-killed (FAKE_DIR/inspect).
 if [ "$1" = inspect ]; then cat "$FAKE_DIR/inspect" 2>/dev/null || echo "0 false"; exit 0; fi
+# FAKE_DIR/rm_hang: Docker never answers a request to remove the places' container.
+[ "$*" = "rm -f rm-box-places" ] && [ -e "$FAKE_DIR/rm_hang" ] && sleep 60
 [ "$1" = compose ] || exit 0
 shift
 [ "$1" = --profile ] && shift 2
@@ -271,7 +273,8 @@ case "$1" in
     # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
     # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails;
     # places_fails_once: this once; places_replace: this once the rebuild replaces the extract
-    # under it; places_hang: it goes on for a minute.
+    # under it; places_hang: it goes on for a minute; places_fails_late: the first fails after
+    # that many seconds and the next hangs.
     while [ $# -gt 0 ]; do
       [ "$1" = -v ] && case "$2" in
         *:/work) tree=${2%:/work} ;;
@@ -282,6 +285,10 @@ case "$1" in
     echo "refresh: food"
     [ -e "$FAKE_DIR/places_fails" ] && { echo "Traceback: no osmium" >&2; exit 1; }
     rm "$FAKE_DIR/places_fails_once" 2>/dev/null && exit 137
+    if late=$(cat "$FAKE_DIR/places_fails_late" 2>/dev/null); then
+      rm "$FAKE_DIR/places_fails_late"; touch "$FAKE_DIR/places_hang"
+      sleep "$late"; exit 1
+    fi
     if rm "$FAKE_DIR/places_replace" 2>/dev/null; then
       echo "a newer clip" >"$root/extracts/new"
       mv "$root/extracts/new" "$root/extracts/source.osm.pbf"
@@ -4569,6 +4576,55 @@ def test_places_that_hang_never_hold_the_map(fake, home) -> None:
         "intervals.json",
         "places-report.txt",
     ]
+
+
+def went_home_without_places(fake, done) -> None:
+    assert done.returncode == 0, done.stdout + done.stderr
+    said = "stopped at the 6 s limit, and the map goes on without them"
+    assert f"WARNING: no places from this run: {said}" in done.stdout
+    out = fake.in_bucket("out")
+    assert tar_names(out / "after-build.tar") == [
+        "climbs.json",
+        "intervals.json",
+        "places-report.txt",
+    ]
+    report = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "after" / "places-report.txt"
+    assert report.read_text().startswith(f"NO PLACES FILES FROM THIS RUN: {said}\n")
+    assert {f"tiles-{v}.tar" for v in VARIANTS} <= {p.name for p in out.iterdir()}
+    assert not places_running(fake)
+
+
+def held(done) -> int:
+    """Seconds from the wait for the places to the warning that there are none."""
+    at = [
+        re.search(rf"(\d\d):(\d\d):(\d\d)Z?\]? .*{line}", done.stdout)
+        for line in ("waiting for the places files", "WARNING: no places")
+    ]
+    assert all(at), done.stdout
+    began, ended = (int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]) for m in at)
+    return (ended - began) % 86400
+
+
+def test_a_docker_that_hangs_on_the_places_container_never_holds_the_map(fake, home) -> None:
+    places_beside(fake, home, "doing\nsucceeded\n")
+    (fake.dir / "rm_hang").touch()
+
+    done, _ = box(fake, CLOUD_POLL_S="1", CLOUD_PLACES_LIMIT_S="6")
+
+    went_home_without_places(fake, done)
+    assert held(done) < 50, "the limit, and at most 35 s for stopping it"
+
+
+def test_both_tries_at_the_places_share_one_limit(fake, home) -> None:
+    """The first fails just before the limit and the second hangs: not a second limit's wait."""
+    places_beside(fake, home, "doing\nsucceeded\n")
+    (fake.dir / "places_fails_late").write_text("5")
+
+    done, _ = box(fake, CLOUD_POLL_S="1", CLOUD_PLACES_LIMIT_S="6")
+
+    went_home_without_places(fake, done)
+    assert REFRESH.findall(fake.calls()) == ["places", "rebuild"]
+    assert held(done) <= 8
 
 
 def places_running(fake) -> bool:
