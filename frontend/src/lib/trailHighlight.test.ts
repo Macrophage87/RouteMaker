@@ -30,6 +30,7 @@ function stubMap(layers: string[] = [MTB_BOTTOM]) {
   const order = [...layers];
   return {
     order,
+    getLayersOrder: () => [...order],
     data: () => sources.get(TRAIL_HIGHLIGHT_SOURCE_ID)?.data as { features: { geometry: { type: string; coordinates: unknown } }[] } | undefined,
     getSource: (id: string) => sources.get(id),
     addSource: (id: string, s: { data: unknown }) => {
@@ -142,5 +143,22 @@ test("the hover card lights its trail only while it is still the card shown, and
   } finally {
     setHoverTrail(null);
     detach();
+  }
+});
+
+test("a trail is lit and let go while the map's tiles are still loading; before the style is there nothing is drawn", () => {
+  // MapLibre's isStyleLoaded() is false whenever a tile is on its way.
+  const map = { ...stubMap(), isStyleLoaded: () => false };
+  const early = stubMap([]);
+  const detach = [attachTrailHighlight(map), attachTrailHighlight(early)];
+  try {
+    setPanelTrail(LINE);
+    assert.equal(map.data()?.features.length, 3);
+    assert.equal(early.data(), undefined);
+    setPanelTrail(null);
+    assert.equal(map.data()?.features.length, 0);
+  } finally {
+    setPanelTrail(null);
+    for (const off of detach) off();
   }
 });

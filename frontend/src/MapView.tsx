@@ -778,6 +778,8 @@ export function MapView(props: Props) {
     return at >= 0 ? drawn[at].marker.getElement() : null;
   };
   const loaded = useRef(false);
+  // The same as state, for the markers drawn from the route alone: a route that came first gets them at the load.
+  const [mapLoaded, setMapLoaded] = useState(false);
   /** Set once the map has loaded: puts the federal-land layers in line with the prop. */
   const federalSync = useRef<(() => void) | null>(null);
   /** Set once the map has loaded: puts the water and restrooms layer in line with the props. */
@@ -1506,6 +1508,7 @@ export function MapView(props: Props) {
 
     map.on("load", () => {
       loaded.current = true;
+      setMapLoaded(true);
       // The grey outside the District, shown in Mass Ride mode only (OWNER-DECISIONS 418; lib/dcBoundary.ts):
       // over the base map, under its labels, the overlays and the route.
       addDcMask(map, callbacks.current.massArea === true, new Set(stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id)));
@@ -2047,6 +2050,7 @@ export function MapView(props: Props) {
       canvas.removeEventListener("mousedown", onRightDown);
       closePopup(false);
       loaded.current = false;
+      setMapLoaded(false);
       markers.current.forEach((m) => m.remove());
       markers.current = [];
       mapRef.current = null;
@@ -2375,7 +2379,7 @@ export function MapView(props: Props) {
       return new maplibregl.Marker({ element, anchor: "center" }).setLngLat([dock.lon, dock.lat]).addTo(map);
     });
     return () => drawn.forEach((marker) => marker.remove());
-  }, [props.route]);
+  }, [props.route, mapLoaded]);
 
   // A transit trip's lines past its first ride, and a text marker on each Metro and bus step, so the
   // dashed line is named in words as well as drawn (not buttons: they do nothing when pressed).
@@ -2396,7 +2400,7 @@ export function MapView(props: Props) {
       return new maplibregl.Marker({ element, anchor: "center" }).setLngLat([stop.lon, stop.lat]).addTo(map);
     });
     return () => drawn.forEach((marker) => marker.remove());
-  }, [props.route]);
+  }, [props.route, mapLoaded]);
 
   // The light times on the route (lib/lightTimes.ts): sunset and the end of civil twilight, or civil dawn
   // and sunrise, each where the rider will be then. A text label, named for a screen reader (the route
@@ -2445,7 +2449,7 @@ export function MapView(props: Props) {
     return () => {
       map.off("move", clear);
     };
-  }, [props.lightMarks]);
+  }, [props.lightMarks, mapLoaded]);
   useEffect(() => {
     const drawn = lightDrawn.current;
     return () => {
@@ -2505,7 +2509,7 @@ export function MapView(props: Props) {
       map.off("zoomend", place);
       marker?.remove();
     };
-  }, [props.route]);
+  }, [props.route, mapLoaded]);
 
   // After the map is made (its effect is above), so the hook finds it.
   // The tunnel check reads the rider's last fix and the route ahead (lib/tunnelDark.ts).
