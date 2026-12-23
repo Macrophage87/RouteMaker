@@ -321,7 +321,7 @@ import { PlanKeysDialog } from "./PlanKeysDialog.tsx";
 import { characterKey, keyFreeAt, planKeyFor, planKeySaid, pointRowAt, readPlanKeys, stepPoint, writePlanKeys, type PlanKey } from "./lib/planKeys.ts";
 import { RouteSection, type Status } from "./app/RoutePanel.tsx";
 import { REPORTS_WHERE, openCount, outstandingSaid, report311Log } from "./lib/report311Log.ts";
-import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideChips, RideGroupChips, RideSheet, SettingsSheet, SuggestSheet, type SheetNav } from "./app/Sheets.tsx";
+import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideSheet, RideTypeButton, SettingsSheet, SuggestSheet, type SheetNav } from "./app/Sheets.tsx";
 import { GoAddStop, GoRouteCard, GoSheet, GoTopBar, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
 import { useSharedLaunch } from "./app/sharedLaunch.ts";
 import { NearestFinder } from "./lib/nearestFinder.ts";
@@ -347,7 +347,7 @@ const RideMode = later(() => import("./RideMode.tsx").then((m) => m.RideMode));
 const StopCard = later(() => import("./RideStopCard.tsx").then((m) => m.ViewStopCard));
 const ReviewMode = later(() => import("./ReviewMode.tsx").then((m) => m.ReviewMode));
 import type { ListKey } from "./lib/review.ts";
-import { MY_GO_NOT_SAVED, MY_GO_SAVED, MY_GO_SAVED_DEVICE, fetchMyGo, forgetAccountCopies, goRideChips, OWN_RIDE_HINT, readStartMyGo, saveAccountCopy, saveDeviceMyGo, saveMyGo, type Home, type MyGo } from "./lib/myGo.ts";
+import { MY_GO_NOT_SAVED, MY_GO_SAVED, MY_GO_SAVED_DEVICE, fetchMyGo, forgetAccountCopies, readStartMyGo, saveAccountCopy, saveDeviceMyGo, saveMyGo, type Home, type MyGo } from "./lib/myGo.ts";
 import { optionChosenSaid, transitOf, withTransitOption, type TransitPick } from "./lib/transit.ts";
 import { nativeBridge, nativeShareNavigator, rideGeoEnv } from "./lib/nativeShell.ts";
 import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
@@ -359,6 +359,7 @@ import { rideTooLong } from "./lib/navigate.ts";
 import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
 import { reloadFavorites, useFavoriteRides } from "./lib/favoriteRides.ts";
+import { parseRidePlaces, setRidePlaces, setRideSpot } from "./lib/ridePlaces.ts";
 import { matchingOwn, ownNow, ownSetup, reloadOwn, setGoOwn, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { takesGoDefault, type GoDefault } from "./lib/rideTypeCards.ts";
 import { ACCOUNT_SETTINGS_USED, applyToDevice, deviceSettings, fetchSettings, planFromSetting, retryUntil, sameSettings, saveSettings, saveUnitsUnsynced, SAVE_SETTLE_MS, setUnitsPending, signInLate, unitsPending, type SettingsDoc } from "./lib/accountSettings.ts";
@@ -2065,7 +2066,7 @@ export function App() {
       // Go's climb figure opens the Ride sheet at the Hills slider (P3): its settings opened, the slider focused.
       if (target.view === "ride" && hillsOnOpen.current) {
         hillsOnOpen.current = false;
-        focusHillsSlider();
+        askSettings("hills");
       }
     }
   }, [view]);
@@ -2080,6 +2081,9 @@ export function App() {
   // The ride type and settings as Go's Ride sheet opened (P3, the view effect), and whether it opens at Hills.
   const rideAtSheet = useRef<string | null>(null);
   const hillsOnOpen = useRef(false);
+  // Go's ride settings asked for: the popup's Settings, or the climb figure at the Hills slider (lib/sidebarParts.ts).
+  const [settingsAsk, setSettingsAsk] = useState<{ n: number; dial?: string }>({ n: 0 });
+  const askSettings = (dial?: string) => setSettingsAsk(({ n }) => ({ n: n + 1, dial }));
   const goSheetNow = useRef(goSheet);
   goSheetNow.current = goSheet;
   const myGoRef = useRef(myGo);
@@ -3607,9 +3611,10 @@ export function App() {
     }
     flyToInView(result.fix.point, 15);
   };
-  // A ride type chip (Go's quick three, or the Ride sheet's): as the ride type dialog picks one.
+  // A ride type from Go's popup: as the ride type dialog picks one.
   const pickRide = (id: PresetId) => {
-    if (id === preset) return;
+    // One of the rider's own in use: a press on the ride type it is made from is that ride type as it comes.
+    if (id === preset && !ownInUse) return;
     choosePreset(id, mtbChosen(preset, id, chooseRideType(id, carries(id) ? "cargo" : null, dials)));
     announceExtra(`${presetSaid(id)}.`);
     // Go's sheet back to its totals, where the new ride type's time shows (P3; Mass Ride's was off-screen).
@@ -3644,6 +3649,12 @@ export function App() {
     const start = goStartRef.current;
     return start.kind === "here" ? start.point : here?.point;
   };
+  // The place the ride type lists judge by (lib/ridePlaces.ts): the trip's start, else the rider, else the map's middle.
+  // Read on the device when a list is drawn; never sent.
+  setRideSpot(() => {
+    const centre = mapRef.current?.getCenter();
+    return goSearchOrigin() ?? (centre ? [centre.lng, centre.lat] : null);
+  });
   const goSearchBias = (): LonLat | undefined => startBiasPoint(goSearchOrigin()) ?? searchBias();
 
   const removeAt = (index: number) => {
@@ -4093,20 +4104,9 @@ export function App() {
     hillsOnOpen.current = true;
     if (viewNow.current === "ride") {
       hillsOnOpen.current = false;
-      focusHillsSlider();
+      askSettings("hills");
     }
     openView("ride", opener);
-  };
-  const focusHillsSlider = () => {
-    const sheet = document.getElementById("sheet-ride");
-    const line = sheet?.querySelector<HTMLButtonElement>(".ride-line-button");
-    if (line?.getAttribute("aria-expanded") === "false") line.click();
-    // After the settings open (a render later).
-    requestAnimationFrame(() => {
-      const dial = sheet?.querySelector<HTMLElement>('[data-dial="hills"]');
-      dial?.scrollIntoView?.({ block: "center" });
-      dial?.querySelector<HTMLInputElement>("input:not([disabled])")?.focus({ preventScroll: true });
-    });
   };
   // Back from Garmin or Wahoo: Settings, where its line says what happened.
   useEffect(() => {
@@ -7639,27 +7639,17 @@ export function App() {
           },
         }
       : null;
-  const rideTypeChips = (
-    <RideChips
-      ids={goRideChips(myGo.ride, preset, favoriteRides)}
-      preset={preset}
-      onPick={pickRide}
-      more={(opener) => openView("ride", opener)}
-      label={t("Ride type")}
-      ownHint={OWN_RIDE_HINT}
-      own={myGo.ride ?? "default"}
-      changed={isCustom(preset, dials)}
-      mine={ownInUse?.name ?? null}
-    />
+  const rideTypeButton = (
+    <RideTypeButton preset={preset} mine={ownInUse?.name ?? null} changed={isCustom(preset, dials)} onOpen={(opener) => openView("ride", opener)} />
   );
-  // The party on the share-bike ride types (PartySize.tsx; Stephen, 2026-12-12), under the ride type chips.
+  // The party on the share-bike ride types (PartySize.tsx; Stephen, 2026-12-12), under the ride type button.
   const goRides = offersParty(preset) ? (
     <>
-      {rideTypeChips}
+      {rideTypeButton}
       <PartySize party={partyOf(dials)} onChange={(n) => commitDials({ ...dials, party: n > 1 ? n : undefined })} />
     </>
   ) : (
-    rideTypeChips
+    rideTypeButton
   );
   const go = {
     onCalmer: takeCalmer,
@@ -7818,6 +7808,30 @@ export function App() {
           go: goDefault,
           shown: mode !== "go" || view === "ride",
           onDone: mode === "go" ? backToPlanner : undefined,
+          ask: mode === "go" ? settingsAsk : undefined,
+          // Start from here (the owner, 2026-10-16: "You should be able to make changes then start from the edit
+          // default"): the route these changes planned, ridden at once; the changes are saved as they are made. The
+          // same Start as the route panel's, closing the settings first.
+          end:
+            mode === "go" && shown && !stale && !riding && rideableRoute(shown) ? (
+              <div className="actions ride-sheet-start">
+                <button
+                  type="button"
+                  className="start-button"
+                  aria-busy={rideOpening === "start" || undefined}
+                  aria-disabled={rideOpening === "start" || undefined}
+                  onClick={() => {
+                    // A press while Ride's code is still loading is ignored, the settings left open.
+                    if (rideOpening) return;
+                    showPlanner(false);
+                    startRideChecked();
+                  }}
+                >
+                  <Icon name="play" />
+                  {t("Start ride")}
+                </button>
+              </div>
+            ) : null,
           onSaid: announce,
           // The rider's own speed, under Hills (the owner, 2026-10-27: "next to hill speed or max grade").
           ridingSpeed: {
@@ -8002,7 +8016,11 @@ export function App() {
           setStopCardFrame({ padding: framePadding, instant: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches });
           if (centreWhenReady.current) flyToInView(centreWhenReady.current, 15, true);
           void fetchCoverage(window.location.origin).then((coverage) => {
-            if (coverage) setMapDay(mapDataDay(coverage.properties));
+            if (coverage) {
+              setMapDay(mapDataDay(coverage.properties));
+              // Where the bikeshare and transit ride types make sense, judged here on the device (the owner, 2026-12-23).
+              setRidePlaces(parseRidePlaces(coverage.properties));
+            }
             if (coverage && mapRef.current === map) {
               // The map's areas, as the API serves them: where a point is covered, and how far the map pans.
               const rings = coverageRings(coverage);
@@ -8903,33 +8921,18 @@ export function App() {
             />
             {/* Go's Edit route: Plan's points, the one copy in the page while Go shows (Plan's panel holds it otherwise). */}
             <EditRouteSheet nav={sheetNav}>{goMode && view === "points" && sections.points}</EditRouteSheet>
-            <RideSheet nav={sheetNav}>
-              {/* A pick closes the sheet (P3: it saved the Close press), back to the route and its totals. */}
-              <RideGroupChips preset={preset} dials={dials} onPick={pickRideAndClose} onPickOwn={pickOwnAndClose} go={goDefault} open={view === "ride"} />
-              {/* Go's Ride sheet holds the Ride line and its dials; in Plan they are in the panel (one copy in the page). */}
+            {/* A pick closes the popup (P3: it saved the Close press), back to the route and its totals. */}
+            <RideSheet
+              nav={sheetNav}
+              preset={preset}
+              dials={dials}
+              onPick={pickRideAndClose}
+              onPickOwn={pickOwnAndClose}
+              goStartsOn={goDefault.current}
+              onSettings={() => askSettings()}
+            >
+              {/* Go's Ride settings, a screen of its own over the popup; in Plan they are in the panel (one copy in the page). */}
               {goMode && sections.presets}
-              {/* Start from here (the owner, 2026-10-16: "You should be able to make changes then start from the edit
-                  default"): the route the sheet's changes planned, ridden at once; the changes are saved as they are
-                  made. The same Start as the route panel's, closing the sheet first. */}
-              {goMode && shown && !stale && !riding && rideableRoute(shown) && (
-                <div className="actions ride-sheet-start">
-                  <button
-                    type="button"
-                    className="start-button"
-                    aria-busy={rideOpening === "start" || undefined}
-                    aria-disabled={rideOpening === "start" || undefined}
-                    onClick={() => {
-                      // A press while Ride's code is still loading is ignored, the sheet left open.
-                      if (rideOpening) return;
-                      showPlanner(false);
-                      startRideChecked();
-                    }}
-                  >
-                    <Icon name="play" />
-                    {t("Start ride")}
-                  </button>
-                </div>
-              )}
             </RideSheet>
           </div>
 

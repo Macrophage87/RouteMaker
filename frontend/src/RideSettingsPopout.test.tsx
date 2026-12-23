@@ -192,7 +192,7 @@ test("Go's Ride settings (no ride type button) open the same popup, Sharp turns 
     <RideSection preset="default" dials={dials} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard={false} popout />,
   );
   await click(screen.button(/Adjust$/));
-  screen.dialog("Ride settings: Default");
+  screen.dialog("Ride settings: Everyday");
   assert.match(slider("Waiting at lights and stops")?.getAttribute("aria-valuetext") ?? "", /^3x the expected /, "a link's weight is shown, not dropped");
   assert.ok(slider("Sharp turns"));
   assert.ok(toggle("Fewer turns"));
@@ -215,7 +215,7 @@ test("the popup closes with its section: Go's Ride sheet closed leaves no popup 
   const screen = await render(<RideSection {...props} shown />);
   const adjust = screen.button(/Adjust$/);
   await click(adjust);
-  const popup = screen.dialog("Ride settings: Default");
+  const popup = screen.dialog("Ride settings: Everyday");
   assert.equal(popup.hasAttribute("open"), true);
   await screen.rerender(<RideSection {...props} shown={false} />);
   assert.equal(popup.hasAttribute("open"), false, "closed with the sheet");

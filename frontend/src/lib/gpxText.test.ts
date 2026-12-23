@@ -175,7 +175,7 @@ test("an opened file is described: its name, its length, then one sentence per n
   const gone = { ...PLAN, source: "route" as const, preset: "default" as const, notes: [{ kind: "preset-gone" as const, id: "rocket" }] };
   // The ride type no longer offered is the notice, not one of the sentences.
   assert.equal(importSentences(gone).length, 1);
-  assert.match(presetNotice(gone) ?? "", /"rocket".*no longer offers.*opened as Default/);
+  assert.match(presetNotice(gone) ?? "", /"rocket".*no longer offers.*opened as Everyday/);
   assert.equal(presetNotice(PLAN), null);
   const unnamed = importSentences({ ...PLAN, name: undefined, notes: [] });
   assert.equal(unnamed.length, 1);

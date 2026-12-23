@@ -211,14 +211,6 @@ test("Ride settings in reach: More at the end of the side buttons opens them jus
   assert.match(ride, /\{light && !cornerFits && \(\s*<p className="ride-light-below" aria-hidden="true">/);
 });
 
-test("Go's Ride sheet offers Start ride for the route its changes planned (the owner: start from the edit default)", () => {
-  const sheet = app.slice(app.indexOf("<RideSheet nav={sheetNav}>"), app.indexOf("</RideSheet>"));
-  assert.match(sheet, /\{goMode && shown && !stale && !riding && rideableRoute\(shown\) && \(/);
-  // The same Start as the route panel's (its closure check first), the sheet closed.
-  assert.match(sheet, /showPlanner\(false\);\s*startRideChecked\(\);/);
-  assert.equal(sheet.match(/Start ride/g)?.length, 1);
-});
-
 test("End ride in Plan keeps the plan and its routes; part way it starts where the rider is, and Undo takes that back", () => {
   const endRide = app.slice(app.indexOf("const endRide = useCallback("), app.indexOf("const undoEndRide = () => {"));
   // Nothing about the plan is cleared: the points, the answer and its routes stay for the planner shown again.

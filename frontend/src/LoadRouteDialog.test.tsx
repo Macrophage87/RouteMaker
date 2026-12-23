@@ -32,7 +32,7 @@ async function dialogWith(routes: SavedSummary[]) {
 test("a saved route's row shows its sketch and its miles, climb and quiet share", async () => {
   const screen = await dialogWith([route(1, "Hilly Rockville loop", { sketch: [[0, 80], [40, 20], [100, 50]], climb_m: 81, quiet_pct: 78 })]);
   const row = screen.button(/^Hilly Rockville loop/);
-  assert.match(row.textContent ?? "", /4\.7 mi \(7\.6 km\), 266 ft \(81 m\) climb, 78% quiet · Default/);
+  assert.match(row.textContent ?? "", /4\.7 mi \(7\.6 km\), 266 ft \(81 m\) climb, 78% quiet · Everyday/);
   const sketch = row.querySelector("svg.route-sketch");
   assert.ok(sketch, "the sketch is drawn in the row");
   assert.equal(sketch.getAttribute("aria-hidden"), "true", "the name and figures say it; a screen reader skips the picture");
@@ -43,7 +43,7 @@ test("a route without figures (an older server, a file's line) shows its distanc
   const screen = await dialogWith([route(2, "Old commute", null)]);
   const row = screen.button(/^Old commute/);
   assert.equal(row.querySelector("svg"), null);
-  assert.match(row.textContent ?? "", /4\.7 mi \(7\.6 km\) · Default/);
+  assert.match(row.textContent ?? "", /4\.7 mi \(7\.6 km\) · Everyday/);
   assert.doesNotMatch(row.textContent ?? "", /climb|quiet/);
 });
 

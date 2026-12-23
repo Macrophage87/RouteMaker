@@ -151,7 +151,7 @@ test("no place is named, so a Home never is: the name is the ride type and dista
     const file = latin1(cueSheetPdf(route, kind));
     assert.ok(!file.includes("Home"));
     assert.ok(!file.includes("H\\000o"), "nor in the UTF-16 title");
-    assert.equal(cueSheetTitle(route, kind), kind === "sheet" ? "Cue sheet, Default route, 1.9 mi (3.0 km)" : "Handlebar cue strip, Default route, 1.9 mi (3.0 km)");
+    assert.equal(cueSheetTitle(route, kind), kind === "sheet" ? "Cue sheet, Everyday route, 1.9 mi (3.0 km)" : "Handlebar cue strip, Everyday route, 1.9 mi (3.0 km)");
   }
   assert.equal(cueSheetFileName(route, "sheet"), "routemaker-default-1_9mi-cues.pdf");
   assert.equal(cueSheetFileName(route, "strip"), "routemaker-default-1_9mi-strip.pdf");
