@@ -9,100 +9,14 @@ import re
 import tomllib
 from html import escape
 
-# Which release the pages are built for: the repository's own version (pyproject.toml), so a release
-# branch's pages describe that release once scripts/bump_version.py has run. DOCS_RELEASE=0.10.1
-# builds an older release instead, leaving out what v0.11.0 adds.
+# The release the pages describe, printed in each footer and in links to the code: the repository's
+# own version (pyproject.toml), so a release branch's pages name that release once
+# scripts/bump_version.py has run. DOCS_RELEASE overrides it (tests only). It gates no text: a page
+# says what the code does now; a change still to ship is written with next_release.
 _PYPROJECT = pathlib.Path(__file__).resolve().parents[2] / "pyproject.toml"
 _VERSION = tomllib.loads(_PYPROJECT.read_text(encoding="utf-8"))["project"]["version"]
-RELEASE = tuple(int(p) for p in os.environ.get("DOCS_RELEASE", _VERSION).split("."))
-V11 = RELEASE >= (0, 11, 0)
-V12 = RELEASE >= (0, 12, 0)
-# v0.12.1 (#431): Plan's Start ride starts at once, as Go's does.
-V121 = RELEASE >= (0, 12, 1)
-# v0.12.2 (#467, #469): the assistant save key is retired; admins draft Featured routes posts.
-V122 = RELEASE >= (0, 12, 2)
-# v0.12.3 (#482): the connector's plans list the roads ridden, busy stretches and spurs.
-V123 = RELEASE >= (0, 12, 3)
-# v0.12.4 (#496): a shared link's preview draws the route over the base map.
-V124 = RELEASE >= (0, 12, 4)
-# v0.12.4 (#500): DDOT's project advisories. False until #500 is in the release branch.
-DDOT_ADV = V124
-V125 = RELEASE >= (0, 12, 5)
-V126 = RELEASE >= (0, 12, 6)
-V130 = RELEASE >= (0, 13, 0)
-V131 = RELEASE >= (0, 13, 1)
-V132 = RELEASE >= (0, 13, 2)
-V140 = RELEASE >= (0, 14, 0)
-V150 = RELEASE >= (0, 15, 0)
-# v0.15.1 (upcoming.py).
-VNEXT = RELEASE >= (0, 15, 1)
-V152 = RELEASE >= (0, 15, 2)
-# The release after 0.15.2, v0.16.0 (cut as 0.15.3, renamed 2026-10-31).
-V153 = RELEASE >= (0, 15, 3)
-# v0.17.0 (#853): Plan's DC permits layer renamed Potential closures; planned work from DDOT ProTrack+, DC Water, WSSC Water.
-V170 = RELEASE >= (0, 17, 0)
-# v0.18.0 (#884): the Avoid gravel box is replaced by a Road Bike ride type on its own seventh graph, "paved".
-V180 = RELEASE >= (0, 18, 0)
-V190 = RELEASE >= (0, 19, 0)
-V191 = RELEASE >= (0, 19, 1)
-V200 = RELEASE >= (0, 20, 0)
-V210 = RELEASE >= (0, 21, 0)
-V211 = RELEASE >= (0, 21, 1)
-# v0.21.2 patch (2026-11-06): ships what release/v0.22.0 held by then (#993 agency comparison, #1006 Help button).
-V212 = RELEASE >= (0, 21, 2)
-V220 = RELEASE >= (0, 22, 0)
-# v0.22.1 patch (2026-11-08): the deferred v0.22.0 fixes (#1047 Rebalance dock kept on Resume, #1048, #1049).
-V221 = RELEASE >= (0, 22, 1)
-# v0.22.2 patch (2026-11-08): Featured routes cards map on top (#1052) and photos on the post's maps (#1067).
-V222 = RELEASE >= (0, 22, 2)
-V230 = RELEASE >= (0, 23, 0)
-V240 = RELEASE >= (0, 24, 0)
-V250 = RELEASE >= (0, 25, 0)
-V251 = RELEASE >= (0, 25, 1)
-V260 = RELEASE >= (0, 26, 0)
-# v0.26.1 patch (2026-11-13): closed-site labels only close in, every piece of a site named (#1253).
-V261 = RELEASE >= (0, 26, 1)
-V270 = RELEASE >= (0, 27, 0)
-# v0.27.1 patch (2026-11-16): Map for no signal popout (#1296) and the other v0.28.0 fixes shipped early.
-V271 = RELEASE >= (0, 27, 1)
-# v0.27.2 patch (2026-11-16): Interval stretches layer and intervals_near (#1304-#1306) shipped early.
-V272 = RELEASE >= (0, 27, 2)
-# v0.27.3 patch (2026-11-17): everything on release/v0.28.0 then (#1310, #1312-#1316) shipped early.
-V273 = RELEASE >= (0, 27, 3)
-V280 = RELEASE >= (0, 28, 0)
-# v0.28.1 patch (2026-11-18): interval fixes (#1347): overlaps left out, tight-bend runs, card minutes a rough guess.
-V281 = RELEASE >= (0, 28, 1)
-# v0.29.0: stops in Ride's turns row and on the cue card (#1352); Interval stretches in Go too (#1351).
-# #1353 (trail crosswalks priced as links) and #1354 (raters' junction ratings) are not live at release: no text yet.
-V290 = RELEASE >= (0, 29, 0)
-# v0.30.0: pleasure and training rides weigh junction waits twice; wait_weight (#1364).
-V300 = RELEASE >= (0, 30, 0)
-V301 = RELEASE >= (0, 30, 1)
-V310 = RELEASE >= (0, 30, 3)  # the v0.30.3 patch carries all of release/v0.31.0
-V320 = RELEASE >= (0, 32, 0)
-# v0.41.0: "Which rating wins" as the code has it since 2026-11-13 (agency_lts.COMPARISON_ONLY).
-V410 = RELEASE >= (0, 41, 0)
-# v0.42.0 (a beta tester, 2026-12-15): LTS 1 pale aqua, 1.5 a brighter mint, protected rails teal.
-V420 = RELEASE >= (0, 42, 0)
-# v0.43.0 (v430.py): Virginia named as a map area, the stale-docs audit of 2026-12-16, one citation registry.
-V430 = RELEASE >= (0, 43, 0)
-# v0.44.0 (v440.py): western Maryland, eastern West Virginia and Pittsburgh, PennDOT, the closure agent's 27 pages and NPS units; the bus agencies and Pittsburgh's light rail and inclines join the transit ride types.
-V440 = RELEASE >= (0, 44, 0)
-# v0.45.0 (v450.py): Pittsburgh's POGOH docks on the map (CC BY 4.0; the owner, 2026-12-19).
-V450 = RELEASE >= (0, 45, 0)
-# v0.46.0 (v460.py): a stop's card shows the agency's live arrivals (the owner, 2026-12-20).
-V460 = RELEASE >= (0, 46, 0)
-# #763 (a leader's link joins instead of Resume; resumed rides rejoin): its pages reached main with v0.15.2's final merge (de5cea2d).
-RESUME_JOIN = V152
-# v0.13.0 (#570): Purple Line construction closures, read by hand.
-PURPLE = V130
-# v0.12.5 (#539): steep grades marked and priced on Mass Ride and Novice and Nervous; on once #539 merges.
-STEEP = V125
-# v0.12.4 (#516): Broadcast everywhere, copying the link with no share sheet.
-BCAST_ANY = V124
-# Send to Wahoo (#412): set False to build v0.12.0 without it.
-WAHOO = V12
-VERSION = ".".join(str(p) for p in RELEASE)
+VERSION = os.environ.get("DOCS_RELEASE", _VERSION)
+RELEASE = tuple(int(p) for p in VERSION.split("."))
 
 # The release whose map riders ride on. The map built 2026-12-18 (20261218T135804Z, from
 # release v0.44.0 at 6050dc34, areas dc-baltimore, virginia, western-md-pittsburgh and
@@ -110,23 +24,28 @@ VERSION = ".".join(str(p) for p in RELEASE)
 # map), 0.31.0 before that (the 2026-11-30 map). Raise it (here, or with
 # DOCS_MAP_RELEASE) once a later beta map swap is confirmed, then rebuild (docs/RELEASING.md).
 MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.44.0").split("."))
-# Whether the beta serves Southwest Florida (on since 2026-12-08, the owner: "Yes"; before that the
-# pages said "once it opens"). DOCS_SWFL_OPEN=0 builds the pages as they were before.
-SWFL_OPEN = os.environ.get("DOCS_SWFL_OPEN", "1") == "1"
-# Whether the beta serves western Maryland, eastern West Virginia and Pittsburgh's area
-# (RM_COVERAGE_AREAS with western-md-pittsburgh). On from the map's data PR (build 20261218T135804Z);
-# DOCS_WMD_OPEN=0 builds the pages as they were before.
-WMD_OPEN = os.environ.get("DOCS_WMD_OPEN", "1") == "1"
+
+
+def _v(release: str) -> tuple[int, ...]:
+    return tuple(int(p) for p in release.split("."))
 
 
 def map_live(release: str) -> bool:
     """Whether the map built for `release` (or a later one) is in service."""
-    return MAP_RELEASE >= tuple(int(p) for p in release.split("."))
+    return MAP_RELEASE >= _v(release)
 
 
 def next_map(release: str, soon: str, now: str) -> str:
-    """`soon` ("From the next map update, ...") until the map built for `release` is in service, then `now`."""
+    """`soon` ("From the next map update, ...") until the map built for `release` is in service, then `now`.
+    Every promise of a map change is written with it, so it is said plainly once that map is in."""
     return now if map_live(release) else soon
+
+
+def next_release(release: str, soon: str, now: str) -> str:
+    """`soon` ("From v0.48.0, ...") until the pages describe `release` or later, then `now`. Every
+    promise of a change in a later release is written with it."""
+    return now if RELEASE >= _v(release) else soon
+
 
 # Phone layouts ("The documentation diagrams don't seem to work well on phones", the owner, 2026-10-21):
 # a figure may carry a second, narrow drawing, NARROW_W wide, shown instead of the wide one on a narrow
@@ -183,19 +102,13 @@ def next_link(slug: str) -> str:
 
 # The map's default ("twotone") palette, frontend/src/stressStyle.js PALETTES.
 LTS = {
-    1: ("#9ed3ac", "#1c1917"),
+    1: ("#b3e6e0", "#1c1917"),
     2: ("#57a06c", "#1c1917"),
     3: ("#f3c81a", "#1c1917"),
-    4: ("#f28c28", "#1c1917"),
-    4.5: ("#c81e1e", "#ffffff"),
-    5: ("#111111", "#ffffff"),
+    4: ("#e3261c", "#ffffff"),
+    4.5: ("#560a0e", "#ffffff"),
+    5: ("#d6008f", "#ffffff"),
 }
-if V153:
-    # #780: today's orange moves to 3.5; LTS 4 is red, 4.5 dark red, and Avoid the route's magenta.
-    LTS.update({4: ("#e3261c", "#ffffff"), 4.5: ("#560a0e", "#ffffff"), 5: ("#d6008f", "#ffffff")})
-if V420:
-    # A beta tester, 2026-12-15: LTS 1 and 1.5 were too similar; LTS 1 is a pale aqua.
-    LTS[1] = ("#b3e6e0", "#1c1917")
 
 CSS = """
   :root {
@@ -257,7 +170,7 @@ CSS = """
   figcaption { font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; }
   details { margin: 0.75rem 0; }
   summary { cursor: pointer; font-weight: 600; }
-  sup.cite a { text-decoration: none; }
+  .cite { white-space: nowrap; }
   ol.refs li { margin-bottom: 0.4rem; }
   .t { fill: var(--fg); font: 13px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   .maplbl { fill: #111; stroke: #fff; stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; font: 600 24px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
@@ -295,12 +208,11 @@ CSS = """
 """
 
 
-def page(slug: str, title: str, description: str, body: str, refs: list[tuple[str, str]] | None = None) -> str:
+def page(slug: str, title: str, description: str, body: str, refs: "Refs | None" = None) -> str:
     nav = nav_items(slug)
     refs_html = ""
     if refs:
-        items = "\n".join(f'  <li id="ref-{k}">{v}</li>' for k, v in refs)
-        refs_html = f'<h2 id="sources">Sources</h2>\n<ol class="refs">\n{items}\n</ol>\n'
+        refs_html = f'<h2 id="sources">Sources</h2>\n<ol class="refs">\n{refs.html()}\n</ol>\n'
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -335,10 +247,6 @@ def page(slug: str, title: str, description: str, body: str, refs: list[tuple[st
 </body>
 </html>
 """
-
-
-def cite(*keys: str) -> str:
-    return "".join(f'<sup class="cite"><a href="#ref-{k}" aria-label="source {k}">[{k}]</a></sup>' for k in keys)
 
 
 def figure(fid: str, title: str, desc: str, w: int, h: int, inner: str, caption: str,
@@ -440,54 +348,39 @@ def swatch(level):
     return f'<span class="sw" style="background:{LTS[level][0]}" aria-hidden="true"></span>'
 
 
+class Text:
+    """A Sources item written out by hand rather than drawn from sources.REGISTRY; cited by `key`."""
+
+    def __init__(self, key: str, html: str):
+        self.key, self.text = key, html
+
+
 class Refs:
-    """Numbered sources: refs.c("key") gives a superscript [n]; refs.items() lists them in order."""
+    """A page's numbered Sources list. Each item is a sources.REGISTRY key, a tuple of keys cited
+    together, or a Text. c("key") cites an item by its number, "(3)" or "(3, 7)", each number a
+    link to its item ("The numbered list with parenthetical citations", the owner, 2026-12-16)."""
 
-    def __init__(self, entries: list[tuple[str, str]]):
-        self.entries = entries
-        self.num = {k: i + 1 for i, (k, _) in enumerate(entries)}
-        self.used: set[str] = set()
-
-    def c(self, *keys: str) -> str:
-        out = []
-        for k in keys:
-            self.used.add(k)
-            n = self.num[k]
-            out.append(f'<a href="#ref-{n}" aria-label="source {n}">[{n}]</a>')
-        return '<sup class="cite">' + "".join(out) + "</sup>"
-
-    def items(self) -> list[tuple[str, str]]:
-        unused = [k for k, _ in self.entries if k not in self.used]
-        assert not unused, f"listed but never cited: {unused}"
-        return [(str(i + 1), v) for i, (_, v) in enumerate(self.entries)]
-
-
-class LazyRefs:
-    """Like Refs, but numbered in the order the page first cites them, and listing only those, so
-    several pages can share one set of figures and sources."""
-
-    def __init__(self, entries: list[tuple[str, str]]):
-        self.entries = dict(entries)
+    def __init__(self, items: list):
+        self.items = items
+        self.num: dict[str, int] = {}
+        for n, item in enumerate(items, 1):
+            keys = [item.key] if isinstance(item, Text) else [item] if isinstance(item, str) else list(item)
+            for k in keys:
+                assert k not in self.num, k
+                self.num[k] = n
 
     def c(self, *keys: str) -> str:
-        for k in keys:
-            assert k in self.entries, k
-        return '<sup class="cite">' + "".join(f"@@REF:{k}@@" for k in keys) + "</sup>"
+        links = ", ".join(f'<a href="#ref-{self.num[k]}" aria-label="Source {self.num[k]}">{self.num[k]}</a>' for k in keys)
+        return f'<span class="cite">({links})</span>'
 
-    def finish(self, html: str, plain: bool = False) -> tuple[str, list[tuple[str, str]]]:
-        order: list[str] = []
-        for k in re.findall(r"@@REF:([a-z0-9_]+)@@", html):
-            if k not in order:
-                order.append(k)
-        num = {k: i + 1 for i, k in enumerate(order)}
-        html = re.sub(r"@@REF:([a-z0-9_]+)@@", lambda m: f'<a href="#ref-{num[m.group(1)]}" aria-label="source {num[m.group(1)]}">[{num[m.group(1)]}]</a>', html)
-        items = []
-        for k in order:
-            v = self.entries[k]
-            if plain:
-                v = re.sub(r'<a href="([^"]+)">([^<]*)</a>', lambda m: m.group(1) if m.group(2) in m.group(1) else f"{m.group(2)} ({m.group(1)})", v)
-            items.append((str(num[k]), v))
-        return html, items
+    def html(self) -> str:
+        """The list's items, one <li> a line."""
+        import sources
+
+        return "\n".join(
+            f'  <li id="ref-{n}">{item.text if isinstance(item, Text) else sources.cite_all(item)}</li>'
+            for n, item in enumerate(self.items, 1)
+        )
 
 
 FOLD_CSS = """
@@ -512,6 +405,10 @@ GLANCE_CSS = """
 """
 
 
+# Written right after a section's <h2>, keeps the whole section open (fold leaves it unfolded).
+OPEN = "<!--open-->"
+
+
 def fold(html: str) -> str:
     """Each h2 section keeps its first paragraph and its first diagram in view; the rest goes in a
     <details> the reader opens ("short paragraph, the diagram, and all the rest behind an
@@ -526,6 +423,10 @@ def fold(html: str) -> str:
         nxt = re.search(r"<h2[\s>]|</section>|</main>", html[start:])
         end = start + (nxt.start() if nxt else len(html) - start)
         chunk = html[start:end]
+        # A section that already folds its own detail (<details class="more">), or is marked
+        # OPEN, is left as written.
+        if '<details class="more">' in chunk or OPEN in chunk:
+            continue
         keep = []
         rest = chunk
         p = re.search(r"<p[\s>].*?</p>", rest, re.S)
@@ -551,4 +452,4 @@ def fold(html: str) -> str:
         out.append(html[pos:start] + folded)
         pos = end
     out.append(html[pos:])
-    return "".join(out)
+    return "".join(out).replace(OPEN, "")

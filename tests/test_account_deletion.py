@@ -175,6 +175,36 @@ class TestDeletion:
         assert StressSuggestion.objects.filter(pk=theirs.pk).exists()
         assert not StressSuggestionReview.objects.exists()
 
+    def test_the_audit_log_keeps_no_account_with_their_suggestions(self) -> None:
+        from core import audit
+
+        client, user, _csrf = signed_in()
+        admin = make_user(is_instance_admin=True)
+        decided = suggestion(user, "approved", 3)
+        hazard = MassHazard.objects.create(reporter=user, reporter_user_id=user.pk, osm_way_id=6,
+                                           level="warning", reason="sand",
+                                           status="approved")  # fmt: skip
+        allowed = AuditLogEntry.Outcome.ALLOWED
+        audit.record(user, "stress_suggest", "stress_suggestion", decided.pk, allowed)
+        audit.record(user, "mass_hazard_report", "mass_hazard", hazard.pk, allowed)
+        audit.record(user, "junction_suggest", "junction_suggestion", 9, allowed)
+        audit.record(user, "stress_suggest_review", "stress_suggestion", 8, allowed, "agree")
+        audit.record(admin, "stress_suggest_approve", "stress_suggestion", decided.pk, allowed)
+        # Before: each row names the account behind the suggestion.
+        assert AuditLogEntry.objects.filter(actor_user_id=user.pk).count() == 4
+        delete(client, page_csrf(client))
+        # After: no row ties the account's number to a suggestion, hazard or review.
+        assert not AuditLogEntry.objects.filter(actor_user_id=user.pk).exists()
+        review = AuditLogEntry.objects.get(action="stress_suggest_review")
+        assert review.detail == f"agree; {account_deletion.BY_DELETED}"
+        made = AuditLogEntry.objects.get(action="stress_suggest")
+        assert made.object_id == str(decided.pk) and made.detail == account_deletion.BY_DELETED
+        # A person, not a worker.
+        assert made.actor_label() == review.actor_label() == "deleted user"
+        # An admin's decision keeps its admin.
+        approve = AuditLogEntry.objects.get(action="stress_suggest_approve")
+        assert approve.actor_user_id == admin.pk
+
     def test_the_bots_cached_roles_go(self) -> None:
         client, user, _csrf = signed_in()
         guild = ConfiguredGuild.objects.create(guild_id=4242, name="Club")
@@ -210,3 +240,61 @@ class TestDeletion:
         client, admin, _csrf = signed_in(make_user(is_instance_admin=True))
         assert delete(client, page_csrf(client)).status_code == 200
         assert not User.objects.filter(pk=admin.pk).exists()
+
+
+# Every audit action, by who can take it: a rider's own contribution loses its account on deletion
+# (`account_deletion.CONTRIBUTIONS`); the rest are taken by admins, editors and reviewers acting
+# for the site, or with no account at all.
+NOT_A_RIDERS_OWN = {
+    "stress_edit",
+    "stress_edit_undo",
+    "stress_surface",
+    "review_ruling",
+    "review_ruling_undo",
+    "stress_suggest_approve",
+    "stress_suggest_delete",
+    "stress_suggest_discord",
+    "junction_suggest_approve",
+    "junction_suggest_delete",
+    "junction_suggest_discord",
+    "mass_hazard_approve",
+    "mass_hazard_delete",
+    "mass_hazard_remove",
+    "mass_hazard_discord",
+    "closure_enter",
+    "closure_confirm",
+    "closure_reject",
+    "closure_end",
+    "closure_extend",
+    # signed out: the row names no account
+    "stress_suggest_signed_out",
+}
+
+
+def test_every_audit_action_is_sorted_for_deletion() -> None:
+    """A new action written to the audit log must be named here or in CONTRIBUTIONS, so a rider's
+    own contribution is never kept under their account after they delete it."""
+    import ast
+
+    src = Path(__file__).resolve().parents[1] / "src"
+    found = set()
+    for path in src.rglob("*.py"):
+        if "migrations" in path.parts:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            func = getattr(node, "func", None)
+            if not (
+                isinstance(node, ast.Call)
+                and isinstance(func, ast.Attribute)
+                and func.attr == "record"
+                and isinstance(func.value, ast.Name)
+                and func.value.id == "audit"
+            ):
+                continue
+            action = node.args[1] if len(node.args) > 1 else None
+            action = action or next((k.value for k in node.keywords if k.arg == "action"), None)
+            assert isinstance(action, ast.Constant), f"{path}:{node.lineno}: name the action"
+            found.add(action.value)
+    contributions = set(account_deletion.CONTRIBUTIONS)
+    assert not contributions & NOT_A_RIDERS_OWN
+    assert found == contributions | NOT_A_RIDERS_OWN, found ^ (contributions | NOT_A_RIDERS_OWN)

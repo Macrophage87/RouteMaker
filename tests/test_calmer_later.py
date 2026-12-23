@@ -3,8 +3,11 @@ looking after showing route")."""
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import json
+import os
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -12,12 +15,14 @@ from django.test import override_settings
 from test_route_api import (  # noqa: F401 - fixtures
     good_body,
     hold_slots,
+    other_connection,
     router,
     segments,
+    spanning,
     standard_router,
 )
 
-from core import api, calmer_later, parallel, ratelimit, refine, routing
+from core import api, calmer_later, parallel, presets, ratelimit, refine, routing
 
 db = pytest.mark.django_db
 TIMED_OUT = {"rate": 1.0, "rounds": 1, "excluded": 0, "limited": "time"}
@@ -995,3 +1000,608 @@ def test_what_a_typed_look_found_is_gone_five_minutes_after_the_plan_arrived(
     assert calmer_later.read("token-for-test-03")["state"] == "found"
     clock.now = arrived + 300
     assert calmer_later.read("token-for-test-03") == {"state": "none"}
+
+
+# --- Corridor first on a long trip (Stephen, 2026-12-22) -----------------------------------
+
+US, FREDERICK = [-77.0063, 38.8973], [-77.4105, 39.4143]  # about 67 km
+
+
+def test_corridors_are_asked_for_only_in_a_look_at_a_long_trip() -> None:
+    near = [US, [-77.05, 38.92]]
+    assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+    with routing.following_up(calmer_later.FollowUp()):
+        # The plan answered at once (the one followed up) asks for none.
+        assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+    with routing.following_up(calmer_later.FollowUp(90.0, {}, long=True)):
+        assert routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+        assert not routing.corridor_first_wanted(near, loop=False, fixed=False)
+        assert not routing.corridor_first_wanted([US, FREDERICK, US], loop=True, fixed=False)
+        assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=True)
+
+
+def test_a_trip_just_at_the_long_span_is_not_asked_through_corridors(monkeypatch) -> None:
+    span = routing.straight_span_m([US, FREDERICK])
+    with routing.following_up(calmer_later.FollowUp(90.0, {}, long=True)):
+        monkeypatch.setattr(refine, "LONG_CALM_SPAN_M", span)
+        assert not routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+        monkeypatch.setattr(refine, "LONG_CALM_SPAN_M", span - 1)
+        assert routing.corridor_first_wanted([US, FREDERICK], loop=False, fixed=False)
+
+
+def test_a_look_says_busy_once_another_plan_wants_the_router(monkeypatch) -> None:
+    look = calmer_later.FollowUp(90.0, {}, long=True)
+    # The look's own slot alone, or with route options beside it: not busy.
+    _pool(monkeypatch, total=4, free=3, options=0)
+    assert not look.busy()
+    _pool(monkeypatch, total=4, free=2, options=1)
+    assert not look.busy()
+    _pool(monkeypatch, total=4, free=2, options=0)
+    assert look.busy()
+    # The plan answered at once is never held back by it.
+    assert not calmer_later.FollowUp().busy()
+
+
+def _corridor(name: str, busy: float) -> dict:
+    return {"stress_m": {"1": 60_000.0, "3": busy}, "rank": 2, "corridor": {"name": name}}
+
+
+def test_the_route_found_keeps_only_corridors_no_busier_than_the_route_answered() -> None:
+    # Stephen, 2026-12-22: "Possibly show the different corridors if they exist".
+    route = {
+        "stress_m": {"1": 60_000.0, "3": 500.0},
+        "candidates": [_corridor("W&OD Trail", 800.0), _corridor("US 50", 3_000.0)],
+        "rank": 1,
+    }
+    before = (1_000.0, 0, 0)
+    kept = calmer_later.with_corridors(route, before)
+    assert [c["corridor"]["name"] for c in kept["candidates"]] == ["W&OD Trail"]
+    # None no busier: the route found alone, as before.
+    alone = calmer_later.with_corridors(route, (700.0, 0, 0))
+    assert alone["candidates"] is None and alone["rank"] is None
+    # A corridor's red junctions are its own `intersections` (it has no red-crossing pass), and
+    # the routes kept are ranked again in order.
+    red = {**_corridor("MacArthur Blvd", 0.0), "intersections": [{"severity": "red"}]}
+    other = {"stress_m": {"1": 60_000.0}, "rank": 2}
+    route = {**route, "candidates": [other, red, _corridor("C&O Canal", 0.0)]}
+    kept = calmer_later.with_corridors(route, (1_000.0, 0, 0))
+    assert [(c.get("corridor") or {}).get("name") for c in kept["candidates"]] == [
+        None,
+        "C&O Canal",
+    ]
+    assert [c["rank"] for c in kept["candidates"]] == [2, 3]
+    assert calmer_later.with_corridors(route, (1_000.0, 0, 1))["candidates"][1]["corridor"] == {
+        "name": "MacArthur Blvd"
+    }
+
+
+def test_corridors_are_kept_as_long_as_the_route_found_and_dropped_where_too_large(
+    monkeypatch,
+) -> None:
+    clock = Clock()
+    monkeypatch.setattr(routing, "clock", clock)
+    until = clock.now + calmer_later.keep_s(False)
+    route = {"points": "x", "candidates": [_corridor("W&OD Trail", 0.0)], "rank": 1}
+    calmer_later.keep("token-for-test-04", {"state": "found", "route": route}, until)
+    assert calmer_later.read("token-for-test-04")["route"]["candidates"][0]["corridor"] == {
+        "name": "W&OD Trail"
+    }
+    clock.now = until
+    assert calmer_later.read("token-for-test-04") == {"state": "none"}
+    # Too large with them: the route found is kept without them, never lost for them.
+    clock.now = until - calmer_later.keep_s(False)
+    big = {**route, "candidates": [{**_corridor("Big", 0.0), "pad": os.urandom(1_200_000).hex()}]}
+    calmer_later.keep("token-for-test-05", {"state": "found", "route": big}, until)
+    said = calmer_later.read("token-for-test-05")
+    assert said["state"] == "found" and said["route"]["candidates"] is None
+
+
+@db
+def test_a_looks_other_corridors_are_kept_with_the_route_found(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    held_threads,
+    monkeypatch,
+) -> None:
+    # Look -> its other corridors as routes to choose from -> kept with the route found, each
+    # named for its way through the middle (Stephen, 2026-12-22).
+    import copy
+
+    from core import trailseek
+
+    router(standard_router())
+    real = routing.plan_onward
+
+    def plan(*args, **kwargs):
+        answered = real(*args, **kwargs)
+        if routing._follow_up.get().budget_s is None:
+            answered["calm_search"] = {**TIMED_OUT, "limited": "time"}
+        return answered
+
+    def corridor_first(trip, ctx, busy=None):
+        # One other corridor that worked, far across the middle from the route kept.
+        shape = routing.decode_polyline6(trip["legs"][0]["shape"])
+        via = shape[len(shape) // 2][:2]
+        ctx.corridors.append((copy.deepcopy(trip), trailseek.MidCorridor(via, 5_000.0, 20_000.0)))
+        return trip, {"corridors": 1, "asked": 1, "chosen": None, "limited": None}
+
+    monkeypatch.setattr(routing, "plan_onward", plan)
+    monkeypatch.setattr(routing, "corridor_first_wanted", lambda points, loop, fixed: True)
+    monkeypatch.setattr(refine, "corridor_first", corridor_first)
+    monkeypatch.setattr(calmer_later, "calmer", lambda new, old, ctx: True)
+    answered = plan_asking(
+        client, {**good_body("trailmaxxing"), "stress": 100}, HTTP_X_CALMER_LATER="1"
+    )
+    token = answered.json()["calm_search"]["later"]
+    assert token
+    monkeypatch.setattr(calmer_later, "_slot", lambda until, min_s: [])
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    run_look(held_threads)
+    said = calmer_later.read(token)
+    assert said["state"] == "found"
+    corridors = [c for c in said["route"]["candidates"] if c.get("corridor")]
+    assert len(corridors) == 1
+    assert set(corridors[0]["corridor"]) == {"name"}
+    assert said["route"]["rank"] == 1 and corridors[0]["rank"] >= 2
+
+
+# --- The connector's corridor options on a long trip (Stephen, 2026-12-22) ------------------
+
+
+def test_corridor_options_are_asked_once_on_a_long_trip_and_never_in_a_look() -> None:
+    # "Have the MCP server present options too": past the router's alternatives only.
+    long, near = [US, FREDERICK], [US, [-77.05, 38.92]]
+
+    def wanted(points=long, loop=False, fixed=False, more_after=False) -> bool:
+        return routing.corridor_options_wanted(points, loop, fixed, more_after)
+
+    assert not wanted()
+    with routing.corridor_options(True):
+        assert wanted()
+        assert not wanted(near)
+        assert not wanted([US, FREDERICK, US], loop=True)
+        assert not wanted(fixed=True)
+        # A long-slot plan too, where it can give the slot back first (its own thread) and
+        # nothing is planned after it (a weekend plan, Fast's candidates).
+        with routing.long_slot_held(lambda: None):
+            assert wanted() and not wanted(more_after=True)
+            elsewhere: list = []
+            thread = threading.Thread(
+                target=contextvars.copy_context().run, args=(lambda: elsewhere.append(wanted()),)
+            )
+            thread.start()
+            thread.join()
+            assert elsewhere == [False]
+        with routing.following_up(calmer_later.FollowUp()):
+            # The plan answered at once, followed up: asked as any.
+            assert wanted()
+        with routing.following_up(calmer_later.FollowUp(90.0, {}, long=True)):
+            # The look finds its own.
+            assert not wanted()
+        routing._corridor_options.get()["done"] = True
+        assert not wanted()
+    with routing.corridor_options(False):
+        assert not wanted()
+
+
+def _stage(
+    monkeypatch, started: float, plan_ends: float, cap_s=None, info=None, raises=None, log=None
+):
+    """`_corridor_stage` at clock 1000 for a request that arrived at `started`, its plan's
+    deadline at `plan_ends`, under the connector's cap `cap_s`: the deadline it reads by, what
+    it found, the router calls it counted failed, and the asks' call. `log`: under a long slot,
+    its release and the asks, in order."""
+    from core import timing
+
+    monkeypatch.setattr(routing, "clock", Clock(1000.0))
+    asked: list = []
+
+    def corridor_first(trip, ctx, busy=None, stop_at=None):
+        asked.append({"busy": busy, "stop_at": stop_at})
+        if log is not None:
+            log.append("asked")
+        if raises is not None:
+            raise raises
+        ctx.corridors.append(({"legs": []}, None))
+        return trip, info or {"asked": 1, "limited": None}
+
+    monkeypatch.setattr(refine, "corridor_first", corridor_first)
+    monkeypatch.setattr(
+        refine, "other_corridors", lambda trip, ctx: [(t, "BWI Trail") for t, _ in ctx.corridors]
+    )
+
+    def run():
+        recorder = timing.Timings()
+        token = timing.start(recorder)
+        try:
+            with routing.corridor_options(True):
+                ctx = SimpleNamespace(corridors=[])
+                deadline = routing.Deadline(plan_ends, 30.0)
+                with contextlib.ExitStack() as stack:
+                    if cap_s is not None:
+                        stack.enter_context(routing.long_calm_capped(cap_s))
+                    if log is not None:
+                        stack.enter_context(routing.long_slot_held(lambda: log.append("released")))
+                    stage, found = routing._corridor_stage({"legs": []}, ctx, started, deadline)
+                return stage, found, recorder.failures
+        finally:
+            timing.stop(token)
+
+    stage, found, failures = contextvars.copy_context().run(run)
+    return stage, found, failures, asked
+
+
+def test_corridor_options_have_a_budget_of_their_own_under_the_gateway(monkeypatch) -> None:
+    # A plan that ended 30 s in: CORRIDOR_OPTIONS_S more, the asks in their share of it, each
+    # giving way to other plans and Go's route options.
+    stage, found, failures, asked = _stage(monkeypatch, started=970.0, plan_ends=1000.0)
+    assert stage.at == 1000.0 + routing.CORRIDOR_OPTIONS_S
+    (call,) = asked
+    assert call["busy"] is routing._corridors_busy
+    assert call["stop_at"] == 1000.0 + routing.CORRIDOR_OPTIONS_S * 0.6
+    assert [name for _, name in found] == ["BWI Trail"] and failures == 0
+    # A plan that ended late: never past CORRIDOR_OPTIONS_END_S from the request's arrival.
+    stage, _found, _failures, asked = _stage(monkeypatch, started=930.0, plan_ends=990.0)
+    assert stage.at == 930.0 + routing.CORRIDOR_OPTIONS_END_S
+    assert asked[0]["stop_at"] < stage.at
+    # A plan whose own deadline runs past that end: the stage still ends there.
+    stage, _found, _failures, _asked = _stage(monkeypatch, started=930.0, plan_ends=1010.0)
+    assert stage.at == 930.0 + routing.CORRIDOR_OPTIONS_END_S
+    # Past it: nothing asked, and nothing cut short, so the answer may still be kept.
+    stage, found, failures, asked = _stage(monkeypatch, started=920.0, plan_ends=990.0)
+    assert found == [] and asked == [] and failures == 0 and stage.at == 990.0
+
+
+def test_corridor_options_keep_the_connectors_call_budget(monkeypatch) -> None:
+    # The connector caps a plan at its call's budget less what it does after the plan (spur
+    # trimming, Metro fixes): the stage ends there too.
+    from core import connector
+
+    cap_s = connector.CALL_BUDGET_S - connector.AFTER_PLAN_S
+    stage, found, _failures, asked = _stage(
+        monkeypatch, started=970.0, plan_ends=1000.0, cap_s=cap_s
+    )
+    assert stage.at == 970.0 + cap_s and asked[0]["stop_at"] < stage.at and found
+    stage, _found, _failures, _asked = _stage(
+        monkeypatch, started=965.0, plan_ends=1010.0, cap_s=cap_s
+    )
+    assert stage.at == 965.0 + cap_s
+    stage, found, _failures, asked = _stage(
+        monkeypatch, started=955.0, plan_ends=990.0, cap_s=cap_s
+    )
+    assert found == [] and asked == []
+
+
+def test_corridor_options_cut_short_are_not_kept(monkeypatch) -> None:
+    for limited in ("busy", "time"):
+        info = {"asked": 0, "limited": limited}
+        _, _found, failures, _asked = _stage(monkeypatch, 970.0, 1000.0, info=info)
+        assert failures == 1
+    _, found, failures, _asked = _stage(
+        monkeypatch, 970.0, 1000.0, raises=routing.DeadlineExceeded("late")
+    )
+    assert found == [] and failures == 1
+
+
+def test_a_long_slot_is_given_back_before_the_corridors_are_asked(monkeypatch) -> None:
+    # "Why can't Trailmaxxing get them?": the main route done, the stage is ordinary low-priority
+    # work, and another long plan may take the slot meanwhile.
+    log: list = []
+    _, found, _failures, _asked = _stage(monkeypatch, 970.0, 1000.0, log=log)
+    assert log == ["released", "asked"] and found
+    # Given back once on every path: no time left, cut short, or the plan cancelled.
+    log = []
+    _, found, _failures, asked = _stage(monkeypatch, 920.0, 990.0, log=log)
+    assert log == ["released"] and found == [] and asked == []
+    log = []
+    _stage(monkeypatch, 970.0, 1000.0, raises=routing.DeadlineExceeded("late"), log=log)
+    assert log == ["released", "asked"]
+    log = []
+    with pytest.raises(routing.PlanCancelled):
+        _stage(monkeypatch, 970.0, 1000.0, raises=routing.PlanCancelled(), log=log)
+    assert log == ["released", "asked"]
+
+
+def test_the_long_slot_is_given_back_exactly_once() -> None:
+    def run(body) -> list:
+        released: list = []
+        with contextlib.suppress(RuntimeError, routing.PlanCancelled):
+            with routing.long_slot_held(lambda: released.append(1)):
+                body()
+        return released
+
+    def give_back() -> None:
+        routing._long_slot.get().give_back()
+
+    def twice() -> None:
+        give_back()
+        give_back()
+
+    def fails() -> None:
+        give_back()
+        raise RuntimeError("after")
+
+    def cancelled() -> None:
+        raise routing.PlanCancelled()
+
+    for body in (lambda: None, twice, fails, cancelled):
+        assert contextvars.copy_context().run(run, body) == [1]
+
+
+def test_corridor_options_give_way_to_route_options(monkeypatch) -> None:
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    monkeypatch.setattr(calmer_later, "_options_running", lambda: True)
+    assert routing._corridors_busy()
+    monkeypatch.setattr(calmer_later, "_options_running", lambda: False)
+    assert not routing._corridors_busy()
+
+
+def test_only_the_rides_own_plan_runs_the_corridor_stage(monkeypatch) -> None:
+    # Its siblings on the pool share the request's context: they never claim it.
+    seen: list = []
+
+    def sibling(*args, **kwargs):
+        seen.append(routing._corridor_options.get())
+        return {"legs": []}
+
+    monkeypatch.setattr(routing, "_plan_alone", sibling)
+    monkeypatch.setattr(routing, "_plan_graphs", sibling)
+
+    def run():
+        with routing.corridor_options(True):
+            routing._weekend_plan(None, "x", False, 0.0, routing.Dials(), False, False)
+            routing._fast_candidate(1, None, "x", False, 0.0, routing.Dials(), False, False)
+            return routing._corridor_options.get()
+
+    asked = contextvars.copy_context().run(run)
+    assert seen == [None, None] and asked == {"done": False}
+
+    # Claimed once, however many plans of the request ask at once.
+    claims: list = []
+
+    def claim():
+        claims.append(routing._claim_corridor_options())
+
+    def race():
+        with routing.corridor_options(True):
+            threads = [
+                threading.Thread(target=contextvars.copy_context().run, args=(claim,))
+                for _ in range(8)
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+
+    contextvars.copy_context().run(race)
+    assert sorted(claims) == [False] * 7 + [True]
+
+
+def test_corridor_options_stay_well_under_the_gateways_timeouts() -> None:
+    from core import connector
+
+    # gunicorn ends a request at 100 s (docker/api-entrypoint.sh), sized ten seconds past the
+    # longest plan's budget; beta's nginx at 115 s.
+    assert routing.CORRIDOR_OPTIONS_END_S <= routing.LONG_CALM_RIDE_BUDGET_S
+    assert routing.CORRIDOR_OPTIONS_END_S <= routing.LONGEST_PLAN_BUDGET_S
+    # Through the connector the stage ends inside its call's budget, with the time after the
+    # plan left (`test_corridor_options_keep_the_connectors_call_budget`).
+    assert connector.CALL_BUDGET_S - connector.AFTER_PLAN_S < routing.CORRIDOR_OPTIONS_END_S
+    assert routing.CORRIDOR_OPTIONS_S < connector.CALL_BUDGET_S - connector.AFTER_PLAN_S
+
+
+@db
+def test_a_long_trips_corridor_options_come_as_named_candidates(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    monkeypatch,
+) -> None:
+    import copy
+
+    from core import trailseek
+
+    router(standard_router())
+    asked: list = []
+
+    def corridor_first(trip, ctx, busy=None, stop_at=None):
+        asked.append(stop_at)
+        shape = routing.decode_polyline6(trip["legs"][0]["shape"])
+        via = shape[len(shape) // 2][:2]
+        ctx.corridors.append((copy.deepcopy(trip), trailseek.MidCorridor(via, 5_000.0, 20_000.0)))
+        return trip, {"corridors": 1, "asked": 1, "chosen": None, "limited": None}
+
+    # The test's trip stands for one past the router's alternatives.
+    monkeypatch.setattr(routing, "alternates_span_ok", lambda points: False)
+    monkeypatch.setattr(refine, "corridor_first", corridor_first)
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    monkeypatch.setattr(calmer_later, "_options_running", lambda: False)
+    plain = plan_asking(client, {**good_body(), "candidates": False})
+    assert plain.status_code == 200 and not plain.json()["candidates"] and asked == []
+    answered = plan_asking(client, {**good_body(), "candidates": False, "corridors": True})
+    assert answered.status_code == 200
+    (corridor,) = answered.json()["candidates"]
+    assert set(corridor["corridor"]) == {"name"} and corridor["rank"] == 2
+    assert len(asked) == 1 and asked[0] is not None
+
+
+def _long_slot_free_elsewhere() -> bool:
+    """Whether another worker's connection could take the long slot now (`hold_slots`'s)."""
+    pair = [ratelimit.LONG_ROUTING_IN_FLIGHT.total_class, 0]
+    other = other_connection()
+    try:
+        with other.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_lock(%s, %s)", pair)
+            taken = bool(cursor.fetchone()[0])
+            if taken:
+                cursor.execute("SELECT pg_advisory_unlock(%s, %s)", pair)
+            return taken
+    finally:
+        other.close()
+
+
+def _asking_corridors(monkeypatch) -> tuple[list, list]:
+    """The stage's asks stubbed to find one corridor, each noting whether the long slot was
+    free to another worker then; and the in-flight limits the request took."""
+    import copy
+
+    from core import trailseek
+
+    free: list = []
+
+    def corridor_first(trip, ctx, busy=None, stop_at=None):
+        free.append(_long_slot_free_elsewhere())
+        shape = routing.decode_polyline6(trip["legs"][0]["shape"])
+        via = shape[len(shape) // 2][:2]
+        ctx.corridors.append((copy.deepcopy(trip), trailseek.MidCorridor(via, 5_000.0, 20_000.0)))
+        return trip, {"corridors": 1, "asked": 1, "chosen": None, "limited": None}
+
+    monkeypatch.setattr(refine, "corridor_first", corridor_first)
+    monkeypatch.setattr(calmer_later, "_others_routing", lambda: False)
+    monkeypatch.setattr(calmer_later, "_options_running", lambda: False)
+    taken: list = []
+    real = ratelimit.acquire
+    monkeypatch.setattr(
+        ratelimit, "acquire", lambda r, limit, **k: (taken.append(limit), real(r, limit, **k))[1]
+    )
+    return free, taken
+
+
+def _corridors_of(answered) -> list:
+    return [c for c in answered.json()["candidates"] or [] if c.get("corridor")]
+
+
+@db
+def test_a_long_trailmaxxing_trip_gets_its_corridors_off_the_long_slot(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    monkeypatch,
+) -> None:
+    # Stephen, 2026-12-22: "Why can't Trailmaxxing get them?"
+    router(standard_router())
+    free, taken = _asking_corridors(monkeypatch)
+    body = {"points": spanning(60), "preset": "trailmaxxing", "stress": 100, "corridors": True}
+    assert routing.long_calm_for(body["preset"], body["points"], 100, long_ride=False)
+    answered = plan_asking(client, {**body, "candidates": False})
+    assert answered.status_code == 200, answered.json()
+    assert ratelimit.LONG_ROUTING_IN_FLIGHT in taken
+    # The slot was given back as the stage began: another long plan could have taken it.
+    assert free == [True]
+    assert len(_corridors_of(answered)) == 1
+
+
+@db
+def test_a_long_rides_corridors_come_off_the_long_slot_too(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    monkeypatch,
+) -> None:
+    # A long ride in straight lines (`api._route_answered` past CONFIRM_SPAN_M).
+    router(standard_router())
+    monkeypatch.setattr(api, "CONFIRM_SPAN_M", 50_000)
+    free, taken = _asking_corridors(monkeypatch)
+    body = {"points": spanning(60), "preset": "default", "corridors": True, "confirm_long": True}
+    answered = plan_asking(client, {**body, "candidates": False})
+    assert answered.status_code == 200, answered.json()
+    assert ratelimit.LONG_ROUTING_IN_FLIGHT in taken
+    assert free == [True]
+    assert len(_corridors_of(answered)) == 1
+
+
+@db
+@pytest.mark.parametrize("sibling", ["weekend", "fast"])
+def test_a_long_plan_keeps_its_slot_while_a_sibling_plan_follows(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    monkeypatch,
+    sibling,
+) -> None:
+    # A weekend plan to weigh against the ride's own (`_plan_twice`) or Fast's candidates
+    # (`_fast_direct`) come after the own plan: the stage is skipped, the slot kept for them.
+    router(standard_router())
+    monkeypatch.setattr(api, "CONFIRM_SPAN_M", 50_000)
+    free, _taken = _asking_corridors(monkeypatch)
+    during: list = []
+    preset = "default"
+    if sibling == "weekend":
+        monkeypatch.setattr(routing, "_weekend_too", lambda *a: False)
+        monkeypatch.setattr(routing, "_weekend_ride", lambda *a: True)
+        monkeypatch.setattr(routing, "_weekend_is_promoted", lambda: True)
+        monkeypatch.setattr(routing, "_weekend_down", lambda: False)
+        monkeypatch.setattr(routing, "weekend_closure_near", lambda *a, **k: True)
+
+        def weekend_plan(*args):
+            during.append(_long_slot_free_elsewhere())
+            return routing._WeekendPlan()
+
+        monkeypatch.setattr(routing, "_weekend_plan", weekend_plan)
+    else:
+        preset = presets.FAST
+        monkeypatch.setattr(routing, "_fast_ahead", lambda *a: None)
+
+        def fast_direct(own, *args, **kwargs):
+            during.append(_long_slot_free_elsewhere())
+            return own
+
+        monkeypatch.setattr(routing, "_fast_direct", fast_direct)
+    body = {"points": spanning(60), "preset": preset, "corridors": True, "confirm_long": True}
+    answered = plan_asking(client, {**body, "candidates": False})
+    assert answered.status_code == 200, answered.json()
+    assert during == [False] and free == [] and not _corridors_of(answered)
+    assert _long_slot_free_elsewhere()
+
+
+# --- A far trip thinks longer while the server is idle (Stephen, 2026-12-22) -------------------
+
+
+def test_a_far_trip_gets_a_look_though_its_search_ran_whole(held_threads) -> None:
+    answered, original = answered_as(None)
+    offered = calmer_later.offer(answered, original, None, routing.clock(), far=True, typed=True)
+    token = offered["calm_search"]["later"]
+    assert token and calmer_later.read(token) == {"state": "looking"}
+    until = held_threads[0].args[-4]
+    assert until == pytest.approx(routing.clock() + calmer_later.KEEP_TYPED_S, abs=1)
+
+
+def test_a_far_trip_from_the_location_keeps_two_minutes(held_threads) -> None:
+    answered, original = answered_as(None)
+    calmer_later.offer(answered, original, None, routing.clock(), far=True)
+    until = held_threads[0].args[-4]
+    assert until == pytest.approx(routing.clock() + calmer_later.KEEP_S, abs=1)
+
+
+@pytest.mark.parametrize(("limited", "loop"), [(None, True), ("seeking", False)])
+def test_no_far_look_for_a_loop_or_a_search_that_could_not_run(limited, loop, held_threads) -> None:
+    answered, original = answered_as(limited)
+    offered = calmer_later.offer(answered, original, None, routing.clock(), loop=loop, far=True)
+    assert offered is answered and held_threads == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("points", "far"), [([US, FREDERICK], True), (None, False)])
+def test_the_plan_says_whether_its_trip_is_far(client, monkeypatch, points, far) -> None:
+    from django.http import JsonResponse
+
+    planned: list = []
+
+    def plan(request, body, response, long_ride, long_calm=False, far=False):
+        planned.append(far)
+        return JsonResponse({"error": "stop"}, status=422)
+
+    monkeypatch.setattr(ratelimit, "routing_crowded", lambda request=None: False)
+    monkeypatch.setattr(api, "_plan", plan)
+    asked = {**good_body(), **({"points": points} if points else {})}
+    client.post("/api/route", data=json.dumps(asked), content_type="application/json")
+    assert planned == [far]
+    offered: list = []
+    monkeypatch.setattr(
+        calmer_later, "offer", lambda answered, *a, **k: (offered.append(k["far"]), answered)[1]
+    )
+    monkeypatch.setattr(routing, "plan_onward", lambda *a, **k: {"variant": "standard"})
+    body = api.RouteIn(**asked)
+    api._planned(body, routing.Dials(), None, False, False, later=True, far=far)
+    assert offered == [far]

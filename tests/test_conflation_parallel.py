@@ -15,6 +15,7 @@ connector blocks that only the leftover-block pass covers.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import os
 import random
@@ -270,6 +271,60 @@ def test_the_leftover_blocks_in_forked_workers_are_the_serial_ones(parallel) -> 
     )
 
 
+class _ParentsLine(list):
+    """A way's line that only the parent may read: the forked workers read the packed
+    copy (`conflation.WayView`), never the extract's own objects, whose pages a read
+    would copy (its reference counts)."""
+
+    parent = os.getpid()
+
+    def _check(self) -> None:
+        assert os.getpid() == _ParentsLine.parent, "a forked worker read the extract's line"
+
+    def __iter__(self):
+        self._check()
+        return super().__iter__()
+
+    def __getitem__(self, item):
+        self._check()
+        return super().__getitem__(item)
+
+    def __len__(self) -> int:
+        self._check()
+        return super().__len__()
+
+
+class _ParentsNames(dict):
+    """The ways' names, which likewise only the parent may look up."""
+
+    def get(self, key, default=None):
+        assert os.getpid() == _ParentsLine.parent, "a forked worker looked up a way's name"
+        return super().get(key, default)
+
+
+def test_the_forked_workers_read_packed_ways_not_the_extracts_objects(parallel) -> None:
+    """Neither the ways' lines and names nor the agency lines' coordinates are read in a
+    worker, in either pass of `conflate` or `conflate_blocks` or the leftover blocks."""
+    entries, names, refs, highway, layers, counts, blocks = street_grid()
+    serial_counts = run_conflate(entries, names, refs, highway, layers, counts)
+    serial_blocks = run_blocks(entries, names, highway, blocks)
+    guarded = [(w, _ParentsLine(c), t) for w, c, t in entries]
+    counts = [dataclasses.replace(f, coordinates=_ParentsLine(f.coordinates)) for f in counts]
+    blocks = [dataclasses.replace(f, coordinates=_ParentsLine(f.coordinates)) for f in blocks]
+    parallel(3)
+    _ParentsLine.parent = os.getpid()
+    counted = conflate(
+        guarded,
+        counts,
+        name_required={w for w, c in highway.items() if c == "service"},
+        freeway={w for w, c in highway.items() if c == "motorway"},
+        layers=layers,
+        names=_ParentsNames({w: (names[w], refs[w]) for w in names}),
+    )
+    assert repr(counted) == repr(serial_counts)
+    assert repr(run_blocks(guarded, _ParentsNames(names), highway, blocks)) == repr(serial_blocks)
+
+
 def _whose(start: int, stop: int) -> tuple[int, int, int]:
     return start, stop, os.getpid()
 
@@ -295,6 +350,88 @@ def test_slices_cover_the_range_in_order_without_gaps() -> None:
             assert all(a[1] == b[0] for a, b in zip(parts, parts[1:], strict=False))
             assert all(stop > start for start, stop in parts)
             assert len(parts) == min(pieces, count)
+
+
+def test_run_apart_runs_the_task_in_a_child_and_hands_its_answer_back(monkeypatch) -> None:
+    # Even on a host of one core: the point is the child's memory, not its speed.
+    monkeypatch.setattr(forked, "RUN_APART", True)
+    parent = os.getpid()
+    answer = forked.run_apart(lambda: (os.getpid(), {"facts": [1, 2.5, None]}))
+    assert answer[0] != parent
+    assert answer[1] == {"facts": [1, 2.5, None]}
+
+
+def test_run_apart_passes_a_childs_error_on(monkeypatch) -> None:
+    monkeypatch.setattr(forked, "RUN_APART", True)
+
+    def fails():
+        raise ValueError("no facts")
+
+    with pytest.raises(ValueError, match="no facts"):
+        forked.run_apart(fails)
+
+
+def test_run_apart_runs_here_when_turned_off(monkeypatch) -> None:
+    monkeypatch.setattr(forked, "RUN_APART", False)
+    assert forked.run_apart(os.getpid) == os.getpid()
+
+
+def test_the_override_files_read_in_a_child_give_the_in_process_answer(
+    monkeypatch, tmp_path
+) -> None:
+    """The two override-file reads the rebuild runs apart (`overrides._file_fingerprints`
+    for load_approved, `rated_facts.load` + `follow_rematch` for the facts-changed report),
+    on a small folder: forked, they hand back what they read in process."""
+    import json
+    from types import SimpleNamespace
+
+    from pipeline import overrides, rated_facts, rematch
+
+    def fp(east: float) -> dict:
+        coords = [[-76.6 + east, 39.3], [-76.6 + east, 39.301]]
+        return rematch.fingerprint_of({"highway": "primary", "name": "Harford Road"}, coords)
+
+    facts = {"highway": "secondary", "speed_mph": 35, "lanes": 2, "count": 9500}
+    files = {
+        "a.json": {
+            "rows": [
+                {
+                    "kind": "stress",
+                    "osm_way_id": 1,
+                    "fingerprint": fp(0),
+                    "evidence": "e",
+                    "facts": facts,
+                },
+                {"kind": "access", "osm_way_id": 2, "fingerprint": fp(0.001)},
+            ],
+        },
+        "b.json": {
+            "groups": [{"kind": "stress", "evidence": "e", "facts": facts, "ways": [3, 4]}],
+            "superseded": [{"kind": "stress", "osm_way_id": 5, "fingerprint": fp(0.002)}],
+        },
+    }
+    for name, document in files.items():
+        (tmp_path / name).write_text(
+            json.dumps({"version": 1, "decided": "2026-11-09", **document})
+        )
+    monkeypatch.setattr(rematch, "OVERRIDES_DIR", tmp_path)
+    monkeypatch.setattr(rated_facts, "OVERRIDES_DIR", tmp_path)
+    keys = {("stress", 1), ("access", 2), ("stress", 5), ("stress", 9)}
+    moved = [SimpleNamespace(kind="stress", old_way_id=3, new_way_ids=(7, 8))]
+
+    def facts_read():
+        return rated_facts.follow_rematch(rated_facts.load(), moved)
+
+    # The child first, so nothing it reads was cached here before it forked.
+    monkeypatch.setattr(forked, "RUN_APART", True)
+    assert forked.can_fork()
+    apart = overrides._file_fingerprints(keys), forked.run_apart(facts_read)
+    monkeypatch.setattr(forked, "RUN_APART", False)
+    here = overrides._file_fingerprints(keys), facts_read()
+
+    assert apart == here
+    assert sorted(apart[0]) == [("access", 2), ("stress", 1), ("stress", 5)]
+    assert sorted(apart[1]) == [1, 3, 4, 7, 8]
 
 
 def _fails(start: int, stop: int) -> None:
@@ -448,3 +585,136 @@ def test_the_stage_timings_are_the_parents_and_survive_the_fork(parallel, tmp_pa
     assert stage["outcome"] == "completed"
     assert stage["steps"]["conflation.conflate"]["calls"] == 1
     assert not any("_timed_in_a_slice" in path for path in stage["steps"])
+
+
+def _spy_views(monkeypatch) -> list:
+    """Every `WayView` the matchers make, as they make them."""
+    made: list = []
+    make = conflation.WayView.of
+
+    def spy(*args, **kwargs):
+        made.append(make(*args, **kwargs))
+        return made[-1]
+
+    monkeypatch.setattr(conflation.WayView, "of", spy)
+    return made
+
+
+def test_the_forked_matchers_read_ways_ordered_by_place_and_find_the_serial_answer(
+    parallel, monkeypatch
+) -> None:
+    """The children read the ways from a packed `WayView` in an order by place, not from
+    the parent's own coordinate objects (whose pages each read would copy), and the
+    answer is still the serial one, in way order, bit for bit."""
+    entries, names, refs, highway, layers, counts, blocks = street_grid()
+    serial_blocks = run_blocks(entries, names, highway, blocks)
+    serial_counts = run_conflate(entries, names, refs, highway, layers, counts)
+    made = _spy_views(monkeypatch)
+    parallel(3)
+    forked_blocks = run_blocks(entries, names, highway, blocks)
+    forked_counts = run_conflate(entries, names, refs, highway, layers, counts)
+    of_ways = [view for view in made if len(view) == len(entries) and view.reordered]
+    assert len(of_ways) == 2 and all(view.packed for view in of_ways)
+    for view in of_ways:
+        # Reordered for real, so the join back into way order is what is being tested.
+        assert list(view.numbers) != list(range(len(entries)))
+        assert sorted(view.numbers) == list(range(len(entries)))
+    assert repr(forked_blocks) == repr(serial_blocks)
+    assert list(forked_blocks.matched) == list(serial_blocks.matched)
+    assert repr(forked_counts) == repr(serial_counts)
+    assert list(forked_counts.matched) == list(serial_counts.matched)
+
+
+def test_a_view_made_once_serves_every_call_alike(parallel) -> None:
+    """`block_view`, made once by a caller matching several layers to the same ways, gives
+    each call the answer it finds alone."""
+    entries, names, _refs, highway, _layers, _counts, blocks = street_grid()
+    required = {w for w, c in highway.items() if c == "service"}
+    free = {w for w, c in highway.items() if c == "motorway"}
+    halves = (blocks[::2], blocks[1::2])
+    serial = [run_blocks(entries, names, highway, half) for half in halves]
+    parallel(3)
+    view = conflation.block_view(entries, names, required, free)
+    assert view.packed
+    shared = [conflate_blocks(entries, half, names, required, free, view=view) for half in halves]
+    assert [repr(result) for result in shared] == [repr(result) for result in serial]
+    with pytest.raises(ValueError):
+        conflate_blocks(entries[1:], blocks, names, required, free, view=view)
+
+
+def test_the_serial_matchers_pack_nothing(monkeypatch) -> None:
+    entries, names, refs, highway, layers, counts, blocks = street_grid()
+    made = _spy_views(monkeypatch)
+    assert run_blocks(entries, names, highway, blocks).matched
+    assert run_conflate(entries, names, refs, highway, layers, counts).matched
+    assert made and not any(view.packed for view in made)
+
+
+def test_ways_that_cannot_be_packed_are_read_where_they_lie(parallel) -> None:
+    """A way id that is not an integer (no `array("q")` holds it): no packing, the same
+    answer."""
+    entries, names, _refs, highway, _layers, _counts, blocks = street_grid()
+    entries = [(f"w{way_id}", line, trail) for way_id, line, trail in entries]
+    names = {f"w{way_id}": name for way_id, name in names.items()}
+    highway = {f"w{way_id}": cls for way_id, cls in highway.items()}
+    assert not conflation.WayView.of(entries, True, maps={"names": names}).packed
+    serial = run_blocks(entries, names, highway, blocks)
+    parallel(3)
+    assert repr(run_blocks(entries, names, highway, blocks)) == repr(serial)
+
+
+def test_a_packed_view_gives_back_each_way_and_lookup_as_it_was() -> None:
+    rng = random.Random(1222)
+    entries: list = []
+    names: dict = {}
+    for way_id in range(1, 400):
+        length = rng.choice((0, 1, 2, 5, 17))
+        line = [(rng.uniform(-80.0, -75.0), rng.uniform(36.5, 40.5)) for _ in range(length)]
+        trail = way_id % 9 == 0
+        entries.append((way_id, line, trail) if way_id % 2 else (way_id, line))
+        names[way_id] = rng.choice((None, "", "MAIN ST", "Rue Saint-Étienne", "道路", "A"))
+    del names[7]
+    paired = {way_id: (name, f"MD {way_id}") for way_id, name in names.items()}
+    required, free = set(range(1, 400, 5)), set(range(2, 400, 7))
+    sets = {"required": required, "free": free}
+    maps = {"names": names, "paired": paired, "none": None}
+    odd = {way_id for way_id, *_ in entries if way_id % 2}
+    for by_place in (False, True):
+        packed = conflation.WayView.of(entries, True, sets, maps, by_place=by_place)
+        plain = conflation.WayView.of(entries, False, sets, maps)
+        later_packed, later_plain = packed.with_sets(odd=odd), plain.with_sets(odd=odd)
+        assert packed.packed and not plain.packed and packed.reordered == by_place
+        assert len(packed) == len(entries) and plain[0] is entries[0]
+        assert sorted(packed.number(at) for at in range(len(packed))) == list(range(len(entries)))
+        for at in range(len(packed)):
+            number = packed.number(at)
+            way_id, line, *rest = entries[number]
+            skip = bool(rest and rest[0])
+            got_id, got_line, got_skip = packed[at]
+            assert (got_id, got_skip) == (way_id, skip)
+            if not skip:
+                # Every float the same double: compared by its exact hex form.
+                assert [(a.hex(), b.hex()) for a, b in got_line] == [
+                    (a.hex(), b.hex()) for a, b in line
+                ]
+                assert all(type(point) is tuple for point in got_line)
+            for view, plain_view in ((packed, plain), (later_packed, later_plain)):
+                for key in sets:
+                    assert view.has(key, at, way_id) == plain_view.has(key, number, way_id)
+                for key in maps:
+                    assert view.get(key, at, way_id) == plain_view.get(key, number, way_id)
+            assert later_packed.has("odd", at, way_id) == (way_id in odd)
+    # In bands of latitude, west to east within each, by the first point.
+    places = [
+        (math.floor(line[0][1] / conflation.PACK_BAND_DEG), line[0][0])
+        for _way_id, line, *rest in (entries[n] for n in packed.numbers)
+        if line and not (rest and rest[0])
+    ]
+    assert places == sorted(places)
+
+
+def test_will_fork_is_what_map_slices_does() -> None:
+    for count, workers, min_items in ((103, 3, 2), (103, 1, 2), (10, 4, 11), (0, 4, 0)):
+        forks = forked.will_fork(count, workers, min_items)
+        parts = forked.map_slices(_whose, count, workers=workers, min_items=min_items)
+        assert forks == any(pid != os.getpid() for _s, _e, pid in parts)

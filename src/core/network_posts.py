@@ -108,6 +108,8 @@ MARKER_MAX = 3
 LEVEL_MAX, TRIPS_MAX, DETOUR_MAX = 24, 24, 160
 CHIPS_MAX, CHIP_MAX = 6, 24
 CONTENTS_HEADING = "In this post"
+# A figure with a view of its data (`_figure`): the switch between the live view and the picture.
+VIEW_SWITCH, VIEW_LIVE, VIEW_IMAGE = "Show the figure as", "Interactive", "Image"
 PLACES_HEADING = "The places, ranked"
 DETOUR_LABEL = "Nearest calm detour:"
 # A place's Street View link (`street_view_url`, `_card`): Google's documented Maps URLs form.
@@ -216,6 +218,29 @@ STYLE = (
     "background:var(--bg);color:var(--accent);font:inherit;font-weight:700;cursor:pointer}"
     ".panel-nav button:disabled{opacity:.45;cursor:default}"
     ".panel-nav>span{color:var(--muted);font-size:.95rem}"
+    # A figure's live view (frontend/src/post/figureView.ts) and its Image / Interactive switch.
+    ".view-switch{display:inline-flex;gap:2px;margin:0 0 .5rem;padding:2px;"
+    "border:1px solid var(--rule);border-radius:999px}"
+    ".view-switch button{min-height:44px;padding:0 1rem;border:0;border-radius:999px;"
+    "background:transparent;color:var(--ink);font:inherit;cursor:pointer}"
+    '.view-switch button[aria-pressed="true"]{background:var(--accent);color:var(--bg);'
+    "font-weight:700}.view-switch button:focus-visible{outline:3px solid var(--accent);"
+    "outline-offset:2px}.view-switch[hidden],.figure-view[hidden],.live a[hidden]{display:none}"
+    ".figure-map{height:min(60vh,26rem);border-radius:8px;overflow:hidden;background:var(--card)}"
+    ".figure-bars svg{display:block;width:100%;height:auto}.figure-bars text{fill:var(--ink)}"
+    ".figure-bars .bar{cursor:pointer}.figure-bars .bar:focus{outline:none}"
+    ".figure-bars .bar:focus-visible rect:not(.hit),.figure-bars .bar:hover rect:not(.hit),"
+    ".figure-bars .bar.on rect:not(.hit){stroke:var(--ink);stroke-width:2}"
+    # A row with no bars still shows the keyboard's focus.
+    ".figure-bars .bar:focus-visible rect.hit{stroke:var(--ink);stroke-width:2}"
+    ".figure-legend{display:flex;flex-wrap:wrap;gap:.25rem .9rem;margin:.4rem 0;padding:0;"
+    "list-style:none;font-size:.9rem}"
+    ".swatch{display:inline-block;width:.9rem;height:.9rem;margin-right:.35rem;"
+    "border-radius:3px;vertical-align:-2px}"
+    ".figure-tip{min-height:1.5rem;margin:.35rem 0;padding:.35rem .6rem;"
+    "border-left:4px solid var(--accent);background:var(--card)}"
+    ".figure-numbers{margin:.35rem 0;font-size:.9rem}.figure-numbers summary{padding:.6rem 0;"
+    "cursor:pointer}.figure-numbers ul{margin:0;padding-left:1.2rem}"
     "@media (min-width:64rem){main:has(.network-layout){max-width:76rem}"
     "article:has(.network-layout)>:not(.network-layout){max-width:46rem}"
     ".network-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:1.5rem;"
@@ -505,6 +530,143 @@ def clean_chips(raw) -> tuple[list[str], str | None]:
     return out, None
 
 
+# ---- A figure's interactive view ----
+
+# A figure may name one of the post's data files and a view of it (`clean_view`): the page then
+# draws it live (frontend/src/post/figureView.ts) with an Image / Interactive switch, and the
+# picture stays as the fallback and the Image choice. "areas" and "points" read a GeoJSON
+# FeatureCollection (.geojson or .json); "bars" a table (.csv with a header row, or .json, a list
+# of objects). The caps below are our default (unmeasured): enough for a legend a phone can show.
+VIEW_KINDS = {"areas": ("geojson", "json"), "points": ("geojson", "json"), "bars": ("csv", "json")}
+VIEW_BINS_MAX = 8
+VIEW_SERIES_MAX = 8
+VIEW_EXTRA_MAX = 4
+VIEW_NAME_MAX = 40
+VIEW_LABEL_MAX = 40
+VIEW_UNIT_MAX = 16
+HEX_RE = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def _property(spec: dict, key: str, *, required: bool) -> tuple[str | None, str | None]:
+    value = spec.get(key)
+    if value is None and not required:
+        return None, None
+    if not isinstance(value, str) or not value.strip() or len(value) > VIEW_NAME_MAX:
+        return None, f"view: {key} is a property's name, at most {VIEW_NAME_MAX} characters."
+    return value, None
+
+
+def _labels(raw, n: int, key: str) -> tuple[list[str] | None, str | None]:
+    if raw is None:
+        return None, None
+    if (
+        not isinstance(raw, list)
+        or len(raw) != n
+        or not all(isinstance(v, str) and 0 < len(v.strip()) <= VIEW_LABEL_MAX for v in raw)
+    ):
+        return None, f"view: {key}, one short text for each, at most {VIEW_LABEL_MAX} characters."
+    return [v.strip() for v in raw], None
+
+
+def _number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def clean_view(raw, data_file: str) -> tuple[dict | None, str | None]:
+    """A figure's view of its data file kept to what draws it, or why not. With neither, none.
+
+    areas, points: `value` (a numeric property) colored by `bins` (ascending lower edges, at most
+    VIEW_BINS_MAX: a value takes the color of the last edge it reaches, below the first the
+    first's) and `colors` (#rrggbb, one per bin), `name` (the property a tap shows first),
+    optionally `labels` (the legend's words, one per bin), `extra` (up to VIEW_EXTRA_MAX more
+    properties a tap shows) and `unit`; points also `size`, a numeric property sizing each dot.
+    bars: `category` (the column naming each row) and `series` ([{key, label, color}], at most
+    VIEW_SERIES_MAX), optionally `unit`."""
+    if raw is None and not data_file:
+        return None, None
+    if not data_file or raw is None:
+        return None, "A figure's data_file and view come together."
+    problem = file_name_problem(data_file)
+    if problem:
+        return None, f"data_file: {problem.removeprefix('name: ')}"
+    if not isinstance(raw, dict) or raw.get("kind") not in VIEW_KINDS:
+        return None, "view: kind is areas, points or bars."
+    kind = raw["kind"]
+    if file_kind(data_file) not in VIEW_KINDS[kind]:
+        endings = " or ".join(f".{e}" for e in VIEW_KINDS[kind])
+        return None, f"view: {kind} reads a {endings} file."
+    out: dict = {"kind": kind}
+    unit = raw.get("unit")
+    if unit is not None:
+        if not isinstance(unit, str) or len(unit.strip()) > VIEW_UNIT_MAX:
+            return None, f"view: unit, at most {VIEW_UNIT_MAX} characters."
+        if unit.strip():
+            out["unit"] = unit.strip()
+    if kind == "bars":
+        out["category"], problem = _property(raw, "category", required=True)
+        if problem:
+            return None, problem
+        series = raw.get("series")
+        if not isinstance(series, list) or not 0 < len(series) <= VIEW_SERIES_MAX:
+            return None, f"view: series, a list of 1 to {VIEW_SERIES_MAX}."
+        out["series"] = []
+        for n, item in enumerate(series, 1):
+            if not isinstance(item, dict):
+                return None, f"view: series {n}, an object."
+            key, problem = _property(item, "key", required=True)
+            label = item.get("label", key)
+            color = item.get("color")
+            if problem:
+                return None, f"view: series {n}, key is a column's name."
+            if not isinstance(label, str) or not 0 < len(label.strip()) <= VIEW_LABEL_MAX:
+                return None, f"view: series {n}, label at most {VIEW_LABEL_MAX} characters."
+            if not isinstance(color, str) or not HEX_RE.fullmatch(color):
+                return None, f'view: series {n}, color as "#rrggbb".'
+            out["series"].append({"key": key, "label": label.strip(), "color": color.lower()})
+        return out, None
+    for key in ("name", "value"):
+        out[key], problem = _property(raw, key, required=True)
+        if problem:
+            return None, problem
+    if kind == "points":
+        size, problem = _property(raw, "size", required=False)
+        if problem:
+            return None, problem
+        if size:
+            out["size"] = size
+    bins, colors = raw.get("bins"), raw.get("colors")
+    if (
+        not isinstance(bins, list)
+        or not 0 < len(bins) <= VIEW_BINS_MAX
+        or not all(_number(v) for v in bins)
+        or any(b <= a for a, b in pairwise(bins))
+    ):
+        return None, f"view: bins, 1 to {VIEW_BINS_MAX} numbers, ascending."
+    if (
+        not isinstance(colors, list)
+        or len(colors) != len(bins)
+        or not all(isinstance(c, str) and HEX_RE.fullmatch(c) for c in colors)
+    ):
+        return None, 'view: colors, one "#rrggbb" for each bin.'
+    out["bins"], out["colors"] = bins, [c.lower() for c in colors]
+    labels, problem = _labels(raw.get("labels"), len(bins), "labels")
+    if problem:
+        return None, problem
+    if labels:
+        out["labels"] = labels
+    extra = raw.get("extra")
+    if extra is not None:
+        if (
+            not isinstance(extra, list)
+            or len(extra) > VIEW_EXTRA_MAX
+            or not all(isinstance(e, str) and 0 < len(e) <= VIEW_NAME_MAX for e in extra)
+        ):
+            return None, f"view: extra, at most {VIEW_EXTRA_MAX} properties' names."
+        if extra:
+            out["extra"] = extra
+    return out, None
+
+
 def is_place(section) -> bool:
     """Whether a section is about a place (a marker or a shape): a card in the ranked list."""
     return bool(section.marker or section.shape)
@@ -603,11 +765,12 @@ def write_draft(author, fields: dict):
 
     `fields`: slug, title, summary, region, and optionally byline, sections ([{heading, body,
     shape, marker, level, chips, trips, detour}]: `clean_shape`, a label of at most MARKER_MAX
-    characters, a place card's short texts and `clean_chips`), figures ([{place,
-    alt_text, caption}]) and files ([{name, title}]), each waiting for its bytes, and replace
-    (true to rewrite the draft at the slug: sections are replaced; figures and files still waiting
-    are described again, those with their bytes stay, unless drop_figures is true too, which
-    deletes every figure first so each can be sent again at a new place)."""
+    characters, a place card's short texts and `clean_chips`), figures ([{place, alt_text,
+    caption, data_file, view}]: `clean_view`, data_file one of the post's files) and files
+    ([{name, title}]), each waiting for its bytes, and replace (true to rewrite the draft at the
+    slug: sections are replaced; figures and files still waiting are described again, those with
+    their bytes stay, unless drop_figures is true too, which deletes every figure first so each
+    can be sent again at a new place)."""
     from django.db import IntegrityError, transaction
 
     from .audit import record
@@ -667,6 +830,13 @@ def write_draft(author, fields: dict):
         if not isinstance(place, int) or isinstance(place, bool) or not 0 <= place <= len(sections):
             return None, f"figure {n}: place is 0 (under the summary) or 1 to {len(sections)}."
         item["place"] = place
+        data_file = raw.get("data_file") or ""
+        if not isinstance(data_file, str):
+            return None, f"figure {n}, data_file: a file's name."
+        item["view"], problem = clean_view(raw.get("view"), data_file)
+        if problem:
+            return None, f"figure {n}, {problem}"
+        item["data_file"] = data_file if item["view"] else ""
     files, problem = _items(
         fields.get("files"), "file", FILES_MAX, (("name", 80, True), ("title", 120, False))
     )
@@ -705,6 +875,12 @@ def write_draft(author, fields: dict):
                         f"{item['name']} already has its data: leave it out to keep it, or"
                         " delete it in the admin to send it again."
                     )
+        named = {item["name"] for item in files} | kept_files
+        if fields.get("files") is None and post is not None:
+            named = set(post.files.values_list("name", flat=True))
+        for n, item in enumerate(figures, 1):
+            if item["data_file"] and item["data_file"] not in named:
+                return None, f"figure {n}, data_file: {item['data_file']} is not one of the files."
         made = post is None
         if made:
             post = NetworkPost(slug=slug, author=author, status=NetworkPost.Status.DRAFT)
@@ -813,14 +989,34 @@ def date_line(post) -> str:
 # ---- Pages ----
 
 
-def _figure(post, figure, lead: bool = False) -> str:
+def _is_live(figure, ready) -> bool:
+    return bool(figure.view) and figure.data_file in ready
+
+
+def _figure(post, figure, lead: bool = False, ready=frozenset()) -> str:
+    """A figure: its picture, linked to itself, and its caption. With a view of a data file
+    that has its data (`ready`, the names of those), also the Image / Interactive switch and the
+    view's place, both hidden till frontend/src/post/figureView.ts draws it, and the view's
+    data; the picture is what shows without script and on Image."""
     src = escape(figure_path(post, figure))
     caption = f"<figcaption>{escape(figure.caption)}</figcaption>" if figure.caption else ""
-    return (
-        f'<figure class="photo{" lead" if lead else ""}"><a href="{src}">'
-        f'<img src="{src}" alt="{escape(figure.alt_text)}"'
+    picture = (
+        f'<a href="{src}"><img src="{src}" alt="{escape(figure.alt_text)}"'
         f' width="{figure.width}" height="{figure.height}" loading="lazy" decoding="async"></a>'
-        f"{caption}</figure>"
+    )
+    if lead or not _is_live(figure, ready):
+        return f'<figure class="photo{" lead" if lead else ""}">{picture}{caption}</figure>'
+    data_id = f"figure-data-{figure.pk}"
+    data = {"view": figure.view, "data": f"/network/{post.slug}/files/{figure.data_file}"}
+    switch = "".join(
+        f'<button type="button" aria-pressed="{pressed}">{words}</button>'
+        for words, pressed in ((VIEW_LIVE, "true"), (VIEW_IMAGE, "false"))
+    )
+    return (
+        f'<figure class="photo live" data-view="{data_id}">'
+        f'<div class="view-switch" role="group" aria-label="{VIEW_SWITCH}" hidden>{switch}</div>'
+        f'<div class="figure-view" hidden></div>{picture}{caption}'
+        f"{json_script(data, data_id)}</figure>"
     )
 
 
@@ -915,6 +1111,8 @@ def post_html(request, post) -> str:
     files = list(post.files.defer("data"))
     by_place: dict[int, str] = {}
     lead = ""
+    ready_names = frozenset(f.name for f in files if f.size)
+    live = False
     for figure in figures:
         if figure.key:
             place = figure.place if figure.place <= len(sections) else 0
@@ -922,7 +1120,8 @@ def post_html(request, post) -> str:
                 # The first under the summary stands in for the headline map till it is drawn.
                 lead = _figure(post, figure, True)
             else:
-                by_place[place] = by_place.get(place, "") + _figure(post, figure)
+                live = live or _is_live(figure, ready_names)
+                by_place[place] = by_place.get(place, "") + _figure(post, figure, ready=ready_names)
     places = [
         (n, s, a) for n, (s, a) in enumerate(zip(sections, ids, strict=True), 1) if is_place(s)
     ]
@@ -967,7 +1166,7 @@ def post_html(request, post) -> str:
         html,
         head=_tags(request, post, first),
         blog=BLOG,
-        script=bool(shapes),
+        script=bool(shapes) or live,
     )
 
 

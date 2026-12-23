@@ -191,6 +191,13 @@ REBUILD_REFERENCE_DIR = DATA_ROOT / "reference"
 # which install_reference_data.py copies from it, says something different:
 # a deploy that changed the fixture changes nothing until it is reinstalled.
 REBUILD_CROSSINGS_FIXTURE = BASE_DIR / "fixtures" / "crossings" / "potomac-anacostia.json"
+# A folder of the Census blocks and LODES jobs files of the build's states (box-rebuild.sh
+# --census mounts its downloads at /census and sets this): the rebuild then counts people, homes
+# and jobs around its own roads before LOAD_REFERENCE_DATA (`pipeline.census_setting`) and
+# writes REBUILD_WORK_DIR/setting.json. Unset, the installed reference setting.json is read.
+REBUILD_CENSUS_DIR = (
+    Path(os.environ["REBUILD_CENSUS_DIR"]) if os.environ.get("REBUILD_CENSUS_DIR") else None
+)
 BACKUP_DIR = DATA_ROOT / "backups"
 # The public half of the owner's age key pair: every nightly dump is encrypted to the
 # recipients in this file, and the private half never comes to the server, so the server can
@@ -291,12 +298,22 @@ COVERAGE_AREA_LABELS = {
 # and Morgantown WV, joined to the home box along the Mason-Dixon line west of Hancock. Stephen,
 # 2026-12-17: "go to the western tip of Maryland and all the way down to the current box": north
 # of 38.2 Virginia's west edge is -79.49, and West Virginia inside that rectangle joins the
-# western Maryland area.
+# western Maryland area. 2026-12-22: the rest of Virginia (its own area, as Virginia is served
+# already), West Virginia and the rest of Maryland with Delaware; see docs/OPERATIONS.md.
 JOINED_AREAS_DIR = BASE_DIR / "src" / "config" / "areas"
-KNOWN_JOINED_AREAS = ("virginia", "western-md-pittsburgh")
+KNOWN_JOINED_AREAS = (
+    "virginia",
+    "western-md-pittsburgh",
+    "virginia-rest",
+    "west-virginia",
+    "maryland-delaware",
+)
 JOINED_AREA_LABELS = {
     "virginia": "Virginia",
     "western-md-pittsburgh": "Western Maryland and Pittsburgh",
+    "virginia-rest": "Rest of Virginia",
+    "west-virginia": "West Virginia",
+    "maryland-delaware": "Maryland and Delaware",
 }
 _area_names = [
     n.strip()

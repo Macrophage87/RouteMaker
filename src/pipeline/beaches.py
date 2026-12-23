@@ -24,7 +24,7 @@ from shapely.validation import make_valid
 
 from routemaker import beaches as rules
 
-from . import stage_timing
+from . import node_index, stage_timing
 from .extract import Way
 
 logger = logging.getLogger(__name__)
@@ -117,7 +117,9 @@ def read(pbf: str | Path, boxes: Sequence[Box], ways: Sequence[Way] = ()) -> Bea
     if not boxes:
         return out
     reader = _Reader(boxes)
-    reader.apply_file(str(pbf), locations=True)
+    # The node index in a file beside the extract, not in memory (`node_index`).
+    with node_index.beside(pbf) as idx:
+        reader.apply_file(str(pbf), locations=True, idx=idx)
     out.beaches = reader.beaches
     # A stretch beside a beach closed to bicycles is not ridden: only the open beaches count.
     open_shapes = [b.shape for b in reader.beaches if not b.closed]
