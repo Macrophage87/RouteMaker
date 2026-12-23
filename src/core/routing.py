@@ -8364,7 +8364,9 @@ def _worth_first(
     own_read = read(own)
     if own_read is None:
         return own
-    options = ([fit] if fit is not None else []) + [o for o in past if o is not own] + [own]
+    # The own route by its trip: `_fit_target` hands it back in a tuple of its own.
+    longer = [o for o in past if o[0] is not own[0]]
+    options = ([fit] if fit is not None else []) + longer + [own]
     middle: tuple | None = None
 
     def weigh() -> tuple:
