@@ -73,25 +73,30 @@ def corridor_ways(
         raise NotBuilt
     wkt = "LINESTRING(" + ",".join(f"{lon} {lat}" for lon, lat in line) + ")"
     # The buffer in metres (geography), cut into small pieces that the geometry index can match one
-    # by one; a way touching two pieces is taken once.
+    # by one; a way touching two pieces is taken once. The ways found are looked up as an array of
+    # ids, never joined back: the planner takes the pieces for 1,000 rows, so it expected most of
+    # the table and read all of it for a join (every ride's fetch ran past TIMEOUT_MS on the
+    # beta's four-area map, 2026-12-23).
     query = f"""
         WITH route AS (SELECT ST_Simplify(ST_GeomFromText(%s, 4326), %s) AS g),
         pieces AS (
             SELECT ST_Subdivide(ST_Buffer(route.g::geography, %s)::geometry, %s) AS p FROM route
-        ),
-        near AS (
-            SELECT DISTINCT w.osm_way_id
-            FROM pieces JOIN {schema}.offline_way AS w ON ST_Intersects(w.geometry, pieces.p)
         )
         SELECT w.osm_way_id, w.node_ids, ST_AsText(w.geometry), w.level2, w.flags,
                w.direction, w.name
-        FROM near JOIN {schema}.offline_way AS w USING (osm_way_id), route
+        FROM {schema}.offline_way AS w, route
+        WHERE w.osm_way_id = ANY (ARRAY(
+            SELECT DISTINCT near.osm_way_id
+            FROM pieces JOIN {schema}.offline_way AS near ON ST_Intersects(near.geometry, pieces.p)
+        ))
         ORDER BY w.geometry <-> route.g
         LIMIT %s
     """
     try:
         with transaction.atomic(), connection.cursor() as cursor:
             cursor.execute("SELECT set_config('statement_timeout', %s, true)", [str(TIMEOUT_MS)])
+            # The same estimate would have every fetch compiled, longer than most take to run.
+            cursor.execute("SELECT set_config('jit', 'off', true)")
             cursor.execute(query, [wkt, SIMPLIFY_DEG, width_m, SUBDIVIDE_VERTICES, MAX_WAYS])
             rows = cursor.fetchall()
     except DatabaseError as error:

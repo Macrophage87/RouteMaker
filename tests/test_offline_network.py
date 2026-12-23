@@ -413,3 +413,55 @@ def test_a_refused_request_takes_no_slot(client, monkeypatch) -> None:
     ).status_code in (400, 415)
     assert _post(client, _line(5), HTTP_SEC_FETCH_SITE="cross-site", **headers).status_code == 403
     assert taken == []
+
+
+# --- The corridor read ---------------------------------------------------------------------------
+
+
+@api_db
+def test_the_corridor_read_touches_the_ways_near_the_line_alone(settings) -> None:
+    """The read looked up its ways by joining back to the whole table, so on the beta's four-area
+    map even a 200 m line ran past TIMEOUT_MS and no ride got a way back (2026-12-23)."""
+    from django.db import connection, transaction
+
+    schema, far, near = "corridor_read_test", 40_000, 30
+    settings.SEGMENT_SCHEMA_LIVE = schema
+
+    def rows_read(cursor) -> int:
+        cursor.execute(
+            "SELECT seq_tup_read + idx_tup_fetch FROM pg_stat_xact_user_tables"
+            " WHERE schemaname = %s AND relname = 'offline_way'",
+            [schema],
+        )
+        return cursor.fetchone()[0]
+
+    lines = f"""
+        INSERT INTO {schema}.offline_way
+        SELECT %s + i, ARRAY[i, i + 1], ST_SetSRID(ST_MakeLine(
+                   ST_MakePoint(%s, %s + i * %s), ST_MakePoint(%s, %s + i * %s)), 4326),
+               4, 0, 0, NULL
+        FROM generate_series(1, %s) AS i
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+        cursor.execute(f"CREATE SCHEMA {schema}")
+        try:
+            cursor.execute(
+                f"CREATE TABLE {schema}.offline_way (osm_way_id bigint PRIMARY KEY,"
+                " node_ids bigint[] NOT NULL, geometry geometry(LineString, 4326) NOT NULL,"
+                " level2 smallint NOT NULL, flags smallint NOT NULL, direction smallint NOT NULL,"
+                " name text)"
+            )
+            # In Virginia, then near the line, each a little farther north than the last.
+            cursor.execute(lines, [0, -80.0, 37.0, 1e-5, -79.999, 37.0, 1e-5, far])
+            cursor.execute(lines, [100_000, -77.036, 38.9, 2e-4, -77.035, 38.9, 2e-4, near])
+            cursor.execute(f"CREATE INDEX ON {schema}.offline_way USING gist (geometry)")
+            cursor.execute(f"ANALYZE {schema}.offline_way")
+            with transaction.atomic():
+                before = rows_read(cursor)
+                found = offline_network.corridor_ways([(-77.037, 38.9), (-77.034, 38.9)])
+                read = rows_read(cursor) - before
+        finally:
+            cursor.execute(f"DROP SCHEMA {schema} CASCADE")
+    assert [way.osm_id for way in found] == [100_000 + i for i in range(1, near + 1)]
+    assert read < 10 * near, f"read {read} rows for {near} ways"
