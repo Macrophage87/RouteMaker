@@ -45,7 +45,7 @@ import {
   type RailStatus,
 } from "./lib/railClosures.ts";
 import { onSharedTick } from "./lib/sharedTick.ts";
-import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, holdLinked, insideCoverage, knownOutside, setCoverageRings, type LonLat } from "./lib/geo.ts";
+import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, holdLinked, insideCoverage, knownOutside, setCoverageRings, settleCoverage, type LonLat } from "./lib/geo.ts";
 import { formatDistance, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
@@ -3069,6 +3069,8 @@ export function App() {
     setLetteredRefit((n) => n + 1);
     announce(t("Showing all the places found on the map."));
   };
+  // The last look-up's fix, where it was outside the areas known then (judgeAgain, below).
+  const outsideFix = useRef<Fix | null>(null);
   const locateForGo = async (quiet = false, fresh = false): Promise<LocateResult | null> => {
     const press = gate.begin();
     if (!quiet) announceExtra(FINDING_LOCATION);
@@ -3077,6 +3079,7 @@ export function App() {
     const result = await locate(geoEnv, undefined, undefined, fresh);
     if (!gate.finish(press)) return null;
     setLocating(false);
+    outsideFix.current = result.ok && !insideCoverage(result.fix.point) ? result.fix : null;
     return result;
   };
   // Go's start, when Go opens with an empty plan: the location becomes the start (not yet a point, so the
@@ -3139,6 +3142,14 @@ export function App() {
     flyToInView(fix.point, 15, true);
     announce(goStartSaid(fix.accuracyM));
     return true;
+  };
+  // The areas came after a look-up had given up waiting for them (lib/geo.ts untilJudged): its fix is judged again. A
+  // destination waiting for a start is routed from it; a start typed meanwhile stays (settleGoWaiting, insideAfterOutside).
+  const judgeAgain = () => {
+    const fix = outsideFix.current;
+    if (!fix || !insideCoverage(fix.point) || modeRef.current !== "go" || onBikeNow.current || !goOutsideLooksAgain(goStartRef.current)) return;
+    if (goPending.current && pointsRef.current.length === 0) goSettleRef.current({ ok: true, fix });
+    else insideAfterOutside(fix);
   };
   // Back in view after being away (goBackInViewLooks; the owner, 2026-10-19 and 2026-12-18): Go's start is looked up
   // again with no cached fix; if the rider moved (goFollowTo) and the old dot was in view, the map follows. A pick while this runs waits on it as on any look-up (settleGoWaiting); a pick with no fresh start
@@ -3337,7 +3348,7 @@ export function App() {
       setNotice(REBALANCE_START_ONLY);
       return;
     }
-    if (!insideCoverage(dest)) {
+    if (knownOutside(dest)) {
       setNotice(OUTSIDE_NOTICE);
       return;
     }
@@ -8016,6 +8027,8 @@ export function App() {
           setStopCardFrame({ padding: framePadding, instant: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches });
           if (centreWhenReady.current) flyToInView(centreWhenReady.current, 15, true);
           void fetchCoverage(window.location.origin).then((coverage) => {
+            // Look-ups waiting on the answer go on once this has run.
+            settleCoverage();
             if (coverage) {
               setMapDay(mapDataDay(coverage.properties));
               // Where the bikeshare and transit ride types make sense, judged here on the device (the owner, 2026-12-23).
@@ -8038,6 +8051,7 @@ export function App() {
               // A spot link's place, now known to be off this map: the map opens as usual.
               if (OPEN_AT && knownOutside(OPEN_AT)) map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
               if (addCoverageMask(map, coverage)) setCoverageShown(true);
+              judgeAgain();
             }
           });
           watchForFacilities(map, setFacilitiesShown);
