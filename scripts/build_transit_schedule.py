@@ -572,7 +572,7 @@ def patterns(
     stop_at: dict[str, int] = {}
     # (trip, stop sequence) -> (riders may get on, and off), where they may not do both
     limits: dict[tuple[str, int], tuple[bool, bool]] = {}
-    # One copy of each time and stop id: a big city's feed repeats them a million times over.
+    # Each clock time is worked out once: a big city's feed repeats them a million times over.
     clock = lru_cache(maxsize=None)(_seconds)
     for row in _rows(feed, "stop_times.txt"):
         trip = row["trip_id"]

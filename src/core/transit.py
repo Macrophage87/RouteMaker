@@ -114,7 +114,7 @@ import re
 import time
 from array import array
 from bisect import bisect_left
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache, partial
@@ -448,9 +448,10 @@ class Pattern:
     system: int
     route: str  # "Red Line", "Penn Line", "B10"
     stops: tuple[int, ...]
-    runs: tuple[tuple[int, ...] | None, ...]  # per band, from the first stop, seconds
+    # Numbers held packed: arrays as `parse` reads them, plain tuples in Metro's typical timetable.
+    runs: tuple[Sequence[int] | None, ...]  # per band, from the first stop, seconds
     # service index -> departures from the first stop, minutes * 2 + 1 where a bike may board
-    trips: dict[int, tuple[int, ...]]
+    trips: Mapping[int, Sequence[int]]
     # The track (the feed's shapes.txt, rail only) through each stop, and each stop's index in it;
     # empty where the feed has none (scripts/build_transit_schedule.py shape_cuts).
     shape: tuple[tuple[float, float], ...] = ()
@@ -468,7 +469,7 @@ class Pattern:
         """Whether riders get off at place `pos`: never at the first stop."""
         return pos > 0 and pos not in self.no_alight
 
-    def runs_at(self, minute: float) -> tuple[int, ...]:
+    def runs_at(self, minute: float) -> Sequence[int]:
         """The run times of the band at `minute`, else the nearest band's."""
         index = band_index(minute)
         order = sorted(range(len(BANDS)), key=lambda i: abs(i - index) if index is not None else -i)
