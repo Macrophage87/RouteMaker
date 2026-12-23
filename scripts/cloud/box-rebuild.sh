@@ -19,14 +19,16 @@
 #             prune-early and the restore free; each extra's scratch (--contours, --photon,
 #             --census; one without room is skipped); the rebuild's own disk gate (pipeline.tiles,
 #             with the disk as it will be at the gate); the memory cap beside PostGIS's 4G; with
-#             --census, the Census files reachable. The pipeline's own checks
-#             (manage.py rebuild_preflight, where the build has it) are the last test, just before
+#             --census, the Census files reachable. The timezone database (fetched after the
+#             images) and the pipeline's own checks (manage.py rebuild_preflight, where the build
+#             has it; the Census files once step census made them) are the last two, just before
 #             the fire
 #   prune-early  each OLDER finished run's bulk on the box (its inputs' tars but its dump, its
 #             out/, beta/, after/ and extras/; all in S3), and the inputs' tars (never the dump) of
 #             an unfinished run no newer than this one (fetched again from S3 if it is carried on),
-#             and the earlier runs' graphs under DATA_ROOT/tiles (not after this run has fired),
-#             deleted before this run fetches; the dumps wait for step prune
+#             and the earlier runs' graphs under DATA_ROOT/tiles (not after this run has fired;
+#             their size kept in tiles/deleted-set-bytes for the rebuild's gate), deleted before
+#             this run fetches; the dumps wait for step prune
 #   fetch     RUN_URL/in/ to ~/cloud-runs/<run>/in, every file checked against SHA256SUMS
 #   checkout  the commit in MANIFEST.txt, in --build-dir (a clone kept apart from the
 #             checkout this script runs from, so it never rewrites itself while running)
@@ -35,7 +37,8 @@
 #             plus compose.override.yaml giving the rebuild the box's memory and PostGIS
 #             settings sized from what the box has left beside it
 #   data      prepare_data_root.sh, then reference/, elevation/ and extracts/ unpacked
-#   images    docker compose build api rebuild
+#   images    docker compose build api rebuild, then the timezone database fetched into
+#             DATA_ROOT/rebuild/cache (python -m pipeline.tiles fetch-timezones; a FAIL fires nothing)
 #   extras    only with --contours or --photon: each starts as a background job
 #             (scripts/cloud/box-extra.sh) beside the rebuild, its output under
 #             ~/cloud-runs/<run>/extras/. A job a reboot stopped, or one that failed, is
@@ -66,7 +69,9 @@
 #             unwedge_job, which changes nothing while the worker is alive: once per start of
 #             this script, a second time ends the run as failed. So do, at the next poll, an
 #             out-of-memory kill in the rebuild container (its memory.events), a restart of that
-#             container, and a job that failed twice (each attempt REBUILD_MAX_ATTEMPTS=2 allows)
+#             container, and a job that failed twice (each attempt REBUILD_MAX_ATTEMPTS=2 allows).
+#             A job that failed after its swap (live_old there, one build named, its eight graphs
+#             whole) is a WARNING: its build is exported and uploaded as any other
 #   after     the after-build files, from the new table while it is still `live`: build_climbs,
 #             build_intervals, noteless_ratings (the rated stretches a rider can read about with
 #             no note of ours, with their facts, and the notes a rider cannot read: hidden or
@@ -79,7 +84,8 @@
 #             the parts a "New data only" update takes), staged by scripts/beta/ship-data.sh
 #             from this box's stack exactly as it is staged at home. A failure here is a
 #             warning: the run goes on to the export, so home's result never waits on it
-#   export    first waits for the extras' jobs (3 hours at most); then
+#   export    first waits for the extras' jobs (3 hours at most); then a room check
+#             (python -m pipeline.tiles export-room; a FAIL names how much); then
 #             the new segment schema renamed to `staging` and dumped, each graph's build
 #             directory tarred, the rebuild's reports tarred (reports.tar, kept for
 #             reading; the import does not use it), the clipped OSM extract the build read
@@ -689,7 +695,7 @@ early_prune_paths() {
 # The last, the pipeline's own (rebuild_preflight), needs the stack: it runs just before the fire.
 census_wanted=0
 for x in ${wanted[@]+"${wanted[@]}"}; do [ "$x" != census ] || census_wanted=1; done
-sf_begin box-rebuild $((7 + ${#wanted[@]} + census_wanted))
+sf_begin box-rebuild $((8 + ${#wanted[@]} + census_wanted))
 # shellcheck disable=SC2034 # read by sf_finish (scripts/lib/script-format.sh)
 [ "$preflight_only" = 1 ] || sf_log="$HOME/cloud-rebuild.log"
 step preflight
@@ -802,31 +808,14 @@ for x in ${on[@]+"${on[@]}"}; do
 done
 on=(${jobs_on[@]+"${jobs_on[@]}"})
 
-# The rebuild's own gate (pipeline.tiles.check_disk_gate, run.py's, before its download): the
-# disk as it will be then, so a refusal ~12 minutes into the job (2026-12-22: 96% > 80%) is
-# this line instead. Our guesses for what comes before the gate: the inputs fetched, 3 GB of new
-# image layers, the Census files; the unpacked inputs and the restored database replace the
-# last run's.
+# The rebuild's own gate (pipeline.tiles.disk_gate, the arithmetic of the gate run.py makes
+# before its download), on the disk as it will be then, so a refusal ~12 minutes into the job
+# (2026-12-22: 96% > 80%) is this line instead. Our guesses for what comes before the gate: the
+# inputs fetched, 3 GB of new image layers, the Census files; the unpacked inputs and the
+# restored database replace the last run's. The set it reserves is the one served now, or the
+# one prune-early deletes (it records its size in tiles/deleted-set-bytes for the gate).
 src_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/src
-disk_gate() {
-	python3 -I - "$src_dir" "$@" <<'PY'
-import sys, tempfile
-from collections import namedtuple
-sys.path.insert(0, sys.argv[1])
-from pipeline import source, tiles
-total, used, extract, frac, floor = (int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]),
-                                     float(sys.argv[5]), int(sys.argv[6]))
-usage = namedtuple("usage", "total used free")(total, used, max(total - used, 0))
-with tempfile.TemporaryDirectory() as empty:
-    try:
-        gate = tiles.check_disk_gate(sys.argv[7] or empty, max(source.ESTIMATED_BYTES, extract),
-                                     floor, frac, disk_usage=lambda _path: usage)
-    except tiles.DiskGateRefused as refused:
-        print(refused)
-        sys.exit(1)
-print(f"needs {gate.required / 1024**3:.1f} GiB; {gate.fraction_after:.0%} full after")
-PY
-}
+tiles_py() { $SUDO env PYTHONPATH="$src_dir" python3 -m pipeline.tiles "$@"; }
 fired_now=0 refiring=0
 if done_already fire && [ "$refire" = 0 ]; then fired_now=1; fi
 if [ -e "$state/fired-before" ] || { [ "$refire" = 1 ] && done_already fire; }; then refiring=1; fi
@@ -842,12 +831,16 @@ else
 	done_already images || at_gate=$((at_gate + 3 * G))
 	if [ "$census_on" = 1 ] && ! done_already census; then at_gate=$((at_gate + $(extra_gb census) * G)); fi
 	extract_now=$(tar -tvf "$work/in/extracts.tar" 2>/dev/null | awk '$NF ~ /source\.osm\.pbf$/ { print $3; exit }')
-	tiles_now=""
-	graphs_go || [ ! -d "$data_root/tiles" ] || tiles_now="$data_root/tiles"
+	source_est=$(PYTHONPATH="$src_dir" python3 -c 'from pipeline.source import ESTIMATED_BYTES as b; print(b)')
+	set_now=$(tiles_py set-bytes "$data_root/tiles" 2>/dev/null) || set_now=0
+	set_gone=$(cat "$data_root/tiles/deleted-set-bytes" 2>/dev/null) || set_gone=0
+	[[ "$set_gone" =~ ^[0-9]+$ ]] && [ "$set_gone" -gt "$set_now" ] && set_now=$set_gone
 	gate_fraction=${DISK_GATE_FRACTION:-$(env_value DISK_GATE_FRACTION 2>/dev/null || true)}
 	gate_floor=${REBUILD_MIN_FREE_BYTES:-$(env_value REBUILD_MIN_FREE_BYTES 2>/dev/null || true)}
 	gate_rc=0
-	gate=$(disk_gate "$g_total" "$at_gate" "${extract_now:-0}" "${gate_fraction:-0.8}" "${gate_floor:-$((20 * G))}" "$tiles_now" 2>&1) || gate_rc=$?
+	gate=$(tiles_py gate --total "$g_total" --used "$at_gate" --free $((g_total - at_gate)) \
+		--set "$set_now" --source $((${extract_now:-0} > source_est ? ${extract_now:-0} : source_est)) \
+		--min-free "${gate_floor:-$((20 * G))}" --fraction "${gate_fraction:-0.8}" 2>&1) || gate_rc=$?
 	case "$gate_rc" in
 		0) sf_pass ;;
 		1) die "the rebuild would refuse at its disk gate: $gate (at the gate: $((at_gate / G)) of $((g_total / G)) GB used, after prune-early). Biggest folders: du -sh ${work%/*}/* $data_root/*" ;;
@@ -904,12 +897,26 @@ if [ "$census_wanted" = 1 ]; then
 	fi
 fi
 
+# The timezone database the tile build copies (tiles.TIMEZONE_CACHE under the rebuild's work
+# folder, which cached_timezone_db reads): fetched after the images, before the fire, so a GitHub
+# outage fails here and not hours in at the tile build.
+tz_test="the timezone database is fetched (pipeline.tiles fetch-timezones)"
+if [ "$fired_now" = 1 ]; then
+	sf_test "$tz_test"
+	sf_skip "the rebuild was fired before"
+elif [ "$preflight_only" = 1 ]; then
+	sf_test "$tz_test"
+	sf_skip "fetched on the box just before the fire"
+fi
+
 # The pipeline's own checks of every input its later stages read (manage.py rebuild_preflight,
-# where this build has it): 0 passed, 1 failed (its end on stderr), 2 none to run here.
+# where this build has it): 0 passed, 1 failed (its end on stderr), 2 none to run here. The
+# Census files are checked only once the census step has made them (state/census.ok).
 pipeline_preflight() {
-	local out
+	local out census_arg=--no-census
+	[ ! -e "$state/census.ok" ] || census_arg=""
 	compose exec -T rebuild ./manage.py rebuild_preflight --help </dev/null >/dev/null 2>&1 || return 2
-	out=$(compose exec -T rebuild ./manage.py rebuild_preflight </dev/null 2>&1) && return 0
+	out=$(compose exec -T rebuild ./manage.py rebuild_preflight $census_arg </dev/null 2>&1) && return 0
 	fail_reason="manage.py rebuild_preflight failed: $(grep -m1 FAIL <<<"$out" || tail -n1 <<<"$out")"
 	tail -n 20 <<<"$out" >&2
 	return 1
@@ -935,6 +942,14 @@ fi
 
 # --- prune-early -------------------------------------------------------------------------
 step prune-early
+# The served set's size, before its graphs go: the rebuild's gate reserves it (tiles.py).
+if graphs_go && [ -d "$data_root/tiles" ]; then
+	set_bytes=$(tiles_py set-bytes "$data_root/tiles" 2>/dev/null) || set_bytes=0
+	if [[ "$set_bytes" =~ ^[0-9]+$ ]] && [ "$set_bytes" -gt 0 ]; then
+		echo "$set_bytes" | $SUDO tee "$data_root/tiles/deleted-set-bytes" >/dev/null ||
+			note "WARNING: could not record the deleted set's size; the rebuild's gate falls to its floor"
+	fi
+fi
 while IFS= read -r f; do
 	[ -n "$f" ] || continue
 	note "deleting an earlier run's files on the box (its result or inputs are in S3): $f"
@@ -1130,6 +1145,13 @@ if ! done_already images; then
 	compose build api rebuild
 	mark images
 fi
+if ! done_already fire; then
+	sf_test "$tz_test"
+	tz_out=$(compose run --rm --no-deps -T rebuild python3 -m pipeline.tiles fetch-timezones \
+		/data/rebuild/cache/tz_world.sqlite </dev/null 2>&1) ||
+		die "$(tail -n1 <<<"$tz_out"); nothing was fired. Run the same command again later"
+	sf_pass
+fi
 
 # --- extras ------------------------------------------------------------------------------
 # Each a background job: `setsid nohup`, so it outlives a closed Session Manager window, and it
@@ -1249,7 +1271,7 @@ census_make() {
 	local list kind file name names=()
 	if ! list=$(python3 -I "$census_files" "$areas"); then
 		census_warn "could not name the Census files for $areas"
-		return 0
+		return 2
 	fi
 	mkdir -p "$census_dir"
 	rm -f "$census_dir/SHA256SUMS.s3"
@@ -1272,7 +1294,7 @@ census_make() {
 				rm -f "$census_dir/$name.part"
 				census_push ${names[@]+"${names[@]}"}
 				census_warn "could not download $file"
-				return 0
+				return 2
 			fi
 			mv "$census_dir/$name.part" "$census_dir/$name"
 			census_log_sum "$name"
@@ -1289,7 +1311,15 @@ if [ "$census_on" = 1 ] && ! done_already census; then
 		census_warn "the rebuild was fired before it"
 	else
 		note "fetching the Census files for the setting file (people, homes and jobs near each road)"
-		census_make || census_warn "the step stopped"
+		# 0 made (the pipeline's pre-flight checks the files), 2 warned already.
+		rm -f "$state/census.ok"
+		census_rc=0
+		census_make || census_rc=$?
+		case "$census_rc" in
+			0) touch "$state/census.ok" ;;
+			2) ;;
+			*) census_warn "the step stopped" ;;
+		esac
 	fi
 	mark census
 fi
@@ -1464,6 +1494,19 @@ wait_fail() {
 	send_failed_logs
 	finish 1
 }
+# A job that failed after its swap (a later stage, the drift report say) left a whole build: the
+# swap made live_old (never in the dump sent), the settings rows name one build, and its eight
+# graphs are there. Prints that build.
+swapped_build() {
+	local builds variant
+	[ "$(psql_ "SELECT to_regnamespace('live_old') IS NOT NULL" 2>/dev/null)" = t ] || return 1
+	builds=$(psql_ "SELECT count(DISTINCT build_id) || ' ' || max(build_id) FROM valhalla_upstream" 2>/dev/null) || return 1
+	[ "${builds%% *}" = 1 ] || return 1
+	for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
+		$SUDO test -f "$data_root/tiles/$variant/${builds#* }/tiles.tar" || return 1
+	done
+	echo "${builds#* }"
+}
 if ! done_already wait; then
 	step wait "job $job"
 	note "waiting for rebuild job $job (hours; this checks every ${POLL_S}s)"
@@ -1510,6 +1553,12 @@ if ! done_already wait; then
 						note "job $job had lost its worker; it is queued again and resumes from its checkpoints"
 					fi
 				fi ;;
+			failed)
+				if swapped=$(swapped_build); then
+					note "WARNING: rebuild job $job failed after its swap; build $swapped is whole, so it is exported (the rebuild log says what failed)"
+					break
+				fi
+				wait_fail "ended failed" "read the rebuild log in failed/; fix the cause, then the same command with --refire" ;;
 			*)
 				wait_fail "ended $status" "read the rebuild log in failed/; fix the cause, then the same command with --refire" ;;
 		esac
@@ -1693,6 +1742,9 @@ if ! done_already export; then
 	[[ "$build" =~ ^[0-9]{8}T[0-9]{6}Z(-[0-9]+)?$ ]] || die "the settings rows name no build id: '$build'"
 	note "exporting build $build"
 	rm -rf "${work:?}/out" && mkdir -p "$work/out"
+	# Room for the copies below (pipeline.tiles export-room): a short disk stops here, not mid-tar.
+	room_out=$(tiles_py export-room "$data_root/tiles" "$build" "$work/out" "$data_root/extracts/source.osm.pbf" 2>&1) ||
+		die "$(tail -n1 <<<"$room_out")"
 	# The box's copy is disposable: its new table is renamed to the name the home swap
 	# promotes from. Skipped when a stopped export already renamed it.
 	if [ "$(psql_ "SELECT to_regnamespace('live') IS NOT NULL")" = t ]; then
@@ -2016,6 +2068,14 @@ if ! done_already prune; then
 	mark prune
 fi
 
+# What the build went on without: the Census counts (pipeline.census_setting's one line on why)
+# and its checkpoints (run.py's bookkeeping, in the newest saved rebuild log).
+census_failed=$($SUDO cat "$data_root/rebuild/reports/census-failed.txt" 2>/dev/null | head -n1) || true
+[ -z "$census_failed" ] || note "FAIL: no Census setting file from this run (--census): $census_failed; the map was built without it"
+newest_log=$(ls -t "$work"/rebuild-*.log.gz 2>/dev/null | head -n1) || true
+ckpt_off=""
+[ -z "$newest_log" ] || ckpt_off=$(zcat "$newest_log" 2>/dev/null | grep -o 'checkpoint bookkeeping failed while [^;]*' | tail -n1) || true
+[ -z "$ckpt_off" ] || note "WARNING: checkpoints off (${ckpt_off#checkpoint bookkeeping }): a retry of this build would have started over"
 note "done: build $(sed -n 's/^build=//p' "$work/out/MANIFEST.txt") is at $url/out/"
 note "next, at home: scripts/cloud/import-result.sh $url"
 [ ! -e "$state/notes-wanted" ] || note "the notes (--notes): $url/notes/ (import-result.sh fetches them)"
