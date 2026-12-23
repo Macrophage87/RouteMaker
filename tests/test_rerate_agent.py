@@ -748,7 +748,9 @@ class Discord:
                 "/users/@me/guilds": [{"id": "1"}],
                 "/guilds/1/channels": [{"id": "9", "type": 0, "name": "rating-changes"}],
             }[path]
-        if path.endswith("/threads") and self.no_threads:
+        if path.endswith("/threads") and self.no_threads is True:
+            raise urllib.error.HTTPError(path, 403, "Missing Permissions", None, None)
+        if path == "/channels/77/messages" and self.no_threads == "no writing":
             raise urllib.error.HTTPError(path, 403, "Missing Permissions", None, None)
         self.posts.append((path, body))
         return {"id": "77" if path.endswith("/threads") else "50"}
@@ -809,11 +811,21 @@ def test_many_changes_go_in_a_thread_under_the_summary(changed, settings, monkey
         "$1.50 tonight, $12.00 this month."
     )
     assert sum(b["content"].count("→ Avoid") for _, b in discord.posts[2:]) == 20
-    # No permission to make a thread: they go in the channel.
-    discord = Discord(monkeypatch, settings, no_threads=True)
-    assert rating_feed.post(run, changed, NOW, sleep=naps.append)
-    assert {path for path, _ in discord.posts} == {"/channels/9/messages"}
-    assert sum(b["content"].count("→ Avoid") for _, b in discord.posts) == 20
+    # No permission to make a thread, or to write in one: they go in the channel.
+    for refused in (True, "no writing"):
+        discord = Discord(monkeypatch, settings, no_threads=refused)
+        assert rating_feed.post(run, changed, NOW, sleep=naps.append)
+        told = [b["content"] for path, b in discord.posts if path == "/channels/9/messages"]
+        assert sum(content.count("→ Avoid") for content in told) == 20
+
+
+@db
+def test_a_night_whose_asks_failed_says_so(changed, settings, monkeypatch):
+    discord = Discord(monkeypatch, settings)
+    checked()
+    agent.run(client=Claude(), get_json=osm(), now=NOW)
+    assert "0 roads rated, no levels changed." in discord.posts[0][1]["content"]
+    assert "⚠️ 1 could not be rated." in discord.posts[0][1]["content"]
 
 
 @db

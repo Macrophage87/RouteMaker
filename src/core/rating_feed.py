@@ -55,7 +55,6 @@ def entry(draft, before: list[float], site: str = "", point: tuple | None = None
     """One change's lines: the road and its levels, why, and the spot on the map."""
     new = _level(float(draft.level))
     levels = f"{' and '.join(map(_level, before))} → {new}" if before else new
-    # One paragraph: `post` counts the entries a message took by their blank-line joins.
     why = " ".join(str(draft.why or "").split())
     lines = [f"**{draft.name or 'Unnamed Road'}**: {levels}", why]
     if site and point:
@@ -90,12 +89,14 @@ def summary(night, changed: int, now, done: bool = True) -> str:
     lines = [f"**Nightly re-rate, {day:%a %b} {day.day}**: {', '.join(words)}."]
     if night.usd:
         lines.append(f"${night.usd:.2f} tonight, ${night.month_usd:.2f} this month.")
+    if night.failed:
+        lines.append(f"⚠️ {night.failed:,} could not be rated.")
     if night.off:
         lines.append("⚠️ Off: no Claude credentials.")
     if not done:
         lines.append("⚠️ The run stopped early.")
     if not _facts_checked(now):
-        lines.append("⚠️ The facts check before it did not finish, so roads may be missing.")
+        lines.append("⚠️ The facts check before it did not finish tonight, so roads may be missing.")
     return "\n".join(lines)
 
 
@@ -147,18 +148,26 @@ def post(night, schema: str, now, done: bool = True, sleep=time.sleep) -> bool:
         [first] = closure_feed.messages([head])
         sent = _send(f"{channel}/messages", first, sleep)
         day = now.astimezone(ridetime.ZONE)
+        under = channel
         try:
             thread = _send(
                 f"{channel}/messages/{sent['id']}/threads",
                 {"name": f"Rating changes, {day:%b} {day.day}"},
                 sleep,
             )
-            channel = f"/channels/{thread['id']}"
+            under = f"/channels/{thread['id']}"
         except urllib.error.HTTPError as error:
             logger.warning("rating feed: no thread (Discord answered %s)", error.code)
         for body in closure_feed.messages(entries):
             sleep(GAP_S)
-            _send(f"{channel}/messages", body, sleep)
+            try:
+                _send(f"{under}/messages", body, sleep)
+            except urllib.error.HTTPError as error:
+                if error.code != 403 or under == channel:
+                    raise
+                # It may start a thread but not write in one.
+                under = channel
+                _send(f"{under}/messages", body, sleep)
         return True
     except Exception as failed:  # noqa: BLE001 - a failed post changes nothing
         # The kind only, never the token.

@@ -56,6 +56,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from django.db import connection
 from django.utils import timezone
 
 from . import closure_agent, rated_facts_live, rating_feed, stress_edits, stress_review
@@ -528,6 +529,9 @@ def run(
         line = _run(client, get_json, now, clock, sleep, tally)
         done = True
     finally:
+        if not done:
+            # A run past its deadline had its connection closed: the post opens a new one.
+            connection.close()
         # Also when the run is cut short: what it applied stands and is never applied again.
         posted = rating_feed.post(tally, stress_edits.live_schema(), now, done, sleep)
     return line if posted else f"{line}; not posted to Discord"
@@ -572,6 +576,7 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
         state.update(spent_usd=round(spent + spend.usd, 4), tries=tries, settle_until=until)
         _save(state)
         tally.rated, tally.disputed = sum(made.values()), made["disputed"]
+        tally.failed = failed
         tally.usd, tally.month_usd = spend.usd, spent + spend.usd
 
     for road in roads:
@@ -924,7 +929,7 @@ class Tally:
         self.again = 0
         # For the run's Discord post (core.rating_feed).
         self.changes: list[RerateDraft] = []
-        self.rated = self.disputed = self.later = 0
+        self.rated = self.disputed = self.failed = self.later = 0
         self.usd = self.month_usd = 0.0
         self.off = False
         self.held: Counter = Counter()
