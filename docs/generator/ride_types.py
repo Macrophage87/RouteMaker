@@ -1070,7 +1070,7 @@ you mean to ride, so a long ride between two near points is not held to the dire
 within 1.6 times the router's quickest route (and at least 1 mi [1.6 km] more).</li>
 <li><strong>Long trips:</strong> on a trip over about 19 mi [30 km], the later, longer look first tries a few calm
 corridors through the trip's middle, such as long trails, and Plan lists any other corridor that works to choose
-from (<a href="/about/architecture.html">Architecture</a>).</li>
+from (<a href="/about/architecture.html#request">Architecture</a>).</li>
 <li><strong>Busy road left:</strong> where the route still rides more than 330 ft [100 m] of heavy-traffic road (LTS
 4 or Avoid) that it could not get around, it is flagged in one line with the warnings, naming the road and its length
 (the 330 ft is our default, not measured).</li>
