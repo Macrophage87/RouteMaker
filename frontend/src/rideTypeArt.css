@@ -1,0 +1,53 @@
+/* The ride types' pictures (rideTypeArt.tsx): each fills the height its place gives it (--ride-art). */
+.ride-art {
+  --ride-ink: #2b3340;
+  --ride-blue: #1d4ed8;
+  --ride-green: #15803d;
+  --ride-orange: #ea580c;
+  --ride-teal: #0f766e;
+  --ride-violet: #7c3aed;
+  --ride-red: #dc2626;
+  --ride-pink: #db2777;
+  --ride-brown: #b45309;
+  --ride-post: #4b5563;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--ride-art, 30px);
+  font-weight: 400;
+}
+
+:root.theme-dark .ride-art {
+  --ride-ink: #dfe4ec;
+  --ride-blue: #4d86ff;
+  --ride-green: #2fb160;
+  --ride-orange: #ff8234;
+  --ride-teal: #20a899;
+  --ride-violet: #a578ff;
+  --ride-red: #ff5a55;
+  --ride-pink: #ff5c9f;
+  --ride-brown: #e07b22;
+  --ride-post: #8b95a5;
+}
+
+.ride-art svg {
+  display: block;
+  width: auto;
+  height: 100%;
+}
+
+.ride-art i {
+  font-size: calc(var(--ride-art, 30px) * 0.86);
+  font-style: normal;
+  line-height: 1;
+}
+
+/* A crowd of three takes the room of two. */
+.ride-art:has(i:nth-child(3)) i {
+  font-size: calc(var(--ride-art, 30px) * 0.62);
+}
+
+/* Riders in a bunch. */
+.ride-art i + i {
+  margin-inline-start: calc(var(--ride-art, 30px) * -0.36);
+}

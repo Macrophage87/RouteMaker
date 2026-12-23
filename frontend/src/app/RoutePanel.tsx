@@ -15,7 +15,8 @@ import { startMs } from "../lib/startTime.ts";
 import { presetLabel, presetSaid, type PresetId } from "../lib/presets.ts";
 import { firstWordAndRest, t } from "../lib/i18n.ts";
 import { heldBusyText } from "../lib/heldBusy.ts";
-import { NOVICE_TRANSIT_CHOICES, noviceFlagDetail, noviceOfferText, noviceStretchLines, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
+import { NOVICE_TRANSIT_CHOICES, noviceBusyFlagged, noviceFlagDetail, noviceOfferText, noviceStretchLines, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
+import { makesSense, useRidePlaces } from "../lib/ridePlaces.ts";
 import { segmentClass, segmentStyle, stressSegments, type StressSegment } from "../lib/stressBar.ts";
 import { lightLine, type LightMark } from "../lib/lightTimes.ts";
 import { weatherSaid, type WeatherReport } from "../lib/weather.ts";
@@ -81,7 +82,7 @@ import { stretchEnds, worstStretches } from "../lib/worstStretches.ts";
 import { junctionItems } from "../lib/intersectionMarkers.ts";
 import type { WaterAlong, WaterStatus } from "../lib/waterRestrooms.ts";
 import { WaterAlongList } from "../lib/waterLegend.ts";
-import type { ClimbAlong, ClimbsStatus } from "../lib/climbs.ts";
+import type { ClimbAlong } from "../lib/climbs.ts";
 import { ClimbsAlongList } from "../lib/climbsLegend.ts";
 import { KEEP_LABEL } from "../lib/offlineRoutes.ts";
 import { facilityNoticeCount, warningsLabel } from "../lib/routeNotices.ts";
@@ -201,7 +202,10 @@ const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
   // Every busy stretch by name, where there is more than the one the line names (the R7 panel, Novice 2.4).
   const stretches = go ? [] : noviceStretchLines(route, preset);
   const id = useId();
-  if (!text || !route.novice) return null;
+  // Not offered where there is no transit or bikeshare (the owner, 2026-12-23).
+  const near = useRidePlaces();
+  const choices = NOVICE_TRANSIT_CHOICES.filter((choice) => makesSense(choice.preset, near));
+  if (!text || !route.novice || (choices.length === 0 && !noviceBusyFlagged(route.novice))) return null;
   const note = route.novice;
   const lead = (
     <>
@@ -228,9 +232,9 @@ const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
       ) : (
         <p className="notice">{lead}</p>
       )}
-      {onTake && (
+      {onTake && choices.length > 0 && (
         <ul className="novice-trips">
-          {NOVICE_TRANSIT_CHOICES.map((choice) => (
+          {choices.map((choice) => (
             <li key={choice.preset}>
               <button type="button" className="chip" aria-describedby={`${id}-${choice.preset}`} onClick={() => onTake(choice.preset)}>
                 {choice.label}
@@ -352,9 +356,7 @@ export interface RouteSectionProps {
   waterStatus: WaterStatus;
   waterAlong: WaterAlong[] | null;
   addWaterStop: (item: WaterAlong) => void;
-  /** The Climbs layer (lib/climbs.ts): the switch, its data's status and the climbs the route rides. */
-  climbsOn: boolean;
-  climbsStatus: ClimbsStatus;
+  /** The climbs the route rides (lib/climbs.ts); null with the Climbs layer off, or before they are in. */
   climbsAlong: ClimbAlong[] | null;
   /** Go or Plan (lib/appMode.ts). */
   mode: AppMode;
@@ -409,7 +411,7 @@ export interface TransitControls {
 
 /** The planner's Route section: planning, the long-ride question, errors, the route summary and Start ride. */
 export const RouteSection = planScoped(function RouteSection(props: RouteSectionProps) {
-  const { stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef, confirmLong, errorRef, retry, shown, answer, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute, narrow, setJunctionFocus, setScrubPoint, choose, startRide, startChoice, startBusy, broadcastRide, startRideRef, rideSize, setDials, waterStatus, waterAlong, addWaterStop, climbsOn, climbsStatus, climbsAlong, mode, actions, stations, go, transitControls, light, arriveMs, weather } = props;
+  const { stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef, confirmLong, errorRef, retry, shown, answer, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute, narrow, setJunctionFocus, setScrubPoint, choose, startRide, startChoice, startBusy, broadcastRide, startRideRef, rideSize, setDials, waterStatus, waterAlong, addWaterStop, climbsAlong, mode, actions, stations, go, transitControls, light, arriveMs, weather } = props;
   const goMode = mode === "go";
   // Go's two most consequential options are Start buttons of their own above Start (RouteSummary), so Go's radio group
   // holds the router's own routes to choose from and the other options, where there are any. While a Start's is the
@@ -467,12 +469,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
       {/* Go keeps the trip under an error (P11): where to, and the ride types, one tap to try another. */}
       {status.kind === "error" && goMode && !go.peek && go.routeCard}
       {status.kind === "error" && goMode && !go.peek && go.rides && (
-        <div className="go-route-rides">
-          <p className="go-rides-label" aria-hidden="true">
-            {t("Ride type")}
-          </p>
-          {go.rides}
-        </div>
+        <div className="go-route-rides">{go.rides}</div>
       )}
       {!goMode && stations}
       {shown && (
@@ -497,7 +494,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
           rideSize={rideSizeOf({ rideSize })}
           onEnding={(ending) => setDials((d) => ({ ...d, ending }))}
           water={waterStatus === "ready" ? { items: waterAlong, onAddStop: addWaterStop } : null}
-          climbs={climbsOn && climbsStatus === "ready" ? climbsAlong : null}
+          climbs={climbsAlong}
           actions={{ ...actions, shown, routedPoints, federalRoute }}
           mode={mode}
           preset={preset}
@@ -676,7 +673,7 @@ function noteLines(
   const lines: NoteLine[] = [];
   // A point inside the National Zoo was moved to its bike racks (291(4)): shown here, and said with the route.
   // A stop or the end not open to the public is a warning, shown with the route's alerts under its totals (RouteAlerts).
-  const moved = movedPointsNote({ ...route, point_notes: [] }, points.length);
+  const moved = movedPointsNote({ ...route, point_notes: [] }, points);
   if (moved) lines.push({ key: "moved", className: "notice moved-points", icon: "pin", text: moved });
   // The ride stops short of a point, and the rider walks the bike the rest (the API's `walk_in`).
   const walkIn = walkInNote(route);
@@ -738,14 +735,14 @@ function noteLines(
  * whole sentence is read), with Avoid it beside it, and a count of the route's other warnings (the roads
  * best avoided, a traffic-tolerant ride, what the hills search found), listed behind it.
  */
-const RouteAlerts = planScoped(function RouteAlerts({ route, answer, choice, around, onAround, pointCount }: { route: RouteResponse; answer: RouteResponse | null; choice: number; around: boolean; onAround: (around: boolean) => void; pointCount: number }) {
+const RouteAlerts = planScoped(function RouteAlerts({ route, answer, choice, around, onAround, points }: { route: RouteResponse; answer: RouteResponse | null; choice: number; around: boolean; onAround: (around: boolean) => void; points: readonly LonLat[] }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const others = facilityNoticeCount(route);
   const hasAvoid = avoidNoticeFor(answer, choice) !== null;
   // A stop or the end on a road not open to the public (the owner, 2026-10-29): shown and counted with the
   // warnings (the v0.15.0 end review). Said with the route (lib/summary.ts announceRoute).
-  const notPublic = route.point_notes?.length ? movedPointsNote({ point_notes: route.point_notes }, pointCount) : null;
+  const notPublic = route.point_notes?.length ? movedPointsNote({ ...route, moved_points: [] }, points) : null;
   if (!hasAvoid && others === 0 && !notPublic) return null;
   return (
     <div className="route-alerts">
@@ -1075,7 +1072,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   const heldBusy = heldBusyText(route);
   const alerts = (
     <>
-      <RouteAlerts route={route} answer={answer} choice={choice} around={around} onAround={onAround} pointCount={points.length} />
+      <RouteAlerts route={route} answer={answer} choice={choice} around={around} onAround={onAround} points={points} />
       <NoviceTransitOffer route={route} preset={preset} onTake={go.onNoviceTransit} trips={go.noviceTrips} go={goMode} />
       {/* Trailmaxxing: a heavy-traffic road it could not get round, flagged in one line (lib/heldBusy.ts). */}
       {heldBusy && (
@@ -1303,13 +1300,7 @@ export const RouteSummary = planScoped(function RouteSummary({
           </div>
         )}
         {!go.peek && go.rides && (
-          <div className="go-route-rides">
-            {/* Shown, as the route card says what it edits; the chips' group is named "Ride type" for a screen reader. */}
-            <p className="go-rides-label" aria-hidden="true">
-              {t("Ride type")}
-            </p>
-            {go.rides}
-          </div>
+          <div className="go-route-rides">{go.rides}</div>
         )}
         {!go.peek && actions.savedNote}
         {/* The routes and Save; the ride type and Plan in detail moved (edit-route redesign): the ride types sit

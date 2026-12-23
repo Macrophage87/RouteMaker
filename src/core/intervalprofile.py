@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 
+from routemaker import compact
 from routemaker import profile as profile_rules
 
 from . import climbprofile, intervals_near, routing
@@ -30,7 +31,7 @@ def find(stretch_id: str) -> intervals_near.Stretch | None:
     stretches = intervals_near.load()
     if stretches is None:
         raise Unavailable("there is no intervals file")
-    return next((s for s in stretches if s.id == stretch_id), None)
+    return compact.by_id(stretches, stretch_id)
 
 
 def request_for(stretch: intervals_near.Stretch) -> dict:
@@ -105,7 +106,9 @@ def profile(stretch: intervals_near.Stretch) -> dict | None:
         answer = body_of(stretch, trip)
         if answer is not None:
             break
-    _kept[key] = answer
-    while len(_kept) > KEEP:
-        _kept.popitem(last=False)
+    if answer is not None:
+        # A refusal (a router mid-restart, say) is no answer for the process's life.
+        _kept[key] = answer
+        while len(_kept) > KEEP:
+            _kept.popitem(last=False)
     return answer

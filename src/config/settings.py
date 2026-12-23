@@ -212,8 +212,9 @@ BACKUP_AGE_RECIPIENTS = Path(
 # configs name, and the same path resolves to the same file in both containers.
 TILES_DIR = DATA_ROOT / "tiles"
 # The transit ride types' schedule (core.transit): the region's GTFS (WMATA, MARC, MTA), compacted
-# on the host by scripts/build_transit_schedule.py (docs/OPERATIONS.md, "Transit schedule").
-# Never committed: the agencies' terms. Absent, the transit ride types answer 503. Under the tiles
+# by scripts/build_transit_schedule.py. From v0.48.0 the worker keeps a newer copy in the database
+# (core.transit_refresh; docs/OPERATIONS.md, "Transit schedule"), and this file is the fallback.
+# Never committed: the agencies' terms. With neither, transit plans use Metro alone. Under the tiles
 # folder, which the API already mounts read-only, so no new mount (and no missing bind source).
 TRANSIT_SCHEDULE_PATH = TILES_DIR / "transit" / "transit-schedule.json"
 ELEVATION_DIR = DATA_ROOT / "elevation"

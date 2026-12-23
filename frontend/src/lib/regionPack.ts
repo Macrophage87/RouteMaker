@@ -18,7 +18,9 @@
 import type { LonLat } from "./geo.ts";
 import { readableGraph, type CorridorGraph } from "./offlineRouter.ts";
 import { t } from "./i18n.ts";
+import { keptDatabase, resultOf } from "./keptDatabase.ts";
 import { isIos } from "./installOffer.ts";
+import { keepSquaresOnce } from "./keptSquares.ts";
 
 export const REGION_PACK_DB = "routemaker-region-pack";
 const STATUS_KEY = "routemaker.regionPacks";
@@ -360,30 +362,10 @@ export interface PackStore {
   keys?(): Promise<string[]>;
 }
 
-let opened: Promise<IDBDatabase> | null = null;
-
-function db(): Promise<IDBDatabase> {
-  if (typeof indexedDB === "undefined") return Promise.reject(new Error("no IndexedDB"));
-  return (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(REGION_PACK_DB, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("pack");
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => {
-      opened = null;
-      reject(request.error);
-    };
-  }));
-}
+const db = keptDatabase(REGION_PACK_DB, (made) => void made.createObjectStore("pack"));
 
 function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return db().then(
-    (open) =>
-      new Promise<T>((resolve, reject) => {
-        const request = act(open.transaction("pack", mode).objectStore("pack"));
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      }),
-  );
+  return db("pack", mode, (tx) => resultOf(act(tx.objectStore("pack"))));
 }
 
 export const indexedDbStore: PackStore = {
@@ -501,8 +483,12 @@ async function fetchAndKeep(job: Job): Promise<DownloadOutcome> {
   const gone = before.filter((k) => (k.id === pack.id && k.key !== pack.id) || (k.id !== pack.id && replaced(k.id)));
   writeKept([...before.filter((k) => k.id !== pack.id && !gone.includes(k)), kept]);
   for (const k of gone) if (k.key !== pack.id) await store.delete(k.key).catch(() => undefined);
+  void keepClosedSites();
   return "kept";
 }
+
+/** The closed sites of the whole map (about 1.6 MB), which the map draws with no signal; the download does not wait. */
+const keepClosedSites = () => import("./cellStore.ts").then((m) => m.mapCells.keep(null)).catch(() => false);
 
 /** Remove one kept pack. */
 export async function removePack(id: string, store: PackStore = indexedDbStore): Promise<void> {
@@ -717,8 +703,11 @@ function getStale(stale: PackInfo[], list: PackList, fetcher: typeof fetch, stor
  */
 export function keepCurrent(list: PackList, fetcher: typeof fetch = fetch, store: PackStore = indexedDbStore, nowMs: number = Date.now()): PackInfo[] {
   const stale = stalePacks(keptPacks(), list);
-  if (!stale.length) write(CHECKED_KEY, nowMs);
-  else void getStale(stale, list, fetcher, store, nowMs);
+  if (!stale.length) {
+    write(CHECKED_KEY, nowMs);
+    // Kept before the app kept them, or changed since; one the phone has costs no request.
+    if (keptPacks().length) void keepClosedSites();
+  } else void getStale(stale, list, fetcher, store, nowMs);
   return stale;
 }
 
@@ -811,6 +800,8 @@ export async function refreshKeptPacks(
     if (offered) setOffered(null);
     return keepCurrent(list, fetcher, store, nowMs);
   }
+  // Not asked about: 1.6 MB once, then only what a new map changed.
+  void keepClosedSites();
   if (!stalePacks(keptPacks(), list).length) {
     write(CHECKED_KEY, nowMs);
     setOffered(null);
@@ -821,12 +812,15 @@ export async function refreshKeptPacks(
 /**
  * Keep the maps current with no control to press: checked a while after the app opens, when the phone comes back
  * online, when the app comes back to the front, and when the connection changes (onto Wi-Fi), each only when due
- * (refreshKeptPacks). The unsubscribe.
+ * (refreshKeptPacks). With it, once, the squares of what was kept before the app had squares (lib/keptSquares.ts); the
+ * kept routes' come by `keepRoutes` (lib/offlineKeep.ts keptRoutesSquares). The unsubscribe.
  */
-export function watchPackUpdates(win: Window = window): () => void {
+export function watchPackUpdates(win: Window, keepRoutes: () => Promise<boolean>): () => void {
   const connection = browserConnection(win.navigator);
   const check = () => {
-    if (win.navigator.onLine !== false) void refreshKeptPacks(fetch, indexedDbStore, Date.now(), browserConnection(win.navigator), isPhone(win.navigator));
+    if (win.navigator.onLine === false) return;
+    void keepSquaresOnce([async () => keptPacks().length === 0 || (await keepClosedSites()), keepRoutes]).catch(() => undefined);
+    void refreshKeptPacks(fetch, indexedDbStore, Date.now(), browserConnection(win.navigator), isPhone(win.navigator));
   };
   const shown = () => {
     if (win.document.visibilityState === "visible") check();

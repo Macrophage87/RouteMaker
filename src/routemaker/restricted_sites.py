@@ -18,13 +18,15 @@ it is; and a point in a site with no gate found, which is routed as before.
 
 from __future__ import annotations
 
-import json
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from .cbd import Polygon, _polygons, in_polygons
+from . import compact
+from .cbd import _polygons, in_polygons
+from .compact import Line
 
 SITES_FILE = (
     Path(__file__).resolve().parents[2] / "frontend/src/restricted-data/restricted-sites.json"
@@ -37,42 +39,41 @@ OPEN_NEAR_M = 100.0
 M_PER_DEG = 111_320.0
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Site:
     site: str
     name: str
-    polygons: tuple
+    polygons: tuple[tuple[Line, ...], ...]
     box: tuple[float, float, float, float]
     gates: tuple[tuple[float, float], ...]
-    open_lines: tuple[tuple[tuple[float, float], ...], ...]
+    open_lines: tuple[Line, ...]
 
 
-def _box(polygons) -> tuple[float, float, float, float]:
-    xs = [x for p in polygons for x, _ in p[0]]
-    ys = [y for p in polygons for _, y in p[0]]
-    return (min(xs), min(ys), max(xs), max(ys))
+def _box(polygons) -> compact.Box:
+    west, south, east, north = zip(*(p[0].box for p in polygons), strict=True)
+    return (min(west), min(south), max(east), max(north))
 
 
-def parse(data: dict) -> tuple[Site, ...]:
+def parse(data: dict) -> compact.Rows:
     """The sites of a FeatureCollection as the build step writes it."""
-    shapes: dict[str, list[Polygon]] = {}
+    shapes: dict[str, list[tuple[Line, ...]]] = {}
     names: dict[str, str] = {}
     gates: dict[str, list[tuple[float, float]]] = {}
-    lines: dict[str, list[tuple[tuple[float, float], ...]]] = {}
+    lines: dict[str, list[Line]] = {}
     for feature in data.get("features", ()):
         props, geometry = feature.get("properties") or {}, feature.get("geometry") or {}
         if "kind" in props and geometry.get("type") in ("Polygon", "MultiPolygon"):
-            shapes.setdefault(props["site"], []).extend(_polygons(geometry))
+            shapes.setdefault(props["site"], []).extend(
+                tuple(Line(ring) for ring in polygon) for polygon in _polygons(geometry)
+            )
             names[props["site"]] = props.get("name", "")
         elif "gate" in props and geometry.get("type") == "Point":
             lon, lat = geometry["coordinates"][:2]
             gates.setdefault(props["gate"], []).append((float(lon), float(lat)))
         elif "open" in props and geometry.get("type") == "MultiLineString":
             for part in geometry["coordinates"]:
-                lines.setdefault(props["open"], []).append(
-                    tuple((float(x), float(y)) for x, y, *_ in part)
-                )
-    return tuple(
+                lines.setdefault(props["open"], []).append(Line((x, y) for x, y, *_ in part))
+    found = tuple(
         Site(
             site=site,
             name=names.get(site, ""),
@@ -84,21 +85,22 @@ def parse(data: dict) -> tuple[Site, ...]:
         for site, polygons in shapes.items()
         if polygons
     )
+    return compact.Rows(found, (site.box for site in found))
 
 
 @lru_cache(maxsize=1)
-def sites() -> tuple[Site, ...]:
+def sites() -> Sequence[Site]:
     """The sites, read once; none where the file is missing or empty (the routing is then as
     before)."""
     try:
-        return parse(json.loads(SITES_FILE.read_text(encoding="utf-8")))
+        return parse(compact.read_json(SITES_FILE))
     except (OSError, ValueError):
         return ()
 
 
-def site_at(lon: float, lat: float, found: tuple[Site, ...] | None = None) -> Site | None:
+def site_at(lon: float, lat: float, found: Sequence[Site] | None = None) -> Site | None:
     """The site a point is inside, or None."""
-    for site in sites() if found is None else found:
+    for site in compact.near(sites() if found is None else found, (lon, lat, lon, lat)):
         west, south, east, north = site.box
         if (
             west <= lon <= east
@@ -133,7 +135,7 @@ def near_open_way(site: Site, point: tuple[float, float], within_m: float = OPEN
 
 
 def redirect(
-    lon: float, lat: float, found: tuple[Site, ...] | None = None
+    lon: float, lat: float, found: Sequence[Site] | None = None
 ) -> tuple[Site, tuple[float, float]] | None:
     """The site a trip point is inside and the gate it is moved to, or None where it is not
     moved (outside every site, near an open way inside one, or in a site with no gate)."""

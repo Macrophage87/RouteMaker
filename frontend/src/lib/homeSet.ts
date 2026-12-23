@@ -20,6 +20,7 @@
  * the focus back to the Home chip (review F3); no other way moves the focus.
  */
 import type { LonLat } from "./geo.ts";
+import { atHome } from "./geolocation.ts";
 import { coordinatesText, type GeoResult, type Place } from "./geocode.ts";
 import type { Home } from "./myGo.ts";
 import { t } from "./i18n.ts";
@@ -27,13 +28,13 @@ import { t } from "./i18n.ts";
 /** The road panel's "Use this spot" button, and what the Home sheet's map way is called. */
 /**
  * A point's name for a route's own name (a save, a shared line, a GPX file), with the rider's Home left
- * unnamed (review privacy-2): a file or a saved name travels, so a point at Home is named as the
+ * unnamed (review privacy-2): a file or a saved name travels, so a point at Home, or as near it as the link's note counts, is named as the
  * point it is, "Start" or "End", by the name's own fallback. Coordinates are not touched.
  */
 export function nameWithoutHome(name: (point: LonLat) => string | undefined, home: LonLat | null): (point: LonLat | undefined) => string | undefined {
   return (point) => {
     if (!point) return undefined;
-    if (home && point[0] === home[0] && point[1] === home[1]) return undefined;
+    if (home && atHome(point, home)) return undefined;
     return name(point);
   };
 }

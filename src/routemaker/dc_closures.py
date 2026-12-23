@@ -102,7 +102,30 @@ PARKS: dict[str, Area] = {
     "choh": Area(
         "C&O Canal National Historical Park",
         (-77.1012, 38.9187),
-        ((-77.255, 38.900, -77.055, 39.005), (-77.560, 38.990, -77.250, 39.160)),
+        # Georgetown to Cumberland, the later boxes from OSM's outline of the park.
+        (
+            (-77.255, 38.900, -77.055, 39.005),
+            (-77.560, 38.990, -77.250, 39.160),
+            (-77.520, 39.084, -77.440, 39.266),
+            (-77.560, 39.260, -77.520, 39.310),
+            (-77.620, 39.301, -77.560, 39.315),
+            (-77.710, 39.305, -77.620, 39.333),
+            (-77.750, 39.320, -77.710, 39.429),
+            (-77.790, 39.333, -77.750, 39.505),
+            (-77.830, 39.429, -77.790, 39.607),
+            (-77.890, 39.492, -77.830, 39.621),
+            (-77.950, 39.588, -77.890, 39.626),
+            (-78.050, 39.597, -77.950, 39.655),
+            (-78.200, 39.647, -78.050, 39.702),
+            (-78.300, 39.617, -78.200, 39.687),
+            (-78.380, 39.606, -78.300, 39.646),
+            (-78.440, 39.579, -78.380, 39.634),
+            (-78.500, 39.513, -78.440, 39.596),
+            (-78.580, 39.516, -78.500, 39.534),
+            (-78.660, 39.525, -78.580, 39.549),
+            (-78.720, 39.534, -78.660, 39.568),
+            (-78.780, 39.561, -78.720, 39.652),
+        ),
         "https://www.nps.gov/choh/planyourvisit/conditions.htm",
     ),
     "anac": Area(
@@ -273,6 +296,12 @@ class Permit:
 # DDOT's "Occupancy Permits (via DDOT TOPS)" layer, as read by core.closure_sources.
 TOPS_LAYER = "https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/TOPS/MapServer/1"
 _ID_FIELDS = ("PERMITNUMBER", "PERMIT_NUMBER", "TRACKINGNUMBER")
+# The fields parse_permits reads (10 of the layer's 86), by the layer's names; a name it lacks
+# fails the query. Add any field parse_permits starts reading (tests/test_dc_closures.py).
+TOPS_FIELDS = (
+    "OBJECTID,TrackingNumber,PermitNumber,Status,IsRoadClosed,BikeLaneLength,"
+    "EffectiveDate,ExpirationDate,Longitude,Latitude"
+)
 
 
 def permit_url(field: str | None, value) -> str:
@@ -678,6 +707,13 @@ _TIME = re.compile(
     r"|(?P<word>noon|midnight))",
     re.I,
 )
+# A first time that leaves its am or pm to the second ("between 4 and 9 p.m.", "6 - 9 pm"), read
+# just before it: after a lead-in, so a street's number or a day of the month is not one.
+_BARE_TIME = re.compile(
+    r"(?:^|\b(?:from|between|of)|[,:;(])\s*(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?"
+    r"\s*(?:-|\u2013|\u2014|\bto\b|\band\b|\buntil\b)\s*$",
+    re.I,
+)
 _OPEN_END = re.compile(r"until further notice|until (?:the )?(?:scene|area|road) is clear", re.I)
 
 
@@ -724,7 +760,14 @@ def _timed(text: str) -> list[tuple[tuple[int, int], tuple[int, int]]]:
         if not (1 <= hour <= 12 and 0 <= minute < 60):
             continue
         pm = match.group("half").lower().startswith("p")
-        out.append((((hour % 12) + (12 if pm else 0), minute), match.span()))
+        time_of = ((hour % 12) + (12 if pm else 0), minute)
+        bare = _BARE_TIME.search(text[: match.start()])
+        if bare and 1 <= int(bare.group("hour")) <= 12 and int(bare.group("minute") or 0) < 60:
+            first = int(bare.group("hour")) % 12 + (12 if pm else 0), int(bare.group("minute") or 0)
+            if first >= time_of:  # "11 to 2 pm" begins in the morning
+                first = (first[0] + 12) % 24, first[1]
+            out.append((first, bare.span("hour")))
+        out.append((time_of, match.span()))
     return out
 
 
@@ -782,6 +825,11 @@ def _window(text: str, context: _Context, posted: date) -> bool:
     time to its last day at the second (the morning after, for a nightly one), and keeps those
     hours in `context.daily`."""
     days = _dates(text, posted.year, posted)
+    if len(days) >= 2 and days[1] < days[0] and not _DATE.search(text).group("year"):
+        # Posted in January of a window begun in December: its first day is last year's.
+        earlier = _dates(text, days[0].year - 1)
+        if earlier and earlier[0] <= days[1]:
+            days[0] = earlier[0]
     if days:
         context.day = days[0]
     timed = _timed(text)

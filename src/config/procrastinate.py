@@ -112,8 +112,9 @@ ALERTDC_TIMEOUT_S = 55
 
 # The closure agent (v0.31.0, core.closure_agent): every hour, day and night (the owner,
 # 2026-11-28: "why not 1 hr", "Plenty of people ride then"), at 23 past so it misses the
-# quarter-hour closures' refresh. Its pages, Claude's reading and the map look-ups are budgeted
-# well inside this deadline.
+# quarter-hour closures' refresh and stays 18 minutes from the re-rate agent's 07:41: the two
+# share a token file that takes one exchange a 10-minute refresh (core.junction_batch). Its
+# pages, Claude's reading and the map look-ups are budgeted well inside this deadline.
 CLOSURE_AGENT_CRON = "23 * * * *"
 CLOSURE_AGENT_TIMEOUT_S = 15 * 60
 
@@ -124,14 +125,22 @@ RERATE_AGENT_CRON = "41 7 * * *"
 RERATE_AGENT_TIMEOUT_S = 55 * 60
 
 # Facts changed since rated, checked against the live map (core.rated_facts_live; the owner,
-# 2026-12-10): once a night, 07:11 UTC, half an hour before the re-rate agent reads the list.
-RATED_FACTS_CHECK_CRON = "11 7 * * *"
+# 2026-12-10): once a night, 06:05 UTC, done before the 07:00 UTC backup (it ran beside it at
+# 07:11 until 2026-12-23) and before the re-rate agent reads the list at 07:41.
+RATED_FACTS_CHECK_CRON = "5 6 * * *"
 RATED_FACTS_CHECK_TIMEOUT_S = 20 * 60
 # The rated junctions' facts check (core.junction_rated_facts; 2026-12-10): some 760,000
 # junctions, after the roads' check and the re-rate agent, with a budget of its own (our
 # defaults, unmeasured: time it on the first night).
 JUNCTION_FACTS_CHECK_CRON = "51 8 * * *"
 JUNCTION_FACTS_CHECK_TIMEOUT_S = 45 * 60
+
+# The transit timetables (core.transit_refresh): once a night, 05:17 UTC (just after midnight in
+# Washington), where a tick does the work only if the last refresh is three days old. Over before
+# the facts check at 06:05 and the backup at 07:00. The refresh starts no feed after 15 minutes
+# (`BUDGET_S` there); this is the backstop.
+TRANSIT_REFRESH_CRON = "17 5 * * *"
+TRANSIT_REFRESH_TIMEOUT_S = 28 * 60
 
 # The closures on riders' saved routes (v0.7.0 closures; core.saved_route_alerts): every fifteen
 # minutes, seven minutes after the closures' refresh, so it reads what that refresh stored.
@@ -1222,9 +1231,15 @@ def worker_heartbeat(timestamp: int) -> None:
     """
     import logging
 
-    from core.runs import close_orphaned_jobs, record
+    from core.runs import close_orphaned_jobs, record, requeue_killed_backup
 
     with record("worker_heartbeat") as run:
+        # Tonight's backup, killed with its worker, runs again once (core.runs).
+        try:
+            requeued = requeue_killed_backup()
+        except Exception:  # noqa: BLE001 - logged; the row stays on the wedged list
+            logging.getLogger(__name__).exception("requeueing a killed backup failed")
+            requeued = None
         # Rows a SIGKILLed worker left `doing` (a recreate mid-run): closed here, so
         # they leave the wedged-job alert by themselves (core.runs.close_orphaned_jobs).
         # Never at the heartbeat's cost: a failure here must not read as a dead worker.
@@ -1234,6 +1249,8 @@ def worker_heartbeat(timestamp: int) -> None:
             logging.getLogger(__name__).exception("closing dead jobs failed")
             closed = []
         run.detail = f"worker alive, pid {os.getpid()}"
+        if requeued:
+            run.detail += f"; requeued killed backup {requeued['id']}"
         if closed:
             run.detail += "; closed dead jobs " + ", ".join(
                 f"{entry['id']} {entry['task']}" for entry in closed
@@ -1370,6 +1387,27 @@ def check_junction_facts(timestamp: int) -> None:
             check, JUNCTION_FACTS_CHECK_TIMEOUT_S, "check_junction_facts"
         )
         row.save(update_fields=["detail"])
+
+
+@app.periodic(cron=TRANSIT_REFRESH_CRON)
+@app.task(
+    name="refresh_transit_schedule",
+    queue="maintenance",
+    queueing_lock="refresh_transit_schedule",
+)
+def refresh_transit_schedule(timestamp: int) -> None:
+    """Fetch the agencies' timetables and store the schedule built from them, if the last refresh
+    is three days old or there is none (core.transit_refresh). An agency whose feed fails keeps
+    its timetable, and the run row says why. Not retried: the next night is the retry, and a
+    night with nothing fetched fails, so it is tried again and, past a week, alerted."""
+    from core.runs import record, run_with_deadline
+    from core.transit_refresh import refresh_if_due
+
+    with record("refresh_transit_schedule") as run:
+        run.detail = run_with_deadline(
+            refresh_if_due, TRANSIT_REFRESH_TIMEOUT_S, "refresh_transit_schedule"
+        )
+        run.save(update_fields=["detail"])
 
 
 @app.periodic(cron=SAVED_ROUTE_CLOSURES_CRON)
@@ -1670,7 +1708,8 @@ def backup_excluded_schemas() -> tuple[str, ...]:
     a build that did not swap; a pg_dump reading it would also hold locks a rebuild running
     across 07:00 drops and alters), the beta's staged update (`live_next`,
     scripts/beta/receive-data.sh) and the tables its rollback by rename sets aside (`live_bad`,
-    docs/BETA-RUNBOOK.md). Each is a whole copy of the live tables, so
+    docs/BETA-RUNBOOK.md), and the rated junctions staged and set aside the same way
+    (`junction_next`, `junction_old`). Each is a whole copy of the live tables, so
     keeping them would double or triple every dump and its restore time, and neither is
     something a restore from a backup goes back to: a restore brings back `live`, the graph
     it was taken from. (After such a restore `rollback_rebuild` refuses, for want of a
@@ -1683,6 +1722,8 @@ def backup_excluded_schemas() -> tuple[str, ...]:
         settings.SEGMENT_SCHEMA_STAGING,
         f"{live}_next",
         f"{live}_bad",
+        "junction_next",
+        "junction_old",
     )
 
 

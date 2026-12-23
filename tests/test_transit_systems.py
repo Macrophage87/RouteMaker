@@ -11,7 +11,7 @@ import importlib.util
 import json
 import re
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from core import transit
@@ -278,6 +278,8 @@ def test_every_system_names_its_bike_rule_and_the_agency_source() -> None:
         # A short rule: the owner hates wordy text.
         assert 0 < len(s["bike"]["rule"].split()) <= 12, s["id"]
         assert s["bike"]["vehicle"] in ("all", "trip", "offpeak", "none"), s["id"]
+        if "skip_routes" in s:
+            re.compile(s["skip_routes"])
         for key in ("no_routes", "stations_named"):
             if key in s["bike"]:
                 re.compile(s["bike"][key])
@@ -484,3 +486,161 @@ def test_placeholder_and_map_drawn_colours_are_left_out(monkeypatch) -> None:
     same = [{"route_id": r, "route_color": "0039A6"} for r in ("1", "2", "3")]
     monkeypatch.setattr(build, "_rows", lambda feed, name: same)
     assert build.route_colours(None, names, used, rail) == {}
+
+
+# --- Where a bus lets riders on, and off -------------------------------------------------------
+
+
+def _one_bus(tmp_path: Path, trips: dict[str, list[tuple]], **system) -> tuple[dict, list[str]]:
+    """The schedule of one bus system, its trips {(route's short name): [(stop, clock, pickup_type,
+    drop_off_type)]}, its stops a mile apart in the order first named."""
+    folder = _feed(tmp_path / "feed")
+    order = list(dict.fromkeys(row[0] for rows in trips.values() for row in rows))
+    _write(
+        folder,
+        "stops.txt",
+        ["stop_id", "stop_name", "stop_lat", "stop_lon"],
+        [[stop, stop, 39.2 + 0.015 * i, -76.8] for i, stop in enumerate(order)],
+    )
+    _write(
+        folder,
+        "routes.txt",
+        ["route_id", "route_short_name", "route_long_name", "route_type"],
+        [[f"id-{name}", name, "", 3] for name in trips],
+    )
+    _write(
+        folder,
+        "trips.txt",
+        ["route_id", "service_id", "trip_id"],
+        [[f"id-{name}", "WK", name] for name in trips],
+    )
+    _write(
+        folder,
+        "stop_times.txt",
+        [
+            "trip_id",
+            "arrival_time",
+            "departure_time",
+            "stop_id",
+            "stop_sequence",
+            "pickup_type",
+            "drop_off_type",
+        ],
+        [
+            [name, f"{clock}:00", f"{clock}:00", stop, n, pickup, drop_off]
+            for name, rows in trips.items()
+            for n, (stop, clock, pickup, drop_off) in enumerate(rows)
+        ],
+    )
+    path = _systems(tmp_path / "systems.json")
+    config = json.loads(path.read_text())
+    config["systems"] = [{**config["systems"][0], **system}]
+    path.write_text(json.dumps(config))
+    return build.build({"ag-bus": folder}, date(2026, 12, 14), systems_path=path)
+
+
+# Into town in the morning: on at Mall and Lot, off at Pratt and Light, as GTFS says it at the
+# ends (none off at the first stop, none on at the last); from the yard, where nobody rides.
+COACH = [
+    ("Yard", "07:00", 1, 1),
+    ("Mall", "07:10", 0, 1),
+    ("Lot", "07:20", "", 1),
+    ("Pratt", "07:50", 1, 0),
+    ("Light", "08:00", 1, 0),
+]
+
+
+def _day_at(schedule, hour: int, minute: int):
+    when = datetime(2026, 12, 15, hour, minute, tzinfo=transit.ZONE)
+    return when, transit._Day(schedule, transit.moment_of(when), bike=False)
+
+
+def test_a_pattern_keeps_where_riders_get_on_and_off_and_no_stop_with_neither(tmp_path) -> None:
+    doc, _report = _one_bus(
+        tmp_path, {"320": COACH, "54": [(s, c, "", "") for s, c, *_ in COACH[1:]]}
+    )
+
+    assert {s["name"] for s in doc["stops"]} == {"Mall", "Lot", "Pratt", "Light"}, "no yard"
+    coach, local = doc["patterns"]
+    assert (coach["route"], coach["no_board"], coach["no_alight"]) == ("320", [2], [1])
+    # Timed from the first stop riders use.
+    assert coach["trips"] == {"0": [(7 * 60 + 10) * 2]}
+    # Most buses take anyone anywhere: nothing is written for them.
+    assert "no_board" not in local and "no_alight" not in local
+
+
+def test_a_repeated_trip_is_timed_from_its_first_stop_though_that_is_left_out(tmp_path) -> None:
+    _one_bus(tmp_path, {"320": COACH})
+    folder = tmp_path / "feed"
+    _write(
+        folder,
+        "frequencies.txt",
+        ["trip_id", "start_time", "end_time", "headway_secs"],
+        [["320", "08:00:00", "09:00:00", 1800]],
+    )
+    doc, _report = build.build(
+        {"ag-bus": folder}, date(2026, 12, 14), systems_path=tmp_path / "systems.json"
+    )
+    # From the yard at 8:00 and 8:30, so from Mall ten minutes later.
+    assert doc["patterns"][0]["trips"] == {"0": [(8 * 60 + 10) * 2, (8 * 60 + 40) * 2]}
+
+
+def test_a_plan_boards_and_leaves_only_where_the_bus_lets_riders(tmp_path) -> None:
+    doc, _report = _one_bus(tmp_path, {"320": COACH})
+    schedule = transit.parse(doc)
+    at = {s.name: s.index for s in schedule.stops}
+    _when, day = _day_at(schedule, 7, 0)
+
+    def rides(stop: str) -> set[str]:
+        return {schedule.stops[to].name for to in day.reach(at[stop], 7 * 60)}
+
+    assert rides("Mall") == {"Pratt", "Light"} and rides("Lot") == {"Pratt", "Light"}
+    assert rides("Pratt") == set()
+    # Beside a drop-off stop, the stop to walk to is one the bus takes riders at.
+    pratt = schedule.stops[at["Pratt"]].point
+    near, more = transit._candidates(schedule, pratt, False, 9000, 9000, boarding=True)
+    assert {s.name for s in near + more} == {"Mall", "Lot"}
+    near, more = transit._candidates(schedule, pratt, False, 9000, 9000, boarding=False)
+    assert {s.name for s in near + more} == {"Pratt", "Light"}
+
+
+def test_a_stops_card_says_no_bus_that_only_lets_riders_off(tmp_path) -> None:
+    doc, _report = _one_bus(tmp_path, {"320": COACH})
+    schedule = transit.parse(doc)
+    points = {s.name: s.point for s in schedule.stops}
+    when, _day = _day_at(schedule, 7, 0)
+
+    assert transit.station_times(schedule, points["Pratt"], when, bus=True) == []
+    lot = transit.station_times(schedule, points["Lot"], when, bus=True)
+    assert [(t.route, t.depart, t.toward) for t in lot] == [("320", 7 * 60 + 20, "Light")]
+
+
+def test_a_schedule_built_before_the_flags_boards_everywhere(tmp_path) -> None:
+    doc, _report = _one_bus(tmp_path, {"320": COACH})
+    for pattern in doc["patterns"]:
+        pattern.pop("no_board", None)
+        pattern.pop("no_alight", None)
+    schedule = transit.parse(doc)
+    at = {s.name: s.index for s in schedule.stops}
+    _when, day = _day_at(schedule, 7, 0)
+    assert {schedule.stops[to].name for to in day.reach(at["Mall"], 7 * 60)} == {
+        "Lot",
+        "Pratt",
+        "Light",
+    }
+
+
+def test_a_route_the_systems_table_leaves_out_is_not_built(tmp_path) -> None:
+    trips = {"9999A": [("Test", "09:00", "", ""), ("Test 2", "09:05", "", "")], "54": COACH[1:]}
+    doc, _report = _one_bus(tmp_path, trips, skip_routes="9999[A-Z]?")
+
+    assert {p["route"] for p in doc["patterns"]} == {"54"}
+    assert not any(s["name"].startswith("Test") for s in doc["stops"])
+    assert doc["systems"][0]["route_ids"] == {"id-54": "54"}
+
+
+def test_fairfax_connectors_test_routes_are_left_out() -> None:
+    systems = {s["id"]: s for s in json.loads(SYSTEMS.read_text())["systems"]}
+    skipped = re.compile(systems["fairfax-connector"]["skip_routes"])
+    assert all(skipped.fullmatch(route) for route in ("9999A", "9999B", "9999C"))
+    assert not any(skipped.fullmatch(route) for route in ("101", "599", "950", "RIBS1"))

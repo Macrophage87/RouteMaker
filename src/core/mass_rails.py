@@ -93,7 +93,7 @@ def lines_near(points: Sequence[Sequence[float]], reach_m: float = RAILS_REACH_M
     schema = _schema()
     if schema is None:
         return []
-    from .routing import PlanCancelled, plan_cursor
+    from .routing import PlanCancelled, _skipped_for_time, plan_cursor
 
     try:
         with plan_cursor() as cursor:
@@ -113,6 +113,7 @@ def lines_near(points: Sequence[Sequence[float]], reach_m: float = RAILS_REACH_M
         raise
     except Exception:  # noqa: BLE001 - the plan goes on with the rails priced, as before
         logger.warning("a Mass Ride's rail streets could not be read", exc_info=True)
+        _skipped_for_time()
         return []
     lines = []
     for (text,) in rows:
@@ -219,7 +220,7 @@ def move_off_rails(
     schema = _schema()
     if schema is None or not points:
         return out, moved
-    from .routing import PlanCancelled, plan_cursor
+    from .routing import PlanCancelled, _skipped_for_time, plan_cursor
 
     like = f"%{hazards.RAILS}%"
     try:
@@ -259,5 +260,6 @@ def move_off_rails(
         raise
     except Exception:  # noqa: BLE001 - the points stay where the rider put them
         logger.warning("a Mass Ride's points on rail streets could not be read", exc_info=True)
+        _skipped_for_time()
         return [list(p) for p in points], []
     return out, moved

@@ -225,8 +225,8 @@ services:
       # once (config.settings: 3 routes + 2 lookups + 1 waiter + 1 tile draw at
       # worst, and a worker free again within about a second).
       # Raise it here only with the `cpus:` limit below; the two are one
-      # decision. A worker is ~40 MB resident here (5 held 207 MiB), so 7 sit
-      # well inside the 2 GB.
+      # decision. On 2026-12-23 all 7 held about 700 MB together under a stub
+      # router (docs/DEVELOPMENT.md, "Whole-map data in the api's memory").
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-7}
       # Discord sign-in, identify scope only. The client id and the redirect are
       # not secrets - they are in every authorize URL - but without them the URL
@@ -428,6 +428,9 @@ services:
       # The owner's NPS key for park alerts on the closures check (v0.7.0,
       # core.closure_sources). Empty, the NPS alerts are off.
       NPS_API_KEY: ${NPS_API_KEY:-}
+      # WMATA's developer key, the api's own (above), for the timetables' refresh
+      # (refresh_transit_schedule). Empty: Metro and Metrobus keep what is held.
+      WMATA_API_KEY: ${WMATA_API_KEY:-}
       # The closures refresh (refresh_dc_closures) places an advisory on its streets with the
       # self-hosted Photon and checks it with the router, so this service reaches them as the
       # api does, by the same variables.

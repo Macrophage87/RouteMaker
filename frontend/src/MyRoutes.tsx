@@ -9,7 +9,7 @@
  * the same route, the old one turned off, copied where the browser allows) and Turn off (after a second press, as
  * Delete is). Go's Menu shows the saved routes only.
  */
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { t } from "./lib/i18n.ts";
 import { Icon } from "./Icon.tsx";
 import {
@@ -91,8 +91,12 @@ export const MyRoutes = planScoped(function MyRoutes({ version, onOpen, onExport
       setShowing((now) => (now?.id === id ? { id, list, failed: list === null } : now)),
     );
   };
+  // The latest route pressed: one that answers after another was pressed, or after the list has gone, does not open.
+  const picked = useRef(0);
+  useEffect(() => () => void (picked.current += 1), []);
   const restore = (r: SavedSummary, v: SavedVersion) => {
     if (v.id === null) return;
+    const mine = ++picked.current;
     void restoreVersion(window.location.origin, r.id, v.id).then((route) => {
       if (!route) {
         announce(RESTORE_FAILED);
@@ -100,7 +104,7 @@ export const MyRoutes = planScoped(function MyRoutes({ version, onOpen, onExport
       }
       setShowing(null);
       setReload((n) => n + 1);
-      onOpen(route, RESTORED_SAID(r.name, v));
+      if (mine === picked.current) onOpen(route, RESTORED_SAID(r.name, v));
     });
   };
 
@@ -189,7 +193,10 @@ export const MyRoutes = planScoped(function MyRoutes({ version, onOpen, onExport
                     <button
                       type="button"
                       className="link my-route-open"
-                      onClick={() => void full(r.id).then((route) => route && onOpen(route))}
+                      onClick={() => {
+                        const mine = ++picked.current;
+                        void full(r.id).then((route) => route && mine === picked.current && onOpen(route));
+                      }}
                       aria-describedby={`my-route-${r.id}`}
                     >
                       {r.name}

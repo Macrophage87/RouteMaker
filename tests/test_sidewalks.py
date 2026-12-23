@@ -10,6 +10,7 @@ tests/test_tile_build_sidewalk_price.py.
 from __future__ import annotations
 
 import math
+import tracemalloc
 
 from pipeline import trail_closures as tc
 from pipeline.extract import Way
@@ -155,6 +156,10 @@ def test_the_bicycle_open_reading_follows_upstream():
     assert sw.bicycle_open({"highway": "service", "service": "driveway"})
     assert not sw.bicycle_open({"highway": "residential", "access": "private"})
     assert sw.bicycle_open({"highway": "residential", "access": "private", "bicycle": "yes"})
+    assert not sw.bicycle_open({"highway": "residential", "access": "military"})
+    assert not sw.bicycle_open({"highway": "trunk", "motorroad": "yes"})
+    assert not sw.bicycle_open({"highway": "trunk", "motorroad": "yes", "bicycle": "use_sidepath"})
+    assert sw.bicycle_open({"highway": "trunk", "motorroad": "yes", "bicycle": "yes"})
     assert not sw.bicycle_open({"highway": "motorway"})
     assert not sw.bicycle_open({"highway": "steps"})
     assert not sw.bicycle_open({"highway": "footway"})
@@ -1630,3 +1635,20 @@ def test_a_connector_mapped_as_a_sidewalk_is_marked_a_connector():
     for variant in (variants.Variant.PAVED, variants.Variant.EBIKE):
         assert sidewalk_derived(variant, 1, {1}, set(), set(), roadless={1}) == {"link_walk": True}
         assert sidewalk_derived(variant, 1, {1}, {1}, set()) == {}
+
+
+def test_ways_elsewhere_cost_the_crosswalk_rule_little_memory():
+    """Only nodes on a crosswalk or a corner sidewalk need the ways through them listed.
+    Every node of every way was listed once, gigabytes on the whole map (2026-12-23)."""
+    places = [(-77.0, 39.0 + i / 10000) for i in range(10)]
+    far = [
+        (10**9 + w, TRAIL, list(range(10**10 + w * 10, 10**10 + w * 10 + 10)), places)
+        for w in range(3000)
+    ]
+    tracemalloc.start()
+    try:
+        assert sw.trail_crossings(little_falls() + far) == {201}
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 1_000_000, "about 16 MB when every node is listed"

@@ -11,6 +11,7 @@ import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from test_coverage_areas import two_areas  # noqa: F401  (a fixture)
 from test_route_api import FakeRouter, db  # noqa: F401  (db: the fixture the route tests use)
 
 from core import presets, reach, routing
@@ -234,6 +235,23 @@ class TestRings:
         assert calls(fake)[-1]["costing_options"]["pedestrian"]["use_lit"] == (
             run_plan.USE_LIT_AFTER_DARK
         )
+
+    def test_a_run_ring_is_dark_by_the_sun_where_it_starts(
+        self,
+        client,
+        router,
+        monkeypatch,
+        two_areas,  # noqa: F811
+    ) -> None:
+        # Still light in Naples at 5:45 pm on 23 December, dark in Washington.
+        at = datetime(2026, 12, 23, 22, 45, tzinfo=UTC)
+        monkeypatch.setattr(reach.work_zones, "ride_moment", lambda when, now=None: at)
+        fake = router(FakeRouter({"isochrone": isochrone_answer}))
+        for point in ([-81.7948, 26.1420], HERE):
+            answer = post(client, {"points": [point], "preset": "run", "when": "weekday_offpeak"})
+            assert answer.status_code == 200, answer.content
+        naples, washington = (p["costing_options"]["pedestrian"] for p in calls(fake))
+        assert "use_lit" not in naples and "use_lit" in washington
 
     def test_mountain_bike_rings_say_the_trail_level_is_not_held(self, client, router) -> None:
         router(FakeRouter({"isochrone": isochrone_answer}))

@@ -7,7 +7,7 @@ import type { RouteResponse } from "./api.ts";
 import { startDials } from "./dials.ts";
 import type { LonLat } from "./geo.ts";
 import { rideModel } from "./navigate.ts";
-import { parseGpx } from "./gpx.ts";
+import { parseGpx } from "./gpxParse.ts";
 import { readGpx } from "./gpxImport.ts";
 import { trackGpx, verbatimDownload, verbatimFileName } from "./gpxVerbatim.ts";
 import {
@@ -99,8 +99,8 @@ test("a fixed route says so in its row (the owner, 2026-11-10)", () => {
 
 test("a saved plan's row names its ride type; a file's does not (backlog 2026-11-12)", () => {
   assert.match(rowDetails({ distance_m: 7600, created_at: "2026-10-15T12:00:00Z", source: "plan", preset: "gravel" }), /^4\.7 mi \(7\.6 km\) · Gravel · Saved Oct 15, 2026$/);
-  assert.doesNotMatch(rowDetails({ distance_m: 7600, created_at: "2026-10-15T12:00:00Z", source: "gpx", preset: "default" }), /Default/);
-  assert.match(rowDetails({ distance_m: 7600, created_at: "2026-10-15T12:00:00Z", source: "plan", preset: "kids" }), / · Novice and Nervous · /);
+  assert.doesNotMatch(rowDetails({ distance_m: 7600, created_at: "2026-10-15T12:00:00Z", source: "gpx", preset: "default" }), /Everyday/);
+  assert.match(rowDetails({ distance_m: 7600, created_at: "2026-10-15T12:00:00Z", source: "plan", preset: "kids" }), / · Calm · /);
 });
 
 test("a fixed route: the Save form's box, never compared with today's map, and ridden without re-routing (the owner, 2026-11-10)", () => {

@@ -90,10 +90,13 @@ RANDOM_ID_CEILING = 2**53
 DAY_ZONE = ZoneInfo("America/New_York")
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-# A phone number: 7 or more digits, with the usual separators between them ("2019-2021" is two
-# years, not a number: fewer than 7 digits).
+# A phone number: 7 or more digits, with the usual separators between them.
 PHONE = re.compile(r"(?<!\w)\+?\(?\d[\d\s().-]{5,}\d(?!\w)")
 PHONE_DIGITS = 7
+# Two years or a block ("2019-2021", "1200-1300"), with at most two other digits beside it: no
+# US number is written so.
+RANGE = re.compile(r"(?<!\d)\d{4}\s?-\s?\d{4}(?!\d)")
+RANGE_OTHER_DIGITS = 2
 
 
 class Dropped(Exception):
@@ -142,13 +145,21 @@ def device_hash(address: str, day=None) -> str:
     return hmac.new(key, f"{day.isoformat()}|{address}".encode(), hashlib.sha256).hexdigest()
 
 
+def _digits(text: str) -> int:
+    return sum(c.isdigit() for c in text)
+
+
+def _phone(found: str) -> bool:
+    if _digits(found) < PHONE_DIGITS:
+        return False
+    rest, ranges = RANGE.subn("", found)
+    return not ranges or found.startswith("+") or _digits(rest) > RANGE_OTHER_DIGITS
+
+
 def screen(text: str) -> str:
     """Other's words with e-mail addresses and phone numbers taken out."""
     text = EMAIL.sub(REMOVED, text)
-    return PHONE.sub(
-        lambda m: REMOVED if sum(c.isdigit() for c in m.group()) >= PHONE_DIGITS else m.group(),
-        text,
-    )
+    return PHONE.sub(lambda m: REMOVED if _phone(m.group()) else m.group(), text)
 
 
 def reason_words(reasons: list[str], other: str) -> str:
