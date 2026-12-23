@@ -122,7 +122,7 @@ import { attachRailInteraction, type StationFound } from "./railInteraction.ts";
 import { failedTiles, stressProbe, type TileErrorEvent } from "./lib/stressProtocol.ts";
 import federalLandUrl from "./federal-data/federal-land.json?url";
 import restrictedSitesUrl from "./restricted-data/restricted-sites.json?url&no-inline";
-import { addRestrictedSites } from "./lib/restrictedSites.ts";
+import { addRestrictedSites, restrictedSitesFeed } from "./lib/restrictedSites.ts";
 import { addDcMask } from "./lib/dcBoundary.ts";
 import { addFederalLand, loadFederalLand, setFederalVisibility, type FederalData, type FederalMap } from "./lib/federalLand.ts";
 import type { FederalStatus } from "./lib/federalLegend.ts";
@@ -131,7 +131,7 @@ import { addWaterRestrooms, setWaterPrefs, waterLayerBefore, WATER_SOURCE_ID, ty
 import { addBeaches, type BeachData, type BeachMap } from "./lib/beaches.ts";
 import { attachWaterInteraction } from "./waterInteraction.ts";
 import { MASS_LAYER_IDS, massLayerIds } from "./massStyle.js";
-import { addClimbs, climbsUnder, CLIMBS_FROM_DEFAULT, CLIMBS_SOURCE_ID, setClimbsFrom, setClimbsOn, setTrailClimbs, subscribeHideBusy, type Climb, type ClimbCategory, type ClimbsMap } from "./lib/climbs.ts";
+import { addClimbs, climbsUnder, CLIMBS_FROM_DEFAULT, CLIMBS_SOURCE_ID, feedClimbs, fedClimbs, setClimbsFrom, setClimbsOn, setTrailClimbs, subscribeHideBusy, type Climb, type ClimbCategory, type ClimbsMap } from "./lib/climbs.ts";
 import { attachClimbInteraction } from "./climbInteraction.ts";
 import { climbCardAfterClose } from "./lib/climbCard.ts";
 import type { When } from "./lib/dials.ts";
@@ -973,18 +973,28 @@ export function MapView(props: Props) {
     /** True for the rest of the click that closed a climb card, so no water or federal card opens under it. */
     let climbClosing = false;
     let climbById = new Map<string, Climb>();
-    /** Add the Climbs layer when its data has come, then show or hide it with the switch. */
+    /** What the climbs' sources hold (lib/climbs.ts fedClimbs): fed again only when one of these changes. */
+    let climbsFed: { data: readonly Climb[] | null | undefined; on: boolean; from: ClimbCategory } | null = null;
+    /** Add the Climbs layer when its data has come, then show or hide it with the switch, holding only the climbs shown. */
     const syncClimbs = () => {
       const on = callbacks.current.climbsOn === true;
+      const from = callbacks.current.climbsFrom ?? CLIMBS_FROM_DEFAULT;
+      const data = callbacks.current.climbs;
       if (map.getSource(CLIMBS_SOURCE_ID)) {
         setClimbsOn(map as unknown as ClimbsMap, on);
-        setClimbsFrom(map as unknown as ClimbsMap, callbacks.current.climbsFrom ?? CLIMBS_FROM_DEFAULT);
+        setClimbsFrom(map as unknown as ClimbsMap, from);
+        if (!climbsFed || climbsFed.data !== data || climbsFed.on !== on || climbsFed.from !== from) {
+          const fed = fedClimbs(data ?? [], on, from);
+          feedClimbs(map as unknown as ClimbsMap, fed);
+          climbById = new Map(fed.map((c) => [c.id, c]));
+          climbsFed = { data, on, from };
+        }
         climbCard?.close();
         return;
       }
-      const data = callbacks.current.climbs;
       if (!data || data.length === 0) return;
-      climbById = new Map(data.map((c) => [c.id, c]));
+      climbsFed = { data, on, from };
+      climbById = new Map(fedClimbs(data, on, from).map((c) => [c.id, c]));
       // Under the street names, so a name is never drawn under a climb's dashes or summit (the owner, 2026-10-20:
       // "The climb dots go over the road name"): the names are placed first and a summit gives way to one, as two
       // summits give way to each other. Under the route, the water and the stations too. Without the names, the route.
@@ -992,7 +1002,7 @@ export function MapView(props: Props) {
       // all. In a ride the names are lifted over the route (lib/rideLabelOrder.ts): the climbs go under the route, and
       // under the names once home.
       const underNames = climbsTarget(map.getStyle().layers.map((layer) => layer.id), labelHomes.current);
-      addClimbs(map as unknown as ClimbsMap, data, on, iconPixelRatio(), underNames, callbacks.current.climbsFrom ?? CLIMBS_FROM_DEFAULT);
+      addClimbs(map as unknown as ClimbsMap, data, on, iconPixelRatio(), underNames, from);
     };
     const anyPopupOpen = () => popupsOpen(popup.current, rail, map.getContainer());
     /** Bring the federal-land layers in line with props.federalVisible, loading the data the first time. */
@@ -1511,7 +1521,11 @@ export function MapView(props: Props) {
       addDcMask(map, callbacks.current.massArea === true, new Set(stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id)));
       // The closed sites (military areas, secure federal campuses, closed refuge land; lib/restrictedSites.ts): washed,
       // hatched and named, under the labels and the overlays. Always on: a map style, not a layer to choose.
-      addRestrictedSites(map, restrictedSitesUrl, darkMapOn(), new Set(stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id)));
+      // Only the sites near the view, from the zoom they show at (lib/restrictedSites.ts restrictedSitesFeed).
+      addRestrictedSites(map, darkMapOn(), new Set(stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id)));
+      const sites = restrictedSitesFeed(map, restrictedSitesUrl);
+      map.on("move", sites.update);
+      sites.update();
       // Plan mode's ghost (v0.7.0, lib/planFirst.ts): the route before the last update, dashed, under the route.
       map.addSource(GHOST_SOURCE, { type: "geojson", data: ghostData(callbacks.current.ghost) });
       map.addLayer({

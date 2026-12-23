@@ -13,7 +13,8 @@ the project's OSM extract (on the PC: `python3 scripts/build_restricted_sites.py
 | OpenStreetMap, via the project's own extract; hand-drawn areas from OSM geometry, each with its `source` page | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)" |
 | U.S. Fish and Wildlife Service, Patuxent Research Refuge North Tract map, 2026-06: evidence for the Patuxent closed area's outline | Public domain (a U.S. federal government work) | none needed; credited in the About page's Acknowledgements |
 
-The front end loads the file when the map has loaded (`src/lib/restrictedSites.ts`, imported with
+The front end loads the file the first time the map is zoomed in near where the sites show, and gives
+the map only the sites near the view (`src/lib/restrictedSites.ts` restrictedSitesFeed, imported with
 `?url&no-inline`, so it is its own hashed file under `/assets/`, as `climb-data/` and `interval-data/`
 are). The service worker leaves it out of its precache (`LAZY_ASSET` in `src/sw/swCore.mjs`), so
 installing the app does not download its 3.8 MB; the sites are shaded a moment after the first paint.
