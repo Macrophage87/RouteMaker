@@ -51,7 +51,7 @@ export const COMMUTER_MIN_ZOOM = 18;
  * owner, 2026-12-23: "Commuter busses and metro busses should have different colors"): the light map's 4.2:1 or more
  * on its surfaces, its white bus 7.1:1; the dark map's 3.4:1 or more, its near-black bus 5.4:1.
  */
-export const COMMUTER_TILE = "#6d28d9";
+export const COMMUTER_TILE = "#7e22ce";
 export const COMMUTER_TILE_DARK_MAP = "#a78bfa";
 export const STOP_NAME_MIN_ZOOM = 12;
 /** The box asked for is snapped to this grid, in degrees, so a pan back is the browser's cache. */
