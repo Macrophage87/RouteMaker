@@ -4,6 +4,7 @@
  * Nothing scores scenery; the rider judges it from the map, so each is shown with
  * the figures that are not a matter of taste.
  */
+import { climbKnown } from "./climbKnown.ts";
 import type { RouteResponse } from "./api.ts";
 import { formatClimb, formatDistance, formatDuration } from "./format.ts";
 import { NEIGHBOUR_NAME } from "./neighbours.ts";
@@ -44,7 +45,8 @@ export interface CandidateStats {
   trailM: number;
   red: number;
   orange: number;
-  climbM: number;
+  /** Null where it is not known (climbKnown). */
+  climbM: number | null;
   effortM: number | null;
   /** How far past the rider's target distance it is, or null (within it, or none set). */
   overTargetM: number | null;
@@ -68,7 +70,7 @@ export function statsOf(route: RouteResponse, rank: number): CandidateStats {
     trailM: (facility.path ?? 0) + (facility.protected ?? 0),
     red: junctions.filter((j) => j.severity === "red").length,
     orange: junctions.filter((j) => j.severity === "orange").length,
-    climbM: route.climb_m,
+    climbM: climbKnown(route) ? route.climb_m : null,
     effortM: route.effort_m ?? null,
     overTargetM: overTarget(route),
     turns: route.description == null ? null : turnTotal(route),
@@ -103,7 +105,7 @@ export function statsLine(stats: CandidateStats): string {
   if (stats.waitS !== null && stats.waitS >= 30) parts.push(`${formatDuration(stats.waitS)} waiting at lights and stops`);
   if (stats.trailM >= SAID_AS_ZERO_M) parts.push(`${formatDistance(stats.trailM)} on paths and protected lanes`);
   if (stats.unpavedM !== null && stats.unpavedM >= SAID_AS_ZERO_M) parts.push(`${formatDistance(stats.unpavedM)} unpaved`);
-  if (stats.climbM > 0) parts.push(`climb ${formatClimb(stats.climbM)}`);
+  if (stats.climbM) parts.push(`climb ${formatClimb(stats.climbM)}`);
   if (stats.effortM !== null) parts.push(`effort equal to ${formatDistance(stats.effortM)} on the flat`);
   return parts.join(", ");
 }

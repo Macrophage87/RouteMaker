@@ -61,7 +61,7 @@ from django.utils.html import json_script
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_safe
 
-from . import ratelimit, share_preview, shared_routes
+from . import ratelimit, route_sketch, share_preview, shared_routes
 
 BRAND = share_preview.BRAND
 INDEX_TITLE = "Featured routes"
@@ -202,10 +202,11 @@ def stats_of(answer: dict, preset: str, planned_on: date) -> dict:
         value = answer.get(key)
         return float(value) if isinstance(value, int | float) else None
 
+    known = route_sketch.climb_known(answer)
     return {
         "distance_m": number("distance_m"),
-        "climb_m": number("climb_m"),
-        "descent_m": number("descent_m"),
+        "climb_m": number("climb_m") if known else None,
+        "descent_m": number("descent_m") if known else None,
         "duration_s": number("duration_s"),
         "preset": preset,
         "planned_on": planned_on.isoformat(),

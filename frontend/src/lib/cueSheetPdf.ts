@@ -14,6 +14,7 @@
  * footer of every page (PLAN.md's per-format slot: "PDF a footer") and once at the end. Nothing depends on the
  * clock, so one route gives the same bytes.
  */
+import { climbKnown } from "./climbKnown.ts";
 import type { RouteResponse } from "./api.ts";
 import { parkNoticesOf, noticeMarkerName } from "./closureMap.ts";
 import { abbreviateStreet, creditLine, crossedRoad, routeCues, type CourseCueType, type RouteCue } from "./course.ts";
@@ -130,9 +131,10 @@ export function rowDistance(row: Pick<CueRow, "atM">): string {
 }
 
 /** The sheet's summary line: distance, climb and descent, and the moving time where the route has one. */
-export function summaryLine(route: Pick<RouteResponse, "distance_m" | "climb_m" | "descent_m" | "duration_s">): string {
+export function summaryLine(route: Pick<RouteResponse, "distance_m" | "climb_m" | "descent_m" | "duration_s"> & Partial<Pick<RouteResponse, "profile" | "offline">>): string {
   const time = route.duration_s > 0 ? ` Moving time about ${formatDuration(route.duration_s)}.` : "";
-  return `Distance ${formatDistance(route.distance_m)}. Climb ${formatClimb(route.climb_m)}, descent ${formatClimb(route.descent_m)}.${time}`;
+  const climb = climbKnown(route) ? ` Climb ${formatClimb(route.climb_m)}, descent ${formatClimb(route.descent_m)}.` : "";
+  return `Distance ${formatDistance(route.distance_m)}.${climb}${time}`;
 }
 
 /** The route's warnings, as the route's own notices word them: an Avoid-rated junction, the traffic-tolerant ride, parks to check. */

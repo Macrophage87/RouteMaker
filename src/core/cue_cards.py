@@ -34,6 +34,7 @@ from . import (
     cue_glyphs_road,
     cue_glyphs_small,
     cue_glyphs_turn,
+    route_sketch,
 )
 from .route_picture import Canvas
 from .share_preview import _glyph_data, fold
@@ -579,7 +580,7 @@ def pages(answer: dict, title: str, vias=(), names=None, credit: str = "", notes
     summary = f"Distance {distance / METRES_PER_MILE:.1f} mi ({distance / 1000:.1f} km)." + (
         f" Climb {round(float(answer['climb_m']) * 3.28084):,} ft"
         f" ({round(float(answer['climb_m'])):,} m)."
-        if answer.get("climb_m") is not None
+        if answer.get("climb_m") is not None and route_sketch.climb_known(answer)
         else ""
     )
 

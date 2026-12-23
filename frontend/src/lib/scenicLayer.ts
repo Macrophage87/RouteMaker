@@ -198,7 +198,7 @@ export function ScenicSection({ on, onChange, status = "", drawn = on }: { on: b
 
 export const SCENIC_LEGEND_TEXT =
   "Scenic: thin teal lines either side of a rustic road, a scenic byway, the East Coast Greenway or a US Bicycle Route " +
-  "(the stress colour stays inside); solid teal dots for covered bridges, named, and teal rings for viewpoints. The road panel names each.";
+  "(the stress color stays inside); solid teal dots for covered bridges, named, and teal rings for viewpoints. The road panel names each.";
 
 /** The legend's one entry: the casing round a road's line, and the words. */
 export function ScenicLegend(): ReactElement {
