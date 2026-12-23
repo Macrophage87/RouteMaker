@@ -5694,7 +5694,7 @@ RIDE_OPTIONS = {
         "description": (
             "The ride type; pick the one that fits the ask. default: Everyday, for everyday riding."
             " trailmaxxing: the calmest route, directness second (stress 100, honours"
-            " target_miles). novice: Low traffic, every road read one stress level up."
+            " target_miles). novice: Calm, every road read one stress level up."
             " group-ride: a club ride. mass-ride: a large group on the direct roadway (no loops,"
             " stress and hills held low). mountain-goat: seeks climbs. mountain-bike: trails by"
             " IMBA level. gravel: unpaved welcome. fast: as direct as possible. road-bike: a"
@@ -5841,7 +5841,7 @@ RIDE_OPTIONS = {
     },
     "novice_legs": {
         "type": "boolean",
-        "description": "Transit ride types only: plan the bike legs as Low traffic does.",
+        "description": "Transit ride types only: plan the bike legs as Calm does.",
     },
     "trails_off": {
         "type": "boolean",
@@ -11407,7 +11407,7 @@ PROMPTS = (
         ],
         "text": (
             "Plan a family bike ride from {start}{end_said}{miles_said} with RouteMaker:"
-            " plan_route with ride type novice (Low traffic){loop_said}. Aim for no miles"
+            " plan_route with ride type novice (Calm){loop_said}. Aim for no miles"
             " at LTS 3 and up: where busy_stretches is not empty, revise_route to avoid them or"
             " tell me where they are. Say the steep grades too." + SAY_IT_SHORT
         ),

@@ -3267,7 +3267,7 @@ unmeasured. The score charges it for each red (`refine.red_price_s`), and the wo
 counts each red a longer route takes off at that price at least (`refine.red_price_saved_m`:
 the price's riding at the plan's flat speed over `worth_ratio`, less what the junction's own
 cost counted), so one red avoided buys up to that much riding, where its cost alone bought
-twice 2,000 to 4,500 ft. Low traffic keeps its own treatment of LTS 4 and up as Avoid.
+twice 2,000 to 4,500 ft. Calm keeps its own treatment of LTS 4 and up as Avoid.
 
 There is no cap on the detour. The search keeps the best-scoring candidate, and
 never one that is busier than the router's own route ("Traffic wins", OWNER-DECISIONS
@@ -6431,7 +6431,7 @@ puts it, at most two presses away.
   (Favorites, Mine, Fun and training, Groups and work, search) and Settings (the Ride settings
   screen, with Go starts on). A pick closes it. The type in use, Go's own and starred ones that are
   not commute types get one extra row. Ride types that make no sense where the trip starts are left
-  out here, in Plan's dialog, in the lists of what Go starts on and in Low traffic's transit offer (`lib/ridePlaces.ts`, from
+  out here, in Plan's dialog, in the lists of what Go starts on and in Calm's transit offer (`lib/ridePlaces.ts`, from
   `GET /api/coverage`); the one in use never is.
 - **Go's start** (the owner, 2026-10-11: "in go, make the current location the starting
   location by default"; `lib/appMode.ts` `shouldAskGoStart`, `goStartLine`, `goRouteStart`):
@@ -9295,7 +9295,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   busy metres read the timed closures on that graph, `routing.car_free_reading`: hunt 3, T3-4),
   round the closures to bicycles and the roads the rider
   marked closed (`workzones.foot_zones` with `on_foot` off), then with only the marked roads left
-  out where there is no way round. Walks stay on the standard graph. Low traffic's options
+  out where there is no way round. Walks stay on the standard graph. Calm's options
   (`novice_legs`) price their legs at Novice's own sliders (the top of the traffic slider, hills
   `NOVICE_HILLS`), whatever the request sends: the page and the MCP tool send the transit ride
   type's starting dials (70 or 80, hills 0), which priced the "Novice" legs with Default's

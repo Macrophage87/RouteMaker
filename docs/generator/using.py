@@ -183,7 +183,7 @@ Clear says "Route cleared". </li>
 <li><strong>A later, calmer look:</strong> if the calmer-route search runs out of time, or the trip is over
 about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Direct); a calmer route found
 comes with a <strong>Use it</strong> button {c("rm_calmer_later")}.</li>
-<li><strong>Transit offer:</strong> on Low traffic, when the only way through is a busy road,
+<li><strong>Transit offer:</strong> on Calm, when the only way through is a busy road,
 <strong>Own bike + transit</strong> and <strong>Bikeshare + transit</strong> appear beside the route,
 each naming the busy stretch it avoids. A busy stretch still on the route is flagged in one line above the offer, with the road and its length, and is
 counted with the alerts when Go's sheet is pulled down to the totals; in Plan, tap it for why it stays: no calmer way was found, or a
@@ -411,7 +411,7 @@ route.</li>
 wherever pavement runs near, <strong>Paved and gravel</strong> (at first) plans as the ride type does, <strong>Easy MTB trails</strong> also
 uses mountain-bike trails rated Green and unrated ones (<a href="/about/trails.html#easy-mtb">Easy MTB trails</a>), and
 <strong>MTB trails up to Level 2, 3 or 4</strong> uses any trail up to that level, planned on Mountain Bike's map. All
-six are on Everyday, Trailmaxxing, Group Ride, Direct, Cargo, Low traffic, Tandem and Mountain Bike; Gravel, Mountain
+six are on Everyday, Trailmaxxing, Group Ride, Direct, Cargo, Calm, Tandem and Mountain Bike; Gravel, Mountain
 Goat, E-bike and Mass Ride have Paved only and Paved and gravel. On Mountain Bike it is the hardest trail level (MTB trails up to
 Level 2 at first), and Paved and gravel or Paved only rides no mountain-bike trail. Not on Road Bike, always paved; or on foot,
 Run, the share-bike and transit ride types. Kept in the plan's link
@@ -918,7 +918,7 @@ about 820 ft [250 m]) in a street drawn at zoom 12 or 13 show from zoom 12, whil
 nothing and a dead end such as a cul-de-sac wait for zoom 14. On- and off-ramps wait for zoom 14 everywhere
 unless they have a bike lane or path or are a popular corridor.
 Where lines cross, the calmer way is drawn on top.</li>
-<li><strong>Steep grade marks</strong> (in the Traffic stress section): on Mass Ride, where this section is titled "Riders per minute at 6 to 8 mph (10 to 13 km/h)", and on Low traffic, Cargo, Tandem and E-bike, this section's key also has the route's <strong>steep grade</strong>
+<li><strong>Steep grade marks</strong> (in the Traffic stress section): on Mass Ride, where this section is titled "Riders per minute at 6 to 8 mph (10 to 13 km/h)", and on Calm, Cargo, Tandem and E-bike, this section's key also has the route's <strong>steep grade</strong>
 marks: a rounded orange square where the grade is over 5% and a red one over 8%, uphill or downhill (on E-bike,
 downhill only), with a
 ramp that rises left to right for uphill and falls for downhill in the direction you ride. From zoom 13 the
@@ -1193,7 +1193,7 @@ are signed in; changing it reloads the app, as Language does. In a ride's settin
 instead and the ride carries on; the reload waits until you press Done on the ride summary.</li>
 <li><strong>Spanish</strong> covers the whole app. It changes the app's words and the voice (Spanish cues are said
 in US Spanish). The route's own sentences come in Spanish too, in Go and Plan: the <strong>Directions</strong>, hazard
-and work-zone lines, steep grades, climbs, Low traffic walk-your-bike lines and Avoid-rated junction
+and work-zone lines, steep grades, climbs, Calm walk-your-bike lines and Avoid-rated junction
 notices. Street, trail and place names and agency notices stay as
 written, and miles stay first. Go, Ride, Roam, Settings, the place search, Plan and the route's summary (the elevation chart and
 its key, stress figures, junction lists and the directions' controls), Suggest, My routes and shared links are in

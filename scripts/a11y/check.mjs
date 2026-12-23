@@ -4614,14 +4614,14 @@ if (mine(16)) {
 }
 
 // ---- 26. Riding with kids (FOLLOWUP-KIDS-PRESET, OWNER-DECISIONS 240 (B)): a ride type like any other, by keyboard and screen reader ----
-// Low traffic takes its place since 9e50f609 (hills -60, the API's "novice"; an old "kids" link opens it): the
+// Calm takes its place since 9e50f609 (hills -60, the API's "novice"; an old "kids" link opens it): the
 // checks below are the same, for it.
 // Every ride type: 20 since Road Bike (#884), Walk and Walk + transit (#888), Run (#901) and Tandem (#1070), in the dialog's
 // three groups (lib/rideTypeGroups.ts: Transportation 10, Adventure 8, Group 2).
 if (mine(10)) {
   const p = await open({ route: S_KIDS, hash: hashFor("default", 70) });
   await openRide(p);
-  const kidsCard = "[...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Low traffic')";
+  const kidsCard = "[...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Calm')";
   await p.eval("document.querySelector('.ride-type-current button').focus(); true");
   await p.enter();
   await sleep(300);
@@ -4629,12 +4629,12 @@ if (mine(10)) {
     return { open: d.open, modal: d.matches(':modal'), cards: d.querySelectorAll('.ride-type-card > button:not(.ride-fav)').length,
       kids: !!k, pressed: k?.getAttribute('aria-pressed'), hint: k?.querySelector('.hint')?.textContent, said: k?.querySelector('.visually-hidden')?.textContent }; })()`);
   // Plan streamline (2026-10-17): each card shows its gist; the full sentence is said with it, and shown by What each does.
-  check("kids: the ride-type dialog is modal and offers Low traffic among every ride type, with its gist shown and its sentence said",
+  check("kids: the ride-type dialog is modal and offers Calm among every ride type, with its gist shown and its sentence said",
     offered.open && offered.modal && offered.cards === 20 && offered.kids && offered.hint === "Busy streets avoided hard, for new riders." && /^For riders new to traffic: /.test(offered.said ?? ""), JSON.stringify(offered));
   check("kids: its card is a toggle button, not pressed while another ride type is in use", offered.pressed === "false", JSON.stringify(offered.pressed));
   await p.eval(`${kidsCard}.setAttribute('data-kids', ''); true`);
   const card = await axNode(p, "button[data-kids]");
-  check("kids: the card's accessible name starts with its label", card?.role === "button" && /^Low traffic\b/.test(card?.name ?? ""), JSON.stringify(card));
+  check("kids: the card's accessible name starts with its label", card?.role === "button" && /^Calm\b/.test(card?.name ?? ""), JSON.stringify(card));
   const before = p.routeRequests;
   await p.eval(`${kidsCard}.focus(); true`);
   await p.enter();
@@ -4645,7 +4645,7 @@ if (mine(10)) {
   await pressRoute(p);
   await sleep(2500);
   check("kids: choosing it with Enter closes the dialog and gives the focus back to Change", !chosen.open && chosen.focus, JSON.stringify(chosen));
-  check("kids: the ride type line says Low traffic, with its gist, and its sentence to a screen reader", chosen.ride === "Low traffic" && chosen.hint === "Busy streets avoided hard, for new riders." && /For riders new to traffic: /.test(chosen.said ?? ""), JSON.stringify(chosen));
+  check("kids: the ride type line says Calm, with its gist, and its sentence to a screen reader", chosen.ride === "Calm" && chosen.hint === "Busy streets avoided hard, for new riders." && /For riders new to traffic: /.test(chosen.said ?? ""), JSON.stringify(chosen));
   const sent = JSON.parse(p.routeBodies.at(-1) || "{}");
   const hash = await p.eval("location.hash");
   check("kids: it plans nothing until Route, which plans once, at the top of the traffic slider with hills toward avoid, and the link carries it",
@@ -4659,8 +4659,8 @@ if (mine(10)) {
   // Edit-route redesign (2026-10-18): the ride type's own button says the type; the Ride settings line, the sliders.
   const line = await axNode(p, ".ride-line-button");
   const typeButton = await axNode(p, ".ride-type-current button");
-  check("kids: the ride type's button says Low traffic, and the Ride settings line where the sliders are",
-    /^Low traffic\b[\s\S]*Change$/.test(typeButton?.name ?? "") && /^Ride settings\s*:\s*calmest, hills up to 4%/.test(line?.name ?? ""), JSON.stringify({ type: typeButton?.name, line: line?.name }));
+  check("kids: the ride type's button says Calm, and the Ride settings line where the sliders are",
+    /^Calm\b[\s\S]*Change$/.test(typeButton?.name ?? "") && /^Ride settings\s*:\s*calmest, hills up to 4%/.test(line?.name ?? ""), JSON.stringify({ type: typeButton?.name, line: line?.name }));
   check("kids: the target distance is offered, as at the top of the traffic slider", (await p.eval("document.querySelectorAll('input[placeholder=Default]').length")) === 1);
   await p.eval("document.querySelector('.ride-type-current button').focus(); true");
   await p.enter();
@@ -4678,10 +4678,10 @@ if (mine(1)) {
   const ride = await p.eval("document.querySelector('.ride-type-current strong')?.textContent");
   await p.eval("document.querySelector('.ride-type-current button').click(); true");
   await sleep(300);
-  const fit = await p.eval(`(() => { const k = [...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Low traffic');
+  const fit = await p.eval(`(() => { const k = [...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Calm');
     return { client: k?.clientWidth, scroll: k?.scrollWidth, page: document.documentElement.scrollWidth, width: innerWidth }; })()`);
-  check("kids at 320 px: an old \"kids\" link opens on Low traffic, and its card fits with nothing spilling sideways",
-    ride === "Low traffic" && fit.scroll <= fit.client + 1 && fit.page <= fit.width, JSON.stringify({ ride, fit }));
+  check("kids at 320 px: an old \"kids\" link opens on Calm, and its card fits with nothing spilling sideways",
+    ride === "Calm" && fit.scroll <= fit.client + 1 && fit.page <= fit.width, JSON.stringify({ ride, fit }));
   await p.shot(`${SHOTS}/kids_320.png`);
   await p.close();
 }
@@ -5025,7 +5025,7 @@ if (mine(14)) {
     return { shown: !sheet.hidden, tiles: [...sheet.querySelectorAll('.ride-tile')].map((x) => x.getAttribute('aria-label') ?? [...x.querySelectorAll('.ride-tile-name, .ride-tile-name :not([aria-hidden=true])')].at(-1).textContent.trim()), pressed: [...sheet.querySelectorAll('.ride-tile[aria-pressed=true]')].map((x) => x.textContent.trim()),
       small: all.filter((x) => x.getBoundingClientRect().height < 44 || x.getBoundingClientRect().width < 44).map((x) => x.textContent.trim()), onScreen: foot.bottom <= innerHeight, focus: document.activeElement?.tagName }; })()`);
   check("go: the ride type popup has the ten commute types on one screen, the one in use pressed, transit ones named in words, 44 px each, its heading focused",
-    rideSheet.shown && JSON.stringify(rideSheet.tiles) === JSON.stringify(["Everyday", "Low traffic", "Direct", "E-bike", "Cargo", "Bikeshare", "Walk", "My bike with transit", "Bikeshare with transit", "Walk with transit"]) &&
+    rideSheet.shown && JSON.stringify(rideSheet.tiles) === JSON.stringify(["Everyday", "Calm", "Direct", "E-bike", "Cargo", "Bikeshare", "Walk", "My bike with transit", "Bikeshare with transit", "Walk with transit"]) &&
       JSON.stringify(rideSheet.pressed) === JSON.stringify(["Everyday"]) && rideSheet.small.length === 0 && rideSheet.onScreen && rideSheet.focus === "H2", JSON.stringify(rideSheet));
   await p.shot(`${SHOTS}/go_390.png`);
   await p.close();

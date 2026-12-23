@@ -35,7 +35,7 @@ ratings</a>.</p>
 <h2 id="glance">At a glance</h2>
 {fig.GLANCE_RIDE_TYPES}
 <ul>
-<li><strong>Transportation:</strong> Everyday, Low traffic, E-bike, Cargo, Bikeshare, Rebalance
+<li><strong>Transportation:</strong> Everyday, Calm, E-bike, Cargo, Bikeshare, Rebalance
 Ride, Own Bike + transit, Bikeshare + transit, Walk, Walk + transit.</li>
 <li><strong>Adventure:</strong> Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike, Run.</li>
 <li><strong>Group:</strong> Group Ride and Mass Ride.</li>
@@ -71,7 +71,7 @@ COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 800 456" role="img" aria-labelledby="fig-starts-t fig-starts-d" focusable="false" style="min-width:576px">
 <title id="fig-starts-t">Where each ride type starts the traffic slider</title>
-<desc id="fig-starts-d">A dot chart of starting slider positions. Mass Ride 0, locked. Direct 10. Group Ride, Mountain Goat and Road Bike 40. Everyday, Gravel, E-bike, Own Bike plus transit and Cargo carrying cargo 70. Cargo with passengers, Tandem, Bikeshare, Bikeshare plus transit, Rebalance Ride and Mountain Bike 80. Low traffic and Trailmaxxing 100. From 80 up, RouteMaker&#x27;s own calm search runs.</desc>
+<desc id="fig-starts-d">A dot chart of starting slider positions. Mass Ride 0, locked. Direct 10. Group Ride, Mountain Goat and Road Bike 40. Everyday, Gravel, E-bike, Own Bike plus transit and Cargo carrying cargo 70. Cargo with passengers, Tandem, Bikeshare, Bikeshare plus transit, Rebalance Ride and Mountain Bike 80. Calm and Trailmaxxing 100. From 80 up, RouteMaker&#x27;s own calm search runs.</desc>
 <defs><marker id="ah-starts" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <line class="grid" x1="220.0" y1="10" x2="220.0" y2="410"/>
 <text class="ts" x="220.0" y="426" text-anchor="middle">0</text>
@@ -128,7 +128,7 @@ COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <circle cx="668.0" cy="332" r="6" class="fillacc"/>
 <text class="t" x="210" y="358" text-anchor="end">Mountain Bike</text>
 <circle cx="668.0" cy="354" r="6" class="fillacc"/>
-<text class="t" x="210" y="380" text-anchor="end">Low traffic</text>
+<text class="t" x="210" y="380" text-anchor="end">Calm</text>
 <circle cx="780.0" cy="376" r="6" class="fillacc"/>
 <text class="t" x="210" y="402" text-anchor="end">Trailmaxxing</text>
 <circle cx="780.0" cy="398" r="6" class="fillacc"/>
@@ -138,7 +138,7 @@ COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 604" role="img" aria-labelledby="fig-starts-n-t fig-starts-n-d" focusable="false">
 <title id="fig-starts-n-t">Where each ride type starts the traffic slider</title>
-<desc id="fig-starts-n-d">A dot chart of starting slider positions. Mass Ride 0, locked. Direct 10. Group Ride, Mountain Goat and Road Bike 40. Everyday, Gravel, E-bike, Own Bike plus transit and Cargo carrying cargo 70. Cargo with passengers, Tandem, Bikeshare, Bikeshare plus transit, Rebalance Ride and Mountain Bike 80. Low traffic and Trailmaxxing 100. From 80 up, RouteMaker&#x27;s own calm search runs.</desc>
+<desc id="fig-starts-n-d">A dot chart of starting slider positions. Mass Ride 0, locked. Direct 10. Group Ride, Mountain Goat and Road Bike 40. Everyday, Gravel, E-bike, Own Bike plus transit and Cargo carrying cargo 70. Cargo with passengers, Tandem, Bikeshare, Bikeshare plus transit, Rebalance Ride and Mountain Bike 80. Calm and Trailmaxxing 100. From 80 up, RouteMaker&#x27;s own calm search runs.</desc>
 <defs><marker id="ah-starts-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect x="242.8" y="10" width="57.2" height="508" fill="#57a06c" opacity="0.15"/>
 <line class="grid" x1="14.0" y1="10" x2="14.0" y2="518"/>
@@ -186,7 +186,7 @@ COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <circle cx="242.8" cy="446" r="6" class="fillacc"/>
 <text class="t" x="230.8" y="451" text-anchor="end">Mountain Bike</text>
 <circle cx="300.0" cy="474" r="6" class="fillacc"/>
-<text class="t" x="288.0" y="479" text-anchor="end">Low traffic</text>
+<text class="t" x="288.0" y="479" text-anchor="end">Calm</text>
 <circle cx="300.0" cy="502" r="6" class="fillacc"/>
 <text class="t" x="288.0" y="507" text-anchor="end">Trailmaxxing</text>
 <text class="ts" x="10" y="564" text-anchor="start">Traffic slider: 0 = direct, 100 = calmest.</text>
@@ -200,7 +200,7 @@ COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <thead><tr><th scope="col">Ride type</th><th scope="col">Traffic slider starts</th><th scope="col">Hills slider starts</th><th scope="col">Surfaces</th><th scope="col">Flat-road pace (for times)</th><th scope="col">Map used</th></tr></thead>
 <tbody>
 <tr><th scope="row">Everyday</th><td>70</td><td>8%</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h], Valhalla's hybrid bike</td><td>Standard</td></tr>
-<tr><th scope="row">Low traffic</th><td>100, every road read one level busier</td><td>4%</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]</td><td>Standard</td></tr>
+<tr><th scope="row">Calm</th><td>100, every road read one level busier</td><td>4%</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]</td><td>Standard</td></tr>
 <tr><th scope="row">E-bike</th><td>70</td><td>12%</td><td>Prefers pavement a little</td><td>15 mph [24 km/h]</td><td>E-bike (leaves out ways closed to e-bikes)</td></tr>
 <tr><th scope="row">Cargo</th><td>70 carrying cargo, 80 with passengers</td><td>4%</td><td>Avoids rough surfaces</td><td>8.7 mph [14 km/h]; assist 11.2 mph [18 km/h]</td><td>Standard (e-bike with assist)</td></tr>
 <tr><th scope="row">Direct</th><td>10</td><td>11%</td><td>Strongly prefers pavement; winding trails count as LTS 3</td><td>11.2 mph [18 km/h]</td><td>Standard</td></tr>
@@ -593,7 +593,7 @@ type, and everything else a route pays for.</p>
 <text class="ts" x="10" y="508" text-anchor="start">route, LTS 3 = 1</text>
 </svg>
 </div>
-<figcaption>On the calm ride types, the second and third sets, the search also never takes more LTS 4 or Avoid than the router's own first route. Low traffic uses the third set and reads every road and junction one level busier than it is. {c("rm_presets")}</figcaption>
+<figcaption>On the calm ride types, the second and third sets, the search also never takes more LTS 4 or Avoid than the router's own first route. Calm uses the third set and reads every road and junction one level busier than it is. {c("rm_presets")}</figcaption>
 </figure><p>From 80 on the slider up, RouteMaker's own search for calmer routes also weighs each route's exposure to busy
 roads. Each meter of a level counts as this many meters of LTS 3 {c("rm_presets")}:</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Exposure weights by set">
@@ -604,7 +604,7 @@ roads. Each meter of a level counts as this many meters of LTS 3 {c("rm_presets"
 <tr><th scope="row">Standard</th><td>Most ride types</td><td>0.03</td><td>1</td><td>2</td><td>3</td><td>Our default, not measured; LTS 2 only breaks ties</td></tr>
 <tr><th scope="row">Calm</th><td>Bikeshare, Rebalance Ride, Bikeshare + transit, Mountain Bike</td><td>0.03</td><td>1</td><td>8</td><td>16</td><td>Owner's choice; never more LTS 4 and Avoid than the router's first route</td></tr>
 <tr><th scope="row">Passenger and calmest</th><td>Trailmaxxing, Cargo with passengers, Tandem</td><td>0.25</td><td>1</td><td>8</td><td>16</td><td>Owner's choice, as Calm, with LTS 2 at a quarter</td></tr>
-<tr><th scope="row">Low traffic</th><td>Low traffic</td><td colspan="4">The passenger set, with every road read one level up: real LTS 2 counts 1, real LTS 3 counts 8, and real LTS 4 and up count as Avoid</td><td>Owner's choice</td></tr>
+<tr><th scope="row">Calm</th><td>Calm</td><td colspan="4">The passenger set, with every road read one level up: real LTS 2 counts 1, real LTS 3 counts 8, and real LTS 4 and up count as Avoid</td><td>Owner's choice</td></tr>
 </tbody>
 </table>
 </div>
@@ -618,7 +618,7 @@ TRANSPORTATION = f"""<h2 id="transportation">Transportation ride types</h2>
 <ul>
 <li><strong>Everyday:</strong> everyday riding. It prefers paths and quiet streets, even when a busier road is
 faster.</li>
-<li><strong>Low traffic:</strong> for riders new to traffic. It treats every road as one level busier and
+<li><strong>Calm:</strong> for riders new to traffic. It treats every road as one level busier and
 goes far around busy roads.</li>
 <li><strong>E-bike:</strong> for assisted riding. It times trips at 15 mph and minds hills less.</li>
 <li><strong>Cargo:</strong> for a long, heavy bike. It keeps to gentle grades and smooth surfaces and plans
@@ -701,7 +701,7 @@ own rating, and is not part of a long run.</li>
 Mountain Bike, by what its trail saves when routes are compared: about half a mile for a mile of mountain-bike trail
 and a quarter for a mile of unpaved path or track), so a long way around with no dirt or trail is held like any
 other.</li>
-<li>On Tandem, Cargo with passengers and Low traffic each mile of LTS 4 or Avoid a longer route avoids
+<li>On Tandem, Cargo with passengers and Calm each mile of LTS 4 or Avoid a longer route avoids
 counts as those ride types count it when choosing a route (as 8 miles of LTS 3), not as 2, so a shorter route is
 not kept for a long run beside fast traffic.</li>
 <li><strong>Half steps:</strong> a road at LTS 3.5 counts half as LTS 3 and half as LTS 4 wherever a longer route
@@ -734,7 +734,7 @@ map); see <a href="/about/trails.html#easy-mtb">Easy MTB trails</a>.</li>
 <li>Private drives and rough unpaved paths are planned around on every ride type
 (<a href="#options">Options for any ride type</a>).</li>
 </ul>
-<h3>Low traffic</h3>
+<h3>Calm</h3>
 <ul>
 <li><strong>Read one level busier:</strong> every road and junction is read one level busier than it is, so LTS 3
 is treated as LTS 4, and busy roads are avoided hard.</li>
@@ -1038,7 +1038,7 @@ parkways like Beach Drive as roads with cars."</li>
 <li><strong>Keep to roads:</strong> with "Keep to roads, not trails" on it plans on the roads-only map, where gravel
 counts as compacted gravel, as on other ride types.</li>
 <li>It replaces the Avoid gravel box: an older link with that box ticked on Everyday, Direct, Gravel or Mountain Goat
-opens as Road Bike. On Low traffic or Trailmaxxing it keeps its own ride type and drops the box.</li>
+opens as Road Bike. On Calm or Trailmaxxing it keeps its own ride type and drops the box.</li>
 </ul>
 <h3>Tandem</h3>
 <p>For a bicycle built for two. The rider behind does not steer, so the traffic slider starts at 80, as for Cargo

@@ -25,9 +25,9 @@ test("two taps choose a ride type: the button, then the tile, which closes the p
   await press(page, "Ride type Everyday");
   await page.until(() => popup(page));
   assert.ok(tileNames().includes("Bikeshare") && tileNames().includes("Walk with transit"));
-  await press(page, "Low traffic");
+  await press(page, "Calm");
   assert.equal(popup(page), undefined, "closed");
-  await page.until(() => page.all("button", "Ride type Low traffic")[0]);
+  await page.until(() => page.all("button", "Ride type Calm")[0]);
   await page.until(() => preset() === "novice");
 });
 
@@ -37,7 +37,7 @@ test("where there is no bikeshare or transit they are not offered, and nothing a
   const asked = page.asked.length;
   await press(page, "Ride type Everyday");
   await page.until(() => popup(page));
-  assert.deepEqual(tileNames(), ["Everyday", "Low traffic", "Direct", "E-bike", "Cargo", "Walk"]);
+  assert.deepEqual(tileNames(), ["Everyday", "Calm", "Direct", "E-bike", "Cargo", "Walk"]);
   assert.deepEqual(page.asked.slice(asked).map((r) => r.path), [], "the popup asks for nothing");
   assert.deepEqual(page.asked.filter((r) => r.path.startsWith("/api/coverage")).map((r) => r.path), ["/api/coverage"], "the same answer for everyone");
 });

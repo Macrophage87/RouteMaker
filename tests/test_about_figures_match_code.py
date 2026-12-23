@@ -110,7 +110,7 @@ STRESS_BARS = {  # stress.html fig-ride-costs: the top of each range only
         16,
     ),
     "Cargo with passengers, Tandem": ((("cargo", "people"), ("tandem", None)), 6.8, 19),
-    "Trailmaxxing, Low traffic": ((("trailmaxxing", None), ("novice", None)), 6, 11),
+    "Trailmaxxing, Calm": ((("trailmaxxing", None), ("novice", None)), 6, 11),
     "Mass Ride": ((("mass-ride", None),), 1, 1),
 }
 STRESS_TABLE = {  # stress.html #routes, the table "Calm miles per mile"
@@ -130,7 +130,7 @@ STRESS_TABLE = {  # stress.html #routes, the table "Calm miles per mile"
         (3.2, 6.8),
         (16, 19),
     ),
-    "Trailmaxxing, Low traffic": (
+    "Trailmaxxing, Calm": (
         (("trailmaxxing", None), ("novice", None)),
         (6, 6),
         (11, 11),
@@ -284,7 +284,7 @@ STARTS = {
     "Bikeshare + transit": (("bikeshare-transit", None), 80),
     "Rebalance Ride": (("rebalance", None), 80),
     "Mountain Bike": (("mountain-bike", None), 80),
-    "Low traffic": (("novice", None), 100),
+    "Calm": (("novice", None), 100),
     "Trailmaxxing": (("trailmaxxing", None), 100),
 }
 NOTCHES = (

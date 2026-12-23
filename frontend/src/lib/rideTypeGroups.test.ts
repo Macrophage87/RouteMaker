@@ -41,7 +41,7 @@ test("the groups are the owner's: Transportation (Rebalance Ride with it, P3), A
 });
 
 test("F9. The common types first, the other groups folded; a search shows them all flat", () => {
-  // The four exist, and are Everyday, Low traffic, Bikeshare and Own Bike + transit.
+  // The four exist, and are Everyday, Calm, Bikeshare and Own Bike + transit.
   for (const id of COMMON_RIDE_TYPES) assert.ok(PRESETS.some((p) => p.id === id), id);
   assert.deepEqual([...COMMON_RIDE_TYPES], ["default", "novice", "bikeshare", "bike-transit"]);
   const plain = rideSections("");

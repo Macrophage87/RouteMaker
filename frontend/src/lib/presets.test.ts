@@ -61,10 +61,10 @@ test("Walk and Walk + 🚆🚌 (Stephen, 2026-11-02): on foot, a start and an en
   assert.match(PRESETS.find((p) => p.id === "walk")!.description, /turn-by-turn/);
 });
 
-test("Low traffic takes Riding with kids' place, said in plain words (v0.7.0)", () => {
+test("Calm takes Riding with kids' place, said in plain words (v0.7.0)", () => {
   const novice = PRESETS.find((p) => p.id === "novice");
   assert.ok(novice);
-  assert.equal(novice.label, "Low traffic");
+  assert.equal(novice.label, "Calm");
   // What it does: one step busier, no detour cap (Stephen 2026-12-11: "No cap"; it said "short detours" until then),
   // transit or bikeshare where only a busy road connects.
   assert.match(novice.description, /one step busier/);

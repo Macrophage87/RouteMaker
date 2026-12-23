@@ -803,9 +803,9 @@ class RouteIn(Schema):
     novice_legs: StrictBool = Field(
         default=False,
         description=(
-            "Transit ride types only (v0.7.0, Low traffic): plan the bike legs as Low"
+            "Transit ride types only (v0.7.0, Calm): plan the bike legs as Low"
             " traffic does, every road read one level of traffic stress up, so the page can"
-            " offer Own bike + Transit and Bikeshare + Transit beside a Low traffic route"
+            " offer Own bike + Transit and Bikeshare + Transit beside a Calm route"
             " that still uses LTS 3 or worse (its `novice.transit`)."
         ),
     )
@@ -814,7 +814,7 @@ class RouteIn(Schema):
         min_length=2,
         max_length=2,
         description=(
-            "With `novice_legs` (v0.11.0): where the Low traffic route's busiest stretch begins and"
+            "With `novice_legs` (v0.11.0): where the Calm route's busiest stretch begins and"
             " ends (its `novice.busiest` `from` and `to`). The transit trips also board near"
             " the first and get off near the second, so one can ride, hop a train or bus past"
             " the stretch, and ride on; the quickest such trip is planned unless"
@@ -908,7 +908,7 @@ class RouteIn(Schema):
     @classmethod
     def _renamed_ride_types(cls, value):
         """An old ride type's name (a link or a saved plan from before it was renamed) plans
-        as the ride type it became: "kids" is Low traffic ("novice")."""
+        as the ride type it became: "kids" is Calm ("novice")."""
         return presets.resolve_preset(value) if isinstance(value, str) else value
 
     @field_validator("lang")
@@ -3599,7 +3599,7 @@ class RouteBody(Schema):
         default=None,
         description=(
             "What the steep round did (`core.steep_round`): where the hills slider is well"
-            " toward avoid (Cargo, Tandem, Group Ride, Low traffic, a classic share bike), the"
+            " toward avoid (Cargo, Tandem, Group Ride, Calm, a classic share bike), the"
             " route's very steep climbs (past 8% for 100 m) asked round, to within 50 m of the"
             " route's ends. Null where it did not run."
         ),
@@ -3607,7 +3607,7 @@ class RouteBody(Schema):
     novice_round: NoviceRoundOut | None = Field(
         default=None,
         description=(
-            "What Low traffic's round past a busy stretch that cannot be walked did"
+            "What Calm's round past a busy stretch that cannot be walked did"
             " (`core.novice_walks.settle`). Null where it did not run (other ride types, a"
             " first route, a followed or drawn line)."
         ),
@@ -3800,7 +3800,7 @@ class RedCrossingsOut(Schema):
     lts4_refused: int = Field(
         default=0,
         description=(
-            "Low traffic: the ways round refused because, after their walks, they"
+            "Calm: the ways round refused because, after their walks, they"
             " leave more real LTS 4 or worse ridden than the route kept (LTS 4 as Avoid)."
         ),
     )
@@ -4215,7 +4215,7 @@ class NoviceRoundOut(Schema):
         default=None,
         description=(
             "The figures of the route asked for and not taken: length_m, unwalked_m,"
-            " lts4_ridden_m, lts3_m, junction_m (junction cost as Low traffic reads it), reds, and"
+            " lts4_ridden_m, lts3_m, junction_m (junction cost as Calm reads it), reds, and"
             " junction_allowed_m (the junction cost the LTS 4 it takes off allowed) and,"
             " where its junctions were read, junction_added_m (what it adds, each real red"
             " junction added at red_price_m at least). junction_m and reds are left out"
@@ -4561,7 +4561,7 @@ class TransitOptionOut(Schema):
     hop: bool = Field(
         default=False,
         description=(
-            "Low traffic's hop past the busy stretch (v0.11.0, `novice_hop`): boards near"
+            "Calm's hop past the busy stretch (v0.11.0, `novice_hop`): boards near"
             " where it begins and gets off near where it ends."
         ),
     )
@@ -4694,14 +4694,14 @@ class NoviceBusiestOut(Schema):
         )
     )
     lts4_m: float | None = Field(
-        default=None, description="Its metres at real LTS 4 or worse (Low traffic's stretches)."
+        default=None, description="Its metres at real LTS 4 or worse (Calm's stretches)."
     )
     on_road_lts4_m: float | None = Field(
         default=None,
         description=(
             "Its metres at real LTS 4 or worse ridden on the named road's own carriageway:"
             " riding along the road, not crossing it. A run no longer than a crossing (80 m)"
-            " is one of Low traffic's `stretches` where this is above 0."
+            " is one of Calm's `stretches` where this is above 0."
         ),
     )
     from_: LonLat = Field(
@@ -4773,7 +4773,7 @@ class NoviceOut(Schema):
         description=(
             "A busy stretch (LTS 3 or worse, past about a block, after the walks) is kept"
             " because the calmer routes found were past the ceiling of the rider's own target"
-            " distance (1.25 times it). Low traffic has no distance ceiling of its own"
+            " distance (1.25 times it). Calm has no distance ceiling of its own"
             ' (Stephen, 2026-12-11: "No cap"), so with no target this is always false; false'
             " on a calm route too."
         )
@@ -4837,7 +4837,7 @@ class RouteOut(RouteBody):
         description=(
             "True on a first route asked for with `quick`: the router's own route, its closures,"
             " stress and words, before the search (no calm search, candidates, detour check or"
-            " Low traffic offer yet). Ask again without `quick` for the full plan. Also true on a"
+            " Calm offer yet). Ask again without `quick` for the full plan. Also true on a"
             " plan whose time ran out before its route was read (`unread_m` over 0: stress"
             " `unknown` there): not a finished plan; ask again."
         ),
@@ -4845,7 +4845,7 @@ class RouteOut(RouteBody):
     novice: NoviceOut | None = Field(
         default=None,
         description=(
-            "Low traffic only (v0.7.0): how much busy road the route still uses, read on"
+            "Calm only (v0.7.0): how much busy road the route still uses, read on"
             " the real levels, and whether to offer transit beside it; null elsewhere."
         ),
     )

@@ -880,7 +880,7 @@ ROUTES = f"""  <section>
     yardstick is a quiet street: a mile of quiet street counts as 1 calm mile. A
     busier stretch costs more, as if it were longer.</p>
 {fig.RIDE_COSTS}    
-    <p>Their level adds nothing at LTS 1 or 2, except on Trailmaxxing, Cargo with passengers, Tandem and Low traffic, where low-stress streets (LTS 2) count a little extra.
+    <p>Their level adds nothing at LTS 1 or 2, except on Trailmaxxing, Cargo with passengers, Tandem and Calm, where low-stress streets (LTS 2) count a little extra.
     A quiet street counts as 1.
     Traffic-free paths and protected bike lanes count for less, and painted bike
     lanes a little less (except on Mass Ride), so routes lean toward them.</p>
@@ -898,7 +898,7 @@ ROUTES = f"""  <section>
           <tr><th scope="row">Group Ride, Road Bike, Mountain Goat</th><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>LTS 4, plus entry charge</td></tr>
           <tr><th scope="row">Everyday, Gravel, E-bike, Cargo carrying cargo</th><td>2.9 to 5.8</td><td>13 to 16</td><td>LTS 4, plus entry charge</td></tr>
           <tr><th scope="row">Cargo with passengers, Tandem</th><td>3.2 to 6.8</td><td>16 to 19</td><td>LTS 4, plus entry charge</td></tr>
-          <tr><th scope="row">Trailmaxxing, Low traffic</th><td>6</td><td>11, avoided before anything else</td><td>16, avoided before anything else</td></tr>
+          <tr><th scope="row">Trailmaxxing, Calm</th><td>6</td><td>11, avoided before anything else</td><td>16, avoided before anything else</td></tr>
           <tr><th scope="row">Mass Ride</th><td>1</td><td>1</td><td>1, plus entry charge</td></tr>
         </tbody>
       </table>
@@ -915,16 +915,16 @@ ROUTES = f"""  <section>
       [8 km] added. LTS 4 and Avoid count for more.</li>
     </ul>
     <ul>
-      <li>Trailmaxxing, Cargo with passengers, Tandem and Low traffic never pick a
+      <li>Trailmaxxing, Cargo with passengers, Tandem and Calm never pick a
       route with more LTS 4, Avoid and very high stress crossings, counted together,
       than the router's own first route.</li>
       <li>On Trailmaxxing, Cargo with passengers and Tandem, a mile of LTS 2 also costs a
       quarter of what a mile of LTS 3 adds, so those routes lean toward LTS 1 streets.
       Like LTS 3's extra cost, it fades to nothing at the slider's busiest end.</li>
-      <li>Every other ride but Low traffic counts a mile of LTS 2 at 3% of what a
+      <li>Every other ride but Calm counts a mile of LTS 2 at 3% of what a
       mile of LTS 3 adds, and 1.5 at half that: enough to break a tie between routes
       that are otherwise alike (our default). It fades the same way.</li>
-      <li>Low traffic reads every road and junction one level busier than it
+      <li>Calm reads every road and junction one level busier than it
       is, so it strongly prefers paths and LTS 1 streets, and has no limit on how far
       it goes around a busy road (owner's choice). Heavy-traffic roads (LTS 4 and 4.5) count as
       Avoid: a way round them is always taken, however long; a way round an LTS 3 road must be worth its extra
@@ -944,7 +944,7 @@ ROUTES = f"""  <section>
 <tbody>
 <tr><th scope="row">0 to 70</th><td>The router's road weight (Valhalla's <code>use_roads</code>) falls in a straight line from 1.0 to 0.10, so busy roads cost more and more. Everyday starts at 70.</td></tr>
 <tr><th scope="row">70 to 80</th><td><code>use_roads</code> falls on from 0.10 to 0, the router's strongest setting.</td></tr>
-<tr><th scope="row">80 to 100</th><td>A calm search of RouteMaker's own adds distance to skip busy roads: the detour accepted for each mile of LTS 3 avoided rises from 0 to about 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 8.5 at 99. LTS 4 counts twice and Avoid three times. The route stays within 1.6 times the router's quickest route (and at least 1 mi [1.6 km] more), or, with a target distance, 1.6 times the target; Low traffic have no such limit. The route says how much longer it is.</td></tr>
+<tr><th scope="row">80 to 100</th><td>A calm search of RouteMaker's own adds distance to skip busy roads: the detour accepted for each mile of LTS 3 avoided rises from 0 to about 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 8.5 at 99. LTS 4 counts twice and Avoid three times. The route stays within 1.6 times the router's quickest route (and at least 1 mi [1.6 km] more), or, with a target distance, 1.6 times the target; Calm have no such limit. The route says how much longer it is.</td></tr>
 <tr><th scope="row">100</th><td>Routes are ranked by stress first, as described above.</td></tr>
 </tbody>
 </table>
