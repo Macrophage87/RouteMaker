@@ -421,6 +421,32 @@ def test_a_request_asks_the_database_one_small_question_a_minute(
     assert transit.load(both, TODAY) is first
 
 
+def stored_body() -> bytes:
+    return transit_refresh.stored()[1]
+
+
+@db
+def test_the_build_and_the_merge_write_stops_then_patterns_last(both) -> None:
+    """The api reads the schedule in that order (core.transit._one_at_a_time): a key between them
+    or after them would be skipped with no word."""
+    docs = [json.loads(stored_body()), build.build({}, TODAY)[0]]
+    assert [list(doc)[-2:] for doc in docs] == [["stops", "patterns"]] * 2
+
+
+@db
+def test_a_schedule_is_read_the_same_a_row_at_a_time_as_whole(both) -> None:
+    doc = json.loads(stored_body())
+    assert len(doc["stops"]) == 2 and doc["patterns"]
+    doc["stops"][0]["name"] = "patterns"
+    doc["stops"][1]["name"] = '"patterns":'
+    for written in (
+        json.dumps(doc),
+        json.dumps(doc, separators=(",", ":")),
+        json.dumps(doc, indent=1),
+    ):
+        assert transit.parse_json(written.encode()) == transit.parse(doc)
+
+
 # --- a timetable posted before it starts -----------------------------------------------------
 
 
