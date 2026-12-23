@@ -76,6 +76,13 @@ next() {
   echo "$line"
 }
 [ -e "$FAKE_DIR/signed_out" ] && exit 255
+# signed_out_at: the sign-in runs out at the first look for a file of this name, for 60 calls.
+if [ -e "$FAKE_DIR/signed_out_at" ]; then
+  left=$(cat "$FAKE_DIR/signed_out_left" 2>/dev/null || echo 60)
+  case "$left $*" in "60 "*"$(cat "$FAKE_DIR/signed_out_at")"* | [1-9]" "* | [1-5][0-9]" "*)
+    echo $((left - 1)) >"$FAKE_DIR/signed_out_left"; exit 255 ;;
+  esac
+fi
 case "$1 $2" in
   "ec2 describe-instances") next "$FAKE_DIR/states" ;;
   "ec2 describe-instance-attribute")
@@ -824,6 +831,21 @@ def test_keep_resuming_is_refused_on_the_on_demand_box(fake) -> None:
     assert done.returncode == 2
     assert "is for the spot box" in done.stderr
     assert not fake.calls()
+
+
+@pytest.mark.parametrize(
+    ("args", "file"),
+    [(("--beta",), "beta/MANIFEST.txt"), (("--notes",), "notes/notes.done")],
+)
+def test_a_sign_in_that_runs_out_after_the_result_is_reported(fake, args, file) -> None:
+    (fake.dir / "signed_out_at").write_text(file)
+
+    done = fake.run(URL, *args, **NOTES_IDS)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "AWS calls are failing" in done.stdout
+    assert "aws login --remote" in done.stdout
+    assert fake.called("import-result.sh")
 
 
 def test_a_sign_in_that_runs_out_while_waiting_is_reported_and_waited_through(fake) -> None:

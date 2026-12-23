@@ -152,6 +152,18 @@ def road_beside(
     return best[1] if best else None
 
 
+def _not_kept_if_down(error: Exception) -> None:
+    """Counts a look-up that failed because the router is down against keeping the plan's answer
+    (`routing._skipped_for_time`). Not one that was only slow: the time given is short, and a
+    plan without these words is still worth keeping. Not a refusal, which would come again."""
+    from . import routing
+
+    if isinstance(error, routing.RouterUnavailable) and not isinstance(
+        error, routing.RouterTimedOut
+    ):
+        routing._skipped_for_time()
+
+
 def _locate(spots: list[tuple[float, float]], timeout_s: float) -> list[list[dict] | None]:
     """The router's drivable edges within BESIDE_M of each (lon, lat), in one `/locate`
     (it takes many locations and answers one item each, in order); None for a location it
@@ -239,10 +251,11 @@ def names_of(pieces: list, named: dict[int, str] | None = None) -> dict[int, str
     if asked and left > 0.05:
         try:
             answers = _locate([(lon, lat) for _w, _k, lon, lat, _h in asked], left)
-        except Exception:  # noqa: BLE001 - the ways are just "service road" or "path"
+        except Exception as error:  # noqa: BLE001 - the ways are just "service road" or "path"
             logger.info(
                 "the roads beside the route's unnamed ways could not be read", exc_info=True
             )
+            _not_kept_if_down(error)
             answers = None
         if answers is not None:
             if len(_cache) >= _CACHE_MAX:
@@ -370,10 +383,11 @@ def classes_of(
     if asked and left > 0.05:
         try:
             answers = _locate([(lon, lat) for _w, lon, lat, _h in asked], left)
-        except Exception:  # noqa: BLE001 - the junctions are timed as a path's
+        except Exception as error:  # noqa: BLE001 - the junctions are timed as a path's
             logger.info(
                 "the roads beside the route's roadside paths could not be read", exc_info=True
             )
+            _not_kept_if_down(error)
             answers = None
         if answers is not None:
             for (way, lon, lat, heading), edges in zip(asked, answers, strict=True):

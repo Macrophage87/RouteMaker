@@ -34,13 +34,17 @@ for (const [who, stored] of [
 ] as const) {
   test(`${who}: a link into an area beyond the home one keeps its plan, on the page and in the address`, async () => {
     const page = await openApp({ hash: IN_PITTSBURGH, stored, answer: site(DC, PITTSBURGH) });
+    const pansThere = () => {
+      const [[west, south], [east, north]] = page.map.maxBounds;
+      return west < -80 && south < 40.44 && east > -79.95 && north > 40.45;
+    };
+    assert.ok(pansThere(), "the map pans there before the areas are known");
     await page.wait(600);
     assert.equal(planned(page)[0], 3, "the whole plan is asked for");
     const kept = new URLSearchParams(window.location.hash.slice(1));
     assert.ok(kept.get("q"), "the address still has the points");
     assert.equal(kept.get("via"), "1");
-    const [[west, south], [east, north]] = page.map.maxBounds;
-    assert.ok(west < -80 && south < 40.44 && east > -79.95 && north > 40.45, "the map pans there");
+    assert.ok(pansThere(), "and after");
   });
 }
 
@@ -60,4 +64,11 @@ test("a spot link opens its spot before the areas are known, and the usual map o
   const off = await openApp({ hash: "#at=-90,35", answer: site(DC) });
   await off.wait(600);
   assert.equal(off.map.center.lng, -77.03);
+});
+
+test("a Reach link opens the sheet with its heading in focus, and the rings' choices once their code is in", async () => {
+  const page = await openApp({ hash: "#p=-77.03000,38.90000&preset=default&v=2&reach=from", answer: site(DC) });
+  assert.equal(document.activeElement?.id, "sheet-reach-title");
+  await page.until(() => page.all("radio", "From the point")[0]);
+  assert.equal(document.activeElement?.id, "sheet-reach-title", "the focus stays");
 });

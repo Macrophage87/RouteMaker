@@ -220,7 +220,7 @@ def _turn_reason(turn: dict) -> str:
     if turn.get("exit"):
         return f"{ordinal(turn['exit']['number'])} exit"
     if turn.get("across") and not turn.get("cross"):
-        return f"Cross {abbreviate(_crossed(turn['across'])) or CROSS_UNNAMED} first"
+        return f"Cross {abbreviate(_crossed(turn['across'])) or CROSS_UNNAMED}"
     return ""
 
 
@@ -250,7 +250,8 @@ def _jogs(rows: list[dict]) -> list[dict]:
         if len(jog) > 1:
             later = jog[1:]
             first["then"] = ", ".join(
-                f"then {THEN_WORDS[t['_move']]}"
+                # A later turn's reason is only ever a circle's exit.
+                f"then {t['reason'] or THEN_WORDS[t['_move']]}"
                 + (f" onto {abbreviate(t['_road'])}" if t["_road"] else "")
                 for t in later
             )

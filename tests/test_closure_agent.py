@@ -345,7 +345,7 @@ def test_the_gaps_fully_obstructed_alerts_are_drawn_by_their_miles(monkeypatch) 
         raise AssertionError(f"no map search for a GAP mile: {url}")
 
     out, missed, unread = agent.drawn(source, found, no_search)
-    assert (missed, unread) == ([], 0) and len(out) == 4
+    assert (missed, unread) == ([], []) and len(out) == 4
     # Each about a mile, round where the GAP passes that mile.
     near = {
         88: (-79.60, 40.01),  # between Dunbar and Connellsville
@@ -736,7 +736,7 @@ def _apart(monkeypatch):
 def test_a_burst_from_one_page_is_held_and_fails_the_run(live, monkeypatch) -> None:
     monkeypatch.setattr(agent, "NEW_PER_PAGE", 2)
     claude = Claude(_apart(monkeypatch))
-    with pytest.raises(agent.AgentFailed, match="held 1 new closures"):
+    with pytest.raises(agent.AgentFailed, match=rf"held 1 new closures .*\({SOURCE.key}\)"):
         agent.run(get=page("Three closures"), client=claude)
     assert ReviewedClosure.objects.count() == 2
     # The next run enters the one held, with no new ask, and still fails: the alert stays up
@@ -1588,7 +1588,7 @@ def test_a_closure_longer_than_a_drawn_line_is_entered_in_pieces(live, monkeypat
 @db
 def test_a_closure_the_map_refuses_fails_the_run(live, monkeypatch) -> None:
     monkeypatch.setattr(rc, "WORKER_OPEN_MAX", 0)
-    with pytest.raises(agent.AgentFailed, match="1 closure.* not entered or moved"):
+    with pytest.raises(agent.AgentFailed, match=f"1 closure.* not entered or moved: {SOURCE.key}"):
         agent.run(get=page("Test Trail closed"), client=Claude([TREE]))
 
 
@@ -1674,7 +1674,7 @@ def test_a_page_whose_markup_changed_fails_its_read(monkeypatch, key, page_name,
     monkeypatch.delenv("NPS_API_KEY", raising=False)
     saved = getattr(test_park_alerts, page_name)
     assert agent.read(agent.BY_KEY[key], lambda url: saved)
-    ranger = "<h4>Plan Like A Ranger</h4><p>Bring water.</p>"
+    ranger = "<h1>Closings, Cancellations</h1><h4>Plan Like A Ranger</h4><p>Bring water.</p>"
     with pytest.raises(ValueError):
         agent.read(agent.BY_KEY[key], lambda url: ranger + saved.replace(old, new))
 
@@ -1706,3 +1706,40 @@ def test_nova_parks_with_no_alert_is_read_and_an_alert_with_no_title_is_not() ->
     pages = {nova.page: alert}
     with pytest.raises(ValueError):
         agent.read(nova, lambda url: pages.get(url, "We'll be right back"))
+
+
+@pytest.mark.parametrize(
+    "key, home",
+    [
+        ("choh", "<h4>Log Wall (MP 11)</h4><ul><li><span>Open</span>, Towpath.</li></ul>"),
+        (
+            "aacounty",
+            "<h1><span>Closings, Cancellations, &amp; Delays</span></h1><p>Listed below</p>",
+        ),
+    ],
+)
+def test_a_page_that_lists_nothing_closed_is_read(monkeypatch, key, home) -> None:
+    """Its last closure reopened: the read must succeed, or the closure is never ended."""
+    monkeypatch.delenv("NPS_API_KEY", raising=False)
+    assert agent.read(agent.BY_KEY[key], page(home)) == ""
+
+
+@db
+def test_a_closure_never_read_on_the_map_does_not_keep_the_pages_others_for_good(
+    live, monkeypatch, midday
+) -> None:
+    other = dict(TREE, from_place="Third Street")
+
+    def place(source, found, get_json):
+        if found == TREE:
+            return [LINE]
+        raise ValueError("the map answer ran past its limit")
+
+    monkeypatch.setattr(agent, "place", place)
+    agent.run(get=page("Two closures"), client=Claude([TREE, other]))
+    line = agent.run(get=page("One closure"), client=Claude([other]))
+    assert "ended 0" in line, line  # the same day: the unread one may be it, worded anew
+    line = agent.run(
+        get=page("One closure"), client=Claude([other]), now=midday + timedelta(days=1)
+    )
+    assert "ended 1" in line and "map not read for 1" in line, line

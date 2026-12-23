@@ -6110,6 +6110,7 @@ def build_handlers(
                 opened=way.osm_id in context.sidewalk_rides
                 or way.osm_id in context.walk_links
                 or way.osm_id in context.platform_walks
+                or way.osm_id in context.destination_only
                 or bool(context.short_links.get(way.osm_id)),
                 # Drawn as concrete on the phone, as the route line draws it (`sidewalk`).
                 sidewalk=offline_network.ridden_sidewalk(

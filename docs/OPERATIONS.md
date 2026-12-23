@@ -4499,15 +4499,11 @@ can't tell when a box has grown or overlaps an area already listed:
 
 ## Map chunks (groundwork)
 
-To grow toward the whole United States, the rebuild will prepare the map in chunks and then
-build the Valhalla graphs once over all of them (docs/CHUNKED-BUILD-PLAN.md). A chunk is a
-state (`pipeline.chunks`). Each chunk will be prepared with an overlap strip of its neighbors'
-roads, which is what lets a cut fall anywhere, a river or a land border, so a metro across a
-state line stays split between its states. A merge is the rare exception: DC is merged with
-Maryland because DC is too small to be a chunk of its own. Today's areas fall in five chunks:
-DC with Maryland, Virginia, West Virginia, Pennsylvania and Florida; Western Maryland and
-Pittsburgh spans the first, Pennsylvania and West Virginia. Today's rebuild is still one chunk,
-the whole map, and its output is unchanged.
+To grow toward the whole United States, the rebuild will prepare the map in pieces of whole
+counties and then build the Valhalla graphs once over all of them; the plan, the pieces and when
+it will be built are in docs/CHUNKED-BUILD-PLAN.md. The code (`pipeline.chunks`) still has an
+earlier plan's table, one chunk a state. Today's rebuild is one chunk, the whole map, and its
+output is unchanged.
 
 Two things already go through the chunk. The ids the rebuild mints, for the border-control
 nodes at state lines and for the no-U-turn relations at medians' ends, come from a reserved
@@ -6521,12 +6517,14 @@ failure to write one is a warning in the log and never fails the rebuild.
   re-match: N rows, ...". A row typed into the admin has no fingerprint and can
   only fail. A row set by hand (the road panel, Review, the re-rate agent, the admin) on a
   way a file also rated applies to that way as it is now, split or merged; the file's
-  fingerprint serves only to find the way where its id is gone. Since hunt D1 (2026-11-08) a present way is also judged by length
+  fingerprint serves only to find the way where its id is gone. A row set in the road panel,
+  Review or by the agent also stores the way's own line as it was then: it stays on a merged
+  way (`drifted`) and reaches the new pieces of a split one (`rematched`). Since hunt D1 (2026-11-08) a present way is also judged by length
   (`rematch.drift`): OSM keeps one id when it splits or merges a way, so a way
   much shorter than the stored line (a split) takes the row onto the new pieces
   along the rest of its line too (`rematched`, or `drifted` on its own piece where
   they cannot be found), and a way much longer (a merge) does not take the row at
-  all (`failed`: re-point it), except an access row that closes the way to
+  all (`failed`: re-point it), except a row set by hand, an access row that closes the way to
   bicycles (330) and a stress row at LTS 4 or Avoid, which warn of the road
   rather than vouch for it. The curated speed limits (`fixtures/speed/`) and bike lanes
   (`fixtures/bike_lanes/`) follow the same rules for each row that stores a
@@ -7136,10 +7134,11 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   `reviewed_closures.AGENT_AHEAD_DAYS`, 28, ahead, reading "at least through" it), or today only;
   moved on at each read of the page's current text while it lists it (to the end of the region's
   tomorrow; a dated one to the page's own first and last days, sooner or later); ended at the first
-  read that does not, but none of a page's are ended while the map cannot be read for one of its
-  closures, nor on the day one is first not placed (it may be the live one, worded anew). A C&O,
-  Anne Arundel or NOVA Parks page without its own layout counts as not read (one with it and nothing
-  closed is read as clear), as does any page that is blank or cut off on the way. One longer than 6.2 mi
+  read that does not, but none of a page's are ended on the day one of its closures is first not
+  placed, or first not read on the map (it may be the live one, worded anew). A C&O, Anne Arundel
+  or NOVA Parks page without its own layout, or changed in part, counts as not read (one with it
+  and nothing closed is read as clear), as does any page that is blank or cut off on the way. One
+  longer than 6.2 mi
   (10 km) is entered as one closure in pieces; a listed closure that is refused fails the run, so
   the operations alert names it. A page that cannot be read, or whose current
   text Claude has not read (its asks failed, or the day's are spent: the run line says "not
@@ -7978,8 +7977,8 @@ Refresh it about once a year: the classes are for drawing, not routing, and chan
 ## Refreshing the places after a map rebuild
 
 Backlog item "Data that says how old it is" (2026-11-13). The places riders act on in the moment
-(Find food, Places to see, water and restrooms, repair stands, bike racks, trail mile markers), the
-restricted sites with their gates, and the barrier list Cargo and Tandem plan round are committed
+(Find food, Places to see, water and restrooms, repair stands, bike racks, trail mile markers,
+campsites), the restricted sites with their gates, and the barrier list Cargo and Tandem plan round are committed
 files built from the OSM extract, and the rebuild does not write them. So after every map rebuild,
 once the swap is done, refresh them all from that rebuild's extract in one step, on the build host
 (pyosmium; each builder reads the whole extract in turn, so under the heavy-job lock with at least
@@ -7998,12 +7997,15 @@ only its own build's extract there. A cloud run does this on the box: copy from
 `<stage>/after-build/places/` instead ("Rebuilding on the cloud box", step 3).
 
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
-already in the file are kept, with their old date. The extract's day is the file's modified day
+already in the file are kept, with their old date. Add `--campgrounds` each spring to fetch
+Recreation.gov's campgrounds again (about 250 MB, no key), and read the pages in
+`agency-campsites.json` again then, those behind its `leave_out` too (a closed campground may be
+open again). A new cut with under 80% of the last one's campgrounds is refused, and the old kept. The extract's day is the file's modified day
 (the day the rebuild downloaded and clipped it); give `--extract-date YYYY-MM-DD` when a copy lost
 it. It writes, in the checkout it runs from:
 
 - `frontend/src/amenity-data/` `water-restrooms.json`, `food.json`, `places.json`,
-  `trail-miles.json`, `bike-parking.json`, and `as-of.json` (each file's extract day, and the day
+  `trail-miles.json`, `bike-parking.json`, `campsites.json`, and `as-of.json` (each file's extract day, and the day
   the cities' racks were fetched);
 - `frontend/src/restricted-data/restricted-sites.json` (the restricted sites and their gates; the
   api image copies it too);
@@ -10885,7 +10887,7 @@ running, for a build id a rebuild would not write, when any graph lacks its `til
 or already serves the build, when `staging.segment` is missing or empty, when
 `--overrides-read-at` is not a UTC time in the past, and outside `rebuild`; `--confirm`
 also refuses while overrides approved after `--overrides-read-at` are missing from
-the build, or ones changed or deleted since (read from the audit log) are still in it, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
+the build, or ones changed or deleted since (read from the audit log; not a note or walkers a file changed alone) are still in it, unless `--accept-later-overrides`. Where the swap re-applies the road panel's
 edits made after that time (from v0.4.0, the stress editor), as a rebuild does for edits
 made while it ran, that check gives way to the re-apply; the scripts pass the dump's
 time.

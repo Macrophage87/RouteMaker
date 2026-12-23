@@ -82,11 +82,11 @@
 #      are warmed (scripts/beta/warm-routers.sh: their tiles.tar read on the host and one short
 #      route each; never a reason to fail or roll back),
 #      `migrate --check` and collectstatic run in the api, and the local smoke tests run. The
-#      release is then recorded as deployed. Last,
-#      if a tile FORMAT_VERSION changed, the pre-draw runs and is waited for (OWNER-DECISIONS 436);
-#      a pre-draw that fails is a warning, not a rollback. After a deploy (ship-held's and
-#      rollback's too), a release that changed the agent's own files has them reinstalled in $RM_STATE/cd/bin for the next pass, and old
-#      api images, build cache and node_modules copies are pruned (never the previous release's).
+#      release is then recorded as deployed. Last, if a tile FORMAT_VERSION changed, the pre-draw
+#      runs and is waited for (OWNER-DECISIONS 436); a pre-draw that fails is a warning, not a
+#      rollback. After a deploy (ship-held's and rollback's too), a release that changed the
+#      agent's own files has them reinstalled in $RM_STATE/cd/bin for the next pass, and old api
+#      images, build cache and node_modules copies are pruned (never the previous release's).
 #   7. any failure in 6 before the release is recorded rolls back automatically (cd_logic.py
 #      rollback: rollback A/C as the runbook defines them) and the tag is marked failed; a failed
 #      rollback marks the agent BROKEN. Each step is written to $RM_STATE/cd/in-progress before it

@@ -46,10 +46,9 @@ export const SOUTHWEST_FLORIDA_BBOX: Box = [-82.75, 25.65, -80.7, 27.45];
  * site may serve (settings.KNOWN_COVERAGE_AREAS) until GET /api/coverage answers, then one ring per area it
  * serves (with last visit's rings before them meanwhile, lib/openingView.ts). They are only a start: nothing a link
  * names is dropped for being outside them (lib/planHash.ts); the site refuses a point it does not serve itself.
- * A later area (Southwest Florida, the
- * owner, 2026-11-23) is its own island of roads, so a point is covered in any of them and the land between them
- * is not. An area of several boxes (the home area with Virginia joined, the owner, 2026-12-08) is one ring
- * around them, not a rectangle.
+ * A later area (Southwest Florida, the owner, 2026-11-23) is its own island of roads, so a point is covered in any of
+ * them and the land between them is not. An area of several boxes (the home area with Virginia joined, the owner,
+ * 2026-12-08) is one ring around them, not a rectangle.
  */
 let areas: readonly (readonly LonLat[])[] = [COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX].map(boxRing);
 /** Whether GET /api/coverage has said which areas the site serves. */
@@ -79,7 +78,7 @@ export function setCoverageAreas(next: readonly Box[]): void {
 
 /**
  * Last visit's rings (lib/openingView.ts restoreAreas), held before the built-in ones until GET /api/coverage
- * answers, so a far-away spot is on the map at once and a link into a built-in area keeps its points.
+ * answers, so a far-away spot is on the map at once.
  */
 export function addKeptRings(kept: readonly (readonly number[])[][]): void {
   if (kept.length > 0) areas = [...kept.map((ring) => ring.map((p) => [p[0], p[1]] as LonLat)), ...[COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX].map(boxRing)];

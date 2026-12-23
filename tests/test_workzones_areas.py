@@ -114,6 +114,16 @@ def test_a_ride_in_a_state_with_no_feed_says_its_closures_come_from_pages(
     assert workzones.status_for(status, points) == {reviewed_closures.SOURCE: "current"}
 
 
+def test_the_towpath_on_marylands_bank_of_the_potomac_is_marylands() -> None:
+    """The outline of West Virginia, simplified, used to hold parts of it."""
+    from routemaker import park_alerts
+
+    pieces = park_alerts.trail_lines("choh", 55, 184.5)
+    points = [p for piece in pieces for p in piece]
+    assert len(points) > 300
+    assert not [p for p in points if workzones.REST not in workzones._states([p])]
+
+
 @pytest.mark.parametrize("points", [CUMBERLAND, HAGERSTOWN, [*PITTSBURGH, *CUMBERLAND]])
 def test_a_ride_that_reaches_maryland_still_names_its_feed(with_the_west, points) -> None:
     assert "Maryland's feed not available" in said(points)

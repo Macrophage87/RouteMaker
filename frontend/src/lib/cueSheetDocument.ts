@@ -228,7 +228,8 @@ function stripTurn(row: CueRow): Part[] {
 /** The strip's road cell: the road, and a jog's later turns under it, which have no row of their own. */
 function stripRoad(row: CueRow): Part[] {
   const road: Part = { text: row.own ? row.road : abbreviateStreet(row.road), size: 13, font: "regular" };
-  return row.then ? [road, { text: row.then, size: 9, font: "bold" }] : [road];
+  // No name, no blank line above them.
+  return row.then ? [...(row.road ? [road] : []), { text: row.then, size: 9, font: "bold" }] : [road];
 }
 
 /** The PDF file of a cue sheet for the route shown. `vias` are the plan's via points by index, not cues, as in Ride. */

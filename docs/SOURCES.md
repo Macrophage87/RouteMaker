@@ -60,7 +60,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   restrooms layer, by `scripts/build_water_restrooms.py`); the same README's "Places to
   eat" (restaurants, cafes and the like, farm stands and markets, the planner's Find food
   search, by `scripts/build_food.py`); and its "Places to see" (points of interest by
-  category, by `scripts/build_places.py`); and its "Trail mile markers" (posted trail mile
+  category, by `scripts/build_places.py`); its "Campsites" (`scripts/build_campsites.py`); and
+  its "Trail mile markers" (posted trail mile
   markers and the long named trails' lines, for the 311 report, "Where am I?", the road panel and
   the markers on the map, by `scripts/build_trail_miles.py`; their mile 0 and posts from the
   National Park Service's "Mount Vernon Trail Mile 0"
@@ -535,6 +536,54 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   copyright without a statute allowing it: public domain (the owner, 2026-11-26, citing the
   Department of State's public records presentation,
   <https://soe.dos.state.fl.us/pdf/GC_Presentation-Public_Records-Final_20191210.pdf>). Published in the public data release.
+
+## Recreation.gov (campsites)
+
+- Credit: `Data Source: Recreation.gov`
+- Dataset: the Recreation Information Database (RIDB) full export, CSV,
+  <https://ridb.recreation.gov/downloads/RIDBFullExport_V1_CSV.zip> (no key; the export of
+  2026-12-21, retrieved 2026-12-23).
+- Use: the federal campgrounds of the Campsites layer (`scripts/build_campsites.py`): which exist,
+  whether they take reservations, a fee where the text states one, water, toilets and showers, and
+  the booking page. The cut is `frontend/src/amenity-data/ridb-campsites.json`.
+- Licence: free to use with the credit above, in those words.
+
+## C&O Canal campsites
+
+- Credit: `National Park Service, C&O Canal`
+- Pages, read 2026-12-23: "Primitive Campsites"
+  <https://www.nps.gov/choh/planyourvisit/primitive-campsites.htm> and the reservable campgrounds
+  <https://www.nps.gov/choh/planyourvisit/reservable-campgrounds.htm>.
+- Use: the canal's 31 hiker-biker campsites and 6 campgrounds in the Campsites layer: fee,
+  reservations, water and its season, toilets, the one-night limit and the mile
+  (`frontend/src/amenity-data/agency-campsites.json`, each with its page). Their places are
+  OpenStreetMap's, or Recreation.gov's where OpenStreetMap has none.
+- Licence: works of the US government, public domain.
+
+## Great Allegheny Passage campsites
+
+- Credit: `Great Allegheny Passage Conservancy`
+- Pages, read 2026-12-23: each trailside hiker-biker campground's own under
+  <https://gaptrail.org/amenities/>, listed in `agency-campsites.json`.
+- Use: the same facts for the trail's hiker-biker campgrounds, each linked from its card.
+- Facts only, with a link to the page; no text or picture is republished.
+
+## Montour Trail campsites
+
+- Credit: `Montour Trail Council`
+- Page, read 2026-12-23: <https://montourtrail.org/campsites/>.
+- Use: the same facts for the trail's three hiker-biker campsites (Boggs, Kurnick, Gill Hall).
+- Facts only, with a link to the page; no text or picture is republished.
+
+## Other agencies' campsite pages
+
+- Pages, read 2026-12-23, each listed in `agency-campsites.json` with what it says: the National
+  Park Service's on Greenbelt Park and the Everglades, Maryland DNR's on Green Ridge State Forest,
+  Hart-Miller Island, Point Lookout and Cunningham Falls, and those of Prince George's County
+  Parks, NOVA Parks and Florida State Parks.
+- Use: facts for Greenbelt and Green Ridge, and why a few places are left out (reached only by
+  boat, closed, or youth groups only).
+- Facts only; no text or picture is republished.
 
 ## NPS National Capital Region road centerlines (36 CFR 4.30)
 

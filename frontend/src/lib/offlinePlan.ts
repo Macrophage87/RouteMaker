@@ -112,6 +112,7 @@ export function offlineRouteResponse(paths: OfflinePath[], preset: PresetId): Ro
     description,
     attribution: ["© OpenStreetMap contributors, ODbL"],
     offline: true,
+    phone_plan: true,
   };
 }
 

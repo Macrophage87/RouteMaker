@@ -1497,6 +1497,23 @@ class TestLongTrails:
         assert feature.properties.get(key) == "weekend"
 
     @pytest.mark.parametrize("z", [10, 11])
+    def test_a_road_closed_at_set_times_with_no_calm_run_measured_says_when(
+        self, client, segment_schemas, z
+    ) -> None:
+        """An LTS 2.5 road has no `calm_run_m`: it is there for its car-free times alone."""
+        live, _ = segment_schemas
+        insert_trail(live, False, 0, None, car_free=["weekend"])
+        with connection.cursor() as cursor:
+            cursor.execute(f"ALTER TABLE {live}.segment ADD COLUMN calm_run_m integer")
+            cursor.execute(
+                f"UPDATE {live}.segment SET stress_tier = 2, facility = 'none', "
+                "is_trail_class = false, calm_run_m = NULL"
+            )
+        (feature,) = decode(client.get(url(*tile_of(*CENTRE, z))).content)["stress"].features
+        assert feature.properties.get("car_free_only") == "weekend"
+        assert "car_free" not in feature.properties
+
+    @pytest.mark.parametrize("z", [10, 11])
     @pytest.mark.parametrize("facility", ["none", "path"])
     @pytest.mark.parametrize("column", ["bike_popular = 3", "calm_run_m = 9000"])
     def test_a_road_drawn_at_all_times_is_not_held_to_its_car_free_times(

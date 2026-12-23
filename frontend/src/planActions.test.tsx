@@ -93,6 +93,32 @@ test("a GPX file opens with its route", async () => {
   await page.until(() => page.all("button", "Download GPX")[0]);
 });
 
+test("a saved GPX file read late does not come onto a plan opened meanwhile", async () => {
+  const page = await openApp({ mode: "plan", answer: site(kept(EAST, { source: "gpx", gpx: GPX, answer: null })) });
+  const text = Blob.prototype.text;
+  let read = () => {};
+  const held = new Promise<void>((resolve) => (read = resolve));
+  let reading = false;
+  Blob.prototype.text = async function (this: Blob) {
+    reading = true;
+    await held;
+    return text.call(this);
+  };
+  try {
+    await press(page, /^Load route/);
+    await press(page, /^Commute/);
+    await page.until(() => reading);
+    await openLink(page, FOUR);
+    const opened = points();
+    read();
+    await page.wait(300);
+    assert.equal(points(), opened);
+    assert.ok(page.all("button", "Remove Stop 2")[0]);
+  } finally {
+    Blob.prototype.text = text;
+  }
+});
+
 /** A saved file whose line has a closure on it; the ways round come once `release` is called. */
 async function reroutingFile() {
   let release = () => {};
@@ -157,4 +183,31 @@ test("a RouteMaker file opened again has its stop's name and details; another ap
   assert.equal(await open("<type>routemaker:default</type>"), "1:Milk\nEggs");
   assert.equal(new URLSearchParams(window.location.hash.slice(1)).get("sn"), "1:Market", "and its name");
   assert.equal(await open(""), null);
+});
+
+test("a Group Ride changed after its link went out is asked about before it goes out again; a link opened since is not", async (t) => {
+  const sent: string[] = [];
+  Object.defineProperty(navigator, "share", { configurable: true, value: async ({ url }: { url: string }) => void sent.push(url) });
+  t.after(() => delete (navigator as any).share);
+  const page = await openApp({ mode: "plan", hash: FOUR.replace("default", "group-ride"), answer: site() });
+  const asked = () => page.text().includes("Same ride or a new one?");
+  const share = async () => {
+    await press(page, "Share");
+    await press(page, "Share route");
+    await page.wait(200);
+  };
+  await share();
+  assert.equal(sent.length, 1, "its first link goes out unasked");
+  await press(page, "Remove Stop 2");
+  await press(page, "Update route");
+  await share();
+  assert.ok(asked(), "changed since");
+  await act(async () => {
+    page.container.querySelector(".same-ride-dialog")!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  assert.ok(!asked());
+  await openLink(page, "#p=-77.06000,38.90000;-77.05500,38.91000;-77.03500,38.90500;-77.02500,38.92000&preset=group-ride&v=2");
+  await share();
+  assert.ok(!asked(), "another plan, whose link has not gone out");
+  assert.equal(sent.length, 2);
 });

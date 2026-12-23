@@ -388,7 +388,7 @@ UNITS = saved("closures/nps-units-alerts.json")
 ROAD = ("<p>Oak Road is closed</p>", "<p>No roads are closed</p>")
 ALL_OPEN = "<h4>Little Falls (MP 4.7)</h4><ul><li><span>Open</span>, towpath</li></ul>"
 NO_LINKS = '<nav><a href="/parks">Parks</a></nav>'
-AA_NONE = '<div class="alerts-list-paragraph"></div>'
+AA_NONE = '<h1>Closings, Cancellations, &amp; Delays</h1><div class="alerts-list-paragraph"></div>'
 for name, key, words, hit, good, empty, rest in (
     ("C&O Canal page", "choh", "Dam No. 5", "/choh", CHOH_PAGE, ALL_OPEN, {}),
     ("NOVA Parks page", "nova", "Falls", "nova", NOVA_HOME, NO_LINKS, {"/alert/": NOVA_ALERT}),

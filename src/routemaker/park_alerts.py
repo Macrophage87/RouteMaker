@@ -230,6 +230,21 @@ _AA_TITLE = re.compile(r'<h3 class="zn-title">(.*?)</h3>', re.S | re.I)
 _AA_BODY = re.compile(r'<div class="zn-body">(.*?)</div>', re.S | re.I)
 
 
+_AA_HEADING = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.S | re.I)
+
+
+# The list with something in it: with no entry read, its markup has changed.
+_AA_FILLED = re.compile(r'class="alerts-list-paragraph">\s*(?!\s|</div>)|zn-title', re.I)
+
+
+def aacounty_page(page: str) -> bool:
+    """Whether `page` is the closings page with no entry: its own heading, and nothing listed."""
+    return not _AA_FILLED.search(page) and any(
+        _text(m.group(1)).lower().startswith("closings, cancellations")
+        for m in _AA_HEADING.finditer(page)
+    )
+
+
 def aacounty_items(page: str) -> list[Item]:
     """The closings list's entries: badge ("Closed"), title and words."""
     out = []
