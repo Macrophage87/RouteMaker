@@ -403,7 +403,9 @@ def _corridor_stage(trip: dict, ctx, started: float, deadline: Deadline):
         _skipped_for_time()
         return stage, []
     logger.info("corridor options: %s", info)
-    if info.get("limited") in ("busy", "time"):
+    # Cut short for a reason that passes (the router, time, memory, the worker's one read): the
+    # answer is not kept, so the next ask may find the corridors.
+    if info.get("limited") in ("busy", "time", "memory", "corridor_read"):
         _skipped_for_time()
     return stage, refine.other_corridors(trip, ctx)
 
