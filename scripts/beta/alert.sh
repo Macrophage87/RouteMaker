@@ -131,6 +131,7 @@ post_to() { # file|bot:CHANNEL setter text [tag]
 	bot:*)
 		url="$DISCORD_API/channels/${1#bot:}/messages"
 		auth=$(head -n 1 "$bot_token_file" | tr -d '\r\n')
+		case "$auth" in '' | *[!A-Za-z0-9._-]*) echo "alert: $bot_token_file does not hold a plain token" >&2; return 3 ;; esac
 		;;
 	*)
 		url=$(webhook "$1")
@@ -165,12 +166,16 @@ json.dump({"content": (tag + " " + text) if tag else text, "allowed_mentions": a
 	echo "alert: $via answered HTTP $code; not posted: ${3%%$'\n'*}" >&2
 	return 1
 }
-# The bot's channel id: $RM_STATE/discord/health-channel, else found once by name (the owner,
-# 2026-12-23: bikebot posts to #health-summary) and kept there. Empty: no bot or no such channel.
+# The bot's channel id: $RM_STATE/discord/health-channel, else found by name (the owner,
+# 2026-12-23: bikebot posts to #health-summary) and kept there; a failed search waits an hour.
+# Empty: no bot, no such channel or not an id, so the webhook.
 bot_channel() {
+	local tried="$bot_channel_file.tried" id
 	[ -s "$bot_token_file" ] || return 0
-	[ -s "$bot_channel_file" ] || ALERT_TOKEN_FILE=$bot_token_file ALERT_API=$DISCORD_API \
-		ALERT_CHANNEL=${RM_ALERT_CHANNEL:-health-summary} "$py" -c '
+	if [ ! -s "$bot_channel_file" ] && [ -z "$(find "$tried" -mmin -60 2>/dev/null)" ]; then
+		touch "$tried"
+		ALERT_TOKEN_FILE=$bot_token_file ALERT_API=$DISCORD_API ALERT_CHANNEL=${RM_ALERT_CHANNEL:-health-summary} \
+			timeout 60 "$py" -c '
 import json, os, sys, urllib.request
 api, name = os.environ["ALERT_API"], os.environ["ALERT_CHANNEL"].lstrip("#").lower()
 token = open(os.environ["ALERT_TOKEN_FILE"]).readline().strip()
@@ -178,13 +183,19 @@ def get(path):
     req = urllib.request.Request(api + path, headers={"Authorization": "Bot " + token})
     with urllib.request.urlopen(req, timeout=20) as r:
         return json.load(r)
-found = [c["id"] for g in get("/users/@me/guilds") for c in get("/guilds/" + str(g["id"]) + "/channels")
-         if c.get("type") == 0 and str(c.get("name", "")).lower() == name]
+try:
+    found = [c["id"] for g in get("/users/@me/guilds") for c in get("/guilds/" + str(g["id"]) + "/channels")
+             if c.get("type") == 0 and str(c.get("name", "")).lower() == name]
+except Exception as e:
+    sys.exit(f"alert: the bot could not list its channels ({e}); posting by webhook")
 if len(found) != 1:
     sys.exit(f"alert: {len(found)} text channels named {name} for the bot; posting by webhook")
-print(found[0])' >"$bot_channel_file.new" 2>/dev/null && mv "$bot_channel_file.new" "$bot_channel_file"
-	rm -f "$bot_channel_file.new"
-	[ ! -s "$bot_channel_file" ] || head -n 1 "$bot_channel_file" | tr -dc '0-9'
+print(found[0])' >"$bot_channel_file.new" && mv "$bot_channel_file.new" "$bot_channel_file" && rm -f "$tried"
+		rm -f "$bot_channel_file.new"
+	fi
+	[ -s "$bot_channel_file" ] || return 0
+	id=$(head -n 1 "$bot_channel_file" | tr -d '\r \t')
+	case "$id" in '' | *[!0-9]*) echo "alert: $bot_channel_file does not hold a channel id; posting by webhook" >&2 ;; *) printf '%s' "$id" ;; esac
 }
 
 # The owner's channel: the bot's when it has one, else (or when the bot's post fails) the webhook.

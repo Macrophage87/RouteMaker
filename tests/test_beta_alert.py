@@ -1161,3 +1161,29 @@ def test_the_bot_finds_its_channel_by_name_once(box: Box) -> None:
     assert (box.state / "discord" / "health-channel").read_text().strip() == "99"
     assert seen == [f"Bot {BOT_TOKEN}"] * 2  # guilds + channels, the first time only
     assert f'url = "{api}/channels/99/messages"' in configs(box)
+
+
+def test_junk_in_the_channel_file_or_token_posts_by_webhook(box: Box) -> None:
+    box.hook()
+    bot(box, channel="12ab34")
+    done = box.run("note", "one")
+    assert "does not hold a channel id" in done.stderr
+    assert all("/channels/" not in c for c in configs(box))
+    bot(box)
+    (box.state / "discord" / "bot-token").write_text('tok" -o "/tmp/x\n')
+    done = box.run("note", "two")
+    assert "does not hold a plain token" in done.stderr
+    assert all("Authorization" not in c for c in configs(box))
+    assert box.posts() == ["RouteMaker beta: one", "RouteMaker beta: two"]
+
+
+def test_a_failed_channel_search_waits_an_hour(box: Box) -> None:
+    box.hook()
+    bot(box, channel="")
+    api = "http://127.0.0.1:9"  # nothing listens
+    first = box.run("note", "one", RM_DISCORD_API=api)
+    assert "could not list its channels" in first.stderr and BOT_TOKEN not in first.stderr
+    assert (box.state / "discord" / "health-channel.tried").exists()
+    second = box.run("note", "two", RM_DISCORD_API=api)
+    assert "could not list" not in second.stderr
+    assert box.posts() == ["RouteMaker beta: one", "RouteMaker beta: two"]
