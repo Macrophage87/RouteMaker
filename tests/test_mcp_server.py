@@ -594,6 +594,45 @@ def test_a_metro_fix_round_the_site_refuses_keeps_the_plan_already_made(tools, m
     assert any("failed" in n and "kept the plan" in n for n in out["notes"])
 
 
+def test_a_station_put_in_keeps_a_stops_icon_and_exact_spot_on_the_stop(tools) -> None:
+    named = {s.name: list(s.point) for s in STATIONS}
+    cafe = named["Shady Grove"]
+    ends = [named["Vienna/Fairfax-GMU"], cafe, named["Rockville"]]
+    link = "#p=" + ";".join(f"{lon:.5f},{lat:.5f}" for lon, lat in ends)
+    link += "&preset=default&v=2&stress=70&hills=0&ex=1&sn=1:Cafe&si=1:coffee"
+    opened = tools.call("open_link", {"link": link})
+    out = tools.call(
+        "revise_route",
+        {"draft_id": opened["draft_id"], "max_miles_from_metro": 3, "fix_metro_rounds": 1},
+    )
+    assert out["points"][2] == pytest.approx(cafe, abs=1e-4) and len(out["points"]) == 4
+    fragment = parse_qs(out["link"].split("#", 1)[1])
+    assert fragment["sn"] == ["2:Cafe"] and fragment["si"] == ["2:coffee"]
+    assert fragment["ex"] == ["2"]
+    tools.call("revise_route", {"draft_id": out["draft_id"], "stress": 90})
+    assert StandIn.routes[-1]["exact_points"] == [2]
+
+
+def test_a_spur_trim_the_site_refuses_keeps_the_plan_already_made(tools, monkeypatch) -> None:
+    real = mcp.plan_once
+    calls = []
+
+    def refusing(*args, **kwargs):
+        calls.append(1)
+        if len(calls) > 1:
+            raise mcp.ToolError("the site is busy (503)")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(mcp, "plan_once", refusing)
+    points = [[-77.03, 38.9], [-77.02, 38.91], [-77.01, 38.9]]
+    monkeypatch.setattr(
+        mcp, "without_spurs", lambda plan: ([points[0], [-77.02, 38.9], points[2]], [1], 1)
+    )
+    out = tools.call("plan_route", {"points": points, "via_points": [1], "preset": "fast"})
+    assert len(calls) == 2 and out["draft_id"] and out["points"] == points
+    assert any("failed" in n and "kept the plan" in n for n in out["notes"])
+
+
 def test_the_metro_loop_goes_round_dc_inside_the_limit(tools) -> None:
     out = tools.call("plan_metro_loop", {"target_miles": 100, "max_miles_from_metro": 5})
     first = StandIn.routes[0]

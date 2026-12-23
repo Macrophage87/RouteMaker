@@ -9339,7 +9339,8 @@ class Server:
         self, call: Call, points, vias, preset, options, limit, rounds, trim_spurs=True, first=None
     ):
         """The plan through the points (or `first`, one already planned through them), with
-        Metro fixes and spurs trimmed as asked, and notes on what was done."""
+        Metro fixes and spurs trimmed as asked, notes on what was done, and the plan's options:
+        a station put in moves the stops' marks (names, icons, exact points)."""
         notes: list[str] = []
         call.report(0, rounds + 1, "planning the route")
         plan = first or self._plan(call, points, vias, preset, options, limit)
@@ -9407,7 +9408,14 @@ class Server:
             # and short spurs"): it moves to where the spur leaves the road and is planned again.
             new_points, new_vias, moved = pruned
             call.report(rounds + 1, rounds + 2, "planning again without out-and-backs")
-            again = self._plan(call, new_points, new_vias, preset, current, limit)
+            try:
+                again = self._plan(call, new_points, new_vias, preset, current, limit)
+            except Cancelled:
+                raise
+            except ToolError as error:
+                # The plan already made stands, as after a Metro fix.
+                notes.append(f"taking out an out-and-back failed ({error}); kept the plan")
+                return plan, notes, current
             if again.answer["distance_m"] < plan.answer["distance_m"] and (
                 again.check is None
                 or again.check["miles_over_limit"] <= plan.check["miles_over_limit"]
@@ -9424,7 +9432,7 @@ class Server:
                     " shorter). Plan again with trim_spurs false to keep them where they were."
                 )
                 plan = again
-        return plan, notes
+        return plan, notes, current
 
     # gpx_route
     def gpx_route(self, args: dict, call: Call) -> dict:
@@ -9749,7 +9757,7 @@ class Server:
             details = dict(options.get("stop_details") or {})
             plan = Plan(list(points), list(vias), preset, answer, check, sent, names, details)
             return self._draft(plan, options, limit, [], name, ride_key=ride_key)
-        plan, notes = self._plan_and_fix(call, points, vias, preset, options, limit, 0)
+        plan, notes, options = self._plan_and_fix(call, points, vias, preset, options, limit, 0)
         return self._draft(plan, options, limit, notes, name, ride_key=ride_key)
 
     # my_routes
@@ -10180,7 +10188,7 @@ class Server:
             asked = {**options, "candidates": True, "corridors": True}
             first = self._plan(call, points, vias, preset, asked, limit)
             alternatives = self._alternatives(first, options, limit)
-        revised, notes = self._plan_and_fix(
+        revised, notes, options = self._plan_and_fix(
             call, points, vias, preset, options, limit, rounds, trim, first=first
         )
         out = self._draft(
@@ -10287,7 +10295,7 @@ class Server:
             alternatives = self._alternatives(first, options, limit)
         thinking = THINK.set(think)
         try:
-            plan, notes = self._plan_and_fix(
+            plan, notes, options = self._plan_and_fix(
                 call, points, vias, preset, options, limit, rounds, trim, first=first
             )
         except NoCalmer:
