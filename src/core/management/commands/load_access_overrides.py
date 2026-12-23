@@ -39,10 +39,10 @@ by the ways of one stretch, a `category`, a `visibility` (`public` or `hidden`),
 optional rider-facing `public_note` (`pipeline.overrides.stress_value_problem` has the
 rules). Rows sharing an adjustment id must agree on everything but the way. A stress row
 already approved with the same tier and different adjustment fields is updated in place
-(`update`, audited as a change), keeping the row's `walkers` where the file's row names
-none (a file row that differs only by them is `present`); a different tier is a
-conflict. A walkers-only row (`"tier": 1, "at_least": true` and `walkers`, no half step:
-`pipeline.overrides.walkers_only`) on a way that already has an approved stress row is
+(`update`, audited as a change, both naming a half step or floor that moves), keeping the
+row's `walkers` where the file's row names none (a file row that differs only by them is
+`present`); a different tier is a conflict. A walkers-only row
+(`"tier": 1, "at_least": true` and `walkers`, no half step: `pipeline.overrides.walkers_only`) on a way that already has an approved stress row is
 neither: the file's `walkers` are added to that row's value and nothing else of it
 changes, its level, half step, adjustment, reason and evidence included (`walkers`,
 audited as a change); on a way with no row it loads as the floor row it is.
@@ -122,6 +122,18 @@ def value_key(kind: str, way_id: int, value: dict) -> tuple[str, int, str]:
 def bare(value: dict) -> dict:
     """A stress value without its walker load, which is not part of its rating."""
     return {key: tag for key, tag in value.items() if key != "walkers"}
+
+
+def level_change(stored: dict, incoming: dict) -> str | None:
+    """ "level 3.5 -> 3" where an update moves the level at the same tier: its half step, or
+    whether it is a floor. None where the level stays."""
+    from pipeline.overrides import step_of
+
+    def words(value: dict) -> str:
+        return ("at least " if value.get("at_least") else "") + f"{step_of(value):g}"
+
+    before, after = words(stored), words(incoming)
+    return None if before == after else f"level {before} -> {after}"
 
 
 def same_value(stored: dict, incoming: dict) -> bool:
@@ -580,6 +592,8 @@ class Command(BaseCommand):
                     + (f" on {when:%Y-%m-%d}" if when else "")
                     + "; left alone)"
                 )
+            if action == "update" and (moved := level_change(existing.value, row["value"])):
+                target += f" ({moved})"
             self.stdout.write(f"{action}: way {row['osm_way_id']} {row['value']}{target}")
         if not options["confirm"]:
             self.stdout.write("dry run: nothing written; pass --confirm to write")
@@ -673,8 +687,9 @@ class Command(BaseCommand):
                         AuditLogEntry.Outcome.ALLOWED,
                         detail=(
                             f"value, reason, evidence; way {row['osm_way_id']} "
-                            f"{json.dumps(before)} -> {json.dumps(row['value'])}; the tier "
-                            f"unchanged; {source}"
+                            f"{json.dumps(before)} -> {json.dumps(row['value'])}; "
+                            f"{level_change(before, row['value']) or 'the level unchanged'}; "
+                            f"{source}"
                         ),
                     )
                     continue
