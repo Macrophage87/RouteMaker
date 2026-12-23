@@ -25,7 +25,7 @@ import { stationNearSpot } from "./lib/stationLinks.ts";
 import { reorder } from "./lib/pointMover.ts";
 import { canDragLine, dropStillValid, insertIntoRide, legEnds, legPoints } from "./lib/lineEdit.ts";
 import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.ts";
-import { cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, waitingSaid, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
+import { askTwice, cancelRoute, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, unanswered, waitingSaid, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { choiceColour, choiceFeatures, choicesShownFor } from "./lib/routeChoice.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
@@ -4827,26 +4827,28 @@ export function App() {
     const asked = pointsRef.current;
     const stretches = closedStretches(pending.line, pending.closures, pending.index);
     announce(t("Finding a way round the closures."));
-    const detours = await Promise.all(
-      stretches.map(async ({ before, after }) => {
-        const ends: LonLat[] = [
-          [pending.line[before][0], pending.line[before][1]],
-          [pending.line[after][0], pending.line[after][1]],
-        ];
-        // The detour's line alone is used: no routes to choose from (review speed-5).
-        // The detours go round what the check found: on Start ride, only the closures known to be on.
-        // A detour on Start ride is for now, never Plan's start time (lib/startTime.ts).
-        const dials = pending.nowOnly ? { ...planDials, closuresNow: true, startAt: undefined } : planDials;
-        const result = await requestRoute(ends, rideRef.current.preset, { dials, routeOnly: true });
-        return result.ok ? result.route.geometry.coordinates.map(([lon, lat]) => [lon, lat] as LonLat) : null;
-      }),
-    );
+    // One after the other, a busy planner asked once more (v0.48.2): all at once, its small pool refused some.
+    const detours: (LonLat[] | null)[] = [];
+    let busy = false;
+    for (const { before, after } of stretches) {
+      const ends: LonLat[] = [
+        [pending.line[before][0], pending.line[before][1]],
+        [pending.line[after][0], pending.line[after][1]],
+      ];
+      // The detour's line alone is used: no routes to choose from (review speed-5).
+      // The detours go round what the check found: on Start ride, only the closures known to be on.
+      // A detour on Start ride is for now, never Plan's start time (lib/startTime.ts).
+      const dials = pending.nowOnly ? { ...planDials, closuresNow: true, startAt: undefined } : planDials;
+      const result = await askTwice(() => requestRoute(ends, rideRef.current.preset, { dials, routeOnly: true }));
+      busy ||= !result.ok && unanswered(result.error);
+      detours.push(result.ok ? result.route.geometry.coordinates.map(([lon, lat]) => [lon, lat] as LonLat) : null);
+    }
     // Onto the plan it was asked for alone: not one changed or opened meanwhile (a fitting round's points are the
     // file's own). The file is checked again on its next download or ride.
     const now = pointsRef.current;
     if (rideRef.current.imported !== file || (now !== asked && now !== importBase.current?.points)) return;
     const failed = detours.filter((d) => d === null).length;
-    announce(reroutedSaid(stretches.length, failed));
+    announce(reroutedSaid(stretches.length, failed, busy));
     if (failed === stretches.length) return;
     const track = spliceDetours(pending.line, stretches, detours).map((v) => [...v]) as NonNullable<ImportedPlan["verbatim"]>["track"];
     // The plan's own points inside a closed stretch go; the rest stay where the file put them.
@@ -6304,8 +6306,9 @@ export function App() {
   useEffect(() => {
     setKeptOptions((kept) => keepOptions(kept, bikeshareOf(route), optionsKey(routedPoints, route?.preset ?? "")));
   }, [route, routedPoints]);
-  // Novice and Nervous where only a busy road connects (v0.7.0): both transit trips found at once, in the background,
-  // so they show beside the bike route unasked, each with its time; a later route's offer asks again.
+  // Novice and Nervous where only a busy road connects (v0.7.0): both transit trips found in the background, so they
+  // show beside the bike route unasked, each with its time; a later route's offer asks again. One after the other, and a
+  // busy planner is asked once more after its Retry-After: both at once, its small pool refused the second (v0.48.2).
   const [noviceTrips, setNoviceTrips] = useState<{ key: string; trips: Partial<Record<PresetId, NoviceTrip>> } | null>(null);
   const noviceKey = noviceOfferShown(shown, preset) ? JSON.stringify(routedPoints) : null;
   useEffect(() => {
@@ -6314,13 +6317,18 @@ export function App() {
     const found = (id: PresetId, trip: NoviceTrip) =>
       setNoviceTrips((was) => (was?.key === noviceKey ? { key: noviceKey, trips: { ...was.trips, [id]: trip } } : was));
     setNoviceTrips({ key: noviceKey, trips: {} });
-    for (const choice of NOVICE_TRANSIT_CHOICES) {
-      // The busy stretch's ends (v0.11.0): each trip also tries hopping past it on a train or bus.
-      void requestRoute(ends, choice.preset, { dials: noviceTransitDials(choice.preset, noviceHopOf(shown)) }).then(
-        (answer) => found(choice.preset, noviceTripOf(answer)),
-        () => found(choice.preset, { kind: "none" }),
-      );
-    }
+    let live = true;
+    void (async () => {
+      for (const choice of NOVICE_TRANSIT_CHOICES) {
+        // The busy stretch's ends (v0.11.0): each trip also tries hopping past it on a train or bus.
+        const answer = await askTwice(() => requestRoute(ends, choice.preset, { dials: noviceTransitDials(choice.preset, noviceHopOf(shown)) }), () => live);
+        if (!live) return;
+        found(choice.preset, noviceTripOf(answer));
+      }
+    })();
+    return () => {
+      live = false;
+    };
     // routedPoints is in noviceKey.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noviceKey]);
