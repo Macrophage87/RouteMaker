@@ -1862,8 +1862,8 @@ export function RideMode({
           reordered = quicker;
         } else if (answered && !quicker) jumpedRef.current = false;
       }
-      // Nor where the phone itself planned the ride: the server plans the whole of it, once.
-      const backFirst = !reordered && !(plannedRoute.offline && onRough()) && rejoinsFirst(routeRef.current, { asked, detour: !!via, check, restart: !!done, skip: skip !== undefined || !!back || !!order }, loopRide);
+      // Nor where the phone itself planned the route still ridden: the server plans the whole of it, once.
+      const backFirst = !reordered && !(routeRef.current.phone_plan && onRough()) && rejoinsFirst(routeRef.current, { asked, detour: !!via, check, restart: !!done, skip: skip !== undefined || !!back || !!order }, loopRide);
       if (backFirst) {
         const back = await wayBackRoute(routeRef.current, modelRef.current, progressM, here, keptPoints, ask, voided, closed, leftLine?.untilM);
         if ("route" in back) {
