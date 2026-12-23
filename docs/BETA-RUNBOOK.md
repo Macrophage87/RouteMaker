@@ -1660,11 +1660,16 @@ What is posted, each as one short message starting "RouteMaker beta:":
 
   Every number here is our default, unmeasured until beta carries a dozen riders; each can be set
   in `vars.sh`: `RM_ALERT_CERT_DAYS`, `RM_ALERT_5XX`, `RM_ALERT_SLOW_S`, `RM_ALERT_SLOW_N`,
-  `RM_ALERT_MEM_MIB`, `RM_ALERT_DISK_MIB`, `RM_ALERT_API_KILLS`, `RM_ALERT_WATCH_MIN`. These checks need nothing new installed beyond running
-  `alert.sh install` again, so the timer's copy is the new script.
+  `RM_ALERT_MEM_MIB`, `RM_ALERT_DISK_MIB`, `RM_ALERT_API_KILLS`, `RM_ALERT_WATCH_MIN`. Each deploy re-runs `alert.sh install` where
+  alerts are installed, so new or moved timers come with the release.
 - **The daily post**, 12:00 UTC, even when all is well: OK or ATTENTION, the last 24 h's memory
   kills, the newest backup, free disk, certificate days and watch runs (under 100 is ATTENTION).
   No post means the timers or the webhook stopped.
+- **Where**: the bot (`$RM_STATE/discord/bot-token`, the one that posts release notes) posts to
+  #health-summary (the owner, 2026-12-23); its id is found by name, at most once an hour, and kept
+  in `$RM_STATE/discord/health-channel` (write an id there to pick another channel). No bot, no
+  channel or a refused post: the webhook. The bot needs View Channel, Send Messages and "Mention
+  @everyone, @here and All Roles" there; without the last, alerts post but don't ping.
 - **Tags**: alerts tag @everyone (the owner, 2026-12-23, so a night alert reaches his phone); the
   daily post, routine posts (scorecard, a deploy only waiting or held), clears and notes
   don't. `$RM_STATE/alert-tag` changes it: `none`, or a user as `<@ID>`.

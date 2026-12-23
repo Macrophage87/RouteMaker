@@ -274,6 +274,11 @@ notify() { # word message
 			# The installed copy is the one the timer and this agent run: the deployed release's own,
 			# so a release that teaches alert.sh something new uses it at once.
 			[ ! -f "$RM_SRC/scripts/beta/alert.sh" ] || install -m 700 "$RM_SRC/scripts/beta/alert.sh" "$alert"
+			# Where alerts are installed, re-install so new or moved timers (the daily post, the
+			# scorecard's time) take effect with the release, not at a hand step.
+			if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/routemaker-beta-alert.timer" ]; then
+				"$RM_SRC/scripts/beta/alert.sh" install >/dev/null 2>&1 || echo "auto-release: alert.sh install failed; run it by hand" >&2
+			fi
 			"$alert" note "deployed $message" && "$alert" clear deploy "the release agent is working again (deployed ${message%% *})" ;;
 		up-to-date) "$alert" clear deploy "the release agent is working again ($message deployed)" ;;
 		rolled-back | failed) "$alert" send deploy "failed $id" "$word: $message" ;;
