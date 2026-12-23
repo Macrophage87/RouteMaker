@@ -664,7 +664,11 @@ class Command(BaseCommand):
                     existing.value = row["value"]
                     existing.reason = row["reason"]
                     existing.evidence = row["evidence"]
-                    existing.save(update_fields=["value", "reason", "evidence"])
+                    if any(before.get(k) != row["value"].get(k) for k in ("half", "at_least")):
+                        # A new level: a build whose copy is older does not hold it
+                        # (`import_cloud_build.later_overrides`).
+                        existing.approved_at = now
+                    existing.save(update_fields=["value", "reason", "evidence", "approved_at"])
                     record(
                         actor,
                         "change",

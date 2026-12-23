@@ -331,6 +331,56 @@ def test_an_override_approved_after_the_copy_refuses_the_swap(deployment) -> Non
     assert serving(deployment) == {NEW}
 
 
+def test_a_level_a_file_changed_in_place_after_the_copy_refuses_the_swap(
+    deployment, tmp_path
+) -> None:
+    """A half step added to a row keeps the row; a new note alone does not hold the swap."""
+    import json
+    from datetime import datetime
+
+    from core.models import Override, User
+
+    admin = User.objects.create(discord_user_id=881001, is_instance_admin=True)
+    value = {
+        "tier": 2,
+        "adjustment_id": "a-stretch",
+        "category": "other",
+        "visibility": "public",
+        "annotation_status": "approved",
+        "display": "map",
+        "public_note": "Quiet street.",
+    }
+    row = Override.objects.create(
+        kind=Override.Kind.STRESS,
+        osm_way_id=42,
+        value=value,
+        reason="rated",
+        evidence="facts",
+        approved=True,
+        approved_at=datetime.fromisoformat("2026-10-03T12:00:00+00:00"),
+    )
+
+    def load(value: dict) -> None:
+        rows = [{"kind": "stress", "osm_way_id": 42, "value": value, "reason": "r"}]
+        path = tmp_path / "rows.json"
+        path.write_text(json.dumps({"version": 1, "rows": [{**rows[0], "evidence": "e"}]}))
+        actor = str(admin.discord_user_id)
+        call_command(
+            "load_access_overrides", str(path), "--actor", actor, "--confirm", stdout=StringIO()
+        )
+
+    load({**value, "public_note": "Quiet street, 25 mph."})
+    assert "approved after" not in run(NEW, "--overrides-read-at", READ_AT)
+
+    load({**value, "half": True})
+    row.refresh_from_db()
+    assert row.value["half"] is True
+    with pytest.raises(CommandError) as refused:
+        run(NEW, "--overrides-read-at", READ_AT, "--confirm")
+    assert "--accept-later-overrides" in str(refused.value)
+    assert serving(deployment) == {OLD}
+
+
 def test_where_panel_edits_are_re_applied_a_later_admin_override_still_refuses(
     deployment, monkeypatch
 ) -> None:
