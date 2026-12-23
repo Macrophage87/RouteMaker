@@ -908,7 +908,7 @@ export function RoamMode({
               <div className="actions nearest-kinds">
                 {DETOUR_CHOICES.map(({ kind, label, icon }) => (
                   <button key={kind} type="button" className="secondary" onClick={() => void find({ kind })}>
-                    <Icon name={icon} size={20} />
+                    <Icon name={icon} size={24} />
                     {label}
                   </button>
                 ))}

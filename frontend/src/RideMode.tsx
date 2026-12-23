@@ -5124,7 +5124,7 @@ export function RideMode({
                           void findDetour({ kind });
                         }}
                       >
-                        <Icon name={icon} size={20} />
+                        <Icon name={icon} size={24} />
                         {label}
                       </button>
                     ))}
@@ -5134,6 +5134,7 @@ export function RideMode({
                       <button
                         type="button"
                         className="secondary detour-road-closed"
+                        aria-label={ROAD_CLOSED_NAME}
                         onClick={() => {
                           setDetourOpen(false);
                           // Closed before roadClosed() speaks, so its words come as a toast, not into the hidden menu;
@@ -5143,8 +5144,8 @@ export function RideMode({
                           roadClosed();
                         }}
                       >
-                        <Icon name="barrier" size={20} />
-                        {ROAD_CLOSED_NAME}
+                        <Icon name="barrier" size={24} />
+                        {ROAD_CLOSED_TEXT}
                       </button>
                     )}
                   </div>
