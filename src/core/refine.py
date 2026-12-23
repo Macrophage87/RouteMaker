@@ -5429,7 +5429,13 @@ def make_loop(trip: dict, ctx: Context) -> tuple[dict, dict]:
             if too_long(_trip_m(joined), ctx):
                 refuse("too_long")
                 continue
-            whole = analyse(joined, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
+            try:
+                whole = analyse(joined, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
+            except routing.PlanCancelled:
+                raise
+            except (routing.DeadlineExceeded, routing.RouterUnavailable):
+                cut_short = True
+                break
             if whole is None or whole.events is None:
                 refuse("unread")
                 continue
@@ -5885,7 +5891,12 @@ def fewer_repeats(trip: dict, ctx: Context) -> tuple[dict, dict]:
             )
             if too_long(_trip_m(joined), ctx):
                 continue
-            whole = analyse(joined, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
+            try:
+                whole = analyse(joined, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
+            except routing.PlanCancelled:
+                raise
+            except (routing.DeadlineExceeded, routing.RouterUnavailable):
+                break
             if whole is None or whole.events is None or loop_refused(whole, ctx):
                 continue
             if fewer_repeats_better(whole, best, ctx):
