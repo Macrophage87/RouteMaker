@@ -1459,7 +1459,7 @@ usual way forward.
 **Upgrading the agent.** A release that changes the agent's files (`auto-release.sh`, `cd_logic.py`,
 `receive-data.sh`, `frontend-build.sh`, `alert.sh`) says so in its report, and once it is deployed
 the agent copies them from the deployed checkout into `$RM_STATE/cd/bin`, so the next pass runs
-them. The systemd units are written only by `install`: rerun
+them (`ship-held` and `rollback` do the same). The systemd units are written only by `install`: rerun
 `"$RM_SRC/scripts/beta/auto-release.sh" install` (it keeps the state) when a release's notes say
 the units changed, or if the report says the copy failed. A release shipped by hand is not deployed
 by the agent, so `mark-deployed` leaves the old copies in `$RM_STATE/cd/bin`: when such a release
