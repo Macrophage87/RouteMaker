@@ -12,12 +12,26 @@
 # again (after a spot reclaim stopped the box, or after fixing a failure) carries on where
 # it stopped instead of starting over:
 #
-#   (check)   first, the box has room: four times the inputs free (a numbered PASS or FAIL),
-#             plus each extra's scratch (--contours, --photon); one without room is skipped
-#   fetch     RUN_URL/in/ to ~/cloud-runs/<run>/in, every file checked against SHA256SUMS
+#   (check)   first, every check the box can make, each a numbered PASS or FAIL (--preflight-only
+#             makes them alone and changes nothing): no other copy running; the bucket's
+#             MANIFEST.txt and SHA256SUMS whole, and the same as the box's copy; MANIFEST's commit
+#             the one this run started with; the database free for this run (no other run's build
+#             waiting for its upload); room for four times the inputs, counting what
+#             prune-early and the restore free; each extra's scratch (--contours, --photon,
+#             --census; one without room is skipped); the rebuild's own disk gate (pipeline.tiles,
+#             with the disk as it will be at the gate); the memory cap beside PostGIS's 4G; with
+#             --census, the Census files reachable. The timezone database (fetched after the
+#             images) and the pipeline's own checks (manage.py rebuild_preflight, where the build
+#             has it; the Census files once step census made them) are the last two, just before
+#             the fire
 #   prune-early  each OLDER finished run's bulk on the box (its inputs' tars but its dump, its
-#             out/, beta/, after/ and extras/; all in S3) deleted before this run builds; the
-#             dumps wait for step prune
+#             out/, beta/, after/ and extras/; all in S3), and the inputs' tars (never the dump) of
+#             an unfinished run no newer than this one (fetched again from S3 if it is carried on;
+#             never of one built but not uploaded: the checks stop a new run while there is one),
+#             and the earlier runs' graphs under DATA_ROOT/tiles (not after this run has fired;
+#             their size kept in tiles/deleted-set-bytes for the rebuild's gate), deleted before
+#             this run fetches; the dumps wait for step prune
+#   fetch     RUN_URL/in/ to ~/cloud-runs/<run>/in, every file checked against SHA256SUMS
 #   checkout  the commit in MANIFEST.txt, in --build-dir (a clone kept apart from the
 #             checkout this script runs from, so it never rewrites itself while running)
 #   env       the box's own .env, fresh random secrets, never sent anywhere, and the
@@ -25,7 +39,8 @@
 #             plus compose.override.yaml giving the rebuild the box's memory and PostGIS
 #             settings sized from what the box has left beside it
 #   data      prepare_data_root.sh, then reference/, elevation/ and extracts/ unpacked
-#   images    docker compose build api rebuild
+#   images    docker compose build api rebuild, then the timezone database fetched into
+#             DATA_ROOT/rebuild/cache (python -m pipeline.tiles fetch-timezones; a FAIL fires nothing)
 #   extras    only with --contours or --photon: each starts as a background job
 #             (scripts/cloud/box-extra.sh) beside the rebuild, its output under
 #             ~/cloud-runs/<run>/extras/. A job a reboot stopped, or one that failed, is
@@ -42,8 +57,7 @@
 #             (pipeline.census_setting), and writes DATA_ROOT/rebuild/setting.json; that is sent
 #             home in out/. A failure is a warning: the map is built without it (the Setting line
 #             says urban or rural alone)
-#   restore   the earlier runs' graphs under DATA_ROOT/tiles deleted (never after this run has
-#             fired), and send-inputs.sh's db.tar (ship-data.sh's db part: no accounts, Homes or audit
+#   restore   send-inputs.sh's db.tar (ship-data.sh's db part: no accounts, Homes or audit
 #             log) into the database a fresh postgis volume starts with, one pg_restore job
 #             per vCPU up to 4, the tables shipped with their person columns blanked loaded after it,
 #             as receive-data.sh does on the beta
@@ -53,8 +67,14 @@
 #             on is unchanged (the classification, then each finished graph), and builds
 #             the rest
 #   wait      until that job succeeds; a failed job stops here (and the box, see below).
-#             A job left `doing` by a worker that died (a spot reclaim, an OOM kill) is
-#             put back with unwedge_job, which changes nothing while the worker is alive
+#             A job left `doing` by a worker that died (a spot reclaim) is put back with
+#             unwedge_job, which changes nothing while the worker is alive: once per start of
+#             this script, a second time ends the run as failed. So do, at the next poll, an
+#             out-of-memory kill in the rebuild container (its memory.events), a restart of that
+#             container, and a job that failed twice (each attempt REBUILD_MAX_ATTEMPTS=2 allows).
+#             A job that failed after its swap (its swap journal closed, one build named, its eight
+#             graphs whole) is a WARNING: its build is exported, and out/MANIFEST.txt says so
+#             (job_status=, job_reason=)
 #   after     the after-build files, from the new table while it is still `live`: build_climbs,
 #             build_intervals, noteless_ratings (the rated stretches a rider can read about with
 #             no note of ours, with their facts, and the notes a rider cannot read: hidden or
@@ -67,7 +87,8 @@
 #             the parts a "New data only" update takes), staged by scripts/beta/ship-data.sh
 #             from this box's stack exactly as it is staged at home. A failure here is a
 #             warning: the run goes on to the export, so home's result never waits on it
-#   export    first waits for the extras' jobs (3 hours at most); then
+#   export    first waits for the extras' jobs (3 hours at most); then a room check
+#             (python -m pipeline.tiles export-room; a FAIL names how much); then
 #             the new segment schema renamed to `staging` and dumped, each graph's build
 #             directory tarred, the rebuild's reports tarred (reports.tar, kept for
 #             reading; the import does not use it), the clipped OSM extract the build read
@@ -103,6 +124,11 @@
 #             whose inputs wait to be built. On the box such an older run's in/*.tar, out/
 #             and beta/ are deleted too (in S3 only its dump). A failure here is a warning
 #
+# While it runs, RUN_URL/status.txt holds one line (the time, the step, the disk), sent every
+# 10 minutes and at each step; a failure sends RUN_URL/failed/REASON.txt (step=, reason=, hint=)
+# before the power-off. A finished build whose upload fails is kept on the box with its @reboot
+# line: starting the box carries the upload on (never --refire, which builds it again).
+#
 # Then the box powers itself off (with the launch template's "Shutdown behavior: Stop" that
 # is a stop, which costs only the disk). It powers off after a failed rebuild too, with the
 # rebuild's log saved under ~/cloud-runs/<run>/ and uploaded to RUN_URL/failed/, and after --deadline-hours with the job
@@ -133,7 +159,9 @@
 #   --repo-url URL         cloned into --build-dir when it is missing
 #                          [https://github.com/Macrophage87/RouteMaker.git]
 #   --data-root DIR        the box's DATA_ROOT [/srv/routemaker/data]
-#   --rebuild-memory SIZE  the rebuild container's memory cap [26G]
+#   --rebuild-memory SIZE  the rebuild container's memory cap [36G]: 2026-12-18's build peaked at
+#                          28.4 G under 36G; the pre-flight refuses a cap that leaves PostGIS less
+#                          than its 4G and the system 2G
 #   --tile-threads N       REBUILD_TILE_CONCURRENCY [4]
 #   --graph-parallelism N  REBUILD_GRAPH_PARALLELISM [2]
 #   --conflation-workers N REBUILD_CONFLATION_WORKERS [2]
@@ -177,6 +205,8 @@
 #                          with rebuild-checkpoints/ after 14 days
 #                          None is secret. All are remembered for the run
 #   --no-stop              leave the box running at the end
+#   --preflight-only       make the checks only (numbered, the same options as the real run) and
+#                          end with "BOX PREFLIGHT: ALL N PASSED"; changes nothing on the box
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],
 # CLOUD_GIT [git], CLOUD_POLL_S [60], CLOUD_POWEROFF [sudo poweroff], CLOUD_RUNS [~/cloud-runs],
@@ -189,7 +219,8 @@
 # CLOUD_CURL [curl], CLOUD_CENSUS_S3 [s3://<bucket>/rebuild-checkpoints/cache/census],
 # CLOUD_NOTES_S3 [s3://<bucket>/rebuild-checkpoints/cache/notes], CLOUD_NOTES_WAIT_S [10800],
 # CLOUD_TOKEN_DIR [/dev/shm/routemaker-anthropic-<uid>], CLOUD_TOKEN_SCRIPT
-# [box-anthropic-token.sh beside this].
+# [box-anthropic-token.sh beside this], CLOUD_DF [df], CLOUD_STATUS_S [600], CLOUD_RETRY_S [30],
+# CLOUD_UNWEDGE_S [600].
 set -Eeuo pipefail
 
 # shellcheck source=scripts/lib/script-format.sh
@@ -206,8 +237,8 @@ data_root=/srv/routemaker/data
 # Our default (unmeasured): the box's parallel settings (docs/OPERATIONS.md, "Rebuilding on
 # the cloud box"); unset anywhere else, each is 1.
 graph_parallelism=2 conflation_workers=2 extract_writers=2
-rebuild_memory=26G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
-from_boot=0
+rebuild_memory=36G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
+from_boot=0 preflight_only=0
 fresh=0 contours=0 photon=0 census=0 notes=0
 notes_ids=()
 while [ $# -gt 0 ]; do
@@ -245,6 +276,7 @@ while [ $# -gt 0 ]; do
 			notes_ids+=("NOTES_SPENT=$(date -u +%Y-%m) $2")
 			shift 2 ;;
 		--no-stop) stop=0; shift ;;
+		--preflight-only) preflight_only=1; shift ;;
 		--from-boot) from_boot=1; shift ;; # internal: the @reboot line's run
 		-h | --help) sed -n '2,/^set -E/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
 		-*) die "unknown option $1" ;;
@@ -253,6 +285,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$url" ] || die "usage: box-rebuild.sh [options] s3://<bucket>/rebuild-checkpoints/transfer/<run>"
 [ "$fresh" = 0 ] || [ "$refire" = 1 ] || die "--fresh goes with --refire (a run's first job always starts fresh)"
+[ "$preflight_only" = 0 ] || [ "$from_boot" = 0 ] || die "--preflight-only is never the @reboot line's"
 url=${url%/}
 case "$url" in s3://?*/?*) ;; *) die "RUN_URL must be s3://<bucket>/.../<run>, not $url" ;; esac
 run=${url##*/}
@@ -260,7 +293,7 @@ run=${url##*/}
 case "$build_dir" in /?*) ;; *) die "--build-dir must be an absolute path, not $build_dir" ;; esac
 case "$data_root" in /?*/?*) ;; *) die "--data-root must be an absolute path at least two levels deep, not $data_root" ;; esac
 [[ "$data_root" =~ ^[A-Za-z0-9._/-]+$ ]] || die "--data-root has a character .env should not carry"
-[[ "$rebuild_memory" =~ ^[0-9]+[MG]$ ]] || die "--rebuild-memory must look like 26G"
+[[ "$rebuild_memory" =~ ^[0-9]+[MG]$ ]] || die "--rebuild-memory must look like 36G"
 [[ "$tile_threads" =~ ^[1-9][0-9]?$ ]] || die "--tile-threads must be a whole number of at least 1"
 [[ "$graph_parallelism" =~ ^[1-9][0-9]?$ ]] || die "--graph-parallelism must be a whole number of at least 1"
 [[ "$conflation_workers" =~ ^[1-9][0-9]?$ ]] || die "--conflation-workers must be a whole number of at least 1"
@@ -276,7 +309,10 @@ POLL_S=${CLOUD_POLL_S:-60}
 POWEROFF=${CLOUD_POWEROFF:-sudo poweroff}
 work="${CLOUD_RUNS:-$HOME/cloud-runs}/$run"
 state="$work/state"
-mkdir -p "$work/in" "$work/out" "$state"
+# --preflight-only writes nothing on the box; its scratch (the bucket's MANIFEST.txt, other runs'
+# MANIFEST.txt) is a temporary folder, gone at the end, as for every run.
+tmp=$(mktemp -d)
+[ "$preflight_only" = 1 ] || mkdir -p "$work/in" "$work/out" "$state"
 if [ "$from_boot" = 1 ]; then
 	# A launch of another run starts this box too, and its own command arrives over SSM a
 	# minute or two after the boot: give it time to name its run, then leave the box to it.
@@ -292,9 +328,13 @@ fi
 # One copy at a time on the box, whatever its run: a second (a launch attached twice, a
 # command SSM ran again, a hand-started one beside the launcher's) would restore the
 # database and fire under the first. The lock goes when this process ends.
-exec 9>"${work%/*}/.box-rebuild.lock"
+lock_file="${work%/*}/.box-rebuild.lock"
 holder_file="${work%/*}/.box-rebuild.run"
-if ! flock -n 9; then
+# The run whose restore the database holds.
+db_run_file="${work%/*}/.box-rebuild.db"
+if [ "$preflight_only" = 1 ]; then
+	: # a test below: it never takes the lock
+elif exec 9>"$lock_file" && ! flock -n 9; then
 	holder=$(cat "$holder_file" 2>/dev/null || true)
 	# A copy of this same run already carries it on (the @reboot line's, after a reclaim):
 	# a launcher's command waits for it instead of failing and stopping the box under it.
@@ -309,7 +349,7 @@ if ! flock -n 9; then
 		die "another box-rebuild.sh is already running on this box; follow it with tail -f ~/cloud-rebuild.log (or launch.sh --attach RUN_URL at home)"
 	fi
 fi
-echo "$url" >"$holder_file"
+[ "$preflight_only" = 1 ] || echo "$url" >"$holder_file"
 CRONTAB=${CLOUD_CRONTAB:-crontab}
 # Back from a reclaim, Docker and the network may still be starting: wait for Docker
 # before anything asks it, so a slow boot is never read as a failed rebuild.
@@ -367,30 +407,32 @@ drop_boot_line() {
 	others=$(other_cron_lines)
 	{ [ -z "$others" ] || echo "$others"; } | "$CRONTAB" - || true
 }
-if [ "$refire" = 1 ]; then
+if [ "$refire" = 1 ] && [ "$preflight_only" = 0 ]; then
 	# Whether the new job may resume: kept in the state, not only in this process, so an
 	# @reboot copy (which never has --refire or --fresh) fires the way this one would have.
 	# A run fired before these files existed has fire.done: it counts as fired.
 	[ ! -e "$state/fire.done" ] || touch "$state/fired-before"
 	if [ "$fresh" = 1 ]; then touch "$state/fresh-wanted"; else rm -f "$state/fresh-wanted"; fi
-	rm -f "$state/fire.done" "$state/job" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/beta.done" "$state/export.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
+	rm -f "$state/fire.done" "$state/job" "$state/failed-after-swap" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/beta.done" "$state/export.done" "$state/map-sent.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
 fi
-if [ "$beta_bundle" = 1 ]; then touch "$state/beta-wanted"; elif [ -e "$state/beta-wanted" ]; then beta_bundle=1; fi
-# The extras asked for, remembered for the run like the beta bundle.
-wanted=()
-[ "$contours" = 0 ] || touch "$state/contours-wanted"
-[ "$photon" = 0 ] || touch "$state/photon-wanted"
-[ "$census" = 0 ] || touch "$state/census-wanted"
 # --notes and its ids (none secret), remembered for the run like the extras.
 if [ "$notes" = 1 ]; then
-	printf '%s\n' ${notes_ids[@]+"${notes_ids[@]}"} >"$state/notes.env"
-	grep -q '^ANTHROPIC_FEDERATION_RULE_ID=' "$state/notes.env" &&
-		grep -q '^ANTHROPIC_ORGANIZATION_ID=' "$state/notes.env" ||
+	printf '%s\n' ${notes_ids[@]+"${notes_ids[@]}"} >"$tmp/notes.env"
+	grep -q '^ANTHROPIC_FEDERATION_RULE_ID=' "$tmp/notes.env" &&
+		grep -q '^ANTHROPIC_ORGANIZATION_ID=' "$tmp/notes.env" ||
 		die "--notes needs --notes-rule and --notes-org (docs/OPERATIONS.md, \"Notes for the noteless ratings on the box\")"
-	touch "$state/notes-wanted"
 fi
+if [ "$preflight_only" = 0 ]; then
+	if [ "$beta_bundle" = 1 ]; then touch "$state/beta-wanted"; elif [ -e "$state/beta-wanted" ]; then beta_bundle=1; fi
+	# The extras asked for, remembered for the run like the beta bundle.
+	[ "$contours" = 0 ] || touch "$state/contours-wanted"
+	[ "$photon" = 0 ] || touch "$state/photon-wanted"
+	[ "$census" = 0 ] || touch "$state/census-wanted"
+	if [ "$notes" = 1 ]; then cp "$tmp/notes.env" "$state/notes.env" && touch "$state/notes-wanted"; fi
+fi
+wanted=()
 for x in contours photon census; do
-	if [ -e "$state/$x-wanted" ]; then wanted+=("$x"); fi
+	if [ -e "$state/$x-wanted" ] || [ "${!x}" = 1 ]; then wanted+=("$x"); fi
 done
 # The AWS CLI wants a region; on the box it is the box's own, from the instance metadata.
 if [ -z "${AWS_DEFAULT_REGION:-}${AWS_REGION:-}" ]; then
@@ -438,9 +480,33 @@ going_down() {
 	curl -sf --connect-timeout 1 -m 2 -H "X-aws-ec2-metadata-token: $token" \
 		"$imds/latest/meta-data/spot/instance-action" >/dev/null 2>&1
 }
+# What failed, for RUN_URL/failed/REASON.txt: the step (step(), below), the reason (die's
+# message, or the wait's), and what to do next.
+cur_step=start fail_reason="" fail_hint="" keep_boot_line=0 status_pid=""
+die() {
+	sf_fail_open
+	echo "box-rebuild: $*" >&2
+	[ -n "$fail_reason" ] || fail_reason=$*
+	exit 2
+}
+send_reason() {
+	[ "$preflight_only" = 0 ] && [ -d "$work" ] || return 0
+	[ -n "$fail_hint" ] || fail_hint="read the end of ~/cloud-rebuild.log (in this folder), fix the cause and run the same command again; it carries on from step $cur_step"
+	printf 'step=%s\nreason=%s\nhint=%s\n' "$cur_step" "${fail_reason:-exited with an error in step $cur_step}" "$fail_hint" >"$work/REASON.txt"
+	timeout 120 "$AWS" s3 cp "$work/REASON.txt" "$url/failed/REASON.txt" --only-show-errors >/dev/null 2>&1 ||
+		note "WARNING: could not send failed/REASON.txt"
+}
 # shellcheck disable=SC2329 # invoked by the trap below
 on_exit() {
 	local rc=$?
+	rm -rf "$tmp"
+	if [ -n "$status_pid" ]; then kill "$status_pid" 2>/dev/null || true; fi
+	if [ "$preflight_only" = 1 ]; then
+		sf_fail_open
+		# shellcheck disable=SC2154 # sf_total: scripts/lib/script-format.sh's
+		if [ "$rc" = 0 ]; then echo "BOX PREFLIGHT: ALL $sf_total PASSED"; else echo "BOX PREFLIGHT: FAILED" >&2; fi
+		return 0
+	fi
 	# The notes step's token refresher and token, whatever ended this script in that step.
 	if declare -F notes_token_drop >/dev/null; then notes_token_drop; fi
 	# A shutdown (a spot reclaim) is not the run's end: the @reboot line carries it on, from
@@ -450,7 +516,9 @@ on_exit() {
 		echo "box-rebuild: AWS is taking the box back (a spot reclaim): not a failed run; it carries on from this step when the box is back" >&2
 		return 0
 	fi
-	drop_boot_line
+	[ "$keep_boot_line" = 1 ] || drop_boot_line
+	# Unattended, send_failed_logs (below) sends it with the logs.
+	if [ "$rc" != 0 ] && [ "$unattended" = 0 ]; then send_reason; fi
 	# The last line goes before a power-off, so it reaches the log.
 	[ "$finished" = 1 ] || sf_finish "$rc"
 	if [ "$rc" != 0 ] && [ "$unattended" = 1 ]; then
@@ -458,19 +526,20 @@ on_exit() {
 		power_off
 	fi
 }
-signalled=0 finished=0
+signalled=0 finished=0 failed_sent=0
 trap on_exit EXIT
 trap 'signalled=1; exit 143' TERM
-set_boot_line
+[ "$preflight_only" = 1 ] || set_boot_line
 # A reboot loses the launcher's dead-man power-off; set one again, the wait's own deadline
 # plus six hours for the steps before it. A deadline past a day re-arms it on every start
 # too: the launcher's own power-off comes at its --timeout-hours plus one (48 hours at most),
 # which would cut a longer run off. A new `shutdown -P` replaces the one scheduled before.
-if [ "$stop" = 1 ] && { [ "$from_boot" = 1 ] || [ "$deadline_hours" -gt 24 ]; }; then
+if [ "$preflight_only" = 0 ] && [ "$stop" = 1 ] && { [ "$from_boot" = 1 ] || [ "$deadline_hours" -gt 24 ]; }; then
 	$SUDO shutdown -P "+$(((deadline_hours + 6) * 60))" "RouteMaker box-rebuild: the run's time is up" >/dev/null 2>&1 ||
 		note "WARNING: could not schedule the dead-man power-off"
 fi
 finish() {
+	[ "$1" = 0 ] || [ "$failed_sent" = 1 ] || send_reason
 	drop_boot_line
 	# The last line before the power-off, which could cut it off.
 	sf_finish "$1"
@@ -484,22 +553,252 @@ mark() { date -u +%Y%m%dT%H%M%SZ >"$state/$1.done"; }
 compose() { (cd "$build_dir" && "$DOCKER" compose "$@"); }
 env_value() { sed -n "s/^$1=//p" "$build_dir/.env" | tail -n1; }
 psql_() { compose exec -T postgis psql -U "$pguser" -d "$pgdb" -AtX -v ON_ERROR_STOP=1 -c "$1" </dev/null; }
-manifest() { sed -n "s/^$1=//p" "$work/in/MANIFEST.txt" | tail -n1; }
+manifest_file="$work/in/MANIFEST.txt"
+manifest() { sed -n "s/^$1=//p" "$manifest_file" | tail -n1; }
+G=1073741824
+# Size, used and free bytes of the volume a path is on (its nearest folder that exists).
+DF=${CLOUD_DF:-df}
+disk_of() {
+	local d=$1
+	until [ -e "$d" ]; do d=$(dirname "$d"); done
+	"$DF" -B1 --output=size,used,avail "$d" | tail -n1 | awk '{ print $1, $2, $3 }'
+}
+# Tries a command three times, waiting CLOUD_RETRY_S (30) seconds, then twice that: for the
+# bucket's copies, which a dropped connection ends after the CLI's own retries.
+retry3() {
+	local try
+	for try in 1 2 3; do
+		"$@" && return 0
+		[ "$try" = 3 ] || {
+			note "that failed (try $try of 3); trying again in $((${CLOUD_RETRY_S:-30} * try))s"
+			sleep $((${CLOUD_RETRY_S:-30} * try))
+		}
+	done
+	return 1
+}
+
+# --- status ------------------------------------------------------------------------------
+# One line in RUN_URL/status.txt, for launch.sh --attach at home: at each step, and every
+# CLOUD_STATUS_S (600) seconds from a background loop that reads the step from the state.
+step() {
+	cur_step=$1
+	[ "$preflight_only" = 0 ] || return 0
+	echo "$*" >"$state/step"
+	send_status
+}
+send_status() {
+	local pct
+	pct=$(disk_of "$work" 2>/dev/null | awk '$1 > 0 { printf "%d%%", 100 * $2 / $1 }')
+	echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) run=$run step=$(cat "$state/step" 2>/dev/null) disk=${pct:-unknown}" >"$state/status.txt" &&
+		timeout 120 "$AWS" s3 cp "$state/status.txt" "$url/status.txt" --only-show-errors >/dev/null 2>&1 || true
+}
+status_loop() {
+	while sleep "${CLOUD_STATUS_S:-600}"; do
+		kill -0 "$1" 2>/dev/null || exit 0
+		send_status
+	done
+}
+if [ "$preflight_only" = 0 ]; then
+	status_loop "$$" </dev/null >/dev/null 2>&1 9>&- &
+	status_pid=$!
+fi
+
+# --- what prune-early deletes ------------------------------------------------------------
+# The older finished runs' bulk on this box (a result, a beta bundle and inputs' tars, tens of
+# GB, every byte of it in S3), an unfinished run's inputs' tars (a copy of S3's), and the
+# earlier runs' graphs go before this run fetches: the disk is fullest mid-run, and
+# 2026-12-18's run ended at 105.8 of 155 GB with the next build ~40% larger (the build memory
+# review, 2026-12-22). Worked out first, so the pre-flight counts the room they free; the
+# dumps stay until step prune, as before.
+parent=${url%/*}
+prune_warn() { note "WARNING: $*; delete it by hand (docs/OPERATIONS.md, \"Rebuilding on the cloud box\")"; }
+other_read_at() {
+	local m="${work%/*}/$1/in/MANIFEST.txt"
+	if ! [ -s "$m" ]; then
+		m="$tmp/other-MANIFEST.txt"
+		rm -f "$m"
+		"$AWS" s3 cp "$parent/$1/in/MANIFEST.txt" "$m" --only-show-errors 2>/dev/null || return 0
+	fi
+	sed -n 's/^read_at=//p' "$m" | tail -n1
+}
+# Finished means its result is uploaded. A failed run is not: `--refire` builds it again from
+# the same inputs, so they stay (in S3; on the box only its dump, see stale_inputs).
+other_finished() {
+	[ -e "${work%/*}/$1/state/upload.done" ] ||
+		"$AWS" s3 ls "$parent/$1/out/SHA256SUMS" >/dev/null 2>&1
+}
+prunable() {
+	local at
+	at=$(other_read_at "$1")
+	if ! [[ "$at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || ! [[ "$at" < "$read_at" ]]; then
+		note "keeping run $1's dump: it is not older than this run (read_at ${at:-unknown})"
+		return 1
+	fi
+	other_finished "$1" || {
+		note "keeping run $1's dump: that run has no uploaded result (not built yet, or failed)"
+		return 1
+	}
+}
+# Built, its result not uploaded: this disk holds the only copy, so its files stay.
+built_not_sent() {
+	local st="${work%/*}/$1/state"
+	{ [ -e "$st/wait.done" ] || [ -e "$st/export.done" ]; } && [ ! -e "$st/map-sent.done" ] &&
+		! other_finished "$1"
+}
+# An unfinished run no newer than this one (a failed run, yesterday's among them): this run's
+# restore replaces the database it built from, so its inputs' tars on the box are only a copy of
+# S3's. They go, and it fetches them again if it is ever carried on.
+stale_inputs() {
+	local at
+	! built_not_sent "$1" || return 1
+	at=$(other_read_at "$1")
+	[[ "$at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] && ! [[ "$at" > "$read_at" ]] && ! other_finished "$1"
+}
+# On the box, a finished older run's bulk: its inputs' tars, its result, beta bundle, after-build
+# files and extras' output, all in S3 (its result was uploaded), so the disk does not fill run by
+# run. Its MANIFEST.txt, state and logs stay. Its dump (db.tar, routemaker-*.dump) is the end-of-
+# run prune's alone, after this run has finished (the owner's rule, 2026-10-16).
+box_bulk() {
+	local f
+	for f in "$1/in"/*.tar "$1/out" "$1/beta" "$1/after" "$1/extras"; do
+		if [ -e "$f" ] && [ "$f" != "$1/in/db.tar" ]; then echo "$f"; fi
+	done
+}
+prune_box_bulk() {
+	local f
+	while IFS= read -r f; do
+		[ -n "$f" ] || continue
+		note "deleting an older finished run's files on the box: $f"
+		rm -rf "$f" || prune_warn "could not delete $f"
+	done <<<"$(box_bulk "$1")"
+}
+# The earlier runs' graphs go with their database: the box serves nothing, their results are in
+# S3, and this run's first fire is --fresh, which deletes the checkpoints that could have resumed
+# them. Left, the last run's set (17.5 GB on 2026-12-18) stayed through this whole run as
+# `current` and then `previous`. Never once this run has fired (a --refire resumes the graphs it
+# finished) or restored. Only the graph folders: tiles/transit/ and tiles/offline-packs/ are what
+# the beta step (ship-data.sh) stages the schedule and the region packs from.
+graphs_go() {
+	[ ! -e "$state/fired-before" ] && ! done_already fire && ! done_already restore
+}
+early_prune_paths() {
+	local other variant f
+	for other in "${work%/*}"/*/; do
+		other=${other%/}
+		[ "$other" != "$work" ] && [ -d "$other/in" ] || continue
+		if prunable "${other##*/}" >/dev/null; then
+			box_bulk "$other"
+		elif stale_inputs "${other##*/}"; then
+			for f in "$other/in"/*.tar; do
+				if [ -e "$f" ] && [ "$f" != "$other/in/db.tar" ]; then echo "$f"; fi
+			done
+		fi
+	done
+	if graphs_go; then
+		for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
+			if [ -e "$data_root/tiles/$variant" ]; then echo "$data_root/tiles/$variant"; fi
+		done
+	fi
+}
 
 # --- pre-flight --------------------------------------------------------------------------
-# The owner's format: the check numbered, and PASSED or FAILED with the log at the end.
-sf_begin box-rebuild $((1 + ${#wanted[@]}))
+# Every check the box can make before it changes anything, numbered in the owner's format
+# (PASSED or FAILED with the log at the end; --preflight-only: "BOX PREFLIGHT: ALL N PASSED").
+# The last, the pipeline's own (rebuild_preflight), needs the stack: it runs just before the fire.
+census_wanted=0
+for x in ${wanted[@]+"${wanted[@]}"}; do [ "$x" != census ] || census_wanted=1; done
+sf_begin box-rebuild $((9 + ${#wanted[@]} + census_wanted))
 # shellcheck disable=SC2034 # read by sf_finish (scripts/lib/script-format.sh)
-sf_log="$HOME/cloud-rebuild.log"
+[ "$preflight_only" = 1 ] || sf_log="$HOME/cloud-rebuild.log"
+step preflight
+
+sf_test "no other box-rebuild.sh is running on this box"
+if [ "$preflight_only" = 1 ] && [ -e "$lock_file" ] && ! flock -n "$lock_file" true; then
+	holder=$(cat "$holder_file" 2>/dev/null || true)
+	[ "$holder" = "$url" ] ||
+		die "box-rebuild.sh for ${holder:-another run} is running on this box; follow it with tail -f ~/cloud-rebuild.log"
+	sf_skip "this run is being carried on by the copy already running"
+else
+	sf_pass
+fi
+
+sf_test "the run's inputs in the bucket are whole, and the same as the box's copy"
+if ! "$AWS" s3 cp "$url/in/SHA256SUMS" "$tmp/SHA256SUMS" --only-show-errors >/dev/null 2>&1; then
+	if done_already fetch; then
+		# Where the bucket cannot be read now, the inputs already fetched are what the run builds.
+		sf_skip "WARNING: cannot read $url/in/ now; the run builds what it fetched"
+	elif ! "$AWS" s3 ls "$url/in/" >/dev/null 2>&1; then
+		die "cannot list $url/in/: were the inputs sent?"
+	else
+		die "$url/in/ has no SHA256SUMS: send-inputs.sh did not finish. Run it again at home"
+	fi
+elif done_already fetch; then
+	# A run carried on after send-inputs.sh sent other inputs to the same folder would build
+	# what was fetched before and report it as this run: refuse instead (review pipeline-7).
+	cmp -s "$tmp/SHA256SUMS" "$work/in/SHA256SUMS" ||
+		die "$url/in/ has other inputs than this run fetched (SHA256SUMS differs); send them to a new run name, or remove $state to start this one again"
+	sf_pass
+else
+	"$AWS" s3 cp "$url/in/MANIFEST.txt" "$tmp/MANIFEST.txt" --only-show-errors >/dev/null 2>&1 ||
+		die "$url/in/ has no MANIFEST.txt; send the inputs again"
+	(cd "$tmp" && grep ' [*]\{0,1\}MANIFEST\.txt$' SHA256SUMS | sha256sum --quiet --strict -c -) >/dev/null 2>&1 ||
+		die "$url/in/MANIFEST.txt does not match its line in SHA256SUMS; send the inputs again"
+	manifest_file="$tmp/MANIFEST.txt"
+	sf_pass
+fi
+commit=$(manifest commit)
+read_at=$(manifest read_at)
+# The home deployment's map areas; a run sent before areas existed builds the home area.
+areas=$(manifest areas)
+areas=${areas:-dc-baltimore}
+case "$areas" in *[!a-z,-]*) die "MANIFEST.txt names areas that are not area names: $areas" ;; esac
+backup=$(manifest backup)
+[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "MANIFEST.txt names no commit"
+[[ "$read_at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die "MANIFEST.txt names no read_at"
+
+sf_test "MANIFEST.txt's commit is the one this run started with"
+started=$(cat "$state/commit" 2>/dev/null || true)
+[ -z "$started" ] || [ "$started" = "$commit" ] ||
+	die "this run was started at commit $started and MANIFEST.txt names $commit; send the inputs to a new run name, or remove $state to start this run again"
+sf_pass
+
+# One database serves every run on the box, and each restore replaces it. So a run that has not
+# restored stops while another's build may be only here, and one whose database a later run
+# replaced stops rather than build or export that run's map as its own.
+sf_test "the box's database is free for this run"
+db_run=$(cat "$db_run_file" 2>/dev/null || true)
+if ! done_already restore; then
+	for other in "${work%/*}"/*/; do
+		other=$(basename "$other")
+		[ "$other" != "$run" ] && built_not_sent "$other" || continue
+		# Not exported, and its database replaced since: nothing is left to save.
+		[ -e "${work%/*}/$other/state/export.done" ] || [ "${db_run:-$other}" = "$other" ] || continue
+		die "run $other is built and its result is not seen in S3. To keep it, first run on the box: box-rebuild.sh $parent/$other. To give it up, delete its @reboot line (crontab -e), then ${work%/*}/$other"
+	done
+elif [ "${db_run:-$run}" != "$run" ] && ! done_already export; then
+	die "run $db_run has replaced this run's database. Send the inputs to a new run name, or remove $state to start this run again"
+fi
+sf_pass
+
 sf_test "room on the box's disk for this run (its inputs, unpacked, and its result)"
-free=$(df -B1 --output=avail "$work" | tail -n1 | tr -d ' ')
-need=0
+read -r _ _ free <<<"$(disk_of "$work")"
+[[ "$free" =~ ^[0-9]+$ ]] || die "cannot read the free space under ${work%/*}"
+early_paths=$(early_prune_paths)
+freed=0
+if [ -n "$early_paths" ]; then
+	mapfile -t early_list <<<"$early_paths"
+	freed=$($SUDO du -scb -- "${early_list[@]}" 2>/dev/null | tail -n1 | cut -f1)
+	[[ "$freed" =~ ^[0-9]+$ ]] || freed=0
+fi
+# What step prune-early frees counts: it runs before the fetch.
+room=$((free + freed))
+need=0 inputs=0
 if ! done_already fetch; then
 	listing=$("$AWS" s3 ls "$url/in/" 2>/dev/null) || die "cannot list $url/in/: were the inputs sent?"
 	inputs=$(awk 'NF >= 4 && $3 ~ /^[0-9]+$/ { s += $3 } END { print s + 0 }' <<<"$listing")
 	need=$((inputs * ${CLOUD_FREE_FACTOR:-4}))
-	[ "$free" -ge "$need" ] ||
-		die "the box has $((free / 1073741824)) GB free under ${work%/*} and this run needs about $((need / 1073741824)) GB (${CLOUD_FREE_FACTOR:-4} times its $((inputs / 1073741824)) GB of inputs). Older runs' files: du -sh ${work%/*}/*; delete those of finished runs (their results are in S3)"
+	[ "$room" -ge "$need" ] ||
+		die "the box has $((room / G)) GB free under ${work%/*} (with the $((freed / G)) GB step prune-early frees) and this run needs about $((need / G)) GB (${CLOUD_FREE_FACTOR:-4} times its $((inputs / G)) GB of inputs). Older runs' files: du -sh ${work%/*}/*; delete those of finished runs (their results are in S3)"
 	sf_pass
 else
 	sf_skip "its inputs were fetched before; carrying the run on"
@@ -522,14 +821,14 @@ for x in ${wanted[@]+"${wanted[@]}"}; do
 	elif [ -e "$state/fetch.done" ]; then
 		# Its room is only known before the run's own files are on the disk.
 		sf_skip "WARNING: asked for after this run started; this run goes without it"
-	elif [ "$free" -ge $((need + $(extra_gb "$x") * 1073741824)) ]; then
-		need=$((need + $(extra_gb "$x") * 1073741824))
-		touch "$state/$x.go"
+	elif [ "$room" -ge $((need + $(extra_gb "$x") * G)) ]; then
+		need=$((need + $(extra_gb "$x") * G))
+		[ "$preflight_only" = 1 ] || touch "$state/$x.go"
 		on+=("$x")
 		sf_pass
 	else
-		touch "$state/$x.skipped"
-		sf_skip "WARNING: $((free / 1073741824)) GB free and the run needs about $((need / 1073741824)); skipped, the map is built without it"
+		[ "$preflight_only" = 1 ] || touch "$state/$x.skipped"
+		sf_skip "WARNING: $((room / G)) GB free and the run needs about $((need / G)); skipped, the map is built without it"
 	fi
 done
 # The Census step is no background job: it runs in its turn, before the fire.
@@ -539,94 +838,184 @@ for x in ${on[@]+"${on[@]}"}; do
 done
 on=(${jobs_on[@]+"${jobs_on[@]}"})
 
-# --- fetch -------------------------------------------------------------------------------
-# A run carried on after send-inputs.sh sent other inputs to the same folder would build
-# what was fetched before and report it as this run: refuse instead (review pipeline-7).
-# Where the bucket cannot be read now, the inputs already fetched are what the run builds.
-if done_already fetch && "$AWS" s3 cp "$url/in/SHA256SUMS" "$state/SHA256SUMS.now" \
-	--only-show-errors 2>/dev/null; then
-	cmp -s "$state/SHA256SUMS.now" "$work/in/SHA256SUMS" ||
-		die "$url/in/ has other inputs than this run fetched (SHA256SUMS differs); send them to a new run name, or remove $state to start this one again"
+# The rebuild's own gate (pipeline.tiles.disk_gate, the arithmetic of the gate run.py makes
+# before its download), on the disk as it will be then, so a refusal ~12 minutes into the job
+# (2026-12-22: 96% > 80%) is this line instead. Our guesses for what comes before the gate: the
+# inputs fetched, 3 GB of new image layers, the Census files; the unpacked inputs and the
+# restored database replace the last run's. The set it reserves is the one served now, or the
+# one prune-early deletes (it records its size in tiles/deleted-set-bytes for the gate).
+src_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/src
+tiles_py() { $SUDO env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$src_dir" python3 -m pipeline.tiles "$@"; }
+fired_now=0 refiring=0
+if done_already fire && [ "$refire" = 0 ]; then fired_now=1; fi
+if [ -e "$state/fired-before" ] || { [ "$refire" = 1 ] && done_already fire; }; then refiring=1; fi
+sf_test "the rebuild's disk gate will pass (pipeline.tiles, the disk as it will be then)"
+if [ "$fired_now" = 1 ]; then
+	sf_skip "the rebuild was fired before"
+elif [ "$refiring" = 1 ] && [ "$fresh" = 0 ] && [ ! -e "$state/fresh-wanted" ]; then
+	sf_skip "a refire resumes its checkpoints; the rebuild's resume gate decides"
+else
+	read -r g_total g_used _ <<<"$(disk_of "$data_root")"
+	at_gate=$((g_used - freed))
+	done_already fetch || at_gate=$((at_gate + inputs))
+	done_already images || at_gate=$((at_gate + 3 * G))
+	if [ "$census_on" = 1 ] && ! done_already census; then at_gate=$((at_gate + $(extra_gb census) * G)); fi
+	extract_now=$(tar -tvf "$work/in/extracts.tar" 2>/dev/null | awk '$NF ~ /source\.osm\.pbf$/ { print $3; exit }')
+	source_est=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$src_dir" python3 -c 'from pipeline.source import ESTIMATED_BYTES as b; print(b)')
+	set_now=$(tiles_py set-bytes "$data_root/tiles" 2>/dev/null) || set_now=0
+	set_gone=$(cat "$data_root/tiles/deleted-set-bytes" 2>/dev/null) || set_gone=0
+	[[ "$set_gone" =~ ^[0-9]+$ ]] && [ "$set_gone" -gt "$set_now" ] && set_now=$set_gone
+	gate_fraction=${DISK_GATE_FRACTION:-$(env_value DISK_GATE_FRACTION 2>/dev/null || true)}
+	gate_floor=${REBUILD_MIN_FREE_BYTES:-$(env_value REBUILD_MIN_FREE_BYTES 2>/dev/null || true)}
+	gate_rc=0
+	gate=$(tiles_py gate --total "$g_total" --used "$at_gate" --free $((g_total - at_gate)) \
+		--set "$set_now" --source $((${extract_now:-0} > source_est ? ${extract_now:-0} : source_est)) \
+		--min-free "${gate_floor:-$((20 * G))}" --fraction "${gate_fraction:-0.8}" 2>&1) || gate_rc=$?
+	case "$gate_rc" in
+		0) sf_pass ;;
+		1) die "the rebuild would refuse at its disk gate: $gate (at the gate: $((at_gate / G)) of $((g_total / G)) GB used, after prune-early). Biggest folders: du -sh ${work%/*}/* $data_root/*" ;;
+		*) die "could not work out the rebuild's disk gate: $(tail -n 3 <<<"$gate")" ;;
+	esac
 fi
+
+mib_of() { case "$1" in *G) echo $((${1%G} * 1024)) ;; *M) echo "${1%M}" ;; esac; }
+# The extras' jobs run beside it with caps of their own (2 GB contours, 3 GB Photon).
+jobs_mib=0
+for x in ${on[@]+"${on[@]}"}; do
+	case "$x" in contours) jobs_mib=$((jobs_mib + 2048)) ;; photon) jobs_mib=$((jobs_mib + 3072)) ;; esac
+done
+sf_test "the rebuild's memory cap ($rebuild_memory) leaves PostGIS its 4G and the system 2G"
+box_mib=$(awk '/^MemTotal:/ { print int($2 / 1024) }' "${CLOUD_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
+[[ "$box_mib" =~ ^[1-9][0-9]*$ ]] || die "cannot read the box's memory from ${CLOUD_MEMINFO:-/proc/meminfo}"
+box_cpus=${CLOUD_NPROC:-$(nproc)}
+[[ "$box_cpus" =~ ^[1-9][0-9]*$ ]] || die "cannot count the box's vCPUs ($box_cpus)"
+[ $(($(mib_of "$rebuild_memory") + 4096 + 2048 + jobs_mib)) -le "$box_mib" ] ||
+	die "the box has $box_mib MiB: the rebuild's $rebuild_memory, PostGIS's 4096 MiB, the system's 2048 MiB and the extras' $jobs_mib MiB do not fit. Give a smaller --rebuild-memory, or use a larger box"
+sf_pass
+
+census_bucket=${url#s3://}
+census_s3=${CLOUD_CENSUS_S3:-s3://${census_bucket%%/*}/rebuild-checkpoints/cache/census}
+# Each Census file not kept on the box or in the bucket answers its first byte: a census.gov
+# that is down shows here, not as a run without its Setting line.
+census_reach() {
+	local list kind file name dir="${work%/*}/.census"
+	list=$(python3 -I "$census_files" "$areas" 2>&1) || { echo "could not name the Census files for $areas"; return 1; }
+	"$AWS" s3 cp "$census_s3/SHA256SUMS" "$tmp/census-SHA256SUMS" --only-show-errors >/dev/null 2>&1 ||
+		: >"$tmp/census-SHA256SUMS"
+	while read -r kind file; do
+		name=${file##*/}
+		if { cat "$dir/SHA256SUMS" 2>/dev/null || true; cat "$tmp/census-SHA256SUMS"; } | awk -v n="$name" '$2 == n || $2 == "*" n { f = 1 } END { exit !f }'; then
+			continue
+		fi
+		"${CLOUD_CURL:-curl}" -fsS -o /dev/null -r 0-0 --connect-timeout 10 --max-time 30 "$file" >/dev/null 2>&1 ||
+			{ echo "cannot reach $file ($kind)"; return 1; }
+	done <<<"$list"
+}
+if [ "$census_wanted" = 1 ]; then
+	sf_test "the Census files can be fetched (--census)"
+	if [ "$census_on" = 0 ]; then
+		sf_skip "the Census setting file is skipped in this run"
+	elif done_already census || [ "$fired_now" = 1 ]; then
+		sf_skip "fetched before"
+	elif reach=$(census_reach); then
+		sf_pass
+	elif [ "$preflight_only" = 1 ]; then
+		die "$reach. Try again later, or launch without --census to build without the Setting line"
+	else
+		# The owner's choice: the map is built without it, with the warning in the census step.
+		sf_skip "WARNING: $reach; the census step tries again and the map is built without it if that fails"
+	fi
+fi
+
+# The timezone database the tile build copies (tiles.TIMEZONE_CACHE under the rebuild's work
+# folder, which cached_timezone_db reads): fetched after the images, before the fire, so a GitHub
+# outage fails here and not hours in at the tile build.
+tz_test="the timezone database is fetched (pipeline.tiles fetch-timezones)"
+if [ "$fired_now" = 1 ]; then
+	sf_test "$tz_test"
+	sf_skip "the rebuild was fired before"
+elif [ "$preflight_only" = 1 ]; then
+	sf_test "$tz_test"
+	sf_skip "fetched on the box just before the fire"
+fi
+
+# The pipeline's own checks of every input its later stages read (manage.py rebuild_preflight,
+# where this build has it): 0 passed, 1 failed (its end on stderr), 2 none to run here. The
+# Census files are checked only once the census step has made them (state/census.ok).
+pipeline_preflight() {
+	local out census_arg=--no-census
+	[ ! -e "$state/census.ok" ] || census_arg=""
+	compose exec -T rebuild ./manage.py rebuild_preflight --help </dev/null >/dev/null 2>&1 || return 2
+	out=$(compose exec -T rebuild ./manage.py rebuild_preflight $census_arg </dev/null 2>&1) && return 0
+	fail_reason="manage.py rebuild_preflight failed: $(grep -m1 FAIL <<<"$out" || tail -n1 <<<"$out")"
+	tail -n 20 <<<"$out" >&2
+	return 1
+}
+pipeline_test="the pipeline's own checks of this run's inputs (manage.py rebuild_preflight)"
+if [ "$fired_now" = 1 ]; then
+	sf_test "$pipeline_test"
+	sf_skip "the rebuild was fired before"
+elif [ "$preflight_only" = 1 ]; then
+	sf_test "$pipeline_test"
+	pf_rc=2
+	if [ "$(cat "$state/commit" 2>/dev/null)" = "$commit" ]; then
+		pf_rc=0
+		pipeline_preflight || pf_rc=$?
+	fi
+	case "$pf_rc" in
+		0) sf_pass ;;
+		1) die "$fail_reason" ;;
+		*) sf_skip "the rebuild's stack is not up yet; this test runs on the box just before the fire" ;;
+	esac
+fi
+[ "$preflight_only" = 0 ] || exit 0
+
+# --- prune-early -------------------------------------------------------------------------
+step prune-early
+# The served set's size, before its graphs go: the rebuild's gate reserves it (tiles.py).
+if graphs_go && [ -d "$data_root/tiles" ]; then
+	set_bytes=$(tiles_py set-bytes "$data_root/tiles" 2>/dev/null) || set_bytes=0
+	if [[ "$set_bytes" =~ ^[0-9]+$ ]] && [ "$set_bytes" -gt 0 ]; then
+		echo "$set_bytes" | $SUDO tee "$data_root/tiles/deleted-set-bytes" >/dev/null ||
+			note "WARNING: could not record the deleted set's size; the rebuild's gate falls to its floor"
+	fi
+fi
+while IFS= read -r f; do
+	[ -n "$f" ] || continue
+	note "deleting an earlier run's files on the box (its result or inputs are in S3): $f"
+	if [[ "$f" == "$data_root"/* ]]; then
+		$SUDO rm -rf "$f" || prune_warn "could not delete $f"
+	else
+		rm -rf "$f" || prune_warn "could not delete $f"
+	fi
+	# A run whose inputs went fetches them again if it is ever carried on.
+	case "$f" in */in/*.tar) rm -f "${f%/in/*}/state/fetch.done" ;; esac
+done <<<"$early_paths"
+mark prune-early
+
+# --- fetch -------------------------------------------------------------------------------
+step fetch
 if ! done_already fetch; then
 	note "fetching $url/in/"
 	rm -f "$work/in/SHA256SUMS"
-	"$AWS" s3 cp "$url/in/" "$work/in/" --recursive --only-show-errors
+	retry3 "$AWS" s3 cp "$url/in/" "$work/in/" --recursive --only-show-errors ||
+		die "could not fetch $url/in/ after 3 tries; run the same command again (the box keeps what arrived)"
 	[ -s "$work/in/SHA256SUMS" ] || die "$url/in/ has no SHA256SUMS: send-inputs.sh did not finish. Run it again at home"
 	(cd "$work/in" && sha256sum --quiet -c SHA256SUMS) || die "a file in $work/in does not match SHA256SUMS; send it again"
 	mark fetch
 fi
-commit=$(manifest commit)
-read_at=$(manifest read_at)
-# The home deployment's map areas; a run sent before areas existed builds the home area.
-areas=$(manifest areas)
-areas=${areas:-dc-baltimore}
-case "$areas" in *[!a-z,-]*) die "MANIFEST.txt names areas that are not area names: $areas" ;; esac
-backup=$(manifest backup)
-[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "MANIFEST.txt names no commit"
-[[ "$read_at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die "MANIFEST.txt names no read_at"
+manifest_file="$work/in/MANIFEST.txt"
+[ "$(manifest commit)" = "$commit" ] || die "$work/in/MANIFEST.txt names another commit than the bucket's"
 done_already restore || [ -f "$work/in/$backup" ] || die "MANIFEST.txt names $backup, which is not in $work/in"
 
-# --- prune-early -------------------------------------------------------------------------
-# The older finished runs' bulk on this box (prune_box_bulk, below: a result, a beta bundle
-# and inputs' tars, tens of GB, every byte of it in S3) goes now, before this run's build
-# writes its own, rather than after this run has uploaded: the disk is fullest mid-run, and
-# 2026-12-18's run ended at 105.8 of 155 GB with the next build ~40% larger
-# (the build memory review, 2026-12-22). The dumps stay until step prune, as before.
-parent=${url%/*}
-prune_warn() { note "WARNING: $*; delete it by hand (docs/OPERATIONS.md, \"Rebuilding on the cloud box\")"; }
-other_read_at() {
-	local m="${work%/*}/$1/in/MANIFEST.txt"
-	if ! [ -s "$m" ]; then
-		m="$state/other-MANIFEST.txt"
-		rm -f "$m"
-		"$AWS" s3 cp "$parent/$1/in/MANIFEST.txt" "$m" --only-show-errors 2>/dev/null || return 0
-	fi
-	sed -n 's/^read_at=//p' "$m" | tail -n1
-}
-# Finished means its result is uploaded. A failed run is not: `--refire` builds it again from
-# the same inputs, so they stay.
-other_finished() {
-	[ -e "${work%/*}/$1/state/upload.done" ] ||
-		"$AWS" s3 ls "$parent/$1/out/SHA256SUMS" >/dev/null 2>&1
-}
-prunable() {
-	local at
-	at=$(other_read_at "$1")
-	if ! [[ "$at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || ! [[ "$at" < "$read_at" ]]; then
-		note "keeping run $1's dump: it is not older than this run (read_at ${at:-unknown})"
-		return 1
-	fi
-	other_finished "$1" || {
-		note "keeping run $1's dump: that run has no uploaded result (not built yet, or failed)"
-		return 1
-	}
-}
-# On the box, a finished older run's bulk: its inputs' tars, its result, beta bundle, after-build
-# files and extras' output, all in S3 (its result was uploaded), so the disk does not fill run by
-# run. Its MANIFEST.txt, state and logs stay. Its dump (db.tar, routemaker-*.dump) is the end-of-
-# run prune's alone, after this run has finished (the owner's rule, 2026-10-16).
-prune_box_bulk() {
-	local f
-	for f in "$1/in"/*.tar "$1/out" "$1/beta" "$1/after" "$1/extras"; do
-		[ -e "$f" ] || continue
-		[ "$f" != "$1/in/db.tar" ] || continue
-		note "deleting an older finished run's files on the box: $f"
-		rm -rf "$f" || prune_warn "could not delete $f"
-	done
-}
-
-if ! done_already prune-early; then
-	for other in "${work%/*}"/*/; do
-		other=${other%/}
-		[ "$other" != "$work" ] && [ -d "$other/in" ] || continue
-		prunable "${other##*/}" >/dev/null || continue
-		prune_box_bulk "$other"
-	done
-	mark prune-early
-fi
-
 # --- checkout ----------------------------------------------------------------------------
+step checkout
+# The clone is the box's, shared by its runs: one another run moved is checked out again, and
+# its images built again.
+if done_already checkout && [ "$("$GIT" -C "$build_dir" rev-parse HEAD 2>/dev/null)" != "$commit" ]; then
+	note "$build_dir is no longer at $commit (another run checked out its own); checking it out again"
+	rm -f "$state/checkout.done" "$state/images.done"
+fi
 if ! done_already checkout; then
 	if [ ! -d "$build_dir/.git" ]; then
 		note "cloning into $build_dir"
@@ -636,11 +1025,13 @@ if ! done_already checkout; then
 		die "$build_dir has local changes; it is the box's build clone and should have none"
 	"$GIT" -C "$build_dir" fetch --quiet --tags origin
 	"$GIT" -C "$build_dir" checkout --quiet --detach "$commit"
+	echo "$commit" >"$state/commit"
 	mark checkout
 fi
 note "building commit $commit in $build_dir"
 
 # --- env ---------------------------------------------------------------------------------
+step env
 set_env() {
 	local key=$1 value=$2
 	if grep -q "^$key=" "$build_dir/.env"; then
@@ -689,16 +1080,7 @@ set_env REBUILD_TIMEOUT_S "$((deadline_hours * 3600))"
 # commit and the larger WAL suit a throwaway build database; fsync stays on, so a reclaim or
 # a crash loses at most the last moment's commits, never the database.
 # docs/OPERATIONS.md, "Rebuilding on the cloud box".
-mib_of() { case "$1" in *G) echo $((${1%G} * 1024)) ;; *M) echo "${1%M}" ;; esac; }
-box_mib=$(awk '/^MemTotal:/ { print int($2 / 1024) }' "${CLOUD_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
-[[ "$box_mib" =~ ^[1-9][0-9]*$ ]] || die "cannot read the box's memory from ${CLOUD_MEMINFO:-/proc/meminfo}"
-box_cpus=${CLOUD_NPROC:-$(nproc)}
-[[ "$box_cpus" =~ ^[1-9][0-9]*$ ]] || die "cannot count the box's vCPUs ($box_cpus)"
-# The extras' jobs run beside it with caps of their own (2 GB contours, 3 GB Photon).
-jobs_mib=0
-for x in ${on[@]+"${on[@]}"}; do
-	case "$x" in contours) jobs_mib=$((jobs_mib + 2048)) ;; photon) jobs_mib=$((jobs_mib + 3072)) ;; esac
-done
+# box_mib, box_cpus and the extras' jobs_mib: read in the pre-flight's memory test.
 pg_mib=$((box_mib - $(mib_of "$rebuild_memory") - 2048 - jobs_mib))
 [ "$pg_mib" -ge 4096 ] || pg_mib=4096
 pg_shared=$((pg_mib / 4))
@@ -715,16 +1097,18 @@ pg_parallel=$((box_cpus / 2))
 # --census: the downloads (step census) and this run's copy of the rebuild's setting.json.
 census_dir="${work%/*}/.census"
 census_out="$work/census"
-census_rebuild=""
+census_rebuild="" census_env=""
 if [ "$census_on" = 1 ]; then
 	mkdir -p "$census_dir"
 	# The rebuild counts its own roads from them (pipeline.census_setting); it warns and goes
 	# on without them when a state's file is missing.
-	census_rebuild="    environment:
-      REBUILD_CENSUS_DIR: /census
-    volumes:
+	census_env="
+      REBUILD_CENSUS_DIR: /census"
+	census_rebuild="    volumes:
       - \"$census_dir:/census:ro\""
 fi
+# REBUILD_MAX_ATTEMPTS: two runs of the job at most (config.procrastinate), so a failure that
+# repeats ends the run in hours, not after five retries with waits up to 2.2 hours between.
 cat >"$build_dir/compose.override.yaml" <<EOF
 # Written by scripts/cloud/box-rebuild.sh on the cloud box only; never committed.
 # A box of $box_mib MiB and $box_cpus vCPUs. The PostGIS values: our default (unmeasured).
@@ -733,6 +1117,8 @@ services:
     deploy:
       resources:
         limits: { memory: $rebuild_memory }
+    environment:
+      REBUILD_MAX_ATTEMPTS: "2"$census_env
 $census_rebuild
   postgis:
     # compose.yaml's four logging settings first: this list replaces that one.
@@ -771,6 +1157,7 @@ pguser=$(env_value PGUSER); pguser=${pguser:-routemaker}
 pgdb=$(env_value PGDATABASE); pgdb=${pgdb:-routemaker}
 
 # --- data --------------------------------------------------------------------------------
+step data
 if ! done_already data; then
 	note "preparing $data_root and unpacking the inputs"
 	(cd "$build_dir" && $SUDO sh scripts/prepare_data_root.sh --env-file ./.env)
@@ -782,10 +1169,18 @@ if ! done_already data; then
 fi
 
 # --- images ------------------------------------------------------------------------------
+step images
 if ! done_already images; then
 	note "building the api and pipeline images (the first time takes a while)"
 	compose build api rebuild
 	mark images
+fi
+if ! done_already fire; then
+	sf_test "$tz_test"
+	tz_out=$(compose run --rm --no-deps -T rebuild python3 -m pipeline.tiles fetch-timezones \
+		/data/rebuild/cache/tz_world.sqlite </dev/null 2>&1) ||
+		die "$(tail -n1 <<<"$tz_out"); nothing was fired. Run the same command again later"
+	sf_pass
 fi
 
 # --- extras ------------------------------------------------------------------------------
@@ -831,6 +1226,7 @@ if ! done_already export; then
 fi
 
 # --- census ------------------------------------------------------------------------------
+step census
 # People, homes and jobs within half a mile of each road (routemaker.setting): the Census files
 # of every state of the run's areas, downloaded before the fire. The rebuild counts them against
 # the ways it reads from its own extract (pipeline.census_setting), not against the extract the
@@ -840,8 +1236,6 @@ fi
 # rebuild-checkpoints/ (all the box's role reaches) but outside transfer/, so prune never
 # touches them. The bucket's 14-day rule on rebuild-checkpoints/ expires them unless the owner
 # narrows it to transfer/ (docs/OPERATIONS.md); an expired copy is downloaded again.
-census_bucket=${url#s3://}
-census_s3=${CLOUD_CENSUS_S3:-s3://${census_bucket%%/*}/rebuild-checkpoints/cache/census}
 census_warn() { note "WARNING: no setting.json from this run: $*; the Setting line says urban or rural alone"; }
 # The rebuild's own file, written at LOAD_REFERENCE_DATA.
 census_made="$data_root/rebuild/setting.json"
@@ -907,7 +1301,7 @@ census_make() {
 	local list kind file name names=()
 	if ! list=$(python3 -I "$census_files" "$areas"); then
 		census_warn "could not name the Census files for $areas"
-		return 0
+		return 2
 	fi
 	mkdir -p "$census_dir"
 	rm -f "$census_dir/SHA256SUMS.s3"
@@ -923,11 +1317,14 @@ census_make() {
 			note "census: $name fetched from $census_s3"
 		else
 			note "census: downloading $file"
-			if ! "${CLOUD_CURL:-curl}" -fsSL --retry 5 -o "$census_dir/$name.part" "$file"; then
+			# A stalled transfer gives up (under 50 kB/s for 2 minutes) instead of holding the
+			# run before its fire for as long as the SSM command lives.
+			if ! "${CLOUD_CURL:-curl}" -fsSL --retry 5 --retry-all-errors --connect-timeout 30 \
+				--speed-limit 50000 --speed-time 120 -o "$census_dir/$name.part" "$file"; then
 				rm -f "$census_dir/$name.part"
 				census_push ${names[@]+"${names[@]}"}
 				census_warn "could not download $file"
-				return 0
+				return 2
 			fi
 			mv "$census_dir/$name.part" "$census_dir/$name"
 			census_log_sum "$name"
@@ -944,7 +1341,15 @@ if [ "$census_on" = 1 ] && ! done_already census; then
 		census_warn "the rebuild was fired before it"
 	else
 		note "fetching the Census files for the setting file (people, homes and jobs near each road)"
-		census_make || census_warn "the step stopped"
+		# 0 made (the pipeline's pre-flight checks the files), 2 warned already.
+		rm -f "$state/census.ok"
+		census_rc=0
+		census_make || census_rc=$?
+		case "$census_rc" in
+			0) touch "$state/census.ok" ;;
+			2) ;;
+			*) census_warn "the step stopped" ;;
+		esac
 	fi
 	mark census
 fi
@@ -955,22 +1360,14 @@ if [ "$census_on" = 1 ] && ! done_already fire; then
 fi
 
 # --- restore -----------------------------------------------------------------------------
+step restore
 if ! done_already restore; then
 	note "restoring $backup into a fresh database"
 	compose down
+	echo "$run" >"$db_run_file"
 	$SUDO rm -rf "${data_root:?}/postgres"
-	# The earlier runs' graphs go with their database: the box serves nothing, their results
-	# are in S3, and this run's first fire is --fresh, which deletes the checkpoints that could
-	# have resumed them. Left, the last run's set (17.5 GB on 2026-12-18) stayed through this
-	# whole run as `current` and then `previous`. Never after this run has fired: a --refire
-	# resumes the graphs it finished. prepare_data_root.sh puts tiles/<variant>/current back.
-	# Only the graph folders: tiles/transit/ and tiles/offline-packs/ are what the beta step
-	# (ship-data.sh) stages the schedule and the region packs from.
-	if [ ! -e "$state/fired-before" ] && ! done_already fire; then
-		for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
-			$SUDO rm -rf "${data_root:?}/tiles/$variant"
-		done
-	fi
+	# The earlier runs' graphs went at step prune-early; prepare_data_root.sh puts
+	# tiles/<variant>/current back.
 	(cd "$build_dir" && $SUDO sh scripts/prepare_data_root.sh --env-file ./.env)
 	compose up -d --wait postgis
 	rm -rf "$work/in/db" && (umask 077 && tar -C "$work/in" -xf "$work/in/$backup")
@@ -1028,10 +1425,10 @@ save_log() {
 # A failed run's logs go to RUN_URL/failed/ before the box powers off, so they can be read
 # from home without starting the box (launch.sh prints where, and the rebuild log's tail):
 # the rebuild's own log, and the end of this script's (~/cloud-rebuild.log) when there is one.
-failed_sent=0
 send_failed_logs() {
 	[ "$failed_sent" = 0 ] || return 0
 	failed_sent=1
+	send_reason
 	mark failed
 	[ -n "${saved_log:-}" ] || save_log
 	if "$AWS" s3 cp "$saved_log" "$url/failed/${saved_log##*/}" --only-show-errors; then
@@ -1047,7 +1444,9 @@ send_failed_logs() {
 			note "WARNING: could not upload the end of ~/cloud-rebuild.log"
 	fi
 }
+served_build() { psql_ "SELECT count(DISTINCT build_id) || ' ' || max(build_id) FROM valhalla_upstream"; }
 # --- fire --------------------------------------------------------------------------------
+step fire
 resumed=0
 if ! done_already fire; then
 	note "starting migrate and the rebuild worker, and firing the rebuild"
@@ -1081,6 +1480,15 @@ if ! done_already fire; then
 		note "this build's run_rebuild_now has no --run-key; firing fresh"
 		fire_args=(--fresh)
 	fi
+	# The pre-flight's last test, now that the stack is up: nothing is fired when it fails.
+	sf_test "$pipeline_test"
+	pf_rc=0
+	pipeline_preflight || pf_rc=$?
+	case "$pf_rc" in
+		0) sf_pass ;;
+		1) die "$fail_reason; nothing was fired. Fix the inputs and send them again" ;;
+		*) sf_skip "this build has no rebuild_preflight" ;;
+	esac
 	out=$(compose exec -T rebuild ./manage.py run_rebuild_now "${fire_args[@]}" </dev/null)
 	echo "$out"
 	job=$(sed -n 's/.*as job \([0-9][0-9]*\) .*/\1/p' <<<"$out" | head -n1)
@@ -1097,13 +1505,52 @@ unattended=1
 job=$(cat "$state/job")
 
 # --- wait --------------------------------------------------------------------------------
+# Fails fast, at the next poll, rather than at the deadline: an out-of-memory kill in the
+# rebuild container (its cgroup's memory.events), a restart of that container (its worker died),
+# a job that failed its two attempts, or a worker lost twice in one start of this script.
+rebuild_oom_kills() {
+	compose exec -T rebuild cat /sys/fs/cgroup/memory.events </dev/null 2>/dev/null |
+		awk '$1 == "oom_kill" { print $2 }'
+}
+rebuild_restarts() {
+	local id
+	id=$(compose ps -q rebuild 2>/dev/null | head -n1)
+	[ -n "$id" ] || return 0
+	"$DOCKER" inspect -f '{{.RestartCount}} {{.State.OOMKilled}}' "$id" 2>/dev/null || true
+}
+mem_hint="refire with more memory: the same command with --refire --rebuild-memory <more than $rebuild_memory> (the box has $box_mib MiB)"
+wait_fail() {
+	fail_reason=$1 fail_hint=$2
+	note "rebuild job $job: $1; its log is saved under $work"
+	save_log
+	send_failed_logs
+	finish 1
+}
+# A job that failed after its swap (a later stage, the drift report say) left a whole build: the
+# swap journal says this job's swap finished (pipeline.promotion; "swapping" is one still open or
+# half undone), the settings rows name one build, and its eight graphs are there. Prints it.
+swapped_build() {
+	local builds variant
+	$SUDO cat "$data_root/tiles/swap-journal.json" 2>/dev/null |
+		python3 -c 'import json, sys; j = json.load(sys.stdin); sys.exit(j.get("state") != "swapped" or str(j.get("job_id")) != sys.argv[1])' "$job" 2>/dev/null ||
+		return 1
+	builds=$(served_build 2>/dev/null) || return 1
+	[ "${builds%% *}" = 1 ] || return 1
+	for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
+		$SUDO test -f "$data_root/tiles/$variant/${builds#* }/tiles.tar" || return 1
+	done
+	echo "${builds#* }"
+}
 if ! done_already wait; then
+	step wait "job $job"
 	note "waiting for rebuild job $job (hours; this checks every ${POLL_S}s)"
 	# On a resume the first `doing` is tried at once; after that every ten minutes, in
 	# case the rebuild container was killed and restarted while this script ran on.
 	if [ "$resumed" = 1 ]; then last_unwedge=0; else last_unwedge=$(date +%s); fi
 	deadline=$(($(date +%s) + ${CLOUD_DEADLINE_S:-$((deadline_hours * 3600))}))
-	last_report=0
+	last_report=0 requeues=0 retry_noted=0 attempts=""
+	oom_base=$(rebuild_oom_kills) restart_base=$(rebuild_restarts)
+	restart_base=${restart_base%% *}
 	while :; do
 		# A database still starting after a reboot is not an answer; ask again.
 		status=$(psql_ "SELECT status FROM procrastinate_jobs WHERE id = $job" 2>/dev/null) ||
@@ -1111,34 +1558,66 @@ if ! done_already wait; then
 		case "$status" in
 			unreachable) ;;
 			succeeded) break ;;
-			todo) ;;
+			todo)
+				# A failed attempt the queue retries: the second is the last
+				# (REBUILD_MAX_ATTEMPTS=2; a build older than it retries five times).
+				attempts=$(psql_ "SELECT attempts FROM procrastinate_jobs WHERE id = $job" 2>/dev/null || true)
+				if [[ "$attempts" =~ ^[0-9]+$ ]] && [ "$attempts" -ge 1 ]; then
+					[ "$attempts" -lt 2 ] ||
+						wait_fail "failed $attempts times (its retries are spent)" \
+							"read the rebuild log in failed/; fix the cause, then the same command with --refire"
+					if [ "$retry_noted" = 0 ]; then
+						note "WARNING: rebuild job $job failed once; the queue runs it again (the last attempt)"
+						retry_noted=1
+					fi
+				fi ;;
 			doing)
 				# Back from a spot reclaim: the worker that held the job died with the box,
 				# so the row says `doing` with nothing behind it. unwedge_job puts it back
 				# to `todo` and the rebuild resumes from its checkpoints; it refuses, and
-				# changes nothing, when the worker is alive.
-				if [ $(($(date +%s) - last_unwedge)) -ge 600 ]; then
+				# changes nothing, when the worker is alive. Once per start of this script:
+				# a worker lost again is one that keeps dying.
+				if [ $(($(date +%s) - last_unwedge)) -ge "${CLOUD_UNWEDGE_S:-600}" ]; then
 					[ "$last_unwedge" != 0 ] || sleep "$POLL_S"
 					last_unwedge=$(date +%s)
 					if compose exec -T rebuild ./manage.py unwedge_job "$job" </dev/null >/dev/null 2>&1; then
+						requeues=$((requeues + 1))
+						[ "$requeues" -le 1 ] ||
+							wait_fail "lost its worker a second time (out of memory, or a crash)" "$mem_hint"
 						note "job $job had lost its worker; it is queued again and resumes from its checkpoints"
 					fi
 				fi ;;
+			failed)
+				if swapped=$(swapped_build); then
+					note "WARNING: rebuild job $job failed after its swap; build $swapped is whole, so it is exported (the rebuild log says what failed)"
+					# For out/MANIFEST.txt, so home is told (import-result.sh).
+					compose logs --no-color rebuild 2>/dev/null | grep -o 'RebuildAbandoned: .*' |
+						tail -n1 | cut -c1-300 >"$state/failed-after-swap" || true
+					break
+				fi
+				wait_fail "ended failed" "read the rebuild log in failed/; fix the cause, then the same command with --refire" ;;
 			*)
-				note "rebuild job $job ended $status; its log is saved under $work"
-				save_log
-				send_failed_logs
-				finish 1 ;;
+				wait_fail "ended $status" "read the rebuild log in failed/; fix the cause, then the same command with --refire" ;;
 		esac
+		oom=$(rebuild_oom_kills)
+		if [[ "$oom" =~ ^[0-9]+$ ]] && [ "$oom" -gt "${oom_base:-0}" ]; then
+			wait_fail "ran out of memory: the kernel killed a process in the rebuild container (cap $rebuild_memory)" "$mem_hint"
+		fi
+		restarts=$(rebuild_restarts)
+		if [[ "${restarts%% *}" =~ ^[0-9]+$ ]] && [[ "$restart_base" =~ ^[0-9]+$ ]] && [ "${restarts%% *}" -gt "$restart_base" ]; then
+			if [ "${restarts#* }" = true ]; then
+				wait_fail "ran out of memory: the rebuild container was OOM-killed (cap $rebuild_memory) and restarted" "$mem_hint"
+			fi
+			wait_fail "the rebuild container restarted (its worker died)" "$mem_hint"
+		fi
 		now=$(date +%s)
 		if [ "$now" -ge "$deadline" ]; then
-			note "rebuild job $job is still $status after $deadline_hours hours; giving up. Its log is saved under $work"
-			save_log
-			send_failed_logs
-			finish 1
+			wait_fail "still $status after $deadline_hours hours; giving up" \
+				"read the rebuild log in failed/; the same command with --refire --deadline-hours <more> resumes it"
 		fi
 		if [ $((now - last_report)) -ge 600 ]; then
 			note "job $job is $status: $(compose logs --no-color --tail=1 rebuild 2>/dev/null | tail -n1)"
+			step wait "job $job $status${attempts:+, $attempts failed attempt(s)}"
 			last_report=$now
 		fi
 		sleep "$POLL_S"
@@ -1147,6 +1626,7 @@ if ! done_already wait; then
 	mark wait
 fi
 
+step after
 # --- after -------------------------------------------------------------------------------
 # The files home used to build after the swap, built here from the new table while it is still
 # `live` and from the extract the map was built from. Each is a warning when it fails: the
@@ -1242,6 +1722,7 @@ if ! done_already after; then
 	mark after
 fi
 
+step beta
 # --- beta --------------------------------------------------------------------------------
 # Before the export: ship-data.sh dumps the `live` schema, which the export renames. Any
 # failure is a warning and the run goes on: home's result does not wait on the beta's.
@@ -1266,6 +1747,7 @@ if [ "$beta_bundle" = 1 ] && ! done_already beta; then
 	fi
 fi
 
+step export
 # --- export ------------------------------------------------------------------------------
 # The extras' jobs first, for 3 hours at most (CLOUD_EXTRAS_WAIT_S), so the map is uploaded well
 # before the launcher's timeout: launch.sh stops the box once out/SHA256SUMS is there (with
@@ -1291,12 +1773,15 @@ if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
 	done
 fi
 if ! done_already export; then
-	builds=$(psql_ "SELECT count(DISTINCT build_id) || ' ' || max(build_id) FROM valhalla_upstream")
+	builds=$(served_build)
 	[ "${builds%% *}" = 1 ] || die "the settings rows name more than one build ($builds); the swap did not finish"
 	build=${builds#* }
 	[[ "$build" =~ ^[0-9]{8}T[0-9]{6}Z(-[0-9]+)?$ ]] || die "the settings rows name no build id: '$build'"
 	note "exporting build $build"
 	rm -rf "${work:?}/out" && mkdir -p "$work/out"
+	# Room for the copies below (pipeline.tiles export-room): a short disk stops here, not mid-tar.
+	room_out=$(tiles_py export-room "$data_root/tiles" "$build" "$work/out" "$data_root/extracts/source.osm.pbf" 2>&1) ||
+		die "$(tail -n1 <<<"$room_out")"
 	# The box's copy is disposable: its new table is renamed to the name the home swap
 	# promotes from. Skipped when a stopped export already renamed it.
 	if [ "$(psql_ "SELECT to_regnamespace('live') IS NOT NULL")" = t ]; then
@@ -1398,6 +1883,10 @@ if ! done_already export; then
 		echo "read_at=$read_at"
 		echo "finished=$(date -u +%Y%m%dT%H%M%SZ)"
 		echo "extras=${extras[*]}"
+		if [ -e "$state/failed-after-swap" ]; then
+			echo "job_status=failed-after-swap"
+			echo "job_reason=$(cat "$state/failed-after-swap")"
+		fi
 		[ "${#photon_lines[@]}" = 0 ] || printf '%s\n' "${photon_lines[@]}"
 	} >"$work/out/MANIFEST.txt"
 	(cd "$work/out" && find . -maxdepth 1 -type f -printf '%P\n' | sort |
@@ -1406,22 +1895,38 @@ if ! done_already export; then
 fi
 
 # --- upload ------------------------------------------------------------------------------
+step upload
+# Each copy tried three times. A build that still does not go up is finished and kept on the box,
+# its @reboot line too: starting the box again carries the upload on. Never --refire, which
+# throws the finished build away and builds it again.
+upload_fail() {
+	keep_boot_line=1
+	fail_hint="the build is finished and kept on the box: start the box (it carries the upload on by itself) and follow it with launch.sh --attach $url; never --refire, which builds it again"
+	die "could not upload $1 after 3 tries"
+}
 if ! done_already upload; then
 	note "uploading to $url/out/ ($(du -sh "$work/out" | cut -f1))"
 	"$AWS" s3 rm "$url/out/SHA256SUMS" >/dev/null 2>&1 || true
-	"$AWS" s3 cp "$work/out/" "$url/out/" --recursive --exclude SHA256SUMS --only-show-errors
-	"$AWS" s3 cp "$work/out/SHA256SUMS" "$url/out/SHA256SUMS" --only-show-errors
+	retry3 "$AWS" s3 cp "$work/out/" "$url/out/" --recursive --exclude SHA256SUMS --only-show-errors ||
+		upload_fail "the build to $url/out/"
+	retry3 "$AWS" s3 cp "$work/out/SHA256SUMS" "$url/out/SHA256SUMS" --only-show-errors ||
+		upload_fail "$url/out/SHA256SUMS"
+	mark map-sent
 	if done_already beta; then
 		# The stage holds links to the graphs; `aws s3 cp` follows them. Its manifest and
 		# checksums go last, so a bundle that stopped part way is one receive-data.sh refuses.
 		note "uploading the beta's bundle to $url/beta/"
 		"$AWS" s3 rm "$url/beta/" --recursive --only-show-errors >/dev/null 2>&1 || true
-		"$AWS" s3 cp "$work/beta/" "$url/beta/" --recursive --exclude SHA256SUMS --exclude MANIFEST.txt --only-show-errors
-		"$AWS" s3 cp "$work/beta/SHA256SUMS" "$url/beta/SHA256SUMS" --only-show-errors
-		"$AWS" s3 cp "$work/beta/MANIFEST.txt" "$url/beta/MANIFEST.txt" --only-show-errors
+		retry3 "$AWS" s3 cp "$work/beta/" "$url/beta/" --recursive --exclude SHA256SUMS --exclude MANIFEST.txt --only-show-errors ||
+			upload_fail "the beta's bundle to $url/beta/"
+		retry3 "$AWS" s3 cp "$work/beta/SHA256SUMS" "$url/beta/SHA256SUMS" --only-show-errors ||
+			upload_fail "$url/beta/SHA256SUMS"
+		retry3 "$AWS" s3 cp "$work/beta/MANIFEST.txt" "$url/beta/MANIFEST.txt" --only-show-errors ||
+			upload_fail "$url/beta/MANIFEST.txt"
 	fi
 	mark upload
 fi
+step notes
 # --- notes -------------------------------------------------------------------------------
 # A public note for each stretch on the noteless ratings list, written by Claude through Message
 # Batches (manage.py note_batch run; the owner, 2026-12-21: "Do everything you can to have it
@@ -1569,6 +2074,7 @@ if [ -e "$state/notes-wanted" ]; then
 	fi
 fi
 
+step prune
 # --- prune -------------------------------------------------------------------------------
 # Only after a run that finished: the dumps of the other runs, this run's kept. Their names:
 # db.tar (send-inputs.sh's own) and routemaker-<utc>.dump (what runs before v0.7.0 sent: the
@@ -1604,6 +2110,14 @@ if ! done_already prune; then
 	mark prune
 fi
 
+# What the build went on without: the Census counts (pipeline.census_setting's one line on why)
+# and its checkpoints (run.py's bookkeeping, in the newest saved rebuild log).
+census_failed=$($SUDO cat "$data_root/rebuild/reports/census-failed.txt" 2>/dev/null | head -n1) || true
+[ -z "$census_failed" ] || note "FAIL: no Census setting file from this run (--census): $census_failed; the map was built without it"
+newest_log=$(ls -t "$work"/rebuild-*.log.gz 2>/dev/null | head -n1) || true
+ckpt_off=""
+[ -z "$newest_log" ] || ckpt_off=$(zcat "$newest_log" 2>/dev/null | grep -o 'checkpoint bookkeeping failed while [^;]*' | tail -n1) || true
+[ -z "$ckpt_off" ] || note "WARNING: checkpoints off (${ckpt_off#checkpoint bookkeeping }): a retry of this build would have started over"
 note "done: build $(sed -n 's/^build=//p' "$work/out/MANIFEST.txt") is at $url/out/"
 note "next, at home: scripts/cloud/import-result.sh $url"
 [ ! -e "$state/notes-wanted" ] || note "the notes (--notes): $url/notes/ (import-result.sh fetches them)"
@@ -1612,4 +2126,5 @@ if done_already beta; then
 elif [ "$beta_bundle" = 1 ]; then
 	note "WARNING: there is no bundle for the beta from this run (see above)"
 fi
+step finished
 finish 0

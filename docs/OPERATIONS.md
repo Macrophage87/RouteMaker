@@ -3545,7 +3545,7 @@ own does not leave them running, holding its output open.
 
 **Memory is the limit, not cores.** Each build is an estimated 4 to 7 GB at 2 to 4
 threads on the production extracts (not yet recorded per graph), on top of what the
-rebuild's own process still holds. Two at once is meant for the 26 GB cap on the cloud
+rebuild's own process still holds. Two at once is meant for the 36 GB cap on the cloud
 box; 4 at once needs a box with about 64 GB and a higher cap. **A rebuild on the PC, in
 the `rebuild` container's 8G limit, should leave `REBUILD_GRAPH_PARALLELISM` unset (or
 1)**: two builds at once there are likely past the limit. A rebuild that dies with
@@ -3741,13 +3741,14 @@ count), so each worker copies the pages holding the way lines in its own slice. 
 workers together copy about one extra set of way lines (estimated 2-4 GB for the
 three-area trial, from about 110 bytes a vertex), plus a few tens of MB each for the
 agency lines and their own answers. That extra memory is held only while a matcher
-runs, and it is released when the workers exit. The rebuild's memory cap is 26 GB and
-its observed peak 16.6 GB with the serial matching. Measured on 2026-12-11: the first
+runs, and it is released when the workers exit. The rebuild's memory cap was 26 GB (36 GB
+since 2026-12-23) and its observed peak 16.6 GB with the serial matching. Measured on
+2026-12-11: the first
 three-area build (dc-baltimore, virginia, southwest-florida) at 4 workers went over the 26 GB
 cap in `conflate_volume`. The rebuild held about 9.8 GB and each worker was killed at about
 10.7 GB resident, so every attempt failed at the same step. The box now starts 2 workers
 (`--conflation-workers`), and that build was refired with 2 workers and
-`--rebuild-memory 36G`. 2 workers under the default 26G cap has not been run yet. If a rebuild is short of memory while matching, give
+`--rebuild-memory 36G`, now the default. If a rebuild is short of memory while matching, give
 `box-rebuild.sh --refire` a lower `--conflation-workers` (1 is the old single-process
 matching) or a higher `--rebuild-memory` (PostGIS gets the box's memory less the rebuild cap
 and 2 GiB, never under 4 GiB). Elsewhere, set `REBUILD_CONFLATION_WORKERS=1` and recreate the rebuild service as
@@ -7275,11 +7276,13 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   it was rated. To reverse one, set the level in the road panel (the 30-minute undo is past by
   morning). The run line ends "applied N to the map" and, when any were held, "; held M (why)";
   `manage.py rerate_drafts --applied` lists each (way, old -> new, edit).
-- **Posted to Discord** (`core/rating_feed.py`; the owner, 2026-12-22: "Anytime this happens, have
-  it push to rating-changes, a private channel in discord"): each new level, with the rater's note
-  and a map link, by the closure feed's bot (`CLOSURE_FEED_BOT_TOKEN`) to `RATING_CHANGES_CHANNEL`
-  (default `rating-changes`, or its id). A level kept the same, or put back after a map update,
-  posts nothing. A failed post is not tried again; the run line says "N not posted to Discord".
+- **Posted to Discord** (`core/rating_feed.py`; the owner, 2026-12-22 and 23): one post a run, by
+  the closure feed's bot (`CLOSURE_FEED_BOT_TOKEN`), to `RATING_CHANGES_CHANNEL` (default
+  `rating-changes`, or its id): the roads rated and changed, the spend, and a warning where the
+  run or the facts check before it did not finish. Up to `FEW` (5, our default, unmeasured)
+  changes are in the post; more go in a thread under it, or in the channel where the bot may not
+  make one. A level kept the same, or put back after a map update, is not a change. A failed post
+  is not tried again; the run line says "not posted to Discord".
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
@@ -10581,14 +10584,17 @@ the defaults, so build those here.
    Closing the window does not stop it. It fetches and checks the inputs, checks out
    the manifest's commit in a separate clone (`~/rm-build`), writes that clone's own
    `.env` (fresh random values for the four secrets, `WEEKLY_REBUILD_PAUSED=1`, `REBUILD_TILE_CONCURRENCY=4`)
-   and a `compose.override.yaml` giving `rebuild` 26 GiB, unpacks the inputs, builds the
-   two images, restores `db.tar` into the database a fresh postgis volume starts with and
-   loads the blanked tables after it (as `receive-data.sh` does on the beta), starts `migrate` and `rebuild`, and
-   fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run key). When the job
-   succeeds it builds the after-build files (below), then renames the box's new
-   `live` schema to `staging`, dumps it, tars each graph's build directory and the
-   rebuild's reports (`reports.tar`, for reading; the import does not use it), uploads
-   them with the checksums last, and powers the box off.
+   and a `compose.override.yaml` giving `rebuild` 36 GiB (`--rebuild-memory`) and one retry
+   (`REBUILD_MAX_ATTEMPTS=2`; none for out of memory, HTTP 404, a full disk or a code
+   error), unpacks the inputs, builds the two images, fetches the timezone database,
+   restores `db.tar` into the database a fresh postgis volume starts with and loads the
+   blanked tables after it (as `receive-data.sh` does on the beta), starts `migrate` and
+   `rebuild`, and fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run
+   key). When the job succeeds (or fails after its swap, which `out/MANIFEST.txt` then says)
+   it builds the after-build files (below), then renames the box's new `live` schema to
+   `staging`, dumps it, tars each graph's build directory and the rebuild's reports
+   (`reports.tar`, for reading; the import does not use it), uploads them with the checksums
+   last, and powers the box off.
 
    **Dump copies:** this run's `db.tar` stays on the box (`~/cloud-runs/<run>/in/`) and in
    S3 (`<run>/in/`) after the run (the owner's choice, 2026-10-16), so the newest copy is at
@@ -10599,14 +10605,18 @@ the defaults, so build those here.
    dump: a newer run's dump, and the inputs of a run not yet built or one that failed (kept for
    `--refire`), stay ("keeping run <name>'s dump: ..." in the log). On the box the rest of such a
    run's bulk goes too (its `in/*.tar`, `out/` and `beta/`; in S3 only the dump), so the disk
-   does not fill run by run: that bulk, but not the dump, goes as soon as the new run has fetched
-   its inputs (step prune-early), not after its upload, and the restore deletes the earlier runs'
-   graph folders under `DATA_ROOT/tiles` with their database (the box serves nothing; build
-   memory, 2026-12-22; `tiles/transit/` and `tiles/offline-packs/`, which the beta step stages
-   from, stay). So a run that fails after its fetch has already deleted the older finished runs'
-   `out/`, `beta/` and input tars from the box; they remain in S3 until its 14-day lifecycle rule
-   expires them. Before it fetches, a run checks the box has room (four times its
-   inputs; a numbered FAIL line says how much is missing). A failed run deletes no dump. A failure to delete is a warning in the log:
+   does not fill run by run: that bulk, but not the dump, goes before the new run fetches
+   its inputs (step prune-early), not after its upload, and so do the earlier runs'
+   graph folders under `DATA_ROOT/tiles` (their size kept in `tiles/deleted-set-bytes`, which
+   the rebuild's disk gate reserves; the box serves nothing; build memory, 2026-12-22;
+   `tiles/transit/` and `tiles/offline-packs/`, which the beta step stages from, stay). A
+   run built but not uploaded keeps its files, and a new run stops at its checks until that
+   one is carried on (`box-rebuild.sh` with its URL, on the box) or given up (its `@reboot`
+   line and its folder on the box deleted). So a run that fails
+   has already deleted the older finished runs' `out/`, `beta/` and input tars from the box;
+   they remain in S3 until its 14-day lifecycle rule expires them. Before it fetches, a run
+   checks the box has room (four times its inputs; a numbered FAIL line says how much is
+   missing). A failed run deletes no dump. A failure to delete is a warning in the log:
    delete that file by hand. The bucket's 14-day lifecycle rule (on `rebuild-checkpoints/`)
    still expires every object, the kept `db.tar` in `in/` included, so after 14 days without
    a new run the newest copy in S3 is gone too; the box's copy stays. To keep it in S3, the
@@ -10668,23 +10678,25 @@ the defaults, so build those here.
    checkpoint. The 23-hour ceiling is the nightly backup's window ("The rebuild's own
    budget"); the box has no nightly backup, so there the ceiling is 30 days, and nothing
    assumes a build fits in a day. The beta and this host never set the switch and keep
-   the 23-hour rule. The launcher still waits at most 47 hours (SSM's limit) and does not
-   pass `--deadline-hours`, so a run longer than a day is started on the box by hand with
-   `--deadline-hours N`. The launcher's dead-man power-off still stands on that box (its
-   `--timeout-hours` plus one, 48 hours at most), so whenever `--deadline-hours` is more
-   than 24, `box-rebuild.sh` sets the box's power-off again on every start, to N + 6 hours
-   (a new `shutdown -P` replaces the launcher's). Without that, a run past about 47 hours
+   the 23-hour rule. The launcher waits at most 47 hours (SSM's limit);
+   `launch.sh --deadline-hours N` passes N on (under `--timeout-hours`). The launcher's
+   dead-man power-off still stands on that box (its `--timeout-hours` plus one, 48 hours at
+   most), so whenever `--deadline-hours` is more than 24, `box-rebuild.sh` sets the box's
+   power-off again on every start, to N + 6 hours (a new `shutdown -P` replaces the
+   launcher's). Without that, a run past about 47 hours
    was powered off by the launcher's timer in the middle of its build.
 
    PostgreSQL on the box is sized from the box's memory each time the script runs
    (`compose.override.yaml`; every value is our default, unmeasured): PostGIS's cap is the
-   memory left beside the rebuild's cap (`--rebuild-memory`, 26G) and 2 GiB for the
+   memory left beside the rebuild's cap (`--rebuild-memory`, 36G) and 2 GiB for the
    system, never less than compose's 4G; `shared_buffers` is a quarter of that (at most
    8 GiB), `maintenance_work_mem` a sixteenth (at most 2 GiB),
    `max_parallel_maintenance_workers` half the vCPUs (at most 4), plus
    `synchronous_commit=off`, `max_wal_size=8GB` and `checkpoint_timeout=30min`, and a 1 GiB
    `/dev/shm`. On a 64 GiB r7i.2xlarge (a little under 64 GiB as the kernel reports it) that is a cap
-   of about 35 GiB, 8 GiB of shared buffers and 2 GiB for each index build; on a 32 GiB box it stays at 4G with 1 GiB of shared buffers.
+   of about 25 GiB, 8 GiB of shared buffers and 2 GiB for each index build. A box under
+   about 44 GiB needs a smaller `--rebuild-memory`: the box's pre-flight refuses a cap that
+   leaves PostGIS less than 4G.
    These change how fast the database works, not what it returns: no setting that steers
    the query planner (`work_mem`, the parallel query workers, `effective_cache_size`) is
    changed, because a different plan can return unordered rows in another order. `fsync`
@@ -10894,10 +10906,12 @@ What it does, with a plain line for each step:
    upload: the box can be described and is stopped (a box still stopping is waited for
    later), and the run's folder has no result yet (`out/SHA256SUMS`; install that one with
    `import-result.sh`, or name a new run), and sudo, asked for here once and kept fresh for
-   the whole run, the box's shutdown behavior is Stop, and S3 answers three times. Each check
-   prints a numbered `Test N of Y: ... PASS` (or `FAIL`) line; the
-   run's last line says PASSED or FAILED and names its log,
-   `~/cloud-runs/<run>/logs/launch-<utc>.log`. Then `send-inputs.sh`.
+   the whole run, the box's shutdown behavior is Stop, S3 answers three times, the key may
+   start and stop the box (`--dry-run` calls), and the inputs build this checkout's commit
+   (`--allow-commit <sha>` builds another). Each check prints a numbered `Test N of Y: ...
+   PASS` (or `FAIL`) line (10 in all, with the two on the box below); the run's last line
+   says PASSED or FAILED and names its log, `~/cloud-runs/<run>/logs/launch-<utc>.log`. Then
+   `send-inputs.sh`.
 2. Reads the commit from the run's `in/MANIFEST.txt` and checks every file in
    `in/SHA256SUMS` arrived with that sha256; if not, the run fails before the box starts.
 3. `aws ec2 start-instances` on the box if it is stopped, and waits (15 minutes at most)
@@ -10924,7 +10938,12 @@ What it does, with a plain line for each step:
    own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
-5. Says "You can walk away" once `box-rebuild.sh` holds its lock on the box. Waits for `out/SHA256SUMS`, checking every
+   Before that command, the box's own checks run over SSM as one numbered test
+   (`box-rebuild.sh --preflight-only`: disk, memory, the Census files, the inputs; it changes
+   nothing). A FAIL stops the box before any work.
+5. Prints `ALL 10 TESTS PASSED. You can walk away.` once the rebuild job is fired. Closing
+   the window before `box-rebuild.sh` runs on the box stops the box; after, the run goes on
+   (`--attach` follows it). Waits for `out/SHA256SUMS`, checking every
    minute, for 30 hours at most (`--timeout-hours`), with a line every ten minutes. Each check also reads the command's
    status (`get-command-invocation`) and the box's state. A command that failed (the
    script stopped before the rebuild was fired) ends the wait with the end of the box's
@@ -10943,7 +10962,9 @@ stopped (add `--refire` after a failed rebuild, as for `box-rebuild.sh`). Every 
 that ends a run part way prints that command with the run's URL: copy it, since the
 default run name is the day's, and the same command without the URL after midnight
 (UTC) would start a new run. A box it did not start is not stopped by the launcher.
-`--no-send` also skips sending for a run whose inputs are already in S3.
+`--no-send` also skips sending for a run whose inputs are already in S3. To build an old
+run's inputs with this checkout's code, copy them inside S3 first with
+`send-inputs.sh --restamp OLD RUN_URL` (refused when a migration or a dump script changed since).
 
 **After a drop or a PC restart during the send**, run the line the launcher printed before
 it ("carry on with: ..."): the same launch, with the run's URL. It keeps the dump and sends
@@ -11033,7 +11054,9 @@ The first statement is `aws login` itself (the same two actions as AWS's managed
 limited to one instance, so they name `*`; they only read. `AbortMultipartUpload` lets
 `send-inputs.sh` abort its own part-sent upload of a file the stage no longer has. It never
 lists or aborts other uploads: add a lifecycle rule on `rebuild-checkpoints/transfer/` that
-deletes incomplete multipart uploads after 7 days (S3, the bucket, Management). An upload it
+deletes incomplete multipart uploads after 7 days (S3, the bucket, Management). The
+`--dry-run` start and stop checks and `send-inputs.sh --restamp` (an S3-to-S3 copy) need
+nothing beyond the policy below. An upload it
 ended is begun again by the next send. If the box's disk is
 encrypted with your own KMS key, starting it also needs `kms:CreateGrant` on that key.
 

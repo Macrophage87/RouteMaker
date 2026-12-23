@@ -1046,6 +1046,8 @@ services:
       # The disk gate: a rebuild refuses to start unless a second full tile set
       # fits beside the current one. This is the only service that reads it.
       REBUILD_MIN_FREE_BYTES: ${REBUILD_MIN_FREE_BYTES:-21474836480}
+      # And how full it may leave the volume. Empty: the default in settings, 0.8.
+      DISK_GATE_FRACTION: ${DISK_GATE_FRACTION:-}
       # Threads per valhalla_build_tiles run (docs/OPERATIONS.md, "Tile build
       # threads"). Empty: the default in settings, 4.
       REBUILD_TILE_CONCURRENCY: ${REBUILD_TILE_CONCURRENCY:-}

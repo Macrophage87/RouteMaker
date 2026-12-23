@@ -450,7 +450,7 @@ def read_dc(fetch: Fetch, placer, places: Places, now: datetime, sleep) -> tuple
         query = urllib.parse.urlencode(
             {
                 "where": f"EXPIRATIONDATE >= DATE '{day}'",
-                "outFields": "*",
+                "outFields": dc.TOPS_FIELDS,
                 "outSR": "4326",
                 "f": "geojson",
                 "resultOffset": page * TOPS_PAGE,
@@ -461,11 +461,12 @@ def read_dc(fetch: Fetch, placer, places: Places, now: datetime, sleep) -> tuple
         if isinstance(document, dict) and document.get("error"):
             raise FeedError("the layer refused the query")
         permits.extend(dc.parse_permits(document, now))
-        features = document.get("features") or []
+        count = len(document.get("features") or [])
         more = document.get("exceededTransferLimit") or (document.get("properties") or {}).get(
             "exceededTransferLimit"
         )
-        if not more or len(features) < TOPS_PAGE:
+        del document  # this page let go before the next is read
+        if not more or count < TOPS_PAGE:
             break
     zones = []
     for permit in permits:

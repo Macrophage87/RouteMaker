@@ -1,0 +1,184 @@
+"""gunicorn's settings for the api (docker/api-entrypoint.sh: `-c python:config.gunicorn_conf`).
+
+The app and its committed data files load once in the master and are shared copy-on-write
+(preload_app, when_ready); gc.freeze() keeps workers from copying those pages.
+
+A worker holding more than GUNICORN_RECYCLE_OWN_MB of memory of its own (USS: not the pages it
+shares with the master) is retired after its request and a fresh one forked; `--max-requests`
+(the entrypoint) is the backstop. Not while a later look for a calmer route (core.calmer_later)
+runs in it, a daemon thread its exit would cut off: the look calls `retire_after_look` as it
+ends.
+
+Nothing here imports Django at import time: the arbiter loads this module before the app.
+With the app preloaded, a HUP does not load new code; a deploy recreates the container.
+"""
+
+from __future__ import annotations
+
+import gc
+import importlib
+import os
+import sys
+import threading
+
+# MB of a worker's own memory (USS); 150 is our default, unmeasured on the beta. 0: off.
+RECYCLE_OWN_MB_DEFAULT = 150
+
+preload_app = True
+
+# Committed files a worker would otherwise read for itself on first need, each kept for the
+# process (lru_cache, or keyed by the file's mtime, which the image never changes): loaded once
+# in the master. File-only: none opens a connection.
+SHARED_LOADS = (
+    ("routemaker.restricted_sites", "sites"),  # every plan
+    ("core.barriers", "snapshot"),  # every plan
+    ("core.hillseek", "load"),  # climbs.json: hill seek, climb guard, climbs_near
+    ("core.intervals_near", "load"),  # intervals.json
+    ("core.reach", "places"),
+    ("core.survey_spots", "spots"),
+    ("routemaker.deer_closures", "areas"),  # and ways()
+)
+
+# The name core.calmer_later gives a look's thread (core.calmer_later.LOOK_THREAD).
+_LOOK_THREAD = "calmer-later"
+
+# This process's gunicorn worker (post_worker_init), whether it is serving a request
+# (pre_request, post_request), and whether a look's end retired it (retire_after_look).
+_worker = None
+_serving = False
+_retired_by_look = False
+# Whether this worker has logged that it cannot measure its own memory.
+_unmeasured_logged = False
+
+
+def _recycle_own_mb() -> int:
+    try:
+        return int(os.environ.get("GUNICORN_RECYCLE_OWN_MB", RECYCLE_OWN_MB_DEFAULT))
+    except ValueError:
+        return RECYCLE_OWN_MB_DEFAULT
+
+
+def _private_kb(smaps_rollup: str) -> int | None:
+    """Private_Clean + Private_Dirty, in kB, from the text of /proc/<pid>/smaps_rollup."""
+    found = [
+        int(line.split()[1])
+        for line in smaps_rollup.splitlines()
+        if line.startswith(("Private_Clean:", "Private_Dirty:"))
+    ]
+    return sum(found) if len(found) == 2 else None
+
+
+def _own_bytes() -> int | None:
+    """The memory this process alone holds (USS, from /proc/self/smaps_rollup): pages shared
+    with the master copy-on-write are not counted (about 3 ms a read, measured locally). None
+    where the kernel has no smaps_rollup: the resident set would count the shared pages, and
+    every preloaded worker would be over the limit."""
+    try:
+        with open("/proc/self/smaps_rollup", encoding="ascii") as rollup:
+            kb = _private_kb(rollup.read())
+    except (OSError, ValueError, IndexError):
+        return None
+    return None if kb is None else kb * 1024
+
+
+def _look_running() -> bool:
+    """Whether a later look for a calmer route runs in this worker, other than the calling
+    thread. A look's thread is started before the request that offers it returns, and adds
+    itself to `_running` a moment later, so both are read."""
+    later = sys.modules.get("core.calmer_later")
+    if later is not None and getattr(later, "_running", None):
+        return True
+    current = threading.current_thread()
+    return any(
+        thread.name == _LOOK_THREAD and thread.is_alive() and thread is not current
+        for thread in threading.enumerate()
+    )
+
+
+def _retire_if_over(worker, when: str) -> bool:
+    global _unmeasured_logged
+    limit_mb = _recycle_own_mb()
+    if worker is None or limit_mb <= 0 or not worker.alive:
+        return False
+    own = _own_bytes()
+    if own is None:
+        if not _unmeasured_logged:
+            _unmeasured_logged = True
+            worker.log.warning("No /proc/self/smaps_rollup: only --max-requests recycles workers")
+        return False
+    if own <= limit_mb * 1024 * 1024 or _look_running():
+        return False
+    worker.log.info(
+        "Retiring worker %s: %d MB of its own, over %d MB", when, own // (1024 * 1024), limit_mb
+    )
+    worker.alive = False
+    return True
+
+
+def when_ready(server) -> None:
+    """In the master, after the app is loaded and before the first fork: load what every
+    worker would load for itself, close any database connection, and freeze the collector so
+    the workers share it all. A load that fails (a file missing in development) is logged and
+    left to the worker, as before."""
+    for module, name in SHARED_LOADS:
+        try:
+            getattr(importlib.import_module(module), name)()
+        except Exception as exc:  # noqa: BLE001 - never a reason the api does not start
+            server.log.warning("Not preloaded: %s: %s", f"{module}.{name}", exc)
+    for what, load in (("the urlconf", _urlconf), ("the catalogs", _catalogs)):
+        try:
+            load()
+        except Exception as exc:  # noqa: BLE001
+            server.log.warning("Not preloaded: %s: %s", what, exc)
+    try:
+        from django.db import connections
+
+        connections.close_all()
+    except Exception:  # noqa: BLE001
+        server.log.exception("Could not close the master's database connections")
+    gc.collect()
+    gc.freeze()
+
+
+def _urlconf() -> None:
+    importlib.import_module("django.urls").get_resolver().url_patterns  # noqa: B018 - loads it
+
+
+def _catalogs() -> None:
+    lang = importlib.import_module("routemaker.lang")
+    for code in lang.LANGUAGES:
+        lang.catalog(code)
+
+
+def post_worker_init(worker) -> None:
+    global _worker
+    _worker = worker
+
+
+def pre_request(worker, req) -> None:
+    global _serving
+    _serving = True
+
+
+def post_request(worker, req, environ, resp) -> None:
+    global _serving, _retired_by_look
+    _serving = False
+    if _retired_by_look and _look_running():
+        # A look's end retired the worker while this request started a new look: keep it.
+        worker.alive = True
+    _retired_by_look = False
+    _retire_if_over(worker, "after this request")
+
+
+def retire_after_look() -> None:
+    """Called by a later look as it ends (core.calmer_later._run). Mid-request, post_request
+    decides; between requests the sync worker is woken and leaves."""
+    global _retired_by_look
+    worker = _worker
+    if _serving or not _retire_if_over(worker, "after a later look"):
+        return
+    _retired_by_look = True
+    try:
+        os.write(worker.PIPE[1], b"1")  # wakes its select, as gunicorn's reloader does
+    except (AttributeError, OSError):
+        pass

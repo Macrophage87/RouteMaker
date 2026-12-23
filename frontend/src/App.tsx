@@ -230,7 +230,8 @@ import beachesUrl from "./beach-data/beaches.json?url&no-inline";
 import tidesUrl from "./tide-data/tides.json?url&no-inline";
 import { beachAlongRoute, beachNote, loadBeaches, type BeachData } from "./lib/beaches.ts";
 import { loadTides, lowTidesOn, nearestStation, type TideData } from "./lib/tides.ts";
-import { climbShown, climbsAlongRoute, loadClimbs, readClimbsFrom, readClimbsOn, saveClimbsFrom, saveClimbsOn, type Climb, type ClimbCategory, type ClimbsStatus } from "./lib/climbs.ts";
+import { climbShown, climbsAlongRoute, readClimbsFrom, readClimbsOn, saveClimbsFrom, saveClimbsOn, type Climb, type ClimbCategory } from "./lib/climbs.ts";
+import { useClimbsData } from "./lib/climbsData.ts";
 import { climbEndName, climbEnds, climbNearSpot, rideClimbEdit } from "./lib/climbCard.ts";
 // A committed snapshot, deliberately (review CH-7): `manage.py build_climbs` on the build host writes it
 // after a rebuild, and the file is copied here and committed. `no-inline`: an inlined data: URL is
@@ -1103,19 +1104,8 @@ export function App() {
     setClimbsFromState(from);
     saveClimbsFrom(from);
   };
-  const [climbsStatus, setClimbsStatus] = useState<ClimbsStatus>("loading");
-  const [climbsData, setClimbsData] = useState<Climb[] | null>(null);
-  const climbsLoad = useRef<Promise<Climb[] | null> | null>(null);
-  useEffect(() => {
-    if (!climbsOn || climbsLoad.current) return;
-    setClimbsStatus("loading");
-    climbsLoad.current = loadClimbs(climbsUrl).then((data) => {
-      if (!data) climbsLoad.current = null;
-      setClimbsData(data);
-      setClimbsStatus(data === null ? "unavailable" : data.length === 0 ? "empty" : "ready");
-      return data;
-    });
-  }, [climbsOn]);
+  // Loaded when the layer is turned on, let go a while after it is turned off (lib/climbsData.ts).
+  const { status: climbsStatus, data: climbsData } = useClimbsData(climbsOn, climbsUrl);
   // Whether the grey coverage mask is on the map, and whether the stress tiles
   // carry bike-facility data; each legend line is shown only when it is true.
   const [coverageShown, setCoverageShown] = useState(false);
