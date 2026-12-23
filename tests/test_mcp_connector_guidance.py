@@ -484,6 +484,10 @@ def test_a_plan_carries_its_why_from_one_more_plan_at_fast():
     # The direct route is ridden at the same time of day, with none of this ride's own dials.
     assert site.sent[1]["when"] == "weekend"
     assert out["why"]["leaves"][0]["road"] == "Georgia Avenue"
+    # A departure asked for is the direct route's too.
+    site = Site()
+    plan(site, preset="novice", depart_at="2026-12-26T09:00")
+    assert [b.get("depart_at") for b in site.sent] == ["2026-12-26T09:00"] * 2
 
 
 @why_plans
