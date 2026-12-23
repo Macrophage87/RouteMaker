@@ -82,6 +82,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   `src/core/geodata/dc-boundary.geojson` (the tiles), are the same bytes
   (`tests/test_mass_tiles.py`). Credit: the line above, on the map, and "District of Columbia
   boundary: © OpenStreetMap contributors (ODbL)." under the Mass Ride legend.
+- Also: **Pennsylvania's and West Virginia's outlines** (OSM relations 162109 and 162068, ODbL),
+  simplified to about 0.01 degrees, read from Nominatim on 2026-12-23, in
+  `src/core/geodata/states-without-closure-feeds.geojson`: a ride wholly inside them says its closures
+  come only from agency pages (`core.workzones`).
 - Also: **the Washington Monument grounds and Constitution Gardens** (v0.12.4,
   `src/routemaker/mallgrounds.py`): the grounds' two outlines and the six walk-only places
   (the Monument's plaza, the Vietnam Veterans Memorial, the Three Soldiers, the Vietnam Women's
