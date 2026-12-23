@@ -17,6 +17,7 @@ exercised rather than restated.
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import subprocess
@@ -27,7 +28,7 @@ from pathlib import Path
 
 import pytest
 from django.conf import settings
-from django.db import connection
+from django.db import OperationalError, connection
 from django.utils import timezone
 from procrastinate.jobs import Job
 from rebuild_fixtures import (
@@ -64,6 +65,7 @@ from config.procrastinate import (
     app,
     verify_dump_listing,
 )
+from pipeline.source import SourceExtractFailed
 
 REBUILD_ALERT_AFTER_S = 8 * 24 * 60 * 60
 
@@ -3353,3 +3355,103 @@ def test_the_agency_ratings_refusals_are_terminal_causes() -> None:
 
     assert AgencyRatingsMissing in terminal_causes()
     assert AgencyRatingsInvalid in terminal_causes()
+
+
+# --- Fail fast: deterministic failures and REBUILD_MAX_ATTEMPTS (build hardening 2026-12-23) ---
+
+
+@pytest.mark.parametrize(
+    ("cause", "said"),
+    [
+        (KeyError("way"), "code error"),
+        (MemoryError(), "out of memory"),
+        (RuntimeError("a variant extract writer process died (exit -9)"), "out of memory"),
+        (
+            subprocess.CalledProcessError(-9, ["valhalla_build_tiles"]),
+            "killed (exit -9)",
+        ),
+        (
+            subprocess.CalledProcessError(
+                22, ["curl"], stderr="curl: (22) The requested URL returned error: 404"
+            ),
+            "HTTP 404",
+        ),
+        (OSError(28, "No space left on device"), "disk is full"),
+    ],
+)
+def test_a_failure_a_retry_cannot_fix_is_final(cause, said) -> None:
+    from config.procrastinate import final_reason
+
+    assert said in (final_reason(cause) or "")
+
+
+@pytest.mark.parametrize(
+    "cause",
+    [
+        ConnectionResetError("connection reset by peer"),
+        subprocess.CalledProcessError(
+            22, ["curl"], stderr="curl: (22) The requested URL returned error: 503"
+        ),
+        OperationalError("server closed"),
+        SourceExtractFailed("the extract does not match its MD5"),
+        http.client.IncompleteRead(b"half"),
+        ValueError("a half-written download"),
+    ],
+)
+def test_a_blip_is_still_retried(cause) -> None:
+    from config.procrastinate import final_reason
+
+    assert final_reason(cause) is None
+
+
+def test_a_code_error_wrapped_around_a_network_error_is_retried() -> None:
+    """What a stage raised from a dropped download is judged by the download."""
+    from config.procrastinate import final_reason
+
+    try:
+        try:
+            raise ConnectionError("dropped")
+        except ConnectionError as dropped:
+            raise RuntimeError("the fetch failed") from dropped
+    except RuntimeError as wrapped:
+        assert final_reason(wrapped) is None
+
+
+def test_rebuild_max_attempts_caps_the_runs(monkeypatch) -> None:
+    """The box sets REBUILD_MAX_ATTEMPTS=2: one run and one retry, not six runs."""
+    from pipeline.rebuild import RebuildFailed, Stage
+
+    strategy = app.tasks["weekly_rebuild"].retry_strategy
+    transient = RebuildFailed(Stage.FETCH_EXTRACT, OSError("connection reset"))
+    monkeypatch.setenv("REBUILD_MAX_ATTEMPTS", "2")
+    assert strategy.get_retry_decision(exception=transient, job=job(0)) is not None
+    assert strategy.get_retry_decision(exception=transient, job=job(1)) is None
+    monkeypatch.setenv("REBUILD_MAX_ATTEMPTS", "1")
+    assert strategy.get_retry_decision(exception=transient, job=job(0)) is None
+    monkeypatch.setenv("REBUILD_MAX_ATTEMPTS", "two")
+    assert strategy.get_retry_decision(exception=transient, job=job(4)) is not None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_code_error_is_abandoned_on_the_box_and_retried_elsewhere(
+    rebuild_environment, monkeypatch
+) -> None:
+    """A KeyError in new code used to be retried five times, each retry re-running the
+    classification from the start."""
+
+    from pipeline.rebuild import RebuildFailed
+
+    def broken(*args, **kwargs):
+        raise KeyError("highway")
+
+    monkeypatch.setattr("pipeline.run.writers.SegmentWriter.close", broken)
+    monkeypatch.delenv("REBUILD_MAX_ATTEMPTS", raising=False)
+    with pytest.raises(RebuildFailed):
+        app.tasks["weekly_rebuild"].func(timestamp=0)
+
+    monkeypatch.setenv("REBUILD_MAX_ATTEMPTS", "2")
+    with pytest.raises(RebuildAbandoned) as abandoned:
+        app.tasks["weekly_rebuild"].func(timestamp=0)
+    assert "Not retried: KeyError is a code error" in str(abandoned.value)
+    strategy = app.tasks["weekly_rebuild"].retry_strategy
+    assert strategy.get_retry_decision(exception=abandoned.value, job=job(0)) is None

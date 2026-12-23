@@ -1003,6 +1003,8 @@ class RebuildContext:
     # What the attempt did with its checkpoints, for the log and the run row.
     resume_note: str = ""
     checkpoints_written: int = 0
+    # Why checkpoints were turned off part way through this attempt, for the run row.
+    checkpoints_off: str = ""
     graphs_reused: list[str] = field(default_factory=list)
     graphs_built: list[str] = field(default_factory=list)
     hasher: checkpoint.Hasher = field(default_factory=checkpoint.Hasher)
@@ -1307,6 +1309,8 @@ class RebuildContext:
     def checkpoint_summary(self) -> str:
         """One sentence on what this attempt kept or reused, for the run row."""
         parts = []
+        if self.checkpoints_off:
+            parts.append(f"checkpoints off ({self.checkpoints_off})")
         if self.resume_note:
             parts.append(self.resume_note)
         if self.graphs_reused or self.graphs_built:
@@ -2157,6 +2161,52 @@ def assert_works_closures(
         len(found) - closed,
     )
     return checked
+
+
+def sentinel_street_problems(reference: ReferenceData) -> list[str]:
+    """The reference LTS 4 street and the owner's stretches each name a block the installed
+    Roadway Block has. Read from the reference data alone, so checked when it is loaded
+    and in `rebuild_preflight`, not first at VALIDATE_SEGMENTS (~4.8 h in). Nothing with
+    no agency street layer installed: those sentinels are skipped then."""
+    if not reference.road_blocks:
+        return []
+    streets = [_setting("REBUILD_SENTINEL_LTS4_STREET")] + [
+        lts_sentinels.Stretch.of(row).street for row in _setting("REBUILD_SENTINEL_STRETCHES")
+    ]
+    return [
+        f"the installed Roadway Block has no block named {street}, so its sentinel cannot be "
+        "checked"
+        for street in dict.fromkeys(s for s in streets if s)
+        if not lts_sentinels.block_ids(reference.road_blocks, street)
+    ]
+
+
+def assert_closure_rules(context: RebuildContext) -> None:
+    """The military, secured-compound, works and Zoo sentinels, together, as soon as the
+    facility classes have made their data (INJECT_TAGS, ~1.5 h in) rather than at
+    VALIDATE_SEGMENTS after the 2.5 h segment write: they read only the in-memory ways and
+    closures, so a lost outline fails the build hours sooner."""
+    failures = _Failures()
+    failures.check(
+        assert_military_closures,
+        context,
+        _setting("REBUILD_SENTINEL_MILITARY_CLOSED_WAYS"),
+        _setting("REBUILD_SENTINEL_MILITARY_MIN_CLOSED"),
+    )
+    failures.check(
+        assert_secured_closures,
+        context,
+        _setting("REBUILD_SENTINEL_SECURED_CLOSED_WAYS"),
+        _setting("REBUILD_SENTINEL_SECURED_MIN_CLOSED"),
+    )
+    failures.check(
+        assert_works_closures,
+        context,
+        _setting("REBUILD_SENTINEL_WORKS_CLOSED_RANGE"),
+        _setting("REBUILD_SENTINEL_WORKS_MIN_IN_RANGE"),
+    )
+    failures.check(assert_zoo_rule, context)
+    failures.raise_if_any()
 
 
 def assert_zoo_rule(context: RebuildContext) -> None:
@@ -3108,13 +3158,15 @@ def build_handlers(
         """Checkpoints are best effort: an error while measuring or writing one is
         logged, and the attempt carries on with them off. Writing no checkpoint is
         always safe; failing a rebuild that would have promoted is not. (The guards,
-        `checkpoint.CheckpointRefused`, are not bookkeeping and still raise.)"""
+        `checkpoint.CheckpointRefused`, are not bookkeeping and still raise.) The run
+        row's summary says so, so a late failure that starts over is no surprise."""
         logger.exception(
             "checkpoint bookkeeping failed while %s; this attempt goes on and writes no "
             "further checkpoint",
             what,
         )
         context.checkpoints = False
+        context.checkpoints_off = context.checkpoints_off or f"bookkeeping failed while {what}"
 
     def measure_fingerprint(merged_pbf: Path) -> dict:
         """Every input the classification depends on, measured now."""
@@ -3474,8 +3526,10 @@ def build_handlers(
         in `context.census_dir` (`pipeline.census_setting`): every area it builds, from its
         own fresh extract. None, with a warning on any failure, reads the installed file."""
         out = context.work_dir / setting.FILE_NAME
+        failed = context.work_dir / "reports" / census_setting.FAILED_NAME
         # Never last run's: the box sends home what is here after the build.
         out.unlink(missing_ok=True)
+        failed.unlink(missing_ok=True)
         if context.census_dir is None:
             return None
         # The areas are for the per-area report alone: an error there is a warning and the
@@ -3487,21 +3541,30 @@ def build_handlers(
         except Exception:  # noqa: BLE001 - a diagnostic, never a reason to lose the counts
             logger.warning("census setting: no per-area report, its shapes failed", exc_info=True)
             areas = ()
+        required = states.required_states()
         try:
-            return census_setting.make(
-                context.ways,
-                Path(context.census_dir),
-                states.required_states(),
-                out,
-                areas,
+            counted = census_setting.make(
+                context.ways, Path(context.census_dir), required, out, areas
             )
-        except Exception:  # noqa: BLE001 - a label for riders, never a reason to fail
+            _, missing = census_setting.state_files(Path(context.census_dir), required)
+            reason = (
+                f"{', '.join(missing)} missing from {context.census_dir}"
+                if missing
+                else "the rebuild read no roads"
+            )
+        except Exception as error:  # noqa: BLE001 - a label for riders, never a reason to fail
             logger.exception(
                 "census setting: not made; the Setting line says urban or rural alone where "
                 "the installed setting.json has no count"
             )
             out.unlink(missing_ok=True)
-            return None
+            counted, reason = None, f"{type(error).__name__}: {error}"
+        if counted is None:
+            # Asked for and not made: the build goes on (the owner's choice; Setting is a
+            # label, never a stress input), and the box turns this file into a FAIL line.
+            failed.parent.mkdir(parents=True, exist_ok=True)
+            failed.write_text(f"census setting not made: {reason}\n")
+        return counted
 
     def load_reference_data() -> None:
         counted = census_setting_now()
@@ -3516,6 +3579,9 @@ def build_handlers(
             require_ncr_roads=context.require_ncr_roads,
             setting_by_way=counted,
         )
+        problems = sentinel_street_problems(context.reference)
+        if problems:
+            raise ValidationFailed("; ".join(problems))
 
     def ensure_elevation() -> None:
         # Cached across rebuilds and re-validated on each: a truncated tile
@@ -5124,6 +5190,7 @@ def build_handlers(
             len(nobike.short_links),
             sum(nobike.short_links.values()),
         )
+        assert_closure_rules(context)
 
     @stage_timing.step
     def write_bike_bans(placed, parks) -> None:
@@ -5622,7 +5689,8 @@ def build_handlers(
                 "no merged extract to build admin data from; FETCH_EXTRACT produces it"
             )
         admin_source: Path | None = None
-        timezone_source: Path | None = None
+        # Fetched before the rebuild (a cloud box's, `tiles.TIMEZONE_CACHE`): every graph copies it.
+        timezone_source: Path | None = tiles.cached_timezone_db(context.work_dir)
         concurrency = _setting("REBUILD_TILE_CONCURRENCY")
         parallelism = _setting("REBUILD_GRAPH_PARALLELISM")
 
@@ -6259,25 +6327,8 @@ def build_handlers(
             )
             failures.check(assert_owner_stretches, context, _setting("REBUILD_SENTINEL_STRETCHES"))
             failures.check(assert_rating_rules, context)
-            failures.check(
-                assert_military_closures,
-                context,
-                _setting("REBUILD_SENTINEL_MILITARY_CLOSED_WAYS"),
-                _setting("REBUILD_SENTINEL_MILITARY_MIN_CLOSED"),
-            )
-            failures.check(
-                assert_secured_closures,
-                context,
-                _setting("REBUILD_SENTINEL_SECURED_CLOSED_WAYS"),
-                _setting("REBUILD_SENTINEL_SECURED_MIN_CLOSED"),
-            )
-            failures.check(
-                assert_works_closures,
-                context,
-                _setting("REBUILD_SENTINEL_WORKS_CLOSED_RANGE"),
-                _setting("REBUILD_SENTINEL_WORKS_MIN_IN_RANGE"),
-            )
-            failures.check(assert_zoo_rule, context)
+            # The military, secured, works and Zoo rules are checked where their data is
+            # made, at the end of the facility classes (`assert_closure_rules`), hours sooner.
             staging_checks(failures)
         except Exception as error:
             if not isinstance(error, ValidationFailed):

@@ -61,6 +61,7 @@ import logging
 import os
 import re
 import secrets
+import sys
 import threading
 import time
 import zlib
@@ -303,6 +304,9 @@ def read(token: str, space: str = "calmer-later") -> dict:
     return {"state": NONE}
 
 
+# A look's thread name; config.gunicorn_conf reads it to keep a worker running a look.
+LOOK_THREAD = "calmer-later"
+
 # The looks running in this process, each by its stop (`give_way`).
 _running: set = set()
 
@@ -369,9 +373,7 @@ def offer(
     against = dict(original.trips)
     before = exposure_of(answered)
     most_s = TYPED_BUDGET_S if typed and (long or long_trip or think) else BUDGET_S
-    _start(
-        "calmer-later", context.run, _run, token, against, before, plan, until, min_s, long, most_s
-    )
+    _start(LOOK_THREAD, context.run, _run, token, against, before, plan, until, min_s, long, most_s)
     return {**answered, "calm_search": {**search, "later": token}}
 
 
@@ -428,6 +430,10 @@ def _run(
             ratelimit.release(held)
         connections.close_all()
         against.clear()
+        # A worker the look grew past its limit is retired now (gunicorn only).
+        conf = sys.modules.get("config.gunicorn_conf")
+        if conf is not None:
+            conf.retire_after_look()
 
 
 def _start(name: str, target, *args) -> None:
