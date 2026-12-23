@@ -235,7 +235,7 @@ export function StressPageLink({ className }: { className?: string }): ReactElem
 
 /**
  * The surface rows' words, a few each (the owner, 2026-12-16: "try using fewer words"); the help pages keep the detail
- * (stress.html's Surface, using.html's Traffic stress; docs/generator/v430.py R_LEGEND), and the road panel names a way's own surface.
+ * (stress.html's Surface, using.html's Traffic stress; docs/generator/stress.py and using.py), and the road panel names a way's own surface.
  * The unpaved (dirt) row: dirt, grass or another natural surface, or a rutted track.
  */
 export const UNPAVED_LEGEND = "Brown; darker = busier";

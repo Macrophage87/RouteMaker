@@ -104,12 +104,12 @@ METRES_PER_FOOT = 0.3048
 
 # The finest spacing traced, and the coarser ones the zooms draw (feet).
 BASE_INTERVAL_FT = 20
-# Lowest and highest line traced. The coverage runs from tidewater to about 2,300 ft
-# (700 m) on the Blue Ridge at its western edge; the top leaves room, and a level with no
-# ground at it yields no line. Zero is left out: it traces the shoreline of every tidal
-# river, which the base map already draws.
+# Lowest and highest line traced: tidewater to Mount Rogers VA (5,729 ft), the highest point
+# the map's areas reach (Spruce Knob WV is 4,863 ft); a level with no ground at it yields no
+# line. Zero is left out: it traces the shoreline of every tidal river, which the base map
+# already draws.
 MIN_LEVEL_FT = 20
-MAX_LEVEL_FT = 4000
+MAX_LEVEL_FT = 5800
 
 
 @dataclass(frozen=True)

@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import os
+import pickle
 import random
 import shutil
 import time
@@ -32,6 +33,9 @@ from pipeline import extract as extract_module
 from pipeline.extract import (
     SYNTHETIC_RELATION_ID_FLOOR,
     ExtractWriters,
+    SharedTags,
+    TagSets,
+    WayTagTable,
     close_writer,
     highest_node_id,
     write_extract,
@@ -289,6 +293,61 @@ def test_writes_in_separate_processes_are_the_same_files(source, tmp_path) -> No
         old = tmp_path / f"old-{seed}.osm.pbf"
         reference_write_extract(path, old, **variant_inputs(node_ids, ways, seed))
         assert sha256(tmp_path / f"new-{seed}.osm.pbf") == sha256(old), seed
+
+
+def shared_inputs(inputs: dict, sets: TagSets) -> dict:
+    """The same inputs as `inject_tags` now hands them over: each way's changes one
+    shared dict per distinct set (`TagSets`), packed as a `WayTagTable`."""
+    shared = {way_id: sets(tags) for way_id, tags in inputs["way_tags"].items()}
+    return {**inputs, "way_tags": WayTagTable(shared)}
+
+
+@pytest.mark.parametrize("writers", [1, 2])
+def test_shared_tag_sets_write_the_same_extracts(source, tmp_path, writers) -> None:
+    """The variant extracts written from shared, packed tag sets hash the same as those
+    written from a fresh dict for every way, in this process and in writer processes;
+    one `TagSets` serves all the variants, as in `inject_tags`."""
+    path, node_ids, ways = source
+    seeds = (1, 2, 3)
+    sets = TagSets()
+    with ExtractWriters(writers) as writes:
+        for seed in seeds:
+            writes.submit(
+                path,
+                tmp_path / f"shared-{seed}.osm.pbf",
+                **shared_inputs(variant_inputs(node_ids, ways, seed), sets),
+            )
+    # Far fewer sets than ways: what the memory saving rests on.
+    assert len(sets) < len(variant_inputs(node_ids, ways, 1)["way_tags"]) / 4
+    for seed in seeds:
+        before = tmp_path / f"before-{seed}.osm.pbf"
+        write_extract(path, before, **variant_inputs(node_ids, ways, seed))
+        assert sha256(tmp_path / f"shared-{seed}.osm.pbf") == sha256(before), seed
+
+
+def test_a_tag_set_keeps_its_order_and_cannot_be_written() -> None:
+    sets = TagSets()
+    first = sets({"maxspeed": "25 mph", "rm:stress_tier": "2"})
+    assert sets({"maxspeed": "25 mph", "rm:stress_tier": "2"}) is first
+    # Order is part of the set: the writer adds new keys in this order.
+    flipped = sets({"rm:stress_tier": "2", "maxspeed": "25 mph"})
+    assert flipped is not first and list(flipped) == ["rm:stress_tier", "maxspeed"]
+    assert first["rm:stress_tier"] is flipped["rm:stress_tier"]  # one string for both
+    with pytest.raises(TypeError):
+        first["bicycle"] = "no"
+    with pytest.raises(TypeError):
+        first.update(bicycle="no")
+
+
+def test_a_packed_table_answers_as_the_dict_and_shares_after_pickling() -> None:
+    sets = TagSets()
+    mapping = {9: sets({"a": "1"}), 3: sets({}), 2**40: sets({"a": "1"}), 5: sets({"b": "2"})}
+    table = pickle.loads(pickle.dumps(WayTagTable(mapping), protocol=pickle.HIGHEST_PROTOCOL))
+    assert len(table) == 4
+    for way_id, tags in mapping.items():
+        assert table.get(way_id) == tags and type(table.get(way_id)) is SharedTags
+    assert table.get(4) is None and table.get(2**41) is None and table.get(0, "x") == "x"
+    assert table.get(9) is table.get(2**40)
 
 
 def test_a_failed_write_in_a_worker_fails_the_stage(source, tmp_path) -> None:

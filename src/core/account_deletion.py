@@ -12,7 +12,9 @@ suggestions still waiting, agree or disagree on others' suggestions, the bot's c
 roles). What is the
 map's record is kept with the link to the account cleared (SET_NULL): a decided suggestion, and
 an admin's edits and rulings. The audit log keeps an account number, never a Discord id
-(`audit.record`), and one row says this account was deleted. Signing in again with the same
+(`audit.record`), and one row says this account was deleted. Its rows for the rider's own
+suggestions, hazard reports and agree or disagree (`CONTRIBUTIONS`) lose the account number, so
+nothing links those to the account. Signing in again with the same
 Discord account makes a new, empty account; a banned account cannot reach this page, and its ban
 tombstone is kept by the ban.
 
@@ -27,7 +29,8 @@ from html import escape
 
 from django.contrib.auth import logout as django_logout
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Value
+from django.db.models.functions import Concat
 from django.http import HttpResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -44,12 +47,23 @@ PRIVACY_PATH = "/privacy"
 # at 60 s).
 DEADLINE_S = 45.0
 
+#: The audit log's actions that record a rider's own contribution: on deletion they keep what was
+#: done and when, and lose who did it.
+CONTRIBUTIONS = (
+    "stress_suggest",
+    "junction_suggest",
+    "mass_hazard_report",
+    "stress_suggest_review",
+)
+#: What such a row's detail says once its account is gone.
+BY_DELETED = "by an account since deleted"
+
 TITLE = "Delete your RouteMaker account"
 DELETED = [
     "Your saved routes and their earlier versions",
     "Your settings kept with the account, and My Go, including Home",
     "Your 311 log",
-    "Which survey spots you answered, and your count",
+    "Your survey count",
     "Links you shared while signed in: they stop working",
     "The apps connected to your account, and the routes they drafted",
     "Your suggestions and hazard reports still waiting for review, and your agree or disagree "
@@ -73,8 +87,8 @@ KEPT = [
     "succeeds if that is later",
 ]
 ON_DEVICE = (
-    "Routes kept for offline use, your settings and your rider and bike weight stay in each "
-    "browser or app you used until you clear its storage."
+    "Offline routes, settings, weight and the survey spots you answered stay in each browser or "
+    "app until you clear its storage."
 )
 BANNED = (
     "A banned account cannot sign in, so it cannot use this page: ask the map's admin on Discord "
@@ -172,6 +186,13 @@ def delete_account(user) -> None:
             model.objects.filter(theirs, status__in=waiting).delete()
             model.objects.filter(theirs).update(**{field: None, f"{field}_user_id": None})
         StressSuggestionReview.objects.filter(reviewer_user_id=user.pk).delete()
+
+        # The audit rows of the rider's own contributions keep what was done, not who did it.
+        theirs = AuditLogEntry.objects.filter(actor_user_id=user.pk, action__in=CONTRIBUTIONS)
+        theirs.filter(detail="").update(actor=None, actor_user_id=None, detail=BY_DELETED)
+        theirs.update(
+            actor=None, actor_user_id=None, detail=Concat("detail", Value(f"; {BY_DELETED}"))
+        )
 
         # The bot's view of this person's Discord roles; it names who belongs to which club.
         CachedMembership.objects.filter(discord_user_id=user.discord_user_id).delete()

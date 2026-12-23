@@ -414,7 +414,7 @@ app_is_down() { # nothing may write while the database is replaced
 # BACKUP_EXCLUDED_TABLES): sessions, client addresses and riders' Garmin and Wahoo tokens. A
 # restore from it signs riders out and asks them to connect those again.
 snapshot_excluded=(cached_membership app_session django_session rate_limit_window stress_tile_cache
-	bikeshare_feed_cache signed_out_send garmin_link wahoo_link)
+	bikeshare_feed_cache signed_out_send survey_answer_code survey_day_salt garmin_link wahoo_link)
 snapshot() {
 	local file
 	file="$backups_dir/pre-$1-$(date -u +%Y%m%dT%H%M%SZ).dump"
