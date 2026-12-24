@@ -245,3 +245,42 @@ test("the mile markers go over the route's names, its arrows under them, both un
   assert.ok(from[ROUTE_ARROW_LAYER_IDS[0]] > miles, "kilometers are closer: from a nearer zoom");
   setUnitsForTest("us");
 });
+
+test("closure signs that would overlap are one with a count and a spoken name, regrouped as the zoom changes", async () => {
+  const closure = (id: string, lon: number, severity = "amber") => ({
+    id, source: "ddot", source_name: "DDOT", url: null, kind: "closed", severity, title: `${id} St`, road: null, when_text: "", start: null, end: null,
+    effect: "none", delay_s: null, effect_text: "Routes go round it.", can_bypass: false, bypassed: false, from_m: null, to_m: null, point: [lon, 38.91], line: [],
+  });
+  // A potential closure's own dashed sign, and never the solid one's look for a group in force.
+  const permit = { ...closure("Permit", -77.08, "red"), effect: "possible" };
+  const closures = [permit, { ...permit, id: "R", point: [-77.0415, 38.91] }, closure("P", -77.043), closure("Q", -77.0425), closure("Church", -77.041, "red"), closure("Far", -77.0)];
+  const screen = await render(<MapView {...propsWith({ route: { ...ROUTE, bikeshare: null, transit: null, work_zones: { closures } }, permitsOn: true })} />);
+  const map = maps[maps.length - 1];
+  const zoomTo = (zoom: number) =>
+    act(async () => {
+      map.zoom = zoom;
+      map.fire("zoom");
+    });
+  const signs = () => [...screen.container.querySelectorAll<HTMLButtonElement>("button.closure-marker")];
+  const count = (s: Element) => s.querySelector(".closure-count")?.textContent ?? "";
+  const counts = () => signs().map(count).sort();
+  await zoomTo(13);
+  assert.deepEqual(counts(), ["", "", "4"]);
+  const dashed = () => signs().filter((s) => s.querySelector('[stroke-dasharray="4 3"]'));
+  assert.deepEqual(dashed().map((s) => [count(s), /^Possible closure: Permit St/.test(s.getAttribute("aria-label")!)]), [["", true]]);
+  const heap = signs().find((s) => count(s) === "4")!;
+  assert.match(heap.getAttribute("aria-label")!, /^4 closures here\. Road closed: Church St\./, "the worst named first");
+  assert.ok(heap.classList.contains("closure-red"));
+  // A small zoom, or one that changes no group, leaves every sign as it is.
+  const far = signs().find((s) => count(s) === "" && /Far/.test(s.getAttribute("aria-label")!))!;
+  await zoomTo(13.1);
+  await zoomTo(12.8);
+  assert.ok(heap.isConnected && far.isConnected);
+  // Zoomed in they part, and the focus goes on with the closure it was on.
+  heap.focus();
+  await zoomTo(18);
+  assert.deepEqual(counts(), ["", "", "", "", "", ""]);
+  assert.equal(dashed().length, 2);
+  assert.ok(far.isConnected && !heap.isConnected);
+  assert.match(document.activeElement?.getAttribute("aria-label") ?? "", /Church St/);
+});

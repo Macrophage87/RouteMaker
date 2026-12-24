@@ -354,6 +354,40 @@ export function atSameSpot<T>(items: readonly T[], spotOf: (item: T) => LonLat):
   return [...groups.values()];
 }
 
+/**
+ * How near on screen two closure signs join into one, in px: a sign's 28 with a little room, or with the accessibility
+ * switch its 44 px tap area (Stephen, 2026-12-24, of three signs in a heap on Dupont Circle). Our default (unmeasured).
+ */
+export const CLOSURE_JOIN_PX = 32;
+export const CLOSURE_JOIN_STRONG_PX = 44;
+/** The signs are grouped again once the zoom has changed this much, so a small zoom moves none of them. */
+export const CLOSURE_REGROUP_ZOOM = 0.25;
+
+/** The worst first: closed, blocked in part, a permit's perhaps, one routed through. */
+const closureRank = (i: ClosureItem) => (i.bypassed ? 3 : i.effect === "possible" ? 2 : i.severity === "red" ? 0 : 1);
+
+/**
+ * The closures one sign stands for at this zoom, each group's worst first: the sign stands on that one. Each group
+ * is within `joinPx` of its sign, whatever way the map is moved or turned. A route's closure with its own button
+ * ("Route through anyway", Undo) joins only those on its exact spot.
+ */
+export function closureGroups(items: readonly ClosureItem[], zoom: number, joinPx = CLOSURE_JOIN_PX): ClosureItem[][] {
+  const world = 512 * 2 ** zoom;
+  const own = (i: ClosureItem) => closureCard(i).action !== null;
+  const signs: { x: number; y: number; own: boolean; group: ClosureItem[] }[] = [];
+  for (const group of atSameSpot([...items].sort((a, b) => closureRank(a) - closureRank(b)), (i) => i.point)) {
+    // Web Mercator pixels, as MapLibre draws (512 px tiles).
+    const [lon, lat] = group[0].point;
+    const x = (lon / 360) * world;
+    const y = (Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI)) * world;
+    const alone = group.some(own);
+    const near = alone ? undefined : signs.find((s) => !s.own && Math.hypot(s.x - x, s.y - y) < joinPx);
+    if (near) near.group.push(...group);
+    else signs.push({ x, y, own: alone, group: [...group] });
+  }
+  return signs.map((s) => s.group.sort((a, b) => closureRank(a) - closureRank(b)));
+}
+
 /** A list card: one heading, then each item's own card, in order (MapView draws them as a list). */
 export interface ClosureListCard {
   heading: string;
@@ -376,10 +410,13 @@ export function noticeListCard(group: readonly ClosureNotice[]): ClosureListCard
   return { heading: `${parkNoticesText(group.length)}: ${group[0].area_name ?? "park"}`, entries: group.map(noticeCard), entryHeadings: false };
 }
 
-/** Closures on one spot: the marker's name, each closure's in turn. */
+/** How many of a sign's closures its name says before "and 4 more": its card lists them all. */
+const NAMED = 3;
+
+/** Closures under one sign: the marker's name, the worst closures' in turn. */
 export function closuresMarkerName(group: readonly ClosureItem[]): string {
   if (group.length === 1) return closureMarkerName(group[0]);
-  return `${closuresHereText(group.length)}. ${group.map(closureMarkerName).join(". ")}`;
+  return `${closuresHereText(group.length)}. ${group.slice(0, NAMED).map(closureMarkerName).join(". ")}${group.length > NAMED ? `. And ${group.length - NAMED} more` : ""}`;
 }
 
 export function closureListCard(group: readonly ClosureItem[]): ClosureListCard {

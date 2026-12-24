@@ -58,7 +58,7 @@ import {
   ROUTE_LINE_WIDTH,
   sectionFeatures,
 } from "./lib/routeColours.ts";
-import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
+import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, accessibilityOn, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
 import { basemapLayers as flavourLayers, mapFlavourFor, repaintLightGround } from "./lib/mapFlavour.ts";
 import { useMapFlavour } from "./useMapFlavour.ts";
 import { currentThemeChoice, themeIsDark } from "./lib/themeClock.ts";
@@ -212,6 +212,10 @@ import {
   noticesMarkerName,
   parkNoticesOf,
   atSameSpot,
+  CLOSURE_JOIN_PX,
+  CLOSURE_JOIN_STRONG_PX,
+  CLOSURE_REGROUP_ZOOM,
+  closureGroups,
   closureListCard,
   closuresMarkerName,
   type ClosureCard,
@@ -2566,6 +2570,7 @@ export function MapView(props: Props) {
         const map = mapRef.current;
         if (!map || !loaded.current) return;
         setStressPalette(map, callbacks.current.when);
+        waterSync.current?.();
         repaintLightGround(map);
         applyMileSizes(map, Boolean(callbacks.current.rideLabels));
         syncArrows(map, callbacks.current);
@@ -3022,7 +3027,9 @@ export function MapView(props: Props) {
       popup.on("close", () => {
         if (closurePopup.current === popup) closurePopup.current = null;
         const active = document.activeElement;
-        if (opener.isConnected && (!active || active === document.body || element.contains(active))) opener.focus();
+        // The sign may have joined another, or parted, while the card was open.
+        const back = opener.isConnected ? opener : group[0] && signOf(group[0].id);
+        if (back && (!active || active === document.body || element.contains(active))) back.focus();
       });
     };
     // `count`: markers on one spot are one (P11), with their count shown on it.
@@ -3043,25 +3050,53 @@ export function MapView(props: Props) {
       element.addEventListener("dblclick", (event) => event.stopPropagation());
       return element;
     };
-    for (const group of atSameSpot(markerItems(items), (item) => item.point)) {
-      const item = group[0];
-      // The spot's worst: red over amber, a closure still in the way over one routed through.
-      const shown = group.find((i) => !i.bypassed && i.severity === "red") ?? group.find((i) => !i.bypassed) ?? item;
-      // A spot holding only potential closures (Plan's Potential closures layer) gets its own, lighter barrier.
-      const possible = group.every((i) => i.effect === "possible");
-      const element = button(
-        `closure-marker closure-${shown.bypassed ? "bypassed" : shown.severity}${possible ? " closure-possible" : ""}`,
-        closuresMarkerName(group),
-        shown.bypassed ? bypassedMarkSvg() : possible ? possibleBarrierSvg(shown.severity) : barrierSvg(shown.severity),
-        group.length,
+    // Signs that would overlap are one with their count (lib/closureMap.ts closureGroups), grouped again as the zoom
+    // changes. A group that stays the same keeps its marker, so nothing blinks, and an open card stays open.
+    const signs = new Map<string, Marker>();
+    const signOf = (id: string) => [...signs].find(([key]) => key.split("\n").includes(id))?.[1].getElement();
+    const shownItems = markerItems(items);
+    let drawnAt = NaN;
+    const drawSigns = () => {
+      drawnAt = map.getZoom();
+      const strong = accessibilityOn();
+      map.getContainer().classList.toggle("strong-marks", strong);
+      const groups = new Map(
+        closureGroups(shownItems, drawnAt, strong ? CLOSURE_JOIN_STRONG_PX : CLOSURE_JOIN_PX).map((group) => [group.map((i) => i.id).join("\n"), group]),
       );
-      element.addEventListener("click", (event) => {
-        // A click on a marker is not a click on the map: it must not add a point.
-        event.stopPropagation();
-        open(element, item.point, group.length > 1 ? closureListCard(group) : closureCard(item), group);
-      });
-      closureMarkers.current.push(new maplibregl.Marker({ element, anchor: "center" }).setLngLat(item.point).addTo(map));
-    }
+      let focused = "";
+      for (const [key, marker] of signs) {
+        if (groups.has(key)) continue;
+        if (marker.getElement() === document.activeElement) focused = key.split("\n")[0];
+        marker.remove();
+        signs.delete(key);
+      }
+      for (const [key, group] of groups) {
+        if (signs.has(key)) continue;
+        // The worst is first, and its sign is the group's: red over amber, in force over a potential one or one routed through.
+        const item = group[0];
+        const possible = item.effect === "possible";
+        const element = button(
+          `closure-marker closure-${item.bypassed ? "bypassed" : item.severity}${possible ? " closure-possible" : ""}`,
+          closuresMarkerName(group),
+          item.bypassed ? bypassedMarkSvg() : possible ? possibleBarrierSvg(item.severity) : barrierSvg(item.severity),
+          group.length,
+        );
+        element.addEventListener("click", (event) => {
+          // A click on a marker is not a click on the map: it must not add a point.
+          event.stopPropagation();
+          open(element, item.point, group.length > 1 ? closureListCard(group) : closureCard(item), group);
+        });
+        signs.set(key, new maplibregl.Marker({ element, anchor: "center" }).setLngLat(item.point).addTo(map));
+      }
+      // A keyboard rider on a sign that joined or parted goes on from the one that has its closure now.
+      if (focused) signOf(focused)?.focus();
+    };
+    const onZoom = () => {
+      if (!(Math.abs(map.getZoom() - drawnAt) < CLOSURE_REGROUP_ZOOM)) drawSigns();
+    };
+    drawSigns();
+    map.on("zoom", onZoom);
+    const offPalette = subscribePalette(drawSigns);
     const parks = props.route && !props.stale ? parkNoticesOf(props.route) : [];
     for (const group of atSameSpot(parks, (notice) => notice.point ?? [0, 0])) {
       const point = group[0].point;
@@ -3073,6 +3108,11 @@ export function MapView(props: Props) {
       });
       closureMarkers.current.push(new maplibregl.Marker({ element, anchor: "center" }).setLngLat(point).addTo(map));
     }
+    return () => {
+      map.off("zoom", onZoom);
+      offPalette();
+      signs.forEach((marker) => marker.remove());
+    };
   }, [props.route, props.stale, props.permitsOn, areaClosures]);
 
   // The train or bus's path (lib/onBoard.ts onBoardPath), redrawn as the stops go by.
