@@ -3684,7 +3684,8 @@ def _retimed(
     out = []
     for leg in legs:
         if leg.depart is not None:
-            arrive = at
+            # A change in the station takes TRANSFER_S, which is in the leg's own time.
+            arrive = at + (TRANSFER_S / 60.0 if leg.change else 0.0)
             if leg.depart < arrive - 1e-6:
                 missed = leg.depart
                 catchable = [t for t in leg.later if t >= arrive - 1e-6]
@@ -3764,6 +3765,8 @@ def departure(plan: Plan) -> dict | None:
         if not leg.transit or leg.depart is None or (leg.live and leg.every is not None):
             continue
         reach = plan.when.minute + _total(legs[:index]) / 60.0
+        if leg.change:
+            reach += TRANSFER_S / 60.0  # as the step says it (`Leg.arrive`)
         return {
             "step": index,
             "system": leg.system,

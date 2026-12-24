@@ -1555,6 +1555,40 @@ def test_taking_and_returning_a_share_bike_is_in_the_steps_and_the_time_to_spare
     assert [leg["minutes"] for leg in block["options"][0]["legs"]] == [3, 12, 1]
 
 
+def test_the_minute_to_change_trains_is_counted_once_when_the_trip_is_timed_again(schedule):
+    """Timing a trip again counted the change's minute in the wait and in the ride, so it got
+    there a minute late, and took a train leaving 12 s after the last one came in."""
+
+    def trip(departs: float, wait_s: float) -> list:
+        first = transit.Leg(
+            transit.RAIL, 600.0, depart=480.0, later=(), system="MARC", vehicle="the MARC train"
+        )
+        change = replace(
+            first,
+            seconds=600.0 + transit.TRANSFER_S,
+            wait_s=wait_s,
+            change=True,
+            depart=departs,
+            later=(departs, 520.0),
+        )
+        return [first, change]
+
+    # In at 490.0, a minute to change, a minute to spare: there at 502.0, as searched.
+    legs = trip(492.0, 60.0)
+    again, notes = transit._retimed(480.0, legs)
+    assert notes == [] and [leg.wait_s for leg in again] == [0.0, 60.0]
+    assert transit._total(again) == transit._total(legs) == 22 * 60
+    # 12 s is not enough to change: the next train.
+    again, notes = transit._retimed(480.0, trip(490.2, 0.0))
+    assert again[1].depart == 520.0 and "You would miss" in notes[0]
+    # When the rider gets to the change is said alike by the step and the countdown.
+    frequent = transit.Leg(transit.METRO, 600.0, system="Metro", vehicle="the Red Line")
+    option = transit.Option("x", (frequent, legs[1]))
+    moment = replace(transit.moment_of(at(2026, 9, 30, 8)), minute=480.0)
+    leaves = transit.departure(transit.Plan(presets.BIKE_TRANSIT, [option], moment, []))
+    assert leaves["spare_s"] == 60 and leaves["arrive_at"].endswith("T08:11:00-04:00")
+
+
 def test_a_bike_taken_after_the_train_is_said_to_be_counted_now(schedule) -> None:
     """TB-9: the far end's dock is read at planning time; the rider gets there later."""
     plan = transit.plan_bikeshare(
