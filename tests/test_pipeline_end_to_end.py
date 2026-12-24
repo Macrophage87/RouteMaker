@@ -801,6 +801,28 @@ def test_a_business_district_sidewalk_is_barred_where_the_state_law_says_so(
     assert stored_map_class(context)[SUBURBAN_SIDEWALK_ID] == "barred"
 
 
+def test_a_sidewalk_is_barred_where_the_law_bars_riding_on_them_all(
+    tmp_path, segment_schemas, states, monkeypatch
+) -> None:
+    from pipeline import states as state_places
+    from pipeline.extract import read_ways
+
+    placed = state_places.way_states
+    monkeypatch.setattr(
+        state_places,
+        "way_states",
+        lambda *args, **kwargs: {**placed(*args, **kwargs), SUBURBAN_SIDEWALK_ID: "NH"},
+    )
+    context, _stored = run_dials_extract(tmp_path)
+    assert context.no_bicycle[SUBURBAN_SIDEWALK_ID] == "banned_sidewalk"
+    assert SUBURBAN_SIDEWALK_ID not in context.sidewalk_rides
+    for variant in Variant:
+        tags = {w.osm_id: w.tags for w in read_ways(context.variant_pbf(variant))}
+        if SUBURBAN_SIDEWALK_ID in tags:
+            assert tags[SUBURBAN_SIDEWALK_ID].get("rm:no_bicycle") == "banned_sidewalk"
+    assert stored_map_class(context)[SUBURBAN_SIDEWALK_ID] == "barred"
+
+
 def test_a_footway_opened_to_its_destination_stays_in_the_no_signal_map(
     tmp_path, segment_schemas, states, monkeypatch
 ) -> None:

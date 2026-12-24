@@ -20,8 +20,9 @@ Federal wilderness: 16 U.S.C. 1133(c), federal law, closes every trail and track
 (`restricted_areas.wilderness_closures`, `rm:no_bicycle=wilderness`).
 
 A business district's sidewalks, where the state's law bars riding there (Pennsylvania, 75
-Pa.C.S. 3508(b); `business_districts`, `rm:no_bicycle=business_sidewalk`): closed, but walked
-where a trail or a short link needs one to reach the street.
+Pa.C.S. 3508(b); `business_districts`, `rm:no_bicycle=business_sidewalk`), and every sidewalk where
+a state's or city's law bars riding on them all (`rm:no_bicycle=banned_sidewalk`): closed, but
+walked where a trail or a short link needs one to reach the street.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ from routemaker import (
 from routemaker.cbd import Polygon
 
 from .business_districts import NO_BICYCLE as BUSINESS_NO_BICYCLE
+from .business_districts import NO_RIDING, WALKABLE
 from .extract import Way
 from .restricted_areas import (
     GOLF_NO_BICYCLE,
@@ -90,6 +92,7 @@ ORDER = (
     singletrack.NO_BICYCLE,
     cbd.NO_BICYCLE,
     *trailaccess.TAG_REASONS,
+    NO_RIDING,
     BUSINESS_NO_BICYCLE,
 )
 
@@ -255,6 +258,7 @@ def closures(
     nps: Collection[int] = frozenset(),
     wilderness: Collection[int] = frozenset(),
     business: Collection[int] = frozenset(),
+    banned: Collection[int] = frozenset(),
 ) -> TrailClosures:
     """Every NO-BIKE-PATHS closure, by way, and the ways `military` names (closed
     inside a military area, owner report 2026-10-05) and `secured` names (closed
@@ -266,7 +270,8 @@ def closures(
     names (a trail or track in a federal wilderness: 16 U.S.C. 1133(c)) and
     `behind_gates` names (a street
     behind a closed gate, 2026-11-26, `routemaker.gated`) under their own reasons. `business`
-    names the sidewalks a state's law closes (`business_districts`), where no other rule does.
+    names the sidewalks a state's law closes in a business district and `banned` those a law
+    closes everywhere (`business_districts`), where no other rule does.
 
     `reopened` are the ways an approved access override wrote a bicycle key on. A
     mountain-bike-class way whose override lets a bicycle through is open, and so
@@ -350,6 +355,8 @@ def closures(
                 reason = None
             if reason is None and osm_id in long_dismount:
                 reason = trailaccess.DISMOUNT
+            if reason is None and osm_id in banned:
+                reason = NO_RIDING
             if reason is None and osm_id in business:
                 reason = BUSINESS_NO_BICYCLE
         if reason is not None:
@@ -429,9 +436,9 @@ def add_sidewalk_rides(result: TrailClosures, ways: Iterable[Way]) -> None:
     """Find the footways ridden as a last resort (`routemaker.sidewalks`) once every closure
     is in `result.reasons`, the agency prohibitions included, and the short informal
     connectors a link walks (`sidewalks.is_informal_connector`), opened as walk-your-bike
-    links (`walk_links`, `walk_bike`). A business district's sidewalk (`business_districts`)
-    takes part as any sidewalk does, but a link over one is walked, not ridden: the law bars
-    riding it, and a rider on foot is a pedestrian."""
+    links (`walk_links`, `walk_bike`). A sidewalk the law bars riding on
+    (`business_districts`) takes part as any sidewalk does, but a link over one is walked, not
+    ridden: a rider on foot is a pedestrian."""
     ways = list(ways)
     # An informal connector closed only for being informal, by the trail rules
     # (`trailaccess.INFORMAL`) or by upstream (a footway with no bicycle tag): `links` may
@@ -484,11 +491,11 @@ def add_sidewalk_rides(result: TrailClosures, ways: Iterable[Way]) -> None:
 
 
 def barred_sidewalks(result: TrailClosures, ways: Iterable[Way]) -> set[int]:
-    """The sidewalks only a state's business-district law closes, which may be walked."""
+    """The sidewalks closed only by a law against riding on them, which may be walked."""
     return {
         way.osm_id
         for way in ways
-        if result.reasons.get(way.osm_id) == BUSINESS_NO_BICYCLE and sidewalks.rideable(way.tags)
+        if result.reasons.get(way.osm_id) in WALKABLE and sidewalks.rideable(way.tags)
     }
 
 
@@ -506,7 +513,7 @@ def add_station_links(
     """Open the footways into Metro and MARC stations as walk-your-bike links
     (`routemaker.station_links`; the owner, 2026-10-20), after every closure is in
     `result.reasons` and the ridden sidewalks are found (`add_sidewalk_rides`), and flag
-    them `walk_bike`. A business district's sidewalk may be part of one: it is walked."""
+    them `walk_bike`. A sidewalk the law bars riding on may be part of one: it is walked."""
     ways = list(ways)
     barred = barred_sidewalks(result, ways)
     found = station_links.links(
