@@ -3182,6 +3182,7 @@ export const ES: Readonly<Record<string, string>> = {
   "For experienced riders": "Para ciclistas con experiencia",
   "Busy, fast traffic": "Tráfico intenso y rápido",
   "Best avoided": "Mejor evitar",
+  "Off-road path": "Sendero fuera de la calle",
   "Metro station: its color is the line": "Estación de Metro: su color es la línea",
   "Tap to fade or show; hold to show only that one": "Toca para atenuar o mostrar; mantén pulsado para mostrar solo ese",
   "Show all": "Mostrar todo",

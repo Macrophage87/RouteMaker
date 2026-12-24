@@ -8802,11 +8802,12 @@ details.fold > summary .icon {
 /*
  * Accessibility mode on (lib/accessMode.ts ACCESS_MODE_CLASS, the one shared mode): Go's small text is 15 px at
  * least. The place chips (14 px) and the stress line (12.75 px), Settings' section headings
- * (12.75 px) and the map's scale (10 px) come up to 1rem; the chips wrap where a row no longer fits. So do the charts'
+ * (12.75 px), the map's scale (10 px) and its key (13.2 px) come up to 1rem; the chips wrap where a row no longer fits. So do the charts'
  * key, tiers and source lines and their data tables, the charts' text alternative (12 px; the 2026-10-29 a11y review).
  */
 :root.access-mode .go-tiles,
 :root.access-mode .stress-key,
+:root.access-mode .legend,
 :root.access-mode #sheet-settings :is(.settings-group, .install-offer) h3,
 :root.access-mode .maplibregl-ctrl-scale,
 :root.access-mode :is(.pc-table, .pc-legend, .pc-tiers, .pc-keys, .pc-source) {
@@ -13452,6 +13453,35 @@ dialog.plan-ride-settings .dial-ends {
   align-items: center;
   gap: 4px 8px;
   margin: 6px 0 0;
+}
+
+/* A narrow box (large text, a small phone): a row's words go under its name, and a word too long for its line breaks,
+   so none runs past the box (2026-12-24). In em, which a phone's own text size grows. */
+.legend-group,
+.go-map-key {
+  container-type: inline-size;
+}
+
+@container (max-width: 19em) {
+  .legend {
+    overflow-wrap: anywhere;
+  }
+
+  .legend-group .legend,
+  .legend-group .legend li.legend-toggle-row {
+    grid-template-columns: 68px 1fr;
+  }
+
+  .legend-group .legend li.legend-toggle-row > .stress-label {
+    grid-column: 2;
+  }
+
+  /* The room a 44 px target leaves goes above the name, so its words stay by it. */
+  @media (pointer: coarse) {
+    .legend-group .legend li.legend-toggle-row > .legend-toggle {
+      padding-top: max(2px, 42px - 1lh);
+    }
+  }
 }
 
 /* Each filter group in its own edged box under its heading (the owner, 2026-12-16): --swatch-border is 3:1 or more on

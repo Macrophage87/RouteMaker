@@ -2461,6 +2461,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For experienced riders": "ልምድ ላላቸው ተጓዦች",
   "Busy, fast traffic": "ብዙ፣ ፈጣን ትራፊክ",
   "Best avoided": "ባይሄዱበት ይሻላል",
+  "Off-road path": "ከመንገድ ውጭ ያለ መንገድ",
   "Metro station: its color is the line": "የሜትሮ ጣቢያ: ቀለሙ መስመሩ ነው",
   "Tap to fade or show; hold to show only that one": "ለማደብዘዝ ወይም ለማሳየት ይንኩ፤ አንዱን ብቻ ለማሳየት ተጭነው ይያዙ",
   "Show all": "ሁሉንም አሳይ",

@@ -2461,6 +2461,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For experienced riders": "Pou siklis ki gen eksperyans",
   "Busy, fast traffic": "Anpil machin, vit",
   "Best avoided": "Pi bon pou evite",
+  "Off-road path": "Chemen apa lari a",
   "Metro station: its color is the line": "Estasyon Metro: koulè a se liy lan",
   "Tap to fade or show; hold to show only that one": "Tape pou fè l pal oswa montre l; kenbe pou montre sèlman sa a",
   "Show all": "Montre tout",

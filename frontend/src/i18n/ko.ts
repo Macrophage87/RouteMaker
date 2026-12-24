@@ -2461,6 +2461,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For experienced riders": "숙련된 라이더용",
   "Busy, fast traffic": "혼잡하고 빠른 교통",
   "Best avoided": "피하는 것이 좋음",
+  "Off-road path": "차도와 떨어진 길",
   "Metro station: its color is the line": "메트로역: 색이 노선",
   "Tap to fade or show; hold to show only that one": "탭하면 흐리게 하거나 표시하고, 길게 누르면 그것만 표시합니다",
   "Show all": "모두 표시",

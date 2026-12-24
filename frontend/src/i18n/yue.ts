@@ -2461,6 +2461,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For experienced riders": "有經驗嘅車手",
   "Busy, fast traffic": "車多又快",
   "Best avoided": "最好避開",
+  "Off-road path": "離開馬路嘅小徑",
   "Metro station: its color is the line": "地鐵站：顏色就係路線",
   "Tap to fade or show; hold to show only that one": "撳一下淡化或者顯示；撳住就淨係顯示嗰個",
   "Show all": "全部顯示",

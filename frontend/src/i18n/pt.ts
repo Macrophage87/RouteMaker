@@ -2461,6 +2461,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For experienced riders": "Para ciclistas experientes",
   "Busy, fast traffic": "Trânsito intenso e rápido",
   "Best avoided": "Melhor evitar",
+  "Off-road path": "Caminho fora da rua",
   "Metro station: its color is the line": "Estação de metrô: a cor é a linha",
   "Tap to fade or show; hold to show only that one": "Toque para esmaecer ou mostrar; mantenha pressionado para mostrar só esse",
   "Show all": "Mostrar tudo",
