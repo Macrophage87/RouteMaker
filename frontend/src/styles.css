@@ -13593,6 +13593,7 @@ button.weather-lead.weather-lead-quiet {
   justify-content: center;
 }
 
+.ride-card .point-grip:focus-visible,
 .ride-card-part:focus-visible {
   outline-offset: -3px;
 }
