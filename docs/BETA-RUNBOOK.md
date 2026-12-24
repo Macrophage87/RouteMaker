@@ -324,7 +324,7 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.novaparks.com`, `www.nps.gov`, `www.aacounty.org`, `www.fairfaxcounty.gov`,
   `www.montgomeryparks.org`, `www.baltimorecountymd.gov`, `laurelmd.gov`, `mpdc.dc.gov`,
   `www.frederickcountymd.gov`, `www.harfordcountymd.gov`, `www.washco-md.net`,
-  `local.nixle.com`, `www.loudoun.gov`, `www.virginiacapitaltrail.org`, `www.fs.usda.gov`,
+  `www.loudoun.gov`, `www.virginiacapitaltrail.org`, `www.fs.usda.gov`,
   `www.dcr.virginia.gov`, `www.charlottesville.gov`, `www.roanokecountyva.gov`, `henrico.gov`,
   `www.rva.gov`, `www.swflroads.com`, `www.sfwmd.gov`, `www.charlottecountyfl.gov`,
   `www.mysanibel.com`; and, once western Maryland and Pittsburgh are served,
