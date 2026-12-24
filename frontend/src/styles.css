@@ -13485,21 +13485,21 @@ button.weather-lead.weather-lead-quiet {
   scroll-margin: 4px;
 }
 
-.ride-card h2 {
+.ride-card .ride-card-title,
+.ride-card .ride-settings .ride-line {
   margin: 0;
   padding: 0;
   font-size: 1rem;
 }
 
-.ride-card-title button,
-.ride-card-parts button {
+.ride-card .ride-card-part {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
   min-height: 46px;
-  padding: 4px 12px;
+  padding: 4px 9px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -13509,7 +13509,8 @@ button.weather-lead.weather-lead-quiet {
   overflow-wrap: anywhere;
 }
 
-.ride-card-title button {
+.ride-card .ride-card-title .ride-card-part {
+  padding: 4px 12px;
   font-weight: 700;
 }
 
@@ -13518,12 +13519,11 @@ button.weather-lead.weather-lead-quiet {
   font-weight: 400;
 }
 
-.ride-card [aria-expanded="true"] {
+.ride-card .ride-card-part.ride-card-part[aria-expanded="true"] {
   background: var(--bg-soft);
 }
 
-.ride-card-title button::after,
-.ride-card-parts button::after {
+.ride-card-part::after {
   content: "";
   flex: none;
   width: 8px;
@@ -13534,7 +13534,7 @@ button.weather-lead.weather-lead-quiet {
   transform: rotate(45deg);
 }
 
-.ride-card [aria-expanded="true"]::after {
+.ride-card-part[aria-expanded="true"]::after {
   margin-bottom: -4px;
   transform: rotate(225deg);
 }
@@ -13552,26 +13552,25 @@ button.weather-lead.weather-lead-quiet {
   display: contents;
 }
 
-.ride-card-parts > button,
-.ride-card-parts .ride-type,
-.ride-card-parts .ride-settings h2 {
+.ride-card .ride-card-parts > .ride-card-part,
+.ride-card .ride-settings .ride-type,
+.ride-card .ride-settings .ride-line {
   flex: 1 1 auto;
   width: auto;
   margin: 0;
-  padding: 0;
   background: var(--bg);
 }
 
-.ride-card-parts button {
-  padding: 4px 9px;
+.ride-card .ride-settings .ride-type {
+  padding: 0;
 }
 
-.ride-card strong {
+.ride-card-part strong {
   font-weight: inherit;
 }
 
 .ride-card .points-body {
-  padding: 8px 12px 12px;
+  padding: 8px 8px 12px;
   border-top: 1px solid var(--border);
 }
 
@@ -13591,7 +13590,7 @@ button.weather-lead.weather-lead-quiet {
   justify-content: center;
 }
 
-.ride-card button:focus-visible {
+.ride-card-part:focus-visible {
   outline-offset: -3px;
 }
 
@@ -13610,6 +13609,10 @@ button.weather-lead.weather-lead-quiet {
   display: block;
   color: var(--text);
   font-size: 1.4rem;
+}
+
+.sheet-time.totals-old {
+  color: var(--text);
 }
 
 .totals-old,

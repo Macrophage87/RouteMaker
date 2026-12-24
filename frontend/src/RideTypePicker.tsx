@@ -164,7 +164,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
       {/* One button, the ride type and its gist on it, that opens the ride types (edit-route redesign, Stephen
           2026-10-18): it was a line of chips with Edit, then this line's Change, two presses to the list. */}
       <div className="ride-type-current">
-        <button type="button" ref={openerRef} onClick={open} aria-haspopup="dialog" aria-describedby={current ? "ride-type-gist" : undefined}>
+        <button type="button" className={card ? "ride-card-part" : undefined} ref={openerRef} onClick={open} aria-haspopup="dialog" aria-describedby={current ? "ride-type-gist" : undefined}>
           <span className="ride-type-text">
             {card && <span className="visually-hidden">{t("Ride type")}: </span>}
             <strong>

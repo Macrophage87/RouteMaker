@@ -57,7 +57,7 @@ export const RideCard = planScoped(function RideCard({ folds, title, open, onOpe
     >
       {words && (
         <h2 className="ride-card-title">
-          <button {...toggle("points")} id={CARD_POINTS_ID} aria-controls="points-body">
+          <button {...toggle("points")} className="ride-card-part" id={CARD_POINTS_ID} aria-controls="points-body">
             <span>
               {words.title} <span className="ride-card-middle">{words.middle}</span>
             </span>

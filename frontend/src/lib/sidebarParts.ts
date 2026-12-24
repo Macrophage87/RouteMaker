@@ -178,7 +178,7 @@ export const RideSettings = planScoped(function RideSettings({
           {
             type: "button",
             ref: buttonRef,
-            className: "ride-line-button",
+            className: short ? "ride-line-button ride-card-part" : "ride-line-button",
             "aria-haspopup": "dialog",
             "aria-expanded": open,
             "aria-controls": bodyId,
