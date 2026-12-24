@@ -1939,6 +1939,31 @@ not used: GRTC (`http://grtcbustracker.com/gtfsrt/trips`, plain HTTP only) and C
 Charlottesville (`https://s3.amazonaws.com/etatransit.gtfs/catpublic.etaspot.net/trip_updates.pb`,
 a vendor's bucket whose stop ids could not be checked against the city's static GTFS).
 
+**Read by the code, used by no system yet** (`src/core/live_readers.py`, `live.kind` and
+`live.urls`): the readers for three agencies outside today's map, each to be put in systems.json
+when its area is added. Checked against the real feeds and timetables on 2026-12-24:
+
+- **SEPTA Regional Rail** (`kind` `septa-rail`):
+  `https://www3.septa.org/api/Arrivals/index.php?station=NAME&results=N`, no key; the station's
+  name is sent to SEPTA. What its answers mean is in `core/live_readers.py`. Terms,
+  <https://www3.septa.org/developer/>: a "non-exclusive, limited and revocable right to use,
+  reproduce and redistribute the Trip Planning Data", no commercial use of SEPTA's trademarks;
+  written for the timetable, with the live answers not named. Credit "Data: SEPTA".
+- **PATH** (`kind` `path`): `https://www.panynj.gov/bin/portauthority/ridepath.json`. What PATH's
+  own site reads; undocumented, and no terms found for it or the timetable. Ask before using it.
+  Credit "Data: PATH".
+- **New York City Subway and Staten Island Railway (MTA)** (GTFS-realtime, no key): the subway's
+  `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs` as `url`, and the same
+  address ending `-ace`, `-bdfm`, `-g`, `-jz`, `-l` and `-nqrw` as `urls`; the railway's `-si`. Its
+  extension (<https://api.mta.info/nyct-subway.proto.txt>, `is_assigned`) says which trips have a
+  train; the others are not shown live, and a line with one before its live times keeps its
+  timetable row. Terms, <https://www.mta.info/developers/terms-and-conditions>: serve riders from
+  our own server, never imply the times are accurate, complete or timely, no MTA logos, maps or
+  symbols without a license, and tell riders when the data is more than a minute old. **Still owed
+  before the subway is added:** we show a feed as live until it is 3 minutes old, and nothing on the
+  card says so by itself. The `credit` of the MTA's buses above answers the same terms, so give
+  both systems that line, "Data: MTA, may not be real time", not a bare "Data: MTA".
+
 ### Metro's typical timetable (until WMATA's rail GTFS is built)
 
 WMATA's GTFS needs a developer key; this is the fallback when no WMATA rail GTFS is built. The owner, 2026-10-12:
