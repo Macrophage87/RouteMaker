@@ -13553,6 +13553,12 @@ dialog.plan-ride-settings .dial-ends {
   border-style: none solid solid;
   line-height: normal;
 }
+/* Beside the panel, which stands over the lower left on a wide or sideways screen. */
+@media (min-width: 721px) {
+  .app.go-mode .maplibregl-ctrl-scale {
+    left: calc(var(--panel-w) + 24px);
+  }
+}
 
 /* The map's zoom buttons at 44 px on a touch screen, and its compass only while the map is turned (intuitiveness review,
    2026-11-21: three 29 px buttons, touching, on a phone meant for a handlebar mount). */

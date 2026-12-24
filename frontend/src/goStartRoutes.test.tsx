@@ -89,3 +89,33 @@ test("Load route: one popup of one name, from Go's start row and from Plan's bar
     await page.unmount();
   }
 });
+
+test("a recent route that answers after another place was picked, or Load route opened, opens nothing", async (t) => {
+  located();
+  t.after(() => Reflect.deleteProperty(navigator, "geolocation"));
+  for (const later of ["place", "popup"] as const) {
+    let answer = () => {};
+    const page = await openApp({
+      mode: "go",
+      answer: async (path) => (path === "/api/me/routes/7" ? new Promise((resolve) => (answer = () => resolve(site(path)))) : /^\/api\/(geocode|search)/.test(path) ? { results: [LOGAN], attribution: [] } : site(path)),
+    });
+    await page.until(() => page.all("button", "Favorites")[0]);
+    await click(await page.until(() => page.all("button", /^Start: /)[0]));
+    await click(await page.until(() => page.all("button", /^To Union Station/)[0]));
+    if (later === "popup") await click(page.button("Load route"));
+    else {
+      // The place waits for the location, so the start row is still there as the route comes in.
+      navigator.geolocation.getCurrentPosition = () => {};
+      const box = await page.until(() => page.all("combobox", "Where to?")[0]);
+      await type(box, "logan");
+      await page.until(() => box.closest(".place-search")?.querySelector('[role="option"]'));
+      await press(box, "ArrowDown");
+      await press(box, "Enter");
+    }
+    answer();
+    await page.wait(500);
+    if (later === "popup") assert.equal(page.all("dialog", "Load route").length, 1, "still open");
+    assert.doesNotMatch(location.hash, /-77\.00630/, `the late route, after the ${later}`);
+    await page.unmount();
+  }
+});

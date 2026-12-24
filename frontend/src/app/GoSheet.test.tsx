@@ -2,7 +2,7 @@
 // routes last used and the two ways to a whole route; More holds the rest; one control per feature at any time.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloneElement, useState, type ReactNode } from "react";
+import { act, cloneElement, useState, type ReactNode } from "react";
 import { click, nameOf, press, render, shown, type } from "../testSupport/render.ts";
 import { GoAddStop, GoSheet, type GoPlaces } from "./Go.tsx";
 import { GeoGate } from "../lib/geocode.ts";
@@ -99,9 +99,9 @@ test("a press under an open box leaves the box its focus until it lands, then ta
 });
 
 test("the routes' room is kept while they are read, and is as many as were last there", async () => {
-  let read: (rows: number) => void = noop;
+  let read: (rows: number | null) => void = noop;
   const page = sheet({ places: places({ signedIn: true, favorites: [] }) });
-  const screen = await render(cloneElement(page, { startRoutes: (onRead: (rows: number) => void) => ((read = onRead), <p>The routes</p>) }));
+  const screen = await render(cloneElement(page, { startRoutes: (onRead: (rows: number | null) => void) => ((read = onRead), <p>The routes</p>) }));
   const room = () => document.querySelector<HTMLElement>(".go-start-routes")!.style.getPropertyValue("--rows");
   await click(screen.button(START));
   assert.equal(room(), "3");
@@ -110,6 +110,13 @@ test("the routes' room is kept while they are read, and is as many as were last 
   await click(screen.button(START));
   await click(screen.button(START));
   assert.equal(room(), "1");
+  for (const none of [null, 0]) {
+    await act(async () => read(none));
+    assert.equal(room(), "0", "no gap where nothing comes");
+    await click(screen.button(START));
+    await click(screen.button(START));
+    assert.equal(room(), none === null ? "1" : "0");
+  }
 });
 
 test("Escape closes the start row with the focus back on it; words typed are cleared first", async () => {

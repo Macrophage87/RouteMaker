@@ -23,14 +23,16 @@ function firstRows(saved: SavedSummary[], kept: KeptRoute[], drafts: DraftSummar
 
 export interface StartRoutesProps {
   signedIn: boolean;
-  /** How many are listed, once the account has answered. */
-  onRead?: (rows: number) => void;
+  /** How many are listed once read; null where the account did not answer. */
+  onRead?: (rows: number | null) => void;
+  /** Counts what the rider asks for elsewhere in Go: a route that answers after a later ask opens nothing. */
+  asks?: { readonly current: number };
   onOpenSaved: (route: SavedRoute) => void;
   onOpenDraft: (route: SharedRoute) => void;
   onOpenKept: (route: KeptRoute) => void;
 }
 
-export function StartRoutes({ signedIn, onRead, onOpenSaved, onOpenDraft, onOpenKept }: StartRoutesProps) {
+export function StartRoutes({ signedIn, onRead, asks, onOpenSaved, onOpenDraft, onOpenKept }: StartRoutesProps) {
   const [saved, setSaved] = useState<SavedSummary[]>([]);
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
   const [kept, setKept] = useState<KeptRoute[]>([]);
@@ -45,7 +47,7 @@ export function StartRoutes({ signedIn, onRead, onOpenSaved, onOpenDraft, onOpen
     // Shown together, so no row moves under a finger as another list comes in.
     void Promise.all([signedIn ? listRoutes(origin) : null, signedIn ? listDrafts(origin) : null, listKept()]).then(([routes, found, all]) => {
       if (!live) return;
-      if (!signedIn || (routes && found)) onRead?.(firstRows(routes ?? [], all, found ?? []).length);
+      onRead?.(!signedIn || (routes && found) ? firstRows(routes ?? [], all, found ?? []).length : null);
       setSaved(routes ?? []);
       setDrafts(found ?? []);
       setKept(sortKept(all));
@@ -59,16 +61,18 @@ export function StartRoutes({ signedIn, onRead, onOpenSaved, onOpenDraft, onOpen
 
   const open = async (row: LoadRow) => {
     const mine = ++latest.current;
+    const asked = asks?.current;
+    const late = () => mine !== latest.current || asked !== asks?.current;
     if (row.kind === "kept") return onOpenKept(row.kept);
     setSaid({ text: t("Opening {name}.", { name: row.name }), failed: false });
     const origin = window.location.origin;
     if (row.kind === "saved") {
       const route = await readRoute(origin, row.id);
-      if (mine !== latest.current) return;
+      if (late()) return;
       if (route) return onOpenSaved(route);
     } else {
       const route = await readShared(origin, row.id);
-      if (mine !== latest.current) return;
+      if (late()) return;
       if (route === "gone" || route === "revoked") return setSaid({ text: t("That draft is gone."), failed: true });
       if (route) return onOpenDraft(route);
     }

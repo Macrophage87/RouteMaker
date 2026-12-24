@@ -650,7 +650,7 @@ export function GoSheet({
   /** A start typed in: it replaces the location. */
   onStartPick: (place: Place) => void;
   /** The routes last used (app/StartRoutes.tsx), in the start row a press opened; it says how many it read. */
-  startRoutes?: (onRead: (rows: number) => void) => ReactNode;
+  startRoutes?: (onRead: (rows: number | null) => void) => ReactNode;
   /** Words put in Where to? from outside and searched (a shared address with no map point; app/sharedLaunch.ts). */
   whereToTyped?: { text: string; n: number } | null;
   /** The words were put in Where to?: dropped, so they are not put in again when Go is opened again. */
@@ -693,11 +693,16 @@ export function GoSheet({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreChip = useRef<HTMLButtonElement>(null);
   const startShown = startOpen || startMissing;
-  // The routes' room, set as the row opens and kept until it shuts: Where to? never moves as they come in.
+  // The routes' room, set as the row opens and kept until it shuts, so Where to? does not move as they come in; with
+  // none to come it goes, rather than leave a gap.
   const [room, setRoom] = useState(0);
   const toggleStart = () => {
     setRoom(places.signedIn && navigator.onLine !== false ? (rowsSeen ?? START_ROWS) : 0);
     setStartOpen(!startOpen);
+  };
+  const routesRead = (rows: number | null) => {
+    if (rows !== null) rowsSeen = rows;
+    if (!rows) setRoom(0);
   };
   const loadRoute = (className: string) => (
     <button type="button" className={className} aria-haspopup="dialog" onClick={places.onSavedRoutes}>
@@ -825,7 +830,7 @@ export function GoSheet({
               {/* Last, so what comes in moves nothing above it; not with the location off, where they push Where to? away. */}
               {startOpen && !startMissing && (
                 <div className="go-start-routes" style={{ "--rows": room } as CSSProperties}>
-                  {startRoutes?.((rows) => (rowsSeen = rows))}
+                  {startRoutes?.(routesRead)}
                 </div>
               )}
             </div>
@@ -834,7 +839,6 @@ export function GoSheet({
         <PlaceSearch variant="go" pointCount={pointCount} full={false} gate={geoGate} bias={searchBias} origin={searchOrigin} onPick={(place: Place, _choice: PlaceChoice) => onPick(place)} savedFor={(query: string) => savedPlacesFor(query, places.home, places.favorites)} onTopPlace={onTopPlace} onFocusBox={onWhereToFocus} typed={whereToTyped} onTyped={onWhereToTyped} />
         <div
           className="go-tiles"
-         
           onKeyDown={(event) => {
             if (event.key !== "Escape" || !moreOpen || event.defaultPrevented) return;
             event.preventDefault();

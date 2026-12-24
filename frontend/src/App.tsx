@@ -3365,7 +3365,10 @@ export function App() {
       setGoStart(goHereStart(goPickStart(was.point, result.fix).point));
     });
   };
+  // Counts what the rider asks for in Go: a recent route that answers after a later ask opens nothing.
+  const goAsks = useRef(0);
   const goTo = async (dest: LonLat, name: string, pressed = false, vias: LonLat[] = []) => {
+    goAsks.current += 1;
     cancelLocateNotice();
     setNotice(null);
     // A Rebalance Ride has no destination (2026-11-07): a place searched or pressed is not one; said why.
@@ -4127,6 +4130,7 @@ export function App() {
       showPlanner();
       return;
     }
+    goAsks.current += 1;
     opened.current = openOnto(opened.current, viewNow.current, opener, nested);
     if (viewNow.current === "planner")
       plannerScroll.current = narrow && mode === "plan" ? { body: panelBodyRef.current?.scrollTop ?? 0, panel: panelRef.current?.scrollTop ?? 0, points, route: shown } : null;
@@ -5888,7 +5892,8 @@ export function App() {
       // the focus to the search is dropped, and the focus goes to Go's start row once it shows.
       focusAfterRemove.current = null;
       if (document.activeElement instanceof HTMLElement && document.activeElement.closest(".go-search")) document.activeElement.blur();
-      window.requestAnimationFrame(() => document.querySelector<HTMLElement>(".go-start-open")?.focus());
+      // With the location off the start row is no button: Settings, the bar's first, has it.
+      window.requestAnimationFrame(() => (document.querySelector<HTMLElement>(".go-start-open") ?? document.querySelector<HTMLElement>(".go-menu"))?.focus());
     } else backToRideOpener();
     // Units switched during the ride (lib/units.ts switchUnitsInRide): the reload that brings the rest of the page
     // round too, now the ride is done.
@@ -5903,13 +5908,13 @@ export function App() {
     endedRide.current = null;
     setRideEnded(null);
     setFromHere((f) => [...f, ended.from]);
+    // The summary goes: the focus to the route's heading in Go, else the plan's Start ride, and the next trip said.
+    goFocusRoute.current = mode === "go";
     commit([ended.from], { ...rideRef.current, preset: "rebalance" });
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
-    // The summary goes: the focus to Start ride (Go's, else the plan's), as Done's goes, and the next trip said.
     announce(REBALANCE_NEXT_SAID);
-    if (mode === "go") window.requestAnimationFrame(() => document.querySelector<HTMLElement>(".go-start-open")?.focus());
-    else backToRideOpener();
+    if (mode !== "go") backToRideOpener();
   };
   // Go on a Rebalance Ride with no plan: planned from where the rider is as soon as that is known, as choosing the ride
   // type does (choosePreset). Only as Go opens, the ride type is chosen or the location is found: never again after
@@ -5945,6 +5950,7 @@ export function App() {
   }
   // Roam (RoamMode.tsx): Go's one button while Go has no destination. The voice is unlocked inside the press (iOS).
   const startRoam = () => {
+    goAsks.current += 1;
     // The location blocked (Go's look-up said so): Roam would only wait for it, so Go stays and says why (P11).
     const start = goStartRef.current;
     if (start.kind === "none" && start.why === "denied") {
@@ -7318,6 +7324,7 @@ export function App() {
     setChangeLine(null);
     setChangeDetails([]);
     clearAll();
+    setLeft(pointsRef.current);
   };
   // Keep to compare: the route shown, up to date, with the plan it answers.
   const comparing = compareKept !== null && !!shown && !sameRoute(compareKept.route, shown);
@@ -7437,7 +7444,7 @@ export function App() {
   const goRoute = mode === "go" && !shown && !routingNow && !errorRetries && status.kind !== "confirm" && stood === points && routeNow.unavailable === null ? { label: routeNow.label, press: pressRoute } : null;
   const goRouteShown = points.length > 1 || status.kind !== "idle";
   // Go's X: the route goes, and the start with it unless the rider picked it (not the location, nor a link's or a
-  // file's). Undo on the first screen is for this alone.
+  // file's). Undo on the first screen is for this, and for the route a finished ride cleared.
   const [left, setLeft] = useState<LonLat[] | null>(null);
   const leaveRoute = () => {
     const start = points[0];
@@ -8861,7 +8868,10 @@ export function App() {
                     onMetro: (chip) => openNearest("metro", chip),
                     onRepair: openRepair,
                     onSights: openPlaces,
-                    onSavedRoutes: () => setLoadOpen("go"),
+                    onSavedRoutes: () => {
+                      goAsks.current += 1;
+                      setLoadOpen("go");
+                    },
                     onRoam: points.length === 0 && !isMassRide(preset) ? startRoam : null,
                   }}
                   rides={goRides}
@@ -8882,7 +8892,7 @@ export function App() {
                   startLine={goStartLine(goStart, points.length > 0 ? (namer.name(points[0])?.name ?? t("the point on the map")) : null, goStart.kind === "here" && here?.point === goStart.point ? here.accuracyM : 0)}
                   startMissing={goStart.kind === "none" && points.length === 0}
                   onStartPick={goStartPick}
-                  startRoutes={(onRead) => <StartRoutes signedIn={me.signed_in} onRead={onRead} {...openFromList} />}
+                  startRoutes={(onRead) => <StartRoutes signedIn={me.signed_in} onRead={onRead} asks={goAsks} {...openFromList} />}
                   destinationWaiting={goPending.current !== null}
                 />
               ) : reviewing ? (

@@ -109,3 +109,18 @@ test("a change in Edit route shows the route's sheet from its top; closed with n
     assert.equal(document.activeElement, page.button(/^From /));
   }
 });
+
+test("Done after a ride clears Go; the Undo it speaks of is there and brings the route back", async () => {
+  const page = await openApp({ mode: "go", hash: LINK, answer: site });
+  sessionStorage.setItem("routemaker.start-on-computer", "yes");
+  await tap(page, "Start ride");
+  const slide = await page.until(() => page.container.querySelector<HTMLInputElement>(".ride-slide-range"));
+  for (const to of ["25", "50", "75", "100"]) {
+    await press(slide, "ArrowRight");
+    if (slide.isConnected) await type(slide, to);
+  }
+  await tap(page, "Done");
+  await page.until(() => whereTo(page));
+  await tap(page, "Undo");
+  await page.until(() => page.all("button", "Start ride")[0]);
+});
