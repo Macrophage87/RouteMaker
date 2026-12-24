@@ -599,7 +599,7 @@ test("place names on the dark map: light text on the street names' dark halo, 7:
       assert.equal(dark["text-halo-color"], ROAD_LABEL.darkHalo, id);
       const ratio = contrastRatio(dark["text-color"] as string, ROAD_LABEL.darkHalo);
       assert.ok(ratio >= (strong ? 15 : 7), `${id} ${strong ? "strong" : "plain"} ${ratio.toFixed(2)}:1`);
-      const kind = id === "places_locality" ? PLACE_LABEL.town : PLACE_LABEL.neighbourhood;
+      const kind = id === "places_subplace" ? PLACE_LABEL.neighbourhood : PLACE_LABEL.town;
       assert.deepEqual(placeLabelPaint(id, strong, false), {
         "text-color": strong ? kind.strongColor : kind.color,
         "text-halo-color": "#ffffff",

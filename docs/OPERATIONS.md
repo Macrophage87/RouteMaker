@@ -2585,7 +2585,7 @@ for parking the bike; its card says "No bikes") or `unclear` (a bus agency that 
 taken as yes, its card says "Bike rule unclear"),
 which the map draws with its Rail stations switch (no switch of their own;
 `frontend/src/lib/transitStops.ts`, loaded on first use). Rail stations from zoom 10 (a box up to
-6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees); a wider box is a 400. Metro is
+6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees; the map asks from 16); a wider box is a 400. Metro is
 left out (the map draws it from `frontend/src/rail-data`), and the map leaves out any station within
 250 m of a Metro or Penn Line station it already draws. At most 2,000 stops an answer (`truncated`),
 rail first; the page asks for a box snapped to a grid (1 degree, 0.05 at bus zooms), cached an hour,

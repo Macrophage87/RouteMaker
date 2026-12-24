@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { layers as protomapsLayers, namedFlavor } from "@protomaps/basemaps";
-import { BOUNDARY_LAYER_ID, BOUNDARY_LINE, HIGHWAY_LABEL_MIN_ZOOM, OPENING_MESH_MAX_ZOOM, OTHER_LABEL, SHIELD_MIN_ZOOM, openingViewKeeps, OTHER_LABEL_LAYER_IDS, PLACE_LABEL, PLACE_LABEL_LAYER_IDS, ROAD_LABEL, ROAD_LABEL_LAYER_IDS, placeLabelPaint, TRAIL_LABEL, TRAIL_LABEL_LAYER_ID, TRAIL_LABEL_MIN_ZOOM, TRAIL_NAME_TILE_LAYER, contrastRatio, rideRoadLabelField, rideTrailLabelField, roadLabelPaint, stressFilters, trailLabelLayers, trailLabelPaint, withClearRoadLabels, PARK_NAME_FILTER, PARK_NAME_LAYER_ID, PARK_NAME } from "./stressStyle.js";
+import { BOUNDARY_LAYER_ID, BOUNDARY_LINE, HIGHWAY_LABEL_MIN_ZOOM, OPENING_MESH_MAX_ZOOM, OTHER_LABEL, SHIELD_MIN_ZOOM, openingViewKeeps, OTHER_LABEL_LAYER_IDS, PLACE_LABEL, PLACE_LABEL_LAYER_IDS, SPOT_LAYER_ID, SPOT_NAME_MIN_ZOOM, ROAD_LABEL, ROAD_LABEL_LAYER_IDS, placeLabelPaint, TRAIL_LABEL, TRAIL_LABEL_LAYER_ID, TRAIL_LABEL_MIN_ZOOM, TRAIL_NAME_TILE_LAYER, contrastRatio, rideRoadLabelField, rideTrailLabelField, roadLabelPaint, stressFilters, trailLabelLayers, trailLabelPaint, withClearRoadLabels, PARK_NAME_FILTER, PARK_NAME_LAYER_ID, PARK_NAME } from "./stressStyle.js";
 import { setStressPalette } from "./lib/mapGlue.ts";
 
 type Layer = { id: string; type: string; layout?: Record<string, unknown>; paint?: Record<string, unknown> };
@@ -13,8 +13,8 @@ test("road names: both base map name layers are restyled, and only they, the pla
   // The state and county lines split the base map's boundaries layer in three (boundaryLines.test.ts).
   const split = new Set([BOUNDARY_LAYER_ID, BOUNDARY_LINE.state.id, BOUNDARY_LINE.county.id]);
   const before = (protomapsLayers("protomaps", namedFlavor("light"), { lang: "en" }) as Layer[]).filter((l) => !split.has(l.id));
-  // The big parks' names are a layer of the app's own, last (stressStyle.js parkNameLayer).
-  const after = shipped(false).filter((l) => !split.has(l.id) && l.id !== PARK_NAME_LAYER_ID);
+  // The big parks' names are a layer of the app's own, last (stressStyle.js parkNameLayer), and so are the spots' (below).
+  const after = shipped(false).filter((l) => !split.has(l.id) && l.id !== PARK_NAME_LAYER_ID && l.id !== SPOT_LAYER_ID);
   assert.equal(after.length, before.length);
   for (const id of ROAD_LABEL_LAYER_IDS) assert.ok(before.some((l) => l.id === id), `${id} is in the base map`);
   after.forEach((layer, i) => {
@@ -22,8 +22,8 @@ test("road names: both base map name layers are restyled, and only they, the pla
       assert.deepEqual(layer.layout?.["text-font"], [ROAD_LABEL.font]);
       assert.equal(layer.layout?.["text-size"], ROAD_LABEL.size);
       assert.ok(ROAD_LABEL.size > (before[i].layout?.["text-size"] as number), "a size larger than the base map's");
-      // The name and placement are the base map's own; so is the filter, but for the motorways (HIGHWAY_LABEL_MIN_ZOOM).
-      assert.deepEqual(layer.layout?.["text-field"], before[i].layout?.["text-field"]);
+      // The placement is the base map's own; so is the filter, but for the motorways (HIGHWAY_LABEL_MIN_ZOOM). The name is
+      // shortened since 2026-12-24 (the owner): the next test.
       if (layer.id !== "roads_labels_major") assert.deepEqual((layer as { filter?: unknown }).filter, (before[i] as { filter?: unknown }).filter);
     } else if (OTHER_LABEL_LAYER_IDS.includes(layer.id)) {
       assert.deepEqual(layer.layout?.["text-field"], before[i].layout?.["text-field"]);
@@ -31,15 +31,61 @@ test("road names: both base map name layers are restyled, and only they, the pla
       const filter = layer.id === "pois" ? ["all", (before[i] as { filter?: unknown }).filter ?? true, ["!", PARK_NAME_FILTER]] : (before[i] as { filter?: unknown }).filter;
       if (layer.id !== "roads_shields") assert.deepEqual((layer as { filter?: unknown }).filter, filter);
     } else if (PLACE_LABEL_LAYER_IDS.includes(layer.id)) {
-      // Only the face, size, case and spacing change: the name, placement, icon and filter are the base map's.
+      // Only the face, size, case and spacing change: the name, placement and icon are the base map's. The filters are
+      // expressions since 2026-12-24, the spots nobody lives in apart: "a spot nobody lives in", below.
       const restyled = ["text-font", "text-size", "text-transform", "text-letter-spacing"];
       const keep = (l: Layer) => Object.fromEntries(Object.entries(l.layout ?? {}).filter(([k]) => !restyled.includes(k)));
       assert.deepEqual(keep(layer), keep(before[i]));
-      assert.deepEqual((layer as { filter?: unknown }).filter, (before[i] as { filter?: unknown }).filter);
     } else {
       assert.deepEqual(layer, before[i]);
     }
   });
+});
+
+// The owner, 2026-12-24: short street names everywhere on the map, the trails' as written.
+test("street names are short in Plan and Go; a path's stays as written, one in another script keeps the base map's", async () => {
+  const { expression } = await import("@maplibre/maplibre-gl-style-spec");
+  const before = protomapsLayers("protomaps", namedFlavor("light"), { lang: "en" }) as Layer[];
+  for (const id of ROAD_LABEL_LAYER_IDS) {
+    const says = (layers: Layer[]) => {
+      const field = expression.createExpression(layers.find((l) => l.id === id)!.layout!["text-field"] as never, { type: "formatted" } as never);
+      assert.equal(field.result, "success");
+      return (properties: object) => String((field.value as unknown as { evaluate: (g: object, f: object) => unknown }).evaluate({ zoom: 15 }, { properties }));
+    };
+    const [base, now] = [says(before), says(shipped(false))];
+    assert.equal(now({ kind: "major_road", name: "14th Street Northwest" }), "14th St NW");
+    assert.equal(now({ kind: "minor_road", name: "Calle Ocho", "name:en": "Southwest 8th Street" }), "Southwest 8th St");
+    assert.equal(now({ kind: "path", name: "Mount Vernon Trail" }), "Mount Vernon Trail");
+    assert.equal(now({ kind: "minor_road" }), "", "no name, no words");
+    for (const other of [
+      { kind: "minor_road", name: "ሐዲስ Street", script: "Ethiopic", "name:en": "New Street" },
+      { kind: "minor_road", name: "中山路", script: "Han" },
+    ]) {
+      assert.equal(now(other), base(other));
+      assert.notEqual(now(other), "");
+    }
+  }
+});
+
+test("a spot nobody lives in waits for zoom 13, and then gives way to a landmark; a town does neither", async () => {
+  const { featureFilter } = await import("@maplibre/maplibre-gl-style-spec");
+  const layers = shipped(false) as (Layer & { filter?: unknown; minzoom?: number })[];
+  const at = (id: string) => layers.findIndex((l) => l.id === id);
+  const names = (id: string, kind_detail: string, zoom: number) =>
+    zoom >= (layers[at(id)].minzoom ?? 0) &&
+    featureFilter(layers[at(id)].filter as never, `${id}.filter`).filter({ zoom } as never, { type: 1, properties: { kind: "locality", kind_detail } } as never);
+  assert.equal(SPOT_NAME_MIN_ZOOM, 13);
+  for (const spot of ["locality", "farm"]) {
+    for (const zoom of [8, 12.9, 13, 16]) assert.equal(names("places_locality", spot, zoom), false, `${spot} is no town`);
+    assert.equal(names(SPOT_LAYER_ID, spot, 12.9), false);
+    assert.equal(names(SPOT_LAYER_ID, spot, 13), true);
+  }
+  for (const town of ["city", "town", "village", "hamlet"]) {
+    assert.equal(names("places_locality", town, 8), true, town);
+    assert.equal(names(SPOT_LAYER_ID, town, 16), false, `${town} is named once`);
+  }
+  // "United States Capitol" over the spot "Capitol Hill": the higher layer is placed first.
+  assert.ok(at(SPOT_LAYER_ID) < at("pois") && at("pois") < at("places_locality"));
 });
 
 test("road names: dark text on a white halo wide enough to cover a stress line, stronger with the switch", () => {
@@ -115,13 +161,13 @@ test("place names: the shipped style validates", async () => {
 
 test("place names: neighbourhoods and towns in the street names' family, heavier, on the white halo", () => {
   const before = protomapsLayers("protomaps", namedFlavor("light"), { lang: "en" }) as Layer[];
-  for (const id of PLACE_LABEL_LAYER_IDS) assert.ok(before.some((l) => l.id === id), `${id} is in the base map`);
+  for (const id of PLACE_LABEL_LAYER_IDS.filter((id: string) => id !== SPOT_LAYER_ID)) assert.ok(before.some((l) => l.id === id), `${id} is in the base map`);
   assert.equal(PLACE_LABEL.font, "Atkinson Hyperlegible Next ExtraBold");
   for (const strong of [false, true]) {
     for (const layer of shipped(strong).filter((l) => PLACE_LABEL_LAYER_IDS.includes(l.id))) {
       assert.deepEqual(layer.layout?.["text-font"], [PLACE_LABEL.font]);
       // A town in mixed case; a neighbourhood in small capitals, apart from a street name.
-      const town = layer.id === "places_locality";
+      const town = layer.id !== "places_subplace";
       assert.equal(layer.layout?.["text-transform"], town ? "none" : "uppercase");
       assert.equal(layer.layout?.["text-letter-spacing"], town ? 0 : 0.04);
       const paint = placeLabelPaint(layer.id, strong);

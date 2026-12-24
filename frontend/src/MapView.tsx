@@ -110,7 +110,7 @@ import { ROUTE_MILES_SOURCE_ID, applyMileSizes, applyMileUnits, routeMileFeature
 import { metricFirst, subscribeUnits } from "./lib/units.ts";
 import type { MtbAreaMap } from "./lib/mtbAreas.ts";
 import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
-import { applyRideLabelOrder, climbsTarget, isNameLayer, type LabelHomes } from "./lib/rideLabelOrder.ts";
+import { applyRideLabelOrder, climbsTarget, isNameLayer, raiseNames, type LabelHomes } from "./lib/rideLabelOrder.ts";
 import { applyRideLabelSizes } from "./lib/rideLabelSize.ts";
 import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, addRouteBand, addRouteTrails, setRouteTrails, type RouteTrailsMap } from "./lib/routeTrailLayers.ts";
 import { ROUTE_HAZARD_ICON, ROUTE_HAZARD_SOURCE, routeHazardFeatures, routeHazardIcon, routeHazardLayer, routeHazardRepeatLayer } from "./lib/routeHazards.ts";
@@ -3466,6 +3466,7 @@ export function MapView(props: Props) {
       map.off("styledata", onStyle);
     };
   }, [props.rideLabels]);
+  const routeShown = Boolean(props.route);
   // The station names: larger than the street names (railLayer.ts, STATION_NAME_SIZE), and over every other layer
   // but the hazard marks, ride dots and Review's layers (the stops' names just under them) (the owner, 2026-10-20: "Text should be on top in most cases"),
   // so no pin, line or route hides one; the markers are DOM and stay above. Layers come and go (water, climbs, the route, a style reload), so this listens throughout.
@@ -3481,13 +3482,17 @@ export function MapView(props: Props) {
       // The stops' names (lib/stopLabels.ts) just under them, over the route's own names and the rest, so they show.
       const order = map.getLayersOrder();
       if (map.getLayer(STOP_LABEL_LAYER) && order[order.indexOf(RAIL_LAYERS.names) - 1] !== STOP_LABEL_LAYER) map.moveLayer(STOP_LABEL_LAYER, RAIL_LAYERS.names);
+      // The towns' and trails' names ahead of the water and repair icons, but never over a route (lib/rideLabelOrder.ts).
+      if (!props.rideLabels && labelHomes.current.size === 0) raiseNames(map, routeShown, map.getZoom());
     };
     apply();
     map.on("styledata", apply);
+    map.on("zoomend", apply);
     return () => {
       map.off("styledata", apply);
+      map.off("zoomend", apply);
     };
-  }, [props.rideLabels]);
+  }, [props.rideLabels, routeShown]);
   // The map's smaller labels (grades, mile markers, mountain-bike trail names, climbs) larger in a ride by the street
   // names' share (lib/rideLabelSize.ts), each back to its own size after. They come and go (the route, the trail
   // layers, a style reload), so this listens throughout, as the station names do.
