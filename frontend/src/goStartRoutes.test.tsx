@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openApp, plannedRoute } from "./testSupport/openApp.ts";
-import { click } from "./testSupport/render.ts";
+import { click, press, type } from "./testSupport/render.ts";
 
 const LINE = [[-77.0434, 38.9096], [-77.0063, 38.8973]];
 const made = { created_at: "2026-12-01T12:00:00Z", updated_at: "2026-12-01T12:00:00Z" };
@@ -17,17 +17,65 @@ const site = async (path: string) => {
   return null;
 };
 
-test("Go: Start, then the route: it is on screen, with the focus on its heading", async () => {
+/** The rider's location, found at once: at Dupont Circle. */
+const located = () => {
+  Object.defineProperty(window, "isSecureContext", { configurable: true, value: true });
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: { getCurrentPosition: (found: PositionCallback) => found({ coords: { latitude: 38.9096, longitude: -77.0434, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition), watchPosition: () => 0, clearWatch: () => {} },
+  });
+};
+
+test("signed in, two ways to a route from Go's first screen: Load route's popup, and Start's own list", async (t) => {
+  located();
+  t.after(() => Reflect.deleteProperty(navigator, "geolocation"));
+  for (const opener of ["Load route", /^Start: /] as const) {
+    const page = await openApp({ mode: "go", answer: site });
+    await page.until(() => page.all("button", "Favorites")[0] && page.all("button", /^Start: /)[0]);
+    await click(page.button(opener));
+    assert.equal(page.all("button", "Load route").length, 1);
+    await click(await page.until(() => page.all("button", /^To Union Station/)[0]));
+    await page.until(() => page.all("button", "New destination")[0]);
+    assert.equal(page.all("combobox", "Start from").length, 0);
+    assert.match(document.activeElement?.tagName ?? "", /^H\d$/, "the focus on its heading");
+    await page.unmount();
+  }
+});
+
+test("with the location off: the box and the two tiles, no list", async () => {
   const page = await openApp({ mode: "go", answer: site });
+  await page.until(() => page.all("button", "Favorites")[0] && page.all("combobox", "Start from")[0]);
+  assert.ok(page.button("Load route") && page.get("link", "Featured routes"));
+  await page.wait(300);
+  assert.equal(page.all("button", /^To Union Station/).length, 0);
+});
+
+const LOGAN = { name: "Logan Circle", label: "Logan Circle, Washington", kind: "place", lon: -77.0297, lat: 38.9096 };
+const DUPONT = { name: "Dupont Circle", label: "Dupont Circle, Washington", kind: "place", lon: -77.0434, lat: 38.9096 };
+
+test("Go: a route opened drops the destination that waited for a start", async () => {
+  const page = await openApp({ mode: "go", answer: async (path) => (/^\/api\/(geocode|search)/.test(path) ? { results: [/logan/i.test(path) ? LOGAN : DUPONT], attribution: [] } : site(path)) });
   await page.until(() => page.all("button", "Favorites")[0]);
-  // No location here: the row is open by itself. Else the first tap opens it.
-  const row = page.all("button", /^Start: /)[0];
-  if (row) await click(row);
+  const pick = async (box: string, words: string) => {
+    const input = await page.until(() => page.all("combobox", box)[0]);
+    await type(input, words);
+    await page.until(() => input.closest(".place-search")?.querySelector('[role="option"]'));
+    await press(input, "ArrowDown");
+    await press(input, "Enter");
+  };
+  await pick("Where to?", "logan");
+  await page.until(() => /To Logan Circle/.test(page.text()));
+  await click(page.button("Load route"));
   await click(await page.until(() => page.all("button", /^To Union Station/)[0]));
-  await page.until(() => page.all("button", "New destination")[0]);
-  assert.equal(page.all("combobox", "Start from").length, 0);
-  assert.match(document.activeElement?.tagName ?? "", /^H\d$/);
-  await page.unmount();
+  await click(await page.until(() => page.all("button", "New destination")[0]));
+  await page.until(() => page.all("combobox", "Where to?")[0]);
+  assert.doesNotMatch(page.text(), /To Logan Circle/);
+  const before = page.asked.length;
+  await pick("Start from", "dupont");
+  await page.until(() => page.all("button", /^Start: Dupont Circle/)[0]);
+  await page.wait(1000);
+  assert.deepEqual(page.asked.slice(before).filter((r) => r.path === "/api/route"), []);
+  assert.equal(page.all("button", "New destination").length, 0, "no route");
 });
 
 test("Load route: one popup of one name, from Go's start row and from Plan's bar", async () => {
@@ -37,7 +85,7 @@ test("Load route: one popup of one name, from Go's start row and from Plan's bar
     if (row) await click(row);
     await click(await page.until(() => page.all("button", "Load route")[0]));
     await page.until(() => page.all("dialog", "Load route")[0]);
-    assert.ok(page.button("Open GPX file"));
+    assert.ok(page.button("Add GPX"));
     await page.unmount();
   }
 });

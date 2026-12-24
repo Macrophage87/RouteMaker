@@ -6,8 +6,8 @@
 import type { PresetId } from "./presets.ts";
 import { t } from "./i18n.ts";
 
-/** The popup's one name, on Plan's bar and on Go's More entry (the owner, 2026-10-26: "Add saved routes in the more
- * part of the go tab"); P12: Go's entry and title said "Saved routes". */
+/** The popup's one name, on Plan's bar and on Go's first screen: beside the start signed in (the owner, 2026-12-24: "if
+ * signed in, load route on first screen"), else under the opened start; P12: Go's entry and title said "Saved routes". */
 export const LOAD_ROUTE = t("Load route");
 
 /** What the rider chose for a file (the owner, 2026-10-22: "When opening gpx files, ask for ride type as well and if it

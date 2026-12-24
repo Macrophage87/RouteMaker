@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openApp, plannedRoute, type Page } from "./testSupport/openApp.ts";
-import { click, press, type } from "./testSupport/render.ts";
+import { click, nameOf, press, type } from "./testSupport/render.ts";
 
 const LINK = "#p=-77.03000,38.91000;-77.02000,38.92000&preset=default&v=2";
 const PLACES = [
@@ -92,4 +92,20 @@ test("a place picked never flashes the unplanned trip's Route before its own req
   await page.until(() => page.all("button", "Start ride")[0]);
   watch.disconnect();
   assert.ok(!seen.has("Route"), [...seen].join());
+});
+
+test("a change in Edit route shows the route's sheet from its top; closed with none, it stays where it was", async () => {
+  const page = await openApp({ mode: "go", hash: LINK, answer: site });
+  await page.until(() => page.all("button", "Start ride")[0]);
+  const scroller = page.container.querySelector<HTMLElement>(".panel-scroll")!;
+  const close = () => click([...page.container.querySelectorAll("#sheet-points button")].find((b) => nameOf(b) === "Close")!);
+  for (const [change, top] of [[false, 40], [true, 0]] as const) {
+    await tap(page, /^From /);
+    if (change) await tap(page, "Swap");
+    scroller.scrollTop = 40;
+    await close();
+    await page.wait();
+    assert.equal(scroller.scrollTop, top);
+    assert.equal(document.activeElement, page.button(/^From /));
+  }
 });

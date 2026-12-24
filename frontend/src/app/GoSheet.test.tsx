@@ -2,9 +2,9 @@
 // routes last used and the two ways to a whole route; More holds the rest; one control per feature at any time.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { useState, type ReactNode } from "react";
+import { cloneElement, useState, type ReactNode } from "react";
 import { click, nameOf, press, render, shown, type } from "../testSupport/render.ts";
-import { GoSheet, type GoPlaces } from "./Go.tsx";
+import { GoAddStop, GoSheet, type GoPlaces } from "./Go.tsx";
 import { GeoGate } from "../lib/geocode.ts";
 import { HOME_NOT_SET } from "../lib/myGo.ts";
 
@@ -26,7 +26,7 @@ const sheet = (over: Over = {}) => (
     size="half" onSize={noop} pointCount={over.route ? 2 : 0} geoGate={new GeoGate()} searchBias={() => undefined} searchOrigin={() => undefined}
     onPick={noop} places={over.places ?? places()} rides={null} notice={over.notice ?? null} route={over.route ?? null}
     startLine={over.startMissing ? "Location off." : "Start: your current location"} startMissing={over.startMissing ?? false}
-    onStartPick={over.onStartPick ?? noop} startRoutes={<p>The routes</p>} destinationWaiting={over.destinationWaiting}
+    onStartPick={over.onStartPick ?? noop} startRoutes={() => <p>The routes</p>} destinationWaiting={over.destinationWaiting}
     onUndo={over.onUndo} onRedo={over.onRedo} onLeave={over.onLeave ?? noop} onStartHere={over.onStartHere}
   />
 );
@@ -48,7 +48,7 @@ const pickDupont = async (input: Element) => {
   }
 };
 
-test("the start row is one button, described as Change start, that opens the box, the routes, then the two tiles", async () => {
+test("the start row is one button, described as Change start, that opens the box, the two tiles, then the routes", async () => {
   let loads = 0;
   const screen = await render(sheet({ places: places({ onSavedRoutes: () => loads++ }) }));
   const row = screen.button(START);
@@ -62,12 +62,54 @@ test("the start row is one button, described as Change start, that opens the box
   assert.equal(document.activeElement, row, "the focus stays: the keyboard would cover the routes");
   const box = document.getElementById(row.getAttribute("aria-controls")!)!;
   const [input, routes, load, featured] = [screen.get("combobox", "Start from"), [...box.querySelectorAll("p")].find((p) => p.textContent === "The routes")!, screen.button("Load route"), screen.get("link", "Featured routes")];
-  for (const [a, b] of [[input, routes], [routes, load], [load, featured]]) assert.ok(a.compareDocumentPosition(b) & 4, "in that order");
+  for (const [a, b] of [[input, load], [load, featured], [featured, routes]]) assert.ok(a.compareDocumentPosition(b) & 4, "in that order");
   await click(load);
   assert.equal(loads, 1);
   await click(row);
   assert.equal(row.getAttribute("aria-expanded"), "false");
   assert.doesNotMatch([...box.childNodes].map((n) => n.textContent).join(""), /The routes/, "the routes are read only while open");
+});
+
+test("signed in, Load route is beside the start, once: the opened row has Featured routes and the list", async () => {
+  let loads = 0;
+  const signedIn = places({ signedIn: true, favorites: [], onSavedRoutes: () => loads++ });
+  const screen = await render(sheet({ places: signedIn }));
+  await click(screen.button("Load route"));
+  assert.equal(loads, 1);
+  await click(screen.button(START));
+  assert.equal(screen.all("button", "Load route").length, 1);
+  assert.ok(screen.get("link", "Featured routes"));
+  assert.match(screen.text(), /The routes/);
+  // With the location off the row is words, and open: the pair is in it.
+  await screen.rerender(sheet({ places: signedIn, startMissing: true }));
+  assert.equal(screen.all("button", "Load route").length, 1);
+});
+
+test("a press under an open box leaves the box its focus until it lands, then takes it", async () => {
+  let loads = 0;
+  const screen = await render(sheet({ places: places({ onSavedRoutes: () => loads++ }) }));
+  await click(screen.button(START));
+  const box = screen.get("combobox", "Start from") as HTMLInputElement;
+  box.focus();
+  const load = screen.button("Load route");
+  assert.equal(load.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })), false, "the browser moves no focus");
+  await click(load);
+  assert.equal(loads, 1);
+  assert.equal(document.activeElement, load);
+});
+
+test("the routes' room is kept while they are read, and is as many as were last there", async () => {
+  let read: (rows: number) => void = noop;
+  const page = sheet({ places: places({ signedIn: true, favorites: [] }) });
+  const screen = await render(cloneElement(page, { startRoutes: (onRead: (rows: number) => void) => ((read = onRead), <p>The routes</p>) }));
+  const room = () => document.querySelector<HTMLElement>(".go-start-routes")!.style.getPropertyValue("--rows");
+  await click(screen.button(START));
+  assert.equal(room(), "3");
+  read(1);
+  assert.equal(room(), "3", "the same until it shuts");
+  await click(screen.button(START));
+  await click(screen.button(START));
+  assert.equal(room(), "1");
 });
 
 test("Escape closes the start row with the focus back on it; words typed are cleared first", async () => {
@@ -92,7 +134,7 @@ test("a start picked closes the row with the focus on it, with the location off 
   const off = await render(<Page />);
   assert.equal(off.all("button", /^Location off/).length, 0, "nothing to open: the box is");
   assert.ok(off.button("Load route"));
-  assert.match(off.text(), /The routes/);
+  assert.doesNotMatch(off.text(), /The routes/, "no list pushes Where to? off the screen");
   await pickDupont(off.get("combobox", "Start from"));
   assert.equal(document.activeElement, off.button(START));
   assert.equal(off.all("combobox", "Start from").length, 0);
@@ -196,4 +238,22 @@ test("signed out: Home opens its sheet while there is none, with one line that s
   assert.deepEqual(tiles("Places"), ["Favorites", "Eat", "Water", "Restroom", "More"]);
   await click(signedIn.button("More"));
   assert.deepEqual(tiles("More places"), ["Roam", "Metro", "Repair", "Places to see"], "Favorites' Edit changes Home");
+});
+
+test("+ Stop, named Add a stop, opens its box with the focus in it; a pick or Escape puts it away with the focus back", async () => {
+  const picked: string[] = [];
+  const screen = await render(<GoAddStop geoGate={new GeoGate()} searchBias={() => undefined} searchOrigin={() => undefined} onPick={(place) => picked.push(place.name)} full={false} orderShown={false} ordering={false} onBestOrder={noop} />);
+  const add = screen.button("Add a stop");
+  assert.equal(add.textContent, "Stop");
+  assert.equal(screen.all("combobox").length, 0);
+  await click(add);
+  assert.equal(document.activeElement, screen.get("combobox"));
+  await press(screen.get("combobox"), "Escape");
+  if (screen.all("combobox").length) await press(screen.get("combobox"), "Escape");
+  assert.equal(document.activeElement, add);
+  await click(add);
+  await pickDupont(screen.get("combobox"));
+  assert.deepEqual(picked, ["Dupont Circle"]);
+  assert.equal(document.activeElement, add);
+  assert.equal(screen.all("combobox").length, 0);
 });

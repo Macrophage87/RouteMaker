@@ -2055,9 +2055,11 @@ export function App() {
     prevView.current = view;
     // P3: Go's Ride sheet closed after a change of ride type or settings shows Go's sheet from its totals, where the
     // change shows (it stayed scrolled down to the chips, Mass Ride's time off-screen); the focus goes back as ever.
-    const rideKey = JSON.stringify([preset, dials]);
-    if (view === "ride" && was !== "ride") rideAtSheet.current = rideKey;
-    const toTotals = was === "ride" && view !== "ride" && modeRef.current === "go" && rideAtSheet.current !== rideKey;
+    // Edit route the same, after a change of its points (its X was half cut off).
+    const rideKey = JSON.stringify([preset, dials, points]);
+    const changes = (v: PanelView) => v === "ride" || v === "points";
+    if (changes(view) && !changes(was)) rideAtSheet.current = rideKey;
+    const toTotals = changes(was) && !changes(view) && modeRef.current === "go" && rideAtSheet.current !== rideKey;
     const target = focusOnViewChange({ was, view, cause: viewCause.current });
     if (target === null) return;
     if (target.kind === "opener") {
@@ -7387,15 +7389,22 @@ export function App() {
       app.style.removeProperty("--plan-bar-h");
     };
   }, []);
-  // Load route's popup, and where it was opened from: Plan's bar (an empty plan) or Go's sheet (its Load route tile).
+  // Load route's popup, and where it was opened from: Plan's bar (an empty plan) or Go's sheet (Load route on its first screen).
   const [loadOpen, setLoadOpen] = useState<"plan" | "go" | null>(null);
   const loadShown = loadOpen === "plan" ? barLoad : loadOpen === "go" && mode === "go" && !riding;
   // A popup closed by a mode change or a ride (not by its own Close) does not open again on the way back.
   useEffect(() => setLoadOpen(null), [mode, riding]);
   const gpxOpener = useRef<((file: File) => void) | null>(null);
+  // A route opened in Go takes the place of a destination still waiting for its start: the next start typed is a start.
+  const dropGoWait = () => {
+    setNotice(null);
+    clearGoPending();
+    goPickSeq.current += 1;
+  };
   // A route picked in that popup, or under Go's start row: the row goes with it, so the focus goes to the route.
   const fromList = <R,>(open: (route: R) => void) => (route: R) => {
     setLoadOpen(null);
+    dropGoWait();
     goFocusRoute.current = mode === "go";
     open(route);
   };
@@ -8341,6 +8350,7 @@ export function App() {
             // The popup goes, and the file opens as Save & load's Open GPX… does, on the ride type and followed as chosen.
             gpxChoice.current = choice;
             setLoadOpen(null);
+            dropGoWait();
             gpxOpener.current?.(file);
           }}
           onAdded={() => setMyRoutesVersion((v) => v + 1)}
@@ -8872,7 +8882,7 @@ export function App() {
                   startLine={goStartLine(goStart, points.length > 0 ? (namer.name(points[0])?.name ?? t("the point on the map")) : null, goStart.kind === "here" && here?.point === goStart.point ? here.accuracyM : 0)}
                   startMissing={goStart.kind === "none" && points.length === 0}
                   onStartPick={goStartPick}
-                  startRoutes={<StartRoutes signedIn={me.signed_in} {...openFromList} />}
+                  startRoutes={(onRead) => <StartRoutes signedIn={me.signed_in} onRead={onRead} {...openFromList} />}
                   destinationWaiting={goPending.current !== null}
                 />
               ) : reviewing ? (

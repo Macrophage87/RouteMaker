@@ -5113,9 +5113,9 @@ if (mine(17)) {
 const GO_OFF = "Location off. Type a start, or allow location in site settings.";
 // Go's start (the owner, 2026-10-11 19:53 UTC): the current location by default, asked for only when Go opens.
 const COUNT_GEO = "window.__geo = 0; (() => { const g = navigator.geolocation; if (!g) return; const c = g.getCurrentPosition.bind(g); const w = g.watchPosition.bind(g); g.getCurrentPosition = (...a) => { window.__geo += 1; return c(...a); }; g.watchPosition = (...a) => { window.__geo += 1; return w(...a); }; })();";
-async function goWith(permission, { width = 390, height = 844, mobile = true, hash = "", init = "", route = S_DEFAULT } = {}) {
+async function goWith(permission, { width = 390, height = 844, mobile = true, hash = "", init = "", route = S_DEFAULT, suggester = false } = {}) {
   const p = await newPage(b, { width, height, mobile });
-  await mock(p, typeof route === "function" ? (n) => route(n, p) : route, {});
+  await mock(p, typeof route === "function" ? (n) => route(n, p) : route, { suggester });
   await media(p, {});
   await b.send("Browser.setPermission", { permission: { name: "geolocation" }, setting: permission, origin: `http://127.0.0.1:${PORT}`, browserContextId: p.contextId });
   await p.s("Emulation.setGeolocationOverride", { latitude: 38.9055, longitude: -77.0365, accuracy: 15 });
@@ -5128,6 +5128,29 @@ async function goWith(permission, { width = 390, height = 844, mobile = true, ha
   await p.waitFor("!!document.querySelector('.mode-switch')", 40000);
   await sleep(2500);
   return p;
+}
+if (mine(2)) {
+  // Signed in, Load route is on the first screen (the owner, 2026-12-24): beside the start's words, or under them.
+  const p = await goWith("granted", { suggester: true });
+  const rows = [];
+  for (const [width, text] of [[393, 100], [360, 100], [360, 130], [320, 100], [320, 200]]) {
+    await p.s("Emulation.setDeviceMetricsOverride", { width, height: 750, deviceScaleFactor: 1, mobile: true });
+    await p.eval(`document.documentElement.style.fontSize = '${text === 100 ? "" : `${15 * text / 100}px`}'; true`);
+    await sleep(200);
+    rows.push({ width, text, ...(await p.eval(`(() => { const [start, load, box] = ['.go-start-open', '.go-load-route', '.go-search input'].map((q) => document.querySelector(q)); const r = (e) => e.getBoundingClientRect(); const words = start.querySelector('span');
+      return { line: Math.abs(r(start).top - r(load).top) < 1, big: [start, load].every((e) => r(e).height >= 44 && r(e).width >= 44), cut: words.scrollWidth > words.clientWidth + 1 || load.scrollWidth > load.clientWidth + 1, one: r(words).height < 1.8 * parseFloat(getComputedStyle(words).lineHeight),
+        clear: r(load).bottom <= r(box).top - 4, wide: document.documentElement.scrollWidth > innerWidth }; })()`)) });
+  }
+  check("go start: signed in, Load route is on the first screen: on the start's line at 393 and 360 px, under it with larger text or at 320 px; 44 px, nothing cut",
+    rows.every((r) => r.big && !r.cut && r.clear && !r.wide) && rows.slice(0, 2).every((r) => r.line && r.one) && rows.slice(2, 4).every((r) => !r.line && r.one), JSON.stringify(rows));
+  await p.eval("document.documentElement.style.fontSize = ''; document.querySelector('.go-start-open').click(); true");
+  await sleep(50);
+  const boxTop = "Math.round(document.querySelector('.go-search input').getBoundingClientRect().top + document.querySelector('.panel-scroll').scrollTop - document.querySelector('.go-start-open').getBoundingClientRect().top)";
+  const before = await p.eval(boxTop);
+  await sleep(1500);
+  const open = await p.eval(`({ after: ${boxTop}, load: [...document.querySelectorAll('.go-sheet button')].filter((e) => e.getClientRects().length && e.textContent.trim() === 'Load route').length, featured: document.querySelectorAll('.go-route-tiles > *').length })`);
+  check("go start: signed in, the opened start has no second Load route, and Where to? does not move as the saved routes come in", open.load === 1 && open.featured === 1 && open.after === before, JSON.stringify({ before, open }));
+  await p.close();
 }
 if (mine(4)) {
   const p = await goWith("granted");
@@ -5442,7 +5465,8 @@ if (mine(1)) {
   const options = await p.eval("({ routes: !!document.querySelector('.go-routes') ? !document.querySelector('.go-routes').hidden : null, rides: document.querySelector('.go-route-rides .ride-type-way')?.textContent.trim() })");
   await p.eval("document.querySelector('.go-summary .start-button').click(); true");
   taps += 1;
-  await sleep(800);
+  // Its code may still be on its way in (lib/rideCodeWait.ts).
+  await p.waitFor("!!document.querySelector('section.ride')", 8000);
   const riding = await p.eval("({ ride: !!document.querySelector('section.ride') })");
   check("go flow: from opening Go, a typed destination takes 3 taps to ride (Where to?, the place, then Start ride), with no question or sheet between, and the ride type shown at once (the routes list starts closed)",
     routed && riding.ride && taps === 3 && options.routes !== true && options.rides === "Ride type Everyday", JSON.stringify({ taps, options, riding }));

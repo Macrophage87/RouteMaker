@@ -1,7 +1,7 @@
 /**
  * The saved routes under Go's open start row (the owner, 2026-12-24: "load a route from a click on the start"): the
  * first three rows of Load route's popup, one tap each. With none, while reading, or with no signal it shows nothing:
- * the Load route tile under it opens the popup, which says why.
+ * Load route opens the popup, which says why.
  */
 import { useEffect, useRef, useState } from "react";
 import { DRAFT_UNREACHABLE, listDrafts, type DraftSummary } from "../lib/drafts.ts";
@@ -16,12 +16,14 @@ const SHOWN = 3;
 
 export interface StartRoutesProps {
   signedIn: boolean;
+  /** How many are listed, once the account has answered. */
+  onRead?: (rows: number) => void;
   onOpenSaved: (route: SavedRoute) => void;
   onOpenDraft: (route: SharedRoute) => void;
   onOpenKept: (route: KeptRoute) => void;
 }
 
-export function StartRoutes({ signedIn, onOpenSaved, onOpenDraft, onOpenKept }: StartRoutesProps) {
+export function StartRoutes({ signedIn, onRead, onOpenSaved, onOpenDraft, onOpenKept }: StartRoutesProps) {
   const [saved, setSaved] = useState<SavedSummary[]>([]);
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
   const [kept, setKept] = useState<KeptRoute[]>([]);
@@ -36,6 +38,7 @@ export function StartRoutes({ signedIn, onOpenSaved, onOpenDraft, onOpenKept }: 
     // Shown together, so no row moves under a finger as another list comes in.
     void Promise.all([signedIn ? listRoutes(origin) : null, signedIn ? listDrafts(origin) : null, listKept()]).then(([routes, found, all]) => {
       if (!live) return;
+      if (!signedIn || (routes && found)) onRead?.(Math.min(SHOWN, loadRows(routes ?? [], all, false, found ?? []).length));
       setSaved(routes ?? []);
       setDrafts(found ?? []);
       setKept(sortKept(all));
@@ -44,6 +47,7 @@ export function StartRoutes({ signedIn, onOpenSaved, onOpenDraft, onOpenKept }: 
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once as it opens
   }, [signedIn]);
 
   const open = async (row: LoadRow) => {
@@ -70,7 +74,7 @@ export function StartRoutes({ signedIn, onOpenSaved, onOpenDraft, onOpenKept }: 
   return (
     <>
       {rows.length > 0 && (
-        <ul role="list" className="go-start-routes" aria-label={MY_ROUTES()}>
+        <ul role="list" aria-label={MY_ROUTES()}>
           {rows.map((row) => (
             <li key={row.key}>
               <button type="button" className="go-start-route" onClick={() => void open(row)}>

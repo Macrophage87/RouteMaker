@@ -2,8 +2,7 @@
  * Load route's popup (lib/loadRoute.ts): the platform's modal <dialog>, as Start ride's computer question is. Its name,
  * the search and Add GPX stay at the top while the list scrolls; signed out, Sign in with Discord comes first (the
  * owner, 2026-10-22: "If not signed in to discord prompt that too"). Below are the rider's routes, one tap each (rows
- * and search: lib/loadRows.ts). Escape or Close goes back to the control that opened it (Plan's Load route, or Go's
- * More > Load route).
+ * and search: lib/loadRows.ts). Escape or Close goes back to the control that opened it (Plan's Load route, or Go's).
  *
  * Organizing (the owner, 2026-11-07: "Load route is getting too unwieldy. Maybe add the ability to add tags ... as well
  * as ways to find and organize them. Put an 'archive' button on the view"): a row of the tags in use filters the list in

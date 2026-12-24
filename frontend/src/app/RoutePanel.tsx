@@ -910,7 +910,10 @@ const ArriveAt = planScoped(function ArriveAt({ arriveMs, startsMs }: { arriveMs
   const { shown, said } = leaveNowArrival(arriveMs, undefined, startsMs);
   return (
     <span className="route-arrive">
-      <span aria-hidden="true"> · {shown}</span>
+      <span aria-hidden="true">
+        <span className="route-arrive-dot"> · </span>
+        {shown}
+      </span>
       <span className="visually-hidden">, {said}</span>
     </span>
   );
@@ -1270,6 +1273,9 @@ export const RouteSummary = planScoped(function RouteSummary({
               <dt className="visually-hidden">{timeName}</dt>
               <dd>{timeShown}</dd>
             </div>
+          </dl>
+          {!go.peek && infoButton}
+          <dl className="stats totals go-totals">
             {!noBike && (
               <div className="stat-distance">
                 <dt className="visually-hidden">{transit && !walksLine(route) ? t("Distance ridden") : t("Distance")}</dt>
@@ -1310,7 +1316,6 @@ export const RouteSummary = planScoped(function RouteSummary({
               </div>
             )}
           </dl>
-          {!go.peek && infoButton}
         </div>
         {go.peek && calmerAtPeek}
         {/* An NWS alert, one line under the totals (the owner's P1: it sat after the ride types), red for Severe or

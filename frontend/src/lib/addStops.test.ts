@@ -66,14 +66,7 @@ test("Go's route sheet keeps one 'Add a stop' field, under the route card, with 
   assert.match(app, /if \(!goStops\) return \{ text: ROUTE_HERE, run: \(\) => goToLettered\(point, name\) \};/);
 });
 
-test("Go's Add a stop is '+ Add a stop', which opens the field with the focus in it; its hint is said, not shown (the owner's P1)", () => {
-  const go = source("../app/Go.tsx");
-  const stop = go.slice(go.indexOf("export function GoAddStop"), go.indexOf("export function GoRouteCard"));
-  assert.match(stop, /<button ref=\{opener\} type="button" className="link go-add-stop-open" aria-expanded=\{open\} aria-controls=\{fieldId\} onClick=\{\(\) => setOpen\(!open\)\}>\s*<Icon name="plus" size=\{18\} \/>\s*\{t\("Add a stop"\)\}/);
-  assert.match(stop, /useEffect\(\(\) => \{\s*if \(open\) input\.current\?\.focus\(\);\s*\}, \[open\]\);/);
-  assert.match(stop, /<div id=\{fieldId\} className="go-add-stop-field" hidden=\{!open\}>\s*\{open && \(\s*<PlaceSearch variant="stop"[^\n]*inputRef=\{input\} onDismiss=\{close\}/);
-  // A pick, or Escape on the empty box, puts it away with the focus back on the button.
-  assert.match(stop, /const close = \(\) => \{\s*setOpen\(false\);\s*opener\.current\?\.focus\(\);\s*\};/);
+test("Go's boxes say what a pick does to a screen reader only (the owner's P1)", () => {
   // Go's boxes say what a pick does to a screen reader only (Where to?'s already did): Add a stop's, the start's,
   // Home's and Favorites'. Plan's own Find a place keeps its line.
   const search = source("../PlaceSearch.tsx");

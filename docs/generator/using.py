@@ -128,16 +128,16 @@ Remove, so More leaves out Change home, and <strong>Move up</strong> and <strong
 after Work (Home and Work stay first); the new order is kept with your account. Favorites are kept with your account, never in a log, and are deleted with it; while you are signed in a copy is
 kept on this phone or computer for searching with no signal, and removed when you sign out;
 riding to one puts it in that plan's link, as any destination is.</li>
-<li><strong>The start line</strong> is a button. It opens a box to type another start, the three saved routes you used
-last (one tap opens one), <strong>Load route</strong> and <strong>Featured routes</strong>. With location off, these are already open.</li>
-<li><strong>Load route</strong> opens the same popup as Plan's <strong>Load route</strong>
+<li><strong>The start line</strong> is a button. It opens a box to type another start, <strong>Featured routes</strong> and
+the three saved routes you used last (one tap opens one). With location off, the box, <strong>Load route</strong> and <strong>Featured routes</strong> are already open.</li>
+<li><strong>Load route</strong>, beside the start line when you are signed in and under it when you are not, opens the same popup as Plan's <strong>Load route</strong>
 (your saved routes, with the same search, tag chips, Archive and <strong>Add GPX</strong>, and the routes kept on
 this device; signed out, <strong>Sign in</strong> and <strong>Open GPX file</strong>); one tap opens a route in Go, ready for <strong>Start ride</strong>.
 In Go a file always keeps to streets and paths bikes may ride: <strong>Exactly as drawn</strong> applies in Plan
 only.</li>
 <li><strong>The route card</strong> shows the start, the stops and via points between, counted apart ("1 stop · 3 via points"), and the destination; Edit
 opens the points. In Go the line and pins stay put on the map until Edit is open, so a stray drag or tap
-changes nothing; a tap on a pin then says "Route locked. Open Edit route to change it." <strong>Add a stop</strong> beside it puts a place where it adds the least distance,
+changes nothing; a tap on a pin then says "Route locked. Open Edit route to change it." <strong>+ Stop</strong> beside it puts a place where it adds the least distance,
 and <strong>Best order</strong> appears with two or more stops. Undo takes a stop back out. With a route to
 a place, the three nearest bike racks within 500 ft [152 m] of its end are pins. For a destination you picked or pressed in Go,
 <strong>End at the bike rack</strong> under the card moves the end to the nearest in one change, so Undo puts it back; <strong>Ride here</strong> on a rack's card
@@ -171,7 +171,7 @@ hears that day and time too.</li>
 <li><strong>The route sheet</strong> ends with <strong>Start ride</strong>, <strong>Save</strong> and <strong>Share</strong>
 (<strong>Send link</strong> or <strong>Share live</strong>),
 kept at its bottom edge however far the sheet is pulled up; it is Go's only Start ride. From the top, it shows the
-time and distance, the stress bar, any warnings, the route card with <strong>Add a stop</strong> beside it and the bike rack
+time and distance, the stress bar, any warnings, the route card with <strong>+ Stop</strong> beside it and the bike rack
 button under it, then <strong>Ride type</strong>.</li>
 <li><strong>How it rides:</strong> a plain line says how the
 route rides, such as "Mostly calm · 1.1 mi on paths and protected lanes · busy road for 0.2 mi", with the gravel
@@ -221,7 +221,7 @@ permission, which the iPhone can refuse without asking. Go, Plan, Roam and the r
 for this Home Screen app. Check Location in iPhone Settings, or search for a place.", with a <strong>How to turn
 location on</strong> fold: four steps in the Settings app, then "Still blocked?": delete the app's icon, open the
 site in Safari and add it to the Home Screen again.</li>
-<li><strong>Featured routes</strong>, behind <strong>More</strong>, opens the list of featured routes: rides
+<li><strong>Featured routes</strong>, under the start line, opens the list of featured routes: rides
 written up around one exact route, those in season first, and those out of season in a closed <strong>Out of
 season</strong> fold. Each is a page of its own you can share, with, where the post has them, the title and its
 season, a row of figures (distance, climbing, descent, riding time and ride type), the map, <strong>Open in

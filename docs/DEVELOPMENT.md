@@ -6429,6 +6429,8 @@ puts it, at most two presses away.
   ("New destination", App `leaveRoute`): it goes back to the first screen and keeps a start the rider picked; Undo
   beside it brings the route back. Undo and Redo show on a route once it has been edited, and Route takes Start
   ride's place while nothing is planned (a long trip not confirmed). Words shared over a route leave it as the X does.
+  Signed in, Load route is beside the start line; the opened start keeps the saved routes' room while they are read,
+  and with the location off it lists none. A press beside a focused search box keeps the box's list until it lands.
   `GoSheet` (inside the panel, `peek`/`half`/`full` by its handle) holds `PlaceSearch
   variant="go"` (the place is the destination, the start the rider's location, in one edit
   with the loop off: App `goTo`), the Home, Food, Water and Restroom chips (Home needs sign-in

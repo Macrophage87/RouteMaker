@@ -147,45 +147,71 @@ test("a fixed saved route loaded over another plan starts once it is the one sho
   sessionStorage.setItem("routemaker.start-on-computer", "yes");
   await page.until(() => page.all("button", "Start ride")[0]);
   await press(page, "New destination");
-  await press(page, /^Start: /);
-  await press(page, /^Load route/);
+  await press(page, "Load route");
   await press(page, /^Commute/);
   await page.wait(1000);
   await press(page, "Start ride");
   assert.deepEqual(await page.until(riddenTo), line[2]);
 });
 
+/** A spot tapped on the map, and Ride here instead on its card. */
+async function tapSpot(page: Page) {
+  page.map.fire("click", { lngLat: { lng: NEW[0], lat: NEW[1] }, point: { x: 0, y: 0 }, originalEvent: new MouseEvent("click") });
+  await press(page, "Ride here instead");
+}
+
 for (const [ends, second] of [
   ["arrives", (body: any) => plannedRoute(body.points)],
   ["fails", () => new Response("{}", { status: 500 })],
 ] as const) {
-  test(`Start pressed, then another place picked whose route ${ends} before the closure check: no ride to the old one`, async () => {
-    let settle = () => {};
-    const page = await openApp({
-      mode: "go",
-      hash: PLAN,
-      stored: STORED,
-      answer: (path, body: any) =>
-        path === "/api/me"
-          ? { signed_in: false }
-          : path === "/api/closures/check"
-            ? new Promise((resolve) => (settle = () => resolve({ closures: [] })))
-            : path === "/api/route"
-              ? toHome(body) ? second(body) : plannedRoute(body.points)
-              : null,
+  for (const [way, change] of [["Edit route's Swap", swap], ["a spot tapped on the map", tapSpot]] as const) {
+    test(`Start pressed, then another place by ${way}, whose route ${ends} before the closure check: no ride to the old one`, async () => {
+      let settle = () => {};
+      const page = await openApp({
+        mode: "go",
+        // From elsewhere than the new place, for the tap.
+        hash: change === swap ? PLAN : PLAN.replace("-77.03000,38.91000", "-77.04000,38.90000"),
+        answer: (path, body: any) =>
+          path === "/api/me"
+            ? { signed_in: false }
+            : path === "/api/closures/check"
+              ? new Promise((resolve) => (settle = () => resolve({ closures: [] })))
+              : path === "/api/route"
+                ? toNew(body) ? second(body) : plannedRoute(body.points)
+                : null,
+      });
+      sessionStorage.setItem("routemaker.start-on-computer", "yes");
+      await page.until(() => page.all("button", "Start ride")[0]);
+      // Ride mode's code in already, as it is a few seconds after opening: nothing else holds the press up.
+      page.map.fire("idle");
+      await page.wait(4500);
+      await press(page, "Start ride");
+      await page.until(() => page.asked.some((r) => r.path === "/api/closures/check"));
+      await change(page);
+      await page.until(() => (ends === "fails" ? page.all("button", "Try again")[0] : page.asked.some((r) => r.path === "/api/route" && toNew(r.body)) && start(page)?.textContent !== "Planning the route…"));
+      settle();
+      await page.wait(600);
+      assert.equal(riddenTo(), null, "a ride to the old place");
     });
-    sessionStorage.setItem("routemaker.start-on-computer", "yes");
-    await page.until(() => page.all("button", "Start ride")[0]);
-    // Ride mode's code in already, as it is a few seconds after opening: nothing else holds the press up.
-    page.map.fire("idle");
-    await page.wait(4500);
-    await press(page, "Start ride");
-    await page.until(() => page.asked.some((r) => r.path === "/api/closures/check"));
-    await press(page, "New destination");
-    await press(page, "Home");
-    await page.until(() => (ends === "fails" ? page.all("button", "Try again")[0] : page.asked.some((r) => r.path === "/api/route" && toHome(r.body)) && start(page)?.textContent !== "Planning the route…"));
-    settle();
-    await page.wait(600);
-    assert.equal(riddenTo(), null, "a ride to the old place");
-  });
+  }
 }
+
+test("Start pressed, then the X before the closure check: no ride", async () => {
+  let settle: (() => void) | null = null;
+  const page = await openApp({
+    mode: "go",
+    hash: PLAN,
+    answer: (path, body: any) => (path === "/api/me" ? { signed_in: false } : path === "/api/closures/check" ? new Promise((resolve) => (settle = () => resolve({ closures: [] }))) : path === "/api/route" ? plannedRoute(body.points) : null),
+  });
+  sessionStorage.setItem("routemaker.start-on-computer", "yes");
+  await page.until(() => page.all("button", "Start ride")[0]);
+  page.map.fire("idle");
+  await page.wait(4500);
+  await press(page, "Start ride");
+  await page.until(() => settle);
+  await press(page, "New destination");
+  await page.until(() => page.all("combobox", "Where to?")[0]);
+  settle!();
+  await page.wait(600);
+  assert.equal(riddenTo(), null, "a ride to the place left");
+});

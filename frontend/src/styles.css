@@ -7505,6 +7505,11 @@ dialog.plan-ride-settings h2:focus {
     bottom: var(--go-sheet-h, calc(100% - 64px));
   }
 
+  /* And beside the zoom buttons and Locate, never over them. */
+  .app.go-mode .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    margin-right: 62px;
+  }
+
   /* Open, Help keeps to the space above Go's sheet, below Go's bar and the zoom buttons (P8): a taller sheet, a
      shorter Help, which scrolls. */
   .app.go-mode .maplibregl-ctrl-attrib.maplibregl-compact-show .map-info-body {
@@ -7890,13 +7895,30 @@ details.fold > summary .icon {
   flex: 1 1 calc(100% - 10rem);
 }
 
-.go-head .total-time ~ div {
-  order: 2;
+.go-head .route-info-button {
+  white-space: nowrap;
 }
 
-.go-head .route-info-button {
-  order: 1;
-  white-space: nowrap;
+/* The arrival's dot stands in the gap after the time: under it, on a line of its own, the arrival has none. */
+.go-head .total-time {
+  overflow: hidden;
+}
+
+.go-head .stats.totals .total-time dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-inline-start: -14px;
+}
+
+.go-head .total-time dd > * {
+  position: relative;
+  margin-inline-start: 14px;
+}
+
+.go-head .route-arrive-dot {
+  position: absolute;
+  inset-inline-start: -10px;
 }
 
 .go-head .stats.totals .stat-distance {
@@ -8741,6 +8763,11 @@ details.fold > summary .icon {
   grid-template-columns: repeat(2, 1fr);
 }
 
+/* Featured routes alone, beside no Load route: one row across. */
+.go-route-tiles:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+
 .panel .go-tiles .place-chip {
   flex-direction: column;
   justify-content: center;
@@ -8751,6 +8778,11 @@ details.fold > summary .icon {
   font-size: inherit;
   line-height: 1.1;
   text-align: center;
+}
+
+.panel .go-route-tiles > .place-chip:only-child {
+  flex-direction: row;
+  min-height: 44px;
 }
 
 /* 44 px wide at least by its content: a min-width would let the column cut a long name. */
@@ -8815,8 +8847,38 @@ details.fold > summary .icon {
   flex: none;
 }
 
+/* Signed in, Load route at its end. The words may take two lines there, never less than half a phone's width; with no
+   room for that Load route goes under them. */
+.go-start-row {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  /* Up into the handle's foot by as much as it stands off Where to?. */
+  margin-block: -6px 6px;
+}
+
+.panel .go-load-route {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 9px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+}
+
+/* Beside "Start: your current location" on a 360 px phone the icon is what gives way. */
+@container (min-width: 32ch) and (max-width: 345px) {
+  .go-load-route > svg {
+    display: none;
+  }
+}
+
 .panel .go-start-open {
-  width: 100%;
+  flex: 999 1 25ch;
   padding: 0;
   background: transparent;
   color: var(--text);
@@ -8842,14 +8904,23 @@ details.fold > summary .icon {
   border-color: var(--swatch-border);
 }
 
+/* Room for the rows to come, each a 44 px target and its line. */
 .go-start-routes {
+  min-height: calc(var(--rows) * (max(44px, 1lh + 12px) + 1px));
+}
+
+.go-start-routes > ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.go-start-routes > li {
+.go-start-routes li {
   border-bottom: 1px solid var(--border);
+}
+
+.go-start-routes li:last-child {
+  border-color: transparent;
 }
 
 /* The length goes under a name it has no room beside. */
@@ -11059,6 +11130,11 @@ summary.closure-notices-heading {
   white-space: nowrap;
 }
 
+.go-route-end > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .go-route-to {
   font-weight: 700;
 }
@@ -11588,9 +11664,11 @@ summary.closure-notices-heading {
   margin: 0;
 }
 
-.go-stop-row .go-add-stop-open {
-  flex: 1 1 6.5rem;
-  text-align: start;
+.panel .go-stop-row .go-add-stop-open {
+  flex: 1 0 auto;
+  justify-content: center;
+  padding: 0 4px;
+  white-space: nowrap;
 }
 
 .go-stop-row > .go-end-rack {
