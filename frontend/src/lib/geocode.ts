@@ -183,20 +183,112 @@ export function hasStreetAddress(query: string): boolean {
   return false;
 }
 
+/** Short forms a rider types and the words OpenStreetMap spells out (src/core/geocode.py STREET_TYPES, NAME_PREFIXES, DIRECTIONS, QUADRANTS). */
+const SPELLED: Readonly<Record<string, string>> = {
+  ...{ blvd: "boulevard", st: "street", ave: "avenue", rd: "road", dr: "drive", pkwy: "parkway", hwy: "highway", ct: "court", ln: "lane", pl: "place", sq: "square", ter: "terrace" },
+  ...{ mt: "mount", ft: "fort", n: "north", s: "south", e: "east", w: "west", ne: "northeast", nw: "northwest", se: "southeast", sw: "southwest" },
+};
+const DIRECTION_WORDS: ReadonlySet<string> = new Set(["north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest"]);
+/** Street words that name a neighborhood, a park or a station as often ("Dupont Circle"): typing one does not ask for the street. */
+const PLACE_OR_STREET: ReadonlySet<string> = new Set(["circle", "square", "place", "plaza", "row", "walk"]);
+/** Words that ask for a station (src/core/geocode.py STATION_WORDS, accents off). */
+const STATION_WORDS: ReadonlySet<string> = new Set(["metro", "station", "subway", "estacion"]);
+
+/** A name's words to compare whole: apostrophes dropped, short forms spelled out, no leading "the". */
+function nameWords(text: string): string[] {
+  const words = searchWords(text.replace(/['\u2019]/g, "")).map((w) => (Object.hasOwn(SPELLED, w) ? SPELLED[w] : w));
+  return words.length > 1 && words[0] === "the" ? words.slice(1) : words;
+}
+
+/** The name a query leads with, and the same without a state typed after it ("Union Station DC"). */
+function typedNames(query: string): string[][] {
+  const typed = nameWords(query.split(",", 1)[0]);
+  const bare = [...typed];
+  while (bare.length > 1 && (bare[bare.length - 1] === "dc" || STATE_WORDS.has(bare[bare.length - 1]))) bare.pop();
+  return bare.length < typed.length ? [typed, bare] : [typed];
+}
+
+type Kinded = Pick<Place, "name" | "kind" | "osm_key" | "osm_value">;
+
+function isStreet(place: Kinded): boolean {
+  return place.osm_key ? place.osm_key === "highway" && place.osm_value !== "bus_stop" : place.kind === "street" || place.kind === "trail";
+}
+
+function isStation(place: Kinded): boolean {
+  return (place.osm_key === "railway" && (place.osm_value === "station" || place.osm_value === "halt")) || (place.osm_key === "public_transport" && place.osm_value === "station");
+}
+
 /**
- * The places found, nearest the route's start first (P2: a rider who searched "grocery" was offered a store 66 minutes
- * away first): those that answer the words by name (`namesQuery`) ahead of the rest, each group by straight-line
- * distance, ties in the server's order. An address ("1600 Pennsylvania", `hasStreetAddress`) keeps the server's order, which weighs the
- * number and the street; so does a search with no start known.
+ * How a place's whole name fits the words typed:
+ * - "asked": it is the kind of thing they ask for: a street for "Wisconsin Ave" (its Northwest may be left off), a
+ *   station for "Takoma Metro";
+ * - "equal": its name is what was typed; "completes": it will be once the last word is finished ("Lincoln Mem");
+ * - null: neither, however much of the name is there ("Union Station Drive" for "Union Station").
+ */
+export function nameFit(place: Kinded, query: string): "asked" | "equal" | "completes" | null {
+  const own = nameWords(place.name);
+  let completes = false;
+  let equal = false;
+  for (const typed of typedNames(query)) {
+    if (typed.length === 0 || own.length === 0) continue;
+    const last = typed.length - 1;
+    if (isStation(place) && last > 0 && STATION_WORDS.has(typed[last])) {
+      const long = own.filter((w) => w.length >= 3);
+      if (long.length > 0 && long.every((w) => typed.includes(w))) return "asked";
+    }
+    const same = own.length === typed.length && own.every((w, i) => w === typed[i]);
+    if (isStreet(place)) {
+      const street = DIRECTION_WORDS.has(typed[last]) ? typed[last - 1] : typed[last];
+      const undirected = own.length === typed.length + 1 && DIRECTION_WORDS.has(own[last + 1]) && typed.every((w, i) => w === own[i]);
+      if ((same || undirected) && last > 0 && STREET_WORDS.has(street) && !PLACE_OR_STREET.has(street)) return "asked";
+    }
+    equal ||= same;
+    completes ||= own.length === typed.length && own.every((w, i) => (i === last ? w.startsWith(typed[i]) : w === typed[i]));
+  }
+  return equal ? "equal" : completes ? "completes" : null;
+}
+
+/** A business, by its OSM tag: shops, offices, and the amenities, hotels and gyms with branches. Not a market, a theater or a school, each a place of its own. */
+const BUSINESS = /^(shop|office|craft)=|=(restaurant|fast_food|cafe|bar|pub|pharmacy|clinic|bank|fuel|post_office|atm|ice_cream|cinema|car_rental|dentist|doctors|hotel|motel|fitness_centre)$/;
+
+/** What a place is, for telling the branches of one business from a town and the station named for it. */
+function sortOfPlace(place: Place): string {
+  const sort = `${place.osm_key ?? place.kind}=${place.osm_value ?? ""}`;
+  return BUSINESS.test(sort) ? "business" : sort;
+}
+
+/**
+ * The places found, best first with the route's start known (P2: a rider who searched "grocery" was offered a store 66
+ * minutes away first):
+ * 1. the street or station the words ask for, then the places named just what was typed, then those the words begin
+ *    (`nameFit`): "Union Station" is the station, not the nearer Union Station Drive (the trial rides, 2026-12-24);
+ * 2. the others that answer the words by name (`namesQuery`), then the rest. A business is here however exact its name:
+ *    for "CVS", the CVS Pharmacy round the corner is ahead of a "CVS" 15 miles away.
+ * Each by straight-line distance, ties in the server's order; places of one name but of different kinds (a town, its
+ * station) stay in the server's order of kinds. Where the server puts a longer-named place ahead of every such name
+ * ("Lincoln": the Memorial, not a car dealer across town), it stands ahead of streets only. An address ("1600
+ * Pennsylvania", `hasStreetAddress`) keeps the server's order, which weighs the number and the street; so does a
+ * search with no start known.
  */
 export function nearestFirst(places: readonly Place[], start: LonLat | null | undefined, query: string): Place[] {
   if (!start || hasStreetAddress(query)) return [...places];
   // A kind of place ("grocery") is nearest first only: a store named "… Grocery" is not put ahead of a nearer one.
   const kind = isKindSearch(query);
-  return places
-    .map((place, i) => ({ place, i, named: !kind && namesQuery(place, query), m: haversineM(start, [place.lon, place.lat]) }))
-    .sort((a, b) => Number(b.named) - Number(a.named) || a.m - b.m || a.i - b.i)
-    .map((r) => r.place);
+  const fits = places.map((place) => (kind ? null : nameFit(place, query)));
+  const fitting = places.some((place, i) => fits[i] !== null && !isStreet(place));
+  const leads = fits[places.findIndex((place) => !isStreet(place))] != null;
+  const sorts = places.map(sortOfPlace);
+  const ranked = places.map((place, i) => {
+    const fit = fits[i];
+    const street = isStreet(place);
+    let rank = 6;
+    if (fit === "asked") rank = 0;
+    else if (fit === "equal" && street) rank = 2;
+    else if (fit !== null && !street && leads && sorts[i] !== "business") rank = fit === "equal" ? 1 : 3;
+    else if (!kind && (fit !== null || namesQuery(place, query))) rank = street && fitting ? 5 : 4;
+    return { place, i, rank, sort: rank === 1 ? sorts.indexOf(sorts[i]) : 0, m: haversineM(start, [place.lon, place.lat]) };
+  });
+  return ranked.sort((a, b) => a.rank - b.rank || a.sort - b.sort || a.m - b.m || a.i - b.i).map((r) => r.place);
 }
 
 /** How far a place is from the start, as its row says it: "0.7 mi (1.1 km)", straight line. */

@@ -10713,7 +10713,7 @@ added; every figure below is our default, unmeasured.
 - **Buzz for left and right** (`rideBuzz`): at a turn's "now", one 450 ms buzz for left (and a U-turn), two of
   140 ms for right; `RideCuePlugin.buzz` skips a phone set to silent; a browser uses `navigator.vibrate`. Not
   with the cue output "Neither".
-- **Estimated cues through weak GPS** (`navigate.ts` `estimateStep`, `ESTIMATE_MS` 30 s, `ESTIMATE_AFTER_MS`
+- **Estimated cues through weak GPS** (`estimate.ts` `estimateStep`, `ESTIMATE_MS` 30 s, `ESTIMATE_AFTER_MS`
   5 s, `ESTIMATE_MIN_SPEED_MS` about 4.5 mph): with no good fix for 5 s while poor fixes come (a rider standing
   still at a light is never reckoned on: `stillAtLight` below keeps poor fixes there from counting), riding the line (not off route, alongside,
   arrived, walking to a dock, docking, or asked about the start) with a turn next before any stop or the end,
@@ -10735,4 +10735,25 @@ added; every figure below is our default, unmeasured.
   warning, never behind a road note or a "Where am I?" answer (`Announcer.lastTurn`; the voice still lets
   what is being said finish); arriving at a stop or the end is `after`, so it waits for the turn's "now" being
   said instead of cutting it off (and a screen reader gets it in the polite region, after the turn).
-
+  A sentence held behind another is built afresh as the voice comes to it (`saidLater`, `Said.again`), and dropped
+  where the turn's "now" is due within 2 s (`SAID_LATE_S`); a turn first spoken of that late gets its "now" at once.
+  A turn due within 6 s of reaching a stop is said in the stop's sentence (`STOP_THEN_TURN_S`): "Stop 1, then left onto
+  ...". A stop the line leaves back over the same points (`turnsBack`) says "Make a U-turn." too: the API says a U-turn
+  within a leg, never where one leg ends and the next begins. Our defaults, unmeasured.
+- **Safety warnings are never dropped for another cue** (`isWarning`: a flagged junction or road, a walk, a bike
+  lane's end, a route note's caution). The throttle never holds one; the voice keeps it in a line of its own
+  (`Voice.kept`), after a turn's sentence and before any other, says it again if a turn's "now" cut it off, and drops
+  it only once past. One within 30 m past a turn is said with the turn's "now" (`WARNING_WITH_TURN_M`), a
+  flagged junction there by its junction alone (`junctionText`). The cue
+  bench's `warning` rule lists one that was never said.
+- **A missed turn, and the way back to a re-route's start** (`navigate.ts`): `RideState.missed` is the last turn
+  while a sure fix is over half the off-route distance from the line near it; the card and the lock-screen card stay
+  on that turn, with no distance, and the next turn's warning waits. Not where the rider's heading is the line's own past the turn (a wide road drawn
+  16-26 m off), nor once a later turn's "now" is said. Off route itself comes no sooner. `toStartM` is
+  set while the rider, not yet on a re-route's line, rides to its start (the U-turn made): neither off route nor
+  alongside, distances count from the rider, and the U-turn leaves the card. It takes two fixes in a row and 10 m, or
+  1.5 x the accuracy, nearer than the farthest point (`towardStart`; half that where the heading agrees), so GPS noise
+  on a slow ride away never clears off route or drops the re-route under way.
+- **A walk's turns** (`walkCues.ts` `turnsAlong`) go on the leg their own point is on, in the API's order, since a
+  walk may double back a few feet beside itself. The last walk has arrived with 25 m of it left, or the fix's accuracy up
+  to 40 m; within 40 m as the crow flies counts only off the walk's line or on a fix over 50 m (`onward.ts`).

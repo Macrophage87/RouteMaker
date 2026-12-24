@@ -41,11 +41,12 @@ test("6. an End ride button always in view, labelled End ride with its icon, one
   const end = ride.slice(ride.indexOf("  const end = () => {"), ride.indexOf("  const keep = () => {"));
   assert.match(end, /ended\.current = true;\s*stopWatch\.current\?\.\(\);\s*stopWatch\.current = null;\s*announcer\.current\?\.drop\(\);\s*rideVoice\.stop\(\);/);
   assert.match(end, /onEnd\(/);
-  assert.match(app, /onEnd=\{endRide\}/);
+  assert.match(app, /onEnd=\{sim \? endSim : endRide\}/);
   const endRide = app.slice(app.indexOf("const endRide = useCallback("), app.indexOf("const undoEndRide = () => {"));
   assert.match(endRide, /setRiding\(false\);\s*setRideStart\(null\);/);
   // Review F5: the action row's duplicate End ride is gone; the sticky top End is the one End control (one, not two).
-  assert.equal(ride.match(/onClick=\{end\}/g)?.length, 1);
+  // One at a time: Done on arriving, and a simulated ride's plain End ride in place of the slide.
+  assert.equal(ride.match(/onClick=\{end\}/g)?.length, 2);
   assert.doesNotMatch(ride, /<button type="button" className="danger" onClick=\{end\}>/);
   // Kept in view as the card scrolls, at every size and in Large text.
   assert.match(css, /\.ride-top \{\s*position: sticky;\s*\/\*[^*]*\*\/\s*top: -10px;/);
@@ -249,7 +250,7 @@ test("End ride is slid until the rider has arrived (the owner, 2026-10-19: \"Add
   assert.match(slide, /onPointerDown=\{\(\) => \{\s*key\.current = false;\s*told\.current = false;/);
   assert.match(ride, /const slideHint = \(\) => \{\s*showToast\(SLIDE_TO_END_HINT\);\s*announcer\.current\?\.answer\(SLIDE_TO_END_HINT\);/);
   // The light times take the corner inside the heading, which stays Ride mode for screen readers; the times said in words after it.
-  assert.match(top, /className=\{light \? "ride-heading ride-light" : "ride-heading"\}>\s*\{light \? \(\s*<>\s*<span className="visually-hidden">\{t\("Ride mode"\)\}<\/span>\s*<span className="ride-light-lines" aria-hidden="true">/);
+  assert.match(top, /className=\{light \? "ride-heading ride-light" : "ride-heading"\}>\s*\{light \? \(\s*<>\s*<span className="visually-hidden">\{sim \? t\("Simulated ride"\) : t\("Ride mode"\)\}<\/span>\s*<span className="ride-light-lines" aria-hidden="true">/);
   assert.match(top, /\{light && <p className="visually-hidden">\{light\.said\}<\/p>\}/);
 });
 
