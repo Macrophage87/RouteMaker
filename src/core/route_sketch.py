@@ -91,9 +91,18 @@ def sketch(line: Sequence[Sequence[float]] | None) -> list[list[int]] | None:
     return out if len(out) >= 2 else None
 
 
+def climb_known(answer: dict | None) -> bool:
+    """Whether the answer's climb and descent are figures at all: `api._unrouted_line` answers 0
+    and 0 for a line whose heights it does not have (Walk), with no elevation profile, where a
+    level route with heights has one (the front end's lib/climbKnown.ts)."""
+    answer = answer or {}
+    return bool(answer.get("climb_m") or answer.get("descent_m") or answer.get("profile"))
+
+
 def climb_m(answer: dict | None) -> float | None:
-    """The planned route's climb, metres, as its answer has it; None for a file's line."""
-    value = (answer or {}).get("climb_m")
+    """The planned route's climb, metres, as its answer has it; None for a file's line and where
+    it is not known (`climb_known`)."""
+    value = (answer or {}).get("climb_m") if climb_known(answer) else None
     if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
         return round(float(value), 1)
     return None

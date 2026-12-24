@@ -13,6 +13,8 @@ import {
   requestRoute,
   routeErrorShown,
   type ErrorKind,
+  askTwice,
+  type RouteResult,
 } from "./api.ts";
 import { OFFLINE_SAID } from "./appWorker.ts";
 
@@ -619,4 +621,18 @@ test("a later look that has ended is not stopped again; one still looking is", a
   stopCalmerLater("ended");
   stopCalmerLater("looking");
   assert.deepEqual(cancelled, ["plan-looking"]);
+});
+
+test("a request in the background asks a busy planner once more after its Retry-After, and nothing else twice", async () => {
+  const refused = (status: number, more = {}): RouteResult => ({ ok: false, error: { kind: "server", status, title: "", message: "", ...more } });
+  const asks = async (answer: RouteResult, live?: () => boolean) => {
+    let n = 0;
+    await askTwice(async () => ((n += 1), answer), live);
+    return n;
+  };
+  assert.equal(await asks(refused(503, { retryAfterS: 1 })), 2);
+  assert.equal(await asks(refused(503, { retryAfterS: 1 }), () => false), 1, "no longer wanted");
+  assert.equal(await asks(refused(503)), 1, "not told when");
+  assert.equal(await asks(refused(503, { retryAfterS: 1, noAutoResend: true })), 1);
+  assert.equal(await asks(refused(422, { retryAfterS: 1 })), 1);
 });
