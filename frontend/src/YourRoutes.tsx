@@ -5,7 +5,7 @@
  * everywhere (P12: it was "Your routes"); the saved ones under it are those on the account.
  */
 import { useState } from "react";
-import { KeptRoutes } from "./InstallableApp.tsx";
+import { KeptRoutes } from "./KeptRoutes.tsx";
 import { MyRoutes, type MyRoutesProps } from "./MyRoutes.tsx";
 import type { KeptRoute } from "./lib/offlineRoutes.ts";
 import { t } from "./lib/i18n.ts";

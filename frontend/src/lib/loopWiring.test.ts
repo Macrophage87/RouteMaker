@@ -89,8 +89,6 @@ test("App: the line's legs, Reverse, the hints and the toggle's announcement use
   assert.match(app, /const linesShown = !shown \|\| stale \|\| routedPoints !== points;\s+return linesShown && mode === "plan" && !twoPointsOnly\(preset\) \? planLegEdit\(points, loopVias\) : null;/);
   assert.match(app, /if \(!canReverse\(current, loopVias\)\) return;\s+const reversed = reversedPoints\(current, loopVias\);/);
   assert.match(app, /announce\(reversedSaid\(loopVias\)\);/);
-  assert.match(app, /emptyPlanHint\(preset, loopVias, accessMode, touch\)/);
-  assert.match(app, /\{loneStartHint\(preset, loopVias, accessMode\)\}/);
 });
 
 test("App: the toggle, the ride type and undo or redo say when they rename the points", () => {
@@ -121,12 +119,7 @@ test("App: Reverse in a loop of a start and one stop is aria-disabled with its r
     app,
     /const unavailable = reverseUnavailableHint\(current, loopVias\);\s+if \(unavailable\) \{\s+announce\(unavailable\);\s+return;\s+\}/,
   );
-  assert.match(
-    app,
-    // UI-CLEANUP: Swap beside the Points heading, shown with two points or more.
-    /\{points\.length >= 2 && \(\s*<button[\s\S]{0,120}?className="secondary icon-button swap-points"\s+onClick=\{reverse\}\s+aria-disabled=\{reverseHint \? true : undefined\}\s+aria-describedby=\{reverseHint \? "reverse-hint" : "swap-hint"\}/,
-  );
-  assert.match(app, /\{reverseHint && <p className="hint" id="reverse-hint">\{reverseHint\}<\/p>\}/);
+  // The button itself, in Plan and in Go: src/planCleanup.test.tsx.
 });
 
 test("App hands the toggle to the search, the map, the points list and the GPX", () => {

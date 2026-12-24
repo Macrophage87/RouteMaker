@@ -253,6 +253,39 @@ def test_the_real_loads_open_no_connection_and_start_no_thread(monkeypatch) -> N
     assert _socket_fds() == sockets
 
 
+@pytest.mark.django_db(transaction=True)
+def test_the_master_reads_the_junction_medians_and_closes_its_connection(monkeypatch) -> None:
+    from django.contrib.gis.geos import Point
+    from django.db import connection
+
+    from core import junction_raters
+    from core.models import JunctionRater
+
+    def rate(seconds: float) -> None:
+        JunctionRater.objects.all().delete()
+        JunctionRater.objects.create(
+            junction="j1",
+            node=1,
+            location=Point(-77.0, 38.9, srid=4326),
+            control="signal",
+            cross_delay_s=seconds,
+        )
+
+    rate(30)
+    monkeypatch.setattr(gc, "freeze", lambda: None)
+    monkeypatch.setattr(junction_raters, "_memo", None)
+    gunicorn_conf.when_ready(types.SimpleNamespace(log=logging.getLogger("test.arbiter")))
+    assert connection.connection is None
+
+    # A worker forked from it uses those medians, until other ratings are loaded.
+    read = junction_raters._read_medians
+    monkeypatch.setattr(junction_raters, "_read_medians", lambda: pytest.fail("read again"))
+    assert junction_raters.medians() == {("signal", "cross"): 30.0}
+    monkeypatch.setattr(junction_raters, "_read_medians", read)
+    rate(50)
+    assert junction_raters.medians() == {("signal", "cross"): 50.0}
+
+
 def test_a_look_that_ends_retires_the_worker_it_grew(rss, no_look) -> None:
     rss["mb"] = 900
     worker = _Worker()

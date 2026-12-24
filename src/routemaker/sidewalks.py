@@ -340,8 +340,9 @@ def beside(
                 y = a[1] + (b[1] - a[1]) * k / steps
                 cx, cy = int(x // cell), int(y // cell)
                 cells.update((cx + i, cy + j) for i in (-1, 0, 1) for j in (-1, 0, 1))
+            segment = (a, b)
             for key in cells & wanted:
-                grid.setdefault(key, []).append((a, b))
+                grid.setdefault(key, []).append(segment)
     found: set[int] = set()
     for osm_id, points in asked:
         total = near = 0.0
@@ -417,8 +418,9 @@ def roadless(
                 y = a[1] + (b[1] - a[1]) * k / steps
                 cx, cy = int(x // cell), int(y // cell)
                 cells.update((cx + di, cy + dj) for di in (-1, 0, 1) for dj in (-1, 0, 1))
+            segment = (a, b)
             for key in cells & wanted:
-                grid[key].append((a, b))
+                grid[key].append(segment)
     found: set[int] = set()
     for osm_id, points in asked:
         total = near = 0.0
@@ -854,22 +856,30 @@ def stubs(ways: Sequence[Placed], closed: Set[int] = frozenset()) -> set[int]:
     side path to reach a path a step away."""
     trail_at: dict[int, set[int]] = defaultdict(set)
     open_at: dict[int, set[int]] = defaultdict(set)
-    short: list[tuple[int, Sequence[int]]] = []
-    for osm_id, tags, node_ids, coords in ways:
+    short = [
+        (osm_id, node_ids)
+        for osm_id, tags, node_ids, coords in ways
+        if osm_id not in closed
+        and len(node_ids) >= 2
+        and is_link_candidate(tags)
+        and tags.get("footway") not in SIDEWALK_KINDS
+        and 0 < _length(coords) <= STUB_M
+    ]
+    # Only the nubs' ends are asked about.
+    ends = {node for _osm_id, node_ids in short for node in (node_ids[0], node_ids[-1])}
+    for osm_id, tags, node_ids, _coords in ways:
         if osm_id in closed or len(node_ids) < 2:
             continue
         if is_link_candidate(tags):
             if tags.get("footway") in SIDEWALK_KINDS:
-                for node in node_ids:
+                for node in ends.intersection(node_ids):
                     open_at[node].add(osm_id)
-            elif 0 < _length(coords) <= STUB_M:
-                short.append((osm_id, node_ids))
             continue
         # Only a trail counts at either end: a nub from a path onto a driveway, a parking
         # aisle or a road mid-block is no corner join.
         if not bicycle_open(tags) or tags.get("highway") not in TRAIL_HIGHWAY:
             continue
-        for node in node_ids:
+        for node in ends.intersection(node_ids):
             open_at[node].add(osm_id)
             trail_at[node].add(osm_id)
     found: set[int] = set()

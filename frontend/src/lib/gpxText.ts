@@ -212,7 +212,7 @@ export function importSentences(plan: ImportedPlan): string[] {
       ? // No count: fitting adds points after this is said (GpxPanel), and the list shows them.
         `${named} was a track of ${milesText(plan.referenceM)}; the route follows it, with points taken from its shape to edit.`
       : plan.source === "route"
-        ? `${named} opened as a plan of its ${count} route points${plan.preset ? `, as a ${presetSaid(plan.preset)}` : ""}.`
+        ? `${named} opened as a plan of its ${count} route points${plan.preset ? `, as ${presetSaid(plan.preset)}` : ""}.`
         : `${named} had no track or route; its ${count} waypoints are the plan, in the file's order.`;
   return [head, ...plan.notes.filter((note) => note.kind !== "preset-gone").map(noteText)];
 }

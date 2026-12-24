@@ -236,6 +236,25 @@ def install_crossings(reference: Path) -> Path:
     return destination
 
 
+def _xy(coordinates):
+    """GeoJSON coordinates at any depth with each position cut to its first two numbers."""
+    if coordinates and isinstance(coordinates[0], (int, float)):
+        return list(coordinates[:2])
+    return [_xy(inner) for inner in coordinates]
+
+
+def flat_geometry(geometry: dict) -> dict:
+    """A GeoJSON geometry with every position (x, y) only.
+
+    WVDOH's ArcGIS layers come down with four numbers a position (x, y, z, m), and shapely
+    2 refuses a fourth ordinate outright ("should be 2 or 3, got 4"). Nothing here reads a
+    height or a measure, so every reader drops them before shapely sees the geometry.
+    """
+    if geometry.get("type") == "GeometryCollection":
+        return {**geometry, "geometries": [flat_geometry(g) for g in geometry["geometries"]]}
+    return {**geometry, "coordinates": _xy(geometry.get("coordinates") or [])}
+
+
 def _geometries(geojson: Path):
     from shapely.geometry import shape
 
@@ -244,7 +263,7 @@ def _geometries(geojson: Path):
     for feature in features:
         geometry = feature.get("geometry") if "geometry" in feature else feature
         if geometry:
-            yield shape(geometry), feature.get("properties") or {}
+            yield shape(flat_geometry(geometry)), feature.get("properties") or {}
 
 
 _small_pieces = urban_areas.small_pieces
@@ -317,7 +336,9 @@ def own_ground(agency: str):
         found = json.loads(
             (areas / json.loads((areas / f"{area}.json").read_text())["outline"]).read_text()
         )
-        ground = shape(found.get("geometry", found) if found.get("type") == "Feature" else found)
+        ground = shape(
+            flat_geometry(found.get("geometry", found) if found.get("type") == "Feature" else found)
+        )
         _grounds[area] = (ground, prep(ground))
     return _grounds[area]
 
