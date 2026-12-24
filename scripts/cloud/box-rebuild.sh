@@ -961,7 +961,11 @@ areas=${areas:-dc-baltimore}
 case "$areas" in *[!a-z,-]*) die "MANIFEST.txt names areas that are not area names: $areas" ;; esac
 # The run's ratings set, the same for every box and command that carries the run on.
 kept_set=""
-if "$AWS" s3 ls "$url/" 2>/dev/null | grep -q ' ratings-set\.txt$'; then
+if ! listing=$("$AWS" s3 ls "$url/" 2>/dev/null); then
+	# Never read as "no set": what this box noted before, or a stop.
+	kept_set=$(cat "$state/ratings-set" 2>/dev/null) ||
+		die "cannot list $url/, so whether this run has a ratings set is unknown; run the same command again"
+elif grep -q ' ratings-set\.txt$' <<<"$listing"; then
 	kept_set=$("$AWS" s3 cp "$url/ratings-set.txt" - 2>/dev/null) && [ -n "$kept_set" ] ||
 		die "cannot read $url/ratings-set.txt, which says whose ratings this run is built from"
 fi
@@ -974,6 +978,7 @@ if [ -n "$ratings_set" ] && [ -z "$kept_set" ]; then
 		die "could not write $url/ratings-set.txt"
 fi
 ratings_set=${ratings_set:-$kept_set}
+[ "$preflight_only" = 1 ] || echo "$ratings_set" >"$state/ratings-set"
 [ -z "$ratings_set" ] || [ "$beta_bundle" = 0 ] ||
 	die "--ratings-set is for a trial map: it makes no --beta-bundle"
 if [ -z "$rate_areas" ]; then

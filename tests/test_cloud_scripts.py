@@ -126,6 +126,8 @@ case "$*" in "s3 cp "*s3://*/progress/*)
 esac
 case "$2" in
   ls)
+    # FAKE_DIR/run_ls_fails: the run's own folder cannot be listed (the network is down)
+    [ -e "$FAKE_DIR/run_ls_fails" ] && case "$3" in */transfer/cloud-20261011/) exit 255 ;; esac
     # --recursive: every object under the prefix, by its whole key; a size from
     # FAKE_DIR/s3_size_<name> when a test sets one, else 5
     if [ "$3" = --recursive ]; then
@@ -7016,6 +7018,15 @@ def test_whoever_carries_the_run_on_uses_the_same_set(fake, ratings_in_s3) -> No
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert f"ratings_set={SET}\n" in (fake.in_bucket("out") / "MANIFEST.txt").read_text()
+
+
+def test_a_bucket_that_cannot_be_listed_is_never_read_as_no_set(fake, ratings_in_s3) -> None:
+    (fake.dir / "run_ls_fails").touch()
+
+    done, _ = box(fake)
+
+    assert done.returncode == 2 and "whether this run has a ratings set is unknown" in done.stderr
+    assert not fired(fake)
 
 
 def test_a_run_begun_on_its_dumps_ratings_never_changes_to_a_set(fake, ratings_in_s3) -> None:
