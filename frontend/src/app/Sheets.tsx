@@ -18,6 +18,7 @@ import { makesSense, useRidePlaces } from "../lib/ridePlaces.ts";
 import type { RideTypePopupProps } from "../RideTypePopup.tsx";
 import { DELETE_ACCOUNT_PAGE, PRIVACY_PAGE, isPlainClick, rememberPlanForPage, rememberPlanForSignIn, signInLabel, tabSession } from "../lib/signIn.ts";
 import { signInHasChoice } from "../lib/stressEditor.ts";
+import { DiscordLogo } from "../DiscordLogo.tsx";
 import { SignOutEverywhereForm, SignOutForm } from "../SignOut.tsx";
 import { AssistantAppsSetting } from "../AssistantApps.tsx";
 import { GarminSetting, WahooSetting } from "../ConnectionSetting.tsx";
@@ -75,7 +76,7 @@ import type { AppMode } from "../lib/appMode.ts";
 import type { Home, MyGo } from "../lib/myGo.ts";
 import { homeFromPlace, homeName } from "../lib/homeSet.ts";
 import { HomeSetter } from "./Go.tsx";
-import { SIGN_IN_LINE } from "../lib/accountSettings.ts";
+import { SIGN_IN_WHY } from "../lib/accountSettings.ts";
 import type { GeoGate, Place } from "../lib/geocode.ts";
 import type { IconName } from "../lib/iconPaths.ts";
 import { Icon } from "../Icon.tsx";
@@ -315,8 +316,8 @@ export interface GpxSheetProps {
   status: Status;
   imported: ImportedPlan | null;
   openImported: (plan: ImportedPlan) => void;
-  /** Load route's popup opens the panel's file picker (GpxPanel); a file it cannot open opens this sheet to say why. */
-  fileInput?: (input: HTMLInputElement | null) => void;
+  /** What opens a file in the panel, for Load route's popup (GpxPanel); one it cannot open opens this sheet to say why. */
+  fileOpener?: GpxPanelProps["fileOpener"];
   onOpenFailed?: () => void;
   onPick?: () => void;
   refineImported: (next: LonLat[]) => void;
@@ -341,7 +342,7 @@ export interface GpxSheetProps {
 
 /** The GPX sheet. */
 export function GpxSheet(props: GpxSheetProps) {
-  const { nav, shown, routedPoints, routedLoop, federalRoute, points, status, imported, openImported, fileInput, onOpenFailed, onPick, refineImported, onFitting, getMap, downloadRoute, downloadCourse, sendToGarmin, sendToWahoo, match, shareControls, onMyRoutes } = props;
+  const { nav, shown, routedPoints, routedLoop, federalRoute, points, status, imported, openImported, fileOpener, onOpenFailed, onPick, refineImported, onFitting, getMap, downloadRoute, downloadCourse, sendToGarmin, sendToWahoo, match, shareControls, onMyRoutes } = props;
   return (
     <SheetFrame id="sheet-gpx" title={SHEET_TITLES.gpx} open={nav.view === "gpx"} onBack={nav.back} backLabel={nav.backLabel("gpx")} popup>
       {/* Save and Share first, then the one button to My routes, its own popup (Stephen, 2026-11-12: "Put the load rides
@@ -365,7 +366,7 @@ export function GpxSheet(props: GpxSheetProps) {
         planStatus={status.kind}
         imported={imported}
         onImport={openImported}
-        fileInput={fileInput}
+        fileOpener={fileOpener}
         onOpenFailed={onOpenFailed}
         onPick={onPick}
         onRefine={refineImported}
@@ -823,13 +824,19 @@ export function SettingsSheet(props: SettingsSheetProps) {
               <span className="info-spacer" aria-hidden="true" />
             </div>
           ) : signInAvailable ? (
-            // The plan's one line (item 4); the link is its first words. The plan in hand is kept across the round trip.
-            <p className="hint sign-in-line">
-              <a href="/auth/login" onClick={(e) => isPlainClick(e) && rememberPlanForSignIn(tabSession(), window.location.hash, linkNote !== "")}>
+            // The button Save and Load route show (Stephen 2026-12-24: "like a button instead of a link"), with what it is
+            // for under it. The plan in hand is kept across the round trip.
+            <>
+              <a
+                className="button save-route-sign-in"
+                href="/auth/login"
+                onClick={(e) => isPlainClick(e) && rememberPlanForSignIn(tabSession(), window.location.hash, linkNote !== "")}
+              >
+                {!signInHasChoice() && <DiscordLogo />}
                 {signInLabel()}
               </a>
-              {t(SIGN_IN_LINE.slice("Sign in with Discord".length))}
-            </p>
+              <p className="hint">{SIGN_IN_WHY}</p>
+            </>
           ) : null}
           {/* Assistant apps connected through the site's MCP connector, and how to connect one (the owner, 2026-10-25). */}
           {myGo.signedIn && <AssistantAppsSetting />}

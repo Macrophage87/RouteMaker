@@ -7,6 +7,9 @@ import { AheadGraph } from "./AheadGraph.tsx";
 import type { RouteResponse } from "./lib/api.ts";
 import type { Cue } from "./lib/navigate.ts";
 import { spreadMarks, turnMarks } from "./lib/aheadGraph.ts";
+import { BLAZE_BAND } from "./lib/routeTrailLayers.ts";
+import { TRAIL_ROCK } from "./lib/trailRocks.ts";
+import { contrastRatio } from "./stressStyle.js";
 import { stopCardParts, stopPointIndex } from "./lib/navigate.ts";
 
 const ROUTE = { profile: null, stress_spans: [{ from_m: 0, to_m: 3000, tier: 2, facility: null }], trail_levels: null } as unknown as RouteResponse;
@@ -137,4 +140,26 @@ test("a merged arrow keeps its colour, and turns one arrow cannot draw keep the 
   const ring = turnMarks([cue({ atM: 100, movement: "right", exit: { number: 2 } as Cue["exit"], then: [{ movement: "left", street: null }] })], { fromM: 0, toM: 3000 });
   assert.equal(ring[0].then, undefined);
   assert.deepEqual(spreadMarks([...ring, { m: 120, movement: "left", severity: null }], 50).map((m) => [m.movement, m.then]), [["right", undefined]]);
+});
+
+// Stephen, 2026-11-07: "brown dots that look like rocks on the edges"; 2026-12-24: "have the blaze color be the rock color".
+test("a trail's rocks on the ribbon are in its blaze's color, brown where it has none or one the map does not draw", async () => {
+  const rocksOf = async (trail_blazes: unknown) => {
+    const route = { ...ROUTE, trail_levels: [{ from_m: 0, to_m: 3000, level: 3 }], trail_blazes } as unknown as RouteResponse;
+    const screen = await render(<AheadGraph views={["stress"]} route={route} cues={[]} youM={0} lengthM={3000} />);
+    return [...screen.container.querySelectorAll(".ride-ahead-mtb ellipse")].map((e) => ({ x: Number(e.getAttribute("cx")), fill: e.getAttribute("fill")!, edge: e.getAttribute("stroke")! }));
+  };
+  const plain = await rocksOf(null);
+  assert.ok(plain.length > 10);
+  assert.ok(plain.every((r) => r.fill === TRAIL_ROCK.fill));
+  const blazed = await rocksOf([{ from_m: 0, to_m: 1000, blaze: "blue" }, { from_m: 1000, to_m: 2000, blaze: "plaid" }]);
+  const order = blazed.slice(0, blazed.length / 2).sort((a, b) => a.x - b.x).map((r) => r.fill);
+  assert.deepEqual([...new Set(order)], [BLAZE_BAND.blue, TRAIL_ROCK.fill], "blue, then brown");
+  const blue = order.filter((fill) => fill === BLAZE_BAND.blue).length / order.length;
+  assert.ok(Math.abs(blue - 1 / 3) < 0.05, `blue along its own third: ${blue}`);
+  for (const blaze of Object.keys(BLAZE_BAND)) {
+    const [rock] = await rocksOf([{ from_m: 0, to_m: 3000, blaze }]);
+    assert.equal(rock!.fill, BLAZE_BAND[blaze]);
+    assert.ok(contrastRatio(rock!.fill, rock!.edge) >= 3, `${blaze} on its edge`);
+  }
 });

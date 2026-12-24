@@ -23,7 +23,7 @@
  * only reads, after its own, when the network fails; End ride never clears them. In the installed app,
  * End ride first hands what the ride kept to the last ride's kept route (`endCorridor(handOn)`).
  */
-import { FetchSource, PMTiles } from "pmtiles";
+import { FetchSource, PMTiles, ResolvedValueCache } from "pmtiles";
 import { BASEMAP } from "../stressStyle.js";
 import {
   ByteBudget,
@@ -44,7 +44,7 @@ import { climbCells, readClimbsFrom, readClimbsOn } from "./climbs.ts";
 import type { LonLat } from "./geo.ts";
 import { keptDatabase, resultOf } from "./keptDatabase.ts";
 import { readIntervalsLayer } from "./intervals.ts";
-import { keptRanges, keptTile } from "./offlineRouteStore.ts";
+import { keptHeaders, keptRanges, keptTile } from "./offlineRouteStore.ts";
 import { fetchTile, httpUrl } from "./stressProtocol.ts";
 
 export const CORRIDOR_BUCKET = "routemaker-corridor-v1";
@@ -91,8 +91,38 @@ const rangeStore = typeof indexedDB === "undefined" ? emptyStore() : indexedDbSt
 // when the network fails, so the installed app shows the map along a kept route with no signal.
 const source = new CorridorSource(new FetchSource(BASEMAP.path), rangeStore, budget, keptRanges);
 
+/** Each base map file the kept routes have pieces of, by its header's key: read from the phone alone. */
+const keptFiles = new Map<string, PMTiles>();
+
+/**
+ * The archive, and for a tile it cannot give (no network), the kept routes' own files: a route kept before the server's
+ * file was replaced has pieces of the old one, which the new one's directories do not find.
+ */
+class KeptRoutesArchive extends PMTiles {
+  override async getZxy(...[z, x, y, signal]: Parameters<PMTiles["getZxy"]>): ReturnType<PMTiles["getZxy"]> {
+    try {
+      return await super.getZxy(z, x, y, signal);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      for (const header of await keptHeaders().catch(() => [])) {
+        const getBytes = async (offset: number, length: number, _signal?: AbortSignal, etag?: string) => {
+          const kept = etag === undefined ? header : await keptRanges.get(`${offset}:${length}`, etag);
+          if (!kept) throw error;
+          return kept;
+        };
+        // Only what was read is remembered: a piece missing now may be kept later.
+        const file = keptFiles.get(header.key) ?? new PMTiles({ getKey: () => header.key, getBytes }, new ResolvedValueCache());
+        keptFiles.set(header.key, file);
+        const tile = await file.getZxy(z, x, y).catch(() => undefined);
+        if (tile) return tile;
+      }
+      throw error;
+    }
+  }
+}
+
 /** The base map's archive for the pmtiles protocol (MapView adds it), keyed as the style's URL names it. */
-export const basemapArchive = new PMTiles(source);
+export const basemapArchive: PMTiles = new KeptRoutesArchive(source);
 
 // ---- Stress tiles ---------------------------------------------------------------------------------
 

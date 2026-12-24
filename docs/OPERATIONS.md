@@ -274,7 +274,7 @@ Two things follow, and both are in place now:
    service:
 
    ```yaml
-   command: ["./manage.py", "procrastinate", "worker", "--queues=maintenance", "--concurrency=4"]
+   command: ["./manage.py", "procrastinate", "--skip-checks", "worker", "--queues=maintenance", "--concurrency=4"]
    ```
 
    (or `WORKER_CONCURRENCY: "4"` in its `environment:`, which Procrastinate reads
@@ -2524,7 +2524,10 @@ last refresh. If it is three days old, or there is none (the first night after a
 restore), it fetches every feed in `src/core/transitdata/systems.json`, builds each by itself in its
 own process, and stores the result in the database (`core.transit_refresh`; the `transit-schedule` and
 `transit-refresh` rows of `bikeshare_feed_cache`, which no dump or data shipment carries). It took
-31 s for 51 feeds on 2026-12-23, with the largest process at 172 MB; the stored schedule is 2.3 MB.
+31 s for 51 feeds on 2026-12-23, without WMATA's. The largest process, the merge, takes 231 MB where
+there is a file as well as a stored schedule and 167 MB where there is one of them (a 13 MB schedule,
+Metrobus' part made up from other agencies'); Metrobus' build takes 178 MB (all measured on a cloud
+machine). The stored schedule is 2.8 MB with WMATA's.
 WMATA's feeds need `WMATA_API_KEY` in `.env`, the key the live trains use. The api sees a new
 schedule within a minute.
 
@@ -2532,6 +2535,10 @@ schedule within a minute.
   ended, the timetable held is kept, up to its own feed's last day. The run row and the
   operations page say which and why ("mcat: HTTP 403; kept the one held, to 2027-06-04").
   A night with nothing fetched at all fails the run and is tried again the next night.
+- **A damaged timetable among those held** is dropped by itself and the others are kept. The run's
+  detail and the worker's log name it ("held.json could not be read for mcat: ..."; held-older.json is
+  the older of the file and the stored schedule). Its agency is left out only if its feed is down too
+  and no other copy has it.
 - **The next timetable, posted early,** is stored beside the one held and takes over on its first
   day. An agency with no other is left out until then.
 - **A feed with under half the trips held** over its next two weeks may be a broken one: the
@@ -2664,7 +2671,12 @@ only through the published GTFS.
 **Alerts.** `manage.py check_operations` (exit 1) and the admin operations page name each agency whose
 timetable is about to run out, the day it ends and why no newer one is in: three weeks ahead where its
 feed cannot be fetched, one week where it can (agencies mostly post the next timetable near the end),
-and for two weeks after. On the beta they go to the alerts channel once a week, with no tag. If the
+and for two weeks after. The check reads only the stored schedule's dates: the refresh reads a new
+schedule whole, as the api does, before it is stored, and a run whose result the api could not read
+fails and keeps the one held. So the check is silent about a stored schedule whose stops or patterns
+the api cannot read: one stored before v0.49.0, until the next refresh (three days at most), or one
+that a later release reads more strictly. The api then logs "the stored transit schedule could not be
+read" and uses the file, or Metro alone. On the beta they go to the alerts channel once a week, with no tag. If the
 refresh itself has not succeeded for eight nights (a schedule about ten days old), it is a stale task
 like any other.
 
@@ -3476,6 +3488,15 @@ came from. A rise and fall between two samples is missed, so a step shorter than
 show only what it held at its end. Where the container has no cgroup v2 memory files only
 `maxrss` is recorded. The timings only watch: nothing a stage computes or
 writes depends on them, and a timings file that cannot be written is logged and ignored.
+
+What the prep stages hold throughout is mostly the ways themselves. Each way's line is packed,
+16 bytes a point (`routemaker.compact.Line`), and the reader keeps no table of the nodes it has
+seen: freed after the read, such a table left holes in Python's memory that were never given
+back. Measured on BBBike's Washington extract (2026-12-24, 283,000 ways, before and after): the
+worker held 2,340 and 1,270 bytes a way after the read, and 1,672 and 1,314 MB at its highest
+in `inject_tags`. The approved override rows are read one at a time for the checkpoint's
+digest: 326,522 rows added 1,622 MB before and 267 MB after. No box build has run with these yet.
+
 ## Variant extract writers
 
 INJECT_TAGS writes one extract per graph variant (eight: standard, no-trail, ebike,
@@ -3784,11 +3805,17 @@ two attempts of one job resumes from the checkpoint as usual. A layer with fewer
 
 Memory: a forked worker starts with the rebuild's memory shared, not copied. It copies
 only the pages it writes to, and Python writes to every object it reads (the reference
-count), so each worker copies the pages holding the way lines in its own slice. All the
-workers together copy about one extra set of way lines (estimated 2-4 GB for the
-three-area trial, from about 110 bytes a vertex), plus a few tens of MB each for the
-agency lines and their own answers. That extra memory is held only while a matcher
-runs, and it is released when the workers exit. The rebuild's memory cap was 26 GB (44 GB
+count). So before it forks, the rebuild packs what the workers read of the ways (ids,
+lines, names) into flat arrays, which stay shared (`conflation.WayView`, since v0.47.0).
+What is still copied are the pages of the agency records near each worker's ways; on top
+come the lines the worker has made ready to measure and its own answers. Matching street
+blocks (`conflate_blocks`), a worker keeps at most 5,000 ready lines
+(`conflation.PREPARED_LINES_KEPT`, our default): its ways come in order of place, so it
+empties a full table and goes on. On 283,000 real ways and 115,000 made-up blocks at 2
+workers that cut the extra memory from about 740 to 340 MB, for 2 to 3 s more on 37 (2026-12-24). All of it is
+held only while a matcher runs, and it is released when the workers exit. On the
+2026-12-23 build (2 workers, before that limit) `conflate_volume` started at 12.2 GB and
+peaked at 19.2 GB, about 7 GB more. The rebuild's memory cap was 26 GB (44 GB
 now) and its observed peak 16.6 GB with the serial matching. Measured on
 2026-12-11: the first
 three-area build (dc-baltimore, virginia, southwest-florida) at 4 workers went over the 26 GB
@@ -4518,6 +4545,9 @@ Give the area a sample trip under `areas` in `fixtures/test-places.json`, which
 `tests/test_every_area.py` and `frontend/src/lib/everyArea.test.ts` run in every area; a check it
 fails is a rule that still has only the older areas in mind.
 
+Check that each state's traffic count file reaches the new area ("Traffic counts must cover the
+whole map").
+
 When the area goes on, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
 reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them: Roanoke, Norfolk
 and Virginia Beach with `virginia-rest`; Dover, Wilmington, Newark and Ocean City with
@@ -4952,7 +4982,8 @@ prints one on every run once the pin is more than 45 days old, which is the cue
 for the refresh above. A day named with `--build` that is gone still fails. Caddy reads
 the files per request, so nothing is restarted: the next request gets the new
 archive, and `Cache-Control: no-cache` on it means browsers revalidate rather
-than mixing old and new byte ranges. The glyphs and sprites change only when
+than mixing old and new byte ranges. A route a rider kept for offline shows the old
+archive with no signal until it is kept again. The glyphs and sprites change only when
 `ASSETS_COMMIT` is bumped. There is no lock: two runs at once over the same
 directory delete each other's work directory, which the future worker job has
 to prevent.
@@ -5263,7 +5294,7 @@ curl -s -o /dev/null -w '%{http_code}\n' 'https://www.google.com/s2/favicons?dom
 ## Featured routes: writing a post (v0.12.1)
 
 A post is a page of its own at `/routes/<slug>` around one exact route (`core.route_posts`), listed
-at `/routes/` and from Go's More > Featured routes. Instance admins write them:
+at `/routes/` and from Go's start line > Featured routes. Instance admins write them:
 
 1. Plan the route in RouteMaker and save it to My routes. A route opened from a GPX file must be
    planned again first: a post needs the planned answer for its stress figures and charts.
@@ -5740,6 +5771,25 @@ the first host to run it is the first test of it.
    pairs with the `--volume` files like `--volume-year`: give it once for all, or
    once per file in order. The installer prints one line a file: VDOT 36,808 count
    lines, DDOT 8,323 (2026-10-11).
+
+   **Traffic counts must cover the whole map.** That Virginia file is a cut of VDOT's
+   statewide layer to Northern Virginia, and it stayed in use after the map grew: the rest of
+   Virginia had no counts. Give VDOT's statewide file instead, and check it again whenever the
+   map grows. It is fetched like the other agency layers (the owner's go per download):
+
+       python3 scripts/fetch_agency_layer.py --slug vdot-aadt-2025 --credit VDOT \
+           --item 558fde82244b440294d831a3f815338f \
+           --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0 \
+           --bbox=-83.7,36.5,-75.2,39.5 --out-dir ~/rmdata/datasets/vdot-aadt-YYYYMMDD
+
+   (125,882 sections with a line). Copy `vdot-aadt-2025/vdot-aadt-2025.geojson` from there into
+   `reference/inputs` and install it with `--volume-source vdot --volume-year 2025
+   --aadt-property ADT` **in place of** the old file, never beside it, in one run with every
+   other state's `--volume`: `volume.json` is rewritten from the files given. The rebuild's log
+   warns `no traffic count on any main road in N map square(s) of VA` where a state's file falls
+   short (`states.uncounted_squares`). Some ground may have none published.
+   New counts don't change reviewed ratings by themselves, but list roads whose count no longer
+   fits the one they were rated on as "facts changed since rated".
 
    **Install the urban areas once, and again whenever the coverage grows.** Since
    v0.33.0 `--urban-areas` also writes `urban-areas.geojson`, the Census polygons cut to
@@ -6385,17 +6435,18 @@ limit and holds one routing slot, like a route; and as with `/route`, legs the a
 12 s keep running on the router while the matrix is asked. The legs are logged at WARNING as "the <variant> router gave no leg costs" when they fail.
 They have not been measured on a real router: measure a ten-stop press on a ride of about 30 mi
 (50 km) before relying on it, and lower `COST_MAX_STOPS` if it runs near 12 s. Past ten stops, or
-when the legs fail: one matrix call (at most 26 by 26 points, far under `max_matrix_location_pairs`
-of 2,500), bounded on the api by `MATRIX_TIMEOUT_S` (20 s; 15 s on a weekend or off-road router) inside
-a 25 s budget, plus at most a few seconds of ordering in the worker (about a quarter of a second up to
+when the legs fail: the matrix, asked from at most five points at a time to all of them (at most 26),
+one request after another (`MATRIX_SOURCES`, our default: smaller requests need less router memory),
+each bounded on the api by `MATRIX_TIMEOUT_S` (20 s; 15 s on a weekend or off-road router) inside
+a 25 s budget for them all, plus at most a few seconds of ordering in the worker (about a quarter of a second up to
 13 stops; new local-search starts stop after 3 s). It takes a routing slot and counts toward the
 per-client 60 requests a minute like a route, and the route the page asks for after a reorder counts
 again, so heavy reordering can meet a 429 sooner. As with `/route`, a matrix the api gave up on keeps
 running on the router until it finishes: the slot bounds the api's workers, not the router's. That is
 why a ride past 93 mi (150 km) of straight line is ordered by straight line without asking the router
 (`LONG_SPAN_M`, the route API's long-ride line): a matrix over that span is the long ride's search
-many times over. Its time and memory on a real router have not been measured; measure one 25-point
-matrix at about 90 mi (145 km) before relying on it near that line.
+many times over. On a test map (2026-12-24, one worker, one processor, not the beta) 26 points took
+2 to 20 s, longest with 25 together and one 80 mi (130 km) off; out of time, the order is by straight line.
 
 The nearest water, restroom or Metro search (`POST /api/nearest`, `core.nearest`) asks the same
 `sources_to_targets`, one row of at most 10 places, and needs the same config; without it, the search
@@ -6409,8 +6460,8 @@ straight line without asking the router.
 
 Four settings cut the routers' memory without changing a route (the owner's pick from
 `router-memory-2026-12-17` in the project files). In `scripts/build_valhalla_configs.py`: `thor.clear_reserved_memory`
-frees a search's label arrays after each request, the `max_reserved_labels_count_*` reserves are
-100k-250k labels (they grow on demand), `mjolnir.use_simple_mem_cache` drops the flat cache's 8.5 MB
+frees a search's label arrays after each request, `max_reserved_labels_count_bidir_dijkstras` is
+100k labels (reserved once per place in a matrix; the arrays grow on demand), `mjolnir.use_simple_mem_cache` drops the flat cache's 8.5 MB
 index per reader, and `mjolnir.max_cache_size` is 64 MB (a tile from tiles.tar counts as 1 KB). A
 tile build keeps upstream's 1 GB cache (`pipeline.tiles.BUILD_MAX_CACHE_SIZE`). In compose.yaml every
 router runs with `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_=4194304` (our default, measured
@@ -6421,6 +6472,29 @@ on a synthetic test graph at three workers against the old settings: every answe
 to about 225 MB. Median latency unchanged; the slowest 5% of requests about 12% slower (they page
 their arrays back in). Beta's figures will differ (its `HILL-CLIMB.md` in the project files).
 Worker counts and memory caps are unchanged until measured on the beta.
+
+The other label reserves were 250k in v0.44.0 and are 2 M (`astar`), 4 M (`bidir_astar`) and 8 M
+(`dijkstras`) from v0.49.0. Under the 4 MiB mmap threshold an unused reserve is address space, not
+memory, and a long search no longer copies its arrays into bigger ones as it grows. On the home
+PC's live map (2026-12-24, four alternating rounds, not the beta) all 1,764 answers were
+byte-identical and long trips took 11% less processor time at the median (19.0 against 21.3 s;
+the ranges overlap a little, so not proven) with 31% fewer page faults; short trips showed no
+clear change. Peak memory was within 4%, and a router held up to 30 MB more afterwards. A
+smaller graph gave 4% on long trips. Keep the threshold and the reserves together:
+without the first, the second could hold memory. A host that refuses overcommit
+(`vm.overcommit_memory` 2) may refuse the reserve; Linux's default (0) does not.
+
+`MALLOC_TRIM_THRESHOLD_=8388608` (our default, from v0.49.0) lets a router keep up to 8 MiB free at
+the top of each of its two arenas instead of 128 KB, so short requests stop faulting the same memory
+back in. In the same test on the home PC, short and medium trips took a median 10.4 s of processor
+time, against 11.5 s with the larger reserves alone (the ranges overlap, so not proven) and 11.7 s
+before both, with the same answers. It can hold about 16 MB more a router. At beta's memory caps, on
+a test map of beta's size with every worker on long trips at once, no router was killed; the least
+room was 49 MiB, at one worker in 320M (54 without the line).
+
+The routers read `valhalla/*.json` only at start. A deploy that changes these keys restarts and
+warms the beta's routers by itself (docs/BETA-RUNBOOK.md); elsewhere restart them by hand (below).
+The `MALLOC_` lines need `up -d`; a restart does not apply them.
 
 ## After a rebuild: restart the routers
 
@@ -6833,7 +6907,7 @@ proxy cannot reach the service.
    | Line | What to look for |
    |---|---|
    | `.../mdot-sha-aadt.geojson: N count lines from mdot-sha (state)` (installer) | some thousands for the box |
-   | `counts shared with N opposite carriageways (<agencies that shared>)` | in the hundreds: each divided road's second carriageway, which conflation alone leaves uncounted (`conflation.share_with_carriageways`; every installed agency's counts since v0.16.0, Maryland's only before) |
+   | `counts shared with N opposite carriageways (<agencies that shared>)` | in the thousands: the second side of each road drawn as two one-way ways, which conflation alone leaves uncounted (`conflation.share_with_carriageways`; every installed agency's counts since v0.16.0, Maryland's only before) |
    | `volume conflation: N matched, ...` | N up by the Maryland roads against the last rebuild |
 
    ```sh
@@ -7403,11 +7477,12 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   `manage.py rerate_drafts --applied` lists each (way, old -> new, edit).
 - **Posted to Discord** (`core/rating_feed.py`; the owner, 2026-12-22 and 23): one post a run, by
   the closure feed's bot (`CLOSURE_FEED_BOT_TOKEN`), to `RATING_CHANGES_CHANNEL` (default
-  `rating-changes`, or its id): the roads rated and changed, the spend, and a warning where the
-  run or the facts check before it did not finish. Up to `FEW` (5, our default, unmeasured)
-  changes are in the post; more go in a thread under it, or in the channel where the bot may not
-  make one. A level kept the same, or put back after a map update, is not a change. A failed post
-  is not tried again; the run line says "not posted to Discord".
+  `rating-changes`, or its id): the roads rated and changed, the spend, and a warning where the run
+  or the facts check before it did not finish. Up to `FEW` (5, our default, unmeasured) changes are
+  in the post where they fit; more go in a thread under it, or in the channel where the bot may not
+  make one. Each gives the road's name or route number, what changed, and the old and new evidence.
+  A level kept the same, or put back after a map update, is not a change. A failed post is not tried
+  again; the run line says "not posted to Discord".
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
@@ -10721,6 +10796,18 @@ the defaults, so build those here.
    uncommitted changes to tracked files (the box builds the commit, not the working
    tree) unless `--allow-dirty`.
 
+   The box builds the areas in `MANIFEST.txt`'s `areas=` line: `RM_COVERAGE_AREAS` from the
+   live `.env`, or `--areas a,b,c` (on `send-inputs.sh` or `launch.sh`) for a trial of areas
+   the live map does not serve yet, leaving `.env` alone. The list starts with `dc-baltimore`;
+   each other name is `southwest-florida` or has its `src/config/areas/<name>.json`. Carry a
+   stopped send on with the same `--areas`; a stage dumped for other areas, or an OLD run
+   restamped for them, is refused. A trial's result installs as usual (`import-result.sh`
+   without `--swap` restores it as the staging schema, for the rating export), but `--swap`
+   refuses it until `.env`'s `RM_COVERAGE_AREAS` names the run's areas, in any order (or
+   `--allow-other-areas`). The swap reads them from the run's `in/MANIFEST.txt`, so it needs the
+   AWS sign-in too; if it stops at "cannot read", sign in or pass `--profile`, and leave
+   `RM_COVERAGE_AREAS` alone.
+
 2. **On the box:** start it, open **Connect, Session Manager**, then
 
    ```sh
@@ -10751,7 +10838,8 @@ the defaults, so build those here.
    `rebuild`, and fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run
    key). When the job succeeds (or fails after its swap, which `out/MANIFEST.txt` then says)
    it builds the after-build files (below), then renames the box's new `live` schema to
-   `staging`, dumps it, tars each graph's build directory and the rebuild's reports
+   `staging`, dumps it, tars each graph's build directory (without the loose `tiles/` folder
+   `tiles.tar` was packed from, which nothing reads after the build) and the rebuild's reports
    (`reports.tar`, for reading; the import does not use it), uploads them with the checksums
    last, and powers the box off.
 
@@ -10902,7 +10990,16 @@ the defaults, so build those here.
    **After-build files.** Once the job succeeds, the box builds what used to be built here
    after the swap: `build_climbs` and `build_intervals` (`--schema live`, before the export
    renames it) and `scripts/refresh_places.py` (in a throwaway worktree of the run's commit,
-   so `~/rm-build` stays clean). It also sends home the elevation tiles the rebuild fetched
+   so `~/rm-build` stays clean). That last one reads only the extract, so it runs beside the
+   build (`scripts/cloud/box-places.sh`, in the compose service `places` that the box's
+   `compose.override.yaml` adds, capped at 8 GB): started once the extract is fetched, again
+   if a retry replaces the extract, stopped if the build fails, and started again after a
+   reclaim. Its files are taken only when they came from the extract the map was built from;
+   where they failed or did not, they are made after the build as before (not after a run
+   stopped at its 60-minute limit). They hold the finished map for 60 minutes at most, both
+   tries together (our default, unmeasured; they took 43 minutes on 2026-12-23): then they are
+   stopped, the map goes home without them, and the log and the first line of
+   `places-report.txt` say so. It also sends home the elevation tiles the rebuild fetched
    that `elevation.tar` lacked (a new area's). Each is a warning when it fails, never a
    failed run. They come home as `after-build.tar` and `elevation-new.tar`, named on
    MANIFEST.txt's `extras=` line and checked against `SHA256SUMS`. The import adds the new
@@ -10947,7 +11044,7 @@ the defaults, so build those here.
    the routers, the off-road one where it runs, and pre-draws the stress tiles. Then the
    post-swap probes ("Bicycle closures in the tiles", step 3). If the dry run listed
    later access overrides, the swap refuses; send a fresh run, or let them wait for the
-   next rebuild with `scripts/cloud/import-result.sh --swap "$RUN_URL" --
+   next rebuild with `scripts/cloud/import-result.sh --profile <name> --swap "$RUN_URL" --
    --accept-later-overrides`.
 
 5. **Once, for a run whose inputs the older `send-inputs.sh` sent** (before v0.7.0's, e.g. the
@@ -11724,7 +11821,9 @@ the signal returns, the server plans it again.
 - Before the first rebuild that writes the table the endpoint answers `503 not_built`, and
   Ride rides as before (no offline way back). Nothing to do but rebuild.
 - `503 too_slow`: the corridor read ran past 5 seconds (`TIMEOUT_MS`, our default,
-  unmeasured). Check that `offline_way_geom_idx` exists in the live schema.
+  unmeasured). The first ride in an area can meet it, so the phone asks again after its
+  Retry-After, up to 5 times. If it goes on, check that `offline_way_geom_idx` exists in the
+  live schema.
 - Rate limit 12 a minute per client (`OFFLINE_NETWORK`, our default), and one fetch at a time
   per client from the tile pool's slots (`OFFLINE_NETWORK_IN_FLIGHT`), so a burst never holds
   more workers than tile drawing may. A refusal is 429 or 503 with Retry-After; the phone asks
@@ -11822,10 +11921,13 @@ open a pack that lacks the roads there, and falls back to its own mile).
 - **In a ride**: when a re-plan fails for no signal, the way back is looked for first on the
   ride's own mile-wide network, then, only if that finds none, on the kept area that holds the
   rider (by the areas last listed, today's before one kept from an earlier map; else the only
-  one kept): unzipped when
-  the phone loses its signal (or at the first re-plan that needs it) and held while it is the
-  one that holds the rider, one at a time, so a ride with a signal never holds one in memory;
-  priced with the ride's own level prices where they were fetched, else the Default ride
+  one kept): read when the phone loses its signal and the ride has no network of its own, else
+  at the first re-plan that needs it, and held while it is the one that holds the rider, one at
+  a time, so a ride with a signal never holds one in memory. It is read into typed arrays as it
+  is unzipped (`frontend/src/lib/packReader.ts`, for a large area about half the memory), which
+  needs the keys in the order the packs are written, with no spaces; any other layout is read by
+  JSON.parse, and one with a road of negative or unreadable length, or that joins no point, is
+  not used. It is priced with the ride's own level prices where they were fetched, else the Default ride
   type's kept with the pack.
 - **Where neither finds a way**, Ride says the no-signal line with where the planned route is
   and, where it has a name, its street ("The planned route is 400 feet to the northeast. It

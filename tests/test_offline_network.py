@@ -299,9 +299,10 @@ def test_one_fetch_at_a_time_per_client_from_the_tile_pool(client) -> None:
 
 @api_db
 def test_not_built_and_too_slow_are_said_as_such(client, monkeypatch) -> None:
-    for error, said in (
-        (offline_network.NotBuilt, "not_built"),
-        (offline_network.TooSlow, "too_slow"),
+    """Only a slow read is worth asking again: the next one finds more of the area in memory."""
+    for error, said, again in (
+        (offline_network.NotBuilt, "not_built", None),
+        (offline_network.TooSlow, "too_slow", "3"),
     ):
 
         def refuse(line, width_m=offline_network.CORRIDOR_M, error=error):
@@ -311,6 +312,7 @@ def test_not_built_and_too_slow_are_said_as_such(client, monkeypatch) -> None:
         answer = _post(client, _line(10), HTTP_X_FORWARDED_FOR="198.51.100.76")
         assert answer.status_code == 503
         assert answer.json() == {"error": said}
+        assert answer.get("Retry-After") == again
 
 
 @api_db

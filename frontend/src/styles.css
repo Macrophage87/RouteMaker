@@ -438,11 +438,23 @@ a {
   margin: 0 0 6px;
 }
 
+/* At a large text size the place, then Remove, go on a line of their own rather than off the screen. */
 .points li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 3px 0;
+}
+
+.points li > .point-place,
+.points li > .coords,
+.points li > button.point-change {
+  flex: 1 1 6rem;
+}
+
+.points li > button.link {
+  margin-left: auto;
 }
 
 .point-name {
@@ -1043,17 +1055,6 @@ button.secondary {
   border: 0;
 }
 
-.plan-sentences {
-  margin: 0;
-  line-height: 1.6;
-}
-
-.plan-phrase {
-  display: inline;
-  padding: 0;
-  min-height: 0;
-}
-
 .plan-route,
 .plan-routing,
 .plan-change {
@@ -1240,10 +1241,6 @@ button.secondary {
 
 /* Plan's "Exact spot" box (ExactSpot.tsx, a SettingRow) on a line of its own under the start or the end; its label is
    a 44 px target as the row's buttons (.panel .toggle). */
-.points li:has(> .point-exact) {
-  flex-wrap: wrap;
-}
-
 .points .point-exact {
   flex: 1 0 100%;
   margin: 0;
@@ -1253,10 +1250,6 @@ button.secondary {
 /* A Mass Ride point on federal land (lib/federalStops.ts, item 239): its warning on a line of its own
    under the point, with a badge like the marker's so it is not told by colour. In the DOM it comes
    before Remove, so a screen reader reads it with the point. */
-.points li.point-on-federal {
-  flex-wrap: wrap;
-}
-
 .point-federal {
   order: 1;
   flex: 1 0 100%;
@@ -1423,6 +1416,30 @@ button.secondary {
 
 .maplibregl-ctrl-attrib .map-info ul {
   padding-left: 18px;
+}
+
+/* Plan's tips in Help (app/Planner.tsx PlanTips): closed, on one row with the buttons beside them; open, a row of their own. */
+.map-info .help-tips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  padding: 0 6px;
+}
+
+.map-info .help-tips > details[open] {
+  flex-basis: 100%;
+}
+
+.map-info .help-tips button,
+.map-info .help-tips summary {
+  min-height: 44px;
+}
+
+.map-info .help-tips summary {
+  align-content: center;
+  cursor: pointer;
+  font-weight: 700;
 }
 
 /* Help's one big button to the guides (Stephen 2026-11-06: "a big button to the help files ... as opposed to the
@@ -1663,8 +1680,7 @@ dialog.ride-types::backdrop {
   margin: 8px 0 0;
 }
 
-.ride-type-group h3,
-.ride-sheet-group h4 {
+.ride-type-group h3 {
   margin: 16px 0 0;
   font-size: 1rem;
 }
@@ -3242,11 +3258,12 @@ dialog.weight-dialog h2 {
   }
 
   .app.go-mode:has(.panel.go-peek) .beta-chip {
-    bottom: calc(var(--go-sheet-h, 34%) + 10px);
+    bottom: calc(var(--go-sheet-h, 34%) + 48px);
   }
 
+  /* 48 px, not 10: Go's scale is under the chip. */
   .app.go-mode:has(.panel.go-half) .beta-chip {
-    bottom: calc(var(--go-sheet-h, 56%) + 10px);
+    bottom: calc(var(--go-sheet-h, 56%) + 48px);
   }
 
   /* Out of the way while the map's Help is open (P8): on a phone the chip sat over Help's text. */
@@ -3284,17 +3301,6 @@ dialog.weight-dialog h2 {
    the a11y review's S4): --border is too faint to mark a control. */
 button.secondary,
 .route-actions button.secondary {
-  background: transparent;
-  color: var(--text);
-  border-color: var(--swatch-border);
-}
-
-/* Points */
-.point-tools {
-  margin-top: 8px;
-}
-
-.point-tools button {
   background: transparent;
   color: var(--text);
   border-color: var(--swatch-border);
@@ -3597,10 +3603,6 @@ details.fold fieldset.candidates legend {
   white-space: nowrap;
 }
 
-.edit-points {
-  margin-top: 4px;
-}
-
 details.fold .stress,
 details.fold .junctions {
   margin-top: 4px;
@@ -3617,6 +3619,11 @@ details.zoom-notes {
   gap: 8px;
   padding: 8px 14px;
   border-top: 1px solid var(--border);
+}
+
+.start-ride > .route-actions {
+  flex: 1 1 100%;
+  padding-inline: 0;
 }
 
 .route-actions button {
@@ -5011,11 +5018,6 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   stroke-width: 1.5;
 }
 
-.ride-ahead-plot .ride-ahead-level {
-  font-size: 14px;
-  font-weight: 700;
-}
-
 /* A slim graph's mark in the margin (AheadGraph SlimMark): the text's colour. */
 .ride-ahead-plot .ride-ahead-slim-mark {
   fill: currentColor;
@@ -5146,7 +5148,6 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
     fill: CanvasText;
   }
 
-  .ride-ahead-plot .ride-ahead-level,
   .ride-ahead-plot .ride-ahead-grade,
   .ride-ahead-plot .ride-ahead-street {
     fill: CanvasText !important;
@@ -6119,10 +6120,6 @@ dialog.plan-ride-settings h2:focus {
   font-weight: 700;
 }
 
-.cue-sheet-distance {
-  font-variant-numeric: tabular-nums;
-}
-
 .ride-togo {
   display: flex;
   flex-wrap: wrap;
@@ -6363,7 +6360,6 @@ dialog.plan-ride-settings h2:focus {
   padding: 8px 6px;
 }
 
-.ride-actions button,
 .ride-notes button,
 .start-ride button {
   min-height: 44px;
@@ -6493,38 +6489,6 @@ dialog.plan-ride-settings h2:focus {
   border-color: var(--error-text);
 }
 
-.ride-where {
-  margin: 6px 0;
-}
-
-.ride-report > summary {
-  min-height: 44px;
-}
-
-/* The note for a problem logged for 311 (RideMode's Note311): the note field at 44px. */
-.ride-report-note {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 8px 0;
-}
-
-.ride-report-note input {
-  min-height: 44px;
-  font: inherit;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-.ride-report-text {
-  overflow-wrap: anywhere;
-}
-
-.ride-report-label {
-  font-weight: 700;
-}
-
-.ride-report-actions button,
 .log311-group .action-link {
   min-height: 44px;
   padding: 8px 14px;
@@ -6544,13 +6508,6 @@ dialog.plan-ride-settings h2:focus {
 .log311-group .action-link.secondary {
   background: transparent;
   color: var(--accent);
-}
-
-.ride-toggle {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .ride-choice {
@@ -6742,6 +6699,7 @@ dialog.plan-ride-settings h2:focus {
   line-height: 1.3;
   text-align: center;
 }
+
 /* The second dock's badge is square-cornered, so the two differ in shape as well as number. */
 .dock-marker.dock-return .dock-badge {
   border-radius: 3px;
@@ -7221,15 +7179,18 @@ dialog.plan-ride-settings h2:focus {
   pointer-events: auto;
 }
 
+/* The switch in the middle, whatever stands at its sides. */
 .go-top-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+  justify-items: start;
   gap: 8px;
 }
 
 .go-top-end {
   display: inline-flex;
+  justify-self: end;
   gap: 8px;
 }
 
@@ -7242,35 +7203,28 @@ dialog.plan-ride-settings h2:focus {
   box-shadow: var(--shadow);
 }
 
-/* Go's bar under the top row (the owner, 2026-10-18: "mirror what plan does"): Plan's bar, with Start ride for Route. */
-.go-destination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  max-width: 100%;
-  min-height: 52px;
-}
-
-.go-destination > button {
-  box-shadow: var(--shadow);
-}
-
-/* The map's zoom buttons and Undo / Redo sit under Go's bar. */
+/* The map's zoom buttons sit under Go's bar, Locate under them: one column of 44 px buttons. */
 .app.go-mode .maplibregl-ctrl-top-right {
   margin-top: 56px;
 }
 
-.app.go-mode:has(.go-destination) .maplibregl-ctrl-top-right {
-  margin-top: 106px;
+.app.go-mode .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
 }
 
-.app.go-mode .map-history {
-  top: 64px;
+.map-tools-ctrl .go-locate {
+  color: #333;
 }
 
-.app.go-mode:has(.go-destination) .map-history {
-  top: 114px;
+:root.map-dark .map-tools-ctrl .go-locate {
+  color: #f3f4f6;
+}
+
+.map-tools-ctrl .icon-button-label {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* On a narrow phone Menu, Layers and Locate are their icons; the words stay their names. */
@@ -7338,6 +7292,26 @@ dialog.plan-ride-settings h2:focus {
   background: var(--swatch-border);
 }
 
+/* Undo and Redo at the handle's start and X at its end, over the empty sides of the handle. */
+.go-handle-ends {
+  position: absolute;
+  inset-inline: 4px;
+  display: flex;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.panel .go-handle-ends > button {
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  pointer-events: auto;
+}
+
+.go-leave {
+  margin-inline-start: auto;
+}
+
 /* Plan on a phone (P10): Go's handle and sizes. The handle row is the handle across the sheet's top with the Go/Plan
    switch on its right; the peek is the planner hidden (the handle row only), half and full are Go's heights. */
 @media (max-width: 720px) {
@@ -7364,8 +7338,9 @@ dialog.plan-ride-settings h2:focus {
     max-height: 56%;
   }
 
+  /* Clear of the map bar, also where large text wraps it onto two rows. */
   .panel.plan-sheet.plan-full {
-    max-height: calc(100% - 64px);
+    max-height: calc(100% - max(64px, 12px + var(--plan-bar-h, 0px)));
   }
 
   /* Not during a ride: the panel is hidden then, but keeps its size's class, and this would outrank the ride's corner. */
@@ -7491,18 +7466,9 @@ dialog.plan-ride-settings h2:focus {
     max-height: calc(100% - 64px);
   }
 
-  .app.go-mode:has(.go-destination) .panel.go-panel.go-half:has(#sheet-settings:not([hidden])) {
-    max-height: calc(100% - 114px);
-  }
-
   /* The map's credits and scale sit on the panel's top edge: with Settings covering the map, they are not shown. */
   .app:has(.panel.open:not(.go-peek) #sheet-settings:not([hidden])) .maplibregl-ctrl-bottom-right {
     visibility: hidden;
-  }
-
-  /* With the destination line under Go's bar, the bar is taller (review UI-3; the desktop rule below). */
-  .app.go-mode:has(.go-destination) .panel.go-panel.go-full {
-    max-height: calc(100% - 114px);
   }
 
   .app.go-mode:has(.panel.go-peek) .maplibregl-ctrl-bottom-right {
@@ -7516,6 +7482,11 @@ dialog.plan-ride-settings h2:focus {
   /* Full height but as tall as its content: on the sheet's top edge too, not floating at 48% (P8, Help). */
   .app.go-mode:has(.panel.go-full) .maplibregl-ctrl-bottom-right {
     bottom: var(--go-sheet-h, calc(100% - 64px));
+  }
+
+  /* And beside the zoom buttons and Locate, never over them. */
+  .app.go-mode .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    margin-right: 62px;
   }
 
   /* Open, Help keeps to the space above Go's sheet, below Go's bar and the zoom buttons (P8): a taller sheet, a
@@ -7536,11 +7507,6 @@ dialog.plan-ride-settings h2:focus {
   .app.go-mode .panel {
     top: 64px;
     max-height: calc(100% - 76px);
-  }
-
-  .app.go-mode:has(.go-destination) .panel {
-    top: 114px;
-    max-height: calc(100% - 126px);
   }
 }
 
@@ -7565,7 +7531,7 @@ dialog.plan-ride-settings h2:focus {
   border-radius: 999px;
 }
 
-/* A chip that goes to a page of its own (Go's More > Featured routes) looks like the rest. */
+/* A chip that goes to a page of its own (Go's Featured routes) looks like the rest. */
 a.chip {
   text-decoration: none;
 }
@@ -7624,7 +7590,7 @@ a.chip {
   }
 }
 
-/* The Points heading's row: Points, then Swap, Loop, Edit and Info. */
+/* The Points heading's row: Points, then Swap and how the ride ends (and Go's Tips). */
 .section-head {
   display: flex;
   align-items: center;
@@ -7646,16 +7612,6 @@ a.chip {
 
 .section-tools .icon-button {
   padding: 0 10px;
-}
-
-.panel .icon-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--swatch-border);
-  border-radius: 6px;
 }
 
 .tips-body {
@@ -7850,10 +7806,6 @@ details.fold > summary .icon {
   flex: 0 0 auto;
 }
 
-.go-start .share-menu-open {
-  min-height: 52px;
-}
-
 .share-menu-list {
   order: 1;
   flex-basis: 100%;
@@ -7906,15 +7858,56 @@ details.fold > summary .icon {
 }
 
 /* Go's route: the time first and large, Start full width, then the chips. */
+/* Two lines: the time and arrival with Details, then the distance and climb (at peek, the warnings). */
 .go-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.go-head .stats.totals {
+  display: contents;
+}
+
+.go-head .total-time {
+  flex: 1 1 calc(100% - 10rem);
+}
+
+.go-head .route-info-button {
+  white-space: nowrap;
+}
+
+/* The arrival's dot stands in the gap after the time: under it, on a line of its own, the arrival has none. */
+.go-head .total-time {
+  min-width: min-content;
+  overflow: hidden;
 }
 
 .go-head .stats.totals .total-time dd {
-  font-size: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-inline-start: -14px;
+}
+
+.go-head .total-time dd > * {
+  position: relative;
+  margin-inline-start: 14px;
+}
+
+.go-head .route-arrive-dot {
+  position: absolute;
+  inset-inline-start: -10px;
+}
+
+.go-head .stats.totals .stat-distance {
+  flex: none;
+}
+
+.go-head .stat-distance + div::before {
+  content: "·";
+  margin-inline-end: 4px;
 }
 
 .go-start .start-button {
@@ -8111,14 +8104,6 @@ details.fold > summary .icon {
   font: inherit;
   text-decoration: underline dotted;
   text-underline-offset: 4px;
-}
-
-/* Ride mode: icons on its buttons, and the 311 button on the right edge at thumb height, inside DC only. */
-.ride-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
 }
 
 /*
@@ -8579,14 +8564,8 @@ details.fold > summary .icon {
   font-size: 1.05rem;
 }
 
-.ride-311-close,
-.ride-311-more {
+.ride-311-close {
   min-height: 44px;
-}
-
-.ride-311-more {
-  width: 100%;
-  margin-top: 8px;
 }
 
 .ride-311-kinds {
@@ -8649,8 +8628,7 @@ details.fold > summary .icon {
   gap: 6px;
 }
 
-.panel .section-tools button,
-.panel .section-tools .icon-toggle {
+.panel .section-tools button {
   min-height: 44px;
   height: auto;
   padding: 0 9px;
@@ -8693,10 +8671,6 @@ details.fold > summary .icon {
   font-weight: 700;
 }
 
-.go-head .stats.totals .total-time dd {
-  font-size: 1.6rem;
-}
-
 .route-actions-row {
   gap: 6px;
 }
@@ -8734,51 +8708,83 @@ details.fold > summary .icon {
   font-size: 1.05rem;
 }
 
-.panel .go-places .place-chip {
-  padding: 0 9px;
-  gap: 4px;
+/* Go's tiles, icon over name: the place row, More's tray and the start row's Load route and Featured routes. The
+   columns follow the room there is for the text, in ch, since a phone's own text size grows ch but not rem. */
+.go-tiles {
+  container-type: inline-size;
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 0.9333rem;
 }
 
-/* Go's sheet on one phone screen (the owner, 2026-10-17: "fit on one page with the current location centered").
-   The place chips are five tiles in one row, icon over name; the ride types two equal columns. */
-@media (max-width: 720px) {
-  /* One row while the names fit; a very large font wraps More to a second row rather than clipping it. */
-  .go-sheet .go-places:not(.go-more-row) {
-    gap: 6px;
+.go-places,
+.go-route-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.go-places[hidden] {
+  display: none;
+}
+
+.go-more-row {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.go-more-row:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+/* Russian's Places to see is one word of 21 letters. */
+.go-route-tiles,
+.go-tiles > .go-more-row:lang(ru) {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* Featured routes alone, beside no Load route: one row across. */
+.go-route-tiles:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+
+.panel .go-tiles .place-chip {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 4px;
+  border-radius: 14px;
+  font-size: inherit;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.panel .go-route-tiles > .place-chip:only-child {
+  flex-direction: row;
+  min-height: 44px;
+}
+
+/* 44 px wide at least by its content: a min-width would let the column cut a long name. */
+.go-tiles .place-chip > svg {
+  flex: none;
+  margin-inline: 9px;
+}
+
+@container (max-width: 30ch) or (max-width: 300px) {
+  .go-places {
+    grid-template-columns: repeat(3, 1fr);
   }
 
-  .panel .go-sheet .go-places:not(.go-more-row) .place-chip {
-    flex-direction: column;
-    justify-content: center;
-    flex: 1 1 auto;
-    gap: 2px;
-    min-height: 52px;
-    /* 44 px wide at least, even at 320 px (v0.14.0 end review: Eat was 37 px). */
-    min-width: 44px;
-    padding: 4px;
-    border-radius: 14px;
-    /* 14 px (P5; it was 12 px): a very large font, or a 320 px phone, wraps a chip to a second row. */
-    font-size: 0.9333rem;
-    line-height: 1.1;
-    text-align: center;
+  .go-more-row:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, 1fr);
   }
+}
 
-  .go-sheet .go-places[hidden] {
-    display: none;
-  }
-
-  .go-sheet .go-start-row {
-    flex-wrap: nowrap;
-  }
-
-  .go-sheet .go-start-line {
-    flex: 1 1 auto;
-    min-width: 0;
-    font-size: 0.95rem;
-  }
-
-  .go-sheet .go-change-start {
-    flex: none;
+@container (max-width: 24ch) {
+  .panel .go-sheet .go-tiles > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-wrap: anywhere;
   }
 }
 
@@ -8788,8 +8794,7 @@ details.fold > summary .icon {
  * (12.75 px) and the map's scale (10 px) come up to 1rem; the chips wrap where a row no longer fits. So do the charts'
  * key, tiers and source lines and their data tables, the charts' text alternative (12 px; the 2026-10-29 a11y review).
  */
-:root.access-mode .panel .go-places .place-chip,
-:root.access-mode .panel .go-sheet .go-places:not(.go-more-row) .place-chip,
+:root.access-mode .go-tiles,
 :root.access-mode .stress-key,
 :root.access-mode #sheet-settings :is(.settings-group, .install-offer) h3,
 :root.access-mode .maplibregl-ctrl-scale,
@@ -8807,29 +8812,63 @@ details.fold > summary .icon {
   scroll-margin-top: 64px;
 }
 
-/* Go's start line (the owner, 2026-10-11): the start and Change start on one row. */
-.go-start-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
+/* Go's start row: one button that opens the start box and the rider's routes (words alone with no location: they are open). */
 .go-start-line {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 44px;
   margin: 0;
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
-.go-change-start {
-  min-height: 44px;
+.go-start-line > svg {
+  flex: none;
 }
 
-.go-start-search {
-  margin-bottom: 8px;
+/* Signed in, Load route at its end. The words may take two lines there, never less than half a phone's width; with no
+   room for that Load route goes under them. */
+.go-start-row {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  /* Up into the handle's foot by as much as it stands off Where to?. */
+  margin-block: -6px 6px;
+}
+
+.panel .go-load-route {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 9px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+}
+
+/* Beside "Start: your current location" on a 360 px phone the icon is what gives way. */
+@container (min-width: 32ch) and (max-width: 345px) {
+  .go-load-route > svg {
+    display: none;
+  }
+}
+
+.panel .go-start-open {
+  flex: 999 1 25ch;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  text-align: start;
+}
+
+.go-start-open > span {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .go-start-search[hidden] {
@@ -8838,6 +8877,88 @@ details.fold > summary .icon {
 
 .go-start-search input {
   min-height: 44px;
+}
+
+/* The two boxes' edges at 3:1 (WCAG 1.4.11), as the chips'. */
+.go-sheet :is(.go-search, .go-start-search) input[type="search"] {
+  border-color: var(--swatch-border);
+}
+
+/* Room for the rows to come, each a 44 px target and its line. */
+.go-start-routes {
+  min-height: calc(var(--rows) * (max(44px, 1lh + 12px) + 1px));
+}
+
+.go-start-routes > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.go-start-routes li {
+  border-bottom: 1px solid var(--border);
+}
+
+.go-start-routes li:last-child {
+  border-color: transparent;
+}
+
+/* The length goes under a name it has no room beside. */
+.panel .go-start-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  padding: 6px 2px;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  text-align: start;
+}
+
+.go-start-route-name {
+  flex: 1 1 9rem;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.go-start-route-figures {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* The start row rides up into the empty foot of the handle, whose bar sits higher; the middle, under the bar, stays
+   the handle's for its whole 44 px. */
+.go-first > .go-handle {
+  position: relative;
+  align-items: flex-start;
+  padding-top: 10px;
+}
+
+.go-first > .go-handle::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  inset-inline: calc(50% - 44px);
+}
+
+.go-first .go-start-area {
+  position: relative;
+  z-index: 1;
+  margin-top: -24px;
+}
+
+/* Undo there after an X: the start row stays under it. */
+.go-first:has(> .go-handle-ends) > .go-handle {
+  align-items: center;
+  padding-top: 0;
+}
+
+.go-handle-ends ~ .go-where .go-start-area {
+  margin-top: 0;
 }
 
 /* Lettered places (the owner, 2026-10-11 21:04 UTC; lib/letteredPlaces.ts): a 44 px button holding a pin with
@@ -9752,8 +9873,7 @@ details.fold > summary .icon {
   margin: 0;
 }
 
-/* Go's route chips (review F15): one row at 390 px, the routes and Save; Save's name form and its line go under the
-   row, each on a line of its own. */
+/* Go's routes chip. */
 .go-chips {
   display: flex;
   flex-wrap: wrap;
@@ -9765,16 +9885,30 @@ details.fold > summary .icon {
   flex: none;
   padding: 0 10px;
 }
-.go-chips > .save-route {
+/* Save's name form and its line go under Start ride's row, as Share's choices do. */
+.go-start > .save-route {
   display: contents;
 }
-.go-chips .save-route-chip {
-  flex: none;
-  padding: 0 10px;
+/* Save and Share, icon over word: the three fit one row on a narrow phone. */
+.panel .go-start :is(.save-route-chip, .share-menu-open) {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 56px;
+  min-height: 52px;
+  padding: 4px 8px;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  line-height: 1.1;
 }
-.go-chips .save-route-form,
-.go-chips .save-route-said {
+.go-start :is(.save-route-form, .save-route-said) {
+  order: 1;
   flex: 1 0 100%;
+  margin: 0;
+}
+.go-start .save-route-said:empty {
+  display: none;
 }
 .saved-note .link {
   font-weight: 700;
@@ -9934,9 +10068,6 @@ summary.closure-notices-heading {
   }
 }
 /* v0.7.0: Go's More row (Repair, Sights), the map's tap cards in words, and the bikeshare services' swatches. */
-.go-more-row[hidden] {
-  display: none;
-}
 .place-card p {
   margin: 4px 0 0;
 }
@@ -10155,10 +10286,6 @@ summary.closure-notices-heading {
   margin: 6px 0;
 }
 
-.review-source {
-  color: var(--text-muted);
-}
-
 .review-history {
   margin: 0;
   padding-left: 18px;
@@ -10220,6 +10347,7 @@ summary.closure-notices-heading {
    date" on itself, with Reset and Clear behind its More button. */
 .plan-points {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -10250,7 +10378,6 @@ summary.closure-notices-heading {
 /* The start's and destination's place is its own Change button, drawn as a box (edit-route redesign, Stephen
    2026-10-18); its search box opens in that row (li.point-editing). */
 .points button.point-change {
-  flex: 1;
   min-width: 0;
   min-height: 44px;
   display: flex;
@@ -10662,8 +10789,7 @@ summary.closure-notices-heading {
   box-shadow: var(--shadow);
 }
 
-.plan-map-bar .plan-bar-small,
-.go-destination .plan-bar-small {
+.plan-map-bar .plan-bar-small {
   width: 44px;
   flex-shrink: 0;
   min-height: 44px;
@@ -10681,8 +10807,7 @@ summary.closure-notices-heading {
   border-color: var(--accent);
 }
 
-.plan-map-bar .plan-bar-route,
-.go-destination .plan-bar-route {
+.plan-map-bar .plan-bar-route {
   min-height: 52px;
   padding: 0 22px;
   display: inline-flex;
@@ -10714,8 +10839,30 @@ summary.closure-notices-heading {
   }
 }
 
-.plan-map-bar .plan-bar-route[aria-disabled="true"],
-.go-destination .plan-bar-route[aria-disabled="true"] {
+/* A wide screen with a column each side: one row for Undo, Save route, Start ride, Manual mode and Clear, and with Redo
+   too, the icons of the two big ones given up for it. */
+@container (min-width: 460px) and (max-width: 530px) {
+  .plan-map-bar .plan-bar-route {
+    padding: 0 16px;
+  }
+  .plan-map-bar [data-history="redo"] ~ .plan-bar-route svg,
+  .plan-map-bar [data-history="redo"] ~ .save-route-bar .plan-bar-route svg {
+    display: none;
+  }
+}
+
+/* The card's own Start and Update route (app/RoutePanel.tsx): only while the bar that holds them is away, on a
+   phone with a card open on the map. */
+.panel .bar-away {
+  display: none;
+}
+@media (max-width: 720px) {
+  .app:has(.maplibregl-popup) .panel .bar-away {
+    display: inline-flex;
+  }
+}
+
+.plan-map-bar .plan-bar-route[aria-disabled="true"] {
   opacity: 0.85;
   cursor: progress;
 }
@@ -10929,6 +11076,7 @@ summary.closure-notices-heading {
    Edit route; the ride type chips follow it, both above Start. */
 .go-route-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -10944,7 +11092,9 @@ summary.closure-notices-heading {
   font-weight: 400;
 }
 
+/* With less room than this beside Edit route, the ends take the line and it goes under them. */
 .go-route-ends {
+  flex: 1 1 8rem;
   display: grid;
   gap: 4px;
   min-width: 0;
@@ -10957,6 +11107,11 @@ summary.closure-notices-heading {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.go-route-end > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .go-route-to {
@@ -11033,10 +11188,6 @@ summary.closure-notices-heading {
 }
 
 /* Up, Down and Done on a line of their own under the stop, so its place keeps its width on a narrow phone. */
-.points li.point-moving {
-  flex-wrap: wrap;
-}
-
 .points .point-steps {
   display: flex;
   flex: 1 0 100%;
@@ -11301,6 +11452,7 @@ summary.closure-notices-heading {
 .go-start .start-button {
   flex: 1 1 0;
   width: auto;
+  padding: 0 8px;
 }
 
 .go-start > .hint,
@@ -11376,6 +11528,11 @@ summary.closure-notices-heading {
   padding: 8px 14px 18px;
   background: var(--bg);
   border-top: 1px solid var(--border);
+}
+
+/* A control focused from the keyboard stops above that bar, never behind it (its height, with room for larger text). */
+.app.go-mode :is(.panel, .panel-scroll):has(.go-summary > .go-start) {
+  scroll-padding-bottom: min(9rem, 30vh);
 }
 
 /* Go's stress bar is a button (a tap opens the colour key in Layers): only its bars show, with room to tap. */
@@ -11473,11 +11630,24 @@ summary.closure-notices-heading {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  margin-bottom: 8px;
+  margin: 10px 0 8px;
 }
 
 .go-stop-row > .go-add-stop {
   display: contents;
+}
+
+.go-stop-row > .go-route-card {
+  flex: 99 1 13rem;
+  width: auto;
+  margin: 0;
+}
+
+.panel .go-stop-row .go-add-stop-open {
+  flex: 1 0 auto;
+  justify-content: center;
+  padding: 0 4px;
+  white-space: nowrap;
 }
 
 .go-stop-row > .go-end-rack {
@@ -11487,21 +11657,6 @@ summary.closure-notices-heading {
 }
 
 .go-add-stop-field[hidden] {
-  display: none;
-}
-
-/* Under a route, Where to? and the place chips behind one New destination row (the owner's P1). */
-.go-new-destination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 44px;
-  margin: 4px 0;
-}
-
-.go-new-body[hidden] {
   display: none;
 }
 
@@ -11598,10 +11753,24 @@ summary.closure-notices-heading {
 .discord-logo {
   flex: none;
 }
+/* On the line that says a route was kept, below its words. */
+.save-route-said .save-route-sync {
+  display: flex;
+  width: fit-content;
+  margin-top: 8px;
+  white-space: normal;
+}
+/* Plan's line lets taps through to the map; its button does not. */
+.plan-map-bar .save-route-bar .save-route-sync {
+  pointer-events: auto;
+}
 
-/* Load route's popup (LoadRouteDialog.tsx): two big buttons, then the rider's routes as plain rows, one tap each. */
+/* Load route's popup (LoadRouteDialog.tsx): its name, search and Add GPX at the top, then the rider's routes as plain
+   rows, one tap each. No padding at the top, where the pinned part would leave a gap for rows to show through. */
+/* Its margins and gaps are narrow so that a plain route's facts keep to one line on a 390 px phone. */
 .load-route-dialog {
-  width: min(440px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 24px));
+  max-width: none;
   max-height: calc(100dvh - 48px);
   box-sizing: border-box;
   background: var(--bg);
@@ -11609,20 +11778,42 @@ summary.closure-notices-heading {
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow);
-  padding: 16px;
+  padding: 0 16px 12px;
 }
 .load-route-dialog::backdrop {
   background: rgba(0, 0, 0, 0.45);
 }
 .load-route-dialog h2 {
-  margin-top: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.load-route-dialog h2:focus {
+  outline: none;
 }
 .load-route-top {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 0;
+}
+/* In view while the list scrolls, where it leaves the list room (LoadRouteDialog's PINNED_SHARE). */
+.load-route-top[data-pinned] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+/* A row reached by the keyboard stops below the pinned part. */
+.load-route-dialog:has(.load-route-top[data-pinned]) {
+  scroll-padding-top: var(--load-top, 0);
+}
+.load-route-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
-.load-route-top .load-route-sign-in,
-.load-route-top .load-route-gpx {
+.load-route-dialog .load-route-sign-in {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -11635,33 +11826,77 @@ summary.closure-notices-heading {
   white-space: normal;
 }
 .load-route-why {
-  margin: 6px 0 0;
+  margin: 0;
+}
+/* Add GPX goes under the search where the two do not fit side by side. */
+.load-route-find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .load-route-dialog .route-search {
-  width: 100%;
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: 100%;
   box-sizing: border-box;
   min-height: 44px;
-  margin-top: 12px;
+  font-family: inherit;
+  /* Under 16 px, an iPhone zooms the page in on it. */
+  font-size: max(16px, 1.07rem);
+}
+.load-route-find button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 0;
+}
+.load-route-find .load-route-gpx:only-of-type:first-child {
+  flex: 1;
+}
+/* A control that is its icon alone: Close, Archive, a draft's Save and Delete. */
+.load-route-dialog .load-route-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+.load-route-dialog .load-route-icon:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+.load-route-title .load-route-icon {
+  margin-right: -10px;
+}
+.load-route-item .load-route-icon:last-child {
+  margin-right: -8px;
 }
 .load-route-list {
   list-style: none;
-  margin: 12px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   border-top: 1px solid var(--border);
+  container-type: inline-size;
 }
 .load-route-list li {
   border-bottom: 1px solid var(--border);
 }
 .load-route-row {
   display: grid;
-  /* The route's sketch (RouteSketch.tsx) beside its name and figures; a row without one keeps the column, so names line up. */
-  grid-template-columns: 48px minmax(0, 1fr);
-  column-gap: 10px;
-  row-gap: 2px;
+  /* The route's sketch (RouteSketch.tsx) beside its name and facts; a row without one keeps the column, so names line up. */
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 8px;
   align-items: center;
   width: 100%;
   min-height: 52px;
-  padding: 8px 4px;
+  padding: 6px 0;
   text-align: left;
   background: transparent;
   color: var(--text);
@@ -11673,14 +11908,26 @@ summary.closure-notices-heading {
 }
 .load-route-name {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 1rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 .load-route-detail {
-  font-size: 14px;
+  font-size: 0.9rem;
   color: var(--text-muted);
+}
+.load-route-closure {
+  color: var(--error-text);
+}
+/* A fact goes to the next line whole. */
+.load-route-fact {
+  display: inline-block;
+  max-width: 100%;
 }
 .load-route-row > .route-sketch {
   grid-row: 1 / span 2;
+  width: 40px;
+  height: 40px;
 }
 .load-route-row > .load-route-name,
 .load-route-row > .load-route-detail {
@@ -11743,28 +11990,60 @@ span.route-sketch {
 .load-route-list .load-route-item {
   display: flex;
   align-items: center;
-  gap: 8px;
 }
 .load-route-item .load-route-row {
   flex: 1;
   min-width: 0;
 }
-.load-route-archive,
-.load-route-save,
-.load-route-delete,
-.load-route-restore {
-  flex: none;
-  min-width: 44px;
+/* A trip's other routes: the button under its row, in line with the name, and the rows it opens, set in. */
+.load-route-dialog .load-route-more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
   min-height: 44px;
   margin: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.load-route-archive,
-.load-route-save,
-.load-route-delete {
   padding: 0;
+  padding-inline-start: 48px;
+  text-align: start;
+}
+.load-route-list .load-route-item:has(+ .load-route-more) .load-route-row {
+  padding-bottom: 0;
+}
+.load-route-versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: 20px;
+}
+.load-route-versions li {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+/* With large text the name needs the sketch's room more. */
+@container (max-width: 16rem) {
+  .load-route-list .load-route-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .load-route-list .load-route-row > .route-sketch {
+    display: none;
+  }
+  .load-route-list .load-route-row > .load-route-name,
+  .load-route-list .load-route-row > .load-route-detail {
+    grid-column: 1;
+  }
+  .load-route-dialog .load-route-more {
+    padding-inline-start: 0;
+  }
+  .load-route-versions {
+    padding-inline-start: 12px;
+  }
+}
+.load-route-restore {
+  flex: none;
+  min-height: 44px;
+  margin: 0;
+  margin-inline-start: 8px;
 }
 .load-route-tag-mark {
   display: inline-block;
@@ -11774,14 +12053,15 @@ span.route-sketch {
   border-radius: 4px;
   font-size: 12px;
 }
-.load-route-undo {
-  display: flex;
-  align-items: center;
+/* Undo, in the place of the row that left. */
+.load-route-list .load-route-undo {
   justify-content: space-between;
   gap: 8px;
-  margin: 8px 0 0;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
 }
 .load-route-undo button {
+  flex: none;
   min-height: 44px;
   font-weight: 700;
   color: inherit;
@@ -11824,10 +12104,13 @@ span.route-sketch {
   font-weight: 700;
 }
 .load-route-field select {
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   font: inherit;
 }
 .load-route-how {
+  min-width: 0;
   border: 0;
   padding: 0;
 }
@@ -11853,7 +12136,20 @@ span.route-sketch {
   display: grid;
   gap: 2px;
 }
-.load-route-dialog .closure-choices button,
+.load-route-gpx-ask {
+  padding-top: 14px;
+}
+.load-route-gpx-ask h2 {
+  margin-bottom: 12px;
+}
+.load-route-asked {
+  display: grid;
+  gap: 8px;
+}
+.load-route-asked button {
+  min-height: 48px;
+  margin: 0;
+}
 .ride-settings-dialog .closure-choices button,
 .start-first-dialog .closure-choices button,
 .sudden-closure-dialog .closure-choices button,
@@ -12168,19 +12464,13 @@ span.route-sketch {
    whole rather than splitting "31 min", and Details keeps its word on one line (Chinese, Japanese and Korean
    otherwise stacked it a character a line at 320 px). */
 .go-head .stats.totals .total-time dd {
+  font-size: 1.6rem;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  column-gap: 0.25em;
 }
 
-.go-head .stats.totals {
-  min-width: 0;
-}
-
-.go-head .route-info-button {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
 
 /* At a stop on a Walk or transit trip (lib/tripStops.ts): the next leg, one full-width press. */
 .ride-next-leg {
@@ -12681,12 +12971,15 @@ button.route-note:focus-visible {
 /* Plan's Keep to compare (lib/compareRoutes.ts): the kept route and the route now, side by side. */
 .plan-compare {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+  margin: 8px 0;
 }
 
-.plan-keep {
-  justify-self: start;
-  min-height: 44px;
+/* Positioned, so the table's words for a screen reader scroll with it, not the sheet. */
+.plan-compare-scroll {
+  position: relative;
+  overflow-x: auto;
 }
 
 .plan-compare-table {
@@ -13190,8 +13483,9 @@ dialog.plan-ride-settings .dial-ends {
   }
 }
 
-/* Plan's route card after an edit (intuitiveness review, 2026-11-21): the old figures dim, Update route in Start's place. */
+/* Plan's route card after an edit (intuitiveness review, 2026-11-21): the old figures dim. */
 .totals-row.totals-edited .stats,
+.go-head.totals-edited .stats > div,
 .summary:has(.totals-edited) .stress-main {
   opacity: 0.6;
 }
@@ -13200,7 +13494,6 @@ dialog.plan-ride-settings .dial-ends {
   align-items: stretch;
 }
 .route-edited .update-route {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -13215,6 +13508,35 @@ dialog.plan-ride-settings .dial-ends {
    Map tools hid the End pin). The route is framed clear of the map's right-hand controls too (App framePadding). */
 :root.access-mode .maplibregl-ctrl-scale.scale-second {
   display: none;
+}
+
+/* Go: one scale at the lower left, beside the credit, feet above its line and meters below (decision 85's two units). */
+.app.go-mode .maplibregl-ctrl-bottom-right {
+  left: 0;
+}
+.app.go-mode .maplibregl-ctrl-scale {
+  position: absolute;
+  left: 10px;
+  bottom: 22px;
+  float: none;
+  margin: 0;
+  line-height: 14px;
+  direction: ltr;
+}
+.app.go-mode .maplibregl-ctrl-scale[data-unit="metric"] {
+  bottom: 8px;
+  border-style: solid solid none;
+}
+:root.access-mode .app.go-mode .maplibregl-ctrl-scale {
+  bottom: 8px;
+  border-style: none solid solid;
+  line-height: normal;
+}
+/* Beside the panel, which stands over the lower left on a wide or sideways screen. */
+@media (min-width: 721px) {
+  .app.go-mode .maplibregl-ctrl-scale {
+    left: calc(var(--panel-w) + 24px);
+  }
 }
 
 /* The map's zoom buttons at 44 px on a touch screen, and its compass only while the map is turned (intuitiveness review,
@@ -13374,4 +13696,257 @@ button.weather-lead.weather-lead-quiet {
 /* A locked route's stop pin opens its read-only card (Go, an opened link; Stephen 2026-12-13). */
 .pin.pin-locked[role="button"] {
   cursor: pointer;
+}
+
+/* Plan's ride card on a phone (app/RideCard.tsx; the owner, 2026-12-24): with a route drawn, its points, how it ends,
+   the ride type and Ride settings in one box under the numbers. Elsewhere its boxes are not there at all. */
+.ride-form {
+  display: contents;
+}
+
+.ride-card {
+  margin: 8px 0;
+  border: 1px solid var(--swatch-border);
+  border-radius: 10px;
+  overflow: hidden;
+  scroll-margin: 4px;
+}
+
+.ride-card .ride-card-title,
+.ride-card .ride-settings .ride-line {
+  margin: 0;
+  padding: 0;
+  font-size: 1rem;
+}
+
+.ride-card .ride-card-part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-weight: 400;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.ride-card .ride-card-title .ride-card-part {
+  padding: 4px 10px;
+  font-weight: 700;
+}
+
+.ride-card-middle {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.ride-card-part::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.ride-card-part[aria-expanded="true"]::after {
+  margin-bottom: -4px;
+  transform: rotate(225deg);
+}
+
+/* One line where the parts fit, else each on its own; the hairlines are the gaps. */
+.ride-card-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  border-top: 1px solid var(--border);
+  background: var(--border);
+}
+
+.ride-card-parts .ride-settings {
+  display: contents;
+}
+
+.ride-card .ride-card-parts > .ride-card-part,
+.ride-card .ride-settings .ride-type,
+.ride-card .ride-settings .ride-line {
+  flex: 1 1 auto;
+  width: auto;
+  margin: 0;
+  background: var(--bg);
+}
+
+.ride-card .ride-card-part[aria-expanded="true"] {
+  background: var(--bg-soft);
+}
+
+.ride-card .ride-settings .ride-type {
+  padding: 0;
+}
+
+.ride-card-part strong {
+  font-weight: inherit;
+}
+
+.ride-card .points-body {
+  padding: 8px 4px 12px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.ride-card .points li > button.point-change {
+  padding-inline: 6px;
+}
+
+.ride-card .points-section > .notice:not(.notice-empty) {
+  margin: 0 12px 8px;
+}
+
+/* Under the whole row, though it comes after its own button. */
+#ride-card-ways {
+  order: 1;
+  flex: 1 0 100%;
+  background: var(--bg);
+}
+
+#ride-card-ways .loop-ways {
+  display: flex;
+  flex-wrap: wrap;
+  border-width: 0;
+  border-radius: 0;
+}
+
+#ride-card-ways .loop-way {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.ride-card .point-grip:focus-visible,
+.ride-card-part:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The head of Plan's phone sheet with a route: its time and arrival, the handle over them. */
+.sheet-time {
+  position: relative;
+  order: -1;
+  flex: 1 1 auto;
+  margin: 0 auto 0 4px;
+  color: var(--text-muted);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.sheet-time strong {
+  display: block;
+  color: var(--text);
+  font-size: 1.4rem;
+}
+
+.sheet-time.totals-old {
+  color: var(--text);
+}
+
+.totals-old,
+.summary:has(.totals-edited) .candidates {
+  opacity: 0.6;
+}
+
+.panel.plan-sheet .plan-handle-row:has(.sheet-time) {
+  flex: none;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-bottom: 0;
+}
+
+.panel.plan-sheet .plan-handle-row:has(.sheet-time) .go-handle {
+  align-items: flex-start;
+  padding-top: 6px;
+}
+
+/* The numbers over the card: a line of stress words with Details at its end, and the routes to choose from. */
+.plan-top .stats.totals {
+  gap: 0 0.6rem;
+  margin: 0;
+}
+
+.plan-top.plan-top .stats.totals dd,
+.plan-top.plan-top .stats.totals .stat-distance dd {
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.stat-other {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.plan-top .stress-main {
+  margin: 4px 0 0;
+}
+
+.stress-short {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 8px;
+}
+
+.stress-short .stress-key {
+  flex: 1 1 10rem;
+  margin: 0;
+}
+
+.plan-top .candidates {
+  margin: 4px 0;
+  padding: 0 12px;
+}
+
+.plan-top .candidate {
+  padding: 2px 0;
+}
+
+.candidate-time {
+  font-weight: 400;
+}
+
+.plan-top .candidates legend,
+.plan-top .candidates .hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A phone card's Details is a link, as the app's others. */
+.panel .plan-top .route-info-button {
+  color: var(--accent);
+}
+
+.board-line {
+  margin: 2px 0;
+}
+
+/* After a change, with the points open: what the figures are, and Reset, stay in view. */
+.plan-panel:has(.plan-note) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  /* Over the sheet's own padding above it. */
+  box-shadow: 0 -4px 0 var(--bg);
+}
+
+.plan-note {
+  flex: 1 1 9rem;
+  margin: 0;
 }

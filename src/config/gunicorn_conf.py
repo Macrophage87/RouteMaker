@@ -22,15 +22,18 @@ import sys
 import threading
 
 # MB of a worker's own memory (USS); 0: off. 250 is our default, unmeasured on the beta: a worker
-# that has read the transit timetable holds about 173 MB, and at 150 each such request
-# retired it.
+# that has read the transit timetable held about 173 MB before it was packed (v0.49.0), and at
+# 150 each such request retired it.
 RECYCLE_OWN_MB_DEFAULT = 250
 
 preload_app = True
 
-# Committed files a worker would otherwise read for itself on first need, each kept for the
-# process (lru_cache, or keyed by the file's mtime, which the image never changes): loaded once
-# in the master. File-only: none opens a connection.
+# What a worker would otherwise read for itself on first need, each kept for the process: loaded
+# once in the master. All but the last are committed files (lru_cache, or keyed by the file's
+# mtime, which the image never changes). The medians are read from the database (`when_ready`
+# closes the connection before the first fork); each call still checks the table's version, so a
+# worker reads them again after a ratings load. Rows edited in place would not change it: no code
+# does that.
 SHARED_LOADS = (
     ("routemaker.restricted_sites", "sites"),  # every plan
     ("core.barriers", "snapshot"),  # every plan
@@ -39,6 +42,7 @@ SHARED_LOADS = (
     ("core.reach", "places"),
     ("core.survey_spots", "spots"),
     ("routemaker.deer_closures", "areas"),  # and ways()
+    ("core.junction_raters", "medians"),  # every plan: three medians over the whole table
 )
 
 # The name core.calmer_later gives a look's thread (core.calmer_later.LOOK_THREAD).

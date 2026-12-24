@@ -306,6 +306,24 @@ export function trailLevelColor(level: number): string | null {
   return (MTB_LEVELS.find((l: { level: number }) => l.level === level) as { color: string } | undefined)?.color ?? null;
 }
 
+/** The spans with every stretch of `cuts` cut out of them. */
+export function spansOutside<S extends { from_m: number; to_m: number }>(spans: readonly S[], cuts: readonly { from_m: number; to_m: number }[]): S[] {
+  return spans.flatMap((span) => {
+    let pieces = [span];
+    for (const c of cuts) {
+      pieces = pieces.flatMap((p) =>
+        c.to_m <= p.from_m || c.from_m >= p.to_m
+          ? [p]
+          : [
+              ...(c.from_m > p.from_m ? [{ ...p, to_m: c.from_m }] : []),
+              ...(c.to_m < p.to_m ? [{ ...p, from_m: c.to_m }] : []),
+            ],
+      );
+    }
+    return pieces;
+  });
+}
+
 /**
  * The trail stretches with every Avoid section (tier 5) cut out of them, so the trail colour never covers Avoid's
  * magenta and dash-dot (397: "magenta is not the only thing that says Avoid"), on the ribbon or the route line.
@@ -314,24 +332,7 @@ export function trailsBesideAvoid(
   trails: readonly TrailLevelSpan[],
   spans: readonly Pick<StressSpan, "from_m" | "to_m" | "tier">[] | null | undefined,
 ): TrailLevelSpan[] {
-  const avoid = (spans ?? []).filter((s) => s.tier === 5);
-  if (!avoid.length) return [...trails];
-  const out: TrailLevelSpan[] = [];
-  for (const trail of trails) {
-    let pieces = [{ ...trail }];
-    for (const a of avoid) {
-      pieces = pieces.flatMap((p) =>
-        a.to_m <= p.from_m || a.from_m >= p.to_m
-          ? [p]
-          : [
-              ...(a.from_m > p.from_m ? [{ ...p, to_m: a.from_m }] : []),
-              ...(a.to_m < p.to_m ? [{ ...p, from_m: a.to_m }] : []),
-            ],
-      );
-    }
-    out.push(...pieces);
-  }
-  return out;
+  return spansOutside(trails, (spans ?? []).filter((s) => s.tier === 5));
 }
 
 export function trailLevelMarks(

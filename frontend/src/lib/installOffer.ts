@@ -2,7 +2,7 @@
  * The install offer (WEB-NAV-plan.md section 8 "Install prompt", phase P4). Never a pop-up:
  *
  * - Chrome, Edge, Android: the browser's `beforeinstallprompt` is held (its own mini-bar is
- *   suppressed) and an "Install RouteMaker" button is offered in Settings and in More tips; pressing it
+ *   suppressed) and an "Install RouteMaker" button is offered in Settings and in the tips; pressing it
  *   shows the browser's own install dialog. `appinstalled` hides the offer.
  * - iOS (Safari, and any iOS browser, which are all Safari underneath): no prompt exists, so one line
  *   says how: "Press Share, then Add to Home Screen."

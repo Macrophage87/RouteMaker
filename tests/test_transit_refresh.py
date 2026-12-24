@@ -6,13 +6,17 @@ own processes; only the download is stood in for, by `Agencies`."""
 
 from __future__ import annotations
 
+import base64
 import csv
+import gzip
 import importlib.util
 import io
 import json
 import logging
+import math
 import re
 import sys
+import tracemalloc
 import zipfile
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -420,7 +424,172 @@ def test_a_request_asks_the_database_one_small_question_a_minute(
     assert transit.load(both, TODAY) is first
 
 
+def stored_body() -> bytes:
+    return transit_refresh.stored()[1]
+
+
+def store(body: bytes, monkeypatch) -> None:
+    """`body` in the stored row, and nothing known of the one before it."""
+    BikeshareFeedCache.objects.filter(key=transit_refresh.SCHEDULE_KEY).update(
+        payload={"gzip": base64.b64encode(gzip.compress(body)).decode()}, fetched_at=timezone.now()
+    )
+    monkeypatch.setattr(transit, "_stored_seen", None)
+    monkeypatch.setattr(transit, "_loaded", None)
+    monkeypatch.setattr(transit, "_broken", {})
+
+
+@db
+def test_the_build_and_the_merge_write_stops_then_patterns_last(both) -> None:
+    """The api reads the schedule in that order (core.transit._one_at_a_time): a key between them
+    or after them would be skipped with no word."""
+    docs = [json.loads(stored_body()), build.build({}, TODAY)[0]]
+    assert [list(doc)[-2:] for doc in docs] == [["stops", "patterns"]] * 2
+
+
+@db
+def test_a_schedule_is_read_the_same_a_row_at_a_time_as_whole(both) -> None:
+    doc = json.loads(stored_body())
+    assert len(doc["stops"]) == 2 and doc["patterns"]
+    doc["stops"][0]["name"] = "patterns"
+    doc["stops"][1]["name"] = '"patterns":'
+    for written in (
+        json.dumps(doc),
+        json.dumps(doc, separators=(",", ":")),
+        json.dumps(doc, indent=1),
+    ):
+        assert transit.parse_json(written.encode()) == transit.parse(doc)
+
+
+@db
+def test_the_alert_reads_only_the_stored_schedules_dates(both, monkeypatch) -> None:
+    store(stored_body(), monkeypatch)
+    monkeypatch.setattr(transit, "Pattern", None)
+    monkeypatch.setattr(transit, "Stop", None)
+    assert transit.schedule_alert(both, TODAY) is None
+    assert "MCAT" in transit.schedule_alert(both, date(2027, 5, 30))
+    assert transit._loaded is None
+
+
+@db
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("schema", 1), ("bands", []), ("systems", None), ("start", "soon"), ("days", 3)],
+)
+def test_the_alert_says_when_the_stored_schedule_is_not_this_codes(
+    both, monkeypatch, name, value
+) -> None:
+    store(json.dumps({**json.loads(stored_body()), name: value}).encode(), monkeypatch)
+    assert "could not be read" in transit.schedule_alert(both, TODAY)
+    # The file, where there is one, is what is read then: its own dates are the ones told.
+    install(both, {"mcat": GOOD}, TODAY)
+    assert transit.schedule_alert(both, TODAY) is None
+    assert "runs out on" in transit.schedule_alert(both, TODAY + timedelta(days=40))
+
+
+def damaged(body: bytes) -> bytes:
+    """A schedule whose dates are fine and whose first pattern's run times are not."""
+    doc = json.loads(body)
+    doc["patterns"][0]["runs"] = [[0]] * len(transit.BANDS)
+    return json.dumps(doc).encode()
+
+
+@db
+def test_an_installed_file_with_damaged_patterns_is_still_alerted(
+    monkeypatch, settings, agencies
+) -> None:
+    path = settings.TRANSIT_SCHEDULE_PATH
+    install(path, {"mcat": GOOD}, TODAY)
+    monkeypatch.setattr(transit, "_stored_seen", None)
+    assert transit.schedule_alert(path, TODAY) is None
+    path.write_bytes(damaged(path.read_bytes()))
+    assert "run times do not match" in transit.schedule_alert(path, TODAY)
+
+
+@db
+def test_a_schedule_the_api_could_not_read_is_never_stored(both, monkeypatch, tmp_path) -> None:
+    kept = stored_body()
+    joined = merge.joined
+
+    def bad(*args):
+        return json.loads(damaged(json.dumps(joined(*args)).encode()))
+
+    (tmp_path / "mcat.json").write_bytes(kept)
+    args = [str(tmp_path), "--date", TODAY.isoformat()]
+    monkeypatch.setattr(merge, "joined", bad)
+    with pytest.raises(transit.Unavailable):
+        merge.main(args)
+    assert not (tmp_path / "schedule.json.gz").exists()
+    monkeypatch.setattr(merge, "joined", joined)
+    assert merge.main(args) == 0
+
+
+@db
+def test_a_damaged_held_schedule_is_replaced_by_the_next_refresh(both, monkeypatch) -> None:
+    store(damaged(stored_body()), monkeypatch)
+    transit_refresh.refresh()
+    monkeypatch.setattr(transit, "_stored_seen", None)
+    assert route_read(both) == "stored"
+
+
 # --- a timetable posted before it starts -----------------------------------------------------
+
+
+def with_nan(body: bytes, system: str) -> bytes:
+    """A schedule with one of `system`'s stops at latitude NaN."""
+    doc = json.loads(body)
+    at = next(i for i, s in enumerate(doc["systems"]) if s["id"] == system)
+    next(s for s in doc["stops"] if s["system"] == at)["point"][1] = math.nan
+    return json.dumps(doc).encode()
+
+
+@pytest.fixture
+def three(agencies, monkeypatch, settings) -> Path:
+    """MARC, MCAT and VRE stored; since then VRE's and MCAT's feeds are down."""
+    agencies.zips = {"marc": GOOD, "mcat": GOOD, "vre": GOOD}
+    on(monkeypatch, TODAY)
+    transit_refresh.refresh()
+    agencies.zips = {"marc": GOOD}
+    return settings.TRANSIT_SCHEDULE_PATH
+
+
+@db
+def test_one_damaged_held_timetable_costs_its_own_agency_alone(three, monkeypatch, caplog) -> None:
+    store(with_nan(stored_body(), "mcat"), monkeypatch)
+    detail = transit_refresh.refresh()
+    monkeypatch.setattr(transit, "_stored_seen", None)
+    assert ids(transit.load(three, TODAY)) == {"wmata-rail", "marc", "vre"}
+    assert outcome("vre")["from"] == "held" and outcome("mcat")["from"] == "none"
+    said = "held.json could not be read for mcat: ValueError"
+    assert said in detail and said in caplog.text
+    assert "read for vre" not in detail
+
+
+@db
+def test_a_damaged_held_timetable_gives_way_to_the_older_copys(three, monkeypatch) -> None:
+    install(three, {"mcat": GOOD}, TODAY, built="2026-12-01T00:00:00-05:00")
+    store(with_nan(stored_body(), "mcat"), monkeypatch)
+    transit_refresh.refresh()
+    monkeypatch.setattr(transit, "_stored_seen", None)
+    assert ids(transit.load(three, TODAY)) == {"wmata-rail", "marc", "mcat", "vre"}
+
+
+@db
+def test_a_held_schedule_that_is_no_schedule_is_said(three, monkeypatch) -> None:
+    store(b"[", monkeypatch)
+    assert "held.json could not be read for every agency: " in transit_refresh.refresh()
+    assert outcome("marc")["from"] == "feed" and outcome("vre")["from"] == "none"
+
+
+@pytest.mark.parametrize("name", ["read", "read_by_the_api"])
+def test_a_merge_out_of_memory_fails_and_drops_no_agency(tmp_path, monkeypatch, name) -> None:
+    install(tmp_path / "held.json", {"mcat": GOOD}, TODAY)
+
+    def full(*args):
+        raise MemoryError
+
+    monkeypatch.setattr(merge, name, full)
+    with pytest.raises(MemoryError):
+        merge.merge(tmp_path, TODAY, datetime.now(UTC))
 
 
 def system_ids(schedule) -> list[str]:
@@ -611,6 +780,28 @@ def test_a_script_cannot_take_more_than_its_memory(tmp_path) -> None:
     script.write_text("import sys\nbytearray(int(sys.argv[1]))\n")
     assert transit_refresh._run(script, 400 * 1024**2, timeout=20) is None
     assert transit_refresh._run(script, transit_refresh.MEMORY_BYTES, timeout=20) == "MemoryError"
+
+
+def test_a_build_holds_its_stop_times_as_numbers(tmp_path) -> None:
+    """Metrobus' 2.5 million stop times took 474 MB as Python objects, 178 MB as numbers."""
+    trips, stops = 150, 200
+    rows = [
+        f"t{t},{6 + s // 60:02}:{s % 60:02}:{t % 60:02},{'ab'[s % 2]},{s},{s * 100.5}"
+        for t in range(trips)
+        for s in range(stops)
+    ]
+    head = "trip_id,departure_time,stop_id,stop_sequence,shape_dist_traveled"
+    zipped = tmp_path / "feed.zip"
+    span = date(2026, 1, 1), date(2027, 6, 1)
+    zipped.write_bytes(feed(*span, trips=trips, times="\n".join([head, *rows])))
+    tracemalloc.start()
+    try:
+        doc, _report = build.build({"mcat": zipped}, TODAY)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert len(doc["patterns"][0]["stops"]) == stops
+    assert peak / len(rows) < 140, "bytes a stop time"
 
 
 # --- the stored rows -----------------------------------------------------------------------------

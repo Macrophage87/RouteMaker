@@ -6,9 +6,12 @@ fixed palette (`pipeline.schema.BLAZE_COLORS`), and none where the relations dis
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import osmium
 import pytest
 
+from core import trail_blazes
 from pipeline import trail_routes
 from pipeline.extract import close_writer
 from pipeline.schema import BLAZE_COLORS
@@ -150,3 +153,30 @@ def test_the_extracts_route_relations_give_each_way_its_blazes(tmp_path) -> None
     assert blazes[1] == (("Red", "red"),)
     assert sorted(blazes[2]) == [("Loop", "blue"), ("Plain", "")]
     assert 3 not in blazes, "a road route is no trail"
+
+
+def _pieces(*ways: tuple[int, float]) -> list:
+    return [SimpleNamespace(way_id=way, metres=metres) for way, metres in ways]
+
+
+def test_ridden_spans_join_neighbors_of_one_color_and_leave_out_the_unblazed() -> None:
+    pieces = _pieces((1, 100.4), (2, 50.2), (3, 30.0), (4, 20.0))
+    spans = trail_blazes.ridden_spans([(0, 4)], pieces, {1: "white", 2: "white", 4: "red"})
+    assert spans == [
+        {"from_m": 0, "to_m": 151, "blaze": "white"},
+        {"from_m": 181, "to_m": 201, "blaze": "red"},
+    ]
+
+
+def test_ridden_spans_count_an_untraced_leg_and_do_not_join_over_it() -> None:
+    pieces = _pieces((1, 100.0), (1, 50.0))
+    assert trail_blazes.ridden_spans([(0, 1), 40.0, (1, 2)], pieces, {1: "blue"}) == [
+        {"from_m": 0, "to_m": 100, "blaze": "blue"},
+        {"from_m": 140, "to_m": 190, "blaze": "blue"},
+    ]
+
+
+def test_ridden_spans_are_empty_without_blazes_or_in_a_color_the_map_does_not_draw() -> None:
+    pieces = _pieces((1, 100.0))
+    assert trail_blazes.ridden_spans([(0, 1)], pieces, {}) == []
+    assert trail_blazes.ridden_spans([(0, 1)], pieces, {1: "teal"}) == []

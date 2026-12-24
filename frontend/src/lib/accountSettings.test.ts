@@ -4,7 +4,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  SIGN_IN_LINE,
   applyToDevice,
   deviceSettings,
   fetchSettings,
@@ -118,14 +117,6 @@ test("signing in offers to move the device's Home, never silently, and asks once
   answerHomeOffer(device!, store);
   assert.ok(store.getItem(HOME_OFFER_KEY));
   assert.equal(homeOffer(device, null, store), null);
-});
-
-test("Plan's Settings sheet says the one line, and only where sign-in is on", () => {
-  const sheets = readFileSync(new URL("../app/Sheets.tsx", import.meta.url), "utf8");
-  assert.ok(sheets.includes("SIGN_IN_LINE"));
-  assert.doesNotMatch(sheets, /Saving routes and\s+peer review are coming/);
-  assert.equal(SIGN_IN_LINE, "Sign in with Discord to save routes and sync settings across devices.");
-  assert.match(sheets, /signInAvailable/);
 });
 
 test("signed in, the rider and bike weight goes with the account and comes back on another device (the owner, 2026-10-19)", () => {

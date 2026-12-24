@@ -318,6 +318,15 @@ test("joined: the mountain-bike trails move with the sections, the way back's th
   close(trails[2]!.to_m, 1100);
 });
 
+test("joined: the blazed stretches move as the trails do, and an answer without them has none", () => {
+  const plan = { ...planned(), trail_blazes: [{ from_m: 100, to_m: 400, blaze: "red" }, { from_m: 200, to_m: 900, blaze: "white" }, { from_m: 1000, to_m: 1500, blaze: "blue" }] };
+  const blazes = joinRoutes({ ...leg(700), trail_blazes: [{ from_m: 0, to_m: 100, blaze: "yellow" }] }, plan, 700, new Map()).trail_blazes ?? [];
+  assert.deepEqual(blazes.map((b) => b.blaze), ["yellow", "white", "blue"]);
+  close(blazes[1]!.from_m, 300);
+  close(blazes[2]!.to_m, 1100);
+  assert.deepEqual(joinRoutes(leg(700), planned(), 700, new Map()).trail_blazes ?? [], []);
+});
+
 // The hunt, round 2, R2-7: a way back planned along a dirt trail (on_dirt) has dirt_trails; the planned route has none.
 // Before, the joined route took the planned route's (unset), so riding the trail never set dirt_ridden (rodeDirt).
 test("joined: either part's dirt trail or dirt closed is the joined route's", () => {

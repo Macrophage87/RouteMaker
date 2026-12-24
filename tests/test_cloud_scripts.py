@@ -192,6 +192,8 @@ case "$2" in
       done
     else
       [ -f "$src" ] || exit 1
+      # `cp s3://... -`: the object to standard output
+      if [ "$to" = - ]; then cat "$src"; exit 0; fi
       # FAKE_DIR/cp_fails: every upload fails (the network is down); FAKE_DIR/cp_fail_n: the
       # next n uploads do (a network that drops, then comes back)
       case "$to" in s3://*)
@@ -226,6 +228,8 @@ if [ "$1" = run ]; then
 fi
 # The rebuild container's restarts and whether it was OOM-killed (FAKE_DIR/inspect).
 if [ "$1" = inspect ]; then cat "$FAKE_DIR/inspect" 2>/dev/null || echo "0 false"; exit 0; fi
+# FAKE_DIR/rm_hang: Docker never answers a request to remove the places' container.
+[ "$*" = "rm -f rm-box-places" ] && [ -e "$FAKE_DIR/rm_hang" ] && sleep 60
 [ "$1" = compose ] || exit 0
 shift
 [ "$1" = --profile ] && shift 2
@@ -269,7 +273,10 @@ case "$1" in
       echo "timezone database: ${@: -1}"; exit 0 ;;
     esac
     # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
-    # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails.
+    # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails;
+    # places_fails_once: this once; places_replace: this once the rebuild replaces the extract
+    # under it; places_hang: it goes on for a minute; places_fails_late: the first fails after
+    # that many seconds and the next hangs.
     while [ $# -gt 0 ]; do
       [ "$1" = -v ] && case "$2" in
         *:/work) tree=${2%:/work} ;;
@@ -279,6 +286,17 @@ case "$1" in
     done
     echo "refresh: food"
     [ -e "$FAKE_DIR/places_fails" ] && { echo "Traceback: no osmium" >&2; exit 1; }
+    rm "$FAKE_DIR/places_fails_once" 2>/dev/null && exit 137
+    if late=$(cat "$FAKE_DIR/places_fails_late" 2>/dev/null); then
+      rm "$FAKE_DIR/places_fails_late"; touch "$FAKE_DIR/places_hang"
+      sleep "$late"; exit 1
+    fi
+    if rm "$FAKE_DIR/places_replace" 2>/dev/null; then
+      echo "a newer clip" >"$root/extracts/new"
+      mv "$root/extracts/new" "$root/extracts/source.osm.pbf"
+      sleep 60
+    fi
+    [ ! -e "$FAKE_DIR/places_hang" ] || sleep 60
     echo new >"$tree/frontend/src/amenity-data/food.json"
     echo new >"$tree/src/core/geodata/barriers.json"
     echo census >"$after/barrier-census-2026-12-01.md"
@@ -902,6 +920,64 @@ def test_a_stage_of_another_commit_is_not_carried_on(fake, home) -> None:
     assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 1
 
 
+def with_area_files(home, *names: str) -> None:
+    areas = home[0] / "src" / "config" / "areas"
+    areas.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        (areas / f"{name}.json").write_text("{}")
+
+
+def test_send_with_areas_builds_them_and_leaves_the_live_env_alone(fake, home) -> None:
+    """A trial of areas the live map does not serve yet (2026-12-24, the rest of Virginia, West
+    Virginia and the Delmarva): --areas goes to the box in MANIFEST.txt; .env is not edited."""
+    live, _ = home
+    with open(live / ".env", "a") as env:
+        env.write("RM_COVERAGE_AREAS=dc-baltimore,virginia\n")
+    env_before = (live / ".env").read_text()
+    with_area_files(home, "virginia", "virginia-rest", "west-virginia")
+
+    done = send(fake, home, "--areas", "dc-baltimore,virginia,virginia-rest,west-virginia")
+
+    assert done.returncode == 0, done.stderr
+    manifest = (fake.in_bucket("in") / "MANIFEST.txt").read_text()
+    assert "\nareas=dc-baltimore,virginia,virginia-rest,west-virginia\n" in manifest
+    assert (live / ".env").read_text() == env_before
+
+
+def test_send_with_areas_carries_on_only_with_the_same_areas(fake, home) -> None:
+    with_area_files(home, "virginia-rest")
+    assert send(fake, home, "--areas", "dc-baltimore,virginia-rest").returncode == 0
+
+    same = send(fake, home, "--areas", "dc-baltimore,virginia-rest")
+    assert same.returncode == 0, same.stderr
+    assert "no new dump" in same.stdout + same.stderr
+    other = send(fake, home)  # .env's areas: the home area alone
+
+    assert other.returncode == 2
+    assert "was dumped at another commit or for other areas" in other.stderr
+    assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 1
+
+
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [
+        ("dc-baltimore,atlantis", "has no src/config/areas/atlantis.json"),
+        ("dc-baltimore,,virginia", "is not a comma-separated list"),
+        ("virginia,dc-baltimore", "must start with dc-baltimore"),
+        ("virginia", "must start with dc-baltimore"),
+        ("dc-baltimore;virginia", "is not a comma-separated list"),
+    ],
+)
+def test_send_refuses_areas_it_cannot_build(fake, home, given, said) -> None:
+    with_area_files(home, "virginia")
+
+    done = send(fake, home, "--areas", given)
+
+    assert done.returncode == 2
+    assert said in done.stderr
+    assert not any(line.startswith("ship-db") for line in fake.calls().splitlines())
+
+
 def test_send_with_sudo_refused_reads_and_sends_nothing(fake, home) -> None:
     (fake.dir / "sudo_refused").touch()
 
@@ -1166,6 +1242,8 @@ def built_tiles(data: Path) -> None:
             build = root / variant / BUILD
             build.mkdir(parents=True, exist_ok=True)
             (build / "tiles.tar").write_text(variant)
+            (build / "tiles" / "2").mkdir(parents=True, exist_ok=True)
+            (build / "tiles" / "2" / "000.gph").write_text("packed in tiles.tar")
 
 
 def test_the_box_runs_restore_rebuild_export_upload_and_powers_off(fake, home) -> None:
@@ -1606,8 +1684,10 @@ def test_a_reboot_for_another_run_leaves_the_box_and_its_line_to_it(fake, home) 
     assert boot_lines(fake) == [f"@reboot bash box-rebuild.sh {other} # rm-box-rebuild"]
 
 
-def reclaimed_mid_run(fake) -> None:
-    """A run fired and waiting on its job, stopped by a shutdown's SIGTERM."""
+def reclaimed_mid_run(fake, until="FROM procrastinate_jobs WHERE id") -> None:
+    """A run fired and waiting on its job, stopped by a shutdown's SIGTERM once `until` is in
+    the calls (or is true)."""
+    reached = until if callable(until) else lambda: until in fake.calls()
     (fake.dir / "job_status").write_text("doing\n" * 200)
     data = fake.root / "box" / "data"
     proc = subprocess.Popen(
@@ -1628,7 +1708,7 @@ def reclaimed_mid_run(fake) -> None:
     try:
         for _ in range(200):
             # the job's first poll comes after `mark fire`, so the signal lands in the wait
-            if "FROM procrastinate_jobs WHERE id" in fake.calls() and boot_lines(fake):
+            if reached() and boot_lines(fake):
                 break
             time.sleep(0.1)
         proc.send_signal(signal.SIGTERM)
@@ -2836,6 +2916,13 @@ def test_a_refused_fire_leaves_the_box_up(fake, home) -> None:
 # --- import-result.sh -----------------------------------------------------------------
 
 
+def sent_manifest(fake, text: str) -> None:
+    """The run's in/MANIFEST.txt, as send-inputs.sh leaves it."""
+    inputs = fake.in_bucket("in")
+    inputs.mkdir(parents=True, exist_ok=True)
+    (inputs / "MANIFEST.txt").write_text(text)
+
+
 @pytest.fixture
 def result(fake, home):
     """The box's out/ folder in the bucket, as box-rebuild.sh leaves it."""
@@ -2866,6 +2953,7 @@ def result(fake, home):
         cwd=out,
         check=True,
     )
+    sent_manifest(fake, f"commit={COMMIT}\n")
     _, data = home
     (data / "tiles").mkdir()
     return home
@@ -3153,6 +3241,112 @@ def test_a_second_run_after_an_install_goes_straight_to_the_dry_run(fake, result
     assert "pg_restore" not in calls and "pg_dump" not in calls and "sudo tar" not in calls
     assert f"import_cloud_build {BUILD} --overrides-read-at 20261011T070000Z " in calls
     assert "--accept-later-overrides" in calls and "--confirm" not in calls
+
+
+def test_send_accepts_southwest_florida_which_has_no_area_file(fake, home) -> None:
+    done = send(fake, home, "--areas", "dc-baltimore,southwest-florida")
+
+    assert done.returncode == 0, done.stderr
+    manifest = (fake.in_bucket("in") / "MANIFEST.txt").read_text()
+    assert "\nareas=dc-baltimore,southwest-florida\n" in manifest
+
+
+def test_the_swap_refuses_a_trial_built_for_other_areas(fake, result) -> None:
+    """A trial sent with --areas installs (staging, for rating) but is never swapped into a
+    deployment serving other areas without --allow-other-areas."""
+    sent_manifest(fake, f"commit={COMMIT}\nareas=dc-baltimore,virginia-rest\n")
+    assert importing(fake, result).returncode == 0, "the install itself is not refused"
+    (fake.dir / "calls.log").unlink()
+
+    refused = importing(fake, result, "--swap")
+
+    assert refused.returncode == 2
+    assert "made for the areas dc-baltimore,virginia-rest" in refused.stderr
+    assert "--confirm" not in fake.calls()
+
+    done = importing(fake, result, "--swap", "--allow-other-areas")
+
+    assert done.returncode == 0, done.stderr
+    assert "WARNING: run cloud-20261011 was made for dc-baltimore,virginia-rest" in done.stdout
+    assert "--confirm" in fake.calls()
+
+
+def test_the_swap_takes_a_trial_once_the_env_serves_its_areas(fake, result) -> None:
+    sent_manifest(fake, f"commit={COMMIT}\nareas=dc-baltimore,virginia-rest\n")
+    live, _ = result
+    with (live / ".env").open("a") as env:
+        env.write("RM_COVERAGE_AREAS=dc-baltimore,virginia-rest\n")
+    assert importing(fake, result).returncode == 0
+
+    done = importing(fake, result, "--swap")
+
+    assert done.returncode == 0, done.stderr
+    assert "--confirm" in fake.calls()
+
+
+def test_the_swap_takes_the_same_areas_in_another_order(fake, result) -> None:
+    sent_manifest(fake, "areas=dc-baltimore,virginia,western-md-pittsburgh\n")
+    live, _ = result
+    with (live / ".env").open("a") as env:
+        env.write("RM_COVERAGE_AREAS=dc-baltimore,western-md-pittsburgh,virginia\n")
+    assert importing(fake, result).returncode == 0
+
+    done = importing(fake, result, "--swap")
+
+    assert done.returncode == 0, done.stderr
+    assert "WARNING: run" not in done.stdout
+    assert "--confirm" in fake.calls()
+
+
+@pytest.mark.parametrize("areas", ["", "dc-baltimore,virginia"])
+def test_the_swap_stops_when_it_cannot_read_the_runs_areas(fake, result, areas) -> None:
+    """An expired sign-in or a run past the bucket's 14 days: never taken for the home area alone,
+    and never advice to change RM_COVERAGE_AREAS."""
+    live, _ = result
+    with (live / ".env").open("a") as env:
+        env.write(f"RM_COVERAGE_AREAS={areas}\n")
+    assert importing(fake, result).returncode == 0
+    (fake.in_bucket("in") / "MANIFEST.txt").unlink()
+
+    refused = importing(fake, result, "--swap")
+
+    assert refused.returncode == 2
+    assert f"cannot read {fake.url}/in/MANIFEST.txt" in refused.stderr
+    assert "RM_COVERAGE_AREAS" not in refused.stderr
+    assert "--confirm" not in fake.calls()
+
+    done = importing(fake, result, "--swap", "--allow-other-areas")
+
+    assert done.returncode == 0, done.stderr
+    assert f"WARNING: cannot read {fake.url}/in/MANIFEST.txt" in done.stdout
+    assert "--confirm" in fake.calls()
+
+
+def test_the_beta_swap_stops_when_it_cannot_read_the_runs_areas(fake, beta) -> None:
+    assert beta.run().returncode == 0
+    (fake.in_bucket("in") / "MANIFEST.txt").unlink()
+
+    refused = beta.run("--swap")
+
+    assert refused.returncode == 2
+    assert f"cannot read {fake.url}/in/MANIFEST.txt" in refused.stderr
+    assert "db --update-data" not in fake.calls()
+
+
+def test_the_next_line_printed_carries_the_profile(fake, result, beta) -> None:
+    home = importing(fake, result, "--profile", "maps")
+    on_beta = beta.run("--profile", "maps")
+
+    assert f"import-result.sh --profile maps --swap {fake.url}" in home.stdout, home.stderr
+    assert f"import-result.sh --beta --profile maps --swap {fake.url}" in on_beta.stdout
+    assert f"import-result.sh --swap {fake.url}" in importing(fake, result).stdout
+
+
+def test_allow_other_areas_is_the_swaps_alone(fake, result) -> None:
+    done = importing(fake, result, "--allow-other-areas")
+
+    assert done.returncode == 2
+    assert "--allow-other-areas is --swap's" in done.stderr
 
 
 def test_the_swap_refuses_when_nothing_was_installed(fake, result) -> None:
@@ -3507,6 +3701,7 @@ def beta(fake):
     (bundle / "SHA256SUMS").write_text("sums")
     (bundle / "MANIFEST.txt").write_text(f"bundle_format=1\ntiles=standard={BUILD}\n")
     write_go(fake)
+    sent_manifest(fake, f"commit={COMMIT}\n")
 
     class Beta:
         incoming = fake.root / "incoming"
@@ -4180,7 +4375,7 @@ def _approvable(fake, ratings_at_launch: str | None) -> None:
     (beta_dir / "MANIFEST.txt").write_text(f"bundle_format=1\ntiles=standard={BUILD}\n")
     (beta_dir / "SHA256SUMS").write_text("sums\n")
     in_dir = fake.in_bucket("in")
-    in_dir.mkdir()
+    in_dir.mkdir(exist_ok=True)
     launch = f"ratings={ratings_at_launch}\n" if ratings_at_launch else ""
     (in_dir / "MANIFEST.txt").write_text(f"run=cloud-20261011\nread_at=20261011T070000Z\n{launch}")
 
@@ -4283,7 +4478,7 @@ def test_approve_beta_compares_times_only_with_a_fingerprint_made_another_way(
 def test_the_go_written_at_home_lets_the_beta_swap_run(fake, result, beta) -> None:
     fake.in_bucket("beta-go.txt").unlink()
     in_dir = fake.in_bucket("in")
-    in_dir.mkdir()
+    in_dir.mkdir(exist_ok=True)
     (in_dir / "MANIFEST.txt").write_text("read_at=20261011T070000Z\n")
     assert importing(fake, result).returncode == 0
     assert importing(fake, result, "--approve-beta").returncode == 0
@@ -4448,6 +4643,228 @@ def test_the_box_builds_climbs_intervals_and_places_after_the_wait_before_the_re
     assert not (out / "elevation-new.tar").exists(), "no new tiles, no tar"
     assert "after-build.tar" in (out / "SHA256SUMS").read_text()
     assert subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=out).returncode == 0
+
+
+REFRESH = re.compile(r"--entrypoint python3 (\w+) scripts/refresh_places\.py")
+
+
+def places_beside(fake, home, status: str, fetched_by: int = 7) -> Path:
+    """A run whose rebuild (job 7) has fetched its extract, as its stage timings say; returns
+    the places step's folder."""
+    _, home_data = home
+    (home_data / "extracts" / "source.osm.pbf").write_text("clipped")
+    assert send(fake, home).returncode == 0
+    data = fake.root / "box" / "data"
+    built_tiles(data)
+    reports = data / "rebuild" / "reports"
+    reports.mkdir(parents=True)
+    stages = [{"stage": "fetch_extract", "outcome": "completed"}]
+    (reports / "stage-timings.json").write_text(
+        json.dumps({"runs": [{"job_id": fetched_by, "stages": stages}]})
+    )
+    (fake.dir / "job_status").write_text(status)
+    return fake.root / "home" / "cloud-runs" / "cloud-20261011" / "places"
+
+
+def refreshed(fake) -> bool:
+    names = tar_names(fake.in_bucket("out") / "after-build.tar")
+    return "places/frontend/src/amenity-data/food.json" in names and "made" not in names
+
+
+def test_the_places_are_made_beside_the_build_and_taken_after_it(fake, home) -> None:
+    places_beside(fake, home, "doing\n" * 3 + "succeeded\n")
+
+    done, _ = box(fake, CLOUD_POLL_S="1")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    assert REFRESH.findall(calls) == ["places"], "once, in a service no sampler takes for the build"
+    assert calls.index("refresh_places.py") < calls.index("build_climbs")
+    assert "places refreshed: 2 files changed" in done.stdout
+    assert refreshed(fake)
+    override = (fake.root / "box" / "build" / "compose.override.yaml").read_text()
+    assert "extends: { file: compose.yaml, service: rebuild }" in override
+
+
+def test_the_places_wait_for_this_jobs_fetch(fake, home) -> None:
+    """An extract from an earlier run lies there until the fetch: nothing starts from it."""
+    places_beside(fake, home, "doing\n" * 3 + "succeeded\n", fetched_by=6)
+
+    done, _ = box(fake, CLOUD_POLL_S="1")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    assert REFRESH.findall(calls) == ["rebuild"], "made after the build, as before"
+    assert calls.index("build_climbs") < calls.index("refresh_places.py")
+    assert refreshed(fake)
+
+
+def test_a_replaced_extract_has_the_places_made_again_from_it(fake, home) -> None:
+    folder = places_beside(fake, home, "doing\n" * 6 + "succeeded\n")
+    (fake.dir / "places_replace").touch()
+
+    done, data = box(fake, CLOUD_POLL_S="1")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "a retry replaced the extract" in done.stdout
+    assert REFRESH.findall(fake.calls()) == ["places", "places"]
+    assert "docker rm -f rm-box-places" in fake.calls()
+    inode = (data / "extracts" / "source.osm.pbf").stat().st_ino
+    assert (folder / "made").read_text().startswith(f"{inode} ")
+    assert refreshed(fake)
+
+
+def test_places_that_read_a_replaced_extract_are_never_sent(fake, home) -> None:
+    """Replaced after the last poll of the wait: step after sees it and makes them again."""
+    places_beside(fake, home, "doing\nsucceeded\n")
+    (fake.dir / "places_replace").touch()
+
+    done, _ = box(fake, CLOUD_POLL_S="3")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert REFRESH.findall(fake.calls()) == ["places", "rebuild"]
+    assert refreshed(fake)
+
+
+def test_places_that_fail_beside_the_build_are_made_after_it(fake, home) -> None:
+    places_beside(fake, home, "doing\n" * 4 + "succeeded\n")
+    (fake.dir / "places_fails_once").touch()
+
+    done, _ = box(fake, CLOUD_POLL_S="1")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert REFRESH.findall(fake.calls()) == ["places", "rebuild"], "one try beside the build"
+    assert "WARNING: no places" not in done.stdout and refreshed(fake)
+
+
+def test_places_that_hang_never_hold_the_map(fake, home) -> None:
+    places_beside(fake, home, "doing\ndoing\nsucceeded\n")
+    (fake.dir / "places_hang").touch()
+
+    done, _ = box(fake, CLOUD_POLL_S="1", CLOUD_PLACES_LIMIT_S="4")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: no places from this run" in done.stdout
+    assert REFRESH.findall(fake.calls()) == ["places"], "not started again after the limit"
+    assert tar_names(fake.in_bucket("out") / "after-build.tar") == [
+        "climbs.json",
+        "intervals.json",
+        "places-report.txt",
+    ]
+
+
+def went_home_without_places(fake, done) -> None:
+    assert done.returncode == 0, done.stdout + done.stderr
+    said = "stopped at the 6 s limit, and the map goes on without them"
+    assert f"WARNING: no places from this run: {said}" in done.stdout
+    out = fake.in_bucket("out")
+    assert tar_names(out / "after-build.tar") == [
+        "climbs.json",
+        "intervals.json",
+        "places-report.txt",
+    ]
+    report = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "after" / "places-report.txt"
+    assert report.read_text().startswith(f"NO PLACES FILES FROM THIS RUN: {said}\n")
+    assert {f"tiles-{v}.tar" for v in VARIANTS} <= {p.name for p in out.iterdir()}
+    assert not places_running(fake)
+
+
+def held(done) -> int:
+    """Seconds from the wait for the places to the warning that there are none."""
+    at = [
+        re.search(rf"(\d\d):(\d\d):(\d\d)Z?\]? .*{line}", done.stdout)
+        for line in ("waiting for the places files", "WARNING: no places")
+    ]
+    assert all(at), done.stdout
+    began, ended = (int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]) for m in at)
+    return (ended - began) % 86400
+
+
+def test_a_docker_that_hangs_on_the_places_container_never_holds_the_map(fake, home) -> None:
+    places_beside(fake, home, "doing\nsucceeded\n")
+    (fake.dir / "rm_hang").touch()
+
+    done, _ = box(fake, CLOUD_POLL_S="1", CLOUD_PLACES_LIMIT_S="6")
+
+    went_home_without_places(fake, done)
+    assert held(done) < 50, "the limit, and at most 35 s for stopping it"
+
+
+def test_both_tries_at_the_places_share_one_limit(fake, home) -> None:
+    """The first fails just before the limit and the second hangs: not a second limit's wait."""
+    places_beside(fake, home, "doing\nsucceeded\n")
+    (fake.dir / "places_fails_late").write_text("5")
+
+    done, _ = box(fake, CLOUD_POLL_S="1", CLOUD_PLACES_LIMIT_S="6")
+
+    went_home_without_places(fake, done)
+    assert REFRESH.findall(fake.calls()) == ["places", "rebuild"]
+    assert held(done) <= 8
+
+
+def places_running(fake) -> bool:
+    found = subprocess.run(["pgrep", "-f", f"box-places.sh {fake.root}/"], capture_output=True)
+    return found.returncode == 0
+
+
+def test_a_failed_build_stops_the_places(fake, home) -> None:
+    places_beside(fake, home, "doing\ndoing\nfailed\n")
+    (fake.dir / "places_hang").touch()
+
+    done, _ = box(fake, CLOUD_POLL_S="1")
+
+    assert done.returncode == 1
+    assert REFRESH.findall(fake.calls()) == ["places"]
+    assert "docker rm -f rm-box-places" in fake.calls().split("refresh_places.py")[1]
+    assert not places_running(fake)
+
+
+def test_after_a_reclaim_the_places_are_started_again_and_finished_ones_kept(fake, home) -> None:
+    folder = places_beside(fake, home, "")
+    (fake.dir / "places_hang").touch()
+    reclaimed_mid_run(fake, until="refresh_places.py")
+    assert not places_running(fake) and not (folder / "made").exists()
+
+    (fake.dir / "places_hang").unlink()
+    reclaimed_mid_run(fake, until=lambda: (folder / "made").exists())
+    assert REFRESH.findall(fake.calls()) == ["places", "places"], "started again"
+
+    (fake.dir / "job_status").write_text("doing\ndoing\nsucceeded\n")
+    built_tiles(fake.root / "box" / "data")
+    done, _ = box(fake, "--from-boot", CLOUD_POLL_S="1")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert REFRESH.findall(fake.calls()) == ["places", "places"], "the finished files are kept"
+    assert refreshed(fake)
+
+
+def test_the_graphs_go_home_without_the_loose_tiles_they_were_packed_from(fake, home) -> None:
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    for variant in VARIANTS:
+        assert tar_names(fake.in_bucket("out") / f"tiles-{variant}.tar") == [
+            f"{variant}/{BUILD}/tiles.tar"
+        ]
+
+
+def test_shipping_loose_tiles_a_cloud_build_lacks_is_refused_by_name(fake, home) -> None:
+    live, data = home
+    (live / "compose.yaml").write_text("")
+    build = data / "tiles" / "standard" / BUILD
+    build.mkdir(parents=True)
+    (build.parent / "current").symlink_to(BUILD)
+    for name in ("tiles.tar", "admin.sqlite", "tz_world.sqlite", "build-config.json"):
+        (build / name).write_text(name)
+
+    without = ("elevation", "basemap", "photon", "transit", "packs", "frontend", "db")
+    done = fake.run(
+        REPO / "scripts" / "beta" / "ship-data.sh",
+        "--live-dir", str(live), "--stage", str(fake.root / "stage"), "--no-transfer",
+        "--with-tile-dirs", *(arg for part in without for arg in ("--without", part)),
+    )  # fmt: skip
+
+    assert done.returncode == 2
+    assert f"--with-tile-dirs: standard/{BUILD} has no unpacked tiles/" in done.stderr
 
 
 def test_a_failing_after_step_is_a_warning_and_the_run_still_uploads(fake, home) -> None:
