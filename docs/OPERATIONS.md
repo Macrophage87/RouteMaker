@@ -5782,12 +5782,13 @@ the first host to run it is the first test of it.
            --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0 \
            --bbox=-83.7,36.5,-75.2,39.5 --out-dir ~/rmdata/datasets/vdot-aadt-YYYYMMDD
 
-   (125,882 sections with a line). Copy `vdot-aadt-2025/vdot-aadt-2025.geojson` from there into
-   `reference/inputs` and install it with `--volume-source vdot --volume-year 2025
-   --aadt-property ADT` **in place of** any older VDOT count file, never beside one, in one run with every
-   other state's `--volume`: `volume.json` is rewritten from the files given. The rebuild's log
-   warns `no traffic count on any main road in N map square(s) of VA` where a state's file falls
-   short (`states.uncounted_squares`). Some ground may have none published.
+   (125,882 sections with a line; one in several pieces makes several count lines). Copy
+   `vdot-aadt-2025/vdot-aadt-2025.geojson` from there into `reference/inputs` and install it
+   with `--volume-source vdot --volume-year 2025 --aadt-property ADT` **in place of** any
+   older VDOT count file, never beside one, in one run with every other state's `--volume`:
+   `volume.json` is rewritten from the files given. The rebuild's log warns `no traffic count
+   on any main road in N map square(s) of VA` where a state's file falls short
+   (`states.uncounted_squares`). Some ground may have none published.
    New counts don't change reviewed ratings by themselves, but list roads whose count no longer
    fits the one they were rated on as "facts changed since rated".
 
@@ -5804,7 +5805,7 @@ the first host to run it is the first test of it.
    street as rural. Run it with `--extract` and
    `--urban-areas` only: the command above also rewrites `volume.json` from just the
    `--volume` pairs it names, which drops MDOT SHA's counts (and the 10,000-row minimum
-   does not catch it, with about 45,000 rows left). The
+   does not catch it, with about 136,000 rows left). The
    `2026-10-30-owner-wv-county-roads.json` override file assumes it (fixtures/overrides/README.md).
 
    ```sh
