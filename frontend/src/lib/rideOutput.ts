@@ -107,7 +107,7 @@ export const BIG_TEXT_KEY = "routemaker.ride.bigText";
 export const RIDE_TEXT_LABEL = t("Large text during a ride");
 export const RIDE_TEXT_BUTTON = t("Large text");
 export const RIDE_TEXT_HELP =
-  t("The next turn as big as it fits on the top half of the screen, the map below, for bright sun or near sight. The Large text button in a ride turns it on and off too. Kept on this device.");
+  t("Next turn on the top half of the screen, map below. For bright sun or near sight. Also the Large text button in a ride. Kept on this device.");
 
 export function readRideText(store: KeyValueStore | null = browserStore()): RideTextSize {
   try {
@@ -134,7 +134,7 @@ export function writeRideText(size: RideTextSize, store: KeyValueStore | null = 
  */
 export const RIDE_ICONS_KEY = "routemaker.ride.iconsOnly";
 export const RIDE_ICONS_LABEL = t("Icons only on ride buttons");
-export const RIDE_ICONS_HELP = t("The buttons beside the map in a ride show their icons without words, for more map. Screen readers still say each button's name. Kept on this device.");
+export const RIDE_ICONS_HELP = t("Hides the words on the ride's side buttons, for more map. Screen readers still say them. Kept on this device.");
 
 export function readRideIconsOnly(store: KeyValueStore | null = browserStore()): boolean {
   try {

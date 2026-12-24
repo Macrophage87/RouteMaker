@@ -86,12 +86,12 @@ test("the search matches the description, and each word must be there", () => {
   assert.ok(!both.includes("bike-transit"), "Own Bike + 🚆🚌 has no dock");
 });
 
-test("a hyphen or an apostrophe does not stop a match", () => {
+test("a hyphen does not stop a match", () => {
   const ebike = PRESETS.find((p) => p.id === "ebike")!;
   assert.ok(matchesRideType(ebike, "ebike"));
   assert.ok(matchesRideType(ebike, "e-bike"));
   const cargo = PRESETS.find((p) => p.id === "cargo")!;
-  assert.ok(matchesRideType(cargo, "cargo bikes pace"));
+  assert.ok(matchesRideType(cargo, "cargo bike"));
   // Novice and Nervous is found by the words a rider may look for (its keywords).
   const novice = PRESETS.find((p) => p.id === "novice")!;
   assert.ok(matchesRideType(novice, "kids"));

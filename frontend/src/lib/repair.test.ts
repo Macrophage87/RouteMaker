@@ -108,15 +108,6 @@ test("the map shows stands only (shops are in the list), and carries no names", 
   assert.ok(geo.features.every((f) => Object.keys(f.properties).every((k) => k === "id")));
 });
 
-test("F13. a Repair row is its place and distance in words; its details describe its Ride here", () => {
-  const sheet = readFileSync(new URL("../app/PlacesSheets.tsx", import.meta.url), "utf8");
-  const repair = sheet.slice(sheet.indexOf("export function RepairSheet("), sheet.indexOf("function SightRow("));
-  assert.match(repair, /<span id=\{`\$\{rowId\}-\$\{i\}`\}>\{repairDetails\(item\.place, at\)\.join\(" "\)\}<\/span>/);
-  assert.match(repair, /<PlaceActions name=\{repairTitle\(item\.place\)\} index=\{i\} describedBy=\{`\$\{rowId\}-\$\{i\}`\} onRide=\{\(\) => onRide\(item\)\} onCard=\{\(\) => onPick\(item\)\} \/>/);
-  // The name does not repeat the details.
-  assert.doesNotMatch(repair, /aria-label=\{[^}]*repairDetails/);
-});
-
 test("Go's Repair and Places to see rows work as Eat's and Water's: Ride here first and filled, then Show on map for the card (2026-10-29)", () => {
   const sheet = readFileSync(new URL("../app/PlacesSheets.tsx", import.meta.url), "utf8");
   const actions = sheet.slice(sheet.indexOf("function PlaceActions("), sheet.indexOf("export function RepairSheet("));

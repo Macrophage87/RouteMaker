@@ -1614,10 +1614,10 @@ map's credits (301 is about data sources). It is credited where the font is, in 
 
 ## The Mass Ride flow model (literature checked; video check pending: FOLLOWUP-FLOW-CALIBRATION)
 
-- Credit: on the chart's source line, "Riders per minute: estimated from road widths (in
-  DC, DC Open Data, Roadway Block, CC BY 4.0, adapted; elsewhere OpenStreetMap) and DC
-  Bike Party counts; indicative (level roads about ±25%; hill adjustment not yet
-  checked)." The chart reads the segment's usable width (`mass_usable_width_m`), which in
+- Credit: on the chart's source line, "Riders per minute: estimated from road widths and
+  DC Bike Party counts. Widths in DC: DC Open Data, Roadway Block (CC BY
+  4.0, adapted). Elsewhere: OpenStreetMap. Level roads: about ±25%. Hill adjustment: not yet
+  checked." The chart reads the segment's usable width (`mass_usable_width_m`), which in
   DC is the District Department of Transportation's Roadway Block (above) and elsewhere
   OpenStreetMap's lanes and widths; the DC Bike Party counts are the owner's (PLAN item 173).
 - What: `routemaker.flow`, the riders-a-minute figure of the Mass Ride route chart

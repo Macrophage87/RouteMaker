@@ -242,8 +242,7 @@ where a busy road meets there (`:572-576`).
   Where the ride time moved a flagged junction's cost by a foot or more, its
   `intersections` row carries `time_band` (`weekday_rush`, `weekend` or `night`;
   `Event.time_band`, set in `assess`), and the planner adds the words after the figure:
-  "more at rush hour", "a little less at the weekend", or "less at night, when traffic
-  is usually calmer" (decision 468a: "shown in the panel/chart in words ("rush hour")").
+  "more at rush hour", "a little less on weekends", or "less at night" (decision 468a: "shown in the panel/chart in words ("rush hour")").
   Off-peak, with no ride time, where a cap holds at any hour, and on a rated junction it
   is null and nothing is said. Nearby junctions merged into one (a divided road's
   refuge credit, `merge_nearby`) carry the same sum with no ride time

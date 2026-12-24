@@ -184,7 +184,7 @@ export function waterKindLabel(p: WaterPoint): string {
 /** The point's details, each a short sentence: what the map's card and the list say after the kind. */
 export function waterDetails(p: WaterPoint, at: Date = new Date()): string[] {
   const out: string[] = [];
-  if (p.operator === "Throne") out.push(THRONE_DETAIL);
+  if (p.operator === "Throne") out.push(...THRONE_DETAILS);
   if (p.approximate) out.push(APPROXIMATE_DETAIL);
   if (p.bottle) out.push(t("Bottle filler."));
   if (p.fee === "no") out.push(t("Free."));
@@ -205,44 +205,48 @@ export function waterTitle(p: WaterPoint): string {
 
 /** What the map's card says: the kind, the name, the details and the caution (waterInteraction.ts draws it). */
 export function waterCard(p: WaterPoint): { kind: string; name: string | null; details: string[]; caution: string } {
-  return { kind: waterKindLabel(p), name: p.name ?? null, details: waterDetails(p), caution: waterCaution(p) };
+  // A Throne's own line says it is free.
+  const details = waterDetails(p).filter((d) => p.operator !== "Throne" || d !== t("Free."));
+  return { kind: waterKindLabel(p), name: p.name ?? null, details, caution: waterCaution(p) };
 }
 
 /** The standing caution: OSM is volunteers' mapping, and taps get shut off. */
-export const WATER_CAUTION = t("From OpenStreetMap: check it is working before you count on it.");
+export const WATER_CAUTION = t("Check before you go. From OpenStreetMap.");
 
 /**
  * How a Throne smart restroom opens, from Throne's own page (https://thronelabs.co/how-it-works,
  * read 2026-10-11): free, unlocked by the app, a text or a free entry card, 10 minutes a visit.
  */
-export const THRONE_DETAIL =
-  t("Throne smart restroom, free: open the door with the Throne app, by texting THRONE to 202-751-3694 and then the unit number shown by the door, or with a free Throne entry card. 10-minute limit.");
+export const THRONE_DETAILS = [
+  t("Free Throne restroom, 10-minute limit."),
+  t("Open with the Throne app or a free entry card."),
+  t("Or text THRONE to 202-751-3694, then the door's unit number."),
+];
 
 /** For a point placed from the site's street address (the Throne list's units): the pin is the site, not the door. */
-export const APPROXIMATE_DETAIL =
-  t("Approximate location: placed from the site's street address, so the unit may be a block or so from the pin.");
+export const APPROXIMATE_DETAIL = t("Pin is approximate: maybe a block off.");
 
 /**
  * A list's Throne and approximate-pin notes, once under the list and short (the 2026-10-28 audit, P7: "the Throne
- * restroom paragraph repeats on every Throne entry"); a place's own card keeps the full sentences.
+ * restroom paragraph repeats on every Throne entry"); a place's own card keeps the whole of it.
  */
 export const THRONE_SHORT = t("Open with the Throne app or text THRONE to 202-751-3694.");
 export const APPROXIMATE_SHORT = t("Pin is approximate.");
 
-/** Whether a detail is one of the notes a list says once (THRONE_DETAIL, APPROXIMATE_DETAIL), not on each row. */
-export const sheetNoteDetail = (detail: string): boolean => detail === THRONE_DETAIL || detail === APPROXIMATE_DETAIL;
+/** Whether a detail is one of the notes a list says once (THRONE_DETAILS, APPROXIMATE_DETAIL), not on each row. */
+export const sheetNoteDetail = (detail: string): boolean => THRONE_DETAILS.includes(detail) || detail === APPROXIMATE_DETAIL;
 
 /** The notes a list says once, for the details of its rows: each with its short words and its full sentence. */
 export function sheetNotes(details: ReadonlyArray<readonly string[]>): Array<{ short: string; full: string }> {
   const all = details.flat();
   return [
-    ...(all.includes(THRONE_DETAIL) ? [{ short: THRONE_SHORT, full: THRONE_DETAIL }] : []),
+    ...(all.includes(THRONE_DETAILS[0]) ? [{ short: THRONE_SHORT, full: THRONE_DETAILS.join(" ") }] : []),
     ...(all.includes(APPROXIMATE_DETAIL) ? [{ short: APPROXIMATE_SHORT, full: APPROXIMATE_DETAIL }] : []),
   ];
 }
 
 /** The caution for a unit from the Throne hand list, which is not in OpenStreetMap. */
-export const THRONE_CAUTION = t("From Throne Labs and city sources, not OpenStreetMap: check the Throne app before you count on it.");
+export const THRONE_CAUTION = t("Check the Throne app before you go. From Throne Labs and city sources.");
 
 /** The caution a point's card ends with. */
 export function waterCaution(p: WaterPoint): string {
@@ -325,14 +329,14 @@ export function waterAlongRoute(line: readonly LonLat[], points: readonly WaterP
 export const ON_ROUTE_M = 15;
 
 /**
- * One line of the list, everything in words:
- * "At 4.2 mi (6.8 km): Drinking water, Mile 4 fountain, 200 ft (61 m) off the route. Bottle filler. Free."
+ * One place of the list, a fact a line: "Drinking water, Mile 4 fountain.", "At 4.2 mi (6.8 km), 200 ft (61 m) off the
+ * route.", "Bottle filler.", "Free."
  */
-export function waterAlongText(item: WaterAlong, listed = false, at: Date = new Date()): string {
+export function waterAlongLines(item: WaterAlong, listed = false, at: Date = new Date()): string[] {
   const off = item.offM < ON_ROUTE_M ? t("on the route") : t("{distance} off the route", { distance: formatDistance(item.offM) });
   // In a list (`listed`), a Throne's how-to and an approximate pin are said once under it (sheetNotes), not here.
   const details = waterDetails(item.point, at).filter((d) => !(listed && sheetNoteDetail(d)));
-  return [t("At {distance}: {place}, {off}.", { distance: formatDistance(item.alongM), place: waterTitle(item.point), off }), ...details].join(" ");
+  return [`${waterTitle(item.point)}.`, t("At {distance}, {off}.", { distance: formatDistance(item.alongM), off }), ...details];
 }
 
 /** The list's count line: "3 along your route: 1 with drinking water, 1 untreated water source, 2 restrooms." */

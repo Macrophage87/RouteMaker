@@ -3789,8 +3789,8 @@ function showJunctionCard(map: MapLibreMap, item: JunctionItem, takeFocus: boole
 }
 
 /**
- * A closure's card (v0.7.0, lib/closureMap.ts closureCard): what is closed, the source named and linked, when it
- * applies, the delay on this route, and "Route through anyway" or Undo. A dialog named for the closure; its close
+ * A closure's card (v0.7.0, lib/closureMap.ts closureCard): what is closed, when it applies, the delay on this
+ * route, the source named and linked, and "Route through anyway" or Undo. A dialog named for the closure; its close
  * button takes the focus, and Escape closes it. A list card (markers on one spot, P11) holds each card in a list,
  * under one heading.
  */
@@ -3812,7 +3812,7 @@ function showClosureCard(map: MapLibreMap, at: LonLat, card: ClosureCard | Closu
     named = card.heading;
   } else {
     body.append(...closureCardParts(card, true, (bypass) => onAction(bypass, 0)));
-    named = `${card.heading}: ${card.what}`;
+    named = card.what ? `${card.heading}: ${card.what}` : card.heading;
   }
   const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, focusAfterOpen: false, offset: 16, className: "closure-popup" })
     .setLngLat(at)
@@ -3841,8 +3841,17 @@ function closureCardParts(card: ClosureCard, withHeading: boolean, onAction: (by
     heading.textContent = card.heading;
     parts.push(heading);
   }
-  const what = document.createElement(withHeading ? "p" : "strong");
-  what.textContent = card.what;
+  const line = (text: string, className = "", tag = "p") => {
+    if (!text) return;
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    parts.push(element);
+  };
+  line(card.what, "", withHeading ? "p" : "strong");
+  line(card.when);
+  // A notice's text is the agency's own paragraph: not in bold.
+  line(card.effect, card.notice ? "" : "closure-card-effect");
   const source = document.createElement("p");
   source.className = "closure-card-source";
   if (card.source.url) {
@@ -3855,16 +3864,7 @@ function closureCardParts(card: ClosureCard, withHeading: boolean, onAction: (by
   } else {
     source.textContent = card.source.name;
   }
-  parts.push(what, source);
-  if (card.when) {
-    const when = document.createElement("p");
-    when.textContent = card.when;
-    parts.push(when);
-  }
-  const effect = document.createElement("p");
-  effect.className = "closure-card-effect";
-  effect.textContent = card.effect;
-  parts.push(effect);
+  parts.push(source);
   if (card.action) {
     const action = card.action;
     const press = document.createElement("button");

@@ -80,35 +80,31 @@ export function stationLabel(
   return why ? `${base}, ${why}` : base;
 }
 
+/** The same facts apart, as its button shows them under the name: a fact a cell. */
+export function stationFacts(station: NearbyStation): string[] {
+  const why = wayWords(station);
+  return [`${Math.round(station.percent_full)}% full`, ...stationCounts(station).split(", "), stationDistance(station.distance_m), ...(why ? [why] : [])];
+}
+
 /** The section's heading. */
 export function stationsHeading(action: StationAction): string {
   return action === "pickup" ? "Nearby stations to pick up a bike" : "Nearby stations to return a bike";
 }
 
-/**
- * The one line that says what the list is: the criterion, the order, and that the rider chooses.
- * `directed`: the trip's other end is placed, so stations on the rider's way come first.
- */
-export function stationsLede(action: StationAction, directed = false): string {
-  if (!directed) {
-    return action === "pickup"
-      ? "The 3 nearest stations at least 3/4 full, so a bike is likely to be there. Choose one to start the ride from it."
-      : "The 3 nearest stations at most 1/4 full, so a space is likely to be free. Choose one to end the ride at it.";
-  }
-  return action === "pickup"
-    ? "3 stations at least 3/4 full, so a bike is likely to be there. Stations on your way come first; one behind you counts its extra riding as walking. Choose one to start the ride from it."
-    : "3 stations at most 1/4 full, so a space is likely to be free. Stations on your way in come first; one past your destination counts its extra riding as walking. Choose one to end the ride at it.";
+/** The one line that says what the list is; the status line says its order. */
+export function stationsLede(action: StationAction): string {
+  return action === "pickup" ? "At least 3/4 full, so likely a bike." : "At most 1/4 full, so likely a space.";
 }
 
 /** What the status line says once a list has loaded. */
 export function stationsListed(count: number, directed: boolean): string {
   const what = count === 1 ? "station" : "stations";
-  return `${count} nearby ${what} listed, ${directed ? "on your way first" : "nearest first"}.`;
+  return `${count} ${what}, ${directed ? "on your way first" : "nearest first"}.`;
 }
 
 /** Said when the list is empty, or could not be had. */
 export function stationsEmpty(action: StationAction, availability: NearbyStationsAnswer["availability"]): string {
-  if (availability === "unknown") return "Station availability is not available right now, so no list can be shown.";
+  if (availability === "unknown") return "Station counts are unavailable right now.";
   return action === "pickup"
     ? "No station nearby is at least 3/4 full right now."
     : "No station nearby is at most 1/4 full right now.";
@@ -117,8 +113,8 @@ export function stationsEmpty(action: StationAction, availability: NearbyStation
 /** The reading's age, said once under a list. */
 export function stationsFreshness(availability: NearbyStationsAnswer["availability"]): string {
   return availability === "stale"
-    ? "From a minute or two ago: the live count did not answer just now."
-    : "Live counts, a minute or so old at most.";
+    ? "Not live: counts are a minute or two old."
+    : "Live counts, about a minute old at most.";
 }
 
 /** What is said when a station is chosen, or the choice is cleared. */

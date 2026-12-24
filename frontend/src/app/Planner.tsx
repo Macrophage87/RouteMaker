@@ -527,7 +527,7 @@ const PointBoxes = planScoped(function PointBoxes(props: PointBoxesProps) {
       {showAdd && (
         <div className="add-stop-row">
           {/* A full plan: the reason in place of the box, whose pick could add nothing (Best order still works). */}
-          {full ? <p className="hint">{t("The route has as many points as it can take, so no stop can be added.")}</p> : search("add")}
+          {full ? <p className="hint">{t("The route is full. Remove a point to add a stop.")}</p> : search("add")}
           {/* Best order (OWNER-DECISIONS 449), beside Add a stop (Stephen 2026-10-17), with two or more stops to order;
               aria-disabled while the order is found (the focus stays on it, a press says it is still working),
               with the same label, so the row does not reflow under a finger. */}

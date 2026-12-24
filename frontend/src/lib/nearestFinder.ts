@@ -34,7 +34,7 @@ import { t } from "./i18n.ts";
 
 export const NEAREST_SUMMARY = t("Find the nearest water, restroom or Metro");
 export const NEAREST_HELP =
-  t("Tap a place's name on the map to see what's there. Ride here plans a route to it in place of your plan; Undo puts your plan back.");
+  t("Tap a place on the map for its card. Ride here replaces your plan; Undo brings it back.");
 
 export interface NearestList {
   kind: NearestKind;
@@ -140,7 +140,7 @@ export function NearestFinder(props: FinderProps): ReactElement {
                   nearbyShort(item),
                   // Its details (opening hours, access) behind a native fold.
                   details.length > 0 &&
-                    h("details", { className: "nearest-details" }, h("summary", null, t("Details"), h("span", { className: "visually-hidden" }, t(" of {place}", { place: item.place.title }))), h("p", { className: "hint" }, details.join(" "))),
+                    h("details", { className: "nearest-details" }, h("summary", null, t("Details"), h("span", { className: "visually-hidden" }, t(" of {place}", { place: item.place.title }))), ...details.map((d) => h("p", { key: d, className: "hint" }, d))),
                 ),
                 h(
                   "span",

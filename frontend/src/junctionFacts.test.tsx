@@ -94,7 +94,7 @@ test("an unrated move a one-way rules out is drawn and said as not possible, fro
   assert.equal(card.querySelectorAll(".junction-arrow-impossible").length, 3);
   const label = (heading: string) =>
     [...card.querySelectorAll("button.junction-way")].map((b) => b.getAttribute("aria-label") ?? "").find((l) => l.startsWith(heading)) ?? "";
-  assert.match(label("Heading south"), /Left turn onto or off Rhode Island Ave NE: not possible here/);
+  assert.match(label("Heading south"), /Left turn at Rhode Island Ave NE: not possible here/);
   // Northbound the left is legal, only unrated: not drawn, not called impossible.
   assert.doesNotMatch(label("Heading north"), /Left turn/);
   // Some lefts can be made, so the list does not say the left is impossible.
@@ -106,7 +106,7 @@ test("an unrated move every way in rules out is said in the list", async () => {
   const moves = J.moves.filter((m) => m.move !== "left");
   const card = ratedMapCardBody({ ...J, moves });
   await attachJunctionFacts(card, J, moves, null, undefined, answering({ ...FACTS, roads }));
-  assert.match(card.querySelector(".junction-card-moves")?.textContent ?? "", /Left turn onto or off Rhode Island Ave NE: not possible here/);
+  assert.match(card.querySelector(".junction-card-moves")?.textContent ?? "", /Left turn at Rhode Island Ave NE: not possible here/);
 });
 
 test("an unrated left the roads allow both ways is not drawn and not called impossible", async () => {
@@ -129,12 +129,12 @@ test("a rated move whose way in or out a one-way closes is drawn as not possible
   assert.equal(card.querySelectorAll(".junction-arrow-impossible").length, 3);
   const label = (heading: string) =>
     [...card.querySelectorAll("button.junction-way")].map((b) => b.getAttribute("aria-label") ?? "").find((l) => l.startsWith(heading)) ?? "";
-  assert.match(label("Heading south"), /Straight across Rhode Island Ave NE: not possible here/);
+  assert.match(label("Heading south"), /Across Rhode Island Ave NE: not possible here/);
   assert.doesNotMatch(label("Heading south"), /LTS/);
-  assert.match(label("Heading north"), /Straight across Rhode Island Ave NE LTS 3/);
+  assert.match(label("Heading north"), /Across Rhode Island Ave NE LTS 3/);
   // Each is made from some way in, so the list keeps its rated rows and says nothing is impossible.
   const list = card.querySelector(".junction-card-moves")?.textContent ?? "";
-  assert.match(list, /Straight across Rhode Island Ave NE/);
+  assert.match(list, /Across Rhode Island Ave NE/);
   assert.doesNotMatch(list, /not possible/);
 });
 
@@ -155,7 +155,7 @@ test("the drawing opens on the hardest movement's way in, a tap shows another wa
   const north = ways.find((b) => b.getAttribute("aria-label")?.startsWith("Heading north"));
   assert.match(north?.getAttribute("aria-label") ?? "", /^Heading north, \S/, "named with its road");
   // The drawing is hidden from screen readers, so the button names the moves it shows.
-  assert.match(north?.getAttribute("aria-label") ?? "", /: (Straight across|Left turn onto or off|Straight on along) Rhode Island Ave NE /);
+  assert.match(north?.getAttribute("aria-label") ?? "", /: (Across|Left turn at|Along) Rhode Island Ave NE /);
   // The instruction once, on the card; why each is rated once, inside the facts.
   assert.match(card.querySelector(".junction-facts")?.textContent ?? "", /Each is rated once, for its hardest approach\./);
   assert.ok(north);
@@ -222,7 +222,7 @@ test("a side road at a sharp angle keeps its left, and a route in from it opens 
   assert.equal(ways.length, 2, "one dot north, one shared dot south");
   const pressed = card.querySelector<HTMLButtonElement>('button.junction-way[aria-pressed="true"]');
   assert.equal(pressed?.dataset.from, "180", "the route's way in is the shared dot");
-  assert.match(pressed?.getAttribute("aria-label") ?? "", /Left turn onto or off/);
+  assert.match(pressed?.getAttribute("aria-label") ?? "", /Left turn at/);
   // The side road's left is drawn and bold; the main road's straight on from the same dot is faded.
   const left = card.querySelector('.junction-arrow-left[data-from="150"]');
   assert.equal(left?.getAttribute("display"), "inline", "the side road's left shows");
@@ -263,10 +263,10 @@ test("the card gets the drawing in each movement's colour and the facts, records
   const rows = [...details.querySelectorAll(".road-facts-row")].map((row) => row.textContent ?? "");
   assert.equal(rows.length, 4);
   const moveRows = [...card.querySelectorAll(".junction-card-moves li")].map((li) => li.textContent);
-  assert.deepEqual(moveRows.map((r) => r?.split(":")[0]), [
-    "Straight across Rhode Island Ave NE",
-    "Left turn onto or off Rhode Island Ave NE",
-    "Straight on along Rhode Island Ave NE",
+  assert.deepEqual(moveRows.map((r) => r?.split(" LTS")[0]), [
+    "Across Rhode Island Ave NE",
+    "Left turn at Rhode Island Ave NE",
+    "Along Rhode Island Ave NE",
   ], "each movement named by the road it is rated against");
   assert.match(rows[0], /Control: Traffic signal, from a record.*OpenStreetMap/);
   assert.match(rows[3], /Traffic: Not counted estimated/);
@@ -393,6 +393,21 @@ test("a route's junction card gets the control line from the facts", async () =>
   assert.equal(card.querySelector("strong")?.nextElementSibling?.textContent, "Traffic signal");
 });
 
+test("a route's junction card says its control once, in this route's words", async () => {
+  const { junctionCardBody } = await import("./lib/junctionCard.ts");
+  const { junctionItems } = await import("./lib/intersectionMarkers.ts");
+  const said = async (control: string, control_key: string) => {
+    const junction = { m: 1609, lon: -77.03, lat: 38.9, severity: "red", reason: `Crossing a 4-lane road, ${control} (rated LTS 4)`, crossed_tier: 4, movement: "straight", control: "stop", kind: "crossing", cost_ft: 4000 };
+    const [item] = junctionItems({ intersections: [{ ...junction, rated: { move: "cross", level: 4, moves: J.moves } }] } as never);
+    const card = junctionCardBody(item);
+    await attachJunctionFacts(card, J, J.moves, "cross", undefined, answering({ ...FACTS, control_key } as never));
+    return [...card.querySelectorAll(".junction-control, .junction-card-control")].map((p) => p.textContent);
+  };
+  assert.deepEqual(await said("stop sign on your side", "stop"), ["Stop sign on your side"]);
+  assert.deepEqual(await said("no signal mapped", "none"), ["No signal mapped"]);
+  assert.deepEqual(await said("cross traffic stops", "stop"), ["Stop sign", "Cross traffic stops"]);
+});
+
 test("on a route's junction card the rows take the road's name and keep this route's mark", async () => {
   const { junctionCardBody } = await import("./lib/junctionCard.ts");
   const { junctionItems } = await import("./lib/intersectionMarkers.ts");
@@ -408,7 +423,7 @@ test("on a route's junction card the rows take the road's name and keep this rou
   const card = junctionCardBody(item);
   await attachJunctionFacts(card, J, J.moves, "left", undefined, answering(FACTS));
   const rows = [...card.querySelectorAll(".junction-card-moves li")].map((li) => li.textContent ?? "");
-  assert.ok(rows.some((r) => r.startsWith("Left turn onto or off Rhode Island Ave NE: LTS 4") && r.endsWith("(this route)")), rows.join(" | "));
+  assert.ok(rows.slice(0, 1).some((r) => r.startsWith("Your route Left turn at Rhode Island Ave NE LTS 4")), rows.join(" | "));
   const ways = [...card.querySelectorAll("button.junction-way")].map((b) => b.getAttribute("aria-label") ?? "");
-  assert.ok(ways.some((w) => w.includes("Straight across Rhode Island Ave NE")), "the way-in buttons say it the same way");
+  assert.ok(ways.some((w) => w.includes("Across Rhode Island Ave NE")), "the way-in buttons say it the same way");
 });

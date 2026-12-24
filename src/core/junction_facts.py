@@ -63,18 +63,17 @@ CONTROL_WORDS = {
     "crosswalk only": "Marked crosswalk, no signal or sign",
 }
 CONTROL_USE = (
-    "A signal stops the traffic, so crossing is mostly a wait; with a stop or yield sign on the "
-    "rider's road the rider waits for a gap, and the lanes, speed and traffic of the busier road "
-    "decide how hard that is."
+    "At a signal, crossing is mostly a wait. At your own stop or yield sign you wait for a gap: "
+    "the busier road's lanes, speed and traffic decide how hard that is."
 )
 NO_CONTROL_DETAIL = (
-    "Nothing is mapped here, so the raters took it as having no signal or sign. A signal or stop "
-    f"sign mapped in OpenStreetMap replaces this at the next rating. {CONTROL_USE}"
+    "Nothing is mapped here, so the raters assumed no signal or sign. One mapped in OpenStreetMap "
+    f"replaces this at the next rating. {CONTROL_USE}"
 )
 # Said under every junction's facts: what the raters had no record of (the brief's own list).
 ASSUMED = (
-    "No map holds the signal timing, which approaches stop, sight lines or island width, so the "
-    "raters took the ordinary case for those. The waits are their estimates."
+    "Not on any map, so assumed ordinary: signal timing, which approaches stop, sight lines, "
+    "island width. Waits are the raters' estimates."
 )
 
 

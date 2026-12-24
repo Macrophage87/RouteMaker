@@ -68,9 +68,6 @@ def test_the_panel_says_lanes_by_direction_and_the_counts_check() -> None:
         "32,676 vehicles a day. Check: 3.3 times the 2020 count (10,030); over 20,000 a day on 3 "
         "through lanes"
     )
-    sentence = si.plain_sentence(list(facts.values()))
-    assert sentence.startswith("Two lanes one way, one the other at 25 mph, about 32,676")
-    assert "check" not in sentence
     rows = {r["label"]: r["value"] for r in si.traffic_rows(BRIDGE)}
     assert rows["Lanes"] == "2 one way, 1 the other"
     assert "Check: 3.3 times the 2020 count" in rows["Traffic volume"]

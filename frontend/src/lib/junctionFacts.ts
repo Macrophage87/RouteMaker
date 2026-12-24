@@ -45,7 +45,7 @@ export interface JunctionFacts {
 }
 
 export const FACTS_HEADING = t("What the rating rests on");
-export const ONE_RATING_NOTE = t("Tap a dot to see the movements from that way in.");
+export const ONE_RATING_NOTE = t("Tap a dot to see the turns from there.");
 /** Said inside "What the rating rests on": the drill-down, not the card (simplicity review, v0.37.0). */
 export const HARDEST_APPROACH_NOTE = t("Each is rated once, for its hardest approach.");
 
@@ -538,6 +538,9 @@ export function junctionControlLine(control: JunctionControl): HTMLParagraphElem
 function setControlLine(body: HTMLElement, control: JunctionControl): void {
   const line = junctionControlLine(control);
   const had = body.querySelector(".junction-control");
+  // A route's card already says this route's own control ("Stop sign on your side"): not the same thing twice.
+  const own = body.querySelector(".junction-card-control")?.textContent;
+  if (own && (own.startsWith(line.textContent ?? "") || (control === "none" && own.startsWith("No signal")))) return;
   if (had) had.replaceWith(line);
   else if (body.firstElementChild) body.firstElementChild.after(line);
   else body.prepend(line);
@@ -676,12 +679,12 @@ export function junctionFactsSection(facts: JunctionFacts): HTMLDetailsElement {
 
 /**
  * Each movement named by the road it is rated against, the busiest one here (the owner, 2026-12-11: "crossing vs
- * riding along isn't clear"): "Straight across Rhode Island Ave NE".
+ * riding along isn't clear"): "Across Rhode Island Ave NE".
  */
 export function movementWords(move: RatedMove["move"], road: string): string {
-  if (move === "cross") return t("Straight across {road}", { road });
-  if (move === "left") return t("Left turn onto or off {road}", { road });
-  return t("Straight on along {road}", { road });
+  if (move === "cross") return t("Across {road}", { road });
+  if (move === "left") return t("Left turn at {road}", { road });
+  return t("Along {road}", { road });
 }
 
 /** The busiest road's short name, where it has one: the movements are rated against it. */
@@ -719,19 +722,18 @@ export async function attachJunctionFacts(
     note.textContent = ONE_RATING_NOTE;
     // The ways-in group already carries this sentence as its name: read once, not twice.
     note.setAttribute("aria-hidden", "true");
-    // Under the title and its control line.
-    const above = body.querySelector(".junction-control") ?? body.firstElementChild;
+    // Under the title, its control line and where it is.
+    const above = body.querySelector(".junction-card-where") ?? body.querySelector(".junction-control") ?? body.firstElementChild;
     if (above) above.after(figure);
     else body.prepend(figure);
     const list = body.querySelector(".junction-card-moves");
     const main = busiestRoad(facts.roads);
-    // The list's rows, one a movement in the raters' order, named by the road instead of "Crossing" and the like.
+    // The list's rows, named by the road instead of "Crossing" and the like.
     if (list && main) {
-      [...list.children].forEach((row, i) => {
-        const move = moves[i]?.move;
-        const plain = move ? t(RATED_MOVE_WORDS[move]) : "";
-        if (move && row.textContent?.startsWith(plain)) row.textContent = movementWords(move, main) + row.textContent.slice(plain.length);
-      });
+      for (const row of list.querySelectorAll<HTMLElement>("li[data-move]")) {
+        const label = row.querySelector(".junction-move-label");
+        if (label) label.textContent = movementWords(row.dataset.move as RatedMove["move"], main);
+      }
     }
     // Each unrated movement no way in allows (a one-way's wrong way), said in the list too.
     const all = shapeArrows(facts.roads, moves);
@@ -747,7 +749,7 @@ export async function attachJunctionFacts(
         list.append(row);
       }
     }
-    (list ?? figure).after(note);
+    figure.after(note);
   }
   body.append(junctionFactsSection(facts));
   return true;

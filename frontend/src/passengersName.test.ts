@@ -60,7 +60,7 @@ test("a sentence names it as the label does, never as 'carrying people'", () => 
 
 test("the Cargo Bike card's words cover passengers", () => {
   const card = PRESETS.find((p) => p.id === "cargo");
-  assert.match(card?.description ?? "", /cargo or with passengers/);
+  assert.match(card?.description ?? "", /cargo or passengers/);
   assert.doesNotMatch(card?.description ?? "", OLD_NAME);
 });
 

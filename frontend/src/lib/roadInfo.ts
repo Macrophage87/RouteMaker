@@ -193,8 +193,6 @@ export interface SegmentInfo {
   facts?: RoadFact[];
   /** How much of the level rests on records; null with no facts, absent from an older API. */
   evidence?: RoadEvidence | null;
-  /** The road in one plain sentence from its facts; null with none, absent from an older API. */
-  plain?: string | null;
   /** Why the road has its level, in plain words (the owner, 2026-11-13); absent from an older API. */
   narrative?: string | null;
 }
@@ -307,11 +305,11 @@ export const SNAP_RADIUS_M = 30;
 export const NO_ROAD_HINT = `No road or path within about ${formatRadius(SNAP_RADIUS_M)} of this spot.`;
 export const STREET_VIEW_TEXT = "Street View";
 /** Street View's one-line privacy note, its link's description. */
-export const STREET_VIEW_NOTE = t("Opens in a new tab; Google gets this spot only if you follow the link.");
+export const STREET_VIEW_NOTE = t("Opens in a new tab. Google gets this spot only if you open it.");
 /** The bottom row's OpenStreetMap editor link (OWNER-DECISIONS 441m). */
 export const OSM_EDIT_TEXT = t("Edit in OSM");
 export const OSM_EDIT_NOTE =
-  t("Opens OpenStreetMap's editor for this way. Needs an OpenStreetMap account; don't copy from Google Street View.");
+  t("Needs an OpenStreetMap account. Don't copy from Google Street View.");
 export const DETAILS_TEXT = t("Details and sources");
 export const INFO_BUTTON_LABEL = t("Road info at map center");
 /** The map's small disclosure by its zoom buttons (OWNER-DECISIONS 450) and the two map-center actions it holds. */
@@ -511,6 +509,30 @@ export function shownFacts(info: SegmentInfo): RoadFact[] {
   return Array.isArray(info.facts) ? info.facts : [];
 }
 
+/** The facts in view on the card, in the order a rider needs them; the rest wait in Details and sources. */
+const CARD_FACTS = ["lanes", "speed", "traffic", "facility", "bus_lane", "bus_lane_osm", "pavement"];
+export function cardFacts(info: SegmentInfo): RoadFact[] {
+  return CARD_FACTS.flatMap((id) => shownFacts(info).filter((fact) => fact.id === id));
+}
+export function detailFacts(info: SegmentInfo): RoadFact[] {
+  return shownFacts(info).filter((fact) => !CARD_FACTS.includes(fact.id));
+}
+
+/** The summary's lines on the card but the level and its why (LevelBox says those): what stops or warns a rider
+ * first (`first`, over the level), then the rest, bike access leading. */
+export function cardLines(info: SegmentInfo | null, rows: SummaryRow[]): { first: SummaryRow[]; rest: SummaryRow[] } {
+  const closed = info?.open === false && info.mtb_trail !== true;
+  const lines = rows.filter((r) => r.id !== "stress" && r.id !== "why");
+  const first = lines.filter((r) => r.id === "walk" || r.id === "hazard" || (closed && r.id === "bikes"));
+  const bikesFirst = (a: SummaryRow, b: SummaryRow) => Number(b.id === "bikes") - Number(a.id === "bikes");
+  return { first: first.sort(bikesFirst), rest: lines.filter((r) => !first.includes(r)).sort(bikesFirst) };
+}
+
+/** Why the level goes under the fact lines: they say it first. Avoid's reason, and a path's, stays with the level. */
+export function whyFollowsFacts(info: SegmentInfo): boolean {
+  return info.tier !== 5 && cardFacts(info).length > 0;
+}
+
 /** The word a fact's kind is said with, in view and to a screen reader, so the mark is never the only cue. */
 export const FACT_KIND_WORDS: Record<RoadFact["kind"], string> = {
   record: t("from a record"),
@@ -520,6 +542,13 @@ export const FACT_KIND_WORDS: Record<RoadFact["kind"], string> = {
 /** The line under a fact: its source and date, "DDOT count, 2023". */
 export function factSourceLine(fact: RoadFact): string {
   return [fact.source, fact.date].filter(Boolean).join(", ");
+}
+
+/** What the (i) opens: the source, unless the longer note names it, then the note. */
+export function factNote(fact: RoadFact): string {
+  const source = factSourceLine(fact);
+  const detail = fact.detail ?? "";
+  return !source || detail.startsWith("Source:") ? detail : `${source}. ${detail}`.trim();
 }
 
 /** The (i) button's name: "About Traffic". */
@@ -542,10 +571,11 @@ export function originText(origin: InfoOrigin): string {
   return origin === "centre" ? "nearest the map center" : "nearest the spot you picked";
 }
 
-/** The line under the heading: the kind and where, "Main road, nearest the spot you picked". */
+/** The line under the heading: the kind ("Main road"), and where for the keyboard's map center or with no kind. */
 export function subtitle(state: InfoState, origin: InfoOrigin): string {
   const where = originText(origin);
   const kind = state.kind === "ready" && state.info.found ? state.info.kind : null;
+  if (kind && origin === "spot") return kind;
   return kind ? `${kind}, ${where}` : where[0].toUpperCase() + where.slice(1);
 }
 
