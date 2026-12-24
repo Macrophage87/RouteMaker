@@ -282,8 +282,7 @@ ACCESS_WORDS = {
     # `restricted_areas.atv_closures`: no rule found says bikes may use them.
     "atv": (
         False,
-        "Closed: an ATV and dirt-bike trail where bike access is unclear, likely a permit area"
-        " such as West Virginia's Hatfield-McCoy trails (W. Va. Code 20-14-8)"
+        "Closed: an ATV and dirt-bike trail; bike access is unclear"
         " (closed unless there is evidence bikes are allowed)",
     ),
     # Federal law, 36 CFR 4.30 (`restricted_areas.nps_closures`).

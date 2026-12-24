@@ -40,9 +40,8 @@ def judged(tags, osm_id=1, **kwargs):
         {"highway": "path", "atv": "designated", "motorcycle": "designated"},
         {**HATFIELD_MCCOY, "name": "Trail 12", "surface": "dirt"},
         {**HATFIELD_MCCOY, "ohv": "yes"},
-        # A foot or access permission says nothing of bicycles.
+        # A foot permission says nothing of bicycles.
         {**HATFIELD_MCCOY, "foot": "yes"},
-        {**HATFIELD_MCCOY, "access": "permissive"},
         # A bicycle value the tag rules do not close is judged like none.
         {**HATFIELD_MCCOY, "bicycle": "unknown"},
     ],
@@ -121,7 +120,7 @@ def test_the_map_panel_words_the_reason():
 
     assert facility.bike_access_reason(HATFIELD_MCCOY, no_bicycle="atv") == "atv"
     is_open, words = segment_info.ACCESS_WORDS["atv"]
-    assert not is_open and "unclear" in words and "20-14-8" in words
+    assert not is_open and "unclear" in words
     assert "banned" not in words
     assert segment_info.ACCESS_SHORT["atv"] == "ATV trail, bike access unclear"
 
@@ -143,3 +142,22 @@ def test_the_report_lists_the_trail():
     assert csv.splitlines()[0].startswith("way_id,place,")
     assert "Trail 12" in csv and ",closed," in csv and ",open," in csv
     assert "atv=yes motorcycle=yes" in csv
+
+
+def test_atv_values_read_case_and_lists():
+    from pipeline.restricted_areas import atv_trail
+
+    assert atv_trail({"highway": "path", "atv": "Yes;designated", "motorcycle": "designated"})
+
+
+def test_atv_path_open_to_the_public_stays_open():
+    from pipeline.restricted_areas import CLOSED, atv_closures
+
+    ways = [
+        (
+            1,
+            {"highway": "path", "atv": "yes", "motorcycle": "yes", "access": "permissive"},
+            [(-81.0, 37.5), (-81.0, 37.51)],
+        )
+    ]
+    assert all(w.status != CLOSED for w in atv_closures(ways))

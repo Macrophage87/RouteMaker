@@ -1849,9 +1849,14 @@ def atv_trail(tags) -> bool:
     yes or designated)."""
     return (
         tags.get("highway") == "path"
-        and tags.get("atv") in ATV_MOTOR_VALUES
-        and tags.get("motorcycle") in ATV_MOTOR_VALUES
+        and bool(_values(tags.get("atv")) & ATV_MOTOR_VALUES)
+        and bool(_values(tags.get("motorcycle")) & ATV_MOTOR_VALUES)
     )
+
+
+def _values(value) -> set[str]:
+    """A tag's values, lowercased, split on ';'."""
+    return {part.strip().lower() for part in str(value or "").split(";") if part.strip()}
 
 
 def _atv_shown_tags(tags) -> str:
@@ -1881,7 +1886,9 @@ def atv_closures(
             continue
         if osm_id in reopened and reopened_by_override(tags):
             status, why = OPEN, WHY_OVERRIDE
-        elif any(tags.get(key) in PUBLIC_BICYCLE for key in BICYCLE_KEYS):
+        elif any(tags.get(key) in PUBLIC_BICYCLE for key in BICYCLE_KEYS) or (
+            tags.get("access") in PUBLIC_ACCESS and tags.get("bicycle") is None
+        ):
             status, why = OPEN, WHY_TRACK_TAGGED_OPEN
         elif osm_id in bicycle_routes:
             status, why = OPEN, WHY_ATV_ROUTE
