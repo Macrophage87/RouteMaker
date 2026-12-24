@@ -1060,12 +1060,6 @@ button.secondary {
   line-height: 1.6;
 }
 
-.plan-phrase {
-  display: inline;
-  padding: 0;
-  min-height: 0;
-}
-
 .plan-route,
 .plan-routing,
 .plan-change {
@@ -1691,8 +1685,7 @@ dialog.ride-types::backdrop {
   margin: 8px 0 0;
 }
 
-.ride-type-group h3,
-.ride-sheet-group h4 {
+.ride-type-group h3 {
   margin: 16px 0 0;
   font-size: 1rem;
 }
@@ -3270,11 +3263,12 @@ dialog.weight-dialog h2 {
   }
 
   .app.go-mode:has(.panel.go-peek) .beta-chip {
-    bottom: calc(var(--go-sheet-h, 34%) + 10px);
+    bottom: calc(var(--go-sheet-h, 34%) + 48px);
   }
 
+  /* 48 px, not 10: Go's scale is under the chip. */
   .app.go-mode:has(.panel.go-half) .beta-chip {
-    bottom: calc(var(--go-sheet-h, 56%) + 10px);
+    bottom: calc(var(--go-sheet-h, 56%) + 48px);
   }
 
   /* Out of the way while the map's Help is open (P8): on a phone the chip sat over Help's text. */
@@ -3623,10 +3617,6 @@ details.fold fieldset.candidates legend {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.edit-points {
-  margin-top: 4px;
 }
 
 details.fold .stress,
@@ -6152,10 +6142,6 @@ dialog.plan-ride-settings h2:focus {
   font-weight: 700;
 }
 
-.cue-sheet-distance {
-  font-variant-numeric: tabular-nums;
-}
-
 .ride-togo {
   display: flex;
   flex-wrap: wrap;
@@ -6396,7 +6382,6 @@ dialog.plan-ride-settings h2:focus {
   padding: 8px 6px;
 }
 
-.ride-actions button,
 .ride-notes button,
 .start-ride button {
   min-height: 44px;
@@ -6526,38 +6511,6 @@ dialog.plan-ride-settings h2:focus {
   border-color: var(--error-text);
 }
 
-.ride-where {
-  margin: 6px 0;
-}
-
-.ride-report > summary {
-  min-height: 44px;
-}
-
-/* The note for a problem logged for 311 (RideMode's Note311): the note field at 44px. */
-.ride-report-note {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 8px 0;
-}
-
-.ride-report-note input {
-  min-height: 44px;
-  font: inherit;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-
-.ride-report-text {
-  overflow-wrap: anywhere;
-}
-
-.ride-report-label {
-  font-weight: 700;
-}
-
-.ride-report-actions button,
 .log311-group .action-link {
   min-height: 44px;
   padding: 8px 14px;
@@ -6577,13 +6530,6 @@ dialog.plan-ride-settings h2:focus {
 .log311-group .action-link.secondary {
   background: transparent;
   color: var(--accent);
-}
-
-.ride-toggle {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .ride-choice {
@@ -7254,15 +7200,18 @@ dialog.plan-ride-settings h2:focus {
   pointer-events: auto;
 }
 
+/* The switch in the middle, whatever stands at its sides. */
 .go-top-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+  justify-items: start;
   gap: 8px;
 }
 
 .go-top-end {
   display: inline-flex;
+  justify-self: end;
   gap: 8px;
 }
 
@@ -7275,35 +7224,28 @@ dialog.plan-ride-settings h2:focus {
   box-shadow: var(--shadow);
 }
 
-/* Go's bar under the top row (the owner, 2026-10-18: "mirror what plan does"): Plan's bar, with Start ride for Route. */
-.go-destination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  max-width: 100%;
-  min-height: 52px;
-}
-
-.go-destination > button {
-  box-shadow: var(--shadow);
-}
-
-/* The map's zoom buttons and Undo / Redo sit under Go's bar. */
+/* The map's zoom buttons sit under Go's bar, Locate under them: one column of 44 px buttons. */
 .app.go-mode .maplibregl-ctrl-top-right {
   margin-top: 56px;
 }
 
-.app.go-mode:has(.go-destination) .maplibregl-ctrl-top-right {
-  margin-top: 106px;
+.app.go-mode .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
 }
 
-.app.go-mode .map-history {
-  top: 64px;
+.map-tools-ctrl .go-locate {
+  color: #333;
 }
 
-.app.go-mode:has(.go-destination) .map-history {
-  top: 114px;
+:root.map-dark .map-tools-ctrl .go-locate {
+  color: #f3f4f6;
+}
+
+.map-tools-ctrl .icon-button-label {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* On a narrow phone Menu, Layers and Locate are their icons; the words stay their names. */
@@ -7369,6 +7311,26 @@ dialog.plan-ride-settings h2:focus {
   height: 5px;
   border-radius: 3px;
   background: var(--swatch-border);
+}
+
+/* Undo and Redo at the handle's start and X at its end, over the empty sides of the handle. */
+.go-handle-ends {
+  position: absolute;
+  inset-inline: 4px;
+  display: flex;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.panel .go-handle-ends > button {
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  pointer-events: auto;
+}
+
+.go-leave {
+  margin-inline-start: auto;
 }
 
 /* Plan on a phone (P10): Go's handle and sizes. The handle row is the handle across the sheet's top with the Go/Plan
@@ -7525,18 +7487,9 @@ dialog.plan-ride-settings h2:focus {
     max-height: calc(100% - 64px);
   }
 
-  .app.go-mode:has(.go-destination) .panel.go-panel.go-half:has(#sheet-settings:not([hidden])) {
-    max-height: calc(100% - 114px);
-  }
-
   /* The map's credits and scale sit on the panel's top edge: with Settings covering the map, they are not shown. */
   .app:has(.panel.open:not(.go-peek) #sheet-settings:not([hidden])) .maplibregl-ctrl-bottom-right {
     visibility: hidden;
-  }
-
-  /* With the destination line under Go's bar, the bar is taller (review UI-3; the desktop rule below). */
-  .app.go-mode:has(.go-destination) .panel.go-panel.go-full {
-    max-height: calc(100% - 114px);
   }
 
   .app.go-mode:has(.panel.go-peek) .maplibregl-ctrl-bottom-right {
@@ -7570,11 +7523,6 @@ dialog.plan-ride-settings h2:focus {
   .app.go-mode .panel {
     top: 64px;
     max-height: calc(100% - 76px);
-  }
-
-  .app.go-mode:has(.go-destination) .panel {
-    top: 114px;
-    max-height: calc(100% - 126px);
   }
 }
 
@@ -7680,16 +7628,6 @@ a.chip {
 
 .section-tools .icon-button {
   padding: 0 10px;
-}
-
-.panel .icon-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--swatch-border);
-  border-radius: 6px;
 }
 
 .tips-body {
@@ -7884,10 +7822,6 @@ details.fold > summary .icon {
   flex: 0 0 auto;
 }
 
-.go-start .share-menu-open {
-  min-height: 52px;
-}
-
 .share-menu-list {
   order: 1;
   flex-basis: 100%;
@@ -7940,15 +7874,38 @@ details.fold > summary .icon {
 }
 
 /* Go's route: the time first and large, Start full width, then the chips. */
+/* Two lines: the time and arrival with Details, then the distance and climb (at peek, the warnings). */
 .go-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
 }
 
-.go-head .stats.totals .total-time dd {
-  font-size: 1.5rem;
+.go-head .stats.totals {
+  display: contents;
+}
+
+.go-head .total-time {
+  flex: 1 1 calc(100% - 10rem);
+}
+
+.go-head .total-time ~ div {
+  order: 2;
+}
+
+.go-head .route-info-button {
+  order: 1;
+  white-space: nowrap;
+}
+
+.go-head .stats.totals .stat-distance {
+  flex: none;
+}
+
+.go-head .stat-distance + div::before {
+  content: "·";
+  margin-inline-end: 4px;
 }
 
 .go-start .start-button {
@@ -8145,14 +8102,6 @@ details.fold > summary .icon {
   font: inherit;
   text-decoration: underline dotted;
   text-underline-offset: 4px;
-}
-
-/* Ride mode: icons on its buttons, and the 311 button on the right edge at thumb height, inside DC only. */
-.ride-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
 }
 
 /*
@@ -8613,14 +8562,8 @@ details.fold > summary .icon {
   font-size: 1.05rem;
 }
 
-.ride-311-close,
-.ride-311-more {
+.ride-311-close {
   min-height: 44px;
-}
-
-.ride-311-more {
-  width: 100%;
-  margin-top: 8px;
 }
 
 .ride-311-kinds {
@@ -8683,8 +8626,7 @@ details.fold > summary .icon {
   gap: 6px;
 }
 
-.panel .section-tools button,
-.panel .section-tools .icon-toggle {
+.panel .section-tools button {
   min-height: 44px;
   height: auto;
   padding: 0 9px;
@@ -8725,10 +8667,6 @@ details.fold > summary .icon {
 .totals-row .stats.totals .total-time dd {
   font-size: 1.3rem;
   font-weight: 700;
-}
-
-.go-head .stats.totals .total-time dd {
-  font-size: 1.6rem;
 }
 
 .route-actions-row {
@@ -8960,6 +8898,16 @@ details.fold > summary .icon {
   position: relative;
   z-index: 1;
   margin-top: -24px;
+}
+
+/* Undo there after an X: the start row stays under it. */
+.go-first:has(> .go-handle-ends) > .go-handle {
+  align-items: center;
+  padding-top: 0;
+}
+
+.go-handle-ends ~ .go-where .go-start-area {
+  margin-top: 0;
 }
 
 /* Lettered places (the owner, 2026-10-11 21:04 UTC; lib/letteredPlaces.ts): a 44 px button holding a pin with
@@ -9874,8 +9822,7 @@ details.fold > summary .icon {
   margin: 0;
 }
 
-/* Go's route chips (review F15): one row at 390 px, the routes and Save; Save's name form and its line go under the
-   row, each on a line of its own. */
+/* Go's routes chip. */
 .go-chips {
   display: flex;
   flex-wrap: wrap;
@@ -9887,16 +9834,30 @@ details.fold > summary .icon {
   flex: none;
   padding: 0 10px;
 }
-.go-chips > .save-route {
+/* Save's name form and its line go under Start ride's row, as Share's choices do. */
+.go-start > .save-route {
   display: contents;
 }
-.go-chips .save-route-chip {
-  flex: none;
-  padding: 0 10px;
+/* Save and Share, icon over word: the three fit one row on a narrow phone. */
+.panel .go-start :is(.save-route-chip, .share-menu-open) {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 56px;
+  min-height: 52px;
+  padding: 4px 8px;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  line-height: 1.1;
 }
-.go-chips .save-route-form,
-.go-chips .save-route-said {
+.go-start :is(.save-route-form, .save-route-said) {
+  order: 1;
   flex: 1 0 100%;
+  margin: 0;
+}
+.go-start .save-route-said:empty {
+  display: none;
 }
 .saved-note .link {
   font-weight: 700;
@@ -10781,8 +10742,7 @@ summary.closure-notices-heading {
   box-shadow: var(--shadow);
 }
 
-.plan-map-bar .plan-bar-small,
-.go-destination .plan-bar-small {
+.plan-map-bar .plan-bar-small {
   width: 44px;
   flex-shrink: 0;
   min-height: 44px;
@@ -10800,8 +10760,7 @@ summary.closure-notices-heading {
   border-color: var(--accent);
 }
 
-.plan-map-bar .plan-bar-route,
-.go-destination .plan-bar-route {
+.plan-map-bar .plan-bar-route {
   min-height: 52px;
   padding: 0 22px;
   display: inline-flex;
@@ -10856,8 +10815,7 @@ summary.closure-notices-heading {
   }
 }
 
-.plan-map-bar .plan-bar-route[aria-disabled="true"],
-.go-destination .plan-bar-route[aria-disabled="true"] {
+.plan-map-bar .plan-bar-route[aria-disabled="true"] {
   opacity: 0.85;
   cursor: progress;
 }
@@ -11439,6 +11397,7 @@ summary.closure-notices-heading {
 .go-start .start-button {
   flex: 1 1 0;
   width: auto;
+  padding: 0 8px;
 }
 
 .go-start > .hint,
@@ -11514,6 +11473,11 @@ summary.closure-notices-heading {
   padding: 8px 14px 18px;
   background: var(--bg);
   border-top: 1px solid var(--border);
+}
+
+/* A control focused from the keyboard stops above that bar, never behind it (its height, with room for larger text). */
+.go-summary > :not(.go-start) * {
+  scroll-margin-bottom: min(9rem, 30vh);
 }
 
 /* Go's stress bar is a button (a tap opens the colour key in Layers): only its bars show, with room to tap. */
@@ -11611,11 +11575,22 @@ summary.closure-notices-heading {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  margin-bottom: 8px;
+  margin: 10px 0 8px;
 }
 
 .go-stop-row > .go-add-stop {
   display: contents;
+}
+
+.go-stop-row > .go-route-card {
+  flex: 99 1 13rem;
+  width: auto;
+  margin: 0;
+}
+
+.go-stop-row .go-add-stop-open {
+  flex: 1 1 6.5rem;
+  text-align: start;
 }
 
 .go-stop-row > .go-end-rack {
@@ -11626,36 +11601,6 @@ summary.closure-notices-heading {
 
 .go-add-stop-field[hidden] {
   display: none;
-}
-
-/* Under a route, Where to? and the place chips behind one New destination row (the owner's P1). */
-.go-new-destination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 44px;
-  margin: 4px 0;
-}
-
-.go-new-body[hidden] {
-  display: none;
-}
-
-/* Room under Where to? for it to scroll to the sheet's top, whatever is below it (Go.tsx toTop). */
-@media (max-width: 720px) {
-  .go-sheet:not(.go-first) .go-new-body {
-    min-height: 56dvh;
-  }
-
-  .go-sheet.go-full:not(.go-first) .go-new-body {
-    min-height: calc(100dvh - 114px);
-  }
-}
-
-.go-new-body input {
-  scroll-margin-top: 8px;
 }
 
 /* Info's route sources, behind Data sources in Go. */
@@ -12462,19 +12407,13 @@ span.route-sketch {
    whole rather than splitting "31 min", and Details keeps its word on one line (Chinese, Japanese and Korean
    otherwise stacked it a character a line at 320 px). */
 .go-head .stats.totals .total-time dd {
+  font-size: 1.6rem;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  column-gap: 0.25em;
 }
 
-.go-head .stats.totals {
-  min-width: 0;
-}
-
-.go-head .route-info-button {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
 
 /* At a stop on a Walk or transit trip (lib/tripStops.ts): the next leg, one full-width press. */
 .ride-next-leg {
@@ -13489,7 +13428,7 @@ dialog.plan-ride-settings .dial-ends {
 
 /* Plan's route card after an edit (intuitiveness review, 2026-11-21): the old figures dim. */
 .totals-row.totals-edited .stats,
-.go-head.totals-edited .stats,
+.go-head.totals-edited .stats > div,
 .summary:has(.totals-edited) .stress-main {
   opacity: 0.6;
 }
@@ -13512,6 +13451,29 @@ dialog.plan-ride-settings .dial-ends {
    Map tools hid the End pin). The route is framed clear of the map's right-hand controls too (App framePadding). */
 :root.access-mode .maplibregl-ctrl-scale.scale-second {
   display: none;
+}
+
+/* Go: one scale at the lower left, beside the credit, feet above its line and meters below (decision 85's two units). */
+.app.go-mode .maplibregl-ctrl-bottom-right {
+  left: 0;
+}
+.app.go-mode .maplibregl-ctrl-scale {
+  position: absolute;
+  left: 10px;
+  bottom: 22px;
+  float: none;
+  margin: 0;
+  line-height: 14px;
+  direction: ltr;
+}
+.app.go-mode .maplibregl-ctrl-scale[data-unit="metric"] {
+  bottom: 8px;
+  border-style: solid solid none;
+}
+:root.access-mode .app.go-mode .maplibregl-ctrl-scale {
+  bottom: 8px;
+  border-style: none solid solid;
+  line-height: normal;
 }
 
 /* The map's zoom buttons at 44 px on a touch screen, and its compass only while the map is turned (intuitiveness review,

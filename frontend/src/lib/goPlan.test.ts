@@ -244,8 +244,6 @@ test("the Avoid notice is one line: the first junction and how many more, with A
 
 test("Go has one Start ride, the sheet's, last and pinned to its bottom edge at every size (the owner's P1)", () => {
   const whole = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  // The map's bar: Route while the plan has changed, Roam with no destination, and no Start ride on a route ready to ride.
-  assert.match(whole, /const goBig = routingNow\s*\? \{ label: ROUTING_LABEL, start: false, busy: true, onPress: \(\) => \{\} \}\s*: errorRetries\s*\? null\s*: goReady\s*\? null/);
   assert.doesNotMatch(whole, /label: t\("Start ride"\), start: true/);
   // The sheet's: last in Go's summary (after the routes), at peek too; Share (Send link, Share live) beside it
   // (ShareLink.test.tsx, rendered).
@@ -439,7 +437,6 @@ test("go tap: a press on the map in Go is the destination, routed as a picked on
   // The same name on the sheet's "To …": the place name once looked up, else the coordinates that were said (review of #116).
   assert.equal(goPlaceName(undefined, [-77.0365, 38.9055]), "38.9055, -77.0365");
   assert.equal(goPlaceName("Dupont Circle", [-77.0434, 38.9096]), "Dupont Circle");
-  assert.match(appFile, /destination=\{points\.length > 0 \? goPlaceName\(namer\.name\(points\[points\.length - 1\]\)\?\.name, points\[points\.length - 1\]\) : null\}/);
   assert.doesNotMatch(appFile, /\?\? "Destination"/);
   assert.ok(place.indexOf("goTapSetsEnd") > place.indexOf("if (!insideCoverage(point))"), "a press outside the area is refused first");
   assert.ok(place.indexOf("goTapSetsEnd") < place.indexOf("maxPointsFor"), "Go's press is never refused for the points limit");

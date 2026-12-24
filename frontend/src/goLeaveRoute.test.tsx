@@ -1,0 +1,95 @@
+/** Go: the X on the route's sheet, Undo after it, words shared over a route, and Route where nothing plans by itself. */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { openApp, plannedRoute, type Page } from "./testSupport/openApp.ts";
+import { click, press, type } from "./testSupport/render.ts";
+
+const LINK = "#p=-77.03000,38.91000;-77.02000,38.92000&preset=default&v=2";
+const PLACES = [
+  { name: "Dupont Circle", label: "Dupont Circle, Washington", kind: "place", lon: -77.0434, lat: 38.9096 },
+  { name: "Logan Circle", label: "Logan Circle, Washington", kind: "place", lon: -77.0297, lat: 38.9096 },
+];
+const site = (path: string, body: any) =>
+  path === "/api/me" ? { signed_in: false } : path === "/api/route" ? plannedRoute(body.points) : /^\/api\/(geocode|search)/.test(path) ? { results: PLACES.filter((p) => decodeURIComponent(path).toLowerCase().includes(p.name.slice(0, 5).toLowerCase())), attribution: [] } : null;
+const tap = async (page: Page, name: string | RegExp) => click(await page.until(() => page.all("button", name)[0]));
+const whereTo = (page: Page) => page.all("combobox", "Where to?")[0] as HTMLInputElement | undefined;
+const pick = async (page: Page, box: string, words: string) => {
+  const input = await page.until(() => page.all("combobox", box)[0]);
+  await type(input, words);
+  await page.until(() => input.closest(".place-search")?.querySelector('[role="option"]'));
+  await press(input, "ArrowDown");
+  await press(input, "Enter");
+};
+
+test("the X leaves a link's route, start and all, for Where to?; Undo brings it back, once", async () => {
+  const page = await openApp({ mode: "go", hash: LINK, answer: site });
+  await page.until(() => page.all("button", "Start ride")[0]);
+  assert.equal(page.button("Save route").textContent, "Save", "its short word beside Start ride");
+  assert.equal(page.all("button", /^(Undo|Redo)$/).length, 0, "nothing to undo yet");
+  await tap(page, "New destination");
+  assert.equal(document.activeElement, await page.until(() => whereTo(page)));
+  assert.equal(page.all("button", "Start ride").length, 0);
+  assert.ok(page.button(/^Start: none yet/));
+  await tap(page, "Undo");
+  await page.until(() => page.all("button", "Start ride")[0]);
+  assert.match(document.activeElement?.tagName ?? "", /^H\d$/, "on the route");
+  assert.equal(page.all("button", "Undo").length, 0);
+});
+
+test("the X keeps a start the rider typed", async () => {
+  const page = await openApp({ mode: "go", answer: site });
+  // With no location the row is open by itself.
+  await page.wait(300);
+  const row = page.all("button", /^Start: /)[0];
+  if (row) await click(row);
+  await pick(page, "Start from", "dupont");
+  await page.until(() => page.all("button", /^Start: Dupont Circle/)[0]);
+  await pick(page, "Where to?", "logan");
+  await page.until(() => page.all("button", "Start ride")[0]);
+  await tap(page, "New destination");
+  assert.ok(await page.until(() => page.all("button", /^Start: Dupont Circle/)[0]));
+  assert.equal(document.activeElement, whereTo(page));
+});
+
+test("words shared over a route: it is left as the X does, and Where to? has them", async () => {
+  const page = await openApp({ mode: "go", hash: `?geo=${encodeURIComponent("geo:0,0?q=Logan Circle")}${LINK}`, answer: site });
+  const box = await page.until(() => whereTo(page)?.value === "Logan Circle" && whereTo(page));
+  assert.ok(box);
+  await tap(page, "Undo");
+  await page.until(() => page.all("button", "Start ride")[0]);
+});
+
+test("a long trip not planned: Route in Start ride's place asks for it", async () => {
+  const long = () => new Response(JSON.stringify({ error: "confirm_long", code: "confirm_long", span_km: 160 }), { status: 409 });
+  const page = await openApp({ mode: "go", hash: LINK, answer: (path, body: any) => (path === "/api/route" && !body.confirm_long ? long() : site(path, body)) });
+  await tap(page, "Cancel");
+  assert.equal(page.all("button", "Start ride").length, 0);
+  const route = await page.until(() => page.container.querySelector<HTMLElement>(".go-start .start-button"));
+  assert.equal(route.textContent, "Route");
+  await click(route);
+  await tap(page, "Plan it");
+  await page.until(() => page.all("button", "Start ride")[0]);
+});
+
+test("in accessibility mode Locate is in the top bar, whose Map tools are under the zoom buttons", async () => {
+  const page = await openApp({ mode: "go", stored: { "routemaker.accessMode": "on" }, answer: site });
+  assert.ok((await page.until(() => page.all("button", "Locate")[0])).closest("nav"));
+});
+
+test("a place picked never flashes the unplanned trip's Route before its own request", async () => {
+  const seen = new Set<string>();
+  const watch = new MutationObserver(() => {
+    for (const b of document.querySelectorAll(".go-start .start-button")) seen.add(b.textContent!);
+  });
+  const page = await openApp({ mode: "go", answer: site });
+  await page.wait(500);
+  const row = page.all("button", /^Start: /)[0];
+  if (row) await click(row);
+  await pick(page, "Start from", "dupont");
+  await page.wait(500);
+  watch.observe(document.body, { childList: true, subtree: true });
+  await pick(page, "Where to?", "logan");
+  await page.until(() => page.all("button", "Start ride")[0]);
+  watch.disconnect();
+  assert.ok(!seen.has("Route"), [...seen].join());
+});

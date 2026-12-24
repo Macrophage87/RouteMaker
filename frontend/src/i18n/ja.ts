@@ -254,7 +254,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "To {place}": "{place}まで",
   "Undo": "取り消す",
   "Redo": "やり直す",
-  "Clear the route to {place}": "{place}までのルートを消去",
   "Clear": "消去",
   "Home": "自宅",
   "Change": "変更",

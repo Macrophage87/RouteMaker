@@ -1,8 +1,8 @@
 /**
  * Go (UI-CLEANUP, the owner's commute view; lib/appMode.ts): the phone's few-steps view. Over the map, a top bar
- * (Settings, the Go/Plan switch, Layers, Locate); at the bottom, a sheet with one Where to? box, a row of place
- * chips with a More row behind it, the ride types, and once a route is shown its answer, stress bar, warnings,
- * Start ride and Share. The rule: one control per feature, and a later addition goes behind More, the Ride sheet
+ * (Settings, the Go/Plan switch, Layers), and Locate under the zoom buttons; at the bottom, a sheet with one Where to?
+ * box, a row of place chips with a More row behind it and the ride types, or, once there is a route, its answer, stress
+ * bar, warnings, Start ride and Share. The rule: one control per feature, and a later addition goes behind More, the Ride sheet
  * or Plan, never onto the bar or the first row.
  *
  * Plan keeps the full panel; its map has Eat, Water and Places to see chips (PlanMapChips), where Go has place chips.
@@ -134,16 +134,14 @@ export function ModeSwitch({
   );
 }
 
-/** Go's bar: Undo and Redo, the big button (Route while the plan has changed), and Clear. */
-export interface GoBar {
-  onUndo: (() => void) | null;
-  onRedo: (() => void) | null;
-  /**
-   * Route (or Routing…) while the plan has changed; null otherwise (Roam is behind More). A route ready to ride
-   * has none: its Start ride is the sheet's alone (one Start ride per screen, the owner's P1).
-   */
-  big: { label: string; start: boolean; busy: boolean; onPress: () => void } | null;
-  onClear: (() => void) | null;
+/** Go's Locate: under the map's zoom buttons, or in the top bar in accessibility mode, whose Map tools are there. */
+export function LocateButton({ onLocate, locating }: { onLocate: () => void; locating: boolean }) {
+  return (
+    <button type="button" className="icon-button go-locate" onClick={onLocate} aria-disabled={locating || undefined}>
+      <Icon name="locate" />
+      <span className="icon-button-label">{locating ? t("Locating…") : t("Locate")}</span>
+    </button>
+  );
 }
 
 export function GoTopBar({
@@ -152,10 +150,7 @@ export function GoTopBar({
   modes,
   onMenu,
   onLayers,
-  onLocate,
-  locating,
-  destination,
-  bar,
+  locate,
 }: {
   mode: AppMode;
   onMode: (next: AppMode) => void;
@@ -163,13 +158,7 @@ export function GoTopBar({
   modes: readonly AppMode[];
   onMenu: (button: HTMLButtonElement) => void;
   onLayers: (button: HTMLButtonElement) => void;
-  onLocate: () => void;
-  locating: boolean;
-  /** The plan's destination's name, or null with no plan (names the bar's group for a screen reader). */
-  destination: string | null;
-  /** Go's bar under the top row, as Plan's over the map (the owner, 2026-10-18: "mirror what plan does in general,
-   * but instead of route, we start the ride"); null when it has nothing to offer. */
-  bar: GoBar | null;
+  locate: ReactNode;
 }) {
   return (
     <nav className="go-top" aria-label={t("Go")}>
@@ -184,46 +173,9 @@ export function GoTopBar({
             <Icon name="layers" />
             <span className="icon-button-label">{t("Layers")}</span>
           </button>
-          <button type="button" className="icon-button go-locate" onClick={onLocate} aria-disabled={locating || undefined}>
-            <Icon name="locate" />
-            <span className="icon-button-label">{locating ? t("Locating…") : t("Locate")}</span>
-          </button>
+          {locate}
         </span>
       </div>
-      {bar !== null && (
-        <div className="go-destination" role="group" aria-label={t("Route and edits")}>
-          {/* The route card shows where to; said here too, as the bar starts the ride there. */}
-          {destination !== null && <span className="go-destination-name visually-hidden">{t("To {place}", { place: destination })}</span>}
-          {bar.onUndo && (
-            <button type="button" className="secondary plan-bar-small" data-history="undo" onClick={bar.onUndo} aria-label={t("Undo")} title={t("Undo")}>
-              <Icon name="undo" size={20} />
-            </button>
-          )}
-          {bar.onRedo && (
-            <button type="button" className="secondary plan-bar-small" data-history="redo" onClick={bar.onRedo} aria-label={t("Redo")} title={t("Redo")}>
-              <Icon name="redo" size={20} />
-            </button>
-          )}
-          {bar.big && (
-            <button
-              type="button"
-              className={bar.big.start ? "plan-bar-route go-bar-start" : "plan-bar-route"}
-              aria-disabled={bar.big.busy ? true : undefined}
-              onClick={() => {
-                if (!bar.big?.busy) bar.big?.onPress();
-              }}
-            >
-              <Icon name={bar.big.start ? "play" : "routes"} size={20} />
-              {bar.big.label}
-            </button>
-          )}
-          {bar.onClear && destination !== null && (
-            <button type="button" className="secondary plan-bar-small go-clear" onClick={bar.onClear} aria-label={t("Clear the route to {place}", { place: destination })} title={t("Clear")}>
-              <Icon name="trash" size={20} />
-            </button>
-          )}
-        </div>
-      )}
     </nav>
   );
 }
@@ -263,7 +215,7 @@ export interface GoPlaces {
   onRepair: (chip: HTMLButtonElement) => void;
   /** Behind More: the nearest places to see (Plan's Places to see, five of them, no filters). */
   onSights: (chip: HTMLButtonElement) => void;
-  /** Load route's popup: under the open start row, or behind More with a route on screen (which hides that row). */
+  /** Load route's popup, under the open start row. */
   onSavedRoutes: () => void;
   /**
    * Roam, a ride with no destination (the owner, 2026-10-22), behind More (intuitiveness review, 2026-11-21: as the
@@ -646,6 +598,10 @@ export function GoSheet({
   whereToTyped,
   onWhereToTyped,
   destinationWaiting = false,
+  onStartHere,
+  onUndo = null,
+  onRedo = null,
+  onLeave,
 }: {
   size: GoSheetSize;
   onSize: (next: GoSheetSize) => void;
@@ -681,6 +637,13 @@ export function GoSheet({
   onWhereToTyped?: () => void;
   /** A destination picked waits for a start (no location): its notice names it, and the start box takes the focus. */
   destinationWaiting?: boolean;
+  /** With a start typed in: back to the rider's location. */
+  onStartHere?: () => void;
+  /** The last edit of the route, or the X just pressed; null with neither. */
+  onUndo?: (() => void) | null;
+  onRedo?: (() => void) | null;
+  /** The X: the route is left for the first screen. */
+  onLeave: () => void;
 }) {
   const homeHint = useId();
   const homeSheetId = useId();
@@ -711,6 +674,11 @@ export function GoSheet({
   const moreChip = useRef<HTMLButtonElement>(null);
   const startShown = startOpen || startMissing;
   const startHint = useId();
+  const pickStartHere = () => {
+    startPicked.current = true;
+    setStartOpen(false);
+    onStartHere?.();
+  };
   const startButton = useRef<HTMLButtonElement>(null);
   // A start picked takes its box away: the focus goes to the row, a button only once there is a start.
   const startPicked = useRef(false);
@@ -730,66 +698,40 @@ export function GoSheet({
     if (startNotice && destinationWaiting) startInput.current?.focus();
   }, [startNotice, destinationWaiting, notice]);
   const routeShown = route !== null;
-  // Under a route, Where to? and the place chips fold into one "New destination" row (the owner's P1, 2026-10-28:
-  // they repeated under the route and made the sheet about two screens); a place picked folds them again.
-  const [newOpen, setNewOpen] = useState(false);
-  const newId = useId();
-  const whereShown = !routeShown || newOpen;
+  // Left for a route, the first screen comes back closed.
   useEffect(() => {
-    if (routeShown) setStartOpen(false);
-    else setNewOpen(false);
+    if (!routeShown) return;
+    setStartOpen(false);
+    setMoreOpen(false);
   }, [routeShown]);
-  // Words put in Where to? from outside while a route is shown: the box is opened, so its results are seen.
-  useEffect(() => {
-    if (whereToTyped && routeShown) setNewOpen(true);
-    // Only a new set of words opens it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [whereToTyped?.n]);
-  // New destination opens Where to? ready to type: focused, and at the top of the sheet, so its results show above a
-  // phone's keyboard. Again when the keyboard shortens the page, which comes after the focus.
-  const whereInput = useRef<HTMLInputElement>(null);
-  const newPressed = useRef(false);
-  useEffect(() => {
-    if (!newOpen || !newPressed.current) return;
-    newPressed.current = false;
-    const input = whereInput.current;
-    if (!input) return;
-    const toTop = () => {
-      if (document.activeElement === input) input.scrollIntoView?.({ block: "start" });
-    };
-    input.focus({ preventScroll: true });
-    toTop();
-    window.addEventListener("resize", toTop);
-    return () => window.removeEventListener("resize", toTop);
-  }, [newOpen]);
-  const pickWhereTo = (place: Place) => {
-    setNewOpen(false);
-    onPick(place);
-  };
-  // Load route and Featured routes: one pair, under the open start row, or behind More while a route hides that row.
-  const routeTiles = (
-    <>
-      <button type="button" className="chip place-chip" aria-haspopup="dialog" onClick={places.onSavedRoutes}>
-        <Icon name="routes" size={18} />
-        {LOAD_ROUTE}
-      </button>
-      {/* The posts' list, a page of its own (core/route_posts.py). */}
-      <a className="chip place-chip" href={FEATURED_ROUTES_PATH}>
-        <Icon name="star" size={18} />
-        {FEATURED_ROUTES_LABEL}
-      </a>
-    </>
-  );
   return (
     <div className={`go-sheet go-${size}${routeShown ? "" : " go-first"}`}>
       <SheetHandle size={size} onSize={onSize} />
-      {/* Where to? stays first while there is no route; with one, the route comes first (it is what the rider is
-          looking at), and Where to? follows for a new place, behind New destination. */}
+      {(routeShown || onUndo) && (
+        // Pressed, the focus stays where it is: Where to? losing it folds its list, and the button would move from under the press.
+        <div className="go-handle-ends" onMouseDown={(event) => event.preventDefault()}>
+          {onUndo && (
+            <button type="button" className="secondary icon-button" data-history="undo" onClick={onUndo} aria-label={t("Undo")} title={t("Undo")}>
+              <Icon name="undo" size={22} />
+            </button>
+          )}
+          {onRedo && (
+            <button type="button" className="secondary icon-button" data-history="redo" onClick={onRedo} aria-label={t("Redo")} title={t("Redo")}>
+              <Icon name="redo" size={22} />
+            </button>
+          )}
+          {routeShown && (
+            <button type="button" className="secondary icon-button go-leave" onClick={onLeave} aria-label={t("New destination")} title={t("New destination")}>
+              <Icon name="x" size={22} />
+            </button>
+          )}
+        </div>
+      )}
       {routeShown && noticeFirst && notice && <p className="go-notice notice">{notice}</p>}
-      {routeShown && route}
-      <div className="go-where" hidden={routeShown && size === "peek"}>
+      {route}
+      {!routeShown && (
+      <div className="go-where">
         {/* The start (the owner, 2026-10-11): the rider's location by default; a typed start replaces it (a press on the map is the destination). */}
-        {!routeShown && (
           <div
             className="go-start-area"
             onKeyDown={(event) => {
@@ -825,6 +767,7 @@ export function GoSheet({
                 gate={geoGate}
                 bias={searchBias}
                 origin={searchOrigin}
+                locate={onStartHere && { support: { available: true }, busy: false, note: "", listOnly: true, onLocate: pickStartHere }}
                 inputRef={startInput}
                 onPick={(place: Place, _choice: PlaceChoice) => {
                   startPicked.current = true;
@@ -835,23 +778,23 @@ export function GoSheet({
               {startShown && startRoutes}
               {startShown && (
                 <div className="go-tiles">
-                  <div className="go-route-tiles">{routeTiles}</div>
+                  <div className="go-route-tiles">
+                    <button type="button" className="chip place-chip" aria-haspopup="dialog" onClick={places.onSavedRoutes}>
+                      <Icon name="routes" size={18} />
+                      {LOAD_ROUTE}
+                    </button>
+                    {/* The posts' list, a page of its own (core/route_posts.py). */}
+                    <a className="chip place-chip" href={FEATURED_ROUTES_PATH}>
+                      <Icon name="star" size={18} />
+                      {FEATURED_ROUTES_LABEL}
+                    </a>
+                  </div>
                 </div>
               )}
             </div>
           </div>
-        )}
-        {routeShown && (
-          <button type="button" className="secondary go-new-destination" aria-expanded={newOpen} aria-controls={newId} onClick={() => {
-              newPressed.current = !newOpen;
-              setNewOpen(!newOpen);
-            }}>
-            <Icon name="search" size={18} />
-            {t("New destination")}
-          </button>
-        )}
-        <div id={newId} className="go-new-body" hidden={!whereShown}>
-        <PlaceSearch variant="go" inputRef={whereInput} pointCount={pointCount} full={false} gate={geoGate} bias={searchBias} origin={searchOrigin} onPick={(place: Place, _choice: PlaceChoice) => pickWhereTo(place)} savedFor={(query: string) => savedPlacesFor(query, places.home, places.favorites)} onTopPlace={onTopPlace} onFocusBox={onWhereToFocus} typed={whereToTyped} onTyped={onWhereToTyped} />
+        <div className="go-new-body">
+        <PlaceSearch variant="go" pointCount={pointCount} full={false} gate={geoGate} bias={searchBias} origin={searchOrigin} onPick={(place: Place, _choice: PlaceChoice) => onPick(place)} savedFor={(query: string) => savedPlacesFor(query, places.home, places.favorites)} onTopPlace={onTopPlace} onFocusBox={onWhereToFocus} typed={whereToTyped} onTyped={onWhereToTyped} />
         <div
           className="go-tiles"
           onKeyDown={(event) => {
@@ -931,7 +874,6 @@ export function GoSheet({
             <Icon name="camera" size={18} />
             {t("Places to see")}
           </button>
-          {routeShown && routeTiles}
           {/* Signed in, Favorites' Edit changes Home. */}
           {places.homeReady && !places.signedIn && (
             <button type="button" className="chip place-chip" aria-expanded={homeShown} aria-controls={homeSheetId} onClick={() => setHomeOpen(!homeOpen)}>
@@ -978,11 +920,12 @@ export function GoSheet({
           </p>
         )}
         </div>
-        {!routeShown && rides}
+        {rides}
       </div>
+      )}
       {/* With a route, the ride types are in it, under the route card (edit-route redesign, Stephen 2026-10-18). */}
       {/* Said by the app's own region (Go has no Points section's status line; App noticeSaidElsewhere). */}
-      {notice && !(startNotice && !routeShown) && !(routeShown && noticeFirst) && <p className="go-notice notice">{notice}</p>}
+      {notice && !(routeShown ? noticeFirst : startNotice) && <p className="go-notice notice">{notice}</p>}
       <IosLocationHelp notice={notice} />
     </div>
   );

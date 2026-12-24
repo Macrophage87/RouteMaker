@@ -111,12 +111,14 @@ far the spot is from the start and about how long it takes to get there, how far
 there with its level and bike lane or path. A tap off the route says how far from your route it is. Ride here moves
 to the foot of the card as <strong>Ride here instead</strong>, Ride to the bike rack is not offered, and the card
 opens with Close ready. A trip by Metro or bikeshare keeps the card as it is without a route.</li>
-<li>With a route on screen, the route comes first and Where to? and the place buttons fold behind <strong>New
-destination</strong>, which opens Where to? ready to type.</li>
+<li>With a route on screen, the sheet is the route alone. The X at its top right (<strong>New destination</strong>)
+goes back to Where to?, ready to type, and keeps a start you picked. <strong>Undo</strong> at its top left then
+brings the route back; on a route it takes back your last change.</li>
+<li><strong>Locate</strong> is under the map's + and − buttons (at the top in accessibility mode).</li>
 <li><strong>Place buttons:</strong> <strong>Home</strong>, <strong>Eat</strong>,
 <strong>Water</strong> and <strong>Restroom</strong>; <strong>More</strong> adds
 <strong>Roam</strong> (with nothing planned), <strong>Metro</strong> (the three nearest stations, closed ones marked), <strong>Repair</strong>,
-<strong>Places to see</strong> and Change home, and, while a route is on screen, <strong>Load route</strong> and <strong>Featured routes</strong>. The first press of Home asks where home is: search for it or
+<strong>Places to see</strong> and Change home. The first press of Home asks where home is: search for it or
 tap the map; once it is set, the route home is planned too. Signed in, Home is <strong>Favorites</strong> instead. It pops out Home (or Set Home),
 Work (or Set Work), then your other saved places in the order you set, and one tap rides to one.
 </li>
@@ -135,7 +137,7 @@ In Go a file always keeps to streets and paths bikes may ride: <strong>Exactly a
 only.</li>
 <li><strong>The route card</strong> shows the start, the stops and via points between, counted apart ("1 stop · 3 via points"), and the destination; Edit
 opens the points. In Go the line and pins stay put on the map until Edit is open, so a stray drag or tap
-changes nothing; a tap on a pin then says "Route locked. Open Edit route to change it." <strong>Add a stop</strong> under it puts a place where it adds the least distance,
+changes nothing; a tap on a pin then says "Route locked. Open Edit route to change it." <strong>Add a stop</strong> beside it puts a place where it adds the least distance,
 and <strong>Best order</strong> appears with two or more stops. Undo takes a stop back out. With a route to
 a place, the three nearest bike racks within 500 ft [152 m] of its end are pins. For a destination you picked or pressed in Go,
 <strong>End at the bike rack</strong> under the card moves the end to the nearest in one change, so Undo puts it back; <strong>Ride here</strong> on a rack's card
@@ -166,11 +168,11 @@ reader hears "arriving about 8:27 AM if you leave now". In Go a transit trip sho
 shown for a bikeshare trip, or when the <strong>When</strong> chosen isn't the time it is now, such as Weekend on a Tuesday
 (<strong>Now</strong> always is). With Plan's <strong>Leave at</strong> it is for leaving then, and a screen reader
 hears that day and time too.</li>
-<li><strong>The route sheet</strong> ends with <strong>Start ride</strong> and <strong>Share</strong>
+<li><strong>The route sheet</strong> ends with <strong>Start ride</strong>, <strong>Save</strong> and <strong>Share</strong>
 (<strong>Send link</strong> or <strong>Share live</strong>),
 kept at its bottom edge however far the sheet is pulled up; it is Go's only Start ride. From the top, it shows the
-time and distance, the stress bar, any warnings, the route card with <strong>Add a stop</strong> and the bike rack
-button on one row under it, then <strong>Ride type</strong>.</li>
+time and distance, the stress bar, any warnings, the route card with <strong>Add a stop</strong> beside it and the bike rack
+button under it, then <strong>Ride type</strong>.</li>
 <li><strong>How it rides:</strong> a plain line says how the
 route rides, such as "Mostly calm · 1.1 mi on paths and protected lanes · busy road for 0.2 mi", with the gravel
 and dirt miles added where it has 0.05 mi [80 m] or more of unpaved riding (Plan's line too), over a bar of its

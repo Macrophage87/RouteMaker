@@ -6423,8 +6423,12 @@ puts it, at most two presses away.
   a phone"); a saved `open_in` is kept in the data but never read to choose a view.
   The switch (`app/Go.tsx` `ModeSwitch`: `aria-pressed` buttons in a named group, Go and Plan, plus
   Review for an admin) is in Go's bar over the map and Plan's header; a press is remembered for the tab only.
-- **Go** (`app/Go.tsx`): `GoTopBar` (Menu, the switch, Layers, Locate, and the destination
-  with a clear button) is before the map in the page, as it is at the top of the screen.
+- **Go** (`app/Go.tsx`): `GoTopBar` (Settings, the switch, Layers) is before the map in the page, as
+  it is at the top of the screen. Locate is under the map's + and − (in the top bar in accessibility mode, whose
+  Map tools are there), and one two-sided scale is at the lower left. With a route on screen the sheet has one X
+  ("New destination", App `leaveRoute`): it goes back to the first screen and keeps a start the rider picked; Undo
+  beside it brings the route back. Undo and Redo show on a route once it has been edited, and Route takes Start
+  ride's place while nothing is planned (a long trip not confirmed). Words shared over a route leave it as the X does.
   `GoSheet` (inside the panel, `peek`/`half`/`full` by its handle) holds `PlaceSearch
   variant="go"` (the place is the destination, the start the rider's location, in one edit
   with the loop off: App `goTo`), the Home, Food, Water and Restroom chips (Home needs sign-in

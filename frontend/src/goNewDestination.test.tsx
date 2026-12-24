@@ -1,17 +1,16 @@
-/** Go: a new destination picked with a route on screen. Start ride never starts a ride to the old place. */
+/** Go: the destination changed with a route on screen (Edit route's Swap). Start ride never starts a ride to the old place. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openApp, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
-import { click } from "./testSupport/render.ts";
+import { click, nameOf } from "./testSupport/render.ts";
 
 const OLD = [-77.02, 38.92];
-const HOME = [-77.05, 38.93];
+const NEW = [-77.03, 38.91];
 const PLAN = `#p=-77.03000,38.91000;${OLD.map((n) => n.toFixed(5)).join()}&preset=default&v=2`;
-const STORED = { "routemaker.my-go": JSON.stringify({ openIn: "", ride: null, home: { lon: HOME[0], lat: HOME[1], label: "Home" } }) };
 
 const press = async (page: Page, name: string | RegExp) => click(await page.until(() => page.all("button", name)[0]));
 const endOf = (body: any) => { const p = body.points.at(-1); return Array.isArray(p) ? p : [p.lon, p.lat]; };
-const toHome = (body: any) => Math.abs(endOf(body)[0] - HOME[0]) < 1e-4;
+const toNew = (body: any) => Math.abs(endOf(body)[0] - NEW[0]) < 1e-4;
 
 /** Where the ride started goes: the end of the line kept to resume it; null while no ride has started. */
 const riddenTo = (): number[] | null => JSON.parse(localStorage.getItem("routemaker.ride-left") ?? "null")?.route.geometry.coordinates.at(-1) ?? null;
@@ -21,7 +20,6 @@ async function openGo(plan: (body: any) => unknown): Promise<Page> {
   const page = await openApp({
     mode: "go",
     hash: PLAN,
-    stored: STORED,
     answer: (path, body) => (path === "/api/me" ? { signed_in: false } : path === "/api/route" ? plan(body) : null),
   });
   sessionStorage.setItem("routemaker.start-on-computer", "yes");
@@ -29,12 +27,18 @@ async function openGo(plan: (body: any) => unknown): Promise<Page> {
   return page;
 }
 
-/** The same, then Home picked: its plan answered by `second`. */
-async function pickHome(second: Answer): Promise<Page> {
-  const page = await openGo((body) => (toHome(body) ? second("", body) : plannedRoute(body.points)));
-  await press(page, "New destination");
-  await press(page, "Home");
-  await page.until(() => page.asked.some((r) => r.path === "/api/route" && toHome(r.body)));
+/** Edit route, Swap, and back to the route. */
+async function swap(page: Page) {
+  await press(page, /^From /);
+  await press(page, "Swap");
+  await click([...page.container.querySelectorAll("#sheet-points button")].find((b) => nameOf(b) === "Close")!);
+}
+
+/** The same, then the ends swapped: the new plan answered by `second`. */
+async function changeEnd(second: Answer): Promise<Page> {
+  const page = await openGo((body) => (toNew(body) ? second("", body) : plannedRoute(body.points)));
+  await swap(page);
+  await page.until(() => page.asked.some((r) => r.path === "/api/route" && toNew(r.body)));
   return page;
 }
 
@@ -48,7 +52,7 @@ const never: Answer = () => new Promise(() => {});
 
 test("while the new place is planned, no press starts a ride to the old one; then Start ride goes to the new one", async () => {
   let answer = () => {};
-  const page = await pickHome((_, body: any) => new Promise((resolve) => (answer = () => resolve(plannedRoute(body.points)))));
+  const page = await changeEnd((_, body: any) => new Promise((resolve) => (answer = () => resolve(plannedRoute(body.points)))));
   const button = start(page);
   button.focus();
   assert.equal(button.textContent, "Planning the route…");
@@ -59,18 +63,18 @@ test("while the new place is planned, no press starts a ride to the old one; the
   await page.until(() => page.all("button", "Start ride")[0]);
   assert.equal(document.activeElement, start(page), "the focus stays on it");
   await press(page, "Start ride");
-  assert.deepEqual(await page.until(riddenTo), HOME);
+  assert.deepEqual(await page.until(riddenTo), NEW);
 });
 
 test("a busy planner: said, and Start ride waits", async () => {
-  const page = await pickHome(() => new Response(JSON.stringify({ error: "busy" }), { status: 503, headers: { "Retry-After": "30" } }));
+  const page = await changeEnd(() => new Response(JSON.stringify({ error: "busy" }), { status: 503, headers: { "Retry-After": "30" } }));
   await page.until(() => /planner is busy/i.test(page.text()));
   await pressStarts(page);
   assert.equal(riddenTo(), null);
 });
 
 test("Share live sends nothing and starts nothing while the new place is planned", async () => {
-  const page = await pickHome(never);
+  const page = await changeEnd(never);
   await press(page, "Share");
   await press(page, /^Share live/);
   await page.wait(300);
@@ -89,9 +93,8 @@ test("another ride type waits for its own route too", async () => {
 
 test("undone back to the route on screen: it starts at once, though it is being planned again", async () => {
   let asked = 0;
-  const page = await openGo((body) => (toHome(body) || asked++ > 0 ? never("", null) : plannedRoute(body.points)));
-  await press(page, "New destination");
-  await press(page, "Home");
+  const page = await openGo((body) => (toNew(body) || asked++ > 0 ? never("", null) : plannedRoute(body.points)));
+  await swap(page);
   await page.until(() => start(page).textContent === "Planning the route…");
   await press(page, "Undo");
   await press(page, "Start ride");
@@ -99,7 +102,7 @@ test("undone back to the route on screen: it starts at once, though it is being 
 });
 
 test("a new place that cannot be planned: the error with Try again, and no Start", async () => {
-  const page = await pickHome(() => new Response("{}", { status: 500 }));
+  const page = await changeEnd(() => new Response("{}", { status: 500 }));
   await page.until(() => page.all("button", "Try again")[0]);
   assert.equal(start(page), null);
 });
@@ -112,8 +115,7 @@ test("no signal: the last route can still be started on another ride type, not f
   });
   signal = false;
   t.mock.getter(navigator, "onLine", () => signal);
-  await press(page, "New destination");
-  await press(page, "Home");
+  await swap(page);
   await page.wait(1500);
   assert.equal(start(page).textContent, "Start ride", "nothing is being planned");
   assert.equal(start(page).getAttribute("aria-disabled"), "true");
@@ -128,7 +130,7 @@ test("no signal: the last route can still be started on another ride type, not f
 });
 
 test("the line while planning reads right before a vowel", async () => {
-  const page = await pickHome(never);
+  const page = await changeEnd(never);
   assert.match(page.text(), /Planning an Everyday route…/);
 });
 
@@ -145,7 +147,7 @@ test("a fixed saved route loaded over another plan starts once it is the one sho
   sessionStorage.setItem("routemaker.start-on-computer", "yes");
   await page.until(() => page.all("button", "Start ride")[0]);
   await press(page, "New destination");
-  await press(page, "More");
+  await press(page, /^Start: /);
   await press(page, /^Load route/);
   await press(page, /^Commute/);
   await page.wait(1000);

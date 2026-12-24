@@ -52,8 +52,8 @@ test("Go's route sheet keeps one 'Add a stop' field, under the route card, with 
   // The edit-route redesign (Stephen 2026-10-18, "Keep stop box in Go"): the field stays one tap away, under the
   // route card, whose Edit route holds the rest (change the start or the destination, remove a stop).
   const panel = source("../app/RoutePanel.tsx");
-  // Under it, on one row with the bike rack offer (Stephen 2026-11-12: answer, stress, warnings, stops, ride type).
-  assert.match(panel, /\{!go\.peek && go\.routeCard\}[\s\S]{0,200}<div className="go-stop-row">\s*\{go\.addStop\}\s*\{go\.endRack\}/);
+  // On its row, then the bike rack offer (answer, stress, warnings, stops, ride type).
+  assert.match(panel, /<div className="go-stop-row">\s*\{go\.routeCard\}\s*\{go\.addStop\}\s*\{go\.endRack\}/);
   assert.match(source("../App.tsx"), /addStop: goStops \? \(\s*<GoAddStop/);
   assert.match(source("../App.tsx"), /routeCard:\s*!riding && \(points\.length >= 2 \|\| plansFromStart\(preset, points, planDials\)\) \? \(\s*<GoRouteCard/);
   assert.match(source("../App.tsx"), /onEdit=\{\(opener\) => openView\("points", opener\)\}/);
@@ -81,11 +81,3 @@ test("Go's Add a stop is '+ Add a stop', which opens the field with the focus in
   assert.match(search, /aria-describedby=\{`\$\{id\}-hint`\}/);
 });
 
-test("under a route, Go's Where to? and place chips fold into one New destination row (the owner's P1)", () => {
-  const go = source("../app/Go.tsx");
-  assert.match(go, /\{routeShown && \(\s*<button type="button" className="secondary go-new-destination" aria-expanded=\{newOpen\} aria-controls=\{newId\} onClick=\{\(\) => \{\s*newPressed\.current = !newOpen;\s*setNewOpen\(!newOpen\);\s*\}\}>/);
-  assert.match(go, /const whereShown = !routeShown \|\| newOpen;/);
-  assert.match(go, /<div id=\{newId\} className="go-new-body" hidden=\{!whereShown\}>\s*<PlaceSearch variant="go" inputRef=\{whereInput\}/);
-  // A place picked folds it again.
-  assert.match(go, /const pickWhereTo = \(place: Place\) => \{\s*setNewOpen\(false\);\s*onPick\(place\);\s*\};/);
-});

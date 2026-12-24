@@ -254,9 +254,7 @@ test("App: the accessibility mode switch is the first thing in the page, before 
   assert.match(declared(".access-link:focus-visible"), /transform:\s*none/);
 });
 
-test("App: Map tools is rendered only in accessibility mode; the toggle is in the tips too (455)", () => {
-  assert.match(app, /tools=\{\s*accessMode && !onBike \? \(\s*<MapTools/);
-  assert.match(app, /\) : null\s*\}\s*\/>/);
+test("App: the accessibility mode toggle is in the tips too (455)", () => {
   const tips = app.slice(app.indexOf('className="tips-body more-tips"'), app.indexOf("<InstallOffer idBase=\"tips-install\""));
   assert.match(tips, /infoHelp\(accessMode, false, touch\)/);
   assert.match(tips, /onClick=\{\(\) => toggleAccessMode\(false\)\}/);

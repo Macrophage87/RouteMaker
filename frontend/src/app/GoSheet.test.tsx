@@ -20,13 +20,14 @@ function places(over: Partial<GoPlaces> = {}): GoPlaces {
     ...over,
   };
 }
-type Over = { places?: GoPlaces; route?: ReactNode; notice?: string | null; startMissing?: boolean; destinationWaiting?: boolean; onStartPick?: () => void };
+type Over = { places?: GoPlaces; route?: ReactNode; notice?: string | null; startMissing?: boolean; destinationWaiting?: boolean; onStartPick?: () => void; onUndo?: () => void; onRedo?: () => void; onLeave?: () => void; onStartHere?: () => void };
 const sheet = (over: Over = {}) => (
   <GoSheet
     size="half" onSize={noop} pointCount={over.route ? 2 : 0} geoGate={new GeoGate()} searchBias={() => undefined} searchOrigin={() => undefined}
     onPick={noop} places={over.places ?? places()} rides={null} notice={over.notice ?? null} route={over.route ?? null}
     startLine={over.startMissing ? "Location off." : "Start: your current location"} startMissing={over.startMissing ?? false}
     onStartPick={over.onStartPick ?? noop} startRoutes={<p>The routes</p>} destinationWaiting={over.destinationWaiting}
+    onUndo={over.onUndo} onRedo={over.onRedo} onLeave={over.onLeave ?? noop} onStartHere={over.onStartHere}
   />
 );
 const START = "Start: your current location";
@@ -124,16 +125,43 @@ test("More holds the rarer places, not a way to a route, on the first screen; Es
   assert.equal(document.activeElement, more);
 });
 
-test("with a route on screen the start row is gone, and Load route and Featured routes are in More", async () => {
-  const screen = await render(sheet({ route: <p>The route</p>, places: places({ onRoam: null }) }));
+test("with a route on screen: the route and the X, no Where to?, no start row, no places", async () => {
+  let left = 0;
+  const screen = await render(sheet({ route: <p>The route</p>, onLeave: () => left++ }));
   assert.equal(screen.all("button", START).length, 0);
+  assert.equal(screen.all("combobox").length, 0);
+  assert.deepEqual([...document.querySelectorAll("button")].filter(shown).map(nameOf).slice(1), ["New destination"], "after the handle");
   await click(screen.button("New destination"));
-  await click(screen.button("More"));
-  assert.deepEqual(tiles("More places"), ["Metro", "Repair", "Places to see", "Load route", "Featured routes"]);
-  // Cleared: back on the start row, shut.
+  assert.equal(left, 1);
   await screen.rerender(sheet());
+  assert.equal(screen.all("button", "New destination").length, 0);
+  assert.ok(screen.get("combobox", "Where to?"));
+});
+
+test("Undo and Redo show only while they have something to do; just after an X, Undo alone", async () => {
+  const did: string[] = [];
+  const [onUndo, onRedo] = [() => void did.push("undo"), () => void did.push("redo")];
+  const screen = await render(sheet({ route: <p>The route</p> }));
+  assert.equal(screen.all("button", /^(Undo|Redo)$/).length, 0);
+  await screen.rerender(sheet({ route: <p>The route</p>, onUndo, onRedo }));
+  await click(screen.button("Undo"));
+  await click(screen.button("Redo"));
+  assert.deepEqual(did, ["undo", "redo"]);
+  await screen.rerender(sheet({ onUndo }));
+  assert.ok(screen.button("Undo"));
+  assert.equal(screen.all("button", /^(Redo|New destination)$/).length, 0);
+});
+
+test("a start typed in goes back to the location from the start box", async () => {
+  let here = 0;
+  const screen = await render(sheet({ onStartHere: () => here++ }));
+  await click(screen.button(START));
+  const box = screen.get("combobox", "Start from");
+  await click(box);
+  await press(box, "ArrowDown");
+  await click(screen.get("option", /^Your location/));
+  assert.equal(here, 1);
   assert.equal(screen.button(START).getAttribute("aria-expanded"), "false");
-  assert.deepEqual(tiles("More places"), ["Roam", "Metro", "Repair", "Places to see"]);
 });
 
 test("a start row left open is shut once a route has come and gone", async () => {
@@ -142,27 +170,6 @@ test("a start row left open is shut once a route has come and gone", async () =>
   await screen.rerender(sheet({ route: <p>The route</p> }));
   await screen.rerender(sheet());
   assert.equal(screen.button(START).getAttribute("aria-expanded"), "false");
-});
-
-test("New destination brings Where to? to the top of the sheet, and again when the keyboard shortens the page", async () => {
-  const asked: unknown[] = [];
-  const real = HTMLElement.prototype.scrollIntoView;
-  HTMLElement.prototype.scrollIntoView = function (how) {
-    if (this.closest(".go-new-body")) asked.push((how as ScrollIntoViewOptions).block);
-  };
-  try {
-    const screen = await render(sheet({ route: <p>The route</p> }));
-    await click(screen.button("New destination"));
-    assert.deepEqual([...new Set(asked)], ["start"]);
-    const opened = asked.length;
-    window.dispatchEvent(new Event("resize"));
-    assert.equal(asked.length, opened + 1);
-    (document.activeElement as HTMLElement).blur();
-    window.dispatchEvent(new Event("resize"));
-    assert.equal(asked.length, opened + 1, "only while the rider is in it");
-  } finally {
-    HTMLElement.prototype.scrollIntoView = real;
-  }
 });
 
 test("signed out: Home opens its sheet while there is none, with one line that says so; with a Home, More changes it", async () => {

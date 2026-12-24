@@ -520,10 +520,10 @@ if (mine(1)) {
   await media(p, {});
   const id = "a".repeat(32);
   await p.s("Page.navigate", { url: `http://127.0.0.1:${PORT}/?route=${id}${hash}&route=${id}` });
-  await p.waitFor("!!document.querySelector('.go-chips .save-route-chip')", 30000);
-  await p.eval("document.querySelector('.go-chips .save-route-chip').click(); true");
-  await p.waitFor("(() => { const t = document.querySelector('.go-chips .save-route-said')?.textContent.trim() ?? ''; return t !== '' && !/^Keeping/.test(t); })()", 30000);
-  const kept = await p.eval("(() => { const s = document.querySelector('.go-chips .save-route-said'); return { form: !!document.querySelector('.go-chips .save-route-form'), said: s?.textContent.trim() ?? '', sync: s?.querySelector('a.save-route-sync')?.textContent.trim() ?? null }; })()");
+  await p.waitFor("!!document.querySelector('.go-start .save-route-chip')", 30000);
+  await p.eval("document.querySelector('.go-start .save-route-chip').click(); true");
+  await p.waitFor("(() => { const t = document.querySelector('.go-start .save-route-said')?.textContent.trim() ?? ''; return t !== '' && !/^Keeping/.test(t); })()", 30000);
+  const kept = await p.eval("(() => { const s = document.querySelector('.go-start .save-route-said'); return { form: !!document.querySelector('.go-start .save-route-form'), said: s?.textContent.trim() ?? '', sync: s?.querySelector('a.save-route-sync')?.textContent.trim() ?? null }; })()");
   check("shared link: signed out in Go, Save keeps the route on this device, with Sign in to sync", !kept.form && kept.sync === "Sign in to sync", JSON.stringify(kept));
   await p.close();
 }
@@ -4993,14 +4993,15 @@ if (mine(17)) {
   const go = await p.eval(`(() => {
     const top = document.querySelector('nav.go-top'); const names = (sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent.trim());
     return { mode: ${modeNow}, top: !!top, bar: !!document.querySelector('.bottom-bar'), topButtons: [...top.querySelectorAll('button')].map((x) => x.textContent.trim()),
+      column: (() => { const [out, here] = ['.maplibregl-ctrl-zoom-out', '.maplibregl-ctrl-top-right .go-locate'].map((q) => document.querySelector(q)?.getBoundingClientRect()); return !!out && !!here && here.top >= out.bottom && here.width >= 44 && here.height >= 44 && Math.abs(here.right - out.right) <= 2; })(),
       chips: names('.go-places .place-chip'), rides: names('.go-sheet .ride-type-way'), search: !!document.querySelector('.go-sheet input[type=search], .go-sheet input[role=combobox], .go-sheet input'),
       small: [...document.querySelectorAll('.go-top button, .go-sheet button, .go-sheet input')].filter((e) => e.getClientRects().length && (e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().width < 44)).map((e) => e.className + ':' + e.textContent.trim()),
       scroll: document.documentElement.scrollWidth > innerWidth }; })()`);
   // Roam went under More (intuitiveness review, Go, #1395), first there: a ride with no destination is rarer than a place.
-  check("go: a phone with no link opens in Go: Settings, the Go/Plan switch (Go pressed), Layers and Locate over the map, and no bottom bar",
-    go.mode === "Go" && go.top && !go.bar && JSON.stringify(go.topButtons) === JSON.stringify(["Settings", "Go", "Plan", "Layers", "Locate"]), JSON.stringify(go));
+  check("go: a phone with no link opens in Go: Settings, the Go/Plan switch (Go pressed) and Layers over the map, Locate under + and −, and no bottom bar",
+    go.mode === "Go" && go.top && !go.bar && JSON.stringify(go.topButtons) === JSON.stringify(["Settings", "Go", "Plan", "Layers"]) && go.column === true, JSON.stringify(go));
   // Behind More since 2b38bf1c; Load route and Featured routes left it for the start row (the owner, 2026-12-24), open
-  // here since the location is denied. With a route on screen they are in More (src/app/GoSheet.test.tsx).
+  // here since the location is denied. With a route on screen, the X brings them back.
   check("go: the sheet has Where to?, the place chips Home, Eat, Water and Restroom (no Work), then More with Roam, Metro, Repair and Places to see, and one button for the ride type, Everyday (the owner, 2026-12-23)",
     go.search && JSON.stringify(go.chips) === JSON.stringify(["Home", "Eat", "Water", "Restroom", "More", "Roam", "Metro", "Repair", "Places to see"]) && JSON.stringify(go.rides) === JSON.stringify(["Ride type Everyday"]), JSON.stringify(go));
   const routeTiles = await p.eval("[...document.querySelectorAll('.go-route-tiles > *')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(r.top), Math.round(r.width)]; })");
@@ -5192,10 +5193,40 @@ if (mine(1)) {
   const waiting = await p.eval(`({ notice: document.querySelector('.go-notice')?.textContent ?? '', hash: location.hash, box: !document.querySelector('.go-start-search').hidden, line: document.querySelector('.go-start-line')?.textContent.trim(), said: window.__said.slice(${saidBefore}) })`);
   await goPick(p, ".go-start-search", "Dupont");
   const routed = await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
-  const after = await p.eval(`({ dest: document.querySelector('.go-destination-name')?.textContent ?? '', points: ${HASH_STOPS}.length })`);
+  const after = await p.eval(`({ dest: document.querySelector('.go-route-to bdi')?.textContent ?? '', points: ${HASH_STOPS}.length })`);
   check("go start: with the location denied, a destination picked is kept and said (\"To Union Station. Current location not available; type a start.\"), not made the start; a start typed then plans the route to it",
     waiting.notice === "To Union Station. Current location not available; type a start." && waiting.said.some((t) => t.includes("To Union Station.")) && !/[#&][pq]=/.test(waiting.hash) && waiting.box && waiting.line === GO_OFF &&
-      routed && after.dest === "To Union Station" && after.points === 2, JSON.stringify({ waiting, after }));
+      routed && after.dest === "Union Station" && after.points === 2, JSON.stringify({ waiting, after }));
+  await p.close();
+}
+// A route's sheet (the owner, 2026-12-24): one X leaves it, Undo just after brings it back, and the keyboard's focus is
+// never behind the pinned Start ride.
+if (mine(4)) for (const [width, text] of [[390, 100], [320, 200]]) {
+  const p = await goWith("granted", { width, height: 700, init: GEO_TWO });
+  await p.eval(`document.documentElement.style.fontSize = '${15 * text / 100}px'; true`);
+  await goPick(p, ".go-sheet .go-search", "Union");
+  await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
+  await sleep(1500);
+  await p.eval("document.querySelector('.go-leave').focus(); true");
+  const behind = [];
+  let bar = false;
+  for (let i = 0; i < 40 && !bar; i++) {
+    await p.key("Tab", "Tab", 9);
+    await sleep(60);
+    const at = await p.eval("(() => { const e = document.activeElement, r = e.getBoundingClientRect(), s = document.querySelector('.go-summary > .go-start').getBoundingClientRect(); return { bar: !!e.closest('.go-start'), hidden: r.bottom > s.top + 1 && r.top < s.bottom, name: (e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 40) }; })()");
+    bar = at.bar;
+    if (!bar && at.hidden) behind.push(at.name);
+  }
+  check(`go route at ${width} px, ${text}% text: tabbing to Start ride, no focus is behind its bar`, bar && behind.length === 0, JSON.stringify({ bar, behind }));
+  const x = await axNode(p, ".go-leave");
+  const size = await p.eval("(() => { const r = document.querySelector('.go-leave').getBoundingClientRect(); return Math.min(r.width, r.height); })()");
+  await p.eval("document.querySelector('.go-leave').click(); true");
+  await sleep(500);
+  const left = await p.eval(`({ route: !!document.querySelector('.go-summary'), points: ${HASH_STOPS}.length, focus: !!document.activeElement?.closest('.go-search') })`);
+  await p.eval("document.querySelector('.go-handle-ends [data-history=undo]').click(); true");
+  const back = await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
+  check(`go route at ${width} px, ${text}% text: the X, named New destination, leaves for Where to? with the focus in it; Undo brings the route back`,
+    x?.role === "button" && x?.name === "New destination" && size >= 44 && !left.route && left.points < 2 && left.focus && back, JSON.stringify({ x: [x?.role, x?.name], size, left, back }));
   await p.close();
 }
 // A spot on the map itself, above Go's sheet and clear of the controls, pressed with the mouse. A tap in Go opens the
@@ -5273,7 +5304,7 @@ if (mine(1)) {
   await p.close();
 }
 if (mine(3)) {
-  // Review after #127: a press made while Go's Locate (top bar) is still looking waits on Locate's answer. Found, the
+  // Review after #127: a press made while Go's Locate is still looking waits on Locate's answer. Found, the
   // press is routed from the location; not found, the start box asks for a start, shown and said with Locate's own
   // reason (review of #128). The opening look-up fails at once (Go's start: none), and every later one is slow.
   // What the app's own live region says (the app's, not a dialog's or a search's), each change once (window.__said records every region again after each
@@ -5362,9 +5393,9 @@ if (mine(1)) {
   await sleep(300);
   const waiting = await p.eval("document.querySelector('.go-notice')?.textContent ?? ''");
   const routed = await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
-  const after = await p.eval(`({ dest: document.querySelector('.go-destination-name')?.textContent ?? '', points: ${HASH_STOPS}.length })`);
+  const after = await p.eval(`({ dest: document.querySelector('.go-route-to bdi')?.textContent ?? '', points: ${HASH_STOPS}.length })`);
   check("go start: a destination picked while the location is still being found waits (\"To Union Station: finding your location…\") and is routed from the location when it comes",
-    locating === "Start: finding your location…" && /^To Union Station: finding your location/.test(waiting) && routed && after.dest === "To Union Station" && after.points === 2, JSON.stringify({ locating, waiting, after }));
+    locating === "Start: finding your location…" && /^To Union Station: finding your location/.test(waiting) && routed && after.dest === "Union Station" && after.points === 2, JSON.stringify({ locating, waiting, after }));
   await p.close();
 }
 if (mine(1)) {
@@ -5562,7 +5593,7 @@ if (mine(5)) {
     await sleep(1500);
   }
   // Metro is its own chip behind More (each chip names its sheet; the Nearest sheet's kind buttons are gone). Pressed
-  // as the Water chip was, also while a route folds the chips behind New destination.
+  // as the Water chip was.
   const openMetro = async () => {
     await p.eval("[...document.querySelectorAll('.go-more-row .place-chip')].find((c) => c.textContent.trim() === 'Metro').click(); true");
     return p.waitFor("document.querySelectorAll('.lettered-marker').length === 3", 20000);
@@ -5586,22 +5617,22 @@ if (mine(5)) {
   check("lettered places: a tap on marker A opens its card (name, Ride here, the focus in it) and does not route by itself", /Metro station$/.test(card.title) && card.action === "Ride here" && card.focused && !card.routed && card.points === 0, JSON.stringify(card));
   await p.eval("document.querySelector('.place-popup .place-card-actions button').click(); true");
   const byTap = await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
-  const tapped = await p.eval("({ sheet: document.getElementById('sheet-nearest').hidden, dest: document.querySelector('.go-destination-name')?.textContent ?? '', markers: document.querySelectorAll('.lettered-marker').length, card: !!document.querySelector('.place-popup') })");
+  const tapped = await p.eval("({ sheet: document.getElementById('sheet-nearest').hidden, dest: document.querySelector('.go-route-to bdi')?.textContent ?? '', markers: document.querySelectorAll('.lettered-marker').length, card: !!document.querySelector('.place-popup') })");
   check("lettered places: the card's Ride here makes it Go's destination and shows the route (the sheet closes, the markers go, the card closes)", byTap && tapped.sheet && /Metro station$/.test(tapped.dest) && tapped.markers === 0 && !tapped.card, JSON.stringify(tapped));
+  // The X, then the letter's key: the chips are the first screen's.
+  await p.eval("document.querySelector('.go-leave').click(); true");
+  await p.waitFor("!!document.querySelector('.go-more-row')", 5000);
   await openMetro();
   const second = await p.eval(`document.querySelector('.lettered-marker[aria-label^="B: "]').getAttribute('aria-label').replace(/^B: /, '').replace(/, [0-9.]+ mi.*$/, '')`);
   await p.eval("document.getElementById('sheet-nearest-title').focus(); true");
-  const saidBefore = await p.eval("window.__said.length");
   await p.key("b", "KeyB", 66);
   await sleep(600);
   const keyCard = await p.eval(`({ action: document.querySelector('.place-popup .place-card-actions button')?.textContent ?? '', focused: document.activeElement?.textContent ?? '', points: ${HASH_STOPS}.length })`);
-  check("lettered places: the B key opens B's card with the focus on Add as stop (a route is shown), and adds nothing by itself", keyCard.action === "Add as stop" && keyCard.focused === "Add as stop" && keyCard.points === 2, JSON.stringify(keyCard));
+  check("lettered places: the B key opens B's card with the focus on Ride here, and routes nothing by itself", keyCard.action === "Ride here" && keyCard.focused === "Ride here" && keyCard.points === 0, JSON.stringify(keyCard));
   await p.key("Enter", "Enter", 13);
-  await sleep(2500);
-  const keyed = await p.eval(`({ sheet: document.getElementById('sheet-nearest').hidden, dest: document.querySelector('.go-destination-name')?.textContent ?? '', points: ${HASH_STOPS}.length, said: window.__said.slice(${saidBefore}) })`);
-  // With a route in Go a chip's place is a stop on it since b51ec7f7 ("Keep adding stops by search, in Plan and in
-  // Go"): the card's Add as stop adds B, said, and the destination stays A.
-  check("lettered places: B's Add as stop puts it on the route shown as a stop, and says so", keyed.sheet && keyed.dest === tapped.dest && keyed.points === 3 && keyed.said.some((t) => t.includes(second)), JSON.stringify({ keyed, second }));
+  await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
+  const keyed = await p.eval(`({ sheet: document.getElementById('sheet-nearest').hidden, dest: document.querySelector('.go-route-to bdi')?.textContent ?? '', points: ${HASH_STOPS}.length })`);
+  check("lettered places: B's Ride here makes it the destination", keyed.sheet && keyed.dest === second && keyed.points === 2, JSON.stringify({ keyed, second }));
   await p.close();
 }
 if (mine(3)) {

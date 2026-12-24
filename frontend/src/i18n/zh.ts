@@ -254,7 +254,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "To {place}": "到{place}",
   "Undo": "撤销",
   "Redo": "重做",
-  "Clear the route to {place}": "清除到{place}的路线",
   "Clear": "清除",
   "Home": "家",
   "Change": "更改",

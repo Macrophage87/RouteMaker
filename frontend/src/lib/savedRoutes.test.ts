@@ -363,25 +363,6 @@ test("Sign out everywhere sits beside Sign out: one button, asked once, a form P
   assert.match(form, /export const SIGN_OUT_EVERYWHERE = t\("Sign out everywhere"\);/);
 });
 
-test("F15. Go's route chips stay one row at 390 px: Save shown short, no icons, never the actions", () => {
-  const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-  const panel = read("../app/RoutePanel.tsx");
-  const chips = panel.slice(panel.indexOf('<div className="go-chips"'), panel.indexOf("{/* The elevation chart"));
-  assert.match(chips, /<SaveRoute \{\.\.\.actions\.save\} shown=\{SAVE_SHORT\(\)\} chip \/>/);
-  // Named "Save route", shown "Save": the words shown are in the name.
-  const save = read("../SaveRoute.tsx");
-  // (The map bar's Save is named for its label too: it shows "Save" on a phone.)
-  assert.match(save, /aria-label=\{shown \|\| bar \? label : undefined\}/);
-  assert.match(save, /\(shown \?\? label\)/);
-  // The ride type and Plan left the row (edit-route redesign): the routes and Save, without icons.
-  assert.equal((chips.match(/<Icon /g) ?? []).length, 0);
-  assert.doesNotMatch(chips, /go-ride-chip|go-plan-chip/);
-  assert.match(save, /\{chip && !shown && <Icon name="download" size=\{18\} \/>\}/);
-  const css = read("../styles.css");
-  // Save's form and its line take lines of their own under the row.
-  assert.match(css, /\.go-chips \.save-route-form,\s*\.go-chips \.save-route-said \{\s*flex: 1 0 100%;/);
-});
-
 // ---- Tags (the owner, 2026-11-07: "add tags to the routes ... ways to find and organize them") ----
 
 test("tags as typed: split at commas, tidied, the same one twice once as first written, at most eight", () => {

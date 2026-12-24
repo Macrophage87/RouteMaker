@@ -49,11 +49,10 @@ test("Clear says so and hands the focus to the place search; Plan's Clear stays 
   assert.equal(CLEARED_SAID, "Plan cleared. Undo brings it back.");
   // Go names the route, as its Clear button does.
   assert.equal(GO_CLEARED_SAID, "Route cleared. Undo brings it back.");
-  assert.match(app, /commit\(\[\], ride\.imported \|\| startDials !== ride\.dials \? \{ \.\.\.ride, imported: null, dials: startDials \} : undefined\);\s*\/\/[^\n]*\n\s*announce\(modeRef\.current === "go" \? GO_CLEARED_SAID : CLEARED_SAID\);\s*focusAfterRemove\.current = -1;/);
-  // -1: no Remove button, the search; Go's Where to? waits for the cleared route to stop hiding it.
+  assert.match(app, /commit\(kept, ride\.imported \|\| startDials !== ride\.dials \? \{ \.\.\.ride, imported: null, dials: startDials \} : undefined\);\s*\/\/[^\n]*\n\s*announce\(modeRef\.current === "go" \? GO_CLEARED_SAID : CLEARED_SAID\);\s*focusAfterRemove\.current = -1;/);
+  // -1: no Remove button, the search (Go's: goLeaveRoute.test.tsx).
   assert.match(app, /const target = index < 0 \? null : removeRefs\.current/);
   assert.match(app, /panelRef\.current\?\.querySelector\("\.go-search"\)/);
-  assert.match(app, /if \(!target && index < 0 && route && input\?\.closest\("\[hidden\]"\)\) return;/);
   // One Clear in Plan (P10): the bar's trash, while there is a point; the panel keeps Reset only.
   assert.match(app, /\{points\.length > 0 && \(\s*<button type="button" className="secondary plan-bar-small" onClick=\{clearPlan\} aria-label=\{t\("Clear the plan"\)\}/);
   assert.doesNotMatch(panel, /onClear|CLEAR_LABEL/);
