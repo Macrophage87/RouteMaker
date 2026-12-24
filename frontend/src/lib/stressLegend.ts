@@ -279,18 +279,50 @@ export function dashPx(dash: readonly number[] | null | undefined, width: number
 const line = (y: number, stroke: string, strokeWidth: number, strokeDasharray?: string) =>
   h("line", { x1: X1, y1: y, x2: X2, y2: y, stroke, strokeWidth, strokeDasharray });
 
-/** A tier's swatch: its casing, its gap colour where it is dashed (OWNER-DECISIONS 356), then its line with its dash, at the map's widths. */
-export function TierSwatch({ tier, widths }: { tier: Tier; widths: { line: number; casing: number; ring?: number } }): ReactElement {
+type Widths = { line: number; casing: number; ring?: number };
+type Pen = (stroke: string, strokeWidth: number, dash?: readonly number[] | null, unit?: number) => ReactElement;
+
+/** Draws a level's lines from `x1` to `x2`; with `centred`, a dash's gap (or its dot, or a sparse block) falls in the middle, so a half swatch shows it. */
+const pen = (x1: number, x2: number, centred = false): Pen => (stroke, strokeWidth, dash, unit = strokeWidth) => {
+  const [on, off, dot] = dash ?? [];
+  const middle = dot ? on + off + dot / 2 : off > on ? on / 2 : on + off / 2;
+  return h("line", { x1, y1: 6, x2, y2: 6, stroke, strokeWidth, strokeDasharray: dashPx(dash, unit), strokeDashoffset: centred && dash ? middle * unit - (x2 - x1) / 2 : undefined });
+};
+const wholePen = pen(X1, X2);
+
+const levelSvg = (className: string | undefined, ...lines: (ReactElement | null)[]) => h("svg", { width: SVG_WIDTH, height: 12, "aria-hidden": "true", className }, ...lines);
+
+function tierLines(tier: Tier, widths: Widths, draw: Pen) {
   // The ring outside the casing (371): the map's near-black one, or the legend's own (Avoid's grey).
   const ring = tier.ring ?? tier.legendRing;
-  return h(
-    "svg",
-    { width: SVG_WIDTH, height: 12, "aria-hidden": "true" },
-    ring ? line(6, ring, widths.ring ?? widths.casing + 2) : null,
-    line(6, tier.casing, widths.casing),
-    tier.dash ? line(6, tier.gap ?? tier.casing, widths.line) : null,
-    line(6, tier.color, widths.line, dashPx(tier.dash, widths.line)),
-  );
+  return [
+    ring ? draw(ring, widths.ring ?? widths.casing + 2) : null,
+    draw(tier.casing, widths.casing),
+    tier.dash ? draw(tier.gap ?? tier.casing, widths.line) : null,
+    draw(tier.color, widths.line, tier.dash),
+  ];
+}
+
+function halfStepLines(tier: Tier, widths: Widths, draw: Pen) {
+  const half = halfStep(tier.tier, currentTiers())!;
+  if (half.solid) {
+    return [
+      half.ring ? draw(half.ring, widths.casing + 2) : null,
+      draw(half.outline, widths.casing),
+      tier.dash ? draw(half.gap ?? half.outline, widths.line) : null,
+      draw(half.color, widths.line, tier.dash),
+    ];
+  }
+  return [
+    ...tierLines(tier, widths, draw),
+    half.outline ? draw(half.outline, widths.line + 2, half.dash, widths.line) : null,
+    draw(half.color, widths.line, half.dash),
+  ];
+}
+
+/** A tier's swatch: its casing, its gap colour where it is dashed (OWNER-DECISIONS 356), then its line with its dash, at the map's widths. */
+export function TierSwatch({ tier, widths }: { tier: Tier; widths: Widths }): ReactElement {
+  return levelSvg(undefined, ...tierLines(tier, widths, wholePen));
 }
 
 /**
@@ -298,28 +330,14 @@ export function TierSwatch({ tier, widths }: { tier: Tier; widths: { line: numbe
  * edge and line over its level's pattern, or in the colour-blind-friendly palette its level's swatch with the
  * next level's dash (and its outline, where it has one) over it.
  */
-export function HalfStepSwatch({ tier, widths }: { tier: Tier; widths: { line: number; casing: number; ring?: number } }): ReactElement {
-  const half = halfStep(tier.tier, currentTiers())!;
-  if (half.solid) {
-    return h(
-      "svg",
-      { width: SVG_WIDTH, height: 12, "aria-hidden": "true", className: "half-step" },
-      half.ring ? line(6, half.ring, widths.casing + 2) : null,
-      line(6, half.outline, widths.casing),
-      tier.dash ? line(6, half.gap ?? half.outline, widths.line) : null,
-      line(6, half.color, widths.line, dashPx(tier.dash, widths.line)),
-    );
-  }
-  return h(
-    "svg",
-    { width: SVG_WIDTH, height: 12, "aria-hidden": "true", className: "half-step" },
-    tier.ring ? line(6, tier.ring, widths.ring ?? widths.casing + 2) : null,
-    line(6, tier.casing, widths.casing),
-    tier.dash ? line(6, tier.gap ?? tier.casing, widths.line) : null,
-    line(6, tier.color, widths.line, dashPx(tier.dash, widths.line)),
-    half.outline ? line(6, half.outline, widths.line + 2, dashPx(half.dash, widths.line)) : null,
-    line(6, half.color, widths.line, dashPx(half.dash, widths.line)),
-  );
+export function HalfStepSwatch({ tier, widths }: { tier: Tier; widths: Widths }): ReactElement {
+  return levelSvg("half-step", ...halfStepLines(tier, widths, wholePen));
+}
+
+/** Go's swatch for a level and its half step (2026-12-24): the level on the left, the half step on the right, a small space between. */
+function SplitSwatch({ tier, widths }: { tier: Tier; widths: Widths }): ReactElement {
+  const length = LEGEND_SWATCH_PX / 2 - 2;
+  return levelSvg("split-step", ...tierLines(tier, widths, pen(X1, X1 + length, true)), ...halfStepLines(tier, widths, pen(X2 - length, X2, true)));
 }
 
 /** What a half step's row says besides its words: the map shows it from street level only (below, as its level). */
@@ -443,6 +461,23 @@ export function FacilitySwatch({ facility, rails, casing }: { facility: Facility
     h("line", { x1: X1, y1: 7, x2: X2, y2: 7, stroke: facilityColour(facility), strokeWidth: rails, strokeDasharray: dashPx(facility.dash, rails) }),
     // The street between them: on the dark map a road's grey, as the pale rails are lost on white.
     h("line", { x1: X1, y1: 7, x2: X2, y2: 7, stroke: darkMapOn() ? DARK_MAP.topSurface : "#ffffff", strokeWidth: casing }),
+  );
+}
+
+/** Go's facility swatch, larger than the map so that the painted lane's dots show (our default, unmeasured). */
+const GO_FACILITY_SCALE = 1.4;
+
+/** Go's swatch for a bike facility (2026-12-24): its edges on LTS 1's line, as the map draws them. */
+function GoFacilitySwatch({ facility, tier, widths }: { facility: Facility; tier: Tier; widths: ReturnType<typeof legendWidths> }): ReactElement {
+  const rails = widths.rails[facility.facility];
+  const height = Math.ceil(rails * GO_FACILITY_SCALE);
+  const at = (stroke: string, width: number, dash?: readonly number[] | null) => line(height / 2, stroke, width * GO_FACILITY_SCALE, dashPx(dash, width * GO_FACILITY_SCALE));
+  return h(
+    "svg",
+    { width: SVG_WIDTH, height, "aria-hidden": "true", className: `go-facility-${facility.facility}` },
+    at(facilityColour(facility), rails, facility.dash),
+    at(tier.casing, widths.facilityCasing),
+    at(tier.color, tier.width),
   );
 }
 
@@ -766,8 +801,9 @@ export function StressLegend({
 
 /**
  * Go's short map key, first in its Layers sheet (intuitiveness review, Stephen 2026-11-21: a newcomer read the Metro
- * dots as hazards, and the full key was two taps in and spoke "LTS"): the whole levels in plain words, Avoid, and what
- * a station dot is; the codes, half steps and surfaces stay in Traffic stress's own key, with How stress ratings work.
+ * dots as hazards, and the full key was two taps in and spoke "LTS"): the levels in plain words, each with its half
+ * step while the map draws it (`zoom`), Avoid, the edges of paths and bike lanes, and what
+ * a station dot is; the codes and surfaces stay in Traffic stress's own key, with How stress ratings work.
  */
 export const GO_KEY_TITLE = t("Map key");
 export const GO_KEY_WORDS: Readonly<Record<number, string>> = {
@@ -777,28 +813,51 @@ export const GO_KEY_WORDS: Readonly<Record<number, string>> = {
   4: t("Busy, fast traffic"),
   5: t("Best avoided"),
 };
+/** The edges the map draws beside a line (2026-12-24, the newcomer review): rows to read, not to press, so Layers stays short. */
+const GO_KEY_FACILITIES: Readonly<Record<string, string>> = { path: t("Off-road path"), protected: t("Protected bike lane"), lane: t("Painted bike lane") };
 export const GO_KEY_STATION = t("Metro station: its color is the line");
 
-export function GoMapKey({ stations, stationColours, levels = true }: { stations: boolean; stationColours: readonly string[]; levels?: boolean }): ReactElement | null {
+export function GoMapKey({ stations, stationColours, levels = true, zoom = null }: { stations: boolean; stationColours: readonly string[]; levels?: boolean; zoom?: number | null }): ReactElement | null {
   useStressStyle();
   const faded = useMapLevelFilter();
   const id = useId();
   if (!levels && !stations) return null;
   const tiers = levels ? currentTiers().filter((tier) => tier.tier in GO_KEY_WORDS) : [];
-  const widths = legendWidths(currentTiers());
   const all = currentTiers();
+  const widths = legendWidths(all);
   return h(
     "section",
     { className: "go-map-key", "aria-labelledby": "go-map-key-title" },
     h("h3", { id: "go-map-key-title" }, GO_KEY_TITLE),
+    // Each level is a toggle (stressStyle.js mapLevelFilter): tap to fade it on the map, half step and all.
+    // Hold it (Shift+Enter) to show only it.
+    levels
+      ? h(
+          "ul",
+          { className: "legend go-key" },
+          ...tiers.map((tier) =>
+            toggle(
+              faded,
+              "levels",
+              tier.tier < 5 ? [tier.tier, tier.tier + 0.5] : tier.tier,
+              h(tier.tier < 5 && zoom !== null && zoom >= HALF_STEP_MIN_ZOOM ? SplitSwatch : TierSwatch, { tier, widths: widths.tiers[all.indexOf(tier)] }),
+              GO_KEY_WORDS[tier.tier],
+              GO_KEY_WORDS[tier.tier],
+              keysId(id),
+            ),
+          ),
+        )
+      : null,
+    // Its Show all clears the surface and bike facility fades too: Plan's, shared, and Go has no toggles for them.
+    levels ? h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, groups: ["levels", "surfaces", "facilities"], name: GO_KEY_TITLE, showAll: GO_KEY_SHOW_ALL }) : null,
+    // Under the hint, which is of the rows above it: these have nothing to press.
     h(
       "ul",
       { className: "legend go-key" },
-      // Each level is a toggle (stressStyle.js mapLevelFilter): tap to fade it on the map, half step and all.
-      // Hold it (Shift+Enter) to show only it.
-      ...tiers.map((tier) =>
-        toggle(faded, "levels", tier.tier < 5 ? [tier.tier, tier.tier + 0.5] : tier.tier, h(TierSwatch, { tier, widths: widths.tiers[all.indexOf(tier)] }), GO_KEY_WORDS[tier.tier], GO_KEY_WORDS[tier.tier], keysId(id)),
-      ),
+      ...(levels ? FACILITIES : []).map((facility) => {
+        const words = GO_KEY_FACILITIES[facility.facility];
+        return row(facility.facility, h(GoFacilitySwatch, { facility, tier: all[0], widths }), words, words);
+      }),
       stations
         ? row(
             "station",
@@ -812,8 +871,6 @@ export function GoMapKey({ stations, stationColours, levels = true }: { stations
           )
         : null,
     ),
-    // Its Show all clears the surface and bike facility fades too: Plan's, shared, and Go has no rows for them.
-    levels ? h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, groups: ["levels", "surfaces", "facilities"], name: GO_KEY_TITLE, showAll: GO_KEY_SHOW_ALL }) : null,
     levels ? h(StressPageLink, null) : null,
   );
 }

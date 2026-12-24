@@ -2459,6 +2459,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "For experienced riders": "Untuk pesepeda berpengalaman",
   "Busy, fast traffic": "Lalu lintas padat dan cepat",
   "Best avoided": "Sebaiknya dihindari",
+  "Off-road path": "Jalur di luar jalan raya",
   "Metro station: its color is the line": "Stasiun Metro: warnanya adalah jalurnya",
   "Tap to fade or show; hold to show only that one": "Ketuk untuk memudarkan atau menampilkan; tahan untuk menampilkan hanya itu",
   "Show all": "Tampilkan semua",
