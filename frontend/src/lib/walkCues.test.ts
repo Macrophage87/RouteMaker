@@ -134,3 +134,58 @@ test("out of a station, a turn right at the walk's start is not said (Stephen, 2
   // Any other walk (Walk's own line, a re-plan from the corner) keeps it.
   assert.deepEqual(turnsAt(walkModel(path)), [5, 200, 400]);
 });
+
+// A walk that doubles back beside itself, as from the end of a ride round to a memorial's steps: 45 m south, 8 m west,
+// 33 m back north, then 40 m west and 15 m north. The return leg is 8 m from the way out.
+const BACK = {
+  coordinates: [at(0, 0), at(0, -15), at(0, -30), at(0, -45), at(-8, -45), at(-8, -30), at(-8, -12), at(-48, -12), at(-48, 3)],
+  turns: [
+    { movement: "right" as const, street: null, point: at(0, -45) },
+    { movement: "left" as const, street: null, point: at(-8, -12) },
+    { movement: "right" as const, street: "Lincoln Steps", point: at(-48, -12) },
+  ],
+  to: "your destination",
+};
+
+test("a walk that doubles back keeps its turns in order, each on its own leg (the wrong way at the end of a ride, 2026-12-24)", () => {
+  const model = walkModel(BACK)!;
+  assert.deepEqual(
+    model.cues.map((c) => [c.kind === "end" ? "end" : c.movement, Math.round(c.atM)]),
+    [["right", 45], ["left", 86], ["right", 126], ["end", 141]],
+  );
+  // Walked: the first turn shown and said is the right.
+  let state = walkStart();
+  const said: string[] = [];
+  for (let south = 0; south <= 45; south += 3) {
+    const out = walkStep(model, state, fix(at(0, -south)), "full");
+    state = out.state;
+    if (south === 0) assert.equal(nextWalkTurn(model, state)?.cue.movement, "right");
+    said.push(...out.events.map((e) => e.spoken));
+  }
+  assert.match(said[0], /right/);
+  assert.ok(said.slice(0, 3).every((s) => !/left/i.test(s)), said.join(" | "));
+});
+
+test("a corner passed twice: the turn is on the pass that bends its way, after the turn before it", () => {
+  // Up 40 m, straight over the corner at 20 m, back down to it, then left (east when heading south).
+  const path = {
+    coordinates: [at(0, 0), at(0, 20), at(0, 40), at(0, 20), at(30, 20)],
+    turns: [{ movement: "left" as const, street: "Side St", point: at(0, 20) }],
+    to: null,
+  };
+  assert.deepEqual(walkModel(path)!.cues.filter((c) => c.kind === "turn").map((c) => Math.round(c.atM)), [60]);
+});
+
+test("a walk begun at riding speed says its first turn's warning once, not twice seconds apart (2026-12-24)", () => {
+  const north = (m: number): [number, number] => [-77.05, 38.9 + m / 111_195];
+  const model = walkModel({ coordinates: [north(0), north(40), [-77.049, north(40)[1]]], turns: [{ movement: "right", street: null, point: north(40) }] } as never)!;
+  let state = walkStart();
+  const said: string[] = [];
+  // Off the end of the ride at 12 mph, stopping there.
+  for (const [i, m] of [0, 0, 0, 0, 0, 0].entries()) {
+    const out = walkStep(model, state, { point: north(m), accuracyM: 5, speedMs: i < 4 ? 5.36 : 0, headingDeg: 0, at: i * 1000 } as never, "full");
+    state = out.state;
+    said.push(...out.events.map((e) => e.spoken));
+  }
+  assert.deepEqual(said, ["In 130 feet, right."]);
+});

@@ -1,8 +1,8 @@
 /**
  * The search box: type a place, pick it, and it becomes the start, the
  * destination or a stop, as chosen (lib/geocode.ts, applyPlace). Each result
- * shows a short type from its OSM tag and, with the route's start known, how far it is from there; the places are
- * then nearest first (P2, lib/geocode.ts nearestFirst). The list says it holds only places in this map's area.
+ * shows a short type from its OSM tag and, with the route's start known, how far it is from there; the places
+ * named what was typed then lead, each nearest first (P2, lib/geocode.ts nearestFirst). The list says it holds only places in this map's area.
  *
  * The ARIA 1.2 combobox pattern: the input owns a listbox, the arrow keys
  * move through the options without leaving the input (aria-activedescendant),
@@ -191,7 +191,7 @@ export function PlaceSearch({
   bias: () => LonLat | undefined;
   /**
    * The route's start (Go: the rider's location or the start typed in; Plan: the first point): the places found are
-   * listed nearest it first, each with its distance (P2). Absent, or none known: the server's order, no distances.
+   * listed nearest it first, after any named just what was typed, each with its distance (P2). Absent, or none known: the server's order, no distances.
    */
   origin?: () => LonLat | undefined;
   onPick: (place: Place, choice: PlaceChoice) => void;
@@ -369,7 +369,7 @@ export function PlaceSearch({
     chosen: chosen ?? boxChoice ?? null,
     loop,
   });
-  // Nearest the start first (P2); Enter and Go's early start take the same first place the list shows.
+  // The name typed first, then nearest the start (P2); Enter and Go's early start take the same first place the list shows.
   const start = origin?.();
   // A word for food ("tacos", "pizza"): the places to eat that match it lead, nearest first (lib/placeFood.ts).
   const food = answeredNow ? foodRows(answered, foodFound?.places ?? null, foodFound?.near) : [];

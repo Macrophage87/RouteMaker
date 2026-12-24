@@ -198,10 +198,10 @@ test("walking to the first dock is never off route; reaching it starts the cues"
   }
   assert.equal(walking, true);
   assert.equal(events.length, 0);
-  // Without the gate, the same walk is taken as off route.
+  // Without the gate, a walk that far from the line is taken as off route.
   let raw = startState();
   const rawEvents: RideEvent[] = [];
-  for (const point of walk) {
+  for (const point of [at(0, -400), at(0, -350), at(0, -300), at(0, -250), at(0, -200)]) {
     const out = step(model, raw, fix(point), "full");
     raw = out.state;
     rawEvents.push(...out.events);

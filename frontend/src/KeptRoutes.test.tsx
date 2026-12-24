@@ -13,7 +13,6 @@ const press = async (page: Page, name: string | RegExp) => click(await page.unti
 async function myRoutesAfterARide(): Promise<string> {
   const page = await openApp({ mode: "go", hash: PLAN, answer: site });
   await press(page, "Start ride");
-  await press(page, "Start anyway");
   await page.wait(500);
   await page.unmount();
   const again = await openApp({ mode: "plan", answer: site });

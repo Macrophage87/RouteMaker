@@ -8,7 +8,7 @@
 import type { TransitStep } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
-import { ARRIVED_SAID, inSentence, type RideEvent, type RideFix, type RideModel, type RideState, type Verbosity } from "./navigate.ts";
+import { ARRIVED_SAID, POOR_FIX_M, inSentence, offThreshold, type RideEvent, type RideFix, type RideModel, type RideState, type Verbosity } from "./navigate.ts";
 import { onBoardLeg, onBoardStart, onBoardStep, onBoardWhere, AT_STOP_M, ROUGH_FIX_M, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
 import { drawOf } from "./transit.ts";
 import { nextWalkTurn, walkModel, walkStart, walkStep, walkTurnLine, type WalkPath } from "./walkCues.ts";
@@ -18,9 +18,19 @@ import { arrivalClock } from "./arrival.ts";
 /** A walk, with its planned seconds (null: unknown), or a train or bus. */
 export type OnwardPart = { kind: "walk"; model: RideModel; to: string | null; seconds: number | null } | { kind: "transit"; leg: OnBoardLeg };
 
-/** A walk is over this near its end, along it or as the crow flies (a door off the line). */
+/** A walk is over with this much of it left, along it: up to WALK_END_M where the fix is rougher than this (indoors). */
 export const WALK_DONE_M = 25;
+/**
+ * ...or this near its end as the crow flies, for a walker off its line (a door set back) or on a fix too rough to place
+ * them on it: on the line, a turn or more can be left within it (the ride test, 2026-12-24: "You have arrived" 45 m early).
+ */
 export const WALK_END_M = 40;
+/**
+ * ...or standing still, within WALK_STILL_M, this near its end for this long, whatever is left of the line: a back door,
+ * or a line that goes round to one (our defaults, unmeasured).
+ */
+export const WALK_STILL_MS = 30_000;
+export const WALK_STILL_M = 10;
 /**
  * A walk not seen to end (its GPS lost on the way down to a platform, a door off its line) is taken as walked once its
  * planned time has gone this many times over, plus WALK_SLACK_S: the train after it is then followed, or the ride may
@@ -65,6 +75,8 @@ export interface OnwardState {
   since: number;
   walk: RideState | null;
   board: OnBoardState | null;
+  /** Where and since when they have stood near the last walk's end (WALK_STILL_MS); not kept over a restart. */
+  still?: { point: LonLat; at: number } | null;
 }
 
 function begin(parts: readonly OnwardPart[], index: number, now: number): OnwardState {
@@ -100,13 +112,22 @@ export function onwardStep(
     const end = part.model.coordinates[part.model.coordinates.length - 1];
     const accuracy = fix ? Math.max(0, fix.accuracyM) : Infinity;
     const timedOut = part.seconds !== null && now - state.since >= (part.seconds * WALK_TIME_FACTOR + WALK_SLACK_S) * 1000;
+    // Whether this fix says where along the walk they are.
+    const placed = accuracy <= POOR_FIX_M && out.state.progressM !== null && out.state.offM <= offThreshold(accuracy);
+    let still = state.still ?? null;
+    if (following) still = null;
+    else if (fix && accuracy <= AT_STOP_M) {
+      if (haversineM(fix.point, end) > WALK_END_M) still = null;
+      else if (!still || haversineM(fix.point, still.point) > WALK_STILL_M) still = { point: fix.point, at: now };
+    }
     const done =
       timedOut ||
-      (out.state.progressM !== null && out.state.progressM >= part.model.lengthM - WALK_DONE_M) ||
-      (!!fix && accuracy <= AT_STOP_M && haversineM(fix.point, end) <= WALK_END_M) ||
+      (still !== null && now - still.at >= WALK_STILL_MS) ||
+      (out.state.progressM !== null && part.model.lengthM - out.state.progressM <= (placed ? Math.max(WALK_DONE_M, Math.min(accuracy, WALK_END_M)) : WALK_DONE_M)) ||
+      (!!fix && !placed && accuracy <= AT_STOP_M && haversineM(fix.point, end) <= WALK_END_M) ||
       // At the stop the train leaves from, a rough fix too (a Wi-Fi fix on the platform).
       (!!fix && following?.kind === "transit" && accuracy <= ROUGH_FIX_M && haversineM(fix.point, following.leg.stops[0].point) <= Math.max(AT_STOP_M, accuracy));
-    if (!done) return { state: { ...state, walk: out.state }, events: out.events, said: [] };
+    if (!done) return { state: { ...state, walk: out.state, still }, events: out.events, said: [] };
     const said = state.index === parts.length - 1 && !timedOut ? [t(ARRIVED_SAID)] : [];
     return { state: begin(parts, state.index + 1, now), events: out.events, said };
   }
