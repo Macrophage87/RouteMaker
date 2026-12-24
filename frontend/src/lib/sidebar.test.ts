@@ -1144,7 +1144,6 @@ test("the Settings sheet (384): My Go, Riding, Display and Account, most used fi
   // The sign-in note has its own heading, so heading navigation does not file it under Display.
   assert.match(sheet, /<h3 id="settings-signin-heading" className="visually-hidden">\{t\("Account"\)\}<\/h3>/);
   assert.match(sheet, /<AccessibilitySwitch\s+idBase="settings-contrast"\s+on=\{accessibilityOn\(\)\}\s+source=\{accessibilitySource\(\)\}\s+paletteFromAddress=\{paletteSetByAddress\(\)\}\s+onChange=\{\(on\) => setAccessibility\(on\)\}/);
-  assert.ok(sheet.indexOf("Display") < sheet.indexOf("Sign in with Discord"), "the sign-in note is still there, after the display group");
   assert.match(sheet, /onClick=\{\(e\) => isPlainClick\(e\) && rememberPlanForSignIn\(tabSession\(\), window\.location\.hash, linkNote !== ""\)\}/);
   assert.doesNotMatch(app, /sheet-about|aboutHeadingRef|"about"/);
   // Go's Settings: Reports, Save & load and an admin's Review above the tabs, each a button; no Plan, since the

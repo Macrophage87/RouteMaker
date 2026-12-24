@@ -351,6 +351,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Screen-reader detail": "የስክሪን አንባቢ ዝርዝር",
   "Signed in with Discord.": "በDiscord ገብተዋል።",
   "Sign in with Discord": "በDiscord ይግቡ",
+  "Your routes and settings, on every device.": "መንገዶችዎ እና ቅንብሮችዎ፣ በእያንዳንዱ መሣሪያ ላይ።",
   "Delete account": "መለያ ሰርዝ",
   "About": "ስለ",
   "Privacy policy": "የግላዊነት መመሪያ",

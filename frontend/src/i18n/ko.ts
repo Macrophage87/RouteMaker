@@ -351,6 +351,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Screen-reader detail": "화면 낭독기 상세도",
   "Signed in with Discord.": "Discord로 로그인됨.",
   "Sign in with Discord": "Discord로 로그인",
+  "Your routes and settings, on every device.": "내 경로와 설정을 모든 기기에서.",
   "Delete account": "계정 삭제",
   "About": "정보",
   "Privacy policy": "개인정보 처리방침",

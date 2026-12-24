@@ -351,6 +351,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Screen-reader detail": "スクリーンリーダーの詳しさ",
   "Signed in with Discord.": "Discordでサインイン中です。",
   "Sign in with Discord": "Discordでサインイン",
+  "Your routes and settings, on every device.": "ルートと設定を、どの端末でも。",
   "Delete account": "アカウントを削除",
   "About": "このアプリについて",
   "Privacy policy": "プライバシーポリシー",

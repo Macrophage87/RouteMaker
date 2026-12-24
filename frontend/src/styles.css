@@ -11598,6 +11598,13 @@ summary.closure-notices-heading {
 .discord-logo {
   flex: none;
 }
+/* On the line that says a route was kept; that line lets taps through to the map, its button does not. */
+.plan-map-bar .save-route-bar .save-route-sync {
+  pointer-events: auto;
+  display: flex;
+  width: fit-content;
+  margin-top: 8px;
+}
 
 /* Load route's popup (LoadRouteDialog.tsx): two big buttons, then the rider's routes as plain rows, one tap each. */
 .load-route-dialog {
