@@ -729,8 +729,8 @@ export function MtbTrailLegend(): ReactElement | null {
 /**
  * The panel's stress legend: the tiers, the unpaved mark, what the zoom leaves out,
  * and the bike facilities the map has drawn (`facilities`). Drawn from the tiers in
- * use and legendWidths, so it cannot differ from the map from zoom 14; below it the
- * map draws the same colours thinner (ZOOMED_OUT_WIDTHS), which the hint says.
+ * use and legendWidths, so it matches the map at zoom 14 and 15; the map draws the
+ * same colors thinner further out, which the hint says, and wider closer in (ZOOMED_OUT_WIDTHS).
  */
 export function StressLegend({
   facilities,
