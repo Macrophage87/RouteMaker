@@ -370,18 +370,21 @@ export function tiersFor(palette, strong = false, dark = false) {
  * - `topSurface`: the dark flavour's lightest surface a line can lie over (its motorway grey), the worst case;
  * - `casing`: a tier whose line and casing are both under 3:1 on it (the default palette's LTS 4 red on its dark
  *   red casing; the colour-blind-friendly palette's LTS 3 orange on navy) is cased in white instead, as Avoid is;
+ * - `redCasing`: LTS 4 (and 4.5's ring) in a pale red instead (the owner, 2026-12-24: "I like all of these"): white
+ *   around red, and in its gaps, read as a closed road. The deepest that is still 3:1 from the line inside it;
  * - `edge`: a faint line's edge is light instead of near black, at the same opacity (FAINT).
  * The mountain-bike trails' white edge and their signs' white outline (MTB_SIGN) need no variant.
  */
-export const DARK_MAP = { topSurface: "#474747", casing: "#ffffff", edge: "#e7e5e4" };
+export const DARK_MAP = { topSurface: "#474747", casing: "#ffffff", redCasing: "#ffc4b8", edge: "#e7e5e4" };
 
 /** A tier as the dark map draws it: a white casing where neither its line nor its casing stands 3:1 off the dark map, and a light faint edge. */
 function onDarkMap(tier) {
   const unseen = (colour) => contrastRatio(colour, DARK_MAP.topSurface) < 3;
-  // Only the casing changes; the gaps keep what they showed (tier.gap was read before), as they sit inside the line.
+  const casing = tier.tier === 4 ? DARK_MAP.redCasing : DARK_MAP.casing;
+  // The gaps show the casing, so the key's do too; LTS 2 keeps its own gap line (gapLayers).
   // A half step the same way, by its ring where it has one (the default's 4.5: dark red on red in a near-black ring).
-  const half = tier.half && unseen(tier.half.color) && unseen(tier.half.casing) ? { ...tier.half, ...(tier.half.ring ? { ring: DARK_MAP.casing } : { casing: DARK_MAP.casing }) } : tier.half;
-  return { ...tier, darkMap: true, half, ...(unseen(tier.color) && unseen(tier.casing) ? { casing: DARK_MAP.casing } : {}) };
+  const half = tier.half && unseen(tier.half.color) && unseen(tier.half.casing) ? { ...tier.half, ...(tier.half.ring ? { ring: casing } : { casing }) } : tier.half;
+  return { ...tier, darkMap: true, half, ...(unseen(tier.color) && unseen(tier.casing) ? { casing, ...(hasGapLayer(tier.tier) ? {} : { gap: casing }) } : {}) };
 }
 
 /**
@@ -2520,6 +2523,8 @@ export function halfStep(tier, tiers = currentTiers()) {
       step: tier + 0.5,
       solid: true,
       color: lower.half.color,
+      // What its dash's gaps show: the lower level's gap line where it has one (2.5), else its own edge.
+      gap: hasGapLayer(tier) ? lower.gap : lower.half.casing,
       line: lower.color,
       width: lower.width,
       dash: lower.dash ?? SOLID_DASH,
@@ -2587,6 +2592,8 @@ export function halfStepLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers =
     const half = halfStep(tier.tier, tiers);
     const busy = tier.tier >= BUSY_MIN_TIER;
     const outlineWidth = half.outlineWidth;
+    // 2.5's edge leaves its middle open, so LTS 2's gap line shows between its dashes, not near-black beads (2026-12-24).
+    const open = half.solid && hasGapLayer(tier.tier);
     // A half step in its own colours is paved only: an unpaved one keeps its level's brown or grey and dots.
     const paved = (colour) => (half.solid ? ["case", ["==", ["get", "unpaved"], true], "rgba(0, 0, 0, 0)", colour] : colour);
     layers.push({
@@ -2598,7 +2605,8 @@ export function halfStepLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers =
       filter: filters[`stress-half-outline-${tier.tier}`],
       paint: {
         "line-color": half.outline ? paved(half.outline) : "rgba(0, 0, 0, 0)",
-        "line-width": outlineWidth,
+        "line-width": open ? (outlineWidth - half.width) / 2 : outlineWidth,
+        "line-gap-width": open ? half.width : 0,
         "line-opacity": byZoom(1, 0, busy),
         "line-dasharray": half.solid ? SOLID_DASH : scaledDash(half.dash, half.width, outlineWidth),
       },
@@ -2656,7 +2664,9 @@ export function casingWidth(tier) {
  * map's, bottom first.
  */
 export const FACILITIES = [
-  { facility: "path", short: "Path", label: "Off-road", color: "#4c1d95", rail: 2.5, dash: null },
+  // Its `darkColor` (2026-12-24): the deep violet was 1.1:1 on the dark map. A pale violet, 5.7:1 or more there and 8.8
+  // CIEDE2000 or more from the route's blue, the protected and painted rails, Avoid and LTS 1 under every vision; #a78bfa is the route's blue to a deuteranope (0.3).
+  { facility: "path", short: "Path", label: "Off-road", color: "#4c1d95", darkColor: "#e6bdff", rail: 2.5, dash: null },
   // A beta tester, 2026-12-15: the violet-magenta rail (#a21caf, [0.3, 0.3]) read like Avoid's magenta and its fine
   // dash as a fuzz. A dark teal (16.4 CIEDE2000 from Avoid under every vision; 5.5 before) in longer curb blocks,
   // the route's own lane marks' [1.2, 0.8]; drawn 60%, so a path's solid rail still has the more ink.

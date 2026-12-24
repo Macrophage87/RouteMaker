@@ -149,13 +149,16 @@ test("the light map's tiers are untouched: tiersFor without the dark map is as b
       const light = tiersFor(palette, strong);
       assert.deepEqual(tiersFor(palette, strong, false), light);
       tiersFor(palette, strong, true).forEach((tier: Tier & { darkMap?: boolean }, i: number) => {
-        const { casing: _c, darkMap: _d, half, ...rest } = tier;
-        const { casing: _lc, half: lightHalf, ...lightRest } = light[i];
+        const { casing: _c, gap, darkMap: _d, half, ...rest } = tier;
+        const { casing: _lc, gap: lightGap, half: lightHalf, ...lightRest } = light[i];
+        // LTS 4's edge is a pale red, not a closed road's white (2026-12-24); the gaps show the casing, as the map draws them.
+        const edge = tier.tier === 4 ? DARK_MAP.redCasing : DARK_MAP.casing;
+        assert.equal(gap, tier.casing === light[i].casing || tier.tier === 2 ? lightGap : tier.casing, `${palette} ${tier.short}'s gaps`);
         assert.deepEqual(rest, lightRest, `${palette} ${tier.short}`);
-        assert.ok(tier.casing === light[i].casing || tier.casing === DARK_MAP.casing);
-        // A half step keeps its colour; its ring or casing alone may go white.
+        assert.ok(tier.casing === light[i].casing || tier.casing === edge);
+        // A half step keeps its colour; its ring or casing alone may change.
         assert.equal(half?.color, lightHalf?.color);
-        for (const part of ["ring", "casing"] as const) assert.ok(half?.[part] === lightHalf?.[part] || half?.[part] === DARK_MAP.casing, `${tier.short} half ${part}`);
+        for (const part of ["ring", "casing"] as const) assert.ok(half?.[part] === lightHalf?.[part] || half?.[part] === edge, `${tier.short} half ${part}`);
       });
     }
   }
@@ -223,7 +226,7 @@ test("the premise: without its dark-map casing the default's LTS 4 and the colou
   const lts4 = tiersFor(DEFAULT_PALETTE)[3];
   assert.ok(legible(lts4, DARK_MAP.topSurface) < FLOOR);
   assert.ok(legible(tiersFor("cvd")[2], DARK_MAP.topSurface) < FLOOR);
-  assert.equal(tiersFor(DEFAULT_PALETTE, false, true)[3].casing, DARK_MAP.casing);
+  assert.equal(tiersFor(DEFAULT_PALETTE, false, true)[3].casing, DARK_MAP.redCasing);
   assert.equal(tiersFor("cvd", false, true)[2].casing, DARK_MAP.casing);
 });
 

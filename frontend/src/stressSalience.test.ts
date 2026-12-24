@@ -14,6 +14,8 @@ import {
   facilityLayers,
   gapHarshness,
   gapLayers,
+  halfStep,
+  halfStepLayers,
   ringLayers,
   relativeLuminance,
   tiersFor,
@@ -130,6 +132,34 @@ test("harshness - gap share times gap-vs-line contrast - never falls as stress r
       assert.ok(h[1] <= h[2], `${palette}${strong ? " strong" : ""}: LTS 2 ${h[1].toFixed(3)} is harsher than LTS 3 ${h[2].toFixed(3)}`);
       assert.ok(h[2] <= h[3], `${palette}${strong ? " strong" : ""}: LTS 3 ${h[2].toFixed(3)} is harsher than LTS 4 ${h[3].toFixed(3)}`);
       assert.ok(h[3] <= h[4], `${palette}${strong ? " strong" : ""}: LTS 4 ${h[3].toFixed(3)} is harsher than Avoid ${h[4].toFixed(3)}`);
+    }
+  }
+});
+
+test("the half steps' gaps keep to the harshness rule: none is much harsher than the levels beside it, and 2.5 shows LTS 2's gap colour, not a near-black bead (2026-12-24)", (t) => {
+  for (const palette of ["blended", "twotone"]) {
+    for (const strong of [false, true]) {
+      for (const dark of [false, true]) {
+        const tiers = tiersFor(palette, strong, dark) as Tier[];
+        const name = `${palette}${strong ? " strong" : ""}${dark ? " dark" : ""}`;
+        const layers = halfStepLayers("s", undefined, tiers) as Array<{ id: string; paint: Record<string, unknown> }>;
+        for (let tier = 1; tier <= 4; tier += 1) {
+          const half = halfStep(tier, tiers)!;
+          const edge = layers.find((l) => l.id === `stress-half-outline-${tier}`)!.paint;
+          const [line, inner] = [edge["line-width"] as number, edge["line-gap-width"] as number];
+          // What the drawn layers leave between the dashes: the level's own gap line where the edge is open, else the edge.
+          const seen = inner >= half.width ? tiers[tier - 1].gap! : half.outline!;
+          assert.equal(half.gap, seen, `${name} ${tier}.5: what the key says shows is what is drawn`);
+          // The edge reaches as far out either way.
+          assert.equal(inner > 0 ? inner + 2 * line : line, half.outlineWidth, `${name} ${tier}.5's edge`);
+          const h = harshness({ ...half, casing: half.outline, gap: seen, dash: half.dash[1] ? half.dash : null } as unknown as Tier);
+          const beside = Math.max(harshness(tiers[tier - 1]), harshness(tiers[tier]));
+          t.diagnostic(`${name} ${tier}.5: ${h.toFixed(2)}, beside it ${beside.toFixed(2)}`);
+          // A quarter over: 2.5's lighter olive on the steel blue is 0.30 beside the default LTS 3's 0.25. The beads were 1.38.
+          assert.ok(h <= beside * 1.25 + 1e-9, `${name} ${tier}.5: ${h.toFixed(2)} beside ${beside.toFixed(2)}`);
+        }
+        assert.equal(halfStep(2, tiers)!.gap, "#7a8fa3", `${name}: LTS 2's steel blue`);
+      }
     }
   }
 });
