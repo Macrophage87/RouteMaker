@@ -112,6 +112,9 @@
 #                        large for this PC")
 #   --rate-areas LIST    passed to box-rebuild.sh: also write the roads and junctions there are to
 #                        rate in these areas of the build to RUN_URL/out/
+#   --ratings-set URL, --ratings-may-lack N
+#                        passed to box-rebuild.sh: a trial map rated from a ratings set in the
+#                        bucket, not from the dump's ratings. Not with --beta or --swap
 #   --no-import          leave the result in RUN_URL/out/: no import-result.sh here, now or from
 #                        a carry-on command. For a trial map this PC has no room for
 #   --census             passed to box-rebuild.sh: also make the Census setting file (people,
@@ -170,7 +173,7 @@ repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
 fresh=0 contours=0 photon=0 census=0 notes=0
-limits=() no_import=0
+limits=() no_import=0 ratings_set=""
 rebuild_memory="" deadline_hours="" allow_commit="" allow_mismatch=0 areas=""
 given=("$@")
 while [ $# -gt 0 ]; do
@@ -196,6 +199,12 @@ while [ $# -gt 0 ]; do
 			limits+=("$1" "$2"); shift 2 ;;
 		--rate-areas)
 			[[ "${2:-}" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || die "$1 takes area names, comma-separated"
+			limits+=("$1" "$2"); shift 2 ;;
+		--ratings-set)
+			[[ "${2:-}" =~ ^s3://[a-z0-9.-]+/([A-Za-z0-9._-]+/)*ratings-[0-9]+/?$ ]] || die "$1 takes s3://<bucket>/.../ratings-<number>"
+			ratings_set=$2; limits+=("$1" "$2"); shift 2 ;;
+		--ratings-may-lack)
+			[[ "${2:-}" =~ ^[0-9]{1,7}$ ]] || die "$1 must be a whole number"
 			limits+=("$1" "$2"); shift 2 ;;
 		--no-import) no_import=1; shift ;;
 		--allow-commit) [ $# -ge 2 ] || die "$1 needs a value"; allow_commit=$2; shift 2 ;;
@@ -274,6 +283,8 @@ if [ -n "$deadline_hours" ]; then
 	[[ "$deadline_hours" =~ ^[1-9][0-9]?$ ]] && [ "$deadline_hours" -lt "$timeout_hours" ] ||
 		die "--deadline-hours must be a whole number under --timeout-hours ($timeout_hours), or the launcher stops waiting first"
 fi
+[ -z "$ratings_set" ] || [ "$beta$swap" = 00 ] ||
+	die "--ratings-set is for a trial map: it goes with no --beta and no --swap"
 [ "$no_import" = 0 ] || [ "$swap" = 0 ] || die "--swap serves what the import installed; it does not go with --no-import"
 [ -z "$allow_commit" ] || [[ "$allow_commit" =~ ^[0-9a-f]{40}$ ]] ||
 	die "--allow-commit takes the whole 40-character commit, not $allow_commit"
@@ -361,7 +372,8 @@ while [ "$i" -lt "${#given[@]}" ]; do
 		--attach | --keep-resuming) i=$((i + 2)) ;;
 		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours | \
 			--rebuild-memory | --deadline-hours | --allow-commit | --areas | \
-			--places-limit-min | --report-wait-min | --disk-gb | --rate-areas)
+			--places-limit-min | --report-wait-min | --disk-gb | --rate-areas | \
+			--ratings-set | --ratings-may-lack)
 			kept+=("$a" "${given[$((i + 1))]}"); i=$((i + 2)) ;;
 		-*) kept+=("$a"); i=$((i + 1)) ;;
 		*) i=$((i + 1)) ;; # RUN_URL

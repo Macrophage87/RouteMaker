@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import time
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
@@ -555,3 +556,90 @@ def test_the_command_exports_and_loads(ratings, tmp_path):
     empty()
     call_command("ratings_set", "load", str(folder), stdout=said)
     assert "Loaded and checked set 2" in said.getvalue()
+
+
+@db
+class TestReplace:
+    """A set in place of the ratings an older dump restored (box-rebuild.sh --ratings-set)."""
+
+    def whole(self, tmp_path):
+        time.sleep(1.1)  # a set says its time in whole seconds
+        folder, _ = export(tmp_path)
+        return folder, tmp_path / "private" / "ratings-1-private", tmp_path / "lacks.jsonl.gz"
+
+    def lacking(self, path):
+        return [json.loads(line) for line in gzip.open(path, "rt")]
+
+    def test_a_newer_set_replaces_every_rating_and_changes_nothing_else(self, ratings, tmp_path):
+        folder, private, lacks = self.whole(tmp_path)
+        after = contents()
+        # The older database: way 11 not rated yet, way 10's older level still in force, the
+        # junction at another level.
+        Override.objects.filter(osm_way_id=11).delete()
+        older = Override.objects.filter(osm_way_id=10, value__tier=4)
+        older.update(superseded_by=older.get().pk)
+        Override.objects.filter(osm_way_id=10).exclude(value__tier=4).delete()
+        older.update(superseded_by=None, superseded_at=None)
+        JunctionRater.objects.update(cross_stress=4)
+
+        with rs.connect() as conn:
+            assert rs.replace(conn, folder, private, lacks)["lacked"] == 0
+
+        assert contents() == after
+        assert self.lacking(lacks) == []
+
+    def test_a_rating_the_set_lacks_stops_it_and_is_listed(self, ratings, tmp_path):
+        folder, private, lacks = self.whole(tmp_path)
+        old = timezone.now() - timedelta(days=9)
+        road(77, approved_at=old)
+        before = contents()
+
+        with rs.connect() as conn, pytest.raises(rs.Refused, match="lacks 1 ratings"):
+            rs.replace(conn, folder, private, lacks)
+
+        assert contents() == before
+        assert [row["row"]["osm_way_id"] for row in self.lacking(lacks)] == [77]
+        said = StringIO()
+        call_command(
+            "ratings_set", "replace", str(folder), "--private", str(private),
+            "--lacks", str(lacks), "--may-lack", "1", stdout=said,
+        )  # fmt: skip
+        assert "WARNING: 1 ratings that were here are gone, as allowed" in said.getvalue()
+        assert not Override.objects.filter(osm_way_id=77).exists()
+
+    def test_a_rating_withdrawn_before_the_set_is_not_missed(self, tmp_path):
+        old = timezone.now() - timedelta(days=9)
+        road(1), road(30, approved_at=old)
+        detail = lao.retirement_detail(
+            {"kind": "stress", "osm_way_id": 30, "value": VALUE}, "2026-11-13"
+        )
+        AuditLogEntry.objects.create(action="delete", model="override", detail=detail + "; a file")
+        Override.objects.filter(osm_way_id=30).delete()
+        folder, private, lacks = self.whole(tmp_path)
+        road(30, approved_at=old)
+
+        with rs.connect() as conn:
+            assert rs.replace(conn, folder, private, lacks)["lacked"] == 0
+        assert [o.osm_way_id for o in Override.objects.all()] == [1]
+
+    def test_an_older_set_never_replaces_newer_ratings(self, ratings, tmp_path):
+        folder, private, lacks = self.whole(tmp_path)
+        JunctionRater.objects.update(loaded_at=timezone.now() + timedelta(seconds=2))
+        before = contents()
+
+        with rs.connect() as conn, pytest.raises(rs.Refused, match="core_junctionrater has a chan"):
+            rs.replace(conn, folder, private, lacks)
+
+        assert contents() == before
+
+    @pytest.mark.parametrize("which", ["out/ratings-1", "private/ratings-1-private"])
+    def test_a_damaged_or_missing_file_changes_nothing(self, ratings, tmp_path, which):
+        folder, private, lacks = self.whole(tmp_path)
+        before = contents()
+        path = tmp_path / which / "core_junctionrater.jsonl.gz"
+        whole = path.read_bytes()
+        for damage in (lambda: path.write_bytes(whole[: len(whole) // 2]), path.unlink):
+            damage()
+            with rs.connect() as conn, pytest.raises(rs.Refused):
+                rs.replace(conn, folder, private, lacks)
+            assert contents() == before

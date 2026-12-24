@@ -961,6 +961,18 @@ def _copy(conn: psycopg.Connection, table: str, rows: Iterator[dict]) -> None:
             copy.write_row(out)
 
 
+def _opened(folder: Path, private: Path | None) -> tuple[dict, tuple | None]:
+    """A set's manifest, and its private folder with that one's, where given."""
+    manifest = read_manifest(folder)
+    if private is None:
+        return manifest, None
+    beside = _json(private / "manifest.json")
+    if beside.get("fingerprint") != manifest["fingerprint"]:
+        raise Refused(f"{private} is not the private folder of {folder}")
+    # The times a private row leaves out are those its own export filled in.
+    return {**manifest, "made": beside["made"]}, (private, beside["tables"])
+
+
 def load(
     conn: psycopg.Connection, folder: Path, schema: str | None = None, private: Path | None = None
 ) -> dict:
@@ -970,14 +982,7 @@ def load(
     read back and must give the set's fingerprint."""
     from core.management.commands.load_access_overrides import retirement_detail
 
-    manifest, kept = read_manifest(folder), None
-    if private is not None:
-        beside = _json(private / "manifest.json")
-        if beside.get("fingerprint") != manifest["fingerprint"]:
-            raise Refused(f"{private} is not the private folder of {folder}")
-        # The times a private row leaves out are those its own export filled in.
-        manifest = {**manifest, "made": beside["made"]}
-        kept = (private, beside["tables"])
+    manifest, kept = _opened(folder, private)
     with conn.transaction():
         check_columns(conn, "public")
         if schema is not None:
@@ -1051,6 +1056,77 @@ def load(
                     "nothing was loaded"
                 )
     return manifest
+
+
+# --- Replace ------------------------------------------------------------------------------------
+
+# Times that move without a rating changing.
+_NOT_A_CHANGE = {"checked_at", "last_planned_through_at"}
+
+
+def _identity(name: str, row: dict) -> tuple:
+    """What makes a row the same rating in two databases, whatever its number, its note and
+    whether a later one replaced it."""
+    key = tuple(row[k] for k in TABLES[name].key)
+    if name != "override":
+        return key
+    value = {k: v for k, v in row["value"].items() if k != "public_note"}
+    return (*key, _digest(_line(value)))
+
+
+def replace(
+    conn: psycopg.Connection, folder: Path, private: Path, lacks: Path, may_lack: int = 0
+) -> dict:
+    """Put a set, whole with its private folder, in place of this database's ratings, in one
+    transaction. Refused, and nothing changed, when the set does not check, when the database has
+    a rating or a change made after the set, or when it has more than `may_lack` ratings that
+    the set neither holds, in force or replaced, nor says were withdrawn. Those are written to
+    `lacks` either way. Returns the manifest with their number as `lacked`."""
+    manifest, kept = _opened(folder, private)
+    made = datetime.fromisoformat(manifest["made"])
+    lacks.parent.mkdir(parents=True, exist_ok=True)
+    lacked = 0
+    with conn.transaction():
+        check_columns(conn, "public")
+        for name in TABLES:
+            conn.execute(f'LOCK TABLE public."{name}" IN SHARE ROW EXCLUSIVE MODE')
+        with gzip.open(lacks, "wt", encoding="utf-8") as file:
+            for name, table in TABLES.items():
+                held = {_identity(name, row) for row in _table_rows(folder, manifest, name, kept)}
+                if name == "override":
+                    withdrawn = map(json.loads, _lines(*kept, RETIRED))
+                    held.update(_identity(name, row) for row in withdrawn)
+                point = (
+                    ", ST_X(location) AS lon, ST_Y(location) AS lat"
+                    if "location" in table.columns
+                    else ""
+                )
+                with conn.cursor(name=f"replace_{name}") as cursor:
+                    cursor.itersize = FETCH
+                    cursor.execute(f'SELECT *{point} FROM public."{name}"')
+                    names = [column.name for column in cursor.description]
+                    for record in cursor:
+                        row = dict(zip(names, record, strict=True))
+                        for column, at in row.items():
+                            if isinstance(at, datetime) and at > made:
+                                if column not in _NOT_A_CHANGE:
+                                    raise Refused(
+                                        f"{name} has a change of {at:%Y-%m-%d %H:%M} (UTC), after "
+                                        f"set {manifest['set']} was made; export a newer set"
+                                    )
+                        if _identity(name, row) not in held:
+                            row.pop("location", None)
+                            file.write(_line({"table": name, "row": row}) + "\n")
+                            lacked += 1
+        if lacked > may_lack:
+            raise Refused(
+                f"set {manifest['set']} lacks {lacked:,} ratings this database has (allowed: "
+                f"{may_lack:,}); nothing was changed. They are listed in {lacks}"
+            )
+        for name in TABLES:
+            conn.execute(f'DELETE FROM public."{name}"')
+        load(conn, folder, private=private)
+    return {**manifest, "lacked": lacked}
 
 
 # --- Compare ------------------------------------------------------------------------------------

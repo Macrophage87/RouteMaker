@@ -174,7 +174,10 @@ case "$2" in
       done
     fi ;;
   cp)
-    src=$(map "$3"); dst=$(map "$4"); to=$4; shift 4
+    src=$(map "$3"); dst=$(map "$4"); to=$4
+    # `cp - s3://...`: the object from standard input
+    if [ "$3" = - ]; then mkdir -p "$(dirname "$dst")"; cat >"$dst"; exit 0; fi
+    shift 4
     recursive=0 excludes=" " sha=""
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -425,6 +428,12 @@ case "$1" in
         echo '{"adjustment_id": "x"}' | gzip >"$root/rebuild/noteless/noteless-ratings.jsonl.gz"
         echo '{"stretches": 1}' >"$root/rebuild/noteless/noteless-ratings-summary.json"
         echo '{"adjustment_id": "y"}' | gzip >"$root/rebuild/noteless/unshown-notes.jsonl.gz" ;;
+      # A ratings set in place of the dump's ratings (--ratings-set). FAKE_DIR/set_refused: refused.
+      *"ratings_set replace"*)
+        d="$root/rebuild/ratings-set"; ls "$d" "$d"/* >"$FAKE_DIR/set_seen"
+        echo lacked | gzip >"$d/lacked.jsonl.gz"
+        [ -e "$FAKE_DIR/set_refused" ] &&
+          { echo "CommandError: set 2 lacks 3 ratings" >&2; exit 1; } ;;
       # What there is to rate (--rate-areas). FAKE_DIR/rating_export_fails, junction_export_fails.
       *"manage.py rating_export"* | *"manage.py junction_export"*)
         what=${all#*manage.py }; what=${what%% *}
@@ -6947,3 +6956,94 @@ def test_an_area_to_rate_that_is_not_built_is_refused_at_the_start(fake, home) -
 
     assert done.returncode == 2
     assert "--rate-areas names west-virginia, which this run does not build" in done.stderr
+
+
+SET = "s3://bucket/sets/ratings-2"
+
+
+@pytest.fixture
+def ratings_in_s3(fake, home):
+    """Set 2 and its private folder in the bucket, and the run's inputs sent."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("todo\ndoing\nsucceeded\n")
+    built_tiles(fake.root / "box" / "data")
+    sets = fake.in_bucket("in").parents[3] / "sets"
+    for name in ("ratings-2", "ratings-2-private"):
+        (sets / name).mkdir(parents=True)
+        (sets / name / "manifest.json").write_text('{\n "fingerprint": "abc123"\n}\n')
+    return sets
+
+
+def test_a_trial_takes_its_ratings_from_the_set_before_the_fire(fake, ratings_in_s3) -> None:
+    done, data = box(fake, "--ratings-set", SET, "--ratings-may-lack", "4")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    calls = fake.calls()
+    order = [
+        "CHECKPOINT",
+        "compose up -d rebuild",
+        "ratings_set replace /data/rebuild/ratings-set/ratings-2 "
+        "--private /data/rebuild/ratings-set/ratings-2-private --may-lack 4",
+        "run_rebuild_now --fresh",
+    ]
+    assert [calls.index(c) for c in order] == sorted(calls.index(c) for c in order)
+    assert (fake.dir / "set_seen").read_text().count("manifest.json") == 2
+    manifest = (fake.in_bucket("out") / "MANIFEST.txt").read_text()
+    assert f"ratings_set={SET}\nratings_set_fingerprint=abc123\n" in manifest
+    assert (fake.in_bucket("out").parent / "ratings-lacked.jsonl.gz").is_file()
+    run = fake.root / "home" / "cloud-runs" / "cloud-20261011"
+    assert not (data / "rebuild" / "ratings-set").exists() and not (run / "ratings-set").exists()
+
+
+def test_a_set_that_is_refused_fires_nothing(fake, ratings_in_s3) -> None:
+    (fake.dir / "set_refused").touch()
+
+    done, _ = box(fake, "--ratings-set", SET)
+
+    assert done.returncode != 0 and "was not put in place" in done.stderr
+    assert not fired(fake)
+
+
+def test_whoever_carries_the_run_on_uses_the_same_set(fake, ratings_in_s3) -> None:
+    (fake.dir / "set_refused").touch()
+    box(fake, "--ratings-set", SET)
+    (fake.dir / "set_refused").unlink()
+    shutil.rmtree(fake.root / "home" / "cloud-runs")  # another box, launched without the option
+
+    other, _ = box(fake, "--ratings-set", SET.replace("-2", "-3"))
+    assert other.returncode == 2 and f"built from {SET}" in other.stderr
+    done, _ = box(fake)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"ratings_set={SET}\n" in (fake.in_bucket("out") / "MANIFEST.txt").read_text()
+
+
+def test_a_run_begun_on_its_dumps_ratings_never_changes_to_a_set(fake, ratings_in_s3) -> None:
+    assert box(fake)[0].returncode == 0
+    assert "ratings_set" not in (fake.in_bucket("out") / "MANIFEST.txt").read_text()
+
+    done, _ = box(fake, "--ratings-set", SET, "--refire")
+
+    assert done.returncode == 2 and "started with its dump's ratings" in done.stderr
+
+
+def test_a_set_makes_no_beta_bundle(fake, ratings_in_s3) -> None:
+    done, _ = box(fake, "--ratings-set", SET, "--beta-bundle")
+    assert done.returncode == 2 and "no --beta-bundle" in done.stderr
+
+
+@pytest.mark.parametrize("option", ["--swap", "--approve-beta"])
+def test_home_never_serves_a_trial_rated_from_a_set(fake, result, option) -> None:
+    out = fake.in_bucket("out")
+    with (out / "MANIFEST.txt").open("a") as f:
+        f.write(f"ratings_set={SET}\n")
+    subprocess.run(
+        "sha256sum -- MANIFEST.txt staging.dump tiles-*.tar > SHA256SUMS",
+        shell=True, cwd=out, check=True,
+    )  # fmt: skip
+    assert importing(fake, result).returncode == 0, "it can still be read here"
+
+    done = importing(fake, result, option)
+
+    assert done.returncode == 2 and "a trial rated from" in done.stderr
+    assert "--confirm" not in fake.calls()
