@@ -4526,7 +4526,8 @@ export function App() {
   const afterRideCode = useMemo(() => rideCodeWaiter<"start" | "resume">(() => RideMode.load(), { waiting: setRideOpening, announce, failed: RIDE_NEEDS_SIGNAL }), [announce]);
   const beginRide = (prefs: RidePrefs, unlocked = false, rest?: { route: RouteResponse; points: LonLat[]; roam?: boolean }) => {
     const asked = rest?.route ?? shown;
-    if (!asked || (!rest && oldRouteNow.current)) return;
+    // Nor from a press on a route since replaced: its closure check can outlast the new route's planning.
+    if (!asked || (!rest && (oldRouteNow.current || points !== pointsRef.current || preset !== rideRef.current.preset))) return;
     // A trip with stops (lib/tripStops.ts, Stephen 2026-11-03): its first trip is ridden, to the first stop; the stops
     // left are kept for "Start the next leg" there. A trip check's change or Ride the rest keeps them; a new ride drops them.
     const askedPoints = rest?.points ?? routedPoints;
@@ -7830,7 +7831,7 @@ export function App() {
         mode, actions, stations, go, transitControls,
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
-        narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startChoice, startBusy: rideOpening === "start", startWaits: oldRoute, broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
+        narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startChoice, startBusy: rideOpening === "start", startWaits: oldRoute ? (stale ? "planning" : "offline") : undefined, broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
         waterStatus, waterAlong, addWaterStop, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
         // Plan's card after an edit: Update route in Start's row, as the map bar's (intuitiveness review, 2026-11-21).

@@ -115,6 +115,8 @@ test("no signal: the last route can still be started on another ride type, not f
   await press(page, "New destination");
   await press(page, "Home");
   await page.wait(1500);
+  assert.equal(start(page).textContent, "Start ride", "nothing is being planned");
+  assert.equal(start(page).getAttribute("aria-disabled"), "true");
   await pressStarts(page);
   assert.equal(riddenTo(), null, "a ride to the old place");
   await press(page, "Undo");
@@ -150,3 +152,38 @@ test("a fixed saved route loaded over another plan starts once it is the one sho
   await press(page, "Start ride");
   assert.deepEqual(await page.until(riddenTo), line[2]);
 });
+
+for (const [ends, second] of [
+  ["arrives", (body: any) => plannedRoute(body.points)],
+  ["fails", () => new Response("{}", { status: 500 })],
+] as const) {
+  test(`Start pressed, then another place picked whose route ${ends} before the closure check: no ride to the old one`, async () => {
+    let settle = () => {};
+    const page = await openApp({
+      mode: "go",
+      hash: PLAN,
+      stored: STORED,
+      answer: (path, body: any) =>
+        path === "/api/me"
+          ? { signed_in: false }
+          : path === "/api/closures/check"
+            ? new Promise((resolve) => (settle = () => resolve({ closures: [] })))
+            : path === "/api/route"
+              ? toHome(body) ? second(body) : plannedRoute(body.points)
+              : null,
+    });
+    sessionStorage.setItem("routemaker.start-on-computer", "yes");
+    await page.until(() => page.all("button", "Start ride")[0]);
+    // Ride mode's code in already, as it is a few seconds after opening: nothing else holds the press up.
+    page.map.fire("idle");
+    await page.wait(4500);
+    await press(page, "Start ride");
+    await page.until(() => page.asked.some((r) => r.path === "/api/closures/check"));
+    await press(page, "New destination");
+    await press(page, "Home");
+    await page.until(() => (ends === "fails" ? page.all("button", "Try again")[0] : page.asked.some((r) => r.path === "/api/route" && toHome(r.body)) && start(page)?.textContent !== "Planning the route…"));
+    settle();
+    await page.wait(600);
+    assert.equal(riddenTo(), null, "a ride to the old place");
+  });
+}

@@ -348,8 +348,8 @@ export interface RouteSectionProps {
   startChoice?: (index: number) => void;
   /** Start pressed before Ride mode's code is in (lib/rideCodeWait.ts): shown busy while it waits. */
   startBusy?: boolean;
-  /** Go: the route shown is from before a change still being planned; nothing starts on it. */
-  startWaits?: boolean;
+  /** Go: the route shown is from before a change still being planned, or one that waits for a signal; nothing starts on it. */
+  startWaits?: "planning" | "offline";
   /** Broadcast, beside Start: Share ride's link (the sharer leads), then the ride. Null without a share sheet. */
   // `onHold`: held (or right-clicked), its link as a QR code (lib/broadcastQr.ts).
   broadcastRide: { onPress: () => void; onHold: () => void; note: { text: string; count: number } } | null;
@@ -928,7 +928,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   federal: readonly string[];
   narrow: boolean;
   /** Ride mode's Start ride (WEB-NAV-plan.md Q1): offered beside the totals and with the directions. */
-  ride: { onStart: () => void; onStartChoice?: (index: number) => void; busy?: boolean; waits?: boolean; onBroadcast?: (() => void) | null; onBroadcastHold?: (() => void) | null; broadcastNote?: { text: string; count: number }; startRef: RefObject<HTMLButtonElement | null> };
+  ride: { onStart: () => void; onStartChoice?: (index: number) => void; busy?: boolean; waits?: "planning" | "offline"; onBroadcast?: (() => void) | null; onBroadcastHold?: (() => void) | null; broadcastNote?: { text: string; count: number }; startRef: RefObject<HTMLButtonElement | null> };
   onSelectJunction: (index: number) => void;
   /** The chart's scrub: the map point it reads, or null. */
   onScrub: (point: LonLat | null) => void;
@@ -1034,8 +1034,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   const start = rideable ? (
     <>
       {/* Not marked busy where the ride opening is on one of Go's option Starts: its own is (NeighbourStarts). */}
-      <button type="button" className="start-button" ref={ride.startRef} onClick={() => ride.waits || ride.onStart()} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour))) || undefined} aria-disabled={ride.busy || ride.waits || undefined} aria-describedby={ride.waits ? undefined : "start-ride-hint"}>
-        {ride.waits ? (
+      <button type="button" className="start-button" ref={ride.startRef} onClick={() => { if (!ride.waits) ride.onStart(); }} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour))) || undefined} aria-disabled={ride.busy || ride.waits !== undefined || undefined} aria-describedby={ride.waits ? undefined : "start-ride-hint"}>
+        {ride.waits === "planning" ? (
           `${t("Planning the route")}…`
         ) : (
           <>
@@ -1347,7 +1347,7 @@ export const RouteSummary = planScoped(function RouteSummary({
               answer={answer}
               onStart={ride.onStartChoice}
               choice={choice}
-              busy={ride.busy === true || ride.waits === true}
+              busy={ride.busy === true || ride.waits !== undefined}
               startLabel={`${startWord}${rideWord}`}
             />
           )}
