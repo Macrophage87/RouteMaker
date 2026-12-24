@@ -304,6 +304,16 @@
    "note": "Streets rated too harshly for the light traffic they carry, by a federal estimate (FHWA HPMS 2024) or a state count, re-rated by two blind raters: 20 streets, 44 ways in 31 groups, nearly all in West Virginia, most a level lower. Each retires its live row, so it loads after the files above. Cecil Wampler Road's west piece (1203170537) was left at 3: VDOT counts 4,200 a day on part of it. Loaded on the PC with the owner's go (2026-12-24), override ids 1918468-1918511."
   },
   {
+   "file": "2026-12-24-facts-changed-retire-first.json",
+   "state": "live",
+   "note": "Loads just before the re-rate below. Withdraws the older rows a fresh host holds on 70 ways where the PC held different ones; not loaded on the PC, which does not need it."
+  },
+  {
+   "file": "2026-12-24-facts-changed-rerate.json",
+   "state": "live",
+   "note": "Roads whose lanes, speed, traffic count or bike facility changed since they were rated, re-rated by blind raters: 33,336 ways in 17,506 groups, 13,471 of them a new level, the rest their old level with the new facts. Each retires its live row, so it loads after the files above. How it was made: reports/rerate-2026-12-24/. Loaded on the PC with the owner's go (2026-12-24), override ids 1918512-1951847."
+  },
+  {
    "file": "2026-12-13-baltimore-shared-paths-walkers.json",
    "state": "pending",
    "note": "Walker loads on the downtown Jones Falls Trail and the Baltimore Waterfront Promenade (114 ways, 11 groups): walkers-only rows that add `walkers` to each way's existing stress row and keep its level, half step and everything else (a floor of 1 where a way has none). The owner's pick 2026-12-13 \"Next rebuild\"; held out of the 2026-12-22 map. Not loaded; load with the owner's go for this file, after the live files above, dry run first."
