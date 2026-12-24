@@ -80,6 +80,18 @@ test("a kept map's station is found before the nearer street named for it, and t
   assert.deepEqual(order("union station dr"), ["Union Station Drive Northeast"]);
 });
 
+test("a kept map's nearest branch comes first, though one far away is named just what was typed", () => {
+  const near: LonLat = [-77.0434, 38.9096];
+  const graph = {
+    ...GRAPH,
+    names: [],
+    places: [["Giant", 5, ...at(-76.78, 38.99)], ["Giant Food", 5, ...at(-77.0425, 38.9105)], ["Kensington", 0, ...at(-77.07, 39.03)], ["Kensington Books", 5, ...at(-77.043, 38.9097)]],
+  };
+  const order = (q: string) => packMatches(graph as never, words(q), near).sort((a, b) => a.rank - b.rank || a.distM - b.distM).map((f) => f.place.name);
+  assert.deepEqual(order("giant"), ["Giant Food", "Giant"]);
+  assert.deepEqual(order("kensington"), ["Kensington", "Kensington Books"]);
+});
+
 test("saved places: Home and Work by their words or names, then recent places", () => {
   items.set(ACCOUNT_COPY_KEY, JSON.stringify({ open_in: "", ride: "", home: { lon: -77.0, lat: 38.9, label: "Apartment" } }));
   items.set(FAVORITES_COPY_KEY, JSON.stringify({ places: [{ lon: -77.04, lat: 38.92, label: "Office", work: true }, { lon: -77.1, lat: 38.95, label: "Mom's", work: false }] }));

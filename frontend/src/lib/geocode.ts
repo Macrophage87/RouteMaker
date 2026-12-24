@@ -248,10 +248,13 @@ export function nameFit(place: Kinded, query: string): "asked" | "equal" | "comp
   return equal ? "equal" : completes ? "completes" : null;
 }
 
-/** What a place is, for telling two branches of one shop from a town and the station named for it. */
+/** A business, by its OSM tag: shops, offices and the amenities with branches. Not a market, a theater or a school, each a place of its own. */
+const BUSINESS = /^(shop|office|craft)=|=(restaurant|fast_food|cafe|bar|pub|pharmacy|clinic|bank|fuel|post_office)$/;
+
+/** What a place is, for telling the branches of one business from a town and the station named for it. */
 function sortOfPlace(place: Place): string {
-  if (["shop", "amenity", "office", "craft"].includes(place.osm_key ?? "")) return "business";
-  return `${place.osm_key ?? place.kind}=${place.osm_value ?? ""}`;
+  const sort = `${place.osm_key ?? place.kind}=${place.osm_value ?? ""}`;
+  return BUSINESS.test(sort) ? "business" : sort;
 }
 
 /**
@@ -259,7 +262,8 @@ function sortOfPlace(place: Place): string {
  * minutes away first):
  * 1. the street or station the words ask for, then the places named just what was typed, then those the words begin
  *    (`nameFit`): "Union Station" is the station, not the nearer Union Station Drive (the trial rides, 2026-12-24);
- * 2. the others that answer the words by name (`namesQuery`), then the rest.
+ * 2. the others that answer the words by name (`namesQuery`), then the rest. A business is here however exact its name:
+ *    for "CVS", the CVS Pharmacy round the corner is ahead of a "CVS" 15 miles away.
  * Each by straight-line distance, ties in the server's order; places of one name but of different kinds (a town, its
  * station) stay in the server's order of kinds. Where the server puts a longer-named place ahead of every such name
  * ("Lincoln": the Memorial, not a car dealer across town), it stands ahead of streets only. An address ("1600
@@ -280,7 +284,7 @@ export function nearestFirst(places: readonly Place[], start: LonLat | null | un
     let rank = 6;
     if (fit === "asked") rank = 0;
     else if (fit === "equal" && street) rank = 2;
-    else if (fit !== null && !street && leads) rank = fit === "equal" ? 1 : 3;
+    else if (fit !== null && !street && leads && sorts[i] !== "business") rank = fit === "equal" ? 1 : 3;
     else if (!kind && (fit !== null || namesQuery(place, query))) rank = street && fitting ? 5 : 4;
     return { place, i, rank, sort: rank === 1 ? sorts.indexOf(sorts[i]) : 0, m: haversineM(start, [place.lon, place.lat]) };
   });

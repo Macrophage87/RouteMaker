@@ -11,7 +11,7 @@ import type { StorageLike } from "./signIn.ts";
 import { t } from "./i18n.ts";
 
 export const COMPUTER_HEADING = t("This looks like a computer");
-export const COMPUTER_LEAD = t("Start ride gives turn-by-turn directions as you ride. It is made for a phone on your bike, not a computer.");
+export const COMPUTER_LEAD = t("Share live starts a real ride. Use it on your phone.");
 export const COMPUTER_BACK = t("Go back");
 export const COMPUTER_ANYWAY = t("Start anyway");
 export const COMPUTER_OK_KEY = "routemaker.start-on-computer";
@@ -23,8 +23,8 @@ export function looksLikePhone(match: ((query: string) => { matches: boolean }) 
 
 export const SIMULATE_RIDE = t("Simulate ride");
 /** Start ride's description on a computer. */
-export const SIMULATE_HINT = t("Rides the route for you in a phone-size window.");
-export const SIMULATE_BIKE_ONLY = t("Only bike routes can be simulated.");
+export const SIMULATE_HINT = t("Opens a phone-size window.");
+export const SIMULATE_BIKE_ONLY = t("Bike routes only.");
 
 /** Whether Start ride simulates the ride here: a computer's browser. */
 export function simulatesRides(): boolean {
@@ -32,11 +32,12 @@ export function simulatesRides(): boolean {
 }
 
 /**
- * Whether the route can be simulated: a bike ride along its own line. Not a trip on foot, on transit or on a share bike,
- * whose walks, trains and docks no made-up rider follows.
+ * Whether this is a computer whose Start cannot simulate the route: a trip on foot, on transit or on a share bike, whose
+ * walks, trains and docks no made-up rider follows. Own bike + transit's "riding the whole way" is a bike ride like any other.
  */
-export function canSimulate(route: Pick<RouteResponse, "transit" | "bikeshare">): boolean {
-  return !route.transit && !route.bikeshare;
+export function cannotSimulate(route: Pick<RouteResponse, "preset" | "transit" | "bikeshare">): boolean {
+  const trip = route.transit;
+  return simulatesRides() && !!(route.bikeshare || /^(walk|run)/.test(route.preset) || (trip && !(trip.mode === "bike-transit" && trip.direct && !trip.stop_steps?.length)));
 }
 
 /** Whether to ask before a real ride: not a phone, and Start anyway not chosen in this tab. */

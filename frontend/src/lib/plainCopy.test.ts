@@ -59,7 +59,7 @@ const REWORDED: readonly (readonly [string, string, string])[] = [
   ["My Go was not saved to your account; try again shortly. It still applies here.", "My Go was not saved to your account. Try again soon. It still works on this device.", MY_GO_NOT_SAVED],
   [
     "Start ride gives turn-by-turn directions as you ride, for a phone on your bike. On a computer it may not make sense.",
-    "Start ride gives turn-by-turn directions as you ride. It is made for a phone on your bike, not a computer.",
+    "Share live starts a real ride. Use it on your phone.",
     COMPUTER_LEAD,
   ],
 ];

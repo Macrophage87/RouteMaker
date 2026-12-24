@@ -1052,6 +1052,30 @@ test("a longer name the server puts first is not passed by a shop across town na
   assert.equal(nameFit({ name: "Trader Joe's", kind: "house", osm_key: "shop", osm_value: "supermarket" }, "trader joes"), "equal");
 });
 
+test("the nearest branch of a business comes first, though one far away is named just what was typed (the review, 2026-12-24)", () => {
+  // Real chains, the far branch named exactly: [name typed, OSM key, value, the near branch's name].
+  const chains = [
+    ["CVS", "amenity", "pharmacy", "CVS Pharmacy"],
+    ["Giant", "shop", "supermarket", "Giant Food"],
+    ["Walmart", "shop", "supermarket", "Walmart Supercenter"],
+  ];
+  for (const [typed, osm_key, osm_value, name] of chains) {
+    const far = at(typed, "Bowie", -76.78, 38.99, { osm_key, osm_value });
+    const near = at(name, "Dupont Circle, Washington", -77.0425, 38.9105, { osm_key, osm_value });
+    const other = at("Corner Store", "Dupont Circle, Washington", -77.0434, 38.9097);
+    assert.deepEqual(nearestFirst([far, other, near], DUPONT, typed), [near, far, other], typed);
+    assert.deepEqual(nearestFirst([near, far, other], DUPONT, typed.slice(0, 3)).slice(0, 2), [near, far], "not yet finished");
+  }
+  // From next door to the hardware store named for it, Union Market is still first: a market is a place, not a branch.
+  const market = nearestFirst(answer("Union Market"), [-77.0022, 38.9066], "Union Market").map((p) => p.osm_value);
+  assert.deepEqual(market.slice(0, 2), ["marketplace", "neighbourhood"]);
+  assert.ok(market.includes("hardware"));
+  // A town is not passed by the nearer shop with its name.
+  const town = at("Bethesda", "Maryland", -77.094, 38.985, { osm_key: "place", osm_value: "city" });
+  const shop = at("Bethesda", "Washington", -77.043, 38.91);
+  assert.deepEqual(nearestFirst([town, shop], DUPONT, "Bethesda"), [town, shop]);
+});
+
 test("an address keeps the server's order, which weighs the number and the street", () => {
   const whiteHouse = at("White House", "Ward 2, Washington", -77.0365, 38.8977, { osm_key: "office", osm_value: "government" });
   const apartments = at("1600 Pennsylvania Ave SE Apartments", "Ward 6, Barney Circle", -76.98, 38.88, { osm_key: "building", osm_value: "apartments" });

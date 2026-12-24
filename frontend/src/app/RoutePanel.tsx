@@ -62,7 +62,7 @@ import { SEND_LINK_LABEL, ShareMenu, type ShareChoice } from "./ShareMenu.tsx";
 import { SAVE_SHORT } from "../lib/savedRoutes.ts";
 import { Fold, QuickFigures } from "../Sidebar.tsx";
 import { ROUTE_FOLDS, ROUTE_FOLD_GROUP, chartFoldOpen } from "../lib/sidebar.ts";
-import { SIMULATE_BIKE_ONLY, SIMULATE_HINT, SIMULATE_RIDE, canSimulate, simulatesRides } from "../lib/startOnComputer.ts";
+import { SIMULATE_BIKE_ONLY, SIMULATE_HINT, SIMULATE_RIDE, cannotSimulate, simulatesRides } from "../lib/startOnComputer.ts";
 import { BROADCAST_ABOUT, BROADCAST_LABEL, SHARE_LABEL, SHARE_LIVE_HINT, SHARE_RIDE_HINT, SHARE_RIDE_LABEL } from "../lib/share.ts";
 import { BROADCAST_HOLD_HINT } from "../lib/broadcastQr.ts";
 import { useHold } from "../lib/useHold.ts";
@@ -1152,7 +1152,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   // the bar at the top of the map.
   const rideable = rideableRoute(route);
   const simulates = simulatesRides();
-  const noSim = simulates && !canSimulate(route);
+  const noSim = cannotSimulate(route);
   const goMode = mode === "go";
   const [startWord, rideWord] = startWords(route);
   // "Elevation and climbs" (the mockup); a Mass Ride's three charts keep their own name.

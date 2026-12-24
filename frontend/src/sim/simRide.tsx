@@ -3,13 +3,13 @@
  * real Ride mode in place of the location. Nothing of it is kept: while it is on, the page's storage is a copy in memory
  * and its network lets through only reads and route planning.
  */
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import "./simRide.css";
 import { typesText } from "../lib/editHistory.ts";
 import type { LonLat } from "../lib/geo.ts";
 import { t } from "../lib/i18n.ts";
 import { onLine, straightOn, type Placed } from "../lib/lineTrack.ts";
-import { snap, type Cue, type RideModel } from "../lib/navigate.ts";
+import { ARRIVE_M, snap, type Cue, type RideModel } from "../lib/navigate.ts";
 import { readPlanKeys } from "../lib/planKeys.ts";
 import { VIA_MARKS } from "../lib/pointKinds.ts";
 import { BIG_TEXT_KEY } from "../lib/rideOutput.ts";
@@ -22,9 +22,11 @@ import { CORRIDOR_KEY } from "../lib/corridorStore.ts";
 /** 12 mph, an everyday rider, and a fix a second, as a phone's GPS gives (our defaults, unmeasured). */
 const SPEED_MS = 12 * 0.44704;
 const FIX_MS = 1000;
+/** The most of a gap between two fixes that is ridden: a computer busy for longer never leaps on (our default, unmeasured). */
+const LONGEST_GAP_MS = 5000;
 /** The accuracy its fixes report, in metres: a good one (our default, unmeasured). */
 const ACCURACY_M = 5;
-/** Next turn lands this far before it: 300 ft (our default, unmeasured). */
+/** Next turn lands this far before a turn, a stop or the end: 300 ft (our default, unmeasured). */
 export const NEXT_TURN_M = 91.44;
 /** Where turns are closer together than that: just past the one before, once its cue has gone (navigate.ts PASSED_M). */
 const PAST_TURN_M = 12;
@@ -36,17 +38,20 @@ const NEW_LINE_OFF_M = 30;
 
 const isTurn = (cue: Cue) => cue.kind === "turn" && cue.movement !== null;
 
-/** Where Next turn lands from `m`: before the next turn, then before the end, then at it; null once there. */
+/** Where Next turn lands from `m`: before the next turn or stop, then before the end, then at it; null once there. */
 export function nextTurnM(model: Pick<RideModel, "cues" | "lengthM">, m: number): number | null {
+  if (m >= model.lengthM - ARRIVE_M) return null;
+  const last = Math.max(0, model.lengthM - NEAR_END_M);
   let past = 0;
-  const lands = (atM: number) => Math.max(atM - NEXT_TURN_M, past);
+  const lands = (atM: number) => Math.min(last, Math.max(atM - NEXT_TURN_M, past));
   const at: number[] = [];
-  for (const cue of model.cues.filter(isTurn)) {
-    // A jog's later turns are said with its first.
-    if (!cue.joined) at.push(lands(cue.atM));
+  for (const cue of model.cues) {
+    if (!isTurn(cue) && cue.kind !== "stop") continue;
+    // A jog's later turns are said with its first; one closer still to the turn or stop before was seen with it.
+    if (!cue.joined && cue.atM > past) at.push(lands(cue.atM));
     past = cue.atM + PAST_TURN_M;
   }
-  at.push(lands(model.lengthM), Math.max(0, model.lengthM - NEAR_END_M));
+  at.push(lands(model.lengthM), last);
   return at.find((to) => to > m + 1) ?? null;
 }
 
@@ -66,6 +71,8 @@ export class SimRider {
   private readonly listeners = new Set<() => void>();
   private ids = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
+  /** When the ride was last moved on (performance.now). */
+  private movedAt = 0;
 
   constructor(start: LonLat) {
     this.start = start;
@@ -93,6 +100,7 @@ export class SimRider {
     const to = this.model && nextTurnM(this.model, this.m);
     if (to === null) return;
     this.m = to;
+    this.movedAt = performance.now();
     this.missed = null;
     this.missAtM = null;
     const { point, headingDeg } = this.place();
@@ -109,7 +117,10 @@ export class SimRider {
     watchPosition: (ok: Watcher): number => {
       this.watchers.set(++this.ids, ok);
       setTimeout(() => this.send(), 0);
-      this.timer ??= setInterval(() => this.tick(), FIX_MS);
+      if (this.timer === null) {
+        this.movedAt = performance.now();
+        this.timer = setInterval(() => this.tick(), FIX_MS);
+      }
       return this.ids;
     },
     clearWatch: (id: number): void => {
@@ -130,8 +141,12 @@ export class SimRider {
   }
 
   private tick(): void {
+    // By the clock, not by the fix: a busy page's come late, and the ride still goes at 12 mph.
+    const at = performance.now();
+    const goneMs = Math.min(at - this.movedAt, LONGEST_GAP_MS);
+    this.movedAt = at;
     if (this.model && !this.paused) {
-      const step = (SPEED_MS * FIX_MS) / 1000;
+      const step = (SPEED_MS * goneMs) / 1000;
       if (this.missed) this.missed.pastM += step;
       else if (this.missAtM !== null && this.m + step >= this.missAtM) {
         this.missed = { atM: this.missAtM, pastM: this.m + step - this.missAtM };
@@ -242,7 +257,7 @@ export function startSim(handed: string, inWindow: boolean): SimRide {
     notes,
     names,
     env: { isSecureContext: true, geolocation: rider.geolocation },
-    bar: <SimBar rider={rider} />,
+    bar: (arrived) => <SimBar rider={rider} arrived={arrived} />,
     follow: (model) => rider.follow(model),
     get onJump() {
       return rider.onJump;
@@ -270,14 +285,21 @@ function Sign({ path }: { path: string }) {
   return <svg className="icon" width={22} height={22} viewBox="0 0 24 24" aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: path }} />;
 }
 
-/** The label, always there, with Pause and Next turn; P and N anywhere in the window. */
-export function SimBar({ rider }: { rider: SimRider }) {
+/** The label, always there, with Pause and Next turn till the ride has arrived; P and N anywhere in the window. */
+export function SimBar({ rider, arrived }: { rider: SimRider; arrived: boolean }) {
   const paused = useSyncExternalStore(rider.subscribe, () => rider.paused);
+  // The one off switch for single keys (lib/planKeys.ts).
+  const keys = readPlanKeys();
+  const label = useRef<HTMLElement>(null);
+  // The focus on a button that goes with the arrival stays in the row.
   useEffect(() => {
+    if (arrived && document.activeElement === document.body) label.current?.focus({ preventScroll: true });
+  }, [arrived]);
+  useEffect(() => {
+    if (arrived) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.defaultPrevented || typesText(event.target as HTMLElement | null)) return;
       const key = event.key.toLowerCase();
-      // The one off switch for single keys (lib/planKeys.ts).
       if ((key !== "p" && key !== "n") || !readPlanKeys()) return;
       event.preventDefault();
       if (key === "p") rider.setPaused(!rider.paused);
@@ -291,18 +313,22 @@ export function SimBar({ rider }: { rider: SimRider }) {
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [rider]);
+  }, [rider, arrived]);
   return (
     <div className="sim-bar">
-      <strong>{t("Simulated")}</strong>
-      <button type="button" className="secondary" aria-keyshortcuts="P" onClick={() => rider.setPaused(!paused)}>
-        <Sign path={paused ? PLAY : PAUSE} />
-        {paused ? t("Play") : t("Pause")}
-      </button>
-      <button type="button" className="secondary" aria-keyshortcuts="N" onClick={() => rider.nextTurn()}>
-        <Sign path={NEXT} />
-        {t("Next turn")}
-      </button>
+      <strong ref={label} tabIndex={-1}>{t("Simulated")}</strong>
+      {!arrived && (
+        <>
+          <button type="button" className="secondary" aria-keyshortcuts={keys ? "P" : undefined} onClick={() => rider.setPaused(!paused)}>
+            <Sign path={paused ? PLAY : PAUSE} />
+            {paused ? t("Play") : t("Pause")}
+          </button>
+          <button type="button" className="secondary" aria-keyshortcuts={keys ? "N" : undefined} onClick={() => rider.nextTurn()}>
+            <Sign path={NEXT} />
+            {t("Next turn")}
+          </button>
+        </>
+      )}
     </div>
   );
 }
