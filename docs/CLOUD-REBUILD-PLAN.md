@@ -26,50 +26,12 @@ starting point here.
   at most 23 hours; a pre-swap timeout that made progress is retried, at most twice. A spot
   reclaim is not a timeout and needs its own rule (question 6).
 
-## What is built (this branch)
-
-`pipeline.checkpoint_store`, the mechanism of version 2, with tests
-(`tests/test_checkpoint_store.py`). It needs no new owner decision and no cloud access, and it
-is **not wired into the rebuild**: nothing in `pipeline.run` calls it yet, so production
-behaviour is version 1's.
-
-- **A run key.** A short name (`rebuild-20261013-8408`: lowercase letters, digits, hyphens, at
-  most 64 characters) that the launcher gives one rebuild and hands to every instance that
-  works on it. Version 1 keys on the Procrastinate job id, which a new job or a database on a
-  lost instance does not keep. `run_key_for_job(job_id, day)` is the suggested default.
-- **A durable store.** `CheckpointStore`, six methods (put and get a file, put and get a JSON
-  manifest, delete, list), with the contract written in its docstring: atomic per key, nothing
-  atomic across keys, read after write. `LocalDirectoryStore` implements it on a directory (an
-  EBS volume moved to the replacement instance, or the local disk). An S3 store implements the
-  same six methods later; no AWS SDK is a dependency.
-- **Publish and restore.** `publish_checkpoint` deletes the old manifest, uploads every output,
-  then the manifest, last (version 1's "written last", as an order). The caller passes the
-  portable fingerprint (`fingerprint=`), which replaces the local manifest's: version 1's graph
-  fingerprint has an mtime-derived `elevation` entry that dropping `mtime_ns` keys cannot
-  clean. `restore_checkpoint` reads the manifest first and requires it to list exactly the
-  files asked for; it keeps a local file that hashes right when read again in full, downloads
-  the rest beside their destinations, hashes each and renames it into place only if it
-  matches; a damaged or missing file, or a failed fetch, means no checkpoint, and nothing
-  unverified is left behind. Only files the manifest lists are fetched, so files left by an
-  older publish under the same prefix are never used; `discard_run` (or the store's lifecycle
-  rule) sweeps them.
-- **Portable validation.** `portable_problem` refuses a checkpoint of another format, another
-  run, a build id that is not one or is `current`/`previous` here, a build other than the run's,
-  one older than a limit or dated more than five minutes in the future, or one whose fingerprint differs **by
-  content** from what is measured on this machine. `content_only` drops `mtime_ns` (a restore
-  rewrites every mtime, so version 1 would reuse nothing) from a classification fingerprint,
-  whose only non-content facts are those; for a graph, `portable_graph_fingerprint` replaces
-  version 1's `elevation` entry (names, sizes and mtimes) with one by sha256, and that is the
-  fingerprint to publish and to measure. As in version 1, a classification's `validation` entry only re-runs
-  the staging checks.
-
 ## What the code still needs
 
 In order; each its own branch and review. Slices 1 and 2 wait on questions 1 to 4.
 
-Status as of 2026-11-12: slices 1 to 5 are not built (`pipeline/checkpoint_store.py` exists,
-but nothing in the rebuild calls it). Slice 6 is built in part, and has grown past the
-note below: `scripts/cloud/launch.sh` now carries a spot run on with `--keep-resuming N`
+Status as of 2026-11-12: slices 1 to 5 are not built. Slice 6 is built in part, and has grown
+past the note below: `scripts/cloud/launch.sh` now carries a spot run on with `--keep-resuming N`
 (the same box, a fresh run, not a resume from checkpoints) and runs on a standing on-demand
 box with `--box on-demand` (OPERATIONS.md, "The launcher" and "Two boxes: spot and on-demand").
 
@@ -77,17 +39,11 @@ Status as of 2026-12-10: slice 3 is built for one machine. `run_rebuild_now --ru
 queues a job of a named run; the local checkpoints record the key, and with it the run-key
 check (`checkpoint.same_run`) stands in for version 1's job-id check, every other check
 still running. `box-rebuild.sh` passes its run's name, so `--refire` on the same box resumes
-(`--refire --fresh` starts over). The run key is not yet given to the store: resuming on
-another instance still needs slices 1 and 2 (publishing to and restoring from
-`checkpoint_store`, the staging dump), and the timeout-retry count is still per job.
+(`--refire --fresh` starts over). Resuming on another instance still needs slices 1 and 2.
 
-Status as of 2026-12-24: slices 1, 2 and 3 are done for the cloud box, another way than written
-below. `scripts/cloud/box_progress.py` copies each save point, finished graph and staging dump to
-`RUN_URL/progress/` and puts them on another box with their mtimes and the schema's token, so
-version 1's own checks accept them and nothing in the pipeline changes (OPERATIONS.md, "A run
-moved to another box"). `checkpoint_store` is not used and can go. Slice 4 is left out: save points
-are copied within about a minute, and two minutes' notice is too short to make another. The
-timeout-retry count is still per job.
+Status as of 2026-12-24: slices 1 to 3 are done for the cloud box, by copying the rebuild's save
+points through S3 (OPERATIONS.md, "A run moved to another box"). Slice 4 is left out on purpose.
+The timeout-retry count is still per job.
 
 Follow-up (not fixed, found in the 2026-12-10 review of the refire resume): every run on one
 box shares the same `--data-root`, database and `--build-dir` (`box-rebuild.sh`'s defaults),
@@ -104,7 +60,7 @@ both be kept.
    exactly), a run key given to the rebuild, and in `pipeline.run`: publish the source,
    merged and variant extracts and the classification manifest after VALIDATE_SEGMENTS, and
    each graph after its manifest; at the start of an attempt with a run key, restore and check
-   with `portable_problem` before version 1's own checks. With a run key, the run-key check
+   by content before version 1's own checks. With a run key, the run-key check
    replaces version 1's job-id check in `checkpoint.classification_problem` and
    `checkpoint.graph_problem` (a new job on a new instance has a new job id); every other
    version 1 check still runs: the outputs hashed again, the variant extracts, and the staging
@@ -117,7 +73,7 @@ both be kept.
    checkpoint and restored with `pg_restore` before the token and row-count check. If the
    database is not on the instance, nothing is needed: version 1's token check already works.
 3. **Resume across jobs by hand.** `run_rebuild_now --resume <run key>` (the design's version 2
-   command) and `--fresh` deleting the run from the store (`discard_run`, manifests first).
+   command) and `--fresh` deleting the run from the store, manifests first.
    A new job never resumes another run unless named, as in version 1.
 4. **The spot interruption handler.** Poll the instance metadata for the two-minute notice;
    on it, stop between graphs (never inside VALIDATE_TILES or the swap), let the last publish
@@ -165,14 +121,13 @@ Each has the default this plan would use if the owner says "go with the defaults
    rebuilds are clean). To be measured on the first run, not assumed. (Cap now 44G: a
    box under ~50 GiB needs a smaller `--rebuild-memory`.)
 5. **The durable store: S3 or EBS?** *Default: S3* for the checkpoints (survives any instance
-   and zone; the S3 store implements the interface already defined), with the box's working
+   and zone), with the box's working
    disk a fresh volume per instance. Lifecycle: delete a run's objects after 14 days.
 6. **What does a reclaim cost the budget?** *Default: a reclaim is not an attempt*: the new
    instance starts with a whole `REBUILD_TIMEOUT_S`, at most 3 reclaims per run, after which
    the run is abandoned and alerts. Timeouts keep 459a's rule (at most two retried).
-7. **How old may a checkpoint be to resume?** *Default: 48 hours* (`portable_problem`'s
-   `max_age_s`). Older means the map would be built from an extract that has since moved on;
-   a fresh run is cheaper than explaining a stale one.
+7. **How old may a checkpoint be to resume?** *Default: 48 hours*. Older means the map would be
+   built from an extract that has since moved on; a fresh run is cheaper than explaining a stale one.
 8. **A cost ceiling.** *Default: a monthly AWS budget alarm the owner sets*, and the launcher
    refuses to start a second instance for a run that already has one running.
 9. **Does the serving host keep a rebuild path?** *Default: yes*, `REBUILD_CHECKPOINTS` and the
