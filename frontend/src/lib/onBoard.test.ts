@@ -785,3 +785,71 @@ test("a walk whose line goes round to the front: standing at the back door is ar
   assert.equal(stand(100, 40), 1, "stood at the door");
   assert.equal(stand(50, 90), 0, "a light farther back");
 });
+
+/** A walk of `lengthM` from the train to a bus stop, or (`last`) to the door, with these turns: how far on, and whether a crossing. */
+function shortWalk(lengthM: number, turns: { m: number; cross?: boolean }[], last = false) {
+  const walk = stepOf("walk", {
+    coordinates: [north(6400 - lengthM), north(6400)],
+    turns: turns.map(({ m, cross }) => ({ movement: cross ? "cross" : "left", street: cross ? "M Street" : "Oak Street", control: cross ? "signal" : null, busy: false, slip: false, point: north(6400 - lengthM + m) })) as never,
+  });
+  const parts = onwardOf([stepOf("walk", { route_line: true }), STEP, walk, ...(last ? [] : [BUS])], 0);
+  let s = { ...onwardStart(parts, 0), index: 1, walk: walkStart() };
+  let ms = 0;
+  const heard: string[] = [];
+  return {
+    parts,
+    heard,
+    over: () => s.index !== 1,
+    /** A fix `m` along the walk, `seconds` after the last; null: only the clock. */
+    go: (m: number | null, accuracy = 8, seconds = 3) => {
+      ms += seconds * 1000;
+      const out = onwardStep(parts, s, ms, m === null ? null : fix(north(6400 - lengthM + m), accuracy, ms), "full");
+      s = out.state as typeof s;
+      heard.push(...out.events.map((e) => e.spoken), ...out.said);
+    },
+  };
+}
+
+test("a walk is not over with a crossing or turn ahead on good fixes, however near its end it starts", () => {
+  for (const { lengthM, turns } of [
+    { lengthM: 60, turns: [{ m: 40, cross: true }] },
+    { lengthM: 266, turns: [{ m: 106 }, { m: 240, cross: true }] },
+    // A narrow street, its far curb the stop's.
+    { lengthM: 60, turns: [{ m: 52, cross: true }] },
+    { lengthM: 60, turns: [{ m: 55 }] },
+  ]) {
+    for (const last of [false, true]) {
+      const walk = shortWalk(lengthM, turns, last);
+      const crossing = turns[turns.length - 1];
+      for (let m = 0; m <= lengthM; m += 2) {
+        walk.go(m);
+        if (m < crossing.m - (crossing.cross ? 0 : 5)) assert.ok(!walk.over(), `${lengthM} m: over ${m} m along`);
+      }
+      const words = crossing.cross ? /^Cross M Street at the signal\.$/ : /^Left now onto Oak Street\.$/;
+      assert.ok(walk.over(), `${lengthM} m, ${last}: ${walk.heard.join(" | ")}`);
+      const said = walk.heard.findIndex((line) => words.test(line));
+      assert.ok(said >= 0, walk.heard.join(" | "));
+      const end = last ? walk.heard.indexOf(ARRIVED_SAID) : walk.heard.length;
+      assert.ok(end > said && walk.heard.slice(end + 1).length === 0, walk.heard.join(" | "));
+    }
+  }
+});
+
+test("waiting for the light at a walk's last crossing is not arriving, nor is one rough fix there; its time still ends it", () => {
+  const door = shortWalk(60, [{ m: 40, cross: true }], true);
+  for (let m = 0; m <= 38; m += 2) door.go(m);
+  for (let i = 0; i < 80; i += 1) door.go(null, 0, 1);
+  assert.ok(!door.over(), door.heard.join(" | "));
+  const stop = shortWalk(60, [{ m: 40, cross: true }]);
+  stop.go(0, 120);
+  assert.ok(!stop.over(), "a rough fix before any good one");
+  for (let m = 0; m <= 30; m += 2) stop.go(m);
+  stop.go(30, 120);
+  assert.ok(!stop.over(), "a rough fix between good ones");
+  for (let i = 0; i < 8; i += 1) stop.go(30, 120);
+  assert.ok(stop.over(), "rough fixes alone");
+  const timed = shortWalk(60, [{ m: 40, cross: true }]);
+  timed.go(0);
+  timed.go(null, 0, 180 * 1.5 + 180);
+  assert.ok(timed.over(), "its time");
+});

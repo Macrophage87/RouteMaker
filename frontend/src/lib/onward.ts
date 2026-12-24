@@ -32,8 +32,10 @@ export const WALK_DONE_M = 25;
  * them on it: on the line, a turn or more can be left within it (the ride test, 2026-12-24: "You have arrived" 45 m early).
  */
 export const WALK_END_M = 40;
-/** Or, with a turn or crossing still to say, this near its end along it. Our default, unmeasured. */
+/** Or, by a turn or crossing, this near its end along it: never with a crossing ahead, or a turn not yet said. Our default, unmeasured. */
 export const WALK_TURN_DONE_M = 10;
+/** With a turn or crossing ahead, a rough fix ends no walk this soon after a good one. Our default, unmeasured. */
+export const WALK_ROUGH_MS = 15_000;
 /** Off a train or bus, a good fix farther than this from its stop and from the way on is not where the plan has the rider. Our default, unmeasured. */
 export const MISSED_M = 400;
 /** And for this long, before it is said. Our default, unmeasured. */
@@ -191,13 +193,22 @@ function followPart(
   const next = parts[state.index + 1]?.said;
   const begins = next ? [next] : [];
   if (part.kind === "walk") {
-    const out = fix ? walkStep(part.model, state.walk ?? walkStart(), fix, level) : { state: state.walk ?? walkStart(), events: [] };
+    // Followed on past the line's own arrival, 20 m short of its end: a crossing there is still to be seen made.
+    const out = fix ? walkStep(part.model, { ...(state.walk ?? walkStart()), arrived: false }, fix, level) : { state: state.walk ?? walkStart(), events: [] };
     const following = parts[state.index + 1];
     const end = part.model.coordinates[part.model.coordinates.length - 1];
     const accuracy = fix ? Math.max(0, fix.accuracyM) : Infinity;
     // On good fixes, near its end as the crow flies is not the end while it has turns or crossings to say.
     const good = accuracy <= POOR_FIX_M;
     const turnsLeft = good && nextWalkTurn(part.model, out.state) !== null;
+    // Nor over while one is still ahead (the ride test, 2026-12-24: "Board bus D80" on the near curb), but by its time.
+    const at = out.state.progressM;
+    const leftM = part.model.lengthM - (at ?? 0);
+    const ahead = at === null ? undefined : part.model.cues.find((c) => c.kind === "turn" && c.atM > at);
+    // A turn a few steps from the end, said at a fix before this one, is as good as made; a crossing never is.
+    const made = !!ahead?.movement && leftM <= WALK_TURN_DONE_M && !!state.walk?.said[ahead.index]?.includes("now");
+    const toGo = !!ahead && !made;
+    const held = toGo && !!out.state.goodFix && now - out.state.goodFix.at < WALK_ROUGH_MS;
     // Not over while good fixes put the rider somewhere else, by its time or by the point of its line nearest them.
     const lastGood = out.state.goodFix;
     const elsewhere = !!lastGood && now - lastGood.at < STALE_MS && haversineM(lastGood.point, end) > AT_STOP_M;
@@ -211,16 +222,19 @@ function followPart(
       if (haversineM(fix.point, end) > WALK_END_M) still = null;
       else if (!still || haversineM(fix.point, still.point) > WALK_STILL_M) still = { point: fix.point, at: now };
     }
+    // A walk to a bus that starts within a rough fix's reach of the stop: such a fix says nothing before a good one.
+    const reachM = Math.max(AT_STOP_M, accuracy);
+    const unplaced = at === null && following?.kind === "transit" && following.leg.bus && nextWalkTurn(part.model, { ...out.state, progressM: 0 }) !== null && haversineM(part.model.coordinates[0], end) <= reachM;
     const done =
-      (still !== null && now - still.at >= WALK_STILL_MS) ||
-      (!elsewhere && (timedOut || (out.state.progressM !== null && part.model.lengthM - out.state.progressM <= doneM))) ||
-      (!!fix && !placed && !turnsLeft && accuracy <= AT_STOP_M && haversineM(fix.point, end) <= WALK_END_M) ||
+      (still !== null && !(ahead && !ahead.movement) && now - still.at >= WALK_STILL_MS) ||
+      (!elsewhere && (timedOut || (!toGo && at !== null && leftM <= doneM))) ||
+      (!!fix && !held && !unplaced && !placed && !turnsLeft && accuracy <= AT_STOP_M && haversineM(fix.point, end) <= WALK_END_M) ||
       // At the stop the train leaves from, a rough fix too (a Wi-Fi fix on the platform).
-      (!!fix && following?.kind === "transit" && !good && accuracy <= ROUGH_FIX_M && haversineM(fix.point, following.leg.stops[0].point) <= Math.max(AT_STOP_M, accuracy));
+      (!!fix && !held && !unplaced && following?.kind === "transit" && !good && accuracy <= ROUGH_FIX_M && haversineM(fix.point, following.leg.stops[0].point) <= reachM);
     if (!done) return { state: { ...state, walk: out.state, still }, events: out.events, said: [] };
     const said = state.index === parts.length - 1 && !timedOut ? [t(ARRIVED_SAID)] : [];
-    // A turn still ahead at its end is not said after what comes next.
-    return { state: begin(parts, state.index + 1, now), events: out.events.filter((e) => e.phase === "now"), said: [...said, ...begins] };
+    // No turn of it is said with what comes next, nor after the arrival.
+    return { state: begin(parts, state.index + 1, now), events: [], said: [...said, ...begins] };
   }
   const out = onBoardStep(part.leg, state.board ?? onBoardStart(now), now, fix);
   if (!out.state.done) return { state: { ...state, board: out.state }, events: [], said: out.said };

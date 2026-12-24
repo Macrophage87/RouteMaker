@@ -10788,7 +10788,9 @@ added; every figure below is our default, unmeasured.
   (300 m) from the straight line.
 - **A walk's turns** (`walkCues.ts` `turnsAlong`) go on the leg their own point is on, in the API's order, since a
   walk may double back a few feet beside itself. The last walk has arrived with 25 m of it left, or the fix's accuracy up
-  to 40 m; within 40 m as the crow flies counts only off the walk's line or on a fix over 50 m (`onward.ts`). On the server
+  to 40 m; within 40 m as the crow flies counts only off the walk's line or on a fix over 50 m (`onward.ts`). No walk after the line is over with a crossing or turn
+  ahead on good fixes (a turn within 10 m of its end, once said, is as good as made); a rough fix ends it only 15 s after the last good one
+  (`WALK_ROUGH_MS`, our default, unmeasured), its time limit always. On the server
   (`walk_turns.py` `turns_of`) a turn is where its maneuver begins
   along the line, not at the nearest vertex: a run that passes one corner out and back had the return's turn at once
   after the outbound one. A street goes by its name, not its number (the router gives US 29 before K Street:
