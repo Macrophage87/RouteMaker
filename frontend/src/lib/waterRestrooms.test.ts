@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { expression } from "@maplibre/maplibre-gl-style-spec";
 import { parseRepair } from "./repair.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -19,6 +20,7 @@ import {
   waterLayerBefore,
   WATER_PREFS_DEFAULT,
   WATER_PREFS_KEY,
+  RESTROOM_SIGN_PX,
   WATER_SOURCE_ID,
   addWaterRestrooms,
   loadWaterRestrooms,
@@ -35,6 +37,7 @@ import {
   waterGeoJson,
   waterIcon,
   waterIconId,
+  waterIconSize,
   waterIconImage,
   waterIconOf,
   waterKindLabel,
@@ -168,23 +171,28 @@ const whitePixels = (icon: WaterIcon) => {
 test("icons: each kind is told apart by shape, not colour alone", () => {
   for (const icon of WATER_ICONS) {
     const r = waterIcon(icon, 1);
-    assert.equal(r.width, 18);
-    assert.equal(r.data.length, 18 * 18 * 4);
+    // The restroom sign is 20 px, wider with a drop beside its figures; a drop and the green box 18.
+    const sign = icon.startsWith("t-f") || icon.startsWith("t-u");
+    assert.deepEqual([r.width, r.height], sign ? [icon.endsWith("-w") ? 26 : 20, 20] : [18, 18], icon);
+    assert.equal(r.data.length, r.width * r.height * 4);
   }
-  // Water is a drop, a flush restroom a diamond, a basic toilet a box: three outlines.
+  // Water is a drop, a flush restroom a tile, a basic toilet a box: three outlines.
   assert.equal(new Set([outline("w-p"), outline("t-f"), outline("t-b")]).size, 3);
   // Untreated water: the drop's outline, struck through in white.
   assert.equal(outline("w-n"), outline("w-p"));
   assert.ok(whitePixels("w-n") > whitePixels("w-p") + 8);
-  // Unmapped: the diamond's outline, open (white) inside.
+  // Unmapped: the sign's outline, inside out (purple figures on white).
   assert.equal(outline("t-u"), outline("t-f"));
-  assert.ok(whitePixels("t-u") > whitePixels("t-f") + 30);
-  // With drinking water: the same outline and a drop inside.
-  for (const t of ["f", "b"] as const) {
-    assert.equal(outline(`t-${t}-w`), outline(`t-${t}`));
-    assert.ok(whitePixels(`t-${t}-w`) > whitePixels(`t-${t}`) + 10, t);
-  }
-  assert.ok(whitePixels("t-u-w") < whitePixels("t-u") - 10, "a blue drop in the open diamond");
+  // With drinking water: a drop, inside the green box and beside the sign's figures.
+  assert.equal(outline("t-b-w"), outline("t-b"));
+  assert.ok(whitePixels("t-b-w") > whitePixels("t-b") + 10);
+  const at = (icon: WaterIcon, x: number, y: number) => {
+    const r = waterIcon(icon, 1);
+    return [...r.data.slice((y * r.width + x) * 4, (y * r.width + x) * 4 + 3)];
+  };
+  assert.deepEqual([at("t-f", 10, 15), at("t-u", 10, 15)], [[0x6d, 0x28, 0xd9], [255, 255, 255]]);
+  assert.deepEqual(at("t-u-w", 20, 12), [0x07, 0x5e, 0xa8], "a blue drop on the open sign");
+  assert.deepEqual(at("t-f-w", 20, 12), [255, 255, 255], "a white one on the solid sign");
   // The drop's tip is up: more ink in the bottom half than the top.
   const w = waterIcon("w-p", 1);
   const ink = (y0: number, y1: number) => {
@@ -193,6 +201,34 @@ test("icons: each kind is told apart by shape, not colour alone", () => {
     return n;
   };
   assert.ok(ink(9, 18) > ink(0, 9));
+});
+
+test("a restroom is the standard sign (2026-12-24): a man and a woman, light on dark or the reverse, not a diamond", () => {
+  for (const [icon, figures] of [["t-f", 1], ["t-u", 0]] as const) {
+    const r = waterIcon(icon, 10);
+    const white = (x: number, y: number) => Number(r.data[(y * 10 * r.width + x * 10) * 4] > 200);
+    const width = (y: number, from: number, to: number) => {
+      let n = 0;
+      for (let x = from * 10; x < to * 10; x++) if (Number(r.data[(y * 10 * r.width + x) * 4] > 200) === figures) n++;
+      return n / 10;
+    };
+    // Heads, and clear tile between the two figures' legs.
+    assert.deepEqual([white(6.3, 4.3), white(13.6, 4.3), white(10, 15)], [figures, figures, 1 - figures], icon);
+    // The man's shoulders are the wider, the woman's hem is.
+    assert.ok(width(8, 3, 10) > width(8, 10, 17.5) && width(12, 10, 17.5) > width(12, 3, 10) + 1, icon);
+    // A tile: ink near its corners, where a diamond has none.
+    assert.equal(r.data[(20 * r.width + 20) * 4 + 3], 255);
+  }
+  // Bigger with the accessibility switch, and 18 px or more from the first zoom it shows at.
+  const px = (zoom: number, strong: boolean) => {
+    const size = expression.createExpression(waterIconSize(strong) as never, { type: "number", "property-type": "data-driven", expression: { interpolated: true, parameters: ["zoom", "feature"] } } as never);
+    assert.equal(size.result, "success");
+    return (size.value as { evaluate(g: object, f: object): number }).evaluate({ zoom }, { type: 1, properties: { t: "f" } }) * RESTROOM_SIGN_PX;
+  };
+  for (const zoom of [12, 13, 15, 18]) {
+    assert.ok(px(zoom, false) >= 18, `zoom ${zoom}`);
+    assert.ok(px(zoom, true) >= 1.2 * px(zoom, false), `zoom ${zoom}`);
+  }
 });
 
 test("which icon a point gets", () => {
@@ -385,7 +421,7 @@ test("the section: one row, its switch the layer's, one status line; the kinds a
 test("the section's water key: the legend by kind, then the help, and the untreated note while untreated water shows", () => {
   const legend = renderToStaticMarkup(createElement(WaterLegend, { prefs: ALL }));
   assert.ok(legend.includes('aria-label="Water and restrooms legend"'));
-  for (const row of WATER_LEGEND) assert.ok(legend.includes(`${row.label}: ${row.shape}`), row.icon);
+  for (const row of WATER_LEGEND) assert.ok(legend.includes(`>${row.shape ? `${row.label}: ${row.shape}` : row.label}<`), row.icon);
   // A kind switched off leaves the legend too.
   const flushOnly = renderToStaticMarkup(createElement(WaterLegend, { prefs: { on: true, basic: false, untreated: false } }));
   assert.ok(!flushOnly.includes("green upright box") && !flushOnly.includes("struck through"));

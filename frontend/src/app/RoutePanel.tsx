@@ -62,6 +62,7 @@ import { SEND_LINK_LABEL, ShareMenu, type ShareChoice } from "./ShareMenu.tsx";
 import { SAVE_SHORT } from "../lib/savedRoutes.ts";
 import { Fold, QuickFigures } from "../Sidebar.tsx";
 import { ROUTE_FOLDS, ROUTE_FOLD_GROUP, chartFoldOpen } from "../lib/sidebar.ts";
+import { SIMULATE_BIKE_ONLY, SIMULATE_HINT, SIMULATE_RIDE, cannotSimulate, simulatesRides } from "../lib/startOnComputer.ts";
 import { BROADCAST_ABOUT, BROADCAST_LABEL, SHARE_LABEL, SHARE_LIVE_HINT, SHARE_RIDE_HINT, SHARE_RIDE_LABEL } from "../lib/share.ts";
 import { BROADCAST_HOLD_HINT } from "../lib/broadcastQr.ts";
 import { useHold } from "../lib/useHold.ts";
@@ -136,10 +137,10 @@ export type Status =
 
 /**
  * Start's words, its first and the rest: "Start ride"; "Start walk" on Walk and Walk + transit, "Start run" on Run
- * (2026-11-02).
+ * (2026-11-02). "Simulate ride" on a computer (lib/startOnComputer.ts).
  */
 export function startWords(route: RouteResponse): [string, string] {
-  return firstWordAndRest(route.preset === "run" ? t("Start run") : walksLine(route) ? t("Start walk") : t("Start ride"));
+  return firstWordAndRest(simulatesRides() ? SIMULATE_RIDE : route.preset === "run" ? t("Start run") : walksLine(route) ? t("Start walk") : t("Start ride"));
 }
 
 /** Plan's row under the route: Download GPX, Share (its choices: ShareMenu), Compare and Keep for offline (signed in). */
@@ -1150,6 +1151,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   // and the boarding are said around it); the bike computer rule is that leg's. One Start: Go's in the sheet, Plan's in
   // the bar at the top of the map.
   const rideable = rideableRoute(route);
+  const simulates = simulatesRides();
+  const noSim = cannotSimulate(route);
   const goMode = mode === "go";
   const [startWord, rideWord] = startWords(route);
   // "Elevation and climbs" (the mockup); a Mass Ride's three charts keep their own name.
@@ -1160,7 +1163,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   const start = rideable ? (
     <>
       {/* Not marked busy where the ride opening is on one of Go's option Starts: its own is (NeighbourStarts). */}
-      <button type="button" className={goMode ? "start-button" : "start-button bar-away"} ref={goMode ? ride.startRef : undefined} onClick={() => { if (!ride.waits) ride.onStart(); }} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour))) || undefined} aria-disabled={ride.busy || ride.waits !== undefined || undefined} aria-describedby={ride.waits ? undefined : "start-ride-hint"}>
+      <button type="button" className={goMode ? "start-button" : "start-button bar-away"} ref={goMode ? ride.startRef : undefined} onClick={() => { if (!ride.waits) ride.onStart(); }} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour))) || undefined} aria-disabled={ride.busy || noSim || ride.waits !== undefined || undefined} aria-describedby={ride.waits ? undefined : "start-ride-hint"}>
         {ride.waits === "planning" ? (
           `${t("Planning the route")}…`
         ) : (
@@ -1186,7 +1189,15 @@ export const RouteSummary = planScoped(function RouteSummary({
   // locks: said in one shown line (under Start in Go), with the long-ride answer (backlog 2026-11-12, ride item 14).
   const iphone = !ridesHidden() && installState().ios;
   const startHint = rideable ? (
-    iphone ? (
+    noSim ? (
+      <p id="start-ride-hint" className="hint start-ride-hint">
+        {SIMULATE_BIKE_ONLY}
+      </p>
+    ) : simulates ? (
+      <p id="start-ride-hint" className="visually-hidden start-ride-hint">
+        {SIMULATE_HINT}
+      </p>
+    ) : iphone ? (
       // Shown on iPhone, and said with Start as the hint is elsewhere.
       <p id="start-ride-hint" className="hint start-ride-hint iphone-ride-line">
         <span className="visually-hidden">{t("Turn-by-turn directions on this phone, said as you chose.")} </span>
@@ -1471,7 +1482,7 @@ export const RouteSummary = planScoped(function RouteSummary({
         <div className="actions start-ride go-start">
           {/* Go's two option Starts, above Start ride: they come in after the route, and above
               it Start ride stays where it is, at the sheet's bottom edge (the 2026-12-14 review, B3). */}
-          {!go.peek && start && ride.onStartChoice && (
+          {!go.peek && start && !noSim && ride.onStartChoice && (
             <NeighbourStarts
               answer={answer}
               onStart={ride.onStartChoice}
@@ -1627,7 +1638,7 @@ export const RouteSummary = planScoped(function RouteSummary({
         <div className="actions start-ride">
           <RouteActions {...actions} start={start} live={live} compare={compare} />
           {/* Plan streamline (Stephen 2026-10-17): the how-to is Start's description, out of sight; the too-long line shows. */}
-          {rideable && !iphone ? <div className="visually-hidden">{startHint}</div> : !(part && noBike) && startHint}
+          {rideable && !iphone && !noSim ? <div className="visually-hidden">{startHint}</div> : !(part && noBike) && startHint}
         </div>
       )}
       {/* The kept route beside this one, after this one's own numbers. */}

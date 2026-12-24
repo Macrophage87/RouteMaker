@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FACILITIES, HALF_STEP_DASH, HALF_STEP_TOP_DASH, contrastRatio, currentTiers, scaledDash, setAccessibility } from "../stressStyle.js";
+import { closeIn, FACILITIES, HALF_STEP_DASH, HALF_STEP_TOP_DASH, contrastRatio, currentTiers, scaledDash, setAccessibility } from "../stressStyle.js";
 import type { StressSpan } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import {
@@ -109,7 +109,7 @@ test("a paved Avoid section carries the white dash-dot, in every palette; nothin
   assert.deepEqual(layer.paint["line-color"], ["get", "mark"]);
   assert.deepEqual(layer.paint["line-dasharray"], [...ROUTE_AVOID_MARK_DASH]);
   // At each feature's own mark width, which is the class's (r4 mutation NIT 7).
-  assert.deepEqual(layer.paint["line-width"], ["get", "markWidth"]);
+  assert.deepEqual(layer.paint["line-width"], closeIn(["get", "markWidth"]));
   const avoidFeature = sectionFeatures(routeSections(LINE, [span(0, 300, 5)])).features[0];
   const avoidClass = routeClasses().find((c) => c.key === "5")!;
   assert.equal(avoidFeature.properties.markWidth, routeMarkWidth(avoidClass.width));
@@ -258,20 +258,22 @@ test("in the colour-blind-friendly palette a half step keeps its level's colour 
   // The route's half-step layers: 1.5 to 3.5 in the sparse dash, 4.5 in Avoid's dash-dot (441s) over its
   // white outline (458b, as the map's; the review of #780), a pixel wider each side with the dash scaled to it.
   const layers = routeHalfLayers();
-  const top = ROUTE_SECTION_WIDTHS["4h"];
+  const [top, half25] = [ROUTE_SECTION_WIDTHS["4h"], ROUTE_SECTION_WIDTHS["2h"]];
   assert.deepEqual(layers.map((l) => [l.id, l.paint["line-dasharray"]]), [
+    ["route-half-outline", scaledDash(HALF_STEP_DASH, half25, half25 + 2)],
     ["route-half", HALF_STEP_DASH],
     ["route-half-top-outline", scaledDash(HALF_STEP_TOP_DASH, top, top + 2)],
     ["route-half-top", HALF_STEP_TOP_DASH],
   ]);
-  assert.match(JSON.stringify(layers[2].filter), /"4h"/);
-  assert.deepEqual(layers[1].paint["line-color"], ["get", "halfOutline"]);
+  assert.match(JSON.stringify(layers[3].filter), /"4h"/);
+  // 2.5 has its navy outline too since 2026-12-24.
+  for (const i of [0, 2]) assert.deepEqual(layers[i].paint["line-color"], ["get", "halfOutline"]);
   setAccessibility(true, { remember: false });
   try {
     const outlined = sectionFeatures(routeSections(LINE, [{ ...span(0, 1000, 4), half: true }])).features[0].properties;
     assert.equal(outlined.halfOutline, "#ffffff");
     assert.ok(contrastRatio(outlined.halfOutline, outlined.halfDash) >= 3 && contrastRatio(outlined.halfOutline, outlined.color) >= 3);
-    const plainDash = sectionFeatures(routeSections(LINE, [{ ...span(0, 1000, 2), half: true }])).features[0].properties;
+    const plainDash = sectionFeatures(routeSections(LINE, [{ ...span(0, 1000, 1), half: true }])).features[0].properties;
     assert.equal(plainDash.halfOutline, "rgba(0, 0, 0, 0)", "no outline where the dash is 3:1 from its line");
   } finally {
     setAccessibility(false, { remember: false });

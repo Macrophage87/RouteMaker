@@ -25,7 +25,7 @@
  */
 import type { LonLat } from "./geo.ts";
 import { haversineM } from "./geo.ts";
-import { LABEL_FONT, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, STOP_LAYERS, stationNamePaint } from "./railLayer.ts";
+import { DOT_IGNORES_NAMES, LABEL_FONT, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, STOP_LAYERS, stationNamePaint } from "./railLayer.ts";
 import { SHARED_STATION_M, visibleLines, type RailVisibility, type Station } from "./railStations.ts";
 import { OTHER_RAIL, OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, type Raster } from "./stationIcons.ts";
 import { darkMapOn } from "../stressStyle.js";
@@ -36,9 +36,12 @@ export const [RAIL_STOPS, BUS_STOPS, STOP_NAMES, COMMUTER_STOPS] = STOP_LAYERS;
 export const STOP_ICON = "transit-rail-stop";
 export const BUS_ICON = "transit-bus-stop";
 export const COMMUTER_BUS_ICON = "transit-commuter-bus-stop";
-/** As the server's (core.transit MAP_RAIL_MIN_ZOOM, MAP_BUS_MIN_ZOOM). */
+/** As the server's (core.transit MAP_RAIL_MIN_ZOOM). */
 export const RAIL_MIN_ZOOM = 10;
-export const BUS_MIN_ZOOM = 15;
+/** The bus signs from here (the owner, 2026-12-24: at 15, the server's MAP_BUS_MIN_ZOOM, they flooded a downtown). */
+export const BUS_MIN_ZOOM = 16;
+/** The base map's layer the bus signs go under: over the stress lines, under every street, place and trail name. */
+export const BUS_UNDER = "roads_oneway";
 /** A bus stop's name only at the closest zooms: they crowd before. */
 export const BUS_NAME_MIN_ZOOM = 17;
 /**
@@ -232,7 +235,7 @@ export function stopLayers(dark = darkMapOn()) {
     filter,
     layout: {
       "icon-image": icon,
-      "icon-size": ["interpolate", ["linear"], ["zoom"], BUS_MIN_ZOOM, 0.8, 18, 1.2],
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 15, 0.8, 18, 1.2],
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
     },
@@ -251,7 +254,7 @@ export function stopLayers(dark = darkMapOn()) {
         "icon-image": ["coalesce", ["get", "icon"], STOP_ICON],
         "icon-size": ["interpolate", ["linear"], ["zoom"], RAIL_MIN_ZOOM, 0.6, 14, 1, 17, 1.25],
         "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
+        "icon-ignore-placement": DOT_IGNORES_NAMES,
       },
       paint: { "icon-opacity": fade(FADED_ICON) },
     },
@@ -358,7 +361,9 @@ export function attachTransitStops(
   }
   if (!map.getSource(STOPS_SOURCE)) map.addSource(STOPS_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   const before = map.getLayer(ROUTE_BOTTOM_LAYER) ? ROUTE_BOTTOM_LAYER : undefined;
-  for (const layer of stopLayers()) if (!map.getLayer(layer.id)) map.addLayer(layer, before);
+  // The bus signs under the names (the owner, 2026-12-24); a tap on a covered one still finds it (railInteraction.ts).
+  const names = map.getLayer(BUS_UNDER) ? BUS_UNDER : before;
+  for (const layer of stopLayers()) if (!map.getLayer(layer.id)) map.addLayer(layer, layer.id === BUS_STOPS || layer.id === COMMUTER_STOPS ? names : before);
 
   /** The stations the map draws from its own files with the switches as they are. */
   const drawnNow = () => options.stations.filter((s) => visibleLines(s, options.rail()).length > 0);

@@ -173,7 +173,7 @@ export function LayersSheet(props: LayersSheetProps) {
     >
       {/* Go: what the colours and dots are, in plain words, before any switch (intuitiveness review, 2026-11-21). */}
       {goKey === true && !massMap && (
-        <GoMapKey levels={stress === "available" && stressVisible} stations={rail.metro} stationColours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
+        <GoMapKey zoom={zoom} levels={stress === "available" && stressVisible} stations={rail.metro} stationColours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
       )}
       {/* The mockup's order: the stress map, lanes on busy roads, federal land (Mass Ride's alone), water and
           restrooms, Metro and MARC, then trails and terrain. High contrast is in Settings. Each section is one

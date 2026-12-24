@@ -3,21 +3,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ESTIMATE_AFTER_MS,
-  ESTIMATE_MS,
   GPS_WEAK_MS,
-  estimateStep,
   pointAt,
   rideModel,
   startState,
   step,
-  weakNoteAfterMs,
   weighFix,
   type LonLat,
   type RideFix,
   type RideModel,
   type RideState,
 } from "./navigate.ts";
+import { ESTIMATE_AFTER_MS, ESTIMATE_MS, estimateStep, weakNoteAfterMs } from "./estimate.ts";
 import { setUnitsForTest } from "./units.ts";
 import type { DescriptionEntry, RouteResponse } from "./api.ts";
 

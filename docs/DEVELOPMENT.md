@@ -486,19 +486,19 @@ WCAG relative luminance between neighbours (greyscale order): `cvd` Y 0.796,
 Y 0.568, 0.283, 0.234, 0.123, 0.003, steps of 1.86, 1.17, 1.64 and 3.30 to 1; `twotone`, the
 default since 351, does not fall: Y 0.716, 0.283, 0.604, 0.178, 0.163 (LTS 3 is lighter than LTS 2), reported in `defaultPalette.test.ts`.
 
-Contrast of a tier against the base map (every surface of `@protomaps/basemaps`'
-light flavour) and both panel themes, the worst case per tier, by the rule in
+Contrast of a tier against the base map (every surface of the light map,
+`lib/lightGround.ts`) and both panel themes, the worst case per tier, by the rule in
 `stressContrast.test.ts` (the line itself, or its casing against the surface
 and the line against its casing; 3:1 needed):
 
 | Palette | LTS 1 | LTS 2 | LTS 3 | LTS 4 | Avoid |
 | --- | --- | --- | --- | --- | --- |
-| twotone (the default since 351; LTS 3 and 4 reported) | 4.42 | 4.82 | 1.44 | 2.34 | 3.20 |
-| twotone, switch on | 9.83 | 4.82 | 1.44 | 2.34 | 3.20 |
-| blended | 4.42 | 4.82 | 3.60 | 3.54 | 4.21 |
-| blended, switch on | 9.83 | 4.82 | 3.60 | 3.54 | 4.21 |
-| cvd | 10.23 | 5.53 | 3.66 | 7.41 | 11.55 |
-| cvd, switch on | 12.29 | 5.53 | 3.66 | 7.41 | 11.55 |
+| twotone (the default since 351; LTS 3 and Avoid reach 3:1 by their ring) | 4.38 | 4.82 | 1.42 | 3.15 | 2.86 |
+| twotone, switch on | 12.17 | 4.82 | 1.42 | 3.15 | 2.86 |
+| blended | 4.38 | 4.82 | 3.60 | 3.51 | 11.58 |
+| blended, switch on | 12.17 | 4.82 | 3.60 | 3.51 | 11.58 |
+| cvd | 10.13 | 5.79 | 3.83 | 7.34 | 11.44 |
+| cvd, switch on | 12.17 | 5.79 | 3.83 | 7.34 | 11.44 |
 
 LTS 1 and 2 changed with 357 (LTS 1's softer edge, #2f5d47; LTS 2's slate blue,
 #1a2638, which the switch keeps).
@@ -678,7 +678,7 @@ alone. Shape comes first and colour second:
 
 | Facility | Colour | Rail, each side | Pattern | Legend label |
 | --- | --- | --- | --- | --- |
-| Path | #4c1d95 | 2.5 px | solid | Off-road |
+| Path | #4c1d95 (dark map #e6bdff) | 2.5 px | solid | Off-road |
 | Protected | #115e59 (dark map #22b8cf) | 4 px | blocks like curbs, [1.2, 0.8] | Separated from traffic |
 | Painted | #9370f0 | 1 px (1.5 px with the switch on) | sparse dots, [0.14, 0.4] | No separation |
 
@@ -692,13 +692,12 @@ alone. Shape comes first and colour second:
 - The path rail is 2.5 px, not the protected lane's 4 px. Drawn at 4 px, a
   trail network read as double-outlined and heavier than the streets.
 - **Unpaved (280, 290 (a)).** The path rails' filter leaves out a feature with
-  `unpaved == true`, so an unpaved trail is never drawn like a protected path.
-  A missing `unpaved` means an unknown surface, and that keeps its rails.
+  `unpaved == true` and no `trail_name`, so only a named unpaved trail has rails (2026-12-24), its line and dots
+  inside them. A missing `unpaved` means an unknown surface, and that keeps its rails.
   Unpaved roads and trails get a dotted centre mark (`UNPAVED_DASH` `[1, 1.2]`,
   `unpavedWidth`: 0.4 of the line, at least 1.5 px) in the tier's unpaved
   casing, drawn over the line. The mark is not drawn where the line is faint
-  or on alleys. The legend has an Unpaved entry, which says an unpaved trail
-  has no path edges. The tiles carry `unpaved` but no `is_rough`.
+  or on alleys. The legend has a Gravel and a Dirt row. The tiles carry `unpaved` but no `is_rough`.
 - **Mountain-bike trails (452a, 454).** Drawn, while the "Mountain-bike
   trails" map layer is on (454, below), in a not-for-routes look of their
   own (the owner: "I want people to know where the trails
@@ -782,13 +781,12 @@ alone. Shape comes first and colour second:
   2.5 mi, 5 mi unpaved), from z12, from a table with the long-trail
   columns; `segment.trail_name` is the way's name, else its route's. The
   `trail-name` symbol layer (`stressStyle.js`, `trailLabelLayers`,
-  `TRAIL_LABEL`) draws it along the line from zoom 12 in the street names'
-  face, size and halo, in the path rail's purple (`#4c1d95`, 10.9:1;
-  `#2e1065` with the accessibility switch), under the base map's labels so
-  street and station names win; MapView sets 20 px and the shortened field
-  (`rideTrailLabelField`) in a ride and puts the climbs under it. The base
-  map's own path names (z15+, kind `path`) take the same purple
-  (`roadLabelPaint`). In a ride the map's smaller labels go up by the same
+  `TRAIL_LABEL`) draws it along the line from zoom 10 in the street names'
+  face, size, halo and color (its blaze's where it has one, `BLAZE_LABEL`), over the base map's labels and
+  under the station names; MapView sets 20 px and the shortened field
+  (`rideTrailLabelField`) in a ride or with the accessibility switch and puts the climbs under it. The base
+  map's own path names (z15+, kind `path`) take the same color
+  (`roadLabelPaint`). In a ride, or with the switch, the map's smaller labels go up by the same
   share, 20 / 15 (`lib/rideLabelSize.ts`): steep grades and trail mile
   markers 13 to 17 px, mountain-bike trail names 15 to 20 px, climb numbers
   9-11 to 12-15 px; each goes back to its own size after. On the cue card a
@@ -840,7 +838,7 @@ exactly these breaks (one more fails, and so does one fewer):
 
 | Tier | Line | Edge (casing) | Gaps | Harshness | Worst on the base map |
 | --- | --- | --- | --- | --- | --- |
-| LTS 1 | #b3e6e0 | #2f5d47 | (solid) | 0 | 4.42:1 |
+| LTS 1 | #b3e6e0 | #2f5d47 | (solid) | 0 | 4.38:1 |
 | LTS 2 | #57a06c | #1a2638 | #7a8fa3 | 0.21 | 4.82:1 |
 | LTS 3 | #f3c81a | #f28c28, ringed #1c1917 | the edge | 0.25 | 7.13:1 |
 | LTS 4 | #e3261c | #560a0e | the edge | 0.35 | 3:1 by its edge |
@@ -10720,7 +10718,7 @@ added; every figure below is our default, unmeasured.
 - **Buzz for left and right** (`rideBuzz`): at a turn's "now", one 450 ms buzz for left (and a U-turn), two of
   140 ms for right; `RideCuePlugin.buzz` skips a phone set to silent; a browser uses `navigator.vibrate`. Not
   with the cue output "Neither".
-- **Estimated cues through weak GPS** (`navigate.ts` `estimateStep`, `ESTIMATE_MS` 30 s, `ESTIMATE_AFTER_MS`
+- **Estimated cues through weak GPS** (`estimate.ts` `estimateStep`, `ESTIMATE_MS` 30 s, `ESTIMATE_AFTER_MS`
   5 s, `ESTIMATE_MIN_SPEED_MS` about 4.5 mph): with no good fix for 5 s while poor fixes come (a rider standing
   still at a light is never reckoned on: `stillAtLight` below keeps poor fixes there from counting), riding the line (not off route, alongside,
   arrived, walking to a dock, docking, or asked about the start) with a turn next before any stop or the end,
@@ -10742,4 +10740,25 @@ added; every figure below is our default, unmeasured.
   warning, never behind a road note or a "Where am I?" answer (`Announcer.lastTurn`; the voice still lets
   what is being said finish); arriving at a stop or the end is `after`, so it waits for the turn's "now" being
   said instead of cutting it off (and a screen reader gets it in the polite region, after the turn).
-
+  A sentence held behind another is built afresh as the voice comes to it (`saidLater`, `Said.again`), and dropped
+  where the turn's "now" is due within 2 s (`SAID_LATE_S`); a turn first spoken of that late gets its "now" at once.
+  A turn due within 6 s of reaching a stop is said in the stop's sentence (`STOP_THEN_TURN_S`): "Stop 1, then left onto
+  ...". A stop the line leaves back over the same points (`turnsBack`) says "Make a U-turn." too: the API says a U-turn
+  within a leg, never where one leg ends and the next begins. Our defaults, unmeasured.
+- **Safety warnings are never dropped for another cue** (`isWarning`: a flagged junction or road, a walk, a bike
+  lane's end, a route note's caution). The throttle never holds one; the voice keeps it in a line of its own
+  (`Voice.kept`), after a turn's sentence and before any other, says it again if a turn's "now" cut it off, and drops
+  it only once past. One within 30 m past a turn is said with the turn's "now" (`WARNING_WITH_TURN_M`), a
+  flagged junction there by its junction alone (`junctionText`). The cue
+  bench's `warning` rule lists one that was never said.
+- **A missed turn, and the way back to a re-route's start** (`navigate.ts`): `RideState.missed` is the last turn
+  while a sure fix is over half the off-route distance from the line near it; the card and the lock-screen card stay
+  on that turn, with no distance, and the next turn's warning waits. Not where the rider's heading is the line's own past the turn (a wide road drawn
+  16-26 m off), nor once a later turn's "now" is said. Off route itself comes no sooner. `toStartM` is
+  set while the rider, not yet on a re-route's line, rides to its start (the U-turn made): neither off route nor
+  alongside, distances count from the rider, and the U-turn leaves the card. It takes two fixes in a row and 10 m, or
+  1.5 x the accuracy, nearer than the farthest point (`towardStart`; half that where the heading agrees), so GPS noise
+  on a slow ride away never clears off route or drops the re-route under way.
+- **A walk's turns** (`walkCues.ts` `turnsAlong`) go on the leg their own point is on, in the API's order, since a
+  walk may double back a few feet beside itself. The last walk has arrived with 25 m of it left, or the fix's accuracy up
+  to 40 m; within 40 m as the crow flies counts only off the walk's line or on a fix over 50 m (`onward.ts`).

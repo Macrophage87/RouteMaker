@@ -118,7 +118,7 @@ const roam = readFileSync(new URL("../RoamMode.tsx", import.meta.url), "utf8");
 test("Ride: arrived and stayed put, the ride pauses the way a long hide does, in the browser and the app", () => {
   const tick = ride.slice(ride.indexOf("everyTick.current = (now: number) =>"), ride.indexOf("const resumeRef"));
   // Not behind ridesHidden(): the app pauses too.
-  assert.match(tick, /if \(!rideRef\.current\.arrived \|\| !stayedLong\(stay\.current, now\)\) return;/);
+  assert.match(tick, /if \(sim \|\| !rideRef\.current\.arrived \|\| !stayedLong\(stay\.current, now\)\) return;/);
   for (const step of [/pausedRef\.current = true;/, /setPaused\(true\);/, /void wake\.letGo\(\);/]) assert.match(tick, step);
   // The browser's watch stops; the app's runs on (below).
   assert.match(tick, /if \(!ridesHidden\(\)\) \{\s*stopWatch\.current\?\.\(\);\s*stopWatch\.current = null;\s*\}/);

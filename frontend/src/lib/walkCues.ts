@@ -19,8 +19,9 @@ import {
   crossWords,
   inSentence,
   lineAlong,
+  nearPoints,
+  pointAt,
   saysNothing,
-  snap,
   startState,
   step,
   turnWords,
@@ -42,12 +43,45 @@ export interface WalkPath {
 
 /** A turn further than this from the walk's line is not on it (an older API's straight line): not said. */
 const ON_LINE_M = 25;
+/** Passes of the line this much farther from a turn than the nearest are the same spot: a corner passed twice, not a leg beside it. */
+const SAME_SPOT_M = 2;
+/** The line's bend is read over this far either side of a turn. */
+const BEND_SPAN_M = 10;
 /**
  * On a walk out of a station after a train (`fromStation`), a turn this near its start is not said (Stephen,
  * 2026-11-08: leaving the station, "In 0 ft (0 m), left."): the router's first bend off the entrance, which the exit's
  * own words cover. Our default.
  */
 export const START_TURN_M = 15;
+
+/** The line's bend at `m`, degrees: right is plus. */
+function bendAt(line: Pick<RideModel, "coordinates" | "along">, m: number): number {
+  const [a, b, c] = [pointAt(line, m - BEND_SPAN_M), pointAt(line, m), pointAt(line, m + BEND_SPAN_M)];
+  const kx = Math.cos((b[1] * Math.PI) / 180);
+  const before = Math.atan2((b[0] - a[0]) * kx, b[1] - a[1]);
+  const after = Math.atan2((c[0] - b[0]) * kx, c[1] - b[1]);
+  return ((((after - before) * 180) / Math.PI + 540) % 360) - 180;
+}
+
+/**
+ * Where each turn is along the walk, null for one off it. A walk may double back a few feet beside itself (round to a
+ * ramp, a stair's two flights), so a turn is on the leg its own point lies on, never the first leg near it (Lincoln
+ * Memorial, 2026-12-24: "Left" said 38 ft in for a left on the way back). A spot passed twice: the first pass on from the turn
+ * before it (the API lists them in order) that bends the turn's way, else the first on from it.
+ */
+function turnsAlong(line: Pick<RideModel, "coordinates" | "along">, turns: readonly WalkTurn[]): (number | null)[] {
+  let fromM = 0;
+  return turns.map((turn) => {
+    const { found, best } = nearPoints(line, turn.point, -Infinity, Infinity);
+    if (!found.length || best > ON_LINE_M) return null;
+    const spots = found.filter((s) => s.offM <= best + SAME_SPOT_M).map((s) => s.alongM);
+    const on = spots.filter((m) => m >= fromM);
+    const side = turn.movement.endsWith("left") ? -1 : turn.movement.endsWith("right") ? 1 : 0;
+    const atM = on.find((m) => side !== 0 && bendAt(line, m) * side > 0) ?? on[0] ?? spots[0];
+    fromM = Math.max(fromM, atM);
+    return atM;
+  });
+}
 
 /**
  * The walk as a line to follow: its turns as cues, in order along it, and its end (`endText`: its words where the
@@ -59,14 +93,15 @@ export function walkModel(path: WalkPath, endText = "", fromStation = false): Ri
   const along = lineAlong(coordinates);
   const lengthM = along[along.length - 1];
   const cues: Cue[] = [];
-  for (const turn of path.turns) {
-    const found = snap({ coordinates, along }, turn.point);
-    if (!found || found.offM > ON_LINE_M || found.alongM <= 0 || (fromStation && found.alongM < START_TURN_M) || found.alongM >= lengthM) continue;
+  const placed = turnsAlong({ coordinates, along }, path.turns);
+  for (const [i, turn] of path.turns.entries()) {
+    const atM = placed[i];
+    if (atM === null || atM <= 0 || (fromStation && atM < START_TURN_M) || atM >= lengthM) continue;
     const crossing = turn.movement === "cross";
     cues.push({
       index: cues.length,
       kind: "turn",
-      atM: found.alongM,
+      atM,
       text: walkTurnWords(turn),
       // A crossing is drawn as straight on (no turn's arrow) and said in its own words.
       movement: crossing ? null : (turn.movement as Exclude<WalkTurn["movement"], "cross">),
