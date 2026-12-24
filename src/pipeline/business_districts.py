@@ -1,12 +1,16 @@
-"""Sidewalks in a business district, closed to bicycles where the state's law says so.
+"""Sidewalks closed to bicycles by law: a business district's, or every one.
 
-A general rule, on for a state by one field (`routemaker.state_law.StateLaw.
+Every sidewalk (`banned`): where a state's or a city's law bars riding on all of them
+(`routemaker.state_law.StateLaw.no_riding_sidewalks`: New York City, Philadelphia, and New
+Hampshire by our reading). The owner, 2026-12-10, of a sidewalk: "ignore it where it would be
+prohibited".
+
+A business district's sidewalks: on for a state by one field (`routemaker.state_law.StateLaw.
 no_riding_business_sidewalks`). Pennsylvania's, 75 Pa.C.S. 3508(b), bars riding a bicycle on "a
 sidewalk in a business district" unless an official sign allows it
-(https://www.legis.state.pa.us/WU01/LI/LI/CT/HTM/75/00.035.008.000..HTM). The owner's choice to
-ride sidewalks "all the same" (`routemaker.sidewalks`) was about a TOWN's ban, which no map data
-carries. This is a STATE law and the map can show where it applies, so it is followed, as the
-District's Central Business District is (`routemaker.cbd`).
+(https://www.legis.state.pa.us/WU01/LI/LI/CT/HTM/75/00.035.008.000..HTM). The map can
+show where it applies, so it is followed, as the District's Central Business District is
+(`routemaker.cbd`).
 
 What a business district is, 75 Pa.C.S. 102
 (https://www.legis.state.pa.us/WU01/LI/LI/CT/HTM/75/00.001.002.000..HTM): "The territory
@@ -50,6 +54,9 @@ from routemaker.facility import _samples
 from routemaker.geo import area_projection
 
 NO_BICYCLE = "business_sidewalk"
+NO_RIDING = "banned_sidewalk"
+# Both close a sidewalk to riding alone: where a trail or a link needs one, it is walked.
+WALKABLE = frozenset({NO_BICYCLE, NO_RIDING})
 
 FOOT_M = 0.3048
 # The statute's own figures: 300 ft of frontage in any 600 ft along the highway. Read on the
@@ -99,24 +106,43 @@ def is_business(tags) -> bool:
     )
 
 
+def _closable(way, opened: Collection[int]) -> bool:
+    """A sidewalk with no bicycle tag, not in `opened` (signed bicycle routes, and what an
+    override or a land manager's list opens)."""
+    return (
+        way.osm_id not in opened
+        and way.tags.get("highway") != "cycleway"
+        and "bicycle" not in way.tags
+        and cbd.is_sidewalk(way.tags)
+    )
+
+
+def banned(ways, law_by_way: Mapping[int, str], opened: Collection[int] = frozenset()) -> set[int]:
+    """The sidewalks a law bars riding on wherever they are, by each way's state or city code."""
+    codes = {
+        code
+        for code, law in (state_law.STATE_LAW | state_law.PLACE_LAW).items()
+        if law.no_riding_sidewalks
+    }
+    return {
+        way.osm_id for way in ways if law_by_way.get(way.osm_id) in codes and _closable(way, opened)
+    }
+
+
 def barred_candidates(
     ways,
     state_by_way: Mapping[int, str],
     opened: Collection[int] = frozenset(),
 ) -> dict[int, Sequence[tuple[float, float]]]:
     """The sidewalks a state's law may close, with their coordinates: in a state whose law bars
-    riding on a business district's sidewalks, with no bicycle tag, and not in `opened` (signed
-    bicycle routes, and what an override or a land manager's list opens)."""
+    riding on a business district's sidewalks (`_closable`)."""
     found = {}
     for way in ways:
         law = state_law.law(state_by_way.get(way.osm_id))
         if (
             law is not None
             and law.no_riding_business_sidewalks
-            and way.osm_id not in opened
-            and way.tags.get("highway") != "cycleway"
-            and "bicycle" not in way.tags
-            and cbd.is_sidewalk(way.tags)
+            and _closable(way, opened)
             and len(way.coordinates) >= 2
         ):
             found[way.osm_id] = way.coordinates

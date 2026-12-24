@@ -678,6 +678,20 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   district by its frontage. The rebuild measures it from OpenStreetMap
   (`pipeline.business_districts`); no other data taken.
 
+## Places that bar riding on every sidewalk
+
+- No credit: law. Read 2026-12-24; the rebuild closes the sidewalks (`pipeline.business_districts`).
+- Philadelphia Code 12-808, as the city's 2022 bicycle map states it
+  (<https://www.phila.gov/media/20220511131100/Bicycle-Map_2022.pdf>): "If you are over the age of
+  12, sidewalk riding is illegal". The code itself was not read.
+- New York City, 34 RCNY 4-07(c)(3) and Administrative Code 19-176, in the city's rules summary
+  (<https://www.nyc.gov/html/dot/downloads/pdf/bicyclerules-english.pdf>): no riding on
+  sidewalks "unless sign allows", or unless the rider is 12 or younger on wheels under 26 inches.
+- New Hampshire, RSA 265:26-a (<https://gc.nh.gov/rsa/html/XXI/265/265-26-a.htm>): "No person
+  shall drive any vehicle upon a sidewalk"; RSA 265:143 gives a rider a driver's duties. The
+  statute does not name bicycles; the state's 2009 rider brochure cites it for "don't ride on
+  sidewalks" (seen in a search summary, not opened).
+
 ## Maryland traffic counts (MDOT SHA)
 
 - Credit: `State of Maryland (MDOT SHA)`
@@ -958,17 +972,19 @@ No credit: nothing from these is used.
 - Publisher: U.S. Census Bureau (<https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html>).
 - Licence: U.S. public domain.
 - Records: docs/PLAYBOOK.md, "The three reference inputs".
-- Dataset: **TIGER/Line 2024 Places** (`tl_2024_36_place`, `tl_2024_25_place`): New York City (GEOID
-  3651000) and Boston (2507000), the cities whose own default speed limit is read inside their
-  limits (`state_law.PLACE_LAW`, `pipeline.states.way_places`), in
-  `src/core/geodata/place-outlines.geojson` (13,038 bytes, sha256
-  `738f98ca80be07688ecf596e3b1a34921f7f258343ddaad39bf15f1e83915612`). The TIGER/Line file, not the
+- Dataset: **TIGER/Line 2024 Places** (`tl_2024_36_place`, `tl_2024_25_place`, `tl_2024_42_place`): New
+  York City (GEOID 3651000), Boston (2507000) and Philadelphia (4260000), the cities whose own
+  default speed limit or sidewalk ban is read inside their limits (`state_law.PLACE_LAW`, `pipeline.states.way_places`), in
+  `src/core/geodata/place-outlines.geojson` (23,737 bytes, sha256
+  `5d0eb33a227098fdacf62c6bc964c47723706b4792285f2d7f7c702ab11fd8be`). The TIGER/Line file, not the
   cartographic one, because its limits run over the water, so a bridge is inside. Made with
   `ogr2ogr -t_srs EPSG:4326 -where "GEOID='3651000'" -simplify 0.0001 -lco COORDINATE_PRECISION=5`, one
   feature per city with its `PLACE_LAW` code. Retrieved 2026-12-24 from
   <https://www2.census.gov/geo/tiger/TIGER2024/PLACE/>: `tl_2024_36_place.zip`, 3,379,741 bytes, sha256
   `2dbe5718443425dc454034ada84cec7ef936beed286289a5110c99c31d634424`; `tl_2024_25_place.zip`, 1,190,711
-  bytes, sha256 `79c5b9084a3e5cd123331ec76529a21735e74f9e89b72f3413e1857f21eb6ca3`.
+  bytes, sha256 `79c5b9084a3e5cd123331ec76529a21735e74f9e89b72f3413e1857f21eb6ca3`;
+  `tl_2024_42_place.zip`, 4,571,180 bytes, sha256
+  `d6312bfcbffadeb20ac1843cf3ca3246a4e106a8e0fa9b3ac992a07beebf8350`.
 - Dataset: **2023 cartographic boundary files, places and counties, 1:500,000**, with the 2020
   population base of the city estimates (`sub-est2023.csv`, 6,714,548 bytes, sha256
   `493161c5f342e587b10fcbfbfca6768f8b828c80ff9ac2283ef16225ccd653e9`, from
