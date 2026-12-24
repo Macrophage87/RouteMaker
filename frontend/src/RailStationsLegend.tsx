@@ -68,8 +68,11 @@ function BusSwatch({ tile }: { tile: string }) {
   );
 }
 
-export const RAIL_HELP =
-  t("The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.");
+export const RAIL_HELP = [
+  t("Bike routes use the elevator, or the nearest entrance."),
+  t("Station cards link to WMATA or MARC pages."),
+  t("Road info lists the nearest station or bus stop."),
+];
 
 /** The rail stations section's key and help (moved from Layers, the owner's "less wordy", 2026-10-12). */
 export function RailStationsLegend() {
@@ -102,7 +105,11 @@ export function RailStationsLegend() {
           <circle cx="8" cy="8" r="4" fill="#6b7280" fillOpacity="0.7" stroke="#fff" />
         </Row>
       </ul>
-      <p className="hint">{RAIL_HELP}</p>
+      {RAIL_HELP.map((line) => (
+        <p key={line} className="hint">
+          {line}
+        </p>
+      ))}
     </>
   );
 }

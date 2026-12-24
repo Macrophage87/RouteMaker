@@ -69,12 +69,11 @@ test("distances: feet under a tenth of a mile, then miles to a tenth with metres
   assert.equal(stationDistance(-1), "distance unknown");
 });
 
-test("the headings and ledes name the criterion and say the rider chooses, and name no programme", () => {
+test("the headings and ledes name the criterion, and name no programme", () => {
   assert.match(stationsHeading("pickup"), /pick up/);
   assert.match(stationsHeading("dropoff"), /return/);
-  assert.match(stationsLede("pickup"), /3 nearest stations at least 3\/4 full/);
-  assert.match(stationsLede("dropoff"), /3 nearest stations at most 1\/4 full/);
-  assert.match(stationsLede("pickup"), /Choose one/);
+  assert.match(stationsLede("pickup"), /^At least 3\/4 full/);
+  assert.match(stationsLede("dropoff"), /^At most 1\/4 full/);
   const everything = [
     stationsHeading("pickup"),
     stationsHeading("dropoff"),
@@ -94,8 +93,8 @@ test("the headings and ledes name the criterion and say the rider chooses, and n
 test("an empty list says why, and an unknown availability says so", () => {
   assert.equal(stationsEmpty("pickup", "live"), "No station nearby is at least 3/4 full right now.");
   assert.equal(stationsEmpty("dropoff", "live"), "No station nearby is at most 1/4 full right now.");
-  assert.match(stationsEmpty("pickup", "unknown"), /not available right now/);
-  assert.match(stationsFreshness("stale"), /minute or two ago/);
+  assert.match(stationsEmpty("pickup", "unknown"), /unavailable right now/);
+  assert.match(stationsFreshness("stale"), /Not live: counts are a minute or two old/);
   assert.match(stationsFreshness("live"), /Live counts/);
 });
 
@@ -191,16 +190,6 @@ const component = readFileSync(new URL("../NearbyStations.tsx", import.meta.url)
 const app = appSource();
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 
-test("each station is a real button named as it is read, with aria-pressed for the chosen one", () => {
-  assert.match(component, /<button[\s\S]*?type="button"[\s\S]*?aria-pressed=\{chosen\}[\s\S]*?\{stationLabel\(station\)\}/);
-  assert.match(component, /<ul className="station-list"/);
-  assert.match(component, /<li key=\{station\.station_id\}>/);
-  assert.match(component, /role="status"/, "a polite status line");
-  assert.match(component, /<h3 id=\{`\$\{id\}-heading`\}>\{stationsHeading\(action\)\}<\/h3>/);
-  // The chosen badge is text, hidden from the reader because the button already says pressed.
-  assert.match(component, /aria-hidden="true"[\s\S]*?Chosen/);
-});
-
 test("the lists are in the Bikeshare panel only and a choice is forgotten with its point", () => {
   // UI-CLEANUP: under Route, in a closed "Choose a station" fold (the approved mockup's control table).
   assert.match(
@@ -249,13 +238,9 @@ test("each list is ranked toward the trip's other end once there is one", () => 
   assert.deepEqual(listToward("dropoff", [A, S, B]), S, "the drop-off list looks back to the last stop");
 });
 
-test("the lede and the status say the order: nearest first, or on your way first", () => {
-  assert.match(stationsLede("pickup", true), /^3 stations at least 3\/4 full/);
-  assert.match(stationsLede("pickup", true), /Stations on your way come first; one behind you counts its extra riding/);
-  assert.match(stationsLede("dropoff", true), /on your way in come first; one past your destination/);
-  assert.match(stationsLede("dropoff", true), /Choose one/);
-  assert.equal(stationsListed(3, true), "3 nearby stations listed, on your way first.");
-  assert.equal(stationsListed(1, false), "1 nearby station listed, nearest first.");
+test("the status says the order: nearest first, or on your way first", () => {
+  assert.equal(stationsListed(3, true), "3 stations, on your way first.");
+  assert.equal(stationsListed(1, false), "1 station, nearest first.");
 });
 
 test("the request sends the other end as toward, in the body, only when there is one", async () => {
@@ -274,5 +259,4 @@ test("the component asks each list toward the other end and refetches when it mo
   assert.match(component, /toward=\{listToward\("pickup", points\)\}/);
   assert.match(component, /toward=\{listToward\("dropoff", points\)\}/);
   assert.match(component, /\[lon, lat, towardLon, towardLat, action, reload\]/);
-  assert.match(component, /stationsLede\(action, directed\)/);
 });

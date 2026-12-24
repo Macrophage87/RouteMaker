@@ -414,12 +414,20 @@ export function foodKindText(place: FoodPlace): string {
  * "Detour about +0.0 mi (0.0 km)".
  */
 export function foodHowFar(result: FoodResult): string {
+  return foodHowFarLines(result).join(" ");
+}
+
+/** The same a fact a line: with a route, the detour, then where it turns off. */
+export function foodHowFarLines(result: FoodResult): string[] {
   const d = result.detour;
-  if (!d && result.fromStart && !result.fromRider) return t("{distance} from your start in a straight line.", { distance: formatDistance(result.fromCentreM) });
-  if (!d) return result.fromRider ? t("{distance} from you in a straight line.", { distance: formatDistance(result.fromCentreM) }) : t("{distance} from the map's center in a straight line.", { distance: formatDistance(result.fromCentreM) });
+  if (!d && result.fromStart && !result.fromRider) return [t("{distance} from your start in a straight line.", { distance: formatDistance(result.fromCentreM) })];
+  if (!d) return [result.fromRider ? t("{distance} from you in a straight line.", { distance: formatDistance(result.fromCentreM) }) : t("{distance} from the map's center in a straight line.", { distance: formatDistance(result.fromCentreM) })];
   const at = formatDistance(d.alongM);
-  if (d.extraM === 0 || milesFigure(d.extraM) === "0.0") return t("On your route at {at}.", { at });
-  return t("Detour about {extra} and {time} there and back, turning off at {at} on your route.", { extra: formatExtra(d.extraM), time: formatDuration(d.extraS), at });
+  if (d.extraM === 0 || milesFigure(d.extraM) === "0.0") return [t("On your route at {at}.", { at })];
+  return [
+    t("Detour about {extra}, {time} round trip.", { extra: formatExtra(d.extraM), time: formatDuration(d.extraS) }),
+    t("Turn off at {at} on your route.", { at }),
+  ];
 }
 
 /** One result in words, as the list shows it and a screen reader reads it. */

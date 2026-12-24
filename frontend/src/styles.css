@@ -4840,6 +4840,11 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   flex: 1 1 14em;
 }
 
+/* A place row's facts, one a line. */
+.row-line {
+  display: block;
+}
+
 /* Find food (lib/foodFinder.ts): the search row as the place search's; the list as the nearest list's. */
 .food .food-search input[type="search"] {
   box-sizing: border-box;
@@ -6922,6 +6927,16 @@ dialog.plan-ride-settings h2:focus {
   color: var(--text);
   border: 1px solid var(--border);
   white-space: normal;
+}
+.station-choice-name {
+  display: block;
+  font-weight: 700;
+}
+/* Its facts, one a cell, two across. */
+.station-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
+  gap: 0 12px;
 }
 .station-choice.chosen,
 .station-choice[aria-pressed="true"] {

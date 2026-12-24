@@ -95,16 +95,16 @@ test("the answer is checked: bad rows are dropped, names filled, counts kept nul
 
 test("words: the counts with 0 said as 0, closed and unknown, the feed's time and the credit", () => {
   const parsed = parseDocks(answer)!;
-  assert.equal(dockCounts(parsed.docks[0]), "5 classic, 2 e-bikes, 3 open docks");
-  assert.equal(dockCounts(parsed.docks[1]), "0 classic, 0 e-bikes, 1 open dock");
-  assert.equal(dockCounts(parsed.docks[2]), "Closed");
-  assert.equal(dockCounts(parsed.docks[3]), "Counts unknown");
+  assert.deepEqual(dockCounts(parsed.docks[0]), ["5 classic", "2 e-bikes", "3 open docks"]);
+  assert.deepEqual(dockCounts(parsed.docks[1]), ["0 classic", "0 e-bikes", "1 open dock"]);
+  assert.deepEqual(dockCounts(parsed.docks[2]), ["Closed"]);
+  assert.deepEqual(dockCounts(parsed.docks[3]), ["Counts unknown"]);
   const card = dockCard(parsed.docks[0], parsed);
   assert.equal(card[0], "Union Station");
-  assert.equal(card[1], "5 classic, 2 e-bikes, 3 open docks.");
-  assert.match(card[2], /^As of \d{1,2}:\d{2} (am|pm)\.$/);
-  assert.equal(card[3], "Source: Capital Bikeshare open data.");
-  assert.match(dockCard(parsed.docks[0], { ...parsed, availability: "stale" })[2], /^Counts may be out of date: as of /);
+  assert.deepEqual(card.slice(1, 4), ["5 classic", "2 e-bikes", "3 open docks"]);
+  assert.match(card[4], /^As of \d{1,2}:\d{2} (am|pm)\.$/);
+  assert.equal(card[5], "Source: Capital Bikeshare open data.");
+  assert.match(dockCard(parsed.docks[0], { ...parsed, availability: "stale" })[4], /^Counts may be out of date: as of /);
   assert.equal(freeBikeCard(parsed.free_bikes[0], parsed.operators, parsed)[0], "Capital Bikeshare e-bike");
 });
 

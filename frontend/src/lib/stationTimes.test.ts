@@ -38,7 +38,7 @@ test("a frequent line says its interval, scheduled, with its emoji shown and wor
   assert.equal(subway.spoken, "Metro SubwayLink every 1 minute, scheduled");
 });
 
-test("a commuter line says its next train each way on one line, with the destination and time", () => {
+test("a commuter line says its next train each way on its own line, with the destination and time", () => {
   const rows = stationTimeRows([
     line({ system: "MARC", line: "Penn Line", kind: "next", every_min: null, toward: "Baltimore Penn Station", time: "5:42 pm" }),
     line({ system: "MARC", line: "Penn Line", kind: "next", every_min: null, toward: "Union Station MARC", time: "6:10 pm" }),
@@ -46,10 +46,10 @@ test("a commuter line says its next train each way on one line, with the destina
   ]);
   assert.deepEqual(
     rows.map((r) => r.shown),
-    ["🚆Penn to Baltimore Penn Station 5:42 pm, to Union Station 6:10 pm, scheduled", "🚆Manassas to Broad Run 6:05 pm, scheduled"],
+    ["🚆Penn to Baltimore Penn Station 5:42 pm, scheduled", "🚆Penn to Union Station 6:10 pm, scheduled", "🚆Manassas to Broad Run 6:05 pm, scheduled"],
   );
-  assert.equal(rows[0].spoken, "MARC Penn Line to Baltimore Penn Station 5:42 pm, to Union Station 6:10 pm, scheduled");
-  assert.equal(rows[1].spoken, "VRE Manassas Line to Broad Run 6:05 pm, scheduled");
+  assert.equal(rows[0].spoken, "MARC Penn Line to Baltimore Penn Station 5:42 pm, scheduled");
+  assert.equal(rows[2].spoken, "VRE Manassas Line to Broad Run 6:05 pm, scheduled");
 });
 
 test("no more trains is said plainly, and a line not running today says so", () => {
@@ -62,12 +62,13 @@ test("no more trains is said plainly, and a line not running today says so", () 
   assert.deepEqual(
     rows.map((r) => r.shown),
     [
-      "🚆Penn to Perryville 11:02 pm, to Union Station: no more trains today, scheduled",
+      "🚆Penn to Perryville 11:02 pm, scheduled",
+      "🚆Penn to Union Station: no more trains today",
       "🚆Camden: no trains today",
       "🔴 Red Line: to Glenmont: no more trains today",
     ],
   );
-  assert.equal(rows[1].spoken, "MARC Camden Line: no trains today");
+  assert.equal(rows[2].spoken, "MARC Camden Line: no trains today");
   // A time is never shown without the word.
   for (const row of rows) if (/\d:\d\d/.test(row.shown)) assert.ok(row.shown.endsWith(SCHEDULED_WORD));
 });
@@ -152,14 +153,15 @@ test("a Metro line's live trains replace its timetable row, marked live, with WM
   assert.deepEqual(
     rows.map((r) => r.shown),
     [
-      "🔴 Red Line: to Glenmont boarding; to Shady Grove 1 min, 9 min, live",
-      "🚆Penn to Perryville 5:42 pm, scheduled",
       "⚠️ Elevator out at Union Station: carry your bike on the stairs.",
+      "🔴 Red Line: to Glenmont boarding, live",
+      "🔴 Red Line: to Shady Grove 1 min, 9 min, live",
+      "🚆Penn to Perryville 5:42 pm, scheduled",
       "⚠️ Red Line: Trains single tracking between Takoma and Silver Spring.",
       "Data: WMATA",
     ],
   );
-  assert.equal(rows[0].spoken, "Red Line to Glenmont boarding; to Shady Grove 1 minute, 9 minutes, live");
+  assert.equal(rows[2].spoken, "Red Line to Shady Grove 1 minute, 9 minutes, live");
   // Every time is labelled: live or scheduled.
   for (const row of rows) if (/\d min|\d:\d\d/.test(row.shown) && !row.shown.startsWith("⚠️")) assert.match(row.shown, /(live|scheduled)$/);
 });

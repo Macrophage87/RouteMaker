@@ -18,7 +18,7 @@ import {
   restroomScale,
   sheetNotes,
   waterAlongCount,
-  waterAlongText,
+  waterAlongLines,
   waterDetails,
   waterIcon,
   waterTitle,
@@ -38,9 +38,12 @@ export const WATER_LOADING = t("Loading water and restrooms…");
 export const WATER_UNAVAILABLE = t("Water and restrooms are unavailable for now. The map and your route are not affected.");
 export const WATER_BASIC_SWITCH = t("Portable, pit and composting toilets");
 export const WATER_UNTREATED_SWITCH = t("Untreated water sources (filter or treat first)");
-export const WATER_HELP = t("Public drinking fountains, water taps, springs and restrooms that OpenStreetMap lists, drawn from street zoom in. Places for customers only, or private, are left out. With a route planned, the ones within {along} of it are listed in riding order under the route, each with an Add as stop button. Your choices here are kept on this device.", { along: ALONG_ROUTE_TEXT });
-export const WATER_UNTREATED_HELP =
-  t("Untreated water is a spring, well or tap not marked as drinkable, or a water point marked not drinkable: carry a filter or treat it before you drink.");
+export const WATER_HELP = [
+  t("Public places only, from OpenStreetMap."),
+  t("Those within {along} of your route are listed under it.", { along: ALONG_ROUTE_TEXT }),
+  t("Your choices here are kept on this device."),
+];
+export const WATER_UNTREATED_HELP = t("Untreated: springs, wells and taps not marked drinkable. Filter or treat it first.");
 export const WATER_ALONG_HEADING = t("Water and restrooms along your route");
 export const WATER_ALONG_NONE = t("None within {along} of your route.", { along: ALONG_ROUTE_TEXT });
 export const WATER_ALONG_NO_ROUTE = t("Plan a route to list the water and restrooms along it.");
@@ -147,11 +150,11 @@ export function WaterAlongList({ items, onAddStop, headingId, level = "h4" }: Al
       { "aria-labelledby": headingId, ref: list },
       ...shown.map((item) => {
         // A Throne's how-to and an approximate pin are said once, under the list.
-        const said = waterAlongText(item, true);
+        const [place, ...facts] = waterAlongLines(item, true);
         return h(
           "li",
           { key: item.point.id, tabIndex: -1 },
-          h("span", null, said),
+          h("span", null, h("strong", null, place), " ", ...facts.map((fact) => h("span", { key: fact, className: "row-line" }, fact, " "))),
           onAddStop &&
             h(
               "button",
@@ -229,7 +232,7 @@ export function WaterLegendNotes({ prefs }: { prefs: WaterPrefs }): ReactElement
   return h(
     "div",
     { className: "water-notes" },
-    h("p", { className: "hint" }, WATER_HELP),
+    ...WATER_HELP.map((line) => h("p", { key: line, className: "hint" }, line)),
     prefs.untreated && h("p", { className: "hint" }, WATER_UNTREATED_HELP),
   );
 }
