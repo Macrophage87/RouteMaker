@@ -11858,9 +11858,12 @@ open a pack that lacks the roads there, and falls back to its own mile).
 - **In a ride**: when a re-plan fails for no signal, the way back is looked for first on the
   ride's own mile-wide network, then, only if that finds none, on the kept area that holds the
   rider (by the areas last listed, today's before one kept from an earlier map; else the only
-  one kept): unzipped when
-  the phone loses its signal (or at the first re-plan that needs it) and held while it is the
-  one that holds the rider, one at a time, so a ride with a signal never holds one in memory;
+  one kept): read when the phone loses its signal and the ride has no network of its own, else
+  at the first re-plan that needs it, and held while it is the one that holds the rider, one at
+  a time, so a ride with a signal never holds one in memory. It is read into typed arrays as it
+  is unzipped (`frontend/src/lib/packReader.ts`, for a large area about half the memory), which
+  needs the keys in the order the packs are written, with no spaces; any other layout is read by
+  JSON.parse, and one with a road that has no length or joins no point is not used. It is
   priced with the ride's own level prices where they were fetched, else the Default ride
   type's kept with the pack.
 - **Where neither finds a way**, Ride says the no-signal line with where the planned route is
