@@ -339,7 +339,7 @@ builds each router graph.</p>
 <li><strong>When.</strong> Scheduled, it runs each Tuesday at 08:00 UTC (our default). The schedule can be paused
 and the rebuild run by hand instead, for example on a rented cloud machine, with the finished map copied in. While
 RouteMaker is under active development the schedule is paused and the map is rebuilt by hand; the map in service
-was built on December 23, 2026.</li>
+was built on December 18, 2026.</li>
 <li><strong>On a rented cloud machine.</strong> The server sends the machine a copy of the map's database (no
 accounts, and no names on the ratings) and its inputs, in parts, each file checked by its SHA-256. If the connection drops or the
 computer sending them restarts, sending again carries on from the last part, and the machine starts only once
