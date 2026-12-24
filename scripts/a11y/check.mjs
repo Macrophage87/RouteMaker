@@ -356,6 +356,36 @@ if (mine(4)) for (const width of [320, 390]) for (const text of ["100%", "200%"]
   await p.close();
 }
 
+// ---- 1b3. One Start at a time on a phone: a card open on the map takes the bar away, and the route card's own Start
+// (styles.css .bar-away) stands in for it. On a computer, the bar with Redo in it too is one row ----
+if (mine(2)) {
+  const starts = `(() => { const seen = (e) => !!e && e.checkVisibility({ visibilityProperty: true });
+    return { card: seen(document.querySelector('.route-section .start-button.bar-away')), bar: seen(document.querySelector('.plan-map-bar')) }; })()`;
+  const p = await open({ width: 390, height: 844, mobile: true, ride: false });
+  const before = await p.eval(starts);
+  await p.eval("document.querySelectorAll('.junction-item')[0].click(); true");
+  await sleep(1200);
+  const popup = await p.eval("!!document.querySelector('.maplibregl-popup')");
+  const during = await p.eval(starts);
+  await p.escape();
+  await sleep(300);
+  const after = await p.eval(starts);
+  check("plan bar (phone): with a card open on the map the route card's Start shows and the bar does not; otherwise the bar alone",
+    popup && during.card && !during.bar && [before, after].every((x) => !x.card && x.bar), JSON.stringify({ popup, before, during, after }));
+  await p.close();
+  const wide = await open({ width: 1366, height: 900, ride: false, suggester: true });
+  await wide.eval("document.querySelector('.plan-map-bar button[aria-label=\"Clear the plan\"]').click(); true");
+  await sleep(600);
+  await wide.eval("document.querySelector('.plan-map-bar button[data-history=undo]').click(); true");
+  await wide.waitFor("!!document.querySelector('.plan-map-bar .plan-bar-start') && !!document.querySelector('.plan-map-bar .save-route-open')", 15000);
+  await sleep(400);
+  const row = await wide.eval("[...document.querySelectorAll('.plan-map-bar button')].map((b) => { const r = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label') || b.textContent.trim(), mid: Math.round(r.top + r.height / 2) }; })");
+  const names = row.map((x) => x.name);
+  check("plan bar (1366 px): with Redo, Save route and Start ride in it, it is one row",
+    ["Redo", "Save route", "Start ride"].every((x) => names.includes(x)) && Math.max(...row.map((x) => x.mid)) - Math.min(...row.map((x) => x.mid)) <= 4, JSON.stringify(row));
+  await wide.close();
+}
+
 // ---- 1c. Save route in the big button's place (the owner, 2026-10-21): signed in, a route up to date and chosen (one
 // route is chosen as drawn) shows Save route there; it opens the name form, and a change brings Update route back ----
 if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, mobile: true }], ["computer", { width: 1280, height: 900 }]]) {
@@ -620,7 +650,7 @@ if (mine(5)) {
 }
 
 // ---- 4. The credits at 375 px ----
-if (mine(13)) for (const [width, height] of [[375, 812], [320, 800]]) {
+if (mine(15)) for (const [width, height] of [[375, 812], [320, 800]]) {
   const p = await open({ route: S_TRAIL, hash: hashFor("trailmaxxing", 100), width, height, mobile: true });
   const credits = await p.eval(`(() => { const a = document.querySelector('.maplibregl-ctrl-attrib'); const r = a.getBoundingClientRect();
     const nav = document.querySelector('.maplibregl-ctrl-top-right').getBoundingClientRect();
@@ -645,6 +675,12 @@ if (mine(13)) for (const [width, height] of [[375, 812], [320, 800]]) {
   const opened = await p.eval(`(() => { const a = document.querySelector('.maplibregl-ctrl-attrib'); const nav = document.querySelector('.maplibregl-ctrl-top-right').getBoundingClientRect(); const r = a.getBoundingClientRect();
     return { shown: a.classList.contains('maplibregl-compact-show'), clearOfNav: r.top > nav.bottom, links: [...a.querySelectorAll('a')].length }; })()`);
   check(`credits at ${width} px: the i opens the full credits, clear of the zoom buttons`, opened.shown && opened.clearOfNav && opened.links >= 2, JSON.stringify(opened));
+  // Plan's tips there are closed, their buttons beside them, so the credits stay near the top (no wall of text).
+  const tips = await p.eval(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(); const fold = document.querySelector('.map-info-tips details');
+    return { closed: !fold.open, tips: Math.round(box('.map-info-tips summary').height), access: Math.round(box('.map-info-tips .access-toggle').height),
+      down: Math.round(box('.map-info-body .maplibregl-ctrl-attrib-inner').top - box('.map-info-guides').bottom) }; })()`);
+  check(`credits at ${width} px: Tips is closed, it and Accessibility mode are 44 px tall, and the credits are within 120 px of the guides button`,
+    tips.closed && tips.tips >= 44 && tips.access >= 44 && tips.down <= 120, JSON.stringify(tips));
   await p.shot(`${SHOTS}/credits_${width}_opened.png`);
   if (width === 320) {
     await p.eval("document.querySelector('.maplibregl-ctrl-attrib-button').click(); document.querySelector('.junction-list').scrollIntoView({ block: 'start' }); true");
