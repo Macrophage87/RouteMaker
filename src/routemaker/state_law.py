@@ -338,8 +338,9 @@ STATE_LAW: dict[str, StateLaw] = {
 # choice. New York City: 25 on every street where nothing else is posted; a driveway,
 # alley or track keeps the generic table's lower figure, as in every state. Boston: 25 since
 # 2017-01-09 on any way in a thickly settled or business district that is not a state highway; OSM
-# does not say which are, so a trunk road keeps the generic table's figure. Philadelphia: the
-# state's speeds. It and New York City bar adults from riding on sidewalks.
+# does not say which are, so a trunk road keeps the generic table's figure. Philadelphia
+# and Baltimore: the state's speeds. Both, and New York City, bar riding on sidewalks (the owner
+# chose to follow Baltimore's ban, 2026-12-24).
 # A new city is an entry here and its outline in that file.
 PLACE_LAW: dict[str, StateLaw] = {
     law.code: law
@@ -370,6 +371,13 @@ PLACE_LAW: dict[str, StateLaw] = {
             name="Philadelphia",
             place_in="PA",
             no_riding_sidewalks=True,  # Phila. Code 12-808
+        ),
+        replace(
+            STATE_LAW["MD"],
+            code="MD-BAL",
+            name="Baltimore",
+            place_in="MD",
+            no_riding_sidewalks=True,  # Baltimore City Code, Art. 31, 18-8
         ),
     )
 }

@@ -9990,8 +9990,8 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   relation, or opened by an override, and every crosswalk. Where a trail or link ends on a closed
   one it is walked. The log counts them ("business-district sidewalks"). Turn it on for another
   state with `no_riding_business_sidewalks` on its `routemaker.state_law` entry.
-- **Every sidewalk, where the law bars riding on them all: New York City, Philadelphia and, by
-  our reading, New Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
+- **Every sidewalk, where the law bars riding on them all: Baltimore, New York City,
+  Philadelphia and, by our reading, New Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
   banned_sidewalk`). The same sidewalks stay open and the same ones are walked. The log counts them
   ("sidewalks closed everywhere by law"). Not held: town bans we know of but have no boundary or
   code text for (State College, Princeton, Haddonfield, Ithaca and others).
