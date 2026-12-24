@@ -3026,6 +3026,13 @@ def line_m(leg: Leg) -> float:
     return _distance(leg.coordinates[0], leg.coordinates[-1])
 
 
+def line_length(leg: Leg) -> float:
+    """A leg's length along its line; one still drawn straight, with the usual detour."""
+    points = leg.coordinates
+    along = sum(_distance(a, b) for a, b in zip(points, points[1:], strict=False))
+    return along if len(points) > 2 else along * DETOUR
+
+
 def _transfer(day: _Day, a: Stop, b: Stop, speed: float) -> tuple[list[Leg], float]:
     """From one transit leg's last stop to the next one's first: the same station (a change
     of line), or out, along the street (ridden, with your own bike) and in."""
@@ -4358,12 +4365,32 @@ def far_dock_words(dock: str) -> str:
     return t("Bikes at {dock} are counted now; check on arrival.", dock=dock)
 
 
+# A line's service note (`_idle`), always English: "VRE Manassas Line: no service at this time."
+_IDLE_NOTE = re.compile(r": no (?:(?:weekend |holiday )?service|bikes on board)\b")
+
+
+def note_kind(note: str, plan: Plan, rules: dict[str, str]) -> str:
+    """What a note is about, so the app need not read its sentence: `idle` a line not running,
+    `rule` a system's bike rule, `dock` a dock counted now, `times` where the times are from (the
+    app says these four elsewhere, or out of the way); else `warning`, always shown."""
+    if note in (LIVE_WORDS, SCHEDULED_WORDS):
+        return "times"
+    if _IDLE_NOTE.search(note):
+        return "idle"
+    if any(leg.mode == TAKE and leg.to and note == far_dock_words(leg.to) for leg in plan.legs):
+        return "dock"
+    if any(r and note == f"{name}: {r[0].lower()}{r[1:]}" for name, r in rules.items()):
+        return "rule"
+    return "warning"
+
+
 def block(plan: Plan, schedule: Schedule | None = None, later: bool = False) -> dict:
     """The route answer's `transit` object: the options, and the chosen one's steps, total
     and comparison with riding the whole way. `later`: the trip leaves later than now."""
     option = plan.option
     total = option.total_s
     rules = {s.name: s.rule for s in schedule.systems} if schedule is not None else {}
+    notes = _notes(plan, rules, later)
     steps = []
     last_index = len(option.legs) - 1
     for index, leg in enumerate(option.legs):
@@ -4381,7 +4408,11 @@ def block(plan: Plan, schedule: Schedule | None = None, later: bool = False) -> 
                 # Where a transit step's times are from: "scheduled", or "live" where WMATA's
                 # predictions time its departure (core.transit_live).
                 "source": leg.source if leg.transit else None,
+                "first_train": None if leg.first is None else clock(leg.first, leg.service_day),
                 "with_bike": leg.bike,
+                "elevator": leg.mode in (ENTER, EXIT) and leg.bike and leg.elevator,
+                "bike": presets.BIKE_CLASSIC if leg.mode == TAKE else None,
+                "counted_now": leg.mode == TAKE and far_dock_words(leg.to or "") in notes,
                 # The route's own line is this step's: the map draws the rest from here.
                 "route_line": index == option.ride,
                 "coordinates": [_pt(p) for p in leg.coordinates] if index != option.ride else [],
@@ -4416,7 +4447,6 @@ def block(plan: Plan, schedule: Schedule | None = None, later: bool = False) -> 
     else:
         summary = t("About {m} min door to door, scheduled.", m=total_min)
     used = list(dict.fromkeys(leg.system for leg in option.legs if leg.transit))
-    notes = _notes(plan, rules, later)
     out = {
         "mode": plan.mode,
         "key": option.key,
@@ -4433,6 +4463,7 @@ def block(plan: Plan, schedule: Schedule | None = None, later: bool = False) -> 
         "bike_only_s": None if plan.bike_only_s is None else round(plan.bike_only_s),
         "comparison": None,
         "riding_quicker": False,
+        "note_kinds": [note_kind(n, plan, rules) for n in notes],
         "options": [
             {
                 "key": o.key,
@@ -4444,6 +4475,7 @@ def block(plan: Plan, schedule: Schedule | None = None, later: bool = False) -> 
                 "hop": o.hop,
                 "chosen": index == plan.chosen,
                 "busy_m": None if o.busy_m is None else round(o.busy_m),
+                "ride_m": round(sum(line_length(g) for g in o.legs if g.mode in (RIDE, SHARE))),
                 "elevator_out": any(leg.elevator_out for leg in o.legs),
                 "legs": option_legs(o),
             }
@@ -4468,6 +4500,7 @@ def block(plan: Plan, schedule: Schedule | None = None, later: bool = False) -> 
         out["band"] = BANDS[band][2]
     if plan.when.holiday and option.scheduled:
         out["notes"].append(holiday_words(option, schedule, plan.when.service_day))
+        out["note_kinds"].append("warning")
     transit = [o for o in plan.options if o.scheduled]
     if option.direct and transit:
         best = min(o.total_s for o in transit)

@@ -778,6 +778,10 @@ def test_dc_to_baltimore_takes_marc_with_the_bike(schedule) -> None:
     assert out["credits"] == ["MDOT MTA GTFS (scheduled times)"]
     assert any(n == "MARC: ride in the car marked for bikes." for n in out["notes"])
     assert transit.SCHEDULED_WORDS in out["notes"]
+    # Each note's kind, so the app never reads a sentence to know what it is about.
+    kinds = dict(zip(out["notes"], out["note_kinds"], strict=True))
+    assert kinds["MARC: ride in the car marked for bikes."] == "rule"
+    assert kinds[transit.SCHEDULED_WORDS] == "times"
     # Each rule is said once, however many legs ride that system.
     assert len(out["notes"]) == len(set(out["notes"]))
     # Light RailLink takes a bike in the weekday rush too (the owner, 2026-10-12: "you can use
@@ -906,6 +910,7 @@ def test_a_vre_station_says_its_next_train_each_way_and_none_at_weekends(vre_sch
 def test_a_line_that_does_not_run_at_weekends_drops_out_and_is_said_plainly(schedule) -> None:
     saturday = plan_bike(schedule, NOMA, BALTIMORE, at(2026, 10, 3, 10, 0))
     assert "MARC Camden Line: no weekend service." in saturday.notes
+    assert transit.note_kind("MARC Camden Line: no weekend service.", saturday, {}) == "idle"
     assert not any("Camden Line" in leg.lines for o in saturday.options for leg in o.legs)
     # On a weekday the Camden Line runs, but from Washington only in the evening.
     weekday = plan_bike(schedule, NOMA, BALTIMORE, at(2026, 9, 30, 12, 0))
@@ -1404,6 +1409,7 @@ def test_no_bike_on_metro_on_a_blackout_date_said_plainly_and_metro_on_foot_stil
     # Bikes are allowed on Metro "at all times except" these days: no option takes Metro.
     assert not any(leg.system == "Metro" for o in plan.options for leg in o.legs if leg.transit)
     assert plan.notes[0] == "Bikes aren't allowed on Metro today (July 4)."
+    assert transit.note_kind(plan.notes[0], plan, {}) == "warning"
     out = transit.block(transit.choose(plan, "direct"), schedule)
     assert (
         out["notes"][0] == "Bikes aren't allowed on Metro today (July 4)." and out["bike_blackout"]

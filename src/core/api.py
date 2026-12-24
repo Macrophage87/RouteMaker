@@ -2775,6 +2775,11 @@ class BikeshareLaterOut(Schema):
     summary: str = Field(description="The trip in plain words, US units first, for reading aloud.")
 
 
+class BikeshareWalkInsteadOut(Schema):
+    distance_m: float
+    duration_s: float
+
+
 class BikesharePlanOut(Schema):
     """The walks, docks, availability, fee and notes of a bikeshare plan
     (FOLLOWUP-BIKESHARE). The route body around it is the ride leg, dock to dock; the
@@ -2818,6 +2823,17 @@ class BikesharePlanOut(Schema):
     steps: list[BikeshareStepOut]
     summary: str = Field(description="The plan in plain words, US units first, for reading aloud.")
     notes: list[str]
+    note_kinds: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Each of `notes`' kind, in the same order: `counts` unknown or old (`availability` says"
+            " which), `long_walk`, `walk_instead`, `operator` the operator's alert, `detail` why"
+            " the plan is as it is. Empty: an older plan."
+        ),
+    )
+    walk_instead: BikeshareWalkInsteadOut | None = Field(
+        default=None, description="Walking the whole way, where it is as quick; else null."
+    )
     options: list[BikeshareOptionOut] = Field(
         default_factory=list,
         description=(
@@ -4422,12 +4438,31 @@ class TransitStepLiveOut(Schema):
     source: Literal["live"] = "live"
 
 
+class TransitAlertOut(Schema):
+    """An incident for a one-line headline ("Red Line: single tracking, delays"), its text one tap
+    away (core.alert_words)."""
+
+    text: str = Field(description="WMATA's own words, whole.")
+    lines: list[str] = Field(description='The trip\'s lines it is about: ["Red Line"].')
+    kinds: list[str] = Field(
+        description="What it is about: `no_service`, `closed`, `shuttle_buses`, `single_tracking`,"
+        " `delays`. Empty: not sure, and `keep` is the whole text."
+    )
+    keep: list[str] = Field(
+        description="WMATA's sentences to show without a tap, as written: a closure or a cut in"
+        " service, or one whose meaning is not sure."
+    )
+
+
 class TransitLiveOut(Schema):
     warnings: list[str] = Field(
         description='Elevators out where your bike needs one: "Elevator out at X: carry your'
         ' bike on the stairs."'
     )
     alerts: list[str] = Field(description="WMATA's rail incidents on the lines used.")
+    alert_items: list[TransitAlertOut] = Field(
+        default_factory=list, description="The same incidents, in `alerts`' order, for a headline."
+    )
     credit: str = Field(description='"Data: WMATA".')
     as_of: str = Field(description="When WMATA was read, local ISO time.")
 
@@ -4494,6 +4529,18 @@ class TransitStepOut(Schema):
     to: str | None = Field(description="Where the step ends, by name; null: no name.")
     lines: list[str] = Field(description="Metro lines or bus routes that run it.")
     with_bike: bool = Field(description="Your own bike goes too (the elevator, the rack).")
+    elevator: bool | None = Field(
+        default=None, description="`enter` and `exit`: by the elevator. Null: an older plan."
+    )
+    first_train: str | None = Field(
+        default=None,
+        description='Before the line opens: its first train, "5:12 am". Null otherwise.',
+    )
+    bike: BikeName | None = Field(default=None, description="`take`: the bike taken.")
+    counted_now: bool = Field(
+        default=False,
+        description="`take`: the dock's bikes are counted now, but taken later in the trip.",
+    )
     route_line: bool = Field(
         description="This step is the answer's route line (its geometry is the body's)."
     )
@@ -4606,6 +4653,10 @@ class TransitOptionOut(Schema):
             " list need not be in order of time. Null where a ride's roads are not known."
         ),
     )
+    ride_m: float | None = Field(
+        default=None,
+        description="Its rides' metres, an estimate where not routed. Null: an older plan.",
+    )
     elevator_out: bool = Field(
         default=False,
         description=(
@@ -4686,6 +4737,14 @@ class TransitOut(Schema):
     )
     steps: list[TransitStepOut]
     notes: list[str]
+    note_kinds: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Each of `notes`' kind, in the same order: `idle` a line not running, `rule` a bike"
+            " rule on board, `dock` a dock counted now, `times` where the times are from, `warning`"
+            " anything else. A note past the end of this list is a `warning`."
+        ),
+    )
     day_type: Literal["weekday", "saturday", "sunday"]
     band: str | None
     holiday: bool

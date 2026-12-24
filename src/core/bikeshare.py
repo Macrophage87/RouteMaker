@@ -1240,7 +1240,10 @@ def plan(
 
     ride = services.ride(start.point, end.point)
 
-    # Availability and data notes.
+    # Availability and data notes. `kinds`: the ones the app shows by themselves, by what they
+    # are about (`note_kinds`); the rest say why the plan is as it is.
+    kinds: dict[str, str] = {}
+    said = len(notes)
     if snapshot.status is None:
         notes.append(
             "The operator's availability data could not be read, so whether a dock has a bike "
@@ -1251,16 +1254,21 @@ def plan(
             "The operator's feeds did not answer just now; availability is from a minute or two "
             "ago and may have changed."
         )
+    kinds.update(dict.fromkeys(notes[said:], "counts"))
     if bike == presets.BIKE_EBIKE and snapshot.free_bikes is None:
         notes.append("Free-floating e-bikes could not be checked, so only docks were considered.")
+    said = len(notes)
     for alert in (snapshot.alerts or [])[:2]:
         notes.append(f"The operator reports: {alert}")
+    kinds.update(dict.fromkeys(notes[said:], "operator"))
+    said = len(notes)
     for leg, label in ((walk_start, "start"), (walk_end, "destination")):
         if leg is not None and leg.distance_m > LONG_WALK_M:
             notes.append(
                 f"The walk {'from the start' if label == 'start' else 'to the destination'} is "
                 f"long, {miles(leg.distance_m)}."
             )
+    kinds.update(dict.fromkeys(notes[said:], "long_walk"))
 
     ride_m = float(ride.get("distance_m", 0.0))
     ride_s = float(ride.get("duration_s", 0.0))
@@ -1278,6 +1286,7 @@ def plan(
     walk_note = _walk_note(direct, total_s)
     if walk_note:
         notes.append(walk_note)
+        kinds[walk_note] = "walk_instead"
 
     steps = [{"kind": "walk", "text": _start_step(start, bike, walk_start, snapshot, rebalance)}]
     steps.append({"kind": "ride", "text": _end_step(end, ride_m, bike, rebalance)})
@@ -1370,6 +1379,8 @@ def plan(
         "steps": steps,
         "summary": summary,
         "notes": notes,
+        "note_kinds": [kinds.get(note, "detail") for note in notes],
+        "walk_instead": _walk_instead(direct, total_s),
         "options": options,
         "credit": gbfs.CREDIT,
     }
@@ -1537,6 +1548,13 @@ def _walk_note(direct: WalkLeg | None, total_s: float) -> str | None:
     )
 
 
+def _walk_instead(direct: WalkLeg | None, total_s: float) -> dict | None:
+    """The figures of `_walk_note`, where it is said."""
+    if direct is None or direct.duration_s > total_s:
+        return None
+    return {"distance_m": round(direct.distance_m, 1), "duration_s": round(direct.duration_s, 1)}
+
+
 def alternate_block(block: dict, around: dict, direct: WalkLeg | None = None) -> dict:
     """A bikeshare plan's `bikeshare` for its way round an Avoid-rated junction: the
     same walks, docks, availability, endings and notes, with the ride's length and time,
@@ -1552,11 +1570,15 @@ def alternate_block(block: dict, around: dict, direct: WalkLeg | None = None) ->
     out["ride_m"] = round(ride_m, 1)
     out["ride_s"] = round(ride_s, 1)
     out["total_s"] = round(total_s, 1)
+    kinds = dict(zip(out.get("notes") or [], out.get("note_kinds") or [], strict=False))
     notes = [n for n in out.get("notes") or [] if n != _walk_note(direct, old_total_s)]
     walk_note = _walk_note(direct, total_s)
     if walk_note:
         notes.append(walk_note)
+        kinds[walk_note] = "walk_instead"
     out["notes"] = notes
+    out["note_kinds"] = [kinds.get(note, "detail") for note in notes]
+    out["walk_instead"] = _walk_instead(direct, total_s)
     summary = str(out.get("summary") or "")
     # The words as the plan wrote them, in the request's language (routing audit D30).
     summary = summary.replace(

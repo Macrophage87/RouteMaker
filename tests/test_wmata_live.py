@@ -23,7 +23,7 @@ from test_transit import (
     transit_legs,
 )
 
-from core import presets, transit, transit_live, wmata_live
+from core import alert_words, presets, transit, transit_live, wmata_live
 
 FIXTURES = (router, segments, installed, schedule)
 DATA = Path(__file__).parent / "data" / "wmata"
@@ -282,6 +282,7 @@ def test_an_elevator_out_is_a_warning_and_a_15_min_ranking_cost_not_an_avoidance
     ]
     # The Orange Line's incident, not the Red Line's; the credit and the time of the reading.
     assert [a.split(":")[0] for a in block["live"]["alerts"]] == ["Orange Line"]
+    assert [a["text"] for a in block["live"]["alert_items"]] == block["live"]["alerts"]
     assert block["live"]["credit"] == "Data: WMATA"
     step = next(s for s in block["steps"] if s["mode"] == "metro")
     # Toward Vienna (west, the trip's way), not New Carrollton; the Silver Line is not this step's.
@@ -883,6 +884,97 @@ def test_a_train_no_line_order_places_goes_by_its_track() -> None:
     assert [t.destination for t in west] == ["Shady Grove", "Grosvenor", "Shady Grove"]
     east = transit_live._coming(red_line(live, "B03", "B11"), live)
     assert [t.destination for t in east] == ["Glenmont"]
+
+
+def test_a_train_signed_the_other_way_is_not_the_steps_on_a_track_both_ways_share() -> None:
+    # Seen 2026-12-24, the Orange Line single tracking: a step toward Vienna said "Live: Orange
+    # Line toward New Crlton in 11 min, 14 min". Both ways used one track, and WMATA sent a sign
+    # with no code.
+    doc = docs()
+    here = [t for t in doc["predictions"]["Trains"] if t["LocationCode"] == "D06"]
+    west = next(t for t in here if t["DestinationCode"] == "K08")
+    signed = {**west, "Destination": "New Crlton", "DestinationName": "New Crlton", "Min": "1"}
+    doc["predictions"]["Trains"].append({**signed, "DestinationCode": None})
+    live = wmata_live.build(doc, 1_790_000_000.0)
+    board, alight = live.stations["D06"], live.stations["K08"]
+    points = ((board.lon, board.lat), (alight.lon, alight.lat))
+    leg = transit.Leg(transit.METRO, 1800.0, points, lines=("Orange Line",), system="Metro")
+    assert {t.destination for t in transit_live._coming(leg, live)} == {"Vienna/Fairfax-GMU"}
+    # A sign no station fits goes by the track no more, now that trains both ways use it.
+    doc["predictions"]["Trains"].append({**signed, "DestinationCode": "D13"})
+    unread = {**signed, "Destination": "Special", "DestinationName": "Special"}
+    doc["predictions"]["Trains"].append({**unread, "DestinationCode": None})
+    live = wmata_live.build(doc, 1_790_000_000.0)
+    assert {t.destination for t in transit_live._coming(leg, live)} == {"Vienna/Fairfax-GMU"}
+
+
+# --- An alert's headline (core.alert_words) ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "used", "lines", "kinds", "keep"),
+    [
+        (  # Kinds from the sentences about the trip's lines; a cut on one of them kept as written.
+            "Thru closing, December 30th, Green Line trains are single tracking between Georgia"
+            " Avenue & U Street due to major construction. During this time, Yellow Line trains"
+            " operate between Huntington & Mount Vernon Square only. Customers should use the"
+            " Green Line to continue.",
+            ["Green Line", "Yellow Line"],
+            ["Green Line"],
+            ["single_tracking"],
+            [
+                "During this time, Yellow Line trains operate between Huntington & Mount Vernon"
+                " Square only."
+            ],
+        ),
+        (
+            "Trains continue single tracking between Medical Center and Friendship Heights due to"
+            " a track obstruction at Bethesda. Some trains will offload at Van Ness to minimize"
+            " train traffic. Customers will continue to experience delays in both directions.",
+            ["Red Line"],
+            ["Red Line"],
+            ["single_tracking", "delays"],
+            ["Some trains will offload at Van Ness to minimize train traffic."],
+        ),
+        (  # Another line's cut is left to the whole text.
+            "Orange and Silver Line trains are single tracking. Blue Line trains operate between"
+            " Franconia-Springfield & Foggy Bottom only.",
+            ["Orange Line"],
+            ["Orange Line"],
+            ["single_tracking"],
+            [],
+        ),
+        (
+            "No train service between Fort Totten & Silver Spring. Shuttle buses are available.",
+            ["Red Line"],
+            ["Red Line"],
+            ["no_service", "shuttle_buses"],
+            [
+                "No train service between Fort Totten & Silver Spring.",
+                "Shuttle buses are available.",
+            ],
+        ),
+    ],
+)
+def test_an_alerts_headline_names_only_what_it_says(text, used, lines, kinds, keep) -> None:
+    said = alert_words.item(wmata_live.Incident(tuple(used), "Alert", text), used)
+    assert said == {"text": text, "lines": lines, "kinds": kinds, "keep": keep}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Delays have ended. Normal service has resumed.",
+        "Starting at 10 PM, trains will single track.",
+        "Smithsonian will be closed beginning Monday.",
+        "The L Street entrance at Farragut North is closed.",
+        "Trains are not stopping at Smithsonian.",
+        "Expect crowding after the parade.",
+    ],
+)
+def test_an_alert_not_surely_read_is_shown_whole(text) -> None:
+    said = alert_words.item(wmata_live.Incident(("Red Line",), "Alert", text), ["Red Line"])
+    assert said["kinds"] == [] and said["keep"] == [text]
 
 
 def test_a_chosen_trips_bus_boards_the_next_bus_wmata_predicts(schedule) -> None:
