@@ -1652,7 +1652,9 @@ export function RideMode({
       const again =
         respoken &&
         (() => {
-          const text = rideRef.current.progressM === null ? event.spoken : respoken(rideRef.current.progressM);
+          // A walk's turns are measured along the walk, not the ride's line.
+          const atM = (onward ? onwardRef.current?.walk : tripRef.current.walking ? tripRef.current.walk : rideRef.current)?.progressM ?? null;
+          const text = atM === null ? event.spoken : respoken(atM);
           if (text) rideCueLog.alias(text, event.spoken);
           return text;
         });
@@ -2466,8 +2468,6 @@ export function RideMode({
         gpsWeak.current = { ...gpsWeak.current, weak: true };
         setGps(GPS_WEAK_SAID);
       }
-      // Arrived at the line's end: the walk or the transit after it, followed from here (lib/onward.ts).
-      if (out.state.arrived && onwardParts.length > 0) followOnward(fix);
       statsRef.current = stepped.state.walking
         ? statsPause(statsRef.current)
         : statsStep(statsRef.current, fix, out.state, modelRef.current, routeRef.current.profile);
@@ -2534,6 +2534,8 @@ export function RideMode({
         }
       }
       say(out.events);
+      // Arrived at the line's end: the walk or the transit after it, followed from here (lib/onward.ts), once the end is said.
+      if (out.state.arrived && onwardParts.length > 0) followOnward(fix);
       // Turned round as asked: the next U-turn re-route counts from one again.
       uturns.current = uturnStep(uturns.current, { kind: "along", onUTurnRoute: uturnRoute.current === routeRef.current, off: out.state.off, progressM: out.state.progressM, turnsAtM: routeRef.current?.turns_at_m }).state;
       // A fixed route: leaving it says the way back, once, as Keep the planned route does.

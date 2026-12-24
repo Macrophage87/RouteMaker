@@ -1643,7 +1643,7 @@ export function snap(
 }
 
 /** The nearest point of each segment of the line overlapping [fromM, toM] to `p`, and the nearest distance of all. */
-function nearPoints(model: Pick<RideModel, "coordinates" | "along">, p: LonLat, fromM: number, toM: number): { found: Snap[]; best: number } {
+export function nearPoints(model: Pick<RideModel, "coordinates" | "along">, p: LonLat, fromM: number, toM: number): { found: Snap[]; best: number } {
   const { coordinates: c, along } = model;
   const found: Snap[] = [];
   let best = Infinity;
