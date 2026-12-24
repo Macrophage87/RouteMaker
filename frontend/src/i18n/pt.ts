@@ -2079,6 +2079,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} · {minutes} min spare": "{system} {time} ({source}) · {minutes} min de folga",
   "{system} {time} {source} leaves in {minutes} minutes.": "O {system} {time} ({source}) sai em {minutes} minutos.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "Você pode perder o {system} {time} ({source}). Planejando a próxima partida.",
+  "The {system} {time} {source} may have left.": "O {system} {time} ({source}) pode já ter saído.",
   "{event} from {start} to {end}": "{event} de {start} a {end}",
   "{event} from {start}": "{event} a partir de {start}",
   "{event} until {end}": "{event} até {end}",

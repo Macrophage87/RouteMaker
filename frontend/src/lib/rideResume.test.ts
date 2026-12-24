@@ -200,6 +200,12 @@ test("a transit trip is kept whole, with the walk or train it is following, and 
   const board = { since: 10, boardedAt: 20, at: 3, fixAt: 30, saidNext: false, saidOff: false, done: false };
   keepLeftRidePast({ index: 1, since: 10, walk: null, board }, store);
   assert.deepEqual(leftRide(marks, 0, store)?.past, { index: 1, since: 10, walk: null, board });
+  // On a train before the line, kept as such; dropped as the line begins.
+  keepLeftRidePast({ index: 1, since: 10, walk: null, board, before: true }, store);
+  assert.equal(leftRide(marks, 0, store)?.past?.before, true);
+  keepLeftRidePast(null, store);
+  assert.equal(leftRide(marks, 0, store)?.past, null);
+  keepLeftRidePast({ index: 1, since: 10, walk: null, board }, store);
   // Kept again at Resume, with where it was.
   const left = leftRide(marks, 0, store)!;
   keepLeftRide(left, marks, 0, store);
@@ -210,14 +216,10 @@ test("a transit trip is kept whole, with the walk or train it is following, and 
   assert.equal(leftRide(marks, 0, store)?.past, null);
 });
 
-test("Resume of a trip works its leg out again and carries on past the line; the ride screen starts there", () => {
+test("Resume of a trip works its leg out again and carries on past the line (the ride screen starts there: RideTransitParts.test.tsx)", () => {
   const app = src("../App.tsx");
   assert.match(app, /const leg = left\.wholeTrip \? rideLegOf\(left\.route, left\.points, left\.loop\) : null;/);
   assert.match(app, /resumedPast=\{rideStart\.past \?\? null\}/);
-  const ride = src("../RideMode.tsx");
-  assert.match(ride, /useState<RideState>\(\(\) => \(resumedPast \? \{ \.\.\.startState\(\), arrived: true \} : startState\(\)\)\)/);
-  assert.match(ride, /const onwardRef = useRef<OnwardState \| null>\(resumedPast\);/);
-  assert.match(ride, /if \(onwardRef\.current\) keepLeftRidePast\(onwardRef\.current\);\s*\}, \[pastKey\]\);/);
 });
 
 test("a run loop planned from its start alone is kept with its one point and offered for Resume", () => {

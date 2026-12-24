@@ -1012,6 +1012,45 @@ test("a ride resumed on two passes of the line waits, saying nothing, until the 
   assert.ok(Math.abs((step(model, startState(), fix(at(10, 0), { speedMs: 0 }), "full").state.progressM ?? 99) - 10) < 1);
 });
 
+test("a ride joined from far off its line, first at its start: placed there, and every turn from it is said", () => {
+  const corners = [at(0, 0), at(0, 1000), at(1000, 1000), at(1000, 0), at(0, 0)];
+  const loop = rideModel({
+    ...lRoute(),
+    geometry: { type: "LineString", coordinates: corners },
+    leg_ends: [4],
+    description: [stretch(0, 1000, "A Street"), stretch(1000, 4000, "Right onto B Street.", { street: "B Street", turn: { movement: "right", onto: "B Street", control: null, severity: null } })],
+  });
+  // From 400 m east of the far side (2,400 m along) to the start: round the outside, and straight over the line twice.
+  for (const way of [
+    [at(1400, 600), at(1400, -200), at(0, -200)],
+    [at(1400, 600), at(500, 600), at(500, -200), at(0, -200)],
+  ]) {
+    const there = rideThrough(loop, way);
+    assert.equal(there.state.off, true);
+    assert.ok((wayBack(loop, there.state)?.metres ?? 0) < 201, "the way to the start's side, not to what is ahead of the far side");
+    const r = rideThrough(loop, [at(0, -200), at(0, 0), at(0, 995)], there.state);
+    assert.equal(r.state.off, false);
+    assert.equal(r.state.arrived, false);
+    assert.ok(Math.abs((r.state.progressM ?? 0) - 995) < 6, `${r.state.progressM}`);
+    assert.deepEqual(r.events.filter((e) => e.kind !== "cue").map((e) => e.spoken), [BACK_ON_ROUTE_SAID]);
+    assert.ok(r.events.some((e) => e.cue?.street === "B Street" && e.phase === "now"), r.events.map((e) => e.spoken).join(" | "));
+    assert.equal(r.state.away, undefined, "joined");
+  }
+  // Onto the loop's last stretch, ridden toward the start: held to it, never arrived.
+  const last = rideThrough(loop, [at(1400, 600), at(1400, -300), at(60, -300), at(60, 0), at(0, 0), at(0, 300)]);
+  assert.equal(last.state.arrived, false);
+  assert.equal(last.state.off, false);
+  assert.ok(Math.abs((last.state.progressM ?? 0) - 300) < 6, `${last.state.progressM}`);
+});
+
+test("a ride joined from far off an out-and-back is placed on the pass going the rider's way", () => {
+  const model = outAndBack();
+  const back = rideThrough(model, [at(600, 400), at(600, 0), at(500, 0)]);
+  assert.ok(Math.abs((back.state.progressM ?? 0) - 1500) < 40, `${back.state.progressM}`);
+  const out = rideThrough(model, [at(600, 400), at(600, 0), at(700, 0)]);
+  assert.ok(Math.abs((out.state.progressM ?? 0) - 700) < 40, `${out.state.progressM}`);
+});
+
 test("a loop started part-way round does not arrive at once", () => {
   // A 4 km square loop that comes back west along y = 0; the rider starts 70 m east of the start, on the way back in.
   const model = bare([at(0, 0), at(0, 1000), at(1000, 1000), at(1000, 0), at(0, 0)]);

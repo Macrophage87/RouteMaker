@@ -2079,6 +2079,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} · {minutes} min spare": "{system} {time} ({source}) · 여유 {minutes}분",
   "{system} {time} {source} leaves in {minutes} minutes.": "{time} {system} ({source}) 출발까지 {minutes}분 남았습니다.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "{time} {system} ({source}) 탑승이 어려울 수 있습니다. 다음 출발편으로 다시 계획합니다.",
+  "The {system} {time} {source} may have left.": "{time} {system} ({source}) 이미 출발했을 수 있습니다.",
   "{event} from {start} to {end}": "{event} ({start}부터 {end}까지)",
   "{event} from {start}": "{event} ({start}부터)",
   "{event} until {end}": "{event} ({end}까지)",

@@ -128,3 +128,37 @@ test("a turn ridden past stays on the card with no distance, and the turn after 
   const own = spoken.slice(spoken.findIndex((s) => /B Street/.test(s)));
   assert.ok(own.length > 0 && !own.some((s) => /C Street/.test(s)), spoken.join(" | "));
 });
+
+test("past the turn that keeps off a closure and back: the turn is still said, and only a rider who takes the way through the closure is followed on it", async () => {
+  const stretch = (from_m: number, to_m: number, street: string, movement?: string) => ({ kind: "stretch", from_m, to_m, from_mi: 0, to_mi: 0, street, tier: 1, facility: null, text: `${movement ? "Left onto " : ""}${street}.`, turn: movement ? { movement, onto: street, control: null, severity: null } : null });
+  // East on A Street, left on B Street, left on C Street; the way through the closure stays on B Street.
+  const through = routeOf([at(0, 0), at(300, 0), at(300, 1000)], [stretch(0, 300, "A Street"), stretch(300, 1300, "B Street", "left")]);
+  const route = {
+    ...routeOf([at(0, 0), at(300, 0), at(300, 500), at(0, 500)], [stretch(0, 300, "A Street"), stretch(300, 800, "B Street", "left"), stretch(800, 1100, "C Street", "left")]),
+    closure_through: through,
+  };
+  const pastAndBack = async (over: Partial<Props>) => {
+    const r = await riding(route, over);
+    for (let e = 200; e <= 370; e += 5) await r.go(at(e, 0), 5, 90);
+    for (let e = 365; e >= 300; e -= 5) await r.go(at(e, 0), 5, 270);
+    return r;
+  };
+  const STANDARD = /standard route through the marked closure/;
+  for (const fixed of [false, true]) {
+    const r = await pastAndBack({ fixed });
+    for (let n = 5; n <= 495; n += 5) await r.go(at(300, n), 5, 0);
+    for (let e = 295; e >= 200; e -= 5) await r.go(at(e, 500), 5, 270);
+    await r.done();
+    assert.ok(!spoken.some((s) => STANDARD.test(s)), spoken.join(" | "));
+    assert.ok(spoken.some((s) => /Left now onto C Street/.test(s)), spoken.join(" | "));
+    await r.screen.unmount();
+  }
+  for (const fixed of [false, true]) {
+    const r = await riding(route, { fixed });
+    for (let e = 200; e <= 300; e += 5) await r.go(at(e, 0), 5, 90);
+    for (let n = 5; n <= 640; n += 5) await r.go(at(300, n), 5, 0);
+    await r.done();
+    assert.equal(spoken.some((s) => STANDARD.test(s)), !fixed, spoken.join(" | "));
+    await r.screen.unmount();
+  }
+});

@@ -598,6 +598,7 @@ test("at the station the trip goes on (Stephen, 2026-11-03): no Done while a tra
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   // A transit trip's line end with parts still to follow, or the ride after the train still to start, is not the end;
   // a plain ride's walk on (walkInTrip) is, as before, and a failed automatic start brings Done back.
+  // What is said and offered meanwhile: RideTransitParts.test.tsx.
   assert.match(ride, /const goesOnPast = !!rest \|\| onwardParts\.some\(\(p\) => p\.kind === "transit"\);/);
   assert.match(ride, /const tripGoesOn = ride\.arrived && goesOnPast && \(\(onwardParts\.length > 0 && !onwardDone\) \|\| \(onwardDone && restNext && !restFailed\)\);/);
   assert.match(ride, /\{ride\.arrived && !tripGoesOn \? \(\s*<button type="button" className="primary ride-end ride-done" onClick=\{end\}>/);
@@ -607,10 +608,8 @@ test("at the station the trip goes on (Stephen, 2026-11-03): no Done while a tra
   assert.match(ride, /if \(!onwardDone \|\| !restNext \|\| !restReady \|\| restAuto\.current \|\| ended\.current\) return;\s*restAuto\.current = true;\s*rideTheRest\(\);/);
   assert.match(ride, /const restReady = !!rest && restAutoReady\(rest, tripRef\.current\.lastGood \?\? null, Date\.now\(\)\);/);
   assert.match(ride, /if \(!restShown \|\| !rest \|\| restSaid\.current \|\| restNext\) return;/);
-  assert.match(ride, /if \(!\(restNextRef\.current && line === t\(ARRIVED_SAID\)\)\) notify\(line\);/);
-  // No bike rack offered at a station the bike goes on from; a ride's walk on keeps it. No next leg beside the ride to go.
+  // No bike rack offered at a station the bike goes on from; a ride's walk on keeps it.
   assert.match(ride, /if \(!ride\.arrived \|\| plan\.current\.loop \|\| !racks \|\| !!trip\?\.rest \|\| onwardParts\.some\(\(p\) => p\.kind === "transit"\)\) return;/);
-  assert.match(ride, /\{onNextLeg && !rest && \(onwardParts\.length === 0 \|\| onwardDone\) && \(/);
 });
 
 test("Ride the rest starts by itself only on a fresh fix at the stop off the train or past it, never under ground on the clock", () => {
