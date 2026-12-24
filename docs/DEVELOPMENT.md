@@ -10744,7 +10744,7 @@ added; every figure below is our default, unmeasured.
   but never its "now", so a reckoning that ran ahead still gets the real "now" at the turn, and nothing is
   dropped as passed on a guess. A stop, the end and road notes wait for a real fix; nothing goes off route or
   re-plans on a guess. The weak-GPS note waits until the estimates end where they can run (`weakNoteAfterMs`).
-  The cue bench's weak-GPS variant rides it.
+  The cue bench's weak-GPS variant rides it. A jog's later turn gets its own "About here: ..." once reckoned past the turn before it.
 - **Standing still is not weak GPS** (`gpsStill.ts` `stillAtLight`, Stephen 2026-11-28: the note came at red
   lights). A rough fix (over `POOR_FIX_M`) after a slow last good fix (a real speed under 2 m/s), with no speed of its
   own (or under 0.5 m/s) and the last good spot inside its accuracy circle (capped at `STILL_RADIUS_M`, 60 m), restarts the weak-GPS clock as a good fix
@@ -10776,6 +10776,8 @@ added; every figure below is our default, unmeasured.
   1.5 x the accuracy, nearer than the farthest point (`towardStart`; half that where the heading agrees), so GPS noise
   on a slow ride away never clears off route or drops the re-route under way. A turn also stays on the card until
   `TURN_HELD_M` (5 m) past it, so the turn after it never shows for a moment before the miss is seen.
+- **A ride to a dock** (`Cue.dock`, set by RideMode on a share bike's ride): the line's end is said early, "In 500 feet,
+  dock at Eastern Market Metro.", by the far-side destination's rule (60 m past the last turn, not within 45 m).
 - **Closures and turns** (`navigate.ts` `closureAt`): a closure the route goes round (`Cue.parts`, a work zone with no
   length), or one starting within `CLOSED_AFTER_TURN_M` (150 m) past a turn, is said with that turn's first warning
   and shown on its small line, never in the turn's place.

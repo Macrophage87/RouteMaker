@@ -56,7 +56,7 @@ function turnNext(model: RideModel, progressM: number): boolean {
   for (const cue of model.cues) {
     if (cue.atM <= progressM - PASSED_M) continue;
     if (cue.kind === "stop" || cue.kind === "end") return false;
-    if (cue.kind === "turn" && !cue.joined) return true;
+    if (cue.kind === "turn") return true;
   }
   return false;
 }
@@ -86,7 +86,7 @@ export function weakNoteAfterMs(
 ): number {
   if (state.progressM === null || !estimates(model, state, ground)) return GPS_WEAK_MS;
   const progressM = state.progressM;
-  const cue = model.cues.find((c) => c.atM > progressM - PASSED_M && c.kind === "turn" && !c.joined);
+  const cue = model.cues.find((c) => c.atM > progressM - PASSED_M && c.kind === "turn");
   if (!cue) return GPS_WEAK_MS;
   const phases = phasesFor(level, cue, state.speedMs, model.onFoot);
   if (!phases.length) return GPS_WEAK_MS;
@@ -122,11 +122,13 @@ export function estimateStep(model: RideModel, state: RideState, gapMs: number, 
   const events: RideEvent[] = [];
   for (const cue of model.cues) {
     if (cue.atM <= state.progressM - PASSED_M) continue;
-    if (cue.kind !== "turn" || cue.joined) {
+    if (cue.kind !== "turn") {
       // Anything else up to the turn waits for a real fix; past a stop or the end nothing is reckoned.
       if (cue.kind === "stop" || cue.kind === "end") break;
       continue;
     }
+    // A jog's later turn has its "now" alone, once reckoned past the turn before it, as on good fixes (navigate.ts step).
+    if (cue.joined && estM < model.cues.filter((c) => c.kind === "turn" && c.index < cue.index).pop()!.atM) break;
     const phases = phasesFor(level, cue, state.speedMs, model.onFoot);
     const done = [...(state.said[cue.index] ?? []), ...(estSaid[cue.index] ?? [])];
     if (phases.every((p) => done.includes(p.phase))) continue;
@@ -138,7 +140,7 @@ export function estimateStep(model: RideModel, state: RideState, gapMs: number, 
     const phase = reached[reached.length - 1];
     if (!done.includes(phase.phase)) {
       const first = done.length === 0;
-      events.push({ kind: "cue", spoken: estimatedSpoken(cue, phase.phase, Math.max(0, distance), first), urgent: phase.phase === "now", cue, phase: phase.phase });
+      events.push({ kind: "cue", spoken: estimatedSpoken(cue, phase.phase, Math.max(0, distance), first), urgent: phase.phase === "now", ...(cue.joined ? { after: true } : {}), cue, phase: phase.phase });
     }
     estSaid[cue.index] = phases.slice(0, phases.indexOf(phase) + 1).map((p) => p.phase);
     break;
