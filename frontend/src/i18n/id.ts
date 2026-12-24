@@ -351,6 +351,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Screen-reader detail": "Detail pembaca layar",
   "Signed in with Discord.": "Masuk dengan Discord.",
   "Sign in with Discord": "Masuk dengan Discord",
+  "Your routes and settings, on every device.": "Rute dan pengaturan Anda, di setiap perangkat.",
   "Delete account": "Hapus akun",
   "About": "Tentang",
   "Privacy policy": "Kebijakan privasi",

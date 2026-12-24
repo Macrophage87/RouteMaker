@@ -1434,7 +1434,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Pizza": "Pizza",
   "Tacos": "Tacos",
   "Farm stands": "Puestos de granja",
-  " to save routes and sync settings across devices.": " para guardar rutas y sincronizar los ajustes entre dispositivos.",
+  "Your routes and settings, on every device.": "Sus rutas y ajustes, en todos sus dispositivos.",
   "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).": "Para usar el teclado o un lector de pantalla, active el modo de accesibilidad (el primer botón de la página, o en Ajustes).",
 
   ", electric assist": ", asistencia eléctrica",

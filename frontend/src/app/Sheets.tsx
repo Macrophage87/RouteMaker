@@ -18,6 +18,7 @@ import { makesSense, useRidePlaces } from "../lib/ridePlaces.ts";
 import type { RideTypePopupProps } from "../RideTypePopup.tsx";
 import { DELETE_ACCOUNT_PAGE, PRIVACY_PAGE, isPlainClick, rememberPlanForPage, rememberPlanForSignIn, signInLabel, tabSession } from "../lib/signIn.ts";
 import { signInHasChoice } from "../lib/stressEditor.ts";
+import { DiscordLogo } from "../DiscordLogo.tsx";
 import { SignOutEverywhereForm, SignOutForm } from "../SignOut.tsx";
 import { AssistantAppsSetting } from "../AssistantApps.tsx";
 import { GarminSetting, WahooSetting } from "../ConnectionSetting.tsx";
@@ -75,7 +76,7 @@ import type { AppMode } from "../lib/appMode.ts";
 import type { Home, MyGo } from "../lib/myGo.ts";
 import { homeFromPlace, homeName } from "../lib/homeSet.ts";
 import { HomeSetter } from "./Go.tsx";
-import { SIGN_IN_LINE } from "../lib/accountSettings.ts";
+import { SIGN_IN_WHY } from "../lib/accountSettings.ts";
 import type { GeoGate, Place } from "../lib/geocode.ts";
 import type { IconName } from "../lib/iconPaths.ts";
 import { Icon } from "../Icon.tsx";
@@ -823,13 +824,19 @@ export function SettingsSheet(props: SettingsSheetProps) {
               <span className="info-spacer" aria-hidden="true" />
             </div>
           ) : signInAvailable ? (
-            // The plan's one line (item 4); the link is its first words. The plan in hand is kept across the round trip.
-            <p className="hint sign-in-line">
-              <a href="/auth/login" onClick={(e) => isPlainClick(e) && rememberPlanForSignIn(tabSession(), window.location.hash, linkNote !== "")}>
+            // The button Save and Load route show (Stephen 2026-12-24: "like a button instead of a link"), with what it is
+            // for under it. The plan in hand is kept across the round trip.
+            <>
+              <a
+                className="button save-route-sign-in"
+                href="/auth/login"
+                onClick={(e) => isPlainClick(e) && rememberPlanForSignIn(tabSession(), window.location.hash, linkNote !== "")}
+              >
+                {!signInHasChoice() && <DiscordLogo />}
                 {signInLabel()}
               </a>
-              {t(SIGN_IN_LINE.slice("Sign in with Discord".length))}
-            </p>
+              <p className="hint">{SIGN_IN_WHY}</p>
+            </>
           ) : null}
           {/* Assistant apps connected through the site's MCP connector, and how to connect one (the owner, 2026-10-25). */}
           {myGo.signedIn && <AssistantAppsSetting />}

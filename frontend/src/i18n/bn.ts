@@ -351,6 +351,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Screen-reader detail": "স্ক্রিন রিডারের বিবরণ",
   "Signed in with Discord.": "Discord দিয়ে সাইন ইন করা আছে।",
   "Sign in with Discord": "Discord দিয়ে সাইন ইন করুন",
+  "Your routes and settings, on every device.": "আপনার পথ ও সেটিংস, সব ডিভাইসে।",
   "Delete account": "অ্যাকাউন্ট মুছুন",
   "About": "পরিচিতি",
   "Privacy policy": "গোপনীয়তা নীতি",

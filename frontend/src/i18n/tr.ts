@@ -351,6 +351,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Screen-reader detail": "Ekran okuyucu ayrıntısı",
   "Signed in with Discord.": "Discord ile giriş yapıldı.",
   "Sign in with Discord": "Discord ile giriş yap",
+  "Your routes and settings, on every device.": "Rotalarınız ve ayarlarınız, her cihazda.",
   "Delete account": "Hesabı sil",
   "About": "Hakkında",
   "Privacy policy": "Gizlilik politikası",
