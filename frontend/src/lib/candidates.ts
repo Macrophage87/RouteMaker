@@ -6,9 +6,10 @@
  */
 import { climbKnown } from "./climbKnown.ts";
 import type { RouteResponse } from "./api.ts";
-import { formatClimb, formatDistance, formatDuration } from "./format.ts";
+import { formatClimb, formatDistance, formatDistanceOneUnit, formatDuration, unbroken } from "./format.ts";
+import { t } from "./i18n.ts";
 import { NEIGHBOUR_NAME } from "./neighbours.ts";
-import { turnTotal, unpavedMetres } from "./quickFigures.ts";
+import { busyShort, turnTotal, unpavedMetres } from "./quickFigures.ts";
 import { overTarget, type AnnounceHow } from "./summary.ts";
 
 /** Whether the route's others include the later look's other calm corridors (core/calmer_later.py). */
@@ -161,6 +162,33 @@ export function candidateRows(answer: RouteResponse | null): CandidateRow[] | nu
         ? `${yours ? YOUR_SETTING : rankName(1, calmest)} ${distance}`
         : `${corridorName(rankName(s.rank), routes[i].corridor?.name)} ${distance}, ${distanceAgainstFirst(s.distanceM, stats[0].distanceM)}`;
     return { name, line: statsLine(s) };
+  });
+}
+
+/** A route to choose from on Plan's phone sheet: a name and one short line. The chosen one's full words are in Details. */
+export interface ShortRow {
+  /** "Route 1, the calmest", with its time beside it. */
+  name: string;
+  time: string;
+  /** "8.4 mi · ↑ 410 ft · 320 ft busy". */
+  line: string;
+  /** The same as read, the distance and climb in both units. */
+  said: string;
+}
+
+/** The picker's rows, short, in the same order (candidateRows). */
+export function shortRows(answer: RouteResponse | null): ShortRow[] {
+  return (candidateRows(answer) ?? []).map(({ name }, i) => {
+    const route = routesOf(answer)[i];
+    const climb = climbKnown(route) ? formatClimb(route.climb_m) : null;
+    const busy = busyShort(route.stress_m);
+    return {
+      // Without its distance, which is on the line under it.
+      name: name.replace(/: \d.*/, ""),
+      time: unbroken(formatDuration(route.duration_s)),
+      line: unbroken([formatDistanceOneUnit(route.distance_m), climb && `↑\u00a0${climb.split(" (")[0]}`, busy].filter(Boolean).join(" · ")),
+      said: [formatDistance(route.distance_m), climb && `${t("Climb")} ${climb}`, busy].filter(Boolean).join(", "),
+    };
   });
 }
 

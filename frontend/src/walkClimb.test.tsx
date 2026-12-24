@@ -55,7 +55,7 @@ for (const mode of ["plan", "go"] as const) {
   test(`${mode}: a walk's climb, not known, is left out; a ride's, and a level route's 0 ft, are shown`, async () => {
     const totals = async (shown: RouteResponse) => {
       const screen = await card(mode, shown);
-      const words = screen.container.querySelector(".totals")?.textContent ?? "";
+      const words = [...screen.container.querySelectorAll(".totals")].map((e) => e.textContent).join(" ");
       await screen.unmount();
       return words;
     };

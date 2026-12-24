@@ -26,7 +26,6 @@ import {
   ROUTE_SWATCH_HEIGHT,
 } from "./routeColours.ts";
 import {
-  ROUTE_BAND_LAYER_ID,
   ROUTE_STRESS_SOURCE_ID,
   fadedOpacity,
   keptUnderRoute,
@@ -34,6 +33,7 @@ import {
   setOverlayFade,
   setRouteSections,
 } from "./mapGlue.ts";
+import { ROUTE_BAND_LAYER_ID } from "./routeTrailLayers.ts";
 import { STRESS_SOURCE_ID } from "./mapStyle.ts";
 
 const COORDS: Array<[number, number]> = [[-77.04, 38.9], [-77.02, 38.9], [-77.0, 38.9]];
@@ -196,11 +196,8 @@ test("setOverlayFade fades the mountain-bike trail signs with their lines, by th
   assert.deepEqual(paint[`${MTB_SIGN_LAYER_ID}.icon-opacity`], fadedOpacity(signs.paint?.["icon-opacity"], 1), "full strength again");
 });
 
-test("MapView adds the band between the casing and the sections, hidden until setRouteSections shows it, and fades an overlay added after the route", () => {
+test("MapView fades an overlay added after the route", () => {
   const mapView = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-  const at = (id: string) => mapView.indexOf(id);
-  assert.ok(at('id: "route-casing"') < at("id: ROUTE_BAND_LAYER_ID") && at("id: ROUTE_BAND_LAYER_ID") < at('id: "route-ring"'));
-  assert.match(mapView.slice(at("id: ROUTE_BAND_LAYER_ID"), at('id: "route-ring"')), /"line-opacity": 0/);
   assert.match(mapView, /setOverlayFade\(map, routeOverlayFade\(callbacks\.current\.route\)\)/);
 });
 

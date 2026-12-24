@@ -6,6 +6,7 @@ from __future__ import annotations
 import gzip
 import json
 import math
+import re
 
 import pytest
 from django.db import connection
@@ -181,8 +182,12 @@ def test_each_pack_holds_its_regions_ways_and_current_names_the_build(
 
     def names(region: str) -> set[str]:
         build = out / found["dir"]
-        graph = json.loads(gzip.decompress((build / by_id[region]["file"]).read_bytes()))
-        assert graph["v"] == 1
+        raw = gzip.decompress((build / by_id[region]["file"]).read_bytes())
+        # The order and spacing the phone's own reader needs (frontend lib/packReader.ts).
+        assert re.match(
+            rb'\{"v":1,"nodes":\[[^"]*\],"edges":\[[^"]*\],"shapes":\[[^"]*\],"names":', raw
+        )
+        graph = json.loads(raw)
         return set(graph["names"])
 
     assert names("dc-nova") == {"K Street", "Wilson Boulevard", "Queen Street"}, (

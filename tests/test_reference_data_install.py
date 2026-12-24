@@ -1180,6 +1180,61 @@ def test_a_count_line_with_elevations_installs_as_a_flat_line(tmp_path) -> None:
     ]
 
 
+def _with_z_and_m(feature: dict) -> dict:
+    """A feature as WVDOH's ArcGIS layers send it: every position (x, y, z, m)."""
+    line = [[x, y, 0, 6.9 + n] for n, (x, y) in enumerate(feature["geometry"]["coordinates"])]
+    return {**feature, "geometry": {"type": "LineString", "coordinates": line}}
+
+
+def test_a_wvdoh_count_with_z_and_m_installs_the_rows_of_its_flat_version(tmp_path) -> None:
+    """WVDOH's AADT layer carries four numbers a position (x, y, z, m), and shapely 2
+    refused the file outright ("should be 2 or 3, got 4"). The count's rows are the ones
+    its (x, y) version installs."""
+    module = install_module()
+    features = [
+        {
+            "type": "Feature",
+            "properties": {"OBJECTID": number, "ROUTE_ID": route, "AADT": aadt, "AADT_YEAR": 2024},
+            "geometry": {"type": "LineString", "coordinates": line},
+        }
+        for number, route, aadt, line in (
+            (1, "1001", 3200, [[-80.7569, 38.6178], [-80.7573, 38.6184], [-80.7580, 38.6190]]),
+            (2, "1002", 900, [[-80.7600, 38.6200], [-80.7610, 38.6210]]),
+        )
+    ]
+    flat = tmp_path / "flat.geojson"
+    flat.write_text(json.dumps(geojson(features)))
+    measured = tmp_path / "measured.geojson"
+    measured.write_text(json.dumps(geojson([_with_z_and_m(f) for f in features])))
+
+    def rows(path: Path) -> list[dict]:
+        found = module.volume_rows(path, "wvdoh", None, "AADT")
+        return [{key: value for key, value in row.items() if key != "id"} for row in found]
+
+    expected = rows(flat)
+    assert len(expected) == 2
+    assert rows(measured) == expected
+
+
+def test_a_wvdoh_road_layer_with_z_and_m_installs_the_blocks_of_its_flat_version(tmp_path) -> None:
+    module = install_module()
+    feature = {
+        "type": "Feature",
+        "properties": {"OBJECTID": 7, "ROUTE_ID": "1001", "SPEED_LIMIT_MPH": 35},
+        "geometry": {
+            "type": "LineString",
+            "coordinates": [[-80.7569, 38.6178], [-80.7580, 38.619]],
+        },
+    }
+    flat = tmp_path / "wvdoh-speed-flat.geojson"
+    flat.write_text(json.dumps(geojson([feature])))
+    measured = tmp_path / "wvdoh-speed-measured.geojson"
+    measured.write_text(json.dumps(geojson([_with_z_and_m(feature)])))
+    expected = module.roadway_rows(None, None, wvdoh=[flat])
+    assert len(expected) == 1
+    assert module.roadway_rows(None, None, wvdoh=[measured]) == expected
+
+
 def county(name: str, statefp: str, west: float, south: float, side: float = 0.5) -> dict:
     ring = [
         [west, south],

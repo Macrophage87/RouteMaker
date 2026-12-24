@@ -271,6 +271,32 @@ def test_the_leftover_blocks_in_forked_workers_are_the_serial_ones(parallel) -> 
     )
 
 
+def test_the_answer_is_the_same_however_few_prepared_lines_a_worker_keeps(
+    parallel, monkeypatch
+) -> None:
+    """Forked, the ways come in order of place and a full table is emptied; in this
+    process they come in the extract's order, and every line is kept."""
+    entries, names, refs, highway, layers, counts, blocks = street_grid()
+
+    def answers() -> list[str]:
+        return [
+            repr(run_conflate(entries, names, refs, highway, layers, counts)),
+            repr(run_blocks(entries, names, highway, blocks)),
+        ]
+
+    made = []
+    real = conflation._PreparedFeature
+    monkeypatch.setattr(conflation, "_PreparedFeature", lambda *args: made.append(1) or real(*args))
+    serial = answers()
+    once = len(made)
+    monkeypatch.setattr(conflation, "PREPARED_LINES_KEPT", 2)
+    made.clear()
+    assert answers() == serial
+    assert len(made) == once
+    parallel(3)
+    assert answers() == serial
+
+
 class _ParentsLine(list):
     """A way's line that only the parent may read: the forked workers read the packed
     copy (`conflation.WayView`), never the extract's own objects, whose pages a read
