@@ -2141,6 +2141,33 @@ def test_restamp_is_refused_when_areas_name_others_than_the_old_runs(s3) -> None
     assert not s3.new_in.exists()
 
 
+def test_restamp_takes_new_areas_only_with_their_reference_folder(s3) -> None:
+    """A trial of areas the PC has no room for: an old dump, a reference folder made elsewhere."""
+    text = "the reference folder of the new states"
+    tar = s3.root / "s3" / "bucket" / "trial" / "reference.tar"
+    tar.parent.mkdir()
+    tar.write_text(text)
+    good = hashlib.sha256(text.encode()).hexdigest()
+    new = ("--areas", "dc-baltimore,west-virginia", "--restamp", "cloud-20261222-map")
+    (s3.root / "live" / "src" / "config" / "areas").mkdir(parents=True)
+    (s3.root / "live" / "src" / "config" / "areas" / "west-virginia.json").touch()
+    assert "was dumped for other areas" in s3.run(*new, NEW_URL).stderr
+    ref = ("--reference-tar", "s3://bucket/trial/reference.tar", "--reference-sha256")
+    refused = s3.run(*new, *ref[:2], NEW_URL)
+    assert refused.returncode == 2 and "its sha256" in refused.stderr
+
+    done = s3.run(*new, *ref, good, NEW_URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (s3.new_in / "reference.tar").read_text() == text
+    assert (s3.new_in / "db.tar").read_text() == "the db.tar of the old run\n"
+    check = subprocess.run(["sha256sum", "--strict", "-c", "SHA256SUMS"], cwd=s3.new_in)
+    assert check.returncode == 0
+    manifest = (s3.new_in / "MANIFEST.txt").read_text().splitlines()
+    areas = [line for line in manifest if line.startswith("areas=")]
+    assert areas == ["areas=dc-baltimore,west-virginia"]
+
+
 def test_restamp_is_refused_onto_a_run_with_other_inputs(s3) -> None:
     s3.new_in.mkdir(parents=True)
     (s3.new_in / "SHA256SUMS").write_text("0" * 64 + "  db.tar\n")
