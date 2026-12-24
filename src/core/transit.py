@@ -197,8 +197,17 @@ WALK_ONLY_M = 1609.0
 # At most this many transit legs, with a transfer between (the owner, 2026-10-12).
 MAX_LEGS = 2
 
+# From a station's entrance to its platform, or back, on foot. Our default, checked against two
+# agencies' own published walking times (GTFS pathways, read 2026-12-24; not timed riders, and none
+# was found for Metrorail): Baltimore Metro's middle station 120 s, 90th percentile 155 s
+# (https://feeds.mta.maryland.gov/gtfs/metro); Boston's 47 s and 113 s, low because its stairs and
+# gates have no time (https://cdn.mbta.com/MBTA_GTFS.zip).
 ACCESS_WALK_S = 120.0
+# The same with a bike, by the elevator. Our default, on the safe side of the same files without
+# stairs or escalators: Baltimore 140 s, 90th percentile 175 s; Boston 93 s and 179 s.
 ACCESS_BIKE_S = 240.0
+# To change at one stop. Our default, unmeasured. OpenTripPlanner's is 120 s on top of the walk
+# (https://docs.opentripplanner.org/en/latest/RouteRequest/).
 TRANSFER_S = 60.0
 # With your own bike, each change of vehicle costs this much more in the ranking only (the
 # times shown stay the times): the bike off one rack or car, an elevator or a street between,
