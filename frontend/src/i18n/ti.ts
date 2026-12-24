@@ -2723,6 +2723,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "ናይዚ ቦታ ሓበሬታ ተደምሲሱ።",
   "It could not be sent. Try again.": "ክለኣኽ ኣይተኻእለን። እንደገና ፈትን።",
   "On the path or road itself. Snow on the grass beside it does not count.": "ኣብቲ መገዲ ወይ ጽርግያ ባዕሉ። ኣብ ጎኑ ኣብ ዘሎ ሳዕሪ ዘሎ በረድ ኣይቑጸርን።",
+  "Snow or ice reported.": "በረድ ወይ ውርጪ ከም ዘሎ ተሓቢሩ።",
   "Reported today.": "ሎሚ ተሓቢሩ።",
   "Reported yesterday.": "ትማሊ ተሓቢሩ።",
   "Reported {n} days ago.": "ቅድሚ {n} መዓልቲ ተሓቢሩ።",

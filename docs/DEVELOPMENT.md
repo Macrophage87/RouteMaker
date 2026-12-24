@@ -10767,6 +10767,9 @@ added; every figure below is our default, unmeasured.
   it only once past. One within 30 m past a turn is said with the turn's "now" (`WARNING_WITH_TURN_M`), a
   flagged junction there by its junction alone (`junctionText`). The cue
   bench's `warning` rule lists one that was never said.
+- **Snow or ice reported ahead** (`iceAhead.ts`, the owner, 2026-12-24): a rider's current report within 40 m of the
+  line (`ICE_NEAR_M`, the server's `NEAR_M`) is said once, as a road hazard is, and the cold alone never; the reports are
+  asked by the whole route's box, whatever the weather, at the start, every 5 min and after the rider's own report.
 - **A missed turn, and the way back to a re-route's start** (`navigate.ts`): `RideState.missed` is the last turn
   while a sure fix is over half the off-route distance from the line near it; the card and the lock-screen card stay
   on that turn, with no distance, and the next turn's warning waits. Not where the rider's heading is the line's own past the turn (a wide road drawn

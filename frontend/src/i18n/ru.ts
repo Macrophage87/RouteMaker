@@ -2723,6 +2723,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "Сообщение здесь снято.",
   "It could not be sent. Try again.": "Не удалось отправить. Попробуйте ещё раз.",
   "On the path or road itself. Snow on the grass beside it does not count.": "На самой дорожке или дороге. Снег на траве рядом не считается.",
+  "Snow or ice reported.": "Снег или лёд, по сообщению.",
   "Reported today.": "Сообщили сегодня.",
   "Reported yesterday.": "Сообщили вчера.",
   "Reported {n} days ago.": "Сообщили {n} дн. назад.",

@@ -2723,6 +2723,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "Rapò ki la a efase.",
   "It could not be sent. Try again.": "Li pa t ka voye. Eseye ankò.",
   "On the path or road itself. Snow on the grass beside it does not count.": "Sou chemen an oswa wout la menm. Nèj sou zèb bò kote a pa konte.",
+  "Snow or ice reported.": "Yo rapòte nèj oswa glas.",
   "Reported today.": "Rapòte jodi a.",
   "Reported yesterday.": "Rapòte yè.",
   "Reported {n} days ago.": "Rapòte sa gen {n} jou.",
