@@ -2133,8 +2133,9 @@ plan names its source. No key is needed for any of them.
   fee on each train, and Amtrak's own feed (`https://content.amtrak.com/content/gtfs/GTFS.zip`,
   a January 2027 weekday) has the Floridian (the old Capitol Limited's route) twice a day at
   Cumberland and Harpers Ferry, the Pennsylvanian and Floridian six times a day at Pittsburgh,
-  and Charlottesville, Manassas and Fredericksburg below hourly at midday. HRT's ferry: not a mode
-  the planner has. DC Streetcar: service ended March 31, 2026 (DDOT).
+  and Charlottesville, Manassas and Fredericksburg below hourly at midday. HRT's ferry: none is
+  installed yet, though the planner has a `ferry` mode (docs/OPERATIONS.md, "Ferries"). DC
+  Streetcar: service ended March 31, 2026 (DDOT).
 ### Added 2026-12-18, later: every bus agency, bikes or not
 
 The owner, 2026-12-18: "there's options that don't require bikes, like walk plus transit" (and
@@ -2189,9 +2190,9 @@ information"; it is not read (only `trip` systems read it).
   cloud); racks were going on in 2015 (the owner's Washington Post link), no county rule was
   found: unclear, so it goes in once a feed turns up. Queen Anne's County Ride: its feed holds 10
   trips and ends 2026-12-31. Fairmont (FMCTA): no feed and no rule found. Demand-response services
-  (Charlotte County, Garrett, Jaunt's, CORTRAN) are not timetabled. HRT's ferry: not a mode the
-  planner has. Cecil, Shore and Ocean City are east of the map, and Miami-Dade's buses do not
-  reach it.
+  (Charlotte County, Garrett, Jaunt's, CORTRAN) are not timetabled. HRT's ferry: none is
+  installed yet (docs/OPERATIONS.md, "Ferries"). Cecil, Shore and Ocean City are east of the map,
+  and Miami-Dade's buses do not  reach it.
 - **Outside the map.** Norfolk's Tide, Roanoke's Valley Metro, Blacksburg Transit and Lynchburg's
   GLTC have no stop in the map's areas, so they are left out until their area is built.
   IndiGO and CamTran stay: each has stops inside (Blairsville, Windber).

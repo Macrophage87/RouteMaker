@@ -159,7 +159,7 @@ export function TransitSummary({
         const stress = go ? null : stepStressSaid(step, lineSpans);
         return (
           <li key={index} className={`transit-step transit-${step.mode}`}>
-            <Icon name={stepIcon(step)} size={16} />
+            <Icon name={stepIcon(plan.steps, index)} size={16} />
             <span className="transit-step-text">{step.text}</span>
             {stress && <span className="transit-step-stress"> {stress}</span>}
             {step.live && <span className="transit-step-live"> {step.live.text}</span>}

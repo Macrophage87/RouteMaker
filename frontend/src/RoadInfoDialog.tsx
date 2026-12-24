@@ -65,7 +65,7 @@ import type { PlaceChoice } from "./lib/geocode.ts";
 import { LevelBox, RoadFacts } from "./RoadFacts.tsx";
 import { SAVE_SPOT_TEXT } from "./lib/favoritePlaces.ts";
 import { stationLinks } from "./lib/stationLinks.ts";
-import { BUSES_LABEL, TIMES_LABEL, TIMETABLE_WORD, hasTimetable, requestStationTimes, stationCardRows, type TimesRow } from "./lib/stationTimes.ts";
+import { TIMETABLE_WORD, hasTimetable, requestStationTimes, stationCardRows, timesLabel, type TimesRow } from "./lib/stationTimes.ts";
 import type { StationTimes } from "./lib/api.ts";
 import { WMATA_SLUGS } from "./lib/railData.ts";
 import type { RailVisibility, Station } from "./lib/railStations.ts";
@@ -208,18 +208,18 @@ function StationTimesList({ station, rail, closed }: { station: Station; rail: R
     let live = true;
     setTimes(null);
     if (closed) return;
-    void requestStationTimes([lon, lat], { bus: station.bus }).then((answer) => {
+    void requestStationTimes([lon, lat], { bus: station.bus, ferry: station.ferry }).then((answer) => {
       if (live) setTimes(answer);
     });
     return () => {
       live = false;
     };
-  }, [lon, lat, closed, station.bus]);
+  }, [lon, lat, closed, station.bus, station.ferry]);
   const rows = !closed ? stationCardRows(times, rail) : [];
   if (rows.length === 0) return null;
   return (
     <>
-      <ul className="station-times road-info-times" aria-label={station.bus ? BUSES_LABEL : TIMES_LABEL}>
+      <ul className="station-times road-info-times" aria-label={timesLabel(station)}>
         {rows.map((row) => (
           <li key={row.key} className={row.key.startsWith("credit") ? "station-credit" : undefined}>
             <span aria-hidden="true">
@@ -231,16 +231,16 @@ function StationTimesList({ station, rail, closed }: { station: Station; rail: R
           </li>
         ))}
       </ul>
-      {!station.bus && hasTimetable(times, rail) && <Timetable key={`${lon},${lat}`} point={[lon, lat]} rail={rail} />}
+      {!station.bus && hasTimetable(times, rail) && <Timetable key={station.id} point={[lon, lat]} ferry={station.ferry} rail={rail} />}
     </>
   );
 }
 
 /** The nearby station's Timetable, as its card on the map has it: today's trains, loaded and asked on press (lib/stationTimetable.ts). */
-function Timetable({ point, rail }: { point: [number, number]; rail: RailVisibility }) {
+function Timetable({ point, ferry, rail }: { point: [number, number]; ferry?: boolean; rail: RailVisibility }) {
   const [open, setOpen] = useState(false);
   // undefined: not asked yet (or on its way); null: none to hand.
-  const [found, setFound] = useState<{ rows: TimesRow[] | null; module: typeof import("./lib/stationTimetable.ts") } | undefined>(undefined);
+  const [found, setFound] = useState<{ rows: TimesRow[] | null; ferries: boolean; module: typeof import("./lib/stationTimetable.ts") } | undefined>(undefined);
   const listId = useId();
   const asked = useRef(false);
   const press = () => {
@@ -249,8 +249,8 @@ function Timetable({ point, rail }: { point: [number, number]; rail: RailVisibil
     asked.current = true;
     void import("./lib/stationTimetable.ts").then(
       async (module) => {
-        const times = await module.requestTimetable(point);
-        setFound({ rows: times ? module.timetableRows(times, rail) : null, module });
+        const times = await module.requestTimetable(point, ferry);
+        setFound({ rows: times ? module.timetableRows(times, rail) : null, ferries: module.ferriesOnly(times), module });
       },
       // Its code could not be loaded (offline): not busy, and the next press asks again.
       () => {
@@ -265,7 +265,7 @@ function Timetable({ point, rail }: { point: [number, number]; rail: RailVisibil
         {TIMETABLE_WORD}
       </button>
       {found && (
-        <ul id={listId} className="station-timetable" aria-label={found.module.TIMETABLE_LABEL} tabIndex={0} hidden={!open}>
+        <ul id={listId} className="station-timetable" aria-label={found.module.timetableLabel(found.ferries)} tabIndex={0} hidden={!open}>
           {found.rows && found.rows.length > 0 ? (
             found.rows.map((row) => (
               <li key={row.key}>
@@ -274,7 +274,7 @@ function Timetable({ point, rail }: { point: [number, number]; rail: RailVisibil
               </li>
             ))
           ) : (
-            <li>{found.rows ? found.module.NO_TRAINS : found.module.NO_TIMETABLE}</li>
+            <li>{found.rows ? found.module.noneLeft(found.ferries) : found.module.NO_TIMETABLE}</li>
           )}
         </ul>
       )}

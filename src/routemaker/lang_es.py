@@ -213,6 +213,7 @@ ES: dict[str, str] = {
     ),
     "No bikes on this train: park yours at {place}.": "No se permiten bicicletas en este tren: deje la suya en {place}.",
     "No bikes on this bus: park yours at {place}.": "No se permiten bicicletas en este autobús: deje la suya en {place}.",
+    "No bikes on this ferry: park yours at {place}.": "No se permiten bicicletas en este ferry: deje la suya en {place}.",
     "No bikes on part of this trip: park yours at {place}.": "No se permiten bicicletas en parte de este viaje: deje la suya en {place}.",
     "Park your bike and go in: about {m} min.": "Deje su bicicleta y entre: unos {m} min.",
     "Park your bike: about {m} min.": "Deje su bicicleta: unos {m} min.",
@@ -221,14 +222,18 @@ ES: dict[str, str] = {
         "Unos {m} min para salir de la estación, por el ascensor."
     ),
     "About {m} min out of the station.": "Unos {m} min para salir de la estación.",
+    "Allow {m} min to board.": "Calcule {m} min para embarcar.",
+    "Allow {m} min to get off.": "Calcule {m} min para desembarcar.",
     " or ": " o ",
     "bus {name}": "autobús {name}",
     "train {name}": "tren {name}",
+    "ferry {name}": "ferry {name}",
     "Put your bike on the front rack of {vehicle}": (
         "Ponga su bicicleta en el portabicicletas delantero del {vehicle}"
     ),
     "Change to {vehicle}": "Cambie al {vehicle}",
     "Board {vehicle}": "Suba al {vehicle}",
+    "Take {vehicle}": "Tome el {vehicle}",
     # Stop-by-stop transit (2026-11-02): the way the line runs, by its last stop.
     "{vehicle} toward {place}": "{vehicle} en dirección a {place}",
     "ride {m} min to {place}": "viaje {m} min hasta {place}",
@@ -252,8 +257,10 @@ ES: dict[str, str] = {
     ),
     "no later bus within the hour": "no hay otro autobús en la próxima hora",
     "no later train within the hour": "no hay otro tren en la próxima hora",
+    "no later ferry within the hour": "no hay otro ferry en la próxima hora",
     "next bus after that: {time} {source}": "siguiente autobús: {time} {source}",
     "next train after that: {time} {source}": "siguiente tren: {time} {source}",
+    "next ferry after that: {time} {source}": "siguiente ferry: {time} {source}",
     # ---- A Bikeshare plan's steps and summary (core.bikeshare; routing audit D30) ----
     "Walk {distance} to an e-bike parked outside a dock, and unlock it with the operator's app.": (
         "Camine {distance} hasta una bicicleta eléctrica estacionada fuera de una estación y"

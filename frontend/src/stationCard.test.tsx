@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import * as maplibregl from "maplibre-gl";
 import { click, renderHtml, spokenText } from "./testSupport/render.ts";
 import { attachRailInteraction } from "./railInteraction.ts";
-import { clearStationTimes } from "./lib/stationTimes.ts";
+import { cachedStationTimes, clearStationTimes } from "./lib/stationTimes.ts";
 import { stopFeatures, type MapStop } from "./lib/transitStops.ts";
 import type { LonLat } from "./lib/geo.ts";
 import type { Station, StationRole } from "./lib/railStations.ts";
@@ -125,6 +125,21 @@ test("a bus stop's card asks for its buses and says them as buses", async () => 
   // A bus stop's times are its buses, not "Trains".
   assert.equal(spokenText(screen.get("list", "Buses")), "bus 46 to Medical Center 5:42 pm, scheduled");
   assert.equal(screen.all("list", "Trains").length, 0);
+});
+
+test("a dock's card asks for its ferries, its Timetable too; a train station at the same point still asks for trains", async () => {
+  const dock = stopCard({ system: "Harbor Ferry", name: "Pier 1", lon: -74, lat: 40.7, bus: false, ferry: true });
+  const { screen, asked } = await openCard(dock, TIMES("Harbor Ferry", "ferry", "Point", "Island"));
+  assert.deepEqual(asked, ["/api/transit/station-times?lon=-74.00000&lat=40.70000&ferry=1"]);
+  assert.equal(spokenText(screen.get("list", "Ferries")), "Harbor Ferry Point to Island 5:42 pm, scheduled");
+  await click(screen.button("Timetable"));
+  await until(() => asked.length === 2);
+  assert.equal(asked[1], "/api/transit/station-times?lon=-74.00000&lat=40.70000&ferry=1&all=1");
+  // The dock's kept answer is not the station's.
+  assert.ok(cachedStationTimes(dock.point, undefined, false, true));
+  assert.equal(cachedStationTimes(dock.point), undefined);
+  const station = await openCard({ ...dock, id: "stop:r:-74,40.7", ferry: undefined }, TIMES("Shore Rail", "rail", "Shore", "Inland"));
+  assert.deepEqual(station.asked, ["/api/transit/station-times?lon=-74.00000&lat=40.70000"]);
 });
 
 // The owner, 2026-12-20: "When pressing the bus stop, look up the live data" (core.live_arrivals, v0.46.0).

@@ -2597,7 +2597,19 @@ rail first; the page asks for a box snapped to a grid (1 degree, 0.05 at bus zoo
 limited to 120 a minute per address (`ratelimit.TRANSIT_STOPS`). Without the file the answer is no
 stops, and the map shows Metro and the Penn Line as before; a file that cannot be read is a 503 and
 draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus=1` for a bus stop
-(the buses within 30 m), and its trains otherwise.
+(the buses within 30 m), with `ferry=1` for a ferry dock, and its trains otherwise.
+
+**Ferries (v0.50.0).** A systems.json entry with `mode` `ferry` is a scheduled ferry; none is
+installed yet. Where a feed also has buses or trains, `route_types` `[4]` takes the ferries alone.
+A dock is kept as a station: shown from zoom 10, with next departures each way and a Timetable. Its
+map mark is a boat on a teal tile, and operators whose docks share a point share one mark. No line
+is drawn on the map but a planned trip's. A trip allows 2 minutes to board and 2 to get off
+(`core.transit.ACCESS_DOCK_S`: our default, unmeasured). The step's only words on the bike are the
+entry's `bike.rule`, so write the agency's own rule there. Platforms join as one dock by GTFS
+parent only, never by name. For an agency with many routes set `idle_notes` false, or a trip lists
+every route not running. Shared words still name only trains and buses; change them with the first
+ferry: the timing note, the map note, and an on-board phrase for ferries where the shared one means a
+car (Thai, Vietnamese, Pashto).
 
 **Line colours (v0.45.0).** A rail station's `colors` in `/api/transit/stops` and each line's
 `color` in `/api/transit/station-times` are the feed's GTFS `route_color` ("#FB1303"), which

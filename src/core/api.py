@@ -4446,11 +4446,13 @@ class TransitStepOut(Schema):
         "light-rail",
         "subway",
         "bus",
+        "ferry",
     ] = Field(
         description=(
             "`ride` your own bike; `take` walk to a bikeshare dock and take a bike; `bikeshare`"
-            " ride it and dock it; `walk`; `enter` and `exit` a station; and a transit leg by"
-            " its system's mode: `metro` (WMATA), `rail` (MARC), `light-rail`, `subway`, `bus`."
+            " ride it and dock it; `walk`; `enter` and `exit` a station or a ferry; and a transit"
+            " leg by its system's mode: `metro` (WMATA), `rail` (MARC), `light-rail`, `subway`,"
+            " `bus`, `ferry`."
         )
     )
     system: str | None = Field(
@@ -4562,7 +4564,9 @@ class TransitStepOut(Schema):
 
 
 class TransitOptionLegOut(Schema):
-    mode: Literal["walk", "ride", "bikeshare", "metro", "rail", "light-rail", "subway", "bus"]
+    mode: Literal[
+        "walk", "ride", "bikeshare", "metro", "rail", "light-rail", "subway", "bus", "ferry"
+    ]
     system: str | None = Field(default=None, description='A transit leg\'s system: "Metro".')
     lines: list[str] = Field(description='Its lines or routes: ["Red Line"], ["C53"].')
     minutes: int
@@ -7464,6 +7468,10 @@ class StationTimesIn(Schema):
         default=False,
         description="A bus stop's card (GET /api/transit/stops): its buses, not trains.",
     )
+    ferry: bool = Field(
+        default=False,
+        description="A ferry dock's card: its ferries, not trains. Ignored with `bus`.",
+    )
     all: bool = Field(
         default=False,
         description=(
@@ -7623,12 +7631,17 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
     moment = transit.moment_of(when)
     timetable = params.all and not params.bus
     found = transit.station_times(
-        schedule, (params.lon, params.lat), when, bus=params.bus, timetable=timetable
+        schedule,
+        (params.lon, params.lat),
+        when,
+        bus=params.bus,
+        timetable=timetable,
+        ferry=params.ferry,
     )
     # Live values only for now: a time asked for (`at`) is the timetable's alone.
     live = (
         None
-        if params.at or params.bus
+        if params.at or params.bus or params.ferry
         else transit_live.station((params.lon, params.lat), wmata_live.client.snapshot())
     )
     # The agencies' live arrivals at this stop (the owner, 2026-12-20: "When pressing the bus
@@ -7637,7 +7650,9 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
     arrivals = (
         []
         if params.at or params.all
-        else live_arrivals.arrivals(schedule, (params.lon, params.lat), params.bus, now)
+        else live_arrivals.arrivals(
+            schedule, (params.lon, params.lat), params.bus, now, ferry=params.ferry
+        )
     )
     # Live arrivals are kept 15 s (the page's own cache matches, lib/stationTimes.ts), so with the
     # feed's own 30 s a prediction is at most about a minute old; the minutes are counted on the
@@ -7676,7 +7691,7 @@ class MapStopOut(Schema):
     name: str
     lon: float
     lat: float
-    bus: bool = Field(description="A bus stop; else a rail station.")
+    bus: bool = Field(description="A bus stop; else a rail station or a ferry dock.")
     bike: Literal["yes", "no", "unclear"] = Field(
         default="yes",
         description=(
@@ -7705,6 +7720,10 @@ class MapStopOut(Schema):
             " shows it only fully zoomed in."
         ),
     )
+    ferry: bool = Field(
+        default=False,
+        description="A ferry dock, shown from a station's zooms; no other stop has it.",
+    )
 
 
 class TransitStopsOut(Schema):
@@ -7716,6 +7735,7 @@ class TransitStopsOut(Schema):
     "/transit/stops",
     response={200: TransitStopsOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut, 503: BusyOut},
     summary="The transit stations and bus stops inside a box, for the map's transit layer",
+    exclude_unset=True,  # `ferry` is said of a dock alone
 )
 @decorate_view(ratelimit.rate_limited(ratelimit.TRANSIT_STOPS), errors_as_json)
 def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse):
@@ -7753,6 +7773,7 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
                 "colors": list(stop.colors),
                 "rule": stop.rule or None,
                 "commuter": stop.commuter,
+                **({"ferry": True} if stop.ferry else {}),
             }
             for stop in found
         ],
