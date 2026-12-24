@@ -1163,7 +1163,7 @@ alerts page. The scheduled agent described next reads them every hour too.</li>
 <li><strong>The closure agent</strong> {c("rm_closure_agent")}: many agencies post closures only as
 words on a web page: NOVA Parks (the W&amp;OD Trail), the C&amp;O Canal National Historical Park (by towpath
 milepost), Anne Arundel County Recreation and Parks (the B&amp;A Trail), Montgomery Parks (Rock Creek, Sligo Creek,
-Northwest Branch, Paint Branch, Cabin John and Little Falls), Prince George's parks, more county road pages, the
+Northwest Branch, Paint Branch, Cabin John and Little Falls), more county road pages, the
 Great Allegheny Passage (by trail mile), FDOT District One's RoadWatch, and the areas in the table above. Arlington
 has no page the agent reads yet. Every hour, day and night, a scheduled agent reads each page and:
 <ul>
