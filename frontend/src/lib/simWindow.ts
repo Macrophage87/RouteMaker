@@ -29,8 +29,8 @@ export interface SimRide {
   names: readonly { point: LonLat; name: string; label: string }[];
   /** In place of the browser's location, which is never read. */
   env: RideGeoEnv;
-  /** The label, Pause and Next turn. */
-  bar: ReactNode;
+  /** The label, with Pause and Next turn till the ride has arrived. */
+  bar(arrived: boolean): ReactNode;
   /** Ride mode's line, at the start and after each re-route: ridden from here on. */
   follow(model: RideModel): void;
   /** Ride mode's answer to Next turn: the ride placed `atM` along its line. */
@@ -56,15 +56,22 @@ export function openSimWindow(ride: string): boolean {
   return !!opened;
 }
 
-/** The ride handed to this window by the page that opened it, taken so a reload finds none; null in any other window. */
+/**
+ * The ride handed to this window by the page that opened it, taken so a reload finds none; null in any other window.
+ * With none to ride it is the ordinary app, so it gives up the name: Simulate ride there opens a window, not itself.
+ */
 export function takeSimRide(): string | null {
+  if (window.name !== NAME) return null;
   try {
-    const holder = window.name === NAME ? (window.opener as Holder | null) : null;
-    const ride = holder?.[HANDED] ?? null;
-    if (holder && ride) delete holder[HANDED];
-    return ride;
+    const holder = window.opener as Holder | null;
+    const ride = holder?.[HANDED];
+    if (holder && ride) {
+      delete holder[HANDED];
+      return ride;
+    }
   } catch {
     // Opened by another site: nothing of its page can be read.
-    return null;
   }
+  window.name = "";
+  return null;
 }

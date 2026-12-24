@@ -124,7 +124,9 @@ test("a turn ridden past stays on the card with no distance, and the turn after 
   assert.doesNotMatch(missed.card(), /\d ft|C Street/);
   assert.doesNotMatch(missed.screen.text(), /Off the planned route/, "not sooner than before: off route needs 8 s of sure fixes");
   await missed.done();
-  assert.ok(!spoken.some((s) => /C Street/.test(s)), spoken.join(" | "));
+  // From this ride's own first sentence: on a busy machine the ride before's last one can come in late.
+  const own = spoken.slice(spoken.findIndex((s) => /B Street/.test(s)));
+  assert.ok(own.length > 0 && !own.some((s) => /C Street/.test(s)), spoken.join(" | "));
 });
 
 test("past the turn that keeps off a closure and back: the turn is still said, and only a rider who takes the way through the closure is followed on it", async () => {

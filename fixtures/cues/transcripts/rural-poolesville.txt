@@ -15,8 +15,8 @@
 
 ## rural-poolesville at 8 mph, steady
     0 s      0 m  #0 left Svc Rd prepare: "In 90 feet, left onto the service road." -> said
-    4 s     14 m  #0 left Svc Rd now (urgent): "Left now onto the service road. Continue onto Elgin Road. Busy junction, no signal. Busy road." -> said
-    5 s     18 m  #2 left Wootton Ave advance: "In 450 feet, left onto Wootton Avenue. Busy junction." -> held 6.2 s, as "In 350 feet, left onto Wootton Avenue. Busy junction."
+    4 s     14 m  #0 left Svc Rd now (urgent): "Left now onto the service road. Busy junction, no signal." -> said
+    5 s     18 m  #2 left Wootton Ave advance: "In 450 feet, left onto Wootton Avenue. Busy junction." -> held 3.6 s, as "In 400 feet, left onto Wootton Avenue. Busy junction."
    31 s    111 m  #2 left Wootton Ave prepare: "In 140 feet, left onto Wootton Avenue." -> said
    39 s    139 m  #2 left Wootton Ave now (urgent): "Left now onto Wootton Avenue." -> said
   252 s    901 m  #3 hazard Fisher Ave advance: "In 500 feet, busy crossing at Fisher Avenue, no signal." -> said
@@ -44,8 +44,8 @@
 
 ## rural-poolesville at 12 mph, steady
     0 s      0 m  #0 left Svc Rd prepare: "In 90 feet, left onto the service road." -> said, cut 2.7 s in
-    3 s     16 m  #0 left Svc Rd now (urgent): "Left now onto the service road. Continue onto Elgin Road. Busy junction, no signal. Busy road." -> said
-    4 s     21 m  #2 left Wootton Ave advance: "In 450 feet, left onto Wootton Avenue. Busy junction." -> held 6.2 s, as "In 350 feet, left onto Wootton Avenue. Busy junction."
+    3 s     16 m  #0 left Svc Rd now (urgent): "Left now onto the service road. Busy junction, no signal." -> said
+    4 s     21 m  #2 left Wootton Ave advance: "In 450 feet, left onto Wootton Avenue. Busy junction." -> held 4.0 s, as "In 400 feet, left onto Wootton Avenue. Busy junction."
    19 s    102 m  #2 left Wootton Ave prepare: "In 170 feet, left onto Wootton Avenue." -> said
    26 s    139 m  #2 left Wootton Ave now (urgent): "Left now onto Wootton Avenue." -> said
   168 s    901 m  #3 hazard Fisher Ave advance: "In 500 feet, busy crossing at Fisher Avenue, no signal." -> said
@@ -73,8 +73,8 @@
 
 ## rural-poolesville at 18 mph, steady
     0 s      0 m  #0 left Svc Rd prepare: "In 90 feet, left onto the service road." -> said, cut 1.7 s in
-    2 s     16 m  #0 left Svc Rd now (urgent): "Left now onto the service road. Continue onto Elgin Road. Busy junction, no signal. Busy road." -> said
-    3 s     24 m  #2 left Wootton Ave advance: "In 400 feet, left onto Wootton Avenue. Busy junction." -> held 6.2 s, as "In 250 feet, left onto Wootton Avenue. Busy junction."
+    2 s     16 m  #0 left Svc Rd now (urgent): "Left now onto the service road. Busy junction, no signal." -> said
+    3 s     24 m  #2 left Wootton Ave advance: "In 400 feet, left onto Wootton Avenue. Busy junction." -> held 5.0 s, as "In 300 feet, left onto Wootton Avenue. Busy junction."
    10 s     80 m  #2 left Wootton Ave prepare: "In 250 feet, left onto Wootton Avenue." -> held 6.0 s, cut 0.7 s in, as "In 110 feet, left onto Wootton Avenue."
    17 s    137 m  #2 left Wootton Ave now (urgent): "Left now onto Wootton Avenue." -> said
   104 s    837 m  #3 hazard Fisher Ave advance: "In 700 feet, busy crossing at Fisher Avenue, no signal." -> said
@@ -102,8 +102,8 @@
 
 ## rural-poolesville at 12 mph, missed-turn
     0 s      0 m  #0 left Svc Rd prepare: "In 90 feet, left onto the service road." -> said, cut 2.7 s in
-    3 s     16 m  #0 left Svc Rd now (urgent): "Left now onto the service road. Continue onto Elgin Road. Busy junction, no signal. Busy road." -> said
-    4 s     21 m  #2 left Wootton Ave advance: "In 450 feet, left onto Wootton Avenue. Busy junction." -> held 6.2 s, as "In 350 feet, left onto Wootton Avenue. Busy junction."
+    3 s     16 m  #0 left Svc Rd now (urgent): "Left now onto the service road. Busy junction, no signal." -> said
+    4 s     21 m  #2 left Wootton Ave advance: "In 450 feet, left onto Wootton Avenue. Busy junction." -> held 4.0 s, as "In 400 feet, left onto Wootton Avenue. Busy junction."
    19 s    102 m  #2 left Wootton Ave prepare: "In 170 feet, left onto Wootton Avenue." -> said
    26 s    139 m  #2 left Wootton Ave now (urgent): "Left now onto Wootton Avenue." -> said
   168 s    901 m  #3 hazard Fisher Ave advance: "In 500 feet, busy crossing at Fisher Avenue, no signal." -> said
@@ -115,8 +115,8 @@
 
 ## rural-poolesville at 12 mph, weak-gps
     0 s      0 m  #0 left Svc Rd prepare: "In 90 feet, left onto the service road." -> said, cut 2.7 s in
-    3 s     16 m  #0 left Svc Rd now (urgent): "Left now onto the service road. Continue onto Elgin Road. Busy junction, no signal. Busy road." -> said
-    4 s     21 m  #2 left Wootton Ave advance: "In 450 feet, left onto Wootton Avenue. Busy junction." -> held 6.2 s, as "In 350 feet, left onto Wootton Avenue. Busy junction."
+    3 s     16 m  #0 left Svc Rd now (urgent): "Left now onto the service road. Busy junction, no signal." -> said
+    4 s     21 m  #2 left Wootton Ave advance: "In 450 feet, left onto Wootton Avenue. Busy junction." -> held 4.0 s, as "In 400 feet, left onto Wootton Avenue. Busy junction."
    19 s    102 m  #2 left Wootton Ave prepare: "In 170 feet, left onto Wootton Avenue." -> said
    26 s    139 m  #2 left Wootton Ave now (urgent): "Left now onto Wootton Avenue." -> said
   168 s    901 m  #3 hazard Fisher Ave advance: "In 500 feet, busy crossing at Fisher Avenue, no signal." -> said

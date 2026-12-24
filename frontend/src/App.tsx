@@ -330,7 +330,8 @@ import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersShee
 import { GoAddStop, GoRouteCard, GoSheet, GoTopBar, LocateButton, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
 import { useSharedLaunch } from "./app/sharedLaunch.ts";
 import { NearestFinder } from "./lib/nearestFinder.ts";
-import { NearbyStations } from "./NearbyStations.tsx";
+// Bikeshare's stations, in a fold of their own: on first use (the first-load budget).
+const NearbyStations = later(() => import("./NearbyStations.tsx").then((m) => m.NearbyStations));
 import { Fold } from "./Sidebar.tsx";
 import { BACK_LABEL, POPUP_VIEWS, ROUTE_FOLD_GROUP, SHEET_TITLES, backFrom, openOnto, type Opened } from "./lib/sidebar.ts";
 import { announceLevel, readAnnounceChoice, saysExtra, writeAnnounceChoice, type AnnounceChoice, type AnnounceLevel } from "./lib/announceLevel.ts";
@@ -407,7 +408,7 @@ import { KIND_ICON, MAX_NOTES, PAGE_NOTES, noteIcon, notesFit, type NoteIcon, ty
 import { StopNameDialog, type StopNameAsk } from "./StopNameDialog.tsx";
 import { editStop } from "./lib/stopEdit.ts";
 import { LOAD_ROUTE, keptChoice, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
-import { SIMULATE_BIKE_ONLY, SIMULATE_RIDE, askBeforeStart, canSimulate, looksLikePhone, rememberStartAnyway, simulatesRides } from "./lib/startOnComputer.ts";
+import { SIMULATE_BIKE_ONLY, SIMULATE_RIDE, askBeforeStart, cannotSimulate, looksLikePhone, rememberStartAnyway, simulatesRides } from "./lib/startOnComputer.ts";
 import { openSimWindow, simNow, type SimRide } from "./lib/simWindow.ts";
 import type { ShareCardSource } from "./ShareCardDialog.tsx";
 const WeatherSheet = later(() => import("./WeatherSheet.tsx").then((m) => m.WeatherSheet));
@@ -5088,10 +5089,12 @@ export function App() {
   const simulating = useRef(false);
   const simulate = () => {
     if (!shown || oldRouteNow.current || points !== pointsRef.current || preset !== rideRef.current.preset || simulating.current) return;
-    if (!canSimulate(shown)) return announce(SIMULATE_BIKE_ONLY);
+    if (noSim) return announce(SIMULATE_BIKE_ONLY);
     const leg = rideLegOf(shown, routedPoints, routedLoop);
     let ride = "";
-    const fixed = fixedRide(leg, sharedOpenNow.current?.answer === shown ? sharedOpenNow.current : null, false);
+    // Fixed where Start's would be: a link shared as a ride, a fixed saved route.
+    const opened = sharedOpenNow.current?.answer === shown ? sharedOpenNow.current : null;
+    const fixed = fixedRide(leg, opened ?? (shown.geometry.coordinates === fixedLine.current ? { ride: true } : null), false);
     // The ride as Resume would have it, kept in this text alone.
     keepLeftRide({ route: shown, points: routedPoints, loop: routedLoop, preset: leg.preset, dials: rideDials({ ...planDials, closuresNow: true, startAt: undefined }, shown), fixed }, VIA_MARKS, Date.now(), { getItem: () => null, setItem: (_, text) => void (ride = text), removeItem: () => undefined });
     // Its places' names too, as typed or found here.
@@ -6215,6 +6218,8 @@ export function App() {
 
   const stale = status.kind === "loading" || status.kind === "waiting";
   const shown = status.kind === "error" || status.kind === "confirm" ? null : route;
+  // A computer's Start on a route that cannot be simulated: unavailable, the reason with it (RoutePanel start-ride-hint).
+  const noSim = !!shown && cannotSimulate(shown);
   // Go: the route shown is not the plan's any more (a new destination, stop, ride type or setting), its own still to come:
   // Start ride waits for that one. A route only planned again for the same plan (the ice level, a trip missed) can still
   // be started, and with no signal the last route can too, unless it goes somewhere else.
@@ -8062,7 +8067,7 @@ export function App() {
           // default"): the route these changes planned, ridden at once; the changes are saved as they are made. The
           // same Start as the route panel's, closing the settings first.
           end:
-            mode === "go" && shown && !stale && !oldRoute && !riding && rideableRoute(shown) && !(simulatesRides() && !canSimulate(shown)) ? (
+            mode === "go" && shown && !stale && !oldRoute && !riding && rideableRoute(shown) && !noSim ? (
               <div className="actions ride-sheet-start">
                 <button
                   type="button"
@@ -8674,7 +8679,7 @@ export function App() {
           )}
           {/* Its description is the card's line on what a ride does (RoutePanel start-ride-hint). */}
           {barStart && shown && (
-            <button type="button" ref={startRideRef} className="secondary plan-bar-route plan-bar-start" onClick={pressStart} aria-label={startWords(shown).join("")} aria-describedby="start-ride-hint" aria-busy={rideOpening === "start" || undefined} aria-disabled={rideOpening === "start" || (simulatesRides() && !canSimulate(shown)) || undefined}>
+            <button type="button" ref={startRideRef} className="secondary plan-bar-route plan-bar-start" onClick={pressStart} aria-label={startWords(shown).join("")} aria-describedby="start-ride-hint" aria-busy={rideOpening === "start" || undefined} aria-disabled={rideOpening === "start" || noSim || undefined} title={noSim ? SIMULATE_BIKE_ONLY : undefined}>
               <Icon name="play" size={20} />
               {startWords(shown)[0]}
               <span className="plan-bar-wide">{startWords(shown)[1]}</span>

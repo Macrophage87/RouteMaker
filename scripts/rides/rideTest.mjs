@@ -62,7 +62,7 @@ const SCENARIOS = {
   }),
   "final-walk": () => {
     const route = made(MALL, 0, [[null, "First Street", 300], ["right", "Second Street", 240]]);
-    return { route: { ...route, walk_in: { start: null, end: walkOf(route.geometry.coordinates.at(-1), 90) } }, does: [], known: { check: ARRIVAL, words: /"You have arrived[^"]*" \d+ m before the end$/, why: "the walk ends 40 m from the destination as the crow flies (lib/onward.ts WALK_END_M), with a turn still to make" } };
+    return { route: { ...route, walk_in: { start: null, end: walkOf(route.geometry.coordinates.at(-1), 90) } }, does: [] };
   },
 };
 /** A route file: a plain /api/route answer, or one kept under `route` or `j`, with the request's points if it has them. */
