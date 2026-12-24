@@ -5743,7 +5743,7 @@ the first host to run it is the first test of it.
    ```sh
    export DATA_ROOT=/srv/routemaker/data   # the same value as DATA_ROOT in .env
    sudo mkdir -p "$DATA_ROOT/reference/inputs" && sudo chown 10001:10001 "$DATA_ROOT/reference/inputs"
-   # then copy tl_2024_us_uac20.geojson, vdot-aadt-2024.geojson and
+   # then copy tl_2024_us_uac20.geojson, vdot-aadt-2025.geojson and
    # ddot-aadt-2024.geojson into "$DATA_ROOT/reference/inputs"
    ```
 
@@ -5757,37 +5757,38 @@ the first host to run it is the first test of it.
    docker compose exec -T rebuild python3 scripts/install_reference_data.py \
        --data-root /data --extract /data/extracts/source.osm.pbf \
        --urban-areas /data/reference/inputs/tl_2024_us_uac20.geojson \
-       --volume /data/reference/inputs/vdot-aadt-2024.geojson \
-           --volume-source vdot --volume-year 2024 --aadt-property ADT \
+       --volume /data/reference/inputs/vdot-aadt-2025.geojson \
+           --volume-source vdot --volume-year 2025 --aadt-property ADT \
        --volume /data/reference/inputs/ddot-aadt-2024.geojson \
            --volume-source ddot --volume-year 2024 --aadt-property AADT
    ```
 
    **The Virginia file's count is `ADT`, not `AADT`.** VDOT's export
-   (`vdot-aadt-2024.geojson`) has no `AADT` field, and the installer's default
+   (`vdot-aadt-2025.geojson`) has no `AADT` field, and the installer's default
    property is `AADT`, so without `--aadt-property ADT` it reads **0 count lines**
    from it and says so only in its `... 0 count lines from vdot (state)` line, with
    exit 0; every Virginia road is then graded with no count. `--aadt-property`
    pairs with the `--volume` files like `--volume-year`: give it once for all, or
-   once per file in order. The installer prints one line a file: VDOT 36,808 count
-   lines, DDOT 8,323 (2026-10-11).
+   once per file in order. The installer prints one line a file: VDOT 127,939
+   count lines (2026-12-24), DDOT 8,323 (2026-10-11).
 
-   **Traffic counts must cover the whole map.** That Virginia file is a cut of VDOT's
-   statewide layer to Northern Virginia, and it stayed in use after the map grew: the rest of
-   Virginia had no counts. Give VDOT's statewide file instead, and check it again whenever the
-   map grows. It is fetched like the other agency layers (the owner's go per download):
+   **Traffic counts must cover the whole map.** Check that whenever the map grows. Until
+   2026-12-24 the Virginia file was `vdot-aadt-2024.geojson`, a cut to Northern Virginia, and the
+   rest of Virginia had no counts. The statewide file above replaces it and any other cut. It
+   is fetched like the other agency layers (the owner's go per download):
 
        python3 scripts/fetch_agency_layer.py --slug vdot-aadt-2025 --credit VDOT \
            --item 558fde82244b440294d831a3f815338f \
            --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0 \
            --bbox=-83.7,36.5,-75.2,39.5 --out-dir ~/rmdata/datasets/vdot-aadt-YYYYMMDD
 
-   (125,882 sections with a line). Copy `vdot-aadt-2025/vdot-aadt-2025.geojson` from there into
-   `reference/inputs` and install it with `--volume-source vdot --volume-year 2025
-   --aadt-property ADT` **in place of** the old file, never beside it, in one run with every
-   other state's `--volume`: `volume.json` is rewritten from the files given. The rebuild's log
-   warns `no traffic count on any main road in N map square(s) of VA` where a state's file falls
-   short (`states.uncounted_squares`). Some ground may have none published.
+   (125,882 sections with a line; one in several pieces makes several count lines). Copy
+   `vdot-aadt-2025/vdot-aadt-2025.geojson` from there into `reference/inputs` and install it
+   with `--volume-source vdot --volume-year 2025 --aadt-property ADT` **in place of** any
+   older VDOT count file, never beside one, in one run with every other state's `--volume`:
+   `volume.json` is rewritten from the files given. The rebuild's log warns `no traffic count
+   on any main road in N map square(s) of VA` where a state's file falls short
+   (`states.uncounted_squares`). Some ground may have none published.
    New counts don't change reviewed ratings by themselves, but list roads whose count no longer
    fits the one they were rated on as "facts changed since rated".
 
@@ -5804,7 +5805,7 @@ the first host to run it is the first test of it.
    street as rural. Run it with `--extract` and
    `--urban-areas` only: the command above also rewrites `volume.json` from just the
    `--volume` pairs it names, which drops MDOT SHA's counts (and the 10,000-row minimum
-   does not catch it, with about 45,000 rows left). The
+   does not catch it, with about 136,000 rows left). The
    `2026-10-30-owner-wv-county-roads.json` override file assumes it (fixtures/overrides/README.md).
 
    ```sh
@@ -10825,8 +10826,10 @@ the defaults, so build those here.
    stopped send on with the same `--areas`; a stage dumped for other areas, or an OLD run
    restamped for them, is refused. A trial's result installs as usual (`import-result.sh`
    without `--swap` restores it as the staging schema, for the rating export), but `--swap`
-   refuses it until `.env`'s `RM_COVERAGE_AREAS` names the run's areas (or
-   `--allow-other-areas`).
+   refuses it until `.env`'s `RM_COVERAGE_AREAS` names the run's areas, in any order (or
+   `--allow-other-areas`). The swap reads them from the run's `in/MANIFEST.txt`, so it needs the
+   AWS sign-in too; if it stops at "cannot read", sign in or pass `--profile`, and leave
+   `RM_COVERAGE_AREAS` alone.
 
 2. **On the box:** start it, open **Connect, Session Manager**, then
 
@@ -11064,7 +11067,7 @@ the defaults, so build those here.
    the routers, the off-road one where it runs, and pre-draws the stress tiles. Then the
    post-swap probes ("Bicycle closures in the tiles", step 3). If the dry run listed
    later access overrides, the swap refuses; send a fresh run, or let them wait for the
-   next rebuild with `scripts/cloud/import-result.sh --swap "$RUN_URL" --
+   next rebuild with `scripts/cloud/import-result.sh --profile <name> --swap "$RUN_URL" --
    --accept-later-overrides`.
 
 5. **Once, for a run whose inputs the older `send-inputs.sh` sent** (before v0.7.0's, e.g. the
