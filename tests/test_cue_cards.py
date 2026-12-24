@@ -422,3 +422,15 @@ def test_flagged_junctions_ridden_straight_are_cautions_as_in_ride() -> None:
     ]
     assert rows[1]["reason"] == "Crossing"
     assert rows[3]["then"] == "then right onto Bethesda Trolley Trl"
+
+
+def test_a_walks_climb_is_not_known_so_not_written() -> None:
+    def small(answer: dict) -> str:
+        header = cue_cards.pages(answer, "Walk")["header"](None)[0]
+        return " ".join(
+            text for glyphs, _x, _y, text in header if glyphs is cue_cards.cue_glyphs_small
+        )
+
+    walk = {**_answer([_stretch(0, "A Street")], 500), "climb_m": 0.0, "descent_m": 0.0}
+    assert "0.3 mi" in small(walk) and "Climb" not in small(walk)
+    assert "Climb 98 ft" in small({**walk, "climb_m": 30.0})

@@ -1,5 +1,5 @@
 import { Icon } from "./Icon.tsx";
-import { alertLine, galeLine, nwsLinkName, NWS_LINK, RAIN_CREDIT, RAIN_CREDIT_NAME, RAIN_CREDIT_URL, rainLine, stormLine, WEATHER_DISMISS_NAME, type WeatherReport } from "./lib/weather.ts";
+import { alertLine, ALERTS_UNCHECKED, galeLine, nwsLinkName, NWS_LINK, RAIN_CREDIT, RAIN_CREDIT_NAME, RAIN_CREDIT_URL, rainLine, stormLine, WEATHER_DISMISS_NAME, type WeatherReport } from "./lib/weather.ts";
 import { t } from "./lib/i18n.ts";
 
 /**
@@ -8,7 +8,9 @@ import { t } from "./lib/i18n.ts";
  * in the bottom panel, with Dismiss as a big button at its side (Stephen 2026-10-24: "Make dismiss a big button on the
  * side. People will see this riding"). `part` splits it for Go (the owner's P1, 2026-10-28): the alerts under the
  * totals, the rain with the warnings; "all" is both, once each. In a ride (`riding`) a thunderstorm or gale coming
- * (Stephen 2026-12-04) shows after the alerts; before Start the weather sheet has those.
+ * (Stephen 2026-12-04) shows after the alerts; before Start the weather sheet has those. Alerts the server could not
+ * check are said after the ones found ("unchecked" is that line alone, under the ride weather line); in a ride only
+ * with something else to show (weatherToShow), so a missed check never brings the panel up.
  */
 export function WeatherLines({
   report,
@@ -21,13 +23,14 @@ export function WeatherLines({
   riding: boolean;
   now: number;
   onDismiss?: () => void;
-  part?: "all" | "alerts" | "rain";
+  part?: "all" | "alerts" | "rain" | "unchecked";
 }) {
-  const alerts = part === "rain" ? [] : (report?.alerts ?? []);
-  const rain = part === "alerts" ? null : (report?.rain ?? null);
+  const alerts = part === "rain" || part === "unchecked" ? [] : (report?.alerts ?? []);
+  const unchecked = part !== "rain" && !!report?.unchecked.includes("alerts");
+  const rain = part === "alerts" || part === "unchecked" ? null : (report?.rain ?? null);
   const storm = riding ? (report?.storm ?? null) : null;
   const gale = riding ? (report?.gale ?? null) : null;
-  if (!report || (alerts.length === 0 && !rain && !storm && !gale)) return null;
+  if (!report || (alerts.length === 0 && !unchecked && !rain && !storm && !gale)) return null;
   return (
     <div className={onDismiss ? "weather-lines weather-riding" : `weather-lines weather-${part}`}>
       <ul className="note-lines" role="list">
@@ -42,6 +45,12 @@ export function WeatherLines({
             </span>
           </li>
         ))}
+        {unchecked && (
+          <li className="note-line hint">
+            <Icon name="weather" size={16} />
+            <span className="note-text">{ALERTS_UNCHECKED}</span>
+          </li>
+        )}
         {storm && (
           <li className="note-line notice weather-alert weather-storm">
             <Icon name="warn" size={16} />

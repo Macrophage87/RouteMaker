@@ -1,5 +1,5 @@
 /**
- * Every ride of a transit trip coloured by traffic stress (v0.7.0; Stephen: "When a trip includes a
+ * Every ride of a transit trip colored by traffic stress (v0.7.0; Stephen: "When a trip includes a
  * mix of modes, it doesn't seem to include the LTS of the section towards the destination"). The API
  * now routes each later ride as it routes the first, and gives its step `stress_spans` along its
  * routed `coordinates`; the map cuts it into the route's own sections, the legend counts it, and the
@@ -130,7 +130,7 @@ test("a screen reader hears each ride's stress in the route chart's words, the f
   const summary = readFileSync(new URL("../TransitSummary.tsx", import.meta.url), "utf8");
   assert.match(summary, /stepStressSaid\(step, lineSpans\)/);
   assert.match(summary, /\{RIDES_LEGEND\}/);
-  assert.match(RIDES_LEGEND, /Every ride is coloured by traffic stress/);
+  assert.match(RIDES_LEGEND, /Every ride is colored by traffic stress/);
   const panel = readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /lineSpans=\{route\.stress_spans\}/);
   const breakdown = readFileSync(new URL("../FacilityBreakdown.tsx", import.meta.url), "utf8");

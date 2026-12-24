@@ -1,4 +1,5 @@
 /** What the GPX section says, and the export's name and description. */
+import { climbKnown } from "./climbKnown.ts";
 import type { RouteProfile, RouteResponse } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
@@ -35,11 +36,9 @@ export function exportFileName(route: Pick<RouteResponse, "preset" | "distance_m
   return `routemaker-${route.preset}-${mi(route.distance_m).replace(".", "_")}mi.gpx`;
 }
 
-export function exportDescription(route: Pick<RouteResponse, "preset" | "distance_m" | "climb_m" | "descent_m">): string {
-  return (
-    `${presetSaid(route.preset)}. ${milesText(route.distance_m)}, ` +
-    `climb ${feetText(route.climb_m)}, descent ${feetText(route.descent_m)}. Planned with RouteMaker.`
-  );
+export function exportDescription(route: Pick<RouteResponse, "preset" | "distance_m" | "climb_m" | "descent_m"> & Partial<Pick<RouteResponse, "profile" | "offline">>): string {
+  const climb = climbKnown(route) ? `, climb ${feetText(route.climb_m)}, descent ${feetText(route.descent_m)}` : "";
+  return `${presetSaid(route.preset)}. ${milesText(route.distance_m)}${climb}. Planned with RouteMaker.`;
 }
 
 /** The ride type and the sliders the route was planned with, in words (rte/desc). */
