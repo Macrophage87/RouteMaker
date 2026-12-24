@@ -15,6 +15,7 @@ import { lineAlong, measureMap, routeLengthM } from "./navigate.ts";
 import { KM_M, MARKER_EVERY, MILE_M, markerMinZooms } from "./routeMiles.ts";
 import { pointAlong } from "./trackMatch.ts";
 import { ROUTE_TRAIL_SIGN_LAYER } from "./routeTrailLayers.ts";
+import { transitOf, transitRideLines } from "./transit.ts";
 import { units, type Units } from "./units.ts";
 import { accessibilityOn } from "../stressStyle.js";
 
@@ -41,7 +42,7 @@ const BOW = 2;
 const CLEAR_ZOOM = 14;
 
 type ArrowRoute = Pick<RouteResponse, "geometry" | "distance_m" | "leg_ends" | "description"> &
-  Partial<Pick<RouteResponse, "intersections" | "barriers" | "road_hazards" | "steep_grades">>;
+  Partial<Pick<RouteResponse, "intersections" | "barriers" | "road_hazards" | "steep_grades" | "transit">>;
 
 const arrowSize = (strong: boolean) => (strong ? 1.45 : 1.1);
 const minZooms = (u: Units) => LEVELS.map(([, zoom]) => markerMinZooms(u).dot + zoom);
@@ -146,6 +147,9 @@ interface ArrowMap {
  */
 export function setRouteArrows(map: ArrowMap, route: ArrowRoute | null | undefined, focus: LegFocus | null | undefined): void {
   const data = routeArrowFeatures(route, focus);
+  // A transit trip's later rides, each a line of its own.
+  for (const coordinates of transitRideLines(route && transitOf(route)))
+    data.features.push(...routeArrowFeatures({ geometry: { type: "LineString", coordinates }, distance_m: lineAlong(coordinates).at(-1) ?? 0, leg_ends: [coordinates.length - 1] } as ArrowRoute).features);
   const source = map.getSource(ROUTE_ARROW_SOURCE_ID) as { setData(data: unknown): void } | undefined;
   if (!source) {
     map.addSource(ROUTE_ARROW_SOURCE_ID, { type: "geojson", data });

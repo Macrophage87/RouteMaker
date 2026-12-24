@@ -352,10 +352,10 @@ test("signs that would overlap on screen join into one, the worst first, and par
     assert.ok(g.every((x) => Math.abs(x - g[0]) < CLOSURE_JOIN_PX));
     assert.ok(signs.slice(i + 1).every((o) => Math.abs(o[0] - g[0]) >= CLOSURE_JOIN_PX));
   });
-  // A route's closure with its own button keeps its own sign, but for what is on its exact spot.
+  // A route's closure joins too (its button is in the list card); one routed through keeps its own sign, with its Undo.
   const own = near("own", -77.0412, { effect: "routed_round", can_bypass: true });
   const routed = near("through", -77.0413, { bypassed: true, can_bypass: true });
-  assert.deepEqual(ids(13, [...heap, own, routed, near("under", -77.0412, { severity: "amber" })]).sort(), [["closed", "lane", "permit"], ["own", "under"], ["through"]]);
+  assert.deepEqual(ids(13, [...heap, own, routed, near("under", -77.0412, { severity: "amber" })]).sort(), [["closed", "own", "under", "lane", "permit"], ["through"]]);
 });
 
 test("a sign for many names its worst three and says how many more; its card lists them all", () => {

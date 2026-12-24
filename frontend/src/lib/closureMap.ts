@@ -171,7 +171,7 @@ export function mergeClosures(route: readonly ClosureItem[], area: readonly Clos
 /**
  * The closures that get a marker. A reviewer's closure is one zone per road piece ("reviewer-<closure>-<piece>"), so
  * Lake Frank's trail closure was ten barriers in a row: with no route, one marker per closure, on its middle piece,
- * and every piece still drawn red. A route's pieces keep a marker each, since each has its own "Route through anyway".
+ * and every piece still drawn red. A route's pieces are not joined, since each has its own "Route through anyway".
  * A DDOT project advisory's closure (v0.12.4) is one zone per line too ("ddot_advisory-<closure>-<line>"), and so
  * is a Purple Line update's (v0.13.0, "purple_line-<closure>-<line>") and a Fairfax park alert's (v0.22.0, "fcpa-<closure>-<line>"), and planned work's (v0.17.0, a ProTrack+
  * project's or a WSSC water main's lines: "protrack-<id>-<line>", "wssc-<id>-<line>"), as is a closure from Maryland's
@@ -368,19 +368,18 @@ const closureRank = (i: ClosureItem) => (i.bypassed ? 3 : i.effect === "possible
 
 /**
  * The closures one sign stands for at this zoom, each group's worst first: the sign stands on that one. Each group
- * is within `joinPx` of its sign, whatever way the map is moved or turned. A route's closure with its own button
- * ("Route through anyway", Undo) joins only those on its exact spot.
+ * is within `joinPx` of its sign, whatever way the map is moved or turned. One the rider routes through (Undo)
+ * joins only those on its exact spot, so its sign is never lost under a red one.
  */
 export function closureGroups(items: readonly ClosureItem[], zoom: number, joinPx = CLOSURE_JOIN_PX): ClosureItem[][] {
   const world = 512 * 2 ** zoom;
-  const own = (i: ClosureItem) => closureCard(i).action !== null;
   const signs: { x: number; y: number; own: boolean; group: ClosureItem[] }[] = [];
   for (const group of atSameSpot([...items].sort((a, b) => closureRank(a) - closureRank(b)), (i) => i.point)) {
     // Web Mercator pixels, as MapLibre draws (512 px tiles).
     const [lon, lat] = group[0].point;
     const x = (lon / 360) * world;
     const y = (Math.asinh(Math.tan((lat * Math.PI) / 180)) / (2 * Math.PI)) * world;
-    const alone = group.some(own);
+    const alone = group.some((i) => i.bypassed);
     const near = alone ? undefined : signs.find((s) => !s.own && Math.hypot(s.x - x, s.y - y) < joinPx);
     if (near) near.group.push(...group);
     else signs.push({ x, y, own: alone, group: [...group] });

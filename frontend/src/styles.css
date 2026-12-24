@@ -10044,11 +10044,14 @@ details.fold > summary .icon {
   text-align: center;
 }
 /* The accessibility switch (MapView.tsx sets strong-marks): a 44 px target round the 28 px sign (signs nearer than that are one), and a larger count. */
-.strong-marks .closure-marker:not(.closure-bypassed)::before {
+.strong-marks .closure-marker::before {
   content: "";
   position: absolute;
   inset: -8px;
   border-radius: 50%;
+}
+.strong-marks .closure-bypassed::before {
+  inset: -13px;
 }
 .strong-marks .closure-count {
   min-width: 22px;

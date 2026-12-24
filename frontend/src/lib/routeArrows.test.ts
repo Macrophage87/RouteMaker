@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { haversineM, type LonLat } from "./geo.ts";
 import { RIDE_LABEL_LAYERS } from "./rideLabelOrder.ts";
-import { ROUTE_ARROW_LAYER_IDS, routeArrowFeatures, routeArrowLayers } from "./routeArrows.ts";
+import { ROUTE_ARROW_LAYER_IDS, routeArrowFeatures, routeArrowLayers, setRouteArrows } from "./routeArrows.ts";
 import { routeMileFeatures } from "./routeMiles.ts";
 import type { Units } from "./units.ts";
 
@@ -102,4 +102,14 @@ test("larger with the accessibility switch; the street names, over them, win the
 test("no arrows for no route or a line of one point", () => {
   assert.equal(routeArrowFeatures(null).features.length, 0);
   assert.equal(routeArrowFeatures({ ...routeOf(at(0, 0), at(0, 1)), geometry: { type: "LineString", coordinates: [at(0, 0)] } }).features.length, 0);
+});
+
+test("a transit trip's later rides have arrows of their own, the train between them none", () => {
+  let drawn = { features: [] as { geometry: { coordinates: LonLat } }[] };
+  const map = { getSource: () => ({ setData: (data: typeof drawn) => (drawn = data) }), setLayerZoomRange() {}, setLayoutProperty() {} };
+  const step = (mode: string, coordinates: LonLat[]) => ({ mode, route_line: false, coordinates, stress_spans: [{ from_m: 0, to_m: 9000, tier: 1, facility: "path" }] });
+  const trip = { ...routeOf(at(0, 0), at(0, 40)), transit: { steps: [step("metro", [at(0, 40), at(9000, 40)]), step("ride", [at(9000, 40), at(9000, 3000)])] } };
+  setRouteArrows(map as never, trip as never, null);
+  assert.ok(drawn.features.length > 0);
+  assert.ok(drawn.features.every((f) => haversineM(f.geometry.coordinates, at(9000, f.geometry.coordinates[1] < 38.9 ? 0 : (f.geometry.coordinates[1] - 38.9) * NORTH_M)) < 20));
 });

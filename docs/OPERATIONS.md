@@ -1191,8 +1191,8 @@ asphalt); on the 2026-10-03 extract it changes nothing, since every flagged
 drawn way is flagged by its relation. An unknown surface is paved. The bars
 are the named constants in `pipeline.schema` (`Z11_PAVED_RUN_MI` and its
 siblings). z7-10 (`core.stress_tiles.TRAILS`, z10's bars) and z11 (`TRAILS_NEAR`) are two levels, and the front end draws the lines and rails thinner
-there (`ZOOMED_OUT_WIDTHS` in `frontend/src/stressStyle.js`). A path's dark edge is half a pixel there, and
-its rail too below z10; other edges, and an unpaved mark, are never under a pixel.
+there (`ZOOMED_OUT_WIDTHS` in `frontend/src/stressStyle.js`). A path's dark edge is half a pixel at
+z10-11 and gone below; its rail, other edges and an unpaved mark are never under a pixel.
 
 **Short bridges** (the orchestrator's decision, not the owner's, after the
 Grist Mill Trail's two wooden bridges left holes in a paved trail at z11). A
