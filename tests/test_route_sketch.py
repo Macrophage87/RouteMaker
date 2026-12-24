@@ -3,10 +3,12 @@ climb and quiet share Load route and My routes show, kept on the row and listed 
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from test_accounts import ANSWER, LINE, addr, route_body, send, signed_in
 
-from core import route_sketch
+from core import route_posts, route_sketch
 from core.models import SavedRoute
 
 db = pytest.mark.django_db
@@ -48,6 +50,17 @@ def test_quiet_is_levels_1_and_2_of_all_the_metres() -> None:
     # A file's line has no answer: no climb or quiet share, said as unknown, never 0.
     assert route_sketch.figures(LINE, None)["climb_m"] is None
     assert route_sketch.figures(LINE, None)["quiet_pct"] is None
+
+
+def test_a_climb_the_answer_does_not_know_is_not_a_figure() -> None:
+    # Walk's line (`api._unrouted_line`) has 0 and 0 and no elevation profile.
+    walk = {"climb_m": 0.0, "descent_m": 0.0, "distance_m": 900.0, "description": []}
+    level = {**walk, "profile": {"m": [0, 900], "elevation_m": [5, 5]}}
+    down = {**walk, "descent_m": 12.0}
+    assert route_sketch.climb_m(walk) is None
+    assert route_sketch.climb_m(level) == 0.0 and route_sketch.climb_m(down) == 0.0
+    stats = route_posts.stats_of(walk, "transit", date(2026, 12, 23))
+    assert stats["climb_m"] is None and stats["descent_m"] is None
 
 
 @db

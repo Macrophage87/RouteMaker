@@ -19,7 +19,7 @@ import { lightClock } from "./lib/lightTimes.ts";
 import { metricFirst } from "./lib/units.ts";
 import { formatTempShort, issueIcon, rideWeather, type HoursReport, type Issue, type ChartBreak, type LinePoint, type TempPoint } from "./lib/rideWeather.ts";
 import { drawWeatherCard, NWS_CREDIT, OPEN_METEO_CREDIT, weatherCardLines } from "./lib/weatherCard.ts";
-import { RAIN_CREDIT_NAME, RAIN_CREDIT_URL, nwsLinkName, type WeatherAlert } from "./lib/weather.ts";
+import { ALERTS_UNCHECKED, RAIN_CREDIT_NAME, RAIN_CREDIT_URL, nwsLinkName, type WeatherAlert } from "./lib/weather.ts";
 
 const HALF_HOUR = 30 * 60_000;
 /** Leaving times offered: now, then every half hour for a day (the forecast's hours reach two days). */
@@ -33,6 +33,8 @@ export interface WeatherSheetProps {
   points: LinePoint[];
   paceMs: number;
   alerts: readonly WeatherAlert[];
+  /** Some alerts were not checked, or none yet: said beside the sources. */
+  alertsUnchecked?: boolean;
   /** Plan's start time, where one is set; else the sheet starts at Now. */
   plannedStartMs?: number | null;
   /** The rest of a ride under way: no Leaving, "Rest of the ride". */
@@ -211,7 +213,7 @@ function TempChart({ temps, breaks, startMs, endMs }: { temps: TempPoint[]; brea
   );
 }
 
-export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plannedStartMs = null, riding = false, name = null, onClose, children }: WeatherSheetProps) {
+export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, alertsUnchecked = false, plannedStartMs = null, riding = false, name = null, onClose, children }: WeatherSheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
   const headingId = useId();
@@ -265,13 +267,15 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
     setFile(null);
     if (!open || !sheet) return;
     let live = true;
-    void drawWeatherCard(weatherCardLines(sheet, name, riding)).then((blob) => {
+    const lines = weatherCardLines(sheet, name, riding);
+    if (alertsUnchecked) lines.checked += ` · ${ALERTS_UNCHECKED}`;
+    void drawWeatherCard(lines).then((blob) => {
       if (live && blob) setFile(new File([blob], "ride-weather.png", { type: "image/png" }));
     });
     return () => {
       live = false;
     };
-  }, [open, sheet, name, riding]);
+  }, [open, sheet, name, riding, alertsUnchecked]);
 
   const share = () => {
     if (!file) return;
@@ -412,6 +416,12 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, plan
                 </>
               )}
               {t("Checked {time}", { time: lightClock(sheet.checked) })}
+              {alertsUnchecked && (
+                <>
+                  {" · "}
+                  {ALERTS_UNCHECKED}
+                </>
+              )}
               {hours?.unchecked.includes("wbgt") && (
                 <>
                   {" · "}

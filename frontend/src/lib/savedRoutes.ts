@@ -300,7 +300,8 @@ export function countLine(n: number, max = MAX_SAVED): string {
 export function figuresLine(route: Pick<SavedSummary, "distance_m" | "figures">): string {
   const parts = [formatDistance(route.distance_m)];
   const climb = route.figures?.climb_m;
-  if (typeof climb === "number") parts.push(t("{climb} climb", { climb: formatClimb(climb) }));
+  // 0 is a route kept before its climb was known to be unknown (Walk): left out too.
+  if (climb) parts.push(t("{climb} climb", { climb: formatClimb(climb) }));
   const quiet = route.figures?.quiet_pct;
   if (typeof quiet === "number") parts.push(t("{pct}% quiet", { pct: quiet }));
   return parts.join(", ");

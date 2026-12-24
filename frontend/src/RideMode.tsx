@@ -5568,6 +5568,7 @@ export function RideMode({
         points={weatherSheetPoints}
         paceMs={model.paceMs ?? 0}
         alerts={weather?.alerts ?? NO_ALERTS}
+        alertsUnchecked={!weather || weather.unchecked.includes("alerts")}
         onClose={closeWeatherSheet}
       >
         <PopupLiveRegions polite={polite} assertive={assertive} />
