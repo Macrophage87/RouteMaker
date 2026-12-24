@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 import re
 import time
+from contextlib import suppress
 from datetime import timedelta
 from pathlib import Path
 
@@ -141,6 +142,13 @@ JUNCTION_FACTS_CHECK_TIMEOUT_S = 45 * 60
 # (`BUDGET_S` there); this is the backstop.
 TRANSIT_REFRESH_CRON = "17 5 * * *"
 TRANSIT_REFRESH_TIMEOUT_S = 28 * 60
+
+# The zoomed-out stress tiles a road edit left behind, or that are missing (core.far_tiles): every
+# hour at 53 past, but not just before the 07:00 backup. An hour with none due reads nothing. Our
+# defaults, unmeasured on the beta.
+FAR_TILES_CRON = "53 0-5,7-23 * * *"
+FAR_TILES_BUDGET_S = 15 * 60
+FAR_TILES_TIMEOUT_S = 20 * 60
 
 # The closures on riders' saved routes (v0.7.0 closures; core.saved_route_alerts): every fifteen
 # minutes, seven minutes after the closures' refresh, so it reads what that refresh stored.
@@ -1408,6 +1416,31 @@ def refresh_transit_schedule(timestamp: int) -> None:
             refresh_if_due, TRANSIT_REFRESH_TIMEOUT_S, "refresh_transit_schedule"
         )
         run.save(update_fields=["detail"])
+
+
+@app.periodic(cron=FAR_TILES_CRON)
+@app.task(name="redraw_far_tiles", queue="maintenance", queueing_lock="redraw_far_tiles")
+def redraw_far_tiles(timestamp: int) -> None:
+    """Draw again the zoomed-out stress tiles a road edit left behind, and any missing one
+    (core.far_tiles). Not retried: the next hour is the retry."""
+    from core import far_tiles
+    from core.runs import record, run_with_deadline
+
+    # A run that draws nothing is a failed run row, not a failed job, which alerts at once: the old
+    # tiles stay up, and STALE_AFTER alerts when hours of runs draw nothing.
+    with suppress(far_tiles.NotDrawn), record("redraw_far_tiles") as run:
+        result = run_with_deadline(
+            lambda: far_tiles.redraw(time.monotonic() + FAR_TILES_BUDGET_S),
+            FAR_TILES_TIMEOUT_S,
+            "redraw_far_tiles",
+        )
+        run.detail = (
+            f"Zoomed-out stress tiles: {result.drawn} drawn, {result.cached} already there, "
+            f"{result.timed_out} timed out, {result.left} left."
+        )
+        run.save(update_fields=["detail"])
+        if not result.drawn and (result.timed_out or result.left):
+            raise far_tiles.NotDrawn(run.detail, result.timed_out + result.left)
 
 
 @app.periodic(cron=SAVED_ROUTE_CLOSURES_CRON)
