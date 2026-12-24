@@ -2674,7 +2674,7 @@ feed cannot be fetched, one week where it can (agencies mostly post the next tim
 and for two weeks after. The check reads only the stored schedule's dates: the refresh reads a new
 schedule whole, as the api does, before it is stored, and a run whose result the api could not read
 fails and keeps the one held. So the check is silent about a stored schedule whose stops or patterns
-the api cannot read: one stored before v0.49.0, until the next refresh (three days at most), or one
+the api cannot read: one stored before v0.50.0, until the next refresh (three days at most), or one
 that a later release reads more strictly. The api then logs "the stored transit schedule could not be
 read" and uses the file, or Metro alone. On the beta they go to the alerts channel once a week, with no tag. If the
 refresh itself has not succeeded for eight nights (a schedule about ten days old), it is a stale task
@@ -6474,7 +6474,7 @@ their arrays back in). Beta's figures will differ (its `HILL-CLIMB.md` in the pr
 Worker counts and memory caps are unchanged until measured on the beta.
 
 The other label reserves were 250k in v0.44.0 and are 2 M (`astar`), 4 M (`bidir_astar`) and 8 M
-(`dijkstras`) from v0.49.0. Under the 4 MiB mmap threshold an unused reserve is address space, not
+(`dijkstras`) from v0.50.0. Under the 4 MiB mmap threshold an unused reserve is address space, not
 memory, and a long search no longer copies its arrays into bigger ones as it grows. On the home
 PC's live map (2026-12-24, four alternating rounds, not the beta) all 1,764 answers were
 byte-identical and long trips took 11% less processor time at the median (19.0 against 21.3 s;
@@ -6484,7 +6484,7 @@ smaller graph gave 4% on long trips. Keep the threshold and the reserves togethe
 without the first, the second could hold memory. A host that refuses overcommit
 (`vm.overcommit_memory` 2) may refuse the reserve; Linux's default (0) does not.
 
-`MALLOC_TRIM_THRESHOLD_=8388608` (our default, from v0.49.0) lets a router keep up to 8 MiB free at
+`MALLOC_TRIM_THRESHOLD_=8388608` (our default, from v0.50.0) lets a router keep up to 8 MiB free at
 the top of each of its two arenas instead of 128 KB, so short requests stop faulting the same memory
 back in. In the same test on the home PC, short and medium trips took a median 10.4 s of processor
 time, against 11.5 s with the larger reserves alone (the ranges overlap, so not proven) and 11.7 s

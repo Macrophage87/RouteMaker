@@ -2,7 +2,7 @@
  * Reads a kept map for no signal (lib/regionPack.ts) into typed arrays as it is unzipped, never holding its text (over
  * 100 MB) or a JavaScript array per road: the read is where a phone's memory was highest. The file is the server's
  * JSON as it always was (pipeline/offline_packs.py): `v`, `nodes`, `edges`, `shapes`, then the rest, with no spaces.
- * Any other layout is read by JSON.parse, as every pack was until v0.49.0.
+ * Any other layout is read by JSON.parse, as every pack was until v0.50.0.
  */
 import { EDGE_FIELDS, readableGraph, type CorridorGraph } from "./offlineRouter.ts";
 

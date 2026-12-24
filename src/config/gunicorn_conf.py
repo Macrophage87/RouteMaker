@@ -22,7 +22,7 @@ import sys
 import threading
 
 # MB of a worker's own memory (USS); 0: off. 250 is our default, unmeasured on the beta: a worker
-# that has read the transit timetable held about 173 MB before it was packed (v0.49.0), and at
+# that has read the transit timetable held about 173 MB before it was packed (v0.50.0), and at
 # 150 each such request retired it.
 RECYCLE_OWN_MB_DEFAULT = 250
 

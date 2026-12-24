@@ -10133,7 +10133,7 @@ ride stops keeping at once and runs the hand-on inside the clears' chain, so a q
 it and is never stopped by the old ride's clear. The hand-on is bound to its ride's record (the savedAt
 taken at Start ride) and adopts nothing into a next ride's record that got there first.
 Each range is kept under its place and the archive's ETag, so routes kept before and after `region.pmtiles`
-is replaced each keep their own file's (v0.49.0; before, the new file's header took the old one's place and the
+is replaced each keep their own file's (v0.50.0; before, the new file's header took the old one's place and the
 older routes' base map was blank with no signal; ranges kept then, keyed by place alone, are still read). A route
 moves to the new file when it is kept again, or ridden (the last ride). Once a keep has got all it asked for,
 `freeOlder` frees the ranges of its record that it did not use and no other route names, in the same exclusive lock

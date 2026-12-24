@@ -5,7 +5,7 @@
  * - IndexedDB, database OFFLINE_DB: `routes` (one record per kept route: the plan, its API answer,
  *   the tiles and ranges it uses) and `ranges` (the base map's byte ranges, keyed "offset:length" and
  *   the archive's ETag, so routes kept before and after the file was replaced each have their own; those
- *   kept before v0.49.0 are keyed "offset:length" alone).
+ *   kept before v0.50.0 are keyed "offset:length" alone).
  * - Cache Storage, bucket OFFLINE_BUCKET: the stress tiles, the style's glyphs and its sprite, by URL.
  *   The service worker reads the glyphs and sprite from it (src/sw/swCore.mjs, the "kept" rule); the
  *   page's stress protocol reads the tiles (corridorStore.ts `corridorStress`).

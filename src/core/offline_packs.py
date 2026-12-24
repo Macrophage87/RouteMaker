@@ -250,7 +250,7 @@ MARYLAND_DELAWARE = "maryland-delaware"
 # The packs, in the popout's order, each a few of the old riding areas put together (the owner,
 # 2026-12-20: "We might want to use larger chunks"). A ride opens the one pack that covers the
 # rider, whole, so none is made larger than about 35 MB to download (about 250 MB in a phone's
-# memory while it was read, half that since v0.49.0's frontend lib/packReader.ts). Our proposed
+# memory while it was read, half that since v0.50.0's frontend lib/packReader.ts). Our proposed
 # default, measured from the 2026-12-18 packs: each pack's parts are listed here, so another
 # grouping is a change of this list alone.
 REGIONS: tuple[Region, ...] = (

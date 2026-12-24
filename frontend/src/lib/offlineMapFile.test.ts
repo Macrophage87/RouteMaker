@@ -155,7 +155,7 @@ test("a route removed while its old pieces are freed stays removed", async () =>
   assert.equal(pieces().length, 0);
 });
 
-test("a route kept before v0.49.0, its pieces keyed by place alone, shows with no signal and is freed like any other", async () => {
+test("a route kept before v0.50.0, its pieces keyed by place alone, shows with no signal and is freed like any other", async () => {
   await keep("#b", B);
   // As that version stored them: no ETag in the key.
   const old = (key: string) => key.split(" ")[0];
