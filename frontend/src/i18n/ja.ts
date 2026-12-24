@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " 画面をつけたまま、このページを前面にしてください。",
   "Route data: {sources}.": "ルートのデータ：{sources}。",
   "Live departures: {credit}.": "リアルタイム発車：{credit}。",
-  "These figures are for the ride between the docks. The walks are above.": "この数値は 2 つのステーション間の走行分です。徒歩は上にあります。",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "距離・上り・ストレスは最初の走行（地図の線）のものです。全行程はステップにあります。",
   "Moving time at {pace}, without stops.": "{pace} での移動時間（休憩なし）。",
   "To reshape the route, press and hold the line, then drag it.": "線を長押ししてドラッグするとルートを変えられます。",

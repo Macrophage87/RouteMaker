@@ -163,8 +163,8 @@ Other routes; Go's routes chip lists the routes planned at the top of the traffi
 options. All the thresholds here are our defaults, unmeasured.</li>
 <li><strong>Arrival time:</strong> beside the route's time, Go's route sheet and Plan's totals give when
 you would arrive if you left now, such as "1 h 48 min · arrive 8:27 AM" (in the app's language, with your device's 12- or 24-hour clock when the device is set to that language), kept up to date each minute. A screen
-reader hears "arriving about 8:27 AM if you leave now". In Go a transit trip shows it too, door to door with the waits, from when the trip was planned. It isn't
-shown for a bikeshare trip, or when the <strong>When</strong> chosen isn't the time it is now, such as Weekend on a Tuesday
+reader hears "arriving about 8:27 AM if you leave now". In Go a transit trip shows it too, door to door with the waits, from when the trip was planned. A
+Bikeshare trip's time and arrival are door to door, its walks included. The arrival isn't shown when the <strong>When</strong> chosen isn't the time it is now, such as Weekend on a Tuesday
 (<strong>Now</strong> always is). With Plan's <strong>Leave at</strong> it is for leaving then, and a screen reader
 hears that day and time too.</li>
 <li><strong>The route sheet</strong> ends with <strong>Start ride</strong>, <strong>Save</strong> and <strong>Share</strong>

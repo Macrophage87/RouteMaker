@@ -224,9 +224,8 @@ test("the panel's steps are a labelled ordered list, with the total, comparison 
   // Go keeps the heading for a screen reader only: its sheet shows the time above (Stephen 2026-11-12).
   assert.match(summary, /<h3 id=\{`\$\{id\}-heading`\} className=\{go \? "visually-hidden" : undefined\}>\n\s*<PresetName id=\{preset\} suffix=\{`: \$\{plan\.summary\.replace/);
   assert.match(summary, /plan\.riding_quicker \? "transit-compare" : "transit-compare hint"/, "riding quicker is a plain line, not a warning box (P11)");
-  // The panel's time is the door-to-door total, named for a screen reader, not the first ride's.
+  // The panel's time is the door-to-door total, named for a screen reader (rendered in tripFigures.test.tsx).
   const panel = src("app/RoutePanel.tsx");
-  assert.match(panel, /const timeName = transit \? transitTimeName\(transit\) : t\("Moving time"\);/);
   assert.match(panel, /\{!go\.peek && transitFold\}/);
   // Start ride on a transit plan follows its first riding leg (lib/rideTrip.ts; rideTrip.test.ts).
   assert.match(panel, /const rideable = rideableRoute\(route\);/);

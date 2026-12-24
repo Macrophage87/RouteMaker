@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " Ekranı açık ve bu sayfayı önde tutun.",
   "Route data: {sources}.": "Rota verisi: {sources}.",
   "Live departures: {credit}.": "Canlı kalkışlar: {credit}.",
-  "These figures are for the ride between the docks. The walks are above.": "Bu rakamlar istasyonlar arası sürüş içindir. Yürüyüşler yukarıda.",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "Mesafe, tırmanış ve stres ilk sürüş içindir, haritadaki çizgi. Yolculuğun tamamı adımlarında.",
   "Moving time at {pace}, without stops.": "{pace} hızla hareket süresi, molasız.",
   "To reshape the route, press and hold the line, then drag it.": "Rotayı değiştirmek için çizgiye basılı tutun ve sürükleyin.",

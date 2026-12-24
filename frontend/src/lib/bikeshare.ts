@@ -198,6 +198,15 @@ export function bikeshareSaid(route: Pick<RouteResponse, "bikeshare">): string |
   return plan.availability === "unknown" ? `${said} ${t("Availability is unknown.")}` : said;
 }
 
+/**
+ * The trip's time from door to door, walks included, as the server totals it: every trip's on one with stops. `whole`
+ * is false where a later trip could not be planned now, so the time is to stop 1 alone.
+ */
+export function doorToDoor(plan: Pick<BikesharePlan, "total_s" | "trip_total_s" | "later" | "later_note">): { seconds: number; whole: boolean } {
+  if (!plan.later?.length && !plan.later_note) return { seconds: plan.total_s, whole: true };
+  return plan.trip_total_s != null ? { seconds: plan.trip_total_s, whole: true } : { seconds: plan.total_s, whole: false };
+}
+
 /** The totals, as dt/dd rows: walking, riding, and both. */
 export function totals(plan: BikesharePlan): { label: string; value: string }[] {
   const rows = [

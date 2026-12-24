@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " Giữ màn hình sáng và trang này ở phía trước.",
   "Route data: {sources}.": "Dữ liệu tuyến: {sources}.",
   "Live departures: {credit}.": "Giờ khởi hành trực tiếp: {credit}.",
-  "These figures are for the ride between the docks. The walks are above.": "Các số này dành cho chặng đạp giữa hai trạm. Các chặng đi bộ ở trên.",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "Quãng đường, độ dốc và mức căng thẳng là cho chặng đạp đầu tiên, đường trên bản đồ. Toàn bộ hành trình có trong các bước.",
   "Moving time at {pace}, without stops.": "Thời gian di chuyển ở tốc độ {pace}, không tính nghỉ.",
   "To reshape the route, press and hold the line, then drag it.": "Nhấn giữ đường tuyến rồi kéo để đổi tuyến.",

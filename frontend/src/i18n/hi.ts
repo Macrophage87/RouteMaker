@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " स्क्रीन चालू और यह पेज सामने रखें।",
   "Route data: {sources}.": "रास्ते का डेटा: {sources}।",
   "Live departures: {credit}.": "लाइव प्रस्थान: {credit}।",
-  "These figures are for the ride between the docks. The walks are above.": "ये आंकड़े दोनों स्टेशनों के बीच की सवारी के हैं। पैदल हिस्से ऊपर हैं।",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "दूरी, चढ़ाई और तनाव पहली सवारी के हैं, नक्शे पर दिखी रेखा। पूरी यात्रा उसके कदमों में है।",
   "Moving time at {pace}, without stops.": "{pace} की रफ़्तार से चलने का समय, बिना रुके।",
   "To reshape the route, press and hold the line, then drag it.": "रास्ता बदलने के लिए रेखा को दबाकर रखें और खींचें।",

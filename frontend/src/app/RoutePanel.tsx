@@ -52,7 +52,7 @@ import { BikeshareSummary } from "../BikeshareSummary.tsx";
 import { TransitSummary } from "../TransitSummary.tsx";
 import { DepartureTimer } from "../DepartureTimer.tsx";
 import { transitOf, transitTime, transitTimeName } from "../lib/transit.ts";
-import { bikeshareOf, routeCredits } from "../lib/bikeshare.ts";
+import { bikeshareOf, doorToDoor, routeCredits } from "../lib/bikeshare.ts";
 import { rideSizeOf, type Dials, type Ending } from "../lib/dials.ts";
 import { CAPACITY_FOLD_TITLE, capacitySummary } from "../lib/massCapacity.ts";
 import { CapacityFigures, CapacityShort, CapacityStats } from "../lib/massLegend.ts";
@@ -965,7 +965,8 @@ export const StressFigure = planScoped(function StressFigure({ segments, go, lin
 
 const routeTime = (route: RouteResponse) => {
   const transit = transitOf(route);
-  return transit ? transitTime(transit) : formatDuration(route.duration_s);
+  const bikeshare = bikeshareOf(route);
+  return transit ? transitTime(transit) : formatDuration(bikeshare ? doorToDoor(bikeshare).seconds : route.duration_s);
 };
 
 /**
@@ -1135,7 +1136,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   const bikeshare = bikeshareOf(route);
   // A transit ride type (lib/transit.ts): the line is the first ride; the trip, its total and its steps are `transit`.
   const transit = transitOf(route);
-  const timeName = transit ? transitTimeName(transit) : t("Moving time");
+  const timeName = transit ? transitTimeName(transit) : !bikeshare ? t("Moving time") : doorToDoor(bikeshare).whole ? t("Door-to-door time") : t("To stop 1, not counting breaks");
   const timeText = routeTime(route);
   const timeShown = (
     <>
@@ -1245,8 +1246,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     <div id={infoId} className="route-info" hidden={!info}>
       {/* Go's Mass Ride: the four capacity figures, under the one line the sheet shows (P6); Plan shows them as they were. */}
       {goMode && <CapacityStats route={route} corkers={corkerFigure(route, profile, rideSize)} />}
-      {bikeshare && <p className="hint">{part ? t("These figures are for the ride between the docks. The walks are in the Bikeshare plan.") : t("These figures are for the ride between the docks. The walks are above.")}</p>}
-      {transit && transit.scheduled && (
+      {(bikeshare || transit?.scheduled) && (
         <p className="hint">{t("The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.")}</p>
       )}
       {chosenRow && (

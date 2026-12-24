@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " ማያውን ብሩህ እና ይህን ገጽ ከፊት ያቆዩ።",
   "Route data: {sources}.": "የመንገድ መረጃ፦ {sources}።",
   "Live departures: {credit}.": "የቀጥታ መነሻዎች፦ {credit}።",
-  "These figures are for the ride between the docks. The walks are above.": "እነዚህ ቁጥሮች በሁለቱ ጣቢያዎች መካከል ላለው ጉዞ ናቸው። የእግር ጉዞዎቹ ከላይ ናቸው።",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "ርቀት፣ አቀበት እና ጭንቀት ለመጀመሪያው ጉዞ ናቸው፣ በካርታው ላይ ያለው መስመር። ሙሉ ጉዞው በደረጃዎቹ ውስጥ አለ።",
   "Moving time at {pace}, without stops.": "የእንቅስቃሴ ጊዜ በ{pace}፣ ያለ ፋታ።",
   "To reshape the route, press and hold the line, then drag it.": "መንገዱን ለመቀየር መስመሩን ተጭነው ይያዙ እና ይጎትቱ።",

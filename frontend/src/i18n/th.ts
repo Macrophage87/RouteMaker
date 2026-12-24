@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " เปิดหน้าจอไว้และให้หน้านี้อยู่ด้านหน้า",
   "Route data: {sources}.": "ข้อมูลเส้นทาง: {sources}",
   "Live departures: {credit}.": "เวลาออกแบบสด: {credit}",
-  "These figures are for the ride between the docks. The walks are above.": "ตัวเลขนี้เป็นของการปั่นระหว่างสองสถานี ช่วงเดินอยู่ด้านบน",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "ระยะทาง ทางขึ้น และความเครียดเป็นของการปั่นช่วงแรก คือเส้นบนแผนที่ ทั้งการเดินทางอยู่ในขั้นตอน",
   "Moving time at {pace}, without stops.": "เวลาเคลื่อนที่ที่ความเร็ว {pace} ไม่รวมการหยุด",
   "To reshape the route, press and hold the line, then drag it.": "กดเส้นค้างแล้วลากเพื่อเปลี่ยนเส้นทาง",

@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " پرده روښانه او دا پاڼه مخې ته وساتئ.",
   "Route data: {sources}.": "د لارې معلومات: {sources}.",
   "Live departures: {credit}.": "ژوندۍ روانېدنې: {credit}.",
-  "These figures are for the ride between the docks. The walks are above.": "دا شمېرې د دوو سټېشنونو ترمنځ د بایسکل چلولو لپاره دي. پلي تګ پورته دی.",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "واټن، ختنه او فشار د لومړي سفر لپاره دي، په نقشه کې کرښه. ټول سفر په ګامونو کې دی.",
   "Moving time at {pace}, without stops.": "د حرکت وخت په {pace} سرعت، بې تمې.",
   "To reshape the route, press and hold the line, then drag it.": "کرښه اوږده کېکاږئ او کش یې کړئ چې لار بدله شي.",

@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " Gardez l'écran allumé et cette page au premier plan.",
   "Route data: {sources}.": "Données de l'itinéraire : {sources}.",
   "Live departures: {credit}.": "Départs en direct : {credit}.",
-  "These figures are for the ride between the docks. The walks are above.": "Ces chiffres concernent le trajet entre les stations. Les marches sont plus haut.",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "La distance, la montée et le stress concernent le premier trajet à vélo, la ligne sur la carte. Le trajet complet est dans ses étapes.",
   "Moving time at {pace}, without stops.": "Temps de déplacement à {pace}, sans arrêts.",
   "To reshape the route, press and hold the line, then drag it.": "Pour modifier le tracé, appuyez longuement sur la ligne, puis faites-la glisser.",

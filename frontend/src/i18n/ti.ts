@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " ስክሪን ብሩህ እዚ ገጽ ድማ ኣብ ቅድሚት ሓዝ።",
   "Route data: {sources}.": "ሓበሬታ መንገዲ፦ {sources}።",
   "Live departures: {credit}.": "ቀጥታ መበገሲታት፦ {credit}።",
-  "These figures are for the ride between the docks. The walks are above.": "እዚ ቁጽርታት ኣብ መንጎ ክልተ መደበራት ንዝግበር ጉዕዞ እዩ። ናይ እግሪ ጉዕዞታት ኣብ ላዕሊ ኣለዉ።",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "ርሕቀት፣ ዓቐብን ጸቕጥን ናይ ቀዳማይ ጉዕዞ እዮም፣ እቲ ኣብ ካርታ ዘሎ መስመር። ምሉእ ጉዕዞ ኣብ ስጉምትታቱ ኣሎ።",
   "Moving time at {pace}, without stops.": "ግዜ ምንቅስቓስ ብ{pace}፣ ብዘይ ዕረፍቲ።",
   "To reshape the route, press and hold the line, then drag it.": "መንገዲ ንምቕያር ነቲ መስመር ጠውቒ ሓዝ እሞ ስሓብ።",

@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " Kenbe ekran an limen ak paj sa a devan.",
   "Route data: {sources}.": "Done wout la: {sources}.",
   "Live departures: {credit}.": "Depa an dirèk: {credit}.",
-  "These figures are for the ride between the docks. The walks are above.": "Chif sa yo se pou woulib ant estasyon yo. Mache yo pi wo.",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "Distans, monte ak estrès la se pou premye woulib la, liy sou kat la. Tout vwayaj la nan etap li yo.",
   "Moving time at {pace}, without stops.": "Tan k ap woule a {pace}, san kanpe.",
   "To reshape the route, press and hold the line, then drag it.": "Pou chanje fòm wout la, peze epi kenbe liy lan, epi trennen l.",

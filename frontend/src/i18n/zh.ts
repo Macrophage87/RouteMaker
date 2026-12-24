@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " 请保持屏幕常亮，并让此页面在前台。",
   "Route data: {sources}.": "路线数据：{sources}。",
   "Live departures: {credit}.": "实时发车：{credit}。",
-  "These figures are for the ride between the docks. The walks are above.": "这些数字是两个站点之间的骑行。步行在上方。",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "距离、爬升和压力是第一段骑行的，也就是地图上的线。完整行程见各步骤。",
   "Moving time at {pace}, without stops.": "按 {pace} 计算的移动时间，不含停留。",
   "To reshape the route, press and hold the line, then drag it.": "长按路线并拖动可改变路线。",

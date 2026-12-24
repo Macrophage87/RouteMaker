@@ -1176,7 +1176,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   " Keep the screen on and this page in front.": " 화면을 켜 두고 이 페이지를 앞에 두세요.",
   "Route data: {sources}.": "경로 데이터: {sources}.",
   "Live departures: {credit}.": "실시간 출발: {credit}.",
-  "These figures are for the ride between the docks. The walks are above.": "이 수치는 두 대여소 사이 라이딩 기준입니다. 도보 구간은 위에 있습니다.",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "거리, 오르막, 스트레스는 첫 라이딩(지도의 선) 기준입니다. 전체 여정은 단계에 있습니다.",
   "Moving time at {pace}, without stops.": "{pace} 기준 이동 시간, 휴식 제외.",
   "To reshape the route, press and hold the line, then drag it.": "선을 길게 눌러 끌면 경로가 바뀝니다.",

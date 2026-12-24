@@ -1638,8 +1638,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Moving time": "Tiempo en movimiento",
   "Turn-by-turn directions on this phone, said as you chose.": "Indicaciones paso a paso en este teléfono, dichas como usted eligió.",
   " Keep the screen on and this page in front.": " Mantenga la pantalla encendida y esta página al frente.",
-  "These figures are for the ride between the docks. The walks are above.": "Estas cifras son del tramo en bici entre las estaciones. Las caminatas están arriba.",
-  "These figures are for the ride between the docks. The walks are in the Bikeshare plan.": "Estas cifras son del tramo en bici entre las estaciones. Las caminatas están en el plan de Bikeshare.",
   "The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.": "La distancia, la subida y el estrés son del primer tramo en bici, la línea del mapa. El viaje completo está en sus pasos.",
   "Moving time at {pace}, without stops.": "Tiempo en movimiento a {pace}, sin paradas.",
   "To reshape the route, press and hold the line, then drag it.": "Para cambiar la forma de la ruta, mantenga presionada la línea y arrástrela.",
