@@ -229,18 +229,13 @@ test("App puts the ride type's button first and every dial behind the Ride setti
 
 // ---- points first ------------------------------------------------------------
 
-test("the points come first, the how-to is behind Points' Info, Swap and Undo beside the heading, and Clear behind More", () => {
+test("the points come first, Go's how-to is behind Points' Info, Swap and Undo beside the heading, and Clear behind More", () => {
   assert.equal(MORE_TIPS, "More tips");
   assert.equal(FEWER_TIPS, "Fewer tips");
   // The keyboard's way in stays in view (the a11y review's S6).
   assert.equal(searchLede(false, true), "Search, click the map, or use Add point at map center in Map tools: start, then end. Later clicks add stops.");
   assert.equal(searchLede(true, true), "Search, click the map, or use Add point at map center in Map tools: start, then stops. The ride comes back to the start.");
-  // The start-up how-to only before any point; with points, how to change them (the correctness review's N5).
-  // UI-CLEANUP: behind the Info button in the Points heading's row (the mockup's "Points Swap Loop Edit Info").
-  assert.match(
-    app,
-    /className="tips-body more-tips" hidden=\{!tips\}>[\s\S]{0,500}<HintLines lines=\{points\.length > 0 \? editingTips\(accessMode, touch\) : emptyPlanHint\(preset, loopVias, accessMode, touch\)\} \/>/,
-  );
+  // The how-to itself, in Go's Tips and Plan's Help: src/planCleanup.test.tsx.
   assert.match(app, /className="secondary icon-button tips-toggle" aria-expanded=\{tips\} aria-controls=\{tipsId\} onClick=\{\(\) => setTips\(!tips\)\}/);
   // Every existing button is still there: Swap, Undo and Redo in the heading's row, Info last (Plan streamline,
   // 2026-10-17), where Plan's bar is not (P10: the bar holds them in Plan, one set per layout); Reset in the plan
@@ -271,7 +266,6 @@ test("the points come first, the how-to is behind Points' Info, Swap and Undo be
   assert.match(tools, /hidden=\{!open\}/);
   assert.match(src("../MapView.tsx"), /canvas\.setAttribute\("aria-keyshortcuts", "I"\)/);
   assert.match(app, /aria-describedby=\{reverseHint \? "reverse-hint" : "swap-hint"\}/);
-  assert.match(app, /<p className="hint" id="reverse-hint">/);
 });
 
 test("with a route shown Plan's search and point tools stay in view (v0.7.0), and stay in the page", () => {
@@ -596,7 +590,7 @@ test("the route's folds: Elevation and climbs, Stress and facilities, Directions
   // The notices are one line (a count, listed behind it: the owner's choice 5); the figures are folded,
   // the four quick figures first (choice 4).
   assert.match(app, /<FacilityBreakdown route=\{route\} part="notices" \/>/);
-  assert.match(app, /<QuickFigures figures=\{quickFigures\(route\)\} \/>[\s\S]{0,1600}<FacilityBreakdown route=\{route\} part="figures" \/>/);
+  assert.match(app, /<QuickFigures figures=\{quickFigures\(route, calm\)\} \/>[\s\S]{0,1600}<FacilityBreakdown route=\{route\} part="figures" \/>/);
 });
 
 test("a Fold: closed unless open, 'Routes to choose from' open by default, and its hidden h3 first", () => {
@@ -831,7 +825,7 @@ test("where the focus goes on every change of view (mutation SF1)", () => {
   assert.match(app, /<h1 ref=\{plannerHeadingRef\} tabIndex=\{-1\} className=\{goMode \? "visually-hidden" : undefined\}>\s*\{PLANNER_TITLE\}\s*<\/h1>/);
   assert.equal(PLANNER_TITLE, "RouteMaker");
   // App records why: an opener, Back, or the status that brought the planner back.
-  assert.match(app, /opened\.current = openOnto\(opened\.current, viewNow\.current, opener, nested\);\s*viewCause\.current = "bar";/);
+  assert.match(app, /opened\.current = openOnto\(opened\.current, viewNow\.current, opener, nested\);[\s\S]{0,260}viewCause\.current = "bar";/);
   assert.match(app, /backTo\.current = step\.opener;\s*viewCause\.current = "back";\s*setView\(step\.view\);/);
   assert.match(app, /viewCause\.current = status\.kind === "confirm" \? "confirm" : "error";\s*setView\("planner"\);/);
   assert.match(app, /focusOnViewChange\(\{ was, view, cause: viewCause\.current \}\)/);
@@ -1092,7 +1086,7 @@ test("App dispatches the focus decision to the right element (the mutation re-ch
   const effect = app.slice(app.indexOf("const target = focusOnViewChange("), app.indexOf("}, [view]);", app.indexOf("const target = focusOnViewChange(")));
   // Back: what opened the sheet, if it is still on screen; else the planner's heading.
   // P3: after a change in Go's Ride sheet, without scrolling to it: Go's sheet goes back to its totals.
-  assert.match(effect, /if \(target\.kind === "opener"\) \{\s*const opener = backTo\.current;\s*if \(opener\?\.isConnected && opener\.offsetParent !== null\) opener\.focus\(\{ preventScroll: toTotals \}\);\s*else plannerHeadingRef\.current\?\.focus\(\{ preventScroll: toTotals \}\);\s*if \(toTotals\) scrollPanelToTop\(\);/);
+  assert.match(effect, /if \(target\.kind === "opener"\) \{\s*const opener = backTo\.current;[\s\S]{0,200}if \(opener\?\.isConnected && opener\.offsetParent !== null\) opener\.focus\(\{ preventScroll \}\);\s*else plannerHeadingRef\.current\?\.focus\(\{ preventScroll \}\);\s*if \(toTotals\) scrollPanelToTop\(\);/);
   assert.match(effect, /else if \(target\.kind === "error"\) errorRef\.current\?\.focus\(\);/);
   assert.match(effect, /else if \(target\.kind === "plan"\) planButtonRef\.current\?\.focus\(\);/);
   // A sheet: its heading, by the id SheetFrame gives it.

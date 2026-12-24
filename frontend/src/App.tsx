@@ -318,10 +318,10 @@ import { useHere } from "./app/useHere.ts";
 import { leaveNowArriveMs } from "./lib/arrival.ts";
 import { routeLightMarks, sameLightMarks, type LightMark } from "./lib/lightTimes.ts";
 import { fitStart, offersStartTime, startMs } from "./lib/startTime.ts";
-import { PointsSection, RideSection } from "./app/Planner.tsx";
+import { PlanTips, PointsSection, RideSection } from "./app/Planner.tsx";
 import { PlanKeysDialog } from "./PlanKeysDialog.tsx";
 import { characterKey, keyFreeAt, planKeyFor, planKeySaid, pointRowAt, readPlanKeys, stepPoint, writePlanKeys, type PlanKey } from "./lib/planKeys.ts";
-import { RouteSection, type Status } from "./app/RoutePanel.tsx";
+import { RouteSection, startWords, type Status } from "./app/RoutePanel.tsx";
 import { REPORTS_WHERE, openCount, outstandingSaid, report311Log } from "./lib/report311Log.ts";
 import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideSheet, RideTypeButton, SettingsSheet, SuggestSheet, type SheetNav } from "./app/Sheets.tsx";
 import { GoAddStop, GoRouteCard, GoSheet, GoTopBar, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
@@ -425,7 +425,7 @@ import { BACK_TO_ROAM, ROAM_BROADCAST_NOT_READY, ROAM_BROADCAST_ON, ROAM_BROADCA
 import { BikeshareDocksOverlay, type DocksReport } from "./BikeshareDocks.tsx";
 import { KNOWN_OPERATORS, docksStatus, mergeOperators, operatorsToAsk, readOperatorChoices, saveOperatorChoices, type OperatorInfo } from "./lib/bikeshareDocks.ts";
 import { SaveRoute } from "./SaveRoute.tsx";
-import { firstWordAndRest, language, planLanguageAttributes } from "./lib/i18n.ts";
+import { language, planLanguageAttributes } from "./lib/i18n.ts";
 import { PlanEnglish } from "./lib/planScope.ts";
 import { feedbackDetails } from "./lib/feedback.ts";
 import { mapDataDay } from "./lib/dataAge.ts";
@@ -1164,6 +1164,8 @@ export function App() {
   const pointsEditRef = useRef<HTMLDivElement>(null);
   const editPointsRef = useRef<HTMLButtonElement>(null);
   const wasCompact = useRef(false);
+  // Where Plan's phone sheet was scrolled to as a sheet opened over it, for its Close.
+  const plannerScroll = useRef<{ body: number; panel: number } | null>(null);
   const plannerHeadingRef = useRef<HTMLHeadingElement>(null);
   const settingsHeadingRef = useRef<HTMLHeadingElement>(null);
   // Share (owner, 2026-10-10; lib/share.ts): on the page only where there is a share sheet, the browser's or the phone
@@ -1955,6 +1957,7 @@ export function App() {
   const calmerFound = useCalmerLater(answer, !riding && !!answer && !answer.provisional);
   // The plan differs from the one the route shown was drawn for: the line greys, and the button reads Update route.
   const planEdited = planFirst && planChanged(drawn, points, preset, planKey);
+  const settingsEdited = planEdited && drawn !== null && planChanged({ ...drawn, points }, points, preset, planKey);
   const [changeDetails, setChangeDetails] = useState<string[]>([]);
   const [ghost, setGhost] = useState<LonLat[] | null>(null);
   const [changeLine, setChangeLine] = useState<string | null>(null);
@@ -2056,9 +2059,15 @@ export function App() {
     if (target === null) return;
     if (target.kind === "opener") {
       const opener = backTo.current;
-      if (opener?.isConnected && opener.offsetParent !== null) opener.focus({ preventScroll: toTotals });
-      else plannerHeadingRef.current?.focus({ preventScroll: toTotals });
+      const back = view === "planner" ? plannerScroll.current : null;
+      const preventScroll = toTotals || back !== null;
+      if (opener?.isConnected && opener.offsetParent !== null) opener.focus({ preventScroll });
+      else plannerHeadingRef.current?.focus({ preventScroll });
       if (toTotals) scrollPanelToTop();
+      else if (back) {
+        panelBodyRef.current?.scrollTo?.({ top: back.body });
+        panelRef.current?.scrollTo?.({ top: back.panel });
+      }
     } else if (target.kind === "error") errorRef.current?.focus();
     else if (target.kind === "plan") planButtonRef.current?.focus();
     else if (target.kind === "planner") {
@@ -4110,6 +4119,8 @@ export function App() {
       return;
     }
     opened.current = openOnto(opened.current, viewNow.current, opener, nested);
+    if (viewNow.current === "planner")
+      plannerScroll.current = narrow && mode === "plan" ? { body: panelBodyRef.current?.scrollTop ?? 0, panel: panelRef.current?.scrollTop ?? 0 } : null;
     viewCause.current = "bar";
     setPanelOpen(true);
     if (goSheetNow.current === "peek") setGoSheet("half");
@@ -4638,7 +4649,8 @@ export function App() {
   };
   const startRide = (unlocked = false) => {
     const opener = document.activeElement;
-    rideOpener.current = opener instanceof HTMLElement && opener.closest(".start-ride, .description-actions") ? opener : startRideRef.current;
+    // Back to Plan's Start on the map bar, also from the card's, which shows only while the bar is away.
+    rideOpener.current = opener instanceof HTMLElement && opener.closest(".start-ride, .description-actions") && !opener.classList.contains("bar-away") ? opener : startRideRef.current;
     // Straight to the ride, from Go (the owner, 2026-10-11 20:23 UTC: "just ... find a destination and go") and from
     // Plan (2026-10-24: "When you start the ride in plan it should just start"): no first-ride question; the cues are
     // Settings > Ride mode's (the defaults until changed there).
@@ -5554,7 +5566,8 @@ export function App() {
 
   const backToRideOpener = () => {
     const opener = rideOpener.current;
-    (opener?.isConnected ? opener : startRideRef.current)?.focus();
+    // Ended part way in Plan, the plan has changed: the bar has Update route in Start's place.
+    (opener?.isConnected ? opener : (startRideRef.current ?? document.querySelector<HTMLElement>(".plan-map-bar .plan-bar-route")))?.focus();
   };
   // The ride just ended, kept for Undo while its summary shows (the owner, 2026-10-20: "When ending a ride, perhaps
   // summary stats rather than programming that ride again"). In memory only, as the ride itself is.
@@ -7144,6 +7157,7 @@ export function App() {
   focusBeforeRender.current = document.activeElement;
   // What scrolls is .panel-scroll, or on a short or zoomed screen the whole panel (styles.css).
   const scrollPanelToTop = () => {
+    plannerScroll.current = null;
     panelBodyRef.current?.scrollTo({ top: 0 });
     panelRef.current?.scrollTo?.({ top: 0 });
   };
@@ -7247,6 +7261,8 @@ export function App() {
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
     announce(PLANNING_SAID);
+    // On a phone the sheet shows the route's numbers from here on, wherever it was scrolled to; the focus stays put.
+    if (mode === "plan" && narrow && routeFirst) scrollPanelToTop();
   };
   const cancelRouting = () => {
     scheduler.current?.clear();
@@ -7328,6 +7344,9 @@ export function App() {
     planFirst && !barRoute && !!shown && !stale && routedPoints === points && (chosen || candidateRows(picked) === null);
   // An empty plan: Load route there (the owner, 2026-10-21: "Also, add a load route"), opening its popup (the owner,
   // 2026-10-22: "Load route should have a popup ... Basically let people load a gpx or select their saved routes").
+  // Start beside it, on a route a browser can ride, as Go's bar (the owner, 2026-10-21: "We might also want to allow for
+  // a start route too"): Plan's one Start, so shown with several routes offered and none chosen too.
+  const barStart = planFirst && !barRoute && !!shown && !stale && routedPoints === points && rideableRoute(shown);
   const barLoad = planFirst && points.length === 0 && !routingNow;
   const planBar = planFirst && (barRoute || barSave || barLoad || can.undo || can.redo || points.length > 0);
   // The bar wraps on a narrow phone or at a large text size: its height, for the map chips under it (styles.css).
@@ -7512,18 +7531,6 @@ export function App() {
           : null
       }
       onSay={announce}
-      compare={
-        !shown || stale
-          ? null
-          : {
-              rows: comparing && compareKept && !planEdited ? compareRows(compareKept.route, shown) : null,
-              kept: compareKept !== null,
-              edited: planEdited,
-              onKeep: keepToCompare,
-              onUse: useKeptRoute,
-              onStop: stopComparing,
-            }
-      }
     />
   );
   // A bike loop from a start and a distance (lib/bikeLoop.ts; Plan only, Stephen 2026-11-12): the picked shape is one
@@ -7556,8 +7563,7 @@ export function App() {
         toggleExact: mode === "plan" ? toggleExact : undefined, fronted, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
         federalPlanner,
         pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere: !narrow && !planFirst,
-        undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive: mode !== "go", tips, setTips, tipsId,
-        onKeys: mode === "plan" ? () => setKeysOpen(true) : undefined,
+        undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive: mode !== "go", plan: mode === "plan", tips, setTips, tipsId,
         // Enter in the empty Add a stop box routes (intuitiveness review, 2026-11-21); with nothing to route, says why.
         onEnterRoute:
           mode === "plan" && planFirst
@@ -7818,7 +7824,7 @@ export function App() {
         narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startChoice, startBusy: rideOpening === "start", broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
         waterStatus, waterAlong, addWaterStop, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
-        // Plan's card after an edit: Update route in Start's row, as the map bar's (intuitiveness review, 2026-11-21).
+        // Plan's card after an edit (intuitiveness review, 2026-11-21).
         edited:
           mode === "plan" && planEdited
             ? {
@@ -7828,6 +7834,17 @@ export function App() {
                 why: routeNow.unavailable,
               }
             : null,
+        compare:
+          !planFirst || !shown || stale || routingNow
+            ? null
+            : {
+                rows: comparing && compareKept && !planEdited ? compareRows(compareKept.route, shown) : null,
+                kept: compareKept !== null,
+                edited: planEdited,
+                onKeep: keepToCompare,
+                onUse: useKeptRoute,
+                onStop: stopComparing,
+              },
         // Check a route (the 2026-11-13 backlog, item 3): Plan only, on the route that follows the opened file as it stands.
         check:
           mode === "plan" && imported && fileShown()?.follows_file ? (
@@ -7870,6 +7887,8 @@ export function App() {
           shown: mode !== "go" || view === "ride",
           onDone: mode === "go" ? backToPlanner : undefined,
           ask: mode === "go" ? settingsAsk : undefined,
+          // On a phone this screen covers the map bar, so its Done is Update route once a setting changed.
+          onUpdate: narrow && settingsEdited && !routingNow && routeNow.unavailable === null ? pressRoute : null,
           // Start from here (the owner, 2026-10-16: "You should be able to make changes then start from the edit
           // default"): the route these changes planned, ridden at once; the changes are saved as they are made. The
           // same Start as the route panel's, closing the settings first.
@@ -8137,6 +8156,15 @@ export function App() {
         onTransitStops={(stations) => (transitStops.current = stations)}
         stationFrom={walkFrom}
         onRoadInfo={onBike ? ignore : setRoadInfo /* no road panel (and its Add a stop) during a ride or Roam */}
+        help={
+          planFirst && !onBike ? (
+            <PlanEnglish value>
+              <div {...planLanguageAttributes()}>
+                <PlanTips points={points.length} loopVias={loopVias} accessMode={accessMode} coverageShown={coverageShown} toggleAccessMode={toggleAccessMode} announce={announce} onKeys={() => setKeysOpen(true)} />
+              </div>
+            </PlanEnglish>
+          ) : null
+        }
         tools={
           accessMode && !onBike ? (
           <MapTools
@@ -8468,13 +8496,12 @@ export function App() {
               {LOAD_ROUTE}
             </button>
           )}
-          {/* Start ride beside it (the owner, 2026-10-21: "We might also want to allow for a start route too"), on a
-              route a browser can ride, as Go's bar. */}
-          {barSave && shown && rideableRoute(shown) && (
-            <button type="button" className="secondary plan-bar-route plan-bar-start" onClick={startRideChecked} aria-label={t("Start ride")} aria-busy={rideOpening === "start" || undefined} aria-disabled={rideOpening === "start" || undefined}>
+          {/* Its description is the card's line on what a ride does (RoutePanel start-ride-hint). */}
+          {barStart && shown && (
+            <button type="button" ref={startRideRef} className="secondary plan-bar-route plan-bar-start" onClick={startRideChecked} aria-label={startWords(shown).join("")} aria-describedby="start-ride-hint" aria-busy={rideOpening === "start" || undefined} aria-disabled={rideOpening === "start" || undefined}>
               <Icon name="play" size={20} />
-              {firstWordAndRest(t("Start ride"))[0]}
-              <span className="plan-bar-wide">{firstWordAndRest(t("Start ride"))[1]}</span>
+              {startWords(shown)[0]}
+              <span className="plan-bar-wide">{startWords(shown)[1]}</span>
             </button>
           )}
           {manualOffered && (

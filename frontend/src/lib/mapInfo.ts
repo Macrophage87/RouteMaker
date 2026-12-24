@@ -15,12 +15,14 @@ export const GUIDES_PAGE = "/about/using.html";
 
 /**
  * The panel's markup (our own constant, no rider text), before the credits: one big button to the help guides
- * (Stephen 2026-11-06: "Put a big button to the help files in help as opposed to the wall of text"), the release
+ * (Stephen 2026-11-06: "Put a big button to the help files in help as opposed to the wall of text"), an empty place for
+ * Plan's tips (MapView's `help`; app/Planner.tsx PlanTips), the release
  * for Go and rides, then the credits. The accessibility mode sentence is said to a screen reader only.
  */
 export function mapInfo(): string {
   return [
     `<p><a class="map-info-guides" href="${GUIDES_PAGE}">${t("Using RouteMaker")}</a></p>`,
+    `<div class="map-info-tips"></div>`,
     `<p class="visually-hidden">${t(ACCESS_SENTENCE_WHERE)}</p>`,
     // Which release this is, for Go and rides, where Plan's heading is out of sight (lib/appVersion.ts).
     versionSaid() ? `<p>${versionSaid()}.</p>` : "",

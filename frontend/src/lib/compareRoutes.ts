@@ -15,6 +15,8 @@ import { formatClimb, formatDistance, formatDuration } from "./format.ts";
 import { t } from "./i18n.ts";
 
 export const KEEP_LABEL = (): string => t("Keep to compare");
+/** The same button as shown, in the row with GPX and Share. */
+export const COMPARE_LABEL = (): string => t("Compare");
 export const USE_KEPT_LABEL = t("Use kept route");
 export const STOP_COMPARING_LABEL = t("Stop comparing");
 export const KEPT_HEADING = (): string => t("Kept");

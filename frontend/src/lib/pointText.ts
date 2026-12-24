@@ -7,7 +7,7 @@
  * hints never mention the toggle.
  */
 import { ACCESS_SENTENCE_WHERE, mapToolsWays } from "./accessMode.ts";
-import { LOOP_FIRST_HINT, LOOP_LABEL, canReverse, loopStops } from "./loop.ts";
+import { LOOP_FIRST_HINT, canReverse, loopStops } from "./loop.ts";
 import type { LonLat } from "./geo.ts";
 import type { PresetId } from "./presets.ts";
 import { pointName } from "./summary.ts";
@@ -123,15 +123,11 @@ export function loopChangeSaid(before: LoopRide, after: LoopRide, count: number)
   return loopToggledSaid(now, count);
 }
 
-/** Where to find the toggle, said only where the ride type has one: under the search (OWNER-DECISIONS 388). */
-const TOGGLE_PLACE = "under the search";
-
 /**
  * The hint before any point is placed, one short line each (P8): how to place the points, in the phone's words
- * on a phone (`touch`, lib/startOnComputer.ts looksLikePhone), the loop toggle where the ride type has one, then
- * the editing tips.
+ * on a phone (`touch`, lib/startOnComputer.ts looksLikePhone), then the editing tips.
  */
-export function emptyPlanHint(preset: PresetId, loop: boolean, accessMode = false, touch = false): string[] {
+export function emptyPlanHint(loop: boolean, accessMode = false, touch = false): string[] {
   const first = touch
     ? loop
       ? t("Search for a place, or tap the map to set a start, then add stops. The ride comes back to the start.")
@@ -139,14 +135,7 @@ export function emptyPlanHint(preset: PresetId, loop: boolean, accessMode = fals
     : loop
       ? "Search for a place, or click the map to set a start, then add stops. The ride comes back to the start."
       : "Search for a place, or click the map to set a start, then an end. Later clicks add a stop on the nearest leg.";
-  // The toggle is under the search with or without a start (OWNER-DECISIONS 388, 389).
-  const toggle = loop
-    ? `"${LOOP_LABEL}" is checked, ${TOGGLE_PLACE}; uncheck it for a ride that ends somewhere else.`
-    : preset === "mass-ride"
-      ? ""
-      : `To finish back at the start, check "${LOOP_LABEL}" ${TOGGLE_PLACE};` +
-        ` then each ${touch ? "tap" : "click"} after the start is a stop.`;
-  return [first, ...(toggle ? [toggle] : []), ...editingTips(accessMode, touch)];
+  return [first, ...editingTips(accessMode, touch)];
 }
 
 /**
@@ -178,12 +167,8 @@ export function editingTips(accessMode = false, touch = false): string[] {
  * The hint with the start alone, with the keyboard's way to place the next point. With accessibility
  * mode off, the owner's sentence (455a(4)) is its own sentence and says where the switch is.
  */
-export function loneStartHint(preset: PresetId, loop: boolean, accessMode = false): string {
+export function loneStartHint(loop: boolean, accessMode = false): string {
   const keys = accessMode ? ', or use "Add point at map center" in Map tools.' : `. ${ACCESS_SENTENCE_WHERE}`;
   if (loop) return `Now click the map to add a stop${keys} The ride comes back to the start.`;
-  if (preset === "mass-ride") return `Now click the map where you want to finish${keys}`;
-  return (
-    `Now click the map where you want to finish${keys} To finish back at the start instead,` +
-    ` check "${LOOP_LABEL}" ${TOGGLE_PLACE}.`
-  );
+  return `Now click the map where you want to finish${keys}`;
 }

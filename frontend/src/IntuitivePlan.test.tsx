@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { click, render } from "./testSupport/render.ts";
 import { FacilityBreakdown } from "./FacilityBreakdown.tsx";
+import { PlanTips } from "./app/Planner.tsx";
 import { RouteDescription } from "./RouteDescription.tsx";
 import { SaveRoute } from "./SaveRoute.tsx";
 import { RouteSummary, StressFigure, type PlanEdited, type RouteActionsProps } from "./app/RoutePanel.tsx";
@@ -99,7 +100,7 @@ test("A keep that fails says so, with no Sign in to sync on it", async () => {
   assert.equal(screen.all("link", "Sign in to sync").length, 0);
 });
 
-function card(edited: PlanEdited | null) {
+function card(edited: PlanEdited | null, over: Partial<RouteResponse> = {}, mode: "plan" | "go" = "plan") {
   const noop = () => {};
   const actions: RouteActionsProps = {
     shown: route(), routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop, 
@@ -108,15 +109,15 @@ function card(edited: PlanEdited | null) {
   };
   return render(
     <RouteSummary
-      route={route()} answer={null} choice={0} around={false} onAround={noop} points={[[-77.05, 38.9], [-77.0, 38.9]]} federal={[]} narrow={false}
+      route={{ ...route(), ...over }} answer={null} choice={0} around={false} onAround={noop} points={[[-77.05, 38.9], [-77.0, 38.9]]} federal={[]} narrow={false}
       ride={{ onStart: noop, startRef: { current: null } }} onSelectJunction={noop} onScrub={noop} picker={null} pickerCount={0} rideSize={0}
-      onEnding={noop} water={null} climbs={null} actions={actions} mode="plan" preset="default" go={{ onGroupRideNoTrails: noop, peek: false, full: false, options: null }}
+      onEnding={noop} water={null} climbs={null} actions={actions} mode={mode} preset="default" go={{ onGroupRideNoTrails: noop, peek: false, full: false, options: null }}
       edited={edited}
     />,
   );
 }
 
-test("Plan's route card after an edit: Update route where Start was, the figures marked as before the change", async () => {
+test("Plan's route card after an edit: Update route kept for while the map bar is away, the figures marked as before the change", async () => {
   let updated = 0;
   const screen = await card({ label: "Update route", onUpdate: () => updated++, busy: false, why: null });
   assert.equal(screen.all("button", /^Start/).length, 0, "no Start for a route that no longer matches the plan");
@@ -132,6 +133,47 @@ test("Plan's route card after an edit: Update route where Start was, the figures
   assert.ok(fresh.all("button", /^Start/).length > 0, "Start is back once the route is current");
 });
 
+test("Plan's 'quiet' share is never 100% with a busy road on the route, however short", async () => {
+  const nearly = { stress_m: { "1": 20_000, "3": 30 } };
+  const plan = await card(null, nearly);
+  assert.match(plan.text(), /99% quiet/);
+  assert.doesNotMatch(plan.text(), /100%\s?quiet/);
+  await plan.unmount();
+  const calm = await card(null, { stress_m: { "1": 20_000 } });
+  assert.match(calm.text(), /100% quiet/);
+  await calm.unmount();
+});
+
+test("In Plan amber is for something to act on: a mild detour is a plain line, a long one stays a notice; a loop repeating 0% says nothing", async () => {
+  const line = (key: string) => document.querySelector(`.${key}`);
+  const detour = (level: string, ratio: number) => ({ basis: "direct_route", level, ratio, reference_m: 3000, extra_m: 1000, avoided_m: 500 });
+  const loop = (overlap_pct: number) => ({ overlap_pct, shared_m: 50, same_way: false, fallback: false });
+  const mild = await card(null, { detour: detour("note", 1.3), loop: loop(0.3) } as unknown as Partial<RouteResponse>);
+  assert.equal(line("detour")?.closest(".notice"), null);
+  assert.match(mild.text(), /1\.3× as far/);
+  assert.doesNotMatch(mild.text(), /repeats the way out/);
+  await mild.unmount();
+  const long = await card(null, { detour: detour("strong", 2.3), loop: loop(12) } as unknown as Partial<RouteResponse>);
+  assert.ok(line("detour")?.closest(".notice"));
+  assert.match(long.text(), /12% of the way back/);
+  await long.unmount();
+  const go = await card(null, { detour: detour("note", 1.3), loop: loop(0.3) } as unknown as Partial<RouteResponse>, "go");
+  assert.ok(line("detour")?.closest(".notice"), "Go's as it was");
+  assert.match(go.text(), /0% of the way back/);
+  await go.unmount();
+});
+
+test("Plan's card says the route in Go's plain words under the stress bar", async () => {
+  const line = () => document.querySelector(".stress-plain")?.textContent?.trim();
+  const plan = await card(null);
+  const said = line();
+  assert.match(said ?? "", /busy road/i);
+  await plan.unmount();
+  const go = await card(null, {}, "go");
+  assert.equal(line(), said, "the same words");
+  await go.unmount();
+});
+
 test("Start, GPX and Share are one row under the route's figures, after the stress figure (UI-CLEANUP, the owner's choice 8)", async () => {
   const screen = await card(null);
   const row = document.querySelector(".route-actions-row")!;
@@ -142,4 +184,21 @@ test("Start, GPX and Share are one row under the route's figures, after the stre
   assert.ok(buttons[0]?.startsWith("Start"), String(buttons));
   assert.equal(buttons[1], "Download GPX");
   await screen.unmount();
+});
+
+test("Plan's tips, for the map's Help: the how-to for the plan as it is, the accessibility mode's switch and the keyboard shortcuts", async () => {
+  let toggled = 0;
+  let keys = 0;
+  const tips = (points: number) => <PlanTips points={points} loopVias={false} accessMode={false} coverageShown toggleAccessMode={() => toggled++} announce={() => {}} onKeys={() => keys++} />;
+  const planned = await render(tips(2));
+  assert.match(planned.text(), /^Tips/);
+  assert.match(planned.text(), /Drag a marker to move it/);
+  await click(planned.button("Accessibility mode"));
+  await click(planned.button("Keyboard shortcuts"));
+  assert.deepEqual([toggled, keys], [1, 1]);
+  await planned.unmount();
+  const empty = await render(tips(0));
+  assert.match(empty.text(), /set a start, then an end/);
+  assert.doesNotMatch(empty.text(), /Make it a loop/);
+  await empty.unmount();
 });

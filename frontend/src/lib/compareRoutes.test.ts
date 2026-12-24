@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { RouteResponse } from "./api.ts";
 import { compareRows, sameRoute } from "./compareRoutes.ts";
-import { compareBlock, type PlanCompare } from "./compareBlock.ts";
+import { compareBlock, keepButton, type PlanCompare } from "./compareBlock.ts";
 
 function body(over: Partial<RouteResponse> = {}): RouteResponse {
   return {
@@ -65,11 +65,13 @@ const panel = (compare: PlanCompare) => {
 };
 const noop = () => {};
 
-test("the panel: one Keep to compare button while nothing is kept, none while the plan is changed", () => {
-  const html = panel({ rows: null, kept: false, edited: false, onKeep: noop, onUse: noop, onStop: noop });
-  assert.match(html, />Keep to compare</);
-  assert.doesNotMatch(html, /Stop comparing/);
-  assert.doesNotMatch(panel({ rows: null, kept: false, edited: true, onKeep: noop, onUse: noop, onStop: noop }), /Keep to compare/);
+test("one Keep to compare button while nothing is kept, none while the plan is changed or a route is kept, and no block for it", () => {
+  const state = { rows: null, kept: false, edited: false, onKeep: noop, onUse: noop, onStop: noop };
+  const button = (compare: PlanCompare) => renderToStaticMarkup(createElement("div", null, keepButton(compare)));
+  assert.match(button(state), /<button[^>]*aria-label="Keep to compare"[^>]*>Compare<\/button>/);
+  assert.equal(button({ ...state, edited: true }), "<div></div>");
+  assert.equal(button({ ...state, kept: true }), "<div></div>");
+  assert.equal(panel(state), "", "nothing kept: no comparison");
 });
 
 test("the panel: with a route kept, the table with its better cells said, Use kept route and Stop comparing", () => {

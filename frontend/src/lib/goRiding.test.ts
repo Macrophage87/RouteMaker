@@ -139,9 +139,9 @@ test("Ride settings in reach: More at the end of the side buttons opens them jus
   assert.match(top, /\{!walking && !ride\.arrived && \(\s*<button type="button" className="secondary ride-road-closed" onClick=\{roadClosed\} aria-label=\{ROAD_CLOSED_NAME\} title=\{ROAD_CLOSED_NAME\}>/);
   // Road closed keeps its words at every size (the owner, 2026-10-20: "make everything have the big button").
   assert.match(top, /<span className="ride-top-label">\{ROAD_CLOSED_TEXT\}<\/span>/);
-  // No size query hides it (the Plan bar's own @container, styles.css, is the only one, and names no ride label).
+  // No size query hides it (the Plan bar's own @containers, styles.css, are the only ones, and name no ride label).
   assert.doesNotMatch(css, /\.ride-top-label \{\s*position: absolute;/);
-  assert.deepEqual([...css.matchAll(/@container[^{]*\{([^@]*)/g)].map((m) => /ride-/.test(m[1])), [false]);
+  assert.deepEqual([...css.matchAll(/@container[^{]*\{([^@]*)/g)].map((m) => /ride-/.test(m[1])), [false, false]);
   // The settings are a popup, not in the card's scroll (Stephen 2026-11-03: "Settings should be a popup, not in a
   // scroll"): the platform's modal <dialog>, outside the top row, its heading taking the focus as it opens.
   assert.doesNotMatch(top, /settingsPanel|RideSettingsFields/);

@@ -1,12 +1,14 @@
 /**
- * Plan's Keep to compare (lib/compareRoutes.ts), as the plan panel shows it (app/PlanPanel.tsx): the one button while
- * nothing is kept; with a route kept, the two side by side in a small table, then Use kept route and Stop comparing.
+ * Plan's Keep to compare (lib/compareRoutes.ts), as the route card shows it (app/RoutePanel.tsx): one button, Compare, in
+ * the row with GPX and Share while nothing is kept; with a route kept, the two side by side in a small table under that
+ * row, then Use kept route and Stop comparing.
  * The better side of a row is in bold and says so out of sight. Written with createElement so a test renders it.
  */
 import { createElement as h, type ReactElement } from "react";
 import {
   BETTER_SAID,
   COMPARE_CAPTION,
+  COMPARE_LABEL,
   EDITED_KEPT_HINT,
   KEEP_LABEL,
   KEPT_HEADING,
@@ -35,16 +37,19 @@ function cell(text: string, better: boolean): ReactElement {
   return h("td", { className: "plan-compare-better" }, text, h("span", { className: "visually-hidden" }, `, ${BETTER_SAID}`));
 }
 
-function button(label: string, onClick: () => void, className = "secondary"): ReactElement {
-  return h("button", { type: "button", className, onClick }, label);
+function button(label: string, onClick: () => void): ReactElement {
+  return h("button", { type: "button", className: "secondary", onClick }, label);
 }
 
-/** The block, or null (nothing kept and the plan changed: nothing to keep until it is routed). */
+/** The button, shown short and named whole; null with a route kept, or the plan changed (nothing to keep until it is routed). */
+export function keepButton(compare: PlanCompare): ReactElement | null {
+  if (compare.kept || compare.edited) return null;
+  return h("button", { type: "button", className: "secondary plan-keep", "aria-label": KEEP_LABEL(), onClick: compare.onKeep }, COMPARE_LABEL());
+}
+
+/** The kept route's block, or null with none kept. */
 export function compareBlock(compare: PlanCompare): ReactElement | null {
-  if (!compare.kept) {
-    if (compare.edited) return null;
-    return h("div", { className: "plan-compare" }, button(KEEP_LABEL(), compare.onKeep, "secondary plan-keep"));
-  }
+  if (!compare.kept) return null;
   const rows = compare.rows;
   const table = rows
     ? h(

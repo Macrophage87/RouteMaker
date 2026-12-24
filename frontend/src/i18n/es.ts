@@ -1460,6 +1460,7 @@ export const ES: Readonly<Record<string, string>> = {
   "direct": "directo",
   "hills up to {grade}%": "cuestas hasta {grade}%",
   "loop": "circuito",
+  "out and back": "ida y vuelta",
   "low stress": "estrés bajo",
   "most direct roadway": "calzada más directa",
   "now": "ahora",
@@ -3195,6 +3196,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Map of the route": "Mapa de la ruta",
   // One Share per route, and Save and files waiting for the route shown (the 2026-12-02 review).
   "Share": "Compartir",
+  "Compare": "Comparar",
   "Send link": "Enviar enlace",
   "The new route is still being planned. Try again once it shows.": "La nueva ruta todavía se está planificando. Inténtelo de nuevo cuando aparezca.",
   "Press Update route first: the route shown is from before your change.": "Pulse primero Actualizar ruta: la ruta que se muestra es de antes de su cambio.",
