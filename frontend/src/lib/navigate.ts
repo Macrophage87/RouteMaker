@@ -2478,8 +2478,8 @@ export function step(
       if (distance < -PASSED_M) said[cue.index] = phases.map((p) => p.phase);
       continue;
     }
-    // Beside a drawn leg, its end is reached at the place itself, not level with it.
-    if ((cue.kind === "stop" || cue.kind === "end") && model.drawn && found.offM > offThreshold(accuracy)) break;
+    // Beside a drawn leg, its end is reached at the place itself, not level with it; one passed holds nothing back.
+    if ((cue.kind === "stop" || cue.kind === "end") && distance >= -PASSED_M && found.offM > offThreshold(accuracy) && model.drawn?.some((d) => cue.atM > d.fromM + 1 && cue.atM <= d.toM + 1)) break;
     if (cue.kind === "end") {
       // The end: along the line within ARRIVE_M of it, and the fix itself near it (a loop's
       // start is its end too, so the line's measure decides, not the distance to the point).
@@ -2557,7 +2557,7 @@ export function step(
         // instead of cutting it off.
         ...(cue.joined || phase.phase === "arrive" || (early && model.cues.some((c) => c.kind === "turn" && c.index < cue.index && c.atM > progress - PASSED_M)) ? { after: true } : {}),
         // A turn's or a hazard's "In 500 feet, ..." (a stop's is said on reaching it, with no distance).
-        ...(!urgent && cue.kind !== "stop" ? { respoken: (at: number) => (cue.atM - at > lateM ? `${cueSpoken(cue, phase.phase, cue.atM - at, first)}${warned ? ` ${cueWords(warned, true)}` : ""}` : null) } : {}),
+        ...(!urgent && cue.kind !== "stop" ? { respoken: (at: number) => (cue.atM - at > lateM ? `${cueSpoken(cue, phase.phase, cue.atM - at, first)}${warned ? ` ${cueWords(warned, true)}` : ""}` : warned && warned.atM > at ? cueWords(warned, true) : null) } : {}),
         cue,
         phase: phase.phase,
       });

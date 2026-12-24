@@ -3606,6 +3606,37 @@ test("a warning said late, where the turn's own 'now' is due, is dropped: 'In 40
   assert.equal(warned.respoken!(988), null);
 });
 
+test("a leg drawn by hand holds back its own end's stop alone: beside the other legs the stops and the end are reached as on any route", () => {
+  const via = (m: number, n: number): DescriptionEntry => ({ ...stretch(m, m, `Stop ${n}.`), kind: "via", via: n }) as DescriptionEntry;
+  const route = (drawn: number[]) =>
+    ({ ...straightRoute([stretch(0, 400, "A Street."), via(400, 1), stretch(400, 1500, "A Street."), via(1500, 2), stretch(1500, 2500, "A Street.")]), geometry: { type: "LineString", coordinates: [at(0, 0), at(400, 0), at(1500, 0), at(2500, 0)] }, distance_m: 2500, drawn_legs: drawn, leg_ends: [1, 2, 3] }) as RouteResponse;
+  const heard = (drawn: number[], offM: (east: number) => number) => {
+    const points: LonLat[] = [];
+    for (let e = 0; e <= 2500; e += 5) points.push(at(e, offM(e)));
+    return rideThrough(rideModel(route(drawn)), points, startState(), { speedMs: 5, headingDeg: 90 }).events.map((e) => e.spoken);
+  };
+  // On a path 45 m beside the line from 750 m on.
+  const beside = (e: number) => Math.max(0, Math.min(45, (e - 700) * 0.9));
+  for (const drawn of [[], [0]]) {
+    const said = heard(drawn, beside);
+    assert.ok(said.includes("You have reached stop 2."), `${drawn}: ${said.join(" | ")}`);
+    assert.match(said[said.length - 1], /^You have arrived/, `${drawn}`);
+  }
+  // Beside the drawn leg itself, level with its stop is not at it; what comes after it is still said.
+  const past = heard([1], (e) => (e < 2000 ? beside(e) : 0));
+  assert.ok(!past.includes("You have reached stop 2."), past.join(" | "));
+  assert.match(past[past.length - 1], /^You have arrived/);
+});
+
+test("a turn's warning told with a closure, held past the turn: the closure alone, until past it", () => {
+  const closure = { ...stretch(1060, 1100, "B Street marked closed ahead.", { street: "B Street", severity: "red" }), kind: "workzone" } as DescriptionEntry;
+  const model = rideModel({ ...threeStreets(), description: [...threeStreets().description!, closure] });
+  const told = rideThrough(model, [at(840, 0), at(870, 0)]).events.find((e) => e.warned)!;
+  assert.match(told.respoken!(900)!, /left onto B Street.* B Street marked closed ahead\.$/);
+  assert.equal(told.respoken!(1010), "B Street marked closed ahead.");
+  assert.equal(told.respoken!(1070), null);
+});
+
 test("a flagged junction just past a turn is said with the turn's 'now'; one farther on by itself", () => {
   const model = (m: number) =>
     rideModel({

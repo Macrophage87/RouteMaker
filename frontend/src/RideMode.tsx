@@ -96,7 +96,7 @@ import { StartFirstDialog } from "./StartFirstDialog.tsx";
 import { SuddenClosureDialog, type SuddenAsk } from "./SuddenClosureDialog.tsx";
 import { REMIND_M, WATCH_MS, closedAheadSaid, closuresStamp, lineFromIndex, newWatchState, watchStep, watchedOf, type Watched } from "./lib/closureWatch.ts";
 import { checkClosures } from "./lib/closureCheck.ts";
-import { STILL_MS, stillAnchor, stillAtLight, type StillAnchor } from "./lib/gpsStill.ts";
+import { STILL_BRAKING_MS, STILL_MS, stillAnchor, stillAtLight, type StillAnchor } from "./lib/gpsStill.ts";
 import { keepLeftRide, keepLeftRideDocked, keepLeftRidePast, keepLeftRideReplans, rideReplans, seeLeftRide, unseeLeftRide, type RideReplans } from "./lib/rideResume.ts";
 import { partyOf, type Bike, type Dials } from "./lib/dials.ts";
 import { haversineM, type LonLat } from "./lib/geo.ts";
@@ -1706,7 +1706,7 @@ export function RideMode({
           if (text) rideCueLog.alias(text, event.spoken);
           return text;
         });
-      announcer.current?.say(event.spoken, event.urgent, event.after, again, cueMark(event), !event.urgent && !!event.cue && isWarning(event.cue));
+      announcer.current?.say(event.spoken, event.urgent, event.after, again, cueMark(event), !event.urgent && !!event.cue && (isWarning(event.cue) || !!event.warned));
     }
   }, [markedCue]);
   // A note about the ride itself (no GPS, the screen may sleep, paused): said once, politely, through the
@@ -2313,11 +2313,18 @@ export function RideMode({
     [notify, say, estimateGround, partsBefore],
   );
   // The GPS sends nothing at all, though the rider was moving at the last fix (one standing still gets none either): weak,
-  // as rough fixes are, so the next turn is still said as an estimate.
+  // as rough fixes are, so the next turn is still said as an estimate. Not after a good fix under STILL_BRAKING_MS, seen to
+  // brake or not: with the 4 m filter that is as likely the last before a red light, where "Left now" would be wrong. Then
+  // nothing for STILL_MS, and after it the note alone.
   const checkSilence = (now: number) => {
     const last = lastRealFix.current;
     if (sim || ended.current || pausedRef.current || gpsQuietRef.current || !last || (last.speedMs ?? 0) < HEARTBEAT_MAX_SPEED_MS || now - realFixAt.current < GPS_SILENT_MS) return;
-    poorSeen.current = true;
+    const slow = last.accuracyM <= POOR_FIX_M && (last.speedMs ?? 0) < STILL_BRAKING_MS;
+    if (slow && now - realFixAt.current <= STILL_MS) {
+      gpsWeak.current = { goodAt: now, weak: false };
+      return;
+    }
+    if (!slow) poorSeen.current = true;
     const silent = weighFix(gpsWeak.current, Infinity, now, weakNoteAfterMs(modelRef.current, rideRef.current, estimateGround(), prefsRef.current.verbosity));
     gpsWeak.current = { goodAt: silent.goodAt, weak: silent.weak };
     if (silent.sayNow && !gpsSaid.current) {

@@ -214,6 +214,60 @@ test("GPS that stops sending fixes while riding is said to be weak, then the tur
   }
 });
 
+/** Runs `run` with the ride's 3 s timer in its hands: `silent(r, seconds)` is that long with no fix. */
+async function withTicks(run: (silent: (r: Awaited<ReturnType<typeof riding>>, seconds: number) => Promise<void>) => Promise<void>) {
+  const real = window.setInterval;
+  const ticks: (() => void)[] = [];
+  window.setInterval = ((go: () => void, ms: number) => (ms === 3000 ? ticks.push(go) : 0, real(() => {}, 1e8))) as typeof window.setInterval;
+  try {
+    await run(async (r, seconds) => {
+      for (let s = 0; s < seconds; s += 3)
+        await act(async () => {
+          r.wait(3000);
+          for (const tick of ticks) tick();
+        });
+    });
+  } finally {
+    window.setInterval = real;
+  }
+}
+
+test("stopped at a red light just before a turn, the last fix still rolling at 3 m/s and none after it: no estimated turn, no weak GPS, no turn list", async () => {
+  // Seen braking (5 m/s before it), and not (3 m/s all along).
+  for (const before of [5, 3]) {
+    await withTicks(async (silent) => {
+      const r = await riding(twoTurns());
+      for (let e = 200; e < 270; e += 5) await r.go(at(e, 0), before, 90);
+      await r.go(at(270, 0), 3, 90);
+      await r.heard();
+      const heard = spoken.length;
+      await silent(r, 150);
+      await r.heard();
+      assert.deepEqual(spoken.slice(heard), [], `${before} m/s before`);
+      assert.ok(!r.screen.text().includes("Turns from where GPS was last good:"));
+      // Longer than any light: the note, never a turn on a guess.
+      await silent(r, 90);
+      await r.done();
+      assert.ok(spoken.some((s) => /GPS is weak/.test(s)), spoken.join(" | "));
+      assert.ok(!spoken.some((s) => /^(In about|About here)/.test(s)), spoken.join(" | "));
+      await r.screen.unmount();
+    });
+  }
+});
+
+test("a turn's first warning told with a closure is not dropped for a later note while another sentence is said", async () => {
+  // The voice is still on a sentence as the warning comes; "Ride paused" and the like take the place of what waits.
+  const synth = window.speechSynthesis as unknown as { speaking: boolean };
+  const r = await riding(twoTurns([closed(400, 480, "B Street", "B Street marked closed ahead."), { ...closed(170, 170, null, "Uneven bricks."), kind: "hazard", severity: null }]));
+  for (let e = 0; e <= 140; e += 5) await r.go(at(e, 0), 5, 90);
+  synth.speaking = true;
+  for (let e = 145; e <= 295; e += 5) await r.go(at(e, 0), 5, 90);
+  synth.speaking = false;
+  await r.done();
+  assert.ok(spoken.some((s) => s.includes("B Street marked closed ahead.")), spoken.join(" | "));
+  await r.screen.unmount();
+});
+
 test("a leg drawn by hand: said as having no directions, never off route beside it, and its stop is reached at the stop", async () => {
   const stretch = (from_m: number, to_m: number, street: string) => ({ kind: "stretch", from_m, to_m, from_mi: 0, to_mi: 0, street, tier: 1, facility: null, text: `${street}.`, turn: null });
   const route = { ...routeOf([at(0, 0), at(200, 0), at(600, 300)], [stretch(0, 200, "A Street")]), drawn_legs: [1], leg_ends: [1, 2] };
