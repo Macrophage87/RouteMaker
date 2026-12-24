@@ -247,7 +247,7 @@ export const TRAILS_OFF_LOCKED_HINT = (): string => `${t("A mass ride always kee
 /** The (i) button's subject, in English: InfoButton words it in the page's language. */
 export const TRAILS_OFF_HOW_ABOUT = (): string => "keep to roads";
 export const TRAILS_OFF_HOW = (): string =>
-  t("Left out: bike paths, trails, sidewalks, boardwalks, pedestrian streets, bridle paths and stairs, even if signed for bikes. Also left out: bridges with only a side path for bikes, such as Chain Bridge. Kept: unpaved farm and forest roads, and painted bike lanes, with no extra credit. Never against one-way traffic. No route where roads alone cannot join your points.");
+  t("Skipped: bike paths, trails, sidewalks, boardwalks, pedestrian streets, bridle paths and stairs, even if signed for bikes. Also skipped: bridges with only a side path for bikes, such as Chain Bridge. Kept: unpaved farm and forest roads, and painted bike lanes, with no extra credit. Never against one-way traffic. No route where roads alone cannot join your points.");
 
 /** The target is typed in miles, or in kilometres in metric mode (lib/units.ts). */
 export const TARGET_LABEL = (): string => metricFirst() ? t("Target distance (km)") : t("Target distance (miles)");

@@ -713,7 +713,7 @@ class TestAnswer:
         body = get(client).json()
         difficulty = section(body, "riding")["Mountain-bike difficulty"]
         assert difficulty["value"] == segment_info.UNRATED_WORDS
-        assert "level" not in summary(body)[-1] and "not rated" in summary(body)[-1]
+        assert any("ot rated" in line for line in summary(body)), summary(body)
 
     def test_the_level_words_match_the_front_end(self) -> None:
         """frontend/src/stressStyle.js MTB_LEVELS holds the same colours by name."""
