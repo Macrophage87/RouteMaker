@@ -98,6 +98,8 @@ SOURCE_PRECEDENCE = ("locality", "state", "osm")
 # killed when it passes. tests/conftest.py puts both back after every test.
 WORKERS = 1
 DEADLINE: float | None = None
+# How many lines a forked worker of `conflate_blocks` keeps ready to measure (`_prepare`).
+PREPARED_LINES_KEPT = 5_000
 
 
 def set_workers(count: int, deadline: float | None = None) -> None:
@@ -731,6 +733,21 @@ class _PreparedFeature:
             [(best, best_along) for best, best_along, _heading in measured], tolerance_m, self.total
         )
         return fraction, span, mean_distance, ranked
+
+
+def _prepare(
+    prepared: dict[int, _PreparedFeature],
+    position: int,
+    line: Sequence[tuple[float, float]],
+    tolerance_m: float,
+    view: WayView,
+) -> None:
+    """Make the line at `position` ready to measure. Where `view` is in order of
+    place, a full table is mostly lines the worker has gone past, so it is emptied; in any
+    other order each line may be wanted again at any time, and all are kept."""
+    if view.reordered and len(prepared) >= PREPARED_LINES_KEPT:
+        prepared.clear()
+    prepared[position] = _PreparedFeature(line, tolerance_m)
 
 
 class _FeatureIndex:
@@ -1476,7 +1493,7 @@ def conflate_blocks(
     """
     veto = name_free is not None
     index = _FeatureIndex(features, max_separation_m)  # type: ignore[arg-type]
-    prepared: list[_PreparedFeature | None] = [None] * len(features)
+    prepared: dict[int, _PreparedFeature] = {}
 
     matched: dict[int, tuple[BlockShare, ...]] = {}
     coverage: dict[int, float] = {}
@@ -1530,8 +1547,8 @@ def conflate_blocks(
         agreement: dict[str, bool | None] = {}
         for position in near:
             feature = features[position]
-            if prepared[position] is None:
-                prepared[position] = _PreparedFeature(lines[position][1], max_separation_m)
+            if position not in prepared:
+                _prepare(prepared, position, lines[position][1], max_separation_m, view)
             measured = prepared[position].measure(probes, box)
             if measured is None:
                 continue
@@ -1967,7 +1984,8 @@ def _covered_blocks(
             along = [False] * len(probes)
             for position in index.near(coordinates):
                 if position not in prepared:
-                    prepared[position] = _PreparedFeature(matched_lines[position][1], tolerance_m)
+                    line = matched_lines[position][1]
+                    _prepare(prepared, position, line, tolerance_m, block_lines)
                 measured = prepared[position].measure(probes, box)
                 if measured is None:
                     continue
