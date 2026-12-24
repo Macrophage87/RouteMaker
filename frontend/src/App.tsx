@@ -275,7 +275,7 @@ import { foodWords, nearbyWords, repairWords, sightWords } from "./lib/stopWords
 import { foodSpotPlaces, metroSpotPlaces, rackSpotRows, repairSpotPlaces, sightSpotPlaces, SPOT_NEAR_M, spotFarLine, spotNearby, waterSpotPlaces, type SpotRow } from "./lib/spotNearby.ts";
 import { useSpotPins } from "./app/spotPins.ts";
 import { RacksOverlay, useRackPins } from "./app/rackOverlay.ts";
-import { RACK_AT_M, endAtRackSaid, endAtRackText, endWasPicked, nextRack, nextRackText, pickedAfterMove, pickedAfterPick, rackAt, rackRunAfter, rackWords, type RackRun, loadBikeParking, rackOffer, rackPlaceName, rackPoint, racksNear, rideToRackText, type BikeRack, type RackNear } from "./lib/bikeParking.ts";
+import { RACK_AT_M, endAtRackSaid, endAtRackText, endWasPicked, nextRack, nextRackText, parksBike, pickedAfterMove, pickedAfterPick, rackAt, rackRunAfter, rackWords, type RackRun, loadBikeParking, rackOffer, rackPlaceName, rackPoint, racksNear, rideToRackText, type BikeRack, type RackNear } from "./lib/bikeParking.ts";
 import bikeParkingUrl from "./amenity-data/bike-parking.json?url&no-inline";
 import { useSeeEveryone } from "./app/useSeeEveryone.ts";
 import { ScenicOverlay } from "./app/ScenicOverlay.tsx";
@@ -6981,8 +6981,9 @@ export function App() {
     void goToRef.current(VIA_MARKS.picked(rackPoint(near.rack)), name, true);
   };
   // Go's route to a place, picked or pressed (Stephen, 2026-11-01: "by map press or by selecting a location"): the
-  // racks near its end are pins, and "End at the bike rack" under the route card moves the end to the nearest.
-  const goEnd = mode === "go" && !onBike && !riding && points.length >= 2 && !loopVias ? points[points.length - 1] : null;
+  // racks near its end are pins, and "End at the bike rack" under the route card moves the end to the nearest. Only on a
+  // trip that ends with a bike to lock (parksBike).
+  const goEnd = mode === "go" && parksBike(shown?.preset ?? preset, dials.bike) && !onBike && !riding && points.length >= 2 && !loopVias ? points[points.length - 1] : null;
   // At a rack already, the offer is the next one, for a full rack (Stephen, 2026-11-01: "In DC often the problem is
   // that Bike racks are full. So maybe a way to find other ones"): each press tries the nearest not yet tried.
   const endAtRackNow = goEnd && racks ? rackAt(goEnd, racks) : null;
