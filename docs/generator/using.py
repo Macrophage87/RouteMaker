@@ -766,7 +766,8 @@ Get off there." one stop before yours (on a bus, to press the stop button), then
 counted from the stop where the app first sees you on board, and, with more of the trip after the train or bus,
 "Trip ends about 10:32 PM". The map draws the train or bus in its line's color (a Metro line's or MARC's Penn Line's
 own, otherwise the map's transit color), along the line's track where the timetable has one and straight from stop to
-stop otherwise, as for a bus, with a dot at each stop ahead and a larger filled one at yours. While you wait for it or
+stop otherwise, as for a bus, with a dot at each stop ahead and a larger filled one at yours. Trains and buses before
+the bike ride, as on walk, Metro, then Bikeshare, are followed the same way; at the dock it says to take a bike. While you wait for it or
 ride it, no "GPS is weak" notes are given. With no location for
 a while, underground, it follows the timetable and says so. On Walk the button reads Start walk, and on Run, Start run.
 A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is followed as Walk + transit is, and its
@@ -858,7 +859,7 @@ the nearest dock</strong> finds the closest dock with room, or the one that adds
 Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
 count again. The ride also checks the planned docks' live counts about once a minute: on the walk to the first
 dock, if it runs out of your kind of bike, the trip is planned again from a dock that has one; on the way to the
-last dock, if it fills up, the ride ends at the closest dock with room instead and the walk on starts from there.
+last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
 Each is said and shown once.</li>
 <li><strong>Waiting for a train or bus</strong>, the turn card becomes a short boarding card. First come the
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
@@ -869,8 +870,10 @@ the minutes to it, such as "6:27 pm, in 12 min", or how often it runs, such as "
 that</strong> (the one after, in case you miss it). On a bus that takes the bike, a <strong>Bike</strong> row reads
 "Front rack", and after a share bike the card first says where to dock it. A screen reader hears each line's full
 name and "toward" before its end station. The ride also shows where the next one is and when it is
-due. Times say whether they are live or scheduled, and a countdown shows when there are under
-five minutes to spare.</li>
+due. Times say whether they are live or scheduled. A timed departure is said again 5 and 2 minutes before it
+leaves, and two minutes after its time (our default, unmeasured), if you still seem to be waiting, the ride says it
+may have left and when the next one is. After a change of train or bus the card shows the next one to board, said
+once as you get off.</li>
 <li><strong>End ride</strong> is slid to the end ("Slide to end ››"); a tap on it says how. Once you arrive, the
 turn card reads "Arrived:" and the place, and End ride becomes a filled <strong>Done</strong>. At a station
 with a train still to follow, End ride stays a slide until the whole trip is done, or until the ride after the
