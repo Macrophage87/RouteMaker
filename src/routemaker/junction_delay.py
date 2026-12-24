@@ -68,8 +68,8 @@ many of the suburbs, the light cycles are a lot longer than what you'd find in D
 owner's rides, the stopped time at a red was a median of 19 s at 4 signals on the
 District's and Baltimore's grids, 52 s at 21 suburban signals, and 66 s (mean 68 s) at the 16
 where the rider crossed a big suburban road; arrivals on green do not show, so the wait per
-arrival there is inferred at about 45 to 55 s. He chose (`signal_wait`), outside the District,
-Baltimore City, Alexandria and Arlington (the caller's `suburban`):
+arrival there is inferred at about 45 to 55 s. He chose (`signal_wait`), outside the
+major cities (`core.city_limits`, the caller's `suburban`):
 
 - crossing or turning onto a trunk or primary road, or one the junction model reads with 4 or
   more lanes or a speed of 40 mph or more (`big`), SUBURBAN_BIG_SIGNAL_S;
@@ -374,7 +374,7 @@ def delay_at(
     junction: RawJunction, rolls: bool = False, beacon: bool = False, beside: int | None = None
 ) -> float:
     """The seconds a rider loses at one junction (see the module docstring); `rolls`: a
-    stop sign there may be taken as a yield (the District); `beacon`: the map's signal
+    stop sign there may be taken as a yield (`core.routing.stop_as_yield`); `beacon`: the map's signal
     there is a known flashing beacon, so the rider gives way as at a stop sign; `beside`:
     the rank of the road the rider's path runs beside here (`beside_rank_at`,
     `core.routing.beside_ranks`), whose priority a rider arriving on that path takes: a side
@@ -455,8 +455,8 @@ def _crossed(junction: RawJunction, own: int) -> bool:
 
 def _stop(busiest_rank: int, rolls: bool) -> float:
     """Giving way where the busiest road given way to has this rank: the wait for a gap
-    where it is busier than a neighbourhood street (GIVE_WAY_DELAY_S), else a yield in the
-    District and a full stop elsewhere."""
+    where it is busier than a neighbourhood street (GIVE_WAY_DELAY_S), else a yield where the
+    law allows one (`rolls`) and a full stop elsewhere."""
     if busiest_rank in GIVE_WAY_DELAY_S:
         return GIVE_WAY_DELAY_S[busiest_rank]
     return YIELD_DELAY_S if rolls and busiest_rank >= ROLL_MAX_BUSY_RANK else STOP_DELAY_S
@@ -543,7 +543,7 @@ def signal_wait(
     beside: int | None = None,
 ) -> SignalWait:
     """The wait at one signal (see the module docstring). `suburban`: it lies outside the
-    District, Baltimore City, Alexandria and Arlington; `big`: the junction model reads a
+    major cities (`core.city_limits`); `big`: the junction model reads a
     road crossed or joined there with 4 lanes or more or at 40 mph or more
     (`intersections.big_signal_points`); `tagged_button`: the map tags a way the rider
     arrives or leaves on `button_operated=yes`; `stop_extra_s`: what the junction model

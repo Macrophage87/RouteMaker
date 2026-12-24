@@ -4414,9 +4414,8 @@ in many of the suburbs, the light cycles are a lot longer than what you'd find i
 owner's rides, the stopped time at a red was a median of 19 s at 4 signals on the
 District's and Baltimore's grids, 52 s at 21 suburban signals and 66 s (mean 68 s) at the 16
 crossings of big suburban roads; arrivals on green do not show, so the wait per arrival there is inferred at
-about 45 to 55 s. Outside the District, Baltimore City, Alexandria and Arlington
-(`core.city_limits`: the District's OpenStreetMap boundary, the other three the Census
-Bureau's county boundaries, docs/SOURCES.md) a signal's wait is
+about 45 to 55 s. Outside the major cities (`core.city_limits`: 100,000
+people or more and 3,500 or more a square mile, docs/SOURCES.md) a signal's wait is
 (`junction_delay.signal_wait`):
 
 | At the signal, outside the cities | Wait at a red | Ranked |

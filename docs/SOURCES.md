@@ -957,14 +957,19 @@ No credit: nothing from these is used.
 - Publisher: U.S. Census Bureau (<https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html>).
 - Licence: U.S. public domain.
 - Records: docs/PLAYBOOK.md, "The three reference inputs".
-- Dataset: **2023 cartographic boundary file, counties, 1:500,000** (`cb_2023_us_county_500k`):
-  GEOIDs 24510, 51510 and 51013, the three major cities besides the District that
-  `core.city_limits` names (this page names no county's comparison layer, `tests/test_credits.py`),
-  simplified to 0.0001 degrees with the topology kept and snapped to 1e-5 degrees, in
-  `src/core/geodata/city-boundaries.geojson` (6,379 bytes, sha256
-  `fe0264c2fde80c178bb6003e8203043f24d0d7c83260a4e097b5423e5a72c30b`): the major cities whose
-  signals take the cities' shorter waits (`core.city_limits`, `routemaker.junction_delay`; the
-  owner, 2026-11-08). Retrieved 2026-11-08: `cb_2023_us_county_500k.zip`, 11,630,077 bytes,
+- Dataset: **2023 cartographic boundary files, places and counties, 1:500,000**, with the 2020
+  population base of the city estimates (`sub-est2023.csv`, 6,714,548 bytes, sha256
+  `493161c5f342e587b10fcbfbfca6768f8b828c80ff9ac2283ef16225ccd653e9`, from
+  <https://www2.census.gov/programs-surveys/popest/datasets/2020-2023/cities/totals/>): the 43
+  major cities besides the District from Virginia to Maine and in Florida, those of 100,000
+  people or more and 3,500 or more a square mile (`core.city_limits`), whose signals take the
+  cities' shorter waits (`routemaker.junction_delay`; the owner, 2026-11-08). Written by
+  `scripts/build_city_boundaries.py`, simplified to 0.0001 degrees with the topology kept and
+  snapped to 1e-5 degrees, in `src/core/geodata/city-boundaries.geojson` (120,488 bytes, sha256
+  `e80039644aac1d1810fda83306c43a8785129164eae32d4dd4eb892091e7aeea`). Retrieved 2026-12-24:
+  `cb_2023_us_place_500k.zip`, 22,856,787 bytes, sha256
+  `27562072c8e7890cafa6b3ac7a44e5e394b34da210501b48500052bc56b8a18d`, and
+  `cb_2023_us_county_500k.zip`, 11,630,077 bytes,
   sha256 `99d6597b1fc7767deef62e01d28d8b5dcbd578e151855f7dc0d173cbf5bf0868`, from
   <https://www2.census.gov/geo/tiger/GENZ2023/shp/>. The District is OpenStreetMap's boundary
   (above). The same 2023 cartographic boundary files give the joined areas' road clips, buffered 2 km

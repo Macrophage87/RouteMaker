@@ -46,6 +46,14 @@ def test_the_district_s_own_rules_apply_in_the_district_only(place) -> None:
     assert routing.stop_as_yield(lon, lat) is place["dc"]
 
 
+def test_a_stop_sign_is_a_yield_in_delaware_too() -> None:
+    # Wilmington, Dover and Rehoboth Beach; then Elkton and Ocean City MD, and Philadelphia.
+    for lon, lat in ((-75.5466, 39.7459), (-75.5244, 39.1582), (-75.0760, 38.7209)):
+        assert routing.stop_as_yield(lon, lat), (lon, lat)
+    for lon, lat in ((-75.8333, 39.6068), (-75.0849, 38.3365), (-75.1652, 39.9526)):
+        assert not routing.stop_as_yield(lon, lat), (lon, lat)
+
+
 @pytest.mark.parametrize("place", params(INSIDE))
 def test_a_problem_report_goes_to_the_place_s_own_311(place) -> None:
     names = place["names"]

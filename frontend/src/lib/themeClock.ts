@@ -1,6 +1,6 @@
 /*
- * The page's colour theme. By default it follows the sun: dark from sunset to sunrise, light by day, in DC (the
- * covered region is one place for this). The owner, 2026-11-01: "Set the default color mode to adjust by time of day"
+ * The page's colour theme. By default it follows the sun: dark from sunset to sunrise, light by day, where the
+ * rider last was (lib/lastSpot.ts), or in DC with no spot kept. The owner, 2026-11-01: "Set the default color mode to adjust by time of day"
  * and "do sunrise/sunset"; a dark page at night also saves screen power on OLED phones (battery audit). Then, asked
  * "There's the ability to use whatever setting you want still?", a choice in Settings > Display > Colors: the sun,
  * the phone's own setting, or always light or always dark. The class on the root carries it (styles.css
@@ -12,6 +12,7 @@
 import { isDark, nextLightChange } from "./lightTimes.ts";
 import { COVERAGE_CENTRE } from "./plusCode.ts";
 import { browserStore, type KeyValueStore } from "./accessMode.ts";
+import { keptSpot } from "./lastSpot.ts";
 
 export const THEME_DARK_CLASS = "theme-dark";
 /** Set when the page is decided light: the post page's own CSS falls back to the phone's theme until one is set. */
@@ -29,14 +30,21 @@ export const PHONE_DARK = "(prefers-color-scheme: dark)";
 export const THEME_CHOICES = ["sun", "phone", "light", "dark"] as const;
 export type ThemeChoice = (typeof THEME_CHOICES)[number];
 
-/** Whether the sun is down at `ms`: from sunset to sunrise at the region's centre. */
-export function sunDownAt(ms: number): boolean {
-  return isDark(ms, COVERAGE_CENTRE[1], COVERAGE_CENTRE[0]);
+/** Where the sun is reckoned, for the page and the map alike: the rider's last spot, else the region's centre. */
+export function sunSpot(): readonly [number, number] {
+  return keptSpot() ?? COVERAGE_CENTRE;
 }
 
-/** The next sunrise or sunset at the region's centre after `ms`; null if none within two days. */
+/** Whether the sun is down at `ms`: from sunset to sunrise at `sunSpot`. */
+export function sunDownAt(ms: number): boolean {
+  const [lon, lat] = sunSpot();
+  return isDark(ms, lat, lon);
+}
+
+/** The next sunrise or sunset at `sunSpot` after `ms`; null if none within two days. */
 export function nextSunTurn(ms: number): number | null {
-  return nextLightChange(ms, COVERAGE_CENTRE[1], COVERAGE_CENTRE[0]);
+  const [lon, lat] = sunSpot();
+  return nextLightChange(ms, lat, lon);
 }
 
 /** The kept choice; the sun when nothing is kept, storage refuses, or it holds something else. */
@@ -186,6 +194,11 @@ export function followTheme(
 export function setTunnelTheme(on: boolean): void {
   if (inTunnel === on) return;
   inTunnel = on;
+  relook?.();
+}
+
+/** The rider's kept spot changed (lib/openingView.ts): look again, as the sun may be up there. */
+export function sunSpotMoved(): void {
   relook?.();
 }
 

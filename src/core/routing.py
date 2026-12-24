@@ -5862,21 +5862,47 @@ STRETCH_UNTRACED = "untraced"
 STRETCH_OUTSIDE_DC = "outside_dc"
 
 
+@lru_cache(maxsize=1)
+def _stop_as_yield_states() -> tuple[tuple[tuple[float, float, float, float], list], ...]:
+    """(box, polygons) of each outlined state whose law lets a rider take a stop sign as a
+    yield (`StateLaw.stop_as_yield`). The District has its own boundary."""
+    from routemaker import cbd, state_law
+
+    from .workzones import STATE_OUTLINES
+
+    found = []
+    for feature in json.loads(STATE_OUTLINES.read_text())["features"]:
+        law = state_law.law(feature["properties"]["state"])
+        if law is None or not law.stop_as_yield:
+            continue
+        polygons = cbd._polygons(feature["geometry"])
+        xs, ys = zip(*(p for polygon in polygons for p in polygon[0]), strict=True)
+        found.append(((min(xs), min(ys), max(xs), max(ys)), polygons))
+    return tuple(found)
+
+
 def stop_as_yield(lon: float, lat: float) -> bool:
     """Whether a rider may take a stop sign at this point as a yield sign: inside the
-    District, its border roads not included (`routemaker.junction_delay`)."""
+    District, its border roads not included, or a state whose law allows it
+    (`_stop_as_yield_states`). Delaware's asks for a road crossed of two lanes or fewer; the
+    junction model rolls only where that road is a neighborhood street
+    (`routemaker.junction_delay.ROLL_MAX_BUSY_RANK`), which is read as that."""
+    from routemaker.cbd import in_polygons
+
     from .mass_tiles import dc_boundary, inside_dc
 
     west, south, east, north = dc_boundary()[1]
-    if not (west <= lon <= east and south <= lat <= north):
-        return False
-    return inside_dc(lon, lat, tolerance_m=0.0)
+    if west <= lon <= east and south <= lat <= north:
+        return inside_dc(lon, lat, tolerance_m=0.0)
+    return any(
+        w <= lon <= e and s <= lat <= n and in_polygons((lon, lat), polygons)
+        for (w, s, e, n), polygons in _stop_as_yield_states()
+    )
 
 
 def suburban_signal(lon: float, lat: float) -> bool:
-    """Whether a signal at this point is timed as a suburban one: outside the District,
-    Baltimore City, Alexandria and Arlington (`core.city_limits`, `routemaker.junction_delay`;
-    the owner, 2026-11-08: "Not really needed for DC" "or the major cities")."""
+    """Whether a signal at this point is timed as a suburban one: outside the major
+    cities (`core.city_limits`, `routemaker.junction_delay`)."""
     from .city_limits import in_major_city
 
     return not in_major_city(lon, lat)
@@ -6089,7 +6115,7 @@ def junction_waits(
     beside: dict | None = None,
 ) -> list[junction_delay.Wait]:
     """A route's junction waits (`routemaker.junction_delay.waits`), read as `plan` and the
-    calm search read them: stop signs taken as yields in the District, the beacons, and the
+    calm search read them: stop signs taken as yields where the law allows (`stop_as_yield`), the beacons, and the
     junction model's signals, big roads and (with `stop_s_per_ft`, the ranking's seconds of
     waiting a foot of the junction model's cost is worth) its stop-sign prices, where there
     are `events`; suburban signals by `suburban_signal`, the map's beg buttons by
