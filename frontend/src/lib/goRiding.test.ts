@@ -72,9 +72,7 @@ test("6. an End ride button always in view, labelled End ride with its icon, one
   // Done: Go emptied for the next trip, Plan's plan kept (the owner, 2026-10-20).
   const finish = app.slice(app.indexOf("const finishRide = () => {"), app.indexOf("  // Roam (RoamMode.tsx)"));
   assert.match(finish, /endedRide\.current = null;\s*setRideEnded\(null\);\s*if \(mode === "go" && pointsRef\.current\.length > 0\) \{\s*clearPlan\(\);[\s\S]*?\} else backToRideOpener\(\);/);
-  // Not Where to? opened on the last places (the audit's P14): the clear's focus to the search dropped, the box let go,
-  // the focus on Go's start row once it shows.
-  assert.match(finish, /clearPlan\(\);[\s\S]*?focusAfterRemove\.current = null;\s*if \(document\.activeElement instanceof HTMLElement && document\.activeElement\.closest\("\.go-search"\)\) document\.activeElement\.blur\(\);\s*window\.requestAnimationFrame\(\(\) => document\.querySelector<HTMLElement>\("\.go-start-open"\)\?\.focus\(\)\);/);
+  // Where the focus goes then: goLeaveRoute.test.tsx.
   // Undo carries on from the ended ride's figures; a new Start begins from nought.
   assert.match(app, /setResumeStats\(ended\.stats\);\s*\/\/ A trip past its line carries on with the walk or train it was following; else from its line\.\s*setRideStart\(\{ \.\.\.ended\.start, past: ended\.past \}\);/);
   assert.match(app, /setResumeStats\((?:null|quiet \? \(left\.stats \?\? null\) : null)\);\s*setRideStart\(\(before\) =>/);

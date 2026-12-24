@@ -121,6 +121,9 @@ test("Done after a ride clears Go; the Undo it speaks of is there and brings the
   }
   await tap(page, "Done");
   await page.until(() => whereTo(page));
+  // Not in Where to?, which would open on the last places.
+  const row = page.button(/^Start: /);
+  await page.until(() => document.activeElement === row);
   await tap(page, "Undo");
   await page.until(() => page.all("button", "Start ride")[0]);
 });
