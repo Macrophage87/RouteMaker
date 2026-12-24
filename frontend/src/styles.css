@@ -13284,6 +13284,7 @@ dialog.plan-ride-settings .dial-ends {
 
 /* Plan's route card after an edit (intuitiveness review, 2026-11-21): the old figures dim. */
 .totals-row.totals-edited .stats,
+.go-head.totals-edited .stats,
 .summary:has(.totals-edited) .stress-main {
   opacity: 0.6;
 }

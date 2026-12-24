@@ -8,7 +8,7 @@ import pytest
 from django.db import connection
 from django.test import override_settings
 from mvt import decode
-from test_stress_tiles import CENTRE, CLASSES, insert, tile_of, url
+from test_stress_tiles import CENTRE, CLASSES, insert, insert_trail, tile_of, url
 
 from core import far_tiles, stress_tiles, tile_cache
 
@@ -68,6 +68,28 @@ def test_a_tile_drawn_from_the_copy_holds_what_the_live_table_draws(live, monkey
         drawn += bool(direct)
     assert drawn == len(FAR), "the comparison is of tiles with ways in them"
     assert redraw() == (0, len(FAR), 0, 0), "nothing is due"
+
+
+@db
+def test_the_copy_holds_the_trails_only_the_closer_zooms_keep(segment_schemas) -> None:
+    live, _staging = segment_schemas
+    insert_trail(live, unpaved=False, run_mi=3)  # long enough for z11, not for z7-10
+    redraw()
+    bodies = [tile_cache.get(tag(), *tile)[0] for tile in FAR]
+    assert [bool(body) for body in bodies] == [False, False, False, False, True]
+
+
+@db
+def test_the_redraw_lets_go_of_its_lock(live) -> None:
+    import psycopg
+
+    redraw()
+    other = psycopg.connect(**connection.get_connection_params() | {"cursor_factory": None})
+    try:
+        row = other.execute("SELECT pg_try_advisory_lock(%s)", [far_tiles.LOCK_KEY]).fetchone()
+        assert row[0]
+    finally:
+        other.close()
 
 
 def edit(live) -> None:
@@ -174,9 +196,9 @@ def test_the_hourly_run_says_what_it_drew_and_fails_when_it_drew_none(live, monk
         raise stress_tiles.DrawTimedOut("probe")
 
     monkeypatch.setattr(stress_tiles, "render", times_out)
-    with pytest.raises(RuntimeError, match="5 timed out"):
-        redraw_far_tiles(0)
-    assert not ScheduledRun.objects.latest("started_at").succeeded
+    redraw_far_tiles(0)  # no failed job, which would alert at once
+    run = ScheduledRun.objects.latest("started_at")
+    assert run.succeeded is False and "5 timed out" in run.detail
 
 
 @db

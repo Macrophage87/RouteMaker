@@ -3773,7 +3773,7 @@ def build_handlers(
                 conflation.IMPLAUSIBLE_AADT,
             )
         context.aadt_by_way = dict(result.matched)
-        # A count reaches both carriageways of a divided road (FOLLOWUP-MDOT-AADT,
+        # A count reaches both sides of a road drawn as two (FOLLOWUP-MDOT-AADT,
         # OWNER-DECISIONS 429; `share_with_carriageways`): MD 185 north of Chevy
         # Chase Circle was the first case. Every agency's, not only MDOT SHA's:
         # with VDOT's and DDOT's on one side only, the two halves of one road
@@ -3783,7 +3783,7 @@ def build_handlers(
         if agencies:
             shared = conflation.share_with_carriageways(
                 result,
-                divided.carriageways(context.ways),
+                divided.count_sides(context.ways),
                 {way.osm_id: way.name for way in context.ways},
                 agencies,
             )
@@ -3882,6 +3882,20 @@ def build_handlers(
                 "its area "
                 '(docs/OPERATIONS.md, "Install the urban areas once, and again whenever the '
                 'coverage grows")'
+            )
+        # A count file cut to an older, smaller map loads without complaint and leaves the
+        # ground added since uncounted (VDOT's did): said out loud, not refused,
+        # because an agency may publish no counts there.
+        for state, squares in states.uncounted_squares(
+            context.ways, state_of, context.aadt_by_way
+        ).items():
+            logger.warning(
+                "no traffic count on any main road in %d map square(s) of %s, from %s: does its "
+                'count file cover the whole map? (docs/OPERATIONS.md, "Traffic counts must '
+                'cover the whole map")',
+                len(squares),
+                state,
+                ", ".join(f"{lat:g},{lon:g}" for lat, lon in squares[:10]),
             )
         # Each count the volume gates read is its street's median where the street
         # disagrees (OWNER-DECISIONS 285, 296), after the states are known

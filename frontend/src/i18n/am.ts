@@ -1582,7 +1582,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This road piece:": "ይህ የመንገድ ክፍል፦",
   "Back to {title}": "ወደ {title} ተመለስ",
   "Loading places to see…": "የሚታዩ ቦታዎችን በመጫን ላይ…",
-  "Planning your {ride} route…": "የ{ride} መንገድ በማስላት ላይ…",
+  "Planning a {ride} route…": "የ{ride} መንገድ በማስላት ላይ…",
   "The planner is busy; trying again in {time}.": "ዕቅድ አውጪው ተጠምዷል፤ በ{time} እንደገና ይሞከራል።",
   "Busy; long trips wait their turn.": "ተጨናንቋል፤ ረጅም ጉዞዎች ተራቸውን ይጠብቃሉ።",
   "Choose a station": "ጣቢያ ይምረጡ",

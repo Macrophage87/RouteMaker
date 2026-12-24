@@ -172,7 +172,7 @@ test("the planning line reads as English for a ride type that starts with a vowe
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
   const page = await openApp({ mode: "plan", hash: TWO, answer: async (path, body: any) => (path === "/api/route" ? (await held, plannedRoute(body.points)) : null) });
-  await page.until(() => page.text().includes("Planning your Everyday route"));
+  await page.until(() => page.text().includes("Planning an Everyday route"));
   release();
 });
 

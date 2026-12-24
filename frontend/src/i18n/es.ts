@@ -747,7 +747,7 @@ export const ES: Readonly<Record<string, string>> = {
   "a busy road": "una calle con mucho tráfico",
   "1 other route to choose from, under Routes to choose from.": "1 ruta más para elegir, en Rutas para elegir.",
   "{count} other routes to choose from, under Routes to choose from.": "{count} rutas más para elegir, en Rutas para elegir.",
-  "Planning your {ride} route…": "Planeando una ruta {ride}…",
+  "Planning a {ride} route…": "Planeando una ruta {ride}…",
   "The planner is busy; trying again in {time}.": "El planificador está ocupado; se volverá a intentar en {time}.",
   "Busy; long trips wait their turn.": "Ocupado; los viajes largos esperan su turno.",
   "Choose a station": "Elija una estación",

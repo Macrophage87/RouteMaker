@@ -1333,7 +1333,7 @@ def share_with_carriageways(
     the other would stay LTS 3 "for want of a count" (OWNER-DECISIONS 429).
 
     So a way rejected for a count line keeps it when the way is one carriageway
-    of a divided road (`carriageway_ids`, from `routemaker.divided.carriageways`),
+    of a road drawn as two (`carriageway_ids`, from `routemaker.divided.count_sides`),
     it has no count of its own, and the way that took that stretch is a
     carriageway of the same street (`names`, compared without the quadrant).
     Each carriageway then carries the road's count, which is a statement about

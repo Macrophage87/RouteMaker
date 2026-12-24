@@ -771,6 +771,9 @@ alone. Shape comes first and colour second:
   `MTB_TICKS`; LTS 4's casing is white, so the ticks are the 452a mark).
   Since v0.45.0: solid line + trail sign per level (`MTB_SIGN`,
   `mtb-trail-signs`); ticks and dashes removed.
+  The route line on a trail has the same signs (`route-trail-signs`), and on a
+  blazed way the route's white band takes the blaze's color, except along a bike lane
+  (`trail_blazes`, `core.trail_blazes.ridden_spans`; `lib/routeTrailLayers.ts`).
 - **Major trail names (2026-10-21).** The owner: "Major off road bike trails
   like the Metropolitan Branch Trail should be named on the map." The tiles
   carry `trail_name` (`core.stress_tiles.trail_name_rule`, format 11) on a
@@ -2615,8 +2618,9 @@ curl -s -o /tmp/t.pbf -w '%{http_code} %{size_download}\n' http://localhost:8000
 
 A tile is served from the `stress_tile_cache` table once drawn
 (`core/tile_cache.py`); `python manage.py predraw_stress_tiles` fills z7-14 for
-the live table, and a local `runserver` with an empty cache draws on request. The worker redraws
-the z7-11 ones a road edit touched every hour (`core/far_tiles.py`).
+the live table, and a local `runserver` with an empty cache draws on request. Every
+hour the worker redraws the z7-11 ones that are missing or older than a road edit
+(`core/far_tiles.py`).
 What each zoom draws, the limits, the cache, the draw slots and timeout and the
 overview index are in docs/OPERATIONS.md, "The stress tiles". `tests/mvt.py` decodes a tile for
 the tests (`tests/test_stress_tiles.py`) and for looking at one by hand.
@@ -4652,6 +4656,9 @@ python scripts/install_reference_data.py --data-root "$DATA_ROOT" \
         --volume-source ddot --volume-year 2024 --aadt-property AADT
 ```
 
+Each count file must cover the whole map (docs/OPERATIONS.md, "Traffic counts must cover the
+whole map"): this Virginia one holds Northern Virginia only.
+
 Two agencies rather than one, because a single one is the case the conflation
 step has nothing to arbitrate — `--volume` and its two companions repeat and
 are matched up in order. And every input path is absolute: on the deployment
@@ -4703,8 +4710,8 @@ the failure this produced.
   are Maryland's alone. The installer reads the year from the layer's fields
   (`routemaker.mdot_aadt.current_year`: the newest `AADT_<year>` plus one) where
   no `--volume-year` is typed, and leaves out rows whose `LOC_ERROR` says the
-  line is misplaced. The rebuild gives a divided road's second carriageway the
-  count conflation gave the first (`conflation.share_with_carriageways`):
+  line is misplaced. The rebuild gives the second side of a road drawn as
+  two the count conflation gave the first (`conflation.share_with_carriageways`):
   exclusivity along a count line otherwise leaves one carriageway uncounted, and
   MD 185 north of Chevy Chase Circle, the case 429 is about, is two
   carriageways. That began as Maryland's alone; since the owner's 2026-10-31

@@ -492,7 +492,8 @@ busiest bike corridors, long calm roads and mountain-bike trails; from 12 every 
 merged one feature per class; from 14 one feature per segment (our defaults). The map asks for nothing past zoom
 14 and draws 15 and 16 from it.</li>
 <li><strong>Caching.</strong> A tile's ETag is the live road table's identity, which a rebuild replaces, so a
-browser that has a tile gets "not modified" until the map is rebuilt. Every tile from zoom 7 to 14 over the region is drawn
+browser that has a tile gets "not modified" until the map is rebuilt or a road
+is re-rated. Every tile from zoom 7 to 14 over the region is drawn
 ahead after each new map and kept in the database; tiles past 14, asked for only by other clients, are drawn on
 request and kept up to 256 MB, oldest out first (our default).</li>
 <li><strong>Trail names.</strong> Each stress tile holds a second layer of the long trails' names, one joined and

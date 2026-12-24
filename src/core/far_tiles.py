@@ -31,9 +31,9 @@ logger = logging.getLogger(__name__)
 
 MAX_ZOOM = stress_tiles.QUIET_STREETS_MIN_ZOOM - 1
 TABLE = "pg_temp.far_way"
-# The live table's pages read in one transaction (128 MB), each under PREDRAW_TIMEOUT_MS, so a swap
-# waiting for its lock gets it within its tries. Our default, unmeasured on the beta.
-PAGES = 16_384
+# The live table's pages read in one transaction (32 MB), so a swap waiting for its lock gets it
+# within a try even on a slow disk. Our default, unmeasured on the beta.
+PAGES = 4_096
 # An edit while the ways are read or drawn means starting again, once there has been none for
 # QUIET_S: this often, then the next hour. Our defaults, unmeasured.
 TRIES = 3

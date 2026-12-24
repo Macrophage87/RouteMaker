@@ -1582,7 +1582,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This road piece:": "Ce tronçon de route :",
   "Back to {title}": "Retour à {title}",
   "Loading places to see…": "Chargement des lieux à voir…",
-  "Planning your {ride} route…": "Calcul d'un itinéraire {ride}…",
+  "Planning a {ride} route…": "Calcul d'un itinéraire {ride}…",
   "The planner is busy; trying again in {time}.": "Le calculateur est occupé ; nouvel essai dans {time}.",
   "Busy; long trips wait their turn.": "Occupé ; les longs trajets attendent leur tour.",
   "Choose a station": "Choisir une station",

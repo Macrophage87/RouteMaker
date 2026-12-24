@@ -671,12 +671,15 @@ class TestTiles:
         oid, optional, generation = stress_tiles.live_state()
         mass_old = mass_tiles.etag_for(oid, optional, generation)
         near = tile_of(LON, LAT, 13)
+        zoomed_out = tile_of(LON, LAT, 10)
         far = tile_of(*FAR, 13)
         seed_cache(mass_old, *near)
+        seed_cache(mass_old, *zoomed_out)
         seed_cache(mass_old, *far)
         edit(live, make_user(), 4)
         mass_new = mass_tiles.etag_for(oid, optional, 1)
         assert tile_cache.get(mass_new, *near) is None
+        assert tile_cache.get(mass_new, *zoomed_out) is None, "nothing would redraw it"
         assert tile_cache.get(mass_new, *far) == (b"body", True)
 
 

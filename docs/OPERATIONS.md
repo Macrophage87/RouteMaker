@@ -108,7 +108,8 @@ Contents:
 ## Where the alerts are
 
 Two surfaces, one computation. Both read `core.runs.stale_task_details` and
-`core.runs.failed_jobs`, so they cannot disagree about what is broken.
+`core.runs.failed_jobs`; the command leaves out a failed job whose task has succeeded since, which
+the page still lists.
 
 - **The operations page**, in the admin, at `<DJANGO_ADMIN_PATH>core/scheduledrun/`
   — with the default path, `/internal-8f3a/core/scheduledrun/`. It lists the
@@ -186,8 +187,9 @@ computed, and it is visible.
 **successful** run started longer ago than its window; a failure is not a
 success, and neither is a run that is still going.
 
-A task that has never succeeded at all is measured from the deployment's own
-**epoch** instead: the earlier of its oldest `ScheduledRun` row and its last
+A task that has never succeeded is measured from its first run or queued job, so one new in a
+release is not stale before its first tick (nor ever, if the worker never queues it). Where nothing
+has run at all, it is measured from the deployment's own **epoch**: the earlier of its oldest `ScheduledRun` row and its last
 applied migration (`MAX(django_migrations.applied)`). `migrate` runs before any
 worker starts, so that epoch exists on a stack where no job has ever been
 dequeued — which is exactly the outage (a `--queues` typo, a worker in a crash
@@ -1773,12 +1775,12 @@ refills itself.
 **The zoomed-out tiles** (z7-11, `core/far_tiles.py`) are drawn in the background, never in time on
 request over a city: each one drawn from the live table reads the whole table twice (2.7 GB for a
 1.4 GB table, on a made-up table of 1.4 million segments, 2026-12-24), and the beta's database has
-1 GiB. So the table is read once, 128 MB at a time, into a temporary table of the ways these tiles
+1 GiB. So the table is read once, 32 MB at a time, into a temporary table of the ways these tiles
 draw (41 MB there), and every tile is drawn from that. The pre-draw does this first, and the
 worker's `redraw_far_tiles` does it at 53 minutes past every hour (not 06:53 UTC, before the
 backup) for tiles that are missing or older than a road edit, reading nothing when none is. An edit
-meanwhile starts it again after a minute without one, up to three times; then the next hour does it.
-A run that draws none of the tiles due fails, and the alert window is four hours.
+meanwhile starts it again after a minute without one, three tries in all; then the next hour does it.
+A run that draws none of the tiles due is a failed run, and four hours without a good one alerts.
 
 **The Mass Ride tiles** (`GET /tiles/mass/{z}/{x}/{y}.pbf`, `core/mass_tiles.py`;
 OWNER-DECISIONS 415, 417, 418) share this cache under their own ETag,
@@ -4543,6 +4545,9 @@ Give the area a sample trip under `areas` in `fixtures/test-places.json`, which
 `tests/test_every_area.py` and `frontend/src/lib/everyArea.test.ts` run in every area; a check it
 fails is a rule that still has only the older areas in mind.
 
+Check that each state's traffic count file reaches the new area ("Traffic counts must cover the
+whole map").
+
 When the area goes on, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
 reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them: Roanoke, Norfolk
 and Virginia Beach with `virginia-rest`; Dover, Wilmington, Newark and Ocean City with
@@ -5767,6 +5772,25 @@ the first host to run it is the first test of it.
    once per file in order. The installer prints one line a file: VDOT 36,808 count
    lines, DDOT 8,323 (2026-10-11).
 
+   **Traffic counts must cover the whole map.** That Virginia file is a cut of VDOT's
+   statewide layer to Northern Virginia, and it stayed in use after the map grew: the rest of
+   Virginia had no counts. Give VDOT's statewide file instead, and check it again whenever the
+   map grows. It is fetched like the other agency layers (the owner's go per download):
+
+       python3 scripts/fetch_agency_layer.py --slug vdot-aadt-2025 --credit VDOT \
+           --item 558fde82244b440294d831a3f815338f \
+           --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0 \
+           --bbox=-83.7,36.5,-75.2,39.5 --out-dir ~/rmdata/datasets/vdot-aadt-YYYYMMDD
+
+   (125,882 sections with a line). Copy `vdot-aadt-2025/vdot-aadt-2025.geojson` from there into
+   `reference/inputs` and install it with `--volume-source vdot --volume-year 2025
+   --aadt-property ADT` **in place of** the old file, never beside it, in one run with every
+   other state's `--volume`: `volume.json` is rewritten from the files given. The rebuild's log
+   warns `no traffic count on any main road in N map square(s) of VA` where a state's file falls
+   short (`states.uncounted_squares`). Some ground may have none published.
+   New counts don't change reviewed ratings by themselves, but list roads whose count no longer
+   fits the one they were rated on as "facts changed since rated".
+
    **Install the urban areas once, and again whenever the coverage grows.** Since
    v0.33.0 `--urban-areas` also writes `urban-areas.geojson`, the Census polygons cut to
    the map's areas, and each rebuild places its own ways in them (`pipeline.urban_areas`),
@@ -6435,8 +6459,8 @@ straight line without asking the router.
 
 Four settings cut the routers' memory without changing a route (the owner's pick from
 `router-memory-2026-12-17` in the project files). In `scripts/build_valhalla_configs.py`: `thor.clear_reserved_memory`
-frees a search's label arrays after each request, the `max_reserved_labels_count_*` reserves are
-100k-250k labels (they grow on demand), `mjolnir.use_simple_mem_cache` drops the flat cache's 8.5 MB
+frees a search's label arrays after each request, `max_reserved_labels_count_bidir_dijkstras` is
+100k labels (reserved once per place in a matrix; the arrays grow on demand), `mjolnir.use_simple_mem_cache` drops the flat cache's 8.5 MB
 index per reader, and `mjolnir.max_cache_size` is 64 MB (a tile from tiles.tar counts as 1 KB). A
 tile build keeps upstream's 1 GB cache (`pipeline.tiles.BUILD_MAX_CACHE_SIZE`). In compose.yaml every
 router runs with `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_=4194304` (our default, measured
@@ -6447,6 +6471,20 @@ on a synthetic test graph at three workers against the old settings: every answe
 to about 225 MB. Median latency unchanged; the slowest 5% of requests about 12% slower (they page
 their arrays back in). Beta's figures will differ (its `HILL-CLIMB.md` in the project files).
 Worker counts and memory caps are unchanged until measured on the beta.
+
+The other label reserves were 250k in v0.44.0 and are 2 M (`astar`), 4 M (`bidir_astar`) and 8 M
+(`dijkstras`) from v0.49.0. Under the 4 MiB mmap threshold an unused reserve is address space, not
+memory, and a long search no longer copies its arrays into bigger ones as it grows. On the home
+PC's live map (2026-12-24, four alternating rounds, not the beta) all 1,764 answers were
+byte-identical and long trips took 11% less processor time at the median (19.0 against 21.3 s;
+the ranges overlap a little, so not proven) with 31% fewer page faults; short trips showed no
+clear change. Peak memory was within 4%, and a router held up to 30 MB more afterwards. A
+smaller graph gave 4% on long trips. Keep the threshold and the reserves together:
+without the first, the second could hold memory. A host that refuses overcommit
+(`vm.overcommit_memory` 2) may refuse the reserve; Linux's default (0) does not.
+
+The routers read `valhalla/*.json` only at start. A deploy that changes these keys restarts and
+warms the beta's routers by itself (docs/BETA-RUNBOOK.md); elsewhere restart them by hand (below).
 
 ## After a rebuild: restart the routers
 
@@ -6859,7 +6897,7 @@ proxy cannot reach the service.
    | Line | What to look for |
    |---|---|
    | `.../mdot-sha-aadt.geojson: N count lines from mdot-sha (state)` (installer) | some thousands for the box |
-   | `counts shared with N opposite carriageways (<agencies that shared>)` | in the hundreds: each divided road's second carriageway, which conflation alone leaves uncounted (`conflation.share_with_carriageways`; every installed agency's counts since v0.16.0, Maryland's only before) |
+   | `counts shared with N opposite carriageways (<agencies that shared>)` | in the thousands: the second side of each road drawn as two one-way ways, which conflation alone leaves uncounted (`conflation.share_with_carriageways`; every installed agency's counts since v0.16.0, Maryland's only before) |
    | `volume conflation: N matched, ...` | N up by the Maryland roads against the last rebuild |
 
    ```sh
