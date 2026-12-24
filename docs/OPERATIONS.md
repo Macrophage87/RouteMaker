@@ -3423,8 +3423,8 @@ and the swap again. It costs one of the job's retries and nothing else.
 killed when the budget ran out):
 
 - **Before the swap, and this attempt wrote at least one new checkpoint that builds on the
-  job's earlier work** (the classification checkpoint or a graph's: "Rebuild checkpoints",
-  below): the job is **retried**, and the retry resumes from what was written. Each attempt
+  job's earlier work** (a save point, the classification checkpoint or a graph's: "Rebuild
+  checkpoints", below): the job is **retried**, and the retry resumes from what was written. Each attempt
   gets the whole budget again, so a slow run's total time can grow past one budget
   (OWNER-DECISIONS 459a: "Yes, let it increase"). The log says
   `... so it is retried and resumes from them (timeout retry 1 of at most 2 for job N)`.
@@ -3436,7 +3436,7 @@ killed when the budget ran out):
   the third is abandoned with "This job's timeout retries are used up". So a job spends at
   most three budgets running out of time (24 hours at the default, 69 at the maximum).
 - **Before the swap, and this attempt wrote no new checkpoint** (it reused everything it
-  was given and still ran out, or ran out before the classification finished, or
+  was given and still ran out, or ran out before the first save point, or
   `REBUILD_CHECKPOINTS=0`): **abandoned**, as before. A retry would repeat the same work
   in the same budget. The alert says "This attempt wrote no new checkpoint".
 - **A command's own time limit** (the closure gate's two-minute `valhalla_service` read in
@@ -3862,8 +3862,10 @@ mechanism) and `pipeline.run` (the wiring).
 
 ```
 FETCH_EXTRACT  LOAD_REFERENCE_DATA  ELEVATION  CONFLATE_VOLUME  CLASSIFY_STRESS
-TAG_JURISDICTIONS  APPLY_OVERRIDES  INSERT_BORDER_NODES  INJECT_TAGS
-WRITE_SEGMENTS  VALIDATE_SEGMENTS   [classification checkpoint]
+TAG_JURISDICTIONS  APPLY_OVERRIDES  INSERT_BORDER_NODES   [overrides save point]
+INJECT_TAGS [facilities save point, before the variant extracts]
+WRITE_SEGMENTS [segments save point, then each derive step recorded as it ends]
+VALIDATE_SEGMENTS   [classification checkpoint]
 BUILD_TILES [a checkpoint after each graph]   VALIDATE_TILES
 SWAP  RECONCILE
 ```
@@ -3904,8 +3906,8 @@ street, the owner's stretches and `fixtures/known-roads`) that comes out at anot
 logged as `owner's call not met (listed for the raters)` and the build goes on (the owner,
 2026-11-14: "My calls were because the old metrics were way off. These aren't");
 `REBUILD_OWNER_CALLS_REFUSE=1` in `.env` refuses it instead. A stretch with no rows left
-refuses the build either way. A segment failure now costs the 2.5 hours up to INJECT_TAGS
-instead of that plus the whole tile stage: job 8023's calm-run failure, found after the
+refuses the build either way. A segment failure no longer costs the
+tile stage as well: job 8023's calm-run failure, found after the
 tiles in attempt 3, is found in attempt 1. An alert now says
 `rebuild failed at stage validate_segments` or `... validate_tiles`.
 
@@ -3978,6 +3980,26 @@ jurisdiction table`) and inserts no border nodes, as it always did there.
 
 ### What is kept
 
+- **Three save points before the classification** (the owner, 2026-12-24: "make sure that we
+  make these large builds spot capable, so we can redo if anything gets taken back"), each a
+  manifest `<DATA_ROOT>/rebuild/checkpoint/<name>.json` written last, with its own files in
+  `checkpoint/<name>/`:
+  - `overrides`, after INSERT_BORDER_NODES, and `facilities`, in INJECT_TAGS once the
+    facility classes are decided: the in-memory classification (`context.pickle.gz`,
+    `pipeline.context_store`) and the named places. They need no staging schema: a resume
+    makes it again.
+  - `segments`, in WRITE_SEGMENTS once the rows and indexes are in and the checks that read
+    memory have passed: the staging schema, the variant extracts, and `state.json` (what
+    the later steps and checks need of memory). Each of the nine SQL steps after it (trail
+    runs, calm runs, bikeshare corridors, the bike network and so on) commits its rows
+    together with its own row in the staging table `rebuild_step`, so a kill part way takes
+    the step's work back whole and a resume runs only the steps with no row. The table is
+    dropped at the swap.
+
+  Each one deletes the one before it, and the classification checkpoint deletes the last, so
+  at most two are on disk at once and none when the graphs are built. One is not
+  written if it would leave less free than the variant extracts still need (the source's size
+  nine times over). `rebuild.log` gives each one's size and seconds.
 - **The classification checkpoint**, `<DATA_ROOT>/rebuild/checkpoint/classification.json`,
   written when VALIDATE_SEGMENTS passes, last and atomically (temporary file, fsync, rename,
   fsync of the directory). It names the build id and the job id; the size and SHA-256 of the
@@ -3994,7 +4016,15 @@ jurisdiction table`) and inserts no border nodes, as it always did there.
   below, the size and SHA-256 of `tiles.tar`, `admin.sqlite`, `tz_world.sqlite`, `build.log`
   and `build-config.json`, the build's seconds and `hash_seconds`.
 
-The checkpoints are **best effort**. An error while measuring or writing one (a dangling
+Every manifest has a `files` map (path under `DATA_ROOT`, size, SHA-256, mtime) of what it
+needs besides the source and merged extracts, for a copy to another machine. Before a
+manifest that names the staging schema, the schema's token is committed with
+`synchronous_commit = on` whatever the server's setting, which makes every earlier commit
+durable: a manifest never describes rows a power cut took back.
+
+The checkpoints are **best effort**. A save point that cannot be written is logged
+(`the <name> save point was not written; the rebuild goes on`) and the later ones are still
+tried. Any other error while measuring or writing one (a dangling
 file under the reference data, a full disk while writing a manifest, a database hiccup in
 the jurisdiction digest) is logged as `checkpoint bookkeeping failed while <what>; this
 attempt goes on and writes no further checkpoint`, and the rebuild carries on exactly as it
@@ -4029,7 +4059,9 @@ resumes it. With `--fresh` as well, the checkpoints are deleted first and nothin
 resumed. The timeout-retry count stays per job: a refired job starts with its own.
 
 And only if everything it depends on is measured again and matches. The classification
-checkpoint is checked in this order, and the first failure means a fresh start, logged as
+checkpoint, and each save point, is checked in this order (a save point's own files are hashed
+at step 4, before any is read; `overrides` and `facilities` have no step 5). The first failure
+means an earlier save point still on disk or, usually, a fresh start, logged as
 `not resuming the classification checkpoint: <why>` and said on the run row:
 
 1. the manifest parses and is this format version, and its job id is this job's, or it
@@ -4045,7 +4077,7 @@ checkpoint is checked in this order, and the first failure means a fresh start, 
    (`COVERAGE_BBOX`, `COVERAGE_POLYGON`, `SEGMENT_SCHEMA_STAGING`, the four `MASS_RIDE_DC_*`,
    and the sentinel numbers of the checks that need the in-memory classification);
 4. each variant extract has its recorded size and SHA-256;
-5. the staging schema exists, carries the token and has the recorded row counts (a schema
+5. the staging schema exists (for `segments`, with its `rebuild_step` table), carries the token and has the recorded row counts (a schema
    dropped, recreated empty, or renamed in by a rollback fails here).
 
 What is **not** in the fingerprint, on purpose: `REBUILD_TILE_CONCURRENCY` (a thread count
@@ -4080,8 +4112,13 @@ points at, and it must not be a symlink. A refusal by a guard is terminal.
 
 ### What a resumed attempt does
 
-It logs `resumed job 8408 build 20261009T080000Z: classification from <time>`, skips the
-stages from LOAD_REFERENCE_DATA through WRITE_SEGMENTS (never loading the ways), runs in
+From a save point it logs `resumed job 8408 build 20261009T080000Z: facilities from <time>` and
+runs the stages after it: INJECT_TAGS on from `overrides`, the variant extracts on from
+`facilities`, the derive steps not recorded done and then VALIDATE_SEGMENTS from `segments`.
+Its disk gate adds the room of the extracts still to write.
+
+From the classification checkpoint it logs
+`resumed job 8408 build 20261009T080000Z: classification from <time>`, skips the stages from LOAD_REFERENCE_DATA through WRITE_SEGMENTS (never loading the ways), runs in
 VALIDATE_SEGMENTS only the checks that read the staging schema and only if their numbers
 changed, runs the disk gate and ELEVATION, builds **only the graphs without a valid manifest**, runs
 VALIDATE_TILES on all five, and goes on to the swap. Its disk gate asks only for the room of
@@ -4100,7 +4137,7 @@ job's failed build included) is deleted, so it is not counted against the gate.
 A **failed** attempt's run row ends with what it kept and what the next attempt will do:
 `Checkpoints: graphs reused: none; built: standard, no-trail; 3 written by this attempt; the
 next attempt of job 8408 (a retry, or an unwedge_job requeue) resumes build 20261009T080000Z
-if its inputs are unchanged ...`, or `no classification checkpoint is kept, so a retry starts
+if its inputs are unchanged ...`, or `no checkpoint is kept, so a retry starts
 fresh`. A failure that
 is not retried (an abandoned job: validation, a timeout at its retry cap, a failure after
 the swap) says `this failure is final, so the job is not retried and nothing resumes it`
