@@ -763,6 +763,7 @@ progress.planning {
 
 .feature-hover-detail {
   margin: 4px 0 0;
+  white-space: pre-line;
 }
 
 .feature-hover-profile:empty {
@@ -2807,6 +2808,27 @@ ul.station-links {
   list-style: none;
   margin: 6px 0 0;
   padding: 0;
+}
+/* A movement to a row: its name, its level, its wait. */
+.junction-card-moves li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+.junction-move-mine {
+  flex-basis: 100%;
+  font-size: 0.85em;
+}
+.junction-move-label {
+  flex: 1 1 8em;
+}
+.junction-move-level {
+  min-width: 3.8em;
+}
+.junction-move-wait {
+  min-width: 5.4em;
 }
 .junction-card-yours {
   font-weight: 700;
@@ -7079,6 +7101,9 @@ dialog.plan-ride-settings h2:focus {
 }
 .junction-avoid {
   padding: 4px 0;
+}
+.junction-avoid p {
+  margin: 2px 0 0;
 }
 
 /* The road panel on an Avoid-rated junction (the owner, 2026-10-10): a strong warning first. */
@@ -13214,11 +13239,13 @@ button.route-note:focus-visible {
 /* The Intervals key (lib/intervals.ts): a short swatch and its words, never the stress key's three columns, which
    squeezed the words into the 52 px figure column (the owner's screenshot, 2026-11-18). Its minute bands take the
    dark map's brighter pinks in the dark theme (lib/darkPaint.ts). */
-.legend.intervals-legend li {
+.legend.intervals-legend li,
+.legend.scenic-legend li {
   grid-template-columns: 24px 1fr;
 }
 
-.legend.intervals-legend li > .stress-label {
+.legend.intervals-legend li > .stress-label,
+.legend.scenic-legend li > .stress-label {
   grid-column: 2;
 }
 :root.theme-dark .intervals-swatch-0 {
