@@ -543,7 +543,8 @@ export function liveForBoarding(
   const ours = new Set(live.filter((train) => train.track && named(train)).map((train) => train.track as string));
   const theirs = new Set(live.filter((train) => train.track && other(train)).map((train) => train.track as string));
   const takes = (train: LiveTrain): boolean => {
-    if (!ends.has(colour(train.line))) return false;
+    // Signed to the line's other end: not the ride's way, even on its track (both ways share one while single tracking).
+    if (!ends.has(colour(train.line)) || other(train)) return false;
     if (train.track && (ours.size > 0 || theirs.size > 0)) {
       if (ours.size > 0 ? !ours.has(train.track) : theirs.has(train.track)) return false;
       if (named(train)) return true;
