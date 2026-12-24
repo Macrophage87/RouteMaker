@@ -4611,7 +4611,7 @@ export function App() {
     rideNote.current = "";
     // A new leg of a ride under way (Ride the rest, a quicker trip, the next leg): its Ride mode takes this one's watch.
     if (ridingNow.current) rideEnv.geolocation?.keepForNext?.();
-    setRideStart((before) => ({ route, ...leg, dials: rideDialsNow, fixed, roam: rest?.roam === true, whole: leg.trip ? whole : null, startFirst: !rest, knownClosures: follows ? null : closureLetGo.current === lineKey(asked.geometry.coordinates) ? closuresShown.current : [], kept, passOn, follows, leads: ledLink, note, n: (before?.n ?? 0) + 1 }));
+    setRideStart((before) => ({ route, ...leg, dials: rideDialsNow, fixed, roam: rest?.roam === true, whole: leg.trip ? whole : null, knownClosures: follows ? null : closureLetGo.current === lineKey(asked.geometry.coordinates) ? closuresShown.current : [], startFirst: !rest, kept, passOn, follows, leads: ledLink, note, n: (before?.n ?? 0) + 1 }));
     if (kept) {
       // The destination's name kept too, so a Resume after a reload can name the ride (the UI review, 2026-10-28).
       const destination = leg.loop ? null : (namer.name(ridePoints[ridePoints.length - 1] ?? leg.points[leg.points.length - 1])?.name ?? null);

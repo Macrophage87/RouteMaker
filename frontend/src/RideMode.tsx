@@ -132,22 +132,15 @@ import {
   REPLAN_FAILED,
   REPLAN_FOUND,
   REPLAN_NO_AHEAD,
-  UTURN_START,
-  type UTurnState,
-  uturnAheadOnly,
   isStartUTurn,
   isWarning,
-  uturnStep,
   saidLater,
-  setsOffBack,
-  withUTurn,
   REPLAN_NO_SIGNAL,
   REPLAN_OFFLINE,
   REPLAN_REJOIN,
   REPLAN_REJOIN_AHEAD,
   REPLAN_FINDING,
   REPLAN_STILL_WAITING,
-  ReplanGate,
   crossArrow,
   nextAction,
   planAfterEnd,
@@ -155,19 +148,10 @@ import {
   loopShapePoint,
   shapesHome,
   endsOnStart,
-  replanHeld,
-  replanFromM,
   viaOnLine,
-  leftNearStop,
   legFocusOf,
-  lingerStep,
   nextStopShown,
-  nearStopsStep,
   ADVANCE_MIN_M,
-  type Linger,
-  skippableVia,
-  viaSkipLimitS,
-  viaSkipWorth,
   viaSkippedNote,
   replanTold,
   rideModel,
@@ -207,6 +191,8 @@ import {
   ARRIVED_SAID,
   OFF_ROUTE_KEPT_SAID,
 } from "./lib/navigate.ts";
+import { leftNearStop, lingerStep, nearStopsStep, type Linger } from "./lib/nearStops.ts";
+import { replanFromM, skippableVia, viaSkipLimitS, viaSkipWorth, UTURN_START, type UTurnState, uturnAheadOnly, uturnStep, setsOffBack, withUTurn, ReplanGate, replanHeld } from "./lib/replanning.ts";
 import { IconArt, useIconStyle } from "./app/iconArt.tsx";
 import { statsPause, statsStart, statsStep, withClosedStretch, type RideStats } from "./lib/rideStats.ts";
 import {
@@ -1182,10 +1168,10 @@ export function RideMode({
   // The plan the ride began with: its stop numbers stay the stops' numbers through every re-route (plannedStopNumbers).
   const firstPlan = useRef(plannedPoints);
   // The via points are not announced (v0.7.0): the model leaves them out of its cues.
-  // A re-route that turns the rider round starts with "Make a U-turn." (lib/navigate.ts withUTurn).
+  // A re-route that turns the rider round starts with "Make a U-turn." (lib/replanning.ts withUTurn).
   const uturnRoute = useRef<RouteResponse | null>(null);
   // Re-routes in a row that asked for a U-turn the rider rode on past, and whether, with no way ahead even then
-  // (REPLAN_NO_AHEAD), the U-turn route is held: left up and not re-planned again on its own (lib/navigate.ts uturnStep).
+  // (REPLAN_NO_AHEAD), the U-turn route is held: left up and not re-planned again on its own (lib/replanning.ts uturnStep).
   const uturns = useRef<UTurnState>(UTURN_START);
   const checking = useRef(false);
   // The start, made the ride's first stop (rideToStart, below): stop 1 for the rest of the ride, the plan's stops one
@@ -1357,7 +1343,7 @@ export function RideMode({
   const replannedFrom = useRef<LonLat | null>(null);
   // The stops and via points the rider came near (NEAR_STOP_M): left again, a re-route takes them as reached.
   const nearStopsRef = useRef(new WeakSet<LonLat>());
-  // Lingering by a later stop (lib/navigate.ts lingerStep), and whether a stop was jumped to reach one: a re-route then
+  // Lingering by a later stop (lib/nearStops.ts lingerStep), and whether a stop was jumped to reach one: a re-route then
   // asks for the stops left in the quickest order. The stops reached by lingering are left out of a re-route even while
   // the rider still stands by them, and `reorderDue` asks for that re-route at once, on the next fix (not 30 s later).
   // A count of stops reached, so the screen follows.
@@ -2948,7 +2934,7 @@ export function RideMode({
   const [vehicle, setVehicle] = useState<VehicleMark | null>(null);
   // The stops still ahead (2026-10-24): on the map with their names, and the next one's Skip and Instead.
   const aheadKey = ride.progressM === null ? null : Math.floor(ride.progressM / 10);
-  // A stop reached out of order (lingered at, lib/navigate.ts lingerStep), or the next one come near, is not ahead any more.
+  // A stop reached out of order (lingered at, lib/nearStops.ts lingerStep), or the next one come near, is not ahead any more.
   // Made next (`madeNext`), while the line ridden still goes by other stops first: those count as not next, so the Next
   // line, its distance (along the line ridden) and the leg in focus are that stop's at once, the line kept until the new
   // one comes.

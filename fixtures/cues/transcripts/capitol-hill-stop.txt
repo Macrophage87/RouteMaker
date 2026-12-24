@@ -67,7 +67,7 @@
   182 s    976 m  #5 left unnamed Rd prepare: "In 170 feet, cross the road, then left." -> said
   190 s   1019 m  #5 left unnamed Rd now (urgent): "Cross the road now." -> said
   193 s   1035 m  #6 left Path now (urgent): "Left now." -> said
-  194 s   1041 m  #7 stop arrive (urgent): "You have reached stop 1, then left onto 7th Street Southeast." -> held 0.2 s, cut 3.5 s in
+  194 s   1041 m  #7 stop arrive (urgent): "Stop 1, then left onto 7th Street Southeast." -> held 0.2 s
   198 s   1062 m  #8 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
   304 s   1631 m  #9 right L St SE advance: "In 500 feet, right onto L Street Southeast." -> said
   322 s   1727 m  #9 right L St SE prepare: "In 160 feet, right onto L Street Southeast." -> said
@@ -82,7 +82,6 @@
   468 s   2511 m  #12 uturn M St SE Cycletrack prepare: "In 170 feet, make a U-turn." -> said
   476 s   2553 m  #12 uturn M St SE Cycletrack now (urgent): "Make a U-turn now." -> said
   487 s   2613 m  #13 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
-  ! cut at 1052 m (#7): "You have reached stop 1, then left onto 7th Street Southeast." cut off 3.5 s in by #8's now
 
 ## capitol-hill-stop at 18 mph, steady
     0 s      0 m  #0 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
@@ -100,7 +99,7 @@
   118 s    950 m  #5 left unnamed Rd prepare: "In 250 feet, cross the road, then left." -> said
   126 s   1014 m  #5 left unnamed Rd now (urgent): "Cross the road now." -> said
   129 s   1038 m  #6 left Path now (urgent): "Left now." -> said
-  130 s   1046 m  #7 stop arrive (urgent): "You have reached stop 1, then left onto 7th Street Southeast." -> held 0.2 s, cut 1.5 s in
+  130 s   1046 m  #7 stop arrive (urgent): "Stop 1." -> held 0.2 s
   132 s   1062 m  #8 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
   194 s   1561 m  #9 right L St SE advance: "In 700 feet, right onto L Street Southeast." -> said
   211 s   1698 m  #9 right L St SE prepare: "In 250 feet, right onto L Street Southeast." -> said
@@ -115,7 +114,6 @@
   309 s   2486 m  #12 uturn M St SE Cycletrack prepare: "In 250 feet, make a U-turn." -> said
   317 s   2551 m  #12 uturn M St SE Cycletrack now (urgent): "Make a U-turn now." -> said
   325 s   2615 m  #13 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
-  ! cut at 1052 m (#7): "You have reached stop 1, then left onto 7th Street Southeast." cut off 1.5 s in by #8's now
 
 ## capitol-hill-stop at 12 mph, missed-turn
     0 s      0 m  #0 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said

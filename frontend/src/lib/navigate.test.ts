@@ -44,11 +44,6 @@ import {
   OFF_ROUTE_SAID,
   WRONG_WAY_SAID,
   REPLAN_FINDING,
-  REPLAN_BACKOFF_MS,
-  REPLAN_GAP_MS,
-  ReplanGate,
-  REPLAN_MOVED_M,
-  replanHeld,
   arrivalSideWords,
   sideShort,
   sideLine,
@@ -80,20 +75,9 @@ import {
   REPLAN_REJOIN,
   REPLAN_AHEAD,
   REPLAN_NO_AHEAD,
-  UTURNS_BEFORE_AHEAD,
-  UTURN_RECHECK_MS,
-  UTURN_START,
-  UTURN_TAKEN_M,
-  keepsAhead,
-  uturnAheadOnly,
-  uturnStep,
-  type UTurnEvent,
-  type UTurnState,
   replanTold,
   says,
-  setsOffBack,
   UTURN_SAID,
-  withUTurn,
   isStartUTurn,
   sentenceOf,
   snap,
@@ -123,6 +107,7 @@ import {
   type RideState,
   type Verbosity,
 } from "./navigate.ts";
+import { REPLAN_BACKOFF_MS, REPLAN_GAP_MS, ReplanGate, REPLAN_MOVED_M, replanHeld, UTURNS_BEFORE_AHEAD, UTURN_RECHECK_MS, UTURN_START, UTURN_TAKEN_M, keepsAhead, uturnAheadOnly, uturnStep, type UTurnEvent, type UTurnState, setsOffBack, withUTurn } from "./replanning.ts";
 import { stopsAhead as stopsAheadOf } from "./navigate.ts";
 import { IPHONE_RIDE_LINE, RIDE_TOO_LONG, RIDE_TOO_LONG_IPHONE, rideTooLong } from "./navigate.ts";
 import { ViaMarks, plannedStopNumbers, viaIndices } from "./pointKinds.ts";
@@ -3626,8 +3611,10 @@ test("18 mph: the stop's sentence is shortened where the turn just after it woul
       stretch(1000, 2000, "Left onto Massachusetts Avenue Northwest.", { street: "Massachusetts Avenue Northwest", turn: { movement: "left", onto: "Massachusetts Avenue Northwest", control: null, severity: null } }),
     ],
   };
-  const said = (speedMs: number) => rideThrough(rideModel(route, [], new Map([[1, "Union Market"]])), [at(0, 0), at(1000, 0)], startState(), { speedMs }, speedMs).events.map((e) => e.spoken).find((s) => /Stop 1/.test(s) && /then left/.test(s));
+  const said = (speedMs: number) => rideThrough(rideModel(route, [], new Map([[1, "Union Market"]])), [at(0, 0), at(1000, 0)], startState(), { speedMs }, speedMs).events.map((e) => e.spoken).find((s) => /[Ss]top 1/.test(s));
   assert.equal(said(8), "Stop 1, then left onto Massachusetts Avenue Northwest.");
+  // No time even for that: the stop alone, whole, then the turn's own "now".
+  assert.equal(said(10), "Stop 1.");
 });
 
 test("a Mass Ride's marked hazards are said ahead, and a file's against-traffic streets where they start, on a file followed exactly alone", () => {

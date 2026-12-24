@@ -97,7 +97,8 @@ test("a safety warning never said is found; each fixture's are said, near a turn
 });
 
 test("a sentence cut off by another cue's is found; a turn's own 'now' cutting its warning is not", () => {
-  const run = benchRun(fixture("capitol-hill-stop"), 18);
+  // 22 mph: no fixture has one left at the speeds kept.
+  const run = benchRun(fixture("near-northeast"), 22);
   const cut = run.findings.filter((x) => x.rule === "cut");
   assert.ok(cut.length >= 1);
   for (const x of cut) assert.match(x.words, /by #\d+'s|by off-route|by another/);
