@@ -1112,6 +1112,22 @@ function stretchChange(entry: DescriptionEntry, before: DescriptionEntry | null)
   return null;
 }
 
+/** A busy stretch (LTS 3) shorter than this is over about when it is heard: neither it nor its end is said. Our default, unmeasured. */
+export const BUSY_MIN_M = 50;
+
+/** Whether the busy stretches running on from `entries[i]` (`by` 1) or up to it (-1) are LTS 3 at most and under BUSY_MIN_M in all. */
+function briefBusy(entries: readonly DescriptionEntry[], i: number, by: 1 | -1): boolean {
+  let metres = 0;
+  for (; i >= 0 && i < entries.length && entries[i].kind !== "via"; i += by) {
+    const { kind, tier, from_m, to_m } = entries[i];
+    if (kind !== "stretch") continue;
+    if ((tier ?? 0) < 3) break;
+    if (tier! > 3) return false;
+    metres += to_m - from_m;
+  }
+  return metres < BUSY_MIN_M;
+}
+
 /**
  * A bike lane that ends is said only where no lane comes back within this of where it ended (round-2 audit D28):
  * OSM lane tags often break for a block end or a junction's width, and "ends" then "starts" again is noise.
@@ -1291,6 +1307,7 @@ export function rideModel(
       continue;
     }
     let kind = cueKindOf(entry, before, lastNamed);
+    if ((kind === "busy" && briefBusy(entries, i, 1)) || (kind === "calmer" && briefBusy(entries, i - 1, -1))) kind = null;
     // A bike lane that ends on the same street (D28): its own cue, or said first in a busy road's.
     const ends = (kind === null || kind === "busy") && laneEnds(entries, i, before);
     if (ends && kind === null) kind = "laneEnds";
@@ -1777,7 +1794,8 @@ export interface RideFix {
 export type Phase = "advance" | "prepare" | "ahead" | "now" | "arrive";
 
 export interface RideEvent {
-  kind: "cue" | "off-route" | "back-on-route" | "replan" | "alongside";
+  /** "way": which way to walk (lib/walkCues.ts footStep). */
+  kind: "cue" | "off-route" | "back-on-route" | "replan" | "alongside" | "way";
   /** What is said: US units only (plan Q4), no metric. */
   spoken: string;
   /** "now" cues and leaving the route interrupt (an assertive region; the voice drops what was queued). */
@@ -1855,6 +1873,9 @@ export interface RideState {
    * progress itself: a good fix places the rider afresh and clears it.
    */
   estM?: number;
+  /** On foot (lib/walkCues.ts footStep): the way to set off was said; and off the line, the nearest to it and when, then `said`. */
+  headed?: boolean;
+  strayed?: { metres: number; at: number; said?: boolean };
   /** Weak GPS: the phases said as estimates (estimateStep), kept apart from `said` until a good fix. */
   estSaid?: Record<number, Phase[]>;
 }
@@ -1965,7 +1986,8 @@ export function cueSpoken(cue: Cue, phase: Phase, distanceM: number, first = pha
     // audit D22(d), the owner approved the banked changes 2026-10-27 7:52 PM ET: "make the banked changes").
     if (cue.stay && "stayNow" in sentences) return t(sentences.stayNow);
     if (cue.toward) return t(sentences.now, { street: pathWords(cue.street, cue.toward) });
-    return cue.street && !cue.stay ? t(sentences.now, { street: wayWords(cue.street) }) : t(sentences.nowAlone);
+    const named = cue.street && !cue.stay && (leadsOn(cue.street) || !saysNothing(cue.street));
+    return named ? t(sentences.now, { street: wayWords(cue.street!) }) : t(sentences.nowAlone);
   }
   // A turn at a flagged junction says so in its first warning only; "now" is the turn alone.
   const busy = cue.kind === "turn" && (cue.severity === "orange" || cue.severity === "red") && first;

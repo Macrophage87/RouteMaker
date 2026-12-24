@@ -216,6 +216,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Neither (on screen only)": "Solo en pantalla",
   "Off the planned route. The route is {distance} to the {direction}.": "Fuera de la ruta planeada. La ruta está a {distance} al {direction}.",
   "The planned route is {distance} to the {direction}.": "La ruta planeada está a {distance} al {direction}.",
+  "Head {direction}.": "Vaya hacia el {direction}.",
   "the {trail}": "el {trail}",
   "the route": "la ruta",
   "a path": "un sendero",

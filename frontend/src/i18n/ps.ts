@@ -196,6 +196,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Neither (on screen only)": "هېڅ (یوازې په سکرین)",
   "Off the planned route. The route is {distance} to the {direction}.": "له پلان شوې لارې بهر یاست. لاره {distance} لرې، د {direction} په لور ده.",
   "The planned route is {distance} to the {direction}.": "پلان شوې لاره {distance} لرې، د {direction} په لور ده.",
+  "Head {direction}.": "د {direction} په لور لاړ شئ.",
   "the {trail}": "{trail}",
   "the route": "لاره",
   "a path": "یوه پله لاره",

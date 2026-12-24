@@ -3612,3 +3612,29 @@ test("a turn first spoken of 4 s before it gets its 'now' at once, heard whole; 
   const far = rideThrough(model, [at(950, 0), at(1000, 0)], { ...startState(), speedMs: 5 }, { headingDeg: 90 });
   assert.equal(far.events.filter((e) => e.cue?.street === "B Street").length, 2);
 });
+
+// ---- The simulated rides (2026-12-24) ----
+
+test("a turn onto a road with no name is the turn alone at the corner", () => {
+  const cue = { index: 0, kind: "turn", atM: 100, text: "", movement: "left", street: "unnamed road", severity: null, tier: 2, stop: null } as Cue;
+  assert.equal(cueSpoken(cue, "now", 0), "Left now.");
+  assert.equal(cueSpoken({ ...cue, street: "path" }, "now", 0), "Left now onto the path.");
+});
+
+test("a busy stretch over in a few seconds is not said, nor its end; a longer, a heavier or a flagged one is", () => {
+  const changes = (length: number, tier: number, severity: "orange" | null = null) =>
+    rideModel(
+      straightRoute([
+        stretch(0, 1000, "A Street.", { street: "A Street", tier: 2 }),
+        stretch(1000, 1000 + length, "Continue onto B Street.", { street: "B Street", tier, severity }),
+        stretch(1000 + length, 3000, "Continue onto C Street.", { street: "C Street", tier: 2 }),
+      ]),
+    ).cues.filter((c) => c.kind === "busy" || c.kind === "calmer" || c.kind === "hazard").map((c) => c.kind);
+  assert.deepEqual(changes(35, 3), []);
+  assert.deepEqual(changes(60, 3), ["busy", "calmer"]);
+  assert.deepEqual(changes(35, 4), ["busy", "calmer"]);
+  const crossing = busyRoute("none");
+  const b = (crossing.description as DescriptionEntry[])[1];
+  assert.equal(b.severity, null);
+  assert.ok(rideModel(crossing).cues.some((c) => c.kind === "hazard"));
+});

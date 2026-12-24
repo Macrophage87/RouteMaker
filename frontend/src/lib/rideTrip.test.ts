@@ -397,7 +397,7 @@ test("tripStep: walking to the dock is never off route; the walk is said at the 
   for (const north of [-400, -300, -200, -100, -60]) feed(at(0, north));
   assert.equal(s.walking, true);
   assert.deepEqual(notes, ["Walk to 4th & E St NW, 0.2 miles. 5 classic bikes available."]);
-  assert.deepEqual(events, [], "no off route while walking");
+  assert.deepEqual(events.map((e) => e.spoken), ["Head north."], "no off route while walking");
   assert.equal(s.ride.progressM, null);
   assert.deepEqual(s.ride.fix?.point, at(0, -60), "the marker moves");
   feed(at(0, -20));
@@ -571,7 +571,16 @@ test("Walk and Walk + 🚆🚌 (2026-11-02): the line is a walk, started as one,
     said.push(...out.events);
   }
   assert.equal(state.ride.off, false);
-  assert.ok(said.every((e) => e.kind === "cue"), JSON.stringify(said));
+  assert.ok(said.every((e) => e.kind === "cue" || e.kind === "way"), JSON.stringify(said));
+  // Along beside the line a block over, the walker heard "Off the planned route." again and again (2026-12-24).
+  state = tripRideStart(trip);
+  const beside: RideEvent[] = [];
+  for (let east = 0; east <= 900; east += 10) {
+    const out = tripStep(model, trip, state, fix(at(east, east < 100 ? 0 : 90)), "full");
+    state = out.state;
+    beside.push(...out.events);
+  }
+  assert.ok(beside.every((e) => e.kind === "cue" || e.kind === "way"), JSON.stringify(beside));
 });
 
 test("Run (2026-11-02): a re-plan or Save keeps the run's stops and loop; a loop from the start alone keeps its shape", () => {

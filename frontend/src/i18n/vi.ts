@@ -196,6 +196,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Neither (on screen only)": "Không (chỉ trên màn hình)",
   "Off the planned route. The route is {distance} to the {direction}.": "Đã ra khỏi tuyến đường dự định. Tuyến đường cách {distance} về phía {direction}.",
   "The planned route is {distance} to the {direction}.": "Tuyến đường dự định cách {distance} về phía {direction}.",
+  "Head {direction}.": "Đi về phía {direction}.",
   "the {trail}": "{trail}",
   "the route": "tuyến đường",
   "a path": "một lối đi",

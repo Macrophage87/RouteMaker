@@ -85,7 +85,7 @@ test("a turn never said is found", () => {
 });
 
 test("a safety warning never said is found; each fixture's are said, near a turn or not", () => {
-  for (const [name, street] of [["rural-poolesville", "Elgin"], ["near-northeast", "Maryland"]]) {
+  for (const [name, street] of [["rural-poolesville", "Elgin"], ["near-northeast", "unnamed"]]) {
     for (const mph of BENCH_MPH) {
       const run = benchRun(fixture(name), mph);
       assert.deepEqual(run.findings.filter((x) => x.rule === "warning" || x.rule === "late" || x.rule === "missing"), [], `${name} ${mph} mph`);
