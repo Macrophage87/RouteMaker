@@ -6940,6 +6940,29 @@ def test_a_list_to_rate_that_fails_is_said_and_the_map_still_goes_home(
     assert to_rate_sent(fake) == left
 
 
+def test_a_reclaim_during_the_after_step_has_it_done_again_on_return(
+    fake, home, spot_notice
+) -> None:
+    """AWS takes the box back: Docker stops first, so the lists to rate fail as warnings."""
+    failing = [fake.dir / "rating_export_fails", fake.dir / "junction_export_fails"]
+    for flag in failing:
+        flag.touch()
+    rate = ("--rate-areas", "dc-baltimore")
+
+    cut, _ = box_run_with_extract(fake, home, *rate, CLOUD_IMDS=spot_notice)
+
+    assert cut.returncode != 0 and "AWS is taking the box back" in cut.stderr
+    state = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state"
+    assert (state / "wait.done").exists() and not (state / "after.done").exists()
+    assert boot_lines(fake) and not fake.in_bucket("failed").exists()
+
+    for flag in failing:
+        flag.unlink()
+    done, _ = box(fake, "--from-boot")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert to_rate_sent(fake) == TO_RATE
+
+
 def test_an_area_to_rate_that_is_not_built_is_refused_at_the_start(fake, home) -> None:
     assert send(fake, home).returncode == 0
 

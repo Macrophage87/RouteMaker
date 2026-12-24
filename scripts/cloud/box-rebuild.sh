@@ -2194,6 +2194,8 @@ if ! done_already after; then
 		after_to_rate || after_warn "roads and junctions to rate" "the step stopped"
 		after_places || after_warn places "the step stopped"
 	fi
+	# A reclaim stops Docker first, so the warnings above may be its doing: the step is done again.
+	! going_down || exit 1
 	mark after
 fi
 
