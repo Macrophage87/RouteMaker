@@ -9855,6 +9855,25 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
     (for the owner to decide whether trails follow), the levee miles opened by name, the Appalachian Trail miles
     judged, Big Cypress's named closed ways, every Rapidan way and every closed way named like a
     trail that must stay open.
+- **Federal wilderness: 16 U.S.C. 1133(c), federal law.** From the v0.50.0 rebuild a trail
+  (path, footway, bridleway, cycleway, steps, pedestrian way) or a track of any surface, or a
+  service road tagged closed to the public's cars, closes on every graph when half or more of its
+  length lies more than 30 m inside a federal wilderness (`restricted_areas.wilderness_closures`,
+  `rm:no_bicycle=wilderness`; `WILDERNESS_MARGIN_M`, our default, unmeasured: trails and roads run
+  along the boundaries). Never a road that may be open to cars. The law beats OSM's
+  `bicycle=yes|designated` (Ramseys Draft Trail). What opens one: an owner's bicycle override, or
+  in a park what the NPS rule above opened from the park's own designation or road data
+  (`wilderness_park_opened`), not from an OSM tag or route relation. A way the NPS rule closed
+  keeps that reason, and a way it opened by a tag that this rule then closes shows open in
+  `nps-closures.csv` and closed here. A way cannot be split: one mostly outside stays open whole,
+  its wilderness miles too, and is not listed. No short link this rule closes is
+  lifted, walked either (one the NPS rule closed first still may be): the agencies' rules bar
+  possessing a bicycle. Every judged way is in
+  `<DATA_ROOT>/rebuild/reports/wilderness-closures.csv` (`area` column), and the log counts ways
+  and miles per area. The boundaries are the committed `src/core/geodata/wilderness.geojson`
+  (docs/SOURCES.md, "Federal wilderness boundaries"); the rebuild fails without it. Refresh them
+  when a map area is added, and yearly: `python3 scripts/build_wilderness.py` (`--check` writes
+  nothing; it refuses to drop an area without `--allow-fewer`), then commit both files it writes.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not

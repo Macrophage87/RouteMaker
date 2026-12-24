@@ -15,6 +15,9 @@ designated for bicycles (paved ways are never judged)
 (`restricted_areas.nps_closures`, `rm:no_bicycle=nps_unpaved`); `closures` gives the
 ways it names that reason. A park whose own published rule is stricter still (every
 unpaved road, Shenandoah) and its designated routes are in `restricted_areas.NPS_PARK_RULES`.
+
+Federal wilderness: 16 U.S.C. 1133(c), federal law, closes every trail and track inside one
+(`restricted_areas.wilderness_closures`, `rm:no_bicycle=wilderness`).
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ from .restricted_areas import (
     NPS_NO_BICYCLE,
     SECURED_NO_BICYCLE,
     TRACK_NO_BICYCLE,
+    WILDERNESS_NO_BICYCLE,
     WORKS_NO_BICYCLE,
     Area,
     reopened_by_override,
@@ -65,7 +69,8 @@ PARK_RULES: Mapping[int, str] = {}
 # federal compound's (`restricted_areas.secured_closures`, owner report 2026-10-06) next,
 # and a working site's (`restricted_areas.works_closures`, owner report 2026-10-12), and a
 # golf course's (`restricted_areas.golf_closures`, owner report 2026-10-21), and a National
-# Park Service unit's (`restricted_areas.nps_closures`, 36 CFR 4.30), and a farm track's
+# Park Service unit's (`restricted_areas.nps_closures`, 36 CFR 4.30), and a federal
+# wilderness's (`restricted_areas.wilderness_closures`, 16 U.S.C. 1133(c)), and a farm track's
 # (`restricted_areas.track_closures`, owner report 2026-10-21).
 ORDER = (
     MILITARY_NO_BICYCLE,
@@ -73,6 +78,7 @@ ORDER = (
     WORKS_NO_BICYCLE,
     GOLF_NO_BICYCLE,
     NPS_NO_BICYCLE,
+    WILDERNESS_NO_BICYCLE,
     TRACK_NO_BICYCLE,
     gated.NO_BICYCLE,
     "zoo",
@@ -241,6 +247,7 @@ def closures(
     behind_gates: Collection[int] = frozenset(),
     beach_paths: Collection[int] = frozenset(),
     nps: Collection[int] = frozenset(),
+    wilderness: Collection[int] = frozenset(),
 ) -> TrailClosures:
     """Every NO-BIKE-PATHS closure, by way, and the ways `military` names (closed
     inside a military area, owner report 2026-10-05) and `secured` names (closed
@@ -248,7 +255,8 @@ def closures(
     quarry, a landfill or an industrial area, 2026-10-12) and `golf` names (a golf
     course's cart paths and drives, 2026-10-21) and `tracks` names (a farm or forest
     track with no sign it is public, 2026-10-21) and `nps` names (unpaved or a trail in a
-    National Park Service unit, not designated for bicycles: 36 CFR 4.30) and
+    National Park Service unit, not designated for bicycles: 36 CFR 4.30) and `wilderness`
+    names (a trail or track in a federal wilderness: 16 U.S.C. 1133(c)) and
     `behind_gates` names (a street
     behind a closed gate, 2026-11-26, `routemaker.gated`) under their own reasons.
 
@@ -280,6 +288,7 @@ def closures(
             or osm_id in golf
             or osm_id in tracks
             or osm_id in nps
+            or osm_id in wilderness
             or osm_id in behind_gates
         ):
             # Open and destination-only: no rule closes it (and nothing but the
@@ -297,6 +306,8 @@ def closures(
             reason = GOLF_NO_BICYCLE
         elif osm_id in nps:
             reason = NPS_NO_BICYCLE
+        elif osm_id in wilderness:
+            reason = WILDERNESS_NO_BICYCLE
         elif osm_id in tracks:
             reason = TRACK_NO_BICYCLE
         elif osm_id in behind_gates:
@@ -346,6 +357,7 @@ def closures(
 # A National Park Service unit's (36 CFR 4.30) is lifted only on a link that touches a
 # trail, and always walked (`NPS_WALKED`): a bicycle walked is a pedestrian, which the law
 # allows, so a short walkway from a street to the Mount Vernon Trail still joins them.
+# Never a federal wilderness's: its rules bar possessing a bicycle, walked or ridden.
 SHORT_LINK_REOPENS = frozenset(
     {
         trailaccess.MTB,

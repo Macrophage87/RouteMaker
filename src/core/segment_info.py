@@ -112,6 +112,12 @@ NPS_ACCESS_SOURCE = (
     " in the National Capital Region, the National Park Service's road records, by the"
     " RouteMaker classifier"
 )
+# The Wilderness Act's bar on bicycles, federal law (`restricted_areas.wilderness_closures`).
+WILDERNESS_ACCESS_SOURCE = (
+    "Wilderness Act, 16 U.S.C. 1133(c), and the agencies' rules (36 CFR 261.18 in national"
+    " forests, 36 CFR 4.30 in parks, 50 CFR 35.5 in refuges); boundaries from Wilderness Connect,"
+    " University of Montana, applied to OpenStreetMap by the RouteMaker classifier"
+)
 NEXT_UPDATE = "Available after the next data update"
 
 # The step words (OWNER-DECISIONS 441i-441l; 441j: "5 is just avoid").
@@ -269,6 +275,11 @@ ACCESS_WORDS = {
         "Closed: unpaved, or a trail, in a National Park Service park and not designated for"
         " bikes. Federal law (36 CFR 4.30) allows bikes in national parks only on park roads,"
         " parking areas and routes designated for bikes",
+    ),
+    # Federal law, 16 U.S.C. 1133(c) (`restricted_areas.wilderness_closures`).
+    "wilderness": (
+        False,
+        "Closed: in a federal wilderness, where bikes aren't allowed (Wilderness Act)",
     ),
     "gated": (
         False,
@@ -1485,6 +1496,8 @@ def access_rows(row: dict, bicycle: bool | None) -> tuple[bool | None, list[dict
             if reason == agency_lts.PROHIBITED_NO_BICYCLE
             else NPS_ACCESS_SOURCE
             if reason == "nps_unpaved"
+            else WILDERNESS_ACCESS_SOURCE
+            if reason == "wilderness"
             else (
                 CLASSIFIER
                 if reason
@@ -1554,6 +1567,7 @@ ACCESS_SHORT = {
     "golf": "golf course",
     "track": "private farm track",
     "nps_unpaved": "national park trail or unpaved way (36 CFR 4.30)",
+    "wilderness": "federal wilderness trail (Wilderness Act)",
     "gated": "gated community",
     "bicycle_no": "no-bike rule",
     agency_lts.PROHIBITED_NO_BICYCLE: "prohibited by MDOT SHA",

@@ -1,7 +1,7 @@
 """Routing: how ratings, junctions, closures and hills add up to a route's cost.
 """
 
-from common import Refs, page
+from common import Refs, next_map, page
 from figures import routing as fig
 
 REFS = Refs([
@@ -45,6 +45,7 @@ REFS = Refs([
     "rm_routing",
     "rm_junctions",
     "cfr_4_30",
+    "usc_16_1133",
     "noaa_coops",
     ("dc_dpw_snow", "ddot_snow"),
     "fdot_roadwatch",
@@ -1274,6 +1275,10 @@ trails is walked. The road panel names the rule on each closed way.</p>
 <p>The National Park Service has proposed a rule that would make it easier for parks to designate roads, paths and
 some natural-surface trails for bikes (Federal Register 2026-17902, September 2026; not final as of December 13,
 2026). It does not change the rule above; each route a park designates is added from the park's own page.</p>
+<h4>Federal wilderness</h4>
+<p id="wilderness-bikes">{next_map("0.50.0", "From the next map update, trails", "Trails")} and tracks mostly inside a federal
+wilderness, such as Ramseys Draft in Virginia, are closed to bikes, whatever the map's tags say, because the Wilderness
+Act bars bikes there {c("usc_16_1133")}; routes a national park itself opens stay open.</p>
 <h4>On the map, and points inside</h4>
 <p>The map shades these sites gray, with a hatch and a dashed edge, and, zoomed in, names each piece of
 one: a piece of about 0.1 sq mi [0.25 km²] or more from about a neighborhood's view, with "No public access" under it
