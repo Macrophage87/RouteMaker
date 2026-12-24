@@ -5,8 +5,8 @@
  * - On the walk to the pick-up dock: no bike of the planned kind there now (classic or e-bike), and the trip is
  *   planned again from where the rider is (App.tsx), so the server picks a dock that has one: "No classic bikes at
  *   X now: changed to Y." Where nothing better is found, the first half alone is said.
- * - On the share bike, riding to the drop-off dock: no free slot there now, and the ride goes to the closest dock
- *   with room, found as the dock button's Closest dock finds it (lib/rideDock.ts findDock): "No free slots at X now."
+ * - On the share bike, riding to the drop-off dock: no free slot there now, and the ride goes to the dock with room
+ *   nearest that one, not the rider (lib/rideDock.ts findDock's `full`): "No free slots at X now."
  *   The bike leg then ends there (`tripDockedAt`), the walk on planned again from it; where that cannot be had, the
  *   dock is a stop on the way, as the dock button's is.
  *

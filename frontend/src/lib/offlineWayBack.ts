@@ -140,7 +140,7 @@ export function offlineLeg(way: OfflineWayBack, planned: RouteResponse): RouteRe
 /**
  * With no signal off the route: the way back found on the phone, joined to the planned route where it meets it, or
  * null where the rider is off the network or no join is reachable. `kept` renumbers the planned route's kept points
- * as lib/rejoin.ts wayBackRoute does.
+ * as lib/rejoin.ts wayBackRoute does. Never along `closed`, the stretches the rider marked closed (lib/roadClosed.ts).
  */
 export function offlineWayBackRoute(
   network: OfflineNetwork,
@@ -148,8 +148,9 @@ export function offlineWayBackRoute(
   here: LonLat,
   progressM: number,
   kept: readonly number[],
+  closed: readonly (readonly LonLat[])[] = [],
 ): RouteResponse | null {
-  const way = offlineWayBack(network.graph, weightsOf(network), here, planned.geometry.coordinates as LonLat[], progressM);
+  const way = offlineWayBack(network.graph, weightsOf(network), here, planned.geometry.coordinates as LonLat[], progressM, closed);
   if (!way) return null;
   const renumber = new Map(kept.map((old, i) => [old, i + 1] as const));
   return joinRoutes(offlineLeg(way, planned), planned, way.joinAtM, renumber);

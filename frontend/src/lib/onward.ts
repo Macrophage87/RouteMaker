@@ -8,15 +8,22 @@
 import type { TransitStep } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
-import { ARRIVED_SAID, inSentence, type RideEvent, type RideFix, type RideModel, type RideState, type Verbosity } from "./navigate.ts";
+import { ARRIVED_SAID, inSentence, POOR_FIX_M, type RideEvent, type RideFix, type RideModel, type RideState, type Verbosity } from "./navigate.ts";
 import { onBoardLeg, onBoardStart, onBoardStep, onBoardWhere, AT_STOP_M, ROUGH_FIX_M, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
+import { askOf, type NextVehicleAsk } from "./nextVehicle.ts";
 import { drawOf } from "./transit.ts";
 import { nextWalkTurn, walkModel, walkStart, walkStep, walkTurnLine, type WalkPath } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
 import { arrivalClock } from "./arrival.ts";
 
-/** A walk, with its planned seconds (null: unknown), or a train or bus. */
-export type OnwardPart = { kind: "walk"; model: RideModel; to: string | null; seconds: number | null } | { kind: "transit"; leg: OnBoardLeg };
+/**
+ * A walk, with its planned seconds (null: unknown), or a train or bus. `said`: the plan's words for it, said once as it
+ * begins (a change of train, and each part before the line); absent where the line's end or the walk's start says them.
+ * `step`: the train or bus's place in the plan's steps (its departure's, `transit.departure.step`); `ask`: where its next one is.
+ */
+export type OnwardPart =
+  | { kind: "walk"; model: RideModel; to: string | null; seconds: number | null; said?: string }
+  | { kind: "transit"; leg: OnBoardLeg; said?: string; step?: number; ask?: NextVehicleAsk | null };
 
 /** A walk is over this near its end, along it or as the crow flies (a door off the line). */
 export const WALK_DONE_M = 25;
@@ -35,24 +42,32 @@ export function walkPart(path: WalkPath, seconds: number | null = null, fromStat
   return model ? { kind: "walk", model, to: path.to, seconds } : null;
 }
 
-/** A transit plan's steps after its line, as parts to follow, up to its next riding leg (Ride the rest's). */
-export function onwardOf(steps: readonly TransitStep[], after: number): OnwardPart[] {
+/**
+ * A transit plan's steps after its line, as parts to follow, up to its next riding leg (Ride the rest's). With `until`
+ * (the line's place), the steps before the line instead, a ride too short to be the line left out. `words`: a step's sentence.
+ */
+export function onwardOf(steps: readonly TransitStep[], after: number, words: (step: TransitStep) => string = (step) => step.text, until?: number): OnwardPart[] {
   const parts: OnwardPart[] = [];
-  for (let i = after + 1; i < steps.length; i += 1) {
+  for (let i = after + 1; i < (until ?? steps.length); i += 1) {
     const step = steps[i];
     const draw = drawOf(step);
-    if (draw === "ride") break;
+    if (draw === "ride") {
+      if (until !== undefined) continue;
+      break;
+    }
     if (step.mode === "walk" || step.mode === "take") {
       // Out of a station after a train: its exit is said in place of the first bend (lib/stationExit.ts).
       const before = parts[parts.length - 1];
       const part = walkPart({ coordinates: step.coordinates, turns: step.turns ?? [], to: step.to }, step.seconds, before?.kind === "transit" && !before.leg.bus);
-      if (part) parts.push(part);
+      if (part) parts.push(until === undefined ? part : { ...part, said: words(step) });
       // A walk to a dock: the share bike's ride after it is Ride the rest's.
       if (step.mode === "take") break;
     } else if (draw === "transit") {
       // The trip's end from the stop to get off: every step after it, its wait too (as the plan's total adds them).
       const leg = onBoardLeg(step, steps.slice(i + 1).reduce((sum, later) => sum + later.seconds + later.wait_s, 0));
-      if (leg) parts.push({ kind: "transit", leg });
+      // The first one after the line is said as the line ends (rideTrip.ts `finish`).
+      const saidAlready = until === undefined && !parts.some((part) => part.kind === "transit");
+      if (leg) parts.push({ kind: "transit", leg, step: i, ask: askOf(step), ...(saidAlready ? {} : { said: words(step) }) });
     }
   }
   return parts;
@@ -65,6 +80,8 @@ export interface OnwardState {
   since: number;
   walk: RideState | null;
   board: OnBoardState | null;
+  /** Kept to resume (lib/rideResume.ts): these are the parts before the line, not those after it. */
+  before?: true;
 }
 
 function begin(parts: readonly OnwardPart[], index: number, now: number): OnwardState {
@@ -94,25 +111,30 @@ export function onwardStep(
 ): { state: OnwardState; events: RideEvent[]; said: string[] } {
   const part = parts[state.index];
   if (!part) return { state, events: [], said: [] };
+  const next = parts[state.index + 1]?.said;
+  const begins = next ? [next] : [];
   if (part.kind === "walk") {
     const out = fix ? walkStep(part.model, state.walk ?? walkStart(), fix, level) : { state: state.walk ?? walkStart(), events: [] };
     const following = parts[state.index + 1];
     const end = part.model.coordinates[part.model.coordinates.length - 1];
     const accuracy = fix ? Math.max(0, fix.accuracyM) : Infinity;
+    // A walk before the line (`said`) on good fixes: near its end as the crow flies is not the end while it has turns to say.
+    const goodBefore = part.said !== undefined && accuracy <= POOR_FIX_M;
+    const turnsLeft = goodBefore && nextWalkTurn(part.model, out.state) !== null;
     const timedOut = part.seconds !== null && now - state.since >= (part.seconds * WALK_TIME_FACTOR + WALK_SLACK_S) * 1000;
     const done =
       timedOut ||
       (out.state.progressM !== null && out.state.progressM >= part.model.lengthM - WALK_DONE_M) ||
-      (!!fix && accuracy <= AT_STOP_M && haversineM(fix.point, end) <= WALK_END_M) ||
+      (!!fix && accuracy <= AT_STOP_M && !turnsLeft && haversineM(fix.point, end) <= WALK_END_M) ||
       // At the stop the train leaves from, a rough fix too (a Wi-Fi fix on the platform).
-      (!!fix && following?.kind === "transit" && accuracy <= ROUGH_FIX_M && haversineM(fix.point, following.leg.stops[0].point) <= Math.max(AT_STOP_M, accuracy));
+      (!!fix && following?.kind === "transit" && !goodBefore && accuracy <= ROUGH_FIX_M && haversineM(fix.point, following.leg.stops[0].point) <= Math.max(AT_STOP_M, accuracy));
     if (!done) return { state: { ...state, walk: out.state }, events: out.events, said: [] };
     const said = state.index === parts.length - 1 && !timedOut ? [t(ARRIVED_SAID)] : [];
-    return { state: begin(parts, state.index + 1, now), events: out.events, said };
+    return { state: begin(parts, state.index + 1, now), events: out.events, said: [...said, ...begins] };
   }
   const out = onBoardStep(part.leg, state.board ?? onBoardStart(now), now, fix);
   if (!out.state.done) return { state: { ...state, board: out.state }, events: [], said: out.said };
-  return { state: begin(parts, state.index + 1, now), events: [], said: out.said };
+  return { state: begin(parts, state.index + 1, now), events: [], said: [...out.said, ...begins] };
 }
 
 /**
@@ -168,28 +190,34 @@ export const STATION_QUIET_M = 250;
 /** Off a train, quiet this long at most while no good fix comes. Our default: time to climb out of a deep station. */
 export const STATION_QUIET_MS = 5 * 60_000;
 
+/** Whether a train was the part just ended: the rider is climbing out of its station (no good fix since, `STATION_QUIET_MS`). */
+function climbingOut(parts: readonly OnwardPart[], state: OnwardState | null, now: number): boolean {
+  return !!state && parts[state.index - 1]?.kind === "transit" && now - state.since < STATION_QUIET_MS;
+}
+
 /**
  * Whether the GPS is expected to be weak or lost here, so no note says so (Stephen, 2026-11-04: "stop the GPS is weak
  * notifications on metrorail"; 2026-11-08: "It keeps mentioning weak GPS signal but that's expected underground"):
  * waiting for or riding a train or bus; walking out of a station after one until the first good fix up top; and
- * walking (or riding the line) down into one, once the last good fix was within STATION_QUIET_M of it.
+ * walking (or riding the line) down into one, once the last good fix was within STATION_QUIET_M of it. `before`: the
+ * parts are those before the line, the way out of the last station its own step; `goodAt`: when the last good fix came.
  */
 export function gpsQuietHere(
   parts: readonly OnwardPart[],
   state: OnwardState | null,
-  line: { arrived: boolean; end: LonLat | null },
+  line: { arrived: boolean; end: LonLat | null; before?: boolean; goodAt?: number | null },
   lastGood: LonLat | null,
   now: number = Date.now(),
 ): boolean {
   const near = (point: LonLat | null | undefined) => !!point && !!lastGood && haversineM(lastGood, point) <= STATION_QUIET_M;
-  if (!line.arrived) return parts[0]?.kind === "transit" && near(line.end);
+  if (!line.arrived && !line.before) return parts[0]?.kind === "transit" && near(line.end);
   const index = state?.index ?? 0;
   const part = parts[index];
-  if (!part) return false;
+  if (!part) return !!line.before && climbingOut(parts, state, now) && (line.goodAt ?? 0) <= (state?.since ?? 0);
   if (part.kind === "transit") return true;
   // Out of the station: till the first good fix up top, for at most STATION_QUIET_MS (a walk with poor GPS all the way
   // is told so, as any walk is).
-  if (parts[index - 1]?.kind === "transit" && !state?.walk?.goodFix && now - (state?.since ?? now) < STATION_QUIET_MS) return true;
+  if (climbingOut(parts, state, now) && !state?.walk?.goodFix) return true;
   const following = parts[index + 1];
   return following?.kind === "transit" && near(following.leg.stops[0]?.point ?? part.model.coordinates[part.model.coordinates.length - 1]);
 }

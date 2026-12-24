@@ -330,8 +330,11 @@ export function keepLeftRideDocked(docked: RebalanceDocked, store: Store | null 
   }
 }
 
-/** A trip past its line: the part followed now kept with the trip left going, so Resume carries on from it. */
-export function keepLeftRidePast(past: OnwardState, store: Store | null = local()): void {
+/**
+ * A trip past its line, or on a train before it (`before`): the part followed now kept with the trip left going, so
+ * Resume carries on from it. Null as the line begins: Resume starts on the line.
+ */
+export function keepLeftRidePast(past: OnwardState | null, store: Store | null = local()): void {
   try {
     const raw = store?.getItem(RIDE_RESUME_KEY);
     if (!raw) return;
@@ -371,7 +374,7 @@ export function leftRidePast(store: Store | null = local()): OnwardState | null 
 function pastOf(value: unknown): OnwardState | null {
   const past = value as Partial<OnwardState> | null;
   if (!past || typeof past !== "object" || typeof past.index !== "number" || typeof past.since !== "number") return null;
-  return { index: past.index, since: past.since, walk: past.walk ?? null, board: past.board ?? null };
+  return { index: past.index, since: past.since, walk: past.walk ?? null, board: past.board ?? null, ...(past.before === true ? { before: true as const } : {}) };
 }
 
 /**
