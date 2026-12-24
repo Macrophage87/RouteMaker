@@ -2723,6 +2723,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "已清除呢度嘅報告。",
   "It could not be sent. Try again.": "傳送唔到，請再試。",
   "On the path or road itself. Snow on the grass beside it does not count.": "喺條路或者徑上面。旁邊草地嘅雪唔計。",
+  "Snow or ice reported.": "有人報告有雪或冰。",
   "Reported today.": "今日報告。",
   "Reported yesterday.": "尋日報告。",
   "Reported {n} days ago.": "{n} 日前報告。",

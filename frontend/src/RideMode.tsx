@@ -262,6 +262,7 @@ import { REPORT_MAYBE_SENT, REPORT_SENT, report311Enabled, sendReport311, report
 import { entryText, kindShown, report311Log, type LogEntry } from "./lib/report311Log.ts";
 import { RIDE_311_NAME, RIDE_311_TEXT, Ride311Menu, ride311Shown } from "./lib/ride311.ts";
 import { WINTER_SENT_EVENT } from "./lib/winterLevels.ts";
+import { useIceAhead } from "./lib/iceAhead.ts";
 import { RIDE_WINTER_NAME, RideWinterMenu, Snowflake, sendWinterReport, winterReportNear, winterSaid, type WinterLevel } from "./lib/rideWinter.ts";
 
 import {
@@ -1528,8 +1529,8 @@ export function RideMode({
     const at = winterSpot.current;
     if (!at) return;
     void sendWinterReport(window.location.origin, level, at).then((sent) => {
-      // The map's marks are asked again, so the rider's own report (or its clearing) shows (app/WinterMarks.ts).
-      if (sent) window.dispatchEvent(new Event(WINTER_SENT_EVENT));
+      // The map's marks are asked again, so the rider's own report (or its clearing) shows (app/WinterMarks.ts), and it is not said back to them (lib/iceAhead.ts).
+      if (sent) window.dispatchEvent(new CustomEvent(WINTER_SENT_EVENT, { detail: { at, level } }));
       const text = winterSaid(level, sent);
       announcer.current?.answer(text);
       if (prefsRef.current.output === "neither") setPolite((s) => ({ text, count: s.count + 1 }));
@@ -4063,6 +4064,13 @@ export function RideMode({
   const closureHere = cue ? closureAt(model, cue) : null;
   const cueShown = { ...cueWords, head: unitsFirst(cueWords.head), rest: unitsFirst(cueWords.rest) };
   if (closureHere) cueShown.rest ||= shortStreets(closureHere.text);
+  // A rider's snow or ice report on the route ahead (lib/iceAhead.ts): said once as a road hazard is, on the small line
+  // where the turn leaves it free. Not in a simulated ride, as the weather is not.
+  const iceAhead = useIceAhead({ model, ride, level: prefs.verbosity, on: !sim && !paused && !ride.arrived && !walking, onFoot: !!trip?.onFoot }, (said, shown, again) => {
+    announcer.current?.say(said, false, false, again, undefined, true);
+    showToast(shown);
+  });
+  if (iceAhead) cueShown.rest ||= iceAhead;
   // A detour row's place ahead on the route or behind the rider, where the rider is on it (detourRowShown). Where each
   // place falls along the route is worked out once a list (or route), not each fix; only the rider's side of it moves.
   const detourAlong = useMemo(() => (detourList?.items ?? []).map((item) => snap(model, item.place.point)?.alongM ?? null), [detourList, model]);
@@ -5164,6 +5172,7 @@ export function RideMode({
                 </span>
                 <span className="visually-hidden">{unitsFirst(cue.card?.said ?? cue.rideText ?? cue.text)}</span>
                 {closureHere && <span className="visually-hidden"> {closureHere.text}</span>}
+                {iceAhead && <span className="visually-hidden"> {iceAhead}</span>}
                 {/* The blaze painted beside the trail's name (BlazeChip.tsx), named: the line above is shown only. */}
                 {cue.blaze && blazeName(cue.blaze) && <span className="visually-hidden"> {blazeName(cue.blaze)}.</span>}
                 {/* The border's colour in words: the level the raters gave this move. */}

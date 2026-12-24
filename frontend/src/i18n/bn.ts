@@ -2723,6 +2723,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "এখানকার রিপোর্ট মুছে ফেলা হয়েছে।",
   "It could not be sent. Try again.": "পাঠানো যায়নি। আবার চেষ্টা করুন।",
   "On the path or road itself. Snow on the grass beside it does not count.": "পথ বা রাস্তার ওপরেই। পাশের ঘাসের তুষার ধরা হয় না।",
+  "Snow or ice reported.": "তুষার বা বরফের কথা জানানো হয়েছে।",
   "Reported today.": "আজ জানানো হয়েছে।",
   "Reported yesterday.": "গতকাল জানানো হয়েছে।",
   "Reported {n} days ago.": "{n} দিন আগে জানানো হয়েছে।",
