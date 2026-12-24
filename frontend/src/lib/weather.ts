@@ -189,6 +189,8 @@ export function alertLine(alert: WeatherAlert, now: number): string {
 
 /** The link's words beside each alert. */
 export const NWS_LINK = t("NWS notice");
+/** Said where the server lists the alerts in `unchecked`, some or all of them: true whether or not one was found. */
+export const ALERTS_UNCHECKED = t("Weather alerts may be missing");
 /** Its accessible name: "Severe Thunderstorm Warning: National Weather Service notice (opens in a new tab)". */
 export const nwsLinkName = (alert: WeatherAlert) => t("{event}: National Weather Service notice (opens in a new tab)", { event: alert.event });
 
@@ -287,6 +289,7 @@ export function weatherToShow(report: WeatherReport | null, dismissed: WeatherDi
 export function weatherSaid(report: WeatherReport | null, now: number): string {
   if (!report) return "";
   const lines = report.alerts.map((a) => alertSaid(a, now));
+  if (report.unchecked.includes("alerts")) lines.push(`${ALERTS_UNCHECKED}.`);
   if (report.rain) lines.push(rainLine(report.rain, report.alongM, false));
   return lines.join(" ");
 }

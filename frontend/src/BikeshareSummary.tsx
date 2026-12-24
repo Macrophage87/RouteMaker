@@ -100,7 +100,7 @@ export function BikeshareSummary({
             strokeDasharray={dash}
           />
         </svg>{" "}
-        {t("On the map, a dotted line is a walk. A solid line is the ride between the docks, coloured by traffic stress, and the wheel markers numbered 1 and 2 are where you take and return the bike.")}
+        {t("On the map, a dotted line is a walk. A solid line is the ride between the docks, colored by traffic stress, and the wheel markers numbered 1 and 2 are where you take and return the bike.")}
       </p>
       <p className="hint bikeshare-availability">{availabilityLine(plan)}</p>
       {choice ? (

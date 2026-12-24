@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { RouteProfile, RouteResponse, TransitStep } from "./api.ts";
+import { climbKnown } from "./climbKnown.ts";
 import { tripPointAt, tripRoute } from "./tripRides.ts";
 
 const profile = (m: number[], e: number[]): RouteProfile => ({ interval_m: 30, m, elevation_m: e, grade_pct: e.map(() => 0), climbs: [{ from_m: m[0], to_m: m[m.length - 1], gain_m: 5, avg_grade_pct: 1, max_grade_pct: 2, tier: 2 }] });
@@ -49,4 +50,11 @@ test("a later ride not routed in time, or a plain route, leaves the route as it 
   assert.equal(tripRoute(unrouted), unrouted);
   const plain = { ...route, transit: null } as unknown as RouteResponse;
   assert.equal(tripRoute(plain), plain);
+});
+
+test("one ride's climb not known (the router did not draw it: 0, 0 and no profile) leaves the trip's unknown, not a part of it", () => {
+  const steps = route.transit!.steps.map((s) => (s.route_line ? s : { ...s, ...(s.distance_m ? { climb_m: 0, descent_m: 0, profile: null } : {}) }));
+  const trip = tripRoute({ ...route, transit: { ...route.transit!, steps } });
+  assert.equal(trip.distance_m, 3000);
+  assert.equal(climbKnown(trip), false);
 });
