@@ -114,6 +114,40 @@ test("a route that comes before the map is ready gets its docks, transit steps, 
   assert.match(screen.container.querySelector(".departure-label")?.textContent ?? "", /MARC/);
 });
 
+/** The map with a transit trip of these steps, drawn: its page and its sources. */
+async function tripMap(steps: object[]) {
+  const route = { ...ROUTE, bikeshare: null, transit: { ...ROUTE.transit, departure: null, steps } };
+  const screen = await render(<MapView {...propsWith({ points: [LINE[0], LINE[2]], route })} />);
+  const map = maps[maps.length - 1];
+  await act(async () => map.fire("load"));
+  return { screen, drawn: (id: string) => { const data = map.getSource(id).data as unknown as { type: string; features?: { properties: { draw?: string }; geometry: { coordinates: number[][] } }[] }; return data.type === "Feature" ? [data as never] : (data.features ?? []); } };
+}
+const RAIL = { mode: "metro", system: "Metro", lines: ["Red Line"], to: "Metro Center", coordinates: [LINE[0], LINE[1]] };
+
+test("Bikeshare + transit marks the docks its share bike is taken from and returned to, in order", async () => {
+  const { screen } = await tripMap([
+    RAIL,
+    { mode: "take", lines: [], to: "Dock One", text: "Walk 1 min to the bikeshare dock at Dock One and take a classic bike.", seconds: 60, coordinates: [LINE[1], [-77.012, 38.912]] },
+    { mode: "bikeshare", lines: [], to: "Dock Two", text: "Ride the bikeshare bike 13 min and dock it at Dock Two.", seconds: 780, route_line: true, coordinates: [] },
+  ]);
+  const docks = [...screen.container.querySelectorAll(".dock-marker")];
+  assert.deepEqual(docks.map((d) => [d.querySelector(".dock-badge")?.textContent, d.classList.contains("dock-take")]), [["1", true], ["2", false]]);
+  assert.match(screen.get("img", /Dock One/).getAttribute("aria-label")!, /take a classic bike/);
+  assert.ok(screen.get("img", /dock it at Dock Two/));
+});
+
+test("the walk to a trip's first train is dotted as its other walks are; a ride's line, and a walk the whole way, stay solid", async () => {
+  const first = (mode: string) => ({ mode, lines: [], to: "Brookland-CUA", text: "", seconds: 60, route_line: true, coordinates: [] });
+  const walk = await tripMap([first("walk"), RAIL]);
+  assert.deepEqual(walk.drawn("transit-trip").filter((f) => f.properties.draw === "walk").map((f) => f.geometry.coordinates), [LINE]);
+  assert.equal(walk.drawn("route").length, 0);
+  for (const steps of [[first("ride"), RAIL], [first("walk")]]) {
+    const other = await tripMap(steps);
+    assert.equal(other.drawn("transit-trip").filter((f) => f.properties.draw === "walk").length, 0);
+    assert.equal(other.drawn("route").length, 1);
+  }
+});
+
 test("the background downloads wait for the map's first idle, not only its load", async () => {
   let started = 0;
   afterMapDrawn(() => (started += 1));

@@ -140,8 +140,8 @@ export interface DockMarker {
   role: "take" | "return";
   lon: number;
   lat: number;
-  /** The badge on the marker: 1 to take a bike, 2 to return it (shape and number, not colour). */
-  badge: "1" | "2";
+  /** The badge on the marker: 1 to take a bike, 2 to return it (shape and number, not colour); 3 and 4 for a transit trip's second share bike. */
+  badge: string;
   /** What a screen reader says: the whole text equivalent of the marker. */
   label: string;
 }

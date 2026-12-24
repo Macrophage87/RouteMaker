@@ -164,6 +164,7 @@ import {
   transitOf,
   walkToTransit,
 } from "./lib/transit.ts";
+import { transitDocks } from "./lib/transitDocks.ts";
 import { countdown, labelSide, mapLabel } from "./lib/departure.ts";
 import { lightMarkerLabel, lightMarkerText, underControls, type LightMark } from "./lib/lightTimes.ts";
 import {
@@ -2392,14 +2393,14 @@ export function MapView(props: Props) {
     (map.getSource(WAY_BACK_SOURCE) as GeoJSONSource | undefined)?.setData(wayBackData(wayBackRider, props.wayBackTo) as never);
   }, [wayBackRider, props.wayBackTo]);
 
-  // A bikeshare plan's walk legs and the docks it uses. The markers are not buttons, since they
+  // A bikeshare plan's walk legs and the docks it uses (and a transit trip's share bike's docks). The markers are not buttons, since they
   // do nothing when pressed: each is an image with its whole text equivalent as its name, and
   // the route panel lists the same steps.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded.current) return;
     syncBikeshare(map, props.route);
-    const drawn = dockMarkers(bikeshareOf(props.route)).map((dock) => {
+    const drawn = [...dockMarkers(bikeshareOf(props.route)), ...transitDocks(props.route)].map((dock) => {
       const element = document.createElement("div");
       element.className = `dock-marker dock-${dock.role}`;
       element.setAttribute("role", "img");
