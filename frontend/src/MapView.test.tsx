@@ -29,6 +29,10 @@ export class Map {
   getSource(id) { return this.sources[id]; }
   addLayer(layer) { this.layers.push(layer); }
   getLayer(id) { return this.layers.find((l) => l.id === id); }
+  getLayoutProperty(id, name) { return this.getLayer(id)?.layout?.[name]; }
+  setLayoutProperty(id, name, value) { const l = this.getLayer(id); l.layout = { ...l.layout, [name]: value }; }
+  getPaintProperty(id, name) { return this.getLayer(id)?.paint?.[name]; }
+  setPaintProperty(id, name, value) { const l = this.getLayer(id); if (l) l.paint = { ...l.paint, [name]: value }; }
   getLayersOrder() { return this.layers.map((l) => l.id); }
   getStyle() { return { layers: this.layers, sources: this.sources }; }
   hasImage() { return true; }
@@ -67,9 +71,12 @@ registerHooks({
 });
 const { MapView } = await import("./MapView.tsx");
 const { afterMapDrawn } = await import("./lib/mapDrawn.ts");
+const { setAccessibility } = await import("./stressStyle.js");
 const { maps } = (await import("maplibre-gl")) as unknown as { maps: StandIn[] };
 interface StandIn {
   zoom?: number;
+  layers: { id: string; layout?: Record<string, unknown> }[];
+  getLayoutProperty(id: string, name: string): unknown;
   fire(type: string): void;
   getSource(id: string): { draws: number; data: { features: { geometry: { coordinates: number[][][] } }[] } };
 }
@@ -183,4 +190,26 @@ test("the accuracy circle is right at any zoom: a change of size too small to se
   assert.equal(draws(), 1, "under 3 m");
   await move(circle(40, 56));
   assert.equal(draws(), 2);
+});
+
+test("the accessibility switch, turned with the map open, makes the names larger at once and back; a ride keeps its own sizes", async () => {
+  const screen = await render(<MapView {...propsWith({ rideLabels: false })} />);
+  const map = maps[maps.length - 1];
+  // The base map's own layers and the stress overlay come with their tiles, which the stand-in does not draw.
+  for (const [id, size] of [["roads_labels_major", 15], ["trail-name", 15], ["places_subplace", 13]] as const) map.layers.push({ id, layout: { "text-size": size, "text-field": ["get", "name"] } });
+  await act(async () => map.fire("load"));
+  await act(async () => map.fire("styledata"));
+  const sizes = () => ["roads_labels_major", "trail-name", "rail-station-names", "places_subplace"].map((id) => map.getLayoutProperty(id, "text-size"));
+  assert.deepEqual(sizes(), [15, 15, 18, 13]);
+  try {
+    await act(async () => void setAccessibility(true));
+    assert.deepEqual(sizes(), [20, 20, 24, 17]);
+    await screen.rerender(<MapView {...propsWith({ rideLabels: true })} />);
+    assert.deepEqual(sizes(), [20, 20, 24, 13]);
+    await screen.rerender(<MapView {...propsWith({ rideLabels: false })} />);
+    assert.deepEqual(sizes(), [20, 20, 24, 17]);
+  } finally {
+    await act(async () => void setAccessibility(false));
+  }
+  assert.deepEqual(sizes(), [15, 15, 18, 13]);
 });

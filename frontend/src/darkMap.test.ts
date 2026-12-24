@@ -37,7 +37,8 @@ import {
 } from "./stressStyle.js";
 import { setStressPalette } from "./lib/mapGlue.ts";
 import { ROUTE_BLUE, ROUTE_BLUE_DARK_MAP, ROUTE_CASING_CVD, ROUTE_CASING_CVD_DARK_MAP, casingOnMap, routePaint } from "./lib/routeColours.ts";
-import { DARK_PAINT, MASK_DARK, MASK_EDGE_DARK, SCENIC_DARK_COLOUR, applyDarkPaint, withDarkPaint } from "./lib/darkPaint.ts";
+import { baseSurfaces } from "./testSupport/baseSurfaces.ts";
+import { DARK_PAINT, GHOST_LAYER, GHOST_PAINT, MASK_DARK, MASK_EDGE_DARK, SCENIC_DARK_COLOUR, applyDarkPaint, withDarkPaint } from "./lib/darkPaint.ts";
 import { MAP_DARK_CLASS, applyMapFlavour, basemapLayers, basemapPaintChanges, flavourColours, isDark, mapFlavourFor, nextLightChange, overlayDarkPaint, overlayLightPaint, spriteFor } from "./lib/mapFlavour.ts";
 import { coverageMaskLayers } from "./lib/mapGlue.ts";
 import { DC_MASK_LAYERS } from "./lib/dcBoundary.ts";
@@ -284,6 +285,13 @@ test("the masks darken what is outside on the dark map, and their edges are 3:1 
   }
   assert.ok(coverageMaskLayers().every((l) => l.id in DARK_PAINT) && DC_MASK_LAYERS.every((l) => l.id in DARK_PAINT));
   assert.ok(SCENIC_CASING_LAYER in DARK_PAINT);
+});
+
+test("the route before the last change is 3:1 on every dark surface, as it is on every light one", () => {
+  const { paint } = withDarkPaint({ id: GHOST_LAYER, paint: GHOST_PAINT }, true);
+  for (const [colour, surfaces] of [[paint["line-color"], darkSurfaces()], [GHOST_PAINT["line-color"], baseSurfaces()]] as const) {
+    for (const [name, surface] of Object.entries(surfaces)) assert.ok(contrastRatio(over(colour, paint["line-opacity"], surface), surface) >= FLOOR, `${colour} on ${name}`);
+  }
 });
 
 test("withDarkPaint: the dark paint over the layer's own on the dark map; the layer as given on the light one", () => {

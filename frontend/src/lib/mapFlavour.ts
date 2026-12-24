@@ -23,7 +23,7 @@ import { lightColours } from "./lightGround.ts";
 import { isDark, nextLightChange } from "./lightTimes.ts";
 import { COVERAGE_CENTRE } from "./plusCode.ts";
 import { STOP_LABEL_LAYER, STOP_LABEL_PAINT } from "./stopLabels.ts";
-import { DARK_PAINT, applyDarkPaint, type DarkPaintMap, type PaintTable } from "./darkPaint.ts";
+import { DARK_PAINT, GHOST_LAYER, GHOST_PAINT, applyDarkPaint, type DarkPaintMap, type PaintTable } from "./darkPaint.ts";
 import { topoDarkPaint, topoLayers } from "./topoLines.ts";
 import { CHOICE_CASING_LAYER, CHOICE_CASING_OPACITY } from "./routeChoice.ts";
 import { coverageMaskLayers } from "./mapGlue.ts";
@@ -160,6 +160,7 @@ export function overlayLightPaint(): Array<{ id: string; paint?: Record<string, 
     ...(scenicPointLayers(false) as Array<{ id: string; paint?: Record<string, unknown> }>),
     ...(intervalsLayers(false) as Array<{ id: string; paint?: Record<string, unknown> }>),
     { id: CHOICE_CASING_LAYER, paint: { "line-opacity": CHOICE_CASING_OPACITY } },
+    { id: GHOST_LAYER, paint: GHOST_PAINT },
     { id: STOP_LABEL_LAYER, paint: STOP_LABEL_PAINT },
     ...(topoLayers(true, false) as Array<{ id: string; paint?: Record<string, unknown> }>),
     ...restrictedLightPaint(),

@@ -119,7 +119,7 @@ export function routeNameLayer(sourceId: string = ROUTE_NAME_SOURCE_ID, ride = f
       "symbol-spacing": ROUTE_NAME_SPACING,
       "text-field": routeNameField(ride),
       "text-font": [ROAD_LABEL.font],
-      "text-size": ride ? ROAD_LABEL.rideSize : ROAD_LABEL.size,
+      "text-size": ride || strong ? ROAD_LABEL.rideSize : ROAD_LABEL.size,
       "text-max-angle": TRAIL_LABEL.maxAngle,
       "text-padding": TRAIL_LABEL.padding,
     },

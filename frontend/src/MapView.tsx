@@ -58,11 +58,12 @@ import {
   ROUTE_LINE_WIDTH,
   sectionFeatures,
 } from "./lib/routeColours.ts";
-import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
+import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, accessibilityOn, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
 import { basemapLayers as flavourLayers, mapFlavourFor, repaintLightGround } from "./lib/mapFlavour.ts";
+import { useStressStyle } from "./useStressStyle.ts";
 import { useMapFlavour } from "./useMapFlavour.ts";
 import { currentThemeChoice, themeIsDark } from "./lib/themeClock.ts";
-import { withDarkPaint } from "./lib/darkPaint.ts";
+import { GHOST_LAYER, GHOST_PAINT, withDarkPaint } from "./lib/darkPaint.ts";
 import { CHOICE_CASING_LAYER, CHOICE_CASING_OPACITY, CHOICE_LINE_OPACITY } from "./lib/routeChoice.ts";
 import { setRideDotsFlavour } from "./lib/rideDotsLayer.ts";
 import { subscribeTopoLines, syncTopoLines, topoLinesOn, type TopoMap } from "./lib/topoLines.ts";
@@ -109,7 +110,7 @@ import { ROUTE_NAME_LAYER_ID, addRouteNames, routeNameField, setRouteNames, type
 import { ROUTE_MILES_SOURCE_ID, applyMileSizes, applyMileUnits, routeMileFeatures, routeMileLayers } from "./lib/routeMiles.ts";
 import { metricFirst, subscribeUnits } from "./lib/units.ts";
 import type { MtbAreaMap } from "./lib/mtbAreas.ts";
-import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
+import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
 import { applyRideLabelOrder, climbsTarget, isNameLayer, raiseNames, type LabelHomes } from "./lib/rideLabelOrder.ts";
 import { applyRideLabelSizes } from "./lib/rideLabelSize.ts";
 import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, addRouteBand, addRouteTrails, setRouteTrails, type RouteTrailsMap } from "./lib/routeTrailLayers.ts";
@@ -1551,13 +1552,7 @@ export function MapView(props: Props) {
       feedSites();
       // Plan mode's ghost (v0.7.0, lib/planFirst.ts): the route before the last update, dashed, under the route.
       map.addSource(GHOST_SOURCE, { type: "geojson", data: ghostData(callbacks.current.ghost) });
-      map.addLayer({
-        id: "route-ghost",
-        type: "line",
-        source: GHOST_SOURCE,
-        layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": "#4b5563", "line-width": 4, "line-opacity": 0.8, "line-dasharray": [2, 1.5] },
-      });
+      map.addLayer(withDarkPaint({ id: GHOST_LAYER, type: "line", source: GHOST_SOURCE, layout: { "line-join": "round", "line-cap": "butt" }, paint: GHOST_PAINT }) as never);
       // Ride mode's way back to the planned line (off the route with no signal, Keep the planned route, a fixed route):
       // a dashed line from the rider to the nearest point of the line ahead, white-edged so it reads over the stress lines.
       map.addSource(WAY_BACK_SOURCE, { type: "geojson", data: wayBackData(callbacks.current.rider?.point, callbacks.current.wayBackTo) as never });
@@ -3424,18 +3419,21 @@ export function MapView(props: Props) {
   }, [onBike]);
 
   // In a ride the street names are larger and shortened ("R St NW"), to be read at a glance (the owner, 2026-10-20),
-  // and go back after.
+  // and go back after. `look`: the accessibility switch, turned with the map open, sizes every name again.
+  const look = useStressStyle();
   type LabelField = DataDrivenPropertyValueSpecification<string>;
   const baseLabelField = useRef<Record<string, LabelField>>({});
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const ride = Boolean(props.rideLabels);
+    // The ride's size too with the accessibility switch (lib/rideLabelSize.ts).
+    const large = ride || accessibilityOn();
     // Set as soon as the layers exist: isStyleLoaded() is false while any tile loads, which is most of a ride.
     const apply = () => {
       const ids = ROAD_LABEL_LAYER_IDS.filter((id) => map.getLayer(id));
       for (const id of ids) {
-        map.setLayoutProperty(id, "text-size", ride ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
+        map.setLayoutProperty(id, "text-size", large ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
         if (ride) {
           baseLabelField.current[id] ??= map.getLayoutProperty(id, "text-field") as LabelField;
           map.setLayoutProperty(id, "text-field", rideRoadLabelField(baseLabelField.current[id]) as LabelField);
@@ -3443,17 +3441,17 @@ export function MapView(props: Props) {
           map.setLayoutProperty(id, "text-field", baseLabelField.current[id]);
         }
       }
-      // The major trails' names, the same size and shortened alike.
+      // The major trails' names, the same size and shortened alike; with the switch too, so they find room.
       if (map.getLayer(TRAIL_LABEL_LAYER_ID)) {
-        map.setLayoutProperty(TRAIL_LABEL_LAYER_ID, "text-size", ride ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
-        map.setLayoutProperty(TRAIL_LABEL_LAYER_ID, "text-field", (ride ? rideTrailLabelField() : ["get", "trail_name"]) as LabelField);
+        map.setLayoutProperty(TRAIL_LABEL_LAYER_ID, "text-size", large ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
+        map.setLayoutProperty(TRAIL_LABEL_LAYER_ID, "text-field", (large ? rideTrailLabelField() : ["get", "trail_name"]) as LabelField);
       }
       // The route's own names alike (lib/routeNames.ts).
       if (map.getLayer(ROUTE_NAME_LAYER_ID)) {
-        map.setLayoutProperty(ROUTE_NAME_LAYER_ID, "text-size", ride ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
+        map.setLayoutProperty(ROUTE_NAME_LAYER_ID, "text-size", large ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
         map.setLayoutProperty(ROUTE_NAME_LAYER_ID, "text-field", routeNameField(ride) as LabelField);
       }
-      if (map.getLayer(STOP_LABEL_LAYER)) map.setLayoutProperty(STOP_LABEL_LAYER, "text-size", ride ? ROAD_LABEL.rideSize : STOP_LABEL_SIZE);
+      if (map.getLayer(STOP_LABEL_LAYER)) map.setLayoutProperty(STOP_LABEL_LAYER, "text-size", large ? ROAD_LABEL.rideSize : STOP_LABEL_SIZE);
       // The mile markers, larger in a ride (lib/routeMiles.ts).
       applyMileSizes(map, ride);
       // The trail names come with the stress overlay, after the base map's: keep listening until both are set.
@@ -3466,18 +3464,16 @@ export function MapView(props: Props) {
     return () => {
       map.off("styledata", onStyle);
     };
-  }, [props.rideLabels]);
+  }, [props.rideLabels, look]);
   const routeShown = Boolean(props.route);
-  // The station names: larger than the street names (railLayer.ts, STATION_NAME_SIZE), and over every other layer
+  // The station names, larger than the street names (lib/rideLabelSize.ts), over every other layer
   // but the hazard marks, ride dots and Review's layers (the stops' names just under them) (the owner, 2026-10-20: "Text should be on top in most cases"),
   // so no pin, line or route hides one; the markers are DOM and stay above. Layers come and go (water, climbs, the route, a style reload), so this listens throughout.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const size = props.rideLabels ? RIDE_STATION_NAME_SIZE : STATION_NAME_SIZE;
     const apply = () => {
       if (!map.getLayer(RAIL_LAYERS.names)) return;
-      if (map.getLayoutProperty(RAIL_LAYERS.names, "text-size") !== size) map.setLayoutProperty(RAIL_LAYERS.names, "text-size", size);
       const move = stationNamesTarget(map.getLayersOrder());
       if (move) map.moveLayer(RAIL_LAYERS.names, move.before);
       // The stops' names (lib/stopLabels.ts) just under them, over the route's own names and the rest, so they show.
@@ -3494,8 +3490,8 @@ export function MapView(props: Props) {
       map.off("zoomend", apply);
     };
   }, [props.rideLabels, routeShown]);
-  // The map's smaller labels (grades, mile markers, mountain-bike trail names, climbs) larger in a ride by the street
-  // names' share (lib/rideLabelSize.ts), each back to its own size after. They come and go (the route, the trail
+  // The map's smaller labels (grades, mile markers, mountain-bike trail names, climbs, stations) larger in a ride by the street
+  // names' share, and every name with the accessibility switch (lib/rideLabelSize.ts), each back to its own size after. They come and go (the route, the trail
   // layers, a style reload), so this listens throughout, as the station names do.
   const baseLabelSize = useRef<Record<string, unknown>>({});
   useEffect(() => {
@@ -3508,7 +3504,7 @@ export function MapView(props: Props) {
     return () => {
       map.off("styledata", apply);
     };
-  }, [props.rideLabels]);
+  }, [props.rideLabels, look]);
   // In a ride every street is named: the street and trail names go up under the station names, so a shop's name or
   // icon, a place name or a water icon gives way to them, and back after (lib/rideLabelOrder.ts). Layers come and go
   // (the route, water, a style reload), so this listens throughout, as the station names do.
