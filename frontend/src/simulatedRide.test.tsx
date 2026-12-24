@@ -40,6 +40,9 @@ async function slideToEnd(page: Page) {
   assert.equal(page.all("button", /^(End ride|Done)/).length, 0, "nothing one tap ends");
   const slide = await page.until(() => page.container.querySelector<HTMLInputElement>("input[aria-label='End ride: slide to end']"));
   for (const to of ["25", "50", "75", "100"]) await type(slide, to);
+  // The ride is over: the planner is back, and the page has its own location.
+  await page.until(() => page.all("button", "Simulate ride")[0]);
+  assert.equal(navigator.geolocation, geolocation);
 }
 const kept = () => JSON.stringify(Object.entries({ ...localStorage }).sort());
 const key = (name: string) => pressKey(document.body, name);
