@@ -3,7 +3,7 @@ import "./testSupport/browserStorage.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openApp, plannedRoute, type Page } from "./testSupport/openApp.ts";
-import { click, onComputer, press as pressKey } from "./testSupport/render.ts";
+import { click, onComputer, press as pressKey, type } from "./testSupport/render.ts";
 import { RIDE_RESUME_KEY } from "./lib/rideResume.ts";
 import { NEXT_TURN_M, SimRider, nextTurnM } from "./sim/simRide.tsx";
 import type { RideModel } from "./lib/navigate.ts";
@@ -35,6 +35,12 @@ function device(computer: boolean) {
 }
 
 const press = async (page: Page, name: string | RegExp) => click(await page.until(() => page.all("button", name)[0]));
+/** End ride slid to its end, as on a real ride: no button ends it before the arrival. */
+async function slideToEnd(page: Page) {
+  assert.equal(page.all("button", /^(End ride|Done)/).length, 0, "nothing one tap ends");
+  const slide = await page.until(() => page.container.querySelector<HTMLInputElement>("input[aria-label='End ride: slide to end']"));
+  for (const to of ["25", "50", "75", "100"]) await type(slide, to);
+}
 const kept = () => JSON.stringify(Object.entries({ ...localStorage }).sort());
 const key = (name: string) => pressKey(document.body, name);
 const says = (page: Page, words: RegExp) => page.until(() => words.test(page.container.textContent ?? ""));
@@ -138,7 +144,7 @@ test("a simulated ride leaves nothing behind: not kept, not counted, the locatio
   assert.match(page.container.textContent ?? "", /Arrived/);
   // A setting changed on the way goes with the ride.
   localStorage.setItem("routemaker.ride.bigText", "large");
-  await press(page, /^(End ride|Done)/);
+  await press(page, /^Done/);
   await page.until(() => page.all("button", "Simulate ride")[0]);
   assert.equal(kept(), before);
   assert.equal(located, 0);
@@ -159,7 +165,7 @@ test("what a simulated ride's page would send is not sent, only what it asks", a
   assert.deepEqual(sent().filter((path) => /usage|rides\/live/.test(path)), []);
   assert.ok(sent().includes("/api/closures/map"));
   assert.ok(sent().includes("/api/closures/check"));
-  await press(page, /^End ride/);
+  await slideToEnd(page);
   await page.unmount();
 });
 
@@ -184,7 +190,7 @@ test("Pause holds the rider where they are, Next turn goes to 300 ft before the 
   await key("n");
   await says(page, /Arrived/);
   assert.doesNotMatch(page.container.textContent ?? "", /Off the planned route/);
-  await press(page, /^(End ride|Done)/);
+  await press(page, /^Done/);
   await page.unmount();
 });
 
@@ -199,7 +205,7 @@ test("a window out of sight pauses, and stays paused till Play", async () => {
   await page.wait(200);
   assert.ok(page.all("button", "Play")[0]);
   Reflect.deleteProperty(document, "visibilityState");
-  await press(page, /^End ride/);
+  await slideToEnd(page);
   await page.unmount();
 });
 
@@ -208,7 +214,7 @@ test("the single-key switch turns P and N off", async () => {
   assert.equal(page.container.querySelectorAll("[aria-keyshortcuts=P], [aria-keyshortcuts=N]").length, 0);
   await key("p");
   assert.ok(page.all("button", "Pause")[0]);
-  await press(page, /^End ride/);
+  await slideToEnd(page);
   await page.unmount();
 });
 
@@ -232,7 +238,7 @@ test("a turn missed is re-routed, and the rider goes along the new way", async (
   await page.wait(1100);
   assert.match(page.container.textContent ?? "", /300 ft/);
   assert.doesNotMatch(page.container.textContent ?? "", /Off the planned route/);
-  await press(page, /^End ride/);
+  await slideToEnd(page);
   await page.unmount();
 });
 
@@ -267,7 +273,7 @@ test("weather notices stay off a simulated ride; closures are still asked about"
   assert.equal(page.container.querySelectorAll(".ride-notes .weather-alert").length, 0);
   assert.equal(page.all("button", "Dismiss").length, 0);
   assert.ok(sent().some((path) => path.startsWith("/api/closures")));
-  await press(page, /^End ride/);
+  await slideToEnd(page);
   await page.unmount();
 });
 
