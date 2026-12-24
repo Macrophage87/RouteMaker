@@ -334,10 +334,11 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Credit: `VDOT`
 - Dataset: VDOT's annual traffic volume (AADT) export, Virginia Roads open data
   portal (<https://www.virginiaroads.org/>), `vdot-aadt-2024.geojson`; the stress
-  tiers' Virginia counts. Retrieved 2026-09-25; the file installed is 100,789,629 bytes,
+  tiers' Virginia counts up to the 2026-12-23 map. Retrieved 2026-09-25; the file installed is 100,789,629 bytes,
   sha256 `aa298951bb3707c2c2dd4e640679fd1c348eb9935d1ffa2ef4b89a567bac5204`. The
   dataset's own URL on the portal was not recorded at ingest. It is a cut to Northern
-  Virginia (38.13 to 39.32 N), not the state; the statewide 2025 layer is to replace it:
+  Virginia (38.13 to 39.32 N), not the state. The statewide 2025 layer replaced it on
+  2026-12-24, for the next map (`vdot-aadt-2025.geojson`):
   <https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0> (item `558fde82244b440294d831a3f815338f`; 126,011 sections, 129 with
   no line). Its terms are VDOT's disclaimer, which also says the files "are for use in performing
   the official business of the Commonwealth of Virginia".

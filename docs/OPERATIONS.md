@@ -5743,7 +5743,7 @@ the first host to run it is the first test of it.
    ```sh
    export DATA_ROOT=/srv/routemaker/data   # the same value as DATA_ROOT in .env
    sudo mkdir -p "$DATA_ROOT/reference/inputs" && sudo chown 10001:10001 "$DATA_ROOT/reference/inputs"
-   # then copy tl_2024_us_uac20.geojson, vdot-aadt-2024.geojson and
+   # then copy tl_2024_us_uac20.geojson, vdot-aadt-2025.geojson and
    # ddot-aadt-2024.geojson into "$DATA_ROOT/reference/inputs"
    ```
 
@@ -5757,25 +5757,25 @@ the first host to run it is the first test of it.
    docker compose exec -T rebuild python3 scripts/install_reference_data.py \
        --data-root /data --extract /data/extracts/source.osm.pbf \
        --urban-areas /data/reference/inputs/tl_2024_us_uac20.geojson \
-       --volume /data/reference/inputs/vdot-aadt-2024.geojson \
-           --volume-source vdot --volume-year 2024 --aadt-property ADT \
+       --volume /data/reference/inputs/vdot-aadt-2025.geojson \
+           --volume-source vdot --volume-year 2025 --aadt-property ADT \
        --volume /data/reference/inputs/ddot-aadt-2024.geojson \
            --volume-source ddot --volume-year 2024 --aadt-property AADT
    ```
 
    **The Virginia file's count is `ADT`, not `AADT`.** VDOT's export
-   (`vdot-aadt-2024.geojson`) has no `AADT` field, and the installer's default
+   (`vdot-aadt-2025.geojson`) has no `AADT` field, and the installer's default
    property is `AADT`, so without `--aadt-property ADT` it reads **0 count lines**
    from it and says so only in its `... 0 count lines from vdot (state)` line, with
    exit 0; every Virginia road is then graded with no count. `--aadt-property`
    pairs with the `--volume` files like `--volume-year`: give it once for all, or
-   once per file in order. The installer prints one line a file: VDOT 36,808 count
-   lines, DDOT 8,323 (2026-10-11).
+   once per file in order. The installer prints one line a file: VDOT 127,939
+   count lines (2026-12-24), DDOT 8,323 (2026-10-11).
 
-   **Traffic counts must cover the whole map.** That Virginia file is a cut of VDOT's
-   statewide layer to Northern Virginia, and it stayed in use after the map grew: the rest of
-   Virginia had no counts. Give VDOT's statewide file instead, and check it again whenever the
-   map grows. It is fetched like the other agency layers (the owner's go per download):
+   **Traffic counts must cover the whole map.** Check that whenever the map grows. Until
+   2026-12-24 the Virginia file was `vdot-aadt-2024.geojson`, a cut to Northern Virginia, and the
+   rest of Virginia had no counts. The statewide file above replaces it and any other cut. It
+   is fetched like the other agency layers (the owner's go per download):
 
        python3 scripts/fetch_agency_layer.py --slug vdot-aadt-2025 --credit VDOT \
            --item 558fde82244b440294d831a3f815338f \
@@ -5784,7 +5784,7 @@ the first host to run it is the first test of it.
 
    (125,882 sections with a line). Copy `vdot-aadt-2025/vdot-aadt-2025.geojson` from there into
    `reference/inputs` and install it with `--volume-source vdot --volume-year 2025
-   --aadt-property ADT` **in place of** the old file, never beside it, in one run with every
+   --aadt-property ADT` **in place of** any older VDOT count file, never beside one, in one run with every
    other state's `--volume`: `volume.json` is rewritten from the files given. The rebuild's log
    warns `no traffic count on any main road in N map square(s) of VA` where a state's file falls
    short (`states.uncounted_squares`). Some ground may have none published.
