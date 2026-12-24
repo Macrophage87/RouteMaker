@@ -9,6 +9,7 @@ import { sampleRoute } from "./lib/courseRoute.test.fixture.ts";
 import type { RouteResponse } from "./lib/api.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { VIA_MARKS } from "./lib/pointKinds.ts";
+import { AS_FILE, SENDING, UNREACHED } from "./lib/wahooLink.ts";
 
 const ROUTE = sampleRoute() as unknown as RouteResponse;
 const LINE = ROUTE.geometry.coordinates;
@@ -174,12 +175,23 @@ test("a canvas that cannot draw says so", async () => {
 });
 
 test("Send to Wahoo and Garmin: where neither account takes it, the FIT course is saved; a second press while one runs is not sent twice", async () => {
-  // Answers late enough that the second press always comes while the first runs, on a busy computer too.
-  globalThis.fetch = (async () => (await new Promise((done) => setTimeout(done, 50)), new Response("{}", { status: 503 }))) as typeof fetch;
+  // Wahoo's first answer is held until a press has come back, so the other always comes while one runs: how long each
+  // press waits for its code (withCourseFiles) varies on a busy computer. A second request would be answered at once.
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  let asked = 0;
+  globalThis.fetch = (async () => {
+    if (++asked === 1) await held;
+    return new Response("{}", { status: 503 });
+  }) as typeof fetch;
   const files = await saved(async () => {
-    const [first, second] = await Promise.all([sendCourseToWahoo(ROUTE, POINTS, null, "http://localhost"), sendCourseToWahoo(ROUTE, POINTS, null, "http://localhost")]);
-    assert.notEqual(first, second);
+    const presses = [sendCourseToWahoo(ROUTE, POINTS, null, "http://localhost"), sendCourseToWahoo(ROUTE, POINTS, null, "http://localhost")];
+    const refused = await Promise.race(presses);
+    answer();
+    assert.deepEqual((await Promise.all(presses)).filter((line) => line !== SENDING), [`${UNREACHED} ${AS_FILE}`]);
+    assert.equal(refused, SENDING);
   });
+  assert.equal(asked, 1);
   assert.deepEqual(files.map((f) => f.name), ["routemaker-default-1_9mi.fit"]);
   const calls = phoneApp(async () => ({ app: "garmin-connect" }));
   assert.ok(await sendCourseToGarmin(ROUTE, POINTS, null, "http://localhost"));

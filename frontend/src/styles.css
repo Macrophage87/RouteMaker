@@ -4599,7 +4599,8 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
 
 /* The Climbs layer (lib/climbsLegend.ts, climbInteraction.ts): the swatch is the map's own marker
    shape with its number; the list and the popup as the water layer's. */
-.climbs-legend li {
+.climbs-legend li,
+.scenic-legend li {
   grid-template-columns: 24px 1fr;
   align-items: center;
 }
@@ -7515,6 +7516,15 @@ dialog.plan-ride-settings h2:focus {
 
   .panel.go-panel.go-half {
     max-height: 56%;
+  }
+
+  /* The start row open on its three routes: the ride type under them whole too. Only from 740px tall (360px
+     wide or more): on a shorter screen it does not fit at 65% either, and the sheet would cover Locate (our
+     default, unmeasured on a real phone). */
+  @media (min-height: 740px) {
+    .panel.go-panel.go-half:has(.go-start-open[aria-expanded="true"]) {
+      max-height: 65%;
+    }
   }
 
   .panel.go-panel.go-full {

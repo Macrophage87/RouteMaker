@@ -37,6 +37,7 @@ import { AT_ZOOM } from "./lib/planHash.ts";
 import { accuracyRing } from "./lib/geolocation.ts";
 import { openingCentre } from "./lib/openingView.ts";
 import {
+  BASEMAP_SOURCE_ID,
   MAP_ATTRIBUTION,
   MASS_SOURCE_ID,
   OPENING_ZOOM,
@@ -48,6 +49,7 @@ import { mapDrawn } from "./lib/mapDrawn.ts";
 import { bundledFace } from "./lib/mapGlyphs.ts";
 import { mapGlyphRequest } from "./lib/mapGlyphAssets.ts";
 import { fontStacks } from "./lib/corridor.ts";
+import { baseMapRetry } from "./lib/baseMapRetry.ts";
 import { basemapArchive, setCorridorStyle, sweepCorridor } from "./lib/corridorStore.ts";
 import type { RouteResponse } from "./lib/api.ts";
 import {
@@ -1518,11 +1520,14 @@ export function MapView(props: Props) {
       disposed: () => disposed,
     });
     // Back in view or online (a phone that slept or changed networks): check now if tiles failed.
-    const wakeStress = () => {
-      if (document.visibilityState !== "hidden") stressCheck.wake();
+    const failedBase = baseMapRetry(map, BASEMAP_SOURCE_ID);
+    const wakeTiles = () => {
+      if (document.visibilityState === "hidden") return;
+      stressCheck.wake();
+      failedBase.wake();
     };
-    document.addEventListener("visibilitychange", wakeStress);
-    window.addEventListener("online", wakeStress);
+    document.addEventListener("visibilitychange", wakeTiles);
+    window.addEventListener("online", wakeTiles);
     /** The closed sites' feed (lib/restrictedFeed.ts), once the map and it have loaded. */
     let restrictedFeed: { dispose(): void } | null = null;
 
@@ -2042,6 +2047,10 @@ export function MapView(props: Props) {
       // endpoint again rather than trusting one tile's failure either way, and
       // if it answers, ask for the tiles again (stressProbe's reload).
       if (failedStress.add(event as TileErrorEvent)) stressCheck.later(5_000);
+      failedBase.add(event as TileErrorEvent);
+      // MapLibre says "load" only as it draws, and a failed tile asks for no drawing: with no signal the map waited, no
+      // route on it, until the rider moved it.
+      if (!loaded.current) map.triggerRepaint();
     });
 
     return () => {
@@ -2060,8 +2069,9 @@ export function MapView(props: Props) {
       climbsSync.current = null;
       climbCardOpener.current = null;
       stressCheck.cancel();
-      document.removeEventListener("visibilitychange", wakeStress);
-      window.removeEventListener("online", wakeStress);
+      failedBase.stop();
+      document.removeEventListener("visibilitychange", wakeTiles);
+      window.removeEventListener("online", wakeTiles);
       restrictedFeed?.dispose();
       if (hoverFrame) cancelAnimationFrame(hoverFrame);
       gesture.cancel();
