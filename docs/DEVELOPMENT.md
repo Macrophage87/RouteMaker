@@ -2615,8 +2615,9 @@ curl -s -o /tmp/t.pbf -w '%{http_code} %{size_download}\n' http://localhost:8000
 
 A tile is served from the `stress_tile_cache` table once drawn
 (`core/tile_cache.py`); `python manage.py predraw_stress_tiles` fills z7-14 for
-the live table, and a local `runserver` with an empty cache draws on request. The worker redraws
-the z7-11 ones a road edit touched every hour (`core/far_tiles.py`).
+the live table, and a local `runserver` with an empty cache draws on request. Every
+hour the worker redraws the z7-11 ones that are missing or older than a road edit
+(`core/far_tiles.py`).
 What each zoom draws, the limits, the cache, the draw slots and timeout and the
 overview index are in docs/OPERATIONS.md, "The stress tiles". `tests/mvt.py` decodes a tile for
 the tests (`tests/test_stress_tiles.py`) and for looking at one by hand.

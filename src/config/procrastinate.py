@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 import re
 import time
+from contextlib import suppress
 from datetime import timedelta
 from pathlib import Path
 
@@ -1425,7 +1426,9 @@ def redraw_far_tiles(timestamp: int) -> None:
     from core import far_tiles
     from core.runs import record, run_with_deadline
 
-    with record("redraw_far_tiles") as run:
+    # A run that draws nothing is a failed run row, not a failed job, which alerts at once: the old
+    # tiles stay up, and STALE_AFTER alerts when hours of runs draw nothing.
+    with suppress(far_tiles.NotDrawn), record("redraw_far_tiles") as run:
         result = run_with_deadline(
             lambda: far_tiles.redraw(time.monotonic() + FAR_TILES_BUDGET_S),
             FAR_TILES_TIMEOUT_S,
@@ -1437,7 +1440,7 @@ def redraw_far_tiles(timestamp: int) -> None:
         )
         run.save(update_fields=["detail"])
         if not result.drawn and (result.timed_out or result.left):
-            raise RuntimeError(run.detail)
+            raise far_tiles.NotDrawn(run.detail, result.timed_out + result.left)
 
 
 @app.periodic(cron=SAVED_ROUTE_CLOSURES_CRON)
