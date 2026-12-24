@@ -1,0 +1,145 @@
+"""A path mapped for ATVs and off-road motorcycles, with no bicycle tag that opens it, closes to
+bicycles: bike access is unclear, and unclear is closed (OWNER-DECISIONS 330).
+
+On the 2026-12-24 trial map these are 508 ways, 853 mi, nearly all in southern West Virginia,
+almost certainly the Hatfield-McCoy trails: nobody may enter or remain without a valid user
+permit (W. Va. Code 20-14-8(a)), and the permits list no bicycle. `restricted_areas.atv_closures`
+closes them with the reason "access unclear", not "bikes banned". `atv=yes` alone is not
+enough: a community's golf-cart paths in Caroline County, Maryland, carry it and stay open.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from pipeline import restricted_areas as ra
+from pipeline import trail_closures as tc
+from pipeline.extract import Way
+from pipeline.variants import Variant
+
+HILLS = [(-81.95, 37.62), (-81.94, 37.62)]
+# The tags 508 of the trial map's ATV ways carry.
+HATFIELD_MCCOY = {
+    "highway": "path",
+    "atv": "yes",
+    "motorcycle": "yes",
+    "motor_vehicle": "no",
+}
+
+
+def judged(tags, osm_id=1, **kwargs):
+    found = ra.atv_closures([(osm_id, tags, HILLS)], **kwargs)
+    return found[0] if found else None
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        HATFIELD_MCCOY,
+        {"highway": "path", "atv": "yes", "motorcycle": "yes"},
+        {"highway": "path", "atv": "designated", "motorcycle": "designated"},
+        {**HATFIELD_MCCOY, "name": "Trail 12", "surface": "dirt"},
+        {**HATFIELD_MCCOY, "ohv": "yes"},
+        # A foot or access permission says nothing of bicycles.
+        {**HATFIELD_MCCOY, "foot": "yes"},
+        {**HATFIELD_MCCOY, "access": "permissive"},
+        # A bicycle value the tag rules do not close is judged like none.
+        {**HATFIELD_MCCOY, "bicycle": "unknown"},
+    ],
+)
+def test_an_atv_trail_closes(tags):
+    m = judged(tags)
+    assert m.closed and m.why == ra.WHY_ATV
+    assert "unclear" in m.why and "permit" in m.why
+
+
+@pytest.mark.parametrize("bicycle", ["yes", "designated", "permissive"])
+def test_a_bicycle_tag_keeps_it_open(bicycle):
+    m = judged({**HATFIELD_MCCOY, "bicycle": bicycle})
+    assert not m.closed and m.why == ra.WHY_TRACK_TAGGED_OPEN
+
+
+def test_a_bicycle_route_or_an_override_keeps_it_open():
+    assert judged(HATFIELD_MCCOY, bicycle_routes={1}).why == ra.WHY_ATV_ROUTE
+    m = judged({**HATFIELD_MCCOY, "bicycle": "yes"}, reopened={1})
+    assert not m.closed and m.why == ra.WHY_OVERRIDE
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        # Caroline County, MD: a community's golf-cart paths with atv=yes and no motorcycle.
+        {"highway": "path", "atv": "yes", "golf_cart": "yes"},
+        {"highway": "path", "atv": "yes"},
+        {"highway": "path", "motorcycle": "yes"},
+        {"highway": "path", "atv": "no", "motorcycle": "yes"},
+        # A track, service road or street with ATV tags is the other rules'.
+        {"highway": "track", "atv": "yes", "motorcycle": "yes"},
+        {"highway": "track", "atv": "yes", "motorcycle": "yes", "bicycle": "designated"},
+        {"highway": "service", "atv": "yes", "motorcycle": "yes"},
+        {"highway": "residential", "atv": "yes", "motorcycle": "yes"},
+        # Already closed by its own tags: the tag rules' to judge.
+        {**HATFIELD_MCCOY, "bicycle": "no"},
+        {**HATFIELD_MCCOY, "access": "private"},
+    ],
+)
+def test_ways_the_rule_does_not_judge(tags):
+    assert judged(tags) is None
+
+
+def test_a_way_an_area_rule_judged_is_skipped():
+    assert ra.atv_closures([(1, HATFIELD_MCCOY, HILLS)], skip={1}) == []
+
+
+def test_the_atv_reason_comes_after_the_track_rule_and_closes_every_graph():
+    assert tc.ORDER[:8] == (
+        ra.MILITARY_NO_BICYCLE,
+        ra.SECURED_NO_BICYCLE,
+        ra.WORKS_NO_BICYCLE,
+        ra.GOLF_NO_BICYCLE,
+        ra.NPS_NO_BICYCLE,
+        ra.WILDERNESS_NO_BICYCLE,
+        ra.TRACK_NO_BICYCLE,
+        ra.ATV_NO_BICYCLE,
+    )
+    assert ra.ATV_NO_BICYCLE not in tc.OFFROAD_KEEPS
+    assert ra.ATV_NO_BICYCLE not in tc.SHORT_LINK_REOPENS
+    ways = [
+        Way(osm_id=i, tags=HATFIELD_MCCOY, node_ids=[1, 2], coordinates=HILLS) for i in (1, 2, 3)
+    ]
+    nobike = tc.closures(ways, {}, [], nps={1}, atv={1, 2})
+    assert nobike.reasons[1] == ra.NPS_NO_BICYCLE
+    assert nobike.reasons[2] == ra.ATV_NO_BICYCLE
+    assert 3 not in nobike.reasons
+    for variant in Variant:
+        assert tc.graph_reason(variant, nobike.reasons[2], 2, set(), set()) == ra.ATV_NO_BICYCLE
+
+
+def test_the_map_panel_words_the_reason():
+    from core import segment_info
+    from routemaker import facility
+
+    assert facility.bike_access_reason(HATFIELD_MCCOY, no_bicycle="atv") == "atv"
+    is_open, words = segment_info.ACCESS_WORDS["atv"]
+    assert not is_open and "unclear" in words and "20-14-8" in words
+    assert "banned" not in words
+    assert segment_info.ACCESS_SHORT["atv"] == "ATV trail, bike access unclear"
+
+
+def test_a_closed_atv_trail_is_not_listed_twice_in_review():
+    from routemaker import bike_bans
+
+    assert bike_bans.reason(HATFIELD_MCCOY, "atv", False) is None
+
+
+def test_the_report_lists_the_trail():
+    found = ra.atv_closures(
+        [
+            (7, {**HATFIELD_MCCOY, "name": "Trail 12"}, HILLS),
+            (8, {**HATFIELD_MCCOY, "bicycle": "yes"}, HILLS),
+        ]
+    )
+    csv = ra.military_report_csv(found, "place")
+    assert csv.splitlines()[0].startswith("way_id,place,")
+    assert "Trail 12" in csv and ",closed," in csv and ",open," in csv
+    assert "atv=yes motorcycle=yes" in csv
