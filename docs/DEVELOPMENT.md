@@ -2448,7 +2448,8 @@ unless named; PLAN.md quotes the owner's words):
 - *Business-district sidewalks* (`pipeline.business_districts`, `state_law.StateLaw.
   no_riding_business_sidewalks`): where the state's law bars riding on them (Pennsylvania), a
   sidewalk in a business district is closed (`rm:no_bicycle=business_sidewalk`), and walked where
-  a trail or link needs it to reach the street.
+  a trail or link needs it to reach the street. `no_riding_sidewalks` closes every sidewalk the
+  same way (`rm:no_bicycle=banned_sidewalk`).
 - *Road Bike* (the owner, 2026-11-02, replacing the Avoid gravel box of items 91 and 92): its own
   graph (`Variant.PAVED`), where gravel, fine gravel and compacted are Valhalla's `gravel` class
   and winding trails (`routemaker.winding`, 40 degrees of turning per 100 m or more) pay the LTS 3

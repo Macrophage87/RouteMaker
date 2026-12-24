@@ -1,6 +1,7 @@
 """Each state's speed law, in one place: what the classifier and the junction model read an
 unposted way at, and which state a point on a shared boundary goes to. A city whose law sets
-its own default has a `PLACE_LAW` entry, read in its state's place inside its outline.
+its own default speed, or bars riding on its sidewalks, has a `PLACE_LAW` entry, read in its
+state's place inside its outline.
 
 A new state is one `StateLaw` entry here, its extract in the map area that holds it
 (`pipeline.source.AREA_STATES`, `GEOFABRIK_REGION`), and its data adapters
@@ -18,7 +19,7 @@ logged).
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 # The District's statutory default (OWNER-DECISIONS 108: "the default speed
 # limit in DC on all streets and highways is 20 mph, or 15 mph in alleys";
@@ -129,6 +130,9 @@ class StateLaw:
     district, so the rebuild closes those sidewalks (`pipeline.business_districts`, which
     measures a district as Pennsylvania's 75 Pa.C.S. 102 defines it).
 
+    `no_riding_sidewalks`: the law bars an adult from riding on any sidewalk, so the rebuild
+    closes them all (`pipeline.business_districts.banned`).
+
     `stop_as_yield`: the law lets a rider take a stop sign as a yield sign, at least where the
     road crossed has two lanes or fewer (`core.routing.stop_as_yield`).
 
@@ -147,6 +151,7 @@ class StateLaw:
     urban_default_mph: Mapping[str, float] = field(default_factory=dict)
     quiet_residential: bool = False
     no_riding_business_sidewalks: bool = False
+    no_riding_sidewalks: bool = False
     stop_as_yield: bool = False
     place_in: str | None = None
 
@@ -312,6 +317,9 @@ STATE_LAW: dict[str, StateLaw] = {
             statutory_other_mph=(55.0, 55.0),
             urban_default_mph=FL_URBAN_DEFAULT_MPH,
             source="N.H. RSA 265:60",
+            # Our reading of RSA 265:26-a (no vehicle on a sidewalk) and 265:143 (a rider has a
+            # driver's duties); neither names bicycles on sidewalks (docs/SOURCES.md).
+            no_riding_sidewalks=True,
         ),
         StateLaw(
             "ME",
@@ -324,13 +332,15 @@ STATE_LAW: dict[str, StateLaw] = {
     )
 }
 
-# Cities whose law sets a default of their own, by a code that starts with the state's: read in
-# place of the state's inside the city's outline (`pipeline.states.way_places`;
+# Cities whose law sets a default speed or a sidewalk ban of their own, by a code that starts with
+# the state's: read in place of the state's inside the city's outline (`pipeline.states.way_places`;
 # `core/geodata/place-outlines.geojson`, US Census places). The law's figures, not a rating
 # choice. New York City: 25 on every street where nothing else is posted; a driveway,
 # alley or track keeps the generic table's lower figure, as in every state. Boston: 25 since
 # 2017-01-09 on any way in a thickly settled or business district that is not a state highway; OSM
-# does not say which are, so a trunk road keeps the generic table's figure.
+# does not say which are, so a trunk road keeps the generic table's figure. Philadelphia: the
+# state's speeds, and no sidewalk riding (over age 12), as in New York City (but for a child on
+# small wheels).
 # A new city is an entry here and its outline in that file.
 PLACE_LAW: dict[str, StateLaw] = {
     law.code: law
@@ -344,6 +354,7 @@ PLACE_LAW: dict[str, StateLaw] = {
             urban_default_mph=dict.fromkeys((*MD_URBAN_DEFAULT_MPH, "trunk", "trunk_link"), 25.0),
             source="N.Y. Veh. & Traf. Law 1642; "
             "https://portal.311.nyc.gov/article/?kanumber=KA-01368",
+            no_riding_sidewalks=True,  # 34 RCNY 4-07(c)(3); NYC Admin. Code 19-176
         ),
         StateLaw(
             "MA-BOS",
@@ -353,6 +364,13 @@ PLACE_LAW: dict[str, StateLaw] = {
             statutory_other_mph=(40.0, 50.0),
             urban_default_mph=dict.fromkeys(MD_URBAN_DEFAULT_MPH, 25.0),
             source="M.G.L. c.90 s.17C; https://www.boston.gov/departments/transportation/25-boston",
+        ),
+        replace(
+            STATE_LAW["PA"],
+            code="PA-PHL",
+            name="Philadelphia",
+            place_in="PA",
+            no_riding_sidewalks=True,  # Phila. Code 12-808
         ),
     )
 }

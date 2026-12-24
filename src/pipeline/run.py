@@ -1182,8 +1182,8 @@ class RebuildContext:
     # (the roads they lie along, the reviewed list by way), worked out once
     # (`hazard_inputs`); None until then.
     hazard_inputs: tuple | None = None
-    # Sidewalks bicycles may not ride: the CBD rule (routemaker.cbd) and a state's
-    # business-district law (pipeline.business_districts) (`BARRED_SIDEWALK_REASONS`).
+    # Sidewalks bicycles may not ride: the CBD rule (routemaker.cbd) and a state's or
+    # city's law (pipeline.business_districts) (`BARRED_SIDEWALK_REASONS`).
     cbd_sidewalks: set[int] = field(default_factory=set)
     # Mountain-bike singletrack, which every ride type avoids (routemaker.singletrack).
     singletracks: set[int] = field(default_factory=set)
@@ -2934,12 +2934,12 @@ def _sidewalks_only_a_trail_reaches(ways: list, nobike: trail_closures.TrailClos
 
 
 def walk_barred_sidewalks(nobike: trail_closures.TrailClosures, ways: Collection) -> None:
-    """Walk the business-district sidewalks (`pipeline.business_districts`) that carry a trail,
+    """Walk the sidewalks the law bars riding on (`pipeline.business_districts`) that carry a trail,
     or a ridden link, on to the open network, so the law's closure strands no trail. A link
     reaches only 160 ft (`trail_closures.add_sidewalk_rides`); this is the further reach
     `calm_road_sidewalks` keeps, on foot."""
     ways = list(ways)
-    barred = {w for w, r in nobike.reasons.items() if r == business_districts.NO_BICYCLE}
+    barred = {w for w, r in nobike.reasons.items() if r in business_districts.WALKABLE}
     if not barred:
         return
     # A crosswalk already meets its road, so it needs no sidewalk to reach one.
@@ -2954,7 +2954,7 @@ def walk_barred_sidewalks(nobike: trail_closures.TrailClosures, ways: Collection
     )
     trail_closures.walk(nobike, walked)
     logger.info(
-        "business-district sidewalks: %d closed, %d more walked to reach the street from a trail",
+        "sidewalks closed by law: %d closed, %d more walked to reach the street from a trail",
         len(barred - walked),
         len(walked),
     )
@@ -2977,7 +2977,7 @@ def roadless_sidewalks(
 
 
 # The sidewalks the law bars bicycles from: left to the base map.
-BARRED_SIDEWALK_REASONS = frozenset({cbd.NO_BICYCLE, business_districts.NO_BICYCLE})
+BARRED_SIDEWALK_REASONS = business_districts.WALKABLE | {cbd.NO_BICYCLE}
 
 # The graphs that ride no sidewalk (the owner, 2026-11-14: "Novices might use them more and
 # road bikes probably never. Ebikes are typically prohibited from sidewalks"): the e-bike
@@ -5078,16 +5078,26 @@ def build_handlers(
         routes = context.way_routes
         if routes is None:
             routes = route_relations.read_routes(context.source_pbf)
-        # The sidewalks in a business district, where the state's law bars riding there
-        # (Pennsylvania, 75 Pa.C.S. 3508(b)): its shops, offices and business land are read
-        # with the areas below. A signed bicycle route's sidewalk stays open.
+        # The sidewalks a state's or city's law bars riding on: all of them (New York City,
+        # Philadelphia, New Hampshire), or a business district's (the rest of Pennsylvania, 75
+        # Pa.C.S. 3508(b)), whose shops, offices and business land are read with the areas
+        # below. A signed bicycle route's sidewalk stays open.
+        opened = (
+            context.bicycle_override_ways
+            | context.trail_use_ways
+            | {w for w, route in routes.items() if route.bicycle_route}
+        )
+        banned_sidewalks = business_districts.banned(
+            context.ways,
+            context.state_by_way | states.way_places(context.ways, context.state_by_way),
+            opened,
+        )
+        logger.info("sidewalks closed everywhere by law: %d", len(banned_sidewalks))
         frontages = business_districts.Frontages(
             business_districts.barred_candidates(
                 context.ways,
                 context.state_by_way,
-                opened=context.bicycle_override_ways
-                | context.trail_use_ways
-                | {w for w, route in routes.items() if route.bicycle_route},
+                opened=opened | banned_sidewalks,
             )
         )
         # By their place: the roads inside a military base, many with no access
@@ -5438,6 +5448,7 @@ def build_handlers(
             behind_gates=gated_closed,
             beach_paths=context.beach_path_ids,
             business=business_sidewalks,
+            banned=banned_sidewalks,
         )
         context.no_bicycle = nobike.reasons
         write_bike_bans(placed, areas[restricted_areas.PARK])

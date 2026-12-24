@@ -1,5 +1,5 @@
-"""Sidewalks in a business district, closed where the state's law bars riding there
-(`pipeline.business_districts`; Pennsylvania, 75 Pa.C.S. 3508(b) and 102)."""
+"""Sidewalks closed where the law bars riding there (`pipeline.business_districts`): a business
+district's (Pennsylvania, 75 Pa.C.S. 3508(b) and 102), or every one (some cities, New Hampshire)."""
 
 from __future__ import annotations
 
@@ -144,6 +144,34 @@ def test_signed_sidewalks_crosswalks_and_streets_stay_open(tmp_path, tags) -> No
 
 def test_a_signed_bicycle_route_or_an_override_keeps_it_open(tmp_path) -> None:
     assert shops().closed(tmp_path, sidewalk(), opened={1}) == set()
+
+
+# --- Every sidewalk, where a city or state bars riding on them all ---------------------
+
+
+def test_the_places_that_bar_riding_on_every_sidewalk() -> None:
+    laws = state_law.STATE_LAW | state_law.PLACE_LAW
+    assert {c for c, law in laws.items() if law.no_riding_sidewalks} == {"NH", "NY-NYC", "PA-PHL"}
+
+
+@pytest.mark.parametrize("place", ["NH", "NY-NYC", "PA-PHL"])
+def test_every_untagged_sidewalk_there_is_banned_and_nowhere_else(place) -> None:
+    street = way(2, {"highway": "residential", "sidewalk": "both"}, (0, 0), (100, 0))
+    crosswalk = way(3, {"highway": "footway", "footway": "crossing"}, (0, 0), (0, 40))
+    signed = sidewalk(4, {**SIDEWALK, "bicycle": "yes"})
+    ways = [sidewalk(), street, crosswalk, signed, sidewalk(5), sidewalk(6)]
+    law = {1: place, 2: place, 3: place, 4: place, 5: place, 6: "PA"}
+    assert bd.banned(ways, law, opened={5}) == {1}
+
+
+def test_a_banned_sidewalk_is_closed_and_walked_only_where_a_trail_needs_it() -> None:
+    ways = street_and_trail(400)
+    result = tc.closures(ways, {}, [], business={13}, banned={11, 13})
+    assert result.reasons == {11: "banned_sidewalk", 13: "banned_sidewalk"}
+    tc.add_sidewalk_rides(result, ways)
+    run.walk_barred_sidewalks(result, ways)
+    assert result.walk_links == {11} and result.reasons == {13: "banned_sidewalk"}
+    assert not result.sidewalk_rides
 
 
 # --- What the closure does to the ridden network ---------------------------------------

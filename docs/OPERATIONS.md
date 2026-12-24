@@ -4633,10 +4633,10 @@ wilderness area; it doesn't check the rest.
 
 - **State:** its extract in `pipeline.source` (`AREA_STATES`, `GEOFABRIK_REGION`).
 - **Speed law:** a `StateLaw` entry per state in `routemaker.state_law`, cited, and a `PLACE_LAW`
-  entry and outline for a city whose law sets its own default (docs/SOURCES.md, "Default speed
-  limits"). The quiet-residential rule stays off unless the owner turns it on.
-- **Bike law:** two more fields on the same entry: `no_riding_business_sidewalks` closes the
-  sidewalks in business districts, and `stop_as_yield` makes a stop sign a yield, which needs the
+  entry and outline for a city whose law sets its own default or bars riding on its sidewalks
+  (docs/SOURCES.md, "Default speed limits"). The quiet-residential rule stays off unless the owner turns it on.
+- **Bike law:** more fields on the same entry: `no_riding_business_sidewalks` closes the
+  sidewalks in business districts, `no_riding_sidewalks` closes every one, and `stop_as_yield` makes a stop sign a yield, which needs the
   state's outline in `src/core/geodata/state-outlines.geojson`.
 - **City signals:** add the state to `STATES` in `scripts/build_city_boundaries.py` and run it; its
   big, dense cities then take the cities' shorter waits.
@@ -9979,6 +9979,11 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   relation, or opened by an override, and every crosswalk. Where a trail or link ends on a closed
   one it is walked. The log counts them ("business-district sidewalks"). Turn it on for another
   state with `no_riding_business_sidewalks` on its `routemaker.state_law` entry.
+- **Every sidewalk, where the law bars riding on them all: New York City, Philadelphia and New
+  Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
+  banned_sidewalk`). The same sidewalks stay open and the same ones are walked. The log counts them
+  ("sidewalks closed everywhere by law"). Not held: town bans we know of but have no boundary or
+  code text for (State College, Princeton, Haddonfield, Ithaca and others).
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not
