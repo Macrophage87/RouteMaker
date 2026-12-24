@@ -3785,8 +3785,8 @@ if (mine(10)) {
       note: document.querySelector('#sheet-layers .hazard-legend-note')?.textContent ?? '' }; })()`);
   const axList = await axNode(p, "#sheet-layers .hazard-legend");
   check("hazards: the Mass Ride legend names both rails in words, their look too, as a named list with hidden swatches",
-    legend?.rows.length === 2 && legend.rows[0] === "Caution: riders have had problems here; take care. Drawn as dotted black rails on both sides of the road." &&
-      legend.rows[1] === "Warning: riders have had serious problems here. Drawn as dash-dot black rails on both sides of the road." && legend.hidden &&
+    legend?.rows.length === 2 && legend.rows[0] === "Caution: riders have had problems here; take care. Dotted black rails." &&
+      legend.rows[1] === "Warning: riders have had serious problems here. Dash-dot black rails." && legend.hidden &&
       /Mass Ride map only/.test(legend.note) && axList?.role === "list" && axList?.name === "Rider-marked hazards",
     JSON.stringify({ legend, axList }));
   await p.eval("document.querySelector('#bar-plan').click(); true");

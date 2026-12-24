@@ -1516,7 +1516,7 @@ hazards will be marked by riders and will be for this mode only." (325)
   land, and the rail or its casing at least 3:1 beside every band colour (`massStyle.test.ts`). The layers are in
   `massLayerIds`/`massFilters`, so they show in Mass Ride mode only.
 * **In words.** The legend has a "Rider-marked hazards" list (`HazardLegend` in `MassLegend`: swatch,
-  meaning and the look, "Drawn as dotted black rails on both sides of the road."). The road panel has a
+  meaning and the look, "Dotted black rails."). The road panel has a
   `.road-info-hazard` line ("Warning: riders have had serious problems here. Riders' reason: ..."), and its
   status sentence adds "Rider-marked hazard: Warning.". The route answer's `mass_hazards` (`along`, in
   riding order, null on other ride types, Avoid pieces left out) feeds the directions' list ("1 rider-marked

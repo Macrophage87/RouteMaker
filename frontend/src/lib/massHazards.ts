@@ -83,12 +83,13 @@ export function hazardOnPiece(
 /** The legend's row for a level: its look in words, then what it means. */
 export function hazardLegendText(level: HazardLevel): string {
   const style = MASS_HAZARDS.find((s: { level: string }) => s.level === level);
-  return `${HAZARD_WORDS[level]}. Drawn as ${style?.pattern ?? ""} black rails on both sides of the road.`;
+  const pattern = style?.pattern ?? "";
+  return `${HAZARD_WORDS[level]}. ${pattern.charAt(0).toUpperCase()}${pattern.slice(1)} black rails.`;
 }
 
 export const HAZARD_LEGEND_TITLE = "Rider-marked hazards";
 export const HAZARD_LEGEND_NOTE =
-  "Marked by riders and checked by the map's admins, on the Mass Ride map only. A road marked Avoid shows only Avoid.";
+  "Marked by riders, checked by admins. A road marked Avoid shows only Avoid.";
 
 /** The road panel's line: "Warning: riders have had serious problems here. Riders' reason: ...". */
 export function hazardPanelText(hazard: HazardProps): string {
@@ -166,8 +167,12 @@ export const HAZARD_REPORT_HEADING = "Mark a hazard for Mass Rides";
 export const HAZARD_LEVEL_LEGEND = "How serious is it?";
 export const HAZARD_REASON_LABEL = "What happened here (required)";
 export const HAZARD_REASON_MAX = 500;
-export const HAZARD_PRIVACY =
-  "An admin reviews every report before anything changes. The road and your reason may be shared in a public poll to ask other riders, never your name or the spot you clicked. Only the Mass Ride map shows hazards.";
+export const HAZARD_PRIVACY: readonly string[] = [
+  "Nothing changes until an admin reviews it.",
+  "A public poll may share the road and your reason.",
+  "It never shares your name or the spot you clicked.",
+  "Only the Mass Ride map shows hazards.",
+];
 export const HAZARD_SEND = "Send hazard report";
 
 export interface HazardRequest {

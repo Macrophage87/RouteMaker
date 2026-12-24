@@ -175,7 +175,7 @@ test("a ride by tidal water: the high tide as a minor line, and the tide times i
   const screen = await render(<WeatherSheet open hours={report} failed={false} points={POINTS} paceMs={6.7} alerts={[]} onClose={() => {}} />);
   const text = screen.text();
   assert.match(text, /High tide \d+:\d\d [AP]M, near/);
-  assert.match(text, /Low paths and roads by tidal water can flood/);
+  assert.match(text, /Low paths and roads can flood/);
   assert.match(text, /Tide\s*High \d+:\d\d [AP]M/);
   assert.match(text, /Tides: NOAA/);
 });
@@ -184,7 +184,7 @@ test("the lead says what it does too, not only the folded lines below it (v0.35.
   const { screen } = await sheet(cell({ rain_pct: 40 }));
   const lead = screen.container.querySelector(".wx-lead");
   assert.match(lead?.textContent ?? "", /Rain possible/);
-  assert.match(lead?.textContent ?? "", /Paint, metal plates and wet leaves are slick when wet/);
+  assert.match(lead?.textContent ?? "", /Wet paint, metal plates and leaves are slick/);
 });
 
 test("an NWS notice that is not the lead keeps its link inside its fold", async () => {
@@ -210,7 +210,7 @@ test("rain in the last day shows in the summary, and standing water as a line", 
     if (at > base - 6 * HOUR && at <= base - 2 * HOUR) c.rain_in[i] = 0.1;
   });
   const { screen } = await sheet(c);
-  assert.match(screen.text(), /Standing water likely: 0\.4 in of rain in the last day/);
+  assert.match(screen.text(), /Standing water likely: 0\.4 in of rain, ended/);
   assert.match(screen.text(), /Rain in the last day\s*0\.4 in, ended \d+:\d\d [AP]M/);
 });
 

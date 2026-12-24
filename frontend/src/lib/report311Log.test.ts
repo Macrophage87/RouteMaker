@@ -193,8 +193,8 @@ test("stale: an open entry older than 30 days goes to Archived by itself, not re
   assert.deepEqual(archived([old, fresh, done], now).map((e) => e.id), ["done", "old"], "newest to Archived first");
   assert.equal(old.reported, null, "kept as not reported");
   const view = readFileSync(new URL("../Report311Log.tsx", import.meta.url), "utf8");
-  assert.match(view, /` Not reported; archived after \$\{STALE_DAYS\} days\.`/);
-  assert.match(view, /` Reported \$\{whenWords\(entry\.reported\)\}\.`/);
+  assert.match(view, /`\\nNot reported; archived after \$\{STALE_DAYS\} days\.`/);
+  assert.match(view, /`\\nReported \$\{whenWords\(entry\.reported\)\}\.`/);
 });
 
 test("every website is an https address with a short name; Virginia's VDOT counties go to VDOT", () => {

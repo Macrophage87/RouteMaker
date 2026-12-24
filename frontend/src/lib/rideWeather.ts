@@ -343,14 +343,14 @@ function winterWhy(ms: Moment[], issues: Issue[], startMs: number, checkedMs: nu
     if (fell >= SNOWFALL_SAID_IN) {
       const amount = metricFirst() ? `${Math.round(fell * 25.4) / 10} cm` : `${Math.round(fell * 10) / 10} in`;
       // A start more than an hour off: the snow is forecast, not fallen.
-      out.push(startMs - checkedMs > 3600_000 ? t("{amount} of snow in the 24 hours before the start.", { amount }) : t("{amount} of snow fell in the last 24 hours.", { amount }));
+      out.push(startMs - checkedMs > 3600_000 ? t("Snow in the 24 hours before the start: {amount}", { amount }) : t("Snow in the last 24 hours: {amount}", { amount }));
     }
   }
   for (const issue of issues) {
     if (!issue.winter) continue;
     const c = issue.iceCause;
     const said = { temp: c ? formatTemp(c.temp) : "" };
-    const line = c ? (c.cause === "rain" ? t("{temp} after rain in the last 24 hours: black ice possible.", said) : c.cause === "melt" ? t("{temp} after melting snow: black ice possible.", said) : t("{temp} with frost forming: black ice possible.", said)) : issue.text;
+    const line = c ? (c.cause === "rain" ? t("Black ice possible: {temp} after rain in the last 24 hours", said) : c.cause === "melt" ? t("Black ice possible: {temp} after melting snow", said) : t("Black ice possible: {temp} with frost forming", said)) : issue.text;
     out.push(issue.alert && issue.kind !== "alert" ? `${line} (${issue.alert.event})` : line);
   }
   return out.slice(0, 3);
@@ -370,7 +370,9 @@ function moments(report: HoursReport, points: LinePoint[], startMs: number): Mom
   return out;
 }
 
-const where = (m: Moment, first: Moment, riding: boolean) => (m.point.alongM - first.point.alongM < 160 ? (riding ? t("here") : t("at the start")) : t("near {mile}", { mile: formatMilePost(m.point.alongM) }));
+/** At the ride's own start, where "when" says it all: "from the start", not "from the start, at the start". */
+const atStart = (m: Moment, first: Moment) => m.point.alongM - first.point.alongM < 160;
+const where = (m: Moment, first: Moment, riding: boolean) => (atStart(m, first) ? (riding ? t("here") : t("at the start")) : t("near {mile}", { mile: formatMilePost(m.point.alongM) }));
 
 const when = (m: Moment, startMs: number, riding: boolean) => (m.atMs - startMs < 10 * 60_000 ? (riding ? t("now") : t("from the start")) : t("from {time}", { time: lightClock(m.atMs) }));
 
@@ -435,7 +437,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   // Thunder: a storm forecast where the rider is, or a chance of it.
   const storm = firstWhere((m) => THUNDER_CODES.has(val(m.cell.code, m.p) ?? -1));
   if (storm) {
-    out.push({ kind: "thunder", rank: 0, at: storm[0].atMs, text: t("Thunderstorm on the route {when}, {where}", { when: when(storm[0], startMs, riding), where: where(storm[0], first, riding) }), effect: t("Lightning is within reach when thunder can be heard; the NWS advises 30 minutes indoors after the last thunder.") });
+    out.push({ kind: "thunder", rank: 0, at: storm[0].atMs, text: !riding && atStart(storm[0], first) ? t("Thunderstorm on the route {when}", { when: when(storm[0], startMs, riding) }) : t("Thunderstorm on the route {when}, {where}", { when: when(storm[0], startMs, riding), where: where(storm[0], first, riding) }), effect: t("Lightning can strike if you hear thunder. NWS: 30 min indoors after the last thunder.") });
   } else {
     const chance = firstWhere((m) => {
       // The NWS's chance is stamped at the hour's start.
@@ -448,14 +450,14 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   // Ice.
   const glaze = firstWhere((m) => FREEZING_CODES.has(val(m.cell.code, m.p) ?? -1));
   if (glaze) {
-    out.push({ kind: "ice", rank: 1, at: glaze[0].atMs, text: t("Freezing rain {when}, {where}", { when: when(glaze[0], startMs, riding), where: where(glaze[0], first, riding) }), effect: t("It glazes every surface; tyres have almost no grip on glaze."), winter: "expected" });
+    out.push({ kind: "ice", rank: 1, at: glaze[0].atMs, text: !riding && atStart(glaze[0], first) ? t("Freezing rain {when}", { when: when(glaze[0], startMs, riding) }) : t("Freezing rain {when}, {where}", { when: when(glaze[0], startMs, riding), where: where(glaze[0], first, riding) }), effect: t("Tires have almost no grip on glaze."), winter: "expected" });
   } else {
     const ice = firstWhere((m) => {
       const temp = val(m.cell.temp_f, m.i);
       return temp !== null && temp <= ICE_AIR_F && recentMoisture(m) ? temp : null;
     });
     const cause = ice ? recentMoisture(ice[0]) : null;
-    if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: cause === "snow" ? t("Ice possible {when}: {temp} after snow", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }) : t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shaded trail freeze first."), winter: ice[1] <= 32 ? "likely" : "possible", ...(cause && cause !== "snow" ? { iceCause: { cause, temp: ice[1] } } : {}) });
+    if (ice) out.push({ kind: "ice", rank: 3, at: ice[0].atMs, text: cause === "snow" ? t("Ice possible {when}: {temp} after snow", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }) : t("Ice possible {when}: {temp} after rain, melt or frost", { when: when(ice[0], startMs, riding), temp: formatTemp(ice[1]) }), effect: t("Black ice looks like wet pavement. Bridges, boardwalks and shade freeze first."), winter: ice[1] <= 32 ? "likely" : "possible", ...(cause && cause !== "snow" ? { iceCause: { cause, temp: ice[1] } } : {}) });
   }
 
   // Heat: the NWS's WBGT where the rider is.
@@ -473,7 +475,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
       rank: tier === "extreme" ? 2 : tier === "high" ? 4 : 7,
       at: at.atMs,
       text: t("Heat: WBGT {temp} ({word}) {when}", { temp: formatTemp(hottest[1]), word, when: when(at, startMs, riding) }),
-      effect: tier === "extreme" ? t("The body cannot shed the heat of effort; core temperature keeps rising while riding.") : tier === "high" ? t("Heat illness can come on within a ride, even for fit riders.") : undefined,
+      effect: tier === "extreme" ? t("Your body cannot shed the heat; it keeps warming as you ride.") : tier === "high" ? t("Heat illness can start mid-ride, even if you are fit.") : undefined,
     });
   }
 
@@ -516,7 +518,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
     const heavy = wettest[1] > RAIN_HEAVY;
     const start = firstWhere((m) => (val(m.cell.rain_in, m.p) ?? 0) >= RAIN_SOAKING)?.[0] ?? wettest[0];
     const amount = metricFirst() ? `${Math.round(wettest[1] * 25.4)} mm` : `${wettest[1].toFixed(1)} in`;
-    out.push({ kind: "rain", rank: heavy ? 5 : 8, at: start.atMs, text: heavy ? t("Heavy rain {when}, {where}: {amount} an hour", { when: when(start, startMs, riding), where: where(start, first, riding), amount }) : t("Soaking rain {when}, {where}: {amount} an hour", { when: when(start, startMs, riding), where: where(start, first, riding), amount }) });
+    out.push({ kind: "rain", rank: heavy ? 5 : 8, at: start.atMs, text: heavy ? !riding && atStart(start, first) ? t("Heavy rain {when}: {amount} an hour", { when: when(start, startMs, riding), amount }) : t("Heavy rain {when}, {where}: {amount} an hour", { when: when(start, startMs, riding), where: where(start, first, riding), amount }) : !riding && atStart(start, first) ? t("Soaking rain {when}: {amount} an hour", { when: when(start, startMs, riding), amount }) : t("Soaking rain {when}, {where}: {amount} an hour", { when: when(start, startMs, riding), where: where(start, first, riding), amount }) });
   } else {
     const wet = firstWhere((m) => {
       const r = val(m.cell.rain_in, m.p) ?? 0;
@@ -531,8 +533,8 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   if (past && past.endedMs !== null) {
     const amount = rainAmount(past.fell);
     const ended = lightClock(past.endedMs);
-    if (past.left >= PUDDLES_LEFT) out.push({ kind: "wet", rank: 12, at: startMs, text: t("Standing water likely: {amount} of rain in the last day, ended {time}", { amount, time: ended }) });
-    else if (past.fell >= TRAILS_SOFT) out.push({ kind: "wet", rank: 14, at: startMs, text: t("Dirt trails may be soft: {amount} of rain in the last day, ended {time}", { amount, time: ended }) });
+    if (past.left >= PUDDLES_LEFT) out.push({ kind: "wet", rank: 12, at: startMs, text: t("Standing water likely: {amount} of rain, ended {time}", { amount, time: ended }) });
+    else if (past.fell >= TRAILS_SOFT) out.push({ kind: "wet", rank: 14, at: startMs, text: t("Dirt trails may be soft: {amount} of rain, ended {time}", { amount, time: ended }) });
   }
 
   // Wind: gusts anywhere, and the headwind along the line.
@@ -545,14 +547,14 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
     const [m, gust, wind] = gustiest;
     const rank = wind >= WIND_ADVISORY || gust >= GUST_ADVISORY ? 6 : wind >= WIND_STRONG || gust >= GUST_STRONG ? 10 : gust >= GUST_BREEZY ? 12 : -1;
     const onset = firstWhere((x) => (val(x.cell.gust_mph, x.p) ?? 0) >= GUST_BREEZY || (val(x.cell.wind_mph, x.i) ?? 0) >= WIND_STRONG)?.[0] ?? m;
-    if (rank >= 0) out.push({ kind: "wind", rank, at: onset.atMs, text: t("Gusts to {speed} {when}", { speed: mphText(gust), when: when(onset, startMs, riding) }), effect: rank === 6 ? t("Gusts strong enough to unbalance a bike; branches fall on wooded trails.") : undefined });
+    if (rank >= 0) out.push({ kind: "wind", rank, at: onset.atMs, text: t("Gusts to {speed} {when}", { speed: mphText(gust), when: when(onset, startMs, riding) }), effect: rank === 6 ? t("Gusts can unbalance a bike. Branches fall on wooded trails.") : undefined });
   }
   const head = headwindStretch(ms);
   if (head) out.push({ kind: "wind", rank: 13, at: head.at, text: t("Headwind {speed}, {range}", { speed: mphText(head.mph), range: formatMileRange(head.fromM, head.toM) }) });
 
   // Snow falling, or a chance of it; snow on the ground; fog.
   const falls = firstWhere((m) => snowing(m));
-  if (falls) out.push({ kind: "snow", rank: 8, at: falls[0].atMs, text: t("Snow {when}, {where}", { when: when(falls[0], startMs, riding), where: where(falls[0], first, riding) }) });
+  if (falls) out.push({ kind: "snow", rank: 8, at: falls[0].atMs, text: !riding && atStart(falls[0], first) ? t("Snow {when}", { when: when(falls[0], startMs, riding) }) : t("Snow {when}, {where}", { when: when(falls[0], startMs, riding), where: where(falls[0], first, riding) }) });
   else {
     const chance = firstWhere(snowChance);
     if (chance) out.push({ kind: "snow", rank: 13, at: chance[0].atMs, text: t("Snow possible {when} ({pct}%)", { when: when(chance[0], startMs, riding), pct: Math.round(chance[1]) }) });
@@ -566,7 +568,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
     const v = val(m.cell.vis_mi, m.i);
     return v !== null && v <= FOG_MI ? v : null;
   });
-  if (fog) out.push({ kind: "fog", rank: 11, at: fog[0].atMs, text: t("Dense fog {when}, {where}", { when: when(fog[0], startMs, riding), where: where(fog[0], first, riding) }) });
+  if (fog) out.push({ kind: "fog", rank: 11, at: fog[0].atMs, text: !riding && atStart(fog[0], first) ? t("Dense fog {when}", { when: when(fog[0], startMs, riding) }) : t("Dense fog {when}, {where}", { when: when(fog[0], startMs, riding), where: where(fog[0], first, riding) }) });
   return out;
 }
 
@@ -872,27 +874,27 @@ function tideSummary(tide: TideReport | null, startMs: number, endMs: number): S
 function aboutOf(issue: Issue): string | undefined {
   switch (issue.kind) {
     case "thunder":
-      return t("Storms can build quickly; lightning can strike miles from the rain.");
+      return t("Storms build fast. Lightning can strike miles from the rain.");
     case "heat":
-      return t("Sweat cools less in humid heat; the same pace feels harder.");
+      return t("The same pace feels harder in humid heat.");
     case "coldwet":
-      return t("Wet clothing draws heat away far faster than dry.");
+      return t("Wet clothes lose heat far faster than dry.");
     case "cold":
       return t("Cold fingers are slower on brakes and shifters.");
     case "body":
-      return t("Effort makes heat; stops, descents and sweat let it go.");
+      return t("Stops, descents and sweat cool you fast.");
     case "rain":
-      return issue.rank < 13 ? t("Wet brakes take longer to stop; puddles hide potholes.") : t("Paint, metal plates and wet leaves are slick when wet.");
+      return issue.rank < 13 ? t("Wet brakes stop slower. Puddles hide potholes.") : t("Wet paint, metal plates and leaves are slick.");
     case "wind":
-      return issue.rank === 13 ? t("Riding into the wind slows the pace; that stretch takes longer.") : t("Gusts push a bike sideways, most on bridges and between buildings.");
+      return issue.rank === 13 ? t("That stretch takes longer.") : t("Gusts push a bike sideways, most on bridges and between buildings.");
     case "snow":
       return t("Snow and slush hide ice, potholes and the road's edge.");
     case "fog":
-      return t("Drivers see a rider later in fog; lights help, front and back.");
+      return t("Drivers see you later in fog. Lights help, front and back.");
     case "tide":
-      return t("Low paths and roads by tidal water can flood around high tide.");
+      return t("Low paths and roads can flood around high tide.");
     case "wet":
-      return issue.rank < 13 ? t("Wheels throw spray off wet roads; fenders keep it off. Dirt trails are soft and rut easily.") : t("Paved roads dry first; dirt trails in shade stay soft longer.");
+      return issue.rank < 13 ? t("Fenders keep off road spray. Dirt trails are soft and rut easily.") : t("Shaded dirt trails stay soft longest.");
     default:
       return undefined;
   }
