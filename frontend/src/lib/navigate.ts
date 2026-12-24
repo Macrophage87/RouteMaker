@@ -1676,7 +1676,7 @@ export function nearPoints(model: Pick<RideModel, "coordinates" | "along">, p: L
 }
 
 /**
- * The passes of the whole line near `p`, first along first: the nearest point of each, among the points within `tieM`
+ * The passes of the line near `p`, first along first: the nearest point of each, among the points within `tieM`
  * of the nearest of all (an out-and-back's way out and way back, a loop's start and finish). Points closer along the
  * line than PASS_GAP_M are one pass.
  */
@@ -1799,6 +1799,12 @@ export interface RideState {
   backAtM?: number;
   /** Riding a parallel way beside the line (ALONGSIDE_M): followed along it, not off route, no cues until back on. */
   alongside?: boolean;
+  /**
+   * Before the line's start and riding to it (a re-route's U-turn made): metres to it. Neither off route nor alongside;
+   * `turned` stays, so the U-turn is not shown again on the way over the start.
+   */
+  toStartM?: number;
+  turned?: boolean;
   /** Far from the line with only rough fixes (OFF_SURE_M): since when, and `unsure` once that has lasted UNSURE_MS. */
   unsureSince?: number;
   unsure?: boolean;
@@ -1991,6 +1997,22 @@ function alongsideOf(model: RideModel, state: RideState, fix: RideFix, found: Sn
   return alongM > 0 && Math.abs(found.offM - state.offM) <= alongM * Math.tan((ALONGSIDE_DEG * Math.PI) / 180);
 }
 
+/** Riding to the line's start: going within this many degrees of the way to it (our default, unmeasured). */
+export const TO_START_DEG = 60;
+
+/**
+ * Whether the rider, not yet on the line, is riding to its start: turned round as a re-route asked, from up to
+ * ALONGSIDE_M past where it was planned from (an answer takes 4-15 s). Going the line's way too, but no parallel way.
+ */
+function toStart(state: RideState, fix: RideFix, found: Snap): boolean {
+  if (state.progressM === null || state.progressM > 1 || found.alongM > START_M || found.offM > ALONGSIDE_M || standingStill(fix)) return false;
+  const { headingDeg, speedMs } = fix;
+  if (headingDeg !== null && Number.isFinite(headingDeg) && speedMs !== null && speedMs >= PLACE_HEADING_MIN_MS) {
+    return bearingGap(headingDeg, bearingDeg(fix.point, found.point)) <= TO_START_DEG;
+  }
+  return state.goodAt !== null && state.offM - found.offM >= 1;
+}
+
 /** The sentences for leaving and rejoining the route (plan section 3: said once, gently). */
 export const OFF_ROUTE_SAID = t("Off the planned route. Finding a new way.");
 export const OFF_ROUTE_KEPT_SAID = t("Off the planned route.");
@@ -2128,6 +2150,7 @@ export function step(
 
   next.goodFix = fix;
   delete next.estM;
+  delete next.toStartM;
   // What was said as an estimate counts as said, but a turn's "now": the real one comes at the turn (estimateStep).
   if (state.estSaid) {
     const merged: Record<number, Phase[]> = { ...state.said };
@@ -2189,6 +2212,12 @@ export function step(
       // Too rough to tell: the count stands as it was. Lasting UNSURE_MS, the rider is told so (unsure), not re-routed.
       next.unsureSince = state.unsureSince ?? fix.at;
       if (fix.at - next.unsureSince >= UNSURE_MS) next.unsure = true;
+    } else if (found.offM > threshold && toStart(state, fix, found)) {
+      next.offCount = 0;
+      next.offSince = null;
+      delete next.alongside;
+      next.toStartM = found.offM;
+      next.turned = true;
     } else if (found.offM > threshold && state.progressM !== null && alongsideOf(model, state, fix, found, accuracy)) {
       // A parallel way, going the line's way: followed, never off route (ALONGSIDE_M), said once.
       next.offCount = 0;
@@ -2250,6 +2279,14 @@ export function step(
         if (level !== "quiet") events.push({ kind: "off-route", spoken: replan ? OFF_ROUTE_SAID : OFF_ROUTE_KEPT_SAID, urgent: true });
       } else next.progressM = progress;
     }
+  } else if (found.offM > threshold && state.backAtM === undefined && toStart(state, fix, found)) {
+    // Turned round late, already taken as off route: followed to the start, so no new re-route is needed.
+    next.rejoin = null;
+    next.off = false;
+    next.offCount = 0;
+    next.offSince = null;
+    next.toStartM = found.offM;
+    next.turned = true;
   } else if (found.offM > threshold && state.backAtM === undefined && alongsideOf(model, state, fix, found, accuracy)) {
     // Off on the way over to a parallel way, now riding it the line's way: followed alongside, no longer off, so a
     // re-route under way is dropped (voidsAutoReplan) and none pulls the rider back.
@@ -2289,6 +2326,12 @@ export function step(
     const phases = phasesFor(level, cue, next.speedMs, model.onFoot);
     const done = said[cue.index] ?? [];
     if (phases.every((p) => done.includes(p.phase))) continue;
+    if (isStartUTurn(cue) && next.turned) {
+      said[cue.index] = phases.map((p) => p.phase);
+      continue;
+    }
+    // Before the line's start, only its U-turn: every other distance would be counted from the start, not the rider.
+    if (progress <= 1 && found.offM > threshold && !next.alongside && !isStartUTurn(cue)) break;
     const distance = cue.atM - progress;
     // Alongside (a parallel way): only stops and the end are said; a turn on the line is held, then dropped once passed.
     if (next.alongside && cue.kind !== "stop" && cue.kind !== "end") {
@@ -2435,13 +2478,14 @@ export const CROSSING_SHOWN_M = 100;
 
 /**
  * The next turn, new named way, flagged junction or walk: what the cue card leads with. A stop `reached` (one the rider
- * marked done, Stephen 2026-12-13) is not led with: the card goes on to what follows it.
+ * marked done, Stephen 2026-12-13) is not led with: the card goes on to what follows it. The ride's `state`: a
+ * U-turn made goes.
  */
-export function nextAction(model: RideModel, progressM: number, reached?: (cue: Cue) => boolean): Cue | null {
+export function nextAction(model: RideModel, progressM: number, reached?: (cue: Cue) => boolean, state: Pick<RideState, "turned"> = {}): Cue | null {
   // A route caution leads unless a turn or a stop is right after it (NOTE_AT_TURN_M): then the turn does, the note said
   // with it. A point of interest is said, never shown in a turn's place.
   const turnAfter = (c: Cue) => model.cues.some((o) => (o.kind === "turn" || o.kind === "stop" || o.kind === "end") && o.atM >= c.atM && o.atM - c.atM <= NOTE_AT_TURN_M);
-  return model.cues.find((c) => ahead(model, c, progressM) && (c.kind === "turn" || c.kind === "onto" || c.kind === "hazard" || (c.kind === "note" && c.note?.kind === "caution" && !turnAfter(c)) || (c.kind === "crossing" && c.atM - progressM <= CROSSING_SHOWN_M) || c.kind === "walk" || (c.kind === "stop" && !reached?.(c)) || c.kind === "end")) ?? null;
+  return model.cues.find((c) => ahead(model, c, progressM) && !(state.turned && isStartUTurn(c)) && (c.kind === "turn" || c.kind === "onto" || c.kind === "hazard" || (c.kind === "note" && c.note?.kind === "caution" && !turnAfter(c)) || (c.kind === "crossing" && c.atM - progressM <= CROSSING_SHOWN_M) || c.kind === "walk" || (c.kind === "stop" && !reached?.(c)) || c.kind === "end")) ?? null;
 }
 
 /** The stretch the rider is on: its street as the API names it, or null. */

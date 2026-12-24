@@ -3429,3 +3429,36 @@ test("the voice's English of a ride's own sentences, a cue lowered or its full s
     }
   }
 });
+
+// The simulated rides of 2026-12-24.
+test("a re-route's U-turn made: riding back to its start is neither off the route nor beside it, and the U-turn goes from the card", () => {
+  // Planned from x = 0, back west; answered with the rider 80 m farther east, who turns round 10 m on.
+  const model = withUTurn(
+    rideModel({
+      ...straightRoute([
+        stretch(0, 70, "G Street.", { street: "G Street" }),
+        stretch(70, 600, "Left onto H Street.", { street: "H Street", turn: turning("left", "H Street") }),
+      ]),
+      geometry: { type: "LineString", coordinates: [at(0, 0), at(-70, 0), at(-70, -530)] },
+    }),
+  );
+  for (const over of [{}, { speedMs: null, headingDeg: null }] as const) {
+    const on = rideThrough(model, [at(80, 0), at(90, 0)], startState(), over);
+    assert.deepEqual(on.events.map((e) => e.spoken), ["Make a U-turn now."], "no later turn's distance, counted from a start the rider is past");
+    const back = rideThrough(model, [at(85, 0), at(35, 0)], on.state, over);
+    assert.deepEqual(back.events.map((e) => e.spoken), [], "nothing said on the way back");
+    assert.equal(back.state.off, false);
+    assert.equal(back.state.alongside, undefined);
+    assert.ok(Math.abs((back.state.toStartM ?? 0) - 35) < 6, `${back.state.toStartM}`);
+    assert.equal(nextAction(model, back.state.progressM!, undefined, back.state)?.street, "H Street");
+    const past = rideThrough(model, [at(35, 0), at(-10, 0)], back.state, over);
+    assert.match(past.events[0].spoken, /^In \d+ feet, left onto H Street\.$/);
+    assert.equal(nextAction(model, 5, undefined, past.state)?.street, "H Street", "not the U-turn again on the start");
+  }
+});
+
+test("a U-turn not made is still off route, and re-planned", () => {
+  const model = withUTurn(rideModel({ ...straightRoute([stretch(0, 600, "G Street.", { street: "G Street" })]), geometry: { type: "LineString", coordinates: [at(0, 0), at(-600, 0)] } }));
+  const on = rideThrough(model, [at(80, 0), at(145, 0)]);
+  assert.ok(on.events.some((e) => e.kind === "off-route"));
+});

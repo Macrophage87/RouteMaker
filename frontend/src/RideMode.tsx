@@ -1648,13 +1648,12 @@ export function RideMode({
       // A stop marked done that the line still runs through: ridden past, not arrived at.
       if (event.cue && markedCue(event.cue)) continue;
       rideCueLog.made(event, onward ? null : rideRef.current.progressM, rideRef.current.fix?.accuracyM ?? 0, Date.now());
-      const respoken = event.respoken;
       const again =
-        respoken &&
+        event.respoken &&
         (() => {
           // A walk's turns are measured along the walk, not the ride's line.
-          const atM = (onward ? onwardRef.current?.walk : tripRef.current.walking ? tripRef.current.walk : rideRef.current)?.progressM ?? null;
-          const text = atM === null ? event.spoken : respoken(atM);
+          const at = onward ? onwardRef.current?.walk : tripRef.current.walking ? tripRef.current.walk : rideRef.current;
+          const text = at?.progressM == null ? event.spoken : event.respoken!(at.progressM);
           if (text) rideCueLog.alias(text, event.spoken);
           return text;
         });
@@ -3821,7 +3820,7 @@ export function RideMode({
   }, [findMe, cycleText]);
 
   const progress = ride.progressM;
-  const cue = progress === null ? null : nextAction(model, progress, markedCue);
+  const cue = progress === null ? null : nextAction(model, progress, markedCue, ride);
   // A hard move at a rated junction (3 or more): the card takes a border in the move's stress colour.
   const ratedCue = cue?.kind === "turn" && (cue.ratedLevel ?? 0) >= 3 ? (cue.ratedLevel as number) : null;
   // The time to go at the rider's own pace against the plan's (lib/arrival.ts), and the clock it ends at.
@@ -4080,7 +4079,8 @@ export function RideMode({
   const destinationName = ride.arrived && !plan.current.loop ? (stopName?.(plan.current.points[plan.current.points.length - 1]) ?? null) : null;
   // The distance's metric in brackets a size smaller, so the line stays one line with large text.
   // A re-route's U-turn is now: no distance (it is at the line's start, behind the rider). One further along has its distance.
-  const distanceWords = cue && progress !== null && !isStartUTurn(cue) ? formatDistance(cue.atM - progress) : "";
+  // No distance on a U-turn at the start: it is behind the rider.
+  const distanceWords = cue && progress !== null && !isStartUTurn(cue) ? formatDistance(cue.atM - progress + (ride.toStartM ?? 0)) : "";
   const metricAt = distanceWords.indexOf(" (");
   const distanceShown = metricAt < 0 ? { us: distanceWords, metric: "" } : { us: distanceWords.slice(0, metricAt), metric: distanceWords.slice(metricAt + 1) };
   // Large: the turn's arrow and words as big as the card has room for (the owner, 2026-10-20: "take up as much
@@ -4350,9 +4350,9 @@ export function RideMode({
     if (arrived) return transitTurnCard(onwardParts, onward, boardingLeg ? { leg: boardingLeg, next: boardingShown } : null, cardClock);
     const note = offNote ?? askNote;
     // Weak GPS: the card counts down from where the ride is reckoned to be (estimateStep), as the voice does.
-    return note ? noteCard(note) : turnCard(model, cardAtM(model, progress, estNow));
+    return note ? noteCard(note) : turnCard(model, progress !== null && ride.toStartM !== undefined ? progress - ride.toStartM : cardAtM(model, progress, estNow));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- unitsNow: the card's distance follows the units
-  }, [model, progress, estNow, arrived, unitsNow, offNote, askNote, onwardParts, onward, boardingLeg, boardingShown, cardClock]);
+  }, [model, progress, estNow, ride.toStartM, arrived, unitsNow, offNote, askNote, onwardParts, onward, boardingLeg, boardingShown, cardClock]);
   useEffect(() => {
     showTurnCard(cardNow);
   }, [cardNow]);
