@@ -291,7 +291,12 @@
   {
    "file": "2026-12-23-traffic-estimate-rerate.json",
    "state": "live",
-   "note": "Streets no agency counted whose federal traffic estimate (FHWA HPMS 2024) is more than their rating assumed, re-rated by two blind raters: 163 streets, 204 ways in 175 groups, each up a level or more; 196 retire their live row, so it loads after the files above (some of those rows, from the December sweeps, are in no file here and read `absent` on a fresh host). Loaded on the PC with the owner's go (2026-12-24), override ids 1918258-1918461."
+   "note": "Streets our map data had no traffic count for, whose federal estimate (FHWA HPMS 2024) is more than their rating assumed, re-rated by two blind raters: 163 streets, 204 ways in 175 groups, each up a level or more; 196 retire their live row, so it loads after the files above (107 of those rows, mostly from the December sweeps, are in no file here and read `absent` on a fresh host). Checked after loading against the newest VDOT, Maryland and DC count layers: about 100 of the ways have an agency count, and three streets were put back by the next file. Loaded on the PC with the owner's go (2026-12-24), override ids 1918258-1918461."
+  },
+  {
+   "file": "2026-12-24-traffic-estimate-putback.json",
+   "state": "live",
+   "note": "Puts back the earlier ratings of three streets (6 ways) that the file above raised on a wrong estimate: Colonial Parkway near Williamsburg (VDOT counts 1,900 a day, the estimate was 5,607), Sunset Avenue in Charlottesville (660 against 4,447) and a short piece of Oldtown Road in Allegany County (a side road at 325, given MD 51's 3,382). Retires those 6 rows, so it loads after the file above. Loaded on the PC with the owner's go (2026-12-24), override ids 1918462-1918467."
   },
   {
    "file": "2026-12-13-baltimore-shared-paths-walkers.json",
