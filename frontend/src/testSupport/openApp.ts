@@ -80,7 +80,18 @@ export async function openApp({ hash = "", stored = {}, mode, answer }: { hash?:
     }
     throw new Error(`still not there after 10 seconds: ${look}`);
   };
-  return Object.assign(screen, { asked, map, wait, until });
+  // Each opening's modules stay loaded (Node frees none) and hold some element of its page, and through that one all of
+  // it: 30 MB an opening. So the closed page is taken apart.
+  const close = screen.unmount;
+  const unmount = async () => {
+    const page = [...screen.container.querySelectorAll("*")];
+    await close();
+    for (const el of page) {
+      el.remove();
+      for (const key of Object.keys(el)) if (key.startsWith("__react")) delete (el as any)[key];
+    }
+  };
+  return Object.assign(screen, { asked, map, wait, until, unmount });
 }
 
 /** Plan on a phone with a route drawn: opens the points on the ride card (app/RideCard.tsx) where they are folded. */
