@@ -11840,7 +11840,7 @@ span.route-sketch {
   flex: 1;
   min-width: 0;
 }
-/* A trip's other versions: the button under its row, in line with the name, and the rows it opens, set in. */
+/* A trip's other routes: the button under its row, in line with the name, and the rows it opens, set in. */
 .load-route-dialog .load-route-more {
   display: flex;
   align-items: center;

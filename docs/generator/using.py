@@ -1082,7 +1082,7 @@ opens a short list: your saved routes and the drafts an AI assistant planned for
 have not saved, the one opened or made most recently on top, then the routes kept on this device; one tap opens one.
 A row has a small sketch, Closure where there is one, the miles, climb (↑) and share quiet, the ride type unless it is
 Everyday, GPX or Fixed where that is so, and the day it was last opened or saved.
-With more than six routes, those with the same start and end are one row, the latest on top: <strong>3 more versions</strong> under it shows the rest.
+With more than six routes, three or more that start and end within a quarter mile (400 m, our default) of each other share one row, the one opened or made last; <strong>3 more, same start and end</strong> under it shows the rest. Loops must also match in name, apart from a mark such as v2 or words in brackets. A search or a tag lists each route on its own.
 Drafts an assistant made only to test the app are left out. A draft is marked "Draft, 5 days left" (each is kept a week, our default) and has a save icon and a delete icon;
 Delete hides it at once, with <strong>Undo</strong> for 8 seconds. A ride on a draft you have not changed ends with
 <strong>Save route</strong> on the summary card.
