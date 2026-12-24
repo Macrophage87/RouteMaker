@@ -147,7 +147,7 @@ REGISTRY: dict[str, Source] = {
     "de_stop_yield": Source(author="State of Delaware",
                             title="21 Del. C. 4196A, Bicycle approaching or entering intersection",
                             publisher="Delaware Code Online",
-                            url="https://delcode.delaware.gov/title21/c041/sc12/index.html"),
+                            url="https://delcode.delaware.gov/title21/c041/sc12/index.html", accessed=T),
     "hcm6": Source(author="Transportation Research Board", title="Highway Capacity Manual, Exhibit 20-2",
                    version="6th edition", year="2016", url="https://www.trb.org/Main/Blurbs/175169.aspx"),
     "martin1998": Source(author="Martin, Milliken, Cobb, McCole and Coggan",
