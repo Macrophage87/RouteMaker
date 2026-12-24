@@ -147,46 +147,91 @@ def distance_to_line(point: Point, line: Sequence[Point]) -> tuple[float, float]
 HOME_REFERENCE_LAT = 38.9
 
 
+# An area taller than this, in degrees of latitude, is projected on a cone (`_cone`) rather
+# than with one reference latitude. Our default: today's tallest, the home area with every
+# area of 2026-12-22 joined, is 4.66 and keeps the figures its thresholds were tuned with.
+TALL_AREA_DEG = 5.0
+
+
+def _cone(box: Sequence[float]):
+    """`xy(lon, lat)` in metres on a cone through the box (Lambert's conformal conic, on the
+    sphere): every angle is kept, and a distance is off by the same small share in every
+    direction, at most 0.24 percent from 36.5 to 47.5 N (measured against haversine). x and y
+    run east and north at the box's middle meridian and turn by up to a few degrees away from
+    it, so compare bearings with each other, never with a compass."""
+    west, south, east, north = box
+    # Where the scale is exactly true: these two latitudes even out the error between the
+    # box's middle (short) and its edges (long).
+    middle, reach = (south + north) / 2, (north - south) / 2 * math.sqrt(0.5)
+    low, high = math.radians(middle - reach), math.radians(middle + reach)
+
+    def stretch(lat: float) -> float:
+        return math.tan(math.pi / 4 + lat / 2)
+
+    turn = math.log(math.cos(low) / math.cos(high)) / math.log(stretch(high) / stretch(low))
+    size = EARTH_RADIUS_M * math.cos(low) * stretch(low) ** turn / turn
+    lon0 = (west + east) / 2
+
+    def xy(lon: float, lat: float) -> tuple[float, float]:
+        radius = size * stretch(math.radians(lat)) ** -turn
+        angle = turn * math.radians(lon - lon0)
+        return radius * math.sin(angle), -radius * math.cos(angle)
+
+    return xy
+
+
+def _flat(cosine: float):
+    """`xy(lon, lat)` in metres with one east-west scale, a reference latitude's cosine."""
+
+    def xy(lon: float, lat: float) -> tuple[float, float]:
+        return math.radians(lon) * EARTH_RADIUS_M * cosine, math.radians(lat) * EARTH_RADIUS_M
+
+    return xy
+
+
 def area_projection():
-    """A flat (x, y) in metres for points anywhere in the map's areas: an equirectangular
-    projection whose reference latitude is the middle of the area the point lies in (the
-    nearest by latitude for a point outside every box), so east-west distances and
-    bearings are true to within a percent in each area. One fixed 38.9 N made them 13%
-    short in Southwest Florida (review 2026-12-02, R6). Within an area every point shares
-    one reference, so grids and distances built from it agree; two areas never meet. An
-    area of several boxes (the home area with Virginia joined) is one reference, its
-    rectangle's middle, so no road is cut where two of its boxes meet. A tall area drifts
-    more at its edges: with Virginia and Western Maryland and Pittsburgh both joined the
-    home area spans 37.1 to 41.18 N, about 2 to 3 percent at Butler and Williamsburg; with
-    the 2026-12-22 areas (all of Virginia, West Virginia and the Delmarva) it spans 36.52 to
-    41.18 N, east-west distances 3.2 percent long at the North Carolina line and 3.4 percent
-    short at Butler (measured from the cosines, 2026-12-22).
+    """A flat (x, y) in metres for points anywhere in the map's areas, for distances, grids
+    and the angles between lines. Each area (the nearest by latitude for a point outside
+    every box) has one projection, so grids and distances built from it agree; two areas
+    never meet. An area of several boxes (the home area with Virginia joined) is one, over
+    the rectangle around them, so no road is cut where two of its boxes meet.
+
+    An area up to `TALL_AREA_DEG` tall is equirectangular about its middle latitude. One
+    fixed 38.9 N made east-west distances 13% short in Southwest Florida (review 2026-12-02,
+    R6); an area's own middle leaves them out at its edges alone: about 1 percent for the
+    home box, and with the 2026-12-22 areas (36.52 to 41.18 N) 3.1 percent short at the North
+    Carolina line and 3.5 percent long at Butler (measured against haversine, 2026-12-24).
+
+    A taller area is on a cone (`_cone`), true to 0.24 percent from the North Carolina line to
+    northern Maine, where a middle latitude would be 7.6 percent short and 10 percent long.
 
     Returns `xy(lon, lat)`."""
     try:
         from . import coverage
 
-        spans = [(box[1], box[3]) for box in coverage.areas().values()]
+        boxes = list(coverage.areas().values())
     except Exception:  # noqa: BLE001 - no settings configured: the home area's figure
-        spans = []
-    references = [
-        (south, north, math.cos(math.radians((south + north) / 2))) for south, north in spans
-    ] or [(-90.0, 90.0, math.cos(math.radians(HOME_REFERENCE_LAT)))]
-
-    def cosine_at(lat: float) -> float:
-        best = references[0]
-        best_gap = math.inf
-        for reference in references:
-            south, north, _cosine = reference
-            gap = max(south - lat, lat - north, 0.0)
-            if gap < best_gap:
-                best, best_gap = reference, gap
-        return best[2]
+        boxes = []
+    planes = [
+        (
+            box[1],
+            box[3],
+            _cone(box)
+            if box[3] - box[1] > TALL_AREA_DEG
+            else _flat(math.cos(math.radians((box[1] + box[3]) / 2))),
+        )
+        for box in boxes
+    ] or [(-90.0, 90.0, _flat(math.cos(math.radians(HOME_REFERENCE_LAT))))]
+    if len(planes) == 1:
+        return planes[0][2]
 
     def xy(lon: float, lat: float) -> tuple[float, float]:
-        return (
-            math.radians(lon) * EARTH_RADIUS_M * cosine_at(lat),
-            math.radians(lat) * EARTH_RADIUS_M,
-        )
+        nearest = planes[0][2]
+        nearest_gap = math.inf
+        for south, north, plane in planes:
+            gap = max(south - lat, lat - north, 0.0)
+            if gap < nearest_gap:
+                nearest, nearest_gap = plane, gap
+        return nearest(lon, lat)
 
     return xy
