@@ -1,0 +1,229 @@
+{
+ "version": 1,
+ "decided": "2026-12-24",
+ "decided_by": "the deployment owner",
+ "status": "Approved by the owner 2026-12-24 (\"yes, put them back\").",
+ "annotations": "Colonial Parkway near Williamsburg and Sunset Avenue in Charlottesville, and a short piece of Oldtown Road in Allegany County: puts back the ratings that the 2026-12-23 traffic-estimate re-rate replaced.",
+ "retire": [
+  {
+   "kind": "stress",
+   "osm_way_id": 1159704535,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-traffic-estimate-20261223-153",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Parkway at 35 mph with an estimated 5,600 cars a day and no shoulder known. Traffic is an estimate from federal highway data (2024)."
+   },
+   "reason": "Replaced: its traffic estimate is contradicted by a state count."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1159704537,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-traffic-estimate-20261223-153",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Parkway at 35 mph with an estimated 5,600 cars a day and no shoulder known. Traffic is an estimate from federal highway data (2024)."
+   },
+   "reason": "Replaced: its traffic estimate is contradicted by a state count."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20326121,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-traffic-estimate-20261223-150",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two-lane parkway at 35 mph with an estimated 5,600 cars a day and no shoulder known. Traffic is an estimate from federal highway data (2024)."
+   },
+   "reason": "Replaced: its traffic estimate is contradicted by a state count."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 497972829,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-traffic-estimate-20261223-150",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two-lane parkway at 35 mph with an estimated 5,600 cars a day and no shoulder known. Traffic is an estimate from federal highway data (2024)."
+   },
+   "reason": "Replaced: its traffic estimate is contradicted by a state count."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20562091,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-traffic-estimate-20261223-28",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "A 25 mph residential through street with about 4,400 cars a day. Traffic is an estimate from federal highway data (2024)."
+   },
+   "reason": "Replaced: its traffic estimate is contradicted by a state count."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 17616600,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-traffic-estimate-20261223-81",
+    "category": "other",
+    "annotation_status": "approved",
+    "visibility": "public",
+    "display": "map",
+    "public_note": "Two-way main road with about 3,400 cars a day. Traffic is an estimate from federal highway data (2024)."
+   },
+   "reason": "Replaced: its traffic estimate is contradicted by a state count."
+  }
+ ],
+ "rows": [
+  {
+   "kind": "stress",
+   "osm_way_id": 1159704535,
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "adjustment_id": "rate-va-d002093",
+    "annotation_status": "approved"
+   },
+   "reason": "Its rating before the 2026-12-23 traffic-estimate re-rate, put back: a state count is far below the federal estimate that re-rate used.",
+   "evidence": "VDOT's 2024 and 2025 traffic volume layers both count 1,900 cars a day here (route VA-90003); the federal estimate was 5,607.",
+   "fingerprint": {
+    "name": "Colonial Parkway",
+    "highway": "secondary",
+    "length_m": 382.8,
+    "line": "-76.768200,37.220269 -76.769491,37.220473 -76.770501,37.220672 -76.770912,37.220771 -76.772357,37.221187"
+   }
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1159704537,
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "adjustment_id": "rate-va-d002092",
+    "annotation_status": "approved"
+   },
+   "reason": "Its rating before the 2026-12-23 traffic-estimate re-rate, put back: a state count is far below the federal estimate that re-rate used.",
+   "evidence": "VDOT's 2024 and 2025 traffic volume layers both count 1,900 cars a day here (route VA-90003); the federal estimate was 5,607.",
+   "fingerprint": {
+    "name": "Colonial Parkway",
+    "highway": "secondary",
+    "length_m": 385.1,
+    "line": "-76.772357,37.221187 -76.771453,37.220835 -76.770996,37.220701 -76.770638,37.220619 -76.769654,37.220415 -76.769272,37.220356 -76.768200,37.220269"
+   }
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20326121,
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Two-lane scenic parkway, concrete, 35 mph, about 1,900 cars a day (VDOT 2024), no shoulder; few homes.",
+    "adjustment_id": "rate-va-d002940",
+    "annotation_status": "approved"
+   },
+   "reason": "Its rating before the 2026-12-23 traffic-estimate re-rate, put back: a state count is far below the federal estimate that re-rate used.",
+   "evidence": "VDOT's 2024 and 2025 traffic volume layers both count 1,900 cars a day here (route VA-90003); the federal estimate was 5,607.",
+   "fingerprint": {
+    "name": "Colonial Parkway",
+    "highway": "secondary",
+    "length_m": 751.7,
+    "line": "-76.698775,37.220053 -76.697983,37.220735 -76.697353,37.221370 -76.696716,37.222121 -76.696176,37.222863 -76.695945,37.223223 -76.695686,37.223676 -76.695308,37.224463 -76.695058,37.225110 -76.694816,37.225923"
+   }
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 497972829,
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Two-lane scenic parkway, concrete, 35 mph, about 1,900 cars a day (VDOT 2024), no shoulder; few homes.",
+    "adjustment_id": "rate-va-d002940",
+    "annotation_status": "approved"
+   },
+   "reason": "Its rating before the 2026-12-23 traffic-estimate re-rate, put back: a state count is far below the federal estimate that re-rate used.",
+   "evidence": "VDOT's 2024 and 2025 traffic volume layers both count 1,900 cars a day here (route VA-90003); the federal estimate was 5,607.",
+   "fingerprint": {
+    "name": "Colonial Parkway",
+    "highway": "secondary",
+    "length_m": 124.5,
+    "line": "-76.699803,37.219290 -76.699257,37.219679 -76.698775,37.220053"
+   }
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20562091,
+   "value": {
+    "half": true,
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Residential street, 25 mph, unlit, no count.",
+    "adjustment_id": "rate-va-d017120",
+    "annotation_status": "approved"
+   },
+   "reason": "Its rating before the 2026-12-23 traffic-estimate re-rate, put back: a state count is far below the federal estimate that re-rate used.",
+   "evidence": "VDOT's 2025 traffic volume layer counts 660 cars a day here; the federal estimate was 4,447.",
+   "fingerprint": {
+    "name": "Sunset Avenue",
+    "highway": "residential",
+    "length_m": 545.2,
+    "line": "-78.514802,38.020531 -78.514940,38.020481 -78.516245,38.020459 -78.516368,38.020439 -78.516485,38.020406 -78.516782,38.020270 -78.516873,38.020210 -78.517113,38.019999 -78.517237,38.019924 -78.517404,38.019888 -78.517826,38.019876 -78.517993,38.019835 -78.518065,38.019795 -78.518147,38.019723 -78.518195,38.019649 -78.518257,38.019472 -78.518363,38.019293 -78.518516,38.019161 -78.518821,38.018965 -78.519147,38.018667 -78.519509,38.018506 -78.519907,38.018385"
+   }
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 17616600,
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Very short one-lane country piece near a river crossing, no count: traffic must slow and is likely light.",
+    "adjustment_id": "rate-wmp-d002777",
+    "annotation_status": "approved"
+   },
+   "reason": "Its rating before the 2026-12-23 traffic-estimate re-rate, put back: a state count is far below the federal estimate that re-rate used.",
+   "evidence": "This short piece lies on Bear Hill Road's count line in Maryland's traffic layer (325 cars a day), not on MD 51's; the federal estimate was 3,382.",
+   "fingerprint": {
+    "name": "Oldtown Road",
+    "highway": "secondary",
+    "length_m": 106.1,
+    "line": "-78.606318,39.542063 -78.606311,39.541997 -78.606250,39.541940 -78.605886,39.541894 -78.605821,39.541877 -78.605746,39.541816 -78.605711,39.541737 -78.605709,39.541628 -78.605741,39.541498 -78.605786,39.541445"
+   }
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 /**
- * Opening a GPX file: read in this browser, in a Web Worker where there is
- * one, and never uploaded. Signed out there is nowhere to upload it to, and a
- * track is a record of where someone rides.
+ * Reading a GPX file: in this browser, in a Web Worker where there is one. Reading sends nothing: a track is a record of
+ * where someone rides. Opened on the map, its line goes to the closure check and the planner; the file itself goes only
+ * when it is saved or shared (lib/gpxAdd.ts, App's Save route and Share).
  */
 import { MAX_GPX_BYTES } from "./gpx.ts";
 import { servedRings } from "./geo.ts";

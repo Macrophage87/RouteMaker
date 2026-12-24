@@ -73,7 +73,7 @@ test("a start typed while the areas are awaited is kept, not refused, and the lo
   standing(DOWNTOWN);
   const { areas, give } = held();
   const page = await openApp({ mode: "go", answer: site(areas) });
-  await click(page.button("Change start"));
+  await click(page.button(/^Start: /));
   await pick(page, 0);
   await page.until(() => /Carnegie Library/.test(startLine()));
   give(AREAS);

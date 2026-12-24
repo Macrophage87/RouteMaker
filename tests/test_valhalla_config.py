@@ -608,8 +608,12 @@ def test_the_routers_give_back_search_memory_between_requests(config: dict) -> N
     change."""
     thor = config["thor"]
     assert thor["clear_reserved_memory"] is True
-    for kind in ("astar", "bidir_astar", "dijkstras", "bidir_dijkstras"):
-        assert 50_000 <= thor[f"max_reserved_labels_count_{kind}"] <= 250_000, kind
+    # Large: untouched reserve is address space, not memory, given compose.yaml's mmap threshold
+    # (the test below), and a long search is not copied as it grows.
+    for kind in ("astar", "bidir_astar", "dijkstras"):
+        assert 2_000_000 <= thor[f"max_reserved_labels_count_{kind}"] <= 8_000_000, kind
+    # Reserved once per location and direction in a matrix.
+    assert 50_000 <= thor["max_reserved_labels_count_bidir_dijkstras"] <= 250_000
     assert config["mjolnir"]["use_simple_mem_cache"] is True
     # A tile read from tiles.tar counts as 1 KB, so this still holds 65,536 tiles.
     assert config["mjolnir"]["max_cache_size"] == 64 * 1024 * 1024
@@ -627,3 +631,4 @@ def test_every_router_runs_with_the_memory_allocator_settings() -> None:
         env = service.get("environment", {})
         assert env.get("MALLOC_ARENA_MAX") == "2", name
         assert env.get("MALLOC_MMAP_THRESHOLD_") == str(4 * 1024 * 1024), name
+        assert env.get("MALLOC_TRIM_THRESHOLD_") == str(8 * 1024 * 1024), name

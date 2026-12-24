@@ -37,7 +37,7 @@ test("the planner as one text has every component's JSX back in place and no pas
   assert.doesNotMatch(whole, /\{\.\.\.\{/);
   for (const marker of [
     '<section key="points" aria-labelledby="points-heading" className="points-section">',
-    '<section key="route" aria-labelledby="route-heading" aria-busy={stale} className={goMode ? "route-section go-route" : "route-section"}>',
+    '<section ref={sectionRef} aria-labelledby="route-heading" aria-busy={stale} className={goMode ? "route-section go-route" : "route-section"}>',
     '<RideSettings key="presets"',
     'id="sheet-layers"',
     'id="sheet-gpx"',

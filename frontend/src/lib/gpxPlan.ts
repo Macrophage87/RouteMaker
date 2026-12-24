@@ -5,7 +5,7 @@
  * PLAN.md, Import: a GPX route with at most 25 route points is routed through
  * those points; a denser route, and any track, is a line to follow. The plan
  * is for map matching on the server (a worker job with a progress endpoint).
- * Signed out, nothing is uploaded and there is no job, so a track becomes a
+ * Signed out, the file is not uploaded and there is no job, so a track becomes a
  * handful of via points chosen from its shape (trackMatch.ts), and the page
  * measures and says how closely the rerouted line follows the file.
  *

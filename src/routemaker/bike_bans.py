@@ -126,6 +126,17 @@ def reason(tags: dict[str, str], no_bicycle: str | None, in_park: bool) -> str |
     return None
 
 
+def park_decides(ways: Iterable, no_bicycle: dict[int, str], polygons: list[Polygon]) -> set[int]:
+    """The ways listed only if they lie inside a park: in the District, and with nothing else
+    that lists them or keeps them off the list (a sidewalk, a crossing, a closed access)."""
+    return {
+        way.osm_id
+        for way in ways
+        if reason(way.tags, no_bicycle.get(way.osm_id), True) == "footway"
+        and inside(way.coordinates, polygons)
+    }
+
+
 def report_csv(rows: Iterable[Listed]) -> str:
     """The report Review reads: one row a way, the longest first."""
     out = io.StringIO()

@@ -13,6 +13,7 @@ test("keeping a route asks for the labels and icons, then the squares along it, 
     store: {
       listKeptOrThrow: async () => [],
       putKept: async () => undefined,
+      rewriteKept: async () => undefined,
       hasTile: async (url: string) => kept.has(url),
       putTile: async (url: string) => void kept.add(url),
     } as unknown as KeptStore,

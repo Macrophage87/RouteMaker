@@ -11,8 +11,8 @@
  * Tiles and ranges are shared between routes, so nothing may delete one a keep under way is about to
  * name. The Web Locks lock KEPT_LOCK orders it, across every tab of the site: each keep and each
  * hand-on holds it shared for its whole run, its final record write included; whatever frees storage
- * (Remove's freeing, the last ride's replacement, the sweep) takes it exclusive, and works out what to
- * free only once it holds it, from the records as they are then. Where the browser has no Web Locks,
+ * (Remove's freeing, a keep's of its older ranges, the last ride's replacement, the sweep) takes it
+ * exclusive, and works out what to free only once it holds it, from the records as they are then. Where the browser has no Web Locks,
  * the freeing waits for this page's keeps, and the sweep (which could take another tab's) is skipped.
  */
 import { FetchSource, PMTiles } from "pmtiles";
@@ -40,11 +40,13 @@ export interface KeptStore {
   listKeptOrThrow<A = unknown>(): Promise<KeptRoute<A>[]>;
   getKept<A = unknown>(id: string): Promise<KeptRoute<A> | undefined>;
   putKept(route: KeptRoute): Promise<void>;
+  /** The record again, only where it is still there (in one transaction). */
+  rewriteKept(route: KeptRoute): Promise<void>;
   deleteKept(id: string): Promise<void>;
   hasTile(url: string): Promise<boolean>;
   putTile(url: string, response: Response): Promise<void>;
   deleteTiles(urls: readonly string[]): Promise<void>;
-  getRange(key: string): Promise<KeptRange | undefined>;
+  getRange(key: string, etag?: string): Promise<KeptRange | undefined>;
   putRange(range: KeptRange): Promise<void>;
   deleteRanges(keys: readonly string[]): Promise<void>;
   tileKeys(): Promise<string[]>;
@@ -58,11 +60,12 @@ const browserStore: KeptStore = {
   listKeptOrThrow: idb.listKeptOrThrow,
   getKept: idb.getKept,
   putKept: idb.putKept,
+  rewriteKept: idb.rewriteKept,
   deleteKept: idb.deleteKept,
   hasTile: idb.hasTile,
   putTile: idb.putTile,
   deleteTiles: idb.deleteTiles,
-  getRange: (key) => idb.keptRanges.get(key),
+  getRange: (key, etag) => idb.keptRanges.get(key, etag),
   putRange: idb.putRange,
   deleteRanges: idb.deleteRanges,
   tileKeys: idb.tileKeys,
@@ -237,15 +240,19 @@ async function keepRouteNow<A>(id: string, request: KeepRequest<A>, signal: Abor
 /**
  * The map along `line`, into the kept routes' store. Each tile and range is named for the route before
  * it is written, and the record goes to the store every SAVE_EVERY_MS and at the end; the shared lock
- * the caller holds keeps every freeing off until that end.
+ * the caller holds keeps every freeing off until that end. Then, with the whole walk in, the ranges it
+ * named before and did not use now (an older base map file's) are freed (`freeOlder`).
  */
 async function keepMap<A>(line: readonly LonLat[], route: KeptRoute<A>, signal: AbortSignal): Promise<PrefetchResult> {
   const ranges = new Set<string>(route.ranges);
   const tiles = new Set<string>(route.tiles);
+  const shared = new Set<string>(route.shared);
+  const used = new Set<string>();
   const bytes = { n: route.bytes };
   const saver = progressSaver(async () => {
     route.ranges = [...ranges];
     route.tiles = [...tiles];
+    route.shared = [...shared];
     route.bytes = bytes.n;
     await store.putKept(route);
   }, SAVE_EVERY_MS);
@@ -256,15 +263,23 @@ async function keepMap<A>(line: readonly LonLat[], route: KeptRoute<A>, signal: 
     saver.noted();
   };
   const rangeStore: RangeStore = {
-    async get(key) {
-      const kept = await store.getRange(key).catch(() => undefined);
-      if (kept) name(ranges, key);
+    async get(key, etag) {
+      const kept = await store.getRange(key, etag).catch(() => undefined);
+      if (kept) {
+        used.add(kept.key);
+        if (!ranges.has(kept.key)) shared.add(kept.key);
+        name(ranges, kept.key);
+      }
       return kept;
     },
     async put(range: KeptRange) {
-      name(ranges, range.key);
-      await store.putRange(range);
-      bytes.n += range.data.byteLength;
+      const own = idb.ofFile(range);
+      // The header is written again by every keep of the same file.
+      const more = ranges.has(own.key) ? 0 : range.data.byteLength;
+      used.add(own.key);
+      name(ranges, own.key);
+      await store.putRange(own);
+      bytes.n += more;
     },
     // Never: other routes share these ranges, and only a freeing removes them.
     async clear() {},
@@ -290,7 +305,29 @@ async function keepMap<A>(line: readonly LonLat[], route: KeptRoute<A>, signal: 
     route.complete = !!result && !result.capped && !result.stopped && result.failed === 0;
     await saver.flush();
   }
+  // Not awaited: it waits for this keep's own lock.
+  if (used.size && !result.stopped && !result.failed && !budget.full) void locks.exclusive(() => freeOlder(route, used)).catch(() => undefined);
   return result;
+}
+
+/**
+ * Inside the exclusive lock, after a keep that got all it asked for: the ranges the route named and no longer uses,
+ * where no other route does. Its record goes on naming them until they are gone, so none is left unnamed.
+ */
+async function freeOlder({ id, savedAt }: KeptRoute, used: ReadonlySet<string>): Promise<void> {
+  const all = await store.listKeptOrThrow();
+  const route = all.find((r) => r.id === id && r.savedAt === savedAt);
+  const older = route?.ranges.filter((key) => !used.has(key));
+  if (!route || !older?.length) return;
+  // Read back: a full phone can drop a write after taking it.
+  const there = new Set(await store.rangeKeys());
+  if (![...used].every((key) => there.has(key))) return;
+  await store.deleteRanges(orphans({ ...route, tiles: [], ranges: older }, all.filter((r) => r !== route)).ranges);
+  const shared = new Set(route.shared);
+  // A key's second part is its length.
+  const bytes = older.reduce((left, key) => (shared.has(key) ? left : left - parseInt(key.split(":")[1])), route.bytes);
+  // Remove deletes a record without this lock, so it may be gone by now.
+  await store.rewriteKept({ ...route, ranges: [...used], shared: [...shared].filter((key) => used.has(key)), bytes: Math.max(0, bytes) });
 }
 
 /**
@@ -335,11 +372,13 @@ async function adoptNow(kept: CorridorSnapshot, savedAt: number): Promise<void> 
   const route = await store.getKept(LAST_RIDE_ID);
   if (!route || route.savedAt !== savedAt) return;
   // Named before they are copied, so a copy cut short leaves nothing unnamed (a name with no tile is harmless).
-  route.ranges = kept.ranges.map((r) => r.key);
+  const ranges = kept.ranges.map(idb.ofFile);
+  // With an earlier copy's of this ride, which may be of another base map file.
+  route.ranges = [...new Set([...route.ranges, ...ranges.map((r) => r.key)])];
   route.tiles = [...new Set([...kept.tiles.map((t) => t.url), ...styleExtraUrls()])];
   await store.putKept(route);
   let bytes = 0;
-  for (const range of kept.ranges) {
+  for (const range of ranges) {
     await store.putRange(range);
     bytes += range.data.byteLength;
   }
@@ -365,7 +404,6 @@ async function adoptNow(kept: CorridorSnapshot, savedAt: number): Promise<void> 
       // Labels and icons may be missing offline; the tiles still show.
     }
   }
-  route.ranges = kept.ranges.map((r) => r.key);
   route.tiles = [...tiles];
   route.bytes = bytes;
   route.complete = kept.ranges.length > 0 && kept.tiles.length > 0;

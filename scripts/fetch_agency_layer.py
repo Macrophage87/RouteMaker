@@ -160,6 +160,9 @@ def main() -> int:
                     "where": args.where,
                     "outFields": "*",
                     "outSR": "4326",
+                    # Positions as (x, y) only: WVDOH's layers otherwise send (x, y, z, m).
+                    "returnZ": "false",
+                    "returnM": "false",
                     "orderByFields": args.order_by,
                     "resultOffset": str(offset),
                     "resultRecordCount": str(page),
@@ -208,7 +211,7 @@ def main() -> int:
 | Retrieved (UTC) | {retrieved:%Y-%m-%d %H:%M:%S} |
 | Source layer | <{args.layer}> |
 | ArcGIS item | {item_line} |
-| Query | `where={args.where}`, `outFields=*`, `outSR=4326`, `f=geojson`, ordered by `{args.order_by}`, pages of {page}{f", features touching the box {args.bbox} (W, S, E, N)" if args.bbox else ""} |
+| Query | `where={args.where}`, `outFields=*`, `outSR=4326`, `returnZ=false`, `returnM=false`, `f=geojson`, ordered by `{args.order_by}`, pages of {page}{f", features touching the box {args.bbox} (W, S, E, N)" if args.bbox else ""} |
 | Features | {written:,} stored; the service reported {expected:,} ({pages} pages) |
 | Credit (item `accessInformation`) | {item.get("accessInformation") or "(none)"} |
 | Required credit line | {args.credit} |

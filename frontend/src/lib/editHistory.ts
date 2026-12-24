@@ -54,6 +54,11 @@ export class EditHistory<T> {
     return this.past.length;
   }
 
+  /** What an undo would give back, or undefined when there is none. */
+  get last(): T | undefined {
+    return this.past.at(-1);
+  }
+
   get canUndo(): boolean {
     return this.past.length > 0;
   }

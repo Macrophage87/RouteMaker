@@ -42,7 +42,7 @@ test("P12: saved routes: Save & load the page, My routes the list, Load route th
   assert.match(your, /const LABELLED_BY = "sheet-routes-title";/);
   assert.match(src("../MyRoutes.tsx"), /<h3 id=\{headingId\}>\{ACCOUNT_ROUTES\(\)\}<\/h3>/);
   assert.equal(ACCOUNT_ROUTES(), "Saved to your account");
-  // Load route's popup has one title, from Plan's bar and Go's More chip alike.
+  // Load route's popup has one title, from Plan's bar and Go's tile alike.
   assert.doesNotMatch(src("../LoadRouteDialog.tsx"), /title\?: string/);
   for (const file of ["../App.tsx", "../app/Go.tsx", "../app/Sheets.tsx", "./sidebar.ts", "../YourRoutes.tsx", "./loadRoute.ts"])
     assert.doesNotMatch(src(file), /t\("(Save and load|Saved routes|Your routes)"\)/, file);

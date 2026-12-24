@@ -350,10 +350,10 @@
       "min_iterations": 100
     },
     "extended_search": false,
-    "max_reserved_labels_count_astar": 250000,
-    "max_reserved_labels_count_bidir_astar": 250000,
+    "max_reserved_labels_count_astar": 2000000,
+    "max_reserved_labels_count_bidir_astar": 4000000,
     "max_reserved_labels_count_bidir_dijkstras": 100000,
-    "max_reserved_labels_count_dijkstras": 250000,
+    "max_reserved_labels_count_dijkstras": 8000000,
     "service": {
       "proxy": "ipc:///tmp/thor"
     },

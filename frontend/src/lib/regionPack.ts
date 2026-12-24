@@ -16,11 +16,12 @@
  * ride with no signal know them without opening the database. Map data only: nothing about the rider.
  */
 import type { LonLat } from "./geo.ts";
-import { readableGraph, type CorridorGraph } from "./offlineRouter.ts";
+import type { CorridorGraph } from "./offlineRouter.ts";
 import { t } from "./i18n.ts";
 import { keptDatabase, resultOf } from "./keptDatabase.ts";
 import { isIos } from "./installOffer.ts";
 import { keepSquaresOnce } from "./keptSquares.ts";
+import { readPack } from "./packReader.ts";
 
 export const REGION_PACK_DB = "routemaker-region-pack";
 const STATUS_KEY = "routemaker.regionPacks";
@@ -530,12 +531,6 @@ async function sweep(store: PackStore): Promise<void> {
 
 // ---- Opening a pack for a ride -----------------------------------------------------------------------------------
 
-/** Unzip gzip bytes (DecompressionStream, in every browser the app supports). */
-async function gunzip(bytes: ArrayBuffer): Promise<string> {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return await new Response(stream).text();
-}
-
 export interface OpenedPack {
   graph: CorridorGraph;
   levelFactor: number[];
@@ -549,9 +544,8 @@ export async function openPack(id: string, store: PackStore = indexedDbStore): P
   if (!kept) return null;
   try {
     const bytes = await store.get(kept.key);
-    if (!bytes) return null;
-    const graph = JSON.parse(await gunzip(bytes)) as unknown;
-    return readableGraph(graph) ? { graph, levelFactor: kept.levelFactor, ...(kept.levelFactors ? { levelFactors: kept.levelFactors } : {}) } : null;
+    const graph = bytes && (await readPack(bytes));
+    return graph ? { graph, levelFactor: kept.levelFactor, ...(kept.levelFactors ? { levelFactors: kept.levelFactors } : {}) } : null;
   } catch {
     return null;
   }

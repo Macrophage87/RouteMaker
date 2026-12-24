@@ -12,7 +12,7 @@
  */
 import { createElement as h, useId, type ReactElement } from "react";
 import { t } from "./i18n.ts";
-import { candidateRows, candidatesHint } from "./candidates.ts";
+import { candidateRows, candidatesHint, type ShortRow } from "./candidates.ts";
 import type { RouteResponse } from "./api.ts";
 
 interface Props {
@@ -21,6 +21,8 @@ interface Props {
   onChoose: (index: number) => void;
   /** Go: each row's colour on the map (lib/routeChoice.ts), shown as a swatch beside its name; null for none. */
   colours?: readonly string[] | null;
+  /** Plan on a phone: each row a name, its time and one short line (candidates.ts shortRows). */
+  short?: readonly ShortRow[] | null;
 }
 
 export function CandidatePicker(props: Props): ReactElement | null {
@@ -28,7 +30,7 @@ export function CandidatePicker(props: Props): ReactElement | null {
 }
 
 /** The picker's markup for the ids under `id` (CandidatePicker passes useId's), or null with one route. */
-export function candidateFieldset(id: string, { answer, choice, onChoose, colours }: Props): ReactElement | null {
+export function candidateFieldset(id: string, { answer, choice, onChoose, colours, short }: Props): ReactElement | null {
   const rows = candidateRows(answer);
   if (rows === null) return null;
   const hintId = `${id}-hint`;
@@ -47,16 +49,25 @@ export function candidateFieldset(id: string, { answer, choice, onChoose, colour
           checked: choice === index,
           onChange: () => onChoose(index),
           "aria-labelledby": `${id}-name-${index}`,
-          "aria-describedby": row.line ? `${id}-line-${index}` : undefined,
+          "aria-describedby": short || row.line ? `${id}-line-${index}` : undefined,
         }),
         h(
           "span",
           { className: "candidate-name", id: `${id}-name-${index}` },
           // The line's colour on the map, beside the name it is drawn with there; decorative, as the name says it.
           colours?.[index] ? h("span", { className: "candidate-swatch", "aria-hidden": true, style: { background: colours[index] } }) : null,
-          row.name,
+          short ? [short[index].name, " ", h("span", { key: "time", className: "candidate-time" }, short[index].time)] : row.name,
         ),
-        row.line ? h("span", { className: "candidate-line", id: `${id}-line-${index}` }, row.line) : null,
+        short
+          ? h(
+              "span",
+              { className: "candidate-line" },
+              h("span", { "aria-hidden": true }, short[index].line),
+              h("span", { className: "visually-hidden", id: `${id}-line-${index}` }, short[index].said),
+            )
+          : row.line
+            ? h("span", { className: "candidate-line", id: `${id}-line-${index}` }, row.line)
+            : null,
       ),
     ),
   );
