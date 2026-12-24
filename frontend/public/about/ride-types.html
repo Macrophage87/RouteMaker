@@ -504,8 +504,8 @@ direction that you can reach the station in time for. Metrobus steps on the chos
 next predicted bus. Those departures say "live"; the time on board stays the timetable's. A step with
 no prediction you can catch keeps its timetable time and says "scheduled". Every other system is
 always scheduled. The plan's total reads "Door-to-door time, with live departures".</li>
-<li>In Go, the trip's first screen names the first boarding, such as "Board the Red Line at 10:29 AM", with WMATA's
-next trains where it has them. How it compares with riding the whole way shows there only where riding is quicker.</li>
+<li>In Go, the trip's first screen has a row for each leg, such as "Red Line to Metro Center, every 6 min", the first
+train's with WMATA's next departures where it has them. How it compares with riding the whole way shows there only where riding is quicker.</li>
 <li>Live Metro data also changes which trips are offered and their order. With Own Bike + transit, a trip that takes your bike
 through a station WMATA reports closed is dropped, unless every trip would be. A street elevator out at a station with no working spare, or a platform elevator out,
 moves the trip down the list as if it took 15 minutes longer (owner's choice), without changing its time, and the trip
@@ -554,7 +554,8 @@ transit</strong> adds a train or bus between walks. Both take up to 3 stops and 
 <li><strong>Pace:</strong> 3 mph [4.8 km/h] on foot (our default, not measured).</li>
 <li><strong>Walk + transit</strong> walks at each end with Metro, MARC, VRE, Light RailLink, Metro SubwayLink,
 Pittsburgh's light rail, its inclines or a bus between, and walks the whole way where that is quickest or the
-trip is short. Walks are said turn by turn (<a href="/about/using.html#ride">Ride</a>).</li>
+trip is short. Walks are said turn by turn (<a href="/about/using.html#ride">Ride</a>).
+With a train or bus, it shows the door-to-door time, with no distance or stress bar.</li>
 <li>The traffic and hills sliders are for riding, so they are not shown.</li>
 <li><strong>Crossings:</strong> walks prefer a signal where they cross a busy road. An unsignaled crossing of a
 main road counts as 2 extra minutes, 4 on a highway, and a minute more with no crosswalk. An unsignaled slip lane
@@ -1046,8 +1047,10 @@ sharp turn's extra and the time lost braking for a turn, because a heavy bike sw
 <h3>Bikeshare</h3>
 
 <p>Capital Bikeshare only. Choose a classic bike (slower, avoids hills) or an e-bike. Walking speed is
-3 mph [4.8 km/h]. Stations that have not reported for 30 minutes are ignored. A dock that adds less than
-165 ft [50 m] of riding counts as "on your way". The station lists always show the three best stations,
+3 mph [4.8 km/h]. Every Bikeshare time also counts 60 seconds to take the bike and 30 seconds to return it, the
+defaults of another trip planner, OpenTripPlanner, not measured here. Stations that have not reported for 30 minutes are ignored. A dock that adds less than
+165 ft [50 m] of riding counts as "on your way". Of docks within a minute of the quickest, the plan takes the ones with
+more bikes and free slots to spare (our default). The station lists always show the three best stations,
 with e-bike counts.</p>
 <p>Riding together: in Go, the party size (👥 and a number, with − and +; 1 to 8 people, 1 unless you change it)
 shows under <strong>Ride type</strong> on Bikeshare, Bikeshare + transit and Rebalance Ride, and each tap plans again. The plan then takes a bike only from a dock with one of

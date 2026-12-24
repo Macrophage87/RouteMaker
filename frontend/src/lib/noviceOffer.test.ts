@@ -96,7 +96,7 @@ test("the trips are found unasked as the offer shows (the panel itself: src/Novi
 });
 
 test("the transit trips hop past the busy stretch: its ends in the request and the link (v0.11.0)", async () => {
-  const { optionSaid, optionText } = await import("./transit.ts");
+  const { optionFigures } = await import("./transit.ts");
   const hop: [[number, number], [number, number]] = [[-77.156815, 39.123002], [-77.15778, 39.124309]];
   const route = { novice: { ...note, busiest: { ...note.busiest, from: hop[0], to: hop[1] } } };
   assert.deepEqual(noviceHopOf(route), hop);
@@ -112,10 +112,8 @@ test("the transit trips hop past the busy stretch: its ends in the request and t
   const hash = encodePlan([[-77.0, 38.9], [-77.1, 38.9]], "bike-transit", dials);
   assert.equal(decodePlan(hash).dials.noviceHop, undefined);
   // The option that hops says so, on screen and heard.
-  const option = { label: "Ride, Metro, ride", minutes: 25, legs: [], hop: true };
-  assert.equal(optionText(option, 1), "B. Ride, Metro, ride, skips the busy stretch: about 25 min");
-  assert.equal(optionSaid(option, 1), "B. Ride, Metro, ride, skips the busy stretch: about 25 min");
-  assert.equal(optionText({ ...option, hop: false }, 0), "A. Ride, Metro, ride: about 25 min");
+  assert.deepEqual(optionFigures({ legs: [], hop: true }), ["Skips the busy stretch"]);
+  assert.deepEqual(optionFigures({ legs: [], hop: false }), []);
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /noviceTransitDials\(choice\.preset, noviceHopOf\(shown\)\)/);
 });

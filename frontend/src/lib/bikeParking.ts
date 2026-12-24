@@ -24,6 +24,8 @@ import { arc, nearPath, signIcon, type Pt, type Raster } from "./stationIcons.ts
 import type { StopCardWords } from "./stopCard.ts";
 import { WATER_ICON_PADDING } from "./waterRestrooms.ts";
 import { t } from "./i18n.ts";
+import { endsOnFoot, usesBikeshare, type PresetId } from "./presets.ts";
+import type { Bike } from "./dials.ts";
 
 export interface BikeRack {
   /** "dc123" for DDOT's OBJECTID; "bc", "bs" or "ba" and a number for Baltimore City DOT's; else the OSM element ("n123", "w456"). */
@@ -129,6 +131,11 @@ export interface RackNear {
   rack: BikeRack;
   /** Straight line from the spot, metres. */
   metres: number;
+}
+
+/** Whether a trip ends with a bike to lock: not on foot, nor on a share bike left at a dock. A share e-bike may be left outside one. */
+export function parksBike(preset: PresetId, bike: Bike | null | undefined): boolean {
+  return preset === "bikeshare" ? bike === "ebike" : !endsOnFoot(preset) && !usesBikeshare(preset);
 }
 
 /** The nearest racks to `from`, within `withinM`, nearest first, at most `max`. */

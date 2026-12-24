@@ -17,7 +17,7 @@ import pytest
 from test_transit import Straight, at, build, transit_legs
 from test_transit_systems import _write
 
-from core import ride_places, transit
+from core import gbfs, ride_places, transit
 from routemaker import lang
 
 DAILY = [1, 1, 1, 1, 1, 1, 1]
@@ -281,6 +281,35 @@ def test_a_ferry_that_takes_no_bike_is_kept_with_the_bike_parked_at_the_dock(sch
     assert [s["mode"] for s in body["steps"]] == ["ride", "enter", "ferry", "exit", "walk"]
     with lang.speaking("es"):
         assert transit.parked_words(parked).startswith("No se permiten bicicletas en este ferry")
+
+
+def test_a_bikeshare_ride_to_and_from_a_ferry_has_the_docks_time_not_a_stations(schedule) -> None:
+    def stand(key, at_point, bikes):
+        return (
+            gbfs.Station(key, key, at_point[0], at_point[1], 20),
+            gbfs.StationStatus(key, bikes, 0, 20 - bikes, True, True, True),
+        )
+
+    far = lambda p, d: (p[0], p[1] + d)  # noqa: E731
+    start, end = list(far(POINT, -0.015)), list(far(ISLAND, 0.015))
+    stands = [
+        stand("Home", start, 9), stand("Pier", POINT, 9), stand("Landing", ISLAND, 9),
+        stand("Work", end, 9),
+    ]  # fmt: skip
+    docks = gbfs.Snapshot(
+        fetched_at=0.0,
+        stations=[s for s, _ in stands],
+        status={s.station_id: status for s, status in stands},
+    )
+    plan = transit.plan_bikeshare(schedule, start, end, TUESDAY, Straight(), docks)
+    option = on_the_ferry(schedule, plan).option
+    assert [leg.mode for leg in option.legs] == [
+        "take", "bikeshare", "walk", "enter", "ferry", "exit", "take", "bikeshare", "walk",
+    ]  # fmt: skip
+    piers = [leg for leg in option.legs if leg.mode in (transit.ENTER, transit.EXIT)]
+    assert all(leg.dock and leg.seconds == transit.ACCESS_DOCK_S for leg in piers)
+    assert [leg.dock_s for leg in option.legs if leg.dock_s] == [60.0, 30.0, 60.0, 30.0]
+    assert piers[0].words() == "Allow 2 min to board."
 
 
 # --- Seasons --------------------------------------------------------------------------------
