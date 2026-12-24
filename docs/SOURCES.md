@@ -1260,7 +1260,8 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
     - Charlotte County news, <https://www.charlottecountyfl.gov/news/> (`charco`)
     - City of Sanibel news flash, <https://www.mysanibel.com/CivicAlerts.aspx> (`sanibel`)
   - Western Maryland, Pittsburgh and West Virginia (`western-md-pittsburgh`, not read until served):
-    - Garrett County Roads, <https://www.garrettcountymd.gov/public-works/roads> (`garrett`)
+    - Left out: Garrett County Roads, <https://www.garrettcountymd.gov/public-works/roads>. Its
+      robots.txt bars Claude-User (removed 2026-12-24).
     - Great Allegheny Passage Conservancy, Updates, <https://gaptrail.org/updates/> (`gap`)
     - Montour Trail Council, Trail Alerts, <https://montourtrail.org/trail-alerts/> (`montour`)
     - WV511, Possible Travel Delays, <https://wv511.org/TravelConditions/TravelDelay.aspx> (`wv511`)
