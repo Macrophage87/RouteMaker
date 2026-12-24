@@ -728,6 +728,8 @@ test("privacy: the location state reaches only the note, the hint and the circle
     /fromHereRef\.current = fromHere;/,
     // A point dragged in the list (reorderPoint): only whether it is the location, said as "Your location".
     /const name = fromHere\.includes\(current\[from\]\) \? YOUR_LOCATION : namer\.name\(current\[from\]\)\?\.name;/,
+    // Plan's ride card on a phone (app/RideCard.tsx): only whether a point is the location, shown as "Your location".
+    /^\s*title=\{\(\) => cardTitle\(points, \(point\) => \(fromHere\.includes\(point\) \? t\("your location"\) : namer\.name\(point\)\?\.name\), VIA_MARKS\.isVia, loopVias, way\)\}$/,
     // Go's route card (edit-route redesign): only whether the start is the location, shown as "Your location".
     /start=\{fromHere\.includes\(points\[0\]\) \? YOUR_LOCATION : goPlaceName\(namer\.name\(points\[0\]\)\?\.name, points\[0\]\)\}/,
     // Go's Rebalance Ride (2026-11-07): only whether its one point is the location, so a fresher fix moves the start.

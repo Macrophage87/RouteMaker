@@ -356,6 +356,40 @@ if (mine(4)) for (const width of [320, 390]) for (const text of ["100%", "200%"]
   await p.close();
 }
 
+// ---- 1b2b. Plan's ride card on a phone (app/RideCard.tsx; the owner, 2026-12-24): with a route drawn, the points and
+// the ride fold into one card under the numbers, opened and closed from the keyboard ----
+if (mine(7)) for (const [width, text] of [[320, "100%"], [320, "200%"], [390, "100%"]]) {
+  const p = await open({ width, height: width === 320 ? 700 : 844, mobile: true, ride: false, junctions: false });
+  await p.eval(`document.documentElement.style.fontSize = '${text}'; true`);
+  await sleep(600);
+  const label = `${width} px, text ${text}`;
+  const card = await p.eval(`(() => { const c = document.querySelector('.ride-card'); if (!c) return null;
+    const box = c.getBoundingClientRect(), sheet = document.querySelector('.panel-scroll').getBoundingClientRect();
+    const buttons = [...c.querySelectorAll('button')].filter((b) => b.checkVisibility() && !b.closest('dialog')).map((b) => { const r = b.getBoundingClientRect();
+      const controls = b.getAttribute('aria-controls');
+      return { name: b.textContent.trim().slice(0, 40), popup: b.getAttribute('aria-haspopup'), expanded: b.getAttribute('aria-expanded'), w: Math.round(r.width), h: Math.round(r.height), l: r.left, r: r.right, found: !controls || !!document.getElementById(controls) }; });
+    const numbers = document.querySelector('.route-section .totals').getBoundingClientRect();
+    return { buttons, heading: !!document.querySelector('h2 > #ride-card-points'), under: numbers.bottom <= box.top, fits: box.bottom <= sheet.bottom + 1, wide: document.documentElement.scrollWidth <= innerWidth }; })()`);
+  check(`ride card (${label}): with a route drawn it is folded under the numbers, its title a heading and a button, every part 44 px, whole and closed, and what each opens is on the page`,
+    !!card && card.heading && card.under && card.wide && card.buttons.length >= 3 && card.buttons.every((b) => b.w >= 44 && b.h >= 44 && b.l >= 0 && b.r <= width && b.found && b.expanded !== "true"), JSON.stringify(card));
+  if (width === 390) check(`ride card (${label}): the numbers and the whole card fit the half-height sheet`, !!card?.fits, JSON.stringify({ fits: card?.fits }));
+  const state = `(() => { const b = document.getElementById('ride-card-points'), r = b.getBoundingClientRect(); return { expanded: b.getAttribute('aria-expanded'), shown: !document.getElementById('points-body').hidden, focus: document.activeElement === b,
+    ring: getComputedStyle(b).outlineStyle !== 'none' && parseFloat(getComputedStyle(b).outlineWidth) >= 2, seen: r.bottom > 0 && r.top < innerHeight, wide: document.documentElement.scrollWidth <= innerWidth }; })()`;
+  await p.eval("document.getElementById('ride-card-points').focus(); true");
+  await p.enter();
+  await sleep(600);
+  const opened = await p.eval(state);
+  await p.tab();
+  const inside = await p.eval("!!document.activeElement.closest('#points-body')");
+  await p.shot(`${SHOTS}/ride_card_${width}_${parseInt(text)}.png`);
+  await p.escape();
+  await sleep(300);
+  const closed = await p.eval(state);
+  check(`ride card (${label}): Enter opens the points in place and Tab goes into them; Escape there folds them and gives the focus back to the title, with its ring`,
+    opened.expanded === "true" && opened.shown && opened.focus && opened.wide && inside && closed.expanded === "false" && !closed.shown && closed.focus && closed.ring && closed.seen, JSON.stringify({ opened, inside, closed }));
+  await p.close();
+}
+
 // ---- 1b3. One Start at a time on a phone: a card open on the map takes the bar away, and the route card's own Start
 // (styles.css .bar-away) stands in for it. On a computer, the bar with Redo in it too is one row ----
 if (mine(2)) {
@@ -1524,10 +1558,10 @@ if (mine(1)) {
   await p.close();
 }
 if (mine(9)) {
-  // With a route shown and the points compact, the choice is still there (it sits outside what Edit points hides).
+  // On a computer the points stay open with a route shown, the choice with them (a phone's ride card has its own button).
   const p = await open({ ride: false });
   const compact = await p.eval("(() => { const s = document.querySelector('#points-search'); const t = document.querySelector('fieldset.loop-ways'); return { searchHidden: s.hidden, box: !!t && t.getBoundingClientRect().height > 0 }; })()");
-  check("loop first: with a route shown and the points compact, the search stays open (more stops by search) and How the ride ends stays", !compact.searchHidden && compact.box, JSON.stringify(compact));
+  check("loop first: with a route shown on a computer, the search stays open (more stops by search) and How the ride ends stays", !compact.searchHidden && compact.box, JSON.stringify(compact));
   // The Plan button: first in the bar, current on the planner, returns from a sheet to the planner's heading.
   const bar = await p.eval("[...document.querySelectorAll('.bar-button')].map((x) => ({ text: x.querySelector('span').textContent, current: x.getAttribute('aria-current') }))");
   check("plan: five buttons, Planner first and current on the planner, the others not", bar.length === 5 && bar[0].text === "Planner" && bar[0].current === "true" && bar.slice(1).every((x) => !x.current), JSON.stringify(bar));
@@ -4744,8 +4778,6 @@ if (mine(1)) {
 // ---- The Mass Ride's stops on federal land and its parkway stretches (item 239) ----
 if (mine(6)) {
   const p = await open({ route: S_MASS_FEDERAL, hash: hashFor("mass-ride", 0) });
-  // The points list is behind "Edit points" once a route is shown (312).
-  await p.eval("(() => { const b = document.querySelector('.edit-points'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()");
   await p.waitFor("!!document.querySelector('ol.points .point-federal')", 10000);
   const rows = await p.eval(`[...document.querySelectorAll('ol.points li')].map((li) => ({ role: li.querySelector('.point-name')?.textContent,
     warning: li.querySelector('.point-federal')?.textContent ?? null, beforeRemove: !!li.querySelector('.point-federal + button'),

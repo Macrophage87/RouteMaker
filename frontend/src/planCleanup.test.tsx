@@ -2,7 +2,7 @@
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
-import { openApp, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
+import { openApp, openPoints, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
 import { choose, click, press as pressKey } from "./testSupport/render.ts";
 
 const TWO = "#p=-77.05000,38.90000;-77.04000,38.91000&preset=default&v=2";
@@ -136,6 +136,7 @@ test("on a phone, Ride settings' Done is Update route once a setting changed; Es
 /** Enter in the empty Add a stop box, once the plan has changed; the box. */
 const enterInAddStop = async (page: Page) => {
   await page.until(() => start(page));
+  await openPoints(page);
   await press(page, "Remove Stop 1");
   const box = await page.until(() => page.all("combobox", /^Add a stop/)[0] as HTMLInputElement | undefined);
   box.focus();

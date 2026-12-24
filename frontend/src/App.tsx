@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from "react";
+import { cloneElement, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from "react";
 // Parts loaded on first use, and in the background once the map has drawn (app/later.tsx): `later(...)` below, a dialog's kept mounted by <Once>.
 import { Once, later, usePreloadLater } from "./app/later.tsx";
 import type { Map as MapLibreMap } from "maplibre-gl";
@@ -94,9 +94,12 @@ import {
   routeButton,
   routingStep,
   type DrawnPlan,
+  OLD_FIGURES,
 } from "./lib/planFirst.ts";
 import { KEPT_SAID, STOPPED_SAID, USED_KEPT_SAID, compareRows, sameRoute } from "./lib/compareRoutes.ts";
 import { PlanPanel } from "./app/PlanPanel.tsx";
+import { CARD_POINTS_ID, RideCard } from "./app/RideCard.tsx";
+import { cardTitle, type CardPart } from "./lib/rideCard.ts";
 import { useHighStressLanes, useMtbTrails } from "./useStressStyle.ts";
 import { useStressStyle } from "./useStressStyle.ts";
 import { ANNOUNCE_SETTLE_MS } from "./lib/settle.ts";
@@ -217,7 +220,6 @@ import {
   focusOnViewChange,
   linkToCopy,
   noticeSaidElsewhere,
-  rescueCompactFocus,
   sayInPopup,
   selectionCopy,
   type BarItem,
@@ -319,10 +321,9 @@ import { useHere } from "./app/useHere.ts";
 import { leaveNowArriveMs } from "./lib/arrival.ts";
 import { routeLightMarks, sameLightMarks, type LightMark } from "./lib/lightTimes.ts";
 import { fitStart, offersStartTime, startMs } from "./lib/startTime.ts";
-import { PlanTips, PointsSection, RideSection } from "./app/Planner.tsx";
-import { PlanKeysDialog } from "./PlanKeysDialog.tsx";
+import { LoopWays, PlanTips, PointsSection, RideSection } from "./app/Planner.tsx";
 import { characterKey, keyFreeAt, planKeyFor, planKeySaid, pointRowAt, readPlanKeys, stepPoint, writePlanKeys, type PlanKey } from "./lib/planKeys.ts";
-import { RouteSection, startWords, type Status } from "./app/RoutePanel.tsx";
+import { RouteSection, SheetTime, startWords, type Status } from "./app/RoutePanel.tsx";
 import { REPORTS_WHERE, openCount, outstandingSaid, report311Log } from "./lib/report311Log.ts";
 import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideSheet, RideTypeButton, SettingsSheet, SuggestSheet, type SheetNav } from "./app/Sheets.tsx";
 import { GoAddStop, GoRouteCard, GoSheet, GoTopBar, LocateButton, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
@@ -419,6 +420,8 @@ import { usableProfile } from "./lib/profileChart.ts";
 import { bypassFor, bypassPlanKey, bypassSaid, toggleBypass, type Bypass } from "./lib/closureMap.ts";
 import { BARRIER_PRESETS, NO_BARRIERS, barrierAvoidFor, barrierAvoidPoints, barrierAvoidSaid, toggleBarrierAvoid, type BarrierAvoid } from "./lib/barriers.ts";
 import { permitsShown, readPermitsLayer, savePermitsLayer } from "./lib/permitLayer.ts";
+// Plan's "?" sheet of its keys.
+const PlanKeysDialog = later(() => import("./PlanKeysDialog.tsx").then((m) => m.PlanKeysDialog));
 const RideGroup = later(() => import("./RideGroup.tsx").then((m) => m.RideGroup));
 const RoamMode = later(() => import("./RoamMode.tsx").then((m) => m.RoamMode));
 import { RideGuard } from "./RideGuard.tsx";
@@ -594,6 +597,9 @@ const ignore = () => undefined;
 
 // In the page's language (the language is read once at load: lib/i18n.ts), as Go shows it.
 const OUTSIDE_NOTICE = t("That point is outside the area this map covers.");
+
+/** The focus to a part of the points, or with them folded (Plan on a phone) to the ride card's row that opens them. */
+const focusPoint = (part: HTMLElement | null | undefined) => (part?.closest("#points-body[hidden]") ? document.getElementById(CARD_POINTS_ID) : part)?.focus();
 
 export function App() {
   // The parts loaded on first use start arriving once the map has drawn (app/later.tsx).
@@ -1148,9 +1154,8 @@ export function App() {
   const [view, setView] = useState<PanelView>("planner");
   // Reach's From/To, how several points combine and Calm streets (ReachSheet.tsx); a link with `reach=` opens Reach.
   const [reachView, setReachView] = useState<ReachView>(() => reachFromHash(OPENED_HASH) ?? REACH_DEFAULT);
-  // With a route shown the points are two or three lines and "Edit points" (the mockup's route view);
-  // this opens the search, Add point and the rest again.
-  const [, setEditPoints] = useState(false);
+  // Plan's ride card on a phone (app/RideCard.tsx): the part open in place; Route, Clear and a link fold it.
+  const [cardOpen, setCardOpen] = useState<CardPart | null>(null);
   const barButtons = useRef<Partial<Record<BarItem["id"], HTMLButtonElement | null>>>({});
   // The way back through the sheets (lib/sidebar.ts openOnto, backFrom): each step is the view that was
   // showing and what opened the next sheet (a bar button, a map chip, Go's Menu).
@@ -1163,9 +1168,6 @@ export function App() {
   const viewCause = useRef<ViewCause>("bar");
   const errorRef = useRef<HTMLDivElement>(null);
   const pointsSearchRef = useRef<HTMLDivElement>(null);
-  const pointsEditRef = useRef<HTMLDivElement>(null);
-  const editPointsRef = useRef<HTMLButtonElement>(null);
-  const wasCompact = useRef(false);
   // Where Plan's phone sheet was scrolled to as a sheet opened over it, for its Close, and the plan and route it showed.
   const plannerScroll = useRef<{ body: number; panel: number; points: readonly LonLat[]; route: RouteResponse | null } | null>(null);
   const plannerHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -1904,8 +1906,8 @@ export function App() {
       setCan({ undo: false, redo: false });
       rideRef.current = { preset: plan.preset, dials: plan.dials, imported: null };
       setImported(null);
-      // Another plan's route opens compact, as a first route does.
-      setEditPoints(false);
+      // Another plan's route opens with the ride card folded, as a first route does.
+      setCardOpen(null);
       // A plan opened from a link opens drawn, in Plan as in Go (v0.7.0), and is not compared with the last one.
       forgetDrawn();
       setRouteAsk((n) => n + 1);
@@ -1994,8 +1996,8 @@ export function App() {
       scheduler.current?.clear();
       setRoute(null);
       setStatus({ kind: "idle" });
-      // The next route opens compact again (the correctness review's N1).
-      setEditPoints(false);
+      // The next route opens with the ride card folded.
+      setCardOpen(null);
       asked.current = null;
       return;
     }
@@ -2136,7 +2138,7 @@ export function App() {
     const input = search?.querySelector<HTMLElement>("input");
     if (index < 0 && (!input || input.closest("[hidden]"))) return;
     focusAfterRemove.current = null;
-    (target ?? input)?.focus();
+    focusPoint(target ?? input);
   }, [points, route, status]);
 
   // The latest points, for handlers the map holds on to between renders.
@@ -2583,7 +2585,7 @@ export function App() {
     const other = press.row?.querySelector<HTMLElement>(`[data-history="${press.direction === "undo" ? "redo" : "undo"}"]`) ?? null;
     const where = afterHistoryStep<Element>({ button: press.button, other }, document.activeElement, document.body, usable);
     if (where === "stay") return;
-    (where === "other" ? other : pointsHeadingRef.current)?.focus();
+    focusPoint(where === "other" ? other : pointsHeadingRef.current);
     // A phone's hidden sheet hides the heading too: the map, where the buttons were.
     if (document.activeElement === document.body) mapRef.current?.getCanvas().focus();
   }, [can]);
@@ -3920,7 +3922,7 @@ export function App() {
   };
   const clearAll = (kept: LonLat[] = []) => {
     setConfirmedKm(null);
-    setEditPoints(false);
+    setCardOpen(null);
     // Clearing an opened file's plan puts the file away too; undo brings both back.
     const ride = rideRef.current;
     // Cleared, the next save is a new saved route.
@@ -4105,7 +4107,7 @@ export function App() {
     setStatus({ kind: "idle" });
     setNotice(t("Not planned. Move or remove points for a shorter ride; any change asks again."));
     // To the points, which are what the rider changes next.
-    pointsHeadingRef.current?.focus();
+    focusPoint(pointsHeadingRef.current);
   };
 
   // The bottom bar: a sheet opens in the panel body (Legend opens Map layers at its legend), and
@@ -7178,6 +7180,17 @@ export function App() {
   // the ride types (sheet.ts).
   const order = sheetOrder(narrow, status.kind, shown !== null);
   const routeFirst = order[0] === "route";
+  // Plan on a phone with a route drawn: the points and the ride fold into the ride card (app/RideCard.tsx).
+  const cardFolds = narrow && mode === "plan" && shown !== null;
+  // The first route arriving while the rider types in one of the points' boxes: the points stay open, so the rest of the
+  // word is not taken as Plan's keys. `pointTyped`: the box typed in since Route was pressed, empty again or not.
+  const pointTyped = useRef<EventTarget | null>(null);
+  const [folding, setFolding] = useState(cardFolds);
+  if (folding !== cardFolds) {
+    setFolding(cardFolds);
+    const box = document.activeElement;
+    if (cardFolds && box?.matches("#points-body input[type=search]") && ((box as HTMLInputElement).value || pointTyped.current === box)) setCardOpen("points");
+  }
 
   // Reordering the sheet moves sections in the DOM, and a focused element
   // that moves loses the focus; put it back where it was. When the route
@@ -7201,8 +7214,22 @@ export function App() {
     ) {
       before.focus({ preventScroll: true });
     }
-    if (routeFirst) scrollPanelToTop();
+    // Typing in the points as the first route arrives: that box stays in view instead.
+    if (cardFolds && before?.closest("#points-body:not([hidden])")) before.scrollIntoView?.({ block: "nearest" });
+    else if (routeFirst) scrollPanelToTop();
   }, [routeFirst]);
+
+  // The points folded away by a new route with the focus in them: it goes on to the route's heading, with its numbers.
+  useLayoutEffect(() => {
+    const now = document.activeElement;
+    if (cardFolds && focusBeforeRender.current?.closest("#points-body[hidden]") && (!now || now === document.body || now.closest("[hidden]"))) routeHeadingRef.current?.focus({ preventScroll: true });
+  }, [cardFolds, cardOpen]);
+  // A phone turned (720 px) takes away the ride card's own buttons and the numbers above it: the focus goes to their section's heading.
+  useLayoutEffect(() => {
+    const before = focusBeforeRender.current;
+    if (!before || before.isConnected || document.activeElement !== document.body) return;
+    (before.closest(".ride-card-part, #ride-card-ways") ? pointsHeadingRef : routeHeadingRef).current?.focus();
+  }, [narrow]);
 
   // Each new question or error is shown from the top of the sheet, where the
   // Route section now is: a sheet left scrolled down to the ride types would
@@ -7237,23 +7264,6 @@ export function App() {
   // minute) from a dead one (the a11y review's SF1).
   const slow = useLongerThan(status.kind === "loading", STILL_PLANNING_AFTER_MS);
 
-  // Plan's search and point tools stay in view with a route (v0.7.0, "Keep adding stops by search"; the plan
-  // panel holds the plan in words): the points are no longer compacted.
-  const compactPoints = false;
-  // A route arriving while the focus is in the search or the point tools hides
-  // them: the focus goes to "Edit points" rather than dropping to the page (lib/sidebar.ts
-  // rescueCompactFocus; the review's B1). After the sheet-order effect above, which may put the
-  // focus back on the element it had.
-  useLayoutEffect(() => {
-    rescueCompactFocus({
-      wasCompact: wasCompact.current,
-      compact: compactPoints,
-      before: focusBeforeRender.current,
-      hidden: [pointsEditRef.current],
-      editPoints: editPointsRef.current,
-    });
-    wasCompact.current = compactPoints;
-  }, [compactPoints]);
   // Mass Ride's points on federal land (item 239; lib/federalStops.ts): each one's warning, on its row in
   // the points list and on its marker. The planner says so when none is (the correctness review's S3);
   // the Map layers sheet keeps its own list.
@@ -7288,9 +7298,11 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [routingNow]);
   const pressRoute = () => {
+    setCardOpen(null);
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
     announce(PLANNING_SAID);
+    pointTyped.current = null;
     // On a phone the sheet shows the route's numbers from here on, wherever it was scrolled to. A focus left in the sheet
     // (Add a stop, Ride settings) goes with it to the Route heading, which also closes the keyboard; one on the map bar,
     // still in view, stays.
@@ -7475,6 +7487,12 @@ export function App() {
   const [keysOpen, setKeysOpen] = useState(false);
   const [keysOn, setKeysOn] = useState(readPlanKeys);
   useEffect(() => setKeysOpen(false), [mode, riding]);
+  /** The focus to something in the points, opened first where the ride card folds them (a phone). */
+  const focusInPoints = (part: HTMLElement) => {
+    if (cardFolds) setCardOpen("points");
+    if (part.closest("#points-body[hidden]")) window.setTimeout(() => part.focus(), 0);
+    else part.focus();
+  };
   const planKeyRef = useRef<(key: PlanKey) => void>(() => {});
   planKeyRef.current = (key: PlanKey) => {
     const rows = removeRefs.current.slice(0, points.length);
@@ -7485,7 +7503,7 @@ export function App() {
         return;
       case "search": {
         const box = pointsSearchRef.current?.querySelector<HTMLInputElement>("input:not([type=hidden])") ?? null;
-        if (box) box.focus();
+        if (box) focusInPoints(box);
         else announce(planKeySaid.noSearch());
         return;
       }
@@ -7531,7 +7549,8 @@ export function App() {
         const point = points[index];
         if (point) mapRef.current?.easeTo({ center: point, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 400 });
         const row = rows[index];
-        if (row?.offsetParent) row.focus();
+        // Folded into the ride card, the row that opens the points stands for them.
+        if (row && (row.closest("#points-body[hidden]") ? document.getElementById(CARD_POINTS_ID) : row)?.offsetParent) focusInPoints(row);
         else announce(namePoints(points, VIA_MARKS.isVia, loopVias)[index]?.name ?? "");
         return;
       }
@@ -7594,6 +7613,7 @@ export function App() {
         setChangeDetails([]);
         setGhost(null);
       }}
+      note={cardFolds && planEdited && !routingNow ? `${routeNow.unavailable ? `${routeNow.unavailable} ` : ""}${OLD_FIGURES}` : null}
       resetUnavailable={planEdited ? null : RESET_NOTHING}
       onReset={resetPlan}
       locate={
@@ -7627,13 +7647,13 @@ export function App() {
     <PointsSection key="points"
       {...{
         bikeLoop,
-        pointsHeadingRef, zoom, stressVisible, stress, pointsSearchRef, compactPoints, points, loopVias, geoGate,
+        pointsHeadingRef, pointsSearchRef, points, loopVias, geoGate,
         searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials,
         dials, accessMode, namer, located: fromHere, removeAt, reorderPoint,
         // Plan's alone: Go keeps one control per feature, and still sends a mark from Plan or a link.
         toggleExact: mode === "plan" ? toggleExact : undefined, fronted, pointWarnings, removeRefs, preset, stationChoice, chooseStation,
         federalPlanner,
-        pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere: !narrow && !planFirst,
+        card: cardFolds ? (cardOpen === "points" ? "open" : "folded") : null, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere: !narrow && !planFirst,
         undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive: mode !== "go", plan: mode === "plan", tips, setTips, tipsId,
         // Enter in the empty Add a stop box routes (intuitiveness review, 2026-11-21); with nothing to route, says why.
         onEnterRoute:
@@ -7890,7 +7910,7 @@ export function App() {
   const routeSection = (
     <RouteSection key="route"
       {...{
-        mode, actions, stations, go, transitControls,
+        part: cardFolds ? "top" : undefined, mode, actions, stations, go, transitControls,
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
         narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startChoice, startBusy: rideOpening === "start", startWaits: oldRoute ? (stale ? "planning" : "offline") : undefined, broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
@@ -7941,6 +7961,7 @@ export function App() {
     />
   );
 
+  const way = loop ? loopWay(dials, loop.implied) : "one-way";
   const sections: Record<SheetSection, ReactElement> = {
     presets: (
       <RideSection key="presets"
@@ -7960,6 +7981,7 @@ export function App() {
           onDone: mode === "go" ? backToPlanner : undefined,
           ask: mode === "go" ? settingsAsk : undefined,
           // On a phone this screen covers the map bar, so its Done is Update route once a setting changed.
+          card: cardFolds,
           onUpdate: narrow && settingsEdited && !routingNow && routeNow.unavailable === null ? pressRoute : null,
           // Start from here (the owner, 2026-10-16: "You should be able to make changes then start from the edit
           // default"): the route these changes planned, ridden at once; the changes are saved as they are made. The
@@ -7999,6 +8021,27 @@ export function App() {
     points: pointsSection,
     route: routeSection,
   };
+
+  const rideCard = (
+    <RideCard
+      key="card"
+      folds={cardFolds}
+      title={() => cardTitle(points, (point) => (fromHere.includes(point) ? t("your location") : namer.name(point)?.name), VIA_MARKS.isVia, loopVias, way)}
+      open={cardOpen}
+      onOpen={setCardOpen}
+      points={sections.points}
+      ways={
+        loop && {
+          label: loopWays(preset).find((choice) => choice.way === way)?.label ?? "",
+          choice: <LoopWays loop={loop} loopHintId={loopHintId} preset={preset} dials={dials} commitDials={commitDials} />,
+        }
+      }
+      ride={sections.presets}
+      onInput={(event) => {
+        pointTyped.current = event.target;
+      }}
+    />
+  );
 
   // A Mass Ride or Group Ride link, in Go or riding: the others on the route (RideGroup), by the link's points. A
   // link shared as a ride (Share ride), any ride type, while its route is the one shown or ridden: as a Group Ride
@@ -8773,6 +8816,7 @@ export function App() {
             </h1>
             <SheetHandle size={planSheetSize} onSize={sizePlanSheet} controls="panel-body" expanded={panelOpen} />
             <ModeSwitch mode={mode} onChange={changeMode} className="panel-mode" modes={switchModes(canReview)} />
+            {cardFolds && view === "planner" && <SheetTime route={shown} arriveMs={arriveMs} startsMs={startsMs} old={planEdited} />}
           </header>
         ) : (
         <header className="panel-header">
@@ -8911,8 +8955,10 @@ export function App() {
                 <>
                   {/* Route (the plan panel) after the points and the ride, above the route, as a form's button follows its
                       fields (Plan streamline, Stephen 2026-10-17); on a phone with a route, where the route comes first, on top. */}
-                  {/* One flat keyed list, so a change of order moves the panel rather than remounting it. */}
-                  {(order[0] === "route" ? [planPanel, ...order.map((id) => sections[id])] : order.flatMap((id) => (id === "route" ? [planPanel, sections[id]] : [sections[id]])))}
+                  {/* One flat keyed list, so a change of order moves the panel rather than remounting it. A computer's route
+                      section has the key of a phone's part under the ride card, which holds the same folds: a phone turned
+                      keeps them open, and the focus in them. */}
+                  {routeFirst ? [planPanel, routeSection, rideCard, cardFolds && cloneElement(routeSection, { key: "route-more", part: "rest" })] : [rideCard, planPanel, narrow ? routeSection : cloneElement(routeSection, { key: "route-more" })]}
                 </>
               )}
             </div>
