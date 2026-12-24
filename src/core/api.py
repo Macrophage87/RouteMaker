@@ -2726,7 +2726,7 @@ class BikeshareOptionEndOut(BikeshareStopOut):
 
 
 class BikeshareOptionOut(Schema):
-    """One way to make the trip, a pick-up and a drop-off, quickest first, from docks chosen
+    """One way to make the trip, a pick-up and a drop-off, the plan's own first, from docks chosen
     by the walk plus the extra riding each adds (stations on your way first; the owner,
     2026-10-11)."""
 
@@ -2741,8 +2741,17 @@ class BikeshareOptionOut(Schema):
         description="Send as `dropoff_station` (null with the `outside_dock` ending)."
     )
     ending: EndingName
-    ride_m: float = Field(description="The routed ride when chosen; otherwise an estimate.")
-    total_s: float = Field(description="Walking and riding; an estimate unless chosen.")
+    ride_m: float = Field(
+        description=(
+            "The routed ride when chosen; otherwise an estimate, scaled by how the chosen ride"
+            " came out against its own (`total_s` too)."
+        )
+    )
+    total_s: float = Field(
+        description=(
+            "Walking, riding, and taking and returning the bike; an estimate unless chosen."
+        )
+    )
     estimated: bool
     cost_m: float = Field(
         description="Both walks plus the extra riding (the station lists' rule); breaks ties."
@@ -2759,7 +2768,9 @@ class BikeshareLaterOut(Schema):
     end: BikeshareStopOut
     ride_m: float
     walk_m: float
-    total_s: float = Field(description="Walking and riding, without stops.")
+    total_s: float = Field(
+        description="Walking, riding, and taking and returning the bike, without stops."
+    )
     steps: list[BikeshareStepOut]
     summary: str = Field(description="The trip in plain words, US units first, for reading aloud.")
 
@@ -2786,7 +2797,16 @@ class BikesharePlanOut(Schema):
     ride_s: float
     walk_m: float
     walk_s: float
-    total_s: float = Field(description="Walking and riding, without stops.")
+    dock_s: float = Field(
+        default=0.0,
+        description=(
+            "Taking the bike (60 s) and returning it (30 s): OpenTripPlanner's defaults,"
+            " unmeasured here. `total_s` is `walk_s`, `dock_s` and `ride_s` together."
+        ),
+    )
+    total_s: float = Field(
+        description="Walking, riding, and taking and returning the bike, without stops."
+    )
     availability: Literal["live", "stale", "unknown"] = Field(
         description="`unknown`: the operator's availability feed could not be read."
     )
@@ -2801,7 +2821,8 @@ class BikesharePlanOut(Schema):
     options: list[BikeshareOptionOut] = Field(
         default_factory=list,
         description=(
-            "Up to three pick-up and drop-off pairs, quickest first; the first is this plan."
+            "Up to three pick-up and drop-off pairs: this plan's own (the quickest, or one within"
+            " a minute of it with more bikes and slots to spare), then the others, quickest first."
             " Bikeshare plans only. Another is planned by sending its `pickup_station`,"
             " `dropoff_station` and `ending`; that answer lists only the pair asked for, so keep"
             " this list."
@@ -2820,7 +2841,7 @@ class BikesharePlanOut(Schema):
     trip_total_s: float | None = Field(
         default=None,
         description=(
-            "A trip with stops: every trip's walking and riding, without stops. Null: none, or"
+            "A trip with stops: every trip's `total_s` together, without stops. Null: none, or"
             " a later trip could not be planned now (`later_note`)."
         ),
     )
@@ -6969,7 +6990,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             # routed or walked, and drawn in turn. Each pass drops one trip, so this ends.
             return answered(*best_left(again))
         plan = again
-        block = _transit_block(plan, schedule, live, buses)
+        block = _transit_block(plan, schedule, live, buses, later=when > timezone.now())
         answer["transit"] = _with_leg_lines(block, lines)
         # The trip's other walks: each closure along one said, and one a walk goes through (no
         # way round it) no longer counted as routed round.
@@ -7226,9 +7247,10 @@ def _with_leg_lines(block: dict, lines: dict[int, dict]) -> dict:
     return block
 
 
-def _transit_block(plan: transit.Plan, schedule, live, buses=None) -> dict:
-    """The answer's `transit` block, with WMATA's live values where there are any."""
-    return transit_live.annotate(transit.block(plan, schedule), plan, live, buses)
+def _transit_block(plan: transit.Plan, schedule, live, buses=None, later: bool = False) -> dict:
+    """The answer's `transit` block, with WMATA's live values where there are any. `later`: the
+    trip leaves later than now."""
+    return transit_live.annotate(transit.block(plan, schedule, later), plan, live, buses)
 
 
 # Two threads for the plans' bus questions (core.wmata_bus.lives, which asks its stops at once).

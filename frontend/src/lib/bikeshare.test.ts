@@ -276,6 +276,10 @@ test("the figures and the legend are in plain words, US units first", () => {
   const rows = totals(plan());
   assert.deepEqual(rows.map((r) => r.label), ["Walking", "Riding", "Total time, without stops"]);
   assert.match(rows[0].value, /mi|ft/);
+  // Taking and returning the bike has its own row, so the total is the sum of the rows above it.
+  const timed = totals(plan({ walk_s: 300, ride_s: 900, dock_s: 120, total_s: 1320 }));
+  assert.deepEqual(timed.map((r) => r.label), ["Walking", "Riding", "At the docks", "Total time, without stops"]);
+  assert.deepEqual(timed.slice(2).map((r) => r.value), ["2 min", "22 min"]);
   assert.match(availabilityLine(plan()), /live count/);
   assert.match(availabilityLine(plan({ availability: "unknown" })), /unknown/);
   assert.match(availabilityLine(plan({ availability: "stale" })), /minute or two ago/);

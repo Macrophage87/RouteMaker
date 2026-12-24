@@ -2238,6 +2238,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "You have {max} saved routes. Delete \"{name}\" to save this one? It was saved {date} and never opened.": "{max} مسیر ذخیره‌شده دارید. «{name}» حذف شود تا این یکی ذخیره شود؟ در {date} ذخیره شد و هرگز باز نشد.",
   "Deleted \"{name}\", archived longest, to make room.": "برای باز شدن جا، «{name}» که بیشترین مدت بایگانی بود حذف شد.",
   "Walking": "پیاده",
+  "At the docks": "در ایستگاه‌ها",
   "Total time, without stops": "زمان کل، بدون توقف",
   "To stop 1, not counting breaks": "تا توقف ۱، بدون احتساب استراحت‌ها",
   "Whole trip, not counting breaks": "کل سفر، بدون احتساب استراحت‌ها",

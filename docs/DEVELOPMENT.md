@@ -9255,7 +9255,9 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   with a same-stop change or a walk or ride of up to 400 m (1,300 ft) between them.
   - Own Bike + 🚆🚌 never walks and never leaves the bike.
   - Bikeshare + 🚶🚆🚌 docks before boarding. Each end is a walk or a bikeshare ride, whichever is
-    quicker. It also offers walking the whole way (`transit.WALK_ONLY`) when walking is the
+    quicker. Its docks are picked as a Bikeshare plan's are (`bikeshare.docks_between`), with every
+    walk estimated so no router is asked, within 0.5 mi (800 m) of the start or end and 0.25 mi
+    (400 m) of a station. It also offers walking the whole way (`transit.WALK_ONLY`) when walking is the
     quickest option or the trip is under 1 mi (1.6 km) in a straight line (`WALK_ONLY_M`). The walk
     is routed with Valhalla's pedestrian costing, as the bikeshare planner's walks are, and is the
     answer's line itself (no bike route is asked for it).
@@ -9425,6 +9427,14 @@ availability, fee information and notes under `bikeshare` (`core.api.BikesharePl
   and only that pair is routed as a ride. The time, not the rule, picks the pair because it also
   credits a dock ahead for the riding it saves; by the rule alone about a quarter of trips came out
   slower (1 in 10 by 17 s or more, the worst by over 3 min) for almost no more docks on the way (a simulation in the review of PR #94). Walking is Valhalla pedestrian costing on the standard graph at 3 mph.
+  Of the pairs within `SPARE_WITHIN_S` (60 s) of the quickest, the plan uses the one with most to
+  spare (`best_pair`): the bikes and the free slots past the party's own, each dock's counted up to
+  `SPARE_ENOUGH` (3), the quicker on a tie. Both are our defaults, unmeasured.
+  Taking a bike counts `TAKE_BIKE_S` (60 s) and returning it `RETURN_BIKE_S` (30 s), once each, in
+  the choice of docks, the comparison with walking and every total (`dock_s`: `total_s` is `walk_s` +
+  `dock_s` + `ride_s`); they are OpenTripPlanner's defaults, unmeasured here. In `core.transit` they
+  are part of the take step and the ride step (`Leg.dock_s`), so they come off the time to spare
+  before a train.
   The answer's `bikeshare.options` lists up to 3 pairs, best first, the first being the plan itself
   (below).
 - The ride leg is `routing.plan` on the `bikeshare` preset: stress 80 with the stress-averse
@@ -9511,12 +9521,13 @@ and the e-bike counts.
 
 Route options, for the Go screen ("pull out your phone, then select a destination ... offer the
 options for routing to it with stations"; Bikeshare only, the owner: "only if youre in bikeshare
-mode"): a Bikeshare `POST /api/route` answer carries `bikeshare.options`, up to 3 pairs, quickest
+mode"): a Bikeshare `POST /api/route` answer carries `bikeshare.options`, up to 3 pairs, the plan's own, then quickest
 first, from the docks the rule chose (`core.api.BikeshareOptionOut`): `rank`, `chosen` (the first, which is the plan the
 answer routed), `pickup` and `dropoff` (each a `BikeshareStopOut` plus `walk_m`, `walk_s`,
 `extra_m`, `on_the_way` and `way_text`), `pickup_station`, `dropoff_station` and `ending` (send
 them on `POST /api/route` to plan that option), `ride_m` and `total_s` (the routed figures for the
-chosen one, estimates by straight line and the detour factor otherwise, `estimated`), `cost_m` (both walks
+chosen one; otherwise estimates by straight line and the detour factor, scaled by how the chosen ride
+came out against its own estimate, `estimated`), `cost_m` (both walks
 plus the extra riding, the tie-break) and `text`, the option in plain words for a button: "Pick up at Ahead, 0.1 mi (0.2
 km) walk, on your way. Return at Before, 0.1 mi (0.2 km) walk, on your way. About 27 min in all."
 No extra routing is done for them: they reuse the walks the plan already asked for. An answer

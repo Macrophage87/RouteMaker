@@ -2238,6 +2238,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "You have {max} saved routes. Delete \"{name}\" to save this one? It was saved {date} and never opened.": "Bạn có {max} tuyến đã lưu. Xóa \"{name}\" để lưu tuyến này? Tuyến được lưu {date} và chưa từng được mở.",
   "Deleted \"{name}\", archived longest, to make room.": "Đã xóa \"{name}\", tuyến lưu trữ lâu nhất, để có chỗ trống.",
   "Walking": "Đi bộ",
+  "At the docks": "Tại các trạm",
   "Total time, without stops": "Tổng thời gian, không tính nghỉ",
   "To stop 1, not counting breaks": "Đến điểm dừng 1, không tính nghỉ",
   "Whole trip, not counting breaks": "Cả chuyến, không tính nghỉ",

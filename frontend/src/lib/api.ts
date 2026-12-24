@@ -883,6 +883,8 @@ export interface BikesharePlan {
   ride_s: number;
   walk_m: number;
   walk_s: number;
+  /** Taking and returning the bike, counted in total_s; absent from an older plan, whose total leaves it out. */
+  dock_s?: number;
   total_s: number;
   availability: "live" | "stale" | "unknown";
   endings: BikeshareEnding[];
@@ -893,8 +895,8 @@ export interface BikesharePlan {
   summary: string;
   notes: string[];
   /**
-   * Up to three pick-up and drop-off pairs, quickest first, from docks chosen by the walk plus the
-   * extra riding each adds (stations on the rider's way first; the owner, 2026-10-11). The first is this plan. To
+   * Up to three pick-up and drop-off pairs, from docks chosen by the walk plus the extra riding each adds (stations
+   * on the rider's way first; the owner, 2026-10-11): this plan's own, then the others, quickest first. To
    * plan another, send its `pickup_station`, `dropoff_station` and `ending`; that answer lists only
    * the pair asked for, so keep this list. Absent from an older server.
    */
@@ -913,7 +915,7 @@ export interface BikesharePlan {
    * absent: no stops.
    */
   later?: BikeshareLater[];
-  /** A trip with stops: every trip's walking and riding, without stops. Null or absent: none. */
+  /** A trip with stops: every trip's total_s together, without stops. Null or absent: none. */
   trip_total_s?: number | null;
   /** A trip with stops whose later trip could not be planned now: which one, planned again at that stop. Null: none. */
   later_note?: string | null;

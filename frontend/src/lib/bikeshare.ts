@@ -198,19 +198,20 @@ export function bikeshareSaid(route: Pick<RouteResponse, "bikeshare">): string |
   return plan.availability === "unknown" ? `${said} ${t("Availability is unknown.")}` : said;
 }
 
-/** The totals, as dt/dd rows: walking, riding, and both. */
+/** The totals, as dt/dd rows: walking, riding, the time at the docks, and all of it. */
 export function totals(plan: BikesharePlan): { label: string; value: string }[] {
   const rows = [
     { label: t("Walking"), value: `${formatDistance(plan.walk_m)}, ${formatDuration(plan.walk_s)}` },
     { label: t("Riding"), value: `${formatDistance(plan.ride_m)}, ${formatDuration(plan.ride_s)}` },
-    { label: t("Total time, without stops"), value: formatDuration(plan.total_s) },
   ];
+  // Taking and returning the bike, in the total too; a plan saved before it was counted has neither.
+  if (plan.dock_s) rows.push({ label: t("At the docks"), value: formatDuration(plan.dock_s) });
   // A trip with stops (v0.22.0): the rows above are the first trip's, to stop 1; the whole trip's time after them.
   // "Breaks", not "stops": a stop here is a place on the route (the 2026-11-07 review).
   if (plan.later?.length && plan.trip_total_s != null) {
-    rows[2] = { label: t("To stop 1, not counting breaks"), value: formatDuration(plan.total_s) };
+    rows.push({ label: t("To stop 1, not counting breaks"), value: formatDuration(plan.total_s) });
     rows.push({ label: t("Whole trip, not counting breaks"), value: formatDuration(plan.trip_total_s) });
-  }
+  } else rows.push({ label: t("Total time, without stops"), value: formatDuration(plan.total_s) });
   return rows;
 }
 

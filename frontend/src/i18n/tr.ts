@@ -2238,6 +2238,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "You have {max} saved routes. Delete \"{name}\" to save this one? It was saved {date} and never opened.": "{max} kayıtlı rotanız var. Bunu kaydetmek için \"{name}\" silinsin mi? {date} tarihinde kaydedildi ve hiç açılmadı.",
   "Deleted \"{name}\", archived longest, to make room.": "Yer açmak için en uzun süredir arşivde olan \"{name}\" silindi.",
   "Walking": "Yürüyüş",
+  "At the docks": "İstasyonlarda",
   "Total time, without stops": "Toplam süre, molasız",
   "To stop 1, not counting breaks": "1. durağa kadar, molalar hariç",
   "Whole trip, not counting breaks": "Tüm yolculuk, molalar hariç",

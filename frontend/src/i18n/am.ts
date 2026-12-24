@@ -2238,6 +2238,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "You have {max} saved routes. Delete \"{name}\" to save this one? It was saved {date} and never opened.": "{max} የተቀመጡ መንገዶች አሉዎት። ይህን ለማስቀመጥ \"{name}\" ይሰረዝ? {date} ተቀምጦ አንድም ጊዜ አልተከፈተም።",
   "Deleted \"{name}\", archived longest, to make room.": "ቦታ ለመፍጠር ረጅም ጊዜ በማህደር የቆየው \"{name}\" ተሰርዟል።",
   "Walking": "በእግር",
+  "At the docks": "በጣቢያዎች ላይ",
   "Total time, without stops": "ጠቅላላ ጊዜ፣ ያለ ፋታ",
   "To stop 1, not counting breaks": "እስከ ማቆሚያ 1፣ እረፍትን ሳይጨምር",
   "Whole trip, not counting breaks": "ሙሉ ጉዞ፣ እረፍትን ሳይጨምር",
