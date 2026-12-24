@@ -12,6 +12,7 @@
  * waits for it rather than asking again; a finished one is answered by the API's short-term cache (a second ask
  * of the same request, src/core/route_cache.py).
  */
+import { climbKnown } from "./climbKnown.ts";
 import { newPlanId, type RouteResponse, type RouteResult } from "./api.ts";
 import { METRES_PER_MILE, formatMilesChange } from "./format.ts";
 import { formatDistanceSpoken, formatDurationSpoken } from "./spokenFigures.ts";
@@ -66,7 +67,7 @@ export function betterRouteSaid(
 /** Less climbing than this is not "flatter": 20 ft, or a tenth of the climb before, whichever is more. */
 export const FLATTER_BY_M = 6;
 
-type Compared = Pick<RouteResponse, "geometry" | "distance_m" | "duration_s" | "stress_m" | "climb_m">;
+type Compared = Pick<RouteResponse, "geometry" | "distance_m" | "duration_s" | "stress_m" | "climb_m"> & Partial<Pick<RouteResponse, "descent_m" | "profile" | "offline">>;
 
 /**
  * The toast after the rider changes Go's ride settings or ride type (P3): what the new plan changed against the route
@@ -84,8 +85,10 @@ export function replannedSaid(before: Compared, after: Compared, ride: string | 
   const words: string[] = [];
   const climb = after.climb_m - before.climb_m;
   const climbBy = Math.max(FLATTER_BY_M, before.climb_m / 10);
-  if (climb <= -climbBy) words.push(t("flatter"));
-  else if (climb >= climbBy) words.push(t("hillier"));
+  // None with a climb that is not known (to or from Walk).
+  const compared = climbKnown(before) && climbKnown(after);
+  if (compared && climb <= -climbBy) words.push(t("flatter"));
+  else if (compared && climb >= climbBy) words.push(t("hillier"));
   const busy = busyM(after) - busyM(before);
   if (busy <= -CALMER_BY_M) words.push(t("calmer"));
   else if (busy >= CALMER_BY_M) words.push(t("busier"));

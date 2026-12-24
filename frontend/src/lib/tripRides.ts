@@ -5,6 +5,7 @@
  * (core.api._with_leg_lines). Joined end to end in riding order, they are the totals and the chart the panel shows:
  * the distance ridden, the climb, and one elevation profile with a gap where the train or bus runs.
  */
+import { climbKnown } from "./climbKnown.ts";
 import type { ProfileCalm, RouteProfile, RouteResponse, StressSpan } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { lonLatAt } from "./profileChart.ts";
@@ -65,11 +66,13 @@ export function tripRoute(route: RouteResponse): TripRoute {
     ridePieces.push({ startM: at, endM: at + piece.distance, coordinates: piece.coordinates });
     at += piece.distance;
   }
+  // One ride's climb not known: the trip's is not either (climbKnown; the profile is null then too).
+  const known = pieces.every((p) => climbKnown({ climb_m: p.climb, descent_m: p.descent, profile: p.profile }));
   return {
     ...route,
     distance_m: at,
-    climb_m: pieces.reduce((sum, p) => sum + p.climb, 0),
-    descent_m: pieces.reduce((sum, p) => sum + p.descent, 0),
+    climb_m: known ? pieces.reduce((sum, p) => sum + p.climb, 0) : 0,
+    descent_m: known ? pieces.reduce((sum, p) => sum + p.descent, 0) : 0,
     profile: joinedProfile(pieces, ridePieces),
     stress_spans: joinedSpans(pieces, ridePieces) ?? route.stress_spans,
     // The trails are in the first ride's metres, not the joined trip's: none drawn rather than in the wrong place.

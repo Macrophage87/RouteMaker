@@ -30,11 +30,20 @@ const ZENITH_CIVIL = 96;
 export type LightKind = "civil_dawn" | "sunrise" | "sunset" | "civil_dusk";
 
 /** The names, short to fit beside ride mode's top-row buttons (the owner, 2026-10-31: "simply called dusk and dawn"). */
-export const LIGHT_NAME: Record<LightKind, string> = {
-  civil_dawn: t("Dawn"),
-  sunrise: t("Sunrise"),
-  sunset: t("Sunset"),
-  civil_dusk: t("Dusk"),
+export const LIGHT_NAME: Readonly<Record<LightKind, string>> = {
+  // Worded when read, not as the module loads: the page's colors (themeClock.ts) load this before the language's catalog.
+  get civil_dawn() {
+    return t("Dawn");
+  },
+  get sunrise() {
+    return t("Sunrise");
+  },
+  get sunset() {
+    return t("Sunset");
+  },
+  get civil_dusk() {
+    return t("Dusk");
+  },
 };
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
