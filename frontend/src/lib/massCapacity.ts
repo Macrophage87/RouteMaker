@@ -35,9 +35,9 @@ export const CAPACITY_LEGEND_TITLE = t("Riders per minute at {speed}", { speed: 
  * is not called calibrated.
  */
 export const CAPACITY_SOURCE =
-  "Estimated for the narrower direction of the road. Widths in DC: DC Open Data, Roadway Block (CC BY 4.0, adapted). " +
-  "Elsewhere, and where DC has none: © OpenStreetMap contributors, or a typical width for the kind of road. " +
-  "A working model, from counts of DC Bike Party rides.";
+  "Estimated for the road's narrower direction. Widths in DC: DC Open Data, Roadway Block (CC BY 4.0, adapted). " +
+  "Elsewhere, and where DC has none: © OpenStreetMap contributors, or a typical width. " +
+  "A working model, from DC Bike Party counts.";
 
 /** The route panel's title for the same figures. */
 export const CAPACITY_FIGURE_TITLE = t("Riders per minute along the route");
@@ -47,8 +47,7 @@ export const CAPACITY_FOLD_TITLE = t("Riders per minute");
 
 /** What the figure is, said once in plain words (the stress legend's LTS_MEANS, for this map). */
 export const CAPACITY_MEANS =
-  `How many riders a road lets through each minute, on the flat at ${CAPACITY_SPEED}. ` +
-  "Based on the width in the ride's direction, less parked cars. A ride flows at its narrowest point.";
+  "Riders a road lets through, on flat ground. A ride flows at its narrowest point.";
 
 /** Below the map's first zoom: nothing is drawn yet. */
 export const MASS_ZOOM_IN = t("Zoom in to see each road's riders per minute.");
@@ -111,8 +110,7 @@ export function massBandsChangeSaid(before: string | null, now: string | null, l
 
 /** The standing note under the legend: where roads come in, and what this map leaves out (417, 417a, 421, 422). */
 export const MASS_ZOOM_HINT =
-  `Zoom ${MASS_MIN_ZOOM}: wide open roads that run ${formatRunMiles(MASS_WIDE_RUN_MI)} or more. Zoom 12: good roads too. ` +
-  "Zoom 14: every road, busy ones included. Every zoom: stretches marked Avoid. Never drawn: trails, paths, bike lanes and alleys.";
+  "Every zoom: stretches marked Avoid. Never drawn: trails, paths, bike lanes and alleys.";
 
 /** The legend row for a band: "Under 60: bottleneck". */
 export function bandLegendText(index: number): string {

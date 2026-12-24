@@ -1602,11 +1602,9 @@ AREA_MAX_LAT = 0.3
 AREA_EFFECT_TEXT = {
     # The card says "Road closed" once, in its heading (P11).
     rules.CLOSED: "Routes go round it.",
-    rules.UNKNOWN: (
-        "Every lane closed; the agency does not say whether bicycles can pass. Routes go round it."
-    ),
-    rules.LANE: "The bike lane is blocked here; the road stays open.",
-    rules.PENALTY: "Construction: still rideable, with care. Routes count it as slower.",
+    rules.UNKNOWN: "Every lane closed. The agency does not say if bikes can pass. Routes go round it.",
+    rules.LANE: "Bike lane blocked, road open.",
+    rules.PENALTY: "Still rideable, with care. Routes count it as slower.",
 }
 
 

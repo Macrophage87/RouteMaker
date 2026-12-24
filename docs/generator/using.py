@@ -130,7 +130,7 @@ kept on this phone or computer for searching with no signal, and removed when yo
 riding to one puts it in that plan's link, as any destination is.</li>
 <li><strong>The start line:</strong> tap it to type another start, or to open <strong>Featured routes</strong> or one of
 the three saved routes you used last. With location off, the box, <strong>Load route</strong> and <strong>Featured routes</strong> are already open.</li>
-<li><strong>Load route</strong>, beside the start line when you are signed in and under it when you are not, opens the same popup as <a href="#save">in Plan</a>
+<li><strong>Load route</strong>, by the start line, opens the same popup as <a href="#save">in Plan</a>
 (signed out: the routes kept on this device, <strong>Sign in</strong> and <strong>Open GPX file</strong>); one tap opens a route in Go, ready for <strong>Start ride</strong>.
 In Go a file always keeps to streets and paths bikes may ride: <strong>Exactly as drawn</strong> applies in Plan
 only.</li>

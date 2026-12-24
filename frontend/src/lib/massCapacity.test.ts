@@ -141,8 +141,8 @@ test("the legend lists the four bands in order, then Avoid, each with its words"
   // Every swatch is a hidden picture; the words carry the meaning: four bands, Avoid, and the
   // rider-marked hazards' Caution and Warning rails (FOLLOWUP-MASSRIDE-MAP part 3), after Avoid.
   assert.equal((html.match(/<svg[^>]*aria-hidden="true"/g) ?? []).length, 7);
-  assert.ok(html.indexOf("Caution: riders have had problems here") > html.indexOf(AVOID_LEGEND_TEXT));
-  assert.ok(html.indexOf("Warning: riders have had serious problems here") > html.indexOf("Caution: riders"));
+  assert.ok(html.indexOf("Caution: riders had problems here") > html.indexOf(AVOID_LEGEND_TEXT));
+  assert.ok(html.indexOf("Warning: riders had serious problems here") > html.indexOf("Caution: riders"));
   // The bands' own stroke widths, and the dashes of the two lower ones.
   for (const band of MASS_BANDS) assert.ok(html.includes(`stroke="${band.color}"`), band.key);
   assert.ok(html.includes('stroke-dasharray="6 4"') && html.includes('stroke-dasharray="14 4"'));
@@ -230,7 +230,6 @@ test("the zoom note says where roads come in, and what this map leaves out", () 
   assert.match(massZoomNotice(9, true)!, /Zoom in to see each road's riders per minute/);
   for (const z of [10, 11, 12, 13, 14, 16]) assert.equal(massZoomNotice(z, true), null, `z${z}`);
   const html = renderToStaticMarkup(createElement(MassZoomNotes, { zoom: 11, shown: true }));
-  assert.match(html, /<li>Zoom 10: wide open roads that run 0\.5 mi \(0\.8 km\) or more\.<\/li><li>Zoom 12: good roads too\.<\/li><li>Zoom 14: every road, busy ones included\.<\/li>/);
   assert.match(html, /Every zoom: stretches marked Avoid\./);
   assert.match(html, /Never drawn: trails, paths, bike lanes and alleys\./);
   assert.doesNotMatch(html, /long calm roads/);

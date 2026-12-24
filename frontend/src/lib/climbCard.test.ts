@@ -227,7 +227,7 @@ test("the card: name, facts, the map's shape with its meaning, one button", () =
 test("each shape's meaning, as the legend says it", () => {
   assert.deepEqual(SHAPE_STEEPNESS, { circle: "Gentle: under 4%", square: "Moderate: 4 to 7.9%", diamond: "Steep: 8% or more" });
   const legend = renderToStaticMarkup(createElement(ClimbsLegend));
-  assert.ok(legend.includes("the shape around it is its steepness"));
+  assert.ok(legend.includes("Shape: steepness"));
   for (const word of ["Gentle", "Moderate", "Steep"]) assert.ok(legend.includes(`${word}: `), word);
 });
 

@@ -313,10 +313,10 @@ test("the legend says each shape and the number in words", () => {
   assert.ok(html.includes("Gentle: circle, under 4% average"));
   assert.ok(html.includes("Moderate: square, 4% to 7.9% average"));
   assert.ok(html.includes("Steep: diamond, 8% or steeper average"));
-  assert.ok(html.includes("its category, 5 (smallest) to 1, then HC (the biggest)"));
+  assert.ok(html.includes("category, 5 (smallest) to 1, then HC (biggest)"));
   // The swatches are pictures of what the words say.
   // And each surface's colour (the owner, 2026-10-19), in words beside it.
-  for (const { label } of CLIMB_SURFACES) assert.ok(html.includes(`Colour: ${label}`));
+  for (const { label } of CLIMB_SURFACES) assert.ok(html.includes(`Color: ${label}`));
   assert.equal((html.match(/aria-hidden="true"/g) ?? []).length, 5 + CLIMB_SURFACES.length);
 });
 

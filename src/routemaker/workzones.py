@@ -1839,7 +1839,7 @@ def day_text(moment: datetime, now: datetime | None) -> str:
 
 def when_text(zone: Zone, now: datetime | None, future: bool, possible: bool = False) -> str:
     """When the closure applies, as the card says it: "Closed today 4:30 am to 1:30 pm",
-    "Permit: road closed until Oct 20", "May still apply: no end time given"."""
+    "Permit: road closed until Oct 20", "Closed from today 9 am; no end given"."""
     verb = "Bike lane blocked" if zone.kind == LANE else "Closed"
     if zone.kind == PENALTY:
         # Rideable (v0.12.0, the map with no route): construction, not a closure.
@@ -1871,8 +1871,8 @@ def when_text(zone: Zone, now: datetime | None, future: bool, possible: bool = F
         if zone.source == "reviewer":
             return f"{lead} until a reviewer ends it"
         if future:
-            return f"{lead}; no end time given, so it may still apply on your ride day"
-        return f"{lead}; no end time given"
+            return f"{lead}; no end given, may still apply on your ride day"
+        return f"{lead}; no end given"
     last = last_day(zone.source, end)
     if last is not None and zone.open_ended:
         if start is not None and now is not None and start > now:
@@ -1937,34 +1937,25 @@ def effect_text(zone: Zone, effect: str, delay_s: float | None, on_foot: bool = 
             return "Your route goes round it."
         return f"Detour adds {minutes_text(delay_s)}"
     if effect == BYPASSED:
-        said = "You chose to route through it; a small marker stays on the line."
+        said = "You chose to route through it."
         if delay_s is not None:
-            said += f" Going round would add {minutes_text(delay_s)}."
+            said += f" Going round adds {minutes_text(delay_s)}."
         return said
     if effect == POSSIBLE:
-        what = "blocking the bike lane" if zone.kind == LANE else "closing the road"
-        return (
-            f"A permit allows {what} some time in this window; it may be open."
-            " Your route was not changed."
-        )
+        return "It may be open. Your route was not changed."
     if effect == MAY_APPLY:
-        return (
-            "On your route. It may still apply on your ride day; the route was not changed for it."
-        )
+        return "On your route. May still apply on your ride day. The route was not changed."
     if effect == ON_ROUTE:
         if zone.kind == LANE:
-            return "On your route: the bike lane is blocked here; the road stays open."
+            return "On your route: bike lane blocked, road open."
         if zone.kind == UNKNOWN:
-            return (
-                "On your route: every lane closed; the agency does not say whether bicycles "
-                "can pass."
-            )
+            return "On your route: every lane closed. The agency does not say if bikes can pass."
         if on_foot and zone.on_foot is not True:
             return (
                 "On your route: closed to traffic; the source does not say whether people on"
                 " foot can pass."
             )
-        return "On your route: no way round it was found. Walk through or choose another way."
+        return "On your route: no way round found. Walk through or choose another way."
     return "No effect on your route"
 
 

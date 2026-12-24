@@ -24,8 +24,8 @@ export type HazardLevel = "caution" | "warning";
 
 /** What the legend, the panel and the description say of each level (core/mass_hazards.py LEVEL_WORDS). */
 export const HAZARD_WORDS: Readonly<Record<HazardLevel, string>> = {
-  caution: "Caution: riders have had problems here; take care",
-  warning: "Warning: riders have had serious problems here",
+  caution: "Caution: riders had problems here",
+  warning: "Warning: riders had serious problems here",
 };
 
 /** One approved hazard, as the layer's feature carries it. */
@@ -91,7 +91,7 @@ export const HAZARD_LEGEND_TITLE = "Rider-marked hazards";
 export const HAZARD_LEGEND_NOTE =
   "Marked by riders, checked by admins. A road marked Avoid shows only Avoid.";
 
-/** The road panel's line: "Warning: riders have had serious problems here. Riders' reason: ...". */
+/** The road panel's line: "Warning: riders had serious problems here. Riders' reason: ...". */
 export function hazardPanelText(hazard: HazardProps): string {
   return `${HAZARD_WORDS[hazard.level]}. Riders' reason: ${hazard.reason}`;
 }
