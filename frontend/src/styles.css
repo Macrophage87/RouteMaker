@@ -12972,6 +12972,15 @@ button.route-note:focus-visible {
   grid-column: 2;
   margin: 2px 0 0;
 }
+/* "busy roads unknown" alone. */
+.leg-hint::first-letter {
+  text-transform: uppercase;
+}
+/* A trip of two or more bike rides: each ride's stress bar and words, the row's width. */
+.leg-rows .stress-main {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+}
 .leg-time {
   grid-row: span 2;
   font-weight: 600;

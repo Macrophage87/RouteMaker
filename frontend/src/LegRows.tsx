@@ -3,6 +3,7 @@
  * a small line only where that helps (which way the train goes, the bikes at the dock). A real list, read in riding
  * order. The full steps stay behind their fold (TransitSummary.tsx, BikeshareSummary.tsx).
  */
+import type { ReactNode } from "react";
 import type { BikesharePlan, RouteResponse, TransitPlan, TransitStep } from "./lib/api.ts";
 import { DepartureTimer } from "./DepartureTimer.tsx";
 import { Icon } from "./Icon.tsx";
@@ -22,6 +23,8 @@ interface LegRow {
   /** Under the time: whether a clock time is live or from the timetable. */
   source?: string;
   hint?: string;
+  /** A bike ride's step in the trip, for its own stress bar. */
+  ride?: number;
 }
 
 const walkTo = (place: string | null) => (place ? t("Walk to {place}", { place }) : t("Walk to your destination"));
@@ -53,7 +56,7 @@ function transitRows(plan: TransitPlan, lineM: number | undefined): LegRow[] {
       const hint = [step.bike && bikeLabel(step.bike), step.counted_now && t("check on arrival")].filter(Boolean).join(" · ");
       rows.push({ icon: "walk", title: walkTo(to), time: formatDuration(step.seconds), hint });
     } else if (step.mode === "ride" || step.mode === "bikeshare")
-      rows.push({ icon, title: rideTo(to), time: formatDuration(step.seconds), hint: own && rideM(step) >= 10 ? formatDistance(rideM(step)) : undefined });
+      rows.push({ icon, ride: index, title: rideTo(to), time: formatDuration(step.seconds), hint: own && rideM(step) >= 10 ? formatDistance(rideM(step)) : undefined });
     else {
       const departure = plan.departure?.step === index ? plan.departure : null;
       const line = linesMark(step.system, step.lines, step.mode, legWords()).spoken;
@@ -93,7 +96,11 @@ function bikeshareRows(plan: BikesharePlan): LegRow[] {
   return rows;
 }
 
-export function LegRows({ route, announce, onMissed }: { route: Pick<RouteResponse, "transit" | "bikeshare"> & Partial<Pick<RouteResponse, "distance_m">>; announce?: (text: string) => void; onMissed?: () => void }) {
+/**
+ * `rideBar`: a trip of two or more bike rides, whose stress bars are each in its ride's row; null for a ride whose
+ * stress is not known, which is said.
+ */
+export function LegRows({ route, announce, onMissed, rideBar }: { route: Pick<RouteResponse, "transit" | "bikeshare"> & Partial<Pick<RouteResponse, "distance_m">>; announce?: (text: string) => void; onMissed?: () => void; rideBar?: (step: number, name: string) => ReactNode | null }) {
   const { transit, bikeshare } = route;
   const rows = transit ? transitRows(transit, route.distance_m) : bikeshare ? bikeshareRows(bikeshare) : [];
   return (
@@ -105,17 +112,23 @@ export function LegRows({ route, announce, onMissed }: { route: Pick<RouteRespon
       {/* One leg is the time above, said again. The role: Safari drops an unmarked list's. */}
       {rows.length > 1 && (
         <ol className="leg-rows" role="list" aria-label={t("Your trip")}>
-          {rows.map((row, index) => (
-            <li key={index}>
-              <Icon name={row.icon} />
-              <strong>{row.title}</strong>{" "}
-              <span className="leg-time">
-                <bdi>{row.time}</bdi>
-                {row.source && <span className="hint"> {row.source}</span>}
-              </span>
-              {row.hint && <span className="hint leg-hint"> {row.hint}</span>}
-            </li>
-          ))}
+          {rows.map((row, index) => {
+            const bar = row.ride === undefined ? undefined : rideBar?.(row.ride, row.title);
+            const unknown = bar === null && (transit?.steps[row.ride!].seconds ?? 0) > 0 && t("busy roads unknown");
+            const hint = [row.hint, unknown].filter(Boolean).join(" · ");
+            return (
+              <li key={index}>
+                <Icon name={row.icon} />
+                <strong>{row.title}</strong>{" "}
+                <span className="leg-time">
+                  <bdi>{row.time}</bdi>
+                  {row.source && <span className="hint"> {row.source}</span>}
+                </span>
+                {hint && <span className="hint leg-hint"> {hint}</span>}
+                {bar}
+              </li>
+            );
+          })}
         </ol>
       )}
       {transit?.scheduled && <p className="hint">{t("Check service alerts before you go.")}</p>}

@@ -6,10 +6,12 @@
  * the distance ridden, the climb, and one elevation profile with a gap where the train or bus runs.
  */
 import { climbKnown } from "./climbKnown.ts";
-import type { ProfileCalm, RouteProfile, RouteResponse, StressSpan } from "./api.ts";
+import type { ProfileCalm, RouteProfile, RouteResponse, StressSpan, TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { lonLatAt } from "./profileChart.ts";
+import { stressSegments } from "./stressBar.ts";
 import { drawOf } from "./transit.ts";
+import { worstStretches } from "./worstStretches.ts";
 
 /** One ride of the trip, where it sits along the joined distance, and its own line on the map. */
 export interface RidePiece {
@@ -137,6 +139,72 @@ function joinedLength(pieces: Piece[]): number {
 function joinedSpans(pieces: Piece[], at: RidePiece[]): StressSpan[] | undefined {
   if (pieces.some((p) => !p.spans || p.spans.length === 0)) return undefined;
   return pieces.flatMap((piece, i) => (piece.spans as StressSpan[]).map((s) => ({ ...s, from_m: s.from_m + at[i].startM, to_m: s.to_m + at[i].startM })));
+}
+
+/** What a stress bar, its strip, its words and its worst stretch are read from: a whole route, or one ride of a trip. */
+export type StressOf = Pick<RouteResponse, "geometry" | "distance_m" | "stress_m" | "stress_spans" | "facility_m" | "leg_ends" | "description">;
+
+/**
+ * Each ride of a trip with two or more, by its step, with its own stress; null where that ride was not routed in time.
+ * The route's own line has its exact totals and street names. Every other ride carries only its sections
+ * (`stress_spans`), so its totals are their lengths (a section under 10 m is in its neighbor's: core.routing
+ * stress_spans), and no street is named. Null for a trip of one ride, whose bar is the route's.
+ */
+export function rideStresses(route: RouteResponse): Map<number, StressOf | null> | null {
+  const rides = (route.transit?.steps ?? []).flatMap((step, index) => (drawOf(step) === "ride" ? [{ step, index }] : []));
+  if (rides.length < 2) return null;
+  return new Map(
+    rides.map(({ step, index }) => {
+      const own: StressOf | null = step.route_line ? route : sectionStress(step);
+      return [index, own && stressSegments(own.stress_m, own.stress_spans).length > 0 ? own : null];
+    }),
+  );
+}
+
+function sectionStress(step: TransitStep): StressOf | null {
+  const spans = step.stress_spans;
+  if (!spans || spans.length === 0 || step.coordinates.length < 2) return null;
+  const stress: Record<string, number> = {};
+  const facility: Record<string, number> = {};
+  for (const span of spans) {
+    const metres = Math.max(0, span.to_m - span.from_m);
+    stress[span.tier ?? "unknown"] = (stress[span.tier ?? "unknown"] ?? 0) + metres;
+    facility[span.facility ?? "unknown"] = (facility[span.facility ?? "unknown"] ?? 0) + metres;
+  }
+  return {
+    geometry: { type: "LineString", coordinates: step.coordinates },
+    distance_m: step.distance_m ?? spans[spans.length - 1].to_m,
+    stress_m: stress as StressOf["stress_m"],
+    stress_spans: spans,
+    facility_m: facility,
+    leg_ends: [],
+    description: [],
+  };
+}
+
+/**
+ * All of a trip's rides as one figure, for Go's sheet at its smallest, which has no rows to put each ride's under; and
+ * the ride with the worst stretch, for a tap. Null where a ride's stress is not known: a part is not the trip's.
+ */
+export function ridesTogether(rides: ReadonlyMap<number, StressOf | null>): { all: StressOf; worst: StressOf } | null {
+  const known = [...rides.values()].filter((ride): ride is StressOf => ride !== null);
+  if (known.length < rides.size) return null;
+  const sum = (parts: (Partial<Record<string, number>> | undefined)[]) => {
+    const out: Record<string, number> = {};
+    for (const part of parts) for (const [key, metres] of Object.entries(part ?? {})) out[key] = (out[key] ?? 0) + (metres ?? 0);
+    return out;
+  };
+  const weight = (ride: StressOf) => worstStretches(ride, 1)[0]?.weight ?? 0;
+  return {
+    all: {
+      ...known[0],
+      stress_m: sum(known.map((ride) => ride.stress_m)) as StressOf["stress_m"],
+      facility_m: sum(known.map((ride) => ride.facility_m)),
+      // Read for their lengths alone (the bar's shares, the unpaved riding), so each keeps its own ride's metres.
+      stress_spans: known.every((ride) => ride.stress_spans?.length) ? known.flatMap((ride) => ride.stress_spans ?? []) : [],
+    },
+    worst: known.reduce((most, ride) => (weight(ride) > weight(most) ? ride : most)),
+  };
 }
 
 /** The map point `metres` along the trip's rides (the chart's scrub), on the ride it falls in. */

@@ -41,7 +41,7 @@ import { avoidItems, avoidNoticeFor } from "../lib/avoidJunctions.ts";
 import { ElevationChart, type ChartTools } from "../ElevationChart.tsx";
 import { chartStops } from "../lib/chartStops.ts";
 import { VIA_MARKS } from "../lib/pointKinds.ts";
-import { tripRoute } from "../lib/tripRides.ts";
+import { rideStresses, ridesTogether, tripRoute, type StressOf } from "../lib/tripRides.ts";
 import { chartKind, corkerFigure, corkerShort, foldName, usableProfile } from "../lib/profileChart.ts";
 import { IPHONE_RIDE_LINE, rideTooLong } from "../lib/navigate.ts";
 import { installState } from "../lib/installOffer.ts";
@@ -846,19 +846,22 @@ const RouteAlerts = planScoped(function RouteAlerts({ route, answer, choice, aro
  * protected lanes · busy road for 0.2 mi, worst on K Street"), and a tap on the bar flies the map to that worst stretch
  * (the 2026-11-12 backlog, Go item 9; the colour key is in Layers). Plan (`route`) shows the bar and the same plain
  * words. A screen reader still hears every share: the bar's name, and the strip's. `line` takes the key's place, or the plain words', where the ride
- * type says it its own way (Group Ride, lib/quickFigures.ts groupRideLine; the audit's P6).
+ * type says it its own way (Group Ride, lib/quickFigures.ts groupRideLine; the audit's P6). `ride`: the figure is one
+ * ride's of a trip with more (Go's rows, LegRows.tsx), named for it. `worstOn`: the ride a tap goes to, where `route` is
+ * every ride together (peek).
  */
-export const StressFigure = planScoped(function StressFigure({ segments, go, line = null, route = go?.route, short }: { segments: StressSegment[]; line?: string | null; short?: { open: boolean; button: ReactNode }; route?: RouteResponse; go?: { route: RouteResponse; peek: boolean; onWorst?: (line: LonLat[]) => void } }) {
+export const StressFigure = planScoped(function StressFigure({ segments, go, line = null, route = go?.route, short, ride, worstOn = route }: { segments: StressSegment[]; line?: string | null; short?: { open: boolean; button: ReactNode }; route?: StressOf; ride?: string; worstOn?: StressOf; go?: { route: StressOf; peek: boolean; onWorst?: (line: LonLat[]) => void } }) {
   const keyHintId = useId();
+  const captionId = useId();
   // A street's own name only: "worst on path" (an unnamed way's description) said nothing (intuitiveness review).
   const namedStreet = (street: string | null | undefined) => (street && /^\p{Lu}|^\d/u.test(street) ? street : null);
-  const worst = useMemo(() => (route ? (worstStretches(route, 1)[0] ?? null) : null), [route]);
+  const worst = useMemo(() => (worstOn ? (worstStretches(worstOn, 1)[0] ?? null) : null), [worstOn]);
   // Plan on a phone: a short line; Details opens the whole of it, which a screen reader always has.
   const brief = short && !short.open && route ? stressShortParts(route, line) : null;
   const parts = !route ? [] : line ? [line, ...surfaceGlanceParts(route.stress_spans)] : stressPlainParts(route, namedStreet(worst?.street));
   // One image to a screen reader, named with each share; the line under it says the same in text.
   const bar = (
-    <div className="stress-bar" role="img" aria-label={stressBarLabel(segments)}>
+    <div className="stress-bar" role="img" aria-label={ride ? `${ride}: ${stressBarLabel(segments)}` : stressBarLabel(segments)}>
       {segments
         .filter((s) => s.fraction > 0)
         .map((s) => (
@@ -905,12 +908,12 @@ export const StressFigure = planScoped(function StressFigure({ segments, go, lin
     ) : null;
   const onWorst = worst && go.onWorst;
   return (
-    <figure className="stress stress-main stress-go" aria-labelledby="stress-figure-caption">
-      <figcaption id="stress-figure-caption" className="visually-hidden">
-        {t("Traffic stress along the route")}
+    <figure className="stress stress-main stress-go" aria-labelledby={captionId}>
+      <figcaption id={captionId} className="visually-hidden">
+        {ride ? `${ride}, ${t("Traffic stress")}` : t("Traffic stress along the route")}
       </figcaption>
       {onWorst ? (
-        <button type="button" className="stress-key-button" aria-describedby={keyHintId} onClick={() => onWorst(stretchEnds(go.route, worst).line)}>
+        <button type="button" className="stress-key-button" aria-describedby={keyHintId} onClick={() => onWorst(stretchEnds(worstOn ?? go.route, worst).line)}>
           {bar}
           {strip}
         </button>
@@ -1088,6 +1091,15 @@ export const RouteSummary = planScoped(function RouteSummary({
   const noLine = noBike !== null || walkToTransit(route);
   // From the route's sections where it has them, so a half step is its own colour here as on the line.
   const segments = capacity || noLine ? [] : stressSegments(route.stress_m, route.stress_spans);
+  // Go: a trip of two or more rides has each one's bar in its own row; at peek, with no rows, one bar of them all.
+  const rides = useMemo(() => (mode === "go" ? rideStresses(route) : null), [mode, route]);
+  const together = useMemo(() => (rides && go.peek ? ridesTogether(rides) : null), [rides, go.peek]);
+  const rideBar = rides
+    ? (step: number, name: string) => {
+        const own = rides.get(step);
+        return own ? <StressFigure segments={stressSegments(own.stress_m, own.stress_spans)} ride={name} go={{ route: own, peek: false, onWorst: go.onWorst }} /> : null;
+      }
+    : undefined;
   // Group Ride: quiet roads and its turns, in place of the shares (the 2026-10-28 audit, P6).
   const groupLine = preset === "group-ride" ? groupRideLine(route) : null;
   // Use it takes the calmer route (said once, by the app's route region: "Calmer route shown."). Its line and button
@@ -1235,7 +1247,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     <div id={infoId} className="route-info" hidden={!info}>
       {/* Go's Mass Ride: the four capacity figures, under the one line the sheet shows (P6); Plan shows them as they were. */}
       {goMode && <CapacityStats route={route} corkers={corkerFigure(route, profile, rideSize)} />}
-      {(bikeshare || (transit?.scheduled && !noLine)) && (
+      {(bikeshare || (transit?.scheduled && !noLine && !(rides && trip.ridePieces))) && (
         <p className="hint">{t("The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.")}</p>
       )}
       {chosenRow && (
@@ -1416,8 +1428,9 @@ export const RouteSummary = planScoped(function RouteSummary({
           />
         )}
         {/* A trip of more than one leg, a row a leg, right under its time: what the rider does, in order. */}
-        {!go.peek && <LegRows route={route} announce={transitControls?.announce} onMissed={transitControls?.onMissed} />}
-        {segments.length > 0 && <StressFigure segments={segments} line={groupLine} go={{ route, peek: go.peek, onWorst: go.onWorst }} />}
+        {!go.peek && <LegRows route={route} announce={transitControls?.announce} onMissed={transitControls?.onMissed} rideBar={rideBar} />}
+        {together && <StressFigure segments={stressSegments(together.all.stress_m, together.all.stress_spans)} worstOn={together.worst} go={{ route: together.all, peek: true, onWorst: go.onWorst }} />}
+        {!rides && segments.length > 0 && <StressFigure segments={segments} line={groupLine} go={{ route, peek: go.peek, onWorst: go.onWorst }} />}
         {/* The station options and the trip's steps after the time, distance and stress bar (the 2026-10-29 review:
             above them, they pushed the trip time off a half sheet). */}
         {!go.peek && go.options && bikeshare && <BikeshareOptions options={go.options} plan={bikeshare} />}
