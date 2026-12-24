@@ -459,9 +459,23 @@ else
 	live_sources=$(live_sql "SELECT DISTINCT volume_source FROM live.segment
 		WHERE volume_source IS NOT NULL AND volume_source <> 'none' ORDER BY 1") ||
 		die "could not read the live map's count sources (its message is above); the reference folder is checked against them"
+	# The agencies named in the count files, one a line. These are one-line JSON files of
+	# hundreds of MB (525 and 707 MB, 2026-12-24), where `grep -o` had not finished after 50 s;
+	# Python reading the file as one mapped block took 13 s.
+	agency_values=$(
+		cat <<'PY'
+import mmap, os, re, sys
+with open(sys.argv[1], "rb") as f:
+    if os.fstat(f.fileno()).st_size:
+        with mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+            found = set(re.findall(rb'"agency": *"([^"\n]*)"', m))
+            sys.stdout.buffer.write(b"".join(v + b"\n" for v in found))
+PY
+	)
 	held=$(for f in volume.json roadway.json; do
-		[ ! -e "$reference_dir/$f" ] || $SUDO grep -o '"agency": *"[^"]*"' "$reference_dir/$f" || true
-	done | sed 's/.*"\([^"]*\)"$/\1/' | sort -u)
+		[ ! -e "$reference_dir/$f" ] || $SUDO python3 -c "$agency_values" "$reference_dir/$f" || exit 1
+	done | sort -u) ||
+		die "could not read the traffic-count agencies in $reference_dir/volume.json or roadway.json (its message is above)"
 	missing=()
 	while IFS= read -r agency; do
 		[ -n "$agency" ] || continue

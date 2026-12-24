@@ -4,6 +4,7 @@
 import gzip
 import json
 import logging
+import re
 import sys
 import threading
 import urllib.parse
@@ -289,9 +290,13 @@ def test_make_leaves_counted_roads_and_paths_alone_and_warns_without_the_file(tm
 
 @pytest.fixture
 def service():
-    """data.transportation.gov stood in for: five sections, `short` of them held back."""
-    state = SimpleNamespace(short=0, seen=[])
+    """data.transportation.gov stood in for: five sections, `short` of them held back. By
+    county: the first four in county 3, the last with no county_id (as the service leaves it
+    out), none in county 1. `extra` adds to the count only, `no_group` refuses the county
+    list, `stray` answers county 1 with a county 3 section."""
+    state = SimpleNamespace(short=0, extra=0, seen=[], no_group=False, stray=False)
     sections = [section(at=i / 10) for i in range(5)]
+    loose = {k: v for k, v in sections[4].items() if k != "county_id"}
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -300,8 +305,20 @@ def service():
             state.seen.append((query, dict(self.headers)))
             if path.path.startswith("/api/views/"):
                 body = {"name": "HPMS", "licenseId": "USGOV_WORKS", "license": {"name": "Public"}}
+            elif "$group" in query:
+                if state.no_group:
+                    self.send_response(500)
+                    self.end_headers()
+                    return
+                body = [{"county_id": "3", "n": "4"}, {"county_id": "1", "n": "0"}, {"n": "1"}]
             elif query["$select"].startswith("count"):
-                body = [{"n": "5"}]
+                body = [{"n": str(5 + state.extra)}]
+            elif "county_id is null" in query["$where"]:
+                body = [loose]
+            elif county := re.search(r"county_id='(\d+)'", query["$where"]):
+                body = sections[:4] if county[1] == "3" else []
+                if state.stray and county[1] == "1":
+                    body.append(sections[0])
             else:
                 start = int(query["$offset"])
                 body = sections[: 5 - state.short][start : start + int(query["$limit"])]
@@ -341,6 +358,56 @@ def test_the_fetch_pages_records_its_source_and_runs_once(service, tmp_path):
 def test_a_short_download_is_refused(service, tmp_path):
     service.short = 1
     assert fetch(service, tmp_path) == 3
+    assert not (tmp_path / "hpms-pa" / "hpms-pa.jsonl.gz").exists()
+
+
+def fetch_by_county(service, out):
+    return fetch_hpms.main(
+        ["--state", "PA", "--out-dir", str(out), "--base", service.url, "--by-county"]
+    )
+
+
+def test_by_county_asks_each_county_and_no_county_without_an_order(service, tmp_path):
+    """Pennsylvania's ordered pages timed out on every try (2026-12-24); one unordered
+    request per county did not."""
+    assert fetch_by_county(service, tmp_path) == 0
+    with gzip.open(tmp_path / "hpms-pa" / "hpms-pa.jsonl.gz", "rt") as f:
+        rows = [json.loads(line) for line in f]
+    assert len(rows) == 5 and sum("county_id" not in r for r in rows) == 1
+    queries = [q for q, _ in service.seen if "$where" in q]
+    assert not any("$order" in q or "$offset" in q for q in queries)
+    wheres = [q["$where"] for q in queries]
+    assert all(w.startswith("stateid='42' and aadt > 0") for w in wheres)
+    asked = [w.removeprefix("stateid='42' and aadt > 0") for w in wheres[2:]]
+    assert sorted(asked) == [" and county_id is null", " and county_id='1'", " and county_id='3'"]
+    assert all(q["$limit"] == str(fetch_hpms.COUNTY_LIMIT) for q in queries[2:])
+    assert "one request per county" in (tmp_path / "hpms-pa" / "README.md").read_text()
+
+
+def test_by_county_falls_back_to_odd_codes_when_the_counties_are_not_listed(
+    service, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(fetch_hpms.time, "sleep", lambda _: None)
+    service.no_group = True
+    assert fetch_by_county(service, tmp_path) == 0
+    asked = [q["$where"] for q, _ in service.seen if "county_id=" in q.get("$where", "")]
+    assert len(asked) == len(fetch_hpms.ODD_COUNTIES) == 100
+    assert any(w.endswith(" and county_id='133'") for w in asked)
+
+
+@pytest.mark.parametrize("how", ["stray", "limit"])
+def test_by_county_refuses_a_wrong_county_or_a_full_answer(how, service, tmp_path, monkeypatch):
+    if how == "stray":
+        service.stray = True
+    else:
+        monkeypatch.setattr(fetch_hpms, "COUNTY_LIMIT", 2)
+    assert fetch_by_county(service, tmp_path) == 3
+    assert not (tmp_path / "hpms-pa" / "hpms-pa.jsonl.gz").exists()
+
+
+def test_by_county_refuses_a_total_short_of_the_count(service, tmp_path):
+    service.extra = 1  # a section in a county the list left out
+    assert fetch_by_county(service, tmp_path) == 3
     assert not (tmp_path / "hpms-pa" / "hpms-pa.jsonl.gz").exists()
 
 

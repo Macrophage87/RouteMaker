@@ -7570,7 +7570,10 @@ price or graph tag reads it. The Census part needs `--census` on the box or an i
    for s in DC MD VA WV PA DE FL; do python3 scripts/fetch_hpms.py --state $s --out-dir ~/rmdata/datasets; done
    ```
 
-   and copy the `hpms-*` folders to `$DATA_ROOT/reference/inputs/` as for DC-PCI below.
+   and copy the `hpms-*` folders to `$DATA_ROOT/reference/inputs/` as for DC-PCI below. A state
+   whose ordered pages time out on every try (Pennsylvania, 2026-12-24) is fetched with
+   `--by-county`: one unordered request per county, two at a time, then one for sections with no
+   county; it is stored only if the sections add up to the service's count.
 2. In the rebuild container, every state in one run (a rerun replaces the whole file, so check the
    line it prints for each state):
    `python scripts/install_reference_data.py --data-root /data --hpms
