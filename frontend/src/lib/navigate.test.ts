@@ -121,6 +121,7 @@ import {
   type RideState,
   type Verbosity,
 } from "./navigate.ts";
+import { seeded } from "./cueBench.ts";
 import { stopsAhead as stopsAheadOf } from "./navigate.ts";
 import { IPHONE_RIDE_LINE, RIDE_TOO_LONG, RIDE_TOO_LONG_IPHONE, rideTooLong } from "./navigate.ts";
 import { ViaMarks, plannedStopNumbers, viaIndices } from "./pointKinds.ts";
@@ -3503,6 +3504,49 @@ test("a U-turn not made is still off route, and re-planned", () => {
   assert.ok(on.events.some((e) => e.kind === "off-route"));
 });
 
+/** From x = `fromX` to `toX` at `speedMs`, a fix a second whose noise drifts about 3 m (seeded), with the browser's heading only at 2 m/s or more. */
+function noisyRide(model: RideModel, state: RideState, seed: number, fromX: number, toX: number, speedMs: number) {
+  const rand = seeded(seed);
+  const gauss = () => Math.sqrt(-2 * Math.log(rand() + 1e-9)) * Math.cos(2 * Math.PI * rand());
+  const events: RideEvent[] = [];
+  const states: RideState[] = [];
+  let [ex, ey] = [0, 0];
+  for (let s = 0; s * speedMs <= Math.abs(toX - fromX); s++) {
+    ex = 0.8 * ex + 1.8 * gauss();
+    ey = 0.8 * ey + 1.8 * gauss();
+    const x = fromX + Math.sign(toX - fromX) * s * speedMs;
+    const r = step(model, state, fix(at(x + ex, ey), { accuracyM: 5, speedMs, headingDeg: speedMs >= 2 ? (toX > fromX ? 90 : 270) : null, at: (state.goodAt ?? 0) + 1000 }), "full");
+    state = r.state;
+    states.push(state);
+    events.push(...r.events);
+  }
+  return { state, states, events };
+}
+
+test("a slow rider going away from the start with noisy GPS is off route once, and stays so: one nearer fix is no U-turn", () => {
+  const model = withUTurn(rideModel({ ...straightRoute([stretch(0, 600, "G Street.", { street: "G Street" })]), geometry: { type: "LineString", coordinates: [at(0, 0), at(-600, 0)] } }));
+  for (const speedMs of [1.2, 1.8, 2.5]) {
+    for (let seed = 1; seed <= 40; seed++) {
+      const { state, states, events } = noisyRide(model, startState(), seed, 0, 140, speedMs);
+      assert.equal(events.filter((e) => e.kind === "off-route").length, 1, `${speedMs} m/s, ride ${seed}`);
+      const offAt = states.findIndex((s) => s.off);
+      assert.ok(states.slice(offAt).every((s) => s.off && !s.turned), `${speedMs} m/s, ride ${seed}: a re-route under way is not dropped`);
+      assert.equal(nextAction(model, state.progressM!, undefined, state)?.movement, "uturn");
+    }
+  }
+});
+
+test("a slow rider who does turn round is not said to be off the route on the way back, and is known to have turned", () => {
+  const model = withUTurn(rideModel({ ...straightRoute([stretch(0, 600, "G Street.", { street: "G Street" })]), geometry: { type: "LineString", coordinates: [at(0, 0), at(-600, 0)] } }));
+  for (const speedMs of [1.8, 2.5]) {
+    for (let seed = 1; seed <= 40; seed++) {
+      const { state, events } = noisyRide(model, startState(), seed, 80, 40, speedMs);
+      assert.deepEqual(events.filter((e) => e.kind !== "cue"), [], `${speedMs} m/s, ride ${seed}`);
+      assert.equal(state.turned, true, `${speedMs} m/s, ride ${seed}`);
+    }
+  }
+});
+
 /** A Street east 1000 m, left up B Street, then right onto C Street 100 m on. */
 function threeStreets(): RouteResponse {
   return {
@@ -3539,10 +3583,25 @@ test("a turn made, with the GPS up to 14 m off or a rough one, goes on to the ne
     assert.equal(nextAction(model, r.state.progressM!, undefined, r.state)?.street, "C Street");
     assert.ok(r.events.some((e) => e.cue?.street === "C Street"), `${off} m off: C Street is warned of`);
   }
-  // 20 m off the line after the turn: B Street stays up a few seconds more, then C Street, still warned of.
-  const wide = rideThrough(model, [at(900, 0), at(1000, 0), at(1020, 20), at(1020, 90)]);
-  assert.equal(wide.state.missed, undefined);
-  assert.ok(wide.events.some((e) => e.cue?.street === "C Street" && !e.urgent), wide.events.map((e) => e.spoken).join(" | "));
+  // Turned, but 16 to 26 m beside the line as drawn (a wide road): the card goes on with the rider, all the way up B Street.
+  for (const off of [16, 20, 26]) {
+    let { state } = rideThrough(model, [at(900, 0), at(1000 + off, 0)]);
+    const warned: string[] = [];
+    for (let y = 5; y <= 120; y += 5) {
+      const r = step(model, state, fix(at(1000 + off, y), { headingDeg: 0, speedMs: 5, at: state.goodAt! + 1000 }), "full");
+      state = r.state;
+      warned.push(...r.events.filter((e) => e.cue?.street === "C Street" && !e.urgent).map((e) => e.spoken));
+      if (y >= 10) assert.equal(nextAction(model, state.progressM!, undefined, state)?.street, "C Street", `${off} m beside the line, ${y} m up B Street`);
+    }
+    assert.ok(warned.length, `${off} m beside the line: C Street is warned of`);
+  }
+  // With no heading to go by, the card goes on once the next turn's "now" is said.
+  let { state } = rideThrough(model, [at(900, 0), at(1026, 0)], startState(), { headingDeg: null });
+  for (let y = 5; y <= 135; y += 5) {
+    const r = step(model, state, fix(at(1026, y), { headingDeg: null, speedMs: 5, at: state.goodAt! + 1000 }), "full");
+    state = r.state;
+    if (r.events.some((e) => e.urgent && e.cue?.street === "C Street")) assert.equal(nextAction(model, state.progressM!, undefined, state)?.street, "C Street");
+  }
 });
 
 test("a re-route's answer that took a while finds the rider where they are along it, not where they were", () => {
@@ -3593,7 +3652,7 @@ test("a turn straight after a stop is said in the stop's sentence where there is
   const said = (turnM: number, speedMs: number) => rideThrough(rideModel(route(turnM)), [at(400, 0), at(turnM, 0)], startState(), { speedMs }, speedMs);
   const near = said(500, 5.4).events;
   const stop = near.find((e) => e.cue?.kind === "stop")!;
-  assert.equal(stop.spoken, "You have reached stop 1, then left onto B Street.");
+  assert.equal(stop.spoken, "Stop 1, then left onto B Street.");
   assert.match(stop.turn!.spoken, /^In \d+ feet, left onto B Street\.$/, "the turn alone, for a stop marked done");
   assert.deepEqual(near.filter((e) => e.cue?.street === "B Street").map((e) => e.spoken), ["Left now onto B Street."]);
   // Slower, or the turn farther on: the stop's side, then the turn's own warning.
@@ -3611,4 +3670,40 @@ test("a turn first spoken of 4 s before it gets its 'now' at once, heard whole; 
   // Farther off, the warning and then the "now", as before.
   const far = rideThrough(model, [at(950, 0), at(1000, 0)], { ...startState(), speedMs: 5 }, { headingDeg: 90 });
   assert.equal(far.events.filter((e) => e.cue?.street === "B Street").length, 2);
+});
+
+test("a new road straight on just past a turn: with the turn's 'now' only its junction is said, not its name or its traffic", () => {
+  const route = threeStreets();
+  const flagged = { ...stretch(1012, 1140, "x: Continue onto Elgin Road, no signal mapped (Very high stress junction), busy road (LTS 3).", { street: "Elgin Road", tier: 3, turn: { movement: "straight", onto: "Elgin Road", control: "none", severity: "red" } as DescriptionEntry["turn"] }) };
+  const model = rideModel({ ...route, description: [route.description[0], { ...route.description[1], to_m: 1012 }, flagged, route.description[2]] } as RouteResponse);
+  const said = ride(model, "full", 900, 1100).events.map((e) => e.spoken);
+  assert.ok(said.includes("Left now onto B Street. Busy junction, no signal."), said.join(" | "));
+  assert.equal(said.filter((s) => s.includes("Elgin")).length, 0);
+});
+
+/** Out east to a stop and back the same way; `turnM`: a left that far back on the way home. */
+function stopAndBack(turnM = 400): RouteResponse {
+  return {
+    ...straightRoute([
+      stretch(0, 500, "A Street.", { street: "A Street" }),
+      { ...stretch(500, 500, "Stop 1 at 0.3 mi (0.5 km)."), kind: "via", via: 1 },
+      stretch(500, 500 + turnM, "A Street.", { street: "A Street" }),
+      stretch(500 + turnM, 1000, "Left onto B Street.", { street: "B Street", turn: turning("left", "B Street") }),
+    ]),
+    geometry: { type: "LineString", coordinates: [at(0, 0), at(500, 0), at(500 - turnM, 0), at(500 - turnM, turnM - 500)] },
+    leg_ends: [1, 3],
+    leg_arrival_sides: ["right", null],
+  } as RouteResponse;
+}
+
+test("a stop the line leaves back the way it came says to make a U-turn; a stop ridden on through does not", () => {
+  const model = rideModel(stopAndBack());
+  assert.equal(model.cues.find((c) => c.kind === "stop")?.text, "Stop 1. Destination on your right. Make a U-turn.");
+  const arrive = (m: RideModel) => rideThrough(m, [at(400, 0), at(495, 0)]).events.find((e) => e.cue?.kind === "stop")?.spoken;
+  assert.equal(arrive(model), "You have reached stop 1. Destination on your right. Make a U-turn.");
+  // A turn soon after it, in the same sentence.
+  assert.equal(arrive(rideModel(stopAndBack(30))), "Stop 1, then make a U-turn, then left.");
+  const through = stopAndBack();
+  const on = rideModel({ ...through, geometry: { type: "LineString", coordinates: [at(0, 0), at(500, 0), at(900, 0), at(900, 100)] } } as RouteResponse);
+  assert.equal(arrive(on), "You have reached stop 1. Destination on your right.");
 });

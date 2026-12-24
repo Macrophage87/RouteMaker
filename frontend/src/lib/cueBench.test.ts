@@ -72,9 +72,9 @@ test("a turn 75 ft after a stop is told of before its 'Left now', at an everyday
   const run = benchRun(fixture("capitol-hill-stop"), 12);
   const turn = run.model.cues.find((c) => c.kind === "turn" && c.index > run.model.cues.find((s) => s.kind === "stop")!.index)!;
   const told = run.heard.find((h) => h.event.turn?.cue?.index === turn.index)!;
-  assert.match(told.event.spoken, /then left onto 7th Street/);
-  // Cut by "Left now" only once "then left" has been heard.
-  assert.ok((told.endS ?? 0) - (told.startS ?? 0) > "You have reached stop 1, then left".length / 14, `${told.startS} to ${told.endS}`);
+  // The line leaves the stop back the way it came. Heard whole, not cut by "Left now".
+  assert.equal(told.event.spoken, "Stop 1, then make a U-turn, then left.");
+  assert.equal(told.cut ?? false, false);
 });
 
 test("a turn never said is found", () => {
