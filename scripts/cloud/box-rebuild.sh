@@ -1160,7 +1160,7 @@ services:
 $census_rebuild
   # refresh_places.py beside the build (box-places.sh). A service of its own, so that whatever finds
   # the build's container by its compose service (a memory sampler) never takes this one for it.
-  # Its cap: 7.0 GB was the most seen, file cache included (2026-12-23). First to go if the box
+  # Its cap is our default: 7.0 GB was the most seen, cache included (2026-12-23). First to go if the box
   # itself runs out of memory.
   places:
     extends: { file: compose.yaml, service: rebuild }
