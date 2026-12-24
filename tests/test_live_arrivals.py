@@ -10,6 +10,7 @@ import email.message
 import io
 import json
 import logging
+import re
 import urllib.error
 import urllib.request
 import urllib.response
@@ -288,6 +289,26 @@ def test_every_configured_feed_is_https_credited_and_its_key_documented() -> Non
             # The header, or the address only where the agency documents no header.
             assert bool(config.key_header) != bool(config.key_param), config.system
             assert config.key_env in operations, config.system
+
+
+def test_the_feeds_written_down_for_systems_not_on_the_map_yet_are_ready_to_paste(
+    tmp_path,
+) -> None:
+    sources = (REPO / "docs" / "SOURCES.md").read_text()
+    blocks = [json.loads(f"{{{b}}}") for b in re.findall(r'^"live": \{.*\}$', sources, re.M)]
+    systems = [{"id": f"s{i}", **block} for i, block in enumerate(blocks)]
+    path = tmp_path / "systems.json"
+    path.write_text(json.dumps({"systems": systems}))
+    mta, rail, bus = live_arrivals.feeds(path).values()
+    live_arrivals.feeds.cache_clear()
+    assert (mta.url, mta.key_env, mta.key_param) == (BUSTIME.url, "MTA_BUS_API_KEY", "key")
+    assert mta.credit == "Data: MTA, may not be real time"
+    for config, login in ((rail, "njt-rail"), (bus, "njt-bus")):
+        assert config.login == login and config.credit == "Data: NJ TRANSIT, may not be real time"
+        login_url = live_arrivals.njt_token.SERVICES[login].login_url
+        assert live_arrivals._allowed(login_url, live_arrivals.allowed_hosts({"s": config}))
+    # None of them is on until its system joins the map.
+    assert not {mta.url, rail.url, bus.url} & {c.url for c in live_arrivals.feeds().values()}
 
 
 # --- A key that can only go in the address (MTA BusTime) -----------------------------------------
