@@ -10505,7 +10505,8 @@ def _route_summary(row) -> dict:
         "archived_at": row.archived_at.isoformat() if row.archived_at else None,
         "opened_at": row.opened_at.isoformat() if row.opened_at else None,
         "replaced_by": row.replaced_by_id,
-        # The row's sketch, climb and quiet share (core.route_sketch); null before they are made.
+        # The row's sketch, climb, quiet share and street names (core.route_sketch); null before
+        # they are made.
         "figures": row.figures,
     }
 
@@ -10538,6 +10539,7 @@ def saved_routes_list(request):
     from django.db.models.functions import Coalesce
     from django.middleware.csrf import get_token
 
+    from . import route_sketch
     from .models import SavedRoute
 
     get_token(request)
@@ -10547,25 +10549,27 @@ def saved_routes_list(request):
         Coalesce("opened_at", "created_at").desc(), "-pk"
     )
     listed = list(rows.defer("line", "answer", "gpx"))
-    # A route saved before its figures were kept gets them now, once: its line and answer read
-    # this one time (core.route_sketch).
-    unmade = [r.pk for r in listed if r.figures is None]
-    if unmade:
-        from . import route_sketch
-
-        made = {}
+    # A route saved before its figures were kept gets them now, once, its line and answer read this
+    # one time (core.route_sketch). One that lacks only its streets has them added from its answer:
+    # its sketch is kept, as drawing 200 again takes many seconds.
+    unmade = {r.pk: r for r in listed if not route_sketch.made(r.figures)}
+    whole = [pk for pk, r in unmade.items() if r.figures is None]
+    for pks, fields in ((whole, ("line", "answer")), (unmade.keys() - whole, ("answer",))):
+        if not pks:
+            continue
         # A few at a time (a full account's first read after the figures came is 200 lines).
-        found = SavedRoute.objects.filter(pk__in=unmade).only("pk", "line", "answer")
-        for full in found.iterator(chunk_size=20):
-            made[full.pk] = route_sketch.figures(full.line, full.answer)
+        for full in SavedRoute.objects.filter(pk__in=pks).only("pk", *fields).iterator(20):
+            row = unmade[full.pk]
+            if row.figures is None:
+                was = {"figures__isnull": True}
+                figures = route_sketch.figures(full.line, full.answer)
+            else:
+                was = {"figures": row.figures}
+                figures = {**row.figures, "streets": route_sketch.streets(full.answer)}
             # An update, not a save: the route's own updated_at stays as the rider left it. Only
-            # while still unmade, so a version saved meanwhile keeps its own figures.
-            SavedRoute.objects.filter(pk=full.pk, figures__isnull=True).update(
-                figures=made[full.pk]
-            )
-        for r in listed:
-            if r.pk in made:
-                r.figures = made[r.pk]
+            # while the figures are as read, so a version saved meanwhile keeps its own.
+            SavedRoute.objects.filter(pk=full.pk, **was).update(figures=figures)
+            row.figures = figures
     return _private(
         JsonResponse(
             {
@@ -10655,6 +10659,12 @@ def _add_saved_route(request, versions: bool = True, prune: bool = True):
         not versions or not isinstance(make_room, int) or isinstance(make_room, bool)
     ):
         return _stress_error(400, "Not a saved route.", field="make_room")
+    # Add GPX in Load route: a full account refuses the save, as the connector's `prune` False
+    # does, so files added together never delete an archived route.
+    keep_archived = body.get("keep_archived", False)
+    if not isinstance(keep_archived, bool):
+        return _stress_error(400, "Say keep_archived as true or false.", field="keep_archived")
+    prune = prune and not keep_archived
     # The assistant's draft this saves (Save in Load route, or at the end of a ride on it): no
     # longer listed as a draft once saved. Only the site's own pages send it.
     from_draft = body.get("from_draft")

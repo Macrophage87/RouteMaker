@@ -6,10 +6,16 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from django.db import connection
+from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from test_accounts import ANSWER, LINE, addr, route_body, send, signed_in
+from test_shared_routes import body as shared_body
 
 from core import route_posts, route_sketch
 from core.models import SavedRoute
+from routemaker import unnamed
+from routemaker.describe import SERVICE_WORDS, UNNAMED_PATH, UNNAMED_ROAD, UNTRACED_STREET
 
 db = pytest.mark.django_db
 
@@ -50,6 +56,7 @@ def test_quiet_is_levels_1_and_2_of_all_the_metres() -> None:
     # A file's line has no answer: no climb or quiet share, said as unknown, never 0.
     assert route_sketch.figures(LINE, None)["climb_m"] is None
     assert route_sketch.figures(LINE, None)["quiet_pct"] is None
+    assert route_sketch.figures(LINE, None)["streets"] == []
 
 
 def test_a_climb_the_answer_does_not_know_is_not_a_figure() -> None:
@@ -61,6 +68,50 @@ def test_a_climb_the_answer_does_not_know_is_not_a_figure() -> None:
     assert route_sketch.climb_m(level) == 0.0 and route_sketch.climb_m(down) == 0.0
     stats = route_posts.stats_of(walk, "transit", date(2026, 12, 23))
     assert stats["climb_m"] is None and stats["descent_m"] is None
+
+
+def described(*stretches) -> dict:
+    """An answer whose description rides these (street, metres) in order, a turn between."""
+    like, entries, at = ANSWER["description"][0], [], 0
+    for street, metres in stretches:
+        entries.append({**like, "from_m": at, "to_m": at + metres, "street": street})
+        at += metres
+        crossed = {"kind": "junction", "from_m": at, "to_m": at, "street": "Crossed Road"}
+        entries.append({**like, **crossed})
+    return {**ANSWER, "description": entries}
+
+
+def test_the_streets_are_each_once_the_longest_ridden_first() -> None:
+    answer = described(
+        ("Fern Street", 300),
+        ("Rock Creek Trail", 250),
+        ("Leland Street", 100),
+        ("rock  creek trail", 200),
+    )
+    assert route_sketch.streets(answer) == ["Rock Creek Trail", "Fern Street", "Leland Street"]
+
+
+def test_a_way_with_no_name_is_not_a_street() -> None:
+    nameless = [
+        *(None, "", " ", UNNAMED_PATH, UNNAMED_ROAD, UNTRACED_STREET, "sidewalk"),
+        *SERVICE_WORDS.values(),
+        *unnamed.NAMES,
+    ]
+    beside = "path beside Beach Drive Northwest"
+    answer = described(*((street, 900) for street in nameless), (beside, 40), ("Alley Street", 30))
+    assert route_sketch.streets(answer) == [beside, "Alley Street"]
+
+
+def test_the_streets_are_few_and_short_and_never_fail_a_save() -> None:
+    many = described(*((f"{i} Street", 1000 - i) for i in range(60)), ("x" * 500, 5000))
+    out = route_sketch.streets(many)
+    assert len(out) == route_sketch.MAX_STREETS
+    assert out[0] == "x" * route_sketch.STREET_MAX and out[1] == "0 Street"
+    for answer in (None, {}, {"description": None}, {"description": "x"}, {"description": [1]}):
+        assert route_sketch.streets(answer) == []
+    # A stretch with no distances still names its street.
+    bare = {"description": [{"kind": "stretch", "street": "Fern Street"}]}
+    assert route_sketch.streets(bare) == ["Fern Street"]
 
 
 @db
@@ -83,6 +134,93 @@ class TestListed:
         kept = SavedRoute.objects.get(pk=rid)
         assert kept.figures == row["figures"]
         assert kept.updated_at == before
+
+    def test_a_route_saved_before_the_streets_gets_them_once(self) -> None:
+        client, user, csrf = signed_in()
+        answer = described(("Fern Street", 300), (UNNAMED_ROAD, 900))
+        planned = send(client, "post", "/api/me/routes", route_body(answer=answer), csrf)
+        assert planned.json()["figures"]["streets"] == ["Fern Street"]
+        file = route_body(source="gpx", gpx="<gpx/>", name="A file")
+        file.pop("answer")
+        opened = send(client, "post", "/api/me/routes", file, csrf)
+        assert opened.status_code == 201, opened.content
+        # As the release before kept them: figures, but no streets.
+        for row in SavedRoute.objects.filter(user=user):
+            old = {k: v for k, v in row.figures.items() if k != "streets"}
+            SavedRoute.objects.filter(pk=row.pk).update(figures=old)
+        dates = dict(SavedRoute.objects.values_list("pk", "updated_at"))
+
+        def listed():
+            with CaptureQueriesContext(connection) as asked:
+                rows = client.get("/api/me/routes", **addr()).json()["routes"]
+            heavy = [q["sql"] for q in asked if '"saved_route"."answer"' in q["sql"]]
+            return {r["id"]: r["figures"]["streets"] for r in rows}, len(heavy)
+
+        want = {planned.json()["id"]: ["Fern Street"], opened.json()["id"]: []}
+        assert listed() == (want, 1)
+        # Kept, the file's empty list too: no answer is read again, and no date moved.
+        assert listed() == (want, 0)
+        assert dict(SavedRoute.objects.values_list("pk", "updated_at")) == dates
+
+    def test_adding_the_streets_reads_no_line_and_keeps_the_sketch(self, monkeypatch) -> None:
+        """Drawing 200 sketches again took 19 s; the streets are in the answer alone."""
+        client, _user, csrf = signed_in()
+        answer = described(("Fern Street", 300))
+        ids = [
+            send(client, "post", "/api/me/routes", route_body(answer=answer), csrf).json()["id"]
+            for _ in range(2)
+        ]
+        old = {"sketch": [[1, 2], [3, 4]], "climb_m": 7.0, "quiet_pct": 8}
+        SavedRoute.objects.filter(pk=ids[0]).update(figures=old)
+        drawn = []
+        real = route_sketch.sketch
+        monkeypatch.setattr(route_sketch, "sketch", lambda line: drawn.append(1) or real(line))
+        with CaptureQueriesContext(connection) as asked:
+            rows = client.get("/api/me/routes", **addr()).json()["routes"]
+        assert {r["id"]: r["figures"] for r in rows}[ids[0]] == {**old, "streets": ["Fern Street"]}
+        assert SavedRoute.objects.get(pk=ids[0]).figures == {**old, "streets": ["Fern Street"]}
+        assert drawn == []
+        assert not [q["sql"] for q in asked if '"saved_route"."line"' in q["sql"]]
+        # One with no figures at all is still drawn, once.
+        SavedRoute.objects.filter(pk=ids[1]).update(figures=None)
+        client.get("/api/me/routes", **addr())
+        client.get("/api/me/routes", **addr())
+        assert drawn == [1]
+
+    @pytest.mark.parametrize("old", [None, {"sketch": None, "climb_m": 7.0, "quiet_pct": 8}])
+    def test_a_version_saved_while_the_list_is_read_keeps_its_figures(
+        self, monkeypatch, old
+    ) -> None:
+        client, _user, csrf = signed_in()
+        rid = send(client, "post", "/api/me/routes", route_body(), csrf).json()["id"]
+        SavedRoute.objects.filter(pk=rid).update(figures=old)
+        # As the release before saves it, during a deploy: figures without streets.
+        newer = {"sketch": [[0, 0], [9, 9]], "climb_m": 1.0, "quiet_pct": 2}
+        real = route_sketch.streets
+
+        def meanwhile(answer):
+            SavedRoute.objects.filter(pk=rid).update(figures=newer)
+            return real(answer)
+
+        monkeypatch.setattr(route_sketch, "streets", meanwhile)
+        client.get("/api/me/routes", **addr())
+        assert SavedRoute.objects.get(pk=rid).figures == newer
+
+    def test_a_shared_route_never_carries_the_figures(self) -> None:
+        client, _user, csrf = signed_in()
+        answer = described(("Fern Street", 300))
+        saved = send(client, "post", "/api/me/routes", route_body(answer=answer), csrf).json()
+        # A link refuses them, and what another rider is given for one has none.
+        sent = shared_body(answer=answer)
+        given = {**sent, "figures": saved["figures"]}
+        assert send(client, "post", "/api/shared-routes", given, csrf).status_code == 400
+        shared = send(client, "post", "/api/shared-routes", sent, csrf)
+        assert shared.status_code == 201, shared.content
+        read = Client().get(f"/api/shared-routes/{shared.json()['id']}", **addr())
+        assert read.status_code == 200 and "figures" not in read.json()
+        # Another account's list has only its own.
+        other, _their, _csrf = signed_in()
+        assert other.get("/api/me/routes", **addr()).json()["routes"] == []
 
     def test_a_new_version_makes_its_figures_again(self) -> None:
         client, _user, csrf = signed_in()

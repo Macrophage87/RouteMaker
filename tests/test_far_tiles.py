@@ -1,0 +1,194 @@
+"""The zoomed-out stress tiles drawn in the background (core.far_tiles)."""
+
+from __future__ import annotations
+
+import time
+
+import pytest
+from django.db import connection
+from django.test import override_settings
+from mvt import decode
+from test_stress_tiles import CENTRE, CLASSES, insert, tile_of, url
+
+from core import far_tiles, stress_tiles, tile_cache
+
+db = pytest.mark.django_db(transaction=True)
+BOX = (CENTRE[0] - 0.0005, CENTRE[1] - 0.0005, CENTRE[0] + 0.0005, CENTRE[1] + 0.0005)
+FAR = [tile_of(*CENTRE, z) for z in range(stress_tiles.MIN_ZOOM, far_tiles.MAX_ZOOM + 1)]
+
+
+@pytest.fixture(autouse=True)
+def one_tile_box():
+    with override_settings(COVERAGE_BBOX=BOX):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def no_quiet_wait(monkeypatch):
+    monkeypatch.setattr(far_tiles, "QUIET_S", 0)
+
+
+@pytest.fixture
+def live(segment_schemas):
+    live, _staging = segment_schemas
+    with connection.cursor() as cursor:
+        # On a long route, which every zoomed-out tile keeps.
+        cursor.execute(f"ALTER TABLE {live}.segment ALTER COLUMN trail_route SET DEFAULT 3")
+    insert(live, CLASSES)
+    return live
+
+
+def tag(generation: int = 0) -> str:
+    oid, optional, _ = stress_tiles.live_state()
+    return stress_tiles.etag_for(oid, optional, generation)
+
+
+def redraw() -> tile_cache.Predrawn:
+    return far_tiles.redraw(time.monotonic() + 60)
+
+
+def features(body: bytes):
+    """What a tile holds, in no order: ST_AsMVT's follows the rows'."""
+    return {
+        name: sorted(repr(feature) for feature in layer.features)
+        for name, layer in decode(body).items()
+    }
+
+
+@db
+def test_a_tile_drawn_from_the_copy_holds_what_the_live_table_draws(live, monkeypatch) -> None:
+    # A page at a time, so the copy is put together from several reads.
+    monkeypatch.setattr(far_tiles, "PAGES", 1)
+    assert redraw() == (len(FAR), 0, 0, 0)
+    drawn = 0
+    for tile in FAR:
+        body, current = tile_cache.get(tag(), *tile)
+        _oid, direct = stress_tiles.render(*tile, stress_tiles.live_state()[1])
+        assert current and features(body) == features(direct)
+        drawn += bool(direct)
+    assert drawn == len(FAR), "the comparison is of tiles with ways in them"
+    assert redraw() == (0, len(FAR), 0, 0), "nothing is due"
+
+
+def edit(live) -> None:
+    """As a road-panel edit bumps the map (`stress_edits.bump_generation`)."""
+    from django.db import transaction
+
+    from core.stress_edits import bump_generation
+
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute(f"SELECT osm_way_id FROM {live}.segment LIMIT 1")
+        bump_generation(live, [cursor.fetchone()[0]])
+
+
+@db
+def test_an_edit_leaves_the_zoomed_out_tiles_up_until_they_are_drawn_again(client, live) -> None:
+    redraw()
+    far, near = FAR[2], tile_of(*CENTRE, 12)
+    before = client.get(url(*far))
+    client.get(url(*near))
+    edit(live)
+    assert tile_cache.get(tag(1), *near) is None, "a street-level tile is drawn on request"
+
+    old = client.get(url(*far))
+    assert old.status_code == 200 and old.content == before.content
+    assert "ETag" not in old, "a browser must ask again for the redrawn one"
+
+    assert redraw().drawn == len(FAR)
+    new = client.get(url(*far))
+    assert new["ETag"] == tag(1)
+    assert client.get(url(*far), HTTP_IF_NONE_MATCH=new["ETag"]).status_code == 304
+
+
+@db
+def test_an_edit_during_the_redraw_starts_it_again(live, monkeypatch) -> None:
+    render, edits = stress_tiles.render, []
+
+    def edited_once(*args, **kwargs):
+        if not edits:
+            edits.append(1)
+            edit(live)
+        return render(*args, **kwargs)
+
+    monkeypatch.setattr(stress_tiles, "render", edited_once)
+    result = redraw()
+    assert result.left == 0
+    assert tile_cache.fresh(tag(1), far_tiles.MAX_ZOOM) == set(FAR)
+
+
+@db
+def test_an_edit_during_the_pre_draw_loses_no_later_tile(live, monkeypatch) -> None:
+    render, edits = stress_tiles.render, []
+
+    def edited_at_street_level(z, *args, **kwargs):
+        if z == 13 and not edits:
+            edits.append(1)
+            edit(live)
+        return render(z, *args, **kwargs)
+
+    monkeypatch.setattr(stress_tiles, "render", edited_at_street_level)
+    monkeypatch.setattr("core.mass_tiles.tiles_over_dc", lambda max_zoom=14: [])
+    tile_cache.predraw(workers=1)
+    assert tile_cache.get(tag(1), *tile_of(*CENTRE, 14)) is not None
+
+
+@db
+def test_one_redraw_at_a_time(live) -> None:
+    import psycopg
+
+    other = psycopg.connect(**connection.get_connection_params() | {"cursor_factory": None})
+    try:
+        other.execute("SELECT pg_advisory_lock(%s)", [far_tiles.LOCK_KEY])
+        with pytest.raises(far_tiles.NotDrawn, match="another redraw"):
+            redraw()
+    finally:
+        other.close()
+
+
+@db
+def test_a_read_that_times_out_leaves_the_tiles_and_the_pre_draw_goes_on(live, monkeypatch) -> None:
+    from django.db import OperationalError
+
+    def slow(state):
+        raise OperationalError("canceling statement due to statement timeout")
+
+    monkeypatch.setattr(far_tiles, "copy_ways", slow)
+    with pytest.raises(far_tiles.NotDrawn, match="statement timeout"):
+        redraw()
+    monkeypatch.setattr("core.mass_tiles.tiles_over_dc", lambda max_zoom=14: [])
+    assert tile_cache.predraw(workers=1) == (3, 0, 0, len(FAR))
+
+
+@db
+def test_the_hourly_run_says_what_it_drew_and_fails_when_it_drew_none(live, monkeypatch) -> None:
+    from config.procrastinate import redraw_far_tiles
+    from core.models import ScheduledRun
+
+    redraw_far_tiles(0)
+    run = ScheduledRun.objects.latest("started_at")
+    assert run.succeeded and "5 drawn, 0 already there" in run.detail
+
+    edit(live)
+
+    def times_out(*args, **kwargs):
+        raise stress_tiles.DrawTimedOut("probe")
+
+    monkeypatch.setattr(stress_tiles, "render", times_out)
+    with pytest.raises(RuntimeError, match="5 timed out"):
+        redraw_far_tiles(0)
+    assert not ScheduledRun.objects.latest("started_at").succeeded
+
+
+@db
+def test_a_table_put_in_place_without_a_column_starts_the_redraw_again(live, monkeypatch) -> None:
+    copy, swaps = far_tiles.copy_ways, []
+
+    def dropped_once(state):
+        if not swaps:
+            swaps.append(1)
+            with connection.cursor() as cursor:
+                cursor.execute(f"ALTER TABLE {live}.segment DROP COLUMN trail_bridge CASCADE")
+        copy(state)
+
+    monkeypatch.setattr(far_tiles, "copy_ways", dropped_once)
+    assert redraw() == (len(FAR), 0, 0, 0)
