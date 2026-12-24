@@ -6773,9 +6773,9 @@ TOOLS = [
             " address or street;"
             " returns up to five matches with [lon, lat]. Give near (a point of the route) to"
             " search around it: a road name such as 'Moore Road' exists in several counties."
-            " Each match's go_link opens RouteMaker's Go with that place as the destination,"
-            " starting from where the rider is: give it when they only want to ride there. For a"
-            " place you found elsewhere, search its name, or else its street address."
+            " Each match's go_link opens it in RouteMaker's Go as the destination, from where the"
+            " rider is: give it when they only want to ride there. For a place you found elsewhere,"
+            " search 'name, street address' and check the match is that place."
         ),
         "inputSchema": {
             "type": "object",
@@ -11601,8 +11601,8 @@ PLAYBOOK = (
     " traffic stress (LTS 1 calmest to 4, plus Avoid)."
     " Pick the ride type that fits: stress 80 for 'low stress', trailmaxxing for the calmest,"
     " novice for children or a new rider, bike-transit for bike plus Metro, else the one named"
-    " for the bike or ride. Pass place names as points. A rider who only wants to go to a place"
-    " gets find_place's go_link, not a plan. After a plan, say the busy parts, any"
+    " for the bike or ride. Pass place names as points. To send a rider to one place, even one"
+    " you found elsewhere, give find_place's go_link, not a plan. After a plan, say the busy parts, any"
     " closure and notice, and `why` when the route is much longer or the rider asks. Give"
     " distances in miles first, km in brackets. Share the link whole, with its # part: after a"
     " week only that part can plan the route again. Save to My routes only when asked. Planning"
