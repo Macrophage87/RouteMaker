@@ -6,13 +6,19 @@
 import { useEffect, useRef, useState } from "react";
 import { DRAFT_UNREACHABLE, listDrafts, type DraftSummary } from "../lib/drafts.ts";
 import { t } from "../lib/i18n.ts";
-import { loadRows, type LoadRow } from "../lib/loadRows.ts";
+import { SEARCH_FROM, foldTrips, loadRows, type LoadRow } from "../lib/loadRows.ts";
 import { listKept } from "../lib/offlineRouteStore.ts";
 import { sortKept, type KeptRoute } from "../lib/offlineRoutes.ts";
 import { MY_ROUTES, listRoutes, readRoute, type SavedRoute, type SavedSummary } from "../lib/savedRoutes.ts";
 import { readShared, type SharedRoute } from "../lib/sharedRoutes.ts";
 
 const SHOWN = 3;
+
+/** The popup's first rows: in a list long enough to fold, one trip's routes have one row, not all three. */
+function firstRows(saved: SavedSummary[], kept: KeptRoute[], drafts: DraftSummary[]): LoadRow[] {
+  const all = loadRows(saved, kept, false, drafts);
+  return (all.length > SEARCH_FROM ? foldTrips(all).map((trip) => trip.top) : all).slice(0, SHOWN);
+}
 
 export interface StartRoutesProps {
   signedIn: boolean;
@@ -38,7 +44,7 @@ export function StartRoutes({ signedIn, onRead, onOpenSaved, onOpenDraft, onOpen
     // Shown together, so no row moves under a finger as another list comes in.
     void Promise.all([signedIn ? listRoutes(origin) : null, signedIn ? listDrafts(origin) : null, listKept()]).then(([routes, found, all]) => {
       if (!live) return;
-      if (!signedIn || (routes && found)) onRead?.(Math.min(SHOWN, loadRows(routes ?? [], all, false, found ?? []).length));
+      if (!signedIn || (routes && found)) onRead?.(firstRows(routes ?? [], all, found ?? []).length);
       setSaved(routes ?? []);
       setDrafts(found ?? []);
       setKept(sortKept(all));
@@ -70,7 +76,7 @@ export function StartRoutes({ signedIn, onRead, onOpenSaved, onOpenDraft, onOpen
 
   /** The length alone; a draft also says the days it has left. */
   const figures = (row: LoadRow): string => row.facts.slice(0, row.kind === "draft" ? 2 : 1).map((fact) => fact.shown).join(" · ");
-  const rows = ready ? loadRows(saved, kept, false, drafts).slice(0, SHOWN) : [];
+  const rows = ready ? firstRows(saved, kept, drafts) : [];
   return (
     <>
       {rows.length > 0 && (

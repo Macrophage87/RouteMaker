@@ -42,6 +42,15 @@ test("the three last used, drafts among them, archived ones left out, each with 
   assert.deepEqual(rest, []);
 });
 
+test("in a long list, one trip's routes have one row, as in Load route's popup", async () => {
+  const ends = [[-77.0434, 38.9096], [-77.0063, 38.8973]];
+  const trip = (id: number, made: number) => saved(id, `Work v${id}`, made, { figures: { ends } });
+  const others = [saved(1, "Lake", 4), saved(2, "Market", 3), saved(3, "Mill", 2), saved(4, "Park", 1)];
+  answer({ "/api/me/routes": { routes: [trip(7, 9), trip(6, 8), trip(5, 7), ...others] }, "/api/me/drafts": { drafts: [] } });
+  const { screen } = await open();
+  assert.deepEqual(rows(screen).map((row) => row.split(" ")[0]), ["Work", "Lake", "Market"]);
+});
+
 test("a tap opens the route; one that answers after another was pressed opens nothing", async () => {
   let late: (body: unknown) => void = noop;
   answer({ "/api/me/routes": { routes: [saved(1, "First", 2), saved(2, "Second", 1)] }, "/api/me/routes/1": new Promise((r) => (late = r)), "/api/me/routes/2": saved(2, "Second", 1) });
