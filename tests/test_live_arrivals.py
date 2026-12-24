@@ -409,7 +409,7 @@ def test_a_stop_with_no_data_has_no_live_time_but_still_says_the_way(schedule) -
     descriptor = gtfs_rt._put(1, gtfs_rt._put(1, "b1") + gtfs_rt._put(5, "B10"))
     entity = gtfs_rt._put(1, "1") + gtfs_rt._put(3, descriptor + first + no_data)
     body = feed() + gtfs_rt._put(2, entity)
-    assert "1003" not in live_arrivals.index(gtfs_rt.parse(body)).at_stop
+    assert "1003" not in live_arrivals.read(CONFIGS["wmata-bus"], body, NOW).at_stop
     found, _ = arrivals(schedule, body)
     assert [(a.route, a.toward) for a in found] == [("B10", "Union Station Bus Bay")]
 
@@ -512,7 +512,8 @@ def test_a_feed_with_no_header_time_is_as_old_as_its_reading(schedule) -> None:
     feeds = live_arrivals.Feeds(fetch=Fetcher(body), clock=Clock(), wall=lambda: NOW - 10)
     reading = feeds.reading(CONFIGS["wmata-bus"])
     assert reading is not None and reading.timestamp == NOW - 10
-    assert not reading.stale(NOW) and reading.stale(NOW + live_arrivals.STALE_S)
+    assert not live_arrivals.stale(reading.timestamp, NOW)
+    assert live_arrivals.stale(reading.timestamp, NOW + live_arrivals.STALE_S)
 
 
 class Trickle:

@@ -1,0 +1,82 @@
+// The stop to get off by the phone's own fixes: "Get off here" is said there whatever the last hop's length, the train's
+// speed and how often fixes come; a stray fix far on, and a bus's way back along the same street, are still not taken.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { TransitStep } from "./api.ts";
+import type { LonLat } from "./geo.ts";
+import { onBoardLeg, onBoardStart, onBoardStep, type OnBoardState } from "./onBoard.ts";
+
+const MILE = 1609.34;
+const north = (m: number): LonLat => [-76.6, 39 + m / 111_195];
+
+/** A leg through stops at `along` metres of a street folded back on itself at `turnM` (never, by default). */
+function legOf(along: number[], afterS: number[], bus = false, turnM = Infinity) {
+  const at = (m: number) => north(m <= turnM ? m : 2 * turnM - m);
+  const step = { mode: bus ? "bus" : "rail", lines: ["Penn Line"], wait_s: 0, toward: "North", with_bike: false, stops: along.map((m, i) => ({ name: `S${i}`, point: at(m), after_s: afterS[i] })) } as unknown as TransitStep;
+  return { leg: onBoardLeg(step)!, at };
+}
+
+/** Rides it with a fix every `everyS`, the train at `where(t)` metres; what is said and when. */
+function ride(built: ReturnType<typeof legOf>, where: (t: number) => number, everyS: number, untilS: number, accuracyM = 10) {
+  let state: OnBoardState = onBoardStart(0);
+  const said: { t: number; text: string }[] = [];
+  for (let t = 1; t <= untilS; t += 1) {
+    const fix = t % everyS === 0 ? { point: built.at(where(t)), accuracyM, speedMs: null, headingDeg: null, at: t * 1000 } : null;
+    const out = onBoardStep(built.leg, state, t * 1000, fix);
+    state = out.state;
+    for (const text of out.said) said.push({ t, text });
+  }
+  return { said, state };
+}
+
+for (const everyS of [1, 15, 60]) {
+  test(`a fix each ${everyS} s: "Get off here" at the stop, hops of 0.5 to 8 miles at 25 to 80 mph`, () => {
+    for (const mph of [25, 40, 56, 67, 80]) {
+      for (const miles of [0.5, 0.8, 1, 1.5, 2, 2.3, 2.6, 3, 5, 8]) {
+        const v = mph * 0.44704;
+        const hop = miles * MILE;
+        const DOORS = 60;
+        const left = 1500 / v + DOORS;
+        const there = left + hop / v;
+        // The timetable is an hour behind, so only the fixes can say it.
+        const built = legOf([0, 1500, 1500 + hop], [0, 3600, 7200]);
+        const { said } = ride(built, (t) => (t < 1500 / v ? t * v : t < left ? 1500 : Math.min(1500 + hop, 1500 + (t - left) * v)), everyS, Math.ceil(there) + 200);
+        const off = said.find((s) => s.text === "Get off here: S2.");
+        const what = `${miles} mi at ${mph} mph: ${JSON.stringify(said)}`;
+        assert.ok(off, what);
+        assert.equal(said.length, 2, what);
+        assert.equal(said[0].text, "Next stop: S2. Get off there.", what);
+        // Not before it (150 m short counts as there), and by the second fix after it.
+        assert.ok(off.t >= there - 151 / v - 1 && off.t <= there + 2 * everyS + 1, `${what}; there at ${there}`);
+      }
+    }
+  });
+}
+
+test("one stray fix down the line moves nothing on, sure of itself or not", () => {
+  const built = legOf([0, 1500, 5000, 9000], [0, 100, 300, 500]);
+  for (const accuracyM of [40, 400]) {
+    let state = { ...onBoardStart(0) };
+    const v = 15;
+    for (let t = 1; t <= 120; t += 1) state = onBoardStep(built.leg, state, t * 1000, { point: north(t * v), accuracyM: 10, speedMs: v, headingDeg: null, at: t * 1000 }).state;
+    assert.equal(state.at, 1);
+    const stray = onBoardStep(built.leg, state, 121_000, { point: north(9000), accuracyM, speedMs: null, headingDeg: null, at: 121_000 });
+    assert.equal(stray.state.at, 1);
+    assert.deepEqual(stray.said, []);
+    assert.equal(stray.state.fixAt, state.fixAt, "not taken as where the train is");
+  }
+});
+
+test("a bus out and back along one street: nothing on the way out past the stop's other side, \"Get off here\" on the way back", () => {
+  // Turns round at 2,000 m; the rider gets off at 3,600 m, across the street from the stop at 400 m.
+  const along = [0, 400, 800, 1200, 1600, 2400, 2800, 3200, 3600];
+  const v = 8;
+  const built = legOf(along, along.map((m) => 3600 + m), true, 2000);
+  for (const everyS of [1, 15]) {
+    const { said } = ride(built, (t) => Math.min(3600, t * v), everyS, 600);
+    assert.equal(said.length, 2, JSON.stringify(said));
+    assert.ok(said[0].t * v > 3200 && said[0].t * v < 3700, JSON.stringify(said));
+    assert.equal(said[1].text, "Get off here: S8.");
+    assert.ok(said[1].t * v >= 3400 && said[1].t * v < 4000, JSON.stringify(said));
+  }
+});
