@@ -820,9 +820,9 @@ def test_a_run_with_few_changes_is_one_post(changed, settings, monkeypatch):
     assert "1 road rated, 1 changed level." in head and "tonight" in head and "⚠️" not in head
     road, moved, old, new, spot = change.splitlines()
     assert road == "**Oak Street**: LTS 2 → LTS 3"
-    assert moved == "What changed: speed 25 → 35 mph"
-    assert old == f"Old evidence: {PINNED['public_note']}"
-    assert new == f"New evidence: {RATED['why']}"
+    assert moved == "Changed: speed 25 → 35 mph"
+    assert old == f"Was: {PINNED['public_note']}"
+    assert new == f"Now: {RATED['why']}"
     assert spot.startswith("Map: <https://beta.example.org/#at=-7")
     # A night with nothing to do says so; a change put back after a map update is not a change.
     home_update(changed)
@@ -860,13 +860,21 @@ def test_a_road_the_queue_has_no_name_for_is_named_from_osm(
 def test_a_post_says_a_survey_moved_it_and_cuts_long_old_evidence(changed):
     from core import rating_feed
 
-    asked = f"<road>\n{agent.OLD_WHY}{'long words ' * 60}\n</road>"
-    draft = agreed(changed, source=RerateDraft.Source.SURVEY, asked=asked)
+    def asked(source, moved):
+        road = agent.Road("k", source, WAY, [WAY], "Oak", 2.0, "long words\n" * 60, moved, [])
+        return {"source": source, "asked": road.text()}
+
+    draft = agreed(changed, **asked(RerateDraft.Source.SURVEY, "riders answered at a spot"))
     _road, moved, old, _new = rating_feed.entry(draft, [2.0]).splitlines()
-    assert moved == "What changed: riders' survey answers"
-    assert old.endswith("…") and len(old) <= len("Old evidence: ") + rating_feed.OLD_MAX
+    assert moved == "Changed: riders' survey answers"
+    assert old.endswith("…") and len(old) <= len("Was: ") + rating_feed.OLD_MAX
+    wrong_note = "note disagrees with facts (says 2 lanes each way, the map has 1)"
+    draft = agreed(changed, key="k2", **asked(RerateDraft.Source.FACTS_CHANGED, wrong_note))
+    assert rating_feed.entry(draft, [2.0]).splitlines()[1] == (
+        "Changed: our old note did not match the map (says 2 lanes each way, the map has 1)"
+    )
     # A draft that kept none of its rater's words is still posted.
-    draft = agreed(changed, key="k2")
+    draft = agreed(changed, key="k3")
     assert len(rating_feed.entry(draft, [2.0]).splitlines()) == 2
 
 

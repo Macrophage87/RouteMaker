@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 GAP_S = 1.0  # between messages: Discord takes about five in five seconds on one channel
 # The most changes a run lists in its one post; more go in a thread (our default, unmeasured).
 FEW = 5
-OLD_MAX = 300  # characters of the old evidence shown (our default, unmeasured)
+OLD_MAX = 200  # characters of the old evidence shown (our default, unmeasured)
 RETRY_MAX_S = 10.0  # the longest wait before the one retry Discord's 429 gets
 
 
@@ -56,20 +56,22 @@ def _before(draft) -> list[float]:
 def entry(draft, before: list[float], site: str = "", point: tuple | None = None) -> str:
     """One change's lines: the road and its levels, what changed, the old and new evidence, and
     the spot on the map."""
+    from .rated_facts_live import NOTE_DISAGREES
     from .rerate_agent import basis  # it imports this module
 
     new = _level(float(draft.level))
     levels = f"{' and '.join(map(_level, before))} → {new}" if before else new
     changed, old = basis(draft.asked or "")
-    if not changed and draft.source == draft.Source.SURVEY:
+    if draft.source == draft.Source.SURVEY:
         changed = "riders' survey answers"
+    changed = changed.replace(NOTE_DISAGREES, "our old note did not match the map")
     if len(old) > OLD_MAX:
         old = old[: OLD_MAX - 1].rstrip() + "…"
     lines = [f"**{draft.name or 'Unnamed Road'}**: {levels}"]
     for label, words in (
-        ("What changed", changed.replace("->", "→")),
-        ("Old evidence", old),
-        ("New evidence", " ".join(str(draft.why or "").split())),
+        ("Changed", changed.replace("->", "→")),
+        ("Was", old),
+        ("Now", " ".join(str(draft.why or "").split())),
     ):
         if words:
             lines.append(f"{label}: {words}")

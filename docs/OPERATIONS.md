@@ -7420,10 +7420,9 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   `rating-changes`, or its id): the roads rated and changed, the spend, and a warning where the run
   or the facts check before it did not finish. Up to `FEW` (5, our default, unmeasured) changes are
   in the post where they fit; more go in a thread under it, or in the channel where the bot may not
-  make one. Each says what changed since the road was rated, with the old and the new evidence. A
-  road is named from OpenStreetMap, or by its route number. A level kept the same, or put back after
-  a map update, is not a change. A failed post is not tried again; the run line says "not posted to
-  Discord".
+  make one. Each gives the road's name or route number, what changed, and the old and new evidence.
+  A level kept the same, or put back after a map update, is not a change. A failed post is not tried
+  again; the run line says "not posted to Discord".
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail
