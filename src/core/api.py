@@ -4773,9 +4773,9 @@ class TransitOut(Schema):
     note_kinds: list[str] = Field(
         default_factory=list,
         description=(
-            "Each of `notes`' kind, in the same order: `idle` a line not running, `rule` a bike"
-            " rule on board, `dock` a dock counted now, `times` where the times are from, `warning`"
-            " anything else. A note past the end of this list is a `warning`."
+            "Each of `notes`' kind, in the same order: `idle` a line not running, or"
+            " one that bars bikes and the trip does not take, `rule` a bike rule on board, `dock`"
+            " a dock counted now, `times` where the times are from, `warning` anything else. A note past the end of this list is a `warning`."
         ),
     )
     day_type: Literal["weekday", "saturday", "sunday"]
@@ -4784,7 +4784,8 @@ class TransitOut(Schema):
     bike_blackout: bool = Field(
         description=(
             "Own Bike + 🚆🚌 on a Metro blackout date: no option takes the bike on Metro, and"
-            " the notes say so; one may park it at a station (`parked_at`)."
+            " the notes say so; one may park it at a station (`parked_at`), whose own"
+            " `parked_note` says it when it is chosen."
         )
     )
     scheduled: bool

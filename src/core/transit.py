@@ -291,6 +291,7 @@ EVERY_STATION_TAKES_A_BIKE = True
 SYSTEMS_PATH = Path(__file__).resolve().parent / "transitdata" / "systems.json"
 BLACKOUTS_PATH = Path(__file__).resolve().parent / "transitdata" / "metro-bike-blackouts.json"
 METRO_SYSTEM = "wmata-rail"
+METRO_NAME = "Metro"  # its name in systems.json, which a leg carries
 TYPICAL_PATH = Path(__file__).resolve().parent / "transitdata" / "metro-typical.json"
 
 
@@ -332,12 +333,15 @@ def blackout_words(day: date) -> str:
     return t("Bikes aren't allowed on Metro today ({day}).", day=day_said(day))
 
 
+def blackout_parked_words(day: date, place: str) -> str:
+    """The same on a trip that parks the bike for it, in one line with where."""
+    return t("No bikes on Metro today ({day}): park at {place}.", day=day_said(day), place=place)
+
+
 # The holiday note in English (`holiday_words` says it in the language in force). Metro on its
 # typical timetable has no holiday timetable: a holiday runs the typical file's `holiday` day
 # type (Sunday), and the note says that instead.
-HOLIDAY_WORDS = (
-    "Today is a federal holiday: each system's holiday timetable is used, as it publishes it."
-)
+HOLIDAY_WORDS = "Holiday: each system on its holiday timetable."
 # Said in English whatever the language: the app finds these two among the notes by their words
 # and says them itself, translated (frontend/src/lib/transit.ts SAID_IN_TIMES).
 SCHEDULED_WORDS = "Scheduled service: check for track work and service alerts before you go."
@@ -4667,25 +4671,15 @@ def holiday_words(
     typical = {s.name for s in schedule.systems if s.typical} if schedule is not None else set()
     used = {leg.system for leg in option.legs if leg.transit}
     if not used & typical:
-        return t(
-            "Today is a federal holiday: each system's holiday timetable is used, as it publishes"
-            " it."
-        )
+        return t("Holiday: each system on its holiday timetable.")
     kind = _typical_doc()["holiday"]
     said = schedule.metro_day if schedule is not None else None
     if said is not None and said[0] == service_day and said[1] != kind:
-        return t(
-            "Today is a federal holiday, but WMATA's live trains show Metro's weekday timetable"
-            " running."
-        )
+        return t("Holiday, but live trains show Metro on its weekday timetable.")
     day = {"sunday": t("Sunday"), "saturday": t("Saturday")}.get(kind, kind.capitalize())
     if used <= typical:
-        return t("Today is a federal holiday: Metro is planned on its {day} timetable.", day=day)
-    return t(
-        "Today is a federal holiday: Metro is planned on its {day} timetable; the others, their"
-        " holiday timetables.",
-        day=day,
-    )
+        return t("Holiday: Metro on its {day} timetable.", day=day)
+    return t("Holiday: Metro on its {day} timetable, the others on their holiday ones.", day=day)
 
 
 def _notes(plan: Plan, rules: dict[str, str], later: bool = False) -> list[str]:
@@ -4715,11 +4709,19 @@ def _notes(plan: Plan, rules: dict[str, str], later: bool = False) -> list[str]:
     return notes
 
 
-def parked_words(option: Option) -> str | None:
-    """The flag on a trip that parks the rider's own bike, in one short sentence; else None."""
+def parked_for_metro_ban(option: Option, day: date | None) -> bool:
+    """Whether a trip parks the bike because of Metro's ban on the blackout date `day`."""
+    return day is not None and any(leg.no_bike and leg.system == METRO_NAME for leg in option.legs)
+
+
+def parked_words(option: Option, blackout: date | None = None) -> str | None:
+    """The flag on a trip that parks the rider's own bike, in one short sentence; else None.
+    `blackout`: the plan's blackout date, said in it where it is why."""
     place = option.parked_at
     if place is None:
         return None
+    if blackout is not None and parked_for_metro_ban(option, blackout):
+        return blackout_parked_words(blackout, place)
     at = next(i for i, leg in enumerate(option.legs) if leg.parks)
     first = next(leg for leg in option.legs[at:] if leg.transit)
     if not first.no_bike:
@@ -4737,16 +4739,24 @@ def far_dock_words(dock: str) -> str:
 
 # A line's service note (`_idle`), always English: "VRE Manassas Line: no service at this time."
 _IDLE_NOTE = re.compile(r": no (?:weekend |holiday )?service\b")
+# Its trains run with no bike aboard: of the trip only where it takes that line.
+_NO_BIKES_NOTE = re.compile(r"^(.+): no bikes on board at this time\.$")
 
 
 def note_kind(note: str, plan: Plan, rules: dict[str, str]) -> str:
-    """What a note is about, so the app need not read its sentence: `idle` a line not running,
+    """What a note is about, so the app need not read its sentence: `idle` a line not running, or
+    one that bars bikes and that the trip does not take,
     `rule` a system's bike rule, `dock` a dock counted now, `times` where the times are from (the
     app says these four elsewhere, or out of the way); else `warning`, always shown."""
     if note in (LIVE_WORDS, SCHEDULED_WORDS):
         return "times"
     if _IDLE_NOTE.search(note):
         return "idle"
+    no_bikes = _NO_BIKES_NOTE.match(note)
+    if no_bikes:
+        line = no_bikes[1].lower()
+        used = (name.lower() for leg in plan.legs if leg.transit for name in leg.lines)
+        return "warning" if any(line.endswith(name) for name in used) else "idle"
     if any(leg.mode == TAKE and leg.to and note == far_dock_words(leg.to) for leg in plan.legs):
         return "dock"
     if any(r and note == f"{name}: {r[0].lower()}{r[1:]}" for name, r in rules.items()):
@@ -4761,6 +4771,11 @@ def block(plan: Plan, schedule: Schedule | None = None, later: bool = False) -> 
     total = option.total_s
     rules = {s.name: s.rule for s in schedule.systems} if schedule is not None else {}
     notes = _notes(plan, rules, later)
+    # Own Bike + 🚆🚌 on a blackout date: no option takes a bike on Metro, and it is said, in the
+    # trip's own flag where it parks the bike for it (`parked_words`).
+    blackout = blackout_day(plan.moment) if plan.mode == presets.BIKE_TRANSIT else None
+    if parked_for_metro_ban(option, blackout):
+        notes = [note for note in notes if note != blackout_words(blackout)]
     steps = []
     last_index = len(option.legs) - 1
     for index, leg in enumerate(option.legs):
@@ -4849,7 +4864,7 @@ def block(plan: Plan, schedule: Schedule | None = None, later: bool = False) -> 
                 "ride_m": round(sum(line_length(g) for g in o.legs if g.mode in (RIDE, SHARE))),
                 "elevator_out": any(leg.elevator_out for leg in o.legs),
                 "parked_at": o.parked_at,
-                "parked_note": parked_words(o),
+                "parked_note": parked_words(o, blackout),
                 "legs": option_legs(o),
             }
             for index, o in enumerate(plan.options)
@@ -4859,9 +4874,7 @@ def block(plan: Plan, schedule: Schedule | None = None, later: bool = False) -> 
         "day_type": plan.when.day_type,
         "band": None,
         "holiday": plan.when.holiday,
-        # Own Bike + 🚆🚌 on a blackout date: no option takes a bike on Metro, and it is said.
-        "bike_blackout": plan.mode == presets.BIKE_TRANSIT
-        and blackout_day(plan.moment) is not None,
+        "bike_blackout": blackout is not None,
         "scheduled": option.scheduled,
         # A departure on the chosen trip is WMATA's prediction (its step says "live").
         "live_times": live_times,

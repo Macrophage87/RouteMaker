@@ -916,9 +916,13 @@ def test_a_line_that_does_not_run_at_weekends_drops_out_and_is_said_plainly(sche
     saturday = plan_bike(schedule, NOMA, BALTIMORE, at(2026, 10, 3, 10, 0))
     assert "MARC Camden Line: no weekend service." in saturday.notes
     assert transit.note_kind("MARC Camden Line: no weekend service.", saturday, {}) == "idle"
-    # No bikes on a train that runs changes the trip, whichever line: it is shown.
+    # No bikes on a train that runs is a warning only on a trip that takes that line.
     no_bikes = "MARC Penn Line: no bikes on board at this time."
-    assert transit.note_kind(no_bikes, saturday, {}) == "warning"
+    penn = next(o for o in saturday.options if any("Penn Line" in g.lines for g in o.legs))
+    assert transit.note_kind(no_bikes, transit.choose(saturday, penn.key), {}) == "warning"
+    assert transit.note_kind(no_bikes, transit.choose(saturday, "direct"), {}) == "idle"
+    camden = "MARC Camden Line: no bikes on board at this time."
+    assert transit.note_kind(camden, transit.choose(saturday, penn.key), {}) == "idle"
     assert not any("Camden Line" in leg.lines for o in saturday.options for leg in o.legs)
     # On a weekday the Camden Line runs, but from Washington only in the evening.
     weekday = plan_bike(schedule, NOMA, BALTIMORE, at(2026, 9, 30, 12, 0))
@@ -2192,7 +2196,7 @@ def test_a_holiday_on_typical_metro_says_its_sunday_timetable() -> None:
     metro = next(o for o in plan.options if o.scheduled)
     assert {leg.system for leg in transit_legs(metro)} == {"Metro"}
     notes = transit.block(transit.choose(plan, metro.key), typical)["notes"]
-    assert "Today is a federal holiday: Metro is planned on its Sunday timetable." in notes
+    assert "Holiday: Metro on its Sunday timetable." in notes
     assert transit.HOLIDAY_WORDS not in notes
 
 
