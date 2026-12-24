@@ -6625,8 +6625,7 @@ puts it, at most two presses away.
   311" with that problem chosen (the note, the text or DC 311 online and Copy as before). Large
   text (which replaced Big text, 2026-10-20) has the text-size icon; Where am I? (which re-centres
   too) and End ride have icons too.
-- **Icons**: `lib/iconPaths.ts` (the mockup's own line icons, minus Work, plus cargo,
-  text size, tree and bikeshare) drawn by `Icon.tsx` (or `lineIcon` in createElement
+- **Icons**: `lib/iconPaths.ts` (redrawn 2026-12-24; how to draw one is at its top) drawn by `Icon.tsx` (or `lineIcon` in createElement
   modules), always `aria-hidden` beside words.
 
 `lib/goPlan.test.ts` holds the pure parts and the wiring; `scripts/a11y/check.mjs` drives Go,
