@@ -10,17 +10,18 @@ import type { RouteResponse } from "./api.ts";
 import { abbreviateStreet } from "./course.ts";
 import { cueRows } from "./cueSheetPdf.ts";
 import { haversineM, type LonLat } from "./geo.ts";
+import { bearingOf, moved, onLine, straightOn } from "./lineTrack.ts";
 import {
   GPS_WEAK_SAID,
   POOR_FIX_M,
   PASSED_M,
   pointAt,
+  isWarning,
   rideModel,
+  saidLater,
   startState,
   step,
   weighFix,
-  estimateStep,
-  weakNoteAfterMs,
   type Cue,
   type GpsWeakness,
   type RideEvent,
@@ -29,6 +30,7 @@ import {
   type RideState,
   type Verbosity,
 } from "./navigate.ts";
+import { estimateStep, weakNoteAfterMs } from "./estimate.ts";
 import { CueRecorder } from "./cueRecorder.ts";
 import { Announcer, Voice, chimeOf, type SpeechApi, type UtteranceLike } from "./rideOutput.ts";
 import { chimeMs, cueMark } from "./cueTone.ts";
@@ -84,7 +86,7 @@ export interface Heard {
 }
 
 export interface Finding {
-  rule: "missing" | "side" | "late" | "cut" | "after-passed" | "bend";
+  rule: "missing" | "side" | "late" | "cut" | "after-passed" | "bend" | "warning";
   cue: number | null;
   atM: number;
   words: string;
@@ -119,26 +121,6 @@ function seedOf(text: string): number {
   return h >>> 0;
 }
 
-const R = 6371008.8;
-
-/** A point `metres` from `p` on a bearing (degrees from north). */
-export function moved(p: LonLat, bearingDeg: number, metres: number): LonLat {
-  const b = (bearingDeg * Math.PI) / 180;
-  const dLat = (metres * Math.cos(b)) / R;
-  const dLon = (metres * Math.sin(b)) / (R * Math.cos((p[1] * Math.PI) / 180));
-  return [p[0] + (dLon * 180) / Math.PI, p[1] + (dLat * 180) / Math.PI];
-}
-
-/** Degrees from north, a to b. */
-export function bearingOf(a: LonLat, b: LonLat): number {
-  const la = (a[1] * Math.PI) / 180;
-  const lb = (b[1] * Math.PI) / 180;
-  const dl = ((b[0] - a[0]) * Math.PI) / 180;
-  const y = Math.sin(dl) * Math.cos(lb);
-  const x = Math.cos(la) * Math.sin(lb) - Math.sin(la) * Math.cos(lb) * Math.cos(dl);
-  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
-}
-
 /** The line's bend at `m`: its bearing over the `span` metres after, less the bearing over the `span` before; + is right. */
 export function bendAt(model: RideModel, m: number, span = 25): number | null {
   if (m - span < 0 || m + span > model.lengthM) return null;
@@ -170,17 +152,11 @@ export function syntheticTrack(model: RideModel, speedMs: number, variant: Varia
     let point: LonLat;
     let heading: number;
     if (variant === "missed-turn" && missAtM !== null && m > missAtM) {
-      const before = pointAt(model, Math.max(0, missAtM - 20));
-      const at = pointAt(model, missAtM);
-      heading = bearingOf(before, at);
-      point = moved(at, heading, m - missAtM);
+      ({ point, headingDeg: heading } = straightOn(model, missAtM, m - missAtM));
       if (m - missAtM > 250) break;
       m = missAtM;
     } else {
-      const a = pointAt(model, Math.max(0, m - 3));
-      const b = pointAt(model, Math.min(model.lengthM, m + 3));
-      heading = bearingOf(a, b);
-      point = pointAt(model, m);
+      ({ point, headingDeg: heading } = onLine(model, m));
     }
     const across = (rand() * 2 - 1) * NOISE_M;
     point = moved(point, heading + 90, across);
@@ -333,7 +309,7 @@ export function benchRun(fixture: CueFixture, mph: number, variant: Variant = "s
     trace: (what, text) => log.voice(what, text, clock.now),
   });
   const announcer = new Announcer(
-    (said) => voice.speak(said.text, said.urgent, said.after, chimeOf(said.mark)),
+    (said) => voice.speak(said.text, said.urgent, said.after, chimeOf(said.mark), said.again, said.keep),
     () => clock.now,
     (fn, ms) => clock.later(fn, ms) as unknown as ReturnType<typeof setTimeout>,
     (timer) => clock.cancel(timer as unknown as number),
@@ -364,18 +340,17 @@ export function benchRun(fixture: CueFixture, mph: number, variant: Variant = "s
       const h: Heard = { madeS: fix.at / 1000, atM: track.alongM[i], event };
       heard.push(h);
       byText.set(event.spoken, h);
-      const respoken = event.respoken;
       const again =
-        respoken &&
+        event.respoken &&
         (() => {
-          const text = state.progressM === null ? event.spoken : respoken(state.progressM);
+          const text = saidLater(event, state);
           if (text) {
             byText.set(text, h);
             log.alias(text, event.spoken);
           }
           return text;
         });
-      announcer.say(event.spoken, event.urgent, event.after, again, cueMark(event));
+      announcer.say(event.spoken, event.urgent, event.after, again, cueMark(event), !event.urgent && !!event.cue && isWarning(event.cue));
     }
     if (variant === "missed-turn" && state.off) {
       // Off route found: the re-plan would take over from here.
@@ -400,7 +375,7 @@ export function rules(model: RideModel, heard: readonly Heard[], speedMs: number
     const head = cue.joined ? [...turns].reverse().find((c) => c.atM < cue.atM && !c.joined) : undefined;
     // Its own warnings (not the "Continue on ..." said after it, which has no phase), and a jog head's early ones.
     const mine = heard.filter(
-      (h) => h.event.phase !== undefined && h.event.cue && (h.event.cue.index === cue.index || (head && h.event.cue.index === head.index && h.event.phase !== "now")),
+      (h) => h.event.phase !== undefined && h.event.cue && (h.event.cue.index === cue.index || h.event.turn?.cue?.index === cue.index || (head && h.event.cue.index === head.index && h.event.phase !== "now")),
     );
     const before = mine.filter((h) => said(h) && (h.startS ?? Infinity) <= arriveS + PASSED_M / speedMs);
     const words = cue.text;
@@ -428,6 +403,14 @@ export function rules(model: RideModel, heard: readonly Heard[], speedMs: number
         out.push({ rule: "side", cue: cue.index, atM: cue.atM, words: `${words} but the line bends ${bend > 0 ? "right" : "left"} ${Math.abs(bend).toFixed(0)} degrees there` });
       }
     }
+  }
+  // A safety warning (a busy junction or road, a walk, a bike lane's end) never heard before the rider is there.
+  for (const cue of model.cues) {
+    if (!isWarning(cue)) continue;
+    const heardIt = heard.some(
+      (h) => ((h.event.cue?.index === cue.index && said(h)) || (h.event.warned?.index === cue.index && h.startS !== undefined && !h.cut)) && (h.startS ?? Infinity) <= (cue.atM + PASSED_M) / speedMs,
+    );
+    if (!heardIt) out.push({ rule: "warning", cue: cue.index, atM: cue.atM, words: `${cue.text} was never said` });
   }
   // A sentence cut off by one about another cue or the ride (two cues on top of each other); a cue's "now" cutting
   // its own warning short is the plan (the turn is what matters then).

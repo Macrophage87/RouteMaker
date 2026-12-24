@@ -126,7 +126,7 @@
   820 s   6598 m  #12 left Sprayer St advance: "In 700 feet, left onto Sprayer Street." -> said
   837 s   6735 m  #12 left Sprayer St prepare: "In 250 feet, left onto Sprayer Street." -> said
   845 s   6799 m  #12 left Sprayer St now (urgent): "Left now onto Sprayer Street." -> said
-  846 s   6808 m  #13 left Ackley St advance: "In 350 feet, left onto Ackley Street." -> held 1.6 s
+  846 s   6808 m  #13 left Ackley St advance: "In 350 feet, left onto Ackley Street." -> held 1.6 s, as "In 300 feet, left onto Ackley Street."
   850 s   6840 m  #13 left Ackley St prepare: "In 250 feet, left onto Ackley Street." -> held 4.0 s, as "In 170 feet, left onto Ackley Street."
   858 s   6904 m  #13 left Ackley St now (urgent): "Left now onto Ackley Street." -> said
   859 s   6912 m  #14 right Shirley St advance: "In 700 feet, right onto Shirley Street." -> held 3.0 s, as "In 600 feet, right onto Shirley Street."

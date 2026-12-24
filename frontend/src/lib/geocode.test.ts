@@ -31,6 +31,7 @@ import {
   startBiasPoint,
   namesCityOutside,
   namesQuery,
+  nameFit,
   nearestFirst,
   hasStreetAddress,
   KIND_SEARCHES,
@@ -940,6 +941,141 @@ test("the places that answer the words by name come first, then the rest, each n
   const silverSpring = at("Grocery Outlet", "Rock Creek Shopping Center, Silver Spring", -77.05, 38.99);
   const westminster = at("Grocery Outlet", "Carroll Meadows, Westminster", -77.0, 39.57);
   assert.deepEqual(nearestFirst([fallsChurch, westminster, silverSpring], SCOTT_CIRCLE, "grocery"), [silverSpring, fallsChurch, westminster]);
+});
+
+// The site's own answers for public places, in its order (GET /api/geocode, searched from downtown Washington,
+// 2026-12-24): [name, OSM key, value, lon, lat].
+const ANSWERS: Record<string, [string, string, string, number, number][]> = {
+  "Union Station": [
+    ["Union Station", "railway", "station", -77.007414, 38.897766],
+    ["Union Station Plaza", "leisure", "park", -77.006481, 38.896517],
+    ["Union Station Drive Northeast", "highway", "tertiary", -77.007625, 38.897189],
+    ["Union Station Bus Deck Access", "highway", "footway", -77.006322, 38.899068],
+  ],
+  "Lincoln Memorial": [
+    ["Lincoln Memorial", "leisure", "park", -77.050211, 38.889265],
+    ["Lincoln Memorial", "building", "yes", -77.050172, 38.889214],
+    ["Lincoln Memorial Circle Northwest", "highway", "tertiary", -77.049398, 38.89027],
+    ["Lincoln Memorial Circle Southwest", "highway", "pedestrian", -77.049045, 38.888875],
+  ],
+  "Union Market": [
+    ["Union Market", "amenity", "marketplace", -76.997405, 38.90861],
+    ["Union Market", "place", "neighbourhood", -76.998458, 38.908782],
+    ["Union Market ACE Hardware", "shop", "hardware", -77.002257, 38.906583],
+    ["i5 Union Market", "building", "apartments", -77.001514, 38.907901],
+    ["The Lanes at Union Market", "building", "apartments", -76.999589, 38.907003],
+    ["Ledger Union Market", "building", "apartments", -76.999298, 38.909477],
+  ],
+  "Union Station Drive": [
+    ["Union Station Drive Northeast", "highway", "tertiary", -77.007625, 38.897189],
+    ["Union Station", "railway", "station", -77.007414, 38.897766],
+    ["Washington Union Station", "tourism", "attraction", -77.006146, 38.897643],
+  ],
+  "Takoma Metro": [
+    ["Takoma", "railway", "station", -77.017897, 38.97563],
+    ["Takoma Metro", "amenity", "bicycle_rental", -77.016835, 38.975249],
+    ["Metro Village Apartments", "building", "apartments", -77.018668, 38.976264],
+  ],
+  "Bethesda": [
+    ["Bethesda", "place", "city", -77.094245, 38.984682],
+    ["Bethesda", "boundary", "statistical", -77.123359, 38.981273],
+    ["Bethesda", "railway", "station", -77.094167, 38.984377],
+    ["Bethesda-Chevy Chase High School", "amenity", "school", -77.089697, 38.986863],
+    ["Bethesda Bagels", "amenity", "fast_food", -77.004808, 38.876745],
+    ["Bethesda Baptist Church", "amenity", "place_of_worship", -76.986245, 38.911209],
+  ],
+  "Lincoln Mem": [
+    ["Lincoln Memorial", "leisure", "park", -77.050211, 38.889265],
+    ["Lincoln Memorial", "building", "yes", -77.050172, 38.889214],
+    ["Lincoln Memorial Circle Northwest", "highway", "primary", -77.050698, 38.890154],
+    ["Lincoln Memorial Circle Southwest", "highway", "pedestrian", -77.049045, 38.888875],
+  ],
+  "Harpers Ferry": [
+    ["Harpers Ferry", "place", "village", -77.731977, 39.323418],
+    ["Harpers Ferry National Historical Park", "boundary", "protected_area", -77.768805, 39.325942],
+    ["Harpers Ferry", "railway", "station", -77.731012, 39.324516],
+    ["Harpers Ferry", "railway", "signal_box", -77.725774, 39.324166],
+    ["Harpers Ferry Children's Park", "leisure", "park", -77.741998, 39.325692],
+    ["Harpers Ferry Road", "highway", "secondary", -77.731255, 39.239545],
+  ],
+  "Lincoln": [
+    ["Lincoln Memorial", "leisure", "park", -77.050211, 38.889265],
+    ["Lincoln Memorial", "building", "yes", -77.050172, 38.889214],
+    ["Lincoln Park", "tourism", "park", -76.989917, 38.889794],
+    ["Lincoln", "shop", "car", -77.093052, 38.982484],
+    ["Lincoln Theatre", "amenity", "theatre", -77.028986, 38.917397],
+    ["Lincoln Temple United Church of Christ", "amenity", "place_of_worship", -77.026674, 38.912817],
+  ],
+  "Great Falls": [
+    ["Great Falls", "place", "town", -77.288316, 38.998165],
+    ["Great Falls Street", "highway", "secondary", -77.172478, 38.888629],
+    ["Great Falls Street", "highway", "secondary", -77.180129, 38.902513],
+  ],
+};
+const DUPONT: LonLat = [-77.0434, 38.9096];
+const answer = (q: string): Place[] => ANSWERS[q].map(([name, osm_key, osm_value, lon, lat]) => ({ name, label: name, kind: "other", osm_key, osm_value, lon, lat }));
+const top = (q: string, typed = q, n = 1) => nearestFirst(answer(q), DUPONT, typed).slice(0, n).map((p) => `${p.name} (${p.osm_value})`);
+
+test("the place named what was typed is ahead of nearer streets and shops named with it (the trial rides, 2026-12-24)", () => {
+  assert.deepEqual(top("Union Station"), ["Union Station (station)"]);
+  assert.deepEqual(top("Lincoln Memorial"), ["Lincoln Memorial (park)"]);
+  assert.deepEqual(top("Union Market", "union market", 3), ["Union Market (marketplace)", "Union Market (neighbourhood)", "Union Market ACE Hardware (hardware)"]);
+  // Typed with its state, with "the", or not yet finished.
+  assert.deepEqual(top("Union Station", "Union Station, Washington, DC"), ["Union Station (station)"]);
+  assert.deepEqual(top("Union Station", "Union Station DC"), ["Union Station (station)"]);
+  assert.deepEqual(top("Lincoln Memorial", "the Lincoln Memorial"), ["Lincoln Memorial (park)"]);
+  assert.deepEqual(top("Lincoln Mem"), ["Lincoln Memorial (park)"]);
+  // Of one name, the server's order of kinds: the town, not the signal box across the river nearer the start.
+  assert.deepEqual(top("Bethesda"), ["Bethesda (city)"]);
+  assert.deepEqual(top("Harpers Ferry", undefined, 3), ["Harpers Ferry (village)", "Harpers Ferry (station)", "Harpers Ferry (signal_box)"]);
+  assert.deepEqual(top("Great Falls"), ["Great Falls (town)"]);
+});
+
+test("the street or station the words ask for comes first", () => {
+  for (const typed of ["Union Station Drive", "union station dr", "Union Station Dr NE"]) {
+    assert.deepEqual(top("Union Station Drive", typed), ["Union Station Drive Northeast (tertiary)"], typed);
+  }
+  // The station Takoma, not the bike share dock named "Takoma Metro".
+  assert.deepEqual(top("Takoma Metro"), ["Takoma (station)"]);
+  const street = { name: "Wisconsin Avenue Northwest", kind: "street", osm_key: "highway", osm_value: "secondary" };
+  assert.equal(nameFit(street, "Wisconsin Ave"), "asked");
+  assert.equal(nameFit(street, "Wisconsin Ave NW"), "asked");
+  assert.equal(nameFit(street, "Wisconsin Ave SE"), null);
+  assert.equal(nameFit({ ...street, name: "Dupont Circle Northwest" }, "Dupont Circle"), null, "a circle is as often the neighborhood");
+  assert.equal(nameFit({ ...street, name: "Mount Vernon Trail", osm_value: "cycleway" }, "Mt Vernon Trail"), "asked");
+});
+
+test("a longer name the server puts first is not passed by a shop across town named just the word", () => {
+  // "Lincoln": a car dealer in Bethesda is named just that.
+  const names = nearestFirst(answer("Lincoln"), DUPONT, "Lincoln").map((p) => `${p.name} (${p.osm_value})`);
+  assert.ok(names.indexOf("Lincoln Memorial (park)") < names.indexOf("Lincoln (car)"), names.join(", "));
+  assert.equal(nameFit({ name: "Trader Joe's", kind: "house", osm_key: "shop", osm_value: "supermarket" }, "trader joes"), "equal");
+});
+
+test("the nearest branch of a business comes first, though one far away is named just what was typed (the review, 2026-12-24)", () => {
+  // Real chains, the far branch named exactly: [name typed, OSM key, value, the near branch's name].
+  const chains = [
+    ["CVS", "amenity", "pharmacy", "CVS Pharmacy"],
+    ["Giant", "shop", "supermarket", "Giant Food"],
+    ["Walmart", "shop", "supermarket", "Walmart Supercenter"],
+    ["Hampton Inn", "tourism", "hotel", "Hampton Inn Washington"],
+    ["Bank of America", "amenity", "atm", "Bank of America ATM"],
+  ];
+  for (const [typed, osm_key, osm_value, name] of chains) {
+    const far = at(typed, "Bowie", -76.78, 38.99, { osm_key, osm_value });
+    const near = at(name, "Dupont Circle, Washington", -77.0425, 38.9105, { osm_key, osm_value });
+    const other = at("Corner Store", "Dupont Circle, Washington", -77.0434, 38.9097);
+    assert.deepEqual(nearestFirst([far, other, near], DUPONT, typed), [near, far, other], typed);
+    assert.deepEqual(nearestFirst([near, far, other], DUPONT, typed.slice(0, 3)).slice(0, 2), [near, far], "not yet finished");
+  }
+  // From next door to the hardware store named for it, Union Market is still first: a market is a place, not a branch.
+  const market = nearestFirst(answer("Union Market"), [-77.0022, 38.9066], "Union Market").map((p) => p.osm_value);
+  assert.deepEqual(market.slice(0, 2), ["marketplace", "neighbourhood"]);
+  assert.ok(market.includes("hardware"));
+  // A town is not passed by the nearer shop with its name.
+  const town = at("Bethesda", "Maryland", -77.094, 38.985, { osm_key: "place", osm_value: "city" });
+  const shop = at("Bethesda", "Washington", -77.043, 38.91);
+  assert.deepEqual(nearestFirst([town, shop], DUPONT, "Bethesda"), [town, shop]);
 });
 
 test("an address keeps the server's order, which weighs the number and the street", () => {

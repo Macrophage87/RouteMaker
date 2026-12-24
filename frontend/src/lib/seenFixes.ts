@@ -5,6 +5,7 @@
  * noted: "Use my location" and Go's look-ups (geolocation.ts locate), a ride's watch (rideWatch.ts), a group alert's.
  */
 import { haversineM, type LonLat } from "./geo.ts";
+import { simNow } from "./simWindow.ts";
 
 /** A point this near a fix is the rider's location (our default: Home's LINK_HOME_NEAR_M). */
 export const SEEN_FIX_NEAR_M = 150;
@@ -16,9 +17,9 @@ const MOST = 2_000;
 const seen: LonLat[] = [];
 let overflowed = false;
 
-/** Notes a fix the page got. */
+/** Notes a fix the page got; a simulated ride's is nobody's place. */
 export function noteFix(point: LonLat): void {
-  if (!Number.isFinite(point[0]) || !Number.isFinite(point[1])) return;
+  if (simNow() || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) return;
   const last = seen[seen.length - 1];
   if (last && haversineM(last, point) <= THIN_M) return;
   if (seen.length >= MOST) overflowed = true;
