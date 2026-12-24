@@ -1415,10 +1415,18 @@ def _scale_rides(options: list[dict], time_ratio: float, length_ratio: float) ->
 
 
 def _walk_note(direct: WalkLeg | None, total_s: float) -> str | None:
-    """The note that walking the whole way is as quick, where it is (`direct`, the
-    pedestrian route from the start to the destination, against the plan's `total_s`)."""
+    """The note that walking the whole way is as quick or quicker, and by how much, where it is
+    (`direct`, the pedestrian route from the start to the destination, against the plan's
+    `total_s`)."""
     if direct is None or direct.duration_s > total_s:
         return None
+    # The minutes as both are shown, so the difference is the one a rider can work out.
+    saved = max(1, round(total_s / 60)) - max(1, round(direct.duration_s / 60))
+    if saved > 0:
+        return (
+            f"Walking the whole way, {miles(direct.distance_m)}, takes about "
+            f"{minutes(direct.duration_s)}, {saved} min less than this plan."
+        )
     return (
         f"Walking the whole way, {miles(direct.distance_m)} in about "
         f"{minutes(direct.duration_s)}, is as quick as this plan."
