@@ -552,9 +552,9 @@ export const RIDE_SAFETY_SHORT = t("Ride with care: the route can have mistakes.
 
 
 
-/** A train's part (a bus stop has no exits to name). */
+/** A train's part (a bus stop or a ferry dock has no exits to name). */
 function isRailPart(part: OnwardPart | undefined): boolean {
-  return part?.kind === "transit" && !part.leg.bus;
+  return part?.kind === "transit" && !part.leg.bus && !part.leg.ferry;
 }
 
 /** Off a train, the exit is shown until the walk is this far along (lib/stationExit.ts). Our default. */
@@ -2675,7 +2675,7 @@ export function RideMode({
       const trainBehind = onwardRef.current !== null && !onwardParts.slice(onwardRef.current.index).some((p) => p.kind === "transit");
       if (trip?.rest && trainBehind) {
         const train = onwardParts.filter((p) => p.kind === "transit").at(-1);
-        const clear = train?.kind === "transit" && !train.leg.bus && clearOfTrack(train.leg.track ?? null, fix);
+        const clear = train?.kind === "transit" && isRailPart(train) && clearOfTrack(train.leg.track ?? null, fix);
         offTrainRef.current = offTrainStep(offTrainRef.current, fix, restNear(trip.rest, fix.point, true), clear);
         setOffTrain(offTrainRef.current.off);
       }

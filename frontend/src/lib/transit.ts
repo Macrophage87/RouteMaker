@@ -209,6 +209,8 @@ export function transitSaid(route: Pick<RouteResponse, "transit">): string | nul
   if (!plan) return null;
   const parts = [t("{ride} planned: {summary}", { ride: presetSaid(plan.mode), summary: plan.summary })];
   if (plan.comparison) parts.push(plan.comparison);
+  const parked = plan.options.find((option) => option.chosen)?.parked_note;
+  if (parked) parts.push(parked);
   if (plan.bike_blackout) parts.push(t("Bikes aren't allowed on Metro today."));
   return parts.join(" ");
 }
@@ -251,6 +253,7 @@ export function drawOf(step: Pick<TransitStep, "mode">): TransitDraw | null {
     case "light-rail":
     case "subway":
     case "bus":
+    case "ferry":
       return "transit";
     case "walk":
     case "take":
@@ -367,9 +370,12 @@ export function transitMarkers(plan: TransitPlan | null): TransitMarker[] {
   return out;
 }
 
-/** The step's icon in the list (lib/iconPaths.ts names). */
-export function stepIcon(step: Pick<TransitStep, "mode">): "bike" | "bikeshare" | "user" | "train" | "routes" {
-  switch (step.mode) {
+/** A step's icon in the list (lib/iconPaths.ts names); the time at a dock has its ferry's. */
+export function stepIcon(steps: readonly Pick<TransitStep, "mode">[], at: number): "bike" | "bikeshare" | "user" | "train" | "ferry" | "routes" {
+  const { mode } = steps[at];
+  const rides = mode === "enter" ? steps[at + 1]?.mode : mode === "exit" ? steps[at - 1]?.mode : mode;
+  if (rides === "ferry") return rides;
+  switch (mode) {
     case "ride":
       return "bike";
     case "take":

@@ -3,7 +3,8 @@
 import { METRO_LINES, PENN_LABEL } from "./lib/railStations.ts";
 import { PENN_COLOUR } from "./lib/railData.ts";
 import { OUTLINE } from "./lib/stationIcons.ts";
-import type { ReactNode } from "react";
+import { docksSeen, onDocksSeen } from "./lib/transitStops.ts";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { t } from "./lib/i18n.ts";
 
 // The map's icons are ringed in OUTLINE, for the light base map; the legend
@@ -74,6 +75,7 @@ export const RAIL_HELP =
 /** The rail stations section's key and help (moved from Layers, the owner's "less wordy", 2026-10-12). */
 export function RailStationsLegend() {
   const metro = Object.values(METRO_LINES);
+  const docks = useSyncExternalStore(onDocksSeen, docksSeen);
   return (
     <>
       <ul className="legend rail-legend" aria-label={t("Rail stations legend")}>
@@ -94,6 +96,12 @@ export function RailStationsLegend() {
         <Row label={t("Commuter bus stop (closest zoom)")}>
           <BusSwatch tile="var(--commuter-tile)" />
         </Row>
+        {docks && (
+          <Row label={t("Ferry dock")}>
+            <rect width="16" height="16" rx="3.5" style={{ fill: "var(--dock-tile)" }} />
+            <path d="M2 9h12l-2.2 4H4.2ZM4 5.4h3V2.6h2v2.8h3v2.8H4Z" style={{ fill: "var(--bg)" }} />
+          </Row>
+        )}
         <Row label={t("Elevator, the way in with a bike (street zoom)")}>
           <rect x="0.5" y="0.5" width="15" height="15" fill={OUTLINE} stroke="#fff" />
           <path d="M8 2.1 4 7.2h8ZM8 13.9 4 8.8h8Z" fill="#fff" />

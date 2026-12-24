@@ -145,6 +145,7 @@ export function TransitSummary({
               {option.elevator_out && <Icon name="elevator-out" size={16} />}
             </span>
             <span className="visually-hidden">{optionSaid(option, index)}</span>
+            {option.parked_note && <span className="transit-option-note"> {option.parked_note}</span>}
           </button>
         </li>
       ))}
@@ -158,7 +159,7 @@ export function TransitSummary({
         const stress = go ? null : stepStressSaid(step, lineSpans);
         return (
           <li key={index} className={`transit-step transit-${step.mode}`}>
-            <Icon name={stepIcon(step)} size={16} />
+            <Icon name={stepIcon(plan.steps, index)} size={16} />
             <span className="transit-step-text">{step.text}</span>
             {stress && <span className="transit-step-stress"> {stress}</span>}
             {step.live && <span className="transit-step-live"> {step.live.text}</span>}
@@ -242,6 +243,8 @@ export function TransitSummary({
             </p>
           )
         )}
+        {/* The bike left at a station: Go folds the options, where Plan says it. */}
+        {chosen?.parked_note && <p className="notice">{chosen.parked_note}</p>}
         {elevatorWarnings}
         {/* Only where riding the whole way is quicker: "Transit saves about 112 min" told a rider who chose transit what
             the time above already says (intuitiveness review, 2026-11-21). */}

@@ -698,13 +698,18 @@ def _leg_ends(leg) -> tuple[str, ...]:
     return (leg.stops[0][0], leg.stops[-1][0]) if leg.stops else ()
 
 
+def _carried_ends(plan) -> set[str]:
+    """The stops the trips that carry the bike use: one parked first may use any."""
+    return _ends(replace(plan, options=[o for o in plan.options if not o.parked_at]))
+
+
 def test_a_bike_plan_never_boards_or_alights_where_a_bike_may_not(schedule) -> None:
     # A stop a bike may not use (a low platform, a barred bus) is for walk + transit only: a plan
     # carrying the bike neither gets on nor off there, though its train may pass through.
     when = at(2026, 9, 30, 8, 0)
     tried = 0
     for start, end in ((LINCOLN_PARK, DOWNTOWN), (NOMA, MALL), (NOMA, BALTIMORE)):
-        for name in sorted(_ends(plan_bike(schedule, start, end, when))):
+        for name in sorted(_carried_ends(plan_bike(schedule, start, end, when))):
             barred = transit.Schedule(
                 schedule.systems,
                 [replace(s, bike=False) if s.name == name else s for s in schedule.stops],
@@ -713,7 +718,7 @@ def test_a_bike_plan_never_boards_or_alights_where_a_bike_may_not(schedule) -> N
                 schedule.start,
                 schedule.days,
             )
-            assert name not in _ends(plan_bike(barred, start, end, when)), name
+            assert name not in _carried_ends(plan_bike(barred, start, end, when)), name
             tried += 1
     assert tried >= 4
 
@@ -1398,11 +1403,17 @@ def test_the_planner_and_the_station_card_time_a_train_alike_across_a_band_edge(
             assert hop.depart + hop.ride_s / 60.0 == times[trip], (minute, later)
 
 
+def _carried_on(plan, system: str) -> bool:
+    return any(leg.system == system for o in plan.options for leg in o.legs if leg.bike)
+
+
 def test_no_bike_on_metro_on_a_blackout_date_said_plainly_and_metro_on_foot_still_fine() -> None:
     schedule = schedule_from(date(2026, 7, 1))
     plan = plan_bike(schedule, CAPITOL_HILL, DOWNTOWN, at(2026, 7, 4, 10, 0))
-    # Bikes are allowed on Metro "at all times except" these days: no option takes Metro.
-    assert not any(leg.system == "Metro" for o in plan.options for leg in o.legs if leg.transit)
+    # Bikes are allowed on Metro "at all times except" these days: only a trip that parks the bike
+    # at the station takes it.
+    assert not _carried_on(plan, "Metro")
+    assert [o.parked_at for o in plan.options if not o.direct] == ["Eastern Market"]
     assert plan.notes[0] == "Bikes aren't allowed on Metro today (July 4)."
     out = transit.block(transit.choose(plan, "direct"), schedule)
     assert (
@@ -1410,7 +1421,7 @@ def test_no_bike_on_metro_on_a_blackout_date_said_plainly_and_metro_on_foot_stil
     )
     # Half past midnight is still July 4's service day (review TB-4).
     late = plan_bike(schedule, CAPITOL_HILL, DOWNTOWN, at(2026, 7, 5, 0, 30))
-    assert not any(leg.system == "Metro" for o in late.options for leg in o.legs if leg.transit)
+    assert not _carried_on(late, "Metro")
     assert late.notes[0] == "Bikes aren't allowed on Metro today (July 4)."
     assert transit.block(late, schedule)["bike_blackout"]
     # The day before, Metro takes the bike as usual.
@@ -1429,12 +1440,13 @@ def test_a_day_metro_bars_bikes_still_plans_the_other_trains(schedule, monkeypat
     when = at(2026, 9, 30, 7, 0)
     monkeypatch.setattr(transit, "bike_blackout", lambda day, *_path: day == when.date())
     plan = plan_bike(schedule, NOMA, BALTIMORE, when)
-    systems = {leg.system for o in plan.options for leg in o.legs if leg.transit}
-    assert "MARC" in systems and "Metro" not in systems
+    assert _carried_on(plan, "MARC") and not _carried_on(plan, "Metro")
     assert plan.notes[0] == "Bikes aren't allowed on Metro today (September 30)."
-    # A trip only Metro makes: the ride, and no word that Metro is not running.
+    # A trip only Metro makes: the ride, the one that parks the bike, and no word that Metro is
+    # not running.
     metro_only = plan_bike(schedule, CAPITOL_HILL, DOWNTOWN, when)
-    assert not any(leg.system == "Metro" for o in metro_only.options for leg in o.legs)
+    assert not _carried_on(metro_only, "Metro")
+    assert [bool(o.parked_at) for o in metro_only.options] == [False, True]
     assert not any("No Metro, train or bus" in note for note in metro_only.notes)
 
 
@@ -2334,25 +2346,36 @@ def test_a_system_whose_feed_ends_inside_the_window_is_left_out_after_it_not_clo
     assert transit.schedule_alert(path, date(2026, 9, 30)) is None
 
 
+def test_a_second_search_of_a_day_is_not_given_the_firsts_answers(schedule) -> None:
+    """The answers were kept by the id of the stops wanted, which a new set can have once the
+    first is let go: a plan past a busy stretch, which searches twice, then failed now and then."""
+    moment = transit.moment_of(at(2026, 9, 30, 8, 0))
+    everywhere = transit._Day(schedule, moment, bike=False).reach(0, moment.minute)
+    one, other = list(everywhere)[:2]
+    day = transit._Day(schedule, moment, bike=False)
+    for stop in (one, one, other) * 50:
+        # Let go at once, so the next has its place in memory, and its id, sooner or later.
+        assert set(day.reach(0, moment.minute, None, frozenset({stop}))) == {stop}
+
+
 def test_a_refreshed_schedule_lets_the_old_ones_copies_go(tmp_path) -> None:
     # Each trimmed copy and map-stop list holds a schedule: a refresh must not keep the old one.
     doc, _report = build.build(_feeds_with_marc_ending(tmp_path, "20261020"), date(2026, 9, 28))
     path = tmp_path / "transit-schedule.json"
     path.write_text(json.dumps(doc))
     old = transit.load(path, date(2026, 10, 21))
-    transit.map_stops(old, (-180, -90, 180, 90), 16)
     assert any(v[1] is old for v in transit._trimmed.values())
-    assert id(old) in transit._map_stops
 
     path.write_text(json.dumps(doc))
     os.utime(path, (1_900_000_000, 1_900_000_000))
     new = transit.load(path, date(2026, 10, 21))
     assert new is not old
     assert not any(v[1] is old for v in transit._trimmed.values())
-    assert id(old) not in transit._map_stops
     for day in range(21, 31):
-        transit.map_stops(transit.load(path, date(2026, 10, day)), (-180, -90, 180, 90), 16)
+        transit.load(path, date(2026, 10, day))
     assert len(transit._trimmed) <= transit.TRIMMED_KEPT
+    for _ in range(transit.MAP_STOPS_KEPT + 1):
+        transit.map_stops(transit.parse(doc), (-180, -90, 180, 90), 16)
     assert len(transit._map_stops) <= transit.MAP_STOPS_KEPT
 
 

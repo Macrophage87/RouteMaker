@@ -9,7 +9,7 @@
  * the rider still on it: once they have ridden, or left the circle no faster than a bike, a fast descent is no train.
  * Where such a quiet ends, the train may only have stood long, so it may set off again from there.
  *
- * After trains only: a bus leaves the rider on the street, with no exits to choose from.
+ * After trains only: a bus or ferry leaves the rider on the street, with no exits to choose from.
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import { OFF_FIXES, OFF_SURE_M, POOR_FIX_M, offThreshold, type RideEvent, type RideFix, type RideState } from "./navigate.ts";
@@ -59,10 +59,10 @@ export function stationQuietStart(station: FromStation | null): StationQuiet {
   return { station, quiet: !!station && !station.left, aboard: station && !station.left ? station.point : null, run: null, carriedAt: null, from: null };
 }
 
-/** The station a ride begins at after the trains before it (a trip that starts with a train): the last one's stop to get off; null after a bus. */
+/** The station a ride begins at after the trains before it (a trip that starts with a train): the last one's stop to get off; null after a bus or ferry. */
 export function stationOfParts(parts: readonly OnwardPart[], at: number): FromStation | null {
   const last = parts.filter((part) => part.kind === "transit").at(-1);
-  return last?.kind === "transit" && !last.leg.bus ? { point: last.leg.stops[last.leg.stops.length - 1].point, at } : null;
+  return last?.kind === "transit" && !last.leg.bus && !last.leg.ferry ? { point: last.leg.stops[last.leg.stops.length - 1].point, at } : null;
 }
 
 /** One fix. The quiet ending (`quiet` true, then false) is the moment for the one new route. */

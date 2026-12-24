@@ -84,5 +84,6 @@ test("a trip that starts with a train: its line begins at the train's last stop,
   const train = (bus: boolean) => [{ kind: "transit", leg: { bus, stops: [{ name: "A", point: [-77.1, 38.9], after_s: 0 }, { name: "B", point: STOP, after_s: 300 }] } }] as unknown as OnwardPart[];
   assert.deepEqual(stationOfParts(train(false), 7), { point: STOP, at: 7 });
   assert.equal(stationOfParts(train(true), 7), null);
+  assert.equal(stationOfParts([{ kind: "transit", leg: { bus: false, ferry: true, stops: [{ name: "Dock", point: STOP }] } }] as unknown as Parameters<typeof stationOfParts>[0], 7), null, "a dock has no exits to choose from");
   assert.equal(stationOfParts([], 7), null);
 });

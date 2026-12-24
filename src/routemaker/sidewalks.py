@@ -40,7 +40,9 @@ count them as the router prices them, not as a quiet trail.
   speaks for or against, open on foot. Riding a sidewalk is legal in DC outside the
   Central Business District (whose sidewalks keep their closure, `routemaker.cbd`) and in
   most of Maryland and Virginia; a town's own ban is not in the map data, and the owner
-  chose to ride them all the same.
+  chose to ride them all the same. A state's law the map can place is followed: in
+  Pennsylvania a business district's sidewalks are closed (`pipeline.business_districts`),
+  and walked where a trail or a link needs one.
 - `links`: where a way open to bicycles ends at a node no other bicycle-open way reaches (a
   dead end), and footways with no bicycle tag lead from it to another bicycle-open way
   within `GAP_M`, those footways, sidewalks or not. Bounds, so a link stays a link:
@@ -86,7 +88,7 @@ count them as the router prices them, not as a quiet trail.
   the Glenmont metro", then chose "Rule: ride them, up to 500 ft". The street must be a
   public one (`STREET_HIGHWAY`): a parking lot is not a dead-end street.
 
-None opens a footway something closes for a reason (`closed`: the CBD's sidewalks, a
+None opens to riding a footway something closes for a reason (`closed`: the CBD's sidewalks, a
 military or secured area, the Zoo, an agency prohibition). Mass Ride's graph rides none of
 them (`pipeline.run`).
 

@@ -1,6 +1,6 @@
 /**
  * A station card's timetable (the owner, 2026-12-19: "Add the timetables and next train for the commuter rail stops"):
- * the Timetable button under a commuter line's next trains (MARC, VRE: mode "rail") opens the rest of today's trains,
+ * the Timetable button under a commuter line's next trains (MARC, VRE: mode "rail") or a dock's next ferries opens the rest of today's trains,
  * one row per line and way, in order, named by the way's usual last stop: "🚆Penn to Union Station: 6:10, 6:45, 7:20 am
  * (Martin Airport), 12:05 pm". Said once per run, am or pm; the mark aria-hidden, its words said instead.
  *
@@ -9,15 +9,19 @@
  */
 import type { StationTimes } from "./api.ts";
 import type { LonLat } from "./geo.ts";
-import type { RailVisibility } from "./railStations.ts";
+import type { RailVisibility, Station } from "./railStations.ts";
 import { place, shownLines, stationTimesUrl, type TimesRow } from "./stationTimes.ts";
 import { lineMark } from "./transitMarks.ts";
 import "./stationTimetable.css";
 
+/** Whether the times are a ferry dock's. */
+export function ferriesOnly(times: StationTimes | null): boolean {
+  return Boolean(times?.lines.length && times.lines.every((line) => line.mode === "ferry"));
+}
 /** The opened list's name for a screen reader. */
-export const TIMETABLE_LABEL = "Today's trains";
-/** Said when no train is left today, or none could be read. */
-export const NO_TRAINS = "No more trains today.";
+export const timetableLabel = (ferries: boolean) => (ferries ? "Today's ferries" : "Today's trains");
+/** Said when no train or ferry is left today. */
+export const noneLeft = (ferries: boolean) => (ferries ? "No more ferries today." : "No more trains today.");
 export const NO_TIMETABLE = "No timetable.";
 
 /** "6:10 am", "6:45 am", "1:30 pm" as "6:10, 6:45 am, 1:30 pm": am or pm once, at each run's end. */
@@ -64,10 +68,10 @@ function looksLikeTimetable(body: unknown): body is StationTimes {
   return Boolean(body && typeof body === "object" && Array.isArray((body as { lines?: unknown }).lines));
 }
 
-/** The station's times with each commuter line's trains left today, or null where the server has none. */
-export async function requestTimetable(point: LonLat, signal?: AbortSignal): Promise<StationTimes | null> {
+/** The station's times with each commuter line's trains left today (a dock's ferries with `ferry`), or null where the server has none. */
+export async function requestTimetable(point: LonLat, ferry = false, signal?: AbortSignal): Promise<StationTimes | null> {
   try {
-    const response = await fetch(`${stationTimesUrl(point)}&all=1`, { headers: { Accept: "application/json" }, signal });
+    const response = await fetch(`${stationTimesUrl(point, false, ferry)}&all=1`, { headers: { Accept: "application/json" }, signal });
     if (!response.ok) return null;
     const body: unknown = await response.json();
     return looksLikeTimetable(body) ? body : null;
@@ -77,7 +81,7 @@ export async function requestTimetable(point: LonLat, signal?: AbortSignal): Pro
 }
 
 /** The opened timetable in a map card: its rows (emoji hidden, words said), or a line saying there are none. */
-export function fillTimetable(list: HTMLElement, rows: readonly TimesRow[] | null) {
+export function fillTimetable(list: HTMLElement, rows: readonly TimesRow[] | null, ferries = false) {
   const items = (rows ?? []).map((row) => {
     const item = document.createElement("li");
     const shown = document.createElement("span");
@@ -91,7 +95,7 @@ export function fillTimetable(list: HTMLElement, rows: readonly TimesRow[] | nul
   });
   if (items.length === 0) {
     const item = document.createElement("li");
-    item.textContent = rows === null ? NO_TIMETABLE : NO_TRAINS;
+    item.textContent = rows === null ? NO_TIMETABLE : noneLeft(ferries);
     items.push(item);
   }
   list.replaceChildren(...items);
@@ -103,7 +107,7 @@ const opened = new WeakMap<HTMLButtonElement, HTMLUListElement>();
  * The map card's Timetable button pressed (railInteraction.ts timetableButton): opens the list under it, asking for
  * the trains on the first press, or closes it. `refit` pans the card into view again once it has grown.
  */
-export async function toggleTimetable(button: HTMLButtonElement, point: LonLat, visibility: RailVisibility, refit: () => void) {
+export async function toggleTimetable(button: HTMLButtonElement, station: Pick<Station, "point" | "ferry">, visibility: RailVisibility, refit: () => void) {
   let list = opened.get(button);
   const open = button.getAttribute("aria-expanded") !== "true";
   button.setAttribute("aria-expanded", String(open));
@@ -114,7 +118,7 @@ export async function toggleTimetable(button: HTMLButtonElement, point: LonLat, 
   }
   list = document.createElement("ul");
   list.className = "station-timetable";
-  list.setAttribute("aria-label", TIMETABLE_LABEL);
+  list.setAttribute("aria-label", timetableLabel(station.ferry === true));
   // It scrolls: a keyboard reaches it.
   list.tabIndex = 0;
   list.id = `station-timetable-${Math.random().toString(36).slice(2)}`;
@@ -123,8 +127,10 @@ export async function toggleTimetable(button: HTMLButtonElement, point: LonLat, 
   opened.set(button, list);
   button.after(list);
   list.setAttribute("aria-busy", "true");
-  const times = await requestTimetable(point);
+  const times = await requestTimetable(station.point, station.ferry);
   list.removeAttribute("aria-busy");
-  fillTimetable(list, times ? timetableRows(times, visibility) : null);
+  const ferries = ferriesOnly(times);
+  list.setAttribute("aria-label", timetableLabel(ferries));
+  fillTimetable(list, times ? timetableRows(times, visibility) : null, ferries);
   refit();
 }

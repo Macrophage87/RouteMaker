@@ -125,6 +125,13 @@ class StateLaw:
     statute's town figure is within that row's band, so an entry cannot turn it on where
     the law sets a higher default (`stress.quiet_residential_applies`).
 
+    `no_riding_business_sidewalks`: the law bars riding a bicycle on a sidewalk in a business
+    district, so the rebuild closes those sidewalks (`pipeline.business_districts`, which
+    measures a district as Pennsylvania's 75 Pa.C.S. 102 defines it).
+
+    `stop_as_yield`: the law lets a rider take a stop sign as a yield sign, at least where the
+    road crossed has two lanes or fewer (`core.routing.stop_as_yield`).
+
     `place_in` is set on a city's entry only (`PLACE_LAW`): the state it lies in.
     """
 
@@ -139,6 +146,8 @@ class StateLaw:
     residence_mph: float | None = None
     urban_default_mph: Mapping[str, float] = field(default_factory=dict)
     quiet_residential: bool = False
+    no_riding_business_sidewalks: bool = False
+    stop_as_yield: bool = False
     place_in: str | None = None
 
 
@@ -194,6 +203,7 @@ STATE_LAW: dict[str, StateLaw] = {
             alley_mph=DC_ALLEY_MPH,
             quiet_residential=True,
             source="DDOT, https://ddot.dc.gov/page/speeding-laws-fines-and-safety-tips",
+            stop_as_yield=True,  # D.C. Law 24-214
         ),
         StateLaw(
             "MD",
@@ -236,6 +246,7 @@ STATE_LAW: dict[str, StateLaw] = {
             residence_mph=25.0,
             urban_default_mph=PA_URBAN_DEFAULT_MPH,
             source="75 Pa.C.S. 3362(a)",
+            no_riding_business_sidewalks=True,  # 75 Pa.C.S. 3508(b)
         ),
         StateLaw(
             "DE",
@@ -244,6 +255,7 @@ STATE_LAW: dict[str, StateLaw] = {
             statutory_other_mph=(50.0, 55.0),
             urban_default_mph=VA_WV_URBAN_DEFAULT_MPH,
             source="21 Del. C. 4169(a)",
+            stop_as_yield=True,  # 21 Del. C. 4196A(c)
         ),
         StateLaw(
             "NJ",

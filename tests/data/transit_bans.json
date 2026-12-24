@@ -1,0 +1,103 @@
+{
+  "about": "Agencies' real bike rules as systems.json `bike.bans` (core.transit_bans), for tests/test_transit_bans.py: none of these systems is in systems.json yet. Read 2026-12-23 and 2026-12-24 on the pages in `source`; the station names are the agencies' own feeds'. LIRR's `NYC` is read as its terminals. The eves of Rosh Hashanah and Yom Kippur, worked out from the Hebrew calendar, are entered for 2027 and 2028.",
+  "septa-regional-rail": {
+    "vehicle": "all", "station": "station",
+    "rule": "None weekdays to Center City 6-9:30 am or from it 4-6:30 pm.",
+    "source": "https://wwww.septa.org/bikes/",
+    "bans": [
+      {"days": ["weekday"], "from": "06:00", "to": "09:30", "arriving": ["Gray 30th St Station", "Suburban Station", "Jefferson Station"],
+       "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]},
+      {"days": ["weekday"], "from": "16:00", "to": "18:30", "leaving": ["Gray 30th St Station", "Suburban Station", "Jefferson Station"],
+       "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]}
+    ]
+  },
+  "septa-metro-l": {
+    "vehicle": "all", "station": "station",
+    "rule": "No bikes weekdays 6-9 am or 3-6 pm.",
+    "source": "https://wwww.septa.org/bikes/",
+    "bans": [
+      {"days": ["weekday"], "from": "06:00", "to": "09:00", "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]},
+      {"days": ["weekday"], "from": "15:00", "to": "18:00", "except": ["01-01", "memorial-day", "07-04", "labor-day", "thanksgiving", "12-25"]}
+    ]
+  },
+  "path": {
+    "vehicle": "all", "station": "station",
+    "rule": "No bikes weekdays 6:30-9:30 am or 3:30-6:30 pm.",
+    "source": "https://www.panynj.gov/path/en/rider-info.html",
+    "bans": [
+      {"days": ["weekday"], "from": "06:30", "to": "09:30"},
+      {"days": ["weekday"], "from": "15:30", "to": "18:30"}
+    ]
+  },
+  "mta-staten-island-railway": {
+    "vehicle": "all", "station": "station",
+    "rule": "None weekdays to St. George 6-9 am or from it 4-7 pm.",
+    "source": "https://www.mta.info/guides/bikes",
+    "bans": [
+      {"days": ["weekday"], "from": "06:00", "to": "09:00", "arriving": ["St George"]},
+      {"days": ["weekday"], "from": "16:00", "to": "19:00", "leaving": ["St George"]}
+    ]
+  },
+  "lirr": {
+    "vehicle": "all", "station": "station",
+    "rule": "None weekdays into NYC 6-10 am, out 3-8 pm, or many holidays.",
+    "source": "https://www.mta.info/guides/bikes/bike-regulations-lirr",
+    "bans": [
+      {"days": ["weekday"], "from": "06:00", "to": "10:00", "arriving": ["Penn Station", "Grand Central", "Atlantic Terminal", "Long Island City", "Hunterspoint Avenue"]},
+      {"days": ["weekday"], "from": "15:00", "to": "20:00", "leaving": ["Penn Station", "Grand Central", "Atlantic Terminal", "Long Island City", "Hunterspoint Avenue"]},
+      {"dates": ["01-01", "03-17", "mothers-day", "friday before memorial-day", "memorial-day", "friday before 07-04", "07-04",
+                 "friday before labor-day", "labor-day", "columbus-day", "thanksgiving-1", "thanksgiving", "thanksgiving+1", "12-24", "12-25", "12-31"]},
+      {"dates": ["2027-10-01", "2028-09-20"], "why": "Rosh Hashanah Eve", "source": "https://www.hebcal.com/holidays/rosh-hashana"},
+      {"dates": ["2027-10-10", "2028-09-29"], "why": "Yom Kippur Eve", "source": "https://www.hebcal.com/holidays/yom-kippur"}
+    ]
+  },
+  "metro-north": {
+    "vehicle": "all", "station": "station",
+    "rule": "None weekdays to Grand Central 6-10 am, from it 4-8 pm; some holidays.",
+    "source": "https://www.mta.info/guides/bikes/bike-regulations-mnr",
+    "bans": [
+      {"days": ["weekday"], "from": "06:00", "to": "10:00", "arriving": ["Grand Central"]},
+      {"days": ["weekday"], "from": "16:00", "to": "20:00", "leaving": ["Grand Central"]},
+      {"dates": ["01-01", "03-17", "mothers-day", "thanksgiving-1", "thanksgiving", "12-24", "12-25", "12-31"]},
+      {"dates": ["friday before memorial-day", "friday before 07-04", "friday before labor-day"], "from": "12:00", "to": "20:30", "leaving": ["Grand Central"]},
+      {"dates": ["thanksgiving+1", "12-26", "12-27", "12-28", "12-29", "12-30"], "from": "05:30", "to": "12:00"},
+      {"dates": ["thanksgiving+1", "12-26", "12-27", "12-28", "12-29", "12-30"], "from": "15:00", "to": "20:00"},
+      {"dates": ["2027-10-01", "2028-09-20"], "why": "Rosh Hashanah Eve", "source": "https://www.hebcal.com/holidays/rosh-hashana"},
+      {"dates": ["2027-10-10", "2028-09-29"], "why": "Yom Kippur Eve", "source": "https://www.hebcal.com/holidays/yom-kippur"}
+    ]
+  },
+  "njt-rail": {
+    "vehicle": "all", "station": "station",
+    "rule": "None weekdays into the city 6-10 am, out 4-7 pm, or holidays.",
+    "source": "https://www.njtransit.com/bikes",
+    "bans": [
+      {"days": ["weekday"], "from": "06:00", "to": "10:00", "arriving": ["HOBOKEN", "NEW YORK PENN STATION", "NEWARK PENN STATION", "NEWARK BROAD ST"]},
+      {"days": ["weekday"], "from": "06:00", "to": "10:00", "arriving": ["HOBOKEN", "NEW YORK PENN STATION"]},
+      {"days": ["weekday"], "from": "16:00", "to": "19:00", "leaving": ["HOBOKEN", "NEW YORK PENN STATION", "NEWARK PENN STATION", "NEWARK BROAD ST"]},
+      {"days": ["weekday"], "from": "16:00", "to": "19:00", "leaving": ["HOBOKEN", "NEW YORK PENN STATION"]},
+      {"days": ["weekend"], "from": "09:00", "to": "12:00", "arriving": ["NEW YORK PENN STATION"], "routes": ["Northeast Corridor", "North Jersey Coast Line", "Morris & Essex Line"]},
+      {"days": ["weekend"], "from": "17:00", "to": "20:00", "leaving": ["NEW YORK PENN STATION"], "routes": ["Northeast Corridor", "North Jersey Coast Line", "Morris & Essex Line"]},
+      {"dates": ["01-01", "mlk-day", "presidents-day", "memorial-day", "07-04", "labor-day", "thanksgiving", "thanksgiving+1", "thanksgiving+3", "12-25"]},
+      {"dates": ["2027-10-01", "2028-09-20"], "why": "The day before Rosh Hashanah", "source": "https://www.hebcal.com/holidays/rosh-hashana"},
+      {"dates": ["2027-10-10", "2028-09-29"], "why": "The day before Yom Kippur", "source": "https://www.hebcal.com/holidays/yom-kippur"}
+    ]
+  },
+  "mbta-blue": {
+    "vehicle": "all", "station": "station",
+    "rule": "None weekdays into Boston 7-9 am or out of it 4-6 pm.",
+    "source": "https://www.mbta.com/bikes",
+    "bans": [
+      {"days": ["weekday"], "from": "07:00", "to": "09:00", "arriving": ["Bowdoin", "Government Center"]},
+      {"days": ["weekday"], "from": "16:00", "to": "18:00", "leaving": ["Bowdoin", "Government Center"]}
+    ]
+  },
+  "mbta-red-orange": {
+    "vehicle": "all", "station": "station",
+    "rule": "No bikes weekdays 7-10 am or 4-7 pm.",
+    "source": "https://www.mbta.com/bikes",
+    "bans": [
+      {"days": ["weekday"], "from": "07:00", "to": "10:00"},
+      {"days": ["weekday"], "from": "16:00", "to": "19:00"}
+    ]
+  }
+}
