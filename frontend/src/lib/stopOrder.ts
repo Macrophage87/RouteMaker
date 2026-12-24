@@ -147,14 +147,14 @@ function savings(answer: StopOrder): string {
   return ` ${text[0].toUpperCase()}${text.slice(1)}.`;
 }
 
-const STRAIGHT_LINE_NOTE = " The router's riding times were not available, so this is by straight-line distance.";
+const STRAIGHT_LINE_NOTE = " By straight-line distance: riding times were not available.";
 /** Up to this many stops the server orders by the router's cost (core.stoporder.COST_MAX_STOPS). */
 export const COST_MAX_STOPS = 10;
 
 function ridingTimeNote(points: readonly LonLat[], loop: boolean): string {
   return stopsThatMove(points, loop) > COST_MAX_STOPS
-    ? ` With more than ${COST_MAX_STOPS} stops, this is by riding time alone, without traffic stress and hills.`
-    : " The router could not weigh traffic stress and hills for these stops, so this is by riding time alone.";
+    ? ` By riding time alone, not stress or hills: more than ${COST_MAX_STOPS} stops.`
+    : " By riding time alone: stress and hills could not be weighed.";
 }
 
 /**
@@ -178,8 +178,8 @@ export function bestOrderSaid(points: readonly LonLat[], answer: StopOrder, name
     }
     moved.push(`${pointName(at, n, loop)} is now ${placeOf(points[was], names)} (was ${pointName(was, n, loop)})`);
   }
-  const rest = stayed === 0 ? "" : stayed === 1 ? " The other stop stays where it was." : ` The other ${stayed} stops stay where they were.`;
-  return `Stops put in the best order: ${moved.join(", ")}.${rest}${savings(answer)}${note} Undo puts the old order back.`;
+  const rest = stayed === 0 ? "" : stayed === 1 ? " The other stop stays." : ` The other ${stayed} stops stay.`;
+  return `Best order: ${moved.join(", ")}.${rest}${savings(answer)}${note} Undo puts the old order back.`;
 }
 
 /** The ride a press asked about, and the ride when the answer came. */
@@ -207,7 +207,7 @@ export function applyAnswer(
   names: Names,
 ): { commit?: LonLat[]; say: string } {
   if (now.points !== asked.points || now.preset !== asked.preset || now.dials !== asked.dials) {
-    return { say: "The ride changed while the best order was being found. Press Best order again." };
+    return { say: "The ride changed. Press Best order again." };
   }
   if (!result.ok) return { say: result.message };
   const ordered = asked.stops?.points ?? asked.points;

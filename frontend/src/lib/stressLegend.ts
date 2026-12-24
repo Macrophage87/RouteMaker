@@ -10,6 +10,7 @@
  * roads and every street, "Both from 12".
  * Written with createElement so a test renders it (as pointsList.ts).
  */
+import { Bullets } from "./bullets.ts";
 import { createElement as h, Fragment, useEffect, useId, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { t } from "./i18n.ts";
 import { STRESS_ZOOMS } from "./mapStyle.ts";
@@ -63,8 +64,8 @@ import { STEP_WORDS } from "./stepWords.ts";
  * (accessibility review SF3, spec review SF2 of ZOOMED-TRAILS).
  */
 export const ZOOMED_OUT =
-  "Zoomed out, only the long-distance paths and trails are shown: those on regional or national bike routes, " +
-  "long named trails, and roads closed to cars at set times.";
+  "Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, " +
+  "and roads closed to cars at set times.";
 
 /**
  * The run a named paved trail needs to show at z11 and at z10, in miles
@@ -105,12 +106,12 @@ export const OFFROAD_MAX_LEVEL = 1;
 
 /** Where the paths and trails the long-distance rule leaves out come back (STRESS_ZOOMS.quiet). */
 export function everyTrailFrom(quiet: number): string {
-  return `Every other path and trail, the short ones too, shows from zoom ${quiet}. Mountain-bike trails show from zoom ${MTB_MIN_ZOOM} when their layer is on, and at every zoom in Mountain Bike. Zoomed out, tap a trail marker to zoom in.`;
+  return `Every other path and trail: from zoom ${quiet}. Mountain-bike trails: from zoom ${MTB_MIN_ZOOM} with their layer on, and at every zoom in Mountain Bike. Tap a trail marker to zoom in.`;
 }
 
 /** A planned route is drawn whole at every zoom (OWNER-DECISIONS 391). */
 export const ROUTE_AT_EVERY_ZOOM =
-  "A route you plan still shows its own busy stretches and junction warnings at every zoom.";
+  "Your route shows its busy stretches and junction warnings at every zoom.";
 
 /**
  * Roads closed to cars (the owner, 2026-09-29: "One note: Car-free roads
@@ -119,14 +120,14 @@ export const ROUTE_AT_EVERY_ZOOM =
  * only").
  */
 export const CAR_FREE_NOTE =
-  "Roads closed to cars are shown as traffic-free paths, and roads closed only at set times, such as Sligo Creek " +
-  "Parkway on weekends, are too when that ride time is chosen.";
+  "Roads closed to cars show as traffic-free paths. Those closed at set times, such as Sligo Creek Parkway on weekends, " +
+  "do too when that ride time is chosen.";
 
 /** The notice for the zoom the map is at, when the overlay is shown; null when there is none. */
 export function stressZoomNotice(zoom: number | null, shown: boolean): string | null {
   if (zoom === null || !shown) return null;
   if (zoom < STRESS_ZOOMS.min) return "Zoom in to see traffic-free paths, trails and traffic stress.";
-  if (zoom < STRESS_ZOOMS.quiet) return `Zoom in to see more paths and trails and traffic stress on every road. ${ZOOMED_OUT}`;
+  if (zoom < STRESS_ZOOMS.quiet) return `Zoom in for more trails, and traffic stress on every road. ${ZOOMED_OUT}`;
   return null;
 }
 
@@ -134,25 +135,22 @@ export function stressZoomNotice(zoom: number | null, shown: boolean): string | 
  * Sidewalks are left to the route (the owner, 2026-11-30: "Sidewalks should generally only be shown when routed on";
  * stressStyle.js hiddenSidewalk).
  */
-export const SIDEWALKS_NOTE = "Most sidewalks show only on a route that rides them, or where one is the only link between trails.";
+export const SIDEWALKS_NOTE = "Most sidewalks: only on a route that rides them, or as the only link between trails.";
 
 /** The standing note on what is drawn at which zoom. */
 export function stressZoomHint(zoom: number | null): string {
   const { min, quiet } = STRESS_ZOOMS;
   let text =
-    `${ZOOMED_OUT} A named paved trail counts when it runs ${formatDistance(PAVED_RUN_MI[11] * METRES_PER_MILE)} ` +
-    `or more at zoom 11, or ${formatDistance(PAVED_RUN_MI[10] * METRES_PER_MILE)} at zoom 10 and further out; an unpaved one ` +
-    `needs a regional bike route or a longer run. Trails beside a road count ` +
-    `the same way. Further out than zoom ${LONG_TRAILS_MAX_ZOOM}, only the named ones and the main corridors show. Lines are drawn thinner further out than zoom ${SOLID_MIN_ZOOM}. ${ROUTE_AT_EVERY_ZOOM} ` +
-    `${everyTrailFrom(quiet)} From zoom ${quiet} the busy roads at LTS 3 and above and the quiet streets and footways ` +
-    `show too, the busy roads faintly until zoom ${SOLID_MIN_ZOOM}. In a dense city grid the main bike routes come first: ` +
-    `paths, protected lanes, popular corridors and long calm streets from zoom ${CITY_LADDER.major}, painted lanes from zoom ` +
-    `${CITY_LADDER.lane}, and every other street and path from zoom ${CITY_LADDER.street}. The calm streets and crossings that join the bike routes and trails show from zoom ${CITY_LADDER.major}; bits that join nothing, and dead-end streets, wait for zoom ${CITY_LADDER.street}. Roads bikes may not use, such as expressways, are left unmarked. ${SIDEWALKS_NOTE} A busy road with a bike lane ` +
-    `or path mapped beside it shows only from zoom ${BESIDE_ROAD_MIN_ZOOM}, and faintly, so the bike lane is the ` +
-    `main line. Alleys show only from zoom ${ALLEY_MIN_ZOOM}, faintly, and the roads inside cemeteries, parking ` +
-    `lots, military bases, airports, secure government sites, such as prisons and guarded research campuses, and gated communities, not at ` +
-    `all, but for the numbered public roads and the few streets open to the public through them. Further out than zoom ${min} nothing is drawn, and streets with no ` +
-    `stress rating are not drawn.`;
+    `${ZOOMED_OUT} Named paved trails: from zoom 10 if ${formatDistance(PAVED_RUN_MI[10] * METRES_PER_MILE)} or longer, zoom 11 if ` +
+    `${formatDistance(PAVED_RUN_MI[11] * METRES_PER_MILE)}. Unpaved ones need a longer run, or a regional bike route. ` +
+    `Below zoom ${LONG_TRAILS_MAX_ZOOM}: only named trails and the main corridors. ${ROUTE_AT_EVERY_ZOOM} ${everyTrailFrom(quiet)} ` +
+    `Busy roads (LTS 3 and up), quiet streets and footways: from zoom ${quiet}, busy roads faint until zoom ${SOLID_MIN_ZOOM}. ` +
+    `In dense cities, zoom ${CITY_LADDER.major}: paths, protected lanes, popular corridors, long calm streets and their links. ` +
+    `In dense cities, zoom ${CITY_LADDER.lane}: painted lanes. In dense cities, zoom ${CITY_LADDER.street}: every other street and path. ${SIDEWALKS_NOTE} ` +
+    `A busy road beside its bike lane or path: from zoom ${BESIDE_ROAD_MIN_ZOOM}, faint. Alleys: from zoom ${ALLEY_MIN_ZOOM}, faint. ` +
+    `Not marked: expressways and other roads closed to bikes, and streets with no stress rating. ` +
+    `Not drawn: most roads inside cemeteries, parking lots, military bases, airports, secure sites and gated communities. ` +
+    `Below zoom ${min}: nothing.`;
   if (zoom !== null) text += ` The map is at zoom ${Math.floor(zoom)}.`;
   return text;
 }
@@ -175,17 +173,16 @@ export function StressZoomNotes({
 }): ReactElement {
   const notice = stressZoomNotice(zoom, shown);
   const noticeEl = notice && h("p", { className: "notice", role: "status" }, notice);
-  const hint = h("p", { className: "hint" }, stressZoomHint(zoom));
-  const carFree = h("p", { className: "hint" }, CAR_FREE_NOTE);
+  const hint = h(Bullets, { className: "hint", text: `${stressZoomHint(zoom)} ${CAR_FREE_NOTE}` });
   if (folded) {
     return h(
       Fragment,
       null,
       noticeEl,
-      h("details", { className: "fold zoom-notes" }, h("summary", null, ZOOM_LEVELS_LINK), h("div", { className: "fold-body" }, hint, carFree)),
+      h("details", { className: "fold zoom-notes" }, h("summary", null, ZOOM_LEVELS_LINK), h("div", { className: "fold-body" }, hint)),
     );
   }
-  return h(Fragment, null, noticeEl, hint, carFree);
+  return h(Fragment, null, noticeEl, hint);
 }
 
 // ---- The legend itself (moved out of App.tsx so a test renders it) ----------

@@ -86,7 +86,7 @@ test("the Layers sheet: every section is a LayerSection, each with its own key i
   const layers = sheets.slice(sheets.indexOf('id="sheet-layers"'), sheets.indexOf("function StressSectionKey"));
   // "include the legend within the accordion settings in layers": no Legend sheet, each key in its section's own file.
   assert.ok(!sheets.includes('id="sheet-legend"') && !sheets.includes("legend-button"));
-  for (const [file, part] of [["./federalLegend.ts", "h(FederalKey"], ["./waterLegend.ts", "h(WaterLegendNotes"], ["../RailStations.tsx", "<RailStationsLegend />"], ["./climbsLegend.ts", "CLIMBS_HELP)"], ["./scenicLayer.ts", "h(ScenicLegend"]]) {
+  for (const [file, part] of [["./federalLegend.ts", "h(FederalKey"], ["./waterLegend.ts", "h(WaterLegendNotes"], ["../RailStations.tsx", "<RailStationsLegend />"], ["./climbsLegend.ts", "text: CLIMBS_HELP"], ["./scenicLayer.ts", "h(ScenicLegend"]]) {
     assert.ok(readFileSync(new URL(file, import.meta.url), "utf8").includes(part), `${file}: ${part}`);
   }
   assert.match(layers, /<StressSectionKey [^>]*\/>\s*\{\/\*[^}]*\*\/\}\s*<JunctionLegend \/>\s*\{\/\*[\s\S]*?\*\/\}\s*\{steepGradesFor\(preset\) && <SteepGradeKey preset=\{preset\} \/>\}\s*\{\/\*[\s\S]*?\*\/\}\s*<RouteHazardKey \/>\s*<\/LayerSection>/);

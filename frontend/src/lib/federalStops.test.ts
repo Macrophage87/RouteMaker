@@ -393,9 +393,9 @@ test("the description component lists the lines under their heading, and copies 
 });
 
 test("the help names the badge, the Directions lines and the keyboard's way, and stays short", () => {
-  assert.match(FEDERAL_BADGE, /! badge/);
-  assert.match(FEDERAL_BADGE, /Directions names those stops/);
-  assert.match(FEDERAL_HELP, /Press I on the map/);
+  assert.match(FEDERAL_BADGE, /^! marks your points/);
+  assert.match(FEDERAL_BADGE, /Directions names them/);
+  assert.match(FEDERAL_HELP, /press I on the map/);
   for (const text of [FEDERAL_BADGE, FEDERAL_HELP]) assert.ok(text.split(" ").length <= 40, text);
 });
 

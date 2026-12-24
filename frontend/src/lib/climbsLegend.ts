@@ -8,6 +8,7 @@
  * words: each climb's category, length and average grade ("Category 3 climb, 2.1 miles (3.4 km) at
  * 4.6%"), where on the route it starts and what it gains, without the map.
  */
+import { Bullets } from "./bullets.ts";
 import { createElement as h, useSyncExternalStore, type ReactElement } from "react";
 import { t } from "./i18n.ts";
 import { formatDistance } from "./format.ts";
@@ -38,13 +39,12 @@ export const CLIMBS_LABEL = t("Climbs");
 export const CLIMBS_HINT = t("From zoom {zoom}. Changes no route.", { zoom: CLIMBS_MIN_ZOOM });
 export const CLIMBS_LOADING = "Loading climbs…";
 export const CLIMBS_UNAVAILABLE = "Climbs are unavailable for now. The map and your route are not affected.";
-export const CLIMBS_EMPTY = "No climbs yet: the climbs are measured on the build server, and this map has not had them added.";
+export const CLIMBS_EMPTY = "No climbs on this map yet.";
 export const CLIMBS_HELP =
-  `A climb is at least ${formatDistance(500)} long at 1% or more on average, scored as its length in metres times its ` +
-  "average grade in percent (Garmin's scale, which works out to 100 times the height gained): Category 5 over " +
-  "4,000, 4 over 8,000, 3 over 16,000, 2 over 32,000, 1 over 64,000, and HC (hors catégorie, beyond category) " +
-  "over 80,000. Short dips and flats count as breaks inside a climb, so it is scored on its net gain. With a " +
-  "route planned, the climbs it rides are listed in riding order. Your choice is kept on this device.";
+  `A climb is at least ${formatDistance(500)} long, at 1% or more on average. ` +
+  "Its score is meters long times average grade in percent (Garmin's scale). Category 5: over 4,000. Category 4: over 8,000. " +
+  "Category 3: over 16,000. Category 2: over 32,000. Category 1: over 64,000. HC (hors catégorie, beyond category): over 80,000. " +
+  "Short dips and flats stay inside a climb: the score uses net gain. Your choice is kept on this device.";
 export const CLIMBS_ALONG_HEADING = "Climbs on your route";
 export const CLIMBS_ALONG_NONE = "Your route rides none of the climbs on the map.";
 export const CLIMBS_ALONG_NO_ROUTE = "Plan a route to list the climbs it rides.";
@@ -282,7 +282,7 @@ export function ClimbsLayerControls({ on, onChange, status, items, from, onFromC
     on && from !== undefined && onFromChange && h(ClimbsHideBusySwitch, null),
     h("p", { className: "hint climbs-status", role: "status" }, climbsStatusText(on, status)),
     ready && legend && h(ClimbsLegend, null),
-    on && legend && h("p", { className: "hint climbs-help" }, CLIMBS_HELP),
+    on && legend && h(Bullets, { className: "hint climbs-help", text: CLIMBS_HELP }),
     ready && along && h(ClimbsAlongList, { items, headingId: "climbs-along-layers-heading" }),
   );
 }

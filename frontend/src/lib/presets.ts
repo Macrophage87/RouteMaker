@@ -79,33 +79,33 @@ export const PRESETS: readonly PresetOption[] = [
     id: "default",
     label: "Everyday",
     keywords: "default",
-    description: "Everyday riding that prefers paths and quiet streets, even when a busier road would be faster.",
+    description: "Prefers paths and quiet streets, even when a busier road is faster.",
     summary: "Everyday riding on paths and quiet streets.",
   },
   {
     id: "trailmaxxing",
     label: "Trailmaxxing",
     description:
-      "The calmest route, aiming at your target distance: paths, protected lanes and quiet streets, with busy streets only where there is no other way. It finds the least stressful route, not the most trail, so it may add miles.",
+      "The least stressful route, aimed at your target distance. Paths, protected lanes and quiet streets first. Busy streets only where there is no other way. Not the most trail, and it may add miles.",
     summary: "The calmest route, aimed at your target distance.",
   },
   {
     id: "group-ride",
     label: "Group Ride",
-    description: "A group riding with traffic at riding pace: quiet roads, fewer turns and gates.",
+    description: "A group riding with traffic, at riding pace. Quiet roads, fewer turns and gates.",
     summary: "A group on quiet roads with few turns.",
   },
   {
     id: "mass-ride",
     label: "Mass Ride",
     description:
-      "A large group taking the roadway: roads only, no trails, no bike-lane preference, never against a one-way street's traffic, few turns, at parade pace.",
+      "A large group taking the road, at parade pace. Roads only: no trails, and no preference for bike lanes. Few turns, never against one-way traffic.",
     summary: "A large group taking the road at parade pace.",
   },
   {
     id: "mountain-goat",
     label: "Mountain Goat",
-    description: "Looks for climbs: picks the hilliest of a few alternative routes, up to half again as long.",
+    description: "Picks the hilliest of a few routes. Up to half again as long.",
     summary: "Seeks out climbs for a hillier ride.",
   },
   {
@@ -113,13 +113,13 @@ export const PRESETS: readonly PresetOption[] = [
     id: "mountain-bike",
     label: "Mountain Bike",
     description:
-      "Seeks mountain-bike trails up to the level you choose, joined by calm roads, as a loop from your start unless you turn the loop off. Never uses trails closed to bikes or mapped closed when wet. Times singletrack at a mountain bike's pace.",
+      "Seeks mountain-bike trails up to your level, joined by calm roads. A loop from your start, unless you turn that off. Never trails closed to bikes or mapped closed when wet. Trail times at a mountain bike's pace.",
     summary: "Trails at your level, linked by calm roads.",
   },
   {
     id: "gravel",
     label: "Gravel",
-    description: "Unpaved roads and trails cost nothing extra; it does not yet seek them out.",
+    description: "Unpaved roads and trails cost nothing extra. It does not seek them out yet.",
     summary: "Treats unpaved roads and trails like pavement.",
   },
   {
@@ -139,7 +139,7 @@ export const PRESETS: readonly PresetOption[] = [
     label: "Road Bike",
     keywords: "road bike pavement paved avoid gravel dirt",
     description:
-      "For a road bike: keeps off gravel, dirt and winding trails where there is a paved way round, makes fewer turns, and times the ride at a road bike's pace.",
+      "Avoids gravel, dirt and winding trails where there is a paved way round. Fewer turns. Times at a road bike's pace.",
     summary: "Pavement and few turns, at road-bike pace.",
   },
   {
@@ -147,7 +147,7 @@ export const PRESETS: readonly PresetOption[] = [
     label: "Cargo",
     keywords: "cargo bike",
     description:
-      "A long, heavy bike, carrying cargo or with passengers (people or pets): gentle grades, no narrow barriers, times at a cargo bike's pace. With electric assist, e-bike rules and a little more speed, but hills still count.",
+      "For a long, heavy bike with cargo or passengers. Gentle grades, no narrow barriers. Times at a cargo bike's pace. With electric assist: e-bike rules, a little faster, but hills still count.",
     summary: "Gentle hills and no narrow barriers.",
   },
   {
@@ -155,20 +155,20 @@ export const PRESETS: readonly PresetOption[] = [
     id: "tandem",
     label: "Tandem",
     keywords: "tandem two riders bicycle built for two",
-    description: "A long bike for a pair of riders: no narrow barriers, fewer turns and gentler hills. Times at a tandem's pace.",
+    description: "A long bike for a pair of riders. No narrow barriers, fewer turns, gentler hills. Times at a tandem's pace.",
     summary: "Two riders: no narrow barriers, fewer turns.",
   },
   {
     id: "ebike",
     label: "E-bike",
-    description: "Leaves out ways mapped as closed to e-bikes, starts fine with hills (the more direct route wins), times at assisted pace.",
+    description: "Leaves out ways mapped as closed to e-bikes. Starts fine with hills: the more direct route wins. Times at assisted pace.",
     summary: "Electric assist, so hills matter less.",
   },
   {
     id: "bikeshare",
     label: "Bikeshare",
     description:
-      "Walk to a dock with a bike, ride dock to dock, then walk to your destination. Choose a classic bike (hill-averse, slower) or an e-bike. Calm streets and paths first; docks are chosen from live availability where it can be read.",
+      "Walk to a dock, ride to another, then walk the rest. Choose a classic bike (slower, avoids hills) or an e-bike. Calm streets and paths first. Docks chosen from live availability, where it can be read.",
     summary: "Walk to a dock, ride a shared bike, walk on.",
   },
   {
@@ -177,7 +177,7 @@ export const PRESETS: readonly PresetOption[] = [
     label: "Calm",
     keywords: "novice and nervous beginner kids children",
     description:
-      "For riders new to traffic: every road is treated as one step busier than it is, and heavy-traffic roads are avoided however far round the calm way goes; other busy streets only where the calm way is not too much longer. Where a busy street is the only way, transit or bikeshare is offered too.",
+      "For riders new to traffic: every road counts as one step busier. Avoids heavy-traffic roads, however long the way round. Uses other busy streets only where the calm way is much longer. If a busy street is the only way, offers transit or bikeshare too.",
     summary: "Busy streets avoided hard, for new riders.",
   },
   {
@@ -189,7 +189,7 @@ export const PRESETS: readonly PresetOption[] = [
     spoken: "Own bike plus train or bus",
     keywords: "transit",
     description:
-      "Your own bike the whole way, with Metro, MARC, VRE, Light RailLink, Metro SubwayLink or a bus's bike rack: riding directly there, then the quickest transit trips by scheduled times, with WMATA's live departures on a trip leaving now. Uses stations a bike can get into (Metro's elevators), and never leaves the bike.",
+      "Your own bike the whole way. Shows riding there directly, then the quickest transit trips. Metro, MARC, VRE, Light RailLink, Metro SubwayLink and bus bike racks. Scheduled times, with WMATA's live departures if you leave now. Uses stations a bike can get into (Metro's elevators).",
     summary: "Your bike plus a train or bus.",
   },
   {
@@ -198,7 +198,7 @@ export const PRESETS: readonly PresetOption[] = [
     spoken: "Bikeshare plus walk, train or bus",
     keywords: "transit",
     description:
-      "Bikeshare directly there, walking where that is quickest or the trip is short, or transit with either end a walk or a bikeshare bike, whichever is quicker (a bike is docked before you board). Metro, MARC, VRE, Light RailLink, Metro SubwayLink and buses; scheduled times, with WMATA's live departures on a trip leaving now; docks from live availability where it can be read.",
+      "Bikeshare directly there, or walking where that is quicker or the trip is short. Or transit, with a walk or a bikeshare bike at either end. You dock the bike before you board. Metro, MARC, VRE, Light RailLink, Metro SubwayLink and buses. Scheduled times, with WMATA's live departures if you leave now. Docks chosen from live availability, where it can be read.",
     summary: "Bikeshare or walking plus a train or bus.",
   },
   {
@@ -208,7 +208,7 @@ export const PRESETS: readonly PresetOption[] = [
     label: "Walk",
     keywords: "foot pedestrian walking",
     description:
-      "On foot the whole way, on sidewalks, paths and crosswalks, with turn-by-turn directions as you walk. Settings' Avoid stairs keeps it off flights of steps where a step-free way is near.",
+      "On foot, on sidewalks, paths and crosswalks. Turn-by-turn directions as you walk. Avoid stairs, in Settings, skips steps where a step-free way is near.",
     summary: "On foot, turn by turn.",
   },
   {
@@ -217,7 +217,7 @@ export const PRESETS: readonly PresetOption[] = [
     spoken: "Walk plus train or bus",
     keywords: "transit foot pedestrian walking",
     description:
-      "Walking at each end with Metro, MARC, VRE, Light RailLink, Metro SubwayLink or a bus between, the quickest trips by scheduled times, with WMATA's live departures on a trip leaving now; walking the whole way where that is quickest or the trip is short. Stations are reached by their nearest entrance.",
+      "Walk at each end, with a train or bus between. Walks the whole way where that is quickest or the trip is short. Metro, MARC, VRE, Light RailLink, Metro SubwayLink and buses. Scheduled times, with WMATA's live departures if you leave now. Uses each station's nearest entrance.",
     summary: "Walking plus a train or bus.",
   },
   {
@@ -226,7 +226,7 @@ export const PRESETS: readonly PresetOption[] = [
     label: "Run",
     keywords: "running jog jogging foot trail loop",
     description:
-      "On foot at your running pace, preferring trails, park paths and quiet streets in long unbroken stretches (packed gravel and dirt are fine) and fewer traffic lights; lit ways after dark. Make it a loop, or set a target distance and place only the start for a loop that long. Turn-by-turn directions as you run.",
+      "On foot, at your running pace. Prefers trails, park paths and quiet streets, with few traffic lights. Packed gravel and dirt are fine. Lit ways after dark. For a loop, turn on Make it a loop, or place only a start and set a target distance. Turn-by-turn directions as you run.",
     summary: "A run on trails and paths, turn by turn.",
   },
   {

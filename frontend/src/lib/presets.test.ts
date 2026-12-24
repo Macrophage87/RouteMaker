@@ -43,7 +43,7 @@ test("the transit ride types are named as the owner named them, scheduled with l
   assert.equal(presetSaid("rebalance"), "Rebalance Ride");
   for (const id of TRANSIT_PRESETS.filter((id) => id !== "walk")) {
     const description = PRESETS.find((p) => p.id === id)!.description;
-    assert.match(description, /[Ss]cheduled times, with WMATA's live departures on a trip leaving now/);
+    assert.match(description, /[Ss]cheduled times, with WMATA's live departures if you leave now/);
     assert.ok(isTransit(id) && twoPointsOnly(id));
   }
   assert.ok(twoPointsOnly("bikeshare") && !isTransit("bikeshare"));
@@ -58,7 +58,7 @@ test("Walk and Walk + 🚆🚌 (Stephen, 2026-11-02): on foot, a start and an en
     assert.ok(onFoot(id) && isTransit(id) && twoPointsOnly(id) && endsOnFoot(id));
   }
   assert.ok(!onFoot("bikeshare-transit") && !onFoot("default"));
-  assert.match(PRESETS.find((p) => p.id === "walk")!.description, /turn-by-turn/);
+  assert.match(PRESETS.find((p) => p.id === "walk")!.description, /[Tt]urn-by-turn/);
 });
 
 test("Calm takes Riding with kids' place, said in plain words (v0.7.0)", () => {
@@ -68,13 +68,13 @@ test("Calm takes Riding with kids' place, said in plain words (v0.7.0)", () => {
   // What it does: one step busier, no detour cap (Stephen 2026-12-11: "No cap"; it said "short detours" until then),
   // transit or bikeshare where only a busy road connects.
   assert.match(novice.description, /one step busier/);
-  assert.match(novice.description, /however far round the calm way goes/);
+  assert.match(novice.description, /however long the way round/);
   // Stephen 2026-12-11: "Only for LTS3, treat LTS4+ like Avoid for Novice".
-  assert.match(novice.description, /heavy-traffic roads are avoided however far round the calm way goes; other busy streets only where the calm way is not too much longer\./);
+  assert.match(novice.description, /Avoids heavy-traffic roads, however long the way round\. Uses other busy streets only where the calm way is much longer\./);
   assert.doesNotMatch(novice.description, /short detours/);
   assert.match(novice.description, /transit or bikeshare/);
-  // Two sentences at most (the simplicity rule).
-  assert.ok(novice.description.split(". ").length <= 2);
+  // Short lines, 4 at most (the simplicity rule; shown one a line).
+  assert.ok(novice.description.split(". ").length <= 4);
   assert.equal(PRESETS.some((p) => (p.id as string) === "kids"), false);
   // Old links, saved settings and GPX files that name "kids" open it.
   assert.equal(parsePreset("kids"), "novice");

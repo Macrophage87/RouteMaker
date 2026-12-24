@@ -35,9 +35,9 @@ export const CAPACITY_LEGEND_TITLE = t("Riders per minute at {speed}", { speed: 
  * is not called calibrated.
  */
 export const CAPACITY_SOURCE =
-  "An estimate, on the flat, for the narrower direction of the road, less parked cars. Widths in DC: DC Open Data, " +
-  "Roadway Block (CC BY 4.0, adapted); elsewhere, and where DC has none: © OpenStreetMap contributors, or a typical " +
-  "width for the kind of road. The riders-per-minute model is a working model based on counts of DC Bike Party rides.";
+  "Estimated for the narrower direction of the road. Widths in DC: DC Open Data, Roadway Block (CC BY 4.0, adapted). " +
+  "Elsewhere, and where DC has none: © OpenStreetMap contributors, or a typical width for the kind of road. " +
+  "A working model, from counts of DC Bike Party rides.";
 
 /** The route panel's title for the same figures. */
 export const CAPACITY_FIGURE_TITLE = t("Riders per minute along the route");
@@ -47,12 +47,11 @@ export const CAPACITY_FOLD_TITLE = t("Riders per minute");
 
 /** What the figure is, said once in plain words (the stress legend's LTS_MEANS, for this map). */
 export const CAPACITY_MEANS =
-  `Riders per minute is how many riders a road lets through each minute on the flat at ${CAPACITY_SPEED}, from the width a ride ` +
-  "has in its own direction, after parked cars. " +
-  "A ride flows at its narrowest point. Trails, protected bike lanes and bike lanes are not drawn here.";
+  `How many riders a road lets through each minute, on the flat at ${CAPACITY_SPEED}. ` +
+  "Based on the width in the ride's direction, less parked cars. A ride flows at its narrowest point.";
 
 /** Below the map's first zoom: nothing is drawn yet. */
-export const MASS_ZOOM_IN = t("Zoom in to see roads and how many riders per minute they carry.");
+export const MASS_ZOOM_IN = t("Zoom in to see each road's riders per minute.");
 
 /**
  * What the Mass Ride map draws at the zoom it is at, below its first zoom only (the bands it shows
@@ -81,22 +80,22 @@ export function massBandsSaid(zoom: number | null, shown = true): string | null 
   const at = massBandsAt(zoom) as number[];
   if (at.length === 0) return MASS_ZOOM_IN;
   if (at.length === MASS_BANDS.length) {
-    return `At this zoom the map shows every road: ${bandList([...MASS_BANDS].reverse().map((band) => band.name))}.`;
+    return "Showing every road.";
   }
   const shownBands = at.map((i) => MASS_BANDS[i]).reverse();
   const lowest = shownBands[shownBands.length - 1];
   const run =
-    Math.floor(zoom) < RUN_BELOW_ZOOM ? `, and only where they run for ${formatRunMiles(MASS_WIDE_RUN_MI)} or more` : "";
+    Math.floor(zoom) < RUN_BELOW_ZOOM ? `, ${formatRunMiles(MASS_WIDE_RUN_MI)} or longer` : "";
   const later = new Map<number, string[]>();
   MASS_BANDS.forEach((band, i) => {
     if (!at.includes(i)) later.set(band.minzoom, [band.name, ...(later.get(band.minzoom) ?? [])]);
   });
   const zoomIn = [...later.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([z, names]) => `${bandList(names)} roads from zoom ${z}`);
+    .map(([z, names]) => `${bandList(names)} roads (zoom ${z})`);
   return (
-    `At this zoom the map shows ${shownBands.length === 1 ? "only " : ""}${bandList(shownBands.map((band) => band.name))} roads ` +
-    `(${lowest.min} and up riders per minute)${run}. Zoom in for ${zoomIn.join(", and ")}.`
+    `Showing ${shownBands.length === 1 ? "only " : ""}${bandList(shownBands.map((band) => band.name))} roads ` +
+    `(${lowest.min} and up riders per minute)${run}. Zoom in for ${zoomIn.join(", then ")}.`
   );
 }
 
@@ -112,10 +111,8 @@ export function massBandsChangeSaid(before: string | null, now: string | null, l
 
 /** The standing note under the legend: where roads come in, and what this map leaves out (417, 417a, 421, 422). */
 export const MASS_ZOOM_HINT =
-  `Roads in DC show their riders per minute from zoom ${MASS_MIN_ZOOM}, busy roads included: ` +
-  `at zoom 10 and 11 only wide open roads that run ${formatRunMiles(MASS_WIDE_RUN_MI)} or more, at zoom 12 and 13 good roads too, ` +
-  "and every road from zoom 14. Stretches marked Avoid show at every zoom. " +
-  "Trails, paths, protected bike lanes and bike lanes are not drawn on this map at any zoom, and nor are alleys.";
+  `Zoom ${MASS_MIN_ZOOM}: wide open roads that run ${formatRunMiles(MASS_WIDE_RUN_MI)} or more. Zoom 12: good roads too. ` +
+  "Zoom 14: every road, busy ones included. Every zoom: stretches marked Avoid. Never drawn: trails, paths, bike lanes and alleys.";
 
 /** The legend row for a band: "Under 60: bottleneck". */
 export function bandLegendText(index: number): string {
@@ -399,7 +396,7 @@ export const OUTSIDE_DC_ROW = t("Outside DC: no figures yet");
  * greying, the words alone; the narrowest point, the typical figure and the bottlenecks are the DC
  * parts' only. The 418a notice stays as well.
  */
-export const OUTSIDE_DC_FIGURES = t("Mass Ride figures are not supported outside DC yet, so no riders-per-minute figures are given for the parts of this route outside the District.");
+export const OUTSIDE_DC_FIGURES = t("Part of this route is outside DC: no riders-per-minute figures there yet.");
 
 /** One band's row in the route's list: its name, share and length. */
 export interface CapacityRow {
