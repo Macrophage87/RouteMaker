@@ -86,11 +86,12 @@ interface Found {
 
 /**
  * A map place's rank after the saved (0) and recent (1) ones: 2 for the place or street typed by its whole name, so
- * Union Station comes before a nearer Union Station Drive; then by matchScore.
+ * Union Station comes before a nearer Union Station Drive; then by matchScore, a business among them: its
+ * nearest branch is wanted, however each one's name is written.
  */
 function packRank(place: Place, query: readonly string[], score: number): number {
   const fit = nameFit(place, query.join(" "));
-  return fit === "asked" || (fit === "equal" && place.kind !== "street") ? 2 : 5 - score;
+  return fit === "asked" || (fit === "equal" && !/^(street|food|shop|bike)$/.test(place.kind)) ? 2 : 5 - score;
 }
 
 /** The places in an opened pack named by `query`: its named places, and its streets at the stretch nearest `near`. */

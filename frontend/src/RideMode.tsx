@@ -4307,7 +4307,8 @@ export function RideMode({
     }
   }, [weather, deliver, sim]);
   // Shown until dismissed; again only for an alert not dismissed or rain at a new stage.
-  const weatherShown = weatherToShow(weather, weatherDismissed);
+  // Not in a simulated ride, whose map it would cover all the way; More's Weather has it.
+  const weatherShown = sim ? null : weatherToShow(weather, weatherDismissed);
   // Sudden closures ahead (lib/closureWatch.ts; Stephen 2026-11-12, "treated like tornadoes"): each minute the ride asks
   // whether the closures in force changed, and checks the line still to ride only when they did. One within 10 miles
   // along the route is said urgently and asked about (SuddenClosureDialog); one further is said quietly, and asked about
@@ -5573,7 +5574,7 @@ export function RideMode({
               </p>
             </div>
           )}
-          {sim?.bar}
+          {sim?.bar(ride.arrived)}
         </div>
       )}
       <dialog

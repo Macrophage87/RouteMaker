@@ -27,7 +27,7 @@ markPageLanguage(document);
 // A simulated ride's window (lib/simWindow.ts): shut in before the app's modules read the page; without one, the app as ever.
 const simulated = takeSimRide();
 void loadLanguage()
-  .then(() => (simulated ? import("./sim/simRide.tsx").then((sim) => sim.startSim(simulated, true)).catch(() => null) : null))
+  .then(() => (simulated ? import("./sim/simRide.tsx").then((sim) => sim.startSim(simulated, true)).catch(() => void (window.name = "")) : null))
   .then(() => Promise.all([import("./App.tsx"), import("./CrashScreen.tsx"), import("./lib/accessibilitySwitch.ts")]))
   .then(([{ App }, { CrashBoundary }, { followAccessibility }]) => {
     // Before the first render, so the page never shows its plain borders and then the strong ones.

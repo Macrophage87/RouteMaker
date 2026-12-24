@@ -10861,7 +10861,8 @@ summary.closure-notices-heading {
   }
 }
 
-.plan-map-bar .plan-bar-route[aria-disabled="true"] {
+/* While it plans. Start ride is dimmed as any other button is, busy or not available. */
+.plan-map-bar .plan-bar-route[aria-disabled="true"]:not(.secondary) {
   opacity: 0.85;
   cursor: progress;
 }
