@@ -2485,7 +2485,7 @@ def test_the_room_counts_what_prune_early_frees_and_the_gate_is_the_pipelines(fa
 
 def test_the_gate_check_is_made_by_the_pipelines_own_function() -> None:
     script = BOX.read_text()
-    assert "tiles_py gate --total" in script and "import ESTIMATED_BYTES" in script
+    assert "tiles_py gate --total" in script and "import estimated_bytes" in script
     assert "check_disk_gate" not in script, "the pure function, on the numbers the box works out"
 
 

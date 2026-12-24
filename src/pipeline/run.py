@@ -3780,12 +3780,14 @@ def build_handlers(
         # <DATA_ROOT>/extracts, which is the volume the gate measures - so a gate
         # placed after the download would be a gate on a volume the rebuild had
         # already filled. With no extract on disk there is nothing to measure,
-        # so it is sized from `source.ESTIMATED_BYTES`; check_disk_gate already
+        # so it is sized from `source.estimated_bytes`; check_disk_gate already
         # reserves the source size once per variant extract (four) and once more
         # for scratch, which covers the production's files as well.
         context.disk_gate = tiles.check_disk_gate(
             context.tiles_dir,
-            source.ESTIMATED_BYTES if refresh else context.source_pbf.stat().st_size,
+            source.estimated_bytes(_setting("SOURCE_EXTRACT_URLS"))
+            if refresh
+            else context.source_pbf.stat().st_size,
             _setting("REBUILD_MIN_FREE_BYTES"),
             _setting("DISK_GATE_FRACTION"),
             disk_usage=disk_usage,

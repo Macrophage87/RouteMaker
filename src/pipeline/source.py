@@ -248,6 +248,19 @@ DEFAULT_MAX_AGE = timedelta(days=6)
 # Bind either from somewhere else and the gate would be measuring a volume the
 # download does not touch. `tests/test_source.py` holds compose to that.
 ESTIMATED_BYTES = 2 * 1024**3
+# The states that figure stands for: those of the areas before Pennsylvania to Maine.
+ESTIMATED_STATES = ("DC", "MD", "VA", "WV", "FL", "PA", "DE")
+# Each state beyond them adds this. Our default, unmeasured: the real sizes could not be read
+# when it was set (2026-12-24).
+ESTIMATED_BYTES_PER_STATE = 512 * 1024**2
+
+
+def estimated_bytes(urls: Sequence[str]) -> int:
+    """`ESTIMATED_BYTES`, grown by each download that is not one of `ESTIMATED_STATES`."""
+    counted = {f"{GEOFABRIK_REGION[state]}-latest.osm.pbf" for state in ESTIMATED_STATES}
+    named = {f"{region}-latest.osm.pbf" for region in GEOFABRIK_REGION.values()}
+    added = {download_name(url) for url in urls} & named - counted
+    return ESTIMATED_BYTES + len(added) * ESTIMATED_BYTES_PER_STATE
 
 
 # What osmium says when the files it was handed are not one snapshot, matched

@@ -32,7 +32,8 @@ LEVELS = [
 
 _LIVE_SOON = next_release("0.48.0", "", " Live arrivals where the agency publishes them.")
 
-# `also` is what an area has past its level; `gaps`, what is missing within it.
+# `also` is what an area has past its level; `gaps`, what is missing within it. At level 0, `planned`
+# has no build of its map yet; the others are next.
 AREAS = [
     {
         "key": "dc-baltimore", "level": 4, "name": "Washington, DC to Baltimore",
@@ -62,10 +63,10 @@ AREAS = [
     {"key": "west-virginia", "level": 0, "name": "The rest of West Virginia"},
     {"key": "maryland-delaware", "level": 0, "name": "Delaware and Maryland's Eastern Shore"},
     # Pennsylvania to Maine in four parts, in this order (the owner, 2026-12-24); each goes on at level 1.
-    {"key": "pennsylvania-south-jersey", "level": 0, "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey"},
-    {"key": "new-york-city", "level": 0, "name": "New York City, Long Island and North Jersey"},
-    {"key": "new-england", "level": 0, "name": "New England and the lower Hudson Valley"},
-    {"key": "upstate-new-york", "level": 0, "name": "Upstate New York and northeast Pennsylvania"},
+    {"key": "pennsylvania-south-jersey", "level": 0, "planned": True, "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey"},
+    {"key": "new-york-city", "level": 0, "planned": True, "name": "New York City, Long Island and North Jersey"},
+    {"key": "new-england", "level": 0, "planned": True, "name": "New England and the lower Hudson Valley"},
+    {"key": "upstate-new-york", "level": 0, "planned": True, "name": "Upstate New York and northeast Pennsylvania"},
 ]
 
 
@@ -90,7 +91,8 @@ def _areas():
         for a in AREAS if a["level"]
     ]
     rows += [
-        f'<tr><th scope="row">{_level(0)} {a["name"]}</th><td>Next.</td></tr>' for a in AREAS if not a["level"]
+        f'<tr><th scope="row">{_level(0)} {a["name"]}</th><td>{"Planned" if a.get("planned") else "Next"}.</td></tr>'
+        for a in AREAS if not a["level"]
     ]
     return "\n".join(rows)
 
@@ -119,7 +121,7 @@ ride.</p>
 
 """
 
-NOW = f"""<h2 id="areas">Today and next</h2>{OPEN}
+NOW = f"""<h2 id="areas">Today, next and planned</h2>{OPEN}
 {fig.today(AREAS)}
 <div class="table-wrap" tabindex="0" role="region" aria-label="Each area and its level">
 <table>
@@ -136,7 +138,7 @@ NOW = f"""<h2 id="areas">Today and next</h2>{OPEN}
 
 LATER = f"""<h2 id="long-term">The long-term map</h2>{OPEN}
 <p>The plan is the lower 48 states, in {len(PIECES)} pieces: level 1 in as many places as possible first, then more
-where it's warranted. There are no dates, and no set order after the areas marked next.</p>
+where it's warranted. There are no dates, and no set order after the areas marked next or planned.</p>
 {fig.long_term(AREAS, PIECES)}
 <details class="more"><summary>More: how levels and pieces are decided</summary>
 <div class="more-body">

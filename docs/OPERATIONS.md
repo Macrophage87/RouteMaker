@@ -4872,7 +4872,8 @@ largest single thing a rebuild puts on the data volume and it lands on the
 volume the gate measures, so a gate placed after the extract had been produced
 would be a gate on a volume the rebuild had already filled. With no extract on
 disk there is nothing to measure, so the gate is sized from
-`pipeline.source.ESTIMATED_BYTES` (2 GiB, which `check_disk_gate` multiplies by
+`pipeline.source.estimated_bytes` (2 GiB, and 0.5 GiB for each state from New Jersey to Maine, our
+default, unmeasured, which `check_disk_gate` multiplies by
 five for the build's own four variant extracts and its scratch); once there is
 one, its real size is what the gate charges. A rebuild refused by the gate has
 downloaded nothing.
