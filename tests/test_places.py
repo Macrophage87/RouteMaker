@@ -8,6 +8,7 @@ from places import INSIDE, OUTSIDE, params
 
 from core import accounts, report_log, routing, street_photo, weather
 from core.api import RouteIn
+from routemaker import state_law
 
 
 def test_the_places_cover_every_setting_and_state() -> None:
@@ -44,6 +45,12 @@ def test_the_district_s_own_rules_apply_in_the_district_only(place) -> None:
     lon, lat = place["lon"], place["lat"]
     assert report_log.in_dc(lon, lat) is place["dc"]
     assert routing.stop_as_yield(lon, lat) is place["dc"]
+
+
+def test_every_state_that_lets_riders_yield_at_a_stop_sign_has_its_outline() -> None:
+    yields = {code for code, law in state_law.STATE_LAW.items() if law.stop_as_yield}
+    assert yields == {"DC", "DE"}
+    assert len(routing._stop_as_yield_states()) == len(yields - {"DC"})
 
 
 def test_a_stop_sign_is_a_yield_in_delaware_too() -> None:

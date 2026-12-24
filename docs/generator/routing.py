@@ -1165,7 +1165,7 @@ alerts page. The scheduled agent described next reads them every hour too.</li>
 <li><strong>The closure agent</strong> {c("rm_closure_agent")}: many agencies post closures only as
 words on a web page: NOVA Parks (the W&amp;OD Trail), the C&amp;O Canal National Historical Park (by towpath
 milepost), Anne Arundel County Recreation and Parks (the B&amp;A Trail), Montgomery Parks (Rock Creek, Sligo Creek,
-Northwest Branch, Paint Branch, Cabin John and Little Falls), Prince George's parks, more county road pages, the
+Northwest Branch, Paint Branch, Cabin John and Little Falls), more county road pages, the
 Great Allegheny Passage (by trail mile), FDOT District One's RoadWatch, and the areas in the table above. Arlington
 has no page the agent reads yet. Every hour, day and night, a scheduled agent reads each page and:
 <ul>
@@ -1242,6 +1242,7 @@ base or a secured federal compound, such as Joint Base Anacostia-Bolling, the Pe
 training center, is closed and
 left off the map. Numbered public roads through a base stay open, such as US 1 through Fort Belvoir and
 MD 198 at Fort Meade, as do ways signed for bikes and the Pentagon's public streets and walkways.
+Prison grounds close too, except named public streets.
 Quarries, landfills and the service roads of industrial sites close the same way, and so
 do an airport's airfield roads; public streets and the trails past them stay open. The
 streets of a gated community behind a closed gate, and its private paths, close on every ride type
