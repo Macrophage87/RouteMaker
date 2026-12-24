@@ -153,7 +153,6 @@ import {
   shapesHome,
   endsOnStart,
   replanHeld,
-  replanFromM,
   viaOnLine,
   leftNearStop,
   legFocusOf,
@@ -162,9 +161,6 @@ import {
   nearStopsStep,
   ADVANCE_MIN_M,
   type Linger,
-  skippableVia,
-  viaSkipLimitS,
-  viaSkipWorth,
   viaSkippedNote,
   replanTold,
   rideModel,
@@ -336,6 +332,7 @@ import { gpsQuietHere, walkLeft, walkOverdue, onwardActive, type OnwardPart, onw
 import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
 import { BOARDING_MS, TRIP_CHECK_MS } from "./lib/tripCheck.ts";
 import { nextWalkTurn, walkModel, walkTurnLine } from "./lib/walkCues.ts";
+import { replanFromM, skippableVia, viaSkipLimitS, viaSkipWorth } from "./lib/viaSkip.ts";
 import { METRO_EXITS } from "./lib/railData.ts";
 import { exitAt } from "./lib/stationExit.ts";
 import { BoardingCard, OnBoardCard } from "./OnBoardCard.tsx";

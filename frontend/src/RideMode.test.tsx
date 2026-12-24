@@ -104,7 +104,7 @@ test("a hard move at a rated junction: the turn card is bordered in its level's 
   assert.doesNotMatch(plain.textContent ?? "", /LTS 4/);
 });
 
-// ---- A re-route and the next via point (lib/navigate.ts viaSkipLimitS, NEAR_VIA_M), ridden through RideMode itself:
+// ---- A re-route and the next via point (lib/viaSkip.ts viaSkipLimitS, NEAR_VIA_M), ridden through RideMode itself:
 // the fixes from its position watch, its requests to a fake planner (the v0.31.0 release review).
 
 const KX = 111_195 * Math.cos((38.9 * Math.PI) / 180);

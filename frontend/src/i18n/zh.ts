@@ -196,6 +196,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Neither (on screen only)": "都不（仅在屏幕上）",
   "Off the planned route. The route is {distance} to the {direction}.": "已偏离计划路线。路线在{direction}方向{distance}处。",
   "The planned route is {distance} to the {direction}.": "计划路线在{direction}方向{distance}处。",
+  "Head {direction}.": "向{direction}走。",
   "the {trail}": "{trail}",
   "the route": "路线",
   "a path": "小路",

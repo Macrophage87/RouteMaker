@@ -28,7 +28,7 @@ import { drawOf, transitOf } from "./transit.ts";
 import { englishOf, language, t } from "./i18n.ts";
 import { sourceWord, wallClockOf } from "./departure.ts";
 import { onwardOf, WALK_DONE_M, walkPart, type OnwardPart } from "./onward.ts";
-import { walkModel, walkStart, walkStep } from "./walkCues.ts";
+import { footStep, walkModel, walkStart, walkStep } from "./walkCues.ts";
 import type { ShareDocks } from "./dockWatch.ts";
 
 /** A sentence for the screen (US units, metric in brackets) and the same for speech (US units only). */
@@ -717,10 +717,8 @@ export function tripStep(
     notes.push(approach.reached);
   }
   if (trip?.onFoot) {
-    // On foot the line is never off route nor re-planned (lib/walkCues.ts walkStep's rule); its end is the trip's.
-    const out = step(model, s.ride, fix, level, false);
-    const ride = out.state.off ? { ...out.state, off: false, offSince: null, offCount: 0 } : out.state;
-    const events = out.events.filter((e) => e.kind !== "off-route" && e.kind !== "back-on-route");
+    // On foot the line is never off route nor re-planned (lib/walkCues.ts footStep's rule); its end is the trip's.
+    const { state: ride, events } = footStep(model, s.ride, fix, level);
     return { state: { ride, walking: false, walkSaid, lastGood, walk: s.walk ?? null }, events: withFinish(events, trip.finish), notes };
   }
   let out = step(model, s.ride, fix, level, replan);
