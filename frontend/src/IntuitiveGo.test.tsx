@@ -14,7 +14,7 @@ import type { TransitPlan, TransitStep } from "./lib/api.ts";
 test("Go's map key says each level in plain words, no LTS code, and what a station dot is", async () => {
   const screen = await render(<GoMapKey stations stationColours={["#e51636", "#1574c4"]} />);
   const text = screen.text();
-  for (const words of ["Map key", "Calm: comfortable for everyone", "Fine for most adults", "For experienced riders", "Busy, fast traffic", "Best avoided", "Metro station: its colour is the line"]) {
+  for (const words of ["Map key", "Calm: comfortable for everyone", "Fine for most adults", "For experienced riders", "Busy, fast traffic", "Best avoided", "Metro station: its color is the line"]) {
     assert.ok(text.includes(words), words);
   }
   assert.doesNotMatch(text, /LTS \d/, "no codes in Go's key");
