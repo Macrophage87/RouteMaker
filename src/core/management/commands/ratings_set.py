@@ -1,12 +1,9 @@
-"""Numbered ratings sets (`core.ratings_set`): export one, load one into an empty database, put
-one in place of a database's ratings, or compare two.
-Nothing here publishes a set. See docs/OPERATIONS.md, "Ratings sets".
+"""Numbered ratings sets (`core.ratings_set`): export one, load one into an empty database, or
+compare two. Nothing here publishes a set. See docs/OPERATIONS.md, "Ratings sets".
 
     python manage.py ratings_set export --set 2 --from 1 --out /data/sets --private /data/private
     python manage.py ratings_set load /data/sets/ratings-2 [--schema NAME] \\
         [--private /data/private/ratings-2-private]
-    python manage.py ratings_set replace /data/sets/ratings-2 \\
-        --private /data/private/ratings-2-private --lacks /data/lacks.jsonl.gz [--may-lack N]
     python manage.py ratings_set compare /data/sets/ratings-1 db --out /data/compare
 """
 
@@ -20,7 +17,7 @@ from core import ratings_set
 
 
 class Command(BaseCommand):
-    help = "Export, load, put in place or compare a numbered set of the road and junction ratings."
+    help = "Export, load or compare a numbered set of the road and junction ratings."
 
     def add_arguments(self, parser) -> None:
         tasks = parser.add_subparsers(dest="task", required=True)
@@ -38,15 +35,6 @@ class Command(BaseCommand):
         into.add_argument("folder", type=Path)
         into.add_argument("--schema", help="load into this new schema instead")
         into.add_argument("--private", type=Path, help="the set's private folder: give all back")
-        put = tasks.add_parser("replace", help="put a whole set in place of the ratings here")
-        put.add_argument("folder", type=Path)
-        put.add_argument("--private", type=Path, required=True, help="the set's private folder")
-        put.add_argument(
-            "--lacks", type=Path, required=True, help="write the ratings the set lacks here"
-        )
-        put.add_argument(
-            "--may-lack", type=int, default=0, help="how many it may lack [0: refuse any]"
-        )
         two = tasks.add_parser("compare", help="four lists: same, only in A, only in B, different")
         for side in ("a", "b"):
             two.add_argument(side, help="a set's folder, db, db:NAME or db:NAME/SCHEMA")
@@ -85,18 +73,6 @@ class Command(BaseCommand):
                 conn, options["folder"], options["schema"], options["private"]
             )
         self._say(manifest, "Loaded and checked")
-
-    def replace(self, options: dict) -> None:
-        with ratings_set.connect() as conn:
-            manifest = ratings_set.replace(
-                conn, options["folder"], options["private"], options["lacks"], options["may_lack"]
-            )
-        self._say(manifest, "Put in place and checked")
-        if manifest["lacked"]:
-            self.stdout.write(
-                f"WARNING: {manifest['lacked']:,} ratings that were here are gone, as allowed; "
-                f"they are listed in {options['lacks']}"
-            )
 
     def compare(self, options: dict) -> None:
         sides = []

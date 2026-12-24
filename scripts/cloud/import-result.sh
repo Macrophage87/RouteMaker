@@ -727,9 +727,6 @@ read_manifest() {
 	if [ "$(manifest job_status)" = failed-after-swap ]; then
 		note "WARNING: build $build is whole, but its job failed after its swap, so what comes after it (the drift report, the offline packs) may be missing: $(manifest job_reason)"
 	fi
-	# Its ratings are not this database's: a trial, never served (box-rebuild.sh --ratings-set).
-	[ -z "$(manifest ratings_set)" ] || [ "$approve$swap" = 00 ] ||
-		die "build $build is a trial rated from $(manifest ratings_set), not from this database; it is not to be served"
 }
 import_cmd() {
 	compose exec -T rebuild ./manage.py import_cloud_build "$build" --overrides-read-at "$read_at" "$@" </dev/null

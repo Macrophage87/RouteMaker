@@ -2263,13 +2263,3 @@ def test_no_import_is_refused_with_a_swap(fake) -> None:
 
     assert done.returncode == 2 and "--no-import" in done.stderr
     assert not fake.calls()
-
-
-def test_a_trials_ratings_set_goes_to_the_box_and_never_to_the_beta(fake) -> None:
-    args = ("--ratings-set", "s3://bucket/sets/ratings-2", "--ratings-may-lack", "3")
-    assert fake.run(*args, URL).returncode == 0
-    _, ubuntu = fake.box_scripts()
-    assert f"box_args=({' '.join(args)} )" in ubuntu
-    for other in ("--beta", "--swap"):
-        done = fake.run(*args, other, URL)
-        assert done.returncode == 2 and "for a trial map" in done.stderr

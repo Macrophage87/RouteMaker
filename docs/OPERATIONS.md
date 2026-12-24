@@ -6954,9 +6954,6 @@ python manage.py ratings_set compare /data/sets/ratings-1 db --out /data/compare
   and dates included (an account that is gone is left blank), and so do the retirements, so an old
   override file still cannot bring a withdrawn row back. Without it, reasons, some notes, counts and
   retirements are missing and every date is the day the set was made: do not build a map from that.
-- **Replace** (`ratings_set replace FOLDER --private P --lacks FILE`) puts a whole set in place of the
-  ratings already there, in one transaction, and refuses to lose any: the cloud box's
-  `--ratings-set` ("A map too large for this PC").
 - **Compare** takes two of: a set's folder, `db`, `db:NAME` (another database on the same server) or
   `db:NAME/SCHEMA`. It writes `same`, `only-in-a`, `only-in-b` and `different`, by road and kind or
   by junction, and prints the counts. It compares only what a set carries, never a private field.
@@ -11593,16 +11590,6 @@ roads with the facts the raters' brief asks for and no level (`rating_export`;
 and `junctions-to-rate.jsonl.gz` with `junction-nodes.tsv` (`junction_export --unrated`). A failure
 is a warning and the map still arrives; until another run uses the box, the roads can be written
 there again by hand with `--schema staging`.
-
-**Ratings from a set** (`--ratings-set s3://<bucket>/rebuild-checkpoints/.../ratings-N`, with
-`ratings-N-private/` beside it): a trial can take its ratings from a ratings set instead of the
-dump's. It still needs a dump, for the old map the change report compares with and the tables a set
-does not carry. After the restore, `ratings_set replace` puts the whole set in place, or
-nothing is fired: when a file is missing or does not match its checksum, when the dump has a rating
-newer than the set, or when the set lacks ratings the dump has. Those are listed in
-`RUN_URL/ratings-lacked.jsonl.gz`; `--ratings-may-lack N` allows that many. The run keeps its set
-whoever carries it on, `out/MANIFEST.txt` names it, and such a map is never served: no `--beta`, and
-`import-result.sh` refuses `--swap` and `--approve-beta`.
 
 ### Topo lines and place search on the box
 

@@ -204,14 +204,6 @@
 #                          separated) to out/: the roads (manage.py rating_export) and the
 #                          junctions (junction_export --unrated). No level is in the roads' files.
 #                          Remembered for the run
-#   --ratings-set URL      a trial: rate the map from the ratings set in s3://.../ratings-N (its
-#                          private folder beside it, ratings-N-private; manage.py ratings_set),
-#                          which replaces the dump's ratings before the fire. Nothing is fired
-#                          when the set does not check, is older than the dump's newest rating,
-#                          or lacks ratings the dump has: RUN_URL/ratings-lacked.jsonl.gz lists
-#                          them. Kept in RUN_URL/ratings-set.txt, so whoever carries the run on
-#                          uses the same. Not with --beta-bundle, and home will not swap it in
-#   --ratings-may-lack N   how many ratings the set may lack [0]
 #   --refire               fire a new rebuild job even though one was fired already. It
 #                          resumes what the failed job checkpointed, if unchanged
 #   --fresh                with --refire: delete the checkpoints, so the new job starts over
@@ -280,7 +272,7 @@ data_root=/srv/routemaker/data
 # the cloud box"); unset anywhere else, each is 1.
 graph_parallelism=2 conflation_workers=2 extract_writers=2
 rebuild_memory=44G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
-from_boot=0 preflight_only=0 disk_gb=0 rate_areas="" ratings_set="" may_lack=0
+from_boot=0 preflight_only=0 disk_gb=0 rate_areas=""
 fresh=0 contours=0 photon=0 census=0 notes=0
 notes_ids=()
 while [ $# -gt 0 ]; do
@@ -307,12 +299,6 @@ while [ $# -gt 0 ]; do
 		--rate-areas)
 			[[ "${2:-}" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || die "$1 takes area names, comma-separated"
 			rate_areas=$2; shift 2 ;;
-		--ratings-set)
-			[[ "${2:-}" =~ ^s3://[a-z0-9.-]+/([A-Za-z0-9._-]+/)*ratings-[0-9]+/?$ ]] || die "$1 takes s3://<bucket>/.../ratings-<number>"
-			ratings_set=${2%/}; shift 2 ;;
-		--ratings-may-lack)
-			[[ "${2:-}" =~ ^[0-9]{1,7}$ ]] || die "$1 must be a whole number"
-			may_lack=$2; shift 2 ;;
 		--refire) refire=1; shift ;;
 		--fresh) fresh=1; shift ;;
 		--beta-bundle) beta_bundle=1; shift ;;
@@ -959,28 +945,6 @@ read_at=$(manifest read_at)
 areas=$(manifest areas)
 areas=${areas:-dc-baltimore}
 case "$areas" in *[!a-z,-]*) die "MANIFEST.txt names areas that are not area names: $areas" ;; esac
-# The run's ratings set, the same for every box and command that carries the run on.
-kept_set=""
-if ! listing=$("$AWS" s3 ls "$url/" 2>/dev/null); then
-	# Never read as "no set": what this box noted before, or a stop.
-	kept_set=$(cat "$state/ratings-set" 2>/dev/null) ||
-		die "cannot list $url/, so whether this run has a ratings set is unknown; run the same command again"
-elif grep -q ' ratings-set\.txt$' <<<"$listing"; then
-	kept_set=$("$AWS" s3 cp "$url/ratings-set.txt" - 2>/dev/null) && [ -n "$kept_set" ] ||
-		die "cannot read $url/ratings-set.txt, which says whose ratings this run is built from"
-fi
-[ -z "$ratings_set" ] || [ -z "$kept_set" ] || [ "$ratings_set" = "$kept_set" ] ||
-	die "this run is built from $kept_set, not $ratings_set; name a new run"
-if [ -n "$ratings_set" ] && [ -z "$kept_set" ]; then
-	! done_already fire && [ ! -e "$state/fired-before" ] ||
-		die "this run was started with its dump's ratings; name a new run for --ratings-set"
-	[ "$preflight_only" = 1 ] || echo "$ratings_set" | "$AWS" s3 cp - "$url/ratings-set.txt" --only-show-errors ||
-		die "could not write $url/ratings-set.txt"
-fi
-ratings_set=${ratings_set:-$kept_set}
-[ "$preflight_only" = 1 ] || echo "$ratings_set" >"$state/ratings-set"
-[ -z "$ratings_set" ] || [ "$beta_bundle" = 0 ] ||
-	die "--ratings-set is for a trial map: it makes no --beta-bundle"
 if [ -z "$rate_areas" ]; then
 	rate_areas=$(cat "$state/rate-areas" 2>/dev/null || true)
 elif [ "$preflight_only" = 0 ]; then
@@ -1625,7 +1589,6 @@ census_drop() {
 step restore
 if ! done_already restore; then
 	note "restoring $backup into a fresh database"
-	rm -f "$state/ratings-set.done"
 	compose down
 	$SUDO rm -rf "${data_root:?}/postgres"
 	# The earlier runs' graphs went at step prune-early; prepare_data_root.sh puts
@@ -1731,33 +1694,6 @@ progress_clear() {
 	"$AWS" s3 rm "$url/progress/" --recursive --only-show-errors >/dev/null 2>&1 || true
 	$SUDO rm -f "$progress_dir/record.json"
 }
-# --ratings-set: the set in place of the restored dump's ratings, whole or not at all. The private
-# folder's words leave the box's disk with the step.
-use_ratings_set() {
-	local n=${ratings_set##*/} here="$work/ratings-set" there="$data_root/rebuild/ratings-set" rc=0 d
-	note "putting $ratings_set in place of the dump's ratings"
-	rm -rf "$here" && (umask 077 && mkdir -p "$here")
-	$SUDO rm -rf "$there"
-	for d in "$n" "$n-private"; do
-		retry3 "$AWS" s3 cp "${ratings_set%/*}/$d/" "$here/$d/" --recursive --only-show-errors ||
-			die "could not fetch ${ratings_set%/*}/$d/; nothing was fired"
-	done
-	$SUDO cp -R "$here" "$there" && $SUDO chmod -R a+rwX "$there"
-	compose exec -T rebuild ./manage.py ratings_set replace "/data/rebuild/ratings-set/$n" \
-		--private "/data/rebuild/ratings-set/$n-private" --may-lack "$may_lack" \
-		--lacks /data/rebuild/ratings-set/lacked.jsonl.gz </dev/null || rc=$?
-	if $SUDO cat "$there/lacked.jsonl.gz" >"$work/ratings-lacked.jsonl.gz" 2>/dev/null; then
-		"$AWS" s3 cp "$work/ratings-lacked.jsonl.gz" "$url/ratings-lacked.jsonl.gz" --only-show-errors ||
-			note "WARNING: could not send ratings-lacked.jsonl.gz; it is $work/ratings-lacked.jsonl.gz here"
-	fi
-	sed -n 's/^ *"fingerprint": "\([0-9a-f]*\)".*/\1/p' "$here/$n/manifest.json" 2>/dev/null | head -n1 >"$state/ratings-fingerprint" || true
-	rm -rf "$here"
-	$SUDO rm -rf "$there"
-	[ "$rc" = 0 ] ||
-		die "$ratings_set was not put in place (why is above; what it lacks, if that: $url/ratings-lacked.jsonl.gz); nothing was fired"
-	psql_ "CHECKPOINT" >/dev/null || die "the checkpoint after the ratings set failed. Rerun this command"
-	mark ratings-set
-}
 served_build() { psql_ "SELECT count(DISTINCT build_id) || ' ' || max(build_id) FROM valhalla_upstream"; }
 # --- fire --------------------------------------------------------------------------------
 step fire
@@ -1814,7 +1750,6 @@ if ! done_already fire; then
 		note "run_rebuild_now --help failed (try $try of $probe_tries); asking again in ${CLOUD_FIRE_PROBE_WAIT_S:-20}s"
 		sleep "${CLOUD_FIRE_PROBE_WAIT_S:-20}"
 	done
-	[ -z "$ratings_set" ] || done_already ratings-set || use_ratings_set
 	if ! grep -q -- '--run-key' <<<"$fire_help"; then
 		note "this build's run_rebuild_now has no --run-key; firing fresh"
 		fire_args=(--fresh)
@@ -2457,10 +2392,6 @@ if ! done_already export; then
 		echo "read_at=$read_at"
 		echo "finished=$(date -u +%Y%m%dT%H%M%SZ)"
 		echo "extras=${extras[*]}"
-		if [ -n "$ratings_set" ]; then
-			echo "ratings_set=$ratings_set"
-			echo "ratings_set_fingerprint=$(cat "$state/ratings-fingerprint" 2>/dev/null)"
-		fi
 		if [ -e "$state/failed-after-swap" ]; then
 			echo "job_status=failed-after-swap"
 			echo "job_reason=$(cat "$state/failed-after-swap")"
