@@ -2239,9 +2239,8 @@ export function step(
         next.goodAt = fix.at;
         // On the line at last, on which pass not yet known: held as a first fix there is, no longer off route.
         if (near && placed === "hold") {
-          Object.assign(next, { progressM: null, said: {}, off: false, offCount: 0, offSince: null, rejoin: null });
-          delete next.reassured;
           if (state.off && level === "full") events.push({ kind: "back-on-route", spoken: BACK_ON_ROUTE_SAID, urgent: false });
+          return { state: { ...startState(), fix, goodFix: fix, goodAt: fix.at, speedMs: state.speedMs, placing: next.placing, away: true }, events };
         }
         return { state: next, events };
       }
@@ -2403,10 +2402,7 @@ export function step(
   }
   if (next.away && !next.off && next.progressM !== null) {
     // On it behind the nearest point first taken: the turns from here on are all still to be said.
-    if (state.progressM !== null && state.progressM - next.progressM > BACK_TOLERANCE_M) {
-      state = { ...state, said: {}, reassured: undefined };
-      delete next.reassured;
-    }
+    if (state.progressM !== null && state.progressM - next.progressM > BACK_TOLERANCE_M) state = { ...state, said: {} };
     if ((next.furthestM ?? 0) - (next.fromM ?? 0) >= JOINED_M) delete next.away;
   }
   // A rough fix neither finds a missed turn nor clears one.
