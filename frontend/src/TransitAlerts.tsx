@@ -21,10 +21,20 @@ export function TransitWarnings({ plan, parked = false }: { plan: TransitPlan; p
   );
 }
 
+/** The trip's alerts; an older plan has the texts alone: each whole, as it was. */
+const alertsOf = ({ live }: TransitPlan): TransitAlert[] => live?.alert_items ?? live?.alerts.map((text) => ({ text, lines: [], kinds: [], keep: [text] })) ?? [];
+
+/** A timetabled trip with no live alert listed: where else to look. */
+export function CheckAlerts({ plan }: { plan: TransitPlan }) {
+  return plan.scheduled && alertsOf(plan).length === 0 ? <p className="hint transit-note">{t("Check service alerts before you go.")}</p> : null;
+}
+
+/** WMATA's own words, in English whatever the page's language. */
+const ENGLISH = { lang: "en", dir: "auto" } as const;
+
 export function TransitAlerts({ plan }: { plan: TransitPlan }) {
   const { live } = plan;
-  // An older plan has the texts alone: each whole, as it was.
-  const alerts: TransitAlert[] = live?.alert_items ?? live?.alerts.map((text) => ({ text, lines: [], kinds: [], keep: [text] })) ?? [];
+  const alerts = alertsOf(plan);
   if (!live || alerts.length === 0) return null;
   return (
     <ul className="service-alerts" role="list">
@@ -41,14 +51,14 @@ export function TransitAlerts({ plan }: { plan: TransitPlan }) {
             {whole ? (
               <details>
                 <summary>{head}</summary>
-                <p>{alert.text}</p>
+                <p {...ENGLISH}>{alert.text}</p>
                 <p className="hint">{live.credit}</p>
               </details>
             ) : (
               <p>{head}</p>
             )}
             {alert.keep.map((sentence) => (
-              <p key={sentence} className="alert-kept">
+              <p key={sentence} className="alert-kept" {...ENGLISH}>
                 {sentence}
               </p>
             ))}

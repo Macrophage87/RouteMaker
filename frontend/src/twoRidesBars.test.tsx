@@ -31,7 +31,7 @@ function trip(steps: object[]): RouteResponse {
 }
 
 const noop = () => {};
-function card(shown: RouteResponse, { mode = "go", peek = false, onWorst = noop as (line: LonLat[]) => void } = {}) {
+function card(shown: RouteResponse, { mode = "go", peek = false, onWorst = noop as (line: LonLat[]) => void, options = null as never } = {}) {
   const actions: RouteActionsProps = {
     shown, routedPoints: [], routedLoop: false, federalRoute: [], linkNote: "", shareImage: noop,
     keepShown: false, keepForOffline: async () => undefined, keeping: false, keepSpoken: { text: "", count: 0 }, downloadRoute: noop, save: null, savedNote: null,
@@ -41,7 +41,7 @@ function card(shown: RouteResponse, { mode = "go", peek = false, onWorst = noop 
     <RouteSummary
       route={shown} answer={null} choice={0} around={false} onAround={noop} points={[FIRST[0], SECOND[100]]} federal={[]} narrow={false}
       ride={{ onStart: noop, startRef: { current: null } }} onSelectJunction={noop} onScrub={noop} picker={null} pickerCount={0} rideSize={0}
-      onEnding={noop} water={null} climbs={null} actions={actions} mode={mode as "go" | "plan"} preset={shown.preset} go={{ onGroupRideNoTrails: noop, peek, full: false, options: null, onWorst }}
+      onEnding={noop} water={null} climbs={null} actions={actions} mode={mode as "go" | "plan"} preset={shown.preset} go={{ onGroupRideNoTrails: noop, peek, full: false, options, onWorst }}
       weather={null}
     />,
   );
@@ -90,6 +90,41 @@ test("a ride whose roads are not known says so, and gets no other ride's figure"
   assert.equal(figures().length, 1);
   assert.ok(rowOf("Ride to Takoma").contains(figures()[0]));
   assert.equal(rowOf("Ride to your destination").querySelector(".leg-hint")?.textContent?.trim(), "busy roads unknown");
+});
+
+test("a ride too short to route: no word of its roads, and the other ride's bar stays, at peek too", async () => {
+  const yards = step({ to: null, coordinates: [[-77.03, 38.9], [-77.0299, 38.9]] });
+  const rows = await card(trip([OWN, TRAIN, yards]));
+  assert.equal(figures().length, 1);
+  assert.ok(rowOf("Ride to Takoma").contains(figures()[0]));
+  assert.doesNotMatch(rows.text(), /busy roads unknown/i);
+  await rows.unmount();
+  await card(trip([OWN, TRAIN, yards]), { peek: true });
+  assert.match(label(figures()[0]), /^LTS 1, .*: 50 percent; LTS 2/);
+});
+
+test("riding the whole way being quicker is right under the time; the reminder to check alerts under the bar", async () => {
+  const shown = trip([OWN, TRAIN, step({ mode: "walk" })]);
+  const quicker = { ...shown, transit: { ...shown.transit!, riding_quicker: true, bike_only_s: 720 } };
+  const screen = await card(quicker);
+  const line = document.querySelector(".go-quicker")!;
+  assert.equal(line.textContent, "Quicker to ride: 12 min");
+  assert.equal(line.previousElementSibling, document.querySelector(".go-head"));
+  const reminder = [...document.querySelectorAll("p")].find((p) => /^Check service alerts/.test(p.textContent ?? ""))!;
+  assert.equal(reminder.previousElementSibling, figures()[0]);
+  await screen.unmount();
+  const slower = await card(shown);
+  assert.doesNotMatch(slower.text(), /Quicker to ride/);
+});
+
+test("what changes a Bikeshare choice is above its options", async () => {
+  const dock = { kind: "dock", name: "P St", lon: -77, lat: 38.9, availability: "known", bikes_available: 3, docks_available: 9, walk_s: 60, walk_m: 80 };
+  const option = { rank: 1, chosen: true, pickup: dock, dropoff: dock, pickup_station: "p", dropoff_station: "q", ending: "dock", ride_m: 1700, total_s: 900, estimated: false, text: "" };
+  const bikeshare = { bike: "classic", start: dock, end: dock, walk_start: null, walk_end: null, ride_m: 1700, ride_s: 600, walk_m: 0, walk_s: 0, dock_s: 90, total_s: 900, availability: "stale", endings: [], steps: [], notes: [], note_kinds: [], options: [option], summary: "", credit: "" };
+  await card({ ...trip([]), preset: "bikeshare", transit: null, bikeshare } as unknown as RouteResponse, { options: { list: [option], picked: 0, onPick: noop } as never });
+  const notes = document.querySelector(".bikeshare-notes")!;
+  assert.equal(notes.textContent, "Counts may be out of date");
+  assert.ok(notes.compareDocumentPosition(document.querySelector(".go-bike-options")!) & Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
 test("one ride: one bar under the rows, as before", async () => {

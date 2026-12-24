@@ -287,7 +287,7 @@ test("the notes that change the choice are a short line each, the operator's own
   const note_kinds = ["counts", "operator", "long_walk", "walk_instead", "detail"];
   const long = plan({ availability: "stale", notes, note_kinds, total_s: 1140, walk_start: { ...plan().walk_start!, distance_m: 1770 }, walk_instead: { distance_m: 700, duration_s: 540 } });
   assert.deepEqual(bikeshareNotes(long), {
-    shown: ["Bike and dock counts may be out of date", "The operator reports: Snow plan in effect.", "Long walk to the bike: 1.1 mi (1.8 km)", "Walking is quicker: 9 min"],
+    shown: ["Counts may be out of date", "The operator reports: Snow plan in effect.", "Long walk to the bike: 1.1 mi (1.8 km)", "Walking is quicker: 9 min"],
     detail: ["A nearer dock had no bikes."],
   });
   assert.deepEqual(bikeshareNotes({ ...long, availability: "live", total_s: 550 }).shown.at(-1), "Walking takes about as long: 9 min");

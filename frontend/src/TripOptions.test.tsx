@@ -6,6 +6,7 @@ import { BikeshareNotes, BikeshareOptions } from "./BikeshareOptions.tsx";
 import { BikeshareSummary } from "./BikeshareSummary.tsx";
 import { LegRows } from "./LegRows.tsx";
 import { TransitSummary } from "./TransitSummary.tsx";
+import { transitSaid } from "./lib/transit.ts";
 import type { BikeshareOption, BikesharePlan, TransitPlan, TransitStep } from "./lib/api.ts";
 
 const plain = (element: Element | null) => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -107,8 +108,39 @@ test("above the legs, nothing to open: an elevator out, bikes not allowed, an al
   assert.equal(plain(alert.querySelector(".alert-kept")), "Some trains will offload at Van Ness.");
   assert.ok(plain(fold).includes(TEXT), "WMATA's whole words, one tap away");
   assert.ok(alert.compareDocumentPosition(document.querySelector(".leg-rows")!) & Node.DOCUMENT_POSITION_FOLLOWING, "above the legs");
-  assert.match(screen.text(), /Check service alerts before you go\./);
+  // WMATA's words are English, and read so on a page in any language.
+  for (const own of alert.querySelectorAll("details > p:first-of-type, .alert-kept")) assert.deepEqual([own.getAttribute("lang"), own.getAttribute("dir")], ["en", "auto"]);
   await screen.unmount();
+});
+
+test("the reminder to check alerts is for a timetabled trip with none listed", async () => {
+  const reminded = async (over: object) => {
+    const screen = await render(<TransitSummary plan={transit(over)} preset="bike-transit" />);
+    const said = /Check service alerts before you go\./.test(screen.text());
+    await screen.unmount();
+    return said;
+  };
+  const { live } = transit();
+  assert.equal(await reminded({}), false, "the alerts are above");
+  assert.equal(await reminded({ live: { ...live, alerts: [], alert_items: [] } }), true);
+  assert.equal(await reminded({ live: null }), true);
+  assert.equal(await reminded({ live: null, scheduled: false }), false);
+});
+
+test("a day bikes are barred from Metro: one line on the trip that parks the bike, the ban on one that does not", async () => {
+  const parked = "No bikes on Metro today (July 4): park at Eastern Market.";
+  const ban = "Bikes aren't allowed on Metro today (July 4).";
+  const said = async (chosen: number, notes: string[]) => {
+    const options = transit().options.map((option, i) => ({ ...option, chosen: i === chosen, parked_note: i === 0 ? parked : null }));
+    const plan = transit({ live: null, options, notes, note_kinds: notes.map(() => "warning"), bike_blackout: true });
+    const screen = await render(<LegRows route={{ transit: plan, distance_m: 86 }} />);
+    const lines = [...document.querySelectorAll(".transit-warnings > li")].map(plain);
+    await screen.unmount();
+    assert.equal(transitSaid({ transit: plan })!.match(/Metro today/g)?.length, 1, "said once aloud too");
+    return lines;
+  };
+  assert.deepEqual(await said(0, []), [parked]);
+  assert.deepEqual(await said(1, [ban]), [ban]);
 });
 
 test("an alert with nothing to add, or from an older plan, shows whole with no fold", async () => {
@@ -123,7 +155,7 @@ test("the trips: lines and minutes in the fold's name and rows, an elevator out 
   let picked = "";
   const screen = await render(<TransitSummary plan={transit()} preset="bike-transit" go onPick={(key) => (picked = key)} />);
   const [trips, steps] = document.querySelectorAll<HTMLDetailsElement>(".transit-go > details");
-  assert.deepEqual([trips, steps].map((fold) => [plain(fold.querySelector("summary")), fold.open]), [["Trips 51 · 78 min", false], ["Steps, waits and stops", false]]);
+  assert.deepEqual([trips, steps].map((fold) => [plain(fold.querySelector("summary")), fold.open]), [["Trips 51 · 78 min", false], ["All steps", false]]);
   trips.open = true;
   const [a, b] = trips.querySelectorAll("button");
   assert.equal(seen(a), "A🔴 Red Line → 🚌 D8051 min");
@@ -139,7 +171,7 @@ test("the steps in Go: the station, the wait and the ride, a row each with its m
   const rows = [...document.querySelectorAll(".step-rows > li")].map(plain);
   assert.deepEqual(rows, ["Ride 1 min", "Into the station by elevator 4 min", "Wait for the Red Line 3 min", "Red Line 16 min1 stopMetro Center · get off", "Out of the station 2 min", "Ride 2 min"]);
   assert.match(screen.text(), /Metro: use the elevators and a car's end doors\./);
-  assert.match(screen.text(), /average wait shown/);
+  assert.match(screen.text(), /Waits are averages\./);
   await screen.unmount();
 });
 

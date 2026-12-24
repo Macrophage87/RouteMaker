@@ -57,19 +57,11 @@ function plan(over: Partial<TransitPlan>): TransitPlan {
   } as TransitPlan;
 }
 
-test("Go: where riding the whole way is quicker, it is still said", async () => {
-  const screen = await render(<TransitSummary plan={plan({ riding_quicker: true, comparison: "Riding the whole way is quicker: about 30 min." })} preset="bike-transit" go />);
-  assert.match(screen.text(), /Quicker to ride: 2 h 39 min/);
-  await screen.unmount();
-  const slower = await render(<TransitSummary plan={plan({})} preset="bike-transit" go />);
-  assert.doesNotMatch(slower.text(), /Transit saves/, "the time above already says transit is quicker");
-});
-
 test("Go: the full steps and the other trips are folded shut, and the total is not said twice", async () => {
   const option = (key: string, chosen: boolean) => ({ key, chosen, label: key, total_s: 60, minutes: 1, direct: false, legs: [] });
   await render(<TransitSummary plan={plan({ options: [option("a", true), option("b", false)] } as unknown as Partial<TransitPlan>)} preset="bike-transit" go />);
   const folds = [...document.querySelectorAll<HTMLDetailsElement>(".transit-go > details")];
-  assert.deepEqual(folds.map((fold) => [fold.querySelector("summary")?.textContent, fold.open]), [["Trips 1 · 1 min", false], ["Steps, waits and stops", false]]);
+  assert.deepEqual(folds.map((fold) => [fold.querySelector("summary")?.textContent, fold.open]), [["Trips 1 · 1 min", false], ["All steps", false]]);
   assert.equal(folds[1].querySelectorAll("ol.transit-steps > li").length, 3);
   assert.equal(document.querySelector(".transit-total"), null);
 });

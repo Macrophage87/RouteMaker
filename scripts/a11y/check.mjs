@@ -5528,7 +5528,7 @@ if (mine(1)) {
 }
 
 // ---- TRANSIT-ASSIST: a transit ride type from Go, after the destination ----
-if (mine(9)) {
+if (mine(10)) {
   const p = await newPage(b, { width: 390, height: 844, mobile: true });
   await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   // The plan for the ride type asked for (not the request's number: the chip can be pressed before the plan to the
@@ -5562,7 +5562,7 @@ if (mine(9)) {
   // summary; the rider opens them (a tap each), and the lists are checked open, as a rider and a screen reader meet them.
   const folds = await p.eval(`(() => [...document.querySelectorAll('.go-summary .transit-go > details')].map((d) => ({ open: d.open, summary: d.querySelector('summary')?.textContent.trim() })))()`);
   check("transit (Go): the steps and the other trips start folded shut, under named summaries, with no second total under the time",
-    JSON.stringify(folds) === JSON.stringify([{ open: false, summary: "Trips 28 · 32 min" }, { open: false, summary: "Steps, waits and stops" }]) &&
+    JSON.stringify(folds) === JSON.stringify([{ open: false, summary: "Trips 28 · 32 min" }, { open: false, summary: "All steps" }]) &&
       (await p.eval("!document.querySelector('.go-summary .transit-total') && !document.querySelector('.go-summary .transit-fold')")),
     JSON.stringify(folds));
   await p.eval("[...document.querySelectorAll('.go-summary .transit-go > details > summary')].forEach((s) => s.click()); true");
@@ -5575,7 +5575,7 @@ if (mine(9)) {
     arriveSaid: document.querySelector('.go-totals .total-time .route-arrive .visually-hidden')?.textContent,
     totalName: document.querySelector('.go-totals .total-time dt')?.textContent,
     heading: document.querySelector('.transit h3')?.textContent,
-    compare: /Quicker to ride/.test(document.querySelector('.transit')?.textContent ?? ''),
+    compare: /Quicker to ride/.test(document.querySelector('.go-summary')?.textContent ?? ''),
     markers: [...document.querySelectorAll('.transit-marker')].map((e) => ({ role: e.getAttribute('role'), label: e.getAttribute('aria-label'), badge: e.textContent, hidden: e.firstElementChild?.getAttribute('aria-hidden') })),
     start: !!document.querySelector('.go-summary .start-button'),
     rest: (() => { const r = document.querySelector('.transit-rest button'); return r ? { name: r.textContent.trim(), hint: document.getElementById(r.getAttribute('aria-describedby') ?? '')?.textContent ?? '' } : null; })(),
@@ -5590,8 +5590,8 @@ if (mine(9)) {
     legs?.role === "list" && legs?.name === "Your trip" && fits.length === 2 && fits.every(Boolean), JSON.stringify({ legs, fits }));
   check("transit (Go): destination, then Ride type and My bike with transit, plans the trip (4 taps), the popup closed and the button naming it",
     planned && taps === 4 && trip.popup && /^Ride type Own Bike/.test(trip.way), JSON.stringify({ taps, trip }));
-  check("transit (Go): the steps are a list named Steps, waits and stops, a row each with its minutes: ride, into the station, wait, train, out, ride",
-    list?.role === "list" && list?.name === "Steps, waits and stops" && trip.steps.length === 6 &&
+  check("transit (Go): the steps are a list named All steps, a row each with its minutes: ride, into the station, wait, train, out, ride",
+    list?.role === "list" && list?.name === "All steps" && trip.steps.length === 6 &&
       trip.steps[0] === "Ride 4 min" && /^Into the station by elevator \d+ min$/.test(trip.steps[1]) && trip.steps[2] === "Wait for the Orange Line 5 min" && /^Orange Line 10 min/.test(trip.steps[3]) && /^Out of the station by elevator/.test(trip.steps[4]) && /^Ride \d+ min$/.test(trip.steps[5]),
     JSON.stringify({ list, steps: trip.steps }));
   // "Riding the whole way" shows only where it is quicker (intuitiveness review, Go, #1395): here transit is quicker.
@@ -5604,12 +5604,24 @@ if (mine(9)) {
   // The owner, 2026-10-12: riding the whole way is always an option; the options are a named list of toggle buttons.
   const options = await p.eval(`(() => ({
     buttons: [...document.querySelectorAll('ol.transit-options button')].map((x) => ({ said: x.textContent.replace(/\\s+/g, ' ').trim(), pressed: x.getAttribute('aria-pressed') })),
-    // The caution is under the trip's legs, with nothing to open.
+    // The caution is under the trip's legs and stress bar, with nothing to open.
     track: /Check service alerts before you go\./.test(document.querySelector('.go-summary')?.textContent ?? '') }))()`);
   const optionList = await axNode(p, "ol.transit-options");
   check("transit (Go): the trips are a list named Trips, best first, lettered, the chosen one pressed, riding the whole way among them, and the track-work caution shown",
     optionList?.role === "list" && optionList?.name === "Trips, best first, counting busy roads" && options.buttons.length === 2 && /^AA: Ride, Metro to Federal Triangle \(Orange Line\), ride, 28 min/.test(options.buttons[0].said) && options.buttons[0].pressed === "true" && /^BB: Ride the whole way, 32 min/.test(options.buttons[1].said) && options.buttons[1].pressed === "false" && options.track,
     JSON.stringify({ optionList, options }));
+  // A 320 px phone with 200% text: every trip's figures inside its row, no leg's word broken in two; and on a right-to-left
+  // page the time at the top is whole ("50 min", left to right in itself, lost its last letter).
+  await p.s("Emulation.setDeviceMetricsOverride", { width: 320, height: 844, deviceScaleFactor: 1, mobile: true });
+  const large = await p.eval(`(async () => { const root = document.documentElement; root.style.fontSize = '200%'; await new Promise((r) => setTimeout(r, 400));
+    const past = [...document.querySelectorAll('.transit-option')].flatMap((row) => { const r = row.getBoundingClientRect(); return [...row.querySelectorAll('strong, .fact')].filter((e) => !e.closest('.visually-hidden') && (e.getBoundingClientRect().right > r.right || e.getBoundingClientRect().left < r.left)).map((e) => e.textContent); });
+    const broken = [...document.querySelectorAll('.leg-rows strong')].flatMap((s) => [...s.firstChild.data.matchAll(/[^\\s-]+/g)].filter((m) => { const g = document.createRange(); g.setStart(s.firstChild, m.index); g.setEnd(s.firstChild, m.index + m[0].length); return new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((m) => m[0]));
+    root.style.fontSize = ''; const was = root.dir; root.dir = 'rtl'; await new Promise((r) => setTimeout(r, 300));
+    const box = document.querySelector('.go-head .total-time').getBoundingClientRect(), time = document.querySelector('.go-head .total-time dd > bdi').getBoundingClientRect();
+    root.dir = was; return { rows: document.querySelectorAll('.transit-option').length, past, broken, cut: Math.max(0, Math.round(time.right - box.right), Math.round(box.left - time.left)) }; })()`);
+  await p.s("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  check("transit (Go): at 320 px and 200% text each trip's minutes are inside its row and no leg's word is broken; right to left, the time is whole",
+    large.rows === 2 && !large.past.length && !large.broken.length && large.cut === 0, JSON.stringify(large));
   check("transit (Go): the day's closed stations are asked for, to strike through on the map", p.closureRequests >= 1, String(p.closureRequests));
   // Start ride follows the first ride, and Ride the rest the last one, after the Metro (Stephen, 2026-10-16:
   // "I can't start a bikeshare and transit ride. There's no button").

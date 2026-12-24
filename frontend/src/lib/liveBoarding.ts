@@ -15,13 +15,13 @@ export interface LiveTrain {
 
 /** A live reading this old says nothing (core.transit_live.LIVE_FRESH_S). */
 export const LIVE_FRESH_MS = 180_000;
-/** Each Metro line's two ends, as nameKey gives them (a WMATA sign starts with one: "viennafairfaxgmu"). */
+/** Each Metro line's ends, as nameKey gives them (a WMATA sign starts with one: "viennafairfaxgmu"). */
 const METRO_ENDS: Record<string, string[]> = {
   red: ["shadygrove", "glenmont"],
   orange: ["vienna", "newcarrollton"],
-  silver: ["ashburn", "downtownlargo", "largo"],
-  blue: ["franconia", "downtownlargo", "largo"],
-  yellow: ["huntington", "mtvernon", "mountvernon"],
+  silver: ["ashburn", "largo"],
+  blue: ["franconia", "largo"],
+  yellow: ["huntington", "mtvernon"],
   green: ["branchav", "greenbelt"],
 };
 /** A train's end station this much nearer the boarding than the rider's stop still counts as going there. */
@@ -31,9 +31,9 @@ function colour(line: string): string {
   return line.toLowerCase().replace(/ line$/, "").trim();
 }
 
-/** A station's name to compare: "Vienna/Fairfax-GMU", "vienna fairfax gmu" alike. */
+/** A station's name to compare: "Vienna/Fairfax-GMU", "vienna fairfax gmu" alike, and Largo and Mount Vernon Square by any of their names. */
 function nameKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^(?:downtown)?largo.*/, "largo").replace(/^mountvernon/, "mtvernon");
 }
 
 /** Whether a train ending at `end` takes the rider from `board` to `alight`: it heads that way and goes at least that far. */
@@ -83,7 +83,7 @@ export function liveForBoarding(
     const mine = terms.filter((e) => lineEnds.some((m) => m.startsWith(e)));
     if (mine.length === 0 || named(train)) return false;
     const end = nameKey(train.toward);
-    return terms.some((e) => end.startsWith(e) && !mine.some((m) => m.startsWith(e) || e.startsWith(m)));
+    return terms.some((e) => end.startsWith(e) && !mine.includes(e));
   };
   // The tracks each way leaves from (the owner: at Gallery Place a Red Line train to Glenmont showed as
   // "After that" for a trip toward Tenleytown; on a U-shaped line where a train ends cannot tell its way, its track can).

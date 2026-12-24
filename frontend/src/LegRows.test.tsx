@@ -33,6 +33,8 @@ test("a transit trip: a named list of where each leg goes and its time, the firs
   assert.equal(seen[0], "Ride to Takoma 1 min");
   assert.equal(seen[1], "Red Line to Metro Center every 6 min scheduled Toward Shady Grove");
   assert.match(seen[2], /^Orange Line to Clarendon \d+:\d\d [AP]M scheduled Toward Vienna · Next \d+:\d\d [AP]M$/);
+  const parts = [...document.querySelectorAll(".leg-rows > li")][2].querySelectorAll(".leg-hint > bdi");
+  assert.deepEqual([...parts].map((part) => part.textContent!.split(/\s/)[0]), ["Toward", "Next"], "each part keeps its own order on a right-to-left page");
   assert.equal(seen[3], "Walk to M St NW & 17 St NW 3 min");
   assert.match(seen[4], /^Bus D80 to 31 St every 10 min Toward Friendship Heights$/);
   assert.equal(seen[5], "Walk to your destination 2 min");
@@ -52,7 +54,7 @@ test("a live train: its own time, the one after it from WMATA's minutes, no seco
 test("cutting it close: how soon to leave for the first train, or that the change is tight", async () => {
   const close = { close: true, departs_at: at(5), arrive_at: at(3), spare_s: 120 };
   const first = await render(<LegRows route={transit([step({ to: "Takoma" }), TRIP[1], TRIP[2]], timed(close))} />);
-  assert.match(first.text(), /Leave within 0[12]:\d\d to catch the Orange Line/);
+  assert.match(first.text(), /Leave within 0[12]:\d\d for the Orange Line/);
   await first.unmount();
   const change = await render(<LegRows route={transit([step({ to: "Takoma" }), step(RED), TRIP[2]], timed(close))} />);
   assert.match(change.text(), /Tight change: 0[12]:\d\d/);

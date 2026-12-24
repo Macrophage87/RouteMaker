@@ -34,7 +34,7 @@ import {
 import { linesMark } from "./lib/transitMarks.ts";
 import { formatDuration } from "./lib/format.ts";
 import { placeLetter } from "./lib/letteredPlaces.ts";
-import { TransitAlerts, TransitWarnings } from "./TransitAlerts.tsx";
+import { CheckAlerts, TransitAlerts, TransitWarnings } from "./TransitAlerts.tsx";
 import { Icon } from "./Icon.tsx";
 import { DepartureTimer } from "./DepartureTimer.tsx";
 import { RIDE_REST, RIDE_REST_HINT } from "./lib/rideTrip.ts";
@@ -163,7 +163,7 @@ function OptionWords({ option, index, rideM }: { option: TransitOption; index: n
 /** Go's steps, a row each with its minutes: what the rows above leave out (the stations, the waits, the stops, the turns). */
 function StepRows({ steps }: { steps: readonly TransitStep[] }) {
   return (
-    <ol className="transit-steps step-rows" role="list" aria-label={t("Steps, waits and stops")}>
+    <ol className="transit-steps step-rows" role="list" aria-label={t("All steps")}>
       {steps.map((step, index) => {
         const icon = <Icon name={stepIcon(steps, index)} />;
         const time = <bdi className="leg-time">{formatDuration(step.seconds)}</bdi>;
@@ -318,7 +318,7 @@ export function TransitSummary({
   const about = plan.scheduled && (
     <>
       <MapKey steps={plan.steps} />
-      {plan.steps.some((step) => step.every_min && !step.departs) && <p className="hint transit-note">{t("Frequent service: average wait shown.")}</p>}
+      {plan.steps.some((step) => step.every_min && !step.departs) && <p className="hint transit-note">{t("Waits are averages.")}</p>}
     </>
   );
   const head = (
@@ -330,9 +330,6 @@ export function TransitSummary({
     return (
       <section className="transit transit-go" aria-labelledby={`${id}-heading`}>
         {head}
-        {/* Only where riding the whole way is quicker: "Transit saves about 112 min" told a rider who chose transit what
-            the time above already says (intuitiveness review, 2026-11-21). */}
-        {plan.riding_quicker && !plan.direct && plan.bike_only_s !== null && <p>{t("Quicker to ride: {time}", { time: formatDuration(plan.bike_only_s) })}</p>}
         {options && (
           <details>
             <summary>
@@ -342,7 +339,7 @@ export function TransitSummary({
           </details>
         )}
         <details>
-          <summary>{t("Steps, waits and stops")}</summary>
+          <summary>{t("All steps")}</summary>
           <StepRows steps={plan.steps} />
           {noteList}
           {about}
@@ -366,7 +363,7 @@ export function TransitSummary({
       {steps}
       {rideRest}
       {noteList}
-      {plan.scheduled && <p className="hint transit-note">{t("Check service alerts before you go.")}</p>}
+      <CheckAlerts plan={plan} />
       {about}
       {/* The trip's sources (its schedules and WMATA's live data) are in the route's Info, once (P10). */}
     </section>

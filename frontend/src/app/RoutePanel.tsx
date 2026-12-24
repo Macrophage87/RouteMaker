@@ -50,6 +50,7 @@ import { noBikeLine, restOffered, rideTripOf, rideable as rideableRoute, ridesLi
 import { BikeshareNotes, BikeshareOptions } from "../BikeshareOptions.tsx";
 import { BikeshareSummary } from "../BikeshareSummary.tsx";
 import { LegRows } from "../LegRows.tsx";
+import { CheckAlerts } from "../TransitAlerts.tsx";
 import { TransitSummary } from "../TransitSummary.tsx";
 import { DepartureTimer } from "../DepartureTimer.tsx";
 import { LITTLE_M, drawOf, transitOf, transitTime, transitTimeName, walkToTransit } from "../lib/transit.ts";
@@ -1097,7 +1098,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   const rideBar = rides
     ? (step: number, name: string) => {
         const own = rides.get(step);
-        return own ? <StressFigure segments={stressSegments(own.stress_m, own.stress_spans)} ride={name} go={{ route: own, peek: false, onWorst: go.onWorst }} /> : null;
+        return own === undefined ? undefined : own ? <StressFigure segments={stressSegments(own.stress_m, own.stress_spans)} ride={name} go={{ route: own, peek: false, onWorst: go.onWorst }} /> : null;
       }
     : undefined;
   // Group Ride: quiet roads and its turns, in place of the shares (the 2026-10-28 audit, P6).
@@ -1412,6 +1413,9 @@ export const RouteSummary = planScoped(function RouteSummary({
             )}
           </dl>
         </div>
+        {/* Only where riding the whole way is quicker: "Transit saves about 112 min" told a rider who chose transit what
+            the time above already says (intuitiveness review, 2026-11-21). */}
+        {!go.peek && transit?.riding_quicker && !transit.direct && transit.bike_only_s !== null && <p className="go-quicker">{t("Quicker to ride: {time}", { time: formatDuration(transit.bike_only_s) })}</p>}
         {go.peek && calmerAtPeek}
         {/* An NWS alert, one line under the totals (the owner's P1: it sat after the ride types), red for Severe or
             Extreme; its notice behind the link. At peek the totals count it. */}
@@ -1431,10 +1435,11 @@ export const RouteSummary = planScoped(function RouteSummary({
         {!go.peek && <LegRows route={route} announce={transitControls?.announce} onMissed={transitControls?.onMissed} rideBar={rideBar} />}
         {together && <StressFigure segments={stressSegments(together.all.stress_m, together.all.stress_spans)} worstOn={together.worst} go={{ route: together.all, peek: true, onWorst: go.onWorst }} />}
         {!rides && segments.length > 0 && <StressFigure segments={segments} line={groupLine} go={{ route, peek: go.peek, onWorst: go.onWorst }} />}
+        {!go.peek && transit && <CheckAlerts plan={transit} />}
         {/* The station options and the trip's steps after the time, distance and stress bar (the 2026-10-29 review:
             above them, they pushed the trip time off a half sheet). */}
-        {!go.peek && go.options && bikeshare && <BikeshareOptions options={go.options} plan={bikeshare} />}
         {!go.peek && bikeshare && <BikeshareNotes plan={bikeshare} />}
+        {!go.peek && go.options && bikeshare && <BikeshareOptions options={go.options} plan={bikeshare} />}
         {!go.peek && bikeshareFold}
         {!go.peek && transitFold}
         {!go.peek && <CapacityShort route={route} corkers={corkerShort(route, profile, rideSize)} />}

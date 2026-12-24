@@ -7,7 +7,7 @@
  */
 import { climbKnown } from "./climbKnown.ts";
 import type { ProfileCalm, RouteProfile, RouteResponse, StressSpan, TransitStep } from "./api.ts";
-import type { LonLat } from "./geo.ts";
+import { haversineM, type LonLat } from "./geo.ts";
 import { lonLatAt } from "./profileChart.ts";
 import { stressSegments } from "./stressBar.ts";
 import { drawOf } from "./transit.ts";
@@ -144,21 +144,32 @@ function joinedSpans(pieces: Piece[], at: RidePiece[]): StressSpan[] | undefined
 /** What a stress bar, its strip, its words and its worst stretch are read from: a whole route, or one ride of a trip. */
 export type StressOf = Pick<RouteResponse, "geometry" | "distance_m" | "stress_m" | "stress_spans" | "facility_m" | "leg_ends" | "description">;
 
+/** A ride this short is not sent to the router (core/transit.py MIN_LINE_M): a dock beside a station, no roads to rate. */
+const MIN_LINE_M = 20;
+
+/** A ride's line is too short to route: there is no stress to know, and nothing is missing. */
+function tooShort(step: TransitStep): boolean {
+  if (step.route_line || step.coordinates.length < 2) return false;
+  return step.coordinates.slice(1).reduce((sum, point, i) => sum + haversineM(step.coordinates[i], point), 0) < MIN_LINE_M;
+}
+
 /**
  * Each ride of a trip with two or more, by its step, with its own stress; null where that ride was not routed in time.
  * The route's own line has its exact totals and street names. Every other ride carries only its sections
  * (`stress_spans`), so its totals are their lengths (a section under 10 m is in its neighbor's: core.routing
- * stress_spans), and no street is named. Null for a trip of one ride, whose bar is the route's.
+ * stress_spans), and no street is named. A ride too short to route is left out: a few yards, no roads to speak of. Null for
+ * a trip of one ride, whose bar is the route's.
  */
 export function rideStresses(route: RouteResponse): Map<number, StressOf | null> | null {
   const rides = (route.transit?.steps ?? []).flatMap((step, index) => (drawOf(step) === "ride" ? [{ step, index }] : []));
   if (rides.length < 2) return null;
-  return new Map(
-    rides.map(({ step, index }) => {
-      const own: StressOf | null = step.route_line ? route : sectionStress(step);
-      return [index, own && stressSegments(own.stress_m, own.stress_spans).length > 0 ? own : null];
-    }),
-  );
+  const out = new Map<number, StressOf | null>();
+  for (const { step, index } of rides) {
+    const own: StressOf | null = step.route_line ? route : sectionStress(step);
+    const known = own && stressSegments(own.stress_m, own.stress_spans).length > 0 ? own : null;
+    if (known || !tooShort(step)) out.set(index, known);
+  }
+  return out.size > 0 ? out : null;
 }
 
 function sectionStress(step: TransitStep): StressOf | null {

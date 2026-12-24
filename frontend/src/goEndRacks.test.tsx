@@ -3,8 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openApp, plannedRoute } from "./testSupport/openApp.ts";
 
-/** The rack pins on Go's map with a route of this ride type on screen, a rack 200 ft from its end. */
-async function rackPins(preset: string, bike = ""): Promise<number> {
+/** Go's map has a rack's pin, or has none, with a route of this ride type on screen, a rack 200 ft from its end. */
+async function rackPinned(preset: string, expected: boolean, bike = ""): Promise<boolean> {
   const page = await openApp({
     mode: "go",
     hash: `#p=-77.03000,38.91000;-77.02000,38.92000&preset=${preset}&v=2${bike}`,
@@ -16,14 +16,17 @@ async function rackPins(preset: string, bike = ""): Promise<number> {
   });
   const { drawn } = (await import("./testSupport/fakeMap.mjs" as string)) as { drawn: Set<HTMLElement> };
   await page.until(() => page.container.querySelector(".go-totals"));
-  await page.wait(500);
-  const pins = [...drawn].filter((e) => e.matches(".spot-pin-parking")).length;
+  const pinned = () => [...drawn].some((e) => e.matches(".spot-pin-parking"));
+  // A pin is waited for however long the machine takes; none, only by giving one the time to come.
+  if (expected) await page.until(pinned);
+  else await page.wait(500);
+  const found = pinned();
   await page.unmount();
-  return pins;
+  return found;
 }
 
 test("racks are pinned where a bike is locked at the end, not on foot or on a docked share bike", async () => {
-  assert.equal(await rackPins("default"), 1);
-  for (const preset of ["walk-transit", "bikeshare"]) assert.equal(await rackPins(preset), 0, preset);
-  assert.equal(await rackPins("bikeshare", "&bike=ebike"), 1, "a share e-bike may be left outside a dock");
+  assert.ok(await rackPinned("default", true));
+  for (const preset of ["walk-transit", "bikeshare"]) assert.ok(!(await rackPinned(preset, false)), preset);
+  assert.ok(await rackPinned("bikeshare", true, "&bike=ebike"), "a share e-bike may be left outside a dock");
 });

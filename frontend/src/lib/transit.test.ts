@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import type { RouteResponse, TransitPlan } from "./api.ts";
+import type { RouteResponse, TransitPlan, TransitStep } from "./api.ts";
 import { describeError } from "./api.ts";
 import { routeCredits } from "./bikeshare.ts";
 import { announceRoute } from "./summary.ts";
@@ -261,7 +261,7 @@ test("the notes: what changes the trip is shown, a bike rule goes with the steps
     "Words not known yet.",
   ];
   const note_kinds = ["idle", "idle", "warning", "warning", "rule", "times", "new_kind"];
-  const wanted = { shown: [notes[2], notes[3], notes[6]], steps: [notes[1], notes[4]] };
+  const wanted = { shown: [notes[3], notes[6]], steps: [notes[1], notes[2], notes[4]] };
   assert.deepEqual(tripNotes({ notes, note_kinds, steps: [step([]), step(["Red Line"])] }), wanted);
   // A plan saved before the kinds: told by its words, and shown where they are not known.
   assert.deepEqual(tripNotes({ notes, steps: [step(["Red Line"])] }), wanted);
@@ -269,6 +269,16 @@ test("the notes: what changes the trip is shown, a bike rule goes with the steps
   assert.deepEqual(tripNotes({ notes: notes.slice(0, 2), steps: [step([])] }).steps, notes.slice(0, 2));
   // A note added after the kinds is shown.
   assert.deepEqual(tripNotes({ notes: ["Work on the trail."], note_kinds: [], steps: [] }).shown, ["Work on the trail."]);
+});
+
+test("a line that bars bikes is a warning only on a trip that takes it", () => {
+  const note = "MARC Penn Line: no bikes on board at this time.";
+  const on = (lines: string[]) => [{ ...PLAN.steps[0], lines }] as TransitStep[];
+  for (const note_kinds of [["warning"], ["idle"], undefined]) {
+    assert.deepEqual(tripNotes({ notes: [note], note_kinds, steps: on(["Penn Line"]) }), { shown: [note], steps: [] });
+    assert.deepEqual(tripNotes({ notes: [note], note_kinds, steps: on(["Red Line"]) }), { shown: [], steps: [note] });
+    assert.deepEqual(tripNotes({ notes: [note], note_kinds, steps: on([]) }), { shown: [], steps: [note] });
+  }
 });
 
 test("an alert's headline: its lines and what it is, or that it is an alert", () => {

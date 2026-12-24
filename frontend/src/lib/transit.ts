@@ -60,7 +60,8 @@ const OLD_KINDS: readonly [RegExp, string][] = [
 /**
  * The plan's notes by where the panel says them (core/transit.py note_kind): `shown`, what changes the trip, never
  * folded; `steps`, a system's bike rule and why a line is not on the list, with the steps. A line not running is
- * listed only where the trip takes it, or takes none (P11). A kind not known is shown.
+ * listed only where the trip takes it, or takes none (P11). One that bars bikes is a warning on a trip that takes it,
+ * else with the steps. A kind not known is shown.
  */
 export function tripNotes(plan: Pick<TransitPlan, "notes" | "note_kinds" | "steps">): { shown: string[]; steps: string[] } {
   const used = [...new Set(plan.steps.flatMap((step) => step.lines ?? []).filter(Boolean))].map((line) => line.toLowerCase());
@@ -69,9 +70,11 @@ export function tripNotes(plan: Pick<TransitPlan, "notes" | "note_kinds" | "step
   plan.notes.forEach((note, i) => {
     const kind = (plan.note_kinds ? plan.note_kinds[i] : OLD_KINDS.find(([words]) => words.test(note))?.[1]);
     if (kind === "times" || (kind === "dock" && counted)) return;
-    if (kind === "idle") {
-      const line = note.split(":")[0].toLowerCase();
-      if (used.length === 0 || used.some((name) => line.endsWith(name))) out.steps.push(note);
+    const line = note.split(":")[0].toLowerCase();
+    const takes = used.some((name) => line.endsWith(name));
+    if (/: no bikes on board\b/.test(note)) out[takes ? "shown" : "steps"].push(note);
+    else if (kind === "idle") {
+      if (used.length === 0 || takes) out.steps.push(note);
     } else out[kind === "rule" || kind === "dock" ? "steps" : "shown"].push(note);
   });
   return out;
@@ -181,7 +184,7 @@ export function transitSaid(route: Pick<RouteResponse, "transit">): string | nul
   if (plan.comparison) parts.push(plan.comparison);
   const parked = plan.options.find((option) => option.chosen)?.parked_note;
   if (parked) parts.push(parked);
-  if (plan.bike_blackout) parts.push(t("Bikes aren't allowed on Metro today."));
+  else if (plan.bike_blackout) parts.push(t("Bikes aren't allowed on Metro today."));
   return parts.join(" ");
 }
 

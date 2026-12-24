@@ -8028,6 +8028,13 @@ details.fold > summary .icon {
   margin-inline-start: 14px;
 }
 
+/* "50 min" in Latin letters runs left to right in itself, so its own inline start is the page's end: it hung past the
+   edge and was cut to "50 mi". */
+[dir="rtl"] .go-head .total-time dd > bdi {
+  margin-inline: 0;
+  margin-right: 14px;
+}
+
 .go-head .route-arrive-dot {
   position: absolute;
   inset-inline-start: -10px;
@@ -9450,7 +9457,7 @@ details.fold > summary .icon {
 }
 .transit-option {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0 8px;
   align-items: baseline;
   align-content: center;
@@ -9461,7 +9468,6 @@ details.fold > summary .icon {
 .transit-option.chosen > span:nth-child(3) {
   font-weight: 700;
 }
-.transit-option .fact,
 .transit-option strong {
   white-space: nowrap;
 }
@@ -12998,6 +13004,24 @@ button.route-note:focus-visible {
 .leg-time .hint {
   display: block;
   font-weight: 400;
+}
+/* Large text on a narrow phone (measured in letters): the time goes under where to, which has the row's width, so no
+   word is broken to fit beside it. */
+.leg-rows {
+  container-type: inline-size;
+}
+@container (max-width: 14em) {
+  .leg-rows > li {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+  .leg-rows .leg-time {
+    grid-row: auto;
+    grid-column: 2;
+    text-align: start;
+  }
+  .leg-rows .leg-time .hint {
+    display: inline;
+  }
 }
 
 /* Go's transit trip on one screen (Stephen 2026-11-12): the other trips and the steps each behind a fold, tall enough to

@@ -240,7 +240,7 @@ export function bikeshareNotes(plan: BikesharePlan): { shown: string[]; detail: 
   if (!plan.note_kinds) return { shown: [...plan.notes, ...later], detail: [] };
   const shown: string[] = [];
   const detail: string[] = [];
-  if (plan.availability !== "live") shown.push(plan.availability === "stale" ? t("Bike and dock counts may be out of date") : t("Bike and dock counts unknown"));
+  if (plan.availability !== "live") shown.push(plan.availability === "stale" ? t("Counts may be out of date") : t("Bike and dock counts unknown"));
   plan.notes.forEach((note, i) => {
     const kind = plan.note_kinds?.[i];
     if (kind === "counts") return;

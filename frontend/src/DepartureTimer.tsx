@@ -89,7 +89,7 @@ export function DepartureTimer({
       )}
       {close && (
         <p className="departure-timer notice">
-          {withPlaces(change ? t("Tight change: {time}") : t("Leave within {time} to catch the {line}"), {
+          {withPlaces(change ? t("Tight change: {time}") : t("Leave within {time} for the {line}"), {
             time: <span className="departure-count">{mmss(state.spareS)}</span>,
             line: vehicleName(departure.vehicle).replace(/^Bus /, "bus "),
           })}

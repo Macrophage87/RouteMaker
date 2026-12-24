@@ -457,6 +457,19 @@ test("single tracking: a train signed to the line's other end is not the ride's,
   assert.deepEqual(liveForBoarding(live, groups, stops).map((train) => train.minutes), [9]);
 });
 
+test("Largo and Downtown Largo are one end, and Mt and Mount Vernon: such a train goes the ride's way", () => {
+  const largo = [{ name: "Metro Center" }, { name: "Eastern Market" }];
+  for (const [sign, toward] of [["Downtown Largo", "Largo"], ["Largo", "Downtown Largo"], ["Largo Town Center", "Downtown Largo"]]) {
+    const live = [
+      { line: "Silver Line", toward: sign, track: "C01:2", minutes: [4] },
+      { line: "Silver Line", toward: "Ashburn", track: "C01:2", minutes: [2] },
+    ];
+    assert.deepEqual(liveForBoarding(live, [{ lines: ["Silver Line"], toward }], largo).map((train) => train.minutes), [4], `${sign}, ${toward}`);
+  }
+  const yellow = [{ line: "Yellow Line", toward: "Mount Vernon Square", track: "F01:1", minutes: [3] }];
+  assert.equal(liveForBoarding(yellow, [{ lines: ["Yellow Line"], toward: "Mt Vernon Sq 7th St-Convention Center" }], [{ name: "Pentagon" }, { name: "Archives" }]).length, 1);
+});
+
 test("without WMATA's end, a train's line and name must belong together; names compare without punctuation", () => {
   const groups = [
     { lines: ["Orange Line"], toward: "Vienna/Fairfax-GMU" },

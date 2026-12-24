@@ -69,7 +69,7 @@ test("Go: a ferry is a row of its own, an option by its name, and its docks are 
   assert.deepEqual(words(".step-rows > li"), ["Ride 5 min", "Time to board 2 min", "Wait for the Harbor Ferry Point 5 min", "Harbor Ferry Point 25 min1 stopIsland · get off", "Time to get off 2 min", "Ride 4 min"]);
   assert.equal(document.querySelector(".transit-option .fact")?.textContent, "⛴️ Harbor Ferry Point");
   assert.match(sheet.text(), /Train, bus or ferry/);
-  assert.match(sheet.text(), /Frequent service: average wait shown\./);
+  assert.match(sheet.text(), /Waits are averages\./);
   assert.doesNotMatch(sheet.text(), /station|elevator/i);
 });
 
