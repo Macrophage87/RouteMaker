@@ -7,8 +7,9 @@
  * Each is a real button or a real <details>, with its state in aria-expanded (or the element's own)
  * and its words in text; none depends on colour.
  */
-import { Fragment, createElement as h, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Fragment, createContext, createElement as h, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { t } from "./i18n.ts";
+import { UPDATE_ROUTE } from "./savedRoutes.ts";
 import { RIDE_ACTION_SPOKEN, RIDE_SETTINGS_LABEL, foldTitle, rideActionLabel } from "./sidebar.ts";
 import { SEVERITY_COLOURS, warningIconSvg, type Severity } from "./intersectionMarkers.ts";
 import { stressZoomNotice } from "./stressLegend.ts";
@@ -53,6 +54,9 @@ function openDialog(dialog: HTMLDialogElement): void {
   else dialog.show?.();
 }
 
+/** Closes Ride settings as Done does, and plans nothing: for a save from the name box in it (SaveOwnRideType.tsx). */
+export const CloseRideSettings = createContext<() => void>(() => {});
+
 export const RideSettings = planScoped(function RideSettings({
   summary,
   spoken,
@@ -78,6 +82,12 @@ export const RideSettings = planScoped(function RideSettings({
     ask?: { n: number; dial?: string };
     /** After the settings, above Done (Go's Start ride). */
     end?: ReactNode;
+    /**
+     * Plan on a phone, where this screen covers the map bar's Update route: with a setting changed since the route was
+     * drawn, Done reads Update route, and closes and routes. Null otherwise. Escape and Back close with the change not
+     * routed, as ever.
+     */
+    onUpdate?: (() => void) | null;
   };
   children?: ReactNode;
 }): ReactElement {
@@ -102,6 +112,7 @@ export const RideSettings = planScoped(function RideSettings({
     setOpen(true);
     if (dialog && !dialog.open) openDialog(dialog);
   }, [openSignal, hidden]);
+  const onUpdate = popout?.onUpdate ?? null;
   const ask = popout?.ask;
   const askAtMount = useRef(ask?.n);
   useEffect(() => {
@@ -142,6 +153,10 @@ export const RideSettings = planScoped(function RideSettings({
         dialog.close();
         buttonRef.current?.focus({ preventScroll: true });
       }
+    };
+    const done = () => {
+      show(false);
+      popout.onDone?.();
     };
     return h(
       "section",
@@ -184,10 +199,10 @@ export const RideSettings = planScoped(function RideSettings({
           "div",
           { className: "plan-ride-settings-body" },
           h("h2", { id: titleId, tabIndex: -1 }, popout.title),
-          children,
+          h(CloseRideSettings.Provider, { value: done }, children),
           popout.end ?? null,
           // Done closes the screen, and in Go the Ride sheet behind it (the tap-count review: Done, then Close), so one
-          // press is back on the route. A save from the name box presses it too (SaveOwnRideType.tsx).
+          // press is back on the route. A save from the name box closes it the same way (CloseRideSettings).
           h(
             "div",
             { className: "closure-choices ride-settings-finish" },
@@ -197,11 +212,11 @@ export const RideSettings = planScoped(function RideSettings({
                 type: "button",
                 className: "primary ride-settings-done",
                 onClick: () => {
-                  show(false);
-                  popout.onDone?.();
+                  done();
+                  onUpdate?.();
                 },
               },
-              t("Done"),
+              onUpdate ? UPDATE_ROUTE() : t("Done"),
             ),
           ),
         ),

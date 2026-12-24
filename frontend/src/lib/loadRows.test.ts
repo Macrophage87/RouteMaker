@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { archivedLink, dateFact, findRows, gpxRideTypes, gpxStartRide, keptFacts, loadRows, withTag, type Fact } from "./loadRows.ts";
-import { setLanguageForTest, type Language } from "./i18n.ts";
+import { archivedLink, dateFact, findRows, foldTrips, gpxRideTypes, gpxStartRide, hideTrip, keptFacts, loadRows, moreOfTrip, withTag, type Fact } from "./loadRows.ts";
+import { LANGUAGES, loadLanguage, setLanguageForTest, type Language } from "./i18n.ts";
 import type { KeptRoute } from "./offlineRoutes.ts";
-import type { SavedSummary } from "./savedRoutes.ts";
+import type { Ends, SavedSummary } from "./savedRoutes.ts";
 
 process.env.TZ = "America/New_York"; // A date is said in the rider's own zone: held, so the words are the same anywhere.
 const NOW = Date.parse("2026-12-24T12:00:00Z");
@@ -163,4 +163,88 @@ test("drafts are rows among the saved routes, the one last opened or made on top
   // A tag leaves drafts out, as it does kept routes; the search finds them by name.
   assert.deepEqual(withTag(rows, "x"), []);
   assert.deepEqual(named(findRows(rows, "sandwich").map((f) => f.row)), ["Sandwich loop"]);
+});
+
+// ---- The routes of one trip (the owner, 2026-12-24: "I like the version idea") ----
+
+const HOME: Ends[number] = [-77.03, 39.0];
+const WORK: Ends[number] = [-77.04, 38.9];
+/** This many metres east. */
+const east = ([lon, lat]: Ends[number], m: number): Ends[number] => [lon + m / (111_320 * Math.cos((lat * Math.PI) / 180)), lat];
+/** Saved routes in this order, the first the most recent. */
+const ridden = (...list: [string, Ends | null | undefined][]) =>
+  loadRows(list.map(([name, ends], i) => ({ ...saved, id: i + 1, name, created_at: new Date(NOW - i * 86_400_000).toISOString(), figures: { sketch: null, climb_m: null, quiet_pct: null, ends } })), [], false, [], NOW);
+const trips = (rows: ReturnType<typeof ridden>) => foldTrips(rows).map(({ top, rest }) => [top.name, ...rest.map((r) => r.name)]);
+
+test("routes with the same start and end are one trip, whatever their names, under the most recent", () => {
+  assert.deepEqual(
+    trips(ridden(["A", [HOME, WORK]], ["Museum", [HOME, east(WORK, 5000)]], ["B", [east(HOME, 390), WORK]], ["C", [HOME, east(WORK, 390)]], ["Far start", [east(HOME, 410), WORK]], ["Far end", [HOME, east(WORK, 410)]])),
+    [["A", "B", "C"], ["Museum"], ["Far start"], ["Far end"]],
+  );
+});
+
+test("a trip does not creep: each route is compared with the most recent alone", () => {
+  assert.deepEqual(trips(ridden(["A", [HOME, WORK]], ["B", [east(HOME, 300), WORK]], ["B2", [east(HOME, 390), WORK]], ["C", [east(HOME, 600), WORK]], ["D", [east(HOME, 900), WORK]], ["D2", [east(HOME, 990), WORK]])), [["A", "B", "B2"], ["C", "D", "D2"]]);
+});
+
+test("the way back is another trip", () => {
+  assert.deepEqual(trips(ridden(["There", [HOME, WORK]], ["Back", [WORK, HOME]], ["There 2", [HOME, WORK]], ["There 3", [HOME, WORK]])), [["There", "There 2", "There 3"], ["Back"]]);
+  const near = east(HOME, 450);
+  assert.deepEqual(trips(ridden(["Up", [HOME, near]], ["Down", [near, HOME]], ["Down 2", [near, HOME]], ["Down 3", [near, HOME]])), [["Up"], ["Down", "Down 2", "Down 3"]], "a short one too");
+});
+
+test("loops from one start are a trip only where their names match without version marks and brackets", () => {
+  const loop: Ends = [HOME, east(HOME, 100)];
+  assert.deepEqual(
+    trips(ridden(["Lake loop v2 (gravel)", loop], ["Hills", loop], ["lake loop", loop], ["Lake Loop (copy)", loop], ["Lake loop", [WORK, WORK]], ["Lake loop", [HOME, WORK]], ["Lake loop 30", loop])),
+    [["Lake loop v2 (gravel)", "lake loop", "Lake Loop (copy)"], ["Hills"], ["Lake loop"], ["Lake loop"], ["Lake loop 30"]],
+  );
+  assert.deepEqual(trips(ridden(["(copy)", loop], ["v2", loop], ["(old)", loop])), [["(copy)"], ["v2"], ["(old)"]], "a name of marks alone is itself");
+});
+
+test("a route whose ends are not known is on its own; a draft with them is one of its trip", () => {
+  assert.deepEqual(trips(ridden(["A", null], ["A", null], ["A", undefined])), [["A"], ["A"], ["A"]]);
+  const draft = { id: "a".repeat(32), name: "Draft", source: "plan" as const, distance_m: 8047, preset: "default", created_at: "2026-12-23T12:00:00Z", expires_at: "2026-12-30T12:00:00Z" };
+  const route = { ...saved, figures: { sketch: null, climb_m: null, quiet_pct: null, ends: [HOME, WORK] as Ends } };
+  const other = { ...route, id: 2, name: "Other" };
+  assert.deepEqual(trips(loadRows([route, other], [kept], false, [{ ...draft, ends: [HOME, WORK] }], NOW)), [["Draft", route.name, "Other"], [kept.title]]);
+  assert.deepEqual(trips(loadRows([route], [kept], false, [draft], NOW)), [["Draft"], [route.name], [kept.title]]);
+});
+
+test("routes made at the same moment keep the list's order", () => {
+  const same = ["B", "A", "C"].map((name, i) => ({ ...saved, id: i + 1, name, figures: { sketch: null, climb_m: null, quiet_pct: null, ends: [HOME, WORK] as Ends } }));
+  assert.deepEqual(trips(loadRows(same, [], false, [], NOW)), [["B", "A", "C"]]);
+});
+
+test("200 routes fold in well under a frame's work, none of them alike", () => {
+  const rows = ridden(...Array.from({ length: 200 }, (_, i): [string, Ends] => [`R${i}`, [east(HOME, i * 500), i % 2 ? WORK : east(HOME, i * 500)]]));
+  const start = performance.now();
+  assert.equal(foldTrips(rows).length, 200);
+  // About 10 ms here; room for a slow machine.
+  assert.ok(performance.now() - start < 250, `${performance.now() - start} ms`);
+});
+
+test("two routes of one trip stay two rows, each in its own place; one that has left holds the place of the other two", () => {
+  const rows = ridden(["A", [HOME, WORK]], ["Museum", null], ["B", [HOME, WORK]], ["Park", null], ["C", [HOME, WORK]]);
+  assert.deepEqual(trips(rows.slice(0, 4)), [["A"], ["Museum"], ["B"], ["Park"]]);
+  assert.deepEqual(foldTrips(rows, new Set([rows[0].key])).map(({ top, rest }) => [top.name, ...rest.map((r) => r.name)]), [["B", "C"], ["Museum"], ["Park"]]);
+  assert.deepEqual(foldTrips(rows.slice(0, 4), new Set([rows[0].key])).map(({ top }) => top.name), ["Museum", "B", "Park"], "two rows from the start");
+});
+
+test("how many more of a trip, in each language: none is the English, and the button's words are in its full name", async () => {
+  try {
+    for (const language of LANGUAGES) {
+      await loadLanguage(language);
+      setLanguageForTest(language);
+      for (const [short, full] of [[moreOfTrip(3), moreOfTrip(3, "Lake")], [hideTrip(), hideTrip("Lake")]]) {
+        assert.ok(full.includes(short) && full.includes("Lake"), `${language}: ${short} / ${full}`);
+        assert.equal(/more|hide/i.test(short), language === "en", `${language}: ${short}`);
+      }
+      assert.ok(moreOfTrip(3).includes("3"));
+    }
+    setLanguageForTest("en");
+    assert.deepEqual([moreOfTrip(2), moreOfTrip(2, "A"), hideTrip(), hideTrip("A")], ["2 more, same start and end", "2 more, same start and end as A", "Hide", "Hide routes with the same start and end as A"]);
+  } finally {
+    setLanguageForTest("en");
+  }
 });

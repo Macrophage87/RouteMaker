@@ -106,19 +106,19 @@ export interface PointsSectionProps {
    * (App noticeSaidElsewhere), so it is not said twice.
    */
   noticeLive: boolean;
-  /** Points' Info (the how-to, behind one button): open or not, and its body's id; App's state. */
+  /** Plan: Swap shows only while it can act, and the tips are in the map's Help (PlanTips). Go's Edit route keeps both here. */
+  plan: boolean;
+  /** Go's Tips (the how-to, behind one button): open or not, and its body's id; App's state. */
   tips: boolean;
   setTips: Dispatch<SetStateAction<boolean>>;
   tipsId: string;
-  /** Opens the keyboard shortcuts' sheet (Plan only, on a computer); undefined: no entry in Tips. */
-  onKeys?: () => void;
   /** Enter in the empty Add a stop box: Route, as the map bar's (Plan's alone; undefined in Go). */
   onEnterRoute?: () => void;
 }
 
 /**
- * The planner's Points section (UI-CLEANUP, the approved mockup's Plan): its heading with Swap, Loop, Edit
- * and Info beside it, the search, the points, and the point tools while editing. The nearest finder and
+ * The planner's Points section (UI-CLEANUP, the approved mockup's Plan): its heading with Swap and Loop (and Go's
+ * Tips) beside it, the search, the points, and the point tools while editing. The nearest finder and
  * Find food moved to the map's Water and Food chips (their own sheets), and Bikeshare's stations to the
  * route's "Choose a station" fold.
  */
@@ -133,10 +133,69 @@ const HintLines = planScoped(function HintLines({ lines }: { lines: readonly str
   );
 });
 
-export const PointsSection = planScoped(function PointsSection(props: PointsSectionProps) {
-  const { bikeLoop, pointsHeadingRef, zoom, stressVisible, stress, pointsSearchRef, compactPoints, points, loopVias, geoGate, searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials, dials, accessMode, namer, located, removeAt, toggleExact, fronted, reorderPoint, pointWarnings, removeRefs, preset, federalPlanner, pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere, undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive, tips, setTips, tipsId, onKeys, onEnterRoute } = props;
-  // A finger as the main pointer: the Info's tips say tap and press and hold, not click (P8).
+interface TipsBodyProps {
+  /** How many points the plan has: the start-up how-to with none. */
+  points: number;
+  loopVias: boolean;
+  accessMode: boolean;
+  coverageShown: boolean;
+  toggleAccessMode: (focusTools: boolean) => void;
+  announce: (text: string) => void;
+  /** Opens the keyboard shortcuts' sheet (Plan only, on a computer); undefined: no entry. */
+  onKeys?: () => void;
+}
+
+/** The how-to, the accessibility mode's switch and the install offer: Go's Tips, and Plan's in the map's Help. */
+const TipsBody = planScoped(function TipsBody({ points, loopVias, accessMode, coverageShown, announce, children }: Omit<TipsBodyProps, "onKeys" | "toggleAccessMode"> & { children?: ReactNode }) {
+  // A finger as the main pointer: the tips say tap and press and hold, not click (P8).
   const touch = looksLikePhone();
+  return (
+    <>
+      {points === 0 && <p className="hint">{t("Bike routes from Pittsburgh to Richmond, and in Southwest Florida. No sign-in needed.")}</p>}
+      {/* The start-up how-to before any point; with points, how to change them (the correctness review's N5). */}
+      {/* One short line each, the phone's gestures on a phone (P8: it was one 524-character paragraph). */}
+      <HintLines lines={points > 0 ? editingTips(accessMode, touch) : emptyPlanHint(loopVias, accessMode, touch)} />
+      {coverageShown && <p className="hint">{t("Gray areas are outside what RouteMaker covers.")}</p>}
+      <HintLines lines={infoHelp(accessMode, false, touch)} />
+      <p className="hint">{t(ACCESS_HELP)}</p>
+      {children}
+      <InstallOffer idBase="tips-install" compact onSay={announce} />
+    </>
+  );
+});
+
+const AccessToggle = planScoped(function AccessToggle({ accessMode, toggleAccessMode }: Pick<TipsBodyProps, "accessMode" | "toggleAccessMode">) {
+  return (
+    <button type="button" className="link access-toggle" aria-pressed={accessMode} onClick={() => toggleAccessMode(false)}>
+      {t(ACCESS_LABEL)}
+    </button>
+  );
+});
+
+/**
+ * Plan's tips, in the map's Help panel (MapView's `help`; lib/mapInfo.ts), under its guides button: closed, so Help is
+ * no wall of text and the map's credits stay near, with the accessibility mode's switch and Plan's keys beside them.
+ */
+export const PlanTips = planScoped(function PlanTips({ toggleAccessMode, onKeys, ...props }: TipsBodyProps) {
+  return (
+    <div className="help-tips">
+      <details>
+        <summary>{t("Tips")}</summary>
+        <TipsBody {...props} />
+      </details>
+      <AccessToggle accessMode={props.accessMode} toggleAccessMode={toggleAccessMode} />
+      {/* Plan's keys (lib/planKeys.ts), on a computer: "?" opens the same sheet. */}
+      {onKeys && !looksLikePhone() && (
+        <button type="button" className="link plan-keys-open" aria-haspopup="dialog" onClick={onKeys}>
+          {t("Keyboard shortcuts")}
+        </button>
+      )}
+    </div>
+  );
+});
+
+export const PointsSection = planScoped(function PointsSection(props: PointsSectionProps) {
+  const { bikeLoop, pointsHeadingRef, zoom, stressVisible, stress, pointsSearchRef, compactPoints, points, loopVias, geoGate, searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials, dials, accessMode, namer, located, removeAt, toggleExact, fronted, reorderPoint, pointWarnings, removeRefs, preset, federalPlanner, pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere, undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive, plan, tips, setTips, tipsId, onEnterRoute } = props;
   return (
     <section key="points" aria-labelledby="points-heading" className="points-section">
       <div className="section-head">
@@ -144,9 +203,10 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
           {t("Points")}
         </h2>
         <div className="section-tools">
-          {/* Swap (Reverse), beside Points (the mockup). aria-disabled, not disabled, in a loop of a start and
-              one stop: it stays in the Tab order with its reason as its description, and a press says the reason. */}
-          {points.length >= 2 && (
+          {/* Swap (Reverse), beside Points (the mockup). In a loop of a start and one stop there is nothing to reverse:
+              Plan leaves it out, its reason still read below (and said by the R key). Go's is aria-disabled, not
+              disabled: it stays in the Tab order with its reason as its description, and a press says the reason. */}
+          {points.length >= 2 && !(plan && reverseHint) && (
             <button
               type="button"
               ref={reverseButton}
@@ -202,36 +262,26 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
               {t("Redo")}
             </button>
           )}
-          {/* The how-to, behind Tips (it was "More tips" under the tools, then "Info": P12). */}
-          <button type="button" className="secondary icon-button tips-toggle" aria-expanded={tips} aria-controls={tipsId} onClick={() => setTips(!tips)}>
-            <Icon name="info" />
-            <span>{t("Tips")}</span>
-          </button>
+          {/* The how-to, behind Tips (P12). Plan's is in the map's Help. */}
+          {!plan && (
+            <button type="button" className="secondary icon-button tips-toggle" aria-expanded={tips} aria-controls={tipsId} onClick={() => setTips(!tips)}>
+              <Icon name="info" />
+              <span>{t("Tips")}</span>
+            </button>
+          )}
         </div>
       </div>
-      {reverseHint && <p className="hint" id="reverse-hint">{reverseHint}</p>}
+      {reverseHint && <p className={plan ? "visually-hidden" : "hint"} id="reverse-hint">{reverseHint}</p>}
       <span id="swap-hint" hidden>
         {t("Reverses the points: the end becomes the start.")}
       </span>
-      <div id={tipsId} className="tips-body more-tips" hidden={!tips}>
-        <p className="hint">{t("Bike routes from Pittsburgh to Richmond, and in Southwest Florida. No sign-in needed.")}</p>
-        {/* The start-up how-to before any point; with points, how to change them (the correctness review's N5). */}
-        {/* One short line each, the phone's gestures on a phone (P8: it was one 524-character paragraph). */}
-        <HintLines lines={points.length > 0 ? editingTips(accessMode, touch) : emptyPlanHint(preset, loopVias, accessMode, touch)} />
-        {coverageShown && <p className="hint">{t("Gray areas are outside what RouteMaker covers.")}</p>}
-        <HintLines lines={infoHelp(accessMode, false, touch)} />
-        <p className="hint">{t(ACCESS_HELP)}</p>
-        <button type="button" className="link access-toggle" aria-pressed={accessMode} onClick={() => toggleAccessMode(false)}>
-          {t(ACCESS_LABEL)}
-        </button>
-        {/* Plan's keys (lib/planKeys.ts), on a computer: "?" opens the same sheet. */}
-        {onKeys && !touch && (
-          <button type="button" className="link plan-keys-open" aria-haspopup="dialog" onClick={onKeys}>
-            {t("Keyboard shortcuts")}
-          </button>
-        )}
-        <InstallOffer idBase="tips-install" compact onSay={announce} />
-      </div>
+      {!plan && (
+        <div id={tipsId} className="tips-body more-tips" hidden={!tips}>
+          <TipsBody points={points.length} loopVias={loopVias} accessMode={accessMode} coverageShown={coverageShown} announce={announce}>
+            <AccessToggle accessMode={accessMode} toggleAccessMode={toggleAccessMode} />
+          </TipsBody>
+        </div>
+      )}
       {loop && (
         // The box's description, said and not shown: the map's lines show the way back to the start (Stephen
         // 2026-10-20: "it needs to be simpler, still a wall of text").
@@ -275,7 +325,7 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
       />
       {/* What to do after the start, said where it plans and not shown (as the empty plan's line): the Points list and
           the map show it. In accessibility mode it shows, with its Map tools way in. */}
-      {points.length === 1 && <p className={accessMode ? "hint" : "visually-hidden"}>{loneStartHint(preset, loopVias, accessMode)}</p>}
+      {points.length === 1 && <p className={accessMode ? "hint" : "visually-hidden"}>{loneStartHint(loopVias, accessMode)}</p>}
       {bikeLoop}
       {/* Only when there is something to fix: a stop between the start and the end (the 2026-10-29 review). */}
       {/* Mass Ride planning covers DC only for now (OWNER-DECISIONS 418), in words beside the gray map. */}
@@ -529,6 +579,8 @@ export interface RideSectionProps {
   ask?: { n: number; dial?: string };
   /** At the end of the settings (Go's Start ride). */
   end?: ReactNode;
+  /** Plan on a phone, a setting changed since the route was drawn: Done reads Update route (lib/sidebarParts.ts RideSettings). */
+  onUpdate?: (() => void) | null;
 }
 
 /**
@@ -536,14 +588,14 @@ export interface RideSectionProps {
  * (OWNER-DECISIONS 312; edit-route redesign, Stephen 2026-10-18: one press to the ride types, not Edit then Change).
  */
 export const RideSection = planScoped(function RideSection(props: RideSectionProps) {
-  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, popout, shown, go, onDone, onSaid, ask, end } = props;
+  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, popout, shown, go, onDone, onSaid, ask, end, onUpdate } = props;
   const ownList = useOwnRideTypes().list;
   // The rider's own ride type this is, if any (lib/ownRideTypes.ts): the popup is named for it.
   const matching = matchingOwn(ownList, preset, dials);
   const creates = useCreateRequests();
   const presetsSection = typeCard ? <RideTypePicker key="presets" preset={preset} dials={dials} onChoose={choosePreset} go={go} /> : null;
   return (
-    <RideSettings key="presets" summary={settingsSummary(preset, dials)} spoken={settingsSummarySpoken(preset, dials)} typeCard={presetsSection} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(preset) }), shown, openSignal: creates, onDone, ask, end } : undefined}>
+    <RideSettings key="presets" summary={settingsSummary(preset, dials)} spoken={settingsSummarySpoken(preset, dials)} typeCard={presetsSection} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(preset) }), shown, openSignal: creates, onDone, ask, end, onUpdate } : undefined}>
       {/* Create custom's name first, then the settings it names (intuitiveness review, Stephen 2026-11-21). */}
       {popout && <SaveOwnRideType preset={preset} dials={dials} matching={matching} create onSaid={onSaid} />}
       <DialsPanel

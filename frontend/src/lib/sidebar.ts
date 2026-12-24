@@ -199,11 +199,8 @@ export function suggestHint(touch: boolean): string {
 export const STRESS_CHECKING = t("Checking the stress map…");
 export const STRESS_UNAVAILABLE = t("Stress map unavailable for now. Routes still give their stress.");
 
-export const MORE_TIPS = t("More tips");
-export const FEWER_TIPS = t("Fewer tips");
-
 /**
- * The one line over the points, until there is a start; the full how-to is behind "More tips" (emptyPlanHint).
+ * The one line over the points, until there is a start; the full how-to is in the tips (emptyPlanHint).
  * The keyboard's way in is said here too, as loneStartHint says it (the a11y review's S6).
  */
 export function searchLede(loop: boolean, accessMode = false): string {
