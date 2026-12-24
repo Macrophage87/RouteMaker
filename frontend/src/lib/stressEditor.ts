@@ -250,7 +250,7 @@ export function stepLabel(step: number): string {
   return Number.isInteger(step) ? String(step) : step.toFixed(1);
 }
 export const AFTER_REBUILD =
-  "The map shows it now; routes fully use it after the next weekly data update.";
+  "The map shows it now, and zoomed out within a few hours; routes fully use it after the next weekly data update.";
 
 /** The slider's value as it is read out: "3, For experienced cyclists". */
 export function stepValueText(step: number, steps: readonly EditorStep[]): string {
