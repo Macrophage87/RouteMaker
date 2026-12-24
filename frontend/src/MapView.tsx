@@ -162,6 +162,7 @@ import {
   transitAttribution,
   transitMarkers,
   transitOf,
+  walkToTransit,
 } from "./lib/transit.ts";
 import { countdown, labelSide, mapLabel } from "./lib/departure.ts";
 import { lightMarkerLabel, lightMarkerText, underControls, type LightMark } from "./lib/lightTimes.ts";
@@ -3960,7 +3961,7 @@ function syncTransit(map: MapLibreMap, route: RouteResponse | null): void {
   // The systems this trip uses, cited while its lines show (OWNER-DECISIONS 301); the control
   // reads a source's attribution when the style changes, which the visibility below does.
   (source as unknown as { attribution?: string }).attribution = transitAttribution(plan);
-  source.setData(transitFeatures(plan));
+  source.setData(transitFeatures(plan, walkToTransit(route) ? (route?.geometry.coordinates as LonLat[]) : null));
   const visibility = plan ? "visible" : "none";
   for (const id of TRANSIT_LAYERS) {
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visibility);

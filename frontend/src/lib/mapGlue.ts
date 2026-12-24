@@ -89,7 +89,7 @@ import { withDarkPaint } from "./darkPaint.ts";
 import type { RouteResponse } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { ROUTE_AVOID_MARK_DASH, ROUTE_LANE_DASH, ROUTE_SECTION_WIDTHS, laneMarkFeatures, routeCorridorPaint, overlayFade, routeClasses, routeLaneMarks, routePaint, routeSections, sectionFeatures, usesCapacity, type RouteClassKey, type RouteLaneFacility, type RouteSection } from "./routeColours.ts";
-import { transitOf, transitRideLines, transitRideSections } from "./transit.ts";
+import { transitOf, transitRideLines, transitRideSections, walkToTransit } from "./transit.ts";
 import { focusFeatures, focusSortKey, focusedOpacity, type LegFocus } from "./legFocus.ts";
 
 /** The parts of a MapLibre map these use. */
@@ -472,10 +472,11 @@ export function routeLaneLayers(sourceId: string = ROUTE_LANES_SOURCE_ID) {
 
 /**
  * The route's coloured sections, and a transit trip's later rides' after them (lib/transit.ts,
- * `transitRideSections`), so every ride of the trip is drawn alike; null where there are none.
+ * `transitRideSections`), so every ride of the trip is drawn alike; null where there are none. The walk to a trip's
+ * first train is dotted with its other walks instead (walkToTransit; MapView's syncTransit).
  */
 export function routeAndRideSections(route: (Pick<RouteResponse, "geometry" | "stress_spans"> & Partial<Pick<RouteResponse, "transit">>) | null): RouteSection[] | null {
-  if (!route) return null;
+  if (!route || walkToTransit(route)) return null;
   const own = routeSections(route.geometry.coordinates as [number, number][], route.stress_spans) ?? [];
   const all = [...own, ...transitRideSections(route.transit)];
   return all.length > 0 ? all : null;
@@ -487,7 +488,7 @@ export function routeAndRideSections(route: (Pick<RouteResponse, "geometry" | "s
  * against the route's own geometry, never this source, so the rides cannot be grabbed.
  */
 export function routeLineData(route: (Pick<RouteResponse, "geometry"> & Partial<Pick<RouteResponse, "transit">>) | null) {
-  if (!route) return { type: "FeatureCollection" as const, features: [] };
+  if (!route || walkToTransit(route)) return { type: "FeatureCollection" as const, features: [] };
   const rides = transitRideLines(route.transit);
   if (rides.length === 0) return { type: "Feature" as const, properties: {}, geometry: route.geometry };
   return {
