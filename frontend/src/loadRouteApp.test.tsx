@@ -57,6 +57,27 @@ for (const exact of [true, false])
     assert.equal(body.follow_exact === true, exact);
   });
 
+test("an added file saved again before any route is drawn for it still opens exactly as drawn", async () => {
+  const { answer, saved } = site();
+  const page = await openApp({ mode: "plan", answer: (path, body) => (path === "/api/route" ? null : answer(path, body)) });
+  await press(page, /^Load route/);
+  await page.until(() => page.all("button", "Add GPX")[0]);
+  const input = page.dialog("Load route").querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(input, "files", { value: [new File([GPX], "p.gpx")], configurable: true });
+  await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+  await choose(await page.until(() => page.all("dialog", "Parade")[0]?.querySelector("select")), "gravel");
+  await click(page.get("radio", /^Exactly as drawn/));
+  await press(page, "Save");
+  await press(page, /^Parade.*mi/);
+  await page.until(() => page.asked.some((r) => r.path === "/api/route"));
+  await press(page, "Save & load");
+  await press(page, "Save route");
+  await click(await page.until(() => page.container.querySelector<HTMLElement>(".save-route-form button[type=submit]")));
+  const again = await page.until(() => saved[1]);
+  assert.equal(again.answer, null);
+  assert.match(again.inputs.hash, /&follow=exact$/);
+});
+
 test("Go: a file added there is asked its ride type alone, as Go keeps it to the roads", async () => {
   const { answer, saved } = site();
   const page = await openApp({ mode: "go", answer });

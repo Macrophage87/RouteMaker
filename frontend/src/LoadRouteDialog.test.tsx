@@ -764,3 +764,55 @@ test("a trip the rider closed stays closed when a route archived from it is rest
     assert.deepEqual(names(screen), ["A", ...OTHERS]);
     assert.ok(screen.button("4 more, same start and end as A"));
   }));
+
+test("a closure on a route folded away is said on the button that opens them, and not once they are open", async () => {
+  const shut = commutes().map((r) => (r.id === 3 ? { ...r, closure_alerts: [{}] as never } : r));
+  const { screen } = await account(shut);
+  const button = more(screen)[0];
+  assert.equal(nameOf(button), "Closure · 3 more, same start and end as Creek Commute 1");
+  assert.match(button.textContent!, /^Closure\u00a0· 3 more, same start and end$/);
+  assert.doesNotMatch(facts(screen.button(/^Creek Commute 1/)), /Closure/, "the row says its own alone");
+  await click(button);
+  assert.equal(nameOf(button), "Hide routes with the same start and end as Creek Commute 1");
+  assert.match(facts(screen.button(/^Creek Commute 3/)), /^Closure/);
+});
+
+test("a file added, or a draft saved, before the list's first read answers stays in the list", async () => {
+  const shared = { id: "d".repeat(32), name: "Draft", source: "plan", distance_m: 8000, line: COMMUTE, inputs: { preset: "default", hash: "#p=1", dials: {} }, answer: null };
+  for (const add of ["Race", "Draft"] as const) {
+    const { screen } = await account(many(2), { drafts: [draftOf("Draft", "12-10")], shared });
+    await screen.unmount();
+    // The same account opened again, its first read held.
+    const site = globalThis.fetch;
+    let release = () => {};
+    let reads = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const answer = await site(input, init);
+      if (init?.method !== "POST" && String(input).endsWith("/api/me/routes") && reads++ === 0) await new Promise<void>((r) => (release = r));
+      return answer;
+    }) as typeof fetch;
+    const slow = await render(<LoadRouteDialog open onClose={() => {}} signedIn signIn={null} preset="default" onGpx={() => {}} onOpenSaved={() => {}} onOpenDraft={() => {}} onOpenKept={() => {}} />);
+    await settle();
+    if (add === "Race") {
+      await pickFiles(slow, [gpx("race.gpx", "Race")]);
+      await click(slow.button("Save"));
+    } else await click(slow.button("Save Draft to My routes"));
+    await settle(50);
+    assert.ok(slow.button(`Archive ${add}`));
+    await act(async () => release());
+    await settle();
+    for (const name of [add, "Route 1", "Route 2"]) assert.equal(slow.all("button", `Archive ${name}`).length, 1, name);
+    await slow.unmount();
+  }
+});
+
+test("the search finds the date a row shows", async () => {
+  const { screen } = await account([{ ...route(1, "Winter loop", null), created_at: "2026-12-20T17:00:00Z" }, { ...route(2, "Solstice", null), created_at: "2026-12-02T17:00:00Z" }, ...many(8).slice(2)]);
+  await search(screen, "Dec 20");
+  assert.deepEqual(names(screen), ["Winter loop"]);
+});
+
+test("each of a row's figures keeps its own order on a right-to-left page", async () => {
+  const { screen } = await account([route(1, "Hilly", { sketch: null, climb_m: 81, quiet_pct: 78 } as never)]);
+  assert.deepEqual([...screen.button(/^Hilly/).querySelectorAll("bdi")].map((b) => b.textContent).filter((x) => x !== "Hilly"), ["4.7 mi", "↑266 ft", "78% quiet", "Oct 15"]);
+});

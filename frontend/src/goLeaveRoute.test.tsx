@@ -127,3 +127,52 @@ test("Done after a ride clears Go; the Undo it speaks of is there and brings the
   await tap(page, "Undo");
   await page.until(() => page.all("button", "Start ride")[0]);
 });
+
+test("with no signal, X then Undo brings the route back, though it was not kept", async () => {
+  let signal = true;
+  const page = await openApp({
+    mode: "go",
+    hash: LINK,
+    answer: (path, body) => {
+      if (!signal) throw new TypeError("Failed to fetch");
+      return site(path, body);
+    },
+  });
+  await page.until(() => page.all("button", "Start ride")[0]);
+  signal = false;
+  Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+  try {
+    for (let i = 0; i < 2; i += 1) {
+      await tap(page, "New destination");
+      await page.until(() => whereTo(page));
+      await tap(page, "Undo");
+      await page.until(() => page.all("button", "Start ride")[0]);
+    }
+  } finally {
+    Reflect.deleteProperty(navigator, "onLine");
+  }
+});
+
+test("a closure check that answers once its route is left asks nothing over the first screen, and does after Undo", async () => {
+  const CLOSED = { closures: [{ id: 1, index: 0, reason: "Water main", source: "DDOT", starts_at: null, ends_at: null, location: { type: "Point", coordinates: [-77.025, 38.915] } }], index: [0], unchecked: null, notices: [] };
+  for (const undone of [false, true]) {
+    let release = () => {};
+    const page = await openApp({
+      mode: "go",
+      hash: LINK,
+      answer: (path, body) => (path.startsWith("/api/closures/check") ? new Promise((resolve) => (release = () => resolve(CLOSED))) : site(path, body)),
+    });
+    await page.until(() => page.all("button", "Start ride")[0]);
+    await page.until(() => page.asked.some((r) => r.path.startsWith("/api/closures/check")));
+    await tap(page, "New destination");
+    await page.until(() => whereTo(page));
+    if (undone) {
+      await tap(page, "Undo");
+      await page.until(() => page.all("button", "Start ride")[0]);
+    }
+    release();
+    await page.wait(300);
+    assert.equal(page.all("dialog", /closure/i).length + page.all("alertdialog", /closure/i).length, undone ? 1 : 0, undone ? "back on the route" : "left");
+    await page.unmount();
+  }
+});

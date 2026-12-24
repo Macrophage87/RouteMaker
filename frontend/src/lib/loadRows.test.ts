@@ -65,6 +65,28 @@ test("the search finds a route by name, tag, ride type, miles, month, year, GPX 
   assert.deepEqual(find("zanzibar"), []);
 });
 
+test("a day is found with its month, as the row writes it, and never alone", async () => {
+  const days = ["2026-12-20", "2026-12-02", "2025-12-20", "2026-11-20"];
+  const rows = () => loadRows(days.map((day, i) => ({ ...saved, id: i + 1, name: `Ride ${"ABCD"[i]}`, created_at: `${day}T17:00:00Z` })), [], false, [], NOW);
+  const find = (filter: string) => named(findRows(rows(), filter).map((f) => f.row));
+  assert.deepEqual(find("Dec 20"), ["Ride A", "Ride C"]);
+  assert.deepEqual(find("20 december"), ["Ride A", "Ride C"]);
+  assert.deepEqual(find("Dec 20, 2025"), ["Ride C"]);
+  assert.deepEqual(find("Dec 2"), ["Ride B"]);
+  assert.deepEqual(find("dec 3"), []);
+  assert.deepEqual(find("20"), [], "a bare number is no date");
+  try {
+    for (const language of LANGUAGES) {
+      await loadLanguage(language);
+      setLanguageForTest(language);
+      const shown = rows()[0].facts.at(-1)!.shown;
+      assert.deepEqual(find(shown), ["Ride A", "Ride C"], `${language}: ${shown}`);
+    }
+  } finally {
+    setLanguageForTest("en");
+  }
+});
+
 test("a distance typed is a whole figure: not the end of a longer one", () => {
   const base = { ...saved, distance_m: 1000 };
   const rows = loadRows(["120 mi epic", "2.5 mi lap", "1,025 mi tour", "25 min loop", "The 25 miles", "25-mile creek"].map((name, i) => ({ ...base, id: i + 1, name })), [], false, [], NOW);
