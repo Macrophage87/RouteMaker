@@ -3,4 +3,4 @@
 import { lightColours } from "../lib/lightGround.ts";
 
 const strong = lightColours(true);
-export const LIGHT = { ...lightColours(false), wood_strong: strong.wood_b, scrub_strong: strong.scrub_b };
+export const LIGHT = { ...lightColours(false), wood_strong: strong.wood_b, scrub_strong: strong.scrub_b, park_strong: strong.park_b, water_strong: strong.water };

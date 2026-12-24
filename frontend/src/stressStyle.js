@@ -790,8 +790,8 @@ export const BASEMAP = {
  * light grey (#938a8d, 3.4:1 on white) 12 px Regular with a 1 px halo, which a 5-6.5 px coloured line shows
  * through. Here they are 15 px (the owner, 2026-10-20: "a point or two up" on 13) in Atkinson Hyperlegible Next
  * SemiBold (the owner's pick, 2026-10-20; bundled, lib/mapGlyphs.ts), dark grey (9.1:1 on the white halo; near-black,
- * 17:1, with the accessibility switch) on a 3.5 px white halo (3.75 px with the switch, the most MapLibre draws at
- * 15 px), so each name sits on its own white band over any line. The names are on the canvas, out of a screen
+ * 17:1, with the accessibility switch) on a 3.5 px white halo (5 px with the switch, the most MapLibre draws at the
+ * 20 px the switch gives them, lib/rideLabelSize.ts), so each name sits on its own white band over any line. The names are on the canvas, out of a screen
  * reader's reach as before; the road panel says a road's name in words.
  *
  * On the dark map (lib/mapFlavour.ts; the owner, 2026-11-01: battery audit) the halo is the Protomaps dark flavour's
@@ -811,7 +811,7 @@ export const ROAD_LABEL = {
   strongColor: "#1c1a1b",
   halo: "#ffffff",
   haloWidth: 3.5,
-  strongHaloWidth: 3.75,
+  strongHaloWidth: 5,
   haloBlur: 0,
   /** On the dark map: Protomaps dark's roads_label halo, and light text on it. */
   darkHalo: "#1f1f1f",
@@ -933,7 +933,8 @@ export const PLACE_LABEL = {
   largeTownRank: 9,
   halo: "#ffffff",
   haloWidth: 2.5,
-  strongHaloWidth: 2.75,
+  /** With the switch the names are a third larger too (lib/rideLabelSize.ts); in a ride they are not, and MapLibre draws a quarter of 13 px. */
+  strongHaloWidth: 3.25,
   /**
    * On the dark map (the owner, 2026-11-01: battery audit): the street names' dark halo, the text light, a town lighter
    * than a neighbourhood as it is darker on the light map; white with the switch.

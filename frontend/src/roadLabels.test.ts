@@ -106,8 +106,8 @@ test("road names: dark text on a white halo wide enough to cover a stress line, 
       const ratio = contrastRatio(colour, paint["text-halo-color"]);
       assert.ok(ratio >= (strong ? 15 : 7), `${strong ? "strong" : "plain"} text ${ratio.toFixed(2)}:1 on its halo`);
     }
-    // MapLibre draws a halo up to a quarter of the text size.
-    assert.ok(paint["text-halo-width"] >= 2 && paint["text-halo-width"] <= ROAD_LABEL.size / 4);
+    // MapLibre draws a halo up to a quarter of the text size: the ride's size with the switch (2026-12-24, lib/rideLabelSize.ts).
+    assert.ok(paint["text-halo-width"] >= 2 && paint["text-halo-width"] <= (strong ? ROAD_LABEL.rideSize : ROAD_LABEL.size) / 4);
     for (const layer of shipped(strong).filter((l) => ROAD_LABEL_LAYER_IDS.includes(l.id))) assert.deepEqual({ ...layer.paint, ...paint }, layer.paint);
   }
   assert.ok(roadLabelPaint(true)["text-halo-width"] > roadLabelPaint(false)["text-halo-width"]);
@@ -179,7 +179,7 @@ test("place names: neighbourhoods and towns in the street names' family, heavier
       assert.deepEqual({ ...layer.paint, ...paint }, layer.paint);
       const ratio = contrastRatio(paint["text-color"], paint["text-halo-color"]);
       assert.ok(ratio >= (strong ? 15 : 7), `${layer.id} ${ratio.toFixed(2)}:1 on its halo`);
-      assert.ok(paint["text-halo-width"] >= 2 && paint["text-halo-width"] <= 11 / 4, "MapLibre draws a halo up to a quarter of the smallest size");
+      assert.ok(paint["text-halo-width"] >= 2 && paint["text-halo-width"] <= (strong ? 13 : 11) / 4, "MapLibre draws a halo up to a quarter of the smallest size: with the switch 15 px, in a ride 13 px from zoom 14");
     }
   }
   assert.ok(placeLabelPaint("places_subplace", true)["text-halo-width"] > placeLabelPaint("places_subplace", false)["text-halo-width"]);

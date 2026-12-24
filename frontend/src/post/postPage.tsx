@@ -67,7 +67,7 @@ export const PICTURE_FAILED = "The picture could not be made or sent. Try again.
 /** The credits drawn on the link picture: the map's own sources, briefly. */
 export const PICTURE_CREDIT = "© OpenStreetMap contributors · Protomaps · RouteMaker";
 const PICTURE = { width: 1200, height: 630 };
-const START_COLOUR = "#15803d";
+const START_COLOUR = "#157338";
 const FINISH_COLOUR = "#b91c1c";
 const STOP_COLOUR = "#1f2933";
 

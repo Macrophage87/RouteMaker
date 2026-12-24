@@ -269,18 +269,21 @@ test("stationAt falls back to the stations' points when the query misses, from t
 
 test("station names are larger than the street names, in a ride too, and show from city zoom", async () => {
   const { ROAD_LABEL } = await import("../stressStyle.js");
+  const { RIDE_LABEL_SCALE, RIDE_SCALED_LABEL_LAYERS, scaledTextSize } = await import("./rideLabelSize.ts");
   const { NAME_MIN_ZOOM, RIDE_STATION_NAME_SIZE, STATION_NAME_SIZE } = await import("./railLayer.ts");
   const layer = railLayers().find((l) => l.id === RAIL_LAYERS.names) as { layout: Record<string, unknown>; paint: Record<string, unknown> };
   assert.equal(layer.layout["text-size"], STATION_NAME_SIZE);
   assert.equal(STATION_NAME_SIZE, 18);
   assert.equal(RIDE_STATION_NAME_SIZE, 24);
+  // The ride's size is the scaled one, set with the other names (lib/rideLabelSize.ts; MapView.test.tsx, rideLabelSize.test.ts).
+  assert.equal(scaledTextSize(STATION_NAME_SIZE, RIDE_LABEL_SCALE), RIDE_STATION_NAME_SIZE);
+  assert.ok(RIDE_SCALED_LABEL_LAYERS.includes(RAIL_LAYERS.names));
   assert.ok(STATION_NAME_SIZE > ROAD_LABEL.size && RIDE_STATION_NAME_SIZE > ROAD_LABEL.rideSize);
   assert.equal(layer.paint["text-halo-width"], ROAD_LABEL.haloWidth);
   // From city zoom, not region zoom, where they ran together.
   assert.equal(NAME_MIN_ZOOM, 12);
   assert.ok(NAME_MIN_ZOOM > OPENING_ZOOM && NAME_MIN_ZOOM < ELEVATOR_MIN_ZOOM);
   const mapView = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-  assert.match(mapView, /RIDE_STATION_NAME_SIZE : STATION_NAME_SIZE/, "a ride switches the station names' size");
   assert.match(mapView, /stationNamesTarget\(map\.getLayersOrder\(\)\)/, "the names are kept over the other layers");
 });
 

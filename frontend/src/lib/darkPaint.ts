@@ -24,6 +24,10 @@ export const MASK_EDGE_DARK = "#c3c8d0";
  */
 export const CHOICE_CASING_DARK_OPACITY = 1;
 
+/** Plan's route before the last change, dashed under the route (MapView): the light map's paint, and a light grey on the dark map (1.2:1 there until 2026-12-24). */
+export const GHOST_LAYER = "route-ghost";
+export const GHOST_PAINT = { "line-color": "#4b5563", "line-width": 4, "line-opacity": 0.8, "line-dasharray": [2, 1.5] };
+
 export type PaintTable = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
 const INTERVALS_DARK_STEPS = ["step", ["to-number", ["get", "t"], 0], "#f472b6", 5, "#e879f9", 8, "#f0abfc", 12, "#f5c2fd", 20, "#fad5ff"];
@@ -37,6 +41,7 @@ export const DARK_PAINT: PaintTable = {
   // A viewpoint is a white ring with a teal edge: the edge is what meets the map.
   "scenic-viewpoints": { "circle-stroke-color": SCENIC_DARK_COLOUR },
   "route-choice-casing": { "line-opacity": CHOICE_CASING_DARK_OPACITY },
+  [GHOST_LAYER]: { "line-color": "#b0b7c1" },
   // The Intervals layer's pinks by minutes (lib/intervals.ts INTERVALS_DARK_RAMP and intervalsColour, kept here so
   // this file imports nothing of it): brighter for longer efforts.
   "intervals-line": { "line-color": INTERVALS_DARK_STEPS },

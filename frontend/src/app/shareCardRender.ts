@@ -41,7 +41,7 @@ export interface CardInput {
 const INK = "#111827";
 const MUTED = "#374151";
 const LINE = "#1d4ed8";
-const START = "#15803d";
+const START = "#157338";
 const FINISH = "#b91c1c";
 const STOP = "#374151";
 const FONT = '"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif';
