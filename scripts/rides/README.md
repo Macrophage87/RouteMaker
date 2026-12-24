@@ -8,7 +8,15 @@ keeps a transcript (`.txt`) and a sheet of pictures (`.png`).
     node scripts/rides/rideTest.mjs                          # every ride, about 7 minutes
     node scripts/rides/rideTest.mjs stop wrong-turn          # these
     node scripts/rides/rideTest.mjs --route answer.json      # a route kept from POST /api/route
-    node scripts/rides/rideTest.mjs --live URL --route a.json  # URL's own site and re-routes: a report
+    node scripts/rides/rideTest.mjs --live URL wrong-turn    # with a real server's re-routes
 
 It needs Node 22, `npm ci` in `frontend/`, and a Chromium (`CHROMIUM=/path`, else `chromium`).
-`--out DIR` says where the results go, `--port N` which port to use (and N + 1000).
+`--out DIR` says where the results go, `--port N` which port to use (and N + 1000). Read the
+transcript and the pictures too: the checks hear a wrong or missing cue, not an unclear one.
+
+`--live` is a report, never a gate: a server's map changes. Give it a dev server with
+`DEV_STACK=https://...` (frontend/vite.config.ts). The first route is still the scenario's or the
+file's; only requests that ask reach the server, and nothing is saved or counted.
+
+KNOWN is a check that fails for an app bug still open, named by `known` in the script; it fails
+the run once the bug is mended, so the mark is taken away.

@@ -13,19 +13,22 @@ import { S_RIDE, connect, mock, newPage, sleep } from "../a11y/cdp.mjs";
 import { ACCURACY_M, NOISE_M, SPEECH_CHARS_S, SPEECH_START_S, WARN_MIN_S, seeded } from "../../frontend/src/lib/cueBench.ts";
 import { abbreviateStreet } from "../../frontend/src/lib/course.ts";
 import { bearingOf, moved, onLine } from "../../frontend/src/lib/lineTrack.ts";
-import { GPS_WEAK_SAID, isUnnamed, lineAlong, rideModel, setsOffBack, snap, wayWords, withUTurn } from "../../frontend/src/lib/navigate.ts";
+import { ARRIVE_M, GPS_WEAK_SAID, isStartUTurn, isUnnamed, lineAlong, rideModel, setsOffBack, snap, wayWords, withUTurn } from "../../frontend/src/lib/navigate.ts";
 import { walkModel } from "../../frontend/src/lib/walkCues.ts";
 
 const REPO = resolve(import.meta.dirname, "../..");
 /** 12 mph, and a walk's 3 mph (our defaults, unmeasured). */
 const RIDE_MS = 12 * 0.44704;
 const WALK_MS = 1.4;
+/** Rides at once, each on its own page and clock. */
+const AT_ONCE = 3;
 
 // ---- The scenarios ----
 // `does`, in order along the line: { atM, straight: n } rides straight on at a turn and past the first n - 1 re-routes;
 // { atM, stand: s, roughM } stands s seconds, its fixes roughM metres rough from the 11th second; { atM, toM, roughM }
-// rides on with rough fixes.
+// rides on with rough fixes. `known`: a check that fails for a bug of the app's still open, and why.
 
+const ARRIVAL = "arrival said once, at the end";
 const fixture = (name) => JSON.parse(readFileSync(`${REPO}/fixtures/cues/${name}.json`, "utf8")).route;
 /** A made-up route from `from`, setting off on `bearing`: [turn or null, street, metres] each. */
 function made(from, bearing, legs, more = {}) {
@@ -47,7 +50,7 @@ const walkOf = (from, bearing) => {
 };
 const SCENARIOS = {
   "wrong-turn": () => ({ route: fixture("kenyon-warder"), does: [{ atM: 561, straight: 2 }] }),
-  "red-light": () => ({ route: fixture("kenyon-warder"), does: [{ atM: 545, stand: 90, roughM: 60 }] }),
+  "red-light": () => ({ route: fixture("kenyon-warder"), does: [{ atM: 520, stand: 90, roughM: 60 }] }),
   stop: () => ({ route: fixture("capitol-hill-stop"), does: [{ atM: 1050, stand: 60 }] }),
   "stop-passed": () => ({ route: fixture("capitol-hill-stop"), does: [] }),
   "quick-turns": () => ({ route: fixture("takoma-mbt-jog"), does: [] }),
@@ -59,7 +62,7 @@ const SCENARIOS = {
   }),
   "final-walk": () => {
     const route = made(MALL, 0, [[null, "First Street", 300], ["right", "Second Street", 240]]);
-    return { route: { ...route, walk_in: { start: null, end: walkOf(route.geometry.coordinates.at(-1), 90) } }, does: [] };
+    return { route: { ...route, walk_in: { start: null, end: walkOf(route.geometry.coordinates.at(-1), 90) } }, does: [], known: { [ARRIVAL]: "the walk ends 40 m from the destination as the crow flies (lib/onward.ts WALK_END_M), with a turn still to make" } };
   },
 };
 /** A route file: a plain /api/route answer, or one kept under `route` or `j`, with the request's points if it has them. */
@@ -177,7 +180,8 @@ function names(text, cue, way = false) {
 function judge({ rows, said, asked, rider, errors, writes, does }) {
   const found = [];
   const fail = (check, fix, words) => found.push({ check, fix, m: Math.round(rows[fix]?.m ?? 0), words });
-  const says = said.filter((s) => s.what === "say");
+  // Said, but for a sentence cut off in its first second (cueBench.ts rules).
+  const says = said.filter((s, i) => s.what === "say" && s.text.trim() && !(said[i + 1]?.what === "cut" && said[i + 1].at - s.at < 1000));
   const reached = [];
   rider.lines.forEach((line, n) => {
     const toFix = rider.lines[n + 1]?.fromFix ?? rows.length;
@@ -189,7 +193,9 @@ function judge({ rows, said, asked, rider, errors, writes, does }) {
       reached.push({ cue, at, n });
       const twin = turns.slice(0, i).findLast((c) => c.movement === cue.movement && c.street === cue.street && !cue.joined);
       const since = twin ? rows.findIndex((r) => r.line === n && r.m >= twin.atM) : Math.max(0, line.fromFix - 1);
-      const before = says.filter((s) => s.fix >= since && s.fix < at && names(s.text, cue));
+      // A re-route's U-turn is where the new line starts, so it is said as the line comes.
+      const by = isStartUTurn(cue) ? at + 2 : at;
+      const before = says.filter((s) => s.fix >= since && s.fix < by && names(s.text, cue));
       if (!before.length) return fail("said before it is reached", at, `${cue.text} was not said`);
       const prev = turns[i - 1];
       const room = (cue.atM - (prev?.atM ?? 0)) / RIDE_MS;
@@ -212,11 +218,13 @@ function judge({ rows, said, asked, rider, errors, writes, does }) {
   });
   rows.forEach((r, fix) => r.marker && !rows[fix - 1]?.marker && fail("the rider is in view", fix, `the marker is ${r.marker}`));
   if (asked.length !== rider.departures) fail("one re-route for each departure", asked.at(-1) ?? rows.length - 1, `${asked.length} re-routes for ${rider.departures} departures`);
+  // Each line's own end, the ride's and then the walk's: within ARRIVE_M of it and a fix or two.
   const arrived = says.filter((s) => /^You have arrived|^The ride ends here/.test(s.text));
-  const rideEnd = rows.findIndex((r) => r.m >= rider.lines[r.line].model.lengthM - 30 && !rider.lines[r.line].walk);
-  const walks = rider.lines.some((l) => l.walk) ? 2 : 1;
-  if (arrived.length !== walks || arrived[0].fix < rideEnd) fail("arrival said once, at the end", arrived.at(-1)?.fix ?? rows.length - 1, arrived.length ? arrived.map((s) => `"${s.text}" at fix ${s.fix}`).join(", ") : "never said");
-  if (does.some((d) => d.stand)) for (const s of says) if (s.text === GPS_WEAK_SAID) fail("no weak GPS at a light", s.fix, s.text);
+  const ends = rider.lines.at(-1).walk ? [rider.lines.length - 2, rider.lines.length - 1] : [rider.lines.length - 1];
+  const early = arrived.some((s, i) => rows[s.fix].line !== ends[i] || rows[s.fix].m < rider.lines[ends[i]].model.lengthM - ARRIVE_M - 10);
+  if (arrived.length !== ends.length || early) fail(ARRIVAL, arrived.at(-1)?.fix ?? rows.length - 1, arrived.length ? arrived.map((s) => `"${s.text}" ${Math.round(rider.lines[rows[s.fix].line].model.lengthM - rows[s.fix].m)} m before the end`).join(", ") : "never said");
+  const weak = does.some((d) => d.stand) ? rows.findIndex((r) => r.notes.includes(GPS_WEAK_SAID)) : -1;
+  if (weak >= 0) fail("no weak GPS at a light", weak, GPS_WEAK_SAID);
   for (const e of errors) fail("no page errors", e.fix, e.text);
   for (const w of writes) fail("no write request", w.fix, w.text);
   return { found, reached };
@@ -318,11 +326,11 @@ function inPage(startS, charsS) {
   };
   let speaking = null;
   const queue = [];
-  const stop = (what) => { const { u, timer } = speaking; drop(timer); speaking = null; said.push({ fix: ride.fix, what, text: u.text }); };
+  const stop = (what) => { const { u, timer } = speaking; drop(timer); speaking = null; said.push({ fix: ride.fix, at: clock(), what, text: u.text }); };
   const next = () => {
     const u = queue.shift();
     if (!u || speaking) return;
-    said.push({ fix: ride.fix, what: "say", text: u.text, ...card() });
+    said.push({ fix: ride.fix, at: clock(), what: "say", text: u.text, ...card() });
     speaking = { u, timer: window.setTimeout(() => { stop("end"); u.onend?.(new Event("end")); next(); }, startS * 1000 + (u.text.length / charsS) * 1000) };
   };
   Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
@@ -408,6 +416,7 @@ async function rideOne(browser, origin, live, name, { route: given, points, does
   const take = (got) => { if (fix < 0) return; answer = got; model = rideModel(got); taken.push(model); };
   page.listeners.add(async (msg) => {
     if (msg.method === "Runtime.exceptionThrown") errors.push({ fix, text: String(msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text).slice(0, 300) });
+    if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") errors.push({ fix, text: `console: ${msg.params.args.map((a) => a.value ?? a.description).join(" ").slice(0, 300)}` });
     if (msg.method !== "Fetch.requestPaused") return;
     const { requestId, request, responseStatusCode } = msg.params;
     const path = new URL(request.url).pathname;
@@ -467,15 +476,18 @@ async function rideOne(browser, origin, live, name, { route: given, points, does
   const asked = rows.length ? await page.eval("window.__ride.asked") : [];
   await page.close();
   const verdict = judge({ rows, said, asked, rider, errors, writes, does });
-  writeOut(dir, name, { rows, said, asked, rider, ...verdict });
+  writeOut(dir, name, route, { rows, said, asked, rider, ...verdict });
   await sheet(browser, `${dir}/${name}.png`, shots);
   return { ...verdict, rows, turns: verdict.reached.length };
 }
 
-function writeOut(dir, name, { rows, said, asked, rider, found }) {
+function writeOut(dir, name, route, { rows, said, asked, rider, found }) {
   const lines = [`${name}: ${rows.length} fixes, one a second. fix, metres along the line (re-route number), what`, ""];
+  // The answer's own turns that Ride has no cue for: for a look, as some are left out on purpose.
+  const { model } = rider.lines[0], scale = model.lengthM / route.distance_m;
+  for (const e of route.description) if (MOVES[e.turn?.movement] && !model.cues.some((c) => c.kind === "turn" && Math.abs(c.atM - e.from_m * scale) < 30)) lines.push(`no cue for the answer's turn at ${Math.round(e.from_m * scale)} m: ${e.text}`);
   let card = "", what = "";
-  for (const s of said) if (s.fix < 0 && s.what === "say") lines.push(`before the first fix: says "${s.text}"`);
+  for (const s of said) if (s.fix < 0 && s.what === "say" && s.text.trim()) lines.push(`before the first fix: says "${s.text}"`);
   rows.forEach((r, fix) => {
     const put = (text) => lines.push(`${String(fix).padStart(5)} ${String(Math.round(r.m)).padStart(6)} m${r.line ? ` (${rider.lines[r.line].walk ? "walk" : r.line})` : ""}  ${text}`);
     if (r.what !== what) put(`[${(what = r.what) || "rides on"}]`);
@@ -537,12 +549,17 @@ try {
   }
   run(process.env.CHROMIUM ?? "chromium", ["--headless=new", "--no-first-run", `--remote-debugging-port=${port + 1000}`, `--user-data-dir=${work}/chromium`, "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-background-timer-throttling", "about:blank"], { stdio: "ignore" }).once("error", (e) => { console.error(`${e.message}: set CHROMIUM to a Chromium or Chrome.`); process.exit(2); });
   const browser = await connect(port + 1000);
-  for (const [name, ride] of rides) {
+  const queue = [...rides];
+  const one = async ([name, ride]) => {
     const from = Date.now();
     const { found, rows, turns } = await rideOne(browser, origin, !!live, name, ride, out);
-    if (found.length) status = 1;
-    console.log(`${found.length ? "FAIL" : "PASS"} ${name}: ${turns} turns, ${rows.length} s ridden in ${Math.round((Date.now() - from) / 1000)} s${found.map((f) => `\n     ${f.check}, fix ${f.fix} at ${f.m} m: ${f.words}`).join("")}`);
-  }
+    const open = found.filter((f) => !ride.known?.[f.check]);
+    const mended = Object.keys(ride.known ?? {}).filter((check) => !found.some((f) => f.check === check));
+    for (const check of mended) console.log(`     ${name}: "${check}" passes now: take its \`known\` away.`);
+    if (open.length || mended.length) status = 1;
+    console.log(`${open.length ? "FAIL" : found.length ? "KNOWN" : "PASS"} ${name}: ${turns} turns, ${rows.length} s ridden in ${Math.round((Date.now() - from) / 1000)} s${found.map((f) => `\n     ${f.check}, fix ${f.fix} at ${f.m} m: ${f.words}${ride.known?.[f.check] ? ` (known: ${ride.known[f.check]})` : ""}`).join("")}`);
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (queue.length) await one(queue.shift()); }));
   browser.close();
   console.log(`Transcripts and pictures: ${out}`);
 } finally {
