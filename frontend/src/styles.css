@@ -9506,6 +9506,11 @@ details.fold > summary .icon {
 .app.roaming .ride-group {
   max-height: calc(100dvh - var(--roam-card-bottom, 64px) - 16px);
 }
+.ride-riders-said {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
 .ride-alert-panel,
 .ride-riders-panel,
 .ride-alert-banners {

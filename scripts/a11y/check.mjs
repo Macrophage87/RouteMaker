@@ -3329,7 +3329,7 @@ if (mine(44)) {
   const slideTap = await p.eval(`(() => ({ riding: !!document.querySelector('section.ride'), value: document.querySelector('.ride-slide-range')?.value, toast: document.querySelector('.ride-toast')?.textContent ?? '' }))()`);
   const axSlide = await axNode(p, ".ride-top .ride-slide-range");
   check("ride: End ride is a slider named End ride; a tap at its end leaves the ride on, springs back and says to slide it",
-    slideTap.riding && slideTap.value === "0" && /^Slide it to the right to end the ride\.$/.test(slideTap.toast) && axSlide?.role === "slider" && axSlide?.name === "End ride: slide to end", JSON.stringify({ slideTap, axSlide }));
+    slideTap.riding && slideTap.value === "0" && /^Slide right to end the ride\.$/.test(slideTap.toast) && axSlide?.role === "slider" && axSlide?.name === "End ride: slide to end", JSON.stringify({ slideTap, axSlide }));
   // A real slide from the thumb to the end ends the ride (review: no check dragged it); Undo brings the ride back.
   const thumb = await p.eval(`(() => { const r = document.querySelector('.ride-top .ride-slide-range').getBoundingClientRect(); return { x0: r.left + 18, x1: r.right - 2, y: r.top + r.height / 2 }; })()`);
   await p.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: thumb.x0, y: thumb.y }] });

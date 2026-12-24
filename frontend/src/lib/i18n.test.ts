@@ -535,7 +535,7 @@ test("no language swaps left and right: each turn sentence keyed left says its l
   // Turns, keep-left and keep-right, the side the destination is on, and the end-ride slide (laid out left to right).
   const sided = Object.keys(ES).filter(
     (p) =>
-      /^(Left|Right|Bear (left|right)|Keep (left|right))(?![-\w])|on your (left|right)|^Slide it to the right/.test(p) &&
+      /^(Left|Right|Bear (left|right)|Keep (left|right))(?![-\w])|on your (left|right)|^Slide right/.test(p) &&
       /\bleft\b/i.test(p) !== /\bright\b/i.test(p),
   );
   assert.ok(sided.length >= 25, `${sided.length} sided phrases`);

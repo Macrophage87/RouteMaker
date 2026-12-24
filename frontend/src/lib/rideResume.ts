@@ -36,7 +36,7 @@ export const RESUME_HEADING = t("Resume your ride?");
 export function resumeHeading(destination: string | null | undefined): string {
   return destination ? t("Resume your ride to {place}?", { place: destination }) : RESUME_HEADING;
 }
-export const RESUME_LEAD = t("The app closed during a ride. Resume picks it up from where you are.");
+export const RESUME_LEAD = t("It picks up from where you are.");
 export const RESUME_RIDE = t("Resume ride");
 export const RESUME_NOT_NOW = t("Not now");
 

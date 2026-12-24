@@ -744,9 +744,9 @@ if you rode toward it and are still away from it and off the line, otherwise joi
 on the line part way along, or on a Bikeshare or transit trip, Walk, a resumed ride, after Undo, on Ride the rest or
 on a Roam detour.</li>
 <li><strong>Already done?</strong> If the ride finds you already past one of its stops, as when you
-start again part way along or resume a ride, it lists the route's stops with the ones behind you ticked ("Ticked stops
-are skipped. Untick one to go back to it."). <strong>Continue</strong> rides the rest. Untick a stop and the ride plans
-a way back to it; tick one ahead to skip it. Escape is Continue with the ticks as they are. It is not asked after Keep riding
+start again part way along or resume a ride, it lists the route's stops with the ones behind you checked ("Checked stops
+are skipped."). <strong>Continue</strong> rides the rest. Uncheck a stop and the ride plans
+a way back to it; check one ahead to skip it. Escape is Continue with the checks as they are. It is not asked after Keep riding
 on the ride summary, on a Bikeshare or transit leg, or on a ride resumed within 2 hours of the app being put away.</li>
 <li><strong>Resume your ride?</strong> Start ride keeps the ride's route and stops on this device only, never on the
 server: no track, only what was planned and, once the app is put away mid-ride, the ride's distance, time and climb so far. Each new plan during the ride replaces it, and End ride

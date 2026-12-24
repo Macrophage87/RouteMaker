@@ -437,7 +437,7 @@ const SLIDE_KEYS = new Set(["ArrowRight", "ArrowUp", "ArrowLeft", "ArrowDown", "
 /** End ride's slide left part way goes back after this long. */
 const SLIDE_BACK_MS = 4_000;
 /** Said and shown when End ride is tapped rather than slid. */
-export const SLIDE_TO_END_HINT = t("Slide it to the right to end the ride.");
+export const SLIDE_TO_END_HINT = t("Slide right to end the ride.");
 /** The words on End ride's slide (and End roam's): what to do, its name for screen readers keeping what it ends. */
 export const SLIDE_TO_END_LABEL = t("Slide to end");
 /**
@@ -452,7 +452,7 @@ export const RIDE_MORE_NAME = t("More: change the route or the map, and ride set
 /** Topo lines from More (Stephen 2026-10-26: "In the ... section allow topo lines to be toggled on and off during a ride"): Map layers' own switch (lib/topoLines.ts). */
 export const RIDE_TOPO_ON = t("Topo lines on.");
 export const RIDE_TOPO_OFF = t("Topo lines off.");
-export const RIDE_TOPO_OFFLINE = t("Topo lines need a connection. Try again once you have signal.");
+export const RIDE_TOPO_OFFLINE = t("Topo lines need a connection.");
 export const RIDE_SETTINGS_TITLE = t("Ride settings");
 export const RIDE_CHANGE_TITLE = t("Change the route");
 /** Broadcast on the ride screen (Stephen 2026-10-24: "Let people broadcast from a ride"): Plan's and Go's Broadcast, the ride already going. */
@@ -467,7 +467,9 @@ export function withoutShapes(ended: EndedPlan): EndedPlan {
 /** How long the 311 line ("Logged for 311: Pothole.") stays (review F4); held the same way. */
 export const SAID_311_MS = 8_000;
 /** Said when a 311 pick has no place on the route yet. */
-export const NO_PLACE_311 = t("Your place on the route is not known yet, so nothing was logged.");
+export const NO_PLACE_311 = t("Not logged: waiting for GPS.");
+/** Said when it is picked off the route: a report is placed along it. */
+export const OFF_ROUTE_311 = t("Not logged: you are off the route.");
 /** Said when a problem is logged: "Logged for 311: Pothole." */
 export function loggedSaid(entry: LogEntry): string {
   return t("Logged for 311: {kind}.", { kind: kindShown(entry.kind) });
@@ -523,7 +525,7 @@ function useHoldTimer(ms: number, onDone: () => void) {
 }
 /** Hidden this long, the watch stops (privacy and battery) and the ride offers Resume (plan section 5). */
 export const HIDDEN_STOP_MS = 10 * 60_000;
-export const PAUSED_SAID = t("Ride paused while the page was in the background. Press Resume to continue.");
+export const PAUSED_SAID = t("Ride paused in the background. Press Resume.");
 /** A re-plan that has not answered in this long is said as no signal (a hung connection); its answer still counts. */
 export const REPLAN_TIMEOUT_MS = 25_000;
 /** How long a re-route waits for the stops' quickest order after a stop was jumped, then keeps the plan's. Our default, unmeasured. */
@@ -532,16 +534,15 @@ export const ORDER_WAIT_MS = 8_000;
 const GPS_SILENT_MS = 10_000;
 /** No fix for this long and a failure from the watch: the rider is told (once) that GPS is lost. */
 export const GPS_LOST_MS = 30_000;
-export const GPS_LOST_SAID = t("No GPS signal: the cues are paused until it comes back.");
+export const GPS_LOST_SAID = t("No GPS signal: cues paused.");
 
 /** The rider's responsibility and the battery, in the ride's settings (plan sections 5 and 10). */
-export const RIDE_SAFETY_BROWSER =
-  t("Ride mode guides you along the planned route; you stay responsible for riding safely and obeying the rules of the road, and the route can be wrong. It needs the screen on and this page in front, and GPS with a lit screen drains the battery quickly.");
-/** In the phone app (v0.8.0) the cues go on with the screen locked, so the screen sentence is not said. */
-export const RIDE_SAFETY_APP =
-  t("Ride mode guides you along the planned route; you stay responsible for riding safely and obeying the rules of the road, and the route can be wrong. In this app the cues go on with the screen locked until you end the ride, and GPS drains the battery.");
+const SAFETY_RIDER = [t("You are responsible for riding safely"), t("Obey the rules of the road")];
+export const RIDE_SAFETY_BROWSER: readonly string[] = [...SAFETY_RIDER, t("Keep the screen on and this page in front"), t("GPS and a lit screen drain the battery fast")];
+/** In the phone app (v0.8.0) the cues go on with the screen locked, so the screen line is not said. */
+export const RIDE_SAFETY_APP: readonly string[] = [...SAFETY_RIDER, t("Cues go on with the screen locked, until you end the ride"), t("GPS drains the battery")];
 export const RIDE_SAFETY = ridesHidden() ? RIDE_SAFETY_APP : RIDE_SAFETY_BROWSER;
-/** Its first point, the one shown in the ride's settings; the rest is under "About Ride mode". */
+/** The one line shown in the ride's settings; the rest is under "About Ride mode". */
 export const RIDE_SAFETY_SHORT = t("Ride with care: the route can have mistakes.");
 
 
@@ -1467,7 +1468,7 @@ export function RideMode({
     button311.current?.focus();
     const progress = rideRef.current.off ? null : rideRef.current.progressM;
     if (progress === null) {
-      tell311(NO_PLACE_311);
+      tell311(rideRef.current.off ? OFF_ROUTE_311 : NO_PLACE_311);
       return;
     }
     const place = reportPlace(modelRef.current, progress, milesRef.current);
@@ -5820,7 +5821,11 @@ export function RideMode({
           <p className="hint">{RIDE_SAFETY_SHORT}</p>
           <details className="ride-safety-more">
             <summary>{t("About Ride mode")}</summary>
-            <p className="hint">{RIDE_SAFETY}</p>
+            <ul className="hint setting-info-list">
+              {RIDE_SAFETY.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
           </details>
           <div className="closure-choices">
             <button type="button" className="primary" onClick={() => settingsPanel.current?.close()}>

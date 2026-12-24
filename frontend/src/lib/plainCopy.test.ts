@@ -19,10 +19,10 @@ import { COMPUTER_LEAD } from "./startOnComputer.ts";
 
 /** Before -> after, as said or shown. */
 const REWORDED: readonly (readonly [string, string, string])[] = [
-  ["Ride paused at your destination to save battery. It carries on when you ride off, or press Resume.", "Ride paused at your destination to save battery. It starts again when you move, or press Resume.", rideStayPausedSaid(true)],
-  ["Ride paused at your destination to save battery. Press Resume to carry on.", "Ride paused at your destination to save battery. Press Resume to continue.", rideStayPausedSaid(false)],
-  ["Roam paused to save battery. It carries on when you ride off, or press Resume.", "Roam paused to save battery. It starts again when you move, or press Resume.", roamStayPausedSaid(true)],
-  ["Roam paused to save battery. Press Resume to carry on.", "Roam paused to save battery. Press Resume to continue.", roamStayPausedSaid(false)],
+  ["Ride paused at your destination to save battery. It carries on when you ride off, or press Resume.", "Ride paused to save battery. It starts again when you move.", rideStayPausedSaid(true)],
+  ["Ride paused at your destination to save battery. Press Resume to carry on.", "Ride paused to save battery. Press Resume.", rideStayPausedSaid(false)],
+  ["Roam paused to save battery. It carries on when you ride off, or press Resume.", "Roam paused to save battery. It starts again when you move.", roamStayPausedSaid(true)],
+  ["Roam paused to save battery. Press Resume to carry on.", "Roam paused to save battery. Press Resume.", roamStayPausedSaid(false)],
   ["At the start of the ride. Ride on.", "You are at the start of the ride.", START_REACHED_SAID],
   ["Off the planned route; finding a new way.", "Off the planned route. Finding a new way.", OFF_ROUTE_SAID],
   ["No new route was found; the planned route is still shown.", "No new route found. The planned route is still shown.", REPLAN_FAILED],
@@ -64,8 +64,8 @@ const REWORDED: readonly (readonly [string, string, string])[] = [
 
 /** Shown from .tsx screens (read as source: the test runner does not load JSX) and from a built ride trip. */
 const IN_SOURCE: readonly (readonly [string, string, string])[] = [
-  ["../RideMode.tsx", "Ride paused while the page was in the background. Press Resume to carry on.", "Ride paused while the page was in the background. Press Resume to continue."],
-  ["../RoamMode.tsx", "Roam paused while the page was in the background. Press Resume to carry on.", "Roam paused while the page was in the background. Press Resume to continue."],
+  ["../RideMode.tsx", "Ride paused while the page was in the background. Press Resume to carry on.", "Ride paused in the background. Press Resume."],
+  ["../RoamMode.tsx", "Roam paused while the page was in the background. Press Resume to carry on.", "Roam paused in the background. Press Resume."],
   ["./rideTrip.ts", "At the start of the ride. Ride on.", "You are at the start of the ride."],
 ];
 
