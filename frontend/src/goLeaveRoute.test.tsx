@@ -127,3 +127,62 @@ test("Done after a ride clears Go; the Undo it speaks of is there and brings the
   await tap(page, "Undo");
   await page.until(() => page.all("button", "Start ride")[0]);
 });
+
+test("End ride shows the ride's own figures with the focus on Done; Keep riding goes on from them, a new Start from nought", async () => {
+  let send: ((p: unknown) => void) | null = null;
+  const watch = { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} };
+  const was = Object.getOwnPropertyDescriptor(navigator, "geolocation");
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: watch });
+  const secure = Object.getOwnPropertyDescriptor(window, "isSecureContext");
+  Object.defineProperty(window, "isSecureContext", { configurable: true, value: true });
+  try {
+    const page = await openApp({ mode: "go", hash: LINK, answer: site });
+    sessionStorage.setItem("routemaker.start-on-computer", "yes");
+    const end = async () => {
+      const slide = await page.until(() => page.container.querySelector<HTMLInputElement>(".ride-slide-range"));
+      for (const to of ["25", "50", "75", "100"]) {
+        await press(slide, "ArrowRight");
+        if (slide.isConnected) await type(slide, to);
+      }
+      const card = await page.until(() => page.container.querySelector<HTMLElement>(".ride-summary"));
+      assert.equal(nameOf(card), "Ride ended");
+      assert.equal(document.activeElement, page.button("Done"));
+      assert.equal(page.container.querySelectorAll(".ride-slide-range").length, 0);
+      return card.textContent!;
+    };
+    // Fixes a second apart, all just past: a time ahead of the clock is not believed (lib/rideWatch.ts).
+    let clock = Date.now() - 100_000;
+    const ride = async (from: number, to: number) => {
+      await page.until(() => page.container.querySelector(".ride-slide-range") && send);
+      for (let i = from; i <= to; i += 1) {
+        clock += 1000;
+        send!({ coords: { longitude: -77.03 + i * 0.0001, latitude: 38.91 + i * 0.0001, accuracy: 5, speed: 7, heading: 38 }, timestamp: clock });
+        await page.wait(5);
+      }
+    };
+    await tap(page, "Start ride");
+    await ride(0, 40);
+    const miles = (words: string) => Number(/([\d.]+) mi\b/.exec(words)?.[1] ?? 0);
+    const first = await end();
+    assert.ok(miles(first) >= 0.2, first);
+    // Not timed, and Escape does not take it away.
+    await press(page.button("Done"), "Escape");
+    assert.equal(page.all("status").filter((s) => /^Ride ended\.\s*$/.test(s.textContent ?? "")).length, 1, "said by the page");
+    assert.equal(page.container.querySelectorAll(".ride-summary [role=status], .ride-summary [aria-live]").length, 0, "not by the card too");
+    await tap(page, "Keep riding");
+    await ride(41, 80);
+    const second = await end();
+    assert.ok(miles(second) > miles(first), `${first} then ${second}`);
+    await tap(page, "Done");
+    await page.until(() => whereTo(page));
+    await tap(page, "Undo");
+    await tap(page, "Start ride");
+    const third = await end();
+    assert.ok(miles(third) < miles(first), third);
+  } finally {
+    if (was) Object.defineProperty(navigator, "geolocation", was);
+    else delete (navigator as { geolocation?: unknown }).geolocation;
+    if (secure) Object.defineProperty(window, "isSecureContext", secure);
+    else delete (window as { isSecureContext?: unknown }).isSecureContext;
+  }
+});

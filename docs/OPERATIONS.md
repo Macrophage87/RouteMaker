@@ -11143,8 +11143,9 @@ the defaults, so build those here.
    if a retry replaces the extract, stopped if the build fails, and started again after a
    reclaim. Its files are taken only when they came from the extract the map was built from;
    where they failed or did not, they are made after the build as before (not after a run
-   stopped at its 60-minute limit). They hold the finished map for 60 minutes at most, both
-   tries together (our default, unmeasured; they took 43 minutes on 2026-12-23): then they are
+   stopped at its time limit). They hold the finished map for 120 minutes at most, both
+   tries together (our default; they took 43 minutes for four areas on 2026-12-23, and seven
+   areas were still going at 60 minutes on 2026-12-24): then they are
    stopped, the map goes home without them, and the log and the first line of
    `places-report.txt` say so. It also sends home the elevation tiles the rebuild fetched
    that `elevation.tar` lacked (a new area's). Each is a warning when it fails, never a

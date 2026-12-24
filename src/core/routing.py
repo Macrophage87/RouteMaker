@@ -6649,6 +6649,15 @@ def _way_names_of(pieces: list[Piece]) -> dict[int, str]:
     return names
 
 
+def crossed_roads_of(pieces: list[Piece]) -> dict[int, str]:
+    """The road each of the route's crosswalks crosses (`beside_roads.crossed_names`)."""
+    try:
+        return beside_roads.crossed_names(pieces)
+    except Exception:  # noqa: BLE001 - the crossing is then "the road"
+        logger.warning("the roads the route's crosswalks cross could not be read", exc_info=True)
+        return {}
+
+
 def unnamed_blazed_names(pieces: list[Piece], blazes: dict[int, str], names) -> dict[int, str]:
     """The name shown ("Unnamed Trail"; `routemaker.unnamed`, Stephen, 2026-12-22), with its blaze,
     for each of the route's blazed ways (`way_blazes_of`) with no name of its own, none in `names`
@@ -6700,6 +6709,7 @@ def describe_route(
     walks: list[tuple[float, float]] | None = None,
     side_names: dict[int, str] | None = None,
     through: tuple[int, ...] = (),
+    crossed: dict[int, str] | None = None,
 ) -> tuple[list[dict], list[dict]] | None:
     """The route as words, in full and as an overview (`routemaker.describe`,
     OWNER-DECISIONS 220 and 226): built
@@ -6710,7 +6720,8 @@ def describe_route(
     named only so is flagged `relation_name`. `through` are the leg boundaries that are
     via points, by the number of the leg each begins (`via_boundaries`): the description
     reads a turn there as anywhere else and numbers the stops among themselves (round-3
-    audit D29). None where it could not be built: the route is answered all the same."""
+    audit D29). `crossed` is the road each crosswalk piece crosses, by the piece's index
+    (`crossed_roads_of`). None where it could not be built: the route is answered all the same."""
     side_names = side_names or {}
     try:
         # A relation's name that no way of the route carries itself: only that is "by relation".
@@ -6744,6 +6755,7 @@ def describe_route(
                             oneway=getattr(classes[i], "oneway", None),
                             retrace=bool(getattr(pieces[i], "retrace", False)),
                             bridge=bool(getattr(pieces[i], "bridge", False)),
+                            crossed=(crossed or {}).get(i),
                         )
                         for i in range(run[0], run[1])
                     ]
@@ -12781,6 +12793,7 @@ def _plan(
             walks,
             way_names,
             via_boundaries(len(points), dials.vias, len(leg_runs)),
+            {} if over_budget else crossed_roads_of(pieces),
         )
         described_full, described_overview = described if described else (None, None)
         # A long service road or track of unknown surface under a road bike, which the fit round
