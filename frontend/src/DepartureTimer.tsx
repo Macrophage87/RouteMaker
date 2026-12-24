@@ -10,7 +10,7 @@
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { TransitDeparture } from "./lib/api.ts";
-import { countdown, departureText, mapLabel, mayHaveLeftText, milestone, milestoneSaid, missedSaid, mmss, nextAfterText, sourceWord } from "./lib/departure.ts";
+import { countdown, departureText, mapLabel, mayHaveLeftText, milestone, milestoneSaid, missedSaid, mmss, nextAfterText, vehicleName } from "./lib/departure.ts";
 import { t } from "./lib/i18n.ts";
 
 /** A translated sentence with its {places} filled by elements, so a language puts the countdown where its grammar wants it. */
@@ -26,6 +26,7 @@ export function DepartureTimer({
   riding = false,
   waiting = true,
   noticeOnly = false,
+  change = false,
   now = () => Date.now(),
 }: {
   departure: TransitDeparture;
@@ -39,6 +40,8 @@ export function DepartureTimer({
   waiting?: boolean;
   /** The ride screen's boarding card shows the departure: here only one that may have left, its milestones still said. */
   noticeOnly?: boolean;
+  /** A change on the way, not the first train or bus: leaving sooner is not all it takes. */
+  change?: boolean;
   now?: () => number;
 }) {
   const [at, setAt] = useState(now);
@@ -86,10 +89,9 @@ export function DepartureTimer({
       )}
       {close && (
         <p className="departure-timer notice">
-          {withPlaces(t("Cutting it close. Departs in {count}, {source}; time to spare {spare}."), {
-            count: <span className="departure-count">{mmss(state.toDepartS)}</span>,
-            source: sourceWord(departure),
-            spare: <span className="departure-count">{mmss(state.spareS)}</span>,
+          {withPlaces(change ? t("Tight change: {time}") : t("Leave within {time} to catch the {line}"), {
+            time: <span className="departure-count">{mmss(state.spareS)}</span>,
+            line: vehicleName(departure.vehicle).replace(/^Bus /, "bus "),
           })}
         </p>
       )}

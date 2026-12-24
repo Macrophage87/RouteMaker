@@ -331,6 +331,11 @@ const GO_RIDE_ALSO = [
   // The simulated ride's bar over Ride (2026-12-24).
   "sim/simRide.tsx",
   "TransitSummary.tsx",
+  // The trip options, the alerts and the short lines around them (2026-12-24).
+  "TransitAlerts.tsx",
+  "BikeshareOptions.tsx",
+  "BikeshareSummary.tsx",
+  "lib/bikeshareOptions.ts",
   // A trip's legs (the v0.26.0 release review): their words come through lib/transit.ts legWords.
   "lib/transitMarks.ts",
   "lib/transit.ts",

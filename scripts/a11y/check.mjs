@@ -4158,8 +4158,8 @@ if (mine(17)) {
     heading: document.querySelector('.bikeshare h3')?.textContent,
     panelCredit: document.querySelector('.bikeshare-credit')?.textContent,
     routeCredit: document.querySelector('p.route-credit:not(.bikeshare-credit)')?.textContent,
-    legend: document.querySelector('.bikeshare-legend')?.textContent ?? '',
-    legendSvgHidden: document.querySelector('.bikeshare-legend svg')?.getAttribute('aria-hidden'),
+    legend: [...document.querySelectorAll('.bikeshare .trip-key > li')].map((e) => e.textContent.trim().replace(/\\s+/g, ' ')).join(', '),
+    legendSvgHidden: document.querySelector('.bikeshare .trip-key svg')?.getAttribute('aria-hidden'),
     notes: [...document.querySelectorAll('.bikeshare-notes li')].map((e) => e.textContent),
     ride: document.querySelector('.ride-type-current strong')?.textContent,
     bikes: [...document.querySelectorAll('fieldset.bikeshare-bike input[type=radio]')].map((e) => e.checked),
@@ -4172,8 +4172,8 @@ if (mine(17)) {
   const marker = await axNode(p, ".dock-marker");
   check("bikeshare: a marker's accessible name is its text equivalent", marker?.role === "image" && /^Step 1: take a classic bike/.test(marker?.name ?? ""), JSON.stringify(marker));
   check("bikeshare: the markers are told apart by their number, not colour", plan.markers.map((m) => m.badge).join() === "1,2");
-  check("bikeshare: the legend names the dotted walk line and the numbered markers", /dotted line is a walk/.test(plan.legend) && /numbered 1 and 2/.test(plan.legend) && plan.legendSvgHidden === "true", plan.legend);
-  check("bikeshare: the panel prints the source citation, plain", plan.panelCredit === "Capital Bikeshare.", plan.panelCredit);
+  check("bikeshare: the legend names the dotted walk line and the numbered markers", plan.legend === "Walk, 1 Take the bike, 2 Return the bike" && plan.legendSvgHidden === "true", plan.legend);
+  check("bikeshare: the panel prints the source citation, plain", plan.panelCredit === "Capital Bikeshare", plan.panelCredit);
   check("bikeshare: the route credits carry it too", /Route data: .*; Capital Bikeshare\./.test(plan.routeCredit ?? ""), plan.routeCredit);
   check("bikeshare: a note says why a nearer dock was passed over", plan.notes.length === 1 && /has no classic bikes right now/.test(plan.notes[0]), JSON.stringify(plan.notes));
   check("bikeshare: the ride type and controls say Bikeshare, and name no operator", /^Bikeshare, classic bike/.test(plan.ride ?? "") && !/Capital|Lyft/.test(plan.ride ?? "") && plan.legend2 === "Bike", `${plan.ride} / ${plan.legend2}`);
@@ -5560,22 +5560,22 @@ if (mine(9)) {
   await p.waitFor("!!document.querySelector('.status-line')?.textContent.trim()", 5000);
   // Go's trip on one screen (Stephen 2026-11-12, #1185): the steps and the other trips each start folded shut under a
   // summary; the rider opens them (a tap each), and the lists are checked open, as a rider and a screen reader meet them.
-  const folds = await p.eval(`(() => [...document.querySelectorAll('.go-summary .transit-go > details')].map((d) => ({ cls: d.className, open: d.open, summary: d.querySelector('summary')?.textContent.trim() })))()`);
+  const folds = await p.eval(`(() => [...document.querySelectorAll('.go-summary .transit-go > details')].map((d) => ({ open: d.open, summary: d.querySelector('summary')?.textContent.trim() })))()`);
   check("transit (Go): the steps and the other trips start folded shut, under named summaries, with no second total under the time",
-    JSON.stringify(folds) === JSON.stringify([{ cls: "transit-steps-fold", open: false, summary: "Steps, in order" }, { cls: "transit-options-fold", open: false, summary: "Trips, best first, counting busy roads" }]) &&
+    JSON.stringify(folds) === JSON.stringify([{ open: false, summary: "Trips 28 · 32 min" }, { open: false, summary: "Steps, waits and stops" }]) &&
       (await p.eval("!document.querySelector('.go-summary .transit-total') && !document.querySelector('.go-summary .transit-fold')")),
     JSON.stringify(folds));
   await p.eval("[...document.querySelectorAll('.go-summary .transit-go > details > summary')].forEach((s) => s.click()); true");
   await p.waitFor("[...document.querySelectorAll('.go-summary .transit-go > details')].every((d) => d.open)", 5000);
   const trip = await p.eval(`(() => ({
-    steps: [...document.querySelectorAll('ol.transit-steps > li')].map((e) => e.textContent.trim()),
+    steps: [...document.querySelectorAll('ol.transit-steps > li')].map((e) => e.textContent.trim().replace(/\\s+/g, ' ')),
     total: document.querySelector('.go-totals .total-time dd bdi')?.textContent,
     // The arrival clock beside it (#1185): shown, and said as an estimate for leaving now.
     arrive: document.querySelector('.go-totals .total-time .route-arrive [aria-hidden]')?.textContent,
     arriveSaid: document.querySelector('.go-totals .total-time .route-arrive .visually-hidden')?.textContent,
     totalName: document.querySelector('.go-totals .total-time dt')?.textContent,
     heading: document.querySelector('.transit h3')?.textContent,
-    compare: document.querySelector('.transit-compare')?.textContent,
+    compare: /Quicker to ride/.test(document.querySelector('.transit')?.textContent ?? ''),
     markers: [...document.querySelectorAll('.transit-marker')].map((e) => ({ role: e.getAttribute('role'), label: e.getAttribute('aria-label'), badge: e.textContent, hidden: e.firstElementChild?.getAttribute('aria-hidden') })),
     start: !!document.querySelector('.go-summary .start-button'),
     rest: (() => { const r = document.querySelector('.transit-rest button'); return r ? { name: r.textContent.trim(), hint: document.getElementById(r.getAttribute('aria-describedby') ?? '')?.textContent ?? '' } : null; })(),
@@ -5590,26 +5590,25 @@ if (mine(9)) {
     legs?.role === "list" && legs?.name === "Your trip" && fits.length === 2 && fits.every(Boolean), JSON.stringify({ legs, fits }));
   check("transit (Go): destination, then Ride type and My bike with transit, plans the trip (4 taps), the popup closed and the button naming it",
     planned && taps === 4 && trip.popup && /^Ride type Own Bike/.test(trip.way), JSON.stringify({ taps, trip }));
-  check("transit (Go): the steps are a list named Steps, in order, read in riding order: ride, into the station, board, out, ride",
-    list?.role === "list" && list?.name === "Steps, in order" && trip.steps.length === 5 &&
-      /* Go's steps are the steps alone, without each ride's stress shares (intuitiveness review, Go, #1395); Plan's keep them */
-      /^Ride 4 min to Eastern Market\.$/.test(trip.steps[0]) && /^Board the Orange Line \(every 10 min, scheduled; about 5 min wait\); ride 10 min to Federal Triangle\.$/.test(trip.steps[2]) && /to your destination\.$/.test(trip.steps[4]),
+  check("transit (Go): the steps are a list named Steps, waits and stops, a row each with its minutes: ride, into the station, wait, train, out, ride",
+    list?.role === "list" && list?.name === "Steps, waits and stops" && trip.steps.length === 6 &&
+      trip.steps[0] === "Ride 4 min" && /^Into the station by elevator \d+ min$/.test(trip.steps[1]) && trip.steps[2] === "Wait for the Orange Line 5 min" && /^Orange Line 10 min/.test(trip.steps[3]) && /^Out of the station by elevator/.test(trip.steps[4]) && /^Ride \d+ min$/.test(trip.steps[5]),
     JSON.stringify({ list, steps: trip.steps }));
   // "Riding the whole way" shows only where it is quicker (intuitiveness review, Go, #1395): here transit is quicker.
-  check("transit (Go): the time shown is the door-to-door total, 'about' and named scheduled for a screen reader, with its arrival clock, and no riding-the-whole-way line where transit is quicker",
-    trip.total === "about 28 min" && /^ · arrive \d{1,2}:\d{2}/.test(trip.arrive ?? "") && /^, arriving about \d{1,2}:\d{2}.* if you leave now$/.test(trip.arriveSaid ?? "") && trip.totalName === "Door-to-door time, scheduled" && trip.heading === "Own Bike + 🚆🚌: About 28 min door to door, scheduledOwn bike plus train or bus: About 28 min door to door, scheduled" && trip.compare === undefined,
+  check("transit (Go): the time shown is the door-to-door total, named scheduled for a screen reader, with its arrival clock, and no riding-the-whole-way line where transit is quicker",
+    trip.total === "28 min" && /^ · arrive \d{1,2}:\d{2}/.test(trip.arrive ?? "") && /^, arriving about \d{1,2}:\d{2}.* if you leave now$/.test(trip.arriveSaid ?? "") && trip.totalName === "Door-to-door time, scheduled" && trip.heading === "Own Bike + 🚆🚌: About 28 min door to door, scheduledOwn bike plus train or bus: About 28 min door to door, scheduled" && !trip.compare,
     JSON.stringify(trip));
   check("transit (Go): the Metro line has a text marker, an image named in words (not colour alone)",
     trip.markers.length === 1 && trip.markers[0].role === "img" && trip.markers[0].label === "Metro, Orange Line, to Federal Triangle" && trip.markers[0].badge === "Metro" && trip.markers[0].hidden === "true",
     JSON.stringify(trip.markers));
   // The owner, 2026-10-12: riding the whole way is always an option; the options are a named list of toggle buttons.
   const options = await p.eval(`(() => ({
-    buttons: [...document.querySelectorAll('ol.transit-options button')].map((x) => ({ text: x.querySelector('[aria-hidden]')?.textContent.trim(), said: x.querySelector('.visually-hidden')?.textContent.trim(), pressed: x.getAttribute('aria-pressed') })),
-    // The caution in full, said once (366a0a5a, lib/transit.ts TRACK_WORK).
-    track: /Scheduled service: check for track work and service alerts before you go\./.test(document.querySelector('.transit-scheduled')?.textContent ?? '') }))()`);
+    buttons: [...document.querySelectorAll('ol.transit-options button')].map((x) => ({ said: x.textContent.replace(/\\s+/g, ' ').trim(), pressed: x.getAttribute('aria-pressed') })),
+    // The caution is under the trip's legs, with nothing to open.
+    track: /Check service alerts before you go\./.test(document.querySelector('.go-summary')?.textContent ?? '') }))()`);
   const optionList = await axNode(p, "ol.transit-options");
   check("transit (Go): the trips are a list named Trips, best first, lettered, the chosen one pressed, riding the whole way among them, and the track-work caution shown",
-    optionList?.role === "list" && optionList?.name === "Trips, best first, counting busy roads" && options.buttons.length === 2 && options.buttons[0].text === "A. Ride, Metro to Federal Triangle (Orange Line), ride: about 28 min" && options.buttons[0].pressed === "true" && options.buttons[1].text === "B. Ride the whole way: about 32 min" && options.buttons[1].pressed === "false" && options.track,
+    optionList?.role === "list" && optionList?.name === "Trips, best first, counting busy roads" && options.buttons.length === 2 && /^AA: Ride, Metro to Federal Triangle \(Orange Line\), ride, 28 min/.test(options.buttons[0].said) && options.buttons[0].pressed === "true" && /^BB: Ride the whole way, 32 min/.test(options.buttons[1].said) && options.buttons[1].pressed === "false" && options.track,
     JSON.stringify({ optionList, options }));
   check("transit (Go): the day's closed stations are asked for, to strike through on the map", p.closureRequests >= 1, String(p.closureRequests));
   // Start ride follows the first ride, and Ride the rest the last one, after the Metro (Stephen, 2026-10-16:
@@ -5656,10 +5655,10 @@ if (mine(4)) {
   await sleep(2100);
   const later = await p.eval("document.querySelector('.departure-label span')?.textContent ?? ''");
   check("transit (Go): an infrequent departure's row says it plainly: the MARC, where to, when, and the one after",
-    shown && /^MARC Penn Line to .+ \d{1,2}:\d{2} [AP]M scheduled .*Next after that: \d{1,2}:\d{2} [AP]M scheduled\.$/.test(first.text),
+    shown && /^MARC Penn Line to .+ \d{1,2}:\d{2} [AP]M scheduled .*Next \d{1,2}:\d{2} [AP]M$/.test(first.text),
     JSON.stringify(first));
-  check("transit (Go): cutting it close shows a mm:ss countdown and the spare, in the panel and on the map's label at the boarding stop, neither a live region",
-    /Cutting it close\. Departs in \d{2}:\d{2}, scheduled; time to spare \d{2}:\d{2}\./.test(first.timer) && /^MARC \d{1,2}:\d{2} [AP]M scheduled · in \d{2}:\d{2} · \d{2}:\d{2} spare$/.test(first.label) && first.labelHidden === "true" && !first.live && later !== first.label,
+  check("transit (Go): cutting it close shows how soon to leave, counted down, in the panel and on the map's label at the boarding stop, neither a live region",
+    /^(Leave within \d{2}:\d{2} to catch the |Tight change: \d{2}:\d{2}$)/.test(first.timer) && /^MARC \d{1,2}:\d{2} [AP]M scheduled · \d{2}:\d{2} spare$/.test(first.label) && first.labelHidden === "true" && !first.live && later !== first.label,
     JSON.stringify({ first, later }));
   check("transit (Go): both systems' timetables are credited", /WMATA GTFS \(scheduled times\); MDOT MTA GTFS \(scheduled times\)/.test(first.credit), first.credit);
   // At 200% text the label wraps rather than running off both edges and under the zoom buttons.
@@ -5747,9 +5746,9 @@ if (mine(3)) {
     markers: [...document.querySelectorAll('.lettered-marker')].map((m) => m.getAttribute('aria-label')).sort(), group: document.querySelector('.go-bike-options h3')?.textContent.trim() })`);
   const first = await state();
   const ax = await axNode(p, ".go-bike-option");
-  check("go bikeshare options: a Bikeshare route in Go lists its options as buttons lettered A, B, C (44 px), each named by its letter and the option's words, A pressed as the plan shown, and lettered on the map at each pick-up the same",
+  check("go bikeshare options: a Bikeshare route in Go lists its options as buttons lettered A, B, C (44 px), each named by its letter, its dock and its total, A pressed as the plan shown, and lettered on the map at each pick-up",
     listed && first.group === "Bikeshare options" && first.buttons.map((x) => x.pin).join("") === "ABC" && first.buttons.every((x, i) => x.h >= 44 && x.pressed === String(i === 0)) &&
-      ax?.role === "button" && ax?.name === `A: ${all[0].text}` && first.markers.every((m, i) => m === `${"ABC"[i]}: ${all[i].text}`), JSON.stringify({ first, ax }));
+      ax?.role === "button" && ax?.name.startsWith(`A: ${all[0].pickup.name}, `) && /\d+ min/.test(ax.name) && first.markers.every((m, i) => m === `${"ABC"[i]}: ${all[i].text}`), JSON.stringify({ first, ax }));
   const before = p.routeRequests;
   await p.eval("document.activeElement?.blur(); document.body.focus(); true");
   await p.key("b", "KeyB", 66);

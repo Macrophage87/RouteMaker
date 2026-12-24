@@ -231,20 +231,38 @@ export function laterTripsNote(): string {
   );
 }
 
+/**
+ * The plan's notes by where they are said (core/bikeshare.py note_kinds): `shown`, what changes the choice, one short
+ * line each, never folded; `detail`, why the plan is as it is. An older plan's come with no kind: all shown, as written.
+ */
+export function bikeshareNotes(plan: BikesharePlan): { shown: string[]; detail: string[] } {
+  const later = plan.later_note ? [plan.later_note] : [];
+  if (!plan.note_kinds) return { shown: [...plan.notes, ...later], detail: [] };
+  const shown: string[] = [];
+  const detail: string[] = [];
+  if (plan.availability !== "live") shown.push(plan.availability === "stale" ? t("Bike and dock counts may be out of date") : t("Bike and dock counts unknown"));
+  plan.notes.forEach((note, i) => {
+    const kind = plan.note_kinds?.[i];
+    if (kind === "counts") return;
+    if (kind === "walk_instead" && plan.walk_instead) {
+      const { duration_s } = plan.walk_instead;
+      const time = formatDuration(duration_s);
+      // The minutes as both are shown (core/bikeshare.py _walk_note).
+      const minutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
+      shown.push(minutes(plan.total_s) > minutes(duration_s) ? t("Walking is quicker: {time}", { time }) : t("Walking takes about as long: {time}", { time }));
+    } else if (kind === "long_walk") {
+      const first = note.includes("from the start");
+      const walk = first ? plan.walk_start : plan.walk_end;
+      const distance = formatDistance(walk?.distance_m ?? 0);
+      shown.push(first ? t("Long walk to the bike: {distance}", { distance }) : t("Long walk from the bike: {distance}", { distance }));
+    } else (kind === "detail" ? detail : shown).push(note);
+  });
+  return { shown: [...shown, ...later], detail };
+}
+
 /** The heading of a later trip's steps. */
 export function laterHeading(stop: number): string {
   return t("From stop {n}", { n: stop });
-}
-
-export function availabilityLine(plan: BikesharePlan): string {
-  switch (plan.availability) {
-    case "live":
-      return "Bike and dock availability is the operator's live count, a minute or so old at most.";
-    case "stale":
-      return "Availability is from a minute or two ago: the operator's feed did not answer just now.";
-    default:
-      return "Availability is unknown: the operator's feed could not be read, so docks were chosen by distance alone.";
-  }
 }
 
 /** The ending choices: only the offered ones can be chosen; the others say why not. */
@@ -256,7 +274,7 @@ export function endingChoices(plan: BikesharePlan): { offered: BikeshareEnding[]
 }
 
 export function endingLabel(kind: Ending): string {
-  return kind === "outside_dock" ? "At your destination, outside a dock" : "At a dock, then walk";
+  return kind === "outside_dock" ? t("At your destination, outside a dock") : t("At a dock, then walk");
 }
 
 /** Whether the choice of ending is a real one: more than the dock is offered. */

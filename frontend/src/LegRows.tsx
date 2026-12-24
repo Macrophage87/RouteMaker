@@ -3,16 +3,17 @@
  * a small line only where that helps (which way the train goes, the bikes at the dock). A real list, read in riding
  * order. The full steps stay behind their fold (TransitSummary.tsx, BikeshareSummary.tsx).
  */
-import type { BikesharePlan, RouteResponse, TransitPlan } from "./lib/api.ts";
+import type { BikesharePlan, RouteResponse, TransitPlan, TransitStep } from "./lib/api.ts";
 import { DepartureTimer } from "./DepartureTimer.tsx";
 import { Icon } from "./Icon.tsx";
-import { dockCountWords, laterHeading } from "./lib/bikeshare.ts";
+import { bikeLabel, dockCountWords, laterHeading } from "./lib/bikeshare.ts";
 import { clockOf, sourceWord, wallClockOf } from "./lib/departure.ts";
-import { formatDuration } from "./lib/format.ts";
+import { formatDistance, formatDuration } from "./lib/format.ts";
 import type { IconName } from "./lib/iconPaths.ts";
 import { t } from "./lib/i18n.ts";
-import { legWords, stepIcon } from "./lib/transit.ts";
+import { LITTLE_M, atChange, drawOf, legWords, stepIcon, stopName } from "./lib/transit.ts";
 import { linesMark } from "./lib/transitMarks.ts";
+import { TransitAlerts, TransitWarnings } from "./TransitAlerts.tsx";
 
 interface LegRow {
   icon: IconName;
@@ -26,29 +27,45 @@ interface LegRow {
 const walkTo = (place: string | null) => (place ? t("Walk to {place}", { place }) : t("Walk to your destination"));
 const rideTo = (place: string | null) => (place ? t("Ride to {place}", { place }) : t("Ride to your destination"));
 
-function transitRows(plan: TransitPlan): LegRow[] {
+/** The live train after the one taken: the step's next trains, in minutes from when WMATA was read. */
+function nextLive(plan: TransitPlan, step: TransitStep): string | null {
+  const read = Date.parse(plan.live?.as_of ?? "");
+  if (!step.live || !step.departs || !Number.isFinite(read)) return null;
+  const clocks = step.live.minutes.map((minutes) => clockOf(new Date(read + minutes * 60_000).toISOString()));
+  const at = clocks.indexOf(wallClockOf(step.departs));
+  return (at >= 0 && clocks[at + 1]) || null;
+}
+
+function transitRows(plan: TransitPlan, lineM: number | undefined): LegRow[] {
   const rows: LegRow[] = [];
-  let boarded = false;
+  const rideM = (step: TransitStep) => (step.route_line ? lineM : step.distance_m) ?? 0;
+  const rides = plan.steps.filter((step) => drawOf(step) === "ride");
+  // The time's line above has the length of a trip's one ride, where it has a real one.
+  const own = rides.length > 1 || rides.reduce((sum, step) => sum + rideM(step), 0) < LITTLE_M;
   plan.steps.forEach((step, index) => {
     // A station's way in and out is in the full steps.
     if (step.mode === "enter" || step.mode === "exit") return;
-    const to = step.to?.replace(/^the stop at /, "") ?? null;
+    const to = step.to ? stopName(step.to) : null;
     const icon = stepIcon(step);
-    if (step.mode === "walk" || step.mode === "take") rows.push({ icon: "walk", title: walkTo(to), time: formatDuration(step.seconds) });
-    else if (step.mode === "ride" || step.mode === "bikeshare") rows.push({ icon, title: rideTo(to), time: formatDuration(step.seconds) });
+    if (step.mode === "walk") rows.push({ icon: "walk", title: walkTo(to), time: formatDuration(step.seconds) });
+    else if (step.mode === "take") {
+      const hint = [step.bike && bikeLabel(step.bike), step.counted_now && t("check on arrival")].filter(Boolean).join(" · ");
+      rows.push({ icon: "walk", title: walkTo(to), time: formatDuration(step.seconds), hint });
+    } else if (step.mode === "ride" || step.mode === "bikeshare")
+      rows.push({ icon, title: rideTo(to), time: formatDuration(step.seconds), hint: own && rideM(step) >= 10 ? formatDistance(rideM(step)) : undefined });
     else {
       const departure = plan.departure?.step === index ? plan.departure : null;
       const line = linesMark(step.system, step.lines, step.mode, legWords()).spoken;
-      const next = departure && (departure.next_at ? t("Next after that: {time} {source}.", { time: clockOf(departure.next_at), source: sourceWord(departure) }) : t("No later one within the hour."));
+      const after = departure ? departure.next_at && clockOf(departure.next_at) : nextLive(plan, step);
+      const next = after ? t("Next {time}", { time: after }).replaceAll(" ", "\u00a0") : departure && t("No later one within the hour.");
+      const clock = departure ? clockOf(departure.departs_at) : (step.departs ?? step.first_train);
       rows.push({
         icon,
         title: to ? t("{line} to {place}", { line, place: to }) : line,
-        time: departure ? clockOf(departure.departs_at) : step.departs ? wallClockOf(step.departs) : step.every_min ? t("every {min} min", { min: step.every_min }) : formatDuration(step.seconds),
-        source: departure || step.departs ? sourceWord(departure ?? step) : undefined,
-        // The first train's next departures, live where WMATA has them, name its direction too.
-        hint: (!boarded && step.live?.text) || [step.toward && t("Toward {place}", { place: step.toward }), next].filter(Boolean).join(" · "),
+        time: departure && clock ? clock : clock ? wallClockOf(clock) : step.every_min ? t("every {min} min", { min: step.every_min }) : formatDuration(step.seconds),
+        source: departure || step.source ? sourceWord(departure ?? step) : undefined,
+        hint: [step.toward && t("Toward {place}", { place: stopName(step.toward) }), next].filter(Boolean).join(" · "),
       });
-      boarded = true;
     }
   });
   return rows;
@@ -75,13 +92,15 @@ function bikeshareRows(plan: BikesharePlan): LegRow[] {
   return rows;
 }
 
-export function LegRows({ route, announce, onMissed }: { route: Pick<RouteResponse, "transit" | "bikeshare">; announce?: (text: string) => void; onMissed?: () => void }) {
+export function LegRows({ route, announce, onMissed }: { route: Pick<RouteResponse, "transit" | "bikeshare"> & Partial<Pick<RouteResponse, "distance_m">>; announce?: (text: string) => void; onMissed?: () => void }) {
   const { transit, bikeshare } = route;
-  const rows = transit ? transitRows(transit) : bikeshare ? bikeshareRows(bikeshare) : [];
+  const rows = transit ? transitRows(transit, route.distance_m) : bikeshare ? bikeshareRows(bikeshare) : [];
   return (
     <>
+      {transit && <TransitWarnings plan={transit} />}
       {/* The rows give the departure; here only a close or missed one's notice, its milestones still said. */}
-      {transit?.departure && <DepartureTimer noticeOnly departure={transit.departure} announce={announce} onMissed={onMissed} />}
+      {transit?.departure && <DepartureTimer noticeOnly departure={transit.departure} change={atChange(transit)} announce={announce} onMissed={onMissed} />}
+      {transit && <TransitAlerts plan={transit} />}
       {/* One leg is the time above, said again. The role: Safari drops an unmarked list's. */}
       {rows.length > 1 && (
         <ol className="leg-rows" role="list" aria-label={t("Your trip")}>
@@ -90,7 +109,7 @@ export function LegRows({ route, announce, onMissed }: { route: Pick<RouteRespon
               <Icon name={row.icon} />
               <strong>{row.title}</strong>{" "}
               <span className="leg-time">
-                {row.time}
+                <bdi>{row.time}</bdi>
                 {row.source && <span className="hint"> {row.source}</span>}
               </span>
               {row.hint && <span className="hint leg-hint"> {row.hint}</span>}
@@ -98,6 +117,7 @@ export function LegRows({ route, announce, onMissed }: { route: Pick<RouteRespon
           ))}
         </ol>
       )}
+      {transit?.scheduled && <p className="hint">{t("Check service alerts before you go.")}</p>}
     </>
   );
 }

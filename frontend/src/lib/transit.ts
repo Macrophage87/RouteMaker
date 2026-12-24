@@ -9,39 +9,22 @@
  * departure on a plan for now (v0.10.0): the words say "about" and "scheduled", or "live", wherever a
  * time is given.
  */
-import type { ClosedStation, RouteResponse, StressSpan, TransitOption, TransitPlan, TransitStep } from "./api.ts";
+import type { ClosedStation, RouteResponse, StressSpan, TransitAlert, TransitOption, TransitPlan, TransitStep } from "./api.ts";
 import type { Dials } from "./dials.ts";
 import { formatDistance } from "./format.ts";
 import type { LonLat } from "./geo.ts";
-import { t } from "./i18n.ts";
+import { englishOf, language, t } from "./i18n.ts";
 import { isTransit, presetSaid, type PresetId } from "./presets.ts";
 import { stressShares } from "./profileChart.ts";
 import { routeSections, usableSpans, type RouteSection } from "./routeColours.ts";
-import { legsSaid, legsText, type LegWords } from "./transitMarks.ts";
+import { legName, type LegWords } from "./transitMarks.ts";
 
 /**
  * A trip's legs in the page's language (the v0.26.0 release review: Go's legs strip was English only). Read when
  * called, so a language picked later is used. A line's own name stays the agency's ("Red Line", "C53").
  */
 export function legWords(): LegWords {
-  return {
-    walk: t("Walk"),
-    bike: t("Bike"),
-    bikeshare: t("Bikeshare"),
-    bus: t("Bus"),
-    train: t("Train"),
-    min: (minutes) => t("{min} min", { min: minutes }),
-    minutes: (minutes) => (minutes === 1 ? t("1 minute") : t("{n} minutes", { n: minutes })),
-    or: (a, b) => t("{a} or {b}", { a, b }),
-  };
-}
-
-/** The legs shown ("🚲 5 min · 🔴 Red Line 25 min"), aria-hidden, and said, in the page's language. */
-export function legsShown(legs: Parameters<typeof legsText>[0]): string {
-  return legsText(legs, legWords());
-}
-export function legsSpoken(legs: Parameters<typeof legsSaid>[0]): string {
-  return legsSaid(legs, legWords());
+  return { bus: t("Bus"), train: t("Train"), or: (a, b) => t("{a} or {b}", { a, b }) };
 }
 
 export function transitOf(route: Pick<RouteResponse, "transit"> | null | undefined): TransitPlan | null {
@@ -67,118 +50,104 @@ export const STEPS_LABEL = t("Steps, in order");
  * "which should explain why they might not be in complete order".
  */
 export const OPTIONS_LABEL = t("Trips, best first, counting busy roads");
-/** The legend's words for the rides: each is coloured by traffic stress, as the route is. */
-export const RIDES_LEGEND = t("Every ride is colored by traffic stress, as on the route, and a thin solid line is a ride whose streets could not be read in time.");
-/**
- * Said under every transit plan: the timetables carry only the closures an agency published in them. The API's own
- * note (core/transit.py SCHEDULED_WORDS), said here once, not also in the notes (P11).
- */
-export const TRACK_WORK = t("Scheduled service: check for track work and service alerts before you go.");
-
-/** The API's notes the times paragraph says itself (TRACK_WORK, liveTimesText): core/transit.py SCHEDULED_WORDS, LIVE_WORDS. */
-const SAID_IN_TIMES = [/^Scheduled service: check for track work/, /^Departures marked live are WMATA's predictions/];
-/** A line's service note (core/transit.py _idle): "VRE Manassas Line: no service at this time." */
-const LINE_NOTE = /^(.+?): no (?:weekend |holiday )?(?:service|bikes on board)\b/;
+/** An older plan's notes come with no kind: the app's own, a system's bike rule and a dock's count, and a line's service. */
+const OLD_KINDS: readonly [RegExp, string][] = [
+  [/^Scheduled service: check for track work|^Departures marked live are WMATA's predictions/, "times"],
+  [/^Metro: use the elevators|are counted now; check on arrival\.$/, "rule"],
+  [/: no (?:weekend |holiday )?service\b/, "idle"],
+];
 
 /**
- * The plan's notes as the panel lists them (P11): a line's service note only for a line the trip takes (no "VRE
- * Manassas Line" on a Red Line trip; with no transit leg, riding the whole way, each still says why), and the
- * scheduled-service and live-times words once, in the times paragraph under a scheduled plan.
+ * The plan's notes by where the panel says them (core/transit.py note_kind): `shown`, what changes the trip, never
+ * folded; `steps`, a system's bike rule and why a line is not on the list, with the steps. A line not running is
+ * listed only where the trip takes it, or takes none (P11). A kind not known is shown.
  */
-export function tripNotes(plan: Pick<TransitPlan, "notes" | "steps" | "scheduled">): string[] {
-  const used = [...new Set(plan.steps.flatMap((step) => step.lines ?? []).filter(Boolean))];
-  const names = used.map((line) => new RegExp(`(^|\\W)${line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\W|$)`, "i"));
-  return plan.notes.filter((note) => {
-    if (plan.scheduled && SAID_IN_TIMES.some((words) => words.test(note))) return false;
-    const line = LINE_NOTE.exec(note);
-    return !line || names.length === 0 || names.some((name) => name.test(line[1]));
+export function tripNotes(plan: Pick<TransitPlan, "notes" | "note_kinds" | "steps">): { shown: string[]; steps: string[] } {
+  const used = [...new Set(plan.steps.flatMap((step) => step.lines ?? []).filter(Boolean))].map((line) => line.toLowerCase());
+  const counted = plan.steps.some((step) => step.counted_now);
+  const out = { shown: [] as string[], steps: [] as string[] };
+  plan.notes.forEach((note, i) => {
+    const kind = (plan.note_kinds ? plan.note_kinds[i] : OLD_KINDS.find(([words]) => words.test(note))?.[1]);
+    if (kind === "times" || (kind === "dock" && counted)) return;
+    if (kind === "idle") {
+      const line = note.split(":")[0].toLowerCase();
+      if (used.length === 0 || used.some((name) => line.endsWith(name))) out.steps.push(note);
+    } else out[kind === "rule" || kind === "dock" ? "steps" : "shown"].push(note);
   });
+  return out;
 }
 
-/** The schedules' sources, each once ("WMATA GTFS (scheduled times)" came twice, once per leg). */
-export function tripCredits(plan: Pick<TransitPlan, "credits">): string[] {
-  return [...new Set(plan.credits)];
+/** An alert's kinds in a headline, few and plain (core/alert_words.py KINDS). */
+function alertKind(kind: string): string | null {
+  switch (kind) {
+    case "no_service":
+      return t("no service");
+    case "closed":
+      return t("closure");
+    case "shuttle_buses":
+      return t("shuttle buses");
+    case "single_tracking":
+      return t("single tracking");
+    case "delays":
+      return t("delays");
+    default:
+      return null;
+  }
 }
 
-/** The credit Metro's typical timetable carries (core/transitdata/metro-typical.json): no counted departures. */
-const TYPICAL_CREDIT = /\(typical service\)/;
-
-/**
- * Where a scheduled plan's times are from, and so what its waits are (review TB-13): the systems'
- * published timetables, Metro's typical service (from its credit), or both.
- */
-export function timesFromText(plan: Pick<TransitPlan, "credits" | "day_type" | "holiday">): string {
-  const dayWord = { weekday: t("weekday"), saturday: t("saturday"), sunday: t("sunday") }[plan.day_type] ?? plan.day_type;
-  const day = plan.holiday ? t("{day} (a holiday)", { day: dayWord }) : dayWord;
-  const typical = plan.credits.filter((credit) => TYPICAL_CREDIT.test(credit)).length;
-  if (typical > 0 && typical === plan.credits.length)
-    return t("Metro's times are its typical {day} service from wmata.com, not a timetable: its wait is half the usual time between trains.", { day });
-  const published = t(
-    "Times are from each system's published timetables for this {day}: where trains or buses come every 15 minutes or less, the wait is half the time between them; otherwise it is the time to the next one.",
-    { day },
-  );
-  const metro = t("Metro's times are its typical service from wmata.com, not a timetable: its wait is half the usual time between trains.");
-  return typical > 0 ? `${published} ${metro}` : published;
+/** "Red Line: single tracking, delays"; "Red Line: service alert" where its kind is not sure. */
+export function alertHeadline(alert: Pick<TransitAlert, "lines" | "kinds">): string {
+  const kinds = alert.kinds.map(alertKind).filter(Boolean).join(", ") || t("service alert");
+  return alert.lines.length > 0 ? `${alert.lines.join(", ")}: ${kinds}` : kinds.charAt(0).toUpperCase() + kinds.slice(1);
 }
 
-/**
- * The plan's last word on its times: which are live (WMATA's next trains, and from v0.9.0 Metrobus's next
- * buses), or that none are.
- */
-export function liveTimesText(plan: Pick<TransitPlan, "live" | "steps">): string {
-  if (!plan.live) return t("Not live arrivals.");
-  const bus = plan.steps.some((s) => s.mode === "bus" && s.live);
-  const train = plan.steps.some((s) => s.mode !== "bus" && s.live);
-  if (bus && train) return t("Times marked live are WMATA's next trains and buses.");
-  return bus ? t("Times marked live are WMATA's next buses.") : t("Times marked live are WMATA's next trains.");
+/** A stop's name as a rider reads it: "M St NW+31 St NW" is "M St NW & 31 St NW"; a bus bay goes ("Friendship Heights+Bay C"). */
+export function stopName(name: string): string {
+  return name.replace(/^the stop at /, "").replace(/\s*\+\s*Bay\b.*$/i, "").replace(/\s*\+\s*/g, " & ");
 }
 
-/** Whether an option's row shows its legs as marks: a trip with a transit leg (Stephen, 2026-10-12). */
-function marked(option: Pick<TransitOption, "legs">): boolean {
-  return (option.legs ?? []).some((leg) => leg.mode !== "walk" && leg.mode !== "ride" && leg.mode !== "bikeshare");
+/** A station's way in or out is by the elevator. An older plan says it in its sentence alone, in the page's language. */
+export function byElevator(step: Pick<TransitStep, "elevator" | "text">): boolean {
+  return step.elevator ?? /\bby the elevator\b/.test(englishOf(step.text) ?? step.text);
 }
 
-/**
- * An option as its button shows it: "A. Ride the whole way: about 12 min", and a transit trip by its
- * legs, "B. 🚶 4 min · 🔴 18 min · 🚶 3 min: about 25 min" (the marks aria-hidden: `optionSaid`).
- */
-export function optionText(
-  option: Pick<TransitOption, "label" | "minutes" | "legs" | "hop" | "busy_m">,
-  index: number,
-): string {
-  const what = marked(option) ? legsShown(option.legs ?? []) : option.label;
-  return `${String.fromCharCode(65 + index)}. ${what}${hopWords(option)}: ${t("about {minutes} min", { minutes: option.minutes })}${busyText(option.busy_m, "shown")}`;
+/** The departure counted down to is a change's, after another train or bus: leaving sooner does not make it. */
+export function atChange(plan: Pick<TransitPlan, "steps" | "departure">): boolean {
+  return plan.steps.slice(0, plan.departure?.step ?? 0).some((step) => drawOf(step) === "transit");
 }
 
-/** Novice and Nervous's hop past the busy stretch (v0.11.0): ", skips the busy stretch", on screen and said. */
-function hopWords(option: Pick<TransitOption, "hop">): string {
-  return option.hop ? t(", skips the busy stretch") : "";
+/** The label of a time ridden: "Ride" is an outing in the other languages' catalogs, so they say their word for riding. */
+export function rideWord(): string {
+  return language() === "en" ? "Ride" : t("Riding");
+}
+
+/** Under a tenth of a mile is a crossing or a driveway: no busy roads to speak of. Our default, unmeasured. */
+export const LITTLE_M = 160;
+
+/** The transit legs an option takes, each named; none for riding or walking the whole way, or an older plan. */
+export function optionLegs(option: Pick<TransitOption, "legs">): { shown: string; said: string }[] {
+  return (option.legs ?? []).filter((leg) => !["walk", "ride", "bikeshare"].includes(leg.mode)).map((leg) => legName(leg, legWords()));
 }
 
 /**
- * An option's busy riding after its time (Stephen, 2026-10-21: "arrive in X min with x mi of busy roads"):
- * ", 0.4 mi (0.6 km) busy" on screen, "on busy roads" said; ", no busy roads" under a tenth of a mile (a crossing,
- * a driveway); nothing where it is not known.
+ * An option's few figures, under its lines and time: on a share bike the ride's time and length, then the time on foot,
+ * then its busy roads (Stephen, 2026-10-21: they explain a slower trip listed first), said to be unknown where they are.
+ * `rideM`: the chosen trip's routed ride, over the list's estimate.
  */
-export function busyText(busyM: number | null | undefined, how: "shown" | "said"): string {
-  if (busyM == null || !Number.isFinite(busyM)) return "";
-  if (busyM < NO_BUSY_M) return t(", no busy roads");
-  const distance = formatDistance(busyM);
-  return how === "shown" ? t(", {distance} busy", { distance }) : t(", {distance} on busy roads", { distance });
-}
-const NO_BUSY_M = 160;
-
-/** Said with an option whose row shows the elevator icon (`TransitOption.elevator_out`). */
-export const ELEVATOR_OUT_SAID = t("an elevator is out on the way, so it is ranked lower");
-
-/** The same option in words: "B. walk 4 minutes, Red Line 18 minutes, walk 3 minutes: about 25 min". */
-export function optionSaid(
-  option: Pick<TransitOption, "label" | "minutes" | "legs" | "hop" | "busy_m" | "elevator_out">,
-  index: number,
-): string {
-  const what = marked(option) ? legsSpoken(option.legs ?? []) : option.label;
-  const elevator = option.elevator_out ? `; ${ELEVATOR_OUT_SAID}` : "";
-  return `${String.fromCharCode(65 + index)}. ${what}${hopWords(option)}: ${t("about {minutes} min", { minutes: option.minutes })}${busyText(option.busy_m, "said")}${elevator}`;
+export function optionFigures(option: Pick<TransitOption, "legs" | "hop" | "busy_m" | "ride_m" | "walk">, rideM?: number | null): string[] {
+  const minutes = (mode: string) => (option.legs ?? []).filter((leg) => leg.mode === mode).reduce((sum, leg) => sum + leg.minutes, 0);
+  const share = minutes("bikeshare");
+  const foot = option.walk ? 0 : minutes("walk");
+  const metres = rideM ?? option.ride_m;
+  const rides = share > 0 || minutes("ride") > 0;
+  return [
+    share > 0 && t("Ride {time}", { time: t("{min} min", { min: share }) }),
+    share > 0 && metres ? formatDistance(metres) : "",
+    foot > 0 && t("{time} on foot", { time: t("{min} min", { min: foot }) }),
+    rides && option.busy_m === null && t("busy roads unknown"),
+    option.busy_m != null && option.busy_m >= LITTLE_M && t("{distance} busy", { distance: formatDistance(option.busy_m) }),
+    option.hop && t("Skips the busy stretch"),
+  ].filter((words): words is string => !!words);
 }
 
 /** What is said when an option is chosen. */

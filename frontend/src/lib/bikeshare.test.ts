@@ -8,7 +8,7 @@ import {
   EBIKE_PAGE,
   WALK_DASH,
   linkParts,
-  availabilityLine,
+  bikeshareNotes,
   bikeLabel,
   bikeshareOf,
   bikeshareSaid,
@@ -280,13 +280,20 @@ test("the figures and the legend are in plain words, US units first", () => {
   const timed = totals(plan({ walk_s: 300, ride_s: 900, dock_s: 120, total_s: 1320 }));
   assert.deepEqual(timed.map((r) => r.label), ["Walking", "Riding", "At the docks", "Total time, without stops"]);
   assert.deepEqual(timed.slice(2).map((r) => r.value), ["2 min", "22 min"]);
-  assert.match(availabilityLine(plan()), /live count/);
-  assert.match(availabilityLine(plan({ availability: "unknown" })), /unknown/);
-  assert.match(availabilityLine(plan({ availability: "stale" })), /minute or two ago/);
-  const panel = read("BikeshareSummary.tsx");
-  assert.match(panel, /a dotted line is a walk/);
-  assert.match(panel, /<ol className="bikeshare-steps">/);
-  assert.match(panel, /<fieldset className="bikeshare-endings">[\s\S]*<legend>\{t\("Where the ride ends"\)\}<\/legend>/);
+});
+
+test("the notes that change the choice are a short line each, the operator's own words whole; the rest are details", () => {
+  const notes = ["Counts, at length.", "The operator reports: Snow plan in effect.", "The walk from the start is long, 1.1 mi (1.8 km).", "Walking, at length.", "A nearer dock had no bikes."];
+  const note_kinds = ["counts", "operator", "long_walk", "walk_instead", "detail"];
+  const long = plan({ availability: "stale", notes, note_kinds, total_s: 1140, walk_start: { ...plan().walk_start!, distance_m: 1770 }, walk_instead: { distance_m: 700, duration_s: 540 } });
+  assert.deepEqual(bikeshareNotes(long), {
+    shown: ["Bike and dock counts may be out of date", "The operator reports: Snow plan in effect.", "Long walk to the bike: 1.1 mi (1.8 km)", "Walking is quicker: 9 min"],
+    detail: ["A nearer dock had no bikes."],
+  });
+  assert.deepEqual(bikeshareNotes({ ...long, availability: "live", total_s: 550 }).shown.at(-1), "Walking takes about as long: 9 min");
+  assert.equal(bikeshareNotes(plan({ availability: "unknown", notes: [], note_kinds: [] })).shown[0], "Bike and dock counts unknown");
+  // A plan saved before the kinds, and a later trip that could not be planned: as written, in view.
+  assert.deepEqual(bikeshareNotes(plan({ notes, note_kinds: undefined, later_note: "Trip 2 is planned at stop 1." })), { shown: [...notes, "Trip 2 is planned at stop 1."], detail: [] });
 });
 
 // --- Endings ----------------------------------------------------------------------------------------------

@@ -6770,9 +6770,8 @@ dialog.plan-ride-settings h2:focus {
   margin-inline-end: 6px;
   vertical-align: -2px;
 }
-.transit-notes {
+.transit-note {
   margin: 6px 0;
-  padding-inline-start: 1.2em;
 }
 .bikeshare h3 {
   margin: 0 0 6px;
@@ -6789,13 +6788,53 @@ dialog.plan-ride-settings h2:focus {
 .bikeshare-steps li {
   margin: 0 0 4px;
 }
-.bikeshare-legend svg {
-  vertical-align: middle;
-}
+/* What changes the choice, a line each (BikeshareOptions.tsx): beside the options, never in a fold. */
 .bikeshare-notes {
   margin: 0 0 8px;
-  padding-left: 1.2em;
-  font-size: 0.88rem;
+  padding: 0;
+  list-style: none;
+}
+/* The map's lines and dock marks, a row each; the numbers as the markers' badges, one round and one square-cornered. */
+.trip-key {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.trip-key li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+.key-badge {
+  justify-self: center;
+  width: 1.5em;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+.key-return {
+  border-radius: 3px;
+}
+.bikeshare-facts {
+  margin: 0;
+}
+.bikeshare-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 2px 0;
+}
+.bikeshare-facts dt {
+  flex: 0 1 11em;
+}
+.bikeshare-facts dd {
+  margin: 0;
+  font-weight: 600;
 }
 .bikeshare-endings,
 .bikeshare-bike {
@@ -9233,10 +9272,39 @@ details.fold > summary .icon {
   padding: 4px 6px;
 }
 
-.go-bike-option[aria-pressed="true"]::after {
-  content: "Planned" / "";
-  flex: none;
-  margin-inline-start: auto;
+.go-bike-options > p {
+  margin: 0 0 2px;
+}
+
+.go-bike-options > p + ul {
+  margin-top: 6px;
+}
+
+/* The name and total on the first row, then Walk and Ride with their figures in columns; a narrow sheet or large text
+   (measured in letters, not pixels) gives the lines the whole width, then lets their figures wrap. */
+.bike-facts {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  container-type: inline-size;
+}
+
+.bike-name {
+  overflow-wrap: anywhere;
+}
+
+.bike-total {
+  grid-row: 1 / span 3;
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.planned {
   padding: 0 6px;
   border: 1px solid currentColor;
   border-radius: 999px;
@@ -9244,8 +9312,38 @@ details.fold > summary .icon {
   font-weight: 600;
 }
 
-.go-bike-option-text {
-  flex: 1 1 10em;
+.bike-line {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: minmax(2.6em, max-content) 4em 1fr;
+  gap: 0 0.6em;
+}
+
+.bike-end {
+  grid-column: 1 / -1;
+}
+
+@container (max-width: 17em) {
+  .bike-total {
+    grid-row: 1;
+  }
+  .bike-line {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 12em) {
+  .bike-total {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 8px;
+  }
+  .bike-line {
+    display: flex;
+    flex-wrap: wrap;
+  }
 }
 
 /* TRANSIT-ASSIST options and an infrequent departure (lib/departure.ts). The options are a list of
@@ -9269,9 +9367,32 @@ details.fold > summary .icon {
   border-radius: 6px;
   cursor: pointer;
 }
+.transit-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 8px;
+  align-items: baseline;
+  align-content: center;
+}
 .transit-option.chosen {
-  font-weight: 700;
   border: 2px solid var(--accent);
+}
+.transit-option.chosen > span:nth-child(3) {
+  font-weight: 700;
+}
+.transit-option .fact,
+.transit-option strong {
+  white-space: nowrap;
+}
+.option-line {
+  grid-column: 2 / -1;
+  font-size: 0.9rem;
+}
+.option-out {
+  font-weight: 600;
+}
+.option-out svg {
+  vertical-align: -3px;
 }
 .transit-option[aria-disabled="true"] {
   cursor: progress;
@@ -12737,18 +12858,21 @@ button.route-note:focus-visible {
 }
 
 /* A trip's legs in Go, a row each (LegRows.tsx): icon, where to, time; the small line under where to. */
-.leg-rows {
+.leg-rows,
+.step-rows {
   margin: 4px 0 8px;
   padding: 0;
   list-style: none;
 }
-.leg-rows li {
+.leg-rows > li,
+.step-rows > li {
   display: grid;
   grid-template-columns: 24px 1fr fit-content(40%);
   gap: 0 8px;
   padding: 6px 0;
 }
-.leg-rows li + li {
+.leg-rows > li + li,
+.step-rows > li + li {
   border-top: 1px solid var(--border);
 }
 .leg-rows strong,
@@ -12765,20 +12889,87 @@ button.route-note:focus-visible {
   font-weight: 600;
   text-align: end;
 }
+.step-rows > li {
+  margin: 0;
+}
+.step-rows .leg-time {
+  grid-row: auto;
+}
+.step-rows details {
+  grid-column: 2 / -1;
+}
 .leg-time .hint {
   display: block;
   font-weight: 400;
 }
 
-/* Go's transit trip on one screen (Stephen 2026-11-12): the steps and the other trips each behind a fold, tall enough
-   to tap. */
-.transit-go > details > summary {
-  /* 44 px, padded rather than flex, so it keeps its triangle (as .route-credit-fold's). */
-  box-sizing: border-box;
+/* Go's transit trip on one screen (Stephen 2026-11-12): the other trips and the steps each behind a fold, tall enough to
+   tap. Its chevron is drawn: a flex summary has no marker. */
+.transit-go > details {
+  border-top: 1px solid var(--border);
+}
+.transit-go > details > summary,
+.service-alerts summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-height: 44px;
-  padding-block: 10px;
   font-weight: 600;
   cursor: pointer;
+}
+.fold-note {
+  font-weight: 400;
+}
+.transit-go > details > summary::after,
+.service-alerts summary::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: -4px 4px 0;
+  margin-inline-start: auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.transit-go > details[open] > summary::after,
+.service-alerts [open] > summary::after {
+  margin-block-start: 4px;
+  transform: rotate(225deg);
+}
+
+/* What may change the trip, under its time (TransitAlerts.tsx): a warning in the notice box, an alert a line with
+   WMATA's whole text behind it. */
+.transit-warnings,
+.service-alerts {
+  margin: 4px 0 6px;
+  padding-inline-start: 10px;
+  list-style: none;
+}
+.service-alerts {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+}
+.service-alerts > li {
+  padding: 0 10px;
+  border-inline-start: 4px solid #b45309;
+  border-radius: 4px;
+  background: var(--bg-soft);
+}
+.service-alerts summary {
+  padding-block: 8px;
+  font-weight: 400;
+}
+.service-alerts p {
+  margin: 0 0 8px;
+}
+.service-alerts > li > p:first-child {
+  padding-top: 8px;
+}
+/* Opened, the whole text has the sentence. */
+.service-alerts [open] ~ .alert-kept {
+  display: none;
 }
 
 /* Loop by distance (BikeLoopPicker.tsx): one row to ask, then the shapes as a radio list. */

@@ -622,6 +622,14 @@ export interface TransitStep {
   /** Where a transit step's departure is from: "live" (WMATA's prediction, on a plan for now) or "scheduled". Null off transit. */
   source?: TimeSource | null;
   with_bike: boolean;
+  /** A station's way in or out is by the elevator; null or absent: an older plan. */
+  elevator?: boolean | null;
+  /** Before the line opens: its first train, "5:12 am". */
+  first_train?: string | null;
+  /** Walking to a dock: the bike taken there. */
+  bike?: Bike | null;
+  /** Walking to a dock: its bikes are counted now, but taken later in the trip. */
+  counted_now?: boolean;
   /**
    * A Metro step's next trains its way now, from WMATA: "Live: Red Line toward Shady Grove in 3 min, 11 min."; a
    * Metrobus step's next buses (v0.9.0): "Live: bus 52 in 4 min, 13 min."
@@ -673,6 +681,8 @@ export interface TransitOption {
    * 2026-10-21), so this is what explains a slower trip listed above a quicker one.
    */
   busy_m?: number | null;
+  /** Its rides' metres, an estimate where not routed. Absent from an older plan. */
+  ride_m?: number | null;
   /**
    * It takes the rider's own bike through a Metro station whose elevators are all out: ranked 15 min down, its time
    * unchanged (Stephen, 2026-10-21); the row shows the elevator icon. Absent from an older API.
@@ -829,6 +839,8 @@ export interface TransitPlan {
   riding_quicker: boolean;
   steps: TransitStep[];
   notes: string[];
+  /** Each note's kind, in order: idle, rule, dock, times or warning (core.transit note_kind). Absent from an older plan. */
+  note_kinds?: string[];
   day_type: "weekday" | "saturday" | "sunday";
   band: string | null;
   holiday: boolean;
@@ -865,9 +877,19 @@ export interface NextVehicle {
   as_of: string;
 }
 
+/** An incident for a headline: WMATA's text whole, the trip's lines it is about, its kinds, and the sentences always shown. */
+export interface TransitAlert {
+  text: string;
+  lines: string[];
+  kinds: string[];
+  keep: string[];
+}
+
 export interface TransitLive {
   warnings: string[];
   alerts: string[];
+  /** The same alerts, for a headline (core.alert_words). Absent from an older plan. */
+  alert_items?: TransitAlert[];
   credit: string;
   as_of: string;
 }
@@ -894,6 +916,10 @@ export interface BikesharePlan {
   /** The plan in plain words, US units first, for reading aloud. */
   summary: string;
   notes: string[];
+  /** Each note's kind, in order: counts, long_walk, walk_instead, operator or detail. Absent from an older plan. */
+  note_kinds?: string[];
+  /** Walking the whole way, where it is as quick or quicker. */
+  walk_instead?: { distance_m: number; duration_s: number } | null;
   /**
    * Up to three pick-up and drop-off pairs, from docks chosen by the walk plus the extra riding each adds (stations
    * on the rider's way first; the owner, 2026-10-11): this plan's own, then the others, quickest first. To
