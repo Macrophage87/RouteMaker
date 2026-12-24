@@ -2130,7 +2130,7 @@ dialog.go-spot {
 }
 
 .spot-pin-restroom .spot-pin-dot {
-  background: #374151;
+  background: #6d28d9;
 }
 
 .spot-pin-repair .spot-pin-dot {
@@ -4503,12 +4503,13 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
 /* Public water and restrooms (lib/waterLegend.ts, waterInteraction.ts). The
    swatch is the map's own icon; the popup shares the rail cards' look. */
 .water-legend li {
-  grid-template-columns: 20px 1fr;
+  grid-template-columns: 34px 1fr;
   align-items: center;
 }
 
 .water-swatch {
   display: block;
+  justify-self: center;
 }
 
 .water-along ul {
@@ -10039,6 +10040,20 @@ details.fold > summary .icon {
   font-weight: 700;
   line-height: 18px;
   text-align: center;
+}
+/* The accessibility switch (MapView.tsx sets strong-marks): a 44 px target round the 28 px sign (signs nearer than that are one), and a larger count. */
+.strong-marks .closure-marker:not(.closure-bypassed)::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+.strong-marks .closure-count {
+  min-width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  font-size: 15px;
+  line-height: 22px;
 }
 .closure-card-list {
   list-style: none;
