@@ -72,6 +72,9 @@ def test_it_refuses_to_drop_an_area(files, monkeypatch, capsys):
     assert rule.read_text() == before and not drawn.exists()
     assert bw.main(["--allow-fewer"]) == 0
     assert bw.names(rule) == bw.names(drawn) == {"w1": "Ace"}
+    # What the rule's file covers, for the rebuild's preflight; the map's file has no use for it.
+    assert json.loads(rule.read_text())["boxes"] == [[0, 0, 1, 1]]
+    assert "boxes" not in json.loads(drawn.read_text())
 
 
 def test_check_writes_nothing(files, monkeypatch):
@@ -80,3 +83,13 @@ def test_check_writes_nothing(files, monkeypatch):
     monkeypatch.setattr(bw, "fetch", lambda box: [raw(1, "Ace"), raw(2, "Bee"), raw(3, "Cee")])
     assert bw.main(["--check"]) == 0
     assert rule.read_text() == before and not drawn.exists()
+
+
+def test_the_committed_file_covers_every_area_in_the_configuration():
+    """An area added without running the script fails here, before any build."""
+    from pipeline import preflight
+
+    covered = json.loads(bw.RULE_FILE.read_text())["boxes"]
+    assert preflight.boxes_not_covered(covered, [(str(b), [b]) for b in bw.every_box()]) == [], (
+        "run scripts/build_wilderness.py"
+    )

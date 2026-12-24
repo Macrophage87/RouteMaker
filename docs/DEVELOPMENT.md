@@ -2989,7 +2989,7 @@ avoid, though rare").
 | Severe tier speed factors (LTS 4, Avoid) | 1.1 / 1.2 / 1.3 at 40 / 45 / above | 1.2 / 1.4 / 1.6 | |
 | Severe tier lane factors | 1.1 / 1.25 | 1.25 (two lanes a direction) / 1.6 (three or more) | |
 | Rural factor (45 mph and over) | stopped side only | also a left off a severe road | |
-| Unposted speed (469, 469a) | none | the jurisdiction's statutory default (`stress.statutory_default_mph`, stored as `road_default_speed_mph`): the District 20 mph (alleys 15); Maryland 30 in an urban area (35 divided), 50 elsewhere (55 divided); Virginia 25 in an urban area, 55 elsewhere, 35 unpaved; where the state is unknown, the classifier's assumption. Any tier, for cost only, never said. An assumed speed inside an urban area never adds the rural factor | on a table built before that column, `UNKNOWN_SPEED_SEVERE_MPH` 45 mph for an LTS 4 / Avoid road (468's stopgap) |
+| Unposted speed (469, 469a) | none | the jurisdiction's statutory default (`stress.statutory_default_mph`, stored as `road_default_speed_mph`): the District 20 mph (alleys 15); Maryland 30 in an urban area (35 divided), 50 elsewhere (55 divided); Virginia 25 in an urban area, 55 elsewhere, 35 unpaved; every other state and city as `routemaker.state_law` cites it; where the state is unknown, the classifier's assumption. Any tier, for cost only, never said. An assumed speed inside an urban area never adds the rural factor | on a table built before that column, `UNKNOWN_SPEED_SEVERE_MPH` 45 mph for an LTS 4 / Avoid road (468's stopgap) |
 | `MAX_CROSSING_FT` | 4,500 | 10,560 | 2.00 [3.22] |
 | `ORANGE_MIN_FT` | 600 | 800 | 0.15 [0.24] |
 | `RED_MIN_FT` (and the search trigger `REFINE_MIN_EVENT_FT`) | 2,000 | 3,100 (2,900 in 468; raised 2026-10-10, below) | 0.59 [0.94] (was 0.55 [0.88]) |
@@ -8379,12 +8379,16 @@ by the military rule.
   would look open and routable on the map (446c), each filed under a name of its own that
   holds if OSM renames it. At the 2026-10-03 extract the tag rule catches Goddard alone.
   `access=private` on a commercial, industrial or residential area is not caught.
+  A prison (`amenity=prison`, `prison_area`: not a building's outline, nor an old prison run as
+  a museum) is caught by rule since v0.50.0; other government land is listed by hand.
 - **Inside and open:** inside as for a base (at least `INSIDE_FRACTION` of the way's
   length). Open only for an approved override's bicycle permission, a numbered public road,
   a public road the outline takes in (`SECURED_PUBLIC_WAYS`: Good Luck Rd, Soil
   Conservation Rd, Brock Bridge Rd's bridge at Jessup, Slacks Rd at Sykesville), the
   public way in to the Goddard Visitor Center (`SECURED_VISITOR_WAYS`, 446) and a way
-  signed for bicycles. A listed way
+  signed for bicycles; and, in a prison no other compound holds, a named public street
+  (`prison_street`), listed for the owner to check, as an industrial area's is, because a
+  prison's farm may have a county road through it. A listed way
   is open only while its own tags do not close it, and a listed id renumbered upstream
   closes (err closed). A way inside both a base and a compound is the base's (`skip`).
 - Closed ways are `rm:no_bicycle=secured`, after `military` in `trail_closures.ORDER`, on
@@ -8393,7 +8397,8 @@ by the military rule.
   warns about a listed outline the extract no longer has.
 - **Through networks:** `run.military_through_networks` runs a second time over the secured
   ways. Every reason a secured way can be open today is in `THROUGH_EXCEPTIONS` (override,
-  numbered route, the listed public roads, the Visitor Center ways, signed for bicycles),
+  numbered route, the listed public roads, the Visitor Center ways, a prison's named public
+  streets, signed for bicycles),
   so this check cannot refuse a build yet; it guards an open reason added later.
 - **VALIDATE_SEGMENTS** (`run.assert_secured_closures`): the Rowley sentinel ways
   (`REBUILD_SENTINEL_SECURED_CLOSED_WAYS`, closed where the extract has them; a missing one
