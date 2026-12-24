@@ -28,8 +28,8 @@ not the region's. Before 2026-12-10 the second pass was two (the member ways,
 then every node of the merged file through a Python callback, 150-400 s); the
 answer is the same (tests/test_shared_read.py compares the two).
 
-`way_states` places each way by its middle vertex in PostGIS, through a temp
-table filled in chunks, and a vertex on a shared boundary goes to the state
+`way_states` places each way by its middle vertex in PostGIS, one state at a time
+in chunks, and a vertex on a shared boundary goes to the state
 whose law reads the higher town default (`state_law.boundary_rank`) - Maryland
 or Virginia before the District, and a state with no law entry before the
 District too - which is this project's rule for an ambiguous input. It logs
@@ -494,33 +494,40 @@ def way_states(
             "112) cannot be applied, so the rebuild stops here"
         )
     started = time.monotonic()
-    order = sorted(polygons, key=state_law.boundary_rank)
-    rank = {s: i for i, s in enumerate(order)}
     result: dict[int, str] = {}
     points = [
         (way.osm_id, *way.coordinates[len(way.coordinates) // 2]) for way in ways if way.coordinates
     ]
     with connection.cursor() as cursor:
         cursor.execute("DROP TABLE IF EXISTS rm_states")
-        cursor.execute("CREATE TEMP TABLE rm_states (state text, rank int, geom geometry)")
+        cursor.execute("CREATE TEMP TABLE rm_states (state text, geom geometry)")
         try:
             for state, geometry in polygons.items():
                 cursor.execute(
-                    "INSERT INTO rm_states VALUES (%s, %s, ST_GeomFromEWKB(%s))",
-                    [state, rank[state], bytes(geometry.ewkb)],
+                    "INSERT INTO rm_states VALUES (%s, ST_GeomFromEWKB(%s))",
+                    [state, bytes(geometry.ewkb)],
                 )
-            cursor.execute("CREATE INDEX ON rm_states USING gist (geom)")
-            for start in range(0, len(points), CHUNK):
-                chunk = points[start : start + CHUNK]
-                cursor.execute(
-                    """SELECT DISTINCT ON (p.id) p.id, s.state
-                       FROM unnest(%s::bigint[], %s::float8[], %s::float8[]) AS p(id, lon, lat)
-                       JOIN rm_states AS s
-                         ON ST_Covers(s.geom, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326))
-                       ORDER BY p.id, s.rank""",
-                    [[p[0] for p in chunk], [p[1] for p in chunk], [p[2] for p in chunk]],
-                )
-                result.update(cursor.fetchall())
+            # One state at a time, in rank order, each asked only about the ways no earlier
+            # state took: PostGIS keeps an outline prepared only while the next test is
+            # against the same one, and states whose boxes overlap took turns.
+            left = points
+            for state in sorted(polygons, key=state_law.boundary_rank):
+                for start in range(0, len(left), CHUNK):
+                    chunk = left[start : start + CHUNK]
+                    cursor.execute(
+                        """SELECT p.id
+                           FROM unnest(%s::bigint[], %s::float8[], %s::float8[]) AS p(id, lon, lat)
+                           JOIN rm_states AS s ON s.state = %s
+                            AND ST_Covers(s.geom, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326))""",
+                        [
+                            [p[0] for p in chunk],
+                            [p[1] for p in chunk],
+                            [p[2] for p in chunk],
+                            state,
+                        ],
+                    )
+                    result.update((osm_id, state) for (osm_id,) in cursor.fetchall())
+                left = [p for p in left if p[0] not in result]
         finally:
             cursor.execute("DROP TABLE IF EXISTS rm_states")
     counts = Counter(result.values())

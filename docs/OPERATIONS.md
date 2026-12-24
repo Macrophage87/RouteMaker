@@ -10749,7 +10749,8 @@ the defaults, so build those here.
    `rebuild`, and fires `run_rebuild_now --fresh --run-key <run>` (the run's name is the run
    key). When the job succeeds (or fails after its swap, which `out/MANIFEST.txt` then says)
    it builds the after-build files (below), then renames the box's new `live` schema to
-   `staging`, dumps it, tars each graph's build directory and the rebuild's reports
+   `staging`, dumps it, tars each graph's build directory (without the loose `tiles/` folder
+   `tiles.tar` was packed from, which nothing reads after the build) and the rebuild's reports
    (`reports.tar`, for reading; the import does not use it), uploads them with the checksums
    last, and powers the box off.
 
@@ -10900,7 +10901,16 @@ the defaults, so build those here.
    **After-build files.** Once the job succeeds, the box builds what used to be built here
    after the swap: `build_climbs` and `build_intervals` (`--schema live`, before the export
    renames it) and `scripts/refresh_places.py` (in a throwaway worktree of the run's commit,
-   so `~/rm-build` stays clean). It also sends home the elevation tiles the rebuild fetched
+   so `~/rm-build` stays clean). That last one reads only the extract, so it runs beside the
+   build (`scripts/cloud/box-places.sh`, in the compose service `places` that the box's
+   `compose.override.yaml` adds, capped at 8 GB): started once the extract is fetched, again
+   if a retry replaces the extract, stopped if the build fails, and started again after a
+   reclaim. Its files are taken only when they came from the extract the map was built from;
+   where they failed or did not, they are made after the build as before (not after a run
+   stopped at its 60-minute limit). They hold the finished map for 60 minutes at most, both
+   tries together (our default, unmeasured; they took 43 minutes on 2026-12-23): then they are
+   stopped, the map goes home without them, and the log and the first line of
+   `places-report.txt` say so. It also sends home the elevation tiles the rebuild fetched
    that `elevation.tar` lacked (a new area's). Each is a warning when it fails, never a
    failed run. They come home as `after-build.tar` and `elevation-new.tar`, named on
    MANIFEST.txt's `extras=` line and checked against `SHA256SUMS`. The import adds the new
