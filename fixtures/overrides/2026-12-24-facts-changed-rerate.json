@@ -3,7 +3,7 @@
  "decided": "2026-12-24",
  "decided_by": "the deployment owner",
  "status": "Approved by the owner 2026-12-24 (\"load the roads\").",
- "annotations": "Roads whose lanes, speed, traffic count or bike facility changed since they were rated, rated again by blind raters. Rows whose level stays carry the new facts. The retire list is filled from the live rows when it is loaded.",
+ "annotations": "Roads whose lanes, speed, traffic count or bike facility changed since they were rated, rated again by blind raters. Rows whose level stays carry the new facts. The retire list holds the PC's live rows when it was loaded; 185 ways had none.",
  "retire": [
   {
    "kind": "stress",

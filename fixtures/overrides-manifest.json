@@ -311,7 +311,7 @@
   {
    "file": "2026-12-24-facts-changed-rerate.json",
    "state": "live",
-   "note": "Roads whose lanes, speed, traffic count or bike facility changed since they were rated, re-rated by blind raters: 33,336 ways in 17,506 groups, 13,471 of them a new level, the rest their old level with the new facts. Each retires its live row, so it loads after the files above. How it was made: reports/rerate-2026-12-24/. Loaded on the PC with the owner's go (2026-12-24), override ids 1918512-1951847."
+   "note": "Roads whose lanes, speed, traffic count or bike facility changed since they were rated, re-rated by blind raters: 33,336 ways in 17,506 groups, 13,471 of them a new level, the rest their old level with the new facts. Each retires its live row (185 ways had none), so it loads after the files above. How it was made: reports/rerate-2026-12-24/. Loaded on the PC with the owner's go (2026-12-24), override ids 1918512-1951847."
   },
   {
    "file": "2026-12-13-baltimore-shared-paths-walkers.json",
