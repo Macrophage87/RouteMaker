@@ -137,8 +137,9 @@ class Command(BaseCommand):
         stale = stale_task_details()
         paused = paused_task_details()
         wedged = wedged_jobs()
-        jobs = failed_jobs(options["failed_job_limit"])
-        failed_total = failed_job_count()
+        # Only failures their task has not succeeded since; the operations page lists all.
+        jobs = failed_jobs(options["failed_job_limit"], current=True)
+        failed_total = failed_job_count(current=True)
         # The fourth check. The disk gate is a hard refusal with "grow the
         # volume" as its only remedy, and nothing reported the volume before
         # that refusal arrived - so the first an operator heard of it was a

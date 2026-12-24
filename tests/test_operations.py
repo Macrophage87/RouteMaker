@@ -107,6 +107,15 @@ def migrations_applied_now(request, monkeypatch):
     monkeypatch.setattr(runs, "migrations_applied_at", lambda: timezone.now())
 
 
+@pytest.fixture
+def unscheduled(monkeypatch):
+    """No task on the worker's schedule: a task never seen is then one that is never
+    queued, not one whose first tick has not come (`core.runs.stale_task_details`)."""
+    from core import runs
+
+    monkeypatch.setattr(runs, "scheduled_task_names", lambda: set())
+
+
 def deployment_up_since(ago: timedelta, now=None):
     """A `ScheduledRun` row old enough that every alert window has passed since.
 
@@ -308,7 +317,7 @@ def test_a_guild_admin_who_reaches_the_page_is_refused_by_the_page(client) -> No
 
 
 @db
-def test_the_page_marks_the_stale_task_and_only_the_stale_task(client) -> None:
+def test_the_page_marks_the_stale_task_and_only_the_stale_task(client, unscheduled) -> None:
     """The row, not the word. `nightly_backup` appears elsewhere on the page -
     in the windows table and in any run row - so a test that searches the body
     for the name is satisfied by a page whose stale list is empty."""
@@ -418,8 +427,10 @@ def test_check_operations_reports_a_failed_job_even_when_nothing_is_stale() -> N
 
     now = timezone.now()
     for task in STALE_AFTER:
+        # The rebuild's success comes before its failed jobs: one it has succeeded since is history.
+        ago = timedelta(hours=1 if task == "weekly_rebuild" else 0, minutes=1)
         ScheduledRun.objects.create(
-            task=task, started_at=now - timedelta(minutes=1), finished_at=now, succeeded=True
+            task=task, started_at=now - ago, finished_at=now, succeeded=True
         )
     job_id = make_job("weekly_rebuild", "failed", timedelta(minutes=5))
 
@@ -428,6 +439,93 @@ def test_check_operations_reports_a_failed_job_even_when_nothing_is_stale() -> N
         call_command("check_operations", stdout=out)
     assert exit_code.value.code == 1
     assert f"failed job: {job_id} weekly_rebuild" in out.getvalue()
+
+
+@db
+def test_a_failed_job_its_task_has_succeeded_since_is_history(client) -> None:
+    """Beta, 2026-12-23: eight `refresh_dc_closures` failures from the day before, in an
+    alert about a lost backup. The job runs every 15 minutes and had succeeded since."""
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    from core.models import ScheduledRun, User
+    from core.runs import STALE_AFTER
+
+    now = timezone.now()
+    for task in STALE_AFTER:
+        ScheduledRun.objects.create(
+            task=task, started_at=now - timedelta(minutes=1), finished_at=now, succeeded=True
+        )
+    old = make_job("refresh_dc_closures", "failed", timedelta(hours=8))
+    late = timedelta(hours=2)
+    ScheduledRun.objects.filter(task="weekly_rebuild").update(started_at=now - late)
+    current = make_job("weekly_rebuild", "failed", late - timedelta(minutes=1))
+
+    out = StringIO()
+    with pytest.raises(SystemExit) as exit_code:
+        call_command("check_operations", stdout=out)
+    assert exit_code.value.code == 1
+    assert f"failed job: {current} weekly_rebuild" in out.getvalue()
+    assert f"failed job: {old} " not in out.getvalue()
+    assert "1 failed job(s)" in out.getvalue()
+
+    ScheduledRun.objects.filter(task="weekly_rebuild").update(started_at=now - timedelta(minutes=1))
+    out = StringIO()
+    with pytest.raises(SystemExit) as exit_code:
+        call_command("check_operations", stdout=out)
+    assert exit_code.value.code == 0, out.getvalue()
+
+    sign_in(client, User.objects.create(discord_user_id=9010, is_instance_admin=True))
+    body = client.get(operations_url()).content.decode()
+    assert f">{old}<" in body and f">{current}<" in body, "the page still lists both"
+
+
+@db
+def test_a_task_added_in_a_release_is_not_stale_before_its_own_window() -> None:
+    """Beta, 2026-12-23: `refresh_transit_schedule`, new that day and first due at 05:17,
+    was named stale ("last success: never") on a deployment months old."""
+    from core.runs import STALE_AFTER, stale_tasks
+
+    now = timezone.now()
+    deployment_up_since(timedelta(days=90), now)
+    task = "refresh_transit_schedule"
+    window = timedelta(seconds=STALE_AFTER[task])
+    assert task not in stale_tasks(now), "on the schedule, and its first tick has not come"
+
+    job = make_job(task, "failed", window - timedelta(minutes=1))
+    assert task not in stale_tasks(now), "its window counts from its first job"
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE procrastinate_events SET at = %s WHERE job_id = %s",
+            [now - window - timedelta(minutes=1), job],
+        )
+    assert task in stale_tasks(now), "a window past its first job with no success is stale"
+
+
+@db
+def test_a_paused_rebuild_alone_is_not_an_alert(settings) -> None:
+    """The runbook: the beta's paused rebuild is reported as paused, "so it never posts"."""
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    from core.models import ScheduledRun
+    from core.runs import STALE_AFTER
+
+    settings.WEEKLY_REBUILD_PAUSED = True
+    now = timezone.now()
+    for task in STALE_AFTER:
+        if task != "weekly_rebuild":
+            ScheduledRun.objects.create(
+                task=task, started_at=now - timedelta(minutes=1), finished_at=now, succeeded=True
+            )
+    out = StringIO()
+    with pytest.raises(SystemExit) as exit_code:
+        call_command("check_operations", stdout=out)
+    assert exit_code.value.code == 0, out.getvalue()
+    assert out.getvalue().startswith("paused: weekly_rebuild ")
 
 
 @db
@@ -497,8 +595,10 @@ def test_check_operations_counts_every_failed_job_and_lists_the_newest() -> None
 
     now = timezone.now()
     for task in STALE_AFTER:
+        # The rebuild's success comes before its failed jobs: one it has succeeded since is history.
+        ago = timedelta(hours=1 if task == "weekly_rebuild" else 0, minutes=1)
         ScheduledRun.objects.create(
-            task=task, started_at=now - timedelta(minutes=1), finished_at=now, succeeded=True
+            task=task, started_at=now - ago, finished_at=now, succeeded=True
         )
     jobs = [make_job("weekly_rebuild", "failed", timedelta(minutes=minute)) for minute in range(4)]
 
@@ -881,7 +981,7 @@ def test_a_fresh_deployment_has_nothing_to_alert_about() -> None:
 
 
 @db
-def test_a_task_that_has_never_run_is_stale_once_its_window_has_passed() -> None:
+def test_a_task_that_has_never_run_is_stale_once_its_window_has_passed(unscheduled) -> None:
     """The other half, and the one the change must not cost: a task that is
     never scheduled at all is still an alert. Its clock starts at the
     deployment's first run row - the only evidence in the database of when this
@@ -914,7 +1014,7 @@ def test_a_task_that_has_never_run_is_stale_once_its_window_has_passed() -> None
 
 
 @db
-def test_the_first_row_is_the_deployments_and_not_the_tasks_own() -> None:
+def test_the_first_row_is_the_deployments_and_not_the_tasks_own(unscheduled) -> None:
     """One clock for every task that has never succeeded, and it is the oldest
     row in the table whatever wrote it. A per-task first row would be no clock
     at all - a task that has never run has no row of its own, which is the
