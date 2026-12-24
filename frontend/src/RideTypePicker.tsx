@@ -29,6 +29,7 @@ import { matchingOwn, ownSetup, removeOwn, requestCreate, useOwnRideTypes, type 
 import { GoStartsOn, OwnRideCards, ownSummary, type GoDefault } from "./lib/rideTypeCards.ts";
 import { lookAgain, offered, useRidePlaces } from "./lib/ridePlaces.ts";
 import { planScoped } from "./lib/planScope.ts";
+import { sentences } from "./lib/sentences.ts";
 
 interface Props {
   preset: PresetId;
@@ -248,7 +249,11 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                         <PresetName id={option.id} />
                       </strong>
                       {full ? (
-                        <span className="hint">{presetDescription(option)}</span>
+                        <span className="hint hint-lines">
+                          {sentences(presetDescription(option)).map((line) => (
+                            <span key={line}>{line} </span>
+                          ))}
+                        </span>
                       ) : (
                         <>
                           <span className="hint" aria-hidden="true">

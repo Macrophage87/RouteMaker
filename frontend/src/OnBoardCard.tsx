@@ -162,6 +162,9 @@ export function BoardingCard({
         ))}
       </ul>
       <dl className="boarding-rows">
+        {/* The stop or station to board at. */}
+        <dt>{t("From")}</dt>
+        <dd>{leg.stops[0].name}</dd>
         <dt>{t("Get off")}</dt>
         <dd>{off}</dd>
         {first ? (
@@ -183,7 +186,7 @@ export function BoardingCard({
           <>
             {next && (
               <>
-                <dt>{leg.bus ? t("Next bus") : t("Next train")}</dt>
+                <dt>{leg.bus ? t("Next bus") : leg.ferry ? t("Next ferry") : t("Next train")}</dt>
                 <dd>{next}</dd>
               </>
             )}

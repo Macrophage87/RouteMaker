@@ -402,33 +402,18 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, aler
               </>
             )}
             {sheet.temps.length > 0 && <TempChart temps={sheet.temps} breaks={sheet.breaks} startMs={sheet.startMs} endMs={sheet.endMs} />}
-            <p className="wx-sources">
-              <a href={RAIN_CREDIT_URL} target="_blank" rel="noopener noreferrer" aria-label={RAIN_CREDIT_NAME}>
-                {t(OPEN_METEO_CREDIT)}
-              </a>
-              {" · "}
-              {t(NWS_CREDIT)}
-              {" · "}
-              {hours?.tide && (
-                <>
-                  {t("Tides: NOAA")}
-                  {" · "}
-                </>
-              )}
-              {t("Checked {time}", { time: lightClock(sheet.checked) })}
-              {alertsUnchecked && (
-                <>
-                  {" · "}
-                  {ALERTS_UNCHECKED}
-                </>
-              )}
-              {hours?.unchecked.includes("wbgt") && (
-                <>
-                  {" · "}
-                  {t("Heat (WBGT) not available right now")}
-                </>
-              )}
-            </p>
+            <ul className="wx-sources" role="list">
+              {alertsUnchecked && <li>{ALERTS_UNCHECKED}</li>}
+              {hours?.unchecked.includes("wbgt") && <li>{t("Heat (WBGT) not available right now")}</li>}
+              <li>{t("Checked {time}", { time: lightClock(sheet.checked) })}</li>
+              <li>
+                <a href={RAIN_CREDIT_URL} target="_blank" rel="noopener noreferrer" aria-label={RAIN_CREDIT_NAME}>
+                  {t(OPEN_METEO_CREDIT)}
+                </a>
+              </li>
+              <li>{t(NWS_CREDIT)}</li>
+              {hours?.tide && <li>{t("Tides: NOAA")}</li>}
+            </ul>
             <button type="button" className="secondary wx-share" onClick={share} disabled={!file}>
               <Icon name="link" size={20} />
               {t("Share image")}

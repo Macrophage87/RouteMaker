@@ -61,10 +61,10 @@ export function useCornerWindow(found: Shell | null = shell): boolean {
 }
 
 /**
- * A train or a bus front on, for the card on transit (lib/transitCard.ts), in the cue images' 100 by 100 box and
+ * A train or a bus front on, or a ferry from the side, for the card on transit (lib/transitCard.ts), in the cue images' 100 by 100 box and
  * strokes. Here, not in lib/cueArrow.ts, as no cue image has one and that module loads with the first page.
  */
-const VEHICLES: Record<"train" | "bus", ArrowShape> = {
+const VEHICLES: Record<"train" | "bus" | "ferry", ArrowShape> = {
   // A tapered roof, the windscreen's foot, two lights, the rails.
   train: {
     strokes: [[[28, 10], [72, 10], [80, 22], [80, 70], [20, 70], [20, 22], [28, 10]]],
@@ -79,10 +79,17 @@ const VEHICLES: Record<"train" | "bus", ArrowShape> = {
     fills: [[[26, 76], [40, 76], [40, 92], [26, 92]], [[60, 76], [74, 76], [74, 92], [60, 92]]],
     discs: [{ x: 32, y: 62, r: 6 }, { x: 68, y: 62, r: 6 }],
   },
+  // The hull, the cabin on it with two windows, a funnel.
+  ferry: {
+    strokes: [[[10, 60], [90, 60], [76, 86], [24, 86], [10, 60]], [[24, 60], [24, 32], [76, 32], [76, 60]]],
+    thin: [],
+    fills: [[[44, 10], [58, 10], [58, 30], [44, 30]]],
+    discs: [{ x: 40, y: 46, r: 5 }, { x: 60, y: 46, r: 5 }],
+  },
 };
 
 /** The card's arrow as the cue sheet images draw it (lib/cueArrow.ts); a note (off route, a closure) a warning sign. */
-function pictureOf(arrow: Exclude<CardArrow, "train" | "bus">, note: boolean): CueArrow {
+function pictureOf(arrow: Exclude<CardArrow, keyof typeof VEHICLES>, note: boolean): CueArrow {
   if (arrow === "end") return { kind: "finish" };
   if (note) return { kind: "caution" };
   if (arrow === "stop") return { kind: "stop", number: null };
@@ -91,8 +98,8 @@ function pictureOf(arrow: Exclude<CardArrow, "train" | "bus">, note: boolean): C
 }
 
 function Picture({ arrow, note }: { arrow: CardArrow; note: boolean }) {
-  const vehicle = arrow === "train" || arrow === "bus";
-  const picture = vehicle ? null : pictureOf(arrow, note);
+  const vehicle = arrow in VEHICLES;
+  const picture = vehicle ? null : pictureOf(arrow as Exclude<CardArrow, keyof typeof VEHICLES>, note);
   const shape = picture ? arrowShape(picture) : VEHICLES[arrow as keyof typeof VEHICLES];
   const named = picture ? (picture.kind === "turn" ? (picture.moves[0] ?? "straight") : picture.kind) : arrow;
   const line = (points: readonly (readonly [number, number])[]) => points.map((p) => p.join(",")).join(" ");

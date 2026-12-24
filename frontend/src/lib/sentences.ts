@@ -6,9 +6,9 @@
 /** Words whose full stop is not a sentence's end ("St. Elmo", "e.g. a park"). */
 const ABBREVIATION = /\b(?:e\.g|i\.e|St|Mt|Ave|Dr|vs|approx|etc|Sr|Jr|Av|aprox)\.$/i;
 
-/** A text's sentences, in order: split after a full stop, question or exclamation mark followed by a space. */
+/** A text's sentences, in order: split after a full stop, question or exclamation mark followed by a space, or a Chinese or Japanese one. */
 export function sentences(text: string): string[] {
-  const parts = text.trim().split(/(?<=[.!?])\s+/);
+  const parts = text.trim().split(/(?<=[.!?؟।።])\s+|(?<=[。！？])(?![」』）])/);
   const out: string[] = [];
   for (const part of parts) {
     const last = out.length - 1;

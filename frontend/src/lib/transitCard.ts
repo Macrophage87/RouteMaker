@@ -48,7 +48,7 @@ export function boardingNext(
 export const TRANSIT_CARD_INDEX = -2;
 
 function arrowOf(leg: OnBoardLeg): TurnCard["arrow"] {
-  return leg.bus ? "bus" : "train";
+  return leg.bus ? "bus" : leg.ferry ? "ferry" : "train";
 }
 
 /** A later boarding's next departure, with no boarding card up: the plan's, as that card would show it. */

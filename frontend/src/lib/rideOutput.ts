@@ -107,7 +107,7 @@ export const BIG_TEXT_KEY = "routemaker.ride.bigText";
 export const RIDE_TEXT_LABEL = t("Large text during a ride");
 export const RIDE_TEXT_BUTTON = t("Large text");
 export const RIDE_TEXT_HELP =
-  t("The next turn as big as it fits on the top half of the screen, the map below, for bright sun or near sight. The Large text button in a ride turns it on and off too. Kept on this device.");
+  t("Next turn on the top half of the screen, map below. For bright sun or near sight. Also the Large text button in a ride. Kept on this device.");
 
 export function readRideText(store: KeyValueStore | null = browserStore()): RideTextSize {
   try {
@@ -134,7 +134,7 @@ export function writeRideText(size: RideTextSize, store: KeyValueStore | null = 
  */
 export const RIDE_ICONS_KEY = "routemaker.ride.iconsOnly";
 export const RIDE_ICONS_LABEL = t("Icons only on ride buttons");
-export const RIDE_ICONS_HELP = t("The buttons beside the map in a ride show their icons without words, for more map. Screen readers still say each button's name. Kept on this device.");
+export const RIDE_ICONS_HELP = t("Hides the words on the ride's side buttons, for more map. Screen readers still say them. Kept on this device.");
 
 export function readRideIconsOnly(store: KeyValueStore | null = browserStore()): boolean {
   try {
@@ -240,6 +240,7 @@ export class Announcer {
     if (keep) {
       // A safety warning goes to the voice at once, which says it after the sentence and the turn before it.
       this.lastPolite = now;
+      if (mark) this.lastTurn = now;
       this.deliver({ text, urgent: false, ...marked, keep: true });
       return;
     }
@@ -402,6 +403,8 @@ export function browserSpeech(): SpeechEnv {
 /** A safety warning that waits its turn (Said.keep). */
 interface Kept {
   text: string;
+  /** A turn's, told with a closure: its tone, the first time it is said. */
+  chime?: "turn" | "off";
   again?: () => string | null;
 }
 
@@ -476,7 +479,7 @@ export class Voice {
       return;
     }
     if (keep && busy) {
-      this.kept.push({ text, again });
+      this.kept.push({ text, again, chime });
       this.env.trace?.("waits", text);
       this.watch();
       return;
@@ -591,7 +594,7 @@ export class Voice {
     while (this.kept.length && !(this.waiting !== null && (this.waitingAfter || this.waitingChime))) {
       const kept = this.kept.shift()!;
       const text = kept.again ? kept.again() : kept.text;
-      if (text) return this.start(text, undefined, kept);
+      if (text) return this.start(text, kept.chime, { text: kept.text, again: kept.again });
       this.env.trace?.("dropped", kept.text);
     }
     const next = this.waiting;

@@ -46,7 +46,8 @@ export const BUDGET_KB = {
   // 966 since 2026-12-24: Ride's cue fixes (a walk's turns in order, a missed turn's card, safety warnings never dropped, a
   // turn said with the stop before it; lib/navigate.ts, rideOutput.ts, walkCues.ts) took 963.8 KB to 965.1 KB.
   // 958 since 2026-12-24: the course files' code after the map (courseFiles.ts) took it from 964.8 to 952.4 KB; the map look work ends at 954.5 KB.
-  firstLoad: 958,
+  // 959 since 2026-12-24: ferries (their icon, words and trip steps, #1988) took release/v0.50.0 from 957.8 KB to just over 958.
+  firstLoad: 959,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.

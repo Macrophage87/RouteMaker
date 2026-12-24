@@ -43,7 +43,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 
-from routemaker import calm, ice_spots
+from routemaker import calm, describe, ice_spots
 from routemaker.trace_junctions import CROSSING_USE, NOT_A_ROAD_USES, SLIP_LANE_USE
 
 logger = logging.getLogger(__name__)
@@ -98,6 +98,8 @@ WALKWAY_USES = frozenset(
 TRAIL_USES = frozenset(
     {"footway", "path", "pedestrian", "cycleway", "mountain_bike", "bridleway", "track"}
 )
+# The key `choose` keeps the chosen way's `Reading.ways` under in its leg, for `walk_turns`.
+WAYS_KEY = "ways"
 # Valhalla's `mean_elevation` where the graph has no elevation there.
 NO_ELEVATION_BELOW_M = -1000.0
 
@@ -229,6 +231,8 @@ class Reading:
     # (`ice_spots.Spot`) and their price in seconds (`with_ice`); none and 0 otherwise.
     ice: tuple = ()
     ice_s: float = 0.0
+    # Its edges in order, (metres, what the way is: `way_word`), for its unnamed turns' words.
+    ways: tuple[tuple[float, str | None], ...] = ()
 
     @property
     def penalty_s(self) -> float:
@@ -274,6 +278,16 @@ def _roads(edge: dict) -> list[dict]:
 
 def _signal(edge: dict) -> bool:
     return bool(edge.get("traffic_signal") or (edge.get("end_node") or {}).get("traffic_signal"))
+
+
+def way_word(use: str) -> str | None:
+    """What a way with no name is called, as a ride's description calls it: "sidewalk", "path"
+    (`TRAIL_USES`), "service road", "alley"; CROSSING_USE for a crosswalk; None for any other."""
+    if use in ("sidewalk", CROSSING_USE):
+        return use
+    if use in TRAIL_USES:
+        return describe.UNNAMED_PATH
+    return describe.SERVICE_WORDS.get(use)
 
 
 def _walkway(edge: dict) -> bool:
@@ -393,6 +407,10 @@ def read(trace: dict, seconds_per_m: float) -> Reading:
         climb_m=climb,
         descent_m=descent,
         bridges=tuple(ice_spots.bridges([_Deck(e) for e in edges])),
+        ways=tuple(
+            (float(e.get("length") or 0.0) * 1000.0, way_word(str(e.get("use") or "")))
+            for e in edges
+        ),
     )
 
 
@@ -660,14 +678,16 @@ def choose(
             best = (score, index, reading)
     assert best is not None
     _score, index, reading = best
-    return Chosen(legs[index], reading.crossings, tuple(scores), reading)
+    leg = {**legs[index], WAYS_KEY: reading.ways}
+    return Chosen(leg, reading.crossings, tuple(scores), reading)
 
 
 def crossing_turns(crossings: Sequence[Crossing], ask: Ask) -> list[dict]:
     """The crossings a walk says (`Crossing.said`), as its turns carry them: {"movement":
     "cross", "street" (the road crossed, by `/locate` on the cars' graph; None where it has no
     name or none is found), "point", "control" ("signal", "crosswalk" or "none"), "busy",
-    "slip"}."""
+    "slip"}, and "m", its metres along the walk, which `walk_turns.turns_of` places it by and
+    drops."""
     said = [c for c in crossings if c.said][:MAX_CROSSINGS]
     if not said:
         return []
@@ -691,6 +711,7 @@ def crossing_turns(crossings: Sequence[Crossing], ask: Ask) -> list[dict]:
             "control": c.control,
             "busy": c.level >= BUSY,
             "slip": c.slip,
+            "m": c.m,
         }
         for i, c in enumerate(said)
     ]
@@ -698,7 +719,8 @@ def crossing_turns(crossings: Sequence[Crossing], ask: Ask) -> list[dict]:
 
 def _road_name(found, own: frozenset[str] = frozenset()) -> str | None:
     """The name of the nearest road in one `/locate` answer that is not one the walk is on
-    (`own`): the road crossed."""
+    (`own`): the road crossed. Its street name before its route number
+    (`describe.street_label`)."""
     if not isinstance(found, dict):
         return None
     edges = [e for e in found.get("edges") or [] if isinstance(e, dict)]
@@ -711,5 +733,5 @@ def _road_name(found, own: frozenset[str] = frozenset()) -> str | None:
             n for n in (entry.get("edge_info") or {}).get("names") or [] if isinstance(n, str) and n
         ]
         if names and not own.intersection(names):
-            return names[0]
+            return describe.street_label(names)
     return None

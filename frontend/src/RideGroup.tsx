@@ -81,6 +81,7 @@ import {
   PATH_EVERY_MS,
   PATH_MIN_GAP_MS,
   pathDue,
+  leavesLine,
   routeKeyOf,
   sendPath,
   newAlerts,
@@ -373,17 +374,24 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
   // The ride's read, from a read or a post's answer: the dots, the pace and any new alert said at once.
   const ridingRef = useRef(riding);
   ridingRef.current = riding;
+  const leaderRouteSeen = useRef("");
   const onAlertRef = useRef(onAlert);
   onAlertRef.current = onAlert;
   const applyRead = useCallback((got: RideRead) => {
     setRead(got);
     setPace(got.paceMs);
     setPolledAt(Date.now());
-    const fresh = newAlerts(previousAlerts.current, got.alerts);
+    const fresh = newAlerts(previousAlerts.current, got.alerts).map((a) => alertText(a, line, myAlongRef.current, 0, meRef.current));
     previousAlerts.current = got.alerts;
+    // The leader re-routed: said once for each new route that leaves the line this rider is on, which stays as it is.
+    const leaderKey = followKey && got.leaderPath ? routeKeyOf(got.leaderPath.route) : "";
+    if (leaderKey && leaderKey !== leaderRouteSeen.current) {
+      leaderRouteSeen.current = leaderKey;
+      if (ridingRef.current && leavesLine(got.leaderPath!.route, line)) fresh.push(t("The leader changed route. It is on the map."));
+    }
     if (fresh.length) {
       // Essentials: said at once, whatever the announcement level, and felt. Riding, through the ride's own outputs.
-      const text = fresh.map((a) => alertText(a, line, myAlongRef.current, 0, meRef.current)).join(" ");
+      const text = fresh.join(" ");
       const ridingTo = ridingRef.current ? onAlertRef.current : null;
       if (ridingTo) ridingTo(text);
       else setUrgent((u) => ({ text, count: u.count + 1 }));
@@ -393,7 +401,7 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
         // No vibration here.
       }
     }
-  }, [line]);
+  }, [line, followKey]);
   // Seeing the others while the page is in front: at the pace the server sets (2 s on a ride of 20 or fewer, 5 s, slower on a very big ride).
   const poll = useCallback(async () => {
     // In the phone app a ride goes on with the screen locked (lib/nativeShell.ts ridesHidden): its alerts are still read

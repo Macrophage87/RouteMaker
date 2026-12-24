@@ -86,7 +86,7 @@ test("the panel: with a route kept, the table with its better cells said, Use ke
   const same = panel({ rows: null, kept: true, edited: false, onKeep: noop, onUse: noop, onStop: noop });
   assert.match(same, /Route kept\. Change the plan to compare\./);
   assert.doesNotMatch(same, /Use kept route/);
-  assert.match(panel({ rows: null, kept: true, edited: true, onKeep: noop, onUse: noop, onStop: noop }), /compare it with the kept one \(dashed\)/);
+  assert.match(panel({ rows: null, kept: true, edited: true, onKeep: noop, onUse: noop, onStop: noop }), /compare with the dashed one/);
 });
 
 test("App: the kept route is the map's dashed line while comparing, and going back answers with the kept route itself", () => {

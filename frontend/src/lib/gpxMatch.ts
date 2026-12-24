@@ -22,7 +22,7 @@ export const MATCH_MIN_SHARE = 0.5;
 export const MATCH_ACTION = "Snap to the map's streets";
 export const MATCHING_SAID = "Snapping the track to the map's streets and paths…";
 export const MATCH_HINT =
-  "Snap to the map's streets sends the file's line, and nothing else of it, to RouteMaker's router to find the streets and paths it follows; nothing is kept.";
+  "Sends only the file's line to RouteMaker's router. Nothing is kept.";
 
 export type MatchOutcome = { ok: true; line: LonLat[]; share: number } | { ok: false; message: string };
 
@@ -122,15 +122,12 @@ export function fitLine(plan: Pick<ImportedPlan, "reference" | "matched">): LonL
   return plan.matched?.line ?? plan.reference;
 }
 
-/** "Snapped 96% of the track, 12.3 mi (19.8 km), to the map's streets and paths; ..." (US units first). */
+/** "Snapped 96% of the track to streets and paths: 12.3 mi (19.8 km). ..." (US units first). */
 export function matchedSaid(matched: { line: readonly LonLat[]; share: number }): string {
   const length = cumulative(matched.line).at(-1) ?? 0;
-  return (
-    `Snapped ${percent(matched.share)}% of the track to the map's streets and paths, ${formatDistance(length)} in all; ` +
-    "the plan now follows the snapped line. The file itself is kept as it came."
-  );
+  return `Snapped ${percent(matched.share)}% of the track to streets and paths: ${formatDistance(length)}. The file itself is unchanged.`;
 }
 
 export function matchFailedSaid(message: string): string {
-  return `The track was not snapped. ${message} The plan still follows the file's own track.`;
+  return `Not snapped. ${message} The plan still follows the file.`;
 }

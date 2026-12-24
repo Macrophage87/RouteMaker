@@ -336,6 +336,9 @@ export function namePoints(points: readonly LonLat[], isVia: (p: LonLat) => bool
   });
 }
 
+/** A point's name as the points list shows it, in the page's language (`name` stays English: GPX files carry it). */
+export const namingShown = (n: PointNaming): string => (n.number === null ? t(n.name) : t("Stop {number}", { number: n.number }));
+
 /** "End: <note>", "Stop 2: <note>", "Start: <note>", in the app's language (the v0.15.0 end review). */
 export function pointNoted(point: PointNaming | undefined, index: number, note: string): string {
   if (point?.role === "start") return t("Start: {note}", { note });

@@ -722,8 +722,8 @@ alone. Shape comes first and colour second:
   its row too (`MtbTrailLegend`). The tiles' `rough` is a rough surface, not this class. The
   legend has a row for it in the "Traffic stress legend" list (`MTB_LEGEND`,
   `MtbTrailSwatch`: the dots on the base map's earth colour, aria-hidden), and
-  the road panel (`core.segment_info`, `is_mtb_trail`) says "Mountain-bike
-  trail, not used for routes (Gravel and Mountain Goat may use it)" and, in
+  the road panel (`core.segment_info`, `is_mtb_trail`) says "Difficulty:
+  Not rated" and "Routes: Mountain Bike, Gravel, Mountain Goat only" and, in
   `choose()`, prefers a normal drawn way within `DRAWN_PREFERENCE_M` to a
   nearer mountain-bike trail. Routing is unchanged: Gravel and Mountain Goat
   ride the class on the off-road graph, and their route draws over the dots.
@@ -1327,15 +1327,15 @@ order), and nothing asks for hazards.
   everything outside it in Mass Ride mode (`lib/dcBoundary.ts` `DC_MASK_LAYERS`: the coverage
   mask's grey at 0.5 opacity, and a dashed dark edge so the boundary is not told by shading
   alone), over the base map and under its labels and the overlays. In words: the legend and the
-  planner say "Mass Ride planning covers DC only for now. Outside the District of Columbia the
-  map is grayed out and no riders-per-minute figures are drawn." (`MASS_DC_ONLY`). A Mass Ride
+  planner say "Mass Ride planning covers DC only for now. Outside DC the map is gray,
+  with no riders-per-minute figures." (`MASS_DC_ONLY`). A Mass Ride
   route with any vertex, or any stretch's middle, outside the boundary gets "Part of this route
   is outside the area Mass Ride planning covers (DC only for now)." (`outsideDcNote`; a point
   within the border tolerance counts as inside, below): shown in
   the route view (`.mass-outside-dc`, role note) and said with the route's sentence in the
   route's polite live region (`summary.ts` `announceRoute`). Other ride types never get it.
 * **Zooms in Mass Ride mode.** Roads in DC show their riders per minute from zoom 10, busy
-  roads included, by band (focus by zoom, above; `MASS_ZOOM_HINT`); below zoom 10 the legend
+  roads included, by band (focus by zoom, above; `massBandsSaid`); below zoom 10 the legend
   says to zoom in. The legend keeps
   "6-8 mph" (404). Trails, paths, protected bike lanes, bike lanes and alleys are never drawn in
   this mode.
@@ -1516,7 +1516,7 @@ hazards will be marked by riders and will be for this mode only." (325)
   land, and the rail or its casing at least 3:1 beside every band colour (`massStyle.test.ts`). The layers are in
   `massLayerIds`/`massFilters`, so they show in Mass Ride mode only.
 * **In words.** The legend has a "Rider-marked hazards" list (`HazardLegend` in `MassLegend`: swatch,
-  meaning and the look, "Drawn as dotted black rails on both sides of the road."). The road panel has a
+  meaning and the look, "Dotted black rails."). The road panel has a
   `.road-info-hazard` line ("Warning: riders have had serious problems here. Riders' reason: ..."), and its
   status sentence adds "Rider-marked hazard: Warning.". The route answer's `mass_hazards` (`along`, in
   riding order, null on other ride types, Avoid pieces left out) feeds the directions' list ("1 rider-marked
@@ -2158,9 +2158,9 @@ would be a circle and a route through a climb an out-and-back), and needs no reb
   `climb` entry of the description ("At 3.2 mi (5.1 km): Category 4 climb, 0.8 miles
   (1.3 km) at 6.2%, 262 ft (80 m) gained, to the summit at 4.0 mi (6.4 km).", at the
   climb's foot; not a ride-mode cue), and a sentence of the route summary's hills note
-  ("It rides 1 climb: ...", with "Looking for routes through nearby climbs took too
-  long; only some were compared." when its time ran out and "The Climbs layer is not
-  available on this server, ..." without the file). Gains of 1,000 ft or more are
+  ("It rides 1 climb: ...", with "Ran out of time: only some climb routes
+  were compared." when its time ran out and "Climbs data is not available,
+  ..." without the file). Gains of 1,000 ft or more are
   written with a thousands separator on both sides ("2,930 ft (893 m)"; the front end's
   `formatClimb`, which the contour labels follow). `hills_seek.climb_seek` is `near` (climbs in the
   corridor), `asked` (router calls), `found` (routes added) and `limited`, or null
@@ -2445,6 +2445,11 @@ unless named; PLAN.md quotes the owner's words):
 - *The CBD rule* (`routemaker.cbd`, item 104): a sidewalk inside DDOT's Central
   Business District and outside the federal areas and the Architect of the
   Capitol's polygon is closed to bicycles (`rm:no_bicycle=cbd_sidewalk`).
+- *Business-district sidewalks* (`pipeline.business_districts`, `state_law.StateLaw.
+  no_riding_business_sidewalks`): where the state's law bars riding on them (Pennsylvania), a
+  sidewalk in a business district is closed (`rm:no_bicycle=business_sidewalk`), and walked where
+  a trail or link needs it to reach the street. `no_riding_sidewalks` closes every sidewalk the
+  same way (`rm:no_bicycle=banned_sidewalk`).
 - *Road Bike* (the owner, 2026-11-02, replacing the Avoid gravel box of items 91 and 92): its own
   graph (`Variant.PAVED`), where gravel, fine gravel and compacted are Valhalla's `gravel` class
   and winding trails (`routemaker.winding`, 40 degrees of turning per 100 m or more) pay the LTS 3
@@ -3046,8 +3051,8 @@ so it is left for the owner to confirm and is not in this change; only junction 
 its cost, calm miles, severity, ride-time factor and whether the speed was assumed. The
 answer's `intersections` rows carry `calm_mi` and `calm_km`, which the junction list and the
 marker's card show ("Costs 0.74 calm mi (1.19 calm km)"), and `time_band`, the ride time where
-it moved that junction's cost, which they add in words ("more at rush hour", "a little less at
-the weekend", "less at night, when traffic is usually calmer"; 468a). The words give no factor,
+it moved that junction's cost, which they add in words ("more at rush hour", "a little less on
+weekends", "less at night"; 468a). The words give no factor,
 so they hold before and after the rebuild that brings `road_urban` (docs/stress/intersections.md,
 section 7).
 
@@ -3372,11 +3377,11 @@ Round 1's review found four more things the search now does:
   did not run `span`, `long_ride`, `points`, `seeking`, `mass_ride`. Where the
   rider asked for the calm detour (above 80, not Mass Ride) the planner says
   `time`, `untraceable`, `span`, `long_ride` and `seeking` in plain words under
-  the route ("The calmer-route search ran out of time, so there may be a
-  calmer route than this one."; `frontend/src/lib/summary.ts`,
+  the route ("The calmer-route search ran out of time. There may be a calmer
+  route."; `frontend/src/lib/summary.ts`,
   `calmSearchNote`). At 80 or below (the crossing search only), Plan says
   `time`, `untraceable`, `no_route`, `span`, `long_ride` and `split` in one short
-  English line ("The search for a way round busy crossings ran out of time.");
+  English line ("Ran out of time looking for a way round busy crossings.");
   Go says nothing there (2026-11-08 hunt, S6).
 
 **Time, alternates and limits** (live router, 2026-10-01): a calm round is a
@@ -4378,7 +4383,7 @@ the router's `node.traffic_signal` and `edge.traffic_signal` flags):
 |---|---|---|
 | A traffic signal on the node or within 30 m (100 ft) up the rider's approach, short of an earlier junction with a road and not nearer one (hunt J2-1, 2026-11-08: the other direction's stop line just past a signal, mapped with no direction, had made a side street 40 m on a second signal), its other arms a service road's or a trail's included (J2-5: a stroad's signalised shopping-centre entrance had cost nothing; a mid-block signalised footway crossing, a pedestrian light, likewise stops a rider on the road and is priced as a signal by the rider's own road), or a junction the intersection model reads as signalised (a signal up any road's arms, from `/locate`: `intersections.signal_points`; hunt J5, 2026-11-08: a signalised trail crossing with its signal on the road's stop lines had been a 30 s give-way) | by the busiest road there and the ride-time setting (below) | the owner's rides: a year of them, every pass through a signal counted |
 | The rider gives way to a neighbourhood street (unclassified or residential): crossing one as busy as their own, turning onto one where their own street does not go on ahead, or crossing or leaving a path | 8 s | one stop at a steady effort: Fajans and Curry, ["Why Bicyclists Hate Stop Signs"](https://www.accessmagazine.org/spring-2001/bicyclists-hate-stop-signs), ACCESS 18 (2001), 14.2 against 10.9 mph |
-| The same in the District, where the road given way to is unclassified or residential | 4 s | DC lets a rider take a stop sign as a yield (the owner: "bikes aren't required to stop at stop signs if there's no cross traffic"); a slow-and-roll, inferred |
+| The same in the District and Delaware (`core.routing.stop_as_yield`), where the road given way to is unclassified or residential | 4 s | The law lets a rider take a stop sign as a yield (the owner: "bikes aren't required to stop at stop signs if there's no cross traffic"); a slow-and-roll, inferred |
 | The rider gives way to a busier road that does not stop: tertiary, secondary, primary or busier | 12, 20, 30 s | the wait for a gap (the owner: "a stop sign against a busy street without one probably costs more"); one value per class through the day, from the Highway Capacity Manual's two-way-stop levels of service (HCM 6th ed., Exhibit 20-2: A up to 10 s, B 10-15, C 15-25, D 25-35); inferred |
 | The rider on the busier road, a side road from one side, a turn off a through street at a T onto one no busier, a turn off onto a quieter street, driveways and alleys | 0 | |
 
@@ -4408,9 +4413,8 @@ in many of the suburbs, the light cycles are a lot longer than what you'd find i
 owner's rides, the stopped time at a red was a median of 19 s at 4 signals on the
 District's and Baltimore's grids, 52 s at 21 suburban signals and 66 s (mean 68 s) at the 16
 crossings of big suburban roads; arrivals on green do not show, so the wait per arrival there is inferred at
-about 45 to 55 s. Outside the District, Baltimore City, Alexandria and Arlington
-(`core.city_limits`: the District's OpenStreetMap boundary, the other three the Census
-Bureau's county boundaries, docs/SOURCES.md) a signal's wait is
+about 45 to 55 s. Outside the major cities (`core.city_limits`: 100,000
+people or more and 3,500 or more a square mile, docs/SOURCES.md) a signal's wait is
 (`junction_delay.signal_wait`):
 
 | At the signal, outside the cities | Wait at a red | Ranked |
@@ -6418,7 +6422,7 @@ boxes are then `display: contents`).
 - **Never folded:** the points notice, a point's own warning (federal land), Mass Ride's DC-only line, and every route warning, why the calm search
   stopped short among them. The routes to choose
   from are listed open. Only what the route is, not what to act on, waits behind Details (how the calm search went, a loop's repeats, a mild detour).
-- **After a change** the figures dim, Reset's row stays at the top of the sheet and says "These figures are from before your change.", and the map bar's
+- **After a change** the figures dim, Reset's row stays at the top of the sheet and says "Figures from before your change.", and the map bar's
   Update route folds the card and scrolls to the numbers.
 - The Directions fold is a later part (`app/later.tsx`), which pays for the card in the first load; if its code does
   not arrive, its row says so with Try again. Plan's "?" sheet of keys is one too.
@@ -6836,7 +6840,7 @@ Tests: `lib/sidebar.test.ts`.
   page at once. `barCurrent` (`lib/sidebar.ts`) decides which bar button is current.
 - **Decided, ready to change.** The theme is the rider's choice in Settings > Display > Colors
   (`lib/themeClock.ts`, kept on the device as `routemaker.theme`): by default **Sunrise and
-  sunset**, light by day and dark from sunset to sunrise at the region's centre (the owner,
+  sunset**, light by day and dark from sunset to sunrise where the rider last was, else in DC (the owner,
   2026-11-01: "Set the default color mode to adjust by time of day", "do sunrise/sunset"); or
   **Phone's setting** (the system's light or dark, followed live, as 384 had it), **Always
   light** or **Always dark** (the owner, 2026-11-01: "There's the ability to use whatever
@@ -7288,8 +7292,8 @@ it gave 58.0 mi, 0.24 mi and 7.2 mi, which is the router again, leg by leg, with
 - **If no route fits the target** (267, "Least-stress route, flagged (Recommended)"): the least
   stressful route found within the ceiling, in the 258-262 order (`refine.calmer`, the shorter on a
   tie), is answered with `calm_search.fits: false`, `calm_search.no_fit: true`,
-  `limited: "target_distance"` and `over_target_m` ("No route within your target distance ... This is the least stressful one found.
-  It is X mi over your target."), and nothing is searched. Not the shortest, as before 267.
+  `limited: "target_distance"` and `over_target_m` ("No route found within your target of ... This is the least stressful one.
+  X mi over your target."), and nothing is searched. Not the shortest, as before 267.
 - **If not even one is within the ceiling** (298(2), "Calmest found, flagged (Recommended)"): the
   least stressful of all the routes found (the same order, then the shorter) is answered, flagged
   the same way (`no_fit: true`, `over_target_m`), so "the least stressful one found" is true here
@@ -7297,7 +7301,7 @@ it gave 58.0 mi, 0.24 mi and 7.2 mi, which is the router again, leg by leg, with
   none of them can be read. These readings, like `settle`'s and a long plan's final reading, stop
   at `refine.late_deadline(ctx)` (the deadline less `REFINE_TRACE_RESERVE_S`).
 - **`calm_search.no_fit`**: true only where no route within the target was found, false where one
-  was, null with no target. The front end keys its "No route within your target distance"
+  was, null with no target. The front end keys its "No route found within your target"
   sentence on it. After the dodge pass it is cleared only where the route now fits.
 - **`calm_search.limited`**: `"target_distance"` is the no-fit answer's alone. `"ceiling"` is its own
   code: the exclusion search's next round found only routes past `ceiling_m`, so it stopped there.
@@ -7593,9 +7597,8 @@ ride type and dials are still those it was asked for, and only if it fits them (
 already best commits nothing. What came of it is the Points notice (a status, so it is seen and said
 once; cleared when the points change again): each stop that moved, by place name or coordinates, with
 its old number, how many stayed, and what it saves (`bestOrderSaid`; an order no quicker, chosen for
-its cost, says "but on calmer or flatter roads"; an order by riding time alone says why), for example "Stops put in the
-best order: Stop 1 is now Eastern Market (was Stop 2), Stop 2 is now Union Market (was Stop 1). The
-other stop stays where it was. About 12 min less riding, 1.0 mi (1.6 km) shorter. Undo puts the old
+its cost, says "but on calmer or flatter roads"; an order by riding time alone says why), for example "Best order: Stop 1 is now Eastern Market (was Stop 2), Stop 2 is now Union Market (was Stop 1). The
+other stop stays. About 12 min less riding, 1.0 mi (1.6 km) shorter. Undo puts the old
 order back." An order already best, an answer by straight line, a refusal and a ride changed meanwhile
 each say so there.
 Each via point stays on the leg it shapes, the other way round where the new order rides that leg
@@ -8695,7 +8698,7 @@ and the junction list never see them.
   intersections as tables"), with captions and header cells. C and I read the Shift key,
   not the letter's case, so Caps Lock does not reverse them. A source line under the
   chart cites USGS 3DEP and, on a Mass Ride, OpenStreetMap lane counts and DC Bike Party
-  counts ("indicative (level roads about ±25%; hill adjustment not yet checked)"). The
+  counts ("Level roads: about ±25%. Hill adjustment: not yet checked."). The
   summary's stress shares and the climbs' Stress column say the map's class
   ("traffic-free path", "unpaved, LTS 2"), as the key and the sentence do; a path rated
   Avoid is "Avoid" ("unpaved, Avoid"), as `routeColours.spanClass` draws it.
@@ -8809,8 +8812,8 @@ road needs the ride size over the longest hold accepted, `RIDE_HOLD_MINUTES` (5,
 lane, 99), 20 at 100 riders, 400 at 2,000. It is drawn across the riders chart as a long
 dash in the text colour over a casing in the panel's colour (one of the two is 3:1 against
 every band), with "100 needed for 500 riders" at its left, told from the dotted band guides
-by its dash and its words; the axis rises to fit it (`ridersTop`). The key says "Dashed line
-(proposed): about 100 a minute, what 500 riders need to pass a junction within 5 minutes"; the summary
+by its dash and its words; the axis rises to fit it (`ridersTop`). The key says "Dashed (proposed):
+about 100 a minute gets 500 riders past a junction in 5 minutes"; the summary
 says the hold is a proposal, not yet confirmed, and how much of the route with a figure is below it and from where (`needSentence`,
 `belowNeed`: a stretch counts by the mean of its two samples; Avoid, untraced and outside-DC
 stretches have no figure and are not counted); the scrub adds "below the proposed 100 needed for
@@ -8842,7 +8845,7 @@ not checked for intersections." where it was not, and "intersections not checked
 corkers needed are not known" with no crossings; where only the flagged junctions were
 found, every reading says so too: "Mile 1.2: at least 2 corkers holding 1 junction at once
 (500 riders, group about 1,560 ft (475 m) long; only flagged junctions were found)", and the
-key adds "Only flagged junctions were found, so the load may be low"); elevation, "Mile 1.2: elevation 341 ft (104 m), grade 6%."
+key adds "May be low: only flagged junctions were found"); elevation, "Mile 1.2: elevation 341 ft (104 m), grade 6%."
 The summaries split the old one: riders (narrowest and typical figures, outside DC, Avoid,
 and "Part of the route could not be traced, so its width is not known." where it was not),
 corker load (the intersections and how many need corkers, the group's length at the ride
@@ -8851,7 +8854,7 @@ and how they are counted; with no junction needing corkers it says "No junction 
 corkers was found where the route was checked." wherever part was not checked, never that
 none are needed), elevation (range, steepest, climbs); `summaryText(.., "mass")` is
 unchanged, pinned word for word in the tests. The key names the dotted line ("Dotted line:
-2 corkers at once, half the chart's height"). The intersections table gains a "Corkers held at
+2 corkers"). The intersections table gains a "Corkers held at
 once when the head reaches it" column ("4 at 2 junctions", or "None"). Colour is never the only cue: the load is
 one series with its line, the ticks are shapes at places, the unchecked block has a hatch,
 frame and word; in forced colours the step line, ticks, half line and the unchecked frame
@@ -9107,23 +9110,28 @@ while it is open. The two were wide planner buttons before 450. Each way opens
 `RoadInfoDialog.tsx`, the platform's modal `<dialog>`: the focus goes to its heading,
 Escape and Close close it and the focus goes back to what opened it, Tab stays inside.
 It opens compact (the owner: "a bit wordy and I have to scroll"), so the common case fits
-a phone without scrolling: the name and kind ("Main road, nearest the spot you picked"),
+a phone without scrolling: the name and kind ("Main road"; by keyboard "Main road, nearest the map center"),
 then a top row of real buttons (441n), "Set as start", "Set as end" (not in a loop) and
 "Add as stop", which put the spot (the map's center by keyboard) in the plan as the search's
 Start / Destination / Stop choice does (`applyPlace`: loop-aware, the coverage check, the
 cap; an unavailable one is `aria-disabled` with its reason beside it and as its
 description), say "Stop 2 set here." and the like, and close the panel, the focus going
-back to what opened it (the map, after a long press); then the API's `summary` as a list, one short line a fact with no source under it
+back to what opened it (the map, after a long press). Then (2026-12-24, one label and value a line): what stops or
+warns a rider ("Bikes: Not allowed, military area", "Walk your bike", "Watch for"), the big level, the facts in view
+(`cardFacts`: lanes, speed limit, cars a day, bike lane, bus lane, pavement; "estimated" beside an estimate, the source
+and note behind each (i)), bike access and the other `summary` lines, the raters' why word for word (under the level on
+a path and on Avoid), and the evidence line; the setting and the unmapped shoulder, lane width and parking are in Details
+and sources. An older API's `summary` is a list, one short line a fact with no source under it
 ("Traffic stress: LTS 3 · For experienced cyclists", "Why", "Speed", "Lanes", "Traffic:
 22,000 a day (DDOT 2024)", "Bike lane", "Surface" off a plain paved road, "Bikes: Allowed"
-or "Not allowed — military area", and "Room for: About 160 riders a minute" on the Mass Ride map
+or "Not allowed, military area", and "Room for: About 160 riders a minute" on the Mass Ride map
 only); a line with nothing useful is left out, but bike access is always said. A nearby
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
 way's OSM id and distance, and the credit; then the bottom action row (441m), links drawn
 as buttons: "Street View" (its privacy note its description) and "Edit in OSM"
 (`https://www.openstreetmap.org/edit?way=ID`, hidden without a way id, its note "Needs an
-OpenStreetMap account; don't copy from Google Street View"). "Change LTS" is an instance
+OpenStreetMap account. Don't copy from Google Street View."). "Change LTS" is an instance
 admin's third button in the row (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
 the suggestion setting allows gets "Suggest a change" there instead (SuggestChange.tsx,
 `core.suggestions`; the admin reviews in the Settings sheet, SuggestionReview.tsx, and "Send to
@@ -9296,7 +9304,21 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
 - **Options.** Riding the whole way is always one option. Up to three transit trips are added,
   quickest total first, one per distinct sequence of boardings. A trip has one or two transit legs,
   with a same-stop change or a walk or ride of up to 400 m (1,300 ft) between them.
-  - Own Bike + 🚆🚌 never walks and never leaves the bike.
+  - Own Bike + 🚆🚌 takes the bike the whole way and never walks, but for one trip: where a train or
+    bus on the way takes no bike (a ban, a system or route that never does, a station with no way in
+    for one), it also offers riding to the station, parking there, going on foot, then walking or
+    taking a bikeshare bike at the far end, whichever is quicker (`core.transit._parked`). At most
+    one, and only if it is quicker than every transit trip that takes the bike (as with those, riding
+    the whole way may be quicker still). It is ranked as if
+    10 min slower, and comes first only where it saves more than 10 min in time over the best trip
+    that takes the bike, whatever that one's own ranking costs (`in_order`); it counts 2 min to park
+    (`PARK_PENALTY_S`, `PARK_S`: our defaults, not measured). The bikeshare docks are asked for only
+    once a barred trip is found on foot. The
+    API marks it: `parked_at` and `parked_note` on the option ("No bikes on this train: park yours
+    at Paoli."), `parks_bike` on the step. A trip with stops
+    never parks: a round trip would end at home without the bike. The app asks for the same on
+    its last leg, planned alone from the stop (`keep_bike`), and a ride with the bike under way
+    never changes itself to a trip that parks it (`lib/tripCheck.ts`).
   - Bikeshare + 🚶🚆🚌 docks before boarding. Each end is a walk or a bikeshare ride, whichever is
     quicker. It also offers walking the whole way (`transit.WALK_ONLY`) when walking is the
     quickest option or the trip is under 1 mi (1.6 km) in a straight line (`WALK_ONLY_M`). The walk
@@ -9307,7 +9329,8 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     🔴 18 min", and a screen reader hears "walk 4 minutes, bikeshare 12 minutes, Red Line 18
     minutes". The marks live in one module, `lib/transitMarks.ts`, shared with the station popups:
     🚶 walk, 🚲 bike, Metro by line colour (🔴🟠🔵🟢🟡⚪), a bus "🚌C53", MARC and VRE "🚆Penn",
-    "🚆Fredericksburg", Light RailLink 🚈, Metro SubwayLink 🚇.
+    "🚆Fredericksburg", Light RailLink 🚈, Metro SubwayLink 🚇, a ferry
+    "⛴️Rockaway" (the boat alone where the line has its system's name).
   - The rider's choice goes back as `transit_option`. A stale key falls back to the quickest, with
     a note.
 - **Calendars.** Each service's days come from `calendar.txt` and `calendar_dates.txt` for 45 days
@@ -9398,7 +9421,12 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
 - **Clock times.** A departure's clock ("1:30 am") is the wall time of its service day's minute,
   so a daylight-saving night says the time the station clock shows.
 - **Blackout dates.** Own Bike + 🚆🚌 takes no bike on Metro on them ("Bikes aren't allowed on
-  Metro today (July 4)."); Bikeshare + 🚶🚆🚌 still rides Metro on foot.
+  Metro today (July 4)."): a Metro trip that day parks the bike at the station. Bikeshare +
+  🚶🚆🚌 still rides Metro on foot.
+- **Bans by day, hour and direction.** A system's `bike.bans` in systems.json (`core.transit_bans`,
+  whose docstring has the keys; `tests/data/transit_bans.json` has nine agencies' real rules).
+  Each trip is judged by its own times: "arriving" by when it reaches the first of the stations
+  named, "leaving" by when it leaves the last. No system has bans yet.
 - **Departure in the app.**
   - The panel shows the departure in words (`lib/departure.ts`). Under 5 min to spare it adds a
     mm:ss countdown and the spare time (`DepartureTimer.tsx`).
@@ -9411,7 +9439,20 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     default, unmeasured) past it and with a recent fix, that it may have left. Nothing is planned again.
 - **Trains before the followed line** (walk, Metro, then a share bike). `lib/rideTrip.ts` gives the
   steps before the line as `approach.parts`, and Ride follows them with the same code as those after
-  it (`lib/onward.ts`), then hands over to the line.
+  it (`lib/onward.ts`), then hands over to the line. Distances and times here are our defaults, unmeasured.
+  - A walk ends at its own end: no turn left to say, or within `WALK_TURN_DONE_M` (10 m) of the end with one
+    left. Only a rough fix ends it anywhere in the station. The bike at the dock is told to be taken within
+    `WALK_DONE_M` (25 m) of it, or the fix's accuracy.
+  - With no GPS on the platform, the minutes into the station ("enter" step) count before the train's clock.
+  - `missedStop` says once that a stop seems past, or not reached yet, after `MISSED_MS` (15 s) of good fixes
+    `MISSED_M` (400 m) from the way on. It asks for no route. Past `OFF_LINE_M` (600 m) from the line
+    (`lib/onBoard.ts`), the timetable moves nothing.
+  - Boarded at another of its stops (`onNextLeg`: past its first stop, over 150 m from the walk's line), nothing is missed, and it is
+    followed at the walk's end or its time over. A train's walk is over by its time within `STATION_QUIET_M` (250 m) of the station.
+  - The pick-up dock's count (`lib/dockWatch.ts`) is asked at the first fix, each minute, and once more within
+    `NEAR_DOCK_M` (100 m), and shown on the card.
+- **Bus stop names.** The feed writes "M St NW+31 St NW"; `core.transit.bus_stop_name` makes it
+  "M St NW & 31st St NW" as the feed is loaded.
 - **Closed stations.** `GET /api/transit/closures` lists the rail stations with no service all day,
   and `lib/railClosures.ts` matches them to the map's stations.
   - On the map, a closed station is struck through, grey and named "(closed)".
@@ -10586,7 +10627,7 @@ short, plain words, one idea to a sentence (a full stop, not a semicolon or a co
 ideas), with no idioms ("carry on", "ride off", "Ride on.", "hand on", "went without"), and keep
 the spoken cues as short as they can be. The first pass (2026-11-08) reworded 20 phrases: the
 pauses' "Press Resume to continue" and "It starts again when you move", "You are at the start of
-the ride.", "Continuing with the stops as marked.", the off-route and failed re-plan cues
+the ride.", the off-route and failed re-plan cues
 ("Off the planned route. Finding a new way.", "No new route found. Go back to the planned
 route."), the weak-GPS list, the screen-on notes ("Set your phone to keep it on for this ride."),
 Detour here's help, the leader's line and Share live's no-leader lines, My Go's failed save and
@@ -10776,7 +10817,7 @@ added; every figure below is our default, unmeasured.
   but never its "now", so a reckoning that ran ahead still gets the real "now" at the turn, and nothing is
   dropped as passed on a guess. A stop, the end and road notes wait for a real fix; nothing goes off route or
   re-plans on a guess. The weak-GPS note waits until the estimates end where they can run (`weakNoteAfterMs`).
-  The cue bench's weak-GPS variant rides it.
+  The cue bench's weak-GPS variant rides it. A jog's later turn gets its own "About here: ..." once reckoned past the turn before it.
 - **Standing still is not weak GPS** (`gpsStill.ts` `stillAtLight`, Stephen 2026-11-28: the note came at red
   lights). A rough fix (over `POOR_FIX_M`) after a slow last good fix (a real speed under 2 m/s), with no speed of its
   own (or under 0.5 m/s) and the last good spot inside its accuracy circle (capped at `STILL_RADIUS_M`, 60 m), restarts the weak-GPS clock as a good fix
@@ -10792,13 +10833,19 @@ added; every figure below is our default, unmeasured.
   where the turn's "now" is due within 2 s (`SAID_LATE_S`); a turn first spoken of that late gets its "now" at once.
   A turn due within 6 s of reaching a stop is said in the stop's sentence (`STOP_THEN_TURN_S`): "Stop 1, then left onto
   ...". A stop the line leaves back over the same points (`turnsBack`) says "Make a U-turn." too: the API says a U-turn
-  within a leg, never where one leg ends and the next begins. Our defaults, unmeasured.
+  within a leg, never where one leg ends and the next begins. `SPOKEN_PER_S` (14 characters a second) decides when a
+  stop's sentence is shortened. Our defaults, unmeasured.
 - **Safety warnings are never dropped for another cue** (`isWarning`: a flagged junction or road, a walk, a bike
   lane's end, a route note's caution). The throttle never holds one; the voice keeps it in a line of its own
   (`Voice.kept`), after a turn's sentence and before any other, says it again if a turn's "now" cut it off, and drops
   it only once past. One within 30 m past a turn is said with the turn's "now" (`WARNING_WITH_TURN_M`), a
   flagged junction there by its junction alone (`junctionText`). The cue
   bench's `warning` rule lists one that was never said.
+- **Snow or ice reported ahead** (`iceAhead.ts`, the owner, 2026-12-24): a rider's current report within 40 m of the
+  line (`ICE_NEAR_M`, the server's `NEAR_M`) is said once, as a road hazard is, and the cold alone never; the reports are
+  asked by the whole route's box, whatever the weather, at the start, every 5 min and after the rider's own report.
+  Reports within 150 m of one said (`ICE_CLUSTER_M`) are not said again unless worse. The turn card's small line leads
+  with what to do: "Walk the bike in 450 ft: snow or ice."
 - **A missed turn, and the way back to a re-route's start** (`navigate.ts`): `RideState.missed` is the last turn
   while a sure fix is over half the off-route distance from the line near it; the card and the lock-screen card stay
   on that turn, with no distance, and the next turn's warning waits. Not where the rider's heading is the line's own past the turn (a wide road drawn
@@ -10806,7 +10853,39 @@ added; every figure below is our default, unmeasured.
   set while the rider, not yet on a re-route's line, rides to its start (the U-turn made): neither off route nor
   alongside, distances count from the rider, and the U-turn leaves the card. It takes two fixes in a row and 10 m, or
   1.5 x the accuracy, nearer than the farthest point (`towardStart`; half that where the heading agrees), so GPS noise
-  on a slow ride away never clears off route or drops the re-route under way.
+  on a slow ride away never clears off route or drops the re-route under way. A turn also stays on the card until
+  `TURN_HELD_M` (5 m) past it, so the turn after it never shows for a moment before the miss is seen.
+- **A ride to a dock** (`Cue.dock`, set by RideMode on a share bike's ride): the line's end is said early, "In 500 feet,
+  dock at Eastern Market Metro.", by the far-side destination's rule (60 m past the last turn, not within 45 m).
+- **"Finding a new way"** is said with off route only where a re-route is asked for at that fix (`ReplanGate.ready`); held
+  back by the gate, only "Off the planned route.", or on the way back along the line, "Make a U-turn."
+- **Resumed while waiting for a train** (`onwardResumed`): a train not seen boarded waits `STALE_MS` (90 s) from the resume for a fix, then
+  goes by the timetable from the planned departure.
+- **Closures and turns** (`navigate.ts` `closureAt`): a closure the route goes round (`Cue.parts`, a work zone with no
+  length), or one starting within `CLOSED_AFTER_TURN_M` (150 m) past a turn, is said with that turn's first warning
+  and shown on its small line, never in the turn's place. That sentence is kept as a safety warning is; past the turn, the closure alone.
+- **The wrong way** (`wrongWay`): off route by riding back along the line (`backAtM`, or `backing`, near fixes going
+  back in a row). **No fixes at all**: `GPS_SILENT_MS` (10 s) after the last one from a moving rider, the silence is
+  weighed as a rough fix (`RideMode.tsx` `checkSilence`); never standing still, hidden in a browser, or on transit.
+  Nor for `STILL_MS` (3 min) after a good fix under `STILL_BRAKING_MS` (4 m/s), a likely red light; past that the note, with no turn estimated.
+- **Legs drawn by hand** (`drawn_legs`): one cue, "No directions for the next ...", and off route only `DRAWN_OFF_M`
+  (300 m) from the straight line. Only its own end waits for the rider to be at the place; other legs' stops and the end do not.
 - **A walk's turns** (`walkCues.ts` `turnsAlong`) go on the leg their own point is on, in the API's order, since a
   walk may double back a few feet beside itself. The last walk has arrived with 25 m of it left, or the fix's accuracy up
-  to 40 m; within 40 m as the crow flies counts only off the walk's line or on a fix over 50 m (`onward.ts`).
+  to 40 m; within 40 m as the crow flies counts only off the walk's line or on a fix over 50 m (`onwardFollow.ts`). No walk after the line is over with a crossing or turn
+  ahead on good fixes (a turn within 10 m of its end, once said, is as good as made); a rough fix ends it only 15 s after the last good one
+  (`WALK_ROUGH_MS`, our default, unmeasured), its time limit always. On the server
+  (`walk_turns.py` `turns_of`) a turn is where its maneuver begins
+  along the line, not at the nearest vertex: a run that passes one corner out and back had the return's turn at once
+  after the outbound one. A street goes by its name, not its number (the router gives US 29 before K Street:
+  `describe.street_label`), and a turn onto a way with no name says path, sidewalk, service road or alley where the
+  map says so.
+- **On foot, which way to go** (`walkCues.ts` `footStep`, for a walk's line and Walk's and Run's own): once on the
+  line, "Head north." (over the first 30 m or to the first turn; not with a turn within 6 m); to a walker going away
+  from the line, once until back on it, "The planned route is 350 feet to the southwest." (off it, 30 m farther than
+  at the nearest and a minute later). Both are shown over the map too. Never off route, alongside or a re-plan. Our defaults, unmeasured.
+- **A crosswalk names the road it crosses** (`beside_roads.py` `road_crossed`): one more `/locate` a route with
+  crosswalks, for the road within 15 m (our default, unmeasured) of up to 12 of them, at most a second; no answer, no name.
+- **Short busy stretches** (`navigate.ts` `BUSY_MIN_M`, 50 m, our default, unmeasured): one at LTS 3 with no flag, over
+  about when it is heard, is not said, nor the "calmer riding" after it. LTS 4, Avoid, and a flagged road, junction or
+  crossing always are.

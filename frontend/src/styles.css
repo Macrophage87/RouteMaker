@@ -35,6 +35,7 @@
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
   --rail-ring: #1f2937; /* the station icons' ring, in the legend */
   --commuter-tile: #7e22ce; /* a commuter bus stop's tile, in the legend (transitStops.ts COMMUTER_TILE); 7.0:1 on --bg */
+  --dock-tile: #0f766e; /* a ferry dock's tile, in the legend (transitStops.ts DOCK_TILE) */
   /* The focus ring on the map (its markers, controls, credits and canvas): the
      map is the light Protomaps flavour in both themes, so this ring is the same
      in both, dark outside with a white ring inside, never --focus (amber in the
@@ -68,6 +69,7 @@
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
   --rail-ring: #e5e7eb;
   --commuter-tile: #a78bfa; /* COMMUTER_TILE_DARK_MAP; 6.1:1 on --bg */
+  --dock-tile: #5eead4; /* DOCK_TILE_DARK_MAP */
 }
 
 /* The accessibility switch is on (OWNER-DECISIONS 211): stronger panel borders
@@ -763,6 +765,7 @@ progress.planning {
 
 .feature-hover-detail {
   margin: 4px 0 0;
+  white-space: pre-line;
 }
 
 .feature-hover-profile:empty {
@@ -1823,6 +1826,19 @@ dialog.ride-types::backdrop {
 .info-bullets li + li {
   margin-top: 2px;
 }
+.hint-lines > span {
+  display: block;
+}
+.hint-lines > span + span {
+  margin-top: 5px;
+}
+.info-bullets.notice {
+  padding-left: 26px;
+}
+.gpx-import,
+.gpx-facts {
+  margin-top: 8px;
+}
 
 .dial-now {
   font-weight: 400;
@@ -2235,7 +2251,23 @@ dialog.go-spot {
 }
 
 .road-info-line {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  gap: 8px;
   overflow-wrap: anywhere;
+}
+
+/* What stops or warns a rider, over the level. */
+.road-info-first {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--notice-bg);
+  color: var(--notice-text);
+  font-weight: 600;
+}
+
+.road-info-first .road-info-line {
+  grid-template-columns: auto 1fr;
 }
 
 .road-info-label {
@@ -2487,7 +2519,15 @@ dialog.go-spot {
   margin: 0;
 }
 
+.suggest-notes {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+}
+
 .road-info-notes {
+  list-style: none;
+  padding: 0;
   margin: 6px 0 0;
   font-size: 0.8125rem;
 }
@@ -2807,6 +2847,27 @@ ul.station-links {
   list-style: none;
   margin: 6px 0 0;
   padding: 0;
+}
+/* A movement to a row: its name, its level, its wait. */
+.junction-card-moves li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+.junction-move-mine {
+  flex-basis: 100%;
+  font-size: 0.85em;
+}
+.junction-move-label {
+  flex: 1 1 8em;
+}
+.junction-move-level {
+  min-width: 3.8em;
+}
+.junction-move-wait {
+  min-width: 5.4em;
 }
 .junction-card-yours {
   font-weight: 700;
@@ -4795,6 +4856,11 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   flex: 1 1 14em;
 }
 
+/* A place row's facts, one a line. */
+.row-line {
+  display: block;
+}
+
 /* Find food (lib/foodFinder.ts): the search row as the place search's; the list as the nearest list's. */
 .food .food-search input[type="search"] {
   box-sizing: border-box;
@@ -4885,6 +4951,8 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   min-height: 0;
   max-height: 50%;
   overflow-y: auto;
+  /* Words hidden in it stay in it: hanging out below, they made the page scroll, and the map went off the screen. */
+  position: relative;
 }
 
 .ride-controls {
@@ -6878,6 +6946,16 @@ dialog.plan-ride-settings h2:focus {
   border: 1px solid var(--border);
   white-space: normal;
 }
+.station-choice-name {
+  display: block;
+  font-weight: 700;
+}
+/* Its facts, one a cell, two across. */
+.station-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
+  gap: 0 12px;
+}
 .station-choice.chosen,
 .station-choice[aria-pressed="true"] {
   border: 3px solid var(--text);
@@ -7080,6 +7158,9 @@ dialog.plan-ride-settings h2:focus {
 }
 .junction-avoid {
   padding: 4px 0;
+}
+.junction-avoid p {
+  margin: 2px 0 0;
 }
 
 /* The road panel on an Avoid-rated junction (the owner, 2026-10-10): a strong warning first. */
@@ -9281,6 +9362,11 @@ details.fold > summary .icon {
   font-weight: 700;
   border: 2px solid var(--accent);
 }
+.transit-option-note {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
 .transit-option[aria-disabled="true"] {
   cursor: progress;
 }
@@ -9698,6 +9784,12 @@ details.fold > summary .icon {
 }
 .closure-list {
   padding-left: 1.2em;
+}
+.closure-list li + li {
+  margin-top: 10px;
+}
+.closure-list p {
+  margin: 2px 0 0;
 }
 
 /* Share as image (ShareCardDialog): the choices, the preview at the dialog's width, then the buttons. */
@@ -11365,6 +11457,7 @@ summary.closure-notices-heading {
 }
 
 .log311-place {
+  white-space: pre-line;
   margin: 0 0 4px 32px;
   overflow-wrap: anywhere;
 }
@@ -12839,10 +12932,6 @@ button.route-note:focus-visible {
   margin-top: 8px;
 }
 
-.road-facts-plain {
-  margin: 0 0 6px;
-}
-
 .road-facts-evidence {
   display: flex;
   flex-wrap: wrap;
@@ -12899,6 +12988,35 @@ button.route-note:focus-visible {
 
 .road-facts-text {
   overflow-wrap: anywhere;
+}
+
+/* The road card's fact lines: label, value and the (i), the opened note under them. */
+.road-facts-card {
+  margin-top: 8px;
+  border-top: none;
+}
+
+.road-facts-card + .road-info-summary {
+  margin-top: 3px;
+}
+
+.road-facts-card:not(.road-facts-unmarked) + .road-info-summary {
+  padding-left: 22px;
+}
+
+.road-facts-card > .road-facts-row {
+  grid-template-columns: 14px 6.5em 1fr 36px;
+  padding: 3px 0;
+  border-bottom: none;
+}
+
+.road-facts-unmarked > .road-facts-row {
+  grid-template-columns: 6.5em 1fr 36px;
+}
+
+.road-facts-card .road-facts-detail {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
 }
 
 .road-facts-estimated {
@@ -12981,6 +13099,7 @@ button.route-note:focus-visible {
 
 .road-level-why {
   margin: 8px 0 0;
+  overflow-wrap: anywhere;
 }
 
 /* Check a route (CheckRoute.tsx): an opened file's busiest stretches, each with its calmer way and Use this way. */
@@ -13221,11 +13340,13 @@ button.route-note:focus-visible {
 /* The Intervals key (lib/intervals.ts): a short swatch and its words, never the stress key's three columns, which
    squeezed the words into the 52 px figure column (the owner's screenshot, 2026-11-18). Its minute bands take the
    dark map's brighter pinks in the dark theme (lib/darkPaint.ts). */
-.legend.intervals-legend li {
+.legend.intervals-legend li,
+.legend.scenic-legend li {
   grid-template-columns: 24px 1fr;
 }
 
-.legend.intervals-legend li > .stress-label {
+.legend.intervals-legend li > .stress-label,
+.legend.scenic-legend li > .stress-label {
   grid-column: 2;
 }
 :root.theme-dark .intervals-swatch-0 {

@@ -80,15 +80,15 @@ test("a new order says each stop that moved, by name, how many stayed, what it s
   );
   assert.equal(
     said,
-    "Stops put in the best order: Stop 1 is now Eastern Market (was Stop 2), Stop 2 is now Union Market (was Stop 1)." +
-      " The other stop stays where it was. About 12 min less riding, 1.0 mi (1.6 km) shorter." +
+    "Best order: Stop 1 is now Eastern Market (was Stop 2), Stop 2 is now Union Market (was Stop 1)." +
+      " The other stop stays. About 12 min less riding, 1.0 mi (1.6 km) shorter." +
       " Undo puts the old order back.",
   );
 });
 
 test("a loop's last stop is said too, and named as a stop", () => {
   const said = bestOrderSaid([S, A, B], answer({ order: [0, 2, 1], changed: true, before_s: 900, after_s: 600 }), names, true);
-  assert.match(said, /^Stops put in the best order: Stop 1 is now Eastern Market \(was Stop 2\), Stop 2 is now Union Market \(was Stop 1\)\./);
+  assert.match(said, /^Best order: Stop 1 is now Eastern Market \(was Stop 2\), Stop 2 is now Union Market \(was Stop 1\)\./);
   assert.match(said, /About 5 min less riding\./);
   assert.doesNotMatch(said, /stays? where/, "every stop moved");
 });
@@ -97,7 +97,7 @@ test("a stop with no name is said by its coordinates, and several unmoved stops 
   const D: LonLat = [-77.015, 38.9];
   const said = bestOrderSaid([S, C, A, B, D, E], answer({ order: [0, 4, 2, 3, 1, 5], changed: true }), names, false);
   assert.match(said, /Stop 1 is now the point at 38\.9000, -77\.0150 \(was Stop 4\), Stop 4 is now the point at 38\.9000, -77\.0200 \(was Stop 1\)\./);
-  assert.match(said, / The other 2 stops stay where they were\./);
+  assert.match(said, / The other 2 stops stay\./);
 });
 
 test("an order already best says so; straight-line answers say what they are", () => {
@@ -109,11 +109,11 @@ test("an order already best says so; straight-line answers say what they are", (
     false,
   );
   assert.match(straight, /0\.6 mi \(1\.0 km\) shorter in straight lines\./);
-  assert.match(straight, /riding times were not available, so this is by straight-line distance\./);
+  assert.match(straight, /By straight-line distance: riding times were not available\./);
   assert.doesNotMatch(straight, /less riding/);
   assert.match(
     bestOrderSaid([S, A, B, E], answer({ by: "straight_line" }), names, false),
-    /^The stops are already in the best order\. The router's riding times were not available/,
+    /^The stops are already in the best order\. By straight-line distance/,
   );
 });
 
@@ -126,7 +126,7 @@ test("a quicker order that is longer says it is longer; an unknown saving is lef
     names,
     false,
   );
-  assert.match(unknown, /\(was Stop 1\)\. The router could not weigh traffic stress and hills for these stops, so this is by riding time alone\./);
+  assert.match(unknown, /\(was Stop 1\)\. By riding time alone: stress and hills could not be weighed\./);
 });
 
 test("an order chosen by the router's cost that rides longer says it is calmer or flatter", () => {
@@ -157,7 +157,7 @@ test("an order by riding time alone says it did not weigh stress and hills", () 
     names,
     false,
   );
-  assert.match(said, /About 5 min less riding\. The router could not weigh traffic stress and hills for these stops, so this is by riding time alone\. Undo/);
+  assert.match(said, /About 5 min less riding\. By riding time alone: stress and hills could not be weighed\. Undo/);
   assert.doesNotMatch(said, /more riding|calmer/);
   const slower = bestOrderSaid(
     [S, A, B, E],
@@ -166,11 +166,11 @@ test("an order by riding time alone says it did not weigh stress and hills", () 
     false,
   );
   assert.doesNotMatch(slower, /more riding/);
-  assert.match(bestOrderSaid([S, A, B, E], answer({ by: "riding_time" }), names, false), /^The stops are already in the best order\. The router could not weigh/);
+  assert.match(bestOrderSaid([S, A, B, E], answer({ by: "riding_time" }), names, false), /^The stops are already in the best order\. By riding time alone/);
   const many: LonLat[] = Array.from({ length: 13 }, (_, i) => [-77.05 + 0.001 * i, 38.9] as LonLat);
   assert.match(
     bestOrderSaid(many, answer({ order: many.map((_, i) => i), by: "riding_time" }), names, false),
-    / With more than 10 stops, this is by riding time alone, without traffic stress and hills\.$/,
+    / By riding time alone, not stress or hills: more than 10 stops\.$/,
   );
   assert.doesNotMatch(
     bestOrderSaid(many.slice(0, 12), answer({ order: many.slice(0, 12).map((_, i) => i), by: "riding_time" }), names, false),
@@ -180,8 +180,8 @@ test("an order by riding time alone says it did not weigh stress and hills", () 
   // A loop the rider chose: 11 points are ten stops (every one after the start), 12 are eleven.
   const loopSaid = (k: number) =>
     bestOrderSaid(many.slice(0, k), answer({ order: many.slice(0, k).map((_, i) => i), by: "riding_time" }), names, true);
-  assert.match(loopSaid(11), /The router could not weigh/);
-  assert.match(loopSaid(12), /With more than 10 stops/);
+  assert.match(loopSaid(11), /could not be weighed/);
+  assert.match(loopSaid(12), /more than 10 stops/);
   const straightTimes = bestOrderSaid(
     [S, A, B, E],
     answer({ order: [0, 2, 1, 3], changed: true, by: "straight_line", before_s: 900, after_s: 600 }),
@@ -244,7 +244,7 @@ const swapped = { ok: true as const, answer: answer({ order: [0, 2, 1, 3], chang
 test("an answer for the ride asked about is committed and said", () => {
   const done = applyAnswer(asked, { points: asked.points, preset: "default", dials }, swapped, names);
   assert.deepEqual(done.commit, [S, B, A, E]);
-  assert.match(done.say, /^Stops put in the best order: Stop 1 is now Eastern Market/);
+  assert.match(done.say, /^Best order: Stop 1 is now Eastern Market/);
 });
 
 test("an answer already best is said and not committed, so Undo gets no empty step", () => {
@@ -254,7 +254,7 @@ test("an answer already best is said and not committed, so Undo gets no empty st
 });
 
 test("an answer is not used when the points, ride type or dials changed meanwhile, or when it does not fit", () => {
-  const changed = /The ride changed while the best order was being found/;
+  const changed = /^The ride changed\. Press Best order again\.$/;
   assert.match(applyAnswer(asked, { points: [S, A, B, E], preset: "default", dials }, swapped, names).say, changed, "new points, same places");
   assert.match(applyAnswer(asked, { points: asked.points, preset: "group-ride", dials }, swapped, names).say, changed);
   assert.match(applyAnswer(asked, { points: asked.points, preset: "default", dials: { ...dials } }, swapped, names).say, changed);

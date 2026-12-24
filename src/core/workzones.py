@@ -1603,10 +1603,10 @@ AREA_EFFECT_TEXT = {
     # The card says "Road closed" once, in its heading (P11).
     rules.CLOSED: "Routes go round it.",
     rules.UNKNOWN: (
-        "Every lane closed; the agency does not say whether bicycles can pass. Routes go round it."
+        "Every lane closed. The agency does not say if bikes can pass. Routes go round it."
     ),
-    rules.LANE: "The bike lane is blocked here; the road stays open.",
-    rules.PENALTY: "Construction: still rideable, with care. Routes count it as slower.",
+    rules.LANE: "Bike lane blocked, road open.",
+    rules.PENALTY: "Still rideable, with care. Routes count it as slower.",
 }
 
 
@@ -1804,8 +1804,8 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
         _entry(p, scale, stale=plan.status.get(p.zone.source) == STALE, note=note(p.zone))
         for p in passages
     ]
-    # Where this route leaves the standard way for a closure it goes round (v0.8.2): "Oak
-    # Street marked closed. Detour posted.", a hazard Ride says as the two lines part.
+    # Where this route leaves the standard way for a closure it goes round (v0.8.2): "Going
+    # around a closure on Oak Street.", a hazard Ride says as the two lines part.
     if plan.through is not None and plan.affecting:
         standard = _trip_line(plan.through)
         on_standard = [

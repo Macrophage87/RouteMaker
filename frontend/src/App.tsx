@@ -362,7 +362,7 @@ import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
 import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, type StopsLeft } from "./lib/tripStops.ts";
 import { movedPickup, pickupChangedSaid, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
-import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RideTrip } from "./lib/rideTrip.ts";
+import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RideTrip } from "./lib/rideTrip.ts";
 import { rideTooLong } from "./lib/navigate.ts";
 import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
@@ -372,7 +372,7 @@ import { matchingOwn, ownNow, ownSetup, reloadOwn, setGoOwn, useOwnRideTypes, ty
 import { takesGoDefault, type GoDefault } from "./lib/rideTypeCards.ts";
 import { ACCOUNT_SETTINGS_USED, applyToDevice, deviceSettings, fetchSettings, planFromSetting, retryUntil, sameSettings, saveSettings, saveUnitsUnsynced, SAVE_SETTLE_MS, setUnitsPending, signInLate, unitsPending, type SettingsDoc } from "./lib/accountSettings.ts";
 import { HOME_KEPT, HOME_MOVED, answerHomeOffer, deviceHome, homeOffer, type HomeOffer } from "./lib/homeMove.ts";
-import { FULL_HEADING, OPENED_FIXED_SAID, OPENED_SAID, SAVED_SAID, SAVE_FAILED, UNCHANGED_SAID, UPDATE_ROUTE, VERSION_SAID, defaultRouteName, differenceLine, differsTooMuch, directionsLine, gpxSave, afterDelete, afterRename, planSave, saveAsVersion, saveRoute, savedAnswer, savedLine, versionOf, withTodaysDirections, type OpenSaved, type RoomProposal, type SaveBody, type SavedRoute, type SavedSummary } from "./lib/savedRoutes.ts";
+import { FULL_HEADING, OPENED_FIXED_SAID, OPENED_SAID, SAVED_SAID, SAVE_FAILED, UNCHANGED_SAID, UPDATE_ROUTE, VERSION_SAID, defaultRouteName, differenceLine, differsTooMuch, directionsLine, gpxSave, afterDelete, afterRename, planSave, saveAsVersion, saveRoute, savedAnswer, savedLine, versionOf, withTodaysDirections, withoutOldClosures, type OpenSaved, type RoomProposal, type SaveBody, type SavedRoute, type SavedSummary } from "./lib/savedRoutes.ts";
 import { DRAFT_UNREACHABLE, draftLeft, saveDraft, type OpenDraft } from "./lib/drafts.ts";
 import { checkClosures, closedStretches, closureLead, reroutedSaid, spliceDetours, type Closure, type CheckFor } from "./lib/closureCheck.ts";
 import type { Planner, WorstStretch } from "./lib/worstStretches.ts";
@@ -1405,6 +1405,8 @@ export function App() {
     note?: string;
     /** Started from Start ride: away from the start at the first fix, the start is the first stop (RideMode startFirst). */
     startFirst?: boolean;
+    /** The closures shown at Start (RideMode knownClosures); null: the first ones found in the ride are taken as known. */
+    knownClosures?: readonly string[] | null;
     /** Resumed or kept riding: what the ride's re-plans had learnt (lib/rideResume.ts RideReplans). */
     replans?: RideReplans | null;
     n: number;
@@ -4129,7 +4131,7 @@ export function App() {
   };
   const cancelLong = () => {
     setStatus({ kind: "idle" });
-    setNotice(t("Not planned. Move or remove points for a shorter ride; any change asks again."));
+    setNotice(t("Not planned. Move or remove points for a shorter ride."));
     // To the points, which are what the rider changes next.
     focusPoint(pointsHeadingRef.current);
   };
@@ -4603,7 +4605,7 @@ export function App() {
     // Its sharer is not held to it ("Maybe make the sharer able to reroute").
     const opened = sharedOpenNow.current?.answer === asked ? sharedOpenNow.current : null;
     // A fixed saved route (the owner, 2026-11-10) is ridden as a shared ride is (fixedRide's own trip rules kept).
-    const onFixed = !rest && fixedLine.current !== null && route.geometry.coordinates === fixedLine.current;
+    const onFixed = !rest && keepsLine(route, fixedLine.current);
     const fixed = fixedRide(leg, opened ?? (onFixed ? { ride: true } : null), !!rest);
     setResumeStats(null);
     // A ride is now: Plan's start time (lib/startTime.ts) never goes with it into its re-plans.
@@ -4625,7 +4627,7 @@ export function App() {
     rideNote.current = "";
     // A new leg of a ride under way (Ride the rest, a quicker trip, the next leg): its Ride mode takes this one's watch.
     if (ridingNow.current) rideEnv.geolocation?.keepForNext?.();
-    setRideStart((before) => ({ route, ...leg, dials: rideDialsNow, fixed, roam: rest?.roam === true, whole: leg.trip ? whole : null, startFirst: !rest, kept, passOn, follows, leads: ledLink, note, n: (before?.n ?? 0) + 1 }));
+    setRideStart((before) => ({ route, ...leg, dials: rideDialsNow, fixed, roam: rest?.roam === true, whole: leg.trip ? whole : null, knownClosures: follows ? null : closureLetGo.current === lineKey(asked.geometry.coordinates) ? closuresShown.current : [], startFirst: !rest, kept, passOn, follows, leads: ledLink, note, n: (before?.n ?? 0) + 1 }));
     if (kept) {
       // The destination's name kept too, so a Resume after a reload can name the ride (the UI review, 2026-10-28).
       const destination = leg.loop ? null : (namer.name(ridePoints[ridePoints.length - 1] ?? leg.points[leg.points.length - 1])?.name ?? null);
@@ -4832,6 +4834,8 @@ export function App() {
   const closurePending = useRef<{ line: number[][]; index: number[]; closures: Closure[]; gpx: boolean; nowOnly: boolean; proceed: () => void; afterGpx?: (track: number[][]) => void } | null>(null);
   // A line the rider chose to ride anyway is not asked about again (on Start ride, say).
   const closureLetGo = useRef<string | null>(null);
+  // The closures the last question showed, which a ride on that line does not ask about again (RideMode knownClosures).
+  const closuresShown = useRef<string[]>([]);
   const lineKey = (line: readonly (readonly number[])[]) => `${line.length}:${line[0]?.join(",")}:${line[line.length - 1]?.join(",")}`;
   // A press's check under way (Start ride, a download, a save): another press waits for it, ignored (v0.7.0 end
   // review). The check gives up after CHECK_TIMEOUT_MS and the press goes ahead unchecked.
@@ -4870,6 +4874,7 @@ export function App() {
     setClosureAsk(null);
     if (!pending) return;
     closureLetGo.current = lineKey(pending.line);
+    closuresShown.current = pending.closures.map((c) => c.id);
     pending.proceed();
   };
   const closureCancel = () => {
@@ -5324,6 +5329,7 @@ export function App() {
     if (!stillOn()) return null;
     if (found && found.closures.length > 0) {
       restHeld.current = { route: result.route, points: asked.points, n, at: Date.now() };
+      closuresShown.current = found.closures.map((c) => c.id);
       return restClosedSaid(found.closures.map((c) => c.road ?? c.title ?? t("a closure")));
     }
     go();
@@ -5337,9 +5343,10 @@ export function App() {
     const n = rideNow.current.start?.n;
     const stillOn = () => ridingNow.current && rideNow.current.start?.n === n;
     const points = nextLegPoints(left, riderAt);
+    // The last leg goes as a trip of two points, so it asks to keep the bike as the whole trip did.
     // A chosen pick-up station is the start's, not this stop's (Bikeshare, v0.22.0); a chosen drop-off is still the end's.
     const legDials = withStations(planDials, { dropoff: stationChoice.dropoff });
-    const result = await requestRoute(points, left.preset, { dials: rideNowDials(legDials) });
+    const result = await requestRoute(points, left.preset, { dials: rideNowDials(legDials), keepBike: true });
     if (!stillOn()) return null;
     if (!result.ok) return `${result.error.title}. ${result.error.message}`;
     if (!rideableRoute(result.route)) return rideTooLong(installState().ios);
@@ -5368,7 +5375,7 @@ export function App() {
     }
     if (verdict.kind !== "switch") {
       const told = checking.trip.arrivesAt;
-      checking.trip = { key: verdict.key, arrivesAt: told === null || verdict.kind === "late" ? verdict.arrivesAt : told };
+      checking.trip = { ...checking.trip, key: verdict.key, arrivesAt: told === null || verdict.kind === "late" ? verdict.arrivesAt : told };
       return verdict.kind === "late" ? lateSaid(verdict.arrivesAt) : null;
     }
     let route = result.route;
@@ -5499,7 +5506,9 @@ export function App() {
     }
     // Its plan, with its drawn legs and via points as the link names them (lib/standIn.ts savedOpening, PL-02).
     const { plan, key, asked } = savedOpening(saved.inputs.hash);
-    const answer = savedAnswer(saved);
+    const kept = savedAnswer(saved);
+    const follow = kept ? directionsLine(kept, plan.dials.loop) : undefined;
+    const answer = kept && !follow ? withoutOldClosures(kept) : kept;
     savedShown.current = answer ? { key, answer } : null;
     if (window.location.hash !== saved.inputs.hash) {
       ownHashOpen.current = true;
@@ -5516,7 +5525,6 @@ export function App() {
     if (check) void checkThen("open", saved.line, false, () => {}, undefined, closedNote, answer ? walksLine(answer) : plan.preset === "walk" || runs(plan.preset));
     // Today's directions for the same line, asked quietly (lib/savedRoutes.ts withTodaysDirections): a cue fixed since
     // the save reaches the saved route, its line unchanged. Not once a ride has begun on the saved answer.
-    const follow = answer ? directionsLine(answer, plan.dials.loop) : undefined;
     const todaysDirections = async () => {
       if (!answer || !follow) return;
       const today = await requestRoute(plan.points, plan.preset, { ...asked, follow, followExact: true });
@@ -5877,7 +5885,7 @@ export function App() {
     const whole = { points: left.points, loop: left.loop, preset: left.preset, wholeTrip: true };
     // A Rebalance Ride's drop-off chosen before the reload: on to it, as Keep riding does (endRide), not the walk again.
     const docked = leg && left.docked ? left.docked : null;
-    const resumed =
+    const legNow =
       leg && docked
         ? { route: docked.route, points: docked.points, loop: false, preset: leg.preset, trip: leg.trip ? { ...leg.trip, approach: null, docked: docked.name } : null, planned: left.route, past: null, whole }
         : leg
@@ -5890,6 +5898,7 @@ export function App() {
     const quiet = resumesQuietly(left, Date.now());
     // Its figures carry on too (distance, time, climb), not from 0.
     setResumeStats(quiet ? (left.stats ?? null) : null);
+    const resumed = { ...legNow, knownClosures: quiet || left.follows ? null : [] };
     setRideStart((before) => ({ ...left, ...resumed, kept: true, startFirst: false, quiet, n: (before?.n ?? 0) + 1 }));
     keepLeftRide(left, VIA_MARKS, Date.now());
     // On a broadcast, followed or led: the ride is on it again, its dots, alerts and leader with it (lib/rideResume.ts).
@@ -8803,6 +8812,7 @@ export function App() {
           startFirst={rideStart.startFirst === true}
           resumedQuietly={rideStart.quiet === true}
           replans={rideStart.replans ?? null}
+          knownClosures={rideStart.knownClosures}
           onRideRest={(riderAt) => rideRest(riderAt, true)}
           onTripCheck={tripCheck.current?.route === rideStart.route ? checkTrip : undefined}
           onNewPickup={newPickup}

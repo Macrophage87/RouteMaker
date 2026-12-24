@@ -86,7 +86,8 @@ export interface ClimbFact {
 /** The card's facts, in order: category, length, gain, average and steepest grade (once known). */
 export function climbFacts(c: Climb, state: ProfileState): ClimbFact[] {
   const out: ClimbFact[] = [
-    { label: "Category", value: categoryName(c.category) },
+    // An unnamed climb's title is its category.
+    ...(c.name ? [{ label: "Category", value: categoryName(c.category).replace("Category ", "") }] : []),
     { label: "Length", value: formatDistance(c.lengthM) },
     { label: "Elevation gain", value: formatClimb(c.gainM) },
     { label: "Average grade", value: gradeText(c.gradePct) },
@@ -255,7 +256,8 @@ const PLOT = { left: 44, right: CHART_W - 6, top: 8, bottom: 92, axisY: 112 };
 export function ClimbProfileChart({ climb, profile, uid }: { climb: Climb; profile: ClimbProfile; uid: string }): ReactElement {
   const ends = climb.line.length >= 2 ? profileEnds(climb.line[0], climb.line[climb.line.length - 1]) : null;
   const summary = profileSummary(climb, profile);
-  return h(ElevationProfileChart, { profile, summary: ends ? `${summary} ${ends.words}` : summary, uid, ends });
+  // The card's own figures say what the caption would.
+  return h(ElevationProfileChart, { profile, summary: ends ? `${summary} ${ends.words}` : summary, uid, ends, caption: false });
 }
 
 /** The heights a profile chart draws (a climb's, or a tapped trail's: lib/trailProfile.ts). */
@@ -311,7 +313,7 @@ function compassBadge(letter: string, cx: number): ReactElement {
 
 /** An elevation profile with the route chart's parts, named by `summary` (its text alternative); `ends`, the compass
  *  point at each end, in a round marker beside its distance. */
-export function ElevationProfileChart({ profile, summary, uid, ends = null }: { profile: ChartProfile; summary: string; uid: string; ends?: ProfileEnds | null }): ReactElement {
+export function ElevationProfileChart({ profile, summary, uid, ends = null, caption = true }: { profile: ChartProfile; summary: string; uid: string; ends?: ProfileEnds | null; caption?: boolean }): ReactElement {
   const route: RouteProfile = { interval_m: profile.interval_m, m: profile.m, elevation_m: profile.elevation_m, grade_pct: profile.grade_pct, climbs: [] };
   const total = Math.max(profile.m[profile.m.length - 1] ?? 0, 1);
   const range = elevationRange(route);
@@ -359,8 +361,8 @@ export function ElevationProfileChart({ profile, summary, uid, ends = null }: { 
       h("text", { className: "pc-axis-text", x: ends ? PLOT.right - 2 * BADGE_R - 4 : PLOT.right, y: PLOT.axisY, textAnchor: "end" }, axisDistance(total)),
     ),
     // Shown for the eye; the picture's own name says it, so it is not read twice.
-    h("figcaption", { id: `${uid}-profile-text`, className: "climb-profile-text", "aria-hidden": "true" }, summary),
-    h("p", { className: "hint climb-profile-key" }, "Amber: 5% to 8% (dotted), 8% or more (hatched). Elevation: USGS 3DEP."),
+    caption && h("figcaption", { id: `${uid}-profile-text`, className: "climb-profile-text", "aria-hidden": "true" }, summary),
+    h("p", { className: "hint climb-profile-key" }, "Dotted: 5% to 8%. Hatched: 8% or more.", h("br"), "Elevation: USGS 3DEP."),
   );
 }
 
@@ -396,7 +398,7 @@ export function ClimbCardView({ climb, state, uid, onRide, focusOnMount = false 
       "p",
       { className: "climb-steepness" },
       h(ClimbSwatch, { shape, number: climb.category }),
-      h("span", null, h("span", { className: "visually-hidden" }, `Map marker: ${shape}. `), SHAPE_STEEPNESS[shape], " average"),
+      h("span", null, h("span", { className: "visually-hidden" }, `Map marker: ${shape}. `), SHAPE_STEEPNESS[shape]),
     ),
     climb.unpaved ? h("p", { className: "climb-detail" }, "Mostly unpaved.") : null,
     state.kind === "ready"

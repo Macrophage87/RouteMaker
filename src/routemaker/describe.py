@@ -443,6 +443,9 @@ class Atom:
     # stretch says how much of it is (`bridge_m`), so a short unnamed path over Rock Creek
     # is never read as one down to the creek (the owner, 2026-11-27, on the P Street bridge).
     bridge: bool = False
+    # On a crosswalk: the road it crosses, read from the router (`core.beside_roads.
+    # crossed_names`); None elsewhere, and where the router does not name it.
+    crossed: str | None = None
 
 
 def beside_words(use: str, road: str) -> str | None:
@@ -2309,13 +2312,32 @@ def _group_run(
     return merged, _then_words(streets)
 
 
+def _crosswalk_road(crosswalks: list[tuple[float, str]], start: float, end: float) -> str:
+    """The road crossed by the crosswalk nearest the middle of [start, end] and within
+    CROSS_NEAR_M of it (`crosswalks`: where each `Atom.crossed` is, and the road), else
+    CROSS_UNNAMED."""
+    middle = (start + end) / 2
+    near = [
+        (abs(at - middle), road)
+        for at, road in crosswalks
+        if start - CROSS_NEAR_M <= at <= end + CROSS_NEAR_M
+    ]
+    return min(near)[1] if near else CROSS_UNNAMED
+
+
 def _crossing(
-    runs: list[_Run], turns: dict[int, _Turn], starts: list[float], events: list, i: int
+    runs: list[_Run],
+    turns: dict[int, _Turn],
+    starts: list[float],
+    events: list,
+    i: int,
+    crosswalks: list[tuple[float, str]],
 ) -> tuple[str, object | None] | None:
     """The road `runs[i]` crosses, where it is a short path across a road between two
     turns of one leg: a path under CROSS_MAX_M, turned (or forked) into and turned out
     of, with a junction event across a road (CROSS_KINDS) within CROSS_NEAR_M of it, or
-    begun or ended on a crosswalk. The event's road, else CROSS_UNNAMED, with the event
+    begun or ended on a crosswalk. The event's road, else the crosswalk's
+    (`_crosswalk_road`), else CROSS_UNNAMED, with the event
     matched (None for a crosswalk without one); None where it is not such a stretch."""
     run = runs[i]
     crosswalk = _crosswalk(run)
@@ -2340,7 +2362,7 @@ def _crossing(
     if near:
         middle = (start + end) / 2
         nearest = min(near, key=lambda event: abs(event.m - middle))
-        return _event_name(nearest) or CROSS_UNNAMED, nearest
+        return _event_name(nearest) or _crosswalk_road(crosswalks, start, end), nearest
     # Turned left straight off a road onto a crosswalk and out onto a path running on the
     # road's own heading (within FAR_SIDE_PARALLEL_DEG), the crosswalk crossed the road the
     # rider was on (a right only reaches the near kerb): a jog onto a path alongside, said as
@@ -2362,7 +2384,7 @@ def _crossing(
     ):
         return None
     if crosswalk:
-        return CROSS_UNNAMED, None
+        return _crosswalk_road(crosswalks, start, end), None
     return None
 
 
@@ -2466,11 +2488,20 @@ def _far_side_turns(atoms: list[Atom]) -> list[tuple[float, float, float, str, s
     return found
 
 
-def _road_crossed(events: list, at_m: float, run: _Run) -> str:
+# A cycle track a mapper named for its street ("G Street Northwest Cycletrack").
+_TRACK_STREET = re.compile(
+    r"^(.+ (?:Street|Avenue|Road|Drive|Boulevard|Lane|Place|Parkway|Highway|Pike)"
+    r"(?: (?:Northwest|Northeast|Southwest|Southeast))?) (?:Cycle ?track|Cycleway)$",
+    re.IGNORECASE,
+)
+
+
+def _road_crossed(events: list, at_m: float, run: _Run, crosswalks: list[tuple[float, str]]) -> str:
     """The road crossed at `at_m` (`_far_side_turns`), as `_crossing` names it: the
     nearest junction event across a road (CROSS_KINDS) within CROSS_NEAR_M, else the
     street a path named for it is beside ("Saint Paul Street bike lane", "path beside
-    Kemp Mill Road"; `facility.sidepath_street`), else CROSS_UNNAMED."""
+    Kemp Mill Road"; `facility.sidepath_street`, `_TRACK_STREET`), else the crosswalk's
+    there (`_crosswalk_road`), else CROSS_UNNAMED."""
     near = [
         event
         for event in events
@@ -2478,7 +2509,12 @@ def _road_crossed(events: list, at_m: float, run: _Run) -> str:
     ]
     if near:
         return _event_name(min(near, key=lambda event: abs(event.m - at_m)))
-    return sidepath_street(run.label) or CROSS_UNNAMED
+    track = _TRACK_STREET.match(run.label or "")
+    return (
+        sidepath_street(run.label)
+        or (track.group(1) if track else None)
+        or _crosswalk_road(crosswalks, at_m, at_m)
+    )
 
 
 # A divided road's two carriageways crossed this near one another are one crossing to say.
@@ -2663,6 +2699,8 @@ def describe_both(
     # run begins, where the road is crossed, where the route turns, the side, the leg, the
     # turn in off a way alongside or None), in the pieces' measure.
     far_side: list[tuple[float, float, float, str, int, str | None]] = []
+    # The roads the route's crosswalks cross (`Atom.crossed`), in the pieces' measure.
+    crosswalks: list[tuple[float, str]] = []
     leg_at = 0.0
     sections = _sections(legs, through)
     # The via points within a section: (its point's number, where, in the pieces' measure).
@@ -2705,7 +2743,11 @@ def describe_both(
             for from_at, cross_at, turn_at, side, into in _far_side_turns(content)
         )
         leg_start = leg_at
-        leg_at += sum(atom.metres for atom in content if atom.metres > 0)
+        for atom in content:
+            metres = max(atom.metres, 0.0)
+            if atom.crossed:
+                crosswalks.append((leg_at + metres / 2, atom.crossed))
+            leg_at += metres
         leg_runs = _coalesce(_runs_of(content, leg))
         # Where an unnamed bridge must not take its trail's name: a flagged junction, a
         # crossing before a far-side turn, or a walk (`_bridge_unnamed`).
@@ -2823,7 +2865,7 @@ def describe_both(
     crossed_by: dict[int, tuple[object, str | None]] = {}
     for i in sorted(turns):
         turn = turns[i]
-        crossed = _crossing(runs, turns, starts, events, i)
+        crossed = _crossing(runs, turns, starts, events, i, crosswalks)
         if crossed is None:
             continue
         name, event = crossed
@@ -2874,7 +2916,7 @@ def describe_both(
             continue
         if turn.movement not in TURN_WORDS:
             turn.movement = side
-        turn.across = _road_crossed(events, cross_at, runs[i])
+        turn.across = _road_crossed(events, cross_at, runs[i], crosswalks)
         turn.across_from = into
         turn.shape = None
         # The crossing's own junction is said with it ("Cross Saint Paul Street at a signal,

@@ -14,14 +14,15 @@ const LINE: LonLat[] = [
 ];
 
 /** A ride followed by its link, whose server answers each read with `alerts` (sealed with the link's key). */
-async function followed(riding: boolean, onAlert: ((text: string) => void) | null) {
+async function followed(riding: boolean, onAlert: ((text: string) => void) | null, leader?: { route: LonLat[] }) {
   const secret = newRideSecret();
   const on = (await rideOf(secret))!;
   const sealed = await sealValue(on.seal, "alert", { kind: "medical", text: "", lon: -77.045, lat: 38.9 });
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string) => {
     if (String(url).endsWith(`/api/rides/${on.id}`)) {
-      const body = { dots: [], alerts: [{ id: "a1", sealed, age_s: 5 }], every_s: 2 };
+      const path = leader && { sealed: await sealValue(on.seal, "path", { route: leader.route, trail: LINE }), age_s: 1 };
+      const body = { dots: [], alerts: leader ? [] : [{ id: "a1", sealed, age_s: 5 }], leader_path: path, every_s: 2 };
       return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     return new Response("{}", { status: 404 });
@@ -54,6 +55,22 @@ test("riding, a new alert goes to Ride mode's outputs (onAlert), once; its own a
     assert.match(told[0], /^Medical emergency or crash/);
     const region = r.screen.container.querySelector('[role="alert"]');
     assert.equal(region?.textContent?.trim(), "", "not read twice");
+  } finally {
+    r.done();
+  }
+});
+
+test("riding behind a leader who re-routes: said once, and not for the route both ride", async () => {
+  const told: string[] = [];
+  const leader = { route: LINE };
+  const r = await followed(true, (text) => told.push(text), leader);
+  try {
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 2500))));
+    assert.deepEqual(told, []);
+    leader.route = [LINE[0], [-77.045, 38.905], LINE[1]];
+    await until(() => told.length > 0);
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 2500))));
+    assert.deepEqual(told, ["The leader changed route. It is on the map."]);
   } finally {
     r.done();
   }

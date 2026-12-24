@@ -417,7 +417,7 @@ worker also keeps the router's own answers, up to 8 MB for 2 minutes, in its mem
 written to disk unless you save or share it.</li>
 <li><strong>Reading the stress.</strong> The app server matches the router's line to road ids (Valhalla's
 trace_attributes {c("valhalla")}) and reads each road's level from the database. A part it cannot match is said under the
-route ("... of this route could not be read for traffic stress").</li>
+route ("... not rated: its traffic stress could not be read").</li>
 <li><strong>Cancel.</strong> When you change a plan in Go while its full plan is still being worked out, the app
 cancels that plan (<code>/api/route/cancel</code>): the server stops it at its next call to the router.</li>
 </ul>
@@ -606,7 +606,8 @@ Permanently or a date</td><td>Owner's choice</td></tr>
 <ul>
 <li><strong>Snow and ice reports.</strong> A report from Ride (POST /api/winter-reports) is a row of spot (to 5
 decimal places, about 3 ft), day and level, with no account, address or time; 30 an hour per address. The map reads
-the last week's reports by box, spots to 4 places (about 36 ft).</li>
+the last week's reports by box, spots to 4 places (about 36 ft); Ride does too, by the whole route's box, never your
+place.</li>
 <li><strong>Backups</strong> are encrypted with age {c("age_spec")} to the site operator's X25519
 {c("rfc7748")} public key. The private key is kept off the server, so the server can write a backup but never
 read one.</li>
