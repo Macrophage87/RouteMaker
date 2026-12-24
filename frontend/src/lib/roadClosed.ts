@@ -118,10 +118,13 @@ export function withClosed(lines: readonly LonLat[][], line: LonLat[]): LonLat[]
   return [...lines, line].slice(-CLOSED_MOST);
 }
 
+/** Two lines whose distances from the rider differ by no more than this are one street there. Our default, unmeasured. */
+const SHARED_M = 15;
+
 /**
  * Where on the other line (the standard way, or the detour while on the standard way) a fix is, when it is on it:
- * within the off-route threshold of it, and not of the line ridden (`current`), any pass of it: on a street both share the
- * rider has taken neither. Null where it is not, or there is no other line. Where it passes the same
+ * within the off-route threshold of it, and not of the line ridden (`current`), any pass of it, nor within SHARED_M as
+ * near that: on a street both share, or coming back to one, the rider has taken neither. Null where it is not, or there is no other line. Where it passes the same
  * place twice (a loop, an out-and-back), the pass nearest `nearM` along is taken: the rider's progress on the route
  * left, which the two lines share up to where they part.
  */
@@ -136,5 +139,5 @@ export function onOtherLine(
   const found = snap(other, point, -Infinity, Infinity, 15, nearM);
   if (!found || found.offM > offThreshold(accuracyM)) return null;
   const shared = snap(current, point);
-  return shared && shared.offM <= offThreshold(accuracyM) ? null : found.alongM;
+  return shared && shared.offM <= Math.max(offThreshold(accuracyM), found.offM + SHARED_M) ? null : found.alongM;
 }

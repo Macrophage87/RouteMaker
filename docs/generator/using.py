@@ -837,10 +837,12 @@ where you were. If none of it could be kept, a line in the panel at
 the bottom of the screen says "Map not saved offline: it needs a signal." (shown, not said); the route line and the cues work
 without it. Off the route with no signal to plan again, the ride says where the planned route is ("No signal: the
 planned route is still shown. The planned route is 400 feet to the northeast.") and draws a dashed line from you to
-its nearest point ahead, as it does after Keep going and on a fixed route. The
+its nearest point ahead (anywhere on it, until you first join it), as it does after Keep going and on a fixed route. The
 roads within about a mile [1.6 km] of the route are fetched at Start ride too and kept for the ride only, so with no
 signal the phone finds a rough way back with its turns ("No signal: a rough way back to your route, found
-offline."); it is planned again properly once the signal returns. The rough way back is drawn stretch by stretch
+offline."); it is planned again properly once the signal returns. After Go round, that way keeps off the road you marked
+closed. If there is none, the ride says "No way round found." and asks again once the signal returns, if the closed road is
+still ahead. The rough way back is drawn stretch by stretch
 in each one's stress color, so a calm path stays calm up to a busy crossing, and a sidewalk ridden as one is drawn as gray concrete, as on a planned route. An area downloaded in
 <strong>Map for no signal</strong> (Settings, Riding) does the same beyond that mile.</li>
 <li><strong>Pauses to save battery:</strong> a ride pauses after 10 minutes staying in one place once you

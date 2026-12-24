@@ -62,6 +62,9 @@ test("on a street both lines share, the rider has not taken the other one", () =
   assert.equal(onOtherLine(standard, MAIN, at(700, 5), 5), null);
   assert.equal(onOtherLine(standard, MAIN, at(1020, 5), 5), null, "still by the corner where they part");
   assert.ok(onOtherLine(standard, MAIN, at(1040, 5), 5) !== null, "past it, on the other");
+  // Past the shared corner of both and coming back to it, a little nearer the one than the other.
+  const north = rideModel(route([at(0, 0), at(1002, 0), at(1002, 2000)]));
+  assert.equal(onOtherLine(north, MAIN, at(1031, 0), 5), null);
 });
 
 test("the ride's closed roads go in its re-plans' requests", () => {
