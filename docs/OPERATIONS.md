@@ -6483,8 +6483,17 @@ smaller graph gave 4% on long trips. Keep the threshold and the reserves togethe
 without the first, the second could hold memory. A host that refuses overcommit
 (`vm.overcommit_memory` 2) may refuse the reserve; Linux's default (0) does not.
 
+`MALLOC_TRIM_THRESHOLD_=8388608` (our default, from v0.49.0) lets a router keep up to 8 MiB free at
+the top of each of its two arenas instead of 128 KB, so short requests stop faulting the same memory
+back in. In the same test on the home PC, short and medium trips took a median 10.4 s of processor
+time, against 11.5 s with the larger reserves alone (the ranges overlap, so not proven) and 11.7 s
+before both, with the same answers. It can hold about 16 MB more a router. At beta's memory caps, on
+a test map of beta's size with every worker on long trips at once, no router was killed; the least
+room was 49 MiB, at one worker in 320M (54 without the line).
+
 The routers read `valhalla/*.json` only at start. A deploy that changes these keys restarts and
 warms the beta's routers by itself (docs/BETA-RUNBOOK.md); elsewhere restart them by hand (below).
+The `MALLOC_` lines need `up -d`; a restart does not apply them.
 
 ## After a rebuild: restart the routers
 
