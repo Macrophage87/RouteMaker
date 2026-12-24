@@ -166,6 +166,7 @@ case "$1 $2" in
       */failed/REASON.txt) cat "$FAKE_DIR/reason" 2>/dev/null || exit 1 ;;
       */status.txt) cat "$FAKE_DIR/status" 2>/dev/null || exit 1 ;;
       */owner.txt) cat "$FAKE_DIR/owner" 2>/dev/null || exit 1 ;;
+      */out/SHA256SUMS) cat "$FAKE_DIR/out_sums" 2>/dev/null || exit 1 ;;
       */in/SHA256SUMS)
         [ ! -e "$FAKE_DIR/no_sums" ] || exit 1
         for f in db.tar extracts.tar MANIFEST.txt; do
@@ -2248,6 +2249,39 @@ def test_no_import_leaves_the_result_in_the_bucket(fake) -> None:
     assert not fake.called("import-result.sh")
     assert fake.called("ec2 stop-instances"), "the box is still stopped"
     assert f"done: the result stays at {URL}/out/" in done.stdout
+
+
+TO_RATE = (
+    "ways-to-rate.jsonl.gz",
+    "groups-to-rate.jsonl.gz",
+    "to-rate-summary.json",
+    "junctions-to-rate.jsonl.gz",
+    "junction-nodes.tsv",
+)
+
+
+@pytest.mark.parametrize("missing", [(), TO_RATE[:1], TO_RATE])
+def test_the_files_to_rate_that_did_not_come_are_named_at_home(fake, missing) -> None:
+    sent = [name for name in ("staging.dump", *TO_RATE) if name not in missing]
+    (fake.dir / "out_sums").write_text("".join(f"{'0' * 64}  {name}\n" for name in sent))
+
+    done = fake.run(*RATE, "--no-import", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    warned = [line for line in done.stdout.splitlines() if "WARNING" in line]
+    assert len(warned) == bool(missing)
+    if missing:
+        assert f"no {' '.join(missing)} in {URL}/out/" in warned[0]
+        assert "done, but without all the files to rate" in done.stdout
+    else:
+        assert f"done: the result stays at {URL}/out/" in done.stdout
+
+
+def test_a_list_of_files_that_cannot_be_read_is_not_taken_as_all_there(fake) -> None:
+    done = fake.run(*RATE, "--no-import", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"WARNING: could not read {URL}/out/SHA256SUMS" in done.stdout
 
 
 def test_nothing_sent_or_installed_asks_for_no_sudo(fake) -> None:

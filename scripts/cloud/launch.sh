@@ -170,7 +170,7 @@ repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
 fresh=0 contours=0 photon=0 census=0 notes=0
-limits=() no_import=0
+limits=() no_import=0 rate=0
 rebuild_memory="" deadline_hours="" allow_commit="" allow_mismatch=0 areas=""
 given=("$@")
 while [ $# -gt 0 ]; do
@@ -196,7 +196,7 @@ while [ $# -gt 0 ]; do
 			limits+=("$1" "$2"); shift 2 ;;
 		--rate-areas)
 			[[ "${2:-}" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || die "$1 takes area names, comma-separated"
-			limits+=("$1" "$2"); shift 2 ;;
+			limits+=("$1" "$2"); rate=1; shift 2 ;;
 		--no-import) no_import=1; shift ;;
 		--allow-commit) [ $# -ge 2 ] || die "$1 needs a value"; allow_commit=$2; shift 2 ;;
 		--allow-sha-mismatch) allow_mismatch=1; shift ;;
@@ -1205,8 +1205,22 @@ fi
 # An attached run's box is this run's, now done: stopped as a started one is.
 [ "$attach" = 0 ] || started=1
 stop_box
+# The lists to rate are a warning on the box, which nobody here sees: looked for by name.
+unrated=""
+if [ "$rate" = 1 ]; then
+	if sums=$(net aws_s3 cp "$url/out/SHA256SUMS" - 2>/dev/null); then
+		for f in ways-to-rate.jsonl.gz groups-to-rate.jsonl.gz to-rate-summary.json \
+			junctions-to-rate.jsonl.gz junction-nodes.tsv; do
+			grep -q " $f\$" <<<"$sums" || unrated+=" $f"
+		done
+		[ -z "$unrated" ] ||
+			note "WARNING: no$unrated in $url/out/ (--rate-areas): ~/cloud-rebuild.log on the box says why. Before another run uses the box, see OPERATIONS.md, \"A map too large for this PC\", \"To rate\""
+	else
+		note "WARNING: could not read $url/out/SHA256SUMS, so look in $url/out/ for the files to rate"
+	fi
+fi
 if [ "$no_import" = 1 ]; then
-	note "done: the result stays at $url/out/ (--no-import); nothing was installed here"
+	note "done${unrated:+, but without all the files to rate (named above)}: the result stays at $url/out/ (--no-import); nothing was installed here"
 	exit 0
 fi
 note "installing the result here (import-result.sh, then its dry run; nothing served changes)"
