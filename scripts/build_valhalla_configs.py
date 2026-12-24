@@ -90,7 +90,7 @@ OVERRIDES: dict = {
         # so no search is cut short and routes do not change. They are large so that a long search
         # is not copied from array to array as it grows. That costs address space, not memory,
         # only while compose.yaml's MALLOC_MMAP_THRESHOLD_ (x-router-env) gives each array its own
-        # mapping: change the two together.
+        # mapping: change the two together. The three sizes are our defaults.
         "clear_reserved_memory": True,
         "max_reserved_labels_count_astar": 2000000,
         "max_reserved_labels_count_bidir_astar": 4000000,
