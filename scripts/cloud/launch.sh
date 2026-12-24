@@ -382,7 +382,7 @@ ssm_send() { # comment, parameters JSON
 # On the spot box, where else the run can go when spot room is short.
 more_room() {
 	[ "$box_kind" = spot ] && [ -n "$ondemand_instance" ] || return 0
-	echo ". If spot room stays short, the on-demand box takes the run (it goes on from the progress saved in the bucket, or starts over if there is none; its inputs are sent already). The spot box $instance stands down by itself once the other has the run; stop any launcher that resumes it: $(resume --box on-demand)"
+	echo ". If spot room stays short, carry on on the on-demand box, from the progress in the bucket (the spot box $instance stands down by itself): $(resume --box on-demand)"
 }
 # --keep-resuming: after a spot reclaim (or no spot room to start), wait, then run this
 # script again on the inputs already sent, with one try fewer, and, once the box has been

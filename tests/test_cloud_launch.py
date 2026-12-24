@@ -1363,7 +1363,7 @@ def test_an_on_demand_box_that_stops_keeps_its_box_in_the_resume_hint(fake) -> N
     done = fake.run(URL, "--box", "on-demand", "--on-demand-instance-id", ONDEMAND)
 
     assert done.returncode == 1
-    assert "spot reclaim" not in done.stderr and "on-demand box takes the run" not in done.stderr
+    assert "spot reclaim" not in done.stderr and "on the on-demand box" not in done.stderr
     assert (
         "scripts/cloud/launch.sh --no-send"
         f" --box on-demand --on-demand-instance-id {ONDEMAND} {URL}" in done.stderr

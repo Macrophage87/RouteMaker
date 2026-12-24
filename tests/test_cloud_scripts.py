@@ -116,9 +116,13 @@ fi
 [ "$1" = s3 ] || exit 1
 # A box that has powered off sends nothing more.
 [ -e "$FAKE_DIR/powered_off" ] && exit 1
-# FAKE_DIR/progress_fails: no copy to RUN_URL/progress/ goes through.
-case "$*" in "s3 cp "*" s3://"*/progress/*)
-  [ ! -e "$FAKE_DIR/progress_fails" ] || { echo "upload failed: no network" >&2; exit 1; } ;;
+# FAKE_DIR/progress_fails: no copy to or from RUN_URL/progress/ goes through; s3_fails: none of
+# the object whose name it holds.
+case "$*" in "s3 cp "*s3://*/progress/*)
+  [ ! -e "$FAKE_DIR/progress_fails" ] || { echo "upload failed: no network" >&2; exit 1; }
+  if [ -s "$FAKE_DIR/s3_fails" ]; then
+    case "$*" in *"$(cat "$FAKE_DIR/s3_fails")"*) echo "no network" >&2; exit 1 ;; esac
+  fi ;;
 esac
 case "$2" in
   ls)
@@ -314,19 +318,22 @@ case "$1" in
     all="$*"
     case "$all" in
       # The staging schema as box_progress.py sees it, all of it in FAKE_DIR/staging_schema:
-      # "<comment> <segment rows> <border crossings> <mark>". pg_dump writes that file out and
+      # "<comment> <segment rows> <border crossings> <steps done>". pg_dump writes that file out and
       # pg_restore of the bucket's copy (mounted at /cloud-in) puts it back.
       *obj_description*) cut -d' ' -f1 "$FAKE_DIR/staging_schema" 2>/dev/null ;;
-      *"SELECT md5("*) cut -d' ' -f4 "$FAKE_DIR/staging_schema" 2>/dev/null ;;
+      *"count(*) FROM staging.rebuild_step"*) cut -d' ' -f4 "$FAKE_DIR/staging_schema" ;;
       *pg_total_relation_size*) echo 1000 ;;
       *"count(*) FROM staging.segment"*) cut -d' ' -f2 "$FAKE_DIR/staging_schema" ;;
       *"count(*) FROM staging.border_crossing"*) cut -d' ' -f3 "$FAKE_DIR/staging_schema" ;;
-      *"DROP SCHEMA IF EXISTS staging"*) rm -f "$FAKE_DIR/staging_schema" ;;
+      *"DROP SCHEMA IF EXISTS staging"*)
+        [ ! -e "$FAKE_DIR/progress_sql_fails" ] || { echo "psql: starting up" >&2; exit 2; }
+        rm -f "$FAKE_DIR/staging_schema" ;;
       *pg_dump*lock-wait-timeout*)
         [ ! -e "$FAKE_DIR/progress_dump_fails" ] || { echo "pg_dump: error: no" >&2; exit 1; }
         cat "$FAKE_DIR/staging_schema" ;;
       *pg_restore*/cloud-in/progress.dump*)
         [ ! -e "$FAKE_DIR/progress_restore_hangs" ] || sleep 60
+        [ ! -e "$FAKE_DIR/progress_restore_fails" ] || { echo "connection lost" >&2; exit 1; }
         cp "$(sed -n 's|^ *- "\(.*\):/cloud-in:ro"$|\1|p' compose.override.yaml)/progress.dump" \
           "$FAKE_DIR/staging_schema" ;;
       # The rebuild's cgroup (FAKE_DIR/memory_events: its oom_kill line).

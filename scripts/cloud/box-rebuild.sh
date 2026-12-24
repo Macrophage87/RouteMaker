@@ -64,11 +64,12 @@
 #   fire      migrate and the rebuild worker started, run_rebuild_now --run-key <run>:
 #             --fresh the first time (and with --refire --fresh); after --refire alone the
 #             new job resumes the failed job's checkpoints where every input they depend
-#             on is unchanged (the classification, then each finished graph), and builds
+#             on is unchanged (the furthest save point, then each finished graph), and builds
 #             the rest. On a box that does not hold this run's progress while RUN_URL/progress/
 #             does (step progress, scripts/cloud/box_progress.py restore), that is put here first,
-#             every byte checked, and the first job resumes it; one that does not check out is
-#             one line, and the run starts fresh
+#             every byte checked, and the first job resumes it. Progress that is damaged is one
+#             line, and the run starts fresh; one that cannot be picked up now (S3, the database,
+#             the disk) ends the run before the fire, the progress left in the bucket
 #   wait      until that job succeeds; beside it each new save point and finished graph is copied
 #             to RUN_URL/progress/ (box_progress.py push; a failure is one WARNING, tried again
 #             at a later poll), and removed once the result is uploaded; a failed job stops here (and the box, see below).
@@ -570,21 +571,22 @@ trap 'signalled=1; exit 143' TERM
 # progress (box_progress.py) and before each upload.
 box_id=${CLOUD_BOX_ID:-}
 if [ -z "$box_id" ] && [ "$preflight_only" = 0 ]; then
-	imds=${CLOUD_IMDS:-http://169.254.169.254}
-	box_id=$(token=$(curl -sf --connect-timeout 2 -m 5 -X PUT "$imds/latest/api/token" \
+	imds=${CLOUD_IMDS:-http://169.254.169.254} box_id_file="${work%/*}/.box-id"
+	instance_id=$(token=$(curl -sf --connect-timeout 2 -m 5 -X PUT "$imds/latest/api/token" \
 		-H 'X-aws-ec2-metadata-token-ttl-seconds: 60' 2>/dev/null) &&
 		curl -sf --connect-timeout 2 -m 5 -H "X-aws-ec2-metadata-token: $token" \
-			"$imds/latest/meta-data/instance-id" 2>/dev/null) || box_id=""
-	# Kept, for a start where the metadata does not answer.
-	if [ -n "$box_id" ]; then
-		echo "$box_id" >"${work%/*}/.box-id"
-	else
-		[ -s "${work%/*}/.box-id" ] || echo "box-$(od -An -N8 -tx8 /dev/urandom | tr -d ' ')" >"${work%/*}/.box-id"
-		box_id=$(cat "${work%/*}/.box-id")
+			"$imds/latest/meta-data/instance-id" 2>/dev/null) || instance_id=""
+	# The first name a box claims a run under stays its name, whatever the metadata says later:
+	# with another, it would take its own claim for another box's. An instance's id never changes,
+	# so one instance id recorded and another answering is a disk copied to another box.
+	box_id=$(cat "$box_id_file" 2>/dev/null) || box_id=""
+	if [ -z "$box_id" ] || { [[ "$box_id $instance_id" == i-*" i-"* ]] && [ "$box_id" != "$instance_id" ]; }; then
+		box_id=${instance_id:-box-$(od -An -N8 -tx8 /dev/urandom | tr -d ' ')}
+		echo "$box_id" >"$box_id_file"
 	fi
 fi
 owner_box="" owner_at=0
-# 0 read, 1 there is none, 2 S3 did not say.
+# 0 read, 1 there is none, 2 S3 did not say or it names no box: unknown, never another's.
 read_owner() {
 	local rc=0
 	owner_box="" owner_at=0
@@ -592,6 +594,7 @@ read_owner() {
 		owner_box=$(sed -n 's/^box=//p' "$tmp/owner.txt" | tail -n1)
 		owner_at=$(sed -n 's/^claimed=//p' "$tmp/owner.txt" | tail -n1)
 		[[ "$owner_at" =~ ^[0-9]{1,12}$ ]] || owner_at=0
+		[ -n "$owner_box" ] || return 2
 		return 0
 	fi
 	timeout 120 "$AWS" s3 ls "$url/owner.txt" >/dev/null 2>&1 || rc=$?
@@ -599,8 +602,8 @@ read_owner() {
 	return 1
 }
 claim_run() { # WHEN
-	printf 'box=%s\nclaimed=%s\n' "$box_id" "$1" >"$tmp/claim.txt"
-	timeout 120 "$AWS" s3 cp "$tmp/claim.txt" "$url/owner.txt" --only-show-errors >/dev/null 2>&1 ||
+	{ printf 'box=%s\nclaimed=%s\n' "$box_id" "$1" >"$tmp/claim.txt" &&
+		timeout 120 "$AWS" s3 cp "$tmp/claim.txt" "$url/owner.txt" --only-show-errors >/dev/null 2>&1; } ||
 		note "WARNING: could not write $url/owner.txt; make sure no other box works on this run"
 }
 # Nothing is sent to RUN_URL: it is the other box's now.
@@ -699,12 +702,15 @@ fi
 takeover=0
 if [ "$preflight_only" = 0 ] && ! done_already wait && ! done_already export && [ ! -e "$state/fresh-wanted" ]; then
 	holds=()
-	if [ "$data_replaced" = 0 ] &&
-		{ done_already fire || [ -e "$state/fired-before" ] || [ -e "$state/took-over" ]; }; then
+	if [ "$data_replaced" = 0 ] && { done_already fire || [ -e "$state/fired-before" ]; }; then
 		holds=(--holds)
 	fi
 	if ! peeked=$(progress_py peek ${holds[@]+"${holds[@]}"} 2>&1); then
-		note "WARNING: cannot tell whether $url/progress/ has this run's progress ($(tail -n1 <<<"$peeked")); going on without it"
+		if [ "${#holds[@]}" = 0 ]; then
+			takeover=1 # firing without it would start fresh over it: step progress finds out
+		else
+			note "WARNING: cannot tell whether $url/progress/ is newer than this box's own progress ($(tail -n1 <<<"$peeked")); going on with its own"
+		fi
 	elif [ "$peeked" = take ]; then
 		takeover=1
 		note "$url/progress/ has progress of this run that this box does not hold; it is picked up before the fire"
@@ -714,7 +720,7 @@ if [ "$preflight_only" = 0 ] && { [ "$data_replaced" = 1 ] || [ "$takeover" = 1 
 	[ "$data_replaced" = 0 ] ||
 		note "$data_root and its database hold another run's data ($data_owner); this run unpacks, restores and builds again from its own inputs"
 	for x in data restore census fire wait after beta failed; do rm -f "$state/$x.done"; done
-	rm -f "$state/job" "$state/fired-before" "$state/took-over" "$state/fresh-wanted" "$state/failed-after-swap"
+	rm -f "$state/job" "$state/fired-before" "$state/fresh-wanted" "$state/failed-after-swap"
 	for f in reference.tar elevation.tar extracts.tar "$(manifest backup 2>/dev/null || true)"; do
 		[ -f "$work/in/$f" ] || rm -f "$state/fetch.done"
 	done
@@ -1529,11 +1535,14 @@ if [ "$census_on" = 1 ] && ! done_already census; then
 	fi
 	mark census
 fi
-# Never an earlier run's file: what is there after the build is this rebuild's.
-if [ "$census_on" = 1 ] && ! done_already fire; then
+# Never an earlier run's file: what is there after the build is this rebuild's. Before a fresh
+# fire, and before the bucket's progress brings its own; never before a job that resumes a save
+# point, which lists it.
+census_drop() {
+	[ "$census_on" = 1 ] || return 0
 	$SUDO rm -f "$census_made" "$census_out/setting.json" ||
 		note "WARNING: could not delete an earlier $census_made"
-fi
+}
 
 # --- restore -----------------------------------------------------------------------------
 step restore
@@ -1653,17 +1662,23 @@ if ! done_already fire; then
 	still_ours
 	compose up -d rebuild
 	# Another box's progress on this run, put here now that migrate has run: the files with their
-	# own times, the staging schema with its token. Whole and checked, or the run starts fresh.
+	# own times, the staging schema with its token. Once that is done, the job that follows is a
+	# refire of the run (fired-before). Only progress that is itself no good starts the run fresh.
 	if [ "$takeover" = 1 ]; then
 		step progress
+		census_drop
 		progress_rc=0
 		progress_py restore --pguser "$pguser" --pgdb "$pgdb" --jobs "$restore_jobs" --dump-dir "$work/in" \
 			2>&1 | tee "$progress_dir/restore.log" || progress_rc=$?
-		if [ "$progress_rc" = 0 ]; then
-			touch "$state/took-over"
-		else
-			note "starting fresh: the progress in the bucket cannot be used ($(tail -n1 "$progress_dir/restore.log"))"
-		fi
+		case "$progress_rc" in
+			0) touch "$state/fired-before" ;;
+			4) note "starting fresh: the progress in the bucket cannot be used ($(tail -n1 "$progress_dir/restore.log"))" ;;
+			*)
+				# Nobody watches a download of hours of work: the box powers off, not idles.
+				unattended=1
+				fail_hint="the progress is still in $url/progress/: run the same command again, here or on another box, to pick it up; with --refire --fresh the run starts over without it"
+				die "the progress in the bucket could not be picked up ($(tail -n1 "$progress_dir/restore.log")); nothing was fired" ;;
+		esac
 		step fire
 	fi
 	# The run's name is the run key every job of this run is queued with. The first job
@@ -1674,12 +1689,10 @@ if ! done_already fire; then
 	if [ -e "$state/fresh-wanted" ]; then
 		fire_args=(--fresh "${fire_args[@]}")
 		progress_clear
-	elif [ -e "$state/took-over" ]; then
-		note "the new job resumes the progress of this run that another box saved, where its inputs are unchanged"
 	elif [ ! -e "$state/fired-before" ]; then
 		fire_args=(--fresh "${fire_args[@]}")
 	else
-		note "refiring run $run: the new job resumes its checkpoints where their inputs are unchanged (--refire --fresh starts over)"
+		note "run $run goes on: the new job resumes its checkpoints where their inputs are unchanged (--refire --fresh starts over)"
 	fi
 	# A build commit older than run keys has no --run-key: it fires fresh, as it always did.
 	# Only a --help that ran and printed its options says so: one that failed (the
@@ -1709,6 +1722,7 @@ if ! done_already fire; then
 		1) die "$fail_reason; nothing was fired. Fix the inputs and send them again" ;;
 		*) sf_skip "this build has no rebuild_preflight" ;;
 	esac
+	[[ " ${fire_args[*]} " != *" --fresh "* ]] || census_drop
 	out=$(compose exec -T rebuild ./manage.py run_rebuild_now "${fire_args[@]}" </dev/null)
 	echo "$out"
 	job=$(sed -n 's/.*as job \([0-9][0-9]*\) .*/\1/p' <<<"$out" | head -n1)

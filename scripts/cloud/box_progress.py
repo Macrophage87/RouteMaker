@@ -10,8 +10,8 @@ only, never imported by the pipeline.
                              dump of the staging schema where it names one, and each finished
                              graph of its build
     box_progress.py peek     "take" when RUN_URL/progress/ is newer than what this box holds
-                             (without --holds: than nothing), "keep" when not, "none" when there
-                             is none
+                             (without --holds: than nothing), "keep" when not or when this box
+                             wrote it and still has a save point, "none" when there is none
     box_progress.py restore  put it on this box, every byte checked, so that a new job with the
                              run's key resumes it
 
@@ -28,7 +28,8 @@ rebuild's fingerprints hold them (`checkpoint.measure_classification_fingerprint
 
 Exit codes: 0 done, nothing new to copy, or it changed while it was copied (the next try takes
 it); 10 (push) something was copied; 3 another box has the run now (RUN_URL/owner.txt);
-1 anything else, with one line on why.
+4 (restore) what is in the bucket is no use to any box: missing, damaged or of another format;
+1 anything else (no answer from S3 or the database, no room), with one line on why.
 """
 
 from __future__ import annotations
@@ -64,12 +65,19 @@ SCHEMA = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 SHA = re.compile(r"^[0-9a-f]{64}$")
 VARIANT = re.compile(r"^[a-z][a-z-]{0,30}$")
 BUILD_ID = re.compile(r"^\d{8}T\d{6}Z(-\d+)?$")
-SENT, OTHER_BOX = 10, 3
+SENT, OTHER_BOX, UNUSABLE = 10, 3, 4
+# The save point whose later steps go on changing the staging schema, each with its row in the
+# schema's `rebuild_step` (`pipeline.checkpoint.run_step`).
+SEGMENTS = "segments.json"
 COPY_LIMIT_S = 3 * 3600
 
 
 class Problem(Exception):
     """Why it cannot be done, in one line."""
+
+
+class Unusable(Problem):
+    """The bucket's progress itself is no good: trying again, or on another box, changes nothing."""
 
 
 class Changed(Exception):
@@ -128,15 +136,11 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def text_sha256(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
 def inside(relative) -> str:
     """The path as given, when it is one under DATA_ROOT."""
     parts = Path(relative).parts if isinstance(relative, str) else ()
     if not parts or parts[0] == "/" or ".." in parts:
-        raise Problem(f"a file's path is not one under DATA_ROOT: {relative!r}")
+        raise Unusable(f"a file's path is not one under DATA_ROOT: {relative!r}")
     return relative
 
 
@@ -166,16 +170,21 @@ class Box:
             )
             if rc == 0:
                 return
+            if self.absent(f"{self.progress}/{key}"):
+                raise Unusable(f"progress/{key} is not in the bucket")
             if wait is not None:
                 time.sleep(wait)
         raise Problem(f"could not fetch progress/{key}: {why or f'aws exited {rc}'}")
+
+    def absent(self, url: str) -> bool:
+        """`ls` exits 1 when there is no such object, and 255 when S3 gave no answer."""
+        return self.aws("s3", "ls", url, limit=120)[0] == 1
 
     def check_owner(self) -> None:
         """Raises unless this box still has the run. No owner.txt: nobody took it."""
         rc, out, why = self.aws("s3", "cp", f"{self.url}/owner.txt", "-", limit=120)
         if rc != 0:
-            # `ls` exits 1 when there is no such object, and 255 when S3 gave no answer.
-            if self.aws("s3", "ls", f"{self.url}/owner.txt", limit=120)[0] == 1:
+            if self.absent(f"{self.url}/owner.txt"):
                 return
             raise Problem(f"cannot read owner.txt: {why or f'aws exited {rc}'}")
         found = re.search(r"^box=(\S+)$", out.decode("utf-8", "replace"), re.M)
@@ -184,7 +193,7 @@ class Box:
 
     def remote(self) -> dict | None:
         """The bucket's PROGRESS.json, or None when there is none for this run."""
-        if self.aws("s3", "ls", f"{self.progress}/PROGRESS.json", limit=120)[0] == 1:
+        if self.absent(f"{self.progress}/PROGRESS.json"):
             return None
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "PROGRESS.json"
@@ -192,11 +201,11 @@ class Box:
             try:
                 found = json.loads(path.read_text(encoding="utf-8"))
             except ValueError:
-                raise Problem("PROGRESS.json is not JSON") from None
+                raise Unusable("PROGRESS.json is not JSON") from None
         if not isinstance(found, dict) or found.get("format") != FORMAT:
-            raise Problem("PROGRESS.json is of another format")
+            raise Unusable("PROGRESS.json is of another format")
         if found.get("run") != self.run or not isinstance(found.get("newest_ns"), int):
-            raise Problem("PROGRESS.json is not this run's")
+            raise Unusable("PROGRESS.json is not this run's")
         return found
 
     # --- this box's record: what it sent or restored ------------------------------------
@@ -278,22 +287,12 @@ class Box:
         return memo[key]
 
     def files_of(self, data: dict) -> dict[str, dict]:
-        """Every file a save point needs: its `files`; else (classification.json, which has
-        none) its variant extracts; and both extracts."""
-        files = {}
-        for relative, facts in (data.get("files") or {}).items():
-            files[relative] = self.entry(relative, facts)
-        for variant, facts in (data.get("variant_pbfs") or {}).items():
-            relative = f"rebuild/{variant}.osm.pbf"
-            files.setdefault(relative, self.entry(relative, facts))
-        fingerprint = data.get("fingerprint") or {}
-        inputs = fingerprint.get("inputs") or fingerprint
+        """Every file a save point needs: its `files` and both extracts."""
+        files = {relative: self.entry(relative, facts) for relative, facts in data["files"].items()}
         for name, relative in EXTRACTS.items():
-            if relative not in files:
-                facts = inputs.get(name)
-                files[relative] = self.entry(relative, facts if isinstance(facts, dict) else None)
+            files[relative] = self.entry(relative, data["fingerprint"]["inputs"][name])
         if (self.root / MADE_FROM).is_file():
-            files.setdefault(MADE_FROM, self.entry(MADE_FROM))
+            files[MADE_FROM] = self.entry(MADE_FROM)
         return files
 
     def new_elevation(self) -> dict[str, dict]:
@@ -342,23 +341,17 @@ class Box:
         token = staging.get("token")
         return bool(token) and comment.endswith(f":{token}")
 
-    def mark(self, schema: str) -> str:
-        """Moves when a row or a table of the schema does: a later step of the rebuild has
-        worked on it, so the last dump is behind."""
-        return self.sql(
-            "SELECT md5(coalesce(string_agg(concat_ws(',', c.relname, c.relfilenode, s.n_tup_ins, "
-            "s.n_tup_upd, s.n_tup_del), ';' ORDER BY c.relname), '')) FROM pg_class c "
-            "LEFT JOIN pg_stat_all_tables s ON s.relid = c.oid "
-            f"WHERE c.relnamespace = to_regnamespace('{schema}')"
-        )
+    def steps_done(self, schema: str) -> str:
+        """How many of the steps after `SEGMENTS` are done: one more than at the last dump means
+        that the dump is behind."""
+        return self.sql(f"SELECT count(*) FROM {schema}.rebuild_step")
 
-    def dump(self, staging: dict, path: Path) -> str:
+    def dump(self, staging: dict, path: Path) -> None:
         """The schema as pg_dump sees it: one snapshot, so it is whole whatever the rebuild
         writes meanwhile. The token before and after says it is this save point's."""
         schema = staging["schema"]
         if not self.token_there(staging):
             raise Changed(f"the {schema} schema does not carry the save point's token")
-        mark = self.mark(schema)
         size = int(
             self.sql(
                 "SELECT coalesce(sum(pg_total_relation_size(oid)), 0) FROM pg_class "
@@ -380,7 +373,6 @@ class Box:
             raise Changed(f"the {schema} schema was built again under the dump")
         if rc != 0:
             raise Problem(f"pg_dump failed: {why or f'exit {rc}'}")
-        return mark
 
     # --- push ---------------------------------------------------------------------------
     def send(self, entry: dict, path: Path) -> None:
@@ -449,9 +441,12 @@ class Box:
             if new:
                 last = self.send_save_point(point, folder)
                 copied = True
-            elif staging and due and self.mark(staging["schema"]) != self.record.get("mark"):
-                # Same save point, more of its later steps done in the schema.
-                progress = {**last, **self.send_dump(staging, folder)}
+            elif (
+                point["name"] == SEGMENTS
+                and due
+                and self.steps_done(staging["schema"]) != self.record.get("steps")
+            ):
+                progress = {**last, **self.send_dump(point, folder)}
                 self.still_there(point)
                 self.publish(progress, folder)
                 last, copied = progress, True
@@ -491,14 +486,16 @@ class Box:
         if now is None or (now["name"], now["text"]) != (point["name"], point["text"]):
             raise Changed(f"{point['name']} was replaced while it was copied")
 
-    def send_dump(self, staging: dict, folder: Path) -> dict:
+    def send_dump(self, point: dict, folder: Path) -> dict:
+        staging = point["data"]["staging"]
         path = folder / "staging.dump"
         began_ns = time.time_ns()
-        mark = self.dump(staging, path)
+        steps = self.steps_done(staging["schema"]) if point["name"] == SEGMENTS else None
+        self.dump(staging, path)
         entry = {"size": path.stat().st_size, "sha256": file_sha256(path)}
         self.send(entry, path)
         path.unlink()
-        self.record.update(mark=mark, dumped_at=time.time())
+        self.record.update(steps=steps, dumped_at=time.time())
         return {"dump": entry, "dumped_ns": began_ns}
 
     def send_save_point(self, point: dict, folder: Path) -> dict:
@@ -506,7 +503,7 @@ class Box:
         files = self.files_of(data)
         dump = {"dump": None, "dumped_ns": None}
         if data.get("staging"):
-            dump = self.send_dump(data["staging"], folder)
+            dump = self.send_dump(point, folder)
         self.send_all(files)
         self.still_there(point)
         progress = {
@@ -531,6 +528,9 @@ class Box:
         if self.args.holds:
             here = self.record.get("newest_ns") or 0
             point = self.save_point()
+            if point is not None and remote.get("box") == self.args.box:
+                print("keep")  # its own copy is never ahead of its disk
+                return 0
             if point is not None:
                 graphs = self.graphs(point["data"]["build_id"]).values()
                 here = max(here, point["mtime_ns"], *(graph["mtime_ns"] for graph in graphs), 0)
@@ -541,7 +541,7 @@ class Box:
     def restore(self) -> int:
         progress = self.remote()
         if progress is None:
-            raise Problem("there is none in the bucket")
+            raise Unusable("there is none in the bucket")
         # What was refused is not offered again to this box (peek), nor sent for being "there".
         self.record = {}
         self.write_record(newest_ns=progress["newest_ns"])
@@ -556,7 +556,7 @@ class Box:
         """The file's bytes in `staged`, checked: the box's own copy where it is the same."""
         size, sha = entry.get("size"), entry.get("sha256")
         if not isinstance(size, int) or not SHA.match(str(sha)):
-            raise Problem("PROGRESS.json names a file without its size and sha256")
+            raise Unusable("PROGRESS.json names a file without its size and sha256")
         path = staged / sha
         if path.is_file():
             return path
@@ -567,7 +567,7 @@ class Box:
         self.get(f"files/{sha}", path)
         if path.stat().st_size != size or file_sha256(path) != sha:
             path.unlink()
-            raise Problem(f"the bucket's copy of {where or sha} does not match its sha256")
+            raise Unusable(f"the bucket's copy of {where or sha} does not match its sha256")
         return path
 
     def place(self, source: Path, relative: str, entry: dict, *, last_use: bool) -> None:
@@ -616,7 +616,7 @@ class Box:
         data = json.loads(point["text"])
         name, build_id = point["name"], data["build_id"]
         if Path(name).name != name or not BUILD_ID.match(build_id):
-            raise Problem("PROGRESS.json names no usable save point")
+            raise Unusable("PROGRESS.json names no usable save point")
         base = {**progress["files"], **progress["others"]}
         need = sum({e["sha256"]: e["size"] for _, e in all_files(progress)}.values())
         free = shutil.disk_usage(self.root).free
@@ -634,18 +634,18 @@ class Box:
         for variant, graph in progress["graphs"].items():
             try:
                 if not VARIANT.match(variant):
-                    raise Problem("it names no variant")
+                    raise Unusable("it names no variant")
                 for relative, entry in graph["files"].items():
                     if not relative.startswith(f"tiles/{variant}/{build_id}/"):
-                        raise Problem(f"{relative} is not one of its files")
+                        raise Unusable(f"{relative} is not one of its files")
                     self.fetch(entry, staged, self.root / inside(relative))
                 graphs[variant] = graph
-            except Problem as problem:
+            except Unusable as problem:
                 say(f"WARNING: the {variant} graph is built again: {problem}")
         staging = data.get("staging")
         if staging:
             if dump is None:
-                raise Problem("the save point needs a dump of the staging schema and has none")
+                raise Unusable("the save point needs a dump of the staging schema and has none")
             self.load_schema(staging, dump)
         files = dict(base)
         for graph in graphs.values():
@@ -663,7 +663,7 @@ class Box:
         self.write_record(
             progress={**progress, "graphs": graphs},
             sent=sorted(there),
-            mark=self.mark(staging["schema"]) if staging else None,
+            steps=self.steps_done(staging["schema"]) if name == SEGMENTS else None,
             dumped_at=time.time(),
         )
         say(
@@ -685,7 +685,7 @@ class Box:
     def load_schema(self, staging: dict, dump: Path) -> None:
         schema = str(staging.get("schema"))
         if not SCHEMA.match(schema) or schema.startswith(("public", "live", "pg_")):
-            raise Problem(f"{schema!r} is not a staging schema")
+            raise Unusable(f"{schema!r} is not a staging schema")
         # In the folder compose.override.yaml mounts at /cloud-in: a parallel restore reads a file.
         shared = Path(self.args.dump_dir) / "progress.dump"
         shutil.move(dump, shared)
@@ -697,38 +697,19 @@ class Box:
                 *("pg_restore", "--no-owner", "--no-privileges", "--exit-on-error", *connect),
                 *("-j", str(self.args.jobs), "/cloud-in/progress.dump"),
             )
-            if rc != 0:
-                raise Problem(f"pg_restore of the {schema} schema failed: {why or f'exit {rc}'}")
-            self.check_schema(schema, staging)
-            # A restore brings no statistics, and the later steps' plans want them; and the
-            # box's commits are asynchronous, so this is made durable before it is relied on.
-            self.sql(
-                "DO $$ DECLARE t regclass; BEGIN FOR t IN SELECT oid FROM pg_class WHERE "
-                f"relkind = 'r' AND relnamespace = '{schema}'::regnamespace "
-                "LOOP EXECUTE 'ANALYZE ' || t; END LOOP; END $$"
-            )
-            self.sql("CHECKPOINT")
-        except Problem:
-            command_failed = self.compose(
-                *("psql", *connect, "-qX", "-c", f"DROP SCHEMA IF EXISTS {schema} CASCADE")
-            )[0]
-            if command_failed:
-                say(f"WARNING: could not drop the half-restored {schema} schema")
-            raise
         finally:
             shared.unlink(missing_ok=True)
-
-    def check_schema(self, schema: str, staging: dict) -> None:
-        """What `pipeline.checkpoint.classification_problem` will ask: the token and the rows."""
-        if not self.token_there(staging):
-            raise Problem(f"the restored {schema} schema does not carry the save point's token")
-        for table in ("segment", "border_crossing"):
-            want = staging.get(f"{table}_rows")
-            if want is None:
-                continue
-            got = self.sql(f"SELECT count(*) FROM {schema}.{table}")
-            if got != str(want):
-                raise Problem(f"{schema}.{table} has {got} rows and the save point says {want}")
+        if rc != 0:
+            raise Problem(f"pg_restore of the {schema} schema failed: {why or f'exit {rc}'}")
+        # A restore brings no statistics, and the later steps' plans want them; and the box's
+        # commits are asynchronous, so this is made durable before it is relied on. Whether the
+        # schema is the save point's (its token and rows) the rebuild asks before it resumes.
+        self.sql(
+            "DO $$ DECLARE t regclass; BEGIN FOR t IN SELECT oid FROM pg_class WHERE "
+            f"relkind = 'r' AND relnamespace = '{schema}'::regnamespace "
+            "LOOP EXECUTE 'ANALYZE ' || t; END LOOP; END $$"
+        )
+        self.sql("CHECKPOINT")
 
 
 def all_files(progress: dict):
@@ -776,10 +757,14 @@ def main(argv=None) -> int:
         return 0
     except Problem as problem:
         say(str(problem))
-        return 1
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        return UNUSABLE if isinstance(problem, Unusable) else 1
+    except OSError as error:
         say(f"{type(error).__name__}: {error}")
         return 1
+    except (ValueError, KeyError, TypeError, AttributeError, tarfile.TarError) as error:
+        # What was read is not in the shape this script writes.
+        say(f"{type(error).__name__}: {error}")
+        return UNUSABLE
     finally:
         if pid_file:
             pid_file.unlink(missing_ok=True)

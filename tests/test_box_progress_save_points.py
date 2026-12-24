@@ -9,11 +9,8 @@ from __future__ import annotations
 import functools
 
 import pytest
-
-pytest.importorskip("pipeline.context_store", reason="the rebuild has no earlier save points")
-
-import test_box_progress_postgis as moving  # noqa: E402
-import test_rebuild_save_points as points  # noqa: E402
+import test_box_progress_postgis as moving
+import test_rebuild_save_points as points
 
 pytestmark = moving.pytestmark
 cloud = moving.cloud

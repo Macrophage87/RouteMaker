@@ -9,12 +9,14 @@ schema through a real pg_dump and pg_restore is tests/test_box_progress_postgis.
 from __future__ import annotations
 
 import hashlib
+import http.server
 import importlib.util
 import json
 import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -67,7 +69,7 @@ write("rebuild/reports/coverage.json", "{{}}")
 files = {{n: facts(write(n, n)) for n in plan["files"]}}
 staging = None
 if plan["staging"]:
-    schema.write_text("rm:{TOKEN} 5 2 mark1\\n")
+    schema.write_text("rm:{TOKEN} 5 2 0\\n")
     staging = {{"schema": "staging", "segment_rows": 5, "border_crossing_rows": 2,
                "token": "{TOKEN}"}}
 manifest = {{**common, "staging": staging, "files": files, "fingerprint": {{"inputs": {{
@@ -255,7 +257,7 @@ def test_another_box_picks_the_run_up_and_the_first_one_stands_down(fake, boxes)
         if path.exists():  # the source extract is unpacked on each box
             assert found[relative] == path.stat().st_mtime_ns, relative
     assert "rebuild/reports/coverage.json" in found
-    assert (second.dir / "found_schema").read_text() == f"rm:{TOKEN} 5 2 mark1\n"
+    assert (second.dir / "found_schema").read_text() == f"rm:{TOKEN} 5 2 0\n"
     assert owner(fake) == f"box={B}"
     assert not fake.in_bucket("progress").exists() or not list(
         fake.in_bucket("progress").rglob("*.*")
@@ -348,8 +350,10 @@ def spoil(fake, entry: dict) -> None:
     path.write_bytes(b"x" * path.stat().st_size)
 
 
-@pytest.mark.parametrize("what", ["file", "dump", "missing", "json"])
+@pytest.mark.parametrize("what", ["file", "dump", "missing", "json", "format"])
 def test_progress_that_does_not_check_out_starts_fresh_in_one_line(fake, boxes, what) -> None:
+    """ "missing": S3 answers that a file PROGRESS.json names is not there (a 404), which no
+    wait brings back."""
     first, second = boxes
     first.reclaimed(copied(fake))
     now = progress(fake)
@@ -361,13 +365,61 @@ def test_progress_that_does_not_check_out_starts_fresh_in_one_line(fake, boxes, 
         sha = now["files"]["extracts/merged.osm.pbf"]["sha256"]
         fake.in_bucket(f"progress/files/{sha}").unlink()
     else:
-        fake.in_bucket("progress/PROGRESS.json").write_text("{")
+        text = "{" if what == "json" else json.dumps({**now, "format": 99})
+        fake.in_bucket("progress/PROGRESS.json").write_text(text)
     out = second.finishes()
     assert is_fresh(second)
-    said = "cannot tell whether" if what == "json" else "starting fresh: the progress in the bucket"
+    said = "starting fresh: the progress in the bucket"
     assert len([line for line in out.splitlines() if said in line]) == 1, out
     assert "rebuild/checkpoint/classification.json" not in second.found()
     assert (second.dir / "found_schema").read_text() == ""
+
+
+TROUBLE = {
+    "progress_fails": "no network",  # PROGRESS.json itself cannot be read
+    "files_fail": "no network",
+    "graph_fails": "no network",
+    "disk": "GB free",
+    "progress_restore_fails": "pg_restore",
+    "progress_sql_fails": "the database did not answer",
+}
+
+
+@pytest.mark.parametrize("what", TROUBLE)
+@pytest.mark.parametrize("boot", [(), ("--from-boot",)], ids=["launched", "from-boot"])
+def test_trouble_that_may_pass_stops_before_the_fire_and_keeps_the_progress(
+    fake, boxes, what, boot
+) -> None:
+    """Starting fresh would copy an empty run's progress over hours of work."""
+    first, second = boxes
+    first.rebuild_makes(graphs=("standard",))
+    first.reclaimed(copied(fake, "standard"))
+    before = progress(fake)
+    entry = before["files"]["extracts/merged.osm.pbf"]
+    if what == "graph_fails":
+        entry = before["graphs"]["standard"]["files"][f"tiles/standard/{BUILD}/tiles.tar"]
+    trouble = second.dir / {"files_fail": "s3_fails", "graph_fails": "s3_fails"}.get(what, what)
+    trouble.write_text(entry["sha256"])
+    env = {"CLOUD_PROGRESS_FLOOR_GB": "1000000"} if what == "disk" else {}
+    if boot:
+        give_to(fake, B, int(time.time()))
+
+    done = second.run(*boot, **env)
+
+    out = done.stdout + done.stderr
+    assert done.returncode == 2, out
+    assert "the progress in the bucket could not be picked up" in out and TROUBLE[what] in out
+    assert second.fired() == [] and progress(fake) == before
+    reason = fake.in_bucket("failed/REASON.txt").read_text()
+    assert "step=progress" in reason and "--refire --fresh" in reason
+    # Nobody is watching a takeover: it does not idle until the dead-man power-off.
+    assert (second.dir / "powered_off").exists() and second.boot_lines() == []
+
+    trouble.unlink()
+    second.boots()
+    second.finishes()
+    assert "--fresh" not in second.fired()[0]
+    assert f"tiles/standard/{BUILD}/routemaker-graph.json" in second.found()
 
 
 def test_a_graph_that_does_not_check_out_is_only_built_again(fake, boxes) -> None:
@@ -492,6 +544,169 @@ def test_a_box_that_comes_back_carries_its_own_run_on(fake, boxes) -> None:
     assert "does not hold" not in out
 
 
+@pytest.fixture
+def metadata():
+    """`metadata(ID)`: the address of an instance metadata service that says so."""
+    servers = []
+
+    def serve(instance: str) -> str:
+        class Imds(http.server.BaseHTTPRequestHandler):
+            def do_PUT(self):  # noqa: N802
+                self.answer(b"token")
+
+            def do_GET(self):  # noqa: N802
+                if self.path.endswith("/meta-data/instance-id"):
+                    self.answer(instance.encode())
+                else:
+                    self.send_error(404)
+
+            def answer(self, body: bytes) -> None:
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args) -> None:
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Imds)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    yield serve
+    for server in servers:
+        server.shutdown()
+
+
+def by_metadata(machine: Machine, address: str) -> None:
+    del machine.env["CLOUD_BOX_ID"]
+    machine.env.update(CLOUD_IMDS=address, no_proxy="127.0.0.1", NO_PROXY="127.0.0.1")
+
+
+def test_a_box_whose_metadata_answers_late_keeps_the_run_it_claimed(fake, boxes, metadata) -> None:
+    first, _ = boxes
+    by_metadata(first, "http://127.0.0.1:9")  # nothing answers there
+    first.reclaimed(copied(fake))
+    claimed = owner(fake)
+    assert claimed.startswith("box=box-")
+
+    first.env["CLOUD_IMDS"] = metadata(A)
+    first.finishes("--from-boot")
+
+    assert owner(fake) == claimed
+    assert len(first.fired()) == 1
+
+
+def test_a_box_is_named_by_its_instance_id_and_keeps_it_when_metadata_is_silent(
+    fake, boxes, metadata
+) -> None:
+    first, _ = boxes
+    by_metadata(first, metadata(A))
+    first.reclaimed(copied(fake))
+    assert owner(fake) == f"box={A}"
+    first.env["CLOUD_IMDS"] = "http://127.0.0.1:9"
+    first.finishes("--from-boot")
+    assert owner(fake) == f"box={A}"
+
+
+def test_a_disk_copied_to_another_instance_does_not_pass_for_the_first(
+    fake, boxes, metadata
+) -> None:
+    first, _ = boxes
+    by_metadata(first, metadata(A))
+    first.reclaimed(copied(fake))
+    first.env["CLOUD_IMDS"] = metadata(B)
+    done = first.run("--from-boot")
+    assert done.returncode == 3, done.stdout + done.stderr
+    assert owner(fake) == f"box={A}"
+
+
+@pytest.mark.parametrize("text", ["", "box=\n", "<html>no</html>\n"])
+def test_an_owner_that_cannot_be_read_is_not_another_box(fake, boxes, text) -> None:
+    first, _ = boxes
+    first.reclaimed(copied(fake))
+    fake.in_bucket("owner.txt").write_text(text)
+    out = first.finishes("--from-boot")
+    assert "cannot read" in out and "on another box now" not in out
+    assert len(first.fired()) == 1
+
+
+def test_a_claim_that_could_not_be_written_down_is_not_sent(tmp_path) -> None:
+    """A full disk: an empty owner.txt in the bucket would name nobody."""
+    script = BOX.read_text()
+    function = script[script.index("claim_run() {") :]
+    function = function[: function.index("\n}\n") + 3]
+    (tmp_path / "claim.txt").symlink_to("/dev/full")
+    aws = tmp_path / "aws"
+    aws.write_text(f"#!/bin/sh\ntouch {tmp_path}/sent\n")
+    aws.chmod(0o755)
+    done = subprocess.run(
+        ["bash", "-c", f'note() {{ echo "$*"; }}; {function} claim_run 1'],
+        env={**os.environ, "tmp": str(tmp_path), "box_id": A, "AWS": str(aws), "url": "s3://b/r"},
+        capture_output=True,
+        text=True,
+    )
+    assert "WARNING: could not write s3://b/r/owner.txt" in done.stdout
+    assert not (tmp_path / "sent").exists()
+
+
+# --- the Census setting file, which a save point lists ------------------------------------------
+
+
+@pytest.fixture
+def census_boxes(fake, boxes):
+    """Two boxes on a --census run whose save point lists the setting file, and
+    `--census`'s downloads failing (a warning: the runs go on)."""
+    for box in boxes:
+        box.env["CLOUD_CURL"] = "false"
+        (box.dir / "census_fails").touch()  # the fake rebuild leaves the file on_fire made
+    first, _ = boxes
+    first.rebuild_makes("facilities", files=("rebuild/setting.json",), staging=False)
+    first.reclaimed(copied(fake, point="facilities.json"), "--census")
+    return boxes
+
+
+def test_a_refire_keeps_the_setting_file_its_save_point_lists(census_boxes) -> None:
+    first, _ = census_boxes
+    first.rebuild_makes(None)
+    first.finishes("--census", "--refire")
+    assert "--fresh" not in first.fired()[-1]
+    assert "rebuild/setting.json" in first.found()
+
+
+def test_a_takeover_whose_fire_failed_keeps_the_setting_file(census_boxes) -> None:
+    _, second = census_boxes
+    (second.dir / "rebuild_now_fails").touch()
+    assert second.run("--census").returncode == 1
+    (second.dir / "rebuild_now_fails").unlink()
+    second.boots()
+    second.finishes("--census")
+    assert "--fresh" not in second.fired()[-1]
+    assert "rebuild/setting.json" in second.found()
+
+
+def test_a_fresh_fire_finds_no_earlier_setting_file(census_boxes) -> None:
+    first, _ = census_boxes
+    first.rebuild_makes(None)
+    first.finishes("--census", "--refire", "--fresh")
+    assert "rebuild/setting.json" not in first.found()
+
+
+def test_a_takeover_finds_no_other_runs_setting_file(fake, boxes) -> None:
+    first, second = boxes
+    for box in boxes:
+        box.env["CLOUD_CURL"] = "false"
+        (box.dir / "census_fails").touch()
+    first.reclaimed(copied(fake), "--census")  # a save point made without one
+    stale = second.data / "rebuild" / "setting.json"
+    stale.parent.mkdir(parents=True, exist_ok=True)
+    stale.write_text("another run's")
+    second.finishes("--census")
+    assert "--fresh" not in second.fired()[-1]
+    assert "rebuild/setting.json" not in second.found()
+
+
 def test_refire_fresh_clears_the_progress(fake, boxes) -> None:
     first, _ = boxes
     first.reclaimed(copied(fake))
@@ -524,7 +739,7 @@ def pushed(fake, tmp_path, monkeypatch):
     )
     (machine.root / "build").mkdir()
 
-    def push(**more: str) -> int:
+    def push(action="push", *flags: str, **more: str) -> int:
         options = {
             "run-url": fake.url,
             "data-root": machine.data,
@@ -539,7 +754,7 @@ def pushed(fake, tmp_path, monkeypatch):
             "retry-s": 0,
             **{k.replace("_", "-"): v for k, v in more.items()},
         }
-        return box_progress.main(["push", *(f"--{k}={v}" for k, v in options.items())])
+        return box_progress.main([action, *flags, *(f"--{k}={v}" for k, v in options.items())])
 
     return machine, push
 
@@ -572,12 +787,22 @@ def test_a_file_that_is_not_the_one_its_manifest_records_is_not_sent(fake, pushe
     assert progress(fake) is None
 
 
-def test_nothing_new_sends_nothing_and_later_steps_send_the_schema_again(fake, pushed) -> None:
+def test_only_the_segments_schema_is_sent_again_and_only_after_a_later_step(fake, pushed) -> None:
     machine, push = pushed
+
+    def step_done(steps: int) -> None:
+        (machine.dir / "staging_schema").write_text(f"rm:{TOKEN} 5 2 {steps}\n")
+
+    assert push() == box_progress.SENT
+    step_done(1)
+    assert push(dump_every_s="0") == 0, "no step works on the schema after the classification"
+    (machine.data / "rebuild/checkpoint/classification.json").unlink()
+    machine.rebuild_makes("segments")
+    subprocess.run([machine.dir / "on_fire", machine.data], check=True)
     assert push() == box_progress.SENT
     first = progress(fake)
     assert push(dump_every_s="0") == 0
-    (machine.dir / "staging_schema").write_text(f"rm:{TOKEN} 5 2 mark2\n")
+    step_done(2)
     assert push(dump_every_s="3600") == 0
     assert push(dump_every_s="0") == box_progress.SENT
     now = progress(fake)
@@ -595,7 +820,7 @@ def test_only_elevation_the_rebuild_fetched_is_sent(fake, pushed) -> None:
 
 def test_a_schema_of_another_build_is_not_sent(fake, pushed) -> None:
     machine, push = pushed
-    (machine.dir / "staging_schema").write_text("rm:other 5 2 mark\n")
+    (machine.dir / "staging_schema").write_text("rm:other 5 2 0\n")
     assert push() == 0
     assert progress(fake) is None
 
@@ -604,6 +829,29 @@ def test_a_full_disk_is_said_and_nothing_is_dumped(fake, pushed, capsys) -> None
     _, push = pushed
     assert push(min_free=str(1 << 60)) == 1
     assert "too little for a dump" in capsys.readouterr().out
+
+
+def test_a_boxs_own_progress_never_replaces_what_it_holds(fake, pushed, capsys) -> None:
+    """Killed between PROGRESS.json and its own record of it, a box finds progress in the bucket
+    newer than its record: its own, older than its disk."""
+    machine, push = pushed
+    assert push() == box_progress.SENT
+    path = fake.in_bucket("progress/PROGRESS.json")
+    now = json.loads(path.read_text())
+    path.write_text(json.dumps({**now, "newest_ns": now["newest_ns"] + 10**9}))
+
+    def peek(*flags: str) -> str:
+        capsys.readouterr()
+        assert push("peek", *flags) == 0
+        return capsys.readouterr().out.strip()
+
+    assert peek("--holds") == "keep"
+    assert peek() == "take", "a box that has not fired holds nothing"
+    path.write_text(json.dumps({**json.loads(path.read_text()), "box": B}))
+    assert peek("--holds") == "take", "another box went further"
+    path.write_text(json.dumps({**json.loads(path.read_text()), "box": A}))
+    (machine.data / "rebuild/checkpoint/classification.json").unlink()
+    assert peek("--holds") == "take", "its own copy is gone"
 
 
 def test_paths_outside_data_root_are_refused() -> None:

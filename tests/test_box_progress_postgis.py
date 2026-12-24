@@ -207,12 +207,15 @@ def test_a_job_of_another_run_does_not_take_it(moved, cloud, reset_calls) -> Non
 @pytest.mark.parametrize(
     ("change", "said"),
     [
-        ({"token": "0" * 16}, "does not carry the save point's token"),
-        ({"segment_rows": 10**6}, "rows and the save point says 1000000"),
+        ({"token": "0" * 16}, "does not carry its token"),
+        ({"segment_rows": 10**6}, "the checkpoint recorded 1000000"),
     ],
     ids=["token", "rows"],
 )
-def test_a_schema_that_does_not_check_out_is_dropped(moved, cloud, capsys, change, said) -> None:
+def test_the_rebuild_refuses_a_schema_that_is_not_the_save_points(
+    moved, cloud, change, said
+) -> None:
+    """`restore` leaves that to the rebuild, which asks before it resumes."""
     second, _ = moved
     path = cloud.bucket / "progress" / "PROGRESS.json"
     progress = json.loads(path.read_text())
@@ -221,11 +224,12 @@ def test_a_schema_that_does_not_check_out_is_dropped(moved, cloud, capsys, chang
     progress["save_point"]["text"] = json.dumps(manifest)
     path.write_text(json.dumps(progress))
 
-    assert cloud("restore", second, "i-0b") == 1
+    assert cloud("restore", second, "i-0b") == 0
+    outcome = attempt(second, job_id=31, run_key=RUN, build_id=None)
 
-    assert said in capsys.readouterr().out.splitlines()[-1]
-    assert staging_comment() is None
-    assert not (second.work / "checkpoint").exists()
+    assert outcome.error is None
+    assert outcome.context.resume_refused and said in outcome.context.resume_note
+    assert not outcome.context.resumed
 
 
 def test_a_dump_taken_after_later_steps_wrote_to_the_schema_still_resumes(
