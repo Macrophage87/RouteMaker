@@ -17,7 +17,10 @@ import { METRES_PER_MILE, formatDistance } from "./format.ts";
 import {
   ALLEY_MIN_ZOOM,
   BESIDE_ROAD_MIN_ZOOM,
+  DARK_MAP,
   FACILITIES,
+  darkMapOn,
+  facilityColour,
   LEGEND_SWATCH_PX,
   MTB_TRAILS_ROUTABLE,
   MTB_TRAIL,
@@ -302,6 +305,7 @@ export function HalfStepSwatch({ tier, widths }: { tier: Tier; widths: { line: n
       { width: SVG_WIDTH, height: 12, "aria-hidden": "true", className: "half-step" },
       half.ring ? line(6, half.ring, widths.casing + 2) : null,
       line(6, half.outline, widths.casing),
+      tier.dash ? line(6, half.gap ?? half.outline, widths.line) : null,
       line(6, half.color, widths.line, dashPx(tier.dash, widths.line)),
     );
   }
@@ -435,8 +439,9 @@ export function FacilitySwatch({ facility, rails, casing }: { facility: Facility
   return h(
     "svg",
     { width: SVG_WIDTH, height: 14, "aria-hidden": "true" },
-    h("line", { x1: X1, y1: 7, x2: X2, y2: 7, stroke: facility.color, strokeWidth: rails, strokeDasharray: dashPx(facility.dash, rails) }),
-    h("line", { x1: X1, y1: 7, x2: X2, y2: 7, stroke: "#ffffff", strokeWidth: casing }),
+    h("line", { x1: X1, y1: 7, x2: X2, y2: 7, stroke: facilityColour(facility), strokeWidth: rails, strokeDasharray: dashPx(facility.dash, rails) }),
+    // The street between them: on the dark map a road's grey, as the pale rails are lost on white.
+    h("line", { x1: X1, y1: 7, x2: X2, y2: 7, stroke: darkMapOn() ? DARK_MAP.topSurface : "#ffffff", strokeWidth: casing }),
   );
 }
 

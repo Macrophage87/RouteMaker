@@ -621,6 +621,11 @@ progress.planning {
   background-image: repeating-linear-gradient(90deg, transparent 0 4px, rgba(255, 255, 255, 0.55) 4px 8px);
 }
 
+/* The dark map's cyan is too light for white blocks. */
+:root.theme-dark .facility-seg-protected {
+  background-image: repeating-linear-gradient(90deg, transparent 0 4px, var(--bg) 4px 8px);
+}
+
 .facility-seg-lane {
   background-image: radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 1px, transparent 1.2px);
   background-size: 6px 6px;
@@ -11558,7 +11563,7 @@ summary.closure-notices-heading {
 }
 
 :root.theme-dark .stress-main .stress-bar.calm-ways {
-  --calm-path: #b9a3ff; /* 7.8:1 on --bg */
+  --calm-path: #e6bdff; /* the dark map's rail (2026-12-24) */
   --calm-protected: #22b8cf; /* 7.0:1 on --bg; the dark map's rail (2026-12-15) */
 }
 
