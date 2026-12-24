@@ -40,7 +40,7 @@ const withTransit = (id: PresetId): { name: string; said: string } =>
       ? { name: t("Bikeshare"), said: t("Bikeshare with transit") }
       : { name: t("Walk"), said: t("Walk with transit") };
 
-/** The Cargo ride type carrying people or pets: a tile of its own in Plan. */
+/** Cargo with passengers: a tile of its own in Plan. */
 const PASSENGERS = "cargo:people";
 type Choice = { id: PresetId; own?: undefined; people?: boolean } | { own: OwnRideType; id: PresetId; people?: undefined };
 const keyOf = (choice: Choice) => (choice.own ? `own:${choice.own.id}` : choice.people ? PASSENGERS : choice.id);
