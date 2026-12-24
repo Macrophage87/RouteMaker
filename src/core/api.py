@@ -10505,7 +10505,8 @@ def _route_summary(row) -> dict:
         "archived_at": row.archived_at.isoformat() if row.archived_at else None,
         "opened_at": row.opened_at.isoformat() if row.opened_at else None,
         "replaced_by": row.replaced_by_id,
-        # The row's sketch, climb and quiet share (core.route_sketch); null before they are made.
+        # The row's sketch, climb, quiet share and street names (core.route_sketch); null before
+        # they are made.
         "figures": row.figures,
     }
 
@@ -10535,9 +10536,11 @@ def _saved_route(request, route_id: int):
     errors_as_json,
 )
 def saved_routes_list(request):
+    from django.db.models import Q
     from django.db.models.functions import Coalesce
     from django.middleware.csrf import get_token
 
+    from . import route_sketch
     from .models import SavedRoute
 
     get_token(request)
@@ -10547,12 +10550,11 @@ def saved_routes_list(request):
         Coalesce("opened_at", "created_at").desc(), "-pk"
     )
     listed = list(rows.defer("line", "answer", "gpx"))
-    # A route saved before its figures were kept gets them now, once: its line and answer read
-    # this one time (core.route_sketch).
-    unmade = [r.pk for r in listed if r.figures is None]
+    # A route saved before its figures were kept, or before they had its streets, gets them now,
+    # once: its line and answer read this one time (core.route_sketch).
+    unmade = [r.pk for r in listed if not route_sketch.made(r.figures)]
     if unmade:
-        from . import route_sketch
-
+        still = Q(figures__isnull=True) | ~Q(figures__has_key="streets")
         made = {}
         # A few at a time (a full account's first read after the figures came is 200 lines).
         found = SavedRoute.objects.filter(pk__in=unmade).only("pk", "line", "answer")
@@ -10560,9 +10562,7 @@ def saved_routes_list(request):
             made[full.pk] = route_sketch.figures(full.line, full.answer)
             # An update, not a save: the route's own updated_at stays as the rider left it. Only
             # while still unmade, so a version saved meanwhile keeps its own figures.
-            SavedRoute.objects.filter(pk=full.pk, figures__isnull=True).update(
-                figures=made[full.pk]
-            )
+            SavedRoute.objects.filter(still, pk=full.pk).update(figures=made[full.pk])
         for r in listed:
             if r.pk in made:
                 r.figures = made[r.pk]

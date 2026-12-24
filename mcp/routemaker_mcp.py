@@ -7609,7 +7609,7 @@ TOOLS = [
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120,
-                    "description": "Words each route's name or tags must hold.",
+                    "description": "Words each route's name, tags or streets must hold.",
                 },
                 "archived": {
                     "type": "boolean",
@@ -9839,7 +9839,11 @@ class Server:
                     if all(
                         w
                         in " ".join(
-                            [str(r.get("name") or ""), *map(str, r.get("tags") or [])]
+                            [
+                                str(r.get("name") or ""),
+                                *map(str, r.get("tags") or []),
+                                *map(str, (r.get("figures") or {}).get("streets") or []),
+                            ]
                         ).casefold()
                         for w in words
                     )

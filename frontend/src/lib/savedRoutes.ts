@@ -51,6 +51,8 @@ export interface SavedFigures {
   climb_m: number | null;
   /** The share ridden at traffic stress 1 or 2, percent (as Bike loop says it). */
   quiet_pct: number | null;
+  /** The streets and trails on it, longest first, for Load route's search; absent from an older server. */
+  streets?: string[];
 }
 
 export interface SavedSummary {
