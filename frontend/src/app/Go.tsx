@@ -55,6 +55,7 @@ const pressBesideSearch = {
   onClickCapture: (event: MouseEvent) => besideSearch(event)?.focus({ preventScroll: true }),
 };
 
+/** As many as app/StartRoutes.tsx shows. */
 const START_ROWS = 3;
 /** How many routes the start row last listed, for the room it keeps while it reads them again; null until read. */
 let rowsSeen: number | null = null;

@@ -12,6 +12,7 @@ import { sortKept, type KeptRoute } from "../lib/offlineRoutes.ts";
 import { MY_ROUTES, listRoutes, readRoute, type SavedRoute, type SavedSummary } from "../lib/savedRoutes.ts";
 import { readShared, type SharedRoute } from "../lib/sharedRoutes.ts";
 
+/** Our default, unmeasured. */
 const SHOWN = 3;
 
 /** The popup's first rows: in a list long enough to fold, one trip's routes have one row, not all three. */
