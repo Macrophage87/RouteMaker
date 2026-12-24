@@ -68,8 +68,75 @@ def test_an_area_the_urban_areas_were_never_installed_for_is_named(tmp_path) -> 
 def test_check_urban_fails_with_the_fix(tmp_path, settings) -> None:
     settings.REBUILD_REFERENCE_DIR = tmp_path
     _urban(tmp_path / "urban-areas.geojson", (0, 0, 1, 1))
-    with pytest.raises(preflight.Refused, match="no urban area in dc-baltimore; reinstall"):
+    with pytest.raises(
+        preflight.Refused, match="no urban areas for dc-baltimore, or only part of it; reinstall"
+    ):
         preflight.check_urban()
+
+
+PITTSBURGH = (-80.6, 39.7, -79.0, 41.0)
+PHILADELPHIA = (-76.2, 39.7, -74.9, 40.4)
+WILMINGTON = (-75.8, 38.4, -75.0, 39.85)
+
+
+def test_a_sliver_of_an_older_area_does_not_cover_a_new_one(tmp_path, caplog) -> None:
+    """Installed for Delaware, the file keeps a strip of Philadelphia's urban area: the new
+    area touches a polygon, and all but the strip would read as country."""
+    from pipeline import urban_areas
+
+    path = tmp_path / "urban-areas.geojson"
+    national = [box(-75.7, 39.6, -74.95, 40.3), box(-80.3, 40.2, -79.7, 40.7)]
+    areas = [("maryland-delaware", box(*WILMINGTON)), ("philadelphia", box(*PHILADELPHIA))]
+
+    old = [PITTSBURGH, WILMINGTON]
+    urban_areas.write(urban_areas.clipped(national, old), path, old)
+    assert preflight.uncovered_areas(path, areas[:1]) == []
+    assert preflight.uncovered_areas(path, areas) == ["philadelphia"]
+
+    urban_areas.write(
+        urban_areas.clipped(national, [*old, PHILADELPHIA]), path, [*old, PHILADELPHIA]
+    )
+    assert preflight.uncovered_areas(path, areas) == []
+    assert not caplog.records
+
+
+def test_a_file_from_before_the_boxes_keeps_the_old_check_and_warns(tmp_path, caplog) -> None:
+    path = _urban(tmp_path / "urban-areas.geojson", WILMINGTON)
+    assert preflight.uncovered_areas(path, [("philadelphia", box(*PHILADELPHIA))]) == []
+    assert "does not say which map areas it was cut to" in caplog.text
+
+
+def test_the_installers_boxes_cover_every_area_the_settings_build(tmp_path, monkeypatch) -> None:
+    """Every joined area on, as the installer and the preflight each read them."""
+    import importlib.util
+
+    from config import settings as site
+    from pipeline import census_setting, urban_areas
+
+    script = Path(__file__).parents[1] / "scripts" / "install_reference_data.py"
+    spec = importlib.util.spec_from_file_location("install_reference_data", script)
+    install = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(install)
+    joined = {name: site._joined_area(name) for name in site.KNOWN_JOINED_AREAS}
+    names = [*site.KNOWN_COVERAGE_AREAS, *joined]
+    monkeypatch.setenv("RM_COVERAGE_AREAS", ",".join(names))
+    boxes = install.coverage_boxes()
+    target = tmp_path / "urban-areas.geojson"
+    urban_areas.write([box(*b) for b in boxes], target, boxes)
+    areas = census_setting.area_shapes(site.COVERAGE_BBOX, joined, site.KNOWN_COVERAGE_AREAS)
+    assert len(areas) == len(names)
+    assert preflight.uncovered_areas(target, areas) == []
+
+
+def test_a_built_state_with_no_speed_law_is_refused(monkeypatch) -> None:
+    from pipeline import states
+
+    preflight.check_state_laws()
+    monkeypatch.setattr(states, "required_states", lambda: ("DC", "OH", "MD", "KY"))
+    with pytest.raises(preflight.Refused, match="no speed law for OH, KY"):
+        preflight.check_state_laws()
+    names = [what for what, _check in preflight.checks(None)]
+    assert "a speed law for every state built" in names
 
 
 def _census(directory: Path, states=("DC",)) -> Path:

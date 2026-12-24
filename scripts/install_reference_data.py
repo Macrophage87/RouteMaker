@@ -286,10 +286,11 @@ def install_urban_areas(urban_polygons: Path, target: Path) -> int:
     """The Census urban areas reaching the map's areas, written to `target` for the
     rebuild to place its own ways in (`pipeline.urban_areas`)."""
     polygons = [geometry for geometry, _ in _geometries(urban_polygons)]
-    kept = urban_areas.clipped(polygons, coverage_boxes())
+    boxes = coverage_boxes()
+    kept = urban_areas.clipped(polygons, boxes)
     if not kept:
         raise SystemExit(f"{urban_polygons} holds no urban area inside the coverage")
-    urban_areas.write(kept, target)
+    urban_areas.write(kept, target, boxes)
     return len(kept)
 
 
