@@ -4,7 +4,8 @@
  * the routes kept for offline, by name, every word typed in any order, case and accents ignored.
  */
 
-const fold = (text: string) =>
+/** Text as the searches compare it: lower case, accents gone. */
+export const fold = (text: string) =>
   text
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

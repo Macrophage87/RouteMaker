@@ -316,8 +316,8 @@ export interface GpxSheetProps {
   status: Status;
   imported: ImportedPlan | null;
   openImported: (plan: ImportedPlan) => void;
-  /** Load route's popup opens the panel's file picker (GpxPanel); a file it cannot open opens this sheet to say why. */
-  fileInput?: (input: HTMLInputElement | null) => void;
+  /** What opens a file in the panel, for Load route's popup (GpxPanel); one it cannot open opens this sheet to say why. */
+  fileOpener?: GpxPanelProps["fileOpener"];
   onOpenFailed?: () => void;
   onPick?: () => void;
   refineImported: (next: LonLat[]) => void;
@@ -342,7 +342,7 @@ export interface GpxSheetProps {
 
 /** The GPX sheet. */
 export function GpxSheet(props: GpxSheetProps) {
-  const { nav, shown, routedPoints, routedLoop, federalRoute, points, status, imported, openImported, fileInput, onOpenFailed, onPick, refineImported, onFitting, getMap, downloadRoute, downloadCourse, sendToGarmin, sendToWahoo, match, shareControls, onMyRoutes } = props;
+  const { nav, shown, routedPoints, routedLoop, federalRoute, points, status, imported, openImported, fileOpener, onOpenFailed, onPick, refineImported, onFitting, getMap, downloadRoute, downloadCourse, sendToGarmin, sendToWahoo, match, shareControls, onMyRoutes } = props;
   return (
     <SheetFrame id="sheet-gpx" title={SHEET_TITLES.gpx} open={nav.view === "gpx"} onBack={nav.back} backLabel={nav.backLabel("gpx")} popup>
       {/* Save and Share first, then the one button to My routes, its own popup (Stephen, 2026-11-12: "Put the load rides
@@ -366,7 +366,7 @@ export function GpxSheet(props: GpxSheetProps) {
         planStatus={status.kind}
         imported={imported}
         onImport={openImported}
-        fileInput={fileInput}
+        fileOpener={fileOpener}
         onOpenFailed={onOpenFailed}
         onPick={onPick}
         onRefine={refineImported}
