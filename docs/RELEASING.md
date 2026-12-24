@@ -27,7 +27,8 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    huge"). The docs lens is several reviewers, the 14 help pages split among them, each saving a report
    (docs/releases/README.md, "The documentation check"). The release pull request names them.
    The tests and a11y reviewers run `npm run build` and the browser check when `frontend/src`
-   changed. A fix is re-checked by the reviewer that asked for it, on the fix's diff only. Give
+   changed; the tests reviewer also runs the made-up rides, `node scripts/rides/rideTest.mjs`
+   (scripts/rides/README.md; `--live` only as a report). A fix is re-checked by the reviewer that asked for it, on the fix's diff only. Give
    the reviewers the known-deferred list so they don't report it again. The ops reviewer has any
    new or changed job, cache or data format run at the beta's memory and data size before the
    merge, and reports the peak.

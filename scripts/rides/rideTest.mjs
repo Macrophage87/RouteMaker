@@ -26,7 +26,7 @@ const AT_ONCE = 3;
 // ---- The scenarios ----
 // `does`, in order along the line: { atM, straight: n } rides straight on at a turn and past the first n - 1 re-routes;
 // { atM, stand: s, roughM } stands s seconds, its fixes roughM metres rough from the 11th second; { atM, toM, roughM }
-// rides on with rough fixes. `known`: a check that fails for a bug of the app's still open, and why.
+// rides on with rough fixes. `known`: a check that fails, in these words, for a bug of the app's still open, and why.
 
 const ARRIVAL = "arrival said once, at the end";
 const fixture = (name) => JSON.parse(readFileSync(`${REPO}/fixtures/cues/${name}.json`, "utf8")).route;
@@ -62,7 +62,7 @@ const SCENARIOS = {
   }),
   "final-walk": () => {
     const route = made(MALL, 0, [[null, "First Street", 300], ["right", "Second Street", 240]]);
-    return { route: { ...route, walk_in: { start: null, end: walkOf(route.geometry.coordinates.at(-1), 90) } }, does: [], known: { [ARRIVAL]: "the walk ends 40 m from the destination as the crow flies (lib/onward.ts WALK_END_M), with a turn still to make" } };
+    return { route: { ...route, walk_in: { start: null, end: walkOf(route.geometry.coordinates.at(-1), 90) } }, does: [], known: { check: ARRIVAL, words: /"You have arrived[^"]*" \d+ m before the end$/, why: "the walk ends 40 m from the destination as the crow flies (lib/onward.ts WALK_END_M), with a turn still to make" } };
   },
 };
 /** A route file: a plain /api/route answer, or one kept under `route` or `j`, with the request's points if it has them. */
@@ -169,6 +169,8 @@ class Rider {
 // ---- The checks, by distance along the line and fix number ----
 
 const MOVES = { left: /\bleft\b/i, right: /\bright\b/i, bear_left: /\bleft\b/i, bear_right: /\bright\b/i, uturn: /U-turn/i };
+/** The first way a text says to turn: "right, then immediately left" is a right. */
+const way1 = (text) => /\b(left|right|U-turn)\b/i.exec(text)?.[1].toLowerCase();
 /** Whether `text` says this turn: its way, and its street where it has a name (`way`: the way alone is enough). */
 function names(text, cue, way = false) {
   if (cue.cross || cue.across ? !/\bcross\b/i.test(text) : cue.exit ? !/\bexit\b/i.test(text) : !MOVES[cue.movement]?.test(text)) return false;
@@ -205,15 +207,17 @@ function judge({ rows, said, asked, rider, errors, writes, does }) {
   });
   says.forEach((s, i) => {
     const { line: n, m } = rows[s.fix] ?? {};
-    if (n === undefined || !/^In \d|\bnow\b/.test(s.text) || !Object.values(MOVES).some((move) => move.test(s.text))) return;
+    if (n === undefined || !/^In \d|\bnow\b/.test(s.text) || !way1(s.text)) return;
     const turnsOf = (line, from) => line?.model.cues.filter((c) => c.kind === "turn" && c.movement && c.atM > from) ?? [];
     // At the end of the ride, the walk's turns too.
     const ahead = [...turnsOf(rider.lines[n], m - 15), ...(rows[s.fix].what === "at the end" ? turnsOf(rider.lines[n + 1], 0) : [])];
-    const cue = ahead.find((c) => names(s.text, c)) ?? ahead.find((c) => names(s.text, c, true));
+    const same = ahead.filter((c) => way1(c.text) === way1(s.text));
+    const cue = same.find((c) => names(s.text, c)) ?? same.find((c) => names(s.text, c, true));
     if (!cue) return fail("card and voice name the same turn", s.fix, `"${s.text}" names no turn ahead`);
     // The card may stay on a turn already said "now" while the voice goes on to the next; and it may show no turn (a road crossed first).
     const now = says.slice(0, i).findLast((p) => /\bnow\b/.test(p.text));
-    const fits = (card) => !Object.values(MOVES).some((move) => move.test(card)) || names(card, cue) || (now && s.fix - now.fix < 15 && ahead.some((c) => c.atM < cue.atM && names(card, c) && names(now.text, c, true)));
+    const shows = (card, c) => way1(card) === way1(c.text) && names(card, c);
+    const fits = (card) => !way1(card) || shows(card, cue) || (now && s.fix - now.fix < 15 && ahead.some((c) => c.atM < cue.atM && shows(card, c) && way1(now.text) === way1(c.text)));
     if (![s.full, rows[s.fix].full].some(fits)) fail("card and voice name the same turn", s.fix, `"${s.text}" while the card shows "${rows[s.fix].card}"`);
   });
   rows.forEach((r, fix) => r.marker && !rows[fix - 1]?.marker && fail("the rider is in view", fix, `the marker is ${r.marker}`));
@@ -225,7 +229,7 @@ function judge({ rows, said, asked, rider, errors, writes, does }) {
   if (arrived.length !== ends.length || early) fail(ARRIVAL, arrived.at(-1)?.fix ?? rows.length - 1, arrived.length ? arrived.map((s) => `"${s.text}" ${Math.round(rider.lines[rows[s.fix].line].model.lengthM - rows[s.fix].m)} m before the end`).join(", ") : "never said");
   const weak = does.some((d) => d.stand) ? rows.findIndex((r) => r.notes.includes(GPS_WEAK_SAID)) : -1;
   if (weak >= 0) fail("no weak GPS at a light", weak, GPS_WEAK_SAID);
-  for (const e of errors) fail("no page errors", e.fix, e.text);
+  for (const e of errors) fail("no page errors", e.fix, e.text.split("\n")[0]);
   for (const w of writes) fail("no write request", w.fix, w.text);
   return { found, reached };
 }
@@ -553,11 +557,13 @@ try {
   const one = async ([name, ride]) => {
     const from = Date.now();
     const { found, rows, turns } = await rideOne(browser, origin, !!live, name, ride, out);
-    const open = found.filter((f) => !ride.known?.[f.check]);
-    const mended = Object.keys(ride.known ?? {}).filter((check) => !found.some((f) => f.check === check));
-    for (const check of mended) console.log(`     ${name}: "${check}" passes now: take its \`known\` away.`);
-    if (open.length || mended.length) status = 1;
-    console.log(`${open.length ? "FAIL" : found.length ? "KNOWN" : "PASS"} ${name}: ${turns} turns, ${rows.length} s ridden in ${Math.round((Date.now() - from) / 1000)} s${found.map((f) => `\n     ${f.check}, fix ${f.fix} at ${f.m} m: ${f.words}${ride.known?.[f.check] ? ` (known: ${ride.known[f.check]})` : ""}`).join("")}`);
+    const { known } = ride;
+    const isKnown = (f) => known?.check === f.check && known.words.test(f.words);
+    const open = found.filter((f) => !isKnown(f));
+    const mended = known && open.length === found.length;
+    if (mended) console.log(`     ${name}: "${known.check}" passes now: take its \`known\` away.`);
+    if (open.length || mended) status = 1;
+    console.log(`${open.length ? "FAIL" : found.length ? "KNOWN" : "PASS"} ${name}: ${turns} turns, ${rows.length} s ridden in ${Math.round((Date.now() - from) / 1000)} s${found.map((f) => `\n     ${f.check}, fix ${f.fix} at ${f.m} m: ${f.words}${isKnown(f) ? ` (known: ${known.why})` : ""}`).join("")}`);
   };
   await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (queue.length) await one(queue.shift()); }));
   browser.close();

@@ -5,7 +5,7 @@ routes on the real Ride screen with a made-up GPS: a wrong turn, a red light, a 
 weak GPS, a line that doubles back, a walk at the end. It prints PASS or FAIL for each ride, and
 keeps a transcript (`.txt`) and a sheet of pictures (`.png`).
 
-    node scripts/rides/rideTest.mjs                          # every ride, about 7 minutes
+    node scripts/rides/rideTest.mjs                          # every ride, about 5 minutes
     node scripts/rides/rideTest.mjs stop wrong-turn          # these
     node scripts/rides/rideTest.mjs --route answer.json      # a route kept from POST /api/route
     node scripts/rides/rideTest.mjs --live URL wrong-turn    # with a real server's re-routes
