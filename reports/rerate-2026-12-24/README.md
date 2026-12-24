@@ -2,8 +2,9 @@
 
 The owner, 2026-12-24: "Were there any roads that needed to be rerated? Rerate those." and
 "Junctions too". Roads: loaded on the PC 2026-12-24 ("load the roads"), 33,336 ways, in
-`fixtures/overrides/2026-12-24-facts-changed-rerate.json`. Junctions: not loaded, waiting for the
-owner's go.
+`fixtures/overrides/2026-12-24-facts-changed-rerate.json`. Junctions: loaded on the PC
+2026-12-24 ("load the junctions"), 2,845 corners. 31 split corners have no recorded facts under their new
+id, so the changed-facts check may miss them.
 
 **Roads.** 33,490 ways whose lanes, speed, count or bike facility changed since they were rated, or
 that gain a count at the next build. Claude Opus 5.6 rated them without seeing the old level; a
