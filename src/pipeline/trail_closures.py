@@ -49,6 +49,7 @@ from .business_districts import NO_BICYCLE as BUSINESS_NO_BICYCLE
 from .business_districts import NO_RIDING, WALKABLE
 from .extract import Way
 from .restricted_areas import (
+    ATV_NO_BICYCLE,
     GOLF_NO_BICYCLE,
     MILITARY_NO_BICYCLE,
     NPS_NO_BICYCLE,
@@ -78,7 +79,8 @@ PARK_RULES: Mapping[int, str] = {}
 # golf course's (`restricted_areas.golf_closures`, owner report 2026-10-21), and a National
 # Park Service unit's (`restricted_areas.nps_closures`, 36 CFR 4.30), and a federal
 # wilderness's (`restricted_areas.wilderness_closures`, 16 U.S.C. 1133(c)), and a farm track's
-# (`restricted_areas.track_closures`, owner report 2026-10-21).
+# (`restricted_areas.track_closures`, owner report 2026-10-21), and an ATV and off-road
+# motorcycle trail's (`restricted_areas.atv_closures`, access unclear, a permit area).
 ORDER = (
     MILITARY_NO_BICYCLE,
     SECURED_NO_BICYCLE,
@@ -87,6 +89,7 @@ ORDER = (
     NPS_NO_BICYCLE,
     WILDERNESS_NO_BICYCLE,
     TRACK_NO_BICYCLE,
+    ATV_NO_BICYCLE,
     gated.NO_BICYCLE,
     "zoo",
     singletrack.NO_BICYCLE,
@@ -253,6 +256,7 @@ def closures(
     works: Collection[int] = frozenset(),
     golf: Collection[int] = frozenset(),
     tracks: Collection[int] = frozenset(),
+    atv: Collection[int] = frozenset(),
     behind_gates: Collection[int] = frozenset(),
     beach_paths: Collection[int] = frozenset(),
     nps: Collection[int] = frozenset(),
@@ -265,7 +269,8 @@ def closures(
     inside a secured federal compound, 2026-10-06) and `works` names (closed inside a
     quarry, a landfill or an industrial area, 2026-10-12) and `golf` names (a golf
     course's cart paths and drives, 2026-10-21) and `tracks` names (a farm or forest
-    track with no sign it is public, 2026-10-21) and `nps` names (unpaved or a trail in a
+    track with no sign it is public, 2026-10-21) and `atv` names (an ATV and off-road
+    motorcycle trail, bike access unclear, a permit area) and `nps` names (unpaved or a trail in a
     National Park Service unit, not designated for bicycles: 36 CFR 4.30) and `wilderness`
     names (a trail or track in a federal wilderness: 16 U.S.C. 1133(c)) and
     `behind_gates` names (a street
@@ -300,6 +305,7 @@ def closures(
             or osm_id in works
             or osm_id in golf
             or osm_id in tracks
+            or osm_id in atv
             or osm_id in nps
             or osm_id in wilderness
             or osm_id in behind_gates
@@ -323,6 +329,8 @@ def closures(
             reason = WILDERNESS_NO_BICYCLE
         elif osm_id in tracks:
             reason = TRACK_NO_BICYCLE
+        elif osm_id in atv:
+            reason = ATV_NO_BICYCLE
         elif osm_id in behind_gates:
             reason = gated.NO_BICYCLE
         elif zoo.closed_way(osm_id, tags, way.coordinates, zoo_polygon):
