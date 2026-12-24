@@ -207,7 +207,7 @@ the walk with the bikes there now, and the ride's time and distance. "Estimate" 
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
-sliders and <strong>Go starts on</strong>. Bikeshare and transit types show only when you start near bikeshare or transit.
+sliders and <strong>Go starts on</strong>. Plan has the same tiles, and <strong>What each does</strong> lists every type in words. Bikeshare and transit types show only when you start near bikeshare or transit.
 The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
@@ -384,14 +384,13 @@ route</strong> and plans the route too. Escape closes the screen alone. When is 
 <strong>Riding speed</strong> a slider from the ride type's own speed to 30 mph [48 km/h], starting at 6 mph [10 km/h]
 for the slowest cargo bikes.</li>
 <li><strong>My ride types</strong>: <strong>Save as my own ride type</strong> at the foot of Ride settings, once a
-slider is moved, keeps the ride type and every slider under a name you give; <strong>Create custom</strong> in Plan's
-ride type list, or <strong>Create</strong> in Go's More rides, opens Ride settings with the name box first, its name selected to type over, and the settings under it;
-its one <strong>Save</strong> keeps it and goes back to the route. Your own are listed after Favorites in Plan's ride type list and under Mine in Go's More rides;
+slider is moved, keeps the ride type and every slider under a name you give; <strong>Create</strong>, under More rides, opens Ride settings with the name box first, its name selected to type over, and the settings under it;
+its one <strong>Save</strong> keeps it and goes back to the route. Your own are listed under Mine in More rides;
 picking one sets its ride type and every slider, and its bin removes it (Undo brings it back). Saving under a name you
 used replaces that one; up to 20 are kept, and a full list says so rather than dropping one. They are kept on this device, and in your account when signed in. <strong>Share ride settings</strong>, at the foot of Advanced, copies
 the settings as a short JSON text to send to someone, and loads one pasted in: only a ride type and its sliders,
 never a place or a route.</li>
-<li><strong>Go starts on</strong>, at the top of Plan's ride type list and in Go's Ride settings, picks what Go starts on: Everyday, a ride
+<li><strong>Go starts on</strong>, at the end of Plan's More rides and in Go's Ride settings, picks what Go starts on: Everyday, a ride
 type, or one of your own. The ride summary offers <strong>Make Go's default</strong> too, for the ride type you rode,
 where it is not Go's already. It is the same choice as Settings' Primary Go method.</li>
 <li><strong>Waiting at lights and stops</strong>, <strong>Sharp turns</strong> and <strong>Fewer turns</strong>, in the Ride settings, on every
@@ -753,9 +752,9 @@ if you rode toward it and are still away from it and off the line, otherwise joi
 on the line part way along, or on a Bikeshare or transit trip, Walk, a resumed ride, after Undo, on Ride the rest or
 on a Roam detour.</li>
 <li><strong>Already done?</strong> If the ride finds you already past one of its stops, as when you
-start again part way along or resume a ride, it lists the route's stops with the ones behind you ticked ("Ticked stops
-are skipped. Untick one to go back to it."). <strong>Continue</strong> rides the rest. Untick a stop and the ride plans
-a way back to it; tick one ahead to skip it. Escape is Continue with the ticks as they are. It is not asked after Keep riding
+start again part way along or resume a ride, it lists the route's stops with the ones behind you checked ("Checked stops
+are skipped."). <strong>Continue</strong> rides the rest. Uncheck a stop and the ride plans
+a way back to it; check one ahead to skip it. Escape is Continue with the checks as they are. It is not asked after Keep riding
 on the ride summary, on a Bikeshare or transit leg, or on a ride resumed within 2 hours of the app being put away.</li>
 <li><strong>Resume your ride?</strong> Start ride keeps the ride's route and stops on this device only, never on the
 server: no track, only what was planned and, once the app is put away mid-ride, the ride's distance, time and climb so far. Each new plan during the ride replaces it, and End ride

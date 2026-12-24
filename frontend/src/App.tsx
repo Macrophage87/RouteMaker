@@ -4583,7 +4583,11 @@ export function App() {
   const beginRide = (prefs: RidePrefs, unlocked = false, rest?: { route: RouteResponse; points: LonLat[]; roam?: boolean; station?: FromStation | null }) => {
     const asked = rest?.route ?? shown;
     // Nor from a press on a route since replaced: its closure check can outlast the new route's planning.
-    if (!asked || (!rest && (oldRouteNow.current || points !== pointsRef.current || preset !== rideRef.current.preset))) return;
+    if (!asked || (!rest && (oldRouteNow.current || points !== pointsRef.current || preset !== rideRef.current.preset))) {
+      // A followed ride's own start, Ride's code in while its route was still settling: it starts once the route has.
+      if (Date.now() < autoStartBy.current) autoRode.current = false;
+      return;
+    }
     // A trip with stops (lib/tripStops.ts, Stephen 2026-11-03): its first trip is ridden, to the first stop; the stops
     // left are kept for "Start the next leg" there. A trip check's change or Ride the rest keeps them; a new ride drops them.
     const askedPoints = rest?.points ?? routedPoints;
@@ -4655,6 +4659,7 @@ export function App() {
     }
     setFollow(true);
     setRideView(null);
+    if (autoStartBy.current) autoStartBy.current = 1;
     setRiding(true);
   };
   // Keep for offline (P3): the plan, its answer and the map along it; the press asks the browser to
@@ -6279,6 +6284,9 @@ export function App() {
   // once, when the link is first ready: a ride already going or the Resume question then, and it never starts later.
   // Started without a press, so the voice is unlocked by the first tap after (iOS), unless it is already speaking.
   const autoRode = useRef(false);
+  /** Until when a followed ride may still start by itself (30 s from its first try, our default, unmeasured): 0 before
+   *  that, 1 once a ride has begun, so it never starts later under a rider who has moved on. */
+  const autoStartBy = useRef(0);
   // Joining a broadcast (lib/broadcastJoin.ts, Stephen 2026-10-28): once its link has started the ride, one big sheet
   // offers its route as a GPX file, and to Garmin and Wahoo where connected. Once per joined ride, kept on this device;
   // shown only while that ride goes.
@@ -6342,6 +6350,7 @@ export function App() {
     const ready = sharedFollow || roamFollow;
     if (!ready || autoRode.current) return;
     autoRode.current = true;
+    if (autoStartBy.current && Date.now() >= autoStartBy.current) return;
     // A link without its ride key (an old v0.14 link, or one a chat app cut short) never shows the leader: said in
     // place of Following the leader live, and RideGroup asks no dot question (lib/rideGroup.ts followsWithoutKey).
     const keyless = followsWithoutKey(sharedFollow ? (sharedOpen ? { leading: false, secret: sharedOpen.secret } : null) : roamBroadcast);
@@ -6352,6 +6361,7 @@ export function App() {
       }
       return;
     }
+    if (sharedFollow) autoStartBy.current ||= Date.now() + 30_000;
     unlockVoiceOnTap.current();
     if (sharedFollow) {
       startRideNoted(keyless ? BROADCAST_NO_KEY : BROADCAST_FOLLOWING);

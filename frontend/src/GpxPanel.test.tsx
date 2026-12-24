@@ -166,7 +166,7 @@ test("cue sheet images in parts: the button names the next part and saves one a 
   assert.deepEqual((await saved(() => next("Download part 2 of 3"))).map((f) => f.name), ["lock-2.png"]);
   assert.match(screen.text(), /part 2 of 3 saved/);
   assert.deepEqual((await saved(() => next("Download part 3 of 3"))).map((f) => f.name), ["lock-3.png"]);
-  assert.match(screen.text(), /All 3 are saved/);
+  assert.match(screen.text(), /Cue sheet: all 3 parts saved/);
   assert.ok(screen.button("Download image"), "every part saved: the button makes them anew");
 });
 

@@ -6523,7 +6523,8 @@ puts it, at most two presses away.
   and a Home; without one it opens My Go and says why), `RideTypeButton` ("Ride type: Everyday",
   opens the ride type popup) and the Route section's Go variant. The Menu is the Settings sheet with
   Plan, Suggest, GPX and an admin's Review on top; a Go sheet's Back reads "Close".
-- **Go's ride type popup** (the owner, 2026-12-23; `RideTypePopup.tsx`, loaded on first use with its
+- **Go's ride type popup**, which Plan's Change button also opens, there with What each does (every type in
+  words) in place of Settings (the owner, 2026-12-23 and 2026-12-24; `RideTypePopup.tsx`, loaded on first use with its
   pictures and styles, in `app/Sheets.tsx` `RideSheet`): the commute types on one screen, More rides
   (Favorites, Mine, Fun and training, Groups and work, search) and Settings (the Ride settings
   screen, with Go starts on). A pick closes it. The type in use, Go's own and starred ones that are
@@ -7114,8 +7115,7 @@ whose bicycle access is unclear stays closed.
 **Load.** Like Trailmaxxing it starts at 100, so every plan runs the calm search (about 20
 router calls; docs/OPERATIONS.md).
 
-**Screen readers.** The card is a toggle button in the ride-type dialog named by its label
-and sentence; choosing it moves the sliders (their values are said in words), the Ride
+**Screen readers.** The tile is a toggle button in the ride-type dialog named by its label; choosing it moves the sliders (their values are said in words), the Ride
 line's spoken summary says "Riding with kids, calmest, avoids hills", and the link carries
 it. `scripts/a11y/check.mjs` section 25 covers the dialog, the keyboard, the request, the
 sliders, the target distance, a shared link and 320 px (`EXPECTED` 423); the mocked answer

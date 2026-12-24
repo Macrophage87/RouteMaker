@@ -7,7 +7,7 @@
  * the earlier link), and Escape goes back with nothing sent or started; a browser without it shows it in the page.
  */
 import { useEffect, useId, useRef } from "react";
-import { NEW_RIDE, SAME_RIDE, SAME_RIDE_LEAD, SAME_RIDE_QUESTION } from "./lib/rideGroup.ts";
+import { NEW_RIDE, SAME_RIDE, SAME_RIDE_CHOICES, SAME_RIDE_LEAD, SAME_RIDE_QUESTION } from "./lib/rideGroup.ts";
 
 export function SameRideDialog({ open, onSame, onNew, onCancel, lead = SAME_RIDE_LEAD }: { open: boolean; onSame: () => void; onNew: () => void; onCancel: () => void; lead?: string }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -53,7 +53,14 @@ export function SameRideDialog({ open, onSame, onNew, onCancel, lead = SAME_RIDE
       {open && (
         <>
           <h2 id={headingId}>{SAME_RIDE_QUESTION}</h2>
-          <p id={leadId}>{lead}</p>
+          <div id={leadId}>
+            <p>{lead}</p>
+            <ul className="setting-info-list">
+              {SAME_RIDE_CHOICES.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
           <div className="closure-choices">
             <button type="button" ref={sameRef} className="primary" onClick={onSame}>
               {SAME_RIDE}

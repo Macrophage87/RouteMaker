@@ -194,7 +194,7 @@ export interface RestartStop {
 }
 
 export const RESTART_HEADING = t("Already done?");
-export const RESTART_LEAD = t("Ticked stops are skipped. Untick one to go back to it.");
+export const RESTART_LEAD = t("Checked stops are skipped.");
 export const RESTART_CONTINUE = t("Continue");
 /**
  * Left unanswered while the rider rides this far (about 650 ft) from where it was asked, the question closes with the

@@ -1695,11 +1695,6 @@ dialog.ride-types::backdrop {
   margin: 8px 0 0;
 }
 
-.ride-type-group h3 {
-  margin: 16px 0 0;
-  font-size: 1rem;
-}
-
 .ride-type-cards {
   list-style: none;
   margin: 12px 0 0;
@@ -1769,21 +1764,6 @@ dialog.ride-types::backdrop {
 
 .ride-fav[aria-pressed="true"] {
   color: var(--accent);
-}
-
-.ride-type-loads {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.ride-type-loads button {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  text-align: start;
-  min-height: 44px;
 }
 
 .dials .dial {
@@ -3516,20 +3496,6 @@ button.secondary,
 
 .ride-types .ride-type-card > button:not(.ride-fav) {
   padding: 10px 12px;
-}
-
-/* Cargo Bike's two choices (Stephen 2026-10-25, "Fill this space"): the card takes two rows of the grid, its
-   own card in the first and the choices in the second, so the next ride type moves up beside the choices
-   instead of leaving that cell empty. Reading and Tab order stay as listed. */
-.ride-types .ride-type-card.with-loads {
-  grid-row: span 2;
-  display: grid;
-  grid-template-rows: subgrid;
-  row-gap: 8px;
-}
-
-.ride-types .ride-type-card.with-loads .ride-type-loads {
-  margin-top: 0;
 }
 
 .ride-types .ride-type-card.has-fav > button:first-child {
@@ -9640,6 +9606,11 @@ details.fold > summary .icon {
 .app.roaming .ride-group {
   max-height: calc(100dvh - var(--roam-card-bottom, 64px) - 16px);
 }
+.ride-riders-said {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
 .ride-alert-panel,
 .ride-riders-panel,
 .ride-alert-banners {
@@ -13699,12 +13670,6 @@ button.route-note:focus-visible {
   font-size: 0.9rem;
   width: 100%;
   box-sizing: border-box;
-}
-
-/* Create custom, first under My ride types. */
-.own-ride-create {
-  margin-top: 8px;
-  min-height: 44px;
 }
 
 /* The Ride settings popup, scaled down (the owner, 2026-11-21: "See if you can scale it down so less scrolling.
