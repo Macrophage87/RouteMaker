@@ -2787,6 +2787,8 @@ def _calm_sidewalks_a_trail_needs(
     nodes_of: dict[int, Sequence[int]] = {}
     anchors: set[int] = set(keep)
     network: set[int] = set()
+    # Only a calm sidewalk is asked what touches it, so only their nodes are noted.
+    asked = {node for way in ways if way.osm_id in calm for node in way.node_ids}
     for way in ways:
         osm_id = way.osm_id
         trail = (
@@ -2807,9 +2809,11 @@ def _calm_sidewalks_a_trail_needs(
             network.add(osm_id)
         else:
             continue
-        nodes_of[osm_id] = way.node_ids
+        if osm_id in calm:
+            nodes_of[osm_id] = way.node_ids
         for node in way.node_ids:
-            by_node.setdefault(node, []).append(osm_id)
+            if node in asked:
+                by_node.setdefault(node, []).append(osm_id)
 
     def touching(osm_id: int) -> set[int]:
         return {
@@ -4301,7 +4305,7 @@ def build_handlers(
         # returns, per way and in order, exactly what `assign_way` did).
         lines = [way for way in context.ways if len(way.coordinates) >= 2]
         assigned = (
-            assign_ways(LineString(way.coordinates, srid=4326) for way in lines)
+            assign_ways(LineString(list(way.coordinates), srid=4326) for way in lines)
             if loaded
             else ([] for _ in lines)
         )
