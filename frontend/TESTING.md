@@ -22,6 +22,8 @@ act as a rider would. Each test's screens are unmounted after it. `src/RideTypeP
 
 What only the whole page does (a link opened, a plan replaced, a request App makes) is tested with `openApp` in
 `src/testSupport/openApp.ts`: App itself at an address, with a map that draws nothing. `src/linkOpens.test.tsx` is the example.
+Each opening keeps about 20 MB until its file ends, so a file opens the App about a dozen times at most. `npm test`
+stops a file at 640 MB, below the roughly 750 MB the beta's build allows (Node's half of its 1536 MB container).
 
 `import.meta.env` (Vite's build values) reads as a test build's (`DEV`, `MODE: "test"`) in `.tsx` files only; a
 plain `.ts` module still runs under Node's own type stripping, where it is undefined, so read it with `?.` there.
