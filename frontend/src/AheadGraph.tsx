@@ -571,7 +571,7 @@ const SHORT_BUSY_M = 161;
  */
 const tall = (b: StressBar): boolean => b.level !== null && b.level > 3 && b.toM - b.fromM < SHORT_BUSY_M;
 
-/** The rocks on a mountain-bike trail's edges: a brown stone and its darker rim (lib/trailRocks.ts, as on the map). */
+/** The rocks on a mountain-bike trail's edges: a brown stone and its darker rim (lib/trailRocks.ts). */
 const ROCK = TRAIL_ROCK.fill;
 const ROCK_EDGE = TRAIL_ROCK.edge;
 /** Stones along a stretch, about every 5 units, each a little different in size and set so they read as rocks, not a dotted line. */

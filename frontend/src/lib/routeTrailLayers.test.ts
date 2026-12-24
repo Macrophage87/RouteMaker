@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { createExpression } from "@maplibre/maplibre-gl-style-spec";
 import {
   BLAZE_RIM_PX, ROUTE_BLAZE_LAYER, ROUTE_BLAZE_RIM_LAYER, ROUTE_TRAIL_LAYER_IDS, ROUTE_TRAIL_SIGN_LAYER,
+  ROUTE_BLAZE_SOURCE, ROUTE_TRAIL_SOURCE, addRouteBlazes, addRouteTrails, setRouteTrails,
   routeBlazeFeatures, routeBlazeLayers, routeTrailFeatures, routeTrailLayers,
 } from "./routeTrailLayers.ts";
 import { BLAZE_LABEL, MTB_SIGN, contrastRatio, mtbSignImage, setAccessibility, setDarkMap } from "../stressStyle.js";
@@ -140,4 +141,39 @@ test("the trail lines, signs and blaze bands are faded with the route's sections
   assert.deepEqual(sections.slice(0, 2), [1, 0.45], "shown, then a stale route dimmed");
   assert.deepEqual(sections[2], focusedOpacity(1, focus), "the later legs faded");
   for (const id of ids) assert.deepEqual(opacities(id), sections, id);
+});
+
+/** A map that keeps what is added to it, in order, and each source's data. */
+function standInMap() {
+  const order: string[] = [];
+  const data = new Map<string, { features: unknown[] }>();
+  const images = new Set<string>();
+  const map = {
+    hasImage: (id: string) => images.has(id),
+    addImage: (id: string) => { images.add(id); order.push("image"); },
+    addSource: (id: string, source: { data: unknown }) => void data.set(id, source.data as never),
+    addLayer: (layer: Record<string, unknown>) => void order.push(String(layer.id)),
+    getSource: (id: string) => (data.has(id) ? { setData: (next: unknown) => void data.set(id, next as never) } : undefined),
+  };
+  const drawn = () => [ROUTE_TRAIL_SOURCE, ROUTE_BLAZE_SOURCE].map((id) => data.get(id)!.features.length);
+  return { map, order, images, drawn };
+}
+
+test("the map draws a route's trails and blazes, a new route's in their place, and none while the route is stale", () => {
+  const blazed = { ...route, trail_blazes: [{ from_m: 0, to_m: 1112, blaze: "white" }] };
+  const { map, order, images, drawn } = standInMap();
+  addRouteBlazes(map, blazed as never, false);
+  addRouteTrails(map, blazed as never, false);
+  assert.deepEqual(drawn(), [2, 1], "a map made again opens with the route's");
+  assert.ok(order.lastIndexOf("image") < order.indexOf(ROUTE_TRAIL_SIGN_LAYER), "the signs' images before their layer");
+  assert.ok(images.has("mtb-sign-3") && images.has("mtb-sign-u"));
+  setRouteTrails(map, { ...route, trail_levels: [{ from_m: 0, to_m: 500, level: 1 }] } as never, false, null);
+  assert.deepEqual(drawn(), [1, 0], "the new route has one trail and no blaze");
+  setRouteTrails(map, blazed as never, false, null);
+  assert.deepEqual(drawn(), [2, 1]);
+  setRouteTrails(map, blazed as never, true, null);
+  assert.deepEqual(drawn(), [0, 0], "stale");
+  setRouteTrails(map, blazed as never, false, null);
+  setRouteTrails(map, null, false, null);
+  assert.deepEqual(drawn(), [0, 0], "no route");
 });

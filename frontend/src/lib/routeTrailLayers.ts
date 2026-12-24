@@ -11,6 +11,8 @@ import type { RouteResponse } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { trailLevelColor, trailsBesideAvoid } from "./aheadGraph.ts";
 import { ROUTE_CORRIDOR_CASING_WIDTH, ROUTE_LINE_WIDTH } from "./routeColours.ts";
+import { focusFeatures } from "./legFocus.ts";
+import { addMtbSignImages, type SignImageMap } from "./mtbSigns.ts";
 import { BLAZE_LABEL, MTB_SIGN, ROAD_LABEL, accessibilityOn, blazeHaloColor, blazeTextColor, darkMapOn, mtbSignImage } from "../stressStyle.js";
 
 export const ROUTE_TRAIL_SOURCE = "route-trails";
@@ -152,5 +154,34 @@ export function paintRouteTrails(map: PaintMap, opacity: unknown): void {
     if (!has(id)) continue;
     map.setPaintProperty(id, "line-opacity", opacity);
     map.setPaintProperty(id, "line-color", color);
+  }
+}
+
+/** The parts of a MapLibre map the route's trails and blazes use. */
+export interface RouteTrailsMap extends SignImageMap {
+  addSource(id: string, source: { type: "geojson"; data: unknown }): void;
+  addLayer(layer: Record<string, unknown>): void;
+  getSource(id: string): unknown;
+}
+
+/** Add the blaze bands, before the route's casing is added over them. */
+export function addRouteBlazes(map: RouteTrailsMap, route: RouteLine | null, stale: boolean): void {
+  map.addSource(ROUTE_BLAZE_SOURCE, { type: "geojson", data: routeBlazeFeatures(stale ? null : route) });
+  for (const layer of routeBlazeLayers()) map.addLayer(layer);
+}
+
+/** Add the trails' lines and signs (their images first), over the route's line. */
+export function addRouteTrails(map: RouteTrailsMap, route: RouteLine | null, stale: boolean): void {
+  addMtbSignImages(map);
+  map.addSource(ROUTE_TRAIL_SOURCE, { type: "geojson", data: routeTrailFeatures(stale ? null : route) });
+  for (const layer of routeTrailLayers()) map.addLayer(layer);
+}
+
+/** Draw a newly planned route's trails and blazes; none for a stale one. `focus` is the leg at full strength (lib/legFocus.ts). */
+export function setRouteTrails(map: Pick<RouteTrailsMap, "getSource">, route: RouteLine | null, stale: boolean, focus: Parameters<typeof focusFeatures>[2]): void {
+  const line = (route?.geometry.coordinates ?? []) as LonLat[];
+  const shown = stale ? null : route;
+  for (const [id, data] of [[ROUTE_TRAIL_SOURCE, routeTrailFeatures(shown)], [ROUTE_BLAZE_SOURCE, routeBlazeFeatures(shown)]] as const) {
+    (map.getSource(id) as { setData(data: unknown): void } | undefined)?.setData(focusFeatures(data as never, line, focus));
   }
 }
