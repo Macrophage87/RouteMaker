@@ -438,11 +438,23 @@ a {
   margin: 0 0 6px;
 }
 
+/* At a large text size the place, then Remove, go on a line of their own rather than off the screen. */
 .points li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 3px 0;
+}
+
+.points li > .point-place,
+.points li > .coords,
+.points li > button.point-change {
+  flex: 1 1 6rem;
+}
+
+.points li > button.link {
+  margin-left: auto;
 }
 
 .point-name {
@@ -1240,10 +1252,6 @@ button.secondary {
 
 /* Plan's "Exact spot" box (ExactSpot.tsx, a SettingRow) on a line of its own under the start or the end; its label is
    a 44 px target as the row's buttons (.panel .toggle). */
-.points li:has(> .point-exact) {
-  flex-wrap: wrap;
-}
-
 .points .point-exact {
   flex: 1 0 100%;
   margin: 0;
@@ -1253,10 +1261,6 @@ button.secondary {
 /* A Mass Ride point on federal land (lib/federalStops.ts, item 239): its warning on a line of its own
    under the point, with a badge like the marker's so it is not told by colour. In the DOM it comes
    before Remove, so a screen reader reads it with the point. */
-.points li.point-on-federal {
-  flex-wrap: wrap;
-}
-
 .point-federal {
   order: 1;
   flex: 1 0 100%;
@@ -1423,6 +1427,30 @@ button.secondary {
 
 .maplibregl-ctrl-attrib .map-info ul {
   padding-left: 18px;
+}
+
+/* Plan's tips in Help (app/Planner.tsx PlanTips): closed, on one row with the buttons beside them; open, a row of their own. */
+.map-info .help-tips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  padding: 0 6px;
+}
+
+.map-info .help-tips > details[open] {
+  flex-basis: 100%;
+}
+
+.map-info .help-tips button,
+.map-info .help-tips summary {
+  min-height: 44px;
+}
+
+.map-info .help-tips summary {
+  align-content: center;
+  cursor: pointer;
+  font-weight: 700;
 }
 
 /* Help's one big button to the guides (Stephen 2026-11-06: "a big button to the help files ... as opposed to the
@@ -3617,6 +3645,11 @@ details.zoom-notes {
   gap: 8px;
   padding: 8px 14px;
   border-top: 1px solid var(--border);
+}
+
+.start-ride > .route-actions {
+  flex: 1 1 100%;
+  padding-inline: 0;
 }
 
 .route-actions button {
@@ -7364,8 +7397,9 @@ dialog.plan-ride-settings h2:focus {
     max-height: 56%;
   }
 
+  /* Clear of the map bar, also where large text wraps it onto two rows. */
   .panel.plan-sheet.plan-full {
-    max-height: calc(100% - 64px);
+    max-height: calc(100% - max(64px, 12px + var(--plan-bar-h, 0px)));
   }
 
   /* Not during a ride: the panel is hidden then, but keeps its size's class, and this would outrank the ride's corner. */
@@ -7624,7 +7658,7 @@ a.chip {
   }
 }
 
-/* The Points heading's row: Points, then Swap, Loop, Edit and Info. */
+/* The Points heading's row: Points, then Swap and how the ride ends (and Go's Tips). */
 .section-head {
   display: flex;
   align-items: center;
@@ -10220,6 +10254,7 @@ summary.closure-notices-heading {
    date" on itself, with Reset and Clear behind its More button. */
 .plan-points {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -10250,7 +10285,6 @@ summary.closure-notices-heading {
 /* The start's and destination's place is its own Change button, drawn as a box (edit-route redesign, Stephen
    2026-10-18); its search box opens in that row (li.point-editing). */
 .points button.point-change {
-  flex: 1;
   min-width: 0;
   min-height: 44px;
   display: flex;
@@ -10714,6 +10748,29 @@ summary.closure-notices-heading {
   }
 }
 
+/* A wide screen with a column each side: one row for Undo, Save route, Start ride, Manual mode and Clear, and with Redo
+   too, the icons of the two big ones given up for it. */
+@container (min-width: 460px) and (max-width: 530px) {
+  .plan-map-bar .plan-bar-route {
+    padding: 0 16px;
+  }
+  .plan-map-bar [data-history="redo"] ~ .plan-bar-route svg,
+  .plan-map-bar [data-history="redo"] ~ .save-route-bar .plan-bar-route svg {
+    display: none;
+  }
+}
+
+/* The card's own Start and Update route (app/RoutePanel.tsx): only while the bar that holds them is away, on a
+   phone with a card open on the map. */
+.panel .bar-away {
+  display: none;
+}
+@media (max-width: 720px) {
+  .app:has(.maplibregl-popup) .panel .bar-away {
+    display: inline-flex;
+  }
+}
+
 .plan-map-bar .plan-bar-route[aria-disabled="true"],
 .go-destination .plan-bar-route[aria-disabled="true"] {
   opacity: 0.85;
@@ -11033,10 +11090,6 @@ summary.closure-notices-heading {
 }
 
 /* Up, Down and Done on a line of their own under the stop, so its place keeps its width on a narrow phone. */
-.points li.point-moving {
-  flex-wrap: wrap;
-}
-
 .points .point-steps {
   display: flex;
   flex: 1 0 100%;
@@ -11730,19 +11783,6 @@ summary.closure-notices-heading {
   border-top: 1px solid var(--border);
   container-type: inline-size;
 }
-/* With large text the name needs the sketch's room more. */
-@container (max-width: 16rem) {
-  .load-route-list .load-route-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .load-route-list .load-route-row > .route-sketch {
-    display: none;
-  }
-  .load-route-list .load-route-row > .load-route-name,
-  .load-route-list .load-route-row > .load-route-detail {
-    grid-column: 1;
-  }
-}
 .load-route-list li {
   border-bottom: 1px solid var(--border);
 }
@@ -11852,6 +11892,50 @@ span.route-sketch {
 .load-route-item .load-route-row {
   flex: 1;
   min-width: 0;
+}
+/* A trip's other routes: the button under its row, in line with the name, and the rows it opens, set in. */
+.load-route-dialog .load-route-more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: 48px;
+  text-align: start;
+}
+.load-route-list .load-route-item:has(+ .load-route-more) .load-route-row {
+  padding-bottom: 0;
+}
+.load-route-versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: 20px;
+}
+.load-route-versions li {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+/* With large text the name needs the sketch's room more. */
+@container (max-width: 16rem) {
+  .load-route-list .load-route-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .load-route-list .load-route-row > .route-sketch {
+    display: none;
+  }
+  .load-route-list .load-route-row > .load-route-name,
+  .load-route-list .load-route-row > .load-route-detail {
+    grid-column: 1;
+  }
+  .load-route-dialog .load-route-more {
+    padding-inline-start: 0;
+  }
+  .load-route-versions {
+    padding-inline-start: 12px;
+  }
 }
 .load-route-restore {
   flex: none;
@@ -12791,12 +12875,15 @@ button.route-note:focus-visible {
 /* Plan's Keep to compare (lib/compareRoutes.ts): the kept route and the route now, side by side. */
 .plan-compare {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+  margin: 8px 0;
 }
 
-.plan-keep {
-  justify-self: start;
-  min-height: 44px;
+/* Positioned, so the table's words for a screen reader scroll with it, not the sheet. */
+.plan-compare-scroll {
+  position: relative;
+  overflow-x: auto;
 }
 
 .plan-compare-table {
@@ -13300,7 +13387,7 @@ dialog.plan-ride-settings .dial-ends {
   }
 }
 
-/* Plan's route card after an edit (intuitiveness review, 2026-11-21): the old figures dim, Update route in Start's place. */
+/* Plan's route card after an edit (intuitiveness review, 2026-11-21): the old figures dim. */
 .totals-row.totals-edited .stats,
 .summary:has(.totals-edited) .stress-main {
   opacity: 0.6;
@@ -13310,7 +13397,6 @@ dialog.plan-ride-settings .dial-ends {
   align-items: stretch;
 }
 .route-edited .update-route {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;

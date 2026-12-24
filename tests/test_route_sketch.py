@@ -3,6 +3,7 @@ climb and quiet share Load route and My routes show, kept on the row and listed 
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
 import pytest
@@ -114,6 +115,17 @@ def test_the_streets_are_few_and_short_and_never_fail_a_save() -> None:
     assert route_sketch.streets(bare) == ["Fern Street"]
 
 
+def test_the_ends_are_the_line_s_own_to_4_decimals() -> None:
+    line = [[-77.036512345, 38.897654321, 12.0], [-77.05, 38.9], [-77.009949, 38.910051]]
+    want = [[-77.0365, 38.8977], [-77.0099, 38.9101]]
+    assert route_sketch.ends(line[0], line[-1]) == want
+    assert route_sketch.figures(line, None)["ends"] == want
+    for bad in (None, [], [1], "ab", [None, 38.9], ["-77", "38"], [True, 38.9], {"lon": 1}):
+        assert route_sketch.ends(bad, line[0]) is None and route_sketch.ends(line[0], bad) is None
+    for nothing in (None, []):
+        assert route_sketch.figures(nothing, None)["ends"] is None
+
+
 @db
 class TestListed:
     def test_a_save_lists_its_figures(self) -> None:
@@ -135,7 +147,7 @@ class TestListed:
         assert kept.figures == row["figures"]
         assert kept.updated_at == before
 
-    def test_a_route_saved_before_the_streets_gets_them_once(self) -> None:
+    def test_a_route_saved_before_the_streets_and_ends_gets_them_once(self) -> None:
         client, user, csrf = signed_in()
         answer = described(("Fern Street", 300), (UNNAMED_ROAD, 900))
         planned = send(client, "post", "/api/me/routes", route_body(answer=answer), csrf)
@@ -144,9 +156,11 @@ class TestListed:
         file.pop("answer")
         opened = send(client, "post", "/api/me/routes", file, csrf)
         assert opened.status_code == 201, opened.content
-        # As the release before kept them: figures, but no streets.
+        ends = planned.json()["figures"]["ends"]
+        assert ends == route_sketch.ends(LINE[0], LINE[-1]) and ends is not None
+        # As the release before kept them: figures, but no streets or ends.
         for row in SavedRoute.objects.filter(user=user):
-            old = {k: v for k, v in row.figures.items() if k != "streets"}
+            old = {k: v for k, v in row.figures.items() if k not in ("streets", "ends")}
             SavedRoute.objects.filter(pk=row.pk).update(figures=old)
         dates = dict(SavedRoute.objects.values_list("pk", "updated_at"))
 
@@ -154,16 +168,18 @@ class TestListed:
             with CaptureQueriesContext(connection) as asked:
                 rows = client.get("/api/me/routes", **addr()).json()["routes"]
             heavy = [q["sql"] for q in asked if '"saved_route"."answer"' in q["sql"]]
-            return {r["id"]: r["figures"]["streets"] for r in rows}, len(heavy)
+            found = {r["id"]: (r["figures"]["streets"], r["figures"]["ends"]) for r in rows}
+            return found, len(heavy)
 
-        want = {planned.json()["id"]: ["Fern Street"], opened.json()["id"]: []}
+        want = {planned.json()["id"]: (["Fern Street"], ends), opened.json()["id"]: ([], ends)}
         assert listed() == (want, 1)
-        # Kept, the file's empty list too: no answer is read again, and no date moved.
+        # Kept, the file's empty list too: no answer or line is read again, and no date moved.
         assert listed() == (want, 0)
         assert dict(SavedRoute.objects.values_list("pk", "updated_at")) == dates
 
-    def test_adding_the_streets_reads_no_line_and_keeps_the_sketch(self, monkeypatch) -> None:
-        """Drawing 200 sketches again took 19 s; the streets are in the answer alone."""
+    def test_adding_them_reads_no_whole_line_and_keeps_the_sketch(self, monkeypatch) -> None:
+        """Drawing 200 sketches again took 19 s; the streets are in the answer alone, and the
+        database takes the line's first and last vertex."""
         client, _user, csrf = signed_in()
         answer = described(("Fern Street", 300))
         ids = [
@@ -177,10 +193,13 @@ class TestListed:
         monkeypatch.setattr(route_sketch, "sketch", lambda line: drawn.append(1) or real(line))
         with CaptureQueriesContext(connection) as asked:
             rows = client.get("/api/me/routes", **addr()).json()["routes"]
-        assert {r["id"]: r["figures"] for r in rows}[ids[0]] == {**old, "streets": ["Fern Street"]}
-        assert SavedRoute.objects.get(pk=ids[0]).figures == {**old, "streets": ["Fern Street"]}
+        ends = route_sketch.ends(LINE[0], LINE[-1])
+        full = {**old, "streets": ["Fern Street"], "ends": ends}
+        assert {r["id"]: r["figures"] for r in rows}[ids[0]] == full
+        assert SavedRoute.objects.get(pk=ids[0]).figures == full
         assert drawn == []
-        assert not [q["sql"] for q in asked if '"saved_route"."line"' in q["sql"]]
+        whole = re.compile(r'"saved_route"\."line"(?! ->)')
+        assert not [q["sql"] for q in asked if whole.search(q["sql"])]
         # One with no figures at all is still drawn, once.
         SavedRoute.objects.filter(pk=ids[1]).update(figures=None)
         client.get("/api/me/routes", **addr())
@@ -218,6 +237,7 @@ class TestListed:
         assert shared.status_code == 201, shared.content
         read = Client().get(f"/api/shared-routes/{shared.json()['id']}", **addr())
         assert read.status_code == 200 and "figures" not in read.json()
+        assert "ends" not in read.json()
         # Another account's list has only its own.
         other, _their, _csrf = signed_in()
         assert other.get("/api/me/routes", **addr()).json()["routes"] == []
@@ -228,4 +248,7 @@ class TestListed:
         longer = [*LINE, [-77.0101, 38.9101, 20.0]]
         r = send(client, "post", "/api/me/routes", route_body(line=longer, version_of=rid), csrf)
         assert r.status_code == 200, r.content
-        assert SavedRoute.objects.get(pk=rid).figures["sketch"] == route_sketch.sketch(longer)
+        figures = SavedRoute.objects.get(pk=rid).figures
+        assert figures["sketch"] == route_sketch.sketch(longer)
+        assert figures["ends"] == route_sketch.ends(LINE[0], longer[-1])
+        assert figures["ends"] != route_sketch.ends(LINE[0], LINE[-1])

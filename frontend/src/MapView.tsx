@@ -460,6 +460,8 @@ interface Props {
    * Tab order, inside the map's region.
    */
   tools?: ReactNode;
+  /** Plan's tips, in the Help panel under its guides button (lib/mapInfo.ts); null in Go and on a ride. */
+  help?: ReactNode;
   /** The lettered places (lib/letteredPlaces.ts): the nearest or the food listed, each a button marker. */
   lettered?: readonly LetteredPlace[] | null;
   /** A stop card's Route here or Add as stop (lib/stopCard.ts), for the water and restrooms card. */
@@ -689,6 +691,7 @@ export function MapView(props: Props) {
   const container = useRef<HTMLDivElement>(null);
   // The map control App's Map tools is drawn into, once the map has made it.
   const [toolsHost, setToolsHost] = useState<HTMLElement | null>(null);
+  const [helpHost, setHelpHost] = useState<HTMLElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   /** The street and trail names' homes while a ride has them lifted (lib/rideLabelOrder.ts); empty otherwise. */
   const labelHomes = useRef<LabelHomes>(new Map());
@@ -906,6 +909,7 @@ export function MapView(props: Props) {
     // The info panel (lib/mapInfo.ts) goes over the credits in one scrolling body. Its own element, not an
     // attribution entry, so a source's credit (the contours') never sorts above it.
     wrapCredits(credits);
+    setHelpHost(credits?.querySelector<HTMLElement>(".map-info-tips") ?? null);
     credits?.addEventListener("click", (e) => {
       const link = (e.target as Element).closest?.('a[href^="/about/"]');
       if (link && isPlainClick(e)) rememberPlanForPage(tabSession(), window.location.hash);
@@ -2090,6 +2094,7 @@ export function MapView(props: Props) {
       markers.current = [];
       mapRef.current = null;
       setToolsHost(null);
+      setHelpHost(null);
       map.remove();
     };
   }, []);
@@ -3652,6 +3657,7 @@ export function MapView(props: Props) {
     <>
       <div ref={container} className="map" role="region" aria-label={t("Map")} inert={props.screenReaderRide || undefined} />
       {toolsHost && props.tools ? createPortal(props.tools, toolsHost) : null}
+      {helpHost && props.help ? createPortal(props.help, helpHost) : null}
     </>
   );
 }
