@@ -1,0 +1,144 @@
+"""Pennsylvania to Maine in four parts, each an area that is off until its map is built, turned
+on in PARTS' order. Drawn by scripts/areas/draw_north_outlines.py."""
+
+from __future__ import annotations
+
+import pytest
+from shapely.geometry import LineString, Point, box
+from shapely.ops import unary_union
+from test_area_virginia_wv_delmarva import HOME, _joined, area_file, outline_of
+from test_area_virginia_wv_delmarva import JOINED as EARLIER
+
+from pipeline import preflight, source
+from routemaker import coverage, state_law
+
+PARTS = ("pennsylvania-south-jersey", "new-york-city", "new-england", "upstate-new-york")
+INSIDE = {
+    "pennsylvania-south-jersey": {
+        "Philadelphia": (-75.1636, 39.9524),
+        "Trenton NJ": (-74.7670, 40.2204),
+        "Atlantic City NJ": (-74.4229, 39.3643),
+        "Cape May NJ": (-74.9060, 38.9351),
+        "Harrisburg": (-76.8844, 40.2644),
+        "Gettysburg": (-77.2311, 39.8309),
+        "Altoona": (-78.3947, 40.5187),
+        "Johnstown": (-78.9220, 40.3267),
+        "Erie": (-80.0851, 42.1292),
+    },
+    "new-york-city": {
+        "Manhattan": (-73.9857, 40.7484),
+        "Staten Island": (-74.1502, 40.5795),
+        "Montauk": (-71.9545, 41.0359),
+        "Newark NJ": (-74.1724, 40.7357),
+        "Toms River NJ": (-74.1979, 39.9537),
+        "White Plains": (-73.7629, 41.0340),
+        "Newton NJ": (-74.7527, 41.0581),
+    },
+    "new-england": {
+        "Hartford": (-72.6734, 41.7658),
+        "Providence": (-71.4128, 41.8240),
+        "Boston": (-71.0589, 42.3601),
+        "Nantucket": (-70.0995, 41.2835),
+        "Block Island": (-71.5580, 41.1721),
+        "Burlington VT": (-73.2121, 44.4759),
+        "Concord NH": (-71.5376, 43.2081),
+        "Portland ME": (-70.2568, 43.6591),
+        "Fort Kent ME": (-68.5895, 47.2510),
+        "Eastport ME": (-66.9890, 44.9062),
+        "Poughkeepsie NY": (-73.9235, 41.7004),
+        "Middletown NY": (-74.4229, 41.4459),
+    },
+    "upstate-new-york": {
+        "Albany": (-73.7562, 42.6526),
+        "Buffalo": (-78.8784, 42.8864),
+        "Plattsburgh": (-73.4529, 44.6995),
+        "Kingston": (-73.9974, 41.9270),
+        "Jamestown": (-79.2353, 42.0970),
+        "Scranton PA": (-75.6624, 41.4090),
+        "Allentown PA": (-75.4714, 40.6023),
+        "State College PA": (-77.8600, 40.7934),
+        "Phillipsburg NJ": (-75.1902, 40.6937),
+    },
+}
+# Towns on the far bank or the far side of the street, all inside or beside a box.
+OUTSIDE = {
+    "Niagara Falls ON": (-79.0849, 43.0896),
+    "Fort Erie ON": (-78.9270, 42.9100),
+    "Kingston ON": (-76.4860, 44.2312),
+    "Cornwall ON": (-74.7285, 45.0213),
+    "Stanstead QC": (-72.0980, 45.0160),
+    "Edmundston NB": (-68.3251, 47.3737),
+    "St. Stephen NB": (-67.2760, 45.1920),
+    "Campobello Island NB": (-66.9400, 44.8800),
+    "Conneaut OH": (-80.5542, 41.9476),
+}
+
+
+def test_each_place_is_in_its_areas_outline_alone_and_no_canadian_town_is_in_any() -> None:
+    outlines = {name: outline_of(name) for name in (*EARLIER, *PARTS)}
+    for name, places in INSIDE.items():
+        for label, place in places.items():
+            holding = [n for n, o in outlines.items() if o.contains(Point(*place))]
+            assert holding == [name], label
+            assert any(box(*b).contains(Point(*place)) for b in area_file(name)["boxes"]), label
+    for label, place in OUTSIDE.items():
+        assert not any(o.contains(Point(*place)) for o in outlines.values()), label
+
+
+def test_each_part_goes_on_alone_after_the_ones_before_it() -> None:
+    """No overlap (the clip is even-odd), a shared edge with the ground before it, no hole in
+    the boxes the app draws, and an outline inside the boxes, as the preflight asks."""
+    names = list(EARLIER)
+    for part in PARTS:
+        before = unary_union([box(*HOME), *(outline_of(n) for n in names)])
+        shape = outline_of(part)
+        assert shape.is_valid
+        assert shape.intersection(before).area < 1e-7, part
+        assert shape.boundary.intersection(before.boundary).length > 1, part
+        names.append(part)
+        boxes = [box(*HOME), *(box(*b) for n in names for b in area_file(n)["boxes"])]
+        ground = unary_union(boxes)
+        assert ground.geom_type == "Polygon" and not ground.interiors, part
+        own = unary_union([box(*b) for b in area_file(part)["boxes"]])
+        assert own.buffer(preflight.BOX_SLACK_DEG).covers(shape), part
+
+
+@pytest.mark.parametrize(
+    "ends",
+    [
+        [(-74.96, 38.97), (-75.12, 38.783)],  # Cape May to Lewes
+        [(-71.558, 41.172), (-71.516, 41.38)],  # Block Island to Point Judith
+        [(-70.10, 41.285), (-70.28, 41.65)],  # Nantucket to Hyannis
+        [(-71.04, 42.35), (-70.18, 42.05)],  # Boston to Provincetown
+        [(-73.17, 41.17), (-73.07, 40.95)],  # Bridgeport to Port Jefferson
+    ],
+)
+def test_a_ferrys_water_is_inside(ends) -> None:
+    """The clip drops a way with no node inside, so a crossing in two ways would break."""
+    ground = unary_union([box(*HOME), *(outline_of(n) for n in (*EARLIER, *PARTS))])
+    assert ground.buffer(1e-5).covers(LineString(ends))
+
+
+def test_the_parts_download_their_states_each_with_its_law() -> None:
+    states = {s for part in PARTS for s in source.AREA_STATES[part]}
+    assert states == {"PA", "NJ", "NY", "CT", "RI", "MA", "VT", "NH", "ME"}
+    for part in PARTS:
+        assert list(source.AREA_STATES[part]) == area_file(part)["states"]
+    assert all(state_law.law(s) for s in states)
+    assert "/new-hampshire/new-hampshire-latest" in "".join(source.geofabrik_extracts(PARTS))
+
+
+def test_the_parts_are_served_only_by_name(settings) -> None:
+    _joined(settings, ("virginia", "western-md-pittsburgh"))
+    # Boxes already served reach over Johnstown; their outlines keep its roads out.
+    for label, place in {k: v for d in INSIDE.values() for k, v in d.items()}.items():
+        assert (coverage.area_of(*place) is None) == (label != "Johnstown"), label
+    _joined(settings, (*EARLIER, *PARTS))
+    for part, places in INSIDE.items():
+        for label, place in places.items():
+            assert coverage.joined_area_of(*place) == part, label
+
+
+def test_the_wilderness_file_covers_the_parts(settings) -> None:
+    _joined(settings, (*EARLIER, *PARTS))
+    preflight.check_wilderness()

@@ -1,0 +1,14 @@
+{
+ "_about": "Pennsylvania beyond the nine counties western-md-pittsburgh holds and the northeast (Philadelphia, Lancaster, Harrisburg, Gettysburg, Altoona, Johnstown, Erie), and South Jersey (Trenton, Camden, Atlantic City, Cape May): the first of the four parts from Pennsylvania to Maine. Part of the home map (config.settings.COVERAGE_JOINED), off until its first map is built. Whole counties, by the pieces of docs/chunked-build/pieces.json, so with the areas before it no county is left out. The boxes say where points are taken and which layers (base map, places, elevation) are fetched; the last is the Cape May ferry's water. The road clip takes the outline (US Census Bureau TIGER/Line 2023 counties, public domain, 2 km buffer, cut to the boxes, less the home box and the outlines before it, cut at the Canadian line), so the boxes' corners of Ohio, New York and northeast Pennsylvania bring no roads in. Drawn by scripts/areas/draw_north_outlines.py.",
+ "states": ["PA", "NJ"],
+ "outline": "pennsylvania-south-jersey-outline.geojson",
+ "boxes": [
+  [-78.83, 38.91, -74.29, 39.95],
+  [-79.41, 39.95, -74.46, 40.45],
+  [-79.48, 40.45, -75.04, 40.7],
+  [-80.54, 40.7, -76.78, 41.2],
+  [-80.54, 41.2, -78.06, 41.65],
+  [-80.54, 41.65, -79.59, 42.29],
+  [-75.12, 38.77, -74.94, 38.91]
+ ]
+}

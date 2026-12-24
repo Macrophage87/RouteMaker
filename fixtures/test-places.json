@@ -17,8 +17,8 @@
     {"name": "Harpers Ferry", "setting": "rural", "lon": -77.7400, "lat": 39.3250, "dc": false, "names": {"state": "West Virginia", "county": "Jefferson County", "city": "Harpers Ferry"}, "report311": "wv"}
   ],
   "outside": [
-    {"name": "Philadelphia", "lon": -75.1652, "lat": 39.9526},
-    {"name": "New York", "lon": -74.0060, "lat": 40.7128},
+    {"name": "Montreal", "lon": -73.5673, "lat": 45.5017},
+    {"name": "Toronto", "lon": -79.3832, "lat": 43.6532},
     {"name": "Cleveland", "lon": -81.6944, "lat": 41.4993},
     {"name": "Raleigh", "lon": -78.6382, "lat": 35.7796},
     {"name": "Miami", "lon": -80.1900, "lat": 25.7700}
@@ -59,6 +59,26 @@
       "from": {"name": "The Green, Dover", "lon": -75.527, "lat": 39.1567, "names": {"state": "Delaware", "county": "Kent County", "city": "Dover"}, "report311": "dover-de"},
       "to": {"name": "Killens Pond State Park", "lon": -75.539, "lat": 38.985, "names": {"state": "Delaware", "county": "Kent County", "city": ""}, "report311": "de"},
       "highway": ["DE 8", "Forrest Avenue"], "feeds": ["de"], "sunset": "16:42"
+    },
+    "pennsylvania-south-jersey": {
+      "from": {"name": "Independence Hall", "lon": -75.15, "lat": 39.9489, "names": {"state": "Pennsylvania", "county": "Philadelphia County", "city": "Philadelphia"}, "report311": "philadelphia"},
+      "to": {"name": "Clark Park", "lon": -75.2094, "lat": 39.9482, "names": {"state": "Pennsylvania", "county": "Philadelphia County", "city": "Philadelphia"}, "report311": "philadelphia"},
+      "highway": ["PA 611", "Broad Street"], "feeds": [], "sunset": "16:39"
+    },
+    "new-york-city": {
+      "from": {"name": "Grand Army Plaza", "lon": -73.9701, "lat": 40.6741, "names": {"state": "New York", "county": "Kings County", "city": "New York"}, "report311": "nyc"},
+      "to": {"name": "Union Square", "lon": -73.9904, "lat": 40.7359, "names": {"state": "New York", "county": "New York County", "city": "New York"}, "report311": "nyc"},
+      "highway": ["NY 25", "Queens Boulevard"], "feeds": [], "sunset": "16:32"
+    },
+    "new-england": {
+      "from": {"name": "Boston Common", "lon": -71.0655, "lat": 42.355, "names": {"state": "Massachusetts", "county": "Suffolk County", "city": "Boston"}, "report311": "boston"},
+      "to": {"name": "Jamaica Pond", "lon": -71.12, "lat": 42.317, "names": {"state": "Massachusetts", "county": "Suffolk County", "city": "Boston"}, "report311": "boston"},
+      "highway": ["MA 9", "Huntington Avenue"], "feeds": [], "sunset": "16:15"
+    },
+    "upstate-new-york": {
+      "from": {"name": "Niagara Square", "lon": -78.8784, "lat": 42.8864, "names": {"state": "New York", "county": "Erie County", "city": "Buffalo"}, "report311": "buffalo"},
+      "to": {"name": "Delaware Park", "lon": -78.864, "lat": 42.93, "names": {"state": "New York", "county": "Erie County", "city": "Buffalo"}, "report311": "buffalo"},
+      "highway": ["NY 5", "Main Street"], "feeds": [], "sunset": "16:46"
     }
   }
 }

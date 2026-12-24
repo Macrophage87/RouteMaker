@@ -160,7 +160,9 @@ def area_projection():
     home area spans 37.1 to 41.18 N, about 2 to 3 percent at Butler and Williamsburg; with
     the 2026-12-22 areas (all of Virginia, West Virginia and the Delmarva) it spans 36.52 to
     41.18 N, east-west distances 3.2 percent long at the North Carolina line and 3.4 percent
-    short at Butler (measured from the cosines, 2026-12-22).
+    short at Butler (measured from the cosines, 2026-12-22). With Pennsylvania to Maine as well
+    it spans 36.52 to 47.46 N: 7.5 percent short at the North Carolina line, 9.9 percent long at
+    Maine's northern tip and none at Boston's latitude (from the cosines, 2026-12-24).
 
     Returns `xy(lon, lat)`."""
     try:
