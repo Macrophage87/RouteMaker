@@ -4267,31 +4267,19 @@ it, and report the reason the line gives.
 
 ### Not done (version 2, and what 459c needs)
 
-Resuming across jobs (`run_rebuild_now --resume`), sharing graphs between build ids, and
-checkpointing VALIDATE_TILES. OWNER-DECISIONS 459c plans the production rebuild on an AWS
-on-demand or spot instance (FOLLOWUP-CLOUD-REBUILD); a reclaimed spot instance resuming on a
-new one needs, beyond resuming across jobs:
+Resuming across jobs without a run key, sharing graphs between build ids, and checkpointing
+VALIDATE_TILES. OWNER-DECISIONS 459c's cloud rebuild, a run resuming on another machine, is built
+in the cloud scripts instead of here ("A run moved to another box", under "Rebuilding on the
+cloud box"): the save points' files are copied through S3 and put back with their own mtimes, and
+the staging schema by `pg_dump` with its token, so the checks above accept them unchanged. Still
+not done there:
 
-- **Content-only fingerprints.** The classification fingerprint compares both extracts'
-  mtimes, and the elevation digest is names, sizes and mtimes; a restore from S3 or a
-  snapshot rewrites mtimes, so nothing would be reused.
-- **The staging schema off the instance.** The classification checkpoint is tied to the
-  staging schema in this PostgreSQL by its comment token and row counts; a spot box with a
-  local database loses it. It needs a `pg_dump` of staging in the checkpoint, or the
-  database on the durable volume.
-- **A run id that survives a new instance.** Both manifests key on the Procrastinate job id.
-- **An upload after each manifest**, outputs first and the manifest last, to S3 or EBS, so
-  "written last" holds remotely.
-- **A handler for the two-minute spot interruption notice** that stops cleanly between
-  graphs.
-- **A durable volume sized** for one checkpointed build plus scratch (the resume gate's
-  formula above).
+- **The timeout-retry count** is per job, so it starts again on another box.
+- **The two-minute spot notice** is not acted on, on purpose: each save point is copied within
+  about a minute of being written, and two minutes is too short to make another.
 
-The mechanism for bullets 1, 3 and 4 (validation by content, a run key, and a durable store
-with a local-directory implementation and publish and restore that hash every file) is
-`pipeline.checkpoint_store`; it is not wired into the rebuild yet, so nothing above changes.
-The staging schema (bullet 2) is slice 2 of docs/CLOUD-REBUILD-PLAN.md, which has the rest and
-the questions for the owner.
+`pipeline.checkpoint_store`, an earlier design for this (validation by content, a store with
+publish and restore), is not used by anything.
 
 ## Map areas: turning on Southwest Florida
 
@@ -10772,9 +10760,10 @@ scripts/cloud/import-result.sh <-- out/  8 graphs, staging schema dump        <-
 ```
 
 `scripts/cloud/launch.sh` runs the three from here with one command ("The launcher",
-below); "A run" is the same thing by hand. There are no S3 checkpoints. A run stopped by a spot
-reclaim can be run again on the standing on-demand box ("Two boxes: spot and on-demand", below),
-and this host stays the last fallback (its weekly rebuild is paused during active development).
+below); "A run" is the same thing by hand. The run's progress is copied to its `progress/` folder
+as it is made, so a run stopped by a spot reclaim goes on on the same box when AWS gives it back,
+or on another ("A run moved to another box", below). This host stays the last fallback (its weekly
+rebuild is paused during active development).
 
 ### One-time setup (the owner, in the AWS console)
 
@@ -11351,9 +11340,44 @@ once, in the console:
    `ssm:SendCommand` resources (the permissions below take a list).
 
 A run on the spot box that stops with no result names the same run on the on-demand box
-too, when one is set. It starts the rebuild over there: the inputs are in the bucket
-already, but the progress is on the spot box's disk. Only one box at a time on a run:
-stop the other (and any loop that resumes it) first.
+too, when one is set. The inputs and the progress are in the bucket already, so it goes on from
+the last save point there ("A run moved to another box", next). Give it the same options as the
+first (the printed command has them): `--census` or not is part of what a save point is checked
+against.
+
+**A run moved to another box.** AWS starts a stopped spot box again only in the same
+Availability Zone and with the same instance type
+([AWS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/interruption-behavior.html)), and a
+big one can be short for long. So the run does not depend on that box's disk:
+
+- *The copy.* While the rebuild runs, `scripts/cloud/box_progress.py push` looks once a minute,
+  beside it and at the lowest priority, for a new save point ("Rebuild checkpoints") or finished
+  graph, and copies it to `RUN_URL/progress/`: the files by their sha256, a dump of the staging
+  schema where the save point needs one (again every 30 minutes at most while later steps change
+  it), and `PROGRESS.json`, which names them, last. What it no longer names is then deleted. A copy
+  that fails is one `WARNING: progress not copied to the bucket` in the log and is tried again;
+  the build never waits on it. It needs room on the disk for one dump. The folder is emptied when
+  the result is up, and by `--refire --fresh`.
+- *The takeover.* Start the run on the other box: `launch.sh --no-send --box on-demand RUN_URL`,
+  or `box-rebuild.sh RUN_URL` on any box with the role. It unpacks the inputs and restores the
+  database as a new box does, then downloads the progress, checks every sha256, puts the files back
+  with their own times and the schema with its token, and fires the job with the run's key and
+  without `--fresh`; the rebuild's own checks then decide, as for a refire. The log says
+  `picked up <save point> of build ...`. A graph that does not check out is built again; anything
+  else missing or changed is one line, `starting fresh: the progress in the bucket cannot be used
+  (...)`. If the extract is by then over 6 days old, the job starts fresh, as a refire does.
+- *One box at a time.* `RUN_URL/owner.txt` names the box that has the run; a launch takes it. The
+  old box, when AWS starts it again or if it is still running, finds the other's name there (at its
+  start, before each copy and before the upload), drops its `@reboot` line and powers off, sending
+  nothing. Stop a launcher at home that still waits on the old box; one that is about to resume it
+  sees the new owner and ends. To give the run back, launch it on the first box again: it takes the
+  bucket's progress if that is newer than its own.
+- *Not moved:* the extras (`--contours`, `--photon`) and the notes' state are made again, and so
+  is the after-build work.
+- *Cost.* Between us-east-1 and us-west-2 AWS bills $0.02 a GB each way (AWS's price list,
+  2026-12-16). The 2026-12-23 build had about 21 GB to copy, 16 of it the eight graphs: about
+  $0.45, and up to about $1.80 for a build four times as large; a takeover downloads as much again.
+  The graphs are copied because each costs 4 cents and saves its whole build.
 
 **The sign-in can run out during a run.** The wait is hours, longer than an `aws login`
 session may last. If a check fails while it waits, the launcher says so and keeps

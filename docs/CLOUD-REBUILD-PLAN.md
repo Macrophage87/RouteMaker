@@ -81,6 +81,14 @@ still running. `box-rebuild.sh` passes its run's name, so `--refire` on the same
 another instance still needs slices 1 and 2 (publishing to and restoring from
 `checkpoint_store`, the staging dump), and the timeout-retry count is still per job.
 
+Status as of 2026-12-24: slices 1, 2 and 3 are done for the cloud box, another way than written
+below. `scripts/cloud/box_progress.py` copies each save point, finished graph and staging dump to
+`RUN_URL/progress/` and puts them on another box with their mtimes and the schema's token, so
+version 1's own checks accept them and nothing in the pipeline changes (OPERATIONS.md, "A run
+moved to another box"). `checkpoint_store` is not used and can go. Slice 4 is left out: save points
+are copied within about a minute, and two minutes' notice is too short to make another. The
+timeout-retry count is still per job.
+
 Follow-up (not fixed, found in the 2026-12-10 review of the refire resume): every run on one
 box shares the same `--data-root`, database and `--build-dir` (`box-rebuild.sh`'s defaults),
 so a second run started on a box that still holds an earlier run's checkpoints, database and
