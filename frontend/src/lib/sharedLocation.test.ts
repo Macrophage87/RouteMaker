@@ -218,3 +218,12 @@ test("a shared place with no map point is said in the page's language", async ()
     setLanguageForTest("en");
   }
 });
+
+test("the connector's Go link opens its place, name and all", async () => {
+  // GO_LINK in tests/test_mcp_server.py: what find_place gives an assistant to pass on.
+  const link = "https://maps.example/?geo=geo%3A38.937557%2C-77.033091%3Fq%3D38.937557%2C-77.033091%2528Tom%2520%2526%2520Ana%2527s%2520Tacos%2520Petworth%2529";
+  const read = await readShared(launchShare(new URL(link).search)!);
+  assert.ok("place" in read);
+  assert.equal(read.place.name, "Tom & Ana's Tacos Petworth");
+  near([read.place.lon, read.place.lat], [-77.033091, 38.937557]);
+});

@@ -7417,11 +7417,12 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   `manage.py rerate_drafts --applied` lists each (way, old -> new, edit).
 - **Posted to Discord** (`core/rating_feed.py`; the owner, 2026-12-22 and 23): one post a run, by
   the closure feed's bot (`CLOSURE_FEED_BOT_TOKEN`), to `RATING_CHANGES_CHANNEL` (default
-  `rating-changes`, or its id): the roads rated and changed, the spend, and a warning where the
-  run or the facts check before it did not finish. Up to `FEW` (5, our default, unmeasured)
-  changes are in the post; more go in a thread under it, or in the channel where the bot may not
-  make one. A level kept the same, or put back after a map update, is not a change. A failed post
-  is not tried again; the run line says "not posted to Discord".
+  `rating-changes`, or its id): the roads rated and changed, the spend, and a warning where the run
+  or the facts check before it did not finish. Up to `FEW` (5, our default, unmeasured) changes are
+  in the post where they fit; more go in a thread under it, or in the channel where the bot may not
+  make one. Each gives the road's name or route number, what changed, and the old and new evidence.
+  A level kept the same, or put back after a map update, is not a change. A failed post is not tried
+  again; the run line says "not posted to Discord".
 - **Caps.** At most `ROADS_PER_NIGHT` (150) roads a night and `MONTH_CAP_USD` ($60) a calendar
   month, both our defaults, unmeasured. The spend is counted from each answer's own usage at
   Opus 5.5's list prices and said in the run line, with the month's total. A road whose asks fail

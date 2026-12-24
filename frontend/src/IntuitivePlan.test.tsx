@@ -86,7 +86,7 @@ test("Signed out, Save route keeps the route on this device and offers Sign in t
   await new Promise((done) => setTimeout(done, 0));
   assert.equal(kept, 1);
   assert.match(screen.text(), /Kept for offline: A to B/);
-  assert.ok(screen.get("link", "Sign in to sync"));
+  assert.ok(screen.get("link", "Sign in to sync").querySelector("svg.discord-logo"), "a button with Discord's mark");
   assert.equal(document.querySelector(".save-route-form"), null, "no form of sign-in and GPX buttons");
 });
 
