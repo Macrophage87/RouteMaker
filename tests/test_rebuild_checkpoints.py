@@ -24,6 +24,7 @@ from typing import NamedTuple
 import pytest
 from django.conf import settings
 from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rebuild_fixtures import (
     FakeBinaries,
     build_long_trails_extract,
@@ -1611,6 +1612,30 @@ def test_the_override_digest_sees_what_a_count_and_a_max_id_do_not() -> None:
     swapped = [dict(rows[0], id=1), dict(rows[1], id=3)]
     assert checkpoint.overrides_digest(swapped) != base
     assert checkpoint.overrides_digest(rows[:1]) != base
+
+
+def test_the_override_digest_is_that_of_the_whole_list(segment_schemas) -> None:
+    """A checkpoint written before the rows were read one at a time still matches."""
+    from core.models import Override
+
+    first = Override.objects.create(
+        kind="access", osm_way_id=5, value={"bicycle": "no"}, reason="café", approved=True
+    )
+    second = Override.objects.create(
+        kind="stress", osm_way_id=6, value={"tier": 3}, reason="r", approved=True
+    )
+    Override.objects.create(kind="access", osm_way_id=7, value={"foot": "no"}, reason="r")
+    Override.objects.filter(pk=first.pk).update(superseded_by=second)
+    with CaptureQueriesContext(connection) as queries:
+        rows = list(checkpoint.approved_override_rows())
+    assert [(row["id"], row["superseded_by"]) for row in rows] == [
+        (first.pk, second.pk),
+        (second.pk, None),
+    ]
+    assert len(queries) <= 1, "a field left out of the read is a query a row"
+    whole = checkpoint.sha256_text(checkpoint.canonical(rows))
+    assert checkpoint.overrides_digest(iter(rows)) == whole
+    assert checkpoint.overrides_digest([]) == checkpoint.sha256_text("[]")
 
 
 def test_canonical_json_does_not_depend_on_set_order() -> None:

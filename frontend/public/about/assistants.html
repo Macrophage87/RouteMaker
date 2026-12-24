@@ -388,6 +388,7 @@ Georgia Avenue (LTS 4) for the Metropolitan Branch Trail". That plans the same p
 miles from a Metro station."</li>
 <li>"Plan a calm ride from Union Station to the National Arboretum on a Capital Bikeshare e-bike."</li>
 <li>"Go by the Capital Crescent Trail instead." "Make it calmer." "Save it as Metro century."</li>
+<li>"Find good tacos near Petworth and send me there in RouteMaker."</li>
 </ul>
 <p>Every ride type the app has is available, bikeshare and bike plus transit included, with every setting:</p>
 <ul>
@@ -438,7 +439,7 @@ needed, with the junctions to cork marked. Other assistant apps get the same ans
 <caption>Route planning tools</caption>
 <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
 <tbody>
-<tr><th scope="row"><code>find_place</code></th><td>Searches RouteMaker's place search for a place, address or street, around a point if given.</td></tr>
+<tr><th scope="row"><code>find_place</code></th><td>Searches RouteMaker's place search for a place, address or street, around a point if given. Each match comes with a link that opens it in Go.</td></tr>
 <tr><th scope="row"><code>metro_stations</code></th><td>Lists the 98 Metrorail stations, or those near a point, with miles and direction.</td></tr>
 <tr><th scope="row"><code>scenic_roads_near</code></th><td>Lists the Montgomery County Rustic Roads, scenic byways, East Coast Greenway and US Bicycle Routes within 5 mi [8 km] of a point, or up to 15 mi [24 km] if asked, nearest first and at most 25, each with its miles in reach, its miles on each stress level and a point on it to route through. So a ride on rustic roads can be asked for in words alone.</td></tr>
 <tr><th scope="row"><code>climbs_near</code></th><td>Lists the categorized climbs near a point, with name, miles, gain, grade and surface. For interval training it keeps those long enough for one effort, steepest first, and plans up the first few to check that an effort fits with no stop, signal, busy crossing or sharp turn: hill repeats, up for the effort and down to recover.</td></tr>
@@ -469,7 +470,7 @@ only.</td></tr>
 <tr><th scope="row"><code>route_notes</code></th><td>Puts notes on a draft's route: a caution (a dangerous intersection) or a point of interest, each at a spot, a place or a mile along, in a few of your words, with an icon if you like. A note within 200 ft [60 m] of the route (our default) is a cue on the app's cue sheets and phone images, and Ride says it; one up to 0.25 mi [400 m] off is moved onto the route. Notes travel in the link.</td></tr>
 <tr><th scope="row"><code>route_segments</code></th><td>Reads a draft stretch by stretch: miles, road, stress level, bike facility, surface, average and steepest grade, climb, one-way, miles on bridges and minutes, plus every higher- and very-high-stress junction with its reason, steep grades and hazards. A long ride is read a page at a time.</td></tr>
 <tr><th scope="row"><code>ride_conditions</code></th><td>Says whether it is light or dark at the start and the finish of a ride at a given time (by civil dawn and dusk, as the app's Dawn and Dusk), when you arrive, and, within 48 hours, the National Weather Service alerts along the route and where rain, a thunderstorm or a gale is first forecast, through the site's own weather check (points rounded to about 0.7 mi; answers held in memory 2 minutes, never written to disk).</td></tr>
-<tr><th scope="row"><code>my_routes</code></th><td>Through the connector on the web: lists your saved routes with their tags and whether each is fixed (narrowed by a tag or by words in the name or tags, or the archived ones instead), or opens one by name ("my commute") as a draft to read or revise (a fixed route with closures on its line comes
+<tr><th scope="row"><code>my_routes</code></th><td>Through the connector on the web: lists your saved routes with their tags and whether each is fixed (narrowed by a tag or by words in the name, tags or streets, or the archived ones instead), or opens one by name ("my commute") as a draft to read or revise (a fixed route with closures on its line comes
 with the suggestion to plan it again around them); opening one counts as opening it in the app. It never changes My routes. A connection allowed before this tool existed cannot read them until you disconnect and connect again. On your own computer the site refuses it.</td></tr>
 <tr><th scope="row"><code>my_drafts</code></th><td>Lists the routes the assistant planned for you and you have not saved, the newest version of each, newest first: name, miles, ride type, when it was made, days left and link, narrowed by words in the name if you ask, or the archived ones instead. So a recent one-off ("the sandwich shop loop from Tuesday") can be found again. <code>plan_route</code>, <code>plan_metro_loop</code> and <code>revise_route</code> take an optional name for the draft, the name Load route shows. <code>plan_route</code>
 and <code>revise_route</code> also take details for a stop (a shopping list, an interval set), which go into the
@@ -955,8 +956,8 @@ the app, a route planned again may differ a little. A saved route keeps the line
 <h2 id="sources">Sources</h2>
 <ol class="refs">
   <li id="ref-1"><a href="https://modelcontextprotocol.io/">Model Context Protocol</a>.</li>
-  <li id="ref-2">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.3/mcp/README.md">MCP server and its README</a> (mcp/README.md), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.3/mcp/routemaker_mcp.py">mcp/routemaker_mcp.py</a> (v0.48.3).</li>
-  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.3/src/core/connector.py">Web connector, at /mcp on the site</a> (src/core/connector.py) (v0.48.3).</li>
+  <li id="ref-2">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/mcp/README.md">MCP server and its README</a> (mcp/README.md), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/mcp/routemaker_mcp.py">mcp/routemaker_mcp.py</a> (v0.49.0).</li>
+  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/src/core/connector.py">Web connector, at /mcp on the site</a> (src/core/connector.py) (v0.49.0).</li>
   <li id="ref-4">DC GIS. <a href="https://opendata.dc.gov/datasets/ab5661e1a4d74a338ee51cd9533ac787">Metro Station Entrances in DC</a> (item ab5661e1a4d74a338ee51cd9533ac787). DC Open Data. CC BY 4.0.</li>
   <li id="ref-5">Parecki, Hardt and Lodderstedt. <a href="https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/">The OAuth 2.1 Authorization Framework</a> (Internet-Draft draft-ietf-oauth-v2-1-18, work in progress, 2026). IETF. Richer, Jones, Bradley, Machulak and Hunt. <a href="https://datatracker.ietf.org/doc/html/rfc7591">OAuth 2.0 Dynamic Client Registration Protocol</a> (RFC 7591, 2015). IETF.</li>
   <li id="ref-6">Sakimura, Bradley and Agarwal. <a href="https://www.rfc-editor.org/rfc/rfc7636">Proof Key for Code Exchange by OAuth Public Clients</a> (RFC 7636, 2015). IETF.</li>
@@ -967,12 +968,12 @@ the app, a route planned again may differ a little. A saved route keeps the line
   <li id="ref-11">Anthropic. <a href="https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp">Get started with custom connectors using remote MCP</a>. Claude Help Center.</li>
   <li id="ref-12">Furth, Mekuria and Nixon. <a href="https://doi.org/10.3141/2587-06">Network Connectivity for Low-Stress Bicycling</a> (Transportation Research Record 2587(1), 41-49, 2016).</li>
   <li id="ref-13">U.S. Census Bureau. <a href="https://www.census.gov/data/developers/data-sets/acs-5year.html">American Community Survey 5-Year Data (2009-2024)</a> (2020-2024 estimates; tables B01003, B08301, B25044 and B19013). U.S. public domain.</li>
-  <li id="ref-14">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.48.3/src/pipeline/gap_list.py">Gaps in the calm network</a> (src/pipeline/gap_list.py) (v0.48.3).</li>
+  <li id="ref-14">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/src/pipeline/gap_list.py">Gaps in the calm network</a> (src/pipeline/gap_list.py) (v0.49.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/architecture.html">Architecture</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.48.3. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.49.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

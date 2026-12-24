@@ -1,6 +1,6 @@
 /**
  * The sidebar redesign's small parts (OWNER-DECISIONS 312, mockup v3): the
- * "More tips" toggle, the quick figures, the bottom bar and the sheet it opens;
+ * quick figures, the bottom bar and the sheet it opens;
  * and, from lib/sidebarParts.ts, the Ride line, the folds (native <details>) of
  * the route summary and the legend's junctions. Kept out of App.tsx, which
  * places them.
@@ -19,7 +19,7 @@ import type { QuickFigure } from "./lib/quickFigures.ts";
 
 // The parts a test renders are written with createElement in lib/sidebarParts.ts (node's test runner
 // reads .ts, not .tsx); App.tsx takes them from here with the rest.
-export { HighContrastShortcut, Fold, JunctionLegend, PlannerZoomNotice, RideSettings } from "./lib/sidebarParts.ts";
+export { Fold, JunctionLegend, RideSettings } from "./lib/sidebarParts.ts";
 
 /** The four quick figures: a label and a figure each, as a description list. */
 export function QuickFigures({ figures }: { figures: readonly QuickFigure[] }) {

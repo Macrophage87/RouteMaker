@@ -26,6 +26,7 @@ from pathlib import Path
 import osmium
 
 from routemaker import gated
+from routemaker.compact import Line
 
 from . import node_index, stage_timing
 from .offline_places import OfflinePlace, place_kind
@@ -192,9 +193,12 @@ class Way:
     osm_id: int
     tags: dict[str, str]
     node_ids: list[int]
-    coordinates: list[tuple[float, float]] = field(default_factory=list)
-    # Index into node_ids for each entry in coordinates, in the same order.
-    located: list[int] = field(default_factory=list)
+    # (lon, lat) pairs; `read_ways` gives a `Line`, 16 bytes a point. Never changed in place,
+    # nor is `located`: a new one is assigned (`beaches.apply_joins`).
+    coordinates: Sequence[tuple[float, float]] = field(default_factory=list)
+    # Index into node_ids for each entry in coordinates, in the same order. Ways whose nodes
+    # all have a location share one list per length.
+    located: Sequence[int] = field(default_factory=list)
     # What the source PBF carried, snapshotted at construction and never
     # written to again.
     #
@@ -276,10 +280,10 @@ class WayCollector(osmium.SimpleHandler):
         self.area_places: list[tuple[str, str, int, tuple[float, float] | None]] = []
         # `located`: the one-pass read (`read_ways` with riders), where osmium's node index
         # hands each way its nodes' locations, so the coordinates are taken here and no
-        # node pass or `wanted_nodes` is needed. One (lon, lat) tuple per node, shared by
-        # every way through it, as the two-pass read's `NodeLocator.locations` shares it.
+        # node pass or `wanted_nodes` is needed.
         self._located = located
-        self._points: dict[int, tuple[float, float]] = {}
+        # `located` where every node has a location, by the way's node count (`_indexes`).
+        self._whole: dict[int, list[int]] = {}
         # The one-pass read's kept ways' nodes the index had no location for (a node the
         # file lacks, or one after the way in the file), logged once the pass ends.
         self.unlocated = 0
@@ -334,20 +338,22 @@ class WayCollector(osmium.SimpleHandler):
                     coordinates.append(point)
                 else:
                     self.unlocated += 1
-            way.located = located
-            way.coordinates = coordinates
+            way.located = self._indexes(located, len(node_ids))
+            way.coordinates = Line(coordinates)
         self.ways.append(way)
+
+    def _indexes(self, located: list[int], nodes: int) -> list[int]:
+        """`located`, or the one list ways of `nodes` nodes share where all have a location."""
+        return self._whole.setdefault(nodes, located) if len(located) == nodes else located
 
     def _point(self, n) -> tuple[float, float] | None:
         """A way node's (lon, lat) from osmium's node index, None where the file has no
-        such node (a clipped extract's edge)."""
+        such node (a clipped extract's edge). Not kept: a table of every node's pair, freed
+        after the read, left holes the ways hold open (~900 bytes a way, 2026-12-24)."""
         location = n.location
         if not location.valid():
             return None
-        point = self._points.get(n.ref)
-        if point is None:
-            point = self._points[n.ref] = (location.lon, location.lat)
-        return point
+        return location.lon, location.lat
 
 
 class NodeLocator(osmium.SimpleHandler):
@@ -602,8 +608,8 @@ def _read_in_two_passes(path, keep, button_nodes, closed_gates, places) -> list[
             for index, node_id in enumerate(way.node_ids)
             if node_id in locator.locations
         ]
-        way.located = [index for index, _ in located]
-        way.coordinates = [point for _, point in located]
+        way.located = collector._indexes([index for index, _ in located], len(way.node_ids))
+        way.coordinates = Line(point for _, point in located)
     return collector.ways
 
 
@@ -930,7 +936,7 @@ class ExtractWriters:
 
 def iter_segments(
     way: Way, max_points: int = 64
-) -> Iterator[tuple[int, list[tuple[float, float]]]]:
+) -> Iterator[tuple[int, Sequence[tuple[float, float]]]]:
     """Split a way's geometry into segment-sized pieces with their ordinals.
 
     The segment key is (way id, ordinal), so the ordinal has to be a function of

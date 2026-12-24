@@ -17,7 +17,7 @@ test("Plan routes on its Route button; Go routes at once; a link, a file or Undo
   // A link and an opened file are routed as they open.
   assert.ok((app.match(/forgetDrawn\(\);\s*setRouteAsk\(\(n\) => n \+ 1\);/g) ?? []).length >= 2);
   // The Route button says "Planning route", and Cancel stops the request and keeps the plan.
-  assert.match(app, /const pressRoute = \(\) => \{\s*sendNow\.current = true;\s*setRouteAsk\(\(n\) => n \+ 1\);\s*announce\(PLANNING_SAID\);/);
+  assert.match(app, /const pressRoute = \(\) => \{\s*setCardOpen\(null\);\s*sendNow\.current = true;\s*setRouteAsk\(\(n\) => n \+ 1\);\s*announce\(PLANNING_SAID\);/);
   assert.match(app, /const cancelRouting = \(\) => \{\s*scheduler\.current\?\.clear\(\);/);
 });
 
@@ -49,11 +49,10 @@ test("Clear says so and hands the focus to the place search; Plan's Clear stays 
   assert.equal(CLEARED_SAID, "Plan cleared. Undo brings it back.");
   // Go names the route, as its Clear button does.
   assert.equal(GO_CLEARED_SAID, "Route cleared. Undo brings it back.");
-  assert.match(app, /commit\(\[\], ride\.imported \|\| startDials !== ride\.dials \? \{ \.\.\.ride, imported: null, dials: startDials \} : undefined\);\s*\/\/[^\n]*\n\s*announce\(modeRef\.current === "go" \? GO_CLEARED_SAID : CLEARED_SAID\);\s*focusAfterRemove\.current = -1;/);
-  // -1: no Remove button, the search; Go's Where to? waits for the cleared route to stop hiding it.
+  assert.match(app, /commit\(kept, ride\.imported \|\| startDials !== ride\.dials \? \{ \.\.\.ride, imported: null, dials: startDials \} : undefined\);\s*\/\/[^\n]*\n\s*announce\(modeRef\.current === "go" \? GO_CLEARED_SAID : CLEARED_SAID\);\s*focusAfterRemove\.current = -1;/);
+  // -1: no Remove button, the search (Go's: goLeaveRoute.test.tsx).
   assert.match(app, /const target = index < 0 \? null : removeRefs\.current/);
   assert.match(app, /panelRef\.current\?\.querySelector\("\.go-search"\)/);
-  assert.match(app, /if \(!target && index < 0 && route && input\?\.closest\("\[hidden\]"\)\) return;/);
   // One Clear in Plan (P10): the bar's trash, while there is a point; the panel keeps Reset only.
   assert.match(app, /\{points\.length > 0 && \(\s*<button type="button" className="secondary plan-bar-small" onClick=\{clearPlan\} aria-label=\{t\("Clear the plan"\)\}/);
   assert.doesNotMatch(panel, /onClear|CLEAR_LABEL/);
@@ -101,6 +100,5 @@ test("the panel: the plan in words as its description, Route with Enter or Ctrl+
   assert.match(panel, /if \(!\(event\.ctrlKey \|\| event\.metaKey\) && event\.target !== event\.currentTarget\) return;/);
   assert.match(panel, /<progress className="planning" aria-label=\{t\("Planning route: \{step\}", \{ step: routing\.step \}\)\} \/>/);
   assert.match(panel, /Cancel/);
-  // It follows the points and the ride, above the route; on a phone with a route, where the route comes first, on top.
-  assert.match(app, /\{\(order\[0\] === "route" \? \[planPanel, \.\.\.order\.map\(\(id\) => sections\[id\]\)\] : order\.flatMap\(\(id\) => \(id === "route" \? \[planPanel, sections\[id\]\] : \[sections\[id\]\]\)\)\)\}/);
+  // Where it stands among the points, the ride and the route: rideCard.test.tsx renders it.
 });

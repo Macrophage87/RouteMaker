@@ -39,7 +39,7 @@ it.</p>
 first two off on their own. It also shows one map scale, in your units, not two.</li>
 <li><strong>Screen-reader detail</strong> sets how much a screen reader is told.</li>
 <li>For rides: <strong>Say cues with</strong> and <strong>How much to say</strong>.</li>
-<li>Every setting is kept on the device you set it on.</li>
+<li>Every setting is kept on the device you set it on. Units also goes with your account when you are signed in.</li>
 </ul>
 <p class="find"><strong>Looking for something else?</strong> What the stress levels mean: <a href="/about/stress.html">Stress ratings</a>. Turn cues and leaving the route: <a href="/about/routing.html#riding">While you ride</a>.</p>
 </div>
@@ -63,7 +63,7 @@ WHERE = f"""<h2 id="where">Where the settings are</h2>
 <p>Open Settings: in Plan it is the last button in the bar at the bottom of the planner, and in Go it is
 the Settings gear on the top bar. It has three tabs: the
 riding settings are under Riding and the rest under Display, and Account has your account. Each is kept on the device you set it on,
-not in your account, so set them once on each phone or computer you use {c("rm_a11y_code")}.</p>
+so set them once on each phone or computer you use. Units also goes with your account when you are signed in {c("rm_a11y_code")}.</p>
 {fig.A11Y_WHERE}
 <div class="table-wrap" tabindex="0" role="region" aria-label="Every accessibility setting">
 <table>
@@ -194,7 +194,7 @@ shortcuts</strong> switch turns the one-character ones off, for speech input or 
 <div class="more-body">
 
 <h3>Plan's shortcuts</h3>
-<p>On a computer, <strong>?</strong> (or <strong>Keyboard shortcuts</strong> under Points, Tips) opens the list:
+<p>On a computer, <strong>?</strong> (or <strong>Keyboard shortcuts</strong> in the map's Help) opens the list:
 <strong>/</strong> the search box, <strong>Enter</strong> route, <strong>R</strong> reverse the points,
 <strong>L</strong> one way, loop or out and back, <strong>[</strong> and <strong>]</strong> previous or next point,
 <strong>Delete</strong> remove the point in focus, <strong>S</strong> save, <strong>E</strong> download the GPX,
@@ -213,7 +213,8 @@ Plan's panel says how to use Map tools.</li>
 during a ride). The planner is a landmark named Route planner.</li>
 <li>Type places into From, To and Add a stop in the planner; Enter in an empty Add a stop box plans the
 route. Stops can be put in another order with the
-keyboard, or removed, there too, without the map.</li>
+keyboard, or removed, there too, without the map. On a phone with a route drawn, the heading that names the route
+opens them; Escape closes them.</li>
 </ol>
 <h3>Map tools</h3>
 <p>With Accessibility mode on, <strong>Map tools</strong> by the zoom buttons offers <strong>Add point
