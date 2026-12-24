@@ -2541,9 +2541,9 @@ export function RideMode({
       // Off this line (or alongside it, a block over) but on the other one (the standard way, or the detour): followed
       // there, not re-planned. Not when
       // off for riding this line the wrong way (backAtM): the rider is still on it, and on the other line where they share
-      // a street, so the two would swap every block (2026-11-05 review).
+      // a street, so the two would swap every block (2026-11-05 review). Never on a fixed route: its line stays.
       if ((out.state.off || out.state.alongside) && out.state.backAtM === undefined && fix.accuracyM <= POOR_FIX_M) {
-        const at = onOtherLine(otherModelRef.current, fix.point, fix.accuracyM, out.state.progressM ?? -Infinity);
+        const at = fixedRef.current ? null : onOtherLine(otherModelRef.current, modelRef.current, fix.point, fix.accuracyM, out.state.progressM ?? -Infinity);
         if (at !== null) {
           takeOther(at, fix);
           return;

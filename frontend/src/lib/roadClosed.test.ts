@@ -52,9 +52,16 @@ test("a ride keeps its latest stretches, as many as the API takes", () => {
 test("on the other line: followed there; off both: not", () => {
   // The standard way: straight east past the corner.
   const standard = rideModel(route([at(0, 0), at(2000, 0)]));
-  assert.ok(Math.abs((onOtherLine(standard, at(1400, 5), 5) ?? 0) - 1400) < 1);
-  assert.equal(onOtherLine(standard, at(1400, 300), 5), null);
-  assert.equal(onOtherLine(null, at(1400, 5), 5), null);
+  assert.ok(Math.abs((onOtherLine(standard, MAIN, at(1400, 5), 5) ?? 0) - 1400) < 1);
+  assert.equal(onOtherLine(standard, MAIN, at(1400, 300), 5), null);
+  assert.equal(onOtherLine(null, MAIN, at(1400, 5), 5), null);
+});
+
+test("on a street both lines share, the rider has not taken the other one", () => {
+  const standard = rideModel(route([at(0, 0), at(2000, 0)]));
+  assert.equal(onOtherLine(standard, MAIN, at(700, 5), 5), null);
+  assert.equal(onOtherLine(standard, MAIN, at(1020, 5), 5), null, "still by the corner where they part");
+  assert.ok(onOtherLine(standard, MAIN, at(1040, 5), 5) !== null, "past it, on the other");
 });
 
 test("the ride's closed roads go in its re-plans' requests", () => {
@@ -81,6 +88,7 @@ test("a curvy stretch is sent as a few points, never one per vertex", () => {
 test("on a line that passes the same place twice, the pass near the rider's progress", () => {
   // Out 1,000 m east and back the same way.
   const outAndBack = rideModel(route([at(0, 0), at(1000, 0), at(0, 0)]));
-  assert.ok(Math.abs((onOtherLine(outAndBack, at(400, 3), 5, 400) ?? 0) - 400) < 1);
-  assert.ok(Math.abs((onOtherLine(outAndBack, at(400, 3), 5, 1600) ?? 0) - 1600) < 1);
+  const aside = rideModel(route([at(0, 500), at(1000, 500)]));
+  assert.ok(Math.abs((onOtherLine(outAndBack, aside, at(400, 3), 5, 400) ?? 0) - 400) < 1);
+  assert.ok(Math.abs((onOtherLine(outAndBack, aside, at(400, 3), 5, 1600) ?? 0) - 1600) < 1);
 });
