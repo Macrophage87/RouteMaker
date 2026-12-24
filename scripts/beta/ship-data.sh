@@ -67,7 +67,8 @@
 #                        it in the pinned image instead; frontend-build.sh refuses a Windows one)
 #   --without PART       leave a part out: tiles, elevation, basemap, photon, transit, packs, frontend, db
 #                        (repeatable; for an update that changes only some of them)
-#   --with-tile-dirs     also send each build's unpacked tiles/ directory (about 0.5 GB each)
+#   --with-tile-dirs     also send each build's unpacked tiles/ directory (about 0.5 GB each);
+#                        only for a build made here: the cloud box does not send it home
 #   --no-transfer        build and verify the stage, send nothing
 #   --dry-run            do everything but have rsync only report what it would send
 #   --bwlimit KBPS       rsync bandwidth limit
@@ -338,7 +339,11 @@ if want tiles; then
 			[ -f "$src/$f" ] || die "$variant/$build is missing $f"
 			link "$src/$f" "$stage/tiles/$variant/$build/$f"
 		done
-		[ "$with_tile_dirs" = 0 ] || link "$src/tiles" "$stage/tiles/$variant/$build/tiles"
+		if [ "$with_tile_dirs" = 1 ]; then
+			[ -d "$src/tiles" ] ||
+				die "--with-tile-dirs: $variant/$build has no unpacked tiles/ directory (a build from the cloud box comes home without it). Leave the option out: the routers read tiles.tar"
+			link "$src/tiles" "$stage/tiles/$variant/$build/tiles"
+		fi
 		tile_summary="$tile_summary $variant=$build"
 		found=$((found + 1))
 	done

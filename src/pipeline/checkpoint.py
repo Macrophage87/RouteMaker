@@ -413,8 +413,14 @@ def overrides_digest(rows: Iterable[Mapping]) -> str:
     Not a count and a largest id: an edited `value`, or one row unapproved while
     another is approved, keeps both of those the same and changes the map.
     """
-    ordered = sorted((dict(row) for row in rows), key=lambda row: row["id"])
-    return sha256_text(canonical(ordered))
+    # Each row becomes its text as it is read, so the rows' objects are never all held
+    # (~380,000 rows); the bytes hashed are `canonical` of the whole list.
+    texts = sorted((row["id"], canonical(dict(row)).encode("utf-8")) for row in rows)
+    digest = hashlib.sha256(b"[")
+    for number, (_id, text) in enumerate(texts):
+        digest.update(b"," + text if number else text)
+    digest.update(b"]")
+    return digest.hexdigest()
 
 
 def reference_digest(
@@ -465,11 +471,12 @@ def jurisdiction_digest() -> str:
     return f"{count}:{digest}"
 
 
-def approved_override_rows() -> list[dict]:
-    """Every approved override row, by id, in the shape `overrides_digest` hashes."""
+def approved_override_rows() -> Iterable[dict]:
+    """Every approved override row, by id, in the shape `overrides_digest` hashes, read as
+    it is asked for: the evidence and fingerprints are most of a row and are not hashed."""
     from core.models import Override
 
-    return [
+    return (
         {
             "id": row.id,
             "kind": row.kind,
@@ -480,8 +487,11 @@ def approved_override_rows() -> list[dict]:
             # An undo of a road panel edit changes only which row is superseded.
             "superseded_by": row.superseded_by_id,
         }
-        for row in Override.objects.filter(approved=True).order_by("id")
-    ]
+        for row in Override.objects.filter(approved=True)
+        .order_by("id")
+        .only("id", "kind", "osm_way_id", "value", "reason", "approved_at", "superseded_by")
+        .iterator(chunk_size=2000)
+    )
 
 
 def settings_digest(values: Mapping[str, object]) -> str:

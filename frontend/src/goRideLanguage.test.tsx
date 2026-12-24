@@ -29,7 +29,7 @@ test("Go's sheet, More opened, asks for no phrase the Arabic catalog lacks (A9)"
   recordMissing();
   const screen = await render(
     <GoSheet size="half" onSize={noop} pointCount={0} geoGate={new GeoGate()} searchBias={() => undefined} searchOrigin={() => undefined} onPick={noop}
-      places={places} rides={null} notice={null} route={null} startLine="Start: your current location" startMissing={false} onStartPick={noop} />,
+      places={places} rides={null} notice={null} route={null} startLine="Start: your current location" startMissing={false} onLeave={() => {}} onStartPick={noop} />,
   );
   const more = screen.all("button").find((b) => b.getAttribute("aria-haspopup") || b.getAttribute("aria-expanded") === "false");
   if (more) await click(more);

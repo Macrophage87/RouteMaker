@@ -771,6 +771,9 @@ alone. Shape comes first and colour second:
   `MTB_TICKS`; LTS 4's casing is white, so the ticks are the 452a mark).
   Since v0.45.0: solid line + trail sign per level (`MTB_SIGN`,
   `mtb-trail-signs`); ticks and dashes removed.
+  The route line on a trail has the same signs (`route-trail-signs`), and on a
+  blazed way the route's white band takes the blaze's color, except along a bike lane
+  (`trail_blazes`, `core.trail_blazes.ridden_spans`; `lib/routeTrailLayers.ts`).
 - **Major trail names (2026-10-21).** The owner: "Major off road bike trails
   like the Metropolitan Branch Trail should be named on the map." The tiles
   carry `trail_name` (`core.stress_tiles.trail_name_rule`, format 11) on a
@@ -4653,6 +4656,9 @@ python scripts/install_reference_data.py --data-root "$DATA_ROOT" \
         --volume-source ddot --volume-year 2024 --aadt-property AADT
 ```
 
+Each count file must cover the whole map (docs/OPERATIONS.md, "Traffic counts must cover the
+whole map"): this Virginia one holds Northern Virginia only.
+
 Two agencies rather than one, because a single one is the case the conflation
 step has nothing to arbitrate — `--volume` and its two companions repeat and
 are matched up in order. And every input path is absolute: on the deployment
@@ -4704,8 +4710,8 @@ the failure this produced.
   are Maryland's alone. The installer reads the year from the layer's fields
   (`routemaker.mdot_aadt.current_year`: the newest `AADT_<year>` plus one) where
   no `--volume-year` is typed, and leaves out rows whose `LOC_ERROR` says the
-  line is misplaced. The rebuild gives a divided road's second carriageway the
-  count conflation gave the first (`conflation.share_with_carriageways`):
+  line is misplaced. The rebuild gives the second side of a road drawn as
+  two the count conflation gave the first (`conflation.share_with_carriageways`):
   exclusivity along a count line otherwise leaves one carriageway uncounted, and
   MD 185 north of Chevy Chase Circle, the case 429 is about, is two
   carriageways. That began as Maryland's alone; since the owner's 2026-10-31
@@ -6343,6 +6349,41 @@ alone (row C), so this only matters on an owner `BD` row.
   320 px with text spacing, and the description (the Directions fold's summary, the
   scroll boxes, Full detail, the copy reply, a group's nested crossings).
 
+### Plan's ride card (the owner, 2026-12-24)
+
+On a phone (`NARROW`), with a route drawn in Plan, the form that made the route folds into one card under the
+route's numbers. App's `cardFolds` is that test; a computer, Go, and Plan before a route are as they were (the card's
+boxes are then `display: contents`).
+
+- **Order.** The sheet's head has the time and arrival (`SheetTime`, seen only: they are read with the totals), then
+  `RouteSection` with `part="top"` (distance and climb, warnings, notes, the stress line with Details, the routes to choose
+  from), the card, then `RouteSection` with `part="rest"` (a trip's legs, the dawn and sunset line, GPX, Share, Compare, the
+  folds). The two parts are one component, drawn twice with the same props. The second has the key of a computer's whole
+  section (`route-more`), so a phone turned past 720 px keeps its folds open and the focus in them.
+- **Over the card on a trip by train or bus:** the first line and its station (`boardLine`, "Red Line from Union Station"); its steps are under the card.
+- **Fits the half sheet.** At 411 and 390 px with 130% text the numbers and the folded card of a loop, a one-way ride and a
+  Metro trip show without scrolling. So the stress line is in the rider's first unit alone (`stressShortParts`; Details and a
+  screen reader have the whole line in both), and each route to choose from is its name and time over one short line
+  (`shortRows`, "8.4 mi · ↑ 410 ft · 320 ft busy"), the chosen one's full figures in Details. No text goes under the page's own size to fit.
+- **The card.** `RideCard` holds the planner's own parts, never copies: `PointsSection` (`card` "open" or "folded"),
+  `LoopWays` and `RideSection` (`card`). The top row is the route's title and stops (`lib/rideCard.ts` `cardTitle`) and opens the
+  points in place; the lower row opens how the ride ends in place, and the ride type and Ride settings as their usual
+  screens (`settingsShort`, `lib/rideSummary.ts`, is the few words shown). How the ride ends is always the lower row's first
+  part, "Loop" too, and its choice comes right after its button; the opened points do not have it again.
+- **One part open** (`cardOpen` in App). Route, Clear, a link and fewer than two points fold it; a new route by itself does
+  not. A first route that arrives while the rider types in a points box leaves the points open, the focus and the words where they
+  are. Escape closes a part and gives the focus back to its button. A focus asked for inside folded points goes to the top
+  row (`focusPoint`); Plan's `/`, `[` and `]` open the points first.
+- **Never folded:** the points notice, a point's own warning (federal land), Mass Ride's DC-only line, and every route warning, why the calm search
+  stopped short among them. The routes to choose
+  from are listed open. Only what the route is, not what to act on, waits behind Details (how the calm search went, a loop's repeats, a mild detour).
+- **After a change** the figures dim, Reset's row stays at the top of the sheet and says "These figures are from before your change.", and the map bar's
+  Update route folds the card and scrolls to the numbers.
+- The Directions fold is a later part (`app/later.tsx`), which pays for the card in the first load; if its code does
+  not arrive, its row says so with Try again. Plan's "?" sheet of keys is one too.
+
+Tests: `rideCard.test.tsx` (the whole App at 390 and 1366 px) and `lib/rideCard.test.ts` (the words).
+
 ### The App.tsx split (UI-CLEANUP step 4)
 
 `App.tsx` holds the planner's state, its effects and the handlers, and renders the page
@@ -6350,8 +6391,10 @@ shell (the skip links, the map, the road panel, the live regions, Ride mode, the
 and its header). What the panel shows is in `app/`, moved out unchanged:
 
 - `app/Planner.tsx`: `PointsSection` (the search, the loop toggle, the points, the
-  nearest finder, the point tools, More tips, the Points notice) and `RideSection` (the
+  nearest finder, the point tools, Go's Tips, the Points notice), `PlanTips` (Plan's, in the map's Help) and `RideSection` (the
   Ride line and, behind its Edit, the ride type and every dial).
+- `app/RideCard.tsx`: `RideCard`, the points and the ride as one folded card on a phone
+  ("Plan's ride card", above).
 - `app/RoutePanel.tsx`: `RouteSection` (planning, the long-ride question, errors, the
   Avoid notice, `RouteSummary`, water along the route, Start ride's question),
   `RouteSummary` itself, `RouteActions` (the pinned Download GPX, Copy link, Share and
@@ -6402,7 +6445,7 @@ repeat App's names. A new test of what the planner renders reads it the same way
 Checked when it was split: the DOM of the whole page but the map's own internals was the
 same before and after in 60 snapshots (30 states at 390 px and 1,440 px: empty, a route,
 Bikeshare, Mass Ride, Trailmaxxing, routes to choose from, an Avoid junction, each sheet,
-the ride settings, Edit points, every fold open, Start ride's question, the panel hidden and
+the ride settings, the points open for editing, every fold open, Start ride's question, the panel hidden and
 shown), and `scripts/a11y/check.mjs` passed the same checks.
 
 ### Go and Plan (UI-CLEANUP, the approved mockup of 2026-10-11)
@@ -6420,8 +6463,14 @@ puts it, at most two presses away.
   a phone"); a saved `open_in` is kept in the data but never read to choose a view.
   The switch (`app/Go.tsx` `ModeSwitch`: `aria-pressed` buttons in a named group, Go and Plan, plus
   Review for an admin) is in Go's bar over the map and Plan's header; a press is remembered for the tab only.
-- **Go** (`app/Go.tsx`): `GoTopBar` (Menu, the switch, Layers, Locate, and the destination
-  with a clear button) is before the map in the page, as it is at the top of the screen.
+- **Go** (`app/Go.tsx`): `GoTopBar` (Settings, the switch, Layers) is before the map in the page, as
+  it is at the top of the screen. Locate is under the map's + and − (in the top bar in accessibility mode, whose
+  Map tools are there), and one two-sided scale is at the lower left. With a route on screen the sheet has one X
+  ("New destination", App `leaveRoute`): it goes back to the first screen and keeps a start the rider picked; Undo
+  beside it brings the route back. Undo and Redo show on a route once it has been edited, and Route takes Start
+  ride's place while nothing is planned (a long trip not confirmed). Words shared over a route leave it as the X does.
+  Signed in, Load route is beside the start line; the opened start keeps the saved routes' room while they are read,
+  and with the location off it lists none. A press beside a focused search box keeps the box's list until it lands.
   `GoSheet` (inside the panel, `peek`/`half`/`full` by its handle) holds `PlaceSearch
   variant="go"` (the place is the destination, the start the rider's location, in one edit
   with the loop off: App `goTo`), the Home, Food, Water and Restroom chips (Home needs sign-in
@@ -6462,7 +6511,7 @@ puts it, at most two presses away.
   start line and said politely ("Start: your current location.") but not yet a point, so the
   link holds no position until a destination is picked; denied, unavailable or timed out, the
   start stays empty, the start box opens and "Current location not available; type a start." is
-  shown and said politely. A start typed in (Change start, `PlaceSearch variant="start"`), or
+  shown and said politely. A start typed in (the start row, `PlaceSearch variant="start"`; its routes are `app/StartRoutes.tsx`), or
   one placed in Plan, is the plan's first point and replaces the location (a press on the map in Go opens the spot's card, whose Ride here makes it the destination). A destination picked
   before there is a start is never dropped nor made the start (`goPickAction`): while the
   location is still being found it waits ("To …: finding your location for the start…") and is
@@ -6545,8 +6594,9 @@ puts it, at most two presses away.
   list, and its saves go one at a time (`favoritesSaver`). Never on the device or in a log;
   deleted with the account's `my_go` row. Signed out, the Home chip is unchanged.
   `tests/test_favorite_places.py`.
-- **Plan's panel**: the Points heading's row holds Swap (Reverse), Loop, Edit and Info (the
-  how-to, the access switch and Install, which were More tips); the Ride line shows its
+- **Plan's panel**: the Points heading's row holds how the ride ends and, while it can act, Swap (Reverse); the
+  how-to, the access switch, the keyboard shortcuts and Install (`PlanTips`) are in the map's Help panel, through
+  `MapView`'s `help`: the words closed behind Tips, the accessibility and keyboard buttons beside it. Go's Edit route keeps its Tips button; the Ride line shows its
   summary as chips. The route: the totals and Info on one line, the stress bar, the Avoid
   notice as one line (`AvoidNotice`: the short line shown, the whole sentence read, Avoid it
   with its extra distance, Details) with the other warnings counted behind it
@@ -6602,9 +6652,9 @@ Tests: `lib/sidebar.test.ts`.
   `h1` (cause `planButton`, `{ kind: "planner" }`; on the planner already, App focuses the
   heading and scrolls the panel to the top itself); an error that brings the planner back takes it to the
   error, the long-ride question to "Plan it". Escape is not the sheet's inside a
-  dialog or on the place search's list (`sheetEscape`). When a route arrives and the
-  points compact, a focus in the search or the point tools goes to
-  "Edit points" (`rescueCompactFocus`), so it is never left in a hidden element.
+  dialog or on the place search's list (`sheetEscape`). When Route folds the points
+  into the ride card (above), a focus inside them goes to the route's heading, so it is
+  never left in a hidden element.
 - **Live regions.** The route's (`.status-line`) and the points' (`said`) are outside
   the panel, so a bar sheet or the phone's hidden sheet does not silence them; the
   planner's visible copy of the slow and waiting lines is `aria-hidden`, and "No route
@@ -6756,11 +6806,7 @@ Tests: `lib/sidebar.test.ts`.
   `prefers-color-scheme`. A Featured routes post (`core/route_posts.py`, `src/post/main.ts`)
   follows the same class, falling back to the phone's theme only until its script runs.
   `index.html` has no early script (the CSP is `script-src 'self'`, no inline), so its
-  theme-color metas and `color-scheme` stay the phone's until `main.tsx` runs. `PLANNER_EXTRAS` holds two parts built and decided off (384): the
-  planner's zoom notice (`PlannerZoomNotice`, a live region of its own, which only speaks
-  while the planner shows; the notice lives in the Map layers sheet) and the planner's
-  High contrast shortcut (`HighContrastShortcut`, described by the switch's hint and its
-  from-link note, with no ids the switch uses).
+  theme-color metas and `color-scheme` stay the phone's until `main.tsx` runs.
 - **The browser check** (scripts/a11y/check.mjs, 280 checks with the route chart, section 17 for the loop box
   and the Plan button, section 18 for Use my location, and section 20 for the Mass Ride capacity map: its
   legend, bands by zoom and their status line, the DC-only words and mask, the outside-DC notice, both
@@ -7449,7 +7495,7 @@ also its description, is `LOOP_FIRST_HINT` ("Place the starting point, then a st
 along the way."), and "Loop on." plus those words are said once (`LOOP_FIRST_SAID`, from
 `loopChangeSaid`, the one function the toggle, a ride-type change and undo or redo call; with
 no points the state alone is said: the loop on with what to place, or "Loop off."). Its hint id is
-a `useId()`. `emptyPlanHint` and `loneStartHint` say "check Make it a loop under the search". `DialsPanel` no longer has the toggle or a `points` prop.
+a `useId()`. `DialsPanel` no longer has the toggle or a `points` prop.
 
 **Stops in a loop (OWNER-DECISIONS 374).** With "Make it a loop" on, the page treats the ride as a
 cycle that starts and finishes at the first point, so no second point has to be stacked on the
@@ -7492,7 +7538,7 @@ stress penalties, and below the hills slider's middle its hills penalty, priced 
 refuses one (400). Otherwise it shows only with two or more stops to order (`stopsThatMove`): the points between the start and the end, or in a
 loop the rider chose every point after the start (a ride that already ends on its start keeps that
 end). On a shorter ride it could change nothing, so it is left out rather than shown disabled with a
-standing reason under every short ride's tools; More tips says when it appears (`editingTips`). If
+standing reason under every short ride's tools; the tips say when it appears (`editingTips`). If
 it leaves while it has the focus (an undo or a removal takes a stop away), the focus goes to Reverse
 beside it. A press sends the ride as a route request would (points, preset and dials, with the riding
 speed and the closure choices, `closureFields`; not the weight, which the order does not use, nor
@@ -7535,7 +7581,9 @@ the riding times of Valhalla's matrix (`sources_to_targets`, added to `loki.acti
 `scripts/build_valhalla_configs.py`) along the same least-cost ways, and the page says it did not
 weigh stress and hills. A weekend or
 off-road router is handled as `/route` handles it: at most 15 s, and one that does not answer or has
-no tiles leaves the standard graph to answer and is remembered as down.
+no tiles leaves the standard graph to answer and is remembered as down. The matrix is asked five
+rows at a time (`MATRIX_SOURCES`: smaller requests need less router memory), every row from one
+graph: a twin that stops part way leaves its fallback to answer the earlier rows again.
 `routemaker.stoporder.best_order` chooses the order: exact (Held-Karp) up to 13 stops, about a quarter of a second; past
 that, local moves (or-opt and 2-opt) from the rider's order, the nearest-neighbour order and eight
 seeded shuffles, stopping new starts after 3 s, which is not proven best (`exact` false). Costs are
@@ -8964,7 +9012,7 @@ keys (I, the arrows, + and -) work in both modes.
 - **Two switches**, both a `<button aria-pressed>` with the constant name "Accessibility
   mode": the page's first element and first Tab stop (`.access-link`, off screen until
   focused like the skip link, which is now the second stop; both at least 44 px tall), and
-  one in More tips (`.access-toggle`). `accessModeToggle` gives the new state, what the
+  one in the tips (`.access-toggle`: Plan's in the map's Help, Go's behind Edit route's Tips). `accessModeToggle` gives the new state, what the
   page's polite region says ("Accessibility mode on: high contrast, large text during a ride, and Map
   tools by the map's zoom buttons." / "Accessibility mode off: high contrast and large ride text are off,
   and Map tools is hidden.") and whether the focus moves:
@@ -8972,7 +9020,7 @@ keys (I, the arrows, + and -) work in both modes.
   waits for Map tools to mount (`MapTools`' `onShown`; the map may still be loading) and is
   dropped if the focus has moved on since the press.
 - **One shared mode** (P5; the owner: "Accessibility = one shared mode with screen-reader tweaks"). Every
-  press of the mode's switch (the first button, Points' Info, Settings > Display) goes through App's
+  press of the mode's switch (the first button, the tips', Settings > Display) goes through App's
   `toggleAccessMode`, which also sets High contrast (`setAccessibility`) and Large text during a ride
   (`setRideText`) the same way (`accessModeParts`). Those two stay switches of their own, indented under the
   mode in Settings > Display; changing one leaves the mode and the other alone. Each keeps its own key
@@ -8981,8 +9029,8 @@ keys (I, the arrows, + and -) work in both modes.
   mode is on, `access-mode` on the page's root brings Go's small text to 15 px (place and ride-type chips, the
   stress line, Settings' headings, the map's scale), and the charts' key, tiers, source lines and data tables (12 px).
 - **Help that changes with the mode.** Off: the search lede and the lone-start hint (shown
-  outside More tips) say "For keyboard or screen reader use, turn on accessibility mode
-  (the first button on the page, or in More tips)."; in More tips, the keyboard hints and
+  outside the tips) say "For keyboard or screen reader use, turn on accessibility mode
+  (the first button on the page, or in Settings)."; in the tips, the keyboard hints and
   the road help say "turn on accessibility mode" before naming Map tools, and its own line
   says "For keyboard or screen reader use, turn on accessibility mode. It turns on high contrast,
   large text during a ride, and Map tools by the map's zoom buttons, and is kept on this device. It is
@@ -8998,7 +9046,7 @@ keys (I, the arrows, + and -) work in both modes.
   focused and off screen otherwise; 7 checks before the Map tools ones cover off by
   default, the help when off, Enter turning it on (Map tools closed and focused, kept),
   the announcement, a new page remembering it, Enter turning it off (the focus stays) and
-  the More tips switch.
+  the tips' switch.
 
 ## The map's road panel (OWNER-DECISIONS 441, 441a-441f, 441m-441q, 450, 455; v0.2.1)
 
@@ -9042,7 +9090,7 @@ named stretch"). A polite status region inside the dialog (always rendered, empt
 answer comes) says one short sentence ("Connecticut Avenue Northwest: LTS 3, for experienced
 cyclists." and on a closed way "Bikes not allowed here."); the page's own region would be
 silent, since the modal makes everything outside it inert. On a phone it is a sheet from
-the bottom. The help (More tips) names all four ways (right-click, hold, I, Map tools; with
+the bottom. The help (the tips) names all four ways (right-click, hold, I, Map tools; with
 accessibility mode off it says to turn the mode on for Map tools) and
 says that NVDA and JAWS pass I to the map only in focus mode; the map's own name says
 "Press I" (and only the canvas has `aria-keyshortcuts="I"`). A right-button drag that rotates the map is not a
@@ -10045,11 +10093,12 @@ and the precache's did not, so an edge that varies on Origin, as `vite preview` 
 
 A new worker precaches only when the edge's `index.html` carries its own build id (`precache`), so a
 deploy caught half published fails the install and the browser retries on the next load. It then
-waits; `lib/appWorker.ts` (registered only in a production build in a secure context, with
-`updateViaCache: 'none'`, checked again at most hourly when the page comes back to the front) shows
-"A new version of RouteMaker is ready" with Reload at the top of the planner (`AppStatusBar` in
-`InstallableApp.tsx`), said once through App's live region and held during a ride. Only Reload sends
-`SKIP_WAITING`; activate deletes older builds' caches (never the kept routes'). The kill switch,
+waits; `lib/appWorker.ts` (registered only in a production build in a secure context, on a first visit once the
+map has drawn, a route is kept or a ride starts, or after 20 s, our default (`lib/mapDrawn.ts`); tried once
+more when the signal comes back if that fails; with `updateViaCache: 'none'`, checked again at most hourly
+when the page comes back to the front) shows "A new version of RouteMaker is ready" with Reload at the top of
+the planner (`AppStatusBar` in `InstallableApp.tsx`), said once through App's live region and held during a
+ride. Only Reload sends `SKIP_WAITING`; activate deletes older builds' caches (never the kept routes'). The kill switch,
 `swKill.mjs`, deletes the worker's own caches, unregisters, and reloads only the pages it controls (no
 loop); the owner copies it over `sw.js` on disk (OPERATIONS, "The app's service worker").
 
@@ -10068,8 +10117,8 @@ ride and Settings' Open use the same key (Open keeps the ride size set now). The
 tile and range before it is written (`progressSaver` writes the record every 2 s and at the end), and
 keeping a plan again starts from what its record named (`keptRecord`). Tiles are shared between routes,
 so the Web Locks lock `routemaker-kept` orders every tab: a keep and a hand-on hold it shared for their
-whole run, the final record write included; Remove's freeing, the last ride's replacement and
-`sweepKept` (what no record names, after a Remove and 20 s after load) take it exclusive and work out
+whole run, the final record write included; Remove's freeing, a keep's of its older ranges, the last
+ride's replacement and `sweepKept` (what no record names, after a Remove and 20 s after load) take it exclusive and work out
 what to free only once they hold it. Remove deletes the record at once and frees later; Remove of the
 route being kept stops that keep and waits for it first (and that keep's press stays quiet). Whatever
 decides what to free reads the list strictly (`listKeptOrThrow`): iOS drops the IndexedDB connection
@@ -10083,8 +10132,16 @@ In the installed app (465a) the last ride's route is kept automatically: at End 
 ride stops keeping at once and runs the hand-on inside the clears' chain, so a quick Start ride waits for
 it and is never stopped by the old ride's clear. The hand-on is bound to its ride's record (the savedAt
 taken at Start ride) and adopts nothing into a next ride's record that got there first.
+Each range is kept under its place and the archive's ETag, so routes kept before and after `region.pmtiles`
+is replaced each keep their own file's (v0.49.0; before, the new file's header took the old one's place and the
+older routes' base map was blank with no signal; ranges kept then, keyed by place alone, are still read). A route
+moves to the new file when it is kept again, or ridden (the last ride). Once a keep has got all it asked for,
+`freeOlder` frees the ranges of its record that it did not use and no other route names, in the same exclusive lock
+as Remove, with or without Web Locks. Remove deletes its record outside that lock, so `freeOlder` writes the record
+again only where it is still there (`rewriteKept`, one transaction).
 Reading back: `CorridorSource` takes a read-only `fallback` (the kept ranges), consulted only when the
-network fails; `corridorStress.kept` reads the ride's copy and then the kept routes'. When a plan
+network fails, and `basemapArchive` then asks the other files the kept routes have pieces of
+(`KeptRoutesArchive`); `corridorStress.kept` reads the ride's copy and then the kept routes'. When a plan
 request fails with a network error, App's scheduler answers from the kept route with a notice that it
 may be out of date (`offlineRouteNotice`); a planner error is shown as usual. Settings lists them
 (`KeptRoutes`) with Open and Remove; Remove frees only the tiles and ranges no other kept route uses
@@ -10093,10 +10150,10 @@ in localStorage): a failed base map range waiting on a first IndexedDB open kept
 loading. Nothing kept holds a position (a unit test checks).
 
 **Install offer (P4).** `watchInstall(window)` in `main.tsx` holds `beforeinstallprompt` before the
-first render and hears `appinstalled`. `InstallOffer` (Settings, and short in More tips) shows "Install
+first render and hears `appinstalled`. `InstallOffer` (Settings, and short in the tips) shows "Install
 RouteMaker", the iOS line "Press Share, then Add to Home Screen." (any iOS browser has it), or a
 note that it is installed when running standalone. Never a pop-up. After the browser's dialog the
-outcome stays as a note and the focus goes to the heading (Settings) or the note (More tips).
+outcome stays as a note and the focus goes to the heading (Settings) or the note (the tips).
 
 **Accessibility.** Real buttons, 44 px tall, whose names include the route (visually hidden text);
 offline, back online (not said during a ride), the new version, kept, removed and the install outcome

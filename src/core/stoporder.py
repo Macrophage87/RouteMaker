@@ -45,10 +45,15 @@ BY_ROUTE_COST = "route_cost"
 BY_RIDING_TIME = "riding_time"
 BY_STRAIGHT_LINE = "straight_line"
 
-# The matrix gets this long at most, inside the request's budget: it is one
-# call, far quicker than a route on the same points.
+# Each matrix request gets this long at most, inside the request's budget.
 MATRIX_TIMEOUT_S = 20
 ORDER_BUDGET_S = 25
+# A matrix request asks from at most this many points (to all of them), one request after
+# another: smaller requests need less router memory. Our default: Valhalla searches from one
+# point at a time up to five and from every point at once past that. Measured 2026-12-24 on a
+# test map (one worker, 26 points, up to 119 mi (191 km) of straight line, three costings), a
+# request peaked at 158 MB or less, no more than long routes do; the whole took 2 to 20 s.
+MATRIX_SOURCES = 5
 
 # Up to this many stops the order is by the router's cost, from the legs of
 # /route requests: k stops are k * (k + 1) pairs (from the start to each stop,
@@ -158,7 +163,7 @@ def _ask(variant: str, endpoint: str, payload: dict, deadline) -> tuple[dict, st
 
 
 def ask_matrix(variant: str, payload: dict, deadline) -> dict:
-    """One matrix call on the ride's graph (`_ask`); shared with `core.nearest`."""
+    """One matrix call on the ride's graph (`_ask`), for `core.nearest`'s one row."""
     return _ask(variant, "sources_to_targets", payload, deadline)[0]
 
 
@@ -288,8 +293,11 @@ def _leg_costs(
 
 def _matrix(variant: str, request_points: list, costing: dict, deadline, exclude=()) -> list | None:
     """The riding times (seconds) and distances (metres) between every pair, or
-    None if the router would not give them. Only the variant and the router's
-    error are logged, never the points."""
+    None if the router would not give them, asked MATRIX_SOURCES rows at a time.
+
+    Every row is from one graph: where a twin graph stops answering part way, the
+    graph it falls back to answers the earlier rows again. Only the variant and the
+    router's error are logged, never the points."""
     # Matched as the plan's own /route matches them, the circle parks' tunnels left out too
     # (`routing.circle_park_filter`; the second 2026-11-08 hunt, P6).
     locations = [
@@ -301,31 +309,46 @@ def _matrix(variant: str, request_points: list, costing: dict, deadline, exclude
         }
         for lon, lat in request_points
     ]
-    payload = {
-        "sources": locations,
-        "targets": locations,
-        "costing": "bicycle",
-        "costing_options": costing,
-        "units": "kilometers",
-    }
-    if exclude:
-        payload["exclude_polygons"] = list(exclude)
-    try:
-        answer = ask_matrix(variant, payload, deadline)
-    except (routing.RouterUnavailable, routing.RouterRefused, routing.DeadlineExceeded) as error:
-        # Out of time too: the straight-line order needs no router, so it is still answered.
-        logger.warning("the %s router gave no riding-time matrix: %s", variant, error)
-        return None
-    rows = answer.get("sources_to_targets")
-    n = len(request_points)
-    if not isinstance(rows, list) or len(rows) != n:
-        logger.warning("the %s router's matrix had the wrong shape", variant)
-        return None
-    times, metres = [], []
-    for row in rows:
-        if not isinstance(row, list) or len(row) != n:
+    n = len(locations)
+    blocks: dict[int, list] = {}
+    todo = list(range(0, n, MATRIX_SOURCES))
+    while todo:
+        first = todo.pop(0)
+        sources = locations[first : first + MATRIX_SOURCES]
+        payload = {
+            "sources": sources,
+            "targets": locations,
+            "costing": "bicycle",
+            "costing_options": costing,
+            "units": "kilometers",
+        }
+        if exclude:
+            payload["exclude_polygons"] = list(exclude)
+        try:
+            answer, answered = _ask(variant, "sources_to_targets", payload, deadline)
+        except (
+            routing.RouterUnavailable,
+            routing.RouterRefused,
+            routing.DeadlineExceeded,
+        ) as error:
+            # Out of time too: the straight-line order needs no router, so it is still answered.
+            logger.warning("the %s router gave no riding-time matrix: %s", variant, error)
+            return None
+        if answered != variant:
+            todo += blocks
+            blocks.clear()
+            variant = answered
+        block = answer.get("sources_to_targets")
+        if (
+            not isinstance(block, list)
+            or len(block) != len(sources)
+            or not all(isinstance(row, list) and len(row) == n for row in block)
+        ):
             logger.warning("the %s router's matrix had the wrong shape", variant)
             return None
+        blocks[first] = block
+    times, metres = [], []
+    for row in (row for first in sorted(blocks) for row in blocks[first]):
         times.append([cell.get("time") if isinstance(cell, dict) else None for cell in row])
         metres.append(
             [

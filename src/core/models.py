@@ -2129,9 +2129,10 @@ class SavedRoute(models.Model):
     # last open or creation").
     opened_at = models.DateTimeField(null=True, blank=True)
     # The row's figures (core.route_sketch, backlog 2026-11-12 Plan item 9): a small sketch of the
-    # line, its climb and its share of quiet riding, for Load route and My routes. Made from the
-    # line and answer whenever they are saved; null on a route saved before them, filled when
-    # the list is next read.
+    # line, its climb, its share of quiet riding, the names of its streets and trails and its start
+    # and end, for Load route and My routes. Made from the line and answer whenever they are saved;
+    # null (or with no "streets" or "ends") on a route saved before them, filled when the list is
+    # next read.
     figures = models.JSONField(null=True, blank=True)
 
     TAGS_MAX = 8

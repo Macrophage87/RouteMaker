@@ -28,8 +28,8 @@ not the region's. Before 2026-12-10 the second pass was two (the member ways,
 then every node of the merged file through a Python callback, 150-400 s); the
 answer is the same (tests/test_shared_read.py compares the two).
 
-`way_states` places each way by its middle vertex in PostGIS, through a temp
-table filled in chunks, and a vertex on a shared boundary goes to the state
+`way_states` places each way by its middle vertex in PostGIS, one state at a time
+in chunks, and a vertex on a shared boundary goes to the state
 whose law reads the higher town default (`state_law.boundary_rank`) - Maryland
 or Virginia before the District, and a state with no law entry before the
 District too - which is this project's rule for an ambiguous input. It logs
@@ -88,6 +88,36 @@ def states_without_urban(
     totals: Counter = Counter(state_of.values())
     urban: Counter = Counter(s for way_id, s in state_of.items() if way_id in urban_way_ids)
     return sorted(s for s, n in totals.items() if n >= min_ways and not urban.get(s))
+
+
+# A square of the map this many degrees a side (about 17 by 13 miles here), with at least
+# this many main road ways: `uncounted_squares`. Our defaults: on the 2026-12-23 map they
+# picked out 63 of 207 squares while Virginia's count file covered Northern Virginia only,
+# and 8, at the map's West Virginia edge, with the statewide one.
+COUNT_SQUARE_DEG = 0.25
+COUNT_SQUARE_MIN_WAYS = 20
+MAIN_ROADS = frozenset({"trunk", "primary", "secondary"})
+
+
+def uncounted_squares(ways, state_of: dict[int, str], counted) -> dict[str, list[tuple]]:
+    """By state, the squares of the map (their south-west corners, latitude first) that have
+    main roads and not one traffic count (`counted`, way ids): an agency's count file that
+    does not reach all the ground the map does."""
+    squares: dict[tuple, list[int]] = {}
+    for way in ways:
+        state = state_of.get(way.osm_id)
+        if state is None or way.tags.get("highway") not in MAIN_ROADS or not way.coordinates:
+            continue
+        lon, lat = way.coordinates[0]
+        key = (state, int(lat // COUNT_SQUARE_DEG), int(lon // COUNT_SQUARE_DEG))
+        found = squares.setdefault(key, [0, 0])
+        found[0] += 1
+        found[1] += way.osm_id in counted
+    empty: dict[str, list[tuple]] = {}
+    for (state, lat, lon), (roads, with_count) in sorted(squares.items()):
+        if roads >= COUNT_SQUARE_MIN_WAYS and not with_count:
+            empty.setdefault(state, []).append((lat * COUNT_SQUARE_DEG, lon * COUNT_SQUARE_DEG))
+    return empty
 
 
 def required_states(areas: Sequence[str] | None = None) -> tuple[str, ...]:
@@ -494,33 +524,40 @@ def way_states(
             "112) cannot be applied, so the rebuild stops here"
         )
     started = time.monotonic()
-    order = sorted(polygons, key=state_law.boundary_rank)
-    rank = {s: i for i, s in enumerate(order)}
     result: dict[int, str] = {}
     points = [
         (way.osm_id, *way.coordinates[len(way.coordinates) // 2]) for way in ways if way.coordinates
     ]
     with connection.cursor() as cursor:
         cursor.execute("DROP TABLE IF EXISTS rm_states")
-        cursor.execute("CREATE TEMP TABLE rm_states (state text, rank int, geom geometry)")
+        cursor.execute("CREATE TEMP TABLE rm_states (state text, geom geometry)")
         try:
             for state, geometry in polygons.items():
                 cursor.execute(
-                    "INSERT INTO rm_states VALUES (%s, %s, ST_GeomFromEWKB(%s))",
-                    [state, rank[state], bytes(geometry.ewkb)],
+                    "INSERT INTO rm_states VALUES (%s, ST_GeomFromEWKB(%s))",
+                    [state, bytes(geometry.ewkb)],
                 )
-            cursor.execute("CREATE INDEX ON rm_states USING gist (geom)")
-            for start in range(0, len(points), CHUNK):
-                chunk = points[start : start + CHUNK]
-                cursor.execute(
-                    """SELECT DISTINCT ON (p.id) p.id, s.state
-                       FROM unnest(%s::bigint[], %s::float8[], %s::float8[]) AS p(id, lon, lat)
-                       JOIN rm_states AS s
-                         ON ST_Covers(s.geom, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326))
-                       ORDER BY p.id, s.rank""",
-                    [[p[0] for p in chunk], [p[1] for p in chunk], [p[2] for p in chunk]],
-                )
-                result.update(cursor.fetchall())
+            # One state at a time, in rank order, each asked only about the ways no earlier
+            # state took: PostGIS keeps an outline prepared only while the next test is
+            # against the same one, and states whose boxes overlap took turns.
+            left = points
+            for state in sorted(polygons, key=state_law.boundary_rank):
+                for start in range(0, len(left), CHUNK):
+                    chunk = left[start : start + CHUNK]
+                    cursor.execute(
+                        """SELECT p.id
+                           FROM unnest(%s::bigint[], %s::float8[], %s::float8[]) AS p(id, lon, lat)
+                           JOIN rm_states AS s ON s.state = %s
+                            AND ST_Covers(s.geom, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326))""",
+                        [
+                            [p[0] for p in chunk],
+                            [p[1] for p in chunk],
+                            [p[2] for p in chunk],
+                            state,
+                        ],
+                    )
+                    result.update((osm_id, state) for (osm_id,) in cursor.fetchall())
+                left = [p for p in left if p[0] not in result]
         finally:
             cursor.execute("DROP TABLE IF EXISTS rm_states")
     counts = Counter(result.values())
