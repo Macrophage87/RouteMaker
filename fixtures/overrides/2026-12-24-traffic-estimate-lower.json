@@ -4,7 +4,646 @@
  "decided_by": "the deployment owner",
  "status": "Approved by the owner 2026-12-24 (\"load them\").",
  "annotations": "Streets rated a level or half a level too harshly for the light traffic they carry, re-rated by two blind raters. The retire list is filled from the live rows when it is loaded.",
- "retire": [],
+ "retire": [
+  {
+   "kind": "stress",
+   "osm_way_id": 262629363,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Rural two-lane primary (WV 28/55), 55 mph legal, no count; through route in a sparse mountain county.",
+    "adjustment_id": "rate-wmp-f000222",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-1)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15626263,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Rural two-lane US 220, 55 mph legal, no count; through route in a sparse mountain county.",
+    "adjustment_id": "rate-wmp-f000223",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-2)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 762196226,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "WV 9 primary, one lane each way, rural 55 mph default, no count or shoulder data: fast state-route traffic.",
+    "adjustment_id": "rate-wmp-d000738",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-3)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 167020696,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "WV 9 primary, one lane each way, rural 55 mph default, no count or shoulder data: fast state-route traffic.",
+    "adjustment_id": "rate-wmp-d000738",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-3)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 287000852,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Two-lane primary state route WV 9 in the country, no posted speed, count or shoulder data.",
+    "adjustment_id": "rate-wmp-d002909",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-3)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 166747297,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Short piece of WV 9 primary, one lane each way, rural, no count: fast state-route traffic.",
+    "adjustment_id": "rate-wmp-d000739",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-3)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15531879,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "WV 90, two-lane mountain state route, 55 mph legal, few homes, no count: light but fast traffic.",
+    "adjustment_id": "rate-wmp-f000339",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-4)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 165991465,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "County Route 8, paved rural secondary along a river, unposted: light-moderate traffic at speed.",
+    "adjustment_id": "rate-wmp-d000256",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-5)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 700852786,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "WV 7, rural, posted 55 mph, one lane each way, no count: fast state-route traffic.",
+    "adjustment_id": "rate-wmp-d000894",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-6)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15501354,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Dry Run Road (CR 13) tertiary, 3.9 mi through country, no count. Long collector linking areas near Martinsburg, likely 2,000+ cars a day at country speeds, no shoulder info.",
+    "adjustment_id": "rerate-wv-r30980-0",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-7)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 551177284,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Dry Run Road (CR 13) tertiary, 3.9 mi through country, no count. Long collector linking areas near Martinsburg, likely 2,000+ cars a day at country speeds, no shoulder info.",
+    "adjustment_id": "rerate-wv-r30980-0",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-7)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15499858,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Dry Run Road (CR 13) tertiary, 3.9 mi through country, no count. Long collector linking areas near Martinsburg, likely 2,000+ cars a day at country speeds, no shoulder info.",
+    "adjustment_id": "rerate-wv-r30980-0",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-7)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 445885377,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Dry Run Road (CR 13) tertiary, 3.9 mi through country, no count. Long collector linking areas near Martinsburg, likely 2,000+ cars a day at country speeds, no shoulder info.",
+    "adjustment_id": "rerate-wv-r30980-0",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-7)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 482867758,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Dry Run Road (CR 13) tertiary, 3.9 mi through country, no count. Long collector linking areas near Martinsburg, likely 2,000+ cars a day at country speeds, no shoulder info.",
+    "adjustment_id": "rerate-wv-r30980-0",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-7)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 373021707,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "WV 28, two-lane state route posted 55 mph in remote country: light through traffic at speed.",
+    "adjustment_id": "rate-wmp-d000010",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-8)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15613863,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "County route CR 11 tagged secondary, rural, no count or posted speed.",
+    "adjustment_id": "rate-wmp-d000896",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-9)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15613865,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "County route CR 11 tagged secondary, rural, no count or posted speed.",
+    "adjustment_id": "rate-wmp-d000896",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-9)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15611706,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "County route CR 11 tagged secondary, rural, no count or posted speed.",
+    "adjustment_id": "rate-wmp-d000896",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-9)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 459411129,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "County route CR 53 tagged secondary, 4.4 miles, some homes, no count.",
+    "adjustment_id": "rate-wmp-d001160",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-10)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 459411140,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "County route CR 53 tagged secondary, 4.4 miles, some homes, no count.",
+    "adjustment_id": "rate-wmp-d001160",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-10)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 459411111,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "County route CR 53 tagged secondary, 4.4 miles, some homes, no count.",
+    "adjustment_id": "rate-wmp-d001160",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-10)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 606809200,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Rural two-lane primary (WV 28/55), 55 mph legal, no count; through route in a sparse mountain county.",
+    "adjustment_id": "rate-wmp-f000222",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-11)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15603181,
+   "value": {
+    "tier": 4,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Rural two-lane US 50/WV 93, 55 mph legal, no count; main through route with trucks.",
+    "adjustment_id": "rate-wmp-f000313",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-12)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 408667417,
+   "value": {
+    "tier": 4,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Rural two-lane US 50/WV 93, 55 mph legal, no count; main through route with trucks.",
+    "adjustment_id": "rate-wmp-f000313",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-13)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 287661943,
+   "value": {
+    "tier": 4,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Rural two-lane US 50/WV 93, 55 mph legal, no count; main through route with trucks.",
+    "adjustment_id": "rate-wmp-f000313",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-14)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15611291,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "WV 100 main street in a small town near jobs, no count or posted speed.",
+    "adjustment_id": "rate-wmp-d001157",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-15)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 408667416,
+   "value": {
+    "tier": 4,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Rural two-lane US 50/WV 93, 55 mph legal, no count; main through route with trucks.",
+    "adjustment_id": "rate-wmp-f000313",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-16)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15561672,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "County route 25, 5.4-mile country tertiary linking area. No count or speed; through collector, so a bit of speed is likely.",
+    "adjustment_id": "rerate-wv-r31237-0",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-17)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 17611520,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Town secondary street about 0.9 mi, posted 25 mph, one lane each way, no count.",
+    "adjustment_id": "rate-wmp-d002436",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-18)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15562657,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Secondary old US 340 Business in town, posted 40 mph, one lane each way, no bike lane, no count: moderate speed collector.",
+    "adjustment_id": "rerate-wv-r31151-1",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-19)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 167020693,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Two-lane primary state route WV 9 in the country, 9 mi, no posted speed, count or shoulder data: main road linking towns.",
+    "adjustment_id": "rate-wmp-d002908",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-20)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 798634967,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Two-lane primary state route WV 9 in the country, 9 mi, no posted speed, count or shoulder data: main road linking towns.",
+    "adjustment_id": "rate-wmp-d002908",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-20)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1516993164,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "WV 46 through town, two lanes, posted 25 mph, no count: state route traffic in a busier part of town.",
+    "adjustment_id": "rate-wmp-d000604",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-21)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15603318,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "WV 93, two-lane rural primary, unposted: through traffic at speed.",
+    "adjustment_id": "rate-wmp-d000217",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-22)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 17654981,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Short rural piece of MD 18 Main Street, one lane each way, no count or speed. Same as adjacent rural sections.",
+    "adjustment_id": "rerate-md-r08718-8",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-23)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 392007283,
+   "value": {
+    "half": true,
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Collector (SR 704), 25 mph (VDOT), suburban edge.",
+    "adjustment_id": "rate-wmp-d021089",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-24)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1466783893,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "WV 7 city street, posted 25 mph, one lane each way.",
+    "adjustment_id": "rate-wmp-d001000",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-25)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15613112,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "WV 7 city street, posted 25 mph, one lane each way.",
+    "adjustment_id": "rate-wmp-d001000",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-25)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15613864,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "County route CR 11 tagged secondary, rural, no count or posted speed.",
+    "adjustment_id": "rate-wmp-d000896",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-26)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15625928,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Rural two-lane primary (WV 28/55), 55 mph legal, no count; through route in a sparse mountain county.",
+    "adjustment_id": "rate-wmp-f000222",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-27)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1135490191,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "County route CR 11 tagged secondary, rural, no count or posted speed.",
+    "adjustment_id": "rate-wmp-d000896",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-28)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 906815713,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Two-lane primary state route WV 9 in the country, 9 mi, no posted speed, count or shoulder data: main road linking towns.",
+    "adjustment_id": "rate-wmp-d002908",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-29)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 599936027,
+   "value": {
+    "half": true,
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "Rural two-lane US 220, 55 mph legal, no count; through route in a sparse mountain county.",
+    "adjustment_id": "rate-wmp-f000223",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-30)."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1221839515,
+   "value": {
+    "tier": 3,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "public_note": "County route 25, 5.4-mile country tertiary linking area. No count or speed; through collector, so a bit of speed is likely.",
+    "adjustment_id": "rerate-wv-r31237-0",
+    "annotation_status": "approved"
+   },
+   "reason": "Replaced by the re-rate to lower levels of 2026-12-24 (rerate-traffic-lower-20261224-31)."
+  }
+ ],
  "groups": [
   {"kind":"stress","value":{"tier":2,"half":true,"adjustment_id":"rerate-traffic-lower-20261224-1","category":"other","annotation_status":"approved","visibility":"public","display":"map","public_note":"Long two-lane country highway with about 1,300 cars a day at open-road speed. Traffic is an estimate from federal highway data (2024)."},"reason":"Re-rate of 2026-12-24, lean rater brief: two blind raters, 2.5 and 2.5; was 3.5.","evidence":"No state count found. FHWA HPMS 2024 gives 1,300 cars a day (an estimate, not a count), read along the whole road. OpenStreetMap class and bike facility; way shapes from the 2026-12-23 map's extract.","ways":[262629363],"fingerprints":{"262629363":{"name":null,"highway":"primary","length_m":21554.8,"line":"-79.375389,38.835366 -79.374025,38.836582 -79.372673,38.837756 -79.372403,38.838086 -79.372212,38.838391 -79.372075,38.839026 -79.372104,38.839339 -79.372226,38.839753 -79.374812,38.844126 -79.375306,38.845012 -79.375524,38.845495 -79.375748,38.846244 -79.375810,38.846575 -79.375841,38.847278 -79.375820,38.847587 -79.375761,38.847997 -79.375671,38.848407 -79.375492,38.848934 -79.375333,38.849294 -79.375016,38.849842 -79.374677,38.850322 -79.373137,38.852332 -79.372313,38.853509 -79.372042,38.853998 -79.371730,38.854668 -79.370539,38.857441 -79.370286,38.857984 -79.370010,38.858502 -79.369774,38.858867 -79.369570,38.859132 -79.369209,38.859535 -79.368731,38.859996 -79.366707,38.861751 -79.366340,38.862137 -79.366112,38.862427 -79.365820,38.862873 -79.363945,38.866139 -79.363747,38.866411 -79.363507,38.866679 -79.363287,38.866860 -79.363024,38.867038 -79.362544,38.867319 -79.357858,38.870005 -79.356932,38.870513 -79.356614,38.870644 -79.356285,38.870729 -79.355979,38.870773 -79.355673,38.870790 -79.355395,38.870787 -79.353652,38.870580 -79.353440,38.870570 -79.353033,38.870607 -79.352609,38.870749 -79.352414,38.870849 -79.352113,38.871049 -79.339455,38.880329 -79.339130,38.880620 -79.338874,38.880906 -79.338691,38.881160 -79.338524,38.881442 -79.337437,38.883857 -79.337259,38.884166 -79.337042,38.884476 -79.336842,38.884712 -79.336458,38.885095 -79.335145,38.886348 -79.334844,38.886605 -79.334362,38.886918 -79.333993,38.887082 -79.332181,38.887721 -79.331803,38.887873 -79.331572,38.887980 -79.331345,38.888114 -79.331019,38.888341 -79.329067,38.889970 -79.322735,38.895341 -79.322465,38.895553 -79.322138,38.895739 -79.321709,38.895916 -79.321442,38.895989 -79.321176,38.896040 -79.320812,38.896084 -79.318490,38.896174 -79.317998,38.896240 -79.317771,38.896301 -79.317485,38.896404 -79.317233,38.896539 -79.317059,38.896653 -79.316869,38.896806 -79.316699,38.896992 -79.316576,38.897159 -79.316463,38.897376 -79.316394,38.897592 -79.315648,38.902692 -79.315551,38.903467 -79.315367,38.904533 -79.315292,38.904758 -79.315097,38.905206 -79.314719,38.906001 -79.314556,38.906335 -79.314306,38.906741 -79.314104,38.906999 -79.313935,38.907176 -79.313656,38.907431 -79.313402,38.907622 -79.313009,38.907874 -79.311065,38.909046 -79.308617,38.910492 -79.307266,38.911311 -79.306892,38.911571 -79.306593,38.911802 -79.302376,38.915377 -79.302070,38.915713 -79.301907,38.915980 -79.301815,38.916194 -79.301757,38.916426 -79.301738,38.916613 -79.301741,38.916840 -79.301769,38.917029 -79.301829,38.917232 -79.301999,38.917560 -79.302310,38.917952 -79.305146,38.921046 -79.305830,38.921892 -79.308430,38.925495 -79.309067,38.926315 -79.309337,38.926580 -79.309616,38.926816 -79.311866,38.928623 -79.312132,38.928913 -79.312290,38.929192 -79.312363,38.929442 -79.312383,38.929578 -79.312394,38.929706 -79.312358,38.929971 -79.312271,38.930228 -79.312206,38.930353 -79.312003,38.930614 -79.311909,38.930707 -79.311602,38.930941 -79.306553,38.934145 -79.305507,38.934831 -79.305190,38.935071 -79.303895,38.936171 -79.303661,38.936398 -79.303524,38.936577 -79.303346,38.936899 -79.303275,38.937145 -79.303249,38.937446 -79.303275,38.937745 -79.303314,38.937919 -79.303423,38.938195 -79.303632,38.938527 -79.304101,38.939135 -79.304221,38.939350 -79.304370,38.939744 -79.304425,38.939986 -79.304448,38.940217 -79.304434,38.940554 -79.304385,38.940798 -79.304247,38.941177 -79.303693,38.942140 -79.298563,38.950560 -79.297435,38.952320 -79.296564,38.953617 -79.296169,38.954281 -79.295439,38.955666 -79.295234,38.956007 -79.295132,38.956139 -79.294966,38.956300 -79.294740,38.956468 -79.294607,38.956547 -79.294389,38.956646 -79.292593,38.957292 -79.292358,38.957419 -79.292169,38.957552 -79.292044,38.957663 -79.291942,38.957765 -79.291752,38.958025 -79.291041,38.959613 -79.290744,38.960095 -79.290364,38.960559 -79.289905,38.961070 -79.289422,38.961549 -79.289025,38.961990 -79.288825,38.962275 -79.288484,38.962841 -79.288199,38.963494 -79.286865,38.967263 -79.286640,38.967854 -79.286463,38.968190 -79.286174,38.968616 -79.285918,38.968912 -79.285646,38.969147 -79.285252,38.969414 -79.284384,38.969879 -79.280990,38.971494 -79.280292,38.971843 -79.280016,38.972001 -79.279287,38.972596 -79.277434,38.974199 -79.277079,38.974556 -79.276850,38.974864 -79.276548,38.975352 -79.274658,38.978522 -79.274390,38.978846 -79.274100,38.979137 -79.269109,38.983450 -79.268376,38.983984 -79.266336,38.985308"}},"facts":{"highway":"primary","oneway":false,"facility":"none","urban":false}},
   {"kind":"stress","value":{"tier":2,"half":true,"adjustment_id":"rerate-traffic-lower-20261224-2","category":"other","annotation_status":"approved","visibility":"public","display":"map","public_note":"Two-lane country US highway counted by the state at only 1,350 a day."},"reason":"Re-rate of 2026-12-24, lean rater brief: two blind raters, 2.5 and 2.5; was 3.5.","evidence":"State count 1,350 cars a day; FHWA HPMS 2024 gives 700, read along the whole road. OpenStreetMap class and bike facility; way shapes from the 2026-12-23 map's extract.","ways":[15626263],"fingerprints":{"15626263":{"name":null,"highway":"primary","length_m":17131.1,"line":"-79.474035,38.518617 -79.473147,38.518887 -79.472890,38.518981 -79.471520,38.519629 -79.471198,38.519874 -79.470514,38.520607 -79.470154,38.521028 -79.470004,38.521247 -79.469927,38.521403 -79.469908,38.521595 -79.469917,38.521948 -79.469902,38.522321 -79.469591,38.523280 -79.469473,38.523924 -79.469304,38.524335 -79.468922,38.524795 -79.466892,38.526587 -79.466214,38.527203 -79.466035,38.527346 -79.465715,38.527535 -79.464707,38.527952 -79.464230,38.528194 -79.463948,38.528375 -79.463831,38.528486 -79.462724,38.529210 -79.461984,38.529739 -79.461226,38.530455 -79.460936,38.530708 -79.460681,38.530876 -79.460300,38.531066 -79.459926,38.531170 -79.458524,38.531435 -79.457993,38.531611 -79.457590,38.531806 -79.457342,38.532059 -79.457004,38.532510 -79.456805,38.532786 -79.456666,38.533049 -79.456516,38.533437 -79.456322,38.534214 -79.456125,38.534638 -79.455179,38.536030 -79.454867,38.536437 -79.454651,38.536626 -79.453958,38.537120 -79.453542,38.537345 -79.453182,38.537455 -79.452533,38.537598 -79.451565,38.537763 -79.450645,38.538046 -79.449746,38.538401 -79.449297,38.538695 -79.449048,38.538927 -79.448468,38.539825 -79.447879,38.540622 -79.447712,38.540970 -79.447390,38.541994 -79.447275,38.542421 -79.447086,38.543652 -79.446983,38.543957 -79.446874,38.544226 -79.446091,38.545343 -79.445738,38.545812 -79.445615,38.546047 -79.445384,38.546852 -79.445196,38.547381 -79.444866,38.548656 -79.444717,38.549015 -79.444569,38.549210 -79.444180,38.549596 -79.444032,38.549709 -79.442988,38.550706 -79.442557,38.551201 -79.442031,38.551759 -79.441412,38.552377 -79.440996,38.552705 -79.440731,38.552870 -79.440436,38.553021 -79.440108,38.553147 -79.438582,38.553540 -79.438134,38.553674 -79.437850,38.553812 -79.437641,38.553934 -79.436789,38.554537 -79.436016,38.555138 -79.435814,38.555321 -79.433928,38.557460 -79.432459,38.559242 -79.431950,38.559926 -79.431691,38.560306 -79.430799,38.561422 -79.430342,38.561918 -79.430219,38.562010 -79.429581,38.562393 -79.429323,38.562649 -79.427797,38.564587 -79.427434,38.564992 -79.427098,38.565335 -79.426721,38.565667 -79.426346,38.565937 -79.425327,38.566470 -79.424729,38.566850 -79.424206,38.567236 -79.423980,38.567372 -79.423739,38.567472 -79.423216,38.567646 -79.422862,38.567747 -79.422461,38.567905 -79.421773,38.568357 -79.421408,38.568674 -79.420417,38.569887 -79.420083,38.570243 -79.419763,38.570637 -79.419606,38.570913 -79.419315,38.571699 -79.419190,38.572108 -79.418560,38.573779 -79.418283,38.574653 -79.418229,38.575617 -79.418125,38.575944 -79.417571,38.577056 -79.417060,38.578330 -79.416776,38.578786 -79.416496,38.579186 -79.415730,38.580213 -79.415113,38.581232 -79.414185,38.582855 -79.413888,38.583336 -79.413081,38.584546 -79.412210,38.585653 -79.411948,38.585925 -79.411579,38.586228 -79.410400,38.587075 -79.409818,38.587577 -79.408979,38.588374 -79.408641,38.588605 -79.408107,38.588880 -79.405333,38.590140 -79.404733,38.590506 -79.404368,38.590653 -79.403958,38.590740 -79.403400,38.590745 -79.402640,38.590781 -79.401929,38.590872 -79.400926,38.591031 -79.399846,38.591149 -79.396511,38.591443 -79.395753,38.591600 -79.395171,38.591657 -79.394862,38.591648 -79.394256,38.591570 -79.393640,38.591472 -79.393322,38.591462 -79.392917,38.591571 -79.392071,38.591996 -79.391367,38.592384 -79.390715,38.592688 -79.389854,38.593051 -79.389390,38.593390 -79.388889,38.594001 -79.388127,38.594878 -79.387785,38.595152 -79.387521,38.595300 -79.386971,38.595543 -79.386668,38.595694 -79.386426,38.595838 -79.386190,38.596049 -79.386039,38.596232 -79.385913,38.596461 -79.385667,38.597598 -79.385556,38.597770 -79.385411,38.597892 -79.383772,38.598656 -79.382822,38.599044 -79.382236,38.599237 -79.380460,38.599674 -79.380098,38.599811 -79.379849,38.599970 -79.379539,38.600244 -79.379018,38.600993 -79.377713,38.602690 -79.377286,38.603158 -79.376969,38.603348 -79.375950,38.603567 -79.375438,38.603656 -79.373844,38.603769 -79.373531,38.603823 -79.373168,38.603865 -79.372908,38.603882 -79.372521,38.603876 -79.372251,38.603840 -79.371802,38.603718 -79.371415,38.603571 -79.370972,38.603329 -79.370567,38.603023 -79.369895,38.602378 -79.369459,38.601845 -79.369059,38.601231 -79.368914,38.601098 -79.368758,38.601037 -79.368617,38.601021 -79.368438,38.601026 -79.368158,38.601105 -79.366492,38.601604 -79.365924,38.601849 -79.364144,38.602856 -79.363453,38.603277 -79.363263,38.603431 -79.363082,38.603627 -79.362389,38.604765 -79.361841,38.605796 -79.361113,38.606725 -79.360476,38.607393 -79.359565,38.608145 -79.358869,38.608674 -79.357676,38.609321 -79.357201,38.609726 -79.356097,38.610784 -79.355616,38.611353 -79.355131,38.612042 -79.354767,38.612737 -79.353762,38.614489 -79.353549,38.614738 -79.353205,38.614881 -79.352266,38.615026 -79.351710,38.615211 -79.350413,38.615928 -79.350045,38.616028 -79.349193,38.616167 -79.348641,38.616351 -79.347279,38.617153 -79.347154,38.617243"}},"facts":{"highway":"primary","oneway":false,"facility":"none","urban":false,"count":1350}},
