@@ -254,9 +254,7 @@ test("App: the accessibility mode switch is the first thing in the page, before 
   assert.match(declared(".access-link:focus-visible"), /transform:\s*none/);
 });
 
-test("App: Map tools is rendered only in accessibility mode; the toggle is in Points' Info too (455; UI-CLEANUP)", () => {
-  assert.match(app, /tools=\{\s*accessMode && !onBike \? \(\s*<MapTools/);
-  assert.match(app, /\) : null\s*\}\s*\/>/);
+test("App: the accessibility mode toggle is in the tips too (455)", () => {
   const tips = app.slice(app.indexOf('className="tips-body more-tips"'), app.indexOf("<InstallOffer idBase=\"tips-install\""));
   assert.match(tips, /infoHelp\(accessMode, false, touch\)/);
   assert.match(tips, /onClick=\{\(\) => toggleAccessMode\(false\)\}/);
@@ -316,7 +314,7 @@ test("Undo or Redo that runs out hands the focus to the other, or the Points hea
   const rescue = app.slice(app.indexOf("const historyPress = useRef"), app.indexOf("}, [can]);"));
   // The decision is afterHistoryStep's (lib/rideFocus.test.ts runs it); here, that App asks it.
   assert.match(rescue, /const where = afterHistoryStep<Element>\(\{ button: press\.button, other \}, document\.activeElement, document\.body, usable\);/);
-  assert.match(rescue, /\(where === "other" \? other : pointsHeadingRef\.current\)\?\.focus\(\);/);
+  assert.match(rescue, /focusPoint\(where === "other" \? other : pointsHeadingRef\.current\);/);
   // A press that changed nothing is dropped after its render.
   assert.match(app, /useEffect\(\(\) => \{\s*historyPress\.current = null;\s*\}\);/);
 });

@@ -318,7 +318,7 @@ test("opensIntoRide: a phone, not over a ride or the Resume question", async () 
 
 test("App judges a followed broadcast once, when ready, and starts its ride with no closure check (the leader's), or Roam", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.match(app, /const sharedFollow = sharedOpen\?\.ride === true && !!sharedOpen\.lead && !sharedOpen\.own && shown === sharedOpen\.answer && !stale && rideableRoute\(shown\);/);
+  assert.match(app, /const sharedFollow = sharedOpen\?\.ride === true && !!sharedOpen\.lead && !sharedOpen\.own && shown === sharedOpen\.answer && !stale && !oldRoute && rideableRoute\(shown\);/);
   assert.match(app, /if \(!ready \|\| autoRode\.current\) return;\n\s+autoRode\.current = true;\n[\s\S]*?if \(!opensIntoRide\(\{ phone: looksLikePhone\(\), onBike, resumeAsked: leftAsk !== null \}\)\) \{\n\s+if \(keyless\) \{[^}]*\}\n\s+return;\n\s+\}/);
   assert.match(app, /openSaved\(shared, SHARED_OPENED\(shared\.name\), !\(SHARED_RIDE && SHARED_LEAD && shared\.answer\)\);/);
   assert.match(app, /if \(check\) void checkThen\("open", saved\.line, false, \(\) => \{\}, undefined, (undefined|closedNote), answer \? walksLine\(answer\) : plan\.preset === "walk" \|\| runs\(plan\.preset\)\);/);

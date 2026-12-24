@@ -189,7 +189,7 @@ def lookup(ways: Sequence, lines: Sequence[HpmsFeature], wanted: set[int]) -> di
     matched.update(
         conflation.share_with_carriageways(
             result,
-            divided.carriageways(roads),
+            divided.count_sides(roads),
             {way_id: name for way_id, (name, _ref) in names.items()},
             {HPMS},
         )

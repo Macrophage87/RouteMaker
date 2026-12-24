@@ -1,9 +1,11 @@
 """A saved route's row figures (backlog 2026-11-12, Plan item 9, "Saved routes you can tell apart
 at 50+"): a small sketch of its line and its climb and share of quiet riding, so Load route and
-My routes can show "the hilly Rockville one" at a glance.
+My routes can show "the hilly Rockville one" at a glance; and the names of the streets and trails
+it is on, so a search finds "the one on Rock Creek Trail" (Load route's design, 2026-12-24);
+and where it starts and ends, so Load route can put the versions of one trip under one row.
 
-Kept on the row (SavedRoute.figures) when its line or answer is saved, so the list reads a few
-hundred bytes a route and never the line, answer or file. The sketch is the line's shape alone,
+Kept on the row (SavedRoute.figures) when its line or answer is saved, so the list reads about
+a kilobyte a route and never the line, answer or file. The sketch is the line's shape alone,
 no base map: the app draws it as a small SVG, so nothing is stored or drawn on the server and no
 image is fetched (our default; the server's route pictures, core/route_picture.py, are a whole
 map each).
@@ -12,6 +14,7 @@ map each).
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Sequence
 
 # The sketch's box: the longer side runs 0..BOX, the shorter centred in it (our default).
@@ -20,6 +23,21 @@ BOX = 100
 MAX_POINTS = 48
 # Douglas-Peucker's first tolerance, a share of the box; doubled until the points fit.
 FIRST_TOLERANCE = 0.75
+# At most this many street and trail names, each of at most this many characters (the design's
+# and our default): the list carries them for every saved route.
+MAX_STREETS = 40
+STREET_MAX = 80
+# The start and end to this many decimals, about 11 m (the design's): enough to say two routes
+# share them.
+END_PLACES = 4
+# What the router calls a way with no name of its own (routemaker.describe, routemaker.unnamed;
+# the app's isUnnamed, lib/navigate.ts): nothing a rider could search for. A way named after the
+# road it runs beside ("path beside Beach Drive Northwest") is kept.
+_NO_NAME = re.compile(
+    r"\bunnamed\b|^(?:path|sidewalk|service road|alley|parking aisle|the road"
+    r"|this part of the route)$",
+    re.IGNORECASE,
+)
 
 
 def _project(line: Sequence[Sequence[float]]) -> list[tuple[float, float]]:
@@ -121,7 +139,66 @@ def quiet_pct(answer: dict | None) -> int | None:
     return round(100.0 * (metres.get("1", 0.0) + metres.get("2", 0.0)) / total)
 
 
+def streets(answer: dict | None) -> list[str]:
+    """The names of the streets and trails the route is on, from its answer's description: each
+    once whatever its case, the one ridden furthest in all first (then in riding order), at most
+    MAX_STREETS. [] for a file's line and where no way has a name."""
+    entries = (answer or {}).get("description")
+    metres: dict[str, float] = {}
+    names: dict[str, str] = {}
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict) or entry.get("kind") != "stretch":
+            continue
+        street = entry.get("street")
+        name = " ".join(street.split()) if isinstance(street, str) else ""
+        if not name or _NO_NAME.search(name):
+            continue
+        name = name[:STREET_MAX].rstrip()
+        key = name.casefold()
+        names.setdefault(key, name)
+        try:
+            length = float(entry["to_m"]) - float(entry["from_m"])
+        except (KeyError, TypeError, ValueError):
+            length = 0.0
+        metres[key] = metres.get(key, 0.0) + max(0.0, length)
+    return [names[k] for k in sorted(metres, key=lambda k: -metres[k])[:MAX_STREETS]]
+
+
+def ends(first: object, last: object) -> list[list[float]] | None:
+    """Where a route starts and ends, [[lon, lat], [lon, lat]], from its line's first and last
+    vertex alone (a list of routes need not read the lines); None where either is not a point."""
+    out = []
+    for vertex in (first, last):
+        if not isinstance(vertex, (list, tuple)) or len(vertex) < 2:
+            return None
+        lon_lat = vertex[:2]
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in lon_lat):
+            return None
+        out.append([round(float(v), END_PLACES) for v in lon_lat])
+    return out
+
+
 def figures(line: Sequence[Sequence[float]] | None, answer: dict | None) -> dict:
     """What SavedRoute.figures keeps: {"sketch", "climb_m", "quiet_pct"}, each None where not
-    known."""
-    return {"sketch": sketch(line), "climb_m": climb_m(answer), "quiet_pct": quiet_pct(answer)}
+    known, "streets", [] where none, and "ends", None where not known. The rider's own (an end is
+    often a home): a shared route or an assistant's answer never carries them."""
+    line = line or []
+    return {
+        "sketch": sketch(line),
+        "climb_m": climb_m(answer),
+        "quiet_pct": quiet_pct(answer),
+        "streets": streets(answer),
+        "ends": ends(line[0], line[-1]) if line else None,
+    }
+
+
+def added(kept: dict, answer: dict | None, first: object, last: object) -> dict:
+    """A row's figures from before the streets and the ends were kept, with both: its sketch is
+    left as drawn, as drawing 200 again takes many seconds."""
+    return {**kept, "streets": streets(answer), "ends": ends(first, last)}
+
+
+def made(kept: dict | None) -> bool:
+    """Whether a row's kept figures are whole: False for a route saved before it had any, or
+    before they had the streets and the ends (an empty list or None is an answer, and is whole)."""
+    return isinstance(kept, dict) and "streets" in kept and "ends" in kept

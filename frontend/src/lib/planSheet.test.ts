@@ -27,13 +27,13 @@ test("Go's handle is one component, and Plan's phone panel uses it with the swit
 test("the sizes are Go's half and full, on a phone only; the version is in Settings, About", () => {
   const phone = css.slice(css.indexOf("/* Plan on a phone (P10)"));
   assert.match(phone, /^[^]*?@media \(max-width: 720px\) \{[^]*?\.panel\.plan-sheet\.plan-half \{\s*max-height: 56%;/);
-  assert.match(phone, /\.panel\.plan-sheet\.plan-full \{\s*max-height: calc\(100% - 64px\);/);
+  assert.match(phone, /\.panel\.plan-sheet\.plan-full \{\s*max-height: calc\(100% - max\(64px, 12px \+ var\(--plan-bar-h, 0px\)\)\);/);
   assert.match(css, /\.panel\.go-panel\.go-half \{\s*max-height: 56%;/);
   assert.match(css, /\.panel\.go-panel\.go-full \{\s*max-height: calc\(100% - 64px\);/);
   assert.match(sheets, /\{APP_VERSION && <p className="hint settings-version">\{versionSaid\(\)\}<\/p>\}/);
 });
 
-test("one of each in Plan: Undo and Redo on the bar, Clear the bar's trash, Route the bar's, Start in the bar and the route row", () => {
+test("one of each in Plan: Undo and Redo on the bar, Clear the bar's trash, Route and Start the bar's", () => {
   assert.match(app, /data-history="undo" onClick=\{undo\} aria-label=\{t\("Undo"\)\} title=\{t\("Undo"\)\} aria-keyshortcuts="Control\+Z Meta\+Z"/);
   assert.match(app, /historyHere: !narrow && !planFirst,/);
   assert.doesNotMatch(app, /onClear=\{clearPlan\}/);

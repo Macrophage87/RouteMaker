@@ -78,6 +78,8 @@ MIN_ALONGSIDE = 2
 C4_PAIR_M = 100.0
 # The C4 guard's road classes: the divided ones and residential boulevards.
 C4_HIGHWAY = DIVIDED_HIGHWAY | {"residential"}
+# The classes that make a residential way beside them a service lane (`count_sides`).
+BUSIER = frozenset({"trunk", "primary", "secondary", "tertiary"})
 # The District's quadrants as OSM spells them at the end of a street's name.
 QUADRANTS = (" Northwest", " Northeast", " Southwest", " Southeast", " NW", " NE", " SW", " SE")
 
@@ -187,6 +189,36 @@ def carriageways(ways: Iterable) -> set[int]:
     return _paired(ways, DIVIDED_HIGHWAY, lambda tags: street_name(tags["name"]), PAIR_M)
 
 
+def count_sides(ways: Iterable) -> set[int]:
+    """The ways that are one side of a road drawn as two one-way ways, for sharing the
+    road's traffic count (`pipeline.conflation.share_with_carriageways`): `carriageways`
+    with residential streets, and with the short splits round a traffic island that
+    `small_loops` leaves out. Neither is a divided road to the stress reading, but one
+    count is still the traffic of both sides.
+
+    A residential way with a busier-class one-way way of its name beside at least half of it
+    is a service lane (East-West Highway's, Veirs Mill Road's): the count is the main road's,
+    so the lane is no side. Half, not a touch: a split street's class can change partway."""
+
+    def name_of(tags):
+        return street_name(tags["name"])
+
+    candidates = [w for w in ways if len(w.coordinates) >= 2 and _candidate(w.tags, C4_HIGHWAY)]
+    sides = _paired(candidates, C4_HIGHWAY, name_of, PAIR_M, short_splits=True)
+    lanes = [w for w in candidates if w.osm_id in sides and w.tags["highway"] == "residential"]
+    names = {name_of(w.tags) for w in lanes}
+    busier = _cells(
+        (w for w in candidates if w.tags["highway"] in BUSIER and name_of(w.tags) in names), name_of
+    )
+
+    def service_lane(way) -> bool:
+        name, steps = name_of(way.tags), list(_travel(way))
+        beside = sum(_alongside(way.osm_id, name, *s, busier, any_direction=True) for s in steps)
+        return 2 * beside >= len(steps)
+
+    return sides - {w.osm_id for w in lanes if service_lane(w)}
+
+
 def carriageway_pairs(ways: Iterable, names: Iterable[str] | None = None) -> set[int]:
     """The ways that are one of a pair of opposite one-way carriageways of one
     street, read widely for the C4 guard (the module docstring): C4_HIGHWAY,
@@ -203,22 +235,34 @@ def carriageway_pairs(ways: Iterable, names: Iterable[str] | None = None) -> set
     return _paired(ways, C4_HIGHWAY, name_of, C4_PAIR_M)
 
 
-def _paired(ways: Iterable, highways, name_of, pair_m: float) -> set[int]:
+def _paired(
+    ways: Iterable, highways, name_of, pair_m: float, short_splits: bool = False
+) -> set[int]:
     candidates = [w for w in ways if len(w.coordinates) >= 2 and _candidate(w.tags, highways)]
-    loops = small_loops(candidates, name_of)
+    loops = set() if short_splits else small_loops(candidates, name_of)
     candidates = [w for w in candidates if w.osm_id not in loops]
-    cells: dict[tuple, list] = defaultdict(list)
-    for way in candidates:
-        name = name_of(way.tags)
-        for lon, lat, ux, uy in _steps(way.coordinates, way.tags.get("oneway") == "-1"):
-            key = (name, int(lon // CELL_DEG), int(lat // CELL_DEG))
-            cells[key].append((way.osm_id, lon, lat, ux, uy))
+    cells = _cells(candidates, name_of)
     found: set[int] = set()
     for way in candidates:
-        steps = _steps(way.coordinates, way.tags.get("oneway") == "-1")
-        if _has_partner(way.osm_id, name_of(way.tags), steps, cells, pair_m):
+        if _has_partner(way.osm_id, name_of(way.tags), _travel(way), cells, pair_m):
             found.add(way.osm_id)
     return found
+
+
+def _travel(way):
+    """The way's `_steps`, in its direction of travel."""
+    return _steps(way.coordinates, way.tags.get("oneway") == "-1")
+
+
+def _cells(ways: Iterable, name_of) -> dict[tuple, list]:
+    """The ways' steps by street name and cell, as `_alongside` looks them up."""
+    cells: dict[tuple, list] = defaultdict(list)
+    for way in ways:
+        name = name_of(way.tags)
+        for lon, lat, ux, uy in _travel(way):
+            key = (name, int(lon // CELL_DEG), int(lat // CELL_DEG))
+            cells[key].append((way.osm_id, lon, lat, ux, uy))
+    return cells
 
 
 def _has_partner(osm_id, name, steps, cells, pair_m: float = PAIR_M) -> bool:
@@ -235,7 +279,9 @@ def _has_partner(osm_id, name, steps, cells, pair_m: float = PAIR_M) -> bool:
     return False
 
 
-def _alongside(osm_id, name, lon, lat, ux, uy, cells, pair_m: float = PAIR_M) -> bool:
+def _alongside(
+    osm_id, name, lon, lat, ux, uy, cells, pair_m: float = PAIR_M, any_direction: bool = False
+) -> bool:
     k = math.cos(math.radians(lat))
     cx, cy = int(lon // CELL_DEG), int(lat // CELL_DEG)
     # The cells within the band each way: one for PAIR_M, more for a wider band.
@@ -244,7 +290,10 @@ def _alongside(osm_id, name, lon, lat, ux, uy, cells, pair_m: float = PAIR_M) ->
     for ix in range(cx - rx, cx + rx + 1):
         for iy in range(cy - ry, cy + ry + 1):
             for other, olon, olat, ox, oy in cells.get((name, ix, iy), ()):
-                if other == osm_id or ux * ox + uy * oy > OPPOSITE_COS:
+                facing = ux * ox + uy * oy
+                if any_direction:
+                    facing = -abs(facing)
+                if other == osm_id or facing > OPPOSITE_COS:
                     continue
                 ex = (olon - lon) * k * M_PER_DEG_LAT
                 ey = (olat - lat) * M_PER_DEG_LAT

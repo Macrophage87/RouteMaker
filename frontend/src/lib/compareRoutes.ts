@@ -15,6 +15,8 @@ import { formatClimb, formatDistance, formatDuration } from "./format.ts";
 import { t } from "./i18n.ts";
 
 export const KEEP_LABEL = (): string => t("Keep to compare");
+/** The same button as shown, in the row with GPX and Share. */
+export const COMPARE_LABEL = (): string => t("Compare");
 export const USE_KEPT_LABEL = t("Use kept route");
 export const STOP_COMPARING_LABEL = t("Stop comparing");
 export const KEPT_HEADING = (): string => t("Kept");
@@ -25,10 +27,10 @@ export const KEPT_SAID = t("Route kept. Change the plan and route again to compa
 export const USED_KEPT_SAID = t("Back to the kept route. The route you had is kept to compare instead.");
 export const STOPPED_SAID = t("Stopped comparing.");
 /** The route shown is the kept one (just kept, or back to it): nothing to compare yet. */
-export const SAME_AS_KEPT = t("This is the kept route. Change the plan and route again to compare.");
+export const SAME_AS_KEPT = t("Route kept. Change the plan to compare.");
 
 /** The plan changed with a route kept: the kept one is dashed on the map until the plan is routed. */
-export const EDITED_KEPT_HINT = t("The kept route is dashed on the map. Update the route to compare.");
+export const EDITED_KEPT_HINT = t("Update the route to compare it with the kept one (dashed).");
 
 /** Below this a length reads as 0.0 mi, and below this a wait is not worth a row (as candidates.ts). */
 const SAID_M = 80;

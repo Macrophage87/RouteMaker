@@ -59,14 +59,16 @@ SYSTEMS_PATH = Path(__file__).resolve().parent / "transitdata" / "systems.json"
 # The nightly tick does the work when the last refresh is this old (three days, less an hour for
 # a tick that starts early).
 REFRESH_EVERY = timedelta(days=3) - timedelta(hours=1)
-# One feed's download, and one feed's build (the largest takes about 4 s on a desktop core; the
-# beta's worker has half of one). An address that never answers costs its agency this long.
+# One feed's download, and one feed's build (Metrobus, the largest, takes about 10 s of processor
+# time, and the beta's worker has half a core). An address that never answers costs its agency
+# this long.
 FETCH_TIMEOUT_S = 90
 BUILD_TIMEOUT_S = 180
 MERGE_TIMEOUT_S = 180
 # The most memory each of the three may take (address space, which runs past what it uses): the
-# largest used 173 MB on 2026-12-23, and Metrobus' build is not measured. The beta's worker has
-# 768 MB in all: a build over this fails alone, and its agency keeps the timetable held.
+# most used on 2026-12-23 was 231 MB, by the merge with two copies held (Metrobus' build: 178 MB).
+# The beta's worker has 768 MB in all: a build over this fails alone, and its agency keeps the
+# timetable held; a merge over it fails the run, and what is stored stays.
 MEMORY_BYTES = 512 * 1024**2
 # No feed is started after this long: with every address silent, the rest are carried over.
 BUDGET_S = 15 * 60
@@ -116,8 +118,9 @@ def stored() -> tuple[datetime, bytes] | None:
 
 
 def status() -> dict:
-    """The last refresh: "built", "completed" (ISO times) and "feeds", each agency's outcome by
-    system id (scripts/merge_transit_schedule.py `merge`). {} before the first."""
+    """The last refresh: "built", "completed" (ISO times), "feeds", each agency's outcome by
+    system id, and "unread", what was held and damaged (scripts/merge_transit_schedule.py
+    `merge`). {} before the first."""
     row = BikeshareFeedCache.objects.filter(key=STATUS_KEY).first()
     return row.payload if row is not None and isinstance(row.payload, dict) else {}
 
@@ -280,7 +283,9 @@ def refresh() -> str:
         body = (folder / "schedule.json.gz").read_bytes()
     fetched = sum(o["fetched"] for o in outcome["feeds"].values())
     _store(body, outcome, fetched)
-    detail = summary(outcome["feeds"])
+    for line in outcome["unread"]:
+        logger.warning("%s", line)
+    detail = " | ".join([summary(outcome["feeds"]), *outcome["unread"]])
     if not fetched:
         raise NothingFetched(f"no feed could be fetched (is outbound traffic blocked?): {detail}")
     return detail

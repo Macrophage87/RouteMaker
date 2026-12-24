@@ -356,6 +356,70 @@ if (mine(4)) for (const width of [320, 390]) for (const text of ["100%", "200%"]
   await p.close();
 }
 
+// ---- 1b2b. Plan's ride card on a phone (app/RideCard.tsx; the owner, 2026-12-24): with a route drawn, the points and
+// the ride fold into one card under the numbers, opened and closed from the keyboard ----
+if (mine(7)) for (const [width, text] of [[320, "100%"], [320, "200%"], [390, "100%"]]) {
+  const p = await open({ width, height: width === 320 ? 700 : 844, mobile: true, ride: false, junctions: false });
+  await p.eval(`document.documentElement.style.fontSize = '${text}'; true`);
+  await sleep(600);
+  const label = `${width} px, text ${text}`;
+  const card = await p.eval(`(() => { const c = document.querySelector('.ride-card'); if (!c) return null;
+    const box = c.getBoundingClientRect(), sheet = document.querySelector('.panel-scroll').getBoundingClientRect();
+    const buttons = [...c.querySelectorAll('button')].filter((b) => b.checkVisibility() && !b.closest('dialog')).map((b) => { const r = b.getBoundingClientRect();
+      const controls = b.getAttribute('aria-controls');
+      return { name: b.textContent.trim().slice(0, 40), popup: b.getAttribute('aria-haspopup'), expanded: b.getAttribute('aria-expanded'), w: Math.round(r.width), h: Math.round(r.height), l: r.left, r: r.right, found: !controls || !!document.getElementById(controls) }; });
+    const numbers = document.querySelector('.route-section .totals').getBoundingClientRect();
+    return { buttons, heading: !!document.querySelector('h2 > #ride-card-points'), under: numbers.bottom <= box.top, fits: box.bottom <= sheet.bottom + 1, wide: document.documentElement.scrollWidth <= innerWidth }; })()`);
+  check(`ride card (${label}): with a route drawn it is folded under the numbers, its title a heading and a button, every part 44 px, whole and closed, and what each opens is on the page`,
+    !!card && card.heading && card.under && card.wide && card.buttons.length >= 3 && card.buttons.every((b) => b.w >= 44 && b.h >= 44 && b.l >= 0 && b.r <= width && b.found && b.expanded !== "true"), JSON.stringify(card));
+  if (width === 390) check(`ride card (${label}): the numbers and the whole card fit the half-height sheet`, !!card?.fits, JSON.stringify({ fits: card?.fits }));
+  const state = `(() => { const b = document.getElementById('ride-card-points'), r = b.getBoundingClientRect(); return { expanded: b.getAttribute('aria-expanded'), shown: !document.getElementById('points-body').hidden, focus: document.activeElement === b,
+    ring: getComputedStyle(b).outlineStyle !== 'none' && parseFloat(getComputedStyle(b).outlineWidth) >= 2, seen: r.bottom > 0 && r.top < innerHeight, wide: document.documentElement.scrollWidth <= innerWidth }; })()`;
+  await p.eval("document.getElementById('ride-card-points').focus(); true");
+  await p.enter();
+  await sleep(600);
+  const opened = await p.eval(state);
+  await p.tab();
+  const inside = await p.eval("!!document.activeElement.closest('#points-body')");
+  await p.shot(`${SHOTS}/ride_card_${width}_${parseInt(text)}.png`);
+  await p.escape();
+  await sleep(300);
+  const closed = await p.eval(state);
+  check(`ride card (${label}): Enter opens the points in place and Tab goes into them; Escape there folds them and gives the focus back to the title, with its ring`,
+    opened.expanded === "true" && opened.shown && opened.focus && opened.wide && inside && closed.expanded === "false" && !closed.shown && closed.focus && closed.ring && closed.seen, JSON.stringify({ opened, inside, closed }));
+  await p.close();
+}
+
+// ---- 1b3. One Start at a time on a phone: a card open on the map takes the bar away, and the route card's own Start
+// (styles.css .bar-away) stands in for it. On a computer, the bar with Redo in it too is one row ----
+if (mine(2)) {
+  const starts = `(() => { const seen = (e) => !!e && e.checkVisibility({ visibilityProperty: true });
+    return { card: seen(document.querySelector('.route-section .start-button.bar-away')), bar: seen(document.querySelector('.plan-map-bar')) }; })()`;
+  const p = await open({ width: 390, height: 844, mobile: true, ride: false });
+  const before = await p.eval(starts);
+  await p.eval("document.querySelectorAll('.junction-item')[0].click(); true");
+  await sleep(1200);
+  const popup = await p.eval("!!document.querySelector('.maplibregl-popup')");
+  const during = await p.eval(starts);
+  await p.escape();
+  await sleep(300);
+  const after = await p.eval(starts);
+  check("plan bar (phone): with a card open on the map the route card's Start shows and the bar does not; otherwise the bar alone",
+    popup && during.card && !during.bar && [before, after].every((x) => !x.card && x.bar), JSON.stringify({ popup, before, during, after }));
+  await p.close();
+  const wide = await open({ width: 1366, height: 900, ride: false, suggester: true });
+  await wide.eval("document.querySelector('.plan-map-bar button[aria-label=\"Clear the plan\"]').click(); true");
+  await sleep(600);
+  await wide.eval("document.querySelector('.plan-map-bar button[data-history=undo]').click(); true");
+  await wide.waitFor("!!document.querySelector('.plan-map-bar .plan-bar-start') && !!document.querySelector('.plan-map-bar .save-route-open')", 15000);
+  await sleep(400);
+  const row = await wide.eval("[...document.querySelectorAll('.plan-map-bar button')].map((b) => { const r = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label') || b.textContent.trim(), mid: Math.round(r.top + r.height / 2) }; })");
+  const names = row.map((x) => x.name);
+  check("plan bar (1366 px): with Redo, Save route and Start ride in it, it is one row",
+    ["Redo", "Save route", "Start ride"].every((x) => names.includes(x)) && Math.max(...row.map((x) => x.mid)) - Math.min(...row.map((x) => x.mid)) <= 4, JSON.stringify(row));
+  await wide.close();
+}
+
 // ---- 1c. Save route in the big button's place (the owner, 2026-10-21): signed in, a route up to date and chosen (one
 // route is chosen as drawn) shows Save route there; it opens the name form, and a change brings Update route back ----
 if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, mobile: true }], ["computer", { width: 1280, height: 900 }]]) {
@@ -398,12 +462,13 @@ if (mine(1)) {
   const p = await open({ route: S_CHOICES, hash: hashFor("trailmaxxing", 100), ride: false, suggester: true });
   const has = () => p.eval("!!document.querySelector('.plan-map-bar .save-route-open')");
   const before = await has();
+  const start = await p.eval("!!document.querySelector('.plan-map-bar .plan-bar-start')");
   await p.eval("(() => { const d = document.querySelector('fieldset.candidates')?.closest('details'); if (d && !d.open) d.querySelector('summary').click(); return true; })()");
   await sleep(200);
   await p.eval("document.querySelectorAll('fieldset.candidates input')[1].click(); true");
   await sleep(400);
   const after = await has();
-  check("plan bar: with routes to choose from, Save route shows only once one is chosen", before === false && after === true, JSON.stringify({ before, after }));
+  check("plan bar: with routes to choose from, Save route shows only once one is chosen, Start ride at once", before === false && start && after === true, JSON.stringify({ before, start, after }));
   await p.close();
 }
 
@@ -453,26 +518,27 @@ if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, m
   // The popup's code loads on the first press, so wait for it, not for a fixed time.
   await p.waitFor("document.querySelector('.load-route-dialog')?.open", 10000);
   await sleep(300);
-  // Load route's popup (the owner, 2026-10-22): signed out, Sign in with Discord (its logo) first, then Open GPX file.
-  const popup = await p.eval("(() => { const d = document.querySelector('.load-route-dialog'); const s = document.getElementById('sheet-gpx'); const tall = [...d.querySelectorAll('.load-route-top a, .load-route-top button')].map((x) => Math.round(x.getBoundingClientRect().height)); return { open: !!d?.open, items: [...d.querySelectorAll('.load-route-top a, .load-route-top button')].map((x) => x.textContent.trim()), logo: !!d.querySelector('.load-route-sign-in svg.discord-logo'), href: d.querySelector('.load-route-sign-in')?.getAttribute('href'), focus: document.activeElement?.textContent.trim(), tall, sheet: !!s && !s.hidden }; })()");
+  // Load route's popup (the owner, 2026-10-22): signed out, its name focused, Close, Sign in with
+  // Discord (its logo), then Open GPX file.
+  const popup = await p.eval("(() => { const d = document.querySelector('.load-route-dialog'); const s = document.getElementById('sheet-gpx'); const tall = [...d.querySelectorAll('.load-route-top a, .load-route-top button')].map((x) => Math.round(x.getBoundingClientRect().height)); return { open: !!d?.open, items: [...d.querySelectorAll('.load-route-top a, .load-route-top button')].map((x) => x.getAttribute('aria-label') ?? x.textContent.trim()), logo: !!d.querySelector('.load-route-sign-in svg.discord-logo'), href: d.querySelector('.load-route-sign-in')?.getAttribute('href'), focus: document.activeElement?.textContent.trim(), tall, sheet: !!s && !s.hidden }; })()");
   const named = await axNode(p, ".load-route-dialog");
-  await p.eval("document.querySelector('.load-route-dialog .load-route-gpx').click(); true");
-  await sleep(300);
-  // Open GPX file asks the ride type and how the file is followed first, the ride type focused.
-  const ask = await p.eval("(() => { const d = document.querySelector('.load-route-dialog'); return { heading: d.querySelector('h2')?.textContent.trim(), focus: document.activeElement?.tagName, options: d.querySelectorAll('select option').length, transit: !!d.querySelector('select option[value=bike-transit]'), radios: [...d.querySelectorAll('input[type=radio]')].map((r) => [r.parentElement.querySelector('.load-route-name').textContent.trim(), r.checked]), choose: d.querySelector('button[type=submit]')?.textContent.trim() }; })()");
+  // Its file picked, Open GPX file asks the ride type and how the file is followed, the ride type focused.
+  await p.eval("(() => { const input = document.querySelector('.load-route-dialog input[type=file]'); const files = new DataTransfer(); files.items.add(new File(['<gpx version=\"1.1\" creator=\"x\" xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><trkseg><trkpt lat=\"38.9\" lon=\"-77.05\"/><trkpt lat=\"38.91\" lon=\"-77.04\"/></trkseg></trk></gpx>'], 'Parade.gpx')); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
+  await p.waitFor("!!document.querySelector('.load-route-dialog select')", 10000);
+  const ask = await p.eval("(() => { const d = document.querySelector('.load-route-dialog'); return { heading: d.querySelector('h2')?.textContent.trim(), focus: document.activeElement?.tagName, options: d.querySelectorAll('select option').length, transit: !!d.querySelector('select option[value=bike-transit]'), radios: [...d.querySelectorAll('input[type=radio]')].map((r) => [r.parentElement.querySelector('.load-route-name').textContent.trim(), r.checked]), buttons: [...d.querySelectorAll('button')].map((x) => x.textContent.trim()) }; })()");
   await p.escape();
   await sleep(300);
   const stepBack = await p.eval("({ open: document.querySelector('.load-route-dialog').open, focus: document.activeElement === document.querySelector('.load-route-dialog .load-route-gpx') })");
   await p.escape();
   await sleep(300);
   const closed = await p.eval("({ closed: !document.querySelector('.load-route-dialog').open, focus: document.activeElement === document.querySelector('.plan-map-bar .plan-bar-load') })");
-  check(`plan bar (${label}): an empty plan offers Load route big at the top of the map, and it opens a popup named Load route (not Save & load) with Sign in with Discord (logo, focused) and Open GPX file, big`,
+  check(`plan bar (${label}): an empty plan offers Load route big at the top of the map, and it opens a popup named Load route (not Save & load) its name focused, with Close, Sign in with Discord (logo), big, and Open GPX file`,
     load.name === "Load route" && load.h >= 52 && popup.open && !popup.sheet && named?.role === "dialog" && named?.name === "Load route" &&
-      JSON.stringify(popup.items) === JSON.stringify(["Sign in with Discord", "Open GPX file"]) && popup.logo && popup.href === "/auth/login" && popup.focus === "Sign in with Discord" && popup.tall.every((h) => h >= 52),
+      JSON.stringify(popup.items) === JSON.stringify(["Close", "Sign in with Discord", "Open GPX file"]) && popup.logo && popup.href === "/auth/login" && popup.focus === "Load route" && popup.tall.every((h) => h >= 44) && popup.tall[1] >= 52,
     JSON.stringify({ load, popup, named: [named?.role, named?.name] }));
-  check(`load route (${label}): Open GPX file asks the ride type (no transit types) and Snap to roads or Exactly as drawn first; Escape steps back, then closes to Load route`,
-    ask.heading === "Open GPX file" && ask.focus === "SELECT" && ask.options > 3 && !ask.transit &&
-      JSON.stringify(ask.radios) === JSON.stringify([["Snap to roads", true], ["Exactly as drawn", false]]) && ask.choose === "Choose file" &&
+  check(`load route (${label}): a file picked asks the ride type (no transit types) and Snap to roads or Exactly as drawn before it opens; Escape steps back, then closes to Load route`,
+    ask.heading === "Parade" && ask.focus === "SELECT" && ask.options > 3 && !ask.transit &&
+      JSON.stringify(ask.radios) === JSON.stringify([["Snap to roads", true], ["Exactly as drawn", false]]) && JSON.stringify(ask.buttons) === JSON.stringify(["Open", "Back"]) &&
       stepBack.open && stepBack.focus && closed.closed && closed.focus,
     JSON.stringify({ ask, stepBack, closed }));
   await p.close();
@@ -488,10 +554,10 @@ if (mine(1)) {
   await media(p, {});
   const id = "a".repeat(32);
   await p.s("Page.navigate", { url: `http://127.0.0.1:${PORT}/?route=${id}${hash}&route=${id}` });
-  await p.waitFor("!!document.querySelector('.go-chips .save-route-chip')", 30000);
-  await p.eval("document.querySelector('.go-chips .save-route-chip').click(); true");
-  await p.waitFor("(() => { const t = document.querySelector('.go-chips .save-route-said')?.textContent.trim() ?? ''; return t !== '' && !/^Keeping/.test(t); })()", 30000);
-  const kept = await p.eval("(() => { const s = document.querySelector('.go-chips .save-route-said'); return { form: !!document.querySelector('.go-chips .save-route-form'), said: s?.textContent.trim() ?? '', sync: s?.querySelector('a.save-route-sync')?.textContent.trim() ?? null }; })()");
+  await p.waitFor("!!document.querySelector('.go-start .save-route-chip')", 30000);
+  await p.eval("document.querySelector('.go-start .save-route-chip').click(); true");
+  await p.waitFor("(() => { const t = document.querySelector('.go-start .save-route-said')?.textContent.trim() ?? ''; return t !== '' && !/^Keeping/.test(t); })()", 30000);
+  const kept = await p.eval("(() => { const s = document.querySelector('.go-start .save-route-said'); return { form: !!document.querySelector('.go-start .save-route-form'), said: s?.textContent.trim() ?? '', sync: s?.querySelector('a.save-route-sync')?.textContent.trim() ?? null }; })()");
   check("shared link: signed out in Go, Save keeps the route on this device, with Sign in to sync", !kept.form && kept.sync === "Sign in to sync", JSON.stringify(kept));
   await p.close();
 }
@@ -618,7 +684,7 @@ if (mine(5)) {
 }
 
 // ---- 4. The credits at 375 px ----
-if (mine(13)) for (const [width, height] of [[375, 812], [320, 800]]) {
+if (mine(15)) for (const [width, height] of [[375, 812], [320, 800]]) {
   const p = await open({ route: S_TRAIL, hash: hashFor("trailmaxxing", 100), width, height, mobile: true });
   const credits = await p.eval(`(() => { const a = document.querySelector('.maplibregl-ctrl-attrib'); const r = a.getBoundingClientRect();
     const nav = document.querySelector('.maplibregl-ctrl-top-right').getBoundingClientRect();
@@ -643,6 +709,12 @@ if (mine(13)) for (const [width, height] of [[375, 812], [320, 800]]) {
   const opened = await p.eval(`(() => { const a = document.querySelector('.maplibregl-ctrl-attrib'); const nav = document.querySelector('.maplibregl-ctrl-top-right').getBoundingClientRect(); const r = a.getBoundingClientRect();
     return { shown: a.classList.contains('maplibregl-compact-show'), clearOfNav: r.top > nav.bottom, links: [...a.querySelectorAll('a')].length }; })()`);
   check(`credits at ${width} px: the i opens the full credits, clear of the zoom buttons`, opened.shown && opened.clearOfNav && opened.links >= 2, JSON.stringify(opened));
+  // Plan's tips there are closed, their buttons beside them, so the credits stay near the top (no wall of text).
+  const tips = await p.eval(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(); const fold = document.querySelector('.map-info-tips details');
+    return { closed: !fold.open, tips: Math.round(box('.map-info-tips summary').height), access: Math.round(box('.map-info-tips .access-toggle').height),
+      down: Math.round(box('.map-info-body .maplibregl-ctrl-attrib-inner').top - box('.map-info-guides').bottom) }; })()`);
+  check(`credits at ${width} px: Tips is closed, it and Accessibility mode are 44 px tall, and the credits are within 120 px of the guides button`,
+    tips.closed && tips.tips >= 44 && tips.access >= 44 && tips.down <= 120, JSON.stringify(tips));
   await p.shot(`${SHOTS}/credits_${width}_opened.png`);
   if (width === 320) {
     await p.eval("document.querySelector('.maplibregl-ctrl-attrib-button').click(); document.querySelector('.junction-list').scrollIntoView({ block: 'start' }); true");
@@ -1446,7 +1518,7 @@ if (mine(10)) {
   // Plan starts as a loop (Stephen 2026-10-20: "For plan we should do loop as default").
   check("loop first: with no point placed the choice is in the page, Loop chosen (Plan starts as a loop)", JSON.stringify(start) === JSON.stringify([false, true, false]), JSON.stringify(start));
   const place = await p.eval("(() => { const t = document.querySelector('fieldset.loop-ways'); const i = t.closest('section'); const r = t.getBoundingClientRect(); return { inPoints: i?.getAttribute('aria-labelledby') === 'points-heading', afterSearch: !!t.closest('.section-head'), outsideRide: !t.closest('.ride-settings-body'), shown: r.height > 0, row: Math.min(...[...t.querySelectorAll('.loop-way')].map((x) => Math.round(x.getBoundingClientRect().height))) }; })()");
-  check("loop first: it is in the Points section, in its head row (UI-CLEANUP: Swap, Loop, Edit, Info), and not behind the Ride line's Edit", place.inPoints && place.afterSearch && place.outsideRide && place.shown, JSON.stringify(place));
+  check("loop first: it is in the Points section, in its head row, and not behind the Ride line's Edit", place.inPoints && place.afterSearch && place.outsideRide && place.shown, JSON.stringify(place));
   check("loop first: each choice is a 44 px target", place.row >= 44, `${place.row} px`);
   // Every live region in the page, not only the first one found: the road panel's dialog holds a
   // status region of its own (S1) ahead of the page's in the document, and "once" means once in all of them.
@@ -1471,7 +1543,7 @@ if (mine(10)) {
   const said = await p.eval("window.__said");
   check("loop first: One way and Loop are each announced once", said.filter((t) => t.includes(FIRST_HINT)).length === 1 && said.filter((t) => t.includes("Loop off")).length === 1 && said.length === 2, JSON.stringify(said));
   check("loop first: choosing plans nothing, and the focus stays on Loop", p.routeRequests === 0 && (await p.eval(`document.activeElement === ${RADIOS}[1]`)), `${p.routeRequests} plans`);
-  check("loop first: the empty-plan words do not send the rider to the Ride line", !/Edit button|ride settings/.test(await p.eval("document.querySelector('.tips-body').textContent")), "");
+  check("loop first: the empty-plan words do not send the rider to the Ride line", !/Edit button|ride settings/.test(await p.eval("document.querySelector('.map-info-tips').textContent")), "");
   await p.close();
 }
 if (mine(1)) {
@@ -1486,10 +1558,10 @@ if (mine(1)) {
   await p.close();
 }
 if (mine(9)) {
-  // With a route shown and the points compact, the choice is still there (it sits outside what Edit points hides).
+  // On a computer the points stay open with a route shown, the choice with them (a phone's ride card has its own button).
   const p = await open({ ride: false });
   const compact = await p.eval("(() => { const s = document.querySelector('#points-search'); const t = document.querySelector('fieldset.loop-ways'); return { searchHidden: s.hidden, box: !!t && t.getBoundingClientRect().height > 0 }; })()");
-  check("loop first: with a route shown and the points compact, the search stays open (more stops by search) and How the ride ends stays", !compact.searchHidden && compact.box, JSON.stringify(compact));
+  check("loop first: with a route shown on a computer, the search stays open (more stops by search) and How the ride ends stays", !compact.searchHidden && compact.box, JSON.stringify(compact));
   // The Plan button: first in the bar, current on the planner, returns from a sheet to the planner's heading.
   const bar = await p.eval("[...document.querySelectorAll('.bar-button')].map((x) => ({ text: x.querySelector('span').textContent, current: x.getAttribute('aria-current') }))");
   check("plan: five buttons, Planner first and current on the planner, the others not", bar.length === 5 && bar[0].text === "Planner" && bar[0].current === "true" && bar.slice(1).every((x) => !x.current), JSON.stringify(bar));
@@ -2456,7 +2528,7 @@ if (mine(34)) {
     crosshair: !!document.querySelector('.crosshair') })`);
   check("accessibility mode: off by default, so no Map tools, nothing kept and the switch not pressed",
     offState.tools === 0 && offState.stored === null && offState.link === "false", JSON.stringify(offState));
-  const tipsOff = await p.eval("(() => { const t = document.querySelector('.tips-toggle'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); return [...document.querySelectorAll('.tips-body .hint')].map((h) => h.textContent).join(' | '); })()");
+  const tipsOff = await p.eval("(() => { return [...document.querySelectorAll('.map-info-tips .hint')].map((h) => h.textContent).join(' | '); })()");
   check("accessibility mode: with it off, the help says to turn it on before Map tools, and the keys still work (I, arrows)",
     /press I for the road at the center of the map, or turn on accessibility mode and open Map tools/.test(tipsOff) &&
       // P8's help: one short line each.
@@ -2471,7 +2543,7 @@ if (mine(34)) {
   const onState = await p.eval(`({ toggle: document.querySelector('.map-tools-toggle')?.textContent ?? '', focus: document.activeElement === document.querySelector('.map-tools-toggle'),
     expanded: document.querySelector('.map-tools-toggle')?.getAttribute('aria-expanded'), stored: localStorage.getItem('routemaker.accessMode'),
     link: document.querySelector('.access-link').getAttribute('aria-pressed'), hash: location.hash.length > 1, tips: document.querySelector('.access-toggle')?.getAttribute('aria-pressed') ?? '' })`);
-  check("accessibility mode: Enter on the switch turns it on, Map tools appears closed and takes the focus, the switch and the More tips switch are pressed, and it is kept",
+  check("accessibility mode: Enter on the switch turns it on, Map tools appears closed and takes the focus, the switch and the one in Help's tips are pressed, and it is kept",
     onState.toggle === "Map tools" && onState.focus && onState.expanded === "false" && onState.stored === "on" && onState.link === "true" &&
       onState.tips === "true" && onState.hash, JSON.stringify(onState));
   const saidOn = await p.eval("[...document.querySelectorAll('.visually-hidden[role=status]')].map((x) => x.textContent.trim()).join(' | ')");
@@ -2492,16 +2564,15 @@ if (mine(34)) {
     said: [...document.querySelectorAll('.visually-hidden[role=status]')].map((x) => x.textContent.trim()).join(' | '), crosshair: !!document.querySelector('.crosshair') })`);
   check("accessibility mode: Enter on the switch again turns it off - Map tools goes, the focus stays on the switch, not pressed, it says so",
     offAgain.tools === 0 && offAgain.stored === "off" && offAgain.link === "false" && offAgain.focus && /Accessibility mode off: high contrast and large ride text are off, and Map tools is hidden\./.test(offAgain.said) && !offAgain.crosshair, JSON.stringify(offAgain));
-  // The switch in "More tips" does the same and leaves the focus where it is.
-  // More tips is inside the points, which a shown route folds behind Edit points.
-  await p.eval("(() => { const e = document.querySelector('.edit-points'); if (e && e.getAttribute('aria-expanded') === 'false') e.click(); const t = document.querySelector('.tips-toggle'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); return true; })()");
+  // The switch in Plan's tips, in the map's Help, does the same and leaves the focus where it is.
+  await p.eval("document.querySelector('.maplibregl-ctrl-attrib-button').click(); true");
   await sleep(200);
   await p.eval("document.querySelector('.access-toggle').focus(); true");
   await p.enter();
   await sleep(300);
   const viaTips = await p.eval(`({ tools: document.querySelectorAll('.map-tools-toggle').length, label: document.querySelector('.access-toggle').getAttribute('aria-pressed'),
     focus: document.activeElement === document.querySelector('.access-toggle'), link: document.querySelector('.access-link').getAttribute('aria-pressed'), stored: localStorage.getItem('routemaker.accessMode') })`);
-  check("accessibility mode: the switch in More tips turns it on too, and keeps the focus on itself",
+  check("accessibility mode: the switch in Help's tips turns it on too, and keeps the focus on itself",
     viaTips.tools === 1 && viaTips.label === "true" && viaTips.focus && viaTips.link === "true" && viaTips.stored === "on", JSON.stringify(viaTips));
   // Map tools (OWNER-DECISIONS 450): one small visible button with the map's zoom buttons, a disclosure
   // of plain buttons holding the two map-center actions; nothing of them in the planner.
@@ -2577,7 +2648,7 @@ if (mine(34)) {
   check("road panel: Add as stop asks the stop's name (Name this stop, the box focused), then puts the spot in the plan as a stop, says so, closes, and gives the focus back",
     named?.role === "dialog" && named?.name === "Name this stop" && askName.focus === "Name (optional)" && askName.pins === top.pins &&
       placed.closed && placed.pins === top.pins + 1 && /^Stop \d set here\.$/.test(placed.said) && placed.focus === "Map tools", JSON.stringify({ named, askName, placed }));
-  const TIPS = "(() => { const t = document.querySelector('.tips-toggle'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); return [...document.querySelectorAll('.tips-body .hint')].map((h) => h.textContent).join(' | '); })()";
+  const TIPS = "(() => { return [...document.querySelectorAll('.map-info-tips .hint')].map((h) => h.textContent).join(' | '); })()";
   const tip = await p.eval(TIPS);
   // P8: the touch line is shown on a phone, in the mouse line's place, so it is read on a phone page.
   const phone = await open({ width: 375, height: 812, mobile: true, ride: false });
@@ -3069,7 +3140,7 @@ if (mine(44)) {
   // The cues as Settings > Ride mode would have them (Both, Full): Plan's Start ride asks nothing and uses them.
   await p.s("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem('routemaker.ride', '{"output":"both","verbosity":"full","chosen":true}'); } catch {}` });
   await p.s("Page.navigate", { url: `${ORIGIN}/${hash}` });
-  if (!(await p.waitFor("!!document.querySelector('.start-ride button')", 40000))) throw new Error("no Start ride button");
+  if (!(await p.waitFor("!!document.querySelector('.plan-map-bar .plan-bar-start')", 40000))) throw new Error("no Start ride button");
   await sleep(800);
   // The plan as the address bar holds it once shown (the app writes its stops as q= since 0bae793c, not the p= opened).
   const shownHash = await p.eval("location.hash");
@@ -3081,7 +3152,7 @@ if (mine(44)) {
   // start"): no question between, as in Go.
   // Motion on from before the click, so the first fix eases in too (see below).
   await p.s("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
-  await p.eval("document.querySelector('.start-ride button').click(); true");
+  await p.eval("document.querySelector('.plan-map-bar .plan-bar-start').click(); true");
   // A phone's first fixes come close together: each one while the camera still eases in must not stop it part way, so
   // the ride starts closed in on the rider, not at the plan's overview zoom (the owner, 2026-12-03: "it starts at max
   // zoom instead of closer in"). The fixes 150 ms and 2 m apart, with motion on (the check's reduced motion jumps, which
@@ -4390,11 +4461,11 @@ if (mine(6)) {
   const after = await p.eval("({ prompted: window.__prompted, focus: document.activeElement?.textContent, gone: !document.querySelector('#sheet-settings button.install-app'), said: window.__said })");
   check("install: Tab reaches the button and Enter opens the browser's own dialog, once", reached && after.prompted === 1, JSON.stringify({ reached, prompted: after.prompted }));
   check("install: dismissed, the button is gone, the focus is on the section's heading and the outcome is said politely", after.gone && after.focus === "Install the app" && after.said.some((t) => t.startsWith("Not installed.")), JSON.stringify(after));
-  // More tips carries the same offer while the browser holds a prompt.
+  // Plan's tips, in the map's Help, carry the same offer while the browser holds a prompt.
   await p.eval(`(() => { const e = new Event("beforeinstallprompt", { cancelable: true }); e.prompt = async () => {}; e.userChoice = Promise.resolve({ outcome: "accepted" }); window.dispatchEvent(e); return true; })()`);
   await sleep(200);
-  const tips = await p.eval("[...document.querySelectorAll('.tips-body button.install-app')].map((b) => b.textContent)");
-  check("install: More tips offers the same button", JSON.stringify(tips) === JSON.stringify(["Install RouteMaker"]), JSON.stringify(tips));
+  const tips = await p.eval("[...document.querySelectorAll('.map-info-tips button.install-app')].map((b) => b.textContent)");
+  check("install: Help's tips offer the same button", JSON.stringify(tips) === JSON.stringify(["Install RouteMaker"]), JSON.stringify(tips));
   await p.eval("window.dispatchEvent(new Event('appinstalled')); true");
   await sleep(200);
   const installed = await p.eval("({ note: document.querySelector('#sheet-settings .install-offer .hint')?.textContent, buttons: document.querySelectorAll('button.install-app').length })");
@@ -4402,12 +4473,12 @@ if (mine(6)) {
   await p.close();
 }
 if (mine(1)) {
-  // iOS has no prompt: the one line, in Settings and More tips.
+  // iOS has no prompt: the one line, in Settings and in Help's tips.
   const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Mobile/15E148 Safari/604.1";
   const p = await open({ ride: false, junctions: false, width: 375, height: 812, mobile: true, before: (q) => q.s("Emulation.setUserAgentOverride", { userAgent: iphone, platform: "iPhone" }) });
   await openSheet(p, "Settings");
-  const ios = await p.eval("({ settings: document.querySelector('#sheet-settings .install-ios')?.textContent, tips: document.querySelector('.tips-body .install-ios')?.textContent, buttons: document.querySelectorAll('button.install-app').length, fit: (() => { const s = document.querySelector('#sheet-settings'); return s.scrollWidth <= s.clientWidth + 1; })() })");
-  check("install on an iPhone: the Share line in Settings and More tips, no button, nothing spilling sideways at 375 px",
+  const ios = await p.eval("({ settings: document.querySelector('#sheet-settings .install-ios')?.textContent, tips: document.querySelector('.map-info-tips .install-ios')?.textContent, buttons: document.querySelectorAll('button.install-app').length, fit: (() => { const s = document.querySelector('#sheet-settings'); return s.scrollWidth <= s.clientWidth + 1; })() })");
+  check("install on an iPhone: the Share line in Settings and Help's tips, no button, nothing spilling sideways at 375 px",
     /Press Share, then Add to Home Screen\.$/.test(ios.settings ?? "") && ios.tips === "To install RouteMaker: Press Share, then Add to Home Screen." && ios.buttons === 0 && ios.fit, JSON.stringify(ios));
   await p.shot(`${SHOTS}/install_ios_375.png`);
   await p.close();
@@ -4525,11 +4596,11 @@ if (mine(19)) {
 if (mine(16)) {
   const p = await open({ route: S_AVOID });
   const notice = await p.eval(`(() => { const n = document.querySelector('.avoid-notice'); const s = document.querySelector('.summary');
-    const start = document.querySelector('.summary .start-button'); const bar = document.querySelector('.summary .stress-bar');
+    const start = document.querySelector('.summary .route-actions'); const bar = document.querySelector('.summary .stress-bar');
     return n && { role: n.getAttribute('role'), text: n.textContent, beforeSummary: !!start && !!(n.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING),
       firstInRoute: !!bar && !!(bar.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) && [...document.querySelectorAll('.summary .alert-more')].every((e) => !(e.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING)),
       symbolHidden: n.querySelector('.avoid-symbol')?.getAttribute('aria-hidden') === 'true' }; })()`);
-  check("avoid: the notice is the route's first warning line, under the stress bar and ahead of Start (the approved mockup), as an alert (announced first, 335)", notice && notice.role === "alert" && notice.beforeSummary && notice.firstInRoute, JSON.stringify(notice));
+  check("avoid: the notice is the route's first warning line, under the stress bar and ahead of the route's buttons, as an alert (announced first, 335)", notice && notice.role === "alert" && notice.beforeSummary && notice.firstInRoute, JSON.stringify(notice));
   check("avoid: the notice says the junction and the reason, and its symbol is hidden from assistive technology", notice && /This route goes through an Avoid-rated junction: Main St and 1st Ave, no gap in fast traffic\./.test(notice.text) && notice.symbolHidden, JSON.stringify(notice));
   // UI-CLEANUP (the owner's choice 5): one line; the offer is "Avoid it" with how much longer, described by its whole sentence.
   const offerAx = await axNode(p, ".avoid-notice .avoid-it");
@@ -4707,8 +4778,6 @@ if (mine(1)) {
 // ---- The Mass Ride's stops on federal land and its parkway stretches (item 239) ----
 if (mine(6)) {
   const p = await open({ route: S_MASS_FEDERAL, hash: hashFor("mass-ride", 0) });
-  // The points list is behind "Edit points" once a route is shown (312).
-  await p.eval("(() => { const b = document.querySelector('.edit-points'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()");
   await p.waitFor("!!document.querySelector('ol.points .point-federal')", 10000);
   const rows = await p.eval(`[...document.querySelectorAll('ol.points li')].map((li) => ({ role: li.querySelector('.point-name')?.textContent,
     warning: li.querySelector('.point-federal')?.textContent ?? null, beforeRemove: !!li.querySelector('.point-federal + button'),
@@ -4950,40 +5019,64 @@ async function bare({ width = 390, height = 844, mobile = true, hash = "", sugge
   return p;
 }
 const modeNow = "(() => [...document.querySelectorAll('.mode-switch')].filter((g) => g.getClientRects().length).map((g) => [...g.querySelectorAll('.mode-button')].find((x) => x.getAttribute('aria-pressed') === 'true')?.textContent)[0] ?? null)()";
-if (mine(14)) {
+if (mine(17)) {
   // The owner's choice 1: a phone opens in Go.
   const p = await bare();
   const go = await p.eval(`(() => {
     const top = document.querySelector('nav.go-top'); const names = (sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent.trim());
     return { mode: ${modeNow}, top: !!top, bar: !!document.querySelector('.bottom-bar'), topButtons: [...top.querySelectorAll('button')].map((x) => x.textContent.trim()),
+      column: (() => { const [out, here] = ['.maplibregl-ctrl-zoom-out', '.maplibregl-ctrl-top-right .go-locate'].map((q) => document.querySelector(q)?.getBoundingClientRect()); return !!out && !!here && here.top >= out.bottom && here.width >= 44 && here.height >= 44 && Math.abs(here.right - out.right) <= 2; })(),
       chips: names('.go-places .place-chip'), rides: names('.go-sheet .ride-type-way'), search: !!document.querySelector('.go-sheet input[type=search], .go-sheet input[role=combobox], .go-sheet input'),
       small: [...document.querySelectorAll('.go-top button, .go-sheet button, .go-sheet input')].filter((e) => e.getClientRects().length && (e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().width < 44)).map((e) => e.className + ':' + e.textContent.trim()),
       scroll: document.documentElement.scrollWidth > innerWidth }; })()`);
   // Roam went under More (intuitiveness review, Go, #1395), first there: a ride with no destination is rarer than a place.
-  check("go: a phone with no link opens in Go: Settings, the Go/Plan switch (Go pressed), Layers and Locate over the map, and no bottom bar",
-    go.mode === "Go" && go.top && !go.bar && JSON.stringify(go.topButtons) === JSON.stringify(["Settings", "Go", "Plan", "Layers", "Locate"]), JSON.stringify(go));
-  // More, with Repair and Sights behind it, follow the four since 2b38bf1c ("Go: Repair and Sights behind More"),
-  // and Metro first behind it since Stephen 2026-10-19 ("Metro stops should be on the list in more").
-// Featured routes joined them last in v0.12.1 (#456); Saved routes before it (Stephen 2026-10-26). The 2026-10-28 audit:
-  // Food is "Eat" (P2: it lists places to eat);
-  // Sights is "Places to see" and Saved routes "Load route" (P12).
-  check("go: the sheet has Where to?, the place chips Home, Eat, Water and Restroom (no Work), then More with Roam, Metro, Repair, Places to see, Load route and Featured routes, and one button for the ride type, Everyday (the owner, 2026-12-23)",
-    go.search && JSON.stringify(go.chips) === JSON.stringify(["Home", "Eat", "Water", "Restroom", "More", "Roam", "Metro", "Repair", "Places to see", "Load route", "Featured routes"]) && JSON.stringify(go.rides) === JSON.stringify(["Ride type Everyday"]), JSON.stringify(go));
-  // More > Load route (Stephen 2026-10-26; P12: it was Saved routes): Load route's popup, one title; Escape gives the focus back.
-  await p.eval("document.querySelector('.go-sheet .go-more').click(); true");
-  await sleep(200);
-  await p.eval("[...document.querySelectorAll('.go-more-row .place-chip')].find((c) => c.textContent.trim() === 'Load route').focus(); true");
+  check("go: a phone with no link opens in Go: Settings, the Go/Plan switch (Go pressed) and Layers over the map, Locate under + and −, and no bottom bar",
+    go.mode === "Go" && go.top && !go.bar && JSON.stringify(go.topButtons) === JSON.stringify(["Settings", "Go", "Plan", "Layers"]) && go.column === true, JSON.stringify(go));
+  // Behind More since 2b38bf1c; Load route and Featured routes left it for the start row (the owner, 2026-12-24), open
+  // here since the location is denied. With a route on screen, the X brings them back.
+  check("go: the sheet has Where to?, the place chips Home, Eat, Water and Restroom (no Work), then More with Roam, Metro, Repair and Places to see, and one button for the ride type, Everyday (the owner, 2026-12-23)",
+    go.search && JSON.stringify(go.chips) === JSON.stringify(["Home", "Eat", "Water", "Restroom", "More", "Roam", "Metro", "Repair", "Places to see"]) && JSON.stringify(go.rides) === JSON.stringify(["Ride type Everyday"]), JSON.stringify(go));
+  const routeTiles = await p.eval("[...document.querySelectorAll('.go-route-tiles > *')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(r.top), Math.round(r.width)]; })");
+  check("go: with no location the start box is open, with Load route and Featured routes as two equal tiles side by side",
+    routeTiles.length === 2 && routeTiles[0][0] === "Load route" && routeTiles[1][0] === "Featured routes" && routeTiles[0][1] === routeTiles[1][1] && Math.abs(routeTiles[0][2] - routeTiles[1][2]) <= 1, JSON.stringify(routeTiles));
+  // Load route's popup (Stephen 2026-10-26), one title; Escape gives the focus back.
+  await p.eval("document.querySelector('.go-route-tiles button').focus(); true");
   await p.enter();
-  await sleep(500);
+  // Its code loads on the first press.
+  await p.waitFor("document.querySelector('.load-route-dialog')?.open", 10000);
+  await sleep(300);
   const savedPopup = await p.eval("(() => { const d = document.querySelector('.load-route-dialog'); return { open: !!d?.open, heading: d?.querySelector('h2')?.textContent.trim(), gpx: !!d?.querySelector('.load-route-gpx') }; })()");
   const savedNamed = await axNode(p, ".load-route-dialog");
   await p.escape();
   await sleep(300);
   const savedBack = await p.eval("({ closed: !document.querySelector('.load-route-dialog').open, focus: document.activeElement?.textContent.trim() })");
-  await p.eval("document.querySelector('.go-sheet .go-more').click(); true");
-  check("go: More > Load route opens Load route's popup named Load route (with Open GPX file); Escape closes it to the chip",
+  check("go: Load route opens Load route's popup named Load route (with a GPX button); Escape closes it to the tile",
     savedPopup.open && savedPopup.heading === "Load route" && savedPopup.gpx && savedNamed?.role === "dialog" && savedNamed?.name === "Load route" && savedBack.closed && savedBack.focus === "Load route",
     JSON.stringify({ savedPopup, savedNamed: [savedNamed?.role, savedNamed?.name], savedBack }));
+  // More: Escape closes it with the focus back on it. Its tiles are even rows, nothing cut or alone across a row, at each size.
+  await p.eval("document.querySelector('.go-sheet .go-more').focus(); true");
+  await p.enter();
+  await sleep(200);
+  const layouts = [];
+  for (const [width, text] of [[393, 100], [360, 100], [360, 130], [320, 100], [320, 200]]) {
+    await p.s("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: true });
+    await p.eval(`document.documentElement.style.fontSize = '${text === 100 ? "" : `${15 * text / 100}px`}'; true`);
+    await sleep(200);
+    layouts.push({ width, text, ...(await p.eval(`(() => { const row = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()); const per = (rs) => rs.filter((r) => Math.abs(r.top - rs[0].top) < 2).length;
+      const all = [...document.querySelectorAll('.go-tiles .place-chip')]; const more = document.querySelector('.go-more').getBoundingClientRect();
+      return { first: per(row('.go-places:not(.go-more-row) .place-chip')), tray: per(row('.go-more-row .place-chip')), moreWide: more.width > innerWidth / 2,
+        bad: all.filter((e) => { const r = e.getBoundingClientRect(); return r.width < 44 || r.height < 44 || r.left < 0 || r.right > innerWidth || e.scrollWidth > e.clientWidth + 1; }).map((e) => e.textContent.trim()) }; })()`)) });
+  }
+  await p.eval("document.documentElement.style.fontSize = ''; true");
+  await p.s("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(200);
+  check("go: the place row is five across, More's tray four, at 360 px and up; larger text or 320 px wraps both to even columns, no tile cut, under 44 px or stretched alone",
+    layouts.every((l) => l.bad.length === 0 && !l.moreWide) && layouts.slice(0, 2).every((l) => l.first === 5 && l.tray === 4) && layouts.slice(2, 4).every((l) => l.first === 3 && l.tray === 2) && layouts[4].first === 2, JSON.stringify(layouts));
+  await p.eval("document.querySelector('.go-more-row .place-chip').focus(); true");
+  await p.escape();
+  await sleep(200);
+  const moreShut = await p.eval("({ shut: document.querySelector('.go-more-row').hidden, focus: document.activeElement?.textContent.trim() })");
+  check("go: Escape closes More with the focus back on it", moreShut.shut && moreShut.focus === "More", JSON.stringify(moreShut));
   const own = await axNode(p, ".go-sheet .ride-type-way");
   check("go: the ride type's button says the one in use", own?.role === "button" && own?.name === "Ride type Everyday", JSON.stringify(own));
   check("go: every control in the top bar and the sheet is 44 px or more each way, and nothing scrolls sideways at 390 px", go.small.length === 0 && !go.scroll, JSON.stringify(go.small));
@@ -5052,9 +5145,9 @@ if (mine(14)) {
 const GO_OFF = "Location off. Type a start, or allow location in site settings.";
 // Go's start (the owner, 2026-10-11 19:53 UTC): the current location by default, asked for only when Go opens.
 const COUNT_GEO = "window.__geo = 0; (() => { const g = navigator.geolocation; if (!g) return; const c = g.getCurrentPosition.bind(g); const w = g.watchPosition.bind(g); g.getCurrentPosition = (...a) => { window.__geo += 1; return c(...a); }; g.watchPosition = (...a) => { window.__geo += 1; return w(...a); }; })();";
-async function goWith(permission, { width = 390, height = 844, mobile = true, hash = "", init = "", route = S_DEFAULT } = {}) {
+async function goWith(permission, { width = 390, height = 844, mobile = true, hash = "", init = "", route = S_DEFAULT, suggester = false } = {}) {
   const p = await newPage(b, { width, height, mobile });
-  await mock(p, typeof route === "function" ? (n) => route(n, p) : route, {});
+  await mock(p, typeof route === "function" ? (n) => route(n, p) : route, { suggester });
   await media(p, {});
   await b.send("Browser.setPermission", { permission: { name: "geolocation" }, setting: permission, origin: `http://127.0.0.1:${PORT}`, browserContextId: p.contextId });
   await p.s("Emulation.setGeolocationOverride", { latitude: 38.9055, longitude: -77.0365, accuracy: 15 });
@@ -5069,15 +5162,49 @@ async function goWith(permission, { width = 390, height = 844, mobile = true, ha
   return p;
 }
 if (mine(2)) {
+  // Signed in, Load route is on the first screen (the owner, 2026-12-24): beside the start's words, or under them.
+  const p = await goWith("granted", { suggester: true });
+  const rows = [];
+  for (const [width, text] of [[393, 100], [360, 100], [360, 130], [320, 100], [320, 200]]) {
+    await p.s("Emulation.setDeviceMetricsOverride", { width, height: 750, deviceScaleFactor: 1, mobile: true });
+    await p.eval(`document.documentElement.style.fontSize = '${text === 100 ? "" : `${15 * text / 100}px`}'; true`);
+    await sleep(200);
+    rows.push({ width, text, ...(await p.eval(`(() => { const [start, load, box] = ['.go-start-open', '.go-load-route', '.go-search input'].map((q) => document.querySelector(q)); const r = (e) => e.getBoundingClientRect(); const words = start.querySelector('span');
+      return { line: Math.abs(r(start).top - r(load).top) < 1, big: [start, load].every((e) => r(e).height >= 44 && r(e).width >= 44), cut: words.scrollWidth > words.clientWidth + 1 || load.scrollWidth > load.clientWidth + 1, one: r(words).height < 1.8 * parseFloat(getComputedStyle(words).lineHeight),
+        clear: r(load).bottom <= r(box).top - 4, wide: document.documentElement.scrollWidth > innerWidth }; })()`)) });
+  }
+  check("go start: signed in, Load route is on the first screen: on the start's line at 393 and 360 px, under it with larger text or at 320 px; 44 px, nothing cut",
+    rows.every((r) => r.big && !r.cut && r.clear && !r.wide) && rows.slice(0, 2).every((r) => r.line && r.one) && rows.slice(2, 4).every((r) => !r.line && r.one), JSON.stringify(rows));
+  await p.eval("document.documentElement.style.fontSize = ''; document.querySelector('.go-start-open').click(); true");
+  await sleep(50);
+  const boxTop = "Math.round(document.querySelector('.go-search input').getBoundingClientRect().top + document.querySelector('.panel-scroll').scrollTop - document.querySelector('.go-start-open').getBoundingClientRect().top)";
+  const before = await p.eval(boxTop);
+  await sleep(1500);
+  const open = await p.eval(`({ after: ${boxTop}, load: [...document.querySelectorAll('.go-sheet button')].filter((e) => e.getClientRects().length && e.textContent.trim() === 'Load route').length, featured: document.querySelectorAll('.go-route-tiles > *').length })`);
+  check("go start: signed in, the opened start has no second Load route, and Where to? does not move as the saved routes come in", open.load === 1 && open.featured === 1 && open.after === before, JSON.stringify({ before, open }));
+  await p.close();
+}
+if (mine(4)) {
   const p = await goWith("granted");
-  const got = await p.eval("({ line: document.querySelector('.go-start-line')?.textContent.trim(), said: window.__said.slice(), geo: window.__geo, hash: location.hash, change: document.querySelector('.go-change-start')?.getAttribute('aria-expanded'), assertive: document.querySelectorAll('[role=alert]:not(:empty)').length })");
+  const got = await p.eval("({ line: document.querySelector('.go-start-line')?.textContent.trim(), said: window.__said.slice(), geo: window.__geo, hash: location.hash, change: document.querySelector('.go-start-open')?.getAttribute('aria-expanded'), assertive: document.querySelectorAll('[role=alert]:not(:empty)').length })");
   check("go start: Go opens with the rider's current location as the start, shown and said politely (\"Start: your current location\"), asked once, and the link holds no position yet",
     got.line === "Start: your current location" && got.said.some((t) => t.includes("Start: your current location.")) && got.geo === 1 && !/[#&][pq]=/.test(got.hash) && got.change === "false" && got.assertive === 0, JSON.stringify(got));
-  // Change start: a typed start replaces the location (its box is a labelled combobox).
-  await p.eval("document.querySelector('.go-change-start').click(); true");
+  // The start row is one button, described as Change start: it opens the start box (a labelled combobox) and leaves the
+  // focus where it is; Escape in the box closes it with the focus back on the row.
+  const row = await axNode(p, ".go-start-open");
+  await p.eval("document.querySelector('.go-start-open').focus(); true");
+  await p.enter();
   await sleep(200);
   const box = await axNode(p, ".go-start-search input");
-  check("go start: Change start opens a box named Start from, described as replacing the location", box?.role === "combobox" && box?.name === "Start from" && /in place of your location/.test(box?.description ?? ""), JSON.stringify(box));
+  const opened = await p.eval("(() => { const s = document.querySelector('.go-start-open').getBoundingClientRect(); const h = document.querySelector('.go-handle').getBoundingClientRect(); const at = (x, y) => document.elementFromPoint(x, y)?.closest('button')?.classList.contains('go-handle'); return { open: document.querySelector('.go-start-open').getAttribute('aria-expanded'), focus: document.activeElement?.className, start: s.height, handle: h.height, handleIsItsOwn: at(h.left + h.width / 2, h.bottom - 2), startIsItsOwn: at(s.left + 60, s.top + 2) === false, edge: getComputedStyle(document.querySelector('.go-start-search input')).borderTopColor === getComputedStyle(document.querySelector('.go-more')).borderTopColor }; })()");
+  check("go start: the start row is a button described as Change start; it opens a box named Start from, described as replacing the location, and keeps the focus",
+    row?.role === "button" && row?.name === "Start: your current location" && row?.description === "Change start" && box?.role === "combobox" && box?.name === "Start from" && /in place of your location/.test(box?.description ?? "") && opened.open === "true" && /go-start-open/.test(opened.focus), JSON.stringify({ row, box, opened }));
+  check("go start: the handle keeps its 44 px in the middle, the start row its 44 px beside it, and the box has the chips' edge", opened.handle >= 44 && opened.start >= 44 && opened.handleIsItsOwn && opened.startIsItsOwn && opened.edge, JSON.stringify(opened));
+  await p.eval("document.querySelector('.go-start-search input').focus(); true");
+  await sleep(200);
+  for (let i = 0; i < 2; i++) { await p.escape(); await sleep(150); }
+  const shut = await p.eval("({ shut: document.querySelector('.go-start-search').hidden, focus: document.activeElement?.className })");
+  check("go start: Escape closes the start row's box with the focus back on the row", shut.shut && /go-start-open/.test(shut.focus), JSON.stringify(shut));
   await p.close();
 }
 if (mine(1)) {
@@ -5121,10 +5248,40 @@ if (mine(1)) {
   const waiting = await p.eval(`({ notice: document.querySelector('.go-notice')?.textContent ?? '', hash: location.hash, box: !document.querySelector('.go-start-search').hidden, line: document.querySelector('.go-start-line')?.textContent.trim(), said: window.__said.slice(${saidBefore}) })`);
   await goPick(p, ".go-start-search", "Dupont");
   const routed = await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
-  const after = await p.eval(`({ dest: document.querySelector('.go-destination-name')?.textContent ?? '', points: ${HASH_STOPS}.length })`);
+  const after = await p.eval(`({ dest: document.querySelector('.go-route-to bdi')?.textContent ?? '', points: ${HASH_STOPS}.length })`);
   check("go start: with the location denied, a destination picked is kept and said (\"To Union Station. Current location not available; type a start.\"), not made the start; a start typed then plans the route to it",
     waiting.notice === "To Union Station. Current location not available; type a start." && waiting.said.some((t) => t.includes("To Union Station.")) && !/[#&][pq]=/.test(waiting.hash) && waiting.box && waiting.line === GO_OFF &&
-      routed && after.dest === "To Union Station" && after.points === 2, JSON.stringify({ waiting, after }));
+      routed && after.dest === "Union Station" && after.points === 2, JSON.stringify({ waiting, after }));
+  await p.close();
+}
+// A route's sheet (the owner, 2026-12-24): one X leaves it, Undo just after brings it back, and the keyboard's focus is
+// never behind the pinned Start ride.
+if (mine(4)) for (const [width, text] of [[390, 100], [320, 200]]) {
+  const p = await goWith("granted", { width, height: 700, init: GEO_TWO });
+  await p.eval(`document.documentElement.style.fontSize = '${15 * text / 100}px'; true`);
+  await goPick(p, ".go-sheet .go-search", "Union");
+  await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
+  await sleep(1500);
+  await p.eval("document.querySelector('.go-leave').focus(); true");
+  const behind = [];
+  let bar = false;
+  for (let i = 0; i < 40 && !bar; i++) {
+    await p.key("Tab", "Tab", 9);
+    await sleep(60);
+    const at = await p.eval("(() => { const e = document.activeElement, r = e.getBoundingClientRect(), s = document.querySelector('.go-summary > .go-start').getBoundingClientRect(); return { bar: !!e.closest('.go-start'), hidden: r.bottom > s.top + 1 && r.top < s.bottom, name: (e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 40) }; })()");
+    bar = at.bar;
+    if (!bar && at.hidden) behind.push(at.name);
+  }
+  check(`go route at ${width} px, ${text}% text: tabbing to Start ride, no focus is behind its bar`, bar && behind.length === 0, JSON.stringify({ bar, behind }));
+  const x = await axNode(p, ".go-leave");
+  const size = await p.eval("(() => { const r = document.querySelector('.go-leave').getBoundingClientRect(); return Math.min(r.width, r.height); })()");
+  await p.eval("document.querySelector('.go-leave').click(); true");
+  await sleep(500);
+  const left = await p.eval(`({ route: !!document.querySelector('.go-summary'), points: ${HASH_STOPS}.length, focus: !!document.activeElement?.closest('.go-search') })`);
+  await p.eval("document.querySelector('.go-handle-ends [data-history=undo]').click(); true");
+  const back = await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
+  check(`go route at ${width} px, ${text}% text: the X, named New destination, leaves for Where to? with the focus in it; Undo brings the route back`,
+    x?.role === "button" && x?.name === "New destination" && size >= 44 && !left.route && left.points < 2 && left.focus && back, JSON.stringify({ x: [x?.role, x?.name], size, left, back }));
   await p.close();
 }
 // A spot on the map itself, above Go's sheet and clear of the controls, pressed with the mouse. A tap in Go opens the
@@ -5202,7 +5359,7 @@ if (mine(1)) {
   await p.close();
 }
 if (mine(3)) {
-  // Review after #127: a press made while Go's Locate (top bar) is still looking waits on Locate's answer. Found, the
+  // Review after #127: a press made while Go's Locate is still looking waits on Locate's answer. Found, the
   // press is routed from the location; not found, the start box asks for a start, shown and said with Locate's own
   // reason (review of #128). The opening look-up fails at once (Go's start: none), and every later one is slow.
   // What the app's own live region says (the app's, not a dialog's or a search's), each change once (window.__said records every region again after each
@@ -5244,7 +5401,7 @@ if (mine(3)) {
   // again (a wait left behind would have swallowed it): here, denied, its notice shown and said.
   const typed = await goWith("denied", { init: SAY_LOG + GEO_TWO + SLOW_DENIED(6000) });
   const t = await pressDuringLocate(typed);
-  await typed.eval("document.querySelector('.go-change-start')?.click(); true");
+  await typed.eval("document.querySelector('.go-start-open')?.click(); true");
   await sleep(200);
   await goPick(typed, ".go-start-search", "Dupont");
   const routedTyped = await typed.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
@@ -5291,9 +5448,9 @@ if (mine(1)) {
   await sleep(300);
   const waiting = await p.eval("document.querySelector('.go-notice')?.textContent ?? ''");
   const routed = await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
-  const after = await p.eval(`({ dest: document.querySelector('.go-destination-name')?.textContent ?? '', points: ${HASH_STOPS}.length })`);
+  const after = await p.eval(`({ dest: document.querySelector('.go-route-to bdi')?.textContent ?? '', points: ${HASH_STOPS}.length })`);
   check("go start: a destination picked while the location is still being found waits (\"To Union Station: finding your location…\") and is routed from the location when it comes",
-    locating === "Start: finding your location…" && /^To Union Station: finding your location/.test(waiting) && routed && after.dest === "To Union Station" && after.points === 2, JSON.stringify({ locating, waiting, after }));
+    locating === "Start: finding your location…" && /^To Union Station: finding your location/.test(waiting) && routed && after.dest === "Union Station" && after.points === 2, JSON.stringify({ locating, waiting, after }));
   await p.close();
 }
 if (mine(1)) {
@@ -5340,7 +5497,8 @@ if (mine(1)) {
   const options = await p.eval("({ routes: !!document.querySelector('.go-routes') ? !document.querySelector('.go-routes').hidden : null, rides: document.querySelector('.go-route-rides .ride-type-way')?.textContent.trim() })");
   await p.eval("document.querySelector('.go-summary .start-button').click(); true");
   taps += 1;
-  await sleep(800);
+  // Its code may still be on its way in (lib/rideCodeWait.ts).
+  await p.waitFor("!!document.querySelector('section.ride')", 8000);
   const riding = await p.eval("({ ride: !!document.querySelector('section.ride') })");
   check("go flow: from opening Go, a typed destination takes 3 taps to ride (Where to?, the place, then Start ride), with no question or sheet between, and the ride type shown at once (the routes list starts closed)",
     routed && riding.ride && taps === 3 && options.routes !== true && options.rides === "Ride type Everyday", JSON.stringify({ taps, options, riding }));
@@ -5491,7 +5649,7 @@ if (mine(5)) {
     await sleep(1500);
   }
   // Metro is its own chip behind More (each chip names its sheet; the Nearest sheet's kind buttons are gone). Pressed
-  // as the Water chip was, also while a route folds the chips behind New destination.
+  // as the Water chip was.
   const openMetro = async () => {
     await p.eval("[...document.querySelectorAll('.go-more-row .place-chip')].find((c) => c.textContent.trim() === 'Metro').click(); true");
     return p.waitFor("document.querySelectorAll('.lettered-marker').length === 3", 20000);
@@ -5515,22 +5673,22 @@ if (mine(5)) {
   check("lettered places: a tap on marker A opens its card (name, Ride here, the focus in it) and does not route by itself", /Metro station$/.test(card.title) && card.action === "Ride here" && card.focused && !card.routed && card.points === 0, JSON.stringify(card));
   await p.eval("document.querySelector('.place-popup .place-card-actions button').click(); true");
   const byTap = await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
-  const tapped = await p.eval("({ sheet: document.getElementById('sheet-nearest').hidden, dest: document.querySelector('.go-destination-name')?.textContent ?? '', markers: document.querySelectorAll('.lettered-marker').length, card: !!document.querySelector('.place-popup') })");
+  const tapped = await p.eval("({ sheet: document.getElementById('sheet-nearest').hidden, dest: document.querySelector('.go-route-to bdi')?.textContent ?? '', markers: document.querySelectorAll('.lettered-marker').length, card: !!document.querySelector('.place-popup') })");
   check("lettered places: the card's Ride here makes it Go's destination and shows the route (the sheet closes, the markers go, the card closes)", byTap && tapped.sheet && /Metro station$/.test(tapped.dest) && tapped.markers === 0 && !tapped.card, JSON.stringify(tapped));
+  // The X, then the letter's key: the chips are the first screen's.
+  await p.eval("document.querySelector('.go-leave').click(); true");
+  await p.waitFor("!!document.querySelector('.go-more-row')", 5000);
   await openMetro();
   const second = await p.eval(`document.querySelector('.lettered-marker[aria-label^="B: "]').getAttribute('aria-label').replace(/^B: /, '').replace(/, [0-9.]+ mi.*$/, '')`);
   await p.eval("document.getElementById('sheet-nearest-title').focus(); true");
-  const saidBefore = await p.eval("window.__said.length");
   await p.key("b", "KeyB", 66);
   await sleep(600);
   const keyCard = await p.eval(`({ action: document.querySelector('.place-popup .place-card-actions button')?.textContent ?? '', focused: document.activeElement?.textContent ?? '', points: ${HASH_STOPS}.length })`);
-  check("lettered places: the B key opens B's card with the focus on Add as stop (a route is shown), and adds nothing by itself", keyCard.action === "Add as stop" && keyCard.focused === "Add as stop" && keyCard.points === 2, JSON.stringify(keyCard));
+  check("lettered places: the B key opens B's card with the focus on Ride here, and routes nothing by itself", keyCard.action === "Ride here" && keyCard.focused === "Ride here" && keyCard.points === 0, JSON.stringify(keyCard));
   await p.key("Enter", "Enter", 13);
-  await sleep(2500);
-  const keyed = await p.eval(`({ sheet: document.getElementById('sheet-nearest').hidden, dest: document.querySelector('.go-destination-name')?.textContent ?? '', points: ${HASH_STOPS}.length, said: window.__said.slice(${saidBefore}) })`);
-  // With a route in Go a chip's place is a stop on it since b51ec7f7 ("Keep adding stops by search, in Plan and in
-  // Go"): the card's Add as stop adds B, said, and the destination stays A.
-  check("lettered places: B's Add as stop puts it on the route shown as a stop, and says so", keyed.sheet && keyed.dest === tapped.dest && keyed.points === 3 && keyed.said.some((t) => t.includes(second)), JSON.stringify({ keyed, second }));
+  await p.waitFor("!!document.querySelector('.go-summary .start-button')", 20000);
+  const keyed = await p.eval(`({ sheet: document.getElementById('sheet-nearest').hidden, dest: document.querySelector('.go-route-to bdi')?.textContent ?? '', points: ${HASH_STOPS}.length })`);
+  check("lettered places: B's Ride here makes it the destination", keyed.sheet && keyed.dest === second && keyed.points === 2, JSON.stringify({ keyed, second }));
   await p.close();
 }
 if (mine(3)) {
@@ -5959,9 +6117,9 @@ if (mine(9)) {
         try { sessionStorage.setItem('routemaker.tab-mode', 'plan'); localStorage.setItem('routemaker.theme', 'phone'); localStorage.setItem('routemaker.ride', '{"output":"text","verbosity":"full","chosen":true}'); } catch {}`,
     });
     await p.s("Page.navigate", { url: `${ORIGIN}/${mass ? hashFor("mass-ride", 0) : hashFor("default", 70)}` });
-    if (!(await p.waitFor("!!document.querySelector('.start-ride button')", 40000))) throw new Error("no Start ride button");
+    if (!(await p.waitFor("!!document.querySelector('.plan-map-bar .plan-bar-start')", 40000))) throw new Error("no Start ride button");
     await sleep(800);
-    await p.eval("document.querySelector('.start-ride button').click(); true");
+    await p.eval("document.querySelector('.plan-map-bar .plan-bar-start').click(); true");
     await p.waitFor("!!document.querySelector('section.ride')", 8000);
     // A Mass Ride asks whether to show you to the others: No.
     await sleep(500);
