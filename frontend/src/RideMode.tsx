@@ -1646,9 +1646,10 @@ export function RideMode({
   // `onward`: a walk or train after the line (lib/onward.ts), whose cues are not measured along it.
   const say = useCallback((events: RideEvent[], onward = false) => {
     // A cue held back by the throttle is said with the distance as it is then (review RIDE-4), from the rider's place.
-    for (const event of events) {
-      // A stop marked done that the line still runs through: ridden past, not arrived at.
-      if (event.cue && markedCue(event.cue)) continue;
+    for (const made of events) {
+      // A stop marked done that the line still runs through: ridden past, not arrived at; a turn said with it alone.
+      const event = made.cue && markedCue(made.cue) ? made.turn : made;
+      if (!event) continue;
       rideCueLog.made(event, onward ? null : rideRef.current.progressM, rideRef.current.fix?.accuracyM ?? 0, Date.now());
       const line = modelRef.current;
       const again =

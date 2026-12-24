@@ -401,7 +401,7 @@ export function rules(model: RideModel, heard: readonly Heard[], speedMs: number
     const head = cue.joined ? [...turns].reverse().find((c) => c.atM < cue.atM && !c.joined) : undefined;
     // Its own warnings (not the "Continue on ..." said after it, which has no phase), and a jog head's early ones.
     const mine = heard.filter(
-      (h) => h.event.phase !== undefined && h.event.cue && (h.event.cue.index === cue.index || (head && h.event.cue.index === head.index && h.event.phase !== "now")),
+      (h) => h.event.phase !== undefined && h.event.cue && (h.event.cue.index === cue.index || h.event.turn?.cue?.index === cue.index || (head && h.event.cue.index === head.index && h.event.phase !== "now")),
     );
     const before = mine.filter((h) => said(h) && (h.startS ?? Infinity) <= arriveS + PASSED_M / speedMs);
     const words = cue.text;

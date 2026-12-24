@@ -67,6 +67,15 @@ test("a turn's arrow on the wrong side is found", () => {
   assert.deepEqual(benchRun(f, 12).findings.filter((x) => x.rule === "side"), []);
 });
 
+test("a turn 75 ft after a stop is told of before its 'Left now', at an everyday speed", () => {
+  const run = benchRun(fixture("capitol-hill-stop"), 12);
+  const turn = run.model.cues.find((c) => c.kind === "turn" && c.index > run.model.cues.find((s) => s.kind === "stop")!.index)!;
+  const told = run.heard.find((h) => h.event.turn?.cue?.index === turn.index)!;
+  assert.match(told.event.spoken, /then left onto 7th Street/);
+  // Cut by "Left now" only once "then left" has been heard.
+  assert.ok((told.endS ?? 0) - (told.startS ?? 0) > "You have reached stop 1, then left".length / 14, `${told.startS} to ${told.endS}`);
+});
+
 test("a turn never said is found", () => {
   const run = benchRun(fixture("dupont-15th-s-st"), 12);
   const turn = run.model.cues.find((c) => c.kind === "turn")!;

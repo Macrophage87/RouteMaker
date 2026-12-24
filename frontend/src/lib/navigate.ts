@@ -340,6 +340,12 @@ export const WALK_ADVANCE_MIN_M = 60;
 export const WALK_PREPARE_MIN_M = 20;
 export const WALK_NOW_M = 6;
 /**
+ * A turn due (its "now") within this of reaching a stop, at the rider's speed, is said in the stop's own sentence: after
+ * it, only "Left now" was left time for (the cue bench: 75 ft after a stop, at 12 mph). The stop's side, on the card on
+ * the way there, gives way to it; with longer, both are said. Our default, unmeasured.
+ */
+export const STOP_THEN_TURN_S = 6;
+/**
  * A safety warning this little past a turn is said with the turn's "now": on its own it would wait for that sentence to
  * end, and be passed by then (the cue bench: Elgin Road, 13 ft past a left). Our default, unmeasured.
  */
@@ -1771,6 +1777,8 @@ export interface RideEvent {
   phase?: Phase;
   /** A safety warning just past the turn, said with its "now" (WARNING_WITH_TURN_M). */
   warned?: Cue;
+  /** The turn said in a stop's sentence (STOP_THEN_TURN_S): its own warning, for a stop passed by because marked done. */
+  turn?: RideEvent;
   /**
    * The same cue said again from `progressM` (review RIDE-4): a polite cue the throttle holds back up to POLITE_GAP_MS
    * is built when it is said, with the distance then, not when it was made; null once the rider is at or past the turn
@@ -2458,6 +2466,28 @@ export function step(
       });
     }
     said[cue.index] = phases.slice(0, phases.indexOf(phase) + 1).map((p) => p.phase);
+    // A turn straight after the stop, the stop's sentence taking the time its own warning would.
+    const onward = cue.kind === "stop" ? model.cues[cue.index + 1] : undefined;
+    const event = events[events.length - 1];
+    if (onward?.kind === "turn" && onward.movement && event?.cue === cue) {
+      const steps = phasesFor(level, onward, next.speedMs, model.onFoot).filter((p) => p.phase !== "now");
+      const nowM = phasesFor(level, onward, next.speedMs, model.onFoot).find((p) => p.phase === "now")?.withinM ?? 0;
+      const metres = onward.atM - progress;
+      const step = steps[steps.length - 1];
+      if (step && !said[onward.index]?.length && metres > nowM && metres - nowM <= STOP_THEN_TURN_S * next.speedMs) {
+        said[onward.index] = steps.map((p) => p.phase);
+        const then = t(", then {turn}", { turn: lowerFirst(cueWords(onward, true)) });
+        event.spoken = `${withoutFullStop(cueSpoken({ ...cue, side: undefined }, "arrive", 0))}${then}`;
+        event.turn = {
+          kind: "cue",
+          spoken: cueSpoken(onward, step.phase, metres, true),
+          urgent: false,
+          respoken: (at) => (onward.atM - at > nowM ? cueSpoken(onward, step.phase, onward.atM - at, true) : null),
+          cue: onward,
+          phase: step.phase,
+        };
+      }
+    }
     // A stop is passed once reached; the next cue waits for the next fix.
     break;
   }

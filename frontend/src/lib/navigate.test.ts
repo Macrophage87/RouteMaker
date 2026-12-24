@@ -3537,3 +3537,29 @@ test("a flagged junction just past a turn is said with the turn's 'now'; one far
   assert.ok(far.includes("Left now onto B Street."), far.join(" | "));
   assert.ok(far.some((s) => /^In \d+ feet, busy crossing at Elgin Road/.test(s)));
 });
+
+test("a turn straight after a stop is said in the stop's sentence where there is no time for its own", () => {
+  // A stop at 477 m, a left 23 m on.
+  const route = (turnM: number): RouteResponse => ({
+    ...straightRoute([
+      stretch(0, 477, "A Street.", { street: "A Street" }),
+      { ...stretch(477, 477, "Stop 1 at 0.3 mi (0.5 km)."), kind: "via", via: 1 },
+      stretch(477, turnM, "A Street.", { street: "A Street" }),
+      stretch(turnM, 1000, "Left onto B Street.", { street: "B Street", turn: turning("left", "B Street") }),
+    ]),
+    geometry: { type: "LineString", coordinates: [at(0, 0), at(477, 0), at(turnM, 0), at(turnM, 1000 - turnM)] },
+    leg_ends: [1, 3],
+    leg_arrival_sides: ["right", null],
+  } as RouteResponse);
+  const said = (turnM: number, speedMs: number) => rideThrough(rideModel(route(turnM)), [at(400, 0), at(turnM, 0)], startState(), { speedMs }, speedMs);
+  const near = said(500, 5.4).events;
+  const stop = near.find((e) => e.cue?.kind === "stop")!;
+  assert.equal(stop.spoken, "You have reached stop 1, then left onto B Street.");
+  assert.match(stop.turn!.spoken, /^In \d+ feet, left onto B Street\.$/, "the turn alone, for a stop marked done");
+  assert.deepEqual(near.filter((e) => e.cue?.street === "B Street").map((e) => e.spoken), ["Left now onto B Street."]);
+  // Slower, or the turn farther on: the stop's side, then the turn's own warning.
+  for (const events of [said(500, 3).events, said(560, 5.4).events]) {
+    assert.ok(events.some((e) => e.spoken === "You have reached stop 1. Destination on your right."), events.map((e) => e.spoken).join(" | "));
+    assert.ok(events.some((e) => /^In \d+ feet, left onto B Street/.test(e.spoken)));
+  }
+});
