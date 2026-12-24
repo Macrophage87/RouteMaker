@@ -165,6 +165,7 @@ import { movePoint, planEdits, travelSaid, type Snapshot as PlanSnapshot } from 
 import { mapWhen } from "./lib/rideTime.ts";
 import { registerStressProtocol } from "./lib/stressProtocol.ts";
 import { corridorStress } from "./lib/corridorStore.ts";
+import { mapDrawn } from "./lib/mapDrawn.ts";
 import { OPENING_ZOOM, refreshStressTiles } from "./lib/mapStyle.ts";
 import * as maplibregl from "maplibre-gl";
 import {
@@ -1314,6 +1315,10 @@ export function App() {
   // A ride's re-plans live here, not in `points`, so the address bar keeps the plan as started (plan Q2).
   const [ridePrefs, setRidePrefs] = useState<RidePrefs>(() => readRidePrefs());
   const [riding, setRiding] = useState(false);
+  // A ride's page opens again with no signal: the service worker's install no longer waits for the map.
+  useEffect(() => {
+    if (riding) mapDrawn();
+  }, [riding]);
   // The ride's position watch, owned here rather than by Ride mode, which each new leg builds afresh: in the phone app a
   // new leg takes over the last leg's watcher (lib/nativeShell.ts keepForNext), as Android 14+ refuses a new location
   // service with the screen locked.
@@ -4599,6 +4604,8 @@ export function App() {
     // A route planned on the phone is never kept: it would stand in for the server's route for this plan.
     if (!shown || shown.offline || keeping || !plan) return { said: "", kept: false };
     setKeeping(true);
+    // The app itself is kept too, not waiting for the map (the service worker's install).
+    mapDrawn();
     const controller = new AbortController();
     keepAbort.current = controller;
     setKeepSpoken((s) => ({ text: KEEPING_SAID(), count: s.count + 1 }));

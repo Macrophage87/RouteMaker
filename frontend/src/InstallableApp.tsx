@@ -43,7 +43,10 @@ function startWorker(): AppWorker {
       workerReady = ready;
       readyListeners.forEach((listener) => listener());
     });
-    void worker.start();
+    // Not registered (the signal lost, say): once more when it is back.
+    void worker.start().then((registered) => {
+      if (!registered) window.addEventListener("online", () => void worker?.start(), { once: true });
+    });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") worker?.check();
     });

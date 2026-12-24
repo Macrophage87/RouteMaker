@@ -9,7 +9,7 @@ export const MAP_WAIT_MS = 20_000;
 let drawn = false;
 const waiting = new Set<() => void>();
 
-/** The map has drawn all it asked for (MapView, the map's first "idle"). */
+/** The map has drawn all it asked for (MapView, the map's first "idle"), or the rider keeps a route or starts a ride (App). */
 export function mapDrawn(): void {
   drawn = true;
   [...waiting].forEach((go) => go());

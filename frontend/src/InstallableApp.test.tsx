@@ -18,11 +18,15 @@ registerHooks({
 
 let opened = 0;
 /** The app opened afresh, the browser idle; what has started so far. */
-async function openApp(t: TestContext, controller: object | null, readyState = "complete") {
+async function openApp(t: TestContext, controller: object | null, readyState = "complete", refused = 0) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const started = { worker: 0, parts: 0 };
   const registration = { waiting: controller && { postMessage() {} }, installing: null, addEventListener() {}, update: async () => undefined };
-  const register = async () => ((started.worker += 1), registration);
+  const register = async () => {
+    started.worker += 1;
+    if (started.worker <= refused) throw new TypeError("Failed to fetch");
+    return registration;
+  };
   Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { controller, register, addEventListener() {} } });
   Object.assign(window, { isSecureContext: true, requestIdleCallback: (run: () => void) => (run(), 1), cancelIdleCallback() {} });
   Object.assign(globalThis, { requestIdleCallback: (run: () => void) => run() });
@@ -67,4 +71,14 @@ test("once the map has drawn they start, and only once; the worker waits for the
   assert.deepEqual(started, { worker: 1, parts: 1 });
   await pass(t, MAP_WAIT_MS);
   assert.deepEqual(started, { worker: 1, parts: 1 });
+});
+
+test("a worker that could not be registered is tried once more when the signal is back", async (t) => {
+  const { started } = await openApp(t, null, "complete", 2);
+  await act(async () => mapDrawn());
+  assert.equal(started.worker, 1);
+  await act(async () => window.dispatchEvent(new Event("online")));
+  assert.equal(started.worker, 2);
+  await act(async () => window.dispatchEvent(new Event("online")));
+  assert.equal(started.worker, 2, "once");
 });
