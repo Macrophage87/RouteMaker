@@ -153,7 +153,8 @@ class Source:
 BEYOND_BOXES = frozenset({"alpo", "deso"})
 # Pages not asked for at all for now, their entry kept: pgparks, as Nixle's terms bar automated
 # reading (the owner, 2026-12-24: "Let's pause it right now then", until Nixle's owner, Everbridge,
-# answers). Take a key out to read its page again.
+# answers). To read a page again, take its key out and put back its host (env.beta.template,
+# docs/BETA-RUNBOOK.md), its docs/SOURCES.md line and its name on the routing help page.
 PAUSED = frozenset({"pgparks"})
 
 

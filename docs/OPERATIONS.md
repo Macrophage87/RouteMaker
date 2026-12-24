@@ -7266,8 +7266,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 - **All NPS units in our areas** (v0.44.0, `routemaker.nps_units`, 70): the rest are read by
   alerts alone, one API call a run. A failed call changes nothing. Add a unit to `UNITS`.
 - **Pausing one page** (`closure_agent.PAUSED`): a key in it is not asked for, nor alerted on. Its
-  closures in force are neither extended nor ended, so an undated one lapses by the next day's end.
-  Paused: `pgparks` since v0.49.1 (docs/SOURCES.md).
+  closures in force are neither extended nor ended, so an undated one lapses by the next day's end and
+  a dated one stays to its last day. Paused: `pgparks` since v0.49.1 (docs/SOURCES.md).
 - **Reading.** Each page's text is hashed; an unchanged page costs nothing. A changed page is
   first screened (the owner, 2026-11-28: "haiku to test if there is a change then opus to
   describe them"): Claude Haiku 5.5 sees only the changed lines since Opus last read the page and

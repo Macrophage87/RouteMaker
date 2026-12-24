@@ -948,8 +948,9 @@ def test_a_joined_areas_page_is_read_only_where_the_map_joins_it(live, monkeypat
 @db
 def test_a_paused_page_is_never_asked_for(live, monkeypatch) -> None:
     """Prince George's parks' Nixle page (the owner, 2026-12-24), read through days before."""
-    assert "pgparks" in agent.PAUSED <= set(agent.BY_KEY)
+    assert agent.PAUSED <= set(agent.BY_KEY)
     paused = agent.BY_KEY["pgparks"]
+    monkeypatch.setattr(agent, "PAUSED", frozenset({"pgparks"}))
     monkeypatch.setattr(agent, "SOURCES", (SOURCE, paused))
     agent._save({"pages": {"pgparks": {"good_at": "2026-12-01T00:00:00+00:00"}}})
     read = []
