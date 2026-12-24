@@ -59,7 +59,7 @@ export const ICON_PATHS = {
   "detour": "<path d='M5 22v-3.5a3 3 0 0 1 3-3h6.5a3 3 0 0 0 3-3V3M13.5 6.5l4-4 4 4M3 5.5l5 5M8 5.5l-5 5'/>",
   "pin": "<path d='M12 22s8-7 8-12.2a8 8 0 0 0-16 0C4 15 12 22 12 22z' fill='currentColor' fill-opacity='.18'/><circle cx='12' cy='9.8' r='2.8'/>",
   "check": "<path d=\"M5 12l5 5 9-10\"/>",
-  "wc": "<circle cx=\"7\" cy=\"4.5\" r=\"1.8\"/><circle cx=\"17\" cy=\"4.5\" r=\"1.8\"/><path d=\"M7 8v13M4.5 9h5l-.5 6H5z\"/><path d=\"M17 8l-3 8h6l-3-8zM15.5 16v5M18.5 16v5\"/>",
+  "wc": "<g fill=\"currentColor\" stroke=\"none\"><circle cx=\"6.6\" cy=\"3.6\" r=\"2.2\"/><path d=\"M4.4 6.4h4.4L10.2 7.8v6.3H8.9V21.4H7V14.1H6.2V21.4H4.3V14.1H3V7.8z\"/><circle cx=\"17.2\" cy=\"3.6\" r=\"2.2\"/><path d=\"M15.7 6.4h3L21.6 15.5H19.3V21.4H17.6V15.5H16.8V21.4H15.1V15.5H12.8z\"/></g>",
   "gear": "<path d='M10.3 3h3.4l.5 2.5 1.7 1 2.4-.8 1.7 2.9-1.9 1.7v2l1.9 1.7-1.7 2.9-2.4-.8-1.7 1-.5 2.5h-3.4l-.5-2.5-1.7-1-2.4.8L4 14l1.9-1.7v-2L4 8.6l1.7-2.9 2.4.8 1.7-1z' fill='currentColor' fill-opacity='.18'/><circle cx='12' cy='11.3' r='2.8'/>",
   "textsize": "<path d='M2 19.5 7.8 4.5 13.6 19.5M4 14.5h7.6'/><path d='M15.2 19.5 18.8 10.5l3.6 9M16.5 16.7h4.6'/>",
   "tree": "<path d='M12 2.5 6.5 9.5H9L4.5 17h15L15 9.5h2.5z' fill='currentColor' fill-opacity='.18'/><path d='M12 17v4.5' stroke-width='3'/>",

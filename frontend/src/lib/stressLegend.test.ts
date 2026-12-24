@@ -80,7 +80,8 @@ test("the standing hint names the zooms from STRESS_ZOOMS and the zoom the map i
   const hint = stressZoomHint(12.7);
   assert.ok(hint.startsWith(`${ZOOMED_OUT} A named paved trail counts when it runs 2.5 mi (4.0 km) or more at zoom 11, or 5.0 mi (8.0 km) at zoom 10 and further out;`));
   assert.ok(hint.includes("an unpaved one needs a regional bike route or a longer run. Trails beside a road count the same way."));
-  assert.ok(hint.includes("Lines are drawn thinner at zoom 11 and further out."));
+  // Since 2026-12-24 the widths grow to zoom 14, and past zoom 10 only the named trails and top corridors show.
+  assert.ok(hint.includes("Further out than zoom 10, only the named ones and the main corridors show. Lines are drawn thinner further out than zoom 14."));
   assert.ok(hint.includes(everyTrailFrom(STRESS_ZOOMS.quiet)));
   assert.equal(
     everyTrailFrom(12),

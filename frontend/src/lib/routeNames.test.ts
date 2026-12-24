@@ -73,6 +73,19 @@ test("the layer is in the street names' face, size and halo; the ride's size is 
   assert.deepEqual(routeNamePaint(true)["text-color"], ["case", ["get", "path"], TRAIL_LABEL.strongColor, ROAD_LABEL.strongColor]);
 });
 
+test("a street on the route is named short, as the other streets are; a path as written but in a ride", async () => {
+  // The owner, 2026-12-24: short street names everywhere on the map, trail names as written.
+  const { expression } = await import("@maplibre/maplibre-gl-style-spec");
+  const says = (ride: boolean, properties: object) => {
+    const field = expression.createExpression(routeNameLayer("src", ride, false).layout["text-field"] as never, { type: "string" } as never);
+    assert.equal(field.result, "success");
+    return (field.value as unknown as { evaluate: (g: object, f: object) => string }).evaluate({ zoom: 14 }, { properties });
+  };
+  assert.equal(says(false, { name: "14th Street Northwest", path: false }), "14th St NW");
+  assert.equal(says(false, { name: "Metropolitan Branch Trail", path: true }), "Metropolitan Branch Trail");
+  assert.equal(says(true, { name: "Metropolitan Branch Trail", path: true }), "Metropolitan Branch Trl");
+});
+
 test("in a ride the route's names go up with the street names, on top of them", () => {
   // Over every street name; only the trail mile signs (lib/trailMiles.ts), the route's mile markers (lib/routeMiles.ts)
   // and the stops' names (lib/stopLabels.ts) go above it.

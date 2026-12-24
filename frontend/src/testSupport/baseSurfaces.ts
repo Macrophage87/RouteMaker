@@ -1,6 +1,6 @@
 // The light base map's surfaces a trail can lie over (as stressContrast.test.ts reads them), for the
 // mountain-bike layer's 3:1 checks (mtbTrail.test.ts, mtbLevels.test.ts).
-import { LIGHT } from "@protomaps/basemaps";
+import { LIGHT } from "./lightColours.ts";
 
 export function baseSurfaces(): Record<string, string> {
   const out: Record<string, string> = {};
