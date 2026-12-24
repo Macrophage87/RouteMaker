@@ -118,6 +118,10 @@ WILDERNESS_ACCESS_SOURCE = (
     " forests, 36 CFR 4.30 in parks, 50 CFR 35.5 in refuges); boundaries from Wilderness Connect,"
     " University of Montana, applied to OpenStreetMap by the RouteMaker classifier"
 )
+# A state's bar on riding a sidewalk in a business district (`pipeline.business_districts`).
+BUSINESS_SIDEWALK_SOURCE = (
+    "75 Pa.C.S. 3508(b) and 102 (Pennsylvania); business buildings and land from OpenStreetMap"
+)
 NEXT_UPDATE = "Available after the next data update"
 
 # The step words (OWNER-DECISIONS 441i-441l; 441j: "5 is just avoid").
@@ -301,6 +305,12 @@ ACCESS_WORDS = {
     "private": (False, "Closed: private, or no public access"),
     "impassable": (False, "Closed: mapped as impassable"),
     "cbd_sidewalk": (False, "Closed: a downtown sidewalk where riding is not allowed"),
+    # Pennsylvania, 75 Pa.C.S. 3508(b) (`pipeline.business_districts`).
+    "business_sidewalk": (
+        False,
+        "Closed: a sidewalk in a business district, where state law bars riding a bike"
+        " (75 Pa.C.S. 3508(b))",
+    ),
     "zoo": (False, "Closed: a National Zoo path closed to bicycles"),
     "escalator": (False, "Closed: an escalator; take a bicycle by the elevator"),
     "singletrack": (
@@ -1498,6 +1508,8 @@ def access_rows(row: dict, bicycle: bool | None) -> tuple[bool | None, list[dict
             if reason == "nps_unpaved"
             else WILDERNESS_ACCESS_SOURCE
             if reason == "wilderness"
+            else BUSINESS_SIDEWALK_SOURCE
+            if reason == "business_sidewalk"
             else (
                 CLASSIFIER
                 if reason
@@ -1576,6 +1588,7 @@ ACCESS_SHORT = {
     "private": "private",
     "impassable": "mapped as impassable",
     "cbd_sidewalk": "downtown sidewalk",
+    "business_sidewalk": "business-district sidewalk (state law)",
     "zoo": "National Zoo path",
     "escalator": "escalator",
     "singletrack": "mountain-bike singletrack",

@@ -668,6 +668,16 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   (<https://www.law.cornell.edu/cfr/text/50/35.5>), wildlife refuges: "no other form of mechanized
   transport".
 
+## Pennsylvania's sidewalk law (75 Pa.C.S. 3508 and 102)
+
+- No credit: law. Read 2026-12-24 on the General Assembly's site. Section 3508(b)
+  (<https://www.legis.state.pa.us/WU01/LI/LI/CT/HTM/75/00.035.008.000..HTM>) bars riding a
+  bicycle on a sidewalk in a business district "unless permitted by official traffic-control
+  devices"; section 102
+  (<https://www.legis.state.pa.us/WU01/LI/LI/CT/HTM/75/00.001.002.000..HTM>) defines the
+  district by its frontage. The rebuild measures it from OpenStreetMap
+  (`pipeline.business_districts`); no other data taken.
+
 ## Maryland traffic counts (MDOT SHA)
 
 - Credit: `State of Maryland (MDOT SHA)`

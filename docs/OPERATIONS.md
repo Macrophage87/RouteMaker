@@ -9892,6 +9892,16 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   (docs/SOURCES.md, "Federal wilderness boundaries"); the rebuild fails without it. Refresh them
   when a map area is added, and yearly: `python3 scripts/build_wilderness.py` (`--check` writes
   nothing; it refuses to drop an area without `--allow-fewer`), then commit both files it writes.
+- **Pennsylvania's business-district sidewalks: 75 Pa.C.S. 3508(b), state law.** From the v0.50.0
+  rebuild a sidewalk with no bicycle tag closes (`rm:no_bicycle=business_sidewalk`) when half or
+  more of its length has 300 ft or more of business frontage, both sides of the street added, in
+  the 600 ft centered on it (`pipeline.business_districts`; the statute's own figures, 75 Pa.C.S.
+  102). Frontage is read from the extract: business buildings, buildings holding a shop, office or
+  other business, and retail, commercial and industrial land within 100 ft of the sidewalk. It
+  needs no file. Open: a sidewalk tagged `bicycle=yes|designated|permissive`, on a bicycle route
+  relation, or opened by an override, and every crosswalk. Where a trail or link ends on a closed
+  one it is walked. The log counts them ("business-district sidewalks"). Turn it on for another
+  state with `no_riding_business_sidewalks` on its `routemaker.state_law` entry.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not

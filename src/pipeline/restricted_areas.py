@@ -457,8 +457,10 @@ def nps_unit(tags) -> bool:
 
 
 class _Areas(osmium.SimpleHandler):
-    def __init__(self) -> None:
+    def __init__(self, frontages=None) -> None:
         super().__init__()
+        # The business buildings and land, read in the same pass (`pipeline.business_districts`).
+        self.frontages = frontages
         self.areas: dict[str, list[Area]] = {kind: [] for kind in KINDS}
         # Military multipolygon relations, by id and name, to name the ones the area
         # assembly dropped (`unassembled_military`).
@@ -469,6 +471,8 @@ class _Areas(osmium.SimpleHandler):
             self.military_relations[r.id] = r.tags.get("name") or ""
 
     def area(self, a) -> None:
+        if self.frontages is not None:
+            self.frontages.area(a)
         osm = f"{'w' if a.from_way() else 'r'}{a.orig_id()}"
         kind = area_kind(a.tags, osm)
         if kind is None:
@@ -496,10 +500,13 @@ class _Areas(osmium.SimpleHandler):
         )
 
 
-def restricted_areas(pbf: str | Path) -> dict[str, list[Area]]:
+def restricted_areas(pbf: str | Path, frontages=None) -> dict[str, list[Area]]:
     """Every military, secured, cemetery, parking, park, works, golf and campus area in
-    an extract, by kind."""
-    handler = _Areas()
+    an extract, by kind. `frontages` (`business_districts.Frontages`) collects the business
+    buildings and land from the same pass."""
+    if frontages is not None:
+        frontages.read_points(pbf)
+    handler = _Areas(frontages)
     # The node index in a file beside the extract, not in memory (`node_index`).
     with node_index.beside(pbf) as idx:
         handler.apply_file(str(pbf), locations=True, idx=idx)

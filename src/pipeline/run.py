@@ -88,6 +88,7 @@ from . import (
     bikeshare_corridors,
     borders,
     bus_lanes,
+    business_districts,
     census_setting,
     checkpoint,
     chunks,
@@ -1181,7 +1182,8 @@ class RebuildContext:
     # (the roads they lie along, the reviewed list by way), worked out once
     # (`hazard_inputs`); None until then.
     hazard_inputs: tuple | None = None
-    # Sidewalks bicycles may not ride: the CBD rule (routemaker.cbd).
+    # Sidewalks bicycles may not ride: the CBD rule (routemaker.cbd) and a state's
+    # business-district law (pipeline.business_districts) (`BARRED_SIDEWALK_REASONS`).
     cbd_sidewalks: set[int] = field(default_factory=set)
     # Mountain-bike singletrack, which every ride type avoids (routemaker.singletrack).
     singletracks: set[int] = field(default_factory=set)
@@ -1801,7 +1803,9 @@ def closure_probes(context: RebuildContext) -> list[tiles.ClosureProbe]:
     no_bicycle = getattr(context, "no_bicycle", None) or {}
     destination_only = getattr(context, "destination_only", None) or set()
     for osm_id, reason in no_bicycle.items():
-        if reason in (singletrack.NO_BICYCLE, cbd.NO_BICYCLE) or osm_id in chosen:
+        if reason == singletrack.NO_BICYCLE or reason in BARRED_SIDEWALK_REASONS:
+            continue
+        if osm_id in chosen:
             continue
         if osm_id in reference.bridge_bicycle_legal or osm_id in destination_only:
             continue
@@ -2888,6 +2892,33 @@ def _calm_sidewalks_a_trail_needs(
     return needed
 
 
+def walk_barred_sidewalks(nobike: trail_closures.TrailClosures, ways: Collection) -> None:
+    """Walk the business-district sidewalks (`pipeline.business_districts`) that carry a trail,
+    or a ridden link, on to the open network, so the law's closure strands no trail. A link
+    reaches only 160 ft (`trail_closures.add_sidewalk_rides`); this is the further reach
+    `calm_road_sidewalks` keeps, on foot."""
+    ways = list(ways)
+    barred = trail_closures.barred_sidewalks(nobike, ways)
+    if not barred:
+        return
+    # A crosswalk already meets its road, so it needs no sidewalk to reach one.
+    links = {
+        way.osm_id
+        for way in ways
+        if way.osm_id in nobike.sidewalk_links
+        and way.tags.get("footway") not in sidewalks.CROSSWALK_KINDS
+    }
+    walked = _calm_sidewalks_a_trail_needs(
+        ways, barred, nobike.sidewalk_rides | nobike.walk_links, links, set(nobike.reasons)
+    )
+    trail_closures.walk(nobike, walked)
+    logger.info(
+        "business-district sidewalks: %d closed, %d more walked to reach the street from a trail",
+        len(barred - walked),
+        len(walked),
+    )
+
+
 def roadless_sidewalks(
     ways: Collection, ridden: Collection[int], links: Collection[int]
 ) -> set[int]:
@@ -2903,6 +2934,9 @@ def roadless_sidewalks(
             roads.append((way.osm_id, way.coordinates))
     return sidewalks.roadless(asked, roads)
 
+
+# The sidewalks the law bars bicycles from: left to the base map.
+BARRED_SIDEWALK_REASONS = frozenset({cbd.NO_BICYCLE, business_districts.NO_BICYCLE})
 
 # The graphs that ride no sidewalk (the owner, 2026-11-14: "Novices might use them more and
 # road bikes probably never. Ebikes are typically prohibited from sidewalks"): the e-bike
@@ -4997,11 +5031,35 @@ def build_handlers(
             placed_ways, implied=own_track()
         )
         context.short_paths_hidden = set()
+        routes = context.way_routes
+        if routes is None:
+            routes = route_relations.read_routes(context.source_pbf)
+        # The sidewalks in a business district, where the state's law bars riding there
+        # (Pennsylvania, 75 Pa.C.S. 3508(b)): its shops, offices and business land are read
+        # with the areas below. A signed bicycle route's sidewalk stays open.
+        frontages = business_districts.Frontages(
+            business_districts.barred_candidates(
+                context.ways,
+                context.state_by_way,
+                opened=context.bicycle_override_ways
+                | context.trail_use_ways
+                | {w for w, route in routes.items() if route.bicycle_route},
+            )
+        )
         # By their place: the roads inside a military base, many with no access
         # tag of their own (the Pentagon's; OWNER-DECISIONS 88), every way inside
         # a cemetery (98), and a parking lot's own ways (99). Map only, but for
         # the cemeteries, which are also destination-only for routing.
-        areas = restricted_areas.restricted_areas(context.source_pbf)
+        areas = restricted_areas.restricted_areas(context.source_pbf, frontages)
+        business_sidewalks = frontages.closed()
+        logger.info(
+            "business-district sidewalks, closed by state law: %d of %d sidewalks asked, from %d "
+            "business buildings and areas",
+            len(business_sidewalks),
+            len(frontages.sidewalks),
+            len(frontages.outlines),
+        )
+        del frontages
         placed = [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
         context.cemetery_ways = restricted_areas.cemetery_ways(placed, areas["cemetery"])
         # A school's or a hospital's own service roads: no cut-through either (the owner,
@@ -5055,9 +5113,6 @@ def build_handlers(
         # Woodmont Country Club's plain `highway=path` cart paths drawn as bike paths),
         # but for the ways the rules above judged. A bicycle or hiking route through a
         # course stays.
-        routes = context.way_routes
-        if routes is None:
-            routes = route_relations.read_routes(context.source_pbf)
         context.golf_ways = restricted_areas.golf_closures(
             placed,
             areas.get(restricted_areas.GOLF, []),
@@ -5338,6 +5393,7 @@ def build_handlers(
             wilderness=wilderness_closed,
             behind_gates=gated_closed,
             beach_paths=context.beach_path_ids,
+            business=business_sidewalks,
         )
         context.no_bicycle = nobike.reasons
         write_bike_bans(placed, areas[restricted_areas.PARK])
@@ -5392,6 +5448,7 @@ def build_handlers(
         context.short_links = nobike.short_links
         context.short_links_mtb = nobike.short_links_mtb
         trail_closures.add_sidewalk_rides(nobike, context.ways)
+        walk_barred_sidewalks(nobike, context.ways)
         trail_closures.add_station_links(nobike, context.ways, context.station_ways_in)
         trail_closures.add_platform_walks(nobike, context.ways, context.platform_nodes)
         trail_closures.add_aisle_links(nobike, context.ways)
@@ -5448,7 +5505,9 @@ def build_handlers(
         context.destination_only = nobike.destination_only
         # A walked short link of the mountain-bike class stays on that layer, as it was.
         context.mtb_only = nobike.mtb_only() | nobike.short_links_mtb
-        context.cbd_sidewalks = {w for w, r in nobike.reasons.items() if r == cbd.NO_BICYCLE}
+        context.cbd_sidewalks = {
+            w for w, r in nobike.reasons.items() if r in BARRED_SIDEWALK_REASONS
+        }
         # Last, once every rule that closes a way or hides it has run: a sidewalk run
         # that is the only link between two drawn trails is drawn (owner report
         # 2026-11-15, the side path along Saint Elizabeths Rd SE).
@@ -5535,7 +5594,7 @@ def build_handlers(
         )
         logger.info(
             "facility classes: %s; %d ways car-free at set times, %d car-free for good "
-            "(tier 1), %d beside a road that maps its facility separately, %d CBD sidewalks "
+            "(tier 1), %d beside a road that maps its facility separately, %d downtown sidewalks "
             "barred to bicycles, %d singletrack ways avoided; no-bicycle reasons %s, %d "
             "walk-your-bike connectors kept, %d footways ridden as a last resort (sidewalks, "
             "crosswalks, links), %d destination-only, %d parking aisles routed "
@@ -6272,7 +6331,7 @@ def build_handlers(
     def map_class_of(osm_id: int, tags: dict[str, str]) -> facility.MapClass:
         """The map's class for a way, agreeing with what routing does with it.
 
-        A sidewalk the CBD rule bars to bicycles (OWNER-DECISIONS 104) is a way
+        A sidewalk the CBD rule (OWNER-DECISIONS 104) or a state's law bars to bicycles is a way
         a bicycle may not use, left to the base map like any other (89); a
         singletrack every ride type avoids (90, 91, 111) is not drawn as a
         trail the router will never send anyone down: it is drawn only on the

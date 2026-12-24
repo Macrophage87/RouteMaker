@@ -114,6 +114,10 @@ class StateLaw:
     unlaned row (`stress.QUIET_RESIDENTIAL_RULE`). It takes effect only where the
     statute's town figure is within that row's band, so an entry cannot turn it on where
     the law sets a higher default (`stress.quiet_residential_applies`).
+
+    `no_riding_business_sidewalks`: the law bars riding a bicycle on a sidewalk in a business
+    district, so the rebuild closes those sidewalks (`pipeline.business_districts`, which
+    measures a district as Pennsylvania's 75 Pa.C.S. 102 defines it).
     """
 
     code: str
@@ -127,6 +131,7 @@ class StateLaw:
     residence_mph: float | None = None
     urban_default_mph: Mapping[str, float] = field(default_factory=dict)
     quiet_residential: bool = False
+    no_riding_business_sidewalks: bool = False
 
 
 # Maryland, Transportation 21-801.1 (MDOT SHA,
@@ -206,6 +211,7 @@ STATE_LAW: dict[str, StateLaw] = {
             residence_mph=25.0,
             urban_default_mph=PA_URBAN_DEFAULT_MPH,
             source="75 Pa.C.S. 3362(a)",
+            no_riding_business_sidewalks=True,  # 75 Pa.C.S. 3508(b)
         ),
         StateLaw(
             "DE",

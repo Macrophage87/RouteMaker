@@ -2447,6 +2447,10 @@ unless named; PLAN.md quotes the owner's words):
 - *The CBD rule* (`routemaker.cbd`, item 104): a sidewalk inside DDOT's Central
   Business District and outside the federal areas and the Architect of the
   Capitol's polygon is closed to bicycles (`rm:no_bicycle=cbd_sidewalk`).
+- *Business-district sidewalks* (`pipeline.business_districts`, `state_law.StateLaw.
+  no_riding_business_sidewalks`): where the state's law bars riding on them (Pennsylvania), a
+  sidewalk in a business district is closed (`rm:no_bicycle=business_sidewalk`), and walked where
+  a trail or link needs it to reach the street.
 - *Road Bike* (the owner, 2026-11-02, replacing the Avoid gravel box of items 91 and 92): its own
   graph (`Variant.PAVED`), where gravel, fine gravel and compacted are Valhalla's `gravel` class
   and winding trails (`routemaker.winding`, 40 degrees of turning per 100 m or more) pay the LTS 3
