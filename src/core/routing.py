@@ -6115,7 +6115,7 @@ def junction_waits(
     beside: dict | None = None,
 ) -> list[junction_delay.Wait]:
     """A route's junction waits (`routemaker.junction_delay.waits`), read as `plan` and the
-    calm search read them: stop signs taken as yields where the law allows (`stop_as_yield`), the beacons, and the
+    calm search read them: stop signs taken as yields (`stop_as_yield`), the beacons, and the
     junction model's signals, big roads and (with `stop_s_per_ft`, the ranking's seconds of
     waiting a foot of the junction model's cost is worth) its stop-sign prices, where there
     are `events`; suburban signals by `suburban_signal`, the map's beg buttons by
