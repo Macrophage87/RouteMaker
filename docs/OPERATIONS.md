@@ -10720,6 +10720,16 @@ the defaults, so build those here.
    uncommitted changes to tracked files (the box builds the commit, not the working
    tree) unless `--allow-dirty`.
 
+   The box builds the areas in `MANIFEST.txt`'s `areas=` line: `RM_COVERAGE_AREAS` from the
+   live `.env`, or `--areas a,b,c` (on `send-inputs.sh` or `launch.sh`) for a trial of areas
+   the live map does not serve yet, leaving `.env` alone. The list starts with `dc-baltimore`;
+   each other name is `southwest-florida` or has its `src/config/areas/<name>.json`. Carry a
+   stopped send on with the same `--areas`; a stage dumped for other areas, or an OLD run
+   restamped for them, is refused. A trial's result installs as usual (`import-result.sh`
+   without `--swap` restores it as the staging schema, for the rating export), but `--swap`
+   refuses it until `.env`'s `RM_COVERAGE_AREAS` names the run's areas (or
+   `--allow-other-areas`).
+
 2. **On the box:** start it, open **Connect, Session Manager**, then
 
    ```sh
