@@ -183,7 +183,10 @@ def test_the_worker_starts_through_django() -> None:
     migrate one-shot as every other table."""
     for name in ("worker", "rebuild"):
         command = SERVICES[name]["command"]
-        assert command[:3] == ["./manage.py", "procrastinate", "worker"], name
+        # The option only works before `worker`; `migrate`, which runs without it, does the checks.
+        skip = ["--skip-checks"] if name == "worker" else []
+        assert command[: 3 + len(skip)] == ["./manage.py", "procrastinate", *skip, "worker"], name
+        assert "--skip-checks" not in SERVICES["migrate"]["command"]
         assert SERVICES[name]["depends_on"]["migrate"] == {
             "condition": "service_completed_successfully"
         }, f"{name} must not start before the schema exists"

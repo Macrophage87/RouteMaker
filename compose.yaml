@@ -406,7 +406,9 @@ services:
     # still running rather than delaying it. With one slot a nightly dump held
     # the queue and the 5-minute degraded sweep and 10-minute worker heartbeat
     # silently missed their ticks (docs/OPERATIONS.md, "The maintenance queue").
-    command: ["./manage.py", "procrastinate", "worker", "--queues=maintenance", "--concurrency=4"]
+    # --skip-checks (it goes before `worker`): Django's own checks load the whole api, about 60 MB
+    # the worker would hold. `migrate` runs them at each deploy.
+    command: ["./manage.py", "procrastinate", "--skip-checks", "worker", "--queues=maintenance", "--concurrency=4"]
     environment:
       <<: *django-env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
