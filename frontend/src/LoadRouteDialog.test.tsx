@@ -7,7 +7,7 @@ import { choose, click, nameOf, press, render, type, type Screen } from "./testS
 import { LoadRouteDialog } from "./LoadRouteDialog.tsx";
 import type { DraftSummary } from "./lib/drafts.ts";
 import { setUnitsForTest } from "./lib/units.ts";
-import { MAX_SAVED, type SaveBody, type SavedSummary } from "./lib/savedRoutes.ts";
+import { MAX_SAVED, type Ends, type SaveBody, type SavedSummary } from "./lib/savedRoutes.ts";
 
 // The rows say dates, by the rider's own clock and time zone: both held, so the words are the same wherever and whenever
 // this runs.
@@ -492,4 +492,139 @@ test("the search box says what can be typed, in the rider's own unit, and is nam
   } finally {
     setUnitsForTest("us");
   }
+});
+
+// ---- The versions of one trip (the owner, 2026-12-24: "I like the version idea") ----
+
+const COMMUTE: Ends = [[-77.03, 39.0], [-77.04, 38.9]];
+/** Four versions of a commute, the first the most recent, and as many other routes as asked. */
+function commutes(others = 4): SavedSummary[] {
+  const on = (id: number, name: string, day: number, ends: Ends | null): SavedSummary => ({ ...route(id, name, { sketch: null, climb_m: null, quiet_pct: null, ends }), created_at: new Date(Date.UTC(2026, 10, day, 12)).toISOString() });
+  return [
+    ...[1, 2, 3, 4].map((i) => on(i, `Creek Commute ${i}`, 25 - i, COMMUTE)),
+    ...Array.from({ length: others }, (_, i) => on(11 + i, `Other ${i + 1}`, 15 - i, null)),
+  ];
+}
+const more = (screen: Screen) => screen.all("button", /versions? of /);
+/** Compared here, as a failed assert.equal of two elements prints the whole page. */
+const focusOn = (el: Element) => assert.ok(document.activeElement === el, `the focus is on "${document.activeElement && nameOf(document.activeElement)}", not "${nameOf(el)}"`);
+const nested = (screen: Screen) => [...screen.container.querySelectorAll(".load-route-list li li .load-route-name")].map((n) => n.textContent);
+
+test("versions of a trip are one row; the button under it opens the others in place, and keeps the focus", async () => {
+  const { screen } = await account(commutes());
+  assert.deepEqual(names(screen), ["Creek Commute 1", "Other 1", "Other 2", "Other 3", "Other 4"]);
+  const button = screen.button("3 more versions of Creek Commute 1");
+  assert.equal(button.textContent, "3 more versions");
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  button.focus();
+  await click(button);
+  focusOn(button);
+  assert.equal(nameOf(button), "Hide versions of Creek Commute 1");
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  assert.deepEqual(nested(screen), ["Creek Commute 2", "Creek Commute 3", "Creek Commute 4"]);
+  assert.ok(button.closest("li")!.querySelector('ul[role="list"]'), "a list inside the trip's item");
+  assert.ok(screen.button("Archive Creek Commute 3"));
+  await click(button);
+  assert.deepEqual(nested(screen), []);
+  focusOn(button);
+});
+
+test("six routes or fewer do not fold", async () => {
+  const { screen } = await account(commutes(2));
+  assert.equal(names(screen).length, 6);
+  assert.deepEqual(more(screen), []);
+});
+
+test("a search or a tag lists every match on its own; All folds them again", async () => {
+  const { screen } = await account(commutes().map((r) => (r.id < 4 ? { ...r, tags: ["work"] } : r)));
+  await search(screen, "commute");
+  assert.deepEqual(names(screen), ["Creek Commute 1", "Creek Commute 2", "Creek Commute 3", "Creek Commute 4"]);
+  assert.deepEqual(more(screen), []);
+  await search(screen, "");
+  assert.equal(more(screen).length, 1);
+  await click(screen.button("work"));
+  assert.deepEqual(names(screen), ["Creek Commute 1", "Creek Commute 2", "Creek Commute 3"]);
+  await click(screen.button("All"));
+  assert.equal(more(screen).length, 1);
+});
+
+/** Runs `then` with the timers held, so Undo's 8 seconds pass at a word. */
+async function held(then: (pass: () => Promise<void>) => Promise<void>) {
+  const real = window.setTimeout;
+  const waiting: (() => void)[] = [];
+  window.setTimeout = ((run: () => void, ms?: number) => (ms === 8000 ? waiting.push(run) : real(run, ms))) as unknown as typeof window.setTimeout;
+  try {
+    await then(() => act(async () => waiting.splice(0).forEach((run) => run())));
+  } finally {
+    window.setTimeout = real;
+  }
+}
+
+test("Archive on a trip's row: Undo in its place, then the next version takes over, with the focus", () =>
+  held(async (pass) => {
+    const { screen } = await account(commutes());
+    await click(screen.button("Archive Creek Commute 1"));
+    focusOn(screen.button("Undo"));
+    assert.ok(screen.button("3 more versions of Creek Commute 1"));
+    await click(screen.button("Undo"));
+    focusOn(screen.button("Archive Creek Commute 1"));
+    await click(screen.button("Archive Creek Commute 1"));
+    await settle();
+    await pass();
+    assert.deepEqual(names(screen).slice(0, 2), ["Creek Commute 2", "Other 1"]);
+    assert.ok(screen.button("2 more versions of Creek Commute 2"));
+    focusOn(screen.button(/^Creek Commute 2/));
+  }));
+
+test("archiving one version leaves the trip open; so does its top row going, and the focus stays on the button it was on", () =>
+  held(async (pass) => {
+    const { screen } = await account(commutes(5));
+    await click(more(screen)[0]);
+    await click(screen.button("Archive Creek Commute 3"));
+    focusOn(screen.button("Undo"));
+    await settle();
+    await pass();
+    assert.deepEqual(nested(screen), ["Creek Commute 2", "Creek Commute 4"]);
+    focusOn(screen.button(/^Creek Commute 4/));
+    await click(screen.button("Archive Creek Commute 1"));
+    await settle();
+    screen.button("Archive Creek Commute 4").focus();
+    await pass();
+    assert.deepEqual(names(screen).slice(0, 2), ["Creek Commute 2", "Creek Commute 4"]);
+    assert.deepEqual(nested(screen), ["Creek Commute 4"]);
+    focusOn(screen.button("Archive Creek Commute 4"));
+  }));
+
+test("a list grown too short to fold: the focus on the versions' button goes to the trip's row", () =>
+  held(async (pass) => {
+    const { screen } = await account(commutes(3));
+    await click(screen.button("Archive Other 3"));
+    await settle();
+    more(screen)[0].focus();
+    await pass();
+    assert.deepEqual(more(screen), []);
+    focusOn(screen.button(/^Creek Commute 1/));
+  }));
+
+test("files added: a new one is on top of its trip; of several on one trip each is shown, the focus on the first", async () => {
+  // What the server says of each file: on the commute, made a minute apart.
+  let made = 0;
+  const post = (body: SaveBody) => {
+    made += 1;
+    const row = { ...route(900 + made, body.name, { sketch: null, climb_m: null, quiet_pct: null, ends: COMMUTE }), created_at: new Date(Date.now() + made * 60_000).toISOString() };
+    return new Response(JSON.stringify(row), { status: 201, headers: { "Content-Type": "application/json" } });
+  };
+  const one = await account(commutes(), { post });
+  await pickFiles(one.screen, [gpx("a.gpx", "Way A")]);
+  await click(one.screen.button("Save"));
+  await settle(50);
+  focusOn(one.screen.button(/^Way A/));
+  assert.ok(one.screen.button("4 more versions of Way A"), "it heads its trip, still folded");
+  await one.screen.unmount();
+  const { screen } = await account(commutes(), { post });
+  await pickFiles(screen, [gpx("a.gpx", "Way A"), gpx("b.gpx", "Way Bee")]);
+  await click(screen.button("Save"));
+  await settle(50);
+  assert.deepEqual(names(screen).slice(0, 3), ["Way A", "Way Bee", "Creek Commute 1"]);
+  focusOn(screen.button(/^Way A/));
 });

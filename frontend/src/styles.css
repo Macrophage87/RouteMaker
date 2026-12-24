@@ -11730,19 +11730,6 @@ summary.closure-notices-heading {
   border-top: 1px solid var(--border);
   container-type: inline-size;
 }
-/* With large text the name needs the sketch's room more. */
-@container (max-width: 16rem) {
-  .load-route-list .load-route-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .load-route-list .load-route-row > .route-sketch {
-    display: none;
-  }
-  .load-route-list .load-route-row > .load-route-name,
-  .load-route-list .load-route-row > .load-route-detail {
-    grid-column: 1;
-  }
-}
 .load-route-list li {
   border-bottom: 1px solid var(--border);
 }
@@ -11852,6 +11839,50 @@ span.route-sketch {
 .load-route-item .load-route-row {
   flex: 1;
   min-width: 0;
+}
+/* A trip's other versions: the button under its row, in line with the name, and the rows it opens, set in. */
+.load-route-dialog .load-route-more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: 48px;
+  text-align: start;
+}
+.load-route-list .load-route-item:has(+ .load-route-more) .load-route-row {
+  padding-bottom: 0;
+}
+.load-route-versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  padding-inline-start: 20px;
+}
+.load-route-versions li {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+/* With large text the name needs the sketch's room more. */
+@container (max-width: 16rem) {
+  .load-route-list .load-route-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .load-route-list .load-route-row > .route-sketch {
+    display: none;
+  }
+  .load-route-list .load-route-row > .load-route-name,
+  .load-route-list .load-route-row > .load-route-detail {
+    grid-column: 1;
+  }
+  .load-route-dialog .load-route-more {
+    padding-inline-start: 0;
+  }
+  .load-route-versions {
+    padding-inline-start: 12px;
+  }
 }
 .load-route-restore {
   flex: none;

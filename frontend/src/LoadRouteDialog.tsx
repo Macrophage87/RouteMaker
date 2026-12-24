@@ -14,6 +14,9 @@
  * that disappear") are rows of the same list, marked with the days they have left, each with Save in Archive's place.
  * The one last opened or made is on top ("most recent on top").
  *
+ * The versions of one trip (the owner, 2026-12-24: "I like the version idea") are one row, the most recent, with "3 more
+ * versions" under it, which opens the others in place (lib/loadRows.ts foldTrips). A search or a tag lists every match.
+ *
  * Add GPX (2026-12-24; lib/gpxAdd.ts) picks files, asks its two questions (LoadRouteGpx.tsx) and puts them in the list.
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
@@ -44,12 +47,17 @@ import {
   archivedMatch,
   archivedSaid,
   findRows,
+  foldTrips,
   gpxStartRide,
+  hideVersions,
   loadRows,
+  moreVersions,
   onStreet,
   searchHint,
   withTag,
+  type Found,
   type LoadRow,
+  type Trip,
 } from "./lib/loadRows.ts";
 import { addedSaid, filesTitle, maybeSaved, notSaved, readGpxFiles, saveFiles, sortFiles, type GpxFileRead, type Sorted } from "./lib/gpxAdd.ts";
 import { gpxAccept } from "./lib/gpxImport.ts";
@@ -157,6 +165,12 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
   const [tag, setTag] = useState<string | null>(null);
   const [archivedView, setArchivedView] = useState(false);
   const [undo, setUndo] = useState<{ id: number; name: string } | null>(null);
+  // The trips opened to all their versions, as the keys of their rows, so one stays open when its top row is archived: a
+  // trip is open where a row under its top one is here.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const isOpen = (trip: Trip) => trip.rest.some((row) => opened.has(row.key));
+  /** These rows shown wherever they are, their trip opened if need be. */
+  const showRows = (keys: readonly string[]) => setOpened((was) => new Set([...was, ...keys]));
   const undoTimer = useRef<number | undefined>(undefined);
   // Each route's latest change, sent once the one before it is answered, so Archive and a quick Undo reach the server in
   // that order; it resolves to the route as the server has it. Only the latest one's answer is shown.
@@ -166,9 +180,9 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const archivedLinkRef = useRef<HTMLButtonElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
-  // Where the focus goes once the pressed control has left: an element's own key below, a row ("row s7") or its Archive
-  // ("archive s7"). Only a row scrolls into view: the
-  // rest are where the press was.
+  // Where the focus goes once the pressed control has left: an element's own key below, a row ("row s7"), its Archive
+  // ("archive s7"), or the row that takes the place of one that left ("next s7"). Only "row" scrolls into view: the rest
+  // are where the press was.
   const [refocus, setRefocus] = useState<string | null>(null);
   useEffect(() => {
     if (refocus === null) return;
@@ -176,41 +190,71 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
     const inRow = (part: string) => dialogRef.current?.querySelector<HTMLElement>(`[data-row="${key}"] ${part}`);
     const to =
       what === "row" ? inRow(".load-route-row")
+      : what === "next" ? inRow("button")
       : what === "archive" ? inRow(".load-route-archive")
       : { undo: undoRef, goneUndo, back: backRef, archived: archivedLinkRef, add: addRef }[what]?.current;
     (to ?? headingRef.current)?.focus({ preventScroll: what !== "row" });
     setRefocus(null);
   }, [refocus]);
+  const itemOf = (el: Element | null | undefined) => el?.closest<HTMLElement>("[data-row]") ?? null;
+  // The row after this one as listed, or the one before the last.
+  const besides = (item: Element) => {
+    const all = [...(dialogRef.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+    const at = all.indexOf(item as HTMLElement);
+    return all[at + 1] ?? all[at - 1] ?? null;
+  };
   // A row taken out or put back leaves the one pressed where it was on the screen, not the list at its top.
   const held = useRef<{ row: string; top: number } | null>(null);
   function holdPlace(from: Element | null | undefined) {
-    const li = from?.closest("li");
-    const row = li?.getAttribute("data-row");
-    if (li && row) held.current = { row, top: li.getBoundingClientRect().top };
+    const item = itemOf(from);
+    if (item) held.current = { row: item.dataset.row!, top: item.getBoundingClientRect().top };
   }
   useLayoutEffect(() => {
     const was = held.current;
     held.current = null;
-    const li = was && dialogRef.current?.querySelector(`[data-row="${was.row}"]`);
-    if (!li) return;
-    const moved = li.getBoundingClientRect().top - was.top;
+    const item = was && dialogRef.current?.querySelector(`[data-row="${was.row}"]`);
+    if (!item) return;
+    const moved = item.getBoundingClientRect().top - was.top;
     if (moved !== 0) dialogRef.current!.scrollTop += moved;
   });
-  // An Undo about to go with the focus on it, or above what is on screen: the focus to the next row, and that row held.
+  // A button of the list whose row moved into or out of a trip (the trip's top row archived, the list grown short) is
+  // drawn anew elsewhere: the focus goes with it. A row's button by its place in the row, a trip's by its rows.
+  const focused = useRef<{ button: Element; rows: string[]; at: number } | null>(null);
+  const noteFocus = (button: Element) => {
+    const item = itemOf(button);
+    const rows = item?.dataset.row ?? (button as HTMLElement).dataset.trip;
+    focused.current = rows ? { button, rows: rows.split(" "), at: item ? [...item.querySelectorAll("button")].indexOf(button as HTMLButtonElement) : -1 } : null;
+  };
+  useLayoutEffect(() => {
+    const was = focused.current;
+    if (!was || was.button.isConnected) return;
+    focused.current = null;
+    if (refocus !== null || (document.activeElement && document.activeElement !== document.body)) return;
+    const find = (selector: string) => dialogRef.current?.querySelector<HTMLElement>(selector);
+    const inRow = (key: string) => dialogRef.current?.querySelector(`[data-row="${key}"]`)?.querySelectorAll("button");
+    const to = was.rows.map((key) => (was.at < 0 ? find(`[data-trip~="${key}"]`) : (inRow(key)?.[was.at] ?? null))).find(Boolean) ?? was.rows.map((key) => inRow(key)?.[0]).find(Boolean);
+    to?.focus({ preventScroll: true });
+  });
+  // An Undo about to go. At the top of a trip, the trip's next version takes its place, and else the row after it does:
+  // that one gets the focus the Undo had, and is held where it is where the Undo is above what is on screen.
   const leaveUndo = (button: HTMLButtonElement | null) => {
-    const li = button?.closest("li");
-    const next = (li?.nextElementSibling ?? li?.previousElementSibling)?.querySelector<HTMLElement>(".load-route-row");
-    if (button && document.activeElement === button) (next ?? headingRef.current)?.focus({ preventScroll: true });
-    holdPlace(next);
+    const item = itemOf(button);
+    if (!item) return;
+    const after = besides(item);
+    const next = item.dataset.next ?? after?.dataset.row;
+    if (document.activeElement === button) setRefocus(next ? `next ${next}` : "heading");
+    const { top } = item.getBoundingClientRect();
+    if (item.dataset.next && top >= dialogRef.current!.getBoundingClientRect().top) held.current = { row: item.dataset.next, top };
+    else holdPlace(after);
   };
   // A row about to go (its draft gone, its change refused) with the focus in it, or nowhere: the focus to the row that
   // takes its place. Not once the rider has moved on.
   const leaveRow = (key: string) => {
-    const li = dialogRef.current?.querySelector(`[data-row="${key}"]`);
+    const item = dialogRef.current?.querySelector<HTMLElement>(`[data-row="${key}"]`);
     const at = document.activeElement;
-    if (!li || (at && at !== document.body && !li.contains(at))) return null;
+    if (!item || (at && at !== document.body && !item.contains(at))) return null;
     return () => {
-      const next = (li.nextElementSibling ?? li.previousElementSibling)?.getAttribute("data-row");
+      const next = item.dataset.next ?? besides(item)?.dataset.row;
       setRefocus(next ? `row ${next}` : "heading");
     };
   };
@@ -266,6 +310,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
     setAdding(false);
     setNotes([]);
     setTag(null);
+    setOpened(new Set());
     setArchivedView(false);
     setUndo(null);
     setFailed(false);
@@ -298,6 +343,9 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
   const archivedRows = useMemo(() => loadRows(saved ?? [], [], true), [saved]);
   const rows = archivedView ? archivedRows : liveRows;
   const shown = findRows(withTag(rows, archivedView ? null : picked), filter);
+  // A search or a tag lists every match on its own, so no name is out of its reach.
+  const folds = !archivedView && picked === null && !filter.trim() && rows.length > SEARCH_FROM;
+  const trips = useMemo(() => (folds ? foldTrips(rows) : null), [folds, rows]);
   const undoOf = (row: LoadRow): "archive" | "delete" | null =>
     archivedView ? null : row.kind === "saved" && row.id === undo?.id ? "archive" : row.kind === "draft" && row.id === gone?.id ? "delete" : null;
   const count = (all: readonly LoadRow[]) => all.filter((row) => undoOf(row) === null).length;
@@ -382,6 +430,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
       } else if (outcome.ok) {
         setDrafts((all) => all.filter((d) => d.id !== row.id));
         setSaved((all) => [outcome.route, ...(all ?? [])]);
+        showRows([`s${outcome.route.id}`]);
         onDraftSaved(row.id);
         setSaid(SAVED_SAID(outcome.route.name));
         setRefocus(`archive s${outcome.route.id}`);
@@ -437,6 +486,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
     }
     setFilter("");
     setTag(null);
+    if (like) showRows([`s${like.id}`]);
     toList("", lines, like && !like.archived_at ? `row s${like.id}` : "add");
   };
   const readFiles = async (files: File[]) => {
@@ -499,6 +549,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
       // Even once the rider has stepped back: it is saved, so it is in the list.
       saved: (route) => {
         setSaved((all) => [route, ...(all ?? []).filter((r) => r.id !== route.id && r.id !== route.made_room?.id)]);
+        showRows([`s${route.id}`]);
         onAdded();
       },
     });
@@ -516,12 +567,82 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
     if (dialogRef.current) dialogRef.current.scrollTop = 0;
     toList(addedSaid(added.routes), [...asked.notes, ...sorted.notes, ...added.notes], `row s${added.routes[0].id}`);
   };
+  const toggleTrip = (trip: Trip) => {
+    holdPlace(dialogRef.current?.querySelector(`[data-row="${trip.top.key}"]`));
+    if (!isOpen(trip)) showRows(trip.rest.map((row) => row.key));
+    else setOpened((was) => new Set([...was].filter((key) => !trip.rest.some((row) => row.key === key))));
+  };
   const showArchived = (on: boolean) => {
     setArchivedView(on);
     setSaid("");
     setNotes([]);
     if (dialogRef.current) dialogRef.current.scrollTop = 0;
     setRefocus(on ? "heading" : "archived");
+  };
+  /** A row, or its Undo. `next` is the version that takes its place when it goes, at the top of a trip. */
+  const item = ({ row, street }: Found, next?: string) => {
+    const undoing = undoOf(row);
+    if (undoing)
+      return (
+        <div className="load-route-item load-route-undo" data-row={row.key} data-next={next}>
+          <span id={`${headingId}-${undoing}`}>{undoing === "archive" ? archivedSaid(row.name) : draftDeletedSaid(row.name)}</span>
+          <button type="button" className="link" ref={undoing === "archive" ? undoRef : goneUndo} aria-describedby={`${headingId}-${undoing}`} onClick={undoing === "archive" ? undoArchive : undoDelete}>
+            {LOAD_UNDO}
+          </button>
+        </div>
+      );
+    return (
+      <div className="load-route-item" data-row={row.key} data-next={next}>
+        <button type="button" className="load-route-row" onClick={() => pick(row)}>
+          <RouteSketch figures={row.kind === "saved" ? row.figures : null} />
+          <span className="load-route-name">{row.name}</span>
+          <span className="load-route-detail">
+            {row.closure && (
+              <>
+                <strong className="load-route-closure">{LOAD_CLOSURE}</strong>
+                {"\u00a0· "}
+              </>
+            )}
+            {street && `${onStreet(street)}\u00a0· `}
+            {row.facts.map((fact, i) => {
+              // The dot stays with the fact before it, so none begins a line.
+              const dot = i < row.facts.length - 1 ? " ·" : "";
+              return (
+                <Fragment key={fact.shown}>
+                  {i > 0 && " "}
+                  {/* Short on the screen (an arrow for the climb, a bare date), in words for a screen reader. */}
+                  <span className="load-route-fact" aria-hidden={fact.said ? true : undefined}>
+                    {fact.shown + dot}
+                  </span>
+                  {fact.said && <span className="visually-hidden">{fact.said + dot}</span>}
+                </Fragment>
+              );
+            })}
+            {row.kind === "saved" && row.replacedBy && ` · ${t("replaced by {name}", { name: row.replacedBy })}`}
+          </span>
+        </button>
+        {row.kind === "draft" && (
+          <>
+            <button type="button" className="load-route-icon" aria-label={draftSaveLabel(row.name)} title={SAVE_SHORT()} aria-disabled={saving === row.id || undefined} onClick={() => saveOne(row)}>
+              <Icon name="save" size={22} />
+            </button>
+            <button type="button" className="load-route-icon" aria-label={draftDeleteLabel(row.name)} title={DRAFT_DELETE} onClick={() => deleteOne(row)}>
+              <Icon name="trash" size={22} />
+            </button>
+          </>
+        )}
+        {row.kind === "saved" &&
+          (row.archived ? (
+            <button type="button" className="secondary load-route-restore" aria-label={t("Restore {name}", { name: row.name })} onClick={() => setArchived(row, false)}>
+              {LOAD_RESTORE}
+            </button>
+          ) : (
+            <button type="button" className="load-route-icon load-route-archive" aria-label={t("Archive {name}", { name: row.name })} title={LOAD_ARCHIVE} onClick={() => setArchived(row, true)}>
+              <Icon name="archive" size={22} />
+            </button>
+          ))}
+      </div>
+    );
   };
   return (
     <dialog
@@ -627,71 +748,34 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
             {!archivedView && undo && <p className="visually-hidden">{archivedSaid(undo.name)}</p>}
           </div>
           {shown.length > 0 && (
-            <ul role="list" className="load-route-list" aria-labelledby={headingId}>
-              {shown.map(({ row, street }) => {
-                const undoing = undoOf(row);
-                if (undoing)
-                  return (
-                    <li key={row.key} className="load-route-item load-route-undo" data-row={row.key}>
-                      <span id={`${headingId}-${undoing}`}>{undoing === "archive" ? archivedSaid(row.name) : draftDeletedSaid(row.name)}</span>
-                      <button type="button" className="link" ref={undoing === "archive" ? undoRef : goneUndo} aria-describedby={`${headingId}-${undoing}`} onClick={undoing === "archive" ? undoArchive : undoDelete}>
-                        {LOAD_UNDO}
-                      </button>
+            <ul role="list" className="load-route-list" aria-labelledby={headingId} onFocus={(event) => noteFocus(event.target)} onBlur={() => (focused.current = null)}>
+              {trips === null
+                ? shown.map((found) => <li key={found.row.key}>{item(found)}</li>)
+                : trips.map((trip) => (
+                    <li key={trip.top.key}>
+                      {item({ row: trip.top, street: null }, trip.rest[0]?.key)}
+                      {trip.rest.length > 0 && (
+                        <button
+                          type="button"
+                          className="link load-route-more"
+                          data-trip={[trip.top, ...trip.rest].map((row) => row.key).join(" ")}
+                          aria-expanded={isOpen(trip)}
+                          aria-label={isOpen(trip) ? hideVersions(trip.top.name) : moreVersions(trip.rest.length, trip.top.name)}
+                          onClick={() => toggleTrip(trip)}
+                        >
+                          <Icon name={isOpen(trip) ? "up" : "down"} size={18} />
+                          {isOpen(trip) ? hideVersions() : moreVersions(trip.rest.length)}
+                        </button>
+                      )}
+                      {isOpen(trip) && (
+                        <ul role="list" className="load-route-versions">
+                          {trip.rest.map((row) => (
+                            <li key={row.key}>{item({ row, street: null })}</li>
+                          ))}
+                        </ul>
+                      )}
                     </li>
-                  );
-                return (
-                  <li key={row.key} className="load-route-item" data-row={row.key}>
-                    <button type="button" className="load-route-row" onClick={() => pick(row)}>
-                      <RouteSketch figures={row.kind === "saved" ? row.figures : null} />
-                      <span className="load-route-name">{row.name}</span>
-                      <span className="load-route-detail">
-                        {row.closure && (
-                          <>
-                            <strong className="load-route-closure">{LOAD_CLOSURE}</strong>
-                            {"\u00a0· "}
-                          </>
-                        )}
-                        {street && `${onStreet(street)}\u00a0· `}
-                        {row.facts.map((fact, i) => {
-                          // The dot stays with the fact before it, so none begins a line.
-                          const dot = i < row.facts.length - 1 ? " ·" : "";
-                          return (
-                            <Fragment key={fact.shown}>
-                              {i > 0 && " "}
-                              {/* Short on the screen (an arrow for the climb, a bare date), in words for a screen reader. */}
-                              <span className="load-route-fact" aria-hidden={fact.said ? true : undefined}>
-                                {fact.shown + dot}
-                              </span>
-                              {fact.said && <span className="visually-hidden">{fact.said + dot}</span>}
-                            </Fragment>
-                          );
-                        })}
-                        {row.kind === "saved" && row.replacedBy && ` · ${t("replaced by {name}", { name: row.replacedBy })}`}
-                      </span>
-                    </button>
-                    {row.kind === "draft" && (
-                      <>
-                        <button type="button" className="load-route-icon" aria-label={draftSaveLabel(row.name)} title={SAVE_SHORT()} aria-disabled={saving === row.id || undefined} onClick={() => saveOne(row)}>
-                          <Icon name="save" size={22} />
-                        </button>
-                        <button type="button" className="load-route-icon" aria-label={draftDeleteLabel(row.name)} title={DRAFT_DELETE} onClick={() => deleteOne(row)}>
-                          <Icon name="trash" size={22} />
-                        </button>
-                      </>
-                    )}
-                    {row.kind === "saved" &&
-                      (row.archived ? (
-                        <button type="button" className="secondary load-route-restore" aria-label={t("Restore {name}", { name: row.name })} onClick={() => setArchived(row, false)}>
-                          {LOAD_RESTORE}
-                        </button>
-                      ) : (
-                        <button type="button" className="load-route-icon load-route-archive" aria-label={t("Archive {name}", { name: row.name })} title={LOAD_ARCHIVE} onClick={() => setArchived(row, true)}>
-                          <Icon name="archive" size={22} />
-                        </button>
-                      ))}
-                  </li>
-                );
-              })}
+                  ))}
             </ul>
           )}
           {!archivedView && archivedCount > 0 && archivedFound !== 0 && (
