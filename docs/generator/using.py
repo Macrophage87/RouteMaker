@@ -686,7 +686,7 @@ turns its graph on or off and says so; More stays open, and the graphs change on
 one distance axis, with a strip marking turns, stops (each its icon, or its number in a disc) and busy junctions; on a shared ride they reach back to the last rider,
 each rider a dot. Stress is not a graph but a thin ribbon under the turns, in the map's stress colors, with no
 numbers and half steps dashed as on the map, so it fits beside Elevation. On a mountain-bike trail it takes the trail's
-map color (green, blue, black or red, and brown unrated) with brown stones along both edges. An Avoid stretch keeps its
+map color (green, blue, black or red, and brown unrated) with stones along both edges, {next_map("0.46.0", "brown for now and in the trail's blaze color from the next map update", "in the trail's blaze color, or brown with no blaze")}. An Avoid stretch keeps its
 magenta, and a stretch above LTS 3 shorter than 0.1 mi [160 m] is drawn the ribbon's full height, over the lane and
 trail markings, so it stands out. Along its top and
 bottom edges run the map's rails: solid purple for a trail, teal blocks for a protected bike lane and dots for a painted

@@ -49,7 +49,7 @@ export const BLAZE_BAND: Record<string, string> = {
   brown: "#c9965f",
   pink: "#f9a8d4",
 };
-const BLAZE_RIM = "#1c1917";
+export const BLAZE_RIM = "#1c1917";
 /** The blaze's rim at each edge of the band, a white blaze's (which has only its rim to tell it from no blaze), and the trail's edge, in px (our defaults, unmeasured). */
 export const BLAZE_RIM_PX = 1;
 export const WHITE_BLAZE_RIM_PX = 2;

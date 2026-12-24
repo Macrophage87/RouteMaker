@@ -62,11 +62,9 @@ test("mountain-bike trails ride on the ribbon in the map's colours and are said 
   assert.doesNotMatch(graph, /TrailSigns/);
 });
 
-test("a trail stretch on the ribbon is its trail's colour, with brown rocks on its edges (Stephen, 2026-11-07)", () => {
-  // "Use the trail color in the ribbon and brown dots that look like rocks on the edges."
+test("a trail stretch on the ribbon is its trail's colour (Stephen, 2026-11-07; its rocks: AheadGraph.test.tsx)", () => {
   assert.match(graph, /<rect className="ride-ahead-mtb-fill" x=\{left\} y=\{band\} width=\{width\} height=\{RIBBON_H\} fill=\{trail\.color\} strokeWidth=\{1\} \/>/);
-  assert.match(graph, /\{rocks\(left, width\)\.map\(\(rock, i\) => \(\s*<ellipse [^>]*fill=\{ROCK\} stroke=\{ROCK_EDGE\}/);
-  assert.match(graph, /<Ribbon bars=\{panels\.ribbon\} rails=\{panels\.rails\} trails=\{panels\.trails\} /);
+  assert.match(graph, /<Ribbon bars=\{panels\.ribbon\} rails=\{panels\.rails\} trails=\{panels\.trails\} blazes/);
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   assert.match(css, /\.ride-ahead-plot \.ride-ahead-mtb-bed \{\s*stroke: var\(--bg\);/);
 });

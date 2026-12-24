@@ -124,7 +124,7 @@ their level's look.</p>
 <p>On any ride type, where a route follows a mountain-bike trail its line takes the trail's map color (green, blue,
 black or red, and brown for an unrated trail), with the map's trail signs along it, in Plan and in Ride. The ride's
 stress ribbon shows the same colors, with brown stones along both edges. An Avoid stretch keeps its magenta.</p>
-<p>{next_map("0.46.0", "From the next map update, a blazed trail on your route has its blaze color around the line, except beside bike lanes. A white blaze has dark edges; no blaze is plain white.", "A blazed trail on your route has its blaze color around the line, except beside bike lanes. A white blaze has dark edges; no blaze is plain white.")}</p>
+<p>{next_map("0.46.0", "From the next map update, a blazed trail on your route has its blaze color around the line, except beside bike lanes. A white blaze has dark edges; no blaze is plain white. The ribbon's stones take the blaze color too.", "A blazed trail on your route has its blaze color around the line, except beside bike lanes. A white blaze has dark edges; no blaze is plain white. The ribbon's stones take the blaze color too.")}</p>
 
 """
 
