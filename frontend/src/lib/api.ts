@@ -1202,7 +1202,7 @@ export interface RouteResponse {
   road_hazards?: RoadHazardSpan[] | null;
   /** The rated mountain-bike trails it rides (2026-11-07), for the ride's stress ribbon; empty or absent where none. */
   trail_levels?: TrailLevelSpan[] | null;
-  /** The blazed trails it rides, for the band beside the route line; empty or absent where none, or from an older API. */
+  /** The blazed trails it rides, for the route line's band; empty or absent where none, or from an older API. */
   trail_blazes?: TrailBlazeSpan[] | null;
   /** Steep grades either way (v0.12.5), Mass Ride and Novice and Nervous only; null on other ride types or an older API. */
   steep_grades?: SteepGradeSpan[] | null;

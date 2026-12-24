@@ -2,7 +2,7 @@
  * What MapView does to the map, as functions of a small map interface, so a
  * test can run them against a stand-in (MapView itself needs WebGL).
  */
-import { paintRouteTrails } from "./routeTrailLayers.ts";
+import { ROUTE_BAND_LAYER_ID, paintRouteTrails } from "./routeTrailLayers.ts";
 import {
   DEFAULT_WHEN,
   FACILITIES,
@@ -566,9 +566,6 @@ export function routeOverlayFade(route: Pick<RouteResponse, "geometry" | "stress
   const sections = routeSections(route.geometry.coordinates as [number, number][], route.stress_spans);
   return overlayFade(true, sections !== null && usesCapacity(route.stress_spans));
 }
-
-/** The white band under the route's sections, inside its casing (routeColours.ts, ROUTE_BAND). */
-export const ROUTE_BAND_LAYER_ID = "route-band";
 
 /**
  * Whether a layer of the overlay stays at full strength under a route: a Mass Ride's hazard rails

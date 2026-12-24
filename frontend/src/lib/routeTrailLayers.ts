@@ -4,16 +4,16 @@
  * solid line in its trail's color (its level's, or the unrated trails' brown; lib/aheadGraph.ts trailLevelColor) on the
  * route's white band, with the map's trail signs along it (stressStyle.js MTB_SIGN), whether or not the trails' map
  * layer is on. Along any blazed trail (`trail_blazes`; the same day: "the blaze color as an underglow", then "where it's
- * white, make it the blaze color") the route's white band is in the blaze's shade, a thin rim at its edges: a white
+ * white, make it the blaze color") the route's white band is in a shade of the blaze, a thin rim at its edges: a white
  * blaze is the white band between dark lines, and no blaze is the plain one. Plan, Go and Ride draw both.
  */
 import type { RouteResponse } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { trailLevelColor, trailsBesideAvoid } from "./aheadGraph.ts";
-import { ROUTE_BAND_WIDTH, ROUTE_LINE_WIDTH } from "./routeColours.ts";
+import { spansOutside, trailLevelColor, trailsBesideAvoid } from "./aheadGraph.ts";
+import { ROUTE_BAND, ROUTE_BAND_WIDTH, ROUTE_LINE_WIDTH } from "./routeColours.ts";
 import { focusFeatures } from "./legFocus.ts";
 import { addMtbSignImages, type SignImageMap } from "./mtbSigns.ts";
-import { BLAZE_LABEL, MTB_SIGN, ROAD_LABEL, accessibilityOn, blazeHaloColor, blazeTextColor, darkMapOn, mtbSignImage } from "../stressStyle.js";
+import { MTB_SIGN, accessibilityOn, mtbSignImage } from "../stressStyle.js";
 
 export const ROUTE_TRAIL_SOURCE = "route-trails";
 export const ROUTE_TRAIL_LAYER = "route-trail";
@@ -21,6 +21,8 @@ export const ROUTE_TRAIL_SIGN_LAYER = "route-trail-signs";
 /** The white edge that keeps a trail's color clear of a blaze of the same color. */
 export const ROUTE_TRAIL_EDGE_LAYER = "route-trail-edge";
 export const ROUTE_TRAIL_LAYER_IDS = [ROUTE_TRAIL_EDGE_LAYER, ROUTE_TRAIL_LAYER, ROUTE_TRAIL_SIGN_LAYER] as const;
+/** The white band inside the route's casing. */
+export const ROUTE_BAND_LAYER_ID = "route-band";
 /** The blaze and its rim, over the route's white band and under its line. */
 export const ROUTE_BLAZE_SOURCE = "route-blazes";
 export const ROUTE_BLAZE_RIM_LAYER = "route-blaze-rim";
@@ -30,6 +32,24 @@ export const ROUTE_LINE_LAYER = "route-line";
 export const ROUTE_DRAWN_GAPS_LAYER = "route-drawn-gaps";
 /** The route's line layers, for what is drawn just over them (lib/waterRestrooms.ts waterLayerBefore). */
 export const ROUTE_LINE_LAYERS = [ROUTE_LINE_LAYER, ROUTE_DRAWN_GAPS_LAYER, ...ROUTE_TRAIL_LAYER_IDS];
+/**
+ * Each blaze's shade in the band, on both maps (Stephen, 2026-12-24: "You can lighten or darken as need be ... it needs
+ * to be read as 'blue' or whatever"): lighter than its trail name's (BLAZE_LABEL), clear of the dark trail colors
+ * beside it and of the route's blue casing. Our default, picked by eye.
+ */
+export const BLAZE_BAND: Record<string, string> = {
+  red: "#f25555",
+  orange: "#fb923c",
+  yellow: "#facc15",
+  green: "#4ade80",
+  blue: "#38bdf8",
+  purple: "#c084fc",
+  white: "#ffffff",
+  black: "#1c1917",
+  brown: "#c9965f",
+  pink: "#f9a8d4",
+};
+const BLAZE_RIM = "#1c1917";
 /** The blaze's rim at each edge of the band, a white blaze's (which has only its rim to tell it from no blaze), and the trail's edge, in px (our defaults, unmeasured). */
 export const BLAZE_RIM_PX = 1;
 export const WHITE_BLAZE_RIM_PX = 2;
@@ -79,9 +99,10 @@ export function routeTrailFeatures(route: RouteLine | null) {
   });
 }
 
-/** The blazed stretches, those in a color the map draws. */
+/** The blazed stretches, those in a color the map draws. None along a bike lane, whose rails need the band white (routeColours.ts routeLaneMarks). */
 export function routeBlazeFeatures(route: RouteLine | null) {
-  return spanFeatures(route, route?.trail_blazes ?? [], ({ blaze }) => (Object.hasOwn(BLAZE_LABEL.light, blaze) ? { blaze } : null));
+  const lanes = (route?.stress_spans ?? []).filter((s) => s.facility === "protected" || s.facility === "lane");
+  return spanFeatures(route, spansOutside(route?.trail_blazes ?? [], lanes), ({ blaze }) => (Object.hasOwn(BLAZE_BAND, blaze) ? { blaze } : null));
 }
 
 /** The trail's color on its white edge over the route's own, and its signs over that. */
@@ -119,26 +140,19 @@ export function routeTrailLayers(): Record<string, unknown>[] {
   ];
 }
 
-/** The blaze's colors on the map showing: its names' shades and halos, so the band matches the trail's name. */
-function blazeColors() {
-  const dark = darkMapOn();
-  const halo = dark ? ROAD_LABEL.darkHalo : ROAD_LABEL.halo;
-  return { rim: blazeHaloColor(halo, dark), band: blazeTextColor(halo, dark) };
-}
-
-/** The blaze's rim, as wide as the route's white band, and the blaze inside it. */
+/** The blaze's rim at the edges of the route's white band, and the blaze between, clear of each other so neither shows through the other on a faded leg. */
 export function routeBlazeLayers(): Record<string, unknown>[] {
-  const { rim, band } = blazeColors();
-  const inBand = (id: string, color: unknown, width: unknown) => ({
+  const inside = ["match", ["get", "blaze"], "white", ROUTE_BAND_WIDTH - 2 * WHITE_BLAZE_RIM_PX, ROUTE_BAND_WIDTH - 2 * BLAZE_RIM_PX];
+  const inBand = (id: string, paint: Record<string, unknown>) => ({
     id,
     type: "line",
     source: ROUTE_BLAZE_SOURCE,
     layout: { "line-join": "round", "line-cap": "butt" },
-    paint: { "line-color": color, "line-width": width },
+    paint,
   });
   return [
-    inBand(ROUTE_BLAZE_RIM_LAYER, rim, ROUTE_BAND_WIDTH),
-    inBand(ROUTE_BLAZE_LAYER, band, ["match", ["get", "blaze"], "white", ROUTE_BAND_WIDTH - 2 * WHITE_BLAZE_RIM_PX, ROUTE_BAND_WIDTH - 2 * BLAZE_RIM_PX]),
+    inBand(ROUTE_BLAZE_RIM_LAYER, { "line-color": ["match", ["get", "blaze"], "black", BLAZE_BAND.white, BLAZE_RIM], "line-gap-width": inside, "line-width": ["match", ["get", "blaze"], "white", WHITE_BLAZE_RIM_PX, BLAZE_RIM_PX] }),
+    inBand(ROUTE_BLAZE_LAYER, { "line-color": ["match", ["get", "blaze"], ...Object.entries(BLAZE_BAND).flat(), BLAZE_BAND.white], "line-width": inside }),
   ];
 }
 
@@ -148,19 +162,13 @@ interface PaintMap {
   setLayoutProperty?(id: string, name: string, value: unknown): void;
 }
 
-/** The trails and blazes at the route's sections' `opacity`, in the palette, map theme and sign size in use (lib/mapGlue.ts setRouteSections). */
+/** The trails and blazes at the route's sections' `opacity`, in the sign size in use (lib/mapGlue.ts setRouteSections). */
 export function paintRouteTrails(map: PaintMap, opacity: unknown): void {
   const has = (id: string) => !map.getLayer || Boolean(map.getLayer(id));
-  for (const id of [ROUTE_TRAIL_EDGE_LAYER, ROUTE_TRAIL_LAYER]) if (has(id)) map.setPaintProperty(id, "line-opacity", opacity);
+  for (const id of [ROUTE_BLAZE_RIM_LAYER, ROUTE_BLAZE_LAYER, ROUTE_TRAIL_EDGE_LAYER, ROUTE_TRAIL_LAYER]) if (has(id)) map.setPaintProperty(id, "line-opacity", opacity);
   if (has(ROUTE_TRAIL_SIGN_LAYER)) {
     map.setPaintProperty(ROUTE_TRAIL_SIGN_LAYER, "icon-opacity", opacity);
     map.setLayoutProperty?.(ROUTE_TRAIL_SIGN_LAYER, "icon-image", mtbSignImage(accessibilityOn()));
-  }
-  const { rim, band } = blazeColors();
-  for (const [id, color] of [[ROUTE_BLAZE_RIM_LAYER, rim], [ROUTE_BLAZE_LAYER, band]] as const) {
-    if (!has(id)) continue;
-    map.setPaintProperty(id, "line-opacity", opacity);
-    map.setPaintProperty(id, "line-color", color);
   }
 }
 
@@ -171,8 +179,15 @@ export interface RouteTrailsMap extends SignImageMap {
   getSource(id: string): unknown;
 }
 
-/** Add the blazes, after the route's white band and before its line. */
-export function addRouteBlazes(map: RouteTrailsMap, route: RouteLine | null, stale: boolean): void {
+/** Add the route's white band, hidden until lib/mapGlue.ts setRouteSections shows it, and the blazes over it. `source` is the route's line. */
+export function addRouteBand(map: RouteTrailsMap, source: string, route: RouteLine | null, stale: boolean): void {
+  map.addLayer({
+    id: ROUTE_BAND_LAYER_ID,
+    type: "line",
+    source,
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": ROUTE_BAND, "line-width": ROUTE_BAND_WIDTH, "line-opacity": 0 },
+  });
   map.addSource(ROUTE_BLAZE_SOURCE, { type: "geojson", data: routeBlazeFeatures(stale ? null : route) });
   for (const layer of routeBlazeLayers()) map.addLayer(layer);
 }
