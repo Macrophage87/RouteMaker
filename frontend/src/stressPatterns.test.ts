@@ -215,9 +215,11 @@ test("a flip of the accessibility switch repaints the unpaved marks too, in colo
   assert.equal(calls.length, ids.length * 2);
 });
 
-// ---- unpaved trails have no path rail (OWNER-DECISIONS 290) -----------------
+// ---- unnamed unpaved trails have no path rail (OWNER-DECISIONS 290) ----------
+// Named ones have it since 2026-12-24 (the owner's yes to the map look audit): the C&O towpath was fainter than the
+// farm roads beside it. 290 was made for Lake Accotink's singletrack, which has a look of its own now (452a).
 
-test("an unpaved trail gets no path rail, at every tier and ride time; a paved one keeps it, and so does a road of unknown surface; a trail of unknown surface has none (376)", () => {
+test("an unnamed unpaved trail gets no path rail and a named one does, at every tier and ride time; a paved one keeps it, and so does a road of unknown surface; a trail of unknown surface has none (376)", () => {
   // The path rails' calm-tier layer and its busy-tier twin: a feature is drawn by either.
   const rails = (when?: string) =>
     [...(facilityLayers("s", when as never) as Layer[]), ...(facilityLayers("s", when as never, undefined, true) as Layer[])].filter((l) =>
@@ -228,6 +230,9 @@ test("an unpaved trail gets no path rail, at every tier and ride time; a paved o
     const layer = rails(when);
     for (const tier of [1, 2, 3, 4, 5]) {
       assert.equal(drawn(layer, { tier, facility: "path", trail: true, unpaved: true }), false, `LTS ${tier} unpaved trail (${when})`);
+      assert.equal(drawn(layer, { tier, facility: "path", trail: true, unpaved: true, trail_name: "C&O Canal Towpath" }), true, `LTS ${tier} named unpaved trail (${when})`);
+      assert.equal(drawn(layer, { tier, facility: "path", trail: true, unpaved: true, trail_name: "Accotink Trail", mtb: true }), false, `LTS ${tier} mountain-bike trail`);
+      assert.equal(drawn(layer, { tier, facility: "path", trail: true, trail_name: "Accotink Trail" }), false, `LTS ${tier} named trail of unknown surface`);
       assert.equal(drawn(layer, { tier, facility: "path", trail: true, unpaved: false }), true, `LTS ${tier} paved trail`);
       assert.equal(drawn(layer, { tier, facility: "path", trail: true }), false, `LTS ${tier} trail of unknown surface: no rails (376, A)`);
       assert.equal(drawn(layer, { tier, facility: "path", trail: false }), true, `LTS ${tier} road closed to cars, no surface tag`);
@@ -245,13 +250,16 @@ test("an unpaved trail still draws its tier's line and the dotted mark, and the 
   const trail = { tier: 1, facility: "path", trail: true, unpaved: true };
   const drawn = all.filter((l) => draws(l, trail)).map((l) => l.id);
   assert.deepEqual(drawn.sort(), ["stress-1", "stress-casing-1", "stress-unpaved-1"].sort());
+  // A named one the same, inside its rails.
+  const named = all.filter((l) => draws(l, { ...trail, trail_name: "C&O Canal Towpath" })).map((l) => l.id);
+  assert.deepEqual(named.sort(), ["facility-path", "stress-1", "stress-casing-1", "stress-unpaved-1", "trail-name"]);
   for (const facility of ["protected", "lane"]) {
     const layer = all.find((l) => l.id === `facility-${facility}`) as Layer;
     assert.equal(draws(layer, { tier: 2, facility, unpaved: true }), true, `${facility} on an unpaved road keeps its rail`);
   }
 });
 
-test("a path's rail is 2 to 2.5 px at every zoom, plain and strong: lighter than a protected lane's, still the only solid rail", () => {
+test("a path's rail is 2 to 2.5 px at street zooms, plain and strong: lighter than a protected lane's, still the only solid rail", () => {
   const [pathF, protectedF, laneF] = FACILITIES as Array<{ facility: string; rail: number; strongRail?: number; dash: number[] | null }>;
   for (const strong of strengths) {
     assert.ok(railWidth(pathF, strong) >= 2 && railWidth(pathF, strong) <= 2.5, `${railWidth(pathF, strong)}`);
@@ -259,9 +267,9 @@ test("a path's rail is 2 to 2.5 px at every zoom, plain and strong: lighter than
   }
   assert.equal(pathF.dash, null);
   assert.ok(protectedF.dash && laneF.dash);
-  // The width is a number per tier, not a zoom expression: the same at z15-16 as at z12.
+  // The same at every zoom from z14; further out it is slimmer (ZOOMED_OUT_WIDTHS, 2026-12-24).
   const layer = (facilityLayers("s") as Layer[]).find((l) => l.id === "facility-path") as Layer;
-  for (const zoom of [12, 15, 16, 18]) {
+  for (const zoom of [14, 15, 16, 18]) {
     const width = paintAt(layer, "line-width", { tier: 1, facility: "path" }, zoom) as number;
     assert.equal((width - (tiersFor("blended")[0].width + 2)) / 2, railWidth(pathF));
   }

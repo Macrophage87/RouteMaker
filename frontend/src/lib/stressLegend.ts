@@ -42,6 +42,7 @@ import {
   mtbSignSize,
   mtbLevelPaint,
   legendWidths,
+  LONG_TRAILS_MAX_ZOOM,
   MTB_UNRATED_KEY,
   setShown,
   showAllIn,
@@ -142,7 +143,7 @@ export function stressZoomHint(zoom: number | null): string {
     `${ZOOMED_OUT} A named paved trail counts when it runs ${formatDistance(PAVED_RUN_MI[11] * METRES_PER_MILE)} ` +
     `or more at zoom 11, or ${formatDistance(PAVED_RUN_MI[10] * METRES_PER_MILE)} at zoom 10 and further out; an unpaved one ` +
     `needs a regional bike route or a longer run. Trails beside a road count ` +
-    `the same way. Lines are drawn thinner at zoom 11 and further out. ${ROUTE_AT_EVERY_ZOOM} ` +
+    `the same way. Further out than zoom ${LONG_TRAILS_MAX_ZOOM}, only the named ones and the main corridors show. Lines are drawn thinner further out than zoom ${SOLID_MIN_ZOOM}. ${ROUTE_AT_EVERY_ZOOM} ` +
     `${everyTrailFrom(quiet)} From zoom ${quiet} the busy roads at LTS 3 and above and the quiet streets and footways ` +
     `show too, the busy roads faintly until zoom ${SOLID_MIN_ZOOM}. In a dense city grid the main bike routes come first: ` +
     `paths, protected lanes, popular corridors and long calm streets from zoom ${CITY_LADDER.major}, painted lanes from zoom ` +
@@ -693,8 +694,8 @@ export function MtbTrailLegend(): ReactElement | null {
 /**
  * The panel's stress legend: the tiers, the unpaved mark, what the zoom leaves out,
  * and the bike facilities the map has drawn (`facilities`). Drawn from the tiers in
- * use and legendWidths, so it cannot differ from the map from zoom 12; below it the
- * map draws the same colours thinner (ZOOMED_OUT_SCALE), which the hint says.
+ * use and legendWidths, so it cannot differ from the map from zoom 14; below it the
+ * map draws the same colours thinner (ZOOMED_OUT_WIDTHS), which the hint says.
  */
 export function StressLegend({
   facilities,

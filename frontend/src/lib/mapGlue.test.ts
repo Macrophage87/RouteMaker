@@ -693,7 +693,7 @@ test("a coverage ring needs four positions, first and last the same; three is no
 
 test("the ride time changes the overlay's filters, the rails' widths and the drawing priority, and nothing else", async () => {
   const { setStressWhen } = await import("./mapGlue.ts");
-  const { stressFilters, facilityWidthAt, FACILITIES: F } = await import("../stressStyle.js");
+  const { stressFilters, facilityWidthAt, stressLayers, stressCasingLayers, FACILITIES: F } = await import("../stressStyle.js");
   const ids = stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id);
   const filters: Record<string, unknown> = {};
   const paints: Record<string, unknown> = {};
@@ -716,17 +716,20 @@ test("the ride time changes the overlay's filters, the rails' widths and the dra
   const sorted = ids.filter((id: string) => /^stress-(casing-)?\d$/.test(id));
   assert.deepEqual(layouts, Object.fromEntries(sorted.map((id: string) => [`${id}.line-sort-key`, drawPriority("weekend")])));
   assert.deepEqual(filters, stressFilters("weekend"));
+  // The tiers' widths too (2026-12-24): a road closed to cars then has a path's slimmer edge.
+  const lines = [...stressLayers("s", "weekend"), ...stressCasingLayers("s", "weekend")] as Array<{ id: string; paint: Record<string, unknown> }>;
   assert.deepEqual(
     paints,
-    Object.fromEntries(
+    Object.fromEntries([
+      ...lines.map((l) => [`${l.id}.line-width`, l.paint["line-width"]]),
       // Each rail's colour is set again too, the same (the light or dark map's, facilityColour).
-      F.flatMap((f: { facility: string; color: string }) => [
+      ...F.flatMap((f: { facility: string; color: string }) => [
         [`facility-${f.facility}.line-width`, facilityWidthAt(f, "weekend")],
         [`facility-${f.facility}-busy.line-width`, facilityWidthAt(f, "weekend")],
         [`facility-${f.facility}.line-color`, f.color],
         [`facility-${f.facility}-busy.line-color`, f.color],
       ]),
-    ),
+    ]),
   );
   assert.notDeepEqual(stressFilters("weekend"), stressFilters("weekday_rush"));
 });
