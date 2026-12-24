@@ -19,7 +19,7 @@
  * changes a route or a stress rating. Written with createElement so a test renders it.
  */
 import { createElement as h, type ReactElement } from "react";
-import { FACILITIES, STRESS_TILE_LAYER, accessibilityOn, casingWidth, currentTiers, railWidth } from "../stressStyle.js";
+import { FACILITIES, STRESS_TILE_LAYER, accessibilityOn, casingWidth, closeIn, currentTiers, railWidth } from "../stressStyle.js";
 import { LayerSection } from "./layerSection.ts";
 import { withDarkPaint } from "./darkPaint.ts";
 import type { SightPlace } from "./places.ts";
@@ -66,7 +66,7 @@ export function scenicCasingLayer(sourceId = "stress", tiers = currentTiers(), s
     "source-layer": STRESS_TILE_LAYER,
     filter: SCENIC_FILTER,
     layout: { "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": SCENIC_COLOUR, "line-width": strong ? SCENIC_STRONG_LINE_PX : SCENIC_LINE_PX, "line-gap-width": scenicGap(tiers, strong) },
+    paint: { "line-color": SCENIC_COLOUR, "line-width": strong ? SCENIC_STRONG_LINE_PX : SCENIC_LINE_PX, "line-gap-width": closeIn(scenicGap(tiers, strong)) },
   });
 }
 

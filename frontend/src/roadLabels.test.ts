@@ -36,6 +36,11 @@ test("road names: both base map name layers are restyled, and only they, the pla
       const restyled = ["text-font", "text-size", "text-transform", "text-letter-spacing"];
       const keep = (l: Layer) => Object.fromEntries(Object.entries(l.layout ?? {}).filter(([k]) => !restyled.includes(k)));
       assert.deepEqual(keep(layer), keep(before[i]));
+    } else if (layer.id === "roads_oneway") {
+      // The arrows grow with the street lines under them from z16 (2026-12-24), and change in nothing else.
+      const { "icon-size": size, ...layout } = layer.layout ?? {};
+      assert.deepEqual({ ...layer, layout }, before[i]);
+      assert.deepEqual(size, ["interpolate", ["linear"], ["zoom"], 16, 1, 18, 1.44]);
     } else {
       assert.deepEqual(layer, before[i]);
     }

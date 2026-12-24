@@ -33,7 +33,7 @@ type Tier = ReturnType<typeof tiersFor>[number];
 type Layer = { id: string; paint: Record<string, unknown> };
 type Facility = (typeof FACILITIES)[number];
 
-const ZOOMS = [7, 8, 9, 9.5, 9.9, 10, 10.5, 11, 11.2, 11.5, 11.95, 12, 12.05, 12.5, 13, 13.5, 13.95, 14, 16];
+const ZOOMS = [7, 8, 9, 9.5, 9.9, 10, 10.5, 11, 11.2, 11.5, 11.95, 12, 12.05, 12.5, 13, 13.5, 13.95, 14, 15, 16];
 const tiers = (strong = false) => tiersFor("twotone", strong) as Tier[];
 const num = (layer: Layer, name: string, props: Record<string, unknown>, zoom: number) => paintAt(layer, name, props, zoom) as number;
 const lineOf = (layers: unknown, tier: number) => (layers as Layer[]).find((l) => l.id.endsWith(`-${tier}`)) as Layer;
@@ -57,10 +57,10 @@ function before(strong: boolean, zoom: number, facility: Facility | null = FACIL
   return { line: t.width * line, edge: (t.casingExtra ?? CASING_EXTRA_PX) / 2, rail: facility ? Math.max(1, railWidth(facility, strong) * rail) : 0 };
 }
 
-test("the zooms are the server's and the style's: the table runs from the widest zoom to where the busy roads are solid", () => {
+test("the zooms are the server's and the style's: the table runs from the widest zoom to the closest", () => {
   assert.equal(FULL_WIDTH_MIN_ZOOM, STRESS_ZOOMS.quiet);
   assert.equal(ZOOMED_OUT_NEAR_ZOOM, 11, "core.stress_tiles.TRAILS_NEAR_MIN_ZOOM, which tests/test_stress_tiles.py holds");
-  assert.deepEqual(ZOOMED_OUT_WIDTHS.map(([zoom]) => zoom), [7, 8, 9, 10, 11, 12, 13, 14]);
+  assert.deepEqual(ZOOMED_OUT_WIDTHS.map(([zoom]) => zoom), [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
   assert.equal(ZOOMED_OUT_WIDTHS[0][0], STRESS_ZOOMS.min);
 });
 
@@ -72,6 +72,10 @@ test("a paved path by zoom: the color, its edge and its rail", () => {
     [12, 2.5, 0.5, 1.5, 6.5],
     [13, 2.5, 0.75, 2, 8],
     [14, 2.5, 1, 2.5, 9.5],
+    [15, 2.5, 1, 2.5, 9.5],
+    [16, 3.125, 1.25, 3.125, 11.875],
+    [17, 3.75, 1.5, 3.75, 14.25],
+    [18, 4.5, 1.8, 4.5, 17.1],
   ]) {
     const now = seen(false, zoom);
     near(now.line, line, `z${zoom} line`);
@@ -82,14 +86,14 @@ test("a paved path by zoom: the color, its edge and its rail", () => {
 });
 
 for (const strong of [false, true]) {
-  test(`${strong ? "with" : "without"} the accessibility switch the color is never thinner than it was, and from z14 all is as it was`, () => {
+  test(`${strong ? "with" : "without"} the accessibility switch the color is never thinner than it was, and at z14 and z15 all is as it was`, () => {
     for (const tier of [1, 2]) {
       for (const facility of [...FACILITIES, null]) {
         for (const zoom of ZOOMS) {
           const [now, was] = [seen(strong, zoom, facility, tier), before(strong, zoom, facility, tier)];
           const at = `LTS ${tier} ${facility?.facility ?? "none"} z${zoom}`;
           assert.ok(now.line >= was.line - 1e-9, `${at}: ${now.line} < ${was.line}`);
-          if (zoom < 14) continue;
+          if (zoom < 14 || zoom > 15) continue;
           for (const part of ["line", "edge", "rail"] as const) near(now[part], was[part], `${at} ${part}`);
         }
       }
@@ -98,7 +102,7 @@ for (const strong of [false, true]) {
 
   test(`${strong ? "with" : "without"} the switch no width jumps at a zoom, z12 or any other`, () => {
     for (const facility of [...FACILITIES, null]) {
-      for (const zoom of [8, 9, 10, 11, 12, 13, 14]) {
+      for (const zoom of [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]) {
         const [a, b] = [seen(strong, zoom - 0.01, facility), seen(strong, zoom, facility)];
         // A whole zoom adds 4.3 px at most (the switch's protected lane from z11 to z12), so a hundredth of one hardly any.
         assert.ok(b.whole >= a.whole - 1e-9 && b.whole - a.whole < 0.05, `${facility?.facility} z${zoom}: ${a.whole} to ${b.whole}`);
@@ -112,7 +116,7 @@ test("low vision: with the switch the edge and every rail are never thinner than
     for (const zoom of ZOOMS) {
       for (const tier of [1, 2]) {
         const [now, was] = [seen(true, zoom, facility, tier), before(true, zoom, facility, tier)];
-        near(now.edge, was.edge, `${facility.facility} z${zoom} edge`);
+        near(now.edge, was.edge * (zoom === 16 ? 1.25 : 1), `${facility.facility} z${zoom} edge`);
         assert.ok(now.rail >= was.rail - 1e-9, `${facility.facility} z${zoom}: rail ${now.rail} < ${was.rail}`);
         assert.ok(now.whole > seen(false, zoom, facility, tier).whole, `${facility.facility} z${zoom}: wider than without the switch`);
       }
@@ -206,7 +210,7 @@ test("the unpaved mark is three fifths of its thinned line, a pixel at least, ne
         const width = (z: number) => num(lineOf(unpavedLayers("s", undefined, all), tier.tier), "line-width", { tier: tier.tier, unpaved: true }, z);
         const own = num(lineOf(stressLayers("s", undefined, all), tier.tier), "line-width", { tier: tier.tier }, zoom);
         const at = `${tier.short} z${zoom} strong=${strong}`;
-        if (Number.isInteger(zoom)) near(width(zoom), Math.min(unpavedWidth(tier), Math.max(ZOOMED_OUT_MIN_PX, own * 0.6)), at);
+        if (Number.isInteger(zoom)) near(width(zoom), Math.min(unpavedWidth(tier) * (zoom === 16 ? 1.25 : 1), Math.max(ZOOMED_OUT_MIN_PX, own * 0.6)), at);
         assert.ok(width(zoom) >= 1 && width(zoom) < own, `${at}: the mark ${width(zoom)} stays inside the line ${own}`);
         assert.ok(width(zoom) <= width(zoom + 1) + 1e-9, `${at}: the mark does not shrink as the map zooms in`);
       }

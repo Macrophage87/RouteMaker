@@ -3,7 +3,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
-import { DARK_MAP, FACILITIES, PALETTES, contrastRatio, currentTiers, facilityColour, setAccessibility, setDarkMap, stressOverlayLayers, tiersFor } from "./stressStyle.js";
+import { closeIn, DARK_MAP, FACILITIES, PALETTES, contrastRatio, currentTiers, facilityColour, setAccessibility, setDarkMap, stressOverlayLayers, tiersFor } from "./stressStyle.js";
 import { StressLegend } from "./lib/stressLegend.ts";
 import { FacilityBreakdown } from "./FacilityBreakdown.tsx";
 import type { RouteResponse } from "./lib/api.ts";
@@ -111,7 +111,7 @@ test("2.5's edge stays an edge through every switch: palette, strength, light an
     setStressPalette(map as never);
     const added = (stressOverlayLayers() as Array<{ id: string; paint: Record<string, unknown> }>).find((l) => l.id === id)!.paint;
     for (const name of ["line-color", "line-width", "line-gap-width", "line-dasharray"]) assert.deepEqual(paint[`${id} ${name}`], added[name], `${strong} ${dark} ${name}`);
-    // The switch's palette dashes 2.5 and needs no edge; the default's leaves LTS 2's line open.
-    assert.equal(added["line-gap-width"], strong ? 0 : currentTiers()[1].width);
+    // The switch's palette dashes 2.5, its edge under the dash alone; the default's leaves LTS 2's line open.
+    assert.deepEqual(added["line-gap-width"], closeIn(strong ? 0 : currentTiers()[1].width));
   }
 });
