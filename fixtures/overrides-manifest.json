@@ -289,6 +289,11 @@
    "note": "Brookville Rd, Georgia Ave in Olney, Woodmont Ave, Tuckerman Lane and Old Georgetown Rd in Montgomery County, re-rated from corrected lane, speed and count facts: 57 ways in 27 groups (23 change level), each retiring its live row, so it loads after the 2026-11-13 md re-rates. Loaded on the PC with the owner's go (2026-12-22), override ids 1918201-1918257."
   },
   {
+   "file": "2026-12-23-traffic-estimate-rerate.json",
+   "state": "live",
+   "note": "Streets no agency counted whose federal traffic estimate (FHWA HPMS 2024) is more than their rating assumed, re-rated by two blind raters: 163 streets, 204 ways in 175 groups, each up a level or more; 196 retire their live row, so it loads after the files above (some of those rows, from the December sweeps, are in no file here and read `absent` on a fresh host). Loaded on the PC with the owner's go (2026-12-24), override ids 1918258-1918461."
+  },
+  {
    "file": "2026-12-13-baltimore-shared-paths-walkers.json",
    "state": "pending",
    "note": "Walker loads on the downtown Jones Falls Trail and the Baltimore Waterfront Promenade (114 ways, 11 groups): walkers-only rows that add `walkers` to each way's existing stress row and keep its level, half step and everything else (a floor of 1 where a way has none). The owner's pick 2026-12-13 \"Next rebuild\"; held out of the 2026-12-22 map. Not loaded; load with the owner's go for this file, after the live files above, dry run first."

@@ -718,6 +718,8 @@ def test_the_fixture_fingerprints_load_by_kind_and_way() -> None:
         + 603  # DC note-fact re-rate (loaded 2026-12-20): 1,034 ways, 431 of them already
         # fingerprinted by earlier files
         + 114  # Baltimore shared-paths walkers (pending): 114 ways no other file names
+        + 118  # traffic-estimate re-rate (loaded 2026-12-24): 204 ways, 86 of them already
+        # fingerprinted by earlier files
     )
     assert ("access", 50426889) in found and ("stress", 1562097556) in found
 
