@@ -73,7 +73,9 @@ x-logging: &logging
 # threads freed; two arenas keep less (router-memory-2026-12-17 in the project files). A fixed mmap
 # threshold (our default, measured on a synthetic bench: HILL-CLIMB.md there) stops glibc
 # raising it after each freed search, so label arrays over 4 MiB go back to the kernel after the
-# request instead of staying in the heap. Allocation only: routes do not change.
+# request instead of staying in the heap. The large label reserves in
+# scripts/build_valhalla_configs.py (`thor`) rely on it: change the two together. Allocation only:
+# routes do not change.
 x-router-env: &router-env
   environment:
     MALLOC_ARENA_MAX: "2"
