@@ -6,7 +6,8 @@ One post a run (the owner, 2026-12-23: "If there are substantial changes, then i
 summary and make a thread with that runs changes"; a run with few or none "can just make a
 post"): how many roads were rated and changed, then up to `FEW` changes in the same post, or
 more of them in a Discord thread under it. Each change is the road, its levels before and after,
-the rater's note and the spot on the map. A re-rate that keeps the level, and a change put back
+what changed since it was rated, the old and the new evidence (the owner, 2026-12-24: "what was
+the old evidence?") and the spot on the map. A re-rate that keeps the level, and a change put back
 after a map update, are not changes.
 
 Posted by the bot that posts the closure feed (core.closure_feed, CLOSURE_FEED_BOT_TOKEN) to
@@ -36,6 +37,7 @@ logger = logging.getLogger(__name__)
 GAP_S = 1.0  # between messages: Discord takes about five in five seconds on one channel
 # The most changes a run lists in its one post; more go in a thread (our default, unmeasured).
 FEW = 5
+OLD_MAX = 300  # characters of the old evidence shown (our default, unmeasured)
 RETRY_MAX_S = 10.0  # the longest wait before the one retry Discord's 429 gets
 
 
@@ -52,11 +54,25 @@ def _before(draft) -> list[float]:
 
 
 def entry(draft, before: list[float], site: str = "", point: tuple | None = None) -> str:
-    """One change's lines: the road and its levels, why, and the spot on the map."""
+    """One change's lines: the road and its levels, what changed, the old and new evidence, and
+    the spot on the map."""
+    from .rerate_agent import basis  # it imports this module
+
     new = _level(float(draft.level))
     levels = f"{' and '.join(map(_level, before))} → {new}" if before else new
-    why = " ".join(str(draft.why or "").split())
-    lines = [f"**{draft.name or 'Unnamed Road'}**: {levels}", why]
+    changed, old = basis(draft.asked or "")
+    if not changed and draft.source == draft.Source.SURVEY:
+        changed = "riders' survey answers"
+    if len(old) > OLD_MAX:
+        old = old[: OLD_MAX - 1].rstrip() + "…"
+    lines = [f"**{draft.name or 'Unnamed Road'}**: {levels}"]
+    for label, words in (
+        ("What changed", changed.replace("->", "→")),
+        ("Old evidence", old),
+        ("New evidence", " ".join(str(draft.why or "").split())),
+    ):
+        if words:
+            lines.append(f"{label}: {words}")
     if site and point:
         d = closure_feed.LINK_DECIMALS
         lines.append(f"Map: <{site}/#at={point[0]:.{d}f},{point[1]:.{d}f}>")

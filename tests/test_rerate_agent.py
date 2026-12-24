@@ -818,14 +818,56 @@ def test_a_run_with_few_changes_is_one_post(changed, settings, monkeypatch):
     head, change = body["content"].split("\n\n")
     assert head.startswith("**Nightly re-rate, ")
     assert "1 road rated, 1 changed level." in head and "tonight" in head and "⚠️" not in head
-    road, why, spot = change.splitlines()
-    assert road == "**Oak Street**: LTS 2 → LTS 3" and why == RATED["why"]
+    road, moved, old, new, spot = change.splitlines()
+    assert road == "**Oak Street**: LTS 2 → LTS 3"
+    assert moved == "What changed: speed 25 → 35 mph"
+    assert old == f"Old evidence: {PINNED['public_note']}"
+    assert new == f"New evidence: {RATED['why']}"
     assert spot.startswith("Map: <https://beta.example.org/#at=-7")
     # A night with nothing to do says so; a change put back after a map update is not a change.
     home_update(changed)
     assert "1 again" in agent.run(client=Claude(), get_json=osm(), now=NOW + timedelta(hours=1))
     assert len(discord.posts) == 2
     assert "0 roads rated, no levels changed." in discord.posts[1][1]["content"]
+
+
+@db
+@pytest.mark.parametrize(
+    ("tags", "said"),
+    [
+        ({"name": "Marriottsville Road", "ref": "MD 99"}, "Marriottsville Road"),
+        ({"ref": "MD 63"}, "MD 63"),
+        ({"ref": "US 40;MD 144"}, "US 40 / MD 144"),
+        ({"highway": "tertiary"}, "Unnamed Road"),
+    ],
+)
+def test_a_road_the_queue_has_no_name_for_is_named_from_osm(
+    changed, settings, monkeypatch, tags, said
+):
+    """The owner, 2026-12-24: "Why do the rating changes call them unnamed roads when they
+    aren't?" """
+    ReviewItem.objects.update(name="")
+    discord = Discord(monkeypatch, settings)
+    checked()
+    drawn_at(changed, 2)
+    claude = Claude(RATED, AGREE)
+    way = {"elements": [{"timestamp": SETTLED, "tags": tags}]}
+    agent.run(client=claude, get_json=lambda url: way, now=NOW)
+    assert f"**{said}**: LTS 2 → LTS 3" in discord.posts[0][1]["content"]
+
+
+@db
+def test_a_post_says_a_survey_moved_it_and_cuts_long_old_evidence(changed):
+    from core import rating_feed
+
+    asked = f"<road>\n{agent.OLD_WHY}{'long words ' * 60}\n</road>"
+    draft = agreed(changed, source=RerateDraft.Source.SURVEY, asked=asked)
+    _road, moved, old, _new = rating_feed.entry(draft, [2.0]).splitlines()
+    assert moved == "What changed: riders' survey answers"
+    assert old.endswith("…") and len(old) <= len("Old evidence: ") + rating_feed.OLD_MAX
+    # A draft that kept none of its rater's words is still posted.
+    draft = agreed(changed, key="k2")
+    assert len(rating_feed.entry(draft, [2.0]).splitlines()) == 2
 
 
 @db
