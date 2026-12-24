@@ -8381,12 +8381,16 @@ by the military rule.
   would look open and routable on the map (446c), each filed under a name of its own that
   holds if OSM renames it. At the 2026-10-03 extract the tag rule catches Goddard alone.
   `access=private` on a commercial, industrial or residential area is not caught.
+  A prison (`amenity=prison`, `prison_area`: not a building's outline, nor an old prison run as
+  a museum) is caught by rule since v0.50.0; other government land is listed by hand.
 - **Inside and open:** inside as for a base (at least `INSIDE_FRACTION` of the way's
   length). Open only for an approved override's bicycle permission, a numbered public road,
   a public road the outline takes in (`SECURED_PUBLIC_WAYS`: Good Luck Rd, Soil
   Conservation Rd, Brock Bridge Rd's bridge at Jessup, Slacks Rd at Sykesville), the
   public way in to the Goddard Visitor Center (`SECURED_VISITOR_WAYS`, 446) and a way
-  signed for bicycles. A listed way
+  signed for bicycles; and, in a prison no other compound holds, a named public street
+  (`prison_street`), listed for the owner to check, as an industrial area's is, because a
+  prison's farm may have a county road through it. A listed way
   is open only while its own tags do not close it, and a listed id renumbered upstream
   closes (err closed). A way inside both a base and a compound is the base's (`skip`).
 - Closed ways are `rm:no_bicycle=secured`, after `military` in `trail_closures.ORDER`, on
@@ -8395,7 +8399,8 @@ by the military rule.
   warns about a listed outline the extract no longer has.
 - **Through networks:** `run.military_through_networks` runs a second time over the secured
   ways. Every reason a secured way can be open today is in `THROUGH_EXCEPTIONS` (override,
-  numbered route, the listed public roads, the Visitor Center ways, signed for bicycles),
+  numbered route, the listed public roads, the Visitor Center ways, a prison's named public
+  streets, signed for bicycles),
   so this check cannot refuse a build yet; it guards an open reason added later.
 - **VALIDATE_SEGMENTS** (`run.assert_secured_closures`): the Rowley sentinel ways
   (`REBUILD_SENTINEL_SECURED_CLOSED_WAYS`, closed where the extract has them; a missing one

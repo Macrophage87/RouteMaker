@@ -619,3 +619,60 @@ def test_a_footway_crossing_an_open_road_midway_into_the_campus_stays_closed():
 def test_a_base_keeps_its_bicycle_yes_ways_closed():
     found = [ra.MilitaryWay(5, "Fort", "footway", "", 20.0, ra.CLOSED, ra.WHY_TAGGED_OPEN)]
     assert ra.open_links(found, {5: [1, 2]}, {1, 2}) == set()
+
+
+# --- Prisons close by rule (map growth, 2026-12-24) ----------------------------------------
+
+
+def _prison(osm="w900", west=-76.85, name="State Correctional Institution", **tags):
+    box = (west, 39.03, west + 0.01, 39.04)
+    ring = [(box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3])]
+    return ra.named_area(
+        (box, [ring], []), name, osm, prison=ra.prison_area({"amenity": "prison", **tags})
+    )
+
+
+def test_a_prison_is_a_secured_area_but_not_its_building_or_a_museum():
+    assert ra.area_kind({"amenity": "prison"}, "w900") == ra.SECURED
+    assert ra.area_kind({"amenity": "prison", "landuse": "industrial"}, "w900") == ra.SECURED
+    assert ra.area_kind({"amenity": "prison", "landuse": "military"}, "w900") == ra.MILITARY
+    assert ra.area_kind({"amenity": "prison", "building": "yes"}, "w900") is None
+    assert ra.area_kind({"amenity": "prison", "tourism": "museum"}, "w900") is None
+    # The government's other land is still listed by hand (446c).
+    assert ra.area_kind({"landuse": "government"}, "w901") is None
+
+
+def test_a_prisons_own_ways_close_and_a_named_road_through_it_stays_open_and_is_listed():
+    inside = line(-76.848, 39.035)
+    ways = [
+        (1, {"highway": "service"}, inside),
+        (2, {"highway": "footway"}, inside),
+        (3, {"highway": "service", "name": "Gate Rd"}, inside),
+        (4, {"highway": "track", "name": "Farm Rd"}, inside),
+        (5, {"highway": "residential"}, inside),
+        (6, {"highway": "unclassified", "name": "County Rd", "access": "private"}, inside),
+        (7, {"highway": "unclassified", "name": "County Rd", "access": "destination"}, inside),
+        (8, {"highway": "unclassified", "name": "County Rd"}, inside),
+        (9, {"highway": "secondary", "ref": "PA 73"}, inside),
+        (10, {"highway": "cycleway", "bicycle": "designated"}, inside),
+        (11, {"highway": "service"}, line(-76.80, 39.035)),
+    ]
+    found = closures(ways, areas=[_prison()])
+    assert {w for w, m in found.items() if m.closed} == {1, 2, 3, 4, 5, 6, 7}
+    assert found[1].why == ra.WHY_PRISON
+    assert found[8].why == ra.WHY_PRISON_ROAD, "listed for the owner in secured-closures.csv"
+    assert "County Rd" in ra.military_report_csv(list(found.values()), "facility")
+    assert found[9].why == ra.WHY_PUBLIC_ROUTE and found[10].why == ra.WHY_SIGNED
+    # A road through one meets the public network at both ends, and the build goes on.
+    assert ra.through_networks([found[8]], {8: [1, 2], 20: [1], 21: [2]}, {20, 21}) == []
+
+
+def test_a_listed_compound_closes_its_named_roads_though_a_prison_is_mapped_inside_it():
+    """Jessup (446b): House of Correction Rd stays closed whatever OSM maps inside."""
+    listed = ra.named_area(tuple(COMPOUND), "", "w1000668306")
+    ways = [
+        (1, {"highway": "unclassified", "name": "House of Correction Rd"}, line(-76.848, 39.035))
+    ]
+    found = closures(ways, areas=[_prison(), listed])
+    assert found[1].closed and found[1].installation == "Jessup correctional complex"
+    assert found[1].why == ra.WHY_NAMED_ROAD

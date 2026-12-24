@@ -32,7 +32,9 @@ area assembly (multipolygon relations and closed ways alike):
   "err closed on bike access" (OWNER-DECISIONS 330) its roads and paths are closed
   exactly as a military area's (`secured_closures`, `rm:no_bicycle=secured`), with
   the same exceptions: an owner's override, a numbered public road, a way signed
-  for bicycles. Listed in the rebuild's `secured-closures.csv`. A way inside both
+  for bicycles. A prison (`amenity=prison`, not a building or a museum) closes by the same
+  rule with one more exception, a named public street through its land (`prison_street`).
+  Listed in the rebuild's `secured-closures.csv`. A way inside both
   kinds is the military rule's. A public campus (NIH's visitor-screened Bethesda
   campus aside, see `SECURED_AREAS`) is not caught: an `access=private` alone on a
   commercial or residential area (a gated subdivision, an office park) is no
@@ -243,6 +245,10 @@ def is_military_area(tags) -> bool:
 # look open and routable on the map belongs here. A secure building, or a site with
 # no inviting internal network, does not (446b: the Social Security Administration's
 # Woodlawn campus and the wider White Oak Federal Research Center are not listed).
+# A prison mapped `amenity=prison` closes by rule (`prison_area`) and is listed here only
+# where its outline is not tagged so. Other government land (`landuse=government` with no
+# `access` tag) has no rule: it is as often open grounds as a fence, so a campus that belongs
+# here is listed by hand.
 SECURED_AREAS = {
     # The owner, 2026-10-06: "a secure secret service compound is also showing
     # trails". The Secret Service's training centre off Powder Mill Rd, Beltsville/
@@ -358,13 +364,24 @@ def government_area(tags) -> bool:
     )
 
 
+def prison_area(tags) -> bool:
+    """A prison's grounds: `amenity=prison`, but not a building's outline (a city jail, whose
+    ways are its corridors) nor an old prison run as a museum."""
+    return (
+        tags.get("amenity") == "prison"
+        and tags.get("building") is None
+        and tags.get("tourism") is None
+    )
+
+
 def is_secured_area(tags, osm: str = "") -> bool:
-    """A secured federal compound: one `SECURED_AREAS` names, or a government area
+    """A secured federal compound: one `SECURED_AREAS` names, a prison's grounds
+    (`prison_area`), or a government area
     (not a building) whose own `access` keeps the public out (Goddard Space Flight
     Center: `government=aerospace access=private`). An `access=private` alone, on a
     gated subdivision, an office park or a private lot, is no government area and
     is not caught."""
-    if osm and osm in SECURED_AREAS:
+    if (osm and osm in SECURED_AREAS) or prison_area(tags):
         return True
     if tags.get("building") is not None:
         return False
@@ -380,6 +397,8 @@ class _NamedArea(tuple):
     landuse: str = ""
     # A unit of the National Park System (`nps_unit`), for the NPS rule (`nps_closures`).
     nps: bool = False
+    # A prison's grounds (`prison_area`), for its named public streets (`secured_closures`).
+    prison: bool = False
     # The agency that manages a federal wilderness (`wilderness_areas`): FS, NPS or FWS.
     agency: str = ""
 
@@ -391,10 +410,11 @@ def named_area(
     landuse: str = "",
     public: bool = True,
     nps: bool = False,
+    prison: bool = False,
 ) -> _NamedArea:
     named = _NamedArea(area)
     named.name, named.osm, named.landuse, named.public = name, osm, landuse, public
-    named.nps = nps
+    named.nps, named.prison = nps, prison
     return named
 
 
@@ -492,6 +512,7 @@ class _Areas(osmium.SimpleHandler):
                 a.tags.get("landuse") or a.tags.get("aeroway") or "",
                 public=kind != PARK or public_land(a.tags),
                 nps=kind == PARK and nps_unit(a.tags),
+                prison=kind == SECURED and prison_area(a.tags),
             )
         )
 
@@ -1136,6 +1157,24 @@ WHY_SECURED_TAGGED_OPEN = (
     "closed: inside a secured federal compound; its own access/bicycle tag does not open it "
     "(OWNER-DECISIONS 437, as on a base)"
 )
+# A prison mapped as one (`prison_area`). Its land may be a farm of several square miles with a
+# county road through it, so a named public street there stays open and is listed, as one in an
+# industrial area does (`works_street`), rather than close as inside a base or a compound listed
+# by hand. Our default (2026-12-24): the prison's own drives close, so such a street leads to a
+# gate at worst, where closing it would cut a public road.
+WHY_PRISON = "closed: inside a prison's grounds"
+WHY_PRISON_ROAD = (
+    "open: a named public street through a prison's grounds; owner to check it is public"
+)
+
+
+def prison_street(tags) -> bool:
+    """A named street of a public class with no access key that keeps it to some."""
+    return (
+        bool(tags.get("name"))
+        and tags.get("highway") not in TRAIL_CLASS_HIGHWAY
+        and works_street(tags)
+    )
 
 
 def _secured_label(area) -> str:
@@ -1156,23 +1195,39 @@ def secured_closures(
     public road, a public road the outline takes in (`SECURED_PUBLIC_WAYS`), the
     public way in to the Goddard Visitor Center (`SECURED_VISITOR_WAYS`, 446) and a
     way signed for bicycles stay open (Powder Mill Rd runs outside the Rowley fence,
-    and is not inside it). `skip` are the ways the military rule already
+    and is not inside it), and in a prison that no other compound holds, a named public
+    street (`prison_street`). `skip` are the ways the military rule already
     judged (a way inside both kinds is the base's)."""
     if not areas:
         return []
-    shapes = _Shapes(areas)
+    # A compound listed by hand or kept shut by its own tags is judged first, so a prison
+    # mapped inside it (Jessup) does not open its roads.
+    prisons = [
+        a
+        for a in areas
+        if getattr(a, "prison", False) and getattr(a, "osm", "") not in SECURED_AREAS
+    ]
+    others = [a for a in areas if not any(a is p for p in prisons)]
+    strict = _Shapes(others) if others else None
+    lenient = _Shapes(prisons) if prisons else None
     out: list[MilitaryWay] = []
     for osm_id, tags, coords in ways:
         highway = tags.get("highway")
         if highway is None or not coords or osm_id in skip:
             continue
-        share, area = shapes.share(coords)
+        share, area = strict.share(coords) if strict is not None else (0.0, None)
+        in_prison = False
         if share < INSIDE_FRACTION:
-            continue
+            share, area = lenient.share(coords) if lenient is not None else (0.0, None)
+            if share < INSIDE_FRACTION:
+                continue
+            in_prison = True
         if osm_id in reopened and reopened_by_override(tags):
             status, why = OPEN, WHY_OVERRIDE
         elif public_route(tags):
             status, why = OPEN, WHY_PUBLIC_ROUTE
+        elif in_prison and prison_street(tags):
+            status, why = OPEN, WHY_PRISON_ROAD
         elif osm_id in SECURED_PUBLIC_WAYS and not _closing_access(tags):
             status, why = OPEN, WHY_SECURED_PUBLIC_ROAD
         elif osm_id in SECURED_VISITOR_WAYS and not _closing_access(tags):
@@ -1180,7 +1235,7 @@ def secured_closures(
         elif signed_for_bicycles(tags):
             status, why = OPEN, WHY_SIGNED
         else:
-            status, why = CLOSED, WHY_SECURED
+            status, why = CLOSED, WHY_PRISON if in_prison else WHY_SECURED
             if public_permission(tags):
                 why = WHY_SECURED_TAGGED_OPEN
             elif (
@@ -2543,7 +2598,8 @@ def open_to_bicycles(tags) -> bool:
 # at two or more points (`through_networks`): a numbered public road, a way signed
 # for bicycles, an owner override, the Pentagon's listed ways, a secured compound's
 # listed public roads and the Goddard Visitor Center's way in (446: ICESat Rd meets
-# Greenbelt Rd at three points, its own end and two turn lanes).
+# Greenbelt Rd at three points, its own end and two turn lanes), and a named public street
+# through a prison's grounds (`prison_street`).
 THROUGH_EXCEPTIONS = frozenset(
     {
         WHY_PUBLIC_ROUTE,
@@ -2552,6 +2608,7 @@ THROUGH_EXCEPTIONS = frozenset(
         WHY_EDGE_PATH,
         WHY_SECURED_PUBLIC_ROAD,
         WHY_SECURED_VISITOR,
+        WHY_PRISON_ROAD,
         WHY_LINK,
     }
 )
