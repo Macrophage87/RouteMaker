@@ -334,10 +334,12 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Credit: `VDOT`
 - Dataset: VDOT's annual traffic volume (AADT) export, Virginia Roads open data
   portal (<https://www.virginiaroads.org/>), `vdot-aadt-2024.geojson`; the stress
-  tiers' Virginia counts. Retrieved 2026-09-25; the file installed is 100,789,629 bytes,
+  tiers' Virginia counts up to the 2026-12-23 map. Retrieved 2026-09-25; the file installed is 100,789,629 bytes,
   sha256 `aa298951bb3707c2c2dd4e640679fd1c348eb9935d1ffa2ef4b89a567bac5204`. The
   dataset's own URL on the portal was not recorded at ingest. It is a cut to Northern
-  Virginia (38.13 to 39.32 N), not the state; the statewide 2025 layer is to replace it:
+  Virginia (38.13 to 39.32 N), not the state. The statewide 2025 layer replaced it on
+  2026-12-24, for the next map (`vdot-aadt-2025.geojson`, 417,407,834 bytes,
+  sha256 `732290d10d4dffbc9b5887565fbac693dadbe0acb969b814e267b90993679926`):
   <https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0> (item `558fde82244b440294d831a3f815338f`; 126,011 sections, 129 with
   no line). Its terms are VDOT's disclaimer, which also says the files "are for use in performing
   the official business of the Commonwealth of Virginia".
@@ -1863,6 +1865,42 @@ app; where no terms are published, the agency publishes the feed openly for apps
   the same routes as the Mobility Database's copy of CAT's feed (mdb-2259).
 - **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
   no key (the same TripSpark host as its static GTFS).
+
+**Ready, but used by no system until its area joins the map** (2026-12-24): New York's buses and
+NJ TRANSIT. The code and the server's variables exist; nothing is fetched until a system in
+systems.json carries one of the `live` blocks below. Both agencies' terms ask an app to say so when
+its data may be more than a minute old, so each credit ends "may not be real time". No request has
+been made with an account yet: try each once by hand when its account exists.
+
+- **MTA buses (BusTime):** one feed for all six bus systems (five boroughs and MTA Bus), fetched
+  once for all; a trip is shown for the system whose GTFS has its route id (to check against each
+  system's static GTFS). Key `MTA_BUS_API_KEY`, free from <https://register.developer.obanyc.com/>.
+  The MTA documents the key only as an address parameter, so this one feed sends it there
+  (`key_param`), over HTTPS; it is still never logged, shown or kept with the address. Terms,
+  <https://www.mta.info/developers/terms-and-conditions>: riders are served from our server, never
+  the MTA's; no claim that the data is accurate, complete or timely; no logos or maps without a
+  license.
+
+```
+"live": {"url": "https://gtfsrt.prod.obanyc.com/tripUpdates", "key_env": "MTA_BUS_API_KEY", "key_param": "key", "credit": "Data: MTA, may not be real time", "terms": "https://www.mta.info/developers/terms-and-conditions"}
+```
+
+- **NJ TRANSIT:** two services, rail and bus, each asked by POST with a daily token
+  (`core.njt_token`; a login to `https://raildata.njtransit.com/api/GTFSRT/getToken` or
+  `https://pcsdata.njtransit.com/api/GTFSG2/authenticateUser`). One free account, assumed to serve
+  both: `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD`, from
+  <https://developer.njtransit.com/registration>. The exact JSON of the login's answer is not
+  verified. Limits: 10 rail logins a day (we send at most 8 to each service in any 24 hours) and
+  commonly 40,000 data calls a day (each feed every 30 s in six workers is at most 17,280, both
+  34,560).
+  Terms, <https://developer.njtransit.com/terms/>: riders are served from our server, never NJ
+  TRANSIT's; not to be relied on for commercial purposes; never implied accurate, complete or
+  licensed by NJ TRANSIT.
+
+```
+"live": {"url": "https://raildata.njtransit.com/api/GTFSRT/getTripUpdates", "login": "njt-rail", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
+"live": {"url": "https://pcsdata.njtransit.com/api/GTFSG2/getTripUpdates", "login": "njt-bus", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
+```
 
 No feed found (scheduled times only): Ride On (realtime only through its own app and a
 third-party aggregator), DASH (its feed is given out by request:

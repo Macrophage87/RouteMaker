@@ -63,7 +63,9 @@
 #   --box spot|on-demand which box runs it [$CLOUD_BOX, or spot]: two standing boxes made
 #                        from the same launch template, one bought as spot (cheap, can be
 #                        reclaimed) and one on-demand (dearer, never reclaimed); everything
-#                        else is the same for both
+#                        else is the same for both. The other box goes on from the progress
+#                        the first one saved in the bucket (RUN_URL/progress/), given the same
+#                        options, and the first one stands down (RUN_URL/owner.txt)
 #   --instance-id ID     the spot box [$CLOUD_INSTANCE_ID]
 #   --on-demand-instance-id ID
 #                        the on-demand box [$CLOUD_ONDEMAND_INSTANCE_ID]
@@ -380,7 +382,7 @@ ssm_send() { # comment, parameters JSON
 # On the spot box, where else the run can go when spot room is short.
 more_room() {
 	[ "$box_kind" = spot ] && [ -n "$ondemand_instance" ] || return 0
-	echo ". If spot room stays short, the on-demand box takes the run (it starts the rebuild over there; its inputs are sent already). Stop the spot box $instance first, and any loop that resumes it, so only one box works on the run: $(resume --box on-demand)"
+	echo ". If spot room stays short, carry on on the on-demand box, from the progress in the bucket (the spot box $instance stands down by itself): $(resume --box on-demand)"
 }
 # --keep-resuming: after a spot reclaim (or no spot room to start), wait, then run this
 # script again on the inputs already sent, with one try fewer, and, once the box has been
@@ -403,6 +405,13 @@ carry_on() { # why
 	newest=$(awk '$NF ~ /^rebuild-.*\.log\.gz$/ {print $1" "$2}' <<<"$listing" | sort | tail -n1)
 	if [ -n "$newest" ] && [ "$(date -d "$newest" +%s 2>/dev/null || echo 0)" -ge "$chain_began" ]; then
 		note "--keep-resuming: $url/failed/ has a failure log from this run, so this is a failed rebuild, not a reclaim; not carrying on"
+		return 0
+	fi
+	# The run was given to another box since (RUN_URL/owner.txt, box-rebuild.sh): it is that one's.
+	local owner
+	owner=$(aws_s3 cp "$url/owner.txt" - 2>/dev/null | awk -F= '{ v[$1] = $2 } END { print v["box"], v["claimed"] + 0 }') || owner=""
+	if [[ "$owner" =~ ^(i-[0-9a-f]+)\ ([0-9]+)$ ]] && [ "${BASH_REMATCH[1]}" != "$instance" ] && [ "${BASH_REMATCH[2]}" -gt "$chain_began" ]; then
+		note "--keep-resuming: the run is on another box now (${BASH_REMATCH[1]}); not carrying on here"
 		return 0
 	fi
 	trap 'exit 130' INT # it may come from where the start ignores them
@@ -451,8 +460,8 @@ if [ "$notes" = 1 ]; then
 	fi
 fi
 ubuntu_script() {
-	printf 'run_url=%q commit=%q repo_url=%q bucket_region=%q marker=%q\n' \
-		"$url" "$1" "$repo_url" "$bucket_region" "$2"
+	printf 'run_url=%q commit=%q repo_url=%q bucket_region=%q marker=%q claim=%q\n' \
+		"$url" "$1" "$repo_url" "$bucket_region" "$2" "$chain_began"
 	printf 'box_args=('
 	[ "${#box_args[@]}" = 0 ] || printf '%q ' "${box_args[@]}"
 	printf ')\n'
@@ -481,7 +490,8 @@ git fetch --quiet --tags origin
 git checkout --quiet --detach "$commit"
 echo "launch: running scripts/cloud/box-rebuild.sh ${box_args[*]} $run_url at commit $commit; its log is ~/cloud-rebuild.log"
 rc=0
-scripts/cloud/box-rebuild.sh "${box_args[@]}" "$run_url" >>"$HOME/cloud-rebuild.log" 2>&1 </dev/null || rc=$?
+# When this run was asked for on this box: a box asked later keeps it (box-rebuild.sh, owner.txt).
+CLOUD_LAUNCHED=$claim scripts/cloud/box-rebuild.sh "${box_args[@]}" "$run_url" >>"$HOME/cloud-rebuild.log" 2>&1 </dev/null || rc=$?
 echo "launch: box-rebuild.sh exited $rc; the end of ~/cloud-rebuild.log:"
 tail -n 40 "$HOME/cloud-rebuild.log"
 exit "$rc"

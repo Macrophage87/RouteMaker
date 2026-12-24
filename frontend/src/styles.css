@@ -7880,6 +7880,7 @@ details.fold > summary .icon {
 
 /* The arrival's dot stands in the gap after the time: under it, on a line of its own, the arrival has none. */
 .go-head .total-time {
+  min-width: min-content;
   overflow: hidden;
 }
 
@@ -11076,6 +11077,7 @@ summary.closure-notices-heading {
    Edit route; the ride type chips follow it, both above Start. */
 .go-route-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -11091,7 +11093,9 @@ summary.closure-notices-heading {
   font-weight: 400;
 }
 
+/* With less room than this beside Edit route, the ends take the line and it goes under them. */
 .go-route-ends {
+  flex: 1 1 8rem;
   display: grid;
   gap: 4px;
   min-width: 0;
@@ -11528,8 +11532,8 @@ summary.closure-notices-heading {
 }
 
 /* A control focused from the keyboard stops above that bar, never behind it (its height, with room for larger text). */
-.go-summary > :not(.go-start) * {
-  scroll-margin-bottom: min(9rem, 30vh);
+.app.go-mode :is(.panel, .panel-scroll):has(.go-summary > .go-start) {
+  scroll-padding-bottom: min(9rem, 30vh);
 }
 
 /* Go's stress bar is a button (a tap opens the colour key in Layers): only its bars show, with room to tap. */

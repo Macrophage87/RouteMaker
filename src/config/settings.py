@@ -550,6 +550,11 @@ WMATA_API_KEY = os.environ.get("WMATA_API_KEY", "").strip()
 # Swiftly's realtime API key (v0.46.0, core.live_arrivals): MDOT MTA's Light RailLink, Metro
 # SubwayLink, LocalLink and Commuter Bus and RTA Central Maryland's live arrivals. Empty: off.
 SWIFTLY_API_KEY = os.environ.get("SWIFTLY_API_KEY", "").strip()
+# New York's buses (MTA BusTime) and NJ TRANSIT (core.live_arrivals; NJ TRANSIT's name and
+# password log in for a daily token, core.njt_token). Empty: off.
+MTA_BUS_API_KEY = os.environ.get("MTA_BUS_API_KEY", "").strip()
+NJTRANSIT_USERNAME = os.environ.get("NJTRANSIT_USERNAME", "").strip()
+NJTRANSIT_PASSWORD = os.environ.get("NJTRANSIT_PASSWORD", "").strip()
 MAPILLARY_ACCESS_TOKEN = os.environ.get("MAPILLARY_ACCESS_TOKEN", "").strip()
 # The Census Bureau's ACS API key (free), for the connector's who_lives_along (the advocacy
 # toolkit, 2026-12-04; mcp/routemaker_mcp.py reads it from the environment, as on a rider's own
@@ -1048,6 +1053,11 @@ GARMIN_TOKEN_KEY = hmac.new(
 WAHOO_TOKEN_KEY_LABEL = b"routemaker/wahoo-token/v1"
 WAHOO_TOKEN_KEY = hmac.new(
     _key_encryption_key.encode(), WAHOO_TOKEN_KEY_LABEL, hashlib.sha256
+).digest()
+# NJ TRANSIT's daily tokens (core.njt_token), likewise: a fourth subkey.
+NJTRANSIT_TOKEN_KEY_LABEL = b"routemaker/njtransit-token/v1"
+NJTRANSIT_TOKEN_KEY = hmac.new(
+    _key_encryption_key.encode(), NJTRANSIT_TOKEN_KEY_LABEL, hashlib.sha256
 ).digest()
 del _key_encryption_key
 
