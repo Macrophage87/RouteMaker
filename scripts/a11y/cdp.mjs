@@ -430,7 +430,7 @@ export async function mock(page, route, { delayMs = 0, delayFrom = 2, stressTile
           body = JSON.stringify({ id, status: "sent_to_discord", post: DISCORD_POST, characters: DISCORD_POST.length, options: [] });
         } else {
           page.suggestionsOpen = page.suggestionsOpen.filter((x) => x.id !== id);
-          body = JSON.stringify({ id, status: action[2] === "approve" ? "approved" : "deleted", message: action[2] === "approve" ? "Approved. Oak Street is now LTS 2.5, fine for most confident adults. The map shows it now." : "Deleted.", generation: 1 });
+          body = JSON.stringify({ id, status: action[2] === "approve" ? "approved" : "deleted", message: action[2] === "approve" ? "Approved. Oak Street is now LTS 2.5, fine for most confident adults. The map shows it now, and zoomed out within a few hours." : "Deleted.", generation: 1 });
         }
       } else {
         status = admin || suggester ? 403 : 401;
