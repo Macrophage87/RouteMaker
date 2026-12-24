@@ -77,8 +77,10 @@ test("a download is checked for closures at the plan's Leave at", async () => {
   await press(page, /^Ride settings/);
   const when = await page.until(() => page.all("combobox").find((el) => el.textContent?.includes("Leave at")));
   await choose(when, "start");
-  await press(page, "Done");
-  await press(page, "Update route");
+  // On a phone, as here, the settings' own button plans it.
+  const update = page.container.querySelector<HTMLButtonElement>(".ride-settings-done")!;
+  assert.equal(update.textContent, "Update route");
+  await click(update);
   const planned = await page.until(() => bodies(page, "/api/route").at(-1)?.depart_at);
   await page.until(() => page.all("button", "Update route").length === 0);
   await press(page, "Download GPX");

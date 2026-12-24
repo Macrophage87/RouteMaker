@@ -2,8 +2,8 @@
  * The one-line summary of the ride settings, for the sidebar's "Ride" button
  * (OWNER-DECISIONS 312, mockup v3): "Everyday · quiet streets · hills up to 8% ·
  * now". It names the ride type, what the Traffic and Hills sliders are set to,
- * and when; a target distance ("about 20 mi (32.2 km)", miles first), a loop or
- * "avoid gravel" is added only when it is set. It never
+ * and when; a target distance ("about 20 mi (32.2 km)", miles first), a loop, out and
+ * back or "avoid gravel" is added only when it is set. It never
  * says the rider and bike weight, which is private (313-314): that has its own
  * line, status only, in the expanded settings.
  *
@@ -89,7 +89,7 @@ export function rideSummaryParts(preset: PresetId, dials: Dials, name: (id: Pres
     hillsShort(dials.hills, seeksClimbs(preset)),
     whenShort(dials.when, dials.startAt),
     ...(target ? [target] : []),
-    ...(dials.loop === true && preset !== "mass-ride" ? [t("loop")] : []),
+    ...(dials.loop === true && preset !== "mass-ride" ? [dials.outAndBack === true ? t("out and back") : t("loop")] : []),
     ...(dials.trailsOff === true && !trailsOffLocked(preset) ? [t("roads only")] : []),
     ...(easyMtbOn(preset, dials) && fitTrailLevel(preset, dials) === undefined ? [t("easy MTB trails")] : []),
     // A harder level beside it (the Surface setting): "MTB trails up to Level 3 (black)".

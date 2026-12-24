@@ -1,6 +1,6 @@
 /**
  * The "?" sheet of Plan's keyboard shortcuts (lib/planKeys.ts): the keys and what each does, and the switch that
- * turns the single-key ones off (WCAG 2.1.4). Opened by "?" or by Keyboard shortcuts in Points' Tips. The platform's
+ * turns the single-key ones off (WCAG 2.1.4). Opened by "?" or by Keyboard shortcuts in the map's Help. The platform's
  * modal <dialog>: Close takes the focus, Escape closes, and the focus goes back where it was.
  */
 import { useEffect, useId, useRef } from "react";

@@ -68,7 +68,7 @@ function Section({ mode, answer, started, holds = false, busy = false, waits = f
     stale: false, routeHeadingRef: { current: null }, status: { kind: "ok" }, announcement: "", slow: false, preset: "default", dials: {},
     points: [[-77.03, 38.9], [-77.0, 38.92]], cancelLong: noop, planButtonRef: { current: null }, confirmLong: noop, errorRef: { current: null }, retry: noop,
     shown, answer, choice, aroundAvoid: false, setAroundAvoid: noop, routedPoints: [], federalRoute: [], narrow: true,
-    setJunctionFocus: noop, setScrubPoint: noop, choose: setChoice, startRide, startChoice, startBusy: busy, startWaits: waits, broadcastRide: null, startRideRef: { current: null },
+    setJunctionFocus: noop, setScrubPoint: noop, choose: setChoice, startRide, startChoice, startBusy: busy, startWaits: waits ? "planning" : undefined, broadcastRide: null, startRideRef: { current: null },
     rideSize: undefined, setDials: noop, waterStatus: "off", waterAlong: null, addWaterStop: noop, climbsOn: false, climbsStatus: "loading", climbsAlong: null,
     mode, actions, stations: null, go: { onGroupRideNoTrails: noop, peek: false, full: false, options: null },
     transitControls: { onPick: noop, announce: noop, onMissed: noop, onRideRest: noop }, light: [], arriveMs: null, weather: null, edited: null,

@@ -1,12 +1,14 @@
 /**
  * Load route's list (the owner, 2026-10-22: "Saved routes need a less cluttered and more intuitive interface"; the
  * design of 2026-12-24): one plain list of the rider's routes, saved ones and an assistant's drafts first, then the
- * ones kept on this device. A row is the route's name and one line of facts; a tap opens it. The search finds what a
- * rider remembers of a route: its name, tags, ride type, miles, month, or a street or trail on it. Renaming, deleting
- * and versions stay in Save & load.
+ * ones kept on this device. A row is the route's name and one line of facts; a tap opens it. Three or more routes of one
+ * trip (the same start and end) are drawn as one row, the others behind a button under it (foldTrips). The search finds what
+ * a rider remembers of a route: its name, tags, ride type, miles, month, or a street or trail on it. Renaming, deleting
+ * and a route's own earlier versions stay in Save & load.
  */
 import { METRES_PER_MILE, formatClimb, formatDistanceOneUnit } from "./format.ts";
-import type { SavedFigures, SavedSummary } from "./savedRoutes.ts";
+import { haversineM } from "./geo.ts";
+import type { Ends, SavedFigures, SavedSummary } from "./savedRoutes.ts";
 import { draftLeft, type DraftSummary } from "./drafts.ts";
 import type { KeptRoute } from "./offlineRoutes.ts";
 import { DEFAULT_PRESET, PRESETS, PRESET_ALIASES, isTransit, presetSaid, type PresetId } from "./presets.ts";
@@ -44,7 +46,16 @@ export function archivedMatch(n: number): string {
 export function archivedSaid(name: string): string {
   return t("Archived {name}.", { name });
 }
-/** The search box shows only once the list is longer than this: a short list is read at a glance. */
+/** Under a trip's row: how many more routes it has, always two or more; `name` is the row's, said to a screen reader.
+ * Not "versions": in My routes those are a route's own earlier saves, and these are routes with names of their own. */
+export function moreOfTrip(n: number, name?: string): string {
+  return name === undefined ? t("{n} more, same start and end", { n }) : t("{n} more, same start and end as {name}", { n, name });
+}
+export function hideTrip(name?: string): string {
+  return name === undefined ? t("Hide") : t("Hide routes with the same start and end as {name}", { name });
+}
+/** The search box shows, and the routes of a trip fold, only once the list is longer than this: a short list is read
+ * at a glance. */
 export const SEARCH_FROM = 6;
 
 /** One fact of a row's line: as shown, and in full for a screen reader where that is short for more. */
@@ -68,6 +79,8 @@ interface RowBase {
   distanceM: number;
   /** When it was saved and last opened. */
   dates: readonly Date[];
+  /** Where it starts and ends; null where not known (a kept route, an older server). */
+  ends: Ends | null;
 }
 export type LoadRow = RowBase &
   (
@@ -153,6 +166,7 @@ export function loadRows(saved: readonly SavedSummary[], kept: readonly KeptRout
           streets: r.figures?.streets ?? [],
           distanceM: r.distance_m,
           dates: datesOf(r.created_at, r.opened_at),
+          ends: r.figures?.ends ?? null,
           id: r.id,
           tags: r.tags ?? [],
           archived: Boolean(r.archived_at),
@@ -177,6 +191,7 @@ export function loadRows(saved: readonly SavedSummary[], kept: readonly KeptRout
         streets: [],
         distanceM: d.distance_m,
         dates: datesOf(d.created_at, d.opened_at),
+        ends: d.ends ?? null,
         id: d.id,
       },
     });
@@ -186,7 +201,7 @@ export function loadRows(saved: readonly SavedSummary[], kept: readonly KeptRout
   return [
     ...rows,
     ...kept.map((k): LoadRow => ({
-      kind: "kept", key: `k${k.id}`, name: k.title, facts: keptFacts(k), closure: false, words: "", streets: [], distanceM: k.distanceM, dates: k.savedAt ? [new Date(k.savedAt)] : [], kept: k,
+      kind: "kept", key: `k${k.id}`, name: k.title, facts: keptFacts(k), closure: false, words: "", streets: [], distanceM: k.distanceM, dates: k.savedAt ? [new Date(k.savedAt)] : [], ends: null, kept: k,
     })),
   ];
 }
@@ -196,6 +211,62 @@ export function withTag(rows: readonly LoadRow[], tag: string | null): LoadRow[]
   if (tag === null) return [...rows];
   const want = tag.toLocaleLowerCase();
   return rows.filter((r) => r.kind === "saved" && r.tags.some((x) => x.toLocaleLowerCase() === want));
+}
+
+// ---- The routes of one trip (the owner, 2026-12-24: "I like the version idea") -----------------------------------------
+
+/** Two starts, or two ends, at most this far apart are one place (our default, unmeasured). */
+const SAME_PLACE_M = 400;
+/** A name's version marks: "v4", "version 2", and whatever is in brackets, "(copy)" or "(via Aspen St)". */
+const BRACKETS = /[([{（［【][^)\]}）］】]*[)\]}）］】]/gu;
+const VERSION = /\bv(?:er(?:sion)?)?\.?\s*\d+(?:\.\d+)*\b/gu;
+
+/** A name without its version marks, folded; the whole name where it is nothing else. */
+function withoutMarks(name: string): string {
+  const words = (text: string) => text.replace(PUNCTUATION, " ").split(/\s+/).filter(Boolean).join(" ");
+  const whole = fold(name);
+  return words(whole.replace(BRACKETS, " ").replace(VERSION, " ")) || words(whole);
+}
+
+const samePlace = (a: Ends[number], b: Ends[number]): boolean => haversineM(a, b) <= SAME_PLACE_M;
+
+/** This many routes of one trip share a row; two are two rows, each in its own place. */
+export const TRIP_FROM = 3;
+
+/** One row of the list: a route, and the others of its trip, most recent first ([] for a route of its own). */
+export interface Trip {
+  top: LoadRow;
+  rest: LoadRow[];
+  /** All of its routes, with those that have left. */
+  keys: string[];
+}
+
+/** The rows, most recent first as loadRows has them, with three or more routes of one trip together under the most
+ * recent: routes that start and end where it does, the same way round. Each is compared with that one alone, so a trip
+ * cannot creep across town. A loop goes only with a loop of the same start and name: two loops from home are two rides.
+ *
+ * `left` are rows archived or deleted since the popup opened. They hold their trip together and in its place, and are
+ * not in what comes back: the next route has the place of the one that left. */
+export function foldTrips(rows: readonly LoadRow[], left: ReadonlySet<string> = new Set()): Trip[] {
+  const trips: { top: LoadRow; rest: LoadRow[]; loop: string | null }[] = [];
+  for (const row of rows) {
+    const ends = row.ends;
+    const loop = ends && samePlace(ends[0], ends[1]) ? withoutMarks(row.name) : null;
+    const trip = ends && trips.find(({ top, loop: its }) => top.ends && its === loop && samePlace(top.ends[0], ends[0]) && (loop !== null || samePlace(top.ends[1], ends[1])));
+    if (trip) trip.rest.push(row);
+    else trips.push({ top: row, rest: [], loop });
+  }
+  const order = new Map(rows.map((row, i) => [row.key, i]));
+  return trips
+    .flatMap(({ top, rest }) => {
+      const all = [top, ...rest];
+      return all.length < TRIP_FROM ? all.map((row) => [row]) : [all];
+    })
+    .sort(([a], [b]) => order.get(a.key)! - order.get(b.key)!)
+    .flatMap((all) => {
+      const [top, ...rest] = all.filter((row) => !left.has(row.key));
+      return top ? [{ top, rest, keys: all.map((row) => row.key) }] : [];
+    });
 }
 
 // ---- The search ------------------------------------------------------------------------------------------------------

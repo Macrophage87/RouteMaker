@@ -1,8 +1,8 @@
 // The planner's Route section (moved out of App.tsx in UI-CLEANUP step 4, docs/DEVELOPMENT.md "The App.tsx
 // split"), laid out as the approved UI mockup of 2026-10-11 has it (reports/v0.5.0/ui-mockup.html): the
 // totals in one line with Info beside them, the stress bar, one warning line with its count, one line for
-// each note, Start with GPX, Share and Keep for offline beside it, then one closed line for each fold. Go shows the same
-// route in a few lines: the time, the distance, the stress bar, the warning line and Start. App.tsx keeps
+// each note, GPX, Share, Compare and Keep for offline in a row (Start and Update route are the map bar's), then one closed
+// line for each fold. Go shows the same route in a few lines: the time, the distance, the stress bar, the warning line and Start. App.tsx keeps
 // the state and the effects; the questions, the errors and Start ride are as they were.
 import { choiceColours, choicesShownFor } from "../lib/routeChoice.ts";
 import { useId, useMemo, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
@@ -28,7 +28,8 @@ import { useStressStyle } from "../useStressStyle.ts";
 import { CandidatePicker } from "../lib/candidatePicker.ts";
 import { candidateRoute, candidateRows } from "../lib/candidates.ts";
 import { isStartOption, NEIGHBOUR_NAME, neighbourStarts, withoutStartOptions } from "../lib/neighbours.ts";
-import { loopNote, loopNoteShort } from "../lib/loop.ts";
+import { compareBlock, keepButton, type PlanCompare } from "../lib/compareBlock.ts";
+import { loopNote, loopNoteShort, loopRepeatsNone } from "../lib/loop.ts";
 import { mtbNotes } from "../lib/mtbMode.ts";
 import { roadBikeNotice } from "../lib/roadBike.ts";
 import { barrierNote } from "../lib/barriers.ts";
@@ -77,7 +78,8 @@ import {
   type ShareKeep,
   type ShareKeepChoice,
 } from "../lib/sharedRoutes.ts";
-import { calmPercent, calmWayShares, calmWaysLabel, groupRideLine, quickFigures, stressBarLabel, stressPlainParts, surfaceGlanceParts } from "../lib/quickFigures.ts";
+import { useCompareFocus } from "./hooks.ts";
+import { calmPercent, calmWayShares, calmWaysLabel, groupRideLine, quickFigures, quietPercent, stressBarLabel, stressPlainParts, surfaceGlanceParts } from "../lib/quickFigures.ts";
 import { facilityRows } from "../lib/facilityBar.ts";
 import { stretchEnds, worstStretches } from "../lib/worstStretches.ts";
 import { junctionItems } from "../lib/intersectionMarkers.ts";
@@ -100,7 +102,15 @@ export type Status =
   | { kind: "error"; error: RouteError }
   | { kind: "confirm"; error: RouteError };
 
-/** Download GPX, Share (its choices: ShareMenu) and Keep for offline (signed in): beside Start in Plan. */
+/**
+ * Start's words, its first and the rest: "Start ride"; "Start walk" on Walk and Walk + transit, "Start run" on Run
+ * (2026-11-02).
+ */
+export function startWords(route: RouteResponse): [string, string] {
+  return firstWordAndRest(route.preset === "run" ? t("Start run") : walksLine(route) ? t("Start walk") : t("Start ride"));
+}
+
+/** Plan's row under the route: Download GPX, Share (its choices: ShareMenu), Compare and Keep for offline (signed in). */
 export interface RouteActionsProps {
   shown: RouteResponse;
   routedPoints: LonLat[];
@@ -386,17 +396,20 @@ export interface RouteSectionProps {
   check?: ReactNode;
   /** Plan's chart tools (ElevationChart.tsx): click to centre the map, pick a stretch and avoid it; null in Go. */
   chartTools?: ChartTools | null;
-  /** Plan, the plan changed since this route was drawn: its figures dim and Update route stands in Start's row. */
+  /** Plan, the plan changed since this route was drawn: its figures dim, and a line says so. */
   edited?: PlanEdited | null;
+  /** Plan's Keep to compare (lib/compareBlock.ts): its button in the row, its table under it; null in Go or while routing. */
+  compare?: PlanCompare | null;
 }
 
 /**
  * Plan's route card after an edit (intuitiveness review, 2026-11-21: a stray click added a via point and the card kept
- * its old figures and a live Start): the label the map bar's button has ("Update route") and its press.
+ * its old figures and a live Start). Update route is the map bar's: the card has it only while the bar is away
+ * (styles.css .bar-away), with the bar's own label and press.
  */
 export interface PlanEdited {
   label: string;
-  /** Null while the plan cannot be routed (an end removed): the card stays dimmed, `why` said in the button's place. */
+  /** Null while the plan cannot be routed (an end removed): the card stays dimmed and says `why`. */
   onUpdate: (() => void) | null;
   /** Routing now: the button stays, pressed and busy, so the focus is not lost (the PR review's 1). */
   busy: boolean;
@@ -424,8 +437,10 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
   // Go's answer comes without the later look's other calm corridors that Plan lists (App's goAnswer; Stephen, 2026-12-22).
   const goRoutes = goMode && !startChosen ? withoutStartOptions(answer) : answer;
   const pickerRows = candidateRows(goRoutes);
+  const compare = props.compare ?? null;
+  const { sectionRef, pressed } = useCompareFocus(compare ? `${compare.kept}-${compare.rows !== null}-${compare.edited}` : null, routeHeadingRef);
   return (
-    <section key="route" aria-labelledby="route-heading" aria-busy={stale} className={goMode ? "route-section go-route" : "route-section"}>
+    <section key="route" ref={sectionRef} aria-labelledby="route-heading" aria-busy={stale} className={goMode ? "route-section go-route" : "route-section"}>
       <h2 id="route-heading" ref={routeHeadingRef} tabIndex={-1} className={goMode ? "visually-hidden" : undefined}>
         {t("Route")}
       </h2>
@@ -513,6 +528,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
           chartTools={props.chartTools ?? null}
           barrierAvoid={props.barrierAvoid}
           edited={mode === "plan" ? (props.edited ?? null) : null}
+          compare={compare && { ...compare, onKeep: pressed(compare.onKeep), onUse: pressed(compare.onUse), onStop: pressed(compare.onStop) }}
         />
       )}
     </section>
@@ -596,13 +612,13 @@ const ShareKeepField = planScoped(function ShareKeepField({ value, onChange }: {
 });
 
 /**
- * Start's row in Plan: Download GPX as an icon button beside it, then Share (ShareMenu: Share route, Share ride,
- * Share live, Share as image, and how long the link is kept), and Keep for offline where offered (the owner's choice
- * 8; the 2026-12-02 call folding Plan's sharing into one Share). The said lines stay outside Share's list, so a press
- * is heard however it stands.
+ * The row under Plan's route: Download GPX as an icon button, then Share (ShareMenu: Share route, Share ride,
+ * Share live, Share as image, and how long the link is kept), Compare (Keep to compare), and Keep for offline where
+ * offered (the owner's choice 8; the 2026-12-02 call folding Plan's sharing into one Share). The said lines stay outside
+ * Share's list, so a press is heard however it stands. `start` is Start ride for while the map bar is away.
  */
-const RouteActions = planScoped(function RouteActions(props: RouteActionsProps & { start: ReactNode; live: ShareChoice | null }) {
-  const { linkNote, shareImage, keepShown, keepForOffline, keeping, keepSpoken, start, downloadRoute, share, live } = props;
+const RouteActions = planScoped(function RouteActions(props: RouteActionsProps & { start: ReactNode; live: ShareChoice | null; compare: PlanCompare | null }) {
+  const { compare, linkNote, shareImage, keepShown, keepForOffline, keeping, keepSpoken, start, downloadRoute, share, live } = props;
   return (
     <div className="route-actions">
       <div className="route-actions-row">
@@ -627,6 +643,7 @@ const RouteActions = planScoped(function RouteActions(props: RouteActionsProps &
           box={share.box}
           describedBy={linkNote ? "link-note" : undefined}
         />
+        {compare && keepButton(compare)}
         {/* Keep for offline (signed in; signed out, Save keeps the route): its own button, no More for one item. */}
         {keepShown && (
           <button type="button" className="secondary keep-offline" onClick={() => void keepForOffline()} aria-disabled={keeping} aria-describedby="keep-offline-said">
@@ -690,14 +707,24 @@ function noteLines(
   if (outsideDc) lines.push({ key: "outside", className: "notice mass-outside-dc", icon: "warn", text: outsideDc });
   // Go has no Traffic slider to point to: its line is the short one ("2.3× as far, to skip 0.8 mi of busy roads.").
   const detour = goMode ? detourShort(route, points) : detourView(route, points);
-  if (detour) lines.push({ key: "detour", className: `notice detour detour-${detour.level}`, icon: "warn", text: detour.text, short: detourLineShort(route, points, goMode) });
+  // In Plan a mild detour is what the route is, not a thing to act on: a plain line, amber kept for the longer ones.
+  const plainDetour = !goMode && detour?.level === "note";
+  if (detour) {
+    lines.push({
+      key: "detour",
+      className: `${plainDetour ? "hint" : "notice"} detour detour-${detour.level}`,
+      icon: plainDetour ? "info" : "warn",
+      text: detour.text,
+      short: detourLineShort(route, points, goMode),
+    });
+  }
   // A calmer route found after the search ran out of time (lib/calmerLater.ts): said in place of "ran out of time".
   const search = route.calm_search;
   const calm = calmSearchNote(onCalmer && search ? { ...route, calm_search: { ...search, limited: null } } : route, goMode);
   if (calm) lines.push({ key: "calm", className: "hint calm-search", icon: "info", text: calm });
   // First of the notes: the one thing on the sheet to act on now (and at peek, RouteSummary).
   if (onCalmer) lines.unshift({ key: "calmer-found", className: "hint calmer-found", icon: "info", text: t("Calmer route found."), action: { label: t("Use it"), onPress: onCalmer } });
-  const loop = loopNote(route);
+  const loop = !goMode && loopRepeatsNone(route) ? null : loopNote(route);
   if (loop) lines.push({ key: "loop", className: "hint loop-note", icon: "loop", text: loop, short: loopNoteShort(route) });
   // Mountain Bike (slice 6): what the trail rules could not hold, said first, then how much is trail.
   const mtb = mtbNotes(route.mtb);
@@ -777,16 +804,16 @@ const RouteAlerts = planScoped(function RouteAlerts({ route, answer, choice, aro
  * 2026-10-28: "add paths and protected bike lanes to the chart") a slim strip under the bar marks the route's share on
  * a traffic-free path and on a protected lane, the line under them is plain words ("Mostly calm · 1.1 mi on paths and
  * protected lanes · busy road for 0.2 mi, worst on K Street"), and a tap on the bar flies the map to that worst stretch
- * (the 2026-11-12 backlog, Go item 9; the colour key is in Layers). A screen reader still
- * hears every share: the bar's name, and the strip's. `line` takes the key's place, or the plain words', where the ride
+ * (the 2026-11-12 backlog, Go item 9; the colour key is in Layers). Plan (`route`) shows the bar and the same plain
+ * words. A screen reader still hears every share: the bar's name, and the strip's. `line` takes the key's place, or the plain words', where the ride
  * type says it its own way (Group Ride, lib/quickFigures.ts groupRideLine; the audit's P6).
  */
-export const StressFigure = planScoped(function StressFigure({ segments, go, line = null, surface = [] }: { segments: StressSegment[]; line?: string | null; surface?: readonly string[]; go?: { route: RouteResponse; peek: boolean; onWorst?: (line: LonLat[]) => void } }) {
+export const StressFigure = planScoped(function StressFigure({ segments, go, line = null, route = go?.route }: { segments: StressSegment[]; line?: string | null; route?: RouteResponse; go?: { route: RouteResponse; peek: boolean; onWorst?: (line: LonLat[]) => void } }) {
   const keyHintId = useId();
-  const route = go?.route;
   // A street's own name only: "worst on path" (an unnamed way's description) said nothing (intuitiveness review).
   const namedStreet = (street: string | null | undefined) => (street && /^\p{Lu}|^\d/u.test(street) ? street : null);
   const worst = useMemo(() => (route ? (worstStretches(route, 1)[0] ?? null) : null), [route]);
+  const parts = !route ? [] : line ? [line, ...surfaceGlanceParts(route.stress_spans)] : stressPlainParts(route, namedStreet(worst?.street));
   // One image to a screen reader, named with each share; the line under it says the same in text.
   const bar = (
     <div className="stress-bar" role="img" aria-label={stressBarLabel(segments)}>
@@ -810,13 +837,11 @@ export const StressFigure = planScoped(function StressFigure({ segments, go, lin
         </figcaption>
         {bar}
         {/* No "LTS 1: 52%, ..." line under the bar (intuitiveness review, 2026-11-21): the bar, the fold's "97% quiet"
-            and its one table say it. A Group Ride's turns line stays, said too: they are not in the bar's name. */}
-        {line && <p className="stress-key group-ride-line">{line}</p>}
-        {/* Surface at a glance (Plan item 10): the unpaved riding by kind, where the route has some. */}
-        {surface.length > 0 && (
-          <p className="stress-key surface-line">
-            <span aria-hidden="true">{surface.join(" · ")}</span>
-            <span className="visually-hidden">{`${surface.join(", ")}.`}</span>
+            and its one table say it. Go's line in plain words, with the unpaved riding by kind at its end. */}
+        {parts.length > 0 && (
+          <p className="stress-key stress-plain">
+            <span aria-hidden="true">{parts.join(" · ")}</span>
+            <span className="visually-hidden">{`${parts.join(", ")}.`}</span>
           </p>
         )}
       </figure>
@@ -833,7 +858,6 @@ export const StressFigure = planScoped(function StressFigure({ segments, go, lin
         ))}
       </div>
     ) : null;
-  const parts = line ? [line, ...surfaceGlanceParts(go.route.stress_spans)] : stressPlainParts(go.route, namedStreet(worst?.street));
   const onWorst = worst && go.onWorst;
   return (
     <figure className="stress stress-main stress-go" aria-labelledby="stress-figure-caption">
@@ -913,9 +937,12 @@ export const RouteSummary = planScoped(function RouteSummary({
   chartTools = null,
   barrierAvoid = [],
   edited = null,
+  compare = null,
 }: {
-  /** Plan, the plan changed since this route: its figures dim, and Update route stands where Start and its row were. */
+  /** Plan, the plan changed since this route: its figures dim, and its row goes. */
   edited?: PlanEdited | null;
+  /** Plan's Keep to compare; null in Go. */
+  compare?: PlanCompare | null;
   /** Cargo and Tandem: the barriers this plan goes around (lib/barriers.ts), [lon, lat]. */
   barrierAvoid?: readonly [number, number][];
   route: RouteResponse;
@@ -1018,23 +1045,22 @@ export const RouteSummary = planScoped(function RouteSummary({
       {arriveMs != null && !(transit && mode !== "go") && <ArriveAt arriveMs={arriveMs} startsMs={startsMs} />}
     </>
   );
-  const calm = calmPercent(route.stress_m);
+  const calm = mode === "go" ? calmPercent(route.stress_m) : quietPercent(route.stress_m);
   // On a Bikeshare or transit plan Start ride follows the riding leg, the line (lib/rideTrip.ts: the walk to the dock
-  // and the boarding are said around it); the bike computer rule is that leg's. One Start in the sheet, the route
-  // row's (P10: the one that was also in Directions went; Plan's bar keeps its own at the top of the map).
+  // and the boarding are said around it); the bike computer rule is that leg's. One Start: Go's in the sheet, Plan's in
+  // the bar at the top of the map.
   const rideable = rideableRoute(route);
   const goMode = mode === "go";
-  // "Start ride" in Go; Plan shows its first word only ("Start", "Iniciar") and keeps the rest for a screen reader.
-  // Walk and Walk + 🚆🚌 (2026-11-02): "Start walk", followed turn by turn on foot.
-  // Run (2026-11-02): "Start run".
-  const [startWord, rideWord] = firstWordAndRest(route.preset === "run" ? t("Start run") : walksLine(route) ? t("Start walk") : t("Start ride"));
+  const [startWord, rideWord] = startWords(route);
   // "Elevation and climbs" (the mockup); a Mass Ride's three charts keep their own name.
   const elevationTitle = profile && chartKind(route) === "mass" ? foldName("mass") : ROUTE_FOLDS.elevation.title;
-  // Start: the big button (Go), or the first of its row (Plan). In a browser, short rides only; a longer one goes to a bike computer (OD 255). The phone app rides any length.
+  // Start: the big button (Go). In a browser, short rides only; a longer one goes to a bike computer (OD 255). The phone app rides any length.
+  // Plan's is the map bar's (App.tsx), which has the ref the focus comes back to; the card's shows only while a card
+  // on the map takes the bar away (styles.css .bar-away).
   const start = rideable ? (
     <>
       {/* Not marked busy where the ride opening is on one of Go's option Starts: its own is (NeighbourStarts). */}
-      <button type="button" className="start-button" ref={ride.startRef} onClick={() => { if (!ride.waits) ride.onStart(); }} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour))) || undefined} aria-disabled={ride.busy || ride.waits !== undefined || undefined} aria-describedby={ride.waits ? undefined : "start-ride-hint"}>
+      <button type="button" className={goMode ? "start-button" : "start-button bar-away"} ref={goMode ? ride.startRef : undefined} onClick={() => { if (!ride.waits) ride.onStart(); }} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour))) || undefined} aria-disabled={ride.busy || ride.waits !== undefined || undefined} aria-describedby={ride.waits ? undefined : "start-ride-hint"}>
         {ride.waits === "planning" ? (
           `${t("Planning the route")}…`
         ) : (
@@ -1057,7 +1083,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     </>
   ) : null;
   // An iPhone or iPad has no RouteMaker app yet (Stephen 2026-11-13: after Android), so a ride there stops when the screen
-  // locks: said in one shown line under Start, with the long-ride answer (backlog 2026-11-12, ride item 14).
+  // locks: said in one shown line (under Start in Go), with the long-ride answer (backlog 2026-11-12, ride item 14).
   const iphone = !ridesHidden() && installState().ios;
   const startHint = rideable ? (
     iphone ? (
@@ -1414,19 +1440,19 @@ export const RouteSummary = planScoped(function RouteSummary({
       {infoBody}
       {transitFold}
       <CapacityStats route={route} corkers={corkerFigure(route, profile, rideSize)} />
-      {segments.length > 0 && <StressFigure segments={segments} surface={surfaceGlanceParts(route.stress_spans)} />}
+      {segments.length > 0 && <StressFigure segments={segments} route={route} line={groupLine} />}
       {alerts}
       {/* Check a route (the 2026-11-13 backlog, item 3): an opened file's busiest stretches, under its warnings. */}
       {check}
       {noteList}
       {actions.savedNote}
       {edited ? (
-        // No Start, GPX or Link for a route that no longer matches the plan (intuitiveness review, 2026-11-21).
+        // No GPX, Share or Compare for a route that no longer matches the plan (intuitiveness review, 2026-11-21).
         <div className="actions start-ride route-edited">
           {edited.onUpdate || edited.busy ? (
             <button
               type="button"
-              className="update-route"
+              className="update-route bar-away"
               aria-describedby={editedId}
               aria-disabled={edited.busy || undefined}
               onClick={() => {
@@ -1440,16 +1466,18 @@ export const RouteSummary = planScoped(function RouteSummary({
             edited.why && <p className="hint">{edited.why}</p>
           )}
           <p id={editedId} className="hint">
-            {t("The figures are for the route before your change.")}
+            {t("These figures are from before your change.")}
           </p>
         </div>
       ) : (
         <div className="actions start-ride">
-          <RouteActions {...actions} start={start} live={live} />
+          <RouteActions {...actions} start={start} live={live} compare={compare} />
           {/* Plan streamline (Stephen 2026-10-17): the how-to is Start's description, out of sight; the too-long line shows. */}
           {rideable && !iphone ? <div className="visually-hidden">{startHint}</div> : startHint}
         </div>
       )}
+      {/* The kept route beside this one, after this one's own numbers. */}
+      {compare && compareBlock(compare)}
       {(profile || climbs) && (
         <Fold
           title={elevationTitle}
@@ -1483,7 +1511,7 @@ export const RouteSummary = planScoped(function RouteSummary({
           name={ROUTE_FOLD_GROUP}
         >
           {/* The four quick figures, first in the fold (the owner's choice 4). */}
-          <QuickFigures figures={quickFigures(route)} />
+          <QuickFigures figures={quickFigures(route, calm)} />
           <FacilityBreakdown route={route} part="figures" />
         </Fold>
       )}
