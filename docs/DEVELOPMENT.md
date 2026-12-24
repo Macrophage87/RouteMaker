@@ -6602,9 +6602,11 @@ puts it, at most two presses away.
   end) and Add as stop with one (Go: where it is shortest; Plan: as a stop). Nothing while
   riding.
 - **Bikeshare options** (`lib/bikeshareOptions.ts`; #94's `bikeshare.options`): a Bikeshare route
-  in Go lists its pick-up and drop-off pairs as buttons lettered A, B, C, each named by the
-  option's own `text`, the one the shown plan rides pressed (aria-pressed and a "Planned" tag),
-  and letters them on the map at each pick-up station. A button, a marker or the letter's key
+  in Go lists its pick-up and drop-off pairs as buttons lettered A, B, C (`BikeshareOptions.tsx`): the dock and the total,
+  the walk with the bikes there, the ride's time and distance, and where the bike is returned (once, above, where it is one dock
+  for all). The one the shown plan rides is pressed (aria-pressed and a "Planned" tag) and has that plan's own routed
+  figures; another's are an "estimate". What changes the choice (`bikeshareNotes`: walking quicker, old or unknown counts, a
+  long walk, the operator's report) is a line each under them, never in the fold. Go letters them on the map at each pick-up station. A button, a marker or the letter's key
   sets that option's stations (the station pins) and ending, which re-plans it. A re-plan's
   answer lists only the pair asked for, so the first answer's list is kept for the same start
   and end; the order is the server's. A free-floating e-bike's option has no pick-up station id
@@ -9305,11 +9307,17 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     is routed with Valhalla's pedestrian costing, as the bikeshare planner's walks are, and is the
     answer's line itself (no bike route is asked for it).
   - Each option carries `legs`, its legs compactly (walks and rides with a station's way in or out,
-    a transit leg with its wait). A transit trip's row shows them as marks, "🚶 4 min · 🚲 12 min ·
-    🔴 18 min", and a screen reader hears "walk 4 minutes, bikeshare 12 minutes, Red Line 18
-    minutes". The marks live in one module, `lib/transitMarks.ts`, shared with the station popups:
-    🚶 walk, 🚲 bike, Metro by line colour (🔴🟠🔵🟢🟡⚪), a bus "🚌C53", MARC and VRE "🚆Penn",
+    a transit leg with its wait), and `ride_m`, its rides' length. A trip's row (Go's Trips fold and Plan, 2026-12-24)
+    is its letter, its lines ("🔴 Red Line → 🚌 D80"; a screen reader hears the names) and its minutes, then the few
+    figures that tell it from the others (`optionFigures`: a share bike's ride, the time on foot, the busy roads or that
+    they are unknown) and "Elevator out" in words. The marks live in one module, `lib/transitMarks.ts`, shared with the
+    station popups: Metro by line colour (🔴🟠🔵🟢🟡⚪), a bus "🚌C53", MARC and VRE "🚆Penn",
     "🚆Fredericksburg", Light RailLink 🚈, Metro SubwayLink 🚇.
+  - What may change the trip is above its legs, with nothing to open (`TransitAlerts.tsx`): elevators out, the notes of
+    kind `warning` (`note_kinds`, `transit.note_kind`), and each WMATA alert as a headline of its lines and kinds
+    (`live.alert_items`, `core/alert_words.py`: a short keyword list, else "service alert"). The agency's whole text is
+    one tap away and never reworded; a sentence that closes a station or line or cuts service stays in view, and an
+    alert whose kind is not sure shows whole.
   - The rider's choice goes back as `transit_option`. A stale key falls back to the quickest, with
     a note.
 - **Calendars.** Each service's days come from `calendar.txt` and `calendar_dates.txt` for 45 days
