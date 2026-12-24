@@ -398,12 +398,13 @@ if (mine(1)) {
   const p = await open({ route: S_CHOICES, hash: hashFor("trailmaxxing", 100), ride: false, suggester: true });
   const has = () => p.eval("!!document.querySelector('.plan-map-bar .save-route-open')");
   const before = await has();
+  const start = await p.eval("!!document.querySelector('.plan-map-bar .plan-bar-start')");
   await p.eval("(() => { const d = document.querySelector('fieldset.candidates')?.closest('details'); if (d && !d.open) d.querySelector('summary').click(); return true; })()");
   await sleep(200);
   await p.eval("document.querySelectorAll('fieldset.candidates input')[1].click(); true");
   await sleep(400);
   const after = await has();
-  check("plan bar: with routes to choose from, Save route shows only once one is chosen", before === false && after === true, JSON.stringify({ before, after }));
+  check("plan bar: with routes to choose from, Save route shows only once one is chosen, Start ride at once", before === false && start && after === true, JSON.stringify({ before, start, after }));
   await p.close();
 }
 
@@ -1446,7 +1447,7 @@ if (mine(10)) {
   // Plan starts as a loop (Stephen 2026-10-20: "For plan we should do loop as default").
   check("loop first: with no point placed the choice is in the page, Loop chosen (Plan starts as a loop)", JSON.stringify(start) === JSON.stringify([false, true, false]), JSON.stringify(start));
   const place = await p.eval("(() => { const t = document.querySelector('fieldset.loop-ways'); const i = t.closest('section'); const r = t.getBoundingClientRect(); return { inPoints: i?.getAttribute('aria-labelledby') === 'points-heading', afterSearch: !!t.closest('.section-head'), outsideRide: !t.closest('.ride-settings-body'), shown: r.height > 0, row: Math.min(...[...t.querySelectorAll('.loop-way')].map((x) => Math.round(x.getBoundingClientRect().height))) }; })()");
-  check("loop first: it is in the Points section, in its head row (UI-CLEANUP: Swap, Loop, Edit, Info), and not behind the Ride line's Edit", place.inPoints && place.afterSearch && place.outsideRide && place.shown, JSON.stringify(place));
+  check("loop first: it is in the Points section, in its head row, and not behind the Ride line's Edit", place.inPoints && place.afterSearch && place.outsideRide && place.shown, JSON.stringify(place));
   check("loop first: each choice is a 44 px target", place.row >= 44, `${place.row} px`);
   // Every live region in the page, not only the first one found: the road panel's dialog holds a
   // status region of its own (S1) ahead of the page's in the document, and "once" means once in all of them.
@@ -2456,7 +2457,7 @@ if (mine(34)) {
     crosshair: !!document.querySelector('.crosshair') })`);
   check("accessibility mode: off by default, so no Map tools, nothing kept and the switch not pressed",
     offState.tools === 0 && offState.stored === null && offState.link === "false", JSON.stringify(offState));
-  const tipsOff = await p.eval("(() => { const t = document.querySelector('.tips-toggle'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); return [...document.querySelectorAll('.tips-body .hint')].map((h) => h.textContent).join(' | '); })()");
+  const tipsOff = await p.eval("(() => { return [...document.querySelectorAll('.map-info-tips .hint')].map((h) => h.textContent).join(' | '); })()");
   check("accessibility mode: with it off, the help says to turn it on before Map tools, and the keys still work (I, arrows)",
     /press I for the road at the center of the map, or turn on accessibility mode and open Map tools/.test(tipsOff) &&
       // P8's help: one short line each.
@@ -2471,7 +2472,7 @@ if (mine(34)) {
   const onState = await p.eval(`({ toggle: document.querySelector('.map-tools-toggle')?.textContent ?? '', focus: document.activeElement === document.querySelector('.map-tools-toggle'),
     expanded: document.querySelector('.map-tools-toggle')?.getAttribute('aria-expanded'), stored: localStorage.getItem('routemaker.accessMode'),
     link: document.querySelector('.access-link').getAttribute('aria-pressed'), hash: location.hash.length > 1, tips: document.querySelector('.access-toggle')?.getAttribute('aria-pressed') ?? '' })`);
-  check("accessibility mode: Enter on the switch turns it on, Map tools appears closed and takes the focus, the switch and the More tips switch are pressed, and it is kept",
+  check("accessibility mode: Enter on the switch turns it on, Map tools appears closed and takes the focus, the switch and the one in Help's tips are pressed, and it is kept",
     onState.toggle === "Map tools" && onState.focus && onState.expanded === "false" && onState.stored === "on" && onState.link === "true" &&
       onState.tips === "true" && onState.hash, JSON.stringify(onState));
   const saidOn = await p.eval("[...document.querySelectorAll('.visually-hidden[role=status]')].map((x) => x.textContent.trim()).join(' | ')");
@@ -2492,16 +2493,15 @@ if (mine(34)) {
     said: [...document.querySelectorAll('.visually-hidden[role=status]')].map((x) => x.textContent.trim()).join(' | '), crosshair: !!document.querySelector('.crosshair') })`);
   check("accessibility mode: Enter on the switch again turns it off - Map tools goes, the focus stays on the switch, not pressed, it says so",
     offAgain.tools === 0 && offAgain.stored === "off" && offAgain.link === "false" && offAgain.focus && /Accessibility mode off: high contrast and large ride text are off, and Map tools is hidden\./.test(offAgain.said) && !offAgain.crosshair, JSON.stringify(offAgain));
-  // The switch in "More tips" does the same and leaves the focus where it is.
-  // More tips is inside the points, which a shown route folds behind Edit points.
-  await p.eval("(() => { const e = document.querySelector('.edit-points'); if (e && e.getAttribute('aria-expanded') === 'false') e.click(); const t = document.querySelector('.tips-toggle'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); return true; })()");
+  // The switch in Plan's tips, in the map's Help, does the same and leaves the focus where it is.
+  await p.eval("document.querySelector('.maplibregl-ctrl-attrib-button').click(); true");
   await sleep(200);
   await p.eval("document.querySelector('.access-toggle').focus(); true");
   await p.enter();
   await sleep(300);
   const viaTips = await p.eval(`({ tools: document.querySelectorAll('.map-tools-toggle').length, label: document.querySelector('.access-toggle').getAttribute('aria-pressed'),
     focus: document.activeElement === document.querySelector('.access-toggle'), link: document.querySelector('.access-link').getAttribute('aria-pressed'), stored: localStorage.getItem('routemaker.accessMode') })`);
-  check("accessibility mode: the switch in More tips turns it on too, and keeps the focus on itself",
+  check("accessibility mode: the switch in Help's tips turns it on too, and keeps the focus on itself",
     viaTips.tools === 1 && viaTips.label === "true" && viaTips.focus && viaTips.link === "true" && viaTips.stored === "on", JSON.stringify(viaTips));
   // Map tools (OWNER-DECISIONS 450): one small visible button with the map's zoom buttons, a disclosure
   // of plain buttons holding the two map-center actions; nothing of them in the planner.
@@ -2577,7 +2577,7 @@ if (mine(34)) {
   check("road panel: Add as stop asks the stop's name (Name this stop, the box focused), then puts the spot in the plan as a stop, says so, closes, and gives the focus back",
     named?.role === "dialog" && named?.name === "Name this stop" && askName.focus === "Name (optional)" && askName.pins === top.pins &&
       placed.closed && placed.pins === top.pins + 1 && /^Stop \d set here\.$/.test(placed.said) && placed.focus === "Map tools", JSON.stringify({ named, askName, placed }));
-  const TIPS = "(() => { const t = document.querySelector('.tips-toggle'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); return [...document.querySelectorAll('.tips-body .hint')].map((h) => h.textContent).join(' | '); })()";
+  const TIPS = "(() => { return [...document.querySelectorAll('.map-info-tips .hint')].map((h) => h.textContent).join(' | '); })()";
   const tip = await p.eval(TIPS);
   // P8: the touch line is shown on a phone, in the mouse line's place, so it is read on a phone page.
   const phone = await open({ width: 375, height: 812, mobile: true, ride: false });
@@ -3069,7 +3069,7 @@ if (mine(44)) {
   // The cues as Settings > Ride mode would have them (Both, Full): Plan's Start ride asks nothing and uses them.
   await p.s("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem('routemaker.ride', '{"output":"both","verbosity":"full","chosen":true}'); } catch {}` });
   await p.s("Page.navigate", { url: `${ORIGIN}/${hash}` });
-  if (!(await p.waitFor("!!document.querySelector('.start-ride button')", 40000))) throw new Error("no Start ride button");
+  if (!(await p.waitFor("!!document.querySelector('.plan-map-bar .plan-bar-start')", 40000))) throw new Error("no Start ride button");
   await sleep(800);
   // The plan as the address bar holds it once shown (the app writes its stops as q= since 0bae793c, not the p= opened).
   const shownHash = await p.eval("location.hash");
@@ -3081,7 +3081,7 @@ if (mine(44)) {
   // start"): no question between, as in Go.
   // Motion on from before the click, so the first fix eases in too (see below).
   await p.s("Emulation.setEmulatedMedia", { media: "", features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "no-preference" }] });
-  await p.eval("document.querySelector('.start-ride button').click(); true");
+  await p.eval("document.querySelector('.plan-map-bar .plan-bar-start').click(); true");
   // A phone's first fixes come close together: each one while the camera still eases in must not stop it part way, so
   // the ride starts closed in on the rider, not at the plan's overview zoom (the owner, 2026-12-03: "it starts at max
   // zoom instead of closer in"). The fixes 150 ms and 2 m apart, with motion on (the check's reduced motion jumps, which
@@ -4390,11 +4390,11 @@ if (mine(6)) {
   const after = await p.eval("({ prompted: window.__prompted, focus: document.activeElement?.textContent, gone: !document.querySelector('#sheet-settings button.install-app'), said: window.__said })");
   check("install: Tab reaches the button and Enter opens the browser's own dialog, once", reached && after.prompted === 1, JSON.stringify({ reached, prompted: after.prompted }));
   check("install: dismissed, the button is gone, the focus is on the section's heading and the outcome is said politely", after.gone && after.focus === "Install the app" && after.said.some((t) => t.startsWith("Not installed.")), JSON.stringify(after));
-  // More tips carries the same offer while the browser holds a prompt.
+  // Plan's tips, in the map's Help, carry the same offer while the browser holds a prompt.
   await p.eval(`(() => { const e = new Event("beforeinstallprompt", { cancelable: true }); e.prompt = async () => {}; e.userChoice = Promise.resolve({ outcome: "accepted" }); window.dispatchEvent(e); return true; })()`);
   await sleep(200);
-  const tips = await p.eval("[...document.querySelectorAll('.tips-body button.install-app')].map((b) => b.textContent)");
-  check("install: More tips offers the same button", JSON.stringify(tips) === JSON.stringify(["Install RouteMaker"]), JSON.stringify(tips));
+  const tips = await p.eval("[...document.querySelectorAll('.map-info-tips button.install-app')].map((b) => b.textContent)");
+  check("install: Help's tips offer the same button", JSON.stringify(tips) === JSON.stringify(["Install RouteMaker"]), JSON.stringify(tips));
   await p.eval("window.dispatchEvent(new Event('appinstalled')); true");
   await sleep(200);
   const installed = await p.eval("({ note: document.querySelector('#sheet-settings .install-offer .hint')?.textContent, buttons: document.querySelectorAll('button.install-app').length })");
@@ -4402,12 +4402,12 @@ if (mine(6)) {
   await p.close();
 }
 if (mine(1)) {
-  // iOS has no prompt: the one line, in Settings and More tips.
+  // iOS has no prompt: the one line, in Settings and in Help's tips.
   const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.4 Mobile/15E148 Safari/604.1";
   const p = await open({ ride: false, junctions: false, width: 375, height: 812, mobile: true, before: (q) => q.s("Emulation.setUserAgentOverride", { userAgent: iphone, platform: "iPhone" }) });
   await openSheet(p, "Settings");
-  const ios = await p.eval("({ settings: document.querySelector('#sheet-settings .install-ios')?.textContent, tips: document.querySelector('.tips-body .install-ios')?.textContent, buttons: document.querySelectorAll('button.install-app').length, fit: (() => { const s = document.querySelector('#sheet-settings'); return s.scrollWidth <= s.clientWidth + 1; })() })");
-  check("install on an iPhone: the Share line in Settings and More tips, no button, nothing spilling sideways at 375 px",
+  const ios = await p.eval("({ settings: document.querySelector('#sheet-settings .install-ios')?.textContent, tips: document.querySelector('.map-info-tips .install-ios')?.textContent, buttons: document.querySelectorAll('button.install-app').length, fit: (() => { const s = document.querySelector('#sheet-settings'); return s.scrollWidth <= s.clientWidth + 1; })() })");
+  check("install on an iPhone: the Share line in Settings and Help's tips, no button, nothing spilling sideways at 375 px",
     /Press Share, then Add to Home Screen\.$/.test(ios.settings ?? "") && ios.tips === "To install RouteMaker: Press Share, then Add to Home Screen." && ios.buttons === 0 && ios.fit, JSON.stringify(ios));
   await p.shot(`${SHOTS}/install_ios_375.png`);
   await p.close();
@@ -4525,11 +4525,11 @@ if (mine(19)) {
 if (mine(16)) {
   const p = await open({ route: S_AVOID });
   const notice = await p.eval(`(() => { const n = document.querySelector('.avoid-notice'); const s = document.querySelector('.summary');
-    const start = document.querySelector('.summary .start-button'); const bar = document.querySelector('.summary .stress-bar');
+    const start = document.querySelector('.summary .route-actions'); const bar = document.querySelector('.summary .stress-bar');
     return n && { role: n.getAttribute('role'), text: n.textContent, beforeSummary: !!start && !!(n.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING),
       firstInRoute: !!bar && !!(bar.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) && [...document.querySelectorAll('.summary .alert-more')].every((e) => !(e.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING)),
       symbolHidden: n.querySelector('.avoid-symbol')?.getAttribute('aria-hidden') === 'true' }; })()`);
-  check("avoid: the notice is the route's first warning line, under the stress bar and ahead of Start (the approved mockup), as an alert (announced first, 335)", notice && notice.role === "alert" && notice.beforeSummary && notice.firstInRoute, JSON.stringify(notice));
+  check("avoid: the notice is the route's first warning line, under the stress bar and ahead of the route's buttons, as an alert (announced first, 335)", notice && notice.role === "alert" && notice.beforeSummary && notice.firstInRoute, JSON.stringify(notice));
   check("avoid: the notice says the junction and the reason, and its symbol is hidden from assistive technology", notice && /This route goes through an Avoid-rated junction: Main St and 1st Ave, no gap in fast traffic\./.test(notice.text) && notice.symbolHidden, JSON.stringify(notice));
   // UI-CLEANUP (the owner's choice 5): one line; the offer is "Avoid it" with how much longer, described by its whole sentence.
   const offerAx = await axNode(p, ".avoid-notice .avoid-it");
@@ -5959,9 +5959,9 @@ if (mine(9)) {
         try { sessionStorage.setItem('routemaker.tab-mode', 'plan'); localStorage.setItem('routemaker.theme', 'phone'); localStorage.setItem('routemaker.ride', '{"output":"text","verbosity":"full","chosen":true}'); } catch {}`,
     });
     await p.s("Page.navigate", { url: `${ORIGIN}/${mass ? hashFor("mass-ride", 0) : hashFor("default", 70)}` });
-    if (!(await p.waitFor("!!document.querySelector('.start-ride button')", 40000))) throw new Error("no Start ride button");
+    if (!(await p.waitFor("!!document.querySelector('.plan-map-bar .plan-bar-start')", 40000))) throw new Error("no Start ride button");
     await sleep(800);
-    await p.eval("document.querySelector('.start-ride button').click(); true");
+    await p.eval("document.querySelector('.plan-map-bar .plan-bar-start').click(); true");
     await p.waitFor("!!document.querySelector('section.ride')", 8000);
     // A Mass Ride asks whether to show you to the others: No.
     await sleep(500);
