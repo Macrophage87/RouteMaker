@@ -20,8 +20,8 @@ from routemaker.unnamed import UnnamedName
 
 def ridden_spans(leg_runs: list, pieces: list, blazes: dict[int, str]) -> list[dict]:
     """The blazed trails the route rides, mountain-bike trail or not: [{from_m, to_m, blaze}] in
-    whole metres, measured and joined as `routing.trail_level_spans`, for the band beside the
-    route line (Stephen, 2026-12-24: "the blaze color as an underglow"). A color the map does
+    whole metres, measured and joined as `routing.trail_level_spans`, for the route
+    line's band (Stephen, 2026-12-24: "the blaze color as an underglow"). A color the map does
     not draw is left out."""
     if not blazes:
         return []
