@@ -4545,6 +4545,9 @@ Give the area a sample trip under `areas` in `fixtures/test-places.json`, which
 `tests/test_every_area.py` and `frontend/src/lib/everyArea.test.ts` run in every area; a check it
 fails is a rule that still has only the older areas in mind.
 
+Check that each state's traffic count file reaches the new area ("Traffic counts must cover the
+whole map").
+
 When the area goes on, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
 reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them: Roanoke, Norfolk
 and Virginia Beach with `virginia-rest`; Dover, Wilmington, Newark and Ocean City with
@@ -5769,6 +5772,25 @@ the first host to run it is the first test of it.
    once per file in order. The installer prints one line a file: VDOT 36,808 count
    lines, DDOT 8,323 (2026-10-11).
 
+   **Traffic counts must cover the whole map.** That Virginia file is a cut of VDOT's
+   statewide layer to Northern Virginia, and it stayed in use after the map grew: the rest of
+   Virginia had no counts. Give VDOT's statewide file instead, and check it again whenever the
+   map grows. It is fetched like the other agency layers (the owner's go per download):
+
+       python3 scripts/fetch_agency_layer.py --slug vdot-aadt-2025 --credit VDOT \
+           --item 558fde82244b440294d831a3f815338f \
+           --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0 \
+           --bbox=-83.7,36.5,-75.2,39.5 --out-dir ~/rmdata/datasets/vdot-aadt-YYYYMMDD
+
+   (125,882 sections with a line). Copy `vdot-aadt-2025/vdot-aadt-2025.geojson` from there into
+   `reference/inputs` and install it with `--volume-source vdot --volume-year 2025
+   --aadt-property ADT` **in place of** the old file, never beside it, in one run with every
+   other state's `--volume`: `volume.json` is rewritten from the files given. The rebuild's log
+   warns `no traffic count on any main road in N map square(s) of VA` where a state's file falls
+   short (`states.uncounted_squares`). Some ground may have none published.
+   New counts don't change reviewed ratings by themselves, but list roads whose count no longer
+   fits the one they were rated on as "facts changed since rated".
+
    **Install the urban areas once, and again whenever the coverage grows.** Since
    v0.33.0 `--urban-areas` also writes `urban-areas.geojson`, the Census polygons cut to
    the map's areas, and each rebuild places its own ways in them (`pipeline.urban_areas`),
@@ -6875,7 +6897,7 @@ proxy cannot reach the service.
    | Line | What to look for |
    |---|---|
    | `.../mdot-sha-aadt.geojson: N count lines from mdot-sha (state)` (installer) | some thousands for the box |
-   | `counts shared with N opposite carriageways (<agencies that shared>)` | in the hundreds: each divided road's second carriageway, which conflation alone leaves uncounted (`conflation.share_with_carriageways`; every installed agency's counts since v0.16.0, Maryland's only before) |
+   | `counts shared with N opposite carriageways (<agencies that shared>)` | in the thousands: the second side of each road drawn as two one-way ways, which conflation alone leaves uncounted (`conflation.share_with_carriageways`; every installed agency's counts since v0.16.0, Maryland's only before) |
    | `volume conflation: N matched, ...` | N up by the Maryland roads against the last rebuild |
 
    ```sh
