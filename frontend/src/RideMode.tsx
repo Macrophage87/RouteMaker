@@ -1233,7 +1233,8 @@ export function RideMode({
   const blockedUntil = useRef<{ model: RideModel; untilM: number } | null>(null);
   const closedPending = useRef(false);
   // The way round a Go round press still owes: the route it was pressed on and where the closed stretch ends along it
-  // (null off the line). Asked again as the signal returns, while that route is still ridden and the stretch is ahead.
+  // (null off the line: owed until back on it). Asked again as the signal returns, while that route is still ridden and
+  // the stretch is ahead.
   const roundDue = useRef<{ model: RideModel; untilM: number | null } | null>(null);
   const roundOwed = () => {
     const due = roundDue.current;
@@ -2483,6 +2484,8 @@ export function RideMode({
       const wasWalking = tripRef.current.walking;
       const before = partsBefore();
       if (before) followOnward(fix);
+      // The steps before the line moved on at this fix (Ride started at the station): the walk to it is not said after them.
+      if (before && (onwardRef.current?.index ?? 0) > 0) tripRef.current.walkSaid = true;
       tripRef.current.aboard = !!before && before[onwardRef.current?.index ?? 0]?.kind === "transit" && onwardRef.current?.board?.boardedAt != null;
       // Held after "No route found ahead": off route says no "finding a new way", as none is looked for out loud.
       const stepped = tripStep(modelRef.current, trip, { ...tripRef.current, ride: rideRef.current }, fix, prefsRef.current.verbosity, auto && !uturns.current.held);
@@ -2501,6 +2504,7 @@ export function RideMode({
       }
       stepDockRef.current(fix);
       const out = { state: stepped.state.ride, events: stepped.events };
+      if (roundDue.current?.untilM === null && !out.state.off && out.state.progressM !== null) roundDue.current = null;
       // On a dirt trail the route rides, ridden along it: every later re-plan may ride dirt (rodeDirt).
       const wasAtM = rideRef.current.off ? null : rideRef.current.progressM;
       if (!dirtRidden.current && !out.state.off && !out.state.alongside && rodeDirt(routeRef.current, modelRef.current.lengthM, wasAtM, out.state.progressM)) {

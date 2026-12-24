@@ -116,7 +116,7 @@ test("riding, the time to the departure decides: on time at the stop is not miss
   assert.equal(there.toDepartS, 360);
   assert.equal(countdown(DEPARTURE, at("07:43:59"), true).missed, false, "not at once: a train may be late, and the rider on it");
   assert.equal(countdown(DEPARTURE, at("07:44:00"), true).missed, true);
-  assert.equal(plain(mapLabel(DEPARTURE, at("07:37:00"), true)), "MARC 7:42 AM scheduled · in 05:00 · 05:00 spare");
+  assert.equal(plain(mapLabel(DEPARTURE, at("07:37:00"), true)), "MARC 7:42 AM scheduled");
   assert.equal(plain(mayHaveLeftText(DEPARTURE)), "The MARC 7:42 AM scheduled may have left.");
 });
 

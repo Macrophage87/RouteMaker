@@ -194,6 +194,56 @@ test("a train before the line is followed: its walk's turns, boarding card, stop
   }
 });
 
+/** BEFORE with its dock and line beside the track: the last station seen only from its far exit. */
+const BESIDE = tripRoute("bikeshare-transit", at(3600, 300), at(1000, 300), [
+  ...BEFORE.transit!.steps.slice(0, 3),
+  step("take", "Walk 3 min to the bikeshare dock at 7th & F St NW and take a classic bike.", { to: "7th & F St NW", coordinates: [at(4000, 100), at(3600, 300)], seconds: 180 }),
+  step("bikeshare", "Ride the bikeshare bike 10 min and dock it at 4th St.", { to: "4th St", route_line: true }),
+]);
+
+for (const { how, fixes } of [
+  { how: "waiting at the dock", fixes: Array.from({ length: 4 }, () => 3600) },
+  { how: "riding the line from another dock", fixes: Array.from({ length: 30 }, (_, i) => 3400 - 40 * i) },
+]) {
+  test(`off the train with its last stop never seen, ${how}: the bike's ride takes over, though the track is near`, async () => {
+    const r = await rideTrip(BESIDE, [at(0, -100), at(1000, 300)]);
+    try {
+      for (const m of [-100, 0, 100]) await r.fix(at(0, m));
+      for (const m of [900, 1900, 2000, 3000]) await r.fix(at(m, 100), 40);
+      assert.match(r.card(), /Archives/);
+      for (const m of fixes) await r.fix(at(m, 300));
+      assert.match(r.card(), /To the end/);
+      assert.doesNotMatch(r.card(), /Archives/);
+    } finally {
+      r.done();
+    }
+  });
+}
+
+test("a train passing over the line and the dock does not start the bike's ride", async () => {
+  const r = await rideTrip(BESIDE, [at(0, -100), at(1000, 300)]);
+  try {
+    for (const m of [-100, 0, 100]) await r.fix(at(0, m));
+    for (let m = 400; m <= 3600; m += 120) await r.fix(at(m, 280), 10);
+    assert.doesNotMatch(r.said.join("\n"), /Take a bike and ride/);
+    assert.match(r.card(), /Archives/);
+  } finally {
+    r.done();
+  }
+});
+
+test("Ride started at the station: the boarding is said, not the walk to it", async () => {
+  const r = await rideTrip(BEFORE, ENDS);
+  try {
+    for (let i = 0; i < 3; i += 1) await r.fix(at(0, 100));
+    const all = r.said.join("\n");
+    assert.match(all, /Board the Green Line toward Branch Ave/);
+    assert.doesNotMatch(all, /Walk 2 min to Columbia Heights/);
+  } finally {
+    r.done();
+  }
+});
+
 test("the walk to a train before the line keeps its last turn, though the station is near", async () => {
   const r = await rideTrip(BEFORE, ENDS);
   try {

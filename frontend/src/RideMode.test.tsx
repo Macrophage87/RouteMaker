@@ -551,6 +551,27 @@ test("Go round with no signal, the closed stretch ridden past: nothing is asked 
   }
 });
 
+for (const back of [false, true]) {
+  test(`Go round pressed off the line with no signal, ${back ? "then back on it: nothing is asked" : "still off it: asked again"} as the signal returns`, async () => {
+    const r = await viaRide();
+    try {
+      await r.rideEast(0, 1000);
+      r.loseSignal();
+      for (let n = 15; n <= 150; n += 15) await r.fix(along(1000, n), 0);
+      await r.settle();
+      await click(r.screen.all("button", ROAD_CLOSED_NAME)[0]);
+      await r.settle();
+      if (back) {
+        for (let n = 135; n >= 0; n -= 15) await r.fix(along(1000, n), 180);
+        await r.rideEast(1015, 1300);
+      }
+      assert.equal(!!(await r.signalBack()), !back);
+    } finally {
+      r.done();
+    }
+  });
+}
+
 test("on a rough route as the signal returns, no route from the server: the ride goes on as it is, nothing said", async () => {
   const r = await viaRide({ offline: true, noRouteToEnd: true });
   try {

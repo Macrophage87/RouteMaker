@@ -173,6 +173,8 @@ export function nextAfterText(departure: Pick<TransitDeparture, "next_at" | "sou
 /** The map's label at the boarding stop: the departure and its time to spare, or when cutting it close the countdown to it and the time to spare. */
 export function mapLabel(departure: TransitDeparture, nowMs: number, riding = false): string {
   const now = countdown(departure, nowMs, riding);
+  // Riding, its time alone: the boarding card counts down to it, and the time to spare was the way there's.
+  if (riding) return `${departure.system} ${clockOf(departure.departs_at)} ${sourceWord(departure)}`;
   if (now.missed) return t("{system} {time} {source} · missed", departs(departure));
   if (now.close) return t("{system} {time} {source} · in {count} · {spare} spare", { ...departs(departure), count: mmss(now.toDepartS), spare: mmss(now.spareS) });
   return t("{system} {time} {source} · {minutes} min spare", { ...departs(departure), minutes: Math.round(departure.spare_s / 60) });

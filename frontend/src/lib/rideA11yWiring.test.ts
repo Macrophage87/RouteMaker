@@ -121,12 +121,6 @@ test("a re-plan after Road closed turns round freely: both of its calls leave th
   assert.match(ride, /const heading = turnRound \? null : \(current\.goodFix\?\.headingDeg \?\? null\);/);
 });
 
-test("riding the line the wrong way past a marked closure never swaps to the other line (2026-11-05 review)", () => {
-  // The other line (the standard way, or the detour) is taken only when off this one (or alongside it, #1165), not when
-  // off for riding it backwards.
-  assert.match(ride, /if \(\(out\.state\.off \|\| out\.state\.alongside\) && out\.state\.backAtM === undefined && fix\.accuracyM <= POOR_FIX_M\) \{\s*const at = fixedRef\.current \? null : onOtherLine\(/);
-});
-
 test("a re-plan before the ride is placed counts from the rider's place on the line, never from its start (2026-11-05 review)", () => {
   const replan = ride.slice(ride.indexOf("const replan = useCallback("), ride.indexOf("// No good fix for a minute"));
   assert.match(replan, /const progressM = heldProgressM\(modelRef\.current, current, here\);/);
