@@ -947,6 +947,7 @@ class TestWords:
         ]
 
     def test_every_reason_the_rebuild_writes_has_words(self) -> None:
+        from pipeline.business_districts import NO_BICYCLE as BUSINESS_NO_BICYCLE
         from pipeline.restricted_areas import MILITARY_NO_BICYCLE, SECURED_NO_BICYCLE
         from routemaker import agency_lts, cbd, singletrack, station_links, trailaccess, zoo
 
@@ -955,6 +956,7 @@ class TestWords:
             MILITARY_NO_BICYCLE,
             SECURED_NO_BICYCLE,
             cbd.NO_BICYCLE,
+            BUSINESS_NO_BICYCLE,
             singletrack.NO_BICYCLE,
             zoo.NO_BICYCLE,
             station_links.ESCALATOR,

@@ -763,6 +763,44 @@ def test_a_downtown_sidewalk_is_barred_to_bicycles_in_every_graph(
     assert drawn[CBD_CYCLE_TRACK_ID] == "road"
 
 
+def test_a_business_district_sidewalk_is_barred_where_the_state_law_says_so(
+    tmp_path, segment_schemas, states, monkeypatch
+) -> None:
+    """The rule wired through the rebuild (`pipeline.business_districts`): in
+    Pennsylvania a sidewalk past business land is closed on every graph and left off the
+    stress map."""
+    from pipeline import business_districts
+    from pipeline import states as state_places
+    from pipeline.extract import read_ways
+
+    placed = state_places.way_states
+    monkeypatch.setattr(
+        state_places,
+        "way_states",
+        lambda *args, **kwargs: {**placed(*args, **kwargs), SUBURBAN_SIDEWALK_ID: "PA"},
+    )
+
+    def business_land_along(frontages, _pbf) -> None:
+        (lon1, lat1), (lon2, lat2) = frontages.sidewalks[SUBURBAN_SIDEWALK_ID]
+        west, east = min(lon1, lon2) - 0.005, max(lon1, lon2) + 0.005
+        south, north = min(lat1, lat2) - 0.005, max(lat1, lat2) + 0.005
+        frontages.outlines.append(
+            [(west, south), (east, south), (east, north), (west, north), (west, south)]
+        )
+
+    monkeypatch.setattr(business_districts.Frontages, "read_points", business_land_along)
+    context, _stored = run_dials_extract(tmp_path)
+    assert context.no_bicycle[SUBURBAN_SIDEWALK_ID] == "business_sidewalk"
+    assert context.no_bicycle[CBD_SIDEWALK_ID] == "cbd_sidewalk", "the District's own rule first"
+    assert SUBURBAN_SIDEWALK_ID not in context.sidewalk_rides
+    for variant in Variant:
+        tags = {w.osm_id: w.tags for w in read_ways(context.variant_pbf(variant))}
+        if SUBURBAN_SIDEWALK_ID in tags:
+            assert tags[SUBURBAN_SIDEWALK_ID].get("rm:no_bicycle") == "business_sidewalk"
+            assert tags[SUBURBAN_SIDEWALK_ID].get("rm:sidewalk") is None, variant.value
+    assert stored_map_class(context)[SUBURBAN_SIDEWALK_ID] == "barred"
+
+
 def test_a_footway_opened_to_its_destination_stays_in_the_no_signal_map(
     tmp_path, segment_schemas, states, monkeypatch
 ) -> None:

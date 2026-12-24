@@ -118,6 +118,8 @@ export interface Station {
   /** A stop of the transit layer's other systems (lib/transitStops.ts): its system's name (with "No bikes" or "Bike rule unclear" where so), and whether a bus stop. */
   system?: string;
   bus?: boolean;
+  /** A ferry dock. */
+  ferry?: boolean;
   /** Such a station's lines' colours (the feed's: the T's Red, Blue and Silver), its card's chips as Metro's lines'. */
   colors?: string[];
 }

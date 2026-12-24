@@ -1426,6 +1426,18 @@ def test_an_unrouted_later_ride_is_still_named_and_one_ride_says_nothing_more() 
     assert "later_rides" not in out and "figures_cover" not in out
 
 
+def test_a_trip_that_parks_the_bike_is_flagged_among_the_options() -> None:
+    # The owner, 2026-12-24: a train that bars bikes "should be flagged", its trip still offered.
+    answer = _transit_answer(None)
+    note = "No bikes on this train: park yours at Paoli."
+    answer["transit"]["options"] = [
+        {"key": "ka1", "label": "Ride, SEPTA, walk", "minutes": 60, "parked_note": note},
+        {"key": "direct", "label": "Ride the whole way", "minutes": 90, "parked_note": None},
+    ]
+    parked, direct = mcp.summary(answer)["transit"]["options"]
+    assert parked["parked_note"] == note and "parked_note" not in direct
+
+
 def test_blazed_ways_with_no_name_are_nameless_and_two_colors_are_two_trails() -> None:
     from routemaker import unnamed
 

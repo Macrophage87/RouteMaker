@@ -2596,7 +2596,19 @@ rail first; the page asks for a box snapped to a grid (1 degree, 0.05 at bus zoo
 limited to 120 a minute per address (`ratelimit.TRANSIT_STOPS`). Without the file the answer is no
 stops, and the map shows Metro and the Penn Line as before; a file that cannot be read is a 503 and
 draws nothing new. A stop's card asks `GET /api/transit/station-times` with `bus=1` for a bus stop
-(the buses within 30 m), and its trains otherwise.
+(the buses within 30 m), with `ferry=1` for a ferry dock, and its trains otherwise.
+
+**Ferries (v0.50.0).** A systems.json entry with `mode` `ferry` is a scheduled ferry; none is
+installed yet. Where a feed also has buses or trains, `route_types` `[4]` takes the ferries alone.
+A dock is kept as a station: shown from zoom 10, with next departures each way and a Timetable. Its
+map mark is a boat on a teal tile, and operators whose docks share a point share one mark. No line
+is drawn on the map but a planned trip's. A trip allows 2 minutes to board and 2 to get off
+(`core.transit.ACCESS_DOCK_S`: our default, unmeasured). The step's only words on the bike are the
+entry's `bike.rule`, so write the agency's own rule there. Platforms join as one dock by GTFS
+parent only, never by name. For an agency with many routes set `idle_notes` false, or a trip lists
+every route not running. Shared words still name only trains and buses; change them with the first
+ferry: the timing note, the map note, and an on-board phrase for ferries where the shared one means a
+car (Thai, Vietnamese, Pashto).
 
 **Line colours (v0.45.0).** A rail station's `colors` in `/api/transit/stops` and each line's
 `color` in `/api/transit/station-times` are the feed's GTFS `route_color` ("#FB1303"), which
@@ -2644,8 +2656,8 @@ the build warns, and they drop out of plans on that day until fetched again.
 **Every bus agency, and bikes or not (2026-12-18, later).** The owner: "there's options that don't
 require bikes, like walk plus transit", "It's very rare to have transit not include bikes", and
 Hagerstown "prohibits it". A system whose agency bars bikes (`bike.vehicle` `none`: Washington County
-Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Own Bike + 🚆🚌 never boards it
-(`_Day.boards`), and its stops are on the map, their cards saying "No bikes". A bus agency whose own
+Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Own Bike + 🚆🚌 takes it only with the
+bike parked at the stop, flagged, and its stops are on the map, their cards saying "No bikes". A bus agency whose own
 pages state no bike rule has `bike.unclear` (vehicle `all`): every ride type takes it, a plan with a
 bike says its rule ("Ask the driver about bikes."), and its cards say "Bike rule unclear".
 Rail keeps the bar of at least hourly through a weekday midday, so Amtrak stays out. Added:
@@ -2695,8 +2707,13 @@ schedule ends, the same way, where the days that schedule knew end.
 
 **Bike blackout dates** (Metro, special events): July 4 is built in. Add other dates by hand to
 `src/core/transitdata/metro-bike-blackouts.json` as WMATA announces them. On such a date Own Bike +
-🚆🚌 uses no Metro and says "Bikes aren't allowed on Metro today (July 4)."; Bikeshare + 🚶🚆🚌
-still rides Metro on foot.
+🚆🚌 takes no bike on Metro, says "Bikes aren't allowed on Metro today (July 4)." and may offer a
+Metro trip with the bike parked at the station; Bikeshare + 🚶🚆🚌 still rides Metro on foot.
+
+**Bike bans by day, hour and direction** (`bike.bans` in systems.json; the keys are in
+`src/core/transit_bans.py`): copy the agency's own rule, with its page as `source`. The build prints
+"a bike ban names X, not in the feed" where a station or route named is not in that system's feed.
+Rosh Hashanah Eve and Yom Kippur Eve are dated by year: add the next years' as the last passes.
 
 **Live Metro data (v0.7.0).** With `WMATA_API_KEY` set in the api container's environment (the
 server's `.env`; the owner sets it, nobody else handles it), the api reads WMATA's next trains,
@@ -4629,6 +4646,11 @@ wilderness area; it doesn't check the rest.
 - **Speed law:** a `StateLaw` entry per state in `routemaker.state_law`, cited, and a `PLACE_LAW`
   entry and outline for a city whose law sets its own default (docs/SOURCES.md, "Default speed
   limits"). The quiet-residential rule stays off unless the owner turns it on.
+- **Bike law:** two more fields on the same entry: `no_riding_business_sidewalks` closes the
+  sidewalks in business districts, and `stop_as_yield` makes a stop sign a yield, which needs the
+  state's outline in `src/core/geodata/state-outlines.geojson`.
+- **City signals:** add the state to `STATES` in `scripts/build_city_boundaries.py` and run it; its
+  big, dense cities then take the cities' shorter waits.
 - **Census files:** reinstall the urban areas, counties and blocks with `RM_COVERAGE_AREAS` naming
   every area ("Install the urban areas once, and again whenever the coverage grows"). A new area
   beside an old one is the trap: the old file holds a strip of it.
@@ -9958,6 +9980,16 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   nothing; it refuses to drop an area without `--allow-fewer`), then commit both files it writes.
   The file records the boxes it was built over (`boxes`): `manage.py rebuild_preflight` refuses a
   build with a map area outside them, and `tests/test_build_wilderness.py` a commit that adds one.
+- **Pennsylvania's business-district sidewalks: 75 Pa.C.S. 3508(b), state law.** From the v0.50.0
+  rebuild a sidewalk with no bicycle tag closes (`rm:no_bicycle=business_sidewalk`) when half or
+  more of its length has 300 ft or more of business frontage, both sides of the street added, in
+  the 600 ft centered on it (`pipeline.business_districts`; the statute's own figures, 75 Pa.C.S.
+  102). Frontage is read from the extract: business buildings, buildings holding a shop, office or
+  other business, and retail, commercial and industrial land within 100 ft of the sidewalk. It
+  needs no file. Open: a sidewalk tagged `bicycle=yes|designated|permissive`, on a bicycle route
+  relation, or opened by an override, and every crosswalk. Where a trail or link ends on a closed
+  one it is walked. The log counts them ("business-district sidewalks"). Turn it on for another
+  state with `no_riding_business_sidewalks` on its `routemaker.state_law` entry.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not

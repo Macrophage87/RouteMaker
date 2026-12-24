@@ -2445,6 +2445,10 @@ unless named; PLAN.md quotes the owner's words):
 - *The CBD rule* (`routemaker.cbd`, item 104): a sidewalk inside DDOT's Central
   Business District and outside the federal areas and the Architect of the
   Capitol's polygon is closed to bicycles (`rm:no_bicycle=cbd_sidewalk`).
+- *Business-district sidewalks* (`pipeline.business_districts`, `state_law.StateLaw.
+  no_riding_business_sidewalks`): where the state's law bars riding on them (Pennsylvania), a
+  sidewalk in a business district is closed (`rm:no_bicycle=business_sidewalk`), and walked where
+  a trail or link needs it to reach the street.
 - *Road Bike* (the owner, 2026-11-02, replacing the Avoid gravel box of items 91 and 92): its own
   graph (`Variant.PAVED`), where gravel, fine gravel and compacted are Valhalla's `gravel` class
   and winding trails (`routemaker.winding`, 40 degrees of turning per 100 m or more) pay the LTS 3
@@ -4378,7 +4382,7 @@ the router's `node.traffic_signal` and `edge.traffic_signal` flags):
 |---|---|---|
 | A traffic signal on the node or within 30 m (100 ft) up the rider's approach, short of an earlier junction with a road and not nearer one (hunt J2-1, 2026-11-08: the other direction's stop line just past a signal, mapped with no direction, had made a side street 40 m on a second signal), its other arms a service road's or a trail's included (J2-5: a stroad's signalised shopping-centre entrance had cost nothing; a mid-block signalised footway crossing, a pedestrian light, likewise stops a rider on the road and is priced as a signal by the rider's own road), or a junction the intersection model reads as signalised (a signal up any road's arms, from `/locate`: `intersections.signal_points`; hunt J5, 2026-11-08: a signalised trail crossing with its signal on the road's stop lines had been a 30 s give-way) | by the busiest road there and the ride-time setting (below) | the owner's rides: a year of them, every pass through a signal counted |
 | The rider gives way to a neighbourhood street (unclassified or residential): crossing one as busy as their own, turning onto one where their own street does not go on ahead, or crossing or leaving a path | 8 s | one stop at a steady effort: Fajans and Curry, ["Why Bicyclists Hate Stop Signs"](https://www.accessmagazine.org/spring-2001/bicyclists-hate-stop-signs), ACCESS 18 (2001), 14.2 against 10.9 mph |
-| The same in the District, where the road given way to is unclassified or residential | 4 s | DC lets a rider take a stop sign as a yield (the owner: "bikes aren't required to stop at stop signs if there's no cross traffic"); a slow-and-roll, inferred |
+| The same in the District and Delaware (`core.routing.stop_as_yield`), where the road given way to is unclassified or residential | 4 s | The law lets a rider take a stop sign as a yield (the owner: "bikes aren't required to stop at stop signs if there's no cross traffic"); a slow-and-roll, inferred |
 | The rider gives way to a busier road that does not stop: tertiary, secondary, primary or busier | 12, 20, 30 s | the wait for a gap (the owner: "a stop sign against a busy street without one probably costs more"); one value per class through the day, from the Highway Capacity Manual's two-way-stop levels of service (HCM 6th ed., Exhibit 20-2: A up to 10 s, B 10-15, C 15-25, D 25-35); inferred |
 | The rider on the busier road, a side road from one side, a turn off a through street at a T onto one no busier, a turn off onto a quieter street, driveways and alleys | 0 | |
 
@@ -4408,9 +4412,8 @@ in many of the suburbs, the light cycles are a lot longer than what you'd find i
 owner's rides, the stopped time at a red was a median of 19 s at 4 signals on the
 District's and Baltimore's grids, 52 s at 21 suburban signals and 66 s (mean 68 s) at the 16
 crossings of big suburban roads; arrivals on green do not show, so the wait per arrival there is inferred at
-about 45 to 55 s. Outside the District, Baltimore City, Alexandria and Arlington
-(`core.city_limits`: the District's OpenStreetMap boundary, the other three the Census
-Bureau's county boundaries, docs/SOURCES.md) a signal's wait is
+about 45 to 55 s. Outside the major cities (`core.city_limits`: 100,000
+people or more and 3,500 or more a square mile, docs/SOURCES.md) a signal's wait is
 (`junction_delay.signal_wait`):
 
 | At the signal, outside the cities | Wait at a red | Ranked |
@@ -6836,7 +6839,7 @@ Tests: `lib/sidebar.test.ts`.
   page at once. `barCurrent` (`lib/sidebar.ts`) decides which bar button is current.
 - **Decided, ready to change.** The theme is the rider's choice in Settings > Display > Colors
   (`lib/themeClock.ts`, kept on the device as `routemaker.theme`): by default **Sunrise and
-  sunset**, light by day and dark from sunset to sunrise at the region's centre (the owner,
+  sunset**, light by day and dark from sunset to sunrise where the rider last was, else in DC (the owner,
   2026-11-01: "Set the default color mode to adjust by time of day", "do sunrise/sunset"); or
   **Phone's setting** (the system's light or dark, followed live, as 384 had it), **Always
   light** or **Always dark** (the owner, 2026-11-01: "There's the ability to use whatever
@@ -9300,7 +9303,21 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
 - **Options.** Riding the whole way is always one option. Up to three transit trips are added,
   quickest total first, one per distinct sequence of boardings. A trip has one or two transit legs,
   with a same-stop change or a walk or ride of up to 400 m (1,300 ft) between them.
-  - Own Bike + 🚆🚌 never walks and never leaves the bike.
+  - Own Bike + 🚆🚌 takes the bike the whole way and never walks, but for one trip: where a train or
+    bus on the way takes no bike (a ban, a system or route that never does, a station with no way in
+    for one), it also offers riding to the station, parking there, going on foot, then walking or
+    taking a bikeshare bike at the far end, whichever is quicker (`core.transit._parked`). At most
+    one, and only if it is quicker than every transit trip that takes the bike (as with those, riding
+    the whole way may be quicker still). It is ranked as if
+    10 min slower, and comes first only where it saves more than 10 min in time over the best trip
+    that takes the bike, whatever that one's own ranking costs (`in_order`); it counts 2 min to park
+    (`PARK_PENALTY_S`, `PARK_S`: our defaults, not measured). The bikeshare docks are asked for only
+    once a barred trip is found on foot. The
+    API marks it: `parked_at` and `parked_note` on the option ("No bikes on this train: park yours
+    at Paoli."), `parks_bike` on the step. A trip with stops
+    never parks: a round trip would end at home without the bike. The app asks for the same on
+    its last leg, planned alone from the stop (`keep_bike`), and a ride with the bike under way
+    never changes itself to a trip that parks it (`lib/tripCheck.ts`).
   - Bikeshare + 🚶🚆🚌 docks before boarding. Each end is a walk or a bikeshare ride, whichever is
     quicker. It also offers walking the whole way (`transit.WALK_ONLY`) when walking is the
     quickest option or the trip is under 1 mi (1.6 km) in a straight line (`WALK_ONLY_M`). The walk
@@ -9311,7 +9328,8 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     🔴 18 min", and a screen reader hears "walk 4 minutes, bikeshare 12 minutes, Red Line 18
     minutes". The marks live in one module, `lib/transitMarks.ts`, shared with the station popups:
     🚶 walk, 🚲 bike, Metro by line colour (🔴🟠🔵🟢🟡⚪), a bus "🚌C53", MARC and VRE "🚆Penn",
-    "🚆Fredericksburg", Light RailLink 🚈, Metro SubwayLink 🚇.
+    "🚆Fredericksburg", Light RailLink 🚈, Metro SubwayLink 🚇, a ferry
+    "⛴️Rockaway" (the boat alone where the line has its system's name).
   - The rider's choice goes back as `transit_option`. A stale key falls back to the quickest, with
     a note.
 - **Calendars.** Each service's days come from `calendar.txt` and `calendar_dates.txt` for 45 days
@@ -9402,7 +9420,12 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
 - **Clock times.** A departure's clock ("1:30 am") is the wall time of its service day's minute,
   so a daylight-saving night says the time the station clock shows.
 - **Blackout dates.** Own Bike + 🚆🚌 takes no bike on Metro on them ("Bikes aren't allowed on
-  Metro today (July 4)."); Bikeshare + 🚶🚆🚌 still rides Metro on foot.
+  Metro today (July 4)."): a Metro trip that day parks the bike at the station. Bikeshare +
+  🚶🚆🚌 still rides Metro on foot.
+- **Bans by day, hour and direction.** A system's `bike.bans` in systems.json (`core.transit_bans`,
+  whose docstring has the keys; `tests/data/transit_bans.json` has nine agencies' real rules).
+  Each trip is judged by its own times: "arriving" by when it reaches the first of the stations
+  named, "leaving" by when it leaves the last. No system has bans yet.
 - **Departure in the app.**
   - The panel shows the departure in words (`lib/departure.ts`). Under 5 min to spare it adds a
     mm:ss countdown and the spare time (`DepartureTimer.tsx`).
