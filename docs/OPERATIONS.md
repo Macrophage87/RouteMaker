@@ -38,6 +38,7 @@ Contents:
 - [Joined areas: turning on Virginia](#joined-areas-turning-on-virginia)
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
 - [Joined areas: all of Virginia, West Virginia and the Delmarva](#joined-areas-all-of-virginia-west-virginia-and-the-delmarva)
+- [Joined areas: Pennsylvania to Maine](#joined-areas-pennsylvania-to-maine)
 - [When the map grows to a new area](#when-the-map-grows-to-a-new-area)
 - [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
@@ -4561,6 +4562,33 @@ Spot-check a few divided roads' lanes against OSM before the first build. North 
 Tennessee, Kentucky and Ohio are left out, river towns too (Bristol TN, Ashland KY across from
 Huntington).
 
+## Joined areas: Pennsylvania to Maine
+
+Four areas (the owner, 2026-12-24), each off until its first map is built, turned on one after
+another, each with every one before it:
+
+1. `pennsylvania-south-jersey` (PA, NJ): Pennsylvania but Pittsburgh's nine counties and the
+   northeast, and South Jersey.
+2. `new-york-city` (NY, NJ): the city, Long Island, Westchester, Rockland, Putnam and North Jersey.
+3. `new-england` (CT, RI, MA, VT, NH, ME, NY): with Orange, Dutchess and Columbia Counties NY.
+4. `upstate-new-york` (NY, PA, NJ): with northeast Pennsylvania and Warren County NJ.
+
+They follow the three areas above, by name:
+`RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey`
+and so on. Each is whole counties, by `docs/chunked-build/pieces.json`; together with today's areas
+they leave no county out from the North Carolina line to Maine. The outlines are drawn by
+`scripts/areas/draw_north_outlines.py`, which stops them at the Canadian line. The boxes' corners
+still show Canada on the base map, with no roads to ride.
+
+Still needed before the first goes on: its 311 sites and trail land managers, its offline packs
+(`core.offline_packs`: none yet), its agency road layers and counts, and its place files.
+
+**New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
+areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
+the federal ones. DEC's layer of both ("NYS DEC Lands", `CLASS = 'WILDERNESS'`) says "Secondary
+Distribution of the data is not allowed", so it can't be committed here without DEC's permission.
+Settle this before `upstate-new-york` goes on.
+
 ## When the map grows to a new area
 
 The five levels of support (the owner, 2026-12-23), shown to riders on the help page Where it works:
@@ -4648,7 +4676,7 @@ wilderness area; it doesn't check the rest.
   (docs/SOURCES.md, "Default speed limits"). The quiet-residential rule stays off unless the owner turns it on.
 - **Bike law:** more fields on the same entry: `no_riding_business_sidewalks` closes the
   sidewalks in business districts, `no_riding_sidewalks` closes every one, and `stop_as_yield` makes a stop sign a yield, which needs the
-  state's outline in `src/core/geodata/state-outlines.geojson`.
+  state's outline in `src/core/geodata/state-outlines.geojson` (`scripts/build_state_outlines.py`).
 - **City signals:** add the state to `STATES` in `scripts/build_city_boundaries.py` and run it; its
   big, dense cities then take the cities' shorter waits.
 - **Census files:** reinstall the urban areas, counties and blocks with `RM_COVERAGE_AREAS` naming

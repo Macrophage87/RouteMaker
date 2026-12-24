@@ -61,6 +61,11 @@ AREAS = [
     {"key": "virginia-rest", "level": 0, "name": "The rest of Virginia"},
     {"key": "west-virginia", "level": 0, "name": "The rest of West Virginia"},
     {"key": "maryland-delaware", "level": 0, "name": "Delaware and Maryland's Eastern Shore"},
+    # Pennsylvania to Maine in four parts, in this order (the owner, 2026-12-24); each goes on at level 1.
+    {"key": "pennsylvania-south-jersey", "level": 0, "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey"},
+    {"key": "new-york-city", "level": 0, "name": "New York City, Long Island and North Jersey"},
+    {"key": "new-england", "level": 0, "name": "New England and the lower Hudson Valley"},
+    {"key": "upstate-new-york", "level": 0, "name": "Upstate New York and northeast Pennsylvania"},
 ]
 
 

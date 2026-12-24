@@ -86,7 +86,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Also: **the outlines of Pennsylvania, West Virginia, Delaware and Virginia** (OSM relations 162109,
   162068, 162110 and 224042, ODbL), simplified together to about 0.001 degrees, read from
   polygons.openstreetmap.fr on 2026-12-23, in `src/core/geodata/state-outlines.geojson`: a ride is
-  told only of the closure sources of the states it enters (`core.workzones.SOURCE_STATES`).
+  told only of the closure sources of the states it enters (`core.workzones.SOURCE_STATES`). The
+  outlines of New Jersey, New York and the six New England states beside them are not OSM's: US Census
+  Bureau TIGER/Line 2023 states, public domain, to about 0.002 degrees, read 2026-12-24, by
+  `scripts/build_state_outlines.py`.
 - Also: **the Washington Monument grounds and Constitution Gardens** (v0.12.4,
   `src/routemaker/mallgrounds.py`): the grounds' two outlines and the six walk-only places
   (the Monument's plaza, the Vietnam Veterans Memorial, the Three Soldiers, the Vietnam Women's
@@ -652,7 +655,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Credit: `Wilderness Connect, University of Montana`
 - Dataset: **Wilderness Areas in the United States**, ArcGIS item
   `52c7896cdfab4660a595e6f6a7ef0e4d`, redrawn yearly from the agencies' own boundaries. Fetched
-  2026-12-24 by `scripts/build_wilderness.py`: the 36 areas that touch the map's areas, simplified
+  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas, simplified
   to about 5 m in `src/core/geodata/wilderness.geojson` (the rebuild's rule,
   `restricted_areas.wilderness_closures`; its `boxes` are the map boxes asked for) and about 10 m in
   `frontend/src/amenity-data/wilderness.json` (the map).
@@ -1007,7 +1010,10 @@ No credit: nothing from these is used.
   Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built), and the state file
   again for the rest of Virginia, the rest of West Virginia, and Delaware with the rest of Maryland
   (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, off until built; drawn by
-  `scripts/areas/draw_outlines.py`). Pennsylvania's
+  `scripts/areas/draw_outlines.py`). The four areas from Pennsylvania to Maine take the TIGER/Line
+  2023 counties and states instead (`tl_2023_us_county.zip`, `tl_2023_us_state.zip`, public domain,
+  from <https://www2.census.gov/geo/tiger/TIGER2023/>, read 2026-12-24), which run out over the water
+  and hold the Canadian line (`scripts/areas/draw_north_outlines.py`). Pennsylvania's
   OpenStreetMap extract comes from Geofabrik like the others when that area is on.
   The whole county file, simplified, also draws the maps on the help page Where it works
   (`docs/generator/coverage-map.json`, by `scripts/areas/draw_coverage_map.py`; 2026-12-23).
