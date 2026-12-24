@@ -22,7 +22,7 @@
 #   elevation.tar           DATA_ROOT/elevation (saves the box the 3DEP download)
 #   extracts.tar            DATA_ROOT/extracts (the box applies the same six-day rule to it)
 #   MANIFEST.txt            run, commit, backup=db.tar, read_at=<the UTC time the dump began>,
-#                           areas=<RM_COVERAGE_AREAS, the map's areas> and ratings=<the home
+#                           areas=<this send's areas: --areas, or RM_COVERAGE_AREAS> and ratings=<the home
 #                           ratings' fingerprint, for import-result.sh --approve-beta>
 #   SHA256SUMS              one line per file, sent LAST: a folder without it is unfinished,
 #                           and box-rebuild.sh refuses it
@@ -44,9 +44,10 @@
 #   --areas LIST     the areas to build, comma-separated (e.g.
 #                    dc-baltimore,virginia,virginia-rest) [RM_COVERAGE_AREAS in .env]: for a
 #                    trial build of areas the live map does not serve yet, without editing the
-#                    live .env. Each must be dc-baltimore or have src/config/areas/<name>.json in
-#                    the checkout. Give the same list again to carry a stopped send on; a stage
-#                    or run dumped for other areas is refused, as with .env
+#                    live .env. dc-baltimore first; each a known area (southwest-florida, or a
+#                    src/config/areas/<name>.json in the checkout). Give the same list again to
+#                    carry a stopped send on; a stage dumped for other areas, or an OLD run
+#                    restamped for them, is refused, as with .env
 #   --stage DIR      where the files are assembled [~/cloud-runs/<run>/in]
 #   --profile NAME   the AWS CLI profile (`aws login --remote --profile NAME` first)
 #   --reference-dir DIR
@@ -71,7 +72,7 @@
 #                    this one: any file under a migrations/ folder, scripts/beta/ship-data.sh
 #                    or scripts/cloud/ratings-fingerprint.sql (stricter than needed: a
 #                    migration that leaves the dumped tables alone is refused too). Also
-#                    refused when OLD's areas are not RM_COVERAGE_AREAS, or RUN_URL has inputs
+#                    refused when OLD's areas are not this send's (--areas, or RM_COVERAGE_AREAS), or RUN_URL has inputs
 #                    other than these. Running it again carries it on.
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_SUDO [sudo], CLOUD_GIT [git],
@@ -139,9 +140,10 @@ done
 if [ -n "$areas_given" ]; then
 	areas=$areas_given
 	case "$areas" in *[!a-z,-]* | ,* | *, | *,,*) die "--areas is not a comma-separated list of area names: $areas" ;; esac
+	[ "${areas%%,*}" = dc-baltimore ] || die "--areas must start with dc-baltimore, the home area: $areas"
 	for name in ${areas//,/ }; do
-		[ "$name" = dc-baltimore ] || [ -f "$live_dir/src/config/areas/$name.json" ] ||
-			die "--areas names $name, which has no src/config/areas/$name.json in $live_dir"
+		[ "$name" = dc-baltimore ] || [ "$name" = southwest-florida ] || [ -f "$live_dir/src/config/areas/$name.json" ] ||
+			die "--areas names $name, which is not southwest-florida and has no src/config/areas/$name.json in $live_dir"
 	done
 else
 	areas=$(sed -n 's/^RM_COVERAGE_AREAS=//p' "$env_file" | tail -n1 | tr -d "\"'")

@@ -192,6 +192,8 @@ case "$2" in
       done
     else
       [ -f "$src" ] || exit 1
+      # `cp s3://... -`: the object to standard output
+      if [ "$to" = - ]; then cat "$src"; exit 0; fi
       # FAKE_DIR/cp_fails: every upload fails (the network is down); FAKE_DIR/cp_fail_n: the
       # next n uploads do (a network that drops, then comes back)
       case "$to" in s3://*)
@@ -959,8 +961,10 @@ def test_send_with_areas_carries_on_only_with_the_same_areas(fake, home) -> None
 @pytest.mark.parametrize(
     ("given", "said"),
     [
-        ("dc-baltimore,atlantis", "names atlantis, which has no src/config/areas/atlantis.json"),
+        ("dc-baltimore,atlantis", "has no src/config/areas/atlantis.json"),
         ("dc-baltimore,,virginia", "is not a comma-separated list"),
+        ("virginia,dc-baltimore", "must start with dc-baltimore"),
+        ("virginia", "must start with dc-baltimore"),
         ("dc-baltimore;virginia", "is not a comma-separated list"),
     ],
 )
@@ -3229,6 +3233,58 @@ def test_a_second_run_after_an_install_goes_straight_to_the_dry_run(fake, result
     assert "pg_restore" not in calls and "pg_dump" not in calls and "sudo tar" not in calls
     assert f"import_cloud_build {BUILD} --overrides-read-at 20261011T070000Z " in calls
     assert "--accept-later-overrides" in calls and "--confirm" not in calls
+
+
+def test_send_accepts_southwest_florida_which_has_no_area_file(fake, home) -> None:
+    done = send(fake, home, "--areas", "dc-baltimore,southwest-florida")
+
+    assert done.returncode == 0, done.stderr
+    manifest = (fake.in_bucket("in") / "MANIFEST.txt").read_text()
+    assert "\nareas=dc-baltimore,southwest-florida\n" in manifest
+
+
+def test_the_swap_refuses_a_trial_built_for_other_areas(fake, result) -> None:
+    """A trial sent with --areas installs (staging, for rating) but is never swapped into a
+    deployment serving other areas without --allow-other-areas."""
+    inputs = fake.in_bucket("in")
+    inputs.mkdir(parents=True)
+    (inputs / "MANIFEST.txt").write_text(f"commit={COMMIT}\nareas=dc-baltimore,virginia-rest\n")
+    assert importing(fake, result).returncode == 0, "the install itself is not refused"
+    (fake.dir / "calls.log").unlink()
+
+    refused = importing(fake, result, "--swap")
+
+    assert refused.returncode == 2
+    assert "made for the areas dc-baltimore,virginia-rest" in refused.stderr
+    assert "--confirm" not in fake.calls()
+
+    done = importing(fake, result, "--swap", "--allow-other-areas")
+
+    assert done.returncode == 0, done.stderr
+    assert "WARNING: run cloud-20261011 was made for dc-baltimore,virginia-rest" in done.stdout
+    assert "--confirm" in fake.calls()
+
+
+def test_the_swap_takes_a_trial_once_the_env_serves_its_areas(fake, result) -> None:
+    inputs = fake.in_bucket("in")
+    inputs.mkdir(parents=True)
+    (inputs / "MANIFEST.txt").write_text(f"commit={COMMIT}\nareas=dc-baltimore,virginia-rest\n")
+    live, _ = result
+    with (live / ".env").open("a") as env:
+        env.write("RM_COVERAGE_AREAS=dc-baltimore,virginia-rest\n")
+    assert importing(fake, result).returncode == 0
+
+    done = importing(fake, result, "--swap")
+
+    assert done.returncode == 0, done.stderr
+    assert "--confirm" in fake.calls()
+
+
+def test_allow_other_areas_is_the_swaps_alone(fake, result) -> None:
+    done = importing(fake, result, "--allow-other-areas")
+
+    assert done.returncode == 2
+    assert "--allow-other-areas is --swap's" in done.stderr
 
 
 def test_the_swap_refuses_when_nothing_was_installed(fake, result) -> None:

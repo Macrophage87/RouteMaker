@@ -906,6 +906,34 @@ def test_no_send_carries_on_the_inputs_already_sent(fake) -> None:
     assert fake.called("send-command")
 
 
+def test_no_send_takes_areas_only_when_they_are_the_sent_runs(fake) -> None:
+    (fake.dir / "manifest").write_text(
+        f"run=cloud-20261012\ncommit={COMMIT}\nareas=dc-baltimore,virginia-rest\n"
+    )
+
+    other = fake.run(URL, "--no-send", "--areas", "dc-baltimore,west-virginia")
+
+    assert other.returncode == 2
+    assert "were sent for dc-baltimore,virginia-rest" in other.stderr
+    assert not fake.called("start-instances")
+
+
+def test_no_send_with_the_sent_runs_areas_carries_on(fake) -> None:
+    (fake.dir / "manifest").write_text(
+        f"run=cloud-20261012\ncommit={COMMIT}\nareas=dc-baltimore,virginia-rest\n"
+    )
+
+    done = fake.run(URL, "--no-send", "--areas", "dc-baltimore,virginia-rest")
+
+    assert done.returncode == 0, done.stderr
+
+
+def test_attach_refuses_areas(fake) -> None:
+    done = fake.run("--attach", URL, "--areas", "dc-baltimore,virginia-rest")
+
+    assert done.returncode == 2 and "--areas goes with a send" in done.stderr
+
+
 def test_no_manifest_is_refused_before_the_box_starts(fake) -> None:
     (fake.dir / "manifest").unlink()
 
@@ -2062,6 +2090,13 @@ def test_restamp_is_refused_for_other_areas(s3) -> None:
     done = s3.run("--restamp", "cloud-20261222-map", NEW_URL)
 
     assert done.returncode == 2 and "other areas" in done.stderr
+
+
+def test_restamp_is_refused_when_areas_name_others_than_the_old_runs(s3) -> None:
+    done = s3.run("--areas", "dc-baltimore", "--restamp", "cloud-20261222-map", NEW_URL)
+
+    assert done.returncode == 2 and "other areas" in done.stderr
+    assert not s3.new_in.exists()
 
 
 def test_restamp_is_refused_onto_a_run_with_other_inputs(s3) -> None:

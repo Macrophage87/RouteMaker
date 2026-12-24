@@ -119,6 +119,9 @@
 #   --remove-tars           delete the downloaded tars once they are unpacked
 #   --allow-sha-mismatch    install a build made from another commit than this checkout's
 #                           (with --beta, passed to receive-data.sh)
+#   --allow-other-areas     --swap: swap in a build made for other areas than .env's
+#                           RM_COVERAGE_AREAS (a trial sent with send-inputs.sh --areas). Without
+#                           it such a build installs (staging, for rating) but is never swapped
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],
 # CLOUD_GIT [git], CLOUD_RECEIVE, CLOUD_BETA_COMPOSE, CLOUD_SMOKE [the scripts/beta/ ones],
@@ -136,7 +139,7 @@ note() { echo "import-result: $*"; }
 live_dir=$(cd "$here/../.." && pwd)
 stage="" profile="" swap=0 preflight=0 safety=1 allow_mismatch=0 remove_tars=0 url="" extra=()
 beta=0 incoming=${RM_INCOMING:-} beta_state=${RM_STATE:-$HOME/routemaker-beta-state}
-approve=0 check_go=0 accept_late=0 junction_opt=() go_code="" allow_older=0
+approve=0 check_go=0 accept_late=0 junction_opt=() go_code="" allow_older=0 allow_areas=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--live-dir) [ $# -ge 2 ] || die "$1 needs a value"; live_dir=$2; shift 2 ;;
@@ -157,6 +160,7 @@ while [ $# -gt 0 ]; do
 			[[ "$go_code" =~ ^[0-9a-f]{12}$ ]] || die "--go takes the 12-character approval code from the change report, not '$2'"
 			shift 2 ;;
 		--allow-older-map) allow_older=1; shift ;;
+		--allow-other-areas) allow_areas=1; shift ;;
 		--junction-ratings) junction_opt=(--junction-ratings); shift ;;
 		--incoming) [ $# -ge 2 ] || die "$1 needs a value"; incoming=$2; shift 2 ;;
 		--state) [ $# -ge 2 ] || die "$1 needs a value"; beta_state=$2; shift 2 ;;
@@ -178,6 +182,7 @@ run=${url##*/}
 	die "--check-go and --accept-later-overrides are --beta's (at home: --swap RUN_URL -- --accept-later-overrides)"
 [ "$beta" = 1 ] || [ "$go_code$allow_older" = 0 ] || die "--go and --allow-older-map are --beta's"
 [ "$beta" = 1 ] || [ ${#junction_opt[@]} = 0 ] || die "--junction-ratings is --beta's (home has its ratings already)"
+[ "$swap" = 1 ] || [ "$allow_areas" = 0 ] || die "--allow-other-areas is --swap's: an install without --swap serves nothing"
 
 AWS=${CLOUD_AWS:-aws}
 DOCKER=${CLOUD_DOCKER:-docker}
@@ -195,6 +200,20 @@ pguser=$(env_value PGUSER); pguser=${pguser:-routemaker}
 pgdb=$(env_value PGDATABASE); pgdb=${pgdb:-routemaker}
 compose() { (cd "$live_dir" && "$DOCKER" compose "$@"); }
 psql_() { compose exec -T postgis psql -U "$pguser" -d "$pgdb" -AtX -v ON_ERROR_STOP=1 -c "$1" </dev/null; }
+# A swap serves the build, so its areas (in/MANIFEST.txt's areas=, which send-inputs.sh --areas
+# can set apart from .env) must be the ones this deployment serves. A run whose in/MANIFEST.txt
+# names no areas (sent before areas existed) built the home area alone.
+areas_check() {
+	local built served
+	built=$({ aws_ s3 cp "$url/in/MANIFEST.txt" - --only-show-errors 2>/dev/null || true; } | sed -n 's/^areas=//p' | tail -n1)
+	built=${built:-dc-baltimore}
+	served=$(env_value RM_COVERAGE_AREAS | tr -d "'")
+	served=${served:-dc-baltimore}
+	[ "$built" != "$served" ] || return 0
+	[ "$allow_areas" = 1 ] ||
+		die "run $run was made for the areas $built and $env_file serves $served; set RM_COVERAGE_AREAS to the build's areas first, or pass --allow-other-areas"
+	note "WARNING: run $run was made for $built and $env_file serves $served (--allow-other-areas)"
+}
 
 # --- the box's extras (--contours, --photon) ----------------------------------------------
 # Shared by home and the beta. Every failure here is a WARNING: the map never waits on them.
@@ -536,6 +555,7 @@ if [ "$beta" = 1 ]; then
 	fi
 	[ -s "$incoming/MANIFEST.txt" ] && [ "$(cat "$incoming/.cloud-run" 2>/dev/null)" = "$url" ] ||
 		die "$incoming does not hold this run's bundle: run this without --swap first"
+	areas_check
 	go_check "$incoming"
 	older_check "$incoming"
 	receive_ verify
@@ -756,6 +776,7 @@ if [ "$swap" = 1 ]; then
 	read_manifest
 	[ "$(cat "$stage/installed" 2>/dev/null)" = "$build" ] ||
 		die "the install of $build did not finish: run this without --swap first"
+	areas_check
 	note "swapping in build $build"
 	import_cmd --confirm ${extra[@]+"${extra[@]}"}
 	note "restarting the routers so they serve the new graphs"

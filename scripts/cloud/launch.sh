@@ -81,7 +81,8 @@
 #   --areas LIST         passed to send-inputs.sh: the areas to build, comma-separated, in place
 #                        of RM_COVERAGE_AREAS in --live-dir's .env (a trial of areas the live
 #                        map does not serve yet; the live .env is left alone). Kept in the
-#                        carry-on commands, so a stopped send goes on with the same areas
+#                        carry-on commands, so a stopped send goes on with the same areas.
+#                        With --no-send it must name the sent run's areas; refused with --attach
 #   --allow-commit SHA   build SHA although this checkout (--live-dir) is on another commit;
 #                        without it, inputs whose MANIFEST.txt names another commit than the
 #                        checkout's HEAD are refused (a numbered test), as the import at the
@@ -263,6 +264,7 @@ fi
 if [ "$attach" = 1 ]; then
 	[ "$refire" = 0 ] && [ "$use_running" = 0 ] && [ "$dry_run" = 0 ] ||
 		die "--attach starts nothing: it takes no --refire, --use-running or --dry-run"
+	[ -z "$areas" ] || die "--areas goes with a send (or --no-send, to check the sent run's areas), not --attach"
 fi
 
 AWS=${CLOUD_AWS:-aws}
@@ -781,6 +783,11 @@ else
 		sf_pass # send-inputs.sh sends this checkout's commit; checked again after the send
 	else
 		read_manifest
+		if [ -n "$areas" ]; then
+			sent_areas=$(sed -n 's/^areas=//p' <<<"$manifest" | tail -n1)
+			[ "${sent_areas:-dc-baltimore}" = "$areas" ] ||
+				die "--areas $areas, but $url's inputs were sent for ${sent_areas:-dc-baltimore}; a sent run's areas cannot change: send it again under a new run name"
+		fi
 		[ "$commit" = "$here_commit" ] || [ "$commit" = "$allow_commit" ] ||
 			die "$url's inputs build $commit, but this checkout is on $here_commit, so the import at the end would refuse the result. Check out $commit here first, or pass --allow-commit $commit (with --allow-sha-mismatch to install it anyway)"
 		sf_pass
