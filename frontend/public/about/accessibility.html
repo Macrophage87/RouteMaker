@@ -306,7 +306,7 @@ so set them once on each phone or computer you use. Units also goes with your ac
 <caption>Every accessibility setting</caption>
 <thead><tr><th scope="col">Setting</th><th scope="col">Where</th><th scope="col">What it does</th><th scope="col">Kept</th></tr></thead>
 <tbody>
-<tr><th scope="row">High contrast</th><td>Settings, Display, under Accessibility mode; More, then the Settings gear, during a ride</td><td>Bolder map lines, stronger borders and text, stronger street names, and map colors that don't rely on red and green. Off unless your device asks for more contrast.</td><td>On this device</td></tr>
+<tr><th scope="row">High contrast</th><td>Settings, Display, under Accessibility mode; More, then the Settings gear, during a ride</td><td>Bolder map lines, larger and stronger map names, stronger borders and text, and map colors that don't rely on red and green. Off unless your device asks for more contrast.</td><td>On this device</td></tr>
 <tr><th scope="row">Accessibility mode</th><td>Settings, Display; also the first button on every page</td><td>Turns on High contrast, Large text during a ride and Map tools by the map's zoom buttons together (Map tools adds a point, sets a destination or gets road info at the map center); off turns all three off. High contrast and Large text can then be set on their own.</td><td>On this device</td></tr>
 <tr><th scope="row">Screen-reader detail</th><td>Settings, Display</td><td>Brief: the route, guidance and errors. Full: also what the app is doing. Unset, Go is brief and Plan is full.</td><td>On this device</td></tr>
 <tr><th scope="row">Language</th><td>Settings, Display</td><td>Phone default or one of 21 languages, all but English first drafts. Spanish: the whole app, the route's
@@ -322,7 +322,7 @@ and the ride carries on, and the page reloads when you press Done on the ride su
 <tr><th scope="row">Say cues with</th><td>Settings, Riding; More, then the Settings gear, during a ride</td><td>My screen reader, App voice, Screen reader + voice, or Neither (on screen only). App voice unless you choose.</td><td>On this device</td></tr>
 <tr><th scope="row">How much to say</th><td>Settings, Riding; More, then the Settings gear, during a ride</td><td>Full, Turns only or Quiet (below). Full unless you choose.</td><td>On this device</td></tr>
 <tr><th scope="row">Icons only on ride buttons</th><td>Settings, Display</td><td>The buttons beside the map in a ride show icons without words, for more map. Screen readers still say each name. Off unless you turn it on.</td><td>On this device</td></tr>
-<tr><th scope="row">Large text during a ride</th><td>Settings, Display, under Accessibility mode; the Large text button during a ride</td><td>The next turn as big as it fits on the top half of the screen, with the map below and larger street names, for bright sun or near sight. Off unless you turn it on.</td><td>On this device</td></tr>
+<tr><th scope="row">Large text during a ride</th><td>Settings, Display, under Accessibility mode; the Large text button during a ride</td><td>The next turn as big as it fits on the top half of the screen, with the map below, for bright sun or near sight. Off unless you turn it on.</td><td>On this device</td></tr>
 <tr><th scope="row">North up</th><td>The compass button at the map's top left, during a ride or Roam</td><td>Pressed, the map keeps north up. Not pressed, the map turns with you, from the phone's compass until GPS gives a heading. Not pressed unless you press it.</td><td>On this device</td></tr>
 </tbody>
 </table>
@@ -387,7 +387,7 @@ Stress (LTS), never relies on color alone: each level has its own dash pattern a
 <line x1="10" y1="294" x2="310" y2="294" stroke="#d6008f" stroke-width="13.0" stroke-dasharray="18 5 3 5" stroke-linecap="butt"/>
 </svg>
 </div>
-<figcaption>The map's own dash patterns, drawn larger here. Half steps look like the level below, with a dash of the
+<figcaption>The map's own dash patterns, drawn larger here. With High contrast, half steps look like the level below, with a dash of the
 next level's color. Each road's level is also said in words in its road panel.</figcaption>
 </figure>
 <details class="more"><summary>More: Seeing the map</summary>
@@ -396,7 +396,9 @@ next level's color. Each road's level is also said in words in its road panel.</
 
 <ul>
 <li><strong>High contrast</strong> (Settings, Display) draws the stress lines and their outlines
-bolder, makes the panel's borders and gray text stronger, gives the street names on the map stronger contrast, and
+bolder, makes the panel's borders and gray text stronger, makes the map's names darker and a third larger
+(street names 20 px, not 15), restroom signs and the route's arrows larger, and woods, grass and the edge of the area
+RouteMaker covers stand out more, and
 switches the stress map to colors that don't rely on red and green. The dash patterns stay the same.
 It turns on by itself when your device asks for more contrast <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span> and you haven't chosen,
 and then says so; you can turn it off there. It is in Settings, Display, under Accessibility mode.</li>
@@ -408,14 +410,14 @@ the device's fonts for their letters. Street names sit on a white outline (a dar
 lines.</li>
 <li><strong>Text size.</strong> Panels follow your browser's or phone's zoom. During a ride, the
 <strong>Large text</strong> button (Text) makes the next turn as big as it fits on the top half of the
-screen, with no ride text under 16 pt, and makes the map's street names larger.</li>
+screen, with no ride text under 16 pt.</li>
 <li><strong>Light and dark colors</strong> follow the sun unless you choose otherwise: light by day and dark
 from sunset to sunrise, the map included, which can save battery (below). Settings, Display, Colors can
 instead follow your phone's setting, or stay always light or always dark. During a ride or Roam the map is also dark
 from sunset to sunrise unless you chose Always light, and in a tunnel the whole screen turns dark, panels included, then goes
 back to your Colors choice once you are out. The map's zoom buttons, scale and credits turn dark
-whenever the map does. The stress colors stay the same; on the dark map, a line whose color would not stand out gets a white
-edge. Windows' contrast themes are supported <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.</li>
+whenever the map does. The stress colors stay the same; on the dark map, a line whose color would not stand out gets a light
+edge (white, or pale red on LTS 4), and a path's side lines are pale violet. Windows' contrast themes are supported <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>.</li>
 <li><strong>Less motion.</strong> When your device asks for reduced motion, the turning section arrows
 and the sliding of points as you reorder them are turned off. At the start of a ride, the map turns to the phone's compass in a jump, at most once
 a second, rather than smoothly.</li>
@@ -423,7 +425,7 @@ a second, rather than smoothly.</li>
 <h3>Line patterns, in detail</h3>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Each level's line on the map">
 <table>
-<caption>Each level's line on the map</caption>
+<caption>Each level's line on the map at zoom 14 and 15</caption>
 <thead><tr><th scope="col">Level</th><th scope="col">Dash pattern (dash, gap, in line widths)</th><th scope="col" class="num">Width (px)</th></tr></thead>
 <tbody>
 <tr><th scope="row">LTS 1</th><td>solid</td><td class="num">2.5</td></tr>
@@ -435,10 +437,12 @@ a second, rather than smoothly.</li>
 </table>
 </div>
 <ul>
+<li>Zoomed out the lines are thinner: 0.7 of these widths at zoom 7, 0.8 at 10, 0.9 at 11 and full from 12. Closer in they are wider: 1.25
+times at zoom 16, 1.5 at 17 and 1.8 at 18. High contrast adds 0.5 px, and its dark edge is 1.5 px a side, not 1 <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>.</li>
 <li>The share of the line that is inked, times its width, rises
 from LTS 1 to Avoid, so a busier road looks heavier even without color (owner's choice) <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>.</li>
-<li>Half steps (1.5, 2.5, 3.5, 4.5) look like the level below, with a dash of the next level's color from street
-level.</li>
+<li>Half steps (1.5, 2.5, 3.5, 4.5) look like the level below until zoom 15, then have colors of their own. With High
+contrast they add a dash of the next level's color instead, outlined in navy on 2.5 and in white on 4.5.</li>
 <li>Each line has a casing, a solid edge under it, so every level is at least 3:1 against every surface of the base
 map and the legend's panel: WCAG 1.4.11 Non-text Contrast <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span>. A test measures this from the colors
 (stressContrast.test.ts) <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>.</li>
@@ -453,17 +457,21 @@ holds them at 7:1 or more, darkMap.test.ts) <span class="cite">(<a href="#ref-6"
 </ul>
 <h3>Where map labels sit</h3>
 <ul>
-<li>Major trails are named along the line, from the zoom where every street appears: a
+<li>Major trails are named along the line, from zoom 10: a
 trail on a regional or longer bike route (or, if paved, a long walking route), or a named trail at least
 2.5 mi [4 km] long (5 mi [8 km] if unpaved). A major trail's name is placed over the base map's own
 labels: street names, route numbers, parks and neighborhoods give way to it, while station names, the route
 and its stops stay on top. It can bend with a creek trail's curves.</li>
+<li>Outside a ride, town and major-trail names are placed before the water, restroom and repair icons, which give way to
+them; with a route drawn, only the repair icons do.</li>
+<li>Street names are short everywhere (R St NW), so more of them fit; a major trail's name is written out, except in a ride or with High contrast.</li>
 <li>Close in, every path is named too.</li>
-<li>Metro and MARC station names are drawn larger than street names (18 px, 24 px while riding)
+<li>Metro and MARC station names are drawn larger than street names (18 px, 24 px while riding or with High contrast)
 and on top of the map's pins and route, from city zoom in. Where names crowd, the station with the
-most lines keeps its name.</li>
+most lines keeps its name. A town or neighborhood named like its station is named once, by the station, from zoom 12.
+From zoom 14 other names keep clear of the station icons, and bus stop signs sit under the names.</li>
 <li>Town names are in extra-bold type, and neighborhood names in
-extra-bold small capitals, both on the same outline.</li>
+extra-bold small capitals, both on the same outline. A named spot or farm that is not a town waits for zoom 13.</li>
 <li>Parks, nature reserves, woods, cemeteries and other green places, such as
 Rock Creek Park, Druid Hill Park and Arlington National Cemetery, are named in green over the neighborhood names and
 under the town names, the bigger ones from further out and the smaller only close in; golf courses only close in.</li>
@@ -589,7 +597,8 @@ map center</strong>. Move the map with the arrow keys, then choose one. Escape c
 returns focus to its button. The keys above work whether Accessibility mode is on or off; with NVDA or
 JAWS, the map's keys need focus mode. On a touch screen the zoom buttons are 44 px [about 0.3 in], and the map's
 compass shows only while the map is turned away from north.</p>
-<p>Each level, surface, bike facility and trail difficulty in the map key is a button that fades or shows it; Shift+Enter shows only that one. A faded row is
+<p>Each level, surface, bike facility and trail difficulty in Plan's map key, and each level in Go's, is a button that fades or shows it; Shift+Enter shows only that one.
+Go's path and bike lane rows are only to read. A faded row is
 dimmed and italic, not only recolored.</p>
 <h3>Screen-reader detail</h3>
 <p>Screen-reader detail, in Settings, Display, sets what screen readers are told. <strong>Brief</strong> says
@@ -705,7 +714,7 @@ slider. Sources: WCAG 2.2 <span class="cite">(<a href="#ref-5" aria-label="Sourc
 <p>Where each number comes from: 30 seconds for weak-GPS estimates (our default, unmeasured); 30 seconds for
 auto-close and 2 minutes before the compass stops (owner's choices); up to a fifth smaller for End ride and Go round
 (our default, unmeasured); the 16 pt floor of the ride summary (owner's choice) and the 20 px floor of the turn card (our default,
-unmeasured); ride labels grow by 20/15, the street
+unmeasured); ride labels, and with High contrast every map name but the route numbers, grow by 20/15, the street
 names' own step from 15 px to 20 px.</p>
 <h3>Before you start</h3>
 <ul>
@@ -809,7 +818,7 @@ your first tap, so the first tap lets it speak.</li>
 </ul>
 <h3>Text and labels in a ride</h3>
 <ul>
-<li>In a ride the map's street names are larger and shortened (R St NW), and the turn card uses fewer
+<li>In a ride the map's street names are larger, and the turn card uses fewer
 words (0.2 mi, not In 0.2 mi; 20 min, not about 20 min) so its type and arrow can be larger. A screen
 reader still hears the whole sentence, including "about". The card's instruction never shrinks below
 20 px, and the line under it and the weak-GPS turn list are at least 20 px. Steep grades, trail mile markers,
@@ -818,7 +827,7 @@ mountain-bike trail names and climb numbers grow with the street names (by 20/15
 restroom and repair icons, which give way to them, and are drawn over the route, so the streets around you,
 your route's own included, keep their names. Station names and hazard marks still come first.</li>
 <li>The route line itself is named: each named street or path it follows is labeled along the line, in
-the street names' type and outline (15 px, or 20 px and shortened in a ride), and darker in accessibility mode like the other names. A stretch with no
+the street names' type and outline (15 px, or 20 px in a ride or with High contrast), and darker with High contrast like the other names. A stretch with no
 name is left unlabeled. In a ride the route's names come before the other street names, so the street
 you are on keeps its name. The labels are drawn on the map only; <strong>Directions</strong> with
 <strong>Full detail</strong> says every name in words, so a screen reader hears them there.</li>
@@ -894,23 +903,23 @@ map's snow and ice report badges, which a screen reader cannot reach yet.</li>
 
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/frontend/src/lib/accessibilitySwitch.ts">Accessibility settings</a> (frontend/src/lib/accessibilitySwitch.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/frontend/src/lib/accessMode.ts">accessMode.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/frontend/src/lib/announceLevel.ts">announceLevel.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/frontend/src/lib/rideOutput.ts">rideOutput.ts</a> (v0.49.0).</li>
+  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/lib/accessibilitySwitch.ts">Accessibility settings</a> (frontend/src/lib/accessibilitySwitch.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/lib/accessMode.ts">accessMode.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/lib/announceLevel.ts">announceLevel.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/lib/rideOutput.ts">rideOutput.ts</a> (v0.49.1).</li>
   <li id="ref-2">W3C. <a href="https://www.w3.org/TR/mediaqueries-5/#prefers-contrast">Media Queries Level 5: prefers-contrast and forced-colors</a>.</li>
   <li id="ref-3">Braille Institute. <a href="https://www.brailleinstitute.org/freefont/">Atkinson Hyperlegible</a>. SIL Open Font License 1.1. Also: <a href="https://github.com/googlefonts/atkinson-hyperlegible-next">Atkinson Hyperlegible Next</a>.</li>
-  <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.49.0).</li>
+  <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/mobile/README.md">The Android app</a> (mobile/README.md) (v0.49.1).</li>
   <li id="ref-5">W3C. <a href="https://www.w3.org/TR/WCAG22/">Web Content Accessibility Guidelines (WCAG) 2.2</a> (2023).</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/frontend/src/stressStyle.js">Stress line patterns and colors</a> (frontend/src/stressStyle.js), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/frontend/src/stressContrast.test.ts">contrast tests, stressContrast.test.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/frontend/src/darkMap.test.ts">shield contrast test, darkMap.test.ts</a> (v0.49.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/stressStyle.js">Stress line patterns and colors</a> (frontend/src/stressStyle.js), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/stressContrast.test.ts">contrast tests, stressContrast.test.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/darkMap.test.ts">shield contrast test, darkMap.test.ts</a> (v0.49.1).</li>
   <li id="ref-7">Machado, Oliveira and Fernandes. <a href="https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html">A Physiologically-based Model for Simulation of Color Vision Deficiency</a> (IEEE Transactions on Visualization and Computer Graphics 15(6), 1291-1298, doi:10.1109/TVCG.2009.113, 2009).</li>
   <li id="ref-8">Sharma, Wu and Dalal. <a href="https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/">The CIEDE2000 Color-Difference Formula: Implementation Notes, Supplementary Test Data, and Mathematical Observations</a> (Color Research and Application 30(1), 21-30, 2005).</li>
   <li id="ref-9">Android Developers. <a href="https://developer.android.com/develop/ui/views/theming/darktheme">Implement dark theme</a>.</li>
   <li id="ref-10">Android Developers. <a href="https://developer.android.com/develop/ui/views/notifications/live-update">Create live update notifications</a>.</li>
   <li id="ref-11">Android Developers. <a href="https://developer.android.com/develop/ui/views/picture-in-picture">Use picture-in-picture (PiP)</a>.</li>
-  <li id="ref-12">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/scripts/a11y/check.mjs">The browser accessibility check</a> (scripts/a11y/check.mjs), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.0/.github/workflows/ci.yml">the a11y run in CI, .github/workflows/ci.yml</a> (v0.49.0).</li>
+  <li id="ref-12">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/scripts/a11y/check.mjs">The browser accessibility check</a> (scripts/a11y/check.mjs), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/.github/workflows/ci.yml">the a11y run in CI, .github/workflows/ci.yml</a> (v0.49.1).</li>
 </ol>
 <p class="next">Next: <a href="/about/ride-types.html">Ride types</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.49.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.49.1. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

@@ -136,7 +136,6 @@ lib/routeChoice.test.ts
 lib/routeColours.test.ts
 lib/routeCorridor.test.ts
 lib/routeDescription.test.ts
-lib/routeMiles.test.ts
 lib/routeNotes.test.ts
 lib/routeScheduler.test.ts
 lib/sameRide.test.ts
@@ -172,7 +171,6 @@ lib/tripStops.test.ts
 lib/viaHold.test.ts
 lib/viaPoints.test.ts
 lib/visibleCentre.test.ts
-lib/wahooLink.test.ts
 lib/walkEntrance.test.ts
 lib/walkTransitRide.test.ts
 lib/waterRestrooms.test.ts

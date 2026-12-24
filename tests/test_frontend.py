@@ -26,7 +26,7 @@ NODE = shutil.which("node")
 # The planner's pure logic is TypeScript run by Node's own type stripping,
 # which is on by default from Node 22.18; a .test.tsx renders components, through
 # the hooks src/testSupport/register.mjs loads. The globs are package.json's.
-NODE_ARGS = ["--import", "./src/testSupport/register.mjs"]
+NODE_ARGS = ["--max-old-space-size=640", "--import", "./src/testSupport/register.mjs"]
 TEST_GLOBS = ["src/**/*.test.mjs", "src/**/*.test.ts", "src/**/*.test.tsx"]
 
 

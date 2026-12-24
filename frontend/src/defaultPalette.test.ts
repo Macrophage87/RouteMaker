@@ -4,7 +4,7 @@
 // default to every rule it keeps and to exactly the breaks in testSupport/defaultConflicts.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LIGHT } from "@protomaps/basemaps";
+import { LIGHT } from "./testSupport/lightColours.ts";
 import {
   ACCESSIBILITY_PALETTE,
   DEFAULT_PALETTE,

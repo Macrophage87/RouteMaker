@@ -13,8 +13,8 @@
  * the base map put them, and Plan and the overview keep their own order.
  */
 import { climbsUnder } from "./climbs.ts";
-import { OVER_STATION_NAMES, RAIL_LAYERS, ROUTE_BOTTOM_LAYER } from "./railLayer.ts";
-import { ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID } from "../stressStyle.js";
+import { NAME_MIN_ZOOM, OVER_STATION_NAMES, RAIL_LAYERS, ROUTE_BOTTOM_LAYER, STOP_LAYERS } from "./railLayer.ts";
+import { MTB_AREA_LAYER_ID, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID } from "../stressStyle.js";
 import { ROUTE_NAME_LAYER_ID } from "./routeNames.ts";
 import { ROUTE_MILE_BIG_LAYER_ID, ROUTE_MILE_DOT_LAYER_ID, ROUTE_MILE_NUMBER_LAYER_ID } from "./routeMiles.ts";
 import { STOP_LABEL_LAYER } from "./stopLabels.ts";
@@ -99,6 +99,27 @@ export function setRideLabelOrder(map: LabelOrderMap, riding: boolean, homes: La
   }
   homes.clear();
   return true;
+}
+
+/** The names placed ahead of the water, restroom and repair icons out of a ride, bottom first: a trail area's badge and a station's name (lib/transitStops.ts) still beat a town. */
+const RAISED: readonly string[] = ["places_locality", MTB_AREA_LAYER_ID, TRAIL_LABEL_LAYER_ID, STOP_LAYERS[2]];
+/** The stations' own icons: over those names from the zoom the stations are named at; further out a town's name is over the small dots. */
+const DOTS: readonly string[] = [RAIL_LAYERS.stations, RAIL_LAYERS.elevators, RAIL_LAYERS.badges, STOP_LAYERS[0]];
+
+/**
+ * TOWNS AND TRAILS BEFORE ICONS (the owner, 2026-12-24). The water, restroom and repair icons are over the base map's
+ * names and so were placed first: at zoom 12 a drinking fountain took "Silver Spring" off the map. Out of a ride the
+ * towns' names, then the trails', go directly under the route's own names. With a route up they go under the route
+ * instead, so none hides its stress color: still ahead of the repair stands, but not the water icons, which are over
+ * the route. A ride keeps its own order (above).
+ */
+export function raiseNames(map: LabelOrderMap, routeShown: boolean, zoom: number): void {
+  const order = map.getLayersOrder();
+  const at = order.indexOf(routeShown ? ROUTE_BOTTOM_LAYER : ROUTE_NAME_LAYER_ID);
+  const ids = [...RAISED, ...(zoom >= NAME_MIN_ZOOM ? DOTS : [])].filter((id) => order.includes(id));
+  // Nothing to move once there, so its styledata cannot loop.
+  if (at < 0 || ids.every((id, i) => order[at - ids.length + i] === id)) return;
+  for (const id of ids) map.moveLayer(id, order[at]);
 }
 
 /** Whether a layer is a street's or a major trail's name. */

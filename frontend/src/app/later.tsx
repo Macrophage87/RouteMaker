@@ -15,6 +15,8 @@ type Loader = () => Promise<unknown>;
 /** A part that did not arrive is asked for again after this long, at most (our default, unmeasured). */
 const RETRY_MS = 30_000;
 const loaders: Loader[] = [];
+/** Fetched after the parts (preloadToo). */
+const extras: Loader[] = [];
 
 /** A later part, with its code's state: `loaded()` once it is in, `load()` to ask for it (a press that must not show an
  *  empty screen waits for it: App's Start and Resume). */
@@ -78,13 +80,18 @@ export function later<P extends object>(load: () => Promise<ComponentType<P>>, m
   return Object.assign(LaterPart, { loaded: () => loaded !== null, load: once });
 }
 
+/** Code that is not a component, fetched with the later parts; what uses it loads it itself and answers a failure. */
+export function preloadToo(load: Loader): void {
+  extras.push(load);
+}
+
 /** Loads every later part, one after another, when the browser is idle; at most once. */
 let preloaded = false;
 export function preloadLater(idle: (run: () => void) => void = whenIdle): void {
   if (preloaded) return;
   preloaded = true;
   idle(() => {
-    void loaders.reduce<Promise<unknown>>((done, load) => done.then(() => load().catch(() => undefined)), Promise.resolve());
+    void [...loaders, ...extras].reduce<Promise<unknown>>((done, load) => done.then(() => load().catch(() => undefined)), Promise.resolve());
   });
 }
 

@@ -1164,7 +1164,7 @@ alerts page. The scheduled agent described next reads them every hour too.</li>
 <li><strong>The closure agent</strong> {c("rm_closure_agent")}: many agencies post closures only as
 words on a web page: NOVA Parks (the W&amp;OD Trail), the C&amp;O Canal National Historical Park (by towpath
 milepost), Anne Arundel County Recreation and Parks (the B&amp;A Trail), Montgomery Parks (Rock Creek, Sligo Creek,
-Northwest Branch, Paint Branch, Cabin John and Little Falls), Prince George's parks, more county road pages, the
+Northwest Branch, Paint Branch, Cabin John and Little Falls), more county road pages, the
 Great Allegheny Passage (by trail mile), FDOT District One's RoadWatch, and the areas in the table above. Arlington
 has no page the agent reads yet. Every hour, day and night, a scheduled agent reads each page and:
 <ul>
@@ -1194,7 +1194,8 @@ to traffic; the source does not say whether people on foot can pass"), and one t
 out. Where there is no way round, the route goes through, with each closure warned of. DDOT permits and deer notices
 are never routed round, as for a ride.</li>
 <li><strong>On the map</strong>, from zoom 12, the closures in force now show even with no route (a
-route's own closures show at any zoom): red where a way is closed, orange where a bike lane is blocked or a work zone can be ridden past. Each
+route's own closures show at any zoom): red where a way is closed, orange where a bike lane is blocked or a work zone can be ridden past. Signs
+within 32 px of each other on the screen (44 px with High contrast; our defaults) join into one with a count. Each
 leaves the map once past its end.</li>
 <li><strong>DDOT TOPS permits</strong> {c("tops")} are permission to occupy a street some time in the
 coming month. They never move a route, in Go, Plan or anywhere else, and they raise no warnings. Plan
