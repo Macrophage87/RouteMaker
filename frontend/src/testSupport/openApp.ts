@@ -46,14 +46,19 @@ HTMLAnchorElement.prototype.click = function () {
 
 let opened = 0;
 
-/** `stored`: what an earlier visit kept on the device. `mode`: the tab's own view, Go or Plan (else the page chooses). */
-export async function openApp({ hash = "", stored = {}, mode, answer }: { hash?: string; stored?: Record<string, string>; mode?: "go" | "plan"; answer: Answer }): Promise<Page> {
+/**
+ * `stored`: what an earlier visit kept on the device. `mode`: the tab's own view, Go or Plan (else the page chooses).
+ * `reload`: the last page opened, unmounted by the test, opened again as a reload does: its address and what it kept.
+ */
+export async function openApp({ hash = "", stored = {}, mode, reload = false, answer }: { hash?: string; stored?: Record<string, string>; mode?: "go" | "plan"; reload?: boolean; answer: Answer }): Promise<Page> {
   const { act } = await import("react");
-  localStorage.clear();
-  sessionStorage.clear();
+  if (!reload) {
+    localStorage.clear();
+    sessionStorage.clear();
+  }
   if (mode) sessionStorage.setItem("routemaker.tab-mode", mode);
   for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value);
-  window.history.replaceState(null, "", `/${hash}`);
+  if (!reload) window.history.replaceState(null, "", `/${hash}`);
   const asked: Page["asked"] = [];
   globalThis.fetch = (async (input: any, init: any) => {
     const url = new URL(String(input?.url ?? input), "http://localhost/");

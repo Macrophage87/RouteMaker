@@ -599,10 +599,15 @@ export class PlaceNamer {
     now?: () => number;
     /** A name the rider gave the point (a stop's own name, lib/pointKinds.ts): shown before any looked up. */
     own?: (point: LonLat) => string | undefined;
+    /** The names picked before a reload (lib/pickedNames.ts). */
+    picked?: readonly { point: LonLat; name: string; label: string }[];
+    /** A name remembered, to keep for a reload. */
+    onPicked?: (point: LonLat, name: string, label: string) => void;
   };
 
   constructor(options: PlaceNamer["options"]) {
     this.options = options;
+    for (const { point, name, label } of options.picked ?? []) this.cache.set(placeKey(point), { state: "named", name, label });
   }
 
   private get timers(): Timers {
@@ -619,6 +624,7 @@ export class PlaceNamer {
 
   remember(point: LonLat, name: string, label: string = name) {
     this.cache.set(placeKey(point), { state: "named", name, label });
+    this.options.onPicked?.(point, name, label);
     this.options.onChange();
   }
 

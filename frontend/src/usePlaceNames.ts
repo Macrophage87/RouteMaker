@@ -6,11 +6,13 @@
  * Each point is named once, after it settles - a dragged marker is named
  * where it is dropped, not along the way - through the page's one geocoding
  * gate. The names are not written into the link: the fragment stays points
- * and ride type, and a link opened elsewhere names its points afresh.
+ * and ride type, and a link opened elsewhere names its points afresh. A
+ * reload of this tab keeps the names picked (lib/pickedNames.ts).
  */
 import { useEffect, useRef, useState } from "react";
 import { GeoGate, PlaceNamer, nameSender } from "./lib/geocode.ts";
 import type { LonLat } from "./lib/geo.ts";
+import { keepPickedName, pickedNames } from "./lib/pickedNames.ts";
 import { VIA_MARKS } from "./lib/pointKinds.ts";
 
 export function usePlaceNames(points: readonly LonLat[]) {
@@ -25,6 +27,8 @@ export function usePlaceNames(points: readonly LonLat[]) {
       onChange: () => setVersion((v) => v + 1),
       // A stop's own name (Stephen 2026-10-24) before the map's name for the spot.
       own: (point) => (VIA_MARKS.isVia(point) ? undefined : VIA_MARKS.nameOf(point)),
+      picked: pickedNames(),
+      onPicked: keepPickedName,
     });
   }
   useEffect(() => {
