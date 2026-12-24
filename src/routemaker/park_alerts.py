@@ -122,7 +122,10 @@ _TRAIL = re.compile(
 )
 
 
-_NOT_SHOWN = re.compile(r"(?is)<!--.*?-->|<(script|style|template|noscript|svg)\b.*?</\1>")
+# A comment ends as a browser ends it: at "-->", "--!>" or an immediate ">", else with the page.
+_NOT_SHOWN = re.compile(
+    r"(?is)<!--(?:-?>|.*?(?:--!?>|\Z))|<(script|style|template|noscript|svg)\b.*?</\1>"
+)
 
 
 def shown(page: str) -> str:

@@ -118,6 +118,20 @@ def test_a_notice_commented_out_of_a_page_is_not_read() -> None:
     assert agent.page_text(html) == "Trail\nOpen\nPaved"
 
 
+@pytest.mark.parametrize(
+    ("page", "words"),
+    [
+        ("Open<!-->Bridge closed<!-- x -->", "Open Bridge closed"),  # an empty comment
+        ("Open<!--->Bridge closed<!-- x -->", "Open Bridge closed"),
+        ("Open<!-- Closed --!>Paved", "Open Paved"),
+        ("<!--[if !IE]><!-->Bridge closed<!--<![endif]-->", "Bridge closed"),
+        ("Open<!-- Closed in 2023", "Open"),  # never ended: hidden to the page's end
+    ],
+)
+def test_a_comment_ends_where_a_browser_ends_it(page: str, words: str) -> None:
+    assert agent.page_text(page) == words
+
+
 def test_an_agencys_own_reader_skips_commented_out_notices() -> None:
     entry = (
         '<div class="zn-alert-list-entry"><h3 class="zn-title">{}</h3>'
