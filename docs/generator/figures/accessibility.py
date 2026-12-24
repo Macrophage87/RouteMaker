@@ -178,7 +178,7 @@ A11Y_DASHES = """<figure id="fig-a11y-dashes" class="has-narrow">
 <line x1="10" y1="294" x2="310" y2="294" stroke="#d6008f" stroke-width="13.0" stroke-dasharray="18 5 3 5" stroke-linecap="butt"/>
 </svg>
 </div>
-<figcaption>The map's own dash patterns, drawn larger here. Half steps look like the level below, with a dash of the
+<figcaption>The map's own dash patterns, drawn larger here. With High contrast, half steps look like the level below, with a dash of the
 next level's color. Each road's level is also said in words in its road panel.</figcaption>
 </figure>"""
 

@@ -15,6 +15,7 @@ import { LayerSection } from "./layerSection.ts";
 import {
   ALONG_ROUTE_TEXT,
   WATER_CAUTION,
+  restroomScale,
   sheetNotes,
   waterAlongCount,
   waterAlongText,
@@ -44,31 +45,37 @@ export const WATER_ALONG_HEADING = t("Water and restrooms along your route");
 export const WATER_ALONG_NONE = t("None within {along} of your route.", { along: ALONG_ROUTE_TEXT });
 export const WATER_ALONG_NO_ROUTE = t("Plan a route to list the water and restrooms along it.");
 
-/** The legend's rows, in its order: what each icon is, then its shape in words (a cue that is not colour). */
-export const WATER_LEGEND: ReadonlyArray<{ icon: WaterIcon; label: string; shape: string }> = [
+/** The legend's rows, in its order: what each icon is, then its shape in words (a cue that is not colour); the restroom sign needs none (Stephen, 2026-12-24: "it doesn't need much explaining"). */
+export const WATER_LEGEND: ReadonlyArray<{ icon: WaterIcon; label: string; shape?: string }> = [
   { icon: "w-p", label: t("Drinking water"), shape: t("blue drop") },
   { icon: "w-n", label: t("Untreated water, filter or treat it first"), shape: t("brown drop struck through") },
-  { icon: "t-f", label: t("Flush restroom"), shape: t("purple diamond") },
+  { icon: "t-f", label: t("Flush restroom") },
   { icon: "t-b", label: t("Portable, pit or composting toilet"), shape: t("green upright box") },
-  { icon: "t-u", label: t("Restroom, type not mapped"), shape: t("white diamond ringed in purple") },
+  { icon: "t-u", label: t("Restroom, type not mapped") },
   { icon: "t-f-w", label: t("A restroom with drinking water"), shape: t("its shape with a drop inside") },
 ];
 
 /** The legend's swatch: the map's own icon, as an SVG of its inked pixels. */
 export function WaterSwatch({ icon }: { icon: WaterIcon }): ReactElement {
-  const raster = waterIcon(icon, 1);
+  // At the screen's own pixels, so the restroom sign's figures are as clear as the map's, and as large as its.
+  const raster = waterIcon(icon, Math.min(3, Math.ceil(globalThis.devicePixelRatio || 1)));
+  const scale = (icon[0] === "t" ? restroomScale() : 1) / raster.pixelRatio;
   const colours = new Map<string, string>();
   for (let y = 0; y < raster.height; y++) {
-    for (let x = 0; x < raster.width; x++) {
-      const i = (y * raster.width + x) * 4;
-      if (raster.data[i + 3] < 128) continue;
-      const fill = `rgb(${raster.data[i]},${raster.data[i + 1]},${raster.data[i + 2]})`;
-      colours.set(fill, (colours.get(fill) ?? "") + `M${x} ${y}h1v1h-1z`);
+    let run = 1;
+    for (let x = 0; x < raster.width; x += run) {
+      const at = (px: number) => raster.data.subarray((y * raster.width + px) * 4, (y * raster.width + px) * 4 + 4).join();
+      // The pixels alike beside it are one stroke of the path.
+      for (run = 1; x + run < raster.width && at(x + run) === at(x); ) run++;
+      const [r, g, b, a] = at(x).split(",");
+      if (Number(a) < 128) continue;
+      const fill = `rgb(${r},${g},${b})`;
+      colours.set(fill, (colours.get(fill) ?? "") + `M${x} ${y}h${run}v1h-${run}z`);
     }
   }
   return h(
     "svg",
-    { width: raster.width, height: raster.height, "aria-hidden": "true", className: "water-swatch", viewBox: `0 0 ${raster.width} ${raster.height}` },
+    { width: raster.width * scale, height: raster.height * scale, shapeRendering: "crispEdges", "aria-hidden": "true", className: "water-swatch", viewBox: `0 0 ${raster.width} ${raster.height}` },
     ...[...colours].map(([fill, path], k) => h("path", { key: k, d: path, fill })),
   );
 }
@@ -79,7 +86,7 @@ export function WaterLegend({ prefs }: { prefs: WaterPrefs }): ReactElement {
     "ul",
     { className: "legend water-legend", "aria-label": t("Water and restrooms legend") },
     ...rows.map(({ icon, label, shape }) =>
-      h("li", { key: icon }, h(WaterSwatch, { icon }), h("span", { className: "stress-label" }, `${label}: ${shape}`)),
+      h("li", { key: icon }, h(WaterSwatch, { icon }), h("span", { className: "stress-label" }, shape ? `${label}: ${shape}` : label)),
     ),
   );
 }

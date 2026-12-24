@@ -58,11 +58,12 @@ import {
   ROUTE_LINE_WIDTH,
   sectionFeatures,
 } from "./lib/routeColours.ts";
-import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
-import { basemapLayers as flavourLayers, mapFlavourFor } from "./lib/mapFlavour.ts";
+import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, accessibilityOn, closeIn, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
+import { basemapLayers as flavourLayers, mapFlavourFor, repaintLightGround } from "./lib/mapFlavour.ts";
+import { useStressStyle } from "./useStressStyle.ts";
 import { useMapFlavour } from "./useMapFlavour.ts";
 import { currentThemeChoice, themeIsDark } from "./lib/themeClock.ts";
-import { withDarkPaint } from "./lib/darkPaint.ts";
+import { GHOST_LAYER, GHOST_PAINT, withDarkPaint } from "./lib/darkPaint.ts";
 import { CHOICE_CASING_LAYER, CHOICE_CASING_OPACITY, CHOICE_LINE_OPACITY } from "./lib/routeChoice.ts";
 import { setRideDotsFlavour } from "./lib/rideDotsLayer.ts";
 import { subscribeTopoLines, syncTopoLines, topoLinesOn, type TopoMap } from "./lib/topoLines.ts";
@@ -109,8 +110,8 @@ import { ROUTE_NAME_LAYER_ID, addRouteNames, routeNameField, setRouteNames, type
 import { ROUTE_MILES_SOURCE_ID, applyMileSizes, applyMileUnits, routeMileFeatures, routeMileLayers } from "./lib/routeMiles.ts";
 import { metricFirst, subscribeUnits } from "./lib/units.ts";
 import type { MtbAreaMap } from "./lib/mtbAreas.ts";
-import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
-import { applyRideLabelOrder, climbsTarget, isNameLayer, type LabelHomes } from "./lib/rideLabelOrder.ts";
+import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
+import { applyRideLabelOrder, climbsTarget, isNameLayer, raiseNames, type LabelHomes } from "./lib/rideLabelOrder.ts";
 import { applyRideLabelSizes } from "./lib/rideLabelSize.ts";
 import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, addRouteBand, addRouteTrails, setRouteTrails, type RouteTrailsMap } from "./lib/routeTrailLayers.ts";
 import { ROUTE_HAZARD_ICON, ROUTE_HAZARD_SOURCE, routeHazardFeatures, routeHazardIcon, routeHazardLayer, routeHazardRepeatLayer } from "./lib/routeHazards.ts";
@@ -212,6 +213,10 @@ import {
   noticesMarkerName,
   parkNoticesOf,
   atSameSpot,
+  CLOSURE_JOIN_PX,
+  CLOSURE_JOIN_STRONG_PX,
+  CLOSURE_REGROUP_ZOOM,
+  closureGroups,
   closureListCard,
   closuresMarkerName,
   type ClosureCard,
@@ -505,7 +510,7 @@ const ROUTE_DRAWN_SOURCE = "route-drawn";
 const PLAN_LEG_COLOUR = "#1f2937";
 const PLAN_LEG_WIDTH = 4;
 const DRAWN_DASH = [2, 1.5];
-/** The arrow along the plan lines: its image's name and spacing in pixels. */
+/** The arrow along the plan lines (and the route, lib/routeArrows.ts): its image's name and spacing in pixels. */
 const PLAN_ARROW = "plan-leg-arrow";
 const PLAN_ARROW_SPACING = 70;
 
@@ -1551,13 +1556,7 @@ export function MapView(props: Props) {
       feedSites();
       // Plan mode's ghost (v0.7.0, lib/planFirst.ts): the route before the last update, dashed, under the route.
       map.addSource(GHOST_SOURCE, { type: "geojson", data: ghostData(callbacks.current.ghost) });
-      map.addLayer({
-        id: "route-ghost",
-        type: "line",
-        source: GHOST_SOURCE,
-        layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": "#4b5563", "line-width": 4, "line-opacity": 0.8, "line-dasharray": [2, 1.5] },
-      });
+      map.addLayer(withDarkPaint({ id: GHOST_LAYER, type: "line", source: GHOST_SOURCE, layout: { "line-join": "round", "line-cap": "butt" }, paint: GHOST_PAINT }) as never);
       // Ride mode's way back to the planned line (off the route with no signal, Keep the planned route, a fixed route):
       // a dashed line from the rider to the nearest point of the line ahead, white-edged so it reads over the stress lines.
       map.addSource(WAY_BACK_SOURCE, { type: "geojson", data: wayBackData(callbacks.current.rider?.point, callbacks.current.wayBackTo) as never });
@@ -1584,7 +1583,7 @@ export function MapView(props: Props) {
         type: "line",
         source: PLAN_LEGS_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": "#ffffff", "line-width": PLAN_LEG_WIDTH + 4 },
+        paint: { "line-color": "#ffffff", "line-width": closeIn(PLAN_LEG_WIDTH + 4) },
       });
       map.addLayer({
         id: "plan-legs-routed",
@@ -1592,7 +1591,7 @@ export function MapView(props: Props) {
         source: PLAN_LEGS_SOURCE,
         filter: ["!", ["get", "drawn"]],
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": PLAN_LEG_COLOUR, "line-width": PLAN_LEG_WIDTH },
+        paint: { "line-color": PLAN_LEG_COLOUR, "line-width": closeIn(PLAN_LEG_WIDTH) },
       });
       map.addLayer({
         id: "plan-legs-drawn",
@@ -1600,7 +1599,7 @@ export function MapView(props: Props) {
         source: PLAN_LEGS_SOURCE,
         filter: ["get", "drawn"],
         layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": PLAN_LEG_COLOUR, "line-width": PLAN_LEG_WIDTH, "line-dasharray": DRAWN_DASH },
+        paint: { "line-color": PLAN_LEG_COLOUR, "line-width": closeIn(PLAN_LEG_WIDTH), "line-dasharray": DRAWN_DASH },
       });
       const arrow = planArrowImage(iconPixelRatio());
       if (arrow && !map.hasImage(PLAN_ARROW)) map.addImage(PLAN_ARROW, arrow, { pixelRatio: iconPixelRatio() });
@@ -1628,7 +1627,7 @@ export function MapView(props: Props) {
           source: CHOICE_SOURCE,
           filter: ["==", ["geometry-type"], "LineString"],
           layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": "#ffffff", "line-width": 10, "line-opacity": CHOICE_CASING_OPACITY },
+          paint: { "line-color": "#ffffff", "line-width": closeIn(10), "line-opacity": CHOICE_CASING_OPACITY },
         }) as never,
       );
       map.addLayer({
@@ -1637,7 +1636,7 @@ export function MapView(props: Props) {
         source: CHOICE_SOURCE,
         filter: ["==", ["geometry-type"], "LineString"],
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ["get", "color"], "line-width": 6, "line-opacity": CHOICE_LINE_OPACITY },
+        paint: { "line-color": ["get", "color"], "line-width": closeIn(6), "line-opacity": CHOICE_LINE_OPACITY },
       });
       map.addSource(ROUTE_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({
@@ -1645,7 +1644,7 @@ export function MapView(props: Props) {
         type: "line",
         source: ROUTE_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ROUTE_CASING_PLAIN, "line-width": ROUTE_CASING_WIDTH, "line-opacity": ROUTE_CASING_OPACITY },
+        paint: { "line-color": ROUTE_CASING_PLAIN, "line-width": closeIn(ROUTE_CASING_WIDTH), "line-opacity": ROUTE_CASING_OPACITY },
       });
       // The route's corridor: a white band inside a wider casing, so a route drawn in the map's own
       // colours reads over the roads (routeColours.ts, routeCorridorPaint). Shown by setRouteSections.
@@ -1673,14 +1672,14 @@ export function MapView(props: Props) {
         type: "line",
         source: ROUTE_STRESS_SOURCE,
         layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": ["get", "ring"], "line-width": ["coalesce", ["get", "ringWidth"], 0], "line-opacity": 0 },
+        paint: { "line-color": ["get", "ring"], "line-width": closeIn(["coalesce", ["get", "ringWidth"], 0]), "line-opacity": 0 },
       });
       map.addLayer({
         id: "route-halo",
         type: "line",
         source: ROUTE_STRESS_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ["get", "halo"], "line-width": ["coalesce", ["get", "haloWidth"], ROUTE_HALO_WIDTH], "line-opacity": 0 },
+        paint: { "line-color": ["get", "halo"], "line-width": closeIn(["coalesce", ["get", "haloWidth"], ROUTE_HALO_WIDTH]), "line-opacity": 0 },
       });
       map.addLayer({
         id: "route-stress",
@@ -1688,7 +1687,7 @@ export function MapView(props: Props) {
         source: ROUTE_STRESS_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
         filter: solidRouteFilter() as never,
-        paint: { "line-color": ["get", "color"], "line-width": ["coalesce", ["get", "width"], ROUTE_LINE_WIDTH] },
+        paint: { "line-color": ["get", "color"], "line-width": closeIn(["coalesce", ["get", "width"], ROUTE_LINE_WIDTH]) },
       });
       // A Mass Ride's dashed sections (the cue besides colour, OWNER-DECISIONS 327).
       for (const layer of routeDashLayers()) map.addLayer(layer as never);
@@ -1704,7 +1703,7 @@ export function MapView(props: Props) {
         type: "line",
         source: ROUTE_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ROUTE_BLUE, "line-width": ROUTE_LINE_WIDTH },
+        paint: { "line-color": ROUTE_BLUE, "line-width": closeIn(ROUTE_LINE_WIDTH) },
       });
       // The route's legs drawn by hand (manual mode, v0.10.0, lib/planLegs.ts): white gaps over the line, so they
       // read dashed beside the routed legs' solid line. Not while the route is greyed for a new plan.
@@ -1714,7 +1713,7 @@ export function MapView(props: Props) {
         type: "line",
         source: ROUTE_DRAWN_SOURCE,
         layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": "#ffffff", "line-width": ROUTE_LINE_WIDTH + 1, "line-dasharray": [1.2, 1.2] },
+        paint: { "line-color": "#ffffff", "line-width": closeIn(ROUTE_LINE_WIDTH + 1), "line-dasharray": [1.2, 1.2] },
       });
       // Mountain-bike trails on the route in their trail's colour, with the map's trail signs (lib/routeTrailLayers.ts).
       addRouteTrails(map as unknown as RouteTrailsMap, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
@@ -1792,7 +1791,7 @@ export function MapView(props: Props) {
         type: "line",
         source: CLOSURE_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": "#ffffff", "line-width": 9 },
+        paint: { "line-color": "#ffffff", "line-width": closeIn(9) },
       });
       map.addLayer({
         id: "closure-line",
@@ -1800,7 +1799,7 @@ export function MapView(props: Props) {
         source: CLOSURE_SOURCE,
         filter: ["==", ["get", "maybe"], 0],
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, CLOSED_RED], "line-width": 5 },
+        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, CLOSED_RED], "line-width": closeIn(5) },
       });
       map.addLayer({
         id: "closure-line-maybe",
@@ -1808,7 +1807,7 @@ export function MapView(props: Props) {
         source: CLOSURE_SOURCE,
         filter: ["==", ["get", "maybe"], 1],
         layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, CLOSED_RED], "line-width": 5, "line-dasharray": [2, 1.2] },
+        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, CLOSED_RED], "line-width": closeIn(5), "line-dasharray": [2, 1.2] },
       });
       closuresUnder(map, labelHomes.current.size > 0);
       // Under the route (before its casing), so the circle's tint never covers the line.
@@ -2567,7 +2566,10 @@ export function MapView(props: Props) {
         const map = mapRef.current;
         if (!map || !loaded.current) return;
         setStressPalette(map, callbacks.current.when);
+        waterSync.current?.();
+        repaintLightGround(map);
         applyMileSizes(map, Boolean(callbacks.current.rideLabels));
+        syncArrows(map, callbacks.current);
         setRouteSections(map, callbacks.current.route, callbacks.current.stale, callbacks.current.routeColour ?? undefined, callbacks.current.legFocus ?? null);
       }),
     [],
@@ -2579,7 +2581,10 @@ export function MapView(props: Props) {
       subscribeUnits(() => {
         const map = mapRef.current;
         if (!map) return;
-        if (loaded.current) applyMileUnits(map, callbacks.current.stale ? null : (callbacks.current.route ?? null));
+        if (loaded.current) {
+          applyMileUnits(map, callbacks.current.stale ? null : (callbacks.current.route ?? null));
+          syncArrows(map, callbacks.current);
+        }
         map.getContainer().querySelectorAll<HTMLElement>(".maplibregl-ctrl-scale[data-unit]").forEach(markSecondScale);
       }),
     [],
@@ -3018,7 +3023,9 @@ export function MapView(props: Props) {
       popup.on("close", () => {
         if (closurePopup.current === popup) closurePopup.current = null;
         const active = document.activeElement;
-        if (opener.isConnected && (!active || active === document.body || element.contains(active))) opener.focus();
+        // The sign may have joined another, or parted, while the card was open.
+        const back = opener.isConnected ? opener : group[0] && signOf(group[0].id);
+        if (back && (!active || active === document.body || element.contains(active))) back.focus();
       });
     };
     // `count`: markers on one spot are one (P11), with their count shown on it.
@@ -3039,25 +3046,53 @@ export function MapView(props: Props) {
       element.addEventListener("dblclick", (event) => event.stopPropagation());
       return element;
     };
-    for (const group of atSameSpot(markerItems(items), (item) => item.point)) {
-      const item = group[0];
-      // The spot's worst: red over amber, a closure still in the way over one routed through.
-      const shown = group.find((i) => !i.bypassed && i.severity === "red") ?? group.find((i) => !i.bypassed) ?? item;
-      // A spot holding only potential closures (Plan's Potential closures layer) gets its own, lighter barrier.
-      const possible = group.every((i) => i.effect === "possible");
-      const element = button(
-        `closure-marker closure-${shown.bypassed ? "bypassed" : shown.severity}${possible ? " closure-possible" : ""}`,
-        closuresMarkerName(group),
-        shown.bypassed ? bypassedMarkSvg() : possible ? possibleBarrierSvg(shown.severity) : barrierSvg(shown.severity),
-        group.length,
+    // Signs that would overlap are one with their count (lib/closureMap.ts closureGroups), grouped again as the zoom
+    // changes. A group that stays the same keeps its marker, so nothing blinks, and an open card stays open.
+    const signs = new Map<string, Marker>();
+    const signOf = (id: string) => [...signs].find(([key]) => key.split("\n").includes(id))?.[1].getElement();
+    const shownItems = markerItems(items);
+    let drawnAt = NaN;
+    const drawSigns = () => {
+      drawnAt = map.getZoom();
+      const strong = accessibilityOn();
+      map.getContainer().classList.toggle("strong-marks", strong);
+      const groups = new Map(
+        closureGroups(shownItems, drawnAt, strong ? CLOSURE_JOIN_STRONG_PX : CLOSURE_JOIN_PX).map((group) => [group.map((i) => i.id).join("\n"), group]),
       );
-      element.addEventListener("click", (event) => {
-        // A click on a marker is not a click on the map: it must not add a point.
-        event.stopPropagation();
-        open(element, item.point, group.length > 1 ? closureListCard(group) : closureCard(item), group);
-      });
-      closureMarkers.current.push(new maplibregl.Marker({ element, anchor: "center" }).setLngLat(item.point).addTo(map));
-    }
+      let focused = "";
+      for (const [key, marker] of signs) {
+        if (groups.has(key)) continue;
+        if (marker.getElement() === document.activeElement) focused = key.split("\n")[0];
+        marker.remove();
+        signs.delete(key);
+      }
+      for (const [key, group] of groups) {
+        if (signs.has(key)) continue;
+        // The worst is first, and its sign is the group's: red over amber, in force over a potential one or one routed through.
+        const item = group[0];
+        const possible = item.effect === "possible";
+        const element = button(
+          `closure-marker closure-${item.bypassed ? "bypassed" : item.severity}${possible ? " closure-possible" : ""}`,
+          closuresMarkerName(group),
+          item.bypassed ? bypassedMarkSvg() : possible ? possibleBarrierSvg(item.severity) : barrierSvg(item.severity),
+          group.length,
+        );
+        element.addEventListener("click", (event) => {
+          // A click on a marker is not a click on the map: it must not add a point.
+          event.stopPropagation();
+          open(element, item.point, group.length > 1 ? closureListCard(group) : closureCard(item), group);
+        });
+        signs.set(key, new maplibregl.Marker({ element, anchor: "center" }).setLngLat(item.point).addTo(map));
+      }
+      // A keyboard rider on a sign that joined or parted goes on from the one that has its closure now.
+      if (focused) signOf(focused)?.focus();
+    };
+    const onZoom = () => {
+      if (!(Math.abs(map.getZoom() - drawnAt) < CLOSURE_REGROUP_ZOOM)) drawSigns();
+    };
+    drawSigns();
+    map.on("zoom", onZoom);
+    const offPalette = subscribePalette(drawSigns);
     const parks = props.route && !props.stale ? parkNoticesOf(props.route) : [];
     for (const group of atSameSpot(parks, (notice) => notice.point ?? [0, 0])) {
       const point = group[0].point;
@@ -3069,6 +3104,11 @@ export function MapView(props: Props) {
       });
       closureMarkers.current.push(new maplibregl.Marker({ element, anchor: "center" }).setLngLat(point).addTo(map));
     }
+    return () => {
+      map.off("zoom", onZoom);
+      offPalette();
+      signs.forEach((marker) => marker.remove());
+    };
   }, [props.route, props.stale, props.permitsOn, areaClosures]);
 
   // The train or bus's path (lib/onBoard.ts onBoardPath), redrawn as the stops go by.
@@ -3424,18 +3464,21 @@ export function MapView(props: Props) {
   }, [onBike]);
 
   // In a ride the street names are larger and shortened ("R St NW"), to be read at a glance (the owner, 2026-10-20),
-  // and go back after.
+  // and go back after. `look`: the accessibility switch, turned with the map open, sizes every name again.
+  const look = useStressStyle();
   type LabelField = DataDrivenPropertyValueSpecification<string>;
   const baseLabelField = useRef<Record<string, LabelField>>({});
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const ride = Boolean(props.rideLabels);
+    // The ride's size too with the accessibility switch (lib/rideLabelSize.ts).
+    const large = ride || accessibilityOn();
     // Set as soon as the layers exist: isStyleLoaded() is false while any tile loads, which is most of a ride.
     const apply = () => {
       const ids = ROAD_LABEL_LAYER_IDS.filter((id) => map.getLayer(id));
       for (const id of ids) {
-        map.setLayoutProperty(id, "text-size", ride ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
+        map.setLayoutProperty(id, "text-size", large ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
         if (ride) {
           baseLabelField.current[id] ??= map.getLayoutProperty(id, "text-field") as LabelField;
           map.setLayoutProperty(id, "text-field", rideRoadLabelField(baseLabelField.current[id]) as LabelField);
@@ -3443,17 +3486,17 @@ export function MapView(props: Props) {
           map.setLayoutProperty(id, "text-field", baseLabelField.current[id]);
         }
       }
-      // The major trails' names, the same size and shortened alike.
+      // The major trails' names, the same size and shortened alike; with the switch too, so they find room.
       if (map.getLayer(TRAIL_LABEL_LAYER_ID)) {
-        map.setLayoutProperty(TRAIL_LABEL_LAYER_ID, "text-size", ride ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
-        map.setLayoutProperty(TRAIL_LABEL_LAYER_ID, "text-field", (ride ? rideTrailLabelField() : ["get", "trail_name"]) as LabelField);
+        map.setLayoutProperty(TRAIL_LABEL_LAYER_ID, "text-size", large ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
+        map.setLayoutProperty(TRAIL_LABEL_LAYER_ID, "text-field", (large ? rideTrailLabelField() : ["get", "trail_name"]) as LabelField);
       }
       // The route's own names alike (lib/routeNames.ts).
       if (map.getLayer(ROUTE_NAME_LAYER_ID)) {
-        map.setLayoutProperty(ROUTE_NAME_LAYER_ID, "text-size", ride ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
+        map.setLayoutProperty(ROUTE_NAME_LAYER_ID, "text-size", large ? ROAD_LABEL.rideSize : ROAD_LABEL.size);
         map.setLayoutProperty(ROUTE_NAME_LAYER_ID, "text-field", routeNameField(ride) as LabelField);
       }
-      if (map.getLayer(STOP_LABEL_LAYER)) map.setLayoutProperty(STOP_LABEL_LAYER, "text-size", ride ? ROAD_LABEL.rideSize : STOP_LABEL_SIZE);
+      if (map.getLayer(STOP_LABEL_LAYER)) map.setLayoutProperty(STOP_LABEL_LAYER, "text-size", large ? ROAD_LABEL.rideSize : STOP_LABEL_SIZE);
       // The mile markers, larger in a ride (lib/routeMiles.ts).
       applyMileSizes(map, ride);
       // The trail names come with the stress overlay, after the base map's: keep listening until both are set.
@@ -3466,31 +3509,34 @@ export function MapView(props: Props) {
     return () => {
       map.off("styledata", onStyle);
     };
-  }, [props.rideLabels]);
-  // The station names: larger than the street names (railLayer.ts, STATION_NAME_SIZE), and over every other layer
+  }, [props.rideLabels, look]);
+  const routeShown = Boolean(props.route);
+  // The station names, larger than the street names (lib/rideLabelSize.ts), over every other layer
   // but the hazard marks, ride dots and Review's layers (the stops' names just under them) (the owner, 2026-10-20: "Text should be on top in most cases"),
   // so no pin, line or route hides one; the markers are DOM and stay above. Layers come and go (water, climbs, the route, a style reload), so this listens throughout.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const size = props.rideLabels ? RIDE_STATION_NAME_SIZE : STATION_NAME_SIZE;
     const apply = () => {
       if (!map.getLayer(RAIL_LAYERS.names)) return;
-      if (map.getLayoutProperty(RAIL_LAYERS.names, "text-size") !== size) map.setLayoutProperty(RAIL_LAYERS.names, "text-size", size);
       const move = stationNamesTarget(map.getLayersOrder());
       if (move) map.moveLayer(RAIL_LAYERS.names, move.before);
       // The stops' names (lib/stopLabels.ts) just under them, over the route's own names and the rest, so they show.
       const order = map.getLayersOrder();
       if (map.getLayer(STOP_LABEL_LAYER) && order[order.indexOf(RAIL_LAYERS.names) - 1] !== STOP_LABEL_LAYER) map.moveLayer(STOP_LABEL_LAYER, RAIL_LAYERS.names);
+      // The towns' and trails' names ahead of the water and repair icons, but never over a route (lib/rideLabelOrder.ts).
+      if (!props.rideLabels && labelHomes.current.size === 0) raiseNames(map, routeShown, map.getZoom());
     };
     apply();
     map.on("styledata", apply);
+    map.on("zoomend", apply);
     return () => {
       map.off("styledata", apply);
+      map.off("zoomend", apply);
     };
-  }, [props.rideLabels]);
-  // The map's smaller labels (grades, mile markers, mountain-bike trail names, climbs) larger in a ride by the street
-  // names' share (lib/rideLabelSize.ts), each back to its own size after. They come and go (the route, the trail
+  }, [props.rideLabels, routeShown]);
+  // The map's smaller labels (grades, mile markers, mountain-bike trail names, climbs, stations) larger in a ride by the street
+  // names' share, and every name with the accessibility switch (lib/rideLabelSize.ts), each back to its own size after. They come and go (the route, the trail
   // layers, a style reload), so this listens throughout, as the station names do.
   const baseLabelSize = useRef<Record<string, unknown>>({});
   useEffect(() => {
@@ -3503,7 +3549,7 @@ export function MapView(props: Props) {
     return () => {
       map.off("styledata", apply);
     };
-  }, [props.rideLabels]);
+  }, [props.rideLabels, look]);
   // In a ride every street is named: the street and trail names go up under the station names, so a shop's name or
   // icon, a place name or a water icon gives way to them, and back after (lib/rideLabelOrder.ts). Layers come and go
   // (the route, water, a style reload), so this listens throughout, as the station names do.
@@ -3980,6 +4026,11 @@ function iconPixelRatio(): number {
   return Math.min(3, Math.max(1, Math.ceil(window.devicePixelRatio || 1)));
 }
 
+/** Which way the route runs (lib/routeArrows.ts; the owner, 2026-12-24), loaded with the first route; the last call's route stays. */
+function syncArrows(map: MapLibreMap, { stale, route, legFocus }: Props): void {
+  if (route || map.getSource("route-arrows")) void import("./lib/routeArrows.ts").then((it) => it.setRouteArrows(map as never, stale ? null : route, legFocus)).catch(() => {});
+}
+
 function syncRoute(map: MapLibreMap, props: Props, fitted: { current: boolean }): void {
   const { route, stale } = props;
   const source = map.getSource(ROUTE_SOURCE) as GeoJSONSource | undefined;
@@ -3997,6 +4048,7 @@ function syncRoute(map: MapLibreMap, props: Props, fitted: { current: boolean })
   (map.getSource(BARRIER_SOURCE) as GeoJSONSource | undefined)?.setData(barrierFeatures(stale ? null : route, props.barrierAvoided ?? []) as never);
   setRouteNames(map as unknown as RouteNamesMap, route, stale);
   (map.getSource(ROUTE_MILES_SOURCE_ID) as GeoJSONSource | undefined)?.setData(routeMileFeatures(stale ? null : route) as never);
+  syncArrows(map, props);
   // A ride's camera follows the rider; a re-planned route is not framed over it.
   if (!route || stale || route.geometry.coordinates.length < 2 || props.rider) return;
   const padding = props.framePadding();

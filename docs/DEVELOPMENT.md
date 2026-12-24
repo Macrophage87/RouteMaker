@@ -486,19 +486,19 @@ WCAG relative luminance between neighbours (greyscale order): `cvd` Y 0.796,
 Y 0.568, 0.283, 0.234, 0.123, 0.003, steps of 1.86, 1.17, 1.64 and 3.30 to 1; `twotone`, the
 default since 351, does not fall: Y 0.716, 0.283, 0.604, 0.178, 0.163 (LTS 3 is lighter than LTS 2), reported in `defaultPalette.test.ts`.
 
-Contrast of a tier against the base map (every surface of `@protomaps/basemaps`'
-light flavour) and both panel themes, the worst case per tier, by the rule in
+Contrast of a tier against the base map (every surface of the light map,
+`lib/lightGround.ts`) and both panel themes, the worst case per tier, by the rule in
 `stressContrast.test.ts` (the line itself, or its casing against the surface
 and the line against its casing; 3:1 needed):
 
 | Palette | LTS 1 | LTS 2 | LTS 3 | LTS 4 | Avoid |
 | --- | --- | --- | --- | --- | --- |
-| twotone (the default since 351; LTS 3 and 4 reported) | 4.42 | 4.82 | 1.44 | 2.34 | 3.20 |
-| twotone, switch on | 9.83 | 4.82 | 1.44 | 2.34 | 3.20 |
-| blended | 4.42 | 4.82 | 3.60 | 3.54 | 4.21 |
-| blended, switch on | 9.83 | 4.82 | 3.60 | 3.54 | 4.21 |
-| cvd | 10.23 | 5.53 | 3.66 | 7.41 | 11.55 |
-| cvd, switch on | 12.29 | 5.53 | 3.66 | 7.41 | 11.55 |
+| twotone (the default since 351; LTS 3 and Avoid reach 3:1 by their ring) | 4.38 | 4.82 | 1.42 | 3.15 | 2.86 |
+| twotone, switch on | 12.17 | 4.82 | 1.42 | 3.15 | 2.86 |
+| blended | 4.38 | 4.82 | 3.60 | 3.51 | 11.58 |
+| blended, switch on | 12.17 | 4.82 | 3.60 | 3.51 | 11.58 |
+| cvd | 10.13 | 5.79 | 3.83 | 7.34 | 11.44 |
+| cvd, switch on | 12.17 | 5.79 | 3.83 | 7.34 | 11.44 |
 
 LTS 1 and 2 changed with 357 (LTS 1's softer edge, #2f5d47; LTS 2's slate blue,
 #1a2638, which the switch keeps).
@@ -678,7 +678,7 @@ alone. Shape comes first and colour second:
 
 | Facility | Colour | Rail, each side | Pattern | Legend label |
 | --- | --- | --- | --- | --- |
-| Path | #4c1d95 | 2.5 px | solid | Off-road |
+| Path | #4c1d95 (dark map #e6bdff) | 2.5 px | solid | Off-road |
 | Protected | #115e59 (dark map #22b8cf) | 4 px | blocks like curbs, [1.2, 0.8] | Separated from traffic |
 | Painted | #9370f0 | 1 px (1.5 px with the switch on) | sparse dots, [0.14, 0.4] | No separation |
 
@@ -692,13 +692,12 @@ alone. Shape comes first and colour second:
 - The path rail is 2.5 px, not the protected lane's 4 px. Drawn at 4 px, a
   trail network read as double-outlined and heavier than the streets.
 - **Unpaved (280, 290 (a)).** The path rails' filter leaves out a feature with
-  `unpaved == true`, so an unpaved trail is never drawn like a protected path.
-  A missing `unpaved` means an unknown surface, and that keeps its rails.
+  `unpaved == true` and no `trail_name`, so only a named unpaved trail has rails (2026-12-24), its line and dots
+  inside them. A missing `unpaved` means an unknown surface, and that keeps its rails.
   Unpaved roads and trails get a dotted centre mark (`UNPAVED_DASH` `[1, 1.2]`,
   `unpavedWidth`: 0.4 of the line, at least 1.5 px) in the tier's unpaved
   casing, drawn over the line. The mark is not drawn where the line is faint
-  or on alleys. The legend has an Unpaved entry, which says an unpaved trail
-  has no path edges. The tiles carry `unpaved` but no `is_rough`.
+  or on alleys. The legend has a Gravel and a Dirt row. The tiles carry `unpaved` but no `is_rough`.
 - **Mountain-bike trails (452a, 454).** Drawn, while the "Mountain-bike
   trails" map layer is on (454, below), in a not-for-routes look of their
   own (the owner: "I want people to know where the trails
@@ -782,13 +781,12 @@ alone. Shape comes first and colour second:
   2.5 mi, 5 mi unpaved), from z12, from a table with the long-trail
   columns; `segment.trail_name` is the way's name, else its route's. The
   `trail-name` symbol layer (`stressStyle.js`, `trailLabelLayers`,
-  `TRAIL_LABEL`) draws it along the line from zoom 12 in the street names'
-  face, size and halo, in the path rail's purple (`#4c1d95`, 10.9:1;
-  `#2e1065` with the accessibility switch), under the base map's labels so
-  street and station names win; MapView sets 20 px and the shortened field
-  (`rideTrailLabelField`) in a ride and puts the climbs under it. The base
-  map's own path names (z15+, kind `path`) take the same purple
-  (`roadLabelPaint`). In a ride the map's smaller labels go up by the same
+  `TRAIL_LABEL`) draws it along the line from zoom 10 in the street names'
+  face, size, halo and color (its blaze's where it has one, `BLAZE_LABEL`), over the base map's labels and
+  under the station names; MapView sets 20 px and the shortened field
+  (`rideTrailLabelField`) in a ride or with the accessibility switch and puts the climbs under it. The base
+  map's own path names (z15+, kind `path`) take the same color
+  (`roadLabelPaint`). In a ride, or with the switch, the map's smaller labels go up by the same
   share, 20 / 15 (`lib/rideLabelSize.ts`): steep grades and trail mile
   markers 13 to 17 px, mountain-bike trail names 15 to 20 px, climb numbers
   9-11 to 12-15 px; each goes back to its own size after. On the cue card a
@@ -840,7 +838,7 @@ exactly these breaks (one more fails, and so does one fewer):
 
 | Tier | Line | Edge (casing) | Gaps | Harshness | Worst on the base map |
 | --- | --- | --- | --- | --- | --- |
-| LTS 1 | #b3e6e0 | #2f5d47 | (solid) | 0 | 4.42:1 |
+| LTS 1 | #b3e6e0 | #2f5d47 | (solid) | 0 | 4.38:1 |
 | LTS 2 | #57a06c | #1a2638 | #7a8fa3 | 0.21 | 4.82:1 |
 | LTS 3 | #f3c81a | #f28c28, ringed #1c1917 | the edge | 0.25 | 7.13:1 |
 | LTS 4 | #e3261c | #560a0e | the edge | 0.35 | 3:1 by its edge |
@@ -2991,7 +2989,7 @@ avoid, though rare").
 | Severe tier speed factors (LTS 4, Avoid) | 1.1 / 1.2 / 1.3 at 40 / 45 / above | 1.2 / 1.4 / 1.6 | |
 | Severe tier lane factors | 1.1 / 1.25 | 1.25 (two lanes a direction) / 1.6 (three or more) | |
 | Rural factor (45 mph and over) | stopped side only | also a left off a severe road | |
-| Unposted speed (469, 469a) | none | the jurisdiction's statutory default (`stress.statutory_default_mph`, stored as `road_default_speed_mph`): the District 20 mph (alleys 15); Maryland 30 in an urban area (35 divided), 50 elsewhere (55 divided); Virginia 25 in an urban area, 55 elsewhere, 35 unpaved; where the state is unknown, the classifier's assumption. Any tier, for cost only, never said. An assumed speed inside an urban area never adds the rural factor | on a table built before that column, `UNKNOWN_SPEED_SEVERE_MPH` 45 mph for an LTS 4 / Avoid road (468's stopgap) |
+| Unposted speed (469, 469a) | none | the jurisdiction's statutory default (`stress.statutory_default_mph`, stored as `road_default_speed_mph`): the District 20 mph (alleys 15); Maryland 30 in an urban area (35 divided), 50 elsewhere (55 divided); Virginia 25 in an urban area, 55 elsewhere, 35 unpaved; every other state and city as `routemaker.state_law` cites it; where the state is unknown, the classifier's assumption. Any tier, for cost only, never said. An assumed speed inside an urban area never adds the rural factor | on a table built before that column, `UNKNOWN_SPEED_SEVERE_MPH` 45 mph for an LTS 4 / Avoid road (468's stopgap) |
 | `MAX_CROSSING_FT` | 4,500 | 10,560 | 2.00 [3.22] |
 | `ORANGE_MIN_FT` | 600 | 800 | 0.15 [0.24] |
 | `RED_MIN_FT` (and the search trigger `REFINE_MIN_EVENT_FT`) | 2,000 | 3,100 (2,900 in 468; raised 2026-10-10, below) | 0.59 [0.94] (was 0.55 [0.88]) |
@@ -6382,7 +6380,7 @@ boxes are then `display: contents`).
 - The Directions fold is a later part (`app/later.tsx`), which pays for the card in the first load; if its code does
   not arrive, its row says so with Try again. Plan's "?" sheet of keys is one too.
 
-Tests: `rideCard.test.tsx` (the whole App at 390 and 1366 px) and `lib/rideCard.test.ts` (the words).
+Tests: `rideCard.test.tsx` and `rideCardChanges.test.tsx` (the whole App at 390 and 1366 px) and `lib/rideCard.test.ts` (the words).
 
 ### The App.tsx split (UI-CLEANUP step 4)
 
@@ -6624,8 +6622,7 @@ puts it, at most two presses away.
   311" with that problem chosen (the note, the text or DC 311 online and Copy as before). Large
   text (which replaced Big text, 2026-10-20) has the text-size icon; Where am I? (which re-centres
   too) and End ride have icons too.
-- **Icons**: `lib/iconPaths.ts` (the mockup's own line icons, minus Work, plus cargo,
-  text size, tree and bikeshare) drawn by `Icon.tsx` (or `lineIcon` in createElement
+- **Icons**: `lib/iconPaths.ts` (redrawn 2026-12-24; how to draw one is at its top) drawn by `Icon.tsx` (or `lineIcon` in createElement
   modules), always `aria-hidden` beside words.
 
 `lib/goPlan.test.ts` holds the pure parts and the wiring; `scripts/a11y/check.mjs` drives Go,
@@ -8381,12 +8378,16 @@ by the military rule.
   would look open and routable on the map (446c), each filed under a name of its own that
   holds if OSM renames it. At the 2026-10-03 extract the tag rule catches Goddard alone.
   `access=private` on a commercial, industrial or residential area is not caught.
+  A prison (`amenity=prison`, `prison_area`: not a building's outline, nor an old prison run as
+  a museum) is caught by rule since v0.50.0; other government land is listed by hand.
 - **Inside and open:** inside as for a base (at least `INSIDE_FRACTION` of the way's
   length). Open only for an approved override's bicycle permission, a numbered public road,
   a public road the outline takes in (`SECURED_PUBLIC_WAYS`: Good Luck Rd, Soil
   Conservation Rd, Brock Bridge Rd's bridge at Jessup, Slacks Rd at Sykesville), the
   public way in to the Goddard Visitor Center (`SECURED_VISITOR_WAYS`, 446) and a way
-  signed for bicycles. A listed way
+  signed for bicycles; and, in a prison no other compound holds, a named public street
+  (`prison_street`), listed for the owner to check, as an industrial area's is, because a
+  prison's farm may have a county road through it. A listed way
   is open only while its own tags do not close it, and a listed id renumbered upstream
   closes (err closed). A way inside both a base and a compound is the base's (`skip`).
 - Closed ways are `rm:no_bicycle=secured`, after `military` in `trail_closures.ORDER`, on
@@ -8395,7 +8396,8 @@ by the military rule.
   warns about a listed outline the extract no longer has.
 - **Through networks:** `run.military_through_networks` runs a second time over the secured
   ways. Every reason a secured way can be open today is in `THROUGH_EXCEPTIONS` (override,
-  numbered route, the listed public roads, the Visitor Center ways, signed for bicycles),
+  numbered route, the listed public roads, the Visitor Center ways, a prison's named public
+  streets, signed for bicycles),
   so this check cannot refuse a build yet; it guards an open reason added later.
 - **VALIDATE_SEGMENTS** (`run.assert_secured_closures`): the Rowley sentinel ways
   (`REBUILD_SENTINEL_SECURED_CLOSED_WAYS`, closed where the extract has them; a missing one

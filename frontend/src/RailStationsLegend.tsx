@@ -96,7 +96,7 @@ export function RailStationsLegend() {
         </Row>
         <Row label={t("Elevator, the way in with a bike (street zoom)")}>
           <rect x="0.5" y="0.5" width="15" height="15" fill={OUTLINE} stroke="#fff" />
-          <path d="M8 2.6 4.8 7h6.4ZM8 13.4 4.8 9h6.4Z" fill="#fff" />
+          <path d="M8 2.1 4 7.2h8ZM8 13.9 4 8.8h8Z" fill="#fff" />
         </Row>
         <Row label={t("Stairs or escalator entrance (closer in)")}>
           <circle cx="8" cy="8" r="4" fill="#6b7280" fillOpacity="0.7" stroke="#fff" />

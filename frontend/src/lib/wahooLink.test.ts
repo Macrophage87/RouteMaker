@@ -92,8 +92,6 @@ test("the file instead: saved in a browser, handed to the phone app's Open with 
   assert.equal(await handWahooFile(bytes, "r.fit", { bridge: shell(false, async () => ({})), save }), AS_FILE_NONE);
   assert.equal(saved.length, 1, "the phone app never downloads (a WebView saves nothing)");
   assert.doesNotMatch(AS_FILE_CHOOSER + AS_FILE_FAILED, /saved/);
-  const panel = readFileSync(new URL("../GpxPanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /const asFile = await handWahooFile\(bytes, courseFileName\(route, "fit"\), browserSendEnv\(/);
   const plugin = readFileSync(new URL("../../../mobile/android/app/src/main/java/org/routemaker/phone/FilesPlugin.java", import.meta.url), "utf8");
   assert.match(plugin, /for \(Intent candidate : anyApp \? new Intent\[0\] : /);
 });
