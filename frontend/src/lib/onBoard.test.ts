@@ -297,6 +297,50 @@ test("off the train early: the stop not reached yet is said, and the bus never b
   assert.equal(b.boardedAt, 3_600_000);
 });
 
+/** Rides `track` ([seconds, metres north], in between at an even pace) from the walk to the bus: what is missed, said, and followed. */
+function toBus(parts: OnwardPart[], track: [number, number][], place: (m: number) => LonLat = north) {
+  let s = { ...onwardStart(parts, 0), index: 1, walk: walkStart() };
+  const said: string[] = [];
+  const handed: number[] = [];
+  let missed = "";
+  for (let i = 1; i < track.length; i += 1) {
+    const [[t0, m0], [t1, m1]] = [track[i - 1], track[i]];
+    for (let at = t0; at < t1; at += 2) {
+      const out = onwardStep(parts, s, at * 1000 + 1000, fix(place(m0 + ((m1 - m0) * (at - t0)) / (t1 - t0)), 8, at * 1000 + 1000), "full");
+      if (out.state.index !== s.index) handed.push(at);
+      s = out.state as typeof s;
+      missed ||= out.missed ?? "";
+      said.push(...out.said);
+    }
+  }
+  return { index: s.index, said, missed, handed };
+}
+const LONG_BUS: TransitStep = { ...BUS, stops: [6400, 7000, 7600, 8200, 8800, 9400].map((m, i) => ({ name: `Bus ${i}`, point: north(m), after_s: i * 90 })), coordinates: [6400, 7000, 7600, 8200, 8800, 9400].map(north) };
+const toLongBus = (walk: LonLat[]) => onwardOf([stepOf("walk", { route_line: true }), STEP, stepOf("walk", { to: "the stop at Bus 0", coordinates: walk }), LONG_BUS, stepOf("walk", { coordinates: [north(9400), north(9600)] })], 0);
+
+test("a bus boarded at another of its stops is followed once the walk's time is over, and nothing is said missed", () => {
+  // The bus turns east at Bus 0; the rider cuts across to Bus 1 and rides on from there.
+  const place = (m: number): LonLat => (m <= 6400 ? north(m) : [-77.0 + (m - 6400) / 86_536, north(6400)[1]]);
+  const bent = toLongBus([north(6000), north(6400)]).map((part) => (part.kind === "transit" && part.leg.bus ? { ...part, leg: { ...part.leg, track: null, stops: part.leg.stops.map((stop, i) => ({ ...stop, point: place(6400 + i * 600) })) } } : part));
+  const ride = toBus(bent, [[0, 7000], [560, 7000], [960, 9400], [990, 9400]], place);
+  assert.equal(ride.missed, "");
+  assert.equal(ride.index, 3, ride.said.join(" | "));
+  assert.ok(ride.said.includes("Next stop: Bus 5. Press the stop button to get off there."), ride.said.join(" | "));
+});
+
+test("a slow walk back along the bus's street to its stop is not taken as riding the bus", () => {
+  const ride = toBus(toLongBus([north(7000), north(6400)]), [[0, 7000], [700, 6800], [1000, 6600]]);
+  assert.deepEqual(ride, { index: 1, said: [], missed: "", handed: [] });
+});
+
+test("a surface station by another entrance: the walk is over by its time, on good fixes on the platform", () => {
+  const parts = onwardOf([stepOf("walk", { route_line: true }), BUS, stepOf("walk", { to: "Takoma", coordinates: [[-77.004, north(200)[1]], north(200)] }), STEP], 0);
+  assert.equal(toBus(parts, [[0, 0], [440, 0]]).index, 1);
+  assert.equal(toBus(parts, [[0, 0], [460, 0]]).index, 2);
+  // A street away from the station, it is not.
+  assert.equal(toBus(parts, [[0, -400], [460, -400]]).index, 1);
+});
+
 test("a line that bends far from the straight way between two stops is not off the ride: its track, or half the hop", () => {
   const far = onBoardLeg({ ...STEP, stops: [0, 9000].map((m, i) => ({ name: `T${i}`, point: north(m), after_s: i * 600 })), coordinates: [] })!;
   const bend: LonLat = [-76.97, 38.9 + 4500 / 111_195];

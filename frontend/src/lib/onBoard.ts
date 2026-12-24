@@ -185,6 +185,13 @@ export function beyondLeg(leg: OnBoardLeg, point: LonLat): boolean {
   return !!found && found.alongM >= line.along[line.along.length - 1] - 1;
 }
 
+/** Whether a place is on this ride past its boarding stop (by AT_STOP_M), and no farther than that past the one to get off. */
+export function pastBoarding(leg: OnBoardLeg, point: LonLat): boolean {
+  if (offLeg(leg, point)) return false;
+  const found = snap(along(leg), point);
+  return !!found && found.alongM > AT_STOP_M && (!beyondLeg(leg, point) || haversineM(point, leg.stops[leg.stops.length - 1].point) <= AT_STOP_M);
+}
+
 /** Where the timetable puts the train `now`: the last stop it has reached, and the last it has left (DWELL_S on). */
 function byClock(leg: OnBoardLeg, boardedAt: number, now: number): { at: number; left: number } {
   const s = (now - boardedAt) / 1000;

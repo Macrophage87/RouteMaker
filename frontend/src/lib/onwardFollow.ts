@@ -5,7 +5,7 @@
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { ARRIVED_SAID, inSentence, offThreshold, POOR_FIX_M, snap, type RideEvent, type RideFix, type Verbosity } from "./navigate.ts";
-import { beyondLeg, offLeg, onBoardStart, onBoardStep, onBoardWhere, AT_STOP_M, ROUGH_FIX_M, STALE_MS } from "./onBoard.ts";
+import { beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep, onBoardWhere, AT_STOP_M, ROUGH_FIX_M, STALE_MS } from "./onBoard.ts";
 import { nextWalkTurn, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
 import { arrivalClock } from "./arrival.ts";
@@ -64,8 +64,17 @@ export function walkOverdue(parts: readonly OnwardPart[], state: OnwardState | n
 }
 
 /**
+ * Whether a place is on the train or bus after a walk, boarded at another of its stops: past its first stop, not past its
+ * last, and away from the walk's own line (which may run back along the bus's street to the stop).
+ */
+function onNextLeg(walk: OnwardPart, next: OnwardPart | undefined, point: LonLat): boolean {
+  if (walk.kind !== "walk" || next?.kind !== "transit") return false;
+  return pastBoarding(next.leg, point) && (snap(walk.model, point)?.offM ?? Infinity) > AT_STOP_M;
+}
+
+/**
  * The train or bus whose stop to get off a good fix says the rider missed, or got off before: off the ride they are
- * followed on, or, that ride taken as done, away from its stop and from the walk or the train after it. `past`: beyond
+ * followed on, or, that ride taken as done, away from its stop and from the walk or the train after it (`onNextLeg` too). `past`: beyond
  * the stop, not short of it. After the last part nothing is: Ride the rest plans from wherever the rider is.
  */
 function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideFix): { index: number; name: string; past: boolean } | null {
@@ -78,6 +87,7 @@ function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideF
   const stop = ridden.leg.stops[ridden.leg.stops.length - 1];
   if (haversineM(fix.point, stop.point) <= MISSED_M) return null;
   if (part.kind === "transit" ? !offLeg(part.leg, fix.point) : (snap(part.model, fix.point)?.offM ?? Infinity) <= MISSED_M) return null;
+  if (onNextLeg(part, parts[state.index + 1], fix.point)) return null;
   return { index, name: stop.name, past: beyondLeg(ridden.leg, fix.point) };
 }
 
@@ -143,8 +153,15 @@ function followPart(
     const held = toGo && !!out.state.goodFix && now - out.state.goodFix.at < WALK_ROUGH_MS;
     // Not over while good fixes put the rider somewhere else, by its time or by the point of its line nearest them.
     const lastGood = out.state.goodFix;
-    const elsewhere = !!lastGood && now - lastGood.at < STALE_MS && haversineM(lastGood.point, end) > AT_STOP_M;
+    // On the next train or bus from another of its stops is not elsewhere.
+    const elsewhere =
+      !!lastGood &&
+      now - lastGood.at < STALE_MS &&
+      haversineM(lastGood.point, end) > AT_STOP_M &&
+      !onNextLeg(part, following, lastGood.point);
     const timedOut = walkOverdue(parts, state, now);
+    // On a train's platform up top by another entrance: over by its time.
+    const atStation = following?.kind === "transit" && !following.leg.bus && !!lastGood && haversineM(lastGood.point, following.leg.stops[0].point) <= STATION_QUIET_M;
     // Whether this fix says where along the walk they are.
     const placed = good && out.state.progressM !== null && out.state.offM <= offThreshold(accuracy);
     const doneM = turnsLeft ? WALK_TURN_DONE_M : placed ? Math.max(WALK_DONE_M, Math.min(accuracy, WALK_END_M)) : WALK_DONE_M;
@@ -159,6 +176,7 @@ function followPart(
     const unplaced = at === null && following?.kind === "transit" && following.leg.bus && nextWalkTurn(part.model, { ...out.state, progressM: 0 }) !== null && haversineM(part.model.coordinates[0], end) <= reachM;
     const done =
       (still !== null && !(ahead && !ahead.movement) && now - still.at >= WALK_STILL_MS) ||
+      (timedOut && atStation) ||
       (!elsewhere && (timedOut || (!toGo && at !== null && leftM <= doneM))) ||
       (!!fix && !held && !unplaced && !placed && !turnsLeft && accuracy <= AT_STOP_M && haversineM(fix.point, end) <= WALK_END_M) ||
       // At the stop the train leaves from, a rough fix too (a Wi-Fi fix on the platform).
