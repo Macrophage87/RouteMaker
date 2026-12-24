@@ -253,6 +253,33 @@ def test_an_operations_alert_tags_only_for_a_backup_at_risk(box: Box) -> None:
     assert loud["content"].startswith("@everyone RouteMaker beta: check_operations reports:")
 
 
+@pytest.mark.parametrize(
+    ("said", "tags"),
+    [
+        ('service "worker" is not running', True),
+        (
+            "Error response from daemon: Container 4f2a is restarting, wait until the container"
+            " is running",
+            True,
+        ),
+        ("Error response from daemon: container 4f2a is not running", True),
+        ("Error response from daemon: No such exec instance", False),
+        ('service "api" is not running', False),
+        ("django.db.utils.OperationalError: connection refused", False),
+    ],
+)
+def test_an_operations_alert_tags_for_a_stopped_worker(box: Box, said: str, tags: bool) -> None:
+    """check_operations runs in the worker, so a stopped one gives Docker's error instead of
+    `stale: worker_heartbeat`; it makes no backups either."""
+    box.hook()
+    (box.tmp / "ops-fails").write_text(said + "\n")
+    box.run("watch")
+    box.run("watch")
+    (alert,) = box.bodies()
+    assert alert["content"].endswith(f"check_operations reports:\n{said}")
+    assert alert["content"].startswith("@everyone ") is tags
+
+
 def test_routine_posts_do_not_tag(box: Box) -> None:
     box.hook()
     box.run("send", "scorecard", "a", "what moved tonight")

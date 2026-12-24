@@ -120,7 +120,8 @@
 #   --allow-sha-mismatch    install a build made from another commit than this checkout's
 #                           (with --beta, passed to receive-data.sh)
 #   --allow-other-areas     --swap: swap in a build made for other areas than .env's
-#                           RM_COVERAGE_AREAS (a trial sent with send-inputs.sh --areas). Without
+#                           RM_COVERAGE_AREAS (a trial sent with send-inputs.sh --areas), or one
+#                           whose in/MANIFEST.txt cannot be read. Without
 #                           it such a build installs (staging, for rating) but is never swapped
 #   -h, --help
 # Environment (for tests): CLOUD_AWS [aws], CLOUD_DOCKER [docker], CLOUD_SUDO [sudo],
@@ -202,14 +203,22 @@ compose() { (cd "$live_dir" && "$DOCKER" compose "$@"); }
 psql_() { compose exec -T postgis psql -U "$pguser" -d "$pgdb" -AtX -v ON_ERROR_STOP=1 -c "$1" </dev/null; }
 # A swap serves the build, so its areas (in/MANIFEST.txt's areas=, which send-inputs.sh --areas
 # can set apart from .env) must be the ones this deployment serves. A run whose in/MANIFEST.txt
-# names no areas (sent before areas existed) built the home area alone.
+# names no areas (sent before areas existed) built the home area alone; one that cannot be read
+# says nothing about its areas, so the swap stops.
+sorted_areas() { tr ',' '\n' <<<"$1" | sort -u | paste -sd, -; }
 areas_check() {
-	local built served
-	built=$({ aws_ s3 cp "$url/in/MANIFEST.txt" - --only-show-errors 2>/dev/null || true; } | sed -n 's/^areas=//p' | tail -n1)
+	local sent built served
+	if ! sent=$(aws_ s3 cp "$url/in/MANIFEST.txt" - --only-show-errors); then
+		[ "$allow_areas" = 1 ] ||
+			die "cannot read $url/in/MANIFEST.txt, which names the areas the map was built for. Signed in to AWS? Right --profile? If the file is gone (the bucket keeps runs 14 days), pass --allow-other-areas once you know the areas match"
+		note "WARNING: cannot read $url/in/MANIFEST.txt; the map's areas are not checked (--allow-other-areas)"
+		return 0
+	fi
+	built=$(sed -n 's/^areas=//p' <<<"$sent" | tail -n1)
 	built=${built:-dc-baltimore}
 	served=$(env_value RM_COVERAGE_AREAS | tr -d "'")
 	served=${served:-dc-baltimore}
-	[ "$built" != "$served" ] || return 0
+	[ "$(sorted_areas "$built")" != "$(sorted_areas "$served")" ] || return 0
 	[ "$allow_areas" = 1 ] ||
 		die "run $run was made for the areas $built and $env_file serves $served; set RM_COVERAGE_AREAS to the build's areas first, or pass --allow-other-areas"
 	note "WARNING: run $run was made for $built and $env_file serves $served (--allow-other-areas)"
@@ -533,7 +542,7 @@ if [ "$beta" = 1 ]; then
 		receive_ verify
 		echo "$url" >"$incoming/.cloud-run"
 		beta_fetch_extras
-		note "downloaded and verified. To install it: scripts/cloud/import-result.sh --beta --swap $url"
+		note "downloaded and verified. To install it: scripts/cloud/import-result.sh --beta ${profile:+--profile $profile }--swap $url"
 		exit 0
 	fi
 
@@ -1077,4 +1086,4 @@ if [ -d "$data_root/rebuild/cloud-reports/$build/reports" ]; then
 	review=(--review-reports-dir "cloud-reports/$build/reports")
 fi
 import_cmd ${review[@]+"${review[@]}"} ${extra[@]+"${extra[@]}"}
-note "installed. Nothing served has changed. To swap it in: scripts/cloud/import-result.sh --swap $url"
+note "installed. Nothing served has changed. To swap it in: scripts/cloud/import-result.sh ${profile:+--profile $profile }--swap $url"
