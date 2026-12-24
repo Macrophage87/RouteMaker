@@ -361,7 +361,7 @@ import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
 import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, type StopsLeft } from "./lib/tripStops.ts";
 import { movedPickup, pickupChangedSaid, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
-import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RideTrip } from "./lib/rideTrip.ts";
+import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RideTrip } from "./lib/rideTrip.ts";
 import { rideTooLong } from "./lib/navigate.ts";
 import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
@@ -371,7 +371,7 @@ import { matchingOwn, ownNow, ownSetup, reloadOwn, setGoOwn, useOwnRideTypes, ty
 import { takesGoDefault, type GoDefault } from "./lib/rideTypeCards.ts";
 import { ACCOUNT_SETTINGS_USED, applyToDevice, deviceSettings, fetchSettings, planFromSetting, retryUntil, sameSettings, saveSettings, saveUnitsUnsynced, SAVE_SETTLE_MS, setUnitsPending, signInLate, unitsPending, type SettingsDoc } from "./lib/accountSettings.ts";
 import { HOME_KEPT, HOME_MOVED, answerHomeOffer, deviceHome, homeOffer, type HomeOffer } from "./lib/homeMove.ts";
-import { FULL_HEADING, OPENED_FIXED_SAID, OPENED_SAID, SAVED_SAID, SAVE_FAILED, UNCHANGED_SAID, UPDATE_ROUTE, VERSION_SAID, defaultRouteName, differenceLine, differsTooMuch, directionsLine, gpxSave, afterDelete, afterRename, planSave, saveAsVersion, saveRoute, savedAnswer, savedLine, versionOf, withTodaysDirections, type OpenSaved, type RoomProposal, type SaveBody, type SavedRoute, type SavedSummary } from "./lib/savedRoutes.ts";
+import { FULL_HEADING, OPENED_FIXED_SAID, OPENED_SAID, SAVED_SAID, SAVE_FAILED, UNCHANGED_SAID, UPDATE_ROUTE, VERSION_SAID, defaultRouteName, differenceLine, differsTooMuch, directionsLine, gpxSave, afterDelete, afterRename, planSave, saveAsVersion, saveRoute, savedAnswer, savedLine, versionOf, withTodaysDirections, withoutOldClosures, type OpenSaved, type RoomProposal, type SaveBody, type SavedRoute, type SavedSummary } from "./lib/savedRoutes.ts";
 import { DRAFT_UNREACHABLE, draftLeft, saveDraft, type OpenDraft } from "./lib/drafts.ts";
 import { checkClosures, closedStretches, closureLead, reroutedSaid, spliceDetours, type Closure, type CheckFor } from "./lib/closureCheck.ts";
 import type { Planner, WorstStretch } from "./lib/worstStretches.ts";
@@ -4589,7 +4589,7 @@ export function App() {
     // Its sharer is not held to it ("Maybe make the sharer able to reroute").
     const opened = sharedOpenNow.current?.answer === asked ? sharedOpenNow.current : null;
     // A fixed saved route (the owner, 2026-11-10) is ridden as a shared ride is (fixedRide's own trip rules kept).
-    const onFixed = !rest && fixedLine.current !== null && route.geometry.coordinates === fixedLine.current;
+    const onFixed = !rest && keepsLine(route, fixedLine.current);
     const fixed = fixedRide(leg, opened ?? (onFixed ? { ride: true } : null), !!rest);
     setResumeStats(null);
     // A ride is now: Plan's start time (lib/startTime.ts) never goes with it into its re-plans.
@@ -5481,7 +5481,9 @@ export function App() {
     }
     // Its plan, with its drawn legs and via points as the link names them (lib/standIn.ts savedOpening, PL-02).
     const { plan, key, asked } = savedOpening(saved.inputs.hash);
-    const answer = savedAnswer(saved);
+    const kept = savedAnswer(saved);
+    const follow = kept ? directionsLine(kept, plan.dials.loop) : undefined;
+    const answer = kept && !follow ? withoutOldClosures(kept) : kept;
     savedShown.current = answer ? { key, answer } : null;
     if (window.location.hash !== saved.inputs.hash) {
       ownHashOpen.current = true;
@@ -5498,7 +5500,6 @@ export function App() {
     if (check) void checkThen("open", saved.line, false, () => {}, undefined, closedNote, answer ? walksLine(answer) : plan.preset === "walk" || runs(plan.preset));
     // Today's directions for the same line, asked quietly (lib/savedRoutes.ts withTodaysDirections): a cue fixed since
     // the save reaches the saved route, its line unchanged. Not once a ride has begun on the saved answer.
-    const follow = answer ? directionsLine(answer, plan.dials.loop) : undefined;
     const todaysDirections = async () => {
       if (!answer || !follow) return;
       const today = await requestRoute(plan.points, plan.preset, { ...asked, follow, followExact: true });

@@ -16,6 +16,7 @@ import {
   approachStartSaid,
   approachWords,
   fixedRide,
+  keepsLine,
   restClosedSaid,
   restAutoReady,
   restFrom,
@@ -651,4 +652,11 @@ test("the hand-off from the bike to the train is in the rider's language, worded
   } finally {
     setLanguageForTest("en");
   }
+});
+
+test("a file followed exactly keeps its line on the ride, as a fixed saved route does; any other plan does not", () => {
+  const coordinates = [[0, 0], [1, 1]];
+  assert.equal(keepsLine({ geometry: { coordinates }, follows_exactly: true }, null), true);
+  assert.equal(keepsLine({ geometry: { coordinates } }, coordinates), true);
+  assert.equal(keepsLine({ geometry: { coordinates } }, null), false);
 });

@@ -450,6 +450,14 @@ export function restOffered(trip: RideTrip | null, maxM: number = rideMaxM()): t
 }
 
 /**
+ * Whether the plan is ridden on the very line it has, never re-planned on its own: a fixed saved route's (`fixedLine`),
+ * and a file followed exactly, whose line one wrong turn would else swap for the planner's.
+ */
+export function keepsLine(route: { follows_exactly?: boolean | null; geometry: { coordinates: unknown } }, fixedLine: unknown): boolean {
+  return route.follows_exactly === true || (fixedLine !== null && route.geometry.coordinates === fixedLine);
+}
+
+/**
  * Whether a ride keeps to its line, never re-planned on its own: a link shared as a ride, opened unchanged
  * (`opened`), or a Mass Ride or Group Ride unless shared as a route. A Bikeshare or transit leg, or Ride the
  * rest (`rest`), re-plans as before; a route with walks at its ends (`walk_in`, asPlanned) is still the route.
