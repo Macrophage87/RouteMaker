@@ -7,7 +7,8 @@
  * is onwardFollow.ts, loaded with Ride mode alone.
  */
 import type { TransitStep } from "./api.ts";
-import type { LonLat } from "./geo.ts";
+import { haversineM, type LonLat } from "./geo.ts";
+import { t } from "./i18n.ts";
 import type { RideModel, RideState } from "./navigate.ts";
 import { onBoardLeg, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
 import { askOf, type NextVehicleAsk } from "./nextVehicle.ts";
@@ -59,6 +60,11 @@ export function onwardOf(steps: readonly TransitStep[], after: number, words: (s
       // Followed from the station's door, so the way in is time before the train too.
       const into = steps[i - 1]?.mode === "enter" ? steps[i - 1].seconds : 0;
       const leg = onBoard && { ...onBoard, waitS: onBoard.waitS + into };
+      // A train right after another, at the same station: named with the next stop, so the rider knows it before the doors open.
+      const last = parts.filter((part) => part.kind === "transit").at(-1);
+      if (leg && last?.kind === "transit" && !leg.bus && step.lines.length > 0 && haversineM(last.leg.stops[last.leg.stops.length - 1].point, leg.stops[0].point) <= STATION_QUIET_M) {
+        last.leg.change = step.lines.reduce((a, b) => t("{a} or {b}", { a, b }));
+      }
       // The first one after the line is said as the line ends (rideTrip.ts `finish`).
       const saidAlready = until === undefined && !parts.some((part) => part.kind === "transit");
       if (leg) parts.push({ kind: "transit", leg, step: i, ask: askOf(step), ...(saidAlready ? {} : { said: words(step) }) });
@@ -82,3 +88,6 @@ export interface OnwardState {
   /** Where and since when they have stood near the last walk's end (WALK_STILL_MS); not kept over a restart. */
   still?: { point: LonLat; at: number } | null;
 }
+
+/** A last good fix this near a station the trip boards at counts as going down into it. Our default. */
+export const STATION_QUIET_M = 250;
