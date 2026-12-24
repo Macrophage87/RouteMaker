@@ -11,7 +11,7 @@
  * abandoned fetch does not free that slot any sooner, so every request from
  * this page goes through one `GeoGate`: one in flight, search ahead of names.
  */
-import { MAX_POINTS, addPoint, haversineM, insideCoverage, type LonLat } from "./geo.ts";
+import { MAX_POINTS, addPoint, haversineM, insideCoverage, knownOutside, type LonLat } from "./geo.ts";
 import { formatDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 import { ASK_TIME_LIMIT_MS, parseRetryAfter, withTimeLimit } from "./api.ts";
@@ -651,7 +651,8 @@ export function nameSender(
 
 /**
  * Where a picked place goes, or null if it is outside the map's area (the
- * API fences results to the box, so that is a result to refuse, not trust).
+ * API fences results to the box, so that is a result to refuse, not trust),
+ * once the site has said what its area is (lib/geo.ts knownOutside).
  * The point keeps the name it was found by: `remember` is the namer's.
  * `entrance` moves a station to its bike entrance (railData.ts,
  * stationEntranceForPlace), where a tap on the station would put it; the
@@ -662,7 +663,7 @@ export function placeFromSearch(
   remember: (point: LonLat, name: string, label: string) => void,
   entrance?: (found: Place) => LonLat | null,
 ): LonLat | null {
-  if (!insideCoverage([found.lon, found.lat])) return null;
+  if (knownOutside([found.lon, found.lat])) return null;
   const moved = entrance?.(found) ?? null;
   const point: LonLat = moved && insideCoverage(moved) ? moved : [found.lon, found.lat];
   remember(point, found.name, found.label);

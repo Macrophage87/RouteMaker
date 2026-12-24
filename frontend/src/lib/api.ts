@@ -1950,6 +1950,18 @@ export function requestRoute(
   );
 }
 
+/** Whether the planner was busy, failed or was not reached: it did not look, so this is never "there is none". */
+export const unanswered = (error: Pick<RouteError, "status">): boolean => error.status === 0 || error.status === 429 || error.status >= 500;
+
+/** A request in the background: a busy planner is asked once more, after its own Retry-After, while `live`. */
+export async function askTwice(ask: () => Promise<RouteResult>, live: () => boolean = () => true): Promise<RouteResult> {
+  const first = await ask();
+  if (first.ok || !unanswered(first.error) || first.error.retryAfterS === undefined || first.error.noAutoResend) return first;
+  const waitMs = Math.max(1, first.error.retryAfterS) * 1000;
+  await new Promise((resolve) => setTimeout(resolve, waitMs));
+  return live() ? ask() : first;
+}
+
 async function sendRoute(
   points: readonly LonLat[],
   preset: PresetId,
