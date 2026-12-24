@@ -1558,10 +1558,10 @@ if (mine(1)) {
   await p.close();
 }
 if (mine(9)) {
-  // With a route shown and the points compact, the choice is still there (it sits outside what Edit points hides).
+  // On a computer the points stay open with a route shown, the choice with them (a phone's ride card has its own button).
   const p = await open({ ride: false });
   const compact = await p.eval("(() => { const s = document.querySelector('#points-search'); const t = document.querySelector('fieldset.loop-ways'); return { searchHidden: s.hidden, box: !!t && t.getBoundingClientRect().height > 0 }; })()");
-  check("loop first: with a route shown and the points compact, the search stays open (more stops by search) and How the ride ends stays", !compact.searchHidden && compact.box, JSON.stringify(compact));
+  check("loop first: with a route shown on a computer, the search stays open (more stops by search) and How the ride ends stays", !compact.searchHidden && compact.box, JSON.stringify(compact));
   // The Plan button: first in the bar, current on the planner, returns from a sheet to the planner's heading.
   const bar = await p.eval("[...document.querySelectorAll('.bar-button')].map((x) => ({ text: x.querySelector('span').textContent, current: x.getAttribute('aria-current') }))");
   check("plan: five buttons, Planner first and current on the planner, the others not", bar.length === 5 && bar[0].text === "Planner" && bar[0].current === "true" && bar.slice(1).every((x) => !x.current), JSON.stringify(bar));
@@ -4778,8 +4778,6 @@ if (mine(1)) {
 // ---- The Mass Ride's stops on federal land and its parkway stretches (item 239) ----
 if (mine(6)) {
   const p = await open({ route: S_MASS_FEDERAL, hash: hashFor("mass-ride", 0) });
-  // The points list is behind "Edit points" once a route is shown (312).
-  await p.eval("(() => { const b = document.querySelector('.edit-points'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); return true; })()");
   await p.waitFor("!!document.querySelector('ol.points .point-federal')", 10000);
   const rows = await p.eval(`[...document.querySelectorAll('ol.points li')].map((li) => ({ role: li.querySelector('.point-name')?.textContent,
     warning: li.querySelector('.point-federal')?.textContent ?? null, beforeRemove: !!li.querySelector('.point-federal + button'),
