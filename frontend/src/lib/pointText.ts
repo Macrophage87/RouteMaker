@@ -139,7 +139,7 @@ export function emptyPlanHint(loop: boolean, accessMode = false, touch = false):
 }
 
 /**
- * How to change points already placed: the end of the hint before any point, and the whole of Points' Info once
+ * How to change points already placed: the end of the hint before any point, and the whole of the tips once
  * there are points (the correctness review's N5: the start-up words read wrong with points placed). One short
  * line each (P8: it was one 524-character paragraph), the phone's gestures first on a phone; the keyboard's lines
  * on a computer, and in accessibility mode on any device.

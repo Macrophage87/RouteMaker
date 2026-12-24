@@ -145,42 +145,52 @@ interface TipsBodyProps {
   onKeys?: () => void;
 }
 
-/** The how-to, the accessibility mode's switch, Plan's keys and the install offer: Go's Tips, and Plan's in the map's Help. */
-const TipsBody = planScoped(function TipsBody({ points, loopVias, accessMode, coverageShown, toggleAccessMode, announce, onKeys }: TipsBodyProps) {
+/** The how-to, the accessibility mode's switch and the install offer: Go's Tips, and Plan's in the map's Help. */
+const TipsBody = planScoped(function TipsBody({ points, loopVias, accessMode, coverageShown, announce, children }: Omit<TipsBodyProps, "onKeys" | "toggleAccessMode"> & { children?: ReactNode }) {
   // A finger as the main pointer: the tips say tap and press and hold, not click (P8).
   const touch = looksLikePhone();
   return (
     <>
-      <p className="hint">{t("Bike routes from Pittsburgh to Richmond, and in Southwest Florida. No sign-in needed.")}</p>
+      {points === 0 && <p className="hint">{t("Bike routes from Pittsburgh to Richmond, and in Southwest Florida. No sign-in needed.")}</p>}
       {/* The start-up how-to before any point; with points, how to change them (the correctness review's N5). */}
       {/* One short line each, the phone's gestures on a phone (P8: it was one 524-character paragraph). */}
       <HintLines lines={points > 0 ? editingTips(accessMode, touch) : emptyPlanHint(loopVias, accessMode, touch)} />
       {coverageShown && <p className="hint">{t("Gray areas are outside what RouteMaker covers.")}</p>}
       <HintLines lines={infoHelp(accessMode, false, touch)} />
       <p className="hint">{t(ACCESS_HELP)}</p>
-      <button type="button" className="link access-toggle" aria-pressed={accessMode} onClick={() => toggleAccessMode(false)}>
-        {t(ACCESS_LABEL)}
-      </button>
-      {/* Plan's keys (lib/planKeys.ts), on a computer: "?" opens the same sheet. */}
-      {onKeys && !touch && (
-        <button type="button" className="link plan-keys-open" aria-haspopup="dialog" onClick={onKeys}>
-          {t("Keyboard shortcuts")}
-        </button>
-      )}
+      {children}
       <InstallOffer idBase="tips-install" compact onSay={announce} />
     </>
   );
 });
 
-/** Plan's tips, in the map's Help panel (MapView's `help`; lib/mapInfo.ts), under its guides button. */
-export const PlanTips = planScoped(function PlanTips({ ...props }: TipsBodyProps) {
+const AccessToggle = planScoped(function AccessToggle({ accessMode, toggleAccessMode }: Pick<TipsBodyProps, "accessMode" | "toggleAccessMode">) {
   return (
-    <>
-      <p>
-        <strong>{t("Tips")}</strong>
-      </p>
-      <TipsBody {...props} />
-    </>
+    <button type="button" className="link access-toggle" aria-pressed={accessMode} onClick={() => toggleAccessMode(false)}>
+      {t(ACCESS_LABEL)}
+    </button>
+  );
+});
+
+/**
+ * Plan's tips, in the map's Help panel (MapView's `help`; lib/mapInfo.ts), under its guides button: closed, so Help is
+ * no wall of text and the map's credits stay near, with the accessibility mode's switch and Plan's keys beside them.
+ */
+export const PlanTips = planScoped(function PlanTips({ toggleAccessMode, onKeys, ...props }: TipsBodyProps) {
+  return (
+    <div className="help-tips">
+      <details>
+        <summary>{t("Tips")}</summary>
+        <TipsBody {...props} />
+      </details>
+      <AccessToggle accessMode={props.accessMode} toggleAccessMode={toggleAccessMode} />
+      {/* Plan's keys (lib/planKeys.ts), on a computer: "?" opens the same sheet. */}
+      {onKeys && !looksLikePhone() && (
+        <button type="button" className="link plan-keys-open" aria-haspopup="dialog" onClick={onKeys}>
+          {t("Keyboard shortcuts")}
+        </button>
+      )}
+    </div>
   );
 });
 
@@ -252,7 +262,7 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
               {t("Redo")}
             </button>
           )}
-          {/* The how-to, behind Tips (it was "More tips" under the tools, then "Info": P12). Plan's is in the map's Help. */}
+          {/* The how-to, behind Tips (P12). Plan's is in the map's Help. */}
           {!plan && (
             <button type="button" className="secondary icon-button tips-toggle" aria-expanded={tips} aria-controls={tipsId} onClick={() => setTips(!tips)}>
               <Icon name="info" />
@@ -267,7 +277,9 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
       </span>
       {!plan && (
         <div id={tipsId} className="tips-body more-tips" hidden={!tips}>
-          <TipsBody points={points.length} loopVias={loopVias} accessMode={accessMode} coverageShown={coverageShown} toggleAccessMode={toggleAccessMode} announce={announce} />
+          <TipsBody points={points.length} loopVias={loopVias} accessMode={accessMode} coverageShown={coverageShown} announce={announce}>
+            <AccessToggle accessMode={accessMode} toggleAccessMode={toggleAccessMode} />
+          </TipsBody>
         </div>
       )}
       {loop && (

@@ -179,7 +179,7 @@ test("accessibility mode off: the hints say to turn it on, not to use Map tools 
     assert.doesNotMatch(hint, /Map tools/);
   }
   const tips = editingTips().join(" ");
-  // In More tips, whose own line says where the switch is, so not here (the spec review's SF4).
+  // In the tips, whose own line says where the switch is, so not here (the spec review's SF4).
   assert.match(tips, /the arrow keys move the map; turn on accessibility mode, then use "Add point at map center" in Map tools\./);
   assert.doesNotMatch(tips, /first button/);
   assert.match(editingTips(true).join(" "), /use "Add point at map center" in Map tools\. Ctrl\+Z/);
