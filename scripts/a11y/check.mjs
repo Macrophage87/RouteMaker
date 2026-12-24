@@ -5616,7 +5616,7 @@ if (mine(8)) {
   await p.close();
 }
 // ---- TRANSIT-ASSIST: an infrequent departure, cutting it close (the owner, 2026-10-12) ----
-if (mine(3)) {
+if (mine(4)) {
   const p = await newPage(b, { width: 390, height: 844, mobile: true });
   await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   // The plan for the ride type asked for (not the request's number: the chip can be pressed before the plan to the
@@ -5657,6 +5657,12 @@ if (mine(3)) {
     /Cutting it close\. Departs in \d{2}:\d{2}, scheduled; time to spare \d{2}:\d{2}\./.test(first.timer) && /^MARC \d{1,2}:\d{2} [AP]M scheduled · in \d{2}:\d{2} · \d{2}:\d{2} spare$/.test(first.label) && first.labelHidden === "true" && !first.live && later !== first.label,
     JSON.stringify({ first, later }));
   check("transit (Go): both systems' timetables are credited", /WMATA GTFS \(scheduled times\); MDOT MTA GTFS \(scheduled times\)/.test(first.credit), first.credit);
+  // At 200% text the label wraps rather than running off both edges and under the zoom buttons.
+  await p.eval("document.documentElement.style.fontSize = '200%'; true");
+  await sleep(300);
+  const big = await p.eval("(() => { const e = document.querySelector('.departure-label span').getBoundingClientRect(); return { width: Math.round(e.width), of: innerWidth }; })()");
+  check("transit (Go): at 200% text the map's departure label takes no more than half the screen's width", big.width > 0 && big.width <= big.of / 2, JSON.stringify(big));
+  await p.eval("document.documentElement.style.fontSize = ''; true");
   await p.shot(`${SHOTS}/transit_departure.png`);
   await p.close();
 }

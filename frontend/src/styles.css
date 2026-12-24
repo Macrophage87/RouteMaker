@@ -9304,7 +9304,10 @@ details.fold > summary .icon {
   font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.3;
-  white-space: nowrap;
+  /* Two short lines, not one long one that ran under the zoom buttons and, at 200% text, off both edges of a
+     phone; never over about half its width. Our defaults, unmeasured. */
+  max-width: min(14em, 48vw);
+  text-align: center;
   font-variant-numeric: tabular-nums;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
 }
