@@ -1301,6 +1301,12 @@ button.secondary {
   background: #b91c1c;
 }
 
+/* The route's ends over a closure's sign (z-index 3), which hid them (the owner, 2026-12-24). */
+.pin-start,
+.pin-end {
+  z-index: 4;
+}
+
 /* A stop ("pin-via" is its older name) is a numbered stop on the way, not an end: smaller than the ends, filled
    with the route's blue and a white number, so it stands well apart from a via point's small hollow ring (Stephen
    2026-10-24: "a greater distinction between stops and via points"). */

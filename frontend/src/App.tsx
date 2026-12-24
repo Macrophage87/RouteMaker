@@ -6094,13 +6094,16 @@ export function App() {
     const panel = panelRef.current?.getBoundingClientRect();
     // Go's tapped-spot card (GoSpotDialog.tsx), while open: its pins and a stop's card are kept clear of it too.
     const spotCard = document.querySelector<HTMLElement>("dialog.go-spot[open]")?.getBoundingClientRect();
+    const plan = document.querySelector(".plan-map-bar")?.getBoundingClientRect();
     if (window.matchMedia(NARROW).matches) {
       // The attribution sits above the sheet on a phone (in Go beside the one scale, in Plan under two); leave room for
       // it too. Go's top bar covers the map's top: the route is framed below it, so neither end hides under it (the
       // 2026-11-12 backlog).
       const mapTop = mapRef.current?.getContainer().getBoundingClientRect().top ?? 0;
       const bar = document.querySelector(".go-top")?.getBoundingClientRect();
-      const top = bar && bar.height > 0 ? Math.max(40, bar.bottom - mapTop + 24) : 40;
+      // Plan's Save and Start buttons the same (the owner, 2026-12-24: the End pin opened under them).
+      const over = bar ?? plan;
+      const top = over && over.height > 0 ? Math.min(200, Math.max(40, over.bottom - mapTop + 24)) : 40;
       // Accessibility mode's bigger map controls (zoom, Map tools, the scale) on the right, and Go's column with Locate:
       // the route is framed clear of them (intuitiveness review, 2026-11-21: Map tools sat on the End pin).
       const tools = bar || document.documentElement.classList.contains(ACCESS_MODE_CLASS)
@@ -6117,7 +6120,9 @@ export function App() {
     const dock = document.querySelector<HTMLElement>(".pc-dock");
     const docked = dock && getComputedStyle(dock).position === "fixed" ? dock.getBoundingClientRect() : null;
     const bottom = docked && docked.height > 0 ? window.innerHeight - docked.top + 30 : 60;
-    return { top: 60, bottom, right, left: (panel?.right ?? 0) + 40 };
+    // Clear of the Save and Start buttons over the map's top, taller with Large text, so no end hides under them.
+    const top = Math.min(200, Math.max(60, (plan?.bottom ?? 0) + 48));
+    return { top, bottom, right, left: (panel?.right ?? 0) + 40 };
   }, []);
 
   // On a phone, the map's bottom under the sheet: the map may move far enough for the area's edge to show above it.
