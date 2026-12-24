@@ -128,3 +128,20 @@ export function settingsSummary(preset: PresetId, dials: Dials): string {
 export function settingsSummarySpoken(preset: PresetId, dials: Dials): string {
   return rideSummaryParts(preset, dials, presetSaid).slice(1).join(", ");
 }
+
+/**
+ * The settings in a few words, on Plan's ride card (app/RideCard.tsx): when, the hills, and how many more are set
+ * ("Now, hills 8%, +1 more"). The traffic is the ride type's own (a change of it makes the type Custom), and the card's title
+ * says the loop. The button's description has them all (settingsSummarySpoken).
+ */
+export function settingsShort(preset: PresetId, dials: Dials): string {
+  const when = whenShort(dials.when, dials.startAt);
+  const hills = hillsShort(dials.hills, seeksClimbs(preset));
+  const bare = onFoot(preset) || runs(preset);
+  const rest = rideSummaryParts(preset, { ...dials, loop: undefined })
+    .slice(bare ? 1 : 2)
+    .filter((part) => part !== when && part !== hills);
+  const said = [when, ...(bare ? [] : [seeksClimbs(preset) && dials.hills > 10 ? hills : t("hills {grade}%", { grade: hillsGradePosition(dials.hills) })])];
+  const text = [...said, ...(rest.length > 0 ? [t("+{count} more", { count: rest.length })] : [])].join(", ");
+  return text.slice(0, 1).toUpperCase() + text.slice(1);
+}

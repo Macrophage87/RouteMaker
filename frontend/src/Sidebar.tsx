@@ -19,7 +19,7 @@ import type { QuickFigure } from "./lib/quickFigures.ts";
 
 // The parts a test renders are written with createElement in lib/sidebarParts.ts (node's test runner
 // reads .ts, not .tsx); App.tsx takes them from here with the rest.
-export { HighContrastShortcut, Fold, JunctionLegend, PlannerZoomNotice, RideSettings } from "./lib/sidebarParts.ts";
+export { Fold, JunctionLegend, RideSettings } from "./lib/sidebarParts.ts";
 
 /** The four quick figures: a label and a figure each, as a description list. */
 export function QuickFigures({ figures }: { figures: readonly QuickFigure[] }) {

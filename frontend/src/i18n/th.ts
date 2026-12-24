@@ -1582,7 +1582,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This road piece:": "ถนนช่วงนี้:",
   "Back to {title}": "กลับไป {title}",
   "Loading places to see…": "กำลังโหลดที่น่าสนใจ…",
-  "Planning a {ride} route…": "กำลังคำนวณเส้นทาง{ride}…",
+  "Planning your {ride} route…": "กำลังคำนวณเส้นทาง{ride}…",
   "The planner is busy; trying again in {time}.": "ตัววางแผนไม่ว่าง ลองใหม่ในอีก {time}",
   "Busy; long trips wait their turn.": "ระบบไม่ว่าง เส้นทางไกลต้องรอคิว",
   "Choose a station": "เลือกสถานี",

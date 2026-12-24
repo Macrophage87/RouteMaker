@@ -172,16 +172,6 @@ export function listenForPopupSay(listener: (text: string) => void): () => void 
 /** The bottom bar's landmark name: the pages of the panel it switches between. */
 export const BAR_NAME = t("Panel pages");
 
-/**
- * Parts built and ready to place, both decided OFF (OWNER-DECISIONS 384, items 3 and 4);
- * flip a flag to show one in the planner.
- * - `zoomNotice`: the one-line zoom notice ("Zoom in to see traffic stress on
- *   roads...") over the points; the notice lives in the Map layers sheet.
- * - `highContrastShortcut`: the High contrast on/off in the planner; the switch is
- *   in the Map layers sheet and the Settings sheet.
- */
-export const PLANNER_EXTRAS = { zoomNotice: false, highContrastShortcut: false } as const;
-
 /** The line in the Map layers sheet for every ride type but Mass Ride (mockup v3, Layers). */
 export const MASS_RIDE_LAYERS_NOTE = t("Mass Ride has its own layers, such as federal land.");
 
@@ -430,31 +420,4 @@ export function sheetEscape(event: SheetKeyEvent, onBack: () => void, sheet: unk
  */
 export function noticeSaidElsewhere(notice: string | null, plannerShown: boolean): boolean {
   return notice !== null && notice !== "" && !plannerShown;
-}
-
-/** The parts of an element the compact points' focus rescue reads. */
-export interface FocusContainer {
-  contains(node: unknown): boolean;
-}
-
-/**
- * When a route arrives the points compact, hiding the search and the point
- * tools. If the focus was in them, it would drop to the page
- * (a hidden element cannot hold it): it goes to "Edit points" instead, which
- * opens them again (the review's B1). True when it moved the focus.
- */
-export function rescueCompactFocus(state: {
-  wasCompact: boolean;
-  compact: boolean;
-  /** What had the focus before the render that compacted the points. */
-  before: unknown;
-  /** The parts that are hidden while compact. */
-  hidden: ReadonlyArray<FocusContainer | null>;
-  editPoints: { focus(): void } | null;
-}): boolean {
-  const { wasCompact, compact, before, hidden, editPoints } = state;
-  if (!compact || wasCompact || before === null || editPoints === null) return false;
-  if (!hidden.some((part) => part !== null && part.contains(before))) return false;
-  editPoints.focus();
-  return true;
 }

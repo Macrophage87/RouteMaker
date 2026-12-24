@@ -1582,7 +1582,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This road piece:": "Mòso wout sa a:",
   "Back to {title}": "Tounen nan {title}",
   "Loading places to see…": "Ap chaje kote pou wè…",
-  "Planning a {ride} route…": "Ap kalkile yon wout {ride}…",
+  "Planning your {ride} route…": "Ap kalkile yon wout {ride}…",
   "The planner is busy; trying again in {time}.": "Planifikatè a okipe; n ap eseye ankò nan {time}.",
   "Busy; long trips wait their turn.": "Okipe; long vwayaj yo ap tann tou yo.",
   "Choose a station": "Chwazi yon estasyon",

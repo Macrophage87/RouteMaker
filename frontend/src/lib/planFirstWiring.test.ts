@@ -17,7 +17,7 @@ test("Plan routes on its Route button; Go routes at once; a link, a file or Undo
   // A link and an opened file are routed as they open.
   assert.ok((app.match(/forgetDrawn\(\);\s*setRouteAsk\(\(n\) => n \+ 1\);/g) ?? []).length >= 2);
   // The Route button says "Planning route", and Cancel stops the request and keeps the plan.
-  assert.match(app, /const pressRoute = \(\) => \{\s*sendNow\.current = true;\s*setRouteAsk\(\(n\) => n \+ 1\);\s*announce\(PLANNING_SAID\);/);
+  assert.match(app, /const pressRoute = \(\) => \{\s*setCardOpen\(null\);\s*sendNow\.current = true;\s*setRouteAsk\(\(n\) => n \+ 1\);\s*announce\(PLANNING_SAID\);/);
   assert.match(app, /const cancelRouting = \(\) => \{\s*scheduler\.current\?\.clear\(\);/);
 });
 
@@ -101,6 +101,5 @@ test("the panel: the plan in words as its description, Route with Enter or Ctrl+
   assert.match(panel, /if \(!\(event\.ctrlKey \|\| event\.metaKey\) && event\.target !== event\.currentTarget\) return;/);
   assert.match(panel, /<progress className="planning" aria-label=\{t\("Planning route: \{step\}", \{ step: routing\.step \}\)\} \/>/);
   assert.match(panel, /Cancel/);
-  // It follows the points and the ride, above the route; on a phone with a route, where the route comes first, on top.
-  assert.match(app, /\{\(order\[0\] === "route" \? \[planPanel, \.\.\.order\.map\(\(id\) => sections\[id\]\)\] : order\.flatMap\(\(id\) => \(id === "route" \? \[planPanel, sections\[id\]\] : \[sections\[id\]\]\)\)\)\}/);
+  // Where it stands among the points, the ride and the route: rideCard.test.tsx renders it.
 });

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
-import { openApp, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
+import { openApp, openPoints, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
 import { choose, click } from "./testSupport/render.ts";
 
 const FOUR = "#p=-77.05000,38.90000;-77.04000,38.91000;-77.03000,38.90500;-77.02000,38.92000&preset=default&v=2";
@@ -12,6 +12,13 @@ const site = (own: Answer = () => undefined): Answer => async (path, body: any) 
   (await own(path, body)) ?? (path === "/api/me" ? { signed_in: true } : path === "/api/route" ? plannedRoute(body.points) : null);
 
 const bodies = (page: Page, path: string) => page.asked.filter((r) => r.path === path).map((r) => r.body);
+
+/** A point's button, on the points opened from a phone's ride card. */
+const inPoints = async (page: Page, name: string) =>
+  page.until(async () => {
+    await openPoints(page);
+    return page.all("button", name)[0];
+  });
 
 /** Presses a button once it is there. */
 const press = async (page: Page, name: string | RegExp) => click(await page.until(() => page.all("button", name)[0]));
@@ -38,7 +45,7 @@ async function openLink(page: Page, hash: string) {
   await act(async () => {
     window.location.hash = hash;
   });
-  await page.until(() => page.all("button", "Remove Stop 2")[0]);
+  await inPoints(page, "Remove Stop 2");
 }
 
 const points = () => new URLSearchParams(window.location.hash.slice(1)).get("q");
@@ -67,7 +74,7 @@ test("a saved route ending at a station keeps its end, though another way in is 
   const quicker: Answer = (path) => (path === "/api/nearest" ? { by: "riding", places: [{ distance_m: 900, time_s: 400 }, { distance_m: 500, time_s: 100 }] } : undefined);
   const page = await openApp({ mode: "plan", answer: site((path, body) => quicker(path, body) ?? kept(line)(path, body)) });
   await openCommute(page);
-  await page.until(() => page.all("button", "Remove End")[0]);
+  await inPoints(page, "Remove End");
   await page.wait(500);
   assert.ok(!page.text().includes("quicker to reach by bike"), "the end was moved");
 });
@@ -115,7 +122,7 @@ test("a saved GPX file read late does not come onto a plan opened meanwhile", as
     read();
     await page.wait(300);
     assert.equal(points(), opened);
-    assert.ok(page.all("button", "Remove Stop 2")[0]);
+    assert.ok(await inPoints(page, "Remove Stop 2"));
   } finally {
     Blob.prototype.text = text;
   }
@@ -165,7 +172,8 @@ test("the way round a closure does not come onto another plan opened meanwhile",
 
 test("Best order asks at the rider's own speed", async () => {
   const page = await openApp({ mode: "plan", stored: { "routemaker.speed": "8" }, hash: FOUR, answer: site() });
-  await press(page, "Best order");
+  await click(await inPoints(page, "Best order"));
+  await page.until(() => bodies(page, "/api/route")[0] && bodies(page, "/api/stop-order")[0]);
   assert.equal(bodies(page, "/api/stop-order")[0]?.cycling_speed_kmh, bodies(page, "/api/route")[0].cycling_speed_kmh);
   assert.ok(bodies(page, "/api/stop-order")[0].cycling_speed_kmh > 0);
 });
@@ -200,7 +208,7 @@ test("a Group Ride changed after its link went out is asked about before it goes
   };
   await share();
   assert.equal(sent.length, 1, "its first link goes out unasked");
-  await press(page, "Remove Stop 2");
+  await click(await inPoints(page, "Remove Stop 2"));
   await press(page, "Update route");
   await share();
   assert.ok(asked(), "changed since");

@@ -316,7 +316,7 @@ test("Undo or Redo that runs out hands the focus to the other, or the Points hea
   const rescue = app.slice(app.indexOf("const historyPress = useRef"), app.indexOf("}, [can]);"));
   // The decision is afterHistoryStep's (lib/rideFocus.test.ts runs it); here, that App asks it.
   assert.match(rescue, /const where = afterHistoryStep<Element>\(\{ button: press\.button, other \}, document\.activeElement, document\.body, usable\);/);
-  assert.match(rescue, /\(where === "other" \? other : pointsHeadingRef\.current\)\?\.focus\(\);/);
+  assert.match(rescue, /focusPoint\(where === "other" \? other : pointsHeadingRef\.current\);/);
   // A press that changed nothing is dropped after its render.
   assert.match(app, /useEffect\(\(\) => \{\s*historyPress\.current = null;\s*\}\);/);
 });

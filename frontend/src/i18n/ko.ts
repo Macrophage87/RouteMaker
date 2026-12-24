@@ -1582,7 +1582,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This road piece:": "이 도로 구간:",
   "Back to {title}": "{title}(으)로 돌아가기",
   "Loading places to see…": "볼거리를 불러오는 중…",
-  "Planning a {ride} route…": "{ride} 경로 계산 중…",
+  "Planning your {ride} route…": "{ride} 경로 계산 중…",
   "The planner is busy; trying again in {time}.": "플래너가 바쁩니다. {time} 후 다시 시도합니다.",
   "Busy; long trips wait their turn.": "혼잡합니다. 장거리 경로는 순서를 기다립니다.",
   "Choose a station": "역 고르기",

@@ -3,7 +3,6 @@
 // so the DOM, the focus and every announcement are as they were. App.tsx keeps the state and the effects.
 import type { RidingSpeedControl } from "../lib/ridingSpeed.ts";
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
-import type { StressAvailability } from "../MapView.tsx";
 import { ACCESS_HELP, ACCESS_LABEL } from "../lib/accessMode.ts";
 import { t } from "../lib/i18n.ts";
 import { infoHelp } from "../lib/roadInfo.ts";
@@ -13,7 +12,6 @@ import type { LonLat } from "../lib/geo.ts";
 import { maxPointsFor } from "../lib/tripStops.ts";
 import { YOUR_LOCATION } from "../lib/appMode.ts";
 import { presetLabel, type PresetId } from "../lib/presets.ts";
-import { accessibilityOn, paletteSetByAddress, setAccessibility } from "../stressStyle.js";
 import { DialsPanel } from "../DialsPanel.tsx";
 import { loopWay, loopWays, withLoopWay, type LoopView } from "../lib/loop.ts";
 import { BEST_ORDER_LABEL } from "../lib/stopOrder.ts";
@@ -28,14 +26,14 @@ import { PlaceSearch } from "../PlaceSearch.tsx";
 import { approximateHint, type Fix, type locateSupport } from "../lib/geolocation.ts";
 import type { usePlaceNames } from "../usePlaceNames.ts";
 import { pointRows, type Place, type PlaceChoice } from "../lib/geocode.ts";
-import { VIA_MARKS, namePoints } from "../lib/pointKinds.ts";
+import { VIA_MARKS, namePoints, pointNoted } from "../lib/pointKinds.ts";
 import { SaveOwnRideType, ShareSettings } from "../SaveOwnRideType.tsx";
 import { matchingOwn, useCreateRequests, useOwnRideTypes } from "../lib/ownRideTypes.ts";
 import { GoStartsOn, type GoDefault } from "../lib/rideTypeCards.ts";
-import { HighContrastShortcut, PlannerZoomNotice, RideSettings } from "../Sidebar.tsx";
+import { RideSettings } from "../Sidebar.tsx";
 import { Icon } from "../Icon.tsx";
-import { PLANNER_EXTRAS, searchLede } from "../lib/sidebar.ts";
-import { settingsSummary, settingsSummarySpoken } from "../lib/rideSummary.ts";
+import { searchLede } from "../lib/sidebar.ts";
+import { settingsShort, settingsSummary, settingsSummarySpoken } from "../lib/rideSummary.ts";
 import { InstallOffer } from "../InstallableApp.tsx";
 import { IosLocationHelp } from "../IosLocationHelp.tsx";
 import { planScoped } from "../lib/planScope.ts";
@@ -46,11 +44,7 @@ export interface PointsSectionProps {
   /** Plan's bike loop from a start and a distance (BikeLoopPicker), or null; it hides itself where it does not apply. */
   bikeLoop?: ReactNode;
   pointsHeadingRef: RefObject<HTMLHeadingElement | null>;
-  zoom: number | null;
-  stressVisible: boolean;
-  stress: StressAvailability;
   pointsSearchRef: RefObject<HTMLDivElement | null>;
-  compactPoints: boolean;
   points: LonLat[];
   loopVias: boolean;
   geoGate: PlaceNames["gate"];
@@ -84,7 +78,6 @@ export interface PointsSectionProps {
   preset: PresetId;
   /** Mass Ride's "no point is on federal land" line, or nothing. */
   federalPlanner: ReactNode;
-  pointsEditRef: RefObject<HTMLDivElement | null>;
   reverseButton: RefObject<HTMLButtonElement | null>;
   reverse: () => void;
   reverseHint: string | null;
@@ -114,7 +107,43 @@ export interface PointsSectionProps {
   tipsId: string;
   /** Enter in the empty Add a stop box: Route, as the map bar's (Plan's alone; undefined in Go). */
   onEnterRoute?: () => void;
+  /** On Plan's ride card (RideCard.tsx), whose top row is the section's shown heading: open, or folded away. */
+  card?: "open" | "folded" | null;
 }
+
+/**
+ * How the ride ends (OWNER-DECISIONS 388, 389: by the search, with no point placed too, not on Mass Ride), a three-way
+ * choice since Stephen's pick of 2026-11-13: One way, Loop (back by a different way), or Out and back (the same way
+ * back). It was the "Make it a loop" box. By the points, or in its own part of Plan's ride card (RideCard.tsx).
+ */
+export const LoopWays = planScoped(function LoopWays({ loop, loopHintId, preset, dials, commitDials }: Pick<PointsSectionProps, "loopHintId" | "preset" | "dials" | "commitDials"> & { loop: LoopView }) {
+  return (
+    <fieldset className="loop-ways" aria-describedby={loopHintId}>
+      <legend className="visually-hidden">{t("How the ride ends")}</legend>
+      {loopWays(preset).map(({ way, label }) => {
+        const checked = loopWay(dials, loop.implied) === way;
+        // A ride ending where it starts is a loop already: One way stays in the Tab order with the hint as its
+        // reason (the a11y review's N6), and a press changes nothing.
+        const stuck = loop.implied && way === "one-way";
+        return (
+          <label key={way} className={checked ? "loop-way chosen" : "loop-way"}>
+            <input
+              type="radio"
+              name={`${loopHintId}-way`}
+              checked={checked}
+              aria-disabled={stuck || undefined}
+              onChange={() => {
+                if (stuck) return;
+                commitDials(withLoopWay(dials, way, loop.implied));
+              }}
+            />
+            <span>{label}</span>
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+});
 
 /**
  * The planner's Points section (UI-CLEANUP, the approved mockup's Plan): its heading with Swap and Loop (and Go's
@@ -195,13 +224,16 @@ export const PlanTips = planScoped(function PlanTips({ toggleAccessMode, onKeys,
 });
 
 export const PointsSection = planScoped(function PointsSection(props: PointsSectionProps) {
-  const { bikeLoop, pointsHeadingRef, zoom, stressVisible, stress, pointsSearchRef, compactPoints, points, loopVias, geoGate, searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials, dials, accessMode, namer, located, removeAt, toggleExact, fronted, reorderPoint, pointWarnings, removeRefs, preset, federalPlanner, pointsEditRef, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere, undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive, plan, tips, setTips, tipsId, onEnterRoute } = props;
+  const { bikeLoop, pointsHeadingRef, pointsSearchRef, points, loopVias, geoGate, searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials, dials, accessMode, namer, located, removeAt, toggleExact, fronted, reorderPoint, pointWarnings, removeRefs, preset, federalPlanner, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere, undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive, plan, tips, setTips, tipsId, onEnterRoute, card } = props;
+  const folded = card === "folded";
+  const Heading = card ? "h3" : "h2";
   return (
     <section key="points" aria-labelledby="points-heading" className="points-section">
+      <div id="points-body" className="points-body" hidden={folded}>
       <div className="section-head">
-        <h2 id="points-heading" ref={pointsHeadingRef} tabIndex={-1}>
+        <Heading id="points-heading" className={card ? "visually-hidden" : undefined} ref={pointsHeadingRef} tabIndex={-1}>
           {t("Points")}
-        </h2>
+        </Heading>
         <div className="section-tools">
           {/* Swap (Reverse), beside Points (the mockup). In a loop of a start and one stop there is nothing to reverse:
               Plan leaves it out, its reason still read below (and said by the R key). Go's is aria-disabled, not
@@ -219,35 +251,8 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
               <span>{t("Swap")}</span>
             </button>
           )}
-          {/* How the ride ends (OWNER-DECISIONS 388, 389: by the search, with no point placed too, not on Mass Ride),
-              a three-way choice since Stephen's pick of 2026-11-13: One way, Loop (back by a different way), or Out and
-              back (the same way back). It was the "Make it a loop" box. */}
-          {loop && (
-            <fieldset className="loop-ways" aria-describedby={loopHintId}>
-              <legend className="visually-hidden">{t("How the ride ends")}</legend>
-              {loopWays(preset).map(({ way, label }) => {
-                const checked = loopWay(dials, loop.implied) === way;
-                // A ride ending where it starts is a loop already: One way stays in the Tab order with the hint as its
-                // reason (the a11y review's N6), and a press changes nothing.
-                const stuck = loop.implied && way === "one-way";
-                return (
-                  <label key={way} className={checked ? "loop-way chosen" : "loop-way"}>
-                    <input
-                      type="radio"
-                      name={`${loopHintId}-way`}
-                      checked={checked}
-                      aria-disabled={stuck || undefined}
-                      onChange={() => {
-                        if (stuck) return;
-                        commitDials(withLoopWay(dials, way, loop.implied));
-                      }}
-                    />
-                    <span>{label}</span>
-                  </label>
-                );
-              })}
-            </fieldset>
-          )}
+          {/* Folded, the card's own part has it: one group of radios at a time. */}
+          {loop && !folded && <LoopWays loop={loop} loopHintId={loopHintId} preset={preset} dials={dials} commitDials={commitDials} />}
           {/* No "Edit points" any more (v0.7.0): with a route the search and the point tools stay in view, and the
               plan panel holds Reset, and says the plan in words to a screen reader. */}
           {/* Undo and Redo, beside Swap and Loop (Plan streamline, Stephen 2026-10-17), where Plan's bar is not: in Plan
@@ -289,10 +294,6 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
           {loop.hint}
         </p>
       )}
-      {PLANNER_EXTRAS.zoomNotice && <PlannerZoomNotice zoom={zoom} shown={stressVisible && stress === "available"} />}
-      {PLANNER_EXTRAS.highContrastShortcut && (
-        <HighContrastShortcut on={accessibilityOn()} paletteFromAddress={paletteSetByAddress()} onChange={(on) => setAccessibility(on)} />
-      )}
       {/* Plan streamline (Stephen 2026-10-17): From, the points, To, and Add a stop with Best order beside it, each box
           with one job, in place of one search box and its Start / Destination / Stop choice. The boxes stay open with
           a route shown, so more stops can be added by search (Stephen 2026-10-14). */}
@@ -331,11 +332,17 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
       {/* Mass Ride planning covers DC only for now (OWNER-DECISIONS 418), in words beside the gray map. */}
       {isMassRide(preset) && <p className="hint mass-dc-only">{MASS_DC_ONLY}</p>}
       {federalPlanner}
-      <div id="points-edit" ref={pointsEditRef} hidden={compactPoints}>
-        {/* The two map-center actions (add a point, the road panel) are in Map tools, by the map's
-            zoom buttons (OWNER-DECISIONS 450; MapTools.tsx). */}
-        {/* The map-center tools are in Map tools (MapTools.tsx); Undo and Redo sit beside Points (Plan streamline). */}
       </div>
+      {/* Never folded away: a point's warning, and the notice under it. */}
+      {folded &&
+        pointWarnings.map(
+          (warning, i) =>
+            warning && (
+              <p key={i} className="notice">
+                {pointNoted(namePoints(points, VIA_MARKS.isVia, loopVias)[i], i, warning)}
+              </p>
+            ),
+        )}
       {/* Always rendered, empty when there is no notice: a live region that is created already holding
           its text is often not spoken (VoiceOver with Safari, NVDA with Firefox). */}
       <p className={notice ? "notice" : "notice notice-empty"} role={noticeLive ? "status" : undefined}>
@@ -581,6 +588,8 @@ export interface RideSectionProps {
   end?: ReactNode;
   /** Plan on a phone, a setting changed since the route was drawn: Done reads Update route (lib/sidebarParts.ts RideSettings). */
   onUpdate?: (() => void) | null;
+  /** On Plan's ride card (RideCard.tsx): the two buttons are its parts, in a few words. */
+  card?: boolean;
 }
 
 /**
@@ -588,14 +597,14 @@ export interface RideSectionProps {
  * (OWNER-DECISIONS 312; edit-route redesign, Stephen 2026-10-18: one press to the ride types, not Edit then Change).
  */
 export const RideSection = planScoped(function RideSection(props: RideSectionProps) {
-  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, popout, shown, go, onDone, onSaid, ask, end, onUpdate } = props;
+  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, popout, shown, go, onDone, onSaid, ask, end, onUpdate, card } = props;
   const ownList = useOwnRideTypes().list;
   // The rider's own ride type this is, if any (lib/ownRideTypes.ts): the popup is named for it.
   const matching = matchingOwn(ownList, preset, dials);
   const creates = useCreateRequests();
-  const presetsSection = typeCard ? <RideTypePicker key="presets" preset={preset} dials={dials} onChoose={choosePreset} go={go} /> : null;
+  const presetsSection = typeCard ? <RideTypePicker key="presets" preset={preset} dials={dials} onChoose={choosePreset} go={go} card={card} /> : null;
   return (
-    <RideSettings key="presets" summary={settingsSummary(preset, dials)} spoken={settingsSummarySpoken(preset, dials)} typeCard={presetsSection} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(preset) }), shown, openSignal: creates, onDone, ask, end, onUpdate } : undefined}>
+    <RideSettings key="presets" summary={settingsSummary(preset, dials)} spoken={settingsSummarySpoken(preset, dials)} typeCard={presetsSection} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(preset) }), shown, openSignal: creates, onDone, ask, end, onUpdate, short: card ? settingsShort(preset, dials) : undefined } : undefined}>
       {/* Create custom's name first, then the settings it names (intuitiveness review, Stephen 2026-11-21). */}
       {popout && <SaveOwnRideType preset={preset} dials={dials} matching={matching} create onSaid={onSaid} />}
       <DialsPanel
