@@ -15,12 +15,11 @@
 
 export const INSTALL_LABEL = "Install RouteMaker";
 export const INSTALL_HEADING = "Install the app";
-export const INSTALL_WHY =
-  "Installed, RouteMaker opens from your home screen in its own window, starts with no signal, and keeps the routes you keep for offline.";
+export const INSTALL_WHY = ["Opens from your home screen, in its own window.", "Starts with no signal.", "Keeps the routes you keep for offline."];
 export const IOS_INSTALL = "Press Share, then Add to Home Screen.";
 export const INSTALLED_NOTE = "RouteMaker is installed on this device.";
 export const INSTALLED_SAID = "RouteMaker is installed. Open it from your home screen or app list.";
-export const DISMISSED_SAID = "Not installed. The Install RouteMaker button is in Settings if you change your mind.";
+export const DISMISSED_SAID = "Not installed. You can still install it from Settings.";
 
 export type Offer = "button" | "ios" | "installed" | "none";
 

@@ -78,7 +78,7 @@ test("Signed out, Save route keeps the route on this device and offers Sign in t
       signIn={() => {}}
       keepHere={async () => {
         kept++;
-        return { said: "Kept for offline: A to B, with the map along it.", kept: true };
+        return { said: "Kept for offline: A to B, with its map.", kept: true };
       }}
     />,
   );

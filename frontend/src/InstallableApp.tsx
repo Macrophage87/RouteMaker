@@ -27,6 +27,7 @@ import {
   subscribeInstall,
 } from "./lib/installOffer.ts";
 import { t } from "./lib/i18n.ts";
+import { InfoLines } from "./SettingRow.tsx";
 import { afterMapDrawn } from "./lib/mapDrawn.ts";
 import { RECHECK_MS, fetchServerStatus, serverStatusLine, type ServerStatus } from "./lib/serverStatus.ts";
 
@@ -232,17 +233,15 @@ export function InstallOffer({ idBase, compact = false, onSay }: { idBase: strin
   const note = offer === "installed" ? (said === INSTALLED_SAID ? said : INSTALLED_NOTE) : offer === "none" ? said : "";
   const body = (
     <>
+      {!compact && (offer === "button" || offer === "ios") && <InfoLines lines={INSTALL_WHY} />}
       {offer === "button" && (
-        <>
-          {!compact && <p className="hint">{INSTALL_WHY}</p>}
-          <button type="button" className="install-app" onClick={() => void press()}>
-            {INSTALL_LABEL}
-          </button>
-        </>
+        <button type="button" className="install-app" onClick={() => void press()}>
+          {INSTALL_LABEL}
+        </button>
       )}
       {offer === "ios" && (
         <p className="hint install-ios">
-          {compact ? t("To install RouteMaker: ") : `${INSTALL_WHY} `}
+          {compact && t("To install RouteMaker: ")}
           {IOS_INSTALL}
         </p>
       )}

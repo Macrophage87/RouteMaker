@@ -386,8 +386,8 @@ test("Save's tag hints: the account's tags that begin with what is typed, none a
 
 test("a full account names the route unopened longest and asks before deleting it (the owner, 2026-11-07)", async () => {
   const propose = { id: 9, name: "Old loop", opened_at: "2026-09-02T12:00:00Z", created_at: "2026-08-01T12:00:00Z" };
-  assert.match(fullAsk(propose), /^You have 200 saved routes\. Delete "Old loop" to save this one\? You last opened it Sep 2, 2026\.$/);
-  assert.match(fullAsk({ ...propose, opened_at: null }), /It was saved Aug 1, 2026 and never opened\.$/);
+  assert.deepEqual(fullAsk(propose), ['Delete "Old loop" to save this one?', "Last opened Sep 2, 2026.", "An account holds 200 saved routes."]);
+  assert.equal(fullAsk({ ...propose, opened_at: null })[1], "Saved Aug 1, 2026, never opened.");
   const full = async () => new Response(JSON.stringify({ error: "You have 200 saved routes", code: "full", propose }), { status: 409 });
   const outcome = await saveRoute("", { name: "x", source: "plan", line: [], distance_m: 1, inputs: { hash: "", points: [], preset: "default", dials: {} } }, full, "t");
   assert.ok(!outcome.ok && outcome.full && outcome.propose?.id === 9);

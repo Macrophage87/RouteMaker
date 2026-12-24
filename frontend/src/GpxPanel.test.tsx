@@ -184,3 +184,14 @@ test("Send to Wahoo and Garmin: where neither account takes it, the FIT course i
   assert.ok(await sendCourseToGarmin(ROUTE, POINTS, null, "http://localhost"));
   assert.deepEqual(calls.map((c) => c.name), ["routemaker-default-1_9mi.fit"]);
 });
+
+test("an opened file: what needs a look first, then what became of it, one fact a line", async () => {
+  const far = LINE.map(([lon, lat]) => [lon, lat + 0.05] as LonLat);
+  const imported = { points: POINTS, preset: null, source: "track", reference: far, referenceM: 42_400, name: "Sunday loop", notes: [{ kind: "joined", parts: 3 }] } as GpxPanelProps["imported"];
+  const screen = await render(panel({ imported }));
+  const lines = (list: Element) => [...list.querySelectorAll("li")].map((line) => line.textContent);
+  const [warned, facts] = [...screen.container.querySelectorAll('[role="status"] ul')];
+  assert.ok(lines(warned).includes("The faint line is the file's track."));
+  assert.equal(lines(warned).at(-1), "To match it, move or add points, or try another ride type.");
+  assert.deepEqual(lines(facts), ['"Sunday loop": a 26.3 mi (42.4 km) track.', "3 parts joined into one route."]);
+});

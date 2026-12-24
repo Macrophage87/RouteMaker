@@ -1830,6 +1830,13 @@ dialog.ride-types::backdrop {
 .hint-lines > span + span {
   margin-top: 5px;
 }
+.info-bullets.notice {
+  padding-left: 26px;
+}
+.gpx-import,
+.gpx-facts {
+  margin-top: 8px;
+}
 
 .dial-now {
   font-weight: 400;

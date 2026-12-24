@@ -3,8 +3,7 @@
  * lib/offlineKeep.ts). After a Remove the focus goes to the next row's Remove, or the heading.
  */
 import { createElement, useEffect, useId, useRef, useState, type RefObject } from "react";
-import { InfoButton } from "./SettingRow.tsx";
-import { Bullets } from "./lib/bullets.ts";
+import { InfoButton, InfoLines } from "./SettingRow.tsx";
 import { t } from "./lib/i18n.ts";
 import { installedApp } from "./lib/installedApp.ts";
 import { removeKept } from "./lib/offlineKeep.ts";
@@ -83,9 +82,7 @@ export const KeptRoutes = planScoped(function KeptRoutes({
         {compact && <InfoButton open={infoOpen} onToggle={() => setInfoOpen((was) => !was)} controls={`${id}-info`} about="routes kept for offline" />}
       </div>
       {compact && (
-        <div className="hint setting-info" id={`${id}-info`} hidden={!infoOpen}>
-          <Bullets text={`${KEPT_HOW()} ${KEPT_PRIVATE()} ${storageNote(kept, installedApp())}`} />
-        </div>
+        <InfoLines className="hint setting-info info-bullets" id={`${id}-info`} hidden={!infoOpen} lines={[KEPT_HOW(), KEPT_PRIVATE(), ...storageNote(kept, installedApp())]} />
       )}
       {routes !== null && routes.length > 0 && (
         <p className="hint" role="status">
@@ -128,7 +125,7 @@ export const KeptRoutes = planScoped(function KeptRoutes({
         </ul>
       )}
       {!compact && (
-        <Bullets className="hint" text={`${KEPT_PRIVATE()} ${storageNote(kept, installedApp())}`} />
+        <InfoLines lines={[KEPT_PRIVATE(), ...storageNote(kept, installedApp())]} />
       )}
     </section>
   );

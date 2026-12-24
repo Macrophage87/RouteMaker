@@ -10,6 +10,8 @@ import { t } from "./lib/i18n.ts";
 import { THEME_CHOICES, chooseTheme, readThemeChoice, type ThemeChoice } from "./lib/themeClock.ts";
 import { chooseUnits, switchUnitsInRide, units, type Units } from "./lib/units.ts";
 
+const UNITS_INFO = [t("Distances, speeds and heights, on screen and spoken."), t("The other units stay in brackets.")];
+
 /**
  * Settings > Display > Units (the owner, 2026-11-03: "have a metric mode in settings"): US (miles first, metric in
  * brackets) or Metric (kilometres first, US in brackets; Ride says metres and kilometres). Reloads, as Language does.
@@ -22,8 +24,8 @@ export function UnitsSetting({ idBase, saveNow, inRide = false }: { idBase: stri
     <SettingRow infoId={`${idBase}-units-info`} about="Units" info={
         // In a ride it switches at once (switchUnitsInRide), so no word of a reload there.
         inRide
-          ? t("Distances, speeds and heights, on screen and spoken. The other units stay in brackets.")
-          : t("Distances, speeds and heights, on screen and spoken. The other units stay in brackets. Changing it reloads the page.")
+          ? UNITS_INFO
+          : [...UNITS_INFO, t("Changing it reloads the page.")]
       }>
       <SettingSelect<Units>
         label={t("Units")}
@@ -71,7 +73,7 @@ export function ThemeSetting({ idBase }: { idBase: string }) {
     dark: t("Always dark"),
   };
   return (
-    <SettingRow infoId={`${idBase}-theme-info`} about="Colors" info={t("Sunrise and sunset: light by day, dark from sunset to sunrise, which also saves battery on most phones.")}>
+    <SettingRow infoId={`${idBase}-theme-info`} about="Colors" info={[t("Sunrise and sunset: light by day, dark by night."), t("Dark saves battery on most phones.")]}>
       <SettingSelect<ThemeChoice>
         label={t("Colors")}
         value={choice}
