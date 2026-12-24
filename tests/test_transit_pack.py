@@ -170,6 +170,22 @@ def test_a_schedule_being_packed_elsewhere_leaves_the_one_held_in_use(tmp_path, 
     assert new is not old and new == old
 
 
+def test_a_new_worker_uses_the_pack_before_while_another_packs(
+    tmp_path, monkeypatch, folder
+) -> None:
+    path = installed(tmp_path, doc_from())
+    old = transit._read(path)
+    path.write_text(json.dumps({**two_of(doc_from()), "built": "2026-12-01T00:00:00-05:00"}))
+    key = transit._copies(path)[0]
+    monkeypatch.setattr(transit, "_loaded", None)  # as a worker just forked
+    with (folder / transit._pack_name(path, key)).with_suffix(".lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert transit._read(path) == old
+        assert transit._read(path) == old, "still packing"
+    new = transit._read(path)
+    assert new != old and transit._loaded == (key, new)
+
+
 def stored_later(monkeypatch, *built: int) -> list[tuple]:
     """The database's copy, replaced by the next of `built` (days of December) each time it is
     opened, the last then staying; their keys."""
