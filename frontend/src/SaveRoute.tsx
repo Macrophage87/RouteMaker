@@ -255,7 +255,8 @@ export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), d
         {keepsHere && keptHere && said.text && signIn && (
           <>
             {" "}
-            <a className="save-route-sync" href="/auth/login" onClick={signIn}>
+            <a className="button save-route-sign-in save-route-sync" href="/auth/login" onClick={signIn}>
+              {!signInHasChoice() && <DiscordLogo />}
               {t("Sign in to sync")}
             </a>
           </>
