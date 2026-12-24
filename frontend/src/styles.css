@@ -13723,10 +13723,10 @@ button.weather-lead.weather-lead-quiet {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   min-height: 46px;
-  padding: 4px 9px;
+  padding: 4px 7px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -13737,7 +13737,7 @@ button.weather-lead.weather-lead-quiet {
 }
 
 .ride-card .ride-card-title .ride-card-part {
-  padding: 4px 12px;
+  padding: 4px 10px;
   font-weight: 700;
 }
 
@@ -13869,6 +13869,22 @@ button.weather-lead.weather-lead-quiet {
 
 /* The numbers over the card: a line of stress words with Details at its end, and the routes to choose from. */
 .plan-top .stats.totals {
+  gap: 0 0.6rem;
+  margin: 0;
+}
+
+.plan-top.plan-top .stats.totals dd,
+.plan-top.plan-top .stats.totals .stat-distance dd {
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.stat-other {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.plan-top .stress-main {
   margin: 4px 0 0;
 }
 
@@ -13888,6 +13904,14 @@ button.weather-lead.weather-lead-quiet {
 .plan-top .candidates {
   margin: 4px 0;
   padding: 0 12px;
+}
+
+.plan-top .candidate {
+  padding: 2px 0;
+}
+
+.candidate-time {
+  font-weight: 400;
 }
 
 .plan-top .candidates legend,
