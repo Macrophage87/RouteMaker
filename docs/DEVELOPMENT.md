@@ -6543,8 +6543,9 @@ puts it, at most two presses away.
   list, and its saves go one at a time (`favoritesSaver`). Never on the device or in a log;
   deleted with the account's `my_go` row. Signed out, the Home chip is unchanged.
   `tests/test_favorite_places.py`.
-- **Plan's panel**: the Points heading's row holds Swap (Reverse), Loop, Edit and Info (the
-  how-to, the access switch and Install, which were More tips); the Ride line shows its
+- **Plan's panel**: the Points heading's row holds how the ride ends and, while it can act, Swap (Reverse); the
+  how-to, the access switch, the keyboard shortcuts and Install (`PlanTips`) are in the map's Help panel, through
+  `MapView`'s `help`. Go's Edit route keeps its Tips button; the Ride line shows its
   summary as chips. The route: the totals and Info on one line, the stress bar, the Avoid
   notice as one line (`AvoidNotice`: the short line shown, the whole sentence read, Avoid it
   with its extra distance, Details) with the other warnings counted behind it
@@ -7447,7 +7448,7 @@ also its description, is `LOOP_FIRST_HINT` ("Place the starting point, then a st
 along the way."), and "Loop on." plus those words are said once (`LOOP_FIRST_SAID`, from
 `loopChangeSaid`, the one function the toggle, a ride-type change and undo or redo call; with
 no points the state alone is said: the loop on with what to place, or "Loop off."). Its hint id is
-a `useId()`. `emptyPlanHint` and `loneStartHint` say "check Make it a loop under the search". `DialsPanel` no longer has the toggle or a `points` prop.
+a `useId()`. `DialsPanel` no longer has the toggle or a `points` prop.
 
 **Stops in a loop (OWNER-DECISIONS 374).** With "Make it a loop" on, the page treats the ride as a
 cycle that starts and finishes at the first point, so no second point has to be stacked on the
@@ -7490,7 +7491,7 @@ stress penalties, and below the hills slider's middle its hills penalty, priced 
 refuses one (400). Otherwise it shows only with two or more stops to order (`stopsThatMove`): the points between the start and the end, or in a
 loop the rider chose every point after the start (a ride that already ends on its start keeps that
 end). On a shorter ride it could change nothing, so it is left out rather than shown disabled with a
-standing reason under every short ride's tools; More tips says when it appears (`editingTips`). If
+standing reason under every short ride's tools; the tips say when it appears (`editingTips`). If
 it leaves while it has the focus (an undo or a removal takes a stop away), the focus goes to Reverse
 beside it. A press sends the ride as a route request would (points, preset and dials, with the riding
 speed and the closure choices, `closureFields`; not the weight, which the order does not use, nor
