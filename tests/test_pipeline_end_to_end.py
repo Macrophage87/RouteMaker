@@ -1514,7 +1514,7 @@ def test_a_split_residential_street_is_counted_on_both_sides_and_a_bare_square_i
             source, tmp_path, urban=(1, 2, 3), volume=[line], skip=NOT_SWAPPED
         )
     assert {way: m.aadt for way, m in context.aadt_by_way.items()} == {1: 24000, 2: 24000}
-    assert "no traffic count on any main road in 1 map squares of VA, from 38.75,-77.25" in (
+    assert "no traffic count on any main road in 1 map square(s) of VA, from 38.75,-77.25" in (
         caplog.text
     )
 

@@ -3890,7 +3890,7 @@ def build_handlers(
             context.ways, state_of, context.aadt_by_way
         ).items():
             logger.warning(
-                "no traffic count on any main road in %d map squares of %s, from %s: does its "
+                "no traffic count on any main road in %d map square(s) of %s, from %s: does its "
                 'count file cover the whole map? (docs/OPERATIONS.md, "Traffic counts must '
                 'cover the whole map")',
                 len(squares),

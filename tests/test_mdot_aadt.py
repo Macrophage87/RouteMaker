@@ -227,6 +227,15 @@ class TestBothCarriageways:
         result, added = self.shared(ways, mdot_aadt.AGENCY)
         assert 3 not in added and set(result.matched) | set(added) == {1, 2}
 
+    def test_a_split_street_whose_class_changes_partway_keeps_both_sides(self) -> None:
+        # Wilson Point Road: a busier-class half overlaps the residential one's first 100 m.
+        ways = [
+            carriageway(1, WEST, highway="residential"),
+            carriageway(2, EAST, highway="residential"),
+            carriageway(3, [(EAST[0][0], 38.9709), (EAST[0][0], 38.9690)], highway="tertiary"),
+        ]
+        assert 1 in divided.count_sides(ways)
+
     def test_both_sides_of_a_short_split_round_an_island_take_it(self) -> None:
         # About 60 m, joined at both ends: Merrimac Drive's and Spencer Road's shape.
         south, north = (-77.07746, 38.9700), (-77.07746, 38.9706)

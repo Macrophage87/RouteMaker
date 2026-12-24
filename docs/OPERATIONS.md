@@ -5786,7 +5786,7 @@ the first host to run it is the first test of it.
    `reference/inputs` and install it with `--volume-source vdot --volume-year 2025
    --aadt-property ADT` **in place of** the old file, never beside it, in one run with every
    other state's `--volume`: `volume.json` is rewritten from the files given. The rebuild's log
-   warns `no traffic count on any main road in N map squares of VA` where a state's file falls
+   warns `no traffic count on any main road in N map square(s) of VA` where a state's file falls
    short (`states.uncounted_squares`). Some ground may have none published.
    New counts don't change reviewed ratings by themselves, but list roads whose count no longer
    fits the one they were rated on as "facts changed since rated".

@@ -196,8 +196,9 @@ def count_sides(ways: Iterable) -> set[int]:
     `small_loops` leaves out. Neither is a divided road to the stress reading, but one
     count is still the traffic of both sides.
 
-    A residential way beside a busier-class way of its name is a service lane (East-West
-    Highway's, Veirs Mill Road's): the count is the main road's, so the lane is no side."""
+    A residential way with a busier-class one-way way of its name beside at least half of it
+    is a service lane (East-West Highway's, Veirs Mill Road's): the count is the main road's,
+    so the lane is no side. Half, not a touch: a split street's class can change partway."""
 
     def name_of(tags):
         return street_name(tags["name"])
@@ -209,11 +210,13 @@ def count_sides(ways: Iterable) -> set[int]:
     busier = _cells(
         (w for w in candidates if w.tags["highway"] in BUSIER and name_of(w.tags) in names), name_of
     )
-    return sides - {
-        w.osm_id
-        for w in lanes
-        if _has_partner(w.osm_id, name_of(w.tags), _travel(w), busier, PAIR_M, any_direction=True)
-    }
+
+    def service_lane(way) -> bool:
+        name, steps = name_of(way.tags), list(_travel(way))
+        beside = sum(_alongside(way.osm_id, name, *s, busier, any_direction=True) for s in steps)
+        return 2 * beside >= len(steps)
+
+    return sides - {w.osm_id for w in lanes if service_lane(w)}
 
 
 def carriageway_pairs(ways: Iterable, names: Iterable[str] | None = None) -> set[int]:
@@ -262,16 +265,14 @@ def _cells(ways: Iterable, name_of) -> dict[tuple, list]:
     return cells
 
 
-def _has_partner(
-    osm_id, name, steps, cells, pair_m: float = PAIR_M, any_direction: bool = False
-) -> bool:
-    """Alongside an opposite same-named way (`any_direction`: or one running the same way)
-    at MIN_ALONGSIDE sample points, or at every point of a way too short to have that many."""
+def _has_partner(osm_id, name, steps, cells, pair_m: float = PAIR_M) -> bool:
+    """Alongside an opposite same-named way at MIN_ALONGSIDE sample points, or
+    at every point of a way too short to have that many."""
     steps = list(steps)
     need = min(MIN_ALONGSIDE, len(steps))
     hits = 0
     for lon, lat, ux, uy in steps:
-        if _alongside(osm_id, name, lon, lat, ux, uy, cells, pair_m, any_direction):
+        if _alongside(osm_id, name, lon, lat, ux, uy, cells, pair_m):
             hits += 1
             if hits >= need:
                 return True
