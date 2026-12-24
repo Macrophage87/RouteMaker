@@ -11564,14 +11564,24 @@ the carry-on commands it prints.
      --reference-tar s3://<bucket>/.../reference.tar --reference-sha256 <sum> "$RUN_URL"
    ```
 
-3. **Launch,** on a box with 128 GiB of memory and a 400 GB volume (guesses, for 10.6 million ways:
-   80 GB of memory, 260 GB of disk, 14 hours, scaled from the 3.8-million-way run of 2026-12-24):
+   Name the newest run that was sent after the last ratings were loaded: ratings loaded here since
+   its dump are not in it, and nothing on the box says so.
+3. **A box:** today's 64 GiB one cannot run it. Launch a new spot box from the same template ("The
+   box", above) with type **r7i.4xlarge** (128 GiB) and a **400 GiB** disk, stop it, and add its ARN
+   to the launcher's `ec2:StartInstances`/`ec2:StopInstances` and `ssm:SendCommand` ("The IAM
+   user's permissions", above). Not an X type: that family's spot limit is zero by default. The
+   sizes are guesses for 10.6 million ways (80 GB of memory, 260 GB of disk, 14 hours), scaled from
+   the 3.8-million-way run of 2026-12-24.
+4. **Launch,** on that spot box (the owner's choice; a reclaimed run carries itself on):
 
    ```sh
-   scripts/cloud/launch.sh --no-send --no-import --box on-demand --on-demand-instance-id <box> \
+   scripts/cloud/launch.sh --no-send --no-import --box spot --instance-id <new 128 GiB spot box> \
      --rebuild-memory 96G --disk-gb 280 --timeout-hours 47 --deadline-hours 36 \
      --places-limit-min 240 --report-wait-min 90 --rate-areas <the new areas> "$RUN_URL"
    ```
+
+   To carry the run on elsewhere, use the command the launcher printed: the limits and the areas to
+   rate are not in the bucket, so a shorter command loses them.
 
 | Option | Without it | Why a large map needs it |
 | --- | --- | --- |
@@ -11588,8 +11598,9 @@ the carry-on commands it prints.
 roads with the facts the raters' brief asks for and no level (`rating_export`;
 `src/core/rating_export.py` says what is in them), `to-rate-summary.json` (count the areas there),
 and `junctions-to-rate.jsonl.gz` with `junction-nodes.tsv` (`junction_export --unrated`). A failure
-is a warning and the map still arrives; until another run uses the box, the roads can be written
-there again by hand with `--schema staging`.
+is a warning, on the box and again here at the end with the missing files named, and the map still
+arrives; until another run uses the box, the roads can be written there again by hand with
+`--schema staging`.
 
 ### Topo lines and place search on the box
 
