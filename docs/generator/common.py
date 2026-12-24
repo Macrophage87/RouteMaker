@@ -18,12 +18,11 @@ _VERSION = tomllib.loads(_PYPROJECT.read_text(encoding="utf-8"))["project"]["ver
 VERSION = os.environ.get("DOCS_RELEASE", _VERSION)
 RELEASE = tuple(int(p) for p in VERSION.split("."))
 
-# The release whose map riders ride on. The map built 2026-12-18 (20261218T135804Z, from
-# release v0.44.0 at 6050dc34, areas dc-baltimore, virginia, western-md-pittsburgh and
-# southwest-florida) went live on the beta on 2026-12-20, so 0.44.0; 0.40.0 before (the 2026-12-14
-# map), 0.31.0 before that (the 2026-11-30 map). Raise it (here, or with
-# DOCS_MAP_RELEASE) once a later beta map swap is confirmed, then rebuild (docs/RELEASING.md).
-MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.44.0").split("."))
+# The release whose map riders ride on. The map built 2026-12-23 (from release v0.47.0) is live on
+# the beta, so 0.47.0; 0.44.0 before (the 2026-12-18 map), 0.40.0 before that (the 2026-12-14
+# map). Raise it (here, or with DOCS_MAP_RELEASE) once a later beta map swap is confirmed, then
+# rebuild (docs/RELEASING.md).
+MAP_RELEASE = tuple(int(p) for p in os.environ.get("DOCS_MAP_RELEASE", "0.47.0").split("."))
 
 
 def _v(release: str) -> tuple[int, ...]:

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openApp, plannedRoute } from "./testSupport/openApp.ts";
-import { click, press, type } from "./testSupport/render.ts";
+import { click, nameOf, press, type } from "./testSupport/render.ts";
 
 const LINE = [[-77.0434, 38.9096], [-77.0063, 38.8973]];
 const made = { created_at: "2026-12-01T12:00:00Z", updated_at: "2026-12-01T12:00:00Z" };
@@ -119,3 +119,36 @@ test("a recent route that answers after another place was picked, or Load route 
     await page.unmount();
   }
 });
+
+const VIA = [LINE[0], [-77.03, 38.92], LINE[1]];
+for (const [kind, fixed, change, rides] of [
+  ["a fixed route, changed then undone, is ridden on its saved line", true, "undone", VIA],
+  ["an ordinary saved route, changed then undone, is planned again", false, "undone", LINE],
+  ["a fixed route with a change kept is ridden as planned for the change", true, "kept", [...LINE].reverse()],
+] as const) {
+  test(`Go: ${kind}`, async () => {
+    const saved = { ...SAVED, fixed };
+    const page = await openApp({
+      mode: "go",
+      answer: async (path, body: any) => {
+        if (path === "/api/me/routes") return { routes: [saved] };
+        if (path === "/api/me/routes/7") return { ...saved, line: VIA, inputs: { hash: HASH, points: LINE, preset: "default", dials: {} }, answer: plannedRoute(VIA), gpx: "" };
+        return path === "/api/route" ? plannedRoute(body.points) : site(path);
+      },
+    });
+    sessionStorage.setItem("routemaker.start-on-computer", "yes");
+    await click(await page.until(() => page.all("button", "Load route")[0]));
+    await click(await page.until(() => page.all("button", /^To Union Station/)[0]));
+    await click(await page.until(() => page.all("button", /^From /)[0]));
+    await click(await page.until(() => page.all("button", "Swap")[0]));
+    await click([...page.container.querySelectorAll("#sheet-points button")].find((b) => nameOf(b) === "Close")!);
+    const swapped = (r: { path: string; body: any }) => r.path === "/api/route" && JSON.stringify(r.body.points).startsWith("[[-77.0063");
+    await page.until(() => page.asked.some(swapped));
+    await page.wait(500);
+    if (change === "undone") await click(page.button("Undo"));
+    await page.wait(1000);
+    await click(await page.until(() => page.all("button", "Start ride")[0]));
+    const ridden = await page.until(() => localStorage.getItem("routemaker.ride-left"));
+    assert.deepEqual(JSON.parse(ridden).route.geometry.coordinates, rides);
+  });
+}

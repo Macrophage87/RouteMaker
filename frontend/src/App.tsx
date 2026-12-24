@@ -1610,7 +1610,8 @@ export function App() {
           savedShown.current = saved.once ? null : saved;
           return { ok: true, route: saved.answer };
         }
-        savedShown.current = null;
+        // A fixed route's line is kept for Undo: it answers its own request alone.
+        if (fixedLine.current === null) savedShown.current = null;
         const replay = replayFor(firstAnswer.current, replayAsked.current, sentPlanKey(plan.points, plan.preset, plan.dials));
         replayAsked.current = null;
         if (replay) {
@@ -6211,7 +6212,7 @@ export function App() {
     else if (action === "garmin") sendToGarminRoute(said);
     else sendToWahooRoute(said);
   };
-  const sharedFollow = sharedOpen?.ride === true && !!sharedOpen.lead && !sharedOpen.own && shown === sharedOpen.answer && !stale && rideableRoute(shown);
+  const sharedFollow = sharedOpen?.ride === true && !!sharedOpen.lead && !sharedOpen.own && shown === sharedOpen.answer && !stale && !oldRoute && rideableRoute(shown);
   const roamFollow = roamBroadcast !== null && !roamBroadcast.leading;
   useEffect(() => {
     const ready = sharedFollow || roamFollow;

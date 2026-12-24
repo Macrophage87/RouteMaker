@@ -309,7 +309,7 @@ SECTIONS: list[tuple[str, str]] = [
                 "Saved routes: the line, its streets, start, end and stops, ride type and "
                 "settings, name and date, your tags, whether it is archived, when you last opened "
                 "it, and earlier versions. When My routes is full, a new save deletes the route "
-                "archived longest ago.",
+                "archived longest ago; Add GPX never does.",
                 "Saved routes are checked against new road closures, so My routes can warn you.",
                 "A route from a GPX file you opened or added also keeps the file as it came, with "
                 "any times, heart rate or other data in it.",
@@ -462,8 +462,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "photos show where they were taken. If you are in one and want it removed or "
                 "blurred, contact the owner and it will be.",
                 "Send feedback (Settings, About) posts what you type to the project’s Discord "
-                "server, with the app’s version, your browser’s name, the ride type, the language "
-                "and whether you were in Go or Plan. Never where you are.",
+                "server, with the app’s version, your browser’s name, the ride type, the language, "
+                "and whether you were in Go or Plan and in the Android app. Never where you are.",
                 "This site keeps none of your feedback; Discord keeps the post, and those who can "
                 "read that channel see it.",
             ]
@@ -506,8 +506,8 @@ SECTIONS: list[tuple[str, str]] = [
             [
                 "Mapillary, for a street photo: a small box around a point on the road, never "
                 "your position.",
-                "WMATA and other transit agencies’ live feeds, for trains, buses and elevator "
-                "outages.",
+                "WMATA and other transit agencies’ live feeds and timetables, for trains, buses "
+                "and elevator outages.",
                 "The National Weather Service and Open-Meteo, for weather alerts, rain and the "
                 "hourly forecast along your route: points on it rounded to about 0.7 mi (1.1 km), "
                 "never your exact position. Answers are kept 2 minutes, by the rounded point.",
