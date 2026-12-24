@@ -140,7 +140,7 @@ async function readTyped(packed: ArrayBuffer): Promise<unknown> {
   return { ...rest, nodes, edges, points, shapeAt: shapeAt.joined() };
 }
 
-/** Whether every road joins two of the network's points and has a length: a search over any other might never end. */
+/** Whether every road joins two of the network's points and has a readable length of 0 or more: a search over any other might never end. */
 function sound(g: CorridorGraph): boolean {
   const nodes = g.nodes.length / 2;
   const isNode = (n: number) => Number.isInteger(n) && n >= 0 && n < nodes;

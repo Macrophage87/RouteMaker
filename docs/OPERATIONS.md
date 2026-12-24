@@ -11863,8 +11863,8 @@ open a pack that lacks the roads there, and falls back to its own mile).
   a time, so a ride with a signal never holds one in memory. It is read into typed arrays as it
   is unzipped (`frontend/src/lib/packReader.ts`, for a large area about half the memory), which
   needs the keys in the order the packs are written, with no spaces; any other layout is read by
-  JSON.parse, and one with a road that has no length or joins no point is not used. It is
-  priced with the ride's own level prices where they were fetched, else the Default ride
+  JSON.parse, and one with a road of negative or unreadable length, or that joins no point, is
+  not used. It is priced with the ride's own level prices where they were fetched, else the Default ride
   type's kept with the pack.
 - **Where neither finds a way**, Ride says the no-signal line with where the planned route is
   and, where it has a name, its street ("The planned route is 400 feet to the northeast. It
