@@ -2828,7 +2828,7 @@ if (mine(13)) {
       post.body.expected === "tok-0" && post.body.at_least === false && typeof post.body.category === "string" && post.headers["X-CSRFToken"] === "test-csrf-token" && /json/.test(post.headers["Content-Type"] ?? ""),
     JSON.stringify(post));
   check("stress editor: the result is said in the editor's polite status region, and it says the map shows it now, that routes use it after the next weekly update, and that it can be undone for 30 minutes",
-    said === "Changed to LTS 4, high stress: busy, fast traffic. The map shows it now; routes fully use it after the next weekly data update. You can undo it for 30 minutes.", said);
+    said === "Changed to LTS 4, high stress: busy, fast traffic. The map shows it now, and zoomed out within a few hours; routes fully use it after the next weekly data update. You can undo it for 30 minutes.", said);
   await p.waitFor("document.querySelector('dialog.road-info .road-info-line-stress')?.textContent.includes('LTS 4')", 8000);
   const refreshed = await p.eval(`(() => { const d = document.querySelector('dialog.road-info'); return { line: d.querySelector('.road-info-line-stress')?.textContent ?? '', editor: !!d.querySelector('.stress-editor'),
     focus: document.activeElement === d.querySelector('.stress-editor h3'), open: d.open }; })()`);

@@ -13192,7 +13192,7 @@ def stress_suggestion_approve(request, suggestion_id: int, body: UndoIn, respons
             "status": suggestion.status,
             "message": f"Approved. {suggestion.road_name or 'The road'} is now {level}"
             + (f", {words[0].lower()}{words[1:]}." if suggestion.tier != 5 else ".")
-            + " The map shows it now.",
+            + " The map shows it now, and zoomed out within a few hours.",
             "generation": result.generation,
         },
     )
