@@ -36,6 +36,8 @@ interface Props {
   onChoose: (preset: PresetId, dials: Dials) => void;
   /** What Go starts on, one "Go starts on" select at the top of the list (lib/rideTypeCards.ts GoStartsOn). */
   go?: GoDefault;
+  /** On Plan's ride card (app/RideCard.tsx): the button is the ride type's name alone. */
+  card?: boolean;
 }
 
 /** The groups shown open in the dialog: the rider's favorites and the common ride types. */
@@ -55,7 +57,7 @@ const GroupFold = planScoped(function GroupFold({ fold, label, count, open, chil
 // A fold's summary too, and only what shows: a card in a closed fold cannot take the focus.
 const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), summary, [tabindex]:not([tabindex='-1'])";
 
-export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials, onChoose, go }: Props) {
+export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials, onChoose, go, card }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
   const cardRefs = useRef(new Map<PresetId, HTMLButtonElement>());
@@ -156,14 +158,15 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   return (
     <section key="presets" className="ride-type" aria-labelledby="ride-type-heading">
       {/* A label, not a heading: the Ride settings h2 follows it in the outline (the review of the redesign). */}
-      <p id="ride-type-heading" className="ride-type-label">
+      <p id="ride-type-heading" className={card ? "visually-hidden" : "ride-type-label"}>
         {t("Ride type")}
       </p>
       {/* One button, the ride type and its gist on it, that opens the ride types (edit-route redesign, Stephen
           2026-10-18): it was a line of chips with Edit, then this line's Change, two presses to the list. */}
       <div className="ride-type-current">
-        <button type="button" ref={openerRef} onClick={open} aria-haspopup="dialog" aria-describedby={current ? "ride-type-gist" : undefined}>
+        <button type="button" className={card ? "ride-card-part" : undefined} ref={openerRef} onClick={open} aria-haspopup="dialog" aria-describedby={current ? "ride-type-gist" : undefined}>
           <span className="ride-type-text">
+            {card && <span className="visually-hidden">{t("Ride type")}: </span>}
             <strong>
               {mine ? (
                 mine.name
@@ -180,11 +183,13 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
               {dials.assist ? t(", electric assist") : ""}
               {dials.bike ? `, ${bikeLabel(dials.bike).toLowerCase()}` : ""}
             </strong>
-            <span className="hint" aria-hidden="true">
-              {mine ? ownSummary(mine) : current && presetSummary(current)}
-            </span>
+            {!card && (
+              <span className="hint" aria-hidden="true">
+                {mine ? ownSummary(mine) : current && presetSummary(current)}
+              </span>
+            )}
           </span>
-          <span className="ride-type-change">{t("Change")}</span>
+          {!card && <span className="ride-type-change">{t("Change")}</span>}
         </button>
         {current && (
           <span id="ride-type-gist" hidden>

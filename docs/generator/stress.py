@@ -227,8 +227,8 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
     <p>Ratings change in routes with each map update; re-rated roads change on the map overnight.</p>
       <p>{next_map("0.46.0", "From the next map update, DDOT's bus lanes in the District", "DDOT's bus lanes in the District")} {c("ddot_bus_lanes")} show on the road panel and go to the raters as
     information only; they never set a level by themselves.</p>
-    <p>{next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate,", "A road nobody counted shows an estimate,")} for
-    information only: from federal highway data {c("fhwa_hpms")}, or from similar counted roads.</p>
+    <p>{next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate,", "A road nobody counted shows an estimate,")}
+    from federal highway data {c("fhwa_hpms")} or from similar counted roads. It never sets a level by itself; the raters may weigh it.</p>
 </section>
 
 """

@@ -8,7 +8,7 @@
  * All of it comes from fields the planner already returns (`stress_m`,
  * `facility_m`, `intersections`); nothing here asks for more.
  */
-import { formatDistance, formatDuration } from "./format.ts";
+import { formatDistance, formatDistanceOneUnit, formatDuration } from "./format.ts";
 import { t } from "./i18n.ts";
 import { junctionCounts } from "./intersectionMarkers.ts";
 import { wholePercents } from "./stressBar.ts";
@@ -58,6 +58,12 @@ export function calmPercent(stress: RouteResponse["stress_m"] | undefined): numb
   if (!(all > 0)) return null;
   const percents = wholePercents(each.map((m) => m / all));
   return percents[0] + percents[1];
+}
+
+/** Plan's "99% quiet": calmPercent, but never 100 with any busy road (LTS 3 or more) on the route, however short. */
+export function quietPercent(stress: RouteResponse["stress_m"] | undefined): number | null {
+  const calm = calmPercent(stress);
+  return calm !== null && busyMetres(stress) > 0 ? Math.min(calm, 99) : calm;
 }
 
 /** The metres on LTS 4 and on roads marked legal but best avoided. */
@@ -121,13 +127,13 @@ export function surfaceMetres(spans: RouteResponse["stress_spans"] | undefined):
  * in Go and Plan: ["1.2 mi (1.9 km) gravel", "0.3 mi (0.5 km) dirt"]. Empty where the route rides under
  * UNPAVED_SAID_M unpaved, so a paved route's line stays as it was.
  */
-export function surfaceGlanceParts(spans: RouteResponse["stress_spans"] | undefined): string[] {
+export function surfaceGlanceParts(spans: RouteResponse["stress_spans"] | undefined, said = formatDistance): string[] {
   const s = surfaceMetres(spans);
   if (!s || s.gravel + s.dirt + s.unpaved < UNPAVED_SAID_M) return [];
   return [
-    s.gravel >= PLAIN_MIN_M ? t("{distance} gravel", { distance: formatDistance(s.gravel) }) : null,
-    s.dirt >= PLAIN_MIN_M ? t("{distance} dirt", { distance: formatDistance(s.dirt) }) : null,
-    s.unpaved >= PLAIN_MIN_M ? t("{distance} unpaved", { distance: formatDistance(s.unpaved) }) : null,
+    s.gravel >= PLAIN_MIN_M ? t("{distance} gravel", { distance: said(s.gravel) }) : null,
+    s.dirt >= PLAIN_MIN_M ? t("{distance} dirt", { distance: said(s.dirt) }) : null,
+    s.unpaved >= PLAIN_MIN_M ? t("{distance} unpaved", { distance: said(s.unpaved) }) : null,
   ].filter((part): part is string => part !== null);
 }
 
@@ -177,8 +183,8 @@ export function waitFigure(seconds: number | null | undefined): string {
 export function quickFigures(
   route: Pick<RouteResponse, "stress_m" | "facility_m" | "intersections"> &
     Partial<Pick<RouteResponse, "description" | "junction_delay_s" | "stress_spans">>,
+  calm: number | null = calmPercent(route.stress_m),
 ): QuickFigure[] {
-  const calm = calmPercent(route.stress_m);
   const heavy = heavyMetres(route.stress_m);
   const path = metres(route.facility_m, "path");
   return [
@@ -285,6 +291,21 @@ export function stressPlainParts(
     busy < PLAIN_MIN_M ? null : worstStreet ? t("busy road for {distance}, worst on {street}", { distance, street: worstStreet }) : t("busy road for {distance}", { distance }),
     ...surfaceGlanceParts(route.stress_spans),
   ].filter((part): part is string => part !== null);
+}
+
+/** "0.1 mi busy", in the rider's first unit alone; "All calm" with no busy road. */
+export function busyShort(stress: RouteResponse["stress_m"] | undefined): string | null {
+  const busy = busyMetres(stress);
+  return busy < PLAIN_MIN_M ? calmWords(stress) : t("{change} busy", { change: formatDistanceOneUnit(busy) });
+}
+
+/**
+ * The same line for Plan's phone sheet (app/RoutePanel.tsx), in the rider's first unit alone: "Mostly calm · 0.1 mi busy ·
+ * 480 ft gravel". Details has every part in both units; `line` takes the first two's place, as Group Ride's does.
+ */
+export function stressShortParts(route: Pick<RouteResponse, "stress_m" | "stress_spans">, line: string | null = null): string[] {
+  const parts = line ? [line] : [calmWords(route.stress_m), busyShort(route.stress_m)];
+  return [...new Set([...parts, ...surfaceGlanceParts(route.stress_spans, formatDistanceOneUnit)])].filter((part): part is string => part !== null);
 }
 
 /** The shares of the route on a traffic-free path and on a protected lane (lib/facilityBar.ts facilityRows), for Go's strip. */

@@ -350,6 +350,11 @@ const GO_RIDE_ALSO = [
   "lib/stopCard.ts",
   // The Campsites layer's cards, opened in Ride and Roam too (2026-12-23).
   "lib/campsites.ts",
+  // Load route's popup, from Go's More (2026-12-24).
+  "LoadRouteDialog.tsx",
+  "LoadRouteGpx.tsx",
+  "lib/loadRows.ts",
+  "lib/gpxAdd.ts",
   "lib/appWorker.ts",
   "lib/transit.ts",
   "lib/avoidJunctions.ts",
@@ -491,7 +496,7 @@ test("Go and Ride's named phrases are worded in the language in force as their m
     assert.equal(shared.SHARED_OPENING, "Abriendo el enlace compartido…");
     const nav = await fresh<typeof import("./navigate.ts")>("./navigate.ts");
     assert.match(nav.RIDE_TOO_LONG, /^Iniciar recorrido en un navegador es para recorridos de hasta 30 mi/);
-    assert.match(nav.IPHONE_RIDE_LINE, /^En iPhone, mantén la pantalla encendida/);
+    assert.match(nav.IPHONE_RIDE_LINE, /^Iniciar recorrido en iPhone: mantén la pantalla encendida/);
   } finally {
     setLanguageForTest("en");
   }

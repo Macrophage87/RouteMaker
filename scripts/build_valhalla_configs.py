@@ -86,12 +86,15 @@ OVERRIDES: dict = {
     },
     "thor": {
         # A search's label arrays are freed after each request instead of being kept at their
-        # high-water mark per thread, and the first reserve is smaller. Both are capacity only:
-        # the arrays grow on demand, so no search is cut short and routes do not change.
+        # high-water mark per thread. The reserves are capacity only: the arrays grow on demand,
+        # so no search is cut short and routes do not change. They are large so that a long search
+        # is not copied from array to array as it grows. That costs address space, not memory,
+        # only while compose.yaml's MALLOC_MMAP_THRESHOLD_ (x-router-env) gives each array its own
+        # mapping: change the two together. The three sizes are our defaults.
         "clear_reserved_memory": True,
-        "max_reserved_labels_count_astar": 250000,
-        "max_reserved_labels_count_bidir_astar": 250000,
-        "max_reserved_labels_count_dijkstras": 250000,
+        "max_reserved_labels_count_astar": 2000000,
+        "max_reserved_labels_count_bidir_astar": 4000000,
+        "max_reserved_labels_count_dijkstras": 8000000,
         # Reserved once per location and direction in a matrix, so smaller.
         "max_reserved_labels_count_bidir_dijkstras": 100000,
     },

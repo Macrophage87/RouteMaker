@@ -322,7 +322,8 @@ export interface KeptRange {
 
 /** Where the ranges are kept: IndexedDB in the page (corridorStore.ts), a Map in the tests. */
 export interface RangeStore {
-  get(key: string): Promise<KeptRange | undefined>;
+  /** `etag`: the archive asked about, for a store that keeps several (the kept routes'); none for the header. */
+  get(key: string, etag?: string): Promise<KeptRange | undefined>;
   put(range: KeptRange): Promise<void>;
   clear(): Promise<void>;
 }
@@ -417,7 +418,7 @@ export class CorridorSource implements Source {
     // back that long kept MapLibre's style from loading in the browser suite).
     const stored = this.keeping || this.keptBytes > 0;
     if (stored && etag !== undefined) {
-      const kept = await this.read(key);
+      const kept = await this.read(key, etag);
       if (kept && kept.etag === etag) return { data: kept.data, etag: kept.etag };
     }
     try {
@@ -428,19 +429,19 @@ export class CorridorSource implements Source {
       if (isAbort(error)) throw error;
       // The header's own (no ETag asked): any kept copy is the file the kept tiles came from.
       const fits = (kept: KeptRange | undefined): kept is KeptRange => !!kept && (etag === undefined || kept.etag === etag);
-      const kept = stored ? await this.read(key) : undefined;
+      const kept = stored ? await this.read(key, etag) : undefined;
       if (fits(kept)) return { data: kept.data, etag: kept.etag };
-      const saved = await this.readFallback(key);
+      const saved = await this.readFallback(key, etag);
       if (fits(saved)) return { data: saved.data, etag: saved.etag };
       throw error;
     }
   }
 
   /** The kept routes' copy of a range, when the network failed. */
-  private async readFallback(key: string): Promise<KeptRange | undefined> {
+  private async readFallback(key: string, etag?: string): Promise<KeptRange | undefined> {
     if (!this.fallback) return undefined;
     try {
-      return await this.fallback.get(key);
+      return await this.fallback.get(key, etag);
     } catch {
       return undefined;
     }
@@ -460,9 +461,9 @@ export class CorridorSource implements Source {
     }
   }
 
-  private async read(key: string): Promise<KeptRange | undefined> {
+  private async read(key: string, etag?: string): Promise<KeptRange | undefined> {
     try {
-      return await this.store.get(key);
+      return await this.store.get(key, etag);
     } catch {
       return undefined;
     }

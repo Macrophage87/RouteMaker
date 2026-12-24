@@ -7,12 +7,11 @@
  * Each is a real button or a real <details>, with its state in aria-expanded (or the element's own)
  * and its words in text; none depends on colour.
  */
-import { Fragment, createElement as h, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Fragment, createContext, createElement as h, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { t } from "./i18n.ts";
+import { UPDATE_ROUTE } from "./savedRoutes.ts";
 import { RIDE_ACTION_SPOKEN, RIDE_SETTINGS_LABEL, foldTitle, rideActionLabel } from "./sidebar.ts";
 import { SEVERITY_COLOURS, warningIconSvg, type Severity } from "./intersectionMarkers.ts";
-import { stressZoomNotice } from "./stressLegend.ts";
-import { ACCESSIBILITY_ADDRESS_NOTE, ACCESSIBILITY_HINT, ACCESSIBILITY_LABEL } from "./accessibilitySwitch.ts";
 import { ICON_PATHS, type IconName } from "./iconPaths.ts";
 import { planScoped } from "../lib/planScope.ts";
 
@@ -53,6 +52,9 @@ function openDialog(dialog: HTMLDialogElement): void {
   else dialog.show?.();
 }
 
+/** Closes Ride settings as Done does, and plans nothing: for a save from the name box in it (SaveOwnRideType.tsx). */
+export const CloseRideSettings = createContext<() => void>(() => {});
+
 export const RideSettings = planScoped(function RideSettings({
   summary,
   spoken,
@@ -78,6 +80,14 @@ export const RideSettings = planScoped(function RideSettings({
     ask?: { n: number; dial?: string };
     /** After the settings, above Done (Go's Start ride). */
     end?: ReactNode;
+    /**
+     * Plan on a phone, where this screen covers the map bar's Update route: with a setting changed since the route was
+     * drawn, Done reads Update route, and closes and routes. Null otherwise. Escape and Back close with the change not
+     * routed, as ever.
+     */
+    onUpdate?: (() => void) | null;
+    /** On Plan's ride card (app/RideCard.tsx): the line is these few words, its whole summary the button's description. */
+    short?: string;
   };
   children?: ReactNode;
 }): ReactElement {
@@ -102,6 +112,7 @@ export const RideSettings = planScoped(function RideSettings({
     setOpen(true);
     if (dialog && !dialog.open) openDialog(dialog);
   }, [openSignal, hidden]);
+  const onUpdate = popout?.onUpdate ?? null;
   const ask = popout?.ask;
   const askAtMount = useRef(ask?.n);
   useEffect(() => {
@@ -117,7 +128,15 @@ export const RideSettings = planScoped(function RideSettings({
   // UI-CLEANUP (the approved mockup's Plan): the summary's parts as a row of chips (traffic, hills, when, then
   // anything else set), all one button, so the row is one press and one name.
   const chips = summary === "" ? [] : summary.split(" · ");
-  const lineText = h(
+  const short = popout?.short;
+  const spokenId = useId();
+  const lineText = short ? h(
+    "span",
+    null,
+    h("span", { className: "visually-hidden" }, `${RIDE_SETTINGS_LABEL()}: `),
+    short,
+    h("span", { id: spokenId, hidden: true }, `${spoken}.`),
+  ) : h(
     "span",
     { className: "ride-line-text" },
     h("span", { className: "ride-line-label" }, RIDE_SETTINGS_LABEL()),
@@ -143,6 +162,10 @@ export const RideSettings = planScoped(function RideSettings({
         buttonRef.current?.focus({ preventScroll: true });
       }
     };
+    const done = () => {
+      show(false);
+      popout.onDone?.();
+    };
     return h(
       "section",
       ask ? { className: "ride-settings-away" } : { className: "ride-settings", "aria-label": "Ride" },
@@ -155,14 +178,15 @@ export const RideSettings = planScoped(function RideSettings({
           {
             type: "button",
             ref: buttonRef,
-            className: "ride-line-button",
+            className: short ? "ride-line-button ride-card-part" : "ride-line-button",
             "aria-haspopup": "dialog",
             "aria-expanded": open,
             "aria-controls": bodyId,
+            "aria-describedby": short ? spokenId : undefined,
             onClick: () => show(!open),
           },
           lineText,
-          h("span", { className: "ride-line-action" }, ` ${RIDE_ACTION_SPOKEN()}`),
+          short ? null : h("span", { className: "ride-line-action" }, ` ${RIDE_ACTION_SPOKEN()}`),
         ),
       ),
       // The controls stay in the page while it is closed, so nothing they hold is lost.
@@ -184,10 +208,10 @@ export const RideSettings = planScoped(function RideSettings({
           "div",
           { className: "plan-ride-settings-body" },
           h("h2", { id: titleId, tabIndex: -1 }, popout.title),
-          children,
+          h(CloseRideSettings.Provider, { value: done }, children),
           popout.end ?? null,
           // Done closes the screen, and in Go the Ride sheet behind it (the tap-count review: Done, then Close), so one
-          // press is back on the route. A save from the name box presses it too (SaveOwnRideType.tsx).
+          // press is back on the route. A save from the name box closes it the same way (CloseRideSettings).
           h(
             "div",
             { className: "closure-choices ride-settings-finish" },
@@ -197,11 +221,11 @@ export const RideSettings = planScoped(function RideSettings({
                 type: "button",
                 className: "primary ride-settings-done",
                 onClick: () => {
-                  show(false);
-                  popout.onDone?.();
+                  done();
+                  onUpdate?.();
                 },
               },
-              t("Done"),
+              onUpdate ? UPDATE_ROUTE() : t("Done"),
             ),
           ),
         ),
@@ -329,46 +353,5 @@ export function JunctionLegend(): ReactElement {
         ),
       ),
     ),
-  );
-}
-
-/**
- * Ready to place, not placed (PLANNER_EXTRAS; the owner left it off, 384): the zoom notice in one line
- * over the planner, as well as in the Map layers sheet. A live region that stays in the page, so a
- * change of notice is said: the sheet's copy is hidden whenever the planner shows, and the planner is
- * hidden whenever the sheet shows, so only one of the two can ever speak.
- */
-export function PlannerZoomNotice({ zoom, shown }: { zoom: number | null; shown: boolean }): ReactElement {
-  const notice = stressZoomNotice(zoom, shown);
-  return h("div", { className: "planner-zoom", role: "status" }, notice ? h("p", { className: "notice" }, notice) : null);
-}
-
-/**
- * Ready to place, not placed (PLANNER_EXTRAS; the owner left it off, 384): High contrast in
- * the planner, a toggle button doing what the Map layers and Settings sheets' switch does. No id of
- * its own, so it never shares one with the switch.
- */
-export function HighContrastShortcut({
-  on,
-  paletteFromAddress = false,
-  onChange,
-}: {
-  on: boolean;
-  /** The palette came from the address (palette= in the link): said as the sheet's switch says it. */
-  paletteFromAddress?: boolean;
-  onChange: (on: boolean) => void;
-}): ReactElement {
-  const hintId = useId();
-  const hint = [ACCESSIBILITY_HINT, paletteFromAddress ? ACCESSIBILITY_ADDRESS_NOTE : ""].filter(Boolean).join(" ");
-  return h(
-    Fragment,
-    null,
-    h(
-      "button",
-      { type: "button", className: "secondary high-contrast-shortcut", "aria-pressed": on, "aria-describedby": hintId, onClick: () => onChange(!on) },
-      ACCESSIBILITY_LABEL,
-      h("span", { "aria-hidden": "true" }, `: ${on ? t("On") : t("Off")}`),
-    ),
-    h("span", { id: hintId, className: "visually-hidden" }, hint),
   );
 }

@@ -2907,6 +2907,15 @@ class TrailLevelSpanOut(Schema):
     )
 
 
+class TrailBlazeSpanOut(Schema):
+    """A blazed trail the route rides (2026-12-24; `core.trail_blazes.ridden_spans`), in whole
+    metres as `trail_levels`."""
+
+    from_m: int
+    to_m: int
+    blaze: str = Field(description='Its blaze color ("red"; `pipeline.schema.BLAZE_COLORS`).')
+
+
 class SteepGradeOut(Schema):
     """A steep stretch on a Mass Ride, a Novice and Nervous, Cargo or Tandem ride, or an E-bike
     ride's descent (v0.12.5, v0.28.0; `routemaker.steep_grades`): past 5% either way ("steep", an
@@ -3677,6 +3686,7 @@ class RouteBody(Schema):
     # The rated mountain-bike trails it rides (2026-11-07), in riding order, for the ride's
     # stress ribbon. Additive: empty where it rides none, null from an older answer.
     trail_levels: list[TrailLevelSpanOut] | None = None
+    trail_blazes: list[TrailBlazeSpanOut] | None = None
     # Steep grades (v0.12.5), in riding order, on a Mass Ride, Novice and Nervous, Cargo or
     # Tandem ride, and downhill on an E-bike (v0.28.0). Additive: null on every other ride
     # type, empty where there are none.
@@ -5482,7 +5492,9 @@ def offline_network_view(request, body: OfflineNetworkIn):
     except offline_network.NotBuilt:
         return Status(503, {"error": "not_built"})
     except offline_network.TooSlow:
-        return Status(503, {"error": "too_slow"})
+        refusal = JsonResponse({"error": "too_slow"}, status=503)
+        refusal["Retry-After"] = str(offline_network.TOO_SLOW_RETRY_S)
+        return refusal
     factors = offline_network.level_factors(body.preset, body.stress, body.carrying)
     return {**graph, "level_factor": factors}
 
@@ -10503,9 +10515,27 @@ def _route_summary(row) -> dict:
         "archived_at": row.archived_at.isoformat() if row.archived_at else None,
         "opened_at": row.opened_at.isoformat() if row.opened_at else None,
         "replaced_by": row.replaced_by_id,
-        # The row's sketch, climb and quiet share (core.route_sketch); null before they are made.
+        # The row's sketch, climb, quiet share, street names, start and end (core.route_sketch);
+        # null before they are made.
         "figures": row.figures,
     }
+
+
+def _line_ends():
+    """A line's first and last vertex as the database reads them from it, so the line itself (a
+    megabyte, for a long file) is never sent here."""
+    from django.db.models.fields.json import KeyTransform
+
+    return KeyTransform(0, "line"), KeyTransform(-1, "line")
+
+
+def _keep_figures(row, figures: dict) -> None:
+    """Keeps a listed saved route's figures. An update, not a save: the route's own updated_at
+    stays as the rider left it. Only while the figures are as read, so a version saved meanwhile
+    keeps its own."""
+    was = {"figures__isnull": True} if row.figures is None else {"figures": row.figures}
+    type(row).objects.filter(pk=row.pk, **was).update(figures=figures)
+    row.figures = figures
 
 
 def _route_full(row) -> dict:
@@ -10536,6 +10566,7 @@ def saved_routes_list(request):
     from django.db.models.functions import Coalesce
     from django.middleware.csrf import get_token
 
+    from . import route_sketch
     from .models import SavedRoute
 
     get_token(request)
@@ -10545,25 +10576,18 @@ def saved_routes_list(request):
         Coalesce("opened_at", "created_at").desc(), "-pk"
     )
     listed = list(rows.defer("line", "answer", "gpx"))
-    # A route saved before its figures were kept gets them now, once: its line and answer read
-    # this one time (core.route_sketch).
-    unmade = [r.pk for r in listed if r.figures is None]
-    if unmade:
-        from . import route_sketch
-
-        made = {}
-        # A few at a time (a full account's first read after the figures came is 200 lines).
-        found = SavedRoute.objects.filter(pk__in=unmade).only("pk", "line", "answer")
-        for full in found.iterator(chunk_size=20):
-            made[full.pk] = route_sketch.figures(full.line, full.answer)
-            # An update, not a save: the route's own updated_at stays as the rider left it. Only
-            # while still unmade, so a version saved meanwhile keeps its own figures.
-            SavedRoute.objects.filter(pk=full.pk, figures__isnull=True).update(
-                figures=made[full.pk]
-            )
-        for r in listed:
-            if r.pk in made:
-                r.figures = made[r.pk]
+    # A route saved before its figures were kept gets them now, once, its line and answer read this
+    # one time (core.route_sketch). One that lacks only its streets and ends has them added from
+    # its answer and its line's first and last vertex, which the database takes from the line.
+    unmade = {r.pk: r for r in listed if not route_sketch.made(r.figures)}
+    whole = [pk for pk, r in unmade.items() if r.figures is None]
+    # A few at a time (a full account's first read after the figures came is 200 lines).
+    for full in SavedRoute.objects.filter(pk__in=whole).only("pk", "line", "answer").iterator(20):
+        _keep_figures(unmade[full.pk], route_sketch.figures(full.line, full.answer))
+    if len(whole) < len(unmade):
+        partly = SavedRoute.objects.filter(pk__in=unmade.keys() - whole)
+        for pk, *found in partly.values_list("pk", "answer", *_line_ends()).iterator(20):
+            _keep_figures(unmade[pk], route_sketch.added(unmade[pk].figures, *found))
     return _private(
         JsonResponse(
             {
@@ -10653,6 +10677,12 @@ def _add_saved_route(request, versions: bool = True, prune: bool = True):
         not versions or not isinstance(make_room, int) or isinstance(make_room, bool)
     ):
         return _stress_error(400, "Not a saved route.", field="make_room")
+    # Add GPX in Load route: a full account refuses the save, as the connector's `prune` False
+    # does, so files added together never delete an archived route.
+    keep_archived = body.get("keep_archived", False)
+    if not isinstance(keep_archived, bool):
+        return _stress_error(400, "Say keep_archived as true or false.", field="keep_archived")
+    prune = prune and not keep_archived
     # The assistant's draft this saves (Save in Load route, or at the end of a ride on it): no
     # longer listed as a draft once saved. Only the site's own pages send it.
     from_draft = body.get("from_draft")
@@ -11607,9 +11637,11 @@ def my_drafts(request):
     2026-11-09: "They should be listed just like saved routes, just ones that disappear"), with
     when it goes. Opened by its link's id (GET /api/shared-routes/{id}); saved with POST
     /api/me/routes and `from_draft`."""
+    from . import route_sketch
     from .connector import linked_revision, newest_drafts
     from .models import ConnectorDraft, SharedRoute
 
+    first, last = _line_ends()
     newest = newest_drafts(ConnectorDraft.objects.filter(user=request.user))
     drafts = [row for row in map(linked_revision, newest) if row is not None]
     links = {
@@ -11623,6 +11655,7 @@ def my_drafts(request):
         .only(
             "pk", "name", "source", "distance_m", "inputs", "last_opened_at", "connector_draft_id"
         )
+        .annotate(first=first, last=last)
     }
     out = []
     for draft in drafts:
@@ -11640,6 +11673,8 @@ def my_drafts(request):
                 # Its link's last open (written at most once a day), for the list's order.
                 "opened_at": max(link.last_opened_at, draft.created_at).isoformat(),
                 "expires_at": (draft.created_at + ConnectorDraft.KEPT).isoformat(),
+                # As a saved route's figures.ends: Load route puts versions of a trip together.
+                "ends": route_sketch.ends(link.first, link.last),
             }
         )
     return _private(JsonResponse({"drafts": out}))

@@ -95,6 +95,7 @@ from rebuild_fixtures import (
     build_named_bridge_extract,
     build_parallel_extract,
     build_secured_extract,
+    build_split_street_extract,
     build_toy_extract,
     build_works_extract,
     extract_header,
@@ -1494,6 +1495,28 @@ def test_a_trail_alongside_a_road_cannot_take_the_roads_count(
     assert matched is not None and matched.aadt == 24000, "the count belongs to the road"
     assert trail_id not in context.aadt_by_way, "a path carries no motor traffic"
     assert context.stress_by_way[road_id].volume_source == "vdot"
+
+
+def test_a_split_residential_street_is_counted_on_both_sides_and_a_bare_square_is_said(
+    tmp_path, segment_schemas, states, monkeypatch, caplog
+) -> None:
+    """Through the real handlers: `divided.count_sides` in `conflate_volume`, and the
+    `states.uncounted_squares` warning for the main road no count reaches."""
+    monkeypatch.setattr("pipeline.states.COUNT_SQUARE_MIN_WAYS", 1)
+    source = install_source_extract(tmp_path, build_split_street_extract)
+    line = {
+        **PARALLEL_COUNT,
+        "agency": "ddot",
+        "coordinates": [[-77.021, 38.90005], [-77.001, 38.90005]],
+    }
+    with caplog.at_level(logging.WARNING, logger="pipeline.run"):
+        context, _ = run_pipeline(
+            source, tmp_path, urban=(1, 2, 3), volume=[line], skip=NOT_SWAPPED
+        )
+    assert {way: m.aadt for way, m in context.aadt_by_way.items()} == {1: 24000, 2: 24000}
+    assert "no traffic count on any main road in 1 map square(s) of VA, from 38.75,-77.25" in (
+        caplog.text
+    )
 
 
 def test_a_bridge_barred_to_bicycles_is_tagged_so_on_every_variant(workspace, states) -> None:
