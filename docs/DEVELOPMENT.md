@@ -6349,7 +6349,7 @@ shell (the skip links, the map, the road panel, the live regions, Ride mode, the
 and its header). What the panel shows is in `app/`, moved out unchanged:
 
 - `app/Planner.tsx`: `PointsSection` (the search, the loop toggle, the points, the
-  nearest finder, the point tools, More tips, the Points notice) and `RideSection` (the
+  nearest finder, the point tools, Go's Tips, the Points notice), `PlanTips` (Plan's, in the map's Help) and `RideSection` (the
   Ride line and, behind its Edit, the ride type and every dial).
 - `app/RoutePanel.tsx`: `RouteSection` (planning, the long-ride question, errors, the
   Avoid notice, `RouteSummary`, water along the route, Start ride's question),
@@ -6544,8 +6544,9 @@ puts it, at most two presses away.
   list, and its saves go one at a time (`favoritesSaver`). Never on the device or in a log;
   deleted with the account's `my_go` row. Signed out, the Home chip is unchanged.
   `tests/test_favorite_places.py`.
-- **Plan's panel**: the Points heading's row holds Swap (Reverse), Loop, Edit and Info (the
-  how-to, the access switch and Install, which were More tips); the Ride line shows its
+- **Plan's panel**: the Points heading's row holds how the ride ends and, while it can act, Swap (Reverse); the
+  how-to, the access switch, the keyboard shortcuts and Install (`PlanTips`) are in the map's Help panel, through
+  `MapView`'s `help`: the words closed behind Tips, the accessibility and keyboard buttons beside it. Go's Edit route keeps its Tips button; the Ride line shows its
   summary as chips. The route: the totals and Info on one line, the stress bar, the Avoid
   notice as one line (`AvoidNotice`: the short line shown, the whole sentence read, Avoid it
   with its extra distance, Details) with the other warnings counted behind it
@@ -7448,7 +7449,7 @@ also its description, is `LOOP_FIRST_HINT` ("Place the starting point, then a st
 along the way."), and "Loop on." plus those words are said once (`LOOP_FIRST_SAID`, from
 `loopChangeSaid`, the one function the toggle, a ride-type change and undo or redo call; with
 no points the state alone is said: the loop on with what to place, or "Loop off."). Its hint id is
-a `useId()`. `emptyPlanHint` and `loneStartHint` say "check Make it a loop under the search". `DialsPanel` no longer has the toggle or a `points` prop.
+a `useId()`. `DialsPanel` no longer has the toggle or a `points` prop.
 
 **Stops in a loop (OWNER-DECISIONS 374).** With "Make it a loop" on, the page treats the ride as a
 cycle that starts and finishes at the first point, so no second point has to be stacked on the
@@ -7491,7 +7492,7 @@ stress penalties, and below the hills slider's middle its hills penalty, priced 
 refuses one (400). Otherwise it shows only with two or more stops to order (`stopsThatMove`): the points between the start and the end, or in a
 loop the rider chose every point after the start (a ride that already ends on its start keeps that
 end). On a shorter ride it could change nothing, so it is left out rather than shown disabled with a
-standing reason under every short ride's tools; More tips says when it appears (`editingTips`). If
+standing reason under every short ride's tools; the tips say when it appears (`editingTips`). If
 it leaves while it has the focus (an undo or a removal takes a stop away), the focus goes to Reverse
 beside it. A press sends the ride as a route request would (points, preset and dials, with the riding
 speed and the closure choices, `closureFields`; not the weight, which the order does not use, nor
@@ -8963,7 +8964,7 @@ keys (I, the arrows, + and -) work in both modes.
 - **Two switches**, both a `<button aria-pressed>` with the constant name "Accessibility
   mode": the page's first element and first Tab stop (`.access-link`, off screen until
   focused like the skip link, which is now the second stop; both at least 44 px tall), and
-  one in More tips (`.access-toggle`). `accessModeToggle` gives the new state, what the
+  one in the tips (`.access-toggle`: Plan's in the map's Help, Go's behind Edit route's Tips). `accessModeToggle` gives the new state, what the
   page's polite region says ("Accessibility mode on: high contrast, large text during a ride, and Map
   tools by the map's zoom buttons." / "Accessibility mode off: high contrast and large ride text are off,
   and Map tools is hidden.") and whether the focus moves:
@@ -8971,7 +8972,7 @@ keys (I, the arrows, + and -) work in both modes.
   waits for Map tools to mount (`MapTools`' `onShown`; the map may still be loading) and is
   dropped if the focus has moved on since the press.
 - **One shared mode** (P5; the owner: "Accessibility = one shared mode with screen-reader tweaks"). Every
-  press of the mode's switch (the first button, Points' Info, Settings > Display) goes through App's
+  press of the mode's switch (the first button, the tips', Settings > Display) goes through App's
   `toggleAccessMode`, which also sets High contrast (`setAccessibility`) and Large text during a ride
   (`setRideText`) the same way (`accessModeParts`). Those two stay switches of their own, indented under the
   mode in Settings > Display; changing one leaves the mode and the other alone. Each keeps its own key
@@ -8980,8 +8981,8 @@ keys (I, the arrows, + and -) work in both modes.
   mode is on, `access-mode` on the page's root brings Go's small text to 15 px (place and ride-type chips, the
   stress line, Settings' headings, the map's scale), and the charts' key, tiers, source lines and data tables (12 px).
 - **Help that changes with the mode.** Off: the search lede and the lone-start hint (shown
-  outside More tips) say "For keyboard or screen reader use, turn on accessibility mode
-  (the first button on the page, or in More tips)."; in More tips, the keyboard hints and
+  outside the tips) say "For keyboard or screen reader use, turn on accessibility mode
+  (the first button on the page, or in Settings)."; in the tips, the keyboard hints and
   the road help say "turn on accessibility mode" before naming Map tools, and its own line
   says "For keyboard or screen reader use, turn on accessibility mode. It turns on high contrast,
   large text during a ride, and Map tools by the map's zoom buttons, and is kept on this device. It is
@@ -8997,7 +8998,7 @@ keys (I, the arrows, + and -) work in both modes.
   focused and off screen otherwise; 7 checks before the Map tools ones cover off by
   default, the help when off, Enter turning it on (Map tools closed and focused, kept),
   the announcement, a new page remembering it, Enter turning it off (the focus stays) and
-  the More tips switch.
+  the tips' switch.
 
 ## The map's road panel (OWNER-DECISIONS 441, 441a-441f, 441m-441q, 450, 455; v0.2.1)
 
@@ -9041,7 +9042,7 @@ named stretch"). A polite status region inside the dialog (always rendered, empt
 answer comes) says one short sentence ("Connecticut Avenue Northwest: LTS 3, for experienced
 cyclists." and on a closed way "Bikes not allowed here."); the page's own region would be
 silent, since the modal makes everything outside it inert. On a phone it is a sheet from
-the bottom. The help (More tips) names all four ways (right-click, hold, I, Map tools; with
+the bottom. The help (the tips) names all four ways (right-click, hold, I, Map tools; with
 accessibility mode off it says to turn the mode on for Map tools) and
 says that NVDA and JAWS pass I to the map only in focus mode; the map's own name says
 "Press I" (and only the canvas has `aria-keyshortcuts="I"`). A right-button drag that rotates the map is not a
@@ -10101,10 +10102,10 @@ in localStorage): a failed base map range waiting on a first IndexedDB open kept
 loading. Nothing kept holds a position (a unit test checks).
 
 **Install offer (P4).** `watchInstall(window)` in `main.tsx` holds `beforeinstallprompt` before the
-first render and hears `appinstalled`. `InstallOffer` (Settings, and short in More tips) shows "Install
+first render and hears `appinstalled`. `InstallOffer` (Settings, and short in the tips) shows "Install
 RouteMaker", the iOS line "Press Share, then Add to Home Screen." (any iOS browser has it), or a
 note that it is installed when running standalone. Never a pop-up. After the browser's dialog the
-outcome stays as a note and the focus goes to the heading (Settings) or the note (More tips).
+outcome stays as a note and the focus goes to the heading (Settings) or the note (the tips).
 
 **Accessibility.** Real buttons, 44 px tall, whose names include the route (visually hidden text);
 offline, back online (not said during a ride), the new version, kept, removed and the install outcome

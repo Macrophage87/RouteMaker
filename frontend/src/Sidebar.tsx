@@ -1,6 +1,6 @@
 /**
  * The sidebar redesign's small parts (OWNER-DECISIONS 312, mockup v3): the
- * "More tips" toggle, the quick figures, the bottom bar and the sheet it opens;
+ * quick figures, the bottom bar and the sheet it opens;
  * and, from lib/sidebarParts.ts, the Ride line, the folds (native <details>) of
  * the route summary and the legend's junctions. Kept out of App.tsx, which
  * places them.
