@@ -792,7 +792,9 @@ closure within 10 mi [16 km] along the route (owner's choice) is said at once ("
 Police activity: streets closed near 15th St &amp; P St NW") and a pop-up offers <strong>Reroute around it</strong>
 (where the focus starts) or <strong>Keep going</strong>. One further away is said quietly, then asked about once it
 is within 10 mi [16 km]. Escape is Keep going, and the pop-up closes as Keep going once you pass the closure or
-ride about 650 ft [200 m] on. Closures already on the route when you pressed Start ride are not asked about again.</li>
+ride about 650 ft [200 m] on. One left unanswered is said once more, about 500 ft [150 m] before it (our default).
+A closure Start ride showed you is not asked about again; one it did not show, on a saved route or before the
+closures loaded, is. A closure at a turn, or just past one, is told with the turn, which stays on the card.</li>
 <li><strong>Left alone.</strong> During a ride or Roam, if you have moved the map by hand, 30 seconds
 with no touch, wheel, key or focus move and nothing open puts it back on you, following at the ride's zoom (<strong>Where am
 I?</strong> does it at once). The same 30 seconds closes a map card (a stop, place, station, closure or climb), the
@@ -820,9 +822,11 @@ by your voice setting, says) "Skipping via point. New route found." Only that on
 way, never a later one or a stop, and not on a Detour, Less traffic, Fewer hills or when you start again part
 way. <strong>Keep going</strong>
 stops that until you are back on it, and shows the way back instead. </li>
-<li><strong>Fixed route and weak GPS.</strong> On a fixed saved route the ride never plans
-again on its own: off the line it shows the way back to it, and <strong>Reroute</strong> still plans again when you
-tap it. Far from the line while the GPS fixes are rough, the ride never plans again by itself; after about 15
+<li><strong>Fixed route and weak GPS.</strong> On a fixed saved route, or a GPX file followed exactly, the ride never plans
+again on its own: off the line it says and shows the way back to it, again every 650 ft [200 m] or so (our default), and
+<strong>Reroute</strong> still plans again when you tap it. Ride any route backwards and it says "You are going the wrong
+way on this route." If the GPS stops altogether while you are moving, it says "GPS is weak", and then
+lists the turns from where it was last good. Far from the line while the GPS fixes are rough, the ride never plans again by itself; after about 15
 seconds it says "GPS is weak: turn cues paused." once and shows Reroute.</li>
 <li><strong>Stops out of order:</strong> stay about 30 seconds at a later stop and it counts; the rest go in the
 quickest order. It counts within 165 ft [50 m] of the stop and off the route's line only (our default, unmeasured):
@@ -1094,7 +1098,7 @@ signed in, Save, in Plan and in Go, keeps the route on this device, as Keep for 
 <strong>Sign in to sync</strong> beside it. A route someone sent you by link can be saved the same way. Plan's Save form has an optional
 <strong>Tags</strong> field (commas between tags; up to 8 a route, of up to 30 characters each), which offers the tags you
 already use. Only Plan's Save has a <strong>Fixed route</strong> box, unticked unless you tick it (our default).
-A fixed route keeps its exact line and is never re-routed: off it, Ride shows the way back, and only a closure on
+A fixed route keeps its exact line unless you press Reroute: off it, Ride shows the way back, and only a closure on
 its line offers Update route. Each saved route records when it was last opened. </li>
 <li><strong>When My routes is full:</strong> at 200 routes a save first deletes the route archived
 longest and says which; with none archived, it asks whether to delete the route you have gone longest without opening
@@ -1340,7 +1344,8 @@ join, never to the leader. What it sends is not checked for closures: those are 
 not asked, on opening it or on Start ride.</li>
 <li>While the leader rides with the app open, their phone sends the route it is riding (dashed, so a
 re-route shows) and the path it has taken so far (solid), about every 2 minutes and whenever the route
-changes, so someone who opens the link late sees where the ride has been. The start of the path is left
+changes, so someone who opens the link late sees where the ride has been. When the leader's route leaves yours, your ride says
+"The leader changed the route. Their new route is on the map.", and your own directions stay as they were. The start of the path is left
 out until it is 650 ft [200 m] from where it began, as rides often start at home.</li>
 <li>Moving or zooming the map stops following. Tap the riders count (on a ride with Share live, More, then Riders) and turn on <strong>Follow the
 leader</strong> to follow again. While you ride yourself, the map follows you instead.</li>

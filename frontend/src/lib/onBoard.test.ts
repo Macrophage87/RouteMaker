@@ -232,9 +232,9 @@ test("the walk to a bus stop on good fixes goes on to the stop, its last crossin
   let s = { ...onwardStart(TO_BUS, 0), index: 1, walk: walkStart() };
   assert.equal((TO_BUS[1] as { said?: string }).said, "Walk 4 min to the stop at Bus 0.");
   const said: string[] = [];
-  for (let m = 6000, at = 1000; m <= 6365; m += 5, at += 4000) {
+  for (let m = 6000, at = 1000; m <= 6380; m += 5, at += 4000) {
     const out = onwardStep(TO_BUS, s, at, fix(north(m), 8, at), "full");
-    if (m < 6360) assert.equal(out.state.index, 1, `${m} m`);
+    if (m < 6375) assert.equal(out.state.index, 1, `${m} m`);
     s = out.state as typeof s;
     said.push(...out.events.map((e) => e.spoken));
     if (m === 6340) assert.match(walkLeft(TO_BUS, s)!, /^Walk to the stop at Bus 0, 200 ft \(6\d m\)\.$/);

@@ -1805,7 +1805,7 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
         for p in passages
     ]
     # Where this route leaves the standard way for a closure it goes round (v0.8.2): "Oak
-    # Street marked closed. Detour posted.", a hazard Ride says as the two lines part.
+    # Street marked closed. This route goes around it.", a hazard Ride says as the two lines part.
     if plan.through is not None and plan.affecting:
         standard = _trip_line(plan.through)
         on_standard = [

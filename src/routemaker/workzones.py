@@ -1748,10 +1748,11 @@ def citation(zone: Zone) -> str:
 
 
 def split_words(zone: Zone | None) -> str:
-    """Where the route leaves the standard way for a closure it goes round (v0.8.2): the
-    owner's "this road/bike path has been marked for closure, detour posted"."""
-    name = zone.road if zone is not None and zone.road else t("The road ahead")
-    return t("{road} marked closed. Detour posted.", road=name)
+    """Where the route leaves the standard way for a closure it goes round (v0.8.2). It says
+    the route goes around it, never "detour posted": no source says a detour is signed."""
+    if zone is None or not zone.road:
+        return t("This route goes around a road marked closed.")
+    return t("{road} marked closed. This route goes around it.", road=zone.road)
 
 
 # The sources whose zones are DC's closures and blocked lanes, not work zones (v0.7.0).
