@@ -211,6 +211,7 @@ class TestTheEndpoint:
             "bike": "yes",
             "colors": [],
             "commuter": False,
+            "rule": None,
         }
         assert [stop["name"] for stop in body["stops"] if stop["bus"]] == [
             "Lincoln Park",

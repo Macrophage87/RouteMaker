@@ -14,10 +14,10 @@ import { cardDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 
 /**
- * The arrow the card shows: a turn's movement, a flag at a stop or the end, else straight on; a train or a bus waiting
+ * The arrow the card shows: a turn's movement, a flag at a stop or the end, else straight on; a train, bus or ferry waiting
  * for it and on it (lib/transitCard.ts). An app that has no picture for a word shows its plain ride icon.
  */
-export type CardArrow = "left" | "right" | "bear_left" | "bear_right" | "uturn" | "stop" | "end" | "straight" | "train" | "bus";
+export type CardArrow = "left" | "right" | "bear_left" | "bear_right" | "uturn" | "stop" | "end" | "straight" | "train" | "bus" | "ferry";
 
 export interface TurnCard {
   /** The big line: the distance and the turn, "450 ft · Left". */

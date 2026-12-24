@@ -1,6 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { AREAS_KEY, LAST_SPOT_KEY, keepAreas, readLastSpot, restoreAreas, roundSpot, writeLastSpot } from "./openingView.ts";
+import { AREAS_KEY, keepAreas, readLastSpot, restoreAreas, roundSpot, writeLastSpot } from "./openingView.ts";
+import { LAST_SPOT_KEY } from "./lastSpot.ts";
 import { COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX, insideCoverage, setCoverageAreas, type LonLat } from "./geo.ts";
 
 // The built-in areas back after each test, a failed one too.

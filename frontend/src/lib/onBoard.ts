@@ -51,6 +51,8 @@ export interface OnBoardLeg {
   rack?: boolean;
   toward: string | null;
   bus: boolean;
+  /** A ferry: its docks are no stations with exits to name. */
+  ferry?: boolean;
   /** From reaching the stop to the planned departure (seconds): the way into the station (`onwardOf`) and the wait, for the timetable's guess at when the rider boarded. */
   waitS: number;
   /** A frequent service's minutes between departures; null for a timed one (its departure says when). */
@@ -110,7 +112,7 @@ export function onBoardLeg(step: TransitStep, afterS: number | null = null): OnB
   const trains = step.towards?.length
     ? step.towards.map((w) => ({ line: w.line, toward: w.toward }))
     : [{ line, toward: step.toward ?? null }];
-  return { stops, line, trains, departs: step.departs ?? null, rack: step.mode === "bus" && step.with_bike, toward: step.toward ?? null, bus: step.mode === "bus", waitS: step.wait_s, everyMin: step.every_min ?? null, afterS, track: (step.coordinates?.length ?? 0) > stops.length ? step.coordinates : null };
+  return { stops, line, trains, departs: step.departs ?? null, rack: step.mode === "bus" && step.with_bike, toward: step.toward ?? null, bus: step.mode === "bus", ferry: step.mode === "ferry", waitS: step.wait_s, everyMin: step.every_min ?? null, afterS, track: (step.coordinates?.length ?? 0) > stops.length ? step.coordinates : null };
 }
 
 export function onBoardStart(now: number): OnBoardState {

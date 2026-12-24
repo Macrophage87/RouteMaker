@@ -261,7 +261,7 @@ test("a missed stop on good fixes is said once, and no walk is over meanwhile by
     if (out.missed) missed.push(out.missed);
   }
   assert.equal(s.index, 1);
-  assert.deepEqual(missed, ["Union Station seems to be past. Get off and go back, or end this trip and plan again."]);
+  assert.deepEqual(missed, ["You may have passed Union Station. Get off and go back, or plan again."]);
   // At the stop, near the walk, on a rough fix, or for a moment: nothing.
   const quiet = (point: LonLat, accuracy: number, n: number) => {
     let q = { ...onwardStart(TO_BUS, 0), index: 1, walk: walkStart() };
@@ -287,7 +287,7 @@ test("off the train early: the stop not reached yet is said, and the bus never b
     s = out.state as typeof s;
     missed ||= out.missed ?? "";
   }
-  assert.equal(missed, "You are not at Union Station yet. Go on to it, or end this trip and plan again.");
+  assert.equal(missed, "Union Station is still ahead. Go on, or plan again.");
   const bus = (TO_BUS[2] as { leg: OnBoardLeg }).leg;
   let b = onBoardStart(0);
   for (let at = 5000; at <= 3_600_000; at += 5000) b = onBoardStep(bus, b, at, fix(north(4800), 8, at)).state;

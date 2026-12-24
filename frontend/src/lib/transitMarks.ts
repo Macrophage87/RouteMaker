@@ -9,6 +9,7 @@
  * - a bus by its route: "🚌C53"
  * - MARC and VRE by their line: "🚆Penn", "🚆Camden", "🚆Brunswick", "🚆Manassas", "🚆Fredericksburg"
  * - Light RailLink 🚈, Metro SubwayLink 🚇
+ * - a ferry by its line: "⛴️Rockaway"; a line named as its system is ("Staten Island Ferry"), the boat alone
  *
  * Plain functions with no imports, so the module can be copied or imported anywhere. The generic words ("walk", "bus",
  * "minutes", "or") are English by default; Go and Ride pass the page's language in `words` (lib/transit.ts
@@ -66,9 +67,10 @@ const TRAIN = "🚆";
 const BUS = "🚌";
 const LIGHT_RAIL = "🚈";
 const SUBWAY = "🚇";
+const FERRY = "⛴️";
 
 /** A transit system, as the API names it ("Metro", "MARC", "VRE") or by its id ("wmata-rail"). */
-type SystemKind = "metro" | "bus" | "rail" | "light-rail" | "subway";
+type SystemKind = "metro" | "bus" | "rail" | "light-rail" | "subway" | "ferry";
 
 const SYSTEM_KINDS: Readonly<Record<string, SystemKind>> = {
   metro: "metro",
@@ -86,7 +88,7 @@ const SYSTEM_KINDS: Readonly<Record<string, SystemKind>> = {
 
 /** A system's kind from its mode ("metro", "rail", "bus", ...) or, failing that, its name or id. */
 function kindOf(system: string | null | undefined, mode?: string | null): SystemKind | null {
-  if (mode === "metro" || mode === "bus" || mode === "rail" || mode === "light-rail" || mode === "subway") return mode;
+  if (mode === "metro" || mode === "bus" || mode === "rail" || mode === "light-rail" || mode === "subway" || mode === "ferry") return mode;
   return SYSTEM_KINDS[(system ?? "").trim().toLowerCase()] ?? null;
 }
 
@@ -124,6 +126,10 @@ export function lineMark(system: string | null | undefined, line: string, mode?:
       return { mark: LIGHT_RAIL, spoken: [name || "Light RailLink", line !== name && line].filter(Boolean).join(" ") };
     case "subway":
       return { mark: SUBWAY, spoken: name || "Metro SubwayLink" };
+    case "ferry": {
+      const own = name.toLowerCase().includes(line.toLowerCase());
+      return { mark: own ? FERRY : `${FERRY}${line.replace(/\s+(?:ferry|line)$/i, "")}`, spoken: own ? name || "ferry" : [name, line].filter(Boolean).join(" ") };
+    }
     default:
       return { mark: TRAIN, spoken: [name, line].filter(Boolean).join(" ") || words.train };
   }

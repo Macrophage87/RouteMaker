@@ -93,9 +93,9 @@ type TimesModule = typeof import("./lib/stationTimes.ts");
 let timesModule: TimesModule | null = null;
 const loadTimes = () => import("./lib/stationTimes.ts").then((m) => (timesModule = m));
 
-/** The station's times in its list, named "Trains" (a bus stop's "Buses"). */
+/** The station's times in its list, named "Trains" (a bus stop's "Buses", a dock's "Ferries"). */
 function showTimes(m: TimesModule, list: HTMLElement, station: Station, options: RailInteractionOptions, times: StationTimes | null | undefined) {
-  list.setAttribute("aria-label", station.bus ? m.BUSES_LABEL : m.TIMES_LABEL);
+  list.setAttribute("aria-label", m.timesLabel(station));
   m.fillTimes(list, m.stationCardRows(times, options.visibility()));
 }
 
@@ -108,7 +108,7 @@ function timetableButton(m: TimesModule, station: Station, options: RailInteract
   button.textContent = m.TIMETABLE_WORD;
   button.setAttribute("aria-expanded", "false");
   button.addEventListener("click", () => {
-    void import("./lib/stationTimetable.ts").then((m) => m.toggleTimetable(button, station.point, options.visibility(), refit));
+    void import("./lib/stationTimetable.ts").then((m) => m.toggleTimetable(button, station, options.visibility(), refit));
   });
   wrap.append(button);
   return wrap;
@@ -137,7 +137,7 @@ function summary(station: Station, options: RailInteractionOptions, elevatorTapp
     const times = document.createElement("ul");
     times.className = "station-times";
     times.hidden = true;
-    if (timesModule) showTimes(timesModule, times, station, options, timesModule.cachedStationTimes(station.point, undefined, station.bus));
+    if (timesModule) showTimes(timesModule, times, station, options, timesModule.cachedStationTimes(station.point, undefined, station.bus, station.ferry));
     root.append(times);
   }
   // The files list no ways in for another system's stop: nothing to say.
@@ -278,7 +278,7 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
       let isClosed = false;
       if (times) {
         void loadTimes().then(async (m) => {
-          const answer = await m.requestStationTimes(station.point, { bus: station.bus });
+          const answer = await m.requestStationTimes(station.point, station);
           if (!(popup.isOpen() && times.isConnected)) return;
           // A commuter line's: the rest of today's trains, on press.
           if (!isClosed && !station.bus && !timetable && m.hasTimetable(answer, options.visibility())) {

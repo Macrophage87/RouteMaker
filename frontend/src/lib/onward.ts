@@ -48,7 +48,7 @@ export function onwardOf(steps: readonly TransitStep[], after: number, words: (s
     if (step.mode === "walk" || step.mode === "take") {
       // Out of a station after a train: its exit is said in place of the first bend (lib/stationExit.ts).
       const before = parts[parts.length - 1];
-      const part = walkPart({ coordinates: step.coordinates, turns: step.turns ?? [], to: step.to }, step.seconds, before?.kind === "transit" && !before.leg.bus);
+      const part = walkPart({ coordinates: step.coordinates, turns: step.turns ?? [], to: step.to }, step.seconds, before?.kind === "transit" && !before.leg.bus && !before.leg.ferry);
       // After the line, its first walk is said as the line ends; a later one is, where it goes somewhere with a name.
       if (part) parts.push(until === undefined && !(parts.length > 0 && step.to) ? part : { ...part, said: words(step) });
       // A walk to a dock: the share bike's ride after it is Ride the rest's.

@@ -593,6 +593,7 @@ def arrivals(
     now: float | None = None,
     feeds_client: Feeds | None = None,
     configs: dict[str, FeedConfig] | None = None,
+    ferry: bool = False,
 ) -> list[Arrival]:
     """The live arrivals at a card's stops (`transit.card_stops`), each system that has a feed,
     its key and a prediction there; [] where none. Feeds are read at once, within `BUDGET_S`."""
@@ -600,7 +601,7 @@ def arrivals(
     configs = feeds() if configs is None else configs
     now = time.time() if now is None else now
     wanted = []
-    for system_index, platforms in transit.card_stops(schedule, point, bus).items():
+    for system_index, platforms in transit.card_stops(schedule, point, bus, ferry).items():
         system = schedule.systems[system_index]
         config = configs.get(system.id)
         if config is None or not available(config) or not any(p.ids for p in platforms):

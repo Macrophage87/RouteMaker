@@ -291,10 +291,14 @@ export function withoutSpare(text: string): string {
  * rest of Go and Ride in the other 19.
  */
 export function stepText(step: TransitStep): string {
-  if (language() === "en" || language() === "es") return step.text;
+  // Parking the bike has no words of its own here: the server says it in the language.
+  if (language() === "en" || language() === "es" || step.parks_bike) return step.text;
   const m = Math.max(1, Math.round(step.seconds / 60));
   // The server words the step in the language too: read it back to its English to find the elevator.
-  const lift = /\bby the elevator\b/.test(englishOf(step.text) ?? step.text);
+  const english = englishOf(step.text) ?? step.text;
+  const lift = /\bby the elevator\b/.test(english);
+  // A ferry's dock (core.transit Leg.dock): no station to go into, and the server's words are short already.
+  if (english.startsWith("Allow ")) return step.text;
   switch (step.mode) {
     case "walk":
       return step.to ? t("Walk {m} min to {place}.", { m, place: step.to }) : t("Walk {m} min.", { m });
@@ -361,6 +365,8 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
   const boardAt = steps.findIndex((s, i) => i > line && isTransitStep(s));
   const upTo = boardAt > line ? boardAt : steps.length - 1;
   const dock = lineStep.mode === "bikeshare" && lineStep.to ? t("Dock at {place}.", { place: lineStep.to }) : "";
+  // Your own bike left at the station is said on the boarding card, as a share bike's dock is.
+  const parks = steps.slice(line + 1, upTo + 1).find((s) => s.parks_bike);
   const words = [dock, ...steps.slice(line + 1, upTo + 1).map(planWords)].filter(Boolean).join(" ");
   const finish = words ? same(words) : null;
   const departure = plan.departure && (plan.departure.step > line || approach?.parts) ? plan.departure : null;
@@ -409,7 +415,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
   // The line's end by name, where it is not the destination.
   const goesTo = finish && lineStep.to;
   const ends = dock || (goesTo ? (onFoot ? t("Walk to {place}{distance}.", { place: goesTo, distance: "" }) : t("Ride to {place}.", { place: goesTo })) : null);
-  return { approach, finish, ends, departure, boardingNote: boardAt > line && dock ? dock : null, rest, shareBike: lineStep.mode === "bikeshare", shareDocks, onward: onwardOf(steps, line, planWords), ...(onFoot ? { onFoot } : {}) };
+  return { approach, finish, ends, departure, boardingNote: boardAt > line ? dock || (parks ? stepText(parks) : null) : null, rest, shareBike: lineStep.mode === "bikeshare", shareDocks, onward: onwardOf(steps, line, planWords), ...(onFoot ? { onFoot } : {}) };
 }
 
 /** A plan step's sentence without the clause that goes stale (`withoutSpare`). */

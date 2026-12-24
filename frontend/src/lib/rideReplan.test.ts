@@ -129,7 +129,7 @@ test("the next leg at a stop, the transit trip's check and Roam's Detour are pla
   assert.equal(dials.closuresNow, true);
   assert.equal(plan.when, "weekend");
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.ok(app.includes("{ dials: rideNowDials(legDials) }"), "nextLeg goes through rideNowDials");
+  assert.ok(app.includes("{ dials: rideNowDials(legDials), keepBike: true }"), "nextLeg goes through rideNowDials");
   assert.ok(app.includes("{ dials: { ...rideNowDials(planDials), transitOption: key } }"), "checkTrip goes through rideNowDials");
   assert.ok(app.includes(": rideNowDials(planDials);"), "Roam's Detour goes through rideNowDials");
   // The one ride request left that builds its own one-way dials goes through legDials, which drops `when` too.
