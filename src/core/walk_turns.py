@@ -1,6 +1,7 @@
 """Turn-by-turn on foot (Stephen, 2026-11-02: "turn by turn directions for walking"): a
 walk's turns from the router's own maneuvers on Valhalla's pedestrian costing, each as its
-movement, the street it turns onto (None: a path or sidewalk with no name) and where.
+movement, the street it turns onto and where. A way with no name is said by what it is
+("path", "sidewalk", `_way_word`), None where that is not known.
 
 The app says them in the rider's language with the words it says a ride's turns with
 (frontend/src/lib/walkCues.ts, navigate.ts turnWords), so the API sends no sentences here.
@@ -14,6 +15,10 @@ from __future__ import annotations
 import contextvars
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from itertools import pairwise
+
+from routemaker import describe
+from routemaker.geo import Point, haversine
 
 from . import walk_pricing
 
@@ -98,8 +103,10 @@ def turns_of(
     `crossings` are the crossings it says (`walk_pricing.crossing_turns`, movement "cross"),
     placed among the turns where they fall along the line. At most `max_turns` turns (a run's
     line is longer than a walk to a station)."""
-    out: list[dict] = []
+    placed: list[tuple[float, dict]] = []
     points = list(shape)
+    along = _along(points)
+    ways = leg.get(walk_pricing.WAYS_KEY) or ()
     for maneuver in leg.get("maneuvers") or []:
         movement = MOVEMENTS.get(maneuver.get("type"))
         if movement is None:
@@ -107,38 +114,88 @@ def turns_of(
         index = maneuver.get("begin_shape_index")
         if not isinstance(index, int) or not 0 <= index < len(points):
             continue
-        names = [n for n in maneuver.get("street_names") or [] if isinstance(n, str) and n]
-        street = names[0] if names else None
-        if street is None and float(maneuver.get("length") or 0.0) * 1000.0 < JOG_M:
-            continue
+        street = _street(maneuver)
+        length = float(maneuver.get("length") or 0.0) * 1000.0
+        if street is None:
+            if length < JOG_M:
+                continue
+            street = _way_word(ways, along[index], length, along[-1])
         point = points[index]
-        out.append(
-            {
-                "movement": movement,
-                "street": street,
-                "point": [round(float(point[0]), 6), round(float(point[1]), 6)],
-            }
+        placed.append(
+            (
+                along[index],
+                {
+                    "movement": movement,
+                    "street": street,
+                    "point": [round(float(point[0]), 6), round(float(point[1]), 6)],
+                },
+            )
         )
-        if len(out) >= max_turns:
+        if len(placed) >= max_turns:
             break
-    if not crossings:
-        return out
-    return _in_order(out + list(crossings), points)
+    # A way may pass one spot twice (a run's loop out and back by one stem): each turn is where
+    # its own maneuver begins, and a crossing at its own metres (`m`), never at the first pass.
+    for crossing in crossings:
+        turn = {k: v for k, v in crossing.items() if k != "m"}
+        placed.append((_crossing_at(crossing, points, along), turn))
+    return [turn for _at, turn in sorted(placed, key=lambda p: p[0])]
 
 
-def _in_order(turns: list[dict], points: list) -> list[dict]:
-    """`turns` by where each falls along the line `points` (its nearest vertex); a stable sort,
-    so two at one place keep their order."""
-    if len(points) < 2:
-        return turns
-
-    def nearest(point) -> int:
-        lon, lat = float(point[0]), float(point[1])
-        return min(
-            range(len(points)),
-            key=lambda i: (float(points[i][0]) - lon) ** 2 + (float(points[i][1]) - lat) ** 2,
-        )
-
-    return [
-        turn for _i, turn in sorted(enumerate(turns), key=lambda p: (nearest(p[1]["point"]), p[0]))
+def _street(maneuver: dict) -> str | None:
+    """The street a maneuver turns onto: a name before a route number (`describe.street_label`).
+    The router lists a trunk road's number first ("US 29", "K Street Northwest"), and a
+    maneuver along streets that share only the number has the street's name in its
+    `begin_street_names`."""
+    names = [
+        n
+        for key in ("street_names", "begin_street_names")
+        for n in maneuver.get(key) or []
+        if isinstance(n, str) and n
     ]
+    return describe.street_label(names)
+
+
+def _way_word(ways: Sequence, start_m: float, length_m: float, total_m: float) -> str | None:
+    """What the way of an unnamed maneuver is ("path", "sidewalk", "service road", "alley", as
+    a ride's description calls them): the kind most of it is by the trace (`Reading.ways`),
+    crosswalks aside. None where not traced, or mostly steps or a road with no name."""
+    traced = sum(metres for metres, _word in ways)
+    if traced <= 0 or total_m <= 0:
+        return None
+    scale = total_m / traced
+    metres_of: dict[str | None, float] = {}
+    at = 0.0
+    for metres, word in ways:
+        end = at + metres * scale
+        shared = min(end, start_m + length_m) - max(at, start_m)
+        at = end
+        if shared > 0 and word != walk_pricing.CROSSING_USE:
+            metres_of[word] = metres_of.get(word, 0.0) + shared
+    return max(metres_of, key=lambda word: metres_of[word]) if metres_of else None
+
+
+def _along(points: Sequence) -> list[float]:
+    """Metres along the line to each of its points."""
+    out = [0.0] if points else []
+    for a, b in pairwise(points):
+        out.append(out[-1] + haversine(Point(*map(float, a[:2])), Point(*map(float, b[:2]))))
+    return out
+
+
+# Vertices this near a crossing, more than the nearest is, are other passes of its spot.
+SAME_SPOT_M = 2.0
+
+
+def _crossing_at(crossing: dict, points: Sequence, along: Sequence[float]) -> float:
+    """Metres along the line of a crossing: its nearest vertex, and where the line passes that
+    spot more than once, the pass nearest its own `m` (the first without one)."""
+    if not points:
+        return 0.0
+    at = Point(*map(float, crossing["point"]))
+    away = [haversine(at, Point(float(p[0]), float(p[1]))) for p in points]
+    nearest = min(away)
+    passes = [along[i] for i, d in enumerate(away) if d <= nearest + SAME_SPOT_M]
+    m = crossing.get("m")
+    if m is None:
+        return along[away.index(nearest)]
+    return min(passes, key=lambda metres: abs(metres - m))

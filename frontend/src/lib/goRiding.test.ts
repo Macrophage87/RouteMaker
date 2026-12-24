@@ -9,7 +9,6 @@ const source = (path: string) => readFileSync(new URL(path, import.meta.url), "u
 const app = source("../App.tsx");
 const ride = source("../RideMode.tsx");
 const map = source("../MapView.tsx");
-const summary = source("../RideSummaryCard.tsx");
 const css = source("../styles.css");
 
 test("1. track-up by default, the compass's choice remembered on this device", () => {
@@ -28,69 +27,18 @@ test("1. track-up by default, the compass's choice remembered on this device", (
   assert.doesNotMatch(follow, /\.focus\(/);
 });
 
-test("6. an End ride button always in view, labelled End ride with its icon, one tap; the ride's summary with Done and Undo", () => {
-  const top = ride.slice(ride.indexOf("<div ref={topRef} className="), ride.indexOf("<div ref={topRef} className=") + 2400);
-  assert.match(top, /<h2 id="ride-heading"/);
-  // The owner, 2026-10-16 ("add a method of ending navigation"): the visible words are End ride, so its name is too.
-  // Once arrived it is a filled Done (the UI review, 2026-10-28), still named End ride after its words.
-  assert.match(top, /<button type="button" className="primary ride-end ride-done" onClick=\{end\}>\s*<Icon name="check" size=\{22\} \/>\s*\{RIDE_DONE_TEXT\}\s*<span className="visually-hidden">: \{endName\}<\/span>\s*<\/button>/);
-  // Its name: End ride, End walk on foot, End run on a Run (2026-11-02).
-  assert.match(ride, /const endName = trip\?\.onFoot \? \(plannedRoute\.preset === "run" \? END_RUN_NAME : END_WALK_NAME\) : END_RIDE_NAME;/);
-  assert.match(ride, /export const END_RIDE_NAME = t\("End ride"\);/);
-  // End ride stops the ride at once: the watch, the queued words and the voice, then App's endRide.
-  const end = ride.slice(ride.indexOf("  const end = () => {"), ride.indexOf("  const keep = () => {"));
-  assert.match(end, /ended\.current = true;\s*stopWatch\.current\?\.\(\);\s*stopWatch\.current = null;\s*announcer\.current\?\.drop\(\);\s*rideVoice\.stop\(\);/);
-  assert.match(end, /onEnd\(/);
-  assert.match(app, /onEnd=\{sim \? endSim : endRide\}/);
-  const endRide = app.slice(app.indexOf("const endRide = useCallback("), app.indexOf("const undoEndRide = () => {"));
-  assert.match(endRide, /setRiding\(false\);\s*setRideStart\(null\);/);
-  // Review F5: the action row's duplicate End ride is gone; the sticky top End is the one End control (one, not two).
-  // One at a time: Done on arriving, and a simulated ride's plain End ride in place of the slide.
-  assert.equal(ride.match(/onClick=\{end\}/g)?.length, 2);
-  assert.doesNotMatch(ride, /<button type="button" className="danger" onClick=\{end\}>/);
+// End ride (a slide, then Done), the ride's summary and Keep riding: rendered in endRide.test.tsx and goLeaveRoute.test.tsx.
+test("6. End ride stays in view and the ride's summary fits the screen (styles.css, which a DOM in Node does not lay out)", () => {
   // Kept in view as the card scrolls, at every size and in Large text.
   assert.match(css, /\.ride-top \{\s*position: sticky;\s*\/\*[^*]*\*\/\s*top: -10px;/);
   assert.doesNotMatch(css, /\.ride-big \.ride-(top|end)[^{]*\{[^}]*display: none/);
-  // The ride's summary (the owner, 2026-10-20), with Done and Undo; Undo starts the same ride.
-  // Review F6: said by the page's always-mounted polite region (not a status region mounted full), the focus on Done.
-  // Not timed (WCAG 2.2.1): it stays until Done, Undo or Escape.
-  assert.match(summary, /<section className="ride-summary" aria-labelledby=\{titleId\}>/);
-  assert.doesNotMatch(summary, /key === "Escape"/);
   // Fits the screen (the owner, 2026-10-20: "scaled to fill the page, not go over"): a max height of the screen, the
-  // figures scrolling only inside it, Done and Undo outside the scrolling part.
+  // figures scrolling only inside it. Plain vh first, for WebViews without dvh (Android 7 and up).
   assert.match(css, /\.ride-summary \{[^}]*max-height: calc\(100dvh - 16px - env\(safe-area-inset-top\) - env\(safe-area-inset-bottom\)\);[^}]*display: flex;/);
-  // Plain vh first, for WebViews without dvh (Android 7 and up).
   assert.match(css, /\.ride-summary \{[^}]*max-height: calc\(100vh - 16px\);\s*max-height: calc\(100dvh/);
   assert.match(css, /\.ride-summary-body \{[^}]*min-height: 0;\s*overflow-y: auto;/);
-  assert.match(summary, /<div\s+ref=\{body\}\s+className="ride-summary-body"\s+role=\{scrolls \? "group" : undefined\}\s+aria-labelledby=\{scrolls \? titleId : undefined\}\s+tabIndex=\{scrolls \? 0 : undefined\}\s*>[\s\S]*<\/figure>\s*\)\}\s*<\/details>\s*\)\}\s*<\/div>\s*<div className="ride-summary-actions">/);
-  // It leads with where, how far and how long; the chart and stress under Details; Undo a Keep riding link (the UI
-  // review, 2026-10-28), still Undo's press.
-  assert.match(summary, /<p className="ride-summary-lead">\s*\{summaryLead\(stats, endedAt, destination\)/);
-  assert.match(summary, /<details className="ride-summary-details">\s*<summary>\{t\("Details"\)\}<\/summary>\s*<ElevationFigure stats=\{stats\} \/>/);
-  assert.match(summary, /<button type="button" className="link ride-summary-keep" onClick=\{onUndo\}>\s*\{t\("Keep riding"\)\}/);
-  // A tab stop only while it scrolls, with no second name the same as the section's.
-  assert.match(summary, /setScrolls\(element\.scrollHeight > element\.clientHeight\)/);
-  // Done: Go emptied for the next trip, Plan's plan kept (the owner, 2026-10-20).
-  const finish = app.slice(app.indexOf("const finishRide = () => {"), app.indexOf("  // Roam (RoamMode.tsx)"));
-  assert.match(finish, /endedRide\.current = null;\s*setRideEnded\(null\);\s*if \(mode === "go" && pointsRef\.current\.length > 0\) \{\s*clearPlan\(\);[\s\S]*?\} else backToRideOpener\(\);/);
-  // Where the focus goes then: goLeaveRoute.test.tsx.
-  // Undo carries on from the ended ride's figures; a new Start begins from nought.
-  assert.match(app, /setResumeStats\(ended\.stats\);\s*\/\/ A trip past its line carries on with the walk or train it was following; else from its line\.\s*setRideStart\(\{ \.\.\.ended\.start, past: ended\.past \}\);/);
-  assert.match(app, /setResumeStats\((?:null|quiet \? \(left\.stats \?\? null\) : null)\);\s*setRideStart\(\(before\) =>/);
-  assert.match(ride, /useRef<RideStats>\(resumeStats \? statsPause\(resumeStats\) : statsStart\(Date\.now\(\)\)\)/);
   // Large text always (the owner, 2026-10-20: "Just use large for everything"), its small print never under 16 pt.
   assert.match(css, /\.ride-summary-figures dt,[^{]*\{\s*font-size: 16pt;/);
-  assert.doesNotMatch(css + summary + app, /ride-summary-large/);
-  assert.doesNotMatch(summary, /role="status"|aria-live/);
-  assert.match(summary, /done\.current\?\.focus\(\);/);
-  assert.doesNotMatch(summary, /useHoldTimer|setTimeout/);
-  // Only "Ride ended." is said (the owner, 2026-10-20: "Just put ride ended."); the figures are on the card.
-  assert.match(app, /announce\(\[RIDE_ENDED_SAID, note, owed > 0 \? `\$\{outstandingSaid\(owed\)\} \$\{REPORTS_WHERE\}` : null\]\.filter\(Boolean\)\.join\(" "\)\);/);
-  assert.match(ride, /rideVoice\.speak\(RIDE_ENDED_SAID, true\);/);
-  assert.doesNotMatch(app, /focusStartAfterRide/);
-  assert.match(ride, /onFocus: \(\) => timer\.current\?\.focus\(true\)/);
-  assert.match(app, /\{!riding && rideEnded && \(\s*<RideSummaryCard\s*key=\{rideEnded\.n\}[\s\S]*?onUndo=\{undoEndRide\}\s*onDone=\{finishRide\}/);
-  assert.match(app, /startRideGesture\(ridePrefs\);\s*setResumeStats\(ended\.stats\);\s*\/\/ A trip past its line carries on with the walk or train it was following; else from its line\.\s*setRideStart\(\{ \.\.\.ended\.start, past: ended\.past \}\);/);
 });
 
 test("3. 311: one tap logs the pick (and sends it where the server has DC's key); no note in a ride (2026-10-21)", () => {
@@ -221,37 +169,6 @@ test("End ride in Plan keeps the plan and its routes; part way it starts where t
   // Without a loop's shape point, which the rider never placed (withoutShapes; the hunt, 2026-11-08, V1).
   assert.match(ride, /onEnd\(trip && !trip\.asPlanned \? null : withoutShapes\(planAfterEnd\(modelRef\.current, rideRef\.current, plan\.current\.points, plan\.current\.loop, Date\.now\(\)\)\), statsRef\.current, dockChosen\.current \? \{ name: dockChosen\.current, route: routeRef\.current, points: plan\.current\.points \} : null, riding\);/);
   assert.match(app, /if \(ended\.from && pointsRef\.current === ended\.from\) edits\.retract\(\);/);
-});
-
-test("End ride is slid until the rider has arrived (the owner, 2026-10-19: \"Add a swipe confirmation on ending the ride unless at the destination\")", () => {
-  const top = ride.slice(ride.indexOf("<div ref={topRef} className="), ride.indexOf("{ride.arrived ? (\n          <>"));
-  // Arrived at the trip's end: a station with the train still to follow is not it (Stephen, 2026-11-03).
-  assert.match(top, /\{ride\.arrived && !tripGoesOn \? \(\s*<button type="button" className="primary ride-end ride-done" onClick=\{end\}>[\s\S]*?\) : \(\s*<SlideToEnd onEnd=\{end\} onTap=\{slideHint\} name=\{endName\} \/>/);
-  const slide = ride.slice(ride.indexOf("function SlideToEnd("), ride.indexOf("/** A live region"));
-  // A native range, named End ride, so arrows and a screen reader's adjust gestures move it; the end ends the ride.
-  assert.match(slide, /type="range"[\s\S]*min=\{0\}\s*max=\{100\}\s*step=\{25\}/);
-  // Named End ride unless told otherwise (Roam's is End roam: RoamMode.tsx).
-  assert.match(slide, /function SlideToEnd\(\{ onEnd, onTap, name = END_RIDE_NAME \}/);
-  assert.match(slide, /aria-label=\{t\("\{name\}: slide to end", \{ name \}\)\}/);
-  // The words on it say what to do (the audit's P14): "Slide to end ››", whatever it ends.
-  assert.match(slide, /<span className="ride-slide-text" aria-hidden="true">\s*\{SLIDE_TO_END_LABEL\}\s*<span className="ride-slide-arrows">››<\/span>/);
-  assert.match(ride, /export const SLIDE_TO_END_LABEL = t\("Slide to end"\);/);
-  assert.match(slide, /if \(next >= 100\) onEnd\(\);/);
-  // A tap that jumps it half way or more (a tap in the middle jumps it to 50) springs back and says how.
-  assert.match(slide, /if \(!byKey && next - last\.current >= 50\) \{\s*back\(\);\s*told\.current = true;\s*onTap\(\);\s*return;/);
-  // Only the range's own keys count as a step (review: a stray key let the next tap through); a pointer clears it.
-  assert.match(slide, /key\.current = SLIDE_KEYS\.has\(event\.key\);/);
-  assert.match(slide, /onPointerDown=\{\(\) => \{\s*key\.current = false;/);
-  // Left part way by a screen reader's adjust gestures (no blur), it goes back.
-  assert.match(slide, /window\.setTimeout\(back, SLIDE_BACK_MS\)/);
-  // Let go short of the end by a finger or a mouse (a tap on the thumb, or short of half way), it springs back and
-  // says how, once for the press.
-  assert.match(slide, /onPointerUp=\{\(\) => \{\s*if \(last\.current >= 100\) return;\s*back\(\);\s*if \(!told\.current\) onTap\(\);\s*told\.current = true;/);
-  assert.match(slide, /onPointerDown=\{\(\) => \{\s*key\.current = false;\s*told\.current = false;/);
-  assert.match(ride, /const slideHint = \(\) => \{\s*showToast\(SLIDE_TO_END_HINT\);\s*announcer\.current\?\.answer\(SLIDE_TO_END_HINT\);/);
-  // The light times take the corner inside the heading, which stays Ride mode for screen readers; the times said in words after it.
-  assert.match(top, /className=\{light \? "ride-heading ride-light" : "ride-heading"\}>\s*\{light \? \(\s*<>\s*<span className="visually-hidden">\{sim \? t\("Simulated ride"\) : t\("Ride mode"\)\}<\/span>\s*<span className="ride-light-lines" aria-hidden="true">/);
-  assert.match(top, /\{light && <p className="visually-hidden">\{light\.said\}<\/p>\}/);
 });
 
 test("ride card: fewer words on screen, the whole of them for screen readers (the owner, 2026-10-20)", () => {
