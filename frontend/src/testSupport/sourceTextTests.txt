@@ -172,7 +172,6 @@ lib/tripStops.test.ts
 lib/viaHold.test.ts
 lib/viaPoints.test.ts
 lib/visibleCentre.test.ts
-lib/wahooLink.test.ts
 lib/walkEntrance.test.ts
 lib/walkTransitRide.test.ts
 lib/waterRestrooms.test.ts

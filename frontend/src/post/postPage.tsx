@@ -6,7 +6,7 @@
  *   still scrolls with one (MapLibre's cooperative gestures);
  * - Plan's own charts of the route's frozen answer: the stress bar, and the elevation chart with the rolling stress
  *   chart under it (ElevationChart.tsx), whose scrub moves a marker on the map as in Plan;
- * - Send to Garmin and Send to Wahoo, as the app's own (GpxPanel.tsx): to the rider's connected account when there is
+ * - Send to Garmin and Send to Wahoo, as the app's own (courseFiles.ts): to the rider's connected account when there is
  *   one, else the FIT course handed to the phone or saved;
  * - a small map under each highlighted section that names its stretch (From mile, To mile in the admin): the whole
  *   route faint, the stretch drawn over it and filling the map, made as the reader scrolls near it and let go once
@@ -36,7 +36,7 @@ import { usableProfile } from "../lib/profileChart.ts";
 import { segmentClass, segmentStyle, stressSegments } from "../lib/stressBar.ts";
 import { stressBarKey, stressBarLabel } from "../lib/quickFigures.ts";
 import { ROUTE_BLUE } from "../lib/routeColours.ts";
-import { handCourseToWahoo, sendCourseToGarmin, sendCourseToWahoo } from "../GpxPanel.tsx";
+import { handCourseToWahoo, sendCourseToGarmin, sendCourseToWahoo } from "../courseFiles.ts";
 import { readWahoo } from "../lib/wahooLink.ts";
 import { MINIMAP_LABEL, showMinimaps } from "./minimaps.ts";
 import { wireSends } from "./sends.ts";
