@@ -5862,7 +5862,7 @@ STRETCH_UNTRACED = "untraced"
 STRETCH_OUTSIDE_DC = "outside_dc"
 
 
-@lru_cache(maxsize=1)
+@functools.lru_cache(maxsize=1)
 def _stop_as_yield_states() -> tuple[tuple[tuple[float, float, float, float], list], ...]:
     """(box, polygons) of each outlined state whose law lets a rider take a stop sign as a
     yield (`StateLaw.stop_as_yield`). The District has its own boundary."""
