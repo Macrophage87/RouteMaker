@@ -3329,7 +3329,7 @@ if (mine(44)) {
   const slideTap = await p.eval(`(() => ({ riding: !!document.querySelector('section.ride'), value: document.querySelector('.ride-slide-range')?.value, toast: document.querySelector('.ride-toast')?.textContent ?? '' }))()`);
   const axSlide = await axNode(p, ".ride-top .ride-slide-range");
   check("ride: End ride is a slider named End ride; a tap at its end leaves the ride on, springs back and says to slide it",
-    slideTap.riding && slideTap.value === "0" && /^Slide it to the right to end the ride\.$/.test(slideTap.toast) && axSlide?.role === "slider" && axSlide?.name === "End ride: slide to end", JSON.stringify({ slideTap, axSlide }));
+    slideTap.riding && slideTap.value === "0" && /^Slide right to end the ride\.$/.test(slideTap.toast) && axSlide?.role === "slider" && axSlide?.name === "End ride: slide to end", JSON.stringify({ slideTap, axSlide }));
   // A real slide from the thumb to the end ends the ride (review: no check dragged it); Undo brings the ride back.
   const thumb = await p.eval(`(() => { const r = document.querySelector('.ride-top .ride-slide-range').getBoundingClientRect(); return { x0: r.left + 18, x1: r.right - 2, y: r.top + r.height / 2 }; })()`);
   await p.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: thumb.x0, y: thumb.y }] });
@@ -4706,20 +4706,28 @@ if (mine(16)) {
 // Calm takes its place since 9e50f609 (hills -60, the API's "novice"; an old "kids" link opens it): the
 // checks below are the same, for it.
 // Every ride type: 20 since Road Bike (#884), Walk and Walk + transit (#888), Run (#901) and Tandem (#1070), in the dialog's
-// three groups (lib/rideTypeGroups.ts: Transportation 10, Adventure 8, Group 2).
-if (mine(10)) {
+// three groups (lib/rideTypeGroups.ts: Transportation 10, Adventure 8, Group 2). Go's tiles since 2026-12-24
+// (RideTypePopup.tsx): What each does lists all 20 with their words, and Cargo with passengers.
+if (mine(11)) {
   const p = await open({ route: S_KIDS, hash: hashFor("default", 70) });
   await openRide(p);
-  const kidsCard = "[...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Calm')";
+  const kidsCard = "[...document.querySelectorAll('dialog.ride-types .ride-tile')].find((b) => b.textContent.trim() === 'Calm')";
+  const kidsWords = "[...document.querySelectorAll('.ride-info .ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Calm')";
   await p.eval("document.querySelector('.ride-type-current button').focus(); true");
   await p.enter();
   await sleep(300);
+  await p.waitFor("!!document.querySelector('dialog.ride-types .ride-tile')", 15000);
   const offered = await p.eval(`(() => { const d = document.querySelector('dialog.ride-types'); const k = ${kidsCard};
-    return { open: d.open, modal: d.matches(':modal'), cards: d.querySelectorAll('.ride-type-card > button:not(.ride-fav)').length,
-      kids: !!k, pressed: k?.getAttribute('aria-pressed'), hint: k?.querySelector('.hint')?.textContent, said: k?.querySelector('.visually-hidden')?.textContent }; })()`);
-  // Plan streamline (2026-10-17): each card shows its gist; the full sentence is said with it, and shown by What each does.
-  check("kids: the ride-type dialog is modal and offers Calm among every ride type, with its gist shown and its sentence said",
-    offered.open && offered.modal && offered.cards === 20 && offered.kids && offered.hint === "Busy streets avoided hard, for new riders." && /^For riders new to traffic\. /.test(offered.said ?? ""), JSON.stringify(offered));
+    return { open: d.open, modal: d.matches(':modal'), tiles: d.querySelectorAll('.ride-tile').length, kids: !!k, pressed: k?.getAttribute('aria-pressed') }; })()`);
+  await p.eval("[...document.querySelectorAll('.ride-popup-foot button')].find((b) => b.textContent.trim() === 'What each does').click(); true");
+  await sleep(300);
+  const words = await p.eval(`(() => { const d = document.querySelector('dialog.ride-types'); const k = ${kidsWords};
+    return { cards: d.querySelectorAll('.ride-type-card > button:not(.ride-fav)').length, said: k?.textContent, title: document.activeElement?.textContent }; })()`);
+  await p.eval("document.querySelector('dialog.ride-types [aria-label=\"Back to Ride type\"]').click(); true");
+  await sleep(300);
+  check("kids: the ride-type dialog is modal with the ten commute tiles, Calm among them", offered.open && offered.modal && offered.tiles === 10 && offered.kids, JSON.stringify(offered));
+  check("kids: What each does lists every ride type with its words, its title focused",
+    words.cards === 21 && /^Calm\s*For riders new to traffic\./.test(words.said ?? "") && words.title === "What each does", JSON.stringify(words));
   check("kids: its card is a toggle button, not pressed while another ride type is in use", offered.pressed === "false", JSON.stringify(offered.pressed));
   await p.eval(`${kidsCard}.setAttribute('data-kids', ''); true`);
   const card = await axNode(p, "button[data-kids]");
@@ -4766,8 +4774,9 @@ if (mine(1)) {
   const p = await open({ route: S_KIDS, hash: hashFor("kids", 100, -80), width: 320, height: 800, mobile: true });
   const ride = await p.eval("document.querySelector('.ride-type-current strong')?.textContent");
   await p.eval("document.querySelector('.ride-type-current button').click(); true");
+  await p.waitFor("!!document.querySelector('dialog.ride-types .ride-tile')", 15000);
   await sleep(300);
-  const fit = await p.eval(`(() => { const k = [...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Calm');
+  const fit = await p.eval(`(() => { const k = [...document.querySelectorAll('dialog.ride-types .ride-tile')].find((b) => b.textContent.trim() === 'Calm');
     return { client: k?.clientWidth, scroll: k?.scrollWidth, page: document.documentElement.scrollWidth, width: innerWidth }; })()`);
   check("kids at 320 px: an old \"kids\" link opens on Calm, and its card fits with nothing spilling sideways",
     ride === "Calm" && fit.scroll <= fit.client + 1 && fit.page <= fit.width, JSON.stringify({ ride, fit }));

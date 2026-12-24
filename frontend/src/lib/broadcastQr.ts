@@ -13,7 +13,7 @@ export const HOLD_MS = 500;
 export const HOLD_KEY = "Shift+F10";
 
 export const BROADCAST_QR_HEADING = t("Scan to follow");
-export const BROADCAST_QR_LEAD = t("Riders nearby point their phone's camera at this code to open the ride and follow its leader.");
+export const BROADCAST_QR_LEAD = t("Point a phone camera here to follow the leader.");
 export const BROADCAST_QR_NAME = t("QR code for the live link");
 export const BROADCAST_QR_START = t("Start ride");
 export const BROADCAST_QR_CLOSE = t("Close");
