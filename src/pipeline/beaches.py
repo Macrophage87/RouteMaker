@@ -23,6 +23,7 @@ from shapely.strtree import STRtree
 from shapely.validation import make_valid
 
 from routemaker import beaches as rules
+from routemaker.compact import Line
 
 from . import node_index, stage_timing
 from .extract import Way
@@ -174,11 +175,11 @@ def apply_joins(ways_by_id: dict[int, Way], joins: Sequence[rules.Join]) -> set[
         if join.at_start:
             way.node_ids.insert(0, join.node_id)
             way.located = [0, *(i + 1 for i in way.located)]
-            way.coordinates.insert(0, (join.lon, join.lat))
+            way.coordinates = Line([(join.lon, join.lat), *way.coordinates])
         else:
             way.node_ids.append(join.node_id)
-            way.located.append(len(way.node_ids) - 1)
-            way.coordinates.append((join.lon, join.lat))
+            way.located = [*way.located, len(way.node_ids) - 1]
+            way.coordinates = Line([*way.coordinates, (join.lon, join.lat)])
         changed.add(join.way_id)
     return changed
 

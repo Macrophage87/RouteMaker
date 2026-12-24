@@ -4305,7 +4305,7 @@ def build_handlers(
         # returns, per way and in order, exactly what `assign_way` did).
         lines = [way for way in context.ways if len(way.coordinates) >= 2]
         assigned = (
-            assign_ways(LineString(way.coordinates, srid=4326) for way in lines)
+            assign_ways(LineString(list(way.coordinates), srid=4326) for way in lines)
             if loaded
             else ([] for _ in lines)
         )
