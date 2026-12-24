@@ -284,6 +284,9 @@ PLAN = f"""<h2 id="plan">Plan</h2>
 <p>Plan is the full planner: build the route point by point, choose how it should ride, and read its
 directions, elevation and junctions before you go. On a phone it is a sheet with Go's handle: drag it down to
 see the map.</p>
+<p>On a phone, once a route is drawn, its time, distance, climb and warnings come first, and the points and settings fold into one
+card. Tap the route's title for the points, or a button below it for how the ride ends, the ride type or Ride settings.
+<strong>Update route</strong>, at the top of the map after a change, folds the card again.</p>
 {fig.USE_PLAN}
 <h3>Points</h3>
 <ul>
@@ -362,7 +365,7 @@ router won't take; turning it on during a loop turns the loop off, and "Loop off
 <h3>How it rides</h3>
 <ul>
 <li><strong>Ride type</strong> and its <strong>traffic</strong> and <strong>hills</strong> sliders:
-<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line, and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
+<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route drawn, the button that reads like "Now, hills 8%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
 every ride setting on a screen of its own, titled with the ride type: on a computer a full-height panel beside the
 sidebar, with the map and Route still in reach; on a phone the whole screen. Traffic, Hills, Surface and When come
 first; Riding speed, Waiting at lights and stops, Sharp turns, Fewer turns, Keep to roads and Share ride settings are

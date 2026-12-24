@@ -6342,6 +6342,31 @@ alone (row C), so this only matters on an owner `BD` row.
   320 px with text spacing, and the description (the Directions fold's summary, the
   scroll boxes, Full detail, the copy reply, a group's nested crossings).
 
+### Plan's ride card (the owner, 2026-12-24)
+
+On a phone (`NARROW`), with a route drawn in Plan, the form that made the route folds into one card under the
+route's numbers. App's `cardFolds` is that test; a computer, Go, and Plan before a route are as they were (the card's
+boxes are then `display: contents`).
+
+- **Order.** The sheet's head has the time and arrival (`SheetTime`, seen only: they are read with the totals), then
+  `RouteSection` with `part="top"` (distance and climb, warnings, notes, the stress line with Details, the routes to choose
+  from), the card, then `RouteSection` with `part="rest"` (a trip's legs, GPX, Share, Compare, the folds). The two parts are
+  one component, drawn twice with the same props.
+- **The card.** `RideCard` holds the planner's own parts, never copies: `PointsSection` (`card` "open" or "folded"),
+  `LoopWays` and `RideSection` (`card`). The top row is the route's title and stops (`lib/rideCard.ts` `cardTitle`) and opens the
+  points in place; the lower row opens how the ride ends in place, and the ride type and Ride settings as their usual
+  screens (`settingsShort`, `lib/rideSummary.ts`, is the few words shown). "Loop" is left out of the lower row where the title says it; the choice is with the
+  points.
+- **One part open** (`cardOpen` in App). Each new route, a link and Clear fold it; Escape closes it and gives the focus
+  back to its button. A focus asked for inside folded points goes to the top row (`focusPoint`).
+- **Never folded:** the points notice, a point's own warning (federal land), and every route warning. The routes to choose
+  from are listed open. Only what the route is, not what to act on, waits behind Details (the calm search, a loop's repeats, a mild detour).
+- **After a change** the figures dim, Reset's row says "These figures are from before your change.", and the map bar's
+  Update route folds the card and scrolls to the numbers.
+- The Directions fold is a later part (`app/later.tsx`), which pays for the card in the first load.
+
+Tests: `rideCard.test.tsx` (the whole App at 390 and 1366 px) and `lib/rideCard.test.ts` (the words).
+
 ### The App.tsx split (UI-CLEANUP step 4)
 
 `App.tsx` holds the planner's state, its effects and the handlers, and renders the page
@@ -6351,6 +6376,8 @@ and its header). What the panel shows is in `app/`, moved out unchanged:
 - `app/Planner.tsx`: `PointsSection` (the search, the loop toggle, the points, the
   nearest finder, the point tools, Go's Tips, the Points notice), `PlanTips` (Plan's, in the map's Help) and `RideSection` (the
   Ride line and, behind its Edit, the ride type and every dial).
+- `app/RideCard.tsx`: `RideCard`, the points and the ride as one folded card on a phone
+  ("Plan's ride card", below).
 - `app/RoutePanel.tsx`: `RouteSection` (planning, the long-ride question, errors, the
   Avoid notice, `RouteSummary`, water along the route, Start ride's question),
   `RouteSummary` itself, `RouteActions` (the pinned Download GPX, Copy link, Share and
@@ -6602,9 +6629,9 @@ Tests: `lib/sidebar.test.ts`.
   `h1` (cause `planButton`, `{ kind: "planner" }`; on the planner already, App focuses the
   heading and scrolls the panel to the top itself); an error that brings the planner back takes it to the
   error, the long-ride question to "Plan it". Escape is not the sheet's inside a
-  dialog or on the place search's list (`sheetEscape`). When a route arrives and the
-  points compact, a focus in the search or the point tools goes to
-  "Edit points" (`rescueCompactFocus`), so it is never left in a hidden element.
+  dialog or on the place search's list (`sheetEscape`). When a new route folds the points
+  into the ride card (below), a focus inside them goes to the route's heading, so it is
+  never left in a hidden element.
 - **Live regions.** The route's (`.status-line`) and the points' (`said`) are outside
   the panel, so a bar sheet or the phone's hidden sheet does not silence them; the
   planner's visible copy of the slow and waiting lines is `aria-hidden`, and "No route
@@ -6756,11 +6783,7 @@ Tests: `lib/sidebar.test.ts`.
   `prefers-color-scheme`. A Featured routes post (`core/route_posts.py`, `src/post/main.ts`)
   follows the same class, falling back to the phone's theme only until its script runs.
   `index.html` has no early script (the CSP is `script-src 'self'`, no inline), so its
-  theme-color metas and `color-scheme` stay the phone's until `main.tsx` runs. `PLANNER_EXTRAS` holds two parts built and decided off (384): the
-  planner's zoom notice (`PlannerZoomNotice`, a live region of its own, which only speaks
-  while the planner shows; the notice lives in the Map layers sheet) and the planner's
-  High contrast shortcut (`HighContrastShortcut`, described by the switch's hint and its
-  from-link note, with no ids the switch uses).
+  theme-color metas and `color-scheme` stay the phone's until `main.tsx` runs.
 - **The browser check** (scripts/a11y/check.mjs, 280 checks with the route chart, section 17 for the loop box
   and the Plan button, section 18 for Use my location, and section 20 for the Mass Ride capacity map: its
   legend, bands by zoom and their status line, the DC-only words and mask, the outside-DC notice, both

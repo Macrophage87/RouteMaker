@@ -213,7 +213,8 @@ Plan's panel says how to use Map tools.</li>
 during a ride). The planner is a landmark named Route planner.</li>
 <li>Type places into From, To and Add a stop in the planner; Enter in an empty Add a stop box plans the
 route. Stops can be put in another order with the
-keyboard, or removed, there too, without the map.</li>
+keyboard, or removed, there too, without the map. On a phone with a route drawn, the points are behind the button that
+names the route, the first heading after its numbers; Escape closes them.</li>
 </ol>
 <h3>Map tools</h3>
 <p>With Accessibility mode on, <strong>Map tools</strong> by the zoom buttons offers <strong>Add point
