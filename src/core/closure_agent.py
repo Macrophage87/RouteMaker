@@ -151,11 +151,15 @@ class Source:
 # (tests/test_closure_agent.py): alpo (east of western Maryland and Pittsburgh), deso (north of
 # Southwest Florida).
 BEYOND_BOXES = frozenset({"alpo", "deso"})
+# Pages not asked for at all for now, their entry kept: pgparks, as Nixle's terms bar automated
+# reading (the owner, 2026-12-24: "Let's pause it right now then", until Nixle's owner, Everbridge,
+# answers). Take a key out to read its page again.
+PAUSED = frozenset({"pgparks"})
 
 
 def served(source: Source) -> bool:
-    """Whether the map serves the area `source`'s places are in."""
-    if source.key in BEYOND_BOXES:
+    """Whether `source` is read: not paused, and the map serves the area its places are in."""
+    if source.key in PAUSED or source.key in BEYOND_BOXES:
         return False
     return source.map_area is None or source.map_area in {
         *coverage.area_boxes(),

@@ -945,6 +945,24 @@ def test_a_joined_areas_page_is_read_only_where_the_map_joins_it(live, monkeypat
     assert PAGE + "/va" in read
 
 
+@db
+def test_a_paused_page_is_never_asked_for(live, monkeypatch) -> None:
+    """Prince George's parks' Nixle page (the owner, 2026-12-24), read through days before."""
+    assert "pgparks" in agent.PAUSED <= set(agent.BY_KEY)
+    paused = agent.BY_KEY["pgparks"]
+    monkeypatch.setattr(agent, "SOURCES", (SOURCE, paused))
+    agent._save({"pages": {"pgparks": {"good_at": "2026-12-01T00:00:00+00:00"}}})
+    read = []
+
+    def get(url: str) -> str:
+        read.append(url)
+        return "<p>All open</p>"
+
+    line = agent.run(get=get, client=Claude([]))  # nor does its age raise the alert
+    assert "read 1 of 1" in line and "pgparks" not in line, line
+    assert read == [PAGE]
+
+
 def test_an_nps_unit_outside_the_home_area_is_read_only_where_served(settings) -> None:
     from routemaker import nps_units
 
