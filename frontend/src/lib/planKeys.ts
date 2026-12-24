@@ -15,24 +15,6 @@ export type PlanKey =
   | { kind: "search" | "reverse" | "loop" | "route" | "save" | "export" | "remove" | "previous" | "next" | "help" }
   | { kind: "fold"; index: number };
 
-/** The keys as the sheet lists them, in its order. */
-export const PLAN_KEY_ROWS: ReadonlyArray<{ keys: readonly string[]; what: string }> = [
-  { keys: ["/"], what: t("Go to the search box") },
-  { keys: ["Enter"], what: t("Route (with the focus on the map or the page)") },
-  { keys: ["R"], what: t("Reverse the points") },
-  { keys: ["L"], what: t("Next way to end: one way, loop, out and back") },
-  { keys: ["[", "]"], what: t("Previous or next point") },
-  { keys: ["Delete"], what: t("Remove the point in focus") },
-  { keys: ["S"], what: t("Save the route") },
-  { keys: ["E"], what: t("Download the route as GPX") },
-  { keys: ["1", "–", "5"], what: t("Open a fold of the route summary") },
-  { keys: ["?"], what: t("This list") },
-];
-
-export const PLAN_KEYS_TITLE = t("Keyboard shortcuts");
-export const PLAN_KEYS_SWITCH = t("Use single-key shortcuts");
-export const PLAN_KEYS_SWITCH_HINT = t("Turn off if speech input or stray presses set them off. Enter, Delete, Ctrl+Z and Ctrl+Enter still work.");
-
 /** What a shortcut says when it can do nothing now (the page's status line). */
 export const planKeySaid = {
   noSearch: () => t("Open the planner to search."),

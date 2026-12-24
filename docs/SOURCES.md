@@ -336,8 +336,11 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   portal (<https://www.virginiaroads.org/>), `vdot-aadt-2024.geojson`; the stress
   tiers' Virginia counts. Retrieved 2026-09-25; the file installed is 100,789,629 bytes,
   sha256 `aa298951bb3707c2c2dd4e640679fd1c348eb9935d1ffa2ef4b89a567bac5204`. The
-  dataset's own URL on the portal was not recorded at ingest; the next refresh records
-  it here.
+  dataset's own URL on the portal was not recorded at ingest. It is a cut to Northern
+  Virginia (38.13 to 39.32 N), not the state; the statewide 2025 layer is to replace it:
+  <https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0> (item `558fde82244b440294d831a3f815338f`; 126,011 sections, 129 with
+  no line). Its terms are VDOT's disclaimer, which also says the files "are for use in performing
+  the official business of the Commonwealth of Virginia".
 - Publisher: Virginia Department of Transportation.
 - Licence: open data, no restrictions stated (PLAN.md, "Licensing").
 - Records: docs/PLAYBOOK.md, "The three reference inputs"; docs/DEVELOPMENT.md,
@@ -435,7 +438,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   carriageway's beside it (taken twice where there is none), except on a ramp, a route
   numbered 8000 to 8999) and
   `pennsylvanialocalroads` (the surface only, from its miles of each kind, and only on a way
-  whose street name agrees; its speed, lanes and sidewalks are almost all empty). The speed and lanes win over OSM's on the state road
+  whose street name agrees, or is the same street-type words ("Street Road"); its speed,
+  lanes and sidewalks are almost all empty). The speed and lanes win over OSM's on the state road
   classes (`agency_roads.STATE_ROAD_HIGHWAYS`); the shoulder (each side's) and the
   surface fill only what OSM leaves unsaid. Not read: bike lane (Y/N, no side or kind), parking,
   divider, total width, urban/rural (the Census urban areas decide), pavement condition, truck
@@ -1521,7 +1525,8 @@ map's credits (301 is about data sources). It is credited where the font is, in 
 - Twelve more of the same set, 2026-11-10 (Stephen: "Allow both", "We can use noto"): the icons
   of route notes and stops (warning sign, hole, automobile, construction sign, national park,
   camera, droplet, fork and knife, hot beverage, restroom, wrench, round pushpin), from the same
-  commit's `2D/svg/`, committed unmodified as `frontend/src/icons/noto-emoji-u<code>.svg` and shown
+  commit's `2D/svg/`, committed as `frontend/src/icons/noto-emoji-u<code>.svg` (unmodified, but for the fork and
+  knife and the hole, whose private Adobe Illustrator data was removed on 2026-12-23) and shown
   as pictures unless Settings > Display chooses the phone's own emoji. Inspected as the first was;
   sizes and sha256 in `fixtures/icons/README.md`, checked by `frontend/src/lib/stopIcons.test.ts`.
   Same licence and notice.

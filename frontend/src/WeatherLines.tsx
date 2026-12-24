@@ -7,7 +7,7 @@ import { t } from "./lib/i18n.ts";
  * page, then the rain coming. Nothing when there is nothing to say. Before Start in the route's warnings; in a ride
  * in the bottom panel, with Dismiss as a big button at its side (Stephen 2026-10-24: "Make dismiss a big button on the
  * side. People will see this riding"). `part` splits it for Go (the owner's P1, 2026-10-28): the alerts under the
- * totals, the rain with the warnings; "all" is both, once each. In a ride (`riding`) a thunderstorm or gale coming
+ * totals, the rain and a check that failed with the warnings; "all" is both, once each. In a ride (`riding`) a thunderstorm or gale coming
  * (Stephen 2026-12-04) shows after the alerts; before Start the weather sheet has those. Alerts the server could not
  * check are said after the ones found ("unchecked" is that line alone, under the ride weather line); in a ride only
  * with something else to show (weatherToShow), so a missed check never brings the panel up.
@@ -26,7 +26,7 @@ export function WeatherLines({
   part?: "all" | "alerts" | "rain" | "unchecked";
 }) {
   const alerts = part === "rain" || part === "unchecked" ? [] : (report?.alerts ?? []);
-  const unchecked = part !== "rain" && !!report?.unchecked.includes("alerts");
+  const unchecked = part !== "alerts" && !!report?.unchecked.includes("alerts");
   const rain = part === "alerts" || part === "unchecked" ? null : (report?.rain ?? null);
   const storm = riding ? (report?.storm ?? null) : null;
   const gale = riding ? (report?.gale ?? null) : null;

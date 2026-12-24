@@ -6,6 +6,7 @@ import { createRef } from "react";
 import { click, render, spokenText } from "../testSupport/render.ts";
 import { SettingsSheet, type SettingsSheetProps } from "./Sheets.tsx";
 import { DEFAULT_PREFS } from "../lib/rideOutput.ts";
+import { setSignInChoicesForTest } from "../lib/stressEditor.ts";
 
 const props = {
   nav: { view: "settings", back: () => {}, backLabel: () => "Back" },
@@ -40,4 +41,27 @@ test("Display lists Language, Units and Colors before Accessibility mode and the
   assert.ok(at("Units") < at("Colors"));
   assert.ok(at("Colors") < at("Accessibility mode"));
   assert.ok(at("Accessibility mode") < at("Screen-reader detail"));
+});
+
+test("Account, signed out, offers Sign in as a button with Discord's mark, and says what it is for", async () => {
+  const screen = await render(<SettingsSheet {...props} signInAvailable />);
+  await click(screen.get("tab", "Account"));
+  const signIn = screen.get("link", "Sign in with Discord");
+  assert.equal(signIn.getAttribute("href"), "/auth/login");
+  assert.ok(signIn.classList.contains("button"));
+  assert.ok(signIn.querySelector("svg.discord-logo"));
+  assert.match(screen.text(), /Your routes and settings, on every device\./);
+});
+
+test("Account offers Sign in without Discord's mark once there is a choice of sign-ins, and nothing where there is none", async () => {
+  setSignInChoicesForTest(["discord", "google"]);
+  try {
+    const screen = await render(<SettingsSheet {...props} signInAvailable />);
+    await click(screen.get("tab", "Account"));
+    assert.equal(screen.get("link", "Sign in").querySelector("svg.discord-logo"), null);
+  } finally {
+    setSignInChoicesForTest([]);
+  }
+  const off = await render(<SettingsSheet {...props} />);
+  assert.equal(off.container.querySelector('a[href="/auth/login"]'), null);
 });

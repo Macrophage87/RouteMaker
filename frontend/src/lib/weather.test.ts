@@ -177,7 +177,6 @@ test("wired into Go and Plan (with the warnings), Ride mode and Roam; never in S
   assert.match(panel, /<WeatherLines report=\{weather\} riding=\{false\}/);
   assert.match(panel, /role="status">\s*\{weatherSaid\(weather/);
   // Go's alerts under the totals, and the ride weather line in their place: RouteWeatherLead.test.tsx renders them.
-  assert.match(panel, /<WeatherLines report=\{weather\} riding=\{false\} now=\{Date\.now\(\)\} part=\{goMode \? "rain" : "all"\} \/>/);
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   assert.match(ride, /useWeather\(/);
   assert.match(ride, /<WeatherLines report=\{weatherShown\} riding/);

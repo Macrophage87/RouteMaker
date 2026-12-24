@@ -179,6 +179,22 @@ def along_the_line(points) -> list[list[float]]:
     return [[abs(a[0] - b[0]) * 10_000 for b in points] for a in points]
 
 
+def rows_of(points, scale: float = 1.0):
+    """The router's matrix over `points` for just the sources and targets a request names:
+    the straight-line times, `scale` times over."""
+    places = [tuple(p) for p in points]
+    times = [[t * scale for t in row] for row in straight(points)]
+
+    def answer(payload: dict) -> dict:
+        sources, targets = (
+            [places.index((at["lon"], at["lat"])) for at in payload[key]]
+            for key in ("sources", "targets")
+        )
+        return matrix_answer([[times[i][j] for j in targets] for i in sources])
+
+    return answer
+
+
 NO_PATH = routing.RouterRefused(400, 442, "no path")
 
 
@@ -305,11 +321,11 @@ class TestEndpoint:
 
     def test_past_ten_stops_the_matrix_orders_them(self, client, router) -> None:
         points = [[-77.05 + 0.002 * i, 38.90 + 0.001 * (i % 3)] for i in range(13)]
-        fake = router(LegRouter(points, straight(points), matrix=matrix_answer(straight(points))))
+        fake = router(LegRouter(points, straight(points), matrix=rows_of(points)))
         body = post(client, {"points": points, "preset": "default"}).json()
         assert stoporder.COST_MAX_STOPS == 10
         assert body["by"] == "riding_time"
-        assert fake.endpoints() == ["sources_to_targets"]
+        assert set(fake.endpoints()) == {"sources_to_targets"}
 
     def test_ten_stops_are_still_by_the_routers_cost(self, client, router) -> None:
         points = [[-77.05 + 0.002 * i, 38.90 + 0.001 * (i % 3)] for i in range(12)]
@@ -776,6 +792,96 @@ class TestEndpoint:
         monkeypatch.setattr(routing, "_transport", transport)
         post(client, {"points": POINTS, "preset": "default", "when": "weekend"})
         assert limits and limits[0] <= routing.WEEKEND_TIMEOUT_S
+
+
+class TestTheMatrixInParts:
+    """The matrix is asked a few rows at a time (smaller requests need less router memory)
+    and put together as one."""
+
+    MANY = [[-77.05 + 0.002 * i, 38.90 + 0.001 * (i * 7 % 5)] for i in range(26)]
+
+    def ask(self, points, variant="standard", budget_s=20.0):
+        deadline = routing.Deadline(routing.clock() + budget_s, stoporder.MATRIX_TIMEOUT_S)
+        return stoporder._matrix(variant, points, {}, deadline)
+
+    @pytest.mark.parametrize("n", [4, 5, 6, 13, 25, 26])
+    def test_the_parts_make_the_whole_and_none_is_over_the_limit(self, router, n) -> None:
+        points = self.MANY[:n]
+        fake = router(FakeRouter({"sources_to_targets": rows_of(points)}))
+        times, metres = self.ask(points)
+        assert times == straight(points)
+        assert metres == [[km * 1000.0 for km in row] for row in straight(points)]
+        assert all(len(p["sources"]) <= stoporder.MATRIX_SOURCES for _, p in fake.calls)
+        assert [at for _, p in fake.calls for at in p["sources"]] == fake.calls[0][1]["targets"]
+        assert len(fake.calls) == math.ceil(n / stoporder.MATRIX_SOURCES)
+
+    def _twins(self, monkeypatch, router, stops_after: dict):
+        """Routers whose times say which graph answered; each twin in `stops_after`
+        answers that many requests, then no more."""
+        monkeypatch.setattr(routing, "_is_promoted", lambda variant: True)
+        down = set()
+        monkeypatch.setattr(routing, "_twin_down", lambda variant: variant in down)
+        monkeypatch.setattr(
+            routing, "_mark_twin", lambda v, ok: (down.discard if ok else down.add)(v)
+        )
+        scales = {"paved-weekend": 3.0, "weekend": 3.0, "paved": 2.0, "standard": 1.0}
+        graphs = {f"{routing.settings.VALHALLA_UPSTREAMS[v]}/sources_to_targets": v for v in scales}
+        left, asked = dict(stops_after), []
+
+        def transport(url, payload, timeout):
+            graph = graphs[url]
+            asked.append(graph)
+            if graph in left:
+                if left[graph] == 0:
+                    raise routing.RouterUnavailable("down")
+                left[graph] -= 1
+            return rows_of(self.MANY, scales[graph])(payload)
+
+        router(transport)
+        return asked
+
+    def test_a_fallback_part_way_never_mixes_two_graphs(self, monkeypatch, router) -> None:
+        asked = self._twins(monkeypatch, router, {"weekend": 2})
+        times, _ = self.ask(self.MANY, "weekend")
+        assert times == straight(self.MANY), "every row is the standard graph's"
+        assert asked == ["weekend"] * 3 + ["standard"] * 6
+
+    def test_a_second_fallback_asks_every_row_again_too(self, monkeypatch, router) -> None:
+        asked = self._twins(monkeypatch, router, {"paved-weekend": 2, "paved": 5})
+        times, _ = self.ask(self.MANY, "paved-weekend")
+        assert times == straight(self.MANY)
+        assert asked == ["paved-weekend"] * 3 + ["paved"] * 6 + ["standard"] * 6
+
+    @pytest.mark.django_db
+    def test_out_of_time_part_way_the_order_is_by_straight_line(
+        self, client, router, monkeypatch
+    ) -> None:
+        now = [0.0]
+        monkeypatch.setattr(routing, "clock", lambda: now[0])
+        limits = []
+
+        def slow(url, payload, timeout):
+            limits.append(timeout)
+            now[0] += 9.0
+            return rows_of(self.MANY)(payload)
+
+        router(slow)
+        body = post(client, {"points": self.MANY[:25], "preset": "default"}).json()
+        assert body["by"] == "straight_line"
+        # One budget for every part, never a new one for each.
+        assert limits == [20.0, 13.0, 4.0]
+
+    @pytest.mark.parametrize("late", [NO_PATH, routing.RouterUnavailable("down"), {}])
+    def test_a_later_part_that_fails_gives_no_matrix(self, router, late) -> None:
+        good = rows_of(self.MANY)(
+            {
+                "sources": [{"lon": x, "lat": y} for x, y in self.MANY[:5]],
+                "targets": [{"lon": x, "lat": y} for x, y in self.MANY],
+            }
+        )
+        short = {"sources_to_targets": [row[:-1] for row in good["sources_to_targets"]]}
+        router(FakeRouter({"sources_to_targets": [good, late or short]}))
+        assert self.ask(self.MANY) is None
 
 
 def test_the_long_ride_line_is_the_route_apis() -> None:

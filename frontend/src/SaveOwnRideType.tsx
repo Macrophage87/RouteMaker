@@ -4,12 +4,13 @@
  * starts it and the setup is not already one of the rider's own; pressed, one name box with Save and Cancel. A name
  * already used is replaced (lib/ownRideTypes.ts withSaved): no separate rename or edit.
  */
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { t } from "./lib/i18n.ts";
 import { OWN_MAX, OWN_NAME_MAX, freeName, ownFull, ownName, ownNow, ownPlan, readShareJson, saveOwn, shareJson, useCreateRequests, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { copyText, selectionCopy } from "./lib/sidebar.ts";
 import { startDials, type Dials } from "./lib/dials.ts";
 import { presetLabel, type PresetId } from "./lib/presets.ts";
+import { CloseRideSettings } from "./lib/sidebarParts.ts";
 import { planScoped } from "./lib/planScope.ts";
 
 /** Whether the sliders are anywhere but where the ride type starts them (the trip's own dials aside). */
@@ -79,6 +80,7 @@ const SaveButton = planScoped(function SaveButton({ preset, dials, matching, cre
   const inputRef = useRef<HTMLInputElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const closeSettings = useContext(CloseRideSettings);
   const id = useId();
   // The name ready to type over (the tap-count review: "My Default" was not selected).
   useEffect(() => {
@@ -118,11 +120,11 @@ const SaveButton = planScoped(function SaveButton({ preset, dials, matching, cre
     if (create) onSaid?.(savedSaid);
     else setSaid(savedSaid);
     // Create custom's save is done (the tap-count review: Save, then Done, then Close): the screen closes as Done closes
-    // it, back to the route (in Go, the Ride sheet with it), and the focus goes where Done sends it.
+    // it, back to the route (in Go, the Ride sheet with it), and the focus goes where Done sends it; nothing is planned.
     const frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (run: () => void) => run();
     frame(() => {
       const dialog = rootRef.current?.closest("dialog");
-      if (create) dialog?.querySelector<HTMLButtonElement>(".ride-settings-done")?.click();
+      if (create) closeSettings();
       // The form goes: the focus to the popup's title, now the saved name (review of #1385), not lost to the page.
       else dialog?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
     });
