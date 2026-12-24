@@ -375,8 +375,8 @@ def delay_at(
 ) -> float:
     """The seconds a rider loses at one junction (see the module docstring); `rolls`: a
     stop sign there may be taken as a yield (`core.routing.stop_as_yield`); `beacon`: the
-    map's signal there is a known flashing beacon, so the rider gives way as at a stop sign; `beside`:
-    the rank of the road the rider's path runs beside here (`beside_rank_at`,
+    map's signal there is a known flashing beacon, so the rider gives way as at a stop sign;
+    `beside`: the rank of the road the rider's path runs beside here (`beside_rank_at`,
     `core.routing.beside_ranks`), whose priority a rider arriving on that path takes: a side
     street costs what it costs on that road, and riding straight back into it is no give-way.
     None: a path gives way to every road it crosses or comes out onto, as before."""
