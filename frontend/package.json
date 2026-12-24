@@ -1,14 +1,14 @@
 {
   "name": "routemaker-frontend",
   "private": true,
-  "version": "0.49.0",
+  "version": "0.49.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "node --import ./src/testSupport/register.mjs --test \"src/**/*.test.mjs\" \"src/**/*.test.ts\" \"src/**/*.test.tsx\""
+    "test": "node --max-old-space-size=640 --import ./src/testSupport/register.mjs --test \"src/**/*.test.mjs\" \"src/**/*.test.ts\" \"src/**/*.test.tsx\""
   },
   "dependencies": {
     "@protomaps/basemaps": "5.7.2",
