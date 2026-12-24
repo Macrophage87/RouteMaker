@@ -10086,7 +10086,8 @@ is replaced each keep their own file's (v0.49.0; before, the new file's header t
 older routes' base map was blank with no signal; ranges kept then, keyed by place alone, are still read). A route
 moves to the new file when it is kept again, or ridden (the last ride). Once a keep has got all it asked for,
 `freeOlder` frees the ranges of its record that it did not use and no other route names, in the same exclusive lock
-as Remove, with or without Web Locks.
+as Remove, with or without Web Locks. Remove deletes its record outside that lock, so `freeOlder` writes the record
+again only where it is still there (`rewriteKept`, one transaction).
 Reading back: `CorridorSource` takes a read-only `fallback` (the kept ranges), consulted only when the
 network fails, and `basemapArchive` then asks the other files the kept routes have pieces of
 (`KeptRoutesArchive`); `corridorStress.kept` reads the ride's copy and then the kept routes'. When a plan

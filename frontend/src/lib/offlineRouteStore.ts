@@ -63,6 +63,15 @@ export async function putKept(route: KeptRoute): Promise<void> {
   await recount();
 }
 
+/** Write a kept route's record again, only where it is still there from that keep: one removed meanwhile stays removed. */
+export async function rewriteKept(route: KeptRoute): Promise<void> {
+  await db("routes", "readwrite", async (tx) => {
+    const routes = tx.objectStore("routes");
+    const there: KeptRoute | undefined = await resultOf(routes.get(route.id));
+    if (there?.savedAt === route.savedAt) await resultOf(routes.put(route));
+  });
+}
+
 export async function getKept<A = unknown>(id: string): Promise<KeptRoute<A> | undefined> {
   try {
     return await run<KeptRoute<A> | undefined>("routes", "readonly", (s) => s.get(id) as IDBRequest<KeptRoute<A> | undefined>);

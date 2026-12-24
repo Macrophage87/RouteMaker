@@ -18,6 +18,7 @@ function memoryStore() {
     listKeptOrThrow: async <A>() => [...records.values()].map(copy) as KeptRoute<A>[],
     getKept: async <A>(id: string) => (records.has(id) ? (copy(records.get(id)) as KeptRoute<A>) : undefined),
     putKept: async (route) => void records.set(route.id, copy(route)),
+    rewriteKept: async (route) => void (records.has(route.id) && records.set(route.id, copy(route))),
     deleteKept: async (id) => void records.delete(id),
     hasTile: async (url) => tiles.has(url),
     putTile: async (url, response) => void tiles.set(url, await response.arrayBuffer()),

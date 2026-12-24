@@ -40,6 +40,8 @@ export interface KeptStore {
   listKeptOrThrow<A = unknown>(): Promise<KeptRoute<A>[]>;
   getKept<A = unknown>(id: string): Promise<KeptRoute<A> | undefined>;
   putKept(route: KeptRoute): Promise<void>;
+  /** The record again, only where it is still there (in one transaction). */
+  rewriteKept(route: KeptRoute): Promise<void>;
   deleteKept(id: string): Promise<void>;
   hasTile(url: string): Promise<boolean>;
   putTile(url: string, response: Response): Promise<void>;
@@ -58,6 +60,7 @@ const browserStore: KeptStore = {
   listKeptOrThrow: idb.listKeptOrThrow,
   getKept: idb.getKept,
   putKept: idb.putKept,
+  rewriteKept: idb.rewriteKept,
   deleteKept: idb.deleteKept,
   hasTile: idb.hasTile,
   putTile: idb.putTile,
@@ -243,11 +246,13 @@ async function keepRouteNow<A>(id: string, request: KeepRequest<A>, signal: Abor
 async function keepMap<A>(line: readonly LonLat[], route: KeptRoute<A>, signal: AbortSignal): Promise<PrefetchResult> {
   const ranges = new Set<string>(route.ranges);
   const tiles = new Set<string>(route.tiles);
+  const shared = new Set<string>(route.shared);
   const used = new Set<string>();
   const bytes = { n: route.bytes };
   const saver = progressSaver(async () => {
     route.ranges = [...ranges];
     route.tiles = [...tiles];
+    route.shared = [...shared];
     route.bytes = bytes.n;
     await store.putKept(route);
   }, SAVE_EVERY_MS);
@@ -262,6 +267,7 @@ async function keepMap<A>(line: readonly LonLat[], route: KeptRoute<A>, signal: 
       const kept = await store.getRange(key, etag).catch(() => undefined);
       if (kept) {
         used.add(kept.key);
+        if (!ranges.has(kept.key)) shared.add(kept.key);
         name(ranges, kept.key);
       }
       return kept;
@@ -317,9 +323,11 @@ async function freeOlder({ id, savedAt }: KeptRoute, used: ReadonlySet<string>):
   const there = new Set(await store.rangeKeys());
   if (![...used].every((key) => there.has(key))) return;
   await store.deleteRanges(orphans({ ...route, tiles: [], ranges: older }, all.filter((r) => r !== route)).ranges);
+  const shared = new Set(route.shared);
   // A key's second part is its length.
-  const bytes = older.reduce((left, key) => left - parseInt(key.split(":")[1]), route.bytes);
-  await store.putKept({ ...route, ranges: [...used], bytes: Math.max(0, bytes) });
+  const bytes = older.reduce((left, key) => (shared.has(key) ? left : left - parseInt(key.split(":")[1])), route.bytes);
+  // Remove deletes a record without this lock, so it may be gone by now.
+  await store.rewriteKept({ ...route, ranges: [...used], shared: [...shared].filter((key) => used.has(key)), bytes: Math.max(0, bytes) });
 }
 
 /**

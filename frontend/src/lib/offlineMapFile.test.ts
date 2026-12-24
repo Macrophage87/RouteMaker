@@ -12,7 +12,8 @@ import type { KeptRoute } from "./offlineRoutes.ts";
 
 const { endCorridor, keepCorridor, setCorridorStyle } = await import("./corridorStore.ts");
 const { keepLastRide, keepRoute, keptLocks, lastRideAdopter, removeKept, setKeptDeps } = await import("./offlineKeep.ts");
-const { deleteRanges } = await import("./offlineRouteStore.ts");
+const idb = await import("./offlineRouteStore.ts");
+const { deleteRanges } = idb;
 
 const files = Object.fromEntries(["v1", "v2", "v3"].map((tag) => [tag, mapFile(tag, [-77.12, 39], [-76.92, 38.82])]));
 const server = { file: "v1", down: false, stop: null as null | (() => void) };
@@ -117,8 +118,11 @@ for (const [browser, manager] of [["with Web Locks", fakeLockManager()], ["witho
     assert.equal(stored(), "v1,v2");
     assert.equal(record("#a")!.ranges.filter((key) => key.includes("v1")).length, 0);
     assert.equal(record("#a2")!.ranges.filter((key) => pieces().some((r) => r.key === key)).length, alone.pieces, "all still there");
+    const { bytes: listed } = record("#a2")!;
+    assert.ok(listed < alone.shown, "the pieces #a had fetched are not counted again");
     await keep("#a2", A);
     assert.deepEqual([await shown(A), stored(), pieces().length], ["v2", "v2", alone.pieces]);
+    assert.ok(record("#a2")!.bytes >= listed, "pieces its size never counted are not taken off it");
     await remove("#a2");
     for (const file of ["v3", "v1", "v2"]) {
       server.file = file;
@@ -130,6 +134,26 @@ for (const [browser, manager] of [["with Web Locks", fakeLockManager()], ["witho
     await remove("#a");
     assert.equal(pieces().length, 0);
   });
+
+test("a route removed while its old pieces are freed stays removed", async () => {
+  server.file = "v1";
+  await keep("#a", A);
+  server.file = "v2";
+  let removed: Promise<unknown> | null = null;
+  const store = { ...idb, getRange: idb.keptRanges.get };
+  const deleteThenRemove = async (keys: readonly string[]) => {
+    await deleteRanges(keys);
+    removed ??= removeKept("#a");
+    await removed;
+  };
+  setKeptDeps({ store: { ...store, deleteRanges: deleteThenRemove } });
+  await keep("#a", A);
+  assert.ok(removed, "removed during the freeing");
+  await locks.exclusive(async () => undefined);
+  setKeptDeps({ store });
+  assert.equal(record("#a"), undefined);
+  assert.equal(pieces().length, 0);
+});
 
 test("a route kept before v0.49.0, its pieces keyed by place alone, shows with no signal and is freed like any other", async () => {
   await keep("#b", B);
