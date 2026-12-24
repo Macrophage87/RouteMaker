@@ -35,6 +35,10 @@ rule 5% of the same-facts junctions would change, against 14% here. For roads th
 Ratings go on each corner's own nodes. Where that leaves a wide junction with different ratings, its
 corners become junctions of their own (1,028 are split), as in the re-rate of 2026-12-04.
 
+Crossing waits: 1,542 rows (359 junctions) hold a wait calculated on 2026-12-22 (`gap_wait.item_gap_wait_s`)
+in place of the rater's. Where the crossing keeps its level the wait stays; where it moves, the wait is
+calculated again on the new facts, or is the rater's where the road has no count.
+
 ## Loading
 
 Junctions: unpack the two `junction-*.csv.gz`, dry run `junction-load.sql`, then the real run. It
