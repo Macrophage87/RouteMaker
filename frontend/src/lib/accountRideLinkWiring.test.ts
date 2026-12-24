@@ -10,7 +10,7 @@ const app = source("../App.tsx");
 
 test("a route opened, Start ride and Download GPX are each checked against the closures in force now", () => {
   // Start ride (Plan's and Go's) goes through the check; "Ride it anyway" goes on to the ride.
-  assert.match(app, /startRide: startRideChecked/);
+  assert.match(app, /startRide: pressStart/);
   // Review F1: the press unlocks the voice first, so the check's callback carries that on (startRide(unlocked)).
   assert.match(app, /void checkThen\("ride", shown\.geometry\.coordinates, false, \(\) => \{\s*window\.clearTimeout\(slow\);\s*startRide\(false\);/);
   // An opened GPX file (and a saved one, which opens the same way) is checked against its own track.
@@ -68,7 +68,7 @@ test("signed in: account settings win on sign-in, changes save once they settle,
 });
 
 test("the others on the route show on a Mass Ride or Group Ride link only, in Go or riding", () => {
-  assert.match(app, /const rideGroupLine =\s*!roamBroadcast\?\.leading && \(goMode \|\| riding \|\| \(rideBroadcast && !rideBroadcast\.leading\)\) && rideGroupType && rideGroupRoute/);
+  assert.match(app, /const rideGroupLine =\s*!sim && !roamBroadcast\?\.leading && \(goMode \|\| riding \|\| \(rideBroadcast && !rideBroadcast\.leading\)\) && rideGroupType && rideGroupRoute/);
   // A Mass Ride or Group Ride, unless shared as a route; any route shared as a ride.
   assert.match(app, /onShared && !onShared\.ride \? null : isRideLink\(preset, rideGroupPoints\) \? preset : onShared && rideGroupPoints\.length >= 2 \? "group-ride" : null;/);
   const group = source("../RideGroup.tsx");
