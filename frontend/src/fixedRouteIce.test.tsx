@@ -1,6 +1,7 @@
 /** A fixed saved route on an icy day, in the whole App: an edit and its Undo bring its line back, the ice card's Full does not. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { act } from "react";
 import { openApp, plannedRoute, type Page } from "./testSupport/openApp.ts";
 import { click, nameOf } from "./testSupport/render.ts";
 
@@ -28,17 +29,18 @@ const ridden = async (page: Page) => {
   await tap(page, "Start ride");
   return JSON.parse(await page.until(() => localStorage.getItem("routemaker.ride-left"))).route.geometry.coordinates;
 };
+const icy = (path: string, body: any) => {
+  if (path === "/api/me") return { signed_in: true, sign_in: true };
+  if (path === "/api/me/routes") return { routes: [SAVED] };
+  if (path === "/api/me/routes/7") return { ...SAVED, line: VIA, inputs: { hash: HASH, points: LINE, preset: "default", dials: {} }, answer: plannedRoute(VIA, { winter_reports: "likely" }), gpx: "" };
+  if (path === "/api/weather/check") return { alerts: [], rain: null, storm: null, gale: null, unchecked: [] };
+  if (path === "/api/weather/hours") return { cells: [hours()], at: body.points.map(() => 0), checked: Date.now() / 1000, unchecked: [] };
+  return path === "/api/route" ? plannedRoute(body.points, { winter_reports: "likely", ...(body.ice ? { ice: { level: body.ice, spots: [] } } : {}) }) : null;
+};
 const open = async () => {
   const page = await openApp({
     mode: "go",
-    answer: async (path, body: any) => {
-      if (path === "/api/me") return { signed_in: true, sign_in: true };
-      if (path === "/api/me/routes") return { routes: [SAVED] };
-      if (path === "/api/me/routes/7") return { ...SAVED, line: VIA, inputs: { hash: HASH, points: LINE, preset: "default", dials: {} }, answer: plannedRoute(VIA, { winter_reports: "likely" }), gpx: "" };
-      if (path === "/api/weather/check") return { alerts: [], rain: null, storm: null, gale: null, unchecked: [] };
-      if (path === "/api/weather/hours") return { cells: [hours()], at: body.points.map(() => 0), checked: Date.now() / 1000, unchecked: [] };
-      return path === "/api/route" ? plannedRoute(body.points, { winter_reports: "likely", ...(body.ice ? { ice: { level: body.ice, spots: [] } } : {}) }) : null;
-    },
+    answer: icy,
   });
   sessionStorage.setItem("routemaker.start-on-computer", "yes");
   await tap(page, "Load route");
@@ -70,4 +72,38 @@ test("Full, then a change undone: still the plan for ice, not the saved line", a
   await tap(page, "Undo");
   await page.wait(1000);
   assert.deepEqual(await ridden(page), LINE);
+});
+
+test("a route adjusted for ice, X and Undo, the signal lost, then Off: not the adjusted line, and planned again when the signal is back", async () => {
+  let signal = true;
+  const page = await openApp({
+    mode: "go",
+    hash: HASH,
+    answer: (path, body: any) => {
+      if (!signal) throw new TypeError("Failed to fetch");
+      return icy(path, body);
+    },
+  });
+  await page.until(() => page.all("group", "Adjust for ice and snow")[0]);
+  await page.until(() => plans(page).at(-1)?.body.ice);
+  await page.wait(500);
+  await tap(page, "New destination");
+  await tap(page, "Undo");
+  await page.until(() => page.all("button", "Start ride")[0]);
+  await page.wait(500);
+  try {
+    signal = false;
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    await act(async () => void window.dispatchEvent(new Event("offline")));
+    await tap(page, "Off");
+    await page.wait(1000);
+    const before = plans(page).length;
+    signal = true;
+    Reflect.deleteProperty(navigator, "onLine");
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await page.until(() => plans(page).length > before);
+    assert.equal(plans(page).at(-1)!.body.ice, undefined);
+  } finally {
+    Reflect.deleteProperty(navigator, "onLine");
+  }
 });

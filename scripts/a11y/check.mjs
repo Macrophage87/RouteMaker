@@ -6238,19 +6238,22 @@ if (mine(9)) {
 }
 
 // ---- Fits: Go's start row open on three routes, and the Scenic key ----
-if (mine(2)) {
+if (mine(3)) {
   const saved = [1, 2, 3].map((id) => ({ id, name: `Commute ${id}`, source: "plan", distance_m: 8000, preset: "default", created_at: "2026-12-01T12:00:00Z", updated_at: "2026-12-01T12:00:00Z", tags: [], archived_at: null }));
   const init = `(() => { const real = window.fetch; const lists = { "/api/me/routes": { routes: ${JSON.stringify(saved)}, max: 200 }, "/api/me/drafts": { drafts: [] } };
     window.fetch = (u, i) => { const list = lists[new URL(String(u?.url ?? u), location.href).pathname]; return list ? Promise.resolve(new Response(JSON.stringify(list), { headers: { "Content-Type": "application/json" } })) : real(u, i); };
     Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (found) => found({ coords: { latitude: 38.9096, longitude: -77.0434, accuracy: 10 }, timestamp: Date.now() }), watchPosition: () => 0, clearWatch: () => {} } }); })();`;
-  const go = await bare({ suggester: true, init });
-  await go.waitFor("!!document.querySelector('.go-start-open')", 10000);
-  await go.eval("document.querySelector('.go-start-open').click(); true");
-  await go.waitFor("document.querySelectorAll('.go-start-route').length === 3", 10000);
-  await sleep(400);
-  const last = await go.eval("(() => { const r = document.querySelector('.go-sheet .ride-type-way').getBoundingClientRect(); return { bottom: Math.round(r.bottom), screen: innerHeight, routes: document.querySelectorAll('.go-start-route').length }; })()");
-  check("go at 390x844: the start row open on three routes leaves the ride type whole on the screen", last.routes === 3 && last.bottom <= last.screen, JSON.stringify(last));
-  await go.close();
+  // Where the ride type fits at 65% of the screen it does; on a shorter one the sheet leaves Locate its place.
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    const go = await bare({ width, height, suggester: true, init });
+    await go.waitFor("!!document.querySelector('.go-start-open')", 10000);
+    await go.eval("document.querySelector('.go-start-open').click(); true");
+    await go.waitFor("document.querySelectorAll('.go-start-route').length === 3", 10000);
+    await sleep(400);
+    const last = await go.eval("(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(); const l = box('.maplibregl-ctrl-top-right .go-locate'); return { ride: Math.round(box('.go-sheet .ride-type-way').bottom), screen: innerHeight, routes: document.querySelectorAll('.go-start-route').length, locate: !!document.elementFromPoint(l.left + l.width / 2, l.bottom - 6)?.closest('.go-locate') }; })()");
+    check(`go at ${width}x${height}: the start row open on three routes leaves ${height > 700 ? "the ride type whole on the screen, and " : ""}Locate uncovered`, last.routes === 3 && last.locate && (height <= 700 || last.ride <= last.screen), JSON.stringify(last));
+    await go.close();
+  }
 
   const p = await open({ width: 390, height: 844, mobile: true, ride: false, init: "localStorage.setItem('routemaker.scenicLayer', 'on');" });
   await openSheet(p);

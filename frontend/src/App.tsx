@@ -1543,7 +1543,9 @@ export function App() {
   // A fixed saved route's line while an edit of it is planned, so Undo brings that very line back. Only while the route
   // is still the fixed one (fixedLine): not once Update route, the ice card or another route has let its line go.
   const fixedStand = useRef<StandIn<RouteResponse> | null>(null);
-  // The route a clear took away, for its Undo with no signal: answers its own plan once.
+  // The route on screen with the plan it answers: a ride type or ice level changed since with no signal is not in it.
+  const routedStand = useRef<StandIn<RouteResponse> | null>(null);
+  // The route a clear took away, for its Undo with no signal: answers its own plan, until any plan is answered.
   const leftStand = useRef<StandIn<RouteResponse> | null>(null);
   // A saved route's quiet requests (today's directions, today's map; App's openSaved), for the scheduler's `after` once
   // its line answers the plan opened (`key`).
@@ -1559,12 +1561,12 @@ export function App() {
   // Go's first route, then a better one (v0.7.0, "Faster routing"; lib/progressive.ts): what the full plan reads when
   // it comes (the route shown, and whether the rider has pressed Start), and the route sentence held while a full
   // plan replaces its first route, so the swap is said once, by its own line.
-  const shownNow = useRef<{ answer: RouteResponse | null; riding: boolean; choice: number }>({
+  const shownNow = useRef<{ answer: RouteResponse | null; riding: boolean; choice: number; route?: RouteResponse | null }>({
     answer: null,
     riding: false,
     choice: 0,
   });
-  shownNow.current = { answer, riding, choice };
+  shownNow.current = { answer, riding, choice, route };
   // Go's route before the rider changed its ride settings or ride type (P3): the final plan that follows is compared
   // with it, in the toast ("Re-planned: flatter, 3 min less."), and Go's own "Found a quicker route" is not said for
   // it. The ride type's name where it changed; the first route of a run of changes is kept; a minute and it lapses.
@@ -1616,7 +1618,7 @@ export function App() {
           return { ok: false, error: SHARED_REVOKED_ERROR };
         const planVias = viaIndices(plan.points, VIA_MARKS.isVia);
         const standing = (stand: StandIn<RouteResponse> | null) =>
-          standingIn(stand, keptPlanKey(plan.points, plan.preset, plan.dials, planVias), askedKey(plan.points, plan.preset, plan.dials, planVias, drawnLegs(plan.points)), plan.dials.startAt);
+          stand?.ice !== undefined && stand.ice !== (plan.dials.ice ?? null) ? null : standingIn(stand, keptPlanKey(plan.points, plan.preset, plan.dials, planVias), askedKey(plan.points, plan.preset, plan.dials, planVias, drawnLegs(plan.points)), plan.dials.startAt);
         const fixed = fixedStand.current?.answer.geometry.coordinates === fixedLine.current ? fixedStand.current : null;
         const saved = standing(savedShown.current) ?? standing(fixed);
         if (saved) {
@@ -1625,7 +1627,10 @@ export function App() {
           savedShown.current = saved.once ? null : saved;
           return { ok: true, route: saved.answer };
         }
-        if (savedShown.current && savedShown.current.answer.geometry.coordinates === fixedLine.current) fixedStand.current = savedShown.current;
+        // Opened, or saved as fixed just now. The same plan asked again (Reroute round a closure) is to be planned afresh.
+        const on = shownNow.current.route;
+        const was = savedShown.current ?? (on && routedStand.current && { ...routedStand.current, answer: on });
+        if (was && was.answer.geometry.coordinates === fixedLine.current && !standing(was)) fixedStand.current = was;
         savedShown.current = null;
         const replay = replayFor(firstAnswer.current, replayAsked.current, sentPlanKey(plan.points, plan.preset, plan.dials));
         replayAsked.current = null;
@@ -1669,10 +1674,7 @@ export function App() {
         // A kept route is keyed by the plan alone, not the manual mode: none stands in for one followed exactly.
         if (result.ok || result.error.kind !== "network" || followExact) return result;
         const back = standing(leftStand.current);
-        if (back) {
-          leftStand.current = null;
-          return { ok: true, route: back.answer };
-        }
+        if (back) return { ok: true, route: back.answer };
         const kept = await keptAnswerFor<RouteResponse>(keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia))).catch(() => undefined);
         if (!kept) {
           // Go with no signal (lib/offlinePlan.ts; Stephen, 2026-12-03): the phone plans it over the kept map for no
@@ -1717,7 +1719,10 @@ export function App() {
           setRoutedPoints(plan.points);
           setRoutedLoop(loopStops(plan.preset, plan.dials.loop));
           replanned(plan, result.route);
-          routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia));
+          const vias = viaIndices(plan.points, VIA_MARKS.isVia);
+          routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, vias);
+          routedStand.current = { key: routedKey.current, answer: result.route, asked: askedKey(plan.points, plan.preset, plan.dials, vias, drawnLegs(plan.points)), ice: plan.dials.ice ?? null };
+          leftStand.current = null;
           setStatus({ kind: "ok" });
           setOfflineKept(false);
           // The planner answered: the kept map for no signal is let go (a phone with a signal never holds one).
@@ -3949,10 +3954,7 @@ export function App() {
     // Cleared, the next save is a new saved route.
     openSavedRoute.current = null;
     // Not a file's, which may be followed another way after Undo.
-    if (shown && !stale && !planEdited && routedPoints === points && !ride.imported) {
-      const vias = viaIndices(points, VIA_MARKS.isVia);
-      leftStand.current = { key: keptPlanKey(points, preset, planDials, vias), answer: shown, asked: askedKey(points, preset, planDials, vias, drawnLegs(points)) };
-    }
+    if (shown && routedStand.current && !ride.imported) leftStand.current = { ...routedStand.current, answer: shown };
     // In Plan the cleared plan starts as a loop again (planStartDials), in the same edit, so Undo puts back the loop
     // state the points had.
     const startDials = modeRef.current === "plan" ? planStartDials(ride.preset, ride.dials) : ride.dials;
@@ -4741,6 +4743,7 @@ export function App() {
     importBase.current = { ...importBase.current, exact: on, unfollowed: false };
     // A saved or shared file's line stands for its own mode only: the other is planned.
     savedShown.current = null;
+    fixedStand.current = null;
     setRouteAsk((n) => n + 1);
     iceUndo.current = null;
   };

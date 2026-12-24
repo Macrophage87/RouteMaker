@@ -1,6 +1,7 @@
 /** Go: the X on the route's sheet, Undo after it, words shared over a route, and Route where nothing plans by itself. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { act } from "react";
 import { openApp, plannedRoute, type Page } from "./testSupport/openApp.ts";
 import { click, nameOf, press, type } from "./testSupport/render.ts";
 
@@ -150,6 +151,47 @@ test("with no signal, X then Undo brings the route back, though it was not kept"
     }
   } finally {
     Reflect.deleteProperty(navigator, "onLine");
+  }
+});
+
+/** The phone's signal lost, or back: the planner cannot be reached meanwhile. */
+const signal = { on: true };
+const setSignal = async (on: boolean) => {
+  signal.on = on;
+  if (on) Reflect.deleteProperty(navigator, "onLine");
+  else Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+  await act(async () => void window.dispatchEvent(new Event(on ? "online" : "offline")));
+};
+const overSignal = (path: string, body: any) => {
+  if (!signal.on) throw new TypeError("Failed to fetch");
+  return site(path, body);
+};
+const plans = (page: Page) => page.asked.filter((r) => r.path === "/api/route").length;
+
+test("with no signal, a ride type changed, X and Undo: the last route is not shown as the new type's, which is planned when the signal is back", async () => {
+  const page = await openApp({ mode: "go", hash: LINK, answer: overSignal });
+  await page.until(() => page.all("button", "Start ride")[0]);
+  const said = new Set<string>();
+  const watch = new MutationObserver(() => said.add(page.container.textContent ?? ""));
+  try {
+    await setSignal(false);
+    await tap(page, /^Ride type/);
+    await tap(page, "Calm");
+    await page.until(() => page.all("button", "Ride type Calm")[0]);
+    await page.wait(500);
+    await tap(page, "New destination");
+    await page.until(() => whereTo(page));
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await tap(page, "Undo");
+    await page.wait(1000);
+    assert.ok(![...said].some((words) => /Re-planned for Calm/.test(words)), "nothing was planned");
+    const before = plans(page);
+    await setSignal(true);
+    await page.until(() => plans(page) > before);
+    await page.until(() => page.all("button", "Start ride")[0]);
+  } finally {
+    watch.disconnect();
+    await setSignal(true);
   }
 });
 

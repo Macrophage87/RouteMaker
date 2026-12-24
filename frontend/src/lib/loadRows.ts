@@ -362,11 +362,11 @@ export function findRows(rows: readonly LoadRow[], filter: string): Found[] {
     const unmet = figures.filter((f) => !f.isRow(row) && !f.inText.test(text));
     const left = words.filter((word) => !own.includes(word));
     // A month and a year typed together are one date's.
-    if (unmet.length === 0 && (left.length === 0 || row.dates.some((date) => left.every((word) => inDate(word, date, left))))) {
+    if (unmet.length === 0 && (left.length === 0 || row.dates.some((date) => left.every((word) => inDate(word, date, words))))) {
       out.push({ row, street: null });
       continue;
     }
-    const undated = left.filter((word) => !row.dates.some((date) => inDate(word, date, left)));
+    const undated = left.filter((word) => !row.dates.some((date) => inDate(word, date, words)));
     if (undated.length + unmet.length === 0) continue;
     const streets = row.streets.map((name) => ({ name, text: fold(name), words: searchable(name) }));
     if (!undated.every((word) => streets.some((s) => s.words.includes(word))) || !unmet.every((f) => streets.some((s) => f.inText.test(s.text)))) continue;

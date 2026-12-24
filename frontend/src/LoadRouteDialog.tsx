@@ -343,8 +343,8 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
       void listRoutes(window.location.origin).then((found) => {
         if (!live || readAgain.current) return;
         setFailed(found === null);
-        // With a draft saved here meanwhile.
-        setSaved((was) => [...(was ?? []).filter((r) => !found?.some((f) => f.id === r.id)), ...(found ?? [])]);
+        // A draft saved here meanwhile stays as it is now: this read is older.
+        setSaved((was) => [...(was ?? []), ...(found ?? []).filter((f) => !was?.some((r) => r.id === f.id))]);
       });
       // A list that could not be read leaves only the saved routes: the drafts are also in the assistant's chat.
       void listDrafts(window.location.origin).then((found) => live && setDrafts(found ?? []));

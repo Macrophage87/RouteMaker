@@ -65,6 +65,14 @@ test("the search finds a route by name, tag, ride type, miles, month, year, GPX 
   assert.deepEqual(find("zanzibar"), []);
 });
 
+test("a day is found with its month though the name has a word the month begins", () => {
+  const found = (name: string, day: string, filter: string) => findRows(loadRows([{ ...saved, id: 1, name, created_at: `${day}T17:00:00Z` }], [], false, [], NOW), filter).length;
+  assert.equal(found("December lights", "2026-12-20", "Dec 20"), 1);
+  assert.equal(found("Market St", "2026-03-12", "Mar 12"), 1);
+  assert.equal(found("Market St", "2026-03-11", "Mar 12"), 0);
+  assert.equal(found("Market St", "2026-03-12", "Market 12"), 0, "Market is no month");
+});
+
 test("a day is found with its month, as the row writes it, and never alone", async () => {
   const days = ["2026-12-20", "2026-12-02", "2025-12-20", "2026-11-20"];
   const rows = () => loadRows(days.map((day, i) => ({ ...saved, id: i + 1, name: `Ride ${"ABCD"[i]}`, created_at: `${day}T17:00:00Z` })), [], false, [], NOW);

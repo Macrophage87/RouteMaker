@@ -816,3 +816,50 @@ test("each of a row's figures keeps its own order on a right-to-left page", asyn
   const { screen } = await account([route(1, "Hilly", { sketch: null, climb_m: 81, quiet_pct: 78 } as never)]);
   assert.deepEqual([...screen.button(/^Hilly/).querySelectorAll("bdi")].map((b) => b.textContent).filter((x) => x !== "Hilly"), ["4.7 mi", "↑266 ft", "78% quiet", "Oct 15"]);
 });
+
+/** The popup over a first read of the list that answers only at `release`, with what `first` makes of the account then. */
+async function heldRead(add: "file" | "draft", first: (rows: SavedSummary[]) => SavedSummary[] | null) {
+  const shared = { id: "d".repeat(32), name: "Draft", source: "plan", distance_m: 8000, line: COMMUTE, inputs: { preset: "default", hash: "#p=1", dials: {} }, answer: null };
+  const { screen: before } = await account(many(2), { drafts: [draftOf("Draft", "12-10")], shared });
+  await before.unmount();
+  const site = globalThis.fetch;
+  let release = () => {};
+  let reads = 0;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const mine = init?.method !== "POST" && String(input).endsWith("/api/me/routes") && reads++ === 0;
+    if (!mine) return site(input, init);
+    await new Promise<void>((r) => (release = r));
+    const rows = first(((await (await site(input, init)).json()) as { routes: SavedSummary[] }).routes);
+    return new Response(JSON.stringify(rows ? { routes: rows, max: 200 } : {}), { status: rows ? 200 : 503, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  const screen = await render(<LoadRouteDialog open onClose={() => {}} signedIn signIn={null} preset="default" onGpx={() => {}} onOpenSaved={() => {}} onOpenDraft={() => {}} onOpenKept={() => {}} />);
+  await settle();
+  if (add === "file") {
+    await pickFiles(screen, [gpx("race.gpx", "Race")]);
+    await click(screen.button("Save"));
+  } else await click(screen.button("Save Draft to My routes"));
+  await settle(50);
+  return { screen, answer: async () => (await act(async () => release()), await settle()) };
+}
+
+test("a route archived before the list's first read answers stays archived, though that read still has it", async () => {
+  const { screen, answer } = await heldRead("draft", (rows) => rows.map((r) => ({ ...r, archived_at: null })));
+  await click(screen.button("Archive Draft"));
+  await settle();
+  assert.ok(screen.button("Archived (1)"));
+  await answer();
+  assert.ok(screen.button("Archived (1)"));
+  assert.ok(screen.button("Archive Route 1"), "the rest of the read is listed");
+});
+
+test("once a save has read the list again, the first read brings nothing back when it answers late, nor says the list failed", async () => {
+  const gone = route(77, "Gone since", null);
+  for (const first of [(rows: SavedSummary[]) => [...rows, gone], () => null]) {
+    const { screen, answer } = await heldRead("file", first);
+    const words = screen.text();
+    await answer();
+    assert.equal(screen.text(), words);
+    assert.ok(screen.button("Archive Race"));
+    await screen.unmount();
+  }
+});
