@@ -27,7 +27,7 @@ export class Map {
   getCanvasContainer() { return this.box; }
   addSource(id, source) { this.sources[id] = { ...source, draws: 0, setData(data) { this.data = data; this.draws += 1; } }; }
   getSource(id) { return this.sources[id]; }
-  addLayer(layer) { this.layers.push(layer); }
+  addLayer(layer, before) { const at = this.layers.findIndex((l) => l.id === before); this.layers.splice(at < 0 ? this.layers.length : at, 0, layer); }
   getLayer(id) { return this.layers.find((l) => l.id === id); }
   getLayersOrder() { return this.layers.map((l) => l.id); }
   getStyle() { return { layers: this.layers, sources: this.sources }; }
@@ -183,4 +183,65 @@ test("the accuracy circle is right at any zoom: a change of size too small to se
   assert.equal(draws(), 1, "under 3 m");
   await move(circle(40, 56));
   assert.equal(draws(), 2);
+});
+
+test("the mile markers go over the route's names, its arrows under them, both under the hazard marks, and both follow the route, the size and the units", async () => {
+  const layers = (await import("./lib/routeMiles.ts")).routeMileLayers();
+  const { ROUTE_ARROW_LAYER_IDS } = await import("./lib/routeArrows.ts");
+  const { setAccessibility } = await import("./stressStyle.js");
+  const { setUnitsForTest, switchUnitsInRide } = await import("./lib/units.ts");
+  const [dot, , number] = layers.map((l) => l.id);
+  // Straight north, 3.1 km: 1 mile mark, 3 kilometers.
+  const line = [[-77, 38.9], [-77, 38.914], [-77, 38.928]];
+  const route = { geometry: { type: "LineString", coordinates: line }, distance_m: 3113, leg_ends: [2], legs: [], attribution: [] };
+  const screen = await render(<MapView {...propsWith({ route })} />);
+  const map = maps[maps.length - 1] as unknown as StandIn & { getLayersOrder(): string[]; getLayer(id: string): { minzoom: number; layout: Record<string, unknown> }; setLayoutProperty: unknown; setLayerZoomRange: unknown };
+  const layout: Record<string, unknown> = {};
+  const from: Record<string, number> = {};
+  map.setLayoutProperty = (id: string, name: string, value: unknown) => (layout[`${id} ${name}`] = value);
+  map.setLayerZoomRange = (id: string, min: number) => (from[id] = min);
+  // The arrows' module comes on its own.
+  const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+  const show = async (over: object) => {
+    await screen.rerender(<MapView {...propsWith(over)} />);
+    await settle();
+  };
+  await act(async () => map.fire("load"));
+  await settle();
+
+  const at = (id: string) => map.getLayersOrder().indexOf(id);
+  assert.ok(at("route-line") < at(ROUTE_ARROW_LAYER_IDS[0]) && at(ROUTE_ARROW_LAYER_IDS.at(-1)!) < at("route-name"));
+  assert.ok(at("route-name") < at(dot) && at(number) < at("route-hazard-marks"));
+
+  const count = (id: string) => map.getSource(id).data.features.length;
+  assert.equal(count("route-miles"), 1);
+  const arrows = count("route-arrows");
+  assert.ok(arrows > 0);
+  await show({ route, stale: true });
+  assert.deepEqual([count("route-miles"), count("route-arrows")], [0, 0], "none while a new route is planned");
+  const shorter = { ...route, geometry: { type: "LineString", coordinates: line.slice(0, 2) }, distance_m: 1556, leg_ends: [1] };
+  await show({ route: shorter });
+  assert.ok(count("route-miles") === 0 && count("route-arrows") > 0 && count("route-arrows") < arrows, "the edited route's own");
+  await show({ route: null });
+  assert.equal(count("route-arrows"), 0);
+  await show({ route });
+
+  const sizeOf = (id: string, name: string) => (layout[`${id} ${name}`] ?? map.getLayer(id).layout[name]) as number;
+  const size = () => [sizeOf(number, "text-size"), sizeOf(ROUTE_ARROW_LAYER_IDS[0], "icon-size")];
+  const [text, arrow] = size();
+  await act(async () => setAccessibility(true, { remember: false }));
+  await settle();
+  assert.ok(size()[0] > text && size()[1] > arrow, "larger with the accessibility switch");
+  await act(async () => setAccessibility(false, { remember: false }));
+  await settle();
+  await show({ route, rideLabels: true });
+  assert.ok(size()[0] > text, "a larger number in a ride");
+  assert.equal(size()[1], arrow, "the arrows stay as quiet as they were");
+
+  const miles = map.getLayer(ROUTE_ARROW_LAYER_IDS[0]).minzoom;
+  await act(async () => void (await switchUnitsInRide("metric")));
+  await settle();
+  assert.equal(count("route-miles"), 3);
+  assert.ok(from[ROUTE_ARROW_LAYER_IDS[0]] > miles, "kilometers are closer: from a nearer zoom");
+  setUnitsForTest("us");
 });

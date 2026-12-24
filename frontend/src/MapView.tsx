@@ -505,7 +505,7 @@ const ROUTE_DRAWN_SOURCE = "route-drawn";
 const PLAN_LEG_COLOUR = "#1f2937";
 const PLAN_LEG_WIDTH = 4;
 const DRAWN_DASH = [2, 1.5];
-/** The arrow along the plan lines: its image's name and spacing in pixels. */
+/** The arrow along the plan lines (and the route, lib/routeArrows.ts): its image's name and spacing in pixels. */
 const PLAN_ARROW = "plan-leg-arrow";
 const PLAN_ARROW_SPACING = 70;
 
@@ -2568,6 +2568,7 @@ export function MapView(props: Props) {
         setStressPalette(map, callbacks.current.when);
         repaintLightGround(map);
         applyMileSizes(map, Boolean(callbacks.current.rideLabels));
+        syncArrows(map, callbacks.current);
         setRouteSections(map, callbacks.current.route, callbacks.current.stale, callbacks.current.routeColour ?? undefined, callbacks.current.legFocus ?? null);
       }),
     [],
@@ -2579,7 +2580,10 @@ export function MapView(props: Props) {
       subscribeUnits(() => {
         const map = mapRef.current;
         if (!map) return;
-        if (loaded.current) applyMileUnits(map, callbacks.current.stale ? null : (callbacks.current.route ?? null));
+        if (loaded.current) {
+          applyMileUnits(map, callbacks.current.stale ? null : (callbacks.current.route ?? null));
+          syncArrows(map, callbacks.current);
+        }
         map.getContainer().querySelectorAll<HTMLElement>(".maplibregl-ctrl-scale[data-unit]").forEach(markSecondScale);
       }),
     [],
@@ -3985,6 +3989,11 @@ function iconPixelRatio(): number {
   return Math.min(3, Math.max(1, Math.ceil(window.devicePixelRatio || 1)));
 }
 
+/** Which way the route runs (lib/routeArrows.ts; the owner, 2026-12-24), loaded with the first route; the last call's route stays. */
+function syncArrows(map: MapLibreMap, { stale, route, legFocus }: Props): void {
+  if (route || map.getSource("route-arrows")) void import("./lib/routeArrows.ts").then((it) => it.setRouteArrows(map as never, stale ? null : route, legFocus)).catch(() => {});
+}
+
 function syncRoute(map: MapLibreMap, props: Props, fitted: { current: boolean }): void {
   const { route, stale } = props;
   const source = map.getSource(ROUTE_SOURCE) as GeoJSONSource | undefined;
@@ -4002,6 +4011,7 @@ function syncRoute(map: MapLibreMap, props: Props, fitted: { current: boolean })
   (map.getSource(BARRIER_SOURCE) as GeoJSONSource | undefined)?.setData(barrierFeatures(stale ? null : route, props.barrierAvoided ?? []) as never);
   setRouteNames(map as unknown as RouteNamesMap, route, stale);
   (map.getSource(ROUTE_MILES_SOURCE_ID) as GeoJSONSource | undefined)?.setData(routeMileFeatures(stale ? null : route) as never);
+  syncArrows(map, props);
   // A ride's camera follows the rider; a re-planned route is not framed over it.
   if (!route || stale || route.geometry.coordinates.length < 2 || props.rider) return;
   const padding = props.framePadding();
