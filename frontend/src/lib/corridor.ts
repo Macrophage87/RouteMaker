@@ -395,16 +395,19 @@ export class CorridorSource implements Source {
   private readonly store: RangeStore;
   private readonly budget: ByteBudget;
   private readonly fallback: Pick<RangeStore, "get"> | undefined;
+  private readonly leftBehind: () => boolean;
 
   /**
    * `fallback` is the routes the rider kept for offline (lib/offlineRouteStore.ts, phase P3): read only
-   * when the network fails, after the ride's own store, and never written or cleared from here.
+   * when the network fails, after the ride's own store, and never written or cleared from here. `leftBehind` says
+   * whether an earlier page's ride left ranges in `store`: a page opened again with no signal reads them, before Resume.
    */
-  constructor(inner: Source, store: RangeStore, budget: ByteBudget, fallback?: Pick<RangeStore, "get">) {
+  constructor(inner: Source, store: RangeStore, budget: ByteBudget, fallback?: Pick<RangeStore, "get">, leftBehind: () => boolean = () => false) {
     this.inner = inner;
     this.store = store;
     this.budget = budget;
     this.fallback = fallback;
+    this.leftBehind = leftBehind;
   }
 
   getKey(): string {
@@ -429,7 +432,7 @@ export class CorridorSource implements Source {
       if (isAbort(error)) throw error;
       // The header's own (no ETag asked): any kept copy is the file the kept tiles came from.
       const fits = (kept: KeptRange | undefined): kept is KeptRange => !!kept && (etag === undefined || kept.etag === etag);
-      const kept = stored ? await this.read(key, etag) : undefined;
+      const kept = stored || this.leftBehind() ? await this.read(key, etag) : undefined;
       if (fits(kept)) return { data: kept.data, etag: kept.etag };
       const saved = await this.readFallback(key, etag);
       if (fits(saved)) return { data: saved.data, etag: saved.etag };

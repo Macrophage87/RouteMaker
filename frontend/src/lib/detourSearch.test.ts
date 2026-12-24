@@ -240,6 +240,26 @@ test("a campsite load that stalls is given up, so the next search is not kept wa
   assert.equal((await stalled).said, "Campsites are unavailable for now.");
 });
 
+test("no place list that stalls keeps the next search waiting", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const never = () => new Promise<never>(() => {});
+  const stalled = deps({ water: never, food: never, repair: never }).d;
+  for (const [ask, said] of [
+    [{ kind: "water" }, /unavailable/],
+    [{ kind: "restroom" }, /unavailable/],
+    [{ kind: "food" }, /unavailable/],
+    [{ kind: "repair" }, /unavailable/],
+    [{ query: "ethiopian" }, /Safeway/],
+  ] as const) {
+    let out = "still searching";
+    void findDetour(stalled, ask).then(({ said }) => (out = said));
+    await new Promise((r) => setImmediate(r));
+    t.mock.timers.tick(ASK_TIME_LIMIT_MS);
+    await new Promise((r) => setImmediate(r));
+    assert.match(out, said, JSON.stringify(ask));
+  }
+});
+
 test("too short a search asks nothing", async () => {
   const { d, asked } = deps();
   const out = await findDetour(d, { query: "ab" });
