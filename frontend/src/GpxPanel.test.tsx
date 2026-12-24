@@ -174,7 +174,8 @@ test("a canvas that cannot draw says so", async () => {
 });
 
 test("Send to Wahoo and Garmin: where neither account takes it, the FIT course is saved; a second press while one runs is not sent twice", async () => {
-  globalThis.fetch = (async () => new Response("{}", { status: 503 })) as typeof fetch;
+  // Answers late enough that the second press always comes while the first runs, on a busy computer too.
+  globalThis.fetch = (async () => (await new Promise((done) => setTimeout(done, 50)), new Response("{}", { status: 503 }))) as typeof fetch;
   const files = await saved(async () => {
     const [first, second] = await Promise.all([sendCourseToWahoo(ROUTE, POINTS, null, "http://localhost"), sendCourseToWahoo(ROUTE, POINTS, null, "http://localhost")]);
     assert.notEqual(first, second);

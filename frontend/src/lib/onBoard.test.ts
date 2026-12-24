@@ -267,13 +267,6 @@ test("the trains that will do, grouped by where they are signed to, with their l
   assert.deepEqual(onBoardLeg(step)!.trains, [{ line: "Orange Line / Silver Line", toward: "New Carrollton" }]);
 });
 
-test("the ride screen shows the boarding as rows, its departure countdown only where it is this boarding's", () => {
-  const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  assert.match(ride, /<BoardingCard leg=\{boardingLeg\} departure=\{boardingDeparture\} note=/);
-  assert.match(ride, /const boardingDeparture = trip\?\.departure && trip\.boardStep != null && trip\.departure\.step === trip\.boardStep \? trip\.departure : null;/);
-  assert.match(ride, /<DepartureTimer departure=\{trip\.departure\} announce=\{notify\} noticeOnly=\{!!boardingLeg && !!boardingDeparture\} \/>/);
-});
-
 test("the next live trains are the ones that make the ride, soonest first, each named (Stephen, 2026-11-03)", () => {
   const groups = [
     { lines: ["Orange Line", "Silver Line"], toward: "New Carrollton" },

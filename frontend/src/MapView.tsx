@@ -2524,9 +2524,10 @@ export function MapView(props: Props) {
     };
     function tick() {
       const now = Date.now();
-      const label = mapLabel(leaving, now);
+      const riding = Boolean(callbacks.current.rideLabels);
+      const label = mapLabel(leaving, now, riding);
       if (text.textContent !== label) text.textContent = label;
-      const state = countdown(leaving, now);
+      const state = countdown(leaving, now, riding);
       element.classList.toggle("close", state.close && !state.missed);
       element.classList.toggle("missed", state.missed);
     }

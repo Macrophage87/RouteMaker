@@ -9363,6 +9363,12 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     end marker is near, and turns into the countdown when time is short.
   - Neither is a live region. The milestones (10, 5 and 2 min) and a miss go through the page's
     status line. A miss plans again; `core.transit.with_ride` moves to the next departure.
+  - On the ride screen (`countdown`'s `riding`) the way to the stop has used up the spare time, so the
+    time to the departure decides: the milestones at 5 and 2 min, then, `LEFT_AFTER_S` (2 min, our
+    default, unmeasured) past it and with a recent fix, that it may have left. Nothing is planned again.
+- **Trains before the followed line** (walk, Metro, then a share bike). `lib/rideTrip.ts` gives the
+  steps before the line as `approach.parts`, and Ride follows them with the same code as those after
+  it (`lib/onward.ts`), then hands over to the line.
 - **Closed stations.** `GET /api/transit/closures` lists the rail stations with no service all day,
   and `lib/railClosures.ts` matches them to the map's stations.
   - On the map, a closed station is struck through, grey and named "(closed)".
