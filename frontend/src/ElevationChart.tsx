@@ -502,9 +502,10 @@ function StressChart({ route, profile, onScrub, compact = false, tools, stops = 
               {calm ? (
                 <>
                   <li className="pc-legend-strip">
-                    {metricFirst()
-                      ? t("Under the elevation: rolling stress{estimate}, calm km per km (calm miles per mile) over the mile around each point, on a log scale (1 to 2 is as tall as 5 to 10); about 1 is all quiet streets", { estimate: calm.estimate ? t(" (an estimate)") : "" })
-                      : t("Under the elevation: rolling stress{estimate}, calm miles per mile (calm km per km) over the mile around each point, on a log scale (1 to 2 is as tall as 5 to 10); about 1 is all quiet streets", { estimate: calm.estimate ? t(" (an estimate)") : "" })}
+                    {t("Under the elevation: rolling stress{estimate}, over the mile around each point", { estimate: calm.estimate ? t(" (an estimate)") : "" })}
+                  </li>
+                  <li className="pc-legend-strip">
+                    {metricFirst() ? t("Calm km per km, log scale: about 1 is all quiet streets") : t("Calm miles per mile, log scale: about 1 is all quiet streets")}
                   </li>
                   {CALM_BANDS.map((band) => {
                     const cls = spanClass({ tier: band.tier, facility: "none" });
@@ -522,13 +523,13 @@ function StressChart({ route, profile, onScrub, compact = false, tools, stops = 
                     <svg width="14" height="10" aria-hidden="true">
                       <path d="M0 7H5V3H14" className="pc-calm-steps" fill="none" />
                     </svg>
-                    {t("Dashed steps: each stretch's own figure, without the mile around it")}
+                    {t("Dashed steps: each stretch on its own")}
                   </li>
                   <li>
                     <svg width="14" height="10" aria-hidden="true">
                       <path d="M0 5H14" className="pc-calm-guide" fill="none" />
                     </svg>
-                    {t("Dotted lines: where the levels change (the solid grey line is 1)")}
+                    {t("Dotted lines: where the levels change (solid gray: 1)")}
                   </li>
                   {calmAvoids.length > 0 && (
                     <li>
@@ -551,7 +552,7 @@ function StressChart({ route, profile, onScrub, compact = false, tools, stops = 
                   )}
                 </>
               ) : (
-                <li className="pc-legend-strip">{t("Strip under the elevation: traffic stress along the route")}</li>
+                <li className="pc-legend-strip">{t("Strip under the elevation: traffic stress")}</li>
               )}
             </ul>
             {!calm && present.length > 0 && (

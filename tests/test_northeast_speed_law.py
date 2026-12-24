@@ -94,13 +94,28 @@ def test_ways_are_placed_in_their_city_among_its_own_states_ways() -> None:
         _way(7, -73.985, 40.748),  # placed in New Jersey, on the line
         _way(8, -75.1635, 39.9526),  # Philadelphia
         _way(9, -75.2587, 39.9612),  # Upper Darby
+        _way(10, -76.6122, 39.2904),  # Baltimore
+        _way(11, -76.6019, 39.4015),  # Towson
     ]
-    state_of = {1: "NY", 2: "NY", 3: "NY", 4: "NJ", 5: "MA", 6: "MA", 7: "NJ", 8: "PA", 9: "PA"}
+    state_of = {
+        1: "NY",
+        2: "NY",
+        3: "NY",
+        4: "NJ",
+        5: "MA",
+        6: "MA",
+        7: "NJ",
+        8: "PA",
+        9: "PA",
+        10: "MD",
+        11: "MD",
+    }
     assert states.way_places(ways, state_of) == {
         1: "NY-NYC",
         2: "NY-NYC",
         5: "MA-BOS",
         8: "PA-PHL",
+        10: "MD-BAL",
     }
 
 
@@ -136,10 +151,11 @@ def test_a_citys_default_raises_no_driveway_alley_or_track(city) -> None:
 
 
 @pytest.mark.parametrize("highway", ["residential", "tertiary", "primary", "trunk", "service"])
-def test_philadelphia_streets_read_pennsylvanias_speeds(highway) -> None:
+@pytest.mark.parametrize("city", ["PA-PHL", "MD-BAL"])
+def test_philadelphia_and_baltimore_read_their_states_speeds(city, highway) -> None:
     tags = {"highway": highway}
-    assert classify(tags, urban=True, jurisdiction="PA-PHL") == classify(
-        tags, urban=True, jurisdiction="PA"
+    assert classify(tags, urban=True, jurisdiction=city) == classify(
+        tags, urban=True, jurisdiction=city[:2]
     )
 
 

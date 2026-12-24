@@ -5,6 +5,7 @@
 // pure functions, tested here, and the parts in lib/sidebarParts.ts are rendered.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { sentences } from "./sentences.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -879,7 +880,7 @@ test("the zoom explanations are behind 'What each zoom level shows'; the zoom no
   assert.ok(folded.startsWith(`<p class="notice" role="status">${stressZoomNotice(11, true)}</p>`), folded.slice(0, 120));
   assert.match(folded, new RegExp(`<details class="fold zoom-notes"><summary>${ZOOM_LEVELS_LINK}</summary>`));
   assert.ok(folded.indexOf("<details") < folded.indexOf("The map is at zoom 11."), "the long text is inside the disclosure");
-  assert.ok(folded.includes(CAR_FREE_NOTE));
+  for (const line of sentences(CAR_FREE_NOTE)) assert.ok(folded.includes(`<li>${line}</li>`), line);
   // Unfolded, as before: no disclosure.
   assert.doesNotMatch(renderToStaticMarkup(createElement(StressZoomNotes, { zoom: 11, shown: true })), /<details/);
 });

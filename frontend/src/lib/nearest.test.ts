@@ -31,7 +31,7 @@ import {
 } from "./nearest.ts";
 import { NEAREST_SUMMARY, NearestFinder, type FinderProps } from "./nearestFinder.ts";
 import type { Station } from "./railStations.ts";
-import { APPROXIMATE_DETAIL, APPROXIMATE_SHORT, THRONE_DETAIL, THRONE_SHORT, WATER_CAUTION, type WaterPoint } from "./waterRestrooms.ts";
+import { APPROXIMATE_DETAIL, APPROXIMATE_SHORT, THRONE_DETAILS, THRONE_SHORT, WATER_CAUTION, type WaterPoint } from "./waterRestrooms.ts";
 import { LOCATE_MESSAGES, LOCATION_OUTSIDE } from "./geolocation.ts";
 import { MAX_POINTS, insideCoverage } from "./geo.ts";
 import { appSource } from "../testSupport/appSource.mjs";
@@ -91,7 +91,7 @@ test("Metro stations are Metrorail's, each at its bike entrance; MARC-only stati
   assert.deepEqual(ids(places), ["metro-1", "metro-2"]);
   assert.deepEqual(places[0].point, elevator, "the elevator, as the station's own End here");
   assert.equal(places[0].title, "Dupont Circle Metro station");
-  assert.deepEqual(places[0].details, ["Red line.", "Routes use its elevator, the way in with a bike."]);
+  assert.deepEqual(places[0].details, ["Red line.", "Bike way in: elevator."]);
   assert.deepEqual(places[1].point, [-77.0397, 38.9032], "with nothing listed, the station itself");
 });
 
@@ -283,7 +283,7 @@ test("the list: each place in words with Ride here, and Add as stop for water in
   const withDetails = renderToStaticMarkup(createElement(NearestFinder, props({ list: { kind: "restroom", items: detailed } })));
   assert.match(
     withDetails,
-    /Place a: 0\.3 mi \(0\.5 km\) by bike, about 1 min\.<details class="nearest-details"><summary>Details<span class="visually-hidden"> of Place a<\/span><\/summary><p class="hint">Free\. Wheelchair accessible\.<\/p><\/details>/,
+    /Place a: 0\.3 mi \(0\.5 km\) by bike, about 1 min\.<details class="nearest-details"><summary>Details<span class="visually-hidden"> of Place a<\/span><\/summary><p class="hint">Free\.<\/p><p class="hint">Wheelchair accessible\.<\/p><\/details>/,
   );
   assert.match(html, /<details class="nearest-help"><summary>How this works<\/summary>/);
   const noPlan = renderToStaticMarkup(createElement(NearestFinder, props({ list: { kind: "water", items } })));
@@ -454,7 +454,7 @@ test("the status line on screen says only what the rows do not; the whole senten
 });
 
 test("a Throne's how-to and an approximate pin: once under the list, short, not in every row", () => {
-  const throne = items.map((r) => ({ ...r, place: { ...r.place, details: [THRONE_DETAIL, APPROXIMATE_DETAIL, "Free."] } }));
+  const throne = items.map((r) => ({ ...r, place: { ...r.place, details: [...THRONE_DETAILS, APPROXIMATE_DETAIL, "Free."] } }));
   const html = renderToStaticMarkup(createElement(NearestFinder, props({ list: { kind: "restroom", items: throne } })));
   // Each row's details keep the rest.
   assert.equal((html.match(/<p class="hint">Free\.<\/p>/g) ?? []).length, 3);

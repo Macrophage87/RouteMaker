@@ -35,7 +35,7 @@ for (const mode of ["go", "plan"] as const) {
     assert.equal(times([...document.querySelectorAll(".weather-lines")].map(seen).join(" ")), 1, "one line, once");
     await click(lead);
     const sheet = await page.until(() => page.all("dialog", "Ride weather")[0]);
-    assert.match(seen(sheet.querySelector(".wx-sources")), new RegExp(`Checked .* · ${SAID}`));
+    assert.match(seen(sheet.querySelector(".wx-sources")), new RegExp(`${SAID}.*Checked`));
     await page.unmount();
     const fine = await openApp({ mode, hash: HASH, answer: weather([]) });
     const line = await fine.until(() => fine.all("button", /^Weather: /)[0]);
@@ -79,7 +79,7 @@ test("ride: More's Weather says it in its sources; the panel over the map does n
     await click(screen.button(/^More/));
     await click(screen.button(/^(Ride )?[Ww]eather/));
     await wait();
-    assert.match(seen(screen.dialog("Ride weather")?.querySelector(".wx-sources")), new RegExp(`Checked .* · ${SAID}`));
+    assert.match(seen(screen.dialog("Ride weather")?.querySelector(".wx-sources")), new RegExp(`${SAID}.*Checked`));
   } finally {
     globalThis.fetch = kept;
   }

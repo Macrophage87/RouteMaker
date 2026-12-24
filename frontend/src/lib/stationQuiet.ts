@@ -123,9 +123,9 @@ export function quietly(out: { state: RideState; events: RideEvent[] }): { state
  * Start ride pressed where the trip's trains are already behind the rider (the app opened only at the last station):
  * within STATION_QUIET_M (about 800 ft) of the last stop to get off, and not of where the trip begins. "rest": the ride
  * after it is planned from here (Ride the rest); "line": the trip's main ride itself comes after the trains, and begins.
- * Null anywhere else, and with another train still to come.
+ * Null anywhere else, with another train still to come, and, for "rest", on the main ride's own line (`onLine`).
  */
-export function startsPastTrains(trip: Pick<RideTrip, "rest" | "approach" | "shareBike"> | null, lineStart: LonLat | undefined, here: LonLat): "rest" | "line" | null {
+export function startsPastTrains(trip: Pick<RideTrip, "rest" | "approach" | "shareBike"> | null, lineStart: LonLat | undefined, here: LonLat, onLine = false): "rest" | "line" | null {
   if (!trip || !lineStart) return null;
   const near = (point: LonLat | null | undefined) => !!point && haversineM(here, point) <= STATION_QUIET_M;
   const parts = trip.approach?.parts ?? [];
@@ -135,7 +135,7 @@ export function startsPastTrains(trip: Pick<RideTrip, "rest" | "approach" | "sha
   const before = parts.filter((part) => part.kind === "transit").at(-1);
   // (Not on a share bike: there is a dock to walk to first.)
   if (!trip.shareBike && before?.kind === "transit" && near(before.leg.stops[before.leg.stops.length - 1].point)) return "line";
-  return trip.rest && trip.rest.metres !== null && !near(lineStart) && near(trip.rest.alight) ? "rest" : null;
+  return !onLine && trip.rest && trip.rest.metres !== null && !near(lineStart) && near(trip.rest.alight) ? "rest" : null;
 }
 
 /** Whether this step said the train or bus's next stop is the rider's: the phone buzzes with it (RideMode). */

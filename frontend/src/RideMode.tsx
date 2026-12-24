@@ -330,8 +330,8 @@ import { gpsQuietHere, walkLeft, walkOverdue, onwardActive, onwardResumed, onwar
 import type { OnwardPart, OnwardState } from "./lib/onward.ts";
 import { arrivalLongPast, awayFromLine, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
 import { carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
-import { OFF_TRAIN_START, clearOfStop, clearOfTrack, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
-import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
+import { OFF_TRAIN_START, offTrainStep, riderSpeed, type OffTrain } from "./lib/offTrain.ts";
+import { lowPowerOnBoard, offLeg, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
 import { BOARDING_MS, TRIP_CHECK_MS } from "./lib/tripCheck.ts";
 import { nextWalkTurn, walkModel, walkTurnLine } from "./lib/walkCues.ts";
 import { METRO_EXITS } from "./lib/railData.ts";
@@ -2463,7 +2463,13 @@ export function RideMode({
       const parts = before ?? onwardParts;
       const state = onwardRef.current ?? onwardStart(parts, now);
       if (!onwardActive(parts, state)) return;
-      const out = onwardStep(parts, state, now, fix, prefsRef.current.verbosity);
+      // Opened again well after the train got in, the rider somewhere off its line: they got off while the page was away,
+      // so the timetable ends it, not "you may have passed your stop".
+      const riding = parts[state.index];
+      const gotOff = reopened.current && !!state.board && riding?.kind === "transit" && !!fix && fix.accuracyM <= POOR_FIX_M && arrivalLongPast(trainArrivesAt(parts, state), now) && offLeg(riding.leg, fix.point);
+      const out = gotOff
+        ? onwardStep(parts, { ...state, board: { ...state.board!, awayAt: null, resumedAt: undefined } }, now, null, prefsRef.current.verbosity)
+        : onwardStep(parts, state, now, fix, prefsRef.current.verbosity);
       // A part ended: the stay at the end counts from here, not from the platform (no fix may come underground).
       // And a turn still waiting to be said was the ended part's.
       if (out.state.index !== state.index) {
@@ -2490,7 +2496,7 @@ export function RideMode({
       const exit = out.state.index !== state.index ? exitOf(parts, out.state.index) : null;
       if (exit && !longPast) lines.splice(state.board ? 1 : 0, 0, exit);
       if (before && approach && state.board && !onwardActive(before, out.state)) lines.push(approach.extra);
-      if (!before && wayOut && state.board && !onwardActive(parts, out.state)) lines.push(wayOut);
+      if (!before && wayOut && !longPast && state.board && !onwardActive(parts, out.state)) lines.push(wayOut);
       // The stop to get off missed: shown as well as said.
       if (out.missed) {
         lines.push(out.missed);
@@ -2543,7 +2549,9 @@ export function RideMode({
       let pastTrains = false;
       if (!lastLegChecked.current && fix.accuracyM <= POOR_FIX_M) {
         lastLegChecked.current = true;
-        const from = startsPastTrains(trip, modelRef.current.coordinates[0], fix.point);
+        // (Not on the first ride's own line, where it passes near the last station: resumed there, that ride goes on.)
+        const onLine = (snap(modelRef.current, fix.point)?.offM ?? Infinity) <= offThreshold(fix.accuracyM);
+        const from = startsPastTrains(trip, modelRef.current.coordinates[0], fix.point, onLine);
         pastTrains = from === "line";
         if (from === "rest") {
           startChecked.current = true;
@@ -2746,8 +2754,8 @@ export function RideMode({
       const trainBehind = onwardRef.current !== null && !onwardParts.slice(onwardRef.current.index).some((p) => p.kind === "transit");
       if (trip?.rest && trainBehind) {
         const train = onwardParts.filter((p) => p.kind === "transit").at(-1);
-        const clear = train?.kind === "transit" && (isRailPart(train) ? clearOfTrack(train.leg.track ?? null, fix) : clearOfStop(train.leg.stops[train.leg.stops.length - 1].point, fix));
-        offTrainRef.current = offTrainStep(offTrainRef.current, fix, restNear(trip.rest, fix.point, true), clear);
+        const most = train?.kind === "transit" ? riderSpeed(isRailPart(train), train.leg.track ?? null, train.leg.stops[train.leg.stops.length - 1].point, fix) : undefined;
+        offTrainRef.current = offTrainStep(offTrainRef.current, fix, restNear(trip.rest, fix.point, true), most);
         setOffTrain(offTrainRef.current.off);
       }
       // Turned round as asked: the next U-turn re-route counts from one again.

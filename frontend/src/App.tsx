@@ -4120,7 +4120,7 @@ export function App() {
   };
   const cancelLong = () => {
     setStatus({ kind: "idle" });
-    setNotice(t("Not planned. Move or remove points for a shorter ride; any change asks again."));
+    setNotice(t("Not planned. Move or remove points for a shorter ride."));
     // To the points, which are what the rider changes next.
     focusPoint(pointsHeadingRef.current);
   };

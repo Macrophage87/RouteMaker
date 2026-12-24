@@ -3,7 +3,7 @@
  * counts as reached 150 m before it (lib/onBoard.ts AT_STOP_M), so a ride started at the first fix near it was planned
  * from a moving train. Only fixes say it, never the clock: a few sure ones in a row that go no faster than a rider, or,
  * where the fixes stay rough between tall buildings, about a minute of those. Clear of the train's track, faster ones
- * will do: a rider who sets off at 18 mph; off a bus or ferry, which has no track to be clear of, those well past the stop. (A train standing or creeping short of the stop looks like a rider: not told apart.)
+ * will do: a rider who sets off at 18 mph; off a bus or ferry, which has no track to be clear of, those well past the stop, though no faster than 20 mph, as a bus may have gone on with them. (A train standing or creeping short of the stop looks like a rider: not told apart.)
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import { OFF_FIXES, OFF_MS, OFF_SURE_M, POOR_FIX_M, lineAlong, snap, type RideFix } from "./navigate.ts";
@@ -12,6 +12,8 @@ import { CARRIED_SPEED_MS } from "./stationQuiet.ts";
 
 /** Faster than this (about 15 mph) is still on the train or bus. Our default, unmeasured. */
 export const TRAIN_SPEED_MS = 6.7;
+/** Well past a bus's or ferry's stop, faster than this (about 20 mph) may be the bus gone on with the rider. Our default, unmeasured. */
+export const PAST_STOP_SPEED_MS = 8.9;
 /** Fixes that stay rough (worse than OFF_SURE_M, POOR_FIX_M or better) this long will do. Our default, unmeasured. */
 export const OFF_ROUGH_MS = 60_000;
 /** No fix for this long: the fixes before say nothing of now, and the count starts again. Our default, unmeasured. */
@@ -39,8 +41,14 @@ export function clearOfTrack(track: LonLat[] | null, fix: RideFix): boolean {
 }
 
 /** The same off a bus or ferry: a sure fix more than STATION_QUIET_M from the stop to get off, which was reached before this counts. */
-export function clearOfStop(stop: LonLat, fix: RideFix): boolean {
+function clearOfStop(stop: LonLat, fix: RideFix): boolean {
   return fix.accuracyM <= OFF_SURE_M && haversineM(stop, fix.point) > STATION_QUIET_M;
+}
+
+/** The fastest a fix may be and still be a rider's, off this train, bus or ferry (`stop`, where they get off). */
+export function riderSpeed(rail: boolean, track: LonLat[] | null, stop: LonLat, fix: RideFix): number {
+  if (rail) return clearOfTrack(track, fix) ? CARRIED_SPEED_MS : TRAIN_SPEED_MS;
+  return clearOfStop(stop, fix) ? PAST_STOP_SPEED_MS : TRAIN_SPEED_MS;
 }
 
 /** Fixes in a row at no more than TRAIN_SPEED_MS: when they began and how many were sure; `from`: the one the speed is counted from. */
@@ -60,15 +68,14 @@ export interface OffTrain {
 
 export const OFF_TRAIN_START: OffTrain = { run: null, off: false };
 
-/** One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear); `clear`: clear of its track (clearOfTrack) or stop (clearOfStop). A fix worse than POOR_FIX_M counts for nothing. */
-export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, clear = false): OffTrain {
+/** One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear); `clear`: `most`: the fastest it may be, more once clear of its track (clearOfTrack) or stop (clearOfStop). A fix worse than POOR_FIX_M counts for nothing. */
+export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, most = TRAIN_SPEED_MS): OffTrain {
   if (!(fix.accuracyM <= POOR_FIX_M)) return state;
   const sure = fix.accuracyM <= OFF_SURE_M;
   const here = { point: fix.point, accuracyM: fix.accuracyM, at: fix.at };
   const start = (): OffTrain => ({ off: false, run: near ? { from: here, since: fix.at, last: fix.at, sure: sure ? 1 : 0, sureSince: sure ? fix.at : null } : null });
   const { run } = state;
   if (!near || !run || fix.at - run.last > OFF_GAP_MS || fix.at < run.last) return start();
-  const most = clear ? CARRIED_SPEED_MS : TRAIN_SPEED_MS;
   if (fix.speedMs !== null && fix.speedMs > most) return start();
   // No speed of its own (some browsers): how far the fixes have got over a few seconds, less what they may be out by.
   const seconds = (fix.at - run.from.at) / 1000;

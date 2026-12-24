@@ -2,11 +2,10 @@
  * A rail station's times, in its card (Stephen, 2026-10-12: "In the metro and marc icons on the map,
  * put either the headways for metro or in the case of MARC when the next train would be in each
  * direction"). Not drawn on the map: said in the station's card when it is tapped, clicked or opened
- * from the keyboard (the road info panel's nearby station), one line per transit line:
+ * from the keyboard (the road info panel's nearby station), one line per transit line and way:
  *
  * - a frequent line (Metro, Light RailLink, Metro SubwayLink): "🔴 Red Line: every 8 min, scheduled";
- * - a commuter line (MARC, VRE): its next train each way, "🚆Penn to Baltimore 5:42 pm, to Union
- *   Station 6:10 pm, scheduled";
+ * - a commuter line (MARC, VRE): its next train each way, "🚆Penn to Baltimore 5:42 pm, scheduled";
  * - none left: "no more trains today" (that way), or "no trains today" for a line not running today.
  *
  * From v0.7.0 a Metro station also says WMATA's next trains, each line marked "live", an elevator out and
@@ -72,7 +71,7 @@ function noneWords(line: StationLineTime): string {
   return line.today ? `no more ${vehicles} today` : `no ${vehicles} today`;
 }
 
-/** The card's lines, one per transit line, in the API's order (its systems, then its routes). */
+/** The card's lines, one per transit line and way, in the API's order (its systems, then its routes). */
 export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
   const groups = new Map<string, StationLineTime[]>();
   for (const line of lines) {
@@ -83,22 +82,17 @@ export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
   for (const [key, group] of groups) {
     const { system, line, mode, color } = group[0];
     const every = group.find((item) => item.kind === "every" && item.every_min !== null);
-    let shownParts: string[];
-    let spokenParts: string[];
     if (every && every.every_min !== null) {
-      const n = every.every_min;
-      shownParts = [`every ${n} min`];
-      spokenParts = [`every ${n} ${n === 1 ? "minute" : "minutes"}`];
-    } else {
-      shownParts = group.map((item) => {
-        if (item.kind === "next" && item.toward && item.time) return `to ${place(item.toward, system)} ${item.time}`;
-        return item.toward ? `to ${place(item.toward, system)}: ${noneWords(item)}` : noneWords(item);
-      });
-      spokenParts = shownParts;
+      const body = `every ${every.every_min} min, ${SCHEDULED_WORD}`;
+      rows.push(lineRow(key, system, line, mode, color, body, minutesSaid(body)));
+      continue;
     }
-    const timed = group.some((item) => item.kind === "every" || item.kind === "next");
-    const tail = timed ? `, ${SCHEDULED_WORD}` : "";
-    rows.push(lineRow(key, system, line, mode, color, shownParts.join(", ") + tail, spokenParts.join(", ") + tail));
+    for (const [i, item] of group.entries()) {
+      const to = item.toward ? `to ${place(item.toward, system)}` : "";
+      const none = to ? `${to}: ${noneWords(item)}` : noneWords(item);
+      const body = item.kind === "next" ? `${to && item.time ? `${to} ${item.time}` : none}, ${SCHEDULED_WORD}` : none;
+      rows.push(lineRow(`${key}|${i}`, system, line, mode, color, body, body));
+    }
   }
   return rows;
 }
@@ -186,8 +180,8 @@ export function arrivalTrains(times: StationTimes, system: string, bus: boolean)
 }
 
 /**
- * The agencies' live arrivals as card rows (v0.46.0), one per line, each way's next arrivals marked live:
- * "🚌46 to Downtown now, 12 min; to Oakland 8 min · live". A way the feed does not name has no "to".
+ * The agencies' live arrivals as card rows (v0.46.0), one per line and way, marked live:
+ * "🚌46 to Downtown now, 12 min · live". A way the feed does not name has no "to".
  */
 export function arrivalRows(arrivals: readonly LiveArrival[]): TimesRow[] {
   const groups = new Map<string, LiveArrival[]>();
@@ -198,12 +192,11 @@ export function arrivalRows(arrivals: readonly LiveArrival[]): TimesRow[] {
   const rows: TimesRow[] = [];
   for (const [key, group] of groups) {
     const { system, line, mode, color } = group[0];
-    const ways = group.map((a) => {
+    for (const [i, a] of group.entries()) {
       const when = a.minutes.map(arrivalWhen).join(", ");
-      return a.toward ? `to ${place(a.toward, system)} ${when}` : when;
-    });
-    const body = ways.join("; ");
-    rows.push(lineRow(`live|${key}`, system, line, mode, color, `${body} · ${LIVE_WORD}`, `${minutesSaid(body)}, ${LIVE_WORD}`));
+      const body = a.toward ? `to ${place(a.toward, system)} ${when}` : when;
+      rows.push(lineRow(`live|${key}|${i}`, system, line, mode, color, `${body} · ${LIVE_WORD}`, `${minutesSaid(body)}, ${LIVE_WORD}`));
+    }
   }
   return rows;
 }
@@ -214,8 +207,8 @@ function minutesSaid(when: string): string {
 }
 
 /**
- * A Metro station's live values as card rows (v0.7.0): each line with live trains says them by way,
- * marked live ("🔴 Red Line: to Glenmont boarding; to Shady Grove arriving, 9 min, live"); then an elevator
+ * A Metro station's live values as card rows (v0.7.0): each line with live trains says them, a row a way,
+ * marked live ("🔴 Red Line: to Shady Grove arriving, 9 min, live"); an elevator
  * out ("⚠️ Elevator out at Union Station: carry your bike on the stairs."), WMATA's incidents on its lines,
  * and the credit, "Data: WMATA". Empty where nothing is live.
  */
@@ -233,9 +226,10 @@ export function liveRows(live: StationLive | null | undefined): TimesRow[] {
   }
   for (const [line, trains] of byLine) {
     const mark = lineMark("Metro", line);
-    const shown = trains.map((t) => `to ${t.toward} ${t.when}`).join("; ");
-    const said = trains.map((t) => `to ${t.toward} ${minutesSaid(t.when)}`).join("; ");
-    rows.push({ key: `live|${line}`, shown: `${mark.mark} ${mark.spoken}: ${shown}, ${LIVE_WORD}`, spoken: `${mark.spoken} ${said}, ${LIVE_WORD}` });
+    for (const t of trains) {
+      const body = `to ${t.toward} ${t.when}, ${LIVE_WORD}`;
+      rows.push({ key: `live|${line}|${t.toward}`, shown: `${mark.mark} ${mark.spoken}: ${body}`, spoken: `${mark.spoken} ${minutesSaid(body)}` });
+    }
   }
   for (const elevator of live.elevators) rows.push({ key: `elevator|${elevator.where}`, shown: `⚠️ ${elevator.words}`, spoken: elevator.words });
   for (const alert of live.alerts) rows.push({ key: `alert|${alert}`, shown: `⚠️ ${alert}`, spoken: alert });
@@ -243,10 +237,11 @@ export function liveRows(live: StationLive | null | undefined): TimesRow[] {
   return rows;
 }
 
-/** Live lines first, then the timetable's, then the warnings, and the credit last. */
+/** An elevator out first (it changes how a rider with a bike gets in), then live lines, the timetable's, the alerts, and the credit last. */
 function rowOrder(row: TimesRow): number {
+  if (row.key.startsWith("elevator|")) return -1;
   if (row.key.startsWith("live|")) return 0;
-  if (row.key.startsWith("elevator|") || row.key.startsWith("alert|")) return 2;
+  if (row.key.startsWith("alert|")) return 2;
   if (row.key.startsWith("credit")) return 3;
   return 1;
 }

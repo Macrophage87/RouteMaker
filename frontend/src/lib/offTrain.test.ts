@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";
-import { CLEAR_TRACK_M, OFF_TRAIN_START, clearOfTrack, offTrainStep } from "./offTrain.ts";
+import { CLEAR_TRACK_M, OFF_TRAIN_START, clearOfTrack, offTrainStep, riderSpeed } from "./offTrain.ts";
 
 const north = (m: number): LonLat => [-77.0, 38.9 + m / 111_195];
 /** Fixes each `everyS` for `forS` at `speedMs`; when the ride may start (seconds), or null. */
@@ -69,7 +69,7 @@ test("a rider who sets off at 18 mph from the first fix is off the train once cl
     let state = OFF_TRAIN_START;
     for (let s = 0; s <= 45; s += 1) {
       const fix = sideFix(...to(s), speedMs, s);
-      state = offTrainStep(state, fix, true, clearOfTrack(TRACK, fix));
+      state = offTrainStep(state, fix, true, riderSpeed(true, TRACK, TRACK[TRACK.length - 1], fix));
       if (state.off) return s;
     }
     return null;

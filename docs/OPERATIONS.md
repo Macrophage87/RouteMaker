@@ -847,8 +847,8 @@ workers are saturated, the search is the first thing to drop: it does not start
 with less than 11 s left (`REFINE_ROUND_MIN_S` plus `REFINE_TRACE_RESERVE_S`)
 and a round is not begun with less than 5 s, and the answer then says
 `calm_search.limited` is `time`. Where the rider asked for the calm detour, the
-planner says so under the route: "The calmer-route search ran out of time, so
-there may be a calmer route than this one."
+planner says so under the route: "The calmer-route search ran out of time. There
+may be a calmer route."
 
 **Concurrency.** The search has no limit of its own. It runs only inside an
 api routing request, and each of those holds one of the deployment's routing
@@ -1440,8 +1440,7 @@ solid-below-14 change (390, `SOLID_MIN_ZOOM` 14) is in the rebuild bundle with t
 applies to that fallback only.
 
 **What the front end said** until 2026-10-17 (then `STRESS_ZOOMS` was `{ min: 10, quiet: 12,
-max: 14 }`, the z10-11 notice reads "Zoom in to see more paths and trails and traffic stress
-on every road.", there is no notice from z12, and the hint says every other path and the busy
+max: 14 }`, the z10-11 notice reads "Zoom in for more trails, and traffic stress on every road.", there is no notice from z12, and the hint says every other path and the busy
 roads, quiet streets, footways and sidewalks show from zoom 12, the busy roads faintly until
 zoom 14) (`frontend/src/lib/stressLegend.ts`, `STRESS_ZOOMS` in
 `mapStyle.ts`: `{ min: 10, ride: 12, quiet: 14, max: 14 }`): the zoom notice for z12-13,
@@ -9642,10 +9641,10 @@ line's gaps show the map, with no casing behind them). The green was the startin
 scrub; the review of slice 2 darkened it to #28702c (park 3.60:1, wood 3.75:1, light roads 5.11:1
 and up). The ticks are 10.24:1 or more. The legend has a row a level while the layer is on
 ("Level 2 (blue)", "Mountain-bike trail rated S2 or IMBA 2: blue short dashes crossed by dark ticks.
-Not used for routes."), in the Mass Ride legend too, and the road panel names the level: the Bikes
-line reads "Mountain-bike trail, level 2 (blue), not used for routes" (a levelled trail never adds
-"(Gravel and Mountain Goat may use it)", which only the unrated mountain-bike class, open on the
-off-road graph, says), and the Riding section has a "Mountain-bike difficulty" row ("Level 2 (blue):
+Not used for routes."), in the Mass Ride legend too, and the road panel names the level: its lines
+read "Difficulty: Level 2 (blue)" and "Routes: Mountain Bike only" (a green trail and the unrated
+mountain-bike class, open on the off-road graph, read "Routes: Mountain Bike, Gravel, Mountain Goat
+only"), and the Riding section has a "Mountain-bike difficulty" row ("Level 2 (blue):
 S2 or IMBA 2"), on a way the layer draws only. The switch's description is now "From zoom 14: levels 1 to 4 by colour and
 pattern, unrated as grey dots. Not used for routes; Gravel and Mountain Goat may use unrated ones."
 
@@ -9680,8 +9679,8 @@ collision, `text-padding` 8 and `symbol-spacing` 300 thin the labels, and `text-
 so a name still fits along curvy singletrack at z15-16. The text is in the line's own
 colour, each 4.5:1 or more against the halo (green 6.10:1, blue 5.75:1, black 17.49:1, red 5.62:1,
 the unrated grey 6.05:1, 7.85:1 with the accessibility switch); the base map's stock path-label grey (#91888b, about 3.5:1) would
-not be (the app now draws street names darker, stressStyle.js ROAD_LABEL). The road panel says the name: the Bikes line reads "Mountain-bike trail, level 2 (blue):
-Rosaryville Trail, not used for routes", and the panel's title and Name row fall back to it where
+not be (the app now draws street names darker, stressStyle.js ROAD_LABEL). The road panel says the name: a Trail line gives it
+where the panel is titled with another name, and the panel's title and Name row fall back to it where
 the router has no name. No name, no label and no name in the words.
 
 **Deploy order.** The front end and api may ship before the rebuild: on today's table there is no
@@ -9991,8 +9990,8 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   relation, or opened by an override, and every crosswalk. Where a trail or link ends on a closed
   one it is walked. The log counts them ("business-district sidewalks"). Turn it on for another
   state with `no_riding_business_sidewalks` on its `routemaker.state_law` entry.
-- **Every sidewalk, where the law bars riding on them all: New York City, Philadelphia and, by
-  our reading, New Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
+- **Every sidewalk, where the law bars riding on them all: Baltimore, New York City,
+  Philadelphia and, by our reading, New Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
   banned_sidewalk`). The same sidewalks stay open and the same ones are walked. The log counts them
   ("sidewalks closed everywhere by law"). Not held: town bans we know of but have no boundary or
   code text for (State College, Princeton, Haddonfield, Ithaca and others).
@@ -11143,8 +11142,9 @@ the defaults, so build those here.
    if a retry replaces the extract, stopped if the build fails, and started again after a
    reclaim. Its files are taken only when they came from the extract the map was built from;
    where they failed or did not, they are made after the build as before (not after a run
-   stopped at its 60-minute limit). They hold the finished map for 60 minutes at most, both
-   tries together (our default, unmeasured; they took 43 minutes on 2026-12-23): then they are
+   stopped at its time limit). They hold the finished map for 120 minutes at most, both
+   tries together (our default; they took 43 minutes for four areas on 2026-12-23, and seven
+   areas were still going at 60 minutes on 2026-12-24): then they are
    stopped, the map goes home without them, and the log and the first line of
    `places-report.txt` say so. It also sends home the elevation tiles the rebuild fetched
    that `elevation.tar` lacked (a new area's). Each is a warning when it fails, never a

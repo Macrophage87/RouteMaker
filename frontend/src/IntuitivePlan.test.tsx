@@ -78,7 +78,7 @@ test("Signed out, Save route keeps the route on this device and offers Sign in t
       signIn={() => {}}
       keepHere={async () => {
         kept++;
-        return { said: "Kept for offline: A to B, with the map along it.", kept: true };
+        return { said: "Kept for offline: A to B, with its map.", kept: true };
       }}
     />,
   );
@@ -122,7 +122,7 @@ test("Plan's route card after an edit: Update route kept for while the map bar i
   const screen = await card({ label: "Update route", onUpdate: () => updated++, busy: false, why: null });
   assert.equal(screen.all("button", /^Start/).length, 0, "no Start for a route that no longer matches the plan");
   assert.equal(screen.all("button", "Download GPX").length, 0);
-  assert.match(screen.text(), /These figures are from before your change/);
+  assert.match(screen.text(), /Figures from before your change/);
   await click(screen.button("Update route"));
   assert.equal(updated, 1);
   await screen.unmount();

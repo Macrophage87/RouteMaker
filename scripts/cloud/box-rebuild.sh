@@ -88,7 +88,7 @@
 #             scripts/refresh_places.py (places, restricted sites, beaches,
 #             the barrier snapshot; scripts/cloud/box-places.sh), which reads only the extract:
 #             started in step wait once the extract is fetched, collected here, and made here
-#             where that failed or read another extract. It holds the map for 60 minutes at
+#             where that failed or read another extract. It holds the map for 120 minutes at
 #             most, both tries together (CLOUD_PLACES_LIMIT_S), then is stopped. A failure here
 #             is a warning, as for beta: the run goes on without that file
 #   report    the change report (scripts/cloud/box-report.sh): the old map against the new one and
@@ -237,7 +237,7 @@
 # CLOUD_CURL [curl], CLOUD_CENSUS_S3 [s3://<bucket>/rebuild-checkpoints/cache/census],
 # CLOUD_NOTES_S3 [s3://<bucket>/rebuild-checkpoints/cache/notes], CLOUD_NOTES_WAIT_S [10800],
 # CLOUD_BOX_REPORT [box-report.sh beside this], CLOUD_REPORT_WAIT_S [1800],
-# CLOUD_REPORT_GRACE_S [60], CLOUD_PLACES_LIMIT_S [3600],
+# CLOUD_REPORT_GRACE_S [60], CLOUD_PLACES_LIMIT_S [7200],
 # CLOUD_REPORT_S3 [s3://<bucket>/rebuild-checkpoints/cache/test-routes],
 # CLOUD_TOKEN_DIR [/dev/shm/routemaker-anthropic-<uid>], CLOUD_TOKEN_SCRIPT
 # [box-anthropic-token.sh beside this], CLOUD_DF [df], CLOUD_STATUS_S [600], CLOUD_RETRY_S [30],
@@ -1998,8 +1998,8 @@ after_noteless() {
 }
 # The places files made beside the build (places_tick), taken when they came from the extract
 # there now. Else they are made here, with the build's own memory cap; not after a run stopped at
-# its time limit. Both waits share one deadline, CLOUD_PLACES_LIMIT_S from here (our default, 60
-# minutes, unmeasured), whatever box-places.sh's own timer does: then the map goes on without them.
+# its time limit. Both waits share one deadline, CLOUD_PLACES_LIMIT_S from here (our default, 120
+# minutes; seven areas were still going at 60 on 2026-12-24), whatever box-places.sh's own timer does: then the map goes on without them.
 places_wait() { # DEADLINE, in $SECONDS; 124 when it stopped them there
 	while kill -0 "$places_pid" 2>/dev/null; do
 		if [ "$SECONDS" -ge "$1" ]; then
@@ -2011,7 +2011,7 @@ places_wait() { # DEADLINE, in $SECONDS; 124 when it stopped them there
 	wait "$places_pid"
 }
 after_places() {
-	local id rc=0 why limit=${CLOUD_PLACES_LIMIT_S:-3600}
+	local id rc=0 why limit=${CLOUD_PLACES_LIMIT_S:-7200}
 	local until=$((SECONDS + limit))
 	if ! id=$(extract_id); then
 		places_stop

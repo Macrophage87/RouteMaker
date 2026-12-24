@@ -43,9 +43,9 @@ export function straight(points: readonly LonLat[]): RouteResponse {
 const step = (over: Partial<TransitStep>): TransitStep => ({ mode: "ride", text: "Ride 5 min.", seconds: 300, wait_s: 0, to: null, lines: [], system: null, with_bike: true, route_line: false, coordinates: [], ...over }) as TransitStep;
 const STOPS = [{ name: "Union Station", point: spot(-9000), after_s: 0 }, { name: "West Baltimore", point: spot(-3000), after_s: 300 }, { name: "Penn", point: PENN, after_s: 500 }];
 
-/** The whole trip as planned: a ride to Union Station, the train to Penn, a ride to the destination. `mode`: "bus" or "ferry" for one; `track`: with its track. */
-export function trainRoute(mode: "rail" | "bus" | "ferry" = "rail", track = false): RouteResponse {
-  const line = straight([HOME, STOPS[0].point]);
+/** The whole trip as planned: a ride to Union Station, the train to Penn, a ride to the destination. `mode`: "bus" or "ferry" for one; `track`: with its track; `via`: a place the first ride goes through. */
+export function trainRoute(mode: "rail" | "bus" | "ferry" = "rail", track = false, via: LonLat | null = null): RouteResponse {
+  const line = straight(via ? [HOME, via, STOPS[0].point] : [HOME, STOPS[0].point]);
   const steps = [
     step({ route_line: true, coordinates: [HOME, STOPS[0].point], to: "Union Station" }),
     step({ mode, text: "Board the Penn Line.", seconds: 500, wait_s: 60, to: "Penn", lines: ["Penn Line"], coordinates: track ? straight(STOPS.map((s) => s.point)).geometry.coordinates as LonLat[] : STOPS.map((s) => s.point), stops: STOPS, toward: "Perryville" }),
@@ -66,6 +66,8 @@ export interface TrainRideOptions {
   fresh?: boolean;
   /** Not on board: the trip opened again and resumed, no train taken yet as far as it knows. */
   resumed?: boolean;
+  /** A place the first ride goes through. */
+  via?: LonLat;
   /** The ride after the train, begun (or resumed) at Penn, `left` the station's circle already; `goal`: elsewhere than GOAL. */
   output?: "voice" | "neither";
   after?: { left?: boolean; goal?: LonLat };
@@ -89,7 +91,7 @@ export async function trainRide(options: TrainRideOptions = {}) {
   }) as typeof fetch;
   let send: ((position: unknown) => void) | null = null;
   const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
-  const route = trainRoute(options.mode, options.track);
+  const route = trainRoute(options.mode, options.track, options.via);
   const leg = rideLegOf(route, [HOME, GOAL], false);
   const onBoard: OnwardState = { index: 0, since: at - 420_000, walk: null, board: { since: at - 420_000, boardedAt: at - 360_000, at: 1, left: 1, atSince: at - 60_000, fixAt: at - 1000, saidNext: false, saidOff: false, done: false } };
   const rests: (LonLat | null)[] = [];

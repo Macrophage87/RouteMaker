@@ -41,9 +41,9 @@ count them as the router prices them, not as a quiet trail.
   Central Business District (whose sidewalks keep their closure, `routemaker.cbd`) and in
   most of Maryland and Virginia; most towns' own bans are not in the map data, and the owner
   chose to ride them all the same. A law the map can place is followed
-  (`pipeline.business_districts`): every sidewalk is closed in New York City, Philadelphia and
-  New Hampshire, and a business district's in the rest of Pennsylvania, and walked where a
-  trail or a link needs one.
+  (`pipeline.business_districts`): every sidewalk is closed in Baltimore, New York City,
+  Philadelphia and New Hampshire, and a business district's in the rest of Pennsylvania, and
+  walked where a trail or a link needs one.
 - `links`: where a way open to bicycles ends at a node no other bicycle-open way reaches (a
   dead end), and footways with no bicycle tag lead from it to another bicycle-open way
   within `GAP_M`, those footways, sidewalks or not. Bounds, so a link stays a link:

@@ -11,8 +11,11 @@ export const CONNECT_PATH = "/auth/garmin/start";
 export const RETURN_PARAM = "garmin";
 
 export const GARMIN_LABEL = "Garmin";
-export const GARMIN_HELP =
-  t("Connect your Garmin account and Send to Garmin adds courses to Garmin Connect directly. RouteMaker can only send courses: it reads nothing from your Garmin but your account number.");
+export const GARMIN_HELP = [
+  t("Send to Garmin adds courses straight to Garmin Connect."),
+  t("RouteMaker can only send courses."),
+  t("It reads nothing from your Garmin but your account number."),
+];
 export const GARMIN_CONNECTED = t("Connected");
 export const GARMIN_NOT_CONNECTED = t("Not connected");
 export const DISCONNECT_ASK = t("Disconnect Garmin? Send to Garmin then hands the file to the Garmin Connect app instead.");
@@ -22,7 +25,7 @@ export const READ_FAILED = t("Your Garmin connection could not be checked just n
 
 /** What the page says when Garmin sends the rider back. */
 export const RETURNED: Record<string, string> = {
-  connected: t("Garmin connected. Send to Garmin now adds courses to Garmin Connect directly."),
+  connected: t("Garmin connected. Courses now go straight to Garmin Connect."),
   declined: t("Garmin not connected: you did not allow it at Garmin."),
   failed: t("Garmin could not be connected. Try again."),
   signin: t("Sign in first, then connect Garmin."),

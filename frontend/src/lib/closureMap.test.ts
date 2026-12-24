@@ -144,6 +144,17 @@ test("the card: what, the source linked, when, the delay, and Route through anyw
   assert.equal(noticeCard(PARK).source.name, "Source: NPS alerts (Park Closure)");
 });
 
+test("a closure whose source says only \"Closed\" says it once, on its card and its sign", () => {
+  const bare = item({ title: "Closed", when_text: "Closed through Dec 28", effect: "none", can_bypass: false, effect_text: "Routes go round it." });
+  assert.deepEqual([closureCard(bare).heading, closureCard(bare).what], ["Road closed through Dec 28", ""]);
+  assert.equal(closureMarkerName(bare), "Road closed. Routes go round it");
+});
+
+test("a park notice shows the agency's whole text", () => {
+  assert.equal(noticeCard(PARK).effect, PARK.text);
+  assert.equal(noticeCard(PARK).notice, true);
+});
+
 test("Route through anyway is per plan: kept while the start and end stay, forgotten on a new one, undone one by one", () => {
   const plan = bypassPlanKey([
     [-77.05, 38.9],
@@ -453,7 +464,7 @@ test("after a ride, closures added during it go under the names that came home",
 
 test("a detour the planner was too busy to look for is not said as no way round", () => {
   assert.match(reroutedSaid(2, 2), /^No way round/);
-  assert.equal(reroutedSaid(2, 2, true), "The planner is busy; the route is as it was. Try again soon.");
-  assert.equal(reroutedSaid(3, 1, true), "Rerouted around 2 of 3 closures; the planner was busy for the rest.");
+  assert.equal(reroutedSaid(2, 2, true), "Planner busy. Route unchanged. Try again soon.");
+  assert.equal(reroutedSaid(3, 1, true), "Rerouted around 2 of 3 closures. Planner busy for the rest.");
   assert.match(reroutedSaid(2, 0, false), /^Rerouted around the 2 closures/);
 });

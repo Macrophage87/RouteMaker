@@ -348,3 +348,45 @@ test("riding off at 18 mph from a bus or a ferry starts the ride once well past 
     }
   }
 });
+
+test("a bus that stops at the rider's stop and goes on with them starts no ride", async () => {
+  const r = await trainRide({ mode: "bus" });
+  try {
+    await r.go(spot(-2900), spot(0), 12);
+    await r.fix(spot(0), 0);
+    await r.fix(spot(0), 0);
+    await r.go(spot(0), spot(1500), 11);
+    assert.equal(r.rests.length, 0);
+    assert.deepEqual(offWords(r), []);
+  } finally {
+    await r.done();
+  }
+});
+
+test("put away on the train and opened again well on from the station: the ride from there, not a missed stop", async () => {
+  for (const north of [700, 1200]) {
+    const r = await trainRide({ track: true });
+    try {
+      await r.fix(spot(-2500), 25);
+      const before = r.said.length;
+      await r.hideFor(16);
+      await r.go(spot(0, north), spot(0, north + 30), 1.3);
+      const said = r.said.slice(before);
+      assert.ok(!said.some((line) => /passed|go back|get off/i.test(line)), said.join(" | "));
+      assert.equal(r.rests.length, 1, String(north));
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("resumed on the first ride where it passes near the last station: that ride goes on", async () => {
+  const r = await trainRide({ resumed: true, via: spot(0, 120) });
+  try {
+    await r.fix(spot(0, 120));
+    await r.settle();
+    assert.equal(r.rests.length, 0);
+  } finally {
+    await r.done();
+  }
+});

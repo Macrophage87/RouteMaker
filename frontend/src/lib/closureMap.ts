@@ -272,13 +272,17 @@ export function closureMarkerName(item: ClosureItem): string {
           ? "Construction"
           : "Road closed";
   // "Closed" once (P11), as the card says it.
-  if (lead === "Road closed") return `${lead}: ${item.title.replace(/:\s*closed$/i, "")}. ${item.effect_text.replace(/^Closed to bikes: r/, "R").replace(/\.$/, "")}`;
+  const name = closedName(item.title);
+  if (lead === "Road closed") return `${name ? `${lead}: ${name}` : lead}. ${item.effect_text.replace(/^Closed to bikes: r/, "R").replace(/\.$/, "")}`;
   return `${lead}: ${item.title}. ${item.effect_text.replace(/\.$/, "")}`;
 }
 
 export function noticeMarkerName(notice: ClosureNotice): string {
   return `Check before you go, ${notice.area_name ?? "park"}: ${notice.title}`;
 }
+
+/** A closure's title without its "closed", which its heading says (P11); "" for a title that is only that. */
+export const closedName = (title: string): string => title.replace(/:\s*closed$/i, "").replace(/^closed$/i, "");
 
 export const ROUTE_THROUGH_LABEL = "Route through anyway";
 export const UNDO_BYPASS_LABEL = "Undo: route round it again";
@@ -287,11 +291,14 @@ export const CLOSURE_CARD_CLOSE = "Close closure card";
 /** The card's lines, in order, as text (MapView builds the DOM from it; a screen reader reads it in this order). */
 export interface ClosureCard {
   heading: string;
+  /** "" where the source says only "Closed", as the heading does: not drawn. */
   what: string;
   source: { name: string; url: string | null };
   /** "" where the heading says it ("Road closed through Aug 31"): not drawn. */
   when: string;
   effect: string;
+  /** An agency's own text (never bold, cut or folded). */
+  notice?: true;
   /** The card's button, or null where it has none (a blocked lane is not routed round, so there is nothing to bypass). */
   action: { label: string; bypass: boolean } | null;
 }
@@ -317,7 +324,7 @@ export function closureCard(item: ClosureItem): ClosureCard {
   const closedFor = heading === "Road closed" && /^Closed /.test(item.when_text) ? item.when_text.slice("Closed ".length) : null;
   return {
     heading: closedFor ? `${heading} ${closedFor}` : heading,
-    what: closedFor ? item.title.replace(/:\s*closed$/i, "") : item.title,
+    what: closedFor || !closedName(item.title) ? closedName(item.title) : item.title,
     source: { name: `Source: ${item.source_name}`, url: item.url },
     when: closedFor ? "" : item.when_text,
     effect: closedFor ? item.effect_text.replace(/^Closed to bikes: r/, "R") : item.effect_text,
@@ -332,6 +339,7 @@ export function noticeCard(notice: ClosureNotice): ClosureCard {
     source: { name: `Source: ${notice.source_name}${notice.category ? ` (${notice.category})` : ""}`, url: notice.url },
     when: notice.when_text,
     effect: notice.text,
+    notice: true,
     action: null,
   };
 }
