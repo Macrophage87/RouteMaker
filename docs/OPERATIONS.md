@@ -6435,17 +6435,18 @@ limit and holds one routing slot, like a route; and as with `/route`, legs the a
 12 s keep running on the router while the matrix is asked. The legs are logged at WARNING as "the <variant> router gave no leg costs" when they fail.
 They have not been measured on a real router: measure a ten-stop press on a ride of about 30 mi
 (50 km) before relying on it, and lower `COST_MAX_STOPS` if it runs near 12 s. Past ten stops, or
-when the legs fail: one matrix call (at most 26 by 26 points, far under `max_matrix_location_pairs`
-of 2,500), bounded on the api by `MATRIX_TIMEOUT_S` (20 s; 15 s on a weekend or off-road router) inside
-a 25 s budget, plus at most a few seconds of ordering in the worker (about a quarter of a second up to
+when the legs fail: the matrix, asked from at most five points at a time to all of them (at most 26),
+one request after another (`MATRIX_SOURCES`, our default: smaller requests need less router memory),
+each bounded on the api by `MATRIX_TIMEOUT_S` (20 s; 15 s on a weekend or off-road router) inside
+a 25 s budget for them all, plus at most a few seconds of ordering in the worker (about a quarter of a second up to
 13 stops; new local-search starts stop after 3 s). It takes a routing slot and counts toward the
 per-client 60 requests a minute like a route, and the route the page asks for after a reorder counts
 again, so heavy reordering can meet a 429 sooner. As with `/route`, a matrix the api gave up on keeps
 running on the router until it finishes: the slot bounds the api's workers, not the router's. That is
 why a ride past 93 mi (150 km) of straight line is ordered by straight line without asking the router
 (`LONG_SPAN_M`, the route API's long-ride line): a matrix over that span is the long ride's search
-many times over. Its time and memory on a real router have not been measured; measure one 25-point
-matrix at about 90 mi (145 km) before relying on it near that line.
+many times over. On a test map (2026-12-24, one worker, one processor, not the beta) 26 points took
+2 to 20 s, longest with 25 together and one 80 mi (130 km) off; out of time, the order is by straight line.
 
 The nearest water, restroom or Metro search (`POST /api/nearest`, `core.nearest`) asks the same
 `sources_to_targets`, one row of at most 10 places, and needs the same config; without it, the search
@@ -6483,8 +6484,17 @@ smaller graph gave 4% on long trips. Keep the threshold and the reserves togethe
 without the first, the second could hold memory. A host that refuses overcommit
 (`vm.overcommit_memory` 2) may refuse the reserve; Linux's default (0) does not.
 
+`MALLOC_TRIM_THRESHOLD_=8388608` (our default, from v0.49.0) lets a router keep up to 8 MiB free at
+the top of each of its two arenas instead of 128 KB, so short requests stop faulting the same memory
+back in. In the same test on the home PC, short and medium trips took a median 10.4 s of processor
+time, against 11.5 s with the larger reserves alone (the ranges overlap, so not proven) and 11.7 s
+before both, with the same answers. It can hold about 16 MB more a router. At beta's memory caps, on
+a test map of beta's size with every worker on long trips at once, no router was killed; the least
+room was 49 MiB, at one worker in 320M (54 without the line).
+
 The routers read `valhalla/*.json` only at start. A deploy that changes these keys restarts and
 warms the beta's routers by itself (docs/BETA-RUNBOOK.md); elsewhere restart them by hand (below).
+The `MALLOC_` lines need `up -d`; a restart does not apply them.
 
 ## After a rebuild: restart the routers
 

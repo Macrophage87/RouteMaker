@@ -631,3 +631,4 @@ def test_every_router_runs_with_the_memory_allocator_settings() -> None:
         env = service.get("environment", {})
         assert env.get("MALLOC_ARENA_MAX") == "2", name
         assert env.get("MALLOC_MMAP_THRESHOLD_") == str(4 * 1024 * 1024), name
+        assert env.get("MALLOC_TRIM_THRESHOLD_") == str(8 * 1024 * 1024), name
