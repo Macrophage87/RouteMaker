@@ -4743,8 +4743,8 @@ export function App() {
     importBase.current = { ...importBase.current, exact: on, unfollowed: false };
     // A saved or shared file's line stands for its own mode only: the other is planned.
     savedShown.current = null;
-    fixedStand.current = null;
     setRouteAsk((n) => n + 1);
+    fixedStand.current = null;
     iceUndo.current = null;
   };
   const fileName = () => imported?.name || keptTitle();
