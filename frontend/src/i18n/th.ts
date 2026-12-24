@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "เส้นทางที่เครียดน้อยที่สุด แม้จะไกลกว่า พยายามให้ใกล้ระยะทางเป้าหมายของคุณ ใช้ถนนรถมากเป็นทางเลือกสุดท้ายเท่านั้น",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "เส้นทางตามระดับของคุณ เชื่อมด้วยถนนสงบ ไม่ใช้เส้นทางที่ห้ามจักรยานหรือที่แผนที่ระบุว่าปิดเมื่อเปียกเด็ดขาด",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "เส้นทางธรรมชาติ ทางเดิน และถนนเงียบ ไฟจราจรน้อย ใช้ทางที่มีไฟส่องสว่างหลังมืด",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "ถือว่ากรวดและทางดินเหมือนถนนลาดยาง แต่ยังไม่ตั้งใจหาเส้นทางเหล่านี้",
+  "Looks for gravel and dirt, up to a quarter longer.": "หาทางกรวดและทางดิน ไกลขึ้นไม่เกินหนึ่งในสี่",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "ยังไม่ผ่านการบำบัด: น้ำพุ บ่อ และก๊อกที่ระบุว่าดื่มไม่ได้ หรือไม่ได้ระบุไว้ กรองหรือบำบัดก่อนดื่ม",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "เดินไปจุดจอด ปั่น แล้วเดินต่อจนถึง จำนวนสดของจุดจอด หากมีข้อมูล",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "เดินตลอดทางถ้าเร็วกว่า เวลาตามตาราง ใช้เวลาสดของ WMATA ถ้าออกตอนนี้",

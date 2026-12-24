@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "ዝወሓደ ጸቕጢ ዘለዎ መንገዲ፣ ዝነውሐ እውን እንተኾነ። ናብ ዕላማ ርሕቀትካ የቕንዕ። ዝተጨናነቑ ጎደናታት ካልእ ኣማራጺ እንተዘይሃለወ ጥራይ።",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "ብደረጃኻ ዘለዉ መገድታት፣ ብህዱኣት ጽርግያታት ዝተራኸቡ። ንብሽክለታ ዝተዓጽዉ ወይ ክጠልቅዩ ከለዉ ዕጹዋት ተባሂሎም ዝተመዝገቡ መገድታት ፈጺሙ ኣይጥቀምን።",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "ጸቢብ መገድታት፣ መንገዲ እግርን ህዱኣት ጎደናታትን። ውሑዳት መብራህቲ ትራፊክ፣ ድሕሪ ጸልማት መብራህቲ ዘለዎም መገድታት።",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "ንጠጠርን ሓመድን ከም ኣስፋልት ይርእዮም። ንግዚኡ ኮነ ኢሉ ኣይደልዮምን።",
+  "Looks for gravel and dirt, up to a quarter longer.": "ናይ ንጠጠርን ሓመድን መንገድታት ይደሊ፣ ብዝበዝሐ ብርብዒ ይነውሕ።",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "ዘይተጸረየ፦ ከም ዘይስተ ዝተመልከቱ ወይ ምልክት ዘይብሎም ዓይኒ ማይ፣ ዒላታትን ቡምባታትን። ቅድሚ ምስታይካ ኣጻሪ ወይ ኣጽሪ።",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "ናብ መዕረፊ ብእግሪ፣ ብሽክለታ ዘውር፣ ዝተረፈ ብእግሪ። ቀጥታ ቁጽርታት መዕረፊ፣ ኣብ ዘለዎ።",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "ዝቐልጠፈ እንተኾይኑ ምሉእ መንገዲ ብእግሪ። ናይ መደብ ግዜታት፤ ሕጂ እንተተበጊስካ ቀጥታ ግዜታት WMATA።",

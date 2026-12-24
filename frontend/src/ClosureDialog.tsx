@@ -49,7 +49,6 @@ export function ClosureDialog({ ask, onReroute, onAnyway, onCancel }: { ask: Clo
       ref={dialogRef}
       className="closure-dialog"
       aria-labelledby={headingId}
-      aria-describedby={`${headingId}-list`}
       onCancel={(event) => {
         // Escape is Cancel; the page decides what closes it.
         event.preventDefault();
@@ -62,7 +61,7 @@ export function ClosureDialog({ ask, onReroute, onAnyway, onCancel }: { ask: Clo
             {closureHeading(ask.closures.length)}
           </h2>
           <div>
-            <ul role="list" id={`${headingId}-list`} className="closure-list">
+            <ul role="list" className="closure-list">
               {ask.closures.map((c) => (
                 <li key={`${c.id}:${c.from_m}`}>
                   {c.title && c.when_text ? (
@@ -95,7 +94,7 @@ export function ClosureDialog({ ask, onReroute, onAnyway, onCancel }: { ask: Clo
             {ask.notices && ask.notices.length > 0 && (
               <details className="closure-notices">
                 <summary className="closure-notices-heading">{parkNoticesSummary(ask.notices.length)}</summary>
-                <ul role="list" id={`${headingId}-list`} className="closure-list">
+                <ul role="list" className="closure-list">
                   {ask.notices.map((n) => (
                     <li key={n.id}>
                       <p>

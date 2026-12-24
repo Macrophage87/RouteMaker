@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "በጣም ዝቅተኛ ጭንቀት ያለው መንገድ፣ ቢረዝምም። ወደ ዒላማ ርቀትዎ ያነጣጥራል። የተጨናነቁ መንገዶች ሌላ አማራጭ ከሌለ ብቻ።",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "በደረጃዎ ያሉ ዱካዎች፣ በጸጥ ያሉ መንገዶች የተገናኙ። ለብስክሌት የተዘጉ ወይም እርጥብ ሲሆኑ ዝግ ተብለው የተመዘገቡ ዱካዎች በፍጹም የሉም።",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "ዱካዎች፣ የእግር መንገዶች እና ጸጥ ያሉ ጎዳናዎች። ጥቂት የትራፊክ መብራቶች፣ ከጨለማ በኋላ ብርሃን ያላቸው መንገዶች።",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "ጠጠርን እና አፈርን እንደ አስፋልት ያያል። ለጊዜው ሆን ብሎ አይፈልጋቸውም።",
+  "Looks for gravel and dirt, up to a quarter longer.": "የጠጠር እና የአፈር መንገዶችን ይፈልጋል፣ ቢበዛ በሩብ ይረዝማል።",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "ያልታከመ፦ የማይጠጣ ተብለው የተመዘገቡ ወይም ምንም ምልክት የሌላቸው ምንጮች፣ ጉድጓዶች እና ቧንቧዎች። ከመጠጣትዎ በፊት ያጣሩ ወይም ያክሙ።",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "ወደ ጣቢያ በእግር፣ በብስክሌት ይንዱ፣ ቀሪውን በእግር። የጣቢያ ቀጥታ ቁጥሮች፣ ባሉበት።",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "ፈጣን ከሆነ ሙሉውን መንገድ በእግር። የመርሐ ግብር ጊዜዎች፤ አሁን ከተነሱ የWMATA ቀጥታ ጊዜዎች።",

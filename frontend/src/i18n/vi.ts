@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "Lộ trình ít căng thẳng nhất, dù dài hơn. Nhắm theo quãng đường mục tiêu của bạn. Đường đông chỉ là cách cuối cùng.",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "Đường mòn đúng mức của bạn, nối bằng đường yên tĩnh. Không bao giờ dùng đường mòn cấm xe đạp hoặc bản đồ ghi là đóng khi ướt.",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "Đường mòn, lối đi và phố yên tĩnh. Ít đèn giao thông, đường có đèn sau khi trời tối.",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "Coi đường sỏi và đường đất như đường nhựa. Chưa chủ động tìm chúng.",
+  "Looks for gravel and dirt, up to a quarter longer.": "Tìm đường sỏi và đường đất, dài hơn tối đa một phần tư.",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "Chưa xử lý: suối, giếng và vòi ghi là không uống được, hoặc không ghi gì. Lọc hoặc xử lý trước khi uống.",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "Đi bộ đến trạm, đạp xe, rồi đi bộ nốt. Số liệu trực tiếp của trạm, nếu có.",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Đi bộ cả quãng nếu nhanh hơn. Giờ theo lịch; giờ trực tiếp của WMATA nếu đi ngay.",

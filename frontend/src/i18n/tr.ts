@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "Daha uzun olsa bile en az stresli rota. Hedef mesafenizi amaçlar. Yoğun sokaklar yalnızca son çare.",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "Seviyenizde patikalar, sakin yollarla bağlı. Bisiklete kapalı veya ıslakken kapalı işaretli patikaları asla kullanmaz.",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "Patikalar, yollar ve sakin sokaklar. Az trafik ışığı, karanlıktan sonra aydınlatılmış yollar.",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "Çakıl ve toprağı asfalt gibi sayar. Henüz özellikle aramaz.",
+  "Looks for gravel and dirt, up to a quarter longer.": "Çakıl ve toprak arar, en fazla dörtte bir daha uzun.",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "Arıtılmamış: içilemez işaretli veya işaretsiz kaynaklar, kuyular ve musluklar. İçmeden önce suyu süzün veya arıtın.",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "Bir istasyona yürüyün, sürün, kalanını yürüyün. Varsa canlı istasyon doluluğu.",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Daha hızlıysa tüm yol yürüyerek. Tarifeli saatler; şimdi çıkıyorsanız canlı WMATA.",

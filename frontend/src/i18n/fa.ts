@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "کم‌تنش‌ترین مسیر، حتی اگر طولانی‌تر باشد. با هدف مسافت دلخواه شما. خیابان شلوغ فقط اگر چاره دیگری نباشد.",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "مسیرهای هم‌سطح شما، وصل‌شده با جاده‌های آرام. هرگز مسیرهای بسته برای دوچرخه، یا ثبت‌شده به‌عنوان بسته در هوای خیس.",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "مسیرهای طبیعی، مسیرهای جدا و خیابان‌های آرام. چراغ راهنمایی کم، راه‌های روشن پس از تاریکی.",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "شن و خاک را مثل آسفالت حساب می‌کند. هنوز دنبال آن‌ها نمی‌گردد.",
+  "Looks for gravel and dirt, up to a quarter longer.": "دنبال مسیرهای شنی و خاکی می‌گردد، حداکثر یک‌چهارم طولانی‌تر.",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "تصفیه‌نشده: چشمه، چاه و شیرهایی که غیرآشامیدنی علامت خورده‌اند یا علامتی ندارند. پیش از نوشیدن فیلتر یا تصفیه کنید.",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "پیاده تا ایستگاه، سواری، بقیه راه پیاده. آمار زنده ایستگاه‌ها، هر جا موجود باشد.",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "اگر سریع‌تر باشد، تمام راه پیاده. زمان‌ها طبق برنامه؛ اگر الان راه می‌افتید، زمان‌های زنده WMATA.",

@@ -116,7 +116,7 @@ export const PRESETS: readonly PresetOption[] = [
   {
     id: "gravel",
     label: "Gravel",
-    description: "Treats gravel and dirt like pavement. Does not seek them out yet.",
+    description: "Looks for gravel and dirt, up to a quarter longer.",
     summary: "Treats unpaved roads and trails like pavement.",
   },
   {

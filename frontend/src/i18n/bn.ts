@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "সবচেয়ে কম চাপের রাস্তা, লম্বা হলেও। আপনার লক্ষ্য দূরত্ব ধরে চলে। ব্যস্ত রাস্তা শুধু আর কোনো উপায় না থাকলে।",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "আপনার স্তরের ট্রেইল, শান্ত রাস্তায় জোড়া। সাইকেলের জন্য বন্ধ বা ভেজা অবস্থায় বন্ধ চিহ্নিত ট্রেইল কখনো নয়।",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "ট্রেইল, পথ ও শান্ত রাস্তা। কম ট্রাফিক সিগন্যাল, অন্ধকারের পরে আলোকিত পথ।",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "নুড়ি আর মাটিকে পাকা রাস্তার মতো ধরে। এখনো নিজে থেকে এগুলো খোঁজে না।",
+  "Looks for gravel and dirt, up to a quarter longer.": "নুড়ি আর মাটির পথ খোঁজে, সর্বোচ্চ এক-চতুর্থাংশ বেশি লম্বা।",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "অশোধিত: প্রস্রবণ, কুয়া ও কল যা অপানযোগ্য বলে চিহ্নিত, বা যাতে কোনো চিহ্ন নেই। পান করার আগে ছেঁকে নিন বা শোধন করুন।",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "ডকে হেঁটে যান, সাইকেল চালান, বাকিটা হাঁটুন। ডকের লাইভ সংখ্যা, যেখানে পাওয়া যায়।",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "দ্রুত হলে পুরো পথ হেঁটে। সময়সূচির সময়; এখন রওনা হলে WMATA-র লাইভ সময়।",

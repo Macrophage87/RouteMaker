@@ -3510,7 +3510,7 @@ export const ES: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "La ruta de menos estrés, aunque sea más larga. Apunta a su distancia objetivo. Calles con mucho tráfico solo como último recurso.",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "Senderos de su nivel, unidos por calles tranquilas. Nunca senderos cerrados a bicis, o marcados como cerrados cuando están mojados.",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "Senderos, caminos y calles tranquilas. Pocos semáforos, vías iluminadas después del anochecer.",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "Trata la grava y la tierra como pavimento. Todavía no las busca.",
+  "Looks for gravel and dirt, up to a quarter longer.": "Busca grava y tierra, hasta un cuarto más de distancia.",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "Camine a una estación, pedalee y siga a pie. Disponibilidad de estaciones en vivo, donde la haya.",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "A pie todo el camino si es más rápido. Horarios programados; WMATA en vivo si sale ahora.",
   "Loaded {name} for now. My ride types is full ({max}): remove one to keep it.": "Se cargó {name} por ahora. Mis tipos de viaje está lleno ({max}): quite uno para guardarlo.",

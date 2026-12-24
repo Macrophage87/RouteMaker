@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "더 길어도 스트레스가 가장 적은 경로. 목표 거리에 맞춥니다. 붐비는 거리는 최후의 수단.",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "내 수준의 트레일을 조용한 도로로 잇습니다. 자전거 금지이거나 지도에 젖었을 때 폐쇄로 표시된 트레일은 절대 쓰지 않습니다.",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "트레일, 길, 조용한 거리. 신호등이 적고, 어두워지면 조명 있는 길.",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "자갈길과 흙길을 포장도로처럼 취급합니다. 아직 일부러 찾지는 않습니다.",
+  "Looks for gravel and dirt, up to a quarter longer.": "자갈길과 흙길을 찾습니다. 최대 4분의 1 더 깁니다.",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "정수되지 않음: 마실 수 없다고 표시되거나 표시가 없는 샘, 우물, 수도. 마시기 전에 거르거나 정수하세요.",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "거치대까지 걷고, 자전거를 타고, 나머지는 도보. 가능한 곳은 거치대 실시간 수량.",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "더 빠르면 끝까지 도보로. 시간표 기준, 지금 출발하면 WMATA 실시간.",

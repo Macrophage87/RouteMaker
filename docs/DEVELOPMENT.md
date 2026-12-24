@@ -1335,7 +1335,7 @@ order), and nothing asks for hazards.
   the route view (`.mass-outside-dc`, role note) and said with the route's sentence in the
   route's polite live region (`summary.ts` `announceRoute`). Other ride types never get it.
 * **Zooms in Mass Ride mode.** Roads in DC show their riders per minute from zoom 10, busy
-  roads included, by band (focus by zoom, above; `MASS_ZOOM_HINT`); below zoom 10 the legend
+  roads included, by band (focus by zoom, above; `massBandsSaid`); below zoom 10 the legend
   says to zoom in. The legend keeps
   "6-8 mph" (404). Trails, paths, protected bike lanes, bike lanes and alleys are never drawn in
   this mode.
@@ -6421,7 +6421,7 @@ boxes are then `display: contents`).
 - **Never folded:** the points notice, a point's own warning (federal land), Mass Ride's DC-only line, and every route warning, why the calm search
   stopped short among them. The routes to choose
   from are listed open. Only what the route is, not what to act on, waits behind Details (how the calm search went, a loop's repeats, a mild detour).
-- **After a change** the figures dim, Reset's row stays at the top of the sheet and says "These figures are from before your change.", and the map bar's
+- **After a change** the figures dim, Reset's row stays at the top of the sheet and says "Figures from before your change.", and the map bar's
   Update route folds the card and scrolls to the numbers.
 - The Directions fold is a later part (`app/later.tsx`), which pays for the card in the first load; if its code does
   not arrive, its row says so with Try again. Plan's "?" sheet of keys is one too.

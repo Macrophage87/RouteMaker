@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "長くなっても、最もストレスの少ないルート。目標距離に近づけます。交通量の多い通りは最後の手段。",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "あなたのレベルのトレイルを静かな道でつなぎます。自転車通行禁止や、地図で雨の後は閉鎖とされた道は使いません。",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "トレイル、小道、静かな通り。信号は少なめ、暗くなったら照明のある道。",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "砂利や土の道を舗装路と同じに扱います。まだ積極的には探しません。",
+  "Looks for gravel and dirt, up to a quarter longer.": "砂利や土の道を探します。距離は最大で4分の1長くなります。",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "未処理：飲用不可、または表示のない湧き水・井戸・蛇口。飲む前にろ過か浄水を。",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "ドックまで歩き、自転車に乗り、残りは徒歩。ドックの台数は、わかる所ではリアルタイム。",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "速ければ全行程を徒歩で。時刻表の時刻、今出発ならWMATAのリアルタイム。",

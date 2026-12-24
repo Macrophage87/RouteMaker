@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "A rota menos estressante, mesmo que mais longa. Mira a sua distância-alvo. Ruas movimentadas só em último caso.",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "Trilhas no seu nível, ligadas por ruas tranquilas. Nunca trilhas fechadas para bicicletas, ou marcadas como fechadas quando molhadas.",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "Trilhas, caminhos e ruas tranquilas. Poucos semáforos, vias iluminadas depois de escurecer.",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "Trata cascalho e terra como asfalto. Ainda não procura por eles.",
+  "Looks for gravel and dirt, up to a quarter longer.": "Procura cascalho e terra, até um quarto mais longo.",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "Não tratada: nascentes, poços e torneiras marcados como não potáveis, ou sem marcação. Filtre ou trate a água antes de beber.",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "Caminhe até uma estação, pedale, termine a pé. Disponibilidade das estações ao vivo, onde houver.",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "A pé o caminho todo se for mais rápido. Horários programados; WMATA ao vivo se sair agora.",

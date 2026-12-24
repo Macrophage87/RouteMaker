@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "Wout ki gen mwens estrès la, menm si li pi long. Vize distans ou vle a. Ri ki gen anpil sikilasyon sèlman kòm dènye solisyon.",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "Chemen nan nivo ou, ki konekte ak wout trankil. Pa janm chemen ki fèmen pou bisiklèt, oswa ki make fèmen lè yo mouye.",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "Ti chemen, pis ak ri trankil. Kèk limyè trafik sèlman, wout ki gen limyè apre lannwit tonbe.",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "Trete gravye ak tè tankou asfalt. Li poko chèche yo.",
+  "Looks for gravel and dirt, up to a quarter longer.": "Chèche gravye ak tè, jiska yon ka pi long.",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "Pa trete: sous, pi ak tiyo ki make pa bon pou bwè, oswa ki pa make. Filtre oswa trete dlo a anvan ou bwè.",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "Mache rive nan yon estasyon, woule, fini a pye. Disponiblite estasyon yo an dirèk, kote li disponib.",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "A pye tout wout la si li pi rapid. Lè ki nan orè; WMATA an dirèk si w ap pati kounye a.",

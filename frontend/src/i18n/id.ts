@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "Rute paling tidak membuat stres, meski lebih panjang. Mendekati jarak target Anda. Jalan ramai hanya sebagai pilihan terakhir.",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "Jalur sesuai tingkat Anda, disambung jalan tenang. Tidak pernah jalur yang tertutup untuk sepeda, atau yang di peta tutup saat basah.",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "Jalur, jalan setapak, dan jalan tenang. Sedikit lampu lalu lintas, jalan berpenerangan setelah gelap.",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "Memperlakukan kerikil dan tanah seperti aspal. Belum dicari secara khusus.",
+  "Looks for gravel and dirt, up to a quarter longer.": "Mencari kerikil dan tanah, hingga seperempat lebih panjang.",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "Belum diolah: mata air, sumur, dan keran yang ditandai tidak layak minum, atau tidak ditandai. Saring atau olah sebelum diminum.",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "Jalan kaki ke dok, bersepeda, lalu jalan kaki sampai tujuan. Hitungan langsung di dok, bila tersedia.",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Jalan kaki sepanjang jalan jika lebih cepat. Waktu sesuai jadwal; data langsung WMATA jika berangkat sekarang.",

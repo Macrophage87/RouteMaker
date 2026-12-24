@@ -964,7 +964,7 @@ if (mine(12)) {
   check("target distance: the plan is in the address in miles", /targetmi=60\.0/.test(await p.eval("location.hash")), await p.eval("location.hash"));
   const set = await axNode(p, "input[placeholder=Default]");
   // Trailmaxxing's ceiling is 1.6 times the target (#1660, lib/dials.ts targetCeilingRatio): 96.0 mi for 60.
-  check("target distance: once set, its description gives the ceiling in miles first", /never past 96\.0 mi \(154\.5 km\)\./.test(set?.description ?? ""), (set?.description ?? "").slice(0, 200));
+  check("target distance: once set, its description gives the ceiling in miles first", /Never past 96\.0 mi \(154\.5 km\)\./.test(set?.description ?? ""), (set?.description ?? "").slice(0, 200));
   // A bad entry is said in words and marked invalid, and plans nothing.
   const again = p.routeRequests;
   // The rule's live region is in the page before any bad entry, and empty (the a11y review's SF3).
@@ -1046,7 +1046,7 @@ if (mine(2)) {
   check("target distance: the announcement says how far over the target the route is", /0\.7 mi \(1\.2 km\) over your target of 6\.2 mi \(10\.0 km\)\./.test(said), said);
   // UI-CLEANUP (the owner's choice 5): each note is one line with an icon, an item of the route's list of notes.
   const note = await p.eval("(() => { const e = document.querySelector('.summary .note-lines .calm-search'); return e ? { role: e.tagName === 'LI' && e.parentElement.getAttribute('role') === 'list' ? 'note' : null, text: e.textContent, icon: e.querySelector('svg')?.getAttribute('aria-hidden') } : null; })()");
-  check("target distance: the summary says it in a line of its own (an item of its notes, the icon hidden)", note?.role === "note" && note.icon === "true" && /It is 0\.7 mi \(1\.2 km\) over your target, to avoid busier roads\./.test(note?.text ?? ""), JSON.stringify(note));
+  check("target distance: the summary says it in a line of its own (an item of its notes, the icon hidden)", note?.role === "note" && note.icon === "true" && /^0\.7 mi \(1\.2 km\) over your target, to avoid busier roads\./.test(note?.text ?? ""), JSON.stringify(note));
   await p.close();
 }
 
@@ -1904,7 +1904,7 @@ if (mine(27)) {
   const first = await axNode(p, ".pc-plot");
   check("chart: the picture is one slider, named for what it shows, its value text the spoken sentence (a path said as the map has it)", first?.role === "slider" && first.name === "Elevation and rolling stress along the route" && /^Mile 0\.0: elevation \d+ feet \(\d+ meters\), level, traffic-free path\. Mile around: 0\.6 calm miles per mile, LTS 1 to 2 level\. Next junction to watch: higher stress, mile 1\.2\.$/.test(first.valuetext ?? ""), JSON.stringify(first));
   // Plan streamline (2026-10-17): the summary and the keys are out of sight in Plan too, so both are its description.
-  check("chart: its description is the summary, then the key hint", /^Over 2\.9 mi/.test(first?.description ?? "") && /Arrow keys move along the route; Page Up and Page Down move further; Home and End go to the ends; C and Shift\+C/.test(first?.description ?? ""), (first?.description ?? "").slice(0, 200));
+  check("chart: its description is the summary, then the key hint", /^Elevation: 328 ft/.test(first?.description ?? "") && /Arrow keys move along the route; Page Up and Page Down move further; Home and End go to the ends; C and Shift\+C/.test(first?.description ?? ""), (first?.description ?? "").slice(0, 200));
   check("chart: the summary before it, in miles and feet first", /^Elevation: 328 ft \(100 m\) to 408 ft \(124 m\), over 2\.9 mi \(4\.7 km\)\./.test(await p.eval("document.querySelector('.pc-summary').textContent")));
   const shares = await p.eval("document.querySelector('.pc-summary').textContent");
   check("chart: the summary's stress shares say the 0-900 m path as the key does, never \"LTS 1\" (a11y re-review S1)", /Traffic stress along it: \d+% traffic-free path, \d+% LTS 2\./.test(shares) && !/LTS 1/.test(shares), shares);
@@ -2011,10 +2011,10 @@ if (mine(24)) {
   // P6 (68c8c66d): one lead sentence first (the ride's corkers), the rest said after it; the method is in How these are worked out.
   const method = await p.eval("document.querySelector('.pc-source-fold .pc-source')?.textContent ?? ''");
   check("mass chart: the corker load's summary says the intersections, the group's length at the ride size, the most held at once, the ride's corkers and how they are counted",
-    corkerSummary === "About 8 corkers for the ride: 2 times the most held at once, so they can leapfrog ahead. 7 major intersections, 7 needing corkers. At 500 riders the group is about 1,560 ft (475 m) long at cruise, on this route's typical width. The most held at once is 4 corkers holding 2 junctions, with the head from mile 1.3 to 1.4, and at 1 more place." && /1 corker for each approach lane of the busy road, or 1 lane where not known\.\s*At a traffic signal: 1 for each approach \(2 approaches, 1 on a one-way road\)\.\s*Held from when the group's head arrives until its tail passes\./.test(method), JSON.stringify({ corkerSummary, method }));
+    corkerSummary === "About 8 corkers for the ride: 2 times the most held at once, so they can leapfrog ahead. 7 major intersections, 7 needing corkers. At 500 riders the group is about 1,560 ft (475 m) long at cruise, on this route's typical width. The most held at once is 4 corkers holding 2 junctions, with the head from mile 1.3 to 1.4, and at 1 more place." && /1 corker for each approach lane of the busy road \(counted as 1 lane where not known\)\.\s*At a traffic signal: 1 for each approach \(2 approaches, 1 on a one-way road\)\.\s*Held from when the group's head arrives until its tail passes\./.test(method), JSON.stringify({ corkerSummary, method }));
   const corker = await p.eval(`(() => { const c = document.querySelector('.pc-chart-corkers'); const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return { area: !!c.querySelector('.pc-corker-area') && !!c.querySelector('.pc-corker-line'), ticks: c.querySelectorAll('.pc-svg .pc-corker-tick').length, side: [...c.querySelectorAll('.pc-svg .pc-axis-text tspan')].map((t) => t.textContent), legend: [...c.querySelectorAll('.pc-legend li')].map((x) => x.textContent), uniqueIds: ids.length === new Set(ids).size, sameAxis: [...document.querySelectorAll('.elevation-chart .pc-svg')].map((s) => s.getAttribute('viewBox').split(' ')[2]) }; })()`);
   check("mass chart: the corker load is a step area with a tick at each junction needing corkers, its side in corkers held at once, its key in words with the ride size, all three on one axis, and no id used twice",
-    corker.area && corker.ticks === 7 && JSON.stringify(corker.side) === JSON.stringify(["4", "corkers", "at once"]) && corker.legend.includes("Tick: a junction needing corkers") && corker.legend.includes("Corkers held at once (500 riders)") && corker.legend.includes("LTS 3 to 3.5 junction (triangle)") && corker.uniqueIds && JSON.stringify(corker.sameAxis) === JSON.stringify(["360", "360", "360"]), JSON.stringify(corker));
+    corker.area && corker.ticks === 7 && JSON.stringify(corker.side) === JSON.stringify(["4", "corkers", "at once"]) && corker.legend.includes("Tick: corkers needed") && corker.legend.includes("Corkers held at once (500 riders)") && corker.legend.includes("LTS 3 to 3.5 junction (triangle)") && corker.uniqueIds && JSON.stringify(corker.sameAxis) === JSON.stringify(["360", "360", "360"]), JSON.stringify(corker));
   const shape = await p.eval(`(() => ({
     strip: !!document.querySelector('.pc-strip-frame'),
     patterns: [...document.querySelectorAll('.pc-svg pattern[id*="-flow-"]')].map((x) => x.id.replace(/^.*-flow-/, '')).sort(),
@@ -2027,7 +2027,7 @@ if (mine(24)) {
   check("mass chart: no stress strip; the riders area is filled in the band colours, each with its own pattern", !shape.strip && JSON.stringify(shape.patterns) === JSON.stringify(["crosshatch", "diagonal", "dots", "horizontal"]) && shape.fills.every((f) => ["#d7191c", "#f28e2b", "#1a9850", "#6a3d9a"].includes(f)) && shape.fills.length >= 3, JSON.stringify(shape));
   const need = await p.eval(`(() => { const c = document.querySelector('.pc-chart-riders'); const line = c?.querySelector('.pc-need-line'); return { line: !!line && !!c.querySelector('.pc-need-casing'), dash: line ? getComputedStyle(line).strokeDasharray : '', text: c?.querySelector('.pc-need-text')?.textContent, key: [...(c?.querySelectorAll('.pc-legend li') ?? [])].map((x) => x.textContent).find((t) => /^Dashed/.test(t)), summary: c?.querySelector('.pc-summary')?.textContent ?? '' }; })()`);
   check("mass chart: the ride size's requirement is a cased dashed line with its words, in the key and the summary (128, 147)",
-    need.line && /7/.test(need.dash) && need.text === "100 needed for 500 riders" && need.key === "Dashed (proposed): about 100 a minute gets 500 riders past a junction in 5 minutes" && /Dashed line: 500 riders need about 100 riders per minute to pass a junction within 5 minutes\. .* is below it, from mile 0\.0\./.test(need.summary) &&
+    need.line && /7/.test(need.dash) && need.text === "100 needed for 500 riders" && need.key === "Dashed (proposed): needed to clear a junction in 5 minutes" && /Dashed line: 500 riders need about 100 riders per minute to pass a junction within 5 minutes\. .* is below it, from mile 0\.0\./.test(need.summary) &&
       // The hold's proposal is in How these are worked out since P6, not in the summary.
       (await p.eval("/The 5-minute hold is a proposal, not yet confirmed\\./.test(document.querySelector('.pc-source-fold .pc-source')?.textContent ?? '')")), JSON.stringify(need));
   check("mass chart: the dotted guides are labelled 60, 120 and 200", JSON.stringify(shape.guides) === JSON.stringify(["60", "120", "200"]), JSON.stringify(shape.guides));
@@ -2037,7 +2037,7 @@ if (mine(24)) {
   check("mass chart: each guide line is 3:1 or more on the panel", guides.lines.length === 3 && guides.lines.every((s) => contrast(rgb(s), rgb(guides.bg)) >= 3), JSON.stringify(guides.lines.map((s) => contrast(rgb(s), rgb(guides.bg)).toFixed(2))));
   const marks = await p.eval(`(() => ({ caret: !!document.querySelector('.pc-narrowest path'), label: document.querySelector('.pc-narrowest-text')?.textContent, avoid: document.querySelectorAll('.pc-avoid').length, avoidText: document.querySelector('.pc-avoid-text')?.textContent, avoidFill: document.querySelector('.pc-avoid rect')?.getAttribute('fill'), avoidSize: parseFloat(getComputedStyle(document.querySelector('.pc-avoid-text')).fontSize), avoidInk: getComputedStyle(document.querySelector('.pc-avoid-text')).fill, avoidHatch: document.querySelector('.pc-svg pattern[id$="-avoid"] path')?.getAttribute('d'), bottleneckHatch: document.querySelector('.pc-svg pattern[id$="-flow-crosshatch"] path')?.getAttribute('d') }))()`);
   check("mass chart: the narrowest point is marked with a shape and its figure (147)", marks.caret && marks.label === "Narrowest 55", JSON.stringify(marks));
-  check("mass chart: a stretch marked Avoid is drawn as Avoid, with no figure (325)", marks.avoid === 1 && marks.avoidText === "AVOID" && shape.legend.includes("Marked Avoid (A where narrow): no capacity given") && shape.legend.includes("Narrowest with the hills (downward triangle)"), JSON.stringify({ marks, legend: shape.legend }));
+  check("mass chart: a stretch marked Avoid is drawn as Avoid, with no figure (325)", marks.avoid === 1 && marks.avoidText === "AVOID" && shape.legend.includes("Avoid (A where narrow): no capacity given") && shape.legend.includes("Narrowest with the hills (triangle)"), JSON.stringify({ marks, legend: shape.legend }));
   check("mass chart: Avoid is magenta with a white word at the chart's 11-unit type and a texture of its own, not the bottleneck's cross-hatch (397)", marks.avoidFill === "#d6008f" && marks.avoidSize === 11 && /255, 255, 255|#fff/i.test(marks.avoidInk) && !!marks.avoidHatch && marks.avoidHatch !== marks.bottleneckHatch, JSON.stringify(marks));
   check("mass chart: every major intersection (all need corkers here) has a tick on the corker load, the names are short and the ones that would collide are thinned", shape.ticks === 7 && shape.names.length >= 3 && shape.names.length < 7 && shape.names.every((n) => /^[0-9A-Z]/.test(n) && !/Street|Northwest/.test(n)), JSON.stringify({ ticks: shape.ticks, names: shape.names }));
   check("mass chart: the key names the bands, and the junction shapes beside their words", ["Under 60: bottleneck", "60 to 120: tight", "120 to 200: good", "200 and up: wide open"].every((t) => shape.legend.includes(t)) && shape.legend.some((t) => /triangle/.test(t)) && shape.legend.some((t) => /diamond/.test(t)), JSON.stringify(shape.legend));
@@ -2437,7 +2437,7 @@ if (mine(34)) {
   check("road panel: the bottom row is Street View then Edit in OSM (no Change LTS before the editor exists); Edit in OSM opens the way in OpenStreetMap's editor, with its note",
     JSON.stringify(row.names) === JSON.stringify(["Street View", "Edit in OSM"]) && row.last === "road-info-actions" &&
       row.osm.href === "https://www.openstreetmap.org/edit?way=101" && row.osm.target === "_blank" && /noopener/.test(row.osm.rel) && /noreferrer/.test(row.osm.rel) &&
-      row.osm.note === "Opens OpenStreetMap's editor for this way. Needs an OpenStreetMap account; don't copy from Google Street View.", JSON.stringify(row));
+      row.osm.note === "Needs an OpenStreetMap account. Don't copy from Google Street View.", JSON.stringify(row));
   const said = await saidInDialog(p, "Connecticut Avenue Northwest: LTS 3, for experienced cyclists.");
   check("road panel: the answer is said in one short sentence by a status region inside the dialog, in the accessibility tree (not the page's region the modal makes inert; S1)",
     said.found && said.dialog === "Connecticut Avenue Northwest", JSON.stringify(said));
@@ -3008,7 +3008,7 @@ if (mine(1)) {
   await p.tab(true);
   const before = await p.eval(`(() => { const e = document.activeElement; return { radio: e?.type === 'radio', inside: !!e?.closest('dialog.road-info') }; })()`);
   check("named stretch: a piece with no stretch beyond it goes back to This road piece, says why in the status line, keeps the focus on the radio now checked, and Shift+Tab leaves the group",
-    /this road piece is the whole stretch/.test(back.said) && back.piece && back.focus === "piece" && !before.radio && before.inside, JSON.stringify({ back, before }));
+    /This road piece is the whole stretch/.test(back.said) && back.piece && back.focus === "piece" && !before.radio && before.inside, JSON.stringify({ back, before }));
   await p.close();
 }
 if (mine(1)) {
@@ -3757,7 +3757,7 @@ if (mine(10)) {
   // A rider the settings allow, on a Mass Ride whose route passes an approved Warning on the panel's road (way 101).
   const route = JSON.parse(JSON.stringify(S_MASS_CAPACITY));
   route.mass_hazards = [
-    { from_m: 300, to_m: 600, level: "warning", level_name: "Warning", words: "Warning: riders have had serious problems here", reason: "Drivers turn across the whole group at the light.", road: "Oak Street" },
+    { from_m: 300, to_m: 600, level: "warning", level_name: "Warning", words: "Warning: riders had serious problems here", reason: "Drivers turn across the whole group at the light.", road: "Oak Street" },
   ];
   const p = await open({ route, hash: hashFor("mass-ride", 0), stressTiles: "capacity", suggester: true, hazards: HAZARD_LAYER });
   const asked = await hazardsAsked(p);
@@ -3774,7 +3774,7 @@ if (mine(10)) {
       labelled: !!list && list.getAttribute('aria-labelledby') === box.querySelector('.hazard-route-heading').id }; })()`);
   check("hazards: the directions list them in riding order, each with its level, where in miles first (km in brackets) and the riders' reason",
     listed.heading === "1 rider-marked hazard on this route, in riding order:" && listed.labelled &&
-      listed.rows[0] === "Warning on Oak Street, 0.2 to 0.4 mi (0.3 to 0.6 km): riders have had serious problems here. Riders' reason: Drivers turn across the whole group at the light.",
+      listed.rows[0] === "Warning on Oak Street, 0.2 to 0.4 mi (0.3 to 0.6 km): riders had serious problems here. Riders' reason: Drivers turn across the whole group at the light.",
     JSON.stringify(listed));
 
   await openSheet(p, "Legend");
@@ -3785,9 +3785,9 @@ if (mine(10)) {
       note: document.querySelector('#sheet-layers .hazard-legend-note')?.textContent ?? '' }; })()`);
   const axList = await axNode(p, "#sheet-layers .hazard-legend");
   check("hazards: the Mass Ride legend names both rails in words, their look too, as a named list with hidden swatches",
-    legend?.rows.length === 2 && legend.rows[0] === "Caution: riders have had problems here; take care. Dotted black rails." &&
-      legend.rows[1] === "Warning: riders have had serious problems here. Dash-dot black rails." && legend.hidden &&
-      /Mass Ride map only/.test(legend.note) && axList?.role === "list" && axList?.name === "Rider-marked hazards",
+    legend?.rows.length === 2 && legend.rows[0] === "Caution: riders had problems here. Dotted black rails." &&
+      legend.rows[1] === "Warning: riders had serious problems here. Dash-dot black rails." && legend.hidden &&
+      /A road marked Avoid shows only Avoid/.test(legend.note) && axList?.role === "list" && axList?.name === "Rider-marked hazards",
     JSON.stringify({ legend, axList }));
   await p.eval("document.querySelector('#bar-plan').click(); true");
   await sleep(250);
@@ -3801,7 +3801,7 @@ if (mine(10)) {
   const panel = await p.eval(`(() => { const d = document.querySelector('dialog.road-info'); const b = [...d.querySelectorAll('ul.road-info-buttons li > *')].find((e) => e.textContent === 'Mark a hazard');
     return { line: d.querySelector('.road-info-hazard')?.textContent ?? '', said: d.querySelector('.road-info-said')?.textContent ?? '', button: b?.tagName, height: Math.round(b?.getBoundingClientRect().height ?? 0) }; })()`);
   check("hazards: the road panel names the road's hazard and its reason in words, and its status sentence says it with the road",
-    opened && panel.line === "Rider-marked hazard: Warning: riders have had serious problems here. Riders' reason: Drivers turn across the whole group at the light." &&
+    opened && panel.line === "Rider-marked hazard: Warning: riders had serious problems here. Riders' reason: Drivers turn across the whole group at the light." &&
       /Rider-marked hazard: Warning\./.test(panel.said), JSON.stringify(panel));
   check("hazards: a rider the settings allow gets a Mark a hazard button in the panel's row (behind Suggest a change… beside the road's), at least 44px tall", panel.button === "BUTTON" && panel.height >= 44, JSON.stringify(panel));
 
@@ -3814,7 +3814,7 @@ if (mine(10)) {
   const radio = await axNode(p, `${HAZARD_FORM} input[type=radio]`);
   check("hazards: the form opens in the same dialog, its heading focused, an empty status region, and two radios named by their words in a fieldset that asks how serious",
     form.heading === "Mark a hazard for Mass Rides" && form.focus && form.status === "" && form.legend === "How serious is it?" && form.rowGone &&
-      form.now === "Now: Warning: riders have had serious problems here." && radio?.role === "radio" && radio?.name === "Caution: riders have had problems here; take care",
+      form.now === "Now: Warning: riders had serious problems here." && radio?.role === "radio" && radio?.name === "Caution: riders had problems here",
     JSON.stringify({ form, radio }));
 
   await p.eval(`[...document.querySelectorAll('${HAZARD_FORM} button')].find((b) => b.textContent === 'Send hazard report').click(); true`);
@@ -3864,7 +3864,7 @@ if (mine(2)) {
       described: [...li.querySelectorAll('.stress-editor-buttons button')].every((b) => b.getAttribute('aria-describedby') === h.id), status: li.querySelector('.suggestion-status')?.textContent,
       reason: li.querySelector('.suggestion-reason')?.textContent, list: s.querySelector('ul')?.getAttribute('aria-label') }; })()`);
   check("hazards: the review lists the reports in their own section, each headed with its road and level in words, with Approve now, Send to Discord and Delete named for it",
-    item.section === "Mass Ride hazard reports" && item.heading === "Oak Street: mark as Warning (riders have had serious problems here)" &&
+    item.section === "Mass Ride hazard reports" && item.heading === "Oak Street: mark as Warning (riders had serious problems here)" &&
       JSON.stringify(item.buttons) === JSON.stringify(["Approve now", "Send to Discord", "Delete"]) && item.described && item.status === "Waiting for review." &&
       item.reason === "Rider's reason: Drivers turn across the whole group at the light." && item.list === "Hazard reports waiting", JSON.stringify(item));
   await p.eval("document.cookie = 'csrftoken=test-csrf-token; path=/'; true");
@@ -4719,7 +4719,7 @@ if (mine(10)) {
       kids: !!k, pressed: k?.getAttribute('aria-pressed'), hint: k?.querySelector('.hint')?.textContent, said: k?.querySelector('.visually-hidden')?.textContent }; })()`);
   // Plan streamline (2026-10-17): each card shows its gist; the full sentence is said with it, and shown by What each does.
   check("kids: the ride-type dialog is modal and offers Calm among every ride type, with its gist shown and its sentence said",
-    offered.open && offered.modal && offered.cards === 20 && offered.kids && offered.hint === "Busy streets avoided hard, for new riders." && /^For riders new to traffic: /.test(offered.said ?? ""), JSON.stringify(offered));
+    offered.open && offered.modal && offered.cards === 20 && offered.kids && offered.hint === "Busy streets avoided hard, for new riders." && /^For riders new to traffic\. /.test(offered.said ?? ""), JSON.stringify(offered));
   check("kids: its card is a toggle button, not pressed while another ride type is in use", offered.pressed === "false", JSON.stringify(offered.pressed));
   await p.eval(`${kidsCard}.setAttribute('data-kids', ''); true`);
   const card = await axNode(p, "button[data-kids]");
@@ -4734,7 +4734,7 @@ if (mine(10)) {
   await pressRoute(p);
   await sleep(2500);
   check("kids: choosing it with Enter closes the dialog and gives the focus back to Change", !chosen.open && chosen.focus, JSON.stringify(chosen));
-  check("kids: the ride type line says Calm, with its gist, and its sentence to a screen reader", chosen.ride === "Calm" && chosen.hint === "Busy streets avoided hard, for new riders." && /For riders new to traffic: /.test(chosen.said ?? ""), JSON.stringify(chosen));
+  check("kids: the ride type line says Calm, with its gist, and its sentence to a screen reader", chosen.ride === "Calm" && chosen.hint === "Busy streets avoided hard, for new riders." && /For riders new to traffic\. /.test(chosen.said ?? ""), JSON.stringify(chosen));
   const sent = JSON.parse(p.routeBodies.at(-1) || "{}");
   const hash = await p.eval("location.hash");
   check("kids: it plans nothing until Route, which plans once, at the top of the traffic slider with hills toward avoid, and the link carries it",

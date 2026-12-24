@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "压力最小的路线，即使更长。尽量接近你的目标距离。繁忙街道只作最后选择。",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "符合你难度的小径，用安静道路连接。绝不走禁止自行车或标注雨后关闭的小径。",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "步道、小路和安静街道。红绿灯少，天黑后走有照明的路。",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "把碎石路和土路当作铺装路。暂时不会特意去找。",
+  "Looks for gravel and dirt, up to a quarter longer.": "会寻找碎石路和土路，最多多走四分之一路程。",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "未经处理：标为不可饮用或没有标注的泉水、井和水龙头。饮用前请过滤或净化。",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "步行到桩点，骑车，再步行到终点。有数据时显示桩点实时数量。",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "如果更快，就全程步行。按时刻表；现在出发用WMATA实时信息。",

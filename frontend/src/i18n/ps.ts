@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "تر ټولو کم فشار لرونکې لار، که څه هم اوږده وي. ستاسو د موخې واټن په پام کې نیسي. ګڼې کوڅې یوازې چې بله چاره نه وي.",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "ستاسو په کچه لارې، په آرامو سړکونو نښلول شوې. هېڅکله هغه لارې نه چې بایسکل ته بندې وي، یا په لمدو کې بندې ښودل شوې وي.",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "طبیعي لارې، پلې لارې او آرامې کوڅې. لږ ترافیکي څراغونه، له تیارې وروسته روښانه لارې.",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "جغل او خاورې لکه پاخه سړکونه حسابوي. لا یې په قصد نه لټوي.",
+  "Looks for gravel and dirt, up to a quarter longer.": "د جغلو او خاورو لارې لټوي، تر څلورمې برخې پورې اوږده.",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "ناپاکې شوې: چینې، څاګانې او نلونه چې د نه څښلو نښه لري، یا هېڅ نښه نه لري. له څښلو مخکې یې فلټر یا پاکې کړئ.",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "سټېشن ته پلی، بایسکل وچلوئ، پاتې لار پلی. د سټېشنونو ژوندي شمېرې، چېرې چې وي.",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "که ګړندی وي، ټوله لار پلی. د مهالوېش وختونه؛ که اوس روانېږئ، د WMATA ژوندي وختونه.",

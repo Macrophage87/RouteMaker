@@ -2845,7 +2845,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The least stressful route, even if longer. Aims for your target distance. Busy streets only as a last resort.": "Наименее напряжённый маршрут, даже если он длиннее. Стремится к вашему целевому расстоянию. Оживлённые улицы только в крайнем случае.",
   "Trails at your level, joined by calm roads. Never trails closed to bikes, or mapped closed when wet.": "Тропы вашего уровня, соединённые спокойными дорогами. Никогда не ведёт по тропам, закрытым для велосипедов или отмеченным как закрытые в сырость.",
   "Trails, paths and quiet streets. Few traffic lights, lit ways after dark.": "Тропы, дорожки и тихие улицы. Мало светофоров, после темноты освещённые пути.",
-  "Treats gravel and dirt like pavement. Does not seek them out yet.": "Считает гравий и грунт как асфальт. Пока не ищет их специально.",
+  "Looks for gravel and dirt, up to a quarter longer.": "Ищет гравий и грунт, маршрут длиннее не более чем на четверть.",
   "Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.": "Неочищенная: родники, колодцы и краны с отметкой «непитьевая» или без отметки. Отфильтруйте или очистите воду перед питьём.",
   "Walk to a dock, ride, walk the rest. Live dock counts, where available.": "Пешком до станции, на велосипеде, дальше пешком. Наличие на станциях в реальном времени, где доступно.",
   "Walks the whole way if quicker. Scheduled times; live WMATA if leaving now.": "Весь путь пешком, если так быстрее. Время по расписанию; WMATA в реальном времени, если выходите сейчас.",
