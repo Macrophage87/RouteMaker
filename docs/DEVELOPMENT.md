@@ -6382,7 +6382,7 @@ boxes are then `display: contents`).
 - The Directions fold is a later part (`app/later.tsx`), which pays for the card in the first load; if its code does
   not arrive, its row says so with Try again. Plan's "?" sheet of keys is one too.
 
-Tests: `rideCard.test.tsx` (the whole App at 390 and 1366 px) and `lib/rideCard.test.ts` (the words).
+Tests: `rideCard.test.tsx` and `rideCardChanges.test.tsx` (the whole App at 390 and 1366 px) and `lib/rideCard.test.ts` (the words).
 
 ### The App.tsx split (UI-CLEANUP step 4)
 
