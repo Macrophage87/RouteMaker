@@ -10803,7 +10803,8 @@ added; every figure below is our default, unmeasured.
   where the turn's "now" is due within 2 s (`SAID_LATE_S`); a turn first spoken of that late gets its "now" at once.
   A turn due within 6 s of reaching a stop is said in the stop's sentence (`STOP_THEN_TURN_S`): "Stop 1, then left onto
   ...". A stop the line leaves back over the same points (`turnsBack`) says "Make a U-turn." too: the API says a U-turn
-  within a leg, never where one leg ends and the next begins. Our defaults, unmeasured.
+  within a leg, never where one leg ends and the next begins. `SPOKEN_PER_S` (14 characters a second) decides when a
+  stop's sentence is shortened. Our defaults, unmeasured.
 - **Safety warnings are never dropped for another cue** (`isWarning`: a flagged junction or road, a walk, a bike
   lane's end, a route note's caution). The throttle never holds one; the voice keeps it in a line of its own
   (`Voice.kept`), after a turn's sentence and before any other, says it again if a turn's "now" cut it off, and drops
@@ -10813,6 +10814,8 @@ added; every figure below is our default, unmeasured.
 - **Snow or ice reported ahead** (`iceAhead.ts`, the owner, 2026-12-24): a rider's current report within 40 m of the
   line (`ICE_NEAR_M`, the server's `NEAR_M`) is said once, as a road hazard is, and the cold alone never; the reports are
   asked by the whole route's box, whatever the weather, at the start, every 5 min and after the rider's own report.
+  Reports within 150 m of one said (`ICE_CLUSTER_M`) are not said again unless worse. The turn card's small line leads
+  with what to do: "Walk the bike in 450 ft: snow or ice."
 - **A missed turn, and the way back to a re-route's start** (`navigate.ts`): `RideState.missed` is the last turn
   while a sure fix is over half the off-route distance from the line near it; the card and the lock-screen card stay
   on that turn, with no distance, and the next turn's warning waits. Not where the rider's heading is the line's own past the turn (a wide road drawn
@@ -10849,7 +10852,7 @@ added; every figure below is our default, unmeasured.
 - **On foot, which way to go** (`walkCues.ts` `footStep`, for a walk's line and Walk's and Run's own): once on the
   line, "Head north." (over the first 30 m or to the first turn; not with a turn within 6 m); to a walker going away
   from the line, once until back on it, "The planned route is 350 feet to the southwest." (off it, 30 m farther than
-  at the nearest and a minute later). Never off route, alongside or a re-plan. Our defaults, unmeasured.
+  at the nearest and a minute later). Both are shown over the map too. Never off route, alongside or a re-plan. Our defaults, unmeasured.
 - **A crosswalk names the road it crosses** (`beside_roads.py` `road_crossed`): one more `/locate` a route with
   crosswalks, for the road within 15 m (our default, unmeasured) of up to 12 of them, at most a second; no answer, no name.
 - **Short busy stretches** (`navigate.ts` `BUSY_MIN_M`, 50 m, our default, unmeasured): one at LTS 3 with no flag, over
