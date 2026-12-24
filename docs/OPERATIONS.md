@@ -4581,6 +4581,38 @@ can't tell when a box has grown or overlaps an area already listed:
   which writes its outline.
 - An area with no `src/config/areas/` file lists its states in `report_log.AREA_STATES`.
 
+### What the build needs for a new area
+
+Check each before the first build. The preflight refuses a missing speed law or urban area; the
+rest is silent.
+
+- **State:** its extract in `pipeline.source` (`AREA_STATES`, `GEOFABRIK_REGION`).
+- **Speed law:** a `StateLaw` entry per state in `routemaker.state_law`, cited, and a `PLACE_LAW`
+  entry and outline for a city whose law sets its own default (docs/SOURCES.md, "Default speed
+  limits"). The quiet-residential rule stays off unless the owner turns it on.
+- **Census files:** reinstall the urban areas, counties and blocks with `RM_COVERAGE_AREAS` naming
+  every area ("Install the urban areas once, and again whenever the coverage grows"). A new area
+  beside an old one is the trap: the old file holds a strip of it.
+- **Roads:** each agency's speed and lane adapter (`agency_roads.ADAPTERS`), count file
+  (`SOURCE_TIERS` in `scripts/install_reference_data.py`) and signal list
+  (`pipeline.agency_signals`). Without them OSM's tags stand.
+- **Closed sites:** bases and prisons (`amenity=prison`) close by rule. List by hand in
+  `restricted_areas.SECURED_AREAS` only a fenced campus whose roads would look open; there is no
+  rule for `landuse=government`. Read `military-closures.csv` and `secured-closures.csv` after the
+  first build for public roads cut, or left open inside a prison, then add closure floors.
+- **National parks:** each park's own bicycle rule (`restricted_areas.NPS_PARK_RULES`); without one
+  untagged dirt trails close.
+- **Wilderness:** `python3 scripts/build_wilderness.py`, then commit both files it writes.
+- **Contours and elevation:** `scripts/build_contours.py` ("Topo lines"); the rebuild fetches the
+  router's elevation itself.
+- **Other files made per area:** base map, Photon, places, packs and state labels, as the "Joined
+  areas" sections above run them; bridges with a rule of their own (`fixtures/crossings/`).
+- **Transit and bikeshare:** at level 2.
+- **Ratings:** decide with the owner whether the area is reviewed or stays on the formula; add its
+  known roads (`fixtures/known-roads/`).
+- **City signal waits:** an entry only where the general rule doesn't cover the city.
+- **Sidewalk riding bans:** an entry only where the general rule doesn't cover the city.
+
 ## Map chunks (groundwork)
 
 To grow toward the whole United States, the rebuild may later prepare the map in pieces of whole
@@ -5798,8 +5830,9 @@ the first host to run it is the first test of it.
    is installed the rebuild reads the old `urban-areas.json`, a list of the way ids of the
    extract it was made from, and logs a warning: every newer way reads as country. Run
    it with the `RM_COVERAGE_AREAS` the deployment serves, so every area's polygons are
-   kept; an area added later needs it run again (a state with no way in town stops the
-   rebuild). The 2026-10-30 West Virginia recheck found the old list's failure: made on
+   kept; an area added later needs it run again. The file records the areas' boxes it was cut
+   to, and the preflight refuses a build whose area reaches outside them; a file made before
+   v0.50.0 has none, so the preflight only warns, and refuses an area no urban area touches. The 2026-10-30 West Virginia recheck found the old list's failure: made on
    2026-09-25, before West Virginia joined, it read every Martinsburg and Charles Town
    street as rural. Run it with `--extract` and
    `--urban-areas` only: the command above also rewrites `volume.json` from just the
@@ -5988,8 +6021,10 @@ things beyond the tags, and none of them comes from the reference install:
   is on. Every state of the areas being built is required (`states.required_states`,
   from `pipeline.source.AREA_STATES`, since v0.33.0): a relation that does not
   close, so that its state places no way, stops the rebuild rather than reading its
-  ways at the old class tables. A placed state with no entry in `routemaker.state_law`
-  (Pennsylvania, Delaware) is logged and reads the generic tables.
+  ways at the old class tables. A state of the areas built with no entry in
+  `routemaker.state_law` fails the preflight; a neighbor merely touched is logged and reads the
+  generic tables. A city with its own legal default (New York City, Boston) is read at it inside
+  its outline (`state_law.PLACE_LAW`, `states.way_places`).
   A state with 1,000 or more placed ways and none in town stops the rebuild: the
   urban areas were installed without it, and its towns would read as rural.
 - **`fixtures/cbd/`** (the DDOT CBD boundary, the federal exemptions and the
@@ -10059,7 +10094,8 @@ Nebraska Avenue Complex, the White House grounds, the state prison complex at Je
 until the owner rules), about 2,560 ways and 156 mi (252 km), `rm:no_bicycle=secured`; the
 public way in to the Goddard Visitor Center (446, 0.82 mi), Goddard's two county roads,
 Brock Bridge Rd's bridge at Jessup and Slacks Rd through the Sykesville land stay open.
-`secured-closures.csv` beside the military report lists
+Since v0.50.0 a prison mapped `amenity=prison` closes the same way, but a named public street
+through its land stays open, listed for the owner to check. `secured-closures.csv` beside the military report lists
 them (a `facility` column for `installation`). CIA headquarters is `landuse=military` and is in
 the military count. Veirs Mill Rd's former Avoid stretch comes out LTS 3 on its two-lane carriageways and
 LTS 4 on the seven with three or four lanes (433, 437.4), and Saint Elizabeths Rd SE LTS 4
