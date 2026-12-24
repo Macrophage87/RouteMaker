@@ -123,11 +123,10 @@ in the rebuild's `track-closures.csv`.
 
 And one by tags: a `highway=path` mapped for ATVs and off-road motorcycles (`atv` and
 `motorcycle` yes or designated) with no bicycle tag that opens it. Nearly all are in southern
-West Virginia, almost certainly the Hatfield-McCoy trails, a permit area (W. Va. Code
-20-14-8(a)) whose permits list no bicycle. Bike access is unclear, so under "err closed on bike
-access" (OWNER-DECISIONS 330) it closes on every graph (`atv_closures`, `rm:no_bicycle=atv`),
-unless its own bicycle tag opens it or it is in a bicycle route relation; an owner's override
-reopens one. Listed in the rebuild's `atv-closures.csv`.
+West Virginia, the Hatfield-McCoy trails, which welcome mountain bikes too. The owner,
+2026-12-24: "Bikes and off road vehicles don't mix that well", so it closes on every graph
+(`atv_closures`, `rm:no_bicycle=atv`), unless its own bicycle tag opens it or it is in a
+bicycle route relation; an owner's override reopens one. Listed in the rebuild's `atv-closures.csv`.
 
 A way is inside when at least INSIDE_FRACTION of its vertices fall in one of
 the kind's areas, outside that area's holes (an island mapped inside a hole is
@@ -1821,16 +1820,15 @@ def track_closures(
     return out
 
 
-# --- ATV and off-road motorcycle trails: access unclear, a permit area ----------------
+# --- ATV and off-road motorcycle trails: shared with off-road vehicles, left off -------
 #
 # A `highway=path` mapped for ATVs and off-road motorcycles (`atv` and `motorcycle` yes or
 # designated) with no bicycle tag that opens it. On the 2026-12-24 trial map: 508 ways, 853
-# mi, nearly all in southern West Virginia and almost certainly the Hatfield-McCoy trail
-# system, where nobody may enter or remain without a valid user permit (W. Va. Code
-# 20-14-8(a), https://code.wvlegislature.gov/20-14-8/) and the permits list no bicycle type
-# (https://trailsheaven.com/trail-permit/). No rule found says bikes are allowed or banned,
-# so the reason is "access unclear", not "bikes banned"; the owner's standing rule is that
-# unclear bike access is closed ("err closed on bike access", OWNER-DECISIONS 330). `atv`
+# mi, nearly all in southern West Virginia's Hatfield-McCoy trail system, which lists
+# mountain biking among its uses (American Trails, "Hatfield-McCoy Regional Recreation
+# Area"). Riding there is legal; the owner, 2026-12-24: "It appears to be legal from my
+# research, but let's still leave it off. Bikes and off road vehicles don't mix that well."
+# So the reason is shared use with off-road vehicles, never "bikes banned". `atv`
 # alone is not enough: a community's golf-cart paths in Caroline County, Maryland, carry
 # `atv=yes` with no motorcycle tag and stay open. Only `highway=path`: a track, service road
 # or street with ATV tags is left to the other rules (Virginia's ATV tracks are
@@ -1838,7 +1836,7 @@ def track_closures(
 
 # The `rm:no_bicycle` reason of an ATV and off-road motorcycle trail.
 ATV_NO_BICYCLE = "atv"
-WHY_ATV = "closed: an ATV and off-road motorcycle trail; bike access unclear (permit area)"
+WHY_ATV = "closed: shared with ATVs and dirt bikes (owner's choice, not a ban)"
 WHY_ATV_ROUTE = "open: part of a bicycle route relation"
 # The `atv` / `motorcycle` values that mark a path built for them.
 ATV_MOTOR_VALUES = frozenset({"yes", "designated"})
@@ -1871,8 +1869,8 @@ def atv_closures(
     bicycle_routes: Collection[int] = frozenset(),
 ) -> list[MilitaryWay]:
     """Every ATV and off-road motorcycle trail (`atv_trail`) the tag rules leave open,
-    closed or (with the reason) left open: bike access is unclear, likely a permit area
-    (W. Va. Code 20-14-8(a)), and unclear is closed (OWNER-DECISIONS 330). Open: an
+    closed or (with the reason) left open: shared with off-road vehicles, which the owner
+    leaves off (2026-12-24), though bikes may legally ride most of them. Open: an
     override's bicycle permission, a bicycle tag that opens it
     (`bicycle=yes|designated|permissive`), and a way in a bicycle route relation
     (`bicycle_routes`). A trail whose own `access`, `vehicle` or `bicycle` already keeps

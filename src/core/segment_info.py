@@ -279,11 +279,10 @@ ACCESS_WORDS = {
         "Closed: a farm or forest track, likely private"
         " (closed unless there is evidence bikes are allowed)",
     ),
-    # `restricted_areas.atv_closures`: no rule found says bikes may use them.
+    # `restricted_areas.atv_closures`: legal to ride, left off by the owner's choice (2026-12-24).
     "atv": (
         False,
-        "Closed: an ATV and dirt-bike trail; bike access is unclear"
-        " (closed unless there is evidence bikes are allowed)",
+        "Closed: a trail shared with ATVs and dirt bikes; legal to ride, but left off",
     ),
     # Federal law, 36 CFR 4.30 (`restricted_areas.nps_closures`).
     "nps_unpaved": (
@@ -1592,7 +1591,7 @@ ACCESS_SHORT = {
     "works": "quarry, landfill or industrial site",
     "golf": "golf course",
     "track": "private farm track",
-    "atv": "ATV trail, bike access unclear",
+    "atv": "shared with ATVs and dirt bikes",
     "nps_unpaved": "national park trail or unpaved way (36 CFR 4.30)",
     "wilderness": "federal wilderness trail (Wilderness Act)",
     "gated": "gated community",

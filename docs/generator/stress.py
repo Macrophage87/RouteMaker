@@ -761,9 +761,9 @@ AVOID = f"""  <section>
     1,500 mi [2,500 km] of tracks, no longer drawn in stress colors. Golf course cart paths, walks and drives are
     closed, as is a mapped cart path anywhere. Public streets, their sidewalks, numbered roads, ways on
     a bike route or tagged open to bikes, and trails that run on beyond the course stay open.
-    Trails mapped for ATVs and dirt bikes, with no tag that opens them to bikes, are closed too: about
-    850 mi [1,370 km], nearly all in West Virginia and likely the Hatfield-McCoy trails, where every rider needs a permit
-    (W. Va. Code 20-14-8) and the permits list no bicycle. Bike access there is unclear, not banned.
+    Trails mapped for ATVs and dirt bikes, with no tag that opens them to bikes, are not routed: about
+    850 mi [1,370 km], nearly all West Virginia's Hatfield-McCoy trails. Bikes may ride there, but
+    bikes and off-road vehicles don't mix well, so RouteMaker leaves them off.
     Zip-line courses (OpenStreetMap tag <code>highway=via_ferrata</code>) were never routed and are no longer drawn
     in stress colors either.
     Airports are closed too, as working sites: their service roads, tracks and airfield paths are no longer

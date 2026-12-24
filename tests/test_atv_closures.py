@@ -1,10 +1,9 @@
-"""A path mapped for ATVs and off-road motorcycles, with no bicycle tag that opens it, closes to
-bicycles: bike access is unclear, and unclear is closed (OWNER-DECISIONS 330).
+"""A path mapped for ATVs and off-road motorcycles, with no bicycle tag that opens it, is not
+routed: bikes and off-road vehicles don't mix well (the owner, 2026-12-24), though riding is legal.
 
-On the 2026-12-24 trial map these are 508 ways, 853 mi, nearly all in southern West Virginia,
-almost certainly the Hatfield-McCoy trails: nobody may enter or remain without a valid user
-permit (W. Va. Code 20-14-8(a)), and the permits list no bicycle. `restricted_areas.atv_closures`
-closes them with the reason "access unclear", not "bikes banned". `atv=yes` alone is not
+On the 2026-12-24 trial map these are 508 ways, 853 mi, nearly all West Virginia's Hatfield-McCoy
+trails, which list mountain biking among their uses. `restricted_areas.atv_closures` gives the
+reason as shared use, never "bikes banned". `atv=yes` alone is not
 enough: a community's golf-cart paths in Caroline County, Maryland, carry it and stay open.
 """
 
@@ -49,7 +48,7 @@ def judged(tags, osm_id=1, **kwargs):
 def test_an_atv_trail_closes(tags):
     m = judged(tags)
     assert m.closed and m.why == ra.WHY_ATV
-    assert "unclear" in m.why and "permit" in m.why
+    assert "ATVs" in m.why and "ban" in m.why  # "not a ban"
 
 
 @pytest.mark.parametrize("bicycle", ["yes", "designated", "permissive"])
@@ -120,9 +119,9 @@ def test_the_map_panel_words_the_reason():
 
     assert facility.bike_access_reason(HATFIELD_MCCOY, no_bicycle="atv") == "atv"
     is_open, words = segment_info.ACCESS_WORDS["atv"]
-    assert not is_open and "unclear" in words
+    assert not is_open and "ATVs" in words
     assert "banned" not in words
-    assert segment_info.ACCESS_SHORT["atv"] == "ATV trail, bike access unclear"
+    assert segment_info.ACCESS_SHORT["atv"] == "shared with ATVs and dirt bikes"
 
 
 def test_a_closed_atv_trail_is_not_listed_twice_in_review():

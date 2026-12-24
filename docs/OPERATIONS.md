@@ -9832,16 +9832,12 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   `bicycle` already closes it (private, no, agricultural, forestry ...) is left to the tag rules
   and not listed. The rebuild log counts the named tracks it left open, for the owner to check. Every judged track is in `<DATA_ROOT>/rebuild/reports/track-closures.csv`; its
   closed ones join the same Review list, where Reopen writes a `bicycle=yes` access override.
-- ATV and off-road motorcycle trails (v0.50.0; "unclear bike access = closed", OWNER-DECISIONS
-  330). A `highway=path` with `atv` and `motorcycle` both `yes|designated` and no `bicycle`
+- ATV and off-road motorcycle trails (v0.50.0; the owner, 2026-12-24: "It appears to be legal from my research, but let's still leave it off. Bikes and off road vehicles don't mix that well."). A `highway=path` with `atv` and `motorcycle` both `yes|designated` and no `bicycle`
   tag that opens it. On the 2026-12-24 trial map that is 508 ways, 853 mi, nearly all in
-  southern West Virginia and almost certainly the Hatfield-McCoy trails: nobody may enter or
-  remain there without a valid user permit (W. Va. Code 20-14-8(a),
-  <https://code.wvlegislature.gov/20-14-8/>), and the permits list no bicycle type
-  (<https://trailsheaven.com/trail-permit/>). No rule found says bikes are allowed or banned,
-  so the reason is "access unclear, permit area", not "bikes banned". From the next rebuild
+  southern West Virginia's Hatfield-McCoy trails, which list mountain biking among their uses.
+  The reason is shared use with off-road vehicles, never "bikes banned". From the next rebuild
   such a path is closed on every graph (`restricted_areas.atv_closures`, `rm:no_bicycle=atv`,
-  the road panel's "ATV trail, bike access unclear"). Open: an owner's override, a path whose
+  the road panel's "shared with ATVs and dirt bikes"). Open: an owner's override, a path whose
   own `bicycle` tag is `yes|designated|permissive`, and a path in a bicycle route relation.
   `atv=yes` alone does not close a path (a community's golf-cart paths in Caroline County, MD,
   carry it with no motorcycle tag), and a track, service road or street with ATV tags is left
