@@ -194,16 +194,17 @@ calmer way is too far past your target distance. Where the route has more than o
 their length in all and how many there are, and in Plan the tap lists each by its road, level and length, the
 worst first. A stretch no longer than a crossing, about 260 ft [80 m], is not listed, unless some of it is heavy
 traffic ridden on the road itself rather than across it; that is listed at any length.</li>
-<li><strong>A transit trip in Go</strong> fits one screen: when you would arrive, then a row for each leg: its
-icon, where it takes you, such as "Red Line to Metro Center", and its minutes, how often it runs or when it leaves. Where a
-train takes no bike and yours is parked at the station, that is a row too, and a line above the rows says so. Elevator
-warnings, a departure you are cutting close and live alerts are above the rows. An alert is one line, such as "Red
-Line: single tracking"; tap it for the agency's whole text. A sentence that says a station is closed or service is cut
-always shows. <strong>Trips</strong> (the other ways, with their lines and minutes) and <strong>Steps, waits and
-stops</strong> are folded shut. Plan shows them open.</li>
+<li><strong>A transit trip in Go</strong> shows when you would arrive, then a row for each leg: its icon, where it takes
+you, such as "Red Line to Metro Center", and its minutes, how often it runs or when it leaves. Parking your bike at the
+station, where the train takes none, is a row too.</li>
+<li><strong>What may change a transit trip</strong> is above its rows: an elevator out, no bikes on the train, a departure
+you are cutting close, and live alerts. An alert is one line, such as "Red Line: single tracking"; tap it for the agency's
+whole text. A sentence that says a station is closed or service is cut always shows.</li>
+<li><strong>The rest of a transit trip in Go</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
+lines and minutes) and <strong>All steps</strong> (the waits, stops and turns). Plan shows them open.</li>
 <li><strong>Bikeshare options in Go</strong> are the docks to start from, lettered as on the map: each has its total time,
 the walk with the bikes there now, and the ride's time and distance. "Estimate" marks one not yet routed; tap it to
-plan it. Walking being quicker, bike counts that may be out of date and a long walk are said under the options.</li>
+plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
 sliders and <strong>Go starts on</strong>. Bikeshare and transit types show only when you start near bikeshare or transit.
