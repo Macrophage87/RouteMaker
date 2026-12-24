@@ -1180,7 +1180,7 @@ def plan(
     # Is the whole walk about as quick? One more pedestrian route says so.
     # Not on a Rebalance Ride, which has no destination to walk to.
     direct = None if dest is None else services.walk(origin, dest)
-    total_s = walk_s + DOCK_S + ride_s
+    total_s = round(walk_s + DOCK_S + ride_s, 1)
     walk_note = _walk_note(direct, total_s)
     if walk_note:
         notes.append(walk_note)
@@ -1268,7 +1268,7 @@ def plan(
         "walk_m": round(walk_m, 1),
         "walk_s": round(walk_s, 1),
         "dock_s": DOCK_S,
-        "total_s": round(total_s, 1),
+        "total_s": total_s,
         "availability": availability,
         "endings": endings,
         "pricing": pricing,
@@ -1279,12 +1279,19 @@ def plan(
         "options": options,
         "credit": gbfs.CREDIT,
     }
-    # The chosen option carries the routed ride's own figures, not the estimate.
+    # The chosen option carries the routed ride's own figures, not the estimate; the others'
+    # rides are scaled by how its own came out against its estimate.
     if options:
+        estimate_s = _ride_s(start.point, end.point, speed_kmh)
+        _scale_rides(options, ride_s / estimate_s, ride_m / options[0]["ride_m"])
         options[0]["ride_m"] = round(ride_m, 1)
-        options[0]["total_s"] = round(total_s, 1)
+        options[0]["total_s"] = total_s
         options[0]["estimated"] = False
         options[0]["text"] = _option_text(options[0])
+        if not rebalance:
+            options[1:] = sorted(options[1:], key=lambda o: o["total_s"])
+            for rank, option in enumerate(options, start=1):
+                option["rank"] = rank
     body["attribution"] = [*ride.get("attribution", []), gbfs.CREDIT]
     # The standard way through a closure (v0.8.2) is a bike plan's: a share bike's ride
     # leg sits between walks it does not carry.
@@ -1392,6 +1399,21 @@ def _options(
     return out
 
 
+def _scale_rides(options: list[dict], time_ratio: float, length_ratio: float) -> None:
+    """The options not chosen, their estimated rides scaled as the chosen one's changed: they
+    share most of its trip, so its waits and winding streets are theirs too. Without it the
+    chosen option, the only one routed, was shown slower than the rest."""
+    if time_ratio <= 0 or length_ratio <= 0:
+        return
+    for option in options:
+        if option["chosen"]:
+            continue
+        rest_s = option["pickup"]["walk_s"] + option["dropoff"]["walk_s"] + DOCK_S
+        option["total_s"] = round(rest_s + (option["total_s"] - rest_s) * time_ratio, 1)
+        option["ride_m"] = round(option["ride_m"] * length_ratio, 1)
+        option["text"] = _option_text(option)
+
+
 def _walk_note(direct: WalkLeg | None, total_s: float) -> str | None:
     """The note that walking the whole way is as quick, where it is (`direct`, the
     pedestrian route from the start to the destination, against the plan's `total_s`)."""
@@ -1410,6 +1432,7 @@ def alternate_block(block: dict, around: dict, direct: WalkLeg | None = None) ->
     way (`direct`) is as quick is asked again against the way round's own total."""
     out = copy.deepcopy(block)
     old_ride_m = float(block.get("ride_m") or 0.0)
+    old_ride_s = float(block.get("ride_s") or 0.0)
     old_total_s = float(block.get("total_s") or 0.0)
     ride_m = float(around.get("distance_m") or 0.0)
     ride_s = float(around.get("duration_s") or 0.0)
@@ -1437,6 +1460,8 @@ def alternate_block(block: dict, around: dict, direct: WalkLeg | None = None) ->
         step["text"] = before.replace(miles(old_ride_m), miles(ride_m), 1)
         summary = summary.replace(before, step["text"], 1)
     out["summary"] = summary
+    if old_ride_s > 0 and old_ride_m > 0:
+        _scale_rides(out.get("options") or [], ride_s / old_ride_s, ride_m / old_ride_m)
     for option in out.get("options") or []:
         if option.get("chosen"):
             option["ride_m"] = round(ride_m, 1)

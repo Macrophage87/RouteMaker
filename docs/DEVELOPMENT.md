@@ -9513,7 +9513,8 @@ first, from the docks the rule chose (`core.api.BikeshareOptionOut`): `rank`, `c
 answer routed), `pickup` and `dropoff` (each a `BikeshareStopOut` plus `walk_m`, `walk_s`,
 `extra_m`, `on_the_way` and `way_text`), `pickup_station`, `dropoff_station` and `ending` (send
 them on `POST /api/route` to plan that option), `ride_m` and `total_s` (the routed figures for the
-chosen one, estimates by straight line and the detour factor otherwise, `estimated`), `cost_m` (both walks
+chosen one; otherwise estimates by straight line and the detour factor, scaled by how the chosen ride
+came out against its own estimate, `estimated`), `cost_m` (both walks
 plus the extra riding, the tie-break) and `text`, the option in plain words for a button: "Pick up at Ahead, 0.1 mi (0.2
 km) walk, on your way. Return at Before, 0.1 mi (0.2 km) walk, on your way. About 27 min in all."
 No extra routing is done for them: they reuse the walks the plan already asked for. An answer

@@ -2741,7 +2741,12 @@ class BikeshareOptionOut(Schema):
         description="Send as `dropoff_station` (null with the `outside_dock` ending)."
     )
     ending: EndingName
-    ride_m: float = Field(description="The routed ride when chosen; otherwise an estimate.")
+    ride_m: float = Field(
+        description=(
+            "The routed ride when chosen; otherwise an estimate, scaled by how the chosen ride"
+            " came out against its own (`total_s` too)."
+        )
+    )
     total_s: float = Field(
         description=(
             "Walking, riding, and taking and returning the bike; an estimate unless chosen."

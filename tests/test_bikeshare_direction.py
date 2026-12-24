@@ -265,3 +265,29 @@ def test_the_way_round_an_avoided_junction_updates_the_chosen_option() -> None:
     assert chosen["ride_m"] == 6000.0
     assert chosen["total_s"] == pytest.approx(plan["walk_s"] + bikeshare.DOCK_S + 1800.0, abs=0.2)
     assert plan["options"][0]["ride_m"] != 6000.0
+
+
+@pytest.mark.parametrize("pace", [9.0, 13.0, 15.0])
+def test_the_options_not_routed_follow_how_the_chosen_ride_came_out(pace) -> None:
+    """Only the chosen pair is routed. A ride slower than its estimate left it shown slower than
+    the options under it, whose rides were still estimates."""
+    snap = option_world()
+    planned = run(START, GOAL, snap=snap)[0]["bikeshare"]["options"]
+    options = run(START, GOAL, snap=snap, services=FakeServices(ride_speed_kmh=pace))[0][
+        "bikeshare"
+    ]["options"]
+    times = [o["total_s"] for o in options]
+    assert times == sorted(times), "quickest first"
+    for before, after in zip(planned, options, strict=True):
+        assert after["pickup_station"] == before["pickup_station"]
+        rest = before["pickup"]["walk_s"] + before["dropoff"]["walk_s"] + bikeshare.DOCK_S
+        ride = (before["total_s"] - rest) * 13.0 / pace
+        assert after["total_s"] == pytest.approx(rest + ride, abs=0.3)
+        assert after["text"].endswith(f"About {bikeshare.minutes(after['total_s'])} in all.")
+
+
+def test_the_way_round_a_junction_is_not_listed_against_the_short_way_of_the_others() -> None:
+    plan = run(START, GOAL, snap=option_world())[0]["bikeshare"]
+    around = bikeshare.alternate_block(plan, {"distance_m": 6000.0, "duration_s": 1800.0})
+    times = [o["total_s"] for o in around["options"]]
+    assert times == sorted(times)
