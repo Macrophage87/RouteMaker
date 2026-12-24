@@ -102,6 +102,12 @@ area assembly (multipolygon relations and closed ways alike):
   surface, whatever its class, and a footway with no surface are never judged. Listed in
   the rebuild's `nps-closures.csv`.
 
+- Federal wilderness, read from the committed `core/geodata/wilderness.geojson` and not from
+  OSM (`wilderness_areas`): federal law bars bicycles in it, so every trail and track mostly
+  inside one closes on every graph (`wilderness_closures`, `rm:no_bicycle=wilderness`),
+  whatever its own bicycle tag says, unless an owner's override or the park's own designation
+  opens it. Listed in the rebuild's `wilderness-closures.csv`.
+
 And one rule by class, not by area: a `highway=track` - OSM's farm or forest road - with
 no tag that opens it. The owner, 2026-10-21, of rural Montgomery County around Dickerson
 and Barnesville: "there's some track roads on the rural part that are likely private roads
@@ -124,7 +130,9 @@ the Pentagon, a street past a parking lot - is not inside it.
 
 from __future__ import annotations
 
+import json
 import logging
+import math
 import re
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -372,6 +380,8 @@ class _NamedArea(tuple):
     landuse: str = ""
     # A unit of the National Park System (`nps_unit`), for the NPS rule (`nps_closures`).
     nps: bool = False
+    # The agency that manages a federal wilderness (`wilderness_areas`): FS, NPS or FWS.
+    agency: str = ""
 
 
 def named_area(
@@ -2344,8 +2354,8 @@ def _nps_shown_tags(tags) -> str:
 
 
 def nps_summary(found: Sequence[MilitaryWay]) -> list[tuple[str, int, float, int, float]]:
-    """Per NPS unit: (unit, ways closed, closed miles, ways left open, open miles), the
-    unit with the most closed miles first. The dry run prints it (scripts/analysis/
+    """Per NPS unit (or wilderness area): (unit, ways closed, closed miles, ways left open,
+    open miles), the unit with the most closed miles first. The dry run prints it (scripts/analysis/
     nps_closures_count.py) and the rebuild logs it."""
     closed: Counter = Counter()
     closed_m: Counter = Counter()
@@ -2362,6 +2372,156 @@ def nps_summary(found: Sequence[MilitaryWay]) -> list[tuple[str, int, float, int
     return [
         (u, closed[u], closed_m[u] / 1609.344, opened[u], opened_m[u] / 1609.344) for u in units
     ]
+
+
+# --- Federally designated Wilderness: 16 U.S.C. 1133(c) ---------------------------------
+#
+# Federal law, not a choice of ours. The Wilderness Act, 16 U.S.C. 1133(c): within any
+# wilderness area there shall be "no other form of mechanical transport". Each agency's rule
+# (all read on ecfr.gov, 2026-12-24): 36 CFR 261.18(b) prohibits "Possessing or using a hang
+# glider or bicycle" in a National Forest Wilderness; 36 CFR 4.30(h)(2), in a park,
+# "Possessing a bicycle in a wilderness area established by Federal statute"; 50 CFR 35.5, in
+# a refuge, "no other form of mechanized transport". OSM rarely says so: most national forest
+# wilderness trails carry no bicycle tag, and Ramseys Draft Trail says `bicycle=yes`. A bicycle
+# walked is possessed all the same, so no short link through one is reopened
+# (`trail_closures.SHORT_LINK_REOPENS`).
+
+# The `rm:no_bicycle` reason of a way the wilderness rule closes.
+WILDERNESS_NO_BICYCLE = "wilderness"
+# Written by scripts/build_wilderness.py from Wilderness Connect (docs/SOURCES.md).
+WILDERNESS_FILE = Path(__file__).resolve().parents[1] / "core" / "geodata" / "wilderness.geojson"
+# Only what lies more than this far inside the boundary counts as inside (our default,
+# unmeasured). The boundary and OSM's lines are each some metres off, and legal trails and roads
+# run along a boundary: Shenandoah Mountain Trail by Ramseys Draft, Petites Gap Road between
+# Thunder Ridge and James River Face.
+WILDERNESS_MARGIN_M = 30.0
+WHY_WILDERNESS = "closed: in a federal wilderness, where bicycles are barred (16 U.S.C. 1133(c)"
+# The managing agency's own rule, by the file's `agency`.
+WILDERNESS_AGENCY_RULE = {"FS": "36 CFR 261.18", "NPS": "36 CFR 4.30", "FWS": "50 CFR 35.5"}
+WHY_WILDERNESS_PARK = "open: the park's own designation or road data opens it (nps-closures.csv)"
+# The kinds of NPS opening (`NPS_OPEN_KINDS`) that are the park's own word, not OSM's.
+WILDERNESS_PARK_KINDS = frozenset(
+    {
+        "park table",
+        "preserve ORV",
+        "preserve ORV track",
+        "SFWMD levee",
+        "NCR public",
+        "NCR bikes",
+    }
+)
+
+
+def wilderness_areas(path: Path = WILDERNESS_FILE) -> list[Area]:
+    """The federal wilderness areas, each drawn in by WILDERNESS_MARGIN_M (from its holes too),
+    with its name and agency. Raises where the file is missing or holds no area: without it
+    the trails inside would open silently. An area too narrow to have anything that far
+    inside is left out."""
+    import shapely
+    from shapely.geometry import shape
+
+    features = json.loads(path.read_text(encoding="utf-8"))["features"]
+    if not features:
+        raise ValueError(f"{path} holds no wilderness area: run scripts/build_wilderness.py")
+    out: list[Area] = []
+    for feature in features:
+        name = feature["properties"]["name"]
+        whole = shapely.make_valid(shape(feature["geometry"]))
+        if not whole.area > 0:
+            raise ValueError(f"{path}: {name} has no polygon")
+        _, south, _, north = whole.bounds
+        # Metres, near enough over one area, to draw it in by; then degrees again.
+        scale = (111_320.0 * math.cos(math.radians((south + north) / 2)), 111_320.0)
+        inner = shapely.transform(whole, lambda p, k=scale: p * k).buffer(-WILDERNESS_MARGIN_M)
+        inner = shapely.transform(inner, lambda p, k=scale: p / k)
+        parts = [g for g in shapely.get_parts(inner) if not g.is_empty]
+        if not parts:
+            continue
+        area = named_area(
+            (
+                inner.bounds,
+                [list(g.exterior.coords) for g in parts],
+                [list(ring.coords) for g in parts for ring in g.interiors],
+            ),
+            name,
+            feature["properties"]["id"],
+        )
+        area.agency = feature["properties"]["agency"]
+        out.append(area)
+    return out
+
+
+def wilderness_candidate(tags) -> bool:
+    """A way the wilderness rule judges: a trail class (`NPS_TRAIL_HIGHWAY`) or a track,
+    whatever its surface, or a service road an access key keeps the public's cars off
+    (`NPS_CLOSED_TO_CARS`). Never a road that may be open to cars: the boundaries are drawn
+    round the roads."""
+    highway = tags.get("highway")
+    if highway == "service":
+        return any(
+            tags.get(key) in NPS_CLOSED_TO_CARS for key in ("access", "vehicle", "motor_vehicle")
+        )
+    return highway == "track" or highway in NPS_TRAIL_HIGHWAY
+
+
+def wilderness_park_opened(found: Sequence[MilitaryWay]) -> set[int]:
+    """The ways the NPS rule (`nps_closures`) opened from the park's own published designation
+    or data (`WILDERNESS_PARK_KINDS`: Everglades' Snake Bight Trail), which stay open; one it
+    opened from OSM's tags or a route relation is judged by the wilderness rule."""
+    return {
+        m.way_id for m in found if not m.closed and nps_open_kind(m.why) in WILDERNESS_PARK_KINDS
+    }
+
+
+def wilderness_closures(
+    ways,
+    areas: Sequence[Area],
+    reopened: Collection[int] = frozenset(),
+    skip: Collection[int] = frozenset(),
+    park_opened: Collection[int] = frozenset(),
+) -> list[MilitaryWay]:
+    """Every judged way (`wilderness_candidate`) at least INSIDE_FRACTION of whose length lies
+    in a federal wilderness (`wilderness_areas`: more than WILDERNESS_MARGIN_M inside), closed
+    or (with the reason) left open. A way cannot be split, so one mostly outside stays open
+    whole, and is not listed.
+
+    The law outranks the way's own `bicycle=yes` or `designated`. Open: an owner's override
+    (`reopened`), and what the park itself opens (`park_opened`, `wilderness_park_opened`). A
+    way whose own tags already close it (`track_closed_by_tags`) is the tag rules' and is not
+    listed; `skip` are the ways the rules before this one judged, or in a park closed."""
+    if not areas:
+        return []
+    shapes = _Shapes(areas)
+    out: list[MilitaryWay] = []
+    for osm_id, tags, coords in ways:
+        if not coords or osm_id in skip or not wilderness_candidate(tags):
+            continue
+        if track_closed_by_tags(tags):
+            continue
+        share, area = shapes.share(coords)
+        if area is None or share < INSIDE_FRACTION:
+            continue
+        if osm_id in reopened and reopened_by_override(tags):
+            status, why = OPEN, WHY_OVERRIDE
+        elif osm_id in park_opened:
+            status, why = OPEN, WHY_WILDERNESS_PARK
+        else:
+            rule = WILDERNESS_AGENCY_RULE.get(area.agency)
+            status, why = CLOSED, f"{WHY_WILDERNESS}{f'; {rule}' if rule else ''})"
+        out.append(
+            MilitaryWay(
+                osm_id,
+                area.name,
+                tags.get("highway") or "",
+                tags.get("name") or "",
+                round(_length_m(coords), 1),
+                status,
+                why,
+                _nps_shown_tags(tags),
+                round(share, 3),
+            )
+        )
+    return out
 
 
 # Ways a bicycle may ride outside a base, for `through_networks`' entry points.

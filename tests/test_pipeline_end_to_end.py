@@ -1106,6 +1106,48 @@ def test_a_farm_track_closes_through_the_rebuild(tmp_path, segment_schemas, stat
     assert drawn[BARE_PATH_ID] == "road"
 
 
+def test_a_wilderness_closes_its_trails_through_the_rebuild(
+    tmp_path, segment_schemas, states, monkeypatch
+) -> None:
+    """The wilderness rule wired through the rebuild (16 U.S.C. 1133(c)): a track inside one is
+    this rule's and not the track rule's, and a path closes though its tag says `bicycle=yes`,
+    on every graph; the track outside stays the track rule's."""
+    from pipeline import restricted_areas
+    from pipeline.extract import read_ways
+    from pipeline.run import DISCREPANCY_REPORT_DIR, WILDERNESS_REPORT_NAME
+
+    def wild(west, south, east, north):
+        ring = [(west, south), (east, south), (east, north), (west, north)]
+        area = restricted_areas.named_area(((west, south, east, north), [ring], []), "Test Wild")
+        area.agency = "FS"
+        return area
+
+    areas = [wild(-77.021, 38.919, -77.009, 38.921), wild(-77.096, 38.899, -77.089, 38.901)]
+    monkeypatch.setattr(restricted_areas, "wilderness_areas", lambda: areas)
+    source = install_source_extract(tmp_path, build=build_long_trails_extract)
+    context, report = run_pipeline(source, tmp_path, skip=NOT_SWAPPED)
+
+    assert report.completed
+    inside = {TRACK_NO_SURFACE_ID, BARE_PATH_ID}
+    assert {m.way_id for m in context.wilderness_ways if m.closed} == inside
+    assert [m.way_id for m in context.track_ways] == [TRACK_GRADE1_ID]
+    for way_id in inside:
+        assert context.no_bicycle[way_id] == restricted_areas.WILDERNESS_NO_BICYCLE
+    for variant in Variant:
+        for way in read_ways(context.variant_pbf(variant)):
+            if way.osm_id in inside:
+                assert way.tags.get("rm:no_bicycle") == "wilderness", variant.value
+    rows = list(
+        csv.DictReader((context.work_dir / DISCREPANCY_REPORT_DIR / WILDERNESS_REPORT_NAME).open())
+    )
+    assert {(int(r["way_id"]), r["area"], r["status"]) for r in rows} == {
+        (way_id, "Test Wild", "closed") for way_id in inside
+    }
+    drawn = stored_map_class(context)
+    assert drawn[TRACK_NO_SURFACE_ID] == "hidden"
+    assert drawn[BARE_PATH_ID] == "barred"
+
+
 DIALS_IDS = (
     WEEKEND_CLOSED_ID,
     SEPARATE_ROAD_ID,

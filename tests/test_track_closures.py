@@ -148,12 +148,13 @@ def test_a_way_an_area_rule_judged_is_skipped():
 
 def test_the_track_reason_comes_after_the_area_rules():
     # The NPS rule (36 CFR 4.30) judges a park's tracks before this one.
-    assert tc.ORDER[:6] == (
+    assert tc.ORDER[:7] == (
         ra.MILITARY_NO_BICYCLE,
         ra.SECURED_NO_BICYCLE,
         ra.WORKS_NO_BICYCLE,
         ra.GOLF_NO_BICYCLE,
         ra.NPS_NO_BICYCLE,
+        ra.WILDERNESS_NO_BICYCLE,
         ra.TRACK_NO_BICYCLE,
     )
     assert ra.TRACK_NO_BICYCLE not in tc.OFFROAD_KEEPS

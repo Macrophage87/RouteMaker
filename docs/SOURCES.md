@@ -645,6 +645,27 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   change: recheck it before each release (docs/OPERATIONS.md) and add new designations to the
   park table.
 
+## Federal wilderness boundaries (Wilderness Connect) and the bicycle rules
+
+- Credit: `Wilderness Connect, University of Montana`
+- Dataset: **Wilderness Areas in the United States**, ArcGIS item
+  `52c7896cdfab4660a595e6f6a7ef0e4d`, redrawn yearly from the agencies' own boundaries. Fetched
+  2026-12-24 by `scripts/build_wilderness.py`: the 36 areas that touch the map's areas, simplified
+  to about 5 m in `src/core/geodata/wilderness.geojson` (the rebuild's rule,
+  `restricted_areas.wilderness_closures`) and about 10 m in
+  `frontend/src/amenity-data/wilderness.json` (the map).
+- Licence: "This data is available for public use of any kind. Crediting Wilderness Connect is
+  requested."
+- The rules, facts and law, no credit, read on ecfr.gov and law.cornell.edu 2026-12-24: the
+  Wilderness Act, 16 U.S.C. 1133(c) (<https://www.law.cornell.edu/uscode/text/16/1133>): "no other
+  form of mechanical transport"; 36 CFR 261.18(b)
+  (<https://www.law.cornell.edu/cfr/text/36/261.18>), national forests: "Possessing or using a
+  hang glider or bicycle" is prohibited; 36 CFR 4.30(h)(2)
+  (<https://www.law.cornell.edu/cfr/text/36/4.30>), parks: "Possessing a bicycle in a wilderness
+  area established by Federal statute" is prohibited; 50 CFR 35.5
+  (<https://www.law.cornell.edu/cfr/text/50/35.5>), wildlife refuges: "no other form of mechanized
+  transport".
+
 ## Maryland traffic counts (MDOT SHA)
 
 - Credit: `State of Maryland (MDOT SHA)`

@@ -179,6 +179,9 @@ TRACK_REPORT_NAME = "track-closures.csv"
 # Every unpaved or trail-class way inside a National Park Service unit, closed or left open
 # (36 CFR 4.30; `restricted_areas.nps_closures`), the same columns, `unit` for `installation`.
 NPS_REPORT_NAME = "nps-closures.csv"
+# Every trail or track inside a federal wilderness, closed or left open (16 U.S.C. 1133(c);
+# `restricted_areas.wilderness_closures`), the same columns, `area` for `installation`.
+WILDERNESS_REPORT_NAME = "wilderness-closures.csv"
 
 
 def shared_values() -> Callable:
@@ -1278,6 +1281,9 @@ class RebuildContext:
     # Every unpaved or trail-class way inside a National Park Service unit, closed or left
     # open (36 CFR 4.30; `restricted_areas.nps_closures`; nps-closures.csv).
     nps_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
+    # Every trail or track inside a federal wilderness, closed or left open (16 U.S.C.
+    # 1133(c); `restricted_areas.wilderness_closures`; wilderness-closures.csv).
+    wilderness_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
     border_nodes_by_way: dict[int, list[borders.BorderNode]] = field(default_factory=dict)
     override_report: overrides.OverrideReport | None = None
     # The fixture ways an approved access override wrote a `bicycle`,
@@ -1376,6 +1382,7 @@ class RebuildContext:
             "golf_ways",
             "track_ways",
             "nps_ways",
+            "wilderness_ways",
             # Read last by VALIDATE_SEGMENTS (the rating sentinels) and APPLY_OVERRIDES.
             "formula_by_way",
             "dc_report_rows",
@@ -4837,6 +4844,27 @@ def build_handlers(
         logger.info(
             "NPS designated routes: %d ways, %d given bicycle=designated", len(designated), given
         )
+        # And, inside a federal wilderness, every trail and track, whatever its bicycle tag:
+        # federal law, 16 U.S.C. 1133(c). After the NPS rule: a way it closed keeps its
+        # reason, and what the park's own designation or data opened stays open. Only an
+        # owner's override reopens one otherwise (no land manager's list outranks the Act).
+        context.wilderness_ways = restricted_areas.wilderness_closures(
+            placed,
+            restricted_areas.wilderness_areas(),
+            reopened=context.bicycle_override_ways,
+            skip={
+                m.way_id
+                for m in (
+                    *context.military_ways,
+                    *context.secured_ways,
+                    *context.works_ways,
+                    *context.golf_ways,
+                )
+            }
+            | nps_closed,
+            park_opened=restricted_areas.wilderness_park_opened(context.nps_ways),
+        )
+        wilderness_closed = {m.way_id for m in context.wilderness_ways if m.closed}
         # And a farm or forest track with nothing that says the public may use it (owner
         # report 2026-10-21: rural tracks around Dickerson "likely private roads that we
         # can't legally use"), but for the ways the area rules judged. A track in a park,
@@ -4853,6 +4881,7 @@ def build_handlers(
                     *context.works_ways,
                     *context.golf_ways,
                     *context.nps_ways,
+                    *context.wilderness_ways,
                 )
             },
             trail_routes={w for w, r in routes.items() if r.bicycle_route or r.hiking},
@@ -4890,6 +4919,7 @@ def build_handlers(
                 *context.works_ways,
                 *context.golf_ways,
                 *context.nps_ways,
+                *context.wilderness_ways,
                 *context.track_ways,
             )
             if m.closed and m.highway not in restricted_areas.TRAIL_CLASS_HIGHWAY
@@ -4917,12 +4947,29 @@ def build_handlers(
                 context.nps_ways, "National Park Service units (36 CFR 4.30)"
             ),
         )
+        logger.info(
+            "%s",
+            restricted_areas.military_summary(
+                context.wilderness_ways, "federal wilderness (16 U.S.C. 1133(c))"
+            ),
+        )
         for unit, closed_n, closed_mi, open_n, open_mi in restricted_areas.nps_summary(
             context.nps_ways
         ):
             logger.info(
                 "NPS unit %s: %d ways closed (%.1f mi), %d left open (%.1f mi)",
                 unit,
+                closed_n,
+                closed_mi,
+                open_n,
+                open_mi,
+            )
+        for area, closed_n, closed_mi, open_n, open_mi in restricted_areas.nps_summary(
+            context.wilderness_ways
+        ):
+            logger.info(
+                "federal wilderness %s: %d ways closed (%.1f mi), %d left open (%.1f mi)",
+                area,
                 closed_n,
                 closed_mi,
                 open_n,
@@ -4971,6 +5018,9 @@ def build_handlers(
                     context.track_ways, "place"
                 ),
                 NPS_REPORT_NAME: restricted_areas.military_report_csv(context.nps_ways, "unit"),
+                WILDERNESS_REPORT_NAME: restricted_areas.military_report_csv(
+                    context.wilderness_ways, "area"
+                ),
             },
             "military-closure",
         )
@@ -4998,6 +5048,7 @@ def build_handlers(
             golf=golf_closed,
             tracks=track_closed,
             nps=nps_closed,
+            wilderness=wilderness_closed,
             behind_gates=gated_closed,
             beach_paths=context.beach_path_ids,
         )
