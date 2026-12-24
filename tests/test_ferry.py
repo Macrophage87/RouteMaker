@@ -276,6 +276,7 @@ def test_a_ferry_that_takes_no_bike_is_kept_with_the_bike_parked_at_the_dock(sch
     assert transit.parked_words(parked) == "No bikes on this ferry: park yours at Point."
     into = next(leg for leg in parked.legs if leg.parks)
     assert into.seconds == transit.PARK_S + transit.ACCESS_DOCK_S
+    assert into.words() == "Park your bike: about 4 min."
     body = transit.block(transit.choose(plan, parked.key, barred), barred)
     assert [s["mode"] for s in body["steps"]] == ["ride", "enter", "ferry", "exit", "walk"]
     with lang.speaking("es"):

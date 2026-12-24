@@ -2030,13 +2030,13 @@ class Leg:
             return t("Ride the bikeshare bike {m} min and dock it at {place}.", m=m, place=self.to)
         if self.mode == WALK:
             return t("Walk {m} min to {place}.", m=m, place=to) if to else t("Walk {m} min.", m=m)
-        if self.dock:
+        if self.dock and not self.parks:
             if self.mode == ENTER:
                 return t("Allow {m} min to board.", m=m)
             return t("Allow {m} min to get off.", m=m)
         lift = self.bike and self.elevator
         if self.parks:
-            if self.seconds > PARK_S:
+            if self.seconds > PARK_S and not self.dock:
                 return t("Park your bike and go in: about {m} min.", m=m)
             return t("Park your bike: about {m} min.", m=m)
         if self.mode == ENTER:
@@ -3990,9 +3990,9 @@ def _parked(
             rides.get(stop.index)
             or _ride_to(schedule, start, stop, None, speed_kmh, day.pricing).legs[0]
         )
-        walk_in = _access_leg(schedule, ENTER, stop, False).seconds if stop.rail else 0.0
-        seconds = PARK_S + walk_in
-        leave = Leg(ENTER, seconds, penalty_s=PARK_PENALTY_S, parks=True)
+        into = _access_leg(schedule, ENTER, stop, False) if stop.rail else Leg(ENTER, 0.0)
+        seconds = PARK_S + into.seconds
+        leave = Leg(ENTER, seconds, penalty_s=PARK_PENALTY_S, parks=True, dock=into.dock)
         starts.append(_End(stop.index, [ride, leave], f"ka{stop.index}"))
     foot = _Day(schedule, moments[0], bike=False)
     foot.max_wait_min = day.max_wait_min

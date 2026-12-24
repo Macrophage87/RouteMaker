@@ -257,7 +257,7 @@ export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[
     if (shared) {
       // Each operator said once, however many docks it has here.
       const label = systemLabel(stop);
-      if (!shared.system?.split(", ").includes(label)) shared.system += `, ${label}`;
+      if (!`, ${shared.system}, `.includes(`, ${label}, `)) shared.system += `, ${label}`;
       if (stop.bike !== "no") features.find((f) => f.properties.id === id)!.properties.faded = false;
       continue;
     }

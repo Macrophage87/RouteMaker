@@ -93,6 +93,9 @@ test("two operators' docks at one point are one mark, its card naming both; fade
   assert.equal([...both.stations.values()][0].system, "Harbor Ferry · No bikes, Bay Boats");
   const twice = stopFeatures([DOCK, { ...DOCK, name: "Pier 1 North" }, { ...DOCK, system: "Harbor" }, { ...DOCK, system: "Harbor" }], []);
   assert.equal([...twice.stations.values()][0].system, "Harbor Ferry, Harbor");
+  const ruled = { ...DOCK, rule: "No bikes weekdays 7-9 am, or on Sundays" };
+  const once = [...stopFeatures([ruled, { ...ruled, name: "Pier 1 North" }], []).stations.values()][0].system ?? "";
+  assert.equal(once.split("No bikes").length, 2, "a rule with a comma in it is said once");
   const none = stopFeatures([{ ...DOCK, bike: "no" }, { ...DOCK, system: "Bay Boats", bike: "no" }], []);
   assert.equal(none.data.features[0].properties.faded, true);
 });
