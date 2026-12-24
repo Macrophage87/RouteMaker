@@ -22,6 +22,7 @@ import {
   closuresUnderNames,
   CLOSURE_LINE_LAYERS,
   noticeCard,
+  noticeParts,
   noticeMarkerName,
   parkNoticesOf,
   toggleBypass,
@@ -142,6 +143,21 @@ test("the card: what, the source linked, when, the delay, and Route through anyw
   assert.equal(closureCard(item({ kind: "lane", can_bypass: false, effect: "on_route" })).action, null);
   assert.equal(noticeCard(PARK).action, null);
   assert.equal(noticeCard(PARK).source.name, "Source: NPS alerts (Park Closure)");
+});
+
+test("a closure whose source says only \"Closed\" says it once, on its card and its sign", () => {
+  const bare = item({ title: "Closed", when_text: "Closed through Dec 28", effect: "none", can_bypass: false, effect_text: "Routes go round it." });
+  assert.deepEqual([closureCard(bare).heading, closureCard(bare).what], ["Road closed through Dec 28", ""]);
+  assert.equal(closureMarkerName(bare), "Road closed. Routes go round it");
+});
+
+test("a long park notice folds its end only, never a date, a closing or a keep out, and not a word is changed", () => {
+  const tail = "Check the park's calendar for changes to ranger programs and locations.";
+  assert.deepEqual(noticeParts(`The building is closed until further notice. ${tail}`), ["The building is closed until further notice.", tail]);
+  const open = `Crews will be at work beside the trail near Joyce Rd. The work helps protect the forest and its wildlife. ${tail}`;
+  assert.deepEqual(noticeParts(open), ["Crews will be at work beside the trail near Joyce Rd. The work helps protect the forest and its wildlife.", tail], "an abbreviation ends no sentence");
+  for (const last of ["The bridge opens again to all visitors in the week of May 4.", "Follow the posted signs and never enter the marked work area.", "The lower trail is closed to all users beyond the second gate."])
+    assert.deepEqual(noticeParts(`Crews are at work. ${tail} ${last}`), [`Crews are at work. ${tail} ${last}`, ""], last);
 });
 
 test("Route through anyway is per plan: kept while the start and end stay, forgotten on a new one, undone one by one", () => {
@@ -453,7 +469,7 @@ test("after a ride, closures added during it go under the names that came home",
 
 test("a detour the planner was too busy to look for is not said as no way round", () => {
   assert.match(reroutedSaid(2, 2), /^No way round/);
-  assert.equal(reroutedSaid(2, 2, true), "The planner is busy; the route is as it was. Try again soon.");
-  assert.equal(reroutedSaid(3, 1, true), "Rerouted around 2 of 3 closures; the planner was busy for the rest.");
+  assert.equal(reroutedSaid(2, 2, true), "Planner busy. Route unchanged. Try again soon.");
+  assert.equal(reroutedSaid(3, 1, true), "Rerouted around 2 of 3 closures. Planner busy for the rest.");
   assert.match(reroutedSaid(2, 0, false), /^Rerouted around the 2 closures/);
 });

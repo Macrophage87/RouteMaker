@@ -9692,6 +9692,12 @@ details.fold > summary .icon {
 .closure-list {
   padding-left: 1.2em;
 }
+.closure-list li + li {
+  margin-top: 10px;
+}
+.closure-list p {
+  margin: 2px 0 0;
+}
 
 /* Share as image (ShareCardDialog): the choices, the preview at the dialog's width, then the buttons. */
 .share-card-dialog {
@@ -11358,6 +11364,7 @@ summary.closure-notices-heading {
 }
 
 .log311-place {
+  white-space: pre-line;
   margin: 0 0 4px 32px;
   overflow-wrap: anywhere;
 }

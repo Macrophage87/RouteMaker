@@ -53,12 +53,12 @@ function fakeFetch(answer: { status: number; body: unknown }, seen: { url: strin
 }
 
 test("every level is said in words, the look too, never by the rail alone", () => {
-  assert.equal(hazardLegendText("caution"), "Caution: riders have had problems here; take care. Drawn as dotted black rails on both sides of the road.");
-  assert.equal(hazardLegendText("warning"), "Warning: riders have had serious problems here. Drawn as dash-dot black rails on both sides of the road.");
+  assert.equal(hazardLegendText("caution"), "Caution: riders have had problems here; take care. Dotted black rails.");
+  assert.equal(hazardLegendText("warning"), "Warning: riders have had serious problems here. Dash-dot black rails.");
   const html = renderToStaticMarkup(createElement(HazardLegend));
   assert.match(html, /aria-label="Rider-marked hazards"/);
-  assert.match(html, /dotted black rails/);
-  assert.match(html, /dash-dot black rails/);
+  assert.match(html, /Dotted black rails/);
+  assert.match(html, /Dash-dot black rails/);
   // The swatches are hidden from a screen reader; the words are what is read.
   assert.equal((html.match(/<svg[^>]*aria-hidden="true"/g) ?? []).length, 2);
   assert.ok(html.includes(HAZARD_LEGEND_NOTE.replace(/'/g, "&#x27;")));
