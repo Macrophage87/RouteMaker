@@ -20,7 +20,6 @@ import {
   COPY_LINK_DONE,
   COPY_LINK_FAILED,
   MASS_RIDE_LAYERS_NOTE,
-  PLANNER_EXTRAS,
   PLANNER_TITLE,
   RIDE_ACTION_SPOKEN,
   ROUTE_FOLDS,
@@ -34,7 +33,6 @@ import {
   linkSpokenFor,
   linkToCopy,
   noticeSaidElsewhere,
-  rescueCompactFocus,
   rideActionLabel,
   searchLede,
   sheetEscape,
@@ -60,7 +58,7 @@ import { ACCESSIBILITY_ADDRESS_NOTE, ACCESSIBILITY_CLASS, ACCESSIBILITY_CONTRAST
 import { ACCESSIBILITY_STORAGE_KEY } from "../stressStyle.js";
 import { breakdownParts } from "./facilityBar.ts";
 // The rendered parts are createElement modules: node's test runner reads .ts, not .tsx.
-import { HighContrastShortcut, Fold, JunctionLegend, PlannerZoomNotice, RideSettings } from "./sidebarParts.ts";
+import { Fold, JunctionLegend, RideSettings } from "./sidebarParts.ts";
 import { appSource } from "../testSupport/appSource.mjs";
 
 const src = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
@@ -169,7 +167,7 @@ test("the Ride line is a heading holding a button with aria-expanded, whose word
 test("App puts the ride type's button first and every dial behind the Ride settings line, in the mockup's order", () => {
   // The ride type is one press from its list (edit-route redesign); Go's Ride sheet lists them itself (typeCard false).
   // The line holding the dials, popup or not, is rendered in RideSettingsPopout.test.tsx (RideSection).
-  assert.match(app, /const presetsSection = typeCard \? <RideTypePicker key="presets" preset=\{preset\} dials=\{dials\} onChoose=\{choosePreset\} go=\{go\} \/> : null;/);
+  assert.match(app, /const presetsSection = typeCard \? <RideTypePicker key="presets" preset=\{preset\} dials=\{dials\} onChoose=\{choosePreset\} go=\{go\} card=\{card\} \/> : null;/);
   assert.match(src("../App.tsx"), /typeCard: mode !== "go",/);
   assert.equal(settingsSummary("default", startDials("default")), "quiet streets · hills up to 8% · now");
   assert.equal(settingsSummarySpoken("default", startDials("default")), "quiet streets, hills up to 8%, now");
@@ -211,14 +209,14 @@ test("App puts the ride type's button first and every dial behind the Ride setti
   // The map-center actions are in Map tools by the zoom buttons, not the planner (OWNER-DECISIONS 450).
   assert.doesNotMatch(points, /Add point at map center|Road info at map center/);
   assert.ok(inPoints("{loop && (") < src("../app/Planner.tsx").indexOf('<div id="points-search"'), "outside the part that hides while the points compact");
-  assert.match(points, /aria-describedby=\{loopHintId\}/);
+  assert.match(app, /aria-describedby=\{loopHintId\}/);
   assert.match(app, /const loopHintId = useId\(\);/, "a generated id, not a fixed one");
   // The hint is plain visible text: a paragraph with the id the box points at, and no live region or hidden class on it.
   // Shown while the box is checked (what a loop needs next); its description either way.
   // The box's description, said and not shown (Stephen 2026-10-20: "it needs to be simpler").
-  assert.match(points, /<p className="visually-hidden loop-hint" id=\{loopHintId\}>\s*\{loop\.hint\}\s*<\/p>/);
+  assert.match(app, /<p className="visually-hidden loop-hint" id=\{loopHintId\}>\s*\{loop\.hint\}\s*<\/p>/);
   // One way / Loop / Out and back (Stephen's pick, 2026-11-13), in place of the box.
-  assert.match(points, /commitDials\(withLoopWay\(dials, way, loop\.implied\)\)/, "its change goes through the announcing commit");
+  assert.match(app, /commitDials\(withLoopWay\(dials, way, loop\.implied\)\)/, "its change goes through the announcing commit");
   assert.match(app, /const loop = loopView\(preset, dials\.loop, points, dials\.outAndBack === true\);/);
   // The weight row moved to Settings (the owner, 2026-10-18): status only, Change opening the private dialog.
   assert.doesNotMatch(dials, /WeightSetting/);
@@ -264,10 +262,7 @@ test("the points come first, Go's how-to is behind Tips, Swap and Undo beside th
   assert.match(app, /aria-describedby=\{reverseHint \? "reverse-hint" : "swap-hint"\}/);
 });
 
-test("with a route shown Plan's search and point tools stay in view (v0.7.0), and stay in the page", () => {
-  // "Keep adding stops by search": no compacting and no Edit points; the plan panel holds the plan in words.
-  assert.match(app, /const compactPoints = false;/);
-  assert.doesNotMatch(app, /className="secondary icon-button edit-points"/);
+test("with a route shown Plan's boxes keep taking stops by search (v0.7.0): each in its own place", () => {
   // The boxes are never hidden, so more stops can be added by search (v0.6.1 as well): From with no start, To with a
   // lone start, else Add a stop (Plan streamline, 2026-10-17).
   const planner = src("../app/Planner.tsx");
@@ -279,63 +274,6 @@ test("with a route shown Plan's search and point tools stay in view (v0.7.0), an
   assert.match(planner, /const showFrom = points\.length === 0 \|\| changing === "from";/);
   assert.match(planner, /const showTo = !showFrom && !loopVias && \(points\.length === 1 \|\| changing === "to"\);/);
   assert.match(planner, /const showAdd = !showFrom && !showTo && \(loopVias \? points\.length >= 1 : points\.length >= 2\);/);
-  assert.match(app, /<div id="points-edit" ref=\{pointsEditRef\} hidden=\{compactPoints\}>/);
-  // Clear, a plan from a link, or fewer than two points: the next route opens compact again (N1).
-  assert.match(app, /const clearAll = \(kept: LonLat\[\] = \[\]\) => \{\s*setConfirmedKm\(null\);\s*setEditPoints\(false\);/);
-  assert.match(app, /setEditPoints\(false\);\s*\/\/ A plan opened from a link opens drawn[^\n]*\n\s*forgetDrawn\(\);\s*setRouteAsk\(\(n\) => n \+ 1\);\s*setPoints\(VIA_MARKS\.detailsAt\(VIA_MARKS\.iconAt\(VIA_MARKS\.nameAt\(VIA_MARKS\.markDrawn\(VIA_MARKS\.markAt\(plan\.points, plan\.vias\), plan\.drawn\), plan\.names\), plan\.icons\), plan\.details\)\);/);
-  assert.match(app, /setStatus\(\{ kind: "idle" \}\);\s*\/\/ The next route opens compact again[^\n]*\n\s*setEditPoints\(false\);/);
-});
-
-test("the points compacting never leaves the focus in a hidden part: it goes to Edit points (the review's B1)", () => {
-  // A stand-in for the page: the two parts that hide, what had the focus, and Edit points.
-  const part = () => {
-    const kids = new Set<unknown>();
-    return { kids, contains: (node: unknown) => kids.has(node) };
-  };
-  const make = () => {
-    const search = part();
-    const tools = part();
-    const combobox = { name: "combobox" };
-    const addButton = { name: "add" };
-    const removeButton = { name: "remove" };
-    search.kids.add(combobox);
-    tools.kids.add(addButton);
-    let focused: unknown = null;
-    const editPoints = {
-      focus() {
-        focused = editPoints;
-      },
-    };
-    return { search, tools, combobox, addButton, removeButton, editPoints, focused: () => focused };
-  };
-  type Before = "combobox" | "addButton" | "removeButton" | null;
-  const cases: Array<{ name: string; before: Before; wasCompact: boolean; compact: boolean; moves: boolean }> = [
-    { name: "a route arrives with the focus in the search", before: "combobox", wasCompact: false, compact: true, moves: true },
-    { name: "a route arrives with the focus on a point tool (Reverse, Clear)", before: "addButton", wasCompact: false, compact: true, moves: true },
-    { name: "a route arrives with the focus on a point's Remove (still shown)", before: "removeButton", wasCompact: false, compact: true, moves: false },
-    { name: "a route arrives with the focus on the page", before: null, wasCompact: false, compact: true, moves: false },
-    { name: "already compact", before: "combobox", wasCompact: true, compact: true, moves: false },
-    { name: "opening the points again", before: "addButton", wasCompact: true, compact: false, moves: false },
-    { name: "no route", before: "addButton", wasCompact: false, compact: false, moves: false },
-  ];
-  for (const c of cases) {
-    const page = make();
-    const before = c.before === null ? null : page[c.before];
-    const moved = rescueCompactFocus({ wasCompact: c.wasCompact, compact: c.compact, before, hidden: [page.search, page.tools], editPoints: page.editPoints });
-    assert.equal(moved, c.moves, c.name);
-    assert.equal(page.focused(), c.moves ? page.editPoints : null, c.name);
-  }
-  // No Edit points button, or the parts not in the page yet: nothing to do, and no error.
-  const page = make();
-  assert.equal(rescueCompactFocus({ wasCompact: false, compact: true, before: page.combobox, hidden: [null, null], editPoints: page.editPoints }), false);
-  assert.equal(rescueCompactFocus({ wasCompact: false, compact: true, before: page.combobox, hidden: [page.search], editPoints: null }), false);
-  // App runs it in a layout effect on compactPoints, with what had the focus before that render.
-  assert.match(
-    app,
-    /useLayoutEffect\(\(\) => \{\s*rescueCompactFocus\(\{\s*wasCompact: wasCompact\.current,\s*compact: compactPoints,\s*before: focusBeforeRender\.current,\s*hidden: \[pointsEditRef\.current\],\s*editPoints: editPointsRef\.current,\s*\}\);\s*wasCompact\.current = compactPoints;\s*\}, \[compactPoints\]\);/,
-  );
-  // After the sheet-order effect, which may first put the focus back on the (now hidden) element.
-  assert.ok(app.indexOf("rescueCompactFocus({") > app.indexOf("}, [routeFirst]);"));
 });
 
 test("the points notice is said through the app's region while the planner is hidden, and only then (recheck S1)", () => {
@@ -946,25 +884,6 @@ test("the zoom explanations are behind 'What each zoom level shows'; the zoom no
   assert.doesNotMatch(renderToStaticMarkup(createElement(StressZoomNotes, { zoom: 11, shown: true })), /<details/);
 });
 
-test("the parts the owner decided OFF (384) are built, and off: the zoom notice and the High contrast shortcut in the planner", () => {
-  assert.deepEqual(PLANNER_EXTRAS, { zoomNotice: false, highContrastShortcut: false });
-  // A live region kept in the page, so a change is said (recheck: the sheet's copy is hidden while the planner shows).
-  assert.equal(
-    renderToStaticMarkup(createElement(PlannerZoomNotice, { zoom: 11, shown: true })),
-    `<div class="planner-zoom" role="status"><p class="notice">${stressZoomNotice(11, true)}</p></div>`,
-  );
-  assert.equal(renderToStaticMarkup(createElement(PlannerZoomNotice, { zoom: 16, shown: true })), '<div class="planner-zoom" role="status"></div>');
-  const shortcut = renderToStaticMarkup(createElement(HighContrastShortcut, { on: true, onChange: () => {} }));
-  const described = /<button type="button" class="secondary high-contrast-shortcut" aria-pressed="true" aria-describedby="([^"]+)">High contrast<span aria-hidden="true">: On<\/span><\/button><span id="([^"]+)" class="visually-hidden">([^<]+)<\/span>/.exec(shortcut);
-  assert.ok(described, shortcut);
-  assert.equal(described[1], described[2], "described by its hint");
-  assert.equal(described[3].replace(/&#x27;/g, "'"), ACCESSIBILITY_HINT);
-  const fromLink = renderToStaticMarkup(createElement(HighContrastShortcut, { on: false, paletteFromAddress: true, onChange: () => {} }));
-  assert.ok(fromLink.replace(/&#x27;/g, "'").includes(`${ACCESSIBILITY_HINT} ${ACCESSIBILITY_ADDRESS_NOTE}`), "the from-link note, as the sheet's switch shows it");
-  assert.match(app, /\{PLANNER_EXTRAS\.zoomNotice && <PlannerZoomNotice/);
-  assert.match(app, /\{PLANNER_EXTRAS\.highContrastShortcut && \(\s*<HighContrastShortcut on=\{accessibilityOn\(\)\} paletteFromAddress=\{paletteSetByAddress\(\)\}/);
-});
-
 // ---- the font and the stylesheet ------------------------------------------------
 
 test("Atkinson Hyperlegible: fonts/fonts.css, relative url()s for Vite's /assets/, imported, with the files beside it", () => {
@@ -1012,7 +931,6 @@ test("the folds show open or closed, the plain buttons have a 3:1 edge, and focu
   assert.match(css, /details\.fold > summary::before \{[^}]*border-right: 2px solid currentColor;[^}]*transform: rotate\(-45deg\);/);
   assert.match(css, /details\.fold\[open\] > summary::before \{\s*transform: rotate\(45deg\);/);
   assert.match(css, /button\.secondary,\s*\.route-actions button\.secondary \{[^}]*border-color: var\(--swatch-border\);/);
-  assert.match(css, /\.point-tools button \{[^}]*border-color: var\(--swatch-border\);/);
   assert.match(css, /\.sheet-back \{[^}]*border-color: var\(--swatch-border\);/);
   assert.match(css, /\.panel \.ride-line-button:focus-visible,\s*\.panel \.bar-button:focus-visible \{\s*outline-offset: -3px;/);
   assert.match(css, /@media \(forced-colors: active\) \{\s*\.panel \.bar-button,\s*\.panel \.ride-line-button \{\s*border: 1px solid ButtonText;/);
@@ -1166,8 +1084,6 @@ test("High contrast (384): the words say what it does and name no disability; th
 });
 
 test("Settings (384): the theme by one class, the planner zoom notice stays off; both decided", () => {
-  assert.equal(PLANNER_EXTRAS.zoomNotice, false);
-  assert.equal(PLANNER_EXTRAS.highContrastShortcut, false);
   // The theme follows the sun by default (the owner, 2026-11-01: "Set the default color mode to adjust by time of
   // day"), or the rider's Colors choice in Settings > Display, by one class lib/themeClock.ts sets, the phone's own
   // theme included (lib/themeClock.test.ts); no toggle on the page and no media query in the sheet.

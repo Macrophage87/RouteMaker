@@ -30,6 +30,8 @@ export interface PlanPanelProps {
   /** Why Reset does nothing now (null: it resets). */
   resetUnavailable: string | null;
   onReset: () => void;
+  /** Beside Reset on a phone with a route drawn: its figures are from before the change (and what the plan still needs). */
+  note?: string | null;
   /**
    * With no point yet, the panel holds "Start at current location" (Stephen 2026-10-20: "where it currently has
    * route, have a button that says start at current location when no route has started"); null once there is a
@@ -46,8 +48,11 @@ export const START_HERE_LABEL = t("Start at current location");
 /** How to plan, said with the plan once there is something to route. */
 export const ROUTE_HOW = t("Press Enter in Add a stop, or Route on the map, to plan.");
 
+/** The `note`, the description of the route card's own Update route (RoutePanel.tsx). */
+export const PLAN_NOTE_ID = "plan-note";
+
 export function PlanPanel(props: PlanPanelProps) {
-  const { sentences, button, onRoute, routing, onCancel, change, details, onCloseChange, resetUnavailable, onReset, locate, onSay } = props;
+  const { sentences, button, onRoute, routing, onCancel, change, details, onCloseChange, resetUnavailable, onReset, note, locate, onSay } = props;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const planId = useId();
   const detailsId = useId();
@@ -144,6 +149,7 @@ export function PlanPanel(props: PlanPanelProps) {
               {locate.unavailable}
             </span>
           )}
+          {note && <p id={PLAN_NOTE_ID} className="plan-note">{note}</p>}
           {/* Reset, the panel's one button (Clear is the bar's trash). aria-disabled with its reason, never removed. */}
           {!locate && (
             <button

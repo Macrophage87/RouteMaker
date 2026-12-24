@@ -1055,11 +1055,6 @@ button.secondary {
   border: 0;
 }
 
-.plan-sentences {
-  margin: 0;
-  line-height: 1.6;
-}
-
 .plan-route,
 .plan-routing,
 .plan-change {
@@ -3311,17 +3306,6 @@ button.secondary,
   border-color: var(--swatch-border);
 }
 
-/* Points */
-.point-tools {
-  margin-top: 8px;
-}
-
-.point-tools button {
-  background: transparent;
-  color: var(--text);
-  border-color: var(--swatch-border);
-}
-
 .points li {
   min-height: 44px;
 }
@@ -5034,11 +5018,6 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   stroke-width: 1.5;
 }
 
-.ride-ahead-plot .ride-ahead-level {
-  font-size: 14px;
-  font-weight: 700;
-}
-
 /* A slim graph's mark in the margin (AheadGraph SlimMark): the text's colour. */
 .ride-ahead-plot .ride-ahead-slim-mark {
   fill: currentColor;
@@ -5169,7 +5148,6 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
     fill: CanvasText;
   }
 
-  .ride-ahead-plot .ride-ahead-level,
   .ride-ahead-plot .ride-ahead-grade,
   .ride-ahead-plot .ride-ahead-street {
     fill: CanvasText !important;
@@ -6721,6 +6699,7 @@ dialog.plan-ride-settings h2:focus {
   line-height: 1.3;
   text-align: center;
 }
+
 /* The second dock's badge is square-cornered, so the two differ in shape as well as number. */
 .dock-marker.dock-return .dock-badge {
   border-radius: 3px;
@@ -10306,10 +10285,6 @@ summary.closure-notices-heading {
   margin: 6px 0;
 }
 
-.review-source {
-  color: var(--text-muted);
-}
-
 .review-history {
   margin: 0;
   padding-left: 18px;
@@ -13717,4 +13692,257 @@ button.weather-lead.weather-lead-quiet {
 /* A locked route's stop pin opens its read-only card (Go, an opened link; Stephen 2026-12-13). */
 .pin.pin-locked[role="button"] {
   cursor: pointer;
+}
+
+/* Plan's ride card on a phone (app/RideCard.tsx; the owner, 2026-12-24): with a route drawn, its points, how it ends,
+   the ride type and Ride settings in one box under the numbers. Elsewhere its boxes are not there at all. */
+.ride-form {
+  display: contents;
+}
+
+.ride-card {
+  margin: 8px 0;
+  border: 1px solid var(--swatch-border);
+  border-radius: 10px;
+  overflow: hidden;
+  scroll-margin: 4px;
+}
+
+.ride-card .ride-card-title,
+.ride-card .ride-settings .ride-line {
+  margin: 0;
+  padding: 0;
+  font-size: 1rem;
+}
+
+.ride-card .ride-card-part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-weight: 400;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.ride-card .ride-card-title .ride-card-part {
+  padding: 4px 10px;
+  font-weight: 700;
+}
+
+.ride-card-middle {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.ride-card-part::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.ride-card-part[aria-expanded="true"]::after {
+  margin-bottom: -4px;
+  transform: rotate(225deg);
+}
+
+/* One line where the parts fit, else each on its own; the hairlines are the gaps. */
+.ride-card-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  border-top: 1px solid var(--border);
+  background: var(--border);
+}
+
+.ride-card-parts .ride-settings {
+  display: contents;
+}
+
+.ride-card .ride-card-parts > .ride-card-part,
+.ride-card .ride-settings .ride-type,
+.ride-card .ride-settings .ride-line {
+  flex: 1 1 auto;
+  width: auto;
+  margin: 0;
+  background: var(--bg);
+}
+
+.ride-card .ride-card-part[aria-expanded="true"] {
+  background: var(--bg-soft);
+}
+
+.ride-card .ride-settings .ride-type {
+  padding: 0;
+}
+
+.ride-card-part strong {
+  font-weight: inherit;
+}
+
+.ride-card .points-body {
+  padding: 8px 4px 12px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.ride-card .points li > button.point-change {
+  padding-inline: 6px;
+}
+
+.ride-card .points-section > .notice:not(.notice-empty) {
+  margin: 0 12px 8px;
+}
+
+/* Under the whole row, though it comes after its own button. */
+#ride-card-ways {
+  order: 1;
+  flex: 1 0 100%;
+  background: var(--bg);
+}
+
+#ride-card-ways .loop-ways {
+  display: flex;
+  flex-wrap: wrap;
+  border-width: 0;
+  border-radius: 0;
+}
+
+#ride-card-ways .loop-way {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.ride-card .point-grip:focus-visible,
+.ride-card-part:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The head of Plan's phone sheet with a route: its time and arrival, the handle over them. */
+.sheet-time {
+  position: relative;
+  order: -1;
+  flex: 1 1 auto;
+  margin: 0 auto 0 4px;
+  color: var(--text-muted);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.sheet-time strong {
+  display: block;
+  color: var(--text);
+  font-size: 1.4rem;
+}
+
+.sheet-time.totals-old {
+  color: var(--text);
+}
+
+.totals-old,
+.summary:has(.totals-edited) .candidates {
+  opacity: 0.6;
+}
+
+.panel.plan-sheet .plan-handle-row:has(.sheet-time) {
+  flex: none;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-bottom: 0;
+}
+
+.panel.plan-sheet .plan-handle-row:has(.sheet-time) .go-handle {
+  align-items: flex-start;
+  padding-top: 6px;
+}
+
+/* The numbers over the card: a line of stress words with Details at its end, and the routes to choose from. */
+.plan-top .stats.totals {
+  gap: 0 0.6rem;
+  margin: 0;
+}
+
+.plan-top.plan-top .stats.totals dd,
+.plan-top.plan-top .stats.totals .stat-distance dd {
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.stat-other {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.plan-top .stress-main {
+  margin: 4px 0 0;
+}
+
+.stress-short {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 8px;
+}
+
+.stress-short .stress-key {
+  flex: 1 1 10rem;
+  margin: 0;
+}
+
+.plan-top .candidates {
+  margin: 4px 0;
+  padding: 0 12px;
+}
+
+.plan-top .candidate {
+  padding: 2px 0;
+}
+
+.candidate-time {
+  font-weight: 400;
+}
+
+.plan-top .candidates legend,
+.plan-top .candidates .hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A phone card's Details is a link, as the app's others. */
+.panel .plan-top .route-info-button {
+  color: var(--accent);
+}
+
+.board-line {
+  margin: 2px 0;
+}
+
+/* After a change, with the points open: what the figures are, and Reset, stay in view. */
+.plan-panel:has(.plan-note) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  /* Over the sheet's own padding above it. */
+  box-shadow: 0 -4px 0 var(--bg);
+}
+
+.plan-note {
+  flex: 1 1 9rem;
+  margin: 0;
 }

@@ -123,6 +123,11 @@ const TURNED_US = new WeakMap<object, object>();
 const PAIR_TEST = new RegExp(`\\d (?:${US_UNIT}) ?[(（]`);
 const METRIC_PAIR_TEST = new RegExp(`\\d (?:${METRIC_UNIT}) ?[(（]\\S`);
 
+/** The figures of a line kept whole where it wraps: "0.1 mi", "(0.2 km)" and "7:25 AM" never break inside. */
+export function unbroken(text: string): string {
+  return text.replace(/(\d) (?=\p{L})/gu, "$1\u00a0");
+}
+
 function usable(value: number): boolean {
   return Number.isFinite(value) && value >= 0;
 }
