@@ -151,10 +151,15 @@ def test_a_signed_bicycle_route_or_an_override_keeps_it_open(tmp_path) -> None:
 
 def test_the_places_that_bar_riding_on_every_sidewalk() -> None:
     laws = state_law.STATE_LAW | state_law.PLACE_LAW
-    assert {c for c, law in laws.items() if law.no_riding_sidewalks} == {"NH", "NY-NYC", "PA-PHL"}
+    assert {c for c, law in laws.items() if law.no_riding_sidewalks} == {
+        "NH",
+        "NY-NYC",
+        "PA-PHL",
+        "MD-BAL",
+    }
 
 
-@pytest.mark.parametrize("place", ["NH", "NY-NYC", "PA-PHL"])
+@pytest.mark.parametrize("place", ["NH", "NY-NYC", "PA-PHL", "MD-BAL"])
 def test_every_untagged_sidewalk_there_is_banned_and_nowhere_else(place) -> None:
     street = way(2, {"highway": "residential", "sidewalk": "both"}, (0, 0), (100, 0))
     crosswalk = way(3, {"highway": "footway", "footway": "crossing"}, (0, 0), (0, 40))

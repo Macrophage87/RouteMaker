@@ -10,7 +10,7 @@ import { ViaMarks } from "./pointKinds.ts";
 import { leaderKey, newToken } from "./rideGroup.ts";
 import { newRideSecret, withSecret } from "./rideSeal.ts";
 import { asRideLink } from "./sharedRoutes.ts";
-import { RESUME_MAX_MS, RIDE_RESUME_KEY, forgetLeftRide, keepLeftRide, keepLeftRideLeads, keepLeftRidePast, keepLeftRideReplans, leftRide, leftRidePast, resumedBroadcast, rideReplans } from "./rideResume.ts";
+import { RESUME_MAX_MS, RIDE_RESUME_KEY, forgetLeftRide, keepLeftRide, keepLeftRideLeads, keepLeftRidePast, keepLeftRideReplans, keepLeftRideStation, leftRide, leftRidePast, resumedBroadcast, rideReplans } from "./rideResume.ts";
 
 function memory() {
   const items = new Map<string, string>();
@@ -64,7 +64,7 @@ test("the page keeps the ride at Start, forgets it at End, and asks at load; not
   assert.match(app, /if \(kept\) \{[\s\S]{0,500}?keepLeftRide\(\{ route, \.\.\.whole, dials: rideDialsNow, fixed, destination, passOn, follows, leads: ledLink, stopsLeft: tripStopsLeft\.current \}/);
   assert.match(app, /const endRide = useCallback\(\(after: EndedPlan, stats: RideStats, docked\?: RebalanceDocked \| null, riding\?: EndedRiding \| null\) => \{\s*const \{ start, mode: endedIn \} = rideNow\.current;[\s\S]{0,200}?const past = start\?\.whole \? leftRidePast\(\) : null;\s*forgetLeftRide\(\);/);
   assert.match(app, /const \[leftAsk, setLeftAsk\] = useState\(\(\) => \(SHARED_RIDE && SHARED_LEAD \? null : leftRide\(VIA_MARKS, Date\.now\(\)\)\)\);/);
-  assert.match(app, /<ResumeRideDialog\s+open=\{leftAsk !== null && !riding && !roaming\}/);
+  assert.match(app, /<ResumeRideDialog\s+open=\{leftAsk !== null && !carryOn && !riding && !roaming\}/);
   assert.doesNotMatch(src("./rideResume.ts"), /fetch\(|origin/);
 });
 
@@ -300,7 +300,7 @@ test("back within minutes of putting the page away, Resume carries on without as
   assert.equal(resumesQuietly({ seen: 9000 }, 5000), false);
   const ride = src("../RideMode.tsx");
   assert.match(ride, /if \(document\.visibilityState === "hidden" && !ended\.current\) seeLeftRide\(Date\.now\(\), statsRef\.current\);/);
-  assert.match(src("../App.tsx"), /const quiet = resumesQuietly\(left, Date\.now\(\)\);\s*\/\/[^\n]*\n\s*setResumeStats\(quiet \? \(left\.stats \?\? null\) : null\);/);
+  assert.match(src("../App.tsx"), /const quiet = carryOn \|\| resumesQuietly\(left, Date\.now\(\)\);\s*\/\/[^\n]*\n\s*setResumeStats\(quiet \? \(left\.stats \?\? null\) : null\);/);
 });
 
 test("back on the page, the note of it put away is dropped, so a later reload does not resume on older figures (#1025 review)", async () => {
@@ -386,4 +386,17 @@ test("Ride mode starts its re-plans from the kept state, and End ride hands Keep
   // Keep riding: the ride as it stood, not on a trip or a shared ride; Undo keeps that (whole = start) for Resume.
   assert.match(app, /const asRidden = start && riding && !docked && !start\.trip && !start\.whole && !sharedOpenNow\.current \? \{ \.\.\.start, \.\.\.riding \} : start;/);
   assert.match(app, /: asRidden;\s*endedRide\.current = kept \?/);
+});
+
+test("the station a ride came from is kept with it, through its re-routes, and gone with a new ride", () => {
+  const store = memory();
+  const ride = { route, points: [[-77, 38.9], [-77.01, 38.9]] as LonLat[], loop: false, preset: "standard" as const, dials, fixed: false };
+  const station = { point: [-77, 38.9] as LonLat, at: 5 };
+  keepLeftRide({ ...ride, passOn: null, station }, new ViaMarks(), 1000, store);
+  assert.deepEqual(leftRide(new ViaMarks(), 2000, store)!.station, station);
+  keepLeftRideStation({ ...station, left: true }, store);
+  keepLeftRide(ride, new ViaMarks(), 3000, store);
+  assert.deepEqual(leftRide(new ViaMarks(), 4000, store)!.station, { ...station, left: true });
+  keepLeftRide({ ...ride, passOn: null }, new ViaMarks(), 5000, store);
+  assert.equal(leftRide(new ViaMarks(), 6000, store)!.station, undefined);
 });

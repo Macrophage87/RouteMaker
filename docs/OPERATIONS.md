@@ -2539,6 +2539,11 @@ the whole schedule again, so free disk space on the host.
   ended, the timetable held is kept, up to its own feed's last day. The run row and the
   operations page say which and why ("mcat: HTTP 403; kept the one held, to 2027-06-04").
   A night with nothing fetched at all fails the run and is tried again the next night.
+- **Feeds it has no time for.** No feed is started after 15 minutes (`BUDGET_S`). The rest keep the
+  timetable held ("not reached in time") and go first in the next refresh. 302 made-up timetables,
+  of 172,000 stops and 40 million stop times, took 12 minutes on half a processor, 10 of them for
+  the feeds, with 384 MB of memory at the most and 472 MB of temporary files on the container's
+  disk (a cloud machine, 2026-12-24; not measured on the beta).
 - **A damaged timetable among those held** is dropped by itself and the others are kept. The run's
   detail and the worker's log name it ("held.json could not be read for mcat: ..."; held-older.json is
   the older of the file and the stored schedule). Its agency is left out only if its feed is down too
@@ -2768,7 +2773,7 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   IN ('njt-rail', 'njt-bus');` allows a login at once, but forgets the count: NJ TRANSIT allows 10
   rail logins a day.
 - **Cache and limits.** Each feed is fetched only while someone opens a card, at most once every
-  30 s per api worker (while one request refreshes a feed, the others are answered from its last
+  30 s for all the api's workers (while one refreshes a feed, the others are answered from its last
   reading), within 3 s from connecting to the last byte and 8 MB; a failed fetch, whatever the
   error, waits 30 s, and the card keeps its timetable. A feed whose own header time is more than
   3 min old is not shown live. A card waits at most 3.5 s for all its feeds, then shows what it
@@ -2777,9 +2782,15 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   ports in systems.json are fetched, over HTTPS, and a redirect to another host is refused, as is
   any redirect of a login or other POST (beta
   egress: docs/BETA-RUNBOOK.md, "Outbound hosts").
-- **Kept:** each feed's last reading in each worker's memory, replaced every fetch; never who
-  asked, nor the stop (SEPTA's are held by station, for about 3 minutes). The log says
-  `live arrivals: <system>: <why>` when a feed fails.
+- **Kept:** each feed's last reading, one packed copy for all the workers in the api container's
+  `/tmp/routemaker-live-<uid>` (`core.live_pack`; 1 MB for a feed the size of New York's buses),
+  replaced every fetch and deleted, once no card has asked for it in 3 minutes, at the next fetch of
+  another feed; never who asked, nor the stop, nor a key or token. Files are named by a hash of the
+  feed's address. SEPTA's and PATH's answers stay in the memory of the worker that asked, and are
+  dropped in the same way (SEPTA's are by station). The folder may be emptied at any time: the
+  feeds are fetched again. `live arrivals are not shared` or `a live reading is not shared` in the
+  log (a full disk, a folder that is not the api's own) means each worker fetches and keeps its
+  own until that is put right. The log says `live arrivals: <system>: <why>` when a feed fails.
 - **The schedule carries each stop's GTFS stop ids and each route's id** (from v0.46.0), which the
   predictions are matched by. One built before has none, and every card stays scheduled until the
   worker's next refresh ("Transit schedule", above); there is no script to run.
@@ -9990,8 +10001,8 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   relation, or opened by an override, and every crosswalk. Where a trail or link ends on a closed
   one it is walked. The log counts them ("business-district sidewalks"). Turn it on for another
   state with `no_riding_business_sidewalks` on its `routemaker.state_law` entry.
-- **Every sidewalk, where the law bars riding on them all: New York City, Philadelphia and, by
-  our reading, New Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
+- **Every sidewalk, where the law bars riding on them all: Baltimore, New York City,
+  Philadelphia and, by our reading, New Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
   banned_sidewalk`). The same sidewalks stay open and the same ones are walked. The log counts them
   ("sidewalks closed everywhere by law"). Not held: town bans we know of but have no boundary or
   code text for (State College, Princeton, Haddonfield, Ithaca and others).

@@ -67,6 +67,8 @@ export interface RideRest {
   /** Where the transit leaves the rider (the last transit step's last stop), and its name. */
   alight: LonLat | null;
   alightName: string | null;
+  /** That stop is a train's, not a bus's: a station, with its ways out (lib/stationQuiet.ts). */
+  rail?: boolean;
   /** The last riding leg's own start, where the plan has it: the request's start with no fix. */
   from: LonLat | null;
   to: LonLat;
@@ -128,6 +130,11 @@ function pressWhenReady(button: string): string {
 export function stopReachedSaid(button: string): string {
   return `${t("You have reached your stop.")} ${pressWhenReady(button)}`;
 }
+/**
+ * Why Ride the rest did not start, as the words to say; null: it started. `retry`: the request never got through, so it
+ * is asked again as the signal returns. Never set for a closure's answer: asked again, that one means "ride it anyway".
+ */
+export type RestAnswer = string | null | { said: string; retry: true };
 /** Ride the rest pressed again within this, after closures were said, rides it anyway. */
 export const REST_ANYWAY_MS = 60_000;
 /** Closures on the rest's line, said on the ride screen (its dialog is in the hidden panel). */
@@ -393,6 +400,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
       out: between.length > 0 && between.every((s) => s.mode === "exit") ? between.map(planWords).join(" ") : null,
       alight,
       alightName: off.to,
+      ...(off.mode === "bus" || off.mode === "ferry" ? {} : { rail: true }),
       from: step.coordinates[0] ?? alight,
       to,
       preset: moreTransit ? (plan.mode as PresetId) : step.mode === "bikeshare" ? "bikeshare" : "default",

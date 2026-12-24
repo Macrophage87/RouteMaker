@@ -111,17 +111,37 @@ export function clockOf(iso: string, locale: string | undefined = clockLocale())
 
 const WALL_CLOCKS = new Map<string, Intl.DateTimeFormat>();
 
+/** The hour (0 to 23) and minute of a time the API wrote in words ("7:42 am"); null for anything else. */
+function wallTime(text: string): { hour: number; minute: number } | null {
+  const m = /^(\d{1,2}):(\d{2})\s*([ap])\.?m\.?$/i.exec(text.trim());
+  if (!m) return null;
+  const hour12 = Number(m[1]);
+  const minute = Number(m[2]);
+  if (hour12 < 1 || hour12 > 12 || minute > 59) return null;
+  return { hour: (hour12 % 12) + (m[3].toLowerCase() === "p" ? 12 : 0), minute };
+}
+
+/**
+ * The time (ms) a clock time in the API's words ("7:42 am", the station's clock) stands for: the one nearest `nowMs`, as
+ * the words carry no date. Null for anything else.
+ */
+export function wallClockAt(text: string, nowMs: number): number | null {
+  const wall = wallTime(text);
+  if (!wall) return null;
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(nowMs);
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const day = 24 * 60;
+  const ahead = (wall.hour * 60 + wall.minute - part("hour") * 60 - part("minute") + day) % day;
+  return nowMs - (nowMs % 60_000) + (ahead > day / 2 ? ahead - day : ahead) * 60_000;
+}
+
 /**
  * A time the API wrote in English words ("7:42 am", "12:05 pm": core.transit clock, where a step has no ISO time) on
  * the phone's own clock, as clockOf shows one: "7:42 AM", "19:42". Anything else comes back as it was.
  */
 export function wallClockOf(text: string, locale: string | undefined = clockLocale()): string {
-  const m = /^(\d{1,2}):(\d{2})\s*([ap])\.?m\.?$/i.exec(text.trim());
-  if (!m) return text;
-  const hour12 = Number(m[1]);
-  const minute = Number(m[2]);
-  if (hour12 < 1 || hour12 > 12 || minute > 59) return text;
-  const hour = (hour12 % 12) + (m[3].toLowerCase() === "p" ? 12 : 0);
+  const wall = wallTime(text);
+  if (!wall) return text;
   const key = locale ?? "";
   let format = WALL_CLOCKS.get(key);
   if (!format) {
@@ -129,7 +149,7 @@ export function wallClockOf(text: string, locale: string | undefined = clockLoca
     format = new Intl.DateTimeFormat(locale, { timeZone: "UTC", hour: "numeric", minute: "2-digit" });
     WALL_CLOCKS.set(key, format);
   }
-  return format.format(Date.UTC(2000, 0, 1, hour, minute));
+  return format.format(Date.UTC(2000, 0, 1, wall.hour, wall.minute));
 }
 
 /**
