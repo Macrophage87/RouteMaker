@@ -3474,6 +3474,15 @@ came from. A rise and fall between two samples is missed, so a step shorter than
 show only what it held at its end. Where the container has no cgroup v2 memory files only
 `maxrss` is recorded. The timings only watch: nothing a stage computes or
 writes depends on them, and a timings file that cannot be written is logged and ignored.
+
+What the prep stages hold throughout is mostly the ways themselves. Each way's line is packed,
+16 bytes a point (`routemaker.compact.Line`), and the reader keeps no table of the nodes it has
+seen: freed after the read, such a table left holes in Python's memory that were never given
+back. Measured on BBBike's Washington extract (2026-12-24, 283,000 ways, before and after): the
+worker held 2,340 and 1,270 bytes a way after the read, and 1,672 and 1,314 MB at its highest
+in `inject_tags`. The approved override rows are read one at a time for the checkpoint's
+digest: 326,522 rows added 1,622 MB before and 267 MB after. No box build has run with these yet.
+
 ## Variant extract writers
 
 INJECT_TAGS writes one extract per graph variant (eight: standard, no-trail, ebike,
@@ -3782,11 +3791,17 @@ two attempts of one job resumes from the checkpoint as usual. A layer with fewer
 
 Memory: a forked worker starts with the rebuild's memory shared, not copied. It copies
 only the pages it writes to, and Python writes to every object it reads (the reference
-count), so each worker copies the pages holding the way lines in its own slice. All the
-workers together copy about one extra set of way lines (estimated 2-4 GB for the
-three-area trial, from about 110 bytes a vertex), plus a few tens of MB each for the
-agency lines and their own answers. That extra memory is held only while a matcher
-runs, and it is released when the workers exit. The rebuild's memory cap was 26 GB (44 GB
+count). So before it forks, the rebuild packs what the workers read of the ways (ids,
+lines, names) into flat arrays, which stay shared (`conflation.WayView`, since v0.47.0).
+What is still copied are the pages of the agency records near each worker's ways; on top
+come the lines the worker has made ready to measure and its own answers. Matching street
+blocks (`conflate_blocks`), a worker keeps at most 5,000 ready lines
+(`conflation.PREPARED_LINES_KEPT`, our default): its ways come in order of place, so it
+empties a full table and goes on. On 283,000 real ways and 115,000 made-up blocks at 2
+workers that cut the extra memory from about 740 to 340 MB, for 2 to 3 s more on 37 (2026-12-24). All of it is
+held only while a matcher runs, and it is released when the workers exit. On the
+2026-12-23 build (2 workers, before that limit) `conflate_volume` started at 12.2 GB and
+peaked at 19.2 GB, about 7 GB more. The rebuild's memory cap was 26 GB (44 GB
 now) and its observed peak 16.6 GB with the serial matching. Measured on
 2026-12-11: the first
 three-area build (dc-baltimore, virginia, southwest-florida) at 4 workers went over the 26 GB
