@@ -19,7 +19,7 @@ century".
 
 | Tool | What it does |
 | --- | --- |
-| `find_place` | Searches RouteMaker's place search for a place, address or street, around a point if given (`near`). |
+| `find_place` | Searches RouteMaker's place search for a place, address or street, around a point if given (`near`). Each match has a `go_link` that opens Go with the place as the destination, from where the rider is. |
 | `metro_stations` | Lists the 98 Metrorail stations, or those near a point, with miles and bearing. |
 | `scenic_roads_near` | Lists the rustic roads, scenic byways, East Coast Greenway and US Bicycle Routes near a point, with miles, stress mix and a point on each to put a via point on. |
 | `climbs_near` | Lists the categorised climbs near a point (name, miles, gain, grade, surface, foot, summit and points up it). With `on_minutes` it keeps the climbs long enough for one effort, steepest first, and plans up the first few to check that an effort fits with no stop, signal, busy crossing or sharp turn: hill repeats for intervals, up for the effort and down to recover. |

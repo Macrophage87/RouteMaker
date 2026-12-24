@@ -627,6 +627,18 @@ def patient_request(
             call.check()
 
 
+def go_link(base: str, name: str, lon_lat) -> str:
+    """The address that opens Go with this place as its destination, from where the rider is: the
+    site's "?geo=" way in (frontend/src/lib/sharedLocation.ts), with the place's name on the point.
+    The name goes in brackets there, so its own are left out. Encoded twice: it is a query inside
+    a query."""
+    lon, lat = lon_lat
+    at = f"{lat:.6f},{lon:.6f}"
+    label = " ".join(re.sub(r"[()]", " ", name).split())
+    geo = f"geo:{at}?q=" + urllib.parse.quote(f"{at}({label})" if label else at, safe=",")
+    return f"{base}/?geo={urllib.parse.quote(geo, safe='')}"
+
+
 class Api:
     def __init__(self, base_url: str | None = None):
         base = (base_url or os.environ.get("ROUTEMAKER_BASE_URL") or "").strip().rstrip("/")
@@ -6761,6 +6773,9 @@ TOOLS = [
             " address or street;"
             " returns up to five matches with [lon, lat]. Give near (a point of the route) to"
             " search around it: a road name such as 'Moore Road' exists in several counties."
+            " Each match's go_link opens it in RouteMaker's Go as the destination, from where the"
+            " rider is: give it when they only want to ride there. For a place you found elsewhere,"
+            " search 'name, street address' and check the match is that place."
         ),
         "inputSchema": {
             "type": "object",
@@ -8838,6 +8853,7 @@ class Server:
                     row["bike_entrance"] = entrance
             if near:
                 row["miles_from_near"] = round(haversine_mi(near, tuple(row["lon_lat"])), 1)
+            row["go_link"] = go_link(self.api.base, r["name"], row["lon_lat"])
             rows.append(row)
         return {"results": rows}
 
@@ -11589,9 +11605,10 @@ PLAYBOOK = (
     " traffic stress (LTS 1 calmest to 4, plus Avoid)."
     " Pick the ride type that fits: stress 80 for 'low stress', trailmaxxing for the calmest,"
     " novice for children or a new rider, bike-transit for bike plus Metro, else the one named"
-    " for the bike or ride. Pass place names as points. After a plan, say the busy parts, any"
-    " closure and notice, and `why` when the route is much longer or the rider asks. Give"
-    " distances in miles first, km in brackets. Share the link whole, with its # part: after a"
+    " for the bike or ride. Pass place names as points. To send a rider to one place, even one"
+    " you found elsewhere, give find_place's go_link, not a plan. After a plan, say the busy"
+    " parts, any closure and notice, and `why` when the route is much longer or the rider asks."
+    " Give distances in miles first, km in brackets. Share the link whole, with its # part: after a"
     " week only that part can plan the route again. Save to My routes only when asked. Planning"
     " only to test RouteMaker: pass test: true, or archive_draft each draft when done. For a"
     " trip that can wait, plan_route's think: true looks longer for a calmer route. Calls"
