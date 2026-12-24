@@ -1,4 +1,5 @@
 /** Sentences the route panel says about a route. */
+import { climbKnown } from "./climbKnown.ts";
 import { bikeshareSaid } from "./bikeshare.ts";
 import { t } from "./i18n.ts";
 import { transitSaid } from "./transit.ts";
@@ -394,7 +395,9 @@ export function announceRoute(route: RouteResponse, points: readonly LonLat[] = 
   const figures =
     head +
     // The units in words (the a11y review's a11y-6): "mi", "h" and a bare "m" were read as letters or as minutes.
-    t("{distance}, {time} moving time, climb {climb}.", { distance: formatDistanceSpoken(route.distance_m), time: formatDurationSpoken(route.duration_s), climb: formatClimbSpoken(route.climb_m) });
+    (climbKnown(route)
+      ? t("{distance}, {time} moving time, climb {climb}.", { distance: formatDistanceSpoken(route.distance_m), time: formatDurationSpoken(route.duration_s), climb: formatClimbSpoken(route.climb_m) })
+      : t("{distance}, {time} moving time.", { distance: formatDistanceSpoken(route.distance_m), time: formatDurationSpoken(route.duration_s) }));
   const others = !how.chosen && how.others ? othersSaid(how.others) : null;
   // A Mass Ride's rider-marked hazards (FOLLOWUP-MASSRIDE-MAP part 3, 325: "announced"), after the junctions.
   return [figures, movedPointsNote(route, points), walkInNote(route), noviceWalksNote(route), outsideDcNote(route), detourSaid(route, points), redJunctionsSaid(route), hazardsSaid(route), roadHazardsSaid(route), steepGradesSaid(route), targetSaid(route), loopNote(route), mtbSaid(route.mtb), easyMtbNote(route)?.text ?? null, offRoadMapNote(route)?.text ?? null, barrierNote(route)?.text ?? null, roadBikeNote(route), others]
