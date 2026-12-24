@@ -41,12 +41,13 @@ class Njt:
         self.clock = Clock()
         self.slow = 0.0
 
-    def __call__(self, url, headers, timeout, form, download_s):
-        assert 0 < download_s <= live_arrivals.DOWNLOAD_S
+    def __call__(self, url, headers, timeout, form, download_s=live_arrivals.DOWNLOAD_S):
         self.asked.append((url, form))
         if url == LOGIN:
             self.logins += 1
             self.clock.now += self.slow
+            if self.slow > download_s:  # as `read_body`
+                raise live_arrivals.Unavailable("h: too slow")
             if self.login is not None:
                 raise self.login
             return json.dumps({"Authenticated": "True", "UserToken": f"tok-{self.logins}"}).encode()
@@ -137,7 +138,7 @@ def test_a_token_sealed_under_another_key_is_no_token(settings) -> None:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("refusal", [live_arrivals.Refused("h: HTTP 401"), b"<html>no</html>"])
+@pytest.mark.parametrize("refusal", [live_arrivals.Refused("h: HTTP 500"), b"<html>no</html>"])
 def test_a_refused_token_is_renewed(refusal) -> None:
     njt = Njt()
     njt.read()
@@ -159,7 +160,7 @@ def test_a_brand_new_token_that_is_refused_is_kept_and_not_renewed_straight_away
 
 @pytest.mark.django_db
 def test_an_outage_that_is_not_a_refusal_keeps_the_token() -> None:
-    njt = Njt(live_arrivals.Unavailable("h: HTTP 500"))
+    njt = Njt(live_arrivals.Unavailable("h: TimeoutError"))
     for after in range(0, 6 * HOUR, HOUR):
         assert njt.read(NOW + after) is None
     assert njt.logins == 1
@@ -182,12 +183,31 @@ def test_no_more_than_eight_logins_in_any_24_hours(failing) -> None:
     else:
         njt.body = b"<html>down</html>"
     sent = []
-    for after in range(0, 72 * HOUR, 60):
+    for after in range(0, 48 * HOUR, 300):
         before = njt.logins
         njt.read(NOW + after)
         sent += [after] * (njt.logins - before)
     assert max(sum(1 for t in sent if s <= t < s + 24 * HOUR) for s in sent) == 8
-    assert min(b - a for a, b in zip(sent, sent[1:], strict=False)) >= njt_token.FIRST_GAP_S
+    # Each gap twice the last.
+    assert [at // 60 for at in sent[:8]] == [0, 5, 15, 35, 75, 155, 315, 635]
+
+
+@pytest.mark.django_db
+def test_it_keeps_working_for_days_on_about_a_login_a_day() -> None:
+    njt = Njt()
+    assert all(njt.read(NOW + after) for after in range(0, 10 * 24 * HOUR, 2 * HOUR))
+    assert njt.logins <= 11
+
+
+@pytest.mark.django_db
+def test_the_old_token_serves_its_last_hour_when_its_renewal_fails() -> None:
+    njt = Njt()
+    njt.read()
+    njt.login = live_arrivals.Unavailable("h: TimeoutError")
+    late = NOW + njt_token.KEEP_S
+    assert njt.read(late) is None and njt.logins == 2
+    assert njt.read(late + 30) is not None and njt.logins == 2
+    assert njt.read(NOW + njt_token.DAY_S) is None
 
 
 @pytest.mark.django_db
@@ -203,11 +223,10 @@ def test_the_two_services_count_and_keep_apart() -> None:
 
 
 @pytest.mark.django_db
-def test_after_a_slow_login_the_next_request_finds_the_token() -> None:
+def test_a_login_slower_than_a_card_waits_still_gives_its_token() -> None:
     njt = Njt()
-    njt.slow = live_arrivals.DOWNLOAD_S + 1
-    assert njt.read() is None
-    assert [url for url, _ in njt.asked] == [LOGIN]
+    njt.slow = live_arrivals.BUDGET_S + 1
+    assert njt.read() is not None
     assert njt.read(NOW + 30) is not None and njt.logins == 1
 
 

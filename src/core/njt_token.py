@@ -10,8 +10,8 @@ So each service's token is kept in one row of `bikeshare_feed_cache`
 (core.models.BikeshareFeedCache; `Service.row`), replaced in place:
 
 - sealed (AES-GCM) under a subkey of KEY_ENCRYPTION_KEY, as core.wahoo's tokens are;
-- used until it is `KEEP_S` old. One the service refuses is marked, and renewed when a login is
-  next allowed; until then it is still tried, since the refusal may be an outage;
+- renewed once it is `KEEP_S` old, or once the service refuses it, when a login is next allowed;
+  until then it is still tried, up to a day old, since the refusal may be an outage;
 - renewed by one worker: a login is counted in the row, and committed, before it is sent, and
   none is allowed for `FIRST_GAP_S` after it (twice that after the next one in the same 24 hours,
   and so on), nor once `MAX_LOGINS` have been sent in the last 24 hours, failed ones included. No
@@ -19,8 +19,8 @@ So each service's token is kept in one row of `bikeshare_feed_cache`
 
 NOT VERIFIED, for want of an account: the exact JSON of the login's answer
 ({"Authenticated": "True", "UserToken": "..."} is expected; `token_in` takes a little more) and how
-a feed answers a refused token (core.live_arrivals takes a 401, a 403 or a body that is no feed
-as a refusal).
+a feed answers a refused token (core.live_arrivals takes any HTTP error, or a body that is no
+feed, as a refusal).
 
 This module sends nothing itself: `token` is given the call that does. The name, password and
 token are never logged and never in an exception's words.
@@ -150,9 +150,9 @@ def token(name: str, login: Login, wall: Callable[[], float] = time.time) -> str
     row = BikeshareFeedCache.objects.filter(key=service.row).first()
     state = (row.payload if row else None) or {}
     kept = None
-    if state.get("token") and now - state["got"] < KEEP_S:
+    if state.get("token") and now - state["got"] < DAY_S:
         kept = _unseal(state["token"], service)
-    if kept and not state["refused"]:
+    if kept and not state["refused"] and now - state["got"] < KEEP_S:
         return kept
     if not _claim(service, now):
         if kept:

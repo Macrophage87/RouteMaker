@@ -66,6 +66,9 @@ FAILURE_PAUSE_S = 30.0
 TIMEOUT_S = 3.0
 DOWNLOAD_S = 3.0
 BUDGET_S = 3.5
+# A login for a feed's token (core.njt_token), before its feed. The card does not wait for a slow
+# one, but its answer is kept: only a few are allowed a day.
+LOGIN_S = 10.0
 # A feed whose header says it was made longer ago than this is not shown live.
 STALE_S = 180
 CHUNK = 64 * 1024
@@ -86,7 +89,8 @@ class Unavailable(Exception):
 
 
 class Refused(Unavailable):
-    """The host answered 401 or 403."""
+    """The host answered with an HTTP error. For a feed with a token that counts as refusing it: how
+    NJ TRANSIT does so is not known (core.njt_token)."""
 
 
 @dataclass(frozen=True)
@@ -234,8 +238,7 @@ def http_get(
         with opener.open(request, timeout=min(timeout, download_s)) as response:
             body = read_body(response, host or "", deadline)
     except urllib.error.HTTPError as error:
-        kind = Refused if error.code in (401, 403) else Unavailable
-        raise kind(f"{host}: HTTP {error.code}") from None
+        raise Refused(f"{host}: HTTP {error.code}") from None
     except (
         TimeoutError,
         urllib.error.URLError,
@@ -355,19 +358,15 @@ class Feeds:
             lock.release()
 
     def _logged_in(self, config: FeedConfig, fetch: Fetch) -> gtfs_rt.Feed:
-        """A feed behind a login (core.njt_token), the login and the feed within one `DOWNLOAD_S`:
-        after a slow login the next request finds the token kept."""
-        deadline = self._clock() + DOWNLOAD_S
+        """A feed behind a login (core.njt_token)."""
 
-        def post(url: str, form: dict, accept: str = "application/json") -> bytes:
-            left = deadline - self._clock()
-            if left <= 0:
-                raise Unavailable("no time left after the login")
-            return fetch(url, {"Accept": accept}, TIMEOUT_S, form=form, download_s=left)
+        def login(url: str, form: dict) -> bytes:
+            headers = {"Accept": "application/json"}
+            return fetch(url, headers, LOGIN_S, form=form, download_s=LOGIN_S)
 
-        token = njt_token.token(config.login, post, self._wall)
+        token = njt_token.token(config.login, login, self._wall)
         try:
-            return gtfs_rt.parse(post(config.url, {"token": token}, "application/x-protobuf"))
+            return gtfs_rt.parse(fetch(config.url, {}, TIMEOUT_S, form={"token": token}))
         except (Refused, gtfs_rt.BadFeed):
             njt_token.refused(config.login, token)
             raise

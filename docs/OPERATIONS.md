@@ -2739,7 +2739,8 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   an agency that documents only an address parameter (`key_param`: the MTA's buses).
 - **NJ TRANSIT's token.** The name and password log in for a token that lasts about a day, shared by
   every worker in the rows `njt-rail` and `njt-bus` of `bikeshare_feed_cache`, sealed under a subkey
-  of `KEY_ENCRYPTION_KEY` (`core.njt_token`). It is renewed at 23 hours, or when it is refused. At
+  of `KEY_ENCRYPTION_KEY` (`core.njt_token`). It is renewed at 23 hours, or when it is refused. Set the
+  account on one server only: the count is each server's own, and logins by hand add to it. At
   most 8 logins are sent to each service in any 24 hours, failed ones included, the first two at
   least 5 minutes apart and each further gap twice the last; until one succeeds the cards say
   scheduled times. After correcting a wrong password, `DELETE FROM bikeshare_feed_cache WHERE key

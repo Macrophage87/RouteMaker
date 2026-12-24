@@ -1891,7 +1891,8 @@ been made with an account yet: try each once by hand when its account exists.
   both: `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD`, from
   <https://developer.njtransit.com/registration>. The exact JSON of the login's answer is not
   verified. Limits: 10 rail logins a day (we send at most 8 to each service in any 24 hours) and
-  commonly 40,000 data calls a day (one feed every 30 s per worker is 17,280 with six workers).
+  commonly 40,000 data calls a day (each feed every 30 s in six workers is at most 17,280, both
+  34,560).
   Terms, <https://developer.njtransit.com/terms/>: riders are served from our server, never NJ
   TRANSIT's; not to be relied on for commercial purposes; never implied accurate, complete or
   licensed by NJ TRANSIT.
