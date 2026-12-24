@@ -86,7 +86,9 @@ def where(state: str, bbox: tuple[float, float, float, float] | None) -> str:
 
 
 def counties(resource: str, chosen: str) -> tuple[str, ...]:
-    """The state's county codes as the service groups them, or ODD_COUNTIES if it will not."""
+    """The state's county codes as the service groups them, or ODD_COUNTIES if it will not.
+
+    Tried live 2026-12-24 on Pennsylvania: answered in 34 s, while ordered pages timed out."""
     try:
         groups = _get(
             resource,
@@ -117,7 +119,8 @@ def county_sections(resource: str, chosen: str, state: str, county: str | None) 
         raise RuntimeError(f"{name}: {len(rows):,} sections, the limit; it may hold more")
     fips = str(STATE_FIPS[state])
     for row in rows:
-        if str(row.get("stateid")) != fips or row.get("county_id") != county:
+        got = row.get("county_id")
+        if str(row.get("stateid")) != fips or (None if got is None else str(got)) != county:
             raise RuntimeError(
                 f"{name}: a section of state {row.get('stateid')}, county {row.get('county_id')}"
             )
@@ -132,7 +135,7 @@ def by_county(resource: str, chosen: str, state: str):
         yield from pool.map(lambda c: county_sections(resource, chosen, state, c), codes)
     finally:
         # A failed county stops the rest rather than downloading them for nothing.
-        pool.shutdown(cancel_futures=True)
+        pool.shutdown(wait=False, cancel_futures=True)
 
 
 def ordered(resource: str, chosen: str, expected: int, page_size: int):
