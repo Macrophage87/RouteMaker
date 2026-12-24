@@ -297,8 +297,8 @@ export interface ClosureCard {
   /** "" where the heading says it ("Road closed through Aug 31"): not drawn. */
   when: string;
   effect: string;
-  /** A park notice's text past its last date and closing (noticeParts), folded; undefined on a closure's card. */
-  more?: string;
+  /** An agency's own text (never bold, cut or folded). */
+  notice?: true;
   /** The card's button, or null where it has none (a blocked lane is not routed round, so there is nothing to bypass). */
   action: { label: string; bypass: boolean } | null;
 }
@@ -332,36 +332,14 @@ export function closureCard(item: ClosureItem): ClosureCard {
   };
 }
 
-/** An abbreviation's period ends no sentence. */
-const ABBREVIATED = /\b(?:[A-Z]|St|Ave|Rd|Dr|Blvd|Pkwy|Hwy|Ln|Ct|Pl|Mt|Ft|No|[A-Z][a-z]{2}|Sept)\.$/;
-/** Never folded away: a date or time, and what is closed or to be kept out of. */
-const MUST_SHOW =
-  /\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|until|through|today|tonight|tomorrow|daily|nightly|overnight|weekends?|notice|[ap]\.?m|never|not|avoid|danger\w*|hazard\w*|warn\w*|detours?|clos(?:ed|es?|ing|ures?)|20\d\d)\b|\d[/:]\d/i;
-/** Its capital tells May from "may". */
-const MONTH = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/;
-/** Folding less than this saves no reading. */
-const FOLD_MIN = 60;
-
-/** An agency's notice, word for word, in two: what shows, and the rest to fold ("" where nothing past it can be). */
-export function noticeParts(text: string): [string, string] {
-  for (const stop of text.matchAll(/[.!?]\s+(?=[A-Z])/g)) {
-    const shown = text.slice(0, stop.index + 1);
-    const rest = text.slice(stop.index + stop[0].length);
-    if (rest.length < FOLD_MIN) break;
-    if (!ABBREVIATED.test(shown) && !MUST_SHOW.test(rest) && !MONTH.test(rest)) return [shown, rest];
-  }
-  return [text, ""];
-}
-
 export function noticeCard(notice: ClosureNotice): ClosureCard {
-  const [text, more] = noticeParts(notice.text);
   return {
     heading: `Check before you go: ${notice.area_name ?? "park"}`,
     what: notice.title,
     source: { name: `Source: ${notice.source_name}${notice.category ? ` (${notice.category})` : ""}`, url: notice.url },
     when: notice.when_text,
-    effect: text,
-    more,
+    effect: notice.text,
+    notice: true,
     action: null,
   };
 }

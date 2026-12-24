@@ -2229,12 +2229,12 @@ def with_facts(summary: list[dict], row: dict, facts: list[dict]) -> list[dict]:
 
 # A fact as the road card words it: one short value beside its label. The raters' facts and the
 # junction card keep `road_facts`' own words.
-_CARD_LABELS = {"traffic": "Cars a day", "lanes": "Lanes"}
+_CARD_LABELS = {"traffic": "Vehicles a day", "lanes": "Lanes"}
 _ESTIMATED_TRAFFIC = re.compile(r"(Not counted; about [\d,]+) a day(?: \((.+)\))?")
 
 
 def card_fact(found: dict) -> dict:
-    """{"Traffic": "24,100 vehicles a day"} as {"Cars a day": "24,100"}, and so on; what is
+    """{"Traffic": "24,100 vehicles a day"} as {"Vehicles a day": "24,100"}, and so on; what is
     left out of the value stays in its (i) note or its source."""
     id_, value, detail = found["id"], found["value"], found["detail"]
     if id_ == "speed":

@@ -106,7 +106,7 @@ def summary(body) -> list[str]:
 
 
 def facts(body) -> list[str]:
-    """The facts behind the level, as read: "Cars a day: 18,400", an estimate
+    """The facts behind the level, as read: "Vehicles a day: 18,400", an estimate
     with ", estimated", then its source and date."""
     return [
         f"{f['label']}: {f['value']}"
@@ -189,7 +189,7 @@ class TestAnswer:
         ]
         assert facts(body) == [
             "Speed limit: 30 mph (48 km/h) (DDOT street record)",
-            "Cars a day: 18,400 (DDOT count, 2024)",
+            "Vehicles a day: 18,400 (DDOT count, 2024)",
             "Lanes: 2 each way (OpenStreetMap)",
             "Bike lane: Painted (OpenStreetMap)",
         ]
@@ -441,7 +441,7 @@ class TestAnswer:
         ]
         assert facts(body) == [
             "Speed limit: 20 mph (32 km/h), estimated (Nothing posted; read from the road's type)",
-            "Cars a day: Not counted, estimated (Read from the road's type)",
+            "Vehicles a day: Not counted, estimated (Read from the road's type)",
             "Lanes: 1 each way, estimated (Not mapped)",
         ]
         assert body["evidence"]["words"] == "Thin evidence: 0 of 3 from records"

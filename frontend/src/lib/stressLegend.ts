@@ -141,8 +141,8 @@ export const SIDEWALKS_NOTE = "Most sidewalks: only on a route that rides them, 
 export function stressZoomHint(zoom: number | null): string {
   const { min, quiet } = STRESS_ZOOMS;
   let text =
-    `${ZOOMED_OUT} Named paved trails: from zoom 10 if ${formatDistance(PAVED_RUN_MI[10] * METRES_PER_MILE)} or longer, zoom 11 if ` +
-    `${formatDistance(PAVED_RUN_MI[11] * METRES_PER_MILE)}. Unpaved ones need a longer run, or a regional bike route. ` +
+    `${ZOOMED_OUT} Named paved trails: at zoom 11 if ${formatDistance(PAVED_RUN_MI[11] * METRES_PER_MILE)} or longer, farther out if ` +
+    `${formatDistance(PAVED_RUN_MI[10] * METRES_PER_MILE)}. Unpaved ones need a longer run, or a regional bike route. ` +
     `Below zoom ${LONG_TRAILS_MAX_ZOOM}: only named trails and the main corridors. ${ROUTE_AT_EVERY_ZOOM} ${everyTrailFrom(quiet)} ` +
     `Busy roads (LTS 3 and up), quiet streets and footways: from zoom ${quiet}, busy roads faint until zoom ${SOLID_MIN_ZOOM}. ` +
     `In dense cities, zoom ${CITY_LADDER.major}: paths, protected lanes, popular corridors, long calm streets and their links. ` +

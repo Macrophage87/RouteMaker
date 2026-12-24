@@ -168,7 +168,7 @@ def test_the_card_words_each_fact_as_a_label_and_one_short_value():
     cards = by_id([si.card_fact(f) for f in si.road_facts(CITY)])
     assert {f["label"]: f["value"] for f in cards.values()} == {
         "Speed limit": "25 mph (40 km/h)",
-        "Cars a day": "24,100",
+        "Vehicles a day": "24,100",
         "Lanes": "2 each way",
         "Bike lane": "None",
         "Setting": "Urban",

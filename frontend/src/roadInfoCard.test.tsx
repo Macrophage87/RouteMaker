@@ -16,7 +16,7 @@ const ROAD: SegmentInfo = {
     { id: "surface", label: "Surface", value: "Paved" },
     { id: "bikes", label: "Bikes", value: "Allowed" },
   ],
-  facts: [fact("speed", "Speed limit", "30 mph (48 km/h)"), fact("traffic", "Cars a day", "Not counted; about 1,200", "estimated", "Usually 400 to 3,000."), fact("lanes", "Lanes", "3 each way"), fact("setting", "Setting", "Urban")],
+  facts: [fact("speed", "Speed limit", "30 mph (48 km/h)"), fact("traffic", "Vehicles a day", "Not counted; about 1,200", "estimated", "Usually 400 to 3,000."), fact("lanes", "Lanes", "3 each way"), fact("setting", "Setting", "Urban")],
   evidence: null,
   narrative: WHY,
 };
@@ -41,7 +41,7 @@ function inOrder(text: string, parts: string[]) {
 test("a road: the level, a line a fact, bike access, then the raters' words as they wrote them", async () => {
   const screen = await card(ROAD);
   inOrder(screen.text(), ["LTS 4", "3 each way", "30 mph (48 km/h)", "Not counted; about 1,200", "estimated", "Allowed", WHY, "Details and sources", "Urban"]);
-  await click(screen.button("About Cars a day"));
+  await click(screen.button("About Vehicles a day"));
   assert.match(screen.text(), /DDOT count, 2024\. Usually 400 to 3,000\./);
 });
 

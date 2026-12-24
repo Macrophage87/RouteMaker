@@ -3850,17 +3850,7 @@ function closureCardParts(card: ClosureCard, withHeading: boolean, onAction: (by
   line(card.what, "", withHeading ? "p" : "strong");
   line(card.when);
   // A notice's text is the agency's own paragraph: not in bold.
-  line(card.effect, card.more === undefined ? "closure-card-effect" : "");
-  if (card.more) {
-    const fold = document.createElement("details");
-    const summary = document.createElement("summary");
-    summary.className = "closure-notices-heading";
-    summary.textContent = t("Rest of the notice");
-    const rest = document.createElement("p");
-    rest.textContent = card.more;
-    fold.append(summary, rest);
-    parts.push(fold);
-  }
+  line(card.effect, card.notice ? "" : "closure-card-effect");
   const source = document.createElement("p");
   source.className = "closure-card-source";
   if (card.source.url) {

@@ -1918,7 +1918,7 @@ export function corkerSentences(profile: RouteProfile, load: CorkerLoad | null):
 }
 
 /** How the corkers are counted: said in How these are worked out under the charts (the 2026-10-28 audit, P6), not in the chart's summary. */
-export const CORKER_METHOD = t("1 corker for each approach lane of the busy road, or 1 lane where not known. At a traffic signal: 1 for each approach ({two} approaches, {one} on a one-way road). Held from when the group's head arrives until its tail passes.", { two: CORKERS_TWO_WAY, one: CORKERS_ONE_WAY });
+export const CORKER_METHOD = t("1 corker for each approach lane of the busy road (counted as 1 lane where not known). At a traffic signal: 1 for each approach ({two} approaches, {one} on a one-way road). Held from when the group's head arrives until its tail passes.", { two: CORKERS_TWO_WAY, one: CORKERS_ONE_WAY });
 
 /** The requirement line's hold, as How these are worked out says it (the 2026-10-28 audit, P6: no longer in the chart's summary). */
 export const HOLD_PROPOSAL = t("The {minutes}-minute hold is a proposal, not yet confirmed.", { minutes: RIDE_HOLD_MINUTES });

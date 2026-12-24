@@ -43,7 +43,7 @@ export const WATER_HELP = [
   t("Those within {along} of your route are listed under it.", { along: ALONG_ROUTE_TEXT }),
   t("Your choices here are kept on this device."),
 ];
-export const WATER_UNTREATED_HELP = t("Untreated: springs, wells and taps not marked drinkable. Filter or treat it first.");
+export const WATER_UNTREATED_HELP = t("Untreated: springs, wells and taps marked not drinkable, or not marked. Filter or treat before you drink.");
 export const WATER_ALONG_HEADING = t("Water and restrooms along your route");
 export const WATER_ALONG_NONE = t("None within {along} of your route.", { along: ALONG_ROUTE_TEXT });
 export const WATER_ALONG_NO_ROUTE = t("Plan a route to list the water and restrooms along it.");

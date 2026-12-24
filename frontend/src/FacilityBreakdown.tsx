@@ -126,7 +126,7 @@ export function FacilityBreakdown({ route, part = "all" }: { route: RouteRespons
       )}
       {notices && avoid > 0 && (
         <p className="notice avoid" role="note">
-          {t("Avoid: {distance} on roads that are legal but best avoided. Every other way is much longer.", { distance: formatDistance(avoid) })}
+          {t("Avoid: {distance} on roads that are legal but best avoided.", { distance: formatDistance(avoid) })}
         </p>
       )}
       {figures && rows.length > 0 && (

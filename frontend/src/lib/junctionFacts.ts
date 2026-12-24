@@ -45,7 +45,7 @@ export interface JunctionFacts {
 }
 
 export const FACTS_HEADING = t("What the rating rests on");
-export const ONE_RATING_NOTE = t("Tap a dot for its moves.");
+export const ONE_RATING_NOTE = t("Tap a dot to see the turns from there.");
 /** Said inside "What the rating rests on": the drill-down, not the card (simplicity review, v0.37.0). */
 export const HARDEST_APPROACH_NOTE = t("Each is rated once, for its hardest approach.");
 

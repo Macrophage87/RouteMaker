@@ -22,7 +22,6 @@ import {
   closuresUnderNames,
   CLOSURE_LINE_LAYERS,
   noticeCard,
-  noticeParts,
   noticeMarkerName,
   parkNoticesOf,
   toggleBypass,
@@ -151,13 +150,9 @@ test("a closure whose source says only \"Closed\" says it once, on its card and 
   assert.equal(closureMarkerName(bare), "Road closed. Routes go round it");
 });
 
-test("a long park notice folds its end only, never a date, a closing or a keep out, and not a word is changed", () => {
-  const tail = "Check the park's calendar for changes to ranger programs and locations.";
-  assert.deepEqual(noticeParts(`The building is closed until further notice. ${tail}`), ["The building is closed until further notice.", tail]);
-  const open = `Crews will be at work beside the trail near Joyce Rd. The work helps protect the forest and its wildlife. ${tail}`;
-  assert.deepEqual(noticeParts(open), ["Crews will be at work beside the trail near Joyce Rd. The work helps protect the forest and its wildlife.", tail], "an abbreviation ends no sentence");
-  for (const last of ["The bridge opens again to all visitors in the week of May 4.", "Follow the posted signs and never enter the marked work area.", "The lower trail is closed to all users beyond the second gate."])
-    assert.deepEqual(noticeParts(`Crews are at work. ${tail} ${last}`), [`Crews are at work. ${tail} ${last}`, ""], last);
+test("a park notice shows the agency's whole text", () => {
+  assert.equal(noticeCard(PARK).effect, PARK.text);
+  assert.equal(noticeCard(PARK).notice, true);
 });
 
 test("Route through anyway is per plan: kept while the start and end stay, forgotten on a new one, undone one by one", () => {

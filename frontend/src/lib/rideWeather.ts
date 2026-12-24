@@ -450,7 +450,7 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   // Ice.
   const glaze = firstWhere((m) => FREEZING_CODES.has(val(m.cell.code, m.p) ?? -1));
   if (glaze) {
-    out.push({ kind: "ice", rank: 1, at: glaze[0].atMs, text: !riding && atStart(glaze[0], first) ? t("Freezing rain {when}", { when: when(glaze[0], startMs, riding) }) : t("Freezing rain {when}, {where}", { when: when(glaze[0], startMs, riding), where: where(glaze[0], first, riding) }), effect: t("Tires have almost no grip on glaze."), winter: "expected" });
+    out.push({ kind: "ice", rank: 1, at: glaze[0].atMs, text: !riding && atStart(glaze[0], first) ? t("Freezing rain {when}", { when: when(glaze[0], startMs, riding) }) : t("Freezing rain {when}, {where}", { when: when(glaze[0], startMs, riding), where: where(glaze[0], first, riding) }), effect: t("Ice coats every surface. Tires have almost no grip."), winter: "expected" });
   } else {
     const ice = firstWhere((m) => {
       const temp = val(m.cell.temp_f, m.i);
@@ -533,8 +533,8 @@ function findIssues(ms: Moment[], startMs: number, paceMph: number, riding = fal
   if (past && past.endedMs !== null) {
     const amount = rainAmount(past.fell);
     const ended = lightClock(past.endedMs);
-    if (past.left >= PUDDLES_LEFT) out.push({ kind: "wet", rank: 12, at: startMs, text: t("Standing water likely: {amount} of rain, ended {time}", { amount, time: ended }) });
-    else if (past.fell >= TRAILS_SOFT) out.push({ kind: "wet", rank: 14, at: startMs, text: t("Dirt trails may be soft: {amount} of rain, ended {time}", { amount, time: ended }) });
+    if (past.left >= PUDDLES_LEFT) out.push({ kind: "wet", rank: 12, at: startMs, text: t("Standing water likely: {amount} of rain in the last day, ended {time}", { amount, time: ended }) });
+    else if (past.fell >= TRAILS_SOFT) out.push({ kind: "wet", rank: 14, at: startMs, text: t("Dirt trails may be soft: {amount} of rain in the last day, ended {time}", { amount, time: ended }) });
   }
 
   // Wind: gusts anywhere, and the headwind along the line.
