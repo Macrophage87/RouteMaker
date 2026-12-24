@@ -5,12 +5,15 @@
  * press picks and closes. Types that make no sense where the trip starts are left out (lib/ridePlaces.ts), and the
  * tiles close up. The one in use always shows, chosen.
  *
- * Loaded on first use (app/Sheets.tsx RideSheet), with its pictures and styles.
+ * Plan opens the same tiles (Stephen, 2026-12-24: "Why not just use the same ride types from Go. and then offer an info
+ * option"): `plan` adds What each does, a tile for passengers, and what Go starts on.
+ *
+ * Loaded on first use (app/Sheets.tsx RideSheet, RideTypePicker.tsx), with its pictures and styles.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
 import { RideArt } from "./rideTypeArt.tsx";
-import type { Dials } from "./lib/dials.ts";
+import { CARRYINGS, type Dials } from "./lib/dials.ts";
 import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favoriteRides.ts";
 import { t } from "./lib/i18n.ts";
 import { forgetRemovedOwn, matchingOwn, ownSetup, removeOwn, requestCreate, undoRemoveOwn, useOwnRideTypes, useRemovedOwn, type OwnRideType } from "./lib/ownRideTypes.ts";
@@ -18,7 +21,8 @@ import { PresetName } from "./lib/presetName.ts";
 import { PRESETS, presetSummary, type PresetId } from "./lib/presets.ts";
 import { offered, useRidePlaces } from "./lib/ridePlaces.ts";
 import { filterRideGroups, RideTypeSearch } from "./lib/rideTypeGroups.ts";
-import { ownSummary, RideTypeCards } from "./lib/rideTypeCards.ts";
+import { planScoped } from "./lib/planScope.ts";
+import { GoStartsOn, ownSummary, RideTypeCards, type GoDefault } from "./lib/rideTypeCards.ts";
 import "./rideTypePopup.css";
 
 const BIG: readonly PresetId[] = ["default", "novice", "fast"];
@@ -36,8 +40,10 @@ const withTransit = (id: PresetId): { name: string; said: string } =>
       ? { name: t("Bikeshare"), said: t("Bikeshare with transit") }
       : { name: t("Walk"), said: t("Walk with transit") };
 
-type Choice = { id: PresetId; own?: undefined } | { own: OwnRideType; id: PresetId };
-const keyOf = (choice: Choice) => (choice.own ? `own:${choice.own.id}` : choice.id);
+/** The Cargo ride type carrying people or pets: a tile of its own in Plan. */
+const PASSENGERS = "cargo:people";
+type Choice = { id: PresetId; own?: undefined; people?: boolean } | { own: OwnRideType; id: PresetId; people?: undefined };
+const keyOf = (choice: Choice) => (choice.own ? `own:${choice.own.id}` : choice.people ? PASSENGERS : choice.id);
 
 /** Three across; what is left over makes the last one or two rows two across, and one alone takes its row. */
 function shapeOf(i: number, n: number): string {
@@ -59,15 +65,28 @@ export interface RideTypePopupProps {
   onMore: (more: boolean) => void;
   /** More rides' search box is open. */
   searching: boolean;
-  onSettings: () => void;
+  onSettings?: () => void;
+  /** Plan's popup, not Go's. */
+  plan?: PlanParts;
 }
 
-export function RideTypePopup({ preset, dials, onPick, onPickOwn, goStartsOn, open, more, onMore, searching, onSettings }: RideTypePopupProps) {
+export interface PlanParts {
+  /** What each ride type does shows, in place of the tiles. */
+  info: boolean;
+  onInfo: (info: boolean) => void;
+  onPassengers: () => void;
+  /** Create, once the popup has closed. */
+  onCreate: () => void;
+  go?: GoDefault;
+}
+
+export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, onPick, onPickOwn, goStartsOn, open, more, onMore, searching, onSettings, plan }: RideTypePopupProps) {
   const here = useRidePlaces(open);
   const favorites = useFavoriteRides();
   const own = useOwnRideTypes().list;
   const mine = matchingOwn(own, preset, dials);
-  const inUse = mine ? `own:${mine.id}` : preset;
+  const passengers = CARRYINGS.find((load) => load.id === "people")!;
+  const inUse = mine ? `own:${mine.id}` : plan && dials.carrying === "people" ? PASSENGERS : preset;
   const scope = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const looking = more && searching;
@@ -75,6 +94,11 @@ export function RideTypePopup({ preset, dials, onPick, onPickOwn, goStartsOn, op
     if (!looking) setQuery("");
     else scope.current?.querySelector("input")?.focus();
   }, [looking]);
+  // Plan's opens on the one in use, as its list did.
+  const inPlan = plan !== undefined;
+  useEffect(() => {
+    if (inPlan && open) scope.current?.querySelector<HTMLElement>('.ride-tile[aria-pressed="true"]')?.focus();
+  }, [inPlan, open]);
 
   const tile = (choice: Choice, shape: string, words?: { name: string; said: string }, corner?: ReactNode, about?: string) => {
     const key = keyOf(choice);
@@ -87,10 +111,10 @@ export function RideTypePopup({ preset, dials, onPick, onPickOwn, goStartsOn, op
           aria-pressed={on}
           aria-label={words?.said}
           aria-describedby={about ? `ride-tile-${key}` : undefined}
-          onClick={() => (choice.own ? onPickOwn(choice.own) : onPick(choice.id))}
+          onClick={() => (choice.own ? onPickOwn(choice.own) : choice.people ? plan?.onPassengers() : onPick(choice.id))}
         >
           <RideArt id={choice.id} mine={!!choice.own} />
-          <span className="ride-tile-name">{choice.own ? choice.own.name : (words?.name ?? <PresetName id={choice.id} />)}</span>
+          <span className="ride-tile-name">{choice.own ? choice.own.name : choice.people ? passengers.label : (words?.name ?? <PresetName id={choice.id} />)}</span>
           {on && (
             <span className="ride-tile-tick" aria-hidden="true">
               <Icon name="check" size={14} />
@@ -122,12 +146,40 @@ export function RideTypePopup({ preset, dials, onPick, onPickOwn, goStartsOn, op
           </span>
         )}
       </button>
-      <button type="button" aria-haspopup="dialog" onClick={onSettings}>
-        <Icon name="gear" size={18} />
-        {t("Settings")}
-      </button>
+      {plan ? (
+        <button type="button" onClick={() => plan.onInfo(true)}>
+          <Icon name="info" size={18} />
+          {t("What each does")}
+        </button>
+      ) : (
+        <button type="button" aria-haspopup="dialog" onClick={onSettings}>
+          <Icon name="gear" size={18} />
+          {t("Settings")}
+        </button>
+      )}
     </div>
   );
+
+  if (plan?.info) {
+    const about = (name: string, heading: string, ids: readonly PresetId[]) => {
+      const list = offered(ids, here, preset);
+      return (
+        list.length > 0 && (
+          <section aria-labelledby={`ride-info-${name}`}>
+            <h3 id={`ride-info-${name}`}>{heading}</h3>
+            <RideTypeCards ids={list} preset={mine ? ("" as PresetId) : preset} onPick={onPick} idPrefix="ride-info" full />
+          </section>
+        )
+      );
+    };
+    return (
+      <div ref={scope} className="ride-popup ride-info">
+        {about("commute", t("Commute"), COMMUTE_RIDES)}
+        {about("fun", t("Fun and training"), FUN_RIDES)}
+        {about("groups", t("Groups and work"), GROUP_RIDES)}
+      </div>
+    );
+  }
 
   if (!more) {
     const small = offered(SMALL, here);
@@ -138,7 +190,7 @@ export function RideTypePopup({ preset, dials, onPick, onPickOwn, goStartsOn, op
     const extra: Choice[] = [];
     for (const key of [inUse, goStartsOn, ...favorites]) {
       const ownOne = own.find((o) => `own:${o.id}` === key);
-      const choice: Choice | null = ownOne ? { own: ownOne, id: ownSetup(ownOne).preset } : key.startsWith("own:") ? null : { id: key as PresetId };
+      const choice: Choice | null = ownOne ? { own: ownOne, id: ownSetup(ownOne).preset } : key.startsWith("own:") ? null : key === PASSENGERS ? { id: "cargo", people: true } : { id: key as PresetId };
       if (!choice || shown.has(key)) continue;
       if (key !== inUse && offered([choice.id], here).length === 0) continue;
       shown.add(key);
@@ -169,12 +221,13 @@ export function RideTypePopup({ preset, dials, onPick, onPickOwn, goStartsOn, op
   }
 
   const star = (id: PresetId) => <FavoriteStar id={id} on={favorites.includes(id)} onToggle={(which) => toggleFromPicker(which, scope.current)} />;
-  const section = (name: string, heading: string, ids: readonly PresetId[]) =>
+  const section = (name: string, heading: string, ids: readonly PresetId[], last?: Choice) =>
     ids.length > 0 && (
       <section aria-labelledby={`ride-popup-${name}`}>
         <h3 id={`ride-popup-${name}`}>{heading}</h3>
         <ul className="ride-tiles short">
-          {ids.map((id, i) => tile({ id }, shapeOf(i, ids.length), undefined, star(id), presetSummary(PRESETS.find((p) => p.id === id)!)))}
+          {ids.map((id, i) => tile({ id }, shapeOf(i, ids.length + (last ? 1 : 0)), undefined, star(id), presetSummary(PRESETS.find((p) => p.id === id)!)))}
+          {last && tile(last, shapeOf(ids.length, ids.length + 1), undefined, undefined, passengers.hint)}
         </ul>
       </section>
     );
@@ -189,18 +242,19 @@ export function RideTypePopup({ preset, dials, onPick, onPickOwn, goStartsOn, op
       ) : (
         <>
           {section("favorites", t("Favorites"), starred)}
-          <MyRides own={own} tile={tile} />
+          <MyRides own={own} tile={tile} onCreate={plan?.onCreate ?? requestCreate} />
           {section("fun", t("Fun and training"), rest(FUN_RIDES))}
-          {section("groups", t("Groups and work"), rest(GROUP_RIDES))}
+          {section("groups", t("Groups and work"), rest(GROUP_RIDES), plan && { id: "cargo", people: true })}
+          {plan?.go && <GoStartsOn go={plan.go} own={own} id="ride-types-go" />}
         </>
       )}
       {foot}
     </div>
   );
-}
+});
 
 /** The rider's own ride types (lib/ownRideTypes.ts), each with Remove, and Create. */
-function MyRides({ own, tile }: { own: readonly OwnRideType[]; tile: (choice: Choice, shape: string, words: undefined, corner: ReactNode, about: string) => ReactNode }) {
+const MyRides = planScoped(function MyRides({ own, tile, onCreate }: { own: readonly OwnRideType[]; onCreate: () => void; tile: (choice: Choice, shape: string, words: undefined, corner: ReactNode, about: string) => ReactNode }) {
   const removed = useRemovedOwn();
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => forgetRemovedOwn, []);
@@ -237,7 +291,7 @@ function MyRides({ own, tile }: { own: readonly OwnRideType[]; tile: (choice: Ch
           ),
         )}
         <li className={`ride-tile-at ${shapeOf(count - 1, count)}`}>
-          <button type="button" className="ride-tile ride-tile-new" onClick={requestCreate}>
+          <button type="button" className="ride-tile ride-tile-new" onClick={onCreate}>
             <span className="ride-art" aria-hidden="true">
               <Icon name="plus" size={30} />
             </span>
@@ -247,4 +301,4 @@ function MyRides({ own, tile }: { own: readonly OwnRideType[]; tile: (choice: Ch
       </ul>
     </section>
   );
-}
+});
