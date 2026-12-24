@@ -22,7 +22,7 @@ import {
   unpavedLayers,
   unpavedWidth,
 } from "./stressStyle.js";
-import { paintAt } from "./testSupport/paintAt.ts";
+import { outerAt, paintAt } from "./testSupport/paintAt.ts";
 import { setStressPalette } from "./lib/mapGlue.ts";
 
 type Tier = ReturnType<typeof tiersFor>[number];
@@ -104,7 +104,7 @@ test("a facility's rail is the same pattern over every tier: its dash is its own
         // The dash (a fraction of the rail layer's width) is the facility's alone.
         assert.deepEqual(dash, f.dash ?? undefined, `${f.facility} over ${tier.short}`);
         // The rail shows its width (`rail`, or `strongRail` with the switch on) beyond the casing on each side, at every tier.
-        const casing = paintAt(casings[tier.tier - 1], "line-width", { tier: tier.tier }, 14) as number;
+        const casing = outerAt(casings[tier.tier - 1], { tier: tier.tier }, 14);
         assert.ok(Math.abs((width - casing) / 2 - railWidth(f, strong)) < 1e-9, `${f.facility} over ${tier.short}: ${(width - casing) / 2}px beyond the casing`);
         assert.equal(width, facilityWidth(f, tier.width, tier.casingExtra, strong));
         if (dash) blocks.push(dash[0] * width);
@@ -116,7 +116,7 @@ test("a facility's rail is the same pattern over every tier: its dash is its own
     for (const tier of tiers) {
       const casing = casings[tier.tier - 1];
       assert.ok(!("line-dasharray" in casing.paint), `${tier.short}'s casing is solid`);
-      assert.ok((paintAt(casing, "line-width", { tier: tier.tier }, 14) as number) > tier.width, `${tier.short}'s casing hides its dashes' gaps`);
+      assert.ok(outerAt(casing, { tier: tier.tier }, 14) > tier.width, `${tier.short}'s casing hides its dashes' gaps`);
     }
   });
 });
@@ -267,11 +267,11 @@ test("a path's rail is 2 to 2.5 px at street zooms, plain and strong: lighter th
   }
   assert.equal(pathF.dash, null);
   assert.ok(protectedF.dash && laneF.dash);
-  // The same at every zoom from z14; further out it is slimmer (ZOOMED_OUT_WIDTHS, 2026-12-24).
+  // The same at z14 and z15; further out it is slimmer, and closer in it grows with its line (ZOOMED_OUT_WIDTHS, 2026-12-24).
   const layer = (facilityLayers("s") as Layer[]).find((l) => l.id === "facility-path") as Layer;
-  for (const zoom of [14, 15, 16, 18]) {
+  for (const [zoom, grown] of [[14, 1], [15, 1], [16, 1.25], [18, 1.8]]) {
     const width = paintAt(layer, "line-width", { tier: 1, facility: "path" }, zoom) as number;
-    assert.equal((width - (tiersFor("blended")[0].width + 2)) / 2, railWidth(pathF));
+    assert.ok(Math.abs((width / grown - (tiersFor("blended")[0].width + 2)) / 2 - railWidth(pathF)) < 1e-9);
   }
 });
 

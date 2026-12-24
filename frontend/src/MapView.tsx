@@ -58,7 +58,7 @@ import {
   ROUTE_LINE_WIDTH,
   sectionFeatures,
 } from "./lib/routeColours.ts";
-import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, accessibilityOn, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
+import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, accessibilityOn, closeIn, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
 import { basemapLayers as flavourLayers, mapFlavourFor, repaintLightGround } from "./lib/mapFlavour.ts";
 import { useMapFlavour } from "./useMapFlavour.ts";
 import { currentThemeChoice, themeIsDark } from "./lib/themeClock.ts";
@@ -1588,7 +1588,7 @@ export function MapView(props: Props) {
         type: "line",
         source: PLAN_LEGS_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": "#ffffff", "line-width": PLAN_LEG_WIDTH + 4 },
+        paint: { "line-color": "#ffffff", "line-width": closeIn(PLAN_LEG_WIDTH + 4) },
       });
       map.addLayer({
         id: "plan-legs-routed",
@@ -1596,7 +1596,7 @@ export function MapView(props: Props) {
         source: PLAN_LEGS_SOURCE,
         filter: ["!", ["get", "drawn"]],
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": PLAN_LEG_COLOUR, "line-width": PLAN_LEG_WIDTH },
+        paint: { "line-color": PLAN_LEG_COLOUR, "line-width": closeIn(PLAN_LEG_WIDTH) },
       });
       map.addLayer({
         id: "plan-legs-drawn",
@@ -1604,7 +1604,7 @@ export function MapView(props: Props) {
         source: PLAN_LEGS_SOURCE,
         filter: ["get", "drawn"],
         layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": PLAN_LEG_COLOUR, "line-width": PLAN_LEG_WIDTH, "line-dasharray": DRAWN_DASH },
+        paint: { "line-color": PLAN_LEG_COLOUR, "line-width": closeIn(PLAN_LEG_WIDTH), "line-dasharray": DRAWN_DASH },
       });
       const arrow = planArrowImage(iconPixelRatio());
       if (arrow && !map.hasImage(PLAN_ARROW)) map.addImage(PLAN_ARROW, arrow, { pixelRatio: iconPixelRatio() });
@@ -1632,7 +1632,7 @@ export function MapView(props: Props) {
           source: CHOICE_SOURCE,
           filter: ["==", ["geometry-type"], "LineString"],
           layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": "#ffffff", "line-width": 10, "line-opacity": CHOICE_CASING_OPACITY },
+          paint: { "line-color": "#ffffff", "line-width": closeIn(10), "line-opacity": CHOICE_CASING_OPACITY },
         }) as never,
       );
       map.addLayer({
@@ -1641,7 +1641,7 @@ export function MapView(props: Props) {
         source: CHOICE_SOURCE,
         filter: ["==", ["geometry-type"], "LineString"],
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ["get", "color"], "line-width": 6, "line-opacity": CHOICE_LINE_OPACITY },
+        paint: { "line-color": ["get", "color"], "line-width": closeIn(6), "line-opacity": CHOICE_LINE_OPACITY },
       });
       map.addSource(ROUTE_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({
@@ -1649,7 +1649,7 @@ export function MapView(props: Props) {
         type: "line",
         source: ROUTE_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ROUTE_CASING_PLAIN, "line-width": ROUTE_CASING_WIDTH, "line-opacity": ROUTE_CASING_OPACITY },
+        paint: { "line-color": ROUTE_CASING_PLAIN, "line-width": closeIn(ROUTE_CASING_WIDTH), "line-opacity": ROUTE_CASING_OPACITY },
       });
       // The route's corridor: a white band inside a wider casing, so a route drawn in the map's own
       // colours reads over the roads (routeColours.ts, routeCorridorPaint). Shown by setRouteSections.
@@ -1677,14 +1677,14 @@ export function MapView(props: Props) {
         type: "line",
         source: ROUTE_STRESS_SOURCE,
         layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": ["get", "ring"], "line-width": ["coalesce", ["get", "ringWidth"], 0], "line-opacity": 0 },
+        paint: { "line-color": ["get", "ring"], "line-width": closeIn(["coalesce", ["get", "ringWidth"], 0]), "line-opacity": 0 },
       });
       map.addLayer({
         id: "route-halo",
         type: "line",
         source: ROUTE_STRESS_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ["get", "halo"], "line-width": ["coalesce", ["get", "haloWidth"], ROUTE_HALO_WIDTH], "line-opacity": 0 },
+        paint: { "line-color": ["get", "halo"], "line-width": closeIn(["coalesce", ["get", "haloWidth"], ROUTE_HALO_WIDTH]), "line-opacity": 0 },
       });
       map.addLayer({
         id: "route-stress",
@@ -1692,7 +1692,7 @@ export function MapView(props: Props) {
         source: ROUTE_STRESS_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
         filter: solidRouteFilter() as never,
-        paint: { "line-color": ["get", "color"], "line-width": ["coalesce", ["get", "width"], ROUTE_LINE_WIDTH] },
+        paint: { "line-color": ["get", "color"], "line-width": closeIn(["coalesce", ["get", "width"], ROUTE_LINE_WIDTH]) },
       });
       // A Mass Ride's dashed sections (the cue besides colour, OWNER-DECISIONS 327).
       for (const layer of routeDashLayers()) map.addLayer(layer as never);
@@ -1708,7 +1708,7 @@ export function MapView(props: Props) {
         type: "line",
         source: ROUTE_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ROUTE_BLUE, "line-width": ROUTE_LINE_WIDTH },
+        paint: { "line-color": ROUTE_BLUE, "line-width": closeIn(ROUTE_LINE_WIDTH) },
       });
       // The route's legs drawn by hand (manual mode, v0.10.0, lib/planLegs.ts): white gaps over the line, so they
       // read dashed beside the routed legs' solid line. Not while the route is greyed for a new plan.
@@ -1718,7 +1718,7 @@ export function MapView(props: Props) {
         type: "line",
         source: ROUTE_DRAWN_SOURCE,
         layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": "#ffffff", "line-width": ROUTE_LINE_WIDTH + 1, "line-dasharray": [1.2, 1.2] },
+        paint: { "line-color": "#ffffff", "line-width": closeIn(ROUTE_LINE_WIDTH + 1), "line-dasharray": [1.2, 1.2] },
       });
       // Mountain-bike trails on the route in their trail's colour, with the map's trail signs (lib/routeTrailLayers.ts).
       addRouteTrails(map as unknown as RouteTrailsMap, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
@@ -1796,7 +1796,7 @@ export function MapView(props: Props) {
         type: "line",
         source: CLOSURE_SOURCE,
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": "#ffffff", "line-width": 9 },
+        paint: { "line-color": "#ffffff", "line-width": closeIn(9) },
       });
       map.addLayer({
         id: "closure-line",
@@ -1804,7 +1804,7 @@ export function MapView(props: Props) {
         source: CLOSURE_SOURCE,
         filter: ["==", ["get", "maybe"], 0],
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, CLOSED_RED], "line-width": 5 },
+        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, CLOSED_RED], "line-width": closeIn(5) },
       });
       map.addLayer({
         id: "closure-line-maybe",
@@ -1812,7 +1812,7 @@ export function MapView(props: Props) {
         source: CLOSURE_SOURCE,
         filter: ["==", ["get", "maybe"], 1],
         layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, CLOSED_RED], "line-width": 5, "line-dasharray": [2, 1.2] },
+        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, CLOSED_RED], "line-width": closeIn(5), "line-dasharray": [2, 1.2] },
       });
       closuresUnder(map, labelHomes.current.size > 0);
       // Under the route (before its casing), so the circle's tint never covers the line.

@@ -10,6 +10,7 @@ import {
   STRESS_TILE_LAYER,
   currentTiers,
   facilityLayerId,
+  closeIn,
   facilityWidthAt,
   stressCasingLayers,
   gapLayers,
@@ -385,7 +386,7 @@ export function routeDashLayers(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
       source: sourceId,
       filter: ["==", ["get", "key"], c.key],
       layout: { "line-join": "round" as const },
-      paint: { "line-color": c.color, "line-width": c.width, "line-dasharray": [...(c.dash as readonly number[])], "line-opacity": 0 },
+      paint: { "line-color": c.color, "line-width": closeIn(c.width), "line-dasharray": [...(c.dash as readonly number[])], "line-opacity": 0 },
     }));
 }
 
@@ -401,7 +402,7 @@ export function routeUnpavedLayer(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
     source: sourceId,
     filter: ["==", ["get", "unpaved"], true],
     layout: { "line-join": "round" as const },
-    paint: { "line-color": ["get", "halo"], "line-width": ["get", "markWidth"], "line-dasharray": [...UNPAVED_DASH] },
+    paint: { "line-color": ["get", "halo"], "line-width": closeIn(["get", "markWidth"]), "line-dasharray": [...UNPAVED_DASH] },
   };
 }
 
@@ -409,12 +410,14 @@ export function routeUnpavedLayer(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
  * A half step's dash over the route's section in the colour-blind-friendly palette (HALF_DASHED: the owner,
  * 2026-10-31, "keep dashes with the same rules"), as the map draws one: the next level's colour from the
  * feature's `halfDash`, HALF_STEP_DASH over 1.5 to 3.5 and Avoid's dash-dot over 4.5, at the section's own
- * width. Two layers, as a dash array is not data-driven. In the other palettes a half step has a colour of
+ * width. A layer a pattern, as a dash array is not data-driven. In the other palettes a half step has a colour of
  * its own and no feature carries a dash.
  */
 export function routeHalfLayers(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
   const top = ROUTE_SECTION_WIDTHS["4h"];
   return [
+    // 2.5's, as on the map (stressStyle.js HALF_OUTLINES), and 4.5's under its dash-dot.
+    { id: "route-half-outline", keys: ["2h"], dash: scaledDash(HALF_STEP_DASH, ROUTE_SECTION_WIDTHS["2h"], ROUTE_SECTION_WIDTHS["2h"] + 2) as number[], colour: "halfOutline", extra: 2 },
     { id: "route-half", keys: ["1h", "2h", "3h"], dash: HALF_STEP_DASH, colour: "halfDash", extra: 0 },
     // 4.5's dash is too close to its line (458b): its outline under it, a pixel each side, the dash scaled to it.
     { id: "route-half-top-outline", keys: ["4h"], dash: scaledDash(HALF_STEP_TOP_DASH, top, top + 2) as number[], colour: "halfOutline", extra: 2 },
@@ -425,7 +428,7 @@ export function routeHalfLayers(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
     source: sourceId,
     filter: ["all", ["==", ["get", "half"], true], ["in", ["get", "key"], ["literal", keys]]],
     layout: { "line-join": "round" as const },
-    paint: { "line-color": ["get", colour], "line-width": extra ? ["+", ["get", "width"], extra] : ["get", "width"], "line-dasharray": [...(dash as number[])], "line-opacity": 0 },
+    paint: { "line-color": ["get", colour], "line-width": closeIn(["+", ["get", "width"], extra]), "line-dasharray": [...(dash as number[])], "line-opacity": 0 },
   }));
 }
 
@@ -443,7 +446,7 @@ export function routeAvoidLayer(sourceId: string = ROUTE_STRESS_SOURCE_ID) {
     source: sourceId,
     filter: ["==", ["get", "avoid"], true],
     layout: { "line-join": "round" as const },
-    paint: { "line-color": ["get", "mark"], "line-width": ["get", "markWidth"], "line-dasharray": [...ROUTE_AVOID_MARK_DASH] },
+    paint: { "line-color": ["get", "mark"], "line-width": closeIn(["get", "markWidth"]), "line-dasharray": [...ROUTE_AVOID_MARK_DASH] },
   };
 }
 
@@ -465,8 +468,8 @@ export function routeLaneLayers(sourceId: string = ROUTE_LANES_SOURCE_ID) {
     layout: { "line-join": "round" as const, "line-cap": "butt" as const },
     paint: {
       "line-color": ["get", "color"],
-      "line-width": ["get", "width"],
-      "line-gap-width": ["get", "gap"],
+      "line-width": closeIn(["get", "width"]),
+      "line-gap-width": closeIn(["get", "gap"]),
       "line-dasharray": [...ROUTE_LANE_DASH[facility]],
       "line-opacity": 0,
     },
@@ -545,7 +548,7 @@ export function setRouteSections(
   for (const layer of routeLaneLayers()) if (!map.getLayer || map.getLayer(layer.id)) map.setPaintProperty(layer.id, "line-opacity", faded(paint.sectionOpacity));
   // A route in sections is a corridor (routeColours.ts, routeCorridorPaint); under any route the map's colours fade (overlayFade).
   const corridor = routeCorridorPaint(sections !== null, stale);
-  map.setPaintProperty("route-casing", "line-width", corridor.casingWidth);
+  map.setPaintProperty("route-casing", "line-width", closeIn(corridor.casingWidth));
   map.setPaintProperty(ROUTE_BAND_LAYER_ID, "line-opacity", faded(corridor.bandOpacity));
   // The leg drawn over the rest where the route meets itself; the layers' own order with no focus.
   if (map.setLayoutProperty) {

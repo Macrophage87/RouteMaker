@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MASS_AVOID, MASS_BANDS, MASS_LAYER_IDS } from "../massStyle.js";
-import { contrastRatio, MTB_SIGN_LAYER_ID, setAccessibility, stressOverlayLayers } from "../stressStyle.js";
+import { closeIn, contrastRatio, MTB_SIGN_LAYER_ID, setAccessibility, stressOverlayLayers } from "../stressStyle.js";
 import {
   MASS_NETWORK_DIMMED,
   ROUTE_BLUE,
@@ -129,14 +129,14 @@ test("the hazard rails and the trail names are kept at full strength under a rou
 test("setRouteSections: a Mass Ride route widens the casing, shows the band, dims the capacity roads; clearing it puts them back", () => {
   const { map, paint } = recordingMap();
   setRouteSections(map as never, MASS_ROUTE as never, false);
-  assert.equal(paint["route-casing.line-width"], ROUTE_CORRIDOR_CASING_WIDTH);
+  assert.deepEqual(paint["route-casing.line-width"], closeIn(ROUTE_CORRIDOR_CASING_WIDTH));
   assert.equal(paint[`${ROUTE_BAND_LAYER_ID}.line-opacity`], 1);
   for (const id of NETWORK) assert.equal(paint[`${id}.line-opacity`], MASS_NETWORK_DIMMED, id);
   assert.equal(paint[`${MASS_LAYER_IDS.avoid}.line-opacity`], MASS_NETWORK_DIMMED, "Avoid roads fade too: the route will not ride them");
   setRouteSections(map as never, MASS_ROUTE as never, true);
   for (const id of NETWORK) assert.equal(paint[`${id}.line-opacity`], MASS_NETWORK_DIMMED, `a stale route keeps the roads dimmed: ${id}`);
   setRouteSections(map as never, null, false);
-  assert.equal(paint["route-casing.line-width"], ROUTE_CASING_WIDTH);
+  assert.deepEqual(paint["route-casing.line-width"], closeIn(ROUTE_CASING_WIDTH));
   assert.equal(paint[`${ROUTE_BAND_LAYER_ID}.line-opacity`], 0);
   for (const id of NETWORK) assert.equal(paint[`${id}.line-opacity`], 1, id);
 });
@@ -144,7 +144,7 @@ test("setRouteSections: a Mass Ride route widens the casing, shows the band, dim
 test("setRouteSections: a default route gets the corridor too and fades the stress colours to 0.8; clearing it restores each layer's own", () => {
   const { map, paint } = recordingMap();
   setRouteSections(map as never, STRESS_ROUTE as never, false);
-  assert.equal(paint["route-casing.line-width"], ROUTE_CORRIDOR_CASING_WIDTH);
+  assert.deepEqual(paint["route-casing.line-width"], closeIn(ROUTE_CORRIDOR_CASING_WIDTH));
   assert.equal(paint[`${ROUTE_BAND_LAYER_ID}.line-opacity`], 1);
   const stress2 = LAYERS.find((l) => l.id === "stress-2")!;
   assert.deepEqual(paint["stress-2.line-opacity"], fadedOpacity(stress2.paint?.["line-opacity"], ROUTE_OVERLAY_FADE));
@@ -155,7 +155,7 @@ test("setRouteSections: a default route gets the corridor too and fades the stre
   setRouteSections(map as never, null, false);
   assert.deepEqual(paint["stress-2.line-opacity"], stress2.paint?.["line-opacity"]);
   assert.deepEqual(paint["facility-protected.line-opacity"], rails.paint?.["line-opacity"]);
-  assert.equal(paint["route-casing.line-width"], ROUTE_CASING_WIDTH);
+  assert.deepEqual(paint["route-casing.line-width"], closeIn(ROUTE_CASING_WIDTH));
   assert.equal(paint[`${ROUTE_BAND_LAYER_ID}.line-opacity`], 0);
 });
 

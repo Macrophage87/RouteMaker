@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import {
+import { HALF_OUTLINE_PX,
   DEFAULT_PALETTE,
   FACILITIES,
   FACILITY_DRAW_ORDER,
@@ -21,7 +21,7 @@ import {
   tiersFor,
 } from "./stressStyle.js";
 import { VISIONS, deltaE2000, lab, simulate } from "./testSupport/colourVision.ts";
-import { paintAt } from "./testSupport/paintAt.ts";
+import { outerAt, paintAt } from "./testSupport/paintAt.ts";
 
 type PaintLayer = { id: string; paint: Record<string, unknown>; filter?: unknown };
 import { FACILITY_CLASSES } from "./lib/facilityBar.ts";
@@ -145,13 +145,18 @@ test("the half steps' gaps keep to the harshness rule: none is much harsher than
         const layers = halfStepLayers("s", undefined, tiers) as Array<{ id: string; paint: Record<string, unknown> }>;
         for (let tier = 1; tier <= 4; tier += 1) {
           const half = halfStep(tier, tiers)!;
-          const edge = layers.find((l) => l.id === `stress-half-outline-${tier}`)!.paint;
-          const [line, inner] = [edge["line-width"] as number, edge["line-gap-width"] as number];
+          const edge = layers.find((l) => l.id === `stress-half-outline-${tier}`)!;
+          const over = layers.find((l) => l.id === `stress-half-${tier}`)!;
           // What the drawn layers leave between the dashes: the level's own gap line where the edge is open, else the edge.
-          const seen = inner >= half.width ? tiers[tier - 1].gap! : half.outline!;
+          const seen = (paintAt(edge, "line-gap-width", {}, 15) as number) >= half.width ? tiers[tier - 1].gap! : half.outline!;
           assert.equal(half.gap, seen, `${name} ${tier}.5: what the key says shows is what is drawn`);
-          // The edge reaches as far out either way.
-          assert.equal(inner > 0 ? inner + 2 * line : line, half.outlineWidth, `${name} ${tier}.5's edge`);
+          // At every zoom, as the widths grow closer in: the open edge clears its line, so no near-black bead shows between
+          // the dashes, and the edge reaches as far out either way.
+          for (const [zoom, grown] of [[15, 1], [15.5, 1.125], [16, 1.25], [17, 1.5], [18, 1.8]]) {
+            const gap = paintAt(edge, "line-gap-width", {}, zoom) as number;
+            if (tier === 2) assert.ok(Math.abs(gap - (paintAt(over, "line-width", {}, zoom) as number)) < 1e-9, `${name} 2.5 z${zoom}: open ${gap}`);
+            assert.ok(Math.abs(outerAt(edge, {}, zoom) - half.outlineWidth * grown) < 1e-9, `${name} ${tier}.5's edge z${zoom}`);
+          }
           const h = harshness({ ...half, casing: half.outline, gap: seen, dash: half.dash[1] ? half.dash : null } as unknown as Tier);
           const beside = Math.max(harshness(tiers[tier - 1]), harshness(tiers[tier]));
           t.diagnostic(`${name} ${tier}.5: ${h.toFixed(2)}, beside it ${beside.toFixed(2)}`);
@@ -160,6 +165,23 @@ test("the half steps' gaps keep to the harshness rule: none is much harsher than
         }
         assert.equal(halfStep(2, tiers)!.gap, "#7a8fa3", `${name}: LTS 2's steel blue`);
       }
+    }
+  }
+});
+
+test("the accessibility palette's 2.5 dash has its navy outline and is still no harsher than LTS 3 (2026-12-24)", (t) => {
+  for (const strong of [false, true]) {
+    const tiers = tiersFor("cvd", strong) as Tier[];
+    const half = halfStep(2, tiers)!;
+    // The outline is a pixel each end of the dash: its share of the line, times its contrast with the line, as `harshness`.
+    const share = (2 * HALF_OUTLINE_PX) / (half.width * half.dash.reduce((a: number, b: number) => a + b, 0));
+    const h = share * contrastRatio(half.outline!, half.line);
+    t.diagnostic(`cvd${strong ? " strong" : ""} 2.5 ${h.toFixed(2)}, LTS 3 ${harshness(tiers[2]).toFixed(2)}`);
+    assert.ok(h <= harshness(tiers[2]), `${h.toFixed(2)}`);
+    // The dash alone is close to the line in the weakest vision; its outline is 3:1 from both in every one.
+    for (const vision of VISIONS) {
+      const seen = (hex: string) => simulate(hex, vision);
+      assert.ok(contrastRatio(seen(half.outline!), seen(half.line)) >= 3, `${vision}: outline on the line`);
     }
   }
 });
@@ -405,7 +427,8 @@ test("the rails' colours go dark to light: path, protected, painted", () => {
 test("the ring and the gap line are not drawn where the line is faint (z12-13, alleys), and are at z14", () => {
   const layers = [...(ringLayers("s") as PaintLayer[]), ...(gapLayers("s") as PaintLayer[])];
   // Two-tone LTS 3's ring (371) and Avoid's (2026-10-31; LTS 4's red has none since).
-  assert.deepEqual(layers.map((l) => l.id), ["stress-ring-3", "stress-ring-5", "stress-gap-2"]);
+  // Every dashed tier has a gap line since 2026-12-24: a busy one's, in its edge's color, fills the ring its edge is now.
+  assert.deepEqual(layers.map((l) => l.id), ["stress-ring-3", "stress-ring-5", "stress-gap-2", "stress-gap-3", "stress-gap-4", "stress-gap-5"]);
   for (const layer of layers) {
     const tier = Number(layer.id.split("-").pop());
     const busy = tier >= 3;

@@ -24,7 +24,7 @@ import {
   stressLayers,
   tiersFor,
 } from "./stressStyle.js";
-import { paintAt } from "./testSupport/paintAt.ts";
+import { outerAt, paintAt } from "./testSupport/paintAt.ts";
 import { VISIONS, adjacentDeltas, closestPair, deltaE2000, simulate } from "./testSupport/colourVision.ts";
 import {
   ROUTE_AVOID_MAGENTA,
@@ -448,14 +448,16 @@ test("the casing layers carry the edge exactly where the line is faint: z12-13 b
       if (faint) {
         assert.equal(paintAt(lines[i], "line-opacity", props, zoom), FAINT.opacity, where);
         assert.equal(opacity, FAINT.edgeOpacity, where);
-        assert.equal(width, FAINT.edgePx, where);
+        // A pixel, and from z16 it grows with the line (ZOOMED_OUT_WIDTHS, 2026-12-24).
+        assert.equal(width, FAINT.edgePx * (zoom >= ALLEY_MIN_ZOOM ? 1.25 : 1), where);
         assert.ok(Math.abs((gap as number) - lineWidth) < 1e-9, `${where}: the ring sits against the line (gap ${gap}, line ${lineWidth})`);
         assert.equal(colour, faintEdgeColour(tier), where);
       } else {
         assert.equal(opacity, 1, where);
-        assert.equal(gap, 0, where);
+        // A busy road's edge is a ring too since 2026-12-24, tucked under its line, so its width can grow smoothly.
+        assert.equal(gap, busy ? lineWidth - 1 : 0, where);
         // These states carry no `dense`, as a rural road or an older tile, so the city ladder leaves them be.
-        assert.equal(width, tier.width + 2, where);
+        assert.equal(outerAt(casings[i], props, zoom), tier.width + 2, where);
         assert.equal(colour, tier.casing, where);
       }
     }
@@ -504,7 +506,7 @@ test("the map adds the route's halo between its casing and its sections, coloure
   assert.ok(at("route-casing") >= 0 && at("route-casing") < at("route-halo") && at("route-halo") < at("route-stress"));
   const halo = mapView.slice(at("route-halo"), at("route-stress"));
   assert.match(halo, /"line-color": \["get", "halo"\]/);
-  assert.match(halo, /"line-width": \["coalesce", \["get", "haloWidth"\], ROUTE_HALO_WIDTH\]/);
+  assert.match(halo, /"line-width": closeIn\(\["coalesce", \["get", "haloWidth"\], ROUTE_HALO_WIDTH\]\)/);
   const legendSource = readFileSync(new URL("./FacilityBreakdown.tsx", import.meta.url), "utf8");
   const casingAt = legendSource.indexOf("stroke={casing}");
   const haloAt = legendSource.indexOf("stroke={row.halo}");
