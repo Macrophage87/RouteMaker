@@ -120,6 +120,23 @@ test("closest: the nearest dock by bike from here becomes the detour; none or no
   assert.deepEqual(down, { ok: false, said: DOCK_UNAVAILABLE });
 });
 
+test("in place of a full drop-off dock: the nearest to it with room, not the rider's nearest nor the full one", async () => {
+  // The full dock's count may be unknown by now: still never itself.
+  const docks = [dock("rider", -77.031, 38.9005, 4), dock("full", end[0], end[1], 9), dock("farther", -77.03, 38.925, 5), dock("next", -77.031, 38.9205, 3)];
+  const boxes: string[] = [];
+  const out = await findDock({
+    here,
+    end,
+    remainingM: 2200,
+    docks: async (path) => (boxes.push(path), answer(docks)),
+    request: async (_from, places) => ({ ok: true, answer: { by: "riding", places: places.map((p) => ({ distance_m: p.id === "dock-rider" ? 150 : 2500, time_s: 500 })) } }),
+    full: { at: end, name: "Dock full" },
+  });
+  assert.equal(out.ok && out.dock.place.title, "Dock next");
+  assert.match(out.said, /^Riding to Dock next, 1\.6 mi \(2\.5 km\) by bike/, "how far it is from the rider");
+  assert.match(decodeURIComponent(boxes[0]), /38\.9(?:05|35)/, "looked for round the full dock");
+});
+
 test("shortest detour: the dock that adds least to the ride (here to dock, dock to end, less the ride left)", async () => {
   // "behind" is closest to the rider but back the way; "ahead" is a little farther but on the way.
   const docks = [dock("behind", -77.03, 38.899, 4), dock("ahead", -77.03, 38.905, 4)];

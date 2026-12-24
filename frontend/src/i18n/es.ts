@@ -2629,6 +2629,7 @@ export const ES: Readonly<Record<string, string>> = {
   "{system} {time} {source} · {minutes} min spare": "{system} {time} ({source}) · {minutes} min de sobra",
   "{system} {time} {source} leaves in {minutes} minutes.": "El {system} {time} ({source}) sale en {minutes} minutos.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "Puede que pierdas el {system} {time} ({source}). Planeando la siguiente salida.",
+  "The {system} {time} {source} may have left.": "Puede que el {system} {time} ({source}) ya haya salido.",
   "None of your points is on federal land.": "Ninguno de tus puntos está en terreno federal.",
   "Home moved to your account.": "Casa se movió a tu cuenta.",
   "Your account's Home is unchanged.": "La Casa de tu cuenta no cambió.",

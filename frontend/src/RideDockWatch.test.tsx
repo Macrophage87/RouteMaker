@@ -44,6 +44,8 @@ function lineRoute(from: LonLat, to: LonLat, preset: string, extra: Partial<Rout
 const PICKUP: WatchedDock = { at: along(0), name: "4th & E St NW" };
 const DROPOFF: WatchedDock = { at: along(2000), name: "Union Station" };
 const ROOM: WatchedDock = { at: along(1300, 100), name: "3rd & H St NE" };
+/** Room too, right by the rider as the drop-off is found full, and far from it. */
+const BY_RIDER: WatchedDock = { at: along(850, 40), name: "5th & E St NW" };
 const FINISH = along(2000, -300);
 const dockStop = (d: WatchedDock, docks: number) => ({ kind: "dock", name: d.name, lon: d.at[0], lat: d.at[1], availability: "known", bikes_available: 5, docks_available: docks });
 
@@ -145,11 +147,11 @@ async function shareRide(
   return { screen, asked, looked, fix, wait, until, done };
 }
 
-test("riding to a drop-off dock that fills: said and shown once, and the bike leg ends at the closest dock with room, the walk on from there", async () => {
+test("riding to a drop-off dock that fills: said and shown once, and the bike leg ends at the dock with room nearest that one, not the rider, the walk on from there", async () => {
   // The dock fills once the rider is under way: a watch tick before the first fix would find no position.
   let full = false;
   const r = await shareRide(shareRoute(false), (url, body) => {
-    if (url.startsWith("/api/bikeshare/docks")) return json(docksAnswer([{ dock: DROPOFF, classic: 9, docks: full ? 0 : 5 }, { dock: ROOM, classic: 2, docks: 6 }]));
+    if (url.startsWith("/api/bikeshare/docks")) return json(docksAnswer([{ dock: DROPOFF, classic: 9, docks: full ? 0 : 5 }, { dock: ROOM, classic: 2, docks: 6 }, { dock: BY_RIDER, classic: 2, docks: 9 }]));
     if (url === "/api/route" && body?.points) {
       const [from, to] = body.points;
       if (body.preset === "walk") return json(lineRoute(from, to, "walk", { transit: { mode: "walk", key: "w", options: [], steps: [{ mode: "walk", text: "Walk.", seconds: 300, wait_s: 0, to: null, lines: [], with_bike: false, route_line: true, coordinates: [], turns: [] }], departure: null, credits: [], notes: [] } as never }));
