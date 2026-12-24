@@ -81,6 +81,7 @@ test("a saved route ending at a station keeps its end, though another way in is 
 
 test("a download is checked for closures at the plan's Leave at", async () => {
   const page = await openApp({ mode: "plan", hash: FOUR, answer: site() });
+  await page.until(() => page.all("button", "Download GPX")[0]);
   await press(page, /^Ride settings/);
   const when = await page.until(() => page.all("combobox").find((el) => el.textContent?.includes("Leave at")));
   await choose(when, "start");
