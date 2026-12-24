@@ -10515,10 +10515,27 @@ def _route_summary(row) -> dict:
         "archived_at": row.archived_at.isoformat() if row.archived_at else None,
         "opened_at": row.opened_at.isoformat() if row.opened_at else None,
         "replaced_by": row.replaced_by_id,
-        # The row's sketch, climb, quiet share and street names (core.route_sketch); null before
-        # they are made.
+        # The row's sketch, climb, quiet share, street names, start and end (core.route_sketch);
+        # null before they are made.
         "figures": row.figures,
     }
+
+
+def _line_ends():
+    """A line's first and last vertex as the database reads them from it, so the line itself (a
+    megabyte, for a long file) is never sent here."""
+    from django.db.models.fields.json import KeyTransform
+
+    return KeyTransform(0, "line"), KeyTransform(-1, "line")
+
+
+def _keep_figures(row, figures: dict) -> None:
+    """Keeps a listed saved route's figures. An update, not a save: the route's own updated_at
+    stays as the rider left it. Only while the figures are as read, so a version saved meanwhile
+    keeps its own."""
+    was = {"figures__isnull": True} if row.figures is None else {"figures": row.figures}
+    type(row).objects.filter(pk=row.pk, **was).update(figures=figures)
+    row.figures = figures
 
 
 def _route_full(row) -> dict:
@@ -10560,26 +10577,17 @@ def saved_routes_list(request):
     )
     listed = list(rows.defer("line", "answer", "gpx"))
     # A route saved before its figures were kept gets them now, once, its line and answer read this
-    # one time (core.route_sketch). One that lacks only its streets has them added from its answer:
-    # its sketch is kept, as drawing 200 again takes many seconds.
+    # one time (core.route_sketch). One that lacks only its streets and ends has them added from
+    # its answer and its line's first and last vertex, which the database takes from the line.
     unmade = {r.pk: r for r in listed if not route_sketch.made(r.figures)}
     whole = [pk for pk, r in unmade.items() if r.figures is None]
-    for pks, fields in ((whole, ("line", "answer")), (unmade.keys() - whole, ("answer",))):
-        if not pks:
-            continue
-        # A few at a time (a full account's first read after the figures came is 200 lines).
-        for full in SavedRoute.objects.filter(pk__in=pks).only("pk", *fields).iterator(20):
-            row = unmade[full.pk]
-            if row.figures is None:
-                was = {"figures__isnull": True}
-                figures = route_sketch.figures(full.line, full.answer)
-            else:
-                was = {"figures": row.figures}
-                figures = {**row.figures, "streets": route_sketch.streets(full.answer)}
-            # An update, not a save: the route's own updated_at stays as the rider left it. Only
-            # while the figures are as read, so a version saved meanwhile keeps its own.
-            SavedRoute.objects.filter(pk=full.pk, **was).update(figures=figures)
-            row.figures = figures
+    # A few at a time (a full account's first read after the figures came is 200 lines).
+    for full in SavedRoute.objects.filter(pk__in=whole).only("pk", "line", "answer").iterator(20):
+        _keep_figures(unmade[full.pk], route_sketch.figures(full.line, full.answer))
+    if len(whole) < len(unmade):
+        partly = SavedRoute.objects.filter(pk__in=unmade.keys() - whole)
+        for pk, *found in partly.values_list("pk", "answer", *_line_ends()).iterator(20):
+            _keep_figures(unmade[pk], route_sketch.added(unmade[pk].figures, *found))
     return _private(
         JsonResponse(
             {
@@ -11629,9 +11637,11 @@ def my_drafts(request):
     2026-11-09: "They should be listed just like saved routes, just ones that disappear"), with
     when it goes. Opened by its link's id (GET /api/shared-routes/{id}); saved with POST
     /api/me/routes and `from_draft`."""
+    from . import route_sketch
     from .connector import linked_revision, newest_drafts
     from .models import ConnectorDraft, SharedRoute
 
+    first, last = _line_ends()
     newest = newest_drafts(ConnectorDraft.objects.filter(user=request.user))
     drafts = [row for row in map(linked_revision, newest) if row is not None]
     links = {
@@ -11645,6 +11655,7 @@ def my_drafts(request):
         .only(
             "pk", "name", "source", "distance_m", "inputs", "last_opened_at", "connector_draft_id"
         )
+        .annotate(first=first, last=last)
     }
     out = []
     for draft in drafts:
@@ -11662,6 +11673,8 @@ def my_drafts(request):
                 # Its link's last open (written at most once a day), for the list's order.
                 "opened_at": max(link.last_opened_at, draft.created_at).isoformat(),
                 "expires_at": (draft.created_at + ConnectorDraft.KEPT).isoformat(),
+                # As a saved route's figures.ends: Load route puts versions of a trip together.
+                "ends": route_sketch.ends(link.first, link.last),
             }
         )
     return _private(JsonResponse({"drafts": out}))

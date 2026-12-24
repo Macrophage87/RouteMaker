@@ -60,6 +60,12 @@ export function calmPercent(stress: RouteResponse["stress_m"] | undefined): numb
   return percents[0] + percents[1];
 }
 
+/** Plan's "99% quiet": calmPercent, but never 100 with any busy road (LTS 3 or more) on the route, however short. */
+export function quietPercent(stress: RouteResponse["stress_m"] | undefined): number | null {
+  const calm = calmPercent(stress);
+  return calm !== null && busyMetres(stress) > 0 ? Math.min(calm, 99) : calm;
+}
+
 /** The metres on LTS 4 and on roads marked legal but best avoided. */
 export function heavyMetres(stress: RouteResponse["stress_m"] | undefined): number {
   return metres(stress, "4") + metres(stress, "5");
@@ -177,8 +183,8 @@ export function waitFigure(seconds: number | null | undefined): string {
 export function quickFigures(
   route: Pick<RouteResponse, "stress_m" | "facility_m" | "intersections"> &
     Partial<Pick<RouteResponse, "description" | "junction_delay_s" | "stress_spans">>,
+  calm: number | null = calmPercent(route.stress_m),
 ): QuickFigure[] {
-  const calm = calmPercent(route.stress_m);
   const heavy = heavyMetres(route.stress_m);
   const path = metres(route.facility_m, "path");
   return [
