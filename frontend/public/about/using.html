@@ -1135,7 +1135,7 @@ turns its graph on or off and says so; More stays open, and the graphs change on
 one distance axis, with a strip marking turns, stops (each its icon, or its number in a disc) and busy junctions; on a shared ride they reach back to the last rider,
 each rider a dot. Stress is not a graph but a thin ribbon under the turns, in the map's stress colors, with no
 numbers and half steps dashed as on the map, so it fits beside Elevation. On a mountain-bike trail it takes the trail's
-map color (green, blue, black or red, and brown unrated) with stones along both edges, brown for now and in the trail's blaze color from the next map update. An Avoid stretch keeps its
+map color (green, blue, black or red, and brown unrated) with stones along both edges, in the trail's blaze color, or brown with no blaze. An Avoid stretch keeps its
 magenta, and a stretch above LTS 3 shorter than 0.1 mi [160 m] is drawn the ribbon's full height, over the lane and
 trail markings, so it stands out. Along its top and
 bottom edges run the map's rails: solid purple (pale violet on the dark map) for a trail, teal (cyan there) blocks for a protected bike lane and dots for a painted
@@ -1590,9 +1590,9 @@ allowed. An estimate says "estimated". Each line's (i) gives its source (and yea
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
 <li><strong>Details and sources</strong> has the rest: shoulder, bike lane width, parking beside the lane, and the setting, such
 as "Suburban: about 1,600 people and about 390 jobs within half a mile" (from the 2020 Census and the
-Census Bureau's job counts). Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural. The band is a label only; whether the road is urban or rural, from Census
+Census Bureau's job counts). Where a road has no counts, the line says just Urban or Rural. The band is a label only; whether the road is urban or rural, from Census
 urban areas <span class="cite">(<a href="#ref-12" aria-label="Source 12">12</a>)</span>, is what the level reads. In DC, pavement from DDOT's survey
-shows too; it does not change the level either. From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only. From the next map update, a road nobody counted shows an estimate, marked as one. Paths and trails have no facts.</li>
+shows too; it does not change the level either. DDOT's bus lanes show too, and that bikes may use them; information only. From the next map update, a road nobody counted shows an estimate, marked as one. Paths and trails have no facts.</li>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong> and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
 <li><strong>Street View</strong>, the newest Mapillary photo facing along the road where there is one <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span>, and <strong>Edit in
@@ -2235,17 +2235,17 @@ default).</li>
 </div></details>
 <h2 id="sources">Sources</h2>
 <ol class="refs">
-  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/courseFiles.ts">courseFiles.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.49.1).</li>
+  <li id="ref-1">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/frontend/src/app/Go.tsx">Screens</a> (frontend/src/app/Go.tsx), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/frontend/src/app/Planner.tsx">Planner.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/frontend/src/RideMode.tsx">RideMode.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/frontend/src/GpxPanel.tsx">GpxPanel.tsx</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/frontend/src/courseFiles.ts">courseFiles.ts</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/frontend/src/app/Sheets.tsx">Sheets.tsx</a> (v0.50.0).</li>
   <li id="ref-2">NOAA Global Monitoring Laboratory. <a href="https://gml.noaa.gov/grad/solcalc/">Solar Calculator</a>. U.S. public domain.</li>
   <li id="ref-3">TopoGrafix. <a href="https://www.topografix.com/GPX/1/1/">GPX 1.1 schema</a> (1.1, 2004).</li>
   <li id="ref-4">Garmin. <a href="https://developer.garmin.com/fit/">FIT SDK: courses and course points</a>.</li>
   <li id="ref-5">District of Columbia. <a href="https://311.dc.gov/citizen/s/">DC 311 online</a>.</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/mobile/README.md">The Android app</a> (mobile/README.md) (v0.49.1).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/mobile/README.md">The Android app</a> (mobile/README.md) (v0.50.0).</li>
   <li id="ref-7">Google. <a href="https://github.com/google/open-location-code/blob/main/Documentation/Specification/specification.md">Open Location Code Specification</a>.</li>
   <li id="ref-8">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
   <li id="ref-9">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
-  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/lib/geocode.ts">Search and weather rounding</a> (frontend/src/lib/geocode.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/src/core/weather.py">src/core/weather.py</a> (v0.49.1).</li>
-  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/src/core/calmer_later.py">The later calmer-route look and its corridors</a> (src/core/calmer_later.py) (v0.49.1).</li>
+  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/frontend/src/lib/geocode.ts">Search and weather rounding</a> (frontend/src/lib/geocode.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/core/weather.py">src/core/weather.py</a> (v0.50.0).</li>
+  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/core/calmer_later.py">The later calmer-route look and its corridors</a> (src/core/calmer_later.py) (v0.50.0).</li>
   <li id="ref-12">U.S. Census Bureau. <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">TIGER/Line Shapefiles, 2020 Urban Areas</a> (2024). U.S. public domain.</li>
   <li id="ref-13">Mapillary. <a href="https://www.mapillary.com/developer/api-documentation">API Documentation (API v4, images)</a>.</li>
   <li id="ref-14">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
@@ -2257,13 +2257,13 @@ default).</li>
   <li id="ref-20">Fielding, Nottingham and Reschke. <a href="https://www.rfc-editor.org/rfc/rfc9110#section-7.1">HTTP Semantics</a> (RFC 9110, section 7.1, 2022). IETF.</li>
   <li id="ref-21">Morris Dworkin. <a href="https://csrc.nist.gov/pubs/sp/800/38/d/final">Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</a> (NIST SP 800-38D, 2007). National Institute of Standards and Technology.</li>
   <li id="ref-22">W3C Web Application Security Working Group. <a href="https://www.w3.org/TR/webcrypto/">Web Cryptography API Level 2</a> (Working Draft, AES-GCM and HKDF, 2026). W3C.</li>
-  <li id="ref-23">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.49.1).</li>
-  <li id="ref-24">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.49.1/src/core/feedback.py">Send feedback</a> (src/core/feedback.py) (v0.49.1).</li>
+  <li id="ref-23">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.50.0).</li>
+  <li id="ref-24">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/core/feedback.py">Send feedback</a> (src/core/feedback.py) (v0.50.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/accessibility.html">Accessibility</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.49.1. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.50.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>
