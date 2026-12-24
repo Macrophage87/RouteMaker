@@ -136,7 +136,6 @@ lib/routeChoice.test.ts
 lib/routeColours.test.ts
 lib/routeCorridor.test.ts
 lib/routeDescription.test.ts
-lib/routeMiles.test.ts
 lib/routeNotes.test.ts
 lib/routeScheduler.test.ts
 lib/sameRide.test.ts
