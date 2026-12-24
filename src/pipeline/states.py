@@ -140,7 +140,7 @@ def lawless_states(state_of: dict[int, str]) -> list[str]:
     return sorted({s for s in state_of.values() if state_law.law(s) is None})
 
 
-# The outlines of the cities with a speed default of their own (`state_law.PLACE_LAW`), by
+# The outlines of the cities with a law of their own (`state_law.PLACE_LAW`), by
 # `code`: US Census places, simplified to about 30 ft (docs/SOURCES.md).
 PLACE_OUTLINES = Path(__file__).resolve().parents[1] / "core" / "geodata" / "place-outlines.geojson"
 

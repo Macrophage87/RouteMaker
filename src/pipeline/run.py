@@ -2933,11 +2933,14 @@ def _sidewalks_only_a_trail_reaches(ways: list, nobike: trail_closures.TrailClos
     return found
 
 
-def walk_barred_sidewalks(nobike: trail_closures.TrailClosures, ways: Collection) -> None:
+def walk_barred_sidewalks(
+    nobike: trail_closures.TrailClosures, ways: Collection, opened: Collection[int] = frozenset()
+) -> None:
     """Walk the sidewalks the law bars riding on (`pipeline.business_districts`) that carry a trail,
     or a ridden link, on to the open network, so the law's closure strands no trail. A link
     reaches only 160 ft (`trail_closures.add_sidewalk_rides`); this is the further reach
-    `calm_road_sidewalks` keeps, on foot."""
+    `calm_road_sidewalks` keeps, on foot. A sidewalk open to bicycles, by its tag or in `opened`
+    (a signed bicycle route), counts as a trail here: many side paths are mapped as one."""
     ways = list(ways)
     barred = {w for w, r in nobike.reasons.items() if r in business_districts.WALKABLE}
     if not barred:
@@ -2946,8 +2949,15 @@ def walk_barred_sidewalks(nobike: trail_closures.TrailClosures, ways: Collection
     links = {
         way.osm_id
         for way in ways
-        if way.osm_id in nobike.sidewalk_links
-        and way.tags.get("footway") not in sidewalks.CROSSWALK_KINDS
+        if way.tags.get("footway") not in sidewalks.CROSSWALK_KINDS
+        and (
+            way.osm_id in nobike.sidewalk_links
+            or (
+                way.osm_id not in nobike.reasons
+                and way.tags.get("footway") == "sidewalk"
+                and (way.osm_id in opened or sidewalks.bicycle_open(way.tags))
+            )
+        )
     } | _sidewalks_only_a_trail_reaches(ways, nobike)
     walked = _calm_sidewalks_a_trail_needs(
         ways, barred, nobike.sidewalk_rides | nobike.walk_links, links, set(nobike.reasons)
@@ -5503,7 +5513,7 @@ def build_handlers(
         context.short_links = nobike.short_links
         context.short_links_mtb = nobike.short_links_mtb
         trail_closures.add_sidewalk_rides(nobike, context.ways)
-        walk_barred_sidewalks(nobike, context.ways)
+        walk_barred_sidewalks(nobike, context.ways, opened)
         trail_closures.add_station_links(nobike, context.ways, context.station_ways_in)
         trail_closures.add_platform_walks(nobike, context.ways, context.platform_nodes)
         trail_closures.add_aisle_links(nobike, context.ways)

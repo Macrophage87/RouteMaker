@@ -339,8 +339,7 @@ STATE_LAW: dict[str, StateLaw] = {
 # alley or track keeps the generic table's lower figure, as in every state. Boston: 25 since
 # 2017-01-09 on any way in a thickly settled or business district that is not a state highway; OSM
 # does not say which are, so a trunk road keeps the generic table's figure. Philadelphia: the
-# state's speeds, and no sidewalk riding (over age 12), as in New York City (but for a child on
-# small wheels).
+# state's speeds. It and New York City bar adults from riding on sidewalks.
 # A new city is an entry here and its outline in that file.
 PLACE_LAW: dict[str, StateLaw] = {
     law.code: law

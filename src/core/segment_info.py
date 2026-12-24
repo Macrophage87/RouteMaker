@@ -124,8 +124,8 @@ BUSINESS_SIDEWALK_SOURCE = (
 )
 # A state's or city's bar on riding any sidewalk (`pipeline.business_districts.banned`).
 BANNED_SIDEWALK_SOURCE = (
-    "Philadelphia Code 12-808; New York City, 34 RCNY 4-07(c)(3); New Hampshire, RSA 265:26-a and"
-    " 265:143"
+    "Philadelphia Code 12-808, as the city's bicycle map states it; New York City, 34 RCNY"
+    " 4-07(c)(3); New Hampshire, our reading of RSA 265:26-a and 265:143"
 )
 NEXT_UPDATE = "Available after the next data update"
 
@@ -1596,7 +1596,7 @@ ACCESS_SHORT = {
     "impassable": "mapped as impassable",
     "cbd_sidewalk": "downtown sidewalk",
     "business_sidewalk": "business-district sidewalk (state law)",
-    "banned_sidewalk": "sidewalk riding banned",
+    "banned_sidewalk": "sidewalk (city or state law)",
     "zoo": "National Zoo path",
     "escalator": "escalator",
     "singletrack": "mountain-bike singletrack",

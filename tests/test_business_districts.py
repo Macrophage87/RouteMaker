@@ -174,6 +174,18 @@ def test_a_banned_sidewalk_is_closed_and_walked_only_where_a_trail_needs_it() ->
     assert not result.sidewalk_rides
 
 
+@pytest.mark.parametrize("tags", [{"bicycle": "designated"}, {"bicycle": "yes"}, {}])
+def test_a_side_path_mapped_as_a_sidewalk_is_walked_on_to_the_street_too(tags) -> None:
+    """By its tag, or (with none) by the signed bicycle route it is on."""
+    _trail, closed, street, _next = street_and_trail(400)
+    side_path = way(10, {**SIDEWALK, **tags}, (-900, 25), (0, 25), nodes=[1, 2])
+    ways = [side_path, closed, street]
+    result = tc.closures(ways, {}, [], banned={11})
+    tc.add_sidewalk_rides(result, ways)
+    run.walk_barred_sidewalks(result, ways, opened={10})
+    assert result.walk_links == {11} and not result.reasons
+
+
 # --- What the closure does to the ridden network ---------------------------------------
 
 

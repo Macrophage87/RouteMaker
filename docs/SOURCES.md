@@ -685,8 +685,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   (<https://www.phila.gov/media/20220511131100/Bicycle-Map_2022.pdf>): "If you are over the age of
   12, sidewalk riding is illegal". The code itself was not read.
 - New York City, 34 RCNY 4-07(c)(3) and Administrative Code 19-176, in the city's rules summary
-  (<https://www.nyc.gov/html/dot/downloads/pdf/bicyclerules-english.pdf>): not "unless sign
-  allows", or the rider is 12 or younger on wheels under 26 inches.
+  (<https://www.nyc.gov/html/dot/downloads/pdf/bicyclerules-english.pdf>): no riding on
+  sidewalks "unless sign allows", or unless the rider is 12 or younger on wheels under 26 inches.
 - New Hampshire, RSA 265:26-a (<https://gc.nh.gov/rsa/html/XXI/265/265-26-a.htm>): "No person
   shall drive any vehicle upon a sidewalk"; RSA 265:143 gives a rider a driver's duties. The
   statute does not name bicycles; the state's 2009 rider brochure cites it for "don't ride on
