@@ -11,6 +11,7 @@ import type { RouteResponse } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { formatDistanceChange, formatDuration } from "./format.ts";
 import { hasCorridors } from "./candidates.ts";
+import { t } from "./i18n.ts";
 import { NEIGHBOUR_NAME } from "./neighbours.ts";
 import { routeCasing } from "./routeColours.ts";
 
@@ -54,7 +55,7 @@ export function choiceColours(picked: RouteResponse | null): string[] | null {
 
 /** A route's name on the map: "Your route", "More direct", "Calmer", "Route 2". */
 export function choiceName(route: RouteResponse, index: number): string {
-  if (index === 0) return "Your route";
+  if (index === 0) return t("Your route");
   if (route.neighbour) return NEIGHBOUR_NAME[route.neighbour.kind];
   return `Route ${index + 1}`;
 }

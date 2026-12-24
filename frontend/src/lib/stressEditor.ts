@@ -237,7 +237,7 @@ export function sliderHelp(halfSteps: boolean): string {
     : "1 is the calmest, 5 is Avoid. Use the arrow keys to change the level; Home goes to 1 and End to 5.";
 }
 export const HALF_STEP_HELP =
-  "Half steps (1.5, 2.5, 3.5, 4.5) look like the level below on the map, with a dash of the next level's colour from street level. Routes count them halfway between the two levels.";
+  "Half steps (1.5, 2.5, 3.5, 4.5) look like the level below on the map, with a dash of the next level's color from street level. Routes count them halfway between the two levels.";
 export const HALF_STEPS_LATER = "Half steps arrive with the next data update.";
 
 /** The slider's step: half a level where the data can hold it, else a whole level. */
