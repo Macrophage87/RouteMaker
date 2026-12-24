@@ -6943,6 +6943,9 @@ python manage.py ratings_set compare /data/sets/ratings-1 db --out /data/compare
   and dates included (an account that is gone is left blank), and so do the retirements, so an old
   override file still cannot bring a withdrawn row back. Without it, reasons, some notes, counts and
   retirements are missing and every date is the day the set was made: do not build a map from that.
+- **Replace** (`ratings_set replace FOLDER --private P --lacks FILE`) puts a whole set in place of the
+  ratings already there, in one transaction, and refuses to lose any: the cloud box's
+  `--ratings-set` ("A map too large for this PC").
 - **Compare** takes two of: a set's folder, `db`, `db:NAME` (another database on the same server) or
   `db:NAME/SCHEMA`. It writes `same`, `only-in-a`, `only-in-b` and `different`, by road and kind or
   by junction, and prints the counts. It compares only what a set carries, never a private field.
@@ -11535,6 +11538,61 @@ Also once, add `ec2:DescribeInstanceAttribute` to the launcher's IAM user (above
 needs no sign-in, so it can run unattended. It is still started by hand: a weekly cron
 run is not set up, and the weekly rebuild here goes on as before.
 
+### A map too large for this PC
+
+A trial of many new areas can be built, checked and made ready to rate without this PC holding
+it: the result stays in `out/`. All the options are off unless given, and `launch.sh` keeps them in
+the carry-on commands it prints.
+
+1. **Reference folder:** the new states' counts, speeds and urban areas, made wherever there is
+   room, packed as `reference.tar` (top folder `reference/`) and put in the bucket. Nothing compares
+   its traffic counts with the live map's here, so check them first: a missing source builds a map
+   that silently lacks those counts.
+2. **Inputs:** an ordinary run's dump holds the ratings, whatever the areas. Copy it inside S3 with
+   the new areas and folder; the box downloads the new states' roads.
+
+   ```sh
+   scripts/cloud/send-inputs.sh --restamp <an ordinary run> --areas <all the areas> \
+     --reference-tar s3://<bucket>/.../reference.tar --reference-sha256 <sum> "$RUN_URL"
+   ```
+
+3. **Launch,** on a box with 128 GiB of memory and a 400 GB volume (guesses, for 10.6 million ways:
+   80 GB of memory, 260 GB of disk, 14 hours, scaled from the 3.8-million-way run of 2026-12-24):
+
+   ```sh
+   scripts/cloud/launch.sh --no-send --no-import --box on-demand --on-demand-instance-id <box> \
+     --rebuild-memory 96G --disk-gb 280 --timeout-hours 47 --deadline-hours 36 \
+     --places-limit-min 240 --report-wait-min 90 --rate-areas <the new areas> "$RUN_URL"
+   ```
+
+| Option | Without it | Why a large map needs it |
+| --- | --- | --- |
+| `--rebuild-memory` | 44G | The build stages' cap. The box's checks refuse one it cannot hold |
+| `--disk-gb` | 4 times the inputs | Refuses a small volume at the start, not ten hours in |
+| `--deadline-hours` | 24 | Also each attempt's budget. Under `--timeout-hours` |
+| `--timeout-hours` | 30 | The launcher's wait; SSM allows 47 at most |
+| `--places-limit-min` | 120 | Past it the map goes on without its places files |
+| `--report-wait-min` | 30 | Past it the change report is cut short |
+| `--rate-areas` | none | Writes what there is to rate (below) |
+| `--no-import` | imports here | This PC has no room for the result |
+
+**To rate** (`--rate-areas`), in `out/`: `groups-to-rate.jsonl.gz` and `ways-to-rate.jsonl.gz`, the
+roads with the facts the raters' brief asks for and no level (`rating_export`;
+`src/core/rating_export.py` says what is in them), `to-rate-summary.json` (count the areas there),
+and `junctions-to-rate.jsonl.gz` with `junction-nodes.tsv` (`junction_export --unrated`). A failure
+is a warning and the map still arrives; until another run uses the box, the roads can be written
+there again by hand with `--schema staging`.
+
+**Ratings from a set** (`--ratings-set s3://<bucket>/rebuild-checkpoints/.../ratings-N`, with
+`ratings-N-private/` beside it): a trial can take its ratings from a ratings set instead of the
+dump's. It still needs a dump, for the old map the change report compares with and the tables a set
+does not carry. After the restore, `ratings_set replace` puts the whole set in place, or
+nothing is fired: when a file is missing or does not match its checksum, when the dump has a rating
+newer than the set, or when the set lacks ratings the dump has. Those are listed in
+`RUN_URL/ratings-lacked.jsonl.gz`; `--ratings-may-lack N` allows that many. The run keeps its set
+whoever carries it on, `out/MANIFEST.txt` names it, and such a map is never served: no `--beta`, and
+`import-result.sh` refuses `--swap` and `--approve-beta`.
+
 ### Topo lines and place search on the box
 
 Two extras, off unless asked for: `--contours` builds the topo lines and `--photon` the place
@@ -11654,7 +11712,7 @@ to beta", below).
   Each side is planned by its own build's app version, so a routing change shows too.
 - **"Old" is the PC's live map at the send**, not the beta's: where the PC has skipped a swap, the
   change riders would see differs.
-- **The export waits for it** for 30 minutes at most (`CLOUD_REPORT_WAIT_S`, 1800 seconds; our
+- **The export waits for it** for 30 minutes at most (`--report-wait-min`; our
   default, unmeasured), and goes on as soon as it is done. Past that it is stopped, with a minute to
   make its page from what it has; its commands in the rebuild container and its routers are cleared
   after it (`box-report.sh --clean <build folder>` does the same by hand). A failure is only a
