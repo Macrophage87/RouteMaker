@@ -3,8 +3,8 @@
 The owner, 2026-12-24: "Were there any roads that needed to be rerated? Rerate those." and
 "Junctions too". Roads: loaded on the PC 2026-12-24 ("load the roads"), 33,336 ways, in
 `fixtures/overrides/2026-12-24-facts-changed-rerate.json`. Junctions: loaded on the PC
-2026-12-24 ("load the junctions"), 2,845 corners; `junction-waits-fix.sql` then corrects 24 rows
-whose wait was first calculated on the old facts, and waits for the owner's go. 31 split corners whose old
+2026-12-24 ("load the junctions"), 2,845 corners; `junction-waits-fix.sql` then corrected 24 rows
+whose wait was first calculated on the old facts ("fix the waits"); the patch file here has them right. 31 split corners whose old
 id has recorded facts have none under the new one, so the changed-facts check may miss them.
 
 **Roads.** 33,490 ways whose lanes, speed, count or bike facility changed since they were rated, or
