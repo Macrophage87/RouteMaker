@@ -6426,8 +6426,14 @@ puts it, at most two presses away.
   a phone"); a saved `open_in` is kept in the data but never read to choose a view.
   The switch (`app/Go.tsx` `ModeSwitch`: `aria-pressed` buttons in a named group, Go and Plan, plus
   Review for an admin) is in Go's bar over the map and Plan's header; a press is remembered for the tab only.
-- **Go** (`app/Go.tsx`): `GoTopBar` (Menu, the switch, Layers, Locate, and the destination
-  with a clear button) is before the map in the page, as it is at the top of the screen.
+- **Go** (`app/Go.tsx`): `GoTopBar` (Settings, the switch, Layers) is before the map in the page, as
+  it is at the top of the screen. Locate is under the map's + and − (in the top bar in accessibility mode, whose
+  Map tools are there), and one two-sided scale is at the lower left. With a route on screen the sheet has one X
+  ("New destination", App `leaveRoute`): it goes back to the first screen and keeps a start the rider picked; Undo
+  beside it brings the route back. Undo and Redo show on a route once it has been edited, and Route takes Start
+  ride's place while nothing is planned (a long trip not confirmed). Words shared over a route leave it as the X does.
+  Signed in, Load route is beside the start line; the opened start keeps the saved routes' room while they are read,
+  and with the location off it lists none. A press beside a focused search box keeps the box's list until it lands.
   `GoSheet` (inside the panel, `peek`/`half`/`full` by its handle) holds `PlaceSearch
   variant="go"` (the place is the destination, the start the rider's location, in one edit
   with the loop off: App `goTo`), the Home, Food, Water and Restroom chips (Home needs sign-in
@@ -6468,7 +6474,7 @@ puts it, at most two presses away.
   start line and said politely ("Start: your current location.") but not yet a point, so the
   link holds no position until a destination is picked; denied, unavailable or timed out, the
   start stays empty, the start box opens and "Current location not available; type a start." is
-  shown and said politely. A start typed in (Change start, `PlaceSearch variant="start"`), or
+  shown and said politely. A start typed in (the start row, `PlaceSearch variant="start"`; its routes are `app/StartRoutes.tsx`), or
   one placed in Plan, is the plan's first point and replaces the location (a press on the map in Go opens the spot's card, whose Ride here makes it the destination). A destination picked
   before there is a start is never dropped nor made the start (`goPickAction`): while the
   location is still being found it waits ("To …: finding your location for the start…") and is

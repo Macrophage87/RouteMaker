@@ -245,7 +245,7 @@ test("the points come first, Go's how-to is behind Tips, Swap and Undo beside th
   assert.ok(panel.includes("{RESET_LABEL}"));
   assert.ok(!panel.includes("{CLEAR_LABEL}"));
   assert.doesNotMatch(app, /className="actions point-add"|ref=\{addRef\}/);
-  assert.match(app, /accessMode && !onBike \? \(\s*<MapTools\s+toggleRef=\{toolsToggleRef\}\s+onAddPoint=\{addAtCentre\}/);
+  assert.match(app, /<MapTools\s+toggleRef=\{toolsToggleRef\}\s+onAddPoint=\{addAtCentre\}/);
   assert.equal(
     searchLede(false),
     "Search or click the map: start, then end. Later clicks add stops. For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).",
@@ -281,7 +281,7 @@ test("with a route shown Plan's search and point tools stay in view (v0.7.0), an
   assert.match(planner, /const showAdd = !showFrom && !showTo && \(loopVias \? points\.length >= 1 : points\.length >= 2\);/);
   assert.match(app, /<div id="points-edit" ref=\{pointsEditRef\} hidden=\{compactPoints\}>/);
   // Clear, a plan from a link, or fewer than two points: the next route opens compact again (N1).
-  assert.match(app, /const clearAll = \(\) => \{\s*setConfirmedKm\(null\);\s*setEditPoints\(false\);/);
+  assert.match(app, /const clearAll = \(kept: LonLat\[\] = \[\]\) => \{\s*setConfirmedKm\(null\);\s*setEditPoints\(false\);/);
   assert.match(app, /setEditPoints\(false\);\s*\/\/ A plan opened from a link opens drawn[^\n]*\n\s*forgetDrawn\(\);\s*setRouteAsk\(\(n\) => n \+ 1\);\s*setPoints\(VIA_MARKS\.detailsAt\(VIA_MARKS\.iconAt\(VIA_MARKS\.nameAt\(VIA_MARKS\.markDrawn\(VIA_MARKS\.markAt\(plan\.points, plan\.vias\), plan\.drawn\), plan\.names\), plan\.icons\), plan\.details\)\);/);
   assert.match(app, /setStatus\(\{ kind: "idle" \}\);\s*\/\/ The next route opens compact again[^\n]*\n\s*setEditPoints\(false\);/);
 });

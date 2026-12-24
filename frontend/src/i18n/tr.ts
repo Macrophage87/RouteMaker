@@ -254,7 +254,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "To {place}": "{place} yönüne",
   "Undo": "Geri al",
   "Redo": "Yinele",
-  "Clear the route to {place}": "{place} rotasını temizle",
   "Clear": "Temizle",
   "Home": "Ev",
   "Change": "Değiştir",

@@ -254,7 +254,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "To {place}": "{place}까지",
   "Undo": "실행 취소",
   "Redo": "다시 실행",
-  "Clear the route to {place}": "{place}까지의 경로 지우기",
   "Clear": "지우기",
   "Home": "집",
   "Change": "변경",

@@ -5294,7 +5294,7 @@ curl -s -o /dev/null -w '%{http_code}\n' 'https://www.google.com/s2/favicons?dom
 ## Featured routes: writing a post (v0.12.1)
 
 A post is a page of its own at `/routes/<slug>` around one exact route (`core.route_posts`), listed
-at `/routes/` and from Go's More > Featured routes. Instance admins write them:
+at `/routes/` and from Go's start line > Featured routes. Instance admins write them:
 
 1. Plan the route in RouteMaker and save it to My routes. A route opened from a GPX file must be
    planned again first: a post needs the planned answer for its stress figures and charts.

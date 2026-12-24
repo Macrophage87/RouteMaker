@@ -243,7 +243,6 @@ export const ES: Readonly<Record<string, string>> = {
   Undo: "Deshacer",
   Redo: "Rehacer",
   Clear: "Borrar",
-  "Clear the route to {place}": "Borrar la ruta a {place}",
   Home: "Casa",
   "Home:": "Casa:",
   Work: "Trabajo",
