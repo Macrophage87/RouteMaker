@@ -180,7 +180,8 @@ route's worst stretch (LTS 3 or more), and the line names its street, as in "bus
 Street". The color key is in Layers. A screen reader hears every level's share, half steps included.</li>
 <li><strong>Under the totals:</strong> a National Weather Service alert {c("nws_api")} is one line under
 the totals, red for a Severe or Extreme one. <strong>Details</strong> has the rest, with the sources behind
-<strong>Data sources</strong>. The time, distance and stress bar come first, before any Bikeshare stations; Go's
+<strong>Data sources</strong>. The time and distance come first, then a Bikeshare trip's rows (the walk to the dock,
+the ride, the walk after) and the stress bar, before any Bikeshare stations; Go's
 Bikeshare fold and its routes list start closed (the routes chip opens it), so the half sheet fits one phone screen.</li>
 <li><strong>A later, calmer look:</strong> if the calmer-route search runs out of time, or the trip is over
 about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Direct); a calmer route found
@@ -193,9 +194,9 @@ calmer way is too far past your target distance. Where the route has more than o
 their length in all and how many there are, and in Plan the tap lists each by its road, level and length, the
 worst first. A stretch no longer than a crossing, about 260 ft [80 m], is not listed, unless some of it is heavy
 traffic ridden on the road itself rather than across it; that is listed at any length.</li>
-<li><strong>A transit trip in Go</strong> fits one screen: when you would arrive, the trip's legs as one strip of
-icons and minutes (the words in the app's language; a Metro line keeps its own name, such as "Red Line", beside its
-colored dot, so color is never the only cue), the next departure, and any live alerts or elevator warnings. <strong>Steps, in order</strong>
+<li><strong>A transit trip in Go</strong> fits one screen: when you would arrive, then a row for each leg: its
+icon, where it takes you, such as "Red Line to Metro Center", and its minutes, how often it runs or when it leaves. Any live
+alerts, elevator warnings or a departure you are cutting close stay on that screen. <strong>Steps, in order</strong>
 and the other trips are folded shut. Plan shows everything open.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the

@@ -5528,7 +5528,7 @@ if (mine(1)) {
 }
 
 // ---- TRANSIT-ASSIST: a transit ride type from Go, after the destination ----
-if (mine(8)) {
+if (mine(9)) {
   const p = await newPage(b, { width: 390, height: 844, mobile: true });
   await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   // The plan for the ride type asked for (not the request's number: the chip can be pressed before the plan to the
@@ -5583,6 +5583,11 @@ if (mine(8)) {
     said: document.querySelector('.status-line')?.textContent ?? '',
     scroll: document.documentElement.scrollWidth > innerWidth }))()`);
   const list = await axNode(p, "ol.transit-steps");
+  const legs = await axNode(p, "ol.leg-rows");
+  const fits = await p.eval(`(async () => { const seen = []; for (const size of ['', '200%']) { document.documentElement.style.fontSize = size; await new Promise((r) => setTimeout(r, 300));
+    const b = document.querySelector('.go-summary .start-button').getBoundingClientRect(); seen.push(b.top >= 0 && b.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth); } document.documentElement.style.fontSize = ''; return seen; })()`);
+  check("transit (Go): the trip's legs are a list named Your trip, with Start on the screen and nothing off its sides, at 200% text too",
+    legs?.role === "list" && legs?.name === "Your trip" && fits.length === 2 && fits.every(Boolean), JSON.stringify({ legs, fits }));
   check("transit (Go): destination, then Ride type and My bike with transit, plans the trip (4 taps), the popup closed and the button naming it",
     planned && taps === 4 && trip.popup && /^Ride type Own Bike/.test(trip.way), JSON.stringify({ taps, trip }));
   check("transit (Go): the steps are a list named Steps, in order, read in riding order: ride, into the station, board, out, ride",
@@ -5641,7 +5646,7 @@ if (mine(4)) {
   await p.eval("document.querySelector('#sheet-ride .ride-tile[aria-label=\"My bike with transit\"]').click(); true");
   const shown = await p.waitFor("!!document.querySelector('.departure-timer') && !!document.querySelector('.departure-label span')?.textContent", 20000);
   const first = await p.eval(`(() => ({
-    text: document.querySelector('.departure-text')?.textContent ?? '',
+    text: [...document.querySelectorAll('.leg-rows > li')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).find((e) => e.startsWith('MARC')) ?? '',
     timer: document.querySelector('.departure-timer')?.textContent ?? '',
     live: [...document.querySelectorAll('.departure, .departure *, .departure-label, .departure-label *')].some((e) => e.hasAttribute('aria-live') || ['status', 'timer', 'alert', 'log'].includes(e.getAttribute('role'))),
     label: document.querySelector('.departure-label span')?.textContent ?? '',
@@ -5650,8 +5655,8 @@ if (mine(4)) {
     credit: [...document.querySelectorAll('.route-credit')].map((e) => e.textContent).join(' | ') }))()`);
   await sleep(2100);
   const later = await p.eval("document.querySelector('.departure-label span')?.textContent ?? ''");
-  check("transit (Go): an infrequent departure is said plainly: the MARC, when, from where, when you arrive and the spare, and the one after",
-    shown && /^MARC Penn Line \d{1,2}:\d{2} [AP]M scheduled from Union Station\. You arrive \d{1,2}:\d{2} [AP]M \(3 min spare\)\. Next after that: \d{1,2}:\d{2} [AP]M scheduled\.$/.test(first.text),
+  check("transit (Go): an infrequent departure's row says it plainly: the MARC, where to, when, and the one after",
+    shown && /^MARC Penn Line to .+ \d{1,2}:\d{2} [AP]M scheduled .*Next after that: \d{1,2}:\d{2} [AP]M scheduled\.$/.test(first.text),
     JSON.stringify(first));
   check("transit (Go): cutting it close shows a mm:ss countdown and the spare, in the panel and on the map's label at the boarding stop, neither a live region",
     /Cutting it close\. Departs in \d{2}:\d{2}, scheduled; time to spare \d{2}:\d{2}\./.test(first.timer) && /^MARC \d{1,2}:\d{2} [AP]M scheduled · in \d{2}:\d{2} · \d{2}:\d{2} spare$/.test(first.label) && first.labelHidden === "true" && !first.live && later !== first.label,

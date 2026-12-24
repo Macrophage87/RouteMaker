@@ -12704,13 +12704,42 @@ button.route-note:focus-visible {
   font-size: 14px;
 }
 
-/* Go's transit trip on one screen (Stephen 2026-11-12): the chosen trip's legs as one strip, then the next departure;
-   the steps and the other trips each behind a fold, tall enough to tap. */
-.transit-go .transit-legs {
-  margin: 4px 0;
+/* A trip's legs in Go, a row each (LegRows.tsx): icon, where to, time; the small line under where to. */
+.leg-rows {
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.leg-rows li {
+  display: grid;
+  grid-template-columns: 24px 1fr fit-content(40%);
+  gap: 0 8px;
+  padding: 6px 0;
+}
+.leg-rows li + li {
+  border-top: 1px solid var(--border);
+}
+.leg-rows strong,
+.leg-hint {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.leg-hint {
+  grid-column: 2;
+  margin: 2px 0 0;
+}
+.leg-time {
+  grid-row: span 2;
   font-weight: 600;
+  text-align: end;
+}
+.leg-time .hint {
+  display: block;
+  font-weight: 400;
 }
 
+/* Go's transit trip on one screen (Stephen 2026-11-12): the steps and the other trips each behind a fold, tall enough
+   to tap. */
 .transit-go > details > summary {
   /* 44 px, padded rather than flex, so it keeps its triangle (as .route-credit-fold's). */
   box-sizing: border-box;

@@ -1,5 +1,5 @@
 // The intuitiveness review of v0.30.0 in Go (Stephen, 2026-11-21): a short map key in plain words with what a station
-// dot is, and a bike-plus-transit trip's first boarding on its first screen. Rendered and looked at as the rider sees
+// dot is, and a transit trip on one screen (its legs' rows: LegRows.test.tsx). Rendered and looked at as the rider sees
 // it (testSupport/render.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -57,44 +57,26 @@ function plan(over: Partial<TransitPlan>): TransitPlan {
   } as TransitPlan;
 }
 
-test("Go: the first boarding is on the trip's first screen, outside the closed steps, with the next trains", async () => {
-  const screen = await render(<TransitSummary plan={plan({})} preset="bike-transit" go />);
-  const board = document.querySelector(".transit-board")!;
-  assert.ok(board, "a boarding line");
-  assert.equal(board.closest("details"), null, "not inside the steps' fold");
-  assert.match(board.textContent ?? "", /Board the Red Line at 11:17 am/);
-  assert.match(board.textContent ?? "", /Live: Red Line toward Shady Grove in 3 min/);
-  assert.doesNotMatch(screen.text(), /Transit saves/, "the time above already says transit is quicker");
-});
-
-test("Go: a timed departure on a later train comes after the first train's line and station; on the first, alone", async () => {
-  const point: [number, number] = [-77, 38.9];
-  const steps = [
-    step({ mode: "ride", text: "Ride 1 min to Takoma.", to: "Takoma" }),
-    step({ mode: "metro", system: "Metro", lines: ["Red Line"], to: "Metro Center", text: "Board the Red Line toward Shady Grove.", stops: [{ name: "Takoma", point }, { name: "Metro Center", point }] as TransitStep["stops"] }),
-    step({ mode: "metro", system: "Metro", lines: ["Orange Line"], to: "Clarendon", text: "Change to the Orange Line." }),
-  ];
-  const now = Date.now();
-  const at = (min: number) => new Date(now + min * 60_000).toISOString();
-  const departure = (n: number) => ({ step: n, system: "Metro", vehicle: "the Orange Line", board_at: "Metro Center", departs: "", departs_at: at(34), arrive_at: at(23), next: null, next_at: null, spare_s: 640, close: false, planned_at: at(0), point: null, label: "" });
-  const screen = await render(<TransitSummary plan={plan({ steps, departure: departure(2) } as Partial<TransitPlan>)} preset="bike-transit" go />);
-  const text = screen.text();
-  assert.ok(text.includes("Red Line from Takoma"), text);
-  assert.ok(text.indexOf("Red Line from Takoma") < text.indexOf("from Metro Center"), "the first train first");
-  await screen.unmount();
-  await render(<TransitSummary plan={plan({ steps, departure: departure(1) } as Partial<TransitPlan>)} preset="bike-transit" go />);
-  assert.equal(document.querySelector(".transit-board"), null, "the timed departure is the first train: said once");
-});
-
 test("Go: where riding the whole way is quicker, it is still said", async () => {
   const screen = await render(<TransitSummary plan={plan({ riding_quicker: true, comparison: "Riding the whole way is quicker: about 30 min." })} preset="bike-transit" go />);
   assert.match(screen.text(), /Riding the whole way is quicker/);
+  await screen.unmount();
+  const slower = await render(<TransitSummary plan={plan({})} preset="bike-transit" go />);
+  assert.doesNotMatch(slower.text(), /Transit saves/, "the time above already says transit is quicker");
+});
+
+test("Go: the full steps and the other trips are folded shut, and the total is not said twice", async () => {
+  const option = (key: string, chosen: boolean) => ({ key, chosen, label: key, total_s: 60, minutes: 1, direct: false, legs: [] });
+  await render(<TransitSummary plan={plan({ options: [option("a", true), option("b", false)] } as unknown as Partial<TransitPlan>)} preset="bike-transit" go />);
+  const folds = [...document.querySelectorAll<HTMLDetailsElement>(".transit-go > details")];
+  assert.deepEqual(folds.map((fold) => [fold.querySelector("summary")?.textContent, fold.open]), [["Steps, in order", false], ["Trips, best first, counting busy roads", false]]);
+  assert.equal(folds[0].querySelectorAll("ol.transit-steps > li").length, 3);
+  assert.equal(document.querySelector(".transit-total"), null);
 });
 
 test("Plan keeps the comparison and every step as before", async () => {
   const screen = await render(<TransitSummary plan={plan({})} preset="bike-transit" />);
   assert.match(screen.text(), /Transit saves about 112 min/);
-  assert.equal(document.querySelector(".transit-board"), null);
 });
 
 const noop = () => {};

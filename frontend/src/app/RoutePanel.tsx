@@ -49,6 +49,7 @@ import { installState } from "../lib/installOffer.ts";
 import { ridesHidden } from "../lib/nativeShell.ts";
 import { noBikeLine, restOffered, rideTripOf, rideable as rideableRoute, ridesLine, walksLine } from "../lib/rideTrip.ts";
 import { BikeshareSummary } from "../BikeshareSummary.tsx";
+import { LegRows } from "../LegRows.tsx";
 import { TransitSummary } from "../TransitSummary.tsx";
 import { DepartureTimer } from "../DepartureTimer.tsx";
 import { transitOf, transitTime, transitTimeName, walkToTransit } from "../lib/transit.ts";
@@ -1427,6 +1428,8 @@ export const RouteSummary = planScoped(function RouteSummary({
             onMissed={transitControls?.onMissed}
           />
         )}
+        {/* A trip of more than one leg, a row a leg, right under its time: what the rider does, in order. */}
+        {!go.peek && <LegRows route={route} announce={transitControls?.announce} onMissed={transitControls?.onMissed} />}
         {segments.length > 0 && <StressFigure segments={segments} line={groupLine} go={{ route, peek: go.peek, onWorst: go.onWorst }} />}
         {/* The station options and the trip's steps after the time, distance and stress bar (the 2026-10-29 review:
             above them, they pushed the trip time off a half sheet). */}
