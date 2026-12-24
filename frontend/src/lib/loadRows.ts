@@ -12,12 +12,17 @@ import type { KeptRoute } from "./offlineRoutes.ts";
 import { DEFAULT_PRESET, PRESETS, PRESET_ALIASES, isTransit, presetSaid, type PresetId } from "./presets.ts";
 import { fold } from "./routeSearch.ts";
 import { locale, t } from "./i18n.ts";
+import { metricFirst } from "./units.ts";
 
 export const LOAD_CLOSE = t("Close");
-export const LOAD_NONE = t("No saved routes yet. Plan a route and press Save route.");
+export const LOAD_NONE = t("No saved routes yet. Save one in Plan, or add a GPX.");
 export const LOAD_SIGN_IN = t("Sign in to see your saved routes");
 export const LOAD_FAILED = t("Your saved routes could not be read; try again shortly.");
 export const LOAD_SEARCH = t("Search routes");
+/** What can be typed there, shown in the empty box; the box itself is named LOAD_SEARCH. */
+export function searchHint(): string {
+  return metricFirst() ? t("Name, street or km") : t("Name, street or miles");
+}
 export const LOAD_ALL = t("All");
 export const LOAD_ARCHIVE = t("Archive");
 export const LOAD_RESTORE = t("Restore");
@@ -42,14 +47,19 @@ export function archivedSaid(name: string): string {
 /** The search box shows only once the list is longer than this: a short list is read at a glance. */
 export const SEARCH_FROM = 6;
 
+/** One fact of a row's line: as shown, and in full for a screen reader where that is short for more. */
+export interface Fact {
+  shown: string;
+  said?: string;
+}
+
 /** What every row holds: its facts line in parts, and what the search reads. */
 interface RowBase {
   key: string;
   name: string;
-  /** "23.4 mi · 928 ft climb · 91% quiet · Gravel · GPX": all of the facts but the closure and the date. */
-  detail: string;
-  /** "Opened Dec 20" or "Saved Nov 3, 2025": the date that orders the list; "" for a draft or a kept route. */
-  when: string;
+  /** Its distance, "91% quiet", "Gravel", "GPX", "Dec 20": all of the facts but the closure. The last is the date
+   * that orders the list ("Opened Dec 20" in full); a draft and a kept route have none. */
+  facts: Fact[];
   /** A closure in force on its line, as the server last checked. */
   closure: boolean;
   /** Found by the search beside the name: tags and ride type, whether or not the row shows them. */
@@ -66,9 +76,9 @@ export type LoadRow = RowBase &
     | { kind: "kept"; kept: KeptRoute }
   );
 
-/** "4.7 mi · On this device": a kept route's line, shorter than the Save & load sheet's. */
-export function keptLine(route: Pick<KeptRoute, "distanceM" | "lastRide">): string {
-  return `${formatDistanceOneUnit(route.distanceM)} · ${route.lastRide ? "Last ride, on this device" : "On this device"}`;
+/** "4.7 mi", "On this device": a kept route's line, shorter than the Save & load sheet's. */
+export function keptFacts(route: Pick<KeptRoute, "distanceM" | "lastRide">): Fact[] {
+  return [{ shown: formatDistanceOneUnit(route.distanceM) }, { shown: route.lastRide ? "Last ride, on this device" : "On this device" }];
 }
 
 const time = (iso: string | null | undefined): number => {
@@ -81,15 +91,15 @@ function lastUsed(r: { created_at: string; opened_at?: string | null }): number 
   return Math.max(time(r.created_at), time(r.opened_at));
 }
 
-/** The date that orders the list: "Opened Dec 20" once opened after it was saved, else "Saved Dec 20"; the year only
- * where it is not this one. */
-export function dateSaid(r: { created_at: string; opened_at?: string | null }, now: number = Date.now()): string {
+/** The date that orders the list, "Dec 20", said "Opened Dec 20" once opened after it was saved, else "Saved Dec 20";
+ * the year only where it is not this one, in the language's own calendar. Null where there is none. */
+export function dateFact(r: { created_at: string; opened_at?: string | null }, now: number = Date.now()): Fact | null {
   const at = lastUsed(r);
-  if (!at) return "";
+  if (!at) return null;
   const day = new Date(at);
-  const year = day.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" as const };
+  const year = yearOf(day) === yearOf(new Date(now)) ? {} : { year: "numeric" as const };
   const date = day.toLocaleDateString(locale(), { month: "short", day: "numeric", ...year });
-  return time(r.opened_at) > time(r.created_at) ? t("Opened {date}", { date }) : t("Saved {date}", { date });
+  return { shown: date, said: time(r.opened_at) > time(r.created_at) ? t("Opened {date}", { date }) : t("Saved {date}", { date }) };
 }
 
 /** The rider's own unit of a climb: formatClimb without its brackets. */
@@ -98,17 +108,22 @@ const climbOneUnit = (metres: number): string => formatClimb(metres).replace(/ \
 /** The ride type a route is on, named as it is called now (Riding with kids is Novice and Nervous). */
 const rideOf = (preset: string | undefined): PresetId | null => (preset ? ((PRESET_ALIASES[preset] ?? preset) as PresetId) : null);
 
-/** The facts line: one unit system; the ride type only when it is not Everyday; GPX and Fixed as words. */
-export function factsLine(r: Pick<SavedSummary, "distance_m" | "figures" | "source" | "fixed"> & { preset?: string }): string {
-  const parts = [formatDistanceOneUnit(r.distance_m)];
+/** The facts: one unit system; the ride type only when it is not Everyday; GPX and Fixed as words; the date last. */
+function savedFacts(r: SavedSummary, now: number): Fact[] {
+  const facts: Fact[] = [{ shown: formatDistanceOneUnit(r.distance_m) }];
   // 0 is a route kept before its climb was known to be unknown (Walk): left out too.
-  if (r.figures?.climb_m) parts.push(t("{climb} climb", { climb: climbOneUnit(r.figures.climb_m) }));
-  if (typeof r.figures?.quiet_pct === "number") parts.push(t("{percent}% quiet", { percent: r.figures.quiet_pct }));
+  if (r.figures?.climb_m) {
+    const climb = climbOneUnit(r.figures.climb_m);
+    facts.push({ shown: `↑${climb}`, said: t("{climb} climb", { climb }) });
+  }
+  if (typeof r.figures?.quiet_pct === "number") facts.push({ shown: t("{percent}% quiet", { percent: r.figures.quiet_pct }) });
   const ride = rideOf(r.preset);
-  if (ride && ride !== DEFAULT_PRESET) parts.push(presetSaid(ride));
-  if (r.source === "gpx") parts.push("GPX");
-  if (r.fixed) parts.push(t("Fixed"));
-  return parts.join(" · ");
+  if (ride && ride !== DEFAULT_PRESET) facts.push({ shown: presetSaid(ride) });
+  if (r.source === "gpx") facts.push({ shown: "GPX" });
+  if (r.fixed) facts.push({ shown: t("Fixed") });
+  const date = dateFact(r, now);
+  if (date) facts.push(date);
+  return facts;
 }
 
 /** Said in a row with a closure on it. */
@@ -132,8 +147,7 @@ export function loadRows(saved: readonly SavedSummary[], kept: readonly KeptRout
           kind: "saved",
           key: `s${r.id}`,
           name: r.name,
-          detail: factsLine(r),
-          when: dateSaid(r, now),
+          facts: savedFacts(r, now),
           closure,
           words: [...(r.tags ?? []), ride ? presetSaid(ride) : "", r.source === "gpx" ? "GPX" : "", r.fixed ? t("Fixed") : "", closure ? LOAD_CLOSURE : ""].join(" "),
           streets: r.figures?.streets ?? [],
@@ -157,8 +171,7 @@ export function loadRows(saved: readonly SavedSummary[], kept: readonly KeptRout
         kind: "draft",
         key: `d${d.id}`,
         name: d.name,
-        detail: `${formatDistanceOneUnit(d.distance_m)} · ${left}`,
-        when: "",
+        facts: [{ shown: formatDistanceOneUnit(d.distance_m) }, { shown: left }],
         closure: false,
         words: `${left} ${ride ? presetSaid(ride) : ""}`,
         streets: [],
@@ -173,7 +186,7 @@ export function loadRows(saved: readonly SavedSummary[], kept: readonly KeptRout
   return [
     ...rows,
     ...kept.map((k): LoadRow => ({
-      kind: "kept", key: `k${k.id}`, name: k.title, detail: keptLine(k), when: "", closure: false, words: "", streets: [], distanceM: k.distanceM, dates: k.savedAt ? [new Date(k.savedAt)] : [], kept: k,
+      kind: "kept", key: `k${k.id}`, name: k.title, facts: keptFacts(k), closure: false, words: "", streets: [], distanceM: k.distanceM, dates: k.savedAt ? [new Date(k.savedAt)] : [], kept: k,
     })),
   ];
 }
@@ -194,25 +207,53 @@ const tight = (text: string): string => fold(text).replace(PUNCTUATION, "");
 const searchable = (text: string): string => `${tight(text)} ${fold(text).replace(PUNCTUATION, " ")}`;
 
 /** "20 mi", "20 miles", "32 km": a distance, found within a tenth of it (our default). */
-const DISTANCE = /(\d+(?:[.,]\d+)?)\s*(mi|miles?|km|kilomet(?:er|re)s?)(?![\p{L}\p{N}])/gu;
+const DISTANCE = /(?<![\d.,])(\d+(?:[.,]\d+)?)[\s-]*(mi|miles?|km|kilomet(?:er|re)s?)(?![\p{L}\p{N}])/gu;
+/** "23.4" with no unit: the figure a row shows. */
+const FIGURE = /(?<![\p{L}\d.,])(\d+)[.,](\d+)(?![\p{L}\d]|[.,]\d)/gu;
 const NEAR = 0.1;
 const METRES: Record<string, number> = { m: METRES_PER_MILE, k: 1000 };
 
-/** Each month's names in the page's language, folded. */
-const months = new Map<number, string[]>();
-function monthNames(month: number): string[] {
-  let names = months.get(month);
-  if (!names) {
-    const day = new Date(2026, month, 15);
-    names = (["long", "short"] as const).map((form) => tight(day.toLocaleDateString(locale(), { month: form })));
-    months.set(month, names);
+/** A figure typed: whether it is this route's, and whether a text holds it as typed. */
+interface Figure {
+  isRow: (row: LoadRow) => boolean;
+  inText: RegExp;
+}
+/** The figure in a text, whole: "20 mi" is not in "120 mi epic", nor "5 mi" in "2.5 mi". "mi" finds "miles" too. */
+const written = (n: string, unit = "") => new RegExp(`(?<!\\d|\\d[.,])${n.replace(/[.,]/, "[.,]")}${unit && `[\\s-]*${unit === "mi" ? "mi(?:les?)?" : unit === "mile" ? "miles?" : unit}`}(?![\\p{L}\\d])`, "u");
+
+/** Each date's month and year as this language writes them, in its own calendar (Persian, Pashto, Thai), folded. */
+const datesWritten = new Map<string, { months: string[]; year: string }>();
+/** Any script's digits as 0 to 9: "۱۴۰۵" is 1405. A script's ten digits stand together, zero first. */
+const digits = (text: string): string =>
+  text.replace(/\p{Nd}/gu, (d) => {
+    let zero = d.codePointAt(0)!;
+    const at = zero;
+    while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1)) && at - zero < 9) zero -= 1;
+    return String(at - zero);
+  });
+/** The year of a date in the language's own calendar: "2569" in Thai for 2026. */
+const yearOf = (date: Date): string => /\d{4}/.exec(digits(date.toLocaleDateString(locale(), { year: "numeric" })))?.[0] ?? "";
+function writtenDate(date: Date): { months: string[]; year: string } {
+  const key = `${locale()} ${date.toDateString()}`;
+  let held = datesWritten.get(key);
+  if (!held) {
+    // Alone, and beside a day, as the row has it: "ноябрь" and "3 ноября".
+    const months = (["long", "short"] as const).flatMap((month) => [
+      date.toLocaleDateString(locale(), { month }),
+      ...new Intl.DateTimeFormat(locale(), { month, day: "numeric" }).formatToParts(date).filter((p) => p.type === "month").map((p) => p.value),
+    ]);
+    held = { months: [...new Set(months.map(tight))], year: yearOf(date) };
+    datesWritten.set(key, held);
   }
-  return names;
+  return held;
 }
 
-/** Whether a word is this date's month ("nov", "november") or its year. Two Latin letters are too few to mean a month. */
-const inDate = (word: string, date: Date): boolean =>
-  /^\d{4}$/.test(word) ? Number(word) === date.getFullYear() : (word.length > 2 || /[^a-z0-9]/.test(word)) && monthNames(date.getMonth()).some((name) => name.startsWith(word));
+/** Whether a word is this date's month ("nov", "november", or a number that is a word of it: "tháng 11") or its year.
+ * Two Latin letters are too few to mean a month. */
+const inDate = (word: string, date: Date): boolean => {
+  const { months, year } = writtenDate(date);
+  return /^\p{Nd}{4}$/u.test(word) ? digits(word) === year : ((word.length > 2 || /[^a-z0-9]/.test(word)) && months.some((name) => name.startsWith(word))) || months.some((name) => name.split(" ").indexOf(word) > 0);
+};
 
 export interface Found {
   row: LoadRow;
@@ -223,28 +264,37 @@ export interface Found {
 /** The rows that hold every word typed, in any order: in the name, tags, ride type or kind, as a distance, in the month
  * and year it was saved or opened, or in a street or trail on it. All of them when nothing is typed. */
 export function findRows(rows: readonly LoadRow[], filter: string): Found[] {
-  const far: { said: string; metres: number }[] = [];
-  const rest = fold(filter).replace(DISTANCE, (said: string, n: string, unit: string) => {
-    far.push({ said: said.replace(PUNCTUATION, " "), metres: Number(n.replace(",", ".")) * METRES[unit[0]] });
-    return " ";
-  });
+  const figures: Figure[] = [];
+  const rest = fold(filter)
+    .replace(DISTANCE, (_said: string, n: string, unit: string) => {
+      const metres = Number(n.replace(",", ".")) * METRES[unit[0]];
+      figures.push({ isRow: (row) => Math.abs(row.distanceM - metres) <= metres * NEAR, inText: written(n, unit) });
+      return " ";
+    })
+    .replace(FIGURE, (said: string, whole: string, part: string) => {
+      figures.push({ isRow: (row) => row.facts[0].shown.split(" ")[0] === `${whole}.${part}`, inText: written(said) });
+      return " ";
+    });
   const words = tight(rest).split(/\s+/).filter(Boolean);
   const out: Found[] = [];
   for (const row of rows) {
-    const own = searchable(`${row.name} ${row.words}`);
-    if (!far.every((f) => own.includes(f.said) || Math.abs(row.distanceM - f.metres) <= f.metres * NEAR)) continue;
+    const text = fold(`${row.name} ${row.words}`);
+    const own = searchable(text);
+    const unmet = figures.filter((f) => !f.isRow(row) && !f.inText.test(text));
     const left = words.filter((word) => !own.includes(word));
     // A month and a year typed together are one date's.
-    if (left.length === 0 || row.dates.some((date) => left.every((word) => inDate(word, date)))) {
+    if (unmet.length === 0 && (left.length === 0 || row.dates.some((date) => left.every((word) => inDate(word, date))))) {
       out.push({ row, street: null });
       continue;
     }
     const undated = left.filter((word) => !row.dates.some((date) => inDate(word, date)));
-    const streets = row.streets.map((name) => ({ name, text: searchable(name) }));
-    if (undated.length === 0 || !undated.every((word) => streets.some((s) => s.text.includes(word)))) continue;
-    // The one that holds the most of what was typed; the longest first among equals, as the server lists them.
-    const held = (text: string) => undated.filter((word) => text.includes(word)).length;
-    out.push({ row, street: streets.reduce((best, s) => (held(s.text) > held(best.text) ? s : best)).name });
+    if (undated.length + unmet.length === 0) continue;
+    const streets = row.streets.map((name) => ({ name, text: fold(name), words: searchable(name) }));
+    if (!undated.every((word) => streets.some((s) => s.words.includes(word))) || !unmet.every((f) => streets.some((s) => f.inText.test(s.text)))) continue;
+    // The one that holds the most of what was typed ("12 mile road" is that road, on a 12 mile route too); the longest
+    // first among equals, as the server lists them.
+    const held = (s: (typeof streets)[number]) => undated.filter((word) => s.words.includes(word)).length + figures.filter((f) => f.inText.test(s.text)).length;
+    out.push({ row, street: streets.reduce((best, s) => (held(s) > held(best) ? s : best)).name });
   }
   return out;
 }
@@ -261,12 +311,12 @@ export const GPX_ADD = t("Add GPX");
 /** Signed out there is no list to add to: the file opens on the map. */
 export const GPX_OPEN_FILE = t("Open GPX file");
 export const GPX_RIDE = t("Ride type");
-export const GPX_HOW = t("Follow the file");
+export const GPX_HOW = t("Route line");
 export const GPX_SNAP = t("Snap to roads");
-export const GPX_SNAP_HINT = t("On streets and paths bikes may ride.");
+export const GPX_SNAP_HINT = t("Streets and paths bikes may ride.");
 export const GPX_EXACT = t("Exactly as drawn");
-export const GPX_EXACT_HINT = t("Even where bikes may not ride, such as a closed parade route.");
-export const GPX_SAVE = t("Save to my routes");
+export const GPX_EXACT_HINT = t("Even where bikes may not ride.");
+export const GPX_SAVE = t("Save");
 export const GPX_OPEN_ONLY = t("Open without saving");
 export const GPX_OPEN = t("Open");
 

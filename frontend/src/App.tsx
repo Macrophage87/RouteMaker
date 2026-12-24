@@ -8257,6 +8257,7 @@ export function App() {
           signedIn={me.signed_in}
           signIn={signInFromSave}
           preset={preset}
+          inGo={mode === "go"}
           onGpx={(choice, file) => {
             // The popup goes, and the file opens as Save & load's Open GPX… does, on the ride type and followed as chosen.
             gpxChoice.current = choice;

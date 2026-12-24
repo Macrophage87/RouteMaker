@@ -26,6 +26,8 @@ export interface LoadRouteGpxProps {
   title: string;
   choice: GpxChoice;
   onChoice: (choice: GpxChoice) => void;
+  /** Whether to ask how the file is followed: not in Go, which keeps to the roads. */
+  askHow: boolean;
   /** What could not be done with a file, one line each. */
   notes: readonly string[];
   /** What is being done now ("Saving Sunday loop…"). */
@@ -38,7 +40,7 @@ export interface LoadRouteGpxProps {
   onBack: () => void;
 }
 
-export function LoadRouteGpx({ headingId, title, choice, onChoice, notes, said, onSave, saving, onOpen, onBack }: LoadRouteGpxProps) {
+export function LoadRouteGpx({ headingId, title, choice, onChoice, askHow, notes, said, onSave, saving, onOpen, onBack }: LoadRouteGpxProps) {
   const first = useRef<HTMLSelectElement>(null);
   const radios = useId();
   useEffect(() => first.current?.focus(), []);
@@ -69,23 +71,25 @@ export function LoadRouteGpx({ headingId, title, choice, onChoice, notes, said, 
           ))}
         </select>
       </label>
-      <fieldset className="load-route-field load-route-how">
-        <legend>{GPX_HOW}</legend>
-        {[
-          { exact: false, label: GPX_SNAP, hint: GPX_SNAP_HINT },
-          { exact: true, label: GPX_EXACT, hint: GPX_EXACT_HINT },
-        ].map((o) => (
-          <label key={o.label} className="load-route-radio">
-            <input type="radio" name={radios} checked={choice.exact === o.exact} onChange={() => onChoice({ ...choice, exact: o.exact })} aria-describedby={`${radios}-${o.exact}`} />
-            <span>
-              <span className="load-route-name">{o.label}</span>
-              <span className="load-route-detail" id={`${radios}-${o.exact}`}>
-                {o.hint}
+      {askHow && (
+        <fieldset className="load-route-field load-route-how">
+          <legend>{GPX_HOW}</legend>
+          {[
+            { exact: false, label: GPX_SNAP, hint: GPX_SNAP_HINT },
+            { exact: true, label: GPX_EXACT, hint: GPX_EXACT_HINT },
+          ].map((o) => (
+            <label key={o.label} className="load-route-radio">
+              <input type="radio" name={radios} checked={choice.exact === o.exact} onChange={() => onChoice({ ...choice, exact: o.exact })} aria-describedby={`${radios}-${o.exact}`} />
+              <span>
+                <span className="load-route-name">{o.label}</span>
+                <span className="load-route-detail" id={`${radios}-${o.exact}`}>
+                  {o.hint}
+                </span>
               </span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div role="status" aria-live="polite" id={`${radios}-notes`}>
         {notes.map((note) => (
           <p key={note} className="notice">

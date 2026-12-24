@@ -104,6 +104,8 @@ export interface SaveBody {
   tags?: string[];
   /** A full account: the saved route the rider agreed to delete to make room (FULL_ASK). */
   make_room?: number;
+  /** A full account refuses this save rather than delete the route archived longest (Add GPX, lib/gpxAdd.ts). */
+  keep_archived?: boolean;
   /** The assistant's draft this saves, by its link's id (lib/drafts.ts): no longer listed as a draft. */
   from_draft?: string;
 }

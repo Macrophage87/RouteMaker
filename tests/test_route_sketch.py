@@ -162,6 +162,50 @@ class TestListed:
         assert listed() == (want, 0)
         assert dict(SavedRoute.objects.values_list("pk", "updated_at")) == dates
 
+    def test_adding_the_streets_reads_no_line_and_keeps_the_sketch(self, monkeypatch) -> None:
+        """Drawing 200 sketches again took 19 s; the streets are in the answer alone."""
+        client, _user, csrf = signed_in()
+        answer = described(("Fern Street", 300))
+        ids = [
+            send(client, "post", "/api/me/routes", route_body(answer=answer), csrf).json()["id"]
+            for _ in range(2)
+        ]
+        old = {"sketch": [[1, 2], [3, 4]], "climb_m": 7.0, "quiet_pct": 8}
+        SavedRoute.objects.filter(pk=ids[0]).update(figures=old)
+        drawn = []
+        real = route_sketch.sketch
+        monkeypatch.setattr(route_sketch, "sketch", lambda line: drawn.append(1) or real(line))
+        with CaptureQueriesContext(connection) as asked:
+            rows = client.get("/api/me/routes", **addr()).json()["routes"]
+        assert {r["id"]: r["figures"] for r in rows}[ids[0]] == {**old, "streets": ["Fern Street"]}
+        assert SavedRoute.objects.get(pk=ids[0]).figures == {**old, "streets": ["Fern Street"]}
+        assert drawn == []
+        assert not [q["sql"] for q in asked if '"saved_route"."line"' in q["sql"]]
+        # One with no figures at all is still drawn, once.
+        SavedRoute.objects.filter(pk=ids[1]).update(figures=None)
+        client.get("/api/me/routes", **addr())
+        client.get("/api/me/routes", **addr())
+        assert drawn == [1]
+
+    @pytest.mark.parametrize("old", [None, {"sketch": None, "climb_m": 7.0, "quiet_pct": 8}])
+    def test_a_version_saved_while_the_list_is_read_keeps_its_figures(
+        self, monkeypatch, old
+    ) -> None:
+        client, _user, csrf = signed_in()
+        rid = send(client, "post", "/api/me/routes", route_body(), csrf).json()["id"]
+        SavedRoute.objects.filter(pk=rid).update(figures=old)
+        # As the release before saves it, during a deploy: figures without streets.
+        newer = {"sketch": [[0, 0], [9, 9]], "climb_m": 1.0, "quiet_pct": 2}
+        real = route_sketch.streets
+
+        def meanwhile(answer):
+            SavedRoute.objects.filter(pk=rid).update(figures=newer)
+            return real(answer)
+
+        monkeypatch.setattr(route_sketch, "streets", meanwhile)
+        client.get("/api/me/routes", **addr())
+        assert SavedRoute.objects.get(pk=rid).figures == newer
+
     def test_a_shared_route_never_carries_the_figures(self) -> None:
         client, _user, csrf = signed_in()
         answer = described(("Fern Street", 300))

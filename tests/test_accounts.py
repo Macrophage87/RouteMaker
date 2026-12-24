@@ -347,6 +347,32 @@ class TestRoutes:
         assert "200" in r.json()["error"]
         assert SavedRoute.objects.filter(user=user).count() == SavedRoute.MAX_PER_ACCOUNT
 
+    def test_a_file_added_from_load_route_never_deletes_an_archived_route(self) -> None:
+        """Add GPX sends several files one by one: the account may fill up on another device."""
+        client, user, csrf = signed_in()
+        SavedRoute.objects.bulk_create(
+            SavedRoute(
+                user=user,
+                name=f"r{i}",
+                line=LINE,
+                distance_m=1.0,
+                inputs={},
+                archived_at=timezone.now(),
+            )
+            for i in range(SavedRoute.MAX_PER_ACCOUNT)
+        )
+        before = set(SavedRoute.objects.values_list("pk", flat=True))
+        body = route_body(keep_archived=True)
+        r = send(client, "post", "/api/me/routes", body, csrf)
+        assert r.status_code == 409 and r.json()["code"] == "full"
+        assert set(SavedRoute.objects.values_list("pk", flat=True)) == before
+        r = send(client, "post", "/api/me/routes", route_body(keep_archived="yes"), csrf)
+        assert r.status_code == 400 and r.json()["field"] == "keep_archived"
+        # Room again: saved, and nothing said to be deleted.
+        SavedRoute.objects.filter(pk=min(before)).delete()
+        r = send(client, "post", "/api/me/routes", body, csrf)
+        assert r.status_code == 201 and "made_room" not in r.json()
+
     def test_a_full_account_makes_room_from_the_archive_longest_archived_first(self) -> None:
         """The owner, 2026-11-07: "Archived routes are deleted first, longest time in archive
         first." Before, a save at the cap was always refused."""

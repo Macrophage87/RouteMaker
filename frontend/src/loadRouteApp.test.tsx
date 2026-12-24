@@ -48,7 +48,7 @@ for (const exact of [true, false])
     await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
     await choose(await page.until(() => page.all("dialog", "Parade")[0]?.querySelector("select")), "gravel");
     if (exact) await click(page.get("radio", /^Exactly as drawn/));
-    await press(page, "Save to my routes");
+    await press(page, "Save");
     await press(page, /^Parade.*mi/);
     const body = await page.until(() => page.asked.filter((r) => r.path === "/api/route").pop()?.body);
     assert.equal(saved.length, 1);
@@ -56,3 +56,20 @@ for (const exact of [true, false])
     assert.ok(body.follow, "it follows the file's line");
     assert.equal(body.follow_exact === true, exact);
   });
+
+test("Go: a file added there is asked its ride type alone, as Go keeps it to the roads", async () => {
+  const { answer, saved } = site();
+  const page = await openApp({ mode: "go", answer });
+  await press(page, /^More/);
+  await press(page, "Load route");
+  await page.until(() => page.all("button", "Add GPX")[0]);
+  const input = page.dialog("Load route").querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(input, "files", { value: [new File([GPX], "p.gpx")], configurable: true });
+  await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+  const ride = await page.until(() => page.all("dialog", "Parade")[0]?.querySelector("select"));
+  assert.ok(ride);
+  assert.equal(page.all("radio").length, 0);
+  await press(page, "Save");
+  await page.until(() => saved[0]);
+  assert.match(saved[0].inputs.hash, /&follow=roads$/);
+});

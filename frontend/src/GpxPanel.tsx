@@ -38,7 +38,7 @@ import { t } from "./lib/i18n.ts";
 import { nativeBridge } from "./lib/nativeShell.ts";
 
 /** The file line shown; the whole of it is behind its (i). */
-export const FILE_PRIVACY_SHORT = t("A file you open is not kept unless you save or share it.");
+export const FILE_PRIVACY_SHORT = t("Files are kept only if you save or share them.");
 
 export type GpxPanelProps = Props;
 
@@ -780,7 +780,7 @@ export function GpxPanel(props: Props) {
       {/* The file type's one line; its full words are behind the same (i) (backlog 2026-11-12, Plan: was 40 to 60 words). */}
       {formatShort && <p className="hint gpx-format-line">{formatShort}</p>}
       <div className="hint setting-info" id="gpx-privacy-info" hidden={!privacyOpen}>
-        <p>{t("A file you open is read in this browser. Its line is sent to check for closures and to plan the route. The file itself is sent only if you save or share it. Opened and not edited, the download is that file as it came; otherwise it is the route shown, with its credits: © OpenStreetMap contributors (ODbL) and the traffic and elevation sources.")}</p>
+        <p>{t("Files are read in this browser. The line is sent to check closures and plan; the file only if you save or share it. Opened and not edited, the download is that file as it came; otherwise it is the route shown, with its credits: © OpenStreetMap contributors (ODbL) and the traffic and elevation sources.")}</p>
         {formatMore && <p>{formatMore}</p>}
       </div>
     </section>

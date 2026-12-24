@@ -11612,8 +11612,10 @@ summary.closure-notices-heading {
 
 /* Load route's popup (LoadRouteDialog.tsx): its name, search and Add GPX at the top, then the rider's routes as plain
    rows, one tap each. No padding at the top, where the pinned part would leave a gap for rows to show through. */
+/* Its margins and gaps are narrow so that a plain route's facts keep to one line on a 390 px phone. */
 .load-route-dialog {
-  width: min(440px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 24px));
+  max-width: none;
   max-height: calc(100dvh - 48px);
   box-sizing: border-box;
   background: var(--bg);
@@ -11748,7 +11750,7 @@ summary.closure-notices-heading {
   display: grid;
   /* The route's sketch (RouteSketch.tsx) beside its name and facts; a row without one keeps the column, so names line up. */
   grid-template-columns: 40px minmax(0, 1fr);
-  column-gap: 10px;
+  column-gap: 8px;
   align-items: center;
   width: 100%;
   min-height: 52px;
@@ -11774,6 +11776,11 @@ summary.closure-notices-heading {
 }
 .load-route-closure {
   color: var(--error-text);
+}
+/* A fact goes to the next line whole. */
+.load-route-fact {
+  display: inline-block;
+  max-width: 100%;
 }
 .load-route-row > .route-sketch {
   grid-row: 1 / span 2;
@@ -11841,7 +11848,6 @@ span.route-sketch {
 .load-route-list .load-route-item {
   display: flex;
   align-items: center;
-  gap: 4px;
 }
 .load-route-item .load-route-row {
   flex: 1;
@@ -11851,6 +11857,7 @@ span.route-sketch {
   flex: none;
   min-height: 44px;
   margin: 0;
+  margin-inline-start: 8px;
 }
 .load-route-tag-mark {
   display: inline-block;

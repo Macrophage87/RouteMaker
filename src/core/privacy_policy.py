@@ -306,10 +306,10 @@ SECTIONS: list[tuple[str, str]] = [
         + _p("With your account, RouteMaker keeps what you save, private to you:")
         + _ul(
             [
-                "Saved routes: the line, its start, end and stops, ride type and settings, name "
-                "and date, your tags, whether it is archived, when you last opened it, and "
-                "earlier versions. When My routes is full, a new save deletes the route archived "
-                "longest ago.",
+                "Saved routes: the line, its streets, start, end and stops, ride type and "
+                "settings, name and date, your tags, whether it is archived, when you last opened "
+                "it, and earlier versions. When My routes is full, a new save deletes the route "
+                "archived longest ago.",
                 "Saved routes are checked against new road closures, so My routes can warn you.",
                 "A route from a GPX file you opened or added also keeps the file as it came, with "
                 "any times, heart rate or other data in it.",

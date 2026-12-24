@@ -16,7 +16,7 @@
  *
  * Add GPX (2026-12-24; lib/gpxAdd.ts) picks files, asks its two questions (LoadRouteGpx.tsx) and puts them in the list.
  */
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { DiscordLogo } from "./DiscordLogo.tsx";
 import { signInLabel } from "./lib/signIn.ts";
 import { signInHasChoice } from "./lib/stressEditor.ts";
@@ -47,10 +47,11 @@ import {
   gpxStartRide,
   loadRows,
   onStreet,
+  searchHint,
   withTag,
   type LoadRow,
 } from "./lib/loadRows.ts";
-import { addedSaid, filesTitle, readGpxFiles, saveFiles, sortFiles, type GpxFileRead, type Sorted } from "./lib/gpxAdd.ts";
+import { addedSaid, filesTitle, maybeSaved, notSaved, readGpxFiles, saveFiles, sortFiles, type GpxFileRead, type Sorted } from "./lib/gpxAdd.ts";
 import { gpxAccept } from "./lib/gpxImport.ts";
 import { listKept } from "./lib/offlineRouteStore.ts";
 import { sortKept, type KeptRoute } from "./lib/offlineRoutes.ts";
@@ -78,6 +79,8 @@ interface Asked {
   failed: string[];
   /** Signed in, and something here can be saved. */
   canSave: boolean;
+  /** Said while the one file looks saved already; "" where it does not. */
+  like: string;
 }
 
 export interface LoadRouteDialogProps {
@@ -88,6 +91,8 @@ export interface LoadRouteDialogProps {
   signIn: ((event: MouseEvent<HTMLAnchorElement>) => void) | null;
   /** The page's ride type, offered first for a file. */
   preset: PresetId;
+  /** Opened in Go, which always keeps a file to the roads: how to follow it is not asked. */
+  inGo?: boolean;
   /** Opens a file on the map without saving it, as Save & load's Open GPX… does, as chosen here. */
   onGpx: (choice: GpxChoice, file: File) => void;
   /** Files were added to My routes here. */
@@ -102,7 +107,7 @@ export interface LoadRouteDialogProps {
   onOpenKept: (route: KeptRoute) => void;
 }
 
-export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx, onAdded = () => {}, onOpenSaved, onOpenDraft, onDraftSaved = () => {}, onDraftDeleted = () => {}, onOpenKept }: LoadRouteDialogProps) {
+export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo = false, onGpx, onAdded = () => {}, onOpenSaved, onOpenDraft, onDraftSaved = () => {}, onDraftDeleted = () => {}, onOpenKept }: LoadRouteDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
   const headingId = useId();
@@ -153,9 +158,9 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
   const [archivedView, setArchivedView] = useState(false);
   const [undo, setUndo] = useState<{ id: number; name: string } | null>(null);
   const undoTimer = useRef<number | undefined>(undefined);
-  // Each route's latest change: an older answer arriving after a newer one (Undo pressed before Archive's came back)
-  // is ignored.
-  const changes = useRef(new Map<number, number>());
+  // Each route's latest change, sent once the one before it is answered, so Archive and a quick Undo reach the server in
+  // that order; it resolves to the route as the server has it. Only the latest one's answer is shown.
+  const changes = useRef(new Map<number, Promise<SavedSummary>>());
   const undoRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -198,10 +203,23 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
     if (button && document.activeElement === button) (next ?? headingRef.current)?.focus({ preventScroll: true });
     holdPlace(next);
   };
+  // A row about to go (its draft gone, its change refused) with the focus in it, or nowhere: the focus to the row that
+  // takes its place. Not once the rider has moved on.
+  const leaveRow = (key: string) => {
+    const li = dialogRef.current?.querySelector(`[data-row="${key}"]`);
+    const at = document.activeElement;
+    if (!li || (at && at !== document.body && !li.contains(at))) return null;
+    return () => {
+      const next = (li.nextElementSibling ?? li.previousElementSibling)?.getAttribute("data-row");
+      setRefocus(next ? `row ${next}` : "heading");
+    };
+  };
   // Add GPX: the files' questions, once picked and read. A later pick, Back or closing makes an earlier one's answers
   // late (`gpxTurn`): they ask and add nothing more.
   const fileRef = useRef<HTMLInputElement>(null);
   const gpxTurn = useRef(0);
+  // The turn that Back began: while it is still the latest, the list is where a save left running says how it ended.
+  const steppedBack = useRef(-1);
   const [asked, setAsked] = useState<Asked | null>(null);
   const [adding, setAdding] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
@@ -301,18 +319,24 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
       }, UNDO_MS);
     setNotes([]);
     setSaid(archived ? "" : t("Restored {name}.", { name: row.name }));
-    const turn = (changes.current.get(row.id) ?? 0) + 1;
-    changes.current.set(row.id, turn);
     setRefocus(archived ? "undo" : archivedView ? "back" : `archive ${row.key}`);
-    void changeRoute(window.location.origin, row.id, { archived }).then((now) => {
-      if (changes.current.get(row.id) !== turn) return;
+    const change = (changes.current.get(row.id) ?? Promise.resolve(before)).then(async (was) => {
+      const now = await changeRoute(window.location.origin, row.id, { archived });
+      if (changes.current.get(row.id) !== change) return now ?? was;
+      changes.current.delete(row.id);
       if (now) replaceSaved(now);
       else {
-        replaceSaved(before);
+        const leave = leaveRow(row.key);
+        replaceSaved(was);
         setUndo(null);
         setSaid(t("That could not be changed; try again shortly."));
+        // An archive refused: its row is back, and the focus on its Archive. An Undo refused: the row goes.
+        if (leave && was.archived_at) leave();
+        else if (leave) setRefocus(`archive ${row.key}`);
       }
+      return now ?? was;
     });
+    changes.current.set(row.id, change);
   };
   const undoArchive = () => {
     const row = liveRows.find((r) => r.kind === "saved" && r.id === undo?.id);
@@ -340,6 +364,11 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
       setRefocus(`row d${draft.id}`);
     }
   };
+  const draftGone = (row: Extract<LoadRow, { kind: "draft" }>) => {
+    leaveRow(row.key)?.();
+    setDrafts((all) => all.filter((d) => d.id !== row.id));
+    setSaid(t("That draft is gone."));
+  };
   const saveOne = (row: Extract<LoadRow, { kind: "draft" }>) => {
     if (saving) return;
     setSaving(row.id);
@@ -349,8 +378,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
       if (outcome === "unreachable") {
         setSaid(DRAFT_UNREACHABLE());
       } else if (outcome === null) {
-        setDrafts((all) => all.filter((d) => d.id !== row.id));
-        setSaid(t("That draft is gone."));
+        draftGone(row);
       } else if (outcome.ok) {
         setDrafts((all) => all.filter((d) => d.id !== row.id));
         setSaved((all) => [outcome.route, ...(all ?? [])]);
@@ -375,10 +403,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
         if (mine !== latestPick.current) return;
         if (route && route !== "gone" && route !== "revoked") onOpenDraft(route);
         else if (route === null) setSaid(DRAFT_UNREACHABLE());
-        else {
-          setDrafts((all) => all.filter((d) => d.id !== row.id));
-          setSaid(t("That draft is gone."));
-        }
+        else draftGone(row);
       });
       return;
     }
@@ -399,14 +424,15 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
   };
   const back = () => {
     gpxTurn.current += 1;
+    steppedBack.current = gpxTurn.current;
     toList("", [], "add");
   };
-  /** Files none of which can be saved: one is still offered to open, unless it is in the list already. */
+  /** Files none of which can be saved: one is still offered to open. */
   const noneToSave = (reads: GpxFileRead[], choice: GpxChoice, lines: string[], like: Sorted["like"]) => {
-    if (reads.length === 1 && !like) {
+    if (reads.length === 1) {
       setSaid("");
       setAdding(false);
-      setAsked({ reads, choice, notes: lines, failed: [], canSave: false });
+      setAsked({ reads, choice, notes: lines, failed: [], canSave: false, like: "" });
       return;
     }
     setFilter("");
@@ -429,13 +455,13 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
     }
     const choice = { preset: gpxStartRide(preset), exact: false };
     if (!signedIn) {
-      setAsked({ reads: reads.slice(0, 1), choice, notes: [], failed: [], canSave: false });
+      setAsked({ reads: reads.slice(0, 1), choice, notes: [], failed: [], canSave: false, like: "" });
       return;
     }
     const sorted = sortFiles(reads, saved ?? [], choice);
     const lines = [...bad, ...sorted.notes];
     if (sorted.ready.length === 0) noneToSave(reads, choice, lines, sorted.like);
-    else setAsked({ reads: sorted.ready, choice, notes: lines, failed: [], canSave: true });
+    else setAsked({ reads: sorted.ready, choice, notes: lines, failed: [], canSave: true, like: reads.length === 1 && sorted.like ? maybeSaved(sorted.like) : "" });
   };
   const saveAsked = async () => {
     if (!asked || adding) return;
@@ -447,7 +473,10 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
     setSaid(t("Saving {name}…", { name: filesTitle(reads) }));
     // The account as it is now: another tab or phone may have filled it since the popup opened.
     const now = await listRoutes(window.location.origin);
-    if (!here()) return;
+    if (!here()) {
+      if (gpxTurn.current === steppedBack.current) setNotes(notSaved(reads));
+      return;
+    }
     const stay = (lines: string[]) => {
       setAdding(false);
       setSaid("");
@@ -458,6 +487,12 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
     setFailed(false);
     const sorted = sortFiles(reads, now, choice);
     if (sorted.ready.length === 0) return noneToSave(reads, choice, sorted.notes, sorted.like);
+    if (reads.length === 1 && sorted.like && !asked.like) {
+      // Saved since it was asked about (on another device, or by a press whose answer was lost): asked once more.
+      const like = maybeSaved(sorted.like);
+      setAsked((was) => was && { ...was, like });
+      return stay([]);
+    }
     const added = await saveFiles(window.location.origin, sorted.ready, choice, {
       live: here,
       saving: (name) => here() && setSaid(t("Saving {name}…", { name })),
@@ -467,7 +502,14 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
         onAdded();
       },
     });
-    if (!here()) return;
+    if (!here()) {
+      // Stepped back meanwhile: the list says what went in and what did not, the focus left where it is.
+      if (gpxTurn.current === steppedBack.current) {
+        setSaid(added.routes.length > 0 ? addedSaid(added.routes) : "");
+        setNotes([...asked.notes, ...sorted.notes, ...added.notes]);
+      }
+      return;
+    }
     if (added.routes.length === 0) return stay(added.notes);
     setFilter("");
     setTag(null);
@@ -500,7 +542,8 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
           title={filesTitle(asked.reads)}
           choice={asked.choice}
           onChoice={(choice) => setAsked({ ...asked, choice })}
-          notes={[...asked.notes, ...asked.failed]}
+          askHow={!inGo}
+          notes={[...asked.notes, ...(asked.like ? [asked.like] : []), ...asked.failed]}
           said={said}
           onSave={asked.canSave ? () => void saveAsked() : null}
           saving={adding}
@@ -530,7 +573,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
             )}
             <div className="load-route-find">
               {(rows.length > SEARCH_FROM || filter !== "") && (
-                <input type="search" className="route-search" aria-label={LOAD_SEARCH} placeholder={LOAD_SEARCH} enterKeyHint="search" value={filter} onChange={(event) => setFilter(event.target.value)} />
+                <input type="search" className="route-search" aria-label={LOAD_SEARCH} placeholder={searchHint()} enterKeyHint="search" value={filter} onChange={(event) => setFilter(event.target.value)} />
               )}
               {archivedView ? (
                 <button type="button" className="secondary" ref={backRef} onClick={() => showArchived(false)}>
@@ -602,16 +645,27 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, onGpx
                       <RouteSketch figures={row.kind === "saved" ? row.figures : null} />
                       <span className="load-route-name">{row.name}</span>
                       <span className="load-route-detail">
-                        {street && `${onStreet(street)} · `}
-                        {row.detail}
                         {row.closure && (
                           <>
-                            {" · "}
                             <strong className="load-route-closure">{LOAD_CLOSURE}</strong>
+                            {"\u00a0· "}
                           </>
                         )}
-                        {/* A date breaks onto the next line whole. */}
-                        {row.when && ` · ${row.when.replace(/ (?=\d)|(?<=\d) /g, "\u00a0")}`}
+                        {street && `${onStreet(street)}\u00a0· `}
+                        {row.facts.map((fact, i) => {
+                          // The dot stays with the fact before it, so none begins a line.
+                          const dot = i < row.facts.length - 1 ? " ·" : "";
+                          return (
+                            <Fragment key={fact.shown}>
+                              {i > 0 && " "}
+                              {/* Short on the screen (an arrow for the climb, a bare date), in words for a screen reader. */}
+                              <span className="load-route-fact" aria-hidden={fact.said ? true : undefined}>
+                                {fact.shown + dot}
+                              </span>
+                              {fact.said && <span className="visually-hidden">{fact.said + dot}</span>}
+                            </Fragment>
+                          );
+                        })}
                         {row.kind === "saved" && row.replacedBy && ` · ${t("replaced by {name}", { name: row.replacedBy })}`}
                       </span>
                     </button>

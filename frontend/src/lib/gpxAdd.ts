@@ -1,5 +1,5 @@
 /**
- * Load route's Add GPX (the design of 2026-12-24): the files picked are read in this browser, and once Save to my routes
+ * Load route's Add GPX (the design of 2026-12-24): the files picked are read in this browser, and once Save
  * is pressed each is sent as a saved route, its text as it came. Nothing is sent before that press. A file cannot be
  * kept planned here (no route is asked for), so its row has no climb or quiet share, and it is planned when opened, on
  * the ride type and followed as chosen (lib/loadRoute.ts withFollow and keptChoice).
@@ -59,7 +59,7 @@ export function addBody(read: GpxFileRead, choice: GpxChoice): SaveBody {
 
 /** Why a file cannot be saved at all, in one line; "" where it can. */
 function cannotSave(name: string, body: SaveBody): string {
-  if (body.line.length < 2) return t("{name} has no line to save.", { name });
+  if (body.line.length < 2) return t("{name} has no route in it.", { name });
   return new Blob([JSON.stringify(body)]).size > SAVE_MAX_BYTES ? t("{name} is too big to save.", { name }) : "";
 }
 
@@ -69,17 +69,24 @@ export function looksSaved<R extends Pick<SavedSummary, "name" | "source" | "dis
   return saved.find((r) => r.source === "gpx" && r.name === body.name && Math.abs(r.distance_m - body.distance_m) <= 1) ?? null;
 }
 
+const likeName = (name: string, like: SavedSummary | null): string => (like?.archived_at ? `${name} (${t("Archived")})` : name);
+/** Said of a file on its own that looks saved: it can still be saved or opened. */
+export function maybeSaved(like: SavedSummary): string {
+  return t("{name} may already be saved.", { name: likeName(like.name, like) });
+}
+
 export interface Sorted {
   /** The files that can be saved, in the order picked. */
   ready: GpxFileRead[];
   /** One line for each that cannot, or for them all where they do not fit. */
   notes: string[];
-  /** The saved route the first one left out looks like. */
+  /** The saved route that the one file, or the first one left out, looks like. */
   like: SavedSummary | null;
 }
 
-/** Which of the files can be saved beside the routes the account has. All or none where they do not all fit: a save past
- * the cap deletes an archived route, which is never done for a batch. */
+/** Which of the files can be saved beside the routes the account has. One that looks saved already is left out of
+ * several, and only told (`like`) of a file on its own: the rider may know better. All or none where they do not all fit: a save
+ * past the cap would delete an archived route, which is never done here. */
 export function sortFiles(reads: readonly GpxFileRead[], saved: readonly SavedSummary[], choice: GpxChoice, max = MAX_SAVED): Sorted {
   const ready: GpxFileRead[] = [];
   const notes: string[] = [];
@@ -96,18 +103,29 @@ export function sortFiles(reads: readonly GpxFileRead[], saved: readonly SavedSu
     const same = looksSaved(body, saved);
     if (same || looksSaved(body, taken)) {
       like ??= same;
-      notes.push(t("{name} looks already saved.", { name: same?.archived_at ? `${name} (${t("Archived")})` : name }));
-      continue;
+      if (reads.length > 1) {
+        notes.push(t("{name} looks already saved.", { name: likeName(name, same) }));
+        continue;
+      }
     }
     taken.push({ name, distance_m, source });
     ready.push(read);
   }
   const room = Math.max(0, max - saved.length);
   if (ready.length > room) {
-    notes.push(room === 0 ? `${FULL_HEADING()}.` : t("Only {n} more fit. None were saved.", { n: room }));
+    notes.push(room === 0 ? `${FULL_HEADING()}.` : t("Room for {n} more. None saved.", { n: room }));
     return { ready: [], notes, like };
   }
   return { ready, notes, like };
+}
+
+/** Up to this many files not saved are named; more are counted (our default). */
+const NAMED = 5;
+
+/** One line for each file not saved, or one for them all where they are many. */
+export function notSaved(files: readonly GpxFileRead[]): string[] {
+  const names = files.length > NAMED ? [filesTitle(files)] : files.map((read) => read.name);
+  return names.map((name) => t("{name} not saved.", { name }));
 }
 
 export interface Added {
@@ -130,11 +148,11 @@ export async function saveFiles(origin: string, reads: readonly GpxFileRead[], c
       continue;
     }
     on.saving(read.name);
-    const outcome = await saveRoute(origin, addBody(read, choice));
+    const outcome = await saveRoute(origin, { ...addBody(read, choice), keep_archived: true });
     if (outcome.ok) {
       out.routes.unshift(outcome.route);
       on.saved(outcome.route);
-      // Filled up meanwhile in another tab: said, and no second archived route goes for this batch.
+      // Filled up meanwhile on another device, and a server too old for keep_archived: said, and no second one goes.
       if (outcome.route.made_room) {
         out.notes.push(MADE_ROOM_SAID(outcome.route.made_room.name));
         stopped = true;
@@ -143,9 +161,11 @@ export async function saveFiles(origin: string, reads: readonly GpxFileRead[], c
     }
     out.left.unshift(read);
     stopped = outcome.full || outcome.message === SAVE_FAILED();
-    if (!out.notes.includes(outcome.message)) out.notes.push(outcome.message);
+    const why = outcome.full ? `${FULL_HEADING()}.` : outcome.message;
+    if (!out.notes.includes(why)) out.notes.push(why);
   }
-  if (out.routes.length > 0) out.notes.push(...out.left.map((read) => t("{name} was not saved.", { name: read.name })));
+  // None saved, the questions stay up to try again; stepped back from, they cannot say it.
+  if (out.routes.length > 0 || !on.live()) out.notes.push(...notSaved(out.left));
   return out;
 }
 
