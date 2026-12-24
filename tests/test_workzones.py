@@ -638,9 +638,9 @@ class TestTheWords:
 
     def test_where_the_detour_leaves_the_standard_way(self) -> None:
         assert wz.split_words(zones()["md-wz-closed-bikes"]).endswith(
-            " marked closed. Detour posted."
+            " marked closed. This route goes around it."
         )
-        assert wz.split_words(None) == "The road ahead marked closed. Detour posted."
+        assert wz.split_words(None) == "This route goes around a road marked closed."
 
     def test_a_closure_is_red_and_a_penalty_orange(self) -> None:
         z = zones()
