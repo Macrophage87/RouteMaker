@@ -9368,7 +9368,18 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     default, unmeasured) past it and with a recent fix, that it may have left. Nothing is planned again.
 - **Trains before the followed line** (walk, Metro, then a share bike). `lib/rideTrip.ts` gives the
   steps before the line as `approach.parts`, and Ride follows them with the same code as those after
-  it (`lib/onward.ts`), then hands over to the line.
+  it (`lib/onward.ts`), then hands over to the line. Distances and times here are our defaults, unmeasured.
+  - A walk ends at its own end: no turn left to say, or within `WALK_TURN_DONE_M` (10 m) of the end with one
+    left. Only a rough fix ends it anywhere in the station. The bike at the dock is told to be taken within
+    `WALK_DONE_M` (25 m) of it, or the fix's accuracy.
+  - With no GPS on the platform, the minutes into the station ("enter" step) count before the train's clock.
+  - `missedStop` says once that a stop seems past, or not reached yet, after `MISSED_MS` (15 s) of good fixes
+    `MISSED_M` (400 m) from the way on. It asks for no route. Past `OFF_LINE_M` (600 m) from the line
+    (`lib/onBoard.ts`), the timetable moves nothing.
+  - The pick-up dock's count (`lib/dockWatch.ts`) is asked at the first fix, each minute, and once more within
+    `NEAR_DOCK_M` (100 m), and shown on the card.
+- **Bus stop names.** The feed writes "M St NW+31 St NW"; `core.transit.bus_stop_name` makes it
+  "M St NW & 31st St NW" as the feed is loaded.
 - **Closed stations.** `GET /api/transit/closures` lists the rail stations with no service all day,
   and `lib/railClosures.ts` matches them to the map's stations.
   - On the map, a closed station is struck through, grey and named "(closed)".

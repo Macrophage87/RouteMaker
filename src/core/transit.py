@@ -725,6 +725,26 @@ def plain_case(name: str) -> str:
     return " ".join(out)
 
 
+def bus_stop_name(name: str) -> str:
+    """A bus stop's name as it is said: WMATA's feed joins the two streets with a plus and writes
+    them its own way ("M St NW+31 St NW", "Pennsylvania Av NW+22 St NW", "Friendship Heights+Bay
+    C"): "M St NW & 31st St NW", "Pennsylvania Ave NW & 22nd St NW", "Friendship Heights, Bay C".
+    A name with no plus is as given (its capitals as `plain_case` has them)."""
+    name = plain_case(name)
+    if "+" not in name:
+        return name
+    name = re.sub(r"\s*\+\s*(?=Bay\b)", ", ", name)
+    name = re.sub(r"\s*\+\s*", " & ", name)
+    name = re.sub(r"\bAv\b", "Ave", name)
+
+    def ordinal(m: re.Match) -> str:
+        n = int(m.group(0))
+        teen = 11 <= n % 100 <= 13
+        return f"{n}{'th' if teen else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+    return re.sub(r"\b\d+(?= (?:St|Pl)\b)", ordinal, name)
+
+
 _COLOUR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
@@ -768,11 +788,9 @@ def parse(doc: dict) -> Schedule:
     stops = [
         Stop(
             i,
-            plain_case(
-                s["name"]
-                if systems[int(s["system"])].mode == BUS
-                else station_name(s["name"], systems[int(s["system"])].name)
-            ),
+            bus_stop_name(s["name"])
+            if systems[int(s["system"])].mode == BUS
+            else plain_case(station_name(s["name"], systems[int(s["system"])].name)),
             one(tuple(s["point"])),
             one(tuple(s.get("bike_entrance") or s["point"])),
             # Every station takes a bike (`EVERY_STATION_TAKES_A_BIKE`); a bus stop, at the curb;

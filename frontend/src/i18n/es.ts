@@ -483,7 +483,11 @@ export const ES: Readonly<Record<string, string>> = {
   // ---- Riding a Bikeshare, transit or walk-in plan: the walk, the dock and the hand-off (lib/rideTrip.ts,
   // lib/bikeshare.ts; routing audit D30). "Dock" is the bikeshare station ("estación"), as elsewhere here.
   "Near {place}.": "Cerca de {place}.",
-  "{button} plans the ride to your destination.": "{button} planea el recorrido hasta su destino.",
+  "Press {button} when you are ready.": "Presione {button} cuando esté listo.",
+  "You have reached your stop.": "Ha llegado a su parada.",
+  "Ride to {place}.": "Pedalee hasta {place}.",
+  "{name} seems to be past. Get off and go back, or end this trip and plan again.": "Parece que ya pasó {name}. Bájese y regrese, o termine este viaje y planee de nuevo.",
+  "You are not at {name} yet. Go on to it, or end this trip and plan again.": "Aún no está en {name}. Siga hasta allí, o termine este viaje y planee de nuevo.",
   "Closed on the way: {names}. Press {button} again to ride anyway.": "Cerrado en el camino: {names}. Presione {button} otra vez para ir de todos modos.",
   "Walk to {place}{distance}.": "Camine hasta {place}{distance}.",
   "the e-bike parked outside a dock": "la bicicleta eléctrica estacionada fuera de una estación",

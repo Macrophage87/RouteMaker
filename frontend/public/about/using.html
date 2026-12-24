@@ -1208,15 +1208,17 @@ own, otherwise the map's transit color), along the line's track where the timeta
 stop otherwise, as for a bus, with a dot at each stop ahead and a larger filled one at yours. Trains and buses before
 the bike ride, as on walk, Metro, then Bikeshare, are followed the same way; at the dock it says to take a bike. While you wait for it or
 ride it, no "GPS is weak" notes are given. With no location for
-a while, underground, it follows the timetable and says so. On Walk the button reads Start walk, and on Run, Start run.
+a while, underground, it follows the timetable and says so. If you seem to have gone past your stop, or to have got off
+before it, it says so once and what you can do; it plans no new route by itself. Off the train with your own bike, it
+says the way out, by the elevator, and about how long that takes. On Walk the button reads Start walk, and on Run, Start run.
 A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is followed as Walk + transit is, and its
 button reads Start walk too. Reaching the station does not end the ride: the train, and any walk, are followed next,
 and once you are off the train the ride after it starts by itself (<strong>Ride the rest</strong> is pressed for you;
 its button stays, for another try if the app could not plan it). It waits for a fresh GPS fix at your stop or past it,
 never the timetable alone, so after an underground station it starts once GPS is back; with no fix after 20 seconds
 it says once to press Ride the rest. A ride between two trains, such as Metro, a ride and
-then MARC, follows the second train too. With stops, the trip is followed one leg at a time,
-and at each stop <strong>Start the next leg</strong> plans the rest again from where you are.</li>
+then MARC, follows the second train too. With stops, the trip is followed one leg at a time.
+At each stop it says "You have reached your stop." and <strong>Start the next leg</strong> plans the rest again from where you are.</li>
 <li><strong>Weather</strong> is checked once the ride knows where you are on the route, and every 5 minutes, along the rest of
 the route. A new alert is said once ("Weather alert: Severe Thunderstorm Warning until 6:45 PM.", with "until" only where
 the NWS gives the end time), and again only if the NWS changes its end time or severity, interrupting
@@ -1298,15 +1300,15 @@ screenshot you post shows that spot.</li>
 <li><strong>Bikeshare rides</strong> show the time since you undocked, counting up, and <strong>Ride to
 the nearest dock</strong> finds the closest dock with room, or the one that adds least to the ride.
 Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
-count again. The ride also checks the planned docks' live counts about once a minute: on the walk to the first
-dock, if it runs out of your kind of bike, the trip is planned again from a dock that has one; on the way to the
+count again. The ride also checks the planned docks' live counts about once a minute. On the walk to the first
+dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
 last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
 Each is said and shown once.</li>
 <li><strong>Waiting for a train or bus</strong>, the turn card becomes a short boarding card. First come the
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
 MARC's Penn Line) before the station's name: Orange and Silver badges, then New Carrollton, on one row, and Blue
 and Silver, then Downtown Largo, on the next. Below them are the
-rows <strong>Get off</strong> (your stop), <strong>Next train</strong> or <strong>Next bus</strong> (its time and
+rows <strong>From</strong> (the stop or station to board at), <strong>Get off</strong> (your stop), <strong>Next train</strong> or <strong>Next bus</strong> (its time and
 the minutes to it, such as "6:27 pm, in 12 min", or how often it runs, such as "every 5 min") and <strong>After
 that</strong> (the one after, in case you miss it). On a bus that takes the bike, a <strong>Bike</strong> row reads
 "Front rack", and after a share bike the card first says where to dock it. A screen reader hears each line's full
@@ -1317,7 +1319,7 @@ may have left and when the next one is. After a change of train or bus the card 
 once as you get off.</li>
 <li><strong>End ride</strong> is slid to the end ("Slide to end ››"); a tap on it says how. Once you arrive, the
 turn card reads "Arrived:" and the place, and End ride becomes a filled <strong>Done</strong>. At a station
-with a train still to follow, End ride stays a slide until the whole trip is done, or until the ride after the
+with a train still to follow, or a stop with a next leg, End ride stays a slide until the whole trip is done, or until the ride after the
 train cannot be planned, and no bike rack is offered there. When the route
 ends at a bike rack with others within 1,000 ft [305 m], the card also says "Rack full? Next one:" with how far and
 which way from you; <strong>Show on map</strong> pins that rack, then <strong>Next rack</strong> pins the one after,
