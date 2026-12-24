@@ -66,11 +66,11 @@ test("the zooms are the server's and the style's: the table runs from the widest
 
 test("a paved path by zoom: the color, its edge and its rail", () => {
   for (const [zoom, line, edge, rail, whole] of [
-    [7, 1.75, 0.5, 0.5, 3.75],
+    [7, 1.75, 0, 1, 3.75],
     [10, 2, 0.5, 1, 5],
-    [11, 2.25, 0.5, 1.25, 5.75],
-    [12, 2.5, 0.5, 1.5, 6.5],
-    [13, 2.5, 0.75, 2, 8],
+    [11, 2.25, 0.5, 1.5, 6.25],
+    [12, 2.5, 0.75, 2, 8],
+    [13, 2.5, 0.875, 2.25, 8.75],
     [14, 2.5, 1, 2.5, 9.5],
     [15, 2.5, 1, 2.5, 9.5],
     [16, 3.125, 1.25, 3.125, 11.875],

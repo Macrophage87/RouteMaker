@@ -1474,7 +1474,8 @@ export const BESIDE_ROAD_MIN_ZOOM = 15;
  * full width, then px a side: a path's dark edge, and the path, protected and painted rails. Only a path's edge is
  * slimmed: its solid rail, 3:1 on the ground too, carries on the edge. A protected lane's rail has gaps, a painted
  * lane's is dots and other lines have none, so their edge stays a whole pixel (accessibility; the audit slimmed the
- * protected lane's too). Below z10 a path's rail and edge are that same pixel, and the other rails are gone.
+ * protected lane's too). Below z10 a path's rail alone is that pixel, and the other rails are gone.
+ * The rails at z11 to z13 are a little heavier than the audit's: blurred as at 20/60, a path kept 1.7:1 with those, 2.7 before.
  * The accessibility switch, which more contrast turns on, keeps the edges and rails it had (`railAt`), over the wider
  * color. ZOOMED_OUT_NEAR_ZOOM is where the server's z11 level starts (`core.stress_tiles.TRAILS_NEAR_MIN_ZOOM`) and
  * FULL_WIDTH_MIN_ZOOM where every color line is full width (`STRESS_ZOOMS.quiet`); tests hold both.
@@ -1482,13 +1483,13 @@ export const BESIDE_ROAD_MIN_ZOOM = 15;
 export const FULL_WIDTH_MIN_ZOOM = 12;
 export const ZOOMED_OUT_NEAR_ZOOM = 11;
 export const ZOOMED_OUT_WIDTHS = [
-  [7, 0.7, 0.5, 0.5, 0, 0],
-  [8, 0.73, 0.5, 0.5, 0, 0],
-  [9, 0.77, 0.5, 0.5, 0, 0],
+  [7, 0.7, 0, 1, 0, 0],
+  [8, 0.73, 0, 1, 0, 0],
+  [9, 0.77, 0, 1, 0, 0],
   [10, 0.8, 0.5, 1, 1.25, 1],
-  [11, 0.9, 0.5, 1.25, 1.5, 1],
-  [12, 1, 0.5, 1.5, 2, 1],
-  [13, 1, 0.75, 2, 3, 1],
+  [11, 0.9, 0.5, 1.5, 2, 1],
+  [12, 1, 0.75, 2, 2.75, 1],
+  [13, 1, 0.875, 2.25, 3.5, 1],
   [14, 1, 1, 2.5, 4, 1],
   [15, 1, 1, 2.5, 4, 1],
   // Closer in all of it grows (the owner, 2026-12-24: "I like all of these"): the ground doubles a zoom, the lines did not.
