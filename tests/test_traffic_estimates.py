@@ -87,7 +87,14 @@ def test_an_area_average_is_marked():
 def test_a_route_number_is_no_street_name_and_ordinals_agree():
     names = [hpms._name(n) for n in ("0022", "SR", "AG7B ACACIA LN", "14TH ST", None)]
     assert names == [None, None, "AG7B ACACIA LN", "14TH ST", None]
-    for route in ("STATE ROUTE 123", "US HWY 1", "PA 28 N", "SR-7", "COUNTY ROAD 5A"):
+    for route in (
+        "STATE ROUTE 123",
+        "US HWY 1",
+        "PA 28 N",
+        "SR-7",
+        "COUNTY ROAD 5A",
+        "NJ ROUTE 29",
+    ):
         assert hpms._name(route) is None
     assert hpms._name("ROUTE 9 PIKE") == "ROUTE 9 PIKE"
     assert hpms._name("SEVENTH AV") == "7th AV"

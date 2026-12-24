@@ -143,7 +143,7 @@ import osmium
 
 from routemaker.classes import TRAIL_CLASS_HIGHWAY
 from routemaker.facility import ACCESS_CLOSES, NO_PUBLIC_ACCESS, _length_m
-from routemaker.state_law import STATE_LAW
+from routemaker.state_law import US_STATE_CODES
 
 from . import node_index
 
@@ -868,11 +868,15 @@ MILITARY_NO_BICYCLE = "military"
 PUBLIC_BICYCLE = frozenset({"yes", "designated", "permissive"})
 PUBLIC_ACCESS = frozenset({"yes", "permissive"})
 SIGNED_FOR_BICYCLES = frozenset({"designated"})
-# A numbered public road: Interstate, US, Maryland, Virginia (primary, and the
-# State Route secondary system) and every other state served (`state_law.STATE_LAW`), county,
-# District. Not a base's own numbers (Quantico's `MCB 1`).
+# A numbered public road: Interstate, US, any state's own (`state_law.US_STATE_CODES`, whether
+# or not its speed law is entered), Virginia's State Route secondary system, county; a county
+# number in brackets, as New Jersey's are mapped ("(664)"); and a Pennsylvania township road
+# ("T476": three digits, so not a taxiway or tank trail "T1"). Not a base's own numbers
+# (Quantico's `MCB 1`).
 PUBLIC_REF = re.compile(
-    rf"^({'|'.join(('I', 'US', 'SR', 'CR', *STATE_LAW))})[ -]?\d", re.IGNORECASE
+    rf"^(?:(?:{'|'.join(('I', 'US', 'SR', 'CR', *sorted(US_STATE_CODES)))})[ -]?\d"
+    r"|\(\d{3,4}\)$|T[ -]?\d{3}$)",
+    re.IGNORECASE,
 )
 # Access keys any of which, at a closing value, keeps a numbered road closed.
 ACCESS_KEYS = ("access", "vehicle", "bicycle", "motor_vehicle")

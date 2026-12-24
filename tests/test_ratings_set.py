@@ -209,6 +209,7 @@ class TestWhatIsPublic:
         "text",
         [
             "MD 140 Baltimore Boulevard, 25 mph posted, 21,001 to 24,500 cars a day.",
+            "NJ 29 River Road, 25 mph posted.",
             "US 29 Lynn St roadway: traffic mixes with riders, and a rider meets slow cars.",
             "Way 1503790187 at 14th St NW; its class suggests light traffic.",
         ],

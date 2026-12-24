@@ -783,9 +783,24 @@ def designated_found():
     return {m.way_id: m for m in ra.military_closures(ways, _areas(data["areas"]))}
 
 
-@pytest.mark.parametrize("ref", ["MCB 1", "Route 7", "P 5", "WVA 9"])
+@pytest.mark.parametrize(
+    "ref",
+    # A base's own numbers, a word, a taxiway, a tank trail, a building.
+    ["MCB 1", "Route 7", "P 5", "WVA 9", "T1", "T 12", "T4760", "(12)", "(664", "XX 12"],
+)
 def test_a_number_no_public_road_agency_gives_is_not_a_public_route(ref):
     assert not ra.public_route({"highway": "secondary", "ref": ref})
+
+
+@pytest.mark.parametrize(
+    "ref",
+    ["NJ 29", "NY 218", "MA 2A", "VT 108", "ME 113", "OH 7", "DC 295", "(664)", "T476", "T 476"],
+)
+def test_every_states_route_numbers_are_a_public_route(ref):
+    """States with no speed-law entry too, New Jersey's bracketed county numbers and
+    Pennsylvania's township roads: each closed inside a base before (map growth, 2026-12-24)."""
+    assert ra.public_route({"highway": "secondary", "ref": ref})
+    assert not ra.public_route({"highway": "secondary", "ref": ref, "access": "private"})
 
 
 def test_motor_vehicle_no_does_not_close_a_signed_path():
