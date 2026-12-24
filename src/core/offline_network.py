@@ -48,6 +48,10 @@ SUBDIVIDE_VERTICES = 64
 # The longest the corridor read may take before it is given up (the API answers 503). Our default,
 # unmeasured.
 TIMEOUT_MS = 5000
+# A read given up is asked again after this many seconds (the phone asks at most 6 times): each try
+# leaves more of the area in the database's memory. On the beta, 2026-12-24, 13 miles answered on
+# the second try and 60 miles on the third.
+TOO_SLOW_RETRY_S = 3
 
 
 class NotBuilt(Exception):

@@ -11733,7 +11733,9 @@ the signal returns, the server plans it again.
 - Before the first rebuild that writes the table the endpoint answers `503 not_built`, and
   Ride rides as before (no offline way back). Nothing to do but rebuild.
 - `503 too_slow`: the corridor read ran past 5 seconds (`TIMEOUT_MS`, our default,
-  unmeasured). Check that `offline_way_geom_idx` exists in the live schema.
+  unmeasured). The first ride in an area can meet it, so the phone asks again after its
+  Retry-After, up to 5 times. If it goes on, check that `offline_way_geom_idx` exists in the
+  live schema.
 - Rate limit 12 a minute per client (`OFFLINE_NETWORK`, our default), and one fetch at a time
   per client from the tile pool's slots (`OFFLINE_NETWORK_IN_FLIGHT`), so a burst never holds
   more workers than tile drawing may. A refusal is 429 or 503 with Retry-After; the phone asks

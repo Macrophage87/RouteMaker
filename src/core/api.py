@@ -5482,7 +5482,9 @@ def offline_network_view(request, body: OfflineNetworkIn):
     except offline_network.NotBuilt:
         return Status(503, {"error": "not_built"})
     except offline_network.TooSlow:
-        return Status(503, {"error": "too_slow"})
+        refusal = JsonResponse({"error": "too_slow"}, status=503)
+        refusal["Retry-After"] = str(offline_network.TOO_SLOW_RETRY_S)
+        return refusal
     factors = offline_network.level_factors(body.preset, body.stress, body.carrying)
     return {**graph, "level_factor": factors}
 

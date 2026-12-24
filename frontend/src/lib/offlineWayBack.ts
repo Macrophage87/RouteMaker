@@ -31,8 +31,8 @@ export const OFFLINE_UNPAVED_FACTOR = 0.8;
  * width either side hides the rest. Our default, unmeasured. */
 export const OFFLINE_LINE_POINTS = 1500;
 /** A busy server (429 or 503 with a Retry-After of at most OFFLINE_RETRY_MAX_S: its slot is taken, as when the
- * ride's own stress tiles are drawn at Start ride) is asked again after its wait, at most this many times, about
- * 10 s in all. A longer wait (the per-minute count) is not waited out. Our defaults. */
+ * ride's own stress tiles are drawn at Start ride, or its read of a new area ran too long) is asked again after its wait, at most this many times, about
+ * 10 s in all when busy, 40 s when each read runs too long. A longer wait (the per-minute count) is not waited out. Our defaults. */
 export const OFFLINE_RETRIES = 5;
 export const OFFLINE_RETRY_MAX_S = 5;
 
@@ -47,7 +47,7 @@ export async function fetchOfflineNetwork(
   try {
     const request = JSON.stringify({ line: thinForMatch(line, OFFLINE_LINE_POINTS), preset: ride.preset, stress: ride.stress ?? null, carrying: ride.carrying ?? null });
     let answer = await fetcher("/api/offline/network", { method: "POST", headers: { "Content-Type": "application/json" }, body: request });
-    // Busy (the server fetches a few at a time): asked again after its Retry-After. Not built or too slow: not.
+    // Busy (the server fetches a few at a time): or its read ran too long: asked again after its Retry-After. Not built: not.
     for (let tries = 0; tries < OFFLINE_RETRIES && (answer.status === 429 || answer.status === 503); tries++) {
       const header = answer.headers.get("Retry-After")?.trim() ?? "";
       const after = Number(header);
