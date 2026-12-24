@@ -10,7 +10,7 @@ import { ViaMarks } from "./pointKinds.ts";
 import { leaderKey, newToken } from "./rideGroup.ts";
 import { newRideSecret, withSecret } from "./rideSeal.ts";
 import { asRideLink } from "./sharedRoutes.ts";
-import { RESUME_MAX_MS, RIDE_RESUME_KEY, forgetLeftRide, keepLeftRide, keepLeftRideLeads, keepLeftRidePast, keepLeftRideReplans, leftRide, leftRidePast, resumedBroadcast, rideReplans } from "./rideResume.ts";
+import { RESUME_MAX_MS, RIDE_RESUME_KEY, forgetLeftRide, keepLeftRide, keepLeftRideLeads, keepLeftRidePast, keepLeftRideReplans, keepLeftRideStation, leftRide, leftRidePast, resumedBroadcast, rideReplans } from "./rideResume.ts";
 
 function memory() {
   const items = new Map<string, string>();
@@ -386,4 +386,17 @@ test("Ride mode starts its re-plans from the kept state, and End ride hands Keep
   // Keep riding: the ride as it stood, not on a trip or a shared ride; Undo keeps that (whole = start) for Resume.
   assert.match(app, /const asRidden = start && riding && !docked && !start\.trip && !start\.whole && !sharedOpenNow\.current \? \{ \.\.\.start, \.\.\.riding \} : start;/);
   assert.match(app, /: asRidden;\s*endedRide\.current = kept \?/);
+});
+
+test("the station a ride came from is kept with it, through its re-routes, and gone with a new ride", () => {
+  const store = memory();
+  const ride = { route, points: [[-77, 38.9], [-77.01, 38.9]] as LonLat[], loop: false, preset: "standard" as const, dials, fixed: false };
+  const station = { point: [-77, 38.9] as LonLat, at: 5 };
+  keepLeftRide({ ...ride, passOn: null, station }, new ViaMarks(), 1000, store);
+  assert.deepEqual(leftRide(new ViaMarks(), 2000, store)!.station, station);
+  keepLeftRideStation({ ...station, left: true }, store);
+  keepLeftRide(ride, new ViaMarks(), 3000, store);
+  assert.deepEqual(leftRide(new ViaMarks(), 4000, store)!.station, { ...station, left: true });
+  keepLeftRide({ ...ride, passOn: null }, new ViaMarks(), 5000, store);
+  assert.equal(leftRide(new ViaMarks(), 6000, store)!.station, undefined);
 });

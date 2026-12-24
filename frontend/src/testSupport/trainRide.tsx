@@ -11,6 +11,7 @@ import { haversineM, type LonLat } from "../lib/geo.ts";
 import type { OnwardState } from "../lib/onward.ts";
 import { readRidePrefs } from "../lib/rideOutput.ts";
 import { rideLegOf, type RestAnswer } from "../lib/rideTrip.ts";
+import type { FromStation } from "../lib/stationQuiet.ts";
 import { render } from "./render.ts";
 
 const KX = 111_195 * Math.cos((38.9 * Math.PI) / 180);
@@ -57,6 +58,8 @@ export interface TrainRideOptions {
   rest?: RestAnswer[];
   /** Not on board: Start ride just pressed. */
   fresh?: boolean;
+  /** The ride after the train, begun (or resumed) at Penn, `left` the station's circle already; `goal`: elsewhere than GOAL. */
+  after?: { left?: boolean; goal?: LonLat };
 }
 
 /** On board between West Baltimore and Penn (or just started, `fresh`), a fix a second from there. */
@@ -80,8 +83,10 @@ export async function trainRide(options: TrainRideOptions = {}) {
   const onBoard: OnwardState = { index: 0, since: at - 420_000, walk: null, board: { since: at - 420_000, boardedAt: at - 360_000, at: 1, left: 1, atSince: at - 60_000, fixAt: at - 1000, saidNext: false, saidOff: false, done: false } };
   const rests: (LonLat | null)[] = [];
   const answers = [...(options.rest ?? [])];
+  const rail = leg.trip?.rest?.rail === true;
+  const afterTrain = options.after ? { route: straight([PENN, options.after.goal ?? GOAL]), points: [PENN, options.after.goal ?? GOAL], preset: "default" as const, trip: null, past: null, station: rail ? { point: PENN, at, left: options.after.left } : null } : {};
   const Host = () => {
-    const [ride, setRide] = useState({ n: 1, route, points: leg.points, preset: leg.preset, trip: leg.trip, past: options.fresh ? null : (onBoard as OnwardState | null), fresh: !!options.fresh });
+    const [ride, setRide] = useState({ n: 1, route, points: leg.points, preset: leg.preset, trip: leg.trip, past: options.fresh ? null : (onBoard as OnwardState | null), fresh: !!options.fresh, station: null as FromStation | null, ...afterTrain });
     return (
       <RideMode
         key={ride.n}
@@ -101,12 +106,13 @@ export async function trainRide(options: TrainRideOptions = {}) {
         geoEnv={geo as never}
         resumedPast={ride.past}
         startFirst={ride.fresh}
+        fromStation={ride.station}
         onRideRest={async (here) => {
           rests.push(here);
           const answer = answers.shift();
           if (answer) return answer;
           const points = [here ?? PENN, GOAL];
-          setRide({ n: ride.n + 1, route: straight(points), points, preset: "default", trip: null, past: null, fresh: false });
+          setRide({ n: ride.n + 1, route: straight(points), points, preset: "default", trip: null, past: null, fresh: false, station: rail ? { point: PENN, at } : null });
           return null;
         }}
       />

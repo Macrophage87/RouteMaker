@@ -65,6 +65,8 @@ export interface RideRest {
   /** Where the transit leaves the rider (the last transit step's last stop), and its name. */
   alight: LonLat | null;
   alightName: string | null;
+  /** That stop is a train's, not a bus's: a station, with its ways out (lib/stationQuiet.ts). */
+  rail?: boolean;
   /** The last riding leg's own start, where the plan has it: the request's start with no fix. */
   from: LonLat | null;
   to: LonLat;
@@ -378,6 +380,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
       text: stepText(step),
       alight,
       alightName: off.to,
+      ...(off.mode === "bus" ? {} : { rail: true }),
       from: step.coordinates[0] ?? alight,
       to,
       preset: moreTransit ? (plan.mode as PresetId) : step.mode === "bikeshare" ? "bikeshare" : "default",
