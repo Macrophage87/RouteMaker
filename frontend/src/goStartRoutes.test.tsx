@@ -1,8 +1,8 @@
 /** Go's start row in the whole page: a saved route is two taps, and Load route's popup the same one as Plan's. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openApp, plannedRoute } from "./testSupport/openApp.ts";
-import { click, press, type } from "./testSupport/render.ts";
+import { openApp, plannedRoute, type Page } from "./testSupport/openApp.ts";
+import { click, nameOf, press, type } from "./testSupport/render.ts";
 
 const LINE = [[-77.0434, 38.9096], [-77.0063, 38.8973]];
 const made = { created_at: "2026-12-01T12:00:00Z", updated_at: "2026-12-01T12:00:00Z" };
@@ -119,3 +119,53 @@ test("a recent route that answers after another place was picked, or Load route 
     await page.unmount();
   }
 });
+
+const CLOSED = { closures: [{ id: 1, index: 0, reason: "Water main", source: "DDOT", starts_at: null, ends_at: null, location: { type: "Point", coordinates: [-77.03, 38.92] } }], index: [0], unchecked: null, notices: [] };
+const VIA = [LINE[0], [-77.03, 38.92], LINE[1]];
+for (const [kind, fixed, change, rides] of [
+  ["a fixed route, changed then undone, is ridden on its saved line", true, "undone", VIA],
+  ["an ordinary saved route, changed then undone, is planned again", false, "undone", LINE],
+  ["a fixed route, changed and saved unfixed, then undone, is planned again", true, "saved", LINE],
+  ["a fixed route rerouted round a closure, then changed and undone, is planned again", true, "rerouted", LINE],
+  ["a fixed route with a change kept is ridden as planned for the change", true, "kept", [...LINE].reverse()],
+] as const) {
+  test(`Go: ${kind}`, async () => {
+    const saved = { ...SAVED, fixed };
+    const page: Page = await openApp({
+      mode: "go",
+      answer: async (path, body: any) => {
+        if (path === "/api/me/routes") return body ? { ...saved, id: 8, name: body.name, fixed: false } : { routes: [saved] };
+        // Asked once the saved line is on screen.
+        if (path === "/api/closures/check" && change === "rerouted" && page.asked.filter((r) => r.path === path).length === 1) return new Promise((r) => setTimeout(() => r(CLOSED), 1000));
+        if (path === "/api/me/routes/7") return { ...saved, line: VIA, inputs: { hash: HASH, points: LINE, preset: "default", dials: {} }, answer: plannedRoute(VIA), gpx: "" };
+        return path === "/api/route" ? plannedRoute(body.points) : site(path);
+      },
+    });
+    sessionStorage.setItem("routemaker.start-on-computer", "yes");
+    await click(await page.until(() => page.all("button", "Load route")[0]));
+    await click(await page.until(() => page.all("button", /^To Union Station/)[0]));
+    if (change === "rerouted") {
+      const around = await page.until(() => page.all("button", /^Reroute/)[0]);
+      const asked = page.asked.filter((r) => r.path === "/api/route").length;
+      await click(around);
+      await page.until(() => page.asked.filter((r) => r.path === "/api/route").length > asked);
+      await page.wait(300);
+    }
+    await click(await page.until(() => page.all("button", /^From /)[0]));
+    await click(await page.until(() => page.all("button", "Swap")[0]));
+    await click([...page.container.querySelectorAll("#sheet-points button")].find((b) => nameOf(b) === "Close")!);
+    const swapped = (r: { path: string; body: any }) => r.path === "/api/route" && JSON.stringify(r.body.points).startsWith("[[-77.0063");
+    await page.until(() => page.asked.some(swapped));
+    await page.wait(500);
+    if (change === "saved") {
+      await click(page.button("Save route"));
+      await click(await page.until(() => page.container.querySelector<HTMLElement>(".save-route-form button[type=submit]")));
+      await page.wait(300);
+    }
+    if (change !== "kept") await click(page.button("Undo"));
+    await page.wait(1000);
+    await click(await page.until(() => page.all("button", "Start ride")[0]));
+    const ridden = await page.until(() => localStorage.getItem("routemaker.ride-left"));
+    assert.deepEqual(JSON.parse(ridden).route.geometry.coordinates, rides);
+  });
+}

@@ -755,12 +755,15 @@ AVOID = f"""  <section>
     and takes effect at the map update after that. The first is a 360 ft [110 m] dirt path between houses in
     Silver Spring, from Elkhart Street to the Grace Church Road crossing at 3rd Avenue, which OpenStreetMap maps
     only as a path: it is closed, and no longer drawn as a trail.
-    Three more kinds are closed. A farm or forest track (OpenStreetMap's
+    Four more kinds are closed. A farm or forest track (OpenStreetMap's
     <code>highway=track</code>) is closed when nothing shows it is public: no route number, no tag
     opening it, no name, not on a bike or hiking route and not mostly inside a park. That is about
     1,500 mi [2,500 km] of tracks, no longer drawn in stress colors. Golf course cart paths, walks and drives are
     closed, as is a mapped cart path anywhere. Public streets, their sidewalks, numbered roads, ways on
     a bike route or tagged open to bikes, and trails that run on beyond the course stay open.
+    Trails mapped for ATVs and dirt bikes, with no tag that opens them to bikes, are closed too: about
+    850 mi [1,370 km], nearly all in West Virginia and likely the Hatfield-McCoy trails, where every rider needs a permit
+    (W. Va. Code 20-14-8) and the permits list no bicycle. Bike access there is unclear, not banned.
     Zip-line courses (OpenStreetMap tag <code>highway=via_ferrata</code>) were never routed and are no longer drawn
     in stress colors either.
     Airports are closed too, as working sites: their service roads, tracks and airfield paths are no longer

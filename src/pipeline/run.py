@@ -178,6 +178,9 @@ GOLF_REPORT_NAME = "golf-closures.csv"
 # Every farm or forest track the tag rules leave open, closed or left open (owner report
 # 2026-10-21; `restricted_areas.track_closures`), the same columns, `place` for `installation`.
 TRACK_REPORT_NAME = "track-closures.csv"
+# Every ATV and off-road motorcycle trail the tag rules leave open, closed or left open (bike
+# access unclear, a permit area; `restricted_areas.atv_closures`), `place` for `installation`.
+ATV_REPORT_NAME = "atv-closures.csv"
 # Every unpaved or trail-class way inside a National Park Service unit, closed or left open
 # (36 CFR 4.30; `restricted_areas.nps_closures`), the same columns, `unit` for `installation`.
 NPS_REPORT_NAME = "nps-closures.csv"
@@ -1307,6 +1310,9 @@ class RebuildContext:
     # Every farm or forest track the tag rules leave open, closed or left open
     # (`restricted_areas.track_closures`; owner report 2026-10-21; track-closures.csv).
     track_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
+    # Every ATV and off-road motorcycle trail the tag rules leave open, closed or left open
+    # (`restricted_areas.atv_closures`; bike access unclear, a permit area; atv-closures.csv).
+    atv_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
     # Every unpaved or trail-class way inside a National Park Service unit, closed or left
     # open (36 CFR 4.30; `restricted_areas.nps_closures`; nps-closures.csv).
     nps_ways: list[restricted_areas.MilitaryWay] = field(default_factory=list)
@@ -1410,6 +1416,7 @@ class RebuildContext:
             "works_ways",
             "golf_ways",
             "track_ways",
+            "atv_ways",
             "nps_ways",
             "wilderness_ways",
             # Read last by VALIDATE_SEGMENTS (the rating sentinels) and APPLY_OVERRIDES.
@@ -5293,6 +5300,28 @@ def build_handlers(
             trail_routes={w for w, r in routes.items() if r.bicycle_route or r.hiking},
         )
         track_closed = {m.way_id for m in context.track_ways if m.closed}
+        # And a path mapped for ATVs and off-road motorcycles with no bicycle tag that opens
+        # it: bike access unclear, almost all of them the Hatfield-McCoy trails, a permit area
+        # (W. Va. Code 20-14-8(a)). But for the ways the area rules judged; a bicycle route
+        # keeps one open.
+        context.atv_ways = restricted_areas.atv_closures(
+            placed,
+            reopened=context.bicycle_override_ways,
+            skip={
+                m.way_id
+                for m in (
+                    *context.military_ways,
+                    *context.secured_ways,
+                    *context.works_ways,
+                    *context.golf_ways,
+                    *context.nps_ways,
+                    *context.wilderness_ways,
+                    *context.track_ways,
+                )
+            },
+            bicycle_routes={w for w, r in routes.items() if r.bicycle_route},
+        )
+        atv_closed = {m.way_id for m in context.atv_ways if m.closed}
         # And the streets behind a closed gate (`routemaker.gated`; the owner, 2026-11-26:
         # "Have them closed, like with restricted areas in dc, but with a different
         # color"), and the community's own paths, but where an override wrote a bicycle
@@ -5346,6 +5375,12 @@ def build_handlers(
         logger.info("%s", restricted_areas.military_summary(context.golf_ways, "golf courses"))
         logger.info(
             "%s", restricted_areas.military_summary(context.track_ways, "farm and forest tracks")
+        )
+        logger.info(
+            "%s",
+            restricted_areas.military_summary(
+                context.atv_ways, "ATV and off-road motorcycle trails"
+            ),
         )
         logger.info(
             "%s",
@@ -5423,6 +5458,7 @@ def build_handlers(
                 TRACK_REPORT_NAME: restricted_areas.military_report_csv(
                     context.track_ways, "place"
                 ),
+                ATV_REPORT_NAME: restricted_areas.military_report_csv(context.atv_ways, "place"),
                 NPS_REPORT_NAME: restricted_areas.military_report_csv(context.nps_ways, "unit"),
                 WILDERNESS_REPORT_NAME: restricted_areas.military_report_csv(
                     context.wilderness_ways, "area"
@@ -5453,6 +5489,7 @@ def build_handlers(
             works=works_closed,
             golf=golf_closed,
             tracks=track_closed,
+            atv=atv_closed,
             nps=nps_closed,
             wilderness=wilderness_closed,
             behind_gates=gated_closed,
