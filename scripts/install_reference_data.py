@@ -16,7 +16,7 @@ and, given the inputs, produces the other two:
     python scripts/install_reference_data.py --data-root /srv/routemaker/data \\
         --extract /srv/routemaker/data/extracts/source.osm.pbf \\
         --urban-areas tl_2024_us_uac20.geojson \\
-        --volume vdot-aadt-2024.geojson --volume-source vdot --volume-year 2024 \\
+        --volume vdot-aadt-2025.geojson --volume-source vdot --volume-year 2025 \\
             --aadt-property ADT \\
         --volume ddot-aadt-2024.geojson --volume-source ddot --volume-year 2024 \\
             --aadt-property AADT

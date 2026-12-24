@@ -261,6 +261,7 @@ database initialised with the old one. The required values and what is optional:
 | `BOOTSTRAP_INSTANCE_ADMIN_DISCORD_ID` | no | The beta's database carries **no accounts** (the dump strips them, OWNER-DECISIONS 367.3), so the owner claims instance admin afresh. Set this to the owner's Discord user id only if Discord sign-in is turned on, and have the owner sign in once promptly after the api starts. Otherwise leave it empty. |
 | `WMATA_API_KEY`, `MAPILLARY_ACCESS_TOKEN` | no | v0.7.0 live data. The owner pastes them into `.env` himself (nobody else reads or types them); then `beta-compose.sh up -d api worker` (the worker fetches WMATA's timetables with the same key, from v0.48.0). Empty: timetable times only, no street photo. Allow outbound `api.wmata.com`, `graph.mapillary.com` and `*.fbcdn.net` from the api: the server fetches the photo's file from Mapillary's image host and serves the browser its own copy, so the CSP's `img-src` stays `'self'` and the browser never contacts Mapillary. Check: a Metro station's card says "live" and "Data: WMATA"; a road panel shows "Photo from <month year>" or "No street photo here." |
 | `SWIFTLY_API_KEY` | no | v0.46.0, MDOT MTA's and RTA Central Maryland's live arrivals on a stop's card (`core/live_arrivals.py`; docs/SOURCES.md has Swiftly's license, which the owner reviews first). The owner pastes it into `.env` himself; then `beta-compose.sh up -d api`. Empty: those cards say scheduled times. Allow outbound `api.goswift.ly` from the api. |
+| `MTA_BUS_API_KEY`; `NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD` | no | New York's buses' and NJ TRANSIT's live arrivals on a stop's card (`core/live_arrivals.py`, `core/njt_token.py`; the accounts and terms are in docs/SOURCES.md). No system uses them until its area joins the map; until then they do nothing. The owner pastes them into `.env` himself, a password with a `$` in single quotes; then `beta-compose.sh up -d api`. Empty (or only one of NJ TRANSIT's two set): those cards say scheduled times. Allow outbound `gtfsrt.prod.obanyc.com`, `raildata.njtransit.com` and `pcsdata.njtransit.com` from the api. |
 | `CENSUS_API_KEY` | no | v0.35.0, the connector's `who_lives_along` (Census figures along a line). A free key from <https://api.census.gov/data/key_signup.html>; the owner pastes it into `.env` himself, then `beta-compose.sh up -d api`. Allow outbound `api.census.gov` and `tigerweb.geo.census.gov` from the api. Empty: the tool answers that the server has no Census key. Check: ask the connector who lives along a street. |
 | `FEEDBACK_WEBHOOK_URL` | no | v0.26.0 riders' Send feedback (`core/feedback.py`), read by the api: a webhook of the bug-reports forum on Discord, which the owner pastes himself; then `beta-compose.sh up -d api`. Empty: no Send feedback entry. Allow outbound `discord.com` from the api. Nothing a rider sends is kept on the server. |
 | `CLOSURE_FEED_BOT_TOKEN`, `CLOSURE_FEED_CHANNEL` | no | v0.34.0 the closure agent's posts to Discord #closure-feed (`core/closure_feed.py`), read by the **worker**: the owner's bot's token (the one in `$RM_STATE/discord/bot-token`, a secret the owner copies into `.env` himself) and the channel's name (default `closure-feed`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel and Send Messages in that channel. Empty token: nothing is posted. Allow outbound `discord.com` from the worker. Each closure the agent enters posts "Closed" and each it ends posts "Reopened", one message a page a run; moving one on a day posts nothing. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` (already in `.env`) for the map link. |
@@ -308,6 +309,9 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `mmvta.rideralerts.com`, `freedom.rideralerts.com`, `fact.rideralerts.com`,
   `indigobus.availtec.com`, `live.camtranbus.com`, `realtimemcat.availtec.com`,
   `gtfsrt.cat.cadavl.com`, and `api.goswift.ly` (only with `SWIFTLY_API_KEY`);
+  once their areas join the map, `gtfsrt.prod.obanyc.com` (with `MTA_BUS_API_KEY`) and
+  `raildata.njtransit.com` and `pcsdata.njtransit.com` (with `NJTRANSIT_USERNAME` and
+  `NJTRANSIT_PASSWORD`);
   `api.wmata.com` (Metrobus, with `WMATA_API_KEY`) is already listed.
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
   `trainingtrack.hsema.dc.gov`, `developer.nps.gov` (with `NPS_API_KEY`), `geo.dcwater.com` and
@@ -328,7 +332,7 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.dcr.virginia.gov`, `www.charlottesville.gov`, `www.roanokecountyva.gov`, `henrico.gov`,
   `www.rva.gov`, `www.swflroads.com`, `www.sfwmd.gov`, `www.charlottecountyfl.gov`,
   `www.mysanibel.com`; and, once western Maryland and Pittsburgh are served,
-  `www.garrettcountymd.gov`, `gaptrail.org`, `montourtrail.org`, `wv511.org`,
+  `gaptrail.org`, `montourtrail.org`, `wv511.org`,
   `www.pa.gov`, `www.ross.pa.us`, `butlerfreeporttrail.org`; `www.fws.gov` (Blackwater, from
   v0.47.0); and once the rest of Virginia and the Delmarva are served `pw.virginiabeach.gov`,
   `www.norfolk.gov`, `www.suffolkva.us`, `www.danvilleva.gov`, `www.bristolva.gov`,
@@ -1746,10 +1750,10 @@ What is posted, each as one short message starting "RouteMaker beta:":
   @everyone, @here and All Roles" there; without the last, alerts post but don't ping.
 - **Tags**: alerts tag @everyone (the owner, 2026-12-23, so a night alert reaches his phone); the
   daily post, routine posts (scorecard, a deploy only waiting or held), clears and notes
-  don't. A `check_operations` alert tags only when the backup is at risk (`nightly_backup` stale
-  or wedged). It leaves out failed jobs whose task has succeeded since (the operations page
-  still lists them) and a new task before its first run. `$RM_STATE/alert-tag` changes it:
-  `none`, or a user as `<@ID>`.
+  don't. A `check_operations` alert tags only when backups are at risk: `nightly_backup` stale or
+  wedged, or the worker stopped or its `worker_heartbeat` stale (a dead worker makes none).
+  It leaves out failed jobs whose task has succeeded since (the operations page still lists
+  them) and a new task before its first run. `$RM_STATE/alert-tag` changes it: `none`, or a user as `<@ID>`.
 - **The riders' status line** (the owner, 2026-11-12: one line in Go and Plan, only while
   degraded). The release agent writes `$RM_DATA/status/status.json` as `{"state": "updating"}`
   from the moment it stops the api until its pass ends; the same check writes

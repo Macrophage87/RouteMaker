@@ -116,6 +116,14 @@ fi
 [ "$1" = s3 ] || exit 1
 # A box that has powered off sends nothing more.
 [ -e "$FAKE_DIR/powered_off" ] && exit 1
+# FAKE_DIR/progress_fails: no copy to or from RUN_URL/progress/ goes through; s3_fails: none of
+# the object whose name it holds.
+case "$*" in "s3 cp "*s3://*/progress/*)
+  [ ! -e "$FAKE_DIR/progress_fails" ] || { echo "upload failed: no network" >&2; exit 1; }
+  if [ -s "$FAKE_DIR/s3_fails" ]; then
+    case "$*" in *"$(cat "$FAKE_DIR/s3_fails")"*) echo "no network" >&2; exit 1 ;; esac
+  fi ;;
+esac
 case "$2" in
   ls)
     # --recursive: every object under the prefix, by its whole key; a size from
@@ -309,6 +317,25 @@ case "$1" in
     service=$1; shift
     all="$*"
     case "$all" in
+      # The staging schema as box_progress.py sees it, all of it in FAKE_DIR/staging_schema:
+      # "<comment> <segment rows> <border crossings> <steps done>". pg_dump writes that file out and
+      # pg_restore of the bucket's copy (mounted at /cloud-in) puts it back.
+      *obj_description*) cut -d' ' -f1 "$FAKE_DIR/staging_schema" 2>/dev/null ;;
+      *"count(*) FROM staging.rebuild_step"*) cut -d' ' -f4 "$FAKE_DIR/staging_schema" ;;
+      *pg_total_relation_size*) echo 1000 ;;
+      *"count(*) FROM staging.segment"*) cut -d' ' -f2 "$FAKE_DIR/staging_schema" ;;
+      *"count(*) FROM staging.border_crossing"*) cut -d' ' -f3 "$FAKE_DIR/staging_schema" ;;
+      *"DROP SCHEMA IF EXISTS staging"*)
+        [ ! -e "$FAKE_DIR/progress_sql_fails" ] || { echo "psql: starting up" >&2; exit 2; }
+        rm -f "$FAKE_DIR/staging_schema" ;;
+      *pg_dump*lock-wait-timeout*)
+        [ ! -e "$FAKE_DIR/progress_dump_fails" ] || { echo "pg_dump: error: no" >&2; exit 1; }
+        cat "$FAKE_DIR/staging_schema" ;;
+      *pg_restore*/cloud-in/progress.dump*)
+        [ ! -e "$FAKE_DIR/progress_restore_hangs" ] || sleep 60
+        [ ! -e "$FAKE_DIR/progress_restore_fails" ] || { echo "connection lost" >&2; exit 1; }
+        cp "$(sed -n 's|^ *- "\(.*\):/cloud-in:ro"$|\1|p' compose.override.yaml)/progress.dump" \
+          "$FAKE_DIR/staging_schema" ;;
       # The rebuild's cgroup (FAKE_DIR/memory_events: its oom_kill line).
       *memory.events*) cat "$FAKE_DIR/memory_events" 2>/dev/null || echo "oom_kill 0" ;;
       # The pipeline's own pre-flight. FAKE_DIR/no_rebuild_preflight: a build without it;
@@ -409,7 +436,9 @@ case "$1" in
         [ -d "$FAKE_DIR/new_tiles" ] && cp -r "$FAKE_DIR/new_tiles/." "$root/elevation/"
         # The graphs the rebuild writes (built_tiles), put back after the restore cleared tiles/.
         [ -d "$root/../built-tiles" ] && mkdir -p "$root/tiles" \
-          && cp -r "$root/../built-tiles/." "$root/tiles/"
+          && cp -rn "$root/../built-tiles/." "$root/tiles/"
+        # FAKE_DIR/on_fire: what the rebuild makes once fired (tests/test_cloud_progress.py).
+        [ ! -x "$FAKE_DIR/on_fire" ] || "$FAKE_DIR/on_fire" "$root"
         [ -e "$FAKE_DIR/rebuild_now_fails" ] && { echo "already in flight" >&2; exit 1; }
         # pipeline.census_setting at LOAD_REFERENCE_DATA: with the Census folder set in the
         # override, the folder mounted at /census is recorded and setting.json written to the
@@ -547,6 +576,8 @@ def fake(tmp_path):
         "CLOUD_SEND_BACKOFF_S": "0",
         "CLOUD_DF": str(bin_dir / "df"),
         "CLOUD_RETRY_S": "0",
+        "CLOUD_BOX_ID": "i-0aaaaaaaaaaaaaaaa",
+        "CLOUD_PROGRESS_FLOOR_GB": "0",
         # an r7i.2xlarge's 64 GiB (a test may give another)
         "CLOUD_MEMINFO": str(state / "meminfo"),
         "AWS_DEFAULT_REGION": "us-west-2",
@@ -2937,6 +2968,13 @@ def test_a_refused_fire_leaves_the_box_up(fake, home) -> None:
 # --- import-result.sh -----------------------------------------------------------------
 
 
+def sent_manifest(fake, text: str) -> None:
+    """The run's in/MANIFEST.txt, as send-inputs.sh leaves it."""
+    inputs = fake.in_bucket("in")
+    inputs.mkdir(parents=True, exist_ok=True)
+    (inputs / "MANIFEST.txt").write_text(text)
+
+
 @pytest.fixture
 def result(fake, home):
     """The box's out/ folder in the bucket, as box-rebuild.sh leaves it."""
@@ -2967,6 +3005,7 @@ def result(fake, home):
         cwd=out,
         check=True,
     )
+    sent_manifest(fake, f"commit={COMMIT}\n")
     _, data = home
     (data / "tiles").mkdir()
     return home
@@ -3267,9 +3306,7 @@ def test_send_accepts_southwest_florida_which_has_no_area_file(fake, home) -> No
 def test_the_swap_refuses_a_trial_built_for_other_areas(fake, result) -> None:
     """A trial sent with --areas installs (staging, for rating) but is never swapped into a
     deployment serving other areas without --allow-other-areas."""
-    inputs = fake.in_bucket("in")
-    inputs.mkdir(parents=True)
-    (inputs / "MANIFEST.txt").write_text(f"commit={COMMIT}\nareas=dc-baltimore,virginia-rest\n")
+    sent_manifest(fake, f"commit={COMMIT}\nareas=dc-baltimore,virginia-rest\n")
     assert importing(fake, result).returncode == 0, "the install itself is not refused"
     (fake.dir / "calls.log").unlink()
 
@@ -3287,9 +3324,7 @@ def test_the_swap_refuses_a_trial_built_for_other_areas(fake, result) -> None:
 
 
 def test_the_swap_takes_a_trial_once_the_env_serves_its_areas(fake, result) -> None:
-    inputs = fake.in_bucket("in")
-    inputs.mkdir(parents=True)
-    (inputs / "MANIFEST.txt").write_text(f"commit={COMMIT}\nareas=dc-baltimore,virginia-rest\n")
+    sent_manifest(fake, f"commit={COMMIT}\nareas=dc-baltimore,virginia-rest\n")
     live, _ = result
     with (live / ".env").open("a") as env:
         env.write("RM_COVERAGE_AREAS=dc-baltimore,virginia-rest\n")
@@ -3299,6 +3334,64 @@ def test_the_swap_takes_a_trial_once_the_env_serves_its_areas(fake, result) -> N
 
     assert done.returncode == 0, done.stderr
     assert "--confirm" in fake.calls()
+
+
+def test_the_swap_takes_the_same_areas_in_another_order(fake, result) -> None:
+    sent_manifest(fake, "areas=dc-baltimore,virginia,western-md-pittsburgh\n")
+    live, _ = result
+    with (live / ".env").open("a") as env:
+        env.write("RM_COVERAGE_AREAS=dc-baltimore,western-md-pittsburgh,virginia\n")
+    assert importing(fake, result).returncode == 0
+
+    done = importing(fake, result, "--swap")
+
+    assert done.returncode == 0, done.stderr
+    assert "WARNING: run" not in done.stdout
+    assert "--confirm" in fake.calls()
+
+
+@pytest.mark.parametrize("areas", ["", "dc-baltimore,virginia"])
+def test_the_swap_stops_when_it_cannot_read_the_runs_areas(fake, result, areas) -> None:
+    """An expired sign-in or a run past the bucket's 14 days: never taken for the home area alone,
+    and never advice to change RM_COVERAGE_AREAS."""
+    live, _ = result
+    with (live / ".env").open("a") as env:
+        env.write(f"RM_COVERAGE_AREAS={areas}\n")
+    assert importing(fake, result).returncode == 0
+    (fake.in_bucket("in") / "MANIFEST.txt").unlink()
+
+    refused = importing(fake, result, "--swap")
+
+    assert refused.returncode == 2
+    assert f"cannot read {fake.url}/in/MANIFEST.txt" in refused.stderr
+    assert "RM_COVERAGE_AREAS" not in refused.stderr
+    assert "--confirm" not in fake.calls()
+
+    done = importing(fake, result, "--swap", "--allow-other-areas")
+
+    assert done.returncode == 0, done.stderr
+    assert f"WARNING: cannot read {fake.url}/in/MANIFEST.txt" in done.stdout
+    assert "--confirm" in fake.calls()
+
+
+def test_the_beta_swap_stops_when_it_cannot_read_the_runs_areas(fake, beta) -> None:
+    assert beta.run().returncode == 0
+    (fake.in_bucket("in") / "MANIFEST.txt").unlink()
+
+    refused = beta.run("--swap")
+
+    assert refused.returncode == 2
+    assert f"cannot read {fake.url}/in/MANIFEST.txt" in refused.stderr
+    assert "db --update-data" not in fake.calls()
+
+
+def test_the_next_line_printed_carries_the_profile(fake, result, beta) -> None:
+    home = importing(fake, result, "--profile", "maps")
+    on_beta = beta.run("--profile", "maps")
+
+    assert f"import-result.sh --profile maps --swap {fake.url}" in home.stdout, home.stderr
+    assert f"import-result.sh --beta --profile maps --swap {fake.url}" in on_beta.stdout
+    assert f"import-result.sh --swap {fake.url}" in importing(fake, result).stdout
 
 
 def test_allow_other_areas_is_the_swaps_alone(fake, result) -> None:
@@ -3411,6 +3504,7 @@ def test_the_import_refuses_a_stage_inside_the_checkout(fake, result) -> None:
         REPO / "scripts" / "cloud" / "box-report.sh",
         REPO / "scripts" / "cloud" / "box-anthropic-token.sh",
         REPO / "scripts" / "cloud" / "box-idle-stop.sh",
+        REPO / "scripts" / "cloud" / "launch.sh",
     ],
     ids=lambda p: p.name,
 )
@@ -3660,6 +3754,7 @@ def beta(fake):
     (bundle / "SHA256SUMS").write_text("sums")
     (bundle / "MANIFEST.txt").write_text(f"bundle_format=1\ntiles=standard={BUILD}\n")
     write_go(fake)
+    sent_manifest(fake, f"commit={COMMIT}\n")
 
     class Beta:
         incoming = fake.root / "incoming"
@@ -4333,7 +4428,7 @@ def _approvable(fake, ratings_at_launch: str | None) -> None:
     (beta_dir / "MANIFEST.txt").write_text(f"bundle_format=1\ntiles=standard={BUILD}\n")
     (beta_dir / "SHA256SUMS").write_text("sums\n")
     in_dir = fake.in_bucket("in")
-    in_dir.mkdir()
+    in_dir.mkdir(exist_ok=True)
     launch = f"ratings={ratings_at_launch}\n" if ratings_at_launch else ""
     (in_dir / "MANIFEST.txt").write_text(f"run=cloud-20261011\nread_at=20261011T070000Z\n{launch}")
 
@@ -4436,7 +4531,7 @@ def test_approve_beta_compares_times_only_with_a_fingerprint_made_another_way(
 def test_the_go_written_at_home_lets_the_beta_swap_run(fake, result, beta) -> None:
     fake.in_bucket("beta-go.txt").unlink()
     in_dir = fake.in_bucket("in")
-    in_dir.mkdir()
+    in_dir.mkdir(exist_ok=True)
     (in_dir / "MANIFEST.txt").write_text("read_at=20261011T070000Z\n")
     assert importing(fake, result).returncode == 0
     assert importing(fake, result, "--approve-beta").returncode == 0

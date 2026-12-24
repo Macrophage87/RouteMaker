@@ -4650,14 +4650,14 @@ export DATA_ROOT=/srv/routemaker/data   # a checkout's own path here; see below
 python scripts/install_reference_data.py --data-root "$DATA_ROOT" \
     --extract "$DATA_ROOT/extracts/source.osm.pbf" \
     --urban-areas "$DATA_ROOT/reference/inputs/tl_2024_us_uac20.geojson" \
-    --volume "$DATA_ROOT/reference/inputs/vdot-aadt-2024.geojson" \
-        --volume-source vdot --volume-year 2024 --aadt-property ADT \
+    --volume "$DATA_ROOT/reference/inputs/vdot-aadt-2025.geojson" \
+        --volume-source vdot --volume-year 2025 --aadt-property ADT \
     --volume "$DATA_ROOT/reference/inputs/ddot-aadt-2024.geojson" \
         --volume-source ddot --volume-year 2024 --aadt-property AADT
 ```
 
 Each count file must cover the whole map (docs/OPERATIONS.md, "Traffic counts must cover the
-whole map"): this Virginia one holds Northern Virginia only.
+whole map", which also has the command that fetches the Virginia one).
 
 Two agencies rather than one, because a single one is the case the conflation
 step has nothing to arbitrate — `--volume` and its two companions repeat and
