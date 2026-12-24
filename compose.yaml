@@ -316,6 +316,10 @@ services:
       WMATA_API_KEY: ${WMATA_API_KEY:-}
       # Swiftly's realtime key (v0.46.0): MDOT MTA's and RTA's live arrivals on a stop's card.
       SWIFTLY_API_KEY: ${SWIFTLY_API_KEY:-}
+      # New York's bus and NJ TRANSIT's live arrivals (core.live_arrivals, core.njt_token).
+      MTA_BUS_API_KEY: ${MTA_BUS_API_KEY:-}
+      NJTRANSIT_USERNAME: ${NJTRANSIT_USERNAME:-}
+      NJTRANSIT_PASSWORD: ${NJTRANSIT_PASSWORD:-}
       MAPILLARY_ACCESS_TOKEN: ${MAPILLARY_ACCESS_TOKEN:-}
       # The Census Bureau's ACS key (the connector's who_lives_along, 2026-12-04). Empty: off.
       CENSUS_API_KEY: ${CENSUS_API_KEY:-}

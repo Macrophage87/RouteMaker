@@ -116,6 +116,14 @@ fi
 [ "$1" = s3 ] || exit 1
 # A box that has powered off sends nothing more.
 [ -e "$FAKE_DIR/powered_off" ] && exit 1
+# FAKE_DIR/progress_fails: no copy to or from RUN_URL/progress/ goes through; s3_fails: none of
+# the object whose name it holds.
+case "$*" in "s3 cp "*s3://*/progress/*)
+  [ ! -e "$FAKE_DIR/progress_fails" ] || { echo "upload failed: no network" >&2; exit 1; }
+  if [ -s "$FAKE_DIR/s3_fails" ]; then
+    case "$*" in *"$(cat "$FAKE_DIR/s3_fails")"*) echo "no network" >&2; exit 1 ;; esac
+  fi ;;
+esac
 case "$2" in
   ls)
     # --recursive: every object under the prefix, by its whole key; a size from
@@ -309,6 +317,25 @@ case "$1" in
     service=$1; shift
     all="$*"
     case "$all" in
+      # The staging schema as box_progress.py sees it, all of it in FAKE_DIR/staging_schema:
+      # "<comment> <segment rows> <border crossings> <steps done>". pg_dump writes that file out and
+      # pg_restore of the bucket's copy (mounted at /cloud-in) puts it back.
+      *obj_description*) cut -d' ' -f1 "$FAKE_DIR/staging_schema" 2>/dev/null ;;
+      *"count(*) FROM staging.rebuild_step"*) cut -d' ' -f4 "$FAKE_DIR/staging_schema" ;;
+      *pg_total_relation_size*) echo 1000 ;;
+      *"count(*) FROM staging.segment"*) cut -d' ' -f2 "$FAKE_DIR/staging_schema" ;;
+      *"count(*) FROM staging.border_crossing"*) cut -d' ' -f3 "$FAKE_DIR/staging_schema" ;;
+      *"DROP SCHEMA IF EXISTS staging"*)
+        [ ! -e "$FAKE_DIR/progress_sql_fails" ] || { echo "psql: starting up" >&2; exit 2; }
+        rm -f "$FAKE_DIR/staging_schema" ;;
+      *pg_dump*lock-wait-timeout*)
+        [ ! -e "$FAKE_DIR/progress_dump_fails" ] || { echo "pg_dump: error: no" >&2; exit 1; }
+        cat "$FAKE_DIR/staging_schema" ;;
+      *pg_restore*/cloud-in/progress.dump*)
+        [ ! -e "$FAKE_DIR/progress_restore_hangs" ] || sleep 60
+        [ ! -e "$FAKE_DIR/progress_restore_fails" ] || { echo "connection lost" >&2; exit 1; }
+        cp "$(sed -n 's|^ *- "\(.*\):/cloud-in:ro"$|\1|p' compose.override.yaml)/progress.dump" \
+          "$FAKE_DIR/staging_schema" ;;
       # The rebuild's cgroup (FAKE_DIR/memory_events: its oom_kill line).
       *memory.events*) cat "$FAKE_DIR/memory_events" 2>/dev/null || echo "oom_kill 0" ;;
       # The pipeline's own pre-flight. FAKE_DIR/no_rebuild_preflight: a build without it;
@@ -409,7 +436,9 @@ case "$1" in
         [ -d "$FAKE_DIR/new_tiles" ] && cp -r "$FAKE_DIR/new_tiles/." "$root/elevation/"
         # The graphs the rebuild writes (built_tiles), put back after the restore cleared tiles/.
         [ -d "$root/../built-tiles" ] && mkdir -p "$root/tiles" \
-          && cp -r "$root/../built-tiles/." "$root/tiles/"
+          && cp -rn "$root/../built-tiles/." "$root/tiles/"
+        # FAKE_DIR/on_fire: what the rebuild makes once fired (tests/test_cloud_progress.py).
+        [ ! -x "$FAKE_DIR/on_fire" ] || "$FAKE_DIR/on_fire" "$root"
         [ -e "$FAKE_DIR/rebuild_now_fails" ] && { echo "already in flight" >&2; exit 1; }
         # pipeline.census_setting at LOAD_REFERENCE_DATA: with the Census folder set in the
         # override, the folder mounted at /census is recorded and setting.json written to the
@@ -547,6 +576,8 @@ def fake(tmp_path):
         "CLOUD_SEND_BACKOFF_S": "0",
         "CLOUD_DF": str(bin_dir / "df"),
         "CLOUD_RETRY_S": "0",
+        "CLOUD_BOX_ID": "i-0aaaaaaaaaaaaaaaa",
+        "CLOUD_PROGRESS_FLOOR_GB": "0",
         # an r7i.2xlarge's 64 GiB (a test may give another)
         "CLOUD_MEMINFO": str(state / "meminfo"),
         "AWS_DEFAULT_REGION": "us-west-2",
@@ -3473,6 +3504,7 @@ def test_the_import_refuses_a_stage_inside_the_checkout(fake, result) -> None:
         REPO / "scripts" / "cloud" / "box-report.sh",
         REPO / "scripts" / "cloud" / "box-anthropic-token.sh",
         REPO / "scripts" / "cloud" / "box-idle-stop.sh",
+        REPO / "scripts" / "cloud" / "launch.sh",
     ],
     ids=lambda p: p.name,
 )

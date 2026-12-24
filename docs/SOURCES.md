@@ -1866,6 +1866,42 @@ app; where no terms are published, the agency publishes the feed openly for apps
 - **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
   no key (the same TripSpark host as its static GTFS).
 
+**Ready, but used by no system until its area joins the map** (2026-12-24): New York's buses and
+NJ TRANSIT. The code and the server's variables exist; nothing is fetched until a system in
+systems.json carries one of the `live` blocks below. Both agencies' terms ask an app to say so when
+its data may be more than a minute old, so each credit ends "may not be real time". No request has
+been made with an account yet: try each once by hand when its account exists.
+
+- **MTA buses (BusTime):** one feed for all six bus systems (five boroughs and MTA Bus), fetched
+  once for all; a trip is shown for the system whose GTFS has its route id (to check against each
+  system's static GTFS). Key `MTA_BUS_API_KEY`, free from <https://register.developer.obanyc.com/>.
+  The MTA documents the key only as an address parameter, so this one feed sends it there
+  (`key_param`), over HTTPS; it is still never logged, shown or kept with the address. Terms,
+  <https://www.mta.info/developers/terms-and-conditions>: riders are served from our server, never
+  the MTA's; no claim that the data is accurate, complete or timely; no logos or maps without a
+  license.
+
+```
+"live": {"url": "https://gtfsrt.prod.obanyc.com/tripUpdates", "key_env": "MTA_BUS_API_KEY", "key_param": "key", "credit": "Data: MTA, may not be real time", "terms": "https://www.mta.info/developers/terms-and-conditions"}
+```
+
+- **NJ TRANSIT:** two services, rail and bus, each asked by POST with a daily token
+  (`core.njt_token`; a login to `https://raildata.njtransit.com/api/GTFSRT/getToken` or
+  `https://pcsdata.njtransit.com/api/GTFSG2/authenticateUser`). One free account, assumed to serve
+  both: `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD`, from
+  <https://developer.njtransit.com/registration>. The exact JSON of the login's answer is not
+  verified. Limits: 10 rail logins a day (we send at most 8 to each service in any 24 hours) and
+  commonly 40,000 data calls a day (each feed every 30 s in six workers is at most 17,280, both
+  34,560).
+  Terms, <https://developer.njtransit.com/terms/>: riders are served from our server, never NJ
+  TRANSIT's; not to be relied on for commercial purposes; never implied accurate, complete or
+  licensed by NJ TRANSIT.
+
+```
+"live": {"url": "https://raildata.njtransit.com/api/GTFSRT/getTripUpdates", "login": "njt-rail", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
+"live": {"url": "https://pcsdata.njtransit.com/api/GTFSG2/getTripUpdates", "login": "njt-bus", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
+```
+
 No feed found (scheduled times only): Ride On (realtime only through its own app and a
 third-party aggregator), DASH (its feed is given out by request:
 <https://www.dashbus.com/tracker-data>), CUE, Loudoun County Transit, OmniRide, Annapolis
