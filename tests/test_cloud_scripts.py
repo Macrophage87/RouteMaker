@@ -1051,6 +1051,27 @@ def test_send_refuses_a_reference_folder_missing_a_live_count_source(fake, home)
     assert send(fake, home).returncode == 0
 
 
+def test_send_reads_count_agencies_across_both_files_one_line_and_empty(fake, home) -> None:
+    """volume.json and roadway.json are one-line files of hundreds of MB (2026-12-24), read
+    with Python, not `grep -o`: the agencies of both files count, and an empty file is none."""
+    _, data = home
+    (fake.dir / "live_sources").write_text("ddot\nmdot-sha\nvdot\n")
+    (data / "reference" / "volume.json").write_text(
+        '[{"id":"a","agency":"vdot"},{"agency":  "ddot", "n": 1}]' * 3
+    )
+    (data / "reference" / "roadway.json").write_text("")
+    done = send(fake, home)
+    assert done.returncode == 2 and "no traffic counts from mdot-sha, which" in done.stderr
+
+    (data / "reference" / "roadway.json").write_text('{"agency": "mdot-sha"}')
+    assert send(fake, home).returncode == 0
+
+    (data / "reference" / "roadway.json").unlink()
+    (data / "reference" / "roadway.json").mkdir()  # unreadable: refused, not read as none
+    done = send(fake, home)
+    assert done.returncode == 2 and "could not read the traffic-count agencies" in done.stderr
+
+
 @pytest.mark.parametrize(
     "body, message",
     [
