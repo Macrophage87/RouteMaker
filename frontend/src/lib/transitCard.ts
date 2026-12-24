@@ -93,9 +93,9 @@ export function onBoardTurnCard(leg: OnBoardLeg, state: OnBoardState, nowMs: num
 }
 
 /** Off the last train or bus: the station's name, and how far the ride or the walk from it goes. */
-export function stationCard(name: string, way: { kind: "ride" | "walk"; metres: number }, bus = false): TurnCard {
+export function stationCard(name: string, way: { kind: "ride" | "walk"; metres: number }, arrow: TurnCard["arrow"] = "train"): TurnCard {
   const distance = formatDistance(way.metres);
-  return { title: name, body: way.kind === "ride" ? t("Ride {distance}", { distance }) : t("Walk {distance}", { distance }), still: name, arrow: bus ? "bus" : "train", index: TRANSIT_CARD_INDEX };
+  return { title: name, body: way.kind === "ride" ? t("Ride {distance}", { distance }) : t("Walk {distance}", { distance }), still: name, arrow, index: TRANSIT_CARD_INDEX };
 }
 
 /**
@@ -120,5 +120,5 @@ export function transitTurnCard(
   if (ahead) return waitingCard(ahead, plannedNext(ahead, nowMs));
   const last = parts.slice(0, index).filter((p) => p.kind === "transit").at(-1);
   const way = rideM !== null ? { kind: "ride" as const, metres: rideM } : part?.kind === "walk" ? { kind: "walk" as const, metres: part.model.lengthM } : null;
-  return last?.kind === "transit" && way ? stationCard(last.leg.stops[last.leg.stops.length - 1].name, way, last.leg.bus) : null;
+  return last?.kind === "transit" && way ? stationCard(last.leg.stops[last.leg.stops.length - 1].name, way, arrowOf(last.leg)) : null;
 }

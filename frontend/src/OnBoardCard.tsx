@@ -109,11 +109,11 @@ export function BoardingCard({
   }, []);
   // The live next trains or buses at the boarding stop, read again every TIMES_TTL_MS while waiting (Stephen,
   // 2026-11-03: "Show the next train though"): WMATA's at a Metro station, else the agency's live arrivals where it
-  // publishes them; the plan's times where there are none, and for a commuter train.
+  // publishes them; the plan's times where there are none, and for a commuter train or a ferry.
   const [live, setLive] = useState<{ trains: readonly LiveTrain[]; asOf: string | null }>({ trains: [], asOf: null });
   const at = leg.stops[0]?.point;
   useEffect(() => {
-    if (leg.commuter || !at) return;
+    if (leg.commuter || leg.ferry || !at) return;
     const system = leg.system;
     let gone = false;
     // A failed read keeps the last good one, which counts down until it is too old (liveForBoarding).
@@ -142,7 +142,7 @@ export function BoardingCard({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", readShown);
     };
-  }, [leg.bus, leg.commuter, leg.system, at?.[0], at?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps -- the station's place
+  }, [leg.bus, leg.commuter, leg.ferry, leg.system, at?.[0], at?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps -- the station's place
   const groups = boardingGroups(leg.trains?.length ? leg.trains : [{ line: leg.line, toward: leg.toward }], off);
   // The next two trains that make the ride, each named by its line; else the plan's times.
   const shown = boardingNext(leg, departure, live, now);

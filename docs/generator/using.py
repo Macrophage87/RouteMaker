@@ -776,7 +776,7 @@ A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is f
 button reads Start walk too. Reaching the station does not end the ride: the train, and any walk, are followed next,
 and once you are off the train the ride after it starts by itself (<strong>Ride the rest</strong> is pressed for you;
 its button stays, for another try if the app could not plan it). It waits for a fresh GPS fix at your stop or past it,
-at a rider's pace or clear of the track, never by the timetable alone; a train creeping in or standing just short of the
+at a rider's pace, or clear of the track (off a bus or ferry, over 800 ft [250 m] from the stop), never by the timetable alone; a train creeping in or standing just short of the
 stop can start it early. After an underground
 station it starts once GPS is back; with no fix after 75 seconds it says once to press Ride the rest, and a plan that
 failed for lack of signal is tried again as the signal returns. A station has many ways out, so within 800 ft [250 m] of

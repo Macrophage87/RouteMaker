@@ -43,8 +43,8 @@ export function straight(points: readonly LonLat[]): RouteResponse {
 const step = (over: Partial<TransitStep>): TransitStep => ({ mode: "ride", text: "Ride 5 min.", seconds: 300, wait_s: 0, to: null, lines: [], system: null, with_bike: true, route_line: false, coordinates: [], ...over }) as TransitStep;
 const STOPS = [{ name: "Union Station", point: spot(-9000), after_s: 0 }, { name: "West Baltimore", point: spot(-3000), after_s: 300 }, { name: "Penn", point: PENN, after_s: 500 }];
 
-/** The whole trip as planned: a ride to Union Station, the train to Penn, a ride to the destination. `mode`: "bus" for a bus; `track`: with its track. */
-export function trainRoute(mode: "rail" | "bus" = "rail", track = false): RouteResponse {
+/** The whole trip as planned: a ride to Union Station, the train to Penn, a ride to the destination. `mode`: "bus" or "ferry" for one; `track`: with its track. */
+export function trainRoute(mode: "rail" | "bus" | "ferry" = "rail", track = false): RouteResponse {
   const line = straight([HOME, STOPS[0].point]);
   const steps = [
     step({ route_line: true, coordinates: [HOME, STOPS[0].point], to: "Union Station" }),
@@ -55,7 +55,7 @@ export function trainRoute(mode: "rail" | "bus" = "rail", track = false): RouteR
 }
 
 export interface TrainRideOptions {
-  mode?: "rail" | "bus";
+  mode?: "rail" | "bus" | "ferry";
   /** The train's step has its track. */
   track?: boolean;
   /** Kept to resume, as App keeps it at Start ride (the ride after the train). */
@@ -64,6 +64,8 @@ export interface TrainRideOptions {
   rest?: RestAnswer[];
   /** Not on board: Start ride just pressed. */
   fresh?: boolean;
+  /** Not on board: the trip opened again and resumed, no train taken yet as far as it knows. */
+  resumed?: boolean;
   /** The ride after the train, begun (or resumed) at Penn, `left` the station's circle already; `goal`: elsewhere than GOAL. */
   output?: "voice" | "neither";
   after?: { left?: boolean; goal?: LonLat };
@@ -96,7 +98,7 @@ export async function trainRide(options: TrainRideOptions = {}) {
   const afterTrain = options.after ? { route: straight([PENN, options.after.goal ?? GOAL]), points: [PENN, options.after.goal ?? GOAL], preset: "default" as const, trip: null, past: null, station: rail ? { point: PENN, at, left: options.after.left } : null } : {};
   if (options.kept) keepLeftRide({ route: straight([PENN, GOAL]), points: [PENN, options.after?.goal ?? GOAL], loop: false, preset: "default", dials: startDials("default"), fixed: false, station: { point: PENN, at } }, VIA_MARKS, at);
   const Host = () => {
-    const [ride, setRide] = useState({ n: 1, route, points: leg.points, preset: leg.preset, trip: leg.trip, past: options.fresh ? null : (onBoard as OnwardState | null), fresh: !!options.fresh, station: null as FromStation | null, ...afterTrain });
+    const [ride, setRide] = useState({ n: 1, route, points: leg.points, preset: leg.preset, trip: leg.trip, past: options.fresh || options.resumed ? null : (onBoard as OnwardState | null), fresh: !!options.fresh, station: null as FromStation | null, ...afterTrain });
     return (
       <RideMode
         key={ride.n}

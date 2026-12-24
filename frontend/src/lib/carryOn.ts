@@ -15,17 +15,17 @@ export const CARRY_ON_MS = 60 * 60_000;
 /** A plan opened from a link goes where the ride left going does, within this: the same trip. Our default, unmeasured. */
 const SAME_END_M = 100;
 
-/** When the train ridden or waited for, or the last one ridden, gets to the rider's stop by the plan (ms); null: no train yet, or a bus. */
+/** When the train ridden or waited for, or the last one ridden, gets to the rider's stop by the plan (ms); null: no train yet, or a bus or ferry. */
 export function trainArrivesAt(parts: readonly OnwardPart[], state: OnwardState | null): number | null {
   if (!state) return null;
   const now = parts[state.index];
   if (now?.kind === "transit") {
-    if (now.leg.bus) return null;
+    if (now.leg.bus || now.leg.ferry) return null;
     return (state.board?.boardedAt ?? state.since + now.leg.waitS * 1000) + now.leg.stops[now.leg.stops.length - 1].after_s * 1000;
   }
   const last = parts.slice(0, state.index).filter((part) => part.kind === "transit").at(-1);
   // Off it: the part after it began as it was left.
-  return last?.kind === "transit" && !last.leg.bus ? state.since : null;
+  return last?.kind === "transit" && !last.leg.bus && !last.leg.ferry ? state.since : null;
 }
 
 /** Whether a ride put away carries on by itself at `now`: on its train trip (`parts`, `state`), or begun at a `station`. */

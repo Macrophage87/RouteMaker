@@ -93,4 +93,6 @@ test("off the last train: its station and how far the ride or walk goes, until t
   assert.equal(riding?.title, "Union Station");
   assert.match(riding!.body, /^Ride 1\.2 mi/);
   assert.equal(transitTurnCard(parts, { index: 2, board: null }, null, T0), null, "walked: the trip is over");
+  const boat = parts.map((part) => (part.kind === "transit" ? { ...part, leg: { ...part.leg, ferry: true } } : part));
+  assert.equal(transitTurnCard(boat, { index: 2, board: null }, null, T0, 1931)?.arrow, "ferry");
 });

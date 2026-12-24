@@ -3,10 +3,11 @@
  * counts as reached 150 m before it (lib/onBoard.ts AT_STOP_M), so a ride started at the first fix near it was planned
  * from a moving train. Only fixes say it, never the clock: a few sure ones in a row that go no faster than a rider, or,
  * where the fixes stay rough between tall buildings, about a minute of those. Clear of the train's track, faster ones
- * will do: a rider who sets off at 18 mph. (A train standing or creeping short of the stop looks like a rider: not told apart.)
+ * will do: a rider who sets off at 18 mph; off a bus or ferry, which has no track to be clear of, those well past the stop. (A train standing or creeping short of the stop looks like a rider: not told apart.)
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import { OFF_FIXES, OFF_MS, OFF_SURE_M, POOR_FIX_M, lineAlong, snap, type RideFix } from "./navigate.ts";
+import { STATION_QUIET_M } from "./onward.ts";
 import { CARRIED_SPEED_MS } from "./stationQuiet.ts";
 
 /** Faster than this (about 15 mph) is still on the train or bus. Our default, unmeasured. */
@@ -37,6 +38,11 @@ export function clearOfTrack(track: LonLat[] | null, fix: RideFix): boolean {
   return haversineM(back, fix.point) ** 2 < haversineM(back, end) ** 2 + at.offM ** 2 + haversineM(back, end) * at.offM;
 }
 
+/** The same off a bus or ferry: a sure fix more than STATION_QUIET_M from the stop to get off, which was reached before this counts. */
+export function clearOfStop(stop: LonLat, fix: RideFix): boolean {
+  return fix.accuracyM <= OFF_SURE_M && haversineM(stop, fix.point) > STATION_QUIET_M;
+}
+
 /** Fixes in a row at no more than TRAIN_SPEED_MS: when they began and how many were sure; `from`: the one the speed is counted from. */
 interface Run {
   from: { point: LonLat; accuracyM: number; at: number };
@@ -54,7 +60,7 @@ export interface OffTrain {
 
 export const OFF_TRAIN_START: OffTrain = { run: null, off: false };
 
-/** One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear); `clear`: clear of its track (clearOfTrack). A fix worse than POOR_FIX_M counts for nothing. */
+/** One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear); `clear`: clear of its track (clearOfTrack) or stop (clearOfStop). A fix worse than POOR_FIX_M counts for nothing. */
 export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, clear = false): OffTrain {
   if (!(fix.accuracyM <= POOR_FIX_M)) return state;
   const sure = fix.accuracyM <= OFF_SURE_M;

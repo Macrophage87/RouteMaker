@@ -10,7 +10,7 @@ import type { LeftRide } from "./rideResume.ts";
 import { rideLegOf } from "./rideTrip.ts";
 
 const T0 = 1_000_000_000;
-const left = (over: Partial<LeftRide>, mode: "rail" | "bus" = "rail") => ({ route: trainRoute(mode), points: [HOME, GOAL], loop: false, wholeTrip: true, ...over }) as unknown as LeftRide;
+const left = (over: Partial<LeftRide>, mode: "rail" | "bus" | "ferry" = "rail") => ({ route: trainRoute(mode), points: [HOME, GOAL], loop: false, wholeTrip: true, ...over }) as unknown as LeftRide;
 /** Boarded at T0: at Penn 500 s on. */
 const aboard: OnwardState = { index: 0, since: T0 - 60_000, walk: null, board: { ...onBoardStart(T0 - 60_000), boardedAt: T0 } };
 const DUE = T0 + 500_000;
@@ -21,6 +21,7 @@ test("a ride left on the train carries on to an hour past its planned arrival; b
   assert.equal(leftCarriesOn(left({ past: aboard }), [], DUE + CARRY_ON_MS + 1), false);
   assert.equal(leftCarriesOn(left({}), [], T0), false, "still riding to the station");
   assert.equal(leftCarriesOn(left({ past: aboard }, "bus"), [], T0), false);
+  assert.equal(leftCarriesOn(left({ past: aboard }, "ferry"), [], T0), false);
 });
 
 test("not over a link to somewhere else", () => {

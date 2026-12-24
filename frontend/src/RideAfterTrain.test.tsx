@@ -317,3 +317,34 @@ test("riding off at 18 mph from the first fix by the train's stop starts the rid
     await r.done();
   }
 });
+
+test("a trip resumed at the last station, no train taken as far as it knows: the ride from there, never back to the first station", async () => {
+  for (const rest of [[], [{ said: "Can't reach the planner.", retry: true as const }]]) {
+    const r = await trainRide({ resumed: true, rest });
+    try {
+      await r.fix(spot(0, 80));
+      await r.settle();
+      assert.equal(r.rests.length, 1);
+      await r.go(spot(0, 80), spot(0, 700), 6);
+      assert.equal(r.asked.length, 0);
+      assert.deepEqual(offWords(r), []);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("riding off at 18 mph from a bus or a ferry starts the ride once well past the stop, not while still by it", async () => {
+  for (const mode of ["bus", "ferry"] as const) {
+    const r = await trainRide({ mode });
+    try {
+      await r.go(spot(-2900), spot(-100), 12);
+      await r.go(spot(-100), spot(0, 200), 8);
+      assert.equal(r.rests.length, 0, mode);
+      await r.go(spot(0, 200), spot(0, 400), 8);
+      assert.equal(r.rests.length, 1, mode);
+    } finally {
+      await r.done();
+    }
+  }
+});

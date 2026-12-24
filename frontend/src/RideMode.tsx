@@ -334,7 +334,7 @@ import {
 import { onwardActive, type OnwardPart, onwardStart, onwardStep, onwardWhere, rideWhere, type OnwardState } from "./lib/onward.ts";
 import { arrivalLongPast, awayFromLine, gpsQuietHere, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
 import { carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
-import { OFF_TRAIN_START, clearOfTrack, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
+import { OFF_TRAIN_START, clearOfStop, clearOfTrack, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
 import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
 import { BOARDING_MS, TRIP_CHECK_MS } from "./lib/tripCheck.ts";
 import { nextWalkTurn, walkModel, walkTurnLine } from "./lib/walkCues.ts";
@@ -2132,8 +2132,9 @@ export function RideMode({
   // walk's own, lib/walkCues.ts), on a resumed ride or after Undo.
   const startChecked = useRef(!startFirst || !!trip?.approach || !!trip?.onFoot || resumeStats !== null || resumedPast !== null);
   // Started at the last station, the trains already behind the rider (lib/stationQuiet.ts startsPastTrains): the last leg is
-  // planned from there, and till it is in, fixes move the marker only. Asked at the first good fix, as the start is.
-  const lastLegChecked = useRef(!startFirst || !trip || resumeStats !== null || resumedPast !== null);
+  // planned from there, and till it is in, fixes move the marker only. Asked at the first good fix, as the start is, and on
+  // a resumed ride too: one closed before its first station and opened at the last.
+  const lastLegChecked = useRef(!trip || resumedPast !== null);
   const lastLegAsking = useRef(false);
   const [lastLeg, setLastLeg] = useState(false);
   const lastLegRef = useRef<() => void>(() => undefined);
@@ -2675,7 +2676,7 @@ export function RideMode({
       const trainBehind = onwardRef.current !== null && !onwardParts.slice(onwardRef.current.index).some((p) => p.kind === "transit");
       if (trip?.rest && trainBehind) {
         const train = onwardParts.filter((p) => p.kind === "transit").at(-1);
-        const clear = train?.kind === "transit" && isRailPart(train) && clearOfTrack(train.leg.track ?? null, fix);
+        const clear = train?.kind === "transit" && (isRailPart(train) ? clearOfTrack(train.leg.track ?? null, fix) : clearOfStop(train.leg.stops[train.leg.stops.length - 1].point, fix));
         offTrainRef.current = offTrainStep(offTrainRef.current, fix, restNear(trip.rest, fix.point, true), clear);
         setOffTrain(offTrainRef.current.off);
       }
