@@ -76,7 +76,10 @@ test("the trips are asked start to end, on each transit ride type with its novic
   assert.equal(noviceTransitDials("bikeshare-transit").noviceLegs, true);
   assert.deepEqual(noviceTripOf({ ok: true, route: { transit: { minutes: 41 } } as unknown as RouteResponse }), { kind: "found", minutes: 41 });
   assert.deepEqual(noviceTripOf({ ok: true, route: { transit: null } as unknown as RouteResponse }), { kind: "none" });
-  assert.deepEqual(noviceTripOf({ ok: false }), { kind: "none" });
+  const refused = (status: number) => ({ ok: false, error: { kind: "server", status, title: "", message: "" } }) as const;
+  assert.deepEqual(noviceTripOf(refused(422)), { kind: "none" });
+  // Busy, failed or not reached: not looked for, so never "none" (v0.48.2).
+  for (const status of [0, 429, 500, 502, 503, 504]) assert.deepEqual(noviceTripOf(refused(status)), { kind: "unchecked" });
   assert.equal(noviceOfferShown({ novice: note }, "novice"), true);
   assert.equal(noviceOfferShown({ novice: note }, "bike-transit"), false);
 });

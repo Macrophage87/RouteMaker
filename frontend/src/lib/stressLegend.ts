@@ -771,7 +771,7 @@ export const GO_KEY_WORDS: Readonly<Record<number, string>> = {
   4: t("Busy, fast traffic"),
   5: t("Best avoided"),
 };
-export const GO_KEY_STATION = t("Metro station: its colour is the line");
+export const GO_KEY_STATION = t("Metro station: its color is the line");
 
 export function GoMapKey({ stations, stationColours, levels = true }: { stations: boolean; stationColours: readonly string[]; levels?: boolean }): ReactElement | null {
   useStressStyle();

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { EditHistory } from "./editHistory.ts";
 import { planEdits, type Snapshot } from "./planEdits.ts";
 import { pickIntoPlan, pointRows, type Place } from "./geocode.ts";
-import type { LonLat } from "./geo.ts";
+import { COVERAGE_BBOX, setCoverageAreas, type LonLat } from "./geo.ts";
 import { appSource } from "../testSupport/appSource.mjs";
 
 const LINCOLN: Place = { name: "Lincoln Memorial", label: "Lincoln Memorial, Washington", lon: -77.0502, lat: 38.8893, kind: "other" };
@@ -79,6 +79,7 @@ test("a pick keeps the name it was found by; a place outside the map changes not
   const p = plan();
   pickIntoPlan(UNION, "start", p.deps);
   assert.deepEqual(p.remembered, ["Union Station"]);
+  setCoverageAreas([COVERAGE_BBOX]);
   const outside = { ...DUPONT, lon: -60 };
   assert.equal(pickIntoPlan(outside, "end", p.deps), null);
   assert.deepEqual(p.points(), [at(UNION)]);
