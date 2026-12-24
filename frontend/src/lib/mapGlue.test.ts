@@ -6,7 +6,7 @@ import {
   BASEMAP_PATH_LABEL_LAYER,
   MASS_PATH_LABEL_FILTER,
   overlayLayerShown,
-  COVERAGE_MASK_LAYERS,
+  coverageMaskLayers,
   COVERAGE_SOURCE_ID,
   addCoverageMask,
   addStressOverlay,
@@ -508,7 +508,7 @@ test("the mask is the world with exactly the coverage cut out, and the edge is t
   assert.ok(Math.sign(signedArea(outer)) !== Math.sign(signedArea(hole)), "a hole winds against its ring");
   assert.deepEqual(edge.geometry.coordinates, ring);
   assert.deepEqual(
-    COVERAGE_MASK_LAYERS.map((l) => [l.filter[2], mask.features.filter((f) => f.properties.part === l.filter[2]).length]),
+    coverageMaskLayers().map((l) => [l.filter[2], mask.features.filter((f) => f.properties.part === l.filter[2]).length]),
     [
       ["mask", 1],
       ["edge", 1],
@@ -521,11 +521,11 @@ test("the mask goes over the base map and under its labels, fill before edge, on
   assert.equal(addCoverageMask(map, COVERAGE), true);
   assert.deepEqual(
     added.map((a) => [a.layer.id, a.before]),
-    COVERAGE_MASK_LAYERS.map((l) => [l.id, "road-labels"]),
+    coverageMaskLayers().map((l) => [l.id, "road-labels"]),
   );
   assert.ok(sources.get(COVERAGE_SOURCE_ID));
   assert.equal(addCoverageMask(map, COVERAGE), false);
-  assert.equal(added.length, COVERAGE_MASK_LAYERS.length);
+  assert.equal(added.length, coverageMaskLayers().length);
 });
 
 test("the mask goes under the stress overlay when the overlay reached the map first", () => {

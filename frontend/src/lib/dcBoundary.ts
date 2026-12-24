@@ -154,8 +154,8 @@ export function dcMask() {
 }
 
 /**
- * The mask's two layers, bottom first: the coverage mask's grey (mapGlue.ts
- * COVERAGE_MASK_LAYERS), a little darker so the District reads as the one place this
+ * The mask's two layers, bottom first: a darker grey than the coverage mask's
+ * (mapGlue.ts coverageMaskLayers), so the District reads as the one place this
  * map plans, and a dashed edge, so the boundary is not told by the shading alone.
  * Shown only in Mass Ride mode.
  */

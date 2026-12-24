@@ -36,7 +36,7 @@ export const SCENIC_PREF_KEY = "routemaker.scenicLayer";
 /**
  * The casing's teal: not a stress colour in any palette, not a facility rail's violet, not the route's blue nor a
  * mountain-bike level's colour (scenicLayer.test.ts). 5.47:1 on the base map's white roads and the bridges' label
- * halo, and 3:1 or more on every surface of the light base map (the lowest, scrub's green, 3.20:1; park 3.23:1).
+ * halo, and 3:1 or more on every surface of the light base map (the lowest, the water, 3.20:1; park 3.31:1).
  */
 export const SCENIC_COLOUR = "#0f766e";
 export const SCENIC_LINE_PX = 1.5;
