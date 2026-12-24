@@ -306,7 +306,8 @@ import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.
 const RegionPackNotice = later(() => import("./RegionPackNotice.tsx").then((m) => m.RegionPackNotice));
 import { KEEPING_SAID, keepOffered, keepSaid, keptPlanKey, offlineRouteNotice, routeTitle, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { anyKept, askPersist } from "./lib/offlineRouteStore.ts";
-import { YourRoutes } from "./YourRoutes.tsx";
+// My routes: nothing of it shows until its button is pressed, so loaded after the first screen (the first-load budget).
+const YourRoutes = later(() => import("./YourRoutes.tsx").then((m) => m.YourRoutes));
 import { asKept, namesToKeep, rideAfterImport, type Ride } from "./lib/gpxEdit.ts";
 import { followLine } from "./lib/gpxMatch.ts";
 import { fetchHazards, type HazardCollection } from "./lib/massHazards.ts";

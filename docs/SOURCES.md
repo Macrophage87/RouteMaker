@@ -1521,7 +1521,8 @@ map's credits (301 is about data sources). It is credited where the font is, in 
 - Twelve more of the same set, 2026-11-10 (Stephen: "Allow both", "We can use noto"): the icons
   of route notes and stops (warning sign, hole, automobile, construction sign, national park,
   camera, droplet, fork and knife, hot beverage, restroom, wrench, round pushpin), from the same
-  commit's `2D/svg/`, committed unmodified as `frontend/src/icons/noto-emoji-u<code>.svg` and shown
+  commit's `2D/svg/`, committed as `frontend/src/icons/noto-emoji-u<code>.svg` (unmodified, but for the fork and
+  knife and the hole, whose private Adobe Illustrator data was removed on 2026-12-23) and shown
   as pictures unless Settings > Display chooses the phone's own emoji. Inspected as the first was;
   sizes and sha256 in `fixtures/icons/README.md`, checked by `frontend/src/lib/stopIcons.test.ts`.
   Same licence and notice.
