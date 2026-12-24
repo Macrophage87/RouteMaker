@@ -339,6 +339,11 @@ export const STOKER_MIN_M = 90;
 export const WALK_ADVANCE_MIN_M = 60;
 export const WALK_PREPARE_MIN_M = 20;
 export const WALK_NOW_M = 6;
+/**
+ * A safety warning this little past a turn is said with the turn's "now": on its own it would wait for that sentence to
+ * end, and be passed by then (the cue bench: Elgin Road, 13 ft past a left). Our default, unmeasured.
+ */
+export const WARNING_WITH_TURN_M = 30;
 /** A held warning with less than this left before the turn's "now", which would cut it off, is not begun (our default, unmeasured). */
 const SAID_LATE_S = 1.5;
 /** A cue passed by more than this before it was said is dropped, not said late. */
@@ -1610,6 +1615,11 @@ export function says(level: Verbosity, cue: Pick<Cue, "kind" | "tier" | "severit
   return false;
 }
 
+/** A cue that warns of danger, which nothing may drop unsaid: a flagged junction or road, a walk, a bike lane's end, a caution. */
+export function isWarning(cue: Pick<Cue, "kind"> & Pick<Partial<Cue>, "note">): boolean {
+  return cue.kind === "hazard" || cue.kind === "busy" || cue.kind === "walk" || cue.kind === "laneEnds" || (cue.kind === "note" && cue.note?.kind === "caution");
+}
+
 // ---- The rider's place on the line ---------------------------------------------------------------
 
 const M_PER_DEG_LAT = 111_195;
@@ -1759,6 +1769,8 @@ export interface RideEvent {
   after?: boolean;
   cue?: Cue;
   phase?: Phase;
+  /** A safety warning just past the turn, said with its "now" (WARNING_WITH_TURN_M). */
+  warned?: Cue;
   /**
    * The same cue said again from `progressM` (review RIDE-4): a polite cue the throttle holds back up to POLITE_GAP_MS
    * is built when it is said, with the distance then, not when it was made; null once the rider is at or past the turn
@@ -2426,10 +2438,17 @@ export function step(
       const first = done.length === 0;
       // Said late (another sentence was being said), a turn's warning goes where its "now" is about due: that says it all.
       const nowM = cue.kind === "turn" ? (phases.find((p) => p.phase === "now")?.withinM ?? 0) + SAID_LATE_S * next.speedMs : 0;
+      const after = model.cues[cue.index + 1];
+      const warned =
+        cue.kind === "turn" && phase.phase === "now" && after && isWarning(after) && says(level, after) && !said[after.index]?.length && after.atM - cue.atM <= WARNING_WITH_TURN_M
+          ? after
+          : undefined;
+      if (warned) said[warned.index] = phasesFor(level, warned, next.speedMs, model.onFoot).map((p) => p.phase);
       events.push({
         kind: "cue",
-        spoken: cueSpoken(cue, phase.phase, distance, first),
+        spoken: warned ? `${cueSpoken(cue, phase.phase, distance, first)} ${cueWords(warned, true)}` : cueSpoken(cue, phase.phase, distance, first),
         urgent,
+        ...(warned ? { warned } : {}),
         // A jog's later turn, and reaching a stop, wait for the turn being said instead of cutting it off.
         ...(cue.joined || phase.phase === "arrive" ? { after: true } : {}),
         // A turn's or a hazard's "In 500 feet, ..." (a stop's is said on reaching it, with no distance).
@@ -2451,8 +2470,9 @@ export function step(
   return { state: next, events };
 }
 
-/** A polite cue held back, as it is said at last (RideEvent.respoken): null once passed, or while the turn before it seems missed. */
-export function saidLater(event: RideEvent, state: Pick<RideState, "progressM" | "missed">): string | null {
+/** A polite cue held back, as it is said at last (RideEvent.respoken): null once passed, off route, or while the turn before it seems missed. */
+export function saidLater(event: RideEvent, state: Pick<RideState, "progressM" | "missed" | "off">): string | null {
+  if (state.off) return null;
   if (!event.respoken || state.progressM === null) return event.spoken;
   if (event.cue && state.missed !== undefined && event.cue.index > state.missed) return null;
   return event.respoken(state.progressM);

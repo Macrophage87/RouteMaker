@@ -174,6 +174,8 @@ export interface Said {
   mark?: CueMark;
   /** A polite sentence built afresh as the voice comes to it, behind the one being said; null: past, not said. */
   again?: () => string | null;
+  /** A safety warning (navigate.ts isWarning): never held back by the throttle, nor dropped for another cue. */
+  keep?: boolean;
 }
 
 /**
@@ -226,7 +228,7 @@ export class Announcer {
    * `again`, where given, builds a polite sentence afresh when one held back is said at last (review RIDE-4: a
    * distance as it is then, not as it was up to POLITE_GAP_MS before); null from it drops the sentence.
    */
-  say(text: string, urgent: boolean, after = false, again?: () => string | null, mark?: CueMark): void {
+  say(text: string, urgent: boolean, after = false, again?: () => string | null, mark?: CueMark, keep = false): void {
     if (!text) return;
     const marked = { ...(mark ? { mark } : {}), ...(again && !urgent ? { again } : {}) };
     if (urgent) {
@@ -235,6 +237,12 @@ export class Announcer {
       return;
     }
     const now = this.now();
+    if (keep) {
+      // A safety warning goes to the voice at once, which says it after the sentence and the turn before it.
+      this.lastPolite = now;
+      this.deliver({ text, urgent: false, ...marked, keep: true });
+      return;
+    }
     // A turn's warning waits only for the gap after the last turn's, never behind a road note said just before it (the
     // cue bench: "busy road on Maryland Avenue" held G Street's turn warning back to 5 s before the turn at 18 mph). The
     // voice still lets the note finish first.
@@ -391,6 +399,12 @@ export function browserSpeech(): SpeechEnv {
   return { synth, utterance, voices };
 }
 
+/** A safety warning that waits its turn (Said.keep). */
+interface Kept {
+  text: string;
+  again?: () => string | null;
+}
+
 /**
  * One utterance at a time: an urgent one cancels whatever is speaking or waiting; a polite one waits
  * for the one speaking to end, replacing any polite one already waiting.
@@ -403,6 +417,10 @@ export class Voice {
   private waitingChime: "turn" | "off" | undefined = undefined;
   /** The waiting sentence built afresh as it is said (Said.again). */
   private waitingAgain: (() => string | null) | undefined = undefined;
+  /** Safety warnings waiting (Said.keep), after a turn's sentence and before any other; each goes only once past. */
+  private kept: Kept[] = [];
+  /** The safety warning being said, put back if a turn's "now" cuts it off. */
+  private saying: Kept | null = null;
   /** The utterance being said, held so the browser cannot collect it before its end fires (a Chrome bug). */
   private current: UtteranceLike | null = null;
   /** Its words as asked for (the English said in place of a language with no voice is still this sentence). */
@@ -425,7 +443,7 @@ export class Voice {
     this.speak(text, true);
   }
 
-  speak(text: string, urgent: boolean, after = false, chime?: "turn" | "off", again?: () => string | null): void {
+  speak(text: string, urgent: boolean, after = false, chime?: "turn" | "off", again?: () => string | null, keep = false): void {
     const synth = this.env.synth;
     if (!synth || !text) return;
     // Paused by the browser (a hidden page), speech would queue and never be heard.
@@ -451,9 +469,16 @@ export class Voice {
       // cancel of nothing.
       if (synth.speaking || synth.pending) {
         if (this.current) this.env.trace?.("cut", this.currentText);
+        if (this.saying) this.kept.unshift(this.saying);
         synth.cancel();
       }
       this.start(text, chime);
+      return;
+    }
+    if (keep && busy) {
+      this.kept.push({ text, again });
+      this.env.trace?.("waits", text);
+      this.watch();
       return;
     }
     if (busy) {
@@ -468,7 +493,7 @@ export class Voice {
     }
     // A newer polite cue takes the place of any older one still waiting.
     this.replace();
-    this.start(text, chime);
+    this.start(text, chime, keep ? { text, again } : null);
   }
 
   /** `text` waits for the sentence being said, in place of any already waiting. */
@@ -497,14 +522,17 @@ export class Voice {
     this.timer = true;
     later(() => {
       this.timer = null;
-      if (this.waiting !== null && !this.busy()) this.next();
-      else if (this.waiting !== null) this.watch();
+      const waits = this.waiting !== null || this.kept.length > 0;
+      if (waits && !this.busy()) this.next();
+      else if (waits) this.watch();
     }, Math.max(250, this.endsBy - this.now() + 50));
   }
 
   stop(): void {
     this.waiting = null;
     this.waitingAfter = false;
+    this.kept = [];
+    this.saying = null;
     this.current = null;
     this.env.synth?.cancel();
   }
@@ -525,7 +553,8 @@ export class Voice {
     return (this.env.now ?? Date.now)();
   }
 
-  private start(text: string, chime?: "turn" | "off"): void {
+  private start(text: string, chime?: "turn" | "off", saying: Kept | null = null): void {
+    this.saying = saying;
     // A language the phone has no voice for (Amharic, Tigrinya and others on many phones): the screen keeps the
     // language and the voice speaks the English, read back from the app's catalog and the route's sentences
     // (lib/i18n.ts englishOf), rather than an English voice spelling out words it cannot read. A sentence with no
@@ -557,6 +586,14 @@ export class Voice {
 
   private next(): void {
     this.current = null;
+    this.saying = null;
+    // A safety warning, unless a turn waits: its words as they are now, the next one where it is past.
+    while (this.kept.length && !(this.waiting !== null && (this.waitingAfter || this.waitingChime))) {
+      const kept = this.kept.shift()!;
+      const text = kept.again ? kept.again() : kept.text;
+      if (text) return this.start(text, undefined, kept);
+      this.env.trace?.("dropped", kept.text);
+    }
     const next = this.waiting;
     const chime = this.waitingChime;
     // With the distance as it is now, not as it was when the sentence before it began ("In 80 feet" at the turn itself).
@@ -565,8 +602,11 @@ export class Voice {
     this.waitingAfter = false;
     this.waitingChime = undefined;
     this.waitingAgain = undefined;
-    if (text) this.start(text, chime);
-    else if (next) this.env.trace?.("dropped", next);
+    if (text) return this.start(text, chime);
+    if (next) {
+      this.env.trace?.("dropped", next);
+      this.next();
+    }
   }
 }
 

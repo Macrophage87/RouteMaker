@@ -135,6 +135,7 @@ import {
   type UTurnState,
   uturnAheadOnly,
   isStartUTurn,
+  isWarning,
   uturnStep,
   saidLater,
   setsOffBack,
@@ -1624,7 +1625,7 @@ export function RideMode({
     // The voice as chosen; in the phone app also "my screen reader" while the page is hidden or in the corner window
     // (nativeShell.ts, RidePip.tsx pageOutOfSight).
     // A turn cue's tone goes with the voice (lib/cueTone.ts): a rider with the voice off hears neither.
-    if (speaksAloud(output, pageOutOfSight())) rideVoice.speak(said.text, said.urgent, said.after, chimeOf(said.mark), said.again);
+    if (speaksAloud(output, pageOutOfSight())) rideVoice.speak(said.text, said.urgent, said.after, chimeOf(said.mark), said.again, said.keep);
     // A turn's "now" buzzes for its side with any output but Neither (Stephen 2026-11-13: no new switches).
     if (output !== "neither" && (said.mark === "left" || said.mark === "right")) rideBuzz(said.mark);
   }, []);
@@ -1661,7 +1662,7 @@ export function RideMode({
           if (text) rideCueLog.alias(text, event.spoken);
           return text;
         });
-      announcer.current?.say(event.spoken, event.urgent, event.after, again, cueMark(event));
+      announcer.current?.say(event.spoken, event.urgent, event.after, again, cueMark(event), !event.urgent && !!event.cue && isWarning(event.cue));
     }
   }, [markedCue]);
   // A note about the ride itself (no GPS, the screen may sleep, paused): said once, politely, through the

@@ -4,8 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { benchRun, bendAt, fixtureTranscript, moved, rules, seeded, sharedRows, type CueFixture } from "./cueBench.ts";
-import { rideModel } from "./navigate.ts";
+import { BENCH_MPH, benchRun, bendAt, fixtureTranscript, moved, rules, seeded, sharedRows, type CueFixture } from "./cueBench.ts";
+import { isWarning, rideModel } from "./navigate.ts";
 
 const dir = new URL("../../../fixtures/cues/", import.meta.url);
 const names = readdirSync(dir)
@@ -72,6 +72,18 @@ test("a turn never said is found", () => {
   const turn = run.model.cues.find((c) => c.kind === "turn")!;
   const quiet = run.heard.filter((h) => h.event.cue?.index !== turn.index);
   assert.ok(rules(run.model, quiet, 12 * 0.44704).some((x) => x.rule === "missing" && x.cue === turn.index));
+});
+
+test("a safety warning never said is found; each fixture's are said, near a turn or not", () => {
+  for (const [name, street] of [["rural-poolesville", "Elgin"], ["near-northeast", "Maryland"]]) {
+    for (const mph of BENCH_MPH) {
+      const run = benchRun(fixture(name), mph);
+      assert.deepEqual(run.findings.filter((x) => x.rule === "warning" || x.rule === "late" || x.rule === "missing"), [], `${name} ${mph} mph`);
+      const cue = run.model.cues.find((c) => isWarning(c) && c.street?.includes(street))!;
+      const quiet = run.heard.filter((h) => h.event.cue?.index !== cue.index && h.event.warned?.index !== cue.index);
+      assert.ok(rules(run.model, quiet, mph * 0.44704).some((x) => x.rule === "warning" && x.cue === cue.index));
+    }
+  }
 });
 
 test("a sentence cut off by another cue's is found; a turn's own 'now' cutting its warning is not", () => {

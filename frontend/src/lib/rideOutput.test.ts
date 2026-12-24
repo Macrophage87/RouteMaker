@@ -636,3 +636,43 @@ test("Voice: a cue that waited for the sentence before it is said with the dista
   voice.speak("Right now onto 2nd Street.", true);
   assert.equal(spoken.at(-1), "Right now onto 2nd Street.");
 });
+
+test("Voice: a safety warning waits behind a turn's sentence and is never dropped for it; cut by a 'now', it is said after", () => {
+  const { voice, spoken, end } = endedByHand();
+  const warning = (metres: number | null) => () => (metres === null ? null : `In ${metres} feet, busy road on Maryland Avenue.`);
+  let left: number | null = 250;
+  const again = () => warning(left)();
+  voice.speak("Right now onto Maryland Avenue.", true);
+  voice.speak(again()!, false, false, undefined, again, true);
+  voice.speak("In 350 feet, right onto G Street.", false, false, "turn");
+  left = 180;
+  end();
+  assert.equal(spoken.at(-1), "In 350 feet, right onto G Street.", "the turn first");
+  end();
+  assert.equal(spoken.at(-1), "In 180 feet, busy road on Maryland Avenue.");
+  voice.speak("Right now onto G Street.", true);
+  assert.equal(spoken.at(-1), "Right now onto G Street.", "never at a turn's cost");
+  left = 60;
+  end();
+  assert.equal(spoken.at(-1), "In 60 feet, busy road on Maryland Avenue.");
+  // Past it: not said again.
+  voice.speak("Left now.", true);
+  left = null;
+  end();
+  assert.equal(spoken.at(-1), "Left now.");
+});
+
+test("Announcer: a safety warning is not held for the gap, and the turn waiting is kept", () => {
+  const out: Said[] = [];
+  let now = 0;
+  const timers: (() => void)[] = [];
+  const announcer = new Announcer((said) => out.push(said), () => now, (fn) => (timers.push(fn), 1 as never), () => {});
+  announcer.say("In 500 feet, left.", false, false, undefined, "turn");
+  now = 1000;
+  announcer.say("In 200 feet, left.", false, false, undefined, "turn");
+  announcer.say("In 500 feet, busy road.", false, false, undefined, undefined, true);
+  assert.deepEqual(out.map((s) => s.text), ["In 500 feet, left.", "In 500 feet, busy road."]);
+  now = 8000;
+  timers.forEach((fn) => fn());
+  assert.equal(out.at(-1)?.text, "In 200 feet, left.");
+});

@@ -775,7 +775,7 @@ test("a polite cue carries its sentence from where the rider is when it is said 
   assert.equal(advance.respoken(cue.atM), null, "at the turn: its now says it");
   assert.ok(events.filter((e) => e.urgent).every((e) => !e.respoken), "urgent cues are said at once");
   const src = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  assert.match(src, /announcer\.current\?\.say\(event\.spoken, event\.urgent, event\.after, again, cueMark\(event\)\);/);
+  assert.match(src, /announcer\.current\?\.say\(event\.spoken, event\.urgent, event\.after, again, cueMark\(event\), /);
 });
 
 test("a loop's start is not its end: arrival comes only at the end of the line", () => {
@@ -3519,4 +3519,21 @@ test("a warning said late, where the turn's own 'now' is due, is dropped: 'In 40
   const warned = rideThrough(model, [at(940, 0), at(955, 0)]).events.find((e) => e.cue?.street === "B Street")!;
   assert.match(warned.respoken!(960)!, /^In 130 feet, left onto B Street/);
   assert.equal(warned.respoken!(988), null);
+});
+
+test("a flagged junction just past a turn is said with the turn's 'now'; one farther on by itself", () => {
+  const model = (m: number) =>
+    rideModel({
+      ...threeStreets(),
+      description: [
+        ...threeStreets().description,
+        { ...stretch(1000 + m, 1000 + m, "At 0.6 mi (1.0 km): Cross Elgin Road (LTS 4), no signal mapped (Very high stress junction)."), kind: "junction" as const, street: "Elgin Road", tier: null, severity: "red" as const, turn: { movement: "straight" as const, onto: null, control: "none" as const, severity: "red" as const } },
+      ].sort((a, b) => a.from_m - b.from_m),
+    } as RouteResponse);
+  const near = ride(model(12), "full", 900, 1100).events.map((e) => e.spoken);
+  assert.ok(near.includes("Left now onto B Street. Busy crossing at Elgin Road, no signal."), near.join(" | "));
+  assert.equal(near.filter((s) => s.includes("Elgin")).length, 1);
+  const far = ride(model(60), "full", 900, 1100).events.map((e) => e.spoken);
+  assert.ok(far.includes("Left now onto B Street."), far.join(" | "));
+  assert.ok(far.some((s) => /^In \d+ feet, busy crossing at Elgin Road/.test(s)));
 });

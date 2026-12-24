@@ -62,7 +62,7 @@
   135 s    724 m  #3 left L St NW prepare: "In 170 feet, cross 20th Street Northwest, then left onto L Street Northwest." -> said
   142 s    762 m  #3 left L St NW now (urgent): "Cross 20th Street Northwest now, then left onto L Street Northwest." -> said
   159 s    853 m  #4 crossing 19th St NW prepare: "In 170 feet, cross 19th Street Northwest." -> said
-  160 s    858 m  #5 hazard advance: "In 500 feet, busy crossing, no signal." -> held 7.0 s, as "In 350 feet, busy crossing, no signal."
+  160 s    858 m  #5 hazard advance: "In 500 feet, busy crossing, no signal." -> held 2.2 s, as "In 450 feet, busy crossing, no signal."
   188 s   1009 m  #6 crossing 18th St NW prepare: "In 160 feet, cross 18th Street Northwest." -> said
   213 s   1143 m  #7 crossing Connecticut Ave NW prepare: "In 170 feet, cross Connecticut Avenue Northwest." -> said
   223 s   1196 m  #8 left 17th St NW bike Ln advance: "In 500 feet, cross 17th Street Northwest, then left onto 17th Street Northwest bike lane." -> said
@@ -138,7 +138,7 @@
   135 s    724 m  #3 left L St NW prepare: "In 170 feet, cross 20th Street Northwest, then left onto L Street Northwest." -> said
   142 s    762 m  #3 left L St NW now (urgent): "Cross 20th Street Northwest now, then left onto L Street Northwest." -> said
   159 s    853 m  #4 crossing 19th St NW prepare: "In 170 feet, cross 19th Street Northwest." -> said
-  160 s    858 m  #5 hazard advance: "In 500 feet, busy crossing, no signal." -> held 7.0 s, as "In 350 feet, busy crossing, no signal."
+  160 s    858 m  #5 hazard advance: "In 500 feet, busy crossing, no signal." -> held 2.2 s, as "In 450 feet, busy crossing, no signal."
   188 s   1009 m  #6 crossing 18th St NW prepare: "In 160 feet, cross 18th Street Northwest." -> said
   213 s   1143 m  #7 crossing Connecticut Ave NW prepare: "In 170 feet, cross Connecticut Avenue Northwest." -> said
   223 s   1196 m  #8 left 17th St NW bike Ln advance: "In 500 feet, cross 17th Street Northwest, then left onto 17th Street Northwest bike lane." -> said

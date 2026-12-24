@@ -15,6 +15,7 @@ import {
   POOR_FIX_M,
   PASSED_M,
   pointAt,
+  isWarning,
   rideModel,
   saidLater,
   startState,
@@ -85,7 +86,7 @@ export interface Heard {
 }
 
 export interface Finding {
-  rule: "missing" | "side" | "late" | "cut" | "after-passed" | "bend";
+  rule: "missing" | "side" | "late" | "cut" | "after-passed" | "bend" | "warning";
   cue: number | null;
   atM: number;
   words: string;
@@ -334,7 +335,7 @@ export function benchRun(fixture: CueFixture, mph: number, variant: Variant = "s
     trace: (what, text) => log.voice(what, text, clock.now),
   });
   const announcer = new Announcer(
-    (said) => voice.speak(said.text, said.urgent, said.after, chimeOf(said.mark), said.again),
+    (said) => voice.speak(said.text, said.urgent, said.after, chimeOf(said.mark), said.again, said.keep),
     () => clock.now,
     (fn, ms) => clock.later(fn, ms) as unknown as ReturnType<typeof setTimeout>,
     (timer) => clock.cancel(timer as unknown as number),
@@ -375,7 +376,7 @@ export function benchRun(fixture: CueFixture, mph: number, variant: Variant = "s
           }
           return text;
         });
-      announcer.say(event.spoken, event.urgent, event.after, again, cueMark(event));
+      announcer.say(event.spoken, event.urgent, event.after, again, cueMark(event), !event.urgent && !!event.cue && isWarning(event.cue));
     }
     if (variant === "missed-turn" && state.off) {
       // Off route found: the re-plan would take over from here.
@@ -428,6 +429,14 @@ export function rules(model: RideModel, heard: readonly Heard[], speedMs: number
         out.push({ rule: "side", cue: cue.index, atM: cue.atM, words: `${words} but the line bends ${bend > 0 ? "right" : "left"} ${Math.abs(bend).toFixed(0)} degrees there` });
       }
     }
+  }
+  // A safety warning (a busy junction or road, a walk, a bike lane's end) never heard before the rider is there.
+  for (const cue of model.cues) {
+    if (!isWarning(cue)) continue;
+    const heardIt = heard.some(
+      (h) => ((h.event.cue?.index === cue.index && said(h)) || (h.event.warned?.index === cue.index && h.startS !== undefined && !h.cut)) && (h.startS ?? Infinity) <= (cue.atM + PASSED_M) / speedMs,
+    );
+    if (!heardIt) out.push({ rule: "warning", cue: cue.index, atM: cue.atM, words: `${cue.text} was never said` });
   }
   // A sentence cut off by one about another cue or the ride (two cues on top of each other); a cue's "now" cutting
   // its own warning short is the plan (the turn is what matters then).
