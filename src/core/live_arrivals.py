@@ -16,6 +16,8 @@ Each feed's URL is in systems.json (docs/SOURCES.md has each one and its terms):
 - `key_param`, in place of `key_header`: only for a feed whose agency documents no header, just
   an address parameter (MTA BusTime's `?key=`). The key joins the address as the request is made
   (`request_url`); the caches know the feed by its bare `url`;
+- `login`: an NJ TRANSIT service (core.njt_token), whose feed is asked for by POST with its daily
+  token. Off unless NJTRANSIT_USERNAME and NJTRANSIT_PASSWORD are both set;
 - `credit`: the words its live times carry ("Data: Pittsburgh Regional Transit").
 
 Limits: a feed is fetched only while a card is open (each card's request), at most once every
@@ -25,9 +27,10 @@ connecting to its last byte (each socket read within `TIMEOUT_S`) and `MAX_BYTES
 lookup within `BUDGET_S`; a failed fetch (whatever its error) is not tried again for
 `FAILURE_PAUSE_S`. A feed whose header time is more than `STALE_S` (3 min) old is not shown
 live. Only the configured URLs' hosts and ports are fetched (`allowed_hosts`), over HTTPS, and a
-redirect off that host is refused. What is kept is the feed's predictions alone, replaced each
-fetch: never the stop asked for, nor who asked, and nothing is logged of a lookup but a feed's
-failure (by system): never a key, nor an address holding one.
+redirect off that host is refused, as is any redirect of a POST. What is kept is the feed's
+predictions alone, replaced each fetch: never the stop asked for, nor who asked, and nothing is
+logged of a lookup but a feed's failure (by system): never a key, a password, a token or an
+address holding one.
 
 Several systems may name one feed (New York's bus boroughs do): it is fetched once for all.
 """
@@ -48,10 +51,10 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import wait as wait_for
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 
-from . import gtfs_rt, transit
+from . import gtfs_rt, njt_token, transit
 
 logger = logging.getLogger(__name__)
 
@@ -74,11 +77,16 @@ AHEAD_MIN = 90
 # Arrivals shown per line and way.
 SHOWN = 3
 
-Fetch = Callable[[str, dict, float], bytes]
+# (url, headers, timeout), and for a POST `form` and `download_s`: as `http_get`.
+Fetch = Callable[..., bytes]
 
 
 class Unavailable(Exception):
     """A feed could not be read."""
+
+
+class Refused(Unavailable):
+    """The host answered 401 or 403."""
 
 
 @dataclass(frozen=True)
@@ -89,6 +97,7 @@ class FeedConfig:
     key_env: str = ""
     key_header: str = ""
     key_param: str = ""
+    login: str = ""  # core.njt_token.SERVICES
 
 
 @dataclass(frozen=True)
@@ -115,6 +124,7 @@ def feeds(path: Path = SYSTEMS_PATH) -> dict[str, FeedConfig]:
             live.get("key_env", ""),
             live.get("key_header", ""),
             live.get("key_param", ""),
+            live.get("login", ""),
         )
     return out
 
@@ -146,7 +156,9 @@ def key_for(config: FeedConfig) -> str:
 
 
 def available(config: FeedConfig) -> bool:
-    """A feed with no key to need, or its key set."""
+    """A feed with no key to need, or its key (or login) set."""
+    if config.login:
+        return njt_token.configured()
     return not config.key_env or bool(key_for(config))
 
 
@@ -170,6 +182,8 @@ class _SameHostOnly(urllib.request.HTTPRedirectHandler):
         self.hosts = hosts
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if req.data is not None:
+            raise urllib.error.URLError("a redirect of a POST was refused")
         if not _allowed(newurl, self.hosts) or _host_port(newurl) != _host_port(req.full_url):
             raise urllib.error.URLError("a redirect off the feed's host was refused")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
@@ -201,9 +215,10 @@ def http_get(
     timeout: float,
     hosts: frozenset[str] | None = None,
     download_s: float = DOWNLOAD_S,
+    form: dict | None = None,
 ) -> bytes:
-    """GET one feed, its key (if any) in `headers`, within `download_s` in all. Errors name the
-    host only."""
+    """GET one feed (POST `form`, where given), within `download_s` in all. Errors name the host
+    only."""
     hosts = allowed_hosts() if hosts is None else hosts
     if not _allowed(url, hosts):
         raise Unavailable("not an allowed feed URL")
@@ -211,13 +226,16 @@ def http_get(
     deadline = time.monotonic() + download_s
     opener = urllib.request.build_opener(_SameHostOnly(hosts))
     request = urllib.request.Request(
-        url, headers={"Accept": "application/x-protobuf", "User-Agent": USER_AGENT, **headers}
+        url,
+        data=None if form is None else urllib.parse.urlencode(form).encode(),
+        headers={"Accept": "application/x-protobuf", "User-Agent": USER_AGENT, **headers},
     )
     try:
         with opener.open(request, timeout=min(timeout, download_s)) as response:
             body = read_body(response, host or "", deadline)
     except urllib.error.HTTPError as error:
-        raise Unavailable(f"{host}: HTTP {error.code}") from None
+        kind = Refused if error.code in (401, 403) else Unavailable
+        raise kind(f"{host}: HTTP {error.code}") from None
     except (
         TimeoutError,
         urllib.error.URLError,
@@ -317,15 +335,15 @@ class Feeds:
                 return self._good.get(url)
             ok = False
             try:
-                headers = {config.key_header: key_for(config)} if config.key_header else {}
-                if self._fetch is not None:
-                    body = self._fetch(request_url(config), headers, TIMEOUT_S)
+                fetch = self._fetch or partial(http_get, hosts=allowed_hosts(self._configs()))
+                if config.login:
+                    feed = self._logged_in(config, fetch)
                 else:
-                    hosts = allowed_hosts(self._configs())
-                    body = http_get(request_url(config), headers, TIMEOUT_S, hosts)
-                self._good[url] = index(gtfs_rt.parse(body), self._wall())
+                    headers = {config.key_header: key_for(config)} if config.key_header else {}
+                    feed = gtfs_rt.parse(fetch(request_url(config), headers, TIMEOUT_S))
+                self._good[url] = index(feed, self._wall())
                 ok = True
-            except (Unavailable, gtfs_rt.BadFeed) as error:
+            except (Unavailable, njt_token.NoToken, gtfs_rt.BadFeed) as error:
                 # The system and why, never the stop asked for, the key or who asked.
                 logger.warning("live arrivals: %s: %s", config.system, error)
             except Exception as error:  # noqa: BLE001 - any failure is the timetable's times
@@ -336,8 +354,37 @@ class Feeds:
         finally:
             lock.release()
 
+    def _logged_in(self, config: FeedConfig, fetch: Fetch) -> gtfs_rt.Feed:
+        """A feed behind a login (core.njt_token), the login and the feed within one `DOWNLOAD_S`:
+        after a slow login the next request finds the token kept."""
+        deadline = self._clock() + DOWNLOAD_S
+
+        def post(url: str, form: dict, accept: str = "application/json") -> bytes:
+            left = deadline - self._clock()
+            if left <= 0:
+                raise Unavailable("no time left after the login")
+            return fetch(url, {"Accept": accept}, TIMEOUT_S, form=form, download_s=left)
+
+        token = njt_token.token(config.login, post, self._wall)
+        try:
+            return gtfs_rt.parse(post(config.url, {"token": token}, "application/x-protobuf"))
+        except (Refused, gtfs_rt.BadFeed):
+            njt_token.refused(config.login, token)
+            raise
+
 
 client = Feeds()
+
+
+def _in_pool(feeds_client: Feeds, config: FeedConfig) -> Index | None:
+    """A feed's reading in a pool thread, whose own database connection (core.njt_token's) is
+    closed after it."""
+    from django.db import connections
+
+    try:
+        return feeds_client.reading(config)
+    finally:
+        connections.close_all()
 
 
 # --- A card's arrivals -----------------------------------------------------------------------
@@ -442,7 +489,7 @@ def arrivals(
     # server held the others' places); each fetch ends within its own `DOWNLOAD_S`.
     pool = ThreadPoolExecutor(max_workers=len(wanted), thread_name_prefix="live-arrivals")
     try:
-        futures = [(w, pool.submit(feeds_client.reading, w[2])) for w in wanted]
+        futures = [(w, pool.submit(_in_pool, feeds_client, w[2])) for w in wanted]
         wait_for([f for _w, f in futures], timeout=BUDGET_S)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
