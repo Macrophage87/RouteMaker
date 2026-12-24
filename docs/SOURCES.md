@@ -1848,7 +1848,7 @@ timetable times, "scheduled". Predictions are matched by GTFS stop id: the stati
 system is built from (above) uses the same stop ids as its realtime feed for every feed checked
 on 2026-12-20 (PRT, HRT, GRTC, Fairfax Connector, ART, Breeze, WATA, Anne Arundel, MMVTA, FACT,
 IndiGO, CamTran, MCAT, MARC: all or nearly all stop ids matched). Each feed is read at most every
-30 s per worker, only while a card is open; nothing about the stop asked for is kept or logged.
+30 s for all the api's workers, only while a card is open; nothing about the stop asked for is kept or logged.
 Found by the Mobility Database catalog (<https://mobilitydatabase.org>) and Transitland's atlas,
 then each URL checked against the agency's own page where it has one.
 
