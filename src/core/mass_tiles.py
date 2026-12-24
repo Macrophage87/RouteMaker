@@ -425,7 +425,7 @@ def mass_tile(request, z: int, x: int, y: int) -> HttpResponse:
         return stress_tiles._tile_response(b"", status=304, etag=etag)
     cached = tile_cache.get(etag, z, x, y)
     if cached is not None:
-        return stress_tiles._tile_response(cached, etag=etag)
+        return stress_tiles._tile_response(cached[0], etag=etag)
     held, refusal = ratelimit.acquire(request, ratelimit.TILES_IN_FLIGHT)
     if refusal is not None:
         refusal["Cache-Control"] = "no-store"

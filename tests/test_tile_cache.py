@@ -59,6 +59,14 @@ def no_mass_tiles(monkeypatch):
     monkeypatch.setattr(mass_tiles, "tiles_over_dc", lambda max_zoom=14: [])
 
 
+@pytest.fixture
+def street_level_only(monkeypatch):
+    """The pre-draw's z12-14 tiles alone: core.far_tiles draws the others (test_far_tiles.py)."""
+    from core import far_tiles
+
+    monkeypatch.setattr(far_tiles, "redraw", lambda deadline: tile_cache.Predrawn(0, 0))
+
+
 def rows(version: str | None = None) -> int:
     with connection.cursor() as cursor:
         if version is None:
@@ -135,11 +143,11 @@ class TestCache:
             _, peak = tracemalloc.get_traced_memory()
         finally:
             tracemalloc.stop()
-        assert tile_cache.get("v", 7, 1, 2) == body
+        assert tile_cache.get("v", 7, 1, 2) == (body, True)
         assert peak < 2 * len(body), f"{peak / 2**20:.1f} MiB for a 4 MiB tile"
         # A second put of the same tile changes nothing (ON CONFLICT DO NOTHING).
         tile_cache.put("v", 7, 1, 2, b"other")
-        assert tile_cache.get("v", 7, 1, 2) == body
+        assert tile_cache.get("v", 7, 1, 2) == (body, True)
 
     def test_cached_answers_without_the_body(self) -> None:
         tile_cache.put("v", 9, 3, 4, b"tile")
@@ -223,8 +231,9 @@ class TestCache:
         with connection.cursor() as cursor:
             cursor.execute("SELECT z FROM stress_tile_cache ORDER BY z")
             assert [z for (z,) in cursor.fetchall()] == PREDRAWN_ZOOMS
-        assert threads and all(name.startswith("predraw") for name in threads)
-        assert len(threads) > 1 or workers == 1
+        # The zoomed-out tiles come first, one at a time (core.far_tiles).
+        threads.discard(threading.current_thread().name)
+        assert len(threads) > 1 and all(name.startswith("predraw") for name in threads)
 
     def test_the_workers_are_the_setting(self, live, monkeypatch) -> None:
         import threading
@@ -495,16 +504,18 @@ class TestPredrawProbes:
         assert "1 timed out" in result.summary()
 
     def test_a_promotion_mid_predraw_stores_nothing_under_the_old_version(
-        self, live, monkeypatch
+        self, live, monkeypatch, street_level_only
     ) -> None:
         oid, _ = stress_tiles.live_table()
         monkeypatch.setattr(stress_tiles, "render", lambda *a, **k: (oid + 1, b"new-table"))
         result = tile_cache.predraw()
-        assert result.drawn == 0 and result.left == 8
+        assert result.drawn == 0 and result.left == 3
         assert rows() == 0
 
     @pytest.mark.parametrize("workers", [2, 3])
-    def test_every_worker_stops_at_a_promotion(self, live, monkeypatch, workers) -> None:
+    def test_every_worker_stops_at_a_promotion(
+        self, live, monkeypatch, street_level_only, workers
+    ) -> None:
         """Round-1 mutants P04 and P08: after a promotion one worker stopped and
         the others drew the rest of the box for a table no longer served."""
         import threading
@@ -525,7 +536,7 @@ class TestPredrawProbes:
         monkeypatch.setattr(stress_tiles, "render", promoted)
         result = tile_cache.predraw(workers=workers)
         assert len(calls) <= workers, calls
-        assert result.drawn == 0 and result.left == 8
+        assert result.drawn == 0 and result.left == 3
         assert rows() == 0
 
     def test_a_spent_budget_draws_nothing_and_says_how_much_is_left(self, live) -> None:
