@@ -2,6 +2,7 @@
 // keep, the data file, the icons, the points along a route and everything said in words.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { sentences } from "./sentences.ts";
 import { readFileSync } from "node:fs";
 import { expression } from "@maplibre/maplibre-gl-style-spec";
 import { parseRepair } from "./repair.ts";
@@ -406,10 +407,10 @@ test("the section: one row, its switch the layer's, one status line; the kinds a
   // The key and its help are inside (the owner, 2026-10-19: "include the legend within the accordion settings in
   // layers"), the key once the layer is ready; the list along the route stays the route's fold.
   const ready = html("ready");
-  assert.ok(ready.includes("water-legend") && ready.includes(WATER_HELP));
+  assert.ok(ready.includes("water-legend") && sentences(WATER_HELP).every((line) => ready.includes(line)));
   assert.ok(!loading.includes("water-legend"));
   assert.ok(!ready.includes(WATER_ALONG_NO_ROUTE));
-  assert.ok(!html("ready", { ...ALL, on: false }).includes(WATER_HELP), "off: no key or help");
+  assert.ok(!html("ready", { ...ALL, on: false }).includes(sentences(WATER_HELP)[0]), "off: no key or help");
   assert.ok(html("unavailable").includes(WATER_UNAVAILABLE));
   // Off: the status line stays in the page, empty, so the next words are read.
   const off = html("loading", { ...ALL, on: false });
@@ -426,8 +427,8 @@ test("the section's water key: the legend by kind, then the help, and the untrea
   const flushOnly = renderToStaticMarkup(createElement(WaterLegend, { prefs: { on: true, basic: false, untreated: false } }));
   assert.ok(!flushOnly.includes("green upright box") && !flushOnly.includes("struck through"));
   const notes = (prefs: WaterPrefs) => renderToStaticMarkup(createElement(WaterLegendNotes, { prefs }));
-  assert.ok(notes(ALL).includes(WATER_HELP) && notes(ALL).includes(WATER_UNTREATED_HELP));
-  assert.ok(!notes({ ...ALL, untreated: false }).includes(WATER_UNTREATED_HELP));
+  assert.ok([...sentences(WATER_HELP), ...sentences(WATER_UNTREATED_HELP)].every((line) => notes(ALL).includes(line)));
+  assert.ok(!notes({ ...ALL, untreated: false }).includes(sentences(WATER_UNTREATED_HELP)[0]));
 });
 
 test("the list: a heading it is labelled by, one item per point, an Add as stop button named for it", () => {

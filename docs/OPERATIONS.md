@@ -847,8 +847,8 @@ workers are saturated, the search is the first thing to drop: it does not start
 with less than 11 s left (`REFINE_ROUND_MIN_S` plus `REFINE_TRACE_RESERVE_S`)
 and a round is not begun with less than 5 s, and the answer then says
 `calm_search.limited` is `time`. Where the rider asked for the calm detour, the
-planner says so under the route: "The calmer-route search ran out of time, so
-there may be a calmer route than this one."
+planner says so under the route: "The calmer-route search ran out of time. There
+may be a calmer route."
 
 **Concurrency.** The search has no limit of its own. It runs only inside an
 api routing request, and each of those holds one of the deployment's routing
@@ -1440,8 +1440,7 @@ solid-below-14 change (390, `SOLID_MIN_ZOOM` 14) is in the rebuild bundle with t
 applies to that fallback only.
 
 **What the front end said** until 2026-10-17 (then `STRESS_ZOOMS` was `{ min: 10, quiet: 12,
-max: 14 }`, the z10-11 notice reads "Zoom in to see more paths and trails and traffic stress
-on every road.", there is no notice from z12, and the hint says every other path and the busy
+max: 14 }`, the z10-11 notice reads "Zoom in for more trails, and traffic stress on every road.", there is no notice from z12, and the hint says every other path and the busy
 roads, quiet streets, footways and sidewalks show from zoom 12, the busy roads faintly until
 zoom 14) (`frontend/src/lib/stressLegend.ts`, `STRESS_ZOOMS` in
 `mapStyle.ts`: `{ min: 10, ride: 12, quiet: 14, max: 14 }`): the zoom notice for z12-13,

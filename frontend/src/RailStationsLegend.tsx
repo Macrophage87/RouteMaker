@@ -1,5 +1,6 @@
 // The Layers sheet's rail stations key and help (RailStations.tsx RailStationsSection), loaded the first time
 // the key shows, so the first load does not carry it.
+import { Bullets } from "./lib/bullets.ts";
 import { METRO_LINES, PENN_LABEL } from "./lib/railStations.ts";
 import { PENN_COLOUR } from "./lib/railData.ts";
 import { OUTLINE } from "./lib/stationIcons.ts";
@@ -69,7 +70,7 @@ function BusSwatch({ tile }: { tile: string }) {
 }
 
 export const RAIL_HELP =
-  t("The route uses a station's elevator, or its nearest entrance where none is listed. The station's card also links to its WMATA page or the MARC Penn Line timetable, and the road info panel offers them for a station nearby. That panel offers a bus stop nearby too, with its times.");
+  t("Routes use a station's elevator, or its nearest entrance where none is listed. A station's card links to its WMATA page or the MARC Penn Line timetable. The road info panel offers nearby stations, and bus stops with their times.");
 
 /** The rail stations section's key and help (moved from Layers, the owner's "less wordy", 2026-10-12). */
 export function RailStationsLegend() {
@@ -102,7 +103,7 @@ export function RailStationsLegend() {
           <circle cx="8" cy="8" r="4" fill="#6b7280" fillOpacity="0.7" stroke="#fff" />
         </Row>
       </ul>
-      <p className="hint">{RAIL_HELP}</p>
+      <Bullets className="hint" text={RAIL_HELP} />
     </>
   );
 }

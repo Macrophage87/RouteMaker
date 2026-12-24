@@ -9,6 +9,7 @@
  * WATER_ALONG_FIRST and a "Show all" button (the 2026-10-28 audit, P7: the fold was
  * 4.2 screens), and says a Throne's how-to once under the list (SheetNotes).
  */
+import { Bullets } from "./bullets.ts";
 import { createElement as h, useEffect, useRef, useState, type ReactElement } from "react";
 import { formatDistance } from "./format.ts";
 import { LayerSection } from "./layerSection.ts";
@@ -38,9 +39,9 @@ export const WATER_LOADING = t("Loading water and restrooms…");
 export const WATER_UNAVAILABLE = t("Water and restrooms are unavailable for now. The map and your route are not affected.");
 export const WATER_BASIC_SWITCH = t("Portable, pit and composting toilets");
 export const WATER_UNTREATED_SWITCH = t("Untreated water sources (filter or treat first)");
-export const WATER_HELP = t("Public drinking fountains, water taps, springs and restrooms that OpenStreetMap lists, drawn from street zoom in. Places for customers only, or private, are left out. With a route planned, the ones within {along} of it are listed in riding order under the route, each with an Add as stop button. Your choices here are kept on this device.", { along: ALONG_ROUTE_TEXT });
+export const WATER_HELP = t("Public fountains, taps, springs and restrooms listed by OpenStreetMap. Left out: private ones, and those for customers only. With a route planned, those within {along} are listed in riding order, each with Add as stop. Your choices are kept on this device.", { along: ALONG_ROUTE_TEXT });
 export const WATER_UNTREATED_HELP =
-  t("Untreated water is a spring, well or tap not marked as drinkable, or a water point marked not drinkable: carry a filter or treat it before you drink.");
+  t("Untreated water: filter or treat it before you drink. It is a spring, well or tap not marked as drinkable, or marked not drinkable.");
 export const WATER_ALONG_HEADING = t("Water and restrooms along your route");
 export const WATER_ALONG_NONE = t("None within {along} of your route.", { along: ALONG_ROUTE_TEXT });
 export const WATER_ALONG_NO_ROUTE = t("Plan a route to list the water and restrooms along it.");
@@ -229,7 +230,7 @@ export function WaterLegendNotes({ prefs }: { prefs: WaterPrefs }): ReactElement
   return h(
     "div",
     { className: "water-notes" },
-    h("p", { className: "hint" }, WATER_HELP),
-    prefs.untreated && h("p", { className: "hint" }, WATER_UNTREATED_HELP),
+    h(Bullets, { className: "hint", text: WATER_HELP }),
+    prefs.untreated && h(Bullets, { className: "hint", text: WATER_UNTREATED_HELP }),
   );
 }

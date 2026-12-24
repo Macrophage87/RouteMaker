@@ -285,7 +285,7 @@ if (mine(11)) {
   await openRide(p);
   const slider = await axNode(p, ".dial input[type=range]");
   check("slider: its name is its label alone", slider?.name === "Traffic", JSON.stringify(slider?.name));
-  check("slider: the calm note is its description", /^Calmest: finds the least stressful route towards your target distance/.test(slider?.description ?? ""), (slider?.description ?? "").slice(0, 60));
+  check("slider: the calm note is its description", /^Calmest: the least stressful route, within a distance limit\./.test(slider?.description ?? ""), (slider?.description ?? "").slice(0, 60));
 
   // One plan and one announcement for a burst of keys.
   await p.eval(`window.__said = []; new MutationObserver(() => { const t = document.querySelector('.status-line').textContent.trim(); if (t) window.__said.push(t); })
@@ -941,7 +941,7 @@ if (mine(12)) {
   await openRide(p);
   const target = await axNode(p, "input[placeholder=Default]");
   check("target distance: the field's name is its label, in miles", target?.role === "textbox" && target?.name === "Target distance (miles)", JSON.stringify(target?.name));
-  check("target distance: its description says what it does, miles first, in under 150 characters", /^Optional: the calmest route at or under this\./.test(target?.description ?? "") && /up to 1\.6 times/.test(target?.description ?? "") && (target?.description ?? "").length < 150, (target?.description ?? "").slice(0, 80));
+  check("target distance: its description says what it does, miles first, in under 150 characters", /^Optional: aims for the calmest route within this\./.test(target?.description ?? "") && /up to 1\.6 times/.test(target?.description ?? "") && (target?.description ?? "").length < 150, (target?.description ?? "").slice(0, 80));
   // P10: the detail is behind the row's one (i), in Settings' style, in place of its "How this works" disclosure.
   const how = await p.eval(DIAL_INFO("document.querySelector('input[placeholder=Default]').closest('.dial')"));
   check("target distance: the detail is behind its closed (i), \"About target distance\", not in the description", how?.name === "About target distance" && how.expanded === "false" && how.hidden === true && how.text.length > 0 && !(target?.description ?? "").includes(how.text.slice(0, 40)), JSON.stringify(how));
@@ -1412,7 +1412,7 @@ if (mine(4)) {
   const said = await p.eval("window.__said");
   const still = said.filter((t) => /^Still planning\./.test(t));
   check("slow plan: nothing is said in the first seconds", early === 0, String(early));
-  check("slow plan: \"Still planning\" is said once, with why, then the route once", said.length === 2 && still.length === 1 && /^Still planning\. Calm routes at this setting can take up to half a minute\.$/.test(said[0]) && /^Route planned: /.test(said[1]), JSON.stringify(said));
+  check("slow plan: \"Still planning\" is said once, with why, then the route once", said.length === 2 && still.length === 1 && /^Still planning\. Calm routes can take up to 30 seconds\.$/.test(said[0]) && /^Route planned: /.test(said[1]), JSON.stringify(said));
   check("slow plan: the progress bar is gone with the route", await p.eval("!document.querySelector('progress.planning')"));
   await p.close();
 }
@@ -1905,7 +1905,7 @@ if (mine(27)) {
   check("chart: the picture is one slider, named for what it shows, its value text the spoken sentence (a path said as the map has it)", first?.role === "slider" && first.name === "Elevation and rolling stress along the route" && /^Mile 0\.0: elevation \d+ feet \(\d+ meters\), level, traffic-free path\. Mile around: 0\.6 calm miles per mile, LTS 1 to 2 level\. Next junction to watch: higher stress, mile 1\.2\.$/.test(first.valuetext ?? ""), JSON.stringify(first));
   // Plan streamline (2026-10-17): the summary and the keys are out of sight in Plan too, so both are its description.
   check("chart: its description is the summary, then the key hint", /^Over 2\.9 mi/.test(first?.description ?? "") && /Arrow keys move along the route; Page Up and Page Down move further; Home and End go to the ends; C and Shift\+C/.test(first?.description ?? ""), (first?.description ?? "").slice(0, 200));
-  check("chart: the summary before it, in miles and feet first", /^Over 2\.9 mi \(4\.7 km\), elevation runs from 328 ft \(100 m\) to 408 ft \(124 m\)\./.test(await p.eval("document.querySelector('.pc-summary').textContent")));
+  check("chart: the summary before it, in miles and feet first", /^Elevation: 328 ft \(100 m\) to 408 ft \(124 m\), over 2\.9 mi \(4\.7 km\)\./.test(await p.eval("document.querySelector('.pc-summary').textContent")));
   const shares = await p.eval("document.querySelector('.pc-summary').textContent");
   check("chart: the summary's stress shares say the 0-900 m path as the key does, never \"LTS 1\" (a11y re-review S1)", /Traffic stress along it: \d+% traffic-free path, \d+% LTS 2\./.test(shares) && !/LTS 1/.test(shares), shares);
   check("chart: no colour-only cue: the grade bands are named in words, and each has a pattern over the amber", await p.eval(`(() => { const l = [...document.querySelectorAll('.pc-legend li')].map((x) => x.textContent); return l.includes('Grade 5% to 8%') && l.includes('Grade 8% or more') && !!document.querySelector('.pc-svg pattern[id$="-hatch"]') && !!document.querySelector('.pc-svg pattern[id$="-dots"]') && !!document.querySelector('.pc-svg path.pc-band-1[fill$="-dots)"]') && !!document.querySelector('.pc-svg path[fill="#f59e0b"]'); })()`));
@@ -2011,10 +2011,10 @@ if (mine(24)) {
   // P6 (68c8c66d): one lead sentence first (the ride's corkers), the rest said after it; the method is in How these are worked out.
   const method = await p.eval("document.querySelector('.pc-source-fold .pc-source')?.textContent ?? ''");
   check("mass chart: the corker load's summary says the intersections, the group's length at the ride size, the most held at once, the ride's corkers and how they are counted",
-    corkerSummary === "About 8 corkers for the ride: the most held at once times 2, as corkers leapfrog to the junctions ahead. 7 major intersections, 7 needing corkers. At 500 riders the group is about 1,560 ft (475 m) long at cruise, on this route's typical width. The most held at once is 4 corkers holding 2 junctions, with the head from mile 1.3 to 1.4, and at 1 more place." && /takes one for each approach lane of the busy road, or one an approach at a traffic signal, which already holds the cross traffic \(2 approaches, 1 where the road is one-way; 1 lane where the lanes are not known\); it is held from when the group's head reaches it until its tail passes, and a tick marks each one\./.test(method), JSON.stringify({ corkerSummary, method }));
+    corkerSummary === "About 8 corkers for the ride: 2 times the most held at once, so they can leapfrog ahead. 7 major intersections, 7 needing corkers. At 500 riders the group is about 1,560 ft (475 m) long at cruise, on this route's typical width. The most held at once is 4 corkers holding 2 junctions, with the head from mile 1.3 to 1.4, and at 1 more place." && /1 corker for each approach lane of the busy road, or 1 lane where not known\.\s*At a traffic signal: 1 for each approach \(2 approaches, 1 on a one-way road\)\.\s*Held from when the group's head arrives until its tail passes\./.test(method), JSON.stringify({ corkerSummary, method }));
   const corker = await p.eval(`(() => { const c = document.querySelector('.pc-chart-corkers'); const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return { area: !!c.querySelector('.pc-corker-area') && !!c.querySelector('.pc-corker-line'), ticks: c.querySelectorAll('.pc-svg .pc-corker-tick').length, side: [...c.querySelectorAll('.pc-svg .pc-axis-text tspan')].map((t) => t.textContent), legend: [...c.querySelectorAll('.pc-legend li')].map((x) => x.textContent), uniqueIds: ids.length === new Set(ids).size, sameAxis: [...document.querySelectorAll('.elevation-chart .pc-svg')].map((s) => s.getAttribute('viewBox').split(' ')[2]) }; })()`);
   check("mass chart: the corker load is a step area with a tick at each junction needing corkers, its side in corkers held at once, its key in words with the ride size, all three on one axis, and no id used twice",
-    corker.area && corker.ticks === 7 && JSON.stringify(corker.side) === JSON.stringify(["4", "corkers", "at once"]) && corker.legend.includes("Tick: a junction needing corkers") && corker.legend.includes("Corkers held at once with the group's head at each point (500 riders)") && corker.legend.includes("LTS 3 to 3.5 junction (triangle)") && corker.uniqueIds && JSON.stringify(corker.sameAxis) === JSON.stringify(["360", "360", "360"]), JSON.stringify(corker));
+    corker.area && corker.ticks === 7 && JSON.stringify(corker.side) === JSON.stringify(["4", "corkers", "at once"]) && corker.legend.includes("Tick: a junction needing corkers") && corker.legend.includes("Corkers held at once (500 riders)") && corker.legend.includes("LTS 3 to 3.5 junction (triangle)") && corker.uniqueIds && JSON.stringify(corker.sameAxis) === JSON.stringify(["360", "360", "360"]), JSON.stringify(corker));
   const shape = await p.eval(`(() => ({
     strip: !!document.querySelector('.pc-strip-frame'),
     patterns: [...document.querySelectorAll('.pc-svg pattern[id*="-flow-"]')].map((x) => x.id.replace(/^.*-flow-/, '')).sort(),
@@ -2025,9 +2025,9 @@ if (mine(24)) {
     legend: [...document.querySelectorAll('.pc-legend li')].map((x) => x.textContent),
   }))()`);
   check("mass chart: no stress strip; the riders area is filled in the band colours, each with its own pattern", !shape.strip && JSON.stringify(shape.patterns) === JSON.stringify(["crosshatch", "diagonal", "dots", "horizontal"]) && shape.fills.every((f) => ["#d7191c", "#f28e2b", "#1a9850", "#6a3d9a"].includes(f)) && shape.fills.length >= 3, JSON.stringify(shape));
-  const need = await p.eval(`(() => { const c = document.querySelector('.pc-chart-riders'); const line = c?.querySelector('.pc-need-line'); return { line: !!line && !!c.querySelector('.pc-need-casing'), dash: line ? getComputedStyle(line).strokeDasharray : '', text: c?.querySelector('.pc-need-text')?.textContent, key: [...(c?.querySelectorAll('.pc-legend li') ?? [])].map((x) => x.textContent).find((t) => /^Dashed line/.test(t)), summary: c?.querySelector('.pc-summary')?.textContent ?? '' }; })()`);
+  const need = await p.eval(`(() => { const c = document.querySelector('.pc-chart-riders'); const line = c?.querySelector('.pc-need-line'); return { line: !!line && !!c.querySelector('.pc-need-casing'), dash: line ? getComputedStyle(line).strokeDasharray : '', text: c?.querySelector('.pc-need-text')?.textContent, key: [...(c?.querySelectorAll('.pc-legend li') ?? [])].map((x) => x.textContent).find((t) => /^Dashed/.test(t)), summary: c?.querySelector('.pc-summary')?.textContent ?? '' }; })()`);
   check("mass chart: the ride size's requirement is a cased dashed line with its words, in the key and the summary (128, 147)",
-    need.line && /7/.test(need.dash) && need.text === "100 needed for 500 riders" && need.key === "Dashed line (proposed): about 100 a minute, what 500 riders need to pass a junction within 5 minutes" && /At 500 riders, a road needs about 100 riders per minute for the group to pass a junction within 5 minutes \(the dashed line\)\. .* is below it, from mile 0\.0\./.test(need.summary) &&
+    need.line && /7/.test(need.dash) && need.text === "100 needed for 500 riders" && need.key === "Dashed (proposed): about 100 a minute gets 500 riders past a junction in 5 minutes" && /Dashed line: 500 riders need about 100 riders per minute to pass a junction within 5 minutes\. .* is below it, from mile 0\.0\./.test(need.summary) &&
       // The hold's proposal is in How these are worked out since P6, not in the summary.
       (await p.eval("/The 5-minute hold is a proposal, not yet confirmed\\./.test(document.querySelector('.pc-source-fold .pc-source')?.textContent ?? '')")), JSON.stringify(need));
   check("mass chart: the dotted guides are labelled 60, 120 and 200", JSON.stringify(shape.guides) === JSON.stringify(["60", "120", "200"]), JSON.stringify(shape.guides));
@@ -2079,7 +2079,7 @@ if (mine(24)) {
   check("mass dials: the ride size slider is named with its unit and says riders, 100 to 2,000 in steps of 50, 500 by default",
     JSON.stringify(sizeAt) === JSON.stringify({ min: "100", max: "2000", step: "50", value: "500" }) && sizeAx?.role === "slider" && sizeAx.name === "Anticipated ride size (riders)" && sizeAx.valuetext === "500 riders", JSON.stringify({ sizeAt, sizeAx }));
   const headline = await p.eval("document.querySelector('.pc-chart-corkers .pc-summary')?.textContent ?? ''");
-  check("mass chart: the corker summary gives the ride's corkers, the most held at once times 2", headline.includes("About 8 corkers for the ride: the most held at once times 2, as corkers leapfrog to the junctions ahead."), headline);
+  check("mass chart: the corker summary gives the ride's corkers, the most held at once times 2", headline.includes("About 8 corkers for the ride: 2 times the most held at once, so they can leapfrog ahead."), headline);
   const plannedBefore = p.routeRequests;
   await p.eval("document.querySelector('input[data-probe=ride-size]').focus(); true");
   for (let i = 0; i < 10; i += 1) {
@@ -2106,7 +2106,7 @@ if (mine(1)) {
   const none = await p.eval(`(() => { const c = document.querySelector('.pc-chart-corkers'); return { plot: c?.querySelector('.pc-corker-none')?.textContent, area: !!c?.querySelector('.pc-corker-area'), legend: [...(c?.querySelectorAll('.pc-legend li') ?? [])].map((x) => x.textContent), summary: c?.querySelector('.pc-summary')?.textContent, figure: !!document.querySelector('.capacity-corkers') }; })()`);
   const noneAx = await axNode(p, ".pc-chart-corkers .pc-plot");
   check("mass chart, intersections not checked: the corker plot says so, draws no load, its summary, key and slider say the corkers are not known, and the route's figures give no corker count",
-    none.plot === "Intersections not checked" && !none.area && JSON.stringify(none.legend) === JSON.stringify(["Intersections were not checked, so there is no corker load to draw"]) && none.summary === "Major intersections were not checked for this route, so the corkers needed are not known." && !none.figure && noneAx?.valuetext === "Mile 0.0: intersections not checked, so the corkers needed are not known.",
+    none.plot === "Intersections not checked" && !none.area && JSON.stringify(none.legend) === JSON.stringify(["No corker load: intersections were not checked"]) && none.summary === "Corkers needed: not known. Major intersections were not checked." && !none.figure && noneAx?.valuetext === "Mile 0.0: intersections not checked, so the corkers needed are not known.",
     JSON.stringify({ none, valuetext: noneAx?.valuetext }));
   await p.close();
 }
@@ -2187,12 +2187,12 @@ if (mine(15)) {
   const axLegend = await axNode(p, ".mass-legend");
   check("capacity: the legend is a list a screen reader names", axLegend?.role === "list" && /^Riders per minute at 6 to 8 mph/.test(axLegend?.name ?? ""), JSON.stringify(axLegend));
   const notes = await p.eval("[...document.querySelectorAll('#sheet-layers .hint')].map((h) => h.textContent).join(' | ')");
-  check("capacity: it says what the map leaves out, and credits where the figures come from", /Trails, paths, protected bike lanes and bike lanes are not drawn on this map at any zoom/.test(notes) && /DC Open Data, Roadway Block \(CC BY 4\.0, adapted\)/.test(notes) && /© OpenStreetMap contributors/.test(notes), notes.slice(0, 200));
+  check("capacity: it says what the map leaves out, and credits where the figures come from", /Never drawn: trails, paths, bike lanes and alleys\./.test(notes) && /DC Open Data, Roadway Block \(CC BY 4\.0, adapted\)/.test(notes) && /© OpenStreetMap contributors/.test(notes), notes.slice(0, 200));
   // DC only for now (OWNER-DECISIONS 418), in words beside the gray mask, with the boundary's source.
   const dcOnly = await p.eval(`({ legend: document.querySelector('#sheet-layers .mass-dc-only')?.textContent ?? '', credit: document.querySelector('#sheet-layers .dc-boundary-source')?.textContent ?? '',
     planner: document.querySelector('#route-planner .mass-dc-only')?.textContent ?? '' })`);
   check("capacity: the legend says in words that Mass Ride planning covers DC only for now, and credits the District's boundary",
-    /^Mass Ride planning covers DC only for now\. Outside the District of Columbia the map is grayed out and no riders-per-minute figures are drawn\.$/.test(dcOnly.legend) && dcOnly.credit === "District of Columbia boundary: © OpenStreetMap contributors (ODbL).", JSON.stringify(dcOnly));
+    /^Mass Ride planning covers DC only for now\. Outside DC the map is gray, with no riders-per-minute figures\.$/.test(dcOnly.legend) && dcOnly.credit === "District of Columbia boundary: © OpenStreetMap contributors (ODbL).", JSON.stringify(dcOnly));
   check("capacity: the planner says DC only for now in words too, not by the gray map alone", dcOnly.planner === dcOnly.legend && dcOnly.planner !== "", JSON.stringify(dcOnly));
   // 417, 417a: no trail, protected lane or other stress-map layer at any zoom. Every one of them reads the stress
   // tiles and the capacity layers read their own. Until the map has seen a capacity the stress map draws (a table
@@ -2220,7 +2220,7 @@ if (mine(15)) {
   const bands = await p.eval(`(() => { const e = document.querySelector('${bandsLine}'); if (!e) return null; e.dataset.a11yMark = '1';
     return { role: e.getAttribute('role'), text: e.textContent }; })()`);
   check("capacity: the legend says in words which bands show at this zoom, in a status line",
-    bands?.role === "status" && /^At this zoom the map shows (only wide open roads|wide open and good roads|every road)/.test(bands.text), JSON.stringify(bands));
+    bands?.role === "status" && /^Showing (only wide open roads|wide open and good roads|every road)/.test(bands.text), JSON.stringify(bands));
   // The legend off screen: Layers closed by its Back button (Escape closes it only from inside).
   await p.eval("(() => { const s = document.querySelector('#sheet-layers'); if (s && !s.hidden) s.querySelector('.sheet-back')?.click(); return true; })()");
   await sleep(250);
@@ -2234,7 +2234,7 @@ if (mine(15)) {
     const app = [...document.querySelectorAll('.visually-hidden[role=status]')].map((x) => x.textContent).find((t) => /only wide open roads/.test(t)) ?? '';
     return { same: e?.dataset.a11yMark === '1', text: e?.textContent ?? '', app: app.trim() }; })()`);
   check("capacity: zoomed out to 10-11 the same status line says Wide open only, where it runs half a mile, and how to see the rest",
-    zoomedOut.same && /^At this zoom the map shows only wide open roads \(200 and up riders per minute\), and only where they run for 0\.5 mi \(0\.8 km\) or more\. Zoom in for good roads from zoom 12, and tight and bottleneck roads from zoom 14\.$/.test(zoomedOut.text), JSON.stringify(zoomedOut));
+    zoomedOut.same && /^Showing only wide open roads \(200 and up riders per minute\), 0\.5 mi \(0\.8 km\) or longer\. Zoom in for good roads \(zoom 12\), then tight and bottleneck roads \(zoom 14\)\.$/.test(zoomedOut.text), JSON.stringify(zoomedOut));
   check("capacity: with the legend off screen, the change of bands is said through the app's polite region",
     zoomedOut.app === zoomedOut.text && zoomedOut.app !== "", JSON.stringify(zoomedOut));
   await p.close();
@@ -2297,8 +2297,8 @@ if (mine(3)) {
   // 427: no figures for the parts outside DC, said in words in the route view; nothing greyed.
   const words = await p.eval(`(() => { const s = document.querySelector('.summary'); return { said: s?.querySelector('.capacity-stats ~ .capacity-outside-dc, .capacity-outside-dc')?.textContent ?? '',
     narrowest: [...(s?.querySelectorAll('.capacity-narrowest dd') ?? [])].map((d) => d.textContent) }; })()`);
-  check("outside DC: the route view says Mass Ride figures are not supported outside DC, and its narrowest figures are DC's (none at the start, none of 50)",
-    /^Mass Ride figures are not supported outside DC yet/.test(words.said) && words.narrowest.length > 0 && !words.narrowest.some((t) => /^50 riders|the start/.test(t)), JSON.stringify(words));
+  check("outside DC: the route view says there are no Mass Ride figures outside DC, and its narrowest figures are DC's (none at the start, none of 50)",
+    /^Part of this route is outside DC: no riders-per-minute figures there yet\./.test(words.said) && words.narrowest.length > 0 && !words.narrowest.some((t) => /^50 riders|the start/.test(t)), JSON.stringify(words));
   await p.close();
 }
 // ---- 21. The map's road panel (OWNER-DECISIONS 441, 441a, 441m): a right-click, the keyboard's I and button, a long press; compact, the details closed, the action row ----

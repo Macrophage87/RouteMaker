@@ -38,7 +38,7 @@ export const ShareSettings = planScoped(function ShareSettings({ preset, dials, 
   const id = useId();
   const copy = async () => {
     const done = await copyText(shareJson(matching?.name ?? presetLabel(preset), preset, dials), navigator.clipboard, selectionCopy);
-    setSaid(done ? t("Copied. Send it to anyone; they paste it here and press Load.") : t("Could not copy."));
+    setSaid(done ? t("Copied. To use it: paste it here, then press Load.") : t("Could not copy."));
   };
   const load = () => {
     const read = readShareJson(pasted);
@@ -50,7 +50,7 @@ export const ShareSettings = planScoped(function ShareSettings({ preset, dials, 
     const own = saveOwn(freeName(ownNow().list, read.name, read.preset, read.dials), read.preset, read.dials);
     setPasted("");
     // A full list keeps what it has (release review of #1385): the settings still apply, and the rider is told.
-    setSaid(own ? t("Loaded {name}. It is in My ride types.", { name: own.name }) : t("Loaded {name} for now. My ride types is full ({max}): remove one to keep it.", { name: read.name, max: OWN_MAX }));
+    setSaid(own ? t("Loaded {name}. It is in My ride types.", { name: own.name }) : t("Loaded {name}, not kept. My ride types is full ({max}): remove one to keep it.", { name: read.name, max: OWN_MAX }));
   };
   return (
     // In the Advanced fold already (DialsPanel), so a group under its own small heading, not a second fold.

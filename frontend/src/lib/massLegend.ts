@@ -8,6 +8,7 @@
 import { createElement as h, Fragment, type ReactElement } from "react";
 import { MASS_AVOID, MASS_BANDS } from "../massStyle.js";
 import type { RouteResponse } from "./api.ts";
+import { Bullets } from "./bullets.ts";
 import { DC_BOUNDARY_CREDIT, MASS_DC_ONLY } from "./dcBoundary.ts";
 import { formatDistance } from "./format.ts";
 import { HazardLegend } from "./massHazards.ts";
@@ -107,7 +108,7 @@ export function MassZoomNotes({ zoom, shown }: { zoom: number | null; shown: boo
     Fragment,
     null,
     h("p", { className: said ? "notice mass-bands" : "notice notice-empty mass-bands", role: "status" }, said ?? ""),
-    h("p", { className: "hint" }, MASS_ZOOM_HINT),
+    h(Bullets, { className: "hint", text: MASS_ZOOM_HINT }),
   );
 }
 
@@ -120,7 +121,7 @@ export function MassLegend(): ReactElement {
   return h(
     Fragment,
     null,
-    h("p", { className: "hint lts-means" }, CAPACITY_MEANS),
+    h(Bullets, { className: "hint lts-means", text: CAPACITY_MEANS }),
     h(
       "ul",
       { className: "legend mass-legend", "aria-label": CAPACITY_LEGEND_TITLE },
@@ -128,7 +129,7 @@ export function MassLegend(): ReactElement {
       row("avoid", h(AvoidSwatch), AVOID_LEGEND_TEXT),
     ),
     h(HazardLegend),
-    h("p", { className: "hint capacity-source" }, CAPACITY_SOURCE),
+    h(Bullets, { className: "hint capacity-source", text: CAPACITY_SOURCE }),
     // DC only for now (OWNER-DECISIONS 418), in words, with the boundary's source.
     h("p", { className: "hint mass-dc-only" }, MASS_DC_ONLY),
     h("p", { className: "hint dc-boundary-source" }, DC_BOUNDARY_CREDIT),

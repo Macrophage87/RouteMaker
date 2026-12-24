@@ -136,23 +136,23 @@ export interface FewerTurnsView {
  * that time riding and not waiting at a light is what matters"). API `wait_weight`, link `waits`.
  */
 export const WAITS_LABEL = (): string => t("Waiting at lights and stops");
-export const WAITS_NOTE = (): string => t("Each second waiting counts this many seconds of riding when routes are compared.");
+export const WAITS_NOTE = (): string => t("1 second waiting counts as this many riding.");
 export const WAITS_HOW = (): string =>
-  t("Waits at signals, stop signs and gaps in traffic count this many times over when routes are compared, so a route with fewer stops can win even if it is a little longer. The wait times shown stay the real ones. The slider starts at the ride type's own weight. At 5x a red light counts its most.");
+  t("Covers signals, stop signs and gaps in traffic. Higher means fewer stops, even if a little longer. Wait times shown stay the real ones. Starts at the ride type's own weight. At 5x, a red light counts its most.");
 /**
  * Sharp turns (the owner, 2026-11-20: "I find sharp turns pretty fun, but I hate standing at lights"). API
  * `sharp_turn_weight`, link `sharpturns`.
  */
 export const SHARP_TURNS_LABEL = (): string => t("Sharp turns");
-export const SHARP_TURNS_NOTE = (): string => t("How much sharp turns count when routes are compared.");
+export const SHARP_TURNS_NOTE = (): string => t("How much sharp turns count.");
 export const SHARP_TURNS_HOW = (): string =>
-  t("Sharp turns and U-turns count extra when routes are compared, and so does the time any turn costs braking from speed: more on a fast flat road, almost nothing on a slow climb. This slider sets how much. At 0 a sharp turn costs no more than any other turn. The slider starts at the ride type's own weight. Every turn still costs a little, and Waiting at lights and stops is set apart.");
+  t("Covers sharp turns, U-turns and braking for any turn. Braking costs most on fast, flat roads. At 0, a sharp turn costs no more than any other turn. Starts at the ride type's own weight. Waits at lights and stops are set separately.");
 export const FEWER_TURNS_LABEL = (): string => t("Fewer turns");
 export const FEWER_TURNS_HINT = (): string => t("Turns cost more, sharp turns and zigzags most.");
 /** The (i) button's subject, in English: InfoButton words it in the page's language. */
 export const FEWER_TURNS_HOW_ABOUT = (): string => "fewer turns";
 export const FEWER_TURNS_HOW = (): string =>
-  t("Each turn counts 30 seconds of riding when routes are compared, instead of 15, so a route with fewer turns wins where one is near. Sharp turns, U-turns and turns soon after another count extra either way.");
+  t("Each turn counts as 30 seconds of riding, not 15. Sharp turns, U-turns and turns close together always count extra.");
 
 /** "2x": the weight as the slider says it. */
 export function waitsWords(weight: number): string {
@@ -231,7 +231,7 @@ export interface SurfaceView {
 export const EASY_MTB_LABEL = (): string => t("Easy MTB trails");
 export const EASY_MTB_LOCKED_HINT = (): string => t("Not used while Keep to roads is on.");
 export const EASY_MTB_HOW = (): string =>
-  t("Plans on the off-road map, as Gravel does, so mountain-bike trails rated 0 or 1 on either scale, or not rated at all, may be ridden. Trails rated 2 or harder are left out wherever there is a way round; if one is still used, the route says so. Traffic stress is weighed as usual. Dirt can be muddy after rain.");
+  t("Uses the off-road map, as Gravel does. Allows mountain-bike trails rated 0, 1 or not rated. Rated 2 or harder: left out where there is a way round. If one is still used, the route says so. Dirt can be muddy after rain.");
 
 /** OWNER-DECISIONS 463b: checked is roads only. The link and API keep `trailsoff` / `trails_off`. */
 export const TRAILS_OFF_LABEL = (): string => t("Keep to roads, not trails");
@@ -247,7 +247,7 @@ export const TRAILS_OFF_LOCKED_HINT = (): string => `${t("A mass ride always kee
 /** The (i) button's subject, in English: InfoButton words it in the page's language. */
 export const TRAILS_OFF_HOW_ABOUT = (): string => "keep to roads";
 export const TRAILS_OFF_HOW = (): string =>
-  t("Leaves out every separate bike path, trail, sidewalk or footway, boardwalk, pedestrian street, bridle path and set of stairs, however it is signed for bikes. Bridges whose bike route is a side path, such as Chain Bridge, are left out. Unpaved farm and forest roads stay. Bike lanes painted on a road stay, with no extra credit for them. Never rides against a one-way street's traffic. Where roads alone cannot join your points, there is no route.");
+  t("Left out: bike paths, trails, sidewalks, boardwalks, pedestrian streets, bridle paths and stairs, even if signed for bikes. Also left out: bridges with only a side path for bikes, such as Chain Bridge. Kept: unpaved farm and forest roads, and painted bike lanes, with no extra credit. Never against one-way traffic. No route where roads alone cannot join your points.");
 
 /** The target is typed in miles, or in kilometres in metric mode (lib/units.ts). */
 export const TARGET_LABEL = (): string => metricFirst() ? t("Target distance (km)") : t("Target distance (miles)");
@@ -289,9 +289,9 @@ export function targetView(dials: Dials, preset?: PresetId): TargetView {
   const hint =
     set === undefined
       ? preset === "novice"
-        ? t("Optional: the calmest route at or under this. Left empty, there is no distance limit.")
-        : t("Optional: the calmest route at or under this. Left empty, it may be up to {ratio} times the usual route.", { ratio: DEFAULT_CEILING_RATIO })
-      : t("Optional: the calmest route at or under this. Set to {distance}; never past {limit}.", { distance: formatDistance(set), limit: formatDistance(set * targetCeilingRatio(preset)) });
+        ? t("Optional: aims for the calmest route within this. Empty: no limit.")
+        : t("Optional: aims for the calmest route within this. Empty: up to {ratio} times the usual route.", { ratio: DEFAULT_CEILING_RATIO })
+      : t("Optional: aims for the calmest route within {distance}. Never past {limit}.", { distance: formatDistance(set), limit: formatDistance(set * targetCeilingRatio(preset)) });
   return {
     label: TARGET_LABEL(),
     value: targetText(set),
@@ -314,8 +314,8 @@ export function runTargetView(dials: Dials): TargetView {
   };
 }
 
-export const RUN_TARGET_HINT = (): string => t("Optional: the most trail at or under this. With Make it a loop on and only the start placed, a loop about this long.");
-export const RUN_TARGET_HOW = (): string => t("With stops placed, each part of the run gets its share of the target, and the way with the most trail and fewest traffic lights at or under it is taken, as on Trailmaxxing. With only the start placed and Make it a loop on, the run tries a loop in each of six directions from your start, each sized to your target. It keeps a loop within 12% of the target first, then the one that runs a way twice least, then the one with the most trail and fewest traffic lights for its length.");
+export const RUN_TARGET_HINT = (): string => t("Optional: the most trail within this. With Make it a loop and only a start: a loop about this long.");
+export const RUN_TARGET_HOW = (): string => t("With stops, each part gets its share of the target. It takes the most trail and fewest traffic lights within that. With only a start and Make it a loop, it tries 6 directions. Loops within 12% of the target come first. Then the least repeated ground, then the most trail and fewest traffic lights.");
 
 /**
  * Run's hills (2026-11-02): the slider's left half, from not minding climbs (the middle) to avoiding them, as
@@ -337,10 +337,10 @@ export const RUN_HILLS_NOTE = (): string => t("Left keeps the run off climbs whe
 
 /** The target's "How this works" (OWNER-DECISIONS 258-262, 267, 271, 287(2), 287(3), 435). */
 export const TARGET_HOW = (preset?: PresetId): string =>
-  t("The route is as calm as it can be: the fewest heavy-traffic roads and very high stress junctions first, then busy roads and higher stress junctions, then distance. Up to your target, each extra mile must still avoid a tenth of a mile of busy road. It goes past your target only where the extra miles avoid enough busy road, and never past {ratio} times it. If the calmest route is longer than your target, it is still the one chosen, and the route summary says how far over your target it is.", { ratio: targetCeilingRatio(preset) });
+  t("First: the fewest heavy-traffic roads and very high stress junctions. Then: the fewest busy roads and higher stress junctions. Then: the shortest. Up to your target, each extra mile must avoid a tenth of a mile of busy road. Goes past your target only to avoid enough busy road, never past {ratio} times it. If even the calmest route is over your target, the summary says how far.", { ratio: targetCeilingRatio(preset) });
 
 export const MASS_RIDE_TRAFFIC_NOTE = (): string =>
-  t("A mass ride takes the most direct roadway; it is not steered onto side streets.");
+  t("Takes the most direct road, not side streets.");
 /**
  * What the top of the traffic slider does (OWNER-DECISIONS 163, 164): past the
  * old top it stops pricing the router's own roads harder and starts searching
@@ -356,11 +356,11 @@ export function calmNote(stress: number, _preset?: PresetId): string | undefined
   // usual route with none). The order it weighs things in is CALM_HOW(), under "How
   // this works": this is the slider's description, read at every step (the a11y review's N1).
   if (stress >= STRESS_MAX) {
-    return t("Calmest: finds the least stressful route towards your target distance, within a set limit. The route summary says how much longer it is.");
+    return t("Calmest: the least stressful route, within a distance limit. The summary says how much longer it is.");
   }
   // Short sentences (a11y review of integrate-2: one 49-word sentence, which
   // changes at every step and is the slider's description).
-  return t("Calm detour: up to about {rate} of extra riding for every mile of busy road (LTS 3) avoided. Twice that for a heavy-traffic road (LTS 4). Three times that for a road best avoided. The route can be many times the straight-line distance. The route summary says how much longer it is.", { rate: formatPerMile(rate) });
+  return t("Rides up to about {rate} extra to avoid a mile of busy road (LTS 3). Heavy traffic (LTS 4): twice that. Roads best avoided: 3 times that. The route can be many times the straight-line distance. The summary says how much longer it is.", { rate: formatPerMile(rate) });
 }
 
 /**
@@ -376,29 +376,27 @@ export function calmNoteShort(stress: number, preset?: PresetId): string | undef
 
 /** The top of the traffic slider's (i): the order it weighs things in. */
 export const CALM_HOW = (preset?: PresetId): string =>
-  t("First it avoids heavy-traffic roads (LTS 4) and very high stress junctions. Then it avoids busy roads (LTS 3) and higher stress junctions. Then it follows the Hills slider. Then it takes the shorter way. A quiet street counts the same as a trail, except on Trailmaxxing, Cargo with passengers and Tandem, where low-stress streets (LTS 2) count a little extra. Calm treats every road as one step busier and has no distance limit unless you set a target distance. Otherwise it goes no further than {target} times your target distance, or {usual} times the usual route when no target is set.", { target: targetCeilingRatio(preset), usual: DEFAULT_CEILING_RATIO });
+  t("First: avoids heavy-traffic roads (LTS 4) and very high stress junctions. Second: avoids busy roads (LTS 3) and higher stress junctions. Third: follows the Hills slider. Last: takes the shorter way. A quiet street counts the same as a trail. On Trailmaxxing, Cargo with passengers and Tandem, low-stress streets (LTS 2) count a little extra. The Calm ride type treats every road as one step busier, with no distance limit unless you set a target. Others stop at {target} times your target, or {usual} times the usual route with none.", { target: targetCeilingRatio(preset), usual: DEFAULT_CEILING_RATIO });
 
 export const MASS_RIDE_HILLS_NOTE = (): string =>
-  t("A mass ride does not look for climbs: at parade pace a climb drops riders below balance speed.");
+  t("Doesn't look for climbs: parade pace is too slow to balance on one.");
 export const SEEK_NOTE = (): string =>
-  t("Looks for climbs among a few alternative routes, up to half again as long; for a start and an end only, up to {span} apart.", { span: formatRoughDistance(SEEK_MAX_SPAN_M) });
+  t("Compares a few routes for climbs, up to half again as long. Needs just a start and an end, up to {span} apart.", { span: formatRoughDistance(SEEK_MAX_SPAN_M) });
 /** At the top of the traffic slider seeking climbs only breaks ties (OWNER-DECISIONS 298(3)). */
 export const SEEK_CALM_NOTE = (): string =>
-  t("At this Traffic setting, looking for climbs only chooses between equally calm routes, preferring the one that climbs more.");
+  t("Climbs only choose between equally calm routes.");
 /** "Fine with hills", the right half on every ride type but Mountain Goat (FOLLOWUP-HILLS-TOLERATE, OWNER-DECISIONS 242). */
 export const TOLERATE_NOTE = (): string =>
-  t("Climbs up to this grade cost only the time they take, so a shorter route over a hill wins where it is quicker, but never a busier one. Compared for a start and an end up to {span} apart.", { span: formatRoughDistance(AVOID_MAX_SPAN_M) });
+  t("Climbs up to this grade cost only their time. A shorter, hillier route wins where it is quicker, never a busier one. Needs just a start and an end, up to {span} apart.", { span: formatRoughDistance(AVOID_MAX_SPAN_M) });
 /** At the top of the traffic slider the stress order decides; its distance counts each climb's time. */
 export const TOLERATE_CALM_NOTE = (): string =>
-  t("At this Traffic setting the calmest route decides; climbing counts as the time it takes.");
+  t("Calmest route decides; climbs cost their time.");
 export const AVOID_NOTE = (): string =>
-  t("Climbs cost the time they take, and grades past this one cost more the steeper and longer they are, as do long steep descents on some ride types. Weighed among a few alternative routes for a start and an end up to {span} apart.", { span: formatRoughDistance(AVOID_MAX_SPAN_M) });
+  t("Climbs cost the time they take. Past this grade, steeper and longer climbs cost more. On some ride types, so do long steep descents. Compares a few routes, for a start and an end up to {span} apart.", { span: formatRoughDistance(AVOID_MAX_SPAN_M) });
 /** Each hills note's one line as shown (P10); the note in full is read and is behind the row's (i). */
 export const HILLS_NOTE_SHORT = (): ReadonlyMap<string, string> => new Map([
   [SEEK_NOTE(), t("Looks for climbs, on routes up to half again as long.")],
-  [SEEK_CALM_NOTE(), t("Climbs only choose between equally calm routes.")],
   [TOLERATE_NOTE(), t("Climbs up to this grade cost only their time.")],
-  [TOLERATE_CALM_NOTE(), t("Calmest route decides; climbs cost their time.")],
   [AVOID_NOTE(), t("Grades past this one cost extra.")],
 ]);
 /**
@@ -409,7 +407,7 @@ export const HILLS_NOTE_SHORT = (): ReadonlyMap<string, string> => new Map([
  * (`routemaker.hill_cost.lt1_grade_for`).
  */
 export const HILLS_HOW = (): string =>
-  t("Set this to the steepest grade you can climb for several minutes in your lowest gears without labored breathing. Not sure? Leave it where it starts and adjust after a ride or two; a rough guess plans much the same routes. Every climb counts as the time it takes. Past this grade it counts for more when choosing a route, more again the harder it gets, and having to push the bike counts as a last resort. (With a power meter: the grade you climb at the top of Zone 2, 75% of FTP. That is only the curve's shape; you set nothing but the grade.)");
+  t("Set the steepest grade you can climb for several minutes in your lowest gears, without labored breathing. If unsure, leave it and adjust after a ride or two. Every climb counts as the time it takes. Past this grade it counts for more, and pushing the bike is the last resort. With a power meter: the grade you climb at the top of Zone 2, 75% of FTP.");
 
 /**
  * The panel for a ride type, the committed dials, and the position being
@@ -535,7 +533,7 @@ function mtbUpTo(level: string): string {
 /** The ride size slider's name: its unit is in it, so it is said with the number (riders). */
 export const RIDE_SIZE_LABEL = (): string => t("Anticipated ride size (riders)");
 export const RIDE_SIZE_NOTE = (): string =>
-  t("How many riders you expect. It sets the group's length, which the corker load counts over, and the route prefers roads wide enough for it.");
+  t("Sets the group's length, which the corker load uses. The route prefers roads wide enough for it.");
 /** Its line as shown (P10); RIDE_SIZE_NOTE() is read, and is behind the row's (i). */
 export const RIDE_SIZE_NOTE_SHORT = (): string => t("Sets group length; route prefers wide roads.");
 

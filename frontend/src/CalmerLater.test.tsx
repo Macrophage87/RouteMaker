@@ -16,7 +16,7 @@ import { ViaMarks } from "./lib/pointKinds.ts";
 import { forgetFixes } from "./lib/seenFixes.ts";
 import { SHARE_KEEP_DEFAULT } from "./lib/sharedRoutes.ts";
 
-const RAN_OUT = "The calmer-route search ran out of time, so there may be a calmer route than this one.";
+const RAN_OUT = "The calmer-route search ran out of time. There may be a calmer route.";
 
 function route(later: string | null = "tok"): RouteResponse {
   return {
@@ -96,7 +96,7 @@ test("go: the calmer route found is the first note, and at peek it stays above S
 
 test("below the top, the crossing search's line shows in Plan and not on Go's sheet", async () => {
   const below = { ...route(), dials: { stress: 40 }, preset: "default" } as RouteResponse;
-  const crossing = "The search for a way round busy crossings ran out of time.";
+  const crossing = "Ran out of time looking for a way round busy crossings.";
   assert.ok((await card(below, null, "plan")).text().includes(crossing));
   assert.ok(!(await card(below, null, "go")).text().includes(crossing));
 });
@@ -222,8 +222,8 @@ test("a trip this long: while the server looks, the note no longer says the sear
   for (const limited of ["span", "long_ride"]) {
     const text = (await card(long(limited, "tok"), null, "plan")).text();
     assert.ok(text.includes(looking), text);
-    assert.ok(!text.includes("does not run"), text);
-    assert.match((await card(long(limited, null), null, "plan")).text(), /does not run on/);
+    assert.ok(!text.includes("No calmer-route search"), text);
+    assert.match((await card(long(limited, null), null, "plan")).text(), /No calmer-route search o[nv]/);
     const found = (await card(long(limited, "tok"), () => {}, "plan")).text();
     assert.ok(found.includes("Calmer route found.") && !found.includes("trips this long"), found);
   }

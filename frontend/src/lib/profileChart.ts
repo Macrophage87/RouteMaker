@@ -377,7 +377,7 @@ export function needSentence(profile: RouteProfile, need: RideNeed): string | nu
   const below = belowNeed(profile, need);
   if (below.known <= 0) return null;
   // That the hold is a proposal is said in How these are worked out (HOLD_PROPOSAL), with the rest of the method.
-  const line = `At ${need.riders.toLocaleString("en-US")} riders, a road needs about ${need.perMin} riders per minute for the group to pass a junction within ${RIDE_HOLD_MINUTES} minutes (the dashed line).`;
+  const line = `Dashed line: ${need.riders.toLocaleString("en-US")} riders need about ${need.perMin} riders per minute to pass a junction within ${RIDE_HOLD_MINUTES} minutes.`;
   if (below.metres <= 0) return `${line} No part of the route with a figure is below it.`;
   const share = Math.round((below.metres / below.known) * 100);
   const all = below.metres >= below.known;
@@ -946,10 +946,11 @@ export function capacitySentences(pair: CapacityPair): string[] {
       Math.round(flat.rpm) === Math.round(hills.rpm)
         ? aboutFigure(flat.rpm)
         : `${aboutFigure(flat.rpm)} on the flat, ${aboutFigure(hills.rpm)} with the hills`;
-    out.push(`${capitalise(NARROWEST_BOTH)}: ${figures}, at ${milePlace(flat.atM)}, marked on the chart.`);
+    const label = Math.round(flat.rpm) === Math.round(hills.rpm) ? capitalise(NARROWEST_BOTH) : "Narrowest";
+    out.push(`${label}: ${figures}, at ${milePlace(flat.atM)}.`);
   } else {
     if (flat) out.push(`${capitalise(NARROWEST_FLAT)}: ${aboutFigure(flat.rpm)}, at ${milePlace(flat.atM)}.`);
-    if (hills) out.push(`${capitalise(NARROWEST_HILLS)}: ${aboutFigure(hills.rpm)}, at ${milePlace(hills.atM)}, marked on the chart.`);
+    if (hills) out.push(`${capitalise(NARROWEST_HILLS)}: ${aboutFigure(hills.rpm)}, at ${milePlace(hills.atM)}.`);
   }
   const typical = typicalLines(pair);
   if (typical.length > 0) out.push(`${typical.map((line, i) => `${i === 0 ? capitalise(line.label) : line.label}: about ${line.text}`).join("; ")}.`);
@@ -962,10 +963,10 @@ export function elevationSentences(route: Pick<RouteResponse, "distance_m">, pro
   const heights = profile.elevation_m.filter((e): e is number => e !== null);
   const lo = Math.min(...heights);
   const hi = Math.max(...heights);
-  const sentences = [`Over ${formatDistance(total)}, elevation runs from ${elevationWords(lo)} to ${elevationWords(hi)}.`];
+  const sentences = [`Elevation: ${elevationWords(lo)} to ${elevationWords(hi)}, over ${formatDistance(total)}.`];
   const steep = steepest(profile);
   if (steep && Math.abs(steep.gradePct) >= 1) {
-    sentences.push(`The steepest section is ${Math.round(Math.abs(steep.gradePct))}% ${steep.gradePct < 0 ? "downhill" : "uphill"} at ${milePlace(steep.m)}.`);
+    sentences.push(`Steepest: ${Math.round(Math.abs(steep.gradePct))}% ${steep.gradePct < 0 ? "downhill" : "uphill"} at ${milePlace(steep.m)}.`);
   } else {
     sentences.push("The route is close to level.");
   }
@@ -1885,7 +1886,7 @@ export function corkerHeadline(load: CorkerLoad): string {
 /** The Corker load chart's summary sentences: the intersections, the group, the most held at once, the ride's headline, and how it is counted. */
 export function corkerSentences(profile: RouteProfile, load: CorkerLoad | null): string[] {
   if (!load) {
-    if (profile.crossings === null || profile.crossings === undefined) return ["Major intersections were not checked for this route, so the corkers needed are not known."];
+    if (profile.crossings === null || profile.crossings === undefined) return ["Corkers needed: not known. Major intersections were not checked."];
     return [...crossingSentences(profile), "The group's length is not known for this answer, so the corker load is not drawn."];
   }
   const sentences = crossingSentences(profile);
@@ -1911,13 +1912,13 @@ export function corkerSentences(profile: RouteProfile, load: CorkerLoad | null):
     const also = more === 0 ? "" : `, and at ${more} more ${more === 1 ? "place" : "places"}`;
     sentences.push(`The most held at once is ${heldWords(peak)}, ${where}${also}.`);
     const low = corkersMayBeLow(load) ? `; the count may be low, as ${lowReason(load)}` : "";
-    sentences.push(`${capitalise(corkerHeadline(load))} corkers for the ride: the most held at once times ${ROTATION_FACTOR}, as corkers leapfrog to the junctions ahead${low}.`);
+    sentences.push(`${capitalise(corkerHeadline(load))} corkers for the ride: ${ROTATION_FACTOR} times the most held at once, so they can leapfrog ahead${low}.`);
   }
   return sentences;
 }
 
 /** How the corkers are counted: said in How these are worked out under the charts (the 2026-10-28 audit, P6), not in the chart's summary. */
-export const CORKER_METHOD = t("Each junction needing corkers takes one for each approach lane of the busy road, or one an approach at a traffic signal, which already holds the cross traffic ({two} approaches, {one} where the road is one-way; 1 lane where the lanes are not known); it is held from when the group's head reaches it until its tail passes, and a tick marks each one.", { two: CORKERS_TWO_WAY, one: CORKERS_ONE_WAY });
+export const CORKER_METHOD = t("1 corker for each approach lane of the busy road, or 1 lane where not known. At a traffic signal: 1 for each approach ({two} approaches, {one} on a one-way road). Held from when the group's head arrives until its tail passes.", { two: CORKERS_TWO_WAY, one: CORKERS_ONE_WAY });
 
 /** The requirement line's hold, as How these are worked out says it (the 2026-10-28 audit, P6: no longer in the chart's summary). */
 export const HOLD_PROPOSAL = t("The {minutes}-minute hold is a proposal, not yet confirmed.", { minutes: RIDE_HOLD_MINUTES });
