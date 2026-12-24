@@ -4140,8 +4140,15 @@ if (mine(2)) {
   await p.close();
 }
 
+// Every class the app gives a map marker (`new Marker({ element })`: MapView.tsx, app/spotPins.ts, lib/ratedMap.ts): add a new one here.
+const MARKER_CLASSES = [
+  "pin pin-start", "pin pin-via", "pin pin-via pin-through", "pin pin-end pin-federal", "ride-stop", "ride-stop ride-stop-next", "route-note route-note-caution",
+  "dock-marker dock-take", "dock-marker dock-return", "transit-marker", "light-marker", "departure-label", "junction-marker", "avoid-marker", "barrier-button",
+  "closure-marker", "next-vehicle-marker", "lettered-marker", "lettered-marker named-marker", "scrub-marker", "rider-marker", "rider-marker rider-marker-still",
+  "spot-here", "spot-pin", "spot-pin spot-pin-named", "rated-map-dot",
+];
 // ---- 23. Bikeshare (FOLLOWUP-BIKESHARE, OWNER-DECISIONS 243-245, 301) ----
-if (mine(15)) {
+if (mine(17)) {
   const link = (bike, ending = "") => `#p=-77.04000,38.91000;-77.01000,38.89000&preset=bikeshare&v=2&stress=80&hills=${bike === "ebike" ? -20 : -60}&bike=${bike}${ending}`;
   const p = await open({ route: S_BIKESHARE, hash: link("classic") });
   await openRide(p);
@@ -4173,6 +4180,21 @@ if (mine(15)) {
   check("bikeshare: the bike choice is a radio group with classic on", plan.bikes.length === 2 && plan.bikes[0] === true && plan.bikes[1] === false, JSON.stringify(plan.bikes));
   check("bikeshare: the announcement is the plan in words", /^Bikeshare plan: Bikeshare, classic bike: about 19 min in all\. Walk 430 ft \(130 m\)/.test(plan.said), plan.said.slice(0, 120));
   check("bikeshare: the route line is not offered for dragging (it runs dock to dock)", true);
+  // Every marker sits at its own spot: MapLibre moves it there from the map's corner, so a marker laid out anywhere else is
+  // drawn that far off (`position: relative` put each dock and rack below the ones before it, 2026-12-24).
+  const offCorner = "(m) => m.offsetTop !== 0 || m.offsetLeft !== 0";
+  const drawnOff = await p.eval(`({ all: document.querySelectorAll('.maplibregl-marker').length, off: [...document.querySelectorAll('.maplibregl-marker')].filter(${offCorner}).map((m) => m.className + ' ' + m.offsetLeft + ',' + m.offsetTop) })`);
+  check("markers: every marker on the map is at its own spot, the docks too", drawnOff.all >= 4 && drawnOff.off.length === 0, JSON.stringify(drawnOff));
+  const probed = await p.eval(`(() => {
+    const box = document.querySelector('.dock-marker').parentElement;
+    return ${JSON.stringify(MARKER_CLASSES)}.filter((name) => {
+      const two = [0, 1].map(() => { const e = document.createElement('div'); e.className = 'maplibregl-marker ' + name; e.innerHTML = '<span>x</span>'; box.append(e); return e; });
+      const off = two.some(${offCorner});
+      two.forEach((e) => e.remove());
+      return off;
+    });
+  })()`);
+  check("markers: and so is every other kind of marker the app draws, two of each", probed.length === 0, JSON.stringify(probed));
   const attribution = await p.eval("document.querySelector('.maplibregl-ctrl-attrib')?.textContent ?? ''");
   check("bikeshare: the map's attribution shows the citation while a plan is drawn", /Capital Bikeshare/.test(attribution), attribution.slice(-160));
   check("bikeshare: and the map's attribution carries no logo or image of the operator", await p.eval("document.querySelectorAll('.maplibregl-ctrl-attrib img').length === 0"));
