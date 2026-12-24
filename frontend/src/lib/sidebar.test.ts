@@ -243,7 +243,7 @@ test("the points come first, Go's how-to is behind Tips, Swap and Undo beside th
   assert.ok(panel.includes("{RESET_LABEL}"));
   assert.ok(!panel.includes("{CLEAR_LABEL}"));
   assert.doesNotMatch(app, /className="actions point-add"|ref=\{addRef\}/);
-  assert.match(app, /accessMode && !onBike \? \(\s*<MapTools\s+toggleRef=\{toolsToggleRef\}\s+onAddPoint=\{addAtCentre\}/);
+  assert.match(app, /<MapTools\s+toggleRef=\{toolsToggleRef\}\s+onAddPoint=\{addAtCentre\}/);
   assert.equal(
     searchLede(false),
     "Search or click the map: start, then end. Later clicks add stops. For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).",

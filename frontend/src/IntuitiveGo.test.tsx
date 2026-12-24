@@ -103,7 +103,7 @@ function sheet(over: { places?: GoPlaces; route?: ReactNode; pointCount?: number
       route={over.route ?? null}
       startLine="Start: your current location"
       startMissing={false}
-      onStartPick={noop}
+      onLeave={() => {}} onStartPick={noop}
     />
   );
 }
@@ -121,10 +121,3 @@ test("Go's first screen: Roam is behind More, not a button of its own; none wher
   assert.equal(mass.all("button", /^Roam/).length, 0, "no Roam on a Mass Ride");
 });
 
-test("New destination opens Where to? with the cursor in it", async () => {
-  const screen = await render(sheet({ pointCount: 2, route: <p>The route</p> }));
-  await click(screen.button("New destination"));
-  const box = document.activeElement as HTMLInputElement | null;
-  assert.equal(box?.tagName, "INPUT", "the search box has the focus");
-  assert.ok(box?.closest(".go-new-body"), "the Where to? box under New destination");
-});

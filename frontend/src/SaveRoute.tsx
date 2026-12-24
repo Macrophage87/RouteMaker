@@ -133,9 +133,7 @@ export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), d
           setAsking(!asking);
         }}
       >
-        {/* Go's chip row is words only but the ride type's (review F15); a chip without shorter words keeps its icon. */}
-        {chip && !shown && <Icon name="download" size={18} />}
-        {bar && <Icon name="save" size={20} />}
+        {(chip || bar) && <Icon name="save" size={20} />}
         {/* On the map bar, "Save" on a phone, where the bar holds Start ride beside it too; the name is the label. */}
         {bar ? (
           <>

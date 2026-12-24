@@ -41,7 +41,9 @@ export const BUDGET_KB = {
   // its review: the look stopped on a re-plan, its status line and the focus after Use it took it to 961.05 KB.
   // 963 since 2026-12-20: the mountain-bike trail signs in place of dashes (lib/mtbSigns.ts, the signs' layer and the
   // keys' sign swatches) took release/v0.45.0 from 961.4 KB (as built here) to 962.6 KB.
-  firstLoad: 963,
+  // 965 since 2026-12-24: Go's start row with its routes, its even tiles and the X on the route sheet took
+  // release/v0.49.0 from 962.6 KB to 964.2 KB. (The Favorites popout on first use made it larger, 965.5 KB.)
+  firstLoad: 965,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.

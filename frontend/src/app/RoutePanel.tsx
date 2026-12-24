@@ -179,6 +179,8 @@ export interface GoRouteControls {
   onCalmer?: (() => void) | null;
   /** Go's climb figure is a button (P3): it opens Ride settings at the Hills slider. Left out, the figure is text. */
   onClimb?: (opener: HTMLElement) => void;
+  /** Route, while there is no route and none on its way; null otherwise. */
+  onRoute?: { label: string; press: () => void } | null;
   /** The destination's name, for a route error's words ("No route to Safeway…"); null on a loop or with none. */
   place?: string | null;
   /** Go's "Add a stop" (Go.tsx GoAddStop), or null: under the route card, one tap away (Stephen 2026-10-18). */
@@ -547,10 +549,20 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
       {status.kind === "error" && (
         <RouteErrorBox error={status.error} errorRef={errorRef} retry={retry} goPlace={goMode ? (go.place ?? null) : null} offline={props.offline === true} onGroupRide={go.onGroupRideNoTrails} />
       )}
-      {/* Go keeps the trip under an error (P11): where to, and the ride types, one tap to try another. */}
-      {status.kind === "error" && goMode && !go.peek && go.routeCard}
-      {status.kind === "error" && goMode && !go.peek && go.rides && (
+      {/* Go keeps the trip under an error (P11), or a long trip not planned: where to, and the ride types, one tap to
+          try another. */}
+      {(status.kind === "error" || go.onRoute) && goMode && !go.peek && go.routeCard}
+      {(status.kind === "error" || go.onRoute) && goMode && !go.peek && go.rides && (
         <div className="go-route-rides">{go.rides}</div>
+      )}
+      {/* Nothing routes by itself now (a long trip not planned): Route, where Start ride goes. */}
+      {go.onRoute && (
+        <div className="actions go-start">
+          <button type="button" className="start-button" onClick={go.onRoute.press}>
+            <Icon name="routes" />
+            {go.onRoute.label}
+          </button>
+        </div>
       )}
       {!goMode && !part && stations}
       {summary}
@@ -944,7 +956,10 @@ const ArriveAt = planScoped(function ArriveAt({ arriveMs, startsMs }: { arriveMs
   const { shown, said } = leaveNowArrival(arriveMs, undefined, startsMs);
   return (
     <span className="route-arrive">
-      <span aria-hidden="true"> · {shown}</span>
+      <span aria-hidden="true">
+        <span className="route-arrive-dot"> · </span>
+        {shown}
+      </span>
       <span className="visually-hidden">, {said}</span>
     </span>
   );
@@ -1169,7 +1184,7 @@ export const RouteSummary = planScoped(function RouteSummary({
       )}
       {/* Weather along the route (Stephen 2026-10-24): the NWS alerts, each linked to its notice, and rain coming. A
           notice only: Start never waits for it. Go shows the alerts under its totals (the owner's P1), and the rain here. */}
-      {weatherLead ? (goMode ? null : weatherLead) : <WeatherLines report={weather} riding={false} now={Date.now()} part={goMode ? "rain" : "all"} />}
+      {weatherLead && !goMode ? weatherLead : <WeatherLines report={weather} riding={false} now={Date.now()} part={goMode ? (weatherLead ? "unchecked" : "rain") : "all"} />}
       {/* The same in words for a screen reader as it arrives, after the route (the region is always there). */}
       <p className="visually-hidden weather-status" role="status">
         {weatherSaid(weather, Date.now())}
@@ -1309,6 +1324,9 @@ export const RouteSummary = planScoped(function RouteSummary({
               <dt className="visually-hidden">{timeName}</dt>
               <dd>{timeShown}</dd>
             </div>
+          </dl>
+          {!go.peek && infoButton}
+          <dl className="stats totals go-totals">
             {!noBike && (
               <div className="stat-distance">
                 <dt className="visually-hidden">{transit && !walksLine(route) ? t("Distance ridden") : t("Distance")}</dt>
@@ -1349,7 +1367,6 @@ export const RouteSummary = planScoped(function RouteSummary({
               </div>
             )}
           </dl>
-          {!go.peek && infoButton}
         </div>
         {go.peek && calmerAtPeek}
         {/* An NWS alert, one line under the totals (the owner's P1: it sat after the ride types), red for Severe or
@@ -1377,10 +1394,10 @@ export const RouteSummary = planScoped(function RouteSummary({
             stops, ride type): a rider who taps Start from there has seen a closure, rain or the sunset first. */}
         {!go.peek && alerts}
         {!go.peek && noteList}
-        {!go.peek && go.routeCard}
-        {/* Add a stop and the bike rack on one row (the same 2026-11-12 pick), so the warnings fit above them. */}
-        {!go.peek && (go.addStop || go.endRack) && (
+        {/* The card, Add a stop beside it, and the bike rack under them. */}
+        {!go.peek && (
           <div className="go-stop-row">
+            {go.routeCard}
             {go.addStop}
             {go.endRack}
           </div>
@@ -1389,17 +1406,11 @@ export const RouteSummary = planScoped(function RouteSummary({
           <div className="go-route-rides">{go.rides}</div>
         )}
         {!go.peek && actions.savedNote}
-        {/* The routes and Save; the ride type and Plan in detail moved (edit-route redesign): the ride types sit
-            under the route card, and the Go/Plan switch at the top is Plan in detail. */}
-        {!go.peek && (picker || actions.save) && (
+        {!go.peek && picker && (
           <div className="go-chips" role="group" aria-label={t("Route options")}>
-            {picker && (
-              <button type="button" className="chip go-routes-chip" aria-expanded={routesOpen} aria-controls={routesId} onClick={() => setRoutesOpen(!routesOpen)}>
-                {t("{count} routes", { count: pickerCount })}
-              </button>
-            )}
-            {/* Shown "Save", named "Save route" (review F15: one row at 390 px with the ride type, the routes and Plan). */}
-            {actions.save && <SaveRoute {...actions.save} shown={SAVE_SHORT()} chip />}
+            <button type="button" className="chip go-routes-chip" aria-expanded={routesOpen} aria-controls={routesId} onClick={() => setRoutesOpen(!routesOpen)}>
+              {t("{count} routes", { count: pickerCount })}
+            </button>
           </div>
         )}
         {/* The elevation chart (Stephen 2026-10-13: "on Go, add an elevation chart to the map as well, even if
@@ -1429,6 +1440,8 @@ export const RouteSummary = planScoped(function RouteSummary({
             />
           )}
           {start}
+          {/* Shown "Save", named "Save route". */}
+          {!go.peek && actions.save && <SaveRoute {...actions.save} shown={SAVE_SHORT()} chip />}
           {/* Go's one Share (the owner's call on the 2026-12-02 review, U1): Send link or Share live. */}
           <ShareMenu
             className="go-share"

@@ -29,10 +29,10 @@ function site(): { answer: Answer; saved: any[] } {
   return { answer, saved };
 }
 
-test("Go: Load route is behind More, and opens the same popup by the same name", async () => {
+test("Go: Load route is on the first screen, once, and opens the same popup by the same name", async () => {
   const page = await openApp({ mode: "go", answer: site().answer });
-  assert.equal(page.all("button", "Load route").length, 0, "the main row stays as it is");
   await press(page, /^More/);
+  assert.equal(page.all("button", "Load route").length, 1);
   await press(page, "Load route");
   await page.until(() => page.all("dialog", "Load route")[0]);
 });
@@ -60,7 +60,6 @@ for (const exact of [true, false])
 test("Go: a file added there is asked its ride type alone, as Go keeps it to the roads", async () => {
   const { answer, saved } = site();
   const page = await openApp({ mode: "go", answer });
-  await press(page, /^More/);
   await press(page, "Load route");
   await page.until(() => page.all("button", "Add GPX")[0]);
   const input = page.dialog("Load route").querySelector<HTMLInputElement>('input[type="file"]')!;
