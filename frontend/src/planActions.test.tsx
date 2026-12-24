@@ -164,7 +164,8 @@ test("the way round a closure does not come onto another plan opened meanwhile",
 test("Best order asks at the rider's own speed", async () => {
   const page = await openApp({ mode: "plan", stored: { "routemaker.speed": "8" }, hash: FOUR, answer: site() });
   await press(page, "Best order");
-  assert.equal(bodies(page, "/api/stop-order")[0]?.cycling_speed_kmh, bodies(page, "/api/route")[0].cycling_speed_kmh);
+  await page.until(() => bodies(page, "/api/stop-order")[0] && bodies(page, "/api/route")[0]);
+  assert.equal(bodies(page, "/api/stop-order")[0].cycling_speed_kmh, bodies(page, "/api/route")[0].cycling_speed_kmh);
   assert.ok(bodies(page, "/api/stop-order")[0].cycling_speed_kmh > 0);
 });
 
