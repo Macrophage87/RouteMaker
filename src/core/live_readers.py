@@ -112,7 +112,7 @@ class Train:
 
 @dataclass(frozen=True)
 class Board:
-    """One answer: its trains, and when it was made (`core.live_arrivals.Index.timestamp`)."""
+    """One answer: its trains, and when it was made (`core.live_pack.Index.timestamp`)."""
 
     trains: tuple[Train, ...]
     timestamp: float | None

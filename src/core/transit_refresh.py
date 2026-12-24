@@ -76,7 +76,8 @@ MERGE_TIMEOUT_S = 600
 # The beta's worker has 768 MB in all: a build over this fails alone, and its agency keeps the
 # timetable held; a merge over it fails the run, and what is stored stays.
 MEMORY_BYTES = 512 * 1024**2
-# No feed is started after this long: with every address silent, the rest are carried over.
+# No feed is started after this long; the rest are carried over and go first the next time. 302
+# made-up feeds (40 million stop times) took 10 min on half a processor (2026-12-24, not the beta).
 BUDGET_S = 15 * 60
 FETCHES_AT_ONCE = 4
 # What the three scripts are given of the worker's environment: no password or key.
@@ -94,6 +95,10 @@ _ENVIRONMENT = (
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
 )
+
+
+# Why a feed was not started: the next refresh starts it first.
+NOT_REACHED = "not reached in time"
 
 
 class NothingFetched(RuntimeError):
@@ -249,7 +254,7 @@ def _one_feed(folder: Path, systems: list[dict], start: str, ends: float, buildi
             return f"no {feed['key_env']}"
         extra = {feed["key_env"]: key}
     if time.monotonic() > ends:
-        return "not reached in time"
+        return NOT_REACHED
     with tempfile.TemporaryDirectory(dir=folder) as scratch:
         why = _run(
             FETCH, "--only", systems[0]["id"], "--out-dir", scratch,
@@ -281,18 +286,25 @@ def refresh() -> str:
     feeds: dict[str, list[dict]] = {}
     for system in listed:
         feeds.setdefault(system["feed"]["file"], []).append(system)
+    before = status().get("feeds") or {}
+
+    def reached(systems: list[dict]) -> bool:
+        return all((before.get(s["id"]) or {}).get("why") != NOT_REACHED for s in systems)
+
+    # Those out of time in the last refresh first, so no feed is always the one left out.
+    turns = sorted(feeds.values(), key=reached)
     start = (timezone.now().astimezone(ZONE).date() - timedelta(days=1)).isoformat()
     building = threading.Lock()
     ends = time.monotonic() + BUDGET_S
     with tempfile.TemporaryDirectory(prefix="transit-") as scratch:
         folder = Path(scratch)
         newest = _held(folder)
-        (folder / "before.json").write_text(json.dumps(status().get("feeds") or {}))
+        (folder / "before.json").write_text(json.dumps(before))
         with ThreadPoolExecutor(FETCHES_AT_ONCE) as pool:
-            whys = pool.map(lambda s: _one_feed(folder, s, start, ends, building), feeds.values())
+            whys = pool.map(lambda s: _one_feed(folder, s, start, ends, building), turns)
             failed = {
                 system["id"]: why
-                for systems, why in zip(feeds.values(), whys, strict=True)
+                for systems, why in zip(turns, whys, strict=True)
                 for system in systems
                 if why
             }

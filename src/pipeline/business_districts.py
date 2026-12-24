@@ -1,9 +1,9 @@
 """Sidewalks closed to bicycles by law: a business district's, or every one.
 
 Every sidewalk (`banned`): where a state's or a city's law bars riding on all of them
-(`routemaker.state_law.StateLaw.no_riding_sidewalks`: New York City, Philadelphia, and New
-Hampshire by our reading). The owner, 2026-12-10, of a sidewalk: "ignore it where it would be
-prohibited".
+(`routemaker.state_law.StateLaw.no_riding_sidewalks`: Baltimore, New York City,
+Philadelphia, and New Hampshire by our reading). The owner, 2026-12-10, of a sidewalk: "ignore
+it where it would be prohibited".
 
 A business district's sidewalks: on for a state by one field (`routemaker.state_law.StateLaw.
 no_riding_business_sidewalks`). Pennsylvania's, 75 Pa.C.S. 3508(b), bars riding a bicycle on "a

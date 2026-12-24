@@ -1393,10 +1393,10 @@ def _code() -> str:
     return code.hexdigest()
 
 
-def _pack_folder() -> Path:
-    """Where this container's processes keep the packed schedules: a folder no one else can write
-    to. An OSError where there is none."""
-    folder = Path(tempfile.gettempdir()) / f"routemaker-transit-{os.getuid()}"
+def _pack_folder(kind: str = "transit") -> Path:
+    """Where this container's processes keep the packed schedules (or core.live_pack's readings): a
+    folder no one else can write to. An OSError where there is none."""
+    folder = Path(tempfile.gettempdir()) / f"routemaker-{kind}-{os.getuid()}"
     folder.mkdir(mode=0o700, exist_ok=True)
     found = folder.lstat()
     if not stat.S_ISDIR(found.st_mode) or found.st_uid != os.getuid() or found.st_mode & 0o022:
@@ -1417,7 +1417,12 @@ PACK_TRIES = 3
 def _pack_name(path: Path, key: tuple) -> str:
     # A file put in place of another of the same time and size has its own change time.
     changed = path.stat().st_ctime_ns if key[0] == "file" else 0
-    return hashlib.sha256(repr((key, changed, _code())).encode()).hexdigest()[:32] + ".pack"
+    return hashlib.sha256(repr((key, changed)).encode()).hexdigest()[:32] + _pack_suffix()
+
+
+def _pack_suffix() -> str:
+    """What the names of the packs this code can read end in."""
+    return f"-{_code()[:16]}.pack"
 
 
 def _written(folder: Path, suffix: str) -> list[tuple[float, Path]]:
@@ -1440,9 +1445,16 @@ def _mapped(pack_path: Path) -> Schedule | None:
         return None
 
 
+def _before(folder: Path) -> Schedule | None:
+    """The latest schedule packed here, whichever copy it is; None for none."""
+    packs = (_mapped(pack) for _at, pack in _written(folder, _pack_suffix()))
+    return next((schedule for schedule in packs if schedule is not None), None)
+
+
 def _packed(path: Path, key: tuple) -> tuple[tuple, Schedule]:
     """A copy, packed: by this process where none has yet, the others then map the same file.
-    `_Busy` where another is at it and this one has a schedule to go on with."""
+    Where another is at it, `_Busy` if this one has a schedule to go on with; a new worker, with
+    none, takes the pack before it, and asks again at its next request (`_before`)."""
     folder = _pack_folder()
     for _try in range(PACK_TRIES):
         whole = folder / _pack_name(path, key)
@@ -1450,9 +1462,13 @@ def _packed(path: Path, key: tuple) -> tuple[tuple, Schedule]:
             return key, schedule
         with whole.with_suffix(".lock").open("w") as lock:
             try:
-                fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if _loaded is not None else 0))
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                raise _Busy from None
+                if _loaded is not None:
+                    raise _Busy from None
+                if (schedule := _before(folder)) is not None:
+                    return ("before", key), schedule
+                fcntl.flock(lock, fcntl.LOCK_EX)
             if (schedule := _mapped(whole)) is not None:  # made while this one waited
                 return key, schedule
             opened, file = _opened(path, key)
