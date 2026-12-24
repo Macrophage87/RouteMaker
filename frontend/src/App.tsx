@@ -1164,8 +1164,8 @@ export function App() {
   const pointsEditRef = useRef<HTMLDivElement>(null);
   const editPointsRef = useRef<HTMLButtonElement>(null);
   const wasCompact = useRef(false);
-  // Where Plan's phone sheet was scrolled to as a sheet opened over it, for its Close.
-  const plannerScroll = useRef<{ body: number; panel: number } | null>(null);
+  // Where Plan's phone sheet was scrolled to as a sheet opened over it, for its Close, and the plan and route it showed.
+  const plannerScroll = useRef<{ body: number; panel: number; points: readonly LonLat[]; route: RouteResponse | null } | null>(null);
   const plannerHeadingRef = useRef<HTMLHeadingElement>(null);
   const settingsHeadingRef = useRef<HTMLHeadingElement>(null);
   // Share (owner, 2026-10-10; lib/share.ts): on the page only where there is a share sheet, the browser's or the phone
@@ -1957,6 +1957,7 @@ export function App() {
   const calmerFound = useCalmerLater(answer, !riding && !!answer && !answer.provisional);
   // The plan differs from the one the route shown was drawn for: the line greys, and the button reads Update route.
   const planEdited = planFirst && planChanged(drawn, points, preset, planKey);
+  // The same for the ride type and settings alone, not the points: what Ride settings' Done plans on a phone.
   const settingsEdited = planEdited && drawn !== null && planChanged({ ...drawn, points }, points, preset, planKey);
   const [changeDetails, setChangeDetails] = useState<string[]>([]);
   const [ghost, setGhost] = useState<LonLat[] | null>(null);
@@ -2060,10 +2061,12 @@ export function App() {
     if (target.kind === "opener") {
       const opener = backTo.current;
       const back = view === "planner" ? plannerScroll.current : null;
+      // Another plan or route since (a GPX file opened from Save & load): the place in the old one means nothing.
+      const toTop = toTotals || (back !== null && (back.points !== points || back.route !== shown));
       const preventScroll = toTotals || back !== null;
       if (opener?.isConnected && opener.offsetParent !== null) opener.focus({ preventScroll });
       else plannerHeadingRef.current?.focus({ preventScroll });
-      if (toTotals) scrollPanelToTop();
+      if (toTop) scrollPanelToTop();
       else if (back) {
         panelBodyRef.current?.scrollTo?.({ top: back.body });
         panelRef.current?.scrollTo?.({ top: back.panel });
@@ -3844,7 +3847,7 @@ export function App() {
   const orderNoticeFor = useRef<readonly LonLat[] | null>(null);
   // Shown only with two or more stops to order: on a ride of a start, an end and at
   // most one stop it could change nothing, and a standing reason would crowd every
-  // short ride's tools (More tips says when it appears).
+  // short ride's tools (the tips say when it appears: lib/pointText.ts editingTips).
   // Never on a Mass Ride (OWNER-DECISIONS 449), whose field rides the stops in the order set.
   // Best order moves stops only (v0.7.0): via points go with the stop they lead to.
   const orderStops = stopsOnly(points, VIA_MARKS.isVia, loopVias).points;
@@ -4120,7 +4123,7 @@ export function App() {
     }
     opened.current = openOnto(opened.current, viewNow.current, opener, nested);
     if (viewNow.current === "planner")
-      plannerScroll.current = narrow && mode === "plan" ? { body: panelBodyRef.current?.scrollTop ?? 0, panel: panelRef.current?.scrollTop ?? 0 } : null;
+      plannerScroll.current = narrow && mode === "plan" ? { body: panelBodyRef.current?.scrollTop ?? 0, panel: panelRef.current?.scrollTop ?? 0, points, route: shown } : null;
     viewCause.current = "bar";
     setPanelOpen(true);
     if (goSheetNow.current === "peek") setGoSheet("half");
@@ -7264,8 +7267,13 @@ export function App() {
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
     announce(PLANNING_SAID);
-    // On a phone the sheet shows the route's numbers from here on, wherever it was scrolled to; the focus stays put.
-    if (mode === "plan" && narrow && routeFirst) scrollPanelToTop();
+    // On a phone the sheet shows the route's numbers from here on, wherever it was scrolled to. A focus left in the sheet
+    // (Add a stop, Ride settings) goes with it to the Route heading, which also closes the keyboard; one on the map bar,
+    // still in view, stays.
+    if (mode === "plan" && narrow && routeFirst) {
+      scrollPanelToTop();
+      if (panelRef.current?.contains(document.activeElement)) routeHeadingRef.current?.focus({ preventScroll: true });
+    }
   };
   const cancelRouting = () => {
     scheduler.current?.clear();
@@ -7345,11 +7353,11 @@ export function App() {
   // save, but also allow a GPX export too"); signed out, it offers Discord sign-in in the name's place.
   const barSave =
     planFirst && !barRoute && !!shown && !stale && routedPoints === points && (chosen || candidateRows(picked) === null);
-  // An empty plan: Load route there (the owner, 2026-10-21: "Also, add a load route"), opening its popup (the owner,
-  // 2026-10-22: "Load route should have a popup ... Basically let people load a gpx or select their saved routes").
-  // Start beside it, on a route a browser can ride, as Go's bar (the owner, 2026-10-21: "We might also want to allow for
+  // Start beside Save, on a route a browser can ride, as Go's bar (the owner, 2026-10-21: "We might also want to allow for
   // a start route too"): Plan's one Start, so shown with several routes offered and none chosen too.
   const barStart = planFirst && !barRoute && !!shown && !stale && routedPoints === points && rideableRoute(shown);
+  // An empty plan: Load route there (the owner, 2026-10-21: "Also, add a load route"), opening its popup (the owner,
+  // 2026-10-22: "Load route should have a popup ... Basically let people load a gpx or select their saved routes").
   const barLoad = planFirst && points.length === 0 && !routingNow;
   const planBar = planFirst && (barRoute || barSave || barLoad || can.undo || can.redo || points.length > 0);
   // The bar wraps on a narrow phone or at a large text size: its height, for the map chips under it (styles.css).

@@ -20,8 +20,6 @@ import {
   COPY_LINK_DONE,
   COPY_LINK_FAILED,
   MASS_RIDE_LAYERS_NOTE,
-  MORE_TIPS,
-  FEWER_TIPS,
   PLANNER_EXTRAS,
   PLANNER_TITLE,
   RIDE_ACTION_SPOKEN,
@@ -229,9 +227,7 @@ test("App puts the ride type's button first and every dial behind the Ride setti
 
 // ---- points first ------------------------------------------------------------
 
-test("the points come first, Go's how-to is behind Points' Info, Swap and Undo beside the heading, and Clear behind More", () => {
-  assert.equal(MORE_TIPS, "More tips");
-  assert.equal(FEWER_TIPS, "Fewer tips");
+test("the points come first, Go's how-to is behind Tips, Swap and Undo beside the heading, and Clear behind More", () => {
   // The keyboard's way in stays in view (the a11y review's S6).
   assert.equal(searchLede(false, true), "Search, click the map, or use Add point at map center in Map tools: start, then end. Later clicks add stops.");
   assert.equal(searchLede(true, true), "Search, click the map, or use Add point at map center in Map tools: start, then stops. The ride comes back to the start.");
@@ -1086,7 +1082,7 @@ test("App dispatches the focus decision to the right element (the mutation re-ch
   const effect = app.slice(app.indexOf("const target = focusOnViewChange("), app.indexOf("}, [view]);", app.indexOf("const target = focusOnViewChange(")));
   // Back: what opened the sheet, if it is still on screen; else the planner's heading.
   // P3: after a change in Go's Ride sheet, without scrolling to it: Go's sheet goes back to its totals.
-  assert.match(effect, /if \(target\.kind === "opener"\) \{\s*const opener = backTo\.current;[\s\S]{0,200}if \(opener\?\.isConnected && opener\.offsetParent !== null\) opener\.focus\(\{ preventScroll \}\);\s*else plannerHeadingRef\.current\?\.focus\(\{ preventScroll \}\);\s*if \(toTotals\) scrollPanelToTop\(\);/);
+  assert.match(effect, /if \(target\.kind === "opener"\) \{\s*const opener = backTo\.current;[\s\S]{0,220}const toTop = toTotals \|\| [\s\S]{0,200}if \(opener\?\.isConnected && opener\.offsetParent !== null\) opener\.focus\(\{ preventScroll \}\);\s*else plannerHeadingRef\.current\?\.focus\(\{ preventScroll \}\);\s*if \(toTop\) scrollPanelToTop\(\);/);
   assert.match(effect, /else if \(target\.kind === "error"\) errorRef\.current\?\.focus\(\);/);
   assert.match(effect, /else if \(target\.kind === "plan"\) planButtonRef\.current\?\.focus\(\);/);
   // A sheet: its heading, by the id SheetFrame gives it.

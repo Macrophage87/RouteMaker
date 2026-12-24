@@ -3,7 +3,7 @@ import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
 import { openApp, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
-import { choose, click } from "./testSupport/render.ts";
+import { choose, click, press as pressKey } from "./testSupport/render.ts";
 
 const TWO = "#p=-77.05000,38.90000;-77.04000,38.91000&preset=default&v=2";
 const THREE = "#p=-77.05000,38.90000;-77.04000,38.91000;-77.03000,38.90500&preset=default&v=2";
@@ -90,6 +90,25 @@ test("on a phone, a sheet closed from its Back returns the planner to where it w
   }
 });
 
+test("on a phone, a sheet closed onto another plan's route shows it from the top", async () => {
+  setWidth(PHONE);
+  const page = await openApp({ mode: "plan", hash: TWO, answer: site() });
+  await page.until(() => start(page));
+  scroller(page).scrollTop = 400;
+  await press(page, "Layers");
+  const before = routesAsked(page);
+  await act(async () => {
+    window.location.hash = THREE;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  await page.until(() => routesAsked(page) > before);
+  await page.wait();
+  scroller(page).scrollTop = 200; // the sheet's own
+  await click(await page.until(() => page.container.querySelector<HTMLElement>(".sheet:not([hidden]) .sheet-back")));
+  await page.wait();
+  assert.equal(scroller(page).scrollTop, 0);
+});
+
 test("on a phone, Ride settings' Done is Update route once a setting changed; Escape leaves the change unrouted", async () => {
   setWidth(PHONE);
   const page = await openApp({ mode: "plan", hash: TWO, answer: site() });
@@ -111,7 +130,41 @@ test("on a phone, Ride settings' Done is Update route once a setting changed; Es
   await page.until(() => routesAsked(page) > before);
   assert.equal(scroller(page).scrollTop, 0, "the sheet shows the route's numbers");
   await page.until(() => start(page));
-  assert.equal((document.activeElement as HTMLElement).closest(".route-section"), null, "the focus is not moved to them");
+  assert.equal(document.activeElement?.id, "route-heading", "the focus goes with them");
+});
+
+/** Enter in the empty Add a stop box, once the plan has changed; the box. */
+const enterInAddStop = async (page: Page) => {
+  await page.until(() => start(page));
+  await press(page, "Remove Stop 1");
+  const box = await page.until(() => page.all("combobox", /^Add a stop/)[0] as HTMLInputElement | undefined);
+  box.focus();
+  scroller(page).scrollTop = 300;
+  const before = routesAsked(page);
+  await pressKey(box, "Enter");
+  await page.until(() => routesAsked(page) > before);
+  return box;
+};
+
+test("on a phone, Enter in Add a stop routes, and the focus goes with the sheet to the route's heading; from the map bar it stays", async () => {
+  setWidth(PHONE);
+  const page = await openApp({ mode: "plan", hash: THREE, answer: site() });
+  await enterInAddStop(page);
+  assert.equal(scroller(page).scrollTop, 0);
+  assert.equal(document.activeElement?.id, "route-heading");
+  await page.until(() => start(page));
+  await press(page, "Undo");
+  const update = await page.until(() => inBar(page, ".plan-bar-route:not(.plan-bar-start)"));
+  assert.equal(update.textContent, "Update route");
+  update.focus();
+  await click(update);
+  assert.ok(document.activeElement?.closest(".plan-map-bar"));
+});
+
+test("on a computer, Enter in Add a stop leaves the focus in the box", async () => {
+  const page = await openApp({ mode: "plan", hash: THREE, answer: site() });
+  const box = await enterInAddStop(page);
+  assert.equal(document.activeElement, box);
 });
 
 test("on a computer Done stays Done: the bar's Update route is beside it", async () => {
@@ -137,6 +190,7 @@ test("Compare keeps the route and moves the focus on; the table comes after the 
   const table = await page.until(() => page.container.querySelector(".plan-compare-table"));
   const totals = page.container.querySelector(".route-section .totals")!;
   assert.ok(totals.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal(page.get("region", "Kept route and the route now").tabIndex, 0, "it scrolls sideways by the keyboard");
   const stop = page.button("Stop comparing");
   stop.focus();
   await click(stop);
