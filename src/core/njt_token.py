@@ -36,6 +36,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 DAY_S = 24 * 3600
+# Our defaults, unmeasured (NJ TRANSIT's rail login allows 10 a day).
 KEEP_S = 23 * 3600
 MAX_LOGINS = 8
 FIRST_GAP_S = 300

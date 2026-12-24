@@ -68,6 +68,7 @@ DOWNLOAD_S = 3.0
 BUDGET_S = 3.5
 # A login for a feed's token (core.njt_token), before its feed. The card does not wait for a slow
 # one, but its answer is kept: only a few are allowed a day.
+# Our default, unmeasured.
 LOGIN_S = 10.0
 # A feed whose header says it was made longer ago than this is not shown live.
 STALE_S = 180
