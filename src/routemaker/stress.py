@@ -300,12 +300,18 @@ SPEED_ZONE_KEYS = ("maxspeed:type", "source:maxspeed")
 
 def speed_zone(tags: dict[str, str], jurisdiction: str | None) -> str | None:
     """Whose statutory default an unposted way takes: a zone tag naming a
-    state, else the state the way lies in."""
+    state, else the state the way lies in. A tag naming the state of the city the way
+    lies in (`state_law.PLACE_LAW`) leaves it the city's."""
+    named = None
     for key in SPEED_ZONE_KEYS:
         value = tags.get(key) or ""
         if value.upper().startswith("US-"):
-            return value[3:5].upper()
-    named = zone_maxspeed_state(tags.get("maxspeed"))
+            named = value[3:5].upper()
+            break
+    named = named or zone_maxspeed_state(tags.get("maxspeed"))
+    place = state_law.PLACE_LAW.get(jurisdiction or "")
+    if place is not None and place.place_in == named:
+        return jurisdiction
     return named or jurisdiction
 
 
@@ -1415,7 +1421,8 @@ def classify(
 ) -> StressResult:
     """Classify one way: its Furth tier, or "legal but avoid" where the rule says so.
 
-    `jurisdiction` is the state the way lies in ("DC", "MD", "VA", "WV"), for the
+    `jurisdiction` is the state the way lies in ("DC", "MD"), or its city's code where the
+    city's law sets its own default ("NY-NYC", `state_law.PLACE_LAW`), for the
     speed a way with no posted limit is read at (`default_speed_mph`).
     `divided` says a one-way way is one carriageway of a two-way road
     (`routemaker.divided`): it is scored as the two-way road it is.

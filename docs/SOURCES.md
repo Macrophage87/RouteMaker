@@ -945,6 +945,17 @@ No credit: nothing from these is used.
 - Publisher: U.S. Census Bureau (<https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html>).
 - Licence: U.S. public domain.
 - Records: docs/PLAYBOOK.md, "The three reference inputs".
+- Dataset: **TIGER/Line 2024 Places** (`tl_2024_36_place`, `tl_2024_25_place`): New York City (GEOID
+  3651000) and Boston (2507000), the cities whose own default speed limit is read inside their
+  limits (`state_law.PLACE_LAW`, `pipeline.states.way_places`), in
+  `src/core/geodata/place-outlines.geojson` (13,038 bytes, sha256
+  `738f98ca80be07688ecf596e3b1a34921f7f258343ddaad39bf15f1e83915612`). The TIGER/Line file, not the
+  cartographic one, because its limits run over the water, so a bridge is inside. Made with
+  `ogr2ogr -t_srs EPSG:4326 -where "GEOID='3651000'" -simplify 0.0001 -lco COORDINATE_PRECISION=5`, one
+  feature per city with its `PLACE_LAW` code. Retrieved 2026-12-24 from
+  <https://www2.census.gov/geo/tiger/TIGER2024/PLACE/>: `tl_2024_36_place.zip`, 3,379,741 bytes, sha256
+  `2dbe5718443425dc454034ada84cec7ef936beed286289a5110c99c31d634424`; `tl_2024_25_place.zip`, 1,190,711
+  bytes, sha256 `79c5b9084a3e5cd123331ec76529a21735e74f9e89b72f3413e1857f21eb6ca3`.
 - Dataset: **2023 cartographic boundary file, counties, 1:500,000** (`cb_2023_us_county_500k`):
   GEOIDs 24510, 51510 and 51013, the three major cities besides the District that
   `core.city_limits` names (this page names no county's comparison layer, `tests/test_credits.py`),
@@ -2258,11 +2269,11 @@ aren't sharing their data verbatim, just referencing. Keep them").
 
 Where no limit is posted, junction cost reads the state's own law
 (`routemaker.stress.statutory_default_mph`). The rating reads DC's figures directly; in
-Maryland, Virginia, West Virginia, Florida and Pennsylvania towns it reads figures by road class
+the states' towns it reads figures by road class
 (`MD_URBAN_DEFAULT_MPH`, `VA_WV_URBAN_DEFAULT_MPH`, `FL_URBAN_DEFAULT_MPH`,
 `PA_URBAN_DEFAULT_MPH`) drawn from these laws:
 
-Each law's page was read 2026-12-16.
+Each law's page was read 2026-12-16; the northeastern states' and cities' 2026-12-24.
 
 - DC: 20 mph on all streets, 15 in alleys (DDOT, "Speeding laws, fines and safety tips",
   <https://ddot.dc.gov/page/speeding-laws-fines-and-safety-tips>).
@@ -2285,6 +2296,32 @@ Each law's page was read 2026-12-16.
   read at them (the owner, 2026-12-10: "Let's go with the statute speeds";
   `PA_URBAN_DEFAULT_MPH`, `StateLaw.residence_mph`, `src/routemaker/state_law.py`). Sidewalk
   riding (3508, 3511) is in the rater brief's law table.
+- New Jersey: N.J.S.A. 39:4-98 (<https://pub.njleg.state.nj.us/statutes/>): 25 in a business or
+  residential district, 35 in a suburban one (not held), 50 elsewhere.
+- New York: Veh. & Traf. Law 1180(b) (<https://www.nysenate.gov/legislation/laws/VAT/1180>): 55 where no
+  other limit is set, in town or out.
+- Connecticut: C.G.S. 14-219 (<https://www.cga.ct.gov/2026/sup/chap_248.htm>): 55, in town or out.
+- Rhode Island: R.I.G.L. 31-14-2 (<https://webserver.rilegislature.gov/Statutes/TITLE31/31-14/31-14-2.htm>):
+  25 in a business or residence district, 50 elsewhere by day (45 at night, not held).
+- Massachusetts: M.G.L. c.90 s.17
+  (<https://malegislature.gov/Laws/GeneralLaws/PartI/TitleXIV/Chapter90/Section17>): 30 in a thickly settled
+  or business district; elsewhere 40, or 50 divided. 25 in the districts of towns that voted it
+  (s.17C), held for Boston only.
+- Vermont: 23 V.S.A. 1081 (<https://legislature.vermont.gov/statutes/section/23/013/01081>): 50, in
+  town or out.
+- New Hampshire: RSA 265:60 (<https://gc.nh.gov/rsa/html/XXI/265/265-60.htm>): 30 in a business or urban
+  residence district, 55 elsewhere (35 in a rural residence district and on town-maintained roads
+  outside the compact part, not held).
+- Maine: 29-A M.R.S. 2074 (<https://legislature.maine.gov/statutes/29-A/title29-Asec2074.html>): 25 in a
+  business or residential district or built-up portion, 45 elsewhere.
+- New York, Connecticut and Vermont set no town figure. RouteMaker reads an unposted town street
+  there by its size, 25, 30 or 35, and 30 for junctions: our default, not law
+  (`NO_TOWN_LAW_URBAN_MPH`).
+- New York City: 25 on every street unless posted (Veh. & Traf. Law 1642,
+  <https://www.nysenate.gov/legislation/laws/VAT/1642>; NYC311,
+  <https://portal.311.nyc.gov/article/?kanumber=KA-01368>). Boston: 25 since 2017-01-09 (M.G.L. c.90 s.17C;
+  <https://www.boston.gov/departments/transportation/25-boston>). Both are `PLACE_LAW` entries, read inside
+  the outlines under "U.S. Census Bureau" above.
 
 ## 311 websites (the 311 checklist; facts, no credit)
 

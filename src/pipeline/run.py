@@ -3869,6 +3869,9 @@ def build_handlers(
             # same extract and finds the same boundaries.
             raise ValidationFailed(str(missing)) from missing
         context.state_by_way = state_of
+        # A city whose law sets its own speed default is read at it, not the state's
+        # (`state_law.PLACE_LAW`); everything else keeps the state.
+        place_of = states.way_places(context.ways, state_of)
         # Every state of the areas being built is required (`states.required_states`), so
         # one whose boundary did not close has refused above. A placed state with no law
         # entry reads the generic tables; said out loud (`routemaker.state_law`).
@@ -4059,7 +4062,7 @@ def build_handlers(
                     aadt_source=match.agency if match else None,
                     aadt_year=match.year if match else None,
                     urban=way.osm_id in reference.urban_way_ids,
-                    jurisdiction=state_of.get(way.osm_id),
+                    jurisdiction=place_of.get(way.osm_id) or state_of.get(way.osm_id),
                     divided=way.osm_id in divided_ways,
                     separate_facility=way.osm_id in separate_roads,
                     parking_width_m=facts.parking_reach_m if facts is not None else None,
