@@ -328,10 +328,12 @@ import {
   restReadySaid,
   tripRideStart,
   tripStep,
+  type RestAnswer,
   type RideTrip,
   walkLineTurns,
 } from "./lib/rideTrip.ts";
 import { gpsQuietHere, onwardActive, type OnwardPart, onwardStart, onwardStep, rideWhere, type OnwardState } from "./lib/onward.ts";
+import { OFF_TRAIN_START, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
 import { lowPowerOnBoard, onBoardPath, type OnBoardPath } from "./lib/onBoard.ts";
 import { BOARDING_MS, TRIP_CHECK_MS } from "./lib/tripCheck.ts";
 import { nextWalkTurn, walkModel, walkTurnLine } from "./lib/walkCues.ts";
@@ -879,8 +881,8 @@ const NO_DOTS: readonly LonLat[] = [];
 const AHEAD_ICON = { stress: "graph-stress", elevation: "graph-elevation", flow: "graph-flow", corkers: "graph-corkers" } as const;
 const noSearch: DetourDeps["geocode"] = async () => ({ ok: false, status: 0 });
 
-/** How long off the train with no good fix before "press Ride the rest" is said. */
-const REST_WAIT_SAID_MS = 20_000;
+/** How long off the train with the ride after it not started before "press Ride the rest" is said: longer than lib/offTrain.ts takes with rough fixes. Our default. */
+const REST_WAIT_SAID_MS = 75_000;
 
 export function RideMode({
   route: plannedRoute,
@@ -1022,7 +1024,7 @@ export function RideMode({
    */
   resumedPast?: OnwardState | null;
   /** Ride the rest: plans the trip's last riding leg from `here` and starts it; else the words to say why not. */
-  onRideRest?: (here: LonLat | null) => Promise<string | null>;
+  onRideRest?: (here: LonLat | null) => Promise<RestAnswer>;
   /**
    * A transit trip's check (lib/tripCheck.ts): planned again from `here`, leaving now, every TRIP_CHECK_MS till its first
    * boarding; a quicker trip replaces this ride, a delay comes back as the words to say.
@@ -1241,6 +1243,9 @@ export function RideMode({
   const onwardRef = useRef<OnwardState | null>(resumedPast);
   // A train is followed after the line and a ride comes after it: that ride starts by itself once off (restAuto, below).
   const restNextRef = useRef(false);
+  // Off that train, by the fixes since its stop was reached (lib/offTrain.ts): never while it still moves.
+  const offTrainRef = useRef<OffTrain>(OFF_TRAIN_START);
+  const [offTrain, setOffTrain] = useState(false);
   const [onward, setOnward] = useState<OnwardState | null>(resumedPast);
   // Kept with the trip left going, so switching apps and back (a page reloaded) carries on from here (lib/rideResume.ts).
   // Written when the part, the stop reached or the boarding changes, not at each timetable tick.
@@ -2552,6 +2557,11 @@ export function RideMode({
       say(out.events);
       // Arrived at the line's end: the walk or the transit after it, followed from here (lib/onward.ts), once the end is said.
       if (out.state.arrived && onwardParts.length > 0) followOnward(fix);
+      const trainBehind = onwardRef.current !== null && !onwardParts.slice(onwardRef.current.index).some((p) => p.kind === "transit");
+      if (trip?.rest && trainBehind) {
+        offTrainRef.current = offTrainStep(offTrainRef.current, fix, restNear(trip.rest, fix.point, true));
+        setOffTrain(offTrainRef.current.off);
+      }
       // Turned round as asked: the next U-turn re-route counts from one again.
       uturns.current = uturnStep(uturns.current, { kind: "along", onUTurnRoute: uturnRoute.current === routeRef.current, off: out.state.off, progressM: out.state.progressM, turnsAtM: routeRef.current?.turns_at_m }).state;
       // A fixed route: leaving it says the way back, once, as Keep the planned route does.
@@ -3096,7 +3106,10 @@ export function RideMode({
     notify(restReadySaid(rest));
   }, [restShown, rest, notify, restNext]);
   const restBusy = useRef(false);
-  const rideTheRest = () => {
+  // The request never got through: asked again as the signal returns (below), the button there meanwhile.
+  const [restWaits, setRestWaits] = useState(false);
+  // `again`: that second try, which says only what is new.
+  const rideTheRest = (again = false) => {
     if (!onRideRest) return;
     const answer = (text: string) => {
       announcer.current?.answer(text);
@@ -3109,12 +3122,15 @@ export function RideMode({
       return;
     }
     restBusy.current = true;
-    answer(RIDE_REST_FINDING);
+    if (!again) answer(RIDE_REST_FINDING);
     // The last good fix, kept after arrival (the line's goodFix stops at the drop-off), while fresh.
-    void onRideRest(restFrom(tripRef.current.lastGood, Date.now())).then((said) => {
+    void onRideRest(restFrom(tripRef.current.lastGood, Date.now())).then((told) => {
+      const waits = typeof told === "object" && told !== null;
+      const said = waits ? told.said : told;
       restBusy.current = false;
       setRestFailed(!!said);
-      if (said && !ended.current) answer(said);
+      setRestWaits(waits);
+      if (said && !ended.current && !(again && waits)) answer(said);
     });
   };
   // "Start the next leg" (lib/tripStops.ts): one press at the stop; what went wrong is said.
@@ -4020,13 +4036,36 @@ export function RideMode({
   const restAuto = useRef(false);
   // Off it by a fresh fix at the stop or past it (restAutoReady): never on the timetable's clock alone, under ground.
   // The last good fix (a coarse one under ground is no sign of being up at the stop).
-  const restReady = !!rest && restAutoReady(rest, tripRef.current.lastGood ?? null, Date.now());
+  // And never on a moving train: the fixes since the stop was reached say the rider is off it (lib/offTrain.ts).
+  const restReady = !!rest && offTrain && restAutoReady(rest, tripRef.current.lastGood ?? null, Date.now());
   useEffect(() => {
     // Only after a train followed stop by stop: walks timed out back to back are no sign the rider is off it.
     if (!onwardDone || !restNext || !restReady || restAuto.current || ended.current) return;
     restAuto.current = true;
     rideTheRest();
   }, [onwardDone, restReady]); // eslint-disable-line react-hooks/exhaustive-deps -- once, off the train and above ground
+  // Its request never got through (no signal in the station): asked again once the signal is back, by the browser's own
+  // word or by a quiet check of the planner every OFFLINE_RECHECK_MS, and a fix says where from.
+  const [signalBack, setSignalBack] = useState(false);
+  useEffect(() => {
+    setSignalBack(false);
+    if (!restWaits) return;
+    const onOnline = () => setSignalBack(true);
+    window.addEventListener("online", onOnline);
+    const timer = window.setInterval(() => {
+      if (navigator.onLine) void plannerReachable().then((back) => back && setSignalBack(true));
+    }, OFFLINE_RECHECK_MS);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.clearInterval(timer);
+    };
+  }, [restWaits]);
+  useEffect(() => {
+    // From where the rider is, so not before a fresh fix there.
+    if (!restWaits || !signalBack || !restReady || restBusy.current || ended.current) return;
+    setSignalBack(false);
+    rideTheRest(true);
+  }, [restWaits, signalBack, restReady]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each return of the signal
   // Off the train with no good fix there yet: after a while, "press Ride the rest" is said once, as off a plain ride.
   useEffect(() => {
     if (!onwardDone || !restNext || restReady || !rest || restAuto.current || restSaid.current) return;
@@ -5567,7 +5606,7 @@ export function RideMode({
           )}
           {restOffered && (
             <div className="actions ride-rest">
-              <button type="button" onClick={rideTheRest} aria-describedby={`${settingsId}-rest`}>
+              <button type="button" onClick={() => rideTheRest()} aria-describedby={`${settingsId}-rest`}>
                 {RIDE_REST}
               </button>
               <p id={`${settingsId}-rest`} className="hint">

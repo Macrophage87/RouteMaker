@@ -117,6 +117,11 @@ export function restReadySaid(rest: Pick<RideRest, "alightName">): string {
   const near = rest.alightName ? `${t("Near {place}.", { place: rest.alightName })} ` : "";
   return `${near}${t("{button} plans the ride to your destination.", { button: t("Ride the rest") })}`;
 }
+/**
+ * Why Ride the rest did not start, as the words to say; null: it started. `retry`: the request never got through, so it
+ * is asked again as the signal returns. Never set for a closure's answer: asked again, that one means "ride it anyway".
+ */
+export type RestAnswer = string | null | { said: string; retry: true };
 /** Ride the rest pressed again within this, after closures were said, rides it anyway. */
 export const REST_ANYWAY_MS = 60_000;
 /** Closures on the rest's line, said on the ride screen (its dialog is in the hidden panel). */

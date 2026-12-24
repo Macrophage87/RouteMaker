@@ -361,7 +361,7 @@ import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
 import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, type StopsLeft } from "./lib/tripStops.ts";
 import { movedPickup, pickupChangedSaid, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
-import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RideTrip } from "./lib/rideTrip.ts";
+import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
 import { rideTooLong } from "./lib/navigate.ts";
 import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
@@ -5262,7 +5262,7 @@ export function App() {
   // On the ride screen the closure dialog is out of view (the panel is hidden), so closures on the rest's
   // line are said instead, and the route held: a second press within REST_ANYWAY_MS rides it anyway.
   const restHeld = useRef<{ route: RouteResponse; points: LonLat[]; n: number | undefined; at: number } | null>(null);
-  const rideRest = async (riderAt: LonLat | null, fromRide: boolean): Promise<string | null> => {
+  const rideRest = async (riderAt: LonLat | null, fromRide: boolean): Promise<RestAnswer> => {
     // The ride pressed from is still on (End ride, or another ride, while the request runs: nothing starts).
     const n = rideNow.current.start?.n;
     const stillOn = () => (fromRide ? ridingNow.current && rideNow.current.start?.n === n : !ridingNow.current);
@@ -5286,7 +5286,10 @@ export function App() {
     const restDials = legDials({ ...planDials, loop: false, closuresNow: true }, asked.preset, shown ? shareBikeOf(shown, planDials) : null);
     const result = await requestRoute(asked.points, asked.preset, { dials: restDials, routeOnly: true });
     if (!stillOn()) return null;
-    if (!result.ok) return `${result.error.title}. ${result.error.message}`;
+    if (!result.ok) {
+      const said = `${result.error.title}. ${result.error.message}`;
+      return result.error.kind === "network" ? { said, retry: true } : said;
+    }
     if (!rideableRoute(result.route)) return rideTooLong(installState().ios);
     const line = result.route.geometry.coordinates;
     const go = () => {
@@ -5401,7 +5404,7 @@ export function App() {
     announce(RIDE_REST_FINDING);
     void rideRest(null, false)
       .then((said) => {
-        if (said) announce(said);
+        if (said) announce(typeof said === "string" ? said : said.said);
       })
       .finally(() => {
         restPanelBusy.current = false;

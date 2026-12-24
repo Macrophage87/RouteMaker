@@ -1,0 +1,137 @@
+/**
+ * A made-up trip home, train, destination, ridden through RideMode itself from on board the train: its fixes from its
+ * position watch, its clock moved by them, its words as the voice is given them, its planner a fake one that routes
+ * straight to the destination. For the tests of what happens as the rider gets off (RideAfterTrain.test.tsx).
+ */
+import { act, useState } from "react";
+import { RideMode, rideVoice } from "../RideMode.tsx";
+import type { RouteResponse, TransitStep } from "../lib/api.ts";
+import { startDials } from "../lib/dials.ts";
+import { haversineM, type LonLat } from "../lib/geo.ts";
+import type { OnwardState } from "../lib/onward.ts";
+import { readRidePrefs } from "../lib/rideOutput.ts";
+import { rideLegOf, type RestAnswer } from "../lib/rideTrip.ts";
+import { render } from "./render.ts";
+
+const KX = 111_195 * Math.cos((38.9 * Math.PI) / 180);
+/** `east` and `north` metres from the station where the rider gets off. */
+export const spot = (east: number, north = 0): LonLat => [-77.0 + east / KX, 38.9 + north / 111_195];
+/** Penn, the stop to get off: the train comes from the west; the destination is 3 km north. */
+export const PENN = spot(0);
+export const GOAL = spot(0, 3000);
+const HOME = spot(-9500);
+
+export function straight(points: readonly LonLat[]): RouteResponse {
+  const coordinates: LonLat[] = [points[0]];
+  let m = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const [a, b] = [points[i - 1], points[i]];
+    const steps = Math.max(1, Math.ceil(haversineM(a, b) / 50));
+    for (let k = 1; k <= steps; k += 1) coordinates.push([a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps]);
+    m += haversineM(a, b);
+  }
+  return {
+    preset: "default", variant: "standard", geometry: { type: "LineString", coordinates }, distance_m: m, duration_s: m / 5, climb_m: 0, descent_m: 0,
+    stress_m: {}, attribution: [], leg_ends: [coordinates.length - 1], steps: [], stress_spans: [{ from_m: 0, to_m: m, tier: 1, facility: null }],
+    description: [{ kind: "stretch", from_m: 0, to_m: m, from_mi: 0, to_mi: m / 1609, street: "A Street", tier: 1, facility: null, turn: null, text: "A Street" }],
+  } as unknown as RouteResponse;
+}
+
+const step = (over: Partial<TransitStep>): TransitStep => ({ mode: "ride", text: "Ride 5 min.", seconds: 300, wait_s: 0, to: null, lines: [], system: null, with_bike: true, route_line: false, coordinates: [], ...over }) as TransitStep;
+const STOPS = [{ name: "Union Station", point: spot(-9000), after_s: 0 }, { name: "West Baltimore", point: spot(-3000), after_s: 300 }, { name: "Penn", point: PENN, after_s: 500 }];
+
+/** The whole trip as planned: a ride to Union Station, the train to Penn, a ride to the destination. `mode`: "bus" for a bus. */
+export function trainRoute(mode: "rail" | "bus" = "rail"): RouteResponse {
+  const line = straight([HOME, STOPS[0].point]);
+  const steps = [
+    step({ route_line: true, coordinates: [HOME, STOPS[0].point], to: "Union Station" }),
+    step({ mode, text: "Board the Penn Line.", seconds: 500, wait_s: 60, to: "Penn", lines: ["Penn Line"], coordinates: STOPS.map((s) => s.point), stops: STOPS, toward: "Perryville" }),
+    step({ text: "Ride 10 min to your destination.", seconds: 600, coordinates: [PENN, GOAL] }),
+  ];
+  return { ...line, preset: "bike-transit", transit: { mode: "bike-transit", steps, options: [], direct: false, minutes: 30, departure: null } } as unknown as RouteResponse;
+}
+
+export interface TrainRideOptions {
+  mode?: "rail" | "bus";
+  /** Ride the rest's answers, in order; once out, each is planned and ridden, as App does. */
+  rest?: RestAnswer[];
+  /** Not on board: Start ride just pressed. */
+  fresh?: boolean;
+}
+
+/** On board between West Baltimore and Penn (or just started, `fresh`), a fix a second from there. */
+export async function trainRide(options: TrainRideOptions = {}) {
+  const real = { fetch: globalThis.fetch, now: Date.now, speak: rideVoice.speak };
+  let at = real.now();
+  Date.now = () => at;
+  const said: string[] = [];
+  rideVoice.speak = ((text: string) => void said.push(text)) as typeof rideVoice.speak;
+  const asked: LonLat[][] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    if (String(url) !== "/api/route") return new Response("ok", { status: String(url).includes("health") ? 200 : 404 });
+    const { points } = JSON.parse(String(init?.body)) as { points: LonLat[] };
+    asked.push(points);
+    return new Response(JSON.stringify(straight(points)), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  let send: ((position: unknown) => void) | null = null;
+  const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
+  const route = trainRoute(options.mode);
+  const leg = rideLegOf(route, [HOME, GOAL], false);
+  const onBoard: OnwardState = { index: 0, since: at - 420_000, walk: null, board: { since: at - 420_000, boardedAt: at - 360_000, at: 1, left: 1, atSince: at - 60_000, fixAt: at - 1000, saidNext: false, saidOff: false, done: false } };
+  const rests: (LonLat | null)[] = [];
+  const answers = [...(options.rest ?? [])];
+  const Host = () => {
+    const [ride, setRide] = useState({ n: 1, route, points: leg.points, preset: leg.preset, trip: leg.trip, past: options.fresh ? null : (onBoard as OnwardState | null), fresh: !!options.fresh });
+    return (
+      <RideMode
+        key={ride.n}
+        {...ride}
+        loop={false}
+        dials={startDials("default")}
+        prefs={{ ...readRidePrefs(null), output: "voice" }}
+        onPrefs={() => {}}
+        follow
+        onFollow={() => {}}
+        headingUp={false}
+        onHeadingUp={() => {}}
+        textSize="normal"
+        onTextSize={() => {}}
+        onView={() => {}}
+        onEnd={() => {}}
+        geoEnv={geo as never}
+        resumedPast={ride.past}
+        startFirst={ride.fresh}
+        onRideRest={async (here) => {
+          rests.push(here);
+          const answer = answers.shift();
+          if (answer) return answer;
+          const points = [here ?? PENN, GOAL];
+          setRide({ n: ride.n + 1, route: straight(points), points, preset: "default", trip: null, past: null, fresh: false });
+          return null;
+        }}
+      />
+    );
+  };
+  const screen = await render(<Host />);
+  /** One second on, with a fix there (`accuracy` metres; `speed` m/s) or none. */
+  const fix = async (point: LonLat | null, speed: number | null = null, accuracy = 8, afterS = 1) => {
+    at += afterS * 1000;
+    await act(async () => {
+      if (point) send?.({ coords: { longitude: point[0], latitude: point[1], accuracy, heading: null, speed }, timestamp: at });
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    });
+  };
+  /** From one place to another at `speed`, a fix a second. */
+  const go = async (from: LonLat, to: LonLat, speed: number, accuracy = 8) => {
+    const seconds = Math.max(1, Math.round(haversineM(from, to) / speed));
+    for (let i = 1; i <= seconds; i += 1) await fix([from[0] + ((to[0] - from[0]) * i) / seconds, from[1] + ((to[1] - from[1]) * i) / seconds], speed, accuracy);
+  };
+  const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 60))));
+  const done = async () => {
+    await screen.unmount();
+    globalThis.fetch = real.fetch;
+    Date.now = real.now;
+    rideVoice.speak = real.speak;
+  };
+  return { screen, said, asked, rests, fix, go, settle, done, wait: (s: number) => void (at += s * 1000) };
+}
