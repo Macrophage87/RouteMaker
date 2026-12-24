@@ -2445,6 +2445,10 @@ unless named; PLAN.md quotes the owner's words):
 - *The CBD rule* (`routemaker.cbd`, item 104): a sidewalk inside DDOT's Central
   Business District and outside the federal areas and the Architect of the
   Capitol's polygon is closed to bicycles (`rm:no_bicycle=cbd_sidewalk`).
+- *Business-district sidewalks* (`pipeline.business_districts`, `state_law.StateLaw.
+  no_riding_business_sidewalks`): where the state's law bars riding on them (Pennsylvania), a
+  sidewalk in a business district is closed (`rm:no_bicycle=business_sidewalk`), and walked where
+  a trail or link needs it to reach the street.
 - *Road Bike* (the owner, 2026-11-02, replacing the Avoid gravel box of items 91 and 92): its own
   graph (`Variant.PAVED`), where gravel, fine gravel and compacted are Valhalla's `gravel` class
   and winding trails (`routemaker.winding`, 40 degrees of turning per 100 m or more) pay the LTS 3
@@ -4378,7 +4382,7 @@ the router's `node.traffic_signal` and `edge.traffic_signal` flags):
 |---|---|---|
 | A traffic signal on the node or within 30 m (100 ft) up the rider's approach, short of an earlier junction with a road and not nearer one (hunt J2-1, 2026-11-08: the other direction's stop line just past a signal, mapped with no direction, had made a side street 40 m on a second signal), its other arms a service road's or a trail's included (J2-5: a stroad's signalised shopping-centre entrance had cost nothing; a mid-block signalised footway crossing, a pedestrian light, likewise stops a rider on the road and is priced as a signal by the rider's own road), or a junction the intersection model reads as signalised (a signal up any road's arms, from `/locate`: `intersections.signal_points`; hunt J5, 2026-11-08: a signalised trail crossing with its signal on the road's stop lines had been a 30 s give-way) | by the busiest road there and the ride-time setting (below) | the owner's rides: a year of them, every pass through a signal counted |
 | The rider gives way to a neighbourhood street (unclassified or residential): crossing one as busy as their own, turning onto one where their own street does not go on ahead, or crossing or leaving a path | 8 s | one stop at a steady effort: Fajans and Curry, ["Why Bicyclists Hate Stop Signs"](https://www.accessmagazine.org/spring-2001/bicyclists-hate-stop-signs), ACCESS 18 (2001), 14.2 against 10.9 mph |
-| The same in the District, where the road given way to is unclassified or residential | 4 s | DC lets a rider take a stop sign as a yield (the owner: "bikes aren't required to stop at stop signs if there's no cross traffic"); a slow-and-roll, inferred |
+| The same in the District and Delaware (`core.routing.stop_as_yield`), where the road given way to is unclassified or residential | 4 s | The law lets a rider take a stop sign as a yield (the owner: "bikes aren't required to stop at stop signs if there's no cross traffic"); a slow-and-roll, inferred |
 | The rider gives way to a busier road that does not stop: tertiary, secondary, primary or busier | 12, 20, 30 s | the wait for a gap (the owner: "a stop sign against a busy street without one probably costs more"); one value per class through the day, from the Highway Capacity Manual's two-way-stop levels of service (HCM 6th ed., Exhibit 20-2: A up to 10 s, B 10-15, C 15-25, D 25-35); inferred |
 | The rider on the busier road, a side road from one side, a turn off a through street at a T onto one no busier, a turn off onto a quieter street, driveways and alleys | 0 | |
 
@@ -4408,9 +4412,8 @@ in many of the suburbs, the light cycles are a lot longer than what you'd find i
 owner's rides, the stopped time at a red was a median of 19 s at 4 signals on the
 District's and Baltimore's grids, 52 s at 21 suburban signals and 66 s (mean 68 s) at the 16
 crossings of big suburban roads; arrivals on green do not show, so the wait per arrival there is inferred at
-about 45 to 55 s. Outside the District, Baltimore City, Alexandria and Arlington
-(`core.city_limits`: the District's OpenStreetMap boundary, the other three the Census
-Bureau's county boundaries, docs/SOURCES.md) a signal's wait is
+about 45 to 55 s. Outside the major cities (`core.city_limits`: 100,000
+people or more and 3,500 or more a square mile, docs/SOURCES.md) a signal's wait is
 (`junction_delay.signal_wait`):
 
 | At the signal, outside the cities | Wait at a red | Ranked |
@@ -6836,7 +6839,7 @@ Tests: `lib/sidebar.test.ts`.
   page at once. `barCurrent` (`lib/sidebar.ts`) decides which bar button is current.
 - **Decided, ready to change.** The theme is the rider's choice in Settings > Display > Colors
   (`lib/themeClock.ts`, kept on the device as `routemaker.theme`): by default **Sunrise and
-  sunset**, light by day and dark from sunset to sunrise at the region's centre (the owner,
+  sunset**, light by day and dark from sunset to sunrise where the rider last was, else in DC (the owner,
   2026-11-01: "Set the default color mode to adjust by time of day", "do sunrise/sunset"); or
   **Phone's setting** (the system's light or dark, followed live, as 384 had it), **Always
   light** or **Always dark** (the owner, 2026-11-01: "There's the ability to use whatever

@@ -668,6 +668,16 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   (<https://www.law.cornell.edu/cfr/text/50/35.5>), wildlife refuges: "no other form of mechanized
   transport".
 
+## Pennsylvania's sidewalk law (75 Pa.C.S. 3508 and 102)
+
+- No credit: law. Read 2026-12-24 on the General Assembly's site. Section 3508(b)
+  (<https://www.legis.state.pa.us/WU01/LI/LI/CT/HTM/75/00.035.008.000..HTM>) bars riding a
+  bicycle on a sidewalk in a business district "unless permitted by official traffic-control
+  devices"; section 102
+  (<https://www.legis.state.pa.us/WU01/LI/LI/CT/HTM/75/00.001.002.000..HTM>) defines the
+  district by its frontage. The rebuild measures it from OpenStreetMap
+  (`pipeline.business_districts`); no other data taken.
+
 ## Maryland traffic counts (MDOT SHA)
 
 - Credit: `State of Maryland (MDOT SHA)`
@@ -959,14 +969,19 @@ No credit: nothing from these is used.
   <https://www2.census.gov/geo/tiger/TIGER2024/PLACE/>: `tl_2024_36_place.zip`, 3,379,741 bytes, sha256
   `2dbe5718443425dc454034ada84cec7ef936beed286289a5110c99c31d634424`; `tl_2024_25_place.zip`, 1,190,711
   bytes, sha256 `79c5b9084a3e5cd123331ec76529a21735e74f9e89b72f3413e1857f21eb6ca3`.
-- Dataset: **2023 cartographic boundary file, counties, 1:500,000** (`cb_2023_us_county_500k`):
-  GEOIDs 24510, 51510 and 51013, the three major cities besides the District that
-  `core.city_limits` names (this page names no county's comparison layer, `tests/test_credits.py`),
-  simplified to 0.0001 degrees with the topology kept and snapped to 1e-5 degrees, in
-  `src/core/geodata/city-boundaries.geojson` (6,379 bytes, sha256
-  `fe0264c2fde80c178bb6003e8203043f24d0d7c83260a4e097b5423e5a72c30b`): the major cities whose
-  signals take the cities' shorter waits (`core.city_limits`, `routemaker.junction_delay`; the
-  owner, 2026-11-08). Retrieved 2026-11-08: `cb_2023_us_county_500k.zip`, 11,630,077 bytes,
+- Dataset: **2023 cartographic boundary files, places and counties, 1:500,000**, with the 2020
+  population base of the city estimates (`sub-est2023.csv`, 6,714,548 bytes, sha256
+  `493161c5f342e587b10fcbfbfca6768f8b828c80ff9ac2283ef16225ccd653e9`, from
+  <https://www2.census.gov/programs-surveys/popest/datasets/2020-2023/cities/totals/>): the 43
+  major cities besides the District from Virginia to Maine and in Florida, those of 100,000
+  people or more and 3,500 or more a square mile (`core.city_limits`), whose signals take the
+  cities' shorter waits (`routemaker.junction_delay`; the owner, 2026-11-08). Written by
+  `scripts/build_city_boundaries.py`, simplified to 0.0001 degrees with the topology kept and
+  snapped to 1e-5 degrees, in `src/core/geodata/city-boundaries.geojson` (120,488 bytes, sha256
+  `e80039644aac1d1810fda83306c43a8785129164eae32d4dd4eb892091e7aeea`). Retrieved 2026-12-24:
+  `cb_2023_us_place_500k.zip`, 22,856,787 bytes, sha256
+  `27562072c8e7890cafa6b3ac7a44e5e394b34da210501b48500052bc56b8a18d`, and
+  `cb_2023_us_county_500k.zip`, 11,630,077 bytes,
   sha256 `99d6597b1fc7767deef62e01d28d8b5dcbd578e151855f7dc0d173cbf5bf0868`, from
   <https://www2.census.gov/geo/tiger/GENZ2023/shp/>. The District is OpenStreetMap's boundary
   (above). The same 2023 cartographic boundary files give the joined areas' road clips, buffered 2 km
