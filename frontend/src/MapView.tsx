@@ -115,7 +115,7 @@ import type { MtbAreaMap } from "./lib/mtbAreas.ts";
 import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
 import { applyRideLabelOrder, climbsTarget, isNameLayer, type LabelHomes } from "./lib/rideLabelOrder.ts";
 import { applyRideLabelSizes } from "./lib/rideLabelSize.ts";
-import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, ROUTE_TRAIL_SOURCE, routeTrailFeatures, routeTrailLayers } from "./lib/routeTrailLayers.ts";
+import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, addRouteBlazes, addRouteTrails, setRouteTrails, type RouteTrailsMap } from "./lib/routeTrailLayers.ts";
 import { ROUTE_HAZARD_ICON, ROUTE_HAZARD_SOURCE, routeHazardFeatures, routeHazardIcon, routeHazardLayer, routeHazardRepeatLayer } from "./lib/routeHazards.ts";
 import { STEEP_GRADE_SOURCE, STEEP_ICONS, steepGradeFeatures, steepGradeIcon, steepGradeLayer, steepGradeRepeatLayer, steepIconName } from "./lib/steepGrades.ts";
 import type { RailVisibility, Station, StationBadges, StationRole } from "./lib/railStations.ts";
@@ -1642,6 +1642,8 @@ export function MapView(props: Props) {
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": ["get", "color"], "line-width": 6, "line-opacity": CHOICE_LINE_OPACITY },
       });
+      // The blaze's band beside the route's casing, on a blazed trail (lib/routeTrailLayers.ts), under the casing.
+      addRouteBlazes(map as unknown as RouteTrailsMap, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
       map.addSource(ROUTE_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({
         id: "route-casing",
@@ -1724,10 +1726,8 @@ export function MapView(props: Props) {
         layout: { "line-join": "round", "line-cap": "butt" },
         paint: { "line-color": "#ffffff", "line-width": ROUTE_LINE_WIDTH + 1, "line-dasharray": [1.2, 1.2] },
       });
-      // Mountain-bike trails on the route in their trail's colour with rocks on the edges (lib/routeTrailLayers.ts;
-      // Stephen 2026-11-07: "makes it easy to tell you're on a mtb trail").
-      map.addSource(ROUTE_TRAIL_SOURCE, { type: "geojson", data: routeTrailFeatures(callbacks.current.stale ? null : (callbacks.current.route ?? null)) as never });
-      for (const layer of routeTrailLayers()) map.addLayer(layer as never);
+      // Mountain-bike trails on the route in their trail's colour, with the map's trail signs (lib/routeTrailLayers.ts).
+      addRouteTrails(map as unknown as RouteTrailsMap, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
       // The route's own street and path names, along its line (lib/routeNames.ts; the owner, 2026-10-25).
       addRouteNames(map as unknown as RouteNamesMap, callbacks.current.route, Boolean(callbacks.current.stale), Boolean(callbacks.current.rideLabels));
       // The stops' names beside their pins (lib/stopLabels.ts; Stephen 2026-12-13).
@@ -4001,7 +4001,7 @@ function syncRoute(map: MapLibreMap, props: Props, fitted: { current: boolean })
   setRouteSections(map, route, stale, props.routeColour ?? undefined, focus);
   (map.getSource(ROUTE_DRAWN_SOURCE) as GeoJSONSource | undefined)?.setData(routeDrawnLines(stale ? null : route, props.points.length) as never);
   (map.getSource(ROUTE_HAZARD_SOURCE) as GeoJSONSource | undefined)?.setData(routeHazardFeatures(stale ? null : route) as never);
-  (map.getSource(ROUTE_TRAIL_SOURCE) as GeoJSONSource | undefined)?.setData(focusFeatures(routeTrailFeatures(stale ? null : route) as never, line, focus) as never);
+  setRouteTrails(map as unknown as RouteTrailsMap, route, Boolean(stale), focus);
   (map.getSource(STEEP_GRADE_SOURCE) as GeoJSONSource | undefined)?.setData(steepGradeFeatures(stale ? null : route) as never);
   (map.getSource(BARRIER_SOURCE) as GeoJSONSource | undefined)?.setData(barrierFeatures(stale ? null : route, props.barrierAvoided ?? []) as never);
   setRouteNames(map as unknown as RouteNamesMap, route, stale);

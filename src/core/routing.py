@@ -13231,6 +13231,8 @@ def _plan(
             # The rated mountain-bike trails it rides (2026-11-07), for the ride's stress
             # ribbon; [] where none.
             "trail_levels": trail_levels,
+            # The blazed trails it rides, for the band beside the route line; [] where none.
+            "trail_blazes": trail_blazes.ridden_spans(leg_runs, pieces, blazes),
             # Steep grades past 5% and 8% (v0.12.5, `routemaker.steep_grades`), in riding
             # order, metres along the router's profile: either way on a Mass Ride, Novice,
             # Cargo or Tandem ride, downhill on an E-bike (v0.28.0); null on other ride types.

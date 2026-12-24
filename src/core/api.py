@@ -2907,6 +2907,15 @@ class TrailLevelSpanOut(Schema):
     )
 
 
+class TrailBlazeSpanOut(Schema):
+    """A blazed trail the route rides (2026-12-24; `core.trail_blazes.ridden_spans`), in whole
+    metres as `trail_levels`."""
+
+    from_m: int
+    to_m: int
+    blaze: str = Field(description='Its blaze color ("red"; `pipeline.schema.BLAZE_COLORS`).')
+
+
 class SteepGradeOut(Schema):
     """A steep stretch on a Mass Ride, a Novice and Nervous, Cargo or Tandem ride, or an E-bike
     ride's descent (v0.12.5, v0.28.0; `routemaker.steep_grades`): past 5% either way ("steep", an
@@ -3677,6 +3686,7 @@ class RouteBody(Schema):
     # The rated mountain-bike trails it rides (2026-11-07), in riding order, for the ride's
     # stress ribbon. Additive: empty where it rides none, null from an older answer.
     trail_levels: list[TrailLevelSpanOut] | None = None
+    trail_blazes: list[TrailBlazeSpanOut] | None = None
     # Steep grades (v0.12.5), in riding order, on a Mass Ride, Novice and Nervous, Cargo or
     # Tandem ride, and downhill on an E-bike (v0.28.0). Additive: null on every other ride
     # type, empty where there are none.

@@ -129,6 +129,7 @@ export function offlineLeg(way: OfflineWayBack, planned: RouteResponse): RouteRe
     description: stretchesOf(way),
     stress_spans: stressSpansOf(way.spans),
     trail_levels: [],
+    trail_blazes: [],
     dirt_trails: false,
     dirt_closed: false,
     turns_at_m: null,

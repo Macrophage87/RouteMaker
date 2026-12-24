@@ -771,6 +771,9 @@ alone. Shape comes first and colour second:
   `MTB_TICKS`; LTS 4's casing is white, so the ticks are the 452a mark).
   Since v0.45.0: solid line + trail sign per level (`MTB_SIGN`,
   `mtb-trail-signs`); ticks and dashes removed.
+  The route line on a trail has the same signs (`route-trail-signs`), and any
+  blazed way it rides a band in the blaze's color outside the casing
+  (`trail_blazes`, `core.trail_blazes.ridden_spans`; `lib/routeTrailLayers.ts`).
 - **Major trail names (2026-10-21).** The owner: "Major off road bike trails
   like the Metropolitan Branch Trail should be named on the map." The tiles
   carry `trail_name` (`core.stress_tiles.trail_name_rule`, format 11) on a

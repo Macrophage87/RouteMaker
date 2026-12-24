@@ -139,7 +139,6 @@ lib/routeDescription.test.ts
 lib/routeMiles.test.ts
 lib/routeNotes.test.ts
 lib/routeScheduler.test.ts
-lib/routeTrailLayers.test.ts
 lib/sameRide.test.ts
 lib/savedRoutes.test.ts
 lib/scenicLayer.test.ts

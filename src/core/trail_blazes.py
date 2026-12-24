@@ -18,6 +18,36 @@ from pipeline.schema import BLAZE_COLORS
 from routemaker.unnamed import UnnamedName
 
 
+def ridden_spans(leg_runs: list, pieces: list, blazes: dict[int, str]) -> list[dict]:
+    """The blazed trails the route rides, mountain-bike trail or not: [{from_m, to_m, blaze}] in
+    whole metres, measured and joined as `routing.trail_level_spans`, for the band beside the
+    route line (Stephen, 2026-12-24: "the blaze color as an underglow"). A color the map does
+    not draw is left out."""
+    if not blazes:
+        return []
+    spans: list[dict] = []
+    at = 0.0
+    for run in leg_runs:
+        if not isinstance(run, tuple):
+            at += float(run or 0.0)
+            continue
+        for index in range(run[0], run[1]):
+            start, at = at, at + pieces[index].metres
+            blaze = blazes.get(pieces[index].way_id)
+            if blaze not in BLAZE_COLORS:
+                continue
+            last = spans[-1] if spans else None
+            if last and last["blaze"] == blaze and abs(last["to_m"] - start) < 0.5:
+                last["to_m"] = at
+            else:
+                spans.append({"from_m": start, "to_m": at, "blaze": blaze})
+    return [
+        {"from_m": round(s["from_m"]), "to_m": round(s["to_m"]), "blaze": s["blaze"]}
+        for s in spans
+        if round(s["to_m"]) > round(s["from_m"])
+    ]
+
+
 def piece_spans(
     leg_runs: list,
     pieces: list,
