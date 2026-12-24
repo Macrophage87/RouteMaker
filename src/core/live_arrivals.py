@@ -13,6 +13,9 @@ Each feed's URL is in systems.json (docs/SOURCES.md has each one and its terms):
 - `key_env`, `key_header`: a feed that needs a key reads it from that environment variable (the
   host's; `settings` first, as `WMATA_API_KEY` is) and sends it in that header only, never in a
   URL. With no key set the feed is off, and its system's times stay scheduled;
+- `key_param`, in place of `key_header`: only for a feed whose agency documents no header, just
+  an address parameter (MTA BusTime's `?key=`). The key joins the address as the request is made
+  (`request_url`); the caches know the feed by its bare `url`;
 - `credit`: the words its live times carry ("Data: Pittsburgh Regional Transit").
 
 Limits: a feed is fetched only while a card is open (each card's request), at most once every
@@ -24,7 +27,9 @@ lookup within `BUDGET_S`; a failed fetch (whatever its error) is not tried again
 live. Only the configured URLs' hosts and ports are fetched (`allowed_hosts`), over HTTPS, and a
 redirect off that host is refused. What is kept is the feed's predictions alone, replaced each
 fetch: never the stop asked for, nor who asked, and nothing is logged of a lookup but a feed's
-failure (by system).
+failure (by system): never a key, nor an address holding one.
+
+Several systems may name one feed (New York's bus boroughs do): it is fetched once for all.
 """
 
 from __future__ import annotations
@@ -83,6 +88,7 @@ class FeedConfig:
     credit: str
     key_env: str = ""
     key_header: str = ""
+    key_param: str = ""
 
 
 @dataclass(frozen=True)
@@ -108,6 +114,7 @@ def feeds(path: Path = SYSTEMS_PATH) -> dict[str, FeedConfig]:
             live.get("credit", ""),
             live.get("key_env", ""),
             live.get("key_header", ""),
+            live.get("key_param", ""),
         )
     return out
 
@@ -141,6 +148,15 @@ def key_for(config: FeedConfig) -> str:
 def available(config: FeedConfig) -> bool:
     """A feed with no key to need, or its key set."""
     return not config.key_env or bool(key_for(config))
+
+
+def request_url(config: FeedConfig) -> str:
+    """The address to ask, with the key where the feed takes it there (`key_param`). For the
+    request alone: never kept, logged or raised."""
+    if not config.key_param:
+        return config.url
+    joint = "&" if "?" in config.url else "?"
+    return config.url + joint + urllib.parse.urlencode({config.key_param: key_for(config)})
 
 
 def _allowed(url: str, hosts: frozenset[str]) -> bool:
@@ -301,12 +317,12 @@ class Feeds:
                 return self._good.get(url)
             ok = False
             try:
-                headers = {config.key_header: key_for(config)} if config.key_env else {}
+                headers = {config.key_header: key_for(config)} if config.key_header else {}
                 if self._fetch is not None:
-                    body = self._fetch(url, headers, TIMEOUT_S)
+                    body = self._fetch(request_url(config), headers, TIMEOUT_S)
                 else:
                     hosts = allowed_hosts(self._configs())
-                    body = http_get(url, headers, TIMEOUT_S, hosts)
+                    body = http_get(request_url(config), headers, TIMEOUT_S, hosts)
                 self._good[url] = index(gtfs_rt.parse(body), self._wall())
                 ok = True
             except (Unavailable, gtfs_rt.BadFeed) as error:
@@ -358,9 +374,16 @@ def _pattern_for(schedule, system: int, platforms, trip: gtfs_rt.TripUpdate, pos
 
 
 def system_arrivals(
-    schedule, system: transit.System, platforms, reading: Index, now: float
+    schedule,
+    system: transit.System,
+    platforms,
+    reading: Index,
+    now: float,
+    shared: bool = False,
 ) -> list[Arrival]:
-    """One system's next arrivals at the card's platforms, by line and way."""
+    """One system's next arrivals at the card's platforms, by line and way. In a feed `shared`
+    with other systems, a trip whose route is not this system's is another's, not one to name by
+    its stops."""
     route_names = dict(system.route_ids)
     # Only the platforms where some bus lets riders on: elsewhere none is one to board.
     ids = {i for p in platforms if schedule.serves(p.index, True) for i in p.ids}
@@ -371,6 +394,8 @@ def system_arrivals(
                 continue
             trip = reading.trips[number]
             named = route_names.get(trip.route_id) if trip.route_id else None
+            if shared and trip.route_id and named is None:
+                continue
             pattern, boards = _pattern_for(schedule, system.index, platforms, trip, pos, named)
             if not boards:
                 continue
@@ -421,6 +446,7 @@ def arrivals(
         wait_for([f for _w, f in futures], timeout=BUDGET_S)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
+    urls = [c.url for c in configs.values()]
     out: list[Arrival] = []
     for (system, platforms, config), future in futures:
         if not future.done():
@@ -429,7 +455,8 @@ def arrivals(
             reading = future.result(timeout=0)
             if reading is None or reading.stale(now):
                 continue
-            found_here = system_arrivals(schedule, system, platforms, reading, now)
+            shared = urls.count(config.url) > 1
+            found_here = system_arrivals(schedule, system, platforms, reading, now, shared)
         except Exception as error:  # noqa: BLE001 - one system's failure leaves the others
             logger.warning("live arrivals: %s: %s", config.system, type(error).__name__)
             continue
