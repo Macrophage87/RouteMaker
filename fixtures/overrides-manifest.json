@@ -299,6 +299,11 @@
    "note": "Puts back the earlier ratings of three streets (6 ways) that the file above raised on a wrong estimate: Colonial Parkway near Williamsburg (VDOT counts 1,900 a day, the estimate was 5,607), Sunset Avenue in Charlottesville (660 against 4,447) and a short piece of Oldtown Road in Allegany County (a side road at 325, given MD 51's 3,382). Retires those 6 rows, so it loads after the file above. Loaded on the PC with the owner's go (2026-12-24), override ids 1918462-1918467."
   },
   {
+   "file": "2026-12-24-traffic-estimate-lower.json",
+   "state": "live",
+   "note": "Streets rated too harshly for the light traffic they carry, by a federal estimate (FHWA HPMS 2024) or a state count, re-rated by two blind raters: 20 streets, 44 ways in 31 groups, nearly all in West Virginia, most a level lower. Each retires its live row, so it loads after the files above. Cecil Wampler Road's west piece (1203170537) was left at 3: VDOT counts 4,200 a day on part of it. Loaded on the PC with the owner's go (2026-12-24), override ids 1918468-1918511."
+  },
+  {
    "file": "2026-12-13-baltimore-shared-paths-walkers.json",
    "state": "pending",
    "note": "Walker loads on the downtown Jones Falls Trail and the Baltimore Waterfront Promenade (114 ways, 11 groups): walkers-only rows that add `walkers` to each way's existing stress row and keep its level, half step and everything else (a floor of 1 where a way has none). The owner's pick 2026-12-13 \"Next rebuild\"; held out of the 2026-12-22 map. Not loaded; load with the owner's go for this file, after the live files above, dry run first."
