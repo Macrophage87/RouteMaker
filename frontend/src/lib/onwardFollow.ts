@@ -6,6 +6,7 @@ import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { ARRIVED_SAID, inSentence, offThreshold, POOR_FIX_M, snap, type RideEvent, type RideFix, type Verbosity } from "./navigate.ts";
 import { beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep, onBoardWhere, AT_STOP_M, ROUGH_FIX_M, STALE_MS } from "./onBoard.ts";
+import { TRAIN_SPEED_MS } from "./offTrain.ts";
 import { nextWalkTurn, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
 import { arrivalClock } from "./arrival.ts";
@@ -135,6 +136,8 @@ function followPart(
   const next = parts[state.index + 1]?.said;
   const begins = next ? [next] : [];
   if (part.kind === "walk") {
+    // Off a train or bus, not before it slows: "Get off here" comes 150 m before the stop, and the walk's line may run beside the track.
+    if (parts[state.index - 1]?.kind === "transit" && !state.walk?.goodFix && (fix?.speedMs ?? 0) > TRAIN_SPEED_MS) return { state, events: [], said: [] };
     // Followed on past the line's own arrival, 20 m short of its end: a crossing there is still to be seen made.
     const out = fix ? walkStep(part.model, { ...(state.walk ?? walkStart()), arrived: false }, fix, level) : { state: state.walk ?? walkStart(), events: [] };
     const following = parts[state.index + 1];
