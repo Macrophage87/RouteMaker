@@ -6,9 +6,14 @@ tests/data/transit (Metrobus B10: Lincoln Park 1001, Stanton Park 1002, Union St
 
 from __future__ import annotations
 
+import email.message
+import io
 import json
+import logging
+import re
 import urllib.error
 import urllib.request
+import urllib.response
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -281,8 +286,132 @@ def test_every_configured_feed_is_https_credited_and_its_key_documented() -> Non
         assert config.credit, config.system
         assert config.url in sources, config.system
         if config.key_env:
-            assert config.key_header, config.system
+            # The header, or the address only where the agency documents no header.
+            assert bool(config.key_header) != bool(config.key_param), config.system
             assert config.key_env in operations, config.system
+
+
+def test_the_feeds_written_down_for_systems_not_on_the_map_yet_are_ready_to_paste(
+    tmp_path,
+) -> None:
+    sources = (REPO / "docs" / "SOURCES.md").read_text()
+    blocks = [json.loads(f"{{{b}}}") for b in re.findall(r'^"live": \{.*\}$', sources, re.M)]
+    systems = [{"id": f"s{i}", **block} for i, block in enumerate(blocks)]
+    path = tmp_path / "systems.json"
+    path.write_text(json.dumps({"systems": systems}))
+    mta, rail, bus = live_arrivals.feeds(path).values()
+    live_arrivals.feeds.cache_clear()
+    assert (mta.url, mta.key_env, mta.key_param) == (BUSTIME.url, "MTA_BUS_API_KEY", "key")
+    assert mta.credit == "Data: MTA, may not be real time"
+    for config, login in ((rail, "njt-rail"), (bus, "njt-bus")):
+        assert config.login == login and config.credit == "Data: NJ TRANSIT, may not be real time"
+        login_url = live_arrivals.njt_token.SERVICES[login].login_url
+        assert live_arrivals._allowed(login_url, live_arrivals.allowed_hosts({"s": config}))
+    # None of them is on until its system joins the map.
+    assert not {mta.url, rail.url, bus.url} & {c.url for c in live_arrivals.feeds().values()}
+
+
+# --- A key that can only go in the address (MTA BusTime) -----------------------------------------
+
+BUSTIME = live_arrivals.FeedConfig(
+    "wmata-bus",
+    "https://gtfsrt.prod.obanyc.com/tripUpdates",
+    "Data: MTA, may not be real time",
+    key_env="MTA_BUS_API_KEY",
+    key_param="key",
+)
+SECRET = "s3cret &/key"
+
+
+def reply(url: str, code: int, body: bytes = b"", **headers) -> urllib.response.addinfourl:
+    message = email.message.Message()
+    for name, value in headers.items():
+        message[name] = value
+    out = urllib.response.addinfourl(io.BytesIO(body), message, url, code)
+    out.msg = "reply"
+    return out
+
+
+def test_a_key_the_agency_takes_only_in_the_address_joins_it_at_the_request(
+    schedule, settings
+) -> None:
+    configs = {"wmata-bus": BUSTIME}
+    body = feed(trip("b1", stop("1002", int(NOW) + 120), stop("1003", int(NOW) + 300)))
+    found, fetch = arrivals(schedule, body, configs=configs)
+    assert found == [] and fetch.asked == []  # no key, no feed
+    settings.MTA_BUS_API_KEY = SECRET
+    fetch = Fetcher(body)
+    feeds = live_arrivals.Feeds(fetch=fetch, clock=Clock(), configs=lambda: configs)
+    found = live_arrivals.arrivals(schedule, STANTON, True, NOW, feeds, configs)
+    assert fetch.asked == [(BUSTIME.url + "?key=s3cret+%26%2Fkey", {})]
+    # The caches and the answer know the feed by its bare address; its credit is as written.
+    assert set(feeds._good) == set(feeds._tried) == set(feeds._locks) == {BUSTIME.url}
+    out = live_arrivals.as_out(found[0], NOW)
+    assert out["credit"] == "Data: MTA, may not be real time" and "s3cret" not in str(out)
+
+
+@pytest.mark.parametrize(
+    ("answer", "said"),
+    [
+        (lambda url: reply(url, 403), "HTTP 403"),
+        (lambda url: reply(url, 500, url.encode()), "HTTP 500"),
+        (lambda url: reply(url, 302, Location=url.replace("gtfsrt", "evil")), "URLError"),
+        (lambda url: reply(url, 302, Location=url), "HTTP 302"),  # round and round
+        (lambda url: reply(url, 200, url.encode()), ""),
+        (lambda url: ValueError(url), "ValueError"),
+        (lambda url: OSError(url), "OSError"),
+    ],
+)
+def test_a_key_in_the_address_is_never_said(settings, monkeypatch, caplog, answer, said) -> None:
+    settings.MTA_BUS_API_KEY = SECRET
+    asked = []
+
+    def https_open(self, request):
+        asked.append(request.full_url)
+        found = answer(request.full_url)
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+    monkeypatch.setattr(urllib.request.HTTPSHandler, "https_open", https_open)
+    feeds = live_arrivals.Feeds(clock=Clock(), configs=lambda: {"wmata-bus": BUSTIME})
+    with caplog.at_level(logging.DEBUG):
+        assert feeds.reading(BUSTIME) is None
+    assert asked and all(url.startswith(BUSTIME.url + "?key=s3cret") for url in asked)
+    assert "live arrivals: wmata-bus: " in caplog.text and said in caplog.text
+    assert "s3cret" not in caplog.text and "?key" not in caplog.text
+
+
+def test_a_feed_several_systems_share_is_fetched_once_and_names_only_their_own_routes(
+    schedule,
+) -> None:
+    body = feed(
+        trip("b1", stop("1002", int(NOW) + 120), stop("1003", int(NOW) + 300)),
+        # Another borough's bus at the same stop.
+        trip("m1", stop("1002", int(NOW) + 180), stop("1003", int(NOW) + 360), route="M60"),
+    )
+    six = {f"borough-{n}": replace(CONFIGS["wmata-bus"], system=f"b{n}") for n in range(5)}
+    found, fetch = arrivals(schedule, body, configs=CONFIGS | six)
+    assert [(a.route, len(a.at)) for a in found] == [("B10", 1)]
+    # A feed of one system's own still names a bus by its stops where its route id is unknown.
+    assert [len(a.at) for a in arrivals(schedule, body)[0]] == [2]
+    feeds = live_arrivals.Feeds(fetch=(once := Fetcher(body)), clock=Clock())
+    assert len({id(feeds.reading(c)) for c in six.values()}) == 1
+    assert len(once.asked) == len(fetch.asked) == 1
+
+
+def test_a_stop_with_no_data_has_no_live_time_but_still_says_the_way(schedule) -> None:
+    # NO_DATA (relation 2): the stop is named, with no arrival or departure.
+    no_data = gtfs_rt._put(2, gtfs_rt._put(4, "1003") + gtfs_rt._put(5, 2))
+    first = gtfs_rt._put(
+        2, gtfs_rt._put(3, gtfs_rt._put(2, int(NOW) + 120)) + gtfs_rt._put(4, "1002")
+    )
+    descriptor = gtfs_rt._put(1, gtfs_rt._put(1, "b1") + gtfs_rt._put(5, "B10"))
+    entity = gtfs_rt._put(1, "1") + gtfs_rt._put(3, descriptor + first + no_data)
+    body = feed() + gtfs_rt._put(2, entity)
+    assert "1003" not in live_arrivals.index(gtfs_rt.parse(body)).at_stop
+    found, _ = arrivals(schedule, body)
+    assert [(a.route, a.toward) for a in found] == [("B10", "Union Station Bus Bay")]
 
 
 # --- The card's answer ---------------------------------------------------------------------------

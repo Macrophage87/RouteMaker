@@ -256,7 +256,8 @@ tombstones, the stored tombstone is the HMAC and nothing else, and there is no
 second key path. See docs/DEVELOPMENT.md, "`KEY_ENCRYPTION_KEY` — required, no
 default", for what a rotation would silently do. It also derives the keys riders'
 Garmin and Wahoo tokens are encrypted under (`core.garmin`, `core.wahoo`): after a change no token
-decrypts, each connection ends at its next use, and riders connect again.
+decrypts, each connection ends at its next use, and riders connect again. NJ TRANSIT's daily token
+(`core.njt_token`) is sealed the same way; one that does not open is replaced by a new login.
 
 **`DISCORD_CLIENT_SECRET`: rotate it at Discord first, then here, then
 `up -d`.** It is not one of the four generated values — it is issued by the
@@ -339,6 +340,15 @@ card (v0.46.0, core/live_arrivals.py). Optional (empty, those cards say schedule
 times), held by `api` alone, sent only as the `Authorization` header and never
 logged; nothing is stored under it. A rotation costs at most those live arrivals
 until `api` is recreated.
+
+**`MTA_BUS_API_KEY`, `NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD`: rotate at the agency, then
+here, then `up -d api`.** The owner's key for New York's buses and account for NJ TRANSIT's live
+arrivals on a stop's card (core/live_arrivals.py). No system uses them until its area joins the
+map. Optional (empty, those cards say scheduled times), held by `api` alone and never logged. The
+MTA's key goes in the feed's address, the only way the MTA documents, over HTTPS. NJ TRANSIT's
+name and password are sent only to its login; the day's token is kept in the database, sealed
+under a subkey of `KEY_ENCRYPTION_KEY`, and stays in use after a rotation until it is refused or
+23 hours old. A rotation costs at most those live arrivals until `api` is recreated.
 
 **`NPS_API_KEY`: rotate it at developer.nps.gov, then here, then `up -d
 worker`.** The owner's key for National Park Service alerts on the closures
