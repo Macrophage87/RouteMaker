@@ -38,13 +38,14 @@ MAX_TILES = 16
 # The archive's tiles and directories are at most this big; past it, the archive is taken as broken.
 MAX_READ = 8 << 20
 
-# The colours: namedFlavor("light") of @protomaps/basemaps, as the app's map, with roads a little
-# stronger so they show at a chat app's thumbnail size.
+# The colours: the app's light map (frontend/src/lib/lightGround.ts: water, park_b, wood_b and
+# scrub_b; the owner, 2026-12-24), with roads a little stronger so they show at a chat app's
+# thumbnail size.
 EARTH = (226, 223, 218)
-WATER = (128, 222, 234)
-PARK = (156, 211, 180)
-WOOD = (160, 217, 160)
-GREEN_SOFT = (207, 221, 213)
+WATER = (176, 200, 224)
+PARK = (185, 203, 182)
+WOOD = (203, 221, 195)
+GREEN_SOFT = (206, 222, 197)
 ROAD = (255, 255, 255)
 ROAD_CASING = (200, 196, 188)
 PATH = (247, 245, 240)

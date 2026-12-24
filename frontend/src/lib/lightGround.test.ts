@@ -32,17 +32,42 @@ test("the base map draws the ground, and its background is the earth, so there i
   }
 });
 
-test("with the accessibility switch woods, grass, parks and water stand off the land", () => {
-  const colours = lightColours(true);
-  for (const key of ["wood_b", "scrub_b", "park_b", "water"] as const) assert.ok(contrastRatio(colours[key], colours.earth) >= 1.2, key);
+// The build of 2026-12-24: the first quiet park put LTS 1.5 at 5.2 for a deuteranope (7.9 on Protomaps' park).
+test("the calm levels are 10 CIEDE2000 or more off parks, woods, grass and water, or no nearer than on Protomaps', in every color vision", () => {
+  const before = namedFlavor("light");
+  for (const strong of [false, true]) {
+    const colours = lightColours(strong);
+    const tiers = tiersFor(strong ? "cvd" : "twotone", strong);
+    const fills = [tiers[0].color, tiers[0].half?.color, tiers[1].color].filter(Boolean) as string[];
+    for (const key of ["park_b", "wood_b", "scrub_b", "water"] as const) {
+      for (const fill of fills) {
+        for (const vision of VISIONS) {
+          const off = (ground: string) => deltaE2000(simulate(fill, vision), simulate(ground, vision));
+          // LTS 1 on the default woods is 9.6 for a protanope: any greener and LTS 1.5 is under 9.6 for a deuteranope.
+          const least = key === "wood_b" && !strong ? 9.5 : 10;
+          assert.ok(off(colours[key]) >= Math.min(least, off(before[key])) - 0.05, `${fill} on ${key} ${colours[key]}, ${vision}: ${off(colours[key])}`);
+        }
+      }
+    }
+  }
+});
+
+test("parks and water stand off the land as Protomaps' do or more, and with the accessibility switch woods and grass too", () => {
+  const before = namedFlavor("light");
+  for (const strong of [false, true]) {
+    const colours = lightColours(strong);
+    for (const key of strong ? (["park_b", "water", "wood_b", "scrub_b"] as const) : (["park_b", "water"] as const)) {
+      assert.ok(contrastRatio(colours[key], colours.earth) >= contrastRatio(before[key], before.earth), `${key} ${strong}`);
+    }
+  }
 });
 
 test("LTS 1 stands off the water better than off Protomaps' in the color vision that tells them apart least, its dark edge 4:1 or more there", () => {
-  const water = lightColours(false).water;
+  const water = lightColours(true).water;
   const least = (line: string, ground: string) => Math.min(...VISIONS.map((v) => deltaE2000(simulate(line, v), simulate(ground, v))));
   const calm = tiersFor("cvd", true)[0];
   assert.ok(least(calm.color, water) > least(calm.color, namedFlavor("light").water) + 3);
-  for (const palette of ["twotone", "cvd"]) for (const strong of [false, true]) assert.ok(contrastRatio(tiersFor(palette, strong)[0].casing, water) >= 4, palette);
+  for (const palette of ["twotone", "cvd"]) for (const strong of [false, true]) assert.ok(contrastRatio(tiersFor(palette, strong)[0].casing, lightColours(strong).water) >= 4, palette);
 });
 
 test("the route, the index contours, and a closed or wilderness area's edge on its own tint are 3:1 or more on every ground", () => {

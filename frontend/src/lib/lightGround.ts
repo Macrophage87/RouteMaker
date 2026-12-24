@@ -5,24 +5,28 @@
  * `zoo` is military land too, and the background is the earth's, so the map has no second edge where the archive ends.
  * The water names (`ocean_label`) are the map's own (stressStyle.js OTHER_LABEL), for the share card, which keeps
  * Protomaps' labels: its blue is 1.9:1 on this water.
+ *
+ * The greens and blue were searched, not picked by eye (2026-12-24): the calm levels' fills (LTS 1, 1.5, 2) are CIEDE2000 10
+ * or more from each, or as far as on Protomaps' own, in normal, protan, deutan and tritan vision (LTS 1 on woods apart: 9.6
+ * for a protanope), parks and water stand off the land as they did or more, and the Penn Line's gold keeps 3:1 on all.
  */
 import { namedFlavor, type Flavor } from "@protomaps/basemaps";
 
 const GROUND: Partial<Flavor> = {
-  water: "#a6cbe3",
-  park_b: "#b2d2ac",
-  wood_b: "#cbddc4",
-  scrub_b: "#d2e0cb",
+  water: "#b0c8e0",
+  park_b: "#b9cbb6",
+  wood_b: "#cbddc3",
+  scrub_b: "#cedec5",
   industrial: "#dbdad6",
   zoo: "#d9dcd3",
   ocean_label: "#1e3a8a",
 };
 
 /**
- * With the accessibility switch, or a system asking for more contrast, woods and grass stand off the land as they did
- * (1.2:1; the quiet ones are 1.08 and 1.04). The water is the same: any darker and the Penn Line's gold is under 3:1.
+ * With the accessibility switch, or a system asking for more contrast: searched alike against that palette's blues, each
+ * ground 1.26:1 or more off the land, as Protomaps' are. The water is a clearer blue: LTS 1 there is a pale one.
  */
-const STRONG_GROUND: Partial<Flavor> = { wood_b: "#b4d3a8", scrub_b: "#bcd3b6" };
+const STRONG_GROUND: Partial<Flavor> = { water: "#98cbf3", park_b: "#b6cca6", wood_b: "#b8cfa4", scrub_b: "#b8cbae" };
 
 export function lightColours(strong: boolean): Flavor {
   const light = namedFlavor("light");
