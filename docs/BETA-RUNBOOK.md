@@ -1746,10 +1746,10 @@ What is posted, each as one short message starting "RouteMaker beta:":
   @everyone, @here and All Roles" there; without the last, alerts post but don't ping.
 - **Tags**: alerts tag @everyone (the owner, 2026-12-23, so a night alert reaches his phone); the
   daily post, routine posts (scorecard, a deploy only waiting or held), clears and notes
-  don't. A `check_operations` alert tags only when the backup is at risk (`nightly_backup` stale
-  or wedged). It leaves out failed jobs whose task has succeeded since (the operations page
-  still lists them) and a new task before its first run. `$RM_STATE/alert-tag` changes it:
-  `none`, or a user as `<@ID>`.
+  don't. A `check_operations` alert tags only when backups are at risk: `nightly_backup` stale or
+  wedged, or the worker stopped or its `worker_heartbeat` stale (a dead worker makes none).
+  It leaves out failed jobs whose task has succeeded since (the operations page still lists
+  them) and a new task before its first run. `$RM_STATE/alert-tag` changes it: `none`, or a user as `<@ID>`.
 - **The riders' status line** (the owner, 2026-11-12: one line in Go and Plan, only while
   degraded). The release agent writes `$RM_DATA/status/status.json` as `{"state": "updating"}`
   from the moment it stops the api until its pass ends; the same check writes

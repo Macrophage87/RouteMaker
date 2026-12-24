@@ -350,7 +350,8 @@ Setting line) from U.S. Census blocks and jobs files, for every area it builds, 
 OpenStreetMap. If that fails, the map is built with the setting file already installed.</li>
 <li><strong>Memory.</strong> The rebuild's parallel steps read packed copies of the road data instead of each
 copying it. On test data shaped like the rebuild's, two steps' extra memory fell from about 1.4 to 0.3 GB and from
-2.3 to 0.35 KB a road (not yet measured on a full build); the map made is the same.</li>
+2.3 to 0.35 KB a road; the map made is the same. On full builds, the stages that make the map peaked at about
+23 GB on December 23, 2026, against about 28 GB on December 18.</li>
 <li><strong>Ratings changed meanwhile.</strong> Before a map built on the rented machine goes live, a fingerprint
 of every approved rating, hashed row by row and then in blocks of 10,000, is compared with the one taken when the
 inputs were sent, so a rating changed at home in between is not lost.</li>
@@ -507,7 +508,7 @@ requests, served by the web server.</li>
 """
 
 LIVE = f"""<h2 id="live">Live data</h2>
-<p>Closures, bikeshare docks, transit and park alerts are read by the server, from every 45 seconds to every 6 hours, and cached, so your browser talks only to RouteMaker.</p>
+<p>Closures, bikeshare docks, transit and park alerts are read by the server, from every 30 seconds to every 6 hours, and cached, so your browser talks only to RouteMaker.</p>
 {fig.LIVE_FLOW}<div class="table-wrap" tabindex="0" role="region" aria-label="Live data and how often it is read">
 <table>
 <caption>Live data and how often it is read</caption>
@@ -696,7 +697,7 @@ to do everything. Thousands of automated tests guard each release.</p>
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
 <li><strong>Tests</strong> (counted on this release's code): about 15,000 Python tests, run against a real PostGIS
-database, and about 5,400 front-end tests in some 490 files, run in Node. A browser check drives the app in Chromium
+database, and about 5,600 front-end tests in some 510 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run {c("rm_scorecard")}. It reports;
