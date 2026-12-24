@@ -2712,8 +2712,10 @@ export function RideMode({
       }
       if (sayWhereNext.current && out.state.progressM !== null) {
         sayWhereNext.current = false;
-        // Past the line, the part followed now, as Where am I? answers: never the line's "You have arrived" mid-trip.
-        announcer.current?.answer(rideWhere(out.state.arrived, onwardParts, onwardRef.current, () => lineWhere(out.state)).spoken);
+        // Past the line, the part followed now, as Where am I? answers: never the line's "You have arrived" mid-trip, nor
+        // with the ride after the train about to start.
+        const rideNext = out.state.arrived && restNextRef.current && !onwardActive(onwardParts, onwardRef.current);
+        if (!rideNext) announcer.current?.answer(rideWhere(out.state.arrived, onwardParts, onwardRef.current, () => lineWhere(out.state)).spoken);
       }
     },
     [gate, replan, say, notify, checkCueSheet, approach, trip, takeOther, stopName, arrivingAt, followOnward, rideToStart, keepLeft, loopRide, onwardParts, partsBefore, lineWhere],

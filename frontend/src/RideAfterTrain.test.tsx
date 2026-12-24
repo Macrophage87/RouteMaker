@@ -210,7 +210,7 @@ test("put away on the train and opened again on the street: no Resume, nothing s
     assert.equal(pausedShown(r), false);
     await r.go(spot(0, 60), spot(0, 90), 1.3);
     const said = r.said.slice(before);
-    assert.ok(!said.some((line) => /get off|about now|next stop|paused/i.test(line)), said.join(" | "));
+    assert.ok(!said.some((line) => /get off|about now|next stop|paused|arrived/i.test(line)), said.join(" | "));
     assert.equal(r.rests.length, 1);
   } finally {
     await r.done();
