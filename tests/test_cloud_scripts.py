@@ -918,6 +918,62 @@ def test_a_stage_of_another_commit_is_not_carried_on(fake, home) -> None:
     assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 1
 
 
+def with_area_files(home, *names: str) -> None:
+    areas = home[0] / "src" / "config" / "areas"
+    areas.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        (areas / f"{name}.json").write_text("{}")
+
+
+def test_send_with_areas_builds_them_and_leaves_the_live_env_alone(fake, home) -> None:
+    """A trial of areas the live map does not serve yet (2026-12-24, the rest of Virginia, West
+    Virginia and the Delmarva): --areas goes to the box in MANIFEST.txt; .env is not edited."""
+    live, _ = home
+    with open(live / ".env", "a") as env:
+        env.write("RM_COVERAGE_AREAS=dc-baltimore,virginia\n")
+    env_before = (live / ".env").read_text()
+    with_area_files(home, "virginia", "virginia-rest", "west-virginia")
+
+    done = send(fake, home, "--areas", "dc-baltimore,virginia,virginia-rest,west-virginia")
+
+    assert done.returncode == 0, done.stderr
+    manifest = (fake.in_bucket("in") / "MANIFEST.txt").read_text()
+    assert "\nareas=dc-baltimore,virginia,virginia-rest,west-virginia\n" in manifest
+    assert (live / ".env").read_text() == env_before
+
+
+def test_send_with_areas_carries_on_only_with_the_same_areas(fake, home) -> None:
+    with_area_files(home, "virginia-rest")
+    assert send(fake, home, "--areas", "dc-baltimore,virginia-rest").returncode == 0
+
+    same = send(fake, home, "--areas", "dc-baltimore,virginia-rest")
+    assert same.returncode == 0, same.stderr
+    assert "no new dump" in same.stdout + same.stderr
+    other = send(fake, home)  # .env's areas: the home area alone
+
+    assert other.returncode == 2
+    assert "was dumped at another commit or for other areas" in other.stderr
+    assert sum(line.startswith("ship-db") for line in fake.calls().splitlines()) == 1
+
+
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [
+        ("dc-baltimore,atlantis", "names atlantis, which has no src/config/areas/atlantis.json"),
+        ("dc-baltimore,,virginia", "is not a comma-separated list"),
+        ("dc-baltimore;virginia", "is not a comma-separated list"),
+    ],
+)
+def test_send_refuses_areas_it_cannot_build(fake, home, given, said) -> None:
+    with_area_files(home, "virginia")
+
+    done = send(fake, home, "--areas", given)
+
+    assert done.returncode == 2
+    assert said in done.stderr
+    assert not any(line.startswith("ship-db") for line in fake.calls().splitlines())
+
+
 def test_send_with_sudo_refused_reads_and_sends_nothing(fake, home) -> None:
     (fake.dir / "sudo_refused").touch()
 

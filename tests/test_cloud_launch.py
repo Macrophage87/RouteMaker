@@ -1446,6 +1446,21 @@ def test_a_send_that_stops_names_the_same_launch_to_carry_it_on(fake) -> None:
     assert not fake.called("start-instances")
 
 
+def test_areas_go_to_the_send_and_stay_in_the_carry_on_line(fake) -> None:
+    """--areas names a trial's areas without editing the live .env; a stopped send carries on
+    with the same areas."""
+    (fake.dir / "send-inputs.sh.fails").touch()
+
+    done = fake.run("--bucket", "my-bucket", "--areas", "dc-baltimore,virginia-rest")
+
+    assert done.returncode == 1
+    (sent,) = fake.called("send-inputs.sh")
+    assert "--areas dc-baltimore,virginia-rest" in sent
+    url = re.search(r"run (cloud-\d{8}) at (s3://\S+);", done.stdout).group(2)
+    line = f"scripts/cloud/launch.sh --areas dc-baltimore,virginia-rest {url}"
+    assert f"the box was not started. Carry on with: {line}" in done.stderr
+
+
 def test_a_network_that_does_not_answer_stops_before_anything_is_sent(fake) -> None:
     (fake.dir / "net_down").touch()
 

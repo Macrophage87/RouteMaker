@@ -10720,6 +10720,12 @@ the defaults, so build those here.
    uncommitted changes to tracked files (the box builds the commit, not the working
    tree) unless `--allow-dirty`.
 
+   The box builds the areas in `MANIFEST.txt`'s `areas=` line: `RM_COVERAGE_AREAS` from the
+   live `.env`, or `--areas a,b,c` (on `send-inputs.sh` or `launch.sh`) for a trial of areas
+   the live map does not serve yet, leaving `.env` alone. Each name needs its
+   `src/config/areas/<name>.json`. Carry a stopped send on with the same `--areas`; a stage
+   dumped for other areas is refused.
+
 2. **On the box:** start it, open **Connect, Session Manager**, then
 
    ```sh

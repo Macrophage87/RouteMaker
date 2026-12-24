@@ -78,6 +78,10 @@
 #   --repo-url URL       the box's clone of the repository
 #                        [https://github.com/Macrophage87/RouteMaker.git]
 #   --allow-dirty        passed to send-inputs.sh
+#   --areas LIST         passed to send-inputs.sh: the areas to build, comma-separated, in place
+#                        of RM_COVERAGE_AREAS in --live-dir's .env (a trial of areas the live
+#                        map does not serve yet; the live .env is left alone). Kept in the
+#                        carry-on commands, so a stopped send goes on with the same areas
 #   --allow-commit SHA   build SHA although this checkout (--live-dir) is on another commit;
 #                        without it, inputs whose MANIFEST.txt names another commit than the
 #                        checkout's HEAD are refused (a numbered test), as the import at the
@@ -156,7 +160,7 @@ repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
 fresh=0 contours=0 photon=0 census=0 notes=0
-rebuild_memory="" deadline_hours="" allow_commit="" allow_mismatch=0
+rebuild_memory="" deadline_hours="" allow_commit="" allow_mismatch=0 areas=""
 given=("$@")
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -179,6 +183,7 @@ while [ $# -gt 0 ]; do
 		--allow-commit) [ $# -ge 2 ] || die "$1 needs a value"; allow_commit=$2; shift 2 ;;
 		--allow-sha-mismatch) allow_mismatch=1; shift ;;
 		--allow-dirty) allow_dirty=1; shift ;;
+		--areas) [ $# -ge 2 ] || die "$1 needs a value"; areas=$2; shift 2 ;;
 		--no-send) send=0; shift ;;
 		--attach)
 			[ $# -ge 2 ] || die "$1 needs the RUN_URL of the run on the box"
@@ -335,7 +340,7 @@ while [ "$i" -lt "${#given[@]}" ]; do
 		--no-send | --dry-run | --resumed) i=$((i + 1)) ;;
 		--attach | --keep-resuming) i=$((i + 2)) ;;
 		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours | \
-			--rebuild-memory | --deadline-hours | --allow-commit)
+			--rebuild-memory | --deadline-hours | --allow-commit | --areas)
 			kept+=("$a" "${given[$((i + 1))]}"); i=$((i + 2)) ;;
 		-*) kept+=("$a"); i=$((i + 1)) ;;
 		*) i=$((i + 1)) ;; # RUN_URL
@@ -787,6 +792,7 @@ elif [ "$send" = 1 ]; then
 	note "sending the inputs (send-inputs.sh). If this stops (a PC restart), carry on with: $(again)"
 	sargs=("${passed[@]}")
 	[ "$allow_dirty" = 0 ] || sargs+=(--allow-dirty)
+	[ -z "$areas" ] || sargs+=(--areas "$areas")
 	script "$SEND" "${sargs[@]}" "$url" ||
 		fail "send-inputs.sh failed; the box was not started. Carry on with: $(again)"
 else

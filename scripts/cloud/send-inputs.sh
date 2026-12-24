@@ -41,6 +41,12 @@
 #
 # Options:
 #   --live-dir DIR   the live stack's checkout: .env and the commit [this repository]
+#   --areas LIST     the areas to build, comma-separated (e.g.
+#                    dc-baltimore,virginia,virginia-rest) [RM_COVERAGE_AREAS in .env]: for a
+#                    trial build of areas the live map does not serve yet, without editing the
+#                    live .env. Each must be dc-baltimore or have src/config/areas/<name>.json in
+#                    the checkout. Give the same list again to carry a stopped send on; a stage
+#                    or run dumped for other areas is refused, as with .env
 #   --stage DIR      where the files are assembled [~/cloud-runs/<run>/in]
 #   --profile NAME   the AWS CLI profile (`aws login --remote --profile NAME` first)
 #   --reference-dir DIR
@@ -80,10 +86,11 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 die() { sf_fail_open; echo "send-inputs: $*" >&2; exit 2; }
 note() { echo "send-inputs: $*"; }
 live_dir=$(cd "$here/../.." && pwd)
-stage="" profile="" allow_dirty=0 transfer=1 url="" reference_dir="" old=""
+stage="" profile="" allow_dirty=0 transfer=1 url="" reference_dir="" old="" areas_given=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--live-dir) [ $# -ge 2 ] || die "$1 needs a value"; live_dir=$2; shift 2 ;;
+		--areas) [ $# -ge 2 ] || die "$1 needs a value"; areas_given=$2; shift 2 ;;
 		--stage) [ $# -ge 2 ] || die "$1 needs a value"; stage=$2; shift 2 ;;
 		--profile) [ $# -ge 2 ] || die "$1 needs a value"; profile=$2; shift 2 ;;
 		--reference-dir) [ $# -ge 2 ] || die "$1 needs a value"; reference_dir=$2; shift 2 ;;
@@ -128,9 +135,19 @@ for key in COVERAGE_POLYGON ROUTEMAKER_LIVE_SCHEMA ROUTEMAKER_STAGING_SCHEMA; do
 done
 # The map's areas (config.settings.COVERAGE_AREAS) go to the box in MANIFEST.txt, so it
 # builds the areas this deployment serves; unset is the home area alone.
-areas=$(sed -n 's/^RM_COVERAGE_AREAS=//p' "$env_file" | tail -n1 | tr -d "\"'")
-areas=${areas:-dc-baltimore}
-case "$areas" in *[!a-z,-]*) die "RM_COVERAGE_AREAS in $env_file is not a list of area names" ;; esac
+# --areas names them instead, for a trial of areas the live map does not serve yet.
+if [ -n "$areas_given" ]; then
+	areas=$areas_given
+	case "$areas" in *[!a-z,-]* | ,* | *, | *,,*) die "--areas is not a comma-separated list of area names: $areas" ;; esac
+	for name in ${areas//,/ }; do
+		[ "$name" = dc-baltimore ] || [ -f "$live_dir/src/config/areas/$name.json" ] ||
+			die "--areas names $name, which has no src/config/areas/$name.json in $live_dir"
+	done
+else
+	areas=$(sed -n 's/^RM_COVERAGE_AREAS=//p' "$env_file" | tail -n1 | tr -d "\"'")
+	areas=${areas:-dc-baltimore}
+	case "$areas" in *[!a-z,-]*) die "RM_COVERAGE_AREAS in $env_file is not a list of area names" ;; esac
+fi
 [ -d "$data_root" ] || die "DATA_ROOT $data_root does not exist"
 
 # --- sending: every S3 call is tried again; used by the send and by --restamp ----------
@@ -348,7 +365,7 @@ if [ -n "$old" ]; then
 	old_commit=$(sed -n 's/^commit=//p' "$stage/old-MANIFEST.txt" | tail -n1)
 	[[ "$old_commit" =~ ^[0-9a-f]{40}$ ]] || die "$old_url/in/MANIFEST.txt names no commit"
 	[ "$(sed -n 's/^areas=//p' "$stage/old-MANIFEST.txt" | tail -n1)" = "$areas" ] ||
-		die "run $old_run was dumped for other areas than RM_COVERAGE_AREAS ($areas); send the inputs again"
+		die "run $old_run was dumped for other areas than this send's ($areas); send the inputs again"
 	sf_pass
 	# The dump restores into this commit's database: refused when anything that shapes the
 	# dump or that database changed in between (any migration: stricter than needed).
