@@ -339,6 +339,9 @@ export const STOKER_MIN_M = 90;
 export const WALK_ADVANCE_MIN_M = 60;
 export const WALK_PREPARE_MIN_M = 20;
 export const WALK_NOW_M = 6;
+/** A walk's second cue goes by no faster pace than this (a run): a walk begun off a ride has the ride's speed at first, and
+ * its first turn was warned of twice, 4 s apart (2026-12-24). Our default, unmeasured. */
+export const WALK_PACE_MAX_MS = 3;
 /**
  * A turn due (its "now") within this of reaching a stop, at the rider's speed, is said in the stop's own sentence: after
  * it, only "Left now" was left time for (the cue bench: 75 ft after a stop, at 12 mph). The stop's side, on the card on
@@ -1977,7 +1980,7 @@ export function phasesFor(level: Verbosity, cue: Cue, speedMs: number, onFoot = 
   // A destination across a busy road (D26): said early too, at every level that says more than arrival.
   if (cue.kind === "end" && cue.farSide && level !== "quiet") return [{ phase: "advance", withinM: advance }, { phase: "arrive", withinM: ARRIVE_M }];
   if (cue.kind === "stop" || cue.kind === "end") return [{ phase: "arrive", withinM: ARRIVE_M }];
-  const prepare = Math.max(onFoot ? WALK_PREPARE_MIN_M : PREPARE_MIN_M, PREPARE_S * v);
+  const prepare = onFoot ? Math.max(WALK_PREPARE_MIN_M, PREPARE_S * Math.min(v, WALK_PACE_MAX_MS)) : Math.max(PREPARE_MIN_M, PREPARE_S * v);
   const ahead = Math.max(STOKER_MIN_M, STOKER_S * v);
   const now = Math.max(onFoot ? WALK_NOW_M : NOW_M, NOW_S * v);
   if (cue.joined) return [{ phase: "now", withinM: now }];

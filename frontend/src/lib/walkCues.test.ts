@@ -175,3 +175,17 @@ test("a corner passed twice: the turn is on the pass that bends its way, after t
   };
   assert.deepEqual(walkModel(path)!.cues.filter((c) => c.kind === "turn").map((c) => Math.round(c.atM)), [60]);
 });
+
+test("a walk begun at riding speed says its first turn's warning once, not twice seconds apart (2026-12-24)", () => {
+  const north = (m: number): [number, number] => [-77.05, 38.9 + m / 111_195];
+  const model = walkModel({ coordinates: [north(0), north(40), [-77.049, north(40)[1]]], turns: [{ movement: "right", street: null, point: north(40) }] } as never)!;
+  let state = walkStart();
+  const said: string[] = [];
+  // Off the end of the ride at 12 mph, stopping there.
+  for (const [i, m] of [0, 0, 0, 0, 0, 0].entries()) {
+    const out = walkStep(model, state, { point: north(m), accuracyM: 5, speedMs: i < 4 ? 5.36 : 0, headingDeg: 0, at: i * 1000 } as never, "full");
+    state = out.state;
+    said.push(...out.events.map((e) => e.spoken));
+  }
+  assert.deepEqual(said, ["In 130 feet, right."]);
+});
