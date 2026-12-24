@@ -59,6 +59,8 @@ export interface OnBoardLeg {
   track?: LonLat[] | null;
   /** The plan's seconds from the stop to get off to the trip's end (the walks, waits and rides after it); null: not known. */
   afterS?: number | null;
+  /** The train to change to at the stop to get off ("Red Line", lib/onward.ts); absent where no other follows there. */
+  change?: string;
 }
 
 export interface OnBoardState {
@@ -248,8 +250,12 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
   const off = leg.stops[last].name;
   if (next.boardedAt !== null && (next.left ?? -1) >= last - 1 && !next.saidNext && next.at < last) {
     next.saidNext = true;
+    const change = leg.change ? { line: leg.change } : null;
     if (estimated) said.push(t("Next stop should be {name}, by the timetable. Get off there.", { name: off }));
+    else if (change && !leg.bus) said.push(t("Next stop: {name}. Change to the {line} there.", { name: off, ...change }));
     else said.push(leg.bus ? t("Next stop: {name}. Press the stop button to get off there.", { name: off }) : t("Next stop: {name}. Get off there.", { name: off }));
+    // Off a bus, or by the timetable alone: the change after that line.
+    if (change && (estimated || leg.bus)) said.push(t("Change to the {line} there.", change));
   }
   if (next.boardedAt !== null && next.at >= last) {
     next.done = true;

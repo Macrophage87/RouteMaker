@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
+import { buzzPattern } from "./lib/cueTone.ts";
 import { click } from "./testSupport/render.ts";
 import { spot, trainRide } from "./testSupport/trainRide.tsx";
 
@@ -144,5 +145,18 @@ test("a destination inside the station's circle is still arrived at", async () =
     assert.ok(r.said.some((line) => /arrived/i.test(line)), r.said.join(" | "));
   } finally {
     await r.done();
+  }
+});
+
+test("the next stop is the rider's: said, with one long buzz; none with the output Neither", async () => {
+  for (const output of ["voice", "neither"] as const) {
+    const r = await trainRide({ output });
+    try {
+      await r.go(spot(-2900), spot(-300), 25);
+      assert.deepEqual(r.buzzed, output === "voice" ? [buzzPattern("left")] : []);
+      if (output === "voice") assert.equal(r.said.filter((line) => line === "Next stop: Penn. Get off there.").length, 1, r.said.join(" | "));
+    } finally {
+      await r.done();
+    }
   }
 });

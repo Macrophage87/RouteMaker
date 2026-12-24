@@ -20,11 +20,12 @@ export const CARRIED_MS = 90_000;
 /** How far apart the two fixes are that a speed is worked out from, where they have none of their own. Our default, unmeasured. */
 const SPEED_OVER_MS = 5_000;
 
-/** The stop a ride came from, kept with the ride (lib/rideResume.ts): where, when the ride from it began, and whether its circle has been left. */
+/** The stop a ride came from, kept with the ride (lib/rideResume.ts): where, when the ride from it began, whether its circle has been left, and its name. */
 export interface FromStation {
   point: LonLat;
   at: number;
   left?: boolean;
+  name?: string;
 }
 
 export interface StationQuiet {

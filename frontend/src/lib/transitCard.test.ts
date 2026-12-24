@@ -67,7 +67,7 @@ test("on board: the time and stops to the stop to get off, counting down; then '
   assert.equal(near.body, "Union Station");
 });
 
-test("a transfer: the card stays up on the walk between two trains, with the next one's departure; none after the last", () => {
+test("a transfer: the card stays up on the walk between two trains, with the next one's departure", () => {
   const second = onBoardLeg({ ...STEP, mode: "bus", lines: ["Bus 80"], system: "Metrobus", toward: "Kennedy Center", every_min: 12 })!;
   const walk = { kind: "walk", model: null, to: null, seconds: 300 } as unknown as OnwardPart;
   const parts: OnwardPart[] = [{ kind: "transit", leg: LEG }, walk, { kind: "transit", leg: second }, walk];
@@ -78,9 +78,19 @@ test("a transfer: the card stays up on the walk between two trains, with the nex
   assert.equal(transfer?.title, "every 12 min · Bus 80");
   assert.equal(transfer?.arrow, "bus");
   assert.equal(transitTurnCard(parts, { index: 2, board: onBoardStart(T0) }, null, T0 + 800_000)?.title, "every 12 min · Bus 80");
-  // The walk after the last one: no card (it has its own cues).
-  assert.equal(transitTurnCard(parts, { index: 3, board: null }, null, T0 + 900_000), null);
   // Waiting for the first, its boarding card's row is the one shown.
   const first = { line: "Red Line", toward: "Shady Grove", text: "4 min" };
   assert.equal(transitTurnCard([walk, ...parts], { index: 0, board: null }, { leg: LEG, next: first }, T0)?.title, "4 min · Red Line");
+});
+
+test("off the last train: its station and how far the ride or walk goes, until that is over", () => {
+  const walk = { kind: "walk", model: { lengthM: 800 }, to: null, seconds: 300 } as unknown as OnwardPart;
+  const parts: OnwardPart[] = [{ kind: "transit", leg: LEG }, walk];
+  const walking = transitTurnCard(parts, { index: 1, board: null }, null, T0);
+  assert.equal(walking?.title, "Union Station");
+  assert.match(walking!.body, /^Walk 0\.5 mi/);
+  const riding = transitTurnCard(parts, { index: 2, board: null }, null, T0, 1931);
+  assert.equal(riding?.title, "Union Station");
+  assert.match(riding!.body, /^Ride 1\.2 mi/);
+  assert.equal(transitTurnCard(parts, { index: 2, board: null }, null, T0), null, "walked: the trip is over");
 });

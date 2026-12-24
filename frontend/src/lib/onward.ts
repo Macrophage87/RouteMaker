@@ -65,12 +65,22 @@ export function onwardOf(steps: readonly TransitStep[], after: number, words: (s
     } else if (draw === "transit") {
       // The trip's end from the stop to get off: every step after it, its wait too (as the plan's total adds them).
       const leg = onBoardLeg(step, steps.slice(i + 1).reduce((sum, later) => sum + later.seconds + later.wait_s, 0));
+      // A train right after another, at the same station: named with the next stop, so the rider knows it before the doors open.
+      const last = parts.filter((part) => part.kind === "transit").at(-1);
+      if (leg && last?.kind === "transit" && !leg.bus && step.lines.length > 0 && haversineM(last.leg.stops[last.leg.stops.length - 1].point, leg.stops[0].point) <= STATION_QUIET_M) {
+        last.leg.change = step.lines.reduce((a, b) => t("{a} or {b}", { a, b }));
+      }
       // The first one after the line is said as the line ends (rideTrip.ts `finish`).
       const saidAlready = until === undefined && !parts.some((part) => part.kind === "transit");
       if (leg) parts.push({ kind: "transit", leg, step: i, ask: askOf(step), ...(saidAlready ? {} : { said: words(step) }) });
     }
   }
   return parts;
+}
+
+/** Whether this step said the train or bus's next stop is the rider's: the phone buzzes with it (RideMode). */
+export function nextStopNow(was: OnwardState, now: OnwardState): boolean {
+  return now.index === was.index && now.board?.saidNext === true && !was.board?.saidNext;
 }
 
 export interface OnwardState {

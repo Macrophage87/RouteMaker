@@ -59,6 +59,7 @@ export interface TrainRideOptions {
   /** Not on board: Start ride just pressed. */
   fresh?: boolean;
   /** The ride after the train, begun (or resumed) at Penn, `left` the station's circle already; `goal`: elsewhere than GOAL. */
+  output?: "voice" | "neither";
   after?: { left?: boolean; goal?: LonLat };
 }
 
@@ -69,6 +70,8 @@ export async function trainRide(options: TrainRideOptions = {}) {
   Date.now = () => at;
   const said: string[] = [];
   rideVoice.speak = ((text: string) => void said.push(text)) as typeof rideVoice.speak;
+  const buzzed: (readonly number[])[] = [];
+  Object.defineProperty(navigator, "vibrate", { configurable: true, value: (pattern: number[]) => (buzzed.push(pattern), true) });
   const asked: LonLat[][] = [];
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     if (String(url) !== "/api/route") return new Response("ok", { status: String(url).includes("health") ? 200 : 404 });
@@ -93,7 +96,7 @@ export async function trainRide(options: TrainRideOptions = {}) {
         {...ride}
         loop={false}
         dials={startDials("default")}
-        prefs={{ ...readRidePrefs(null), output: "voice" }}
+        prefs={{ ...readRidePrefs(null), output: options.output ?? "voice" }}
         onPrefs={() => {}}
         follow
         onFollow={() => {}}
@@ -138,6 +141,7 @@ export async function trainRide(options: TrainRideOptions = {}) {
     globalThis.fetch = real.fetch;
     Date.now = real.now;
     rideVoice.speak = real.speak;
+    Reflect.deleteProperty(navigator, "vibrate");
   };
-  return { screen, said, asked, rests, fix, go, settle, done, wait: (s: number) => void (at += s * 1000) };
+  return { screen, said, buzzed, asked, rests, fix, go, settle, done, wait: (s: number) => void (at += s * 1000) };
 }

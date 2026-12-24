@@ -5297,7 +5297,7 @@ export function App() {
     }
     if (!rideableRoute(result.route)) return rideTooLong(installState().ios);
     const line = result.route.geometry.coordinates;
-    const station = rest.rail && rest.alight ? { point: rest.alight, at: Date.now() } : null;
+    const station = rest.rail && rest.alight ? { point: rest.alight, at: Date.now(), ...(rest.alightName ? { name: rest.alightName } : {}) } : null;
     const go = () => {
       if (stillOn()) beginRide(ridePrefs, false, { route: result.route, points: asked.points, station });
     };

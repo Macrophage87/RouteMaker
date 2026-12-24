@@ -303,7 +303,7 @@ function keptLeads(store: Store | null): string | null {
 function stationOf(value: unknown): FromStation | null {
   const s = value as Partial<FromStation> | null | undefined;
   if (!s || typeof s !== "object" || !Array.isArray(s.point) || typeof s.point[0] !== "number" || typeof s.point[1] !== "number" || typeof s.at !== "number") return null;
-  return { point: [s.point[0], s.point[1]], at: s.at, ...(s.left === true ? { left: true } : {}) };
+  return { point: [s.point[0], s.point[1]], at: s.at, ...(s.left === true ? { left: true } : {}), ...(typeof s.name === "string" ? { name: s.name } : {}) };
 }
 
 /** The station the ride already stored came from, if any. */
