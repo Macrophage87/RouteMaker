@@ -122,10 +122,19 @@ _TRAIL = re.compile(
 )
 
 
+_NOT_SHOWN = re.compile(r"(?is)<!--.*?-->|<(script|style|template|noscript|svg)\b.*?</\1>")
+
+
+def shown(page: str) -> str:
+    """A page without what its reader never sees: comments, scripts and templates. Agencies
+    comment out an old notice and leave it in the page. One pass, so "<!--" in a script and a tag
+    in a comment each stay with the one they are in."""
+    return _NOT_SHOWN.sub(" ", page)
+
+
 def _text(fragment: str) -> str:
     """An HTML fragment's words, tags dropped and white space made single."""
-    fragment = re.sub(r"<(script|style)\b.*?</\1>", " ", fragment, flags=re.S | re.I)
-    words = html.unescape(re.sub(r"<[^>]+>", " ", fragment))
+    words = html.unescape(re.sub(r"<[^>]+>", " ", shown(fragment)))
     return re.sub(r"\s+", " ", words).strip()
 
 

@@ -5,6 +5,7 @@ says. Claude, the pages and the map are stand-ins here: nothing leaves the test.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -105,6 +106,29 @@ def _one_source(monkeypatch):
 def test_the_pages_words_without_its_scripts() -> None:
     html = "<div><script>x()</script><nav>Menu</nav><h2>B&amp;A Trail</h2><p>Closed  today</p>"
     assert agent.page_text(html) == "B&A Trail\nClosed today"
+
+
+def test_a_notice_commented_out_of_a_page_is_not_read() -> None:
+    # A Minnesota DNR trail page kept past closures this way (2026-12-24).
+    html = (
+        "<h2>Trail</h2><script>s = '<!--'</script><p>Open</p>"
+        "<!-- <header><p>Bridge closed until August</p> --><p>Paved</p>"
+        "<template><p>Closed: example</p></template>"
+    )
+    assert agent.page_text(html) == "Trail\nOpen\nPaved"
+
+
+def test_an_agencys_own_reader_skips_commented_out_notices() -> None:
+    entry = (
+        '<div class="zn-alert-list-entry"><h3 class="zn-title">{}</h3>'
+        '<div class="zn-body">{}</div></div>'
+    )
+    page = entry.format("B&amp;A Trail", "Closed at Mile 5")
+    page += f"<!-- {entry.format('South Shore Trail', 'Closed in 2023')} -->"
+    source = replace(SOURCE, key="aacounty")
+    text = agent._read(source, lambda url: page, None, lambda: 0.0)
+    assert "Closed at Mile 5" in text
+    assert "South Shore" not in text
 
 
 def test_the_same_closure_keeps_its_key_whatever_the_words_round_it() -> None:
