@@ -533,7 +533,7 @@ export function setRouteSections(
   map.setPaintProperty(ROUTE_AVOID_LAYER_ID, "line-opacity", faded(paint.sectionOpacity));
   for (const layer of routeHalfLayers()) map.setPaintProperty(layer.id, "line-opacity", faded(paint.sectionOpacity));
   for (const layer of routeDashLayers()) map.setPaintProperty(layer.id, "line-opacity", faded(paint.sectionOpacity));
-  // The trails' colour and signs over the sections, and the blaze beside the casing.
+  // The trails' colour and signs over the sections, and the blaze in the white band.
   paintRouteTrails(map, faded(paint.sectionOpacity));
   // The protected and painted lanes the route rides, marked in its white band (the owner, 2026-11-01), following the
   // "Show bike lanes on high-stress roads" switch as the map's rails do. Only on a route drawn in sections.

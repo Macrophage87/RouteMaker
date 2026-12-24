@@ -2,12 +2,12 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { createExpression } from "@maplibre/maplibre-gl-style-spec";
 import {
-  BLAZE_RIM_PX, ROUTE_BLAZE_LAYER, ROUTE_BLAZE_RIM_LAYER, ROUTE_TRAIL_LAYER_IDS, ROUTE_TRAIL_SIGN_LAYER,
+  ROUTE_BLAZE_LAYER, ROUTE_BLAZE_RIM_LAYER, ROUTE_TRAIL_LAYER_IDS, ROUTE_TRAIL_SIGN_LAYER,
   ROUTE_BLAZE_SOURCE, ROUTE_TRAIL_SOURCE, addRouteBlazes, addRouteTrails, setRouteTrails,
   routeBlazeFeatures, routeBlazeLayers, routeTrailFeatures, routeTrailLayers,
 } from "./routeTrailLayers.ts";
 import { BLAZE_LABEL, MTB_SIGN, contrastRatio, mtbSignImage, setAccessibility, setDarkMap } from "../stressStyle.js";
-import { ROUTE_CORRIDOR_CASING_WIDTH, ROUTE_LINE_WIDTH } from "./routeColours.ts";
+import { ROUTE_BAND_WIDTH, ROUTE_LINE_WIDTH } from "./routeColours.ts";
 import { setRouteSections } from "./mapGlue.ts";
 import { focusedOpacity } from "./legFocus.ts";
 
@@ -40,9 +40,12 @@ test("each trail stretch is a line along the route in its trail's color, unrated
 });
 
 test("a trail is a solid line in its color with the map's own signs along it, and no stones", () => {
-  const [line, signs, ...rest] = routeTrailLayers() as { id: string; type: string; layout: Record<string, unknown>; paint: Record<string, unknown> }[];
-  assert.deepEqual([line!.id, signs!.id, rest.length], [...ROUTE_TRAIL_LAYER_IDS, 0]);
+  const [edge, line, signs, ...rest] = routeTrailLayers() as { id: string; type: string; layout: Record<string, unknown>; paint: Record<string, unknown> }[];
+  assert.deepEqual([edge!.id, line!.id, signs!.id, rest.length], [...ROUTE_TRAIL_LAYER_IDS, 0]);
   assert.deepEqual([line!.paint["line-color"], line!.paint["line-width"], line!.paint["line-dasharray"]], [["get", "color"], ROUTE_LINE_WIDTH, undefined]);
+  // Its white edge shows past it on both sides, so a red trail with a red blaze still reads.
+  assert.equal(edge!.paint["line-color"], "#ffffff");
+  assert.ok(Number(edge!.paint["line-width"]) >= ROUTE_LINE_WIDTH + 2);
   assert.equal(signs!.type, "symbol");
   assert.deepEqual(signs!.layout["icon-image"], mtbSignImage());
   assert.deepEqual(signs!.layout["symbol-spacing"], MTB_SIGN.spacing);
@@ -66,12 +69,14 @@ test("each blazed stretch is a band's line, on any trail; a color the map does n
   for (const none of [null, route, { ...route, trail_blazes: null }]) assert.deepEqual(routeBlazeFeatures(none as never).features, []);
 });
 
-test("the blaze's band and rim lie wholly outside the casing, the rim on both the band's edges", () => {
-  const [rim, band] = routeBlazeLayers() as { id: string; paint: Record<string, number> }[];
-  assert.deepEqual([rim!.id, band!.id], [ROUTE_BLAZE_RIM_LAYER, ROUTE_BLAZE_LAYER]);
-  const edges = (l: typeof rim) => [l!.paint["line-gap-width"]! / 2, l!.paint["line-gap-width"]! / 2 + l!.paint["line-width"]!];
-  assert.equal(edges(rim)[0], ROUTE_CORRIDOR_CASING_WIDTH / 2);
-  assert.deepEqual(edges(band), [edges(rim)[0]! + BLAZE_RIM_PX, edges(rim)[1]! - BLAZE_RIM_PX]);
+// Stephen, 2026-12-24: "instead, where it's white, make it the blaze color".
+test("the blaze fills the route's white band inside a rim, a white blaze's rim the wider", () => {
+  const [rim, blaze] = routeBlazeLayers() as { id: string; paint: Record<string, unknown> }[];
+  assert.deepEqual([rim!.id, blaze!.id], [ROUTE_BLAZE_RIM_LAYER, ROUTE_BLAZE_LAYER]);
+  assert.equal(rim!.paint["line-width"], ROUTE_BAND_WIDTH);
+  const width = (color: string) => Number(evaluated(blaze!.paint["line-width"], "number", color));
+  assert.ok(width("red") < ROUTE_BAND_WIDTH && width("red") > ROUTE_LINE_WIDTH + 6);
+  assert.ok(width("white") < width("red"));
 });
 
 /** A map holding the route's trail and blaze layers, recording what is set on them. */
@@ -84,14 +89,15 @@ function paintedMap() {
   return { map, values };
 }
 
-/** A `["match", …, blaze, color, …, fallback]`'s color for a blaze. */
-function colorOf(expression: unknown, blaze: string): string {
-  const evaluated = createExpression(expression as never, { type: "string" } as never);
-  if (evaluated.result !== "success") throw new Error(JSON.stringify(evaluated.value));
-  return String(evaluated.value.evaluate({ zoom: 14 } as never, { type: 2, properties: { blaze } } as never));
+/** A paint expression's value for a blaze. */
+function evaluated(expression: unknown, type: "string" | "number", blaze: string): unknown {
+  const made = createExpression(expression as never, { type } as never);
+  if (made.result !== "success") throw new Error(JSON.stringify(made.value));
+  return made.value.evaluate({ zoom: 14 } as never, { type: 2, properties: { blaze } } as never);
 }
+const colorOf = (expression: unknown, blaze: string) => String(evaluated(expression, "string", blaze));
 
-test("the bands follow the map theme, and a white blaze has a dark rim on both", (t) => {
+test("the blazes follow the map theme, and a white blaze has a dark rim on both", (t) => {
   t.after(() => setDarkMap(false));
   const light = blazeOn(false);
   const dark = blazeOn(true);

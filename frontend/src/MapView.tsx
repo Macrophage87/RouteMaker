@@ -1642,8 +1642,6 @@ export function MapView(props: Props) {
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": ["get", "color"], "line-width": 6, "line-opacity": CHOICE_LINE_OPACITY },
       });
-      // The blaze's band beside the route's casing, on a blazed trail (lib/routeTrailLayers.ts), under the casing.
-      addRouteBlazes(map as unknown as RouteTrailsMap, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
       map.addSource(ROUTE_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({
         id: "route-casing",
@@ -1661,6 +1659,8 @@ export function MapView(props: Props) {
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": ROUTE_BAND, "line-width": ROUTE_BAND_WIDTH, "line-opacity": 0 },
       });
+      // On a blazed trail the white band is in the blaze's color (lib/routeTrailLayers.ts).
+      addRouteBlazes(map as unknown as RouteTrailsMap, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
       // The route in its traffic stress, between the casing and the line: one
       // feature per section, each in its class's colour. The line itself
       // stays, drawn in the route's blue only when there are no sections (an
