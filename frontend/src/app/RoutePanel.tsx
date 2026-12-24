@@ -1052,17 +1052,9 @@ export const RouteSummary = planScoped(function RouteSummary({
   const [startWord, rideWord] = startWords(route);
   // "Elevation and climbs" (the mockup); a Mass Ride's three charts keep their own name.
   const elevationTitle = profile && chartKind(route) === "mass" ? foldName("mass") : ROUTE_FOLDS.elevation.title;
-  // What went wrong with Share live (the route not ready, the sheet failed, the link without its leader), shown and said.
-  const liveNote =
-    rideable && ride.onBroadcast ? (
-      <p className="hint broadcast-note" role="status">
-        {ride.broadcastNote?.text}
-        {(ride.broadcastNote?.count ?? 0) % 2 ? " " : ""}
-      </p>
-    ) : null;
   // Start: the big button (Go). In a browser, short rides only; a longer one goes to a bike computer (OD 255). The phone app rides any length.
   // Plan's is the map bar's (App.tsx), which has the ref the focus comes back to; the card's shows only while a card
-  // on the map, or a very low window, takes the bar away (styles.css .bar-away).
+  // on the map takes the bar away (styles.css .bar-away).
   const start = rideable ? (
     <>
       {/* Not marked busy where the ride opening is on one of Go's option Starts: its own is (NeighbourStarts). */}
@@ -1073,11 +1065,17 @@ export const RouteSummary = planScoped(function RouteSummary({
       </button>
       {/* Share live (Broadcast, Stephen 2026-10-22) is a choice of the one Share beside Start (ShareMenu): the share
           sheet opens, and the ride starts once the link is sent, with the sharer as its leader. */}
-      {liveNote}
+      {/* What went wrong (the route not ready, the sheet failed, the link without its leader), shown and said. */}
+      {ride.onBroadcast && (
+        <p className="hint broadcast-note" role="status">
+          {ride.broadcastNote?.text}
+          {(ride.broadcastNote?.count ?? 0) % 2 ? " " : ""}
+        </p>
+      )}
     </>
   ) : null;
   // An iPhone or iPad has no RouteMaker app yet (Stephen 2026-11-13: after Android), so a ride there stops when the screen
-  // locks: said in one shown line under Start, with the long-ride answer (backlog 2026-11-12, ride item 14).
+  // locks: said in one shown line (under Start in Go), with the long-ride answer (backlog 2026-11-12, ride item 14).
   const iphone = !ridesHidden() && installState().ios;
   const startHint = rideable ? (
     iphone ? (
@@ -1460,7 +1458,7 @@ export const RouteSummary = planScoped(function RouteSummary({
             edited.why && <p className="hint">{edited.why}</p>
           )}
           <p id={editedId} className="hint">
-            {t("The figures are for the route before your change.")}
+            {t("These figures are from before your change.")}
           </p>
         </div>
       ) : (

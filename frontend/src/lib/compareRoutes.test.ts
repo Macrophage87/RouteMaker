@@ -65,11 +65,10 @@ const panel = (compare: PlanCompare) => {
 };
 const noop = () => {};
 
-test("one Keep to compare button while nothing is kept, none while the plan is changed or a route is kept, and no block for it", () => {
+test("one Keep to compare button while nothing is kept, none while a route is kept, and no block for it", () => {
   const state = { rows: null, kept: false, edited: false, onKeep: noop, onUse: noop, onStop: noop };
   const button = (compare: PlanCompare) => renderToStaticMarkup(createElement("div", null, keepButton(compare)));
   assert.match(button(state), /<button[^>]*aria-label="Keep to compare"[^>]*>Compare<\/button>/);
-  assert.equal(button({ ...state, edited: true }), "<div></div>");
   assert.equal(button({ ...state, kept: true }), "<div></div>");
   assert.equal(panel(state), "", "nothing kept: no comparison");
 });
@@ -85,9 +84,9 @@ test("the panel: with a route kept, the table with its better cells said, Use ke
   assert.doesNotMatch(html, /Keep to compare/);
   // The route shown is the kept one: a hint, no table, no Use kept route.
   const same = panel({ rows: null, kept: true, edited: false, onKeep: noop, onUse: noop, onStop: noop });
-  assert.match(same, /This is the kept route/);
+  assert.match(same, /Route kept\. Change the plan to compare\./);
   assert.doesNotMatch(same, /Use kept route/);
-  assert.match(panel({ rows: null, kept: true, edited: true, onKeep: noop, onUse: noop, onStop: noop }), /dashed on the map/);
+  assert.match(panel({ rows: null, kept: true, edited: true, onKeep: noop, onUse: noop, onStop: noop }), /compare it with the kept one \(dashed\)/);
 });
 
 test("App: the kept route is the map's dashed line while comparing, and going back answers with the kept route itself", () => {

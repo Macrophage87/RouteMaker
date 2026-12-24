@@ -41,9 +41,9 @@ function button(label: string, onClick: () => void): ReactElement {
   return h("button", { type: "button", className: "secondary", onClick }, label);
 }
 
-/** The button, shown short and named whole; null with a route kept, or the plan changed (nothing to keep until it is routed). */
+/** The button, shown short and named whole; null with a route kept. A changed plan has no row for it (app/RoutePanel.tsx). */
 export function keepButton(compare: PlanCompare): ReactElement | null {
-  if (compare.kept || compare.edited) return null;
+  if (compare.kept) return null;
   return h("button", { type: "button", className: "secondary plan-keep", "aria-label": KEEP_LABEL(), onClick: compare.onKeep }, COMPARE_LABEL());
 }
 
@@ -53,15 +53,20 @@ export function compareBlock(compare: PlanCompare): ReactElement | null {
   const rows = compare.rows;
   const table = rows
     ? h(
-        "table",
-        { className: "plan-compare-table" },
-        h("caption", { className: "visually-hidden" }, COMPARE_CAPTION),
-        h("thead", null, h("tr", null, h("td"), h("th", { scope: "col" }, KEPT_HEADING()), h("th", { scope: "col" }, NOW_HEADING))),
+        // Scrolls sideways where the figures are wider than the card (a narrow phone, large text), by the keyboard too.
+        "div",
+        { className: "plan-compare-scroll", role: "region", "aria-label": COMPARE_CAPTION, tabIndex: 0 },
         h(
-          "tbody",
-          null,
-          ...rows.map((row) =>
-            h("tr", { key: row.label }, h("th", { scope: "row" }, row.label), cell(row.kept, row.better === "kept"), cell(row.now, row.better === "now")),
+          "table",
+          { className: "plan-compare-table" },
+          h("caption", { className: "visually-hidden" }, COMPARE_CAPTION),
+          h("thead", null, h("tr", null, h("td"), h("th", { scope: "col" }, KEPT_HEADING()), h("th", { scope: "col" }, NOW_HEADING))),
+          h(
+            "tbody",
+            null,
+            ...rows.map((row) =>
+              h("tr", { key: row.label }, h("th", { scope: "row" }, row.label), cell(row.kept, row.better === "kept"), cell(row.now, row.better === "now")),
+            ),
           ),
         ),
       )
