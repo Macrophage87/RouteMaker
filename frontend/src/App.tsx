@@ -362,7 +362,7 @@ import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
 import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, type StopsLeft } from "./lib/tripStops.ts";
 import { movedPickup, pickupChangedSaid, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
-import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RideTrip } from "./lib/rideTrip.ts";
+import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
 import { rideTooLong } from "./lib/navigate.ts";
 import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
@@ -398,9 +398,11 @@ const BroadcastQrDialog = later(() => import("./BroadcastQrDialog.tsx").then((m)
 import { BroadcastJoinDialog, type JoinAsk } from "./BroadcastJoinDialog.tsx";
 import { joinActions, joinKey, joinLine, joinShown, joinTitle, keepJoinShown, showJoin, type JoinAction } from "./lib/broadcastJoin.ts";
 import { canSendToGarmin, handGpx } from "./lib/sendToGarmin.ts";
+import { leftCarriesOn } from "./lib/carryOn.ts";
+import type { FromStation } from "./lib/stationQuiet.ts";
 import { ResumeRideDialog } from "./ResumeRideDialog.tsx";
 import type { OnwardState } from "./lib/onward.ts";
-import { forgetLeftRide, keepLeftRide, keepLeftRideLeads, leftRide, leftRidePast, resumedBroadcast, resumesQuietly, type RideReplans } from "./lib/rideResume.ts";
+import { forgetLeftRide, keepLeftRide, keepLeftRideStation, keepLeftRideLeads, leftRide, leftRidePast, resumedBroadcast, resumesQuietly, type RideReplans } from "./lib/rideResume.ts";
 import { NoteDialog, noteSaid, noteTooLongSaid, notesFullSaid, type NoteAsk } from "./NoteDialog.tsx";
 import { KIND_ICON, MAX_NOTES, PAGE_NOTES, noteIcon, notesFit, type NoteIcon, type NoteKind, type RouteNote } from "./lib/routeNotes.ts";
 import { StopNameDialog, type StopNameAsk } from "./StopNameDialog.tsx";
@@ -1409,6 +1411,8 @@ export function App() {
     knownClosures?: readonly string[] | null;
     /** Resumed or kept riding: what the ride's re-plans had learnt (lib/rideResume.ts RideReplans). */
     replans?: RideReplans | null;
+    /** A ride after a train: the station it came from (lib/stationQuiet.ts). */
+    station?: FromStation | null;
     n: number;
   } | null>(() => sim && simStart(sim));
   // The timed rail check rests while on a bike unless the ride rides a train or bus (the owner, 2026-11-01: battery
@@ -4575,7 +4579,7 @@ export function App() {
   const oldRouteNow = useRef(false);
   const rideLatest = useRef<{ begin: typeof beginRide; resume: typeof resumeLeft } | null>(null);
   const afterRideCode = useMemo(() => rideCodeWaiter<"start" | "resume">(() => RideMode.load(), { waiting: setRideOpening, announce, failed: RIDE_NEEDS_SIGNAL }), [announce]);
-  const beginRide = (prefs: RidePrefs, unlocked = false, rest?: { route: RouteResponse; points: LonLat[]; roam?: boolean }) => {
+  const beginRide = (prefs: RidePrefs, unlocked = false, rest?: { route: RouteResponse; points: LonLat[]; roam?: boolean; station?: FromStation | null }) => {
     const asked = rest?.route ?? shown;
     // Nor from a press on a route since replaced: its closure check can outlast the new route's planning.
     if (!asked || (!rest && (oldRouteNow.current || points !== pointsRef.current || preset !== rideRef.current.preset))) return;
@@ -4624,16 +4628,18 @@ export function App() {
     tripCheck.current = checkTripOf(route, ridePoints);
     // A trip is kept whole, as rideLegOf was given it (its loop too: a walk_in loop or run), its leg worked out again
     // at Resume; Undo keeps it again from here.
+    const station = rest?.station ?? null;
     const whole = leg.trip ? { points: ridePoints, loop: rest ? false : routedLoop, preset: route.preset, wholeTrip: true } : { points: leg.points, loop: leg.loop, preset: leg.preset };
     const note = rideNote.current;
     rideNote.current = "";
     // A new leg of a ride under way (Ride the rest, a quicker trip, the next leg): its Ride mode takes this one's watch.
     if (ridingNow.current) rideEnv.geolocation?.keepForNext?.();
-    setRideStart((before) => ({ route, ...leg, dials: rideDialsNow, fixed, roam: rest?.roam === true, whole: leg.trip ? whole : null, knownClosures: follows ? null : closureLetGo.current === lineKey(asked.geometry.coordinates) ? closuresShown.current : [], startFirst: !rest, kept, passOn, follows, leads: ledLink, note, n: (before?.n ?? 0) + 1 }));
+    setRideStart((before) => ({ route, ...leg, dials: rideDialsNow, fixed, roam: rest?.roam === true, station, whole: leg.trip ? whole : null, knownClosures: follows ? null : closureLetGo.current === lineKey(asked.geometry.coordinates) ? closuresShown.current : [], startFirst: !rest, kept, passOn, follows, leads: ledLink, note, n: (before?.n ?? 0) + 1 }));
     if (kept) {
       // The destination's name kept too, so a Resume after a reload can name the ride (the UI review, 2026-10-28).
       const destination = leg.loop ? null : (namer.name(ridePoints[ridePoints.length - 1] ?? leg.points[leg.points.length - 1])?.name ?? null);
       keepLeftRide({ route, ...whole, dials: rideDialsNow, fixed, destination, passOn, follows, leads: ledLink, stopsLeft: tripStopsLeft.current }, VIA_MARKS, Date.now());
+      if (station) keepLeftRideStation(station);
     }
     else forgetLeftRide();
     // The installed app keeps the ride's route as the last ride (OWNER-DECISIONS 465a); End ride gives it
@@ -5293,8 +5299,8 @@ export function App() {
   // first, as Start ride's is.
   // On the ride screen the closure dialog is out of view (the panel is hidden), so closures on the rest's
   // line are said instead, and the route held: a second press within REST_ANYWAY_MS rides it anyway.
-  const restHeld = useRef<{ route: RouteResponse; points: LonLat[]; n: number | undefined; at: number } | null>(null);
-  const rideRest = async (riderAt: LonLat | null, fromRide: boolean): Promise<string | null> => {
+  const restHeld = useRef<{ route: RouteResponse; points: LonLat[]; station: FromStation | null; n: number | undefined; at: number } | null>(null);
+  const rideRest = async (riderAt: LonLat | null, fromRide: boolean): Promise<RestAnswer> => {
     // The ride pressed from is still on (End ride, or another ride, while the request runs: nothing starts).
     const n = rideNow.current.start?.n;
     const stillOn = () => (fromRide ? ridingNow.current && rideNow.current.start?.n === n : !ridingNow.current);
@@ -5318,11 +5324,15 @@ export function App() {
     const restDials = legDials({ ...planDials, loop: false, closuresNow: true }, asked.preset, shown ? shareBikeOf(shown, planDials) : null);
     const result = await requestRoute(asked.points, asked.preset, { dials: restDials, routeOnly: true });
     if (!stillOn()) return null;
-    if (!result.ok) return `${result.error.title}. ${result.error.message}`;
+    if (!result.ok) {
+      const said = `${result.error.title}. ${result.error.message}`;
+      return result.error.kind === "network" ? { said, retry: true } : said;
+    }
     if (!rideableRoute(result.route)) return rideTooLong(installState().ios);
     const line = result.route.geometry.coordinates;
+    const station = rest.rail && rest.alight ? { point: rest.alight, at: Date.now(), ...(rest.alightName ? { name: rest.alightName } : {}) } : null;
     const go = () => {
-      if (stillOn()) beginRide(ridePrefs, false, { route: result.route, points: asked.points });
+      if (stillOn()) beginRide(ridePrefs, false, { route: result.route, points: asked.points, station });
     };
     if (!fromRide) {
       void checkThen("ride", line, false, go, undefined, undefined, walksLine(result.route));
@@ -5331,7 +5341,7 @@ export function App() {
     const found = closureLetGo.current === lineKey(line) ? null : await checkClosures(origin, line, fetch, { when: planDials.when, bypass: planDials.closureBypass, nowOnly: true });
     if (!stillOn()) return null;
     if (found && found.closures.length > 0) {
-      restHeld.current = { route: result.route, points: asked.points, n, at: Date.now() };
+      restHeld.current = { route: result.route, points: asked.points, station, n, at: Date.now() };
       closuresShown.current = found.closures.map((c) => c.id);
       return restClosedSaid(found.closures.map((c) => c.road ?? c.title ?? t("a closure")));
     }
@@ -5435,7 +5445,7 @@ export function App() {
     announce(RIDE_REST_FINDING);
     void rideRest(null, false)
       .then((said) => {
-        if (said) announce(said);
+        if (said) announce(typeof said === "string" ? said : said.said);
       })
       .finally(() => {
         restPanelBusy.current = false;
@@ -5869,6 +5879,17 @@ export function App() {
   // Not over a ride link opened to follow (Stephen 2026-10-30: "when a ride was in progress, it discarded the ride share
   // and asked to restart the ride"): the link is what the rider tapped, so it joins that ride; Resume would drop it.
   const [leftAsk, setLeftAsk] = useState(() => (SHARED_RIDE && SHARED_LEAD ? null : leftRide(VIA_MARKS, Date.now())));
+  // A ride no press began (a broadcast's link, carryOn): kept until a click while riding or roaming unlocks the voice.
+  const unlockVoiceOnTap = useRef(() => {
+    const unlock = () => {
+      if (!ridingNow.current && !roamingNow.current) return;
+      document.removeEventListener("click", unlock, true);
+      if (!window.speechSynthesis?.speaking) primeRideVoice(ridePrefsNow.current);
+    };
+    document.addEventListener("click", unlock, true);
+  });
+  // On a train trip, or just off its train, it carries on by itself instead (lib/carryOn.ts); not over a link just opened.
+  const [carryOn, setCarryOn] = useState(() => leftAsk !== null && SHARED_ID === null && !ROAM_FOLLOW && leftCarriesOn(leftAsk, initialPlan.points, Date.now()));
   const resumeLeft = (_?: unknown, unlocked = false) => {
     const left = leftAsk;
     if (!left) return;
@@ -5898,7 +5919,7 @@ export function App() {
     tripStopsLeft.current = left.stopsLeft ?? null;
     tripCheck.current = checkTripOf(left.route, left.points);
     // Back within minutes of the page being put away (a phone reloads a page in the background): no "Already done?".
-    const quiet = resumesQuietly(left, Date.now());
+    const quiet = carryOn || resumesQuietly(left, Date.now());
     // Its figures carry on too (distance, time, climb), not from 0.
     setResumeStats(quiet ? (left.stats ?? null) : null);
     const resumed = { ...legNow, knownClosures: quiet || left.follows ? null : [] };
@@ -5928,6 +5949,18 @@ export function App() {
     setRiding(true);
   };
   rideLatest.current = { begin: beginRide, resume: resumeLeft };
+  // No press unlocked its voice: the first tap on the ride does.
+  useEffect(() => {
+    if (!carryOn) return;
+    unlockVoiceOnTap.current();
+    resumeLeft(undefined, true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, at load
+  // Ride mode's code could not come (no signal, never kept): the question, for a second try.
+  const carryTried = useRef(false);
+  useEffect(() => {
+    if (rideOpening === "resume") carryTried.current = true;
+    else if (carryTried.current) setCarryOn(false);
+  }, [rideOpening]);
   const dropLeft = () => {
     setLeftAsk(null);
     forgetLeftRide();
@@ -6318,13 +6351,7 @@ export function App() {
       }
       return;
     }
-    // Kept until a click while riding or roaming unlocks it.
-    const unlock = () => {
-      if (!ridingNow.current && !roamingNow.current) return;
-      document.removeEventListener("click", unlock, true);
-      if (!window.speechSynthesis?.speaking) primeRideVoice(ridePrefsNow.current);
-    };
-    document.addEventListener("click", unlock, true);
+    unlockVoiceOnTap.current();
     if (sharedFollow) {
       startRideNoted(keyless ? BROADCAST_NO_KEY : BROADCAST_FOLLOWING);
       // No join sheet for a link without its key: it would say what the note says, and mark the ride's sheet shown,
@@ -8514,7 +8541,7 @@ export function App() {
       <StopNameDialog ask={stopAsk} onDone={stopNamed} onCancel={() => setStopAsk(null)} />
       <NoteDialog ask={noteAsk} onDone={noteDone} onRemove={noteRemoved} onCancel={() => setNoteAsk(null)} fallbackFocus={mapFocus} />
       <ResumeRideDialog
-        open={leftAsk !== null && !riding && !roaming}
+        open={leftAsk !== null && !carryOn && !riding && !roaming}
         destination={leftAsk && !leftAsk.loop ? (leftAsk.destination ?? namer.name(leftAsk.points[leftAsk.points.length - 1])?.name ?? null) : null}
         onResume={resumeLeft}
         busy={rideOpening === "resume"}
@@ -8812,6 +8839,7 @@ export function App() {
           preset={rideStart.preset}
           trip={rideStart.trip}
           resumedPast={rideStart.past ?? null}
+          fromStation={rideStart.station ?? null}
           startFirst={rideStart.startFirst === true}
           resumedQuietly={rideStart.quiet === true}
           replans={rideStart.replans ?? null}

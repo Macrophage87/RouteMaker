@@ -9,7 +9,7 @@ import { beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep, onBoardWher
 import { nextWalkTurn, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
 import { arrivalClock } from "./arrival.ts";
-import { WALK_DONE_M, type OnwardPart, type OnwardState } from "./onward.ts";
+import { STATION_QUIET_M, WALK_DONE_M, type OnwardPart, type OnwardState } from "./onward.ts";
 
 /**
  * ...or this near its end as the crow flies, for a walker off its line (a door set back) or on a fix too rough to place
@@ -257,8 +257,6 @@ export function rideWhere(
   return (arrived ? onwardWhere(parts, state, nowMs) : null) ?? line();
 }
 
-/** A last good fix this near a station the trip boards at counts as going down into it. Our default. */
-export const STATION_QUIET_M = 250;
 /** Off a train, quiet this long at most while no good fix comes. Our default: time to climb out of a deep station. */
 export const STATION_QUIET_MS = 5 * 60_000;
 
