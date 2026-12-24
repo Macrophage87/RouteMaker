@@ -378,7 +378,7 @@ export function transitMarkers(plan: TransitPlan | null): TransitMarker[] {
 }
 
 /** The step's icon in the list (lib/iconPaths.ts names). */
-export function stepIcon(step: Pick<TransitStep, "mode">): "bike" | "bikeshare" | "user" | "train" | "routes" {
+export function stepIcon(step: Pick<TransitStep, "mode">): "bike" | "bikeshare" | "walk" | "train" | "routes" {
   switch (step.mode) {
     case "ride":
       return "bike";
@@ -386,7 +386,7 @@ export function stepIcon(step: Pick<TransitStep, "mode">): "bike" | "bikeshare" 
     case "bikeshare":
       return "bikeshare";
     case "walk":
-      return "user";
+      return "walk";
     case "metro":
     case "rail":
     case "light-rail":

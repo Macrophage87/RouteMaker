@@ -59,3 +59,42 @@ for (const mode of ["go", "plan"] as const) {
     assert.match(await time(route({})), /Moving time.*45 min/, "a plain ride's is as it was");
   });
 }
+
+/** The walk, a train and more walks; the route's line is the first walk alone. With no train, a walk the whole way. */
+const walkTrip = (train: boolean) =>
+  route({
+    preset: train ? "walk-transit" : "walk", distance_m: 67, duration_s: 27, climb_m: 0,
+    transit: {
+      mode: train ? "walk-transit" : "walk", minutes: 41, total_s: 2459, scheduled: train, direct: !train, summary: "About 41 min door to door.", credits: [], notes: [], options: [], comparison: "", riding_quicker: false, day_type: "weekday",
+      steps: [
+        { mode: "walk", text: "Walk 1 min to Brookland-CUA.", seconds: 27, lines: [], to: "Brookland-CUA", route_line: true, coordinates: [] },
+        ...(train ? [{ mode: "metro", system: "Metro", text: "Board the Red Line.", seconds: 780, lines: ["Red Line"], to: "Farragut North", route_line: false, coordinates: LINE }] : []),
+      ],
+    },
+  });
+
+for (const mode of ["go", "plan"] as const) {
+  test(`${mode}: a walk to the train does not give its first walk's length and stress as the trip's`, async () => {
+    const seen = async (shown: RouteResponse) => {
+      const screen = await card(mode, shown);
+      const words = [...screen.container.querySelectorAll(".totals")].map((e) => e.textContent).join(" ");
+      const bars = screen.container.querySelectorAll(".stress-main").length;
+      await screen.unmount();
+      return { words, bars };
+    };
+    const trip = await seen(walkTrip(true));
+    assert.match(trip.words, /41 min/);
+    assert.doesNotMatch(trip.words, /220 ft|Distance/);
+    assert.equal(trip.bars, 0);
+    const walked = await seen(walkTrip(false));
+    assert.match(walked.words, /Distance.*220 ft/, "a walk the whole way keeps its own");
+  });
+}
+
+test("a walk step's icon is the walker, not a head and shoulders", async () => {
+  const screen = await card("plan", walkTrip(true));
+  const icon = screen.container.querySelector(".transit-step.transit-walk svg")!;
+  const { ICON_PATHS } = await import("./lib/iconPaths.ts");
+  assert.equal(icon.querySelectorAll("circle").length, 1);
+  assert.equal(icon.querySelector("circle")!.getAttribute("cy"), /cy="(\d+)"/.exec(ICON_PATHS.walk)![1]);
+});
