@@ -1393,10 +1393,10 @@ def _code() -> str:
     return code.hexdigest()
 
 
-def _pack_folder() -> Path:
-    """Where this container's processes keep the packed schedules: a folder no one else can write
-    to. An OSError where there is none."""
-    folder = Path(tempfile.gettempdir()) / f"routemaker-transit-{os.getuid()}"
+def _pack_folder(kind: str = "transit") -> Path:
+    """Where this container's processes keep the packed schedules (or core.live_pack's readings): a
+    folder no one else can write to. An OSError where there is none."""
+    folder = Path(tempfile.gettempdir()) / f"routemaker-{kind}-{os.getuid()}"
     folder.mkdir(mode=0o700, exist_ok=True)
     found = folder.lstat()
     if not stat.S_ISDIR(found.st_mode) or found.st_uid != os.getuid() or found.st_mode & 0o022:

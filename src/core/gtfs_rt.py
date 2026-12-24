@@ -28,6 +28,7 @@ Every other field is skipped by its wire type. A body that is not a FeedMessage 
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 
@@ -87,21 +88,29 @@ def _fields(buf: bytes):
     bytes for length-delimited ones."""
     pos, end = 0, len(buf)
     while pos < end:
-        key, pos = _varint(buf, pos)
+        # Most keys, sizes and numbers are one byte: those are read here, without a call.
+        key = buf[pos]
+        if key < 0x80:
+            pos += 1
+        else:
+            key, pos = _varint(buf, pos)
         number, wire = key >> 3, key & 7
         if number == 0:
             raise BadFeed("field number 0")
-        if wire == 0:
+        if wire == 2:
+            if pos < end and buf[pos] < 0x80:
+                size, pos = buf[pos], pos + 1
+            else:
+                size, pos = _varint(buf, pos)
+            if pos + size > end:
+                raise BadFeed("a field runs past the end")
+            value, pos = buf[pos : pos + size], pos + size
+        elif wire == 0:
             value, pos = _varint(buf, pos)
         elif wire == 1:
             if pos + 8 > end:
                 raise BadFeed("a fixed64 runs past the end")
             value, pos = int.from_bytes(buf[pos : pos + 8], "little"), pos + 8
-        elif wire == 2:
-            size, pos = _varint(buf, pos)
-            if pos + size > end:
-                raise BadFeed("a field runs past the end")
-            value, pos = buf[pos : pos + size], pos + size
         elif wire == 5:
             if pos + 4 > end:
                 raise BadFeed("a fixed32 runs past the end")
@@ -174,13 +183,14 @@ def _trip_update(buf: bytes) -> TripUpdate:
     return TripUpdate(trip_id, route_id, direction, canceled, tuple(stops), assigned)
 
 
-def parse(body: bytes) -> Feed:
-    """A TripUpdates feed's trips. Vehicle positions and alerts in the same message are skipped."""
+def read(body: bytes, take: Callable[[TripUpdate], None]) -> int | None:
+    """Give `take` each of a TripUpdates feed's trips, one at a time as it is read, so that they are
+    never all held; the feed's timestamp. Vehicle positions and alerts in the same message are
+    skipped. A `BadFeed` may come after some trips were given."""
     if not isinstance(body, bytes | bytearray):
         raise BadFeed("not bytes")
     body = bytes(body)
     timestamp = None
-    trips: list[TripUpdate] = []
     saw_header = False
     try:
         for number, wire, value in _fields(body):
@@ -198,12 +208,19 @@ def parse(body: bytes) -> Feed:
                     elif n == 3 and w == 2:
                         update = _trip_update(v)
                 if update is not None and not deleted:
-                    trips.append(update)
+                    take(update)
     except (BadFeed, RecursionError, UnicodeError) as error:
         raise BadFeed(str(error) or "unreadable") from None
     if not saw_header:
         # Every FeedMessage has its header (it is `required`): an HTML error page has none.
         raise BadFeed("no feed header")
+    return timestamp
+
+
+def parse(body: bytes) -> Feed:
+    """A whole feed at once, for the tests."""
+    trips: list[TripUpdate] = []
+    timestamp = read(body, trips.append)
     return Feed(timestamp, tuple(trips))
 
 
