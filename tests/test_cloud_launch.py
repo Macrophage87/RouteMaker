@@ -21,6 +21,7 @@ import shutil
 import signal
 import subprocess
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -1556,8 +1557,13 @@ def walk_away_then_signal(fake, sig, said="You can walk away") -> subprocess.Pop
             time.sleep(0.1)
         else:
             raise AssertionError("never handed off")
-        proc.send_signal(sig)
-        proc.wait(timeout=30)
+        # bash now and then loses a Ctrl-C that lands as a command it ran ends (seen in CI,
+        # 2026-12-24; 9 of 300 in a bare loop): pressed again, as a person would.
+        for _ in range(6):
+            proc.send_signal(sig)
+            with suppress(subprocess.TimeoutExpired):
+                proc.wait(timeout=5)
+                break
     finally:
         if proc.poll() is None:
             proc.kill()
