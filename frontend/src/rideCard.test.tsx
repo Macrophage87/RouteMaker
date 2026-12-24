@@ -1,5 +1,5 @@
 /** Plan's ride card on a phone (app/RideCard.tsx; the owner, 2026-12-24), in the whole App (testSupport/openApp.ts). */
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { openApp, openPoints, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
@@ -151,6 +151,64 @@ test("the routes to choose from are listed open above the card", async () => {
   assert.ok(shown(list));
   assert.equal(list.closest("details"), null, "in no fold");
   assert.ok(after(list, row(page)!));
+});
+
+test("each route to choose from is its name and one short line; the chosen one's full figures are in Details", async () => {
+  const way = (i: number) => ({ ...plannedRoute([[-77.05, 38.9], [-77.045, 38.9 + i / 100], [-77.04, 38.91]]), distance_m: 13500 + i * 1000, duration_s: 3000 + i * 600, climb_m: 125 });
+  const page = await openApp({
+    mode: "plan",
+    hash: TWO,
+    answer: site({ ...way(0), stress_m: { "1": 13400, "3": 100 }, facility_m: { path: 9000 }, effort_m: 15000, candidates: [way(1), way(2)] }),
+  });
+  await drawn(page);
+  await page.until(() => page.all("radio").length === 3);
+  const first = page.all("radio")[0];
+  const told = (el: Element, by: string) => document.getElementById(el.getAttribute(by)!)!.textContent;
+  assert.deepEqual(page.all("radio").map((radio) => told(radio, "aria-labelledby")), ["Route 1 50\u00a0min", "Route 2 1\u00a0h 00\u00a0min", "Route 3 1\u00a0h 10\u00a0min"]);
+  assert.equal(first.closest("label")!.querySelector(".candidate-line [aria-hidden]")!.textContent!.replaceAll("\u00a0", " "), "8.4 mi · ↑ 410 ft · 330 ft busy");
+  assert.equal(told(first, "aria-describedby"), "8.4 mi (13.5 km), Climb 410 ft (125 m), 330 ft busy");
+  assert.match(told(page.all("radio")[1], "aria-describedby")!, /All calm$/);
+  const details = page.all("button", "Details")[0];
+  const full = () => document.getElementById(details.getAttribute("aria-controls")!)!;
+  assert.ok(!shown(full()));
+  await click(details);
+  assert.ok(shown(full()));
+  assert.match(full().textContent!.replaceAll("\u00a0", " "), /Route 1: 8\.4 mi \(13\.5 km\)\. 330 ft \(100 m\) of busy roads, .*on paths and protected lanes.*effort equal to/);
+  await click(page.all("radio")[2]);
+  await page.until(() => /Route 3: 9\.6 mi \(15\.5 km\), 1\.2 mi \(2\.0 km\) more than Route 1/.test(full().textContent!.replaceAll("\u00a0", " ")));
+});
+
+test("the stress line is short, in miles and feet, and whole in Details and to a screen reader", async () => {
+  const page = await openApp({
+    mode: "plan",
+    hash: TWO,
+    answer: site({ stress_m: { "1": 4800, "3": 200 }, facility_m: { path: 3000 }, stress_spans: [{ from_m: 0, to_m: 4850, tier: 1, facility: null }, { from_m: 4850, to_m: 5000, tier: 1, facility: null, unpaved: true, rough: false }] }),
+  });
+  await drawn(page);
+  const line = () => page.container.querySelector(".stress-plain [aria-hidden]")!.textContent!;
+  assert.equal(line().replaceAll("\u00a0", " "), "Mostly calm · 0.1 mi busy · 490 ft gravel");
+  assert.match(page.container.querySelector(".stress-plain .visually-hidden")!.textContent!, /on paths, busy road for 0\.1 mi \(0\.2 km\).*490 ft \(150 m\) gravel/);
+  await click(page.all("button", "Details")[0]);
+  assert.match(line(), /0\.1\u00a0mi \(0\.2\u00a0km\)/, "both units, neither broken over two lines");
+  assert.match(page.container.querySelector(".totals")!.textContent!, /3\.1 mi \(5\.0 km\)/, "the distance keeps its metric");
+});
+
+test("the dawn and sunset line is under the card; a storm warning stays over it", async () => {
+  // Shortly before sunset in Washington.
+  mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-06-15T20:20:00-04:00") });
+  try {
+    const alert = { id: "a", event: "Severe Thunderstorm Warning", severity: "Severe", onset: "2026-06-15T20:00:00-04:00", ends: "2026-06-15T21:00:00-04:00", area: "District of Columbia", instruction: "Move indoors.", url: "https://forecast.weather.gov/" };
+    const page = await openApp({ mode: "plan", hash: TWO, answer: (path, own) => (path === "/api/weather/check" ? { alerts: [alert], rain: null, storm: null, gale: null, unchecked: [] } : site()(path, own)) });
+    await drawn(page);
+    const light = await page.until(() => page.container.querySelector(".light-times"));
+    assert.match(light.textContent!, /^Sunset 8:3\d/);
+    assert.equal(page.container.querySelectorAll(".light-times").length, 1);
+    assert.ok(after(row(page)!, light));
+    const storm = await page.until(() => page.container.querySelector<HTMLElement>(".weather-alert"));
+    assert.ok(shown(storm) && after(storm, row(page)!));
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test("before a route, and on a computer, nothing folds", async () => {

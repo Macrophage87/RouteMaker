@@ -6357,8 +6357,12 @@ boxes are then `display: contents`).
 
 - **Order.** The sheet's head has the time and arrival (`SheetTime`, seen only: they are read with the totals), then
   `RouteSection` with `part="top"` (distance and climb, warnings, notes, the stress line with Details, the routes to choose
-  from), the card, then `RouteSection` with `part="rest"` (a trip's legs, GPX, Share, Compare, the folds). The two parts are
-  one component, drawn twice with the same props.
+  from), the card, then `RouteSection` with `part="rest"` (a trip's legs, the dawn and sunset line, GPX, Share, Compare, the
+  folds). The two parts are one component, drawn twice with the same props.
+- **Fits the half sheet.** At 411 and 390 px with 130% text the numbers and the folded card of a loop, a one-way ride and a
+  Metro trip show without scrolling. So the stress line is in the rider's first unit alone (`stressShortParts`; Details and a
+  screen reader have the whole line in both), and each route to choose from is its name and time over one short line
+  (`shortRows`, "8.4 mi · ↑ 410 ft · 320 ft busy"), the chosen one's full figures in Details. No text goes under the page's own size to fit.
 - **The card.** `RideCard` holds the planner's own parts, never copies: `PointsSection` (`card` "open" or "folded"),
   `LoopWays` and `RideSection` (`card`). The top row is the route's title and stops (`lib/rideCard.ts` `cardTitle`) and opens the
   points in place; the lower row opens how the ride ends in place, and the ride type and Ride settings as their usual
