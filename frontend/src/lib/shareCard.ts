@@ -46,10 +46,10 @@ export const IMAGE_FAILED = "Could not make the image. Try again, or use Share r
 export const IMAGE_DOWNLOADED = "Image downloaded.";
 export const IMAGE_SHARE_FAILED = "Could not open the share sheet. Use Download instead.";
 
-export const QR_NEEDS_CONNECTION = "Needs a connection: the QR code opens the shared link, made online.";
+export const QR_NEEDS_CONNECTION = "Needs a connection, to make the shared link.";
 export const QR_WAITS_FOR_ROUTE = "Available once the route has finished planning.";
 export const QR_HOME_END = "Not available: this route starts, ends or stops at Home, and its link would show where.";
-export const QR_LINK_FAILED = "Could not make the shared link, so the QR code is left out. Try again when online.";
+export const QR_LINK_FAILED = "No QR code: the shared link could not be made. Try again when online.";
 export const PROFILE_ON_MAP_OFF = "Turn on Elevation profile to draw it on the map.";
 export const PROFILE_NONE = "Not available: this route has no elevation data.";
 export const HOME_TOO_SHORT = "This route is too short to draw without showing Home.";
