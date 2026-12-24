@@ -262,7 +262,9 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
     next.saidNext = true;
     if (!next.saidOff) {
       next.saidOff = true;
-      said.push(estimated ? t("{name} should be about now, by the timetable. Get off there.", { name: off }) : t("Get off here: {name}.", { name: off }));
+      // By the timetable, and the clock stood still meanwhile (the page hidden or closed): long past, it is not said.
+      const late = estimated && now - (next.boardedAt + leg.stops[last].after_s * 1000) > 2 * STALE_MS;
+      if (!late) said.push(estimated ? t("{name} should be about now, by the timetable. Get off there.", { name: off }) : t("Get off here: {name}.", { name: off }));
     }
   }
   return { state: next, said };

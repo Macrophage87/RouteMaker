@@ -64,7 +64,7 @@ test("the page keeps the ride at Start, forgets it at End, and asks at load; not
   assert.match(app, /if \(kept\) \{[\s\S]{0,500}?keepLeftRide\(\{ route, \.\.\.whole, dials: rideDialsNow, fixed, destination, passOn, follows, leads: ledLink, stopsLeft: tripStopsLeft\.current \}/);
   assert.match(app, /const endRide = useCallback\(\(after: EndedPlan, stats: RideStats, docked\?: RebalanceDocked \| null, riding\?: EndedRiding \| null\) => \{\s*const \{ start, mode: endedIn \} = rideNow\.current;[\s\S]{0,200}?const past = start\?\.whole \? leftRidePast\(\) : null;\s*forgetLeftRide\(\);/);
   assert.match(app, /const \[leftAsk, setLeftAsk\] = useState\(\(\) => \(SHARED_RIDE && SHARED_LEAD \? null : leftRide\(VIA_MARKS, Date\.now\(\)\)\)\);/);
-  assert.match(app, /<ResumeRideDialog\s+open=\{leftAsk !== null && !riding && !roaming\}/);
+  assert.match(app, /<ResumeRideDialog\s+open=\{leftAsk !== null && !carryOn && !riding && !roaming\}/);
   assert.doesNotMatch(src("./rideResume.ts"), /fetch\(|origin/);
 });
 
@@ -300,7 +300,7 @@ test("back within minutes of putting the page away, Resume carries on without as
   assert.equal(resumesQuietly({ seen: 9000 }, 5000), false);
   const ride = src("../RideMode.tsx");
   assert.match(ride, /if \(document\.visibilityState === "hidden" && !ended\.current\) seeLeftRide\(Date\.now\(\), statsRef\.current\);/);
-  assert.match(src("../App.tsx"), /const quiet = resumesQuietly\(left, Date\.now\(\)\);\s*\/\/[^\n]*\n\s*setResumeStats\(quiet \? \(left\.stats \?\? null\) : null\);/);
+  assert.match(src("../App.tsx"), /const quiet = carryOn \|\| resumesQuietly\(left, Date\.now\(\)\);\s*\/\/[^\n]*\n\s*setResumeStats\(quiet \? \(left\.stats \?\? null\) : null\);/);
 });
 
 test("back on the page, the note of it put away is dropped, so a later reload does not resume on older figures (#1025 review)", async () => {

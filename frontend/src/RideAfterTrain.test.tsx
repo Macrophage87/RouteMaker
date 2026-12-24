@@ -198,3 +198,45 @@ test("Start ride at the last station with no signal: asked again as it returns, 
     await r.done();
   }
 });
+
+const pausedShown = (r: Awaited<ReturnType<typeof trainRide>>) => r.screen.all("button", "Resume").length > 0;
+
+test("put away on the train and opened again on the street: no Resume, nothing stale said, and the ride from there begins", async () => {
+  const r = await trainRide();
+  try {
+    await r.fix(spot(-2500), 25);
+    const before = r.said.length;
+    await r.hideFor(16);
+    assert.equal(pausedShown(r), false);
+    await r.go(spot(0, 60), spot(0, 90), 1.3);
+    const said = r.said.slice(before);
+    assert.ok(!said.some((line) => /get off|about now|next stop|paused/i.test(line)), said.join(" | "));
+    assert.equal(r.rests.length, 1);
+  } finally {
+    await r.done();
+  }
+});
+
+test("over an hour past the train's arrival, or off a bus, a long hide still asks", async () => {
+  for (const [options, minutes] of [[{}, 70], [{ mode: "bus" as const }, 16], [{ mode: "bus" as const, after: {} }, 16]] as const) {
+    const r = await trainRide(options);
+    try {
+      await r.fix(spot(0));
+      await r.hideFor(minutes);
+      assert.equal(pausedShown(r), true);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("on the ride from the station a long hide carries on too", async () => {
+  const r = await trainRide({ after: {} });
+  try {
+    await r.fix(spot(0));
+    await r.hideFor(20);
+    assert.equal(pausedShown(r), false);
+  } finally {
+    await r.done();
+  }
+});

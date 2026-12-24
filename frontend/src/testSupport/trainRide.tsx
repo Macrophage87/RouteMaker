@@ -4,7 +4,7 @@
  * straight to the destination. For the tests of what happens as the rider gets off (RideAfterTrain.test.tsx).
  */
 import { act, useState } from "react";
-import { RideMode, rideVoice } from "../RideMode.tsx";
+import { HIDDEN_STOP_MS, RideMode, rideVoice } from "../RideMode.tsx";
 import type { RouteResponse, TransitStep } from "../lib/api.ts";
 import { startDials } from "../lib/dials.ts";
 import { haversineM, type LonLat } from "../lib/geo.ts";
@@ -20,7 +20,7 @@ export const spot = (east: number, north = 0): LonLat => [-77.0 + east / KX, 38.
 /** Penn, the stop to get off: the train comes from the west; the destination is 3 km north. */
 export const PENN = spot(0);
 export const GOAL = spot(0, 3000);
-const HOME = spot(-9500);
+export const HOME = spot(-9500);
 
 export function straight(points: readonly LonLat[]): RouteResponse {
   const coordinates: LonLat[] = [points[0]];
@@ -135,6 +135,21 @@ export async function trainRide(options: TrainRideOptions = {}) {
     const seconds = Math.max(1, Math.round(haversineM(from, to) / speed));
     for (let i = 1; i <= seconds; i += 1) await fix([from[0] + ((to[0] - from[0]) * i) / seconds, from[1] + ((to[1] - from[1]) * i) / seconds], speed, accuracy);
   };
+  /** The page put away for `minutes` (its long-hide pause runs, no fix comes), then in front again. */
+  const hideFor = async (minutes: number) => {
+    const { setTimeout: timeout } = window;
+    const late: (() => void)[] = [];
+    let state = "hidden";
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+    window.setTimeout = ((run: () => void, ms?: number) => (ms === HIDDEN_STOP_MS ? late.push(run) : timeout(run, ms))) as typeof window.setTimeout;
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    window.setTimeout = timeout;
+    at += minutes * 60_000;
+    await act(async () => void (minutes * 60_000 >= HIDDEN_STOP_MS && late.forEach((run) => run())));
+    state = "visible";
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    Reflect.deleteProperty(document, "visibilityState");
+  };
   const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 60))));
   const done = async () => {
     await screen.unmount();
@@ -143,5 +158,5 @@ export async function trainRide(options: TrainRideOptions = {}) {
     rideVoice.speak = real.speak;
     Reflect.deleteProperty(navigator, "vibrate");
   };
-  return { screen, said, buzzed, asked, rests, fix, go, settle, done, wait: (s: number) => void (at += s * 1000) };
+  return { screen, said, buzzed, asked, rests, fix, go, settle, done, wait: (s: number) => void (at += s * 1000), hideFor };
 }

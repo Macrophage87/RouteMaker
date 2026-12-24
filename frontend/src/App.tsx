@@ -397,6 +397,7 @@ const BroadcastQrDialog = later(() => import("./BroadcastQrDialog.tsx").then((m)
 import { BroadcastJoinDialog, type JoinAsk } from "./BroadcastJoinDialog.tsx";
 import { joinActions, joinKey, joinLine, joinShown, joinTitle, keepJoinShown, showJoin, type JoinAction } from "./lib/broadcastJoin.ts";
 import { canSendToGarmin, handGpx } from "./lib/sendToGarmin.ts";
+import { leftCarriesOn } from "./lib/carryOn.ts";
 import type { FromStation } from "./lib/stationQuiet.ts";
 import { ResumeRideDialog } from "./ResumeRideDialog.tsx";
 import type { OnwardState } from "./lib/onward.ts";
@@ -5843,6 +5844,17 @@ export function App() {
   // Not over a ride link opened to follow (Stephen 2026-10-30: "when a ride was in progress, it discarded the ride share
   // and asked to restart the ride"): the link is what the rider tapped, so it joins that ride; Resume would drop it.
   const [leftAsk, setLeftAsk] = useState(() => (SHARED_RIDE && SHARED_LEAD ? null : leftRide(VIA_MARKS, Date.now())));
+  // A ride no press began (a broadcast's link, carryOn): kept until a click while riding or roaming unlocks the voice.
+  const unlockVoiceOnTap = useRef(() => {
+    const unlock = () => {
+      if (!ridingNow.current && !roamingNow.current) return;
+      document.removeEventListener("click", unlock, true);
+      if (!window.speechSynthesis?.speaking) primeRideVoice(ridePrefsNow.current);
+    };
+    document.addEventListener("click", unlock, true);
+  });
+  // On a train trip, or just off its train, it carries on by itself instead (lib/carryOn.ts); not over a link just opened.
+  const [carryOn, setCarryOn] = useState(() => leftAsk !== null && SHARED_ID === null && !ROAM_FOLLOW && leftCarriesOn(leftAsk, initialPlan.points, Date.now()));
   const resumeLeft = (_?: unknown, unlocked = false) => {
     const left = leftAsk;
     if (!left) return;
@@ -5872,7 +5884,7 @@ export function App() {
     tripStopsLeft.current = left.stopsLeft ?? null;
     tripCheck.current = checkTripOf(left.route, left.points);
     // Back within minutes of the page being put away (a phone reloads a page in the background): no "Already done?".
-    const quiet = resumesQuietly(left, Date.now());
+    const quiet = carryOn || resumesQuietly(left, Date.now());
     // Its figures carry on too (distance, time, climb), not from 0.
     setResumeStats(quiet ? (left.stats ?? null) : null);
     setRideStart((before) => ({ ...left, ...resumed, kept: true, startFirst: false, quiet, n: (before?.n ?? 0) + 1 }));
@@ -5901,6 +5913,18 @@ export function App() {
     setRiding(true);
   };
   rideLatest.current = { begin: beginRide, resume: resumeLeft };
+  // No press unlocked its voice: the first tap on the ride does.
+  useEffect(() => {
+    if (!carryOn) return;
+    unlockVoiceOnTap.current();
+    resumeLeft(undefined, true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, at load
+  // Ride mode's code could not come (no signal, never kept): the question, for a second try.
+  const carryTried = useRef(false);
+  useEffect(() => {
+    if (rideOpening === "resume") carryTried.current = true;
+    else if (carryTried.current) setCarryOn(false);
+  }, [rideOpening]);
   const dropLeft = () => {
     setLeftAsk(null);
     forgetLeftRide();
@@ -6284,13 +6308,7 @@ export function App() {
       }
       return;
     }
-    // Kept until a click while riding or roaming unlocks it.
-    const unlock = () => {
-      if (!ridingNow.current && !roamingNow.current) return;
-      document.removeEventListener("click", unlock, true);
-      if (!window.speechSynthesis?.speaking) primeRideVoice(ridePrefsNow.current);
-    };
-    document.addEventListener("click", unlock, true);
+    unlockVoiceOnTap.current();
     if (sharedFollow) {
       startRideNoted(keyless ? BROADCAST_NO_KEY : BROADCAST_FOLLOWING);
       // No join sheet for a link without its key: it would say what the note says, and mark the ride's sheet shown,
@@ -8478,7 +8496,7 @@ export function App() {
       <StopNameDialog ask={stopAsk} onDone={stopNamed} onCancel={() => setStopAsk(null)} />
       <NoteDialog ask={noteAsk} onDone={noteDone} onRemove={noteRemoved} onCancel={() => setNoteAsk(null)} fallbackFocus={mapFocus} />
       <ResumeRideDialog
-        open={leftAsk !== null && !riding && !roaming}
+        open={leftAsk !== null && !carryOn && !riding && !roaming}
         destination={leftAsk && !leftAsk.loop ? (leftAsk.destination ?? namer.name(leftAsk.points[leftAsk.points.length - 1])?.name ?? null) : null}
         onResume={resumeLeft}
         busy={rideOpening === "resume"}

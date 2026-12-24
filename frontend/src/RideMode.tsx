@@ -335,6 +335,7 @@ import {
 } from "./lib/rideTrip.ts";
 import { nextStopNow, gpsQuietHere, onwardActive, type OnwardPart, onwardStart, onwardStep, onwardWhere, rideWhere, type OnwardState } from "./lib/onward.ts";
 import { awayFromLine, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
+import { arrivalLongPast, carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
 import { OFF_TRAIN_START, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
 import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
 import { BOARDING_MS, TRIP_CHECK_MS } from "./lib/tripCheck.ts";
@@ -1276,6 +1277,11 @@ export function RideMode({
   // The one new route made as the quiet ends, under way: quiet till it is in.
   const quietReplan = useRef(false);
   const [onward, setOnward] = useState<OnwardState | null>(onwardRef.current);
+  // Opened again (a ride resumed, the page back in front), and no good fix since: nothing long past is said (lib/carryOn.ts).
+  const reopened = useRef(resumedPast !== null);
+  // Put away on the train and opened again, the ride carries on with no Resume to press.
+  const carriesOnNow = useRef<() => boolean>(() => false);
+  carriesOnNow.current = () => carriesOn(partsBefore() ?? onwardParts, onwardRef.current, stationQuiet.current.station, Date.now());
   // Kept with the trip left going, so switching apps and back (a page reloaded) carries on from here (lib/rideResume.ts).
   // Written when the part, the stop reached or the boarding changes, not at each timetable tick.
   const pastKey = onward ? `${onward.index}|${onward.board?.at ?? ""}|${onward.board?.boardedAt ?? ""}|${onward.board?.done ?? ""}` : null;
@@ -1302,6 +1308,7 @@ export function RideMode({
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const pausedSaid = useRef(false);
+  const pausedHidden = useRef(false);
   // Why: the page hidden too long (browser), or stayed at the destination (lib/ridePause.ts), which takes a reading
   // every 30 s and carries on by itself once the rider rides off (in a browser only with the page in front, so it is
   // not promised there: rideStayPausedSaid); where that pause began.
@@ -2406,11 +2413,15 @@ export function RideMode({
       // The next stop and the stop to get off are said as notes are, whatever the voice level: they are the trip's.
       // With the ride after them about to start by itself, the last walk's end is no arrival (the release review).
       // Nor is the end of the steps before the line.
-      const lines = out.said.filter((line) => !((before || restNextRef.current) && line === t(ARRIVED_SAID)));
+      // Opened again on the street, the stop long behind: neither "Get off here" nor the way out of the station.
+      const next = parts[out.state.index];
+      const longPast = reopened.current && !!state.board && next?.kind !== "transit" && arrivalLongPast(trainArrivesAt(parts, state), now);
+      if (fix && fix.accuracyM <= POOR_FIX_M) reopened.current = false;
+      const lines = longPast ? [] : out.said.filter((line) => !((before || restNextRef.current) && line === t(ARRIVED_SAID)));
       // One note with what comes next, as a later note would take its place: off the train, the way out of the station,
       // the next part's words, and before the line with no walk to follow, what is left to do.
       const exit = out.state.index !== state.index ? exitOf(parts, out.state.index) : null;
-      if (exit) lines.splice(state.board ? 1 : 0, 0, exit);
+      if (exit && !longPast) lines.splice(state.board ? 1 : 0, 0, exit);
       if (before && approach && state.board && !onwardActive(before, out.state)) lines.push(approach.extra);
       if (lines.length > 0) notify(lines.join(" "));
       // One long buzz with "Next stop", for a phone in a pocket: a turn's own (`deliver`), so it follows the same choices.
@@ -2833,12 +2844,18 @@ export function RideMode({
           stopWatch.current?.();
           stopWatch.current = null;
           pausedRef.current = true;
+          pausedHidden.current = true;
           setPausedWhy("hidden");
           setPaused(true);
           void wake.letGo();
         }, HIDDEN_STOP_MS);
       } else {
         window.clearTimeout(timer);
+        if (!ridesHidden()) reopened.current = true;
+        if (pausedRef.current && pausedHidden.current && carriesOnNow.current()) {
+          resumeRef.current(true);
+          return;
+        }
         if (pausedRef.current) {
           // Back after the watch stopped: say so, once; the lock waits for Resume.
           if (!pausedSaid.current) notify(PAUSED_SAID);
@@ -2890,6 +2907,7 @@ export function RideMode({
     }
     pausedFixes.clear();
     pausedRef.current = true;
+    pausedHidden.current = false;
     pausedSaid.current = true;
     setPausedWhy("arrived");
     setPaused(true);
