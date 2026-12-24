@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from "react";
-// Parts loaded on first use, and in the background once idle (app/later.tsx): `later(...)` below, a dialog's kept mounted by <Once>.
+// Parts loaded on first use, and in the background once the map has drawn (app/later.tsx): `later(...)` below, a dialog's kept mounted by <Once>.
 import { Once, later, usePreloadLater } from "./app/later.tsx";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { type Frame, type LineEdit, type StressAvailability } from "./MapView.tsx";
@@ -165,6 +165,7 @@ import { movePoint, planEdits, travelSaid, type Snapshot as PlanSnapshot } from 
 import { mapWhen } from "./lib/rideTime.ts";
 import { registerStressProtocol } from "./lib/stressProtocol.ts";
 import { corridorStress } from "./lib/corridorStore.ts";
+import { mapDrawn } from "./lib/mapDrawn.ts";
 import { OPENING_ZOOM, refreshStressTiles } from "./lib/mapStyle.ts";
 import * as maplibregl from "maplibre-gl";
 import {
@@ -340,7 +341,7 @@ type OfflinePlanLib = typeof import("./lib/offlinePlan.ts");
 let offlineLib: OfflinePlanLib | null = null;
 const loadOfflinePlan = () => import("./lib/offlinePlan.ts").then((m) => (offlineLib = m));
 
-// Ride mode, its graphs and its detours: loaded on first use, and once the page is idle. What App needs at Start (the
+// Ride mode, its graphs and its detours: loaded on first use, and once the map has drawn. What App needs at Start (the
 // voice's unlock inside the press, the start and end sentences) is in rideStart.ts. A Start or Resume before the code
 // is in waits for it (beginRide, resumeLeft), so a ride never shows without its screen.
 const RideMode = later(() => import("./RideMode.tsx").then((m) => m.RideMode));
@@ -593,7 +594,7 @@ const ignore = () => undefined;
 const OUTSIDE_NOTICE = t("That point is outside the area this map covers.");
 
 export function App() {
-  // The parts loaded on first use start arriving once the first screen is up (app/later.tsx).
+  // The parts loaded on first use start arriving once the map has drawn (app/later.tsx).
   usePreloadLater();
   // The road's panel is asked for at once, not when idle, and stays mounted from then on (closed), as it was before it
   // was split out: a tap or long press then opens it straight away (the first-load budget keeps it out of App, v0.39.0).
@@ -1314,6 +1315,10 @@ export function App() {
   // A ride's re-plans live here, not in `points`, so the address bar keeps the plan as started (plan Q2).
   const [ridePrefs, setRidePrefs] = useState<RidePrefs>(() => readRidePrefs());
   const [riding, setRiding] = useState(false);
+  // A ride's page opens again with no signal: the service worker's install no longer waits for the map.
+  useEffect(() => {
+    if (riding) mapDrawn();
+  }, [riding]);
   // The ride's position watch, owned here rather than by Ride mode, which each new leg builds afresh: in the phone app a
   // new leg takes over the last leg's watcher (lib/nativeShell.ts keepForNext), as Android 14+ refuses a new location
   // service with the screen locked.
@@ -4599,6 +4604,8 @@ export function App() {
     // A route planned on the phone is never kept: it would stand in for the server's route for this plan.
     if (!shown || shown.offline || keeping || !plan) return { said: "", kept: false };
     setKeeping(true);
+    // The app itself is kept too, not waiting for the map (the service worker's install).
+    mapDrawn();
     const controller = new AbortController();
     keepAbort.current = controller;
     setKeepSpoken((s) => ({ text: KEEPING_SAID(), count: s.count + 1 }));

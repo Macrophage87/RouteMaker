@@ -10043,11 +10043,12 @@ and the precache's did not, so an edge that varies on Origin, as `vite preview` 
 
 A new worker precaches only when the edge's `index.html` carries its own build id (`precache`), so a
 deploy caught half published fails the install and the browser retries on the next load. It then
-waits; `lib/appWorker.ts` (registered only in a production build in a secure context, with
-`updateViaCache: 'none'`, checked again at most hourly when the page comes back to the front) shows
-"A new version of RouteMaker is ready" with Reload at the top of the planner (`AppStatusBar` in
-`InstallableApp.tsx`), said once through App's live region and held during a ride. Only Reload sends
-`SKIP_WAITING`; activate deletes older builds' caches (never the kept routes'). The kill switch,
+waits; `lib/appWorker.ts` (registered only in a production build in a secure context, on a first visit once the
+map has drawn, a route is kept or a ride starts, or after 20 s, our default (`lib/mapDrawn.ts`); tried once
+more when the signal comes back if that fails; with `updateViaCache: 'none'`, checked again at most hourly
+when the page comes back to the front) shows "A new version of RouteMaker is ready" with Reload at the top of
+the planner (`AppStatusBar` in `InstallableApp.tsx`), said once through App's live region and held during a
+ride. Only Reload sends `SKIP_WAITING`; activate deletes older builds' caches (never the kept routes'). The kill switch,
 `swKill.mjs`, deletes the worker's own caches, unregisters, and reloads only the pages it controls (no
 loop); the owner copies it over `sw.js` on disk (OPERATIONS, "The app's service worker").
 

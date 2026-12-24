@@ -27,6 +27,7 @@ import {
   subscribeInstall,
 } from "./lib/installOffer.ts";
 import { t } from "./lib/i18n.ts";
+import { afterMapDrawn } from "./lib/mapDrawn.ts";
 import { RECHECK_MS, fetchServerStatus, serverStatusLine, type ServerStatus } from "./lib/serverStatus.ts";
 
 // ---- The new version and the network --------------------------------------------------------------
@@ -42,7 +43,10 @@ function startWorker(): AppWorker {
       workerReady = ready;
       readyListeners.forEach((listener) => listener());
     });
-    void worker.start();
+    // Not registered (the signal lost, say): once more when it is back.
+    void worker.start().then((registered) => {
+      if (!registered) window.addEventListener("online", () => void worker?.start(), { once: true });
+    });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") worker?.check();
     });
@@ -50,25 +54,14 @@ function startWorker(): AppWorker {
   return worker;
 }
 
-/** Run `start` once the page has loaded and the browser is idle (or at once, if it already is); returns a cancel. */
-export function whenSettled(start: () => void, win: Window = window): () => void {
-  let cancelled = false;
-  let idle: number | null = null;
+/** Run `start` once the page has loaded and the browser is idle (or at once, if it already is). */
+function whenSettled(start: () => void): void {
   const go = () => {
-    if (cancelled) return;
-    if (typeof win.requestIdleCallback === "function") idle = win.requestIdleCallback(() => !cancelled && start(), { timeout: 5000 });
-    else idle = win.setTimeout(() => !cancelled && start(), 0);
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(start, { timeout: 5000 });
+    else window.setTimeout(start, 0);
   };
-  if (win.document.readyState === "complete") go();
-  else win.addEventListener("load", go, { once: true });
-  return () => {
-    cancelled = true;
-    win.removeEventListener("load", go);
-    if (idle !== null) {
-      if (typeof win.cancelIdleCallback === "function") win.cancelIdleCallback(idle);
-      win.clearTimeout(idle);
-    }
-  };
+  if (document.readyState === "complete") go();
+  else window.addEventListener("load", go, { once: true });
 }
 
 const subscribeReady = (listener: () => void) => {
@@ -102,9 +95,9 @@ export interface AppStatus {
  * Ride mode says what a lost signal means for the ride itself).
  */
 export function useAppStatus(riding: boolean, onSay: (text: string) => void, offlineSaid: () => string = () => OFFLINE_SAID): AppStatus {
-  // After the page has loaded, when the browser is idle: the worker's install downloads the build, which
-  // would otherwise compete with the map's style and first tiles (review fe-perf-6).
-  useEffect(() => whenSettled(() => void startWorker()), []);
+  // After the map has drawn (lib/mapDrawn.ts) and the page has loaded, when the browser is idle: the worker's install
+  // downloads the build, which would otherwise compete with the map's style and first tiles (review fe-perf-6).
+  useEffect(() => afterMapDrawn(() => whenSettled(startWorker)), []);
   const ready = useSyncExternalStore(subscribeReady, () => workerReady);
   const online = useOnline();
   const updateShown = updateOffered(ready, riding);
