@@ -67,7 +67,6 @@ lib/letteredPlaces.test.ts
 lib/lightTimes.test.ts
 lib/linkPrivacy.test.ts
 lib/liveValue.test.ts
-lib/loadRoute.test.ts
 lib/lockScreen.test.ts
 lib/loop.test.ts
 lib/loopWiring.test.ts

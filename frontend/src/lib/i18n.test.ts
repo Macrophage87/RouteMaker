@@ -350,6 +350,11 @@ const GO_RIDE_ALSO = [
   "lib/stopCard.ts",
   // The Campsites layer's cards, opened in Ride and Roam too (2026-12-23).
   "lib/campsites.ts",
+  // Load route's popup, from Go's More (2026-12-24).
+  "LoadRouteDialog.tsx",
+  "LoadRouteGpx.tsx",
+  "lib/loadRows.ts",
+  "lib/gpxAdd.ts",
   "lib/appWorker.ts",
   "lib/transit.ts",
   "lib/avoidJunctions.ts",
