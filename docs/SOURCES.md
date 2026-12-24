@@ -1242,7 +1242,7 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
     - Frederick County Highway Operations, Roads Closed, <https://www.frederickcountymd.gov/5052/Roads-Closed> (`fredco`)
     - Harford County Public Works, Road Closures, <https://www.harfordcountymd.gov/1164/Road-Closures> (`harford`)
     - Washington County (Maryland) Highway Department, traffic news, <https://www.washco-md.net/news_category/traffic/> (`washco`)
-    - M-NCPPC Prince George's Parks, Nixle alerts, <https://local.nixle.com/m-ncppc-department-of-parks-and-recreation/> (`pgparks`)
+    - M-NCPPC Prince George's Parks, Nixle alerts, <https://local.nixle.com/m-ncppc-department-of-parks-and-recreation/> (`pgparks`): **paused** 2026-12-24 (`closure_agent.PAUSED`), as [Nixle's terms](https://www.everbridge.com/products/nixle/resident-terms-of-service/) bar automated reading; not read until Everbridge answers
     - Loudoun County news flash, roads, <https://www.loudoun.gov/CivicAlerts.aspx?CID=10> (`loudoun`)
     - Loudoun County news flash, parks, <https://www.loudoun.gov/CivicAlerts.aspx?CID=7> (`loudprcs`)
   - Virginia (`virginia`):
