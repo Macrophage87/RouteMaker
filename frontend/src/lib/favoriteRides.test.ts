@@ -66,6 +66,10 @@ test("the star is a toggle button named for its ride type, its state said", () =
   assert.match(off, /<svg[^>]*aria-hidden="true"/);
   const on = renderToStaticMarkup(createElement(FavoriteStar, { id: "cargo", on: true, onToggle: () => {} }));
   assert.match(on, /aria-pressed="true"/);
+  // Solid when on, hollow when not: the star itself sets no fill that would hide the svg's.
+  assert.match(on, /<svg[^>]* fill="currentColor"/);
+  assert.match(off, /<svg[^>]* fill="none"/);
+  for (const drawn of [on, off]) assert.doesNotMatch(drawn, /<path[^>]*fill/);
   assert.equal(favoriteLabel("cargo"), "Favorite Cargo");
 });
 
