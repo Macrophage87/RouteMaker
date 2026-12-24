@@ -31,6 +31,7 @@ import {
 } from "./lib/transit.ts";
 import { Icon } from "./Icon.tsx";
 import { DepartureTimer } from "./DepartureTimer.tsx";
+import { boardLine } from "./lib/rideCard.ts";
 import { RIDE_REST, RIDE_REST_HINT } from "./lib/rideTrip.ts";
 import { t } from "./lib/i18n.ts";
 import { walkTurnTexts } from "./lib/walkCues.ts";
@@ -217,7 +218,8 @@ export function TransitSummary({
       ))}
     </ul>
   );
-  const boarding = plan.steps.find((step) => !NOT_BOARDING.has(step.mode));
+  const boardAt = plan.steps.findIndex((step) => !NOT_BOARDING.has(step.mode));
+  const boarding = plan.steps[boardAt];
   const comparison = plan.comparison && <p className={plan.riding_quicker ? "transit-compare" : "transit-compare hint"}>{plan.comparison}</p>;
   if (go) {
     return (
@@ -230,18 +232,16 @@ export function TransitSummary({
             <span className="visually-hidden">{legsSpoken(chosen.legs)}</span>
           </p>
         )}
-        {plan.departure ? (
-          <DepartureTimer departure={plan.departure} announce={announce} onMissed={onMissed} />
-        ) : (
-          // The first boarding, on the first screen (intuitiveness review, 2026-11-21: "Board the Red Line at 10:29 am"
-          // was inside the closed steps' fold), with WMATA's next trains where it has them.
-          boarding && (
-            <p className="transit-board">
-              <strong>{boarding.text}</strong>
-              {boarding.live && <span className="hint"> {boarding.live.text}</span>}
-            </p>
-          )
+        {/* The first boarding, on the first screen (intuitiveness review, 2026-11-21: "Board the Red Line at 10:29 am"
+            was inside the closed steps' fold), with WMATA's next trains where it has them. The timed departure says it,
+            unless it is a later train's: then the first is named above it ("Red Line from Takoma"; 2026-12-24). */}
+        {boarding && plan.departure?.step !== boardAt && (
+          <p className="transit-board">
+            <strong>{(plan.departure && boardLine(plan)) || boarding.text}</strong>
+            {boarding.live && <span className="hint"> {boarding.live.text}</span>}
+          </p>
         )}
+        {plan.departure && <DepartureTimer departure={plan.departure} announce={announce} onMissed={onMissed} />}
         {elevatorWarnings}
         {/* Only where riding the whole way is quicker: "Transit saves about 112 min" told a rider who chose transit what
             the time above already says (intuitiveness review, 2026-11-21). */}

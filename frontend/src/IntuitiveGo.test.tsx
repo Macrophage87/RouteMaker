@@ -67,6 +67,25 @@ test("Go: the first boarding is on the trip's first screen, outside the closed s
   assert.doesNotMatch(screen.text(), /Transit saves/, "the time above already says transit is quicker");
 });
 
+test("Go: a timed departure on a later train comes after the first train's line and station; on the first, alone", async () => {
+  const point: [number, number] = [-77, 38.9];
+  const steps = [
+    step({ mode: "ride", text: "Ride 1 min to Takoma.", to: "Takoma" }),
+    step({ mode: "metro", system: "Metro", lines: ["Red Line"], to: "Metro Center", text: "Board the Red Line toward Shady Grove.", stops: [{ name: "Takoma", point }, { name: "Metro Center", point }] as TransitStep["stops"] }),
+    step({ mode: "metro", system: "Metro", lines: ["Orange Line"], to: "Clarendon", text: "Change to the Orange Line." }),
+  ];
+  const now = Date.now();
+  const at = (min: number) => new Date(now + min * 60_000).toISOString();
+  const departure = (n: number) => ({ step: n, system: "Metro", vehicle: "the Orange Line", board_at: "Metro Center", departs: "", departs_at: at(34), arrive_at: at(23), next: null, next_at: null, spare_s: 640, close: false, planned_at: at(0), point: null, label: "" });
+  const screen = await render(<TransitSummary plan={plan({ steps, departure: departure(2) } as Partial<TransitPlan>)} preset="bike-transit" go />);
+  const text = screen.text();
+  assert.ok(text.includes("Red Line from Takoma"), text);
+  assert.ok(text.indexOf("Red Line from Takoma") < text.indexOf("from Metro Center"), "the first train first");
+  await screen.unmount();
+  await render(<TransitSummary plan={plan({ steps, departure: departure(1) } as Partial<TransitPlan>)} preset="bike-transit" go />);
+  assert.equal(document.querySelector(".transit-board"), null, "the timed departure is the first train: said once");
+});
+
 test("Go: where riding the whole way is quicker, it is still said", async () => {
   const screen = await render(<TransitSummary plan={plan({ riding_quicker: true, comparison: "Riding the whole way is quicker: about 30 min." })} preset="bike-transit" go />);
   assert.match(screen.text(), /Riding the whole way is quicker/);
