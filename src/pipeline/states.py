@@ -99,10 +99,10 @@ COUNT_SQUARE_MIN_WAYS = 20
 MAIN_ROADS = frozenset({"trunk", "primary", "secondary"})
 
 
-def uncounted_squares(ways, state_of: dict[int, str], counted) -> dict[str, tuple[int, int]]:
-    """By state, how many squares of the map have main roads and not one traffic count
-    (`counted`, way ids), and how many squares have main roads: an agency's count file that
-    does not reach all the ground the map does. States with no such square are left out."""
+def uncounted_squares(ways, state_of: dict[int, str], counted) -> dict[str, list[tuple]]:
+    """By state, the squares of the map (their south-west corners, latitude first) that have
+    main roads and not one traffic count (`counted`, way ids): an agency's count file that
+    does not reach all the ground the map does."""
     squares: dict[tuple, list[int]] = {}
     for way in ways:
         state = state_of.get(way.osm_id)
@@ -113,13 +113,11 @@ def uncounted_squares(ways, state_of: dict[int, str], counted) -> dict[str, tupl
         found = squares.setdefault(key, [0, 0])
         found[0] += 1
         found[1] += way.osm_id in counted
-    total: Counter = Counter()
-    empty: Counter = Counter()
-    for (state, _lat, _lon), (roads, with_count) in squares.items():
-        if roads >= COUNT_SQUARE_MIN_WAYS:
-            total[state] += 1
-            empty[state] += not with_count
-    return {state: (empty[state], total[state]) for state in sorted(total) if empty[state]}
+    empty: dict[str, list[tuple]] = {}
+    for (state, lat, lon), (roads, with_count) in sorted(squares.items()):
+        if roads >= COUNT_SQUARE_MIN_WAYS and not with_count:
+            empty.setdefault(state, []).append((lat * COUNT_SQUARE_DEG, lon * COUNT_SQUARE_DEG))
+    return empty
 
 
 def required_states(areas: Sequence[str] | None = None) -> tuple[str, ...]:

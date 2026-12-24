@@ -215,6 +215,18 @@ class TestBothCarriageways:
         result, added = self.shared(ways, mdot_aadt.AGENCY)
         assert set(result.matched) | set(added) == {1, 2}
 
+    @pytest.mark.parametrize("lane_line", [WEST, WEST[::-1]], ids=["same way", "against it"])
+    def test_a_service_lane_beside_its_main_road_does_not(self, lane_line) -> None:
+        # East-West Highway: a residential lane beside the two sides of a primary road.
+        def moved(line, east):
+            return [(x + east, y) for x, y in line]
+
+        lane = carriageway(3, moved(lane_line, -0.00012), highway="residential")
+        ways = [carriageway(1, WEST), carriageway(2, EAST), lane]
+        assert divided.count_sides(ways) == {1, 2}
+        result, added = self.shared(ways, mdot_aadt.AGENCY)
+        assert 3 not in added and set(result.matched) | set(added) == {1, 2}
+
     def test_both_sides_of_a_short_split_round_an_island_take_it(self) -> None:
         # About 60 m, joined at both ends: Merrimac Drive's and Spencer Road's shape.
         south, north = (-77.07746, 38.9700), (-77.07746, 38.9706)

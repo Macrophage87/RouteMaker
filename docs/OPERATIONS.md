@@ -5778,13 +5778,16 @@ the first host to run it is the first test of it.
    map grows. It is fetched like the other agency layers (the owner's go per download):
 
        python3 scripts/fetch_agency_layer.py --slug vdot-aadt-2025 --credit VDOT \
+           --item 558fde82244b440294d831a3f815338f \
            --layer https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0 \
            --bbox=-83.7,36.5,-75.2,39.5 --out-dir ~/rmdata/datasets/vdot-aadt-YYYYMMDD
 
-   installed with `--volume-source vdot --volume-year 2025 --aadt-property ADT` **in place of**
-   the old file, never beside it. The rebuild's log warns `no traffic count on any main road in
-   N of VA's M map squares` where a state's file falls short (`states.uncounted_squares`). Some
-   ground may have none published.
+   (125,882 sections with a line). Copy `vdot-aadt-2025/vdot-aadt-2025.geojson` from there into
+   `reference/inputs` and install it with `--volume-source vdot --volume-year 2025
+   --aadt-property ADT` **in place of** the old file, never beside it, in one run with every
+   other state's `--volume`: `volume.json` is rewritten from the files given. The rebuild's log
+   warns `no traffic count on any main road in N map squares of VA` where a state's file falls
+   short (`states.uncounted_squares`). Some ground may have none published.
    New counts don't change reviewed ratings by themselves, but list roads whose count no longer
    fits the one they were rated on as "facts changed since rated".
 

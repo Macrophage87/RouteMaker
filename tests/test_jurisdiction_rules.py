@@ -197,7 +197,7 @@ class TestUncountedSquares:
     def test_a_square_of_main_roads_with_no_count_is_reported(self):
         ways = self.roads(0, 38.9) + self.roads(100, 37.6)
         state_of = {way.osm_id: "VA" for way in ways}
-        assert uncounted_squares(ways, state_of, {3}) == {"VA": (1, 2)}
+        assert uncounted_squares(ways, state_of, {3}) == {"VA": [(37.5, -78.5)]}
         assert uncounted_squares(ways, state_of, {3, 100}) == {}
 
     def test_side_streets_few_roads_and_unplaced_ways_are_not(self):
