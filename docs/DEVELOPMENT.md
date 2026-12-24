@@ -10541,7 +10541,7 @@ short, plain words, one idea to a sentence (a full stop, not a semicolon or a co
 ideas), with no idioms ("carry on", "ride off", "Ride on.", "hand on", "went without"), and keep
 the spoken cues as short as they can be. The first pass (2026-11-08) reworded 20 phrases: the
 pauses' "Press Resume to continue" and "It starts again when you move", "You are at the start of
-the ride.", "Continuing with the stops as marked.", the off-route and failed re-plan cues
+the ride.", the off-route and failed re-plan cues
 ("Off the planned route. Finding a new way.", "No new route found. Go back to the planned
 route."), the weak-GPS list, the screen-on notes ("Set your phone to keep it on for this ride."),
 Detour here's help, the leader's line and Share live's no-leader lines, My Go's failed save and
@@ -10755,6 +10755,15 @@ added; every figure below is our default, unmeasured.
   while a sure fix is over half the off-route distance from the line near it; the card and the lock-screen card stay
   on that turn, with no distance, and the next turn's warning waits. Off route itself comes no sooner. `toStartM` is
   set while the rider, not yet on a re-route's line, rides to its start (the U-turn made): neither off route nor
-  alongside, distances count from the rider, and the U-turn leaves the card.
+  alongside, distances count from the rider, and the U-turn leaves the card. A turn also stays on the card until
+  `TURN_HELD_M` (5 m) past it, so the turn after it never shows for a moment before the miss is seen.
+- **Closures and turns** (`navigate.ts` `closureAt`): a closure the route goes round (`Cue.parts`, a work zone with no
+  length), or one starting within `CLOSED_AFTER_TURN_M` (150 m) past a turn, is said with that turn's first warning
+  and shown on its small line, never in the turn's place.
+- **The wrong way** (`wrongWay`): off route by riding back along the line (`backAtM`, or `backing`, near fixes going
+  back in a row). **No fixes at all**: `GPS_SILENT_MS` (10 s) after the last one from a moving rider, the silence is
+  weighed as a rough fix (`RideMode.tsx` `checkSilence`); never standing still, hidden in a browser, or on transit.
+- **Legs drawn by hand** (`drawn_legs`): one cue, "No directions for the next ...", and off route only `DRAWN_OFF_M`
+  (300 m) from the straight line.
 - **A walk's turns** (`walkCues.ts` `turnsAlong`) go on the leg their own point is on, in the API's order, since a
   walk may double back a few feet beside itself.

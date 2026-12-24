@@ -140,8 +140,7 @@ test("a route everyone shares stays fixed on the ride: off route, the way back, 
   // No automatic re-plan, from a fix or when the signal comes back.
   assert.match(ride, /const auto = !keepRef\.current && !fixedRef\.current && !restartOpen\.current;/);
   assert.match(ride, /if \(state\.off && !keepRef\.current && !fixedRef\.current && !restartOpen\.current && !uturns\.current\.held && state\.goodFix && state\.goodFix\.accuracyM <= OFF_SURE_M && !replanHeld\(replannedFrom\.current, state\.goodFix\.point\)\) void replan/);
-  // The way back is said once on leaving it and shown while off; Keep is not offered (it is always kept).
-  assert.match(ride, /if \(fixedRef\.current && out\.events\.some\(\(e\) => e\.kind === "off-route"\)\) \{\s*const back = wayBack\(modelRef\.current, out\.state\);\s*if \(back\) announcer\.current\?\.answer\(`\$\{FIXED_SAID\} \$\{wayBackSaid\(back\)\}`\);/);
+  // (What it says, and when: src/rideCuesOnScreen.test.tsx.)
   // The way back shows on a fixed route, as after Keep the planned route or with no signal (lib/rejoin.ts wayBackShown).
   assert.match(ride, /\{backShown && back && \(/);
   // Re-plan from here stays, the rider's own choice.

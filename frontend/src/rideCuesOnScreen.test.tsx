@@ -8,7 +8,7 @@ import { render } from "./testSupport/render.ts";
 const spoken: string[] = [];
 Object.defineProperty(window, "speechSynthesis", {
   configurable: true,
-  value: { speaking: false, pending: false, speak: (u: { text: string }) => spoken.push(u.text), cancel: () => {}, getVoices: () => [] },
+  value: { speaking: false, pending: false, speak: (u: { text: string; onend?: () => void }) => void (spoken.push(u.text), setTimeout(() => u.onend?.())), cancel: () => {}, getVoices: () => [] },
 });
 (globalThis as Record<string, unknown>).SpeechSynthesisUtterance = class {
   text: string;
@@ -65,6 +65,10 @@ async function riding(route: unknown, over: Partial<Props> = {}) {
         send!({ coords: { longitude: point[0], latitude: point[1], accuracy, speed, heading }, timestamp: now });
         await new Promise((r) => setTimeout(r, 2));
       }),
+    /** Long enough for the sentence's tone to let it through before the next. */
+    heard: () => act(async () => new Promise<void>((done) => setTimeout(done, 700))),
+    /** The clock moves on with no fix. */
+    wait: (ms: number) => void (now += ms),
     card: () => screen.container.querySelector(".cue-next")?.textContent ?? "",
     /** Ends the made-up clock, once the last sentence's tone (lib/cueTone.ts) has let it through. */
     done: async () => {
@@ -119,12 +123,120 @@ test("a turn ridden past stays on the card with no distance, and the turn after 
   await made.screen.unmount();
   // Ridden past.
   const missed = await riding(route);
-  for (let e = 200; e <= 345; e += 5) await missed.go(at(e, 0), 5, 90);
-  assert.match(missed.card(), /B Street/);
+  for (let e = 200; e <= 345; e += 5) {
+    await missed.go(at(e, 0), 5, 90);
+    assert.match(missed.card(), /B Street/, `${e} m: never the turn after it for a moment`);
+  }
   assert.doesNotMatch(missed.card(), /\d ft|C Street/);
   assert.doesNotMatch(missed.screen.text(), /Off the planned route/, "not sooner than before: off route needs 8 s of sure fixes");
   await missed.done();
   assert.ok(!spoken.some((s) => /C Street/.test(s)), spoken.join(" | "));
+});
+
+/** 300 m east on A Street, left on B Street for 200 m, right on C Street for 600 m, `extra` entries added. */
+function twoTurns(extra: unknown[] = []): Record<string, unknown> {
+  const stretch = (from_m: number, to_m: number, street: string, movement?: string) => ({ kind: "stretch", from_m, to_m, from_mi: 0, to_mi: 0, street, tier: 1, facility: null, text: `${movement === "left" ? "Left onto " : movement ? "Right onto " : ""}${street}.`, turn: movement ? { movement, onto: street, control: null, severity: null } : null });
+  return routeOf([at(0, 0), at(300, 0), at(300, 200), at(900, 200)], [stretch(0, 300, "A Street"), stretch(300, 500, "B Street", "left"), stretch(500, 1100, "C Street", "right"), ...extra]);
+}
+const closed = (from_m: number, to_m: number, street: string | null, text: string) => ({ kind: "workzone", from_m, to_m, from_mi: 0, to_mi: 0, street, tier: null, facility: null, text, turn: null, severity: "red", citation: "Source: mpdc.dc.gov." });
+
+test("a closure the route goes round, or just past a turn, is told with the turn: the card keeps the turn's name and distance", async () => {
+  for (const zone of [
+    closed(290, 290, "A Street", "A Street marked closed. This route goes around it."),
+    closed(200, 200, null, "This route goes around a road marked closed."),
+    closed(400, 480, "B Street", "B Street marked closed ahead."),
+  ]) {
+    const r = await riding(twoTurns([zone]));
+    for (let e = 0; e <= 295; e += 5) {
+      await r.go(at(e, 0), 5, 90);
+      if (e % 50 === 0) await r.heard();
+      if (e < 5) continue;
+      assert.match(r.card(), /B Street/, `${e} m`);
+      assert.ok(r.card().includes(zone.text), `${e} m: ${r.card()}`);
+      if (e < 270) assert.match(r.card(), /\d (ft|mi)/, `${e} m`);
+    }
+    await r.done();
+    assert.ok(spoken.some((s) => /^In \d+ feet, left onto B Street\./.test(s) && s.endsWith(zone.text)), spoken.join(" | "));
+    assert.equal(spoken.filter((s) => s.includes(zone.text)).length, 1, spoken.join(" | "));
+    await r.screen.unmount();
+  }
+});
+
+test("a fixed route left: what Reroute is for and the way back, the way back again every 200 m", async () => {
+  const r = await riding(twoTurns(), { fixed: true });
+  for (let e = 200; e <= 800; e += 5) {
+    await r.go(at(e, -0.1 * Math.max(0, e - 300)), 5, 95);
+    if (e % 100 === 0) await r.heard();
+  }
+  await r.done();
+  const back = spoken.filter((s) => /The planned route is .* to the /.test(s));
+  assert.ok(back[0]?.startsWith("This route does not change unless you press Reroute. The planned route is "), spoken.join(" | "));
+  assert.ok(back.length === 2 || back.length === 3, spoken.join(" | "));
+  assert.ok(back.slice(1).every((s) => s.startsWith("The planned route is ")), spoken.join(" | "));
+  await r.screen.unmount();
+});
+
+test("a fixed route ridden backwards: the voice and the card say it is the wrong way, and to turn round", async () => {
+  const r = await riding(twoTurns(), { fixed: true });
+  for (let n = 0; n <= 280; n += 5) await r.go(at(n, 0), 5, 90);
+  for (let e = 275; e >= 20; e -= 5) await r.go(at(e, 0), 5, 270);
+  assert.ok(r.screen.text().includes("You are going the wrong way on this route. Make a U-turn."), r.screen.text());
+  await r.done();
+  assert.equal(spoken.filter((s) => s === "You are going the wrong way on this route. Make a U-turn.").length, 1, spoken.join(" | "));
+  await r.screen.unmount();
+});
+
+test("GPS that stops sending fixes while riding is said to be weak, then the turns are listed from where it was last good; standing still, nothing", async () => {
+  const real = window.setInterval;
+  const ticks: (() => void)[] = [];
+  window.setInterval = ((run: () => void, ms: number) => (ms === 3000 ? ticks.push(run) : 0, real(() => {}, 1e8))) as typeof window.setInterval;
+  try {
+    for (const speed of [5, 0]) {
+      ticks.length = 0;
+      const r = await riding(twoTurns());
+      for (let e = 0; e <= 100; e += 5) await r.go(at(e, 0), speed, 90);
+      for (let s = 0; s < 240; s += 3) {
+        await act(async () => {
+          r.wait(3000);
+          for (const tick of ticks) tick();
+        });
+        if (s === 6) assert.ok(!spoken.some((w) => /GPS/.test(w)), "not after a few seconds");
+      }
+      await r.done();
+      assert.equal(spoken.some((w) => /GPS is weak/.test(w)), speed > 0, `${speed}: ${spoken.join(" | ")}`);
+      if (speed) assert.ok(r.screen.text().includes("Turns from where GPS was last good:"), r.screen.text());
+      await r.screen.unmount();
+    }
+  } finally {
+    window.setInterval = real;
+  }
+});
+
+test("a leg drawn by hand: said as having no directions, never off route beside it, and its stop is reached at the stop", async () => {
+  const stretch = (from_m: number, to_m: number, street: string) => ({ kind: "stretch", from_m, to_m, from_mi: 0, to_mi: 0, street, tier: 1, facility: null, text: `${street}.`, turn: null });
+  const route = { ...routeOf([at(0, 0), at(200, 0), at(600, 300)], [stretch(0, 200, "A Street")]), drawn_legs: [1], leg_ends: [1, 2] };
+  const r = await riding(route);
+  for (let e = 0; e <= 195; e += 5) await r.go(at(e, 0), 5, 90);
+  assert.match(r.card(), /Follow the line on the map/);
+  assert.match(r.card(), /No directions for the next 0\.3 mi/);
+  // The streets go round two sides of it: up to 240 m from the straight line.
+  for (let e = 205; e <= 600; e += 5) await r.go(at(e, 0), 5, 90);
+  for (let n = 5; n <= 300; n += 5) await r.go(at(600, n), 5, 0);
+  await r.done();
+  assert.ok(spoken.some((s) => /No directions for the next 0\.3 miles\. Follow the line on the map\./i.test(s)), spoken.join(" | "));
+  assert.ok(!spoken.some((s) => /Off the planned route/.test(s)), spoken.join(" | "));
+  await r.screen.unmount();
+});
+
+test("Already done? left unanswered: once the rider is 200 m on, the stops skipped are named", async () => {
+  const route = twoTurns([{ kind: "via", from_m: 500, to_m: 500, from_mi: 0, to_mi: 0, street: null, tier: null, facility: null, text: "Stop 1.", turn: null, via: 1 }]);
+  const r = await riding(route, { points: [at(0, 0), at(300, 200), at(900, 200)] });
+  for (let e = 350; e <= 600; e += 5) await r.go(at(e, 200), 5, 90);
+  await r.heard();
+  await r.done();
+  assert.ok(spoken.some((s) => /1 stop is marked done/.test(s)), spoken.join(" | "));
+  assert.ok(spoken.some((s) => /^Skipped stop 1/.test(s)), spoken.join(" | "));
+  await r.screen.unmount();
 });
 
 test("past the turn that keeps off a closure and back: the turn is still said, and only a rider who takes the way through the closure is followed on it", async () => {
