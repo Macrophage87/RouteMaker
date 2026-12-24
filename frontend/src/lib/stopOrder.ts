@@ -230,7 +230,7 @@ export const FINDING_ORDER_SAID = t("Finding the best order for the stops.");
 export const STILL_FINDING_ORDER_SAID = t("Still finding the best order.");
 
 /**
- * A ride's re-route after a stop was jumped (a later one reached first, navigate.ts lingerStep): `points` are the
+ * A ride's re-route after a stop was jumped (a later one reached first, nearStops.ts lingerStep): `points` are the
  * re-route's, the rider's place first and the end last (a loop's finish, its start), and the stops left between are put
  * in the quickest order by Best order's own answer (`ask`, POST /api/stop-order), the end kept last. Via points stay on
  * their legs (withViasOnLegs). Null where nothing moves, the answer did not come or fit, or it would split a via

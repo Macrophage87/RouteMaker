@@ -22,6 +22,7 @@ import {
   differenceLine,
   differsTooMuch,
   directionsLine,
+  withoutOldClosures,
   withTodaysDirections,
   gpxSave,
   planSave,
@@ -124,7 +125,6 @@ test("a fixed route: the Save form's box, never compared with today's map, and r
   assert.match(app, /if \(check\) void checkThen\("open", saved\.line, false, \(\) => \{\}, undefined, closedNote,/);
   assert.match(app, /\{"closed" in savedNote \? closureLead\("open"\) : differenceLine\(savedNote\.savedM, savedNote\.todayM\)\}/);
   // Ridden on that very line: fixed, never re-routed.
-  assert.match(app, /const onFixed = !rest && fixedLine\.current !== null && route\.geometry\.coordinates === fixedLine\.current;/);
   assert.match(app, /const fixed = fixedRide\(leg, opened \?\? \(onFixed \? \{ ride: true \} : null\), !!rest\);/);
   // Saved here or after a full account's Delete alike: the box's choice kept for the route on screen.
   assert.equal((app.match(/savedNow\(outcome\.route, /g) ?? []).length, 2);
@@ -446,4 +446,12 @@ test("the saved line is asked to be followed as it is, but not on a loop", () =>
   assert.deepEqual(line[0], route.geometry.coordinates[0].slice(0, 2));
   assert.deepEqual(line.at(-1), route.geometry.coordinates.at(-1)!.slice(0, 2));
   assert.equal(directionsLine(route, true), undefined);
+});
+
+test("a saved loop's directions, which cannot be asked for again, lose the closures of the day it was saved", () => {
+  const entry = (kind: string, severity: string | null) => ({ ...(takoma().description ?? [])[0], kind, severity, turn: null }) as NonNullable<RouteResponse["description"]>[number];
+  const saved = { ...takoma(), description: [...(takoma().description ?? []), entry("workzone", "red"), entry("workzone", "orange"), entry("workzone", null)], description_overview: null };
+  assert.deepEqual(withoutOldClosures(saved).description?.filter((e) => e.kind === "workzone").map((e) => e.severity), [null]);
+  assert.equal(withoutOldClosures(saved).description?.length, (takoma().description ?? []).length + 1);
+  assert.equal(withoutOldClosures(saved).geometry, saved.geometry);
 });

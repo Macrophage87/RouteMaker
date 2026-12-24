@@ -27,8 +27,8 @@ import { pointAlong } from "./lightTimes.ts";
 import { drawOf, transitOf } from "./transit.ts";
 import { englishOf, language, t } from "./i18n.ts";
 import { sourceWord, wallClockOf } from "./departure.ts";
-import { onwardOf, walkPart, type OnwardPart } from "./onward.ts";
-import { walkModel, walkStart, walkStep } from "./walkCues.ts";
+import { onwardOf, WALK_DONE_M, walkPart, type OnwardPart } from "./onward.ts";
+import { footStep, walkModel, walkStart, walkStep } from "./walkCues.ts";
 import type { ShareDocks } from "./dockWatch.ts";
 
 /** A sentence for the screen (US units, metric in brackets) and the same for speech (US units only). */
@@ -62,6 +62,8 @@ export interface RideApproach {
 export interface RideRest {
   /** The step's words in the plan, for the panel: "Ride 1 min to your destination." */
   text: string;
+  /** The way out of the station to it, where nothing between them is followed: "About 4 min out of the station by the elevator." */
+  out?: string | null;
   /** Where the transit leaves the rider (the last transit step's last stop), and its name. */
   alight: LonLat | null;
   alightName: string | null;
@@ -81,6 +83,8 @@ export interface RideTrip {
   /** A Rebalance Ride whose drop-off was chosen at its crowded dock (lib/rebalanceDock.ts): that dock's name. */
   docked?: string | null;
   finish: TripWords | null;
+  /** The line's end on the card on the way to it, where the trip goes on from there: "Walk to Brookland-CUA.", "Dock at X." */
+  ends?: string | null;
   /** The departure of a train or bus followed (DepartureTimer), where the plan has one: its part's `step` is the same. */
   departure: TransitDeparture | null;
   /**
@@ -117,7 +121,14 @@ export const RIDE_REST_FINDING = t("Finding the ride to your destination…");
 // language in force (lib/i18n.ts): Spanish riders hear the walk, dock and hand-off lines in Spanish.
 export function restReadySaid(rest: Pick<RideRest, "alightName">): string {
   const near = rest.alightName ? `${t("Near {place}.", { place: rest.alightName })} ` : "";
-  return `${near}${t("{button} plans the ride to your destination.", { button: t("Ride the rest") })}`;
+  return `${near}${pressWhenReady(t("Ride the rest"))}`;
+}
+function pressWhenReady(button: string): string {
+  return t("Press {button} when you are ready.", { button });
+}
+/** Said at a stop in the middle of a trip, in place of the arrival: the trip goes on with `button` (lib/tripStops.ts NEXT_LEG). */
+export function stopReachedSaid(button: string): string {
+  return `${t("You have reached your stop.")} ${pressWhenReady(button)}`;
 }
 /**
  * Why Ride the rest did not start, as the words to say; null: it started. `retry`: the request never got through, so it
@@ -268,7 +279,8 @@ function bikeshareTrip(route: RouteResponse): RideTrip | null {
   // A Rebalance Ride's docks are its point (a crowded one to an emptier one): not watched for bikes and room.
   const dockOf = (stop: typeof start) => (stop.kind === "dock" ? { at: [stop.lon, stop.lat] as LonLat, name: stop.name } : null);
   const shareDocks = plan.rebalance ? null : { bike: plan.bike, pickup: approach ? dockOf(start) : null, dropoff: dockOf(end) };
-  return { approach, finish, departure: null, rest: null, shareBike: true, shareDocks, onward: after ? [after] : [] };
+  const ends = end.kind === "dock" ? t("Dock at {place}.", { place: end.name }) : null;
+  return { approach, finish, ends, departure: null, rest: null, shareBike: true, shareDocks, onward: after ? [after] : [] };
 }
 
 /**
@@ -380,10 +392,12 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
       if (i < restAt && isTransitStep(s)) offAt = i;
     });
     const off = steps[offAt];
+    const between = steps.slice(offAt + 1, restAt);
     const alight = off.coordinates.length > 0 ? off.coordinates[off.coordinates.length - 1] : null;
     const moreTransit = steps.some((s, i) => i > restAt && isTransitStep(s));
     rest = {
       text: stepText(step),
+      out: between.length > 0 && between.every((s) => s.mode === "exit") ? between.map(planWords).join(" ") : null,
       alight,
       alightName: off.to,
       ...(off.mode === "bus" || off.mode === "ferry" ? {} : { rail: true }),
@@ -406,7 +420,10 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
       dropoff: lineStep.to && lineEnd ? { at: lineEnd, name: lineStep.to } : null,
     };
   }
-  return { approach, finish, departure, boardingNote: boardAt > line ? dock || (parks ? stepText(parks) : null) : null, rest, shareBike: lineStep.mode === "bikeshare", shareDocks, onward: onwardOf(steps, line, planWords), ...(onFoot ? { onFoot } : {}) };
+  // The line's end by name, where it is not the destination.
+  const goesTo = finish && lineStep.to;
+  const ends = dock || (goesTo ? (onFoot ? t("Walk to {place}{distance}.", { place: goesTo, distance: "" }) : t("Ride to {place}.", { place: goesTo })) : null);
+  return { approach, finish, ends, departure, boardingNote: boardAt > line ? dock || (parks ? stepText(parks) : null) : null, rest, shareBike: lineStep.mode === "bikeshare", shareDocks, onward: onwardOf(steps, line, planWords), ...(onFoot ? { onFoot } : {}) };
 }
 
 /** A plan step's sentence without the clause that goes stale (`withoutSpare`). */
@@ -461,6 +478,14 @@ export function rideTripOf(route: RouteResponse, points: readonly LonLat[]): Rid
 /** Whether the panel offers Ride the rest: a riding leg after transit, not known to be too long to ride here. */
 export function restOffered(trip: RideTrip | null, maxM: number = rideMaxM()): trip is RideTrip & { rest: RideRest } {
   return !!trip?.rest && (trip.rest.metres === null || trip.rest.metres <= maxM);
+}
+
+/**
+ * Whether the plan is ridden on the very line it has, never re-planned on its own: a fixed saved route's (`fixedLine`),
+ * and a file followed exactly, whose line one wrong turn would else swap for the planner's.
+ */
+export function keepsLine(route: { follows_exactly?: boolean | null; geometry: { coordinates: unknown } }, fixedLine: unknown): boolean {
+  return route.follows_exactly === true || (fixedLine !== null && route.geometry.coordinates === fixedLine);
 }
 
 /**
@@ -621,12 +646,16 @@ export function runLoopStops(line: readonly LonLat[]): LonLat[] {
 }
 
 /**
- * The walk before the line: whether this fix has reached the line's start (within START_M of it), or
- * is riding the line well along it (a bike taken somewhere else). Poor fixes never end the walk.
+ * The walk before the line: whether this fix has reached the line's start, or is riding the line well along it (a bike
+ * taken somewhere else). Reached is START_M from it, or, with the walk to it routed, WALK_DONE_M, straight or along the
+ * walk (`walkedM`), or the fix's own accuracy: START_M as the crow flies was a block early round a corner. Poor fixes
+ * never end the walk.
  */
-export function approachReached(model: Pick<RideModel, "coordinates" | "along">, approach: Pick<RideApproach, "at">, fix: Pick<RideFix, "point" | "accuracyM">): boolean {
+export function approachReached(model: Pick<RideModel, "coordinates" | "along">, approach: Pick<RideApproach, "at" | "walk" | "parts">, fix: Pick<RideFix, "point" | "accuracyM">, walkedM: number | null = null): boolean {
   if (fix.accuracyM > POOR_FIX_M) return false;
-  if (haversineM(fix.point, approach.at) <= START_M) return true;
+  const routed = !!approach.walk || approach.parts?.[approach.parts.length - 1]?.kind === "walk";
+  if (haversineM(fix.point, approach.at) <= (routed ? Math.min(START_M, Math.max(WALK_DONE_M, fix.accuracyM)) : START_M)) return true;
+  if (approach.walk && walkedM !== null && walkedM >= approach.walk.lengthM - WALK_DONE_M && haversineM(fix.point, approach.at) <= START_M) return true;
   // The dock skipped (a bike taken at another dock, or GPS that never came within START_M of it): on the
   // line at least WINDOW_AHEAD_M along it, the walk is over and the cues take up from there, the ones
   // already passed dropped (navigate.ts step). Nearer the start, a walk beside the line stays a walk.
@@ -695,7 +724,7 @@ export function tripStep(
   const approach = trip?.approach ?? null;
   let walkSaid = s.walkSaid;
   if (s.walking && approach) {
-    const reached = approachReached(model, approach, fix);
+    const reached = approachReached(model, approach, fix, s.walk?.progressM ?? null);
     const reachedFrom = !s.aboard || (good && !reached) ? null : (s.reachedFrom ?? (reached ? { point: fix.point, at: fix.at } : null));
     if (!reached || (s.aboard && !(reachedFrom && offBoard(approach, reachedFrom, fix)))) {
       if (good && !walkSaid) {
@@ -710,13 +739,15 @@ export function tripStep(
     notes.push(approach.reached);
   }
   if (trip?.onFoot) {
-    // On foot the line is never off route nor re-planned (lib/walkCues.ts walkStep's rule); its end is the trip's.
-    const out = step(model, s.ride, fix, level, false);
-    const ride = out.state.off ? { ...out.state, off: false, offSince: null, offCount: 0 } : out.state;
-    const events = out.events.filter((e) => e.kind !== "off-route" && e.kind !== "back-on-route");
+    // On foot the line is never off route nor re-planned (lib/walkCues.ts footStep's rule); its end is the trip's.
+    const { state: ride, events } = footStep(model, s.ride, fix, level);
     return { state: { ride, walking: false, walkSaid, lastGood, walk: s.walk ?? null }, events: withFinish(events, trip.finish), notes };
   }
-  const out = step(model, s.ride, fix, level, replan);
+  let out = step(model, s.ride, fix, level, replan);
+  // Not off route while still at the dock (START_M), taking the bike: the ride has not moved off yet.
+  if (approach && out.state.off && (out.state.progressM ?? 0) <= START_M && haversineM(fix.point, approach.at) <= START_M) {
+    out = { state: { ...out.state, off: false, offSince: null, offCount: 0 }, events: out.events.filter((e) => e.kind !== "off-route") };
+  }
   return { state: { ride: out.state, walking: false, walkSaid, lastGood, walk: s.walk ?? null }, events: withFinish(out.events, trip?.finish ?? null), notes };
 }
 

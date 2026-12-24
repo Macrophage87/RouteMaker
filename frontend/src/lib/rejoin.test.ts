@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { DescriptionEntry, RouteResponse, RouteResult, StressSpan } from "./api.ts";
 import type { LonLat } from "./geo.ts";
-import { REPLAN_REJOIN, REPLAN_REJOIN_AHEAD, UTURN_START, replanKept, replanPoints, replanTold, rideModel, uturnStep } from "./navigate.ts";
+import { REPLAN_REJOIN, REPLAN_REJOIN_AHEAD, replanKept, replanPoints, replanTold, rideModel } from "./navigate.ts";
+import { UTURN_START, uturnStep } from "./replanning.ts";
 import { LEFT_AHEAD_M, LEFT_BEHIND_M, REJOIN_AHEAD_M, WAY_BACK_STEP_M, joinRoutes, leftStretch, rejoinTargets, rejoinsFirst, ridesChosenRoute, startsWayBack, steadyPoint, triesWayBack, wayBackRoute, wayBackShown } from "./rejoin.ts";
 import { usableSpans } from "./routeColours.ts";
 

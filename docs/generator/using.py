@@ -512,6 +512,7 @@ its own points, and Off brings back the route as loaded. Not on a shared group r
 <p>In Ride,
 a <strong>snowflake</strong> at the map's top left opens <strong>Report snow or ice</strong>: five levels, from "Some
 snow or ice, easy to ride around" to "Impassable", and, near an earlier report, "No snow or ice now", which clears it.
+Ride warns riders once as they come up to a reported spot.
 Reports from the last week show on the map as numbered snowflakes, larger and darker the worse they are; a press says
 the level and its age. In DC during a snow storm, the city's plow routes show on the map, with
 their stress colors still showing: a soft gray shadow under every street DC tracks, white snowflakes scattered along a
@@ -771,7 +772,9 @@ own, otherwise the map's transit color), along the line's track where the timeta
 stop otherwise, as for a bus, with a dot at each stop ahead and a larger filled one at yours. Trains and buses before
 the bike ride, as on walk, Metro, then Bikeshare, are followed the same way; at the dock it says to take a bike. While you wait for it or
 ride it, no "GPS is weak" notes are given. With no location for
-a while, underground, it follows the timetable and says so. On Walk the button reads Start walk, and on Run, Start run.
+a while, underground, it follows the timetable and says so. If you seem to have missed
+your stop, it says so once and what you can do. Off the train with your own bike, it
+says the way out, by the elevator, and about how long that takes. On Walk the button reads Start walk, and on Run, Start run.
 A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is followed as Walk + transit is, and its
 button reads Start walk too. Reaching the station does not end the ride: the train, and any walk, are followed next,
 and once you are off the train the ride after it starts by itself (<strong>Ride the rest</strong> is pressed for you;
@@ -784,8 +787,8 @@ the train's stop you are never told you are off the route and no new route is pl
 you want one. If you leave by another side, one new route is planned as you pass that distance, without a word. Carried
 past your stop, the same quiet lasts while the train runs fast and through its short stops. Open the app only at the last station and press Start
 ride within 800 ft [250 m] of it, and just the last ride is planned, from there. A ride between two trains, such as Metro, a ride and
-then MARC, follows the second train too. With stops, the trip is followed one leg at a time,
-and at each stop <strong>Start the next leg</strong> plans the rest again from where you are.</li>
+then MARC, follows the second train too. With stops, the trip is followed one leg at a time.
+At each stop it says "You have reached your stop." and <strong>Start the next leg</strong> plans the rest again from where you are.</li>
 <li><strong>Weather</strong> is checked once the ride knows where you are on the route, and every 5 minutes, along the rest of
 the route. A new alert is said once ("Weather alert: Severe Thunderstorm Warning until 6:45 PM.", with "until" only where
 the NWS gives the end time), and again only if the NWS changes its end time or severity, interrupting
@@ -800,7 +803,8 @@ closure within 10 mi [16 km] along the route (owner's choice) is said at once ("
 Police activity: streets closed near 15th St &amp; P St NW") and a pop-up offers <strong>Reroute around it</strong>
 (where the focus starts) or <strong>Keep going</strong>. One further away is said quietly, then asked about once it
 is within 10 mi [16 km]. Escape is Keep going, and the pop-up closes as Keep going once you pass the closure or
-ride about 650 ft [200 m] on. Closures already on the route when you pressed Start ride are not asked about again.</li>
+ride about 650 ft [200 m] on. One left unanswered is said once more, about 500 ft [150 m] before it (our default, unmeasured).
+Closures shown at Start ride are not asked about again; any others are. A closure at a turn, or just past one, is told with the turn, which stays on the card.</li>
 <li><strong>Left alone.</strong> During a ride or Roam, if you have moved the map by hand, 30 seconds
 with no touch, wheel, key or focus move and nothing open puts it back on you, following at the ride's zoom (<strong>Where am
 I?</strong> does it at once). The same 30 seconds closes a map card (a stop, place, station, closure or climb), the
@@ -828,10 +832,13 @@ by your voice setting, says) "Skipping via point. New route found." Only that on
 way, never a later one or a stop, and not on a Detour, Less traffic, Fewer hills or when you start again part
 way. <strong>Keep going</strong>
 stops that until you are back on it, and shows the way back instead. </li>
-<li><strong>Fixed route and weak GPS.</strong> On a fixed saved route the ride never plans
-again on its own: off the line it shows the way back to it, and <strong>Reroute</strong> still plans again when you
-tap it. Far from the line while the GPS fixes are rough, the ride never plans again by itself; after about 15
-seconds it says "GPS is weak: turn cues paused." once and shows Reroute.</li>
+<li><strong>Fixed route and weak GPS.</strong> On a fixed saved route, or a GPX file followed exactly, the ride never plans
+again on its own: off the line it says and shows the way back to it, again every 650 ft [200 m] or so (our default, unmeasured), and
+<strong>Reroute</strong> still plans again when you tap it. Ride any route backwards and it says "Wrong way on this
+route." If the GPS is rough or stops while you are moving, it says "GPS is weak: turn cues paused." once, then lists
+the turns from the last good place. Far from the line on rough GPS, it never plans again by itself, and shows Reroute.</li>
+<li><strong>Legs drawn by hand</strong> have no directions: follow the line on the map.</li>
+<li><strong>Hazards riders marked</strong> are said ahead on a Mass Ride.</li>
 <li><strong>Stops out of order:</strong> stay about 30 seconds at a later stop and it counts; the rest go in the
 quickest order. It counts within 165 ft [50 m] of the stop and off the route's line only (our default, unmeasured):
 not riding past it, a rest on the line (an interval's rest, a red light), or a stop on the next 0.3 mi [500 m] of the
@@ -867,15 +874,15 @@ screenshot you post shows that spot.</li>
 <li><strong>Bikeshare rides</strong> show the time since you undocked, counting up, and <strong>Ride to
 the nearest dock</strong> finds the closest dock with room, or the one that adds least to the ride.
 Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
-count again. The ride also checks the planned docks' live counts about once a minute: on the walk to the first
-dock, if it runs out of your kind of bike, the trip is planned again from a dock that has one; on the way to the
+count again. The ride also checks the planned docks' live counts about once a minute. On the walk to the first
+dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
 last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
 Each is said and shown once.</li>
 <li><strong>Waiting for a train or bus</strong>, the turn card becomes a short boarding card. First come the
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
 MARC's Penn Line) before the station's name: Orange and Silver badges, then New Carrollton, on one row, and Blue
 and Silver, then Downtown Largo, on the next. Below them are the
-rows <strong>Get off</strong> (your stop), <strong>Next train</strong> or <strong>Next bus</strong> (its time and
+rows <strong>From</strong> (the stop or station to board at), <strong>Get off</strong> (your stop), <strong>Next train</strong> or <strong>Next bus</strong> (its time and
 the minutes to it, such as "6:27 pm, in 12 min", or how often it runs, such as "every 5 min") and <strong>After
 that</strong> (the one after, in case you miss it). On a bus that takes the bike, a <strong>Bike</strong> row reads
 "Front rack", and after a share bike the card first says where to dock it. A screen reader hears each line's full
@@ -886,7 +893,7 @@ may have left and when the next one is. After a change of train or bus the card 
 once as you get off.</li>
 <li><strong>End ride</strong> is slid to the end ("Slide to end ››"); a tap on it says how. Once you arrive, the
 turn card reads "Arrived:" and the place, and End ride becomes a filled <strong>Done</strong>. At a station
-with a train still to follow, End ride stays a slide until the whole trip is done, or until the ride after the
+with a train still to follow, or a stop with a next leg, End ride stays a slide until the whole trip is done, or until the ride after the
 train cannot be planned, and no bike rack is offered there. When the route
 ends at a bike rack with others within 1,000 ft [305 m], the card also says "Rack full? Next one:" with how far and
 which way from you; <strong>Show on map</strong> pins that rack, then <strong>Next rack</strong> pins the one after,
@@ -1102,7 +1109,7 @@ signed in, Save, in Plan and in Go, keeps the route on this device, as Keep for 
 <strong>Sign in to sync</strong> beside it. A route someone sent you by link can be saved the same way. Plan's Save form has an optional
 <strong>Tags</strong> field (commas between tags; up to 8 a route, of up to 30 characters each), which offers the tags you
 already use. Only Plan's Save has a <strong>Fixed route</strong> box, unticked unless you tick it (our default).
-A fixed route keeps its exact line and is never re-routed: off it, Ride shows the way back, and only a closure on
+A fixed route keeps its exact line unless you press Reroute: off it, Ride shows the way back, and only a closure on
 its line offers Update route. Each saved route records when it was last opened. </li>
 <li><strong>When My routes is full:</strong> at 200 routes a save first deletes the route archived
 longest and says which; with none archived, it asks whether to delete the route you have gone longest without opening
@@ -1348,7 +1355,8 @@ join, never to the leader. What it sends is not checked for closures: those are 
 not asked, on opening it or on Start ride.</li>
 <li>While the leader rides with the app open, their phone sends the route it is riding (dashed, so a
 re-route shows) and the path it has taken so far (solid), about every 2 minutes and whenever the route
-changes, so someone who opens the link late sees where the ride has been. The start of the path is left
+changes, so someone who opens the link late sees where the ride has been. When the leader's route leaves yours, your ride says
+"The leader changed route. It is on the map.", and your own directions stay as they were. The start of the path is left
 out until it is 650 ft [200 m] from where it began, as rides often start at home.</li>
 <li>Moving or zooming the map stops following. Tap the riders count (on a ride with Share live, More, then Riders) and turn on <strong>Follow the
 leader</strong> to follow again. While you ride yourself, the map follows you instead.</li>

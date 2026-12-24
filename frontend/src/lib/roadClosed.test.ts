@@ -5,7 +5,7 @@ import type { DescriptionEntry, RouteResponse } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { haversineM } from "./geo.ts";
 import { rideModel } from "./navigate.ts";
-import { CLOSED_FROM_M, CLOSED_LENGTH_M, CLOSED_MOST, closedAhead, onOtherLine, withClosed } from "./roadClosed.ts";
+import { CLOSED_FROM_M, CLOSED_LENGTH_M, CLOSED_MOST, closedAhead, closedUntil, onOtherLine, withClosed } from "./roadClosed.ts";
 import { routeRequestBody } from "./api.ts";
 
 const M_PER_DEG = 111_195;
@@ -30,6 +30,13 @@ test("on the route, the road ahead from just ahead of the rider, through the nex
   assert.ok(haversineM(found.line[0], at(930, 0)) < 1);
   assert.ok(found.line.some((p) => haversineM(p, at(1000, 0)) < 1));
   assert.ok(haversineM(found.line[2], at(1000, 80)) < 1);
+});
+
+test("a way back joins the line past a closed road it runs along; one it only crosses, or far on, holds nothing back", () => {
+  // Marked off the line, on the way back to it: 900 to 1,050 m along.
+  assert.equal(closedUntil(MAIN, [[at(900, 5), at(1000, 5), at(1005, 50)]], 700), 1060);
+  assert.equal(closedUntil(MAIN, [[at(800, -75), at(800, 75)]], 700), -Infinity);
+  assert.equal(closedUntil(MAIN, [[at(1000, 500), at(1000, 650)]], 100), -Infinity);
 });
 
 test("off the route, straight ahead along the heading; with neither, nothing", () => {

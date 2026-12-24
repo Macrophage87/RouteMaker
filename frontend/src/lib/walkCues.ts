@@ -4,27 +4,32 @@
  * a ride: the same cue words in the rider's language (navigate.ts turnWords, cueSpoken), the same distances, the same
  * voice. The walk is a line of its own (a RideModel with only its turns), stepped with navigate.ts `step` but never
  * re-planned and never "off route": a walker cuts corners and crosses where they like, and the cues pick up again
- * where they rejoin the line. Its end is the trip's own (the dock, the station, the destination), said by the trip.
+ * where they rejoin the line. One going well away from it is told once which way it is (`footStep`). Its end is the trip's own (the dock, the station, the destination), said by the trip.
  *
  * The walks: the walk to the first dock or station before the line (rideTrip.ts approach), and the walks after it
  * (rideTrip.ts onward: from a dock to the destination or a station, and from the stop where the transit ends).
  */
 import type { WalkTurn } from "./api.ts";
 import type { LonLat } from "./geo.ts";
-import { formatDistance } from "./format.ts";
+import { formatDistance, spokenDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 import {
+  compassWord,
   CROSS_UNNAMED,
   crossingWords,
   crossWords,
   inSentence,
   lineAlong,
   nearPoints,
+  offThreshold,
   pointAt,
+  POOR_FIX_M,
   saysNothing,
   startState,
   step,
   turnWords,
+  WALK_NOW_M,
+  wayBack,
   wayWords,
   type Cue,
   type RideEvent,
@@ -150,15 +155,49 @@ export function walkStart(): RideState {
   return startState();
 }
 
+/** The way to set off is read over this much of the line, or to its first turn. Our default, unmeasured. */
+const HEAD_M = 30;
+/** Off the line and farther by STRAY_M than at the nearest, STRAY_MS ago or more: the walker is going the wrong way. Our defaults, unmeasured. */
+const STRAY_M = 30;
+const STRAY_MS = 60_000;
+
 /**
- * One fix into the walk: its turns' cues as a ride's are said (navigate.ts step, at the rider's own pace), never off
- * route or a re-plan, and never its end, which the trip says in its own words.
+ * One fix along a line followed on foot (a walk's, or Walk's and Run's own): its cues as a ride's are said (navigate.ts
+ * step, at the rider's own pace), never off route, alongside or a re-plan. Besides them, once on the line which way it
+ * sets off, and once to a walker going away from it which way it is.
  */
-export function walkStep(model: RideModel, state: RideState, fix: RideFix, level: Verbosity): { state: RideState; events: RideEvent[] } {
-  const out = step(model, state, fix, level, false);
+export function footStep(model: RideModel, before: RideState, fix: RideFix, level: Verbosity): { state: RideState; events: RideEvent[] } {
+  const out = step(model, before, fix, level, false);
+  const events = out.events.filter((e) => e.kind === "cue");
   // Off the line, a walker is never told so: the state stays on the line's last place, so the cues take up again.
-  const next = out.state.off ? { ...out.state, off: false, offSince: null, offCount: 0 } : out.state;
-  return { state: next, events: out.events.filter((e) => e.kind === "cue" && e.cue?.kind === "turn") };
+  const state: RideState = out.state.off ? { ...out.state, off: false, offSince: null, offCount: 0 } : { ...out.state };
+  const at = state.progressM;
+  if (level === "quiet" || at === null || state.arrived || fix.accuracyM > POOR_FIX_M) return { state, events };
+  const way = (spoken: string) => events.unshift({ kind: "way", spoken, urgent: false });
+  const near = state.strayed;
+  if (state.offM <= offThreshold(fix.accuracyM)) {
+    state.strayed = undefined;
+    const ahead = Math.min(HEAD_M, (model.cues.find((c) => c.atM > at)?.atM ?? at) - at);
+    // A turn within a few steps says the way itself.
+    if (!state.headed && ahead >= WALK_NOW_M) way(t("Head {direction}.", { direction: compassWord(pointAt(model, at), pointAt(model, at + ahead)) }));
+    state.headed = true;
+  } else if (!near?.said) {
+    const back = wayBack(model, state);
+    if (!back) return { state, events };
+    const { metres, direction } = back;
+    if (!near || metres <= near.metres) state.strayed = { metres, at: fix.at };
+    else if (metres >= near.metres + STRAY_M && fix.at >= near.at + STRAY_MS) {
+      state.strayed = { ...near, said: true };
+      way(t("The planned route is {distance} to the {direction}.", { distance: spokenDistance(metres), direction }));
+    }
+  }
+  return { state, events };
+}
+
+/** One fix into the walk (`footStep`), without its end, which the trip says in its own words. */
+export function walkStep(model: RideModel, state: RideState, fix: RideFix, level: Verbosity): { state: RideState; events: RideEvent[] } {
+  const out = footStep(model, state, fix, level);
+  return { state: out.state, events: out.events.filter((e) => e.kind === "way" || e.cue?.kind === "turn") };
 }
 
 /** The walk's next turn, and how far: for the ride screen's line under the walk. Null before a fix, or past the last. */

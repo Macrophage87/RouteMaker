@@ -350,7 +350,7 @@ export function benchRun(fixture: CueFixture, mph: number, variant: Variant = "s
           }
           return text;
         });
-      announcer.say(event.spoken, event.urgent, event.after, again, cueMark(event), !event.urgent && !!event.cue && isWarning(event.cue));
+      announcer.say(event.spoken, event.urgent, event.after, again, cueMark(event), !event.urgent && !!event.cue && (isWarning(event.cue) || !!event.warned));
     }
     if (variant === "missed-turn" && state.off) {
       // Off route found: the re-plan would take over from here.

@@ -17,8 +17,6 @@ import { STALE_MS } from "./onBoard.ts";
 import { STATION_QUIET_M, type OnwardPart, type OnwardState } from "./onward.ts";
 import type { RideTrip } from "./rideTrip.ts";
 
-/** Off a train, quiet this long at most while no good fix comes. Our default: time to climb out of a deep station. */
-export const STATION_QUIET_MS = 5 * 60_000;
 /** Faster than this (about 35 mph) is a train, not a bike. Our default, unmeasured. */
 export const CARRIED_SPEED_MS = 15.6;
 /** The quiet lasts this long after train speed was last seen: a train slows down and stands at a station. Our default, unmeasured. */
@@ -143,38 +141,6 @@ export function startsPastTrains(trip: Pick<RideTrip, "rest" | "approach" | "sha
 /** Whether this step said the train or bus's next stop is the rider's: the phone buzzes with it (RideMode). */
 export function nextStopNow(was: OnwardState, now: OnwardState): boolean {
   return now.index === was.index && now.board?.saidNext === true && !was.board?.saidNext;
-}
-
-/** Whether a train was the part just ended: the rider is climbing out of its station (no good fix since, `STATION_QUIET_MS`). */
-function climbingOut(parts: readonly OnwardPart[], state: OnwardState | null, now: number): boolean {
-  return !!state && parts[state.index - 1]?.kind === "transit" && now - state.since < STATION_QUIET_MS;
-}
-
-/**
- * Whether the GPS is expected to be weak or lost here, so no note says so (Stephen, 2026-11-04: "stop the GPS is weak
- * notifications on metrorail"; 2026-11-08: "It keeps mentioning weak GPS signal but that's expected underground"):
- * waiting for or riding a train or bus; walking out of a station after one until the first good fix up top; and
- * walking (or riding the line) down into one, once the last good fix was within STATION_QUIET_M of it. `before`: the
- * parts are those before the line, the way out of the last station its own step; `goodAt`: when the last good fix came.
- */
-export function gpsQuietHere(
-  parts: readonly OnwardPart[],
-  state: OnwardState | null,
-  line: { arrived: boolean; end: LonLat | null; before?: boolean; goodAt?: number | null },
-  lastGood: LonLat | null,
-  now: number = Date.now(),
-): boolean {
-  const near = (point: LonLat | null | undefined) => !!point && !!lastGood && haversineM(lastGood, point) <= STATION_QUIET_M;
-  if (!line.arrived && !line.before) return parts[0]?.kind === "transit" && near(line.end);
-  const index = state?.index ?? 0;
-  const part = parts[index];
-  if (!part) return !!line.before && climbingOut(parts, state, now) && (line.goodAt ?? 0) <= (state?.since ?? 0);
-  if (part.kind === "transit") return true;
-  // Out of the station: till the first good fix up top, for at most STATION_QUIET_MS (a walk with poor GPS all the way
-  // is told so, as any walk is).
-  if (climbingOut(parts, state, now) && !state?.walk?.goodFix) return true;
-  const following = parts[index + 1];
-  return following?.kind === "transit" && near(following.leg.stops[0]?.point ?? part.model.coordinates[part.model.coordinates.length - 1]);
 }
 
 /** Opened again this long after the train's planned arrival, "get off here" would be said on the street: it is not. */

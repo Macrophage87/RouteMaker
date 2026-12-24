@@ -341,9 +341,9 @@ test("a Rebalance Ride's chosen drop-off is kept with the trip, so Resume rides 
   store.setItem(RIDE_RESUME_KEY, JSON.stringify({ ...raw, docked: { name: "x", points: [[1, 2]] } }));
   assert.equal(leftRide(marks, 0, store)?.docked, undefined);
   assert.equal(leftRide(marks, 0, store)?.wholeTrip, true);
-  // The page: kept as the dock is chosen; Resume and Undo ride on to it, as Keep riding does.
+  // The page: kept as the dock is chosen; Resume and Undo ride on to it, as Keep riding does
+  // (the dock named at the end: RideTransitParts.test.tsx).
   const ride = src("../RideMode.tsx");
-  assert.match(ride, /if \(plannedTrip\?\.docked\) \{\s*const dock = t\("Dock at \{place\}\.", \{ place: plannedTrip\.docked \}\);\s*return \{ \.\.\.plannedTrip, finish: \{ shown: dock, spoken: dock \} \};/);
   assert.match(ride, /if \(keepLeft\) keepLeftRideDocked\(\{ name: choice\.name, route: found \?\? routeRef\.current, points \}\);/);
   const app = src("../App.tsx");
   const resume = app.slice(app.indexOf("const resumeLeft = ("), app.indexOf("const dropLeft = () => {"));
