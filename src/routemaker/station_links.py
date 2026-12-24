@@ -126,8 +126,9 @@ class _Grid:
 
     @staticmethod
     def _cell(point: tuple[float, float]) -> tuple[int, int]:
-        # 0.0003 degrees is about 33 m north-south and 26 m east-west in this region.
-        return (math.floor(point[0] / 0.0003), math.floor(point[1] / 0.0003))
+        # 0.0004 degrees is about 44 m north-south and 30 m east-west at 47.5 N, the map's
+        # northern end: never less than SEED_M.
+        return (math.floor(point[0] / 0.0004), math.floor(point[1] / 0.0004))
 
     def near(self, point: tuple[float, float], metres: float) -> list[tuple[int, float]]:
         """The ways in within `metres` of `point`: (index, metres)."""
