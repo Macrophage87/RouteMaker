@@ -198,8 +198,8 @@ CONTENT_TYPE = "application/vnd.mapbox-vector-tile"
 FORMAT_VERSION = 19
 
 # Five minutes (OWNER-DECISIONS 460.6, "5 min sounds good"): an instance admin's change in
-# the road panel (core.stress_edits) is in the tiles at once, and other riders' browsers
-# keep a tile for no longer than this before they revalidate it, which is a 304 that draws
+# the road panel (core.stress_edits) is in the tiles at once (z7-11: core.far_tiles), and other
+# riders' browsers keep a tile for no longer than this before they revalidate it, which is a 304 that draws
 # nothing when nothing changed. (It was an hour, which was fine for a weekly rebuild.)
 MAX_AGE_S = 300
 

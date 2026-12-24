@@ -23,6 +23,11 @@ def one_tile_box():
         yield
 
 
+@pytest.fixture(autouse=True)
+def no_quiet_wait(monkeypatch):
+    monkeypatch.setattr(far_tiles, "QUIET_S", 0)
+
+
 @pytest.fixture
 def live(segment_schemas):
     live, _staging = segment_schemas
@@ -112,7 +117,7 @@ def test_an_edit_during_the_redraw_starts_it_again(live, monkeypatch) -> None:
 
 
 @db
-def test_an_edit_during_the_pre_draw_loses_no_tile(live, monkeypatch) -> None:
+def test_an_edit_during_the_pre_draw_loses_no_later_tile(live, monkeypatch) -> None:
     render, edits = stress_tiles.render, []
 
     def edited_at_street_level(z, *args, **kwargs):
@@ -134,7 +139,8 @@ def test_one_redraw_at_a_time(live) -> None:
     other = psycopg.connect(**connection.get_connection_params() | {"cursor_factory": None})
     try:
         other.execute("SELECT pg_advisory_lock(%s)", [far_tiles.LOCK_KEY])
-        assert redraw() == (0, 0, 0, 0)
+        with pytest.raises(far_tiles.NotDrawn, match="another redraw"):
+            redraw()
     finally:
         other.close()
 
@@ -147,5 +153,42 @@ def test_a_read_that_times_out_leaves_the_tiles_and_the_pre_draw_goes_on(live, m
         raise OperationalError("canceling statement due to statement timeout")
 
     monkeypatch.setattr(far_tiles, "copy_ways", slow)
+    with pytest.raises(far_tiles.NotDrawn, match="statement timeout"):
+        redraw()
     monkeypatch.setattr("core.mass_tiles.tiles_over_dc", lambda max_zoom=14: [])
     assert tile_cache.predraw(workers=1) == (3, 0, 0, len(FAR))
+
+
+@db
+def test_the_hourly_run_says_what_it_drew_and_fails_when_it_drew_none(live, monkeypatch) -> None:
+    from config.procrastinate import redraw_far_tiles
+    from core.models import ScheduledRun
+
+    redraw_far_tiles(0)
+    run = ScheduledRun.objects.latest("started_at")
+    assert run.succeeded and "5 drawn, 0 already there" in run.detail
+
+    edit(live)
+
+    def times_out(*args, **kwargs):
+        raise stress_tiles.DrawTimedOut("probe")
+
+    monkeypatch.setattr(stress_tiles, "render", times_out)
+    with pytest.raises(RuntimeError, match="5 timed out"):
+        redraw_far_tiles(0)
+    assert not ScheduledRun.objects.latest("started_at").succeeded
+
+
+@db
+def test_a_table_put_in_place_without_a_column_starts_the_redraw_again(live, monkeypatch) -> None:
+    copy, swaps = far_tiles.copy_ways, []
+
+    def dropped_once(state):
+        if not swaps:
+            swaps.append(1)
+            with connection.cursor() as cursor:
+                cursor.execute(f"ALTER TABLE {live}.segment DROP COLUMN trail_bridge CASCADE")
+        copy(state)
+
+    monkeypatch.setattr(far_tiles, "copy_ways", dropped_once)
+    assert redraw() == (len(FAR), 0, 0, 0)

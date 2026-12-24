@@ -207,26 +207,21 @@ def rekey_after_edit(
     deleted = 0
     with connection.cursor() as cursor:
         for old, new in versions.items():
-            if covering:
-                if old == keep_far:
-                    cursor.execute(
-                        "UPDATE stress_tile_cache SET created_at = %s WHERE version = %s "
-                        "AND z < %s AND (z, x, y) IN "
-                        "(SELECT * FROM unnest(%s::smallint[], %s::int[], %s::int[]))",
-                        [BEFORE_EDIT, old, QUIET_STREETS_MIN_ZOOM, zs, xs, ys],
-                    )
-                cursor.execute(
-                    "DELETE FROM stress_tile_cache WHERE version = %s AND z >= %s "
-                    "AND (z, x, y) IN "
-                    "(SELECT * FROM unnest(%s::smallint[], %s::int[], %s::int[]))",
-                    [old, QUIET_STREETS_MIN_ZOOM if old == keep_far else 0, zs, xs, ys],
-                )
-                deleted += cursor.rowcount
             # Nothing should be under the new tag yet; whatever is would be a stale draw.
             cursor.execute("DELETE FROM stress_tile_cache WHERE version = %s", [new])
+            # Marked and re-keyed in one statement: a tile drawn from before the edit and kept
+            # between two would pass for current.
             cursor.execute(
-                "UPDATE stress_tile_cache SET version = %s WHERE version = %s", [new, old]
+                "WITH over_road AS "
+                "(SELECT * FROM unnest(%s::smallint[], %s::int[], %s::int[]) AS t(z, x, y)) "
+                "UPDATE stress_tile_cache SET version = %s, created_at = CASE "
+                "WHEN (z, x, y) IN (SELECT * FROM over_road) THEN %s ELSE created_at END "
+                "WHERE version = %s AND (z < %s OR (z, x, y) NOT IN (SELECT * FROM over_road))",
+                [zs, xs, ys, new, BEFORE_EDIT, old]
+                + [QUIET_STREETS_MIN_ZOOM if old == keep_far else 0],
             )
+            cursor.execute("DELETE FROM stress_tile_cache WHERE version = %s", [old])
+            deleted += cursor.rowcount
     return deleted
 
 
@@ -341,7 +336,11 @@ def predraw(
     # The zoomed-out ones first, from a small copy of their ways (core.far_tiles).
     far = Predrawn(0, 0)
     if only is None:
-        far = far_tiles.redraw(deadline)
+        try:
+            far = far_tiles.redraw(deadline)
+        except far_tiles.NotDrawn as error:
+            logger.warning("%s", error)
+            far = Predrawn(0, 0, left=error.due)
         tiles = [t for t in tiles if t[0] is mass_tiles or t[1] > far_tiles.MAX_ZOOM]
     counts = {"drawn": 0, "cached": 0, "timed_out": 0, "reached": 0}
     lock = threading.Lock()
@@ -369,13 +368,14 @@ def predraw(
             module, z, x, y = tile
             # Read again for each: an edit re-keys the cache, and a tile kept under the tag of
             # before it would be lost.
-            tag = module.etag_for(*stress_tiles.live_state())
+            state = stress_tiles.live_state()
+            tag = module.etag_for(*state)
             if cached(tag, z, x, y):
                 count("cached")
                 continue
             try:
                 drawn_oid, body = module.render(
-                    z, x, y, optional, timeout_ms=stress_tiles.PREDRAW_TIMEOUT_MS
+                    z, x, y, state[1], timeout_ms=stress_tiles.PREDRAW_TIMEOUT_MS
                 )
             except stress_tiles.DrawTimedOut:
                 logger.warning("%s tile %d/%d/%d timed out in the pre-draw", tag, z, x, y)

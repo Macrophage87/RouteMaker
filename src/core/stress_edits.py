@@ -20,7 +20,8 @@ An instance admin's change applies at once. `apply` does all of this in ONE tran
 4. writes the `StressEdit` (what each row held before and after: the audit log
    deliberately keeps no copy of a row) and one audit entry;
 5. bumps the live table's edit generation, which is in the tile ETag, and deletes only
-   the cached tiles that cover the road, keeping the rest of the cache warm.
+   the cached tiles that cover the road, keeping the rest of the cache warm (a zoomed-out
+   one stays until the hourly redraw, `core.far_tiles`).
 
 What waits for the next rebuild: Valhalla's edge costs, the z12-13 ride layer and the
 Mass Ride capacity layers. RouteMaker's own ranking, the road panel and route

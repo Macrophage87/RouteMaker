@@ -2624,7 +2624,7 @@ def test_every_alert_window_is_pinned() -> None:
         "check_rated_facts": 2 * 24 * 60 * 60,
         "check_junction_facts": 2 * 24 * 60 * 60,
         "refresh_transit_schedule": 8 * 24 * 60 * 60,
-        "redraw_far_tiles": 3 * 60 * 60,
+        "redraw_far_tiles": 4 * 60 * 60,
     }
 
 

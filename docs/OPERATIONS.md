@@ -1775,9 +1775,10 @@ request over a city: each one drawn from the live table reads the whole table tw
 1.4 GB table, on a made-up table of 1.4 million segments, 2026-12-24), and the beta's database has
 1 GiB. So the table is read once, 128 MB at a time, into a temporary table of the ways these tiles
 draw (41 MB there), and every tile is drawn from that. The pre-draw does this first, and the
-worker's `redraw_far_tiles` does it at 53 minutes past every hour for tiles that are missing or
-older than a road edit, reading nothing when none is. Its run row says how many it drew; its
-alert window is three hours.
+worker's `redraw_far_tiles` does it at 53 minutes past every hour (not 06:53 UTC, before the
+backup) for tiles that are missing or older than a road edit, reading nothing when none is. An edit
+meanwhile starts it again after a minute without one, up to three times; then the next hour does it.
+A run that draws none of the tiles due fails, and the alert window is four hours.
 
 **The Mass Ride tiles** (`GET /tiles/mass/{z}/{x}/{y}.pbf`, `core/mass_tiles.py`;
 OWNER-DECISIONS 415, 417, 418) share this cache under their own ETag,
@@ -2039,7 +2040,7 @@ browser's revalidation is never answered 304 for a changed tile. Other riders' b
 tile for five minutes (`stress_tiles.MAX_AGE_S`, OWNER-DECISIONS 460.6); the editor's own map
 asks for every tile again under `?rev=<generation>` (the server ignores the parameter).
 
-**What is at once:** the stress tiles from z12 (z7-11 within about an hour), the road panel, the route description and RouteMaker's
+**What is at once:** the stress tiles from z12 (z7-11 at the next hourly redraw), the road panel, the route description and RouteMaker's
 own ranking (all read the live table at route time). **What waits for the next rebuild:**
 Valhalla's edge costs (the Lua transform runs at graph build), the z12-13 ride layer
 (`calm_run_m`) and the zoomed-out trail runs, and the Mass Ride capacity layers. The panel says

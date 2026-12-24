@@ -143,9 +143,9 @@ TRANSIT_REFRESH_CRON = "17 5 * * *"
 TRANSIT_REFRESH_TIMEOUT_S = 28 * 60
 
 # The zoomed-out stress tiles a road edit left behind, or that are missing (core.far_tiles): every
-# hour, at 53 past, clear of the backup and the hour's other jobs. An hour with none due reads
-# nothing. Our defaults, unmeasured on the beta.
-FAR_TILES_CRON = "53 * * * *"
+# hour at 53 past, but not just before the 07:00 backup. An hour with none due reads nothing. Our
+# defaults, unmeasured on the beta.
+FAR_TILES_CRON = "53 0-5,7-23 * * *"
 FAR_TILES_BUDGET_S = 15 * 60
 FAR_TILES_TIMEOUT_S = 20 * 60
 
@@ -1431,8 +1431,13 @@ def redraw_far_tiles(timestamp: int) -> None:
             FAR_TILES_TIMEOUT_S,
             "redraw_far_tiles",
         )
-        run.detail = f"Zoomed-out stress tiles: {result.summary()}."
+        run.detail = (
+            f"Zoomed-out stress tiles: {result.drawn} drawn, {result.cached} already there, "
+            f"{result.timed_out} timed out, {result.left} left."
+        )
         run.save(update_fields=["detail"])
+        if not result.drawn and (result.timed_out or result.left):
+            raise RuntimeError(run.detail)
 
 
 @app.periodic(cron=SAVED_ROUTE_CLOSURES_CRON)
