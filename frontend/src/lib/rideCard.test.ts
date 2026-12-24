@@ -21,7 +21,8 @@ test("the card's title says where the ride goes, and names a single stop", () =>
 
 test("the card counts via points apart from stops, and reads well where a place has no name of its own", () => {
   const via = (point: LonLat) => point[0] === P(2)[0];
-  assert.deepEqual(cardTitle([P(0), P(1), P(2), P(3)], nameOf, via, true, "loop"), { title: "Union Station loop", middle: "2 stops, 1 via point" });
+  assert.deepEqual(cardTitle([P(0), P(1), P(2), P(3)], nameOf, via, true, "loop"), { title: "Union Station loop", middle: "2 stops, 1 via" });
+  assert.equal(cardTitle([P(0), P(2), P(3)], nameOf, via, false, "one-way").middle, "1 via point", "said whole with no stop before it");
   assert.equal(cardTitle([P(0), P(1)], () => "near Eastern Market", none, true, "loop").title, "Loop from near Eastern Market");
   assert.equal(cardTitle([P(0), P(1)], () => undefined, none, false, "one-way").title, "A point on the map to a point on the map");
   assert.equal(cardTitle([P(0), P(1)], () => undefined, none, true, "loop").middle, "1 stop", "a stop with no name is counted");

@@ -2,10 +2,13 @@
  * The words of Plan's ride card on a phone (app/RideCard.tsx): with a route drawn, the points, how the ride ends, the
  * ride type and its settings fold into one card under the route's numbers (the owner, 2026-12-24).
  */
+import type { TransitPlan } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { isRoundTrip, type LoopWay } from "./loop.ts";
 import { namePoints } from "./pointKinds.ts";
+import { legWords } from "./transit.ts";
+import { linesMark } from "./transitMarks.ts";
 
 /** The part of the card open in place: the points, or how the ride ends. */
 export type CardPart = "points" | "ways";
@@ -13,7 +16,7 @@ export type CardPart = "points" | "ways";
 export interface CardTitle {
   /** "Union Station loop", "Union Station to Silver Spring", "Union Station to Bethesda and back". */
   title: string;
-  /** What is between: "via Bethesda Avenue", "6 stops, 2 via points"; empty with nothing. */
+  /** What is between: "via Bethesda Avenue", "6 stops, 2 via"; empty with nothing. */
   middle: string;
 }
 
@@ -49,9 +52,16 @@ export function cardTitle(points: readonly LonLat[], nameOf: (point: LonLat) => 
     ? t("via {place}", { place: only })
     : [
         count === 0 ? "" : count === 1 ? t("1 stop") : t("{n} stops", { n: count }),
-        vias === 0 ? "" : vias === 1 ? t("1 via point") : t("{n} via points", { n: vias }),
+        vias === 0 ? "" : count > 0 ? t("{n} via", { n: vias }) : vias === 1 ? t("1 via point") : t("{n} via points", { n: vias }),
       ]
         .filter(Boolean)
         .join(", ");
   return { title: capital(title), middle };
+}
+
+/** Over the card, whose trip's steps are under it: the first train or bus and where it is boarded, "Red Line from Union Station"; null with none, or no stop named. */
+export function boardLine(plan: Pick<TransitPlan, "steps">): string | null {
+  const step = plan.steps.find((one) => one.lines.length > 0);
+  const station = step?.stops?.[0]?.name;
+  return step && station ? t("{line} from {station}", { line: linesMark(step.system, step.lines, step.mode, legWords()).spoken, station }) : null;
 }

@@ -93,10 +93,38 @@ import type { IconName } from "../lib/iconPaths.ts";
 import { Icon } from "../Icon.tsx";
 import { planScoped } from "../lib/planScope.ts";
 import { OLD_FIGURES } from "../lib/planFirst.ts";
+import { boardLine } from "../lib/rideCard.ts";
+import { descriptionEntries } from "../lib/routeDescription.ts";
+import { PLAN_NOTE_ID } from "./PlanPanel.tsx";
 import { later } from "./later.tsx";
 
 /** The Directions fold: loaded once the map has drawn (app/later.tsx), since no route is there at first paint. */
-const RouteDescription = later(() => import("../RouteDescription.tsx").then((m) => m.RouteDescription));
+const RouteDescription = later(
+  () => import("../RouteDescription.tsx").then((m) => m.RouteDescription),
+  ({ route }, failed, again) => descriptionEntries(route) && (
+    <Fold title={ROUTE_FOLDS.directions.title} heading={ROUTE_FOLDS.directions.title} icon="list" name={ROUTE_FOLD_GROUP}>
+      <p className="hint" role="status">
+        {failed ? t("Directions did not load. Check your connection and try again.") : t("Loading…")}
+      </p>
+      {failed && (
+        <button
+          type="button"
+          className="secondary"
+          onClick={() =>
+            // Open where they were asked for, the focus with them.
+            again(() => {
+              const fold = document.querySelector<HTMLDetailsElement>("details.route-description");
+              if (fold) fold.open = true;
+              fold?.querySelector("summary")?.focus();
+            })
+          }
+        >
+          {t("Try again")}
+        </button>
+      )}
+    </Fold>
+  ),
+);
 
 export type Status =
   | { kind: "idle" }
@@ -453,6 +481,8 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
   const part = props.part;
   const summary = shown && (
     <RouteSummary
+      // Keyed, so the folds stay open as a phone turns and the section around them changes (App's "route-more").
+      key="summary"
       part={part}
       stations={stations}
       route={shown}
@@ -498,14 +528,14 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
     return (
       <section ref={sectionRef} aria-labelledby="route-more-heading" className="route-section">
         <h2 id="route-more-heading" className="visually-hidden">
-          {t("More on the route")}
+          {t("More about the route")}
         </h2>
         {summary}
       </section>
     );
   }
   return (
-    <section key="route" ref={sectionRef} aria-labelledby="route-heading" aria-busy={stale} className={goMode ? "route-section go-route" : "route-section"}>
+    <section ref={sectionRef} aria-labelledby="route-heading" aria-busy={stale} className={goMode ? "route-section go-route" : "route-section"}>
       <h2 id="route-heading" ref={routeHeadingRef} tabIndex={-1} className={goMode || part ? "visually-hidden" : undefined}>
         {t("Route")}
       </h2>
@@ -756,7 +786,9 @@ function noteLines(
   // A calmer route found after the search ran out of time (lib/calmerLater.ts): said in place of "ran out of time".
   const search = route.calm_search;
   const calm = calmSearchNote(onCalmer && search ? { ...route, calm_search: { ...search, limited: null } } : route, goMode);
-  if (calm) lines.push({ key: "calm", className: "hint calm-search", icon: "info", text: calm });
+  // Why it stopped short (out of time, no way round, nothing within the target) is for the rider to act on.
+  const calmLimit = search?.no_fit || (search?.limited && !onCalmer);
+  if (calm) lines.push({ key: calmLimit ? "calm-limit" : "calm", className: "hint calm-search", icon: "info", text: calm });
   // First of the notes: the one thing on the sheet to act on now (and at peek, RouteSummary).
   if (onCalmer) lines.unshift({ key: "calmer-found", className: "hint calmer-found", icon: "info", text: t("Calmer route found."), action: { label: t("Use it"), onPress: onCalmer } });
   const loop = !goMode && loopRepeatsNone(route) ? null : loopNote(route);
@@ -1213,7 +1245,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     <div id={infoId} className="route-info" hidden={!info}>
       {/* Go's Mass Ride: the four capacity figures, under the one line the sheet shows (P6); Plan shows them as they were. */}
       {goMode && <CapacityStats route={route} corkers={corkerFigure(route, profile, rideSize)} />}
-      {bikeshare && <p className="hint">{t("These figures are for the ride between the docks. The walks are above.")}</p>}
+      {bikeshare && <p className="hint">{part ? t("These figures are for the ride between the docks. The walks are in the Bikeshare plan.") : t("These figures are for the ride between the docks. The walks are above.")}</p>}
       {transit && transit.scheduled && (
         <p className="hint">{t("The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.")}</p>
       )}
@@ -1470,6 +1502,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   // Plan on a phone with a route: the numbers, the warnings, the stress and the routes to choose from, then the ride card
   // (RideCard.tsx), then the rest. `part` left out (a computer): all in one, as below.
   const top = part === "top";
+  // The trip's steps are under the card: here, the line it boards and where.
+  const board = top && transit && boardLine(transit);
   // Not warnings, and in Details in full: how the loop comes back, a mild detour, how the search went, how much is trail.
   // The light times are no warning either, and the map has them: under the card.
   const warned = noteListOf(notes.filter((note) => !(["loop", "calm", "mtb-note", "light"].includes(note.key) || note.className.startsWith("hint detour"))));
@@ -1532,6 +1566,7 @@ export const RouteSummary = planScoped(function RouteSummary({
       <div className="summary plan-top">
         {totals}
         {noBike && startHint}
+        {board && <p className="board-line">{board}</p>}
         {alerts}
         {warned}
         {actions.savedNote}
@@ -1569,7 +1604,7 @@ export const RouteSummary = planScoped(function RouteSummary({
             <button
               type="button"
               className="update-route bar-away"
-              aria-describedby={editedId}
+              aria-describedby={part ? PLAN_NOTE_ID : editedId}
               aria-disabled={edited.busy || undefined}
               onClick={() => {
                 if (!edited.busy) edited.onUpdate?.();
@@ -1581,10 +1616,12 @@ export const RouteSummary = planScoped(function RouteSummary({
           ) : (
             !part && edited.why && <p className="hint">{edited.why}</p>
           )}
-          {/* On a phone it shows by Reset (PlanPanel), over the figures it is about. */}
-          <p id={editedId} className={part ? "visually-hidden" : "hint"}>
-            {OLD_FIGURES}
-          </p>
+          {/* On a phone it is by Reset (PlanPanel), over the figures it is about. */}
+          {!part && (
+            <p id={editedId} className="hint">
+              {OLD_FIGURES}
+            </p>
+          )}
         </div>
       ) : (
         <div className="actions start-ride">
