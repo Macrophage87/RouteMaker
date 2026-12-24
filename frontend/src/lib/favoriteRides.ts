@@ -164,7 +164,8 @@ export const FavoriteStar = planScoped(function FavoriteStar({ id, on, onToggle 
       strokeLinejoin: "round",
       "aria-hidden": "true",
       focusable: "false",
-      dangerouslySetInnerHTML: { __html: ICON_PATHS.star },
+      // Without the drawing's own tint: hollow or solid, by the svg's fill, is what says it is a favorite.
+      dangerouslySetInnerHTML: { __html: ICON_PATHS.star.replace(/ fill='.*?' fill-opacity='.*?'/, "") },
     }),
   );
 });

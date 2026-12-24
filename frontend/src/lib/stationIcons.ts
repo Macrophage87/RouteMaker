@@ -165,14 +165,16 @@ export type Glyph = (x: number, y: number) => boolean;
 
 /** On a round-ended stroke `width` wide along the points. */
 export function nearPath(x: number, y: number, width: number, ...points: readonly Pt[]): boolean {
-  return points.some((a, i) => {
+  // A plain loop, squared distances: run for every sample of a sign, several times over.
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i];
     const b = points[i + 1] ?? a;
     const dx = b[0] - a[0];
     const dy = b[1] - a[1];
     const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-    // Squared, not Math.hypot: run for every sample of a sign, several times over.
-    return (x - a[0] - t * dx) ** 2 + (y - a[1] - t * dy) ** 2 <= (width / 2) ** 2;
-  });
+    if ((x - a[0] - t * dx) ** 2 + (y - a[1] - t * dy) ** 2 <= (width / 2) ** 2) return true;
+  }
+  return false;
 }
 
 export function inPolygon(x: number, y: number, poly: readonly Pt[]): boolean {
@@ -203,7 +205,7 @@ export function signIcon(glyph: Glyph, fill: string, pixelRatio = 2, cssSize = E
     const top = over?.(x, y);
     if (top) return top;
     // How far outside the square that the corners' centers make: `radius` is the sign's edge.
-    const out = Math.hypot(...[x, y].map((v) => Math.max(radius - v, v - size + radius, 0)));
+    const out = Math.hypot(Math.max(radius - x, x - size + radius, 0), Math.max(radius - y, y - size + radius, 0));
     if (out > radius) return null;
     const inner = Math.min(x, y, size - x, size - y) >= edge && out <= Math.max(radius - edge, 0);
     return inner && !glyph(x / size, y / size) ? field : white;

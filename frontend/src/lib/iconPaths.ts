@@ -9,7 +9,7 @@
 export const ICON_PATHS = {
   "search": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M16.5 16.5 21 21\"/>",
   "home": "<path d='M4.5 9.8V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V9.8L12 3.5z' fill='currentColor' fill-opacity='.18' stroke='none'/><path d='M2 11.8 12 3l10 8.8M4.8 9.8V19a2 2 0 0 0 2 2h10.4a2 2 0 0 0 2-2V9.8'/><path d='M9.4 21v-4.4a2.6 2.6 0 0 1 5.2 0V21'/>",
-  "food": "<path d='M7 21.5V13M3.5 3v5.5a3.5 3.5 0 0 0 7 0V3M7 3v6'/><path d='M17 21.5v-7h3V3c-3.5.8-5 4.5-5 8.5 0 1.700.6 3 2 3' fill='currentColor' fill-opacity='.18'/>",
+  "food": "<path d='M7 21.5V13M3.5 3v5.5a3.5 3.5 0 0 0 7 0V3M7 3v6'/><path d='M17 21.5v-7h3V3c-3.5.8-5 4.5-5 8.5 0 1.7.6 3 2 3' fill='currentColor' fill-opacity='.18'/>",
   "water": "<path d='M12 2.5S5 10 5 14.7a7 7 0 0 0 14 0C19 10 12 2.5 12 2.5z' fill='currentColor' fill-opacity='.18'/><path d='M8.7 14.7a3.3 3.3 0 0 0 3.3 3.3' stroke-width='1.8'/>",
   "warn": "<path d='M10.3 4 2.5 17.8A2 2 0 0 0 4.2 20.8h15.6a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0z' fill='currentColor' fill-opacity='.18'/><path d='M12 9v4.5'/><circle cx='12' cy='17' r='1.3' fill='currentColor' stroke='none'/>",
   "play": "<path d=\"M7 4.5 19.5 12 7 19.5z\" fill=\"currentColor\"/>",
