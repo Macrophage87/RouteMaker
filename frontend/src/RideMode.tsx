@@ -3745,10 +3745,11 @@ export function RideMode({
 
   // The dock button's two ways (lib/rideDock.ts): the closest dock, or the one that adds least; the pick is a
   // detour stop, as Detour here's is. The menu closes and the focus goes back to the dock button.
-  // `lead`: the drop-off dock full (lib/dockWatch.ts), said before the outcome, with the menu and the focus left as they
+  // `full`: the drop-off dock full (lib/dockWatch.ts) and its news, said before the outcome, with the menu and the focus left as they
   // are; the bike leg then ends at the dock found (endAtDock).
   const dockBusy = useRef(false);
-  const rideToDock = async (way: DockWay, lead = "") => {
+  const rideToDock = async (way: DockWay, full?: { dock: { at: LonLat; name: string }; said: string }) => {
+    const lead = full?.said ?? "";
     if (!lead) {
       setDockOpen(false);
       dockButton.current?.focus();
@@ -3815,6 +3816,7 @@ export function RideMode({
   const endAtDock = async (here: LonLat, place: { point: LonLat; title: string }): Promise<boolean> => {
     const was = trip?.shareDocks?.dropoff;
     if (!trip || !was) return false;
+          full: full?.dock,
     const dock = { at: place.point, name: place.title };
     const on = walkOnTo(trip, was);
     const points: LonLat[] = [here, place.point];
@@ -4106,7 +4108,7 @@ export function RideMode({
         .then(async (left) => {
           if (left === null || !on()) return;
           if (dockLeg === "dropoff") {
-            await dockWatchRef.current.rideToDock("closest", dropoffFullSaid(dock.name, left));
+            await dockWatchRef.current.rideToDock("closest", { dock, said: dropoffFullSaid(dock.name, left) });
             return;
           }
           const said = pickupOutSaid(dock.name, shareDocks.bike, left);
