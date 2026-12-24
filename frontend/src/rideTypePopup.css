@@ -4,14 +4,16 @@ dialog#sheet-ride:modal {
   border-radius: 20px 20px 0 0;
 }
 
-dialog#sheet-ride:modal > .sheet-header {
+dialog#sheet-ride:modal > .sheet-header,
+.ride-types-body > .sheet-header {
   margin-bottom: 0;
   padding: 4px 2px;
   border-bottom: 0;
 }
 
 /* A cross alone, as the search beside it (SheetFrame closeIcon). */
-.panel dialog#sheet-ride:modal > .sheet-header .popup-close {
+.panel dialog#sheet-ride:modal > .sheet-header .popup-close,
+.panel .ride-types-body > .sheet-header .popup-close {
   position: relative;
   justify-content: center;
   width: 44px;
@@ -33,6 +35,39 @@ dialog#sheet-ride:modal > .sheet-header {
   border-radius: 22px;
   background: none;
   color: var(--text);
+}
+
+.ride-types-body > .sheet-header h2 {
+  flex: 1;
+}
+
+.ride-types-body {
+  padding-top: 4px;
+}
+
+/* What each does: a plain list to read down, each still a press to choose. */
+.ride-info .ride-type-cards {
+  gap: 0;
+  margin-top: 0;
+}
+
+.panel .ride-info .ride-type-card > button:not(.ride-fav) {
+  gap: 2px;
+  height: 100%;
+  align-content: start;
+  padding: 8px 10px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+}
+
+.ride-info .hint-lines > span + span {
+  margin-top: 1px;
+}
+
+.ride-popup .go-starts-on {
+  margin: 14px 2px 0;
 }
 
 .ride-popup {

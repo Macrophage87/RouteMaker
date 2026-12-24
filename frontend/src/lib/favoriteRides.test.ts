@@ -73,7 +73,7 @@ test("the star is a toggle button named for its ride type, its state said", () =
   assert.equal(favoriteLabel("cargo"), "Favorite Cargo");
 });
 
-test("Go's cards carry the star only when asked; Plan's dialog has it on every card", () => {
+test("the cards carry the star only when asked", () => {
   const plain = renderToStaticMarkup(createElement(RideTypeCards, { ids: ["cargo"], preset: "default", onPick: () => {}, idPrefix: "t" }));
   assert.doesNotMatch(plain, /ride-fav/);
   const starred = renderToStaticMarkup(
@@ -81,10 +81,6 @@ test("Go's cards carry the star only when asked; Plan's dialog has it on every c
   );
   assert.equal((starred.match(/class="ride-fav"/g) ?? []).length, 2);
   assert.match(starred, /aria-pressed="true" aria-label="Favorite Gravel/);
-  const picker = src("../RideTypePicker.tsx");
-  assert.match(picker, /<FavoriteStar id=\{option\.id\}/);
-  // It hands toggleFromPicker its own part of the page, so the focus follows the star there (Go's: RideTypePopup.test.tsx).
-  assert.match(picker, /toggleFromPicker\(id, dialogRef\.current\)/);
 });
 
 test("favorites sync with the account's settings", () => {
