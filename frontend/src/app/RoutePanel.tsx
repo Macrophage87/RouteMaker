@@ -358,6 +358,8 @@ export interface RouteSectionProps {
   startChoice?: (index: number) => void;
   /** Start pressed before Ride mode's code is in (lib/rideCodeWait.ts): shown busy while it waits. */
   startBusy?: boolean;
+  /** Go: the route shown is from before a change still being planned, or one that waits for a signal; nothing starts on it. */
+  startWaits?: "planning" | "offline";
   /** Broadcast, beside Start: Share ride's link (the sharer leads), then the ride. Null without a share sheet. */
   // `onHold`: held (or right-clicked), its link as a QR code (lib/broadcastQr.ts).
   broadcastRide: { onPress: () => void; onHold: () => void; note: { text: string; count: number } } | null;
@@ -506,7 +508,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
             )
           }
           pickerCount={pickerRows?.length ?? 0}
-          ride={{ onStart: startRide, onStartChoice: startChoice, busy: startBusy, onBroadcast: broadcastRide?.onPress ?? null, onBroadcastHold: broadcastRide?.onHold ?? null, broadcastNote: broadcastRide?.note, startRef: startRideRef }}
+          ride={{ onStart: startRide, onStartChoice: startChoice, busy: startBusy, onBroadcast: broadcastRide?.onPress ?? null, onBroadcastHold: broadcastRide?.onHold ?? null, broadcastNote: broadcastRide?.note, startRef: startRideRef, waits: props.startWaits }}
           rideSize={rideSizeOf({ rideSize })}
           onEnding={(ending) => setDials((d) => ({ ...d, ending }))}
           water={waterStatus === "ready" ? { items: waterAlong, onAddStop: addWaterStop } : null}
@@ -953,7 +955,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   federal: readonly string[];
   narrow: boolean;
   /** Ride mode's Start ride (WEB-NAV-plan.md Q1): offered beside the totals and with the directions. */
-  ride: { onStart: () => void; onStartChoice?: (index: number) => void; busy?: boolean; onBroadcast?: (() => void) | null; onBroadcastHold?: (() => void) | null; broadcastNote?: { text: string; count: number }; startRef: RefObject<HTMLButtonElement | null> };
+  ride: { onStart: () => void; onStartChoice?: (index: number) => void; busy?: boolean; waits?: "planning" | "offline"; onBroadcast?: (() => void) | null; onBroadcastHold?: (() => void) | null; broadcastNote?: { text: string; count: number }; startRef: RefObject<HTMLButtonElement | null> };
   onSelectJunction: (index: number) => void;
   /** The chart's scrub: the map point it reads, or null. */
   onScrub: (point: LonLat | null) => void;
@@ -1058,10 +1060,16 @@ export const RouteSummary = planScoped(function RouteSummary({
   const start = rideable ? (
     <>
       {/* Not marked busy where the ride opening is on one of Go's option Starts: its own is (NeighbourStarts). */}
-      <button type="button" className={goMode ? "start-button" : "start-button bar-away"} ref={goMode ? ride.startRef : undefined} onClick={ride.onStart} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour))) || undefined} aria-disabled={ride.busy || undefined} aria-describedby="start-ride-hint">
-        <Icon name="play" />
-        {startWord}
-        <span className={goMode ? undefined : "visually-hidden"}>{rideWord}</span>
+      <button type="button" className={goMode ? "start-button" : "start-button bar-away"} ref={goMode ? ride.startRef : undefined} onClick={() => { if (!ride.waits) ride.onStart(); }} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour))) || undefined} aria-disabled={ride.busy || ride.waits !== undefined || undefined} aria-describedby={ride.waits ? undefined : "start-ride-hint"}>
+        {ride.waits === "planning" ? (
+          `${t("Planning the route")}…`
+        ) : (
+          <>
+            <Icon name="play" />
+            {startWord}
+            <span className={goMode ? undefined : "visually-hidden"}>{rideWord}</span>
+          </>
+        )}
       </button>
       {/* Share live (Broadcast, Stephen 2026-10-22) is a choice of the one Share beside Start (ShareMenu): the share
           sheet opens, and the ride starts once the link is sent, with the sharer as its leader. */}
@@ -1243,7 +1251,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     // (peek) the sheet keeps the time, Start and the stress bar, and counts the warnings.
     return (
       <div className={`summary go-summary${go.peek ? " peek" : ""}`}>
-        <div className="go-head">
+        <div className={ride.waits ? "go-head totals-edited" : "go-head"}>
           <h3 className="visually-hidden">{t("Totals")}</h3>
           <dl className="stats totals go-totals">
             <div className="total-time">
@@ -1365,7 +1373,7 @@ export const RouteSummary = planScoped(function RouteSummary({
               answer={answer}
               onStart={ride.onStartChoice}
               choice={choice}
-              busy={ride.busy === true}
+              busy={ride.busy === true || ride.waits !== undefined}
               startLabel={`${startWord}${rideWord}`}
             />
           )}
