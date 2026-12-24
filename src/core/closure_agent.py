@@ -758,13 +758,13 @@ def http_get(url: str, limit: int = PAGE_READ_MAX, opener=None, headers: dict | 
     raise OffSite(f"{site} moved the page more than {REDIRECTS_MAX} times")
 
 
-_DROP = re.compile(r"(?is)<(script|style|noscript|svg|nav|header|footer)\b.*?</\1>")
+_DROP = re.compile(r"(?is)<(nav|header|footer)\b.*?</\1>")
 _BREAK = re.compile(r"(?i)<(br|/p|/div|/li|/h[1-6]|/tr|/section|/article)\b[^>]*>")
 
 
 def page_text(page: str) -> str:
-    """The page's words, a line a block, without its scripts, menus and footer."""
-    page = _BREAK.sub("\n", _DROP.sub(" ", page))
+    """The page's words, a line a block, without its comments, scripts, menus and footer."""
+    page = _BREAK.sub("\n", _DROP.sub(" ", pa.shown(page)))
     text = html.unescape(re.sub(r"<[^>]+>", " ", page))
     lines = (" ".join(line.split()) for line in text.splitlines())
     return "\n".join(line for line in lines if line)
@@ -910,7 +910,10 @@ def _agency_page(agency: pa.Agency, get) -> str:
     return page
 
 
-def _read(source: Source, get, today: date | None, clock) -> str:
+def _read(source: Source, fetch, today: date | None, clock) -> str:
+    def get(url: str) -> str:
+        return pa.shown(fetch(url))  # before any reader looks for a notice in it
+
     if source.key == "mpd":
         # A changed search or an error page fails the read, so no advisory's closure is ended.
         until = clock() + MPD_BUDGET_S

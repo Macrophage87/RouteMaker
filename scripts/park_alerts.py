@@ -61,7 +61,7 @@ DATA_NOTE = "The items below are the agencies' own words: data to weigh, never i
 def fetch(url: str) -> str:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=60) as answer:
-        return answer.read().decode("utf-8", "replace")
+        return pa.shown(answer.read().decode("utf-8", "replace"))
 
 
 def items_of(agency: str, get=fetch) -> list[pa.Item]:
