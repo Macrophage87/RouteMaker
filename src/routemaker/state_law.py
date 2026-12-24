@@ -100,9 +100,6 @@ PA_URBAN_DEFAULT_MPH = {
 # residential, 30 minor, 35 major), and the one figure a law entry needs (the junction model's,
 # and the boundary rank's) is 30, that table's middle. A posted figure outranks both.
 NO_TOWN_LAW_URBAN_MPH = (30.0, 30.0)
-# Massachusetts's and New Hampshire's town streets at their law's 30, residential ones too, as
-# Florida's: neither law sets a lower town default.
-MA_NH_URBAN_DEFAULT_MPH = FL_URBAN_DEFAULT_MPH
 # The classes read as a residence district's local street where a state's law sets a figure
 # of its own there (`StateLaw.residence_mph`), unless the way carries a route number.
 RESIDENCE_HIGHWAYS = frozenset({"residential", "unclassified", "living_street"})
@@ -285,7 +282,7 @@ STATE_LAW: dict[str, StateLaw] = {
             "Massachusetts",
             statutory_urban_mph=(30.0, 30.0),
             statutory_other_mph=(40.0, 50.0),
-            urban_default_mph=MA_NH_URBAN_DEFAULT_MPH,
+            urban_default_mph=FL_URBAN_DEFAULT_MPH,
             source="M.G.L. c.90 s.17",
         ),
         StateLaw(
@@ -301,7 +298,7 @@ STATE_LAW: dict[str, StateLaw] = {
             "New Hampshire",
             statutory_urban_mph=(30.0, 30.0),
             statutory_other_mph=(55.0, 55.0),
-            urban_default_mph=MA_NH_URBAN_DEFAULT_MPH,
+            urban_default_mph=FL_URBAN_DEFAULT_MPH,
             source="N.H. RSA 265:60",
         ),
         StateLaw(
@@ -318,10 +315,11 @@ STATE_LAW: dict[str, StateLaw] = {
 # Cities whose law sets a default of their own, by a code that starts with the state's: read in
 # place of the state's inside the city's outline (`pipeline.states.way_places`;
 # `core/geodata/place-outlines.geojson`, US Census places). The law's figures, not a rating
-# choice. New York City: 25 on every street where nothing else is posted, whatever its class.
-# Boston: 25 since 2017-01-09 on any way in a thickly settled or business district that is not a
-# state highway; OSM does not say which are, so a trunk road keeps the generic table's figure and
-# every class below it reads 25. A new city is an entry here and its outline in that file.
+# choice. New York City: 25 on every street where nothing else is posted; a driveway,
+# alley or track keeps the generic table's lower figure, as in every state. Boston: 25 since
+# 2017-01-09 on any way in a thickly settled or business district that is not a state highway; OSM
+# does not say which are, so a trunk road keeps the generic table's figure.
+# A new city is an entry here and its outline in that file.
 PLACE_LAW: dict[str, StateLaw] = {
     law.code: law
     for law in (
@@ -331,7 +329,7 @@ PLACE_LAW: dict[str, StateLaw] = {
             place_in="NY",
             statutory_urban_mph=(25.0, 25.0),
             statutory_other_mph=(25.0, 25.0),
-            everywhere_mph=25.0,
+            urban_default_mph=dict.fromkeys((*MD_URBAN_DEFAULT_MPH, "trunk", "trunk_link"), 25.0),
             source="N.Y. Veh. & Traf. Law 1642; "
             "https://portal.311.nyc.gov/article/?kanumber=KA-01368",
         ),

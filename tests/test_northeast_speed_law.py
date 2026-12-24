@@ -115,6 +115,19 @@ def test_an_unposted_new_york_city_street_reads_25_whatever_its_class() -> None:
     assert signed.default_speed_mph is None, "a posted limit outranks the city's default"
 
 
+@pytest.mark.parametrize("city", state_law.PLACE_LAW)
+def test_a_citys_default_raises_no_driveway_alley_or_track(city) -> None:
+    for tags in (
+        {"highway": "service"},
+        {"highway": "service", "service": "alley"},
+        {"highway": "living_street"},
+        {"highway": "track", "surface": "gravel"},
+    ):
+        here = classify(tags, urban=True, jurisdiction=city)
+        state = classify(tags, urban=True, jurisdiction=state_law.PLACE_LAW[city].place_in)
+        assert (here.tier, here.half) == (state.tier, state.half), tags
+
+
 def test_an_unposted_boston_street_reads_25_but_a_trunk_road_does_not() -> None:
     for highway in ("residential", "tertiary", "secondary", "primary"):
         tags = {"highway": highway}

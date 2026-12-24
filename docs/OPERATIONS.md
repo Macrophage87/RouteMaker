@@ -4617,8 +4617,8 @@ can't tell when a box has grown or overlaps an area already listed:
 
 ### What the build needs for a new area
 
-Check each before the first build. The preflight refuses a missing speed law or urban area; the
-rest is silent.
+Check each before the first build. The preflight refuses a missing speed law, urban area or
+wilderness area; it doesn't check the rest.
 
 - **State:** its extract in `pipeline.source` (`AREA_STATES`, `GEOFABRIK_REGION`).
 - **Speed law:** a `StateLaw` entry per state in `routemaker.state_law`, cited, and a `PLACE_LAW`
@@ -4631,8 +4631,8 @@ rest is silent.
   (`SOURCE_TIERS` in `scripts/install_reference_data.py`) and signal list
   (`pipeline.agency_signals`). Without them OSM's tags stand.
 - **Closed sites:** bases and prisons (`amenity=prison`) close by rule. List by hand in
-  `restricted_areas.SECURED_AREAS` only a fenced campus whose roads would look open; there is no
-  rule for `landuse=government`. Read `military-closures.csv` and `secured-closures.csv` after the
+  `restricted_areas.SECURED_AREAS` only a fenced campus whose roads would look open;
+  `landuse=government` closes by rule only with an `access` tag that shuts it. Read `military-closures.csv` and `secured-closures.csv` after the
   first build for public roads cut, or left open inside a prison, then add closure floors.
 - **National parks:** each park's own bicycle rule (`restricted_areas.NPS_PARK_RULES`); without one
   untagged dirt trails close.
@@ -4641,11 +4641,9 @@ rest is silent.
   router's elevation itself.
 - **Other files made per area:** base map, Photon, places, packs and state labels, as the "Joined
   areas" sections above run them; bridges with a rule of their own (`fixtures/crossings/`).
-- **Transit and bikeshare:** at level 2.
+- **Transit and bikeshare:** only from level 2.
 - **Ratings:** decide with the owner whether the area is reviewed or stays on the formula; add its
   known roads (`fixtures/known-roads/`).
-- **City signal waits:** an entry only where the general rule doesn't cover the city.
-- **Sidewalk riding bans:** an entry only where the general rule doesn't cover the city.
 
 ## Map chunks (groundwork)
 
@@ -5113,8 +5111,8 @@ reads (unset: the home box alone): the home box, each joined area's boxes from
 on its own (two areas far apart never make one raster), and every box's lines go into the one archive.
 A cell 3DEP does not publish (open sea, or land abroad it does not cover) is skipped, in any area,
 only when the bucket's own listing of its folder is empty while Washington's (n39w078) is not; any
-other refused or failed request stops the run, so a passing build never ships a hole. The run ends by
-naming the cells it skipped: read them, since one on U.S. land has no lines there. `--print-plan`
+other refused or failed request stops the run. The run ends by naming the cells it skipped: check that
+none is on U.S. land. `--print-plan`
 with the same `RM_COVERAGE_AREAS` (or `--areas`) lists the boxes and cells. From the repository root:
 
 ```sh
@@ -5149,7 +5147,7 @@ wrote a 127,728,145-byte archive.
 With all three areas (`dc-baltimore,virginia,southwest-florida`, about 16 cells once the Gulf's are
 skipped) the figures grow in step: **about 7 to 8 GB to download and about 20 GB free at the peak**
 (every box's clipped DEM and line files stay until the end), and one to two hours.
-Lines are traced to 14,500 ft, enough for the lower 48; levels with no ground cost no measurable time.
+Lines are traced to 14,500 ft, enough for the lower 48.
 GDAL streams the DEM in blocks; give the container 2 GB. Check the result:
 
 ```sh

@@ -676,3 +676,33 @@ def test_a_listed_compound_closes_its_named_roads_though_a_prison_is_mapped_insi
     found = closures(ways, areas=[_prison(), listed])
     assert found[1].closed and found[1].installation == "Jessup correctional complex"
     assert found[1].why == ra.WHY_NAMED_ROAD
+
+
+def test_a_prison_shut_by_its_own_government_tags_closes_its_named_roads_too():
+    """As Goddard's outline does: the prison tag beside it opens nothing."""
+
+    class Outline:
+        def __init__(self, **tags):
+            self.tags = {"amenity": "prison", **tags}
+
+        def from_way(self):
+            return True
+
+        def orig_id(self):
+            return 900
+
+        def outer_rings(self):
+            corners = [(-76.85, 39.03), (-76.84, 39.03), (-76.84, 39.04), (-76.85, 39.04)]
+            return [[SimpleNamespace(lon=x, lat=y) for x, y in [*corners, corners[0]]]]
+
+        def inner_rings(self, _outer):
+            return []
+
+    def closed(**tags):
+        reader = ra._Areas()
+        reader.area(Outline(**tags))
+        road = (1, {"highway": "unclassified", "name": "County Rd"}, line(-76.848, 39.035))
+        return closures([road], areas=reader.areas[ra.SECURED])[1].closed
+
+    assert closed(government="corrections", access="private")
+    assert not closed(government="corrections")

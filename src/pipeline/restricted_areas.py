@@ -383,9 +383,15 @@ def is_secured_area(tags, osm: str = "") -> bool:
     is not caught."""
     if (osm and osm in SECURED_AREAS) or prison_area(tags):
         return True
-    if tags.get("building") is not None:
-        return False
-    return government_area(tags) and tags.get("access") in SECURED_ACCESS
+    return _shut_government_area(tags)
+
+
+def _shut_government_area(tags) -> bool:
+    return (
+        tags.get("building") is None
+        and government_area(tags)
+        and tags.get("access") in SECURED_ACCESS
+    )
 
 
 class _NamedArea(tuple):
@@ -512,7 +518,9 @@ class _Areas(osmium.SimpleHandler):
                 a.tags.get("landuse") or a.tags.get("aeroway") or "",
                 public=kind != PARK or public_land(a.tags),
                 nps=kind == PARK and nps_unit(a.tags),
-                prison=kind == SECURED and prison_area(a.tags),
+                prison=kind == SECURED
+                and prison_area(a.tags)
+                and not _shut_government_area(a.tags),
             )
         )
 
@@ -1202,12 +1210,10 @@ def secured_closures(
         return []
     # A compound listed by hand or kept shut by its own tags is judged first, so a prison
     # mapped inside it (Jessup) does not open its roads.
-    prisons = [
-        a
-        for a in areas
-        if getattr(a, "prison", False) and getattr(a, "osm", "") not in SECURED_AREAS
-    ]
-    others = [a for a in areas if not any(a is p for p in prisons)]
+    prisons, others = [], []
+    for area in areas:
+        by_rule = getattr(area, "prison", False) and getattr(area, "osm", "") not in SECURED_AREAS
+        (prisons if by_rule else others).append(area)
     strict = _Shapes(others) if others else None
     lenient = _Shapes(prisons) if prisons else None
     out: list[MilitaryWay] = []
