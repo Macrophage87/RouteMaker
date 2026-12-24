@@ -11,7 +11,7 @@ import { formatDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 import { readShared } from "./sharedRoutes.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
-import { saveRoute, type SaveOutcome, type SavedSource } from "./savedRoutes.ts";
+import { saveRoute, type Ends, type SaveOutcome, type SavedSource } from "./savedRoutes.ts";
 
 /** One draft as GET /api/me/drafts lists it. */
 export interface DraftSummary {
@@ -24,6 +24,8 @@ export interface DraftSummary {
   created_at: string;
   opened_at?: string;
   expires_at: string;
+  /** As a saved route's figures.ends; absent from an older server. */
+  ends?: Ends | null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -70,8 +70,8 @@ export const RIDE_TOO_LONG = t("Start ride in a browser is for rides up to {dist
 export const RIDE_TOO_LONG_IPHONE = t("On iPhone, Start ride is for rides up to {distance}. For a longer ride, save the lock-screen cue images or Download GPX for a bike computer.", {
   distance: formatRoughDistance(RIDE_MAX_M),
 });
-/** Shown under Start ride on an iPhone or iPad: what a ride there needs, said before it goes quiet in a pocket. */
-export const IPHONE_RIDE_LINE = t("On iPhone: keep the screen on, rides up to {distance}. Longer, or phone locked: lock-screen cue images or GPX.", {
+/** Shown on an iPhone or iPad, under Start ride in Go and the route in Plan, whose Start is on the map bar: what a ride there needs, said before it goes quiet in a pocket. */
+export const IPHONE_RIDE_LINE = t("Start ride on iPhone: keep the screen on, up to {distance}. Longer, or phone locked: lock-screen cue images or GPX.", {
   distance: formatRoughDistance(RIDE_MAX_M),
 });
 /** The too-long line for this device: `ios` from lib/installOffer.ts installState(). */

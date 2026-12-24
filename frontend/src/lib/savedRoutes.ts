@@ -44,6 +44,9 @@ export interface SavedInputs {
   dials: Partial<Dials>;
 }
 
+/** Where a route starts and ends. */
+export type Ends = [LonLat, LonLat];
+
 /** A saved route's row figures (core.route_sketch): its line's shape, climb and quiet share, each null where not known. */
 export interface SavedFigures {
   /** The line as whole-number points in a 100-wide square, north up; drawn by RouteSketch.tsx. */
@@ -53,6 +56,8 @@ export interface SavedFigures {
   quiet_pct: number | null;
   /** The streets and trails on it, longest first, for Load route's search; absent from an older server. */
   streets?: string[];
+  /** Its line's first and last point, or null; absent from an older server. Only ever in the rider's own list. */
+  ends?: Ends | null;
 }
 
 export interface SavedSummary {
