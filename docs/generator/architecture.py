@@ -606,7 +606,8 @@ Permanently or a date</td><td>Owner's choice</td></tr>
 <ul>
 <li><strong>Snow and ice reports.</strong> A report from Ride (POST /api/winter-reports) is a row of spot (to 5
 decimal places, about 3 ft), day and level, with no account, address or time; 30 an hour per address. The map reads
-the last week's reports by box, spots to 4 places (about 36 ft).</li>
+the last week's reports by box, spots to 4 places (about 36 ft); Ride does too, by the whole route's box, never your
+place.</li>
 <li><strong>Backups</strong> are encrypted with age {c("age_spec")} to the site operator's X25519
 {c("rfc7748")} public key. The private key is kept off the server, so the server can write a backup but never
 read one.</li>
