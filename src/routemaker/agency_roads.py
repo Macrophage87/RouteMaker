@@ -163,7 +163,8 @@ class Adapter:
     direction_and_lanes_ignored: bool = False
     # Its record overrides OSM's own tagging where they disagree (`RECORD_WINS`).
     record_wins: bool = False
-    # A way takes its record only where the street names agree (`NAME_REQUIRED_AGENCIES`).
+    # A way takes its record only where the street names agree, or are the same street-type
+    # words (`NAME_REQUIRED_AGENCIES`).
     name_required: bool = False
 
 
@@ -235,7 +236,8 @@ UNBUILT_HIGHWAYS = frozenset({"proposed"})
 # service road or a track runs beside a street without being it.
 NAME_REQUIRED_HIGHWAYS = frozenset({"service", "track"})
 
-# Layers whose records reach a way of any class only where the street name agrees.
+# Layers whose records reach a way of any class only where the street name agrees, or is the
+# same street-type words (`same_street_types`).
 NAME_REQUIRED_AGENCIES = _agencies("name_required")
 
 # Ways of these classes are matched to a block whatever the two names say:
@@ -1601,6 +1603,19 @@ def names_agree(a: str | None, b: str | None) -> bool | None:
     # One street written with its words run together or split: OSM's "Highfalcon Road"
     # is MDOT SHA's "HIGH FALCON RD", "Spring Hill-Newtown Road" its "SPRINGHILL NEWTOWN RD".
     return "".join(_name_words(a)) == "".join(_name_words(b))
+
+
+def same_street_types(a: str | None, b: str | None) -> bool:
+    """Whether two names with no identifying word (`name_tokens`), so that `names_agree`
+    cannot tell, are the same words: OSM's "Street Road" and PennDOT's "STREET RD"."""
+    if name_tokens(a) or name_tokens(b):
+        return False
+
+    def words(name: str | None) -> list[str]:
+        found = re.findall(r"[a-z0-9]+", (name or "").lower())
+        return [_SUFFIXES.get(word, _DIRECTION_WORDS.get(word, word)) for word in found]
+
+    return bool(words(a)) and words(a) == words(b)
 
 
 # -- aggregating the blocks a way lies along ---------------------------------------

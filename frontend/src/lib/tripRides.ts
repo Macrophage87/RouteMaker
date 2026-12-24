@@ -77,6 +77,7 @@ export function tripRoute(route: RouteResponse): TripRoute {
     stress_spans: joinedSpans(pieces, ridePieces) ?? route.stress_spans,
     // The trails are in the first ride's metres, not the joined trip's: none drawn rather than in the wrong place.
     trail_levels: null,
+    trail_blazes: null,
     ridePieces,
   };
 }

@@ -38,12 +38,17 @@ export const EDGE_SIDEWALK = 8;
  * - `edges`: groups of EDGE_FIELDS: from node, to node, length in metres, stress level times 2 (2 = LTS 1, 7 = 3.5,
  *   9 = 4.5, 10 = Avoid), flags (EDGE_*), name index into `names` (-1 for none).
  * - `shapes`: per edge, the points between its two nodes, flat whole `GRAPH_DEG` [lon, lat] pairs, or 0 for none.
+ *
+ * A kept region pack is held in typed arrays instead (lib/packReader.ts): lengths in whole tenths of a metre, and in
+ * place of `shapes`, every edge's points in one list, edge e's from shapeAt[e] to shapeAt[e + 1].
  */
 export interface CorridorGraph {
   v: number;
-  nodes: number[];
-  edges: number[];
+  nodes: ArrayLike<number>;
+  edges: ArrayLike<number>;
   shapes?: (number[] | 0)[];
+  points?: Int32Array;
+  shapeAt?: Int32Array;
   names: string[];
 }
 
@@ -106,9 +111,10 @@ export interface OfflineWayBack {
   spans: OfflineSpan[];
 }
 
+/** The edges leaving node n: out[at[n]] to out[at[n + 1] - 1], each edge index * 2 + 0 when ridden forward, + 1 when backward. */
 interface Adjacent {
-  /** For each node, the edges leaving it: edge index * 2 + 0 when ridden forward, + 1 when backward. */
-  out: number[][];
+  at: Int32Array;
+  out: Int32Array;
 }
 
 const adjacency = new WeakMap<CorridorGraph, Adjacent>();
@@ -116,15 +122,21 @@ const adjacency = new WeakMap<CorridorGraph, Adjacent>();
 function adjacent(g: CorridorGraph): Adjacent {
   const known = adjacency.get(g);
   if (known) return known;
-  const out: number[][] = Array.from({ length: g.nodes.length / 2 }, () => []);
-  for (let e = 0; e < g.edges.length / EDGE_FIELDS; e++) {
-    const at = e * EDGE_FIELDS;
-    const from = g.edges[at];
-    const to = g.edges[at + 1];
-    out[from]?.push(e * 2);
-    if (!(g.edges[at + 4] & EDGE_ONEWAY)) out[to]?.push(e * 2 + 1);
-  }
-  const made = { out };
+  const nodeCount = g.nodes.length / 2;
+  const at = new Int32Array(nodeCount + 1);
+  const each = (take: (node: number, directed: number) => void) => {
+    for (let e = 0; e < g.edges.length / EDGE_FIELDS; e++) {
+      const i = e * EDGE_FIELDS;
+      take(g.edges[i], e * 2);
+      if (!(g.edges[i + 4] & EDGE_ONEWAY)) take(g.edges[i + 1], e * 2 + 1);
+    }
+  };
+  each((n) => at[n + 1]++);
+  for (let n = 0; n < nodeCount; n++) at[n + 1] += at[n];
+  const next = at.slice();
+  const out = new Int32Array(at[nodeCount]);
+  each((n, directed) => (out[next[n]++] = directed));
+  const made = { at, out };
   adjacency.set(g, made);
   return made;
 }
@@ -135,8 +147,8 @@ export function readableGraph(g: unknown): g is CorridorGraph {
   return (
     !!x &&
     x.v === CORRIDOR_GRAPH_VERSION &&
-    Array.isArray(x.nodes) &&
-    Array.isArray(x.edges) &&
+    (Array.isArray(x.nodes) || x.nodes instanceof Int32Array) &&
+    (Array.isArray(x.edges) || x.edges instanceof Int32Array) &&
     Array.isArray(x.names) &&
     x.nodes.length % 2 === 0 &&
     x.edges.length % EDGE_FIELDS === 0
@@ -147,12 +159,19 @@ function nodeAt(g: CorridorGraph, n: number): LonLat {
   return [g.nodes[n * 2] * GRAPH_DEG, g.nodes[n * 2 + 1] * GRAPH_DEG];
 }
 
+/** Each point between an edge's two nodes, in order, in whole GRAPH_DEG. */
+function shapePoints(g: CorridorGraph, e: number, take: (x: number, y: number) => void): void {
+  const pts = g.points ?? g.shapes?.[e];
+  if (!pts) return;
+  const end = g.shapeAt ? g.shapeAt[e + 1] : pts.length;
+  for (let i = g.shapeAt ? g.shapeAt[e] : 0; i + 1 < end; i += 2) take(pts[i], pts[i + 1]);
+}
+
 /** An edge's points from its first node to its second. */
 function edgePoints(g: CorridorGraph, e: number): LonLat[] {
   const at = e * EDGE_FIELDS;
   const pts: LonLat[] = [nodeAt(g, g.edges[at])];
-  const shape = g.shapes?.[e];
-  if (shape) for (let i = 0; i + 1 < shape.length; i += 2) pts.push([shape[i] * GRAPH_DEG, shape[i + 1] * GRAPH_DEG]);
+  shapePoints(g, e, (x, y) => pts.push([x * GRAPH_DEG, y * GRAPH_DEG]));
   pts.push(nodeAt(g, g.edges[at + 1]));
   return pts;
 }
@@ -160,7 +179,7 @@ function edgePoints(g: CorridorGraph, e: number): LonLat[] {
 /** Seconds to ride (or walk) an edge, and that times its level's weight: the search's cost. */
 function edgeCost(g: CorridorGraph, w: OfflineWeights, e: number, fraction = 1): { s: number; cost: number } {
   const at = e * EDGE_FIELDS;
-  const lengthM = g.edges[at + 2] * fraction;
+  const lengthM = (g.points ? g.edges[at + 2] / 10 : g.edges[at + 2]) * fraction;
   const level2 = g.edges[at + 3];
   const flags = g.edges[at + 4];
   const speed = flags & EDGE_WALK ? w.walkMps : flags & EDGE_UNPAVED ? w.speedMps * w.unpavedSpeedFactor : w.speedMps;
@@ -262,8 +281,7 @@ function edgeFarFrom(g: CorridorGraph, e: number, p: LonLat, m: number): boolean
   };
   const at = e * EDGE_FIELDS;
   for (const n of [g.edges[at], g.edges[at + 1]]) take(g.nodes[n * 2], g.nodes[n * 2 + 1]);
-  const shape = g.shapes?.[e];
-  if (Array.isArray(shape)) for (let i = 0; i + 1 < shape.length; i += 2) take(shape[i], shape[i + 1]);
+  shapePoints(g, e, take);
   return minX > px + dLon || maxX < px - dLon || minY > py + dLat || maxY < py - dLat;
 }
 
@@ -382,7 +400,7 @@ export function offlineWayBack(
       heap.push(cost[a], a);
     }
   }
-  const { out } = adjacent(g);
+  const { at: outAt, out } = adjacent(g);
   // Stops once nothing cheaper can be found: a join's score is at least its cost less the most a join may save (the
   // whole window), so once the cheapest node left costs that much more than the best join settled, none can beat it.
   const mostSaved = (Math.min(toM, lineEndM) - fromM) * savedPerM;
@@ -393,7 +411,8 @@ export function offlineWayBack(
     const joinedAt = joinAt.get(n);
     if (joinedAt !== undefined) bestSettled = Math.min(bestSettled, c - (joinedAt - fromM) * savedPerM);
     if (c - mostSaved > bestSettled) break;
-    for (const d of out[n] ?? []) {
+    for (let i = outAt[n]; i < outAt[n + 1]; i++) {
+      const d = out[i];
       const e = d >> 1;
       const back = d & 1;
       const to = g.edges[e * EDGE_FIELDS + (back ? 0 : 1)];
@@ -619,7 +638,7 @@ export function offlineRoute(g: CorridorGraph, w: OfflineWeights, from: LonLat, 
   }
   let best = direct ? direct.cost : Infinity;
   let bestNode = -1;
-  const { out } = adjacent(g);
+  const { at: outAt, out } = adjacent(g);
   while (heap.size) {
     const [f, n] = heap.pop() as [number, number];
     if (f >= best) break;
@@ -630,7 +649,8 @@ export function offlineRoute(g: CorridorGraph, w: OfflineWeights, from: LonLat, 
       best = c + last.cost;
       bestNode = n;
     }
-    for (const d of out[n] ?? []) {
+    for (let i = outAt[n]; i < outAt[n + 1]; i++) {
+      const d = out[i];
       const e = d >> 1;
       const next = g.edges[e * EDGE_FIELDS + (d & 1 ? 0 : 1)];
       const step = edgeCost(g, w, e);

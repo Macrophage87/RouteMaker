@@ -111,12 +111,14 @@ far the spot is from the start and about how long it takes to get there, how far
 there with its level and bike lane or path. A tap off the route says how far from your route it is. Ride here moves
 to the foot of the card as <strong>Ride here instead</strong>, Ride to the bike rack is not offered, and the card
 opens with Close ready. A trip by Metro or bikeshare keeps the card as it is without a route.</li>
-<li>With a route on screen, the route comes first and Where to? and the place buttons fold behind <strong>New
-destination</strong>, which opens Where to? ready to type.</li>
+<li>With a route on screen, the X (<strong>New destination</strong>) clears it, goes back to Where to? and keeps a
+start you picked; a screen reader hears "Route cleared. Undo brings it back." <strong>Undo</strong> brings the route
+back, or on a route takes back your last change.</li>
+<li><strong>Locate</strong> is under the map's + and − buttons (at the top in accessibility mode).</li>
 <li><strong>Place buttons:</strong> <strong>Home</strong>, <strong>Eat</strong>,
 <strong>Water</strong> and <strong>Restroom</strong>; <strong>More</strong> adds
 <strong>Roam</strong> (with nothing planned), <strong>Metro</strong> (the three nearest stations, closed ones marked), <strong>Repair</strong>,
-<strong>Places to see</strong>, <strong>Load route</strong>, <strong>Featured routes</strong> and Change home. The first press of Home asks where home is: search for it or
+<strong>Places to see</strong> and Change home. The first press of Home asks where home is: search for it or
 tap the map; once it is set, the route home is planned too. Signed in, Home is <strong>Favorites</strong> instead. It pops out Home (or Set Home),
 Work (or Set Work), then your other saved places in the order you set, and one tap rides to one.
 </li>
@@ -126,14 +128,15 @@ Remove, so More leaves out Change home, and <strong>Move up</strong> and <strong
 after Work (Home and Work stay first); the new order is kept with your account. Favorites are kept with your account, never in a log, and are deleted with it; while you are signed in a copy is
 kept on this phone or computer for searching with no signal, and removed when you sign out;
 riding to one puts it in that plan's link, as any destination is.</li>
-<li><strong>Load route</strong> (in More) opens the same popup as Plan's <strong>Load route</strong>
-(<strong>Sign in</strong> first when you are signed out, <strong>Open GPX file</strong>, then your
-saved routes, with the same search, tag chips and Archive, and the routes kept on this device); one tap opens a route in Go, ready for <strong>Start ride</strong>.
+<li><strong>The start line:</strong> tap it to type another start, or to open <strong>Featured routes</strong> or one of
+the three saved routes you used last. With location off, the box, <strong>Load route</strong> and <strong>Featured routes</strong> are already open.</li>
+<li><strong>Load route</strong>, beside the start line when you are signed in and under it when you are not, opens the same popup as <a href="#save">in Plan</a>
+(signed out: the routes kept on this device, <strong>Sign in</strong> and <strong>Open GPX file</strong>); one tap opens a route in Go, ready for <strong>Start ride</strong>.
 In Go a file always keeps to streets and paths bikes may ride: <strong>Exactly as drawn</strong> applies in Plan
 only.</li>
-<li><strong>The route card</strong> shows the start, the stops and via points between, counted apart ("1 stop · 3 via points"), and the destination; Edit
-opens the points. In Go the line and pins stay put on the map until Edit is open, so a stray drag or tap
-changes nothing; a tap on a pin then says "Route locked. Open Edit route to change it." <strong>Add a stop</strong> under it puts a place where it adds the least distance,
+<li><strong>The route card</strong> shows the start, the stops and via points between, counted apart ("1 stop · 3 via points"), and the destination; <strong>Edit route</strong>
+opens the points. In Go the line and pins stay put on the map until it is open, so a stray drag or tap
+changes nothing; a tap on a pin then says "Route locked. Open Edit route to change it." <strong>+ Stop</strong> beside it puts a place where it adds the least distance,
 and <strong>Best order</strong> appears with two or more stops. Undo takes a stop back out. With a route to
 a place, the three nearest bike racks within 500 ft [152 m] of its end are pins. For a destination you picked or pressed in Go,
 <strong>End at the bike rack</strong> under the card moves the end to the nearest in one change, so Undo puts it back; <strong>Ride here</strong> on a rack's card
@@ -164,11 +167,11 @@ reader hears "arriving about 8:27 AM if you leave now". In Go a transit trip sho
 shown for a bikeshare trip, or when the <strong>When</strong> chosen isn't the time it is now, such as Weekend on a Tuesday
 (<strong>Now</strong> always is). With Plan's <strong>Leave at</strong> it is for leaving then, and a screen reader
 hears that day and time too.</li>
-<li><strong>The route sheet</strong> ends with <strong>Start ride</strong> and <strong>Share</strong>
+<li><strong>The route sheet</strong> ends with <strong>Start ride</strong>, <strong>Save</strong> and <strong>Share</strong>
 (<strong>Send link</strong> or <strong>Share live</strong>),
-kept at its bottom edge however far the sheet is pulled up; it is Go's only Start ride. From the top, it shows the
-time and distance, the stress bar, any warnings, the route card with <strong>Add a stop</strong> and the bike rack
-button on one row under it, then <strong>Ride type</strong>.</li>
+kept at its bottom edge however far the sheet is pulled up. Ride settings also ends with a <strong>Start ride</strong>. From the top, it shows the
+time and distance, the stress bar, any warnings, the route card with <strong>+ Stop</strong> beside it and the bike rack
+button under it, then <strong>Ride type</strong>.</li>
 <li><strong>How it rides:</strong> a plain line says how the
 route rides, such as "Mostly calm · 1.1 mi on paths and protected lanes · busy road for 0.2 mi", with the gravel
 and dirt miles added where it has 0.05 mi [80 m] or more of unpaved riding (Plan's line too), over a bar of its
@@ -178,8 +181,7 @@ Street". The color key is in Layers. A screen reader hears every level's share, 
 <li><strong>Under the totals:</strong> a National Weather Service alert {c("nws_api")} is one line under
 the totals, red for a Severe or Extreme one. <strong>Details</strong> has the rest, with the sources behind
 <strong>Data sources</strong>. The time, distance and stress bar come first, before any Bikeshare stations; Go's
-Bikeshare fold and its routes list start closed (the routes chip opens it), so the half sheet fits one phone screen.
-Clear says "Route cleared". </li>
+Bikeshare fold and its routes list start closed (the routes chip opens it), so the half sheet fits one phone screen.</li>
 <li><strong>A later, calmer look:</strong> if the calmer-route search runs out of time, or the trip is over
 about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Direct); a calmer route found
 comes with a <strong>Use it</strong> button {c("rm_calmer_later")}.</li>
@@ -217,7 +219,7 @@ permission, which the iPhone can refuse without asking. Go, Plan, Roam and the r
 for this Home Screen app. Check Location in iPhone Settings, or search for a place.", with a <strong>How to turn
 location on</strong> fold: four steps in the Settings app, then "Still blocked?": delete the app's icon, open the
 site in Safari and add it to the Home Screen again.</li>
-<li><strong>Featured routes</strong>, behind <strong>More</strong>, opens the list of featured routes: rides
+<li><strong>Featured routes</strong>, under the start line, opens the list of featured routes: rides
 written up around one exact route, those in season first, and those out of season in a closed <strong>Out of
 season</strong> fold. Each is a page of its own you can share, with, where the post has them, the title and its
 season, a row of figures (distance, climbing, descent, riding time and ride type), the map, <strong>Open in
@@ -284,13 +286,16 @@ PLAN = f"""<h2 id="plan">Plan</h2>
 <p>Plan is the full planner: build the route point by point, choose how it should ride, and read its
 directions, elevation and junctions before you go. On a phone it is a sheet with Go's handle: drag it down to
 see the map.</p>
+<p>On a phone, a drawn route shows its time, distance, climb and warnings first. Tap the route's title for its
+points, or a button below it to change how it ends, the ride type or the settings.</p>
 {fig.USE_PLAN}
 <h3>Points</h3>
 <ul>
 <li><strong>How to start:</strong> <strong>Help</strong>, the (i) button by the map's credits on every
 screen, opens one big <strong>Using RouteMaker</strong> button to this page, whose menu leads to the other guides, then
-the app's version and the map's credits; a screen reader also hears where accessibility mode is. It starts closed. Plan's <strong>Tips</strong>
-has short editing tips: taps and press-and-hold on a phone, the keys on a computer. With no points yet, <strong>Start at current location</strong> (in the
+the app's version and the map's credits; a screen reader also hears where accessibility mode is. It starts closed. In Plan it also
+has the <strong>Accessibility mode</strong> switch, <strong>Keyboard shortcuts</strong> on a computer, and
+<strong>Tips</strong>, which opens short editing tips: taps and press-and-hold on a phone, the keys on a computer. With no points yet, <strong>Start at current location</strong> (in the
 <strong>Route</strong> button's place) sets your start where you are.</li>
 <li>Type places into <strong>From</strong>, <strong>To</strong> and <strong>Add a stop</strong>, or tap
 the map: in Plan, the first tap or search is the start (on a loop, the start and finish), then the end; what later
@@ -330,7 +335,7 @@ not on Run). Choose One way for a ride that ends somewhere else, or
 right-click the map (press and hold on a phone) and choose <strong>Set as end</strong>, choose
 <strong>Make this the destination</strong> on a search result, or <strong>End here</strong> on a station's card.
 Each ends the ride there and turns the loop off.
-<strong>Reverse</strong> rides the stops the other way round.</li>
+<strong>Swap</strong>, beside Points, rides the stops the other way round.</li>
 <li><strong>Loop by distance:</strong> with Loop on and only the start placed, type a <strong>Distance</strong> (3 to
 100 mi [5 to 160 km]; it starts at 20 mi [32 km] the first time, then at the last distance you used, both our
 defaults) and press <strong>Find loops</strong>. RouteMaker
@@ -346,8 +351,8 @@ route.</li>
 <li><strong>Undo</strong> and <strong>Redo</strong> cover every change to the points (Ctrl+Z, and
 Ctrl+Shift+Z or Ctrl+Y). They, <strong>Route</strong> and <strong>Clear</strong> (the bin) are on the bar over
 the map; <strong>Reset</strong> is the planner's own button.</li>
-<li><strong>Keyboard shortcuts</strong>, on a computer: <strong>?</strong> lists them (also under Points,
-<strong>Tips</strong>). <strong>/</strong> goes to the search box, <strong>Enter</strong> routes, <strong>R</strong>
+<li><strong>Keyboard shortcuts</strong>, on a computer: <strong>?</strong> lists them (also in the
+map's <strong>Help</strong>). <strong>/</strong> goes to the search box, <strong>Enter</strong> routes, <strong>R</strong>
 reverses the points, <strong>L</strong> steps through one way, loop and out and back, <strong>[</strong> and
 <strong>]</strong> move to the previous or next point, <strong>Delete</strong> removes the point in focus,
 <strong>S</strong> saves, <strong>E</strong> downloads the GPX, and <strong>1</strong> to <strong>5</strong> open
@@ -361,12 +366,13 @@ router won't take; turning it on during a loop turns the loop off, and "Loop off
 <h3>How it rides</h3>
 <ul>
 <li><strong>Ride type</strong> and its <strong>traffic</strong> and <strong>hills</strong> sliders:
-<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line, and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
+<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route, the button such as "Now, hills 8%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
 every ride setting on a screen of its own, titled with the ride type: on a computer a full-height panel beside the
 sidebar, with the map and Route still in reach; on a phone the whole screen. Traffic, Hills, Surface and When come
 first; Riding speed, Waiting at lights and stops, Sharp turns, Fewer turns, Keep to roads and Share ride settings are
 under <strong>Advanced</strong>, which opens by itself when one of them is set away from the ride type's own. Done
-closes the screen, and in Go the Ride sheet behind it too, back to the route; Escape closes the screen alone. When is a dropdown, and
+closes the screen, and in Go the Ride sheet behind it too, back to the route; in Plan on a phone, after a change, it is <strong>Update
+route</strong> and plans the route too. Escape closes the screen alone. When is a dropdown, and
 <strong>Riding speed</strong> a slider from the ride type's own speed to 30 mph [48 km/h], starting at 6 mph [10 km/h]
 for the slowest cargo bikes.</li>
 <li><strong>My ride types</strong>: <strong>Save as my own ride type</strong> at the foot of Ride settings, once a
@@ -439,9 +445,9 @@ lanes on LTS 4 and Avoid roads and counts them in the route's totals. Off unless
 you to confirm before it is planned.</li>
 </ul>
 <h3>Reading the route</h3>
-<p>After a change to the plan, Plan's route card dims, says "The figures are for the route before your change." and
-shows <strong>Update route</strong> where Start ride was, with no GPX or Share until the route is planned again.</p>
-<p><strong>Keep to compare</strong> keeps the route on the map, dashed. Change the plan and route again, and a table
+<p>After a change to the plan, press <strong>Update route</strong> at the top of the map; until then the route card is
+dimmed, without GPX or Share.</p>
+<p><strong>Compare</strong>, beside GPX and Share, keeps the route on the map, dashed. Change the plan and route again, and a table
 sets the kept route beside the new one: time, distance, climb, busy roads, heavy traffic, stressful junctions,
 turns, waiting at lights, unpaved, and paths and protected lanes (a row that is zero on both is left out), with
 the better side marked. <strong>Use kept route</strong> brings it
@@ -460,14 +466,14 @@ more, planned at the top of the traffic slider or, for Fewer turns and All paved
 its turns, waiting at lights and stops, and unpaved miles; on a trip over about 19 mi [30 km], also up to two
 other calm corridors found by the later look, each named for its way through the middle, such as "via W&amp;OD
 Trail", Plan only, where they are also drawn on the map in their own colors) {c("rm_calmer_later")} and <strong>Water and restrooms</strong> along the way. Each
-starts closed, and opening one of them closes the one that was open. A line under the time gives dawn and sunrise, or sunset and dusk, when the first of them still ahead
+starts closed, and opening one of them closes the one that was open. On a phone, Other routes is an open list above the points. One line gives dawn and sunrise, or sunset and dusk, when the first of them still ahead
 falls during the ride or within
 about an hour of arriving (leaving at Plan's <strong>Leave at</strong> time when one is set), worked out on your device {c("noaa_solcalc")}.
 </p>
 <p>Dawn and dusk are civil dawn and civil dusk, when the sun's center is 6 degrees below the horizon:
 about half an hour before sunrise and after sunset in the DC area.
 </p>
-<p>On a screen at least 1200 px wide, the route's results (its totals, Start ride, GPX, Link and these folds)
+<p>On a screen at least 1200 px wide, the route's results (its totals, GPX, Share, Compare and these folds)
 sit in their own card on the right of the map, and the planner on the left keeps the points, the ride type,
 its settings and the Route button. </p>
 <p>On the map, the route line carries the name of each street or path it follows, in Plan, Go and
@@ -684,7 +690,7 @@ turns its graph on or off and says so; More stays open, and the graphs change on
 one distance axis, with a strip marking turns, stops (each its icon, or its number in a disc) and busy junctions; on a shared ride they reach back to the last rider,
 each rider a dot. Stress is not a graph but a thin ribbon under the turns, in the map's stress colors, with no
 numbers and half steps dashed as on the map, so it fits beside Elevation. On a mountain-bike trail it takes the trail's
-map color (green, blue, black or red, and brown unrated) with brown stones along both edges. An Avoid stretch keeps its
+map color (green, blue, black or red, and brown unrated) with stones along both edges, {next_map("0.46.0", "brown for now and in the trail's blaze color from the next map update", "in the trail's blaze color, or brown with no blaze")}. An Avoid stretch keeps its
 magenta, and a stretch above LTS 3 shorter than 0.1 mi [160 m] is drawn the ribbon's full height, over the lane and
 trail markings, so it stands out. Along its top and
 bottom edges run the map's rails: solid purple for a trail, teal blocks for a protected bike lane and dots for a painted
@@ -1003,7 +1009,7 @@ map's faint dash. All are kept thin, so they stay behind the stress lines. They 
 OpenStreetMap.</li>
 <li>Plan's map has a <strong>Find</strong> button that opens <strong>Eat</strong>,
 <strong>Water</strong> and <strong>Places to see</strong>. <strong>Eat</strong> has a search box and one sideways row
-of Crab, Coffee, Pizza, Tacos, Ice cream, Farm stands and Grocery, near you; once you move the map, <strong>Search this
+of Grocery, Crab, Coffee, Pizza, Tacos, Ice cream and Farm stands, near you; once you move the map, <strong>Search this
 area</strong> looks there instead. Grocery lists the grocery stores nearest the route's start, small grocers and greengrocers
 included, and the search box understands "grocery near me" and Spanish, such as "supermercado". Where a place's hours
 are known, they read as "Open now · closes 10 PM", here and in the other lists of places. Each row in Eat and in the
@@ -1058,15 +1064,14 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <ul>
 <li><strong>Save route</strong> (signed in) puts the route in <strong>My routes</strong>, up to 200 (our default).
 My routes is its own popup, opened by the <strong>My routes</strong> button at the bottom of Save &amp; load: it
-lists your saved routes, the routes kept on this device and, in Plan, your shared links. Each saved route's row,
-here and in Load route, shows a small sketch of its line (the start a filled dot, the end a ring) and its miles, climb and
+lists your saved routes, the routes kept on this device and, in Plan, your shared links. Each saved route's row
+shows a small sketch of its line (the start a filled dot, the end a ring) and its miles, climb and
 share quiet (LTS 1 or 2), such as "4.7 mi [7.6 km], 266 ft [81 m] climb, 78% quiet"; a figure not known is left
 out. Each saved route has a
 <strong>More</strong> button that opens its GPX, Rename, Versions and Tags (both in Plan) and Delete. A row
 shows its tags, and Archived if it is. A search box finds a route by its name or tags. </li>
-<li><strong>Saving in Plan:</strong> once the route is up to date and you've picked it (when there is more than one line
-to choose from), the big button at the top of the map, where <strong>Update route</strong> sits, becomes <strong>Save route</strong>, with <strong>Start ride</strong>
-beside it (on a phone they read Save and Start). The GPX button on the route row downloads the file. Not
+<li><strong>Saving in Plan:</strong> once the route is up to date, <strong>Start ride</strong> is at the top of the map, with <strong>Save
+route</strong> beside it once you've picked a line, if there is more than one (on a phone, Start and Save). The GPX button on the route row downloads the file. Not
 signed in, Save, in Plan and in Go, keeps the route on this device, as Keep for offline does, and says so with
 <strong>Sign in to sync</strong> beside it. A route someone sent you by link can be saved the same way. Plan's Save form has an optional
 <strong>Tags</strong> field (commas between tags; up to 8 a route, of up to 30 characters each), which offers the tags you
@@ -1078,18 +1083,27 @@ longest and says which; with none archived, it asks whether to delete the route 
 (counted from when it was saved, if never opened), with Cancel first. Any change to the plan brings
 Update route back. </li>
 <li><strong>Load route:</strong> with nothing planned yet, Plan's big button is <strong>Load route</strong>, which
-opens a short list. Not signed in, <strong>Sign in</strong> comes first (where
-available). Then <strong>Open GPX file</strong> asks the ride type and whether to <strong>Snap to roads</strong>
-(streets and paths bikes may ride; the default) or keep it <strong>Exactly as drawn</strong> (even where bikes may not ride), then
-<strong>Choose file</strong>. Below are your saved routes and the drafts an AI assistant planned for you that you
-have not saved (a fixed route's row says Fixed), the one opened or made most recently on top, then the routes kept on this device; one tap opens one.
+opens a short list: your saved routes and the drafts an AI assistant planned for you that you
+have not saved, the one opened or made most recently on top, then the routes kept on this device; one tap opens one.
+A saved route's row has a small sketch, any closure, the miles, climb (↑), share quiet and the day it was last opened
+or saved, plus the ride type if not Everyday, and GPX or Fixed where so.
+In a list of more than six, three or more routes that start and end within a quarter mile (400 m, our default) of each
+other share one row, the one opened or made last; <strong>3 more, same start and end</strong> shows the rest. Loops must
+share a name too, apart from a mark such as v2 or words in brackets. A search or a tag lists every route.
 Drafts an assistant made only to test the app are left out. A draft is marked "Draft, 5 days left" (each is kept a week, our default) and has a save icon and a delete icon;
 Delete hides it at once, with <strong>Undo</strong> for 8 seconds. A ride on a draft you have not changed ends with
 <strong>Save route</strong> on the summary card.
-A search box over names and tags appears once there are more than six, and a row of tag chips (All, then each tag in
-use) filters the list in one tap. Each saved route has <strong>Archive</strong>, which takes it out of the list, with
-<strong>Undo</strong> for 8 seconds; <strong>Archived (n)</strong> under the list opens the archived ones, each with
-<strong>Restore</strong>.</li>
+Once there are more than six, a search box finds a route by name, tag, ride type, distance ("20 mi" is within
+10%, our default), the month or year it was saved or opened, "GPX", or a street or trail on it (not for a draft or a
+file saved with Add GPX). A row of
+tag chips (All, then each tag in use) filters the list in one tap. Each saved route has <strong>Archive</strong>, which
+leaves <strong>Undo</strong> in its place for 8 seconds; <strong>Archived (n)</strong> under the list opens the archived
+ones, each with <strong>Restore</strong>.</li>
+<li><strong>Add GPX</strong>, in Load route, picks one or more files and asks the ride type and, in Plan,
+<strong>Snap to roads</strong> (the default) or <strong>Exactly as drawn</strong>. <strong>Save</strong> lists each by
+its track's name, or the file's; it is planned when opened. Likely duplicates among several files are skipped, and if
+they do not all fit, none is saved. One file can be opened without saving; signed out, <strong>Open GPX file</strong>
+does that.</li>
 <li><strong>Keep for offline</strong> (signed in; signed out, Save does it) keeps a planned route on this
 device, up to 10 (our default), so it opens
 from My routes without signal, in the installed app, the Android app or a browser tab. The last ride is kept too.</li>
@@ -1097,7 +1111,7 @@ from My routes without signal, in the installed app, the Android app or a browse
 </ul>
 <h3>Share</h3>
 <ul>
-<li><strong>Share</strong>, beside Start ride, holds every way to share the route. In Go:
+<li><strong>Share</strong>, beside Start ride in Go and GPX in Plan, holds every way to share the route. In Go:
 <strong>Send link</strong> and <strong>Share live</strong>. In Plan: <strong>Share route</strong>,
 <strong>Share ride</strong>, <strong>Share live</strong> and <strong>Share as image</strong>.</li>
 <li><strong>Send link</strong> and <strong>Share route</strong>: others can look the route over, change it, or ride
@@ -1141,14 +1155,14 @@ reason first.</li>
 </ul>
 <h3>Open a file</h3>
 <ul>
-<li><strong>Open GPX…</strong> reads a file in your browser. It is uploaded only if you save or share the
-route, and then as it came, with any times or heart rate in it. Up to 20 MB and
+<li><strong>Open GPX…</strong> reads a file in your browser. Only its line is sent, to plan and check closures. Saving or sharing the
+route uploads the file as it came, with any times or heart rate in it. Up to 20 MB and
 100,000 points (our defaults). A file's points without a name, and the points added to fit a track,
 become via points. Named points become stops and keep their names; a name that only says what the point is,
 such as Stop 2 or Start, is dropped, and a point named Via point, as RouteMaker writes them, stays a via
 point.</li>
 <li>In Plan, <strong>Snap to the map's streets</strong> turns the track into a plan you can change, or
-<strong>Follow the file exactly</strong> rides it as drawn, for a road closed for an event. Load route's <strong>Snap to roads</strong> and <strong>Exactly as drawn</strong> are the same choice, made before the file opens.
+<strong>Follow the file exactly</strong> rides it as drawn, for a road closed for an event. Load route's <strong>Snap to roads</strong> and <strong>Exactly as drawn</strong> are the same choice, made as it is added.
 Except with Follow the file exactly, which keeps them, a file that goes round a street corner on its crosswalks is
 put back on the road at that corner, so a plain corner is not drawn as a road crossing.</li>
 <li><strong>Busiest stretches</strong> (Plan, on a route that follows the opened file): up to three stretches of
@@ -1272,7 +1286,7 @@ at the top of Go's Settings and on Plan's bottom bar, with an <strong>Open Repor
 </ul>
 <h3>Group Ride and Mass Ride links</h3>
 <ul>
-<li><strong>Share live</strong>, a choice of <strong>Share</strong> beside Start ride in Plan and Go, opens your phone's
+<li><strong>Share live</strong>, a choice of <strong>Share</strong> (beside Start ride in Go and GPX in Plan), opens your phone's
 share sheet with a link to the route. Once you send it, your ride starts and you are its leader. No account is needed, to lead or to follow. Where
 there is no share sheet (some computer browsers, such as Firefox), or where the share sheet fails to open, it copies the link and
 starts the ride all the same, with you leading, and the ride screen says &quot;Live link copied. Paste it to your riders: they follow you once they open it.&quot; If the route isn't ready, or neither the share nor the copy works, it says so beside the button and

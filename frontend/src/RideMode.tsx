@@ -2914,12 +2914,12 @@ export function RideMode({
   const offlineNet = useRef<{ route: RouteResponse; network: OfflineNetwork } | null>(null);
   // The kept region packs: the one covering the rider opened for this ride when a way back first needs it.
   const regionPacks = useRef(ridePacks());
-  // Opened ahead of need, when the phone loses its signal (or starts without one), so a way back does not wait on
-  // unzipping it; not before, so a ride with a signal never holds it in memory.
+  // Opened ahead of need, when the phone loses its signal (or starts without one) and no network was fetched, so a way
+  // back does not wait on unzipping it; with one, only where a way back does not find its way on it (replan).
   useEffect(() => {
     if (!regionPacks.current.any()) return;
     const open = () => {
-      if (!ended.current) void regionPacks.current.open(rideRef.current.goodFix?.point ?? rideRef.current.fix?.point);
+      if (!ended.current && !offlineNet.current) void regionPacks.current.open(rideRef.current.goodFix?.point ?? rideRef.current.fix?.point);
     };
     if (typeof navigator !== "undefined" && navigator.onLine === false) open();
     window.addEventListener("offline", open);
