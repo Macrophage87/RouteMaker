@@ -140,8 +140,8 @@ export interface DockMarker {
   role: "take" | "return";
   lon: number;
   lat: number;
-  /** The badge on the marker: 1 to take a bike, 2 to return it (shape and number, not colour). */
-  badge: "1" | "2";
+  /** The badge on the marker: 1 to take a bike, 2 to return it (shape and number, not colour); 3 and 4 for a transit trip's second share bike. */
+  badge: string;
   /** What a screen reader says: the whole text equivalent of the marker. */
   label: string;
 }
@@ -196,6 +196,15 @@ export function bikeshareSaid(route: Pick<RouteResponse, "bikeshare">): string |
   if (!plan) return null;
   const said = t("Bikeshare plan: {summary}", { summary: plan.summary });
   return plan.availability === "unknown" ? `${said} ${t("Availability is unknown.")}` : said;
+}
+
+/**
+ * The trip's time from door to door, walks included, as the server totals it: every trip's on one with stops. `whole`
+ * is false where a later trip could not be planned now, so the time is to stop 1 alone.
+ */
+export function doorToDoor(plan: Pick<BikesharePlan, "total_s" | "trip_total_s" | "later" | "later_note">): { seconds: number; whole: boolean } {
+  if (!plan.later?.length && !plan.later_note) return { seconds: plan.total_s, whole: true };
+  return plan.trip_total_s != null ? { seconds: plan.trip_total_s, whole: true } : { seconds: plan.total_s, whole: false };
 }
 
 /** The totals, as dt/dd rows: walking, riding, the time at the docks, and all of it. */

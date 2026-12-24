@@ -224,9 +224,8 @@ test("the panel's steps are a labelled ordered list, with the total, comparison 
   // Go keeps the heading for a screen reader only: its sheet shows the time above (Stephen 2026-11-12).
   assert.match(summary, /<h3 id=\{`\$\{id\}-heading`\} className=\{go \? "visually-hidden" : undefined\}>\n\s*<PresetName id=\{preset\} suffix=\{`: \$\{plan\.summary\.replace/);
   assert.match(summary, /plan\.riding_quicker \? "transit-compare" : "transit-compare hint"/, "riding quicker is a plain line, not a warning box (P11)");
-  // The panel's time is the door-to-door total, named for a screen reader, not the first ride's.
+  // The panel's time is the door-to-door total, named for a screen reader (rendered in tripFigures.test.tsx).
   const panel = src("app/RoutePanel.tsx");
-  assert.match(panel, /const timeName = transit \? transitTimeName\(transit\) : t\("Moving time"\);/);
   assert.match(panel, /\{!go\.peek && transitFold\}/);
   // Start ride on a transit plan follows its first riding leg (lib/rideTrip.ts; rideTrip.test.ts).
   assert.match(panel, /const rideable = rideableRoute\(route\);/);
@@ -311,18 +310,6 @@ test("the ride map's train or bus path is edged at 3:1 on the light map whatever
   assert.match(map, /"line-color": onBoardPaint\(openedFlavour === "dark"\)\.casing/);
   assert.match(map, /setPaintProperty\("onboard-casing", "line-color", onBoard\.casing\)/);
   assert.match(map, /setPaintProperty\("onboard-stops", "circle-stroke-color", onBoard\.stopRing as never\)/);
-});
-
-test("Go's transit trip fits one screen: legs as a strip, the steps and other trips folded shut, no second total (Stephen 2026-11-12)", () => {
-  const summary = src("TransitSummary.tsx");
-  const go = summary.slice(summary.indexOf("if (go) {"), summary.indexOf("<section className=\"transit\" aria-labelledby"));
-  assert.match(go, /<span aria-hidden="true">\{legsShown\(chosen\.legs\)\}<\/span>\s*<span className="visually-hidden">\{legsSpoken\(chosen\.legs\)\}<\/span>/);
-  assert.match(go, /<details className="transit-steps-fold">\s*<summary>\{STEPS_LABEL\}<\/summary>\s*\{steps\}/);
-  assert.match(go, /<details className="transit-options-fold">\s*<summary>\{OPTIONS_LABEL\}<\/summary>/);
-  assert.doesNotMatch(go, /<details[^>]* open/, "folded shut by default");
-  assert.doesNotMatch(go, /transit-total/);
-  // Plan keeps its fold open, the steps in it.
-  assert.match(src("app/RoutePanel.tsx"), /transit && !goMode \? \(\s*<Fold title=\{t\("\{ride\} trip"[^\n]* open className="transit-fold"/);
 });
 
 test("a trip's legs in the page's language: the strip names a Metro line beside its dot, and the words are said in it (v0.26.0 release review)", async () => {

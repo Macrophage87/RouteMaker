@@ -2095,7 +2095,6 @@ dialog.go-spot {
    names, in a bubble of the page's background (the owner, 2026-10-28: "Put them in bubbles") so it stands apart
    from the map's own labels, in both themes. */
 .spot-pin {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6686,9 +6685,9 @@ dialog.plan-ride-settings h2:focus {
 /* Bikeshare (FOLLOWUP-BIKESHARE): the dock markers on the map, the plan in the route
    panel, and the bike choice. Text and shape carry the meaning; no operator mark or
    brand colour is used (OWNER-DECISIONS 300, 301). */
-/* The white bubble (the owner, 2026-10-19: "so they pop out"), as on the map's other docks. */
+/* The white bubble (the owner, 2026-10-19: "so they pop out"), as on the map's other docks. No `position` of its own on this or
+   any other marker: MapLibre's `absolute` puts it at its spot (scripts/a11y/check.mjs MARKER_CLASSES), and holds the badge. */
 .dock-marker {
-  position: relative;
   width: 26px;
   height: 26px;
   line-height: 0;
@@ -9319,7 +9318,10 @@ details.fold > summary .icon {
   font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.3;
-  white-space: nowrap;
+  /* Two short lines, not one long one that ran under the zoom buttons and, at 200% text, off both edges of a
+     phone; never over about half its width. Our defaults, unmeasured. */
+  max-width: min(14em, 48vw);
+  text-align: center;
   font-variant-numeric: tabular-nums;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
 }
@@ -12734,13 +12736,42 @@ button.route-note:focus-visible {
   font-size: 14px;
 }
 
-/* Go's transit trip on one screen (Stephen 2026-11-12): the chosen trip's legs as one strip, then the next departure;
-   the steps and the other trips each behind a fold, tall enough to tap. */
-.transit-go .transit-legs {
-  margin: 4px 0;
+/* A trip's legs in Go, a row each (LegRows.tsx): icon, where to, time; the small line under where to. */
+.leg-rows {
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.leg-rows li {
+  display: grid;
+  grid-template-columns: 24px 1fr fit-content(40%);
+  gap: 0 8px;
+  padding: 6px 0;
+}
+.leg-rows li + li {
+  border-top: 1px solid var(--border);
+}
+.leg-rows strong,
+.leg-hint {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.leg-hint {
+  grid-column: 2;
+  margin: 2px 0 0;
+}
+.leg-time {
+  grid-row: span 2;
   font-weight: 600;
+  text-align: end;
+}
+.leg-time .hint {
+  display: block;
+  font-weight: 400;
 }
 
+/* Go's transit trip on one screen (Stephen 2026-11-12): the steps and the other trips each behind a fold, tall enough
+   to tap. */
 .transit-go > details > summary {
   /* 44 px, padded rather than flex, so it keeps its triangle (as .route-credit-fold's). */
   box-sizing: border-box;

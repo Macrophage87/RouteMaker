@@ -321,8 +321,18 @@ export function stepStressSaid(step: Pick<TransitStep, "mode" | "route_line" | "
   return shares ? t("Traffic stress along it: {shares}.", { shares }) : null;
 }
 
-export function transitFeatures(plan: TransitPlan | null): TransitFeatureCollection {
-  const features: TransitFeatureCollection["features"] = [];
+/**
+ * Whether the route's own line is the walk to the trip's first train or bus: one walk of several, so its length is not
+ * the trip's, and it is drawn dotted as the others are. False on a walk the whole way.
+ */
+export function walkToTransit(route: Partial<Pick<RouteResponse, "transit">> | null | undefined): boolean {
+  const steps = route?.transit?.steps ?? [];
+  return steps.some((step) => step.route_line && drawOf(step) === "walk") && steps.some((step) => drawOf(step) === "transit");
+}
+
+/** The trip's lines beside the route's own; with `walk`, that line too, where it is the first walk (walkToTransit). */
+export function transitFeatures(plan: TransitPlan | null, walk: LonLat[] | null = null): TransitFeatureCollection {
+  const features: TransitFeatureCollection["features"] = walk ? [{ type: "Feature", properties: { draw: "walk" }, geometry: { type: "LineString", coordinates: walk } }] : [];
   for (const step of plan?.steps ?? []) {
     const draw = drawOf(step);
     // A ride routed with its stress is drawn in the route's own colours (`transitRideSections`).
@@ -368,7 +378,7 @@ export function transitMarkers(plan: TransitPlan | null): TransitMarker[] {
 }
 
 /** The step's icon in the list (lib/iconPaths.ts names). */
-export function stepIcon(step: Pick<TransitStep, "mode">): "bike" | "bikeshare" | "user" | "train" | "routes" {
+export function stepIcon(step: Pick<TransitStep, "mode">): "bike" | "bikeshare" | "walk" | "train" | "routes" {
   switch (step.mode) {
     case "ride":
       return "bike";
@@ -376,7 +386,7 @@ export function stepIcon(step: Pick<TransitStep, "mode">): "bike" | "bikeshare" 
     case "bikeshare":
       return "bikeshare";
     case "walk":
-      return "user";
+      return "walk";
     case "metro":
     case "rail":
     case "light-rail":

@@ -4140,8 +4140,15 @@ if (mine(2)) {
   await p.close();
 }
 
+// Every class the app gives a map marker (`new Marker({ element })`: MapView.tsx, app/spotPins.ts, lib/ratedMap.ts): add a new one here.
+const MARKER_CLASSES = [
+  "pin pin-start", "pin pin-via", "pin pin-via pin-through", "pin pin-end pin-federal", "ride-stop", "ride-stop ride-stop-next", "route-note route-note-caution",
+  "dock-marker dock-take", "dock-marker dock-return", "transit-marker", "light-marker", "departure-label", "junction-marker", "avoid-marker", "barrier-button",
+  "closure-marker", "next-vehicle-marker", "lettered-marker", "lettered-marker named-marker", "scrub-marker", "rider-marker", "rider-marker rider-marker-still",
+  "spot-here", "spot-pin", "spot-pin spot-pin-named", "rated-map-dot",
+];
 // ---- 23. Bikeshare (FOLLOWUP-BIKESHARE, OWNER-DECISIONS 243-245, 301) ----
-if (mine(15)) {
+if (mine(17)) {
   const link = (bike, ending = "") => `#p=-77.04000,38.91000;-77.01000,38.89000&preset=bikeshare&v=2&stress=80&hills=${bike === "ebike" ? -20 : -60}&bike=${bike}${ending}`;
   const p = await open({ route: S_BIKESHARE, hash: link("classic") });
   await openRide(p);
@@ -4173,6 +4180,21 @@ if (mine(15)) {
   check("bikeshare: the bike choice is a radio group with classic on", plan.bikes.length === 2 && plan.bikes[0] === true && plan.bikes[1] === false, JSON.stringify(plan.bikes));
   check("bikeshare: the announcement is the plan in words", /^Bikeshare plan: Bikeshare, classic bike: about 19 min in all\. Walk 430 ft \(130 m\)/.test(plan.said), plan.said.slice(0, 120));
   check("bikeshare: the route line is not offered for dragging (it runs dock to dock)", true);
+  // Every marker sits at its own spot: MapLibre moves it there from the map's corner, so a marker laid out anywhere else is
+  // drawn that far off (`position: relative` put each dock and rack below the ones before it, 2026-12-24).
+  const offCorner = "(m) => m.offsetTop !== 0 || m.offsetLeft !== 0";
+  const drawnOff = await p.eval(`({ all: document.querySelectorAll('.maplibregl-marker').length, off: [...document.querySelectorAll('.maplibregl-marker')].filter(${offCorner}).map((m) => m.className + ' ' + m.offsetLeft + ',' + m.offsetTop) })`);
+  check("markers: every marker on the map is at its own spot, the docks too", drawnOff.all >= 4 && drawnOff.off.length === 0, JSON.stringify(drawnOff));
+  const probed = await p.eval(`(() => {
+    const box = document.querySelector('.dock-marker').parentElement;
+    return ${JSON.stringify(MARKER_CLASSES)}.filter((name) => {
+      const two = [0, 1].map(() => { const e = document.createElement('div'); e.className = 'maplibregl-marker ' + name; e.innerHTML = '<span>x</span>'; box.append(e); return e; });
+      const off = two.some(${offCorner});
+      two.forEach((e) => e.remove());
+      return off;
+    });
+  })()`);
+  check("markers: and so is every other kind of marker the app draws, two of each", probed.length === 0, JSON.stringify(probed));
   const attribution = await p.eval("document.querySelector('.maplibregl-ctrl-attrib')?.textContent ?? ''");
   check("bikeshare: the map's attribution shows the citation while a plan is drawn", /Capital Bikeshare/.test(attribution), attribution.slice(-160));
   check("bikeshare: and the map's attribution carries no logo or image of the operator", await p.eval("document.querySelectorAll('.maplibregl-ctrl-attrib img').length === 0"));
@@ -5506,7 +5528,7 @@ if (mine(1)) {
 }
 
 // ---- TRANSIT-ASSIST: a transit ride type from Go, after the destination ----
-if (mine(8)) {
+if (mine(9)) {
   const p = await newPage(b, { width: 390, height: 844, mobile: true });
   await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   // The plan for the ride type asked for (not the request's number: the chip can be pressed before the plan to the
@@ -5561,6 +5583,11 @@ if (mine(8)) {
     said: document.querySelector('.status-line')?.textContent ?? '',
     scroll: document.documentElement.scrollWidth > innerWidth }))()`);
   const list = await axNode(p, "ol.transit-steps");
+  const legs = await axNode(p, "ol.leg-rows");
+  const fits = await p.eval(`(async () => { const seen = []; for (const size of ['', '200%']) { document.documentElement.style.fontSize = size; await new Promise((r) => setTimeout(r, 300));
+    const b = document.querySelector('.go-summary .start-button').getBoundingClientRect(); seen.push(b.top >= 0 && b.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth); } document.documentElement.style.fontSize = ''; return seen; })()`);
+  check("transit (Go): the trip's legs are a list named Your trip, with Start on the screen and nothing off its sides, at 200% text too",
+    legs?.role === "list" && legs?.name === "Your trip" && fits.length === 2 && fits.every(Boolean), JSON.stringify({ legs, fits }));
   check("transit (Go): destination, then Ride type and My bike with transit, plans the trip (4 taps), the popup closed and the button naming it",
     planned && taps === 4 && trip.popup && /^Ride type Own Bike/.test(trip.way), JSON.stringify({ taps, trip }));
   check("transit (Go): the steps are a list named Steps, in order, read in riding order: ride, into the station, board, out, ride",
@@ -5594,7 +5621,7 @@ if (mine(8)) {
   await p.close();
 }
 // ---- TRANSIT-ASSIST: an infrequent departure, cutting it close (the owner, 2026-10-12) ----
-if (mine(3)) {
+if (mine(4)) {
   const p = await newPage(b, { width: 390, height: 844, mobile: true });
   await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   // The plan for the ride type asked for (not the request's number: the chip can be pressed before the plan to the
@@ -5619,7 +5646,7 @@ if (mine(3)) {
   await p.eval("document.querySelector('#sheet-ride .ride-tile[aria-label=\"My bike with transit\"]').click(); true");
   const shown = await p.waitFor("!!document.querySelector('.departure-timer') && !!document.querySelector('.departure-label span')?.textContent", 20000);
   const first = await p.eval(`(() => ({
-    text: document.querySelector('.departure-text')?.textContent ?? '',
+    text: [...document.querySelectorAll('.leg-rows > li')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).find((e) => e.startsWith('MARC')) ?? '',
     timer: document.querySelector('.departure-timer')?.textContent ?? '',
     live: [...document.querySelectorAll('.departure, .departure *, .departure-label, .departure-label *')].some((e) => e.hasAttribute('aria-live') || ['status', 'timer', 'alert', 'log'].includes(e.getAttribute('role'))),
     label: document.querySelector('.departure-label span')?.textContent ?? '',
@@ -5628,13 +5655,19 @@ if (mine(3)) {
     credit: [...document.querySelectorAll('.route-credit')].map((e) => e.textContent).join(' | ') }))()`);
   await sleep(2100);
   const later = await p.eval("document.querySelector('.departure-label span')?.textContent ?? ''");
-  check("transit (Go): an infrequent departure is said plainly: the MARC, when, from where, when you arrive and the spare, and the one after",
-    shown && /^MARC Penn Line \d{1,2}:\d{2} [AP]M scheduled from Union Station\. You arrive \d{1,2}:\d{2} [AP]M \(3 min spare\)\. Next after that: \d{1,2}:\d{2} [AP]M scheduled\.$/.test(first.text),
+  check("transit (Go): an infrequent departure's row says it plainly: the MARC, where to, when, and the one after",
+    shown && /^MARC Penn Line to .+ \d{1,2}:\d{2} [AP]M scheduled .*Next after that: \d{1,2}:\d{2} [AP]M scheduled\.$/.test(first.text),
     JSON.stringify(first));
   check("transit (Go): cutting it close shows a mm:ss countdown and the spare, in the panel and on the map's label at the boarding stop, neither a live region",
     /Cutting it close\. Departs in \d{2}:\d{2}, scheduled; time to spare \d{2}:\d{2}\./.test(first.timer) && /^MARC \d{1,2}:\d{2} [AP]M scheduled · in \d{2}:\d{2} · \d{2}:\d{2} spare$/.test(first.label) && first.labelHidden === "true" && !first.live && later !== first.label,
     JSON.stringify({ first, later }));
   check("transit (Go): both systems' timetables are credited", /WMATA GTFS \(scheduled times\); MDOT MTA GTFS \(scheduled times\)/.test(first.credit), first.credit);
+  // At 200% text the label wraps rather than running off both edges and under the zoom buttons.
+  await p.eval("document.documentElement.style.fontSize = '200%'; true");
+  await sleep(300);
+  const big = await p.eval("(() => { const e = document.querySelector('.departure-label span').getBoundingClientRect(); return { width: Math.round(e.width), of: innerWidth }; })()");
+  check("transit (Go): at 200% text the map's departure label takes no more than half the screen's width", big.width > 0 && big.width <= big.of / 2, JSON.stringify(big));
+  await p.eval("document.documentElement.style.fontSize = ''; true");
   await p.shot(`${SHOTS}/transit_departure.png`);
   await p.close();
 }

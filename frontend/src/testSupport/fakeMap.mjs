@@ -59,12 +59,17 @@ class FakeMap {
   loaded() { return true; }
 }
 
+/** The markers and popups on the maps now. */
+export const drawn = (globalThis.fakeMarkers ??= new Set());
+
 /** A marker or a popup: its element, kept off the map. */
 class FakeMarker {
   constructor(options = {}) { this.element = options.element ?? document.createElement("div"); }
   setLngLat(at) { this.at = real.LngLat.convert(at); return this; }
   getLngLat() { return this.at; }
   getElement() { return this.element; }
+  addTo() { drawn.add(this.element); return this; }
+  remove() { drawn.delete(this.element); return this; }
 }
 
 /** Every method not above: a map answers undefined (no layer, no source, nothing drawn), a marker itself. */

@@ -19,8 +19,6 @@ import {
   TRANSIT_COLOUR,
   TRANSIT_DASH,
   TRANSIT_LINE_WIDTH,
-  legsShown,
-  legsSpoken,
   liveTimesText,
   optionSaid,
   optionText,
@@ -87,9 +85,6 @@ function StepMore({ step }: { step: TransitStep }) {
   return null;
 }
 
-/** A step that is not a boarding: riding, a share bike, walking, a station's way in or out. */
-const NOT_BOARDING: ReadonlySet<string> = new Set(["ride", "take", "bikeshare", "walk", "enter", "exit"]);
-
 export function TransitSummary({
   plan,
   preset,
@@ -117,8 +112,8 @@ export function TransitSummary({
   /** Ride the rest (lib/rideTrip.ts), where the trip has a riding leg after its transit. */
   onRideRest?: () => void;
   /**
-   * Go's sheet (Stephen 2026-11-12, "Fold the steps shut in Go"): the trip on one screen, its legs as one strip and
-   * the next departure; the steps, notes and map legend behind "Steps, in order", the other trips behind their own
+   * Go's sheet (Stephen 2026-11-12, "Fold the steps shut in Go"): the trip on one screen, its legs as rows above
+   * (LegRows.tsx, with a close departure's notice); the steps, notes and map legend behind "Steps, in order", the other trips behind their own
    * fold, and no second total (Go's sheet shows the time and arrival above). Plan keeps everything open.
    */
   go?: boolean;
@@ -126,7 +121,6 @@ export function TransitSummary({
   const id = useId();
   // The trip's own lines' notes, each said once (P11; lib/transit.ts tripNotes).
   const notes = tripNotes(plan);
-  const chosen = plan.options.find((option) => option.chosen);
   const options = plan.options.length > 1 && (
     <ol className="transit-options" aria-label={OPTIONS_LABEL}>
       {plan.options.map((option, index) => (
@@ -217,31 +211,11 @@ export function TransitSummary({
       ))}
     </ul>
   );
-  const boarding = plan.steps.find((step) => !NOT_BOARDING.has(step.mode));
   const comparison = plan.comparison && <p className={plan.riding_quicker ? "transit-compare" : "transit-compare hint"}>{plan.comparison}</p>;
   if (go) {
     return (
       <section className="transit transit-go" aria-labelledby={`${id}-heading`}>
         {head}
-        {/* The chosen trip's legs as one strip ("🚲 6 min · 🔴 18 min · 🚲 4 min"), said in words. */}
-        {chosen?.legs && chosen.legs.length > 0 && (
-          <p className="transit-legs">
-            <span aria-hidden="true">{legsShown(chosen.legs)}</span>
-            <span className="visually-hidden">{legsSpoken(chosen.legs)}</span>
-          </p>
-        )}
-        {plan.departure ? (
-          <DepartureTimer departure={plan.departure} announce={announce} onMissed={onMissed} />
-        ) : (
-          // The first boarding, on the first screen (intuitiveness review, 2026-11-21: "Board the Red Line at 10:29 am"
-          // was inside the closed steps' fold), with WMATA's next trains where it has them.
-          boarding && (
-            <p className="transit-board">
-              <strong>{boarding.text}</strong>
-              {boarding.live && <span className="hint"> {boarding.live.text}</span>}
-            </p>
-          )
-        )}
         {elevatorWarnings}
         {/* Only where riding the whole way is quicker: "Transit saves about 112 min" told a rider who chose transit what
             the time above already says (intuitiveness review, 2026-11-21). */}
