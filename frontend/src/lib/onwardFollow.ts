@@ -137,7 +137,8 @@ function followPart(
   const begins = next ? [next] : [];
   if (part.kind === "walk") {
     // Off a train or bus, not before it slows: "Get off here" comes 150 m before the stop, and the walk's line may run beside the track.
-    if (parts[state.index - 1]?.kind === "transit" && !state.walk?.goodFix && (fix?.speedMs ?? 0) > TRAIN_SPEED_MS) return { state, events: [], said: [] };
+    // Its time counts from then too: carried past, it is not over by the clock on a train still going.
+    if (parts[state.index - 1]?.kind === "transit" && !state.walk?.goodFix && (fix?.speedMs ?? 0) > TRAIN_SPEED_MS) return { state: { ...state, since: now }, events: [], said: [] };
     // Followed on past the line's own arrival, 20 m short of its end: a crossing there is still to be seen made.
     const out = fix ? walkStep(part.model, { ...(state.walk ?? walkStart()), arrived: false }, fix, level) : { state: state.walk ?? walkStart(), events: [] };
     const following = parts[state.index + 1];
