@@ -55,6 +55,9 @@ THROUGH_CLASSIFICATION = frozenset(
 )
 ONLY_FETCH = frozenset(set(Stage) - {Stage.FETCH_EXTRACT})
 ORDER = [variant.value for variant in Variant]
+# What an uninterrupted attempt writes before the graphs: the three save points
+# (tests/test_rebuild_save_points.py), each replacing the last, then the classification.
+BEFORE_GRAPHS = len(checkpoint.SAVE_POINTS)
 # The graph built last (Road Bike's weekend graph since #1088): the one a "last graph
 # failed" attempt fails at, with every other graph finished.
 LAST = ORDER[-1]
@@ -260,7 +263,7 @@ def test_a_failed_tile_stage_leaves_a_classification_and_a_manifest_for_each_fin
         )
         assert graph["fingerprint"]["variant_pbf_sha256"]
     assert not (env.build_dir(LAST) / checkpoint.GRAPH_MANIFEST).exists()
-    assert outcome.context.checkpoints_written == 1 + 7
+    assert outcome.context.checkpoints_written == BEFORE_GRAPHS + 7
 
 
 def test_the_checkpoint_is_written_last_and_atomically(tmp_path, monkeypatch) -> None:
@@ -1808,7 +1811,8 @@ def test_a_classification_checkpoint_that_cannot_be_written_does_not_fail_the_re
     assert Stage.VALIDATE_TILES in outcome.report.completed
     assert not outcome.context.checkpoints
     assert checkpoint.read_classification(env.work) is None
-    assert outcome.context.checkpoints_written == 0
+    assert outcome.context.checkpoints_written == 2, "the two that need no staging schema"
+    assert not list((env.work / "checkpoint").iterdir()), "deleted before the graphs"
     assert not any((env.build_dir(v) / checkpoint.GRAPH_MANIFEST).exists() for v in ORDER)
     assert all((env.build_dir(v) / checkpoint.BUILD_LOG).is_file() for v in ORDER)
 
@@ -1823,7 +1827,7 @@ def test_a_graph_manifest_that_cannot_be_written_does_not_fail_the_rebuild(
     outcome = attempt(env)
     assert outcome.error is None, outcome.error
     assert checkpoint.read_classification(env.work) is not None, "written before the tiles"
-    assert outcome.context.checkpoints_written == 1
+    assert outcome.context.checkpoints_written == BEFORE_GRAPHS
     assert not outcome.context.checkpoints
 
 
@@ -2262,7 +2266,7 @@ def test_a_failed_graph_lets_the_running_one_finish_and_the_resume_keeps_it(
     assert finished == [ORDER[0]], "the graph beside the failure ran to its end"
     assert first.context.graphs_built == finished
     assert (env.build_dir(ORDER[0]) / checkpoint.BUILD_LOG).exists()
-    assert first.context.checkpoints_written == 1 + len(finished)
+    assert first.context.checkpoints_written == BEFORE_GRAPHS + len(finished)
 
     second = attempt(env, build_id=None)
     assert second.error is None and second.context.resumed

@@ -6,12 +6,16 @@ should be reasonable checkpoints." The design is in the owner's report folder,
 `rmdata/demo/reports/REBUILD-CHECKPOINTS-design.md` (not in this repository); this
 module is its mechanism and `pipeline.run` is where it is wired in.
 
-Two checkpoints, and one rule for both.
+Two kinds of checkpoint, and one rule for both.
 
 - **Classification** (`<DATA_ROOT>/rebuild/checkpoint/classification.json`): the
   staging schema and the five variant extracts, which hold everything that
   CONFLATE_VOLUME through VALIDATE_SEGMENTS worked out and that otherwise lives
   only in the process.
+  Three earlier **save points** (`SAVE_POINTS`, each `<name>.json` beside it) stand in
+  for the stages before it, so an attempt whose machine is taken back hours in loses a part
+  of the build (the owner, 2026-12-24: "make sure that we make these large builds spot
+  capable"). Each deletes the one before it once written.
 - **Per graph** (`<build dir>/routemaker-graph.json`): one finished tile build.
 
 The rule: **a checkpoint is a manifest that is written last, and it is reused
@@ -55,6 +59,22 @@ FORMAT = 1
 CHECKPOINT_DIR = "checkpoint"
 CLASSIFICATION_NAME = "classification.json"
 TIMEOUT_RETRIES_NAME = "timeout-retries.json"
+# The classification's checkpoint and the save points before it, the furthest along first
+# (`find_resumable`), each a manifest `<name>.json` and, but for the classification, its own
+# files in `<name>/`:
+# - segments: the segment rows are written and the checks that read memory have passed; the
+#   steps left work in the staging schema, which records each one done (`run_step`).
+# - facilities: the in-memory context once the facility classes are decided, in INJECT_TAGS.
+# - overrides: the in-memory context after INSERT_BORDER_NODES.
+CLASSIFIED, SEGMENTS, FACILITIES, OVERRIDES = SAVE_POINTS = (
+    "classification",
+    "segments",
+    "facilities",
+    "overrides",
+)
+# The derive steps done, in the staging schema itself, so a step's rows and its record commit
+# together and a copy of the schema carries both.
+STEP_TABLE = "rebuild_step"
 # At most this many pre-swap timeouts of one job are retried (OWNER-DECISIONS 459a's
 # "let it increase", bounded): each retry gets a whole budget, and without a cap a job
 # whose inputs keep moving could start fresh, checkpoint and time out again until
@@ -581,12 +601,59 @@ def checkpoint_dir(work_dir: Path | str) -> Path:
     return Path(work_dir) / CHECKPOINT_DIR
 
 
+def save_point_path(work_dir: Path | str, name: str) -> Path:
+    return checkpoint_dir(work_dir) / f"{name}.json"
+
+
+def read_save_point(work_dir: Path | str, name: str) -> dict | None:
+    return read_json(save_point_path(work_dir, name))
+
+
+def save_point_file(work_dir: Path | str, name: str, file: str) -> Path:
+    """One of a save point's own files."""
+    return checkpoint_dir(work_dir) / name / file
+
+
+def save_point_of(manifest: Mapping) -> str:
+    """Which save point a manifest is; the classification's names none."""
+    name = manifest.get("save_point", CLASSIFIED)
+    return name if name in SAVE_POINTS else CLASSIFIED
+
+
 def classification_path(work_dir: Path | str) -> Path:
-    return checkpoint_dir(work_dir) / CLASSIFICATION_NAME
+    return save_point_path(work_dir, CLASSIFIED)
 
 
 def read_classification(work_dir: Path | str) -> dict | None:
-    return read_json(classification_path(work_dir))
+    return read_save_point(work_dir, CLASSIFIED)
+
+
+def relative_name(work_dir: Path | str, path: Path | str) -> str:
+    """A file's name in a manifest's `files`: its path from DATA_ROOT, the work directory's
+    parent, so another machine finds it under its own."""
+    return Path(path).relative_to(Path(work_dir).parent).as_posix()
+
+
+def files_problem(
+    manifest: Mapping, work_dir: Path | str, needed: Iterable[Path], hasher: Hasher
+) -> str | None:
+    """Why a manifest's `files` are not on disk as recorded, or None. Every file in `needed`
+    must be listed; every file listed is read in full and hashed."""
+    files = manifest.get("files")
+    if not isinstance(files, Mapping):
+        return "it lists no files"
+    for path in needed:
+        if relative_name(work_dir, path) not in files:
+            return f"it does not list {path}"
+    for name, facts in sorted(files.items()):
+        path = Path(work_dir).parent / name
+        try:
+            size = path.stat().st_size
+        except OSError:
+            return f"{path} is missing"
+        if size != facts.get("size") or hasher.sha256(path) != facts.get("sha256"):
+            return f"{path} changed"
+    return None
 
 
 def is_run_key(value) -> bool:
@@ -615,33 +682,55 @@ def find_resumable(
 ) -> tuple[dict | None, dict | None]:
     """What the checkpoint directory holds for this attempt: `(kept, resumable)`.
 
-    `kept` is any valid classification manifest, whichever job wrote it (a caller
-    that only wants to know what is on disk). `resumable` is the same manifest when
-    the rest of the rule allows using it - checkpoints on, no forced refresh of the extract, and
+    `kept` is the furthest valid manifest of `SAVE_POINTS`, whichever job wrote it (a
+    caller that only wants to know what is on disk). `resumable` is the furthest one the
+    rest of the rule allows using - checkpoints on, no forced refresh of the extract, and
     written by this rebuild (`same_run`: this job, or an earlier job of the same run
     key; a new job without one never matches). Everything else is checked later,
     against the world as it is then, by `classification_problem`.
     """
-    kept = read_classification(work_dir) if enabled else None
-    if kept is None:
+    found = [read_save_point(work_dir, name) for name in SAVE_POINTS] if enabled else []
+    found = [manifest for manifest in found if manifest is not None]
+    if not found:
         return None, None
-    ours = same_run(kept, job_id, run_key)
-    usable = ours and not force_fresh and isinstance(kept.get("build_id"), str)
-    return kept, kept if usable else None
+    usable = (
+        manifest
+        for manifest in found
+        if not force_fresh
+        and same_run(manifest, job_id, run_key)
+        and isinstance(manifest.get("build_id"), str)
+    )
+    return found[0], next(usable, None)
+
+
+def discard_save_point(work_dir: Path | str, name: str) -> bool:
+    """Delete one save point: its manifest (and a stray temporary one) first, then its own
+    files. The first step on every path that stops using it: nothing is deleted before the
+    manifest, so a half-deleted checkpoint is never one that still looks whole."""
+    manifest = save_point_path(work_dir, name)
+    removed = False
+    for path in (manifest, manifest.with_name(manifest.name + ".tmp")):
+        try:
+            path.unlink()
+            removed = removed or path == manifest
+        except FileNotFoundError:
+            continue
+    shutil.rmtree(checkpoint_dir(work_dir) / name, ignore_errors=True)
+    return removed
+
+
+def discard_save_points(work_dir: Path | str, names: Iterable[str] = SAVE_POINTS) -> bool:
+    """`discard_save_point` for each of `names`, by default all; whether any was there."""
+    return any([discard_save_point(work_dir, name) for name in names])
+
+
+def before(name: str) -> tuple[str, ...]:
+    """The save points `name` makes useless: those of earlier stages."""
+    return SAVE_POINTS[SAVE_POINTS.index(name) + 1 :]
 
 
 def discard_classification(work_dir: Path | str) -> bool:
-    """Delete the manifest (and a stray temporary one). The checkpoint's first step
-    on every path that stops using it: nothing is deleted before it, so a
-    half-deleted checkpoint is never one that still looks whole."""
-    removed = False
-    for name in (CLASSIFICATION_NAME, CLASSIFICATION_NAME + ".tmp"):
-        try:
-            (checkpoint_dir(work_dir) / name).unlink()
-            removed = removed or name == CLASSIFICATION_NAME
-        except FileNotFoundError:
-            continue
-    return removed
+    return discard_save_point(work_dir, CLASSIFIED)
 
 
 def reset_checkpoints(work_dir: Path | str) -> bool:
@@ -684,13 +773,18 @@ def new_token() -> str:
 def stamp_staging(schema: str, token: str) -> None:
     """Record the token as the staging schema's comment. The file is tied to the
     database by this: a staging schema that is dropped, rebuilt or renamed away has
-    lost it."""
-    from django.db import connection
+    lost it.
+
+    Committed synchronously whatever the server's setting (the cloud box runs with
+    synchronous_commit off): that makes every earlier commit durable too, so the manifest
+    written next never describes rows a power cut takes back."""
+    from django.db import connection, transaction
 
     from .schema import validate_schema_name
 
     validate_schema_name(schema)
-    with connection.cursor() as cursor:
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("SET LOCAL synchronous_commit = on")
         cursor.execute(f"COMMENT ON SCHEMA {schema} IS %s", [f"routemaker-checkpoint:{token}"])
 
 
@@ -726,6 +820,59 @@ def staging_state(schema: str) -> dict | None:
     }
 
 
+def create_step_table(schema: str) -> None:
+    """The record of the derive steps done (`run_step`), empty."""
+    from django.db import connection
+
+    from .schema import validate_schema_name
+
+    validate_schema_name(schema)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"CREATE TABLE {schema}.{STEP_TABLE} (name text PRIMARY KEY, result text NOT NULL, "
+            "done_at timestamptz NOT NULL DEFAULT now())"
+        )
+
+
+def drop_step_table(schema: str) -> None:
+    from django.db import connection
+
+    from .schema import validate_schema_name
+
+    validate_schema_name(schema)
+    with connection.cursor() as cursor:
+        cursor.execute(f"DROP TABLE IF EXISTS {schema}.{STEP_TABLE}")
+
+
+def has_step_table(schema: str) -> bool:
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT to_regclass(%s) IS NOT NULL", [f"{schema}.{STEP_TABLE}"])
+        return cursor.fetchone()[0]
+
+
+def run_step(schema: str, name: str, work: Callable[[], object]) -> str:
+    """Run one derive step unless the staging schema records it done; its result as text.
+
+    The step's rows and its record are one transaction. A machine lost part way leaves the
+    rows as the step before left them and no record, so running it again is running it for
+    the first time: nothing about a step has to be safe to run twice."""
+    from django.db import connection, transaction
+
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute(f"SELECT result FROM {schema}.{STEP_TABLE} WHERE name = %s", [name])
+        done = cursor.fetchone()
+        if done is not None:
+            logger.info("%s: done before this attempt started", name)
+            return done[0]
+        result = str(work())
+        cursor.execute(
+            f"INSERT INTO {schema}.{STEP_TABLE} (name, result) VALUES (%s, %s)", [name, result]
+        )
+    return result
+
+
 def variant_pbf_facts(pbfs: Mapping[Variant, Path], hasher: Hasher) -> dict:
     return {
         variant.value: {
@@ -758,8 +905,12 @@ def classification_problem(
     hasher: Hasher,
     staging: Callable[[str], dict | None] = staging_state,
     run_key: str | None = None,
+    files: Callable[[], str | None] = lambda: None,
 ) -> tuple[str | None, bool]:
-    """Why the classification checkpoint cannot be used, or None if it can.
+    """Why the classification checkpoint, or an earlier save point, cannot be used, or None
+    if it can. `variant_pbfs` are the extracts it needs; `files` checks a save point's own
+    files (`files_problem`), asked only once every input matches; one whose `staging` is
+    null needs no staging schema.
 
     Returns `(problem, validation_changed)`. The checks run cheapest first and the
     first failure is the answer, so a checkpoint from another job (of another run)
@@ -795,6 +946,10 @@ def classification_problem(
             return f"the {variant.value} variant extract {path} is missing", False
         if size != facts.get("size") or hasher.sha256(path) != facts.get("sha256"):
             return f"the {variant.value} variant extract {path} changed", False
+    if (problem := files()) is not None:
+        return problem, False
+    if manifest.get("staging", {}) is None and save_point_of(manifest) != CLASSIFIED:
+        return None, False
     recorded_staging = manifest.get("staging") or {}
     schema = recorded_staging.get("schema")
     state = staging(schema) if isinstance(schema, str) else None
