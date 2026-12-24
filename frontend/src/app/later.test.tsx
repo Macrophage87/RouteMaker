@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
-import { render } from "../testSupport/render.ts";
+import { click, render } from "../testSupport/render.ts";
 import { Once, later, preloadLater } from "./later.tsx";
 
 function Words({ word }: { word: string }) {
@@ -81,4 +81,26 @@ test("a press can wait for a part's code: loaded() says whether it is in, load()
   await asked[1].ok();
   await second;
   assert.equal(Part.loaded(), true);
+});
+
+test("a part that shows something in its place says when its code did not arrive, with a way to ask again", async () => {
+  const asked: Array<{ ok: () => Promise<void>; fail: () => Promise<void> }> = [];
+  const shown: string[] = [];
+  const Part = later(
+    () => new Promise<typeof Words>((resolve, reject) => asked.push({ ok: () => act(async () => resolve(Words)), fail: () => act(async () => reject(new Error("offline"))) })),
+    ({ word }, failed, again) => (failed ? <button type="button" onClick={() => again(() => shown.push(word))}>{word}: try again</button> : <p>Loading {word}</p>),
+  );
+  const screen = await render(<Part word="Directions" />);
+  assert.equal(screen.text(), "Loading Directions");
+  await asked[0].fail();
+  assert.deepEqual(shown, []);
+  assert.equal(asked.length, 1, "asked once, not over and over");
+  await click(screen.button("Directions: try again"));
+  assert.equal(screen.text(), "Loading Directions");
+  assert.equal(asked.length, 2);
+  await asked[1].fail();
+  await click(screen.button("Directions: try again"));
+  await asked[2].ok();
+  assert.equal(screen.text(), "Directions");
+  assert.deepEqual(shown, ["Directions"], "told once it shows, so the focus can go to it");
 });
