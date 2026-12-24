@@ -2,10 +2,12 @@
  * Off the train or bus, up on the street: when the ride after it may start by itself (RideMode restAuto). The stop
  * counts as reached 150 m before it (lib/onBoard.ts AT_STOP_M), so a ride started at the first fix near it was planned
  * from a moving train. Only fixes say it, never the clock: a few sure ones in a row that go no faster than a rider, or,
- * where the fixes stay rough between tall buildings, about a minute of those.
+ * where the fixes stay rough between tall buildings, about a minute of those. Clear of the train's track, faster ones
+ * will do: a rider who sets off at 18 mph. (A train standing or creeping short of the stop looks like a rider: not told apart.)
  */
 import { haversineM, type LonLat } from "./geo.ts";
-import { OFF_FIXES, OFF_MS, OFF_SURE_M, POOR_FIX_M, type RideFix } from "./navigate.ts";
+import { OFF_FIXES, OFF_MS, OFF_SURE_M, POOR_FIX_M, lineAlong, snap, type RideFix } from "./navigate.ts";
+import { CARRIED_SPEED_MS } from "./stationQuiet.ts";
 
 /** Faster than this (about 15 mph) is still on the train or bus. Our default, unmeasured. */
 export const TRAIN_SPEED_MS = 6.7;
@@ -15,6 +17,25 @@ export const OFF_ROUGH_MS = 60_000;
 export const OFF_GAP_MS = 30_000;
 /** How far apart the two fixes are that a speed is worked out from, where they have none of their own. Our default, unmeasured. */
 const SPEED_OVER_MS = 10_000;
+
+/** This far to the side of the train's track, a sure fix is not on it (a station's other tracks, the fix's own error). Our default, unmeasured. */
+export const CLEAR_TRACK_M = 60;
+/** Past the track's end, how it was heading is taken from its last this much. Our default, unmeasured. */
+const HEADING_OVER_M = 200;
+
+/** Whether a sure fix is off the train's track (to the stop to get off), to its side; ahead of its end the train may have gone on. */
+export function clearOfTrack(track: LonLat[] | null, fix: RideFix): boolean {
+  if (!track || !(fix.accuracyM <= OFF_SURE_M)) return false;
+  const line = { coordinates: track, along: lineAlong(track) };
+  const at = snap(line, fix.point);
+  if (!at || at.offM <= CLEAR_TRACK_M) return false;
+  const lengthM = line.along[line.along.length - 1];
+  if (at.alongM < lengthM - 1) return true;
+  const end = track[track.length - 1];
+  const back = track[Math.max(0, line.along.findIndex((m) => m > lengthM - HEADING_OVER_M) - 1)];
+  // Within 60 degrees of straight on: no nearer the place they came from than the square of both, less the two's product.
+  return haversineM(back, fix.point) ** 2 < haversineM(back, end) ** 2 + at.offM ** 2 + haversineM(back, end) * at.offM;
+}
 
 /** Fixes in a row at no more than TRAIN_SPEED_MS: when they began and how many were sure; `from`: the one the speed is counted from. */
 interface Run {
@@ -33,19 +54,20 @@ export interface OffTrain {
 
 export const OFF_TRAIN_START: OffTrain = { run: null, off: false };
 
-/** One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear). A fix worse than POOR_FIX_M counts for nothing. */
-export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean): OffTrain {
+/** One fix; `near`: it is by the stop to get off, or past it (rideTrip.ts restNear); `clear`: clear of its track (clearOfTrack). A fix worse than POOR_FIX_M counts for nothing. */
+export function offTrainStep(state: OffTrain, fix: RideFix, near: boolean, clear = false): OffTrain {
   if (!(fix.accuracyM <= POOR_FIX_M)) return state;
   const sure = fix.accuracyM <= OFF_SURE_M;
   const here = { point: fix.point, accuracyM: fix.accuracyM, at: fix.at };
   const start = (): OffTrain => ({ off: false, run: near ? { from: here, since: fix.at, last: fix.at, sure: sure ? 1 : 0, sureSince: sure ? fix.at : null } : null });
   const { run } = state;
   if (!near || !run || fix.at - run.last > OFF_GAP_MS || fix.at < run.last) return start();
-  if (fix.speedMs !== null && fix.speedMs > TRAIN_SPEED_MS) return start();
+  const most = clear ? CARRIED_SPEED_MS : TRAIN_SPEED_MS;
+  if (fix.speedMs !== null && fix.speedMs > most) return start();
   // No speed of its own (some browsers): how far the fixes have got over a few seconds, less what they may be out by.
   const seconds = (fix.at - run.from.at) / 1000;
   const wentM = haversineM(run.from.point, fix.point) - run.from.accuracyM - fix.accuracyM;
-  if (seconds > 0 && wentM / seconds > TRAIN_SPEED_MS) return start();
+  if (seconds > 0 && wentM / seconds > most) return start();
   const next: Run = { ...run, from: seconds * 1000 >= SPEED_OVER_MS ? here : run.from, last: fix.at, sure: run.sure + (sure ? 1 : 0), sureSince: run.sureSince ?? (sure ? fix.at : null) };
   const off = state.off || (next.sure >= OFF_FIXES && next.sureSince !== null && sure && fix.at - next.sureSince >= OFF_MS) || fix.at - next.since >= OFF_ROUGH_MS;
   return { run: next, off };

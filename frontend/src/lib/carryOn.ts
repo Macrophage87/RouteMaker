@@ -5,7 +5,6 @@
  * question at load, lib/rideResume.ts, and Ride mode's pause after a long hide).
  */
 import { haversineM, type LonLat } from "./geo.ts";
-import { STALE_MS } from "./onBoard.ts";
 import type { OnwardPart, OnwardState } from "./onward.ts";
 import { rideLegOf } from "./rideTrip.ts";
 import type { LeftRide } from "./rideResume.ts";
@@ -46,9 +45,4 @@ export function leftCarriesOn(left: LeftRide, openedOn: readonly LonLat[], now: 
   // Walked to the end of a trip with no ride after its train: over.
   if (past && !past.before && past.index >= parts.length && !trip?.rest) return false;
   return carriesOn(parts, past, left.station ?? null, now);
-}
-
-/** Opened again this long after the train's planned arrival, "get off here" would be said on the street: it is not. */
-export function arrivalLongPast(arrivesAt: number | null, now: number): boolean {
-  return arrivesAt !== null && now - arrivesAt > 2 * STALE_MS;
 }

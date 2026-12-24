@@ -2,7 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
+import { leftCarriesOn } from "./lib/carryOn.ts";
 import { buzzPattern } from "./lib/cueTone.ts";
+import { VIA_MARKS } from "./lib/pointKinds.ts";
+import { leftRide } from "./lib/rideResume.ts";
 import { click } from "./testSupport/render.ts";
 import { spot, trainRide } from "./testSupport/trainRide.tsx";
 
@@ -236,6 +239,80 @@ test("on the ride from the station a long hide carries on too", async () => {
     await r.fix(spot(0));
     await r.hideFor(20);
     assert.equal(pausedShown(r), false);
+  } finally {
+    await r.done();
+  }
+});
+
+test("Start ride at the last station, its plan not in, and the rider rides off: the button and its retry stay, never a way back to the first station", async () => {
+  const down = { said: "Can't reach the planner.", retry: true as const };
+  for (const [answer, to] of [[down, spot(700)], [down, spot(-900)], ["Closed on the way: K Street.", spot(700)]] as const) {
+    const r = await trainRide({ fresh: true, rest: [answer] });
+    try {
+      await r.fix(spot(0, 50));
+      await r.settle();
+      await r.go(spot(0, 50), to, 6);
+      assert.equal(r.asked.length, 0);
+      assert.deepEqual(offWords(r), []);
+      assert.ok(r.screen.button("Ride the rest"));
+      await act(async () => void window.dispatchEvent(new Event("online")));
+      await r.fix(to, 0);
+      await r.settle();
+      if (answer !== down) {
+        assert.equal(r.rests.length, 1, "a closure's answer waits for a press");
+        await click(r.screen.button("Ride the rest"));
+        await r.settle();
+      }
+      assert.equal(r.rests.length, 2);
+      assert.ok(Math.abs(r.rests[1]![0] - to[0]) < 1e-6, "from where the rider is");
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("a turn missed on a fast descent, or at one wrong GPS speed, after leaving the station is said and re-planned", async () => {
+  for (const descent of [true, false]) {
+    const r = await trainRide({ after: {} });
+    try {
+      await r.go(spot(0), spot(0, 600), 5);
+      if (descent) await r.go(spot(0, 600), spot(0, 1000), 17);
+      else await r.fix(spot(0, 605), 40);
+      const north = descent ? 1000 : 605;
+      await r.go(spot(0, north), spot(300, north), descent ? 17 : 6);
+      await r.settle();
+      assert.ok(offWords(r).length > 0, r.said.join(" | "));
+      assert.ok(r.asked.length > 0);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("a ride from the station that has arrived is over: after a long hide, or opened again, it asks", async () => {
+  const r = await trainRide({ kept: true, after: { goal: spot(0, 400) } });
+  const reopened = () => leftCarriesOn(leftRide(VIA_MARKS, Date.now())!, [], Date.now());
+  try {
+    await r.go(spot(0), spot(0, 300), 4);
+    assert.equal(reopened(), true, "on the way it carries on");
+    await r.go(spot(0, 300), spot(0, 400), 4);
+    assert.equal(reopened(), false);
+    assert.ok(r.said.some((line) => /arrived/i.test(line)), r.said.join(" | "));
+    await r.hideFor(20);
+    assert.equal(pausedShown(r), true);
+  } finally {
+    await r.done();
+  }
+});
+
+test("riding off at 18 mph from the first fix by the train's stop starts the ride, once clear of the track", async () => {
+  const r = await trainRide({ track: true });
+  try {
+    await r.go(spot(-2900), spot(-100), 25);
+    await r.go(spot(-100), spot(0), 8);
+    assert.equal(r.rests.length, 0);
+    await r.go(spot(0), spot(0, 300), 8);
+    assert.equal(r.rests.length, 1);
   } finally {
     await r.done();
   }

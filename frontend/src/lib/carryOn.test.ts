@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GOAL, HOME, PENN, trainRoute } from "../testSupport/trainRide.tsx";
-import { CARRY_ON_MS, arrivalLongPast, leftCarriesOn, trainArrivesAt } from "./carryOn.ts";
+import { CARRY_ON_MS, leftCarriesOn, trainArrivesAt } from "./carryOn.ts";
 import type { LonLat } from "./geo.ts";
 import { onBoardStart } from "./onBoard.ts";
 import type { OnwardState } from "./onward.ts";
+import { arrivalLongPast } from "./stationQuiet.ts";
 import type { LeftRide } from "./rideResume.ts";
 import { rideLegOf } from "./rideTrip.ts";
 

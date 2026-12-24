@@ -213,37 +213,3 @@ export function rideWhere(
 
 /** A last good fix this near a station the trip boards at counts as going down into it. Our default. */
 export const STATION_QUIET_M = 250;
-/** Off a train, quiet this long at most while no good fix comes. Our default: time to climb out of a deep station. */
-export const STATION_QUIET_MS = 5 * 60_000;
-
-/** Whether a train was the part just ended: the rider is climbing out of its station (no good fix since, `STATION_QUIET_MS`). */
-function climbingOut(parts: readonly OnwardPart[], state: OnwardState | null, now: number): boolean {
-  return !!state && parts[state.index - 1]?.kind === "transit" && now - state.since < STATION_QUIET_MS;
-}
-
-/**
- * Whether the GPS is expected to be weak or lost here, so no note says so (Stephen, 2026-11-04: "stop the GPS is weak
- * notifications on metrorail"; 2026-11-08: "It keeps mentioning weak GPS signal but that's expected underground"):
- * waiting for or riding a train or bus; walking out of a station after one until the first good fix up top; and
- * walking (or riding the line) down into one, once the last good fix was within STATION_QUIET_M of it. `before`: the
- * parts are those before the line, the way out of the last station its own step; `goodAt`: when the last good fix came.
- */
-export function gpsQuietHere(
-  parts: readonly OnwardPart[],
-  state: OnwardState | null,
-  line: { arrived: boolean; end: LonLat | null; before?: boolean; goodAt?: number | null },
-  lastGood: LonLat | null,
-  now: number = Date.now(),
-): boolean {
-  const near = (point: LonLat | null | undefined) => !!point && !!lastGood && haversineM(lastGood, point) <= STATION_QUIET_M;
-  if (!line.arrived && !line.before) return parts[0]?.kind === "transit" && near(line.end);
-  const index = state?.index ?? 0;
-  const part = parts[index];
-  if (!part) return !!line.before && climbingOut(parts, state, now) && (line.goodAt ?? 0) <= (state?.since ?? 0);
-  if (part.kind === "transit") return true;
-  // Out of the station: till the first good fix up top, for at most STATION_QUIET_MS (a walk with poor GPS all the way
-  // is told so, as any walk is).
-  if (climbingOut(parts, state, now) && !state?.walk?.goodFix) return true;
-  const following = parts[index + 1];
-  return following?.kind === "transit" && near(following.leg.stops[0]?.point ?? part.model.coordinates[part.model.coordinates.length - 1]);
-}

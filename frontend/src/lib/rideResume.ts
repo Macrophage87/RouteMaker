@@ -316,8 +316,8 @@ function keptStation(store: Store | null): FromStation | null {
   }
 }
 
-/** The station's circle left, or a ride begun at one mid-trip (lib/stationQuiet.ts): kept with the ride left going. */
-export function keepLeftRideStation(station: FromStation, store: Store | null = local()): void {
+/** The station's circle left, or a ride begun at one mid-trip (lib/stationQuiet.ts): kept with the ride left going; null once arrived. */
+export function keepLeftRideStation(station: FromStation | null, store: Store | null = local()): void {
   try {
     const raw = store?.getItem(RIDE_RESUME_KEY);
     if (raw) store?.setItem(RIDE_RESUME_KEY, JSON.stringify({ ...(JSON.parse(raw) as Kept), station }));

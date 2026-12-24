@@ -25,15 +25,58 @@ test("quiet in the circle, over once a sure fix is out of it, and not back on re
   assert.equal(stationQuietStart(out.station).quiet, false, "nor on Resume");
 });
 
-test("carried past on the train: quiet at speed and through its stops, over once off it", () => {
-  const riding = run(start(), at(100, 1, 25), at(2000, 80, 25));
-  assert.equal(riding.quiet, true);
-  assert.equal(run(riding, at(2010, 120, 0)).quiet, true, "standing at a station");
-  assert.equal(run(riding, at(2010, 80 + CARRIED_MS / 1000 + 1, 1)).quiet, false);
+/** A fix a second from `m` at second `s`, going from `from` to `to` m/s over `forS` seconds; the state, and where and when it ends. */
+function along(state: StationQuiet, m: number, s: number, from: number, to: number, forS: number) {
+  let quietAll = true;
+  for (let i = 1; i <= forS; i += 1) {
+    const speed = from + ((to - from) * i) / forS;
+    m += speed;
+    s += 1;
+    state = stationQuietStep(state, at(m, s, speed));
+    quietAll &&= state.quiet;
+  }
+  return { state, m, s, quietAll };
+}
+
+test("carried past on the train, standing at the stop or slowing into it: quiet at speed and through its stops, over once off it", () => {
+  for (const accelS of [20, 40]) {
+    // Slowing in from 120 m short, 40 s at the stop, then away: at the slower one, out of the circle under 35 mph.
+    const slowing = along(start(), -120, 0, 10, 0, 24);
+    const stood = along(slowing.state, slowing.m, slowing.s, 0, 0, 40);
+    const gone = along(stood.state, stood.m, stood.s, 0, 17, accelS);
+    const riding = along(gone.state, gone.m, gone.s, 17, 25, 100);
+    assert.ok(slowing.quietAll && stood.quietAll && gone.quietAll && riding.quietAll, `${accelS} s`);
+    assert.equal(riding.state.station!.left, undefined, "a page reloaded on the train is as quiet");
+    const next = along(riding.state, riding.m, riding.s, 25, 0, 30);
+    const standing = along(next.state, next.m, next.s, 0, 0, 40);
+    assert.ok(next.quietAll && standing.quietAll, "the next station");
+    const on = along(standing.state, standing.m, standing.s, 0, 25, 40);
+    assert.ok(on.quietAll);
+    assert.equal(along(on.state, on.m, on.s, 1, 1, CARRIED_MS / 1000 + 1).state.quiet, false, "off it");
+    // It only stood long: away again, quiet again.
+    const long = along(on.state, on.m, on.s, 0, 0, 200);
+    assert.equal(long.state.quiet, false);
+    assert.equal(along(long.state, long.m, long.s, 0, 25, 40).state.quiet, true);
+  }
+});
+
+test("ridden off, no speed brings the quiet back: a fast descent, or one wrong GPS speed", () => {
+  const out = along(start(), 0, 0, 5, 5, 60);
+  assert.equal(out.state.quiet, false);
+  assert.equal(stationQuietStep(out.state, at(305, 61, 40)).quiet, false);
+  assert.equal(along(out.state, out.m, out.s, 5, 19, 60).state.quiet, false);
+  // Nor one wrong speed on the way out of the circle, past the fix it is on.
+  const near = along(start(), 0, 0, 4, 4, 30);
+  const wrong = stationQuietStep(near.state, at(200, 31, 40));
+  assert.equal(stationQuietStep(wrong, at(260, 45, 4)).quiet, false);
+  // Ridden for a while near the station, then down a hill out of it.
+  const about = along(start(), -240, 0, 5, 5, 50);
+  assert.equal(along(about.state, about.m, about.s, 5, 18, 40).state.quiet, false);
 });
 
 test("train speed is worked out where the fixes carry none, never from two rough guesses apart", () => {
-  assert.equal(run(start(), at(0, 0), at(600, 20)).quiet, true);
+  const every5 = [0, 5, 10, 15, 20, 25].map((s) => at(s * 25, s));
+  assert.equal(run(start(), ...every5).quiet, true);
   assert.equal(run(start(), at(0, 0, null, 90), at(150, 6, null, 90), at(300, 60, 4)).quiet, false);
 });
 
