@@ -2756,8 +2756,9 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   ports in systems.json are fetched, over HTTPS, and a redirect to another host is refused, as is
   any redirect of a login or other POST (beta
   egress: docs/BETA-RUNBOOK.md, "Outbound hosts").
-- **Kept:** each feed's last reading in each worker's memory, replaced every fetch; never the stop
-  asked for or who asked. The log says `live arrivals: <system>: <why>` when a feed fails.
+- **Kept:** each feed's last reading in each worker's memory, replaced every fetch; never who
+  asked, nor the stop (SEPTA's are held by station, for about 3 minutes). The log says
+  `live arrivals: <system>: <why>` when a feed fails.
 - **The schedule carries each stop's GTFS stop ids and each route's id** (from v0.46.0), which the
   predictions are matched by. One built before has none, and every card stays scheduled until the
   worker's next refresh ("Transit schedule", above); there is no script to run.
