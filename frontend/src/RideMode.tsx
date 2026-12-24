@@ -5145,10 +5145,6 @@ export function RideMode({
                 {RIDE_DONE_TEXT}
                 <span className="visually-hidden">: {endName}</span>
               </button>
-            ) : sim ? (
-              <button type="button" className="secondary ride-end" onClick={end}>
-                {endName}
-              </button>
             ) : (
               <SlideToEnd onEnd={end} onTap={slideHint} name={endName} />
             )}
