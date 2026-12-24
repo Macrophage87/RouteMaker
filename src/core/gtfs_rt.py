@@ -9,12 +9,18 @@ protobuf library (and no generated code) is added to the images:
                   entity (2): FeedEntity { id (1), is_deleted (2), trip_update (3) }
     TripUpdate    trip (1): TripDescriptor { trip_id (1), start_date (3),
                                              schedule_relationship (4), route_id (5),
-                                             direction_id (6) }
+                                             direction_id (6),
+                                             NYCT's own (1001) { is_assigned (2) } }
                   stop_time_update (2): StopTimeUpdate { stop_sequence (1), arrival (2),
                                              departure (3), stop_id (4),
                                              schedule_relationship (5) }
                   timestamp (4)
     StopTimeEvent delay (1), time (2)
+
+MTA New York City Transit's extension (<https://api.mta.info/nyct-subway.proto.txt>,
+NyctTripDescriptor) says whether a train has been assigned to a trip: one with none is the
+timetable's time (`TripUpdate.assigned`). A feed without the extension says nothing of it, and its
+trips are all taken as assigned.
 
 Every other field is skipped by its wire type. A body that is not a FeedMessage raises
 `BadFeed`; the caller then shows the timetable's times.
@@ -32,6 +38,9 @@ class BadFeed(Exception):
 # TripDescriptor.schedule_relationship and StopTimeUpdate.schedule_relationship values.
 TRIP_CANCELED = 3
 STOP_SKIPPED = 1
+# TripDescriptor's extension by NYCT (the subway and the Staten Island Railway).
+NYCT_TRIP = 1001
+NYCT_IS_ASSIGNED = 2
 
 
 @dataclass(frozen=True)
@@ -50,6 +59,8 @@ class TripUpdate:
     direction_id: int | None
     canceled: bool
     stops: tuple[StopTime, ...]
+    # False only where the feed carries NYCT's extension and it names no train for the trip yet.
+    assigned: bool = True
 
 
 @dataclass(frozen=True)
@@ -136,8 +147,13 @@ def _stop_time(buf: bytes) -> StopTime:
     return StopTime(stop_id, sequence, arrival, departure, relation == STOP_SKIPPED)
 
 
+def _assigned(buf: bytes) -> bool:
+    """NyctTripDescriptor.is_assigned: left out, it is false (proto2's default)."""
+    return any(n == NYCT_IS_ASSIGNED and w == 0 and v for n, w, v in _fields(buf))
+
+
 def _trip_update(buf: bytes) -> TripUpdate:
-    trip_id, route_id, direction, relation = "", "", None, 0
+    trip_id, route_id, direction, relation, assigned = "", "", None, 0, True
     stops: list[StopTime] = []
     for number, wire, value in _fields(buf):
         if number == 1 and wire == 2:
@@ -150,9 +166,12 @@ def _trip_update(buf: bytes) -> TripUpdate:
                     route_id = _text(v)
                 elif n == 6 and w == 0:
                     direction = v
+                elif n == NYCT_TRIP and w == 2:
+                    assigned = _assigned(v)
         elif number == 2 and wire == 2:
             stops.append(_stop_time(value))
-    return TripUpdate(trip_id, route_id, direction, relation == TRIP_CANCELED, tuple(stops))
+    canceled = relation == TRIP_CANCELED
+    return TripUpdate(trip_id, route_id, direction, canceled, tuple(stops), assigned)
 
 
 def parse(body: bytes) -> Feed:
@@ -223,6 +242,8 @@ def encode(feed: Feed) -> bytes:
             descriptor += _put(5, trip.route_id)
         if trip.direction_id is not None:
             descriptor += _put(6, trip.direction_id)
+        if not trip.assigned:
+            descriptor += _put(NYCT_TRIP, _put(NYCT_IS_ASSIGNED, 0))
         body = _put(1, descriptor)
         for stop in trip.stops:
             update = b""
