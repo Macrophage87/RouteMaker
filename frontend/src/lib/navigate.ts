@@ -1805,6 +1805,8 @@ export interface RideState {
    */
   toStartM?: number;
   turned?: boolean;
+  /** The turn (its index) the rider seems to have ridden past without making (missedTurn): no later turn is shown or warned of. */
+  missed?: number;
   /** Far from the line with only rough fixes (OFF_SURE_M): since when, and `unsure` once that has lasted UNSURE_MS. */
   unsureSince?: number;
   unsure?: boolean;
@@ -2012,6 +2014,24 @@ function toStart(state: RideState, fix: RideFix, found: Snap): boolean {
   }
   return state.goodAt !== null && state.offM - found.offM >= 1;
 }
+
+/**
+ * The turn the rider seems to have ridden straight past: half the off-route distance from the line on a sure fix, and no
+ * farther along it past the turn than twice that. The place on the line stays at a missed turn's corner, so the card
+ * went on to the next turn as if this one had been made, for the 15-19 s before off route is sure. Only the card and the
+ * warnings wait on it: off route is not taken sooner, which a parallel way, a wide junction or drifting GPS would set off.
+ */
+function missedTurn(model: RideModel, progressM: number, offM: number, accuracyM: number): number | undefined {
+  if (model.onFoot || offM <= offThreshold(accuracyM) / 2) return undefined;
+  let last: Cue | undefined;
+  for (const cue of model.cues) {
+    if (cue.atM > progressM + MISSED_BEFORE_M) break;
+    if (cue.kind === "turn" && cue.movement && !isStartUTurn(cue)) last = cue;
+  }
+  return last && progressM - last.atM <= 2 * offM ? last.index : undefined;
+}
+/** A turn this little ahead of the rider's place on the line may be the one missed (GPS noise at the corner). */
+const MISSED_BEFORE_M = 5;
 
 /** The sentences for leaving and rejoining the route (plan section 3: said once, gently). */
 export const OFF_ROUTE_SAID = t("Off the planned route. Finding a new way.");
@@ -2317,6 +2337,13 @@ export function step(
     // Full only: the stoker hears leaving the route once (plan section 3), quiet nothing.
     if (level === "full") events.push({ kind: "back-on-route", spoken: BACK_ON_ROUTE_SAID, urgent: false });
   }
+  // A rough fix neither finds a missed turn nor clears one.
+  if (next.off || next.alongside || next.toStartM !== undefined || next.progressM === null) delete next.missed;
+  else if (accuracy <= OFF_SURE_M) {
+    const missed = missedTurn(model, next.progressM, found.offM, accuracy);
+    if (missed === undefined) delete next.missed;
+    else next.missed = missed;
+  }
   if (next.off || next.progressM === null) return { state: next, events };
 
   // The cues: the first not yet done, at most one sentence per fix.
@@ -2389,9 +2416,11 @@ export function step(
     const reached = phases.filter((p) => distance <= p.withinM);
     if (!reached.length) break;
     const phase = reached[reached.length - 1];
+    const urgent = phase.phase === "now" || phase.phase === "arrive";
+    // The turn before seems missed: this one's warning waits until the rider is seen to have made it.
+    if (!urgent && next.missed !== undefined && cue.index > next.missed) break;
     if (!done.includes(phase.phase)) {
       const first = done.length === 0;
-      const urgent = phase.phase === "now" || phase.phase === "arrive";
       events.push({
         kind: "cue",
         spoken: cueSpoken(cue, phase.phase, distance, first),
@@ -2415,6 +2444,13 @@ export function step(
     events.push({ kind: "cue", spoken: reassure.spoken, urgent: false, cue: reassure.cue });
   }
   return { state: next, events };
+}
+
+/** A polite cue held back, as it is said at last (RideEvent.respoken): null once passed, or while the turn before it seems missed. */
+export function saidLater(event: RideEvent, state: Pick<RideState, "progressM" | "missed">): string | null {
+  if (!event.respoken || state.progressM === null) return event.spoken;
+  if (event.cue && state.missed !== undefined && event.cue.index > state.missed) return null;
+  return event.respoken(state.progressM);
 }
 
 /** A turn's reassurance (D27) is said once the rider is this far past the turn... */
@@ -2478,10 +2514,11 @@ export const CROSSING_SHOWN_M = 100;
 
 /**
  * The next turn, new named way, flagged junction or walk: what the cue card leads with. A stop `reached` (one the rider
- * marked done, Stephen 2026-12-13) is not led with: the card goes on to what follows it. The ride's `state`: a
- * U-turn made goes.
+ * marked done, Stephen 2026-12-13) is not led with: the card goes on to what follows it. The ride's `state`: a turn
+ * that seems missed stays up, and a U-turn made goes.
  */
-export function nextAction(model: RideModel, progressM: number, reached?: (cue: Cue) => boolean, state: Pick<RideState, "turned"> = {}): Cue | null {
+export function nextAction(model: RideModel, progressM: number, reached?: (cue: Cue) => boolean, state: Pick<RideState, "missed" | "turned"> = {}): Cue | null {
+  if (state.missed !== undefined) return model.cues.find((c) => c.index === state.missed) ?? null;
   // A route caution leads unless a turn or a stop is right after it (NOTE_AT_TURN_M): then the turn does, the note said
   // with it. A point of interest is said, never shown in a turn's place.
   const turnAfter = (c: Cue) => model.cues.some((o) => (o.kind === "turn" || o.kind === "stop" || o.kind === "end") && o.atM >= c.atM && o.atM - c.atM <= NOTE_AT_TURN_M);

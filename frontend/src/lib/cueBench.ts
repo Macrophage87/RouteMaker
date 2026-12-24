@@ -16,6 +16,7 @@ import {
   PASSED_M,
   pointAt,
   rideModel,
+  saidLater,
   startState,
   step,
   weighFix,
@@ -364,11 +365,10 @@ export function benchRun(fixture: CueFixture, mph: number, variant: Variant = "s
       const h: Heard = { madeS: fix.at / 1000, atM: track.alongM[i], event };
       heard.push(h);
       byText.set(event.spoken, h);
-      const respoken = event.respoken;
       const again =
-        respoken &&
+        event.respoken &&
         (() => {
-          const text = state.progressM === null ? event.spoken : respoken(state.progressM);
+          const text = saidLater(event, state);
           if (text) {
             byText.set(text, h);
             log.alias(text, event.spoken);

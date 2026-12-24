@@ -166,9 +166,9 @@
   186 s    998 m  #8 right Bethesda Trolley Trl advance: "In 500 feet, right to stay on Bethesda Trolley Trail." -> said
   204 s   1094 m  #8 right Bethesda Trolley Trl prepare: "In 170 feet, right to stay on Bethesda Trolley Trail." -> said
   211 s   1132 m  #8 right Bethesda Trolley Trl now (urgent): "Right now." -> said
-  218 s   1147 m  #9 right Bethesda Trolley Trl advance: "In 500 feet, right to stay on Bethesda Trolley Trail." -> said
-  222 s   1147 m  alongside: "Off the planned route." -> held 4.0 s
-  231 s   1147 m  #9 right Bethesda Trolley Trl prepare: "In 160 feet, right to stay on Bethesda Trolley Trail." -> said
+  222 s   1147 m  alongside: "Off the planned route." -> said
+  224 s   1147 m  #9 right Bethesda Trolley Trl advance: "In 300 feet, right to stay on Bethesda Trolley Trail." -> said
+  231 s   1147 m  #9 right Bethesda Trolley Trl prepare: "In 160 feet, right to stay on Bethesda Trolley Trail." -> held 1.0 s
   239 s   1147 m  #9 right Bethesda Trolley Trl now (urgent): "Right now." -> said
   257 s   1147 m  off-route (urgent): "Off the planned route. Finding a new way." -> said
   off route said 232 m past the missed turn

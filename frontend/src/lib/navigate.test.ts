@@ -60,6 +60,7 @@ import {
   isUnnamed,
   measureMap,
   nextAction,
+  saidLater,
   offThreshold,
   otherStreet,
   placeOnRoute,
@@ -3461,4 +3462,46 @@ test("a U-turn not made is still off route, and re-planned", () => {
   const model = withUTurn(rideModel({ ...straightRoute([stretch(0, 600, "G Street.", { street: "G Street" })]), geometry: { type: "LineString", coordinates: [at(0, 0), at(-600, 0)] } }));
   const on = rideThrough(model, [at(80, 0), at(145, 0)]);
   assert.ok(on.events.some((e) => e.kind === "off-route"));
+});
+
+/** A Street east 1000 m, left up B Street, then right onto C Street 100 m on. */
+function threeStreets(): RouteResponse {
+  return {
+    ...straightRoute([
+      stretch(0, 1000, "A Street.", { street: "A Street" }),
+      stretch(1000, 1140, "Left onto B Street.", { street: "B Street", turn: turning("left", "B Street") }),
+      stretch(1140, 2140, "Right onto C Street.", { street: "C Street", turn: turning("right", "C Street") }),
+    ]),
+    geometry: { type: "LineString", coordinates: [at(0, 0), at(1000, 0), at(1000, 140), at(2000, 140)] },
+  };
+}
+
+test("a missed turn stays on the card, and the turn after it is neither shown nor warned of, until off route is sure", () => {
+  const model = rideModel(threeStreets());
+  const to = rideThrough(model, [at(900, 0), at(1015, 0)]);
+  const on = rideThrough(model, [at(1020, 0), at(1060, 0)], to.state);
+  assert.equal(on.state.off, false);
+  assert.equal(nextAction(model, on.state.progressM!, undefined, on.state)?.street, "B Street");
+  assert.equal(on.events.length, 0, on.events.map((e) => e.spoken).join(" | "));
+  // C Street's warning, made at the corner and held back until now, is dropped.
+  const held = to.events.find((e) => e.cue?.street === "C Street");
+  if (held) assert.equal(saidLater(held, on.state), null);
+  // Off route comes no sooner, and no later, than before: 3 sure fixes and 8 s.
+  const off = rideThrough(model, [at(1065, 0), at(1100, 0)], on.state);
+  assert.ok(off.events.some((e) => e.kind === "off-route"));
+  assert.equal(off.state.missed, undefined);
+});
+
+test("a turn made, with the GPS up to 14 m off or a rough one, goes on to the next as before", () => {
+  const model = rideModel(threeStreets());
+  for (const [off, accuracyM] of [[0, 5], [14, 5], [25, 30]]) {
+    const r = rideThrough(model, [at(900, off), at(1000 + off, off), at(1000 + off, 60)], startState(), { accuracyM });
+    assert.equal(r.state.missed, undefined, `${off} m off`);
+    assert.equal(nextAction(model, r.state.progressM!, undefined, r.state)?.street, "C Street");
+    assert.ok(r.events.some((e) => e.cue?.street === "C Street"), `${off} m off: C Street is warned of`);
+  }
+  // 20 m off the line after the turn: B Street stays up a few seconds more, then C Street, still warned of.
+  const wide = rideThrough(model, [at(900, 0), at(1000, 0), at(1020, 20), at(1020, 90)]);
+  assert.equal(wide.state.missed, undefined);
+  assert.ok(wide.events.some((e) => e.cue?.street === "C Street" && !e.urgent), wide.events.map((e) => e.spoken).join(" | "));
 });
