@@ -16,7 +16,7 @@ import { formatDurationSpoken } from "./spokenFigures.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { METRO_LINES, PENN_COLOUR } from "./railStations.ts";
-import { clockOf, wallClockOf } from "./departure.ts";
+import { clockOf, wallClockAt, wallClockOf } from "./departure.ts";
 import { TRANSIT_COLOUR } from "./transit.ts";
 import { lineAlong, snap, type RideFix } from "./navigate.ts";
 
@@ -51,6 +51,10 @@ export interface OnBoardLeg {
   rack?: boolean;
   toward: string | null;
   bus: boolean;
+  /** The step's system, by name ("Metro", "Metrobus"): whose live arrivals at the stop are this leg's (lib/stationTimes.ts). */
+  system?: string | null;
+  /** A commuter train (MARC, VRE): only some take a bike, so the plan's own departure is shown, never the next one live. */
+  commuter?: boolean;
   /** The planned wait at the boarding stop (seconds), for the timetable's guess at when the rider boarded. */
   waitS: number;
   /** A frequent service's minutes between departures; null for a timed one (its departure says when). */
@@ -110,7 +114,7 @@ export function onBoardLeg(step: TransitStep, afterS: number | null = null): OnB
   const trains = step.towards?.length
     ? step.towards.map((w) => ({ line: w.line, toward: w.toward }))
     : [{ line, toward: step.toward ?? null }];
-  return { stops, line, trains, departs: step.departs ?? null, rack: step.mode === "bus" && step.with_bike, toward: step.toward ?? null, bus: step.mode === "bus", waitS: step.wait_s, everyMin: step.every_min ?? null, afterS, track: (step.coordinates?.length ?? 0) > stops.length ? step.coordinates : null };
+  return { stops, line, trains, departs: step.departs ?? null, rack: step.mode === "bus" && step.with_bike, toward: step.toward ?? null, bus: step.mode === "bus", system: step.system ?? null, commuter: step.mode === "rail", waitS: step.wait_s, everyMin: step.every_min ?? null, afterS, track: (step.coordinates?.length ?? 0) > stops.length ? step.coordinates : null };
 }
 
 export function onBoardStart(now: number): OnBoardState {
@@ -430,8 +434,10 @@ export function onBoardFeatures(path: OnBoardPath | null): { type: "FeatureColle
 export function nextDepartureText(leg: Pick<OnBoardLeg, "everyMin" | "departs">, departure: { departs: string; departs_at: string } | null, nowMs: number): string | null {
   if (departure) return timeAndMinutes(departure.departs, departure.departs_at, nowMs);
   if (leg.everyMin) return t("every {min} min", { min: String(leg.everyMin) });
-  // The plan's countdown is another step's: the step's own time, as planned, on the phone's clock.
-  return leg.departs ? wallClockOf(leg.departs) : null;
+  // The plan's countdown is another step's: the step's own time, counted down the same way.
+  if (!leg.departs) return null;
+  const at = wallClockAt(leg.departs, nowMs);
+  return at === null ? leg.departs : minutesOrTime(at, wallClockOf(leg.departs), nowMs);
 }
 
 /** The one after it, in case the rider can't make it (Stephen, 2026-11-03: "put the train after too"); null with none. */
@@ -444,7 +450,10 @@ export function laterDepartureText(departure: { next?: string | null; next_at?: 
 function timeAndMinutes(words: string, iso: string, nowMs: number): string {
   const at = Date.parse(iso);
   if (!Number.isFinite(at)) return wallClockOf(words);
-  const time = clockOf(iso);
+  return minutesOrTime(at, clockOf(iso), nowMs);
+}
+
+function minutesOrTime(at: number, time: string, nowMs: number): string {
   const min = Math.ceil((at - nowMs) / 60_000);
   // Due: "Now" for two minutes, then the time alone (it may have left).
   if (min <= 0) return min > -2 ? t("Now") : time;

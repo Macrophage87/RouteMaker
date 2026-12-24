@@ -177,6 +177,15 @@ function mergeWays(arrivals: readonly CountedArrival[], scheduled: readonly Stat
 }
 
 /**
+ * One system's live arrivals at a stop as the boarding card's trains (lib/onBoard.ts liveForBoarding): minutes as the
+ * server counted them. One whose way the feed does not say is left out, but for a bus with one way here (mergeWays).
+ */
+export function arrivalTrains(times: StationTimes, system: string, bus: boolean): { line: string; toward: string; minutes: number[] }[] {
+  const ours = (times.arrivals ?? []).filter((a) => a.system === system && (a.toward || bus));
+  return mergeWays(ours, times.lines).flatMap((a) => (a.toward ? [{ line: a.line, toward: a.toward, minutes: a.minutes }] : []));
+}
+
+/**
  * The agencies' live arrivals as card rows (v0.46.0), one per line, each way's next arrivals marked live:
  * "🚌46 to Downtown now, 12 min; to Oakland 8 min · live". A way the feed does not name has no "to".
  */

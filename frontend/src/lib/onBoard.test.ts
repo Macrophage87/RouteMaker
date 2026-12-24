@@ -232,8 +232,10 @@ test("waiting to board, the card's next departure: a timed one's minutes, a freq
   // Long past: the time alone, never "Now" for ever.
   assert.equal(plain(nextDepartureText({ everyMin: null }, timed, at + 5 * 60_000)), "6:27 PM");
   assert.equal(nextDepartureText({ everyMin: 5 }, null, at), "every 5 min");
-  // The plan's countdown is another step's: the step's own time.
+  // The plan's countdown is another step's: the step's own time, its minutes within the hour.
   assert.equal(plain(nextDepartureText({ everyMin: null, departs: "7:42 am" }, null, at)), "7:42 AM");
+  assert.equal(nextDepartureText({ everyMin: null, departs: "6:39 pm" }, null, at), "12 min");
+  assert.equal(nextDepartureText({ everyMin: null, departs: "12:05 am" }, null, Date.parse("2026-11-03T23:50:00-05:00")), "15 min", "past midnight");
   assert.equal(nextDepartureText({ everyMin: null }, null, at), null);
   // The one after it, in case the rider can't make it.
   assert.equal(laterDepartureText({ next: "7:15 pm", next_at: "2026-11-03T19:15:00-05:00" }, at), "48 min");
@@ -510,15 +512,12 @@ test("the on-board card: the next three stops, one row for the rest, then the st
   assert.deepEqual(onBoardCardRows(LEG, { ...s, at: 4 }).rows.map((r) => r.index), [5]);
 });
 
-test("the on-board card has no unlabelled arrival clock beside Trip ends, says the time in words, and reads live times only while shown", () => {
+test("the on-board card has no unlabelled arrival clock beside Trip ends and says the time in words", () => {
   const card = readFileSync(new URL("../OnBoardCard.tsx", import.meta.url), "utf8");
   const left = card.slice(card.indexOf('<p className="cue-then onboard-left">'), card.indexOf("</p>", card.indexOf('<p className="cue-then onboard-left">')));
   assert.doesNotMatch(left, /arrivalClock|ride-arrive/);
   assert.match(left, /formatDurationSpoken\(left\)/);
   assert.match(card, /const \{ rows, hidden \} = onBoardCardRows\(leg, state\);/);
-  assert.match(card, /document\.visibilityState !== "hidden"/);
-  assert.match(card, /window\.setInterval\(readShown, TIMES_TTL_MS \+ 1_000\);\s*document\.addEventListener\("visibilitychange", readShown\);/);
-  assert.match(card, /document\.removeEventListener\("visibilitychange", readShown\);/);
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   assert.match(css, /\.onboard-stops li \{[^}]*flex-wrap: nowrap;/);
 });

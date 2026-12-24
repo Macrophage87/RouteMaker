@@ -20,7 +20,7 @@ export interface BoardingNext {
 }
 
 /**
- * The boarding card's next two departures (BoardingCard): WMATA's live trains that make the ride where there are
+ * The boarding card's next two departures (BoardingCard): the live trains or buses that make the ride where there are
  * any, else the plan's next departure and the one after; `first` is the "Next train" row, which the lock screen's
  * card and the corner window show too (below), so all three say the same minutes.
  */
