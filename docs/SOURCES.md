@@ -681,6 +681,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 ## Places that bar riding on every sidewalk
 
 - No credit: law. Read 2026-12-24; the rebuild closes the sidewalks (`pipeline.business_districts`).
+- Baltimore City Code, Article 31, section 18-8
+  (<https://codes.baltimorecity.gov/us/md/cities/baltimore/code/31/18-8>): "It is unlawful for any
+  person to ride a bicycle on any sidewalk or footway of this City"; walking one is allowed. State
+  law leaves the choice to each city. The owner chose to follow it, 2026-12-24.
 - Philadelphia Code 12-808, as the city's 2022 bicycle map states it
   (<https://www.phila.gov/media/20220511131100/Bicycle-Map_2022.pdf>): "If you are over the age of
   12, sidewalk riding is illegal". The code itself was not read.
@@ -972,11 +976,12 @@ No credit: nothing from these is used.
 - Publisher: U.S. Census Bureau (<https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html>).
 - Licence: U.S. public domain.
 - Records: docs/PLAYBOOK.md, "The three reference inputs".
-- Dataset: **TIGER/Line 2024 Places** (`tl_2024_36_place`, `tl_2024_25_place`, `tl_2024_42_place`): New
-  York City (GEOID 3651000), Boston (2507000) and Philadelphia (4260000), the cities whose own
+- Dataset: **TIGER/Line 2024 Places** (`tl_2024_36_place`, `tl_2024_25_place`, `tl_2024_42_place`,
+  `tl_2024_24_place`): New York City (GEOID 3651000), Boston (2507000), Philadelphia (4260000) and
+  Baltimore (2404000), the cities whose own
   default speed limit or sidewalk ban is read inside their limits (`state_law.PLACE_LAW`, `pipeline.states.way_places`), in
-  `src/core/geodata/place-outlines.geojson` (23,737 bytes, sha256
-  `5d0eb33a227098fdacf62c6bc964c47723706b4792285f2d7f7c702ab11fd8be`). The TIGER/Line file, not the
+  `src/core/geodata/place-outlines.geojson` (26,320 bytes, sha256
+  `e2275d30ce167860ecf19b2123570f7d99759a6deb7e89c9377e59e698b5c059`). The TIGER/Line file, not the
   cartographic one, because its limits run over the water, so a bridge is inside. Made with
   `ogr2ogr -t_srs EPSG:4326 -where "GEOID='3651000'" -simplify 0.0001 -lco COORDINATE_PRECISION=5`, one
   feature per city with its `PLACE_LAW` code. Retrieved 2026-12-24 from
@@ -984,7 +989,9 @@ No credit: nothing from these is used.
   `2dbe5718443425dc454034ada84cec7ef936beed286289a5110c99c31d634424`; `tl_2024_25_place.zip`, 1,190,711
   bytes, sha256 `79c5b9084a3e5cd123331ec76529a21735e74f9e89b72f3413e1857f21eb6ca3`;
   `tl_2024_42_place.zip`, 4,571,180 bytes, sha256
-  `d6312bfcbffadeb20ac1843cf3ca3246a4e106a8e0fa9b3ac992a07beebf8350`.
+  `d6312bfcbffadeb20ac1843cf3ca3246a4e106a8e0fa9b3ac992a07beebf8350`;
+  `tl_2024_24_place.zip`, 2,713,494 bytes, sha256
+  `5622093f62dbb5b3b6433ff9680dab796bfb9d473cdd33d60fb4af7bb5fe564c`.
 - Dataset: **2023 cartographic boundary files, places and counties, 1:500,000**, with the 2020
   population base of the city estimates (`sub-est2023.csv`, 6,714,548 bytes, sha256
   `493161c5f342e587b10fcbfbfca6768f8b828c80ff9ac2283ef16225ccd653e9`, from
