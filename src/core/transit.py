@@ -218,6 +218,9 @@ MAX_LEGS = 2
 
 ACCESS_WALK_S = 120.0
 ACCESS_BIKE_S = 240.0
+# Onto a ferry from the street end of its dock, or off it: a dock is at street level, with a gangway
+# and a line to board, on foot or with a bike. 2 min is our default (unmeasured).
+ACCESS_DOCK_S = 120.0
 TRANSFER_S = 60.0
 # With your own bike, each change of vehicle costs this much more in the ranking only (the
 # times shown stay the times): the bike off one rack or car, an elevator or a street between,
@@ -363,7 +366,8 @@ RAIL = "rail"
 LIGHT_RAIL = "light-rail"
 SUBWAY = "subway"
 BUS = "bus"
-TRANSIT_MODES = (METRO, RAIL, LIGHT_RAIL, SUBWAY, BUS)
+FERRY = "ferry"  # its docks are the schedule's stations (`Stop.rail`), entered as `_access_leg`
+TRANSIT_MODES = (METRO, RAIL, LIGHT_RAIL, SUBWAY, BUS, FERRY)
 
 
 class Unavailable(Exception):
@@ -1951,6 +1955,7 @@ class Leg:
     # (`Option.score_s`), and its metres on busy roads, said with the option (`busy_m`).
     penalty_s: float = 0.0
     busy_m: float | None = None
+    dock: bool = False  # an ENTER or EXIT at a ferry dock (`ACCESS_DOCK_S`), not a station
     # Into the station (or to the bus stop) on foot, your own bike locked up there first.
     parks: bool = False
     # A transit leg's ride in the schedule; and whether it is one that had the bike parked.
@@ -1983,10 +1988,16 @@ class Leg:
         if self.after is None:
             if self.mode == BUS:
                 return t("no later bus within the hour")
+            if self.mode == FERRY:
+                return t("no later ferry within the hour")
             return t("no later train within the hour")
         time = clock(self.after, self.service_day)
         if self.mode == BUS:
             return t("next bus after that: {time} {source}", time=time, source=self._source_said())
+        if self.mode == FERRY:
+            return t(
+                "next ferry after that: {time} {source}", time=time, source=self._source_said()
+            )
         return t("next train after that: {time} {source}", time=time, source=self._source_said())
 
     def _vehicle_said(self) -> str:
@@ -1998,6 +2009,8 @@ class Leg:
         name = self.vehicle.removeprefix("the ").replace(" or ", t(" or "))
         if self.mode == BUS:
             return t("bus {name}", name=name.removeprefix("bus "))
+        if self.mode == FERRY:
+            return t("ferry {name}", name=re.sub(r"(?i) ferry$", "", name))
         return t("train {name}", name=name)
 
     def words(self, last: bool = False) -> str:
@@ -2017,6 +2030,10 @@ class Leg:
             return t("Ride the bikeshare bike {m} min and dock it at {place}.", m=m, place=self.to)
         if self.mode == WALK:
             return t("Walk {m} min to {place}.", m=m, place=to) if to else t("Walk {m} min.", m=m)
+        if self.dock:
+            if self.mode == ENTER:
+                return t("Allow {m} min to board.", m=m)
+            return t("Allow {m} min to get off.", m=m)
         lift = self.bike and self.elevator
         if self.parks:
             if self.seconds > PARK_S:
@@ -2039,6 +2056,8 @@ class Leg:
             board = t("Put your bike on the front rack of {vehicle}", vehicle=vehicle)
         elif self.change:
             board = t("Change to {vehicle}", vehicle=vehicle)
+        elif self.mode == FERRY:
+            board = t("Take {vehicle}", vehicle=vehicle)
         else:
             board = t("Board {vehicle}", vehicle=vehicle)
         # The time on board, after the boarding ("ride 10 min to Federal Triangle"): a transit
@@ -2862,6 +2881,14 @@ def _station_leg(mode: str, stop: Stop) -> Leg:
     )
 
 
+def _access_leg(schedule: Schedule, mode: str, stop: Stop, bike: bool) -> Leg:
+    """Into (ENTER) or out of (EXIT) a station, or on or off a ferry at its dock: no elevator
+    and no way in to a platform there (`ACCESS_DOCK_S`)."""
+    if schedule.systems[stop.system].mode == FERRY:
+        return Leg(mode, ACCESS_DOCK_S, bike=bike, elevator=False, dock=True)
+    return _station_leg(mode, stop) if bike else Leg(mode, ACCESS_WALK_S)
+
+
 def _line_m(ride: Ride) -> float:
     """A ride's length: the router's, else its straight line's with the usual detour."""
     if ride.metres is not None:
@@ -2900,7 +2927,7 @@ def _ride_to(
         )
     ]
     if stop.rail:
-        legs.append(_station_leg(ENTER, stop))
+        legs.append(_access_leg(schedule, ENTER, stop, True))
     return _End(stop.index, legs, f"a{stop.index}")
 
 
@@ -2920,7 +2947,7 @@ def _ride_from(
     else:
         estimated = False
     penalty, busy = priced(routed, ride.seconds, _line_m(ride), pricing)
-    legs = [_station_leg(EXIT, stop)] if stop.rail else []
+    legs = [_access_leg(schedule, EXIT, stop, True)] if stop.rail else []
     legs.append(
         Leg(
             RIDE,
@@ -2964,7 +2991,7 @@ def _walk_to(
         return None
     legs = [_walk_leg(point, entrance, services, schedule.place(stop))]
     if stop.rail:
-        legs.append(Leg(ENTER, ACCESS_WALK_S))
+        legs.append(_access_leg(schedule, ENTER, stop, False))
     return _End(stop.index, legs, f"a{stop.index}")
 
 
@@ -2976,7 +3003,7 @@ def _walk_from(
     entrance = _nearest_entrance(stop, point)
     if _distance(point, entrance) > (WALK_TO_STATION_M if stop.rail else WALK_TO_STOP_M):
         return None
-    legs = [Leg(EXIT, ACCESS_WALK_S)] if stop.rail else []
+    legs = [_access_leg(schedule, EXIT, stop, False)] if stop.rail else []
     legs.append(_walk_leg(entrance, point, services))
     return _End(stop.index, legs, f"e{stop.index}")
 
@@ -3033,7 +3060,7 @@ def _share_to(
         return None
     legs = _share_legs(start, entrance, pickup, dropoff, schedule.place(stop))
     if stop.rail:
-        legs.append(Leg(ENTER, ACCESS_WALK_S))
+        legs.append(_access_leg(schedule, ENTER, stop, False))
     return _End(stop.index, legs, f"a{stop.index}")
 
 
@@ -3046,7 +3073,7 @@ def _share_from(
     dropoff = _nearest_dock(snapshot, end, DOCK_NEAR_M, taking=False, party=party)
     if pickup is None or dropoff is None or pickup.station_id == dropoff.station_id:
         return None
-    legs = [Leg(EXIT, ACCESS_WALK_S)] if stop.rail else []
+    legs = [_access_leg(schedule, EXIT, stop, False)] if stop.rail else []
     return _End(
         stop.index, legs + _share_legs(entrance, end, pickup, dropoff, None), f"e{stop.index}"
     )
@@ -3174,7 +3201,7 @@ def _transfer(day: _Day, a: Stop, b: Stop, speed: float) -> tuple[list[Leg], flo
     bike = day.bike
     legs = []
     if a.rail:
-        legs.append(_station_leg(EXIT, a) if bike else Leg(EXIT, ACCESS_WALK_S))
+        legs.append(_access_leg(day.schedule, EXIT, a, bike))
     # With a bike, out by the elevator on the next station's side and in by its elevator on
     # this one's (`_bike_entrance`); on foot, the nearest entrances.
     start = _bike_entrance(a, b.point) if bike else _nearest_entrance(a, b.point)
@@ -3197,7 +3224,7 @@ def _transfer(day: _Day, a: Stop, b: Stop, speed: float) -> tuple[list[Leg], flo
     else:
         legs.append(Leg(WALK, walk_s(start, end), (start, end), place))
     if b.rail:
-        legs.append(_station_leg(ENTER, b) if bike else Leg(ENTER, ACCESS_WALK_S))
+        legs.append(_access_leg(day.schedule, ENTER, b, bike))
     return legs, _total(legs)
 
 
@@ -3506,7 +3533,7 @@ def closed_stations(schedule: Schedule, moment: Moment) -> list[Closed]:
 # metro or in the case of MARC when the next train would be in each direction". A station's card
 # says, for each rail stop at the station (`STATION_NEAR_M`, the nearest of each system): a
 # frequent system's line (Metro, Light RailLink, Metro SubwayLink: `FREQUENT_MODES`) with the
-# minutes between its trains now, and a commuter line (MARC, VRE) with its next train each way,
+# minutes between its trains now, and a commuter line (MARC, VRE) or a ferry with its next each way,
 # its destination and time. A direction with nothing more today says so. Scheduled, as every
 # transit time is (`SCHEDULED`); Metro on its typical timetable where no WMATA GTFS is installed.
 
@@ -3589,12 +3616,19 @@ def _every_min(times: list[float]) -> int | None:
     return max(1, round((seen[-1] - seen[0]) / (len(seen) - 1)))
 
 
-def card_stops(schedule: Schedule, point, bus: bool = False) -> dict[int, list[Stop]]:
+def card_stops(
+    schedule: Schedule, point, bus: bool = False, ferry: bool = False
+) -> dict[int, list[Stop]]:
     """The stops a card at `point` speaks for, by system in the schedule's order: each system's
     nearest rail stop within `STATION_NEAR_M` (a bus stop within `BUS_STOP_NEAR_M` with `bus`),
-    first, and its other platforms of that name within `PLATFORM_M`."""
+    first, and its other platforms of that name within `PLATFORM_M`. With `ferry`, a dock's card:
+    the ferries alone (every operator's at the pier); without it, never a ferry. `bus` wins."""
     reach = BUS_STOP_NEAR_M if bus else STATION_NEAR_M
-    nearby = [stop for _distance_m, stop in schedule.near(point, reach) if stop.rail != bus]
+    nearby = [
+        stop
+        for _distance_m, stop in schedule.near(point, reach)
+        if stop.rail != bus and (bus or (schedule.systems[stop.system].mode == FERRY) == ferry)
+    ]
     nearest: dict[int, Stop] = {}
     for stop in nearby:
         nearest.setdefault(stop.system, stop)
@@ -3611,14 +3645,20 @@ def card_stops(schedule: Schedule, point, bus: bool = False) -> dict[int, list[S
 
 
 def station_times(
-    schedule: Schedule, point, when: datetime, bus: bool = False, timetable: bool = False
+    schedule: Schedule,
+    point,
+    when: datetime,
+    bus: bool = False,
+    timetable: bool = False,
+    ferry: bool = False,
 ) -> list[LineTime]:
     """The lines at the rail stops within `STATION_NEAR_M` of `point` (the nearest of each
     system), at `when`: in the schedule's system order, then its route order. Bus stops are left
     out, and beyond the installed window nothing is said. Between midnight and 3 am (the day
     before's service day), a way with no more trains that night gives the first one of the new
     day instead of "no more trains today". `bus`: the bus stops within `BUS_STOP_NEAR_M` instead,
-    a bus stop's card on the map's transit layer (`map_stops`). `timetable`: a commuter line's
+    a bus stop's card on the map's transit layer (`map_stops`). `ferry`: the ferries at the docks
+    there instead, a dock's card. `timetable`: a commuter line's
     `NEXT` carries its `departures` too (the card's Timetable)."""
     moment = moment_of(when)
     if not schedule.covers(moment.service_day):
@@ -3628,7 +3668,7 @@ def station_times(
     if moment.service_day != moment.date and schedule.covers(moment.date):
         morning = (schedule.active(moment.date), moment.date)
     out: list[LineTime] = []
-    for system_index, platforms in card_stops(schedule, point, bus).items():
+    for system_index, platforms in card_stops(schedule, point, bus, ferry).items():
         stop = platforms[0]
         system = schedule.systems[system_index]
         leaving = sorted(
@@ -3950,7 +3990,8 @@ def _parked(
             rides.get(stop.index)
             or _ride_to(schedule, start, stop, None, speed_kmh, day.pricing).legs[0]
         )
-        seconds = PARK_S + (ACCESS_WALK_S if stop.rail else 0.0)
+        walk_in = _access_leg(schedule, ENTER, stop, False).seconds if stop.rail else 0.0
+        seconds = PARK_S + walk_in
         leave = Leg(ENTER, seconds, penalty_s=PARK_PENALTY_S, parks=True)
         starts.append(_End(stop.index, [ride, leave], f"ka{stop.index}"))
     foot = _Day(schedule, moments[0], bike=False)
@@ -4634,6 +4675,8 @@ def parked_words(option: Option) -> str | None:
         return t("No bikes on part of this trip: park yours at {place}.", place=place)
     if first.mode == BUS:
         return t("No bikes on this bus: park yours at {place}.", place=place)
+    if first.mode == FERRY:
+        return t("No bikes on this ferry: park yours at {place}.", place=place)
     return t("No bikes on this train: park yours at {place}.", place=place)
 
 
@@ -4837,6 +4880,8 @@ class MapStop:
     commuter: bool = False
     # The system's bike rule in words, where it bars bikes at some hours or days (`System.bans`).
     rule: str = ""
+    # A ferry dock: shown from the rail stations' zooms with a mark of its own. No track is drawn.
+    ferry: bool = False
 
 
 def map_bike(system: System, stop: Stop) -> str:
@@ -4928,6 +4973,7 @@ def _map_stop(schedule: Schedule, stop: Stop, lines: Iterable[str] | None, peak:
         tuple(dict.fromkeys(c for name, c in system.colors if name in (lines or ()))),
         not stop.rail and (peak or system.id in _commuter_systems()),
         rule=system.rule if system.bans else "",
+        ferry=system.mode == FERRY,
     )
 
 
@@ -4956,7 +5002,7 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
 
 
 def map_stops(schedule: Schedule, box, zoom: float) -> tuple[list[MapStop], bool]:
-    """The stops inside `box` (west, south, east, north) at `zoom`: rail stations from
+    """The stops inside `box` (west, south, east, north) at `zoom`: rail stations and docks from
     `MAP_RAIL_MIN_ZOOM`, bus stops too from `MAP_BUS_MIN_ZOOM`; and whether `MAP_STOPS_MAX` cut
     the list (rail kept first)."""
     if zoom < MAP_RAIL_MIN_ZOOM:

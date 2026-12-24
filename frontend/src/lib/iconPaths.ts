@@ -36,6 +36,7 @@ export const ICON_PATHS = {
   "sun": "<circle cx='12' cy='12' r='4.6' fill='currentColor' fill-opacity='.18'/><path d='M12 2v1.6M12 20.4V22M2 12h1.6M20.4 12H22M4.9 4.9l1.2 1.2M17.9 17.9l1.2 1.2M4.9 19.1l1.2-1.2M17.9 6.1l1.2-1.2'/>",
   "mountain": "<path d='M2 20 8.4 4.9a1 1 0 0 1 1.8 0l4.3 9 2-3a1 1 0 0 1 1.7 0L22 20z' fill='currentColor' fill-opacity='.18'/><path d='M5.7 11.5l2.3 2 2.3-2.3 2.7.8' stroke-width='1.8'/>",
   "train": "<rect x='5' y='2.5' width='14' height='15' rx='3.5' fill='currentColor' fill-opacity='.18'/><path d='M5 10.8h14M12 2.5v8.3' stroke-width='1.8'/><path d='M8.8 14.2h.01M15.2 14.2h.01M8 17.8 5.5 22M16 17.8l2.5 4.2M7 20h10'/>",
+  "ferry": "<path d=\"M3 14h18l-3 6H6zM6 14V8h12v6M10 8V4h4v4\"/>",
   "topo": "<path d='M2 14.5C1.5 9 6 9 8.5 6s6-3.5 9.5-.5 4.5 8.5 2 11.5-6 .5-9 1.5-8.5 1.5-9-4z'/><path d='M6.5 14.2c0-2.7 3-2.7 5-4.7s4.5-1.5 5.5.7-.2 4.3-3 4.3-7.5 2-7.5-.3z'/>",
   "barrier": "<rect x='2' y='6.5' width='20' height='7.5' rx='1.5'/><path d='M8 6.5h3.6L8 14H4.4zM15.2 6.5h3.6L15.2 14h-3.6z' fill='currentColor' stroke='none'/><path d='M6 14v7M18 14v7M4 21h4M16 21h4M6 3v.5M18 3v.5'/>",
   "road": "<path d='M8.5 3 2.5 21M15.5 3l6 18M12 3v2.5M12 10v3.5M12 18v3'/>",

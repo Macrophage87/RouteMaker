@@ -22,6 +22,8 @@
  * diamond of its lines' colours, one wedge each as Metro's circles, ringed dark on the light map and light on the dark;
  * one whose lines have none is the same diamond in the one other-rail colour (OTHER_RAIL; the owner, 2026-12-20: "Pick
  * a color for the other rail infrastructure"). No track lines are drawn ("Tracks just make things confusing").
+ * A ferry's dock is drawn as rail is, by zoom, as a white boat on a teal tile; two operators' docks at one point are one
+ * mark, its card naming both.
  */
 import type { LonLat } from "./geo.ts";
 import { haversineM } from "./geo.ts";
@@ -57,6 +59,10 @@ export const COMMUTER_MIN_ZOOM = 18;
 export const COMMUTER_TILE = "#7e22ce";
 export const COMMUTER_TILE_DARK_MAP = "#a78bfa";
 export const STOP_NAME_MIN_ZOOM = 12;
+/** A ferry dock's mark: a boat on a teal tile, 3.4:1 on the light map's land and 3.5:1 on its water, 8:1 on the dark one's. */
+export const DOCK_ICON = "transit-ferry-dock";
+export const DOCK_TILE = "#0f766e";
+export const DOCK_TILE_DARK_MAP = "#5eead4";
 /** The box asked for is snapped to this grid, in degrees, so a pan back is the browser's cache. */
 export const RAIL_GRID = 1;
 export const BUS_GRID = 0.05;
@@ -65,6 +71,7 @@ export const RAIL_SPAN = 6;
 export const BUS_SPAN = 0.3;
 export const DIAMOND_PX = 16;
 export const BUS_ICON_PX = 16;
+export const DOCK_ICON_PX = 18;
 /** A stop a bike may not board at: its icon, and its name, this opaque; the name still 4.5:1 or more on the light map. */
 export const FADED_ICON = 0.4;
 export const FADED_NAME = 0.7;
@@ -84,6 +91,8 @@ export interface MapStop {
   colors?: string[];
   /** A commuter bus stop: rush hour only, or a commuter agency (core.transit MapStop.commuter); absent: not one. */
   commuter?: boolean;
+  /** A ferry dock; absent: not one. */
+  ferry?: boolean;
 }
 
 /** The card's system line: the system's name, then its bike word where a bike may not board, only at some hours, or the rule is unclear. */
@@ -135,6 +144,31 @@ export function diamondIcon(pixelRatio = 2, dark = false, colours?: readonly str
   });
 }
 
+/** Whether (x, y) is inside the rectangle [x0, x1] by [y0, y1], in sixteenths of the icon (`u`), its corners rounded by r. */
+function inRound(u: number, x: number, y: number, x0: number, y0: number, x1: number, y1: number, r: number): boolean {
+  const [ax, ay, bx, by, rr] = [x0 * u, y0 * u, x1 * u, y1 * u, r * u];
+  if (x < ax || x > bx || y < ay || y > by) return false;
+  const cx = Math.min(Math.max(x, ax + rr), bx - rr);
+  const cy = Math.min(Math.max(y, ay + rr), by - rr);
+  return Math.hypot(x - cx, y - cy) <= rr;
+}
+
+/** A ferry dock: a boat from the side (hull, cabin, funnel) on a rounded tile. */
+export function dockIcon(pixelRatio = 2, dark = false): Raster {
+  const size = Math.round(DOCK_ICON_PX * pixelRatio);
+  const u = size / 16;
+  const tile = hexToRgb(dark ? DOCK_TILE_DARK_MAP : DOCK_TILE);
+  const boat = hexToRgb(dark ? OUTLINE : "#ffffff");
+  return rasterise(size, pixelRatio, (x, y) => {
+    if (!inRound(u, x, y, 0, 0, 16, 16, 3.5)) return null;
+    // The hull narrows to the keel; a line of the tile parts it from the cabin.
+    const down = (y / u - 9) / 4;
+    const hull = down >= 0 && down <= 1 && Math.abs(x / u - 8) <= 6 - 2.2 * down;
+    const cabin = inRound(u, x, y, 4, 5.4, 12, 8.2, 0.5) || inRound(u, x, y, 7, 2.6, 9, 5.4, 0.2);
+    return hull || cabin ? boat : tile;
+  });
+}
+
 /**
  * A bus stop: a bus seen from the front (windshield, headlights, wheels) on a rounded tile, so it reads as a bus and
  * not as a junction's dot. The bus white on a near-black tile on the light map; dark on a light tile on the dark one.
@@ -145,21 +179,13 @@ export function busIcon(pixelRatio = 2, dark = false, commuter = false): Raster 
   const u = size / 16;
   const tile = hexToRgb(commuter ? (dark ? COMMUTER_TILE_DARK_MAP : COMMUTER_TILE) : dark ? OUTLINE_DARK_MAP : OUTLINE);
   const bus = hexToRgb(dark ? OUTLINE : "#ffffff");
-  /** Inside the rectangle [x0, x1] by [y0, y1] (in sixteenths) with corners rounded by r. */
-  const inRound = (x: number, y: number, x0: number, y0: number, x1: number, y1: number, r: number) => {
-    const [ax, ay, bx, by, rr] = [x0 * u, y0 * u, x1 * u, y1 * u, r * u];
-    if (x < ax || x > bx || y < ay || y > by) return false;
-    const cx = Math.min(Math.max(x, ax + rr), bx - rr);
-    const cy = Math.min(Math.max(y, ay + rr), by - rr);
-    return Math.hypot(x - cx, y - cy) <= rr;
-  };
   return rasterise(size, pixelRatio, (x, y) => {
-    if (!inRound(x, y, 0, 0, 16, 16, 3.5)) return null;
-    const wheel = inRound(x, y, 4.2, 11, 6.2, 13.6, 0.6) || inRound(x, y, 9.8, 11, 11.8, 13.6, 0.6);
-    const body = inRound(x, y, 3.4, 2.4, 12.6, 12, 1.4);
+    if (!inRound(u, x, y, 0, 0, 16, 16, 3.5)) return null;
+    const wheel = inRound(u, x, y, 4.2, 11, 6.2, 13.6, 0.6) || inRound(u, x, y, 9.8, 11, 11.8, 13.6, 0.6);
+    const body = inRound(u, x, y, 3.4, 2.4, 12.6, 12, 1.4);
     if (!body) return wheel ? bus : tile;
-    const windshield = inRound(x, y, 4.6, 4.4, 11.4, 7.8, 0.5);
-    const destination = inRound(x, y, 5.6, 3.1, 10.4, 3.8, 0.2);
+    const windshield = inRound(u, x, y, 4.6, 4.4, 11.4, 7.8, 0.5);
+    const destination = inRound(u, x, y, 5.6, 3.1, 10.4, 3.8, 0.2);
     const lights = Math.hypot(x - 5.4 * u, y - 9.9 * u) <= 0.8 * u || Math.hypot(x - 10.6 * u, y - 9.9 * u) <= 0.8 * u;
     return windshield || destination || lights ? tile : bus;
   });
@@ -199,25 +225,49 @@ export function stopLabel(stop: Pick<MapStop, "name" | "bus">): string {
   return found[1];
 }
 
-const idOf = (stop: MapStop) => `stop:${stop.bus ? "b" : "r"}:${stop.lon},${stop.lat}`;
+/** Whether a dock has been drawn in this visit: the legend's row for them shows only then (RailStationsLegend.tsx). */
+let dockSeen = false;
+const dockListeners = new Set<() => void>();
+function sawDock() {
+  if (dockSeen) return;
+  dockSeen = true;
+  for (const listener of dockListeners) listener();
+}
+export const docksSeen = () => dockSeen;
+export function onDocksSeen(listener: () => void): () => void {
+  dockListeners.add(listener);
+  return () => dockListeners.delete(listener);
+}
+
+const idOf = (stop: MapStop) => `stop:${stop.bus ? "b" : stop.ferry ? "f" : "r"}:${stop.lon},${stop.lat}`;
 
 /**
  * The stops as Stations for the card, and their features: a station within SHARED_STATION_M of one the map draws
- * from its own files (`drawn`) is that station, already there with its card, and left out.
+ * from its own files (`drawn`) is that station, already there with its card, and left out; a ferry dock never is.
  */
 export function stopFeatures(stops: readonly MapStop[], drawn: readonly Station[]) {
   const stations = new Map<string, Station>();
   const features = [];
   for (const stop of stops) {
     const point: LonLat = [stop.lon, stop.lat];
-    if (!stop.bus && drawn.some((s) => haversineM(s.point, point) <= SHARED_STATION_M)) continue;
+    if (!stop.bus && !stop.ferry && drawn.some((s) => haversineM(s.point, point) <= SHARED_STATION_M)) continue;
     const id = idOf(stop);
-    const colors = stop.bus ? [] : lineColours(stop.colors);
-    stations.set(id, { id, name: stop.name, point, metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: systemLabel(stop), bus: stop.bus, ...(colors.length > 0 ? { colors } : {}) });
+    // Another operator's dock at the same point: one mark, its card naming both.
+    const shared = stop.ferry ? stations.get(id) : undefined;
+    if (shared) {
+      // Each operator said once, however many docks it has here.
+      const label = systemLabel(stop);
+      if (!shared.system?.split(", ").includes(label)) shared.system += `, ${label}`;
+      if (stop.bike !== "no") features.find((f) => f.properties.id === id)!.properties.faded = false;
+      continue;
+    }
+    if (stop.ferry) sawDock();
+    const colors = stop.bus || stop.ferry ? [] : lineColours(stop.colors);
+    stations.set(id, { id, name: stop.name, point, metro: [], penn: false, elevators: [], osmElevators: [], entrances: [], system: systemLabel(stop), bus: stop.bus, ...(stop.ferry ? { ferry: true } : {}), ...(colors.length > 0 ? { colors } : {}) });
     features.push({
       type: "Feature" as const,
       geometry: { type: "Point" as const, coordinates: point },
-      properties: { kind: "station", id, name: stop.name, label: stopLabel(stop), bus: stop.bus, commuter: stop.bus && stop.commuter === true, faded: stop.bike === "no", icon: stopIconId(colors) },
+      properties: { kind: "station", id, name: stop.name, label: stopLabel(stop), bus: stop.bus, commuter: stop.bus && stop.commuter === true, faded: stop.bike === "no", icon: stop.ferry ? DOCK_ICON : stopIconId(colors) },
     });
   }
   return { stations, data: { type: "FeatureCollection" as const, features } };
@@ -313,6 +363,10 @@ export function setStopsFlavour(map: FlavourMap, pixelRatio: number, dark: boole
     const { width, height, data } = busIcon(pixelRatio, dark, commuter);
     map.updateImage(id, { width, height, data });
   }
+  if (map.hasImage(DOCK_ICON)) {
+    const { width, height, data } = dockIcon(pixelRatio, dark);
+    map.updateImage(DOCK_ICON, { width, height, data });
+  }
   for (const layer of stopLayers(dark)) {
     if (!layer.paint || !map.getLayer(layer.id)) continue;
     for (const [name, value] of Object.entries(layer.paint)) map.setPaintProperty(layer.id, name, value);
@@ -375,6 +429,10 @@ export function attachTransitStops(
     thinnedBy = drawn.map((s) => s.id).join();
     const next = stopFeatures(stops, drawn);
     stations = next.stations;
+    if (!map.hasImage(DOCK_ICON) && [...stations.values()].some((s) => s.ferry)) {
+      const { width, height, data, pixelRatio } = dockIcon(ratio, darkMapOn());
+      map.addImage(DOCK_ICON, { width, height, data }, { pixelRatio });
+    }
     // Each set of lines' colours its diamond, made once.
     for (const station of stations.values()) {
       const id = stopIconId(station.colors);

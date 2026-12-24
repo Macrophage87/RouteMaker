@@ -183,7 +183,7 @@ export function BoardingCard({
           <>
             {next && (
               <>
-                <dt>{leg.bus ? t("Next bus") : t("Next train")}</dt>
+                <dt>{leg.bus ? t("Next bus") : leg.ferry ? t("Next ferry") : t("Next train")}</dt>
                 <dd>{next}</dd>
               </>
             )}

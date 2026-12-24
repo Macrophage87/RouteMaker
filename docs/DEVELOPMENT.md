@@ -9325,7 +9325,8 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     🔴 18 min", and a screen reader hears "walk 4 minutes, bikeshare 12 minutes, Red Line 18
     minutes". The marks live in one module, `lib/transitMarks.ts`, shared with the station popups:
     🚶 walk, 🚲 bike, Metro by line colour (🔴🟠🔵🟢🟡⚪), a bus "🚌C53", MARC and VRE "🚆Penn",
-    "🚆Fredericksburg", Light RailLink 🚈, Metro SubwayLink 🚇.
+    "🚆Fredericksburg", Light RailLink 🚈, Metro SubwayLink 🚇, a ferry
+    "⛴️Rockaway" (the boat alone where the line has its system's name).
   - The rider's choice goes back as `transit_option`. A stale key falls back to the quickest, with
     a note.
 - **Calendars.** Each service's days come from `calendar.txt` and `calendar_dates.txt` for 45 days

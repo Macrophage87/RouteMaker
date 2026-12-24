@@ -548,9 +548,9 @@ export const RIDE_SAFETY_SHORT = t("Ride with care: the route can have mistakes.
 
 
 
-/** A train's part (a bus stop has no exits to name). */
+/** A train's part (a bus stop or a ferry dock has no exits to name). */
 function isRailPart(part: OnwardPart | undefined): boolean {
-  return part?.kind === "transit" && !part.leg.bus;
+  return part?.kind === "transit" && !part.leg.bus && !part.leg.ferry;
 }
 
 /** Off a train, the exit is shown until the walk is this far along (lib/stationExit.ts). Our default. */

@@ -89,6 +89,8 @@ public class RideCuePlugin extends Plugin {
                 return "rm_arrow_train";
             case "bus":
                 return "rm_arrow_bus";
+            case "ferry":
+                return "rm_arrow_ferry";
             default:
                 return "ic_ride";
         }

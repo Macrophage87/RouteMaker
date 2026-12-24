@@ -27,19 +27,19 @@ import { lineMark } from "./transitMarks.ts";
 /** The station card's button that opens today's trains (lib/stationTimetable.ts, loaded on its first press). */
 export const TIMETABLE_WORD = "Timetable";
 
-/** Whether a card offers its Timetable: a commuter line shown (MARC, VRE: mode "rail") with a next train. */
+/** Whether a card offers its Timetable: a commuter line (MARC, VRE: mode "rail") or a ferry shown with a next departure. */
 export function hasTimetable(times: StationTimes | null | undefined, visibility: RailVisibility): boolean {
-  return Boolean(times && shownLines(times.lines, visibility).some((line) => line.kind === "next" && line.mode === "rail"));
+  return Boolean(times && shownLines(times.lines, visibility).some((line) => line.kind === "next" && (line.mode === "rail" || line.mode === "ferry")));
 }
 
 /** The word every timetable time carries. */
 export const SCHEDULED_WORD = "scheduled";
 /** The word every live time carries (WMATA's next trains, v0.7.0). */
 export const LIVE_WORD = "live";
-/** The list's name for a screen reader. */
-export const TIMES_LABEL = "Trains";
-/** A bus stop's list's name. */
-export const BUSES_LABEL = "Buses";
+/** The list's name for a screen reader: a station's, a bus stop's or a ferry dock's. */
+export function timesLabel(station: { bus?: boolean; ferry?: boolean }): string {
+  return station.bus ? "Buses" : station.ferry ? "Ferries" : "Trains";
+}
 /** How long an answer is kept: the server's own Cache-Control for live values (30 s). */
 export const TIMES_TTL_MS = 30_000;
 /** How long an answer with the agencies' live arrivals is kept: the server's Cache-Control for them (15 s). */
@@ -68,7 +68,7 @@ export function place(toward: string, system: string): string {
 }
 
 function noneWords(line: StationLineTime): string {
-  const vehicles = line.mode === "bus" ? "buses" : "trains";
+  const vehicles = line.mode === "bus" ? "buses" : line.mode === "ferry" ? "ferries" : "trains";
   return line.today ? `no more ${vehicles} today` : `no ${vehicles} today`;
 }
 
@@ -108,7 +108,7 @@ function lineRow(key: string, system: string, line: string, mode: string | undef
   // A line the agency gives a colour (the T's Red, Blue and Silver) is its colour's chip and its own name, "Red
   // Line", as Metro's is its 🔴: never the light rail's one 🚈 and the system's name before the line's.
   const chip = color && /^#[0-9a-f]{6}$/i.test(color) && mode !== "metro" && mode !== "bus" ? color : undefined;
-  const mark = chip && mode !== "rail" ? { mark: "", spoken: line } : lineMark(system, line, mode);
+  const mark = chip && mode !== "rail" && mode !== "ferry" ? { mark: "", spoken: line } : lineMark(system, line, mode);
   // "🚆Penn" and "🚌46" name their line in the mark; "🔴" does not, so the line's name follows it.
   const namedInMark = /[A-Za-z0-9]/.test(mark.mark);
   const startsWithTo = body.startsWith("to ");
@@ -317,15 +317,15 @@ function arrivalsOf(body: unknown): LiveArrival[] {
 
 const cache = new Map<string, { atMs: number; value: StationTimes | null }>();
 
-/** The URL for a station's times now: the station's own point, so the browser's cache serves a second look; a bus stop's buses with `bus`. */
-export function stationTimesUrl(point: LonLat, bus = false): string {
+/** The URL for a station's times now: the station's own point, so the browser's cache serves a second look; a bus stop's buses with `bus`, a dock's ferries with `ferry`. */
+export function stationTimesUrl(point: LonLat, bus = false, ferry = false): string {
   const [lon, lat] = point.map((v) => v.toFixed(5));
-  return `/api/transit/station-times?lon=${lon}&lat=${lat}${bus ? "&bus=1" : ""}`;
+  return `/api/transit/station-times?lon=${lon}&lat=${lat}${bus ? "&bus=1" : ferry ? "&ferry=1" : ""}`;
 }
 
 /** The times last fetched for a station within the minute, null for a fetch that failed, else undefined. */
-export function cachedStationTimes(point: LonLat, nowMs = Date.now(), bus = false): StationTimes | null | undefined {
-  const hit = cache.get(stationTimesUrl(point, bus));
+export function cachedStationTimes(point: LonLat, nowMs = Date.now(), bus = false, ferry = false): StationTimes | null | undefined {
+  const hit = cache.get(stationTimesUrl(point, bus, ferry));
   // An answer with live arrivals is kept as long as the server lets the browser keep it (15 s), others 30 s.
   const ttl = hit?.value?.arrivals?.length ? ARRIVALS_TTL_MS : TIMES_TTL_MS;
   return hit && nowMs - hit.atMs < ttl ? hit.value : undefined;
@@ -337,11 +337,11 @@ export function cachedStationTimes(point: LonLat, nowMs = Date.now(), bus = fals
  */
 export async function requestStationTimes(
   point: LonLat,
-  options: { fetchImpl?: FetchLike; signal?: AbortSignal; nowMs?: number; bus?: boolean } = {},
+  options: { fetchImpl?: FetchLike; signal?: AbortSignal; nowMs?: number; bus?: boolean; ferry?: boolean } = {},
 ): Promise<StationTimes | null> {
   const nowMs = options.nowMs ?? Date.now();
-  const url = stationTimesUrl(point, options.bus);
-  const cached = cachedStationTimes(point, nowMs, options.bus);
+  const url = stationTimesUrl(point, options.bus, options.ferry);
+  const cached = cachedStationTimes(point, nowMs, options.bus, options.ferry);
   if (cached !== undefined) return cached;
   const fetchImpl: FetchLike = options.fetchImpl ?? ((url, init) => fetch(url, init));
   let value: StationTimes | null = null;
