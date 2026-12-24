@@ -10,14 +10,28 @@ second blind rater took each one that moved, and the smaller move is used. A thi
 of them by half a level. The rest keep theirs with the new facts. Left out: 128 whose new count looks
 like another road's, 8 that a rater called closed to bikes, and 18 with no rater note.
 
-**Junctions.** 20,519 corners that touch a changed road, rated with the new road levels. A second
-blind rater took the 4,588 that moved a level or more, or where it was unclear which turns exist; the
-smaller move is used. Both raters agree within half a level on 98% of the turns both rated. A
-half-level move against what changed is dropped. 16,010 corners change; the hardest turn gets easier
-at 8,670 and harder at 2,255.
+**Junctions.** 20,519 corners that touch a changed road, rated with the new road levels; a second
+blind rater took the 4,588 that moved a level or more, or where it was unclear which turns exist, and
+the smaller move is used. Only 2,845 corners change: 2,492 get an easier turn. A turn changes only if it
+moves a full level or more and not against what changed. No turn is added or dropped.
+
+**Are the raters just milder?** The same raters rated 540 junctions and 598 road pieces whose facts
+did not change, drawn to match the changed ones.
+
+| | Easier | Harder | A level or more |
+|---|---|---|---|
+| Junctions, same facts (hardest turn) | 34% | 15% | 6% |
+| Junctions, new facts, before the cut | 41% | 12% | 19% |
+| Roads, same facts | 18% | 11% | 1.5% |
+| Roads, new facts | 26% | 14% | 4% |
+
+So half-level junction moves are mostly the raters, and were cut. So was going straight along
+getting a level harder, as common with the same facts (5.0%) as with new ones (4.4%). Under the final
+rule 5% of the same-facts junctions would change, against 14% here. For roads the average drift is
+0.03 of a level, but many half-level moves are still ordinary disagreement between raters.
 
 Ratings go on each corner's own nodes. Where that leaves a wide junction with different ratings, its
-corners become junctions of their own (5,342 are split), as in the re-rate of 2026-12-04.
+corners become junctions of their own (1,028 are split), as in the re-rate of 2026-12-04.
 
 ## Loading
 
