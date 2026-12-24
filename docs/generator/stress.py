@@ -27,6 +27,7 @@ REFS = Refs([
     "capitolregs",
     "pa3508",
     "pa102",
+    "balt_sidewalk",
     "namacomp",
     "furth2026",
     "md_speed_law",
@@ -736,6 +737,7 @@ AVOID = f"""  <section>
 <tr><th scope="row">Sidewalk with no bike tag, beside a 4.5 or Avoid road</th><td>LTS 3</td><td>Last resort; not on Road Bike, E-bike or Mass Ride</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag, beside a calmer road</th><td>LTS 4</td><td>Only where nothing else connects</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag in a Pennsylvania business district</th><td>{next_map("0.50.0", "Closed from the next map update", "Closed")}</td><td>State law; walked where a trail needs it (below)</td></tr>
+<tr><th scope="row">Sidewalk with no bike tag in Baltimore City</th><td>{next_map("0.50.0", "Closed from the next map update", "Closed")}</td><td>City law; walked where a trail needs it</td></tr>
 <tr><th scope="row">Short footway, crosswalk or link joining bike ways</th><td>LTS 3</td><td>Up to 33 ft to 500 ft [10 to 150 m] by kind (below)</td></tr>
 <tr><th scope="row">Informal path of 160 ft [50 m] or less joining dead ends</th><td>Walked</td><td>Directions say to walk your bike</td></tr>
 </tbody>
@@ -810,7 +812,8 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
     closed to bikes by state law {c("pa3508")}: where businesses line at least 300 ft [91 m] of a 600 ft [183 m]
     stretch, both sides added {c("pa102")}. RouteMaker works this out from OpenStreetMap, so it can miss some.
     Crosswalks, sidewalks marked open to bikes and bike routes stay open. Where a trail ends on a closed sidewalk,
-    walk your bike to the street.</p>
+    walk your bike to the street. {next_map("0.50.0", "The same update closes all of Baltimore City's sidewalks", "All of Baltimore City's sidewalks are closed")}
+    in the same way, by city law {c("balt_sidewalk")}.</p>
     <h3>Mountain-bike and dirt trails</h3>
     <p>Mountain-bike trails are closed on most ride types. Mountain Bike rides them up to the hardest level you
     choose, and so do the everyday ride types with one of Surface's MTB trail choices. Gravel and Mountain Goat ride

@@ -124,8 +124,9 @@ BUSINESS_SIDEWALK_SOURCE = (
 )
 # A state's or city's bar on riding any sidewalk (`pipeline.business_districts.banned`).
 BANNED_SIDEWALK_SOURCE = (
-    "Philadelphia Code 12-808, as the city's bicycle map states it; New York City, 34 RCNY"
-    " 4-07(c)(3); New Hampshire, our reading of RSA 265:26-a and 265:143"
+    "Baltimore City Code, Art. 31, 18-8; Philadelphia Code 12-808, as the city's"
+    " bicycle map states it; New York City, 34 RCNY 4-07(c)(3); New Hampshire, our reading of"
+    " RSA 265:26-a and 265:143"
 )
 NEXT_UPDATE = "Available after the next data update"
 

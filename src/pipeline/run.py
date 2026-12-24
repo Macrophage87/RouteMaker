@@ -5088,10 +5088,10 @@ def build_handlers(
         routes = context.way_routes
         if routes is None:
             routes = route_relations.read_routes(context.source_pbf)
-        # The sidewalks a state's or city's law bars riding on: all of them (New York City,
-        # Philadelphia, New Hampshire), or a business district's (the rest of Pennsylvania, 75
-        # Pa.C.S. 3508(b)), whose shops, offices and business land are read with the areas
-        # below. A signed bicycle route's sidewalk stays open.
+        # The sidewalks a state's or city's law bars riding on: all of them (Baltimore, New
+        # York City, Philadelphia, New Hampshire), or a business district's (the rest of
+        # Pennsylvania, 75 Pa.C.S. 3508(b)), whose shops, offices and business land are read
+        # with the areas below. A signed bicycle route's sidewalk stays open.
         opened = (
             context.bicycle_override_ways
             | context.trail_use_ways
