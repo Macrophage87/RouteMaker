@@ -13,6 +13,7 @@ import {
   ROUTE_BOTTOM_LAYER,
   BASEMAP_POIS_LAYER,
   basemapPoisFilter,
+  placeNameFilter,
   addRailStations,
   railHitFrom,
   railLayers,
@@ -231,7 +232,6 @@ test("the stations show from the zoom the map opens at, and are never hidden by 
   assert.equal((railLayers().find((l) => l.id === RAIL_LAYERS.stations) as { minzoom?: number }).minzoom, 10);
   const layer = railLayers().find((l) => l.id === RAIL_LAYERS.stations) as { layout: Record<string, unknown> };
   assert.equal(layer.layout["icon-allow-overlap"], true);
-  assert.equal(layer.layout["icon-ignore-placement"], true);
   assert.equal(layer.layout["text-field"], undefined, "a name that does not fit must not take its icon with it");
 });
 
@@ -317,6 +317,16 @@ test("the station names go over every layer but the hazard marks, the ride dots 
   assert.equal(stationNamesTarget(["route-line", "review-dots", names]) !== null, true);
 });
 
+test("from zoom 14 a name keeps clear of a station's icon, which always shows", async () => {
+  const { expression } = await import("@maplibre/maplibre-gl-style-spec");
+  const { layout } = railLayers().find((l) => l.id === RAIL_LAYERS.stations) as { layout: Record<string, unknown> };
+  assert.equal(layout["icon-allow-overlap"], true);
+  const ignores = expression.createExpression(layout["icon-ignore-placement"] as never, { type: "boolean" } as never);
+  assert.equal(ignores.result, "success");
+  const at = (zoom: number) => (ignores.value as unknown as { evaluate: (g: object) => boolean }).evaluate({ zoom });
+  assert.deepEqual([at(11.2), at(13.9), at(14), at(16)], [true, true, false, false]);
+});
+
 // One name per station (the owner, 2026-10-21: "Metros are sometimes written twice"): the base map's `pois` layer,
 // filter as the shipped package writes it, run by MapLibre's own filter code on a z14 tile's points.
 test("the base map no longer names a station the map names itself, and still names every other", async () => {
@@ -366,6 +376,34 @@ test("the base map no longer names a station the map names itself, and still nam
   assert.equal(shows(filter, "aerodrome", airfield), false, "the station names it");
   assert.equal(shows(filter, "aerodrome", [-76.9223, 38.9806]), true, "College Park Airport, no station, keeps its name");
   assert.equal(shows(filter, "station", airfield), true, "the reach is the airport's alone");
+});
+
+// The owner, 2026-12-24: "Silver Spring" twice, side by side.
+test("a town named as its station is named once from the station names' zoom; every other town keeps its name", async () => {
+  const spec = await import("@maplibre/maplibre-gl-style-spec");
+  const { withClearRoadLabels } = await import("../stressStyle.js");
+  const { layers: protomapsLayers, namedFlavor } = await import("@protomaps/basemaps");
+  const layers = withClearRoadLabels(protomapsLayers("protomaps", namedFlavor("light"), { lang: "en" }), false) as Array<{ id: string; filter?: unknown }>;
+  const spring = REAL.find((s) => s.name === "Silver Spring")!.point;
+  for (const [id, properties] of [["places_locality", { kind: "locality", kind_detail: "town" }], ["places_subplace", { kind: "neighbourhood" }]] as const) {
+    const layer = layers.find((l) => l.id === id)!;
+    const filter = placeNameFilter(layer.filter, REAL, ALL);
+    const style = { version: 8, glyphs: "https://x/{fontstack}/{range}.pbf", sources: { protomaps: { type: "vector", tiles: ["https://x/{z}/{x}/{y}.pbf"] } }, layers: [{ ...layer, filter }] };
+    assert.deepEqual(spec.validateStyleMin(style as never).map((e) => e.message), [], "a valid filter");
+    const shows = (name: string, [lon, lat]: readonly [number, number], zoom: number, by = filter) => {
+      const n = 2 ** 12;
+      const x = ((lon + 180) / 360) * n;
+      const y = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
+      const point = { x: Math.round((x % 1) * 8192), y: Math.round((y % 1) * 8192) };
+      return spec.featureFilter(by as never, "f").filter({ zoom }, { type: 1, properties: { ...properties, name }, geometry: [[point]] } as never, { z: 12, x: Math.floor(x), y: Math.floor(y) } as never);
+    };
+    const beside: [number, number] = [spring[0] + 0.004, spring[1] + 0.002];
+    assert.equal(shows("Silver Spring", beside, 12.5), false, id);
+    assert.equal(shows("Silver Spring", beside, 11.9), true, "no station names yet");
+    assert.equal(shows("Silver Spring", [spring[0] + 0.03, spring[1]], 13), true, "a mile and a half off");
+    assert.equal(shows("Woodside", beside, 13), true);
+    assert.equal(shows("Silver Spring", beside, 13, placeNameFilter(layer.filter, REAL, { metro: false, marc: false })), true, "the stations off");
+  }
 });
 
 test("National Airport's station is labelled as DC says it, and keeps WMATA's name everywhere else", () => {

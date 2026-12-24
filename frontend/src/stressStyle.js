@@ -813,7 +813,7 @@ export const ROAD_LABEL = {
   darkStrongColor: "#ffffff",
 };
 
-// A ride's street names shortened as on the cue card (lib/cueShown.ts, shortStreets): "R Street Northwest" as "R St NW"
+// The street names shortened, in a ride since 2026-10-20 and everywhere since 2026-12-24 (roadLabelField), as on the cue card (lib/cueShown.ts, shortStreets): "R Street Northwest" as "R St NW"
 // (the owner, 2026-10-20: fewer words, larger text). A style expression has no regex, so only a trailing quadrant and
 // the street type before it (or at the end) are shortened, as the cue card does; the name is the English one, else the
 // local one; a name in another script keeps the base map's own field.
@@ -866,6 +866,14 @@ export function rideRoadLabelField(base = null, name = ["coalesce", ["get", "nam
   return base === null ? short : ["case", ["all", ["!", ["has", "name:en"]], ["has", "script"]], base, short];
 }
 
+/**
+ * The street names in Plan and Go too: short (the owner, 2026-12-24), so more of them fit their block. A path's name
+ * stays as written, and one in another script the base map's own field, with its English name where it has one.
+ */
+export function roadLabelField(base) {
+  return ["case", ["any", ["==", ["get", "kind"], "path"], ["has", "script"]], base, rideRoadLabelField()];
+}
+
 /** The street names' paint, plain or with the accessibility switch on, on the light map or the dark. A path's name
  *  (the base map's `path` kind, named from zoom 15) is in the trail names' purple (TRAIL_LABEL), so a trail reads as
  *  one at every zoom. */
@@ -893,9 +901,11 @@ export function roadLabelPaint(strong = accessibilityOn(), dark = darkMapOn()) {
  * map's population_rank 9 or more: Silver Spring, Wheaton) 15 px at 8 and 17 px from 11, as the base map draws it
  * larger too. The sizes do not change in a ride (the
  * street names are what a rider reads there).
- * Only the style changes: the names, their filters and their placement are the base map's.
+ * Only the style changes: the names are the base map's, the spots nobody lives in apart (SPOT_NAME_MIN_ZOOM), and the
+ * towns are placed ahead of the water, restroom and repair icons (lib/rideLabelOrder.ts, raiseNames).
  */
-export const PLACE_LABEL_LAYER_IDS = ["places_subplace", "places_locality"];
+export const SPOT_LAYER_ID = "places_spots";
+export const PLACE_LABEL_LAYER_IDS = ["places_subplace", "places_locality", SPOT_LAYER_ID];
 export const PLACE_LABEL = {
   font: "Atkinson Hyperlegible Next ExtraBold",
   neighbourhood: {
@@ -926,6 +936,15 @@ export const PLACE_LABEL = {
 };
 
 /**
+ * A named spot or farm with no town (the tiles' kind_detail "locality" and "farm": "Elizabeths Delight", "Red Rock")
+ * looked like one, so it waits for this zoom (the owner, 2026-12-24; the zoom is our default, unmeasured), in a layer
+ * of its own under the landmarks (`pois`): "Capitol Hill" took the place of "United States Capitol".
+ */
+export const SPOT_NAME_MIN_ZOOM = 13;
+const isSpot = ["in", ["get", "kind_detail"], ["literal", ["locality", "farm"]]];
+const townFilter = (id) => ["all", ["==", ["get", "kind"], "locality"], id === SPOT_LAYER_ID ? isSpot : ["!", isSpot]];
+
+/**
  * A town's size: its ramp, or a large town's. MapLibre allows one zoom ramp, at the top, so the rank is a case at
  * each zoom of the two ramps' stops together, each ramp read there as MapLibre reads it (linear between stops).
  */
@@ -945,7 +964,7 @@ export function townLabelSize(town, largeTownRank) {
 
 /** A place name layer's paint (PLACE_LABEL), plain or with the accessibility switch on, on the light map or the dark. */
 export function placeLabelPaint(id, strong = accessibilityOn(), dark = darkMapOn()) {
-  const town = id === "places_locality";
+  const town = id !== "places_subplace";
   const kind = town ? PLACE_LABEL.town : PLACE_LABEL.neighbourhood;
   const darkColor = strong ? PLACE_LABEL.dark.strong : town ? PLACE_LABEL.dark.town : PLACE_LABEL.dark.neighbourhood;
   return {
@@ -1014,14 +1033,11 @@ export const OTHER_LABEL = {
  */
 export const HIGHWAY_LABEL_MIN_ZOOM = 14;
 const notMotorwayYet = ["any", ["!=", ["get", "kind"], "highway"], [">=", ["zoom"], HIGHWAY_LABEL_MIN_ZOOM]];
+/** The base map writes some filters in the legacy form, ["in", "kind", ...], which cannot sit in an expression. */
+const asExpression = (filter) =>
+  Array.isArray(filter) && filter[0] === "in" && typeof filter[1] === "string" ? ["in", ["get", filter[1]], ["literal", filter.slice(2)]] : filter;
 /** A base map road-label layer's filter, its motorways left out below HIGHWAY_LABEL_MIN_ZOOM. */
-function laterMotorways(filter) {
-  // The base map writes roads_labels_major's in the legacy form, ["in", "kind", ...], which cannot sit in an expression.
-  const expression = Array.isArray(filter) && filter[0] === "in" && typeof filter[1] === "string"
-    ? ["in", ["get", filter[1]], ["literal", filter.slice(2)]]
-    : filter;
-  return ["all", expression, notMotorwayYet];
-}
+const laterMotorways = (filter) => ["all", asExpression(filter), notMotorwayYet];
 
 /**
  * THE ROUTE NUMBERS. The owner, 2026-11-04: "they aren't really that important. They are mostly roads we won't use";
@@ -1117,22 +1133,26 @@ export function boundaryLayers(layer) {
  */
 export function withClearRoadLabels(layers, strong = accessibilityOn(), dark = false) {
   const pois = layers.find((layer) => layer.id === "pois");
-  const drawn = layers.flatMap((layer) => {
+  const towns = layers.find((layer) => layer.id === "places_locality");
+  const withSpots = layers.flatMap((layer) => (layer === pois && towns ? [{ ...towns, id: SPOT_LAYER_ID, minzoom: SPOT_NAME_MIN_ZOOM }, layer] : layer));
+  const drawn = withSpots.flatMap((layer) => {
     if (layer.id === BOUNDARY_LAYER_ID) return boundaryLayers(layer);
     if (ROAD_LABEL_LAYER_IDS.includes(layer.id)) {
       return {
         ...layer,
         ...(layer.id === "roads_labels_major" ? { filter: laterMotorways(layer.filter) } : {}),
-        layout: { ...layer.layout, "text-font": [ROAD_LABEL.font], "text-size": ROAD_LABEL.size },
+        layout: { ...layer.layout, "text-field": roadLabelField(layer.layout["text-field"]), "text-font": [ROAD_LABEL.font], "text-size": ROAD_LABEL.size },
         paint: { ...layer.paint, ...roadLabelPaint(strong, dark) },
       };
     }
     if (PLACE_LABEL_LAYER_IDS.includes(layer.id)) {
       const { town, neighbourhood, largeTownRank } = PLACE_LABEL;
-      const kind = layer.id === "places_locality" ? town : neighbourhood;
+      const kind = layer.id === "places_subplace" ? neighbourhood : town;
       const size = kind === town ? townLabelSize(town, largeTownRank) : neighbourhood.size;
       return {
         ...layer,
+        // As expressions, so lib/railLayer.ts can add its own to them.
+        filter: kind === town ? townFilter(layer.id) : asExpression(layer.filter),
         layout: { ...layer.layout, "text-font": [PLACE_LABEL.font], "text-size": size, "text-transform": kind.transform, "text-letter-spacing": kind.letterSpacing },
         paint: { ...layer.paint, ...placeLabelPaint(layer.id, strong, dark) },
       };
