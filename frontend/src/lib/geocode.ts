@@ -248,8 +248,8 @@ export function nameFit(place: Kinded, query: string): "asked" | "equal" | "comp
   return equal ? "equal" : completes ? "completes" : null;
 }
 
-/** A business, by its OSM tag: shops, offices and the amenities with branches. Not a market, a theater or a school, each a place of its own. */
-const BUSINESS = /^(shop|office|craft)=|=(restaurant|fast_food|cafe|bar|pub|pharmacy|clinic|bank|fuel|post_office)$/;
+/** A business, by its OSM tag: shops, offices, and the amenities, hotels and gyms with branches. Not a market, a theater or a school, each a place of its own. */
+const BUSINESS = /^(shop|office|craft)=|=(restaurant|fast_food|cafe|bar|pub|pharmacy|clinic|bank|fuel|post_office|atm|ice_cream|cinema|car_rental|dentist|doctors|hotel|motel|fitness_centre)$/;
 
 /** What a place is, for telling the branches of one business from a town and the station named for it. */
 function sortOfPlace(place: Place): string {

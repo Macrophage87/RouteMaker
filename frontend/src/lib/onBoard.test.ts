@@ -681,3 +681,30 @@ test("a last walk has arrived by the way left along it, not as the crow flies; i
   // A door off the line: 35 m to the side of the walk's end, not placed on it from where they left it.
   assert.deepEqual(walk([...upTo(100), east(84, 70), east(84, 85)]), [ARRIVED_SAID]);
 });
+
+test("a walk whose line goes round to the front: standing at the back door is arriving, waiting for a light on the way is not", () => {
+  const at = (e: number, n: number): [number, number] => [-77 + e / 86_600, 38.9 + n / 111_200];
+  // Past the building's side, round it and back: at the back door, 28 m from the end, some 200 m of the line are left.
+  const round = [[0, 0], [100, 0], [100, 60], [160, 60], [160, 0], [130, 0]].map(([e, n]) => at(e, n));
+  const part = walkPart({ coordinates: round, turns: [], to: null } as unknown as Parameters<typeof walkPart>[0])!;
+  const stand = (e: number, thenBeats: number) => {
+    let state = onwardStart([part], 0);
+    const said: string[] = [];
+    let now = 0;
+    const step = (fix: Parameters<typeof onwardStep>[3]) => {
+      const out = onwardStep([part], state, now, fix, "full");
+      state = out.state;
+      said.push(...out.said);
+    };
+    for (let x = 0; x <= e; x += 2, now += 1500) step({ point: at(x, 0), accuracyM: 6, speedMs: 1.3, headingDeg: 90, at: now });
+    // Stopped: the phone sends no fix, and only the clock ticks.
+    for (let i = 0; i < thenBeats; i += 1) {
+      now += 1000;
+      step(null);
+    }
+    return said.length;
+  };
+  assert.equal(stand(100, 20), 0, "a pause");
+  assert.equal(stand(100, 40), 1, "stood at the door");
+  assert.equal(stand(50, 90), 0, "a light farther back");
+});

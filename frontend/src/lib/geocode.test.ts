@@ -1058,6 +1058,8 @@ test("the nearest branch of a business comes first, though one far away is named
     ["CVS", "amenity", "pharmacy", "CVS Pharmacy"],
     ["Giant", "shop", "supermarket", "Giant Food"],
     ["Walmart", "shop", "supermarket", "Walmart Supercenter"],
+    ["Hampton Inn", "tourism", "hotel", "Hampton Inn Washington"],
+    ["Bank of America", "amenity", "atm", "Bank of America ATM"],
   ];
   for (const [typed, osm_key, osm_value, name] of chains) {
     const far = at(typed, "Bowie", -76.78, 38.99, { osm_key, osm_value });
