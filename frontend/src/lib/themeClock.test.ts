@@ -268,15 +268,26 @@ test("the sun is the one where the rider last was: Southwest Florida's December 
   setCoverageAreas([COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX]);
   try {
     const page = fakePage();
-    followTheme(page, fakeWindow().win, () => dc + 10 * 60_000, store, fakePhone(false));
+    const { win, events } = fakeWindow();
+    followTheme(page, win, () => dc + 10 * 60_000, store, fakePhone(false));
     assert.equal(themeIsDark(page.documentElement), true, "no spot kept: DC's sun");
+    // Under Phone's setting the page is light either way, so only the event tells a ride's map.
+    chooseTheme("phone", store);
+    events.length = 0;
+    writeLastSpot([FORT_MYERS[0], FORT_MYERS[1] + 0.1], store);
+    assert.deepEqual(events, [THEME_EVENT]);
+    store.setItem(LAST_SPOT_KEY, "");
+    chooseTheme("sun", store);
+    assert.equal(themeIsDark(page.documentElement), true);
     writeLastSpot(FORT_MYERS, store);
     assert.equal(themeIsDark(page.documentElement), false, "the first location there turns the page light at once");
     assert.equal(mapFlavourFor({ themeDark: false, onBike: true, now: dc + 10 * 60_000 }), "light", "the ride's map with it");
     assert.equal(sunDownAt(florida + 60_000), true);
     assert.ok(Math.abs(nextSunTurn(dc + 10 * 60_000)! - florida) < 2 * 60_000);
-    store.setItem(LAST_SPOT_KEY, "junk");
-    assert.equal(sunDownAt(dc + 10 * 60_000), true, "an unreadable spot: DC's sun");
+    for (const bad of ["junk", ",", "-81.87"]) {
+      store.setItem(LAST_SPOT_KEY, bad);
+      assert.equal(sunDownAt(dc + 10 * 60_000), true, `an unreadable spot (${bad}): DC's sun`);
+    }
   } finally {
     if (kept) Object.defineProperty(globalThis, "localStorage", kept);
     else Reflect.deleteProperty(globalThis, "localStorage");

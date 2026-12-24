@@ -6,13 +6,14 @@ are a lot longer than what you'd find in DC", and of the longer suburban waits, 
 needed for DC" "or the major cities". A signal in a major city takes the cities' shorter waits
 and is not weighted up in the ranking; a signal anywhere else is timed as a suburban one.
 
-A major city is an incorporated place with 100,000 people or more and 3,500 or more a square mile
-of land in the 2020 Census (both our default, unmeasured): one rule for every state, where the
-first four (the District, Baltimore City, Alexandria and Arlington) were named by hand. The size
-leaves out small towns with a dense center; the density leaves out large cities built as suburbs
-(Virginia Beach, 1,900 a square mile). The cuts keep the four and take in Pittsburgh (5,500),
-Richmond (3,800) and Norfolk (4,500); Fort Myers (86,000 people, 2,200 a square mile) stays
-suburban. Arlington, a county with no incorporated place in it, is read as one.
+A major city is an incorporated place with 100,000 people or more and 3,500 or more a square
+mile of land in the 2020 Census (both our default, unmeasured): one rule for every state, where
+the first four (the District, Baltimore City, Alexandria and Arlington) were named by hand. The
+size leaves out small towns with a dense center; the density leaves out large cities built as
+suburbs (Virginia Beach, 1,900 a square mile), though not every one (Pembroke Pines, near
+Miami). The cuts keep the four and take in Pittsburgh (5,500), Richmond (3,800) and Norfolk
+(4,500); Fort Myers (86,000 people, 2,200 a square mile) stays suburban. Arlington, a county
+with no incorporated place in it, is read as one.
 
 The District is OpenStreetMap's boundary (`core.mass_tiles.inside_dc`, border roads inside). The
 rest are the US Census Bureau's 2023 cartographic boundary files (public domain), simplified to

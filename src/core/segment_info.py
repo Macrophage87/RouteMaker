@@ -308,8 +308,7 @@ ACCESS_WORDS = {
     # Pennsylvania, 75 Pa.C.S. 3508(b) (`pipeline.business_districts`).
     "business_sidewalk": (
         False,
-        "Closed: a sidewalk in a business district, where state law bars riding a bike"
-        " (75 Pa.C.S. 3508(b))",
+        "Closed: state law bars bikes on business-district sidewalks (75 Pa.C.S. 3508(b))",
     ),
     "zoo": (False, "Closed: a National Zoo path closed to bicycles"),
     "escalator": (False, "Closed: an escalator; take a bicycle by the elevator"),

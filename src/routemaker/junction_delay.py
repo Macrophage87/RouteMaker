@@ -50,10 +50,11 @@ were. A park trail, and a roadside path whose road is not read, gives way as abo
 
 In the District a rider may treat a stop sign as a yield sign (the owner, 2026-10-20: "in
 low stress neighborhood roads in DC, bikes aren't required to stop at stop signs if there's
-no cross traffic"; DC's Safer Streets Amendment Act of 2022), so where the road given way to
-is a neighbourhood street (unclassified or residential) and the junction is in the District
-(the caller's `rolls`), the stop is a slow-and-roll at YIELD_DELAY_S. Maryland has no such
-rule, and a busier road crossed in the District is a full stop: there is cross traffic.
+no cross traffic"; DC's Safer Streets Amendment Act of 2022), and in Delaware (21 Del. C.
+4196A(c), where the road crossed has two lanes or fewer; the lanes are not checked here). So
+where the road given way to is a neighbourhood street (unclassified or residential) and the
+law allows it (the caller's `rolls`), the stop is a slow-and-roll at YIELD_DELAY_S. Maryland
+has no such rule, and a busier road crossed is a full stop: there is cross traffic.
 
 Junctions that cost something and lie within MERGE_M of the first of them along the route
 are one stop (a divided road's two carriageways, a signal's stop line and its junction):
@@ -172,7 +173,7 @@ def stop_speed_extra_s(speed_kmh: float | None) -> float:
 # about 16.5 s, rounded down to 15. The junction model's own price; the wait at a signal is
 # `signal_wait`'s.
 SIGNAL_DELAY_S = 15.0
-# A city signal (DC, Baltimore City, Alexandria, Arlington) from the owner's rides, measured
+# A city signal (`core.city_limits`) from the owner's rides, measured
 # at DC's signals on 2026-11-13: 92,843 junction passes in 2,330 rides, of them 34,156
 # straight through a signal (reports/ride-check/junction-test/junction-waits-by-band.csv,
 # outside the repository; the scripts are in reports/ride-check/code). Split by what the
@@ -271,7 +272,7 @@ AHEAD_DEG = 30.0
 # count (rolling through at 5 mph saves about a quarter of a full stop's energy) puts it
 # near 6 s at a steady effort; between the two. Inferred, not measured.
 YIELD_DELAY_S = 4.0
-# The quietest road a District stop is still a full stop for: busier than this is cross
+# The quietest road a stop taken as a yield is still a full stop for: busier than this is cross
 # traffic (Valhalla's tertiary and up).
 ROLL_MAX_BUSY_RANK = 5
 # Junctions this close along the route are one stop (metres): a divided road's median is

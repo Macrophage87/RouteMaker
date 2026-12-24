@@ -2892,13 +2892,54 @@ def _calm_sidewalks_a_trail_needs(
     return needed
 
 
+def _sidewalks_only_a_trail_reaches(ways: list, nobike: trail_closures.TrailClosures) -> set[int]:
+    """The ridden sidewalks that lead from a trail and, joined end to end, meet no open street:
+    a closed sidewalk past them is the trail's way out."""
+    from routemaker.classes import TRAIL_CLASS_HIGHWAY
+
+    run_of: dict[int, Sequence[int]] = {}
+    trails: set[int] = set()
+    streets: set[int] = set()
+    for way in ways:
+        if way.osm_id in nobike.sidewalk_rides:
+            if way.tags.get("footway") in sidewalks.CROSSWALK_KINDS:
+                streets.update(way.node_ids)
+            else:
+                run_of[way.osm_id] = way.node_ids
+        elif way.osm_id not in nobike.reasons and sidewalks.bicycle_open(way.tags):
+            trail = way.tags.get("highway") in TRAIL_CLASS_HIGHWAY
+            (trails if trail else streets).update(way.node_ids)
+    at: dict[int, list[int]] = {}
+    for osm_id, nodes in run_of.items():
+        for node in nodes:
+            at.setdefault(node, []).append(osm_id)
+    found: set[int] = set()
+    seen: set[int] = set()
+    for start in run_of:
+        if start in seen:
+            continue
+        seen.add(start)
+        joined, nodes, left = {start}, set(), [start]
+        while left:
+            for node in run_of[left.pop()]:
+                nodes.add(node)
+                for other in at[node]:
+                    if other not in seen:
+                        seen.add(other)
+                        joined.add(other)
+                        left.append(other)
+        if nodes & trails and not nodes & streets:
+            found |= joined
+    return found
+
+
 def walk_barred_sidewalks(nobike: trail_closures.TrailClosures, ways: Collection) -> None:
     """Walk the business-district sidewalks (`pipeline.business_districts`) that carry a trail,
     or a ridden link, on to the open network, so the law's closure strands no trail. A link
     reaches only 160 ft (`trail_closures.add_sidewalk_rides`); this is the further reach
     `calm_road_sidewalks` keeps, on foot."""
     ways = list(ways)
-    barred = trail_closures.barred_sidewalks(nobike, ways)
+    barred = {w for w, r in nobike.reasons.items() if r == business_districts.NO_BICYCLE}
     if not barred:
         return
     # A crosswalk already meets its road, so it needs no sidewalk to reach one.
@@ -2907,7 +2948,7 @@ def walk_barred_sidewalks(nobike: trail_closures.TrailClosures, ways: Collection
         for way in ways
         if way.osm_id in nobike.sidewalk_links
         and way.tags.get("footway") not in sidewalks.CROSSWALK_KINDS
-    }
+    } | _sidewalks_only_a_trail_reaches(ways, nobike)
     walked = _calm_sidewalks_a_trail_needs(
         ways, barred, nobike.sidewalk_rides | nobike.walk_links, links, set(nobike.reasons)
     )

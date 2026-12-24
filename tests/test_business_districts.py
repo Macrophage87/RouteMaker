@@ -189,6 +189,30 @@ def test_a_trail_ending_on_a_closed_sidewalk_is_walked_to_the_street(length_ft) 
     assert result.reasons == {13: "business_sidewalk"}
 
 
+def test_a_trail_reached_over_an_open_sidewalk_is_walked_on_to_the_street() -> None:
+    """The trail meets a sidewalk outside the district, and only the closed one goes on."""
+    trail, closed, street, _next = street_and_trail(400)
+    lead = way(14, SIDEWALK, (0, 25), (-300, 25), nodes=[2, 6])
+    trail = way(10, {"highway": "cycleway"}, (-300, 500), (-300, 25), nodes=[1, 6])
+    result = decide([trail, lead, closed, street], {11})
+    assert result.walk_links == {11}
+    assert 14 in result.sidewalk_rides
+
+
+def test_an_open_sidewalk_with_its_own_way_to_a_street_needs_no_closed_one() -> None:
+    lead = way(14, SIDEWALK, (0, 25), (-300, 25), nodes=[2, 6])
+    trail = way(10, {"highway": "cycleway"}, (-300, 500), (-300, 25), nodes=[1, 6])
+    side_street = way(15, {"highway": "residential"}, (-300, 25), (-300, -500), nodes=[6, 7])
+    result = decide([trail, lead, *street_and_trail(400)[1:], side_street], {11, 13})
+    assert result.reasons == {11: "business_sidewalk", 13: "business_sidewalk"}
+
+
+def test_a_sidewalk_mapped_as_a_path_is_walked_too() -> None:
+    trail, _closed, street, _next = street_and_trail(400)
+    path = way(11, {"highway": "path", "footway": "sidewalk"}, (0, 25), (400, 25), nodes=[2, 3])
+    assert decide([trail, path, street], {11}).walk_links == {11}
+
+
 def test_a_walk_into_a_station_may_use_a_closed_sidewalk() -> None:
     ways = [
         way(20, SIDEWALK, (0, 0), (100, 0), nodes=[1, 2]),

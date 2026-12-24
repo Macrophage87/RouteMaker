@@ -806,11 +806,10 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
     time. Mass Ride rides no sidewalks, DC's downtown sidewalks stay closed, and escalators are closed to bikes, so routes take the
     elevator.</p>
     <p id="business-sidewalks">{next_map("0.50.0", "From the next map update, sidewalks in Pennsylvania's business districts are", "Sidewalks in Pennsylvania's business districts are")}
-    closed to bikes, because state law bars riding there {c("pa3508")}. The law counts a street as a business district
-    where shops, offices and other businesses take up at least 300 ft [91 m] of any 600 ft [183 m] of it, both sides
-    added {c("pa102")}. RouteMaker measures that from the businesses and business land on OpenStreetMap, so a district
-    whose businesses are not mapped can be missed. Crosswalks stay open, and so does a sidewalk mapped as open to bikes or
-    as part of a bike route. Where a trail ends on a closed sidewalk, directions say to walk your bike to the street.</p>
+    closed to bikes by state law {c("pa3508")}: where businesses line at least 300 ft [91 m] of a 600 ft [183 m]
+    stretch, both sides added {c("pa102")}. RouteMaker works this out from OpenStreetMap, so it can miss some.
+    Crosswalks, sidewalks marked open to bikes and bike routes stay open. Where a trail ends on a closed sidewalk,
+    walk your bike to the street.</p>
     <h3>Mountain-bike and dirt trails</h3>
     <p>Mountain-bike trails are closed on most ride types. Mountain Bike rides them up to the hardest level you
     choose, and so do the everyday ride types with one of Surface's MTB trail choices. Gravel and Mountain Goat ride

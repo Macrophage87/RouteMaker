@@ -144,6 +144,8 @@ export function currentThemeChoice(): ThemeChoice {
 let inTunnel = false;
 /** followTheme's look, once started: setTunnelTheme runs it again. */
 let relook: (() => void) | null = null;
+/** `relook`, telling the map whether or not the page turned. */
+let tellMap: (() => void) | null = null;
 
 /**
  * Follow the rider's choice from now on: set the theme, then again at each sunrise and sunset when following the
@@ -176,6 +178,9 @@ export function followTheme(
   phone?.addEventListener?.("change", () => {
     if (choice === "phone") look();
   });
+  tellMap = () => {
+    if (!look()) win.dispatchEvent(new Event(THEME_EVENT));
+  };
   follower = (next) => {
     const was = choice;
     choice = next;
@@ -197,9 +202,10 @@ export function setTunnelTheme(on: boolean): void {
   relook?.();
 }
 
-/** The rider's kept spot changed (lib/openingView.ts): look again, as the sun may be up there. */
+/** The rider's kept spot changed (lib/openingView.ts): look again, as the sun may be up there. The map is told
+ * even when the page stays as it was: on the bike it follows the sun under any choice but Always light. */
 export function sunSpotMoved(): void {
-  relook?.();
+  tellMap?.();
 }
 
 /** Settings > Display > Colors: keep the rider's choice and show it at once (the page and, by the event, the map). */

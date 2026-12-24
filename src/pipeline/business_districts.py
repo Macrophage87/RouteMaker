@@ -157,10 +157,10 @@ class Frontages:
             if self._near(lon, lat) and is_business(node.tags):
                 self.points[(int(lon // POINT_CELL), int(lat // POINT_CELL))].append((lon, lat))
 
-    def _holds_business(self, ring: Sequence[tuple[float, float]]) -> bool:
+    def _holds_business(self, ring: list[tuple[float, float]]) -> bool:
         xs, ys = [p[0] for p in ring], [p[1] for p in ring]
         return any(
-            cbd.in_polygons(point, [[list(ring)]])
+            cbd.ring_holds(point, ring)
             for cx in range(int(min(xs) // POINT_CELL), int(max(xs) // POINT_CELL) + 1)
             for cy in range(int(min(ys) // POINT_CELL), int(max(ys) // POINT_CELL) + 1)
             for point in self.points.get((cx, cy), ())
