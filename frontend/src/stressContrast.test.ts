@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LIGHT } from "@protomaps/basemaps";
+import { LIGHT } from "./testSupport/lightColours.ts";
 import {
   ALLEY_MIN_ZOOM,
   BESIDE_ROAD_MIN_ZOOM,

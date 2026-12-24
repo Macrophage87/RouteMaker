@@ -39,7 +39,7 @@ import { setStressPalette } from "./lib/mapGlue.ts";
 import { ROUTE_BLUE, ROUTE_BLUE_DARK_MAP, ROUTE_CASING_CVD, ROUTE_CASING_CVD_DARK_MAP, casingOnMap, routePaint } from "./lib/routeColours.ts";
 import { DARK_PAINT, MASK_DARK, MASK_EDGE_DARK, SCENIC_DARK_COLOUR, applyDarkPaint, withDarkPaint } from "./lib/darkPaint.ts";
 import { MAP_DARK_CLASS, applyMapFlavour, basemapLayers, basemapPaintChanges, flavourColours, isDark, mapFlavourFor, nextLightChange, overlayDarkPaint, overlayLightPaint, spriteFor } from "./lib/mapFlavour.ts";
-import { COVERAGE_MASK_LAYERS } from "./lib/mapGlue.ts";
+import { coverageMaskLayers } from "./lib/mapGlue.ts";
 import { DC_MASK_LAYERS } from "./lib/dcBoundary.ts";
 import { SCENIC_CASING_LAYER, SCENIC_COLOUR, scenicCasingLayer, scenicPointLayers } from "./lib/scenicLayer.ts";
 import { OUTLINE, OUTLINE_DARK_MAP, stationIcon } from "./lib/stationIcons.ts";
@@ -124,9 +124,8 @@ test("the premise: the dark flavour has the light one's layers, ids and layout a
   assert.ok(changes.some((c) => c.id === "earth" && c.name === "fill-color"));
 });
 
-test("the dark flavour's background is its earth, so beyond the archive is as dark as the land; the light one is Protomaps' own", () => {
+test("the dark flavour's background is its earth, so beyond the archive is as dark as the land; the light one's ground is this app's (lightGround.test.ts)", () => {
   assert.equal(flavourColours("dark").background, flavourColours("dark").earth);
-  assert.deepEqual(flavourColours("light"), namedFlavor("light"));
 });
 
 test("the dark map's land is lifted off near-black (the owner, 2026-11-01: \"almost pure black\"), still darker than its roads", () => {
@@ -280,12 +279,12 @@ test("the masks darken what is outside on the dark map, and their edges are 3:1 
     assert.ok(light.has(id), id);
     for (const name of Object.keys(paint)) assert.notEqual(light.get(id)?.[name], undefined, `${id} ${name}`);
   }
-  assert.ok(COVERAGE_MASK_LAYERS.every((l) => l.id in DARK_PAINT) && DC_MASK_LAYERS.every((l) => l.id in DARK_PAINT));
+  assert.ok(coverageMaskLayers().every((l) => l.id in DARK_PAINT) && DC_MASK_LAYERS.every((l) => l.id in DARK_PAINT));
   assert.ok(SCENIC_CASING_LAYER in DARK_PAINT);
 });
 
 test("withDarkPaint: the dark paint over the layer's own on the dark map; the layer as given on the light one", () => {
-  const layer = { ...COVERAGE_MASK_LAYERS[0] };
+  const layer = { ...coverageMaskLayers()[0] };
   assert.deepEqual(withDarkPaint(layer, false), layer);
   assert.deepEqual(withDarkPaint(layer, true).paint, { ...layer.paint, ...DARK_PAINT["coverage-mask"] });
   const other = { id: "route-line", paint: { "line-color": "#123456" } };
@@ -561,7 +560,7 @@ test("the switch is in place: the base paint, the sprite, the root's class, the 
     assert.equal(darkMapOn(), false);
     assert.equal(told, 2);
     assert.equal(map.paint.get("earth|fill-color"), flavourColours("light").earth);
-    assert.equal(map.paint.get("coverage-mask|fill-color"), COVERAGE_MASK_LAYERS[0].paint["fill-color"]);
+    assert.equal(map.paint.get("coverage-mask|fill-color"), coverageMaskLayers()[0].paint["fill-color"]);
     assert.ok(!classes.has(MAP_DARK_CLASS));
     assert.equal(map.sprites.at(-1), spriteFor("https://x.example", "light"));
     assert.equal(routePaint(true, false).casingColor, ROUTE_BLUE);
@@ -580,7 +579,7 @@ test("the switch is in place: the base paint, the sprite, the root's class, the 
 test("applyDarkPaint leaves a layer not on the map alone (it takes its paint when added)", () => {
   const map = fakeMap(["coverage-edge"]);
   applyDarkPaint(map, true, overlayLightPaint());
-  assert.deepEqual([...map.paint.keys()], ["coverage-edge|line-color"]);
+  assert.deepEqual([...map.paint.keys()], ["coverage-edge|line-color", "coverage-edge|line-width"]);
 });
 
 // The labels and lines a review found still white-haloed or near-black on the dark map (the owner, 2026-11-01: battery audit).

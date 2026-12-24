@@ -1096,28 +1096,30 @@ export function coverageMask(coverage: Coverage) {
 }
 
 /**
- * The mask's two layers, bottom first, as the light map draws them: a grey
- * dark enough to read as "not here", open enough that the roads beyond stay
- * legible for someone riding in from outside; the edge is a solid dark line.
+ * The mask's two layers, bottom first, as the light map draws them: a pale
+ * grey over the land beyond, which its place names still show through, and a
+ * thin solid edge, 3:1 or more on both sides over every ground (Stephen,
+ * 2026-12-24, of the quieter edge: "I like all of these"). With the
+ * accessibility switch both are as heavy as they were (`strong`).
  * The dark map (lib/mapFlavour.ts; the owner, 2026-11-01: battery audit)
  * darkens instead, with a light edge (lib/darkPaint.ts).
  */
-export const COVERAGE_MASK_LAYERS = [
+export const coverageMaskLayers = (strong: boolean = accessibilityOn()) => [
   {
     id: "coverage-mask",
     type: "fill",
     source: COVERAGE_SOURCE_ID,
     filter: ["==", ["get", "part"], "mask"],
-    paint: { "fill-color": "#5b616b", "fill-opacity": 0.42 },
+    paint: (strong ? { "fill-color": "#5b616b", "fill-opacity": 0.42 } : { "fill-color": "#c3c6cb", "fill-opacity": 0.72 }) as Record<string, unknown>,
   },
   {
     id: "coverage-edge",
     type: "line",
     source: COVERAGE_SOURCE_ID,
     filter: ["==", ["get", "part"], "edge"],
-    paint: { "line-color": "#2f343b", "line-width": 1.5 },
+    paint: (strong ? { "line-color": "#2f343b", "line-width": 1.5 } : { "line-color": "#656c79", "line-width": 1 }) as Record<string, unknown>,
   },
-] as const;
+];
 
 /** The parts of a MapLibre map the mask uses. */
 export interface MaskMap {
@@ -1141,7 +1143,7 @@ export function addCoverageMask(map: MaskMap, coverage: Coverage): boolean {
   const label = firstBaseLabel(layers);
   const before = layers.find((layer) => layer.id === label || overlay.has(layer.id))?.id;
   // Its dark-map paint while the dark map shows (lib/darkPaint.ts; the owner, 2026-11-01: battery audit).
-  for (const layer of COVERAGE_MASK_LAYERS) map.addLayer(withDarkPaint({ ...layer }), before);
+  for (const layer of coverageMaskLayers()) map.addLayer(withDarkPaint({ ...layer }), before);
   return true;
 }
 

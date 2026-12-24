@@ -59,7 +59,7 @@ import {
   sectionFeatures,
 } from "./lib/routeColours.ts";
 import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
-import { basemapLayers as flavourLayers, mapFlavourFor } from "./lib/mapFlavour.ts";
+import { basemapLayers as flavourLayers, mapFlavourFor, repaintLightGround } from "./lib/mapFlavour.ts";
 import { useMapFlavour } from "./useMapFlavour.ts";
 import { currentThemeChoice, themeIsDark } from "./lib/themeClock.ts";
 import { withDarkPaint } from "./lib/darkPaint.ts";
@@ -2566,6 +2566,7 @@ export function MapView(props: Props) {
         const map = mapRef.current;
         if (!map || !loaded.current) return;
         setStressPalette(map, callbacks.current.when);
+        repaintLightGround(map);
         applyMileSizes(map, Boolean(callbacks.current.rideLabels));
         setRouteSections(map, callbacks.current.route, callbacks.current.stale, callbacks.current.routeColour ?? undefined, callbacks.current.legFocus ?? null);
       }),

@@ -6,7 +6,8 @@
 // is this site's own (pmtiles under /basemap/), so the canvas is never tainted and toBlob works.
 import * as maplibregl from "maplibre-gl";
 import qrcode from "qrcode-generator";
-import { layers as protomapsLayers, namedFlavor } from "@protomaps/basemaps";
+import { layers as protomapsLayers } from "@protomaps/basemaps";
+import { lightColours } from "../lib/lightGround.ts";
 import type { RouteProfile } from "../lib/api.ts";
 import type { LonLat } from "../lib/geo.ts";
 import { BASEMAP_SOURCE_ID, buildStyle } from "../lib/mapStyle.ts";
@@ -53,7 +54,7 @@ async function drawMap(w: number, h: number, route: CardRoute, padding: { top: n
   div.setAttribute("aria-hidden", "true");
   div.style.cssText = `position:fixed;left:${-w - 100}px;top:0;width:${w}px;height:${h}px;pointer-events:none;`;
   document.body.appendChild(div);
-  const style = buildStyle(window.location.origin, protomapsLayers(BASEMAP_SOURCE_ID, namedFlavor("light"), { lang: "en" }));
+  const style = buildStyle(window.location.origin, protomapsLayers(BASEMAP_SOURCE_ID, lightColours(false), { lang: "en" }));
   const line = { type: "Feature" as const, properties: {}, geometry: { type: "MultiLineString" as const, coordinates: route.pieces } };
   style.sources.card = { type: "geojson", data: line };
   const u = Math.min(w, h) / 1000;

@@ -30,7 +30,7 @@ const INTERVALS_DARK_STEPS = ["step", ["to-number", ["get", "t"], 0], "#f472b6",
 
 export const DARK_PAINT: PaintTable = {
   "coverage-mask": { "fill-color": MASK_DARK, "fill-opacity": 0.45 },
-  "coverage-edge": { "line-color": MASK_EDGE_DARK },
+  "coverage-edge": { "line-color": MASK_EDGE_DARK, "line-width": 1.5 },
   "massride-dc-mask": { "fill-color": MASK_DARK, "fill-opacity": 0.55 },
   "massride-dc-edge": { "line-color": MASK_EDGE_DARK },
   "scenic-casing": { "line-color": SCENIC_DARK_COLOUR },
