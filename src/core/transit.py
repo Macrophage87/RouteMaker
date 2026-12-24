@@ -4366,7 +4366,7 @@ def far_dock_words(dock: str) -> str:
 
 
 # A line's service note (`_idle`), always English: "VRE Manassas Line: no service at this time."
-_IDLE_NOTE = re.compile(r": no (?:(?:weekend |holiday )?service|bikes on board)\b")
+_IDLE_NOTE = re.compile(r": no (?:weekend |holiday )?service\b")
 
 
 def note_kind(note: str, plan: Plan, rules: dict[str, str]) -> str:

@@ -911,6 +911,9 @@ def test_a_line_that_does_not_run_at_weekends_drops_out_and_is_said_plainly(sche
     saturday = plan_bike(schedule, NOMA, BALTIMORE, at(2026, 10, 3, 10, 0))
     assert "MARC Camden Line: no weekend service." in saturday.notes
     assert transit.note_kind("MARC Camden Line: no weekend service.", saturday, {}) == "idle"
+    # No bikes on a train that runs changes the trip, whichever line: it is shown.
+    no_bikes = "MARC Penn Line: no bikes on board at this time."
+    assert transit.note_kind(no_bikes, saturday, {}) == "warning"
     assert not any("Camden Line" in leg.lines for o in saturday.options for leg in o.legs)
     # On a weekday the Camden Line runs, but from Washington only in the evening.
     weekday = plan_bike(schedule, NOMA, BALTIMORE, at(2026, 9, 30, 12, 0))
