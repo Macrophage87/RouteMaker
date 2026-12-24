@@ -7,11 +7,13 @@ import type { TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { ARRIVED_SAID, pointAt, type RideFix } from "./navigate.ts";
 import { CARD_STOPS_AHEAD, DWELL_S, STALE_MS, boardingGroups, moreStopsText, onBoardCardRows, onBoardWhere, lineColour, onBoardFeatures, onBoardPath, onBoardSecondsLeft, onBoardSecondsTo, laterDepartureText, lineBadge, liveForBoarding, liveNextText, lowPowerOnBoard, nextDepartureText, offLeg, onBoardLeg, onBoardRows, onBoardStart, onBoardStep, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
-import { gpsQuietHere, onwardOf, onwardResumed, onwardStart, onwardStep, onwardWhere, walkLeft, type OnwardPart } from "./onward.ts";
+import { onwardOf, type OnwardPart } from "./onward.ts";
+import { gpsQuietHere, onwardResumed, onwardStart, onwardStep, onwardWhere, walkLeft } from "./onwardFollow.ts";
 import { walkStart } from "./walkCues.ts";
 import { arrivalClock } from "./arrival.ts";
 import { englishOf, setCatalogForTest, setLanguageForTest } from "./i18n.ts";
-import { rideWhere, walkPart } from "./onward.ts";
+import { walkPart } from "./onward.ts";
+import { rideWhere } from "./onwardFollow.ts";
 import { CATALOG as AM } from "../i18n/am.ts";
 import { CATALOG as JA } from "../i18n/ja.ts";
 

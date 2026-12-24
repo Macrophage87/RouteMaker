@@ -2539,7 +2539,7 @@ test("no way ahead on the third: said plainly once, and the route is left up (th
   // RideMode keeps the U-turns with uturnStep (below); what it does with its answers is wired there.
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   // Held, off route promises no new way; the silent check never takes the gate the rider's asks need.
-  assert.match(ride, /prefsRef\.current\.verbosity, auto && !uturns\.current\.held\);/);
+  assert.match(ride, /const finds = auto && !uturns\.current\.held && /);
   assert.match(ride, /if \(check \? gate\.busy \|\| checking\.current : !gate\.begin\(Date\.now\(\)\)\) \{/);
   assert.match(ride, /announcer\.current\?\.say\(note, note === REPLAN_NO_AHEAD\)/);
   // A check that still turns round says and shows nothing.
