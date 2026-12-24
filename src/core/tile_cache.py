@@ -23,6 +23,8 @@ a drawn tile is good until then.
   api's one draw slot, and a street-level screen 20-30 s.
 - What is kept while there is room: a z15-16 tile the api draws on request,
   up to `MAX_BYTES` of them; past that the oldest go first.
+- After a road edit (`rekey_after_edit`) the tiles over the road are drawn again: from z12 on
+  request, z7-11 in the background (`core.far_tiles`), the old one served until then.
 - Stale rows (another table, another format) are deleted by `predraw` and by
   every eviction.
 """
@@ -35,6 +37,7 @@ import random
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from typing import NamedTuple
 
 import psycopg
@@ -57,15 +60,21 @@ MAX_BYTES = 256 * 1024 * 1024
 EVICT_EVERY = 64
 
 
-def get(version: str, z: int, x: int, y: int) -> bytes | None:
+# The `created_at` of a zoomed-out tile drawn before a road edit (`rekey_after_edit`): served until
+# `core.far_tiles` has drawn it again.
+BEFORE_EDIT = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def get(version: str, z: int, x: int, y: int) -> tuple[bytes, bool] | None:
+    """The tile, and whether it is current (False: drawn before a road edit)."""
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT body FROM stress_tile_cache "
+            "SELECT body, created_at > %s FROM stress_tile_cache "
             "WHERE version = %s AND z = %s AND x = %s AND y = %s",
-            [version, z, x, y],
+            [BEFORE_EDIT, version, z, x, y],
         )
         row = cursor.fetchone()
-    return None if row is None else bytes(row[0])
+    return None if row is None else (bytes(row[0]), row[1])
 
 
 def cached(version: str, z: int, x: int, y: int) -> bool:
@@ -80,7 +89,28 @@ def cached(version: str, z: int, x: int, y: int) -> bool:
         return bool(cursor.fetchone()[0])
 
 
-def put(version: str, z: int, x: int, y: int, body: bytes, also_keep: tuple[str, ...] = ()) -> None:
+def fresh(version: str, max_zoom: int) -> set[tuple[int, int, int]]:
+    """The cached tiles up to `max_zoom` drawn since the last edit that touched them."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT z, x, y FROM stress_tile_cache "
+            "WHERE version = %s AND z <= %s AND created_at > %s",
+            [version, max_zoom, BEFORE_EDIT],
+        )
+        return set(cursor.fetchall())
+
+
+def put(
+    version: str,
+    z: int,
+    x: int,
+    y: int,
+    body: bytes,
+    also_keep: tuple[str, ...] = (),
+    replace: bool = False,
+) -> None:
+    """Keep a drawn tile; `replace`, in place of the one kept."""
+    clash = "UPDATE SET body = EXCLUDED.body, created_at = EXCLUDED.created_at"
     # The body goes as a binary parameter on a server-binding cursor of Django's own
     # connection (same transaction state). Django's psycopg cursor binds on the client: it
     # spelled the body into the INSERT's text as hex, so one put of a 20 MiB tile allocated
@@ -91,7 +121,7 @@ def put(version: str, z: int, x: int, y: int, body: bytes, also_keep: tuple[str,
         cursor.execute(
             "INSERT INTO stress_tile_cache (version, z, x, y, body, created_at) "
             "VALUES (%s, %s, %s, %s, %b, clock_timestamp()) "
-            "ON CONFLICT (version, z, x, y) DO NOTHING",
+            f"ON CONFLICT (version, z, x, y) DO {clash if replace else 'NOTHING'}",
             [version, z, x, y, body],
         )
     if z > PREDRAW_MAX_ZOOM and random.randrange(EVICT_EVERY) == 0:  # noqa: S311
@@ -155,13 +185,21 @@ def covering_tiles(
 
 
 def rekey_after_edit(
-    bbox: tuple[float, float, float, float] | None, versions: dict[str, str]
+    bbox: tuple[float, float, float, float] | None,
+    versions: dict[str, str],
+    keep_far: str | None = None,
 ) -> int:
     """After a road-panel edit: delete the cached tiles that cover `bbox` under each old
     version, and re-key every other cached tile of it to the new one, so the cache stays
     warm and only the tiles the edit can have changed are drawn again. `versions` maps an
     old tag to its new tag (the stress tiles' and the Mass Ride tiles'). Returns how many
-    tiles were deleted."""
+    tiles were deleted.
+
+    The zoomed-out tiles (z7-11) of the old tag `keep_far` are marked BEFORE_EDIT instead: over a
+    city a request's 2 s cannot draw them, so deleted they stayed missing (the beta, 2026-12-24:
+    every one over DC, 148 edits after the pre-draw)."""
+    from .stress_tiles import QUIET_STREETS_MIN_ZOOM
+
     covering = covering_tiles(bbox) if bbox is not None else []
     zs = [t[0] for t in covering]
     xs = [t[1] for t in covering]
@@ -170,10 +208,18 @@ def rekey_after_edit(
     with connection.cursor() as cursor:
         for old, new in versions.items():
             if covering:
+                if old == keep_far:
+                    cursor.execute(
+                        "UPDATE stress_tile_cache SET created_at = %s WHERE version = %s "
+                        "AND z < %s AND (z, x, y) IN "
+                        "(SELECT * FROM unnest(%s::smallint[], %s::int[], %s::int[]))",
+                        [BEFORE_EDIT, old, QUIET_STREETS_MIN_ZOOM, zs, xs, ys],
+                    )
                 cursor.execute(
-                    "DELETE FROM stress_tile_cache WHERE version = %s AND (z, x, y) IN "
+                    "DELETE FROM stress_tile_cache WHERE version = %s AND z >= %s "
+                    "AND (z, x, y) IN "
                     "(SELECT * FROM unnest(%s::smallint[], %s::int[], %s::int[]))",
-                    [old, zs, xs, ys],
+                    [old, QUIET_STREETS_MIN_ZOOM if old == keep_far else 0, zs, xs, ys],
                 )
                 deleted += cursor.rowcount
             # Nothing should be under the new tag yet; whatever is would be a stale draw.
@@ -273,7 +319,7 @@ def predraw(
     """
     from pipeline.schema import MASS_WIDTH_COLUMN
 
-    from . import mass_tiles, stress_tiles
+    from . import far_tiles, mass_tiles, stress_tiles
 
     if workers is None:
         workers = settings.STRESS_PREDRAW_WORKERS
@@ -286,16 +332,17 @@ def predraw(
     if only is None:
         evict(version, also_keep=(mass_version,))
     deadline = time.monotonic() + budget_s
-    # (draw, version, z, x, y): the stress tiles, then the Mass Ride tiles.
-    tiles = [
-        (stress_tiles.render, version, *t)
-        for t in (tiles_in_coverage(max_zoom) if only is None else only)
-    ]
+    # (module, z, x, y): the stress tiles, then the Mass Ride tiles.
+    tiles = [(stress_tiles, *t) for t in (tiles_in_coverage(max_zoom) if only is None else only)]
     if only is None and MASS_WIDTH_COLUMN in optional:
         tiles += [
-            (mass_tiles.render, mass_version, *t)
-            for t in mass_tiles.tiles_over_dc(min(max_zoom, mass_tiles.MAX_ZOOM))
+            (mass_tiles, *t) for t in mass_tiles.tiles_over_dc(min(max_zoom, mass_tiles.MAX_ZOOM))
         ]
+    # The zoomed-out ones first, from a small copy of their ways (core.far_tiles).
+    far = Predrawn(0, 0)
+    if only is None:
+        far = far_tiles.redraw(deadline)
+        tiles = [t for t in tiles if t[0] is mass_tiles or t[1] > far_tiles.MAX_ZOOM]
     counts = {"drawn": 0, "cached": 0, "timed_out": 0, "reached": 0}
     lock = threading.Lock()
     stop = threading.Event()
@@ -319,12 +366,15 @@ def predraw(
 
     def draw_until_done() -> None:
         while (tile := take()) is not None:
-            draw, tag, z, x, y = tile
+            module, z, x, y = tile
+            # Read again for each: an edit re-keys the cache, and a tile kept under the tag of
+            # before it would be lost.
+            tag = module.etag_for(*stress_tiles.live_state())
             if cached(tag, z, x, y):
                 count("cached")
                 continue
             try:
-                drawn_oid, body = draw(
+                drawn_oid, body = module.render(
                     z, x, y, optional, timeout_ms=stress_tiles.PREDRAW_TIMEOUT_MS
                 )
             except stress_tiles.DrawTimedOut:
@@ -360,4 +410,9 @@ def predraw(
             left,
             budget_s,
         )
-    return Predrawn(counts["drawn"], counts["cached"], counts["timed_out"], left)
+    return Predrawn(
+        far.drawn + counts["drawn"],
+        far.cached + counts["cached"],
+        far.timed_out + counts["timed_out"],
+        far.left + left,
+    )

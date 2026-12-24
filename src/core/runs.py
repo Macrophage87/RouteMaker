@@ -72,6 +72,8 @@ STALE_AFTER = {
     # The transit timetables, a tick a night that succeeds without work for two nights after a
     # refresh: eight days is a refresh about ten days old.
     "refresh_transit_schedule": 8 * 24 * 60 * 60,
+    # The zoomed-out stress tiles, every hour: past three hours edits are not reaching them.
+    "redraw_far_tiles": 3 * 60 * 60,
 }
 
 # How long a run row is kept. The five-minute tasks alone write about 105,000

@@ -212,8 +212,8 @@ DRAW_TIMEOUT_MS = 2000
 
 # The pre-draw's own limit per tile. It runs right after the swap, not during one, but must end
 # inside a swap's 35 s of tries (pipeline.swap) should the two meet. A tile it gives up on stays
-# missing, as the 2 s above will not draw it either. 30 s is our default, unmeasured (20 s until
-# v0.48.2, when z7-10 tiles over DC were missing on the beta).
+# missing until the next pre-draw or, at z7-11, the next hour (core.far_tiles). 30 s is our
+# default, unmeasured.
 PREDRAW_TIMEOUT_MS = 30_000
 
 # What a refused or cut-off draw asks the client to wait.
@@ -825,9 +825,42 @@ def zoomed_out_where(level: Level, optional: frozenset[str]) -> tuple[str, list[
     return where, extra
 
 
-def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = False) -> str:
+def drawn_where(level: Level, optional: frozenset[str]) -> str:
+    """The ways the level draws, over the segment table as `s`."""
+    where = level.where or "true"
+    if level.predicate is not None:
+        where, _ = zoomed_out_where(level, optional)
+        if STRAY_ZOOM_COLUMN in optional:
+            # A stray bit of what this zoom draws ("These bits too": `pipeline.bike_network`).
+            where = f"({where}) AND s.{STRAY_ZOOM_COLUMN} < {level.min_zoom}"
+        if MTB_ONLY_COLUMN in optional:
+            # Every mountain-bike trail at every zoom (ZOOMED_OUT_MTB): the map draws them this far
+            # out only in the Mountain Bike ride type, and every other ride type leaves them out.
+            where = f"({where}) OR {ZOOMED_OUT_MTB}"
+    # Only a road is drawn: a public road a bicycle may not use is left to the
+    # base map ("You can just leave the public roads where bikes aren't allowed
+    # as unmarked, using the base map", OWNER-DECISIONS 89), and a way no
+    # typical rider could use is not drawn (80, 82, 88). On a table without
+    # the column the motorways are what the classifier recorded as motor-only.
+    if MAP_CLASS_COLUMN not in optional:
+        return f"({where}) AND NOT {MOTOR_ONLY_RULE}"
+    # An alley is carried only at street level, marked `alley`, where the
+    # map draws it only from close in, faint (OWNER-DECISIONS 100).
+    if level.merged:
+        return f"({where}) AND s.{MAP_CLASS_COLUMN} = 'road'"
+    return f"({where}) AND s.{MAP_CLASS_COLUMN} IN ('road', 'alley')"
+
+
+def tile_sql(
+    level: Level,
+    optional: frozenset[str] = frozenset(),
+    clip: bool = False,
+    table: str | None = None,
+) -> str:
     """The level's query, carrying the optional columns in `optional` too, and
-    with `clip`, drawing only what lies inside the coverage box."""
+    with `clip`, drawing only what lies inside the coverage box. `table`: read in place of
+    the live one (`core.far_tiles`)."""
+    table = table or _table()
     template = _MERGED_DENSE if level.dense else _MERGED if level.merged else _PER_SEGMENT
     carried = {name: f"s.{column}" for name, column in PROPERTIES.items()}
     if TRAIL_BRIDGE_COLUMN in optional:
@@ -861,16 +894,10 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
             tag = f"s.{TRAIL_TAGS_COLUMN} ->> '{key}'"
             carried[name] = f"CASE WHEN s.{MTB_LEVEL_COLUMN} IS NOT NULL THEN {tag} END"
     if level.predicate is not None:
-        where, extra = zoomed_out_where(level, optional)
-        if STRAY_ZOOM_COLUMN in optional:
-            # A stray bit of what this zoom draws ("These bits too": `pipeline.bike_network`).
-            where = f"({where}) AND s.{STRAY_ZOOM_COLUMN} < {level.min_zoom}"
-        if MTB_ONLY_COLUMN in optional:
-            # Every mountain-bike trail at every zoom (ZOOMED_OUT_MTB): the map draws them this far
-            # out only in the Mountain Bike ride type, and every other ride type leaves them out.
-            where = f"({where}) OR {ZOOMED_OUT_MTB}"
-            extra = [*extra, ZOOMED_OUT_MTB]
         if has_car_free:
+            extra = popular_and_calm(level, optional)
+            if MTB_ONLY_COLUMN in optional:
+                extra.append(ZOOMED_OUT_MTB)
             # A road closed to cars at set times is in a zoomed-out tile that
             # would not otherwise hold it only for those times: it carries them
             # as `car_free_only`, and the map draws it only in one of them. A
@@ -880,24 +907,10 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
             carried["car_free"] = f"CASE WHEN {kept} THEN {expression} END"
             # IS NOT TRUE: a term is null where the road has no such figure (`calm_run_m`).
             carried["car_free_only"] = f"CASE WHEN ({kept}) IS NOT TRUE THEN {expression} END"
-    else:
-        where = level.where or "true"
-    # Only a road is drawn: a public road a bicycle may not use is left to the
-    # base map ("You can just leave the public roads where bikes aren't allowed
-    # as unmarked, using the base map", OWNER-DECISIONS 89), and a way no
-    # typical rider could use is not drawn (80, 82, 88). On a table without
-    # the column the motorways are what the classifier recorded as motor-only.
+    where = drawn_where(level, optional)
     carried.pop("map_class", None)
-    if MAP_CLASS_COLUMN in optional:
-        # An alley is carried only at street level, marked `alley`, where the
-        # map draws it only from close in, faint (OWNER-DECISIONS 100).
-        if level.merged:
-            where = f"({where}) AND s.{MAP_CLASS_COLUMN} = 'road'"
-        else:
-            where = f"({where}) AND s.{MAP_CLASS_COLUMN} IN ('road', 'alley')"
-            carried["alley"] = f"CASE WHEN s.{MAP_CLASS_COLUMN} = 'alley' THEN true END"
-    else:
-        where = f"({where}) AND NOT {MOTOR_ONLY_RULE}"
+    if MAP_CLASS_COLUMN in optional and not level.merged:
+        carried["alley"] = f"CASE WHEN s.{MAP_CLASS_COLUMN} = 'alley' THEN true END"
     if level.dense:
         carried["dense"] = DENSE_RULE
     geometry = f"ST_ClipByBox2D(s.geometry, {_COVERAGE_BOX})" if clip else "s.geometry"
@@ -921,14 +934,14 @@ def tile_sql(level: Level, optional: frozenset[str] = frozenset(), clip: bool = 
             columns=", ".join(f"{expression} AS {n}" for n, expression in name_columns.items()),
             group_by=", ".join(name_columns.values()),
             name=name,
-            table=_table(),
+            table=table,
             geometry=geometry,
             coverage=coverage,
             where=" AND ".join(named),
         )
         names_tile = _NAMES_TILE
     return template.format(
-        table=_table(),
+        table=table,
         cell=DENSE_CELL_M,
         where=where,
         geometry=geometry,
@@ -951,10 +964,11 @@ def render(
     y: int,
     optional: frozenset[str] = frozenset(),
     timeout_ms: int | None = None,
+    table: str | None = None,
 ) -> tuple[int, bytes]:
     """(the live table's oid, the tile's bytes) for a tile inside the zooms
     served, drawn under a `timeout_ms` statement timeout (DRAW_TIMEOUT_MS if
-    none is given)."""
+    none is given). `table`: drawn from it, and its oid (`tile_sql`)."""
     if timeout_ms is None:
         timeout_ms = DRAW_TIMEOUT_MS
     level = level_for(z, optional)
@@ -986,7 +1000,7 @@ def render(
             # draw it was for (a synthetic downtown z13 tile, 2026-10-21: 400 ms with it,
             # 45 ms without).
             cursor.execute("SELECT set_config('jit', 'off', true)")
-            cursor.execute(tile_sql(level, optional, clip), params)
+            cursor.execute(tile_sql(level, optional, clip, table), params)
             oid, tile = cursor.fetchone()
     except OperationalError as error:
         if getattr(error.__cause__, "sqlstate", None) == "57014":  # query_canceled
@@ -1133,7 +1147,10 @@ def stress_tile(request, z: int, x: int, y: int) -> HttpResponse:
         return _tile_response(b"", status=304, etag=etag)
     cached = tile_cache.get(etag, z, x, y)
     if cached is not None:
-        return _tile_response(cached, etag=etag)
+        # A zoomed-out tile from before an edit goes without its tag: a browser holding the tag
+        # would be told the redrawn tile is the one it has.
+        body, current = cached
+        return _tile_response(body, etag=etag if current else None)
     held, refusal = ratelimit.acquire(request, ratelimit.TILES_IN_FLIGHT)
     if refusal is not None:
         refusal["Cache-Control"] = "no-store"

@@ -142,6 +142,13 @@ JUNCTION_FACTS_CHECK_TIMEOUT_S = 45 * 60
 TRANSIT_REFRESH_CRON = "17 5 * * *"
 TRANSIT_REFRESH_TIMEOUT_S = 28 * 60
 
+# The zoomed-out stress tiles a road edit left behind, or that are missing (core.far_tiles): every
+# hour, at 53 past, clear of the backup and the hour's other jobs. An hour with none due reads
+# nothing. Our defaults, unmeasured on the beta.
+FAR_TILES_CRON = "53 * * * *"
+FAR_TILES_BUDGET_S = 15 * 60
+FAR_TILES_TIMEOUT_S = 20 * 60
+
 # The closures on riders' saved routes (v0.7.0 closures; core.saved_route_alerts): every fifteen
 # minutes, seven minutes after the closures' refresh, so it reads what that refresh stored.
 SAVED_ROUTE_CLOSURES_CRON = "7-59/15 * * * *"
@@ -1407,6 +1414,24 @@ def refresh_transit_schedule(timestamp: int) -> None:
         run.detail = run_with_deadline(
             refresh_if_due, TRANSIT_REFRESH_TIMEOUT_S, "refresh_transit_schedule"
         )
+        run.save(update_fields=["detail"])
+
+
+@app.periodic(cron=FAR_TILES_CRON)
+@app.task(name="redraw_far_tiles", queue="maintenance", queueing_lock="redraw_far_tiles")
+def redraw_far_tiles(timestamp: int) -> None:
+    """Draw again the zoomed-out stress tiles a road edit left behind, and any missing one
+    (core.far_tiles). Not retried: the next hour is the retry."""
+    from core import far_tiles
+    from core.runs import record, run_with_deadline
+
+    with record("redraw_far_tiles") as run:
+        result = run_with_deadline(
+            lambda: far_tiles.redraw(time.monotonic() + FAR_TILES_BUDGET_S),
+            FAR_TILES_TIMEOUT_S,
+            "redraw_far_tiles",
+        )
+        run.detail = f"Zoomed-out stress tiles: {result.summary()}."
         run.save(update_fields=["detail"])
 
 

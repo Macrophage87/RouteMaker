@@ -1770,6 +1770,15 @@ oldest out first. Rows for an older table or tile format are deleted by the
 next pre-draw or eviction. The table is left out of the nightly dump; it
 refills itself.
 
+**The zoomed-out tiles** (z7-11, `core/far_tiles.py`) are drawn in the background, never in time on
+request over a city: each one drawn from the live table reads the whole table twice (2.7 GB for a
+1.4 GB table, on a made-up table of 1.4 million segments, 2026-12-24), and the beta's database has
+1 GiB. So the table is read once, 128 MB at a time, into a temporary table of the ways these tiles
+draw (41 MB there), and every tile is drawn from that. The pre-draw does this first, and the
+worker's `redraw_far_tiles` does it at 53 minutes past every hour for tiles that are missing or
+older than a road edit, reading nothing when none is. Its run row says how many it drew; its
+alert window is three hours.
+
 **The Mass Ride tiles** (`GET /tiles/mass/{z}/{x}/{y}.pbf`, `core/mass_tiles.py`;
 OWNER-DECISIONS 415, 417, 418) share this cache under their own ETag,
 `W/"mass-<oid>+fmw-<boundary digest>-v2"` (33 characters with a ten-digit oid; never
@@ -2020,15 +2029,17 @@ change applies at once; nothing waits for a rebuild except what is listed below.
 4. writes a `stress_edit` row (every touched column before and after: the audit log keeps no
    copy of a row) and one `audit_log` entry (`stress_edit` or `stress_edit_undo`);
 5. bumps the live table's edit generation (`live_edit_generation`, keyed by the table's oid)
-   and deletes only the cached tiles covering the road at z7-16 (plus a tile's margin), for the
-   stress and the Mass Ride tiles, re-keying the rest to the new tag so the cache stays warm.
+   and deletes only the cached tiles covering the road (plus a tile's margin), for the stress
+   tiles at z12-16 and the Mass Ride tiles, re-keying the rest to the new tag so the cache stays
+   warm. The z7-11 stress tiles over the road are served as they were, without an ETag, until the
+   hourly redraw ("The zoomed-out tiles", under "The stress tiles").
 
 The edit generation is in the tile ETag (`W/"stress-<oid>+<letters>-e<generation>-v8"`), so a
 browser's revalidation is never answered 304 for a changed tile. Other riders' browsers keep a
 tile for five minutes (`stress_tiles.MAX_AGE_S`, OWNER-DECISIONS 460.6); the editor's own map
 asks for every tile again under `?rev=<generation>` (the server ignores the parameter).
 
-**What is at once:** the stress tiles, the road panel, the route description and RouteMaker's
+**What is at once:** the stress tiles from z12 (z7-11 within about an hour), the road panel, the route description and RouteMaker's
 own ranking (all read the live table at route time). **What waits for the next rebuild:**
 Valhalla's edge costs (the Lua transform runs at graph build), the z12-13 ride layer
 (`calm_run_m`) and the zoomed-out trail runs, and the Mass Ride capacity layers. The panel says

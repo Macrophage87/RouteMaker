@@ -662,9 +662,10 @@ def _summary(before: dict, after: dict) -> str:
 def bump_generation(schema: str, ways: list[int]) -> int:
     """Bump the live table's edit generation and refresh the cached tiles over `ways`.
 
-    Deletes only the cached tiles covering the ways (plus a tile's margin) at every zoom,
-    for the stress tiles and the Mass Ride tiles that share the cache, and re-keys the rest
-    to the new generation so the cache stays warm.
+    Deletes only the cached tiles covering the ways (plus a tile's margin), for the stress tiles
+    and the Mass Ride tiles that share the cache, and re-keys the rest to the new generation so
+    the cache stays warm. The zoomed-out stress tiles over them stay until the hourly redraw
+    (`core.far_tiles`).
     """
     oid, optional, generation = stress_tiles.live_state()
     if oid is None:
@@ -673,16 +674,15 @@ def bump_generation(schema: str, ways: list[int]) -> int:
 
     row, _ = LiveEditGeneration.objects.select_for_update().get_or_create(table_oid=oid)
     new = row.generation + 1
+    before = stress_tiles.etag_for(oid, optional, row.generation)
     versions = {
-        stress_tiles.etag_for(oid, optional, row.generation): stress_tiles.etag_for(
-            oid, optional, new
-        ),
+        before: stress_tiles.etag_for(oid, optional, new),
         mass_tiles.etag_for(oid, optional, row.generation): mass_tiles.etag_for(oid, optional, new),
     }
     row.generation = new
     row.updated_at = timezone.now()
     row.save(update_fields=["generation", "updated_at"])
-    tile_cache.rekey_after_edit(_bbox(schema, ways), versions)
+    tile_cache.rekey_after_edit(_bbox(schema, ways), versions, keep_far=before)
     return new
 
 
