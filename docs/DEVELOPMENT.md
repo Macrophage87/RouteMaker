@@ -9419,6 +9419,8 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   - `missedStop` says once that a stop seems past, or not reached yet, after `MISSED_MS` (15 s) of good fixes
     `MISSED_M` (400 m) from the way on. It asks for no route. Past `OFF_LINE_M` (600 m) from the line
     (`lib/onBoard.ts`), the timetable moves nothing.
+  - Boarded at another of its stops (`onNextLeg`: past its first stop, over 150 m from the walk's line), nothing is missed, and it is
+    followed at the walk's end or its time over. A train's walk is over by its time within `STATION_QUIET_M` (250 m) of the station.
   - The pick-up dock's count (`lib/dockWatch.ts`) is asked at the first fix, each minute, and once more within
     `NEAR_DOCK_M` (100 m), and shown on the card.
 - **Bus stop names.** The feed writes "M St NW+31 St NW"; `core.transit.bus_stop_name` makes it
@@ -10830,12 +10832,13 @@ added; every figure below is our default, unmeasured.
   goes by the timetable from the planned departure.
 - **Closures and turns** (`navigate.ts` `closureAt`): a closure the route goes round (`Cue.parts`, a work zone with no
   length), or one starting within `CLOSED_AFTER_TURN_M` (150 m) past a turn, is said with that turn's first warning
-  and shown on its small line, never in the turn's place.
+  and shown on its small line, never in the turn's place. That sentence is kept as a safety warning is; past the turn, the closure alone.
 - **The wrong way** (`wrongWay`): off route by riding back along the line (`backAtM`, or `backing`, near fixes going
   back in a row). **No fixes at all**: `GPS_SILENT_MS` (10 s) after the last one from a moving rider, the silence is
   weighed as a rough fix (`RideMode.tsx` `checkSilence`); never standing still, hidden in a browser, or on transit.
+  Nor for `STILL_MS` (3 min) after a good fix under `STILL_BRAKING_MS` (4 m/s), a likely red light; past that the note, with no turn estimated.
 - **Legs drawn by hand** (`drawn_legs`): one cue, "No directions for the next ...", and off route only `DRAWN_OFF_M`
-  (300 m) from the straight line.
+  (300 m) from the straight line. Only its own end waits for the rider to be at the place; other legs' stops and the end do not.
 - **A walk's turns** (`walkCues.ts` `turnsAlong`) go on the leg their own point is on, in the API's order, since a
   walk may double back a few feet beside itself. The last walk has arrived with 25 m of it left, or the fix's accuracy up
   to 40 m; within 40 m as the crow flies counts only off the walk's line or on a fix over 50 m (`onwardFollow.ts`). No walk after the line is over with a crossing or turn
