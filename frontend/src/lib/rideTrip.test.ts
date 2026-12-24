@@ -128,7 +128,7 @@ test("Start ride is offered on a Bikeshare plan and on a transit plan's riding l
   assert.match(panel, /const rideable = rideableRoute\(route\);/);
 });
 
-test("an option with no ride says which option rides, in Start's place, with no stress bar (P10)", () => {
+test("an option with no ride says which option rides (P10; in Start's place, with no stress bar: tripFigures.test.tsx)", () => {
   const option = (o: Partial<TransitOption>): TransitOption => ({ key: "k", label: "", total_s: 0, minutes: 30, direct: false, chosen: false, ...o });
   const walkLeg = { mode: "walk", minutes: 4 };
   const metro = { mode: "metro", minutes: 25, system: "Metro", lines: ["Red Line"] };
@@ -146,9 +146,6 @@ test("an option with no ride says which option rides, in Start's place, with no 
   // An option that rides, and a route that is not a transit trip, have no such line.
   assert.equal(noBikeLine(line({ transit: { ...PLAN, options } })), null);
   assert.equal(noBikeLine(BIKESHARE), null);
-  const panel = readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /const segments = capacity \|\| noBike \? \[\] : stressSegments\(route\.stress_m, route\.stress_spans\);/);
-  assert.match(panel, /\) : noBike \? \(\s*<p className="hint no-bike-line">\{noBike\}<\/p>/);
 });
 
 test("the phone app offers Start ride at any length; a browser stops at RIDE_MAX_M (Stephen, 2026-10-18: a 37 mi saved route)", () => {

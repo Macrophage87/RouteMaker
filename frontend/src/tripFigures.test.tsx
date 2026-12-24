@@ -98,3 +98,18 @@ test("a walk step's icon is the walker, not a head and shoulders", async () => {
   assert.equal(icon.querySelectorAll("circle").length, 1);
   assert.equal(icon.querySelector("circle")!.getAttribute("cy"), /cy="(\d+)"/.exec(ICON_PATHS.walk)![1]);
 });
+
+test("an option with no ride says so in Start's place, and it and a Mass Ride show no stress bar", async () => {
+  const bars = (screen: Awaited<ReturnType<typeof card>>) => screen.container.querySelectorAll(".stress-main").length;
+  const plain = await card("go", route({}));
+  assert.equal(bars(plain), 1);
+  await plain.unmount();
+  const trip = walkTrip(true).transit!;
+  const none = await card("go", route({ transit: { ...trip, mode: "bikeshare-transit", steps: trip.steps.map((step) => ({ ...step, route_line: false })) } }));
+  assert.equal(bars(none), 0);
+  assert.equal(none.container.querySelector(".no-bike-line")?.textContent, "No bike on this option.");
+  assert.equal(none.container.querySelector(".start-button"), null);
+  await none.unmount();
+  const mass = await card("go", route({ stress_spans: [{ from_m: 0, to_m: 7435, tier: 2, facility: "none", rpm: 90 }] }));
+  assert.equal(bars(mass), 0);
+});
