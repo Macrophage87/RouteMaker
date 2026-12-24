@@ -4561,9 +4561,9 @@ area goes to level 4, add its closure sources:
   county parks, trail groups, counties' and cities' road closures, the state DOT's district pages.
   The page must list its closures in plain HTML; list a bot-screened or script-drawn page as left
   out, with why. Give the page's final address: the agent follows no redirect to another host.
-  Read the site's robots.txt first, and leave out a page it bars to our reader
-  (`RouteMaker-closures`) or to `Claude-User`: the agent passes the page's text to Claude. A site
-  that bars only `ClaudeBot`, Anthropic's training crawler, may be read (the owner, 2026-12-24).
+  Read the site's robots.txt first, and leave out a page it bars to `RouteMaker-closures` or to
+  `Claude-User`: the agent passes the text to Claude (the owner, 2026-12-24). Bars on `ClaudeBot`
+  (his pick) and `Claude-SearchBot` (our reading of it), Anthropic's other crawlers, don't count.
 - **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
   (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
   owner (docs/SOURCES.md, "Work zones"). Name it in `NAMES`, and in `SOURCE_STATES` with its
