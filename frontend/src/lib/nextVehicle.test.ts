@@ -141,14 +141,10 @@ test("the map's mark: its point, its name in words, its kind's badge", () => {
   assert.match(map, /setAttribute\("role", "img"\)/);
 });
 
-test("Ride mode shows it at the boarding, through the ride's polite outputs; no new control", () => {
-  const ride = src("RideMode.tsx");
-  // Until boarded (2026-11-02: the on-board stops take over from there).
-  assert.match(ride, /<NextVehicleLine ask=\{trip\?\.boarding \?\? null\} waiting=\{ride\.arrived && toBoard\} announce=\{notify\}/);
+test("the line is no new control nor live region (asked for at each boarding: RideTransitParts.test.tsx)", () => {
   const line = src("NextVehicleLine.tsx");
   assert.doesNotMatch(line, /<button|checkbox|aria-live|role="status"/);
   assert.match(line, /clearInterval/);
-  assert.match(src("lib/rideTrip.ts"), /askOf\(steps\[boardAt\]\)/);
   assert.match(src("App.tsx"), /nextVehicle=\{riding \? \(rideView\?\.vehicle \?\? null\) : null\}/);
 });
 
