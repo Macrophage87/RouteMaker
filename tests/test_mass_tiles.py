@@ -278,10 +278,8 @@ class TestCaching:
         road(live, 1, WHITE_HOUSE, east_of(WHITE_HOUSE))
         first = client.get(url(*tile_of(*WHITE_HOUSE, 13)))
         oid, optional = stress_tiles.live_table()
-        assert (
-            tile_cache.get(mass_tiles.etag_for(oid, optional), *tile_of(*WHITE_HOUSE, 13))
-            == first.content
-        )
+        kept = tile_cache.get(mass_tiles.etag_for(oid, optional), *tile_of(*WHITE_HOUSE, 13))
+        assert kept == (first.content, True)
 
     def test_neither_tile_set_evicts_the_other(self, segment_schemas):
         oid, optional = stress_tiles.live_table()
@@ -290,7 +288,9 @@ class TestCaching:
         tile_cache.put(stress, 12, 1, 1, b"s")
         tile_cache.put('W/"stress-1-v1"', 12, 1, 1, b"old")
         tile_cache.evict(stress, also_keep=(mass,))
-        assert tile_cache.get(mass, 12, 1, 1) == b"m" and tile_cache.get(stress, 12, 1, 1) == b"s"
+        assert tile_cache.get(mass, 12, 1, 1) == (b"m", True) and tile_cache.get(
+            stress, 12, 1, 1
+        ) == (b"s", True)
         assert tile_cache.get('W/"stress-1-v1"', 12, 1, 1) is None
 
     def test_a_stress_tile_drawn_on_request_does_not_evict_the_mass_tiles(
@@ -308,7 +308,7 @@ class TestCaching:
         z = tile_cache.PREDRAW_MAX_ZOOM + 1
         assert features(client, z, kind="stress").features
         assert tile_cache.get('W/"stress-1-v1"', 12, 1, 1) is None, "the eviction ran"
-        assert tile_cache.get(mass, 12, 1, 1) == b"m"
+        assert tile_cache.get(mass, 12, 1, 1) == (b"m", True)
 
     def test_the_predraw_draws_the_districts_tiles_too(self, segment_schemas, monkeypatch):
         live, _ = segment_schemas
