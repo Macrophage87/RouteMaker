@@ -2524,12 +2524,17 @@ last refresh. If it is three days old, or there is none (the first night after a
 restore), it fetches every feed in `src/core/transitdata/systems.json`, builds each by itself in its
 own process, and stores the result in the database (`core.transit_refresh`; the `transit-schedule` and
 `transit-refresh` rows of `bikeshare_feed_cache`, which no dump or data shipment carries). It took
-31 s for 51 feeds on 2026-12-23, without WMATA's. The largest process, the merge, takes 231 MB where
-there is a file as well as a stored schedule and 167 MB where there is one of them (a 13 MB schedule,
-Metrobus' part made up from other agencies'); Metrobus' build takes 178 MB (all measured on a cloud
-machine). The stored schedule is 2.8 MB with WMATA's.
+31 s for 51 feeds on 2026-12-23, without WMATA's. Each process may take 512 MB
+(`transit_refresh.MEMORY_BYTES`). The largest is a big feed's build: 178 MB for Metrobus, 285 MB for
+Boston's MBTA. The merge holds one agency at a time: 82 MB on today's 36,827 stops with a file as well
+as a stored schedule, 147 MB on 204,841 (all measured on a cloud machine, 2026-12-24). The stored
+schedule is 2.8 MB with WMATA's, and 13 MB on 204,841 stops.
 WMATA's feeds need `WMATA_API_KEY` in `.env`, the key the live trains use. The api sees a new
-schedule within a minute.
+schedule within a minute: one worker packs it into a file in the container's `/tmp` (about the size
+of the JSON), which takes that one request a second or so longer, and all of them then read that file
+(docs/DEVELOPMENT.md, "The transit timetable in the api's memory"). "The transit schedule is not
+packed" in the api's log means that file could not be written: transit works, but each worker holds
+the whole schedule again, so free disk space on the host.
 
 - **A failed feed does not lose its agency.** Where it fails, is broken, empty or too big, or has
   ended, the timetable held is kept, up to its own feed's last day. The run row and the

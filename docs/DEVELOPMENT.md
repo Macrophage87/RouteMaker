@@ -5265,6 +5265,49 @@ were retired for passing the then 150 MB limit before, and none now.
 19 times does not fit the api's 2 GiB with the rest of the app: it needs the rows' own fields in
 arrays too, a file built once and mapped into memory, or a table. Tests: tests/test_compact.py.
 
+### The transit timetable in the api's memory (2026-12-24)
+
+The schedule (docs/OPERATIONS.md, "Transit schedule") changes every three days under a running api,
+so it cannot be loaded once in the master as the data above is. It is **packed** instead
+(`core.transit_pack`): one file in the container's temporary folder
+(`/tmp/routemaker-transit-<uid>/*.pack`), which each worker maps. The kernel keeps one copy of the
+pages in use for all of them, and can drop them when memory is short.
+
+- **Who packs.** The master, before the first fork (`transit.preload` in `SHARED_LOADS`), and keeps
+  nothing. After that, the first worker to see a new schedule (`transit._packed`) packs it in that
+  request, under a lock; the others go on with the one they have, then map the new one. The last two
+  packs are kept; one that is deleted lives until its last reader lets go.
+- **What a worker holds.** `Schedule.stops` and `Schedule.patterns` read like lists, but a `Stop` or
+  `Pattern` is made when asked for, and the last 4,096 stops and 1,024 patterns are kept (our
+  defaults). **Do not loop over all of either in a request:** ask `near`, `at_stop`, `serves`,
+  `stop_by_id` or `rail_stops`, which read the pack's own indexes. The timetables not in force that
+  day are left out by a `View`, which copies nothing.
+- **What is stored has not changed**: the same JSON, in the row and the file, so an earlier version
+  reads it after a rollback, and this one reads what an earlier version stored. A pack is only this
+  container's cache; its name holds a sum of the code that made it.
+- **Where it cannot be packed** (no disk space, a folder others can write to, a file whose rows are
+  not together by system) the schedule is held as plain lists, as before, and the log says
+  "the transit schedule is not packed".
+
+A new field on `Stop` or `Pattern` goes in three places in `core.transit`: `_stop` or `_pattern`,
+the row `pack` writes, and `_packed_stop` or `_packed_pattern`. tests/test_transit_pack.py compares
+every answer of a packed schedule with one held as lists; give its feed the new field so that a
+missed one fails there.
+
+Measured locally: a master and 7 workers, 60 own-bike plans in each with their cards and map stops,
+a stub router. Today's schedule is the public feeds' (36,827 stops, 10 MB of JSON, without WMATA's);
+the big one has 204,841 stops (58 MB): four more copies of it, moved, and the real SEPTA and MBTA
+bus feeds.
+
+| | Today, before | Today, now | 5 times, before | 5 times, now |
+|---|---|---|---|---|
+| Each worker's own memory | 70 MB | 20 to 28 MB | 397 MB | 42 to 44 MB |
+| All 8 processes, the app too, without file pages | 610 MB | 291 MB | 2,898 MB | 429 MB |
+| Reading a new schedule | 1.2 s in every worker | 1.2 s in one | 8 s in every worker | 6 s in one |
+
+At five times the stops every worker was over `GUNICORN_RECYCLE_OWN_MB` (250) and the api over its
+2 GB.
+
 ### Logs and the rider's position (OWNER-DECISIONS 395, 401)
 
 395 says the rider's position is "never stored or logged beyond the route request, like any

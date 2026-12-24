@@ -2334,25 +2334,36 @@ def test_a_system_whose_feed_ends_inside_the_window_is_left_out_after_it_not_clo
     assert transit.schedule_alert(path, date(2026, 9, 30)) is None
 
 
+def test_a_second_search_of_a_day_is_not_given_the_firsts_answers(schedule) -> None:
+    """The answers were kept by the id of the stops wanted, which a new set can have once the
+    first is let go: a plan past a busy stretch, which searches twice, then failed now and then."""
+    moment = transit.moment_of(at(2026, 9, 30, 8, 0))
+    everywhere = transit._Day(schedule, moment, bike=False).reach(0, moment.minute)
+    one, other = list(everywhere)[:2]
+    day = transit._Day(schedule, moment, bike=False)
+    for stop in (one, one, other) * 50:
+        # Let go at once, so the next has its place in memory, and its id, sooner or later.
+        assert set(day.reach(0, moment.minute, None, frozenset({stop}))) == {stop}
+
+
 def test_a_refreshed_schedule_lets_the_old_ones_copies_go(tmp_path) -> None:
     # Each trimmed copy and map-stop list holds a schedule: a refresh must not keep the old one.
     doc, _report = build.build(_feeds_with_marc_ending(tmp_path, "20261020"), date(2026, 9, 28))
     path = tmp_path / "transit-schedule.json"
     path.write_text(json.dumps(doc))
     old = transit.load(path, date(2026, 10, 21))
-    transit.map_stops(old, (-180, -90, 180, 90), 16)
     assert any(v[1] is old for v in transit._trimmed.values())
-    assert id(old) in transit._map_stops
 
     path.write_text(json.dumps(doc))
     os.utime(path, (1_900_000_000, 1_900_000_000))
     new = transit.load(path, date(2026, 10, 21))
     assert new is not old
     assert not any(v[1] is old for v in transit._trimmed.values())
-    assert id(old) not in transit._map_stops
     for day in range(21, 31):
-        transit.map_stops(transit.load(path, date(2026, 10, day)), (-180, -90, 180, 90), 16)
+        transit.load(path, date(2026, 10, day))
     assert len(transit._trimmed) <= transit.TRIMMED_KEPT
+    for _ in range(transit.MAP_STOPS_KEPT + 1):
+        transit.map_stops(transit.parse(doc), (-180, -90, 180, 90), 16)
     assert len(transit._map_stops) <= transit.MAP_STOPS_KEPT
 
 

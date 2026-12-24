@@ -107,25 +107,35 @@ page and a screen reader read the same words.
 
 from __future__ import annotations
 
+import codecs
+import fcntl
+import hashlib
 import json
 import logging
 import math
+import os
 import re
+import stat
+import sys
+import tempfile
 import time
 from array import array
 from bisect import bisect_left
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache, partial
+from itertools import chain
 from pathlib import Path
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
+from routemaker import compact
 from routemaker.geo import Point, haversine
 from routemaker.lang import spanish, t
 from routemaker.ridetime import ZONE, is_federal_holiday
 
-from . import bikeshare, gbfs, presets, walk_turns
+from . import bikeshare, gbfs, presets, transit_pack, walk_turns
 
 logger = logging.getLogger(__name__)
 
@@ -513,14 +523,36 @@ def band_index(minute: float) -> int | None:
     return None
 
 
-CELL = 0.01  # degrees: the stop index's grid
+class _Through:
+    """`Schedule.at_stop` of a packed schedule: read from the pack, and from `tail` for the stops
+    after the packed ones."""
+
+    __slots__ = ("_tail", "_view")
+
+    def __init__(self, view: transit_pack.View, tail: dict[int, list[tuple[int, int]]]) -> None:
+        self._view, self._tail = view, tail
+
+    def get(self, stop: int, default=None):
+        if stop < self._view.stops:
+            return self._view.through(stop) or default
+        return self._tail.get(stop, default)
+
+    def __getitem__(self, stop: int) -> list[tuple[int, int]]:
+        found = self.get(stop)
+        if found is None:
+            raise KeyError(stop)
+        return found
 
 
 @dataclass
 class Schedule:
+    """The timetables. The api's (`_read`) are packed: `stops` and `patterns` are then
+    `transit_pack.Rows`, read like lists, each row made as it is asked for. A loop over all of
+    either makes them all: ask `near`, `at_stop`, `serves`, `stop_by_id` or `rail_stops` instead."""
+
     systems: list[System]
-    stops: list[Stop]
-    patterns: list[Pattern]
+    stops: list[Stop] | transit_pack.Rows
+    patterns: list[Pattern] | transit_pack.Rows
     services: list[str]  # per service: one 0 or 1 per day from `start`
     start: date
     days: int
@@ -537,17 +569,28 @@ class Schedule:
     metro_day: tuple[date, str] | None = None
 
     def __post_init__(self) -> None:
-        self.at_stop: dict[int, list[tuple[int, int]]] = {}
-        for pattern in self.patterns:
+        # The packed rows, which have their own indexes; the ones made here are of the others.
+        self.packed = self.stops.view if isinstance(self.stops, transit_pack.Rows) else None
+        stops, patterns = (
+            (self.stops, self.patterns)
+            if self.packed is None
+            else (self.stops.tail, self.patterns.tail)
+        )
+        at_stop: dict[int, list[tuple[int, int]]] = {}
+        for pattern in patterns:
             for pos, stop in enumerate(pattern.stops):
-                self.at_stop.setdefault(stop, []).append((pattern.index, pos))
+                at_stop.setdefault(stop, []).append((pattern.index, pos))
+        self.at_stop = at_stop if self.packed is None else _Through(self.packed, at_stop)
         self.grid: dict[tuple[int, int], list[int]] = {}
-        for stop in self.stops:
-            self.grid.setdefault(_cell(stop.point), []).append(stop.index)
+        for stop in stops:
+            self.grid.setdefault(transit_pack.square(stop.point), []).append(stop.index)
         self._by_id: dict[tuple[int, str], int] | None = None
 
     def serves(self, stop: int, boarding: bool) -> bool:
         """Whether any pattern lets riders on (`boarding`) or off at the stop."""
+        if self.packed is not None and stop < self.packed.stops:
+            mark = transit_pack.BOARDS if boarding else transit_pack.ALIGHTS
+            return bool(self.packed.flags(stop) & mark)
         return any(
             self.patterns[p].boards_at(pos) if boarding else self.patterns[p].alights_at(pos)
             for p, pos in self.at_stop.get(stop, ())
@@ -555,10 +598,23 @@ class Schedule:
 
     def stop_by_id(self, system: int, stop_id: str) -> Stop | None:
         """A system's stop by one of its GTFS stop ids (`Stop.ids`), or None."""
+        if self.packed is not None:
+            # No stop after the packed ones (Metro's typical timetable) has an id.
+            if system >= len(self.packed.kept):
+                return None
+            found = (self.stops[i] for i in self.packed.with_id(system, stop_id))
+            return next((stop for stop in found if stop_id in stop.ids), None)
         if self._by_id is None:
             self._by_id = {(s.system, i): s.index for s in self.stops for i in s.ids}
         index = self._by_id.get((system, stop_id))
         return None if index is None else self.stops[index]
+
+    def rail_stops(self) -> Iterable[Stop]:
+        """The stations' stops, in order."""
+        if self.packed is None:
+            return (stop for stop in self.stops if stop.rail)
+        rail = (self.stops[i] for i, _marks, _point in self.packed.rail(compact.WORLD))
+        return chain(rail, (stop for stop in self.stops.tail if stop.rail))
 
     @property
     def last_day(self) -> date:
@@ -579,19 +635,29 @@ class Schedule:
             return frozenset()
         return frozenset(i for i, bits in enumerate(self.services) if bits[offset] == "1")
 
-    def near(self, point, limit_m: float) -> list[tuple[float, Stop]]:
-        """The stops within `limit_m` of `point`, nearest first."""
+    def near(self, point, limit_m: float, bus_m: float | None = None) -> list[tuple[float, Stop]]:
+        """The stops within `limit_m` of `point`, nearest first; with `bus_m`, a bus stop only
+        within that."""
+        if bus_m is None:
+            rail_m = bus_m = limit_m
+        else:
+            rail_m, limit_m = limit_m, max(limit_m, bus_m)
         lat_cells = math.ceil(limit_m / 1110.0)
         lon_cells = math.ceil(limit_m / (1110.0 * max(0.2, math.cos(math.radians(point[1])))))
-        cx, cy = _cell(point)
+        cx, cy = transit_pack.square(point)
         found = []
         for x in range(cx - lon_cells, cx + lon_cells + 1):
             for y in range(cy - lat_cells, cy + lat_cells + 1):
                 for index in self.grid.get((x, y), ()):
                     stop = self.stops[index]
                     distance = _distance(point, stop.point)
-                    if distance <= limit_m:
+                    if distance <= (rail_m if stop.rail else bus_m):
                         found.append((distance, stop))
+        if self.packed is not None:
+            for index, marks, place in self.packed.within(compact.around(point, limit_m)):
+                distance = _distance(point, place)
+                if distance <= (rail_m if marks & transit_pack.RAIL else bus_m):
+                    found.append((distance, self.stops[index]))
         return sorted(found, key=lambda t: (t[0], t[1].index))
 
     def place(self, stop: Stop) -> str:
@@ -616,7 +682,7 @@ def with_elevators_out(schedule: Schedule, points, cost_s: float = ELEVATOR_OUT_
     if not points:
         return schedule
     metro = {s.index for s in schedule.systems if s.id == METRO_SYSTEM}
-    rail = [stop for stop in schedule.stops if stop.rail and stop.system in metro]
+    rail = [stop for stop in schedule.rail_stops() if stop.system in metro]
     # Only the station at each point, not the next one over (Farragut North and West are
     # 227 m apart): the nearest Metro stop, and any of the same station's within
     # SAME_STATION_M more.
@@ -628,15 +694,10 @@ def with_elevators_out(schedule: Schedule, points, cost_s: float = ELEVATOR_OUT_
             closest = min(d for d, _ in near)
             marked.update(i for d, i in near if d <= closest + SAME_STATION_M)
 
-    stops = [
-        replace(stop, elevator_out_s=cost_s) if stop.index in marked else stop
-        for stop in schedule.stops
-    ]
-    return replace(schedule, stops=stops)
-
-
-def _cell(point) -> tuple[int, int]:
-    return (math.floor(point[0] / CELL), math.floor(point[1] / CELL))
+    out = {i: replace(schedule.stops[i], elevator_out_s=cost_s) for i in marked}
+    if schedule.packed is not None:
+        return replace(schedule, stops=schedule.stops.with_changed(out))
+    return replace(schedule, stops=[out.get(stop.index, stop) for stop in schedule.stops])
 
 
 _PLATFORM_WAY = re.compile(r"\s+(?:nb|sb|eb|wb)$")
@@ -728,12 +789,12 @@ def plain_case(name: str) -> str:
 _COLOUR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
-def parse(doc: dict) -> Schedule:
+def _systems(doc: dict) -> list[System]:
     if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
         raise Unavailable(f"the transit schedule is not schema {SCHEMA}")
     if [b[2] for b in doc.get("bands", [])] != [b[2] for b in BANDS]:
         raise Unavailable("the transit schedule's bands are not this code's")
-    systems = [
+    return [
         System(
             i,
             s["id"],
@@ -759,75 +820,207 @@ def parse(doc: dict) -> Schedule:
         )
         for i, s in enumerate(doc["systems"])
     ]
+
+
+def _stop(i: int, s: dict, systems: list[System], one: Callable) -> Stop:
+    system = systems[int(s["system"])]
+    return Stop(
+        i,
+        plain_case(s["name"] if system.mode == BUS else station_name(s["name"], system.name)),
+        one(tuple(s["point"])),
+        one(tuple(s.get("bike_entrance") or s["point"])),
+        # Every station takes a bike (`EVERY_STATION_TAKES_A_BIKE`); a bus stop, at the curb;
+        # never a station its system's own rule leaves out (`no_bike`: the T's low platforms).
+        not s.get("no_bike") and (bool(s["bike"]) or EVERY_STATION_TAKES_A_BIKE),
+        one(tuple(one(tuple(e)) for e in s.get("entrances") or [s["point"]])),
+        int(s["system"]),
+        system.mode != BUS,
+        bool(s["bike"]),
+        bike_entrances=tuple(one(tuple(e)) for e in s.get("bike_entrances") or ()),
+        ids=tuple(str(x) for x in s.get("ids") or ()),
+    )
+
+
+def _pattern(i: int, p: dict, stops: int) -> Pattern:
+    """A pattern's row, in a schedule of so many `stops`."""
+    stops_of = tuple(int(s) for s in p["stops"])
+    if any(not 0 <= s < stops for s in stops_of):
+        raise Unavailable("a pattern names a stop that is not listed")
+    runs = tuple(None if r is None else array("i", (int(x) for x in r)) for r in p["runs"])
+    if len(runs) != len(BANDS) or any(r is not None and len(r) != len(stops_of) for r in runs):
+        raise Unavailable("a pattern's run times do not match its stops")
+    trips = {int(k): array("i", (int(d) for d in v)) for k, v in p["trips"].items()}
+    shape = tuple((float(x), float(y)) for x, y in p.get("shape") or ())
+    cuts = tuple(int(c) for c in p.get("cuts") or ())
+    # A track that does not fit its stops is left out (drawn stop to stop, as before).
+    if len(cuts) != len(stops_of) or any(not 0 <= c < len(shape) for c in cuts):
+        shape, cuts = (), ()
+    return Pattern(
+        i,
+        int(p["system"]),
+        str(p["route"]),
+        stops_of,
+        runs,
+        trips,
+        shape,
+        cuts,
+        frozenset(int(x) for x in p.get("no_board") or ()),
+        frozenset(int(x) for x in p.get("no_alight") or ()),
+    )
+
+
+def _calendars(doc: dict) -> tuple[list[str], date, int, dict]:
+    """The rest of a `Schedule`: its services, first day, days and source."""
+    days = int(doc["days"])
+    services = [str(s["days"]) for s in doc["services"]]
+    if any(len(bits) != days for bits in services):
+        raise Unavailable("a service's calendar is not the file's window")
+    source = {s["id"]: s.get("source", {}) for s in doc["systems"]}
+    return services, date.fromisoformat(doc["start"]), days, source
+
+
+def parse(doc: dict) -> Schedule:
+    """A schedule held as plain lists."""
+    systems = _systems(doc)
     # One copy of each place: a bus stop's is its entrance too.
     seen: dict = {}
 
     def one(value):
         return seen.setdefault(value, value)
 
-    stops = [
-        Stop(
-            i,
-            plain_case(
-                s["name"]
-                if systems[int(s["system"])].mode == BUS
-                else station_name(s["name"], systems[int(s["system"])].name)
-            ),
-            one(tuple(s["point"])),
-            one(tuple(s.get("bike_entrance") or s["point"])),
-            # Every station takes a bike (`EVERY_STATION_TAKES_A_BIKE`); a bus stop, at the curb;
-            # never a station its system's own rule leaves out (`no_bike`: the T's low platforms).
-            not s.get("no_bike") and (bool(s["bike"]) or EVERY_STATION_TAKES_A_BIKE),
-            one(tuple(one(tuple(e)) for e in s.get("entrances") or [s["point"]])),
-            int(s["system"]),
-            systems[int(s["system"])].mode != BUS,
-            bool(s["bike"]),
-            bike_entrances=tuple(one(tuple(e)) for e in s.get("bike_entrances") or ()),
-            ids=tuple(str(x) for x in s.get("ids") or ()),
-        )
-        for i, s in enumerate(doc["stops"])
-    ]
-    days = int(doc["days"])
-    services = [str(s["days"]) for s in doc["services"]]
-    if any(len(bits) != days for bits in services):
-        raise Unavailable("a service's calendar is not the file's window")
-    patterns = []
-    for i, p in enumerate(doc["patterns"]):
-        stops_of = tuple(int(s) for s in p["stops"])
-        if any(not 0 <= s < len(stops) for s in stops_of):
-            raise Unavailable("a pattern names a stop that is not listed")
-        stops_of = tuple(stops[s].index for s in stops_of)  # each number held once
-        runs = tuple(None if r is None else array("i", (int(x) for x in r)) for r in p["runs"])
-        if len(runs) != len(BANDS) or any(r is not None and len(r) != len(stops_of) for r in runs):
-            raise Unavailable("a pattern's run times do not match its stops")
-        trips = {int(k): array("i", (int(d) for d in v)) for k, v in p["trips"].items()}
-        shape = tuple((float(x), float(y)) for x, y in p.get("shape") or ())
-        cuts = tuple(int(c) for c in p.get("cuts") or ())
-        # A track that does not fit its stops is left out (drawn stop to stop, as before).
-        if len(cuts) != len(stops_of) or any(not 0 <= c < len(shape) for c in cuts):
-            shape, cuts = (), ()
-        patterns.append(
-            Pattern(
-                i,
-                int(p["system"]),
-                str(p["route"]),
-                stops_of,
-                runs,
-                trips,
-                shape,
-                cuts,
-                frozenset(int(x) for x in p.get("no_board") or ()),
-                frozenset(int(x) for x in p.get("no_alight") or ()),
+    stops = [_stop(i, s, systems, one) for i, s in enumerate(doc["stops"])]
+    calendars = _calendars(doc)
+    patterns = [_pattern(i, p, len(stops)) for i, p in enumerate(doc["patterns"])]
+    return Schedule(systems, stops, patterns, *calendars)
+
+
+# --- The packed schedule (core.transit_pack) -------------------------------------------------
+
+
+def pack(doc: dict, path: Path) -> None:
+    """Write `doc` packed at `path`, a row at a time, each checked as `parse` checks it."""
+    systems = _systems(doc)
+    marks = _MapMarks(systems)
+    system = 0
+    writer = transit_pack.Writer(path, len(systems))
+    try:
+        for i, row in enumerate(doc["stops"]):
+            stop = _stop(i, row, systems, tuple)
+            if stop.system != system:
+                marks.next_system()
+                system = stop.system
+            marks.stop(stop)
+            writer.stop(
+                stop.system,
+                stop.point,
+                stop.rail,
+                stop.ids,
+                (
+                    stop.name,
+                    stop.point,
+                    stop.bike_entrance,
+                    stop.bike,
+                    stop.entrances,
+                    stop.system,
+                    stop.rail,
+                    stop.elevator,
+                    stop.bike_entrances,
+                    stop.ids,
+                ),
             )
+        services, start, days, source = _calendars(doc)
+        for i, row in enumerate(doc["patterns"]):
+            pattern = _pattern(i, row, len(writer.flags))
+            marks.pattern(pattern)
+            writer.pattern(
+                pattern.system,
+                pattern.stops,
+                pattern.boards_at,
+                pattern.alights_at,
+                (
+                    pattern.system,
+                    pattern.route,
+                    array("I", pattern.stops).tobytes(),
+                    tuple(None if run is None else run.tobytes() for run in pattern.runs),
+                    tuple((service, deps.tobytes()) for service, deps in pattern.trips.items()),
+                    pattern.shape,
+                    pattern.cuts,
+                    pattern.no_board,
+                    pattern.no_alight,
+                ),
+            )
+        shown, lines = marks.done()
+        for i, peak in shown:
+            writer.flags[i] |= transit_pack.ON_MAP | (transit_pack.PEAK if peak else 0)
+        head = {k: doc[k] for k in ("schema", "bands", "systems")}
+        writer.close(
+            head
+            | {
+                "services": services,
+                "start": start.isoformat(),
+                "days": days,
+                "source": source,
+                "lines": lines,
+            }
         )
+    finally:
+        writer.abandon()
+
+
+def _packed_stop(view: transit_pack.View, i: int) -> Stop:
+    name, point, bike_entrance, bike, entrances, system, rail, elevator, bikes, ids = view.stop(i)
+    return Stop(
+        i,
+        name,
+        point,
+        bike_entrance,
+        bike,
+        entrances,
+        view.system[system],
+        rail,
+        elevator,
+        bike_entrances=bikes,
+        ids=ids,
+    )
+
+
+def _packed_pattern(view: transit_pack.View, i: int) -> Pattern:
+    system, route, stops, runs, trips, shape, cuts, no_board, no_alight = view.pattern(i)
+    return Pattern(
+        i,
+        view.system[system],
+        route,
+        view.moved(array("I", stops)),
+        tuple(None if run is None else array("i", run) for run in runs),
+        {service: array("i", deps) for service, deps in trips},
+        shape,
+        cuts,
+        no_board,
+        no_alight,
+    )
+
+
+def _packed_rows(view: transit_pack.View) -> tuple[transit_pack.Rows, transit_pack.Rows]:
+    return (
+        transit_pack.Rows(view, view.stops, partial(_packed_stop, view), transit_pack.STOPS_KEPT),
+        transit_pack.Rows(
+            view, view.patterns, partial(_packed_pattern, view), transit_pack.PATTERNS_KEPT
+        ),
+    )
+
+
+def unpack(path: Path) -> Schedule:
+    """The schedule `pack` wrote at `path`, mapped."""
+    packed = transit_pack.Pack(path)
+    head = packed.head
+    systems = _systems(head)
     return Schedule(
         systems,
-        stops,
-        patterns,
-        services,
-        date.fromisoformat(doc["start"]),
-        days,
-        {s["id"]: s.get("source", {}) for s in doc["systems"]},
+        *_packed_rows(transit_pack.View(packed, range(len(systems)))),
+        head["services"],
+        date.fromisoformat(head["start"]),
+        head["days"],
+        head["source"],
     )
 
 
@@ -865,7 +1058,9 @@ def load(path: Path, day: date | None = None) -> Schedule:
 
 
 _trimmed: dict[tuple[int, frozenset[int], frozenset[int]], tuple[Schedule, Schedule]] = {}
-# Each trimmed copy holds a whole schedule: keep a few, and none of one read before (`_read`).
+# Each trimmed copy keeps the rows it was last asked for (about 8 MB at most: `STOPS_KEPT` and
+# `PATTERNS_KEPT` in transit_pack), or holds a whole schedule where that could not be packed: keep
+# a few, and none of one read before (`_read`).
 TRIMMED_KEPT = 4
 
 
@@ -879,28 +1074,16 @@ def _without(schedule: Schedule, gone: frozenset[int], ended: frozenset[int]) ->
         return _trimmed[key][1]
     kept = [s for s in schedule.systems if s.index not in gone]
     kept_ids = {s.id for s in kept}
-    system_of = {s.index: i for i, s in enumerate(kept)}
-    stop_of: dict[int, int] = {}
-    stops = []
-    for stop in schedule.stops:
-        if stop.system in system_of:
-            stop_of[stop.index] = len(stops)
-            stops.append(replace(stop, index=len(stops), system=system_of[stop.system]))
-    patterns = [
-        replace(p, index=i, system=system_of[p.system], stops=tuple(stop_of[x] for x in p.stops))
-        for i, p in enumerate(p for p in schedule.patterns if p.system in system_of)
-    ]
-    trimmed = Schedule(
-        [replace(s, index=i) for i, s in enumerate(kept)],
-        stops,
-        patterns,
+    rest = (
         schedule.services,
         schedule.start,
         schedule.days,
         {k: v for k, v in schedule.source.items() if k in kept_ids},
-        # The services are kept as they are, so typical Metro's stay at their indices.
-        typical_services=schedule.typical_services,
     )
+    if schedule.packed is not None:
+        trimmed = _packed_without(schedule, kept, rest)
+    else:
+        trimmed = _listed_without(schedule, kept, rest)
     if METRO_SYSTEM not in kept_ids:
         trimmed = with_typical_metro(trimmed)
     trimmed.said = tuple(
@@ -914,6 +1097,45 @@ def _without(schedule: Schedule, gone: frozenset[int], ended: frozenset[int]) ->
         del _trimmed[next(iter(_trimmed))]
     _trimmed[key] = (schedule, trimmed)
     return trimmed
+
+
+def _packed_without(schedule: Schedule, kept: list[System], rest: tuple) -> Schedule:
+    """`_without` of a packed schedule: the same rows, seen without the systems not `kept`."""
+    view = schedule.packed
+    count = len(view.kept)
+    systems = [s for s in kept if s.index < count]
+    stops, patterns = _packed_rows(
+        transit_pack.View(view.pack, [view.kept[s.index] for s in systems])
+    )
+    trimmed = Schedule([replace(s, index=i) for i, s in enumerate(systems)], stops, patterns, *rest)
+    if len(systems) == len(kept):
+        return trimmed
+    # Metro's typical timetable, after the packed rows: it takes new places, so it is made again.
+    trimmed.services = trimmed.services[: schedule.typical_services[0]]
+    del trimmed.source[METRO_SYSTEM]
+    return with_typical_metro(trimmed)
+
+
+def _listed_without(schedule: Schedule, kept: list[System], rest: tuple) -> Schedule:
+    system_of = {s.index: i for i, s in enumerate(kept)}
+    stop_of: dict[int, int] = {}
+    stops = []
+    for stop in schedule.stops:
+        if stop.system in system_of:
+            stop_of[stop.index] = len(stops)
+            stops.append(replace(stop, index=len(stops), system=system_of[stop.system]))
+    patterns = [
+        replace(p, index=i, system=system_of[p.system], stops=tuple(stop_of[x] for x in p.stops))
+        for i, p in enumerate(p for p in schedule.patterns if p.system in system_of)
+    ]
+    return Schedule(
+        [replace(s, index=i) for i, s in enumerate(kept)],
+        stops,
+        patterns,
+        *rest,
+        # The services are kept as they are, so typical Metro's stay at their indices.
+        typical_services=schedule.typical_services,
+    )
 
 
 @lru_cache(maxsize=8)
@@ -987,11 +1209,12 @@ def _copies(path: Path) -> list[tuple]:
     return [key for _built, key in sorted(found, reverse=True)]
 
 
-def _body(path: Path, key: tuple) -> tuple[tuple, bytes]:
-    """A copy's JSON, and its key: the stored one may have been replaced since it was seen."""
+def _opened(path: Path, key: tuple) -> tuple[tuple, BinaryIO]:
+    """A copy's JSON, to be read a piece at a time, and its key: the stored one may have been
+    replaced since it was seen."""
     global _stored_seen
     if key[0] == "file":
-        return key, path.read_bytes()
+        return key, path.open("rb")
     from django.db import Error
 
     from .transit_refresh import stored
@@ -1008,40 +1231,226 @@ def _body(path: Path, key: tuple) -> tuple[tuple, bytes]:
 
 
 _SPACE = re.compile(r"[\s,:]*")
+_DECODER = json.JSONDecoder()
+# How much of a schedule's JSON is read at a time (bytes; a row is about 300, a long one 100 KB).
+_PIECE = 256 * 1024
 
 
-def _one_at_a_time(text: str) -> dict:
-    """The schedule's JSON, its stops and patterns decoded one by one as `parse` reads them, so the
-    whole document is never held as Python objects beside the schedule built from it. The build
-    and the merge write `stops`, then `patterns`, last (tests/test_transit_refresh.py)."""
-    decoder = json.JSONDecoder()
+class _Reader:
+    """The values of a JSON file one after another, read a piece at a time."""
+
+    def __init__(self, file: BinaryIO) -> None:
+        self._file, self._text, self._at = file, "", 0
+        self._decode = codecs.getincrementaldecoder("utf-8")().decode
+        self._ended = False
+
+    def _more(self) -> bool:
+        if self._ended:
+            return False
+        # At least as much again as is held, so a value of any length is tried only a few times.
+        piece = self._file.read(max(_PIECE, len(self._text) - self._at))
+        self._ended = not piece
+        self._text = self._text[self._at :] + self._decode(piece, final=self._ended)
+        self._at = 0
+        return True
+
+    def next(self) -> str:
+        """The next character that is not a space, a comma or a colon."""
+        while True:
+            self._at = _SPACE.match(self._text, self._at).end()
+            if self._at < len(self._text):
+                return self._text[self._at]
+            if not self._more():
+                raise ValueError("the schedule ends early")
+
+    def skip(self, mark: str) -> None:
+        if self.next() != mark:
+            raise ValueError(f"the schedule has no {mark} where one belongs")
+        self._at += 1
+
+    def value(self):
+        self.next()
+        while True:
+            try:
+                value, end = _DECODER.raw_decode(self._text, self._at)
+            except ValueError:
+                if not self._more():
+                    raise
+                continue
+            # A number may go on in the next piece.
+            if end == len(self._text) and self._more():
+                continue
+            self._at = end
+            return value
+
+    def rows(self) -> Iterable:
+        self.skip("[")
+        while self.next() != "]":
+            yield self.value()
+        self.skip("]")
+
+    def last_rows(self, key: str, before: Iterable) -> Iterable:
+        """The rows of `key`, which follow the rows `before`; then the file is read to its end,
+        where a gzipped one is checked."""
+        for _row in before:
+            pass  # any not read yet
+        if self.value() != key:
+            raise ValueError(f"the schedule's {key} are not where they belong")
+        yield from self.rows()
+        while self._file.read(_PIECE):
+            pass
+
+
+def one_at_a_time(file: BinaryIO) -> dict:
+    """The schedule's JSON, its stops and patterns decoded one by one as they are read, so the
+    whole document is held neither as text nor as Python objects. The build and the merge write
+    `stops`, then `patterns`, last (tests/test_transit_refresh.py)."""
+    reader = _Reader(file)
     doc: dict = {}
-
-    def rows(at):
-        while text[at := _SPACE.match(text, at).end()] != "]":
-            row, at = decoder.raw_decode(text, at)
-            yield row
-
-    at = text.index("{") + 1
-    while text[at := _SPACE.match(text, at).end()] != "}":
-        key, at = decoder.raw_decode(text, at)
-        at = _SPACE.match(text, at).end()
-        if key == "stops":
-            # With the colon: a stop may be named "patterns".
-            doc[key], at = rows(at + 1), text.index('"patterns":', at)
-        elif key == "patterns":
-            doc[key] = rows(at + 1)
-            break  # written last
-        else:
-            doc[key], at = decoder.raw_decode(text, at)
+    reader.skip("{")
+    while reader.next() != "}":
+        key = reader.value()
+        if key != "stops":
+            doc[key] = reader.value()
+            continue
+        doc["stops"] = reader.rows()
+        doc["patterns"] = reader.last_rows("patterns", doc["stops"])
+        break
     return doc
 
 
-def parse_json(body: bytes, dates_only: bool = False) -> Schedule:
+def parse_json(file: BinaryIO, dates_only: bool = False) -> Schedule:
     """`parse` of a schedule's JSON; with `dates_only`, without its stops and patterns, which are
     then neither decoded nor checked."""
-    doc = _one_at_a_time(body.decode())
+    doc = one_at_a_time(file)
     return parse({**doc, "stops": (), "patterns": ()} if dates_only else doc)
+
+
+class _Busy(Exception):
+    """Another process is packing the schedule."""
+
+
+@lru_cache(maxsize=1)
+def _code() -> str:
+    """This code and this Python, which a pack is only good for."""
+    code = hashlib.sha256(sys.version.encode())
+    for module in (__file__, transit_pack.__file__):
+        code.update(Path(module).read_bytes())
+    return code.hexdigest()
+
+
+def _pack_folder() -> Path:
+    """Where this container's processes keep the packed schedules: a folder no one else can write
+    to. An OSError where there is none."""
+    folder = Path(tempfile.gettempdir()) / f"routemaker-transit-{os.getuid()}"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    found = folder.lstat()
+    if not stat.S_ISDIR(found.st_mode) or found.st_uid != os.getuid() or found.st_mode & 0o022:
+        raise PermissionError(f"{folder} is not this user's own")
+    return folder
+
+
+# The packed schedules kept: the installed copy's and the stored one's. A process still reading
+# one that is deleted keeps it until it reads the next.
+PACKS_KEPT = 2
+# A pack still being written after this long was left by a process that was killed: one takes
+# seconds.
+PART_KEPT_S = 3600
+# How many times a stored copy may be replaced by a later one as it is about to be packed.
+PACK_TRIES = 3
+
+
+def _pack_name(path: Path, key: tuple) -> str:
+    # A file put in place of another of the same time and size has its own change time.
+    changed = path.stat().st_ctime_ns if key[0] == "file" else 0
+    return hashlib.sha256(repr((key, changed, _code())).encode()).hexdigest()[:32] + ".pack"
+
+
+def _written(folder: Path, suffix: str) -> list[tuple[float, Path]]:
+    """The folder's files of one kind and when each was last written, the latest first. Another
+    process may rename or delete one meanwhile."""
+    found = []
+    for file in folder.glob(f"*{suffix}"):
+        with suppress(FileNotFoundError):
+            found.append((file.stat().st_mtime, file))
+    return sorted(found, reverse=True)
+
+
+def _mapped(pack_path: Path) -> Schedule | None:
+    try:
+        return unpack(pack_path)
+    except FileNotFoundError:
+        return None
+    except Exception as error:  # noqa: BLE001 - whatever is wrong with it, it is made again
+        logger.warning("a packed transit schedule was damaged: %s", error)
+        return None
+
+
+def _packed(path: Path, key: tuple) -> tuple[tuple, Schedule]:
+    """A copy, packed: by this process where none has yet, the others then map the same file.
+    `_Busy` where another is at it and this one has a schedule to go on with."""
+    folder = _pack_folder()
+    for _try in range(PACK_TRIES):
+        whole = folder / _pack_name(path, key)
+        if (schedule := _mapped(whole)) is not None:
+            return key, schedule
+        with whole.with_suffix(".lock").open("w") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | (fcntl.LOCK_NB if _loaded is not None else 0))
+            except BlockingIOError:
+                raise _Busy from None
+            if (schedule := _mapped(whole)) is not None:  # made while this one waited
+                return key, schedule
+            opened, file = _opened(path, key)
+            with file:
+                if opened == key:
+                    return key, _pack_at(whole, file)
+        # A later one is stored since: its pack has a lock of its own, which another may hold.
+        key = opened
+    raise OSError("the stored one was replaced each time it was read")
+
+
+def _pack_at(whole: Path, file: BinaryIO) -> Schedule:
+    """Pack a copy's JSON at `whole`, whose lock this process holds, and delete the older packs."""
+    for at, left in _written(whole.parent, ".part"):
+        if at < time.time() - PART_KEPT_S:
+            left.unlink(missing_ok=True)
+    part = whole.with_suffix(".part")
+    try:
+        pack(one_at_a_time(file), part)
+        schedule = unpack(part)
+        part.replace(whole)
+    finally:
+        part.unlink(missing_ok=True)
+    for _at, old in _written(whole.parent, ".pack")[PACKS_KEPT:]:
+        old.unlink(missing_ok=True)
+        old.with_suffix(".lock").unlink(missing_ok=True)
+    return schedule
+
+
+def _copy(path: Path, key: tuple) -> tuple[tuple, Schedule]:
+    """A copy, packed; held as plain lists, as before there were packs, where it cannot be (a disk
+    that is full or cannot be written, a file whose rows are not by system)."""
+    try:
+        return _packed(path, key)
+    except (OSError, transit_pack.Scattered) as error:
+        key, file = _opened(path, key)  # an OSError here is the copy's own
+        logger.warning("the transit schedule is not packed: %s", error)
+        with file:
+            return key, parse_json(file)
+
+
+def preload() -> None:
+    """In gunicorn's master, before the first fork (config.gunicorn_conf): the schedule packed, so
+    that no rider waits for it. The master keeps nothing: a worker maps the pack in a moment, and
+    one that has been replaced is let go once no worker reads it."""
+    global _loaded, _stored_seen
+    from django.conf import settings
+
+    path = Path(settings.TRANSIT_SCHEDULE_PATH)
+    if _copies(path):
+        _read(path)
+    _loaded = _stored_seen = None
 
 
 def _read(path: Path, dates_only: bool = False) -> Schedule:
@@ -1061,10 +1470,14 @@ def _read(path: Path, dates_only: bool = False) -> Schedule:
             why = _broken[key]
             continue
         try:
-            key, body = _body(path, key)
             if dates_only and key[0] == "stored":
-                return parse_json(body, dates_only=True)
-            schedule = with_typical_metro(parse_json(body))
+                key, file = _opened(path, key)
+                with file:
+                    return parse_json(file, dates_only=True)
+            key, schedule = _copy(path, key)
+            schedule = with_typical_metro(schedule)
+        except _Busy:
+            return _loaded[1]  # until the new one is ready
         except OSError as error:  # not read this time; the next request tries again
             why = str(error)
             continue
@@ -1174,13 +1587,13 @@ def with_typical_metro(schedule: Schedule, path: Path = TYPICAL_PATH) -> Schedul
         config["bike"].get("source", ""),
         typical=True,
     )
-    stops = list(schedule.stops)
+    stops: list[Stop] = []
     index: dict[str, int] = {}
     for row in doc["stations"]:
-        index[row["name"]] = len(stops)
+        index[row["name"]] = len(schedule.stops) + len(stops)
         stops.append(
             Stop(
-                len(stops),
+                index[row["name"]],
                 row["name"],
                 tuple(row["point"]),
                 tuple(row["bike_entrance"]),
@@ -1208,7 +1621,7 @@ def with_typical_metro(schedule: Schedule, path: Path = TYPICAL_PATH) -> Schedul
     branches: dict[str, list[dict]] = {}
     for service in doc["services"]:
         branches.setdefault(service["line"], []).append(service)
-    patterns = list(schedule.patterns)
+    patterns: list[Pattern] = []
     for line, found in branches.items():
         trains = {t: typical_departures(doc, line, t) for t in TYPICAL_DAY_TYPES}
         for branch, service in enumerate(found):
@@ -1226,7 +1639,7 @@ def with_typical_metro(schedule: Schedule, path: Path = TYPICAL_PATH) -> Schedul
             ):
                 patterns.append(
                     Pattern(
-                        len(patterns),
+                        len(schedule.patterns) + len(patterns),
                         system.index,
                         f"{line} Line",
                         tuple(index[name] for name in order),
@@ -1236,8 +1649,8 @@ def with_typical_metro(schedule: Schedule, path: Path = TYPICAL_PATH) -> Schedul
                 )
     return Schedule(
         [*schedule.systems, system],
-        stops,
-        patterns,
+        schedule.stops + stops,
+        schedule.patterns + patterns,
         services,
         schedule.start,
         schedule.days,
@@ -1676,7 +2089,9 @@ class _Day:
         self.moment = moment
         self.bike = bike
         self.active = schedule.active(moment.service_day)
-        self._cache: dict[tuple, dict[int, Hop]] = {}
+        # By stop, minute and the ids of what narrowed it, which are kept too: a set let go
+        # between two searches gave its id, and so its answer, to the next one's.
+        self._cache: dict[tuple, tuple[object, object, dict[int, Hop]]] = {}
         # A blackout date: no bike on Metro at all (a rider on foot still rides it).
         self.blackout_day = blackout_day(moment) if bike else None
         self.blackout = self.blackout_day is not None
@@ -1742,7 +2157,7 @@ class _Day:
         (`patterns` and `targets` narrow it: the second leg's search)."""
         key = (stop, round(minute, 1), id(patterns), id(targets))
         if key in self._cache:
-            return self._cache[key]
+            return self._cache[key][2]
         schedule = self.schedule
         # to -> [(departures, ride s, pattern, pos, later)]
         groups: dict[int, list] = {}
@@ -1773,7 +2188,7 @@ class _Day:
             to: _hop(minute, entries, schedule.systems[schedule.stops[to].system].typical)
             for to, entries in groups.items()
         }
-        self._cache[key] = out
+        self._cache[key] = (patterns, targets, out)
         return out
 
 
@@ -2307,7 +2722,7 @@ def _candidates(
     nearest stations (routed first), the nearest of every rail system, and the nearest bus stops.
     Returns (nearest stations, the rest)."""
     rail, others, per_system, buses = [], [], {}, []
-    for distance, stop in schedule.near(point, max(rail_m, bus_m)):
+    for distance, stop in schedule.near(point, rail_m, bus_m):
         if bike and not stop.bike:
             continue
         if not schedule.serves(stop.index, boarding):
@@ -2908,16 +3323,15 @@ def closed_stations(schedule: Schedule, moment: Moment) -> list[Closed]:
     offset = (moment.service_day - schedule.start).days
     near = slice(max(0, offset - STATION_IN_USE_DAYS), offset + STATION_IN_USE_DAYS + 1)
     in_use = {i for i, bits in enumerate(schedule.services) if "1" in bits[near]}
-    serving: dict[int, bool] = {}
-    for pattern in schedule.patterns:
-        if in_use.isdisjoint(pattern.trips):
-            continue
-        runs = any(service in active for service in pattern.trips)
-        for stop in pattern.stops:
-            serving[stop] = serving.get(stop, False) or runs
     out = []
-    for stop in schedule.stops:
-        if not stop.rail or serving.get(stop.index, True):
+    for stop in schedule.rail_stops():
+        # The services of the patterns through it that are in use.
+        serving = [
+            trips
+            for index in dict(schedule.at_stop.get(stop.index, ()))
+            if not in_use.isdisjoint(trips := schedule.patterns[index].trips)
+        ]
+        if not serving or any(service in active for trips in serving for service in trips):
             continue
         system = schedule.systems[stop.system]
         if moment.holiday:
@@ -4153,6 +4567,76 @@ def _peak_only(pattern: Pattern) -> bool:
     return pattern.runs[2] is None and any(pattern.runs[i] is not None for i in RUSH_BANDS)
 
 
+class _MapMarks:
+    """The stops the layer shows, found from every stop, then every pattern, in order: a station's
+    platforms are one, and a bus stop's poles."""
+
+    def __init__(self, systems: list[System]) -> None:
+        self._systems = systems
+        # Each stop's the one shown for it, itself or one before it; -1: none (`MAP_LEFT_OUT`).
+        self._shown_by = array("i")
+        # Whether a pattern serves it at midday, or off the rush: a bus stop none of whose poles
+        # has one is a commuter stop.
+        self._all_day = bytearray()
+        # The lines through each stop of a rail system that has colors, by name.
+        self._routes: dict[int, set[str]] = {}
+        # The stops shown, by system and name.
+        self._named: dict[tuple[int, str], list[Stop]] = {}
+
+    def next_system(self) -> None:
+        """No more stops of the systems before: where a schedule is read by system, what is held
+        of theirs can go."""
+        self._named.clear()
+
+    def stop(self, stop: Stop) -> None:
+        shown = -1
+        if self._systems[stop.system].id not in MAP_LEFT_OUT:
+            same = self._named.setdefault((stop.system, stop.name), [])
+            reach = PLATFORM_M if stop.rail else MAP_BUS_SAME_M
+            near = (s for s in same if _distance(s.point, stop.point) <= reach)
+            shown = next(near, stop).index
+            if shown == stop.index:
+                same.append(stop)
+        self._shown_by.append(shown)
+        self._all_day.append(0)
+
+    def pattern(self, pattern: Pattern) -> None:
+        system = self._systems[pattern.system]
+        if system.colors and system.mode != BUS:
+            for i in pattern.stops:
+                self._routes.setdefault(i, set()).add(pattern.route)
+        if not _peak_only(pattern):
+            for i in pattern.stops:
+                self._all_day[i] = 1
+
+    def done(self) -> tuple[list[tuple[int, bool]], dict[int, tuple[str, ...]]]:
+        """Each stop shown and whether only peak-only patterns serve it; and by stop shown, the
+        names of its lines."""
+        lines: dict[int, set[str]] = {}
+        for i, shown in enumerate(self._shown_by):
+            if shown >= 0:
+                self._all_day[shown] |= self._all_day[i]
+                if i in self._routes:
+                    lines.setdefault(shown, set()).update(self._routes[i])
+        return (
+            [(i, not self._all_day[i]) for i, shown in enumerate(self._shown_by) if shown == i],
+            {i: tuple(sorted(found)) for i, found in lines.items()},
+        )
+
+
+def _map_stop(schedule: Schedule, stop: Stop, lines: Iterable[str] | None, peak: bool) -> MapStop:
+    system = schedule.systems[stop.system]
+    return MapStop(
+        system.name,
+        stop.name,
+        stop.point,
+        not stop.rail,
+        map_bike(system, stop),
+        tuple(dict.fromkeys(c for name, c in system.colors if name in (lines or ()))),
+        not stop.rail and (peak or system.id in _commuter_systems()),
+    )
+
+
 _map_stops: dict[int, tuple[Schedule, tuple[MapStop, ...]]] = {}
 # The installed schedule and a trimmed one, say; emptied when the file is read again (`_read`).
 MAP_STOPS_KEPT = 2
@@ -4163,56 +4647,14 @@ def _all_map_stops(schedule: Schedule) -> tuple[MapStop, ...]:
     cached = _map_stops.get(id(schedule))
     if cached is not None and cached[0] is schedule:
         return cached[1]
-    # The lines through each rail stop, by name; and the stops a pattern serves at midday (or
-    # off the rush): a bus stop none of whose poles has one is a commuter stop.
-    routes: dict[int, set[str]] = {}
-    all_day: set[int] = set()
-    for pattern in schedule.patterns:
-        if schedule.systems[pattern.system].colors:
-            for index in pattern.stops:
-                routes.setdefault(index, set()).add(pattern.route)
-        if not _peak_only(pattern):
-            all_day.update(pattern.stops)
-    commuter_systems = _commuter_systems()
-    # A bus stop's place in `buses` -> whether a pole of it is served all day.
-    bus_all_day: dict[int, bool] = {}
-    rail: list[MapStop] = []
-    buses: list[MapStop] = []
-    # (system, name) -> [(point, the stop's place in its list, the lines it gathers)]
-    seen: dict[tuple[int, str], list[tuple[tuple[float, float], int, set[str]]]] = {}
+    marks = _MapMarks(schedule.systems)
     for stop in schedule.stops:
-        system = schedule.systems[stop.system]
-        if system.id in MAP_LEFT_OUT:
-            continue
-        same = seen.setdefault((stop.system, stop.name), [])
-        reach = PLATFORM_M if stop.rail else MAP_BUS_SAME_M
-        near = next((s for s in same if _distance(s[0], stop.point) <= reach), None)
-        if near is not None:
-            # A platform of a station kept already: its lines are the station's too.
-            near[2].update(routes.get(stop.index, ()))
-            if not stop.rail and stop.index in all_day and system.id not in commuter_systems:
-                bus_all_day[near[1]] = True
-            continue
-        out_list = rail if stop.rail else buses
-        if not stop.rail:
-            bus_all_day[len(buses)] = stop.index in all_day and system.id not in commuter_systems
-        same.append((stop.point, len(out_list), set(routes.get(stop.index, ()))))
-        out_list.append(
-            MapStop(system.name, stop.name, stop.point, not stop.rail, map_bike(system, stop))
-        )
-    for (system_index, _name), found in seen.items():
-        system = schedule.systems[system_index]
-        if system.mode == BUS or not system.colors:
-            continue
-        # Not a bus system, so every stop it has is a rail stop: `at` indexes `rail`.
-        for _point, at, lines in found:
-            colours = tuple(dict.fromkeys(c for name, c in system.colors if name in lines))
-            if colours:
-                rail[at] = replace(rail[at], colors=colours)
-    for at, served in bus_all_day.items():
-        if not served:
-            buses[at] = replace(buses[at], commuter=True)
-    out = tuple(rail + buses)
+        marks.stop(stop)
+    for pattern in schedule.patterns:
+        marks.pattern(pattern)
+    shown, lines = marks.done()
+    found = [_map_stop(schedule, schedule.stops[i], lines.get(i), peak) for i, peak in shown]
+    out = tuple(sorted(found, key=lambda s: s.bus))
     while len(_map_stops) >= MAP_STOPS_KEPT:
         del _map_stops[next(iter(_map_stops))]
     _map_stops[id(schedule)] = (schedule, out)
@@ -4227,9 +4669,34 @@ def map_stops(schedule: Schedule, box, zoom: float) -> tuple[list[MapStop], bool
         return [], False
     west, south, east, north = box
     bus = zoom >= MAP_BUS_MIN_ZOOM
+    if schedule.packed is not None:
+        return _packed_map_stops(schedule, box, bus)
     found = [
         s
         for s in _all_map_stops(schedule)
         if (bus or not s.bus) and west <= s.point[0] <= east and south <= s.point[1] <= north
     ]
     return found[:MAP_STOPS_MAX], len(found) > MAP_STOPS_MAX
+
+
+def _packed_map_stops(schedule: Schedule, box, bus: bool) -> tuple[list[MapStop], bool]:
+    """`map_stops` by the pack's marks, without reading a stop outside the box. The stops after the
+    packed ones are Metro's typical timetable's, which the layer leaves out."""
+    view = schedule.packed
+
+    def shown(rows, rail: bool) -> list[tuple[int, int]]:
+        return sorted(
+            (i, marks)
+            for i, marks, _point in rows
+            if marks & transit_pack.ON_MAP and bool(marks & transit_pack.RAIL) == rail
+        )
+
+    found = shown(view.rail(box), True)
+    if bus:
+        found += shown(view.within(box), False)
+    return [
+        _map_stop(
+            schedule, schedule.stops[i], view.head("lines", i), bool(marks & transit_pack.PEAK)
+        )
+        for i, marks in found[:MAP_STOPS_MAX]
+    ], len(found) > MAP_STOPS_MAX

@@ -23,9 +23,11 @@ from __future__ import annotations
 import base64
 import binascii
 import gzip
+import io
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -35,6 +37,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import BinaryIO
 
 from django.conf import settings
 from django.db import transaction
@@ -64,9 +67,12 @@ REFRESH_EVERY = timedelta(days=3) - timedelta(hours=1)
 # this long.
 FETCH_TIMEOUT_S = 90
 BUILD_TIMEOUT_S = 180
-MERGE_TIMEOUT_S = 180
+# The merge takes about 9 s of processor time on today's 36,827 stops with two copies held, and 38 s
+# on 204,841 (measured locally, 2026-12-24).
+MERGE_TIMEOUT_S = 600
 # The most memory each of the three may take (address space, which runs past what it uses): the
-# most used on 2026-12-23 was 231 MB, by the merge with two copies held (Metrobus' build: 178 MB).
+# most used is a build's, one whole feed at a time: 178 MB for Metrobus, 285 MB for Boston's MBTA
+# (2026-12-24). The merge, an agency at a time, took 82 MB, and 147 MB on five times the stops.
 # The beta's worker has 768 MB in all: a build over this fails alone, and its agency keeps the
 # timetable held; a merge over it fails the run, and what is stored stays.
 MEMORY_BYTES = 512 * 1024**2
@@ -106,14 +112,30 @@ def stored_built() -> datetime | None:
     )
 
 
-def stored() -> tuple[datetime, bytes] | None:
+class _Unzipped(io.RawIOBase):
+    """The stored schedule's JSON, unzipped as it is read; ValueError where it is broken."""
+
+    def __init__(self, zipped: bytes) -> None:
+        self._file = gzip.GzipFile(fileobj=io.BytesIO(zipped))
+
+    def readable(self) -> bool:
+        return True
+
+    def read(self, size: int = -1) -> bytes:
+        try:
+            return self._file.read(size)
+        except (OSError, EOFError, zlib.error) as error:
+            raise ValueError(f"the stored transit schedule is broken: {error}") from error
+
+
+def stored() -> tuple[datetime, BinaryIO] | None:
     """The stored schedule's build time and JSON, or None. ValueError where it is broken."""
     row = BikeshareFeedCache.objects.filter(key=SCHEDULE_KEY).first()
     if row is None or row.fetched_at is None:
         return None
     try:
-        return row.fetched_at, gzip.decompress(base64.b64decode(row.payload["gzip"]))
-    except (OSError, EOFError, zlib.error, binascii.Error, KeyError, TypeError) as error:
+        return row.fetched_at, _Unzipped(base64.b64decode(row.payload["gzip"]))
+    except (binascii.Error, KeyError, TypeError) as error:
         raise ValueError(f"the stored transit schedule is broken: {error}") from error
 
 
@@ -189,10 +211,10 @@ def _held(folder: Path) -> datetime | None:
     Answers when that one was built; None for none."""
     from . import transit
 
-    copies = []
+    copies: list[tuple[datetime, BinaryIO]] = []
     path = Path(settings.TRANSIT_SCHEDULE_PATH)
     try:
-        copies.append((transit.file_built(path), path.read_bytes()))
+        copies.append((transit.file_built(path), path.open("rb")))
     except OSError:
         pass
     try:
@@ -201,9 +223,20 @@ def _held(folder: Path) -> datetime | None:
     except ValueError as error:
         logger.warning("%s", error)
     copies.sort(key=lambda copy: copy[0], reverse=True)
-    for name, (_built, body) in zip(("held.json", "held-older.json"), copies, strict=False):
-        (folder / name).write_bytes(body)
-    return copies[0][0] if copies else None
+    names = ["held.json", "held-older.json"]
+    newest = None
+    for built, body in copies:
+        held = folder / names[0]
+        try:
+            with body, held.open("wb") as out:
+                shutil.copyfileobj(body, out, 1024 * 1024)
+        except ValueError as error:
+            logger.warning("%s", error)
+            held.unlink()
+            continue
+        names.pop(0)
+        newest = newest or built
+    return newest
 
 
 def _one_feed(folder: Path, systems: list[dict], start: str, ends: float, building) -> str | None:
