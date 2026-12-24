@@ -227,6 +227,8 @@ test("every station's icon is its lines' colours, wedge by wedge in order; only 
 
 test("the stations show from the zoom the map opens at, and are never hidden by a collision", () => {
   assert.ok(STATION_MIN_ZOOM <= OPENING_ZOOM);
+  // From zoom 10, not 8 (2026-12-24), as the other systems' rail stops.
+  assert.equal((railLayers().find((l) => l.id === RAIL_LAYERS.stations) as { minzoom?: number }).minzoom, 10);
   const layer = railLayers().find((l) => l.id === RAIL_LAYERS.stations) as { layout: Record<string, unknown> };
   assert.equal(layer.layout["icon-allow-overlap"], true);
   assert.equal(layer.layout["icon-ignore-placement"], true);

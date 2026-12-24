@@ -51,7 +51,9 @@ export const ENTRANCE_MIN_ZOOM = 16;
  *  outer stations all have their names and downtown's sit clear of each other; where they still crowd, the busiest
  *  station's name stays (the names' sort key) and every name is there by about 13.5. */
 export const NAME_MIN_ZOOM = 12;
-export const STATION_MIN_ZOOM = 8;
+/** From zoom 10, as the other systems' rail stops (lib/transitStops.ts): 8 until 2026-12-24, when the dots hid the trails
+ *  zoomed out (Stephen, of the audit's later dots: "I like all of these"). The map opens at 11.2, with them. */
+export const STATION_MIN_ZOOM = 10;
 /** A station's name larger than the street names (ROAD_LABEL: 15 px, 20 px in a ride): the stations are often the
  *  wayfinders (the owner, 2026-10-20: "The metro names are now much smaller than the roadways, but are often the key
  *  wayfinders"; "More than street name size."). */
