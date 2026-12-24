@@ -259,14 +259,14 @@ export function mergeOperators(known: readonly OperatorInfo[], told: readonly Op
 
 // --- Words ---------------------------------------------------------------------------------
 
-/** "5 classic, 2 e-bikes, 3 open docks"; "Closed"; "Counts unknown". Each piece through t() (backlog 2026-11-12: was English only). */
-export function dockCounts(dock: Pick<DockInfo, "classic" | "ebikes" | "docks" | "closed">): string {
-  if (dock.closed) return t("Closed");
-  if (dock.classic === null || dock.ebikes === null || dock.docks === null) return t("Counts unknown");
+/** A line each: "5 classic", "2 e-bikes", "3 open docks"; or "Closed", or "Counts unknown". */
+export function dockCounts(dock: Pick<DockInfo, "classic" | "ebikes" | "docks" | "closed">): string[] {
+  if (dock.closed) return [t("Closed")];
+  if (dock.classic === null || dock.ebikes === null || dock.docks === null) return [t("Counts unknown")];
   const classic = t("{n} classic", { n: dock.classic });
   const ebikes = dock.ebikes === 1 ? t("{n} e-bike", { n: 1 }) : t("{n} e-bikes", { n: dock.ebikes });
   const docks = dock.docks === 1 ? t("{n} open dock", { n: 1 }) : t("{n} open docks", { n: dock.docks });
-  return `${classic}, ${ebikes}, ${docks}`;
+  return [classic, ebikes, docks];
 }
 
 /** "1:42 pm", the feed's time on this device's clock, written as the language in force writes a time. */
@@ -284,13 +284,13 @@ const sourceLine = (credit: readonly string[]) => (credit.length ? [`Source: ${c
 
 /** A dock's card, in words. */
 export function dockCard(dock: DockInfo, answer: Pick<DocksAnswer, "availability" | "as_of" | "credit">): string[] {
-  return [dock.name, `${dockCounts(dock)}.`, ...freshness(answer), ...sourceLine(answer.credit)];
+  return [dock.name, ...dockCounts(dock), ...freshness(answer), ...sourceLine(answer.credit)];
 }
 
 /** A free e-bike's card, in words: the operator's name, never only its colour. */
 export function freeBikeCard(bike: FreeBike, operators: readonly OperatorInfo[], answer: Pick<DocksAnswer, "availability" | "as_of" | "credit">): string[] {
   const name = operators.find((o) => o.id === bike.operator)?.name ?? "Shared";
-  return [`${name} e-bike`, "Not at a dock: end the ride where the operator allows.", ...freshness(answer), ...sourceLine(answer.credit)];
+  return [`${name} e-bike`, "Not at a dock.", "Park only where the operator allows.", ...freshness(answer), ...sourceLine(answer.credit)];
 }
 
 export const DOCKS_UNAVAILABLE = t("Bikeshare docks are unavailable for now; the map tries again in a minute.");

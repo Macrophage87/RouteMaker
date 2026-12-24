@@ -4230,7 +4230,7 @@ if (mine(15)) {
     heading: s.querySelector('h3')?.textContent,
     labelled: document.getElementById(s.getAttribute('aria-labelledby'))?.tagName,
     list: s.querySelector('ul.station-list')?.tagName,
-    buttons: [...s.querySelectorAll('ul.station-list > li > button')].map((b) => ({ text: b.textContent, pressed: b.getAttribute('aria-pressed'), tag: b.tagName, type: b.type, h: Math.round(b.getBoundingClientRect().height) })),
+    buttons: [...s.querySelectorAll('ul.station-list > li > button')].map((b) => ({ text: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), tag: b.tagName, type: b.type, h: Math.round(b.getBoundingClientRect().height) })),
     status: s.querySelector('[role=status]')?.textContent,
     text: s.textContent,
   })))()`);
@@ -4242,7 +4242,7 @@ if (mine(15)) {
   const named = await axNode(p, ".station-choice");
   check("stations: a button's accessible name is that text and its role is button, not pressed", named?.role === "button" && named?.name === "Columbus Circle / Union Station, 82% full: 8 classic, 1 e-bike, 2 open docks, 0.2 mi (320 m), on your way", JSON.stringify(named));
   check("stations: nothing is chosen at first, and every button is at least 44 px tall", lists.every((l) => l.buttons.every((b) => b.pressed === "false" && b.h >= 44)), JSON.stringify(lists.map((l) => l.buttons.map((b) => b.h))));
-  check("stations: a polite status line says how many are listed", lists.every((l) => l.status === "3 nearby stations listed, on your way first."), JSON.stringify(lists.map((l) => l.status)));
+  check("stations: a polite status line says how many are listed", lists.every((l) => l.status === "3 stations, on your way first."), JSON.stringify(lists.map((l) => l.status)));
   check("stations: the words name no programme, no points and no operator", !/angel|points|lyft|capital/i.test(lists.map((l) => l.text).join(" ")), "");
   // Vite's dev server runs React's strict mode, which mounts every effect twice; the set of questions is what is held.
   const asked = [...new Set(p.stationRequests.map((r) => `${r.action} ${r.point} toward ${r.toward}`))];
@@ -4385,7 +4385,7 @@ if (mine(8)) {
     first: document.querySelector('.food-list li')?.textContent ?? '',
   }))()`);
   check("food: Enter searches; a polite status says how many match, where, the order and how many are shown", listed.status === "12 places match “crab” in the whole area, least detour first. Showing the first 4." && listed.items === 4, JSON.stringify(listed));
-  check("food: each result says its detour off the route, miles first with metric in brackets, and where to turn off", /^A\. Crab place \d+ Restaurant: seafood, crab\. (Detour about \+[\d.]+ mi \([\d.]+ km\) and \d+ min there and back, turning off at|On your route at) [\d.,]+ (mi|ft) \([\d.,]+ (km|m)\)/.test(listed.first), listed.first);
+  check("food: each result says its detour off the route, miles first with metric in brackets, and where to turn off", /^A\. Crab place \d+ Restaurant: seafood, crab\. (Detour about \+[\d.]+ mi \([\d.]+ km\), \d+ min round trip\. Turn off at|On your route at) [\d.,]+ (mi|ft) \([\d.,]+ (km|m)\)/.test(listed.first), listed.first);
   const sizes = await p.eval(`(() => [...document.querySelectorAll('.food button, .food-list a.food-web, .food-area')].map((e) => Math.round(e.getBoundingClientRect().height)))()`);
   // Each shown row's Show on map, Add as stop and website, then the search's own buttons and the chips.
   check("food: every button, link and choice in the panel is at least 44 px tall", sizes.length >= 3 * listed.items + 2 && sizes.every((h) => h >= 44), JSON.stringify(sizes));

@@ -184,10 +184,10 @@ test("words: US units first with metric in brackets; the detour, the turn-off an
     detour: { offM: 300, alongM: 19_800, extraM: 840, extraS: 210 },
   };
   assert.equal(foodKindText(r.place), "Restaurant: seafood, soft shell crab");
-  assert.equal(foodHowFar(r), "Detour about +0.5 mi (0.8 km) and 4 min there and back, turning off at 12.3 mi (19.8 km) on your route.");
+  assert.equal(foodHowFar(r), "Detour about +0.5 mi (0.8 km), 4 min round trip. Turn off at 12.3 mi (19.8 km) on your route.");
   assert.equal(
     foodText(r, new Date("2026-10-14T12:00:00-04:00")),
-    "Near Crab. Restaurant: seafood, soft shell crab. Detour about +0.5 mi (0.8 km) and 4 min there and back, turning off at 12.3 mi (19.8 km) on your route. Open now · closes 10 PM.",
+    "Near Crab. Restaurant: seafood, soft shell crab. Detour about +0.5 mi (0.8 km), 4 min round trip. Turn off at 12.3 mi (19.8 km) on your route. Open now · closes 10 PM.",
   );
   assert.equal(foodHowFar({ ...r, detour: { ...r.detour!, extraM: 0, extraS: 0 } }), "On your route at 12.3 mi (19.8 km).");
   // Just past the on-route margin the detour rounds to 0.0 mi: on your route, not "+0.0 mi (0.0 km)".
