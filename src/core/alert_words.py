@@ -23,11 +23,20 @@ UNSURE = re.compile(
     r"|cleared|ended)\b"
     r"|\bservice (?:has been |is )?restored\b"
 )
+# The trouble is over, in the sentence's own words, not to come ("until service is restored"): what
+# the sentences before it say was so then.
+OVER = re.compile(
+    r"\b(?:resumed|restored|(?:is|are|now) resuming)\b"
+    r"|\b(?:service|trains?|operations?)\b[^,;:]*\bnormal(?:ly)?\b"
+    r"|\b(?:back|return(?:ed|ing)?) to (?:normal|regular)\b"
+)
+_NOT_YET = re.compile(r"\b(?:until|will|expected|once|when|before|not|should|may)\b")
 # A sentence that may say a station or line is closed or its service cut: always shown.
 CUT = re.compile(
     r"\b(?:clos(?:e|ed|es|ures?)|(?<!thru )(?<!through )closing|suspend\w*"
     r"|cancel\w*|only|shuttles?|bypass\w*|skip\w*|offload\w*"
-    r"|terminat\w*|short[- ]turn\w*|turn(?:ing)? back|replac\w*|unavailable|discontinu\w*"
+    r"|terminat\w*|short[- ]turn\w*|turn(?:ing)? (?:back|around)"
+    r"|replac\w*|unavailable|discontinu\w*"
     r"|no (?:\w+ ){0,3}(?:service|trains?)|not (?:\w+ ){0,2}(?:stop|serv|run|operat)\w*"
     r"|(?:ends?|ending|begins?) at)\b"
 )
@@ -35,8 +44,8 @@ _LINE = re.compile(
     r"\b(red|orange|silver|blue|yellow|green)\b(?=(?:(?:,|\s+(?:and|&|or)|/|\s+line)*\s*"
     r"(?:red|orange|silver|blue|yellow|green))*\s+(?:lines?|trains?)\b)"
 )
-# The end of a sentence: a capital after it, so "St. Elizabeths" and "a.m. to" do not split one.
-_SENTENCES = re.compile(r"(?<=[a-z\d)][.!?;])\s+(?=[A-Z])")
+# The end of a sentence: a capital after it, so "a.m. to" does not split one, nor "St. Elizabeths".
+_SENTENCES = re.compile(r"(?<!\bSt\.)(?<!\bMt\.)(?<=[a-z\d)][.!?;])\s+(?=[A-Z])")
 
 
 def lines_in(sentence: str) -> set[str]:
@@ -67,6 +76,12 @@ def item(incident: wmata_live.Incident, used: list[str]) -> dict:
         ours = {u for u in used if any(wmata_live.same_line(u, line) for line in lines)}
         if lines and not ours:
             continue  # about other lines only: in the whole text, one tap away
+        words = sentence.lower()
+        over = OVER.search(words)
+        if over and not _NOT_YET.search(words, 0, over.end()):
+            # Over: no headline of what was, and the whole text, which says so, in view.
+            kinds.clear()
+            break
         found = _kinds_of(sentence)
         kinds.update(found)
         if found:

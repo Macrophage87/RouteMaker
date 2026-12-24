@@ -954,6 +954,28 @@ def test_a_train_signed_the_other_way_is_not_the_steps_on_a_track_both_ways_shar
                 "Shuttle buses are available.",
             ],
         ),
+        (  # A station's name with "St." in it is not the end of a sentence.
+            "Green Line trains are single tracking. Shuttle buses replace trains at St. Elizabeths"
+            " tonight.",
+            ["Green Line"],
+            ["Green Line"],
+            ["shuttle_buses", "single_tracking"],
+            ["Shuttle buses replace trains at St. Elizabeths tonight."],
+        ),
+        (  # A train that turns around short of the end is a cut in service.
+            "Red Line trains are single tracking. Some trains are turning around at Silver Spring.",
+            ["Red Line"],
+            ["Red Line"],
+            ["single_tracking"],
+            ["Some trains are turning around at Silver Spring."],
+        ),
+        (  # Not over yet, whatever the sentence hopes.
+            "Red Line trains are single tracking. Expect delays until normal service is restored.",
+            ["Red Line"],
+            ["Red Line"],
+            ["single_tracking"],
+            ["Expect delays until normal service is restored."],
+        ),
     ],
 )
 def test_an_alerts_headline_names_only_what_it_says(text, used, lines, kinds, keep) -> None:
@@ -965,6 +987,11 @@ def test_an_alerts_headline_names_only_what_it_says(text, used, lines, kinds, ke
     "text",
     [
         "Delays have ended. Normal service has resumed.",
+        "Red Line trains were single tracking near Takoma. Regular service has resumed.",
+        "Red Line service was suspended after a power problem. Service was restored at 9:40 AM.",
+        "Trains were delayed by a disabled train. Service is back to normal.",
+        "Trains were single tracking. Red Line trains have resumed regular service but customers"
+        " may experience residual delays.",
         "Starting at 10 PM, trains will single track.",
         "Smithsonian will be closed beginning Monday.",
         "The L Street entrance at Farragut North is closed.",
@@ -1146,10 +1173,7 @@ def test_a_holiday_morning_with_trains_running_plans_metro_on_its_weekday_timeta
     notes = transit.block(transit.choose(weekday, metro_option(weekday).key), weekday_schedule)[
         "notes"
     ]
-    assert (
-        "Today is a federal holiday, but WMATA's live trains show Metro's weekday timetable"
-        " running." in notes
-    )
+    assert "Holiday, but live trains show Metro on its weekday timetable." in notes
     # The other days of the window keep their own day types; with no reading, all as before.
     assert transit_live.with_holiday_service(typical, None, now=wall) is typical
     offset = (HOLIDAY_EARLY.date() - typical.start).days

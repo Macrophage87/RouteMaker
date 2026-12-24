@@ -346,13 +346,19 @@ def spare(pick: Pick, bike: str, starting: bool, party: int = 1) -> int:
 def best_pair(pairs: list, bike: str, party: int = 1) -> int:
     """The index of the pair to use, of `pairs` as (seconds, start, end) quickest first: of those
     within `SPARE_WITHIN_S` of the quickest, the one with most to spare, both ends together; the
-    quicker on a tie."""
+    quicker on a tie. A free-floating e-bike that is the quickest start stays the start: it is
+    offered only as the plan's own (`_options`), and it is there or not, with none to spare."""
+    first = pairs[0][1]
 
     def to_spare(index: int) -> int:
         _, start, end = pairs[index]
         return spare(start, bike, True, party) + spare(end, bike, False, party)
 
-    near = [i for i, p in enumerate(pairs) if p[0] <= pairs[0][0] + SPARE_WITHIN_S]
+    near = [
+        i
+        for i, p in enumerate(pairs)
+        if p[0] <= pairs[0][0] + SPARE_WITHIN_S and (first.kind != "free_bike" or p[1] is first)
+    ]
     return max(near, key=to_spare)
 
 
@@ -1394,9 +1400,7 @@ def plan(
         options[0]["estimated"] = False
         options[0]["text"] = _option_text(options[0])
         if not rebalance:
-            options[1:] = sorted(options[1:], key=lambda o: o["total_s"])
-            for rank, option in enumerate(options, start=1):
-                option["rank"] = rank
+            _rank_rest(options)
     body["attribution"] = [*ride.get("attribution", []), gbfs.CREDIT]
     # The standard way through a closure (v0.8.2) is a bike plan's: a share bike's ride
     # leg sits between walks it does not carry.
@@ -1529,6 +1533,13 @@ def _scale_rides(options: list[dict], time_ratio: float, length_ratio: float) ->
         option["text"] = _option_text(option)
 
 
+def _rank_rest(options: list[dict]) -> None:
+    """The options after the plan's own, quickest first again once their rides are scaled."""
+    options[1:] = sorted(options[1:], key=lambda o: o["total_s"])
+    for rank, option in enumerate(options, start=1):
+        option["rank"] = rank
+
+
 def _walk_note(direct: WalkLeg | None, total_s: float) -> str | None:
     """The note that walking the whole way is as quick or quicker, and by how much, where it is
     (`direct`, the pedestrian route from the start to the destination, against the plan's
@@ -1601,6 +1612,8 @@ def alternate_block(block: dict, around: dict, direct: WalkLeg | None = None) ->
             option["ride_m"] = round(ride_m, 1)
             option["total_s"] = round(total_s, 1)
             option["text"] = _option_text(option)
+    if out.get("options") and not out.get("rebalance"):
+        _rank_rest(out["options"])
     return out
 
 
