@@ -920,3 +920,31 @@ test("resumed on the platform with the train late: a fix is waited for, then the
   const aboard = { ...past, board: { ...onBoardStart(0), boardedAt: planned } };
   assert.equal(onBoardStep(leg, onwardResumed(aboard, back + 400_000)!.board!, back + 400_000).state.at, onBoardStep(leg, aboard.board, back + 400_000).state.at);
 });
+
+test("off a train to a bus: the walk between them waits till the train slows, then is followed as any walk", () => {
+  // The way out runs along the track, from 140 m short of the stop to 10 m short of it, a turn on the way.
+  const bus = { ...LEG, bus: true, line: "D80", stops: [{ name: "Curb", point: north(5990), after_s: 0 }, { name: "Far", point: north(9000), after_s: 600 }] };
+  const walk = walkPart({ coordinates: [north(5860), north(5930), north(5990)], turns: [{ movement: "left", street: "F St", point: north(5930) }], to: null } as unknown as Parameters<typeof walkPart>[0], 60)!;
+  const parts: OnwardPart[] = [{ kind: "transit", leg: LEG, step: 0 }, walk, { kind: "transit", leg: bus, step: 2, said: "Board the D80." }] as unknown as OnwardPart[];
+  let s = onwardStart(parts, 0);
+  let now = 0;
+  const go = (from: number, to: number, speedMs: number) => {
+    const said: string[] = [];
+    for (let m = from; m <= to; m += speedMs) {
+      const out = onwardStep(parts, s, (now += 1000), { point: north(m), accuracyM: 8, speedMs, headingDeg: 0, at: now }, "full");
+      s = out.state;
+      said.push(...out.said, ...out.events.map((e) => e.spoken));
+    }
+    return said;
+  };
+  const riding = go(0, 5985, 15);
+  assert.equal(riding.at(-1), "Get off here: Union Station.", riding.slice(-3).join(" | "));
+  assert.equal(s.index, 1, "the walk, not yet the bus");
+  // Carried past, then no fix: the walk's time (1.5 times the plan and 3 minutes) counts from the last of the moving train.
+  const carried = go(6000, 9000, 15);
+  assert.ok(!carried.some((line) => /Board/.test(line)), carried.join(" | "));
+  assert.equal(onwardStep(parts, s, now + 200_000, null, "full").state.index, 1);
+  const walking = go(5862, 5990, 1.4);
+  assert.equal(walking.at(-1), "Board the D80.");
+  assert.equal(s.index, 2);
+});
