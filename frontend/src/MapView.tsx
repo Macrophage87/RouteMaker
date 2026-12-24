@@ -56,8 +56,6 @@ import {
   ROUTE_CASING_PLAIN,
   ROUTE_CASING_WIDTH,
   ROUTE_LINE_WIDTH,
-  ROUTE_BAND,
-  ROUTE_BAND_WIDTH,
   sectionFeatures,
 } from "./lib/routeColours.ts";
 import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
@@ -101,7 +99,6 @@ import {
   setRideFocus,
   routeOverlayFade,
   setHazardData,
-  ROUTE_BAND_LAYER_ID,
   ROUTE_CASING_OPACITY,
 } from "./lib/mapGlue.ts";
 import { focusFeatures, type LegFocus } from "./lib/legFocus.ts";
@@ -115,7 +112,7 @@ import type { MtbAreaMap } from "./lib/mtbAreas.ts";
 import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
 import { applyRideLabelOrder, climbsTarget, isNameLayer, type LabelHomes } from "./lib/rideLabelOrder.ts";
 import { applyRideLabelSizes } from "./lib/rideLabelSize.ts";
-import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, addRouteBlazes, addRouteTrails, setRouteTrails, type RouteTrailsMap } from "./lib/routeTrailLayers.ts";
+import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, addRouteBand, addRouteTrails, setRouteTrails, type RouteTrailsMap } from "./lib/routeTrailLayers.ts";
 import { ROUTE_HAZARD_ICON, ROUTE_HAZARD_SOURCE, routeHazardFeatures, routeHazardIcon, routeHazardLayer, routeHazardRepeatLayer } from "./lib/routeHazards.ts";
 import { STEEP_GRADE_SOURCE, STEEP_ICONS, steepGradeFeatures, steepGradeIcon, steepGradeLayer, steepGradeRepeatLayer, steepIconName } from "./lib/steepGrades.ts";
 import type { RailVisibility, Station, StationBadges, StationRole } from "./lib/railStations.ts";
@@ -1642,8 +1639,6 @@ export function MapView(props: Props) {
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": ["get", "color"], "line-width": 6, "line-opacity": CHOICE_LINE_OPACITY },
       });
-      // The blaze's band beside the route's casing, on a blazed trail (lib/routeTrailLayers.ts), under the casing.
-      addRouteBlazes(map as unknown as RouteTrailsMap, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
       map.addSource(ROUTE_SOURCE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({
         id: "route-casing",
@@ -1654,13 +1649,8 @@ export function MapView(props: Props) {
       });
       // The route's corridor: a white band inside a wider casing, so a route drawn in the map's own
       // colours reads over the roads (routeColours.ts, routeCorridorPaint). Shown by setRouteSections.
-      map.addLayer({
-        id: ROUTE_BAND_LAYER_ID,
-        type: "line",
-        source: ROUTE_SOURCE,
-        layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ROUTE_BAND, "line-width": ROUTE_BAND_WIDTH, "line-opacity": 0 },
-      });
+      // On a blazed trail the band is in the blaze's color (lib/routeTrailLayers.ts).
+      addRouteBand(map as unknown as RouteTrailsMap, ROUTE_SOURCE, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
       // The route in its traffic stress, between the casing and the line: one
       // feature per section, each in its class's colour. The line itself
       // stays, drawn in the route's blue only when there are no sections (an

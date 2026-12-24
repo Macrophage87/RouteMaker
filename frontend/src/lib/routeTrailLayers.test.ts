@@ -2,12 +2,12 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { createExpression } from "@maplibre/maplibre-gl-style-spec";
 import {
-  BLAZE_RIM_PX, ROUTE_BLAZE_LAYER, ROUTE_BLAZE_RIM_LAYER, ROUTE_TRAIL_LAYER_IDS, ROUTE_TRAIL_SIGN_LAYER,
-  ROUTE_BLAZE_SOURCE, ROUTE_TRAIL_SOURCE, addRouteBlazes, addRouteTrails, setRouteTrails,
+  BLAZE_BAND, ROUTE_BLAZE_LAYER, ROUTE_BLAZE_RIM_LAYER, ROUTE_TRAIL_LAYER_IDS, ROUTE_TRAIL_SIGN_LAYER,
+  ROUTE_BLAZE_SOURCE, ROUTE_TRAIL_SOURCE, ROUTE_BAND_LAYER_ID, addRouteBand, addRouteTrails, setRouteTrails,
   routeBlazeFeatures, routeBlazeLayers, routeTrailFeatures, routeTrailLayers,
 } from "./routeTrailLayers.ts";
-import { BLAZE_LABEL, MTB_SIGN, contrastRatio, mtbSignImage, setAccessibility, setDarkMap } from "../stressStyle.js";
-import { ROUTE_CORRIDOR_CASING_WIDTH, ROUTE_LINE_WIDTH } from "./routeColours.ts";
+import { BLAZE_LABEL, MTB_SIGN, contrastRatio, mtbSignImage, setAccessibility } from "../stressStyle.js";
+import { ROUTE_BAND_WIDTH, ROUTE_LINE_WIDTH } from "./routeColours.ts";
 import { setRouteSections } from "./mapGlue.ts";
 import { focusedOpacity } from "./legFocus.ts";
 
@@ -40,9 +40,12 @@ test("each trail stretch is a line along the route in its trail's color, unrated
 });
 
 test("a trail is a solid line in its color with the map's own signs along it, and no stones", () => {
-  const [line, signs, ...rest] = routeTrailLayers() as { id: string; type: string; layout: Record<string, unknown>; paint: Record<string, unknown> }[];
-  assert.deepEqual([line!.id, signs!.id, rest.length], [...ROUTE_TRAIL_LAYER_IDS, 0]);
+  const [edge, line, signs, ...rest] = routeTrailLayers() as { id: string; type: string; layout: Record<string, unknown>; paint: Record<string, unknown> }[];
+  assert.deepEqual([edge!.id, line!.id, signs!.id, rest.length], [...ROUTE_TRAIL_LAYER_IDS, 0]);
   assert.deepEqual([line!.paint["line-color"], line!.paint["line-width"], line!.paint["line-dasharray"]], [["get", "color"], ROUTE_LINE_WIDTH, undefined]);
+  // Its white edge shows past it on both sides, so a red trail with a red blaze still reads.
+  assert.equal(edge!.paint["line-color"], "#ffffff");
+  assert.ok(Number(edge!.paint["line-width"]) >= ROUTE_LINE_WIDTH + 2);
   assert.equal(signs!.type, "symbol");
   assert.deepEqual(signs!.layout["icon-image"], mtbSignImage());
   assert.deepEqual(signs!.layout["symbol-spacing"], MTB_SIGN.spacing);
@@ -66,12 +69,25 @@ test("each blazed stretch is a band's line, on any trail; a color the map does n
   for (const none of [null, route, { ...route, trail_blazes: null }]) assert.deepEqual(routeBlazeFeatures(none as never).features, []);
 });
 
-test("the blaze's band and rim lie wholly outside the casing, the rim on both the band's edges", () => {
-  const [rim, band] = routeBlazeLayers() as { id: string; paint: Record<string, number> }[];
-  assert.deepEqual([rim!.id, band!.id], [ROUTE_BLAZE_RIM_LAYER, ROUTE_BLAZE_LAYER]);
-  const edges = (l: typeof rim) => [l!.paint["line-gap-width"]! / 2, l!.paint["line-gap-width"]! / 2 + l!.paint["line-width"]!];
-  assert.equal(edges(rim)[0], ROUTE_CORRIDOR_CASING_WIDTH / 2);
-  assert.deepEqual(edges(band), [edges(rim)[0]! + BLAZE_RIM_PX, edges(rim)[1]! - BLAZE_RIM_PX]);
+test("a blaze leaves the band white along a bike lane, whose rails are drawn on it", () => {
+  const spans = [{ from_m: 0, to_m: 600, tier: 1, facility: "path" }, { from_m: 600, to_m: 900, tier: 1, facility: "protected" }, { from_m: 900, to_m: 1200, tier: 2, facility: "lane" }, { from_m: 1200, to_m: 2224, tier: 1, facility: "none" }];
+  const { features } = routeBlazeFeatures({ ...route, stress_spans: spans, trail_blazes: [{ from_m: 0, to_m: 2224, blaze: "blue" }] } as never);
+  const metres = features.map((f) => [f.geometry.coordinates[0]!, f.geometry.coordinates.at(-1)!].map(([, lat]) => Math.round(((lat - 38.9) / 0.02) * 2224)));
+  assert.deepEqual(metres, [[0, 600], [1200, 2224]]);
+});
+
+// Stephen, 2026-12-24: "instead, where it's white, make it the blaze color".
+test("the blaze fills the route's white band inside a rim, a white blaze's rim the wider", () => {
+  const [rim, blaze] = routeBlazeLayers() as { id: string; paint: Record<string, unknown> }[];
+  assert.deepEqual([rim!.id, blaze!.id], [ROUTE_BLAZE_RIM_LAYER, ROUTE_BLAZE_LAYER]);
+  const width = (color: string) => Number(evaluated(blaze!.paint["line-width"], "number", color));
+  for (const color of ["red", "white"]) {
+    const gap = evaluated(rim!.paint["line-gap-width"], "number", color);
+    assert.equal(gap, width(color), "the rim is beside the blaze, not under it, so a faded leg's color is clean");
+    assert.equal(Number(gap) + 2 * Number(evaluated(rim!.paint["line-width"], "number", color)), ROUTE_BAND_WIDTH);
+  }
+  assert.ok(width("red") < ROUTE_BAND_WIDTH && width("red") > ROUTE_LINE_WIDTH + 6);
+  assert.ok(width("white") < width("red"));
 });
 
 /** A map holding the route's trail and blaze layers, recording what is set on them. */
@@ -84,33 +100,22 @@ function paintedMap() {
   return { map, values };
 }
 
-/** A `["match", …, blaze, color, …, fallback]`'s color for a blaze. */
-function colorOf(expression: unknown, blaze: string): string {
-  const evaluated = createExpression(expression as never, { type: "string" } as never);
-  if (evaluated.result !== "success") throw new Error(JSON.stringify(evaluated.value));
-  return String(evaluated.value.evaluate({ zoom: 14 } as never, { type: 2, properties: { blaze } } as never));
+/** A paint expression's value for a blaze. */
+function evaluated(expression: unknown, type: "string" | "number", blaze: string): unknown {
+  const made = createExpression(expression as never, { type } as never);
+  if (made.result !== "success") throw new Error(JSON.stringify(made.value));
+  return made.value.evaluate({ zoom: 14 } as never, { type: 2, properties: { blaze } } as never);
 }
+const colorOf = (expression: unknown, blaze: string) => String(evaluated(expression, "string", blaze));
 
-test("the bands follow the map theme, and a white blaze has a dark rim on both", (t) => {
-  t.after(() => setDarkMap(false));
-  const light = blazeOn(false);
-  const dark = blazeOn(true);
-  for (const { rim, band } of [light, dark]) assert.ok(contrastRatio(colorOf(band, "white"), colorOf(rim, "white")) >= 7);
-  for (const blaze of Object.keys(BLAZE_LABEL.light)) {
-    for (const { rim, band } of [light, dark]) {
-      const ratio = contrastRatio(colorOf(band, blaze), colorOf(rim, blaze));
-      assert.ok(ratio >= 3, `${blaze}: ${ratio.toFixed(2)}:1`);
-    }
+test("every blaze the map draws has a shade, 3:1 or more on its rim, and a white blaze's rim is dark", () => {
+  const [rim, blaze] = routeBlazeLayers() as { paint: Record<string, unknown> }[];
+  assert.deepEqual(Object.keys(BLAZE_BAND).sort(), Object.keys(BLAZE_LABEL.light).sort());
+  for (const color of Object.keys(BLAZE_BAND)) {
+    const ratio = contrastRatio(colorOf(blaze!.paint["line-color"], color), colorOf(rim!.paint["line-color"], color));
+    assert.ok(ratio >= (color === "white" ? 7 : 3), `${color}: ${ratio.toFixed(2)}:1`);
   }
-  assert.notDeepEqual(light.band, dark.band);
 });
-
-function blazeOn(dark: boolean) {
-  setDarkMap(dark);
-  const { map, values } = paintedMap();
-  setRouteSections(map as never, route as never, false);
-  return { rim: values(ROUTE_BLAZE_RIM_LAYER, "line-color")[0], band: values(ROUTE_BLAZE_LAYER, "line-color")[0] };
-}
 
 test("the signs are the stronger set with Accessibility on, and the plain ones again with it off", (t) => {
   t.after(() => setAccessibility(false, { remember: false }));
@@ -162,7 +167,8 @@ function standInMap() {
 test("the map draws a route's trails and blazes, a new route's in their place, and none while the route is stale", () => {
   const blazed = { ...route, trail_blazes: [{ from_m: 0, to_m: 1112, blaze: "white" }] };
   const { map, order, images, drawn } = standInMap();
-  addRouteBlazes(map, blazed as never, false);
+  addRouteBand(map, "route", blazed as never, false);
+  assert.deepEqual(order, [ROUTE_BAND_LAYER_ID, ROUTE_BLAZE_RIM_LAYER, ROUTE_BLAZE_LAYER], "the blaze over the white band, which would hide it");
   addRouteTrails(map, blazed as never, false);
   assert.deepEqual(drawn(), [2, 1], "a map made again opens with the route's");
   assert.ok(order.lastIndexOf("image") < order.indexOf(ROUTE_TRAIL_SIGN_LAYER), "the signs' images before their layer");
