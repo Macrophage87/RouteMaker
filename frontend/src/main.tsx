@@ -6,6 +6,7 @@ import "./fonts/fonts.css";
 import { watchErrors } from "./lib/crashReport.ts";
 import { watchInstall } from "./lib/installOffer.ts";
 import { loadLanguage, markPageLanguage, t } from "./lib/i18n.ts";
+import { takeSimRide } from "./lib/simWindow.ts";
 import { followTheme } from "./lib/themeClock.ts";
 
 // The page's uncaught errors, kept for the crash screen's error report (lib/crashReport.ts).
@@ -23,7 +24,10 @@ if (!root) throw new Error("index.html has no #root");
 markPageLanguage(document);
 // The language's catalog first, then the app: its modules word many labels as they load (module constants), so
 // they are imported only once the catalog is here.
+// A simulated ride's window (lib/simWindow.ts): shut in before the app's modules read the page; without one, the app as ever.
+const simulated = takeSimRide();
 void loadLanguage()
+  .then(() => (simulated ? import("./sim/simRide.tsx").then((sim) => sim.startSim(simulated, true)).catch(() => null) : null))
   .then(() => Promise.all([import("./App.tsx"), import("./CrashScreen.tsx"), import("./lib/accessibilitySwitch.ts")]))
   .then(([{ App }, { CrashBoundary }, { followAccessibility }]) => {
     // Before the first render, so the page never shows its plain borders and then the strong ones.

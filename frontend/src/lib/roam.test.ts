@@ -315,7 +315,7 @@ test("App: a Roam link opened in a tab already on the app follows it and keeps t
   const { readFileSync } = await import("node:fs");
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /const follow = roamLinkFrom\(window\.location\.hash\);\s*if \(follow\) \{\s*setRoamBroadcast\(\(b\) => \(b\?\.leading \? b : \{ \.\.\.follow, leading: false \}\)\);\s*return;\s*\}[\s\S]{0,200}?const link = hashAction\(window\.location\.hash, /);
-  assert.match(app, /const rideGroupLine =\s*!roamBroadcast\?\.leading && \(goMode/);
+  assert.match(app, /const rideGroupLine =\s*!sim && !roamBroadcast\?\.leading && \(goMode/);
 });
 
 test("Roam outside the map says so, not a road or Start riding; blocked, it ends and Go says why (P11)", async () => {

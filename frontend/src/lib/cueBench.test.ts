@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { BENCH_MPH, benchRun, bendAt, fixtureTranscript, moved, rules, seeded, sharedRows, type CueFixture } from "./cueBench.ts";
+import { moved } from "./lineTrack.ts";
+import { BENCH_MPH, benchRun, bendAt, fixtureTranscript, rules, seeded, sharedRows, type CueFixture } from "./cueBench.ts";
 import { isWarning, rideModel } from "./navigate.ts";
 
 const dir = new URL("../../../fixtures/cues/", import.meta.url);

@@ -549,8 +549,11 @@ in case you lose signal. It's built for a phone on your handlebars.</p>{fig.USE_
 </table>
 </div>
 {fig.USE_OFFROUTE}
-<p>On a computer, Start ride first asks (<strong>This looks like a computer</strong>): <strong>Go back</strong>,
-or <strong>Start anyway</strong>, which isn't asked again in that tab.</p>
+<p>On a computer, the button is <strong>Simulate ride</strong>: a phone-size window rides the route at 12 mph [19 km/h],
+marked Simulated. <strong>Pause</strong> (P) stops it, <strong>Next turn</strong> (N) goes to 300 ft [90 m] before the next
+turn, and End ride closes it. The voice starts at your first click or key there. It never uses your location, and nothing
+is kept or shared. Only bike routes can be simulated: no walks, runs, trains, buses or Bikeshare. The installed app
+starts a real ride. <strong>Share live</strong> on a computer first asks (<strong>This looks like a computer</strong>).</p>
 
 <ul>
 <li><strong>Start ride starts at once</strong>, in Plan as in Go, with the cues set in Settings,

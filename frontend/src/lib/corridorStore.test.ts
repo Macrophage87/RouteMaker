@@ -57,7 +57,7 @@ test("End ride keeps the tiles for the same route's day (battery audit, 2026-11-
   assert.doesNotMatch(end, /stopKeeping|clearKept/, "End ride stops keeping and deletes nothing");
   const keep = store.slice(store.indexOf("export async function keepCorridor("), store.indexOf("export interface CorridorSnapshot"));
   assert.match(keep, /if \(keptForRoute\(kept, route, now\)\) \{[^]*?\} else \{\s*await stopKeeping\(\);/);
-  assert.match(store, /due = sweepDue\(localStorage\.getItem\(STAMP_KEY\), now\);/);
+  assert.match(store, /due = sweepDue\(localStorage\.getItem\(CORRIDOR_KEY\), now\);/);
 });
 
 test("copyCorridor (the app hidden mid-ride, review RIDE-1): the hand-on sees what is kept, and keeping goes on", async () => {

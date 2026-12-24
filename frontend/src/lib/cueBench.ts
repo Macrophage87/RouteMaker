@@ -10,6 +10,7 @@ import type { RouteResponse } from "./api.ts";
 import { abbreviateStreet } from "./course.ts";
 import { cueRows } from "./cueSheetPdf.ts";
 import { haversineM, type LonLat } from "./geo.ts";
+import { bearingOf, moved, onLine, straightOn } from "./lineTrack.ts";
 import {
   GPS_WEAK_SAID,
   POOR_FIX_M,
@@ -121,26 +122,6 @@ function seedOf(text: string): number {
   return h >>> 0;
 }
 
-const R = 6371008.8;
-
-/** A point `metres` from `p` on a bearing (degrees from north). */
-export function moved(p: LonLat, bearingDeg: number, metres: number): LonLat {
-  const b = (bearingDeg * Math.PI) / 180;
-  const dLat = (metres * Math.cos(b)) / R;
-  const dLon = (metres * Math.sin(b)) / (R * Math.cos((p[1] * Math.PI) / 180));
-  return [p[0] + (dLon * 180) / Math.PI, p[1] + (dLat * 180) / Math.PI];
-}
-
-/** Degrees from north, a to b. */
-export function bearingOf(a: LonLat, b: LonLat): number {
-  const la = (a[1] * Math.PI) / 180;
-  const lb = (b[1] * Math.PI) / 180;
-  const dl = ((b[0] - a[0]) * Math.PI) / 180;
-  const y = Math.sin(dl) * Math.cos(lb);
-  const x = Math.cos(la) * Math.sin(lb) - Math.sin(la) * Math.cos(lb) * Math.cos(dl);
-  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
-}
-
 /** The line's bend at `m`: its bearing over the `span` metres after, less the bearing over the `span` before; + is right. */
 export function bendAt(model: RideModel, m: number, span = 25): number | null {
   if (m - span < 0 || m + span > model.lengthM) return null;
@@ -172,17 +153,11 @@ export function syntheticTrack(model: RideModel, speedMs: number, variant: Varia
     let point: LonLat;
     let heading: number;
     if (variant === "missed-turn" && missAtM !== null && m > missAtM) {
-      const before = pointAt(model, Math.max(0, missAtM - 20));
-      const at = pointAt(model, missAtM);
-      heading = bearingOf(before, at);
-      point = moved(at, heading, m - missAtM);
+      ({ point, headingDeg: heading } = straightOn(model, missAtM, m - missAtM));
       if (m - missAtM > 250) break;
       m = missAtM;
     } else {
-      const a = pointAt(model, Math.max(0, m - 3));
-      const b = pointAt(model, Math.min(model.lengthM, m + 3));
-      heading = bearingOf(a, b);
-      point = pointAt(model, m);
+      ({ point, headingDeg: heading } = onLine(model, m));
     }
     const across = (rand() * 2 - 1) * NOISE_M;
     point = moved(point, heading + 90, across);
