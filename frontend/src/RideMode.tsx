@@ -116,6 +116,7 @@ import { LOCATE_MESSAGES } from "./lib/geolocation.ts";
 import { IosLocationHelp } from "./IosLocationHelp.tsx";
 import {
   POOR_FIX_M,
+  offThreshold,
   OFF_SURE_M,
   GPS_WEAK_SAID,
   weighFix,
@@ -867,10 +868,15 @@ function wayBackSaid(back: { metres: number; direction: string; street?: string 
  * No signal for a re-plan, said with the way back to the planned line where there is one ("No signal: the planned
  * route is still shown. The planned route is 400 feet to the northeast."), from what is on the phone: the rider is
  * not left with only the first half (backlog 2026-11-12, area 06 item 4a). The screen shows the way back on its own.
+ * On the line there is no way back to say. `note`: NO_WAY_ROUND_SAID after Go round.
  */
-function noSignalSaid(back: { metres: number; direction: string; street?: string | null } | null): string {
-  return back ? `${REPLAN_NO_SIGNAL} ${wayBackSaid(back)}` : REPLAN_NO_SIGNAL;
+function noSignalSaid(model: RideModel, state: RideState, note: string = REPLAN_NO_SIGNAL): string {
+  const back = wayBack(model, state);
+  return back && back.metres > offThreshold(state.fix?.accuracyM ?? 0) ? `${note} ${wayBackSaid(back)}` : note;
 }
+
+/** Go round with no signal, and no way round on the phone's own map (or no map): said plainly, with what is still shown. */
+const NO_WAY_ROUND_SAID = `${t("No way round found.")} ${REPLAN_NO_SIGNAL}`;
 
 /** No food, repair or place search given (a test's ride): those detours say they are unavailable. */
 const noPlaces = async () => null;
@@ -1226,6 +1232,13 @@ export function RideMode({
   const blockedRef = useRef<LonLat[][]>(replans?.blocked ?? []);
   const blockedUntil = useRef<{ model: RideModel; untilM: number } | null>(null);
   const closedPending = useRef(false);
+  // The way round a Go round press still owes: the route it was pressed on and where the closed stretch ends along it
+  // (null off the line). Asked again as the signal returns, while that route is still ridden and the stretch is ahead.
+  const roundDue = useRef<{ model: RideModel; untilM: number | null } | null>(null);
+  const roundOwed = () => {
+    const due = roundDue.current;
+    return due !== null && due.model === modelRef.current && !rideRef.current.arrived && (due.untilM === null || (rideRef.current.progressM ?? 0) < due.untilM);
+  };
   const milesRef = useRef(trailMiles);
   milesRef.current = trailMiles;
   // Resumed past the line: arrived at its end, the part after it followed on from where it was.
@@ -1826,6 +1839,7 @@ export function RideMode({
       // The gate is let go even for a re-plan voided meanwhile (back on route, Keep the planned route, a dock chosen):
       // only what is said depends on the ticket (the 2026-12-02 review, Ride R2).
       let released = false;
+      const noSignal = turnRound ? NO_WAY_ROUND_SAID : REPLAN_NO_SIGNAL;
       const timer = check ? undefined : window.setTimeout(() => {
         if (ended.current) return;
         released = true;
@@ -1833,8 +1847,8 @@ export function RideMode({
         if (ticket !== replanTicket.current) return;
         setReplanning(false);
         if (upgrade) return;
-        setReplanNote(REPLAN_NO_SIGNAL);
-        tell(noSignalSaid(wayBack(modelRef.current, rideRef.current)));
+        setReplanNote(noSignal);
+        tell(noSignalSaid(modelRef.current, rideRef.current, noSignal));
       }, REPLAN_TIMEOUT_MS);
       // The rider is riding a plan already made: a long one is not asked to be confirmed again (a signed-out
       // rider's re-plan of a long ride was refused for want of it).
@@ -1948,9 +1962,9 @@ export function RideMode({
         const net = offlineNet.current;
         // The last network fetched, even for an earlier route of this ride (a new one is fetched only with a signal): it
         // covers the planned line this ride set out on, which a way back or a re-plan mostly keeps to.
-        // Never back onto a road the rider marked closed: joined past it, as the server's way back is.
+        // Never back onto a road the rider marked closed: joined past it, as the server's way back is, and never along it.
         const joinFrom = Math.max(progressM, closed);
-        let offline = net ? offlineWayBackRoute(net.network, routeRef.current, here, joinFrom, keptPoints) : null;
+        let offline = net ? offlineWayBackRoute(net.network, routeRef.current, here, joinFrom, keptPoints, blockedRef.current) : null;
         // Off that network (or none was fetched): the region pack downloaded in Settings that covers the rider, if one is
         // kept (lib/regionPack.ts), opened the first time it is needed and held while it is the one that covers, priced
         // as the ride is when its own prices were fetched. Not readable this time (storage busy, say): tried again at the
@@ -1965,6 +1979,7 @@ export function RideMode({
               here,
               joinFrom,
               keptPoints,
+              blockedRef.current,
             );
           }
         }
@@ -2009,12 +2024,14 @@ export function RideMode({
       // Still no way ahead: the held route stays as it is, and nothing is said.
       if (check && (!found || heading === null || setsOffBack(found.geometry.coordinates, heading))) return false;
       setReplanning(false);
+      // The planner answered, with none: no way round is owed any more.
+      if (!found && failed !== "network") roundDue.current = null;
       if (!found) {
         // Already told "No signal" at the timeout: not said again.
         if (released || upgrade) return false;
-        const said = failed === "network" ? REPLAN_NO_SIGNAL : REPLAN_FAILED;
+        const said = failed === "network" ? noSignal : REPLAN_FAILED;
         setReplanNote(said);
-        tell(failed === "network" ? noSignalSaid(wayBack(modelRef.current, rideRef.current)) : said);
+        tell(failed === "network" ? noSignalSaid(modelRef.current, rideRef.current, noSignal) : said);
         return false;
       }
       plan.current = { points, loop: false };
@@ -2117,7 +2134,7 @@ export function RideMode({
         const said = !result || (!result.ok && result.error.kind === "network") ? REPLAN_NO_SIGNAL : REPLAN_FAILED;
         setReplanNote(said);
         // No signal: the ride goes on as Join from here, so the way back to the planned line is said with it, as drawn.
-        sayDetour(said === REPLAN_NO_SIGNAL ? noSignalSaid(wayBack(modelRef.current, rideRef.current)) : said);
+        sayDetour(said === REPLAN_NO_SIGNAL ? noSignalSaid(modelRef.current, rideRef.current) : said);
         return false;
       }
       const was = plan.current;
@@ -2541,9 +2558,9 @@ export function RideMode({
       // Off this line (or alongside it, a block over) but on the other one (the standard way, or the detour): followed
       // there, not re-planned. Not when
       // off for riding this line the wrong way (backAtM): the rider is still on it, and on the other line where they share
-      // a street, so the two would swap every block (2026-11-05 review).
+      // a street, so the two would swap every block (2026-11-05 review). Never on a fixed route: its line stays.
       if ((out.state.off || out.state.alongside) && out.state.backAtM === undefined && fix.accuracyM <= POOR_FIX_M) {
-        const at = onOtherLine(otherModelRef.current, fix.point, fix.accuracyM, out.state.progressM ?? -Infinity);
+        const at = fixedRef.current ? null : onOtherLine(otherModelRef.current, modelRef.current, fix.point, fix.accuracyM, out.state.progressM ?? -Infinity);
         if (at !== null) {
           takeOther(at, fix);
           return;
@@ -2803,11 +2820,17 @@ export function RideMode({
   }, [paused, pausedWhy, env, pausedFixes]);
 
   // No signal: a failed re-plan tries again as the connection comes back. So does a rough way back found on the phone
-  // (lib/offlineWayBack.ts), still ridden: the server plans it properly, wherever the rider is on it.
+  // (lib/offlineWayBack.ts), still ridden: the server plans it properly, wherever the rider is on it. And so does a Go
+  // round that found no way (roundDue).
   useEffect(() => {
     const onOnline = () => {
       gate.online();
       const state = rideRef.current;
+      // Go round's way round, still owed: asked again as the press asked it, on a fixed route too.
+      if (roundOwed() && state.goodFix) {
+        void replan(state.goodFix.point, undefined, true, true);
+        return;
+      }
       if (onRough() && !state.arrived && !keepRef.current && !fixedRef.current && !restartOpen.current && !uturns.current.held && state.goodFix && state.goodFix.accuracyM <= OFF_SURE_M) {
         void replan(state.goodFix.point);
         return;
@@ -2815,15 +2838,15 @@ export function RideMode({
       if (state.off && !keepRef.current && !fixedRef.current && !restartOpen.current && !uturns.current.held && state.goodFix && state.goodFix.accuracyM <= OFF_SURE_M && !replanHeld(replannedFrom.current, state.goodFix.point)) void replan(state.goodFix.point);
     };
     window.addEventListener("online", onOnline);
-    // A route found on the phone still ridden: the planner is also checked quietly every OFFLINE_RECHECK_MS, as Go
+    // A route found on the phone still ridden, or a way round still owed: the planner is also checked quietly every OFFLINE_RECHECK_MS, as Go
     // checks it (lib/offlinePlan.ts), for a phone whose signal came back without it ever saying it was offline.
     let checking = false;
     const timer = window.setInterval(() => {
-      if (checking || ended.current || !onRough() || !navigator.onLine) return;
+      if (checking || ended.current || !(onRough() || roundOwed()) || !navigator.onLine) return;
       checking = true;
       void plannerReachable().then((back) => {
         checking = false;
-        if (back && !ended.current && onRough()) onOnline();
+        if (back && !ended.current && (onRough() || roundOwed())) onOnline();
       });
     }, OFFLINE_RECHECK_MS);
     return () => {
@@ -2934,7 +2957,7 @@ export function RideMode({
   const onLettered = useCallback((index: number) => openOnRow.current(index), []);
   // The way back to the planned line, drawn from the rider (MapView), where Ride says it: moved only once its point
   // has moved WAY_BACK_STEP_M, so App is not drawn again at every fix (lib/rideViewKept.ts).
-  const backShown = wayBackShown(ride.off, keepPlanned, fixedRef.current, replanNote === REPLAN_NO_SIGNAL);
+  const backShown = wayBackShown(ride.off, keepPlanned, fixedRef.current, replanNote === REPLAN_NO_SIGNAL || replanNote === NO_WAY_ROUND_SAID);
   const wayBackKept = useRef<LonLat | null>(null);
   const wayBackTo = steadyPoint(wayBackKept.current, backShown ? (wayBack(model, ride)?.point ?? null) : null);
   wayBackKept.current = wayBackTo;
@@ -3224,6 +3247,7 @@ export function RideMode({
     // Keep wins over a Road closed or End mountain biking press still waiting on a re-plan (End mountain biking still holds for
     // every later re-plan).
     closedPending.current = false;
+    roundDue.current = null;
     mtbDonePending.current = false;
     suddenPending.current = false;
     setReplanning(false);
@@ -3252,6 +3276,7 @@ export function RideMode({
     // Kept with the ride's figures too, so the summary can offer to send it for review (lib/rideFeedback.ts); on the
     // phone only until the rider says Send.
     statsRef.current = withClosedStretch(statsRef.current, stretch.line);
+    roundDue.current = { model: modelRef.current, untilM: stretch.untilM };
     blockedUntil.current = stretch.untilM === null ? null : { model: modelRef.current, untilM: stretch.untilM };
     otherRef.current = null;
     setOther(null);

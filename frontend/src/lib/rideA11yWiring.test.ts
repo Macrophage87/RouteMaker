@@ -111,8 +111,8 @@ test("RIDE-5: the outcome of a re-plan the rider asked for is answered at every 
   assert.match(ride, /async \(here: LonLat, via\?: LonLat, asked = false, turnRound = false, check = false, skip\?: number, done\?: ReadonlySet<number>, back\?: StopBack\): Promise<boolean> => \{/);
   assert.match(ride, /const told = replanTold\(asked, prefsRef\.current\.verbosity, note\);/);
   // Re-plan from here, Road closed (v0.8.2), a restart's picks (2026-10-24), End mountain biking (2026-11-08) and Reroute
-  // around it on a closure ahead (2026-11-12); not the held U-turn's silent check (asked false, check true).
-  assert.equal(ride.match(/void replan\([^)]*\)\)?;/g)?.filter((call) => call.includes("true") && !call.includes("false, false, true")).length, 5);
+  // around it on a closure ahead (2026-11-12), and Road closed's asked again as the signal returns; not the held U-turn's silent check (asked false, check true).
+  assert.equal(ride.match(/void replan\([^)]*\)\)?;/g)?.filter((call) => call.includes("true") && !call.includes("false, false, true")).length, 6);
 });
 
 test("a re-plan after Road closed turns round freely: both of its calls leave the heading out", () => {
@@ -124,7 +124,7 @@ test("a re-plan after Road closed turns round freely: both of its calls leave th
 test("riding the line the wrong way past a marked closure never swaps to the other line (2026-11-05 review)", () => {
   // The other line (the standard way, or the detour) is taken only when off this one (or alongside it, #1165), not when
   // off for riding it backwards.
-  assert.match(ride, /if \(\(out\.state\.off \|\| out\.state\.alongside\) && out\.state\.backAtM === undefined && fix\.accuracyM <= POOR_FIX_M\) \{\s*const at = onOtherLine\(/);
+  assert.match(ride, /if \(\(out\.state\.off \|\| out\.state\.alongside\) && out\.state\.backAtM === undefined && fix\.accuracyM <= POOR_FIX_M\) \{\s*const at = fixedRef\.current \? null : onOtherLine\(/);
 });
 
 test("a re-plan before the ride is placed counts from the rider's place on the line, never from its start (2026-11-05 review)", () => {

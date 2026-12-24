@@ -398,6 +398,11 @@ export const PLACE_ACROSS_DEG = 60;
 export const PLACE_HOLD_OFF_M = 200;
 /** A ride first placed this near its end arrives only after riding this far along the line (never on a first fix). */
 export const ARRIVE_RIDDEN_M = 40;
+/**
+ * A ride first placed off the line (`away`) is on it once this far along it: until then, off it again, the whole line is
+ * looked at. A rider on the way to the start may only cross the line. Our default, unmeasured.
+ */
+export const JOINED_M = 100;
 /** Progress never moves back by more than this while on route (GPS jitter at a light). */
 export const BACK_TOLERANCE_M = 30;
 /**
@@ -1819,6 +1824,11 @@ export interface RideState {
   reassured?: number;
   /** Not yet placed while the direction of travel is unknown (firstPlace): the first such fix, to measure movement from. */
   placing?: { point: LonLat; at: number };
+  /**
+   * First placed off the line, part way along, and not yet ridden JOINED_M along it: `progressM` is only the line's
+   * nearest point then, so while off it the whole line is looked at, the start included (a ride joined from elsewhere).
+   */
+  away?: boolean;
   /** Where along the line the ride was first placed: one placed near its end arrives only after riding on. */
   fromM?: number;
   /** The farthest progress since the ride was placed or came back on route (WRONG_WAY_M). */
@@ -2105,11 +2115,12 @@ function firstPlace(model: RideModel, state: RideState, fix: RideFix, accuracyM:
   const loop = !!start && !!end && haversineM(start, end) <= START_M;
   const nearLoopEnd = (s: Snap) => loop && model.lengthM - s.alongM < END_PART_WAY_M;
   const heading = travelHeading(state.placing, fix, accuracyM);
-  // The pass whose bearing matches the way the rider is going; "wait" when that crosses them all (riding out to the line).
+  // The pass whose bearing matches the way the rider is going; "wait" when that crosses them all (riding out to the line;
+  // joined from off the line, `away`, even the only one: the rider may be crossing it on the way to the start).
   const byHeading = (passes: Snap[], h: number): { pick: Snap; gap: number } | "wait" => {
     const gaps = passes.map((s) => bearingGap(lineBearing(model, s.alongM), h));
     const gap = Math.min(...gaps);
-    if (passes.length > 1 && gap >= PLACE_ACROSS_DEG) return "wait";
+    if ((passes.length > 1 || state.away) && gap >= PLACE_ACROSS_DEG) return "wait";
     return { pick: passes.find((_, i) => gaps[i] <= gap + PLACE_SAME_DEG)!, gap };
   };
   if (start && haversineM(fix.point, start) <= START_M) {
@@ -2215,14 +2226,25 @@ export function step(
   // Where on the line: a window round the last progress, growing over a gap in the fixes; among two
   // passes of the same street, the one nearest where the rider is expected to be by now.
   let found: Snap | null;
-  if (state.progressM === null) {
+  // Not on the line yet (`away`): placed afresh at each fix, by the first fix's rules.
+  const placing = !!state.away && state.backAtM === undefined && (state.off || state.offCount > 0 || state.unsureSince !== undefined);
+  if (state.progressM === null || placing) {
     // The first fix (firstPlace): held, with nothing said, while the direction of travel is needed and not yet known.
-    const placed = firstPlace(model, state, fix, accuracy);
+    let placed = firstPlace(model, state, fix, accuracy);
     if (placed === "hold" || placed === "wait") {
-      // Standing still, or off the line or crossing it: the way the rider goes is measured from here on.
-      next.placing = placed === "wait" || standingStill(fix) || !state.placing ? { point: fix.point, at: fix.at } : state.placing;
-      next.goodAt = fix.at;
-      return { state: next, events };
+      const near = state.progressM === null ? null : snap(model, fix.point);
+      if (!near || near.offM <= offThreshold(accuracy)) {
+        // Standing still, or off the line or crossing it: the way the rider goes is measured from here on.
+        next.placing = placed === "wait" || standingStill(fix) || !state.placing ? { point: fix.point, at: fix.at } : state.placing;
+        next.goodAt = fix.at;
+        // On the line at last, on which pass not yet known: held as a first fix there is, no longer off route.
+        if (near && placed === "hold") {
+          if (state.off && level === "full") events.push({ kind: "back-on-route", spoken: BACK_ON_ROUTE_SAID, urgent: false });
+          return { state: { ...startState(), fix, goodFix: fix, goodAt: fix.at, speedMs: state.speedMs, placing: next.placing, away: true }, events };
+        }
+        return { state: next, events };
+      }
+      placed = near;
     }
     found = placed;
   } else if (state.off && state.backAtM !== undefined) {
@@ -2290,11 +2312,12 @@ export function step(
       if (found.offM <= threshold / 2) delete next.alongside;
     }
     // Progress moves only while on the line: an excursion does not drag it along a parallel street.
-    if (state.progressM === null) {
+    if (state.progressM === null || (placing && found.offM <= threshold)) {
       next.progressM = found.alongM;
       next.fromM = found.alongM;
       next.furthestM = found.alongM;
       delete next.placing;
+      if (found.offM > threshold && found.alongM > WINDOW_BEHIND_M) next.away = true;
     } else if (found.offM <= threshold) {
       const progress = Math.max(found.alongM, state.progressM - BACK_TOLERANCE_M);
       const furthest = Math.max(state.furthestM ?? state.progressM, progress);
@@ -2348,12 +2371,19 @@ export function step(
     next.furthestM = Math.max(state.furthestM ?? next.progressM, next.progressM);
   } else if (found.offM > threshold / 2) {
     next.rejoin = null;
+    // Off the line it was ridden backwards on, never joined: the whole line again.
+    if (state.away && found.offM > threshold) delete next.backAtM;
   } else if (state.backAtM !== undefined && rejoinCount(state, found) < REJOIN_FIXES) {
     // The wrong way: back on only after REJOIN_FIXES fixes in a row riding forward along the line.
     next.rejoin = { count: rejoinCount(state, found), alongM: found.alongM };
     next.backAtM = found.alongM;
-  } else if (state.progressM !== null && found.alongM - state.progressM > WINDOW_AHEAD_M && rejoinCount(state, found) < REJOIN_FIXES) {
-    // Near the line far ahead: back on only after REJOIN_FIXES fixes in a row riding along it.
+  } else if (
+    state.progressM !== null &&
+    (found.alongM - state.progressM > WINDOW_AHEAD_M || (placing && found.alongM > START_M && state.progressM - found.alongM > WINDOW_AHEAD_M)) &&
+    rejoinCount(state, found) < REJOIN_FIXES
+  ) {
+    // Near the line far ahead: back on only after REJOIN_FIXES fixes in a row riding along it. Not yet joined, far behind the
+    // nearest point first taken too, but at the start at once.
     next.rejoin = { count: rejoinCount(state, found), alongM: found.alongM };
   } else {
     next.rejoin = null;
@@ -2362,9 +2392,18 @@ export function step(
     next.offSince = null;
     next.progressM = found.alongM;
     next.furthestM = found.alongM;
+    if (state.away) {
+      next.fromM = found.alongM;
+      delete next.placing;
+    }
     delete next.backAtM;
     // Full only: the stoker hears leaving the route once (plan section 3), quiet nothing.
     if (level === "full") events.push({ kind: "back-on-route", spoken: BACK_ON_ROUTE_SAID, urgent: false });
+  }
+  if (next.away && !next.off && next.progressM !== null) {
+    // On it behind the nearest point first taken: the turns from here on are all still to be said.
+    if (state.progressM !== null && state.progressM - next.progressM > BACK_TOLERANCE_M) state = { ...state, said: {} };
+    if ((next.furthestM ?? 0) - (next.fromM ?? 0) >= JOINED_M) delete next.away;
   }
   // A rough fix neither finds a missed turn nor clears one.
   if (next.off || next.alongside || next.toStartM !== undefined || next.progressM === null) delete next.missed;
@@ -2652,11 +2691,11 @@ export function compassWord(a: LonLat, b: LonLat): string {
 
 /**
  * Back to the planned route ("Keep the planned route", plan section 4): the nearest point of the
- * line at or ahead of the last progress, its distance and its direction from the rider.
+ * line at or ahead of the last progress (of all of it, not yet joined: `away`), its distance and its direction from the rider.
  */
 export function wayBack(model: RideModel, state: RideState): { metres: number; direction: string; point: LonLat; street: string | null } | null {
   if (!state.fix) return null;
-  const found = snap(model, state.fix.point, state.progressM ?? 0, Infinity);
+  const found = snap(model, state.fix.point, state.away && state.backAtM === undefined ? 0 : (state.progressM ?? 0), Infinity);
   if (!found) return null;
   // The street the line is on there, by name only (backlog 2026-11-12, area 08 item 1: "on Beach Drive"): an unnamed
   // way says nothing a rider could look for.
