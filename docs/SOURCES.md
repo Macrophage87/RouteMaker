@@ -1027,7 +1027,8 @@ No credit: nothing from these is used.
 - Dataset: **2023 cartographic boundary files, 1:500,000**: places for Delaware, Florida, Maryland,
   Virginia and West Virginia (`cb_2023_<10, 12, 24, 51, 54>_place_500k`; Delaware's added
   2026-12-22), county subdivisions for Pennsylvania
-  (`cb_2023_42_cousub_500k`). The outlines of the cities and towns with a 311 website of their own,
+  (`cb_2023_42_cousub_500k`), and, retrieved 2026-12-24, for New Jersey, New York and New England
+  (`cb_2023_<09, 23, 25, 33, 34, 36, 44, 50>_cousub_500k` and `cb_2023_36_place_500k`). The outlines of the cities and towns with a 311 website of their own,
   for the 311 log (`core.report_log.town`), in `src/core/geodata/report311-towns.geojson`, by
   `scripts/build_report311_towns.py`. Retrieved 2026-12-21 from
   <https://www2.census.gov/geo/tiger/GENZ2023/shp/>. The websites themselves are listed in
@@ -2463,6 +2464,13 @@ jurisdiction's own page that links it:
   their roads (fairfaxcounty.gov/transportation/roads-conditions-maintenance, loudoun.gov/3919).
 - Maryland's numbered state roads, and Calvert County, which has no online form: MDOT SHA
   Customer Care (roads.maryland.gov, "Contact Us").
+
+Pennsylvania to Maine (four areas, off until built): eight more states and 97 places, the largest
+first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. MassDOT, NHDOT,
+MaineDOT and Buffalo refuse automated reading (403), so their pages were not opened; they and their
+numbers are from a web search of 2026-12: open them by hand before their area goes on. The
+SeeClickFix portals were not opened either: each address is the one the city's own site links.
+Everywhere else goes to the state's page.
 
 Which applies to a spot: inside DC from DC's boundary (core/geodata/dc-boundary.geojson); elsewhere
 from the county or city the self-hosted Photon names for the spot (OpenStreetMap's administrative

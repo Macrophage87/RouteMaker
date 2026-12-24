@@ -123,7 +123,7 @@ def test_a_part_without_one_before_it_is_refused(settings) -> None:
     [
         [(-74.96, 38.97), (-75.12, 38.783)],  # Cape May to Lewes
         [(-71.558, 41.172), (-71.516, 41.38)],  # Block Island to Point Judith
-        [(-71.94, 41.05), (-71.88, 41.09), (-71.79, 41.09), (-71.60, 41.18)],  # Montauk to Block Island
+        [(-71.94, 41.05), (-71.88, 41.09), (-71.79, 41.09), (-71.60, 41.18)],  # Montauk to there
         [(-70.10, 41.285), (-70.28, 41.65)],  # Nantucket to Hyannis
         [(-71.04, 42.35), (-70.18, 42.05)],  # Boston to Provincetown
         [(-73.17, 41.17), (-73.07, 40.95)],  # Bridgeport to Port Jefferson

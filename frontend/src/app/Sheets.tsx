@@ -71,7 +71,6 @@ import { FeedbackBox } from "../FeedbackBox.tsx";
 import type { FeedbackDetails } from "../lib/feedback.ts";
 import type { Split, StoredWeight } from "../lib/weight.ts";
 import { WeightSetting } from "../lib/weightDialog.ts";
-import { Report311Log } from "../Report311Log.tsx";
 import type { AppMode } from "../lib/appMode.ts";
 import type { Home, MyGo } from "../lib/myGo.ts";
 import { homeFromPlace, homeName } from "../lib/homeSet.ts";
@@ -90,6 +89,8 @@ import { t } from "../lib/i18n.ts";
 import { LanguageSetting } from "./LanguageSetting.tsx";
 import { later } from "./later.tsx";
 
+// The 311 checklist, with every 311 website, on first use (the first-load budget).
+const Report311Log = later(() => import("../Report311Log.tsx").then((m) => m.Report311Log));
 // Settings' maps for no signal row loads on first use (app/later.tsx), so it stays out of the first load's size budget.
 const RegionPackSetting = later(() => import("../RegionPackSetting.tsx").then((m) => m.RegionPackSetting));
 

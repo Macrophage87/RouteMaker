@@ -4673,7 +4673,8 @@ can't tell when a box has grown or overlaps an area already listed:
 - Add each to `JURISDICTIONS` in `frontend/src/lib/report311Sites.ts`, under the same id as the
   server's: a state in `STATE_FALLBACK` and `STATE_NAMES`, a county in `COUNTIES`
   (`src/core/report_log.py`), a city or town in `TOWNS` in `scripts/build_report311_towns.py`,
-  which writes its outline.
+  which writes its outline. Add its id to `frontend/src/lib/report311Ids.ts` too: the checklist
+  itself loads only when it opens (`report311Checklist.ts`).
 - An area with no `src/config/areas/` file lists its states in `report_log.AREA_STATES`.
 
 ### What the build needs for a new area

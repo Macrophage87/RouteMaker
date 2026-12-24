@@ -8,7 +8,7 @@ import type { LonLat } from "./geo.ts";
 import { namesCityOutside } from "./geocode.ts";
 import { lightClock, solarDay } from "./lightTimes.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
-import { entryText } from "./report311Log.ts";
+import { entryText } from "./report311Checklist.ts";
 import { JURISDICTIONS } from "./report311Sites.ts";
 
 type Place = { name: string; lon: number; lat: number; names: { city: string }; report311: keyof typeof JURISDICTIONS };
