@@ -928,7 +928,9 @@ export function MapView(props: Props) {
       t("Map. Use arrow keys to pan and plus or minus to zoom. Press I for what is known about the road at the center."),
     );
     canvas.setAttribute("aria-keyshortcuts", "I");
-    canvas.addEventListener("focus", () => callbacks.current.onCanvasFocus(true));
+    // The crosshair is for the keys, which act at the map's centre: a tap or click focuses the map too, and shows none.
+    canvas.addEventListener("focus", () => callbacks.current.onCanvasFocus(canvas.matches(":focus-visible")));
+    canvas.addEventListener("keydown", () => callbacks.current.onCanvasFocus(true));
     canvas.addEventListener("blur", () => callbacks.current.onCanvasFocus(false));
 
     // The style package can name an icon the pinned sprite sheet predates
