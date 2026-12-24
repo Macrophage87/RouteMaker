@@ -6423,8 +6423,8 @@ straight line without asking the router.
 
 Four settings cut the routers' memory without changing a route (the owner's pick from
 `router-memory-2026-12-17` in the project files). In `scripts/build_valhalla_configs.py`: `thor.clear_reserved_memory`
-frees a search's label arrays after each request, the `max_reserved_labels_count_*` reserves are
-100k-250k labels (they grow on demand), `mjolnir.use_simple_mem_cache` drops the flat cache's 8.5 MB
+frees a search's label arrays after each request, `max_reserved_labels_count_bidir_dijkstras` is
+100k labels (reserved once per place in a matrix; the arrays grow on demand), `mjolnir.use_simple_mem_cache` drops the flat cache's 8.5 MB
 index per reader, and `mjolnir.max_cache_size` is 64 MB (a tile from tiles.tar counts as 1 KB). A
 tile build keeps upstream's 1 GB cache (`pipeline.tiles.BUILD_MAX_CACHE_SIZE`). In compose.yaml every
 router runs with `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_=4194304` (our default, measured
@@ -6435,6 +6435,18 @@ on a synthetic test graph at three workers against the old settings: every answe
 to about 225 MB. Median latency unchanged; the slowest 5% of requests about 12% slower (they page
 their arrays back in). Beta's figures will differ (its `HILL-CLIMB.md` in the project files).
 Worker counts and memory caps are unchanged until measured on the beta.
+
+The other label reserves were 250k in v0.44.0 and are 2 M (`astar`), 4 M (`bidir_astar`) and 8 M
+(`dijkstras`) from v0.49.0. Under the 4 MiB mmap threshold an unused reserve is address space, not
+memory, and a long search no longer copies its arrays into bigger ones as it grows. On a graph of
+Virginia and Washington (715 MB of tiles, six alternating rounds, not the beta) long trips took 4%
+less processor time and 47% fewer page faults, with the same peak memory; short trips showed no
+clear change, and all answers were byte-identical. Keep the threshold and the reserves together:
+without the first, the second could hold memory. A host that refuses overcommit
+(`vm.overcommit_memory` 2) may refuse the reserve; Linux's default (0) does not.
+
+The routers read `valhalla/*.json` only at start. A deploy that changes these keys restarts and
+warms the beta's routers by itself (docs/BETA-RUNBOOK.md); elsewhere restart them by hand (below).
 
 ## After a rebuild: restart the routers
 
