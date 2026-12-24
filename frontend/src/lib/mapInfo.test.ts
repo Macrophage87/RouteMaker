@@ -25,7 +25,7 @@ test("Help is one big button to the help guides, not a wall of text (Stephen 202
 test("plain markup: no handlers, no styles", () => {
   const html = mapInfo();
   const tags = [...html.matchAll(/<([a-z]+)/g)].map((m) => m[1]);
-  assert.ok(tags.every((t) => ["p", "strong", "span", "a"].includes(t)), tags.join());
+  assert.ok(tags.every((t) => ["p", "strong", "span", "a", "div"].includes(t)), tags.join());
   assert.doesNotMatch(html, /\son[a-z]+=|style=/);
 });
 
@@ -100,7 +100,7 @@ test("the map wraps its credits after collapsing them, behind an i named for the
 test("Plan shows the how-to in accessibility mode only; otherwise a screen reader still hears it there (Stephen 2026-10-20: simpler)", () => {
   const planner = src("../app/Planner.tsx");
   assert.match(planner, /<p className=\{accessMode \? "hint" : "visually-hidden"\}>\{searchLede\(loopVias, accessMode\)\}<\/p>/);
-  assert.match(planner, /<p className=\{accessMode \? "hint" : "visually-hidden"\}>\{loneStartHint\(preset, loopVias, accessMode\)\}<\/p>/);
+  assert.match(planner, /<p className=\{accessMode \? "hint" : "visually-hidden"\}>\{loneStartHint\(loopVias, accessMode\)\}<\/p>/);
   // The loop's hint is the box's description, never shown.
   assert.match(planner, /<p className="visually-hidden loop-hint" id=\{loopHintId\}>/);
 });

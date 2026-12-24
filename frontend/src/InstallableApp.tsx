@@ -5,7 +5,7 @@
  *   online and offline, with what each says. `AppStatusBar` shows them at the top of the panel;
  *   App's own live region (outside the panel, so it is heard with the sheet hidden) says them.
  * - `InstallOffer`: "Install RouteMaker" (Chrome, Edge, Android), the iOS line, or "installed"
- *   (lib/installOffer.ts), in Settings and in More tips. Never a pop-up.
+ *   (lib/installOffer.ts), in Settings and in the tips (Go's Tips, Plan's in the map's Help). Never a pop-up.
  *
  * Accessibility: every control is a real button with its words in text, 44 px high (the panel's own
  * rule); nothing takes the focus on its own; after a press that removes the control pressed, the
@@ -208,7 +208,7 @@ function useInstall() {
 }
 
 /**
- * The offer, under its own heading (Settings) or as a short block (More tips, `compact`). `onSay`
+ * The offer, under its own heading (Settings) or as a short block (the tips, `compact`). `onSay`
  * hears the outcome of the browser's dialog; the focus then goes to the heading (the button it was on
  * is gone) in Settings, or stays in the tips' block on its note.
  */
