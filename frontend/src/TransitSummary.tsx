@@ -20,8 +20,8 @@ import {
   TRANSIT_COLOUR,
   TRANSIT_DASH,
   TRANSIT_LINE_WIDTH,
+  accessWords,
   atChange,
-  byElevator,
   drawOf,
   legWords,
   optionFigures,
@@ -144,6 +144,12 @@ function OptionWords({ option, index, rideM }: { option: TransitOption; index: n
           <Facts facts={figures} />
         </span>
       )}
+      {option.parked_note && (
+        <span className="option-line option-out">
+          <span className="visually-hidden">. </span>
+          {option.parked_note}
+        </span>
+      )}
       {option.elevator_out && (
         <span className="option-line option-out">
           <span className="visually-hidden">. </span>
@@ -159,7 +165,7 @@ function StepRows({ steps }: { steps: readonly TransitStep[] }) {
   return (
     <ol className="transit-steps step-rows" role="list" aria-label={t("Steps, waits and stops")}>
       {steps.map((step, index) => {
-        const icon = <Icon name={stepIcon(step)} />;
+        const icon = <Icon name={stepIcon(steps, index)} />;
         const time = <bdi className="leg-time">{formatDuration(step.seconds)}</bdi>;
         if (drawOf(step) === "transit") {
           const line = linesMark(step.system, step.lines, step.mode, legWords()).spoken;
@@ -180,21 +186,14 @@ function StepRows({ steps }: { steps: readonly TransitStep[] }) {
             </Fragment>
           );
         }
-        const lift = byElevator(step);
         const words =
-          step.mode === "enter"
-            ? lift
-              ? t("Into the station by elevator")
-              : t("Into the station")
-            : step.mode === "exit"
-              ? lift
-                ? t("Out of the station by elevator")
-                : t("Out of the station")
-              : step.mode === "take" && step.to
-                ? t("Walk to {place}", { place: step.to })
-                : drawOf(step) === "ride"
-                  ? rideWord()
-                  : t("Walk");
+          step.mode === "enter" || step.mode === "exit"
+            ? accessWords(steps, index)
+            : step.mode === "take" && step.to
+              ? t("Walk to {place}", { place: step.to })
+              : drawOf(step) === "ride"
+                ? rideWord()
+                : t("Walk");
         return (
           <li key={index}>
             {icon}
@@ -213,7 +212,7 @@ function MapKey({ steps }: { steps: readonly TransitStep[] }) {
   return (
     <ul className="trip-key hint" role="list" aria-label={t("Map key")}>
       <li>
-        <Swatch colour={TRANSIT_COLOUR} dash={TRANSIT_DASH} width={TRANSIT_LINE_WIDTH} /> {t("Train or bus")}
+        <Swatch colour={TRANSIT_COLOUR} dash={TRANSIT_DASH} width={TRANSIT_LINE_WIDTH} /> {steps.some((step) => step.mode === "ferry") ? t("Train, bus or ferry") : t("Train or bus")}
       </li>
       <li>
         <Swatch colour={WALK_COLOUR} dash={WALK_DASH} width={WALK_LINE_WIDTH} /> {t("Walk")}
@@ -290,7 +289,7 @@ export function TransitSummary({
         const stress = stepStressSaid(step, lineSpans);
         return (
           <li key={index} className={`transit-step transit-${step.mode}`}>
-            <Icon name={stepIcon(step)} size={16} />
+            <Icon name={stepIcon(plan.steps, index)} size={16} />
             <span className="transit-step-text">{step.text}</span>
             {stress && <span className="transit-step-stress"> {stress}</span>}
             {step.live && <span className="transit-step-live"> {step.live.text}</span>}
@@ -319,7 +318,7 @@ export function TransitSummary({
   const about = plan.scheduled && (
     <>
       <MapKey steps={plan.steps} />
-      {plan.steps.some((step) => step.every_min && !step.departs) && <p className="hint transit-note">{t("Frequent trains and buses: average wait shown.")}</p>}
+      {plan.steps.some((step) => step.every_min && !step.departs) && <p className="hint transit-note">{t("Frequent service: average wait shown.")}</p>}
     </>
   );
   const head = (

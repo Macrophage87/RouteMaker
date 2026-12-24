@@ -583,7 +583,7 @@ def with_live_trains(
     if all(a is b for a, b in zip(timed, plan.options, strict=True)):
         return plan
     chosen = plan.option.key
-    ranked = sorted(timed, key=transit.rank_key)
+    ranked = transit.in_order(timed)
     index = 0 if plan.chosen == 0 else next(i for i, o in enumerate(ranked) if o.key == chosen)
     return replace(plan, options=ranked, chosen=index)
 

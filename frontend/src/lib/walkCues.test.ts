@@ -162,7 +162,8 @@ test("a walk that doubles back keeps its turns in order, each on its own leg (th
     if (south === 0) assert.equal(nextWalkTurn(model, state)?.cue.movement, "right");
     said.push(...out.events.map((e) => e.spoken));
   }
-  assert.match(said[0], /right/);
+  assert.equal(said[0], "Head south.");
+  assert.match(said[1], /right/);
   assert.ok(said.slice(0, 3).every((s) => !/left/i.test(s)), said.join(" | "));
 });
 
@@ -187,5 +188,45 @@ test("a walk begun at riding speed says its first turn's warning once, not twice
     state = out.state;
     said.push(...out.events.map((e) => e.spoken));
   }
-  assert.deepEqual(said, ["In 130 feet, right."]);
+  assert.deepEqual(said, ["Head north.", "In 130 feet, right."]);
+});
+
+// The simulated rides, 2026-12-24.
+/** What is said walking through `points`, a fix every 3 s. */
+function heard(points: LonLat[], level: "full" | "quiet" = "full", path = PATH): string[] {
+  const model = walkModel(path)!;
+  let state = walkStart();
+  const said: string[] = [];
+  for (const point of points) {
+    const out = walkStep(model, state, fix(point), level);
+    state = out.state;
+    assert.equal(state.off, false);
+    said.push(...out.events.map((e) => e.spoken));
+  }
+  return said;
+}
+const steps = (n: number, point: (m: number) => LonLat) => Array.from({ length: n }, (_, i) => point(i * 4));
+
+test("a walk begins with the way to set off, once; not where its first turn is a few steps on", () => {
+  assert.deepEqual(heard(steps(20, (m) => at(0, m))), ["Head north."]);
+  assert.deepEqual(heard(steps(20, (m) => at(0, m)), "quiet"), []);
+  const close = { ...PATH, turns: [{ movement: "left" as const, street: null, point: at(0, 4) }] };
+  assert.ok(!heard([at(0, 0)], "full", close).some((s) => /^Head/.test(s)));
+});
+
+test("walking away from the walk's line for a minute, the way back to it is said once", () => {
+  // South from a line that runs north, for four minutes.
+  const said = heard(steps(80, (m) => at(0, -m)));
+  const back = said.filter((s) => /^The planned route is/.test(s));
+  assert.equal(back.length, 1, said.join(" | "));
+  assert.match(back[0], /^The planned route is \d+ feet to the north\.$/);
+  // Beside the line a street over, no farther from it: nothing said.
+  assert.ok(!heard(steps(80, (m) => at(60, Math.min(m, 190)))).some((s) => /planned route/.test(s)));
+});
+
+test("a turn onto a way with no name says what it is; one of no known kind is the turn alone", () => {
+  assert.deepEqual(walkTurnTexts([{ movement: "left", street: "path", point: at(0, 0) }, { movement: "right", street: "sidewalk", point: at(0, 0) }]), [
+    "Left onto the path.",
+    "Right onto the sidewalk.",
+  ]);
 });

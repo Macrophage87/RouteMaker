@@ -17,7 +17,7 @@ const TRIP = [
   step({ mode: "metro", system: "Metro", lines: ["Orange Line"], to: "Clarendon", toward: "Vienna", departs: "12:46 pm", source: "scheduled" }),
   step({ mode: "exit" }),
   step({ mode: "walk", to: "the stop at M St NW+17 St NW", seconds: 180 }),
-  step({ mode: "bus", system: "Metrobus", lines: ["D80"], to: "the stop at 31 St", toward: "Friendship Heights+Bay C", every_min: 10 }),
+  step({ mode: "bus", system: "Metrobus", lines: ["D80"], to: "the stop at 31 St", toward: "Friendship Heights, Bay C", every_min: 10 }),
   step({ mode: "walk", seconds: 120 }),
 ];
 

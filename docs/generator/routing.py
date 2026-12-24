@@ -19,6 +19,7 @@ REFS = Refs([
     "osm",
     "fajans",
     "dc_safer_streets",
+    "de_stop_yield",
     "hcm6",
     "martin1998",
     "rm_hill_code",
@@ -174,8 +175,8 @@ road bike, timed at 15.5 mph [25 km/h], is also slower on rough pavement (90%) a
 ride type, every way mapped plainly as gravel or fine gravel, road, track or path, counts as compacted gravel;
 on Road Bike's own map, gravel, fine gravel and compacted all count as gravel. Loose gravel is pebbles, sand, plain unpaved, or a mixed value with gravel in it such as
 gravel;dirt.</li>
-<li><strong>Junctions.</strong> Each junction adds its wait: 4 seconds at a District stop sign
-ridden as a yield {c("dc_safer_streets")}, 8 at other stops {c("fajans")} (at Everyday's 11.2 mph [18 km/h]; about a quarter second more or
+<li><strong>Junctions.</strong> Each junction adds its wait: 4 seconds at a stop sign
+ridden as a yield in DC {c("dc_safer_streets")} or Delaware {c("de_stop_yield")}, 8 at other stops {c("fajans")} (at Everyday's 11.2 mph [18 km/h]; about a quarter second more or
 less for each km/h faster or slower, so 10 on Road Bike), about 4 to 24 at a signal by place, road and ride time,
 and 12 to 30 waiting for a gap in a busier road (<a href="#junctions">Junctions</a>). The time shown is the real
 wait. When routes are compared, some ride types count it more:
@@ -729,12 +730,12 @@ stop follows the energy cost of stopping {c("fajans")} at Everyday's pace (deriv
 <thead><tr><th scope="col">At the junction</th><th scope="col">Time added</th></tr></thead>
 <tbody>
 <tr><th scope="row">A traffic signal</th><td>The average wait per pass, green lights included, measured on the
-project owner's rides. In the District, Baltimore City, Alexandria and Arlington: 17, 13 or 9 seconds crossing or
+project owner's rides. In big, dense cities (100,000 people and 3,500 per square mile or more, our default; so far DC, Baltimore, Alexandria, Arlington, Norfolk, Richmond and Pittsburgh): 17, 13 or 9 seconds crossing or
 turning onto the busiest road there where it is big, secondary or other, and 8, 6 or 9 riding along it; times 0.68 at
 night, 1.14 at weekday rush, 1.15 weekday off-hours and 1.01 at weekends. Elsewhere: 24, 15 or 10, at any
 time</td></tr>
 <tr><th scope="row">Giving way to a neighborhood street: crossing one as busy as yours, turning onto one, or coming off a path that runs beside no road (see below)</th><td>8 seconds, one stop and back up to speed {c("fajans")}</td></tr>
-<tr><th scope="row">The same in the District</th><td>4 seconds: DC lets a rider take a stop sign as a yield {c("dc_safer_streets")}, so it is a slow-and-roll; inferred</td></tr>
+<tr><th scope="row">The same in DC and Delaware</th><td>4 seconds: the law lets riders treat a stop sign as a yield {c("dc_safer_streets")} {c("de_stop_yield")}; inferred</td></tr>
 <tr><th scope="row">Giving way to a busier road that does not stop</th><td>12, 20 or 30 seconds, waiting for a gap, by how busy the road is {c("hcm6")}; inferred</td></tr>
 <tr><th scope="row">You are on the busier road, turn off onto a quieter street, or only pass driveways, alleys and side streets</th><td>Nothing</td></tr>
 </tbody>
@@ -1487,7 +1488,8 @@ high tide within 90 minutes of when you pass the station is the last issue, such
 ICE = f"""<h2 id="ice">Ice and snow</h2>
 <p>When ice or snow is likely, or riders reported it on the route, RouteMaker plans for ice: steep descents, bridges
 and reported spots cost more, and a snowy trail may lose to a plowed street. Nothing is closed. The ice card lets you
-keep the full adjustment, halve it, or turn it off.</p>
+keep the full adjustment, halve it, or turn it off. Ride warns you once, ahead, of a spot riders reported, never of the
+cold alone.</p>
 <figure id="fig-ice" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 800 160" role="img" aria-labelledby="fig-ice-t fig-ice-d" focusable="false" style="min-width:576px">

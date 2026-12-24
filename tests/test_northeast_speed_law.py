@@ -92,9 +92,16 @@ def test_ways_are_placed_in_their_city_among_its_own_states_ways() -> None:
         _way(5, -71.0589, 42.3601),  # Boston
         _way(6, -71.1097, 42.3736),  # Cambridge
         _way(7, -73.985, 40.748),  # placed in New Jersey, on the line
+        _way(8, -75.1635, 39.9526),  # Philadelphia
+        _way(9, -75.2587, 39.9612),  # Upper Darby
     ]
-    state_of = {1: "NY", 2: "NY", 3: "NY", 4: "NJ", 5: "MA", 6: "MA", 7: "NJ"}
-    assert states.way_places(ways, state_of) == {1: "NY-NYC", 2: "NY-NYC", 5: "MA-BOS"}
+    state_of = {1: "NY", 2: "NY", 3: "NY", 4: "NJ", 5: "MA", 6: "MA", 7: "NJ", 8: "PA", 9: "PA"}
+    assert states.way_places(ways, state_of) == {
+        1: "NY-NYC",
+        2: "NY-NYC",
+        5: "MA-BOS",
+        8: "PA-PHL",
+    }
 
 
 def test_a_map_with_neither_state_reads_no_outline(tmp_path) -> None:
@@ -126,6 +133,14 @@ def test_a_citys_default_raises_no_driveway_alley_or_track(city) -> None:
         here = classify(tags, urban=True, jurisdiction=city)
         state = classify(tags, urban=True, jurisdiction=state_law.PLACE_LAW[city].place_in)
         assert (here.tier, here.half) == (state.tier, state.half), tags
+
+
+@pytest.mark.parametrize("highway", ["residential", "tertiary", "primary", "trunk", "service"])
+def test_philadelphia_streets_read_pennsylvanias_speeds(highway) -> None:
+    tags = {"highway": highway}
+    assert classify(tags, urban=True, jurisdiction="PA-PHL") == classify(
+        tags, urban=True, jurisdiction="PA"
+    )
 
 
 def test_an_unposted_boston_street_reads_25_but_a_trunk_road_does_not() -> None:

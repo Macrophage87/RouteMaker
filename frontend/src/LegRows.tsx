@@ -11,7 +11,7 @@ import { clockOf, sourceWord, wallClockOf } from "./lib/departure.ts";
 import { formatDistance, formatDuration } from "./lib/format.ts";
 import type { IconName } from "./lib/iconPaths.ts";
 import { t } from "./lib/i18n.ts";
-import { LITTLE_M, atChange, drawOf, legWords, stepIcon, stopName } from "./lib/transit.ts";
+import { LITTLE_M, atChange, drawOf, legWords, parkWords, stepIcon, stopName } from "./lib/transit.ts";
 import { linesMark } from "./lib/transitMarks.ts";
 import { TransitAlerts, TransitWarnings } from "./TransitAlerts.tsx";
 
@@ -43,10 +43,11 @@ function transitRows(plan: TransitPlan, lineM: number | undefined): LegRow[] {
   // The time's line above has the length of a trip's one ride, where it has a real one.
   const own = rides.length > 1 || rides.reduce((sum, step) => sum + rideM(step), 0) < LITTLE_M;
   plan.steps.forEach((step, index) => {
-    // A station's way in and out is in the full steps.
+    const icon = stepIcon(plan.steps, index);
+    // A station's way in and out is in the full steps; leaving your own bike there is a leg of the trip.
+    if (step.parks_bike) rows.push({ icon, title: parkWords(plan.steps, index), time: formatDuration(step.seconds) });
     if (step.mode === "enter" || step.mode === "exit") return;
     const to = step.to ? stopName(step.to) : null;
-    const icon = stepIcon(step);
     if (step.mode === "walk") rows.push({ icon: "walk", title: walkTo(to), time: formatDuration(step.seconds) });
     else if (step.mode === "take") {
       const hint = [step.bike && bikeLabel(step.bike), step.counted_now && t("check on arrival")].filter(Boolean).join(" · ");
@@ -97,7 +98,7 @@ export function LegRows({ route, announce, onMissed }: { route: Pick<RouteRespon
   const rows = transit ? transitRows(transit, route.distance_m) : bikeshare ? bikeshareRows(bikeshare) : [];
   return (
     <>
-      {transit && <TransitWarnings plan={transit} />}
+      {transit && <TransitWarnings plan={transit} parked />}
       {/* The rows give the departure; here only a close or missed one's notice, its milestones still said. */}
       {transit?.departure && <DepartureTimer noticeOnly departure={transit.departure} change={atChange(transit)} announce={announce} onMissed={onMissed} />}
       {transit && <TransitAlerts plan={transit} />}

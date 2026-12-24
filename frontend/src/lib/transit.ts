@@ -101,9 +101,9 @@ export function alertHeadline(alert: Pick<TransitAlert, "lines" | "kinds">): str
   return alert.lines.length > 0 ? `${alert.lines.join(", ")}: ${kinds}` : kinds.charAt(0).toUpperCase() + kinds.slice(1);
 }
 
-/** A stop's name as a rider reads it: "M St NW+31 St NW" is "M St NW & 31 St NW"; a bus bay goes ("Friendship Heights+Bay C"). */
+/** A stop's name as a rider reads it: "M St NW+31 St NW" is "M St NW & 31 St NW"; a bus bay goes ("Friendship Heights, Bay C"). An older API joins them with a plus. */
 export function stopName(name: string): string {
-  return name.replace(/^the stop at /, "").replace(/\s*\+\s*Bay\b.*$/i, "").replace(/\s*\+\s*/g, " & ");
+  return name.replace(/^the stop at /, "").replace(/\s*[+,]\s*Bay\b.*$/i, "").replace(/\s*\+\s*/g, " & ");
 }
 
 /** A station's way in or out is by the elevator. An older plan says it in its sentence alone, in the page's language. */
@@ -132,7 +132,8 @@ export function optionLegs(option: Pick<TransitOption, "legs">): { shown: string
 /**
  * An option's few figures, under its lines and time: on a share bike the ride's time and length, then the time on foot,
  * then its busy roads (Stephen, 2026-10-21: they explain a slower trip listed first), said to be unknown where they are.
- * `rideM`: the chosen trip's routed ride, over the list's estimate.
+ * `rideM`: the chosen trip's routed ride, over the list's estimate. Where your own bike is parked on the way, the ride is
+ * both bikes': its length is.
  */
 export function optionFigures(option: Pick<TransitOption, "legs" | "hop" | "busy_m" | "ride_m" | "walk">, rideM?: number | null): string[] {
   const minutes = (mode: string) => (option.legs ?? []).filter((leg) => leg.mode === mode).reduce((sum, leg) => sum + leg.minutes, 0);
@@ -141,7 +142,7 @@ export function optionFigures(option: Pick<TransitOption, "legs" | "hop" | "busy
   const metres = rideM ?? option.ride_m;
   const rides = share > 0 || minutes("ride") > 0;
   return [
-    share > 0 && t("Ride {time}", { time: t("{min} min", { min: share }) }),
+    share > 0 && t("Ride {time}", { time: t("{min} min", { min: share + minutes("ride") }) }),
     share > 0 && metres ? formatDistance(metres) : "",
     foot > 0 && t("{time} on foot", { time: t("{min} min", { min: foot }) }),
     rides && option.busy_m === null && t("busy roads unknown"),
@@ -178,6 +179,8 @@ export function transitSaid(route: Pick<RouteResponse, "transit">): string | nul
   if (!plan) return null;
   const parts = [t("{ride} planned: {summary}", { ride: presetSaid(plan.mode), summary: plan.summary })];
   if (plan.comparison) parts.push(plan.comparison);
+  const parked = plan.options.find((option) => option.chosen)?.parked_note;
+  if (parked) parts.push(parked);
   if (plan.bike_blackout) parts.push(t("Bikes aren't allowed on Metro today."));
   return parts.join(" ");
 }
@@ -220,6 +223,7 @@ export function drawOf(step: Pick<TransitStep, "mode">): TransitDraw | null {
     case "light-rail":
     case "subway":
     case "bus":
+    case "ferry":
       return "transit";
     case "walk":
     case "take":
@@ -346,9 +350,37 @@ export function transitMarkers(plan: TransitPlan | null): TransitMarker[] {
   return out;
 }
 
-/** The step's icon in the list (lib/iconPaths.ts names). */
-export function stepIcon(step: Pick<TransitStep, "mode">): "bike" | "bikeshare" | "walk" | "train" | "routes" {
-  switch (step.mode) {
+type StepPlace = Pick<TransitStep, "mode" | "parks_bike">;
+
+/** The mode a step is of: a way in or out is its train's, bus's or ferry's. */
+function vehicleOf(steps: readonly StepPlace[], at: number): TransitStep["mode"] | undefined {
+  const { mode } = steps[at];
+  return mode === "enter" ? steps[at + 1]?.mode : mode === "exit" ? steps[at - 1]?.mode : mode;
+}
+
+/** Parking your own bike, as its row says it: at a station, the way in is in its time (core/transit.py `_parked`). */
+export function parkWords(steps: readonly StepPlace[], at: number): string {
+  const rides = vehicleOf(steps, at);
+  return rides === "bus" || rides === "ferry" ? t("Park your bike") : t("Park your bike and go in");
+}
+
+/** A station's way in or out, as its row says it; a ferry's dock has none, only the time to get on or off. */
+export function accessWords(steps: readonly TransitStep[], at: number): string {
+  const step = steps[at];
+  const enter = step.mode === "enter";
+  if (step.parks_bike) return parkWords(steps, at);
+  if (vehicleOf(steps, at) === "ferry") return enter ? t("Time to board") : t("Time to get off");
+  if (byElevator(step)) return enter ? t("Into the station by elevator") : t("Out of the station by elevator");
+  return enter ? t("Into the station") : t("Out of the station");
+}
+
+/** A step's icon in the list (lib/iconPaths.ts names); the time at a dock has its ferry's, parking your bike a rack. */
+export function stepIcon(steps: readonly StepPlace[], at: number): "bike" | "bikeshare" | "walk" | "train" | "ferry" | "rack" | "routes" {
+  const { mode, parks_bike } = steps[at];
+  if (parks_bike) return "rack";
+  const rides = vehicleOf(steps, at);
+  if (rides === "ferry") return rides;
+  switch (mode) {
     case "ride":
       return "bike";
     case "take":

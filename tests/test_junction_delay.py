@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import sys
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -10,6 +13,8 @@ from core import presets
 from routemaker import junction_delay as d
 from routemaker import trace_junctions as t
 from routemaker.intersections import Beacon, Movement, beacon_at
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 SHAPE = [(-77.0 + i * 0.001, 38.9) for i in range(12)]
 
@@ -530,10 +535,25 @@ class TestSuburbanSignals:
         wait = d.signal_wait(turn, suburban=True)
         assert (wait.red_s, wait.button) == (45.0, True)
 
-    def test_the_cities_are_the_district_baltimore_alexandria_and_arlington(self) -> None:
-        from core.city_limits import city_names, in_major_city
+    def test_the_cities_are_the_big_dense_ones_in_every_state_of_the_map(self) -> None:
+        import build_city_boundaries as build
 
-        assert set(city_names()) == {"Baltimore City", "City of Alexandria", "Arlington County"}
+        from core.city_limits import CITY_BOUNDARIES_PATH, city_names, in_major_city
+        from pipeline.source import AREA_STATES
+
+        # A state the map grows into is added to the script, which finds its cities by the rule.
+        assert {s for states in AREA_STATES.values() for s in states} <= build.STATES | {"DC"}
+        for feature in json.loads(CITY_BOUNDARIES_PATH.read_text())["features"]:
+            city = feature["properties"]
+            assert city["people"] >= build.MIN_PEOPLE, city
+            assert city["per_sq_mi"] >= build.MIN_PER_SQ_MI, city
+        assert {"Philadelphia city", "New York city", "Boston city"} <= set(city_names())
+        # Downtown Pittsburgh, Richmond and Norfolk.
+        for lon, lat in ((-79.9959, 40.4406), (-77.4360, 37.5407), (-76.2859, 36.8508)):
+            assert in_major_city(lon, lat), (lon, lat)
+        # Fort Myers and Virginia Beach are built as suburbs.
+        assert not in_major_city(-81.8723, 26.6406)
+        assert not in_major_city(-76.0435, 36.8431)
         # Downtown Baltimore, Old Town Alexandria, Courthouse in Arlington, the White House.
         for lon, lat in ((-76.6122, 39.2904), (-77.0469, 38.8048), (-77.0857, 38.8904)):
             assert in_major_city(lon, lat), (lon, lat)

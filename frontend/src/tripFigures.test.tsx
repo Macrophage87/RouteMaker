@@ -95,8 +95,13 @@ test("a walk step's icon is the walker, not a head and shoulders", async () => {
   const screen = await card("plan", walkTrip(true));
   const icon = screen.container.querySelector(".transit-step.transit-walk svg")!;
   const { ICON_PATHS } = await import("./lib/iconPaths.ts");
-  assert.equal(icon.querySelectorAll("circle").length, 1);
-  assert.equal(icon.querySelector("circle")!.getAttribute("cy"), /cy="(\d+)"/.exec(ICON_PATHS.walk)![1]);
+  const drawing = (paths: string) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.innerHTML = paths;
+    return svg.innerHTML;
+  };
+  assert.equal(icon.innerHTML, drawing(ICON_PATHS.walk));
+  assert.notEqual(icon.innerHTML, drawing(ICON_PATHS.user));
 });
 
 test("an option with no ride says so in Start's place, and it and a Mass Ride show no stress bar", async () => {

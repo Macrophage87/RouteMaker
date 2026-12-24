@@ -5862,21 +5862,47 @@ STRETCH_UNTRACED = "untraced"
 STRETCH_OUTSIDE_DC = "outside_dc"
 
 
+@functools.lru_cache(maxsize=1)
+def _stop_as_yield_states() -> tuple[tuple[tuple[float, float, float, float], list], ...]:
+    """(box, polygons) of each outlined state whose law lets a rider take a stop sign as a
+    yield (`StateLaw.stop_as_yield`). The District has its own boundary."""
+    from routemaker import cbd, state_law
+
+    from .workzones import STATE_OUTLINES
+
+    found = []
+    for feature in json.loads(STATE_OUTLINES.read_text())["features"]:
+        law = state_law.law(feature["properties"]["state"])
+        if law is None or not law.stop_as_yield:
+            continue
+        polygons = cbd._polygons(feature["geometry"])
+        xs, ys = zip(*(p for polygon in polygons for p in polygon[0]), strict=True)
+        found.append(((min(xs), min(ys), max(xs), max(ys)), polygons))
+    return tuple(found)
+
+
 def stop_as_yield(lon: float, lat: float) -> bool:
     """Whether a rider may take a stop sign at this point as a yield sign: inside the
-    District, its border roads not included (`routemaker.junction_delay`)."""
+    District, its border roads not included, or a state whose law allows it
+    (`_stop_as_yield_states`). Delaware's asks for a road crossed of two lanes or fewer; the
+    junction model rolls only where that road is a neighborhood street
+    (`routemaker.junction_delay.ROLL_MAX_BUSY_RANK`), which is read as that."""
+    from routemaker.cbd import in_polygons
+
     from .mass_tiles import dc_boundary, inside_dc
 
     west, south, east, north = dc_boundary()[1]
-    if not (west <= lon <= east and south <= lat <= north):
-        return False
-    return inside_dc(lon, lat, tolerance_m=0.0)
+    if west <= lon <= east and south <= lat <= north:
+        return inside_dc(lon, lat, tolerance_m=0.0)
+    return any(
+        w <= lon <= e and s <= lat <= n and in_polygons((lon, lat), polygons)
+        for (w, s, e, n), polygons in _stop_as_yield_states()
+    )
 
 
 def suburban_signal(lon: float, lat: float) -> bool:
-    """Whether a signal at this point is timed as a suburban one: outside the District,
-    Baltimore City, Alexandria and Arlington (`core.city_limits`, `routemaker.junction_delay`;
-    the owner, 2026-11-08: "Not really needed for DC" "or the major cities")."""
+    """Whether a signal at this point is timed as a suburban one: outside the major
+    cities (`core.city_limits`, `routemaker.junction_delay`)."""
     from .city_limits import in_major_city
 
     return not in_major_city(lon, lat)
@@ -6089,7 +6115,7 @@ def junction_waits(
     beside: dict | None = None,
 ) -> list[junction_delay.Wait]:
     """A route's junction waits (`routemaker.junction_delay.waits`), read as `plan` and the
-    calm search read them: stop signs taken as yields in the District, the beacons, and the
+    calm search read them: stop signs taken as yields (`stop_as_yield`), the beacons, and the
     junction model's signals, big roads and (with `stop_s_per_ft`, the ranking's seconds of
     waiting a foot of the junction model's cost is worth) its stop-sign prices, where there
     are `events`; suburban signals by `suburban_signal`, the map's beg buttons by
@@ -6623,6 +6649,15 @@ def _way_names_of(pieces: list[Piece]) -> dict[int, str]:
     return names
 
 
+def crossed_roads_of(pieces: list[Piece]) -> dict[int, str]:
+    """The road each of the route's crosswalks crosses (`beside_roads.crossed_names`)."""
+    try:
+        return beside_roads.crossed_names(pieces)
+    except Exception:  # noqa: BLE001 - the crossing is then "the road"
+        logger.warning("the roads the route's crosswalks cross could not be read", exc_info=True)
+        return {}
+
+
 def unnamed_blazed_names(pieces: list[Piece], blazes: dict[int, str], names) -> dict[int, str]:
     """The name shown ("Unnamed Trail"; `routemaker.unnamed`, Stephen, 2026-12-22), with its blaze,
     for each of the route's blazed ways (`way_blazes_of`) with no name of its own, none in `names`
@@ -6674,6 +6709,7 @@ def describe_route(
     walks: list[tuple[float, float]] | None = None,
     side_names: dict[int, str] | None = None,
     through: tuple[int, ...] = (),
+    crossed: dict[int, str] | None = None,
 ) -> tuple[list[dict], list[dict]] | None:
     """The route as words, in full and as an overview (`routemaker.describe`,
     OWNER-DECISIONS 220 and 226): built
@@ -6684,7 +6720,8 @@ def describe_route(
     named only so is flagged `relation_name`. `through` are the leg boundaries that are
     via points, by the number of the leg each begins (`via_boundaries`): the description
     reads a turn there as anywhere else and numbers the stops among themselves (round-3
-    audit D29). None where it could not be built: the route is answered all the same."""
+    audit D29). `crossed` is the road each crosswalk piece crosses, by the piece's index
+    (`crossed_roads_of`). None where it could not be built: the route is answered all the same."""
     side_names = side_names or {}
     try:
         # A relation's name that no way of the route carries itself: only that is "by relation".
@@ -6718,6 +6755,7 @@ def describe_route(
                             oneway=getattr(classes[i], "oneway", None),
                             retrace=bool(getattr(pieces[i], "retrace", False)),
                             bridge=bool(getattr(pieces[i], "bridge", False)),
+                            crossed=(crossed or {}).get(i),
                         )
                         for i in range(run[0], run[1])
                     ]
@@ -12755,6 +12793,7 @@ def _plan(
             walks,
             way_names,
             via_boundaries(len(points), dials.vias, len(leg_runs)),
+            {} if over_budget else crossed_roads_of(pieces),
         )
         described_full, described_overview = described if described else (None, None)
         # A long service road or track of unknown surface under a road bike, which the fit round

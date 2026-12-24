@@ -21,7 +21,7 @@ import { accessibilityOn, darkMapOn, setDarkMap, withClearRoadLabels } from "../
 import { BASEMAP_SOURCE_ID } from "./mapStyle.ts";
 import { lightColours } from "./lightGround.ts";
 import { isDark, nextLightChange } from "./lightTimes.ts";
-import { COVERAGE_CENTRE } from "./plusCode.ts";
+import { sunSpot } from "./themeClock.ts";
 import { STOP_LABEL_LAYER, STOP_LABEL_PAINT } from "./stopLabels.ts";
 import { DARK_PAINT, GHOST_LAYER, GHOST_PAINT, applyDarkPaint, type DarkPaintMap, type PaintTable } from "./darkPaint.ts";
 import { topoDarkPaint, topoLayers } from "./topoLines.ts";
@@ -104,7 +104,7 @@ export { isDark, nextLightChange };
 
 /**
  * What decides the flavour. `onBike`: a ride or Roam (MapView's rideLabels). `at`: where the sun is reckoned, [lon,
- * lat]: the region's centre unless a test says otherwise, the same place as the page's theme (lib/themeClock.ts), so
+ * lat]: the page's theme's place (lib/themeClock.ts sunSpot) unless a test says otherwise, so
  * a ride's map and the page turn dark at the same moment rather than a minute or two apart.
  * `tunnel`: the rider is in a tunnel, or about to be (lib/tunnelDark.ts; the owner, 2026-11-01).
  * `alwaysLight`: the rider chose Always light (lib/themeClock.ts): the sun does not turn the bike's map dark.
@@ -119,7 +119,7 @@ export interface FlavourInputs {
 }
 
 /** Dark in the dark theme, and on the bike in a tunnel or (unless Always light) between sunset and sunrise; else light. */
-export function mapFlavourFor({ themeDark, onBike, now, at = COVERAGE_CENTRE, tunnel = false, alwaysLight = false }: FlavourInputs): MapFlavour {
+export function mapFlavourFor({ themeDark, onBike, now, at = sunSpot(), tunnel = false, alwaysLight = false }: FlavourInputs): MapFlavour {
   return themeDark || (onBike && (tunnel || (!alwaysLight && isDark(now, at[1], at[0])))) ? "dark" : "light";
 }
 

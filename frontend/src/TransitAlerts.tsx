@@ -7,8 +7,10 @@ import type { TransitAlert, TransitPlan } from "./lib/api.ts";
 import { t } from "./lib/i18n.ts";
 import { alertHeadline, tripNotes } from "./lib/transit.ts";
 
-export function TransitWarnings({ plan }: { plan: TransitPlan }) {
-  const warnings = [...new Set([...(plan.live?.warnings ?? []), ...tripNotes(plan).shown])];
+/** `parked`: first, that the trip chosen leaves your own bike at a station; Plan's list says it with the trip. */
+export function TransitWarnings({ plan, parked = false }: { plan: TransitPlan; parked?: boolean }) {
+  const flag = parked && plan.options.find((option) => option.chosen)?.parked_note;
+  const warnings = [...new Set([...(flag ? [flag] : []), ...(plan.live?.warnings ?? []), ...tripNotes(plan).shown])];
   if (warnings.length === 0) return null;
   return (
     <ul className="transit-warnings notice" role="list" aria-label={t("Warnings")}>

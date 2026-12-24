@@ -140,13 +140,13 @@ def lawless_states(state_of: dict[int, str]) -> list[str]:
     return sorted({s for s in state_of.values() if state_law.law(s) is None})
 
 
-# The outlines of the cities with a speed default of their own (`state_law.PLACE_LAW`), by
+# The outlines of the cities with a law of their own (`state_law.PLACE_LAW`), by
 # `code`: US Census places, simplified to about 30 ft (docs/SOURCES.md).
 PLACE_OUTLINES = Path(__file__).resolve().parents[1] / "core" / "geodata" / "place-outlines.geojson"
 
 
 def way_places(ways: Sequence, state_of: dict[int, str], path: Path = PLACE_OUTLINES) -> dict:
-    """{way id: its city's code} for the ways whose city's law sets its own speed default, by
+    """{way id: its city's code} for the ways in a city with its own law (`PLACE_LAW`), by
     the middle vertex `way_states` places a way by, among the ways of the city's own state."""
     import numpy as np
     import shapely
@@ -175,7 +175,7 @@ def way_places(ways: Sequence, state_of: dict[int, str], path: Path = PLACE_OUTL
         inside = shapely.contains_xy(outline, np.array(xs), np.array(ys))
         found.update((ids[i], code) for i in np.flatnonzero(inside))
     if found:
-        logger.info("ways read at their city's own speed law: %s", dict(Counter(found.values())))
+        logger.info("ways read at their city's own law: %s", dict(Counter(found.values())))
     return found
 
 

@@ -13,7 +13,8 @@ import { S_RIDE, connect, mock, newPage, sleep } from "../a11y/cdp.mjs";
 import { ACCURACY_M, NOISE_M, SPEECH_CHARS_S, SPEECH_START_S, WARN_MIN_S, seeded } from "../../frontend/src/lib/cueBench.ts";
 import { abbreviateStreet } from "../../frontend/src/lib/course.ts";
 import { bearingOf, moved, onLine } from "../../frontend/src/lib/lineTrack.ts";
-import { ARRIVE_M, GPS_WEAK_SAID, isStartUTurn, isUnnamed, lineAlong, rideModel, setsOffBack, snap, wayWords, withUTurn } from "../../frontend/src/lib/navigate.ts";
+import { ARRIVE_M, GPS_WEAK_SAID, isStartUTurn, isUnnamed, lineAlong, rideModel, snap, wayWords } from "../../frontend/src/lib/navigate.ts";
+import { setsOffBack, withUTurn } from "../../frontend/src/lib/replanning.ts";
 import { walkModel } from "../../frontend/src/lib/walkCues.ts";
 
 const REPO = resolve(import.meta.dirname, "../..");
@@ -217,7 +218,9 @@ function judge({ rows, said, asked, rider, errors, writes, does }) {
     // The card may stay on a turn already said "now" while the voice goes on to the next; and it may show no turn (a road crossed first).
     const now = says.slice(0, i).findLast((p) => /\bnow\b/.test(p.text));
     const shows = (card, c) => way1(card) === way1(c.text) && names(card, c);
-    const fits = (card) => !way1(card) || shows(card, cue) || (now && s.fix - now.fix < 15 && ahead.some((c) => c.atM < cue.atM && shows(card, c) && way1(now.text) === way1(c.text)));
+    // Weak GPS: the card holds its place while the voice reckons on, so its turn may be a little behind.
+    const held = /^About here/.test(s.text) ? turnsOf(rider.lines[n], m - 100) : ahead;
+    const fits = (card) => !way1(card) || shows(card, cue) || (now && s.fix - now.fix < 15 && held.some((c) => c.atM < cue.atM && shows(card, c) && way1(now.text) === way1(c.text)));
     if (![s.full, rows[s.fix].full].some(fits)) fail("card and voice name the same turn", s.fix, `"${s.text}" while the card shows "${rows[s.fix].card}"`);
   });
   rows.forEach((r, fix) => r.marker && !rows[fix - 1]?.marker && fail("the rider is in view", fix, `the marker is ${r.marker}`));
