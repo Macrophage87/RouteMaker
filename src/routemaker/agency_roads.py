@@ -163,7 +163,8 @@ class Adapter:
     direction_and_lanes_ignored: bool = False
     # Its record overrides OSM's own tagging where they disagree (`RECORD_WINS`).
     record_wins: bool = False
-    # A way takes its record only where the street names agree (`NAME_REQUIRED_AGENCIES`).
+    # A way takes its record only where the street names agree, or are the same street-type
+    # words (`NAME_REQUIRED_AGENCIES`).
     name_required: bool = False
 
 

@@ -1445,7 +1445,8 @@ def conflate_blocks(
     street all the time (a parking aisle, a driveway, an alley behind the
     houses) and is not that street. Measured on Baltimore, where the unnamed
     service ways beside streets took 118 miles of the street's 25 mph. A block of a
-    name-required layer (`agency_roads.NAME_REQUIRED_AGENCIES`) holds every way to that.
+    name-required layer (`agency_roads.NAME_REQUIRED_AGENCIES`) holds every way to that, or
+    to the same street-type words (`same_street_types`).
 
     `name_free` is the ways a block naming a different street does *not* veto;
     every other way may not take such a block. A frontage road lies beside a
