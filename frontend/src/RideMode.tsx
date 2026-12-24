@@ -4031,7 +4031,8 @@ export function RideMode({
   const cueSide = cue?.card?.side ?? null;
   // A closure told with the turn (navigate.ts closureAt): the turn leads, the closure on its small line.
   const closureHere = cue ? closureAt(model, cue) : null;
-  const cueShown = { ...cueWords, head: unitsFirst(cueWords.head), rest: unitsFirst(cueWords.rest) || (closureHere ? shortStreets(closureHere.text) : "") };
+  const cueShown = { ...cueWords, head: unitsFirst(cueWords.head), rest: unitsFirst(cueWords.rest) };
+  if (closureHere) cueShown.rest ||= shortStreets(closureHere.text);
   // A detour row's place ahead on the route or behind the rider, where the rider is on it (detourRowShown). Where each
   // place falls along the route is worked out once a list (or route), not each fix; only the rider's side of it moves.
   const detourAlong = useMemo(() => (detourList?.items ?? []).map((item) => snap(model, item.place.point)?.alongM ?? null), [detourList, model]);

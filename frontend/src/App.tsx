@@ -5860,7 +5860,7 @@ export function App() {
     const whole = { points: left.points, loop: left.loop, preset: left.preset, wholeTrip: true };
     // A Rebalance Ride's drop-off chosen before the reload: on to it, as Keep riding does (endRide), not the walk again.
     const docked = leg && left.docked ? left.docked : null;
-    const resumed =
+    const legNow =
       leg && docked
         ? { route: docked.route, points: docked.points, loop: false, preset: leg.preset, trip: leg.trip ? { ...leg.trip, approach: null, docked: docked.name } : null, planned: left.route, past: null, whole }
         : leg
@@ -5873,7 +5873,8 @@ export function App() {
     const quiet = resumesQuietly(left, Date.now());
     // Its figures carry on too (distance, time, climb), not from 0.
     setResumeStats(quiet ? (left.stats ?? null) : null);
-    setRideStart((before) => ({ ...left, ...resumed, kept: true, startFirst: false, knownClosures: quiet || left.follows ? null : [], quiet, n: (before?.n ?? 0) + 1 }));
+    const resumed = { ...legNow, knownClosures: quiet || left.follows ? null : [] };
+    setRideStart((before) => ({ ...left, ...resumed, kept: true, startFirst: false, quiet, n: (before?.n ?? 0) + 1 }));
     keepLeftRide(left, VIA_MARKS, Date.now());
     // On a broadcast, followed or led: the ride is on it again, its dots, alerts and leader with it (lib/rideResume.ts).
     const on = resumedBroadcast(left);
