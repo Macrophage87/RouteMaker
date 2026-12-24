@@ -828,6 +828,16 @@ def test_my_routes_lists_and_opens_one_by_name_without_planning_it(tools, api) -
     assert api.routes[-1]["stress"] == 90
 
 
+def test_my_routes_search_finds_a_route_by_its_streets(tools, api) -> None:
+    api.saved = {1: saved(1, "Commute in"), 2: saved(2, "Commute home"), 3: saved(3, "Old")}
+    api.saved[1]["figures"] = {"streets": ["Matthew Henson Trail", "Fern Street"]}
+    api.saved[2]["figures"] = None
+    out = tools.call("my_routes", {"search": "commute henson"})
+    assert [r["route_id"] for r in out["routes"]] == [1]
+    assert "Fern Street" not in str(out)  # found by them, never listed
+    assert tools.call("my_routes", {"search": "beach drive"})["routes"] == []
+
+
 def test_my_routes_asks_which_when_a_name_matches_several(tools, api) -> None:
     api.saved = {1: saved(1, "Commute in"), 2: saved(2, "Commute home")}
     out = tools.call("my_routes", {"name": "commute"})

@@ -454,26 +454,27 @@ if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, m
   // The popup's code loads on the first press, so wait for it, not for a fixed time.
   await p.waitFor("document.querySelector('.load-route-dialog')?.open", 10000);
   await sleep(300);
-  // Load route's popup (the owner, 2026-10-22): signed out, Sign in with Discord (its logo) first, then Open GPX file.
-  const popup = await p.eval("(() => { const d = document.querySelector('.load-route-dialog'); const s = document.getElementById('sheet-gpx'); const tall = [...d.querySelectorAll('.load-route-top a, .load-route-top button')].map((x) => Math.round(x.getBoundingClientRect().height)); return { open: !!d?.open, items: [...d.querySelectorAll('.load-route-top a, .load-route-top button')].map((x) => x.textContent.trim()), logo: !!d.querySelector('.load-route-sign-in svg.discord-logo'), href: d.querySelector('.load-route-sign-in')?.getAttribute('href'), focus: document.activeElement?.textContent.trim(), tall, sheet: !!s && !s.hidden }; })()");
+  // Load route's popup (the owner, 2026-10-22): signed out, its name focused, Close, Sign in with
+  // Discord (its logo), then Open GPX file.
+  const popup = await p.eval("(() => { const d = document.querySelector('.load-route-dialog'); const s = document.getElementById('sheet-gpx'); const tall = [...d.querySelectorAll('.load-route-top a, .load-route-top button')].map((x) => Math.round(x.getBoundingClientRect().height)); return { open: !!d?.open, items: [...d.querySelectorAll('.load-route-top a, .load-route-top button')].map((x) => x.getAttribute('aria-label') ?? x.textContent.trim()), logo: !!d.querySelector('.load-route-sign-in svg.discord-logo'), href: d.querySelector('.load-route-sign-in')?.getAttribute('href'), focus: document.activeElement?.textContent.trim(), tall, sheet: !!s && !s.hidden }; })()");
   const named = await axNode(p, ".load-route-dialog");
-  await p.eval("document.querySelector('.load-route-dialog .load-route-gpx').click(); true");
-  await sleep(300);
-  // Open GPX file asks the ride type and how the file is followed first, the ride type focused.
-  const ask = await p.eval("(() => { const d = document.querySelector('.load-route-dialog'); return { heading: d.querySelector('h2')?.textContent.trim(), focus: document.activeElement?.tagName, options: d.querySelectorAll('select option').length, transit: !!d.querySelector('select option[value=bike-transit]'), radios: [...d.querySelectorAll('input[type=radio]')].map((r) => [r.parentElement.querySelector('.load-route-name').textContent.trim(), r.checked]), choose: d.querySelector('button[type=submit]')?.textContent.trim() }; })()");
+  // Its file picked, Open GPX file asks the ride type and how the file is followed, the ride type focused.
+  await p.eval("(() => { const input = document.querySelector('.load-route-dialog input[type=file]'); const files = new DataTransfer(); files.items.add(new File(['<gpx version=\"1.1\" creator=\"x\" xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><trkseg><trkpt lat=\"38.9\" lon=\"-77.05\"/><trkpt lat=\"38.91\" lon=\"-77.04\"/></trkseg></trk></gpx>'], 'Parade.gpx')); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
+  await p.waitFor("!!document.querySelector('.load-route-dialog select')", 10000);
+  const ask = await p.eval("(() => { const d = document.querySelector('.load-route-dialog'); return { heading: d.querySelector('h2')?.textContent.trim(), focus: document.activeElement?.tagName, options: d.querySelectorAll('select option').length, transit: !!d.querySelector('select option[value=bike-transit]'), radios: [...d.querySelectorAll('input[type=radio]')].map((r) => [r.parentElement.querySelector('.load-route-name').textContent.trim(), r.checked]), buttons: [...d.querySelectorAll('button')].map((x) => x.textContent.trim()) }; })()");
   await p.escape();
   await sleep(300);
   const stepBack = await p.eval("({ open: document.querySelector('.load-route-dialog').open, focus: document.activeElement === document.querySelector('.load-route-dialog .load-route-gpx') })");
   await p.escape();
   await sleep(300);
   const closed = await p.eval("({ closed: !document.querySelector('.load-route-dialog').open, focus: document.activeElement === document.querySelector('.plan-map-bar .plan-bar-load') })");
-  check(`plan bar (${label}): an empty plan offers Load route big at the top of the map, and it opens a popup named Load route (not Save & load) with Sign in with Discord (logo, focused) and Open GPX file, big`,
+  check(`plan bar (${label}): an empty plan offers Load route big at the top of the map, and it opens a popup named Load route (not Save & load) its name focused, with Close, Sign in with Discord (logo), big, and Open GPX file`,
     load.name === "Load route" && load.h >= 52 && popup.open && !popup.sheet && named?.role === "dialog" && named?.name === "Load route" &&
-      JSON.stringify(popup.items) === JSON.stringify(["Sign in with Discord", "Open GPX file"]) && popup.logo && popup.href === "/auth/login" && popup.focus === "Sign in with Discord" && popup.tall.every((h) => h >= 52),
+      JSON.stringify(popup.items) === JSON.stringify(["Close", "Sign in with Discord", "Open GPX file"]) && popup.logo && popup.href === "/auth/login" && popup.focus === "Load route" && popup.tall.every((h) => h >= 44) && popup.tall[1] >= 52,
     JSON.stringify({ load, popup, named: [named?.role, named?.name] }));
-  check(`load route (${label}): Open GPX file asks the ride type (no transit types) and Snap to roads or Exactly as drawn first; Escape steps back, then closes to Load route`,
-    ask.heading === "Open GPX file" && ask.focus === "SELECT" && ask.options > 3 && !ask.transit &&
-      JSON.stringify(ask.radios) === JSON.stringify([["Snap to roads", true], ["Exactly as drawn", false]]) && ask.choose === "Choose file" &&
+  check(`load route (${label}): a file picked asks the ride type (no transit types) and Snap to roads or Exactly as drawn before it opens; Escape steps back, then closes to Load route`,
+    ask.heading === "Parade" && ask.focus === "SELECT" && ask.options > 3 && !ask.transit &&
+      JSON.stringify(ask.radios) === JSON.stringify([["Snap to roads", true], ["Exactly as drawn", false]]) && JSON.stringify(ask.buttons) === JSON.stringify(["Open", "Back"]) &&
       stepBack.open && stepBack.focus && closed.closed && closed.focus,
     JSON.stringify({ ask, stepBack, closed }));
   await p.close();
@@ -4974,14 +4975,16 @@ if (mine(14)) {
   await sleep(200);
   await p.eval("[...document.querySelectorAll('.go-more-row .place-chip')].find((c) => c.textContent.trim() === 'Load route').focus(); true");
   await p.enter();
-  await sleep(500);
+  // Its code loads on the first press.
+  await p.waitFor("document.querySelector('.load-route-dialog')?.open", 10000);
+  await sleep(300);
   const savedPopup = await p.eval("(() => { const d = document.querySelector('.load-route-dialog'); return { open: !!d?.open, heading: d?.querySelector('h2')?.textContent.trim(), gpx: !!d?.querySelector('.load-route-gpx') }; })()");
   const savedNamed = await axNode(p, ".load-route-dialog");
   await p.escape();
   await sleep(300);
   const savedBack = await p.eval("({ closed: !document.querySelector('.load-route-dialog').open, focus: document.activeElement?.textContent.trim() })");
   await p.eval("document.querySelector('.go-sheet .go-more').click(); true");
-  check("go: More > Load route opens Load route's popup named Load route (with Open GPX file); Escape closes it to the chip",
+  check("go: More > Load route opens Load route's popup named Load route (with a GPX button); Escape closes it to the chip",
     savedPopup.open && savedPopup.heading === "Load route" && savedPopup.gpx && savedNamed?.role === "dialog" && savedNamed?.name === "Load route" && savedBack.closed && savedBack.focus === "Load route",
     JSON.stringify({ savedPopup, savedNamed: [savedNamed?.role, savedNamed?.name], savedBack }));
   const own = await axNode(p, ".go-sheet .ride-type-way");

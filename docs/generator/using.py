@@ -127,8 +127,8 @@ after Work (Home and Work stay first); the new order is kept with your account. 
 kept on this phone or computer for searching with no signal, and removed when you sign out;
 riding to one puts it in that plan's link, as any destination is.</li>
 <li><strong>Load route</strong> (in More) opens the same popup as Plan's <strong>Load route</strong>
-(<strong>Sign in</strong> first when you are signed out, <strong>Open GPX file</strong>, then your
-saved routes, with the same search, tag chips and Archive, and the routes kept on this device); one tap opens a route in Go, ready for <strong>Start ride</strong>.
+(your saved routes, with the same search, tag chips, Archive and <strong>Add GPX</strong>, and the routes kept on
+this device; signed out, <strong>Sign in</strong> and <strong>Open GPX file</strong>); one tap opens a route in Go, ready for <strong>Start ride</strong>.
 In Go a file always keeps to streets and paths bikes may ride: <strong>Exactly as drawn</strong> applies in Plan
 only.</li>
 <li><strong>The route card</strong> shows the start, the stops and via points between, counted apart ("1 stop · 3 via points"), and the destination; Edit
@@ -1059,8 +1059,8 @@ other apps. <strong>My routes</strong> lists what you have saved.</p>
 <ul>
 <li><strong>Save route</strong> (signed in) puts the route in <strong>My routes</strong>, up to 200 (our default).
 My routes is its own popup, opened by the <strong>My routes</strong> button at the bottom of Save &amp; load: it
-lists your saved routes, the routes kept on this device and, in Plan, your shared links. Each saved route's row,
-here and in Load route, shows a small sketch of its line (the start a filled dot, the end a ring) and its miles, climb and
+lists your saved routes, the routes kept on this device and, in Plan, your shared links. Each saved route's row
+shows a small sketch of its line (the start a filled dot, the end a ring) and its miles, climb and
 share quiet (LTS 1 or 2), such as "4.7 mi [7.6 km], 266 ft [81 m] climb, 78% quiet"; a figure not known is left
 out. Each saved route has a
 <strong>More</strong> button that opens its GPX, Rename, Versions and Tags (both in Plan) and Delete. A row
@@ -1079,18 +1079,24 @@ longest and says which; with none archived, it asks whether to delete the route 
 (counted from when it was saved, if never opened), with Cancel first. Any change to the plan brings
 Update route back. </li>
 <li><strong>Load route:</strong> with nothing planned yet, Plan's big button is <strong>Load route</strong>, which
-opens a short list. Not signed in, <strong>Sign in</strong> comes first (where
-available). Then <strong>Open GPX file</strong> asks the ride type and whether to <strong>Snap to roads</strong>
-(streets and paths bikes may ride; the default) or keep it <strong>Exactly as drawn</strong> (even where bikes may not ride), then
-<strong>Choose file</strong>. Below are your saved routes and the drafts an AI assistant planned for you that you
-have not saved (a fixed route's row says Fixed), the one opened or made most recently on top, then the routes kept on this device; one tap opens one.
+opens a short list: your saved routes and the drafts an AI assistant planned for you that you
+have not saved, the one opened or made most recently on top, then the routes kept on this device; one tap opens one.
+A row has a small sketch, Closure where there is one, the miles, climb (↑) and share quiet, the ride type unless it is
+Everyday, GPX or Fixed where that is so, and the day it was last opened or saved.
 Drafts an assistant made only to test the app are left out. A draft is marked "Draft, 5 days left" (each is kept a week, our default) and has a save icon and a delete icon;
 Delete hides it at once, with <strong>Undo</strong> for 8 seconds. A ride on a draft you have not changed ends with
 <strong>Save route</strong> on the summary card.
-A search box over names and tags appears once there are more than six, and a row of tag chips (All, then each tag in
-use) filters the list in one tap. Each saved route has <strong>Archive</strong>, which takes it out of the list, with
-<strong>Undo</strong> for 8 seconds; <strong>Archived (n)</strong> under the list opens the archived ones, each with
-<strong>Restore</strong>.</li>
+Once there are more than six, a search box finds a route by its name, tags, ride type, distance ("20 mi" finds those
+within a tenth of it, our default), the month or year it was saved or opened, "GPX", or a street or trail on it (on planned routes: not for a draft, or a
+file saved with Add GPX). A row of
+tag chips (All, then each tag in use) filters the list in one tap. Each saved route has <strong>Archive</strong>, which
+leaves <strong>Undo</strong> in its place for 8 seconds; <strong>Archived (n)</strong> under the list opens the archived
+ones, each with <strong>Restore</strong>.</li>
+<li><strong>Add GPX</strong>, in Load route, picks one or more files and asks the ride type and, in Plan,
+<strong>Snap to roads</strong> (the default) or <strong>Exactly as drawn</strong>. <strong>Save</strong> lists each by
+its track's name, or the file's, and it is planned when opened. Likely duplicates among several files are skipped, and if
+they do not all fit in your account, none is saved. One file can be opened without saving. Signed out, <strong>Open GPX
+file</strong> opens one.</li>
 <li><strong>Keep for offline</strong> (signed in; signed out, Save does it) keeps a planned route on this
 device, up to 10 (our default), so it opens
 from My routes without signal, in the installed app, the Android app or a browser tab. The last ride is kept too.</li>
@@ -1142,14 +1148,14 @@ reason first.</li>
 </ul>
 <h3>Open a file</h3>
 <ul>
-<li><strong>Open GPX…</strong> reads a file in your browser. It is uploaded only if you save or share the
-route, and then as it came, with any times or heart rate in it. Up to 20 MB and
+<li><strong>Open GPX…</strong> reads a file in your browser. Its line is sent to check for closures and to plan the route; the file
+itself is uploaded only if you save or share the route, and then as it came, with any times or heart rate in it. Up to 20 MB and
 100,000 points (our defaults). A file's points without a name, and the points added to fit a track,
 become via points. Named points become stops and keep their names; a name that only says what the point is,
 such as Stop 2 or Start, is dropped, and a point named Via point, as RouteMaker writes them, stays a via
 point.</li>
 <li>In Plan, <strong>Snap to the map's streets</strong> turns the track into a plan you can change, or
-<strong>Follow the file exactly</strong> rides it as drawn, for a road closed for an event. Load route's <strong>Snap to roads</strong> and <strong>Exactly as drawn</strong> are the same choice, made before the file opens.
+<strong>Follow the file exactly</strong> rides it as drawn, for a road closed for an event. Load route's <strong>Snap to roads</strong> and <strong>Exactly as drawn</strong> are the same choice, made as it is added.
 Except with Follow the file exactly, which keeps them, a file that goes round a street corner on its crosswalks is
 put back on the road at that corner, so a plain corner is not drawn as a road crossing.</li>
 <li><strong>Busiest stretches</strong> (Plan, on a route that follows the opened file): up to three stretches of

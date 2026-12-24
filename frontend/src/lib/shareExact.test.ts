@@ -110,7 +110,10 @@ test("App: Share, Copy link and Save route send a file with its settled route; t
   assert.match(exact, /verbatim\.track, points, preset, dials, settled\)/);
   assert.match(app, /verbatim\.track, points, preset, dials, fileShown\(\)\)/);
   const open = app.slice(app.indexOf("const openSaved = ("), app.indexOf("const exportSaved = "));
-  assert.match(open, /openImportedChecked\(asKept\(\{ \.\.\.outcome\.plan, name: saved\.name \}, at, answer\), check\);/);
+  assert.match(open, /const plan = asKept\(\{ \.\.\.outcome\.plan, name: saved\.name \}, at, answer\);/);
+  // Only a file added in Load route, which has no route kept with it, opens as chosen there (loadRouteApp.test.tsx).
+  assert.match(open, /const added = answer \? null : keptChoice\(/);
+  assert.match(open, /openImportedChecked\(added \? withGpxChoice\(plan, added\) : plan, check\);/);
   // The importBase starts in the kept mode; switching it plans the file again rather than replaying the kept line.
   assert.match(app, /importBase\.current = \{ imported, points, preset, exact: imported\.exact === true \};/);
   assert.match(app, /exact: on, unfollowed: false \};\s*\/\/[^\n]*\n\s*savedShown\.current = null;/);

@@ -648,10 +648,13 @@ class TestTiles:
         new = stress_tiles.etag_for(*stress_tiles.live_state()[:2], 1)
         for tile in near:
             assert tile_cache.get(old, *tile) is None
+        # The zoomed-out one stays, marked, until core.far_tiles draws it again.
+        assert tile_cache.get(new, *near[0]) == (b"body", False)
+        for tile in near[1:]:
             assert tile_cache.get(new, *tile) is None
         for tile in far:
             assert tile_cache.get(old, *tile) is None
-            assert tile_cache.get(new, *tile) == b"body"
+            assert tile_cache.get(new, *tile) == (b"body", True)
 
     def test_a_neighbouring_tile_is_drawn_again_too(self, live) -> None:
         oid, optional, generation = stress_tiles.live_state()
@@ -674,7 +677,7 @@ class TestTiles:
         edit(live, make_user(), 4)
         mass_new = mass_tiles.etag_for(oid, optional, 1)
         assert tile_cache.get(mass_new, *near) is None
-        assert tile_cache.get(mass_new, *far) == b"body"
+        assert tile_cache.get(mass_new, *far) == (b"body", True)
 
 
 # --- Rebuilds and rollbacks -----------------------------------------------------------
