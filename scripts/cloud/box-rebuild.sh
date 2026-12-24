@@ -84,7 +84,8 @@
 #   after     the after-build files, from the new table while it is still `live`: build_climbs,
 #             build_intervals, noteless_ratings (the rated stretches a rider can read about with
 #             no note of ours, with their facts, and the notes a rider cannot read: hidden or
-#             proposed; on in every run, no downloads), and
+#             proposed; on in every run, no downloads), with --rate-areas what there is to rate
+#             in those areas (rating_export, junction_export), and
 #             scripts/refresh_places.py (places, restricted sites, beaches,
 #             the barrier snapshot; scripts/cloud/box-places.sh), which reads only the extract:
 #             started in step wait once the extract is fetched, collected here, and made here
@@ -199,6 +200,10 @@
 #                          comparison of the two maps as long, an hour at least
 #   --disk-gb N            refuse at the start a box with under N GB free (what prune-early
 #                          frees counted), whatever the inputs' size says. No default
+#   --rate-areas LIST      also write what there is to rate in these areas of the build (comma-
+#                          separated) to out/: the roads (manage.py rating_export) and the
+#                          junctions (junction_export --unrated). No level is in the roads' files.
+#                          Remembered for the run
 #   --refire               fire a new rebuild job even though one was fired already. It
 #                          resumes what the failed job checkpointed, if unchanged
 #   --fresh                with --refire: delete the checkpoints, so the new job starts over
@@ -267,7 +272,7 @@ data_root=/srv/routemaker/data
 # the cloud box"); unset anywhere else, each is 1.
 graph_parallelism=2 conflation_workers=2 extract_writers=2
 rebuild_memory=44G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
-from_boot=0 preflight_only=0 disk_gb=0
+from_boot=0 preflight_only=0 disk_gb=0 rate_areas=""
 fresh=0 contours=0 photon=0 census=0 notes=0
 notes_ids=()
 while [ $# -gt 0 ]; do
@@ -291,6 +296,9 @@ while [ $# -gt 0 ]; do
 				*) disk_gb=$2 ;;
 			esac
 			shift 2 ;;
+		--rate-areas)
+			[[ "${2:-}" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || die "$1 takes area names, comma-separated"
+			rate_areas=$2; shift 2 ;;
 		--refire) refire=1; shift ;;
 		--fresh) fresh=1; shift ;;
 		--beta-bundle) beta_bundle=1; shift ;;
@@ -937,6 +945,14 @@ read_at=$(manifest read_at)
 areas=$(manifest areas)
 areas=${areas:-dc-baltimore}
 case "$areas" in *[!a-z,-]*) die "MANIFEST.txt names areas that are not area names: $areas" ;; esac
+if [ -z "$rate_areas" ]; then
+	rate_areas=$(cat "$state/rate-areas" 2>/dev/null || true)
+elif [ "$preflight_only" = 0 ]; then
+	echo "$rate_areas" >"$state/rate-areas"
+fi
+for x in ${rate_areas//,/ }; do
+	[[ ",$areas," = *",$x,"* ]] || die "--rate-areas names $x, which this run does not build ($areas)"
+done
 backup=$(manifest backup)
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "MANIFEST.txt names no commit"
 [[ "$read_at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die "MANIFEST.txt names no read_at"
@@ -2021,6 +2037,32 @@ after_noteless() {
 	done
 	$SUDO rm -rf "$data_root/rebuild/noteless"
 }
+# What there is to rate in the new areas (--rate-areas), made here so that no other machine has to
+# hold the map for it. Sent in out/, like the noteless list.
+to_rate="$work/to-rate"
+after_to_rate() {
+	local f
+	rm -rf "$to_rate" && mkdir -p "$to_rate"
+	[ -n "$rate_areas" ] || return 0
+	note "writing the roads and junctions to rate in $rate_areas"
+	$SUDO rm -rf "$data_root/rebuild/to-rate"
+	compose exec -T rebuild ./manage.py rating_export --schema live --areas "$rate_areas" \
+		--pbf /data/extracts/source.osm.pbf --out /data/rebuild/to-rate </dev/null ||
+		after_warn "roads to rate" "rating_export failed (its message is above). Until another run uses this box it can be run there by hand, with --schema staging"
+	compose exec -T rebuild ./manage.py junction_export --unrated --area "$rate_areas" \
+		--pbf /data/extracts/source.osm.pbf --out /data/rebuild/to-rate/junctions </dev/null ||
+		{ $SUDO rm -rf "$data_root/rebuild/to-rate/junctions"; after_warn "junctions to rate" "junction_export failed (its message is above)"; }
+	for f in ways-to-rate.jsonl.gz groups-to-rate.jsonl.gz to-rate-summary.json \
+		junctions/items.jsonl.gz junctions/junction-nodes.tsv; do
+		$SUDO test -s "$data_root/rebuild/to-rate/$f" || continue
+		case "$f" in
+			junctions/items*) $SUDO cat "$data_root/rebuild/to-rate/$f" >"$to_rate/junctions-to-rate.jsonl.gz" ;;
+			junctions/*) $SUDO cat "$data_root/rebuild/to-rate/$f" >"$to_rate/junction-nodes.tsv" ;;
+			*) $SUDO cat "$data_root/rebuild/to-rate/$f" >"$to_rate/$f" ;;
+		esac
+	done
+	$SUDO rm -rf "$data_root/rebuild/to-rate"
+}
 # The places files made beside the build (places_tick), taken when they came from the extract
 # there now. Else they are made here, with the build's own memory cap; not after a run stopped at
 # its time limit. Both waits share one deadline, CLOUD_PLACES_LIMIT_S from here (our default, 120
@@ -2149,6 +2191,7 @@ if ! done_already after; then
 		rm -rf "$after" && mkdir -p "$after"
 		after_climbs_intervals || after_warn "climbs or intervals" "the step stopped"
 		after_noteless || after_warn "noteless ratings list" "the step stopped"
+		after_to_rate || after_warn "roads and junctions to rate" "the step stopped"
 		after_places || after_warn places "the step stopped"
 	fi
 	mark after
@@ -2265,13 +2308,14 @@ if ! done_already export; then
 	else
 		note "WARNING: could not list the new elevation tiles"
 	fi
-	# The noteless ratings list (step after), linked into out/ as the extras' files are.
-	for f in "${noteless_files[@]}"; do
-		[ -s "$noteless/$f" ] || continue
-		if ln -f "$noteless/$f" "$work/out/$f"; then
-			extras+=("$f")
+	# The noteless ratings list and what there is to rate (step after), linked into out/ as the
+	# extras' files are.
+	for f in "${noteless_files[@]/#/$noteless/}" "$to_rate"/*; do
+		[ -s "$f" ] || continue
+		if ln -f "$f" "$work/out/${f##*/}"; then
+			extras+=("${f##*/}")
 		else
-			note "WARNING: could not put $f in $work/out"
+			note "WARNING: could not put ${f##*/} in $work/out"
 		fi
 	done
 	# The approval code (auto-release.sh ship-held --go): the first 12 characters of the sha256

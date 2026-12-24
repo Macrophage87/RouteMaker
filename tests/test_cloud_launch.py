@@ -2191,17 +2191,18 @@ def test_a_look_at_s3_with_no_answer_is_asked_again(s3) -> None:
 
 
 BIG = ("--places-limit-min", "240", "--report-wait-min", "90", "--disk-gb", "260")
+RATE = ("--rate-areas", "west-virginia,maryland-delaware")
 
 
 def test_a_big_runs_limits_go_to_the_box_and_stay_in_the_carry_on_command(fake) -> None:
     (fake.dir / "invocation").write_text("Failed\n")
 
-    done = fake.run(*BIG, "--no-import", URL)
+    done = fake.run(*BIG, *RATE, "--no-import", URL)
 
     assert done.returncode == 1
     _, ubuntu = fake.box_scripts()
-    assert f"box_args=({' '.join(BIG)} )" in ubuntu
-    line = f"scripts/cloud/launch.sh --no-send {' '.join(BIG)} --no-import {URL}"
+    assert f"box_args=({' '.join(BIG + RATE)} )" in ubuntu.replace("\\,", ",")
+    line = f"scripts/cloud/launch.sh --no-send {' '.join(BIG + RATE)} --no-import {URL}"
     assert line in done.stderr, "a pasted carry-on must not import on this PC either"
 
 

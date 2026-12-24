@@ -110,6 +110,8 @@
 #   --places-limit-min N, --report-wait-min N, --disk-gb N
 #                        passed to box-rebuild.sh: a large map's limits (OPERATIONS.md, "A map too
 #                        large for this PC")
+#   --rate-areas LIST    passed to box-rebuild.sh: also write the roads and junctions there are to
+#                        rate in these areas of the build to RUN_URL/out/
 #   --no-import          leave the result in RUN_URL/out/: no import-result.sh here, now or from
 #                        a carry-on command. For a trial map this PC has no room for
 #   --census             passed to box-rebuild.sh: also make the Census setting file (people,
@@ -191,6 +193,9 @@ while [ $# -gt 0 ]; do
 		--deadline-hours) [ $# -ge 2 ] || die "$1 needs a value"; deadline_hours=$2; shift 2 ;;
 		--places-limit-min | --report-wait-min | --disk-gb)
 			[[ "${2:-}" =~ ^[1-9][0-9]{0,3}$ ]] || die "$1 must be a whole number from 1 to 9999"
+			limits+=("$1" "$2"); shift 2 ;;
+		--rate-areas)
+			[[ "${2:-}" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || die "$1 takes area names, comma-separated"
 			limits+=("$1" "$2"); shift 2 ;;
 		--no-import) no_import=1; shift ;;
 		--allow-commit) [ $# -ge 2 ] || die "$1 needs a value"; allow_commit=$2; shift 2 ;;
@@ -356,7 +361,7 @@ while [ "$i" -lt "${#given[@]}" ]; do
 		--attach | --keep-resuming) i=$((i + 2)) ;;
 		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours | \
 			--rebuild-memory | --deadline-hours | --allow-commit | --areas | \
-			--places-limit-min | --report-wait-min | --disk-gb)
+			--places-limit-min | --report-wait-min | --disk-gb | --rate-areas)
 			kept+=("$a" "${given[$((i + 1))]}"); i=$((i + 2)) ;;
 		-*) kept+=("$a"); i=$((i + 1)) ;;
 		*) i=$((i + 1)) ;; # RUN_URL
