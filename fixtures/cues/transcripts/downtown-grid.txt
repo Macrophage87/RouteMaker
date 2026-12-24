@@ -32,7 +32,7 @@
 
 ## downtown-grid at 12 mph, steady
    94 s    504 m  #0 busy New York Ave NW advance: "In 450 feet, busy road on New York Avenue Northwest." -> said
-   96 s    515 m  #1 right 10th St NW advance: "In 500 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest." -> held 2.0 s
+   96 s    515 m  #1 right 10th St NW advance: "In 500 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest." -> held 2.0 s, as "In 450 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest."
   114 s    612 m  #1 right 10th St NW prepare: "In 170 feet, right, then immediately left." -> said
   121 s    649 m  #1 right 10th St NW now (urgent): "Right now onto 10th Street Northwest." -> said
   132 s    708 m  #2 left I St NW now (urgent): "Left now onto I Street Northwest." -> said
@@ -50,7 +50,7 @@
 
 ## downtown-grid at 18 mph, steady
    54 s    435 m  #0 busy New York Ave NW advance: "In 700 feet, busy road on New York Avenue Northwest." -> said
-   56 s    451 m  #1 right 10th St NW advance: "In 700 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest." -> held 2.0 s
+   56 s    451 m  #1 right 10th St NW advance: "In 700 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest." -> held 2.0 s, as "In 600 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest."
    73 s    587 m  #1 right 10th St NW prepare: "In 250 feet, right, then immediately left." -> said
    81 s    652 m  #1 right 10th St NW now (urgent): "Right now onto 10th Street Northwest." -> said
    88 s    708 m  #2 left I St NW now (urgent): "Left now onto I Street Northwest." -> said
@@ -68,7 +68,7 @@
 
 ## downtown-grid at 12 mph, missed-turn
    94 s    504 m  #0 busy New York Ave NW advance: "In 450 feet, busy road on New York Avenue Northwest." -> said
-   96 s    515 m  #1 right 10th St NW advance: "In 500 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest." -> held 2.0 s
+   96 s    515 m  #1 right 10th St NW advance: "In 500 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest." -> held 2.0 s, as "In 450 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest."
   114 s    612 m  #1 right 10th St NW prepare: "In 170 feet, right, then immediately left." -> said
   121 s    649 m  #1 right 10th St NW now (urgent): "Right now onto 10th Street Northwest." -> said
   132 s    708 m  #2 left I St NW now (urgent): "Left now onto I Street Northwest." -> said
@@ -80,7 +80,7 @@
 
 ## downtown-grid at 12 mph, weak-gps
    94 s    504 m  #0 busy New York Ave NW advance: "In 450 feet, busy road on New York Avenue Northwest." -> said
-   96 s    515 m  #1 right 10th St NW advance: "In 500 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest." -> held 2.0 s
+   96 s    515 m  #1 right 10th St NW advance: "In 500 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest." -> held 2.0 s, as "In 450 feet, right onto 10th Street Northwest, then immediately left onto I Street Northwest."
   114 s    612 m  #1 right 10th St NW prepare: "In 170 feet, right, then immediately left." -> said
   121 s    649 m  #1 right 10th St NW now (urgent): "Right now onto 10th Street Northwest." -> said
   132 s    708 m  #2 left I St NW now (urgent): "Left now onto I Street Northwest." -> said

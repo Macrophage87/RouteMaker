@@ -135,7 +135,9 @@ import {
   type UTurnState,
   uturnAheadOnly,
   isStartUTurn,
+  isWarning,
   uturnStep,
+  saidLater,
   setsOffBack,
   withUTurn,
   REPLAN_NO_SIGNAL,
@@ -1623,7 +1625,7 @@ export function RideMode({
     // The voice as chosen; in the phone app also "my screen reader" while the page is hidden or in the corner window
     // (nativeShell.ts, RidePip.tsx pageOutOfSight).
     // A turn cue's tone goes with the voice (lib/cueTone.ts): a rider with the voice off hears neither.
-    if (speaksAloud(output, pageOutOfSight())) rideVoice.speak(said.text, said.urgent, said.after, chimeOf(said.mark));
+    if (speaksAloud(output, pageOutOfSight())) rideVoice.speak(said.text, said.urgent, said.after, chimeOf(said.mark), said.again, said.keep);
     // A turn's "now" buzzes for its side with any output but Neither (Stephen 2026-11-13: no new switches).
     if (output !== "neither" && (said.mark === "left" || said.mark === "right")) rideBuzz(said.mark);
   }, []);
@@ -1644,19 +1646,24 @@ export function RideMode({
   // `onward`: a walk or train after the line (lib/onward.ts), whose cues are not measured along it.
   const say = useCallback((events: RideEvent[], onward = false) => {
     // A cue held back by the throttle is said with the distance as it is then (review RIDE-4), from the rider's place.
-    for (const event of events) {
-      // A stop marked done that the line still runs through: ridden past, not arrived at.
-      if (event.cue && markedCue(event.cue)) continue;
+    for (const made of events) {
+      // A stop marked done that the line still runs through: ridden past, not arrived at; a turn said with it alone.
+      const event = made.cue && markedCue(made.cue) ? made.turn : made;
+      if (!event) continue;
       rideCueLog.made(event, onward ? null : rideRef.current.progressM, rideRef.current.fix?.accuracyM ?? 0, Date.now());
-      const respoken = event.respoken;
+      const line = modelRef.current;
       const again =
-        respoken &&
+        event.respoken &&
         (() => {
-          const text = rideRef.current.progressM === null ? event.spoken : respoken(rideRef.current.progressM);
+          // A cue of the route before a re-route: not said.
+          if (line !== modelRef.current) return null;
+          // A walk's turns are measured along the walk, not the ride's line.
+          const at = onward ? onwardRef.current?.walk : tripRef.current.walking ? tripRef.current.walk : rideRef.current;
+          const text = at ? saidLater(event, at) : event.spoken;
           if (text) rideCueLog.alias(text, event.spoken);
           return text;
         });
-      announcer.current?.say(event.spoken, event.urgent, event.after, again, cueMark(event));
+      announcer.current?.say(event.spoken, event.urgent, event.after, again, cueMark(event), !event.urgent && !!event.cue && isWarning(event.cue));
     }
   }, [markedCue]);
   // A note about the ride itself (no GPS, the screen may sleep, paused): said once, politely, through the
@@ -2466,8 +2473,6 @@ export function RideMode({
         gpsWeak.current = { ...gpsWeak.current, weak: true };
         setGps(GPS_WEAK_SAID);
       }
-      // Arrived at the line's end: the walk or the transit after it, followed from here (lib/onward.ts).
-      if (out.state.arrived && onwardParts.length > 0) followOnward(fix);
       statsRef.current = stepped.state.walking
         ? statsPause(statsRef.current)
         : statsStep(statsRef.current, fix, out.state, modelRef.current, routeRef.current.profile);
@@ -2534,6 +2539,8 @@ export function RideMode({
         }
       }
       say(out.events);
+      // Arrived at the line's end: the walk or the transit after it, followed from here (lib/onward.ts), once the end is said.
+      if (out.state.arrived && onwardParts.length > 0) followOnward(fix);
       // Turned round as asked: the next U-turn re-route counts from one again.
       uturns.current = uturnStep(uturns.current, { kind: "along", onUTurnRoute: uturnRoute.current === routeRef.current, off: out.state.off, progressM: out.state.progressM, turnsAtM: routeRef.current?.turns_at_m }).state;
       // A fixed route: leaving it says the way back, once, as Keep the planned route does.
@@ -3819,7 +3826,7 @@ export function RideMode({
   }, [findMe, cycleText]);
 
   const progress = ride.progressM;
-  const cue = progress === null ? null : nextAction(model, progress, markedCue);
+  const cue = progress === null ? null : nextAction(model, progress, markedCue, ride);
   // A hard move at a rated junction (3 or more): the card takes a border in the move's stress colour.
   const ratedCue = cue?.kind === "turn" && (cue.ratedLevel ?? 0) >= 3 ? (cue.ratedLevel as number) : null;
   // The time to go at the rider's own pace against the plan's (lib/arrival.ts), and the clock it ends at.
@@ -4078,7 +4085,8 @@ export function RideMode({
   const destinationName = ride.arrived && !plan.current.loop ? (stopName?.(plan.current.points[plan.current.points.length - 1]) ?? null) : null;
   // The distance's metric in brackets a size smaller, so the line stays one line with large text.
   // A re-route's U-turn is now: no distance (it is at the line's start, behind the rider). One further along has its distance.
-  const distanceWords = cue && progress !== null && !isStartUTurn(cue) ? formatDistance(cue.atM - progress) : "";
+  // No distance on a U-turn at the start or a turn that seems ridden past: both are behind the rider.
+  const distanceWords = cue && progress !== null && !isStartUTurn(cue) && ride.missed === undefined ? formatDistance(cue.atM - progress + (ride.toStartM ?? 0)) : "";
   const metricAt = distanceWords.indexOf(" (");
   const distanceShown = metricAt < 0 ? { us: distanceWords, metric: "" } : { us: distanceWords.slice(0, metricAt), metric: distanceWords.slice(metricAt + 1) };
   // Large: the turn's arrow and words as big as the card has room for (the owner, 2026-10-20: "take up as much
@@ -4344,13 +4352,15 @@ export function RideMode({
     const timer = window.setInterval(() => setCardClock(Date.now()), 15_000);
     return () => window.clearInterval(timer);
   }, [transitShown]);
+  // A turn that seems ridden past stays on it, as on the ride's own card, not the turn after.
+  const missedAt = ride.missed === undefined ? null : (model.cues.find((c) => c.index === ride.missed)?.atM ?? 0) - 2;
   const cardNow = useMemo(() => {
     if (arrived) return transitTurnCard(onwardParts, onward, boardingLeg ? { leg: boardingLeg, next: boardingShown } : null, cardClock);
     const note = offNote ?? askNote;
     // Weak GPS: the card counts down from where the ride is reckoned to be (estimateStep), as the voice does.
-    return note ? noteCard(note) : turnCard(model, cardAtM(model, progress, estNow));
+    return note ? noteCard(note) : turnCard(model, missedAt ?? (progress !== null && ride.toStartM !== undefined ? progress - ride.toStartM : cardAtM(model, progress, estNow)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- unitsNow: the card's distance follows the units
-  }, [model, progress, estNow, arrived, unitsNow, offNote, askNote, onwardParts, onward, boardingLeg, boardingShown, cardClock]);
+  }, [model, progress, estNow, missedAt, ride.toStartM, arrived, unitsNow, offNote, askNote, onwardParts, onward, boardingLeg, boardingShown, cardClock]);
   useEffect(() => {
     showTurnCard(cardNow);
   }, [cardNow]);
