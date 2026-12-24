@@ -2,8 +2,10 @@
 
 The owner, 2026-12-24: "Were there any roads that needed to be rerated? Rerate those." and
 "Junctions too". Roads: loaded on the PC 2026-12-24 ("load the roads"), 33,336 ways, in
-`fixtures/overrides/2026-12-24-facts-changed-rerate.json`. Junctions: not loaded, waiting for the
-owner's go.
+`fixtures/overrides/2026-12-24-facts-changed-rerate.json`. Junctions: loaded on the PC
+2026-12-24 ("load the junctions"), 2,845 corners; `junction-waits-fix.sql` then corrected 24 rows
+whose wait was first calculated on the old facts ("fix the waits"); the patch file here has them right. 31 split corners whose old
+id has recorded facts have none under the new one, so the changed-facts check may miss them.
 
 **Roads.** 33,490 ways whose lanes, speed, count or bike facility changed since they were rated, or
 that gain a count at the next build. Claude Opus 5.6 rated them without seeing the old level; a
@@ -34,6 +36,10 @@ rule 5% of the same-facts junctions would change, against 14% here. For roads th
 
 Ratings go on each corner's own nodes. Where that leaves a wide junction with different ratings, its
 corners become junctions of their own (1,028 are split), as in the re-rate of 2026-12-04.
+
+Crossing waits: 1,542 rows (359 junctions) hold a wait calculated on 2026-12-22 (`gap_wait.item_gap_wait_s`)
+in place of the rater's. Where the crossing keeps its level the wait stays; where it moves, the wait is
+calculated again on the new facts, or is the rater's where none can be calculated.
 
 ## Loading
 
