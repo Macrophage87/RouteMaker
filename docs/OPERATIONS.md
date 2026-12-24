@@ -6450,10 +6450,12 @@ Worker counts and memory caps are unchanged until measured on the beta.
 
 The other label reserves were 250k in v0.44.0 and are 2 M (`astar`), 4 M (`bidir_astar`) and 8 M
 (`dijkstras`) from v0.49.0. Under the 4 MiB mmap threshold an unused reserve is address space, not
-memory, and a long search no longer copies its arrays into bigger ones as it grows. On a graph of
-Virginia and Washington (715 MB of tiles, six alternating rounds, not the beta) long trips took 4%
-less processor time and 47% fewer page faults, with the same peak memory; short trips showed no
-clear change, and all answers were byte-identical. Keep the threshold and the reserves together:
+memory, and a long search no longer copies its arrays into bigger ones as it grows. On the home
+PC's live map (2026-12-24, four alternating rounds, not the beta) all 1,764 answers were
+byte-identical and long trips took 11% less processor time at the median (19.0 against 21.3 s;
+the ranges overlap a little, so not proven) with 31% fewer page faults; short trips showed no
+clear change. Peak memory was within 4%, and a router held up to 30 MB more afterwards. A
+smaller graph gave 4% on long trips. Keep the threshold and the reserves together:
 without the first, the second could hold memory. A host that refuses overcommit
 (`vm.overcommit_memory` 2) may refuse the reserve; Linux's default (0) does not.
 
