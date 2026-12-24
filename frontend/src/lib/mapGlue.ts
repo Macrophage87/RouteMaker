@@ -222,8 +222,11 @@ export function setStressWhen(map: OverlayMap, when: When): void {
     }
   }
   // The drawing priority reads the ride time too: a road closed to cars draws as a path.
-  for (const layer of [...stressLayers(STRESS_SOURCE_ID, when), ...stressCasingLayers(STRESS_SOURCE_ID, when)] as Array<{ id: string; layout: object }>) {
-    if (map.getLayer(layer.id)) map.setLayoutProperty(layer.id, "line-sort-key", drawPriority(when));
+  for (const layer of [...stressLayers(STRESS_SOURCE_ID, when), ...stressCasingLayers(STRESS_SOURCE_ID, when)] as Array<{ id: string; paint: Record<string, unknown> }>) {
+    if (!map.getLayer(layer.id)) continue;
+    map.setLayoutProperty(layer.id, "line-sort-key", drawPriority(when));
+    // So does a path's slimmer edge (stressStyle.js, casingPaint).
+    map.setPaintProperty(layer.id, "line-width", layer.paint["line-width"]);
   }
 }
 

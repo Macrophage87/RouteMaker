@@ -337,6 +337,29 @@ test("opening view: a busier bikeshare street with no path or protected lane wai
   assert.equal(path.filter({ zoom: 11 }, line(carFree)), true);
 });
 
+// The owner's yes to the map look audit, 2026-12-24: at z8 the map was hundreds of scraps under 40 px.
+test("zoomed out past z10 only the named trails, the top corridors and the roads closed to cars draw, on every line layer", async () => {
+  const { featureFilter } = await import("@maplibre/maplibre-gl-style-spec");
+  const filters = stressFilters("weekend") as Record<string, unknown[]>;
+  const long: Record<string, unknown>[] = [{ trail_name: "W&OD Trail" }, { popular: 3 }, { car_free: "weekend" }, { car_free_only: "weekend" }];
+  let layers = 0;
+  for (const [id, filter] of Object.entries(filters)) {
+    if (!/^(stress|facility)-/.test(id)) continue;
+    const draws = (properties: Record<string, unknown>, zoom: number) => featureFilter(filter as never, id).filter({ zoom } as never, { type: 2, properties } as never);
+    // Every kind of way a layer draws at z10: none of them at z9 unless it is a long one.
+    for (const tier of [1, 2, 3, 4, 5])
+      for (const facility of ["none", "path", "protected", "lane"])
+        for (const more of [{}, { unpaved: true }, { half: true }, { trail: true }, { calm: true }, { popular: 1 }]) {
+          const way = { tier, facility, ...more };
+          if (!draws(way, 10)) continue;
+          layers |= 1;
+          assert.equal(draws(way, 9), false, `${id} ${JSON.stringify(way)}`);
+          for (const kept of long) assert.equal(draws({ ...way, ...kept }, 9), draws({ ...way, ...kept }, 10), `${id} ${JSON.stringify(kept)}`);
+        }
+  }
+  assert.equal(layers, 1);
+});
+
 test("park names: every named green place is named, over the neighbourhoods and under the towns, once", async () => {
   const { featureFilter } = await import("@maplibre/maplibre-gl-style-spec");
   // The owner, 2026-11-12: "Rock Creek Park isn't labeled, but the neighborhoods are."
