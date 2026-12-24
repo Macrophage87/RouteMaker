@@ -194,6 +194,11 @@
 #                          each attempt's budget (REBUILD_TIMEOUT_S), as the box has no
 #                          nightly backup to end before. Past 24, the box's own
 #                          power-off is set again to N + 6 hours, past the launcher's
+#   --places-limit-min N   stop the places files after N minutes [120] (CLOUD_PLACES_LIMIT_S)
+#   --report-wait-min N    wait N minutes at most for the change report [30], and give its
+#                          comparison of the two maps as long, an hour at least
+#   --disk-gb N            refuse at the start a box with under N GB free (what prune-early
+#                          frees counted), whatever the inputs' size says. No default
 #   --refire               fire a new rebuild job even though one was fired already. It
 #                          resumes what the failed job checkpointed, if unchanged
 #   --fresh                with --refire: delete the checkpoints, so the new job starts over
@@ -262,7 +267,7 @@ data_root=/srv/routemaker/data
 # the cloud box"); unset anywhere else, each is 1.
 graph_parallelism=2 conflation_workers=2 extract_writers=2
 rebuild_memory=44G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
-from_boot=0 preflight_only=0
+from_boot=0 preflight_only=0 disk_gb=0
 fresh=0 contours=0 photon=0 census=0 notes=0
 notes_ids=()
 while [ $# -gt 0 ]; do
@@ -276,6 +281,16 @@ while [ $# -gt 0 ]; do
 		--conflation-workers) [ $# -ge 2 ] || die "$1 needs a value"; conflation_workers=$2; shift 2 ;;
 		--extract-writers) [ $# -ge 2 ] || die "$1 needs a value"; extract_writers=$2; shift 2 ;;
 		--deadline-hours) [ $# -ge 2 ] || die "$1 needs a value"; deadline_hours=$2; shift 2 ;;
+		--places-limit-min | --report-wait-min | --disk-gb)
+			[[ "${2:-}" =~ ^[1-9][0-9]{0,3}$ ]] || die "$1 must be a whole number from 1 to 9999"
+			case "$1" in
+				--places-limit-min) export CLOUD_PLACES_LIMIT_S=$(($2 * 60)) ;; # box-places.sh reads it
+				--report-wait-min)
+					CLOUD_REPORT_WAIT_S=$(($2 * 60))
+					export CLOUD_REPORT_FACTS_S=$((CLOUD_REPORT_WAIT_S > 3600 ? CLOUD_REPORT_WAIT_S : 3600)) ;;
+				*) disk_gb=$2 ;;
+			esac
+			shift 2 ;;
 		--refire) refire=1; shift ;;
 		--fresh) fresh=1; shift ;;
 		--beta-bundle) beta_bundle=1; shift ;;
@@ -877,7 +892,7 @@ early_prune_paths() {
 # The last, the pipeline's own (rebuild_preflight), needs the stack: it runs just before the fire.
 census_wanted=0
 for x in ${wanted[@]+"${wanted[@]}"}; do [ "$x" != census ] || census_wanted=1; done
-sf_begin box-rebuild $((9 + ${#wanted[@]} + census_wanted))
+sf_begin box-rebuild $((9 + ${#wanted[@]} + census_wanted + (disk_gb > 0)))
 # shellcheck disable=SC2034 # read by sf_finish (scripts/lib/script-format.sh)
 [ "$preflight_only" = 1 ] || sf_log="$HOME/cloud-rebuild.log"
 step preflight
@@ -969,6 +984,16 @@ if ! done_already fetch; then
 	sf_pass
 else
 	sf_skip "its inputs were fetched before; carrying the run on"
+fi
+if [ "$disk_gb" != 0 ]; then
+	sf_test "the box's disk has the $disk_gb GB this launch asked for (--disk-gb)"
+	if done_already fetch; then
+		sf_skip "the run has begun to fill it"
+	else
+		[ "$room" -ge $((disk_gb * G)) ] ||
+			die "the box has $((room / G)) GB free (with what step prune-early frees) and this run was launched with $disk_gb GB (--disk-gb); grow its volume first (an online resize)"
+		sf_pass
+	fi
 fi
 # Each extra's scratch on top (our guesses from the PC's runs: contours 16 GB for four areas;
 # Photon the 5.1 GB dump, the 5 GB trimmed file and the index). Decided once per run: `go` or

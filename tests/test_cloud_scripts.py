@@ -283,7 +283,7 @@ case "$1" in
     # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
     # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails;
     # places_fails_once: this once; places_replace: this once the rebuild replaces the extract
-    # under it; places_hang: it goes on for a minute; places_fails_late: the first fails after
+    # under it; places_hang: it goes on for a minute, or the seconds in it; places_fails_late: the first fails after
     # that many seconds and the next hangs.
     while [ $# -gt 0 ]; do
       [ "$1" = -v ] && case "$2" in
@@ -304,7 +304,7 @@ case "$1" in
       mv "$root/extracts/new" "$root/extracts/source.osm.pbf"
       sleep 60
     fi
-    [ ! -e "$FAKE_DIR/places_hang" ] || sleep 60
+    if [ -e "$FAKE_DIR/places_hang" ]; then n=$(cat "$FAKE_DIR/places_hang"); sleep "${n:-60}"; fi
     echo new >"$tree/frontend/src/amenity-data/food.json"
     echo new >"$tree/src/core/geodata/barriers.json"
     echo census >"$after/barrier-census-2026-12-01.md"
@@ -6834,3 +6834,36 @@ def test_a_resumed_run_keeps_a_finished_change_report(fake, home) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     assert fake.calls().count("manage.py change_report") == asked, "not made again"
     assert (fake.in_bucket("out") / "change-report.html").read_text() == made
+
+
+def test_a_runs_own_limits_are_its_options(fake, home) -> None:
+    places_beside(fake, home, "doing\nsucceeded\n")
+    (fake.dir / "places_hang").write_text("4")  # still going when the build is done
+
+    done, _ = box(
+        fake, "--places-limit-min", "240", "--report-wait-min", "90", CLOUD_POLL_S="1",
+        CLOUD_PLACES_LIMIT_S="1",
+    )  # fmt: skip
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "waiting for the places files started beside the build, 14400 s at most" in done.stdout
+    assert "WARNING: no places" not in done.stdout
+
+
+def test_a_box_without_the_disk_the_launch_names_refuses_before_fetching(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "df").write_text(f"{300 * GIB} {60 * GIB} {240 * GIB}\n")
+
+    done, _ = box(fake, "--disk-gb", "260", "--preflight-only")
+
+    assert done.returncode == 2
+    assert "240 GB free" in done.stderr and "with 260 GB (--disk-gb)" in done.stderr
+    (fake.dir / "df").write_text(f"{400 * GIB} {20 * GIB} {380 * GIB}\n")
+    done, _ = box(fake, "--disk-gb", "260", "--preflight-only")
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("option", ["--places-limit-min", "--report-wait-min", "--disk-gb"])
+def test_the_box_takes_a_limit_as_a_whole_number_only(fake, home, option) -> None:
+    done, _ = box(fake, option, "0")
+    assert done.returncode == 2 and f"{option} must be a whole number" in done.stderr

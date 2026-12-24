@@ -2188,3 +2188,50 @@ def test_a_look_at_s3_with_no_answer_is_asked_again(s3) -> None:
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert "no answer from S3 (try 1 of 2)" in done.stdout
+
+
+BIG = ("--places-limit-min", "240", "--report-wait-min", "90", "--disk-gb", "260")
+
+
+def test_a_big_runs_limits_go_to_the_box_and_stay_in_the_carry_on_command(fake) -> None:
+    (fake.dir / "invocation").write_text("Failed\n")
+
+    done = fake.run(*BIG, "--no-import", URL)
+
+    assert done.returncode == 1
+    _, ubuntu = fake.box_scripts()
+    assert f"box_args=({' '.join(BIG)} )" in ubuntu
+    line = f"scripts/cloud/launch.sh --no-send {' '.join(BIG)} --no-import {URL}"
+    assert line in done.stderr, "a pasted carry-on must not import on this PC either"
+
+
+@pytest.mark.parametrize("option", BIG[::2])
+def test_a_limit_must_be_a_whole_number(fake, option) -> None:
+    done = fake.run(option, "lots", URL)
+
+    assert done.returncode == 2 and f"{option} must be a whole number" in done.stderr
+    assert not fake.calls()
+
+
+def test_no_import_leaves_the_result_in_the_bucket(fake) -> None:
+    done = fake.run("--no-import", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not fake.called("import-result.sh")
+    assert fake.called("ec2 stop-instances"), "the box is still stopped"
+    assert f"done: the result stays at {URL}/out/" in done.stdout
+
+
+def test_nothing_sent_or_installed_asks_for_no_sudo(fake) -> None:
+    (fake.dir / "sudo_refused").touch()
+
+    done = fake.run("--no-send", "--no-import", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_no_import_is_refused_with_a_swap(fake) -> None:
+    done = fake.run("--no-import", "--swap", URL)
+
+    assert done.returncode == 2 and "--no-import" in done.stderr
+    assert not fake.calls()
