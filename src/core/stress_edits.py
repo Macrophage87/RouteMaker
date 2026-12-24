@@ -20,7 +20,8 @@ An instance admin's change applies at once. `apply` does all of this in ONE tran
 4. writes the `StressEdit` (what each row held before and after: the audit log
    deliberately keeps no copy of a row) and one audit entry;
 5. bumps the live table's edit generation, which is in the tile ETag, and deletes only
-   the cached tiles that cover the road, keeping the rest of the cache warm.
+   the cached tiles that cover the road, keeping the rest of the cache warm (a zoomed-out
+   one stays until the hourly redraw, `core.far_tiles`).
 
 What waits for the next rebuild: Valhalla's edge costs, the z12-13 ride layer and the
 Mass Ride capacity layers. RouteMaker's own ranking, the road panel and route
@@ -662,9 +663,10 @@ def _summary(before: dict, after: dict) -> str:
 def bump_generation(schema: str, ways: list[int]) -> int:
     """Bump the live table's edit generation and refresh the cached tiles over `ways`.
 
-    Deletes only the cached tiles covering the ways (plus a tile's margin) at every zoom,
-    for the stress tiles and the Mass Ride tiles that share the cache, and re-keys the rest
-    to the new generation so the cache stays warm.
+    Deletes only the cached tiles covering the ways (plus a tile's margin), for the stress tiles
+    and the Mass Ride tiles that share the cache, and re-keys the rest to the new generation so
+    the cache stays warm. The zoomed-out stress tiles over them stay until the hourly redraw
+    (`core.far_tiles`).
     """
     oid, optional, generation = stress_tiles.live_state()
     if oid is None:
@@ -673,16 +675,15 @@ def bump_generation(schema: str, ways: list[int]) -> int:
 
     row, _ = LiveEditGeneration.objects.select_for_update().get_or_create(table_oid=oid)
     new = row.generation + 1
+    before = stress_tiles.etag_for(oid, optional, row.generation)
     versions = {
-        stress_tiles.etag_for(oid, optional, row.generation): stress_tiles.etag_for(
-            oid, optional, new
-        ),
+        before: stress_tiles.etag_for(oid, optional, new),
         mass_tiles.etag_for(oid, optional, row.generation): mass_tiles.etag_for(oid, optional, new),
     }
     row.generation = new
     row.updated_at = timezone.now()
     row.save(update_fields=["generation", "updated_at"])
-    tile_cache.rekey_after_edit(_bbox(schema, ways), versions)
+    tile_cache.rekey_after_edit(_bbox(schema, ways), versions, keep_far=before)
     return new
 
 
