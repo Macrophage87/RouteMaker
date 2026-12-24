@@ -7,6 +7,7 @@ import math
 
 import pytest
 
+from pipeline.jurisdiction import _METRES_TO_DEGREES
 from routemaker import facility, sidewalks
 from routemaker.geo import EARTH_RADIUS_M, area_projection, haversine_lonlat
 
@@ -117,3 +118,9 @@ def test_the_beside_tests_hold_their_metres_at_both_ends(tall, lat) -> None:
     track = {"highway": "cycleway"}
     found = facility.side_streets([street, (2, track, line(19)), (3, track, line(21))])
     assert set(found) == {2}
+
+
+def test_the_boundary_prefilter_reaches_its_metres_in_northern_maine() -> None:
+    """`route_crossings` first looks in degrees: too few of them would drop a true match."""
+    degree_of_longitude = math.radians(1) * EARTH_RADIUS_M * math.cos(math.radians(NORTH))
+    assert _METRES_TO_DEGREES * degree_of_longitude >= 1.0
