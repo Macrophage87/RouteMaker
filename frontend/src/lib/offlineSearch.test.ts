@@ -66,6 +66,20 @@ test("a kept map's places and streets, each street at its stretch nearest the sp
   assert.equal(packMatches(GRAPH as never, words("cafe"), null)[0]?.place.kind, "food");
 });
 
+test("a kept map's station is found before the nearer street named for it, and the street when it is asked for", () => {
+  const near: LonLat = [-77.0434, 38.9096];
+  const graph = {
+    ...GRAPH,
+    nodes: [...at(-77.0081, 38.8975), ...at(-77.0071, 38.8969)],
+    edges: [0, 1, 110, 2, 0, 0],
+    names: ["Union Station Drive Northeast"],
+    places: [["Union Station", 3, ...at(-77.007414, 38.897766)]],
+  };
+  const order = (q: string) => packMatches(graph as never, words(q), near).sort((a, b) => a.rank - b.rank || a.distM - b.distM).map((f) => f.place.name);
+  assert.deepEqual(order("union station"), ["Union Station", "Union Station Drive Northeast"]);
+  assert.deepEqual(order("union station dr"), ["Union Station Drive Northeast"]);
+});
+
 test("saved places: Home and Work by their words or names, then recent places", () => {
   items.set(ACCOUNT_COPY_KEY, JSON.stringify({ open_in: "", ride: "", home: { lon: -77.0, lat: 38.9, label: "Apartment" } }));
   items.set(FAVORITES_COPY_KEY, JSON.stringify({ places: [{ lon: -77.04, lat: 38.92, label: "Office", work: true }, { lon: -77.1, lat: 38.95, label: "Mom's", work: false }] }));
