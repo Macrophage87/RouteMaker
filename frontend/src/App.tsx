@@ -3957,8 +3957,9 @@ export function App() {
     const ride = rideRef.current;
     // Cleared, the next save is a new saved route.
     openSavedRoute.current = null;
-    // Not a file's, which may be followed another way after Undo.
-    if (shown && routedStand.current && !ride.imported) leftStand.current = { ...routedStand.current, answer: shown };
+    // Not a file's, which may be followed another way after Undo, nor one kept on this device: that is read again,
+    // with its "may be out of date".
+    if (shown && routedStand.current && !ride.imported && !keptShown.current) leftStand.current = { ...routedStand.current, answer: shown };
     // In Plan the cleared plan starts as a loop again (planStartDials), in the same edit, so Undo puts back the loop
     // state the points had.
     const startDials = modeRef.current === "plan" ? planStartDials(ride.preset, ride.dials) : ride.dials;

@@ -7,6 +7,7 @@
  */
 import { failedTiles, type RetryMap, type TileErrorEvent } from "./stressProtocol.ts";
 
+/** These three waits are our defaults, unmeasured. */
 export const BASE_RETRY_MS = 5_000;
 export const BASE_RETRY_MAX_MS = 60_000;
 /** Between two askings, however often the signal comes and goes. */
