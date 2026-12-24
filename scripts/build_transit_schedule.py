@@ -74,6 +74,7 @@ from array import array
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+from operator import itemgetter
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -236,6 +237,26 @@ def _rows(feed, name: str):
         yield from csv.DictReader(
             io.TextIOWrapper(raw, encoding="utf-8-sig"), skipinitialspace=True
         )
+
+
+def _columns(feed, name: str, *columns: str) -> Iterable[tuple[str | None, ...]]:
+    """Only these columns of each row, None for one the file or the row has not: for stop_times.txt,
+    where `_rows` takes twice the time (MBTA's 3.3 million rows: 9 s and 4 s, 2026-12-24)."""
+    if name not in feed.namelist():
+        return
+    with feed.open(name) as raw:
+        rows = csv.reader(io.TextIOWrapper(raw, encoding="utf-8-sig"), skipinitialspace=True)
+        head = next(rows, [])
+        width = len(head)
+        place = {name: at for at, name in enumerate(head)}  # the last of a repeated one, as `_rows`
+        kept = itemgetter(*(place.get(c, width) for c in columns))
+        for row in rows:
+            if not row:
+                continue
+            if len(row) != width:
+                row = (row + [None] * width)[:width]
+            row.append(None)  # the place of a column the file has not
+            yield kept(row)
 
 
 def _seconds(value: str | None) -> int | None:
@@ -576,22 +597,31 @@ def patterns(
     limits: dict[tuple[str, int], tuple[bool, bool]] = {}
     # Each clock time is worked out once: a big city's feed repeats them a million times over.
     clock = lru_cache(maxsize=None)(_seconds)
-    for row in _rows(feed, "stop_times.txt"):
-        trip = row["trip_id"]
+    for trip, departs, arrives, stop_id, sequence, along, pickup, drop_off in _columns(
+        feed,
+        "stop_times.txt",
+        "trip_id",
+        "departure_time",
+        "arrival_time",
+        "stop_id",
+        "stop_sequence",
+        "shape_dist_traveled",
+        "pickup_type",
+        "drop_off_type",
+    ):
         if trip not in trips:
             continue
-        seconds = clock(row.get("departure_time"))
+        seconds = clock(departs)
         if seconds is None:
-            seconds = clock(row.get("arrival_time"))
-        distance = (row.get("shape_dist_traveled") or "").strip()
-        no_on, no_off = _barred(row.get("pickup_type")), _barred(row.get("drop_off_type"))
+            seconds = clock(arrives)
+        distance = (along or "").strip()
+        no_on, no_off = _barred(pickup), _barred(drop_off)
         if no_on or no_off:
-            limits[trip, int(row["stop_sequence"])] = (not no_on, not no_off)
-        stop_id = row["stop_id"]
+            limits[trip, int(sequence)] = (not no_on, not no_off)
         # Numbers, not Python objects: Metrobus has 2.5 million stop times.
         times.setdefault(trip, array("d")).extend(
             (
-                int(row["stop_sequence"]),
+                int(sequence),
                 stop_at.setdefault(stop_id, len(stop_at)),
                 math.nan if seconds is None else seconds,
                 float(distance) if distance else math.nan,

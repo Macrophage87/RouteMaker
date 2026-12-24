@@ -5279,8 +5279,9 @@ pages in use for all of them, and can drop them when memory is short.
 
 - **Who packs.** The master, before the first fork (`transit.preload` in `SHARED_LOADS`), and keeps
   nothing. After that, the first worker to see a new schedule (`transit._packed`) packs it in that
-  request, under a lock; the others go on with the one they have, then map the new one. The last two
-  packs are kept; one that is deleted lives until its last reader lets go.
+  request, under a lock; the others go on with the one they have (a worker just started, with the
+  pack before it), then map the new one. The last two packs are kept; one that is deleted lives
+  until its last reader lets go.
 - **What a worker holds.** `Schedule.stops` and `Schedule.patterns` read like lists, but a `Stop` or
   `Pattern` is made when asked for, and the last 4,096 stops and 1,024 patterns are kept (our
   defaults). **Do not loop over all of either in a request:** ask `near`, `at_stop`, `serves`,
