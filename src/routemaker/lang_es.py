@@ -211,6 +211,11 @@ ES: dict[str, str] = {
     "About {m} min into the station by the elevator.": (
         "Unos {m} min para entrar a la estación, por el ascensor."
     ),
+    "No bikes on this train: park yours at {place}.": "No se permiten bicicletas en este tren: deje la suya en {place}.",
+    "No bikes on this bus: park yours at {place}.": "No se permiten bicicletas en este autobús: deje la suya en {place}.",
+    "No bikes on part of this trip: park yours at {place}.": "No se permiten bicicletas en parte de este viaje: deje la suya en {place}.",
+    "Park your bike and go in: about {m} min.": "Deje su bicicleta y entre: unos {m} min.",
+    "Park your bike: about {m} min.": "Deje su bicicleta: unos {m} min.",
     "About {m} min into the station.": "Unos {m} min para entrar a la estación.",
     "About {m} min out of the station by the elevator.": (
         "Unos {m} min para salir de la estación, por el ascensor."

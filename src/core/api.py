@@ -800,6 +800,14 @@ class RouteIn(Schema):
         ),
     )
 
+    keep_bike: StrictBool = Field(
+        default=False,
+        description=(
+            "Own Bike + 🚆🚌 only: offer no trip that parks the bike (`parked_at`). The app sends"
+            " it for the last leg of a trip with stops, planned from the stop: the ride may end"
+            " where it began. A plan with stops never parks it."
+        ),
+    )
     novice_legs: StrictBool = Field(
         default=False,
         description=(
@@ -4473,6 +4481,13 @@ class TransitStepOut(Schema):
     to: str | None = Field(description="Where the step ends, by name; null: no name.")
     lines: list[str] = Field(description="Metro lines or bus routes that run it.")
     with_bike: bool = Field(description="Your own bike goes too (the elevator, the rack).")
+    parks_bike: bool = Field(
+        default=False,
+        description=(
+            "Your own bike is locked up here, at the station or stop: a train or bus on the way"
+            " takes none (`parked_note` of the option). The steps after it are without it."
+        ),
+    )
     route_line: bool = Field(
         description="This step is the answer's route line (its geometry is the body's)."
     )
@@ -4593,6 +4608,19 @@ class TransitOptionOut(Schema):
             " 2026-10-21)."
         ),
     )
+    parked_at: str | None = Field(
+        default=None,
+        description=(
+            "Own Bike + 🚆🚌, where a train or bus on the way takes no bike (a ban by day or hour,"
+            " a bus with no rack): the station or stop the bike is left at, by name; the rest is"
+            " on foot, and by bikeshare where that is quicker. At most one option; ranked 10 min"
+            " down, its time unchanged. Null: the bike goes the whole way."
+        ),
+    )
+    parked_note: str | None = Field(
+        default=None,
+        description='Its flag, to show with it: "No bikes on this train: park yours at Paoli."',
+    )
     legs: list[TransitOptionLegOut] = Field(
         default_factory=list,
         description=(
@@ -4671,7 +4699,7 @@ class TransitOut(Schema):
     bike_blackout: bool = Field(
         description=(
             "Own Bike + 🚆🚌 on a Metro blackout date: no option takes the bike on Metro, and"
-            " the notes say so."
+            " the notes say so; one may park it at a station (`parked_at`)."
         )
     )
     scheduled: bool
@@ -6821,6 +6849,15 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     # where they can say (hunt 2, T9: `transit_live.holiday_day_type`); Sunday's otherwise.
     schedule = transit_live.with_holiday_service(schedule, live)
 
+    def docks() -> gbfs.Snapshot | None:
+        # Asked for only once a trip on foot is found that a bike is barred from
+        # (`transit._parked`): other plans never wait for this feed.
+        try:
+            return gbfs.client.snapshot()
+        except gbfs.Unavailable as error:
+            logger.warning("bikeshare feeds unavailable for a parked bike's trip: %s", error)
+            return None
+
     def search(
         a: list[float], b: list[float], at: datetime, services=services, schedule=schedule
     ) -> transit.Plan:
@@ -6855,7 +6892,19 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
                 schedule,
                 [(station.lon, station.lat) for station in blocked],
             )
-            plan = transit.plan_bike(bike_schedule, a, b, at, services, speed, hop=body.novice_hop)
+            # Never parked on a trip with stops: a round trip would end at home without the bike,
+            # and such a trip has no other option to choose (`transit.joined`).
+            plan = transit.plan_bike(
+                bike_schedule,
+                a,
+                b,
+                at,
+                services,
+                speed,
+                hop=body.novice_hop,
+                docks=docks,
+                park=len(body.points) == 2 and not body.keep_bike,
+            )
         return plan
 
     searched = routing.clock()
@@ -7150,6 +7199,9 @@ def _later_rides(
     off (ROUTER_PARALLEL_CALLS=1), kept to run in turn after the line (`_collected`), so the
     line is never kept waiting behind them."""
     option = plan.option
+    if option.parked_at is not None:
+        # The only later ride is a bikeshare bike's, at its pace, not the rider's own.
+        dials = dataclasses.replace(dials, cycling_speed_kmh=presets.BIKESHARE_CLASSIC_SPEED_KMH)
     later: dict[int, Future | Callable[[], dict | None]] = {}
     for index, leg in enumerate(option.legs):
         if index == option.ride or leg.mode not in (transit.RIDE, transit.SHARE):
@@ -7639,6 +7691,13 @@ class MapStopOut(Schema):
             " feed's GTFS `route_color`); empty for a bus stop or lines with none."
         ),
     )
+    rule: str | None = Field(
+        default=None,
+        description=(
+            "The agency's bike rule in a few words, where it bars bikes at some hours or on some"
+            ' days: "No bikes weekdays 6:30-9:30 am or 3:30-6:30 pm."; null otherwise.'
+        ),
+    )
     commuter: bool = Field(
         default=False,
         description=(
@@ -7692,6 +7751,7 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
                 "bus": stop.bus,
                 "bike": stop.bike,
                 "colors": list(stop.colors),
+                "rule": stop.rule or None,
                 "commuter": stop.commuter,
             }
             for stop in found

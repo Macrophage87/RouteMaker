@@ -209,6 +209,8 @@ export function transitSaid(route: Pick<RouteResponse, "transit">): string | nul
   if (!plan) return null;
   const parts = [t("{ride} planned: {summary}", { ride: presetSaid(plan.mode), summary: plan.summary })];
   if (plan.comparison) parts.push(plan.comparison);
+  const parked = plan.options.find((option) => option.chosen)?.parked_note;
+  if (parked) parts.push(parked);
   if (plan.bike_blackout) parts.push(t("Bikes aren't allowed on Metro today."));
   return parts.join(" ");
 }

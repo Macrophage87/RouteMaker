@@ -9274,6 +9274,11 @@ details.fold > summary .icon {
   font-weight: 700;
   border: 2px solid var(--accent);
 }
+.transit-option-note {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
 .transit-option[aria-disabled="true"] {
   cursor: progress;
 }

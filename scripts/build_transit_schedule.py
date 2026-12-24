@@ -38,7 +38,8 @@ What is kept, and nothing else (core.transit's docstring has the method):
 - **patterns:** per stop order of each route, the median run time from its first stop to each
   later one per band of the service day (core.transit.BANDS), and every trip's departure from the
   first stop by service id, with whether the trip takes a bike (systems.json `bike.vehicle`;
-  `trip` reads GTFS `bikes_allowed`; `bike.no_routes` names the routes that take none), and the
+  `trip` reads GTFS `bikes_allowed`; `bike.no_routes` names the routes that take none; the bans by
+  day and hour, `bike.bans`, go into the file as written, for core.transit_bans to judge), and the
   places in its stop order where riders may not get on (`no_board`) or off (`no_alight`: GTFS
   `pickup_type` and `drop_off_type` 1; a phone-ahead stop, 2 or 3, counts as served), written only
   where there are any. A stop with neither (a yard) is left out, and so are the routes
@@ -1059,6 +1060,16 @@ def build(
                 f"{config['id']}: no trip says bikes_allowed 1, so a bike boards none of its"
                 " trips: check the feed or set bike.vehicle in systems.json"
             )
+        # A ban that names a station or a line the feed does not have bars nothing: say so.
+        said = {stops.rows[i]["name"] for p in found for i in p["stops"]}
+        said |= {p["route"] for p in found}
+        for ban in config["bike"].get("bans", ()) if found else ():
+            named = [n for key in ("arriving", "leaving", "routes") for n in ban.get(key, ())]
+            if lost := [n for n in named if n not in said]:
+                report.append(
+                    f"{config['id']}: a bike ban names {', '.join(lost)}, not in the feed: fix"
+                    " bike.bans in systems.json"
+                )
         # The owner, 2026-12-20: "Each line should have a color": a kept rail line left without
         # one (the feed gives none, systems.json `colors` names none) is drawn in fallback green.
         if config["mode"] != "bus" and config["id"] not in _MAP_DRAWN:

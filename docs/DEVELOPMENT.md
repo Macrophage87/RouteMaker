@@ -9296,7 +9296,21 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
 - **Options.** Riding the whole way is always one option. Up to three transit trips are added,
   quickest total first, one per distinct sequence of boardings. A trip has one or two transit legs,
   with a same-stop change or a walk or ride of up to 400 m (1,300 ft) between them.
-  - Own Bike + 🚆🚌 never walks and never leaves the bike.
+  - Own Bike + 🚆🚌 takes the bike the whole way and never walks, but for one trip: where a train or
+    bus on the way takes no bike (a ban, a system or route that never does, a station with no way in
+    for one), it also offers riding to the station, parking there, going on foot, then walking or
+    taking a bikeshare bike at the far end, whichever is quicker (`core.transit._parked`). At most
+    one, and only if it is quicker than every transit trip that takes the bike (as with those, riding
+    the whole way may be quicker still). It is ranked as if
+    10 min slower, and comes first only where it saves more than 10 min in time over the best trip
+    that takes the bike, whatever that one's own ranking costs (`in_order`); it counts 2 min to park
+    (`PARK_PENALTY_S`, `PARK_S`: our defaults, not measured). The bikeshare docks are asked for only
+    once a barred trip is found on foot. The
+    API marks it: `parked_at` and `parked_note` on the option ("No bikes on this train: park yours
+    at Paoli."), `parks_bike` on the step. A trip with stops
+    never parks: a round trip would end at home without the bike. The app asks for the same on
+    its last leg, planned alone from the stop (`keep_bike`), and a ride with the bike under way
+    never changes itself to a trip that parks it (`lib/tripCheck.ts`).
   - Bikeshare + 🚶🚆🚌 docks before boarding. Each end is a walk or a bikeshare ride, whichever is
     quicker. It also offers walking the whole way (`transit.WALK_ONLY`) when walking is the
     quickest option or the trip is under 1 mi (1.6 km) in a straight line (`WALK_ONLY_M`). The walk
@@ -9398,7 +9412,12 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
 - **Clock times.** A departure's clock ("1:30 am") is the wall time of its service day's minute,
   so a daylight-saving night says the time the station clock shows.
 - **Blackout dates.** Own Bike + 🚆🚌 takes no bike on Metro on them ("Bikes aren't allowed on
-  Metro today (July 4)."); Bikeshare + 🚶🚆🚌 still rides Metro on foot.
+  Metro today (July 4)."): a Metro trip that day parks the bike at the station. Bikeshare +
+  🚶🚆🚌 still rides Metro on foot.
+- **Bans by day, hour and direction.** A system's `bike.bans` in systems.json (`core.transit_bans`,
+  whose docstring has the keys; `tests/data/transit_bans.json` has nine agencies' real rules).
+  Each trip is judged by its own times: "arriving" by when it reaches the first of the stations
+  named, "leaving" by when it leaves the last. No system has bans yet.
 - **Departure in the app.**
   - The panel shows the departure in words (`lib/departure.ts`). Under 5 min to spare it adds a
     mm:ss countdown and the spare time (`DepartureTimer.tsx`).
