@@ -1196,7 +1196,7 @@ export function RideMode({
     // The route's notes (lib/routeNotes.ts), said and shown as the rider reaches them (Stephen 2026-11-10).
     const built = rideModel(r, viaIndices(points, VIA_MARKS.isVia), stopNames(points, VIA_MARKS.nameOf, VIA_MARKS.isVia, plan.current.loop), stopNumbers(points), PAGE_NOTES.list);
     // The line ends at a dock, a station or a stop, not the destination: its card says which.
-    if (trip?.ends) built.cues = built.cues.map((c) => (c.kind === "end" ? { ...c, text: trip.ends!, side: undefined, card: undefined } : c));
+    if (trip?.ends) built.cues = built.cues.map((c) => (c.kind === "end" ? { ...c, text: trip.ends!, side: undefined, card: undefined, ...(trip.shareBike ? { farSide: undefined, dock: true } : {}) } : c));
     return r === uturnRoute.current ? withUTurn(built) : built;
   };
   const model = useMemo(() => modelOf(route, plan.current.points), [route]);

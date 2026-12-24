@@ -5,7 +5,7 @@
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
-import { OFF_MAX_M, REPLAN_AHEAD, REPLAN_FOUND, REPLAN_NO_AHEAD, REPLAN_OFFLINE, REPLAN_REJOIN, REPLAN_REJOIN_AHEAD, REPLAN_UTURN, UTURN_SAID, pointAt, secondsAt, secondsBetween, snap, type Cue, type RideModel } from "./navigate.ts";
+import { OFF_MAX_M, REPLAN_AHEAD, REPLAN_FOUND, REPLAN_NO_AHEAD, REPLAN_OFFLINE, REPLAN_REJOIN, REPLAN_REJOIN_AHEAD, REPLAN_UTURN, UTURN_SAID, bearingDeg, bearingGap, pointAt, secondsAt, secondsBetween, snap, type Cue, type RideModel } from "./navigate.ts";
 
 /** The pacing of automatic re-plans: one in flight, 30 s apart, 2 min after two failures in a row. */
 export const REPLAN_GAP_MS = 30_000;
@@ -169,13 +169,7 @@ export function setsOffBack(coordinates: readonly LonLat[], headingDeg: number |
     to = coordinates[i];
   }
   if (along < 1) return false;
-  const [lon1, lat1] = coordinates[0].map((v) => (v * Math.PI) / 180);
-  const [lon2, lat2] = to.map((v) => (v * Math.PI) / 180);
-  const y = Math.sin(lon2 - lon1) * Math.cos(lat2);
-  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(lon2 - lon1);
-  const bearing = (Math.atan2(y, x) * 180) / Math.PI;
-  const delta = Math.abs(((((bearing - headingDeg) % 360) + 540) % 360) - 180);
-  return delta >= UTURN_MIN_DEG;
+  return bearingGap(bearingDeg(coordinates[0], to), headingDeg) >= UTURN_MIN_DEG;
 }
 
 /** The model with "Make a U-turn." as its first cue, at the start of the line: the card shows it and Ride says it at once. */

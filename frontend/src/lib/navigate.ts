@@ -481,6 +481,8 @@ export interface Cue {
    * is across Georgia Avenue, on your left."
    */
   farSide?: string;
+  /** The end is a dock (`text`, "Dock at Eastern Market Metro."): said early too, "In 500 feet, dock at ...". */
+  dock?: boolean;
   /** A left or bear left off a stretch rated HARD_LEFT_FROM_TIER or higher: its first cue comes earlier (HARD_LEFT_ADVANCE_S). */
   hardLeft?: boolean;
 }
@@ -1700,14 +1702,14 @@ export function passesNear(model: Pick<RideModel, "coordinates" | "along">, p: L
 }
 
 /** Degrees clockwise from north from `a` to `b` (flat). */
-function bearingDeg(a: LonLat, b: LonLat): number {
+export function bearingDeg(a: LonLat, b: LonLat): number {
   const kx = M_PER_DEG_LAT * Math.cos((a[1] * Math.PI) / 180);
   const deg = (Math.atan2((b[0] - a[0]) * kx, (b[1] - a[1]) * M_PER_DEG_LAT) * 180) / Math.PI;
   return (deg + 360) % 360;
 }
 
 /** The difference between two bearings, 0 to 180 degrees. */
-function bearingGap(a: number, b: number): number {
+export function bearingGap(a: number, b: number): number {
   return Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 }
 
@@ -1924,6 +1926,11 @@ export function cueWords(cue: Pick<Cue, "kind" | "text"> & Pick<Partial<Cue>, "r
  */
 export function cueSpoken(cue: Cue, phase: Phase, distanceM: number, first = phase === "advance" || phase === "ahead"): string {
   if (cue.kind === "end") {
+    // Lowered but where the language leads with the dock's name.
+    if (phase === "advance" && cue.dock) {
+      const text = t("Dock at {place}.", { place: "~" }).startsWith("~") ? cue.text : lowerFirst(cue.text);
+      return t("In {distance}, {cue}", { distance: spokenDistance(distanceM), cue: text });
+    }
     // A destination across a busy road, said early (D26).
     if (phase === "advance" && cue.farSide) {
       return t("In {distance}, the destination is across {street}, on your left.", { distance: spokenDistance(distanceM), street: wayWords(cue.farSide) });
@@ -1977,8 +1984,8 @@ export function phasesFor(level: Verbosity, cue: Cue, speedMs: number, onFoot = 
     cue.hardLeft && !onFoot
       ? Math.max(HARD_LEFT_MIN_M, HARD_LEFT_ADVANCE_S * v)
       : Math.max(onFoot ? WALK_ADVANCE_MIN_M : ADVANCE_MIN_M, ADVANCE_S * v);
-  // A destination across a busy road (D26): said early too, at every level that says more than arrival.
-  if (cue.kind === "end" && cue.farSide && level !== "quiet") return [{ phase: "advance", withinM: advance }, { phase: "arrive", withinM: ARRIVE_M }];
+  // A destination across a busy road (D26), or a dock: said early too, at every level that says more than arrival.
+  if (cue.kind === "end" && (cue.farSide || cue.dock) && level !== "quiet") return [{ phase: "advance", withinM: advance }, { phase: "arrive", withinM: ARRIVE_M }];
   if (cue.kind === "stop" || cue.kind === "end") return [{ phase: "arrive", withinM: ARRIVE_M }];
   const prepare = onFoot ? Math.max(WALK_PREPARE_MIN_M, PREPARE_S * Math.min(v, WALK_PACE_MAX_MS)) : Math.max(PREPARE_MIN_M, PREPARE_S * v);
   const ahead = Math.max(STOKER_MIN_M, STOKER_S * v);
@@ -2487,8 +2494,8 @@ export function step(
         next.arrived = true;
         // After the turn's "now" being said, not over it (the cue bench: arrival cut "Right now onto Balfour Court" off).
         events.push({ kind: "cue", spoken: cueSpoken(cue, "arrive", 0), urgent: true, after: true, cue, phase: "arrive" });
-      } else if (cue.farSide && !done.includes("advance")) {
-        // A destination across a busy road (D26): said once within its advance distance, but never stacked on the
+      } else if ((cue.farSide || cue.dock) && !done.includes("advance")) {
+        // A destination across a busy road (D26), or a dock: said once within its advance distance, but never stacked on the
         // cue before (the last turn's "now"): only FAR_SIDE_GAP_M past it, and dropped within FAR_SIDE_LAST_M.
         const early = phases.find((p) => p.phase === "advance");
         const before = model.cues[cue.index - 1];

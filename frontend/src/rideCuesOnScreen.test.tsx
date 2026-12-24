@@ -274,3 +274,18 @@ test("past the turn that keeps off a closure and back: the turn is still said, a
     await r.screen.unmount();
   }
 });
+
+test("a ride to a dock before a train: the dock is shown, said once on the way to it, and at it, never the end of the route", async () => {
+  const dock = "Dock at Eastern Market Metro.";
+  const there = `${dock} Board the Orange Line toward Vienna.`;
+  const r = await riding(routeOf([at(0, 0), at(600, 0)]), {
+    trip: { approach: null, finish: { shown: there, spoken: there }, ends: dock, departure: null, rest: null, shareBike: true, shareDocks: null, onward: [] } as never,
+  });
+  for (let e = 0; e <= 520; e += 5) await r.go(at(e, 0), 5, 90);
+  assert.match(r.card(), /Dock at Eastern Market Metro\./);
+  await r.heard();
+  for (let e = 525; e <= 595; e += 5) await r.go(at(e, 0), 5, 90);
+  await r.done();
+  assert.deepEqual(spoken.filter((s) => /dock at/i.test(s)), ["In 500 feet, dock at Eastern Market Metro.", there], spoken.join(" | "));
+  assert.ok(!spoken.some((s) => /end of the route/.test(s)), spoken.join(" | "));
+});
