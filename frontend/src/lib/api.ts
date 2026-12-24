@@ -1021,6 +1021,13 @@ export interface TrailLevelSpan {
   level: number;
 }
 
+/** core.api TrailBlazeSpanOut: a blazed trail the route rides, measured as `trail_levels`; `blaze` one of stressStyle.js BLAZE_LABEL's. */
+export interface TrailBlazeSpan {
+  from_m: number;
+  to_m: number;
+  blaze: string;
+}
+
 /** core.api RoadHazardSpanOut: a known hazard the route rides (v0.10.0; core/route_hazards.py). */
 
 export interface RoadHazardSpan {
@@ -1195,6 +1202,8 @@ export interface RouteResponse {
   road_hazards?: RoadHazardSpan[] | null;
   /** The rated mountain-bike trails it rides (2026-11-07), for the ride's stress ribbon; empty or absent where none. */
   trail_levels?: TrailLevelSpan[] | null;
+  /** The blazed trails it rides, for the band beside the route line; empty or absent where none, or from an older API. */
+  trail_blazes?: TrailBlazeSpan[] | null;
   /** Steep grades either way (v0.12.5), Mass Ride and Novice and Nervous only; null on other ride types or an older API. */
   steep_grades?: SteepGradeSpan[] | null;
   /** Planned for possible ice or snow (2026-12-06): the steep descents and bridges still on the route; null or absent where not asked. */
