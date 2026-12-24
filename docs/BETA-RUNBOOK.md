@@ -332,7 +332,7 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.dcr.virginia.gov`, `www.charlottesville.gov`, `www.roanokecountyva.gov`, `henrico.gov`,
   `www.rva.gov`, `www.swflroads.com`, `www.sfwmd.gov`, `www.charlottecountyfl.gov`,
   `www.mysanibel.com`; and, once western Maryland and Pittsburgh are served,
-  `www.garrettcountymd.gov`, `gaptrail.org`, `montourtrail.org`, `wv511.org`,
+  `gaptrail.org`, `montourtrail.org`, `wv511.org`,
   `www.pa.gov`, `www.ross.pa.us`, `butlerfreeporttrail.org`; `www.fws.gov` (Blackwater, from
   v0.47.0); and once the rest of Virginia and the Delmarva are served `pw.virginiabeach.gov`,
   `www.norfolk.gov`, `www.suffolkva.us`, `www.danvilleva.gov`, `www.bristolva.gov`,

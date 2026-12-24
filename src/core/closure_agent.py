@@ -408,13 +408,6 @@ SOURCES = (
     # The next build, western Maryland, Pittsburgh and eastern West Virginia: read once the map
     # serves it.
     Source(
-        "garrett",
-        "Garrett County Roads",
-        "https://www.garrettcountymd.gov/public-works/roads",
-        "Garrett County, Maryland",
-        map_area="western-md-pittsburgh",
-    ),
-    Source(
         "gap",
         "Great Allegheny Passage Conservancy",
         "https://gaptrail.org/updates/",
