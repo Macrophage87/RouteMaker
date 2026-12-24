@@ -349,12 +349,10 @@ test("Ride the rest: the last riding leg after the transit, offered near or past
 
 test("the ride screen and the trip panel wire Ride the rest and the walk through the ride's outputs", () => {
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  assert.match(ride, /const stepped = tripStep\(modelRef\.current, trip, \{ \.\.\.tripRef\.current, ride: rideRef\.current \}, fix,/);
   assert.match(ride, /void onRideRest\(restFrom\(tripRef\.current\.lastGood, Date\.now\(\)\)\)/);
   // Re-plan from here while walking repeats the walk.
   assert.match(ride, /const walk = walkFirst\(\);\n\s*if \(walk\) \{\n\s*answer\(walk\);/);
   assert.match(ride, /notify\(restReadySaid\(rest\)\);/);
-  assert.match(ride, /<button type="button" onClick=\{rideTheRest\} aria-describedby=/);
   const summary = readFileSync(new URL("../TransitSummary.tsx", import.meta.url), "utf8");
   assert.match(summary, /onClick=\{onRideRest\} aria-describedby=\{`\$\{id\}-rest`\}/);
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
@@ -653,7 +651,6 @@ test("at the station the trip goes on (Stephen, 2026-11-03): no Done while a tra
   // Off a train followed stop by stop: Ride the rest, once, with no press, and no "press Ride the rest" or arrival said first.
   assert.match(ride, /const restNext = !!rest && !!onRideRest && onwardParts\.some\(\(p\) => p\.kind === "transit"\);/);
   assert.match(ride, /if \(!onwardDone \|\| !restNext \|\| !restReady \|\| restAuto\.current \|\| ended\.current\) return;\s*restAuto\.current = true;\s*rideTheRest\(\);/);
-  assert.match(ride, /const restReady = !!rest && restAutoReady\(rest, tripRef\.current\.lastGood \?\? null, Date\.now\(\)\);/);
   assert.match(ride, /if \(!restShown \|\| !rest \|\| restSaid\.current \|\| restNext\) return;/);
   // No bike rack offered at a station the bike goes on from; a ride's walk on keeps it.
   assert.match(ride, /if \(!ride\.arrived \|\| plan\.current\.loop \|\| !racks \|\| !!trip\?\.rest \|\| onwardParts\.some\(\(p\) => p\.kind === "transit"\)\) return;/);

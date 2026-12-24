@@ -550,6 +550,7 @@ in case you lose signal. It's built for a phone on your handlebars.</p>{fig.USE_
 <tr><th scope="row">Closures checked / asked about</th><td>every minute / within 10 mi [16 km]</td><td>our default / owner's choice</td></tr>
 <tr><th scope="row">Weather checked</th><td>every 5 min</td><td>our default</td></tr>
 <tr><th scope="row">Wind said at once</th><td>gusts 46 mph [74 km/h], wind 31 mph [50 km/h]</td><td>NWS Wind Advisory level</td></tr>
+<tr><th scope="row">No off-route words or new route</th><td>within 800 ft [250 m] of the train stop you got off at</td><td>our default, unmeasured</td></tr>
 <tr><th scope="row">Pause to save battery</th><td>10 min in one place</td><td>our default</td></tr>
 <tr><th scope="row">Resume offered / without asking</th><td>within 12 h / within 2 h</td><td>our default</td></tr>
 </tbody>
@@ -765,10 +766,13 @@ distance, time and climb. A resumed ride rejoins the shared ride it
 was on, followed or led, so dots and alerts carry on; a leader leads again only while the link and its key are the
 same. Opening the app from a leader's link skips the question and joins that ride. Roam and a Roam detour cannot be resumed.
 Ride the rest and Bikeshare, transit, Walk and Run trips resume whole, walks to the start or from the end included:
-on a train or the walk after it, the trip carries on from there.</li>
+on a train or the walk after it, the trip carries on from there. On a train trip, from the wait for the train until an
+hour after it is due at your stop (our default, unmeasured), opening the app again carries on without asking (not once you have arrived), also in a
+browser that paused the ride out of sight; in a browser reopened this way the voice starts with your first tap.</li>
 <li><strong>Walks and transit.</strong> On a Walk, Run, Bikeshare or transit trip, walks and runs are said turn by turn, as rides
 are, and are never "off route". On a train or bus the screen lists the stops ahead and says "Next stop: Union Station.
-Get off there." one stop before yours (on a bus, to press the stop button), then "Get off here". It also shows how many stops are left, the minutes to yours and each stop's clock time,
+Get off there." one stop before yours (on a bus, to press the stop button), with one long buzz, then "Get off here".
+Where you change trains it names the next one: "Next stop: Metro Center. Change to the Red Line there." It also shows how many stops are left, the minutes to yours and each stop's clock time,
 counted from the stop where the app first sees you on board, and, with more of the trip after the train or bus,
 "Trip ends about 10:32 PM". The map draws the train or bus in its line's color (a Metro line's or MARC's Penn Line's
 own, otherwise the map's transit color), along the line's track where the timetable has one and straight from stop to
@@ -782,8 +786,14 @@ A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is f
 button reads Start walk too. Reaching the station does not end the ride: the train, and any walk, are followed next,
 and once you are off the train the ride after it starts by itself (<strong>Ride the rest</strong> is pressed for you;
 its button stays, for another try if the app could not plan it). It waits for a fresh GPS fix at your stop or past it,
-never the timetable alone, so after an underground station it starts once GPS is back; with no fix after 20 seconds
-it says once to press Ride the rest. A ride between two trains, such as Metro, a ride and
+at a rider's pace, or clear of the track (off a bus or ferry, over 800 ft [250 m] from the stop and under 20 mph), never by the timetable alone; a train creeping in or standing just short of the
+stop can start it early. After an underground
+station it starts once GPS is back; with no fix after 75 seconds it says once to press Ride the rest, and a plan that
+failed for lack of signal is tried again as the signal returns. A station has many ways out, so within 800 ft [250 m] of
+the train's stop you are never told you are off the route and no new route is planned; <strong>Reroute</strong> is there if
+you want one. If you leave by another side, one new route is planned as you pass that distance, without a word. Carried
+past your stop, the same quiet lasts while the train runs fast and through its short stops. Open the app only at the last station and press Start
+ride within 800 ft [250 m] of it, and just the last ride is planned, from there. A ride between two trains, such as Metro, a ride and
 then MARC, follows the second train too. With stops, the trip is followed one leg at a time.
 At each stop it says "You have reached your stop." and <strong>Start the next leg</strong> plans the rest again from where you are.</li>
 <li><strong>Weather</strong> is checked once the ride knows where you are on the route, and every 5 minutes, along the rest of
@@ -860,7 +870,7 @@ in each one's stress color, so a calm path stays calm up to a busy crossing, and
 <strong>Map for no signal</strong> (Settings, Riding) does the same beyond that mile.</li>
 <li><strong>Pauses to save battery:</strong> a ride pauses after 10 minutes staying in one place once you
 have arrived, and Roam after 10 minutes without moving; in a browser, either also pauses after 10 minutes out of
-sight. A pause stops the map and the cues following you and lets the screen sleep. After a stay, your location is
+sight (a train trip then carries on when you look again). A pause stops the map and the cues following you and lets the screen sleep. After a stay, your location is
 checked every 30 seconds instead; in the Android app, riding off more than about 100 ft [30 m] carries on by itself.
 Otherwise <strong>Resume</strong> carries on.</li>
 <li><strong>Back gesture:</strong> swiping back during a ride does nothing, so a glove or a bump

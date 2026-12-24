@@ -25,17 +25,21 @@ Each feed's URL is in systems.json (docs/SOURCES.md has each one and its terms):
   agency's own JSON (core.live_readers). SEPTA's is asked for the open card's station alone.
 
 Limits: a feed is fetched only while a card is open (each card's request), at most once every
-`CACHE_TTL_S` (30 s) per feed in each API worker; while one request refreshes it, the others
-answer from its last good reading rather than wait. Each fetch is within `DOWNLOAD_S` from
+`CACHE_TTL_S` (30 s) for all the API's workers: the one that fetches packs what it read into a file
+of this container's, which the others map (core.live_pack). While one refreshes it, the others
+answer from its last good reading rather than wait; one that dies fetching holds up no other.
+Where the file cannot be written, and for an agency's own JSON (`kind`), each worker fetches and
+keeps its own. Each fetch is within `DOWNLOAD_S` from
 connecting to its last byte (each socket read within `TIMEOUT_S`) and `MAX_BYTES`, the whole
 lookup within `BUDGET_S`; a failed fetch (whatever its error) is not tried again for
 `FAILURE_PAUSE_S`. A feed whose header time is more than `STALE_S` (3 min) old is not shown
 live. Only the configured URLs' hosts and ports are fetched (`allowed_hosts`), over HTTPS, and a
 redirect off that host is refused, as is any redirect of a POST. What is kept is the feed's
 predictions alone, replaced each fetch: never who asked, nor the stop (SEPTA's are held by
-station, for about 3 minutes), at most `KEPT` addresses and none that no card has asked for
-in `STALE_S`. Nothing is logged of a lookup but a feed's failure (by system): never a key, a
-password, a token or an address holding one.
+station, so only in the memory of the worker that asked), at most `KEPT` addresses. One that no
+card has asked for in `STALE_S` is dropped at the next fetch of another. Nothing is logged of a
+lookup but a feed's failure (by system): never a key, a password, a token or an address holding
+one.
 
 Several systems may name one feed (New York's bus boroughs do): it is fetched once for all.
 """
@@ -59,7 +63,8 @@ from datetime import UTC, datetime
 from functools import lru_cache, partial
 from pathlib import Path
 
-from . import gtfs_rt, live_readers, njt_token, transit
+from . import gtfs_rt, live_pack, live_readers, njt_token, transit
+from .live_pack import Index
 
 logger = logging.getLogger(__name__)
 
@@ -273,38 +278,10 @@ def http_get(
 # --- One feed's predictions, by stop --------------------------------------------------------
 
 
-@dataclass(frozen=True)
-class Index:
-    """A feed's predictions: per GTFS stop id, (time, trip number, the stop's place in its trip)."""
-
-    trips: tuple[gtfs_rt.TripUpdate, ...]
-    at_stop: dict[str, list[tuple[int, int, int]]]
-    # When the feed was made (its header's time; when it was read where the header has none).
-    timestamp: float | None = None
-
-    def stale(self, now: float) -> bool:
-        return stale(self.timestamp, now)
-
-
-def index(feed: gtfs_rt.Feed, read_at: float | None = None) -> Index:
-    at_stop: dict[str, list[tuple[int, int, int]]] = {}
-    for number, trip in enumerate(feed.trips):
-        if trip.canceled:
-            continue
-        for pos, stop in enumerate(trip.stops):
-            # Boarding: a departure time first (an arrival where only that is given).
-            when = stop.departure or stop.arrival
-            if stop.skipped or not stop.stop_id or not when:
-                continue
-            at_stop.setdefault(stop.stop_id, []).append((when, number, pos))
-    stamp = feed.timestamp if feed.timestamp else read_at
-    return Index(feed.trips, at_stop, None if stamp is None else float(stamp))
-
-
 def read(config: FeedConfig, body: bytes, read_at: float) -> Index | live_readers.Board:
     """An address's answer, by its `kind`."""
     if config.kind == GTFS_RT:
-        return index(gtfs_rt.parse(body), read_at)
+        return live_pack.packed(body, read_at)
     return live_readers.READERS[config.kind].parse(body, read_at)
 
 
@@ -315,7 +292,10 @@ def stale(made: float | None, now: float) -> bool:
 class Feeds:
     """Each feed's last reading, kept `CACHE_TTL_S`; one fetch at a time per feed. While a
     fetch is in flight (or after one fails) the feed's last good reading is the answer; whether
-    it is still fresh enough to show is the caller's to judge (`Index.stale`)."""
+    it is still fresh enough to show is the caller's to judge (`stale`).
+
+    With `shared`, a GTFS-realtime feed's readings, and when it was last fetched, are every
+    worker's; without it, or where it fails, this one's own."""
 
     def __init__(
         self,
@@ -323,7 +303,9 @@ class Feeds:
         clock: Callable[[], float] = time.monotonic,
         configs: Callable[[], dict[str, FeedConfig]] = feeds,
         wall: Callable[[], float] = time.time,
+        shared: live_pack.Shared | None = None,
     ) -> None:
+        self._shared = shared
         self._fetch = fetch
         self._clock = clock
         self._wall = wall
@@ -341,11 +323,13 @@ class Feeds:
             self._good.clear()
 
     def _fresh(self, url: str) -> bool:
-        tried = self._tried.get(url)
+        return self._recent(self._tried.get(url))
+
+    def _recent(self, tried: tuple[float, bool] | None) -> bool:
         if tried is None:
             return False
         ttl = CACHE_TTL_S if tried[1] else FAILURE_PAUSE_S
-        return self._clock() - tried[0] < ttl
+        return 0 <= self._clock() - tried[0] < ttl
 
     def _drop_oldest(self) -> None:
         """Drop the addresses past `KEPT`, and those no card has asked for in `STALE_S` (too old
@@ -382,32 +366,86 @@ class Feeds:
         try:
             if self._fresh(url):
                 return self._good.get(url)
-            ok = False
-            try:
-                fetch = self._fetch or partial(http_get, hosts=allowed_hosts(self._configs()))
-                if config.login:
-                    self._good[url] = index(self._logged_in(config, fetch), self._wall())
-                else:
-                    headers = {config.key_header: key_for(config)} if config.key_header else {}
-                    if config.kind != GTFS_RT:
-                        headers["Accept"] = "application/json"
-                    body = fetch(request_url(config), headers, TIMEOUT_S)
-                    self._good[url] = read(config, body, self._wall())
-                ok = True
-            except (Unavailable, njt_token.NoToken, gtfs_rt.BadFeed) as error:
-                # The system and why, never the stop asked for, the key or who asked.
-                logger.warning("live arrivals: %s: %s", config.system, error)
-            except Exception as error:  # noqa: BLE001 - any failure is the timetable's times
-                # Its type alone: an unexpected error's words could carry the URL or the key.
-                logger.warning("live arrivals: %s: %s", config.system, type(error).__name__)
-            self._tried[url] = (self._clock(), ok)
+            # An answer for one station is never shared: it would say which was asked for.
+            shared = self._shared.feed(url) if self._shared and config.kind == GTFS_RT else None
+            if shared is None:
+                self._refresh(config)
+            else:
+                with shared:
+                    self._refresh_shared(config, shared, wait_s)
             found = self._good.get(url)
         finally:
             lock.release()
         self._drop_oldest()
         return found
 
-    def _logged_in(self, config: FeedConfig, fetch: Fetch) -> gtfs_rt.Feed:
+    def _refresh(self, config: FeedConfig, shared: live_pack.SharedFeed | None = None) -> None:
+        """Fetch the feed, for every worker where `shared` (whose lock this one holds)."""
+        url, ok = config.url, False
+        try:
+            fetch = self._fetch or partial(http_get, hosts=allowed_hosts(self._configs()))
+            if config.login:
+                found = self._logged_in(config, fetch)
+            else:
+                headers = {config.key_header: key_for(config)} if config.key_header else {}
+                if config.kind != GTFS_RT:
+                    headers["Accept"] = "application/json"
+                body = fetch(request_url(config), headers, TIMEOUT_S)
+                found = read(config, body, self._wall())
+            self._good[url] = found if shared is None else shared.keep(found, self._clock())
+            ok = True
+        except (Unavailable, njt_token.NoToken, gtfs_rt.BadFeed) as error:
+            # The system and why, never the stop asked for, the key or who asked.
+            logger.warning("live arrivals: %s: %s", config.system, error)
+        except Exception as error:  # noqa: BLE001 - any failure is the timetable's times
+            # Its type alone: an unexpected error's words could carry the URL or the key.
+            logger.warning("live arrivals: %s: %s", config.system, type(error).__name__)
+        self._tried[url] = (self._clock(), ok)
+        if shared is not None and not ok:
+            shared.failed(self._clock())
+            last = shared.reading()  # one another worker read, where this one has none or older
+            if last is not None:
+                self._good[url] = last
+
+    def _refresh_shared(
+        self, config: FeedConfig, shared: live_pack.SharedFeed, wait_s: float
+    ) -> None:
+        """The workers' last reading, where one of them fetched it lately; else fetch it for them
+        all, unless another is at it: then the last reading, waiting only where there is none new
+        enough to show."""
+        url = config.url
+        if self._take(url, shared):
+            return
+        if not shared.lock():
+            last = shared.reading()
+            if last is not None:
+                self._good[url] = last
+            last = self._good.get(url)
+            if last is not None and not stale(last.timestamp, self._wall()):
+                return
+            if not shared.lock(wait_s):
+                return
+        if self._take(url, shared):  # fetched while this one came to its turn
+            return
+        self._refresh(config, shared)
+        if self._shared is not None:
+            self._shared.forget(self._clock(), STALE_S)
+
+    def _take(self, url: str, shared: live_pack.SharedFeed) -> bool:
+        """Whether a worker tried the feed lately, and its last good reading then taken. One that
+        worked but whose reading is missing or damaged counts for nothing."""
+        tried = shared.tried()
+        if tried is None or not self._recent(tried):
+            return False
+        last = shared.reading()
+        if last is not None:
+            self._good[url] = last
+        elif tried[1]:
+            return False
+        self._tried[url] = tried
+        return True
+
+    def _logged_in(self, config: FeedConfig, fetch: Fetch) -> Index:
         """A feed behind a login (core.njt_token)."""
 
         def login(url: str, form: dict) -> bytes:
@@ -416,13 +454,15 @@ class Feeds:
 
         token = njt_token.token(config.login, login, self._wall)
         try:
-            return gtfs_rt.parse(fetch(config.url, {}, TIMEOUT_S, form={"token": token}))
+            return read(
+                config, fetch(config.url, {}, TIMEOUT_S, form={"token": token}), self._wall()
+            )
         except (Refused, gtfs_rt.BadFeed):
             njt_token.refused(config.login, token)
             raise
 
 
-client = Feeds()
+client = Feeds(shared=live_pack.Shared(partial(transit._pack_folder, "live")))
 
 
 def _in_pool(feeds_client: Feeds, config: FeedConfig) -> Index | None:
@@ -441,15 +481,15 @@ def _in_pool(feeds_client: Feeds, config: FeedConfig) -> Index | None:
 Times = dict[tuple[str, str | None], list[int]]  # (line, toward) -> epoch seconds
 
 
-def _pattern_for(schedule, system: int, platforms, trip: gtfs_rt.TripUpdate, pos: int, route):
+def _pattern_for(schedule, system: int, platforms, trip: live_pack.Trip, pos: int, route):
     """The scheduled pattern through the card's stop that this trip runs: the one holding most of
     its later stops (by their GTFS ids), its route's first, then one that lets riders on here, then
     the longest; and whether that one lets riders on here. (None, True) where no
     pattern leaving here holds any of them (a feed that gives only the next stop): its way is
     then not said."""
     later = set()
-    for stop in trip.stops[pos + 1 :]:
-        found = schedule.stop_by_id(system, stop.stop_id)
+    for stop_id in trip.stops[pos + 1 :]:
+        found = schedule.stop_by_id(system, stop_id)
         if found is not None:
             later.add(found.index)
     if not later:
@@ -491,7 +531,7 @@ def system_arrivals(
         for when, number, pos in reading.at_stop.get(stop_id, ()):
             if not now - PAST_S <= when <= now + AHEAD_MIN * 60:
                 continue
-            trip = reading.trips[number]
+            trip = reading.trip(number)
             named = route_names.get(trip.route_id) if trip.route_id else None
             if shared and trip.route_id and named is None:
                 continue
@@ -504,7 +544,7 @@ def system_arrivals(
             if route is None:
                 continue
             toward = schedule.stops[pattern.stops[-1]].name if pattern is not None else None
-            # A trip with no train yet (gtfs_rt.TripUpdate.assigned) is only the timetable's time.
+            # A trip with no train yet (live_pack.Trip.assigned) is only the timetable's time.
             times = (found if trip.assigned else waiting).setdefault((route, toward), [])
             if when not in times:
                 times.append(when)

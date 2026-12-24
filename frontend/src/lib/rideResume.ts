@@ -14,6 +14,7 @@ import { t } from "./i18n.ts";
 import { secretFrom } from "./rideSeal.ts";
 import { leadKeyFrom, rideLinkFrom, sharedIdFrom } from "./sharedRoutes.ts";
 import type { OnwardState } from "./onward.ts";
+import type { FromStation } from "./stationQuiet.ts";
 import type { StopsLeft } from "./tripStops.ts";
 import type { RideStats } from "./rideStats.ts";
 import type { RebalanceDocked } from "./rebalanceDock.ts";
@@ -119,6 +120,8 @@ export interface LeftRide {
   docked?: RebalanceDocked | null;
   /** What the ride's re-plans have learnt (RideReplans), so Resume re-plans as the ride did. */
   replans?: RideReplans | null;
+  /** A ride after a train: the station it came from (lib/stationQuiet.ts), so Resume is as quiet near it. Left out by a re-route, which keeps it. */
+  station?: FromStation | null;
 }
 
 /** Points kept with their kinds and names, which live on the pairs (lib/pointKinds.ts). */
@@ -161,6 +164,7 @@ interface Kept {
   stats?: RideStats;
   docked?: RebalanceDocked;
   replans?: RideReplans;
+  station?: FromStation;
 }
 
 interface Store {
@@ -233,6 +237,7 @@ export function keepLeftRide(ride: LeftRide, marks: Pick<ViaMarks, "isVia" | "is
   const follows = was ? was.follows : ride.follows === true;
   // Kept through a re-route (which says nothing of either link), never into a new ride, which names its own.
   const leads = ride.leads !== undefined ? ride.leads : ride.passOn === undefined ? keptLeads(store) : null;
+  const station = ride.station !== undefined ? ride.station : ride.passOn === undefined ? keptStation(store) : null;
   const kept: Kept = {
     v: 1,
     at: now,
@@ -251,6 +256,7 @@ export function keepLeftRide(ride: LeftRide, marks: Pick<ViaMarks, "isVia" | "is
     ...(ride.stopsLeft && ride.stopsLeft.points.length > 0 ? { stops: { preset: ride.stopsLeft.preset, ...keptPoints(ride.stopsLeft.points, marks) } } : {}),
     ...(ride.wholeTrip && ride.docked ? { docked: plainDocked(ride.docked) } : {}),
     ...(replansOf(ride.replans) ? { replans: replansOf(ride.replans)! } : {}),
+    ...(station ? { station } : {}),
   };
   try {
     store?.setItem(RIDE_RESUME_KEY, JSON.stringify(kept));
@@ -290,6 +296,33 @@ function keptLeads(store: Store | null): string | null {
     return typeof was?.leads === "string" ? was.leads : null;
   } catch {
     return null;
+  }
+}
+
+/** A kept station as written by keepLeftRide; null for anything else. */
+function stationOf(value: unknown): FromStation | null {
+  const s = value as Partial<FromStation> | null | undefined;
+  if (!s || typeof s !== "object" || !Array.isArray(s.point) || typeof s.point[0] !== "number" || typeof s.point[1] !== "number" || typeof s.at !== "number") return null;
+  return { point: [s.point[0], s.point[1]], at: s.at, ...(s.left === true ? { left: true } : {}), ...(typeof s.name === "string" ? { name: s.name } : {}) };
+}
+
+/** The station the ride already stored came from, if any. */
+function keptStation(store: Store | null): FromStation | null {
+  try {
+    const raw = store?.getItem(RIDE_RESUME_KEY);
+    return raw ? stationOf((JSON.parse(raw) as Partial<Kept>).station) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The station's circle left, or a ride begun at one mid-trip (lib/stationQuiet.ts): kept with the ride left going; null once arrived. */
+export function keepLeftRideStation(station: FromStation | null, store: Store | null = local()): void {
+  try {
+    const raw = store?.getItem(RIDE_RESUME_KEY);
+    if (raw) store?.setItem(RIDE_RESUME_KEY, JSON.stringify({ ...(JSON.parse(raw) as Kept), station }));
+  } catch {
+    // Full or blocked storage: Resume near the station is quiet again, no more.
   }
 }
 
@@ -446,6 +479,7 @@ export function leftRide(marks: Pick<ViaMarks, "via" | "drawn" | "named"> & Part
     ...(statsOf(kept.stats) ? { stats: kept.stats } : {}),
     ...(docked ? { docked } : {}),
     ...(replansOf(kept.replans) ? { replans: replansOf(kept.replans) } : {}),
+    ...(stationOf(kept.station) ? { station: stationOf(kept.station) } : {}),
   };
 }
 
