@@ -1154,7 +1154,7 @@ export function App() {
   const [view, setView] = useState<PanelView>("planner");
   // Reach's From/To, how several points combine and Calm streets (ReachSheet.tsx); a link with `reach=` opens Reach.
   const [reachView, setReachView] = useState<ReachView>(() => reachFromHash(OPENED_HASH) ?? REACH_DEFAULT);
-  // Plan's ride card on a phone (app/RideCard.tsx): the part open in place; none as each route is drawn.
+  // Plan's ride card on a phone (app/RideCard.tsx): the part open in place; Route, Clear and a link fold it.
   const [cardOpen, setCardOpen] = useState<CardPart | null>(null);
   const barButtons = useRef<Partial<Record<BarItem["id"], HTMLButtonElement | null>>>({});
   // The way back through the sheets (lib/sidebar.ts openOnto, backFrom): each step is the view that was
@@ -7182,6 +7182,15 @@ export function App() {
   const routeFirst = order[0] === "route";
   // Plan on a phone with a route drawn: the points and the ride fold into the ride card (app/RideCard.tsx).
   const cardFolds = narrow && mode === "plan" && shown !== null;
+  // The first route arriving while the rider types in one of the points' boxes: the points stay open, so the rest of the
+  // word is not taken as Plan's keys. `pointTyped`: the box typed in since Route was pressed, empty again or not.
+  const pointTyped = useRef<EventTarget | null>(null);
+  const [folding, setFolding] = useState(cardFolds);
+  if (folding !== cardFolds) {
+    setFolding(cardFolds);
+    const box = document.activeElement;
+    if (cardFolds && box?.matches("#points-body input[type=search]") && ((box as HTMLInputElement).value || pointTyped.current === box)) setCardOpen("points");
+  }
 
   // Reordering the sheet moves sections in the DOM, and a focused element
   // that moves loses the focus; put it back where it was. When the route
@@ -7205,7 +7214,9 @@ export function App() {
     ) {
       before.focus({ preventScroll: true });
     }
-    if (routeFirst) scrollPanelToTop();
+    // Typing in the points as the first route arrives: that box stays in view instead.
+    if (cardFolds && before?.closest("#points-body:not([hidden])")) before.scrollIntoView?.({ block: "nearest" });
+    else if (routeFirst) scrollPanelToTop();
   }, [routeFirst]);
 
   // The points folded away by a new route with the focus in them: it goes on to the route's heading, with its numbers.
@@ -7213,6 +7224,12 @@ export function App() {
     const now = document.activeElement;
     if (cardFolds && focusBeforeRender.current?.closest("#points-body[hidden]") && (!now || now === document.body || now.closest("[hidden]"))) routeHeadingRef.current?.focus({ preventScroll: true });
   }, [cardFolds, cardOpen]);
+  // A phone turned (720 px) takes away the ride card's own buttons and the numbers above it: the focus goes to their section's heading.
+  useLayoutEffect(() => {
+    const before = focusBeforeRender.current;
+    if (!before || before.isConnected || document.activeElement !== document.body) return;
+    (before.closest(".ride-card-part, #ride-card-ways") ? pointsHeadingRef : routeHeadingRef).current?.focus();
+  }, [narrow]);
 
   // Each new question or error is shown from the top of the sheet, where the
   // Route section now is: a sheet left scrolled down to the ride types would
@@ -7285,6 +7302,7 @@ export function App() {
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
     announce(PLANNING_SAID);
+    pointTyped.current = null;
     // On a phone the sheet shows the route's numbers from here on, wherever it was scrolled to. A focus left in the sheet
     // (Add a stop, Ride settings) goes with it to the Route heading, which also closes the keyboard; one on the map bar,
     // still in view, stays.
@@ -7469,6 +7487,12 @@ export function App() {
   const [keysOpen, setKeysOpen] = useState(false);
   const [keysOn, setKeysOn] = useState(readPlanKeys);
   useEffect(() => setKeysOpen(false), [mode, riding]);
+  /** The focus to something in the points, opened first where the ride card folds them (a phone). */
+  const focusInPoints = (part: HTMLElement) => {
+    if (cardFolds) setCardOpen("points");
+    if (part.closest("#points-body[hidden]")) window.setTimeout(() => part.focus(), 0);
+    else part.focus();
+  };
   const planKeyRef = useRef<(key: PlanKey) => void>(() => {});
   planKeyRef.current = (key: PlanKey) => {
     const rows = removeRefs.current.slice(0, points.length);
@@ -7479,9 +7503,7 @@ export function App() {
         return;
       case "search": {
         const box = pointsSearchRef.current?.querySelector<HTMLInputElement>("input:not([type=hidden])") ?? null;
-        if (cardFolds) setCardOpen("points");
-        // Once the ride card's points are open, on a phone.
-        if (box) window.setTimeout(() => box.focus(), 0);
+        if (box) focusInPoints(box);
         else announce(planKeySaid.noSearch());
         return;
       }
@@ -7527,7 +7549,8 @@ export function App() {
         const point = points[index];
         if (point) mapRef.current?.easeTo({ center: point, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 400 });
         const row = rows[index];
-        if (row?.offsetParent) row.focus();
+        // Folded into the ride card, the row that opens the points stands for them.
+        if (row && (row.closest("#points-body[hidden]") ? document.getElementById(CARD_POINTS_ID) : row)?.offsetParent) focusInPoints(row);
         else announce(namePoints(points, VIA_MARKS.isVia, loopVias)[index]?.name ?? "");
         return;
       }
@@ -8010,12 +8033,13 @@ export function App() {
       ways={
         loop && {
           label: loopWays(preset).find((choice) => choice.way === way)?.label ?? "",
-          // The title says a loop; the points, opened, have the choice.
-          said: way === "loop",
           choice: <LoopWays loop={loop} loopHintId={loopHintId} preset={preset} dials={dials} commitDials={commitDials} />,
         }
       }
       ride={sections.presets}
+      onInput={(event) => {
+        pointTyped.current = event.target;
+      }}
     />
   );
 
@@ -8931,8 +8955,10 @@ export function App() {
                 <>
                   {/* Route (the plan panel) after the points and the ride, above the route, as a form's button follows its
                       fields (Plan streamline, Stephen 2026-10-17); on a phone with a route, where the route comes first, on top. */}
-                  {/* One flat keyed list, so a change of order moves the panel rather than remounting it. */}
-                  {routeFirst ? [planPanel, routeSection, rideCard, cardFolds && cloneElement(routeSection, { key: "route-more", part: "rest" })] : [rideCard, planPanel, routeSection]}
+                  {/* One flat keyed list, so a change of order moves the panel rather than remounting it. A computer's route
+                      section has the key of a phone's part under the ride card, which holds the same folds: a phone turned
+                      keeps them open, and the focus in them. */}
+                  {routeFirst ? [planPanel, routeSection, rideCard, cardFolds && cloneElement(routeSection, { key: "route-more", part: "rest" })] : [rideCard, planPanel, narrow ? routeSection : cloneElement(routeSection, { key: "route-more" })]}
                 </>
               )}
             </div>

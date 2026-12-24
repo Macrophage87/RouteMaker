@@ -227,6 +227,7 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
   const { bikeLoop, pointsHeadingRef, pointsSearchRef, points, loopVias, geoGate, searchBias, pickPlace, locateReady, locating, hereInPlan, here, locateMe, loop, loopHintId, commitDials, dials, accessMode, namer, located, removeAt, toggleExact, fronted, reorderPoint, pointWarnings, removeRefs, preset, federalPlanner, reverseButton, reverse, reverseHint, orderShown, bestOrder, orderFocused, ordering, historyHere, undo, can, redo, coverageShown, toggleAccessMode, announce, notice, noticeLive, plan, tips, setTips, tipsId, onEnterRoute, card } = props;
   const folded = card === "folded";
   const Heading = card ? "h3" : "h2";
+  const massOnlyDc = isMassRide(preset) && <p className="hint mass-dc-only">{MASS_DC_ONLY}</p>;
   return (
     <section key="points" aria-labelledby="points-heading" className="points-section">
       <div id="points-body" className="points-body" hidden={folded}>
@@ -251,10 +252,8 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
               <span>{t("Swap")}</span>
             </button>
           )}
-          {/* Folded, the card's own part has it: one group of radios at a time. */}
-          {loop && !folded && <LoopWays loop={loop} loopHintId={loopHintId} preset={preset} dials={dials} commitDials={commitDials} />}
-          {/* No "Edit points" any more (v0.7.0): with a route the search and the point tools stay in view, and the
-              plan panel holds Reset, and says the plan in words to a screen reader. */}
+          {/* On the ride card, its lower row has it. */}
+          {loop && !card && <LoopWays loop={loop} loopHintId={loopHintId} preset={preset} dials={dials} commitDials={commitDials} />}
           {/* Undo and Redo, beside Swap and Loop (Plan streamline, Stephen 2026-10-17), where Plan's bar is not: in Plan
               the bar at the top of the map holds them on every layout, so there is one set (P10). */}
           {historyHere && (
@@ -330,10 +329,11 @@ export const PointsSection = planScoped(function PointsSection(props: PointsSect
       {bikeLoop}
       {/* Only when there is something to fix: a stop between the start and the end (the 2026-10-29 review). */}
       {/* Mass Ride planning covers DC only for now (OWNER-DECISIONS 418), in words beside the gray map. */}
-      {isMassRide(preset) && <p className="hint mass-dc-only">{MASS_DC_ONLY}</p>}
+      {!folded && massOnlyDc}
       {federalPlanner}
       </div>
-      {/* Never folded away: a point's warning, and the notice under it. */}
+      {/* Never folded away: where Mass Rides plan, a point's warning, and the notice under them. */}
+      {folded && massOnlyDc}
       {folded &&
         pointWarnings.map(
           (warning, i) =>

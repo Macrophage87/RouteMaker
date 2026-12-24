@@ -3,7 +3,7 @@
  * App.tsx so they are tested without a browser: what the bottom bar offers, what
  * each of its sheets is called, the one-line lede over the points, the tips'
  * toggle words, "Copy link", and where the focus goes when the panel changes
- * view or the points compact.
+ * view.
  */
 import { PAGE_NOTES } from "./routeNotes.ts";
 import { ACCESS_SENTENCE_WHERE } from "./accessMode.ts";

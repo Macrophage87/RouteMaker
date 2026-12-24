@@ -13700,12 +13700,8 @@ button.weather-lead.weather-lead-quiet {
   display: contents;
 }
 
-.plan-top + *,
 .ride-card {
   margin: 8px 0;
-}
-
-.ride-card {
   border: 1px solid var(--swatch-border);
   border-radius: 10px;
   overflow: hidden;
@@ -13746,10 +13742,6 @@ button.weather-lead.weather-lead-quiet {
   font-weight: 400;
 }
 
-.ride-card .ride-card-part.ride-card-part[aria-expanded="true"] {
-  background: var(--bg-soft);
-}
-
 .ride-card-part::after {
   content: "";
   flex: none;
@@ -13788,6 +13780,10 @@ button.weather-lead.weather-lead-quiet {
   background: var(--bg);
 }
 
+.ride-card .ride-card-part[aria-expanded="true"] {
+  background: var(--bg-soft);
+}
+
 .ride-card .ride-settings .ride-type {
   padding: 0;
 }
@@ -13801,10 +13797,6 @@ button.weather-lead.weather-lead-quiet {
   border-top: 1px solid var(--border);
 }
 
-.ride-card .loop-ways {
-  flex-wrap: wrap;
-}
-
 .ride-card .points li > button.point-change {
   padding-inline: 6px;
 }
@@ -13813,9 +13805,17 @@ button.weather-lead.weather-lead-quiet {
   margin: 0 12px 8px;
 }
 
+/* Under the whole row, though it comes after its own button. */
+#ride-card-ways {
+  order: 1;
+  flex: 1 0 100%;
+  background: var(--bg);
+}
+
 #ride-card-ways .loop-ways {
   display: flex;
-  border-width: 1px 0 0;
+  flex-wrap: wrap;
+  border-width: 0;
   border-radius: 0;
 }
 
@@ -13921,6 +13921,25 @@ button.weather-lead.weather-lead-quiet {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+/* A phone card's Details is a link, as the app's others. */
+.panel .plan-top .route-info-button {
+  color: var(--accent);
+}
+
+.board-line {
+  margin: 2px 0;
+}
+
+/* After a change, with the points open: what the figures are, and Reset, stay in view. */
+.plan-panel:has(.plan-note) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  /* Over the sheet's own padding above it. */
+  box-shadow: 0 -4px 0 var(--bg);
 }
 
 .plan-note {
