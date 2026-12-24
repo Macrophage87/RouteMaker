@@ -4950,6 +4950,8 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   min-height: 0;
   max-height: 50%;
   overflow-y: auto;
+  /* Words hidden in it stay in it: hanging out below, they made the page scroll, and the map went off the screen. */
+  position: relative;
 }
 
 .ride-controls {

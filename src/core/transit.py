@@ -810,6 +810,26 @@ def plain_case(name: str) -> str:
     return " ".join(out)
 
 
+def bus_stop_name(name: str) -> str:
+    """A bus stop's name as it is said: WMATA's feed joins the two streets with a plus and writes
+    them its own way ("M St NW+31 St NW", "Pennsylvania Av NW+22 St NW", "Friendship Heights+Bay
+    C"): "M St NW & 31st St NW", "Pennsylvania Ave NW & 22nd St NW", "Friendship Heights, Bay C".
+    A name with no plus is as given (its capitals as `plain_case` has them)."""
+    name = plain_case(name)
+    if "+" not in name:
+        return name
+    name = re.sub(r"\s*\+\s*(?=Bay\b)", ", ", name)
+    name = re.sub(r"\s*\+\s*", " & ", name)
+    name = re.sub(r"\bAv\b", "Ave", name)
+
+    def ordinal(m: re.Match) -> str:
+        n = int(m.group(0))
+        teen = 11 <= n % 100 <= 13
+        return f"{n}{'th' if teen else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+    return re.sub(r"\b\d+(?= (?:St|Pl)\b)", ordinal, name)
+
+
 _COLOUR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
@@ -858,7 +878,9 @@ def _stop(i: int, s: dict, systems: list[System], one: Callable) -> Stop:
     system = systems[int(s["system"])]
     return Stop(
         i,
-        plain_case(s["name"] if system.mode == BUS else station_name(s["name"], system.name)),
+        bus_stop_name(s["name"])
+        if system.mode == BUS
+        else plain_case(station_name(s["name"], system.name)),
         one(tuple(s["point"])),
         one(tuple(s.get("bike_entrance") or s["point"])),
         # Every station takes a bike (`EVERY_STATION_TAKES_A_BIKE`); a bus stop, at the curb;
@@ -2030,13 +2052,13 @@ class Leg:
             return t("Ride the bikeshare bike {m} min and dock it at {place}.", m=m, place=self.to)
         if self.mode == WALK:
             return t("Walk {m} min to {place}.", m=m, place=to) if to else t("Walk {m} min.", m=m)
-        if self.dock:
+        if self.dock and not self.parks:
             if self.mode == ENTER:
                 return t("Allow {m} min to board.", m=m)
             return t("Allow {m} min to get off.", m=m)
         lift = self.bike and self.elevator
         if self.parks:
-            if self.seconds > PARK_S:
+            if self.seconds > PARK_S and not self.dock:
                 return t("Park your bike and go in: about {m} min.", m=m)
             return t("Park your bike: about {m} min.", m=m)
         if self.mode == ENTER:
@@ -3990,9 +4012,9 @@ def _parked(
             rides.get(stop.index)
             or _ride_to(schedule, start, stop, None, speed_kmh, day.pricing).legs[0]
         )
-        walk_in = _access_leg(schedule, ENTER, stop, False).seconds if stop.rail else 0.0
-        seconds = PARK_S + walk_in
-        leave = Leg(ENTER, seconds, penalty_s=PARK_PENALTY_S, parks=True)
+        into = _access_leg(schedule, ENTER, stop, False) if stop.rail else Leg(ENTER, 0.0)
+        seconds = PARK_S + into.seconds
+        leave = Leg(ENTER, seconds, penalty_s=PARK_PENALTY_S, parks=True, dock=into.dock)
         starts.append(_End(stop.index, [ride, leave], f"ka{stop.index}"))
     foot = _Day(schedule, moments[0], bike=False)
     foot.max_wait_min = day.max_wait_min

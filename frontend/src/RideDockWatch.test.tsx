@@ -81,6 +81,7 @@ async function shareRide(
   onNewPickup?: (here: LonLat, was: WatchedDock) => Promise<boolean>,
   output: CueOutput = readRidePrefs(null).output,
   water: LonLat | null = null,
+  watchMs = 40,
 ) {
   const asked: Array<{ points: LonLat[]; preset: string }> = [];
   const looked: string[] = [];
@@ -92,7 +93,7 @@ async function shareRide(
     return serve(String(url), body);
   }) as typeof fetch;
   const realInterval = window.setInterval;
-  window.setInterval = ((fn: () => void, ms?: number, ...rest: unknown[]) => realInterval(fn, ms === DOCK_WATCH_MS ? 40 : ms, ...rest)) as typeof window.setInterval;
+  window.setInterval = ((fn: () => void, ms?: number, ...rest: unknown[]) => realInterval(fn, ms === DOCK_WATCH_MS ? watchMs : ms, ...rest)) as typeof window.setInterval;
   let send: ((position: unknown) => void) | null = null;
   const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
   const realNow = Date.now;
@@ -215,9 +216,39 @@ test("walking to a pick-up dock that runs out of classic bikes: the trip is aske
     assert.equal(askedFrom.length, 1, "asked once");
     assert.equal(askedFrom[0].was.name, PICKUP.name);
     assert.match(r.screen.text(), /No classic bikes at 4th & E St NW now\./);
+    // Looked at again, so the card's count stays true, and told of no more.
     const looks = r.looked.length;
-    await r.wait(200);
-    assert.equal(r.looked.length, looks, "told of: not looked at again");
+    await r.until(() => r.looked.length > looks + 1);
+    assert.equal(askedFrom.length, 1, "asked once");
+    assert.match(card(r), /0 classic bikes available\./);
+    assert.doesNotMatch(card(r), /3 classic|5 classic/);
+  } finally {
+    r.done();
+  }
+});
+
+const card = (r: { screen: { container: HTMLElement } }) => r.screen.container.querySelector(".cue-card")?.textContent ?? "";
+
+test("a pick-up dock already empty: looked at with the first fix, before the minute's watch, and at the dock not told to take a bike", async () => {
+  const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(docksAnswer([{ dock: PICKUP, classic: 0, docks: 9 }])) : json({}, 404)), async () => false, "neither", null, 1_000_000);
+  try {
+    assert.match(card(r), /5 classic bikes available\./);
+    assert.equal(r.looked.length, 0);
+    await r.fix(along(0, -300), 0);
+    await r.wait(20);
+    assert.equal(r.looked.length, 1);
+    assert.match(card(r), /0 classic bikes available\./);
+    // And again near it.
+    for (const m of [-200, -90]) await r.fix(along(0, m), 0);
+    await r.wait(20);
+    assert.equal(r.looked.length, 2);
+    const heard: string[] = [];
+    for (const m of [-40, -20, 0]) {
+      await r.fix(along(0, m), 0);
+      heard.push(...r.screen.all("status").map((s) => s.textContent ?? ""));
+    }
+    assert.ok(heard.some((s) => /^No classic bikes at 4th & E St NW now\.$/.test(s)), heard.join("|"));
+    assert.doesNotMatch(heard.join(" "), /Take a bike/);
   } finally {
     r.done();
   }

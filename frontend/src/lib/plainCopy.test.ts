@@ -10,7 +10,6 @@ import { ES } from "../i18n/es.ts";
 import { LANGUAGES } from "./i18n.ts";
 import { CUE_SHEET_SAID, OFF_ROUTE_SAID, REPLAN_FAILED, REPLAN_REJOIN, START_REACHED_SAID } from "./navigate.ts";
 import { rideStayPausedSaid, roamStayPausedSaid } from "./ridePause.ts";
-import { RESTART_AUTO_SAID } from "./rideStops.ts";
 import { WAKE_LOST, WAKE_UNAVAILABLE } from "./rideOutput.ts";
 import { DETOUR_HELP } from "./nearest.ts";
 import { LEADING_SAID } from "./rideGroup.ts";
@@ -25,7 +24,6 @@ const REWORDED: readonly (readonly [string, string, string])[] = [
   ["Roam paused to save battery. It carries on when you ride off, or press Resume.", "Roam paused to save battery. It starts again when you move, or press Resume.", roamStayPausedSaid(true)],
   ["Roam paused to save battery. Press Resume to carry on.", "Roam paused to save battery. Press Resume to continue.", roamStayPausedSaid(false)],
   ["At the start of the ride. Ride on.", "You are at the start of the ride.", START_REACHED_SAID],
-  ["Riding on with the stops as marked.", "Continuing with the stops as marked.", RESTART_AUTO_SAID],
   ["Off the planned route; finding a new way.", "Off the planned route. Finding a new way.", OFF_ROUTE_SAID],
   ["No new route was found; the planned route is still shown.", "No new route found. The planned route is still shown.", REPLAN_FAILED],
   ["No new route was found; follow the way back to the planned route.", "No new route found. Go back to the planned route.", REPLAN_REJOIN],

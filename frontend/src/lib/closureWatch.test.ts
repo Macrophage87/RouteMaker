@@ -21,6 +21,16 @@ test("the closures already on the route when the ride starts are known, never as
   assert.deepEqual(watchStep(state, watchedOf([closure("start", 1000, 1200)], 0), 500), []);
 });
 
+test("a closure on the route at the start that Start ride did not show is asked about; one it showed is not", () => {
+  const on = watchedOf([closure("shown", 1000, 1200), closure("missed", 1500, 1600)], 0);
+  assert.deepEqual(watchStep(newWatchState(["shown"]), on, 0).map((s) => [s.kind, s.closure.id]), [["ask", "missed"]]);
+});
+
+test("a closure titled only Closed is named by its road, else by the route's street there", () => {
+  const named = (road: string | null, title: string) => watchedOf([closure("a", 100, 400, { road, title })], 0, () => "19th St NW")[0].name;
+  assert.deepEqual([named("P St NW", "Closed"), named(null, "Closed"), named(null, "Police activity")], ["P St NW", "19th St NW", "Police activity"]);
+});
+
 test("a new closure within 10 miles is asked about once; one further is said quietly, then asked about within 10 miles", () => {
   const state = newWatchState();
   watchStep(state, [], 0);

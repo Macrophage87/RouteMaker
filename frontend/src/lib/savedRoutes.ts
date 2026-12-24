@@ -15,7 +15,7 @@
  * link it shares (lib/sharedRoutes.ts).
  */
 import { PAGE_NOTES } from "./routeNotes.ts";
-import { FOLLOW_MAX_POINTS, type RouteResponse } from "./api.ts";
+import { FOLLOW_MAX_POINTS, type DescriptionEntry, type RouteResponse } from "./api.ts";
 import { FOLLOW_MAX_M, thinForMatch } from "./gpxMatch.ts";
 import { cumulative } from "./trackMatch.ts";
 import { locale, t } from "./i18n.ts";
@@ -525,6 +525,15 @@ export function withTodaysDirections(saved: RouteResponse, today: RouteResponse)
   const stops = (route: RouteResponse) => (route.description ?? []).filter((e) => e.kind === "via").length;
   if (stops(today) !== stops(saved)) return null;
   return { ...saved, description: today.description, description_overview: today.description_overview ?? null };
+}
+
+/**
+ * A saved answer whose directions cannot be brought up to date (a loop, `directionsLine`): without the closures and
+ * work zones of the day it was saved. The closures of today are asked for apart, as it opens and at Start ride.
+ */
+export function withoutOldClosures(saved: RouteResponse): RouteResponse {
+  const kept = (entries: DescriptionEntry[]) => entries.filter((e) => !(e.kind === "workzone" && e.severity));
+  return { ...saved, description: saved.description && kept(saved.description), description_overview: saved.description_overview && kept(saved.description_overview) };
 }
 
 /**

@@ -2642,7 +2642,8 @@ class WalkTurnOut(Schema):
 
     movement: Literal["left", "right", "bear_left", "bear_right", "uturn", "cross"]
     street: str | None = Field(
-        description="The street turned onto, or crossed; null: a path or sidewalk, or no name."
+        description="The street turned onto, or crossed; for a turn onto a way with no name what "
+        'it is ("path", "sidewalk"); null: not known.'
     )
     point: list[float] = Field(description="[lon, lat] of the turn.")
     # A crossing's (`movement` "cross"; `core.walk_pricing`, 2026-11-02).

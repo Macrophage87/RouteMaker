@@ -1156,6 +1156,14 @@ export function routeKeyOf(line: readonly LonLat[]): string {
   return `${line.length}|${line[0].join(",")}|${end.join(",")}`;
 }
 
+/** The leader's route this far off the follower's own line anywhere: another route. Our default, unmeasured. */
+const LEADER_OFF_M = 50;
+
+/** Whether the leader's route, as sent, leaves the line a follower rides. */
+export function leavesLine(route: readonly LonLat[], line: readonly LonLat[]): boolean {
+  return line.length > 1 && route.some((p) => project(line, p).offM > LEADER_OFF_M);
+}
+
 /** The ridden path's first stretch left out (the ride often starts at home): this far from its first point. */
 export const PRIVATE_START_M = 200;
 

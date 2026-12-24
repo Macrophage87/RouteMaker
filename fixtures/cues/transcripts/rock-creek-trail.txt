@@ -15,8 +15,7 @@
   4280 m  #11 left Western Ridge Trl: Cross Broad Branch Road Northwest, then bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest.
   4299 m  #12 bear_right Rock Creek Trl (joined): Bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest.
   4333 m  #13 right Beach Dr NW (joined): Right onto Beach Drive Northwest.
-  4512 m  #14 busy Beach Dr NW: Busy road on Beach Drive Northwest.
-  4517 m  #15 end: The end of the route. Destination on your right.
+  4517 m  #14 end: The end of the route. Destination on your right.
 
 ## rock-creek-trail at 8 mph, steady
     0 s      0 m  #0 hazard Shoreham Dr NW advance: "In 350 feet, busy crossing at Shoreham Drive Northwest, no signal." -> said
@@ -46,8 +45,7 @@
  1193 s   4267 m  #11 left Western Ridge Trl now (urgent): "Cross Broad Branch Road Northwest now." -> said
  1199 s   4288 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> said
  1208 s   4320 m  #13 right Beach Dr NW now (urgent): "Right now onto Beach Drive Northwest." -> said
- 1220 s   4363 m  #14 busy Beach Dr NW advance: "In 500 feet, busy road on Beach Drive Northwest." -> said
- 1258 s   4499 m  #15 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
+ 1258 s   4499 m  #14 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
   ! bend at 906 m: the line bends right 63 degrees with no cue within 40 m
 
 ## rock-creek-trail at 12 mph, steady
@@ -78,8 +76,7 @@
   796 s   4270 m  #11 left Western Ridge Trl now (urgent): "Cross Broad Branch Road Northwest now." -> said
   799 s   4286 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> held 0.2 s
   806 s   4324 m  #13 right Beach Dr NW now (urgent): "Right now onto Beach Drive Northwest." -> said
-  814 s   4367 m  #14 busy Beach Dr NW advance: "In 500 feet, busy road on Beach Drive Northwest." -> said
-  839 s   4501 m  #15 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
+  839 s   4501 m  #14 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
   ! bend at 906 m: the line bends right 63 degrees with no cue within 40 m
 
 ## rock-creek-trail at 18 mph, steady
@@ -109,8 +106,7 @@
   529 s   4257 m  #11 left Western Ridge Trl now (urgent): "Cross Broad Branch Road Northwest now." -> held 0.6 s
   533 s   4289 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> said
   537 s   4321 m  #13 right Beach Dr NW now (urgent): "Right now onto Beach Drive Northwest." -> said
-  538 s   4329 m  #14 busy Beach Dr NW advance: "In 600 feet, busy road on Beach Drive Northwest." -> held 2.2 s, as "In 500 feet, busy road on Beach Drive Northwest."
-  559 s   4498 m  #15 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
+  559 s   4498 m  #14 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
   ! bend at 906 m: the line bends right 63 degrees with no cue within 40 m
 
 ## rock-creek-trail at 12 mph, missed-turn
@@ -150,5 +146,4 @@
   796 s   4270 m  #11 left Western Ridge Trl now (urgent): "Cross Broad Branch Road Northwest now." -> said
   799 s   4286 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> held 0.2 s
   806 s   4324 m  #13 right Beach Dr NW now (urgent): "Right now onto Beach Drive Northwest." -> said
-  814 s   4367 m  #14 busy Beach Dr NW advance: "In 500 feet, busy road on Beach Drive Northwest." -> said
-  839 s   4501 m  #15 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
+  839 s   4501 m  #14 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said

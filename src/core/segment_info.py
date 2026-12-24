@@ -122,6 +122,11 @@ WILDERNESS_ACCESS_SOURCE = (
 BUSINESS_SIDEWALK_SOURCE = (
     "75 Pa.C.S. 3508(b) and 102 (Pennsylvania); business buildings and land from OpenStreetMap"
 )
+# A state's or city's bar on riding any sidewalk (`pipeline.business_districts.banned`).
+BANNED_SIDEWALK_SOURCE = (
+    "Philadelphia Code 12-808, as the city's bicycle map states it; New York City, 34 RCNY"
+    " 4-07(c)(3); New Hampshire, our reading of RSA 265:26-a and 265:143"
+)
 NEXT_UPDATE = "Available after the next data update"
 
 # The step words (OWNER-DECISIONS 441i-441l; 441j: "5 is just avoid").
@@ -310,6 +315,7 @@ ACCESS_WORDS = {
         False,
         "Closed: state law bars bikes on business-district sidewalks (75 Pa.C.S. 3508(b))",
     ),
+    "banned_sidewalk": (False, "Closed: riding on sidewalks is against the law here"),
     "zoo": (False, "Closed: a National Zoo path closed to bicycles"),
     "escalator": (False, "Closed: an escalator; take a bicycle by the elevator"),
     "singletrack": (
@@ -1509,6 +1515,8 @@ def access_rows(row: dict, bicycle: bool | None) -> tuple[bool | None, list[dict
             if reason == "wilderness"
             else BUSINESS_SIDEWALK_SOURCE
             if reason == "business_sidewalk"
+            else BANNED_SIDEWALK_SOURCE
+            if reason == "banned_sidewalk"
             else (
                 CLASSIFIER
                 if reason
@@ -1588,6 +1596,7 @@ ACCESS_SHORT = {
     "impassable": "mapped as impassable",
     "cbd_sidewalk": "downtown sidewalk",
     "business_sidewalk": "business-district sidewalk (state law)",
+    "banned_sidewalk": "sidewalk (city or state law)",
     "zoo": "National Zoo path",
     "escalator": "escalator",
     "singletrack": "mountain-bike singletrack",

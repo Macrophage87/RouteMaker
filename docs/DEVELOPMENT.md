@@ -2448,7 +2448,8 @@ unless named; PLAN.md quotes the owner's words):
 - *Business-district sidewalks* (`pipeline.business_districts`, `state_law.StateLaw.
   no_riding_business_sidewalks`): where the state's law bars riding on them (Pennsylvania), a
   sidewalk in a business district is closed (`rm:no_bicycle=business_sidewalk`), and walked where
-  a trail or link needs it to reach the street.
+  a trail or link needs it to reach the street. `no_riding_sidewalks` closes every sidewalk the
+  same way (`rm:no_bicycle=banned_sidewalk`).
 - *Road Bike* (the owner, 2026-11-02, replacing the Avoid gravel box of items 91 and 92): its own
   graph (`Variant.PAVED`), where gravel, fine gravel and compacted are Valhalla's `gravel` class
   and winding trails (`routemaker.winding`, 40 degrees of turning per 100 m or more) pay the LTS 3
@@ -9438,7 +9439,20 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     default, unmeasured) past it and with a recent fix, that it may have left. Nothing is planned again.
 - **Trains before the followed line** (walk, Metro, then a share bike). `lib/rideTrip.ts` gives the
   steps before the line as `approach.parts`, and Ride follows them with the same code as those after
-  it (`lib/onward.ts`), then hands over to the line.
+  it (`lib/onward.ts`), then hands over to the line. Distances and times here are our defaults, unmeasured.
+  - A walk ends at its own end: no turn left to say, or within `WALK_TURN_DONE_M` (10 m) of the end with one
+    left. Only a rough fix ends it anywhere in the station. The bike at the dock is told to be taken within
+    `WALK_DONE_M` (25 m) of it, or the fix's accuracy.
+  - With no GPS on the platform, the minutes into the station ("enter" step) count before the train's clock.
+  - `missedStop` says once that a stop seems past, or not reached yet, after `MISSED_MS` (15 s) of good fixes
+    `MISSED_M` (400 m) from the way on. It asks for no route. Past `OFF_LINE_M` (600 m) from the line
+    (`lib/onBoard.ts`), the timetable moves nothing.
+  - Boarded at another of its stops (`onNextLeg`: past its first stop, over 150 m from the walk's line), nothing is missed, and it is
+    followed at the walk's end or its time over. A train's walk is over by its time within `STATION_QUIET_M` (250 m) of the station.
+  - The pick-up dock's count (`lib/dockWatch.ts`) is asked at the first fix, each minute, and once more within
+    `NEAR_DOCK_M` (100 m), and shown on the card.
+- **Bus stop names.** The feed writes "M St NW+31 St NW"; `core.transit.bus_stop_name` makes it
+  "M St NW & 31st St NW" as the feed is loaded.
 - **Closed stations.** `GET /api/transit/closures` lists the rail stations with no service all day,
   and `lib/railClosures.ts` matches them to the map's stations.
   - On the map, a closed station is struck through, grey and named "(closed)".
@@ -10613,7 +10627,7 @@ short, plain words, one idea to a sentence (a full stop, not a semicolon or a co
 ideas), with no idioms ("carry on", "ride off", "Ride on.", "hand on", "went without"), and keep
 the spoken cues as short as they can be. The first pass (2026-11-08) reworded 20 phrases: the
 pauses' "Press Resume to continue" and "It starts again when you move", "You are at the start of
-the ride.", "Continuing with the stops as marked.", the off-route and failed re-plan cues
+the ride.", the off-route and failed re-plan cues
 ("Off the planned route. Finding a new way.", "No new route found. Go back to the planned
 route."), the weak-GPS list, the screen-on notes ("Set your phone to keep it on for this ride."),
 Detour here's help, the leader's line and Share live's no-leader lines, My Go's failed save and
@@ -10803,7 +10817,7 @@ added; every figure below is our default, unmeasured.
   but never its "now", so a reckoning that ran ahead still gets the real "now" at the turn, and nothing is
   dropped as passed on a guess. A stop, the end and road notes wait for a real fix; nothing goes off route or
   re-plans on a guess. The weak-GPS note waits until the estimates end where they can run (`weakNoteAfterMs`).
-  The cue bench's weak-GPS variant rides it.
+  The cue bench's weak-GPS variant rides it. A jog's later turn gets its own "About here: ..." once reckoned past the turn before it.
 - **Standing still is not weak GPS** (`gpsStill.ts` `stillAtLight`, Stephen 2026-11-28: the note came at red
   lights). A rough fix (over `POOR_FIX_M`) after a slow last good fix (a real speed under 2 m/s), with no speed of its
   own (or under 0.5 m/s) and the last good spot inside its accuracy circle (capped at `STILL_RADIUS_M`, 60 m), restarts the weak-GPS clock as a good fix
@@ -10819,13 +10833,19 @@ added; every figure below is our default, unmeasured.
   where the turn's "now" is due within 2 s (`SAID_LATE_S`); a turn first spoken of that late gets its "now" at once.
   A turn due within 6 s of reaching a stop is said in the stop's sentence (`STOP_THEN_TURN_S`): "Stop 1, then left onto
   ...". A stop the line leaves back over the same points (`turnsBack`) says "Make a U-turn." too: the API says a U-turn
-  within a leg, never where one leg ends and the next begins. Our defaults, unmeasured.
+  within a leg, never where one leg ends and the next begins. `SPOKEN_PER_S` (14 characters a second) decides when a
+  stop's sentence is shortened. Our defaults, unmeasured.
 - **Safety warnings are never dropped for another cue** (`isWarning`: a flagged junction or road, a walk, a bike
   lane's end, a route note's caution). The throttle never holds one; the voice keeps it in a line of its own
   (`Voice.kept`), after a turn's sentence and before any other, says it again if a turn's "now" cut it off, and drops
   it only once past. One within 30 m past a turn is said with the turn's "now" (`WARNING_WITH_TURN_M`), a
   flagged junction there by its junction alone (`junctionText`). The cue
   bench's `warning` rule lists one that was never said.
+- **Snow or ice reported ahead** (`iceAhead.ts`, the owner, 2026-12-24): a rider's current report within 40 m of the
+  line (`ICE_NEAR_M`, the server's `NEAR_M`) is said once, as a road hazard is, and the cold alone never; the reports are
+  asked by the whole route's box, whatever the weather, at the start, every 5 min and after the rider's own report.
+  Reports within 150 m of one said (`ICE_CLUSTER_M`) are not said again unless worse. The turn card's small line leads
+  with what to do: "Walk the bike in 450 ft: snow or ice."
 - **A missed turn, and the way back to a re-route's start** (`navigate.ts`): `RideState.missed` is the last turn
   while a sure fix is over half the off-route distance from the line near it; the card and the lock-screen card stay
   on that turn, with no distance, and the next turn's warning waits. Not where the rider's heading is the line's own past the turn (a wide road drawn
@@ -10833,7 +10853,39 @@ added; every figure below is our default, unmeasured.
   set while the rider, not yet on a re-route's line, rides to its start (the U-turn made): neither off route nor
   alongside, distances count from the rider, and the U-turn leaves the card. It takes two fixes in a row and 10 m, or
   1.5 x the accuracy, nearer than the farthest point (`towardStart`; half that where the heading agrees), so GPS noise
-  on a slow ride away never clears off route or drops the re-route under way.
+  on a slow ride away never clears off route or drops the re-route under way. A turn also stays on the card until
+  `TURN_HELD_M` (5 m) past it, so the turn after it never shows for a moment before the miss is seen.
+- **A ride to a dock** (`Cue.dock`, set by RideMode on a share bike's ride): the line's end is said early, "In 500 feet,
+  dock at Eastern Market Metro.", by the far-side destination's rule (60 m past the last turn, not within 45 m).
+- **"Finding a new way"** is said with off route only where a re-route is asked for at that fix (`ReplanGate.ready`); held
+  back by the gate, only "Off the planned route.", or on the way back along the line, "Make a U-turn."
+- **Resumed while waiting for a train** (`onwardResumed`): a train not seen boarded waits `STALE_MS` (90 s) from the resume for a fix, then
+  goes by the timetable from the planned departure.
+- **Closures and turns** (`navigate.ts` `closureAt`): a closure the route goes round (`Cue.parts`, a work zone with no
+  length), or one starting within `CLOSED_AFTER_TURN_M` (150 m) past a turn, is said with that turn's first warning
+  and shown on its small line, never in the turn's place. That sentence is kept as a safety warning is; past the turn, the closure alone.
+- **The wrong way** (`wrongWay`): off route by riding back along the line (`backAtM`, or `backing`, near fixes going
+  back in a row). **No fixes at all**: `GPS_SILENT_MS` (10 s) after the last one from a moving rider, the silence is
+  weighed as a rough fix (`RideMode.tsx` `checkSilence`); never standing still, hidden in a browser, or on transit.
+  Nor for `STILL_MS` (3 min) after a good fix under `STILL_BRAKING_MS` (4 m/s), a likely red light; past that the note, with no turn estimated.
+- **Legs drawn by hand** (`drawn_legs`): one cue, "No directions for the next ...", and off route only `DRAWN_OFF_M`
+  (300 m) from the straight line. Only its own end waits for the rider to be at the place; other legs' stops and the end do not.
 - **A walk's turns** (`walkCues.ts` `turnsAlong`) go on the leg their own point is on, in the API's order, since a
   walk may double back a few feet beside itself. The last walk has arrived with 25 m of it left, or the fix's accuracy up
-  to 40 m; within 40 m as the crow flies counts only off the walk's line or on a fix over 50 m (`onward.ts`).
+  to 40 m; within 40 m as the crow flies counts only off the walk's line or on a fix over 50 m (`onwardFollow.ts`). No walk after the line is over with a crossing or turn
+  ahead on good fixes (a turn within 10 m of its end, once said, is as good as made); a rough fix ends it only 15 s after the last good one
+  (`WALK_ROUGH_MS`, our default, unmeasured), its time limit always. On the server
+  (`walk_turns.py` `turns_of`) a turn is where its maneuver begins
+  along the line, not at the nearest vertex: a run that passes one corner out and back had the return's turn at once
+  after the outbound one. A street goes by its name, not its number (the router gives US 29 before K Street:
+  `describe.street_label`), and a turn onto a way with no name says path, sidewalk, service road or alley where the
+  map says so.
+- **On foot, which way to go** (`walkCues.ts` `footStep`, for a walk's line and Walk's and Run's own): once on the
+  line, "Head north." (over the first 30 m or to the first turn; not with a turn within 6 m); to a walker going away
+  from the line, once until back on it, "The planned route is 350 feet to the southwest." (off it, 30 m farther than
+  at the nearest and a minute later). Both are shown over the map too. Never off route, alongside or a re-plan. Our defaults, unmeasured.
+- **A crosswalk names the road it crosses** (`beside_roads.py` `road_crossed`): one more `/locate` a route with
+  crosswalks, for the road within 15 m (our default, unmeasured) of up to 12 of them, at most a second; no answer, no name.
+- **Short busy stretches** (`navigate.ts` `BUSY_MIN_M`, 50 m, our default, unmeasured): one at LTS 3 with no flag, over
+  about when it is heard, is not said, nor the "calmer riding" after it. LTS 4, Avoid, and a flagged road, junction or
+  crossing always are.

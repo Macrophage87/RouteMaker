@@ -240,6 +240,7 @@ export class Announcer {
     if (keep) {
       // A safety warning goes to the voice at once, which says it after the sentence and the turn before it.
       this.lastPolite = now;
+      if (mark) this.lastTurn = now;
       this.deliver({ text, urgent: false, ...marked, keep: true });
       return;
     }
@@ -402,6 +403,8 @@ export function browserSpeech(): SpeechEnv {
 /** A safety warning that waits its turn (Said.keep). */
 interface Kept {
   text: string;
+  /** A turn's, told with a closure: its tone, the first time it is said. */
+  chime?: "turn" | "off";
   again?: () => string | null;
 }
 
@@ -476,7 +479,7 @@ export class Voice {
       return;
     }
     if (keep && busy) {
-      this.kept.push({ text, again });
+      this.kept.push({ text, again, chime });
       this.env.trace?.("waits", text);
       this.watch();
       return;
@@ -591,7 +594,7 @@ export class Voice {
     while (this.kept.length && !(this.waiting !== null && (this.waitingAfter || this.waitingChime))) {
       const kept = this.kept.shift()!;
       const text = kept.again ? kept.again() : kept.text;
-      if (text) return this.start(text, undefined, kept);
+      if (text) return this.start(text, kept.chime, { text: kept.text, again: kept.again });
       this.env.trace?.("dropped", kept.text);
     }
     const next = this.waiting;

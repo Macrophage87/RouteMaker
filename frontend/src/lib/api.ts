@@ -1432,7 +1432,7 @@ export interface RouteResponse {
   intersection_groups?: JunctionGroupSummary[] | null;
   /** The seconds the route waits at signals and stop signs (`routemaker.junction_delay`), inside `duration_s`; absent from an older API. */
   junction_delay_s?: number | null;
-  /** A ride's re-route on a busy road that turns round at the signal ahead: the metres along the line to it (lib/navigate.ts uturnStep). */
+  /** A ride's re-route on a busy road that turns round at the signal ahead: the metres along the line to it (lib/replanning.ts uturnStep). */
   turns_at_m?: number | null;
   /** The route in words, stretch by stretch; null where it could not be built, absent from an older API. */
   description?: DescriptionEntry[] | null;
