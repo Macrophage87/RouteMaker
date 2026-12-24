@@ -18,7 +18,11 @@ Each feed's URL is in systems.json (docs/SOURCES.md has each one and its terms):
   (`request_url`); the caches know the feed by its bare `url`;
 - `login`: an NJ TRANSIT service (core.njt_token), whose feed is asked for by POST with its daily
   token. Off unless NJTRANSIT_USERNAME and NJTRANSIT_PASSWORD are both set;
-- `credit`: the words its live times carry ("Data: Pittsburgh Regional Transit").
+- `credit`: the words its live times carry ("Data: Pittsburgh Regional Transit");
+- `urls`: further addresses of the same system, beside `url` (the subway has seven). They are read
+  together, each cached, paused and judged fresh or stale on its own, and their arrivals joined;
+- `kind`: what the address answers, GTFS-realtime unless said: `septa-rail` or `path` is that
+  agency's own JSON (core.live_readers). SEPTA's is asked for the open card's station alone.
 
 Limits: a feed is fetched only while a card is open (each card's request), at most once every
 `CACHE_TTL_S` (30 s) per feed in each API worker; while one request refreshes it, the others
@@ -28,9 +32,10 @@ lookup within `BUDGET_S`; a failed fetch (whatever its error) is not tried again
 `FAILURE_PAUSE_S`. A feed whose header time is more than `STALE_S` (3 min) old is not shown
 live. Only the configured URLs' hosts and ports are fetched (`allowed_hosts`), over HTTPS, and a
 redirect off that host is refused, as is any redirect of a POST. What is kept is the feed's
-predictions alone, replaced each fetch: never the stop asked for, nor who asked, and nothing is
-logged of a lookup but a feed's failure (by system): never a key, a password, a token or an
-address holding one.
+predictions alone, replaced each fetch: never who asked, nor the stop (SEPTA's are held by
+station, for about 3 minutes), at most `KEPT` addresses and none that no card has asked for
+in `STALE_S`. Nothing is logged of a lookup but a feed's failure (by system): never a key, a
+password, a token or an address holding one.
 
 Several systems may name one feed (New York's bus boroughs do): it is fetched once for all.
 """
@@ -49,12 +54,12 @@ import urllib.request
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import wait as wait_for
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import lru_cache, partial
 from pathlib import Path
 
-from . import gtfs_rt, njt_token, transit
+from . import gtfs_rt, live_readers, njt_token, transit
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +77,9 @@ BUDGET_S = 3.5
 LOGIN_S = 10.0
 # A feed whose header says it was made longer ago than this is not shown live.
 STALE_S = 180
+# Addresses whose last reading is held in each worker, the longest untried dropped first: our
+# default (today's feeds are some 30; a system asked by station has one address a station).
+KEPT = 100
 CHUNK = 64 * 1024
 MAX_BYTES = 8_000_000
 USER_AGENT = "RouteMaker-transit-live"
@@ -80,6 +88,7 @@ PAST_S = 60
 AHEAD_MIN = 90
 # Arrivals shown per line and way.
 SHOWN = 3
+GTFS_RT = "gtfs-rt"
 
 # (url, headers, timeout), and for a POST `form` and `download_s`: as `http_get`.
 Fetch = Callable[..., bytes]
@@ -103,6 +112,12 @@ class FeedConfig:
     key_header: str = ""
     key_param: str = ""
     login: str = ""  # core.njt_token.SERVICES
+    kind: str = GTFS_RT  # else one of live_readers.READERS
+    urls: tuple[str, ...] = ()  # further addresses, beside `url`
+
+    @property
+    def addresses(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys((self.url, *self.urls)))
 
 
 @dataclass(frozen=True)
@@ -112,6 +127,8 @@ class Arrival:
     toward: str | None
     at: tuple[int, ...]  # epoch seconds, soonest first
     credit: str
+    # Its soonest departure the agency names with nothing live to say of it yet (`joined`).
+    waiting: int | None = None
 
 
 @lru_cache(maxsize=1)
@@ -130,6 +147,8 @@ def feeds(path: Path = SYSTEMS_PATH) -> dict[str, FeedConfig]:
             live.get("key_header", ""),
             live.get("key_param", ""),
             live.get("login", ""),
+            live.get("kind", GTFS_RT),
+            tuple(live.get("urls", ())),
         )
     return out
 
@@ -147,7 +166,7 @@ def _host_port(url: str) -> str:
 def allowed_hosts(configs: dict[str, FeedConfig] | None = None) -> frozenset[str]:
     """The hosts and ports ("host:443") of the configured feeds: the only ones ever fetched."""
     configs = feeds() if configs is None else configs
-    return frozenset(_host_port(c.url) for c in configs.values()) - {""}
+    return frozenset(_host_port(u) for c in configs.values() for u in c.addresses) - {""}
 
 
 def key_for(config: FeedConfig) -> str:
@@ -264,7 +283,7 @@ class Index:
     timestamp: float | None = None
 
     def stale(self, now: float) -> bool:
-        return self.timestamp is not None and self.timestamp < now - STALE_S
+        return stale(self.timestamp, now)
 
 
 def index(feed: gtfs_rt.Feed, read_at: float | None = None) -> Index:
@@ -280,6 +299,17 @@ def index(feed: gtfs_rt.Feed, read_at: float | None = None) -> Index:
             at_stop.setdefault(stop.stop_id, []).append((when, number, pos))
     stamp = feed.timestamp if feed.timestamp else read_at
     return Index(feed.trips, at_stop, None if stamp is None else float(stamp))
+
+
+def read(config: FeedConfig, body: bytes, read_at: float) -> Index | live_readers.Board:
+    """An address's answer, by its `kind`."""
+    if config.kind == GTFS_RT:
+        return index(gtfs_rt.parse(body), read_at)
+    return live_readers.READERS[config.kind].parse(body, read_at)
+
+
+def stale(made: float | None, now: float) -> bool:
+    return made is not None and made < now - STALE_S
 
 
 class Feeds:
@@ -303,7 +333,7 @@ class Feeds:
         # url -> (when last fetched, whether that fetch worked)
         self._tried: dict[str, tuple[float, bool]] = {}
         # url -> its last good reading
-        self._good: dict[str, Index] = {}
+        self._good: dict[str, Index | live_readers.Board] = {}
 
     def clear(self) -> None:
         with self._lock:
@@ -317,10 +347,25 @@ class Feeds:
         ttl = CACHE_TTL_S if tried[1] else FAILURE_PAUSE_S
         return self._clock() - tried[0] < ttl
 
-    def reading(self, config: FeedConfig, wait_s: float = DOWNLOAD_S + 0.5) -> Index | None:
-        """The feed's predictions now (its last good reading while fresh, or while another
-        request refreshes it), or None. Waits at most `wait_s` for a fetch another request has
-        in flight when there is no reading yet."""
+    def _drop_oldest(self) -> None:
+        """Drop the addresses past `KEPT`, and those no card has asked for in `STALE_S` (too old
+        to show); one being fetched stays."""
+        with self._lock:
+            by_age = sorted(list(self._tried.items()), key=lambda item: item[1][0])
+            for place, (url, (tried, _ok)) in enumerate(by_age):
+                if place >= len(by_age) - KEPT and self._clock() - tried <= STALE_S:
+                    continue
+                lock = self._locks.get(url)
+                if lock is None or not lock.locked():
+                    for held in (self._tried, self._good, self._locks):
+                        held.pop(url, None)
+
+    def reading(
+        self, config: FeedConfig, wait_s: float = DOWNLOAD_S + 0.5
+    ) -> Index | live_readers.Board | None:
+        """The predictions of the feed's `url` now (its last good reading while fresh, or while
+        another request refreshes it), or None. Waits at most `wait_s` for a fetch another
+        request has in flight when there is no reading yet."""
         if not available(config):
             return None
         url = config.url
@@ -341,11 +386,13 @@ class Feeds:
             try:
                 fetch = self._fetch or partial(http_get, hosts=allowed_hosts(self._configs()))
                 if config.login:
-                    feed = self._logged_in(config, fetch)
+                    self._good[url] = index(self._logged_in(config, fetch), self._wall())
                 else:
                     headers = {config.key_header: key_for(config)} if config.key_header else {}
-                    feed = gtfs_rt.parse(fetch(request_url(config), headers, TIMEOUT_S))
-                self._good[url] = index(feed, self._wall())
+                    if config.kind != GTFS_RT:
+                        headers["Accept"] = "application/json"
+                    body = fetch(request_url(config), headers, TIMEOUT_S)
+                    self._good[url] = read(config, body, self._wall())
                 ok = True
             except (Unavailable, njt_token.NoToken, gtfs_rt.BadFeed) as error:
                 # The system and why, never the stop asked for, the key or who asked.
@@ -354,9 +401,11 @@ class Feeds:
                 # Its type alone: an unexpected error's words could carry the URL or the key.
                 logger.warning("live arrivals: %s: %s", config.system, type(error).__name__)
             self._tried[url] = (self._clock(), ok)
-            return self._good.get(url)
+            found = self._good.get(url)
         finally:
             lock.release()
+        self._drop_oldest()
+        return found
 
     def _logged_in(self, config: FeedConfig, fetch: Fetch) -> gtfs_rt.Feed:
         """A feed behind a login (core.njt_token)."""
@@ -388,6 +437,8 @@ def _in_pool(feeds_client: Feeds, config: FeedConfig) -> Index | None:
 
 
 # --- A card's arrivals -----------------------------------------------------------------------
+
+Times = dict[tuple[str, str | None], list[int]]  # (line, toward) -> epoch seconds
 
 
 def _pattern_for(schedule, system: int, platforms, trip: gtfs_rt.TripUpdate, pos: int, route):
@@ -434,7 +485,8 @@ def system_arrivals(
     route_names = dict(system.route_ids)
     # Only the platforms where some bus lets riders on: elsewhere none is one to board.
     ids = {i for p in platforms if schedule.serves(p.index, True) for i in p.ids}
-    found: dict[tuple[str, str | None], list[int]] = {}
+    found: Times = {}
+    waiting: Times = {}
     for stop_id in ids:
         for when, number, pos in reading.at_stop.get(stop_id, ()):
             if not now - PAST_S <= when <= now + AHEAD_MIN * 60:
@@ -452,15 +504,86 @@ def system_arrivals(
             if route is None:
                 continue
             toward = schedule.stops[pattern.stops[-1]].name if pattern is not None else None
-            times = found.setdefault((route, toward), [])
+            # A trip with no train yet (gtfs_rt.TripUpdate.assigned) is only the timetable's time.
+            times = (found if trip.assigned else waiting).setdefault((route, toward), [])
             if when not in times:
                 times.append(when)
-    out = []
-    for (route, toward), times in found.items():
-        out.append(Arrival(system, route, toward, tuple(sorted(times)[:SHOWN]), ""))
-    order = {name: i for i, (_rid, name) in enumerate(system.route_ids)}
-    out.sort(key=lambda a: (order.get(a.route, len(order)), a.route, a.at[0]))
+    return listed(system, found, waiting, now)
+
+
+def board_arrivals(
+    schedule, system: transit.System, platforms, board, now: float, kind: str
+) -> list[Arrival]:
+    """As `system_arrivals`, from an agency's own JSON (core.live_readers); a train whose own
+    prediction is stale is left out."""
+    found: Times = {}
+    waiting: Times = {}
+    for call in live_readers.READERS[kind].calls(schedule, system, platforms, board):
+        if now - PAST_S <= call.at <= now + AHEAD_MIN * 60 and not stale(call.made, now):
+            times = (found if call.live else waiting).setdefault((call.route, call.toward), [])
+            if call.at not in times:
+                times.append(call.at)
+    return listed(system, found, waiting, now)
+
+
+def joined(system: transit.System, answers: list[list[Arrival]]) -> list[Arrival]:
+    """One system's arrivals from each of its addresses, as one list, with no live time that would
+    hide an earlier train. The card drops the timetable's row for a line and way said live, so a
+    way is said live only up to its first departure with nothing live to say (`Arrival.waiting`),
+    and not at all where that one is first: its timetable row then stays. A frequent line's row
+    ("every 8 min") is the whole line's and goes with any live time of it, so there a way that
+    must keep its row keeps the line's."""
+    found: Times = {}
+    waiting: Times = {}
+    for arrival in (a for answer in answers for a in answer):
+        key = (arrival.route, arrival.toward)
+        times = found.setdefault(key, [])
+        times.extend(at for at in arrival.at if at not in times)
+        if arrival.waiting is not None:
+            waiting.setdefault(key, []).append(arrival.waiting)
+    out, scheduled = [], set()
+    for arrival in listed(system, found, waiting):
+        first = arrival.waiting
+        at = tuple(at for at in arrival.at if first is None or at <= first)
+        if at:
+            out.append(replace(arrival, at=at))
+        else:
+            scheduled.add(arrival.route)
+    if system.mode in transit.FREQUENT_MODES:
+        out = [a for a in out if a.route not in scheduled]
     return out
+
+
+def listed(
+    system: transit.System, found: Times, waiting: Times | None = None, now: float = 0
+) -> list[Arrival]:
+    """The next `SHOWN` of each line and way, in the system's order of its lines, and its soonest
+    departure in `waiting` from `now` on (the timetable's row says none that is past)."""
+    firsts = {
+        way: min(ahead)
+        for way, times in (waiting or {}).items()
+        if (ahead := [at for at in times if at >= now])
+    }
+    out = []
+    for route, toward in dict.fromkeys((*found, *firsts)):
+        way = (route, toward)
+        at = tuple(sorted(found.get(way, ()))[:SHOWN])
+        if at or way in firsts:
+            out.append(Arrival(system, route, toward, at, "", firsts.get(way)))
+    order = {name: i for i, (_rid, name) in enumerate(system.route_ids)}
+    out.sort(
+        key=lambda a: (order.get(a.route, len(order)), a.route, a.at[0] if a.at else a.waiting)
+    )
+    return out
+
+
+def addresses(config: FeedConfig, platforms) -> list[FeedConfig]:
+    """What a card at `platforms` reads of a system: each of its addresses, as a config of its own.
+    One asked by station carries the station in its query, which no log line or error repeats."""
+    reader = live_readers.READERS.get(config.kind)
+    if reader is not None and reader.query is not None:
+        return [replace(config, url=f"{config.url}?{reader.query(platforms)}", urls=())]
+    return [replace(config, url=url, urls=()) for url in config.addresses]
 
 
 def arrivals(
@@ -485,30 +608,39 @@ def arrivals(
         wanted.append((system, platforms, config))
     if not wanted:
         return []
-    # A thread for each feed this card asks for (not a pool shared by every card, where one slow
+    # A thread for each address this card asks for (not a pool shared by every card, where one slow
     # server held the others' places); each fetch ends within its own `DOWNLOAD_S`.
-    pool = ThreadPoolExecutor(max_workers=len(wanted), thread_name_prefix="live-arrivals")
+    asked = [(w, one) for w in wanted for one in addresses(w[2], w[1])]
+    pool = ThreadPoolExecutor(max_workers=len(asked), thread_name_prefix="live-arrivals")
     try:
-        futures = [(w, pool.submit(_in_pool, feeds_client, w[2])) for w in wanted]
-        wait_for([f for _w, f in futures], timeout=BUDGET_S)
+        futures = [(w, one, pool.submit(_in_pool, feeds_client, one)) for w, one in asked]
+        wait_for([f for _w, _one, f in futures], timeout=BUDGET_S)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
-    urls = [c.url for c in configs.values()]
-    out: list[Arrival] = []
-    for (system, platforms, config), future in futures:
+    urls = [url for c in configs.values() for url in c.addresses]
+    answers: dict[str, list[list[Arrival]]] = {}
+    for (system, platforms, config), one, future in futures:
         if not future.done():
             continue
         try:
             reading = future.result(timeout=0)
-            if reading is None or reading.stale(now):
+            # Each address by its own age: a stale one is left out, never joined as fresh.
+            if reading is None or stale(reading.timestamp, now):
                 continue
-            shared = urls.count(config.url) > 1
-            found_here = system_arrivals(schedule, system, platforms, reading, now, shared)
+            if isinstance(reading, live_readers.Board):
+                here = board_arrivals(schedule, system, platforms, reading, now, config.kind)
+            else:
+                # (An address asked by station, whose own is not the configured one, is a `Board`.)
+                shared = urls.count(one.url) > 1
+                here = system_arrivals(schedule, system, platforms, reading, now, shared)
         except Exception as error:  # noqa: BLE001 - one system's failure leaves the others
             logger.warning("live arrivals: %s: %s", config.system, type(error).__name__)
             continue
-        for found in found_here:
-            out.append(Arrival(found.system, found.route, found.toward, found.at, config.credit))
+        answers.setdefault(system.id, []).append(here)
+    out: list[Arrival] = []
+    for system, _platforms, config in wanted:
+        for found in joined(system, answers.get(system.id, [])):
+            out.append(replace(found, credit=config.credit))
     return out
 
 

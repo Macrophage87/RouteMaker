@@ -313,6 +313,8 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `raildata.njtransit.com` and `pcsdata.njtransit.com` (with `NJTRANSIT_USERNAME` and
   `NJTRANSIT_PASSWORD`);
   `api.wmata.com` (Metrobus, with `WMATA_API_KEY`) is already listed.
+  **Not needed yet** (allow each when its area is added): `www3.septa.org`, `www.panynj.gov`,
+  `api-endpoint.mta.info`.
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
   `trainingtrack.hsema.dc.gov`, `developer.nps.gov` (with `NPS_API_KEY`), `geo.dcwater.com` and
   `gisportal.wsscwater.com` (v0.17.0, planned work for Plan's Potential closures),

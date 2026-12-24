@@ -29,11 +29,12 @@ RECYCLE_OWN_MB_DEFAULT = 250
 preload_app = True
 
 # What a worker would otherwise read for itself on first need, each kept for the process: loaded
-# once in the master. All but the last are committed files (lru_cache, or keyed by the file's
+# once in the master. All but the last two are committed files (lru_cache, or keyed by the file's
 # mtime, which the image never changes). The medians are read from the database (`when_ready`
 # closes the connection before the first fork); each call still checks the table's version, so a
 # worker reads them again after a ratings load. Rows edited in place would not change it: no code
-# does that.
+# does that. The transit timetable, installed or from the database, is not kept in the master: it
+# is packed into a file there, which each worker maps, and a worker packs a later one itself.
 SHARED_LOADS = (
     ("routemaker.restricted_sites", "sites"),  # every plan
     ("core.barriers", "snapshot"),  # every plan
@@ -43,6 +44,7 @@ SHARED_LOADS = (
     ("core.survey_spots", "spots"),
     ("routemaker.deer_closures", "areas"),  # and ways()
     ("core.junction_raters", "medians"),  # every plan: three medians over the whole table
+    ("core.transit", "preload"),  # packed into a file the workers map: the master keeps none
 )
 
 # The name core.calmer_later gives a look's thread (core.calmer_later.LOOK_THREAD).

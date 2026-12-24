@@ -2079,6 +2079,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} · {minutes} min spare": "{system} {time}（{source}）· 富余{minutes}分钟",
   "{system} {time} {source} leaves in {minutes} minutes.": "{time}的{system}（{source}）还有{minutes}分钟发车。",
   "You may miss the {system} {time} {source}. Planning the next departure.": "你可能赶不上{time}的{system}（{source}）。正在规划下一班。",
+  "The {system} {time} {source} may have left.": "{time}的{system}（{source}）可能已经开走了。",
   "{event} from {start} to {end}": "{event}（{start}至{end}）",
   "{event} from {start}": "{event}（{start}起）",
   "{event} until {end}": "{event}（至{end}）",

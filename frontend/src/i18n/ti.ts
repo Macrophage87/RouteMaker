@@ -2079,6 +2079,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} · {minutes} min spare": "{system} {time} ({source}) · ተረፍ {minutes} ደቒቕ",
   "{system} {time} {source} leaves in {minutes} minutes.": "{system} ናይ {time} ({source}) ኣብ {minutes} ደቒቕ ይብገስ።",
   "You may miss the {system} {time} {source}. Planning the next departure.": "{system} ናይ {time} ({source}) ከምልጠኩም ይኽእል። ዝቕጽል ምብጋስ ይውጠን ኣሎ።",
+  "The {system} {time} {source} may have left.": "{system} ናይ {time} ({source}) ከይዱ ክኸውን ይኽእል።",
   "{event} from {start} to {end}": "{event} ካብ {start} ክሳብ {end}",
   "{event} from {start}": "{event} ካብ {start} ጀሚሩ",
   "{event} until {end}": "{event} ክሳብ {end}",
