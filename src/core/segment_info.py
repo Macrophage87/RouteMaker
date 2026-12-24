@@ -279,7 +279,7 @@ ACCESS_WORDS = {
     # Federal law, 16 U.S.C. 1133(c) (`restricted_areas.wilderness_closures`).
     "wilderness": (
         False,
-        "Closed: a trail in a federal wilderness, where bikes aren't allowed (Wilderness Act)",
+        "Closed: in a federal wilderness, where bikes aren't allowed (Wilderness Act)",
     ),
     "gated": (
         False,

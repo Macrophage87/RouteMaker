@@ -9866,8 +9866,9 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   (`wilderness_park_opened`), not from an OSM tag or route relation. A way the NPS rule closed
   keeps that reason, and a way it opened by a tag that this rule then closes shows open in
   `nps-closures.csv` and closed here. A way cannot be split: one mostly outside stays open whole,
-  its wilderness miles too, and is not listed. No short link through one is lifted, walked
-  either: the agencies' rules bar possessing a bicycle. Every judged way is in
+  its wilderness miles too, and is not listed. No short link this rule closes is
+  lifted, walked either (one the NPS rule closed first still may be): the agencies' rules bar
+  possessing a bicycle. Every judged way is in
   `<DATA_ROOT>/rebuild/reports/wilderness-closures.csv` (`area` column), and the log counts ways
   and miles per area. The boundaries are the committed `src/core/geodata/wilderness.geojson`
   (docs/SOURCES.md, "Federal wilderness boundaries"); the rebuild fails without it. Refresh them
