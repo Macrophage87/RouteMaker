@@ -43,7 +43,7 @@ _HEAD = struct.Struct("=8s6Id")
 _MAGIC = b"RMLA0001"
 _CHECKED = 12  # where the checksum's bytes start
 _LAST = 1 << 32  # times are kept in 32 bits: to the year 2106
-# How often a worker looks again whether another's fetch has ended.
+# How often a worker looks again whether another's fetch has ended. Our default, unmeasured.
 _LOOK_S = 0.05
 
 
