@@ -384,7 +384,7 @@ import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./li
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
 import type { DeviceProfileId } from "./lib/deviceProfiles.ts";
-import { LEAD_PARAM, RIDE_PARAM, SHARED_GONE, SHARED_INPUTS_ONLY, SHARED_OPENED, SHARED_PATH, SHARED_REVOKED, SHARED_REVOKED_ERROR, SHARED_EXPIRED_ERROR, SHARED_UNREAD_ERROR, SHARE_KEEP_DEFAULT, SHARE_RIDE_WAIT, BROADCAST_NO_LEAD, BROADCAST_RIDE_FAILED, BROADCAST_RIDE_NO_LEAD, BROADCAST_SHARE_FAILED, asRideLink, leadKeyFrom, gpxShareFile, keepFields, newSharedId, previewImageOk, readShared, rideLinkFrom, sharedBody, sharedIdFrom, storeShared, withSharedId, type ShareKeep } from "./lib/sharedRoutes.ts";
+import { LEAD_PARAM, RIDE_PARAM, SHARED_GONE, SHARED_INPUTS_ONLY, SHARED_OPENED, SHARED_PATH, SHARED_REVOKED, SHARED_REVOKED_ERROR, SHARED_EXPIRED_ERROR, SHARED_UNREAD_ERROR, SHARE_KEEP_DEFAULT, SHARE_RIDE_WAIT, BROADCAST_NO_LEAD, BROADCAST_RIDE_FAILED, BROADCAST_RIDE_NO_LEAD, BROADCAST_SHARE_FAILED, asRideLink, leadKeyFrom, gpxShareFile, keepFields, newSharedId, previewImageOk, readShared, rideLinkFrom, sharedBody, sharedIdFrom, storeShared, withSharedId, type ShareKeep, type SharedRoute } from "./lib/sharedRoutes.ts";
 import { ClosureDialog, type ClosureAsk } from "./ClosureDialog.tsx";
 import { StartOnComputerDialog } from "./StartOnComputerDialog.tsx";
 import { FullAccountDialog } from "./FullAccountDialog.tsx";
@@ -409,6 +409,7 @@ const IceCard = later(() => import("./IceCard.tsx").then((m) => m.IceCard));
 const WinterMarks = later(() => import("./app/WinterMarks.ts").then((m) => m.WinterMarks));
 // Load route's popup: nothing of it shows until its button is pressed, so loaded then (the first-load budget).
 const LoadRouteDialog = later(() => import("./LoadRouteDialog.tsx").then((m) => m.LoadRouteDialog));
+const StartRoutes = later(() => import("./app/StartRoutes.tsx").then((m) => m.StartRoutes));
 const ShareCardDialog = later(() => import("./ShareCardDialog.tsx").then((m) => m.ShareCardDialog));
 // Check a route (Plan, an opened file only): loaded on first use, its module with it.
 const CheckRoute = later(() => import("./CheckRoute.tsx").then((m) => m.CheckRoute));
@@ -7384,12 +7385,23 @@ export function App() {
       app.style.removeProperty("--plan-bar-h");
     };
   }, []);
-  // Load route's popup, and where it was opened from: Plan's bar (an empty plan) or Go's More (its Load route chip).
+  // Load route's popup, and where it was opened from: Plan's bar (an empty plan) or Go's sheet (its Load route tile).
   const [loadOpen, setLoadOpen] = useState<"plan" | "go" | null>(null);
   const loadShown = loadOpen === "plan" ? barLoad : loadOpen === "go" && mode === "go" && !riding;
   // A popup closed by a mode change or a ride (not by its own Close) does not open again on the way back.
   useEffect(() => setLoadOpen(null), [mode, riding]);
   const gpxOpener = useRef<((file: File) => void) | null>(null);
+  // A route picked in that popup, or under Go's start row: the row goes with it, so the focus goes to the route.
+  const fromList = <R,>(open: (route: R) => void) => (route: R) => {
+    setLoadOpen(null);
+    goFocusRoute.current = mode === "go";
+    open(route);
+  };
+  const openFromList = {
+    onOpenSaved: fromList((route: SavedRoute) => openSaved(route)),
+    onOpenDraft: fromList((route: SharedRoute) => openSaved(route, SHARED_OPENED(route.name))),
+    onOpenKept: fromList(openKept),
+  };
   const gpxChoice = useRef<GpxChoice | null>(null);
   const barFocused = useRef(false);
   useEffect(() => {
@@ -8314,24 +8326,13 @@ export function App() {
             gpxOpener.current?.(file);
           }}
           onAdded={() => setMyRoutesVersion((v) => v + 1)}
-          onOpenSaved={(route) => {
-            setLoadOpen(null);
-            openSaved(route);
-          }}
-          onOpenDraft={(route) => {
-            setLoadOpen(null);
-            openSaved(route, SHARED_OPENED(route.name));
-          }}
+          {...openFromList}
           onDraftSaved={(id) => {
             // Saved from the list while on screen: a ride on it no longer offers Save route.
             if (draftOpen.current?.id === id) draftOpen.current = null;
           }}
           onDraftDeleted={(id) => {
             if (draftOpen.current?.id === id) draftOpen.current = null;
-          }}
-          onOpenKept={(route) => {
-            setLoadOpen(null);
-            openKept(route);
           }}
         />
       </Once>
@@ -8842,6 +8843,7 @@ export function App() {
                   startLine={goStartLine(goStart, points.length > 0 ? (namer.name(points[0])?.name ?? t("the point on the map")) : null, goStart.kind === "here" && here?.point === goStart.point ? here.accuracyM : 0)}
                   startMissing={goStart.kind === "none" && points.length === 0}
                   onStartPick={goStartPick}
+                  startRoutes={<StartRoutes signedIn={me.signed_in} {...openFromList} />}
                   destinationWaiting={goPending.current !== null}
                 />
               ) : reviewing ? (

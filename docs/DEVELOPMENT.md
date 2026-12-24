@@ -6465,7 +6465,7 @@ puts it, at most two presses away.
   start line and said politely ("Start: your current location.") but not yet a point, so the
   link holds no position until a destination is picked; denied, unavailable or timed out, the
   start stays empty, the start box opens and "Current location not available; type a start." is
-  shown and said politely. A start typed in (Change start, `PlaceSearch variant="start"`), or
+  shown and said politely. A start typed in (the start row, `PlaceSearch variant="start"`; its routes are `app/StartRoutes.tsx`), or
   one placed in Plan, is the plan's first point and replaces the location (a press on the map in Go opens the spot's card, whose Ride here makes it the destination). A destination picked
   before there is a start is never dropped nor made the start (`goPickAction`): while the
   location is still being found it waits ("To …: finding your location for the start…") and is

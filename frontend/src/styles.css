@@ -7599,7 +7599,7 @@ dialog.plan-ride-settings h2:focus {
   border-radius: 999px;
 }
 
-/* A chip that goes to a page of its own (Go's More > Featured routes) looks like the rest. */
+/* A chip that goes to a page of its own (Go's Featured routes) looks like the rest. */
 a.chip {
   text-decoration: none;
 }
@@ -8768,51 +8768,73 @@ details.fold > summary .icon {
   font-size: 1.05rem;
 }
 
-.panel .go-places .place-chip {
-  padding: 0 9px;
-  gap: 4px;
+/* Go's tiles, icon over name: the place row, More's tray and the start row's Load route and Featured routes. The
+   columns follow the room there is for the text, in ch, since a phone's own text size grows ch but not rem. */
+.go-tiles {
+  container-type: inline-size;
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 0.9333rem;
 }
 
-/* Go's sheet on one phone screen (the owner, 2026-10-17: "fit on one page with the current location centered").
-   The place chips are five tiles in one row, icon over name; the ride types two equal columns. */
-@media (max-width: 720px) {
-  /* One row while the names fit; a very large font wraps More to a second row rather than clipping it. */
-  .go-sheet .go-places:not(.go-more-row) {
-    gap: 6px;
+.go-places,
+.go-route-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.go-places[hidden] {
+  display: none;
+}
+
+.go-more-row {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.go-more-row:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+/* Russian's Places to see is one word of 21 letters. */
+.go-route-tiles,
+.go-tiles > .go-more-row:lang(ru) {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.panel .go-tiles .place-chip {
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 4px;
+  border-radius: 14px;
+  font-size: inherit;
+  line-height: 1.1;
+  text-align: center;
+}
+
+/* 44 px wide at least by its content: a min-width would let the column cut a long name. */
+.go-tiles .place-chip > svg {
+  flex: none;
+  margin-inline: 9px;
+}
+
+@container (max-width: 30ch) or (max-width: 300px) {
+  .go-places {
+    grid-template-columns: repeat(3, 1fr);
   }
 
-  .panel .go-sheet .go-places:not(.go-more-row) .place-chip {
-    flex-direction: column;
-    justify-content: center;
-    flex: 1 1 auto;
-    gap: 2px;
-    min-height: 52px;
-    /* 44 px wide at least, even at 320 px (v0.14.0 end review: Eat was 37 px). */
-    min-width: 44px;
-    padding: 4px;
-    border-radius: 14px;
-    /* 14 px (P5; it was 12 px): a very large font, or a 320 px phone, wraps a chip to a second row. */
-    font-size: 0.9333rem;
-    line-height: 1.1;
-    text-align: center;
+  .go-more-row:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, 1fr);
   }
+}
 
-  .go-sheet .go-places[hidden] {
-    display: none;
-  }
-
-  .go-sheet .go-start-row {
-    flex-wrap: nowrap;
-  }
-
-  .go-sheet .go-start-line {
-    flex: 1 1 auto;
-    min-width: 0;
-    font-size: 0.95rem;
-  }
-
-  .go-sheet .go-change-start {
-    flex: none;
+@container (max-width: 24ch) {
+  .panel .go-sheet .go-tiles > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-wrap: anywhere;
   }
 }
 
@@ -8822,8 +8844,7 @@ details.fold > summary .icon {
  * (12.75 px) and the map's scale (10 px) come up to 1rem; the chips wrap where a row no longer fits. So do the charts'
  * key, tiers and source lines and their data tables, the charts' text alternative (12 px; the 2026-10-29 a11y review).
  */
-:root.access-mode .panel .go-places .place-chip,
-:root.access-mode .panel .go-sheet .go-places:not(.go-more-row) .place-chip,
+:root.access-mode .go-tiles,
 :root.access-mode .stress-key,
 :root.access-mode #sheet-settings :is(.settings-group, .install-offer) h3,
 :root.access-mode .maplibregl-ctrl-scale,
@@ -8841,29 +8862,33 @@ details.fold > summary .icon {
   scroll-margin-top: 64px;
 }
 
-/* Go's start line (the owner, 2026-10-11): the start and Change start on one row. */
-.go-start-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
+/* Go's start row: one button that opens the start box and the rider's routes (words alone with no location: they are open). */
 .go-start-line {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 44px;
   margin: 0;
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
-.go-change-start {
-  min-height: 44px;
+.go-start-line > svg {
+  flex: none;
 }
 
-.go-start-search {
-  margin-bottom: 8px;
+.panel .go-start-open {
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  text-align: start;
+}
+
+.go-start-open > span {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .go-start-search[hidden] {
@@ -8872,6 +8897,69 @@ details.fold > summary .icon {
 
 .go-start-search input {
   min-height: 44px;
+}
+
+/* The two boxes' edges at 3:1 (WCAG 1.4.11), as the chips'. */
+.go-sheet :is(.go-search, .go-start-search) input[type="search"] {
+  border-color: var(--swatch-border);
+}
+
+.go-start-routes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.go-start-routes > li {
+  border-bottom: 1px solid var(--border);
+}
+
+/* The length goes under a name it has no room beside. */
+.panel .go-start-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  padding: 6px 2px;
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  text-align: start;
+}
+
+.go-start-route-name {
+  flex: 1 1 9rem;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.go-start-route-figures {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* The start row rides up into the empty foot of the handle, whose bar sits higher; the middle, under the bar, stays
+   the handle's for its whole 44 px. */
+.go-first > .go-handle {
+  position: relative;
+  align-items: flex-start;
+  padding-top: 10px;
+}
+
+.go-first > .go-handle::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  inset-inline: calc(50% - 44px);
+}
+
+.go-first .go-start-area {
+  position: relative;
+  z-index: 1;
+  margin-top: -24px;
 }
 
 /* Lettered places (the owner, 2026-10-11 21:04 UTC; lib/letteredPlaces.ts): a 44 px button holding a pin with
@@ -9968,9 +10056,6 @@ summary.closure-notices-heading {
   }
 }
 /* v0.7.0: Go's More row (Repair, Sights), the map's tap cards in words, and the bikeshare services' swatches. */
-.go-more-row[hidden] {
-  display: none;
-}
 .place-card p {
   margin: 4px 0 0;
 }
@@ -11556,6 +11641,21 @@ summary.closure-notices-heading {
 
 .go-new-body[hidden] {
   display: none;
+}
+
+/* Room under Where to? for it to scroll to the sheet's top, whatever is below it (Go.tsx toTop). */
+@media (max-width: 720px) {
+  .go-sheet:not(.go-first) .go-new-body {
+    min-height: 56dvh;
+  }
+
+  .go-sheet.go-full:not(.go-first) .go-new-body {
+    min-height: calc(100dvh - 114px);
+  }
+}
+
+.go-new-body input {
+  scroll-margin-top: 8px;
 }
 
 /* Info's route sources, behind Data sources in Go. */

@@ -263,7 +263,7 @@ export interface GoPlaces {
   onRepair: (chip: HTMLButtonElement) => void;
   /** Behind More: the nearest places to see (Plan's Places to see, five of them, no filters). */
   onSights: (chip: HTMLButtonElement) => void;
-  /** Behind More (the owner, 2026-10-26): the rider's saved and kept routes, Load route's popup; a tap on one opens it in Go. */
+  /** Load route's popup: under the open start row, or behind More with a route on screen (which hides that row). */
   onSavedRoutes: () => void;
   /**
    * Roam, a ride with no destination (the owner, 2026-10-22), behind More (intuitiveness review, 2026-11-21: as the
@@ -642,6 +642,7 @@ export function GoSheet({
   startLine,
   startMissing,
   onStartPick,
+  startRoutes = null,
   whereToTyped,
   onWhereToTyped,
   destinationWaiting = false,
@@ -672,6 +673,8 @@ export function GoSheet({
   startMissing: boolean;
   /** A start typed in: it replaces the location. */
   onStartPick: (place: Place) => void;
+  /** The routes last used (app/StartRoutes.tsx), under the open start box. */
+  startRoutes?: ReactNode;
   /** Words put in Where to? from outside and searched (a shared address with no map point; app/sharedLaunch.ts). */
   whereToTyped?: { text: string; n: number } | null;
   /** The words were put in Where to?: dropped, so they are not put in again when Go is opened again. */
@@ -703,9 +706,19 @@ export function GoSheet({
   const favoritesId = useId();
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [startOpen, setStartOpen] = useState(false);
-  // More: one chip at the row's end that shows the rest (Metro, Repair, Places to see, Load route); later additions go here, not on the row.
+  // More: one chip at the row's end that shows the rest (Roam, Metro, Repair, Places to see); later additions go here, not on the row.
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreChip = useRef<HTMLButtonElement>(null);
   const startShown = startOpen || startMissing;
+  const startHint = useId();
+  const startButton = useRef<HTMLButtonElement>(null);
+  // A start picked takes its box away: the focus goes to the row, a button only once there is a start.
+  const startPicked = useRef(false);
+  useEffect(() => {
+    if (!startPicked.current) return;
+    startPicked.current = false;
+    startButton.current?.focus();
+  });
   // No location and a destination picked (the notice names it, "To Union Station. … type a start."): the notice
   // stands beside the start box and the focus moves into it, so the pick visibly did something (the 2026-11-12
   // backlog: it was the sheet's last line, under the ride chips, and the focus stayed in Where to?).
@@ -723,7 +736,8 @@ export function GoSheet({
   const newId = useId();
   const whereShown = !routeShown || newOpen;
   useEffect(() => {
-    if (!routeShown) setNewOpen(false);
+    if (routeShown) setStartOpen(false);
+    else setNewOpen(false);
   }, [routeShown]);
   // Words put in Where to? from outside while a route is shown: the box is opened, so its results are seen.
   useEffect(() => {
@@ -731,8 +745,8 @@ export function GoSheet({
     // Only a new set of words opens it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [whereToTyped?.n]);
-  // New destination opens Where to? ready to type: in view and focused (intuitiveness review, 2026-11-21: it opened
-  // below the fold, about 30 px of it showing, and typing went nowhere).
+  // New destination opens Where to? ready to type: focused, and at the top of the sheet, so its results show above a
+  // phone's keyboard. Again when the keyboard shortens the page, which comes after the focus.
   const whereInput = useRef<HTMLInputElement>(null);
   const newPressed = useRef(false);
   useEffect(() => {
@@ -740,15 +754,34 @@ export function GoSheet({
     newPressed.current = false;
     const input = whereInput.current;
     if (!input) return;
+    const toTop = () => {
+      if (document.activeElement === input) input.scrollIntoView?.({ block: "start" });
+    };
     input.focus({ preventScroll: true });
-    input.scrollIntoView?.({ block: "center" });
+    toTop();
+    window.addEventListener("resize", toTop);
+    return () => window.removeEventListener("resize", toTop);
   }, [newOpen]);
   const pickWhereTo = (place: Place) => {
     setNewOpen(false);
     onPick(place);
   };
+  // Load route and Featured routes: one pair, under the open start row, or behind More while a route hides that row.
+  const routeTiles = (
+    <>
+      <button type="button" className="chip place-chip" aria-haspopup="dialog" onClick={places.onSavedRoutes}>
+        <Icon name="routes" size={18} />
+        {LOAD_ROUTE}
+      </button>
+      {/* The posts' list, a page of its own (core/route_posts.py). */}
+      <a className="chip place-chip" href={FEATURED_ROUTES_PATH}>
+        <Icon name="star" size={18} />
+        {FEATURED_ROUTES_LABEL}
+      </a>
+    </>
+  );
   return (
-    <div className={`go-sheet go-${size}`}>
+    <div className={`go-sheet go-${size}${routeShown ? "" : " go-first"}`}>
       <SheetHandle size={size} onSize={onSize} />
       {/* Where to? stays first while there is no route; with one, the route comes first (it is what the rider is
           looking at), and Where to? follows for a new place, behind New destination. */}
@@ -757,34 +790,55 @@ export function GoSheet({
       <div className="go-where" hidden={routeShown && size === "peek"}>
         {/* The start (the owner, 2026-10-11): the rider's location by default; a typed start replaces it (a press on the map is the destination). */}
         {!routeShown && (
-          <div className="go-start-row">
-            <p className="go-start-line">
-              <Icon name="locate" size={18} />
-              <span>{startLine}</span>
-            </p>
-            {!startMissing && (
-              <button type="button" className="link go-change-start" aria-expanded={startOpen} aria-controls={startBoxId} onClick={() => setStartOpen(!startOpen)}>
-                {t("Change start")}
+          <div
+            className="go-start-area"
+            onKeyDown={(event) => {
+              // The box takes its own Escape first (its list, then its words).
+              if (event.key !== "Escape" || !startOpen || event.defaultPrevented) return;
+              event.preventDefault();
+              setStartOpen(false);
+              startButton.current?.focus();
+            }}
+          >
+            {startMissing ? (
+              <p className="go-start-line">
+                <Icon name="locate" size={18} />
+                <span>{startLine}</span>
+              </p>
+            ) : (
+              // Opening leaves the focus here: in the box it would raise the phone's keyboard over the routes.
+              <button ref={startButton} type="button" className="go-start-line go-start-open" aria-expanded={startOpen} aria-controls={startBoxId} aria-describedby={startHint} onClick={() => setStartOpen(!startOpen)}>
+                <Icon name="locate" size={18} />
+                <span>{startLine}</span>
+                <Icon name={startOpen ? "up" : "down"} size={22} />
               </button>
             )}
-          </div>
-        )}
-        {!routeShown && startNotice && <p className="go-notice notice go-start-notice">{notice}</p>}
-        {!routeShown && (
-          <div id={startBoxId} className="go-start-search" hidden={!startShown}>
-            <PlaceSearch
-              variant="start"
-              pointCount={0}
-              full={false}
-              gate={geoGate}
-              bias={searchBias}
-              origin={searchOrigin}
-              inputRef={startInput}
-              onPick={(place: Place, _choice: PlaceChoice) => {
-                setStartOpen(false);
-                onStartPick(place);
-              }}
-            />
+            <span id={startHint} hidden>
+              {t("Change start")}
+            </span>
+            {startNotice && <p className="go-notice notice go-start-notice">{notice}</p>}
+            <div id={startBoxId} className="go-start-search" hidden={!startShown}>
+              <PlaceSearch
+                variant="start"
+                pointCount={0}
+                full={false}
+                gate={geoGate}
+                bias={searchBias}
+                origin={searchOrigin}
+                inputRef={startInput}
+                onPick={(place: Place, _choice: PlaceChoice) => {
+                  startPicked.current = true;
+                  setStartOpen(false);
+                  onStartPick(place);
+                }}
+              />
+              {startShown && startRoutes}
+              {startShown && (
+                <div className="go-tiles">
+                  <div className="go-route-tiles">{routeTiles}</div>
+                </div>
+              )}
+            </div>
           </div>
         )}
         {routeShown && (
@@ -798,7 +852,16 @@ export function GoSheet({
         )}
         <div id={newId} className="go-new-body" hidden={!whereShown}>
         <PlaceSearch variant="go" inputRef={whereInput} pointCount={pointCount} full={false} gate={geoGate} bias={searchBias} origin={searchOrigin} onPick={(place: Place, _choice: PlaceChoice) => pickWhereTo(place)} savedFor={(query: string) => savedPlacesFor(query, places.home, places.favorites)} onTopPlace={onTopPlace} onFocusBox={onWhereToFocus} typed={whereToTyped} onTyped={onWhereToTyped} />
-        <div className="chip-row go-places" role="group" aria-label={t("Places")}>
+        <div
+          className="go-tiles"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !moreOpen || event.defaultPrevented) return;
+            event.preventDefault();
+            setMoreOpen(false);
+            moreChip.current?.focus();
+          }}
+        >
+        <div className="go-places" role="group" aria-label={t("Places")}>
           {places.signedIn ? (
             // Signed in, Home is the first of the rider's favorites (Stephen 2026-10-26: "just have a favorites replace home").
             <button
@@ -843,12 +906,12 @@ export function GoSheet({
             <Icon name="wc" size={18} />
             {t("Restroom")}
           </button>
-          <button type="button" className="chip place-chip go-more" aria-expanded={moreOpen} aria-controls={moreId} onClick={() => setMoreOpen(!moreOpen)}>
+          <button ref={moreChip} type="button" className="chip place-chip go-more" aria-expanded={moreOpen} aria-controls={moreId} onClick={() => setMoreOpen(!moreOpen)}>
             <Icon name="more" size={18} />
             {t("More")}
           </button>
         </div>
-        <div id={moreId} className="chip-row go-places go-more-row" role="group" aria-label={t("More places")} hidden={!moreOpen}>
+        <div id={moreId} className="go-places go-more-row" role="group" aria-label={t("More places")} hidden={!moreOpen}>
           {places.onRoam && (
             <button type="button" className="chip place-chip go-roam-chip" onClick={places.onRoam}>
               <Icon name="bike" size={18} />
@@ -868,15 +931,7 @@ export function GoSheet({
             <Icon name="camera" size={18} />
             {t("Places to see")}
           </button>
-          <button type="button" className="chip place-chip" aria-haspopup="dialog" onClick={places.onSavedRoutes}>
-            <Icon name="routes" size={18} />
-            {LOAD_ROUTE}
-          </button>
-          {/* Featured routes (the owner, 2026-10-19: "one item behind More"): the posts' list, a page of its own (core/route_posts.py). */}
-          <a className="chip place-chip" href={FEATURED_ROUTES_PATH}>
-            <Icon name="star" size={18} />
-            {FEATURED_ROUTES_LABEL}
-          </a>
+          {routeShown && routeTiles}
           {/* Signed in, Favorites' Edit changes Home. */}
           {places.homeReady && !places.signedIn && (
             <button type="button" className="chip place-chip" aria-expanded={homeShown} aria-controls={homeSheetId} onClick={() => setHomeOpen(!homeOpen)}>
@@ -884,6 +939,7 @@ export function GoSheet({
               {CHANGE_HOME_TEXT}
             </button>
           )}
+        </div>
         </div>
         {places.signedIn && favoritesOpen && (
           <FavoritesPopout
