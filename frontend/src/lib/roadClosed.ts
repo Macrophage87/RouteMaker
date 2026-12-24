@@ -17,7 +17,7 @@
  * Pure, so it is tested without a map or a DOM.
  */
 import type { LonLat } from "./geo.ts";
-import { offThreshold, pointAt, snap, type RideModel } from "./navigate.ts";
+import { lineAlong, offThreshold, pointAt, snap, type RideModel } from "./navigate.ts";
 import { t } from "./i18n.ts";
 
 /**
@@ -116,6 +116,29 @@ export function closedAhead(
 /** The ride's stretches with one more, the oldest dropped past CLOSED_MOST. */
 export function withClosed(lines: readonly LonLat[][], line: LonLat[]): LonLat[][] {
   return [...lines, line].slice(-CLOSED_MOST);
+}
+
+/** A closed road is looked for on the line this far on from the rider's place. Our default, unmeasured. */
+const CLOSED_AHEAD_M = 500;
+/** ...and counts once the line runs along it this far: crossing it is not riding it. Our default, unmeasured. */
+const CLOSED_ALONG_M = 40;
+
+/**
+ * Where the line, from `fromM` on, last leaves a closed road it runs along (`lines`), so a way back joins it past there;
+ * -Infinity where it runs along none.
+ */
+export function closedUntil(model: Pick<RideModel, "coordinates" | "along" | "lengthM">, lines: readonly LonLat[][], fromM: number): number {
+  const closed = lines.map((l) => ({ coordinates: l, along: lineAlong(l) }));
+  let since: number | null = null;
+  let until = -Infinity;
+  for (let m = Math.max(0, fromM); m <= model.lengthM && (since !== null || m <= fromM + CLOSED_AHEAD_M); m += 10) {
+    const p = pointAt(model, m);
+    if (closed.some((l) => (snap(l, p)?.offM ?? Infinity) <= SHARED_M)) {
+      since ??= m;
+      if (m - since >= CLOSED_ALONG_M) until = m;
+    } else since = null;
+  }
+  return until;
 }
 
 /** Two lines whose distances from the rider differ by no more than this are one street there. Our default, unmeasured. */

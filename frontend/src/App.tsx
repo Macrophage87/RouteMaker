@@ -1404,6 +1404,8 @@ export function App() {
     note?: string;
     /** Started from Start ride: away from the start at the first fix, the start is the first stop (RideMode startFirst). */
     startFirst?: boolean;
+    /** The closures shown at Start (RideMode knownClosures); null: the first ones found in the ride are taken as known. */
+    knownClosures?: readonly string[] | null;
     /** Resumed or kept riding: what the ride's re-plans had learnt (lib/rideResume.ts RideReplans). */
     replans?: RideReplans | null;
     n: number;
@@ -4609,7 +4611,7 @@ export function App() {
     rideNote.current = "";
     // A new leg of a ride under way (Ride the rest, a quicker trip, the next leg): its Ride mode takes this one's watch.
     if (ridingNow.current) rideEnv.geolocation?.keepForNext?.();
-    setRideStart((before) => ({ route, ...leg, dials: rideDialsNow, fixed, roam: rest?.roam === true, whole: leg.trip ? whole : null, startFirst: !rest, kept, passOn, follows, leads: ledLink, note, n: (before?.n ?? 0) + 1 }));
+    setRideStart((before) => ({ route, ...leg, dials: rideDialsNow, fixed, roam: rest?.roam === true, whole: leg.trip ? whole : null, startFirst: !rest, knownClosures: follows ? null : closureLetGo.current === lineKey(asked.geometry.coordinates) ? closuresShown.current : [], kept, passOn, follows, leads: ledLink, note, n: (before?.n ?? 0) + 1 }));
     if (kept) {
       // The destination's name kept too, so a Resume after a reload can name the ride (the UI review, 2026-10-28).
       const destination = leg.loop ? null : (namer.name(ridePoints[ridePoints.length - 1] ?? leg.points[leg.points.length - 1])?.name ?? null);
@@ -4814,6 +4816,8 @@ export function App() {
   const closurePending = useRef<{ line: number[][]; index: number[]; closures: Closure[]; gpx: boolean; nowOnly: boolean; proceed: () => void; afterGpx?: (track: number[][]) => void } | null>(null);
   // A line the rider chose to ride anyway is not asked about again (on Start ride, say).
   const closureLetGo = useRef<string | null>(null);
+  // The closures the last question showed, which a ride on that line does not ask about again (RideMode knownClosures).
+  const closuresShown = useRef<string[]>([]);
   const lineKey = (line: readonly (readonly number[])[]) => `${line.length}:${line[0]?.join(",")}:${line[line.length - 1]?.join(",")}`;
   // A press's check under way (Start ride, a download, a save): another press waits for it, ignored (v0.7.0 end
   // review). The check gives up after CHECK_TIMEOUT_MS and the press goes ahead unchecked.
@@ -4848,6 +4852,7 @@ export function App() {
     setClosureAsk(null);
     if (!pending) return;
     closureLetGo.current = lineKey(pending.line);
+    closuresShown.current = pending.closures.map((c) => c.id);
     pending.proceed();
   };
   const closureCancel = () => {
@@ -5300,6 +5305,7 @@ export function App() {
     if (!stillOn()) return null;
     if (found && found.closures.length > 0) {
       restHeld.current = { route: result.route, points: asked.points, n, at: Date.now() };
+      closuresShown.current = found.closures.map((c) => c.id);
       return restClosedSaid(found.closures.map((c) => c.road ?? c.title ?? t("a closure")));
     }
     go();
@@ -5866,7 +5872,7 @@ export function App() {
     const quiet = resumesQuietly(left, Date.now());
     // Its figures carry on too (distance, time, climb), not from 0.
     setResumeStats(quiet ? (left.stats ?? null) : null);
-    setRideStart((before) => ({ ...left, ...resumed, kept: true, startFirst: false, quiet, n: (before?.n ?? 0) + 1 }));
+    setRideStart((before) => ({ ...left, ...resumed, kept: true, startFirst: false, knownClosures: quiet || left.follows ? null : [], quiet, n: (before?.n ?? 0) + 1 }));
     keepLeftRide(left, VIA_MARKS, Date.now());
     // On a broadcast, followed or led: the ride is on it again, its dots, alerts and leader with it (lib/rideResume.ts).
     const on = resumedBroadcast(left);
@@ -8770,6 +8776,7 @@ export function App() {
           startFirst={rideStart.startFirst === true}
           resumedQuietly={rideStart.quiet === true}
           replans={rideStart.replans ?? null}
+          knownClosures={rideStart.knownClosures}
           onRideRest={(riderAt) => rideRest(riderAt, true)}
           onTripCheck={tripCheck.current?.route === rideStart.route ? checkTrip : undefined}
           onNewPickup={newPickup}
