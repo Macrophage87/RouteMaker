@@ -3,7 +3,7 @@
 // this device. Rendered and looked at as the rider sees it (testSupport/render.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { click, render } from "./testSupport/render.ts";
+import { click, render, onComputer } from "./testSupport/render.ts";
 import { FacilityBreakdown } from "./FacilityBreakdown.tsx";
 import { PlanTips } from "./app/Planner.tsx";
 import { RouteDescription } from "./RouteDescription.tsx";
@@ -186,7 +186,9 @@ test("Start, GPX and Share are one row under the route's figures, after the stre
   await screen.unmount();
 });
 
-test("Plan's tips, for the map's Help: the how-to for the plan as it is, the accessibility mode's switch and the keyboard shortcuts", async () => {
+test("Plan's tips, for the map's Help: the how-to for the plan as it is, the accessibility mode's switch and the keyboard shortcuts", async (t) => {
+  onComputer();
+  t.after(() => onComputer(false));
   let toggled = 0;
   let keys = 0;
   const tips = (points: number) => <PlanTips points={points} loopVias={false} accessMode={false} coverageShown toggleAccessMode={() => toggled++} announce={() => {}} onKeys={() => keys++} />;

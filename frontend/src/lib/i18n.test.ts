@@ -328,6 +328,8 @@ const GO_RIDE_ALSO = [
   "FeedbackBox.tsx",
   "BatteryNote.tsx",
   "lib/serverStatus.ts",
+  // The simulated ride's bar over Ride (2026-12-24).
+  "sim/simRide.tsx",
   "TransitSummary.tsx",
   // A trip's legs (the v0.26.0 release review): their words come through lib/transit.ts legWords.
   "lib/transitMarks.ts",

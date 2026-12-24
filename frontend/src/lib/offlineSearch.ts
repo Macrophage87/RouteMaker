@@ -7,10 +7,10 @@
  *   trailheads, stations, food, shops; pipeline/offline_places.py) and its streets and trails, each street at its
  *   stretch nearest the spot.
  * Each word typed must begin a word of the name ("rock cr" finds Rock Creek Trail). Saved places first, then recent
- * ones, then names that begin with what was typed, each nearest first. Not Photon: no house numbers and no spelling
+ * ones, then the name typed (geocode.ts nameFit), then names that begin with it, each nearest first. Not Photon: no house numbers and no spelling
  * mistakes forgiven. Nothing is sent or kept.
  */
-import type { Place } from "./geocode.ts";
+import { nameFit, type Place } from "./geocode.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { favoritesCopy } from "./favoritePlaces.ts";
 import { readStartMyGo } from "./myGo.ts";
@@ -84,6 +84,16 @@ interface Found {
   distM: number;
 }
 
+/**
+ * A map place's rank after the saved (0) and recent (1) ones: 2 for the place or street typed by its whole name, so
+ * Union Station comes before a nearer Union Station Drive; then by matchScore, a business among them: its
+ * nearest branch is wanted, however each one's name is written.
+ */
+function packRank(place: Place, query: readonly string[], score: number): number {
+  const fit = nameFit(place, query.join(" "));
+  return fit === "asked" || (fit === "equal" && !/^(street|food|shop|bike)$/.test(place.kind)) ? 2 : 5 - score;
+}
+
 /** The places in an opened pack named by `query`: its named places, and its streets at the stretch nearest `near`. */
 export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly string[], near: LonLat | null): Found[] {
   const found: Found[] = [];
@@ -98,7 +108,8 @@ export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly s
       const kind = typeof kinds[row[1] as number] === "string" ? (kinds[row[1] as number] as string) : "other";
       const tag = KIND_TAG[kind];
       const osm = tag ? { osm_key: tag[0], osm_value: tag[1] } : {};
-      found.push({ place: { name: row[0], label: row[0], lon: point[0], lat: point[1], kind, ...osm }, rank: 4 - score, distM: dist(point) });
+      const place: Place = { name: row[0], label: row[0], lon: point[0], lat: point[1], kind, ...osm };
+      found.push({ place, rank: packRank(place, query, score), distM: dist(point) });
     }
   }
   const streets = streetEdges(graph);
@@ -115,7 +126,9 @@ export function packMatches(graph: CorridorGraph & PackPlaces, query: readonly s
       if (!best || d < best.d) best = { p: mid, d };
       if (!near) break;
     }
-    if (best) found.push({ place: { name, label: name, lon: best.p[0], lat: best.p[1], kind: "street" }, rank: 4 - score, distM: best.d });
+    if (!best) return;
+    const place: Place = { name, label: name, lon: best.p[0], lat: best.p[1], kind: "street" };
+    found.push({ place, rank: packRank(place, query, score), distM: best.d });
   });
   return found;
 }

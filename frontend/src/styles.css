@@ -621,6 +621,11 @@ progress.planning {
   background-image: repeating-linear-gradient(90deg, transparent 0 4px, rgba(255, 255, 255, 0.55) 4px 8px);
 }
 
+/* The dark map's cyan is too light for white blocks. */
+:root.theme-dark .facility-seg-protected {
+  background-image: repeating-linear-gradient(90deg, transparent 0 4px, var(--bg) 4px 8px);
+}
+
 .facility-seg-lane {
   background-image: radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 1px, transparent 1.2px);
   background-size: 6px 6px;
@@ -1293,12 +1298,19 @@ button.secondary {
   cursor: default;
 }
 
+/* 3:1 or more on every light ground (#15803d was 2.9:1; 2026-12-24), and 10 CIEDE2000 from the end's red in any color vision. */
 .pin-start {
-  background: #15803d;
+  background: #157338;
 }
 
 .pin-end {
   background: #b91c1c;
+}
+
+/* The route's ends over a closure's sign (z-index 3), which hid them (the owner, 2026-12-24). */
+.pin-start,
+.pin-end {
+  z-index: 4;
 }
 
 /* A stop ("pin-via" is its older name) is a numbered stop on the way, not an end: smaller than the ends, filled
@@ -2119,7 +2131,7 @@ dialog.go-spot {
 }
 
 .spot-pin-restroom .spot-pin-dot {
-  background: #374151;
+  background: #6d28d9;
 }
 
 .spot-pin-repair .spot-pin-dot {
@@ -4492,12 +4504,13 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
 /* Public water and restrooms (lib/waterLegend.ts, waterInteraction.ts). The
    swatch is the map's own icon; the popup shares the rail cards' look. */
 .water-legend li {
-  grid-template-columns: 20px 1fr;
+  grid-template-columns: 34px 1fr;
   align-items: center;
 }
 
 .water-swatch {
   display: block;
+  justify-self: center;
 }
 
 .water-along ul {
@@ -8791,11 +8804,12 @@ details.fold > summary .icon {
 /*
  * Accessibility mode on (lib/accessMode.ts ACCESS_MODE_CLASS, the one shared mode): Go's small text is 15 px at
  * least. The place chips (14 px) and the stress line (12.75 px), Settings' section headings
- * (12.75 px) and the map's scale (10 px) come up to 1rem; the chips wrap where a row no longer fits. So do the charts'
+ * (12.75 px), the map's scale (10 px) and its key (13.2 px) come up to 1rem; the chips wrap where a row no longer fits. So do the charts'
  * key, tiers and source lines and their data tables, the charts' text alternative (12 px; the 2026-10-29 a11y review).
  */
 :root.access-mode .go-tiles,
 :root.access-mode .stress-key,
+:root.access-mode .legend,
 :root.access-mode #sheet-settings :is(.settings-group, .install-offer) h3,
 :root.access-mode .maplibregl-ctrl-scale,
 :root.access-mode :is(.pc-table, .pc-legend, .pc-tiers, .pc-keys, .pc-source) {
@@ -10029,6 +10043,23 @@ details.fold > summary .icon {
   line-height: 18px;
   text-align: center;
 }
+/* The accessibility switch (MapView.tsx sets strong-marks): a 44 px target round the 28 px sign (signs nearer than that are one), and a larger count. */
+.strong-marks .closure-marker::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+.strong-marks .closure-bypassed::before {
+  inset: -13px;
+}
+.strong-marks .closure-count {
+  min-width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  font-size: 15px;
+  line-height: 22px;
+}
 .closure-card-list {
   list-style: none;
   margin: 4px 0 0;
@@ -10862,7 +10893,8 @@ summary.closure-notices-heading {
   }
 }
 
-.plan-map-bar .plan-bar-route[aria-disabled="true"] {
+/* While it plans. Start ride is dimmed as any other button is, busy or not available. */
+.plan-map-bar .plan-bar-route[aria-disabled="true"]:not(.secondary) {
   opacity: 0.85;
   cursor: progress;
 }
@@ -11562,7 +11594,7 @@ summary.closure-notices-heading {
 }
 
 :root.theme-dark .stress-main .stress-bar.calm-ways {
-  --calm-path: #b9a3ff; /* 7.8:1 on --bg */
+  --calm-path: #e6bdff; /* the dark map's rail (2026-12-24) */
   --calm-protected: #22b8cf; /* 7.0:1 on --bg; the dark map's rail (2026-12-15) */
 }
 
@@ -13441,6 +13473,35 @@ dialog.plan-ride-settings .dial-ends {
   align-items: center;
   gap: 4px 8px;
   margin: 6px 0 0;
+}
+
+/* A narrow box (large text, a small phone): a row's words go under its name, and a word too long for its line breaks,
+   so none runs past the box (2026-12-24). In em, which a phone's own text size grows. */
+.legend-group,
+.go-map-key {
+  container-type: inline-size;
+}
+
+@container (max-width: 19em) {
+  .legend {
+    overflow-wrap: anywhere;
+  }
+
+  .legend-group .legend,
+  .legend-group .legend li.legend-toggle-row {
+    grid-template-columns: 68px 1fr;
+  }
+
+  .legend-group .legend li.legend-toggle-row > .stress-label {
+    grid-column: 2;
+  }
+
+  /* The room a 44 px target leaves goes above the name, so its words stay by it. */
+  @media (pointer: coarse) {
+    .legend-group .legend li.legend-toggle-row > .legend-toggle {
+      padding-top: max(2px, 42px - 1lh);
+    }
+  }
 }
 
 /* Each filter group in its own edged box under its heading (the owner, 2026-12-16): --swatch-border is 3:1 or more on

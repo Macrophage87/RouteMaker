@@ -91,7 +91,8 @@ REGISTRY: dict[str, Source] = {
     "rm_mtb_plan": _rm("Mountain biking, topo and climbs plan (docs/MTB-TOPO-PLAN.md)", "docs/MTB-TOPO-PLAN.md"),
     "rm_screens": _rm("Screens (frontend/src/app/Go.tsx)", "frontend/src/app/Go.tsx",
                       (("Planner.tsx", "frontend/src/app/Planner.tsx"), ("RideMode.tsx", "frontend/src/RideMode.tsx"),
-                       ("GpxPanel.tsx", "frontend/src/GpxPanel.tsx"), ("Sheets.tsx", "frontend/src/app/Sheets.tsx"))),
+                       ("GpxPanel.tsx", "frontend/src/GpxPanel.tsx"),
+                       ("courseFiles.ts", "frontend/src/courseFiles.ts"), ("Sheets.tsx", "frontend/src/app/Sheets.tsx"))),
 
     # ---- Traffic stress research --------------------------------------------------------------
     "mekuria": Source(author="Mekuria, Furth and Nixon", title="Low-Stress Bicycling and Network Connectivity",

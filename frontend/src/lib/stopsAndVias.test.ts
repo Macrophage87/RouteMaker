@@ -340,7 +340,7 @@ test("a stop added by search keeps the place's name; a loop's last stop keeps it
   assert.match(app, /if \(choice === "via"\) VIA_MARKS\.named\(p, name\);/);
   const panel = src("../GpxPanel.tsx");
   assert.match(panel, /stopNames\(routedPoints, VIA_MARKS\.nameOf, VIA_MARKS\.isVia, loop\)/);
-  assert.equal(panel.match(/VIA_MARKS\.isVia, route\.loop != null\)/g)?.length, 3);
+  // The courses and cue sheets name them too: rendered in src/GpxPanel.test.tsx.
   const ride = src("../RideMode.tsx");
   assert.equal(ride.match(/VIA_MARKS\.isVia, plan\.current\.loop\)/g)?.length, 2);
   // A route everyone shares offers no Skip or Instead, so its Detour button does not name them.

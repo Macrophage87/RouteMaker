@@ -50,7 +50,7 @@ import { fetchTile, httpUrl } from "./stressProtocol.ts";
 export const CORRIDOR_BUCKET = "routemaker-corridor-v1";
 export const CORRIDOR_DB = "routemaker-corridor";
 /** Set while something may be kept, so the next page load knows to clear it (a time, never a place). */
-const STAMP_KEY = "routemaker.corridor";
+export const CORRIDOR_KEY = "routemaker.corridor";
 /** The kept tile's edit generation, beside it in Cache Storage. */
 const REV_HEADER = "X-Corridor-Rev";
 
@@ -251,7 +251,7 @@ let keptNow: { at: number; route: string } | null = null;
 function stamp(): void {
   if (!keptNow) return;
   try {
-    localStorage.setItem(STAMP_KEY, JSON.stringify({ ...keptNow, bytes: budget.bytes } satisfies CorridorStamp));
+    localStorage.setItem(CORRIDOR_KEY, JSON.stringify({ ...keptNow, bytes: budget.bytes } satisfies CorridorStamp));
   } catch {
     // No storage: the next page load clears anyway (sweepCorridor).
   }
@@ -259,7 +259,7 @@ function stamp(): void {
 
 function storedStamp(): string | null {
   try {
-    return localStorage.getItem(STAMP_KEY);
+    return localStorage.getItem(CORRIDOR_KEY);
   } catch {
     return null;
   }
@@ -273,7 +273,7 @@ async function clearKept(): Promise<void> {
   budget.reset();
   keptNow = null;
   try {
-    localStorage.removeItem(STAMP_KEY);
+    localStorage.removeItem(CORRIDOR_KEY);
   } catch {
     // As in stamp().
   }
@@ -427,7 +427,7 @@ export function copyCorridor(handOn: (kept: CorridorSnapshot) => Promise<void>):
 export function sweepCorridor(now: number = Date.now()): void {
   let due = true;
   try {
-    due = sweepDue(localStorage.getItem(STAMP_KEY), now);
+    due = sweepDue(localStorage.getItem(CORRIDOR_KEY), now);
   } catch {
     // Cannot tell: clear.
   }

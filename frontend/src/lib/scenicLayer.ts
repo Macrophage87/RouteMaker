@@ -19,7 +19,7 @@
  * changes a route or a stress rating. Written with createElement so a test renders it.
  */
 import { createElement as h, type ReactElement } from "react";
-import { FACILITIES, STRESS_TILE_LAYER, accessibilityOn, casingWidth, currentTiers, railWidth } from "../stressStyle.js";
+import { FACILITIES, STRESS_TILE_LAYER, accessibilityOn, casingWidth, closeIn, currentTiers, railWidth } from "../stressStyle.js";
 import { LayerSection } from "./layerSection.ts";
 import { withDarkPaint } from "./darkPaint.ts";
 import type { SightPlace } from "./places.ts";
@@ -36,7 +36,7 @@ export const SCENIC_PREF_KEY = "routemaker.scenicLayer";
 /**
  * The casing's teal: not a stress colour in any palette, not a facility rail's violet, not the route's blue nor a
  * mountain-bike level's colour (scenicLayer.test.ts). 5.47:1 on the base map's white roads and the bridges' label
- * halo, and 3:1 or more on every surface of the light base map (the lowest, scrub's green, 3.20:1; park 3.23:1).
+ * halo, and 3:1 or more on every surface of the light base map (the lowest, the water, 3.20:1; park 3.31:1).
  */
 export const SCENIC_COLOUR = "#0f766e";
 export const SCENIC_LINE_PX = 1.5;
@@ -66,7 +66,7 @@ export function scenicCasingLayer(sourceId = "stress", tiers = currentTiers(), s
     "source-layer": STRESS_TILE_LAYER,
     filter: SCENIC_FILTER,
     layout: { "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": SCENIC_COLOUR, "line-width": strong ? SCENIC_STRONG_LINE_PX : SCENIC_LINE_PX, "line-gap-width": scenicGap(tiers, strong) },
+    paint: { "line-color": SCENIC_COLOUR, "line-width": strong ? SCENIC_STRONG_LINE_PX : SCENIC_LINE_PX, "line-gap-width": closeIn(scenicGap(tiers, strong)) },
   });
 }
 

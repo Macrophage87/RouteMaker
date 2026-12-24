@@ -3,7 +3,7 @@
 [Index](README.md). All in `frontend/src/stressStyle.js` unless named. The map draws
 the stress tiles (`GET /tiles/stress/{z}/{x}/{y}.pbf`, `src/core/stress_tiles.py`) with
 a tile property `tier`. A road closed to cars at the ride time draws as tier 1 and a
-path (`tierAt`, `facilityAt`, `:664-667`).
+path (`tierAt`, `facilityAt`).
 
 ## Shapes: the same in every palette (`TIER_SHAPES`, `:52-63`)
 
@@ -17,7 +17,8 @@ Color is never the only cue: every tier differs in width and dash too.
 | 4 | High stress: busy, fast traffic | [8, 1] | 5 |
 | 5 Avoid | Avoid | [5, 1, 0.5, 1] (dash-dot, only Avoid) | 6.5 |
 
-Each line has a casing 1 px wider on each side (`CASING_EXTRA_PX`, `:1159-1164`). The
+These widths are for zoom 14 and 15 (Zoom rules, below).
+Each line has a casing 1 px wider on each side (`CASING_EXTRA_PX`). The
 accessibility switch (labeled High contrast) draws stronger: +0.5 px line, a casing 1.5 px a side, and the
 calm tiers' casings pushed to black or white (`STRONG_*`, `:202-203`; `tiersFor`,
 `:269-294`). The legend labels above are the legend's. The road panel's words are
@@ -42,17 +43,17 @@ Unpaved ways use a brown ramp per palette, darker for busier
 any other, gravel (`GRAVEL_PALETTES`; the owner, 2026-10-21), each with a dotted center mark (`UNPAVED_DASH`, `:1040`).
 A trail with no surface mapped is dashed [2, 1.5] (`UNKNOWN_SURFACE_DASH`, `:425`).
 
-**There is no dark-mode map palette.** `prefers-color-scheme: dark` restyles the panels
-(`frontend/src/styles.css:47`, `:77`, `:2291`), and the map keeps the palette chosen
-above.
+**The dark map keeps the palette.** Only a line that would not stand 3:1 off it gets a light casing
+(`DARK_MAP`, `onDarkMap`): pale red `#ffc4b8` for LTS 4, else white. The path rail is `#e6bdff` there and the
+protected one `#22b8cf`. The light map's ground is `lib/lightGround.ts`, stronger with the accessibility switch.
 
 ## Zoom rules
 
 | Zoom | What the tiles carry (`stress_tiles.py:20-50`, `:128-146`, `level_for` `:248-255`) | How it is drawn |
 |---|---|---|
-| 10-11 | Long traffic-free paths and trails only, and roads closed to cars at set times. z10 has a higher bar than z11 | Thinner: line x0.55 at z10, x0.75 at z11, rails x0.4 / x0.6, never under 1 px (`ZOOMED_OUT_*`, `:720-746`) |
-| 12-13 | The **ride layer**: long connected paths, calm roads in runs of 2 mi [3.2 km] or more, timed car-free roads. **No road at LTS 3 or above** ([layers.md](layers.md)) | Full width. On a table without `calm_run_m` (built before 391), the old busy level instead: paths plus LTS 3+ roads, drawn faint (40% opacity, 0.6 width, a dark edge; `FAINT`, `:748`) |
-| 14+ | Every segment | Busy roads solid from 14 (`SOLID_MIN_ZOOM`, `:696`). A busy road beside a separately mapped bikeway is hidden until 15 and faint after (`BESIDE_ROAD_MIN_ZOOM`, `:697`). Alleys from 16, faint (`ALLEY_MIN_ZOOM`, `:766`) |
+| 7-11 | Long traffic-free paths and trails, roads closed to cars at set times, the popular corridors and the calm streets that join them. z7-10 has a higher bar than z11 | Below z10 only named trails, the top popular class and roads closed to cars (`openingViewKeeps`). Thinner: line x0.7 at z7, x0.8 at z10, x0.9 at z11; a path's dark edge none below z10, 0.5 px at z10-11, its rail 1 px to z10, 1.5 px at z11 (`ZOOMED_OUT_WIDTHS`) |
+| 12-13 | The **ride layer**: long connected paths, calm roads in runs of 2 mi [3.2 km] or more, timed car-free roads. **No road at LTS 3 or above** ([layers.md](layers.md)) | Line at full width; edges and rails reach theirs at z14. On a table without `calm_run_m` (built before 391), the old busy level instead: paths plus LTS 3+ roads, drawn faint (40% opacity, 0.6 width, a dark edge; `FAINT`) |
+| 14+ | Every segment | Busy roads solid from 14 (`SOLID_MIN_ZOOM`). A busy road beside a separately mapped bikeway is hidden until 15 and faint after (`BESIDE_ROAD_MIN_ZOOM`). Alleys from 16, faint (`ALLEY_MIN_ZOOM`). A calm dead end with no bike facility or trail name is x0.6 wide at 60% opacity until 16, but with the accessibility switch (`DEAD_END`). Everything widens closer in: x1.25 at z16, x1.5 at z17, x1.8 at z18, the route too (`closeIn`) |
 
 The map asks for nothing past z14, and z15-16 draw from the z14 tile.
 
@@ -61,9 +62,10 @@ Other rules:
 - **Painted lanes on LTS 4 and Avoid** are not drawn unless the rider turns them on
   (`HIGH_STRESS_LANE_MIN_TIER = 4`, `:1214`; filter at `:962-966`; switch stored per
   device, `:1217-1256`).
-- Facility rails: path (purple, solid), protected (magenta, dashed), painted lane (light
-  purple, dotted) (`FACILITIES`, `:1192-1203`). An unpaved trail and a trail with no
-  surface get no path rail.
+- Facility rails: path (purple, solid), protected (teal, blocks), painted lane (light
+  purple, dotted) (`FACILITIES`). An unpaved trail with no trail name and a trail with no
+  surface get no path rail (`railSurface`).
+- A sidewalk is left to the route that rides it, unless it carries a trail's name (`hiddenSidewalk`).
 - Mountain-bike trails draw in their own not-for-routes look from z14 (`MTB_TRAIL`,
   `:880-905`; OWNER-DECISIONS 452a, 454).
 
@@ -77,7 +79,7 @@ every tier line) in `frontend/src/stressStyle.js`.
 
 - **Below zoom 15**, a half step draws exactly as its lower level (460.1: "The level
   below makes more sense"). 1.5 looks like LTS 1.
-- **From zoom 15, in the default and warm palettes**, a paved half step has colours of its own
+- **From zoom 15 (a calm dead end from 16), in the default and warm palettes**, a paved half step has colours of its own
   (`HALF_PALETTES`; the owner, 2026-10-30: "There's definitely room in the color spectrum where we
   are drawing routes to include half steps", and 2026-10-31: "today's orange should be 3.5 with 4 at
   some sort of red and 4.5 darkred"): its own line and edge over its lower level's width and
@@ -96,8 +98,8 @@ every tier line) in `frontend/src/stressStyle.js`.
   - 4.5: Avoid's dash-dot [5, 1, 0.5, 1] at LTS 4's width, in Avoid's base color. It is never
     drawn as Avoid (441k).
 - **A low-contrast dash gets a thin outline** on the dash only (458b): the colour-blind palette's
-  4.5 (Avoid's blue-black on LTS 4's dark red, about 1.6:1), white, at least 3:1 against both the
-  dash and the line (`HALF_OUTLINES`), checked in `frontend/src/halfSteps.test.ts` and in the
+  4.5 (Avoid's blue-black on LTS 4's dark red, about 1.6:1), white, and its 2.5 (LTS 3's orange on LTS 2's
+  blue, about 1.5:1 in the weakest color vision), navy, each at least 3:1 against both the dash and the line (`HALF_OUTLINES`), checked in `frontend/src/halfSteps.test.ts` and in the
   browser a11y suite (section 22). The outline is a layer under the dash, a pixel wider each
   side, with the dash pattern scaled to its own width; the route has one too.
 - Drawing rules use the lower level (461a), so painted-lane hiding follows the lower

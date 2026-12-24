@@ -1145,7 +1145,7 @@ tiles keep their format and are kept. Build the api and pipeline images together
 for any format change, so the weekly rebuild's pre-draw draws the same format. Then
 `SELECT version, count(*) FROM stress_tile_cache GROUP BY 1` shows only tags ending in
 `-v10"` (and the mass tags), and a z12 tile over downtown answers 200 with one. The rail
-stations draw from z8 over everything, so zoomed out the map is the paths
+stations draw from z10 (z8 until 2026-12-24) over everything, so zoomed out the map is the paths
 and the Metro and MARC stations; the app has station points, not rail lines.
 **The long trails (z7-11; z10-11 until 2026-10-21).** The owner, 2026-10-04: "Also zoomed out, can we
 stick to mostly the longer trails, it's getting messy." (OWNER-DECISIONS 375),
@@ -1191,8 +1191,8 @@ asphalt); on the 2026-10-03 extract it changes nothing, since every flagged
 drawn way is flagged by its relation. An unknown surface is paved. The bars
 are the named constants in `pipeline.schema` (`Z11_PAVED_RUN_MI` and its
 siblings). z7-10 (`core.stress_tiles.TRAILS`, z10's bars) and z11 (`TRAILS_NEAR`) are two levels, and the front end draws the lines and rails thinner
-there (`ZOOMED_OUT_SCALE` in `frontend/src/stressStyle.js`), never with a
-casing edge, a rail or an unpaved mark under a pixel.
+there (`ZOOMED_OUT_WIDTHS` in `frontend/src/stressStyle.js`). A path's dark edge is half a pixel at
+z10-11 and gone below; its rail, other edges and an unpaved mark are never under a pixel.
 
 **Short bridges** (the orchestrator's decision, not the owner's, after the
 Grist Mill Trail's two wooden bridges left holes in a paved trail at z11). A
@@ -2585,7 +2585,7 @@ for parking the bike; its card says "No bikes") or `unclear` (a bus agency that 
 taken as yes, its card says "Bike rule unclear"),
 which the map draws with its Rail stations switch (no switch of their own;
 `frontend/src/lib/transitStops.ts`, loaded on first use). Rail stations from zoom 10 (a box up to
-6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees); a wider box is a 400. Metro is
+6 degrees each way), bus stops too from zoom 15 (up to 0.3 degrees; the map asks from 16); a wider box is a 400. Metro is
 left out (the map draws it from `frontend/src/rail-data`), and the map leaves out any station within
 250 m of a Metro or Penn Line station it already draws. At most 2,000 stops an answer (`truncated`),
 rail first; the page asks for a box snapped to a grid (1 degree, 0.05 at bus zooms), cached an hour,
@@ -2732,7 +2732,20 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   - `WMATA_API_KEY`: Metrobus (the same key as above).
   - `SWIFTLY_API_KEY`: MDOT MTA's Light RailLink, Metro SubwayLink, LocalLink and Commuter Bus,
     and RTA Central Maryland (Swiftly's API key; its license asks for end-user terms, docs/SOURCES.md).
-  A key is sent only in its feed's header, never in a URL, a log line or a page.
+  - `MTA_BUS_API_KEY`: New York's buses. `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD` (both, or
+    it is off): NJ TRANSIT. No system uses these three until its area joins the map; the `live`
+    blocks to add then are in docs/SOURCES.md.
+  A key is sent only in its feed's header, never in a log line or a page, nor in a URL, except to
+  an agency that documents only an address parameter (`key_param`: the MTA's buses).
+- **NJ TRANSIT's token.** The name and password log in for a token that lasts about a day, shared by
+  every worker in the rows `njt-rail` and `njt-bus` of `bikeshare_feed_cache`, sealed under a subkey
+  of `KEY_ENCRYPTION_KEY` (`core.njt_token`). It is renewed at 23 hours, or when it is refused. Set the
+  account on one server only: the count is each server's own, and logins by hand add to it. At
+  most 8 logins are sent to each service in any 24 hours, failed ones included, the first two at
+  least 5 minutes apart and each further gap twice the last; until one succeeds the cards say
+  scheduled times. After correcting a wrong password, `DELETE FROM bikeshare_feed_cache WHERE key
+  IN ('njt-rail', 'njt-bus');` allows a login at once, but forgets the count: NJ TRANSIT allows 10
+  rail logins a day.
 - **Cache and limits.** Each feed is fetched only while someone opens a card, at most once every
   30 s per api worker (while one request refreshes a feed, the others are answered from its last
   reading), within 3 s from connecting to the last byte and 8 MB; a failed fetch, whatever the
@@ -2740,7 +2753,8 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
   3 min old is not shown live. A card waits at most 3.5 s for all its feeds, then shows what it
   has. An answer with live arrivals is kept 15 s (by the browser and by the page); each arrival
   carries its own time and the card counts the minutes when it draws them. Only the hosts and
-  ports in systems.json are fetched, over HTTPS, and a redirect to another host is refused (beta
+  ports in systems.json are fetched, over HTTPS, and a redirect to another host is refused, as is
+  any redirect of a login or other POST (beta
   egress: docs/BETA-RUNBOOK.md, "Outbound hosts").
 - **Kept:** each feed's last reading in each worker's memory, replaced every fetch; never the stop
   asked for or who asked. The log says `live arrivals: <system>: <why>` when a feed fails.
@@ -4547,6 +4561,9 @@ area goes to level 4, add its closure sources:
   county parks, trail groups, counties' and cities' road closures, the state DOT's district pages.
   The page must list its closures in plain HTML; list a bot-screened or script-drawn page as left
   out, with why. Give the page's final address: the agent follows no redirect to another host.
+  Read the site's robots.txt first, and leave out a page it bars to `RouteMaker-closures` or to
+  `Claude-User`: the agent passes the text to Claude (the owner, 2026-12-24). Bars on `ClaudeBot`
+  (his pick) and `Claude-SearchBot` (our reading of it), Anthropic's other crawlers, don't count.
 - **Work zones** (`core.workzones.FEEDS`): the state's WZDx feed, from the USDOT registry
   (<https://datahub.transportation.gov/resource/69qe-yiui.json>), with its license settled by the
   owner (docs/SOURCES.md, "Work zones"). Name it in `NAMES`, and in `SOURCE_STATES` with its

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CLIMBS_LAYERS } from "./climbs.ts";
 import { ROUTE_BOTTOM_LAYER } from "./railLayer.ts";
-import { RIDE_LABEL_LAYERS, applyRideLabelOrder, climbsTarget, labelHomes, rideLabelsTarget, setRideLabelOrder, type LabelHomes } from "./rideLabelOrder.ts";
+import { RIDE_LABEL_LAYERS, applyRideLabelOrder, climbsTarget, labelHomes, raiseNames, rideLabelsTarget, setRideLabelOrder, type LabelHomes } from "./rideLabelOrder.ts";
 
 // The order a ride's map has, bottom first: the base map's labels low, the overlay's trail names under them, the
 // shops' names, the place names, the water icons and the route over them, the station names and hazards on top.
@@ -155,4 +155,44 @@ test("the route's own names (lib/routeNames.ts) go up on top of the street names
   assert.deepEqual(map.layers, ["pois", "route-line", "roads_labels_minor", "roads_labels_major", "route-name", "rail-station-names", "route-hazard-marks"]);
   setRideLabelOrder(map, false, homes);
   assert.deepEqual(map.layers, start);
+});
+
+// The owner, 2026-12-24: a town's name, then a trail's, before the water, restroom and repair icons; never over a route.
+const PLAN = ["roads_labels_major", "pois", "places_subplace", "places_locality", "trail-name", "rail-stations", "repair-stands", "transit-rail-stops", "transit-stop-names", "route-casing", "route-line", "water-restrooms", "route-name", "stop-labels", "rail-station-names"];
+
+test("towns' and trails' names go over the water and repair icons, under the route's own names", () => {
+  const map = fakeMap(PLAN);
+  raiseNames(map, false, 11);
+  const at = (id: string) => map.layers.indexOf(id);
+  assert.deepEqual(map.layers.slice(at("route-name") - 3, at("route-name") + 1), ["places_locality", "trail-name", "transit-stop-names", "route-name"]);
+  // From the zoom the stations are named at, no name covers a station's own icon.
+  raiseNames(map, false, 12);
+  assert.deepEqual(map.layers.slice(at("places_locality"), at("route-name") + 1), ["places_locality", "trail-name", "transit-stop-names", "rail-stations", "transit-rail-stops", "route-name"]);
+  assert.ok(at("water-restrooms") < at("places_locality") && at("repair-stands") < at("places_locality"));
+  // In place, nothing moves: its own styledata does not set it off again.
+  const moves = map.moves;
+  raiseNames(map, false, 14);
+  assert.equal(map.moves, moves);
+  raiseNames(map, false, 11);
+  assert.ok(at("rail-stations") < at("places_locality"), "back out, the names are over the dots again");
+});
+
+test("with a route up, the towns' and trails' names go under it, and back after; a ride's own order wins", () => {
+  const map = fakeMap(PLAN);
+  const at = (id: string) => map.layers.indexOf(id);
+  raiseNames(map, false, 13);
+  raiseNames(map, true, 13);
+  for (const id of ["places_locality", "trail-name", "transit-stop-names"]) assert.ok(at(id) < at("route-casing") && at(id) > at("repair-stands"), id);
+  const before = [...map.layers];
+  const homes: LabelHomes = new Map();
+  setRideLabelOrder(map, true, homes);
+  assert.ok(at("trail-name") > at("water-restrooms"), "the ride's order");
+  setRideLabelOrder(map, false, homes);
+  assert.deepEqual(map.layers, before);
+  raiseNames(map, false, 13);
+  assert.ok(at("places_locality") > at("water-restrooms"));
+  // Before the route's layers are on the map there is nothing to go under.
+  const bare = fakeMap(PLAN.slice(0, 5));
+  raiseNames(bare, false, 13);
+  assert.equal(bare.moves, 0);
 });
