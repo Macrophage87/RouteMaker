@@ -1784,7 +1784,7 @@ hundred (under 300; `tests/test_mass_tiles.py`), on a table that has
 `mass_usable_width_m` (none on an older table), counted in the same run-row line.
 Measured read-only on the live 2026-10-03 table with a stand-in width (2026-10-05, load
 from another agent's run): the z10 tile over DC 1.0-3.0 s and about 100 KB, z11 0.8-6.2 s
-and 96 KB, z12 0.6 s and 73 KB, z13 0.3 s, z14 0.25 s; well inside the pre-draw's 20 s,
+and 96 KB, z12 0.6 s and 73 KB, z13 0.3 s, z14 0.25 s; well inside the pre-draw's 30 s,
 but a cold z7-11 can pass the 2 s on-request draw timeout and be answered 503 with
 Retry-After until the pre-draw has run. Format 2 (2026-10-05, 421, 422) works out the
 Wide open runs over the whole District in each z10-11 query: measured the same way,
