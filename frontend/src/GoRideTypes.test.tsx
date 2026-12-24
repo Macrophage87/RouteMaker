@@ -15,6 +15,9 @@ const site = (own: Answer = () => undefined): Answer => async (path, body: any) 
 const IN_DC = "#p=-77.03000,38.91000;-77.02000,38.92000&preset=default&v=2";
 const IN_WINCHESTER = "#p=-78.16000,39.18000;-78.17000,39.19000&preset=default&v=2";
 
+/** The page checks now and then that the stress tiles answer: always this tile, whatever the place. */
+const STRESS_CHECK = "/tiles/stress/12/1171/1566.pbf";
+
 const press = async (page: Page, name: string | RegExp) => click(await page.until(() => page.all("button", name)[0]));
 const preset = () => new URLSearchParams(window.location.hash.slice(1)).get("preset");
 const popup = (page: Page) => page.all("dialog", /^(Ride type|More rides)$/)[0];
@@ -40,7 +43,7 @@ test("where there is no bikeshare or transit they are not offered, and nothing a
   await press(page, "Ride type Everyday");
   await page.until(() => popup(page));
   assert.deepEqual(tileNames(), ["Everyday", "Calm", "Direct", "E-bike", "Cargo", "Walk"]);
-  assert.deepEqual(page.asked.slice(asked).map((r) => r.path), [], "the popup asks for nothing");
+  assert.deepEqual(page.asked.slice(asked).map((r) => r.path).filter((path) => path !== STRESS_CHECK), [], "the popup asks for nothing");
   assert.deepEqual(page.asked.filter((r) => r.path.startsWith("/api/coverage")).map((r) => r.path), ["/api/coverage"], "the same answer for everyone");
 });
 
