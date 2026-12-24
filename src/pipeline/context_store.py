@@ -12,8 +12,10 @@ fields that hold the same object hold the same object afterwards.
 
 A `Way` held by any field but `ways` is written as its id and read back as the way itself.
 
-Unpickling runs code, so a file is read only once the caller has checked its sha256 and that
-the code that wrote it is the code reading it (`checkpoint.save_point_problem`).
+Unpickling runs code. The caller has checked first that the file is the one its manifest records
+(`checkpoint.files_problem`) and that the code is what wrote it (the fingerprint). That finds
+damage, not tampering: whoever can write the file, or the bucket a cloud box takes it from, can
+write its manifest too.
 """
 
 from __future__ import annotations
@@ -42,105 +44,8 @@ LEVEL = 1
 WAYS = 50_000
 ENTRIES = 200_000
 
-# Every `RebuildContext` field is in SAVED or NOT_SAVED (tests/test_context_store.py), and
-# `save` refuses a context with a field in neither: a new field that was forgotten here would
-# otherwise come back empty and give a different map.
-SAVED = (
-    "aadt_by_way",
-    "aadt_raw_by_way",
-    "agency_prohibited",
-    "agency_prohibited_open",
-    "aisle_links",
-    "beach_node_list_ways",
-    "beach_path_ids",
-    "behind_gate_ways",
-    "beside_separate",
-    "bicycle_override_directions",
-    "bicycle_override_ways",
-    "bike_lanes_marked",
-    "border_nodes_by_way",
-    "bus_lane_by_way",
-    "button_nodes",
-    "calm_road_bike_sidewalks",
-    "campus_ways",
-    "capitol_ways",
-    "car_free_by_way",
-    "cbd_sidewalks",
-    "cemetery_ways",
-    "circle_park_ways",
-    "class_tags_by_way",
-    "corridor_report",
-    "dc_report_rows",
-    "destination_only",
-    "drawn_singletracks",
-    "facility_by_way",
-    "facility_shown_by_way",
-    "formula_by_way",
-    "golf_ways",
-    "hazard_inputs",
-    "mall_ways",
-    "military_through",
-    "military_ways",
-    "mountain_bike_ways",
-    "mtb_only",
-    "national_route_ways",
-    "no_bicycle",
-    "no_public_traffic_sidewalks",
-    "nps_ways",
-    "offroad_singletracks",
-    "override_report",
-    "overrides_read_at",
-    "own_track",
-    "pci_by_way",
-    "platform_nodes",
-    "platform_walks",
-    "private_path_ways",
-    "reference",
-    "reviewer_surface_by_way",
-    "road_attr_sources",
-    "road_disagreements",
-    "road_facts_by_way",
-    "route_blazes",
-    "route_names",
-    "routing_tags_by_way",
-    "scenic_routes",
-    "secured_missing",
-    "secured_through",
-    "secured_ways",
-    "separate_roads",
-    "short_links",
-    "short_links_mtb",
-    "short_paths_declutter",
-    "short_paths_hidden",
-    "side_streets",
-    "sidewalk_last_resort",
-    "sidewalk_links",
-    "sidewalk_rides",
-    "sidewalk_sets",
-    "sidewalk_sidepaths",
-    "singletracks",
-    "smoothing_report",
-    "speed_corrected",
-    "state_by_way",
-    "station_ways_in",
-    "street_links",
-    "street_rails",
-    "stress_by_way",
-    "track_ways",
-    "trail_link_sidewalks",
-    "trail_routes",
-    "trail_use_ways",
-    "use_sidepath_paths",
-    "volume_estimates",
-    "walk_bike",
-    "walk_links",
-    "way_routes",
-    "ways",
-    "wet_closed",
-    "wilderness_ways",
-    "works_ways",
-)
-
+# Every other `RebuildContext` field is saved. Add a new one here only if it is the attempt's own
+# (its budget, its handles, what it built) or is set again on a resume.
 NOT_SAVED = frozenset(
     {
         # Given by the caller or the settings; those that change the map are in the
@@ -339,14 +244,9 @@ class _WayBuilder:
 
 
 def _fields(context) -> list[str]:
-    names = [f.name for f in dataclasses.fields(context)]
-    unknown = sorted(set(names) - set(SAVED) - NOT_SAVED)
-    if unknown:
-        raise ContextNotSaved(
-            f"RebuildContext.{', '.join(unknown)}: neither saved nor listed as not saved "
-            "(pipeline.context_store)"
-        )
-    return [name for name in SAVED if name != "ways"]
+    """The fields to save but the ways, which go in rows of their own (`_way_rows`)."""
+    names = [field.name for field in dataclasses.fields(context)]
+    return [name for name in names if name not in NOT_SAVED and name != "ways"]
 
 
 def _values(context) -> Iterator[tuple[str, object]]:
@@ -362,7 +262,7 @@ def _values(context) -> Iterator[tuple[str, object]]:
 
 @stage_timing.step
 def save(context, path: Path, room: Callable[[], None] | None = None) -> dict:
-    """Write the context's SAVED fields to `path` (durable when this returns) and give its
+    """Write the context's fields but NOT_SAVED to `path` (durable when this returns) and give its
     size, sha256 and mtime. An error leaves no `path`."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -423,7 +323,7 @@ def _write(context, out) -> None:
 
 @stage_timing.step
 def load(context, path: Path) -> None:
-    """Set `context`'s SAVED fields (and `ways_by_id`) from `path`. Nothing is set unless the
+    """Set `context`'s saved fields (and `ways_by_id`) from `path`. Nothing is set unless the
     whole file was read."""
     with _no_cycle_collection(), gzip.open(path, "rb") as handle:
         found = _read(handle)

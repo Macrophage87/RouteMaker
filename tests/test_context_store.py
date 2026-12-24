@@ -44,29 +44,29 @@ def round_trip(context: RebuildContext, tmp_path: Path) -> RebuildContext:
     return loaded
 
 
-def test_every_context_field_is_saved_or_listed_as_not_saved() -> None:
-    """A field in neither would come back empty from a save point. Add a new one to SAVED if
-    a stage up to INJECT_TAGS sets it and a later one reads it; else to NOT_SAVED, under
-    the reason that fits."""
+def test_every_field_left_out_is_a_field() -> None:
+    """A name NOT_SAVED kept after its field was renamed would leave the new one saved."""
     names = {field.name for field in dataclasses.fields(RebuildContext)}
-    saved = set(context_store.SAVED)
-    assert len(saved) == len(context_store.SAVED)
-    assert not saved & context_store.NOT_SAVED
-    assert names - saved - context_store.NOT_SAVED == set(), "neither saved nor listed"
-    assert (saved | context_store.NOT_SAVED) - names == set(), "no such field"
+    assert context_store.NOT_SAVED - names == set(), "no such field"
 
 
-def test_a_context_with_a_field_nobody_listed_is_not_saved(tmp_path) -> None:
+def test_a_new_field_is_saved_unless_it_is_listed(tmp_path) -> None:
     @dataclasses.dataclass
     class Longer(RebuildContext):
-        forgotten: int = 0
+        added: int = 0
 
-    context = Longer(
-        source_pbf=tmp_path / "source.osm.pbf", work_dir=tmp_path, reference_dir=tmp_path
-    )
-    with pytest.raises(context_store.ContextNotSaved, match="forgotten"):
-        context_store.save(context, tmp_path / "context")
-    assert list(tmp_path.iterdir()) == []
+    def longer(**more) -> Longer:
+        return Longer(
+            source_pbf=tmp_path / "source.osm.pbf",
+            work_dir=tmp_path,
+            reference_dir=tmp_path,
+            **more,
+        )
+
+    context_store.save(longer(added=7), tmp_path / "context")
+    loaded = longer()
+    context_store.load(loaded, tmp_path / "context")
+    assert loaded.added == 7
 
 
 def test_every_field_of_a_way_comes_back(tmp_path) -> None:

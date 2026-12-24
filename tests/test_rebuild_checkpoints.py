@@ -1364,12 +1364,6 @@ def test_the_cheap_checks_refuse_another_runs_manifests_before_hashing(tmp_path)
     assert problem and "run key" in problem
 
 
-def test_the_store_and_the_local_checkpoints_share_one_run_key_rule() -> None:
-    from pipeline import checkpoint_store
-
-    assert checkpoint_store.RUN_KEY is checkpoint.RUN_KEY
-
-
 # --- T10: the stage order -----------------------------------------------------------------
 
 

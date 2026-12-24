@@ -896,8 +896,9 @@ def test_the_context_comes_back_as_it_was(env, monkeypatch, stage, chunk) -> Non
             facts = real(given, path, room)
             seen.append((given, context_store))
             context_store.load(loaded := dataclasses.replace(given), path)
-            seen[-1] = (given, loaded, {n: differs(getattr(given, n), getattr(loaded, n), n)
-                                        for n in context_store.SAVED})  # fmt: skip
+            names = ["ways", *context_store._fields(given)]
+            found = {n: differs(getattr(given, n), getattr(loaded, n), n) for n in names}
+            seen[-1] = (given, loaded, found)
             return facts
 
         monkeypatch.setattr(context_store, "save", saving)

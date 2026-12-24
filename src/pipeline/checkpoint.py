@@ -82,8 +82,7 @@ STEP_TABLE = "rebuild_step"
 MAX_TIMEOUT_RETRIES = 2
 GRAPH_MANIFEST = "routemaker-graph.json"
 # One rebuild's name across the jobs that work on it (CLOUD-REBUILD-PLAN, slices 1
-# and 3): lowercase letters, digits and hyphens, at most 64 characters, the same
-# rule as `checkpoint_store.validate_run_key`, which reads this one.
+# and 3): lowercase letters, digits and hyphens, at most 64 characters.
 RUN_KEY = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 BUILD_LOG = "build.log"
 BUILD_CONFIG = "build-config.json"
@@ -729,10 +728,6 @@ def before(name: str) -> tuple[str, ...]:
     return SAVE_POINTS[SAVE_POINTS.index(name) + 1 :]
 
 
-def discard_classification(work_dir: Path | str) -> bool:
-    return discard_save_point(work_dir, CLASSIFIED)
-
-
 def reset_checkpoints(work_dir: Path | str) -> bool:
     """Start fresh by hand: delete the checkpoint directory. The same switch an
     operator has by deleting the directory, as the extract's "delete the file to
@@ -871,16 +866,6 @@ def run_step(schema: str, name: str, work: Callable[[], object]) -> str:
             f"INSERT INTO {schema}.{STEP_TABLE} (name, result) VALUES (%s, %s)", [name, result]
         )
     return result
-
-
-def variant_pbf_facts(pbfs: Mapping[Variant, Path], hasher: Hasher) -> dict:
-    return {
-        variant.value: {
-            "size": Path(path).stat().st_size,
-            "sha256": hasher.sha256(path),
-        }
-        for variant, path in pbfs.items()
-    }
 
 
 def promoted_build_ids(tiles_dir: Path | str) -> set[str]:
