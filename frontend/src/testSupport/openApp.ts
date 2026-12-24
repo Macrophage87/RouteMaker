@@ -81,7 +81,7 @@ export async function openApp({ hash = "", stored = {}, mode, answer }: { hash?:
     throw new Error(`still not there after 10 seconds: ${look}`);
   };
   // Each opening's modules stay loaded (Node frees none) and hold some element of its page, and through that one all of
-  // it: 30 MB an opening. So the closed page is taken apart.
+  // it: 25 MB an opening. So the closed page is taken apart.
   const close = screen.unmount;
   const unmount = async () => {
     const page = [...screen.container.querySelectorAll("*")];
