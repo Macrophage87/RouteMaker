@@ -41,6 +41,8 @@ test("the credits are short source names, exactly these, OpenStreetMap first (OW
       "National Park Service, C&O Canal",
       "Great Allegheny Passage Conservancy",
       "Montour Trail Council",
+      // The Wilderness areas (scripts/build_wilderness.py), credited as they ask.
+      "Wilderness Connect, University of Montana",
       "Photon",
       "Capital Bikeshare",
       // v0.45.0: POGOH's docks in Pittsburgh (CC BY 4.0, the owner 2026-12-19), linked to the licence.
