@@ -11,7 +11,8 @@ asked for here.
   on as data (docs/SOURCES.md, "Capital Bikeshare").
 - `transit`: the squares, `STEP` degrees a side, near enough to a stop the planner has: `rail` and
   `bus` by bike (`BIKE_REACH_M` of a station, `transit.RIDE_TO_STOP_M` of a bus stop), `walk` to
-  either on foot (`transit.WALK_TO_STATION_M`, `transit.WALK_TO_STOP_M`). Each is rows of
+  either on foot (`transit.WALK_TO_STATION_M`, `transit.WALK_TO_STOP_M`). A ferry dock counts
+  as a station. Each is rows of
   squares as runs: {"1945": [-3853, 12]} is twelve squares from x -3853, y 1945 (a point's square
   is its degrees over `step`, rounded down).
 

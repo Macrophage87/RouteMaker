@@ -28,7 +28,7 @@ opens the live site in a WebView and gives Ride mode three native things while a
   home gesture) shrinks it to a picture-in-picture window showing the card's arrow, distance and street
   (`RidePip.java`, `frontend/src/RidePip.tsx`): on its own from Android 12, from `onUserLeaveHint` on Android 8 to 11.
   On transit the card (so the window too) shows the next train or bus's minutes while waiting, then the time and stops
-  to the stop to get off (`frontend/src/lib/transitCard.ts`), with a train or bus picture (`rm_arrow_train`, `rm_arrow_bus`).
+  to the stop to get off (`frontend/src/lib/transitCard.ts`), with a train, bus or ferry picture (`rm_arrow_train`, `rm_arrow_bus`, `rm_arrow_ferry`).
   Android's per-app "Picture-in-picture" setting turns it off; no new permission.
 - **A tone and a buzz** (v0.27.0 site and app; the owner, 2026-11-13: "All three, no new switches"). The same
   plugin plays the phone's own short beep just before each spoken turn cue (two shorter beeps before

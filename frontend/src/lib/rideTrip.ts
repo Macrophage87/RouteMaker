@@ -283,7 +283,10 @@ export function stepText(step: TransitStep): string {
   if (language() === "en" || language() === "es" || step.parks_bike) return step.text;
   const m = Math.max(1, Math.round(step.seconds / 60));
   // The server words the step in the language too: read it back to its English to find the elevator.
-  const lift = /\bby the elevator\b/.test(englishOf(step.text) ?? step.text);
+  const english = englishOf(step.text) ?? step.text;
+  const lift = /\bby the elevator\b/.test(english);
+  // A ferry's dock (core.transit Leg.dock): no station to go into, and the server's words are short already.
+  if (english.startsWith("Allow ")) return step.text;
   switch (step.mode) {
     case "walk":
       return step.to ? t("Walk {m} min to {place}.", { m, place: step.to }) : t("Walk {m} min.", { m });

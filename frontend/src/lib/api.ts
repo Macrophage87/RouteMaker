@@ -605,8 +605,8 @@ export interface BikeshareEnding {
  */
 /** One step of a transit plan (core.transit, POST /api/route's `transit.steps`). */
 export interface TransitStep {
-  /** A transit leg's mode is its system's: `metro` (WMATA), `rail` (MARC), `light-rail`, `subway`, `bus`. */
-  mode: "ride" | "take" | "bikeshare" | "walk" | "enter" | "exit" | "metro" | "rail" | "light-rail" | "subway" | "bus";
+  /** A transit leg's mode is its system's: `metro` (WMATA), `rail` (MARC), `light-rail`, `subway`, `bus`, `ferry`. */
+  mode: "ride" | "take" | "bikeshare" | "walk" | "enter" | "exit" | "metro" | "rail" | "light-rail" | "subway" | "bus" | "ferry";
   /** The step in one sentence, US units first, as it is read aloud. */
   text: string;
   seconds: number;
