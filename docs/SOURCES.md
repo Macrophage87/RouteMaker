@@ -652,7 +652,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   `52c7896cdfab4660a595e6f6a7ef0e4d`, redrawn yearly from the agencies' own boundaries. Fetched
   2026-12-24 by `scripts/build_wilderness.py`: the 36 areas that touch the map's areas, simplified
   to about 5 m in `src/core/geodata/wilderness.geojson` (the rebuild's rule,
-  `restricted_areas.wilderness_closures`) and about 10 m in
+  `restricted_areas.wilderness_closures`; its `boxes` are the map boxes asked for) and about 10 m in
   `frontend/src/amenity-data/wilderness.json` (the map).
 - Licence: "This data is available for public use of any kind. Crediting Wilderness Connect is
   requested."
@@ -908,7 +908,8 @@ No credit: nothing from these is used.
   fetched from `prd-tnm.s3.amazonaws.com` by the rebuild's ELEVATION stage); the
   climb, the effort model and the Hills slider. Retrieved by each rebuild's ELEVATION
   stage, which records the tiles and their dates in its run's log; never fetched on the
-  development host (docs/OPERATIONS.md says why).
+  development host (docs/OPERATIONS.md says why). A cell USGS does not publish (open sea) is
+  written as sea level, 0 m.
 - Dataset: 3DEP 1/3 arc-second DEM (about 33 ft (10 m) a pixel), the one-degree cells over every box
   of the areas a deployment serves (the home box first took n40w078, n40w077, n39w078, n39w077; the
   plan lists them all, `scripts/build_contours.py --print-plan`) at

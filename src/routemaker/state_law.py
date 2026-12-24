@@ -332,7 +332,7 @@ PLACE_LAW: dict[str, StateLaw] = {
             statutory_urban_mph=(25.0, 25.0),
             statutory_other_mph=(25.0, 25.0),
             everywhere_mph=25.0,
-            source="N.Y. Veh. & Traf. Law 1642; 34 RCNY 4-06; "
+            source="N.Y. Veh. & Traf. Law 1642; "
             "https://portal.311.nyc.gov/article/?kanumber=KA-01368",
         ),
         StateLaw(
