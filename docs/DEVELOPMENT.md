@@ -9993,6 +9993,12 @@ the kind's gap, so a patchy signal does not hold the other kind back. Where they
   ETag (the archive refreshed under the same name) empties the store. Outside a ride with nothing kept,
   the store is never touched: a first IndexedDB open takes about a second, and a header refusal held
   back that long kept MapLibre's style from loading in the browser suite.
+  A page opened again within the day with no signal reads what the ride left (its stamp says there is
+  some), before Resume. The prefetch reads with an archive of its own (`rideArchive`), so the header and
+  directories the map had read before the ride are kept too.
+* The base map after a lost signal: pmtiles' cache keeps a failed header or directory for good, so ours
+  forgets it (`AskAgainCache`), and `lib/baseMapRetry.ts` asks again for the file or the tiles that
+  failed: at once when the phone is online or the page in view again, else after 5 s, doubling to a minute.
 * Glyphs (the style's Latin stacks, `fontStacks`, ranges 0-255, 256-511 and 8192-8447) and the sprite:
   fetched once into the browser's HTTP cache, which the edge lets keep them a day
   (`/basemap/fonts/*`, `/sprites/*`: `private, max-age=86400`) and which answers MapLibre's own
