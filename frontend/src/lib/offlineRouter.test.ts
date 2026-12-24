@@ -92,6 +92,35 @@ test("a one-way street is not ridden against its direction", () => {
   assert.equal(usesCol1Down, false);
 });
 
+test("a stretch marked closed is never ridden, and with no other way there is no way back", () => {
+  const g = grid(6, 4);
+  const onRow0 = (line: LonLat[], from: number, to: number) =>
+    line.slice(1).some((p, i) => {
+      const [a, b] = [line[i], p].map((q) => (q[0] - LON) / M_LON).sort((x, y) => x - y);
+      return Math.abs(p[1] - LAT) < 1e-6 && Math.abs(line[i][1] - LAT) < 1e-6 && b > from && a < to;
+    });
+  // On Row 0 at 180 m, closed from 210 to 360 m: Col 1 at 200 m, just before it, stays open.
+  const closed = [[at(210, 0), at(360, 0)]];
+  assert.ok(onRow0(offlineWayBack(g, CALM, at(180, 0), PLANNED, 360)!.line, 211, 359), "unmarked, straight on");
+  const round = offlineWayBack(g, CALM, at(180, 0), PLANNED, 360, closed);
+  assert.ok(round);
+  assert.ok(!onRow0(round.line, 211, 359), "round it");
+  assert.equal(round.turns[0].street, "Col 1");
+  assert.ok(round.joinAtM >= 460);
+  // Mid-block with the closed stretch ahead: back the way the rider came. Already in it: the same.
+  for (const east of [270, 320]) {
+    const back = offlineWayBack(g, CALM, at(east, 0), PLANNED, 450, [[at(300, 0), at(450, 0)]]);
+    assert.ok(back && !onRow0(back.line, 325, 449), String(east));
+  }
+  // One street and nothing beside it.
+  assert.equal(offlineWayBack(grid(6, 1), CALM, at(180, 0), PLANNED, 360, closed), null);
+  // A road over or under it, with no junction there, stays open.
+  const over: CorridorGraph = { ...grid(6, 1), names: ["Row 0", "Bridge"] };
+  over.nodes = [...Array.from(over.nodes), ...[at(180, -150), at(300, -150), at(300, 150), at(1000, 150)].flatMap((p) => p.map((d) => Math.round(d / GRAPH_DEG)))];
+  over.edges = [...Array.from(over.edges), 0, 6, 235, 2, 0, 1, 6, 7, 120, 2, 0, 1, 7, 8, 300, 2, 0, 1, 8, 9, 700, 2, 0, 1, 9, 5, 150, 2, 0, 1];
+  assert.ok(offlineWayBack(over, CALM, at(180, 0), PLANNED, 360, closed));
+});
+
 test("too far from any road, or past the end of the line, there is no way back", () => {
   const g = grid(3, 3);
   assert.equal(offlineWayBack(g, CALM, at(200, 2000), PLANNED, 0), null);

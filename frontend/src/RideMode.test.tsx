@@ -497,6 +497,60 @@ for (const { has, network, pack, early, read, found } of [
     }));
 }
 
+/** A Street alone, with nothing beside it. */
+const ONE_STREET = { ...STREETS, edges: Array.from({ length: 26 }, (_, c) => [c, c + 1, 200, 2, 0, 0]).flat() };
+for (const { has, network } of [
+  { has: "a map with no other street", network: ONE_STREET },
+  { has: "no map", network: false },
+]) {
+  test(`Go round with no signal and ${has}: no way round is said, never the way to the line the rider is on, and it is asked again as the signal returns`, async () => {
+    const r = await viaRide({ network });
+    try {
+      await r.rideEast(0, 1000);
+      r.loseSignal();
+      await click(r.screen.button(ROAD_CLOSED_NAME));
+      await r.settle();
+      assert.match(r.screen.text(), /No way round found\. No signal: the planned route is still shown\./);
+      assert.doesNotMatch(r.screen.text(), /The planned route is [\d.]+ (feet|ft)/);
+      assert.ok(await r.signalBack(), "asked again");
+      assert.match(r.screen.text(), /New route found\./);
+      // Found: nothing more is owed.
+      assert.equal(await r.signalBack(), undefined);
+    } finally {
+      r.done();
+    }
+  });
+}
+
+test("Go round with no signal: the way round found on the phone keeps off the stretch marked closed", async () => {
+  const r = await viaRide({ network: true });
+  try {
+    await r.rideEast(0, 1170);
+    r.loseSignal();
+    await click(r.screen.button(ROAD_CLOSED_NAME));
+    await r.settle();
+    assert.ok(r.screen.text().includes(REPLAN_OFFLINE));
+    await r.fix(along(1170), 270);
+    assert.match(r.screen.text(), /0.1 mi.*Right onto Cross St/);
+  } finally {
+    r.done();
+  }
+});
+
+test("Go round with no signal, the closed stretch ridden past: nothing is asked as the signal returns", async () => {
+  const r = await viaRide();
+  try {
+    await r.rideEast(0, 1000);
+    r.loseSignal();
+    await click(r.screen.button(ROAD_CLOSED_NAME));
+    await r.settle();
+    await r.rideEast(1015, 1210);
+    assert.equal(await r.signalBack(), undefined);
+  } finally {
+    r.done();
+  }
+});
+
 test("on a rough route as the signal returns, no route from the server: the ride goes on as it is, nothing said", async () => {
   const r = await viaRide({ offline: true, noRouteToEnd: true });
   try {
