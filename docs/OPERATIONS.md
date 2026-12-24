@@ -5045,7 +5045,10 @@ It draws every box of the areas the deployment serves, the same `RM_COVERAGE_ARE
 reads (unset: the home box alone): the home box, each joined area's boxes from
 `src/config/areas/<name>.json`, and Southwest Florida's box. Each box is mosaicked, clipped and traced
 on its own (two areas far apart never make one raster), and every box's lines go into the one archive.
-A cell 3DEP does not publish (open water, such as the Gulf off Florida) is skipped. `--print-plan`
+A cell 3DEP does not publish (open sea, or land abroad it does not cover) is skipped, in any area,
+only when the bucket's own listing of its folder is empty while Washington's (n39w078) is not; any
+other refused or failed request stops the run, so a passing build never ships a hole. The run ends by
+naming the cells it skipped: read them, since one on U.S. land has no lines there. `--print-plan`
 with the same `RM_COVERAGE_AREAS` (or `--areas`) lists the boxes and cells. From the repository root:
 
 ```sh
@@ -5079,8 +5082,8 @@ build host (2026-10-11, `--memory 2g`, for the v0.5.0 rebuild) took 36 minutes, 
 wrote a 127,728,145-byte archive.
 With all three areas (`dc-baltimore,virginia,southwest-florida`, about 16 cells once the Gulf's are
 skipped) the figures grow in step: **about 7 to 8 GB to download and about 20 GB free at the peak**
-(every box's clipped DEM and line files stay until the end), and one to two hours. Only Southwest
-Florida may lack cells (open sea); a cell missing anywhere else stops the run.
+(every box's clipped DEM and line files stay until the end), and one to two hours.
+Lines are traced to 14,500 ft, enough for the lower 48; levels with no ground cost no measurable time.
 GDAL streams the DEM in blocks; give the container 2 GB. Check the result:
 
 ```sh
@@ -5953,7 +5956,10 @@ the first host to run it is the first test of it.
    rather than refilled. It is also the stage with the most external surface: the
    3DEP fetch has never been executed in this environment — the host is blocked
    from that bucket — so a first host should expect to debug it before it expects
-   it to work.
+   it to work. A cell 3DEP does not publish (open sea), proved by the bucket's own
+   listing, gets a tile of zeros (sea level) and a WARNING naming it; any other failed
+   download stops the rebuild. The zeros are kept: if the cell named is on land, or
+   USGS publishes it later, delete that `.hgt` file and the next rebuild asks again.
 
    Budget eight hours per attempt (`REBUILD_TIMEOUT_S`). An attempt that runs out
    is abandoned unless it wrote a checkpoint, in which case it is retried and
@@ -9874,6 +9880,8 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   (docs/SOURCES.md, "Federal wilderness boundaries"); the rebuild fails without it. Refresh them
   when a map area is added, and yearly: `python3 scripts/build_wilderness.py` (`--check` writes
   nothing; it refuses to drop an area without `--allow-fewer`), then commit both files it writes.
+  The file records the boxes it was built over (`boxes`): `manage.py rebuild_preflight` refuses a
+  build with a map area outside them, and `tests/test_build_wilderness.py` a commit that adds one.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not
