@@ -44,6 +44,7 @@ import {
   buildStyle,
   stressTileTemplate,
 } from "./lib/mapStyle.ts";
+import { mapDrawn } from "./lib/mapDrawn.ts";
 import { bundledFace } from "./lib/mapGlyphs.ts";
 import { mapGlyphRequest } from "./lib/mapGlyphAssets.ts";
 import { fontStacks } from "./lib/corridor.ts";
@@ -874,6 +875,7 @@ export function MapView(props: Props) {
       transformRequest: mapGlyphRequest,
     });
     mapRef.current = map;
+    map.once("idle", mapDrawn);
     let disposed = false;
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right");
     // The compass only while the map is turned (intuitiveness review, 2026-11-21): one fewer button the rest of the time.

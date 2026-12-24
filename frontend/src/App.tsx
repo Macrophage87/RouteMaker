@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from "react";
-// Parts loaded on first use, and in the background once idle (app/later.tsx): `later(...)` below, a dialog's kept mounted by <Once>.
+// Parts loaded on first use, and in the background once the map has drawn (app/later.tsx): `later(...)` below, a dialog's kept mounted by <Once>.
 import { Once, later, usePreloadLater } from "./app/later.tsx";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { type Frame, type LineEdit, type StressAvailability } from "./MapView.tsx";
@@ -340,7 +340,7 @@ type OfflinePlanLib = typeof import("./lib/offlinePlan.ts");
 let offlineLib: OfflinePlanLib | null = null;
 const loadOfflinePlan = () => import("./lib/offlinePlan.ts").then((m) => (offlineLib = m));
 
-// Ride mode, its graphs and its detours: loaded on first use, and once the page is idle. What App needs at Start (the
+// Ride mode, its graphs and its detours: loaded on first use, and once the map has drawn. What App needs at Start (the
 // voice's unlock inside the press, the start and end sentences) is in rideStart.ts. A Start or Resume before the code
 // is in waits for it (beginRide, resumeLeft), so a ride never shows without its screen.
 const RideMode = later(() => import("./RideMode.tsx").then((m) => m.RideMode));
@@ -593,7 +593,7 @@ const ignore = () => undefined;
 const OUTSIDE_NOTICE = t("That point is outside the area this map covers.");
 
 export function App() {
-  // The parts loaded on first use start arriving once the first screen is up (app/later.tsx).
+  // The parts loaded on first use start arriving once the map has drawn (app/later.tsx).
   usePreloadLater();
   // The road's panel is asked for at once, not when idle, and stays mounted from then on (closed), as it was before it
   // was split out: a tap or long press then opens it straight away (the first-load budget keeps it out of App, v0.39.0).

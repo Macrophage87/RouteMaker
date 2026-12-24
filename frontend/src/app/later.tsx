@@ -1,14 +1,15 @@
 /**
  * The parts of the app a first open does not need (Ride mode, Roam, the review tools, Share live's QR code, the share
  * card, a ride's riders), loaded on first use instead of with App (backlog 2026-11-12, performance 3), and in the
- * background once the page is idle, so the first use seldom waits. Each is still in the service worker's precache
- * (/assets/*, sw/swCore.mjs), so the installed app and offline riding are unchanged.
+ * background once the map has drawn (lib/mapDrawn.ts) and the page is idle, so the first use seldom waits. Each is
+ * still in the service worker's precache (/assets/*, sw/swCore.mjs), so the installed app and offline riding are unchanged.
  *
  * A part whose code does not arrive (offline with no service worker, or a release replaced the files) shows nothing
  * and is asked for again when the connection comes back, the page is shown again, or after half a minute: never an error that would take
  * the page, or a ride, down with it.
  */
 import { createElement, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { afterMapDrawn } from "../lib/mapDrawn.ts";
 
 type Loader = () => Promise<unknown>;
 /** A part that did not arrive is asked for again after this long, at most (our default, unmeasured). */
@@ -79,9 +80,9 @@ function whenIdle(run: () => void): void {
   else setTimeout(run, 2_000);
 }
 
-/** App's hook: the later parts load once the first screen is up. */
+/** App's hook: the later parts load once the map has drawn (lib/mapDrawn.ts). */
 export function usePreloadLater(): void {
-  useEffect(() => preloadLater(), []);
+  useEffect(() => afterMapDrawn(preloadLater), []);
 }
 
 /**

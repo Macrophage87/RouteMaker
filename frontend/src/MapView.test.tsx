@@ -18,6 +18,7 @@ export class Map {
     return new Proxy(this, { get: (map, name) => (name in map ? map[name] : name === "then" ? undefined : () => undefined) });
   }
   on(type, layer, run) { (this.heard[type] ??= []).push(run ?? layer); return this; }
+  once(type, run) { const first = (event) => { this.off(type, first); run(event); }; return this.on(type, first); }
   off(type, layer, run) { this.heard[type] = (this.heard[type] ?? []).filter((h) => h !== (run ?? layer)); return this; }
   fire(type) { for (const run of [...(this.heard[type] ?? [])]) run({ type, target: this }); }
   addControl(control) { this.box.append(control.onAdd(this)); }
@@ -65,6 +66,7 @@ registerHooks({
   },
 });
 const { MapView } = await import("./MapView.tsx");
+const { afterMapDrawn } = await import("./lib/mapDrawn.ts");
 const { maps } = (await import("maplibre-gl")) as unknown as { maps: StandIn[] };
 interface StandIn {
   zoom?: number;
@@ -110,6 +112,19 @@ test("a route that comes before the map is ready gets its docks, transit steps, 
   assert.equal(screen.all("img", /Union Station/).length, 1);
   assert.equal(screen.container.querySelectorAll(".light-marker").length, 1);
   assert.match(screen.container.querySelector(".departure-label")?.textContent ?? "", /MARC/);
+});
+
+test("the background downloads wait for the map's first idle, not only its load", async () => {
+  let started = 0;
+  afterMapDrawn(() => (started += 1));
+  await render(<MapView {...propsWith({})} />);
+  const map = maps[maps.length - 1];
+  await act(async () => map.fire("load"));
+  assert.equal(started, 0, "its tiles are still coming");
+  await act(async () => map.fire("idle"));
+  assert.equal(started, 1);
+  await act(async () => map.fire("idle"));
+  assert.equal(started, 1, "once");
 });
 
 /** The map with an accuracy circle from the start, `move` to give it another, and the circle now on the map. */
