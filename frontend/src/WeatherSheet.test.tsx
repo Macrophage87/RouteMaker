@@ -210,7 +210,7 @@ test("rain in the last day shows in the summary, and standing water as a line", 
     if (at > base - 6 * HOUR && at <= base - 2 * HOUR) c.rain_in[i] = 0.1;
   });
   const { screen } = await sheet(c);
-  assert.match(screen.text(), /Standing water likely: 0\.4 in of rain, ended/);
+  assert.match(screen.text(), /Standing water likely: 0\.4 in of rain in the last day, ended/);
   assert.match(screen.text(), /Rain in the last day\s*0\.4 in, ended \d+:\d\d [AP]M/);
 });
 

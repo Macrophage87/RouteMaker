@@ -410,7 +410,7 @@ test("the corker reading: the corkers and junctions held at once, the ride size 
   assert.match(words, /About 8 corkers for the ride: 2 times the most held at once, so they can leapfrog ahead\./);
   // How they are counted is in How these are worked out, not the summary (the 2026-10-28 audit, P6).
   assert.doesNotMatch(words, /for each approach lane/);
-  assert.match(CORKER_METHOD, /^1 corker for each approach lane of the busy road, or 1 lane where not known\. At a traffic signal: 1 for each approach \(2 approaches, 1 on a one-way road\)\./);
+  assert.match(CORKER_METHOD, /^1 corker for each approach lane of the busy road \(counted as 1 lane where not known\)\. At a traffic signal: 1 for each approach \(2 approaches, 1 on a one-way road\)\./);
   const charts = readFileSync(new URL("../MassRideCharts.tsx", import.meta.url), "utf8");
   const fold = charts.slice(charts.indexOf('<details className="pc-source-fold">'), charts.indexOf('<details className="pc-table-fold">'));
   assert.match(fold, /HOLD_PROPOSAL/);

@@ -261,7 +261,7 @@ test("rain in the day before leaving: standing water while it lies, soft dirt tr
   const sheet = rideWeather(report(wet), POINTS, START, PACE);
   const line = sheet.issues.find((i) => i.kind === "wet");
   assert.ok(line && line.rank === 12, "before Start too");
-  assert.match(line.text, /^Standing water likely: 0\.4 in of rain, ended 9:00 AM$/);
+  assert.match(line.text, /^Standing water likely: 0\.4 in of rain in the last day, ended 9:00 AM$/);
   assert.match(line.about ?? "", /^Fenders/);
   assert.deepEqual(sheet.summary.find((r) => r.kind === "past"), { kind: "past", label: "Rain in the last day", value: "0.4 in, ended 9:00 AM" });
   // The same rain on a drying day (0.05 in an hour of ET0): little lies, the dirt stays soft.

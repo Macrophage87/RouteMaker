@@ -79,7 +79,7 @@ test("with the overlay off, or before the map has a zoom, there is no notice", (
 
 test("the standing hint names the zooms from STRESS_ZOOMS and the zoom the map is at", () => {
   const hint = stressZoomHint(12.7);
-  assert.ok(hint.startsWith(`${ZOOMED_OUT} Named paved trails: from zoom 10 if 5.0 mi (8.0 km) or longer, zoom 11 if 2.5 mi (4.0 km).`));
+  assert.ok(hint.startsWith(`${ZOOMED_OUT} Named paved trails: at zoom 11 if 2.5 mi (4.0 km) or longer, farther out if 5.0 mi (8.0 km).`));
   assert.ok(hint.includes("Unpaved ones need a longer run, or a regional bike route."));
   // Since 2026-12-24, past zoom 10 only the named trails and top corridors show.
   assert.ok(hint.includes("Below zoom 10: only named trails and the main corridors."));

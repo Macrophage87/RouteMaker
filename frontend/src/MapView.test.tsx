@@ -292,7 +292,7 @@ test("closure signs that would overlap are one with a count and a spoken name, r
   assert.match(document.activeElement?.getAttribute("aria-label") ?? "", /Church St/);
 });
 
-test("a closure's card reads what is closed, until when, what the route does, then the source; a park notice folds only its end", async () => {
+test("a closure's card reads what is closed, until when, what the route does, then the source; a park notice shows its whole text", async () => {
   const closure = { id: "a", source: "ddot", source_name: "DDOT", url: "https://ddot.dc.gov/", kind: "closed", severity: "red", title: "Church St: closed", road: null, when_text: "Closed through Dec 28", start: null, end: null,
     effect: "routed_round", delay_s: 240, effect_text: "Detour adds about 4 min", can_bypass: true, bypassed: false, from_m: null, to_m: null, point: [-77.04, 38.91], line: [] };
   const rest = "Check the park's calendar for changes to ranger programs and locations.";
@@ -306,10 +306,7 @@ test("a closure's card reads what is closed, until when, what the route does, th
   const road = await card("button.closure-red");
   assert.deepEqual([...road.children].map((e) => e.textContent), ["Road closed through Dec 28", "Church St", "Detour adds about 4 min", "Source: DDOT", "Route through anyway"]);
   const park = await card("button.closure-park");
-  const fold = park.querySelector("details")!;
-  assert.equal(fold.open, false);
-  assert.equal(fold.querySelector("p")!.textContent, rest);
-  assert.ok([...park.children].some((e) => e.textContent === "Beach Drive is closed until Jan 4."));
+  assert.ok([...park.children].some((e) => e.textContent === `Beach Drive is closed until Jan 4. ${rest}`));
 });
 
 test("the accessibility switch, turned with the map open, makes the names larger at once and back; a ride keeps its own sizes", async () => {
