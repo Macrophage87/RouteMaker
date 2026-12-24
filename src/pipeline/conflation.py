@@ -98,6 +98,8 @@ SOURCE_PRECEDENCE = ("locality", "state", "osm")
 # killed when it passes. tests/conftest.py puts both back after every test.
 WORKERS = 1
 DEADLINE: float | None = None
+# How many lines a forked worker of `conflate_blocks` keeps ready to measure (`_prepare`).
+PREPARED_LINES_KEPT = 5_000
 
 
 def set_workers(count: int, deadline: float | None = None) -> None:
@@ -733,6 +735,21 @@ class _PreparedFeature:
         return fraction, span, mean_distance, ranked
 
 
+def _prepare(
+    prepared: dict[int, _PreparedFeature],
+    position: int,
+    line: Sequence[tuple[float, float]],
+    tolerance_m: float,
+    view: WayView,
+) -> None:
+    """Make the line at `position` ready to measure. Where `view` is in order of
+    place, a full table is mostly lines the worker has gone past, so it is emptied; in any
+    other order each line may be wanted again at any time, and all are kept."""
+    if view.reordered and len(prepared) >= PREPARED_LINES_KEPT:
+        prepared.clear()
+    prepared[position] = _PreparedFeature(line, tolerance_m)
+
+
 class _FeatureIndex:
     """Which features lie within a distance of a line's bounding box.
 
@@ -1316,7 +1333,7 @@ def share_with_carriageways(
     the other would stay LTS 3 "for want of a count" (OWNER-DECISIONS 429).
 
     So a way rejected for a count line keeps it when the way is one carriageway
-    of a divided road (`carriageway_ids`, from `routemaker.divided.carriageways`),
+    of a road drawn as two (`carriageway_ids`, from `routemaker.divided.count_sides`),
     it has no count of its own, and the way that took that stretch is a
     carriageway of the same street (`names`, compared without the quadrant).
     Each carriageway then carries the road's count, which is a statement about
@@ -1445,7 +1462,8 @@ def conflate_blocks(
     street all the time (a parking aisle, a driveway, an alley behind the
     houses) and is not that street. Measured on Baltimore, where the unnamed
     service ways beside streets took 118 miles of the street's 25 mph. A block of a
-    name-required layer (`agency_roads.NAME_REQUIRED_AGENCIES`) holds every way to that.
+    name-required layer (`agency_roads.NAME_REQUIRED_AGENCIES`) holds every way to that, or
+    to the same street-type words (`same_street_types`).
 
     `name_free` is the ways a block naming a different street does *not* veto;
     every other way may not take such a block. A frontage road lies beside a
@@ -1475,7 +1493,7 @@ def conflate_blocks(
     """
     veto = name_free is not None
     index = _FeatureIndex(features, max_separation_m)  # type: ignore[arg-type]
-    prepared: list[_PreparedFeature | None] = [None] * len(features)
+    prepared: dict[int, _PreparedFeature] = {}
 
     matched: dict[int, tuple[BlockShare, ...]] = {}
     coverage: dict[int, float] = {}
@@ -1529,15 +1547,18 @@ def conflate_blocks(
         agreement: dict[str, bool | None] = {}
         for position in near:
             feature = features[position]
-            if prepared[position] is None:
-                prepared[position] = _PreparedFeature(lines[position][1], max_separation_m)
+            if position not in prepared:
+                _prepare(prepared, position, lines[position][1], max_separation_m, view)
             measured = prepared[position].measure(probes, box)
             if measured is None:
                 continue
             agrees = names_agree(way_name, feature.facts.name)
             if agrees is not True and (
                 view.has("required", at, way_id)
-                or feature.facts.agency in agency_roads.NAME_REQUIRED_AGENCIES
+                or (
+                    feature.facts.agency in agency_roads.NAME_REQUIRED_AGENCIES
+                    and not agency_roads.same_street_types(way_name, feature.facts.name)
+                )
             ):
                 continue
             if veto and agrees is False and (vetoed or not _freeway_block(feature)):
@@ -1963,7 +1984,8 @@ def _covered_blocks(
             along = [False] * len(probes)
             for position in index.near(coordinates):
                 if position not in prepared:
-                    prepared[position] = _PreparedFeature(matched_lines[position][1], tolerance_m)
+                    line = matched_lines[position][1]
+                    _prepare(prepared, position, line, tolerance_m, block_lines)
                 measured = prepared[position].measure(probes, box)
                 if measured is None:
                     continue

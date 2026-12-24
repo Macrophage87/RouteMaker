@@ -44,6 +44,9 @@ export interface SavedInputs {
   dials: Partial<Dials>;
 }
 
+/** Where a route starts and ends. */
+export type Ends = [LonLat, LonLat];
+
 /** A saved route's row figures (core.route_sketch): its line's shape, climb and quiet share, each null where not known. */
 export interface SavedFigures {
   /** The line as whole-number points in a 100-wide square, north up; drawn by RouteSketch.tsx. */
@@ -51,6 +54,10 @@ export interface SavedFigures {
   climb_m: number | null;
   /** The share ridden at traffic stress 1 or 2, percent (as Bike loop says it). */
   quiet_pct: number | null;
+  /** The streets and trails on it, longest first, for Load route's search; absent from an older server. */
+  streets?: string[];
+  /** Its line's first and last point, or null; absent from an older server. Only ever in the rider's own list. */
+  ends?: Ends | null;
 }
 
 export interface SavedSummary {
@@ -102,6 +109,8 @@ export interface SaveBody {
   tags?: string[];
   /** A full account: the saved route the rider agreed to delete to make room (FULL_ASK). */
   make_room?: number;
+  /** A full account refuses this save rather than delete the route archived longest (Add GPX, lib/gpxAdd.ts). */
+  keep_archived?: boolean;
   /** The assistant's draft this saves, by its link's id (lib/drafts.ts): no longer listed as a draft. */
   from_draft?: string;
 }

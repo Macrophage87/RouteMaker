@@ -68,6 +68,7 @@ import re
 import statistics
 import sys
 import zipfile
+from array import array
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -565,10 +566,13 @@ def patterns(
         for row in _rows(feed, "trips.txt")
         if wanted(row)
     }
-    times: dict[str, list[tuple[int, str, int]]] = {}
+    # Each trip's stop times, four numbers a stop: sequence, stop (its place in `stop_at`),
+    # seconds, distance; NaN for none.
+    times: dict[str, array] = {}
+    stop_at: dict[str, int] = {}
     # (trip, stop sequence) -> (riders may get on, and off), where they may not do both
     limits: dict[tuple[str, int], tuple[bool, bool]] = {}
-    # One copy of each time and stop id: a big city's feed repeats them a million times over.
+    # Each clock time is worked out once: a big city's feed repeats them a million times over.
     clock = lru_cache(maxsize=None)(_seconds)
     for row in _rows(feed, "stop_times.txt"):
         trip = row["trip_id"]
@@ -581,14 +585,17 @@ def patterns(
         no_on, no_off = _barred(row.get("pickup_type")), _barred(row.get("drop_off_type"))
         if no_on or no_off:
             limits[trip, int(row["stop_sequence"])] = (not no_on, not no_off)
-        times.setdefault(trip, []).append(
+        stop_id = row["stop_id"]
+        # Numbers, not Python objects: Metrobus has 2.5 million stop times.
+        times.setdefault(trip, array("d")).extend(
             (
                 int(row["stop_sequence"]),
-                sys.intern(row["stop_id"]),
-                seconds,
-                float(distance) if distance else None,
+                stop_at.setdefault(stop_id, len(stop_at)),
+                math.nan if seconds is None else seconds,
+                float(distance) if distance else math.nan,
             )
         )
+    stop_ids = list(stop_at)
     repeat: dict[str, list[tuple[int, int, int]]] = {}
     for row in _rows(feed, "frequencies.txt"):
         repeat.setdefault(row["trip_id"], []).append(
@@ -597,7 +604,12 @@ def patterns(
     # (name, stops, no_board, no_alight) ->
     # {"runs": band -> [runs], "later" the same, "trips": service -> [encoded departures]}
     found: dict[tuple, dict] = {}
-    for trip, raw in times.items():
+    for trip in list(times):
+        packed = times.pop(trip)
+        raw = [
+            (int(seq), stop_ids[int(at)], None if t != t else int(t), None if d != d else d)
+            for seq, at, t, d in zip(*[iter(packed)] * 4, strict=True)
+        ]
         raw.sort(key=lambda r: r[0])
         rows = interpolated(raw)
         route, service, bike = trips[trip]
@@ -618,7 +630,7 @@ def patterns(
         # Nobody gets off at the first stop or on at the last, whether or not the feed says so.
         no_board = tuple(i for i, (on, _off) in enumerate(served[:-1]) if not on)
         no_alight = tuple(i for i, (_on, off) in enumerate(served) if i and not off)
-        runs = [d - deps[0] for d in deps]
+        runs = array("i", (d - deps[0] for d in deps))
         starts = [deps[0]]
         if trip in repeat:
             # From the trip's first stop in the feed, which may be one left out above.

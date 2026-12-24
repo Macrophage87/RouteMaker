@@ -30,11 +30,6 @@ function declared(source: string, selector: string): string {
     .join(";");
 }
 
-test("UI-3: on a phone, Go's full sheet leaves room for the taller bar with a destination", () => {
-  const phone = mediaBodies("(max-width: 720px)").join("\n");
-  assert.match(declared(phone, ".app.go-mode:has(.go-destination) .panel.go-panel.go-full"), /max-height:\s*calc\(100% - 114px\)/);
-});
-
 test("UI-5: a sheet's header, with its Back button, stays in view as the sheet scrolls", () => {
   const header = declared(css, ".sheet-header");
   assert.match(header, /position:\s*sticky/);

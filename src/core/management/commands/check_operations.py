@@ -117,6 +117,9 @@ def stale_routers(
 
 
 class Command(BaseCommand):
+    # It runs every ten minutes beside the worker, and Django's own checks load the whole api
+    # (about 60 MB): `migrate` runs them at each deploy.
+    requires_system_checks = []
     help = (
         "Report stale scheduled tasks, wedged jobs, failed jobs and a data volume that is "
         "close to refusing the next rebuild; exit non-zero if any of them is the case."

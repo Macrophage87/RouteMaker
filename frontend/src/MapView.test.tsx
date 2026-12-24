@@ -1,5 +1,5 @@
 // The map (MapView.tsx), rendered over a stand-in for MapLibre that loads when the test says so: the markers a rider
-// sees for a route that came before the map was ready.
+// sees for a route that came before the map was ready, and when the accuracy circle is drawn again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -18,20 +18,21 @@ export class Map {
     return new Proxy(this, { get: (map, name) => (name in map ? map[name] : name === "then" ? undefined : () => undefined) });
   }
   on(type, layer, run) { (this.heard[type] ??= []).push(run ?? layer); return this; }
+  once(type, run) { const first = (event) => { this.off(type, first); run(event); }; return this.on(type, first); }
   off(type, layer, run) { this.heard[type] = (this.heard[type] ?? []).filter((h) => h !== (run ?? layer)); return this; }
   fire(type) { for (const run of [...(this.heard[type] ?? [])]) run({ type, target: this }); }
   addControl(control) { this.box.append(control.onAdd(this)); }
   getContainer() { return this.box; }
   getCanvas() { return this.canvas; }
   getCanvasContainer() { return this.box; }
-  addSource(id, source) { this.sources[id] = { ...source, setData() {} }; }
+  addSource(id, source) { this.sources[id] = { ...source, draws: 0, setData(data) { this.data = data; this.draws += 1; } }; }
   getSource(id) { return this.sources[id]; }
   addLayer(layer) { this.layers.push(layer); }
   getLayer(id) { return this.layers.find((l) => l.id === id); }
   getLayersOrder() { return this.layers.map((l) => l.id); }
   getStyle() { return { layers: this.layers, sources: this.sources }; }
   hasImage() { return true; }
-  getZoom() { return 12; }
+  getZoom() { return this.zoom ?? 12; }
   getBearing() { return 0; }
   getPitch() { return 0; }
   getPixelRatio() { return 1; }
@@ -65,7 +66,13 @@ registerHooks({
   },
 });
 const { MapView } = await import("./MapView.tsx");
-const { maps } = (await import("maplibre-gl")) as unknown as { maps: { fire(type: string): void }[] };
+const { afterMapDrawn } = await import("./lib/mapDrawn.ts");
+const { maps } = (await import("maplibre-gl")) as unknown as { maps: StandIn[] };
+interface StandIn {
+  zoom?: number;
+  fire(type: string): void;
+  getSource(id: string): { draws: number; data: { features: { geometry: { coordinates: number[][][] } }[] } };
+}
 
 const LINE = [[-77, 38.9], [-77.01, 38.91], [-77.02, 38.92]];
 const ROUTE = {
@@ -86,14 +93,17 @@ const ROUTE = {
 };
 const LIGHT = [{ kind: "sunset", at: Date.UTC(2026, 11, 23, 21, 50), where: "during", alongM: 1000, point: LINE[1] }];
 
-test("a route that comes before the map is ready gets its docks, transit steps, light times and departure once it is", async () => {
-  const noop = () => undefined;
-  const props = {
-    points: [LINE[0], LINE[2]], route: ROUTE, lightMarks: LIGHT, stale: false, stressVisible: true, when: null, lineEdit: null, markerReset: 0,
+const noop = () => undefined;
+const propsWith = (over: object) =>
+  ({
+    points: [], route: null, lightMarks: [], stale: false, stressVisible: true, when: null, lineEdit: null, markerReset: 0,
     accuracy: null, junctionFocus: null, rail: { metro: false, marc: false }, federalVisible: false,
     framePadding: () => ({ top: 0, left: 0, bottom: 0, right: 0 }), onStressAvailability: noop, onMapClick: noop, onMovePoint: noop,
-    onLineDrop: noop, onRemovePoint: noop, onReady: noop, onCanvasFocus: noop, onFederalStatus: noop, onStationPoint: noop,
-  } as unknown as Parameters<typeof MapView>[0];
+    onLineDrop: noop, onRemovePoint: noop, onReady: noop, onCanvasFocus: noop, onFederalStatus: noop, onStationPoint: noop, ...over,
+  }) as unknown as Parameters<typeof MapView>[0];
+
+test("a route that comes before the map is ready gets its docks, transit steps, light times and departure once it is", async () => {
+  const props = propsWith({ points: [LINE[0], LINE[2]], route: ROUTE, lightMarks: LIGHT });
   const screen = await render(<MapView {...props} />);
   assert.equal(screen.all("img", /First Dock/).length, 0);
   await act(async () => maps[0].fire("load"));
@@ -102,4 +112,75 @@ test("a route that comes before the map is ready gets its docks, transit steps, 
   assert.equal(screen.all("img", /Union Station/).length, 1);
   assert.equal(screen.container.querySelectorAll(".light-marker").length, 1);
   assert.match(screen.container.querySelector(".departure-label")?.textContent ?? "", /MARC/);
+});
+
+test("the background downloads wait for the map's first idle, not only its load", async () => {
+  let started = 0;
+  afterMapDrawn(() => (started += 1));
+  await render(<MapView {...propsWith({})} />);
+  const map = maps[maps.length - 1];
+  await act(async () => map.fire("load"));
+  assert.equal(started, 0, "its tiles are still coming");
+  await act(async () => map.fire("idle"));
+  assert.equal(started, 1);
+  await act(async () => map.fire("idle"));
+  assert.equal(started, 1, "once");
+});
+
+/** The map with an accuracy circle from the start, `move` to give it another, and the circle now on the map. */
+async function circleMap(accuracy: object | null) {
+  const screen = await render(<MapView {...propsWith({ accuracy })} />);
+  const map = maps[maps.length - 1];
+  await act(async () => map.fire("load"));
+  const source = () => map.getSource("location-accuracy");
+  return {
+    map,
+    move: (next: object | null) => screen.rerender(<MapView {...propsWith({ accuracy: next })} />),
+    draws: () => source().draws,
+    /** The circle's east edge (its center and radius in one figure), or null with no circle. */
+    edge: () => source().data.features[0]?.geometry.coordinates[0][0][0] ?? null,
+  };
+}
+/** A circle `northM` meters north of a spot in DC. */
+const circle = (northM: number, radiusM: number) => ({ centre: [-77, 38.9 + northM / 111_195], radiusM });
+
+test("standing still, a fix a second does not draw the accuracy circle again; a slow drift does, once it is 3 m off", async () => {
+  const { move, draws } = await circleMap(circle(0, 8));
+  for (const [north, radius] of [[1, 8], [0, 9], [2, 7], [0, 8]]) await move(circle(north, radius));
+  assert.equal(draws(), 0);
+  // Measured from the circle drawn, not from the last fix.
+  for (const north of [1, 2, 2.9]) await move(circle(north, 8));
+  assert.equal(draws(), 0);
+  await move(circle(3.5, 8));
+  assert.equal(draws(), 1);
+  await move(circle(13.5, 8));
+  assert.equal(draws(), 2);
+});
+
+test("from Go to Plan the accuracy circle goes, the one the map loaded with too, and comes back in Go", async () => {
+  const { move, edge } = await circleMap(circle(0, 8));
+  assert.notEqual(edge(), null);
+  await move(null);
+  assert.equal(edge(), null);
+  await move(circle(0, 8));
+  assert.notEqual(edge(), null);
+  await move(circle(0, 0));
+  assert.equal(edge(), null, "a fix with no accuracy has no circle");
+  await move(circle(0, 2));
+  assert.notEqual(edge(), null);
+});
+
+test("the accuracy circle is right at any zoom: a change of size too small to see from far out is drawn", async () => {
+  const { map, move, draws, edge } = await circleMap(circle(0, 5));
+  map.zoom = 11;
+  const small = edge() as number;
+  await move(circle(40, 60));
+  assert.ok((edge() as number) - small > 0.0006, "60 m out, not 5");
+  map.zoom = 17;
+  await act(async () => map.fire("zoomend"));
+  assert.equal(draws(), 1);
+  await move(circle(40, 57.5));
+  assert.equal(draws(), 1, "under 3 m");
+  await move(circle(40, 56));
+  assert.equal(draws(), 2);
 });
