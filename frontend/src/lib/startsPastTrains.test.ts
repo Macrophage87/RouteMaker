@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";
-import { startsPastTrains, type RideTrip } from "./rideTrip.ts";
+import type { RideTrip } from "./rideTrip.ts";
+import { startsPastTrains } from "./stationQuiet.ts";
 
 const at = (m: number): LonLat => [-77, 38.9 + m / 111_195];
 const rest = (alight: LonLat, metres: number | null = 1000) => ({ alight, metres }) as RideTrip["rest"];

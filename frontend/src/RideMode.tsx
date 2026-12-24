@@ -323,7 +323,7 @@ import {
   legDials,
   shareBikeOf,
   rodeDirt,
-  restAutoReady, startsPastTrains,
+  restAutoReady,
   restFrom,
   restNear,
   restReadySaid,
@@ -333,8 +333,8 @@ import {
   type RideTrip,
   walkLineTurns,
 } from "./lib/rideTrip.ts";
-import { nextStopNow, gpsQuietHere, onwardActive, type OnwardPart, onwardStart, onwardStep, onwardWhere, rideWhere, type OnwardState } from "./lib/onward.ts";
-import { awayFromLine, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
+import { gpsQuietHere, onwardActive, type OnwardPart, onwardStart, onwardStep, onwardWhere, rideWhere, type OnwardState } from "./lib/onward.ts";
+import { awayFromLine, nextStopNow, startsPastTrains, quietly, stationOfParts, stationQuietStart, stationQuietStep, type FromStation } from "./lib/stationQuiet.ts";
 import { arrivalLongPast, carriesOn, trainArrivesAt } from "./lib/carryOn.ts";
 import { OFF_TRAIN_START, offTrainStep, type OffTrain } from "./lib/offTrain.ts";
 import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
@@ -1850,7 +1850,6 @@ export function RideMode({
       // found (plan section 3, off route said once); the note stays on screen for all. A detour's outcome
       // answers the rider's ask, so it is said whatever the level (sayDetour); so is Re-plan from here's.
       const tell = (note: string) => {
-        if (unsaid) return;
         if (via) {
           sayDetour(note);
           return;
@@ -2058,7 +2057,8 @@ export function RideMode({
       if (!found && failed !== "network") roundDue.current = null;
       if (!found) {
         // Already told "No signal" at the timeout: not said again.
-        if (released || upgrade || unsaid) return false;
+        if (released || upgrade) return false;
+        if (unsaid) return false;
         const said = failed === "network" ? noSignal : REPLAN_FAILED;
         setReplanNote(said);
         tell(failed === "network" ? noSignalSaid(modelRef.current, rideRef.current, noSignal) : said);
@@ -2111,7 +2111,8 @@ export function RideMode({
       rideRef.current = fresh;
       setRide(fresh);
       setKeepPlanned(false);
-      setReplanNote(unsaid ? "" : note);
+      if (unsaid) return true;
+      setReplanNote(note);
       tell(note);
       return true;
     },
@@ -2125,7 +2126,7 @@ export function RideMode({
   // the line. Not on a Bikeshare or transit trip (its walk to the dock comes first), on foot (Walk's turns are the planned
   // walk's own, lib/walkCues.ts), on a resumed ride or after Undo.
   const startChecked = useRef(!startFirst || !!trip?.approach || !!trip?.onFoot || resumeStats !== null || resumedPast !== null);
-  // Started at the last station, the trains already behind the rider (lib/rideTrip.ts startsPastTrains): the last leg is
+  // Started at the last station, the trains already behind the rider (lib/stationQuiet.ts startsPastTrains): the last leg is
   // planned from there, and till it is in, fixes move the marker only. Asked at the first good fix, as the start is.
   const lastLegChecked = useRef(!startFirst || !trip || resumeStats !== null || resumedPast !== null);
   const lastLegAsking = useRef(false);

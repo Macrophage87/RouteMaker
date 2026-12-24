@@ -27,7 +27,7 @@ import { pointAlong } from "./lightTimes.ts";
 import { drawOf, transitOf } from "./transit.ts";
 import { englishOf, language, t } from "./i18n.ts";
 import { sourceWord, wallClockOf } from "./departure.ts";
-import { STATION_QUIET_M, onwardOf, walkPart, type OnwardPart } from "./onward.ts";
+import { onwardOf, walkPart, type OnwardPart } from "./onward.ts";
 import { walkModel, walkStart, walkStep } from "./walkCues.ts";
 import type { ShareDocks } from "./dockWatch.ts";
 
@@ -727,25 +727,6 @@ export function restNear(rest: Pick<RideRest, "alight" | "to">, here: LonLat | n
   if (!here || !rest.alight) return false;
   if (haversineM(here, rest.alight) <= REST_NEAR_M) return true;
   return firstRideDone && haversineM(here, rest.to) < haversineM(rest.alight, rest.to);
-}
-
-/**
- * Start ride pressed where the trip's trains are already behind the rider (the app opened only at the last station):
- * within STATION_QUIET_M (about 800 ft) of the last stop to get off, and not of where the trip begins. "rest": the ride
- * after it is planned from here (Ride the rest); "line": the trip's main ride itself comes after the trains, and begins.
- * Null anywhere else, and with another train still to come.
- */
-export function startsPastTrains(trip: Pick<RideTrip, "rest" | "approach" | "shareBike"> | null, lineStart: LonLat | undefined, here: LonLat): "rest" | "line" | null {
-  if (!trip || !lineStart) return null;
-  const near = (point: LonLat | null | undefined) => !!point && haversineM(here, point) <= STATION_QUIET_M;
-  const parts = trip.approach?.parts ?? [];
-  const first = parts[0];
-  const begins = !first ? lineStart : first.kind === "walk" ? first.model.coordinates[0] : first.leg.stops[0].point;
-  if (near(begins)) return null;
-  const before = parts.filter((part) => part.kind === "transit").at(-1);
-  // (Not on a share bike: there is a dock to walk to first.)
-  if (!trip.shareBike && before?.kind === "transit" && near(before.leg.stops[before.leg.stops.length - 1].point)) return "line";
-  return trip.rest && trip.rest.metres !== null && !near(lineStart) && near(trip.rest.alight) ? "rest" : null;
 }
 
 /**

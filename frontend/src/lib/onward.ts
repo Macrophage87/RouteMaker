@@ -78,11 +78,6 @@ export function onwardOf(steps: readonly TransitStep[], after: number, words: (s
   return parts;
 }
 
-/** Whether this step said the train or bus's next stop is the rider's: the phone buzzes with it (RideMode). */
-export function nextStopNow(was: OnwardState, now: OnwardState): boolean {
-  return now.index === was.index && now.board?.saidNext === true && !was.board?.saidNext;
-}
-
 export interface OnwardState {
   /** The part followed now, by its place; past the last, all done. */
   index: number;
