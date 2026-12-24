@@ -17,15 +17,16 @@
  */
 import { intervalsLayers } from "./intervals.ts";
 import { layers as protomapsLayers, namedFlavor, type Flavor } from "@protomaps/basemaps";
-import { accessibilityOn, setDarkMap, withClearRoadLabels } from "../stressStyle.js";
+import { accessibilityOn, darkMapOn, setDarkMap, withClearRoadLabels } from "../stressStyle.js";
 import { BASEMAP_SOURCE_ID } from "./mapStyle.ts";
+import { lightColours } from "./lightGround.ts";
 import { isDark, nextLightChange } from "./lightTimes.ts";
 import { COVERAGE_CENTRE } from "./plusCode.ts";
 import { STOP_LABEL_LAYER, STOP_LABEL_PAINT } from "./stopLabels.ts";
-import { DARK_PAINT, applyDarkPaint, type DarkPaintMap, type PaintTable } from "./darkPaint.ts";
+import { DARK_PAINT, GHOST_LAYER, GHOST_PAINT, applyDarkPaint, type DarkPaintMap, type PaintTable } from "./darkPaint.ts";
 import { topoDarkPaint, topoLayers } from "./topoLines.ts";
 import { CHOICE_CASING_LAYER, CHOICE_CASING_OPACITY } from "./routeChoice.ts";
-import { COVERAGE_MASK_LAYERS } from "./mapGlue.ts";
+import { coverageMaskLayers } from "./mapGlue.ts";
 import { DC_MASK_LAYERS } from "./dcBoundary.ts";
 import { SCENIC_CASING_LAYER, SCENIC_COLOUR, scenicPointLayers } from "./scenicLayer.ts";
 import { restrictedDarkPaint, restrictedLightPaint } from "./restrictedSites.ts";
@@ -86,17 +87,16 @@ export const DARK_LIFT: Partial<Flavor> = {
   },
 };
 
-/** The flavour's colours: Protomaps' own, the dark one lifted (DARK_LIFT) with its background the earth's (above). */
-export function flavourColours(flavour: MapFlavour): Flavor {
-  const colours = namedFlavor(flavour);
-  if (flavour !== "dark") return colours;
-  const lifted = { ...colours, ...DARK_LIFT } as Flavor;
+/** The flavour's colours: Protomaps' own, the light one's ground quieter (lib/lightGround.ts), the dark one lifted (DARK_LIFT) with its background the earth's (above). */
+export function flavourColours(flavour: MapFlavour, strong: boolean = accessibilityOn()): Flavor {
+  if (flavour !== "dark") return lightColours(strong);
+  const lifted = { ...namedFlavor(flavour), ...DARK_LIFT } as Flavor;
   return { ...lifted, background: lifted.earth };
 }
 
 /** The base map's layers in a flavour, with this app's label and boundary changes (stressStyle.js). */
 export function basemapLayers(flavour: MapFlavour, strong: boolean = accessibilityOn()): unknown[] {
-  return withClearRoadLabels(protomapsLayers(BASEMAP_SOURCE_ID, flavourColours(flavour), { lang: "en" }), strong, flavour === "dark");
+  return withClearRoadLabels(protomapsLayers(BASEMAP_SOURCE_ID, flavourColours(flavour, strong), { lang: "en" }), strong, flavour === "dark");
 }
 
 // Sunrise and sunset, shared with the page's theme (lib/lightTimes.ts), which must not load this module at startup.
@@ -154,16 +154,27 @@ export function overlayDarkPaint(): PaintTable {
 /** The light-map paint of the layers overlayDarkPaint paints for the dark map, to put back when the map turns light. */
 export function overlayLightPaint(): Array<{ id: string; paint?: Record<string, unknown> }> {
   return [
-    ...(COVERAGE_MASK_LAYERS as unknown as Array<{ id: string; paint: Record<string, unknown> }>),
+    ...coverageMaskLayers(),
     ...(DC_MASK_LAYERS as unknown as Array<{ id: string; paint: Record<string, unknown> }>),
     { id: SCENIC_CASING_LAYER, paint: { "line-color": SCENIC_COLOUR } },
     ...(scenicPointLayers(false) as Array<{ id: string; paint?: Record<string, unknown> }>),
     ...(intervalsLayers(false) as Array<{ id: string; paint?: Record<string, unknown> }>),
     { id: CHOICE_CASING_LAYER, paint: { "line-opacity": CHOICE_CASING_OPACITY } },
+    { id: GHOST_LAYER, paint: GHOST_PAINT },
     { id: STOP_LABEL_LAYER, paint: STOP_LABEL_PAINT },
     ...(topoLayers(true, false) as Array<{ id: string; paint?: Record<string, unknown> }>),
     ...restrictedLightPaint(),
   ];
+}
+
+/** The accessibility switch on the light map: its ground (lib/lightGround.ts) and the region's edge, painted again in place. */
+export function repaintLightGround(map: DarkPaintMap): void {
+  if (darkMapOn()) return;
+  const strong = accessibilityOn();
+  const edge = coverageMaskLayers(strong).flatMap(({ id, paint }) => Object.entries(paint).map(([name, value]) => ({ id, name, value })));
+  for (const { id, name, value } of [...basemapPaintChanges(basemapLayers("light", !strong), basemapLayers("light", strong)), ...edge]) {
+    if (map.getLayer(id)) map.setPaintProperty(id, name, value);
+  }
 }
 
 /** The parts of a MapLibre map the change uses. */

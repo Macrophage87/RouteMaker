@@ -27,8 +27,12 @@ export class Map {
   getCanvasContainer() { return this.box; }
   addSource(id, source) { this.sources[id] = { ...source, draws: 0, setData(data) { this.data = data; this.draws += 1; } }; }
   getSource(id) { return this.sources[id]; }
-  addLayer(layer) { this.layers.push(layer); }
+  addLayer(layer, before) { const at = this.layers.findIndex((l) => l.id === before); this.layers.splice(at < 0 ? this.layers.length : at, 0, layer); }
   getLayer(id) { return this.layers.find((l) => l.id === id); }
+  getLayoutProperty(id, name) { return this.getLayer(id)?.layout?.[name]; }
+  setLayoutProperty(id, name, value) { const l = this.getLayer(id); l.layout = { ...l.layout, [name]: value }; }
+  getPaintProperty(id, name) { return this.getLayer(id)?.paint?.[name]; }
+  setPaintProperty(id, name, value) { const l = this.getLayer(id); if (l) l.paint = { ...l.paint, [name]: value }; }
   getLayersOrder() { return this.layers.map((l) => l.id); }
   getStyle() { return { layers: this.layers, sources: this.sources }; }
   hasImage() { return true; }
@@ -67,9 +71,12 @@ registerHooks({
 });
 const { MapView } = await import("./MapView.tsx");
 const { afterMapDrawn } = await import("./lib/mapDrawn.ts");
+const { setAccessibility } = await import("./stressStyle.js");
 const { maps } = (await import("maplibre-gl")) as unknown as { maps: StandIn[] };
 interface StandIn {
   zoom?: number;
+  layers: { id: string; layout?: Record<string, unknown> }[];
+  getLayoutProperty(id: string, name: string): unknown;
   fire(type: string): void;
   getSource(id: string): { draws: number; data: { features: { geometry: { coordinates: number[][][] } }[] } };
 }
@@ -183,4 +190,126 @@ test("the accuracy circle is right at any zoom: a change of size too small to se
   assert.equal(draws(), 1, "under 3 m");
   await move(circle(40, 56));
   assert.equal(draws(), 2);
+});
+
+test("the mile markers go over the route's names, its arrows under them, both under the hazard marks, and both follow the route, the size and the units", async () => {
+  const layers = (await import("./lib/routeMiles.ts")).routeMileLayers();
+  const { ROUTE_ARROW_LAYER_IDS } = await import("./lib/routeArrows.ts");
+  const { setAccessibility } = await import("./stressStyle.js");
+  const { setUnitsForTest, switchUnitsInRide } = await import("./lib/units.ts");
+  const [dot, , number] = layers.map((l) => l.id);
+  // Straight north, 3.1 km: 1 mile mark, 3 kilometers.
+  const line = [[-77, 38.9], [-77, 38.914], [-77, 38.928]];
+  const route = { geometry: { type: "LineString", coordinates: line }, distance_m: 3113, leg_ends: [2], legs: [], attribution: [] };
+  const screen = await render(<MapView {...propsWith({ route })} />);
+  const map = maps[maps.length - 1] as unknown as StandIn & { getLayersOrder(): string[]; getLayer(id: string): { minzoom: number; layout: Record<string, unknown> }; setLayoutProperty: unknown; setLayerZoomRange: unknown };
+  const layout: Record<string, unknown> = {};
+  const from: Record<string, number> = {};
+  map.setLayoutProperty = (id: string, name: string, value: unknown) => (layout[`${id} ${name}`] = value);
+  map.setLayerZoomRange = (id: string, min: number) => (from[id] = min);
+  // The arrows' module comes on its own.
+  const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+  const show = async (over: object) => {
+    await screen.rerender(<MapView {...propsWith(over)} />);
+    await settle();
+  };
+  await act(async () => map.fire("load"));
+  await settle();
+
+  const at = (id: string) => map.getLayersOrder().indexOf(id);
+  assert.ok(at("route-line") < at(ROUTE_ARROW_LAYER_IDS[0]) && at(ROUTE_ARROW_LAYER_IDS.at(-1)!) < at("route-name"));
+  assert.ok(at("route-name") < at(dot) && at(number) < at("route-hazard-marks"));
+
+  const count = (id: string) => map.getSource(id).data.features.length;
+  assert.equal(count("route-miles"), 1);
+  const arrows = count("route-arrows");
+  assert.ok(arrows > 0);
+  await show({ route, stale: true });
+  assert.deepEqual([count("route-miles"), count("route-arrows")], [0, 0], "none while a new route is planned");
+  const shorter = { ...route, geometry: { type: "LineString", coordinates: line.slice(0, 2) }, distance_m: 1556, leg_ends: [1] };
+  await show({ route: shorter });
+  assert.ok(count("route-miles") === 0 && count("route-arrows") > 0 && count("route-arrows") < arrows, "the edited route's own");
+  await show({ route: null });
+  assert.equal(count("route-arrows"), 0);
+  await show({ route });
+
+  const sizeOf = (id: string, name: string) => (layout[`${id} ${name}`] ?? map.getLayer(id).layout[name]) as number;
+  const size = () => [sizeOf(number, "text-size"), sizeOf(ROUTE_ARROW_LAYER_IDS[0], "icon-size")];
+  const [text, arrow] = size();
+  await act(async () => setAccessibility(true, { remember: false }));
+  await settle();
+  assert.ok(size()[0] > text && size()[1] > arrow, "larger with the accessibility switch");
+  await act(async () => setAccessibility(false, { remember: false }));
+  await settle();
+  await show({ route, rideLabels: true });
+  assert.ok(size()[0] > text, "a larger number in a ride");
+  assert.equal(size()[1], arrow, "the arrows stay as quiet as they were");
+
+  const miles = map.getLayer(ROUTE_ARROW_LAYER_IDS[0]).minzoom;
+  await act(async () => void (await switchUnitsInRide("metric")));
+  await settle();
+  assert.equal(count("route-miles"), 3);
+  assert.ok(from[ROUTE_ARROW_LAYER_IDS[0]] > miles, "kilometers are closer: from a nearer zoom");
+  setUnitsForTest("us");
+});
+
+test("closure signs that would overlap are one with a count and a spoken name, regrouped as the zoom changes", async () => {
+  const closure = (id: string, lon: number, severity = "amber") => ({
+    id, source: "ddot", source_name: "DDOT", url: null, kind: "closed", severity, title: `${id} St`, road: null, when_text: "", start: null, end: null,
+    effect: "none", delay_s: null, effect_text: "Routes go round it.", can_bypass: false, bypassed: false, from_m: null, to_m: null, point: [lon, 38.91], line: [],
+  });
+  // A potential closure's own dashed sign, and never the solid one's look for a group in force.
+  const permit = { ...closure("Permit", -77.08, "red"), effect: "possible" };
+  const closures = [permit, { ...permit, id: "R", point: [-77.0415, 38.91] }, closure("P", -77.043), closure("Q", -77.0425), closure("Church", -77.041, "red"), closure("Far", -77.0)];
+  const screen = await render(<MapView {...propsWith({ route: { ...ROUTE, bikeshare: null, transit: null, work_zones: { closures } }, permitsOn: true })} />);
+  const map = maps[maps.length - 1];
+  const zoomTo = (zoom: number) =>
+    act(async () => {
+      map.zoom = zoom;
+      map.fire("zoom");
+    });
+  const signs = () => [...screen.container.querySelectorAll<HTMLButtonElement>("button.closure-marker")];
+  const count = (s: Element) => s.querySelector(".closure-count")?.textContent ?? "";
+  const counts = () => signs().map(count).sort();
+  await zoomTo(13);
+  assert.deepEqual(counts(), ["", "", "4"]);
+  const dashed = () => signs().filter((s) => s.querySelector('[stroke-dasharray="4 3"]'));
+  assert.deepEqual(dashed().map((s) => [count(s), /^Possible closure: Permit St/.test(s.getAttribute("aria-label")!)]), [["", true]]);
+  const heap = signs().find((s) => count(s) === "4")!;
+  assert.match(heap.getAttribute("aria-label")!, /^4 closures here\. Road closed: Church St\./, "the worst named first");
+  assert.ok(heap.classList.contains("closure-red"));
+  // A small zoom, or one that changes no group, leaves every sign as it is.
+  const far = signs().find((s) => count(s) === "" && /Far/.test(s.getAttribute("aria-label")!))!;
+  await zoomTo(13.1);
+  await zoomTo(12.8);
+  assert.ok(heap.isConnected && far.isConnected);
+  // Zoomed in they part, and the focus goes on with the closure it was on.
+  heap.focus();
+  await zoomTo(18);
+  assert.deepEqual(counts(), ["", "", "", "", "", ""]);
+  assert.equal(dashed().length, 2);
+  assert.ok(far.isConnected && !heap.isConnected);
+  assert.match(document.activeElement?.getAttribute("aria-label") ?? "", /Church St/);
+});
+
+test("the accessibility switch, turned with the map open, makes the names larger at once and back; a ride keeps its own sizes", async () => {
+  const screen = await render(<MapView {...propsWith({ rideLabels: false })} />);
+  const map = maps[maps.length - 1];
+  // The base map's own layers and the stress overlay come with their tiles, which the stand-in does not draw.
+  for (const [id, size] of [["roads_labels_major", 15], ["trail-name", 15], ["places_subplace", 13]] as const) map.layers.push({ id, layout: { "text-size": size, "text-field": ["get", "name"] } });
+  await act(async () => map.fire("load"));
+  await act(async () => map.fire("styledata"));
+  const sizes = () => ["roads_labels_major", "trail-name", "rail-station-names", "places_subplace"].map((id) => map.getLayoutProperty(id, "text-size"));
+  assert.deepEqual(sizes(), [15, 15, 18, 13]);
+  try {
+    await act(async () => void setAccessibility(true));
+    assert.deepEqual(sizes(), [20, 20, 24, 17]);
+    await screen.rerender(<MapView {...propsWith({ rideLabels: true })} />);
+    assert.deepEqual(sizes(), [20, 20, 24, 13]);
+    await screen.rerender(<MapView {...propsWith({ rideLabels: false })} />);
+    assert.deepEqual(sizes(), [20, 20, 24, 17]);
+  } finally {
+    await act(async () => void setAccessibility(false));
+  }
+  assert.deepEqual(sizes(), [15, 15, 18, 13]);
 });

@@ -24,7 +24,7 @@ import {
   type Station,
   type StationBadges,
 } from "./railStations.ts";
-import { ROAD_LABEL, darkMapOn } from "../stressStyle.js";
+import { PLACE_LABEL_LAYER_IDS, ROAD_LABEL, darkMapOn } from "../stressStyle.js";
 import { CLOSED_RING, CLOSED_RING_DARK_MAP, OUTLINE, OUTLINE_DARK_MAP, alertBadgeIcon, closedStationIcon, elevatorIcon, elevatorOutIcon, stationIcon, type Raster } from "./stationIcons.ts";
 
 export const RAIL_SOURCE_ID = "rail";
@@ -51,7 +51,9 @@ export const ENTRANCE_MIN_ZOOM = 16;
  *  outer stations all have their names and downtown's sit clear of each other; where they still crowd, the busiest
  *  station's name stays (the names' sort key) and every name is there by about 13.5. */
 export const NAME_MIN_ZOOM = 12;
-export const STATION_MIN_ZOOM = 8;
+/** From zoom 10, as the other systems' rail stops (lib/transitStops.ts): 8 until 2026-12-24, when the dots hid the trails
+ *  zoomed out (Stephen, of the audit's later dots: "I like all of these"). The map opens at 11.2, with them. */
+export const STATION_MIN_ZOOM = 10;
 /** A station's name larger than the street names (ROAD_LABEL: 15 px, 20 px in a ride): the stations are often the
  *  wayfinders (the owner, 2026-10-20: "The metro names are now much smaller than the roadways, but are often the key
  *  wayfinders"; "More than street name size."). */
@@ -81,6 +83,12 @@ export const BADGE_MIN_ZOOM = 12;
 
 const byKind = (kind: string) => ["==", ["get", "kind"], kind];
 
+/**
+ * From zoom 14 a street's, park's or town's name keeps clear of a station's icon: under one, "D St SE" read "St SE"
+ * (the short names, 2026-12-24). Further out a name may cross it, so none is lost to the crowd of dots.
+ */
+export const DOT_IGNORES_NAMES = ["step", ["zoom"], true, 14, false];
+
 /** The layers, bottom first. */
 export function railLayers(sourceId = RAIL_SOURCE_ID) {
   return [
@@ -109,8 +117,7 @@ export function railLayers(sourceId = RAIL_SOURCE_ID) {
         "icon-image": ["get", "icon"],
         "icon-size": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 11, 0.7, 14, 1, 17, 1.3],
         "icon-allow-overlap": true,
-        // The base map's labels still place around the stations.
-        "icon-ignore-placement": true,
+        "icon-ignore-placement": DOT_IGNORES_NAMES,
         // Interchanges over the single-line stations beside them.
         "symbol-sort-key": ["get", "sort"],
       },
@@ -200,7 +207,13 @@ export const BASEMAP_STATION_REACH_M = 300;
 export const BASEMAP_AIRPORT_REACH_M = 3200;
 const AIRPORT_STATION = /\bAirport\b/i;
 const M_PER_DEGREE_LAT = 111_320;
-const basemapPoisFilters = new WeakMap<object, unknown>();
+/**
+ * A town or neighborhood named as its station ("Silver Spring", "Wheaton") was printed beside it (the owner, 2026-12-24):
+ * from the station names' own zoom the station's name stands for both, this far each way (about half a mile). Our
+ * default: in the DC tiles such a pair is within about 2,000 ft (600 m).
+ */
+export const PLACE_STATION_REACH_M = 800;
+const basemapFilters = new WeakMap<object, Map<string, unknown>>();
 
 /** The squares `reach_m` each way of each point, as a MultiPolygon's coordinates. */
 function squaresAround(points: readonly Station["point"][], reachM: number) {
@@ -222,10 +235,31 @@ export function basemapPoisFilter(base: unknown, stations: readonly Station[], v
   return base === undefined || base === null ? ["!", ours] : ["all", base, ["!", ours]];
 }
 
+/** A place name layer's filter (an expression: stressStyle.js) with the places a shown station names left out. */
+export function placeNameFilter(base: unknown, stations: readonly Station[], visibility: RailVisibility): unknown {
+  const shown = stations.filter((station) => visibleLines(station, visibility).length > 0);
+  if (shown.length === 0) return base;
+  return [
+    "all",
+    base,
+    [
+      "any",
+      ["<", ["zoom"], NAME_MIN_ZOOM],
+      ["!", ["in", ["get", "name"], ["literal", shown.map((s) => s.name)]]],
+      ["!", ["within", { type: "MultiPolygon", coordinates: squaresAround(shown.map((s) => s.point), PLACE_STATION_REACH_M) }]],
+    ],
+  ];
+}
+
 function hideBasemapStationNames(map: RailMap, stations: readonly Station[], visibility: RailVisibility): void {
-  if (!map.setFilter || !map.getFilter || !map.getLayer(BASEMAP_POIS_LAYER)) return;
-  if (!basemapPoisFilters.has(map)) basemapPoisFilters.set(map, map.getFilter(BASEMAP_POIS_LAYER));
-  map.setFilter(BASEMAP_POIS_LAYER, basemapPoisFilter(basemapPoisFilters.get(map), stations, visibility));
+  if (!map.setFilter || !map.getFilter) return;
+  const own = basemapFilters.get(map) ?? new Map<string, unknown>();
+  basemapFilters.set(map, own);
+  for (const id of [BASEMAP_POIS_LAYER, ...PLACE_LABEL_LAYER_IDS]) {
+    if (!map.getLayer(id)) continue;
+    if (!own.has(id)) own.set(id, map.getFilter(id));
+    map.setFilter(id, (id === BASEMAP_POIS_LAYER ? basemapPoisFilter : placeNameFilter)(own.get(id), stations, visibility));
+  }
 }
 
 /** Every image the layers can ask for: one per combination of lines, and the elevator. */

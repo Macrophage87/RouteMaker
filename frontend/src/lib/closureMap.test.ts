@@ -26,6 +26,9 @@ import {
   parkNoticesOf,
   toggleBypass,
   atSameSpot,
+  CLOSURE_JOIN_PX,
+  CLOSURE_JOIN_STRONG_PX,
+  closureGroups,
   closureListCard,
   closuresMarkerName,
   noticeListCard,
@@ -255,10 +258,6 @@ test("Potential closures (v0.17.0): the layer's new name, planned work's own car
   );
   const project = item({ id: "protrack-465348-0", source: "protrack", effect: "possible", can_bypass: false });
   assert.deepEqual(markerItems([project]).map((p) => p.id), ["protrack-465348-0"]);
-  const view = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-  assert.match(view, /const possible = group\.every\(\(i\) => i\.effect === "possible"\);/);
-  assert.match(view, /possibleBarrierSvg\(shown\.severity\)/);
-  assert.match(view, /stroke-dasharray="4 3"/, "a dashed ring");
 });
 
 
@@ -334,9 +333,37 @@ test("markers on one spot are one, with their count, opening them as a list (P11
   assert.equal(card.heading, "2 closures here");
   assert.equal(card.entries.length, 2);
   assert.equal(card.entryHeadings, true);
-  const map = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-  assert.match(map, /for \(const group of atSameSpot\(markerItems\(items\), \(item\) => item\.point\)\)/);
-  assert.match(map, /for \(const group of atSameSpot\(parks, \(notice\) => notice\.point \?\? \[0, 0\]\)\)/);
+});
+
+test("signs that would overlap on screen join into one, the worst first, and part as the map zooms in (2026-12-24)", () => {
+  const near = (id: string, lon: number, over: Partial<ClosureItem> = {}) => item({ id, point: [lon, 38.91], effect: "none", can_bypass: false, ...over });
+  // 0.002 degrees is 23 px at zoom 13 and 47 px at 14.
+  const heap = [near("lane", -77.043, { severity: "amber", kind: "lane" }), near("permit", -77.0425, { effect: "possible" }), near("closed", -77.041)];
+  const ids = (zoom: number, items = heap, px?: number) => closureGroups(items, zoom, px).map((g) => g.map((i) => i.id));
+  assert.deepEqual(ids(13), [["closed", "lane", "permit"]], "red over amber over a permit's perhaps");
+  assert.deepEqual(ids(14), [["closed"], ["lane", "permit"]]);
+  assert.deepEqual(ids(18), [["closed"], ["lane"], ["permit"]]);
+  assert.deepEqual(ids(14, heap, CLOSURE_JOIN_STRONG_PX), [["closed", "permit"], ["lane"]], "the accessibility switch's 44 px targets join more");
+  // No two signs nearer than the join, and none in a group farther from its sign.
+  const row = Array.from({ length: 12 }, (_, i) => near(`r${i}`, -77.05 + i * 0.001));
+  const signs = closureGroups(row, 13).map((g) => g.map((i) => (i.point[0] / 360) * 512 * 2 ** 13));
+  assert.ok(signs.length > 1 && signs.flat().length === 12);
+  signs.forEach((g, i) => {
+    assert.ok(g.every((x) => Math.abs(x - g[0]) < CLOSURE_JOIN_PX));
+    assert.ok(signs.slice(i + 1).every((o) => Math.abs(o[0] - g[0]) >= CLOSURE_JOIN_PX));
+  });
+  // A route's closure joins too (its button is in the list card); one routed through keeps its own sign, with its Undo.
+  const own = near("own", -77.0412, { effect: "routed_round", can_bypass: true });
+  const routed = near("through", -77.0413, { bypassed: true, can_bypass: true });
+  assert.deepEqual(ids(13, [...heap, own, routed, near("under", -77.0412, { severity: "amber" })]).sort(), [["closed", "own", "under", "lane", "permit"], ["through"]]);
+});
+
+test("a sign for many names its worst three and says how many more; its card lists them all", () => {
+  const many = Array.from({ length: 5 }, (_, i) => item({ id: `m${i}`, title: `Street ${i}: closed` }));
+  const name = closuresMarkerName(many);
+  assert.ok(name.startsWith("5 closures here. Road closed: Street 0."));
+  assert.ok(name.includes("Street 2") && !name.includes("Street 3") && name.endsWith(". And 2 more"));
+  assert.equal(closureListCard(many).entries.length, 5);
 });
 
 test("an answer not of the right shape draws nothing", () => {
