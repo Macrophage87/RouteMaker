@@ -48,11 +48,12 @@ The plan
    picking the pair by the rule alone made about a quarter of simulated
    trips slower (the worst by over 3 minutes) for almost no gain in docks on
    the way (review of PR #94, 2026-10-11). A dock behind still lengthens
-   the ride, so the time counts it against. Only the winner is routed as a
+   the ride, so the time counts it against. Of the pairs within a minute of the
+   quickest, the one with more bikes and slots to spare is used (`best_pair`). Only the winner is routed as a
    ride (`routing.plan`, so the leg has the stress order, the presets' hills
    and everything else a ride has).
-   The answer's `options` are the quickest pairs, up to `OPTION_COUNT`, the
-   first being the plan's own.
+   The answer's `options` are the plan's own pair, then the quickest others, up
+   to `OPTION_COUNT`.
 4. Fallback: a nearer dock that has no such bike, or no free slot, is passed
    over with a note. With no availability feed every dock counts and the
    notes say availability is unknown.
@@ -143,6 +144,11 @@ AT_DOCK_M = 25.0
 # A station that adds less riding than this is "on your way": 165 ft (50 m), so a dock
 # a little to one side of a long trip still counts.
 ON_THE_WAY_M = 50.0
+# Of pairs of docks about as quick as the quickest, the one with more bikes and free slots to
+# spare is used: the last bike or slot may be gone on arrival. Within this many seconds, each dock's
+# spare counted up to this many. Both our defaults, unmeasured.
+SPARE_WITHIN_S = 60.0
+SPARE_ENOUGH = 3
 # How many route options a plan offers (start dock and end dock pairs).
 OPTION_COUNT = 3
 # The most riders in a party (the module's docstring): our default (unmeasured), a family or a
@@ -319,6 +325,30 @@ def _can_end(pick: Pick, snapshot: gbfs.Snapshot, party: int = 1) -> bool:
         and pick.status.can_return
         and pick.status.docks >= max(1, party)
     )
+
+
+def spare(pick: Pick, bike: str, starting: bool, party: int = 1) -> int:
+    """The bikes (`starting`) or free slots at `pick` past the party's own, up to `SPARE_ENOUGH`:
+    none at a free-floating e-bike, enough where no slot is needed, none where unknown."""
+    if pick.kind == "outside_dock":
+        return SPARE_ENOUGH
+    if pick.status is None:
+        return 0
+    count = pick.status.bikes_of(bike) if starting else pick.status.docks
+    return min(max(0, count - max(1, party)), SPARE_ENOUGH)
+
+
+def best_pair(pairs: list, bike: str, party: int = 1) -> int:
+    """The index of the pair to use, of `pairs` as (seconds, start, end) quickest first: of those
+    within `SPARE_WITHIN_S` of the quickest, the one with most to spare, both ends together; the
+    quicker on a tie."""
+
+    def to_spare(index: int) -> int:
+        _, start, end = pairs[index]
+        return spare(start, bike, True, party) + spare(end, bike, False, party)
+
+    near = [i for i, p in enumerate(pairs) if p[0] <= pairs[0][0] + SPARE_WITHIN_S]
+    return max(near, key=to_spare)
 
 
 # Why a dock cannot start or end a ride: in English in a note on the plan, and worded in the
@@ -1101,6 +1131,9 @@ def plan(
         pairs.sort(key=lambda p: (p[3].duration_s, _distance(p[2].point, p[5].point)))
     else:
         pairs.sort(key=lambda p: (p[1], p[0]))
+    quickest = pairs[0]
+    if not rebalance:
+        pairs.insert(0, pairs.pop(best_pair([(p[1], p[2], p[5]) for p in pairs], bike, party)))
     _, _, start, walk_start, start_extra, end, walk_end, end_extra = pairs[0]
 
     # What was passed over, said once the choice is made.
@@ -1116,7 +1149,12 @@ def plan(
         )
         notes.append(
             _passed_words(
-                lead, extra_riding_m(near_pick.point, origin, dest), "starts at", start, start_extra
+                lead,
+                extra_riding_m(near_pick.point, origin, dest),
+                "starts at",
+                start,
+                start_extra,
+                _why_passed(start is quickest[2], start, near_pick, bike, True, party),
             )
         )
     if start.kind == "free_bike":
@@ -1139,7 +1177,12 @@ def plan(
         )
         notes.append(
             _passed_words(
-                lead, extra_riding_m(near_pick.point, dest, origin), "ends at", end, end_extra
+                lead,
+                extra_riding_m(near_pick.point, dest, origin),
+                "ends at",
+                end,
+                end_extra,
+                _why_passed(end is quickest[5], end, near_pick, bike, False, party),
             )
         )
     options = _options(pairs, bike, use_outside, snapshot, no_destination=dest is None)
@@ -1307,18 +1350,28 @@ def plan(
     return body
 
 
+def _why_passed(
+    quickest: bool, chosen: Pick, near: Pick, bike: str, starting: bool, party: int
+) -> str:
+    """Why `chosen` is used rather than `near`, the nearer dock: `quickest`, it is in the
+    quickest pair; else it was taken for what it has to spare (`best_pair`)."""
+    if quickest:
+        return "the walk plus the ride is quicker"
+    if spare(chosen, bike, starting, party) > spare(near, bike, starting, party):
+        what = "bikes" if starting else "free slots"
+        return f"it has more {what} to spare and is about as quick"
+    return "the walk plus the ride is about as quick"
+
+
 def _passed_words(
-    lead: str, near_extra: float, verb: str, chosen: Pick, chosen_extra: float
+    lead: str, near_extra: float, verb: str, chosen: Pick, chosen_extra: float, why: str
 ) -> str:
     """The note for a nearer dock passed over: why the chosen one is used instead."""
     if on_the_way(near_extra):
-        return (
-            f"{lead} in a straight line; this plan {verb} {chosen.name} because the walk plus "
-            "the ride is quicker."
-        )
+        return f"{lead} in a straight line; this plan {verb} {chosen.name} because {why}."
     return (
         f"{lead}, but {way_words(near_extra)}; this plan {verb} {chosen.name}, "
-        f"{way_words(chosen_extra)}, because the walk plus the ride is quicker."
+        f"{way_words(chosen_extra)}, because {why}."
     )
 
 
@@ -1359,7 +1412,7 @@ def _options(
     snapshot: gbfs.Snapshot,
     no_destination: bool = False,
 ) -> list[dict]:
-    """Up to `OPTION_COUNT` start-and-end pairs, quickest first (the first is the plan's own); a
+    """Up to `OPTION_COUNT` start-and-end pairs, the plan's own, then quickest first; a
     Rebalance Ride's in its own order, the nearest crowded station by the walk, then the nearest
     that needs bikes to it.
     An option can be asked for again with its `pickup_station` and `dropoff_station` (and

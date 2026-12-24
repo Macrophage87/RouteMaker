@@ -2726,7 +2726,7 @@ class BikeshareOptionEndOut(BikeshareStopOut):
 
 
 class BikeshareOptionOut(Schema):
-    """One way to make the trip, a pick-up and a drop-off, quickest first, from docks chosen
+    """One way to make the trip, a pick-up and a drop-off, the plan's own first, from docks chosen
     by the walk plus the extra riding each adds (stations on your way first; the owner,
     2026-10-11)."""
 
@@ -2821,7 +2821,8 @@ class BikesharePlanOut(Schema):
     options: list[BikeshareOptionOut] = Field(
         default_factory=list,
         description=(
-            "Up to three pick-up and drop-off pairs, quickest first; the first is this plan."
+            "Up to three pick-up and drop-off pairs: this plan's own (the quickest, or one within"
+            " a minute of it with more bikes and slots to spare), then the others, quickest first."
             " Bikeshare plans only. Another is planned by sending its `pickup_station`,"
             " `dropoff_station` and `ending`; that answer lists only the pair asked for, so keep"
             " this list."

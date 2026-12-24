@@ -36,10 +36,12 @@ def three_classics():
 
 def test_a_dock_with_fewer_bikes_than_the_party_is_passed_over() -> None:
     # Three classic bikes at the nearest dock: enough for three, not for four.
-    assert plan_for(3, three_classics())["start"]["name"] == COLUMBUS.name
+    options = plan_for(3, three_classics())["options"]
+    assert COLUMBUS.name in {o["pickup"]["name"] for o in options}
     plan = plan_for(4, three_classics())
     assert plan["start"]["name"] != COLUMBUS.name
     assert plan["start"]["bikes_available"] >= 4
+    assert COLUMBUS.name not in {o["pickup"]["name"] for o in plan["options"]}
     assert any(
         n.startswith(f"The nearest dock, {COLUMBUS.name}")
         and "doesn't have a bike for everyone in your party" in n

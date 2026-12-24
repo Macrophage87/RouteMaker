@@ -14,7 +14,7 @@ from __future__ import annotations
 import pytest
 from test_bikeshare import FakeServices, east, run, street
 
-from core import bikeshare
+from core import bikeshare, gbfs
 
 START = east(0)
 GOAL = east(4000)
@@ -291,3 +291,50 @@ def test_the_way_round_a_junction_is_not_listed_against_the_short_way_of_the_oth
     around = bikeshare.alternate_block(plan, {"distance_m": 6000.0, "duration_s": 1800.0})
     times = [o["total_s"] for o in around["options"]]
     assert times == sorted(times)
+
+
+# --- Bikes and slots to spare ---------------------------------------------------------------
+
+
+def last_bike_world(farther: int = 130):
+    """The quickest docks have one bike and one slot; one just past each has plenty."""
+    return street(
+        ("One bike", 100, 1, 0, 14),
+        ("Many bikes", farther, 12, 0, 0),
+        ("One slot", 3900, 14, 0, 1),
+        ("Many slots", 3870, 0, 0, 12),
+    )
+
+
+def test_docks_with_bikes_and_slots_to_spare_are_used_when_about_as_quick() -> None:
+    plan = run(START, GOAL, snap=last_bike_world())[0]["bikeshare"]
+    assert (plan["start"]["name"], plan["end"]["name"]) == ("Many bikes", "Many slots")
+    quickest = min(o["total_s"] for o in plan["options"])
+    assert plan["total_s"] <= quickest + bikeshare.SPARE_WITHIN_S
+    said = " ".join(plan["notes"])
+    assert "Many bikes because it has more bikes to spare and is about as quick." in said
+    assert "Many slots because it has more free slots to spare and is about as quick." in said
+    assert "quicker" not in said
+
+
+def test_a_dock_more_than_a_minute_slower_is_not_taken_for_its_bikes() -> None:
+    plan = run(START, GOAL, snap=last_bike_world(farther=-100))[0]["bikeshare"]
+    assert plan["start"]["name"] == "One bike"
+
+
+def test_enough_to_spare_is_enough() -> None:
+    """Twenty bikes are no better than four for one rider: the quicker dock is used."""
+    snap = street(("Four", 250, 4, 0, 5), ("Twenty", 300, 20, 0, 5), ("Goal dock", 4000, 0, 0, 9))
+    assert run(START, GOAL, snap=snap)[0]["bikeshare"]["options"][0]["pickup"]["name"] == "Four"
+    # For a party of four, four bikes are none to spare.
+    assert (
+        bikeshare.best_pair(
+            [(100.0, _pick(4), _pick(0, 9)), (110.0, _pick(20), _pick(0, 9))], "classic", 4
+        )
+        == 1
+    )
+
+
+def _pick(bikes: int, slots: int = 5) -> bikeshare.Pick:
+    status = gbfs.StationStatus("x", bikes, 0, slots, True, True, True)
+    return bikeshare.Pick("dock", "x", 0.0, 0.0, "x", status, known=True)

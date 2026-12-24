@@ -895,8 +895,8 @@ export interface BikesharePlan {
   summary: string;
   notes: string[];
   /**
-   * Up to three pick-up and drop-off pairs, quickest first, from docks chosen by the walk plus the
-   * extra riding each adds (stations on the rider's way first; the owner, 2026-10-11). The first is this plan. To
+   * Up to three pick-up and drop-off pairs, from docks chosen by the walk plus the extra riding each adds (stations
+   * on the rider's way first; the owner, 2026-10-11): this plan's own, then the others, quickest first. To
    * plan another, send its `pickup_station`, `dropoff_station` and `ending`; that answer lists only
    * the pair asked for, so keep this list. Absent from an older server.
    */

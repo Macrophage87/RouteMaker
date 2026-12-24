@@ -9417,6 +9417,9 @@ availability, fee information and notes under `bikeshare` (`core.api.BikesharePl
   and only that pair is routed as a ride. The time, not the rule, picks the pair because it also
   credits a dock ahead for the riding it saves; by the rule alone about a quarter of trips came out
   slower (1 in 10 by 17 s or more, the worst by over 3 min) for almost no more docks on the way (a simulation in the review of PR #94). Walking is Valhalla pedestrian costing on the standard graph at 3 mph.
+  Of the pairs within `SPARE_WITHIN_S` (60 s) of the quickest, the plan uses the one with most to
+  spare (`best_pair`): the bikes and the free slots past the party's own, each dock's counted up to
+  `SPARE_ENOUGH` (3), the quicker on a tie. Both are our defaults, unmeasured.
   Taking a bike counts `TAKE_BIKE_S` (60 s) and returning it `RETURN_BIKE_S` (30 s), once each, in
   the choice of docks, the comparison with walking and every total (`dock_s`: `total_s` is `walk_s` +
   `dock_s` + `ride_s`); they are OpenTripPlanner's defaults, unmeasured here. In `core.transit` they
@@ -9508,7 +9511,7 @@ and the e-bike counts.
 
 Route options, for the Go screen ("pull out your phone, then select a destination ... offer the
 options for routing to it with stations"; Bikeshare only, the owner: "only if youre in bikeshare
-mode"): a Bikeshare `POST /api/route` answer carries `bikeshare.options`, up to 3 pairs, quickest
+mode"): a Bikeshare `POST /api/route` answer carries `bikeshare.options`, up to 3 pairs, the plan's own, then quickest
 first, from the docks the rule chose (`core.api.BikeshareOptionOut`): `rank`, `chosen` (the first, which is the plan the
 answer routed), `pickup` and `dropoff` (each a `BikeshareStopOut` plus `walk_m`, `walk_s`,
 `extra_m`, `on_the_way` and `way_text`), `pickup_station`, `dropoff_station` and `ending` (send
