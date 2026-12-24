@@ -2382,7 +2382,7 @@ if (mine(34)) {
   const first = await p.eval(`(() => { const d = document.querySelector('dialog.road-info'); const h = d?.querySelector('h2');
     return { modal: d?.matches(':modal') ?? false, focus: document.activeElement === h, where: document.getElementById(d?.getAttribute('aria-describedby') ?? '')?.textContent ?? '' }; })()`);
   check("road panel: a right-click on the map opens a modal dialog for the road there, the focus on its heading",
-    opened && first.modal && first.focus && first.where === "Main road, nearest the spot you picked", JSON.stringify(first));
+    opened && first.modal && first.focus && first.where === "Main road", JSON.stringify(first));
   const asked = p.infoRequests[0] ?? "";
   check("road panel: the API is asked once, for the spot right-clicked, its coordinates in the query only",
     p.infoRequests.length === 1 && /^\?lat=3\d\.\d{6}&lon=-7\d\.\d{6}$/.test(asked), JSON.stringify(p.infoRequests));
@@ -2405,7 +2405,7 @@ if (mine(34)) {
   check("road panel: the summary is a list of short lines in order, no source under each, and no Mass Ride line on another map",
     brief.tag === "UL" && !brief.sourcesInSummary && JSON.stringify(brief.lines) === JSON.stringify([
       "Traffic stress: LTS 3 · , For experienced cyclists", "Why: 30 mph, mixed traffic"]) && brief.moreName === "More about this road" &&
-      JSON.stringify(brief.more) === JSON.stringify(["Speed: 30 mph (48 km/h), posted", "Lanes: 2 each way", "Traffic: 18,400 a day (DDOT 2024)", "Bike lane: Painted", "Bikes: Allowed"]),
+      JSON.stringify(brief.more) === JSON.stringify(["Bikes: Allowed", "Speed: 30 mph (48 km/h), posted", "Lanes: 2 each way", "Traffic: 18,400 a day (DDOT 2024)", "Bike lane: Painted"]),
     JSON.stringify({ lines: brief.lines, more: brief.more, moreName: brief.moreName }));
   const sumAx = await axNode(p, "dialog.road-info details > summary");
   check("road panel: Details and sources is a native disclosure, closed at first, and says so",
@@ -2433,7 +2433,7 @@ if (mine(34)) {
   const sv = row.sv;
   check("road panel: Street View is Google's public link for the point on the road the panel describes (441o), in a new tab, with no opener or referrer, its privacy note its description",
     sv.href === "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=38.910000,-77.040000" && sv.target === "_blank" && /noopener/.test(sv.rel) && /noreferrer/.test(sv.rel) &&
-      sv.note === "Opens in a new tab; Google gets this spot only if you follow the link.", JSON.stringify(sv));
+      sv.note === "Opens in a new tab. Google gets this spot only if you open it.", JSON.stringify(sv));
   check("road panel: the bottom row is Street View then Edit in OSM (no Change LTS before the editor exists); Edit in OSM opens the way in OpenStreetMap's editor, with its note",
     JSON.stringify(row.names) === JSON.stringify(["Street View", "Edit in OSM"]) && row.last === "road-info-actions" &&
       row.osm.href === "https://www.openstreetmap.org/edit?way=101" && row.osm.target === "_blank" && /noopener/.test(row.osm.rel) && /noreferrer/.test(row.osm.rel) &&
@@ -2862,7 +2862,7 @@ if (mine(13)) {
       post.body.expected === "tok-0" && post.body.at_least === false && typeof post.body.category === "string" && post.headers["X-CSRFToken"] === "test-csrf-token" && /json/.test(post.headers["Content-Type"] ?? ""),
     JSON.stringify(post));
   check("stress editor: the result is said in the editor's polite status region, and it says the map shows it now, that routes use it after the next weekly update, and that it can be undone for 30 minutes",
-    said === "Changed to LTS 4, high stress: busy, fast traffic. The map shows it now, and zoomed out within a few hours; routes fully use it after the next weekly data update. You can undo it for 30 minutes.", said);
+    said === "Changed to LTS 4, high stress: busy, fast traffic. On the map now, zoomed out in a few hours. Routes fully use it after the weekly data update. Undo within 30 minutes.", said);
   await p.waitFor("document.querySelector('dialog.road-info .road-info-line-stress')?.textContent.includes('LTS 4')", 8000);
   const refreshed = await p.eval(`(() => { const d = document.querySelector('dialog.road-info'); return { line: d.querySelector('.road-info-line-stress')?.textContent ?? '', editor: !!d.querySelector('.stress-editor'),
     focus: document.activeElement === d.querySelector('.stress-editor h3'), open: d.open }; })()`);

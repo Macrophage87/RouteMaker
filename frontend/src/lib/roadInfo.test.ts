@@ -64,7 +64,7 @@ test("the Street View link is Google's public URL for the spot, latitude first",
     "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=38.912500,-77.043400",
   );
   assert.equal(STREET_VIEW_TEXT, "Street View");
-  assert.equal(STREET_VIEW_NOTE, "Opens in a new tab; Google gets this spot only if you follow the link.");
+  assert.equal(STREET_VIEW_NOTE, "Opens in a new tab. Google gets this spot only if you open it.");
 });
 
 test("Edit in OSM opens OpenStreetMap's editor for the way, and is not offered without one", () => {
@@ -74,7 +74,7 @@ test("Edit in OSM opens OpenStreetMap's editor for the way, and is not offered w
   assert.equal(osmEditUrl({ ...INFO, osm_way_id: -5 }), null);
   assert.equal(
     OSM_EDIT_NOTE,
-    "Opens OpenStreetMap's editor for this way. Needs an OpenStreetMap account; don't copy from Google Street View.",
+    "Needs an OpenStreetMap account. Don't copy from Google Street View.",
   );
 });
 
@@ -98,7 +98,7 @@ test("the Mass Ride room is a summary line only on the Mass Ride map", () => {
 
 test("the line under the heading gives the kind and where, briefly", () => {
   const ready = { kind: "ready" as const, info: INFO };
-  assert.equal(subtitle(ready, "spot"), "Main road, nearest the spot you picked");
+  assert.equal(subtitle(ready, "spot"), "Main road");
   assert.equal(subtitle(ready, "centre"), "Main road, nearest the map center");
   assert.equal(subtitle({ kind: "loading" }, "spot"), "Nearest the spot you picked");
   assert.deepEqual(valueParts("LTS 3 · For experienced cyclists"), ["LTS 3", "For experienced cyclists"]);

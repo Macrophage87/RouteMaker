@@ -164,18 +164,26 @@ def test_paths_and_trails_have_no_facts():
     assert si.road_facts(road(is_trail_class=True)) == []
 
 
-def test_the_plain_sentence():
-    assert si.plain_sentence(si.road_facts(CITY)) == (
-        "Two lanes each way at 25 mph, about 24,100 vehicles a day."
+def test_the_card_words_each_fact_as_a_label_and_one_short_value():
+    cards = by_id([si.card_fact(f) for f in si.road_facts(CITY)])
+    assert {f["label"]: f["value"] for f in cards.values()} == {
+        "Speed limit": "25 mph (40 km/h)",
+        "Cars a day": "24,100",
+        "Lanes": "2 each way",
+        "Bike lane": "None",
+        "Setting": "Urban",
+        "Pavement": "Good (78 of 100)",
+    }
+    # An estimate keeps its kind, and one with a range says it in its note.
+    row = road(volume_estimate=json.dumps({"aadt": 1200, "low": 400, "high": 3000}))
+    traffic = si.card_fact(by_id(si.road_facts(row))["traffic"])
+    assert (traffic["value"], traffic["kind"]) == ("Not counted; about 1,200", si.ESTIMATED)
+    assert traffic["detail"].startswith("Usually 400 to 3,000. ")
+    # A count that looks wrong still says so.
+    odd = road(volume_source="ddot", volume_aadt=32_676, volume_check="3.3 times the 2020 count")
+    assert si.card_fact(by_id(si.road_facts(odd))["traffic"])["value"] == (
+        "32,676. Check: 3.3 times the 2020 count"
     )
-    assert si.plain_sentence(si.road_facts(COUNTRY)) == (
-        "Nothing is posted or counted here, so speed and traffic are estimates."
-    )
-    one = road(road_speed_mph=30, road_lanes=1, road_oneway=True)
-    assert si.plain_sentence(si.road_facts(one)) == (
-        "One lane in this direction at 30 mph, traffic not counted."
-    )
-    assert si.plain_sentence([]) is None
 
 
 def test_the_summary_leaves_the_facts_lines_to_the_facts():
@@ -224,12 +232,10 @@ def test_pavement_columns_only_where_the_survey_speaks_for_the_street():
 def test_the_narrative_says_why_from_the_rule_and_the_facts():
     def said(row):
         facts = si.road_facts(row)
-        return si.narrative(row, facts, si.evidence_of(facts, row))
+        return si.narrative(row, facts)
 
-    assert said(CITY) == (
-        "Bikes share the lane with two lanes of traffic each way at 25 mph and about 24,100 "
-        "vehicles a day."
-    )
+    # The fact lines say the numbers.
+    assert said(CITY) == "Shared lane with cars."
     lane = road(
         stress_tier=2,
         stress_rule="bike lane, 30 mph",
@@ -240,21 +246,16 @@ def test_the_narrative_says_why_from_the_rule_and_the_facts():
         volume_aadt=6000,
         volume_year=2024,
     )
-    assert said(lane) == (
-        "A painted bike lane beside one lane of traffic each way at 30 mph and about 6,000 "
-        "vehicles a day."
-    )
-    # A thin road says its level is a best guess.
+    assert said(lane) == "Painted bike lane beside traffic."
     thin = road(
         stress_rule="mixed traffic, 55 mph", stress_assumed=json.dumps(["maxspeed", "lanes"])
     )
     # Estimates are not said as facts: the rule's words stand in.
-    assert said(thin).startswith("55 mph (89 km/h), mixed traffic.")
-    assert said(thin).endswith("best guess until the road is counted or mapped.")
+    assert said(thin) == "55 mph (89 km/h), mixed traffic."
     # A path, and an owner's row with its own note.
     assert said(
         road(is_trail_class=True, stress_rule="trail-class way (cycleway, open to bicycles)")
-    ).startswith("A path away from traffic")
+    ).startswith("Path away from traffic: no cars")
     noted = {
         **CITY,
         "stress_adjustment_id": "2026-11-12-owner:1",
@@ -267,7 +268,7 @@ def test_the_narrative_says_why_from_the_rule_and_the_facts():
 def test_the_narrative_on_side_paths_and_avoid():
     def said(row):
         facts = si.road_facts(row)
-        return si.narrative(row, facts, si.evidence_of(facts, row))
+        return si.narrative(row, facts)
 
     side = road(
         is_trail_class=True,
@@ -285,11 +286,6 @@ def test_the_narrative_on_side_paths_and_avoid():
         stress_adjustment_display="map",
     )
     assert said(noted) == "Blind curve with no shoulder."
-
-
-def test_the_plain_sentence_is_left_out_where_the_narrative_says_it():
-    assert si.narrative_says_details(CITY, si.road_facts(CITY)) is True
-    assert si.narrative_says_details(COUNTRY, si.road_facts(COUNTRY)) is False
 
 
 # --- Setting bands (the owner, 2026-11-13: "Setting can have in it people and jobs within a

@@ -722,8 +722,8 @@ alone. Shape comes first and colour second:
   its row too (`MtbTrailLegend`). The tiles' `rough` is a rough surface, not this class. The
   legend has a row for it in the "Traffic stress legend" list (`MTB_LEGEND`,
   `MtbTrailSwatch`: the dots on the base map's earth colour, aria-hidden), and
-  the road panel (`core.segment_info`, `is_mtb_trail`) says "Mountain-bike
-  trail, not used for routes (Gravel and Mountain Goat may use it)" and, in
+  the road panel (`core.segment_info`, `is_mtb_trail`) says "Difficulty:
+  Not rated" and "Routes: Mountain Bike, Gravel, Mountain Goat only" and, in
   `choose()`, prefers a normal drawn way within `DRAWN_PREFERENCE_M` to a
   nearer mountain-bike trail. Routing is unchanged: Gravel and Mountain Goat
   ride the class on the off-road graph, and their route draws over the dots.
@@ -9064,23 +9064,28 @@ while it is open. The two were wide planner buttons before 450. Each way opens
 `RoadInfoDialog.tsx`, the platform's modal `<dialog>`: the focus goes to its heading,
 Escape and Close close it and the focus goes back to what opened it, Tab stays inside.
 It opens compact (the owner: "a bit wordy and I have to scroll"), so the common case fits
-a phone without scrolling: the name and kind ("Main road, nearest the spot you picked"),
+a phone without scrolling: the name and kind ("Main road"; by keyboard "Main road, nearest the map center"),
 then a top row of real buttons (441n), "Set as start", "Set as end" (not in a loop) and
 "Add as stop", which put the spot (the map's center by keyboard) in the plan as the search's
 Start / Destination / Stop choice does (`applyPlace`: loop-aware, the coverage check, the
 cap; an unavailable one is `aria-disabled` with its reason beside it and as its
 description), say "Stop 2 set here." and the like, and close the panel, the focus going
-back to what opened it (the map, after a long press); then the API's `summary` as a list, one short line a fact with no source under it
+back to what opened it (the map, after a long press). Then (2026-12-24, one label and value a line): what stops or
+warns a rider ("Bikes: Not allowed, military area", "Walk your bike", "Watch for"), the big level, the facts in view
+(`cardFacts`: lanes, speed limit, cars a day, bike lane, bus lane, pavement; "estimated" beside an estimate, the source
+and note behind each (i)), bike access and the other `summary` lines, the raters' why word for word (under the level on
+a path and on Avoid), and the evidence line; the setting and the unmapped shoulder, lane width and parking are in Details
+and sources. An older API's `summary` is a list, one short line a fact with no source under it
 ("Traffic stress: LTS 3 · For experienced cyclists", "Why", "Speed", "Lanes", "Traffic:
 22,000 a day (DDOT 2024)", "Bike lane", "Surface" off a plain paved road, "Bikes: Allowed"
-or "Not allowed — military area", and "Room for: About 160 riders a minute" on the Mass Ride map
+or "Not allowed, military area", and "Room for: About 160 riders a minute" on the Mass Ride map
 only); a line with nothing useful is left out, but bike access is always said. A nearby
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
 way's OSM id and distance, and the credit; then the bottom action row (441m), links drawn
 as buttons: "Street View" (its privacy note its description) and "Edit in OSM"
 (`https://www.openstreetmap.org/edit?way=ID`, hidden without a way id, its note "Needs an
-OpenStreetMap account; don't copy from Google Street View"). "Change LTS" is an instance
+OpenStreetMap account. Don't copy from Google Street View."). "Change LTS" is an instance
 admin's third button in the row (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
 the suggestion setting allows gets "Suggest a change" there instead (SuggestChange.tsx,
 `core.suggestions`; the admin reviews in the Settings sheet, SuggestionReview.tsx, and "Send to
