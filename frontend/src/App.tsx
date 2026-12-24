@@ -90,6 +90,7 @@ import {
   planSentences,
   CLEAR_LABEL,
   ROUTING_LABEL,
+  planningSaid,
   routeButton,
   routingStep,
   type DrawnPlan,
@@ -3296,6 +3297,8 @@ export function App() {
     if (pressed) announce(goTapRoutedSaid(name, located, saysExtra(announceLevelNow.current)));
     else announceExtra(located ? t("Planning a route to {place} from your location.", { place: name }) : t("Planning a route to {place} from your start.", { place: name }));
     if (goSheetNow.current === "peek") setGoSheet("half");
+    // From its top, where the planning, or a busy planner, is said.
+    scrollPanelToTop();
     mapRef.current?.flyTo({ center: dest, zoom: Math.max(mapRef.current.getZoom(), 13) });
   };
   // The opening look-up answers after later renders: it routes through the current one.
@@ -4516,11 +4519,14 @@ export function App() {
   // so a question since dropped stays dropped); where the code cannot come, the rider stays and is told. While it
   // waits, the pressed Start or Resume shows busy and "Opening Ride…" is said (lib/rideCodeWait.ts).
   const [rideOpening, setRideOpening] = useState<"start" | "resume" | null>(null);
+  // Whether the route shown is the one before a change still being planned (oldRoute, below): no ride starts on it, not
+  // even from a press whose closure check or code was still under way when the change came.
+  const oldRouteNow = useRef(false);
   const rideLatest = useRef<{ begin: typeof beginRide; resume: typeof resumeLeft } | null>(null);
   const afterRideCode = useMemo(() => rideCodeWaiter<"start" | "resume">(() => RideMode.load(), { waiting: setRideOpening, announce, failed: RIDE_NEEDS_SIGNAL }), [announce]);
   const beginRide = (prefs: RidePrefs, unlocked = false, rest?: { route: RouteResponse; points: LonLat[]; roam?: boolean }) => {
     const asked = rest?.route ?? shown;
-    if (!asked) return;
+    if (!asked || (!rest && oldRouteNow.current)) return;
     // A trip with stops (lib/tripStops.ts, Stephen 2026-11-03): its first trip is ridden, to the first stop; the stops
     // left are kept for "Start the next leg" there. A trip check's change or Ride the rest keeps them; a new ride drops them.
     const askedPoints = rest?.points ?? routedPoints;
@@ -5041,12 +5047,13 @@ export function App() {
   // Go's two option Starts (RoutePanel NeighbourStarts): the option chosen, as its line on
   // the map chooses it (no setting changes), then Start ride on it, in the one press. Nothing at all while a start is
   // under way (its closure check, the ride opening, or a question it asked), so its route is not changed under it.
-  const startPending = () => closureChecking.current || rideOpening !== null || closureAsk !== null || computerAsk !== null || sameRideAsk !== null;
+  const startPending = () => oldRouteNow.current || closureChecking.current || rideOpening !== null || closureAsk !== null || computerAsk !== null || sameRideAsk !== null;
   const startChoice = useChooseThenStart(choose, startRideChecked, startPending);
   // `note`: what the ride screen says once up (rideStart.note): Broadcast's link copied, else nothing. Set by each press,
   // so a ride started any other way after a Broadcast that did not start one says nothing.
   const startRideNoted = (note: string) => {
     rideNote.current = note;
+    if (oldRouteNow.current) return;
     // On a computer, asked first (lib/startOnComputer.ts): Go back, or Start anyway, which presses again.
     if (!computerOk.current && askBeforeStart(looksLikePhone(), tabSession())) {
       setComputerAsk("start");
@@ -6095,6 +6102,11 @@ export function App() {
 
   const stale = status.kind === "loading" || status.kind === "waiting";
   const shown = status.kind === "error" || status.kind === "confirm" ? null : route;
+  // Go: the route shown is not the plan's any more (a new destination, stop, ride type or setting), its own still to come:
+  // Start ride waits for that one. A route only planned again for the same plan (the ice level, a trip missed) can still
+  // be started, and with no signal the last route can too, unless it goes somewhere else.
+  const oldRoute = mode === "go" && !riding && shown !== null && (routedPoints !== points || (stale && planChanged(drawn, points, preset, planKey)));
+  oldRouteNow.current = oldRoute;
   routeOnScreen.current = shown !== null;
   phoneRouteOnScreen.current = shown?.offline === true;
   // Offline, a planner out of reach is said once, in the error box with its Try again (lib/api.ts routeErrorShown).
@@ -7170,7 +7182,7 @@ export function App() {
 
   const announcement =
     status.kind === "loading"
-      ? t("Planning a {ride} route…", { ride: presetSaid(preset) })
+      ? planningSaid(presetSaid(preset))
       : status.kind === "waiting"
         ? waitingSaid(status.seconds, status.queued === true)
         : status.kind === "ok" && route
@@ -7815,7 +7827,7 @@ export function App() {
         mode, actions, stations, go, transitControls,
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
         confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
-        narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startChoice, startBusy: rideOpening === "start", broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
+        narrow, setJunctionFocus, setScrubPoint, choose, startRide: startRideChecked, startChoice, startBusy: rideOpening === "start", startWaits: oldRoute, broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
         waterStatus, waterAlong, addWaterStop, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
         barrierAvoid: planDials.barrierAvoid,
         // Plan's card after an edit: Update route in Start's row, as the map bar's (intuitiveness review, 2026-11-21).
@@ -7874,7 +7886,7 @@ export function App() {
           // default"): the route these changes planned, ridden at once; the changes are saved as they are made. The
           // same Start as the route panel's, closing the settings first.
           end:
-            mode === "go" && shown && !stale && !riding && rideableRoute(shown) ? (
+            mode === "go" && shown && !stale && !oldRoute && !riding && rideableRoute(shown) ? (
               <div className="actions ride-sheet-start">
                 <button
                   type="button"

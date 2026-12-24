@@ -165,6 +165,8 @@ export function notWrittenOut(on: RouteOnScreen): string | null {
 }
 /** The map bar's big button while routing (its progress is in the plan panel). */
 export const ROUTING_LABEL = t("Routing…");
+/** "Planning a Gravel route…", "Planning an Everyday route…": the article is English's alone, so the catalogs keep one phrase. */
+export const planningSaid = (ride: string): string => t("Planning a {ride} route…", { ride }).replace(/^Planning a (?=[AEIOU])/, "Planning an ");
 export const ROUTE_NEEDS_POINTS = t("Add a start and an end first.");
 /** A loop needs a start and one stop (OWNER-DECISIONS 374). */
 export const ROUTE_NEEDS_STOP = t("Add a start and a stop first.");
