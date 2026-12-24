@@ -1115,8 +1115,8 @@ JUNCTIONS = f"""  <section>
     <p>A tap on a dot opens a card in the middle of the screen, with the map dimmed; a tap beside it closes it.
     Under its title it says how the junction is controlled (a traffic signal, an all-way stop, a stop or yield
     sign, a crosswalk with neither, or none), marked "estimated" where the map has none, and it names each
-    movement by its road, such as "Straight across Rhode Island Ave NE". It lists each movement that can be made
-    there, with its level and its wait, the route's own movement marked.</p>
+    movement by its road, such as "Across Rhode Island Ave NE". It lists each movement that can be made
+    there, with its level and its wait, the route's own movement first.</p>
     <p>The card also draws the junction: its roads at their real directions with their names, a compass rose,
     and a dot on each way in; ways in that meet close together share one dot. Tap a dot to see the movements from
     that way in, each an arrow in its level's color. A movement a one-way rules out is a gray dashed arrow ending
@@ -1127,7 +1127,7 @@ JUNCTIONS = f"""  <section>
     <p>At the foot of the card, "What the rating rests on" lists what the raters were given: the signal or sign
     mapped there and each road's speed limit, traffic and lanes, as in a road's own panel. A value from a record
     shows its source; one inferred is marked "estimated". The card also says what no map holds (signal timing,
-    which approaches stop, sight lines), which the raters took as the ordinary case.</p>
+    which approaches stop, sight lines), which the raters assumed were ordinary.</p>
     <h3>Speeds and warnings</h3>
     
     <p>Where no speed limit is mapped, junction costs use the legal default limit of

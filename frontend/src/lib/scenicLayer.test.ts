@@ -15,7 +15,7 @@ import {
   SCENIC_COLOUR,
   SCENIC_FILTER,
   SCENIC_LABEL,
-  SCENIC_LEGEND_TEXT,
+  SCENIC_LEGEND,
   SCENIC_NO_PLACES,
   SCENIC_NO_STRESS,
   SCENIC_PLACES_NONE,
@@ -161,12 +161,11 @@ test("one switch in its own section, its hint inside; the status says what canno
   assert.equal(scenicStatus(true, true, museum), SCENIC_PLACES_NONE);
 });
 
-test("the legend has one entry, in words", () => {
+test("the legend has an entry for each mark, in words", () => {
   const html = renderToStaticMarkup(createElement(ScenicLegend));
-  assert.equal((html.match(/<li[ >]/g) ?? []).length, 1);
+  assert.equal((html.match(/<li[ >]/g) ?? []).length, 3);
   assert.match(html, /aria-hidden="true"/);
-  assert.ok(html.includes(SCENIC_LEGEND_TEXT));
-  assert.match(SCENIC_LEGEND_TEXT, /road panel names each/);
+  for (const words of SCENIC_LEGEND) assert.ok(html.includes(words), words);
 });
 
 test("the page wires it: Plan's Layers after Trails and terrain, not in Go, under the stress layers", () => {
