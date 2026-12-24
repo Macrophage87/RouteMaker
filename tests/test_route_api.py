@@ -102,6 +102,8 @@ CONTRACT_KEYS = {
     "scenic_roads",
     # The rated and unrated mountain-bike trails it rides (2026-11-07), for the ribbon and line.
     "trail_levels",
+    # The blazed trails it rides (2026-12-24), for the band beside the line.
+    "trail_blazes",
     "steep_grades",
     # Additive, 2026-12-06: a plan asked with `ice` lists its steep descents and bridges.
     "ice",

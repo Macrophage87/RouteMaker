@@ -71,7 +71,7 @@ test("a press: only the first button turning it on moves the focus to Map tools 
   assert.deepEqual(accessModeToggle(true, false), { next: false, said: accessModeSaid(false), focusTools: false });
 });
 
-test("the owner's sentence (455a(4)), with where the switch is outside More tips, and once in More tips' own line", () => {
+test("the owner's sentence (455a(4)), with where the switch is outside the tips, and once in their own line", () => {
   assert.equal(ACCESS_SENTENCE, "For keyboard or screen reader use, turn on accessibility mode.");
   assert.equal(ACCESS_SENTENCE_WHERE, "For keyboard or screen reader use, turn on accessibility mode (the first button on the page, or in Settings).");
   assert.equal(
@@ -90,7 +90,7 @@ test("one shared mode (P5): a press sets High contrast and Large text during a r
 const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
 const sheets = readFileSync(new URL("../app/Sheets.tsx", import.meta.url), "utf8");
 
-test("every way in to the mode (the page's first button, Points' Info, Settings) goes through the one toggle that sets the parts", () => {
+test("every way in to the mode (the page's first button, the tips, Settings) goes through the one toggle that sets the parts", () => {
   const toggle = app.slice(app.indexOf("const toggleAccessMode = useCallback("), app.indexOf("const toolsShown"));
   assert.match(toggle, /accessModeParts\(step\.next\)/);
   assert.match(toggle, /setAccessibility\(parts\.contrast\)/);
@@ -158,7 +158,7 @@ test("the keyboard's ways name Map tools in both states, and say how to get it w
   assert.doesNotMatch(mapToolsWays(true).addPoint, /accessibility mode/);
   assert.match(mapToolsWays(false).addPoint, /^turn on accessibility mode/);
   assert.match(mapToolsWays(false).roadAndAdd, /^turn on accessibility mode/);
-  // Shown only in More tips, which says where the switch is once, in its own line (the spec review's SF4).
+  // Shown only in the tips, which say where the switch is once, in their own line (the spec review's SF4).
   assert.doesNotMatch(mapToolsWays(false).addPoint + mapToolsWays(false).roadAndAdd, /first button/);
 });
 

@@ -30,7 +30,7 @@ import { Protocol } from "pmtiles";
 // file by `import.meta.url`, which a bundle does not preserve; Vite builds it
 // as an asset of its own here and the map is told where it is.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { MAX_BOUNDS_PAD, coverageEnvelope, type LonLat } from "./lib/geo.ts";
+import { MAX_BOUNDS_PAD, coverageEnvelope, haversineM, type LonLat } from "./lib/geo.ts";
 import { loadRatedMap, routeArmsAt, ratedMapAsk, ratedMapCardBody, ratedMapDot, ratedMapName, ratedMapShown, type RatedMapJunction } from "./lib/ratedMap.ts";
 import { constrainAbovePanel } from "./lib/coveredConstrain.ts";
 import { AT_ZOOM } from "./lib/planHash.ts";
@@ -44,6 +44,7 @@ import {
   buildStyle,
   stressTileTemplate,
 } from "./lib/mapStyle.ts";
+import { mapDrawn } from "./lib/mapDrawn.ts";
 import { bundledFace } from "./lib/mapGlyphs.ts";
 import { mapGlyphRequest } from "./lib/mapGlyphAssets.ts";
 import { fontStacks } from "./lib/corridor.ts";
@@ -55,8 +56,6 @@ import {
   ROUTE_CASING_PLAIN,
   ROUTE_CASING_WIDTH,
   ROUTE_LINE_WIDTH,
-  ROUTE_BAND,
-  ROUTE_BAND_WIDTH,
   sectionFeatures,
 } from "./lib/routeColours.ts";
 import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
@@ -100,7 +99,6 @@ import {
   setRideFocus,
   routeOverlayFade,
   setHazardData,
-  ROUTE_BAND_LAYER_ID,
   ROUTE_CASING_OPACITY,
 } from "./lib/mapGlue.ts";
 import { focusFeatures, type LegFocus } from "./lib/legFocus.ts";
@@ -114,7 +112,7 @@ import type { MtbAreaMap } from "./lib/mtbAreas.ts";
 import { addRailStations, setRailFlavour, LABEL_FONT, RAIL_LAYERS, RIDE_STATION_NAME_SIZE, ROUTE_BOTTOM_LAYER, STATION_NAME_SIZE, setRailVisibility, stationNamesTarget } from "./lib/railLayer.ts";
 import { applyRideLabelOrder, climbsTarget, isNameLayer, type LabelHomes } from "./lib/rideLabelOrder.ts";
 import { applyRideLabelSizes } from "./lib/rideLabelSize.ts";
-import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, ROUTE_TRAIL_SOURCE, routeTrailFeatures, routeTrailLayers } from "./lib/routeTrailLayers.ts";
+import { ROUTE_DRAWN_GAPS_LAYER, ROUTE_LINE_LAYER, ROUTE_LINE_LAYERS, addRouteBand, addRouteTrails, setRouteTrails, type RouteTrailsMap } from "./lib/routeTrailLayers.ts";
 import { ROUTE_HAZARD_ICON, ROUTE_HAZARD_SOURCE, routeHazardFeatures, routeHazardIcon, routeHazardLayer, routeHazardRepeatLayer } from "./lib/routeHazards.ts";
 import { STEEP_GRADE_SOURCE, STEEP_ICONS, steepGradeFeatures, steepGradeIcon, steepGradeLayer, steepGradeRepeatLayer, steepIconName } from "./lib/steepGrades.ts";
 import type { RailVisibility, Station, StationBadges, StationRole } from "./lib/railStations.ts";
@@ -459,6 +457,8 @@ interface Props {
    * Tab order, inside the map's region.
    */
   tools?: ReactNode;
+  /** Plan's tips, in the Help panel under its guides button (lib/mapInfo.ts); null in Go and on a ride. */
+  help?: ReactNode;
   /** The lettered places (lib/letteredPlaces.ts): the nearest or the food listed, each a button marker. */
   lettered?: readonly LetteredPlace[] | null;
   /** A stop card's Route here or Add as stop (lib/stopCard.ts), for the water and restrooms card. */
@@ -561,6 +561,8 @@ const ROUTE_STRESS_SOURCE = ROUTE_STRESS_SOURCE_ID;
 /** The handle and the dashed preview of a drag of the line. */
 const EDIT_SOURCE = "route-edit";
 const ACCURACY_SOURCE = "location-accuracy";
+/** The accuracy circle is drawn again once its center or its radius is this far off (meters); our default. */
+const ACCURACY_REDRAW_M = 3;
 /** Where a ride holds the rider while following track-up: two thirds of the way down the map the rider can see,
  *  between the cue card and the bottom panel or the screen's foot (v0.9.0, the owner, 2026-10-17). */
 export const RIDER_AT = 2 / 3;
@@ -686,6 +688,7 @@ export function MapView(props: Props) {
   const container = useRef<HTMLDivElement>(null);
   // The map control App's Map tools is drawn into, once the map has made it.
   const [toolsHost, setToolsHost] = useState<HTMLElement | null>(null);
+  const [helpHost, setHelpHost] = useState<HTMLElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   /** The street and trail names' homes while a ride has them lifted (lib/rideLabelOrder.ts); empty otherwise. */
   const labelHomes = useRef<LabelHomes>(new Map());
@@ -777,6 +780,8 @@ export function MapView(props: Props) {
     return at >= 0 ? drawn[at].marker.getElement() : null;
   };
   const loaded = useRef(false);
+  /** The accuracy circle as last drawn (null: none). */
+  const accuracyDrawn = useRef<Props["accuracy"]>(null);
   // The same as state, for the markers drawn from the route alone: a route that came first gets them at the load.
   const [mapLoaded, setMapLoaded] = useState(false);
   /** Set once the map has loaded: puts the federal-land layers in line with the prop. */
@@ -870,6 +875,7 @@ export function MapView(props: Props) {
       transformRequest: mapGlyphRequest,
     });
     mapRef.current = map;
+    map.once("idle", mapDrawn);
     let disposed = false;
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right");
     // The compass only while the map is turned (intuitiveness review, 2026-11-21): one fewer button the rest of the time.
@@ -900,6 +906,7 @@ export function MapView(props: Props) {
     // The info panel (lib/mapInfo.ts) goes over the credits in one scrolling body. Its own element, not an
     // attribution entry, so a source's credit (the contours') never sorts above it.
     wrapCredits(credits);
+    setHelpHost(credits?.querySelector<HTMLElement>(".map-info-tips") ?? null);
     credits?.addEventListener("click", (e) => {
       const link = (e.target as Element).closest?.('a[href^="/about/"]');
       if (link && isPlainClick(e)) rememberPlanForPage(tabSession(), window.location.hash);
@@ -1642,13 +1649,8 @@ export function MapView(props: Props) {
       });
       // The route's corridor: a white band inside a wider casing, so a route drawn in the map's own
       // colours reads over the roads (routeColours.ts, routeCorridorPaint). Shown by setRouteSections.
-      map.addLayer({
-        id: ROUTE_BAND_LAYER_ID,
-        type: "line",
-        source: ROUTE_SOURCE,
-        layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ROUTE_BAND, "line-width": ROUTE_BAND_WIDTH, "line-opacity": 0 },
-      });
+      // On a blazed trail the band is in the blaze's color (lib/routeTrailLayers.ts).
+      addRouteBand(map as unknown as RouteTrailsMap, ROUTE_SOURCE, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
       // The route in its traffic stress, between the casing and the line: one
       // feature per section, each in its class's colour. The line itself
       // stays, drawn in the route's blue only when there are no sections (an
@@ -1714,10 +1716,8 @@ export function MapView(props: Props) {
         layout: { "line-join": "round", "line-cap": "butt" },
         paint: { "line-color": "#ffffff", "line-width": ROUTE_LINE_WIDTH + 1, "line-dasharray": [1.2, 1.2] },
       });
-      // Mountain-bike trails on the route in their trail's colour with rocks on the edges (lib/routeTrailLayers.ts;
-      // Stephen 2026-11-07: "makes it easy to tell you're on a mtb trail").
-      map.addSource(ROUTE_TRAIL_SOURCE, { type: "geojson", data: routeTrailFeatures(callbacks.current.stale ? null : (callbacks.current.route ?? null)) as never });
-      for (const layer of routeTrailLayers()) map.addLayer(layer as never);
+      // Mountain-bike trails on the route in their trail's colour, with the map's trail signs (lib/routeTrailLayers.ts).
+      addRouteTrails(map as unknown as RouteTrailsMap, callbacks.current.route ?? null, Boolean(callbacks.current.stale));
       // The route's own street and path names, along its line (lib/routeNames.ts; the owner, 2026-10-25).
       addRouteNames(map as unknown as RouteNamesMap, callbacks.current.route, Boolean(callbacks.current.stale), Boolean(callbacks.current.rideLabels));
       // The stops' names beside their pins (lib/stopLabels.ts; Stephen 2026-12-13).
@@ -1812,7 +1812,8 @@ export function MapView(props: Props) {
       });
       closuresUnder(map, labelHomes.current.size > 0);
       // Under the route (before its casing), so the circle's tint never covers the line.
-      map.addSource(ACCURACY_SOURCE, { type: "geojson", data: accuracyData(callbacks.current.accuracy) });
+      accuracyDrawn.current = callbacks.current.accuracy;
+      map.addSource(ACCURACY_SOURCE, { type: "geojson", data: accuracyData(accuracyDrawn.current) });
       map.addLayer({
         id: "location-accuracy-fill",
         type: "fill",
@@ -2083,6 +2084,7 @@ export function MapView(props: Props) {
       markers.current = [];
       mapRef.current = null;
       setToolsHost(null);
+      setHelpHost(null);
       map.remove();
     };
   }, []);
@@ -3225,10 +3227,17 @@ export function MapView(props: Props) {
     map.getCanvas().style.cursor = "";
   }, [props.lineEdit]);
 
-  // The accuracy circle of "Use my location" (drawn only; the marker is the point).
+  // The accuracy circle of "Use my location" (drawn only; the marker is the point). Each draw redraws the whole map, so
+  // a fix a second at one spot draws nothing until the circle is ACCURACY_REDRAW_M off the one drawn.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded.current) return;
+    const was = accuracyDrawn.current;
+    const now = props.accuracy;
+    // Only for a circle in place of a circle: one that comes or goes is always drawn.
+    const both = was && now && was.radiusM > 0 && now.radiusM > 0;
+    if (both && haversineM(was.centre, now.centre) < ACCURACY_REDRAW_M && Math.abs(was.radiusM - now.radiusM) < ACCURACY_REDRAW_M) return;
+    accuracyDrawn.current = now;
     (map.getSource(ACCURACY_SOURCE) as GeoJSONSource | undefined)?.setData(accuracyData(props.accuracy));
   }, [props.accuracy?.centre, props.accuracy?.radiusM]);
 
@@ -3638,6 +3647,7 @@ export function MapView(props: Props) {
     <>
       <div ref={container} className="map" role="region" aria-label={t("Map")} inert={props.screenReaderRide || undefined} />
       {toolsHost && props.tools ? createPortal(props.tools, toolsHost) : null}
+      {helpHost && props.help ? createPortal(props.help, helpHost) : null}
     </>
   );
 }
@@ -3981,7 +3991,7 @@ function syncRoute(map: MapLibreMap, props: Props, fitted: { current: boolean })
   setRouteSections(map, route, stale, props.routeColour ?? undefined, focus);
   (map.getSource(ROUTE_DRAWN_SOURCE) as GeoJSONSource | undefined)?.setData(routeDrawnLines(stale ? null : route, props.points.length) as never);
   (map.getSource(ROUTE_HAZARD_SOURCE) as GeoJSONSource | undefined)?.setData(routeHazardFeatures(stale ? null : route) as never);
-  (map.getSource(ROUTE_TRAIL_SOURCE) as GeoJSONSource | undefined)?.setData(focusFeatures(routeTrailFeatures(stale ? null : route) as never, line, focus) as never);
+  setRouteTrails(map as unknown as RouteTrailsMap, route, Boolean(stale), focus);
   (map.getSource(STEEP_GRADE_SOURCE) as GeoJSONSource | undefined)?.setData(steepGradeFeatures(stale ? null : route) as never);
   (map.getSource(BARRIER_SOURCE) as GeoJSONSource | undefined)?.setData(barrierFeatures(stale ? null : route, props.barrierAvoided ?? []) as never);
   setRouteNames(map as unknown as RouteNamesMap, route, stale);

@@ -20,7 +20,7 @@ unpaved road, Shenandoah) and its designated routes are in `restricted_areas.NPS
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Collection, Iterable, Mapping, Set
+from collections.abc import Collection, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, field
 
 from routemaker import (
@@ -529,8 +529,10 @@ def add_aisle_links(result: TrailClosures, ways: Iterable[Way]) -> None:
     )
 
 
-def node_coordinates(way: Way) -> list[tuple[float, float] | None]:
+def node_coordinates(way: Way) -> Sequence[tuple[float, float] | None]:
     """A coordinate per node id, None where the extract carries no location."""
+    if len(way.located) == len(way.node_ids):
+        return way.coordinates
     coords: list[tuple[float, float] | None] = [None] * len(way.node_ids)
     for index, lon, lat in way.located_points():
         coords[index] = (lon, lat)

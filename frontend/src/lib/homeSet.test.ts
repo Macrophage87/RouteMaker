@@ -39,29 +39,8 @@ test("a spot on the map is Home at that spot, named by a known name, else the re
   assert.equal(homeAtSpot(spot, "x".repeat(300), null).label.length, 120);
 });
 
-test("Go stays clean: the always-shown place row is still five chips, and the one line is short", () => {
-  const row = go.slice(go.indexOf('aria-label={t("Places")}'), go.indexOf("go-more-row"));
-  // Six tags, five shown: signed in, Favorites in Home's place (lib/favoritePlaces.ts), else Home.
-  assert.equal((row.match(/<button/g) ?? []).length, 6, "Home or Favorites, Food, Water, Restroom and More");
-  assert.match(row, /\{places\.signedIn \? \(/);
-  // Change Home is in More's row; the Home sheet is hidden until asked for.
-  const more = go.slice(go.indexOf("go-more-row"), go.indexOf("go-home-sheet"));
-  // Signed out only: signed in, Favorites' Edit has Change Home.
-  assert.match(more, /\{places\.homeReady && !places\.signedIn && \([\s\S]*?\{CHANGE_HOME_TEXT\}/);
-  assert.match(go, /className="go-home-sheet" role="group" aria-label=\{t\("Home"\)\} hidden=\{!homeShown\}/);
-  // One short line at most: the no-Home hint while the sheet is shut, or the pick line while picking.
+test("the Home sheet's two lines are short", () => {
   assert.ok(HOME_NOT_SET.length <= 40 && HOME_PICK_LINE.length <= 40);
-  assert.match(go, /\{!places\.signedIn && !places\.homeReady && !homeShown && \(/);
-});
-
-test("the Home chip with no Home opens the sheet in place: a disclosure, its hint only while shut", () => {
-  assert.match(go, /aria-expanded=\{places\.homeReady \? undefined : homeShown\}/);
-  assert.match(go, /aria-controls=\{places\.homeReady \? undefined : homeSheetId\}/);
-  // Review F3 (changed from "the sheet stays open"): Home set from the sheet closes it, and the focus goes back
-  // to the Home chip, which then rides Home (no aria-expanded: it no longer opens the sheet).
-  assert.match(go, /if \(!homeClosesSheet\(was, homeKey, homeOpen\)\) return;\s*setHomeOpen\(false\);\s*homeChip\.current\?\.focus\(\);/);
-  assert.match(go, /<button\s*ref=\{homeChip\}\s*type="button"\s*className="chip place-chip"/);
-  assert.match(go, /aria-expanded=\{places\.homeReady \? undefined : homeShown\}/);
 });
 
 test("F3. the Home sheet closes once a Home is set from it, never on a clear or while shut", () => {

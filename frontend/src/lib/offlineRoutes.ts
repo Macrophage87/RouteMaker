@@ -45,8 +45,10 @@ export interface KeptRoute<Answer = unknown> {
   answer: Answer;
   /** The Cache Storage entries it uses (stress tiles, glyphs, sprite), by URL. */
   tiles: string[];
-  /** The base map's byte ranges it uses, by key ("offset:length"). */
+  /** The base map's byte ranges it uses, by key ("offset:length" and the file's ETag). */
   ranges: string[];
+  /** Those of `ranges` it found kept already, by another route: not in `bytes`. */
+  shared?: string[];
   /** About how many bytes its own fetches added. */
   bytes: number;
   /** Whether the map along it was all kept (false: some of it, or still being fetched). */
@@ -112,6 +114,7 @@ export function keptRecord<A>(
     savedAt: now,
     tiles: existing ? [...existing.tiles] : [],
     ranges: existing ? [...existing.ranges] : [],
+    shared: existing?.shared ? [...existing.shared] : [],
     bytes: existing?.bytes ?? 0,
     complete: false,
   };

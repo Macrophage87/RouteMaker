@@ -46,9 +46,10 @@ const FEWER = route(1830, 8100, { neighbour: { kind: "fewer_turns", stress: 80, 
 /** The route section as App passes it, holding the choice as App does: `started` gets the route each Start rode. */
 /**
  * `holds`: each Start is left under way, as a closure check still running or a question it asked leaves it (App's
- * startPending), so a second press comes while the first is pending. `busy`: the ride opening (App's startBusy).
+ * startPending), so a second press comes while the first is pending. `busy`: the ride opening (App's startBusy). `waits`: a new
+ * destination still being planned (App's oldRoute).
  */
-function Section({ mode, answer, started, holds = false, busy = false }: { mode: "go" | "plan"; answer: RouteResponse; started: RouteResponse[]; holds?: boolean; busy?: boolean }) {
+function Section({ mode, answer, started, holds = false, busy = false, waits = false }: { mode: "go" | "plan"; answer: RouteResponse; started: RouteResponse[]; holds?: boolean; busy?: boolean; waits?: boolean }) {
   const [choice, setChoice] = useState(0);
   const [pending, setPending] = useState(false);
   const shown = candidateRoute(answer, choice) as RouteResponse;
@@ -67,7 +68,7 @@ function Section({ mode, answer, started, holds = false, busy = false }: { mode:
     stale: false, routeHeadingRef: { current: null }, status: { kind: "ok" }, announcement: "", slow: false, preset: "default", dials: {},
     points: [[-77.03, 38.9], [-77.0, 38.92]], cancelLong: noop, planButtonRef: { current: null }, confirmLong: noop, errorRef: { current: null }, retry: noop,
     shown, answer, choice, aroundAvoid: false, setAroundAvoid: noop, routedPoints: [], federalRoute: [], narrow: true,
-    setJunctionFocus: noop, setScrubPoint: noop, choose: setChoice, startRide, startChoice, startBusy: busy, broadcastRide: null, startRideRef: { current: null },
+    setJunctionFocus: noop, setScrubPoint: noop, choose: setChoice, startRide, startChoice, startBusy: busy, startWaits: waits ? "planning" : undefined, broadcastRide: null, startRideRef: { current: null },
     rideSize: undefined, setDials: noop, waterStatus: "off", waterAlong: null, addWaterStop: noop, climbsOn: false, climbsStatus: "loading", climbsAlong: null,
     mode, actions, stations: null, go: { onGroupRideNoTrails: noop, peek: false, full: false, options: null },
     transitControls: { onPick: noop, announce: noop, onMissed: noop, onRideRest: noop }, light: [], arriveMs: null, weather: null, edited: null,
@@ -159,6 +160,17 @@ test("go: while the ride opens, a press does nothing, and only the button presse
   await screen.rerender(<Section mode="go" answer={answer} started={started} />);
   assert.equal(screen.button(CALMER_NAME).getAttribute("aria-busy"), null);
   assert.equal(screen.button("Start ride").getAttribute("aria-busy"), null);
+});
+
+test("go: while a new destination is planned, no Start starts the route on screen, and Start ride's place says so", async () => {
+  const started: RouteResponse[] = [];
+  const screen = await render(<Section mode="go" answer={WITH_OPTIONS} started={started} waits />);
+  for (const name of [DIRECT_NAME, CALMER_NAME, "Planning the route…"]) {
+    assert.equal(screen.button(name).getAttribute("aria-disabled"), "true", name);
+    await click(screen.button(name));
+  }
+  assert.equal(started.length, 0);
+  assert.match(screen.text(), /Shown: 1800/, "nor is another route chosen");
 });
 
 test("go: Start ride on the rider's own route is the one marked busy while the ride opens", async () => {

@@ -1,6 +1,6 @@
 // Small hooks the planner shell (App.tsx) uses, moved out of it unchanged (UI-CLEANUP step 4: App.tsx split
 // into the planner, route panel and sheet modules with no change in behaviour).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { SettledText } from "../lib/settle.ts";
 
 /** The phone layout's media query: below it the panel is a bottom sheet (styles.css). */
@@ -52,4 +52,28 @@ export function useMinute(on: boolean): number {
     return () => window.clearInterval(timer);
   }, [on]);
   return now;
+}
+
+/**
+ * Compare, Use kept route and Stop comparing (Plan's Route section) each take their own button away, or the whole block
+ * while the kept route is put back: the focus, left on nothing, goes to the block's first button, else back to Compare,
+ * else (the plan has changed) to the heading. Only after one of them was pressed: a route arriving on its own (a link
+ * opened) never moves the focus. `state` is what the block shows, null with none.
+ */
+export function useCompareFocus(state: string | null, heading: RefObject<HTMLElement | null>) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const waiting = useRef(false);
+  useEffect(() => {
+    if (!waiting.current) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const target = sectionRef.current?.querySelector<HTMLElement>(".plan-compare button, .plan-keep") ?? (state === null ? null : heading.current);
+    if (!target) return;
+    waiting.current = false;
+    target.focus({ preventScroll: true });
+  }, [state, heading]);
+  const pressed = (act: () => void) => () => {
+    waiting.current = true;
+    act();
+  };
+  return { sectionRef, pressed };
 }

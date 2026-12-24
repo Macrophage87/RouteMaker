@@ -175,6 +175,12 @@ export function loopNoteShort(route: Pick<RouteResponse, "loop">): string | null
   return `${Math.round(loop.overlap_pct)}% of the way back, ${formatDistance(loop.shared_m)}, repeats the way out.`;
 }
 
+/** Whether a loop's repeated stretch rounds to 0% of the way back (Plan leaves that line out). */
+export function loopRepeatsNone(route: Pick<RouteResponse, "loop">): boolean {
+  const loop = route.loop;
+  return !!loop && !loop.fallback && (loop.shared_m ?? 0) > 0 && (loop.overlap_pct ?? 100) < 0.5;
+}
+
 /** What the route summary says of a loop's way back, or null where the route is not a loop. */
 export function loopNote(route: Pick<RouteResponse, "loop">): string | null {
   const loop = route.loop;

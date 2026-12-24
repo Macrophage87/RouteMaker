@@ -62,16 +62,14 @@ test("mountain-bike trails ride on the ribbon in the map's colours and are said 
   assert.doesNotMatch(graph, /TrailSigns/);
 });
 
-test("a trail stretch on the ribbon is its trail's colour, with brown rocks on its edges (Stephen, 2026-11-07)", () => {
-  // "Use the trail color in the ribbon and brown dots that look like rocks on the edges."
+test("a trail stretch on the ribbon is its trail's colour (Stephen, 2026-11-07; its rocks: AheadGraph.test.tsx)", () => {
   assert.match(graph, /<rect className="ride-ahead-mtb-fill" x=\{left\} y=\{band\} width=\{width\} height=\{RIBBON_H\} fill=\{trail\.color\} strokeWidth=\{1\} \/>/);
-  assert.match(graph, /\{rocks\(left, width\)\.map\(\(rock, i\) => \(\s*<ellipse [^>]*fill=\{ROCK\} stroke=\{ROCK_EDGE\}/);
-  assert.match(graph, /<Ribbon bars=\{panels\.ribbon\} rails=\{panels\.rails\} trails=\{panels\.trails\} /);
+  assert.match(graph, /<Ribbon bars=\{panels\.ribbon\} rails=\{panels\.rails\} trails=\{panels\.trails\} blazes/);
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   assert.match(css, /\.ride-ahead-plot \.ride-ahead-mtb-bed \{\s*stroke: var\(--bg\);/);
 });
 
-test("the trail colour never covers an Avoid section, on the ribbon or the route line (#1025 review)", async () => {
+test("the trail colour never covers an Avoid section on the ribbon (#1025 review; the route line: routeTrailLayers.test.ts)", async () => {
   const { trailsBesideAvoid } = await import("./aheadGraph.ts");
   const cut = trailsBesideAvoid([{ from_m: 0, to_m: 1000, level: 3 }], [
     { from_m: 0, to_m: 300, tier: 2 },
@@ -82,8 +80,6 @@ test("the trail colour never covers an Avoid section, on the ribbon or the route
     { from_m: 0, to_m: 300, level: 3 },
     { from_m: 450, to_m: 1000, level: 3 },
   ]);
-  const layers = readFileSync(new URL("./routeTrailLayers.ts", import.meta.url), "utf8");
-  assert.match(layers, /for \(const span of trailsBesideAvoid\(found, route\.stress_spans\)\)/);
 });
 
 test("a short stretch above LTS 3 is drawn the ribbon's full height, over the rails (Stephen, 2026-11-07)", () => {
