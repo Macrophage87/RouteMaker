@@ -82,7 +82,7 @@ test("the nearest list: each row heard with its letter first, no pin (the map na
   );
   assert.match(withAll, /<button type="button" class="secondary show-all">Show all on map<\/button><div class="nearest-list">/);
   assert.match(html, /aria-label="Ride here: Drinking water, Lincoln Park"/);
-  assert.match(html, /Tap a place(&#x27;|')s name on the map to see what(&#x27;|')s there\. Ride here plans a route to it/);
+  assert.match(html, /Tap a place on the map for its card\. Ride here replaces your plan/);
 });
 
 test("Show on map and Show all on map are wired (Stephen 2026-10-29): above the sheet, the row's marker marked, Ride and Roam left lettered", () => {

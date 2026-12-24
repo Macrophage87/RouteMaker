@@ -81,7 +81,7 @@ test("a Metro station's card says its lines, its times (emoji hidden, words said
   const times = screen.get("list", "Trains");
   assert.equal(spokenText(times), "Red Line every 8 minutes, scheduled");
   assert.match(screen.text(), /Red line/);
-  assert.match(screen.text(), /Routes use its elevator/);
+  assert.match(screen.text(), /Bike way in: elevator\./);
   // Nothing new to press in the times.
   assert.equal(times.querySelectorAll("button, input").length, 0);
 });
@@ -192,7 +192,7 @@ test("with two ways here, a live time the feed names no way for is said apart, a
   };
   const { screen } = await openCard(POLE, answer);
   const rows = [...screen.get("list", "Buses").querySelectorAll("li")].map(spokenText);
-  assert.deepEqual(rows, ["bus 46: 4 minutes, live", "bus 46 to Medical Center 5:42 pm, to Silver Spring 5:50 pm, scheduled", "Data: Ride On"]);
+  assert.deepEqual(rows, ["bus 46: 4 minutes, live", "bus 46 to Medical Center 5:42 pm, scheduled", "bus 46 to Silver Spring 5:50 pm, scheduled", "Data: Ride On"]);
 });
 
 test("a live time is counted when the card is drawn, from the arrival's own time, not the minutes the server sent", async () => {

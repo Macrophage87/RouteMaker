@@ -306,6 +306,8 @@ details.wx-issue[open] > summary .icon:last-child {
   font-size: 14px;
 }
 .wx-sources {
+  list-style: none;
+  padding: 0;
   margin: 12px 0 8px;
   font-size: 0.85rem;
   color: var(--text-muted);

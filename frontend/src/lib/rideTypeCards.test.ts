@@ -31,7 +31,7 @@ test("each card is one button: named by the ride type, described by its sentence
     html,
     /<button type="button" aria-pressed="true" aria-labelledby="t-default-name" aria-describedby="t-default-about">/,
   );
-  assert.match(html, /<strong id="t-default-name">Everyday<\/strong><span id="t-default-about" class="hint">Everyday riding on paths and quiet streets\.<\/span>/);
+  assert.match(html, /<strong id="t-default-name">Everyday<\/strong><span id="t-default-about" class="hint">Paths and quiet streets\.<\/span>/);
   assert.match(html, /aria-labelledby="t-gravel-name" aria-describedby="t-gravel-about"/);
   // Each id once, so each label and description points at exactly one element.
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);

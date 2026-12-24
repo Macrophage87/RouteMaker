@@ -26,7 +26,7 @@ import { DEFAULT_PROFILE, DEVICE_PROFILES, deviceProfile, type DeviceProfileId }
 import { SEND_LABEL, canSendToGarmin } from "./lib/sendToGarmin.ts";
 import { SEND_LABEL as WAHOO_SEND_LABEL, readWahoo } from "./lib/wahooLink.ts";
 import { preloadToo } from "./app/later.tsx";
-import { InfoButton } from "./SettingRow.tsx";
+import { InfoButton, InfoLines } from "./SettingRow.tsx";
 import { t } from "./lib/i18n.ts";
 
 /** The file line shown; the whole of it is behind its (i). */
@@ -258,20 +258,13 @@ export function GpxPanel(props: Props) {
   // file type or another device clears it.
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const pdf = choice.format === "pdf-sheet" || choice.format === "pdf-strip";
-  const formatShort = pdf
-    ? t("A cue sheet to print: on letter paper, or a strip for the handlebar.")
-    : isLock(choice.format)
-      ? t("The cues as pictures for your phone's lock screen, in parts.")
-      : isCourse(choice.format)
-        ? t("A course for your device, with Ride's turn cues.")
-        : null;
   const formatMore = pdf
-    ? t("A cue sheet is the route shown with Ride's cues, to print: the sheet on letter paper, the strip at actual size to cut out for the handlebar. Its credits are at the foot of every page.")
+    ? [t("Sheet: letter paper."), t("Strip: actual size, to cut out for the handlebar."), t("The credits are at the foot of every page.")]
     : isLock(choice.format)
-      ? t("The cue sheet as a picture for your phone's lock screen, with the clock's space at the top left clear. It comes as Part 1, Part 2 and on, downloaded one after another: a new part at each stop when the cues don't fit on one, and the credits last, on a part of their own.")
+      ? [t("Leaves room for the clock, top left."), t("Too long for one: Part 1, Part 2 and on, split at a stop."), t("The credits come last, as their own part.")]
       : isCourse(choice.format)
-        ? t("A course is the route shown with Ride's turn cues, fitted to the device. TCX carries the credits in its notes; FIT has no place for them but its name, which has them where the device leaves room: route data © OpenStreetMap contributors (ODbL).")
-        : null;
+        ? [t("The route shown, with Ride's turn cues, fitted to the device."), t("TCX: the credits are in its notes."), t("FIT: the credits are in its name, if the device leaves room."), t("Route data © OpenStreetMap contributors (ODbL).")]
+        : [];
   const [courseSaid, setCourseSaid] = useState<{ text: string; count: number } | null>(null);
   // Lock-screen images still to save, one per press of the same button ("Download part 2 of 6").
   const [parts, setParts] = useState<PartQueue | null>(null);
@@ -377,6 +370,8 @@ export function GpxPanel(props: Props) {
     if (!imported || imported.reference.length < 2 || !route || fit) return null;
     return fidelityNotice(fidelity(imported.reference, route.geometry.coordinates), route.follows_file ? route.preset : undefined, route.follows_exactly === true);
   }, [imported, route, fit]);
+
+  const against = againstTrafficNotice(route?.against_traffic, route?.follows_exactly === true);
 
   const open = async (file: File) => {
     setReading({ kind: "reading", name: file.name });
@@ -529,18 +524,9 @@ export function GpxPanel(props: Props) {
         {reading.kind === "idle" && imported && (
           <div className="gpx-import">
             {presetNotice(imported) && <p className="notice gpx-preset-gone">{presetNotice(imported)}</p>}
-            {importSentences(imported).map((sentence) => (
-              <p key={sentence} className="hint">
-                {sentence}
-              </p>
-            ))}
-            {match && pruned && pruned.count > 0 && samePoints(points, pruned.points) && (
-              <p className="hint gpx-pruned">{prunedNotice(pruned.count)}</p>
-            )}
-            {match && <p className={match.warn ? "notice gpx-deviation" : "hint gpx-fidelity"}>{match.text}</p>}
-            {match && route?.follows_file && againstTrafficNotice(route.against_traffic, route.follows_exactly === true) && (
-              <p className="notice gpx-against">{againstTrafficNotice(route.against_traffic, route.follows_exactly === true)}</p>
-            )}
+            {match && route?.follows_file && against && <InfoLines className="info-bullets notice gpx-against" lines={against} />}
+            {match && <InfoLines className={`info-bullets ${match.warn ? "notice gpx-deviation" : "hint gpx-fidelity"}`} lines={match.lines} />}
+            <InfoLines className="hint info-bullets gpx-facts" lines={[...importSentences(imported), ...(match && pruned && pruned.count > 0 && samePoints(points, pruned.points) ? [prunedNotice(pruned.count)] : [])]} />
             {snapping?.kind === "running" && <p className="loading gpx-snapping">{MATCHING_SAID}</p>}
             {snapping?.kind === "failed" && <p className="notice gpx-snap-failed">{snapping.text}</p>}
             {imported.matched && <p className="hint gpx-snapped">{matchedSaid(imported.matched)}</p>}
@@ -552,10 +538,10 @@ export function GpxPanel(props: Props) {
       {reading.kind === "idle" && imported && fit && ["loading", "waiting", "ok"].includes(planStatus) && (
         <p className="loading gpx-fitting">
           {fit.phase === "prune"
-            ? t("Checking for points the route loops round to reach…")
+            ? t("Checking for detours…")
             : fit.rounds === 0
-              ? t("Routing the plan along the file's track…")
-              : t("Adding points where the route left the track (round {round} of up to {rounds})…", { round: fit.rounds, rounds: REFINE_ROUNDS })}
+              ? t("Following the file's track…")
+              : t("Matching the file's track, round {round} of up to {rounds}…", { round: fit.rounds, rounds: REFINE_ROUNDS })}
         </p>
       )}
       {imported && imported.reference.length >= 2 && (
@@ -571,7 +557,7 @@ export function GpxPanel(props: Props) {
             <input type="checkbox" checked={snap.exact === true} onChange={(event) => snap.onExact?.(event.target.checked)} />
             {FOLLOW_EXACT_SAID}
           </label>
-          {snap.exact && <p className="hint gpx-exact">{FOLLOW_EXACT_HINT}</p>}
+          {snap.exact && <InfoLines className="hint info-bullets gpx-exact" lines={FOLLOW_EXACT_HINT} />}
         </>
       )}
       {snappable && (
@@ -590,12 +576,20 @@ export function GpxPanel(props: Props) {
         <p className="hint">{FILE_PRIVACY_SHORT}</p>
         <InfoButton open={privacyOpen} onToggle={() => setPrivacyOpen((was) => !was)} controls="gpx-privacy-info" about="route files" />
       </div>
-      {/* The file type's one line; its full words are behind the same (i) (backlog 2026-11-12, Plan: was 40 to 60 words). */}
-      {formatShort && <p className="hint gpx-format-line">{formatShort}</p>}
-      <div className="hint setting-info" id="gpx-privacy-info" hidden={!privacyOpen}>
-        <p>{t("Files are read in this browser. The line is sent to check closures and plan; the file only if you save or share it. Opened and not edited, the download is that file as it came; otherwise it is the route shown, with its credits: © OpenStreetMap contributors (ODbL) and the traffic and elevation sources.")}</p>
-        {formatMore && <p>{formatMore}</p>}
-      </div>
+      {/* The privacy lines, then the file type's, behind the one (i). */}
+      <InfoLines
+        id="gpx-privacy-info"
+        className="hint setting-info info-bullets"
+        hidden={!privacyOpen}
+        lines={[
+          t("Files are read in this browser."),
+          t("The line is sent, to check closures and plan."),
+          t("The file is sent only if you save or share it."),
+          t("An opened file you don't edit downloads as it came."),
+          t("Any other download is the route shown, with its credits: © OpenStreetMap contributors (ODbL) and the traffic and elevation sources."),
+          ...formatMore,
+        ]}
+      />
     </section>
   );
 }

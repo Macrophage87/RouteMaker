@@ -101,14 +101,14 @@ test("a strong warning reads like the owner's example, miles first", () => {
   const view = detourView(direct(18, 11.25, "strong"), [GEORGETOWN, ROSSLYN]);
   assert.equal(view?.level, "strong");
   assert.match(view?.text ?? "", /^This calm route is 2\.6× the direct distance, \+18\.0 mi \(29\.0 km\)\./);
-  assert.match(view?.text ?? "", /more than twice as far/);
+  assert.match(view?.text ?? "", /Move the Traffic slider down for a shorter route\.$/);
 });
 
 test("a warning is a level of its own, and a note says what the extra distance buys", () => {
   const warning = detourView(direct(6, 10, "warning"), [GEORGETOWN, ROSSLYN]);
   assert.equal(warning?.level, "warning");
   assert.match(warning?.text ?? "", /^This calm route is 1\.6× the direct distance, \+6\.0 mi \(9\.7 km\)\./);
-  assert.match(warning?.text ?? "", /That is more than 1\.5 times the direct route\./);
+  assert.match(warning?.text ?? "", /Move the Traffic slider down for a shorter route\.$/);
   const note = detourView(direct(1.2, 4, "note", 0.8), [GEORGETOWN, ROSSLYN]);
   assert.equal(note?.level, "note");
   assert.equal(
@@ -121,7 +121,6 @@ test("a ratio that rounds to the threshold it is beyond keeps a second decimal",
   // Review r2: "1.5× ... more than 1.5 times" when the ratio was 1.52.
   const warning = detourView(direct(5.2, 10, "warning"), [GEORGETOWN, ROSSLYN]);
   assert.match(warning?.text ?? "", /^This calm route is 1\.52× the direct distance/);
-  assert.match(warning?.text ?? "", /more than 1\.5 times/);
   const strong = detourView(direct(10.4, 10, "strong"), [GEORGETOWN, ROSSLYN]);
   assert.match(strong?.text ?? "", /^This calm route is 2\.04× the direct distance/);
   // Elsewhere, one decimal.
@@ -154,10 +153,10 @@ test("a calmer-route search that stopped short says so in plain words", () => {
   assert.match(calmSearchNote(route("untraceable")) ?? "", /could not read this route/);
   assert.match(calmSearchNote(route("span")) ?? "", /over 37 mi \(60 km\) in a straight line/);
   assert.match(calmSearchNote(route("long_ride")) ?? "", /long rides/);
-  assert.match(calmSearchNote(route("ceiling")) ?? "", /stopped at the longest distance it allows, so a calmer, longer route may exist/);
+  assert.match(calmSearchNote(route("ceiling")) ?? "", /stopped at its distance limit\. A calmer, longer route may exist\./);
   // Plain words, not the router's internals (the a11y review's N2).
   for (const limited of ["untraceable", "span", "long_ride", "split"]) {
-    assert.match(calmSearchNote(route(limited)) ?? "", /so this is the usual route for this ride type\.$/, limited);
+    assert.match(calmSearchNote(route(limited)) ?? "", /This is the usual route for this ride type\.$/, limited);
     assert.doesNotMatch(calmSearchNote(route(limited)) ?? "", /router/, limited);
   }
   // Nothing to say: it ran to its end, or ended where the router had no more; and seeking
@@ -167,7 +166,7 @@ test("a calmer-route search that stopped short says so in plain words", () => {
   }
   // At the old top or below, the crossing search's own short line (the hunt, 2026-11-08, S6: this was null, so a
   // search skipped or cut short there was never said); never on a Mass Ride; nothing from an older API.
-  assert.equal(calmSearchNote(route("time", 80)), "The search for a way round busy crossings ran out of time.");
+  assert.equal(calmSearchNote(route("time", 80)), "Ran out of time looking for a way round busy crossings.");
   assert.equal(calmSearchNote(route("time", 100, "mass-ride")), null);
   assert.equal(calmSearchNote({ preset: "default", dials: direct(1, 10, null).dials }), null);
 });
@@ -180,12 +179,12 @@ test("below the top, a crossing search skipped or cut short is said in one short
   });
   // Before (S6): null at every stress up to 80, whatever the search did.
   for (const stress of [10, 40, 70, 80]) {
-    assert.equal(calmSearchNote(route("time", stress)), "The search for a way round busy crossings ran out of time.", String(stress));
-    assert.equal(calmSearchNote(route("span", stress)), "The search for a way round busy crossings does not run on trips this long.", String(stress));
+    assert.equal(calmSearchNote(route("time", stress)), "Ran out of time looking for a way round busy crossings.", String(stress));
+    assert.equal(calmSearchNote(route("span", stress)), "Trip too long to look for a way round busy crossings.", String(stress));
   }
-  assert.equal(calmSearchNote(route("long_ride", 40)), "The search for a way round busy crossings does not run on trips this long.");
+  assert.equal(calmSearchNote(route("long_ride", 40)), "Trip too long to look for a way round busy crossings.");
   assert.equal(calmSearchNote(route("no_route", 40)), "No way round the busy crossings was found.");
-  assert.match(calmSearchNote(route("untraceable", 40)) ?? "", /could not read this route\.$/);
+  assert.match(calmSearchNote(route("untraceable", 40)) ?? "", /^Could not look for a way round busy crossings\.$/);
   // One sentence, no wall of text; and none at all on Go's sheet, which Plan's English line would crowd.
   assert.equal((calmSearchNote(route("time", 40)) ?? "").split(". ").length, 1);
   assert.equal(calmSearchNote(route("time", 40), true), null);
@@ -280,8 +279,8 @@ test("a plain route is still one sentence, and the warnings come in order: figur
 
 test("a slow plan is said once, after a few seconds, and why only where it is a calm route at the top", () => {
   assert.equal(STILL_PLANNING_AFTER_MS, 3000);
-  assert.equal(stillPlanningSaid("trailmaxxing", { stress: 100 }), "Still planning. Calm routes at this setting can take up to half a minute.");
-  assert.equal(stillPlanningSaid("default", { stress: 81 }), "Still planning. Calm routes at this setting can take up to half a minute.");
+  assert.equal(stillPlanningSaid("trailmaxxing", { stress: 100 }), "Still planning. Calm routes can take up to 30 seconds.");
+  assert.equal(stillPlanningSaid("default", { stress: 81 }), "Still planning. Calm routes can take up to 30 seconds.");
   assert.equal(stillPlanningSaid("default", { stress: 80 }), "Still planning.");
   assert.equal(stillPlanningSaid("mass-ride", { stress: 100 }), "Still planning.");
   assert.equal(stillPlanningSaid("default", undefined), "Still planning.");
@@ -309,13 +308,13 @@ test("the seek note says what the hills search did, and at the top of the traffi
   assert.equal(seekNote(undefined), null);
   assert.equal(
     seekNote(seek({ limited: "calm_first", candidates: 1, chosen: 0, extra_climb_m: 0, extra_distance_m: 0 })),
-    "At this Traffic setting, looking for climbs only chooses between equally calm routes, preferring the one that climbs more.",
+    "Climbs only choose between equally calm routes at this Traffic setting.",
   );
-  assert.match(seekNote(seek({ limited: "two_points" })) ?? "", /just a start and an end; this one has stops/);
-  assert.match(seekNote(seek({ limited: "long_ride" })) ?? "", /within 31 mi \(50 km\) of each other/);
+  assert.match(seekNote(seek({ limited: "two_points" })) ?? "", /^No climb search on a route with stops\./);
+  assert.match(seekNote(seek({ limited: "long_ride" })) ?? "", /over 31 mi \(50 km\) apart/);
   assert.match(seekNote(seek({ limited: "timed_out" })) ?? "", /took too long/);
-  assert.equal(seekNote(seek({ chosen: 0 })), "None of the 3 alternatives climbed more within the distance allowed; this is the fastest route.");
-  assert.equal(seekNote(seek({})), "Chose a route with 197 ft (60 m) more climbing for 0.6 mi (0.9 km) more distance, from 4 routes compared.");
+  assert.equal(seekNote(seek({ chosen: 0 })), "None of 3 other routes climbed more within the distance allowed. This is the fastest route.");
+  assert.equal(seekNote(seek({})), "197 ft (60 m) more climbing, 0.6 mi (0.9 km) longer: chosen from 4 routes.");
 });
 
 test("the seek note names the climbs ridden and says when the server had no climbs map (FOLLOWUP-HILL-SEEK, 205)", () => {
@@ -325,7 +324,7 @@ test("the seek note names the climbs ridden and says when the server had no clim
   const cat5 = "Category 5 climb, 0.5 miles (0.8 km) at 5.4%, 141 ft (43 m) gained";
   assert.equal(
     seekNote(seek({ climbs: [climb(cat4)], climb_seek: { near: 3, asked: 2, found: 2, limited: null } })),
-    `Chose a route with 197 ft (60 m) more climbing for 0.6 mi (0.9 km) more distance, from 4 routes compared. It rides 1 climb: ${cat4}.`,
+    `197 ft (60 m) more climbing, 0.6 mi (0.9 km) longer: chosen from 4 routes. It rides 1 climb: ${cat4}.`,
   );
   assert.equal(climbsRiddenNote([climb(cat4), climb(cat5)]), `It rides 2 climbs: ${cat4}; ${cat5}.`);
   assert.equal(climbsRiddenNote([]), "");
@@ -333,11 +332,11 @@ test("the seek note names the climbs ridden and says when the server had no clim
   assert.equal(seekNote(seek({ climbs: [] })), seekNote(seek({})));
   assert.equal(
     seekNote(seek({ chosen: 0, climbs: [], climb_seek: { near: 0, asked: 0, found: 0, limited: "no_climbs" } })),
-    "None of the 3 alternatives climbed more within the distance allowed; this is the fastest route. The Climbs layer is not available on this server, so only the router's own routes were compared.",
+    "None of 3 other routes climbed more within the distance allowed. This is the fastest route. Climbs data is not available, so only the usual routes were compared.",
   );
   assert.equal(
     seekNote(seek({ climbs: [climb(cat4)], climb_seek: { near: 5, asked: 1, found: 1, limited: "time" } })),
-    `Chose a route with 197 ft (60 m) more climbing for 0.6 mi (0.9 km) more distance, from 4 routes compared. It rides 1 climb: ${cat4}. Looking for routes through nearby climbs took too long; only some were compared.`,
+    `197 ft (60 m) more climbing, 0.6 mi (0.9 km) longer: chosen from 4 routes. It rides 1 climb: ${cat4}. Ran out of time: only some climb routes were compared.`,
   );
 });
 
@@ -346,27 +345,27 @@ test("the fine-with-hills note says what was compared and chosen (FOLLOWUP-HILLS
     ({ candidates: 3, chosen: 1, weight: 1, discount_s: 400, extra_climb_m: 30, extra_distance_m: -800, limited: null, ...over }) as never;
   assert.equal(tolerateNote(null), null);
   assert.equal(tolerateNote(undefined), null);
-  assert.match(tolerateNote(tolerate({ limited: "calm_first" })) ?? "", /calmest route decides; climbing counts as the time it takes/);
-  assert.match(tolerateNote(tolerate({ limited: "two_points" })) ?? "", /just a start and an end; this one has stops/);
-  assert.match(tolerateNote(tolerate({ limited: "long_ride" })) ?? "", /within 16 mi \(25 km\) of each other/);
+  assert.match(tolerateNote(tolerate({ limited: "calm_first" })) ?? "", /^Calmest route decides at this Traffic setting\. Climbs cost their time\./);
+  assert.match(tolerateNote(tolerate({ limited: "two_points" })) ?? "", /^No hill comparison on a route with stops\./);
+  assert.match(tolerateNote(tolerate({ limited: "long_ride" })) ?? "", /over 16 mi \(25 km\) apart/);
   assert.match(tolerateNote(tolerate({ limited: "timed_out" })) ?? "", /took too long/);
   assert.equal(
     tolerateNote(tolerate({ chosen: 0 })),
-    "None of the 2 alternatives were quicker with climbing counted for less, or they were busier; this is the usual route.",
+    "All 2 other routes were busier, or not quicker with hills counted for less. This is the usual route.",
   );
-  assert.match(tolerateNote(tolerate({ chosen: 0, candidates: 2 })) ?? "", /^The one alternative was not quicker/);
+  assert.match(tolerateNote(tolerate({ chosen: 0, candidates: 2 })) ?? "", /^The 1 other route was busier, or not quicker/);
   // The router answered with its own route alone: nothing was compared, so no "None of the 0".
-  assert.equal(tolerateNote(tolerate({ chosen: 0, candidates: 1 })), "The router offered no other route to compare; this is the usual route.");
+  assert.equal(tolerateNote(tolerate({ chosen: 0, candidates: 1 })), "No other route to compare. This is the usual route.");
   assert.equal(
     tolerateNote(tolerate({})),
-    "Chose a more direct route, 0.5 mi (0.8 km) shorter, with 98 ft (30 m) more climbing, from 3 routes compared.",
+    "0.5 mi (0.8 km) shorter, 98 ft (30 m) more climbing: chosen from 3 routes.",
   );
   // A longer pick is not called "more direct".
   assert.equal(
     tolerateNote(tolerate({ extra_distance_m: 300 })),
-    "Chose a route that is quicker with climbing counted for less, 0.2 mi (0.3 km) longer, with 98 ft (30 m) more climbing, from 3 routes compared.",
+    "0.2 mi (0.3 km) longer but quicker with hills counted for less, 98 ft (30 m) more climbing: chosen from 3 routes.",
   );
-  assert.match(tolerateNote(tolerate({ extra_climb_m: -12 })) ?? "", /shorter, with no more climbing,/);
+  assert.match(tolerateNote(tolerate({ extra_climb_m: -12 })) ?? "", /shorter, no more climbing:/);
 });
 
 test("a point the planner moved into the Zoo's bike racks is said with the route and shown (291(4); spec review S4)", async () => {

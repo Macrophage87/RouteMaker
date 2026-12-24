@@ -141,8 +141,8 @@ test("the legend lists the four bands in order, then Avoid, each with its words"
   // Every swatch is a hidden picture; the words carry the meaning: four bands, Avoid, and the
   // rider-marked hazards' Caution and Warning rails (FOLLOWUP-MASSRIDE-MAP part 3), after Avoid.
   assert.equal((html.match(/<svg[^>]*aria-hidden="true"/g) ?? []).length, 7);
-  assert.ok(html.indexOf("Caution: riders have had problems here") > html.indexOf(AVOID_LEGEND_TEXT));
-  assert.ok(html.indexOf("Warning: riders have had serious problems here") > html.indexOf("Caution: riders"));
+  assert.ok(html.indexOf("Caution: riders had problems here") > html.indexOf(AVOID_LEGEND_TEXT));
+  assert.ok(html.indexOf("Warning: riders had serious problems here") > html.indexOf("Caution: riders"));
   // The bands' own stroke widths, and the dashes of the two lower ones.
   for (const band of MASS_BANDS) assert.ok(html.includes(`stroke="${band.color}"`), band.key);
   assert.ok(html.includes('stroke-dasharray="6 4"') && html.includes('stroke-dasharray="14 4"'));
@@ -227,35 +227,34 @@ test("the zoom note says where roads come in, and what this map leaves out", () 
   // The Mass Ride tiles draw roads from z10, busy ones too (OWNER-DECISIONS 415), by band (421, 422).
   assert.equal(massZoomNotice(null, true), null);
   assert.equal(massZoomNotice(9, false), null);
-  assert.match(massZoomNotice(9, true)!, /Zoom in to see roads/);
+  assert.match(massZoomNotice(9, true)!, /Zoom in to see each road's riders per minute/);
   for (const z of [10, 11, 12, 13, 14, 16]) assert.equal(massZoomNotice(z, true), null, `z${z}`);
   const html = renderToStaticMarkup(createElement(MassZoomNotes, { zoom: 11, shown: true }));
-  assert.match(html, /Roads in DC show their riders per minute from zoom 10, busy roads included: at zoom 10 and 11 only wide open roads that run 0\.5 mi \(0\.8 km\) or more, at zoom 12 and 13 good roads too, and every road from zoom 14\./);
-  assert.match(html, /Stretches marked Avoid show at every zoom\./);
-  assert.match(html, /Trails, paths, protected bike lanes and bike lanes are not drawn on this map at any zoom/);
+  assert.match(html, /Every zoom: stretches marked Avoid\./);
+  assert.match(html, /Never drawn: trails, paths, bike lanes and alleys\./);
   assert.doesNotMatch(html, /long calm roads/);
 });
 
 test("the legend says in words which bands show at the zoom the map is at (421, 422)", () => {
   const wide =
-    "At this zoom the map shows only wide open roads (200 and up riders per minute), and only where they run for 0.5 mi (0.8 km) or more. " +
-    "Zoom in for good roads from zoom 12, and tight and bottleneck roads from zoom 14.";
-  const good = "At this zoom the map shows wide open and good roads (120 and up riders per minute). Zoom in for tight and bottleneck roads from zoom 14.";
-  const every = "At this zoom the map shows every road: wide open, good, tight and bottleneck.";
+    "Showing only wide open roads (200 and up riders per minute), 0.5 mi (0.8 km) or longer. " +
+    "Zoom in for good roads (zoom 12), then tight and bottleneck roads (zoom 14).";
+  const good = "Showing wide open and good roads (120 and up riders per minute). Zoom in for tight and bottleneck roads (zoom 14).";
+  const every = "Showing every road.";
   assert.equal(massBandsSaid(10), wide);
   assert.equal(massBandsSaid(11.9), wide, "a map at 11.9 draws z11's tiles");
   assert.equal(massBandsSaid(12), good);
   assert.equal(massBandsSaid(13.5), good);
   assert.equal(massBandsSaid(14), every);
   assert.equal(massBandsSaid(17), every);
-  assert.match(massBandsSaid(9.5)!, /^Zoom in to see roads/);
+  assert.match(massBandsSaid(9.5)!, /^Zoom in to see each road/);
   assert.equal(massBandsSaid(null), null);
   assert.equal(massBandsSaid(12, false), null, "the colours switched off: nothing to say");
   // In the legend: one persistent status line, there with no words too.
   const at = (zoom: number | null, shown = true) => renderToStaticMarkup(createElement(MassZoomNotes, { zoom, shown }));
-  assert.match(at(10), /<p class="notice mass-bands" role="status">At this zoom the map shows only wide open roads/);
-  assert.match(at(12), /role="status">At this zoom the map shows wide open and good roads/);
-  assert.match(at(14), /role="status">At this zoom the map shows every road/);
+  assert.match(at(10), /<p class="notice mass-bands" role="status">Showing only wide open roads/);
+  assert.match(at(12), /role="status">Showing wide open and good roads/);
+  assert.match(at(14), /role="status">Showing every road/);
   assert.match(at(12, false), /<p class="notice notice-empty mass-bands" role="status"><\/p>/);
 });
 

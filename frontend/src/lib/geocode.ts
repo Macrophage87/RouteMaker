@@ -16,7 +16,7 @@ import { formatDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 import { ASK_TIME_LIMIT_MS, parseRetryAfter, withTimeLimit } from "./api.ts";
 import { pointName } from "./summary.ts";
-import { namePoints } from "./pointKinds.ts";
+import { namePoints, namingShown } from "./pointKinds.ts";
 
 export interface Place {
   name: string;
@@ -849,7 +849,7 @@ export function pointRows(
   const vias = named?.filter((n) => n.role === "via").length ?? 0;
   let via = 0;
   return points.map((point, index) => ({
-    role: !named ? pointName(index, points.length, loop) : vias > 1 && named[index].role === "via" ? t("Via point {number}", { number: (via += 1) }) : named[index].name,
+    role: !named ? pointName(index, points.length, loop) : vias > 1 && named[index].role === "via" ? t("Via point {number}", { number: (via += 1) }) : namingShown(named[index]),
     place: names.name(point),
     coords: coordinatesText(point),
   }));

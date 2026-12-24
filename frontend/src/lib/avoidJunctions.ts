@@ -61,11 +61,6 @@ export function avoidItems(route: Pick<RouteResponse, "avoid_junctions"> | null)
   return list.map((pass) => ({ ...pass, where: t("At {distance}", { distance: formatDistance(pass.m) }) }));
 }
 
-/** A list row's name: "Avoid-rated junction: <name>, <reason>, at 0.7 mi (1.1 km). Riding through it ...". */
-export function avoidRowName(item: AvoidItem): string {
-  return `${item.label}, ${item.where.toLowerCase()}. ${t(AVOID_PLEA)}`;
-}
-
 /** The map marker's accessible name: "Avoid-rated junction: <name>, <reason>. Riding through it ...". */
 export function avoidMarkerName(item: Pick<AvoidJunctionPass, "label">): string {
   return `${item.label}. ${t(AVOID_PLEA)}`;

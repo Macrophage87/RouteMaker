@@ -49,20 +49,24 @@ import {
   refreshedSaid,
   osmEditUrl,
   shownSections,
+  cardFacts,
+  cardLines,
+  detailFacts,
   leadsWithLevel,
   levelBadge,
   levelWords,
-  shownFacts,
   shownSummary,
   streetViewUrl,
   subtitle,
   valueParts,
   wayRows,
+  whyFollowsFacts,
+  type SummaryRow,
   type InfoRequest,
   type InfoState,
 } from "./lib/roadInfo.ts";
 import type { PlaceChoice } from "./lib/geocode.ts";
-import { LevelBox, RoadFacts } from "./RoadFacts.tsx";
+import { EvidenceLine, LevelBox, RoadFacts, WhyLine } from "./RoadFacts.tsx";
 import { SAVE_SPOT_TEXT } from "./lib/favoritePlaces.ts";
 import { stationLinks } from "./lib/stationLinks.ts";
 import { TIMETABLE_WORD, hasTimetable, requestStationTimes, stationCardRows, timesLabel, type TimesRow } from "./lib/stationTimes.ts";
@@ -190,9 +194,37 @@ function neighbour(items: HTMLElement[], from: HTMLElement, backwards: boolean):
   return after.length ? after[0] : items[0];
 }
 
+/** The summary's lines, a label and its value each. */
+function SummaryLines({ rows, label, first = false }: { rows: SummaryRow[]; label: string; first?: boolean }) {
+  if (rows.length === 0) return null;
+  return (
+    <ul className={first ? "road-info-summary road-info-first" : "road-info-summary"} aria-label={label}>
+      {rows.map((row) => (
+        <li key={row.id} className={`road-info-line road-info-line-${row.id}`}>
+          <span className="road-info-label">
+            {row.label}
+            <span className="visually-hidden">: </span>
+          </span>
+          <span>
+            {valueParts(row.value).map((part, n) => (
+              <span key={n}>
+                {n > 0 && (
+                  <>
+                    <span aria-hidden="true"> · </span>
+                    <span className="visually-hidden">, </span>
+                  </>
+                )}
+                {part}
+              </span>
+            ))}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Both rail systems shown: where the panel is not told the map's toggles. */
-/** The summary lines above the facts: the level and why. The rest follow the facts. */
-const LEAD_LINES: ReadonlySet<string> = new Set(["stress", "why"]);
 const ALL_RAIL: RailVisibility = { metro: true, marc: true };
 const NO_TRAIL_RIDER: TrailRider = { rideType: "", mtbLevel: null };
 
@@ -574,6 +606,8 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
   // On a trail, its mile at the nearest place on the way (465), after the server's lines.
   const mileRow = ready && request ? milePanelRow(trailMiles, ready.title, ready.on_way ?? request.point) : null;
   const summary = ready ? [...shownSummary(ready, massRide), ...(mileRow ? [mileRow] : [])] : [];
+  const lines = cardLines(ready, summary);
+  const factsId = id("facts").replace(/[^A-Za-z0-9_-]/g, "");
   const links = station ? stationLinks(station, WMATA_SLUGS) : [];
   const where = request ? subtitle(state, request.origin) : "";
   const osmEdit = ready ? osmEditUrl(ready) : null;
@@ -782,54 +816,17 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
             <span className="road-info-label">{t("Rider-marked hazard:")}</span> {hazardPanelText(hazard)}
           </p>
         )}
-        {/* The big level and why (the owner, 2026-11-13), in place of the summary's level and Why lines. */}
-        {ready && leadsWithLevel(ready) && (
-          <LevelBox tier={ready.tier as number} half={(ready.step ?? 0) % 1 !== 0} badge={levelBadge(ready) as string} words={levelWords(ready)} narrative={ready.narrative as string} />
+        {/* What stops a rider, the level, its facts, then why (the owner, 2026-12-24: "Ordered lines over paragraph"). */}
+        <SummaryLines rows={lines.first} label={t("Summary")} first />
+        {ready && leadsWithLevel(ready) ? (
+          <LevelBox tier={ready.tier as number} half={(ready.step ?? 0) % 1 !== 0} badge={levelBadge(ready) as string} words={levelWords(ready)} narrative={whyFollowsFacts(ready) ? null : (ready.narrative as string)} />
+        ) : (
+          <SummaryLines rows={summary.filter((row) => row.id === "stress" || row.id === "why")} label={t("Summary")} />
         )}
-        {summary.length > 0 && !(ready && leadsWithLevel(ready)) && (
-          <ul className="road-info-summary" aria-label={t("Summary")}>
-            {summary.filter((row) => LEAD_LINES.has(row.id)).map((row) => (
-              <li key={row.id} className={`road-info-line road-info-line-${row.id}`}>
-                <span className="road-info-label">{row.label}:</span>{" "}
-                {valueParts(row.value).map((part, n) => (
-                  <span key={n}>
-                    {n > 0 && (
-                      <>
-                        <span aria-hidden="true"> · </span>
-                        <span className="visually-hidden">, </span>
-                      </>
-                    )}
-                    {part}
-                  </span>
-                ))}
-              </li>
-            ))}
-          </ul>
-        )}
-        {/* The facts behind the level, after the level and its why (the owner, 2026-11-13; RoadFacts.tsx). */}
-        {ready && (
-          <RoadFacts facts={shownFacts(ready)} evidence={ready.evidence ?? null} plain={ready.plain ?? null} uid={id("facts").replace(/[^A-Za-z0-9_-]/g, "")} />
-        )}
-        {summary.some((row) => !LEAD_LINES.has(row.id)) && (
-          <ul className="road-info-summary" aria-label={t("More about this road")}>
-            {summary.filter((row) => !LEAD_LINES.has(row.id)).map((row) => (
-              <li key={row.id} className={`road-info-line road-info-line-${row.id}`}>
-                <span className="road-info-label">{row.label}:</span>{" "}
-                {valueParts(row.value).map((part, n) => (
-                  <span key={n}>
-                    {n > 0 && (
-                      <>
-                        <span aria-hidden="true"> · </span>
-                        <span className="visually-hidden">, </span>
-                      </>
-                    )}
-                    {part}
-                  </span>
-                ))}
-              </li>
-            ))}
-          </ul>
-        )}
+        {ready && <RoadFacts facts={cardFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} />}
+        <SummaryLines rows={lines.rest} label={t("More about this road")} />
+        {ready && leadsWithLevel(ready) && whyFollowsFacts(ready) && <WhyLine words={ready.narrative as string} label />}
+        {ready?.evidence && <EvidenceLine evidence={ready.evidence} />}
         {/* A mountain-bike trail's elevation profile (the owner, 2026-10-19; lib/trailProfile.ts). */}
         {ready && trailWay && ready.osm_way_id != null && <TrailProfileView way={ready.osm_way_id} uid={id("trail").replace(/[^A-Za-z0-9_-]/g, "")} />}
         {mySuggestion && mySuggestion.osm_way_id === ready?.osm_way_id && (
@@ -894,6 +891,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
             open={summary.length === 0 ? true : undefined}
           >
             <summary>{DETAILS_TEXT}</summary>
+            <RoadFacts facts={detailFacts(ready)} marks={ready.evidence != null} label={t("What the level rests on")} uid={factsId} />
             {sections.map((section) => (
               <section key={section.id} className={`road-info-section road-info-${section.id}`} aria-labelledby={id(section.id)}>
                 <h3 id={id(section.id)}>{section.heading}</h3>
@@ -1085,24 +1083,24 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
                 {suggestItems}
               </ul>
             )}
-            <p className="hint road-info-notes">
-              <span aria-hidden="true">{STREET_VIEW_TEXT}: </span>
-              <span id={id("sv-note")}>{STREET_VIEW_NOTE}</span>
+            <ul className="hint road-info-notes">
+              <li>
+                <span aria-hidden="true">{STREET_VIEW_TEXT}: </span>
+                <span id={id("sv-note")}>{STREET_VIEW_NOTE}</span>
+              </li>
               {osmEdit && (
-                <>
-                  {" "}
+                <li>
                   <span aria-hidden="true">{OSM_EDIT_TEXT}: </span>
                   <span id={id("osm-note")}>{OSM_EDIT_NOTE}</span>
-                </>
+                </li>
               )}
               {suggestJunction !== null && (
-                <>
-                  {" "}
+                <li>
                   <span aria-hidden="true">{JUNCTION_SUGGEST_TEXT}: </span>
                   <span id={id("junction-note")}>{junctionNote(suggestJunction.name)}</span>
-                </>
+                </li>
               )}
-            </p>
+            </ul>
           </div>
         )}
       </div>

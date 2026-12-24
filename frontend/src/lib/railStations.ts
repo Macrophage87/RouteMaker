@@ -401,15 +401,15 @@ export function stationMoves(points: readonly LonLat[], stations: readonly Stati
 export function entranceNote(kind: BikeEntrance["kind"]): string {
   switch (kind) {
     case "elevator":
-      return "Routes use its elevator, the way in with a bike.";
+      return "Bike way in: elevator.";
     case "osm-elevator":
-      return "Routes use its elevator, from OpenStreetMap: DC's list has none here.";
+      return "Bike way in: elevator (from OpenStreetMap).";
     case "entrance":
-      return "No elevator listed; routes use its nearest entrance.";
+      return "No elevator listed. Bike way in: nearest entrance.";
     case "station":
-      return "No elevator or entrance listed; routes use the station itself.";
+      return "No elevator or entrance listed. Routes use the station itself.";
     case "walk":
-      return "On foot, routes use its nearest entrance.";
+      return "On foot: nearest entrance.";
   }
 }
 

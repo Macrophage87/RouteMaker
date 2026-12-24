@@ -53,7 +53,7 @@ import { METRO_LINES } from "../lib/railStations.ts";
 import { GpxPanel, type FileFormat, type GpxPanelProps, type Said } from "../GpxPanel.tsx";
 import type { DeviceProfileId } from "../lib/deviceProfiles.ts";
 import { JunctionLegend, SheetFrame } from "../Sidebar.tsx";
-import { MASS_RIDE_LAYERS_NOTE, SAVE_LOAD, SHEET_TITLES, STRESS_CHECKING, STRESS_UNAVAILABLE, suggestHint, type PanelView } from "../lib/sidebar.ts";
+import { MASS_RIDE_LAYERS_NOTE, SAVE_LOAD, SHEET_TITLES, STRESS_CHECKING, STRESS_UNAVAILABLE, suggestSteps, SUGGEST_REVIEWED, type PanelView } from "../lib/sidebar.ts";
 import { looksLikePhone } from "../lib/startOnComputer.ts";
 import type { ImportedPlan } from "../lib/gpxPlan.ts";
 import type { WaterPrefs, WaterStatus } from "../lib/waterRestrooms.ts";
@@ -785,14 +785,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
           about="screen-reader detail"
           className="announce-level"
           info={
-            <>
-              <ul className="setting-info-list">
-                {(["brief", "full"] as const).map((level) => (
-                  <li key={level}>{ANNOUNCE_LABEL[level]}</li>
-                ))}
-              </ul>
-              {ANNOUNCE_HINT}
-            </>
+            [ANNOUNCE_LABEL.brief, ANNOUNCE_LABEL.full, ...ANNOUNCE_HINT]
           }
         >
           <SettingSelect
@@ -902,9 +895,12 @@ export function SuggestSheet({ nav, roadInfoAtCentre, onReview }: SuggestSheetPr
       <Report311Log />
       <section aria-labelledby="suggest-map-heading" className="settings-group">
         <h3 id="suggest-map-heading">{t("A road or a junction")}</h3>
-        <p className="hint">
-          {suggestHint(looksLikePhone())}
-        </p>
+        <ol className="hint info-bullets">
+          {suggestSteps(looksLikePhone()).map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <p className="hint">{SUGGEST_REVIEWED}</p>
         <button type="button" className="secondary suggest-at-centre" onClick={roadInfoAtCentre}>
           <Icon name="road" />
           {t("The road at the map's center")}
@@ -913,7 +909,7 @@ export function SuggestSheet({ nav, roadInfoAtCentre, onReview }: SuggestSheetPr
       {onReview && (
         <section aria-labelledby="suggest-review-heading" className="settings-group">
           <h3 id="suggest-review-heading">{t("Review")}</h3>
-          <p className="hint">{t("Riders' suggestions, Mass Ride hazard reports and closure reports are in Review, beside Go and Plan.")}</p>
+          <p className="hint">{t("Riders' suggestions, Mass Ride hazards and closures.")}</p>
           <button type="button" className="secondary open-review" onClick={(event) => onReview(event.currentTarget)}>
             <Icon name="shield" />
             {t("Review suggestions")}

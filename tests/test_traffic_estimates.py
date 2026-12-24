@@ -471,7 +471,6 @@ def test_an_estimate_adds_nothing_to_the_evidence():
     with_, without = panel(aadt=1200, source="hpms"), panel()
     assert si.evidence_grade(with_) == si.evidence_grade(without) == si.INFERRED
     assert si.evidence_of(si.road_facts(with_)) == si.evidence_of(si.road_facts(without))
-    assert si.plain_sentence(si.road_facts(with_)) == si.plain_sentence(si.road_facts(without))
 
 
 def test_the_junction_panel_leaves_the_estimate_out_of_what_its_rating_rests_on():

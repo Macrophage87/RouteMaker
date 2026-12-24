@@ -337,7 +337,7 @@ export const CARRYINGS: readonly { id: Carrying; label: string; summary: string;
     id: "cargo",
     get label() { return t("Carrying cargo"); },
     get summary() { return t("Gentle grades."); },
-    get hint() { return t("Quiet roads and bike lanes, gentle grades."); },
+    get hint() { return t("Quiet roads and bike lanes."); },
   },
   {
     id: "people",
@@ -345,7 +345,7 @@ export const CARRYINGS: readonly { id: Carrying; label: string; summary: string;
     // The id stays "people", which links, saved plans and the API carry.
     get label() { return t("Cargo with passengers"); },
     get summary() { return t("People or pets aboard."); },
-    get hint() { return t("People or pets aboard: paths and protected lanes; busy streets only where avoiding them takes much longer."); },
+    get hint() { return t("People or pets aboard: paths and protected lanes first."); },
   },
 ];
 

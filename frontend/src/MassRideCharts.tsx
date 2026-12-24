@@ -22,6 +22,7 @@
  * Tab from one to the next carries on at the same mile. The tables (climbs, bottlenecks, and the
  * intersections with the corker load at each) are behind one fold under the charts.
  */
+import { Bullets } from "./lib/bullets.ts";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { RouteProfile, RouteResponse } from "./lib/api.ts";
 import type { LonLat } from "./lib/geo.ts";
@@ -229,12 +230,13 @@ export function MassRideCharts({
       </p>
       <details className="pc-source-fold">
         <summary>{t("How these are worked out")}</summary>
-        <p className="hint pc-source">
-          {t("Riders per minute: estimated from road widths (in DC, DC Open Data, Roadway Block, CC BY 4.0, adapted; elsewhere OpenStreetMap) and DC Bike Party counts; indicative (level roads about ±25%; hill adjustment not yet checked). Dashed line: the riders a minute the ride size needs for the group to pass a junction within {minutes} minutes.", { minutes: RIDE_HOLD_MINUTES })}{" "}
-          {HOLD_PROPOSAL}{" "}
-          {t("Corker load: the major intersections that cross or join an LTS 3 or worse road, one corker for each approach lane of that road, or one an approach at a traffic signal (2 approaches, 1 on a one-way road; 1 lane where not known), held from when the group's head reaches one until its tail passes; the group's length is the ride size over the riders a road this wide carries at cruise{pace}, read at each point.", { pace: profile.flow?.cruise_pace_ms ? ` (${formatSpeed(profile.flow.cruise_pace_ms * 3.6)})` : "" })}{" "}
-          {CORKER_METHOD} {t("Elevation: USGS 3DEP.")}
-        </p>
+        <div className="hint pc-source">
+          <Bullets text={`${t("Riders per minute: estimated from road widths and DC Bike Party counts. Widths in DC: DC Open Data, Roadway Block (CC BY 4.0, adapted). Elsewhere: OpenStreetMap. Level roads: about ±25%. Hill adjustment: not yet checked.")} ${HOLD_PROPOSAL}`} />
+          <Bullets
+            text={`${t("Corker load: counted at major intersections with an LTS 3 or worse road. Group length: ride size over riders per minute, at cruise{pace}.", { pace: profile.flow?.cruise_pace_ms ? ` (${formatSpeed(profile.flow.cruise_pace_ms * 3.6)})` : "" })} ${CORKER_METHOD}`}
+          />
+          <Bullets text={t("Elevation: USGS 3DEP.")} />
+        </div>
       </details>
       <details className="pc-table-fold">
         <summary>{t("Climbs, bottlenecks and intersections as tables")}</summary>
@@ -414,7 +416,7 @@ function ridersChart({
             <rect width="14" height="10" fill={`url(#${uid}-avoid)`} />
             <rect x="0.5" y="0.5" width="13" height="9" fill="none" stroke={AVOID_INK} strokeWidth="1" />
           </svg>
-          {t("Marked Avoid (A where narrow): no capacity given")}
+          {t("Avoid (A where narrow): no capacity given")}
         </li>
       )}
       {line && (
@@ -423,7 +425,7 @@ function ridersChart({
             <path d="M0 5H14" className="pc-need-casing" />
             <path d="M0 5H14" className="pc-need-line" />
           </svg>
-          {t("Dashed line (proposed): about {count} a minute, what {riders} riders need to pass a junction within {minutes} minutes", { count: line.perMin, riders: line.riders.toLocaleString("en-US"), minutes: RIDE_HOLD_MINUTES })}
+          {t("Dashed (proposed): needed to clear a junction in {minutes} minutes", { minutes: RIDE_HOLD_MINUTES })}
         </li>
       )}
       {narrowest && (
@@ -431,7 +433,7 @@ function ridersChart({
           <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 5H21L12 20Z" className="pc-narrowest-key" />
           </svg>
-          {t("Narrowest with the hills (downward triangle)")}
+          {t("Narrowest with the hills (triangle)")}
         </li>
       )}
     </>
@@ -528,7 +530,7 @@ function corkerChart({
     </pattern>
   );
   const legend = !load ? (
-    <li>{profile.crossings ? t("The group's length is not known for this answer, so there is no corker load to draw") : t("Intersections were not checked, so there is no corker load to draw")}</li>
+    <li>{profile.crossings ? t("No corker load: the group's length is not known") : t("No corker load: intersections were not checked")}</li>
   ) : (
     <>
       <li>
@@ -536,30 +538,30 @@ function corkerChart({
           <path d="M0 10V6H5V2H10V6H14V10Z" className="pc-corker-area" />
           <path d="M0 6H5V2H10V6H14" className="pc-corker-line" fill="none" />
         </svg>
-        {t("Corkers held at once with the group's head at each point ({size})", { size: rideSizeWords(load.riders) })}
+        {t("Corkers held at once ({size})", { size: rideSizeWords(load.riders) })}
       </li>
       <li>
         <svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true">
           <path d="M0 5H14" className="pc-corker-half" />
         </svg>
-        {t("Dotted line: {count} corkers at once, half the chart's height", { count: corkerTop(load) / 2 })}
+        {t("Dotted line: {count} corkers", { count: corkerTop(load) / 2 })}
       </li>
-      {load.partial && <li>{t("Only flagged junctions were found, so the load may be low")}</li>}
+      {load.partial && <li>{t("May be low: only flagged junctions were found")}</li>}
       <li>
         <svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true">
           <path d="M7 0V10" className="pc-tick pc-corker-tick" />
         </svg>
-        {t("Tick: a junction needing corkers")}
+        {t("Tick: corkers needed")}
       </li>
       {crossings.length > 0 && <JunctionKey triangle={crossings.some((c) => c.severity === "orange")} diamond={crossings.some((c) => c.severity === "red")} rated={false} />}
-      {noTick && <li>{t("A marker with no tick: no corkers needed")}</li>}
+      {noTick && <li>{t("No tick: none needed")}</li>}
       {unchecked.length > 0 && (
         <li>
           <svg width="14" height="10" aria-hidden="true">
             <rect width="14" height="10" className="pc-unchecked-fill" />
             <rect width="14" height="10" fill={`url(#${uid}-unchecked)`} />
           </svg>
-          {t("Hatched grey: not checked for intersections (? where narrow)")}
+          {t("Hatched: not checked (? where narrow)")}
         </li>
       )}
     </>

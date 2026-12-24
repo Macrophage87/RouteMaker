@@ -722,8 +722,8 @@ alone. Shape comes first and colour second:
   its row too (`MtbTrailLegend`). The tiles' `rough` is a rough surface, not this class. The
   legend has a row for it in the "Traffic stress legend" list (`MTB_LEGEND`,
   `MtbTrailSwatch`: the dots on the base map's earth colour, aria-hidden), and
-  the road panel (`core.segment_info`, `is_mtb_trail`) says "Mountain-bike
-  trail, not used for routes (Gravel and Mountain Goat may use it)" and, in
+  the road panel (`core.segment_info`, `is_mtb_trail`) says "Difficulty:
+  Not rated" and "Routes: Mountain Bike, Gravel, Mountain Goat only" and, in
   `choose()`, prefers a normal drawn way within `DRAWN_PREFERENCE_M` to a
   nearer mountain-bike trail. Routing is unchanged: Gravel and Mountain Goat
   ride the class on the off-road graph, and their route draws over the dots.
@@ -1327,15 +1327,15 @@ order), and nothing asks for hazards.
   everything outside it in Mass Ride mode (`lib/dcBoundary.ts` `DC_MASK_LAYERS`: the coverage
   mask's grey at 0.5 opacity, and a dashed dark edge so the boundary is not told by shading
   alone), over the base map and under its labels and the overlays. In words: the legend and the
-  planner say "Mass Ride planning covers DC only for now. Outside the District of Columbia the
-  map is grayed out and no riders-per-minute figures are drawn." (`MASS_DC_ONLY`). A Mass Ride
+  planner say "Mass Ride planning covers DC only for now. Outside DC the map is gray,
+  with no riders-per-minute figures." (`MASS_DC_ONLY`). A Mass Ride
   route with any vertex, or any stretch's middle, outside the boundary gets "Part of this route
   is outside the area Mass Ride planning covers (DC only for now)." (`outsideDcNote`; a point
   within the border tolerance counts as inside, below): shown in
   the route view (`.mass-outside-dc`, role note) and said with the route's sentence in the
   route's polite live region (`summary.ts` `announceRoute`). Other ride types never get it.
 * **Zooms in Mass Ride mode.** Roads in DC show their riders per minute from zoom 10, busy
-  roads included, by band (focus by zoom, above; `MASS_ZOOM_HINT`); below zoom 10 the legend
+  roads included, by band (focus by zoom, above; `massBandsSaid`); below zoom 10 the legend
   says to zoom in. The legend keeps
   "6-8 mph" (404). Trails, paths, protected bike lanes, bike lanes and alleys are never drawn in
   this mode.
@@ -1516,7 +1516,7 @@ hazards will be marked by riders and will be for this mode only." (325)
   land, and the rail or its casing at least 3:1 beside every band colour (`massStyle.test.ts`). The layers are in
   `massLayerIds`/`massFilters`, so they show in Mass Ride mode only.
 * **In words.** The legend has a "Rider-marked hazards" list (`HazardLegend` in `MassLegend`: swatch,
-  meaning and the look, "Drawn as dotted black rails on both sides of the road."). The road panel has a
+  meaning and the look, "Dotted black rails."). The road panel has a
   `.road-info-hazard` line ("Warning: riders have had serious problems here. Riders' reason: ..."), and its
   status sentence adds "Rider-marked hazard: Warning.". The route answer's `mass_hazards` (`along`, in
   riding order, null on other ride types, Avoid pieces left out) feeds the directions' list ("1 rider-marked
@@ -2158,9 +2158,9 @@ would be a circle and a route through a climb an out-and-back), and needs no reb
   `climb` entry of the description ("At 3.2 mi (5.1 km): Category 4 climb, 0.8 miles
   (1.3 km) at 6.2%, 262 ft (80 m) gained, to the summit at 4.0 mi (6.4 km).", at the
   climb's foot; not a ride-mode cue), and a sentence of the route summary's hills note
-  ("It rides 1 climb: ...", with "Looking for routes through nearby climbs took too
-  long; only some were compared." when its time ran out and "The Climbs layer is not
-  available on this server, ..." without the file). Gains of 1,000 ft or more are
+  ("It rides 1 climb: ...", with "Ran out of time: only some climb routes
+  were compared." when its time ran out and "Climbs data is not available,
+  ..." without the file). Gains of 1,000 ft or more are
   written with a thousands separator on both sides ("2,930 ft (893 m)"; the front end's
   `formatClimb`, which the contour labels follow). `hills_seek.climb_seek` is `near` (climbs in the
   corridor), `asked` (router calls), `found` (routes added) and `limited`, or null
@@ -3051,8 +3051,8 @@ so it is left for the owner to confirm and is not in this change; only junction 
 its cost, calm miles, severity, ride-time factor and whether the speed was assumed. The
 answer's `intersections` rows carry `calm_mi` and `calm_km`, which the junction list and the
 marker's card show ("Costs 0.74 calm mi (1.19 calm km)"), and `time_band`, the ride time where
-it moved that junction's cost, which they add in words ("more at rush hour", "a little less at
-the weekend", "less at night, when traffic is usually calmer"; 468a). The words give no factor,
+it moved that junction's cost, which they add in words ("more at rush hour", "a little less on
+weekends", "less at night"; 468a). The words give no factor,
 so they hold before and after the rebuild that brings `road_urban` (docs/stress/intersections.md,
 section 7).
 
@@ -3377,11 +3377,11 @@ Round 1's review found four more things the search now does:
   did not run `span`, `long_ride`, `points`, `seeking`, `mass_ride`. Where the
   rider asked for the calm detour (above 80, not Mass Ride) the planner says
   `time`, `untraceable`, `span`, `long_ride` and `seeking` in plain words under
-  the route ("The calmer-route search ran out of time, so there may be a
-  calmer route than this one."; `frontend/src/lib/summary.ts`,
+  the route ("The calmer-route search ran out of time. There may be a calmer
+  route."; `frontend/src/lib/summary.ts`,
   `calmSearchNote`). At 80 or below (the crossing search only), Plan says
   `time`, `untraceable`, `no_route`, `span`, `long_ride` and `split` in one short
-  English line ("The search for a way round busy crossings ran out of time.");
+  English line ("Ran out of time looking for a way round busy crossings.");
   Go says nothing there (2026-11-08 hunt, S6).
 
 **Time, alternates and limits** (live router, 2026-10-01): a calm round is a
@@ -6422,7 +6422,7 @@ boxes are then `display: contents`).
 - **Never folded:** the points notice, a point's own warning (federal land), Mass Ride's DC-only line, and every route warning, why the calm search
   stopped short among them. The routes to choose
   from are listed open. Only what the route is, not what to act on, waits behind Details (how the calm search went, a loop's repeats, a mild detour).
-- **After a change** the figures dim, Reset's row stays at the top of the sheet and says "These figures are from before your change.", and the map bar's
+- **After a change** the figures dim, Reset's row stays at the top of the sheet and says "Figures from before your change.", and the map bar's
   Update route folds the card and scrolls to the numbers.
 - The Directions fold is a later part (`app/later.tsx`), which pays for the card in the first load; if its code does
   not arrive, its row says so with Try again. Plan's "?" sheet of keys is one too.
@@ -7294,8 +7294,8 @@ it gave 58.0 mi, 0.24 mi and 7.2 mi, which is the router again, leg by leg, with
 - **If no route fits the target** (267, "Least-stress route, flagged (Recommended)"): the least
   stressful route found within the ceiling, in the 258-262 order (`refine.calmer`, the shorter on a
   tie), is answered with `calm_search.fits: false`, `calm_search.no_fit: true`,
-  `limited: "target_distance"` and `over_target_m` ("No route within your target distance ... This is the least stressful one found.
-  It is X mi over your target."), and nothing is searched. Not the shortest, as before 267.
+  `limited: "target_distance"` and `over_target_m` ("No route found within your target of ... This is the least stressful one.
+  X mi over your target."), and nothing is searched. Not the shortest, as before 267.
 - **If not even one is within the ceiling** (298(2), "Calmest found, flagged (Recommended)"): the
   least stressful of all the routes found (the same order, then the shorter) is answered, flagged
   the same way (`no_fit: true`, `over_target_m`), so "the least stressful one found" is true here
@@ -7303,7 +7303,7 @@ it gave 58.0 mi, 0.24 mi and 7.2 mi, which is the router again, leg by leg, with
   none of them can be read. These readings, like `settle`'s and a long plan's final reading, stop
   at `refine.late_deadline(ctx)` (the deadline less `REFINE_TRACE_RESERVE_S`).
 - **`calm_search.no_fit`**: true only where no route within the target was found, false where one
-  was, null with no target. The front end keys its "No route within your target distance"
+  was, null with no target. The front end keys its "No route found within your target"
   sentence on it. After the dodge pass it is cleared only where the route now fits.
 - **`calm_search.limited`**: `"target_distance"` is the no-fit answer's alone. `"ceiling"` is its own
   code: the exclusion search's next round found only routes past `ceiling_m`, so it stopped there.
@@ -7599,9 +7599,8 @@ ride type and dials are still those it was asked for, and only if it fits them (
 already best commits nothing. What came of it is the Points notice (a status, so it is seen and said
 once; cleared when the points change again): each stop that moved, by place name or coordinates, with
 its old number, how many stayed, and what it saves (`bestOrderSaid`; an order no quicker, chosen for
-its cost, says "but on calmer or flatter roads"; an order by riding time alone says why), for example "Stops put in the
-best order: Stop 1 is now Eastern Market (was Stop 2), Stop 2 is now Union Market (was Stop 1). The
-other stop stays where it was. About 12 min less riding, 1.0 mi (1.6 km) shorter. Undo puts the old
+its cost, says "but on calmer or flatter roads"; an order by riding time alone says why), for example "Best order: Stop 1 is now Eastern Market (was Stop 2), Stop 2 is now Union Market (was Stop 1). The
+other stop stays. About 12 min less riding, 1.0 mi (1.6 km) shorter. Undo puts the old
 order back." An order already best, an answer by straight line, a refusal and a ride changed meanwhile
 each say so there.
 Each via point stays on the leg it shapes, the other way round where the new order rides that leg
@@ -8701,7 +8700,7 @@ and the junction list never see them.
   intersections as tables"), with captions and header cells. C and I read the Shift key,
   not the letter's case, so Caps Lock does not reverse them. A source line under the
   chart cites USGS 3DEP and, on a Mass Ride, OpenStreetMap lane counts and DC Bike Party
-  counts ("indicative (level roads about ±25%; hill adjustment not yet checked)"). The
+  counts ("Level roads: about ±25%. Hill adjustment: not yet checked."). The
   summary's stress shares and the climbs' Stress column say the map's class
   ("traffic-free path", "unpaved, LTS 2"), as the key and the sentence do; a path rated
   Avoid is "Avoid" ("unpaved, Avoid"), as `routeColours.spanClass` draws it.
@@ -8815,8 +8814,8 @@ road needs the ride size over the longest hold accepted, `RIDE_HOLD_MINUTES` (5,
 lane, 99), 20 at 100 riders, 400 at 2,000. It is drawn across the riders chart as a long
 dash in the text colour over a casing in the panel's colour (one of the two is 3:1 against
 every band), with "100 needed for 500 riders" at its left, told from the dotted band guides
-by its dash and its words; the axis rises to fit it (`ridersTop`). The key says "Dashed line
-(proposed): about 100 a minute, what 500 riders need to pass a junction within 5 minutes"; the summary
+by its dash and its words; the axis rises to fit it (`ridersTop`). The key says "Dashed (proposed):
+about 100 a minute gets 500 riders past a junction in 5 minutes"; the summary
 says the hold is a proposal, not yet confirmed, and how much of the route with a figure is below it and from where (`needSentence`,
 `belowNeed`: a stretch counts by the mean of its two samples; Avoid, untraced and outside-DC
 stretches have no figure and are not counted); the scrub adds "below the proposed 100 needed for
@@ -8848,7 +8847,7 @@ not checked for intersections." where it was not, and "intersections not checked
 corkers needed are not known" with no crossings; where only the flagged junctions were
 found, every reading says so too: "Mile 1.2: at least 2 corkers holding 1 junction at once
 (500 riders, group about 1,560 ft (475 m) long; only flagged junctions were found)", and the
-key adds "Only flagged junctions were found, so the load may be low"); elevation, "Mile 1.2: elevation 341 ft (104 m), grade 6%."
+key adds "May be low: only flagged junctions were found"); elevation, "Mile 1.2: elevation 341 ft (104 m), grade 6%."
 The summaries split the old one: riders (narrowest and typical figures, outside DC, Avoid,
 and "Part of the route could not be traced, so its width is not known." where it was not),
 corker load (the intersections and how many need corkers, the group's length at the ride
@@ -8857,7 +8856,7 @@ and how they are counted; with no junction needing corkers it says "No junction 
 corkers was found where the route was checked." wherever part was not checked, never that
 none are needed), elevation (range, steepest, climbs); `summaryText(.., "mass")` is
 unchanged, pinned word for word in the tests. The key names the dotted line ("Dotted line:
-2 corkers at once, half the chart's height"). The intersections table gains a "Corkers held at
+2 corkers"). The intersections table gains a "Corkers held at
 once when the head reaches it" column ("4 at 2 junctions", or "None"). Colour is never the only cue: the load is
 one series with its line, the ticks are shapes at places, the unchecked block has a hatch,
 frame and word; in forced colours the step line, ticks, half line and the unchecked frame
@@ -9113,23 +9112,28 @@ while it is open. The two were wide planner buttons before 450. Each way opens
 `RoadInfoDialog.tsx`, the platform's modal `<dialog>`: the focus goes to its heading,
 Escape and Close close it and the focus goes back to what opened it, Tab stays inside.
 It opens compact (the owner: "a bit wordy and I have to scroll"), so the common case fits
-a phone without scrolling: the name and kind ("Main road, nearest the spot you picked"),
+a phone without scrolling: the name and kind ("Main road"; by keyboard "Main road, nearest the map center"),
 then a top row of real buttons (441n), "Set as start", "Set as end" (not in a loop) and
 "Add as stop", which put the spot (the map's center by keyboard) in the plan as the search's
 Start / Destination / Stop choice does (`applyPlace`: loop-aware, the coverage check, the
 cap; an unavailable one is `aria-disabled` with its reason beside it and as its
 description), say "Stop 2 set here." and the like, and close the panel, the focus going
-back to what opened it (the map, after a long press); then the API's `summary` as a list, one short line a fact with no source under it
+back to what opened it (the map, after a long press). Then (2026-12-24, one label and value a line): what stops or
+warns a rider ("Bikes: Not allowed, military area", "Walk your bike", "Watch for"), the big level, the facts in view
+(`cardFacts`: lanes, speed limit, cars a day, bike lane, bus lane, pavement; "estimated" beside an estimate, the source
+and note behind each (i)), bike access and the other `summary` lines, the raters' why word for word (under the level on
+a path and on Avoid), and the evidence line; the setting and the unmapped shoulder, lane width and parking are in Details
+and sources. An older API's `summary` is a list, one short line a fact with no source under it
 ("Traffic stress: LTS 3 · For experienced cyclists", "Why", "Speed", "Lanes", "Traffic:
 22,000 a day (DDOT 2024)", "Bike lane", "Surface" off a plain paved road, "Bikes: Allowed"
-or "Not allowed — military area", and "Room for: About 160 riders a minute" on the Mass Ride map
+or "Not allowed, military area", and "Room for: About 160 riders a minute" on the Mass Ride map
 only); a line with nothing useful is left out, but bike access is always said. A nearby
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
 way's OSM id and distance, and the credit; then the bottom action row (441m), links drawn
 as buttons: "Street View" (its privacy note its description) and "Edit in OSM"
 (`https://www.openstreetmap.org/edit?way=ID`, hidden without a way id, its note "Needs an
-OpenStreetMap account; don't copy from Google Street View"). "Change LTS" is an instance
+OpenStreetMap account. Don't copy from Google Street View."). "Change LTS" is an instance
 admin's third button in the row (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
 the suggestion setting allows gets "Suggest a change" there instead (SuggestChange.tsx,
 `core.suggestions`; the admin reviews in the Settings sheet, SuggestionReview.tsx, and "Send to

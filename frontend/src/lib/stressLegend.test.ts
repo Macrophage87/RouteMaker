@@ -1,6 +1,7 @@
 // What the legend says about zoom (owner, 2026-09-28: "Zoomed out just show the trails.").
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { sentences } from "./sentences.ts";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -58,8 +59,8 @@ import { appSource } from "../testSupport/appSource.mjs";
 
 test("zoomed out, with the overlay on, the notice says the road stress is a zoom away", () => {
   const out = stressZoomNotice(STRESS_ZOOMS.quiet - 0.01, true);
-  assert.equal(out, `Zoom in to see more paths and trails and traffic stress on every road. ${ZOOMED_OUT}`);
-  assert.ok(out!.startsWith("Zoom in to see more paths and trails and traffic stress on every road. Zoomed out, only the long-distance"));
+  assert.equal(out, `Zoom in for more trails, and traffic stress on every road. ${ZOOMED_OUT}`);
+  assert.ok(out!.startsWith("Zoom in for more trails, and traffic stress on every road. Zoomed out, only long-distance"));
   assert.equal(stressZoomNotice(STRESS_ZOOMS.min, true), out);
 });
 
@@ -78,38 +79,39 @@ test("with the overlay off, or before the map has a zoom, there is no notice", (
 
 test("the standing hint names the zooms from STRESS_ZOOMS and the zoom the map is at", () => {
   const hint = stressZoomHint(12.7);
-  assert.ok(hint.startsWith(`${ZOOMED_OUT} A named paved trail counts when it runs 2.5 mi (4.0 km) or more at zoom 11, or 5.0 mi (8.0 km) at zoom 10 and further out;`));
-  assert.ok(hint.includes("an unpaved one needs a regional bike route or a longer run. Trails beside a road count the same way."));
-  // Since 2026-12-24 the widths grow to zoom 14, and past zoom 10 only the named trails and top corridors show.
-  assert.ok(hint.includes("Further out than zoom 10, only the named ones and the main corridors show. Lines are drawn thinner further out than zoom 14."));
+  assert.ok(hint.startsWith(`${ZOOMED_OUT} Named paved trails: at zoom 11 if 2.5 mi (4.0 km) or longer, farther out if 5.0 mi (8.0 km).`));
+  assert.ok(hint.includes("Unpaved ones need a longer run, or a regional bike route."));
+  // Since 2026-12-24, past zoom 10 only the named trails and top corridors show.
+  assert.ok(hint.includes("Below zoom 10: only named trails and the main corridors."));
   assert.ok(hint.includes(everyTrailFrom(STRESS_ZOOMS.quiet)));
   assert.equal(
     everyTrailFrom(12),
-    "Every other path and trail, the short ones too, shows from zoom 12. Mountain-bike trails show from zoom 12 when their layer is on, and at every zoom in Mountain Bike. Zoomed out, tap a trail marker to zoom in.",
+    "Every other path and trail: from zoom 12. Mountain-bike trails: from zoom 12 with their layer on, and at every zoom in Mountain Bike. Tap a trail marker to zoom in.",
   );
   // The owner, 2026-10-17: "Both from 12": no where-to-ride view at zoom 12-13 any more (in the country; a city grid
   // has its ladder since 2026-10-23).
   assert.doesNotMatch(hint, /where to ride/);
   assert.ok(hint.includes(ROUTE_AT_EVERY_ZOOM));
-  assert.match(ROUTE_AT_EVERY_ZOOM, /own busy stretches and junction warnings at every zoom/);
-  assert.ok(hint.includes(`From zoom ${STRESS_ZOOMS.quiet} the busy roads at LTS 3 and above and the quiet streets and footways show too, the busy roads faintly until zoom 14. In a dense city grid the main bike routes come first: paths, protected lanes, popular corridors and long calm streets from zoom 12, painted lanes from zoom 13, and every other street and path from zoom 14.`));
-  assert.ok(hint.includes("Roads bikes may not use, such as expressways, are left unmarked."));
-  assert.ok(hint.includes("shows only from zoom 15, and faintly, so the bike lane is the main line."));
-  assert.ok(hint.includes("Alleys show only from zoom 16, faintly, and the roads inside cemeteries, parking lots, military bases, airports, secure government sites, such as prisons and guarded research campuses, and gated communities, not at all, but for the numbered public roads and the few streets open to the public through them."));
-  assert.match(hint, new RegExp(`Further out than zoom ${STRESS_ZOOMS.min} nothing`));
+  assert.match(ROUTE_AT_EVERY_ZOOM, /busy stretches and junction warnings at every zoom/);
+  assert.ok(hint.includes(`Busy roads (LTS 3 and up), quiet streets and footways: from zoom ${STRESS_ZOOMS.quiet}, busy roads faint until zoom 14.`));
+  assert.ok(hint.includes("In dense cities, zoom 12: paths, protected lanes, popular corridors, long calm streets and their links. In dense cities, zoom 13: painted lanes. In dense cities, zoom 14: every other street and path."));
+  assert.ok(hint.includes("Not marked: expressways and other roads closed to bikes, and streets with no stress rating."));
+  assert.ok(hint.includes("A busy road beside its bike lane or path: from zoom 15, faint. Alleys: from zoom 16, faint."));
+  assert.ok(hint.includes("Not drawn: most roads inside cemeteries, parking lots, military bases, airports, secure sites and gated communities."));
+  assert.ok(hint.includes(`Below zoom ${STRESS_ZOOMS.min}: nothing.`));
   assert.match(hint, / The map is at zoom 12\.$/);
   assert.doesNotMatch(stressZoomHint(null), /The map is at/);
 });
 
 test("rendered: the notice as a status, then the hint", () => {
   const html = renderToStaticMarkup(createElement(StressZoomNotes, { zoom: 11.2, shown: true }));
-  assert.match(html, /^<p class="notice" role="status">Zoom in to see more paths and trails and traffic stress on every road\./);
-  assert.match(html, /<p class="hint">Zoomed out, only the long-distance paths and trails are shown: those on regional or national bike routes, long named trails, and roads closed to cars at set times\./);
+  assert.match(html, /^<p class="notice" role="status">Zoom in for more trails, and traffic stress on every road\./);
+  assert.match(html, /<ul class="hint info-bullets"><li>Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, and roads closed to cars at set times\./);
   // The hint rendered is the one for the map's own zoom (round-1 mutant F08).
-  assert.match(html, /The map is at zoom 11\.<\/p><p class="hint">Roads closed to cars/);
+  assert.match(html, /The map is at zoom 11\.<\/li><li>Roads closed to cars/);
   const street = renderToStaticMarkup(createElement(StressZoomNotes, { zoom: 14, shown: true }));
   assert.doesNotMatch(street, /notice/);
-  assert.match(street, /<p class="hint">/);
+  assert.match(street, /<ul class="hint info-bullets">/);
 });
 
 test("App's legend passes the zoom and whether the overlay is on", () => {
@@ -122,7 +124,7 @@ test("App's legend passes the zoom and whether the overlay is on", () => {
 test("one phrase for what the map shows zoomed out, wherever the legend says it", () => {
   assert.equal(
     ZOOMED_OUT,
-    "Zoomed out, only the long-distance paths and trails are shown: those on regional or national bike routes, long named trails, and roads closed to cars at set times.",
+    "Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, and roads closed to cars at set times.",
   );
   assert.ok(stressZoomNotice(11, true)!.endsWith(ZOOMED_OUT));
   assert.ok(stressZoomHint(11).startsWith(ZOOMED_OUT));
@@ -131,11 +133,11 @@ test("one phrase for what the map shows zoomed out, wherever the legend says it"
 });
 
 test("the legend says car-free roads are traffic-free paths, and the timed ones follow the ride time", () => {
-  assert.ok(CAR_FREE_NOTE.startsWith("Roads closed to cars are shown as traffic-free paths"));
+  assert.ok(CAR_FREE_NOTE.startsWith("Roads closed to cars show as traffic-free paths"));
   assert.match(CAR_FREE_NOTE, /Sligo Creek Parkway on weekends/);
   assert.ok(CAR_FREE_NOTE.endsWith("when that ride time is chosen."));
   const html = renderToStaticMarkup(createElement(StressZoomNotes, { zoom: 14, shown: true }));
-  assert.ok(html.includes(CAR_FREE_NOTE));
+  for (const line of sentences(CAR_FREE_NOTE)) assert.ok(html.includes(`<li>${line}</li>`), line);
 });
 
 // ---- the legend, rendered (moved out of App.tsx so its drawing is tested, not read) ----
@@ -314,7 +316,7 @@ test("the bike-facility legend's words follow the lane switch, in plain words", 
 test("the legend passes the zoom and whether the overlay is on to the zoom notes", () => {
   const out = renderToStaticMarkup(createElement(StressLegend, { facilities: new Set(), zoom: 11, shown: true }));
   assert.ok(out.includes(stressZoomNotice(11, true)!));
-  assert.ok(out.includes(stressZoomHint(11)));
+  for (const line of sentences(stressZoomHint(11))) assert.ok(out.includes(`<li>${line}</li>`), line);
   const hidden = renderToStaticMarkup(createElement(StressLegend, { facilities: new Set(), zoom: 11, shown: false }));
   assert.ok(!hidden.includes(stressZoomNotice(11, true)!), "no notice while the overlay is off");
 });

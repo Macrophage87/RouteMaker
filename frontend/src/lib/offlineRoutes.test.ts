@@ -116,21 +116,21 @@ test("the row's details: miles first with kilometres in brackets, when, and abou
 });
 
 test("what a keep press says, for each outcome", () => {
-  assert.match(keepSaid("kept", "A to B"), /^Kept for offline: A to B, with the map along it\. Open it from Save & load/);
+  assert.match(keepSaid("kept", "A to B"), /^Kept for offline: A to B, with its map\. Open it from Save & load/);
   assert.match(keepSaid("partial", "A to B"), /first part/);
-  assert.match(keepSaid("no-map", "A to B"), /map along it could not be saved/);
-  assert.match(keepSaid("full", "A to B"), /^10 routes are kept, the most this app keeps\. Remove one in Save & load first\.$/);
+  assert.match(keepSaid("no-map", "A to B"), /^Kept A to B, but not its map\. The map needs a signal\.$/);
+  assert.match(keepSaid("full", "A to B"), /^10 routes are kept, the most there can be\. Remove one in Save & load\.$/);
   assert.match(keepSaid("failed", "A to B"), /refused/);
 });
 
 test("the storage note: what persist() said, and Safari's seven days for a tab, not for the installed app", () => {
-  assert.equal(storageNote(true, true), "Your browser will keep them until you remove them.");
-  assert.match(storageNote(false, true), /^Your browser may clear them if the device runs short of space\.$/);
-  assert.match(storageNote(null, false), /seven days without a visit; the installed app keeps them\.$/);
+  assert.deepEqual(storageNote(true, true), ["Your browser will keep them until you remove them."]);
+  assert.deepEqual(storageNote(false, true), ["Your browser may clear them if the device runs short of space."]);
+  assert.deepEqual(storageNote(null, false).slice(1), ["In a browser tab, Safari may clear them after 7 days without a visit.", "The installed app keeps them."]);
 });
 
 test("the planner's notice for a kept answer, and a removal's sentence", () => {
-  assert.equal(offlineRouteNotice(kept("a"), NOW), "No signal: this is the route you kept on Oct 10. It may be out of date; plan again when you have a signal.");
+  assert.equal(offlineRouteNotice(kept("a"), NOW), "No signal: your route kept on Oct 10. It may be out of date. Plan again with a signal.");
   assert.equal(removedSaid("A to B", 0), "Removed A to B. No routes are kept.");
   assert.equal(removedSaid("A to B", 1), "Removed A to B. 1 route is kept.");
   assert.equal(removedSaid("A to B", 3), "Removed A to B. 3 routes are kept.");

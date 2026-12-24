@@ -310,7 +310,7 @@ export function climbCard(c: Climb): { title: string; details: string[]; caution
   return { title: climbNamedLabel(c), details: climbDetails(c), caution: CLIMB_CAUTION };
 }
 
-export const CLIMB_CAUTION = `Measured from elevation data sampled about every ${formatFeet(30.48)}: short pitches may be steeper than the average.`;
+export const CLIMB_CAUTION = `Heights sampled about every ${formatFeet(30.48)}: short pitches may be steeper.`;
 
 // --- Along the route -------------------------------------------------------------
 

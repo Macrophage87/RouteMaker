@@ -701,7 +701,7 @@ class TestAreaClosures:
         assert [(r["id"], r["severity"]) for r in rows] == [("md-2", "red"), ("md-1", "amber")]
         works = rows[1]
         assert works["title"] == "Oak Street: construction"
-        assert works["effect_text"].startswith("Construction: still rideable")
+        assert works["effect_text"].startswith("Still rideable")
         assert works["when_text"].startswith("Construction"), works["when_text"]
         from core import api
 

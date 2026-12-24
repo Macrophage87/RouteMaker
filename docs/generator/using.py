@@ -130,7 +130,7 @@ kept on this phone or computer for searching with no signal, and removed when yo
 riding to one puts it in that plan's link, as any destination is.</li>
 <li><strong>The start line:</strong> tap it to type another start, or to open <strong>Featured routes</strong> or one of
 the three saved routes you used last. With location off, the box, <strong>Load route</strong> and <strong>Featured routes</strong> are already open.</li>
-<li><strong>Load route</strong>, beside the start line when you are signed in and under it when you are not, opens the same popup as <a href="#save">in Plan</a>
+<li><strong>Load route</strong>, by the start line, opens the same popup as <a href="#save">in Plan</a>
 (signed out: the routes kept on this device, <strong>Sign in</strong> and <strong>Open GPX file</strong>); one tap opens a route in Go, ready for <strong>Start ride</strong>.
 In Go a file always keeps to streets and paths bikes may ride: <strong>Exactly as drawn</strong> applies in Plan
 only.</li>
@@ -512,8 +512,8 @@ and its summary with no place on it but the route's own name, if it has one, and
 <a href="/about/routing.html#weather">Weather</a> for which alerts are shown.</p>
 <p id="winter"><strong>Snow and ice.</strong> On a day with possible ice or snow, the route steers round steep
 descents, bridges and riders' reports, and a card before Start says so: <strong>Route adjusted for possible ice or
-snow</strong>, how strongly (very light to strong) and up to three reasons, such as "0.4 in of snow fell in the last 24
-hours". <strong>Full</strong>, <strong>Reduced</strong> (half as strong) or <strong>Off</strong> plans again. On a saved route, a fixed route or an opened GPX file, the card says
+snow</strong>, how strongly (very light to strong) and up to three reasons, such as "Snow in the last 24
+hours: 0.4 in". <strong>Full</strong>, <strong>Reduced</strong> (half as strong) or <strong>Off</strong> plans again. On a saved route, a fixed route or an opened GPX file, the card says
 <strong>Possible ice or snow: route not adjusted</strong>, with Off pressed. Full or Reduced plans it again through
 its own points, and Off brings back the route as loaded. Not on a shared group ride or during a ride. </p>
 <p>In Ride,
@@ -1065,15 +1065,15 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 </ul>
 <h3>The road panel</h3>
 <ul>
-<li><strong>The level</strong> leads, large and in the map's own color ("LTS 3, For experienced cyclists"), with
-why in plain words under it, such as "Bikes share the lane with two lanes of traffic each way at 25 mph and about
-24,100 vehicles a day."</li>
+<li><strong>First</strong>, anything that stops you: bikes not allowed, walk your bike, or what to watch for.</li>
+<li><strong>The level</strong>, large and in the map's own color ("LTS 3, For experienced cyclists").</li>
+<li><strong>What the level rests on:</strong> one line per fact: lanes, speed limit, cars a day, bike lane, and whether bikes are
+allowed. An estimate says "estimated". Each line's (i) gives its source (and year, where the record has one).</li>
+<li><strong>Why:</strong> the raters' own words, under the facts. On a path or an Avoid road they are under the level.</li>
 <li><strong>How sure it is:</strong> "Strong evidence: 4 of 5 from records", or Some or Thin evidence, with a filled
 mark for each fact from a record and a hollow one for each estimate (our defaults, unmeasured).</li>
-<li><strong>What the level rests on:</strong> one line per fact, each with its source (and year, where the record has
-one) and an (i) note: speed
-limit, traffic, through lanes, bike lane, shoulder, bike lane width, parking beside the lane, and the setting, such
-as "Suburban: about 1,600 people and about 390 jobs within half a mile of a spot here" (from the 2020 Census and the
+<li><strong>Details and sources</strong> has the rest: shoulder, bike lane width, parking beside the lane, and the setting, such
+as "Suburban: about 1,600 people and about 390 jobs within half a mile" (from the 2020 Census and the
 Census Bureau's job counts). {next_map("0.47.0", "Outside the DC to Baltimore area the counts come with the next map update; until then the line there says just Urban or Rural.", "Where a road has no counts, the line says just Urban or Rural.")} The band is a label only; whether the road is urban or rural, from Census
 urban areas {c("census")}, is what the level reads. In DC, pavement from DDOT's survey
 shows too; it does not change the level either.{next_map("0.46.0", " From the next map update, DDOT's bus lanes show too, and that bikes may use them; information only.", " DDOT's bus lanes show too, and that bikes may use them; information only.")} {next_map("0.48.0", "From the next map update, a road nobody counted shows an estimate, marked as one.", "A road nobody counted shows an estimate, marked as one.")} Paths and trails have no facts.</li>
