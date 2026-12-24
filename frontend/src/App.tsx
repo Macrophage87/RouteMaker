@@ -400,7 +400,7 @@ import { NoteDialog, noteSaid, noteTooLongSaid, notesFullSaid, type NoteAsk } fr
 import { KIND_ICON, MAX_NOTES, PAGE_NOTES, noteIcon, notesFit, type NoteIcon, type NoteKind, type RouteNote } from "./lib/routeNotes.ts";
 import { StopNameDialog, type StopNameAsk } from "./StopNameDialog.tsx";
 import { editStop } from "./lib/stopEdit.ts";
-import { LOAD_ROUTE, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
+import { LOAD_ROUTE, keptChoice, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
 import { askBeforeStart, looksLikePhone, rememberStartAnyway } from "./lib/startOnComputer.ts";
 import type { ShareCardSource } from "./ShareCardDialog.tsx";
 const WeatherSheet = later(() => import("./WeatherSheet.tsx").then((m) => m.WeatherSheet));
@@ -5389,7 +5389,10 @@ export function App() {
           return;
         }
         keepShown();
-        openImportedChecked(asKept({ ...outcome.plan, name: saved.name }, at, answer), check);
+        // One added from Load route has no route kept with it: it opens as chosen there (lib/gpxAdd.ts).
+        const added = answer ? null : keptChoice(saved.inputs.hash, decodePlan(saved.inputs.hash).preset);
+        const plan = asKept({ ...outcome.plan, name: saved.name }, at, answer);
+        openImportedChecked(added ? withGpxChoice(plan, added) : plan, check);
         // The saved route's own notes (its link's), which opening the file as a new plan put away.
         if (at) setNotes(at.notes);
         openSavedRoute.current = own;
@@ -7358,7 +7361,7 @@ export function App() {
   const loadShown = loadOpen === "plan" ? barLoad : loadOpen === "go" && mode === "go" && !riding;
   // A popup closed by a mode change or a ride (not by its own Close) does not open again on the way back.
   useEffect(() => setLoadOpen(null), [mode, riding]);
-  const gpxInput = useRef<HTMLInputElement | null>(null);
+  const gpxOpener = useRef<((file: File) => void) | null>(null);
   const gpxChoice = useRef<GpxChoice | null>(null);
   const barFocused = useRef(false);
   useEffect(() => {
@@ -8266,16 +8269,14 @@ export function App() {
           signedIn={me.signed_in}
           signIn={signInFromSave}
           preset={preset}
-          onGpx={(choice) => {
-            // The picker opens within the press; the popup goes, and the file opens as Save & load's Open GPX… does, on
-            // the ride type chosen and followed as chosen. Cancelled, the choice is dropped.
-            const input = gpxInput.current;
-            if (!input) return;
+          inGo={mode === "go"}
+          onGpx={(choice, file) => {
+            // The popup goes, and the file opens as Save & load's Open GPX… does, on the ride type and followed as chosen.
             gpxChoice.current = choice;
-            input.addEventListener("cancel", () => (gpxChoice.current = null), { once: true });
-            input.click();
             setLoadOpen(null);
+            gpxOpener.current?.(file);
           }}
+          onAdded={() => setMyRoutesVersion((v) => v + 1)}
           onOpenSaved={(route) => {
             setLoadOpen(null);
             openSaved(route);
@@ -8874,9 +8875,9 @@ export function App() {
               {...{
                 nav: sheetNav, shown, routedPoints, routedLoop, federalRoute, points, status, imported,
                 openImported: openImportedChecked, refineImported, onFitting: setGpxFitting,
-                // Load route's popup opens this file picker; a file that cannot be opened says why in Save & load.
-                fileInput: (input: HTMLInputElement | null) => {
-                  gpxInput.current = input;
+                // Load route's popup opens its file here; one that cannot be opened says why in Save & load.
+                fileOpener: (open: (file: File) => void) => {
+                  gpxOpener.current = open;
                 },
                 // Only a file from the popup opens the sheet to say why; one from the sheet says it there already.
                 onOpenFailed: () => {
