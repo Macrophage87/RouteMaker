@@ -6,7 +6,7 @@
  * types' `novice_legs`), each with a line naming the busy stretch it avoids. The server says when (core.routing
  * novice_note); this words it, in US units first with metric in brackets.
  */
-import type { NoviceNote, RouteResponse } from "./api.ts";
+import { unanswered, type NoviceNote, type RouteResponse, type RouteResult } from "./api.ts";
 import { fitDials, startDials, type Dials } from "./dials.ts";
 import { formatDistance } from "./format.ts";
 import type { LonLat } from "./geo.ts";
@@ -125,26 +125,29 @@ export function noviceFlagDetail(route: Pick<RouteResponse, "novice"> | null, pr
     : t("No calmer way was found here.");
 }
 
-/** Each option's trip, found in the background as the offer shows. */
-export type NoviceTrip = { kind: "finding" } | { kind: "found"; minutes: number } | { kind: "none" };
+/** Each option's trip, found in the background as the offer shows. "unchecked": the planner was busy or did not answer. */
+export type NoviceTrip = { kind: "finding" } | { kind: "found"; minutes: number } | { kind: "none" } | { kind: "unchecked" };
 
 /** An option's one line: "about 34 min door to door, avoiding 16th Street Northwest (LTS 3) for 0.4 mi (0.6 km)." */
 export function noviceTripLine(trip: NoviceTrip | undefined, note: NoviceNote): string {
   const avoiding = `avoiding ${avoidedSaid(note)}`;
   if (!trip || trip.kind === "finding") return `Finding a trip, ${avoiding}.`;
+  if (trip.kind === "unchecked") return `Not checked just now; it would avoid ${avoidedSaid(note)}.`;
   if (trip.kind === "none") return `No trip found just now; it would avoid ${avoidedSaid(note)}.`;
   return `About ${trip.minutes} min door to door, ${avoiding}.`;
 }
 
-/** An option's shown words, short (the full line is its description): "About 34 min", "Finding…", "None now". */
+/** An option's shown words, short (the full line is its description): "About 34 min", "Finding…", "None now", "Not checked". */
 export function noviceTripShort(trip: NoviceTrip | undefined): string {
   if (!trip || trip.kind === "finding") return "Finding…";
   if (trip.kind === "none") return "None now";
+  if (trip.kind === "unchecked") return "Not checked";
   return `About ${trip.minutes} min`;
 }
 
-/** An answer as the option's trip: its door-to-door minutes, or none. */
-export function noviceTripOf(answer: { ok: true; route: RouteResponse } | { ok: false }): NoviceTrip {
+/** An answer as the option's trip: its door-to-door minutes, or none; a busy, failed or missing answer is not "none". */
+export function noviceTripOf(answer: RouteResult): NoviceTrip {
+  if (!answer.ok && unanswered(answer.error)) return { kind: "unchecked" };
   const minutes = answer.ok ? answer.route.transit?.minutes : undefined;
   return typeof minutes === "number" ? { kind: "found", minutes } : { kind: "none" };
 }

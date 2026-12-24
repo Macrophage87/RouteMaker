@@ -9,6 +9,7 @@ import { useId, useMemo, useState, type Dispatch, type ReactNode, type RefObject
 import { GROUP_RIDE_NO_TRAILS, routeErrorShown, type BikeshareOption, type RouteError, type RouteResponse } from "../lib/api.ts";
 import { placeLetter } from "../lib/letteredPlaces.ts";
 import type { LonLat } from "../lib/geo.ts";
+import { climbKnown } from "../lib/climbKnown.ts";
 import { formatClimb, formatDistance, formatDuration } from "../lib/format.ts";
 import { leaveNowArrival } from "../lib/arrival.ts";
 import { startMs } from "../lib/startTime.ts";
@@ -1239,8 +1240,8 @@ export const RouteSummary = planScoped(function RouteSummary({
                   {alertCount === 1 ? t("1 alert") : t("{count} alerts", { count: alertCount })}
                 </dd>
               </div>
-            ) : noBike || trip.offline ? null : (
-              // A route planned on the phone (lib/offlinePlan.ts) knows no heights: no climb, rather than a wrong 0 ft.
+            ) : noBike || !climbKnown(trip) ? null : (
+              // Walk, and a route planned on the phone, know no heights: no climb, rather than a wrong 0 ft.
               <div className="total-climb">
                 <dt className="visually-hidden">{t("Climb")}</dt>
                 <dd>
@@ -1379,20 +1380,24 @@ export const RouteSummary = planScoped(function RouteSummary({
                   <bdi>{formatDistance(trip.distance_m)}</bdi>
                 </dd>
               </div>
-              <div className="total-climb">
-                <dt className="visually-hidden">{t("Climb")}</dt>
-                <dd>
-                  <span aria-hidden="true">↑ </span>
-                  <bdi>{formatClimb(trip.climb_m)}</bdi>
-                </dd>
-              </div>
-              <div className="total-descent">
-                <dt className="visually-hidden">{t("Descent")}</dt>
-                <dd>
-                  <span aria-hidden="true">↓ </span>
-                  <bdi>{formatClimb(trip.descent_m)}</bdi>
-                </dd>
-              </div>
+              {climbKnown(trip) && (
+                <>
+                  <div className="total-climb">
+                    <dt className="visually-hidden">{t("Climb")}</dt>
+                    <dd>
+                      <span aria-hidden="true">↑ </span>
+                      <bdi>{formatClimb(trip.climb_m)}</bdi>
+                    </dd>
+                  </div>
+                  <div className="total-descent">
+                    <dt className="visually-hidden">{t("Descent")}</dt>
+                    <dd>
+                      <span aria-hidden="true">↓ </span>
+                      <bdi>{formatClimb(trip.descent_m)}</bdi>
+                    </dd>
+                  </div>
+                </>
+              )}
             </>
           )}
         </dl>
