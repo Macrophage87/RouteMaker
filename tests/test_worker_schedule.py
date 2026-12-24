@@ -48,6 +48,7 @@ from config.procrastinate import (
     CLOSURE_AGENT_CRON,
     DC_CLOSURES_CRON,
     DEGRADED_GUILD_SWEEP_CRON,
+    FAR_TILES_CRON,
     JUNCTION_FACTS_CHECK_CRON,
     MEMBERSHIP_SWEEP_CRON,
     NIGHTLY_BACKUP_CRON,
@@ -101,6 +102,7 @@ def test_each_cron_constant_has_a_task_behind_it() -> None:
         "check_rated_facts": RATED_FACTS_CHECK_CRON,
         "check_junction_facts": JUNCTION_FACTS_CHECK_CRON,
         "refresh_transit_schedule": TRANSIT_REFRESH_CRON,
+        "redraw_far_tiles": FAR_TILES_CRON,
     }
 
 
@@ -2475,12 +2477,19 @@ def test_no_dump_is_kept_past_the_week_deleted_accounts_are_promised() -> None:
 
 
 @pytest.mark.django_db(transaction=True)
-def test_the_heartbeat_task_writes_a_row_that_the_alert_reads() -> None:
+def test_the_heartbeat_task_writes_a_row_that_the_alert_reads(
+    monkeypatch, no_jobs_left_over
+) -> None:
     """The plan's worker health check. A stalled worker stops writing every
     other alert row too, but their windows are 26 and 12 hours, so without this
     a dead worker takes half a day to notice."""
+    from core import runs
     from core.models import ScheduledRun
     from core.runs import stale_tasks
+
+    # Off the schedule, and no job left queued by an earlier test: a task never seen is then
+    # one never queued, not one whose first tick has not come.
+    monkeypatch.setattr(runs, "scheduled_task_names", lambda: set())
 
     now = timezone.now()
     # A deployment old enough for the heartbeat's ten-minute window to have
@@ -2521,11 +2530,15 @@ def test_the_verification_refuses_a_dump_that_carries_what_it_must_not() -> None
 
 
 @pytest.mark.django_db
-def test_an_alert_reads_the_absence_of_a_recent_success() -> None:
+def test_an_alert_reads_the_absence_of_a_recent_success(monkeypatch) -> None:
     """A rebuild that stopped being scheduled emits no error at all, so an alert
     built on errors stays silent through exactly the outage it exists for."""
+    from core import runs
     from core.models import ScheduledRun
     from core.runs import STALE_AFTER, stale_tasks
+
+    # Nothing on the schedule: a scheduled task never seen has not had its first tick.
+    monkeypatch.setattr(runs, "scheduled_task_names", lambda: set())
 
     now = timezone.now()
     # A deployment that has been up long enough for every window to have
@@ -2611,6 +2624,7 @@ def test_every_alert_window_is_pinned() -> None:
         "check_rated_facts": 2 * 24 * 60 * 60,
         "check_junction_facts": 2 * 24 * 60 * 60,
         "refresh_transit_schedule": 8 * 24 * 60 * 60,
+        "redraw_far_tiles": 4 * 60 * 60,
     }
 
 
@@ -2649,6 +2663,7 @@ def test_each_alert_window_is_wider_than_its_schedule() -> None:
         "check_rated_facts": RATED_FACTS_CHECK_CRON,
         "check_junction_facts": JUNCTION_FACTS_CHECK_CRON,
         "refresh_transit_schedule": TRANSIT_REFRESH_CRON,
+        "redraw_far_tiles": FAR_TILES_CRON,
     }
     assert set(crons) == set(STALE_AFTER), "every scheduled task is watched, and the reverse"
     base = timezone.now()
