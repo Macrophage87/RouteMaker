@@ -1,7 +1,8 @@
 """A saved route's row figures (backlog 2026-11-12, Plan item 9, "Saved routes you can tell apart
 at 50+"): a small sketch of its line and its climb and share of quiet riding, so Load route and
 My routes can show "the hilly Rockville one" at a glance; and the names of the streets and trails
-it is on, so a search finds "the one on Rock Creek Trail" (Load route's design, 2026-12-24).
+it is on, so a search finds "the one on Rock Creek Trail" (Load route's design, 2026-12-24);
+and where it starts and ends, so Load route can put the versions of one trip under one row.
 
 Kept on the row (SavedRoute.figures) when its line or answer is saved, so the list reads about
 a kilobyte a route and never the line, answer or file. The sketch is the line's shape alone,
@@ -26,6 +27,9 @@ FIRST_TOLERANCE = 0.75
 # and our default): the list carries them for every saved route.
 MAX_STREETS = 40
 STREET_MAX = 80
+# The start and end to this many decimals, about 11 m (the design's): enough to say two routes
+# share them.
+END_PLACES = 4
 # What the router calls a way with no name of its own (routemaker.describe, routemaker.unnamed;
 # the app's isUnnamed, lib/navigate.ts): nothing a rider could search for. A way named after the
 # road it runs beside ("path beside Beach Drive Northwest") is kept.
@@ -160,18 +164,41 @@ def streets(answer: dict | None) -> list[str]:
     return [names[k] for k in sorted(metres, key=lambda k: -metres[k])[:MAX_STREETS]]
 
 
+def ends(first: object, last: object) -> list[list[float]] | None:
+    """Where a route starts and ends, [[lon, lat], [lon, lat]], from its line's first and last
+    vertex alone (a list of routes need not read the lines); None where either is not a point."""
+    out = []
+    for vertex in (first, last):
+        if not isinstance(vertex, (list, tuple)) or len(vertex) < 2:
+            return None
+        lon_lat = vertex[:2]
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in lon_lat):
+            return None
+        out.append([round(float(v), END_PLACES) for v in lon_lat])
+    return out
+
+
 def figures(line: Sequence[Sequence[float]] | None, answer: dict | None) -> dict:
     """What SavedRoute.figures keeps: {"sketch", "climb_m", "quiet_pct"}, each None where not
-    known, and "streets", [] where none. The rider's own: a shared route never carries them."""
+    known, "streets", [] where none, and "ends", None where not known. The rider's own (an end is
+    often a home): a shared route or an assistant's answer never carries them."""
+    line = line or []
     return {
         "sketch": sketch(line),
         "climb_m": climb_m(answer),
         "quiet_pct": quiet_pct(answer),
         "streets": streets(answer),
+        "ends": ends(line[0], line[-1]) if line else None,
     }
+
+
+def added(kept: dict, answer: dict | None, first: object, last: object) -> dict:
+    """A row's figures from before the streets and the ends were kept, with both: its sketch is
+    left as drawn, as drawing 200 again takes many seconds."""
+    return {**kept, "streets": streets(answer), "ends": ends(first, last)}
 
 
 def made(kept: dict | None) -> bool:
     """Whether a row's kept figures are whole: False for a route saved before it had any, or
-    before they had the streets (an empty list is an answer, and is whole)."""
-    return isinstance(kept, dict) and "streets" in kept
+    before they had the streets and the ends (an empty list or None is an answer, and is whole)."""
+    return isinstance(kept, dict) and "streets" in kept and "ends" in kept
