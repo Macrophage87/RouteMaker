@@ -85,6 +85,9 @@ with at least `party` free slots; the same for a dock the rider chose and for Re
 free-floating e-bike is one bike, so a party of two or more starts at a dock; ending outside a dock
 needs no slot and is offered as for one rider.
 
+Time at the docks: taking a bike counts `TAKE_BIKE_S` and returning it `RETURN_BIKE_S`, in every
+total and in the comparison with walking.
+
 Pace and walking: a rider on foot is planned at `WALK_SPEED_KMH`, 3 mph, an
 unhurried pace with a bike to collect, rather than Valhalla's 5.1 km/h.
 
@@ -128,6 +131,13 @@ LONG_WALK_M = 1609.0
 RIDE_DETOUR = 1.3
 # 3 mph. Valhalla's default is 5.1 km/h.
 WALK_SPEED_KMH = 4.8
+# At the docks: seconds to take a share bike (unlock it, set the seat) and to return it (dock it,
+# wait for the light). OpenTripPlanner's defaults, unmeasured here
+# (https://docs.opentripplanner.org/en/latest/RouteRequest/, `rental`). Counted once each per
+# share-bike ride, here and in `core.transit`; an e-bike left outside a dock is locked too.
+TAKE_BIKE_S = 60.0
+RETURN_BIKE_S = 30.0
+DOCK_S = TAKE_BIKE_S + RETURN_BIKE_S
 # A walk this short is "at the dock".
 AT_DOCK_M = 25.0
 # A station that adds less riding than this is "on your way": 165 ft (50 m), so a dock
@@ -1067,6 +1077,7 @@ def plan(
             cost = s_walk.distance_m + s_extra + (e_walk.distance_m if e_walk else 0.0) + e_extra
             total = (
                 s_walk.duration_s
+                + DOCK_S
                 + _ride_s(s_pick.point, e_pick.point, speed_kmh)
                 + (e_walk.duration_s if e_walk else 0.0)
             )
@@ -1169,7 +1180,8 @@ def plan(
     # Is the whole walk about as quick? One more pedestrian route says so.
     # Not on a Rebalance Ride, which has no destination to walk to.
     direct = None if dest is None else services.walk(origin, dest)
-    walk_note = _walk_note(direct, walk_s + ride_s)
+    total_s = walk_s + DOCK_S + ride_s
+    walk_note = _walk_note(direct, total_s)
     if walk_note:
         notes.append(walk_note)
 
@@ -1185,7 +1197,6 @@ def plan(
                 ),
             }
         )
-    total_s = walk_s + ride_s
     title = "Rebalance Ride" if rebalance else "Bikeshare"
     kind_said = t("e-bike") if bike == presets.BIKE_EBIKE else t("classic bike")
     about = t("about {time} in all", time=minutes(total_s))
@@ -1256,6 +1267,7 @@ def plan(
         "ride_s": round(ride_s, 1),
         "walk_m": round(walk_m, 1),
         "walk_s": round(walk_s, 1),
+        "dock_s": DOCK_S,
         "total_s": round(total_s, 1),
         "availability": availability,
         "endings": endings,
@@ -1401,7 +1413,7 @@ def alternate_block(block: dict, around: dict, direct: WalkLeg | None = None) ->
     old_total_s = float(block.get("total_s") or 0.0)
     ride_m = float(around.get("distance_m") or 0.0)
     ride_s = float(around.get("duration_s") or 0.0)
-    total_s = float(block.get("walk_s") or 0.0) + ride_s
+    total_s = float(block.get("walk_s") or 0.0) + float(block.get("dock_s") or 0.0) + ride_s
     out["ride_m"] = round(ride_m, 1)
     out["ride_s"] = round(ride_s, 1)
     out["total_s"] = round(total_s, 1)

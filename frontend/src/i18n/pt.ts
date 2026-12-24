@@ -2230,6 +2230,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "You have {max} saved routes. Delete \"{name}\" to save this one? It was saved {date} and never opened.": "Você tem {max} rotas salvas. Apagar \"{name}\" para salvar esta? Ela foi salva em {date} e nunca foi aberta.",
   "Deleted \"{name}\", archived longest, to make room.": "\"{name}\", arquivada há mais tempo, foi apagada para abrir espaço.",
   "Walking": "A pé",
+  "At the docks": "Nas estações",
   "Total time, without stops": "Tempo total, sem paradas",
   "To stop 1, not counting breaks": "Até a parada 1, sem contar pausas",
   "Whole trip, not counting breaks": "Viagem inteira, sem contar pausas",

@@ -37,7 +37,7 @@ from pathlib import Path
 import pytest
 from test_route_api import CONTRACT_KEYS, router, segments, standard_router
 
-from core import api, gbfs, presets, routing, transit
+from core import api, bikeshare, gbfs, presets, routing, transit
 from routemaker.ridetime import ZONE
 
 # The API tests take these two of test_route_api's fixtures by name.
@@ -1515,13 +1515,44 @@ def test_bikeshare_walks_where_walking_is_quicker_and_names_the_docks_where_it_r
     direct = plan.direct
     assert direct is not None
     assert [leg.mode for leg in direct.legs] == ["take", "bikeshare", "walk"]
-    assert direct.legs[0].words().startswith("Walk 2 min to the bikeshare dock at 8th & D St SE")
+    assert direct.legs[0].words().startswith("Walk 3 min to the bikeshare dock at 8th & D St SE")
     assert direct.legs[1].words().endswith("and dock it at 14th & F St NW.")
     metro = next(o for o in plan.options if not o.direct)
     # Eastern Market is a short walk: walking beats taking a bike there and docking it.
     assert [leg.mode for leg in metro.legs][:3] == ["walk", "enter", "metro"]
     assert not any(leg.bike for leg in metro.legs)
     assert transit.label(metro, presets.BIKESHARE_TRANSIT).startswith("Walk, Metro to")
+
+
+def test_taking_and_returning_a_share_bike_is_in_the_steps_and_the_time_to_spare(schedule):
+    """The two actions at the docks are part of their steps, kept when the ride is timed as
+    routed, and come off the time to spare before a train."""
+    legs = transit._share_legs(
+        CAPITOL_HILL,
+        DOWNTOWN,
+        bikeshare.Pick("dock", "A", -76.9945, 38.8836),
+        bikeshare.Pick("dock", "B", -77.0310, 38.8968),
+        None,
+    )
+    take, ride, walk = legs
+    assert (take.dock_s, ride.dock_s, walk.dock_s) == (60.0, 30.0, 0.0)
+    train = transit.Leg(
+        transit.RAIL, 600.0, depart=600.0, later=(660.0,), system="MARC", vehicle="the MARC train"
+    )
+    start = 600.0 - transit._total(legs) / 60 - 2  # two minutes to spare, bike taken and docked
+    again, _notes = transit._retimed(start, [*legs, train])
+    assert again[-1].wait_s == pytest.approx(120, abs=1)
+    option = transit.Option("x", tuple(legs), direct=True)
+    plan = transit.Plan(
+        presets.BIKESHARE_TRANSIT, [option], transit.moment_of(at(2026, 9, 30, 8)), []
+    )
+    timed = transit.with_rides(plan, {0: 100.0, 1: 700.0, 2: 50.0})
+    assert timed.option.total_s == 100 + 60 + 700 + 30 + 50
+    block = transit.block(timed)
+    assert [s["seconds"] for s in block["steps"]] == [160, 730, 50]
+    assert sum(s["seconds"] + s["wait_s"] for s in block["steps"]) == block["total_s"]
+    assert "Ride the bikeshare bike 12 min and dock it" in block["steps"][1]["text"]
+    assert [leg["minutes"] for leg in block["options"][0]["legs"]] == [3, 12, 1]
 
 
 def test_a_bike_taken_after_the_train_is_said_to_be_counted_now(schedule) -> None:

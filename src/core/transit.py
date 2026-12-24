@@ -1509,10 +1509,18 @@ class Leg:
     # (`Option.score_s`), and its metres on busy roads, said with the option (`busy_m`).
     penalty_s: float = 0.0
     busy_m: float | None = None
+    # Taking a share bike (`TAKE`) or returning it (`SHARE`), on top of the way there, so timing
+    # the way as routed keeps it (`bikeshare.TAKE_BIKE_S`).
+    dock_s: float = 0.0
+
+    @property
+    def step_s(self) -> float:
+        """The step's own time, all but its wait."""
+        return self.seconds + self.dock_s
 
     @property
     def total_s(self) -> float:
-        return self.seconds + self.wait_s
+        return self.step_s + self.wait_s
 
     @property
     def source(self) -> str:
@@ -1556,7 +1564,7 @@ class Leg:
     def words(self, last: bool = False) -> str:
         """The step as one sentence, in the language in force (`routemaker.lang`; routing
         audit D30). English is as it always was."""
-        m = minutes(self.seconds)
+        m = minutes(self.step_s)
         to = self.to or (t("your destination") if last else None)
         if self.mode == RIDE:
             return t("Ride {m} min to {place}.", m=m, place=to) if to else t("Ride {m} min.", m=m)
@@ -2483,13 +2491,20 @@ def _nearest_dock(snapshot: gbfs.Snapshot, point, limit_m: float, taking: bool, 
 def _share_legs(before, after, pickup, dropoff, to_name: str | None) -> list[Leg]:
     pick_xy, drop_xy = tuple(pickup.point), tuple(dropoff.point)
     return [
-        Leg(TAKE, walk_s(before, pick_xy), (tuple(before), pick_xy), pickup.name),
+        Leg(
+            TAKE,
+            walk_s(before, pick_xy),
+            (tuple(before), pick_xy),
+            pickup.name,
+            dock_s=bikeshare.TAKE_BIKE_S,
+        ),
         Leg(
             SHARE,
             ride_s(pick_xy, drop_xy, BIKESHARE_SPEED_KMH),
             (pick_xy, drop_xy),
             dropoff.name,
             estimated=True,
+            dock_s=bikeshare.RETURN_BIKE_S,
         ),
         # Docked before boarding (the owner, 2026-10-12): the walk on from the dock counts.
         Leg(WALK, walk_s(drop_xy, after), (drop_xy, tuple(after)), to_name),
@@ -3865,7 +3880,7 @@ def option_legs(option: Option) -> list[dict]:
             }
         else:
             kind = _LEG_KIND[leg.mode]
-            entry = {"mode": kind, "system": None, "lines": [], "seconds": leg.seconds + carry}
+            entry = {"mode": kind, "system": None, "lines": [], "seconds": leg.step_s + carry}
             carry = 0.0
         if out and not leg.transit and out[-1]["mode"] == entry["mode"]:
             out[-1]["seconds"] += entry["seconds"]
@@ -3952,7 +3967,7 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
             {
                 "mode": leg.mode,
                 "text": leg.words(last=index == last_index),
-                "seconds": round(leg.seconds),
+                "seconds": round(leg.step_s),
                 "wait_s": round(leg.wait_s),
                 "to": leg.to,
                 "lines": list(leg.lines),

@@ -2767,6 +2767,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Deleted \"{name}\", archived longest, to make room.": "Se borró \"{name}\", la archivada hace más tiempo, para hacer espacio.",
   "A route keeps the first {n} tags.": "Una ruta guarda las primeras {n} etiquetas.",
   "Walking": "A pie",
+  "At the docks": "En las estaciones",
   "Total time, without stops": "Tiempo total, sin paradas",
   "To stop 1, not counting breaks": "Hasta la parada 1, sin contar descansos",
   "Whole trip, not counting breaks": "Todo el viaje, sin contar descansos",

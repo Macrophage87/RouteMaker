@@ -117,6 +117,7 @@ class TestBikeshareAnswer:
             "ride_s",
             "walk_m",
             "walk_s",
+            "dock_s",
             "total_s",
             "availability",
             "endings",

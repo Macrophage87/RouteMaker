@@ -9417,6 +9417,11 @@ availability, fee information and notes under `bikeshare` (`core.api.BikesharePl
   and only that pair is routed as a ride. The time, not the rule, picks the pair because it also
   credits a dock ahead for the riding it saves; by the rule alone about a quarter of trips came out
   slower (1 in 10 by 17 s or more, the worst by over 3 min) for almost no more docks on the way (a simulation in the review of PR #94). Walking is Valhalla pedestrian costing on the standard graph at 3 mph.
+  Taking a bike counts `TAKE_BIKE_S` (60 s) and returning it `RETURN_BIKE_S` (30 s), once each, in
+  the choice of docks, the comparison with walking and every total (`dock_s`: `total_s` is `walk_s` +
+  `dock_s` + `ride_s`); they are OpenTripPlanner's defaults, unmeasured here. In `core.transit` they
+  are part of the take step and the ride step (`Leg.dock_s`), so they come off the time to spare
+  before a train.
   The answer's `bikeshare.options` lists up to 3 pairs, best first, the first being the plan itself
   (below).
 - The ride leg is `routing.plan` on the `bikeshare` preset: stress 80 with the stress-averse

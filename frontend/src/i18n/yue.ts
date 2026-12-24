@@ -2230,6 +2230,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "You have {max} saved routes. Delete \"{name}\" to save this one? It was saved {date} and never opened.": "你有{max}條已儲存嘅路線。刪除「{name}」嚟儲存呢條？佢喺{date}儲存，從未打開過。",
   "Deleted \"{name}\", archived longest, to make room.": "為咗騰出位，已刪除封存得最耐嘅「{name}」。",
   "Walking": "步行",
+  "At the docks": "喺單車站",
   "Total time, without stops": "總時間，唔計停",
   "To stop 1, not counting breaks": "去到第 1 個停站，唔計休息",
   "Whole trip, not counting breaks": "成個行程，唔計休息",

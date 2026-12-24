@@ -263,5 +263,5 @@ def test_the_way_round_an_avoided_junction_updates_the_chosen_option() -> None:
     around = bikeshare.alternate_block(plan, {"distance_m": 6000.0, "duration_s": 1800.0})
     chosen = around["options"][0]
     assert chosen["ride_m"] == 6000.0
-    assert chosen["total_s"] == pytest.approx(plan["walk_s"] + 1800.0, abs=0.2)
+    assert chosen["total_s"] == pytest.approx(plan["walk_s"] + bikeshare.DOCK_S + 1800.0, abs=0.2)
     assert plan["options"][0]["ride_m"] != 6000.0

@@ -883,6 +883,8 @@ export interface BikesharePlan {
   ride_s: number;
   walk_m: number;
   walk_s: number;
+  /** Taking and returning the bike, counted in total_s; absent from an older plan, whose total leaves it out. */
+  dock_s?: number;
   total_s: number;
   availability: "live" | "stale" | "unknown";
   endings: BikeshareEnding[];
@@ -913,7 +915,7 @@ export interface BikesharePlan {
    * absent: no stops.
    */
   later?: BikeshareLater[];
-  /** A trip with stops: every trip's walking and riding, without stops. Null or absent: none. */
+  /** A trip with stops: every trip's total_s together, without stops. Null or absent: none. */
   trip_total_s?: number | null;
   /** A trip with stops whose later trip could not be planned now: which one, planned again at that stop. Null: none. */
   later_note?: string | null;

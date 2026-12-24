@@ -810,7 +810,9 @@ def test_a_bikeshare_way_round_keeps_the_walks_docks_and_the_operators_credit() 
     assert block["start"] == plan["start"] and block["end"] == plan["end"]
     assert block["walk_s"] == plan["walk_s"]
     assert block["ride_m"] == pytest.approx(plan["ride_m"] + 1000.0, abs=0.2)
-    assert block["total_s"] == pytest.approx(block["walk_s"] + block["ride_s"], abs=0.2)
+    assert block["total_s"] == pytest.approx(
+        block["walk_s"] + block["dock_s"] + block["ride_s"], abs=0.2
+    )
     ride_step = [s for s in block["steps"] if s["kind"] == "ride"][0]["text"]
     assert ride_step != [s for s in plan["steps"] if s["kind"] == "ride"][0]["text"]
     assert ride_step in block["summary"]

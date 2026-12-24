@@ -2230,6 +2230,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "You have {max} saved routes. Delete \"{name}\" to save this one? It was saved {date} and never opened.": "Ou gen {max} wout anrejistre. Efase \"{name}\" pou anrejistre sa a? Li te anrejistre {date} e li pa janm louvri.",
   "Deleted \"{name}\", archived longest, to make room.": "Nou efase \"{name}\", ki te achive depi pi lontan, pou fè plas.",
   "Walking": "A pye",
+  "At the docks": "Nan estasyon yo",
   "Total time, without stops": "Tan total, san kanpe",
   "To stop 1, not counting breaks": "Jiska arè 1, san konte poz",
   "Whole trip, not counting breaks": "Tout vwayaj la, san konte poz",

@@ -2230,6 +2230,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "You have {max} saved routes. Delete \"{name}\" to save this one? It was saved {date} and never opened.": "Anda punya {max} rute tersimpan. Hapus \"{name}\" untuk menyimpan yang ini? Disimpan {date} dan belum pernah dibuka.",
   "Deleted \"{name}\", archived longest, to make room.": "\"{name}\", yang paling lama diarsipkan, dihapus untuk memberi ruang.",
   "Walking": "Berjalan kaki",
+  "At the docks": "Di dok",
   "Total time, without stops": "Total waktu, tanpa berhenti",
   "To stop 1, not counting breaks": "Sampai perhentian 1, tidak termasuk istirahat",
   "Whole trip, not counting breaks": "Seluruh perjalanan, tidak termasuk istirahat",

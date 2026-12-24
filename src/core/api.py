@@ -2742,7 +2742,11 @@ class BikeshareOptionOut(Schema):
     )
     ending: EndingName
     ride_m: float = Field(description="The routed ride when chosen; otherwise an estimate.")
-    total_s: float = Field(description="Walking and riding; an estimate unless chosen.")
+    total_s: float = Field(
+        description=(
+            "Walking, riding, and taking and returning the bike; an estimate unless chosen."
+        )
+    )
     estimated: bool
     cost_m: float = Field(
         description="Both walks plus the extra riding (the station lists' rule); breaks ties."
@@ -2759,7 +2763,9 @@ class BikeshareLaterOut(Schema):
     end: BikeshareStopOut
     ride_m: float
     walk_m: float
-    total_s: float = Field(description="Walking and riding, without stops.")
+    total_s: float = Field(
+        description="Walking, riding, and taking and returning the bike, without stops."
+    )
     steps: list[BikeshareStepOut]
     summary: str = Field(description="The trip in plain words, US units first, for reading aloud.")
 
@@ -2786,7 +2792,16 @@ class BikesharePlanOut(Schema):
     ride_s: float
     walk_m: float
     walk_s: float
-    total_s: float = Field(description="Walking and riding, without stops.")
+    dock_s: float = Field(
+        default=0.0,
+        description=(
+            "Taking the bike (60 s) and returning it (30 s): OpenTripPlanner's defaults,"
+            " unmeasured here. `total_s` is `walk_s`, `dock_s` and `ride_s` together."
+        ),
+    )
+    total_s: float = Field(
+        description="Walking, riding, and taking and returning the bike, without stops."
+    )
     availability: Literal["live", "stale", "unknown"] = Field(
         description="`unknown`: the operator's availability feed could not be read."
     )
@@ -2820,7 +2835,7 @@ class BikesharePlanOut(Schema):
     trip_total_s: float | None = Field(
         default=None,
         description=(
-            "A trip with stops: every trip's walking and riding, without stops. Null: none, or"
+            "A trip with stops: every trip's `total_s` together, without stops. Null: none, or"
             " a later trip could not be planned now (`later_note`)."
         ),
     )

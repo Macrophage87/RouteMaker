@@ -2230,6 +2230,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "You have {max} saved routes. Delete \"{name}\" to save this one? It was saved {date} and never opened.": "คุณมีเส้นทางที่บันทึกไว้ {max} เส้นทาง ลบ \"{name}\" เพื่อบันทึกเส้นทางนี้ไหม บันทึกไว้เมื่อ {date} และยังไม่เคยเปิด",
   "Deleted \"{name}\", archived longest, to make room.": "ลบ \"{name}\" ที่เก็บถาวรไว้นานที่สุดเพื่อเพิ่มพื้นที่แล้ว",
   "Walking": "เดิน",
+  "At the docks": "ที่สถานี",
   "Total time, without stops": "เวลารวม ไม่รวมการหยุด",
   "To stop 1, not counting breaks": "ถึงจุดแวะ 1 ไม่รวมการพัก",
   "Whole trip, not counting breaks": "ทั้งเส้นทาง ไม่รวมการพัก",

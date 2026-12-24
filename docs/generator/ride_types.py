@@ -859,7 +859,8 @@ TRANSIT = f"""<h2 id="transit">Bikeshare</h2>
 </figure><h3>Bikeshare</h3>
 
 <p>Capital Bikeshare only. Choose a classic bike (slower, avoids hills) or an e-bike. Walking speed is
-3 mph [4.8 km/h]. Stations that have not reported for 30 minutes are ignored. A dock that adds less than
+3 mph [4.8 km/h]. Every Bikeshare time also counts 60 seconds to take the bike and 30 seconds to return it, the
+defaults of another trip planner, OpenTripPlanner, not measured here. Stations that have not reported for 30 minutes are ignored. A dock that adds less than
 165 ft [50 m] of riding counts as "on your way". The station lists always show the three best stations,
 with e-bike counts.</p>
 <p>Riding together: in Go, the party size (👥 and a number, with − and +; 1 to 8 people, 1 unless you change it)
