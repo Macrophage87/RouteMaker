@@ -2540,6 +2540,11 @@ the whole schedule again, so free disk space on the host.
   ended, the timetable held is kept, up to its own feed's last day. The run row and the
   operations page say which and why ("mcat: HTTP 403; kept the one held, to 2027-06-04").
   A night with nothing fetched at all fails the run and is tried again the next night.
+- **Feeds it has no time for.** No feed is started after 15 minutes (`BUDGET_S`). The rest keep the
+  timetable held ("not reached in time") and go first in the next refresh. 302 made-up timetables,
+  of 172,000 stops and 40 million stop times, took 12 minutes on half a processor, 10 of them for
+  the feeds, with 384 MB of memory at the most and 472 MB of temporary files on the container's
+  disk (a cloud machine, 2026-12-24; not measured on the beta).
 - **A damaged timetable among those held** is dropped by itself and the others are kept. The run's
   detail and the worker's log name it ("held.json could not be read for mcat: ..."; held-older.json is
   the older of the file and the stored schedule). Its agency is left out only if its feed is down too

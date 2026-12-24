@@ -325,6 +325,32 @@ def test_a_night_with_nothing_fetched_keeps_everything_and_is_tried_again(
 
 
 @db
+def test_the_feeds_a_refresh_had_no_time_for_go_first_in_the_next(
+    agencies, monkeypatch, settings
+) -> None:
+    monkeypatch.setattr(transit_refresh, "FETCHES_AT_ONCE", 1)
+    held = {"mcat": feed(date(2026, 1, 1), date(2027, 6, 1))}
+    install(settings.TRANSIT_SCHEDULE_PATH, held, TODAY)
+    on(monkeypatch, TODAY)
+    with monkeypatch.context() as patch:
+        patch.setattr(transit_refresh, "BUDGET_S", -1)
+        with pytest.raises(transit_refresh.NothingFetched):
+            transit_refresh.refresh()
+    assert not agencies.given and outcome("mcat")["from"] == "held"
+    # As if the last refresh had reached all but two.
+    row = BikeshareFeedCache.objects.get(key=transit_refresh.STATUS_KEY)
+    for system, was in row.payload["feeds"].items():
+        assert was["why"] in (transit_refresh.NOT_REACHED, "no WMATA_API_KEY")
+        if system not in ("mcat", "breeze"):
+            was["why"] = "HTTP 403"
+    row.save()
+    with pytest.raises(transit_refresh.NothingFetched):
+        transit_refresh.refresh()
+    assert set(list(agencies.given)[:2]) == {"mcat", "breeze"}
+    assert len(agencies.given) > 40
+
+
+@db
 def test_wmatas_key_goes_to_its_own_fetch_and_nowhere_else(
     agencies, monkeypatch, caplog, tmp_path
 ) -> None:
@@ -948,6 +974,13 @@ def test_the_alert_names_the_agency_its_end_and_why(agencies, monkeypatch, setti
 
 
 # --- holidays the feed gets wrong ------------------------------------------------------------
+
+
+def test_a_stop_time_short_or_long_of_its_columns_is_read_as_blank_or_cut(tmp_path) -> None:
+    (tmp_path / "stop_times.txt").write_text("a,b,c\n1,2,3,4\n\n1\n 5, 6,7\n")
+    found = build._columns(build.open_feed(tmp_path), "stop_times.txt", "c", "a", "d")
+    assert list(found) == [("3", "1", None), (None, "1", None), ("7", "5", None)]
+    assert list(build._columns(build.open_feed(tmp_path), "none.txt", "a", "b")) == []
 
 
 def test_no_service_holidays_hold_every_year(tmp_path) -> None:
