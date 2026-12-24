@@ -9,6 +9,7 @@
  * `webkitCompassHeading` once the rider allows motion and orientation, asked inside the Start ride or Roam press
  * (askCompass). Readings are smoothed, as the compass jumps near metal and cars. Nothing is stored or sent.
  */
+import { simNow } from "./simWindow.ts";
 
 /** What an orientation event carries (DeviceOrientationEvent, with iOS's own compass fields). */
 export interface CompassEvent {
@@ -106,7 +107,7 @@ export interface CompassEnv {
 }
 
 export function browserCompassEnv(): CompassEnv | null {
-  if (typeof window === "undefined" || typeof window.addEventListener !== "function") return null;
+  if (simNow() || typeof window === "undefined" || typeof window.addEventListener !== "function") return null;
   const target = window as unknown as Pick<CompassEnv, "addEventListener" | "removeEventListener">;
   return {
     hasAbsolute: "ondeviceorientationabsolute" in window,
