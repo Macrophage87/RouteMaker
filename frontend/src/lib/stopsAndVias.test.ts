@@ -10,20 +10,14 @@ import {
   REPLAN_FAILED,
   REPLAN_FOUND,
   REPLAN_UTURN,
-  REPLAN_REACH_FACTOR,
-  VIA_SKIP_EXTRA_S,
   cueSpoken,
-  replanFromM,
   replanKept,
   replanTold,
   rideModel,
-  skippableVia,
-  VIA_SKIP_AUTO_EXTRA_S,
-  viaSkipLimitS,
   stopsAhead,
-  viaSkipWorth,
   viaSkippedNote,
 } from "./navigate.ts";
+import { REPLAN_REACH_FACTOR, replanFromM, skippableVia, VIA_SKIP_AUTO_EXTRA_S, VIA_SKIP_EXTRA_S, viaSkipLimitS, viaSkipWorth } from "./viaSkip.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
 import { keptPlanKey } from "./offlineRoutes.ts";
 import { startDials } from "./dials.ts";

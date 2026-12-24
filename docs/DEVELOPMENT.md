@@ -10757,4 +10757,17 @@ added; every figure below is our default, unmeasured.
   set while the rider, not yet on a re-route's line, rides to its start (the U-turn made): neither off route nor
   alongside, distances count from the rider, and the U-turn leaves the card.
 - **A walk's turns** (`walkCues.ts` `turnsAlong`) go on the leg their own point is on, in the API's order, since a
-  walk may double back a few feet beside itself.
+  walk may double back a few feet beside itself. On the server (`walk_turns.py` `turns_of`) a turn is where its maneuver begins
+  along the line, not at the nearest vertex: a run that passes one corner out and back had the return's turn at once
+  after the outbound one. A street goes by its name, not its number (the router gives US 29 before K Street:
+  `describe.street_label`), and a turn onto a way with no name says path, sidewalk, service road or alley where the
+  map says so.
+- **On foot, which way to go** (`walkCues.ts` `footStep`, for a walk's line and Walk's and Run's own): once on the
+  line, "Head north." (over the first 30 m or to the first turn; not with a turn within 6 m); to a walker going away
+  from the line, once until back on it, "The planned route is 350 feet to the southwest." (off it, 30 m farther than
+  at the nearest and a minute later). Never off route, alongside or a re-plan. Our defaults, unmeasured.
+- **A crosswalk names the road it crosses** (`beside_roads.py` `road_crossed`): one more `/locate` a route with
+  crosswalks, for the road within 15 m (our default, unmeasured) of up to 12 of them, at most a second; no answer, no name.
+- **Short busy stretches** (`navigate.ts` `BUSY_MIN_M`, 50 m, our default, unmeasured): one at LTS 3 with no flag, over
+  about when it is heard, is not said, nor the "calmer riding" after it. LTS 4, Avoid, and a flagged road, junction or
+  crossing always are.

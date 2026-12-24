@@ -168,24 +168,28 @@ const STRAY_MS = 60_000;
  */
 export function footStep(model: RideModel, before: RideState, fix: RideFix, level: Verbosity): { state: RideState; events: RideEvent[] } {
   const out = step(model, before, fix, level, false);
+  const events = out.events.filter((e) => e.kind === "cue");
   // Off the line, a walker is never told so: the state stays on the line's last place, so the cues take up again.
   const state: RideState = out.state.off ? { ...out.state, off: false, offSince: null, offCount: 0 } : { ...out.state };
-  const events = out.events.filter((e) => e.kind === "cue");
   const at = state.progressM;
   if (level === "quiet" || at === null || state.arrived || fix.accuracyM > POOR_FIX_M) return { state, events };
-  const threshold = offThreshold(fix.accuracyM);
-  if (state.offM <= threshold && !state.headed) {
-    state.headed = true;
+  const way = (spoken: string) => events.unshift({ kind: "way", spoken, urgent: false });
+  const near = state.strayed;
+  if (state.offM <= offThreshold(fix.accuracyM)) {
+    state.strayed = undefined;
     const ahead = Math.min(HEAD_M, (model.cues.find((c) => c.atM > at)?.atM ?? at) - at);
     // A turn within a few steps says the way itself.
-    if (ahead >= WALK_NOW_M) events.unshift({ kind: "way", spoken: t("Head {direction}.", { direction: compassWord(pointAt(model, at), pointAt(model, at + ahead)) }), urgent: false });
-  }
-  const back = wayBack(model, state);
-  if (!back || back.metres <= threshold) delete state.strayed;
-  else if (!state.strayed || (back.metres <= state.strayed.metres && !state.strayed.said)) state.strayed = { metres: back.metres, at: fix.at };
-  else if (!state.strayed.said && fix.at - state.strayed.at >= STRAY_MS && back.metres - state.strayed.metres >= STRAY_M) {
-    state.strayed = { ...state.strayed, said: true };
-    events.push({ kind: "way", spoken: t("The planned route is {distance} to the {direction}.", { distance: spokenDistance(back.metres), direction: back.direction }), urgent: false });
+    if (!state.headed && ahead >= WALK_NOW_M) way(t("Head {direction}.", { direction: compassWord(pointAt(model, at), pointAt(model, at + ahead)) }));
+    state.headed = true;
+  } else if (!near?.said) {
+    const back = wayBack(model, state);
+    if (!back) return { state, events };
+    const { metres, direction } = back;
+    if (!near || metres <= near.metres) state.strayed = { metres, at: fix.at };
+    else if (metres >= near.metres + STRAY_M && fix.at >= near.at + STRAY_MS) {
+      state.strayed = { ...near, said: true };
+      way(t("The planned route is {distance} to the {direction}.", { distance: spokenDistance(metres), direction }));
+    }
   }
   return { state, events };
 }

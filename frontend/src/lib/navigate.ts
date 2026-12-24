@@ -1118,12 +1118,8 @@ export const BUSY_MIN_M = 50;
 /** Whether the busy stretches running on from `entries[i]` (`by` 1) or up to it (-1) are LTS 3 at most and under BUSY_MIN_M in all. */
 function briefBusy(entries: readonly DescriptionEntry[], i: number, by: 1 | -1): boolean {
   let metres = 0;
-  for (; i >= 0 && i < entries.length && entries[i].kind !== "via"; i += by) {
-    const { kind, tier, from_m, to_m } = entries[i];
-    if (kind !== "stretch") continue;
-    if ((tier ?? 0) < 3) break;
-    if (tier! > 3) return false;
-    metres += to_m - from_m;
+  for (let e; (e = entries[i]) && e.kind !== "via" && !(e.kind === "stretch" && (e.tier ?? 0) < 3); i += by) {
+    if (e.kind === "stretch") metres += e.tier! > 3 ? Infinity : e.to_m - e.from_m;
   }
   return metres < BUSY_MIN_M;
 }
@@ -1741,7 +1737,7 @@ export function passesNear(model: Pick<RideModel, "coordinates" | "along">, p: L
   return passes;
 }
 
-/** Degrees clockwise from north from `a` to `b` (flat: a few hundred metres at most). */
+/** Degrees clockwise from north from `a` to `b` (flat). */
 function bearingDeg(a: LonLat, b: LonLat): number {
   const kx = M_PER_DEG_LAT * Math.cos((a[1] * Math.PI) / 180);
   const deg = (Math.atan2((b[0] - a[0]) * kx, (b[1] - a[1]) * M_PER_DEG_LAT) * 180) / Math.PI;
@@ -2701,12 +2697,7 @@ const COMPASS_ES = ["norte", "noreste", "este", "sureste", "sur", "suroeste", "o
 
 /** The compass word for the bearing from a to b: "northeast". */
 export function compassWord(a: LonLat, b: LonLat): string {
-  const y = Math.sin(((b[0] - a[0]) * Math.PI) / 180) * Math.cos((b[1] * Math.PI) / 180);
-  const x =
-    Math.cos((a[1] * Math.PI) / 180) * Math.sin((b[1] * Math.PI) / 180) -
-    Math.sin((a[1] * Math.PI) / 180) * Math.cos((b[1] * Math.PI) / 180) * Math.cos(((b[0] - a[0]) * Math.PI) / 180);
-  const bearing = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
-  const at = Math.round(bearing / 45) % 8;
+  const at = Math.round(bearingDeg(a, b) / 45) % 8;
   if (language() === "es") return COMPASS_ES[at];
   return language() === "en" ? COMPASS[at] : compassSaid()[at];
 }
@@ -3165,26 +3156,9 @@ export function viaOnLine(
   });
 }
 
-/** How far along the line a rider off it may have got, for each metre they now are from their last place on it, as the crow flies. */
-export const REPLAN_REACH_FACTOR = 1.5;
-
-/**
- * Where a re-route counts from on the planned line: the rider's place on it now (the point of the line nearest `here`,
- * from `progressM` on and no further than they could have ridden beside it, REPLAN_REACH_FACTOR), else `progressM`,
- * the last place they were on it. After Keep going and a long ride beside the line, the via points they rode past are
- * behind this place (replanKept's `viasFromM`), and the planned time to the next one is counted from here
- * (viaSkipWorth), not from where they left the line.
- */
-export function replanFromM(model: Pick<RideModel, "coordinates" | "along">, progressM: number, here: LonLat): number {
-  if (model.coordinates.length < 2) return progressM;
-  const reach = REPLAN_REACH_FACTOR * haversineM(pointAt(model, progressM), here) + OFF_MAX_M;
-  const found = snap(model, here, progressM, progressM + reach, undefined, progressM);
-  return found ? Math.max(progressM, found.alongM) : progressM;
-}
-
 /**
  * Which of the plan's points a re-plan keeps, by their index in `points`: the stops not yet passed, the via points
- * still ahead of `viasFromM` (a re-route's replanFromM, else `progressM`), then the end (a loop's is its start, index
+ * still ahead of `viasFromM` (a re-route's viaSkip.ts replanFromM, else `progressM`), then the end (a loop's is its start, index
  * 0). `replanPoints` sends these after the rider's position. A re-route's via points are guides and its stops
  * mandatory (Stephen 2026-10-24), but every via point ahead is kept: only the next one may be left out, and only where
  * keeping it costs more than VIA_SKIP_EXTRA_S (2026-10-27: "Sometimes people plan very indirect routes for fun, so it
@@ -3243,56 +3217,6 @@ export function loopShapePoint(model: Pick<RideModel, "coordinates" | "along" | 
   if (!(rest >= LOOP_SHAPE_MIN_M)) return null;
   const atM = fromM + rest / 2;
   return { atM, point: pointAt(model, atM) };
-}
-
-/**
- * A re-route leaves out the next via point when its new route takes more than this (5 min) longer to reach it than the
- * planned route would have from the rider's place (Stephen, 2026-10-27: "Vias can be skipped a little more, for instance
- * if a road is closed, you shouldn't expect a 20 minute detour just to get to the other side. Those are guides. Stops
- * are where you want to end up."). Only the next one ("Sometimes people plan very indirect routes for fun, so it
- * shouldn't skip all of the vias"), never a stop.
- */
-export const VIA_SKIP_EXTRA_S = 300;
-
-/**
- * An automatic re-route (the rider left the line) leaves out a via point the rider placed only where keeping it costs
- * more than this, about the "20 minute detour" Stephen named (2026-10-27); a small wrong turn never drops one (2026-11-27:
- * "it drops via points that intentionally lengthen the route when a small reroute"). Our default, unmeasured.
- */
-export const VIA_SKIP_AUTO_EXTRA_S = 900;
-
-/**
- * How much longer the new route may take to reach the next via point before a re-route leaves it out (viaSkipWorth),
- * or null where it never does: VIA_SKIP_EXTRA_S on a re-route the rider asked for (Road closed, Re-route) and for a
- * loop's own shape point, which the rider never placed; VIA_SKIP_AUTO_EXTRA_S on an automatic one. Never for a detour,
- * a held U-turn's check, a restart, or a Calmer or Flatter press (its route is slower by choice).
- */
-export function viaSkipLimitS(how: { asked: boolean; detour: boolean; check: boolean; restart: boolean; eased: boolean; shape: boolean }): number | null {
-  if (how.detour || how.check || how.restart || how.eased) return null;
-  return how.asked || how.shape ? VIA_SKIP_EXTRA_S : VIA_SKIP_AUTO_EXTRA_S;
-}
-
-/**
- * The via point a re-route may leave out (VIA_SKIP_EXTRA_S): the first of `kept` (replanKept's answer) where it is a
- * via point, the next point the rider heads for, with its place on the planned line; null where that is a stop or the
- * end. A via point behind a stop is not this one: the stop comes first.
- */
-export function skippableVia(model: Pick<RideModel, "passes">, kept: readonly number[]): { point: number; atM: number } | null {
-  if (kept.length < 2) return null;
-  return model.passes?.find((p) => p.point === kept[0]) ?? null;
-}
-
-/**
- * Whether the new route's way to the via point is long enough to leave it out: from its start to the via point
- * (`freshPoint`, its place in the new plan's points) it takes more than VIA_SKIP_EXTRA_S longer than the planned route
- * from `progressM` to the same point at `viaAtM`, each by its own time along its line (secondsAt: the API's time marks,
- * hills and junction waits in place, else the route's own pace). False where either time is unknown.
- */
-export function viaSkipWorth(planned: RideModel, progressM: number, viaAtM: number, fresh: RideModel, freshPoint: number, limitS = VIA_SKIP_EXTRA_S): boolean {
-  const before = secondsBetween(planned, progressM, viaAtM);
-  const pass = fresh.passes?.find((p) => p.point === freshPoint);
-  const after = pass ? secondsAt(fresh, pass.atM) : null;
-  return before !== null && after !== null && after - before > limitS;
 }
 
 /** A stop cue's place in the request the model was planned from (its `point`, else its number); null on any other cue. */
@@ -3531,13 +3455,7 @@ export function setsOffBack(coordinates: readonly LonLat[], headingDeg: number |
     to = coordinates[i];
   }
   if (along < 1) return false;
-  const [lon1, lat1] = coordinates[0].map((v) => (v * Math.PI) / 180);
-  const [lon2, lat2] = to.map((v) => (v * Math.PI) / 180);
-  const y = Math.sin(lon2 - lon1) * Math.cos(lat2);
-  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(lon2 - lon1);
-  const bearing = (Math.atan2(y, x) * 180) / Math.PI;
-  const delta = Math.abs(((((bearing - headingDeg) % 360) + 540) % 360) - 180);
-  return delta >= UTURN_MIN_DEG;
+  return bearingGap(bearingDeg(coordinates[0], to), headingDeg) >= UTURN_MIN_DEG;
 }
 
 /** The model with "Make a U-turn." as its first cue, at the start of the line: the card shows it and Ride says it at once. */
