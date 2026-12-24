@@ -3924,7 +3924,7 @@ def holiday_words(
     )
 
 
-def _notes(plan: Plan, rules: dict[str, str]) -> list[str]:
+def _notes(plan: Plan, rules: dict[str, str], later: bool = False) -> list[str]:
     legs = plan.legs
     notes = list(plan.notes)
     if plan.asked is not None:
@@ -3935,8 +3935,9 @@ def _notes(plan: Plan, rules: dict[str, str]) -> list[str]:
             said = f"{leg.system}: {rule[0].lower()}{rule[1:]}"
             if said not in notes:
                 notes.append(said)
-    # A bike taken at the far end is counted now, not when the rider gets there (TB-9).
-    ridden = False
+    # A bike taken at the far end is counted now, not when the rider gets there (TB-9); on a trip
+    # that leaves `later`, so is the first one.
+    ridden = later
     for leg in legs:
         ridden = ridden or leg.transit
         if ridden and leg.mode == TAKE and leg.to:
@@ -3954,9 +3955,9 @@ def far_dock_words(dock: str) -> str:
     return t("Bikes at {dock} are counted now; check on arrival.", dock=dock)
 
 
-def block(plan: Plan, schedule: Schedule | None = None) -> dict:
+def block(plan: Plan, schedule: Schedule | None = None, later: bool = False) -> dict:
     """The route answer's `transit` object: the options, and the chosen one's steps, total
-    and comparison with riding the whole way."""
+    and comparison with riding the whole way. `later`: the trip leaves later than now."""
     option = plan.option
     total = option.total_s
     rules = {s.name: s.rule for s in schedule.systems} if schedule is not None else {}
@@ -4012,7 +4013,7 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
     else:
         summary = t("About {m} min door to door, scheduled.", m=total_min)
     used = list(dict.fromkeys(leg.system for leg in option.legs if leg.transit))
-    notes = _notes(plan, rules)
+    notes = _notes(plan, rules, later)
     out = {
         "mode": plan.mode,
         "key": option.key,

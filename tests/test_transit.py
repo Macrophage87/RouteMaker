@@ -2919,6 +2919,28 @@ class TestApi:
         closures = client.get("/api/transit/closures", {"at": "2026-10-04T12:00:00"})
         assert closures.status_code == 200 and closures.json()["stations"] == []
 
+    def test_a_share_bike_planned_for_later_says_its_docks_are_counted_now(
+        self, client, segments, router, installed, monkeypatch
+    ) -> None:
+        router(standard_router())
+        monkeypatch.setattr(gbfs.client, "snapshot", lambda: SHARE)
+        said = transit.far_dock_words("8th & D St SE")
+        for leaves, noted in (
+            ({}, False),
+            ({"depart_at": "2026-10-01T08:00:00-04:00"}, True),
+        ):
+            response = post_transit(
+                client,
+                [CAPITOL_HILL, DOWNTOWN],
+                presets.BIKESHARE_TRANSIT,
+                transit_option=transit.DIRECT,
+                **leaves,
+            )
+            assert response.status_code == 200, response.content
+            trip = response.json()["transit"]
+            assert trip["steps"][0]["mode"] == "take" and trip["steps"][0]["to"] == "8th & D St SE"
+            assert (said in trip["notes"]) is noted
+
     def test_walking_the_whole_way_is_the_walk_itself_on_the_map(
         self, client, segments, router, installed, monkeypatch
     ) -> None:

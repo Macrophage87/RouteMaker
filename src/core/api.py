@@ -6990,7 +6990,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             # routed or walked, and drawn in turn. Each pass drops one trip, so this ends.
             return answered(*best_left(again))
         plan = again
-        block = _transit_block(plan, schedule, live, buses)
+        block = _transit_block(plan, schedule, live, buses, later=when > timezone.now())
         answer["transit"] = _with_leg_lines(block, lines)
         # The trip's other walks: each closure along one said, and one a walk goes through (no
         # way round it) no longer counted as routed round.
@@ -7247,9 +7247,10 @@ def _with_leg_lines(block: dict, lines: dict[int, dict]) -> dict:
     return block
 
 
-def _transit_block(plan: transit.Plan, schedule, live, buses=None) -> dict:
-    """The answer's `transit` block, with WMATA's live values where there are any."""
-    return transit_live.annotate(transit.block(plan, schedule), plan, live, buses)
+def _transit_block(plan: transit.Plan, schedule, live, buses=None, later: bool = False) -> dict:
+    """The answer's `transit` block, with WMATA's live values where there are any. `later`: the
+    trip leaves later than now."""
+    return transit_live.annotate(transit.block(plan, schedule, later), plan, live, buses)
 
 
 # Two threads for the plans' bus questions (core.wmata_bus.lives, which asks its stops at once).
