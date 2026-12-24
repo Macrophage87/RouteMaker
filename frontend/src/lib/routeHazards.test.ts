@@ -150,3 +150,32 @@ test("Ride says a hazard without its place along the route, in every language", 
     setLanguageForTest("en");
   }
 });
+
+// A trail shared with ATVs and dirt bikes (the owner, 2026-12-24: "So maybe we could include them with a warning"):
+// only Mountain Bike rides use one, and it is marked, listed and said like any other hazard.
+test("a trail shared with ATVs is marked, announced, keyed and said ahead, in every language", async () => {
+  const atv = { from_m: 1609, to_m: 4828, kinds: ["atv" as const], road: "Trail 12", text: "Shared with ATVs and dirt bikes on Trail 12, 1.0 to 3.0 mi (1.6 to 4.8 km): a trail permit may be required." };
+  assert.equal(routeHazardFeatures({ geometry: { type: "LineString", coordinates: LINE }, distance_m: 5000, road_hazards: [atv] }).features.length, 1);
+  assert.equal(
+    roadHazardsSaid({ road_hazards: [atv] }),
+    "This route rides 1 known hazard: shared with ATVs and dirt bikes on Trail 12. The directions list it.",
+  );
+  const key = renderToStaticMarkup(createElement(RouteHazardKey));
+  assert.ok(key.includes("Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each."));
+  assert.equal(roadHazardWords(atv.text), "Shared with ATVs and dirt bikes on Trail 12. A trail permit may be required.");
+  const entry = { kind: "hazard", from_m: 400, to_m: 900, from_mi: 0.25, to_mi: 0.56, street: "Trail 12", tier: null, facility: null, turn: null, text: "0.4 mi", kinds: ["atv"] } as DescriptionEntry;
+  const said = () => rideModel(route({ description: [entry], duration_s: 300, leg_ends: [2] })).cues.find((c) => c.source === "hazard")?.rideText ?? "";
+  assert.equal(said(), "Shared with ATVs and dirt bikes on Trail 12. A trail permit may be required.");
+  try {
+    for (const lang of LANGUAGES.filter((l) => l !== "en")) {
+      await loadLanguage(lang);
+      setLanguageForTest(lang);
+      assert.match(said(), /Trail 12/, lang);
+      assert.doesNotMatch(said(), /dirt bikes|permit may|shared with/i, lang);
+    }
+    setLanguageForTest("es");
+    assert.equal(said(), "Compartido con ATV y motos de tierra en Trail 12. Puede requerirse un permiso para el sendero.");
+  } finally {
+    setLanguageForTest("en");
+  }
+});

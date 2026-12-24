@@ -80,7 +80,8 @@ PARK_RULES: Mapping[int, str] = {}
 # Park Service unit's (`restricted_areas.nps_closures`, 36 CFR 4.30), and a federal
 # wilderness's (`restricted_areas.wilderness_closures`, 16 U.S.C. 1133(c)), and a farm track's
 # (`restricted_areas.track_closures`, owner report 2026-10-21), and an ATV and off-road
-# motorcycle trail's (`restricted_areas.atv_closures`, access unclear, a permit area).
+# motorcycle trail's (`restricted_areas.atv_closures`: shared with off-road vehicles, ridden by
+# the Mountain Bike ride type alone, the owner's choice of 2026-12-24).
 ORDER = (
     MILITARY_NO_BICYCLE,
     SECURED_NO_BICYCLE,
@@ -104,8 +105,13 @@ ORDER = (
 # Gravel") it keeps the drawn singletrack open as well, as the Mountain Bike graph does
 # (`offroad_graph_keeps`).
 OFFROAD_KEEPS = frozenset({trailaccess.MTB})
-# Reasons whose ways the Mountain Bike ride type rides (`segment.mtb_only`).
-MTB_ONLY = frozenset({trailaccess.MTB, singletrack.NO_BICYCLE})
+# Reasons whose ways the Mountain Bike ride type rides (`segment.mtb_only`). An ATV and
+# off-road motorcycle trail is one (the owner, 2026-12-24: riding is legal, but "Bikes and off
+# road vehicles don't mix that well", "So maybe we could include them with a warning"): the
+# Mountain Bike graph alone keeps it open (`mtb_graph_keeps`), and a route on it is warned
+# (`routemaker.hazards.ATV`). It has no difficulty level: the trails' colours rate them for
+# ATVs, not bikes (`mtb_level` reads singletrack alone).
+MTB_ONLY = frozenset({trailaccess.MTB, singletrack.NO_BICYCLE, ATV_NO_BICYCLE})
 # The Mountain Bike graph's own closure (`pipeline.variants.Variant.MTB`): a trail mapped
 # closed when wet (`routemaker.mtbmode.closed_when_wet`), closed on that graph alone.
 WET = "wet"
@@ -118,8 +124,10 @@ def mtb_graph_keeps(reason: str | None, osm_id: int, drawn_singletrack: Set[int]
     in their level's colour). A singletrack way that a tag rule would close without its rating
     (bicycle=no, a hiking-only footpath, private, a park rule, err closed) or a walk-your-bike
     way is not drawn, and so stays closed here too: bike-banned and hiking-only trails always
-    stay closed (the owner's defaults of 2026-10-11). Every other reason stays closed."""
-    if reason == trailaccess.MTB:
+    stay closed (the owner's defaults of 2026-10-11). An ATV and off-road motorcycle trail
+    (`ATV_NO_BICYCLE`) is kept open here alone (the owner, 2026-12-24). Every other reason
+    stays closed."""
+    if reason in (trailaccess.MTB, ATV_NO_BICYCLE):
         return True
     return reason == singletrack.NO_BICYCLE and osm_id in drawn_singletrack
 
@@ -270,10 +278,10 @@ def closures(
     quarry, a landfill or an industrial area, 2026-10-12) and `golf` names (a golf
     course's cart paths and drives, 2026-10-21) and `tracks` names (a farm or forest
     track with no sign it is public, 2026-10-21) and `atv` names (an ATV and off-road
-    motorcycle trail, bike access unclear, a permit area) and `nps` names (unpaved or a trail in a
-    National Park Service unit, not designated for bicycles: 36 CFR 4.30) and `wilderness`
-    names (a trail or track in a federal wilderness: 16 U.S.C. 1133(c)) and
-    `behind_gates` names (a street
+    motorcycle trail, shared with off-road vehicles: the Mountain Bike graph's alone) and `nps`
+    names (unpaved or a trail in a National Park Service unit, not designated for bicycles:
+    36 CFR 4.30) and `wilderness` names (a trail or track in a federal wilderness: 16 U.S.C.
+    1133(c)) and `behind_gates` names (a street
     behind a closed gate, 2026-11-26, `routemaker.gated`) under their own reasons. `business`
     names the sidewalks a state's law closes in a business district and `banned` those a law
     closes everywhere (`business_districts`), where no other rule does.

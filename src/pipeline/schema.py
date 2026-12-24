@@ -505,9 +505,10 @@ SIDEPATH_NAME_COLUMN = "sidepath_name"
 # out) for the Scenic layer's casing. Never a stress or routing input.
 SCENIC_COLUMN = "scenic"
 # The way's known hazards (`routemaker.hazards`, `pipeline.hazard_layer`; v0.10.0):
-# "cobbles", "rails", comma-separated, a hand-listed one marked "/list". Read by the road
-# panel and by a route that rides it (`core.route_hazards`), never by the tiles. Never a
-# stress input: the graph is told by `rm:hazard` and prices the way as LTS 4.
+# "cobbles", "rails", "atv", comma-separated, a hand-listed one marked "/list". Read by the
+# road panel and by a route that rides it (`core.route_hazards`), never by the tiles. Never a
+# stress input: the graph is told by `rm:hazard` and prices the way as LTS 4 (cobbles and
+# rails on a road; a trail shared with ATVs is said, never priced).
 HAZARD_COLUMN = "hazard"
 WALK_BIKE_COLUMN = "walk_bike"
 ROUGH_COLUMN = "is_rough"

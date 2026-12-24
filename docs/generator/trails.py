@@ -110,6 +110,9 @@ and the 160 ft are our defaults, not measured. See
 <ul>
 <li><strong>Loop:</strong> plans a loop from your start, unless you turn the loop off.</li>
 <li><strong>Unrated trails</strong> count as level 2.</li>
+<li><strong>Trails shared with ATVs and dirt bikes</strong> (mostly West Virginia's Hatfield-McCoy trails) are open to
+Mountain Bike alone, at level 2, and a route on one warns you: "Shared with ATVs and dirt bikes. A trail permit may be
+required." Every other ride type stays off them (owner's choice).</li>
 <li><strong>Wet trails:</strong> a trail mapped as closed when wet {c("osm_conditional")} is never used. RouteMaker
 cannot know today's ground, so the trail panel links to the trail's page: MORE's {c("more")} in the
 DC-Baltimore area, and elsewhere the land manager's own page (such as CREW Land &amp; Water Trust or Allegheny County

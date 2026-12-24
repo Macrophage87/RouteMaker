@@ -1335,12 +1335,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "عددی برای ظرفیت نیست",
   "cobblestones": "سنگفرش",
   "rails in the road": "ریل در جاده",
+  "shared with ATVs and dirt bikes": "مشترک با موتورهای چهارچرخ و موتورهای کوهستان",
   "{what} on {road}": "{what} روی {road}",
   "This route rides 1 known hazard: {names}. The directions list it.": "این مسیر از ۱ خطر شناخته‌شده می‌گذرد: {names}. راهنما درباره‌اش هشدار می‌دهد.",
   "This route rides {n} known hazards: {names}. The directions list them.": "این مسیر از {n} خطر شناخته‌شده می‌گذرد: {names}. راهنما درباره هر کدام هشدار می‌دهد.",
   "Road hazard": "خطر جاده",
   "dark circle": "دایره تیره",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "سنگفرش یا ریل در جاده، فقط روی مسیر علامت می‌خورد. مسیرها در صورت امکان از آن‌ها دوری می‌کنند و راهنما نام هر کدام را می‌گوید.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "سنگفرش، ریل در جاده یا مسیرهای مشترک با موتورهای چهارچرخ، فقط روی مسیر علامت می‌خورد. راهنما نام هر کدام را می‌گوید.",
   "Route hazards key": "راهنمای خطرهای مسیر",
   "Place the starting point, then a stop or two along the way.": "شروع را بگذارید، سپس یکی دو توقف در راه.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "این سواری همان‌جا که شروع شده تمام می‌شود، پس به‌صورت حلقه محاسبه می‌شود: راه برگشت، اگر راه دیگری باشد، از جاده‌های رفت دوری می‌کند.",
@@ -2681,6 +2682,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "به‌روزرسانی ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "ناهموار، و در هوای خیس لغزنده.",
+  "A trail permit may be required.": "ممکن است مجوز مسیر لازم باشد.",
   "Cross them square on, a wheel can drop into the groove.": "عمود بر آن‌ها عبور کنید، چرخ ممکن است در شیار بیفتد.",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "علامت مسیر قرمز",

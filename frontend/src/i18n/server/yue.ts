@@ -79,6 +79,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "喺{where}：沿住{road}嘅行人路推單車行{distance}，大約{minutes}分鐘。條路車太多，唔好踩。",
   "Cobblestones": "石仔路",
   "Rails in the road": "路面路軌",
+  "Shared with ATVs and dirt bikes": "同沙灘車同越野電單車共用",
+  "a trail permit may be required": "可能需要徑道許可證",
   "bumpy, and slippery when wet": "凹凸不平，濕咗會滑",
   "cross them square on, a wheel can drop into the groove": "要打直橫過，車轆可能跌落坑度",
   "{what} on {road}, {where}: {why}.": "{road}有{what}，{where}：{why}。",

@@ -87,6 +87,8 @@ CATALOG: dict[str, str] = {
     "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "Tại {where}: dắt xe trên vỉa hè dọc {road} trong {distance}, khoảng {minutes} phút. Đường quá đông xe để đạp.",
     "Cobblestones": "Đá lát",
     "Rails in the road": "Đường ray trên mặt đường",
+    "Shared with ATVs and dirt bikes": "Dùng chung với xe ATV và xe máy địa hình",
+    "a trail permit may be required": "có thể cần giấy phép đường mòn",
     "bumpy, and slippery when wet": "xóc, và trơn khi ướt",
     "cross them square on, a wheel can drop into the groove": "băng qua vuông góc, bánh xe có thể lọt vào rãnh",
     "{what} on {road}, {where}: {why}.": "{what} trên {road}, {where}: {why}.",

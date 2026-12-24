@@ -87,6 +87,8 @@ CATALOG: dict[str, str] = {
     "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "در {where}: دوچرخه را {distance} در پیاده‌رو کنار {road} پیاده ببرید، حدود {minutes} دقیقه. این جاده برای سواری بیش از حد شلوغ است.",
     "Cobblestones": "سنگفرش",
     "Rails in the road": "ریل در جاده",
+    "Shared with ATVs and dirt bikes": "مشترک با موتورهای چهارچرخ و موتورهای کوهستان",
+    "a trail permit may be required": "ممکن است مجوز مسیر لازم باشد",
     "bumpy, and slippery when wet": "ناهموار، و در هوای خیس لغزنده",
     "cross them square on, a wheel can drop into the groove": "عمود بر آن‌ها عبور کنید، چرخ ممکن است در شیار بیفتد",
     "{what} on {road}, {where}: {why}.": "{what} در {road}، {where}: {why}.",

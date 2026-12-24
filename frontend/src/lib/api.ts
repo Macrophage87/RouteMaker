@@ -297,7 +297,7 @@ export interface DescriptionEntry {
    * penalty; or, at 0 with no severity, the work-zone disclaimer or the feeds not read. "climb": a
    * categorised climb the route rides uphill, from its foot to its summit, where Mountain Goat's hill
    * seek ran (FOLLOWUP-HILL-SEEK). "hazard": a known road hazard the route rides (v0.10.0;
-   * core/route_hazards.py): cobblestones or rails in the road.
+   * core/route_hazards.py): cobblestones or rails in the road, or a trail shared with ATVs and dirt bikes.
    */
   kind: "stretch" | "junction" | "via" | "walk" | "avoid" | "workzone" | "climb" | "hazard";
   from_m: number;
@@ -371,7 +371,7 @@ export interface DescriptionEntry {
    */
   text_lanes_hidden?: string | null;
   /** On a "hazard": what it is, so Ride words it itself; absent from an older API. */
-  kinds?: ("cobbles" | "rails")[] | null;
+  kinds?: ("cobbles" | "rails" | "atv")[] | null;
   /**
    * On a work zone or closure (v0.8.2): its source and until when, "Source: DDOT permits, until Nov 14.",
    * shown in small text under `text` and never read out (the owner, 2026-10-17). Absent from an older API.
@@ -1042,7 +1042,7 @@ export interface TrailBlazeSpan {
 export interface RoadHazardSpan {
   from_m: number;
   to_m: number;
-  kinds: ("cobbles" | "rails")[];
+  kinds: ("cobbles" | "rails" | "atv")[];
   road: string;
   /** One plain sentence, US units first with the metric once. */
   text: string;
@@ -1207,7 +1207,7 @@ export interface RouteResponse {
   against_traffic?: { name: string | null; distance_m: number }[] | null;
   /** A Mass Ride's rider-marked hazards it passes, in riding order (325); null or absent on other ride types. */
   mass_hazards?: MassHazardSpan[] | null;
-  /** The known hazards it rides (v0.10.0: cobblestones, rails in the road), in riding order; empty or absent where none. */
+  /** The known hazards it rides (v0.10.0: cobblestones, rails in the road, trails shared with ATVs), in riding order; empty or absent where none. */
   road_hazards?: RoadHazardSpan[] | null;
   /** The rated mountain-bike trails it rides (2026-11-07), for the ride's stress ribbon; empty or absent where none. */
   trail_levels?: TrailLevelSpan[] | null;

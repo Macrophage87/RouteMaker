@@ -1335,12 +1335,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "Kapasite rakamı yok",
   "cobblestones": "parke taşı",
   "rails in the road": "yoldaki raylar",
+  "shared with ATVs and dirt bikes": "ATV ve arazi motosikletleriyle ortak",
   "{what} on {road}": "{road} üzerinde {what}",
   "This route rides 1 known hazard: {names}. The directions list it.": "Bu rota bilinen 1 tehlikeden geçiyor: {names}. Yol tarifi bunu belirtir.",
   "This route rides {n} known hazards: {names}. The directions list them.": "Bu rota bilinen {n} tehlikeden geçiyor: {names}. Yol tarifi bunları belirtir.",
   "Road hazard": "Yol tehlikesi",
   "dark circle": "koyu daire",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "Yoldaki parke taşı veya raylar, yalnızca bir rotada işaretlenir. Rotalar mümkünse bunlardan kaçınır ve yol tarifi her birini adıyla söyler.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "Parke taşı, yoldaki raylar veya ATV'lerle ortak patikalar, yalnızca bir rotada işaretlenir. Yol tarifi her birini adıyla söyler.",
   "Route hazards key": "Rota tehlikeleri açıklaması",
   "Place the starting point, then a stop or two along the way.": "Başlangıç noktasını koyun, sonra yol üzerinde bir iki durak.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "Bu sürüş başladığı yerde bitiyor, bu yüzden döngü olarak hesaplanır: dönüş yolu, başka yol varsa gidişte kullanılan yollardan kaçınır.",
@@ -2681,6 +2682,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "Güncelle ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Sarsıntılı ve ıslakken kaygan.",
+  "A trail permit may be required.": "Patika izni gerekebilir.",
   "Cross them square on, a wheel can drop into the groove.": "Rayları dik açıyla geçin, tekerlek oluğa düşebilir.",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "Kırmızı patika işareti",

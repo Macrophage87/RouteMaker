@@ -87,6 +87,8 @@ CATALOG: dict[str, str] = {
     "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "په {where} کې: بایسکل د {road} په اوږدو کې پر پیاده رو {distance} پلی بوځئ، شاوخوا {minutes} دقیقې. سړک د چلولو لپاره ډېر ګڼ دی.",
     "Cobblestones": "ډبرین فرش",
     "Rails in the road": "په سړک کې پټلۍ",
+    "Shared with ATVs and dirt bikes": "له ATV او غرنیو موټرسایکلونو سره شریک",
+    "a trail permit may be required": "ښايي د لارې جواز ته اړتیا وي",
     "bumpy, and slippery when wet": "ټکان لرونکی، او لوند وي نو ښوییدونکی",
     "cross them square on, a wheel can drop into the groove": "په سمه زاویه ترې تېر شئ، څرخ کېدای شي په چاوده کې ولوېږي",
     "{what} on {road}, {where}: {why}.": "{what} په {road} کې، {where}: {why}.",

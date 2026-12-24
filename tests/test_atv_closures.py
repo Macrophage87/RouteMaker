@@ -1,11 +1,12 @@
-"""A path mapped for ATVs and off-road motorcycles, with no bicycle tag that opens it, closes to
-bicycles: bike access is unclear, and unclear is closed (OWNER-DECISIONS 330).
+"""A path mapped for ATVs and off-road motorcycles, with no bicycle tag that opens it, is open
+to the Mountain Bike ride type alone, with a warning, and closed on every other graph.
 
 On the 2026-12-24 trial map these are 508 ways, 853 mi, nearly all in southern West Virginia,
-almost certainly the Hatfield-McCoy trails: nobody may enter or remain without a valid user
-permit (W. Va. Code 20-14-8(a)), and the permits list no bicycle. `restricted_areas.atv_closures`
-closes them with the reason "access unclear", not "bikes banned". `atv=yes` alone is not
-enough: a community's golf-cart paths in Caroline County, Maryland, carry it and stay open.
+almost certainly the Hatfield-McCoy trails, which list mountain biking among their uses. Riding
+is legal, but the owner, 2026-12-24: "Bikes and off road vehicles don't mix that well", then
+"So maybe we could include them with a warning". The reason is the shared use, the owner's
+choice, never "access unclear" or "banned". `atv=yes` alone is not enough: a community's
+golf-cart paths in Caroline County, Maryland, carry it and stay open.
 """
 
 from __future__ import annotations
@@ -49,7 +50,8 @@ def judged(tags, osm_id=1, **kwargs):
 def test_an_atv_trail_closes(tags):
     m = judged(tags)
     assert m.closed and m.why == ra.WHY_ATV
-    assert "unclear" in m.why and "permit" in m.why
+    assert "off-road vehicles" in m.why and "Mountain Bike" in m.why
+    assert "unclear" not in m.why and "banned" not in m.why
 
 
 @pytest.mark.parametrize("bicycle", ["yes", "designated", "permissive"])
@@ -90,7 +92,7 @@ def test_a_way_an_area_rule_judged_is_skipped():
     assert ra.atv_closures([(1, HATFIELD_MCCOY, HILLS)], skip={1}) == []
 
 
-def test_the_atv_reason_comes_after_the_track_rule_and_closes_every_graph():
+def test_the_atv_reason_comes_after_the_track_rule_and_opens_on_the_mountain_bike_graph_alone():
     assert tc.ORDER[:8] == (
         ra.MILITARY_NO_BICYCLE,
         ra.SECURED_NO_BICYCLE,
@@ -111,7 +113,14 @@ def test_the_atv_reason_comes_after_the_track_rule_and_closes_every_graph():
     assert nobike.reasons[2] == ra.ATV_NO_BICYCLE
     assert 3 not in nobike.reasons
     for variant in Variant:
-        assert tc.graph_reason(variant, nobike.reasons[2], 2, set(), set()) == ra.ATV_NO_BICYCLE
+        want = None if variant is Variant.MTB else ra.ATV_NO_BICYCLE
+        assert tc.graph_reason(variant, nobike.reasons[2], 2, set(), set()) == want
+    # Closed when wet is still closed on the Mountain Bike graph.
+    assert tc.graph_reason(Variant.MTB, ra.ATV_NO_BICYCLE, 2, set(), {2}) == tc.WET
+    # A Mountain Bike trail: drawn on the trail layer, no difficulty level (the trails'
+    # colours rate them for ATVs, not bikes).
+    assert nobike.mtb_only() == {2}
+    assert tc.mtb_level(ra.ATV_NO_BICYCLE, {**HATFIELD_MCCOY, "mtb:scale": "2"}) is None
 
 
 def test_the_map_panel_words_the_reason():
@@ -120,9 +129,36 @@ def test_the_map_panel_words_the_reason():
 
     assert facility.bike_access_reason(HATFIELD_MCCOY, no_bicycle="atv") == "atv"
     is_open, words = segment_info.ACCESS_WORDS["atv"]
-    assert not is_open and "unclear" in words
-    assert "banned" not in words
-    assert segment_info.ACCESS_SHORT["atv"] == "ATV trail, bike access unclear"
+    assert not is_open and "shared with ATVs and dirt bikes" in words
+    assert "Mountain Bike" in words and "permit may be required" in words
+    assert "unclear" not in words and "banned" not in words
+    assert segment_info.ACCESS_SHORT["atv"] == "shared with ATVs and dirt bikes"
+    # The panel's Route through this trail: the Mountain Bike ride type alone, at no level of
+    # its own.
+    row = {"bike_access_reason": "atv", "mtb_only": True, "map_class": "road"}
+    assert segment_info.trail_routing(row)["trail_open"] == "mtb"
+
+
+def test_a_route_on_one_is_warned():
+    from core import route_hazards
+    from pipeline import hazard_layer
+    from routemaker import hazards
+
+    assert hazard_layer.piece_hazard(HATFIELD_MCCOY, False, (), HILLS, atv=True) == "atv"
+    assert hazard_layer.piece_hazard(HATFIELD_MCCOY, False, (), HILLS) is None
+    # Never priced: the warning is the whole of it.
+    way = Way(osm_id=1, tags=HATFIELD_MCCOY, node_ids=[1, 2], coordinates=HILLS)
+    assert not hazard_layer.way_has_hazard(way, False, ())
+    assert hazards.words("atv") == (
+        "Shared with ATVs and dirt bikes: a trail permit may be required"
+    )
+    entry = {"from_m": 1609, "to_m": 4828, "kinds": ["atv"], "road": "Trail 12"}
+    assert route_hazards.line(entry) == (
+        "Shared with ATVs and dirt bikes on Trail 12, 1.0 to 3.0 mi (1.6 to 4.8 km):"
+        " a trail permit may be required."
+    )
+    both = {**entry, "kinds": ["cobbles", "rails"]}
+    assert route_hazards.line(both).startswith("Cobblestones and rails in the road on Trail 12")
 
 
 def test_a_closed_atv_trail_is_not_listed_twice_in_review():

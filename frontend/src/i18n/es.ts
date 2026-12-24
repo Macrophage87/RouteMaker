@@ -1009,7 +1009,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Classic bike": "Bicicleta clásica",
   "Climbs cost the time they take. Past this grade, steeper and longer climbs cost more. On some ride types, so do long steep descents. Compares a few routes, for a start and an end up to {span} apart.": "Las subidas cuestan el tiempo que toman. Por encima de esta pendiente, las más empinadas y largas cuestan más. En algunos tipos de recorrido, también las bajadas largas y empinadas. Compara algunas rutas, para un inicio y un final a hasta {span} de distancia.",
   "Climbs up to this grade cost only their time. A shorter, hillier route wins where it is quicker, never a busier one. Needs just a start and an end, up to {span} apart.": "Las subidas hasta esta pendiente cuestan solo su tiempo. Una ruta más corta con más cuestas gana donde es más rápida, nunca una con más tráfico. Necesita solo un inicio y un final, a hasta {span} de distancia.",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "Adoquines o rieles en la calle, marcados solo en una ruta. Las rutas los evitan donde pueden y las indicaciones nombran cada uno.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "Adoquines, rieles en la calle o senderos compartidos con ATV, marcados solo en una ruta. Las indicaciones nombran cada uno.",
   "Copy report": "Copiar reporte",
   "Could not copy; select the report's text instead.": "No se pudo copiar; seleccione el texto del reporte.",
   "Could not copy. Copy it from the report below.": "No se pudo copiar. Cópielo del reporte de abajo.",
@@ -1229,6 +1229,7 @@ export const ES: Readonly<Record<string, string>> = {
   "on the route": "en la ruta",
   "on your route at {at}": "en su ruta a {at}",
   "rails in the road": "rieles en la calle",
+  "shared with ATVs and dirt bikes": "compartido con ATV y motos de tierra",
   "restroom": "baño",
   "restrooms": "baños",
   "the map's center": "el centro del mapa",
@@ -3379,6 +3380,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Pink blaze": "Marca rosa",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Irregulares y resbaladizos cuando están mojados.",
+  "A trail permit may be required.": "Puede requerirse un permiso para el sendero.",
   "Cross them square on, a wheel can drop into the groove.": "Crúcelos en ángulo recto, una rueda puede caer en la ranura.",
   // ---- Shorter card texts (2026-12-24; drafts, need a native check) ----
   "1 corker for each approach lane of the busy road (counted as 1 lane where not known). At a traffic signal: 1 for each approach ({two} approaches, {one} on a one-way road). Held from when the group's head arrives until its tail passes.": "1 cortador por cada carril de entrada de la calle con mucho tráfico (se cuenta 1 carril si no se sabe). En un semáforo: 1 por entrada ({two} entradas, {one} en una calle de un solo sentido). Retenidos desde que llega la cabeza del grupo hasta que pasa la cola.",

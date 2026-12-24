@@ -1335,12 +1335,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "የአቅም ቁጥር የለም",
   "cobblestones": "የድንጋይ ንጣፍ",
   "rails in the road": "በመንገድ ላይ ሀዲድ",
+  "shared with ATVs and dirt bikes": "ከATV እና ከቆሻሻ መንገድ ሞተር ሳይክሎች ጋር የሚጋራ",
   "{what} on {road}": "{what} በ{road} ላይ",
   "This route rides 1 known hazard: {names}. The directions list it.": "ይህ መንገድ 1 የሚታወቅ አደጋ ያልፋል፦ {names}። አቅጣጫዎቹ ያስጠነቅቃሉ።",
   "This route rides {n} known hazards: {names}. The directions list them.": "ይህ መንገድ {n} የሚታወቁ አደጋዎችን ያልፋል፦ {names}። አቅጣጫዎቹ ስለ እያንዳንዱ ያስጠነቅቃሉ።",
   "Road hazard": "የመንገድ አደጋ",
   "dark circle": "ጨለማ ክብ",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "በመንገድ ላይ የድንጋይ ንጣፍ ወይም ሀዲድ፣ በመንገድ ላይ ብቻ ይመዘገባል። መንገዶች ሲቻል ያስቀሯቸዋል፣ አቅጣጫዎችም እያንዳንዱን በስም ይጠራሉ።",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "የድንጋይ ንጣፍ፣ በመንገድ ላይ ሀዲድ ወይም ከATV ጋር የሚጋሩ መንገዶች፣ በመንገድ ላይ ብቻ ይመዘገባሉ። አቅጣጫዎች እያንዳንዱን በስም ይጠራሉ።",
   "Route hazards key": "የመንገድ አደጋዎች መፍቻ",
   "Place the starting point, then a stop or two along the way.": "መነሻውን ያስቀምጡ፣ ከዚያ በመንገዱ ላይ አንድ ወይም ሁለት ማቆሚያ።",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "ይህ ጉዞ በጀመረበት ያልቃል፣ ስለዚህ እንደ ዙር ይሰላል፦ የመመለሻው መንገድ ሌላ መንገድ ካለ በመሄጃው የተጠቀሙባቸውን መንገዶች ያስቀራል።",
@@ -2681,6 +2682,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "አዘምን ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "ያንገጫግጫል፣ ሲረጥብም ያንሸራትታል።",
+  "A trail permit may be required.": "የመንገድ ፈቃድ ሊያስፈልግ ይችላል።",
   "Cross them square on, a wheel can drop into the groove.": "ቀጥ ብለው ያቋርጧቸው፣ ጎማ በሀዲዱ ጎድጓዳ ውስጥ ሊገባ ይችላል።",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "ቀይ የመንገድ ምልክት",

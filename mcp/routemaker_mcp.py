@@ -4766,8 +4766,8 @@ def _grade_in(answer: dict, a: float, b: float) -> tuple[float | None, float | N
 
 
 def grades_and_hazards(answer: dict) -> dict:
-    """The steep and very steep grades the site marks (up or down) and the cobbles and rails the
-    route meets, with their miles."""
+    """The steep and very steep grades the site marks (up or down) and the cobbles, rails and ATV
+    trails the route meets, with their miles."""
     scale = _traced_scale(answer) / METRES_PER_MILE
     out: dict = {}
     steep = [
@@ -7016,9 +7016,10 @@ TOOLS = [
             " The summary also gives unpaved miles and the minutes spent waiting at signals and"
             " stop signs; `legs` gives miles, minutes, climb and busy miles between stops (for"
             " food, water and overnight stops), and `steep_grades` and `road_hazards` (cobbles,"
-            " rails) say where. To optimize, read the route stretch by stretch with"
-            " route_segments, ask for `alternatives`, set the rider's pace_mph, `avoid` a"
-            " stretch, and compare revisions by revise_route's `changed_from_previous`. `why`"
+            " rails, trails shared with ATVs) say where. To optimize, read the route stretch by"
+            " stretch with route_segments, ask for `alternatives`, set the rider's pace_mph,"
+            " `avoid` a stretch, and compare revisions by revise_route's"
+            " `changed_from_previous`. `why`"
             " (bike rides up to 25 mi in straight lines) sets the route against the most direct"
             " one: miles and minutes more, busy miles fewer, and which busy roads it leaves for"
             " which; use it when the rider asks why it goes this way, or when it is much longer."
