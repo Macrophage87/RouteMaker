@@ -73,11 +73,16 @@ x-logging: &logging
 # threads freed; two arenas keep less (router-memory-2026-12-17 in the project files). A fixed mmap
 # threshold (our default, measured on a synthetic bench: HILL-CLIMB.md there) stops glibc
 # raising it after each freed search, so label arrays over 4 MiB go back to the kernel after the
-# request instead of staying in the heap. Allocation only: routes do not change.
+# request instead of staying in the heap. The large label reserves in
+# scripts/build_valhalla_configs.py (`thor`) rely on it: change the two together. A fixed mmap
+# threshold also leaves glibc's trim threshold at 128 KB, so a router gave back and faulted in the
+# same heap over and over; 8 MiB is twice the mmap threshold, glibc's own ratio (our default,
+# measured: docs/OPERATIONS.md). Allocation only: routes do not change.
 x-router-env: &router-env
   environment:
     MALLOC_ARENA_MAX: "2"
     MALLOC_MMAP_THRESHOLD_: "4194304"
+    MALLOC_TRIM_THRESHOLD_: "8388608"
 
 # The images built here (api, worker, migrate: docker/api.Dockerfile; rebuild:
 # docker/pipeline.Dockerfile) run as uid 10001 and need no Linux capability, so they get
@@ -406,7 +411,9 @@ services:
     # still running rather than delaying it. With one slot a nightly dump held
     # the queue and the 5-minute degraded sweep and 10-minute worker heartbeat
     # silently missed their ticks (docs/OPERATIONS.md, "The maintenance queue").
-    command: ["./manage.py", "procrastinate", "worker", "--queues=maintenance", "--concurrency=4"]
+    # --skip-checks (it goes before `worker`): Django's own checks load the whole api, about 60 MB
+    # the worker would hold. `migrate` runs them at each deploy.
+    command: ["./manage.py", "procrastinate", "--skip-checks", "worker", "--queues=maintenance", "--concurrency=4"]
     environment:
       <<: *django-env
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}

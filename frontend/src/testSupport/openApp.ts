@@ -8,7 +8,7 @@
  */
 import { register } from "node:module";
 import { after } from "node:test";
-import { render, type Screen } from "./render.ts";
+import { click, render, type Screen } from "./render.ts";
 
 register("./appHooks.mjs", import.meta.url);
 
@@ -23,7 +23,7 @@ export interface Page extends Screen {
   /** Lets the page run for a while: its requests are answered and its timers fire. */
   wait(ms?: number): Promise<void>;
   /** Lets it run until `look` finds something, and returns that; fails after 10 seconds. */
-  until<T>(look: () => T | undefined | null | false): Promise<T>;
+  until<T>(look: () => T | undefined | null | false | Promise<T | undefined | null | false>): Promise<T>;
 }
 
 const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -74,13 +74,19 @@ export async function openApp({ hash = "", stored = {}, mode, answer }: { hash?:
   await wait();
   const until: Page["until"] = async (look) => {
     for (let waited = 0; waited < 10_000; waited += 50) {
-      const found = look();
+      const found = await look();
       if (found) return found;
       await wait(50);
     }
     throw new Error(`still not there after 10 seconds: ${look}`);
   };
   return Object.assign(screen, { asked, map, wait, until });
+}
+
+/** Plan on a phone with a route drawn: opens the points on the ride card (app/RideCard.tsx) where they are folded. */
+export async function openPoints(page: Page): Promise<void> {
+  const row = page.container.querySelector<HTMLElement>("#ride-card-points[aria-expanded=false]");
+  if (row) await click(row);
 }
 
 /** A planned route as POST /api/route answers it, straight through its points. */

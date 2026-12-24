@@ -253,6 +253,16 @@ def test_an_unnamed_way_takes_no_local_record() -> None:
         assert _overlay(_Way(9, {"highway": highway}, LINE), gravel) is None, highway
 
 
+def test_a_way_named_only_by_street_types_takes_its_own_local_record() -> None:
+    """A "Street Road" has no identifying word, so the names neither agree nor disagree."""
+    street_road = _Way(10, {"highway": "unclassified", "name": "Street Road"}, LINE)
+    own = A.RoadFacts(A.PENNDOT_LOCAL_AGENCY, name="STREET RD", surface="gravel")
+    assert _overlay(street_road, own).tags["surface"] == "gravel"
+    for name in ("AVENUE ROAD", None):
+        other = A.RoadFacts(A.PENNDOT_LOCAL_AGENCY, name=name, surface="gravel")
+        assert _overlay(street_road, other) is None, name
+
+
 def test_a_divided_road_s_count_is_its_two_carriageways_added() -> None:
     """Made up after PA 228 east of Mars Crider Road, where PennDOT gives the eastbound
     carriageway the station's whole count and the westbound about 300, so each taken twice

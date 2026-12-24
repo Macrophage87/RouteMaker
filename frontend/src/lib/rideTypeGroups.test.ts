@@ -169,9 +169,8 @@ test("P3: Go's climb figure is a button to the Hills slider; the Ride sheet clos
   const app = src("../App.tsx");
   assert.match(app, /onClimb: openHills,/);
   assert.match(src("../DialsPanel.tsx"), /label=\{t\("Hills"\)\}\s*dial="hills"/);
-  // A pick in the Ride sheet goes back; a changed ride shows Go's sheet from the top.
+  // A pick in the Ride sheet goes back (from the top: src/goLeaveRoute.test.tsx).
   assert.match(app, /const pickRideAndClose = \(id: PresetId\) => \{\s*pickRide\(id\);\s*if \(modeRef\.current === "go" && viewNow\.current === "ride"\) backToPlanner\(\);/);
-  assert.match(app, /const toTotals = was === "ride" && view !== "ride" && modeRef\.current === "go" && rideAtSheet\.current !== rideKey;/);
   // Plan's dialog already closes on a pick.
   assert.match(src("../RideTypePicker.tsx"), /onChoose\(id, mtbChosen\(preset, id, choose\(id, load, dials\)\)\);\s*close\(\);/);
 });

@@ -38,7 +38,7 @@ import { t } from "./lib/i18n.ts";
 import { nativeBridge } from "./lib/nativeShell.ts";
 
 /** The file line shown; the whole of it is behind its (i). */
-export const FILE_PRIVACY_SHORT = t("A file you open stays in this browser.");
+export const FILE_PRIVACY_SHORT = t("Files are kept only if you save or share them.");
 
 export type GpxPanelProps = Props;
 
@@ -56,8 +56,8 @@ interface Props {
   /** The file opened last, until the plan is cleared. */
   imported: ImportedPlan | null;
   onImport: (plan: ImportedPlan) => void;
-  /** Load route's popup (LoadRouteDialog.tsx) opens this panel's file picker; a file it cannot open shows here. */
-  fileInput?: (input: HTMLInputElement | null) => void;
+  /** Given what opens a file here: Load route's popup (LoadRouteDialog.tsx) picks one itself. One it cannot open shows here. */
+  fileOpener?: (open: (file: File) => void) => void;
   onOpenFailed?: () => void;
   /** This panel's own Open GPX… pressed: a choice made in Load route's popup is not this file's. */
   onPick?: () => void;
@@ -411,10 +411,10 @@ type Reading = { kind: "idle" } | { kind: "reading"; name: string } | { kind: "e
 /**
  * Open and download GPX, signed out. Both happen in this browser: the opened
  * file is read here (gpxImport.ts) and the download is built here from the
- * route on screen (gpx.ts). Nothing is sent or saved.
+ * route on screen (gpx.ts). An opened file is not sent; its line is, to check for closures and to plan.
  */
 export function GpxPanel(props: Props) {
-  const { route, routedPoints, points, planStatus, imported, onImport, fileInput, onOpenFailed, onPick, onRefine, onFitting, getMap, onDownload, onDownloadCourse, onSendToGarmin, onSendToWahoo, loop = false, federal = [] } = props;
+  const { route, routedPoints, points, planStatus, imported, onImport, fileOpener, onOpenFailed, onPick, onRefine, onFitting, getMap, onDownload, onDownloadCourse, onSendToGarmin, onSendToWahoo, loop = false, federal = [] } = props;
   // Send to Wahoo is shown only to a rider who connected Wahoo (Settings > Account): nobody else sees a new control.
   const [wahooOn, setWahooOn] = useState(false);
   const wahooOffered = onSendToWahoo !== undefined;
@@ -581,6 +581,9 @@ export function GpxPanel(props: Props) {
     }
   };
 
+  // As this render has it, each time: App calls it later, from a press.
+  useEffect(() => fileOpener?.((file) => void open(file)));
+
   // An opened file is shown whole, beside the panel rather than under it.
   // MapView moves only when a route leaves the view, and a file opened over
   // a wider view would otherwise be a speck in it.
@@ -687,10 +690,7 @@ export function GpxPanel(props: Props) {
         )}
       </div>
       <input
-        ref={(el) => {
-          input.current = el;
-          fileInput?.(el);
-        }}
+        ref={input}
         type="file"
         accept={gpxAccept()}
         hidden
@@ -780,7 +780,7 @@ export function GpxPanel(props: Props) {
       {/* The file type's one line; its full words are behind the same (i) (backlog 2026-11-12, Plan: was 40 to 60 words). */}
       {formatShort && <p className="hint gpx-format-line">{formatShort}</p>}
       <div className="hint setting-info" id="gpx-privacy-info" hidden={!privacyOpen}>
-        <p>{t("A file you open is read in this browser and never uploaded (unless you save it to your account, or snap it to the map's streets, which sends its line alone). Opened and not edited, the download is that file as it came; otherwise it is the route shown, with its credits: © OpenStreetMap contributors (ODbL) and the traffic and elevation sources.")}</p>
+        <p>{t("Files are read in this browser. The line is sent to check closures and plan; the file only if you save or share it. Opened and not edited, the download is that file as it came; otherwise it is the route shown, with its credits: © OpenStreetMap contributors (ODbL) and the traffic and elevation sources.")}</p>
         {formatMore && <p>{formatMore}</p>}
       </div>
     </section>

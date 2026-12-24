@@ -1,14 +1,15 @@
 /**
  * The parts of the app a first open does not need (Ride mode, Roam, the review tools, Share live's QR code, the share
  * card, a ride's riders), loaded on first use instead of with App (backlog 2026-11-12, performance 3), and in the
- * background once the page is idle, so the first use seldom waits. Each is still in the service worker's precache
- * (/assets/*, sw/swCore.mjs), so the installed app and offline riding are unchanged.
+ * background once the map has drawn (lib/mapDrawn.ts) and the page is idle, so the first use seldom waits. Each is
+ * still in the service worker's precache (/assets/*, sw/swCore.mjs), so the installed app and offline riding are unchanged.
  *
  * A part whose code does not arrive (offline with no service worker, or a release replaced the files) shows nothing
  * and is asked for again when the connection comes back, the page is shown again, or after half a minute: never an error that would take
  * the page, or a ride, down with it.
  */
-import { createElement, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { createElement, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { afterMapDrawn } from "../lib/mapDrawn.ts";
 
 type Loader = () => Promise<unknown>;
 /** A part that did not arrive is asked for again after this long, at most (our default, unmeasured). */
@@ -19,8 +20,11 @@ const loaders: Loader[] = [];
  *  empty screen waits for it: App's Start and Resume). */
 export type LaterPart<P extends object> = ComponentType<P> & { loaded: () => boolean; load: () => Promise<unknown> };
 
-/** A component from a module loaded on first render, remembered for the idle preload. */
-export function later<P extends object>(load: () => Promise<ComponentType<P>>): LaterPart<P> {
+/**
+ * A component from a module loaded on first render, remembered for the idle preload. `missing`: what shows in its place
+ * until then, `failed` once its code did not arrive, with `again` to ask for it at once and what to do when it shows.
+ */
+export function later<P extends object>(load: () => Promise<ComponentType<P>>, missing?: (props: P, failed: boolean, again: (shown?: () => void) => void) => ReactNode): LaterPart<P> {
   let loaded: ComponentType<P> | null = null;
   let pending: Promise<ComponentType<P>> | null = null;
   const once = () =>
@@ -33,11 +37,16 @@ export function later<P extends object>(load: () => Promise<ComponentType<P>>): 
     ));
   loaders.push(once);
   function LaterPart(props: P) {
-    const [, setAttempt] = useState(0);
+    const [attempt, setAttempt] = useState(0);
+    const [failed, setFailed] = useState(false);
+    const whenShown = useRef<(() => void) | undefined>(undefined);
     const shown = loaded !== null;
     useEffect(() => {
       // Rendered empty: wait for the code (or, if it came between this render and now, show it at once).
-      if (shown) return;
+      if (shown) {
+        whenShown.current?.();
+        return;
+      }
       let live = true;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const again = () => {
@@ -45,6 +54,7 @@ export function later<P extends object>(load: () => Promise<ComponentType<P>>): 
       };
       once().then(again, () => {
         if (!live) return;
+        setFailed(true);
         // Not there (offline, or a release replaced the files): ask again when back online, when the page is
         // shown again, or after RETRY_MS (our default), whichever is first.
         window.addEventListener("online", again, { once: true });
@@ -57,8 +67,13 @@ export function later<P extends object>(load: () => Promise<ComponentType<P>>): 
         window.removeEventListener("online", again);
         document.removeEventListener("visibilitychange", again);
       };
+    }, [shown, attempt]);
+    if (loaded) return createElement(loaded, props);
+    return missing?.(props, failed, (then) => {
+      whenShown.current = then;
+      setFailed(false);
+      setAttempt((n) => n + 1);
     });
-    return loaded ? createElement(loaded, props) : null;
   }
   return Object.assign(LaterPart, { loaded: () => loaded !== null, load: once });
 }
@@ -79,9 +94,9 @@ function whenIdle(run: () => void): void {
   else setTimeout(run, 2_000);
 }
 
-/** App's hook: the later parts load once the first screen is up. */
+/** App's hook: the later parts load once the map has drawn (lib/mapDrawn.ts). */
 export function usePreloadLater(): void {
-  useEffect(() => preloadLater(), []);
+  useEffect(() => afterMapDrawn(preloadLater), []);
 }
 
 /**
