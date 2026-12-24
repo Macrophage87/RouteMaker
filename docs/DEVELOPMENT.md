@@ -7548,7 +7548,9 @@ the riding times of Valhalla's matrix (`sources_to_targets`, added to `loki.acti
 `scripts/build_valhalla_configs.py`) along the same least-cost ways, and the page says it did not
 weigh stress and hills. A weekend or
 off-road router is handled as `/route` handles it: at most 15 s, and one that does not answer or has
-no tiles leaves the standard graph to answer and is remembered as down.
+no tiles leaves the standard graph to answer and is remembered as down. The matrix is asked five
+rows at a time (`MATRIX_SOURCES`: smaller requests need less router memory), every row from one
+graph: a twin that stops part way leaves its fallback to answer the earlier rows again.
 `routemaker.stoporder.best_order` chooses the order: exact (Held-Karp) up to 13 stops, about a quarter of a second; past
 that, local moves (or-opt and 2-opt) from the rider's order, the nearest-neighbour order and eight
 seeded shuffles, stopping new starts after 3 s, which is not proven best (`exact` false). Costs are
