@@ -11,6 +11,7 @@ nothing. One line per check in the owner's format ("Test X of Y: what ... PASS" 
 from __future__ import annotations
 
 import gzip
+import json
 import logging
 import shutil
 import zipfile
@@ -113,6 +114,37 @@ def check_urban() -> None:
         )
 
 
+def boxes_not_covered(covered, areas) -> list[str]:
+    """The areas with a box not wholly inside the `covered` boxes taken together."""
+    import shapely
+    from shapely.geometry import box
+
+    # Widened by about 0.1 m, so boxes that only share an edge leave no crack.
+    whole = shapely.union_all([box(*b).buffer(1e-6) for b in covered])
+    return [name for name, boxes in areas if not all(whole.covers(box(*b)) for b in boxes)]
+
+
+def check_wilderness() -> None:
+    """The committed wilderness file was built over every map area's boxes: one added since
+    leaves its wilderness trails open to bikes with no other sign (`wilderness_closures`)."""
+    from pipeline import restricted_areas
+
+    settings = _settings()
+    path = restricted_areas.WILDERNESS_FILE
+    again = "run scripts/build_wilderness.py and commit both files"
+    covered = json.loads(path.read_text(encoding="utf-8")).get("boxes")
+    if not covered:
+        raise Refused(f"{path.name} does not say which boxes it covers; {again}")
+    areas = [
+        ("dc-baltimore", [settings.COVERAGE_BBOX]),
+        *((name, area["boxes"]) for name, area in settings.COVERAGE_JOINED.items()),
+        *((name, [b]) for name, b in settings.COVERAGE_AREAS.items() if name != "dc-baltimore"),
+    ]
+    missing = boxes_not_covered(covered, areas)
+    if missing:
+        raise Refused(f"{path.name} does not cover {', '.join(missing)}; {again}")
+
+
 def census_problems(directory: Path, states) -> list[str]:
     """What `census_setting.make` would trip on: a missing file, a blocks zip without
     exactly one .dbf, a jobs file without the columns it reads."""
@@ -209,6 +241,7 @@ def checks(census_dir: Path | None) -> list[tuple[str, Callable[[], None]]]:
         ("map areas' outlines", check_areas),
         (f"reference data in {_settings().REBUILD_REFERENCE_DIR}", reference),
         ("urban areas cover every map area", check_urban),
+        ("wilderness areas cover every map area", check_wilderness),
         ("sentinel streets in the Roadway Block", sentinels),
         ("checked-in fixtures", check_fixtures),
         ("rebuild binaries on PATH", check_binaries),

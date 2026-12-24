@@ -72,6 +72,36 @@ def test_check_urban_fails_with_the_fix(tmp_path, settings) -> None:
         preflight.check_urban()
 
 
+def test_boxes_are_covered_by_the_union_and_a_gap_is_named() -> None:
+    covered = [(0, 0, 1, 1), (1, 0, 2, 1)]
+    areas = [("across", [(0.5, 0.2, 1.5, 0.8)]), ("past", [(0, 0, 1, 1), (1.5, 0, 2.5, 1)])]
+    assert preflight.boxes_not_covered(covered, areas) == ["past"]
+
+
+def test_a_wilderness_file_built_before_an_area_was_added_is_refused(
+    tmp_path, settings, monkeypatch
+) -> None:
+    """Its wilderness trails would open to bikes with nothing said."""
+    from pipeline import restricted_areas
+
+    path = tmp_path / "wilderness.geojson"
+    monkeypatch.setattr(restricted_areas, "WILDERNESS_FILE", path)
+    path.write_text(json.dumps({"boxes": [settings.COVERAGE_BBOX], "features": []}))
+    settings.COVERAGE_AREAS = {"dc-baltimore": settings.COVERAGE_BBOX}
+    settings.COVERAGE_JOINED = {}
+    preflight.check_wilderness()
+    settings.COVERAGE_JOINED = {"up-north": {"boxes": ((-72.0, 43.0, -71.0, 45.0),)}}
+    with pytest.raises(preflight.Refused, match="does not cover up-north; run scripts/build_wild"):
+        preflight.check_wilderness()
+    settings.COVERAGE_JOINED = {}
+    settings.COVERAGE_AREAS = {**settings.COVERAGE_AREAS, "far-away": (-90.0, 30.0, -89.0, 31.0)}
+    with pytest.raises(preflight.Refused, match="does not cover far-away"):
+        preflight.check_wilderness()
+    path.write_text(json.dumps({"features": []}))
+    with pytest.raises(preflight.Refused, match="does not say which boxes"):
+        preflight.check_wilderness()
+
+
 def _census(directory: Path, states=("DC",)) -> Path:
     from pipeline.chunks import STATE_FIPS
     from routemaker import setting
