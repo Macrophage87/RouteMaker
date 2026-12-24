@@ -14,7 +14,7 @@ from __future__ import annotations
 import pytest
 from test_bikeshare import FakeServices, east, run, street
 
-from core import bikeshare, gbfs
+from core import bikeshare, gbfs, transit
 
 START = east(0)
 GOAL = east(4000)
@@ -338,3 +338,34 @@ def test_enough_to_spare_is_enough() -> None:
 def _pick(bikes: int, slots: int = 5) -> bikeshare.Pick:
     status = gbfs.StationStatus("x", bikes, 0, slots, True, True, True)
     return bikeshare.Pick("dock", "x", 0.0, 0.0, "x", status, known=True)
+
+
+# --- Bikeshare + transit's docks ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "docks",
+    [
+        # Nearer behind the rider and past the end; farther ahead and on the way in.
+        (("Behind", -100, 9, 0, 9), ("Ahead", 150, 9, 0, 9), ("Before", 3850, 9, 0, 9),
+         ("Past", 4100, 9, 0, 9)),
+        # The last bike and the last slot, and docks with plenty just past them.
+        (("One bike", 100, 1, 0, 14), ("Many bikes", 130, 12, 0, 0), ("One slot", 3900, 14, 0, 1),
+         ("Many slots", 3870, 0, 0, 12)),
+    ],
+)  # fmt: skip
+def test_riding_the_whole_way_uses_the_docks_a_bikeshare_plan_does(docks) -> None:
+    """Bikeshare + transit took the nearest dock at each end, even one behind the rider, so the
+    same trip changed docks and time with the ride type."""
+    snap = street(*docks)
+    plan = run(START, GOAL, snap=snap)[0]["bikeshare"]
+    pickup, dropoff = transit._docks(START, GOAL, snap, 800.0, 800.0, 1)
+    assert (pickup.name, dropoff.name) == (plan["start"]["name"], plan["end"]["name"])
+    assert pickup.name == docks[1][0]
+
+
+def test_a_transit_trips_docks_stay_within_reach_and_are_a_ride_apart() -> None:
+    snap = street(("Here", 0, 9, 0, 9), ("Next door", 40, 9, 0, 9), ("Far", 1000, 9, 0, 9))
+    assert transit._docks(START, east(60), snap, 800.0, 800.0, 1) is None
+    assert transit._docks(START, east(1100), snap, 800.0, 80.0, 1) is None
+    assert transit._docks(START, east(1100), snap, 800.0, 400.0, 1)[1].name == "Far"

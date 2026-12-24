@@ -2463,29 +2463,10 @@ def _walk_from(
     return _End(stop.index, legs, f"e{stop.index}")
 
 
-def _dock_ok(pick: bikeshare.Pick, snapshot: gbfs.Snapshot, taking: bool, party: int = 1) -> bool:
-    """A classic bike for each of the `party` to take, or a free slot for each to return to."""
-    if taking:
-        return bikeshare._can_start(pick, presets.BIKE_CLASSIC, snapshot, party)
-    return bikeshare._can_end(pick, snapshot, party)
-
-
-def _nearest_dock(snapshot: gbfs.Snapshot, point, limit_m: float, taking: bool, party: int = 1):
-    near = sorted(
-        (
-            (_distance(point, [s.lon, s.lat]), s)
-            for s in snapshot.stations
-            if abs(s.lat - point[1]) < 0.02 and abs(s.lon - point[0]) < 0.03
-        ),
-        key=lambda t: (t[0], t[1].name),
-    )
-    for distance, station in near:
-        if distance > limit_m:
-            break
-        pick = bikeshare._dock_pick(station, snapshot)
-        if not pick.stale and _dock_ok(pick, snapshot, taking, party):
-            return pick
-    return None
+def _docks(a, b, snapshot: gbfs.Snapshot, from_a_m: float, from_b_m: float, party: int):
+    """The docks of a share-bike ride from `a` to `b`, within reach of each, as Bikeshare picks
+    its own (`bikeshare.docks_between`); None where there is no ride to make."""
+    return bikeshare.docks_between(a, b, snapshot, from_a_m, from_b_m, BIKESHARE_SPEED_KMH, party)
 
 
 def _share_legs(before, after, pickup, dropoff, to_name: str | None) -> list[Leg]:
@@ -2516,11 +2497,10 @@ def _share_to(
 ) -> _End | None:
     """Walk to a dock with a classic bike, ride to a dock beside the station, walk in."""
     entrance = _nearest_entrance(stop, start)
-    pickup = _nearest_dock(snapshot, start, DOCK_NEAR_M, taking=True, party=party)
-    dropoff = _nearest_dock(snapshot, entrance, DOCK_AT_STATION_M, taking=False, party=party)
-    if pickup is None or dropoff is None or pickup.station_id == dropoff.station_id:
+    docks = _docks(start, entrance, snapshot, DOCK_NEAR_M, DOCK_AT_STATION_M, party)
+    if docks is None:
         return None
-    legs = _share_legs(start, entrance, pickup, dropoff, schedule.place(stop))
+    legs = _share_legs(start, entrance, *docks, schedule.place(stop))
     if stop.rail:
         legs.append(Leg(ENTER, ACCESS_WALK_S))
     return _End(stop.index, legs, f"a{stop.index}")
@@ -2531,14 +2511,11 @@ def _share_from(
 ) -> _End | None:
     """Out of the station, a new bike from a dock beside it to a dock near the destination."""
     entrance = _nearest_entrance(stop, end)
-    pickup = _nearest_dock(snapshot, entrance, DOCK_AT_STATION_M, taking=True, party=party)
-    dropoff = _nearest_dock(snapshot, end, DOCK_NEAR_M, taking=False, party=party)
-    if pickup is None or dropoff is None or pickup.station_id == dropoff.station_id:
+    docks = _docks(entrance, end, snapshot, DOCK_AT_STATION_M, DOCK_NEAR_M, party)
+    if docks is None:
         return None
     legs = [Leg(EXIT, ACCESS_WALK_S)] if stop.rail else []
-    return _End(
-        stop.index, legs + _share_legs(entrance, end, pickup, dropoff, None), f"e{stop.index}"
-    )
+    return _End(stop.index, legs + _share_legs(entrance, end, *docks, None), f"e{stop.index}")
 
 
 # --- Options --------------------------------------------------------------------------------
@@ -3332,10 +3309,10 @@ def plan_bike(
 def _share_direct(start, end, services: Services, snapshot, party: int = 1) -> Option | None:
     """Bikeshare the whole way: walk to a dock with a classic bike, ride it to a dock near the
     destination, walk on."""
-    pickup = _nearest_dock(snapshot, start, DOCK_NEAR_M, taking=True, party=party)
-    dropoff = _nearest_dock(snapshot, end, DOCK_NEAR_M, taking=False, party=party)
-    if pickup is None or dropoff is None or pickup.station_id == dropoff.station_id:
+    docks = _docks(start, end, snapshot, DOCK_NEAR_M, DOCK_NEAR_M, party)
+    if docks is None:
         return None
+    pickup, dropoff = docks
     legs = _share_legs(start, end, pickup, dropoff, None)
     ride = services.ride(list(pickup.point), list(dropoff.point))
     if ride is not None:

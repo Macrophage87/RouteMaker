@@ -49,9 +49,11 @@ The plan
    trips slower (the worst by over 3 minutes) for almost no gain in docks on
    the way (review of PR #94, 2026-10-11). A dock behind still lengthens
    the ride, so the time counts it against. Of the pairs within a minute of the
-   quickest, the one with more bikes and slots to spare is used (`best_pair`). Only the winner is routed as a
-   ride (`routing.plan`, so the leg has the stress order, the presets' hills
-   and everything else a ride has).
+   quickest, the one with more bikes and slots to spare is used (`best_pair`).
+   Only the winner is routed as a ride (`routing.plan`, so the leg has the
+   stress order, the presets' hills and everything else a ride has).
+   `core.transit` picks the docks of its share-bike rides the same way, with
+   every walk estimated (`docks_between`).
    The answer's `options` are the plan's own pair, then the quickest others, up
    to `OPTION_COUNT`.
 4. Fallback: a nearer dock that has no such bike, or no free slot, is passed
@@ -100,6 +102,7 @@ same words.
 from __future__ import annotations
 
 import copy
+import itertools
 import math
 from dataclasses import dataclass
 from typing import Protocol
@@ -128,6 +131,8 @@ END_DOCKS = 3
 SEARCH_RADIUS_M = 3000.0
 # A walk past this is said to be long (1.0 mi).
 LONG_WALK_M = 1609.0
+# Docks closer together than this are no ride, in a straight line: 165 ft.
+MIN_RIDE_M = 50.0
 # The ride from straight line: a street route is about this much longer.
 RIDE_DETOUR = 1.3
 # 3 mph. Valhalla's default is 5.1 km/h.
@@ -349,6 +354,52 @@ def best_pair(pairs: list, bike: str, party: int = 1) -> int:
 
     near = [i for i, p in enumerate(pairs) if p[0] <= pairs[0][0] + SPARE_WITHIN_S]
     return max(near, key=to_spare)
+
+
+def docks_between(
+    start: LonLat,
+    end: LonLat,
+    snapshot: gbfs.Snapshot,
+    start_within_m: float,
+    end_within_m: float,
+    speed_kmh: float,
+    party: int = 1,
+) -> tuple[Pick, Pick] | None:
+    """The docks to take a classic bike from and return it to between two points of a transit
+    trip, picked as `plan` picks its own (the few best at each end by `station_cost_m`, then the
+    quickest pair, or one about as quick with more to spare), with the walks estimated from the
+    straight line, so no router is asked. None where there is nothing to ride."""
+    bike = presets.BIKE_CLASSIC
+
+    def near(point: LonLat, other: LonLat, within_m: float, usable, count: int) -> list[Pick]:
+        # The nearest within reach, in the rule's order.
+        found = [(d, s) for d, s in _nearest(snapshot, point) if d <= within_m]
+        picks = (_dock_pick(station, snapshot) for _, station in _ranked(found, point, other))
+        return list(itertools.islice((p for p in picks if usable(p)), count))
+
+    starts = near(
+        start, end, start_within_m, lambda p: _can_start(p, bike, snapshot, party), START_DOCKS
+    )
+    ends = near(end, start, end_within_m, lambda p: _can_end(p, snapshot, party), END_DOCKS)
+    pairs = sorted(
+        (
+            (
+                _ride_s(start, s.point, WALK_SPEED_KMH)
+                + _ride_s(s.point, e.point, speed_kmh)
+                + _ride_s(e.point, end, WALK_SPEED_KMH),
+                s,
+                e,
+            )
+            for s in starts
+            for e in ends
+            if s.station_id != e.station_id and _distance(s.point, e.point) >= MIN_RIDE_M
+        ),
+        key=lambda p: p[0],
+    )
+    if not pairs:
+        return None
+    _, pickup, dropoff = pairs[best_pair(pairs, bike, party)]
+    return pickup, dropoff
 
 
 # Why a dock cannot start or end a ride: in English in a note on the plan, and worded in the
@@ -1097,7 +1148,7 @@ def plan(
         for e_pick, e_walk in ends_near[index] if rebalance else finishes:
             if s_pick.station_id is not None and s_pick.station_id == e_pick.station_id:
                 continue
-            if _distance(s_pick.point, e_pick.point) < 50.0:
+            if _distance(s_pick.point, e_pick.point) < MIN_RIDE_M:
                 continue
             e_extra = (
                 0.0

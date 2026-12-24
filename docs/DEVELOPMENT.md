@@ -9253,7 +9253,9 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   with a same-stop change or a walk or ride of up to 400 m (1,300 ft) between them.
   - Own Bike + 🚆🚌 never walks and never leaves the bike.
   - Bikeshare + 🚶🚆🚌 docks before boarding. Each end is a walk or a bikeshare ride, whichever is
-    quicker. It also offers walking the whole way (`transit.WALK_ONLY`) when walking is the
+    quicker. Its docks are picked as a Bikeshare plan's are (`bikeshare.docks_between`), with every
+    walk estimated so no router is asked, within 0.5 mi (800 m) of the start or end and 0.25 mi
+    (400 m) of a station. It also offers walking the whole way (`transit.WALK_ONLY`) when walking is the
     quickest option or the trip is under 1 mi (1.6 km) in a straight line (`WALK_ONLY_M`). The walk
     is routed with Valhalla's pedestrian costing, as the bikeshare planner's walks are, and is the
     answer's line itself (no bike route is asked for it).
