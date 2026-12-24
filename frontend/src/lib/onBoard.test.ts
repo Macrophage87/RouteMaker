@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
-import type { RideFix } from "./navigate.ts";
+import { ARRIVED_SAID, pointAt, type RideFix } from "./navigate.ts";
 import { CARD_STOPS_AHEAD, DWELL_S, STALE_MS, boardingGroups, moreStopsText, onBoardCardRows, onBoardWhere, lineColour, onBoardFeatures, onBoardPath, onBoardSecondsLeft, onBoardSecondsTo, laterDepartureText, lineBadge, liveForBoarding, liveNextText, lowPowerOnBoard, nextDepartureText, onBoardLeg, onBoardRows, onBoardStart, onBoardStep, stopsLeftText, type OnBoardState } from "./onBoard.ts";
 import { gpsQuietHere, onwardOf, onwardStart, onwardStep, onwardWhere, type OnwardPart } from "./onward.ts";
 import { arrivalClock } from "./arrival.ts";
@@ -652,4 +652,32 @@ test("Where am I? said on coming back to the screen past the line: the train fol
   // Still on the line, or everything after it done: the line's own answer.
   assert.equal(rideWhere(false, parts, null, () => ({ shown: ["On F St NE."], spoken: "On F St NE." }), t0).spoken, "On F St NE.");
   assert.equal(rideWhere(true, parts, { ...onwardStart(parts, t0), index: parts.length }, arrived, t0).spoken, "You have arrived at the end of the route.");
+});
+
+test("a last walk has arrived by the way left along it, not as the crow flies; indoors a rough fix still arrives", () => {
+  // 60 m north, 50 m east, 40 m north to the door.
+  const east = (e: number, n: number): [number, number] => [north(n)[0] + e / (111_195 * Math.cos((north(n)[1] * Math.PI) / 180)), north(n)[1]];
+  const line = [east(0, 0), east(0, 60), east(50, 60), east(50, 100)];
+  const part = walkPart({ coordinates: line, turns: [], to: null });
+  assert.ok(part?.kind === "walk");
+  const [parts, model] = [[part], part.model];
+  let ms = 0;
+  const walk = (points: [number, number][], accuracyM = 8) => {
+    let s = onwardStart(parts, (ms = 0));
+    const said: string[] = [];
+    for (const p of points) {
+      const out = onwardStep(parts, s, (ms += 3000), fix(p, accuracyM, ms), "full");
+      s = out.state;
+      said.push(...out.said);
+    }
+    return said;
+  };
+  const upTo = (m: number) => Array.from({ length: Math.floor(m / 4) + 1 }, (_, i) => pointAt(model, i * 4));
+  // 20 m and more before the last corner, 38 m from the door as the crow flies; at the corner, 40 m of walking left.
+  assert.deepEqual(walk(upTo(112)), []);
+  assert.deepEqual(walk(upTo(130)), [ARRIVED_SAID]);
+  // Indoors: the walk's last fixes rough, and stopped 35 m short of the door.
+  assert.deepEqual(walk(upTo(116), 40), [ARRIVED_SAID]);
+  // A door off the line: 35 m to the side of the walk's end, not placed on it from where they left it.
+  assert.deepEqual(walk([...upTo(100), east(84, 70), east(84, 85)]), [ARRIVED_SAID]);
 });

@@ -119,9 +119,6 @@ import {
   OFF_SURE_M,
   GPS_WEAK_SAID,
   weighFix,
-  estimateStep,
-  weakNoteAfterMs,
-  type EstimateGround,
   CUE_SHEET_SAID,
   cueSheet,
   cueSheetAfterMs,
@@ -200,6 +197,7 @@ import {
   ARRIVED_SAID,
   OFF_ROUTE_KEPT_SAID,
 } from "./lib/navigate.ts";
+import { type EstimateGround, estimateStep, weakNoteAfterMs } from "./lib/estimate.ts";
 import { IconArt, useIconStyle } from "./app/iconArt.tsx";
 import { statsPause, statsStart, statsStep, withClosedStretch, type RideStats } from "./lib/rideStats.ts";
 import {

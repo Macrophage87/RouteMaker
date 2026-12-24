@@ -22,8 +22,6 @@ import {
   startState,
   step,
   weighFix,
-  estimateStep,
-  weakNoteAfterMs,
   type Cue,
   type GpsWeakness,
   type RideEvent,
@@ -32,6 +30,7 @@ import {
   type RideState,
   type Verbosity,
 } from "./navigate.ts";
+import { estimateStep, weakNoteAfterMs } from "./estimate.ts";
 import { CueRecorder } from "./cueRecorder.ts";
 import { Announcer, Voice, chimeOf, type SpeechApi, type UtteranceLike } from "./rideOutput.ts";
 import { chimeMs, cueMark } from "./cueTone.ts";
