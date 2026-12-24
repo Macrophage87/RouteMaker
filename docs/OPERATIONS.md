@@ -10825,8 +10825,10 @@ the defaults, so build those here.
    stopped send on with the same `--areas`; a stage dumped for other areas, or an OLD run
    restamped for them, is refused. A trial's result installs as usual (`import-result.sh`
    without `--swap` restores it as the staging schema, for the rating export), but `--swap`
-   refuses it until `.env`'s `RM_COVERAGE_AREAS` names the run's areas (or
-   `--allow-other-areas`).
+   refuses it until `.env`'s `RM_COVERAGE_AREAS` names the run's areas, in any order (or
+   `--allow-other-areas`). The swap reads them from the run's `in/MANIFEST.txt`, so it needs the
+   AWS sign-in too; if it stops at "cannot read", sign in or pass `--profile`, and leave
+   `RM_COVERAGE_AREAS` alone.
 
 2. **On the box:** start it, open **Connect, Session Manager**, then
 
@@ -11064,7 +11066,7 @@ the defaults, so build those here.
    the routers, the off-road one where it runs, and pre-draws the stress tiles. Then the
    post-swap probes ("Bicycle closures in the tiles", step 3). If the dry run listed
    later access overrides, the swap refuses; send a fresh run, or let them wait for the
-   next rebuild with `scripts/cloud/import-result.sh --swap "$RUN_URL" --
+   next rebuild with `scripts/cloud/import-result.sh --profile <name> --swap "$RUN_URL" --
    --accept-later-overrides`.
 
 5. **Once, for a run whose inputs the older `send-inputs.sh` sent** (before v0.7.0's, e.g. the
