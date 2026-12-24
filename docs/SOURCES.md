@@ -2575,3 +2575,12 @@ boundaries; core/report_log.py).
   <https://dnr.maryland.gov/publiclands/Pages/eastern/tuckahoe.aspx>) for `maryland-delaware`,
   each read 2026-12-22 and placed by name; `LAND_MANAGERS` in `src/routemaker/more_links.py`.
   Links only.
+- **Pennsylvania to Maine trail land managers** (off until built): 285 entries in four areas (44
+  in `pennsylvania-south-jersey`, 24 in `new-york-city`, 104 in `new-england`, 113 in
+  `upstate-new-york`; a place on a border is in both), each linked to its manager's own page (state
+  parks and forests, NYS DEC, the National Park Service, counties, towns and land trusts), read
+  2026-12-24 and placed by OpenStreetMap outlines read the same day;
+  `src/core/geodata/land-managers-<area>.json`, written by `scripts/build_land_managers.py`. Not
+  listed, their pages refusing automated reading: Massachusetts DCR's parks, New Jersey's state
+  parks, the Allegheny, White Mountain and Green Mountain National Forests, Raystown Lake and New
+  York City's parks. Trails there get no link. Links only.

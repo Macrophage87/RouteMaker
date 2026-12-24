@@ -4591,8 +4591,9 @@ they leave no county out from the North Carolina line to Maine. The outlines are
 `scripts/areas/draw_north_outlines.py`, which stops them at the Canadian line. The boxes' corners
 still show Canada on the base map, with no roads to ride.
 
-Still needed before the first goes on: its 311 sites and trail land managers, its offline packs
-(`core.offline_packs`: none yet), its agency road layers and counts, and its place files.
+Each has its 311 sites and trail land managers; docs/SOURCES.md lists the 311 pages to open by hand
+first. Still needed before the first goes on: its offline packs (`core.offline_packs`: none yet),
+its agency road layers and counts, and its place files.
 
 **New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
 areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
