@@ -222,8 +222,8 @@
   925 s   7443 m  #22 bear_right High Park Ln prepare: "In 250 feet, bear right, then immediately left." -> said
   933 s   7508 m  #22 bear_right High Park Ln now (urgent): "Keep right now." -> said
   937 s   7540 m  #23 left Blair Mill Rd now (urgent): "Left now onto Blair Mill Road." -> said
-  938 s   7548 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then immediately bear left to stay on the service road." -> held 1.7 s
-  943 s   7588 m  #24 left Svc Rd prepare: "In 250 feet, left, then immediately bear left." -> held 4.0 s, as "In 200 feet, left, then immediately bear left."
+  938 s   7548 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then immediately bear left to stay on the service road." -> held 1.7 s, as "In 350 feet, left onto the service road, then immediately bear left to stay on the service road."
+  943 s   7588 m  #24 left Svc Rd prepare: "In 250 feet, left, then immediately bear left." -> held 4.0 s, as "In 160 feet, left, then immediately bear left."
   951 s   7652 m  #24 left Svc Rd now (urgent): "Left now onto the service road." -> said
   958 s   7709 m  #25 bear_left Svc Rd now (urgent): "Keep left now." -> said
   959 s   7717 m  #26 left Svc Rd advance: "In 450 feet, left to stay on the service road, then immediately bear left to stay on the service road." -> held 0.5 s

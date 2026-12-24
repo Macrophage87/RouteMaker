@@ -96,7 +96,7 @@
   326 s   2623 m  #6 bear_left Path advance: "In 450 feet, bear left onto the path beside Beach Drive Northwest." -> held 0.2 s
   334 s   2688 m  #6 bear_left Path prepare: "In 250 feet, bear left onto the path beside Beach Drive Northwest." -> said
   342 s   2752 m  #6 bear_left Path now (urgent): "Bear left now onto the path beside Beach Drive Northwest." -> said
-  343 s   2760 m  #7 onto Rock Creek Trl advance: "In 500 feet, continue onto Rock Creek Trail." -> held 3.6 s
+  343 s   2760 m  #7 onto Rock Creek Trl advance: "In 500 feet, continue onto Rock Creek Trail." -> held 3.6 s, as "In 450 feet, continue onto Rock Creek Trail."
   418 s   3364 m  #8 bear_right Western Ridge Trl advance: "In 700 feet, bear right onto Western Ridge Trail." -> said
   435 s   3500 m  #8 bear_right Western Ridge Trl prepare: "In 250 feet, bear right onto Western Ridge Trail." -> said
   443 s   3565 m  #8 bear_right Western Ridge Trl now (urgent): "Bear right now onto Western Ridge Trail." -> said
@@ -106,11 +106,11 @@
   503 s   4048 m  #10 bear_right Western Ridge Trl advance: "In 700 feet, bear right to stay on Western Ridge Trail." -> said
   520 s   4184 m  #10 bear_right Western Ridge Trl prepare: "In 250 feet, bear right to stay on Western Ridge Trail." -> said
   528 s   4249 m  #10 bear_right Western Ridge Trl now (urgent): "Keep right now." -> said
-  529 s   4257 m  #11 left Western Ridge Trl prepare: "In 80 feet, cross Broad Branch Road Northwest, then bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest." -> held 0.6 s, cut 0.1 s in
+  529 s   4257 m  #11 left Western Ridge Trl prepare: "In 80 feet, cross Broad Branch Road Northwest, then bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest." -> dropped
   530 s   4265 m  #11 left Western Ridge Trl now (urgent): "Cross Broad Branch Road Northwest now." -> said
   533 s   4289 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> held 0.2 s
   537 s   4321 m  #13 right Beach Dr NW now (urgent): "Right now onto Beach Drive Northwest." -> said
-  538 s   4329 m  #14 busy Beach Dr NW advance: "In 600 feet, busy road on Beach Drive Northwest." -> held 2.2 s
+  538 s   4329 m  #14 busy Beach Dr NW advance: "In 600 feet, busy road on Beach Drive Northwest." -> held 2.2 s, as "In 500 feet, busy road on Beach Drive Northwest."
   559 s   4498 m  #15 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
   ! bend at 906 m: the line bends right 63 degrees with no cue within 40 m
 

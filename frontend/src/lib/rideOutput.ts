@@ -172,6 +172,8 @@ export interface Said {
   after?: boolean;
   /** A turn or off-route cue: a tone before it is said, and at a turn's "now" a buzz for its side (lib/cueTone.ts). */
   mark?: CueMark;
+  /** A polite sentence built afresh as the voice comes to it, behind the one being said; null: past, not said. */
+  again?: () => string | null;
 }
 
 /**
@@ -226,7 +228,7 @@ export class Announcer {
    */
   say(text: string, urgent: boolean, after = false, again?: () => string | null, mark?: CueMark): void {
     if (!text) return;
-    const marked = mark ? { mark } : {};
+    const marked = { ...(mark ? { mark } : {}), ...(again && !urgent ? { again } : {}) };
     if (urgent) {
       this.drop();
       this.deliver(after ? { text, urgent: true, after: true, ...marked } : { text, urgent: true, ...marked });
@@ -399,6 +401,8 @@ export class Voice {
   private waitingAfter = false;
   /** The tone the waiting sentence gets. */
   private waitingChime: "turn" | "off" | undefined = undefined;
+  /** The waiting sentence built afresh as it is said (Said.again). */
+  private waitingAgain: (() => string | null) | undefined = undefined;
   /** The utterance being said, held so the browser cannot collect it before its end fires (a Chrome bug). */
   private current: UtteranceLike | null = null;
   /** Its words as asked for (the English said in place of a language with no voice is still this sentence). */
@@ -421,7 +425,7 @@ export class Voice {
     this.speak(text, true);
   }
 
-  speak(text: string, urgent: boolean, after = false, chime?: "turn" | "off"): void {
+  speak(text: string, urgent: boolean, after = false, chime?: "turn" | "off", again?: () => string | null): void {
     const synth = this.env.synth;
     if (!synth || !text) return;
     // Paused by the browser (a hidden page), speech would queue and never be heard.
@@ -458,7 +462,7 @@ export class Voice {
         this.env.trace?.("replaced", text);
         return;
       }
-      this.wait(text, chime);
+      this.wait(text, chime, again);
       this.watch();
       return;
     }
@@ -468,10 +472,11 @@ export class Voice {
   }
 
   /** `text` waits for the sentence being said, in place of any already waiting. */
-  private wait(text: string, chime?: "turn" | "off"): void {
+  private wait(text: string, chime?: "turn" | "off", again?: () => string | null): void {
     this.replace();
     this.waiting = text;
     this.waitingChime = chime;
+    this.waitingAgain = again;
     this.env.trace?.("waits", text);
   }
 
@@ -554,10 +559,14 @@ export class Voice {
     this.current = null;
     const next = this.waiting;
     const chime = this.waitingChime;
+    // With the distance as it is now, not as it was when the sentence before it began ("In 80 feet" at the turn itself).
+    const text = next && this.waitingAgain ? this.waitingAgain() : next;
     this.waiting = null;
     this.waitingAfter = false;
     this.waitingChime = undefined;
-    if (next) this.start(next, chime);
+    this.waitingAgain = undefined;
+    if (text) this.start(text, chime);
+    else if (next) this.env.trace?.("dropped", next);
   }
 }
 

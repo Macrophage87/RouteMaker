@@ -1624,7 +1624,7 @@ export function RideMode({
     // The voice as chosen; in the phone app also "my screen reader" while the page is hidden or in the corner window
     // (nativeShell.ts, RidePip.tsx pageOutOfSight).
     // A turn cue's tone goes with the voice (lib/cueTone.ts): a rider with the voice off hears neither.
-    if (speaksAloud(output, pageOutOfSight())) rideVoice.speak(said.text, said.urgent, said.after, chimeOf(said.mark));
+    if (speaksAloud(output, pageOutOfSight())) rideVoice.speak(said.text, said.urgent, said.after, chimeOf(said.mark), said.again);
     // A turn's "now" buzzes for its side with any output but Neither (Stephen 2026-11-13: no new switches).
     if (output !== "neither" && (said.mark === "left" || said.mark === "right")) rideBuzz(said.mark);
   }, []);
@@ -1649,9 +1649,12 @@ export function RideMode({
       // A stop marked done that the line still runs through: ridden past, not arrived at.
       if (event.cue && markedCue(event.cue)) continue;
       rideCueLog.made(event, onward ? null : rideRef.current.progressM, rideRef.current.fix?.accuracyM ?? 0, Date.now());
+      const line = modelRef.current;
       const again =
         event.respoken &&
         (() => {
+          // A cue of the route before a re-route: not said.
+          if (line !== modelRef.current) return null;
           // A walk's turns are measured along the walk, not the ride's line.
           const at = onward ? onwardRef.current?.walk : tripRef.current.walking ? tripRef.current.walk : rideRef.current;
           const text = at ? saidLater(event, at) : event.spoken;

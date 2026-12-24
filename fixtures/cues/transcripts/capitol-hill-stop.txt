@@ -34,7 +34,7 @@
   284 s   1016 m  #5 left unnamed Rd now (urgent): "Cross the road now." -> said
   288 s   1030 m  #6 left Path now (urgent): "Left now." -> said
   289 s   1034 m  #7 stop arrive (urgent): "You have reached stop 1. Destination on your right." -> held 0.2 s
-  290 s   1037 m  #8 left 7th St SE prepare: "In 120 feet, left onto 7th Street Southeast." -> held 3.1 s
+  290 s   1037 m  #8 left 7th St SE prepare: "In 120 feet, left onto 7th Street Southeast." -> held 3.1 s, as "In 90 feet, left onto 7th Street Southeast."
   297 s   1062 m  #8 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
   456 s   1631 m  #9 right L St SE advance: "In 500 feet, right onto L Street Southeast." -> said
   485 s   1735 m  #9 right L St SE prepare: "In 140 feet, right onto L Street Southeast." -> said
@@ -42,7 +42,7 @@
   562 s   2010 m  #10 left 4th St SE advance: "In 500 feet, left onto 4th Street Southeast." -> said
   592 s   2117 m  #10 left 4th St SE prepare: "In 140 feet, left onto 4th Street Southeast." -> said
   600 s   2146 m  #10 left 4th St SE now (urgent): "Left now onto 4th Street Southeast." -> said
-  601 s   2149 m  #11 right M St SE Cycletrack advance: "In 450 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> held 2.0 s
+  601 s   2149 m  #11 right M St SE Cycletrack advance: "In 450 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> held 2.0 s, as "In 400 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack."
   627 s   2242 m  #11 right M St SE Cycletrack prepare: "In 140 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> said
   635 s   2271 m  #11 right M St SE Cycletrack now (urgent): "Cross M Street Southeast now, then right onto M Street Southeast Cycletrack." -> said
   675 s   2414 m  #12 uturn M St SE Cycletrack advance: "In 500 feet, make a U-turn." -> said
@@ -77,7 +77,7 @@
   375 s   2012 m  #10 left 4th St SE advance: "In 500 feet, left onto 4th Street Southeast." -> said
   393 s   2108 m  #10 left 4th St SE prepare: "In 170 feet, left onto 4th Street Southeast." -> said
   400 s   2146 m  #10 left 4th St SE now (urgent): "Left now onto 4th Street Southeast." -> said
-  401 s   2151 m  #11 right M St SE Cycletrack advance: "In 450 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> held 2.0 s
+  401 s   2151 m  #11 right M St SE Cycletrack advance: "In 450 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> held 2.0 s, as "In 400 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack."
   416 s   2232 m  #11 right M St SE Cycletrack prepare: "In 170 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> said
   424 s   2275 m  #11 right M St SE Cycletrack now (urgent): "Cross M Street Southeast now, then right onto M Street Southeast Cycletrack." -> said
   450 s   2414 m  #12 uturn M St SE Cycletrack advance: "In 500 feet, make a U-turn." -> said
@@ -112,8 +112,8 @@
   242 s   1947 m  #10 left 4th St SE advance: "In 700 feet, left onto 4th Street Southeast." -> said
   259 s   2084 m  #10 left 4th St SE prepare: "In 250 feet, left onto 4th Street Southeast." -> said
   267 s   2148 m  #10 left 4th St SE now (urgent): "Left now onto 4th Street Southeast." -> said
-  268 s   2157 m  #11 right M St SE Cycletrack advance: "In 400 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> held 2.0 s
-  274 s   2205 m  #11 right M St SE Cycletrack prepare: "In 250 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> held 2.6 s, cut 5.1 s in
+  268 s   2157 m  #11 right M St SE Cycletrack advance: "In 400 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> held 2.0 s, as "In 350 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack."
+  274 s   2205 m  #11 right M St SE Cycletrack prepare: "In 250 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> held 2.6 s, cut 5.1 s in, as "In 200 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack."
   282 s   2269 m  #11 right M St SE Cycletrack now (urgent): "Cross M Street Southeast now, then right onto M Street Southeast Cycletrack." -> said
   292 s   2350 m  #12 uturn M St SE Cycletrack advance: "In 700 feet, make a U-turn." -> said
   309 s   2486 m  #12 uturn M St SE Cycletrack prepare: "In 250 feet, make a U-turn." -> said
@@ -155,7 +155,7 @@
   190 s   1019 m  #5 left unnamed Rd now (urgent): "Cross the road now." -> said
   192 s   1030 m  #6 left Path now (urgent): "Left now." -> said
   193 s   1035 m  #7 stop arrive (urgent): "You have reached stop 1. Destination on your right." -> held 0.2 s
-  194 s   1041 m  #8 left 7th St SE prepare: "In 110 feet, left onto 7th Street Southeast." -> held 3.1 s, cut 0.6 s in
+  194 s   1041 m  #8 left 7th St SE prepare: "In 110 feet, left onto 7th Street Southeast." -> dropped
   198 s   1062 m  #8 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
   257 s           note: "GPS is weak: turn cues paused."
   304 s   1631 m  #9 right L St SE advance: "In 500 feet, right onto L Street Southeast." -> said
@@ -164,7 +164,7 @@
   375 s   2012 m  #10 left 4th St SE advance: "In 500 feet, left onto 4th Street Southeast." -> said
   393 s   2108 m  #10 left 4th St SE prepare: "In 170 feet, left onto 4th Street Southeast." -> said
   400 s   2146 m  #10 left 4th St SE now (urgent): "Left now onto 4th Street Southeast." -> said
-  401 s   2151 m  #11 right M St SE Cycletrack advance: "In 450 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> held 2.0 s
+  401 s   2151 m  #11 right M St SE Cycletrack advance: "In 450 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> held 2.0 s, as "In 400 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack."
   416 s   2232 m  #11 right M St SE Cycletrack prepare: "In 170 feet, cross M Street Southeast, then right onto M Street Southeast Cycletrack." -> said
   424 s   2275 m  #11 right M St SE Cycletrack now (urgent): "Cross M Street Southeast now, then right onto M Street Southeast Cycletrack." -> said
   450 s   2414 m  #12 uturn M St SE Cycletrack advance: "In 500 feet, make a U-turn." -> said

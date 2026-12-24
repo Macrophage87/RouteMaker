@@ -339,6 +339,8 @@ export const STOKER_MIN_M = 90;
 export const WALK_ADVANCE_MIN_M = 60;
 export const WALK_PREPARE_MIN_M = 20;
 export const WALK_NOW_M = 6;
+/** A held warning with less than this left before the turn's "now", which would cut it off, is not begun (our default, unmeasured). */
+const SAID_LATE_S = 1.5;
 /** A cue passed by more than this before it was said is dropped, not said late. */
 export const PASSED_M = 10;
 /** Arrival at a stop or the end: within this of it along the line (and the fix close to it). */
@@ -1676,12 +1678,12 @@ export function nearPoints(model: Pick<RideModel, "coordinates" | "along">, p: L
 }
 
 /**
- * The passes of the line near `p`, first along first: the nearest point of each, among the points within `tieM`
+ * The passes of the line (up to `toM` along it) near `p`, first along first: the nearest point of each, among the points within `tieM`
  * of the nearest of all (an out-and-back's way out and way back, a loop's start and finish). Points closer along the
  * line than PASS_GAP_M are one pass.
  */
-export function passesNear(model: Pick<RideModel, "coordinates" | "along">, p: LonLat, tieM = 15): Snap[] {
-  const { found, best } = nearPoints(model, p, -Infinity, Infinity);
+export function passesNear(model: Pick<RideModel, "coordinates" | "along">, p: LonLat, tieM = 15, toM = Infinity): Snap[] {
+  const { found, best } = nearPoints(model, p, -Infinity, toM);
   const tied = found.filter((s) => s.offM <= best + tieM).sort((a, b) => a.alongM - b.alongM);
   const passes: Snap[] = [];
   let lastM = -Infinity;
@@ -2085,7 +2087,8 @@ function firstPlace(model: RideModel, state: RideState, fix: RideFix, accuracyM:
     return { pick: passes.find((_, i) => gaps[i] <= gap + PLACE_SAME_DEG)!, gap };
   };
   if (start && haversineM(fix.point, start) <= START_M) {
-    const atStart = snap(model, fix.point, 0, WINDOW_AHEAD_M);
+    // The first pass's own nearest point: a re-route's answer that took a while finds the rider some way along it already.
+    const atStart = passesNear(model, fix.point, 15, WINDOW_AHEAD_M)[0];
     // A held ride takes the start once on the line there; a first fix takes it at once (Start at the start)...
     if (atStart && (!state.placing || atStart.offM <= threshold)) {
       // ...unless the line passes the start again, other than as a loop's finish: then by the way the rider goes.
@@ -2421,6 +2424,8 @@ export function step(
     if (!urgent && next.missed !== undefined && cue.index > next.missed) break;
     if (!done.includes(phase.phase)) {
       const first = done.length === 0;
+      // Said late (another sentence was being said), a turn's warning goes where its "now" is about due: that says it all.
+      const nowM = cue.kind === "turn" ? (phases.find((p) => p.phase === "now")?.withinM ?? 0) + SAID_LATE_S * next.speedMs : 0;
       events.push({
         kind: "cue",
         spoken: cueSpoken(cue, phase.phase, distance, first),
@@ -2428,7 +2433,7 @@ export function step(
         // A jog's later turn, and reaching a stop, wait for the turn being said instead of cutting it off.
         ...(cue.joined || phase.phase === "arrive" ? { after: true } : {}),
         // A turn's or a hazard's "In 500 feet, ..." (a stop's is said on reaching it, with no distance).
-        ...(!urgent && cue.kind !== "stop" ? { respoken: (at: number) => (cue.atM - at > 0 ? cueSpoken(cue, phase.phase, cue.atM - at, first) : null) } : {}),
+        ...(!urgent && cue.kind !== "stop" ? { respoken: (at: number) => (cue.atM - at > nowM ? cueSpoken(cue, phase.phase, cue.atM - at, first) : null) } : {}),
         cue,
         phase: phase.phase,
       });

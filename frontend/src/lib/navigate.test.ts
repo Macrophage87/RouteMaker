@@ -3505,3 +3505,18 @@ test("a turn made, with the GPS up to 14 m off or a rough one, goes on to the ne
   assert.equal(wide.state.missed, undefined);
   assert.ok(wide.events.some((e) => e.cue?.street === "C Street" && !e.urgent), wide.events.map((e) => e.spoken).join(" | "));
 });
+
+test("a re-route's answer that took a while finds the rider where they are along it, not where they were", () => {
+  // A vertex every 4 m, as a routed line has: the rider 30 m along it.
+  const coordinates = Array.from({ length: 151 }, (_, i) => at(i * 4, 0));
+  const model = rideModel({ ...straightRoute([stretch(0, 600, "G Street.", { street: "G Street" })]), geometry: { type: "LineString", coordinates } });
+  const first = step(model, startState(), fix(at(30, 0)), "full").state;
+  assert.ok(Math.abs(first.progressM! - 30) < 1, `${first.progressM}`);
+});
+
+test("a warning said late, where the turn's own 'now' is due, is dropped: 'In 40 feet' and 'Left now' never come together", () => {
+  const model = rideModel(threeStreets());
+  const warned = rideThrough(model, [at(940, 0), at(955, 0)]).events.find((e) => e.cue?.street === "B Street")!;
+  assert.match(warned.respoken!(960)!, /^In 130 feet, left onto B Street/);
+  assert.equal(warned.respoken!(988), null);
+});

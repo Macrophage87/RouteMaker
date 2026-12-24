@@ -598,3 +598,41 @@ test("Voice: Resume is said as the verb, not the job document (the owner, 2026-1
     setLanguageForTest("en");
   }
 });
+
+/** A voice whose sentences end when the test says so. */
+function endedByHand() {
+  const spoken: string[] = [];
+  let current: UtteranceLike | null = null;
+  const synth = {
+    get speaking() {
+      return current !== null;
+    },
+    speak: (u: UtteranceLike) => {
+      spoken.push(u.text);
+      current = u;
+    },
+    cancel: () => {
+      current = null;
+    },
+  };
+  const voice = new Voice({ synth, utterance: (text) => ({ text, lang: "", onend: null }), later: () => {} });
+  const end = () => {
+    const was = current;
+    current = null;
+    was?.onend?.();
+  };
+  return { voice, spoken, end };
+}
+
+test("Voice: a cue that waited for the sentence before it is said with the distance as it is then, or not at all", () => {
+  const { voice, spoken, end } = endedByHand();
+  voice.speak("New route found.", false);
+  voice.speak("In 200 feet, right onto 2nd Street.", false, false, "turn", () => "In 90 feet, right onto 2nd Street.");
+  end();
+  assert.equal(spoken.at(-1), "In 90 feet, right onto 2nd Street.");
+  voice.speak("In 80 feet, right onto 2nd Street.", false, false, "turn", () => null);
+  end();
+  assert.equal(spoken.length, 2, "the turn's 'now' is due: not begun");
+  voice.speak("Right now onto 2nd Street.", true);
+  assert.equal(spoken.at(-1), "Right now onto 2nd Street.");
+});

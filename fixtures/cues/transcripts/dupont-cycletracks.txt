@@ -88,7 +88,7 @@
     5 s     40 m  #0 right 20th St NW Cycletrack advance: "In 700 feet, right onto 20th Street Northwest Cycletrack." -> said
    20 s    161 m  #0 right 20th St NW Cycletrack prepare: "In 250 feet, right onto 20th Street Northwest Cycletrack." -> said
    28 s    225 m  #0 right 20th St NW Cycletrack now (urgent): "Right now onto 20th Street Northwest Cycletrack." -> said
-   29 s    233 m  #1 crossing New Hampshire Ave NW prepare: "In 250 feet, cross New Hampshire Avenue Northwest." -> held 2.9 s
+   29 s    233 m  #1 crossing New Hampshire Ave NW prepare: "In 250 feet, cross New Hampshire Avenue Northwest." -> held 2.9 s, as "In 180 feet, cross New Hampshire Avenue Northwest."
    61 s    491 m  #2 crossing M St NW prepare: "In 250 feet, cross M Street Northwest." -> said
    70 s    563 m  #3 left L St NW advance: "In 700 feet, cross 20th Street Northwest, then left onto L Street Northwest." -> said
    87 s    700 m  #3 left L St NW prepare: "In 250 feet, cross 20th Street Northwest, then left onto L Street Northwest." -> said

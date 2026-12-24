@@ -334,7 +334,7 @@ export function benchRun(fixture: CueFixture, mph: number, variant: Variant = "s
     trace: (what, text) => log.voice(what, text, clock.now),
   });
   const announcer = new Announcer(
-    (said) => voice.speak(said.text, said.urgent, said.after, chimeOf(said.mark)),
+    (said) => voice.speak(said.text, said.urgent, said.after, chimeOf(said.mark), said.again),
     () => clock.now,
     (fn, ms) => clock.later(fn, ms) as unknown as ReturnType<typeof setTimeout>,
     (timer) => clock.cancel(timer as unknown as number),
