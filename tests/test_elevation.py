@@ -5,6 +5,7 @@ import pytest
 from pipeline.elevation import (
     HGT_1ARCSEC_SIDE,
     THREEDEP_URL,
+    CellAbsent,
     ElevationTileInvalid,
     ensure_tiles,
     expected_bytes,
@@ -296,3 +297,84 @@ def test_the_3dep_cell_is_named_by_its_north_west_corner() -> None:
         "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/"
         "n39w078/USGS_1_n39w078.tif"
     )
+
+
+# --- Cells 3DEP does not publish ---------------------------------------------------
+
+
+def bucket(monkeypatch, keys, code: int = 404) -> None:
+    """A bucket that answers every cell's file with `code`, and lists `keys(cell)` files in its
+    folder (an exception is raised, bytes are the answer itself)."""
+    import io
+    import re
+    import urllib.error
+    import urllib.request
+
+    def urlopen(url, timeout=None):
+        if "list-type" not in url:
+            raise urllib.error.HTTPError(url, code, "refused", {}, None)
+        prefix = re.search(r"prefix=([^&]+)", url).group(1)
+        found = keys(prefix.rstrip("/").rsplit("/", 1)[1])
+        if isinstance(found, Exception):
+            raise found
+        if not isinstance(found, bytes):
+            found = f"<Prefix>{prefix}</Prefix><KeyCount>{found}</KeyCount>".encode()
+        response = io.BytesIO(found)
+        response.status = 200
+        return response
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+
+
+def all_but_the_sea(cell: str) -> int:
+    return 0 if cell == "n41w072" else 3
+
+
+SEA = (-71.5, 40.5, -71.5, 40.5)
+
+
+def no_warp(command):
+    raise AssertionError("nothing to resample")
+
+
+def test_a_cell_proved_absent_is_a_sea_level_tile(tmp_path, monkeypatch, caplog) -> None:
+    """USGS publishes no cell that is all sea (n41w072, off Montauk): its 404 stopped the build."""
+    bucket(monkeypatch, all_but_the_sea)
+    [tile] = ensure_tiles(tmp_path, SEA, fetch_3dep, no_warp)
+    assert tile == tmp_path / "N40" / "N40W072.hgt"
+    assert tile.read_bytes() == bytes(expected_bytes())
+    assert "no cell for N40W072" in caplog.text
+    assert not (tmp_path / ".part").exists() and not (tmp_path / ".fetch").exists()
+
+
+@pytest.mark.parametrize(
+    ("keys", "code"),
+    [
+        (lambda cell: 3, 404),  # the cell is there: its file was refused
+        (lambda cell: 0, 404),  # nothing is listed anywhere: the folders have moved
+        (lambda cell: b"<html>sign in</html>", 403),
+        (lambda cell: OSError("no route"), 404),
+        (all_but_the_sea, 503),
+    ],
+)
+def test_a_failed_fetch_is_never_sea(tmp_path, monkeypatch, keys, code) -> None:
+    bucket(monkeypatch, keys, code)
+    with pytest.raises(OSError) as raised:  # HTTPError is one
+        ensure_tiles(tmp_path, SEA, fetch_3dep, no_warp)
+    assert not isinstance(raised.value, CellAbsent)
+    assert not list(tmp_path.rglob("*.hgt"))
+
+
+def test_a_sea_tile_leaves_the_ground_beside_it_alone(tmp_path) -> None:
+    """The climbs' reader, a hair inside a 100 m tile whose neighbor is sea: no slope to 0."""
+    import struct
+
+    from pipeline.climb_layer import HgtElevation
+
+    for name, metres in (("N40W073", 100), ("N40W072", 0)):
+        path = tmp_path / "N40" / f"{name}.hgt"
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(struct.pack(">h", metres) * (3601 * 3601))
+    ground = HgtElevation(tmp_path)
+    assert ground.at(-72.0001, 40.5) == 100
+    assert ground.at(-71.9999, 40.5) == 0

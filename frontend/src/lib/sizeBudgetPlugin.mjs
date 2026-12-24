@@ -45,9 +45,6 @@ export const BUDGET_KB = {
   // release/v0.49.0 from 962.6 KB to 964.2 KB. (The Favorites popout on first use made it larger, 965.5 KB.)
   // 966 since 2026-12-24: Ride's cue fixes (a walk's turns in order, a missed turn's card, safety warnings never dropped, a
   // turn said with the stop before it; lib/navigate.ts, rideOutput.ts, walkCues.ts) took 963.8 KB to 965.1 KB.
-  // 967 since 2026-12-24: Ride follows a train or bus before the line, and Go round with no signal keeps off the closed
-  // stretch (rideTrip.ts, onward.ts, offlineRouter.ts): 965.9 KB to 966.6 KB.
-  // 968 since 2026-12-24: the calmer train arrival (onBoard.ts, onward.ts, carryOn.ts, rideResume.ts): 966.8 KB to 967.7 KB.
   // 958 since 2026-12-24: the course files' code after the map (courseFiles.ts) took it from 964.8 to 952.4 KB; the map look work ends at 954.5 KB.
   firstLoad: 958,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.

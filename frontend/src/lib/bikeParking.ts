@@ -20,7 +20,7 @@
  */
 import { formatDistance } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
+import { arc, nearPath, signIcon, type Pt, type Raster } from "./stationIcons.ts";
 import type { StopCardWords } from "./stopCard.ts";
 import { WATER_ICON_PADDING } from "./waterRestrooms.ts";
 import { t } from "./i18n.ts";
@@ -278,40 +278,11 @@ export const RACK_MIN_ZOOM = 17;
 export const RACK_COLOUR = "#be185d";
 export const RACK_ICON_PX = 18;
 
-/** The icon: a pink rounded square with a white edge and a white inverted U, a rack, standing on a line. */
-export function rackIcon(pixelRatio = 2, cssSize = RACK_ICON_PX): Raster {
-  const size = Math.round(cssSize * pixelRatio);
-  const edge = 1.5 * pixelRatio;
-  const fill = hexToRgb(RACK_COLOUR);
-  const white = hexToRgb("#ffffff");
-  const radius = size * 0.22;
-  const stroke = size * 0.085;
-  const inBox = (x: number, y: number, inset: number) => {
-    const lo = inset;
-    const hi = size - inset;
-    if (x < lo || x > hi || y < lo || y > hi) return false;
-    const cx = Math.min(Math.max(x, lo + radius), hi - radius);
-    const cy = Math.min(Math.max(y, lo + radius), hi - radius);
-    return Math.hypot(x - cx, y - cy) <= radius;
-  };
-  const c = size / 2;
-  const archR = size * 0.2;
-  const archY = size * 0.42;
-  const ground = size * 0.76;
-  const inRack = (x: number, y: number) => {
-    // The ground line.
-    if (Math.abs(y - ground) <= stroke && Math.abs(x - c) <= size * 0.3) return true;
-    // The two legs.
-    if (y >= archY && y <= ground && (Math.abs(x - (c - archR)) <= stroke || Math.abs(x - (c + archR)) <= stroke)) return true;
-    // The arch over them.
-    return y <= archY && Math.abs(Math.hypot(x - c, y - archY) - archR) <= stroke;
-  };
-  return rasterise(size, pixelRatio, (x, y): Rgb | null => {
-    if (!inBox(x, y, 0)) return null;
-    if (!inBox(x, y, edge)) return white;
-    return inRack(x, y) ? white : fill;
-  });
-}
+/** A bike rack: an inverted U on two feet. No bike on it: small or blurred, it then passed for the red dock sign. */
+const RACK: readonly Pt[] = [[0.18, 0.78], [0.31, 0.78], ...arc(0.5, 0.42, 0.19, 180, 360), [0.69, 0.78], [0.82, 0.78]];
+
+/** The icon: a pink rounded square with a white edge and, in white, a rack. */
+export const rackIcon = (pixelRatio = 2, cssSize = RACK_ICON_PX): Raster => signIcon((x, y) => nearPath(x, y, 0.13, ...RACK), RACK_COLOUR, pixelRatio, cssSize, 1.5);
 
 export function rackGeoJson(racks: readonly BikeRack[]): object {
   return {

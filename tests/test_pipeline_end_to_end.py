@@ -5327,6 +5327,21 @@ def test_an_unposted_road_stores_its_statutory_default_and_urban_flag(states) ->
     assert _segment_cost_columns(rural.staging_schema)[100] == (None, False)
 
 
+def test_an_unposted_road_in_a_city_with_its_own_default_reads_the_citys(
+    states, monkeypatch
+) -> None:
+    """`state_law.PLACE_LAW`: the way keeps its state for everything else."""
+    from pipeline import states as states_module
+
+    road = _one_road("secondary", name="Test Road")
+    context, _ = run_pipeline(road, road.parent, skip=NOT_SWAPPED)
+    assert "35 mph" in context.stress_by_way[100].rule
+    monkeypatch.setattr(states_module, "way_places", lambda ways, state_of: {100: "NY-NYC"})
+    placed, _ = run_pipeline(road, road.parent, skip=NOT_SWAPPED)
+    assert "25 mph" in placed.stress_by_way[100].rule
+    assert placed.state_by_way[100] == context.state_by_way[100]
+
+
 def test_a_car_free_agency_way_keeps_its_provenance_and_every_block_to_the_cap(states) -> None:
     """Mutation review R1, R12 and W5: a road closed to motor traffic for good is
     tier 1 (`car_free_tier_1`) and keeps the attr_sources its blocks gave it

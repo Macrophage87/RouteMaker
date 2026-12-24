@@ -4615,6 +4615,36 @@ can't tell when a box has grown or overlaps an area already listed:
   which writes its outline.
 - An area with no `src/config/areas/` file lists its states in `report_log.AREA_STATES`.
 
+### What the build needs for a new area
+
+Check each before the first build. The preflight refuses a missing speed law, urban area or
+wilderness area; it doesn't check the rest.
+
+- **State:** its extract in `pipeline.source` (`AREA_STATES`, `GEOFABRIK_REGION`).
+- **Speed law:** a `StateLaw` entry per state in `routemaker.state_law`, cited, and a `PLACE_LAW`
+  entry and outline for a city whose law sets its own default (docs/SOURCES.md, "Default speed
+  limits"). The quiet-residential rule stays off unless the owner turns it on.
+- **Census files:** reinstall the urban areas, counties and blocks with `RM_COVERAGE_AREAS` naming
+  every area ("Install the urban areas once, and again whenever the coverage grows"). A new area
+  beside an old one is the trap: the old file holds a strip of it.
+- **Roads:** each agency's speed and lane adapter (`agency_roads.ADAPTERS`), count file
+  (`SOURCE_TIERS` in `scripts/install_reference_data.py`) and signal list
+  (`pipeline.agency_signals`). Without them OSM's tags stand.
+- **Closed sites:** bases and prisons (`amenity=prison`) close by rule. List by hand in
+  `restricted_areas.SECURED_AREAS` only a fenced campus whose roads would look open;
+  `landuse=government` closes by rule only with an `access` tag that shuts it. Read `military-closures.csv` and `secured-closures.csv` after the
+  first build for public roads cut, or left open inside a prison, then add closure floors.
+- **National parks:** each park's own bicycle rule (`restricted_areas.NPS_PARK_RULES`); without one
+  untagged dirt trails close.
+- **Wilderness:** `python3 scripts/build_wilderness.py`, then commit both files it writes.
+- **Contours and elevation:** `scripts/build_contours.py` ("Topo lines"); the rebuild fetches the
+  router's elevation itself.
+- **Other files made per area:** base map, Photon, places, packs and state labels, as the "Joined
+  areas" sections above run them; bridges with a rule of their own (`fixtures/crossings/`).
+- **Transit and bikeshare:** only from level 2.
+- **Ratings:** decide with the owner whether the area is reviewed or stays on the formula; add its
+  known roads (`fixtures/known-roads/`).
+
 ## Map chunks (groundwork)
 
 To grow toward the whole United States, the rebuild may later prepare the map in pieces of whole
@@ -5079,7 +5109,10 @@ It draws every box of the areas the deployment serves, the same `RM_COVERAGE_ARE
 reads (unset: the home box alone): the home box, each joined area's boxes from
 `src/config/areas/<name>.json`, and Southwest Florida's box. Each box is mosaicked, clipped and traced
 on its own (two areas far apart never make one raster), and every box's lines go into the one archive.
-A cell 3DEP does not publish (open water, such as the Gulf off Florida) is skipped. `--print-plan`
+A cell 3DEP does not publish (open sea, or land abroad it does not cover) is skipped, in any area,
+only when the bucket's own listing of its folder is empty while Washington's (n39w078) is not; any
+other refused or failed request stops the run. The run ends by naming the cells it skipped: check that
+none is on U.S. land. `--print-plan`
 with the same `RM_COVERAGE_AREAS` (or `--areas`) lists the boxes and cells. From the repository root:
 
 ```sh
@@ -5113,8 +5146,8 @@ build host (2026-10-11, `--memory 2g`, for the v0.5.0 rebuild) took 36 minutes, 
 wrote a 127,728,145-byte archive.
 With all three areas (`dc-baltimore,virginia,southwest-florida`, about 16 cells once the Gulf's are
 skipped) the figures grow in step: **about 7 to 8 GB to download and about 20 GB free at the peak**
-(every box's clipped DEM and line files stay until the end), and one to two hours. Only Southwest
-Florida may lack cells (open sea); a cell missing anywhere else stops the run.
+(every box's clipped DEM and line files stay until the end), and one to two hours.
+Lines are traced to 14,500 ft, enough for the lower 48.
 GDAL streams the DEM in blocks; give the container 2 GB. Check the result:
 
 ```sh
@@ -5833,8 +5866,9 @@ the first host to run it is the first test of it.
    is installed the rebuild reads the old `urban-areas.json`, a list of the way ids of the
    extract it was made from, and logs a warning: every newer way reads as country. Run
    it with the `RM_COVERAGE_AREAS` the deployment serves, so every area's polygons are
-   kept; an area added later needs it run again (a state with no way in town stops the
-   rebuild). The 2026-10-30 West Virginia recheck found the old list's failure: made on
+   kept; an area added later needs it run again. The file records the areas' boxes it was cut
+   to, and the preflight refuses a build whose area reaches outside them; a file made before
+   v0.50.0 has none, so the preflight only warns, and refuses an area no urban area touches. The 2026-10-30 West Virginia recheck found the old list's failure: made on
    2026-09-25, before West Virginia joined, it read every Martinsburg and Charles Town
    street as rural. Run it with `--extract` and
    `--urban-areas` only: the command above also rewrites `volume.json` from just the
@@ -5988,7 +6022,10 @@ the first host to run it is the first test of it.
    rather than refilled. It is also the stage with the most external surface: the
    3DEP fetch has never been executed in this environment — the host is blocked
    from that bucket — so a first host should expect to debug it before it expects
-   it to work.
+   it to work. A cell 3DEP does not publish (open sea), proved by the bucket's own
+   listing, gets a tile of zeros (sea level) and a WARNING naming it; any other failed
+   download stops the rebuild. The zeros are kept: if the cell named is on land, or
+   USGS publishes it later, delete that `.hgt` file and the next rebuild asks again.
 
    Budget eight hours per attempt (`REBUILD_TIMEOUT_S`). An attempt that runs out
    is abandoned unless it wrote a checkpoint, in which case it is retried and
@@ -6023,8 +6060,10 @@ things beyond the tags, and none of them comes from the reference install:
   is on. Every state of the areas being built is required (`states.required_states`,
   from `pipeline.source.AREA_STATES`, since v0.33.0): a relation that does not
   close, so that its state places no way, stops the rebuild rather than reading its
-  ways at the old class tables. A placed state with no entry in `routemaker.state_law`
-  (Pennsylvania, Delaware) is logged and reads the generic tables.
+  ways at the old class tables. A state of the areas built with no entry in
+  `routemaker.state_law` fails the preflight; a neighbor merely touched is logged and reads the
+  generic tables. A city with its own legal default (New York City, Boston) is read at it inside
+  its outline (`state_law.PLACE_LAW`, `states.way_places`).
   A state with 1,000 or more placed ways and none in town stops the rebuild: the
   urban areas were installed without it, and its towns would read as rural.
 - **`fixtures/cbd/`** (the DDOT CBD boundary, the federal exemptions and the
@@ -9912,6 +9951,8 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   (docs/SOURCES.md, "Federal wilderness boundaries"); the rebuild fails without it. Refresh them
   when a map area is added, and yearly: `python3 scripts/build_wilderness.py` (`--check` writes
   nothing; it refuses to drop an area without `--allow-fewer`), then commit both files it writes.
+  The file records the boxes it was built over (`boxes`): `manage.py rebuild_preflight` refuses a
+  build with a map area outside them, and `tests/test_build_wilderness.py` a commit that adds one.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not
@@ -10097,7 +10138,8 @@ Nebraska Avenue Complex, the White House grounds, the state prison complex at Je
 until the owner rules), about 2,560 ways and 156 mi (252 km), `rm:no_bicycle=secured`; the
 public way in to the Goddard Visitor Center (446, 0.82 mi), Goddard's two county roads,
 Brock Bridge Rd's bridge at Jessup and Slacks Rd through the Sykesville land stay open.
-`secured-closures.csv` beside the military report lists
+Since v0.50.0 a prison mapped `amenity=prison` closes the same way, but a named public street
+through its land stays open, listed for the owner to check. `secured-closures.csv` beside the military report lists
 them (a `facility` column for `installation`). CIA headquarters is `landuse=military` and is in
 the military count. Veirs Mill Rd's former Avoid stretch comes out LTS 3 on its two-lane carriageways and
 LTS 4 on the seven with three or four lanes (433, 437.4), and Saint Elizabeths Rd SE LTS 4

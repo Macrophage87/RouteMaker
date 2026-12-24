@@ -54,6 +54,7 @@ from pipeline.overrides import (
 )
 from routemaker import agency_lts, open_data
 from routemaker.open_data_files import LICENSE_TEXT
+from routemaker.state_law import US_STATE_CODES
 
 FORMAT = "routemaker-ratings/1"
 MAX_FILE_BYTES = 2_000_000_000  # GitHub's limit for one release file is 2 GiB
@@ -80,7 +81,7 @@ _STREET = (
 )
 # A number after one of these is a route's, not a house's ("MD 140 Baltimore Boulevard").
 _ROUTE = "".join(
-    rf"(?<!\b{r} )" for r in "MD US VA DC WV PA DE FL SR CR NC Route Rt I Exit Business".split()
+    rf"(?<!\b{r} )" for r in (*sorted(US_STATE_CODES), *"US SR CR Route Rt I Exit Business".split())
 )
 # Text that never goes out, whoever wrote it.
 _SCREEN = re.compile(

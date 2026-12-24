@@ -1131,7 +1131,7 @@ JUNCTIONS = f"""  <section>
     <h3>Speeds and warnings</h3>
     
     <p>Where no speed limit is mapped, junction costs use the legal default limit of
-    the District, Maryland, Virginia or West Virginia {c("ddot20", "md_speed_law", "va_speed_law", "wv_speed_law")}.</p>
+    the District or the state, such as Maryland, Virginia or West Virginia {c("ddot20", "md_speed_law", "va_speed_law", "wv_speed_law")}.</p>
     <p>Every road at a junction, your own included, is priced by its traffic rather than its bike lane
     where that is busier than its level on the map, at every control, signals and all-way stops included: a
     bike lane does nothing for a rider waiting for a gap in the traffic beside it. A road with two or more

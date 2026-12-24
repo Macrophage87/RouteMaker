@@ -1241,6 +1241,7 @@ base or a secured federal compound, such as Joint Base Anacostia-Bolling, the Pe
 training center, is closed and
 left off the map. Numbered public roads through a base stay open, such as US 1 through Fort Belvoir and
 MD 198 at Fort Meade, as do ways signed for bikes and the Pentagon's public streets and walkways.
+Prison grounds close too, except named public streets.
 Quarries, landfills and the service roads of industrial sites close the same way, and so
 do an airport's airfield roads; public streets and the trails past them stay open. The
 streets of a gated community behind a closed gate, and its private paths, close on every ride type

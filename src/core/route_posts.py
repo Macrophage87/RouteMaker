@@ -109,8 +109,11 @@ CSP = (
 # The buttons' icons, as frontend/src/lib/iconPaths.ts draws them ("routes", "download"), and a
 # bike computer for the two Send buttons (tests/test_route_posts.py holds the first two equal).
 ICONS = {
-    "routes": '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/>'
-    '<path d="M6 17V10a4 4 0 0 1 4-4h6M18 7v7a4 4 0 0 1-4 4H8"/>',
+    "routes": "<circle cx='4.8' cy='5' r='2.5'/>"
+    "<path d='M4.8 7.5V15a5 5 0 0 0 5 5h3.4a3.8 3.8 0 0 0 3.8-3.8'/>"
+    "<path d='M17 14.5c-3-3.2-4.7-5-4.7-7.6a4.7 4.7 0 0 1 9.4 0c0 2.6-1.7 4.4-4.7 7.6z' "
+    "fill='currentColor' fill-opacity='.18'/>"
+    "<path d='M17 6.9h.01'/>",
     "download": '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
     "device": '<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M9 6h6v7H9z"/>'
     '<path d="M10 17h4"/>',

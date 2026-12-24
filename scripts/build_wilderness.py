@@ -15,8 +15,9 @@ national forests, 36 CFR 4.30 for the parks, 50 CFR 35.5 for the refuges). Two c
 Source: "Wilderness Areas in the United States", Wilderness Connect, University of Montana (ArcGIS
 item 52c7896cdfab4660a595e6f6a7ef0e4d), redrawn yearly from the agencies' own boundaries: "This data
 is available for public use of any kind. Crediting Wilderness Connect is requested." Run it when a
-map area is added (it takes every area's boxes, served yet or not) and once a year. It refuses to
-drop an area the committed file has unless given --allow-fewer. Needs shapely.
+map area is added (it takes every area's boxes, served yet or not) and once a year. The first file
+records the boxes asked for (`boxes`), and the rebuild's preflight refuses a map area outside them.
+It refuses to drop an area the committed file has unless given --allow-fewer. Needs shapely.
 """
 
 from __future__ import annotations
@@ -103,9 +104,12 @@ def shaped(features: list[dict], tolerance: float) -> list[dict]:
     return out
 
 
-def text(features: list[dict], day: str) -> str:
-    """One area per line, so a change reads as one."""
-    head = json.dumps({"credit": CREDIT, "source": LAYER, "fetched": day})[1:-1]
+def text(features: list[dict], day: str, boxes=None) -> str:
+    """One area per line, so a change reads as one. `boxes`: what the file covers, recorded."""
+    facts = {"credit": CREDIT, "source": LAYER, "fetched": day}
+    if boxes is not None:
+        facts["boxes"] = [list(box) for box in boxes]
+    head = json.dumps(facts)[1:-1]
     lines = ",\n".join(json.dumps(f, separators=(",", ":"), ensure_ascii=False) for f in features)
     return f'{{"type":"FeatureCollection",{head},"features":[\n{lines}\n]}}\n'
 
@@ -122,7 +126,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="write nothing")
     parser.add_argument("--allow-fewer", action="store_true", help="let an area drop out")
     args = parser.parse_args(argv)
-    found = {f["properties"]["WID"]: f for box in every_box() for f in fetch(box)}
+    boxes = every_box()
+    found = {f["properties"]["WID"]: f for box in boxes for f in fetch(box)}
     features = list(found.values())
     rule, drawn = shaped(features, RULE_TOLERANCE), shaped(features, MAP_TOLERANCE)
     had, has = names(RULE_FILE), {f["properties"]["id"]: f["properties"]["name"] for f in rule}
@@ -135,8 +140,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if not args.check:
         day = datetime.now(UTC).date().isoformat()
-        for path, part in ((RULE_FILE, rule), (MAP_FILE, drawn)):
-            path.write_text(text(part, day), encoding="utf-8")
+        for path, part, covers in ((RULE_FILE, rule, boxes), (MAP_FILE, drawn, None)):
+            path.write_text(text(part, day, covers), encoding="utf-8")
             print(f"{path.relative_to(REPO)}: {path.stat().st_size:,} bytes")
     return 0
 
