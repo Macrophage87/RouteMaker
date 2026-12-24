@@ -1869,16 +1869,17 @@ function lowerFirst(text: string): string {
  * Whether a cue's words lead with the app's own template ("Left onto ...", "Busy road on ...", "Walk your bike ...",
  * "Busy crossing at ..."), so "In 500 feet, {cue}" may lower its first letter: decided by the cue's kind, never by
  * matching its text (D14: a street-led sentence came out "massachusetts Avenue", "uS 29"). A work zone's sentence can
- * lead with the road's own name ("Connecticut Avenue marked closed ahead."), so it keeps its capital where it names one.
+ * lead with the road's own name ("Connecticut Avenue marked closed ahead."), so it keeps its capital where it starts with
+ * it ("Going around a closure on Oak Street." does not).
  */
-function leadsWithTemplate(cue: Pick<Cue, "kind"> & Pick<Partial<Cue>, "source" | "street">): boolean {
-  if (cue.kind === "hazard") return cue.source !== "workzone" || cue.street === null;
+function leadsWithTemplate(cue: Pick<Cue, "kind"> & Pick<Partial<Cue>, "source" | "street">, text: string): boolean {
+  if (cue.kind === "hazard") return cue.source !== "workzone" || !cue.street || !text.startsWith(cue.street);
   return cue.kind === "turn" || cue.kind === "onto" || cue.kind === "crossing" || cue.kind === "busy" || cue.kind === "calmer" || cue.kind === "unpaved" || cue.kind === "laneEnds" || cue.kind === "walk" || cue.kind === "note";
 }
 
 /** A cue's words placed after "In 500 feet, ": the first letter lowered only where it is the app's template. */
 export function inSentence(cue: Pick<Cue, "kind"> & Pick<Partial<Cue>, "source" | "street">, text: string): string {
-  return leadsWithTemplate(cue) ? lowerFirst(text) : text;
+  return leadsWithTemplate(cue, text) ? lowerFirst(text) : text;
 }
 
 const METRIC_BRACKET = /\s\((?:about |unos )?[\d.,]+(?: (?:to|a) [\d.,]+)? (?:km|m|km\/h)\)/g;
