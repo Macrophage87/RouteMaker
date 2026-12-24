@@ -1145,7 +1145,7 @@ tiles keep their format and are kept. Build the api and pipeline images together
 for any format change, so the weekly rebuild's pre-draw draws the same format. Then
 `SELECT version, count(*) FROM stress_tile_cache GROUP BY 1` shows only tags ending in
 `-v10"` (and the mass tags), and a z12 tile over downtown answers 200 with one. The rail
-stations draw from z8 over everything, so zoomed out the map is the paths
+stations draw from z10 (z8 until 2026-12-24) over everything, so zoomed out the map is the paths
 and the Metro and MARC stations; the app has station points, not rail lines.
 **The long trails (z7-11; z10-11 until 2026-10-21).** The owner, 2026-10-04: "Also zoomed out, can we
 stick to mostly the longer trails, it's getting messy." (OWNER-DECISIONS 375),
@@ -1191,8 +1191,8 @@ asphalt); on the 2026-10-03 extract it changes nothing, since every flagged
 drawn way is flagged by its relation. An unknown surface is paved. The bars
 are the named constants in `pipeline.schema` (`Z11_PAVED_RUN_MI` and its
 siblings). z7-10 (`core.stress_tiles.TRAILS`, z10's bars) and z11 (`TRAILS_NEAR`) are two levels, and the front end draws the lines and rails thinner
-there (`ZOOMED_OUT_SCALE` in `frontend/src/stressStyle.js`), never with a
-casing edge, a rail or an unpaved mark under a pixel.
+there (`ZOOMED_OUT_WIDTHS` in `frontend/src/stressStyle.js`). A path's dark edge is half a pixel there, and
+its rail too below z10; other edges, and an unpaved mark, are never under a pixel.
 
 **Short bridges** (the orchestrator's decision, not the owner's, after the
 Grist Mill Trail's two wooden bridges left holes in a paved trail at z11). A

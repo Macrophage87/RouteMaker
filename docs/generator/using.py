@@ -478,7 +478,8 @@ sit in their own card on the right of the map, and the planner on the left keeps
 its settings and the Route button. </p>
 <p>On the map, the route line carries the name of each street or path it follows, in Plan, Go and
 rides. A white dot marks every mile along it (every kilometer in metric), and every fifth is a larger dot with its
-number, counted as the turn list counts; the dots show as you zoom in, the numbered ones sooner.</p>
+number, counted as the turn list counts; the dots show as you zoom in, the numbered ones sooner. Small arrows show
+which way the route runs, from zoom 11 (12 in metric), with more of them as you zoom in.</p>
 <p><strong>The chart in Plan.</strong> Click the elevation chart (or press Enter on it) to center the map there.
 Pick a stretch with the mouse, or Shift with the arrow keys, to see its miles, climb, steepest grade and worst
 stress; Escape or <strong>Clear</strong> lets it go. On a busy stretch (LTS 3 or more) or a steep one (5% or more),
@@ -693,7 +694,7 @@ numbers and half steps dashed as on the map, so it fits beside Elevation. On a m
 map color (green, blue, black or red, and brown unrated) with stones along both edges, {next_map("0.46.0", "brown for now and in the trail's blaze color from the next map update", "in the trail's blaze color, or brown with no blaze")}. An Avoid stretch keeps its
 magenta, and a stretch above LTS 3 shorter than 0.1 mi [160 m] is drawn the ribbon's full height, over the lane and
 trail markings, so it stands out. Along its top and
-bottom edges run the map's rails: solid purple for a trail, teal blocks for a protected bike lane and dots for a painted
+bottom edges run the map's rails: solid purple (pale violet on the dark map) for a trail, teal (cyan there) blocks for a protected bike lane and dots for a painted
 one (a painted lane on an LTS 4 road is left off, as on the map). Off unless you turn them on, and kept on this device. On a short screen or with Large text
 there may not be room for every graph that is on: the graphs are then drawn as slim strips, each with a mark for its
 name and no height axis, and where even the turns' strip has no room the turns are drawn on the ribbon itself. Where
@@ -892,7 +893,9 @@ sights and trails. Each has its own key. Press and hold a road (or right-click i
 level.</p>
 {fig.USE_LAYERS}<h3>The map key</h3>
 <p>In Go, Layers opens with a short <strong>Map key</strong> in plain words: the stress levels, from "Calm:
-comfortable for everyone" to "Best avoided", and a Metro station's dot, colored by its line. Tap a level
+comfortable for everyone" to "Best avoided". From zoom 15 the right half of a level's swatch is its half step. Under
+them, to read and not to tap, are the edges of an off-road path, a protected and a painted bike lane, and a Metro
+station's dot, colored by its line. Tap a level
 in the key to fade it on the map so the rest stand out; tap it again or <strong>Show all</strong> to bring it back.
 In Plan, stress, surface and bike facilities are separate filters, each with its own <strong>Show all</strong>.
 Hold a row (or Ctrl-click it) to show only that one. The mountain-bike trails' key in Layers works the same way.
@@ -910,18 +913,21 @@ Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 an
 the Capital Crescent, the Metropolitan Branch Trail and the W&amp;OD, and roads closed to cars at set
 times. They show from the map's widest zoom, drawn above its main roads. The
 busiest bike corridors and long calm streets show there too, the long trails are named from zoom 10,
-and the well-known corridors at zoom 10 and 11. A busier bikeshare street that is not a path, a protected lane,
+and the well-known corridors at zoom 10 and 11. Further out than zoom 10, only named trails, the busiest
+corridors and roads closed to cars at set times are drawn. A busier bikeshare street that is not a path, a protected lane,
 a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear. From zoom 12 the other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
 In a city the map builds up as a road map does for cars. Off-road paths, protected lanes, the busier
 <a href="/about/stress.html#popular">popular bike corridors</a> and long calm streets come first, at zoom 12.
 Painted lanes and the other corridors follow at zoom 13. Every other street and busy road waits for
-zoom 14 (most sidewalks show only on a route that rides them), and the base map still shows the streets until then.
+zoom 14 (most sidewalks show only on a route that rides them, but one that carries a trail's name, such as Key
+Bridge's, is drawn), and the base map still shows the streets until then.
 The network also joins up. At zoom 10 and 11 the calmest streets between the
 trails, and the minor trails that join them, show with the long trails, and stray bits under a mile long that
 join nothing are left off at zoom 11 and below. From zoom 12 a short street or two (up to about 650 ft [200 m]) linking two bike
 lanes or paths, a calm street joining a short bit of lane or path to the rest, and a single busy block (up to
 about 820 ft [250 m]) in a street drawn at zoom 12 or 13 show from zoom 12, while a short bit that joins
-nothing and a dead end such as a cul-de-sac wait for zoom 14. On- and off-ramps wait for zoom 14 everywhere
+nothing and a dead end such as a cul-de-sac wait for zoom 14. A calm dead end with no bike lane or path stays
+thinner and paler until zoom 16 (not with High contrast). On- and off-ramps wait for zoom 14 everywhere
 unless they have a bike lane or path or are a popular corridor.
 Where lines cross, the calmer way is drawn on top.</li>
 <li><strong>Steep grade marks</strong> (in the Traffic stress section): on Mass Ride, where this section is titled "Riders per minute at 6 to 8 mph (10 to 13 km/h)", and on Calm, Cargo, Tandem and E-bike, this section's key also has the route's <strong>steep grade</strong>
@@ -930,7 +936,7 @@ downhill only), with a
 ramp that rises left to right for uphill and falls for downhill in the direction you ride. From zoom 13 the
 grade shows beside it, such as "+9%" or "-6%" (<a href="/about/routing.html#steep">Steep grades</a>).</li>
 <li><strong>Water and restrooms</strong>: drinking fountains and taps (with untreated water marked),
-flush and portable restrooms, and bike repair stands, from street zoom; and bike racks, pink squares with
+restrooms, with the standard sign (a portable or pit toilet is a green box), and bike repair stands, from street zoom; and bike racks, pink squares with
 a U-shaped rack, from zoom 17 (a couple of blocks across); the three racks Go pins near an end you picked show at any zoom.
 In DC the racks are DDOT's public bike racks, and in
 Baltimore the Baltimore City Department of Transportation's (its installed racks, scooter corrals with bike racks and
@@ -942,9 +948,9 @@ within 50 ft [15 m] of a restroom shows as part of that restroom, unless it has 
 and restroom icons draw just over the route's line. The route's
 list names all the water and restrooms near your route, and Repair, in Go's More, lists the nearest
 stands.</li>
-<li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations and, close in, bus stops, with closed stations struck through and elevator
+<li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10 and bus stops from zoom 16, with closed stations struck through and elevator
 outages on the station icons. A MARC station's card gives the next scheduled train each way, and names its line,
-such as Penn Line. Other rail stations are diamonds in their lines' colors; close in, bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
+such as Penn Line. Other rail stations are diamonds in their lines' colors; bus stops show a bus. Commuter bus stops are violet and show only fully zoomed in.
 Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. MARC and VRE cards have a <strong>Timetable</strong> of today's
 remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: Capital Bikeshare docks, with the bikes, e-bikes and room
@@ -988,7 +994,8 @@ without sending. Each card maps its spot.</li>
 <li>A long DDOT road-closure permit shows as a spot asking <strong>Is this road closed?</strong> ("Fully open", "Debris, no
 delays", "Open, with delays" or "Fully closed"); an admin confirms a "Fully closed" before routes change.</li>
 <li><strong>Closures</strong> in force now show on the map from zoom 12 even with no route (a route's own
-closures show at any zoom): red where a road or path is closed, orange where a bike lane is blocked or construction can be ridden past. Each leaves the map
+closures show at any zoom): red where a road or path is closed, orange where a bike lane is blocked or construction can be ridden past. Signs that would
+overlap join into one with a count, the most serious on top; tap it for the list, or zoom in to part them. Each leaves the map
 once it ends. DDOT's (the District Department of Transportation's) permits and planned work by DDOT, DC Water and WSSC Water
 (the Washington Suburban Sanitary Commission) {c("protrack")} show only with
 Potential closures on, as a dashed line marked by a barrier on a dashed ring with a question mark. More:

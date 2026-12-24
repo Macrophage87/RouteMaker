@@ -1801,11 +1801,10 @@ export const isMtbTrail = ["==", ["get", "mtb"], true];
  * edge every mountain-bike trail has (MTB_HALO), with a small brown ring for its sign (MTB_SIGN).
  * Until v0.6.0 this was a 1.5 px line of fine dots with no edge, which the owner could hardly
  * see (2026-10-12: "Mountain bike trails seem plotted but don't show up very well"); it is now as
- * wide as a level's line. #5f6368 is 3.5:1 or more from every surface of the light base map (the
- * lowest, scrub's green, 3.54:1; parks' 3.57:1; white roads 6.05:1; mtbTrail.test.ts holds 3:1)
- * and 6.05:1 on its white edge, and it is not a stress colour in any palette. With the
- * accessibility switch on (`strong`) the line is wider and darker (#4b5260, the panels' muted
- * text, 4.59:1 or more). The legend's swatch draws it on the base map's earth colour
+ * wide as a level's line. #7a5536 is 3.8:1 or more from every surface of the light base map (the
+ * lowest, water, 3.83:1; parks' 3.86:1; white roads 6.60:1; mtbTrail.test.ts holds 3:1)
+ * and 6.60:1 on its white edge, and it is not a stress colour in any palette. With the
+ * accessibility switch on (`strong`) the line is wider and darker (#5e3f26, 5.49:1 or more). The legend's swatch draws it on the base map's earth colour
  * (`legendGround`), so it reads as on the map in a dark panel too.
  */
 export const MTB_TRAIL = {
