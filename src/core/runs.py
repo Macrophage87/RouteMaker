@@ -289,13 +289,36 @@ def deployment_epoch():
 
     A fresh deployment still does not page in its first minute: `migrate` ran a
     moment ago, no run row is older, so the epoch is a moment ago and every
-    window is still open. What it does not do is give a task *newly added* to
-    `STALE_AFTER` a grace period of its own on an old deployment - it is named
-    on the first tick until it succeeds once, which is one alert that clears
-    itself rather than a silence.
+    window is still open. A task *newly added* to an old deployment is measured
+    from its own first sighting instead (`first_seen_at`).
     """
     candidates = [moment for moment in (first_run_at(), migrations_applied_at()) if moment]
     return min(candidates) if candidates else None
+
+
+def scheduled_task_names() -> set[str]:
+    """The tasks the worker's schedule queues (`@app.periodic`). Imported lazily, like
+    `job_budgets`: `config.procrastinate` imports this module back."""
+    from config.procrastinate import app
+
+    return {name for name, _ in app.periodic_registry.periodic_tasks}
+
+
+def first_seen_at(task: str):
+    """When `task` was first seen here: its oldest run row or queued job, or None.
+
+    A scheduled task is queued at its first tick, so a task added in a release has
+    nothing here until that tick comes (2026-12-23: `refresh_transit_schedule`, new
+    that day, was named stale before its first 05:17 run)."""
+    from django.db.models import Min
+    from procrastinate.contrib.django.models import ProcrastinateEvent
+
+    seen = [
+        ScheduledRun.objects.filter(task=task).aggregate(at=Min("started_at"))["at"],
+        ProcrastinateEvent.objects.filter(job__task_name=task).aggregate(at=Min("at"))["at"],
+    ]
+    seen = [moment for moment in seen if moment]
+    return min(seen) if seen else None
 
 
 def stale_tasks(now=None) -> list[str]:
@@ -338,14 +361,22 @@ def stale_task_details(now=None) -> list[dict]:
     set the rebuild is paused whatever its rows say (`paused_by_setting`): the beta runs
     no rebuild worker, so its tick never runs and writes no row.
 
+    A task that has never succeeded is measured from its first sighting (`first_seen_at`),
+    so a task added in a release is not stale before its own window has passed; one on
+    the schedule and never seen has not had its first tick, and is not stale. The cost: a
+    worker still running code without the task never queues it, and nothing says so.
+
     What this does not do is excuse a task that is never registered at all. The
     windows keep running from the epoch, so a task missing from the worker's
     schedule is stale as soon as its own window has passed - eight days for the
     rebuild, ten minutes for the heartbeat - which is the same lateness any
-    other silent failure gets.
+    other silent failure gets. Nor a deployment where nothing has ever run: every
+    task is measured from the epoch there.
     """
     now = now or timezone.now()
     started = deployment_epoch()
+    ran_here = first_run_at() is not None
+    scheduled = None
     stale = []
     for task, window in STALE_AFTER.items():
         # Paused first (355), so the success/epoch branches below stay one if/else
@@ -359,7 +390,14 @@ def stale_task_details(now=None) -> list[dict]:
                 continue
         else:
             age = None
-            if started is None or (now - started).total_seconds() < window:
+            seen = first_seen_at(task)
+            if seen is None and ran_here:
+                if scheduled is None:
+                    scheduled = scheduled_task_names()
+                if task in scheduled:
+                    continue  # its first tick has not come yet
+            since = max(filter(None, (seen, started)), default=None)
+            if since is None or (now - since).total_seconds() < window:
                 continue
         stale.append(
             {
@@ -908,7 +946,26 @@ def requeue_killed_backup(now=None) -> dict | None:
     return None
 
 
-def failed_job_count() -> int:
+def _failed_job_rows(current: bool):
+    """Failed jobs; with `current`, only those whose task has not succeeded since.
+
+    A periodic task's next tick is its retry, so a failure it has succeeded after
+    is history: the operations page still lists it, the alert does not (2026-12-23:
+    eight old `refresh_dc_closures` failures in an alert about a lost backup)."""
+    from django.db.models import Exists, OuterRef, Subquery
+    from procrastinate.contrib.django.models import ProcrastinateEvent, ProcrastinateJob
+
+    rows = ProcrastinateJob.objects.filter(status="failed")
+    if not current:
+        return rows
+    failed_at = ProcrastinateEvent.objects.filter(job=OuterRef("pk")).order_by("-at").values("at")
+    later = ScheduledRun.objects.filter(
+        task=OuterRef("task_name"), succeeded=True, started_at__gt=OuterRef("failed_at")
+    )
+    return rows.annotate(failed_at=Subquery(failed_at[:1])).exclude(Exists(later))
+
+
+def failed_job_count(current: bool = False) -> int:
     """How many jobs are in a failed state, not how many are being shown.
 
     `failed_jobs` truncates, and a surface that reports the length of a
@@ -916,12 +973,10 @@ def failed_job_count() -> int:
     alert said "25 failed job(s)" every time, which reads as a number that has
     stopped moving.
     """
-    from procrastinate.contrib.django.models import ProcrastinateJob
-
-    return ProcrastinateJob.objects.filter(status="failed").count()
+    return _failed_job_rows(current).count()
 
 
-def failed_jobs(limit: int = 50):
+def failed_jobs(limit: int = 50, current: bool = False):
     """Recent Procrastinate jobs in a failed state, newest first.
 
     The plan's "failed jobs appear on an admin page and alert after the final
@@ -935,10 +990,9 @@ def failed_jobs(limit: int = 50):
     from the row an operator is looking at.
     """
     from django.db.models import Max
-    from procrastinate.contrib.django.models import ProcrastinateJob
 
     return list(
-        ProcrastinateJob.objects.filter(status="failed")
+        _failed_job_rows(current)
         .annotate(last_event_at=Max("procrastinateevent__at"))
         .order_by("-id")[:limit]
     )
