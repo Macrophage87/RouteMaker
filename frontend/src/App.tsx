@@ -6336,9 +6336,9 @@ export function App() {
       }
       return;
     }
+    if (sharedFollow) autoStartBy.current ||= Date.now() + 30_000;
     unlockVoiceOnTap.current();
     if (sharedFollow) {
-      autoStartBy.current ||= Date.now() + 30_000;
       startRideNoted(keyless ? BROADCAST_NO_KEY : BROADCAST_FOLLOWING);
       // No join sheet for a link without its key: it would say what the note says, and mark the ride's sheet shown,
       // so the leader's link sent again with its key would open without one.
