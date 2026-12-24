@@ -177,7 +177,7 @@ function mergeWays(arrivals: readonly CountedArrival[], scheduled: readonly Stat
 }
 
 /**
- * One system's live arrivals at a stop as the boarding card's trains (lib/onBoard.ts liveForBoarding): minutes as the
+ * One system's live arrivals at a stop as the boarding card's trains (lib/liveBoarding.ts liveForBoarding): minutes as the
  * server counted them. One whose way the feed does not say is left out, but for a bus with one way here (mergeWays).
  */
 export function arrivalTrains(times: StationTimes, system: string, bus: boolean): { line: string; toward: string; minutes: number[] }[] {

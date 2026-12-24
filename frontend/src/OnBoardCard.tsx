@@ -5,7 +5,8 @@
  * and the stop to get off are said through the ride's outputs, never by this card.
  */
 import { Fragment, useEffect, useState } from "react";
-import { boardingGroups, lineBadge, liveNextText, moreStopsText, type LiveTrain, onBoardCardRows, onBoardSecondsLeft, onBoardSecondsTo, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./lib/onBoard.ts";
+import { boardingGroups, lineBadge, moreStopsText, onBoardCardRows, onBoardSecondsLeft, onBoardSecondsTo, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./lib/onBoard.ts";
+import { liveNextText, type LiveTrain } from "./lib/liveBoarding.ts";
 import { arrivalClock } from "./lib/arrival.ts";
 import { formatDuration } from "./lib/format.ts";
 import { formatDurationSpoken } from "./lib/spokenFigures.ts";

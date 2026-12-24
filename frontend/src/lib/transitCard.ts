@@ -7,7 +7,8 @@
  */
 import { formatDistance, formatDuration } from "./format.ts";
 import { t } from "./i18n.ts";
-import { boardingGroups, laterDepartureText, liveForBoarding, liveNextText, nextDepartureText, onBoardSecondsLeft, stopsLeftText, type LiveTrain, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
+import { boardingGroups, laterDepartureText, nextDepartureText, onBoardSecondsLeft, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
+import { liveForBoarding, liveNextText, type LiveTrain } from "./liveBoarding.ts";
 import type { OnwardPart, OnwardState } from "./onward.ts";
 import type { TurnCard } from "./turnCard.ts";
 
