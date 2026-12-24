@@ -6,8 +6,9 @@ import { readFileSync } from "node:fs";
 import type { TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import type { RideFix } from "./navigate.ts";
-import { CARD_STOPS_AHEAD, DWELL_S, STALE_MS, boardingGroups, moreStopsText, onBoardCardRows, onBoardWhere, lineColour, onBoardFeatures, onBoardPath, onBoardSecondsLeft, onBoardSecondsTo, laterDepartureText, lineBadge, liveForBoarding, liveNextText, lowPowerOnBoard, nextDepartureText, onBoardLeg, onBoardRows, onBoardStart, onBoardStep, stopsLeftText, type OnBoardState } from "./onBoard.ts";
-import { gpsQuietHere, onwardOf, onwardStart, onwardStep, onwardWhere, type OnwardPart } from "./onward.ts";
+import { CARD_STOPS_AHEAD, DWELL_S, STALE_MS, boardingGroups, moreStopsText, onBoardCardRows, onBoardWhere, lineColour, onBoardFeatures, onBoardPath, onBoardSecondsLeft, onBoardSecondsTo, laterDepartureText, lineBadge, liveForBoarding, liveNextText, lowPowerOnBoard, nextDepartureText, offLeg, onBoardLeg, onBoardRows, onBoardStart, onBoardStep, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
+import { gpsQuietHere, onwardOf, onwardStart, onwardStep, onwardWhere, walkLeft, type OnwardPart } from "./onward.ts";
+import { walkStart } from "./walkCues.ts";
 import { arrivalClock } from "./arrival.ts";
 import { englishOf, setCatalogForTest, setLanguageForTest } from "./i18n.ts";
 import { rideWhere, walkPart } from "./onward.ts";
@@ -217,6 +218,89 @@ test("a walk not seen to end (no GPS on the way down) hands over after its plann
   assert.equal(onwardStep(parts, s, 200_000, null, "full").state.index, 0);
   assert.equal(onwardStep(parts, s, (180 * 1.5 + 180) * 1000 + 1, null, "full").state.index, 1);
   assert.equal(onwardStep(parts, s, 60_000, fix(north(30), 250, 60_000), "full").state.index, 1);
+});
+
+const stepOf = (mode: string, extra: Partial<TransitStep> = {}): TransitStep => ({ mode, text: `${mode}.`, seconds: 180, wait_s: 0, to: null, lines: [], with_bike: false, route_line: false, coordinates: [], turns: [], ...extra }) as TransitStep;
+const BUS: TransitStep = { ...STEP, mode: "bus", lines: ["D80"], stops: [6400, 6800, 7200].map((m, i) => ({ name: `Bus ${i}`, point: north(m), after_s: i * 60 })), coordinates: [north(6400), north(6800), north(7200)] };
+/** The train, 400 m of walk with a crossing 100 m short of the bus, the bus, and a last walk. */
+const TO_BUS = onwardOf(
+  [stepOf("walk", { route_line: true }), stepOf("enter", { seconds: 120 }), STEP, stepOf("exit"), stepOf("walk", { text: "Walk 4 min to the stop at Bus 0.", to: "the stop at Bus 0", coordinates: [north(6000), north(6400)], turns: [{ movement: "cross", street: "K Street", control: "signal", busy: false, slip: false, point: north(6300) }] as never }), BUS, stepOf("walk", { coordinates: [north(7200), north(7500)] })],
+  0,
+);
+
+test("the walk to a bus stop on good fixes goes on to the stop, its last crossing said; the stop is named", () => {
+  let s = { ...onwardStart(TO_BUS, 0), index: 1, walk: walkStart() };
+  assert.equal((TO_BUS[1] as { said?: string }).said, "Walk 4 min to the stop at Bus 0.");
+  const said: string[] = [];
+  for (let m = 6000, at = 1000; m <= 6365; m += 5, at += 4000) {
+    const out = onwardStep(TO_BUS, s, at, fix(north(m), 8, at), "full");
+    if (m < 6360) assert.equal(out.state.index, 1, `${m} m`);
+    s = out.state as typeof s;
+    said.push(...out.events.map((e) => e.spoken));
+    if (m === 6340) assert.match(walkLeft(TO_BUS, s)!, /^Walk to the stop at Bus 0, 200 ft \(6\d m\)\.$/);
+  }
+  assert.equal(s.index, 2);
+  assert.ok(said.includes("Cross K Street at the signal."), said.join("|"));
+});
+
+test("with no fix below ground, the way into the station counts before the train's planned wait", () => {
+  assert.equal(TO_BUS[0].kind === "transit" && TO_BUS[0].leg.waitS, (STEP.wait_s ?? 0) + 120);
+  // The bus is boarded at the curb: its own wait alone.
+  assert.equal(TO_BUS[2].kind === "transit" && TO_BUS[2].leg.waitS, BUS.wait_s);
+});
+
+test("a missed stop on good fixes is said once, and no walk is over meanwhile by its time", () => {
+  let s = { ...onwardStart(TO_BUS, 0), index: 1, walk: walkStart() };
+  const missed: string[] = [];
+  // Rode on past Union Station, 1.2 km the other side of the walk, for 20 minutes.
+  for (let at = 1000; at <= 1_200_000; at += 5000) {
+    const out = onwardStep(TO_BUS, s, at, fix(north(7600), 8, at), "full");
+    s = out.state as typeof s;
+    if (out.missed) missed.push(out.missed);
+  }
+  assert.equal(s.index, 1);
+  assert.deepEqual(missed, ["Union Station seems to be past. Get off and go back, or end this trip and plan again."]);
+  // At the stop, near the walk, on a rough fix, or for a moment: nothing.
+  const quiet = (point: LonLat, accuracy: number, n: number) => {
+    let q = { ...onwardStart(TO_BUS, 0), index: 1, walk: walkStart() };
+    let heard = 0;
+    for (let i = 0; i < n; i += 1) {
+      const out = onwardStep(TO_BUS, q, 1000 + i * 5000, fix(point, accuracy, 1000 + i * 5000), "full");
+      q = out.state as typeof q;
+      heard += out.missed ? 1 : 0;
+    }
+    return heard;
+  };
+  assert.equal(quiet(north(5800), 8, 10), 0);
+  assert.equal(quiet([-77.003, 38.9 + 6200 / 111_195], 8, 10), 0);
+  assert.equal(quiet(north(7600), 300, 10), 0);
+  assert.equal(quiet(north(7600), 8, 2), 0);
+});
+
+test("off the train early: the stop not reached yet is said, and the bus never boarded is not ridden by the timetable", () => {
+  let s = { ...onwardStart(TO_BUS, 0), index: 1, walk: walkStart() };
+  let missed = "";
+  for (let at = 1000; at <= 30_000; at += 5000) {
+    const out = onwardStep(TO_BUS, s, at, fix(north(4800), 8, at), "full");
+    s = out.state as typeof s;
+    missed ||= out.missed ?? "";
+  }
+  assert.equal(missed, "You are not at Union Station yet. Go on to it, or end this trip and plan again.");
+  const bus = (TO_BUS[2] as { leg: OnBoardLeg }).leg;
+  let b = onBoardStart(0);
+  for (let at = 5000; at <= 3_600_000; at += 5000) b = onBoardStep(bus, b, at, fix(north(4800), 8, at)).state;
+  assert.equal(b.boardedAt, null);
+  // No good fix for STALE_MS: the timetable again.
+  b = onBoardStep(bus, b, 3_600_000 + STALE_MS + 1).state;
+  assert.equal(b.boardedAt, 3_600_000);
+});
+
+test("a line that bends far from the straight way between two stops is not off the ride: its track, or half the hop", () => {
+  const far = onBoardLeg({ ...STEP, stops: [0, 9000].map((m, i) => ({ name: `T${i}`, point: north(m), after_s: i * 600 })), coordinates: [] })!;
+  const bend: LonLat = [-76.97, 38.9 + 4500 / 111_195];
+  assert.equal(offLeg(far, bend), false);
+  assert.equal(offLeg({ ...far, track: [north(0), bend, north(9000)] }, bend), false);
+  assert.equal(offLeg({ ...far, track: [north(0), north(4500), north(9000)] }, bend), true);
 });
 
 test("waiting to board, the card's next departure: a timed one's minutes, a frequent one's interval (Stephen, 2026-11-03: \"7 min works fine\")", () => {
