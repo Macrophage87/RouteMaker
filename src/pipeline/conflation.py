@@ -1537,7 +1537,10 @@ def conflate_blocks(
             agrees = names_agree(way_name, feature.facts.name)
             if agrees is not True and (
                 view.has("required", at, way_id)
-                or feature.facts.agency in agency_roads.NAME_REQUIRED_AGENCIES
+                or (
+                    feature.facts.agency in agency_roads.NAME_REQUIRED_AGENCIES
+                    and not agency_roads.same_street_types(way_name, feature.facts.name)
+                )
             ):
                 continue
             if veto and agrees is False and (vetoed or not _freeway_block(feature)):
