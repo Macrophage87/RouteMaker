@@ -13570,8 +13570,12 @@ button.weather-lead.weather-lead-quiet {
 }
 
 .ride-card .points-body {
-  padding: 8px 8px 12px;
+  padding: 8px 4px 12px;
   border-top: 1px solid var(--border);
+}
+
+.ride-card .loop-ways {
+  flex-wrap: wrap;
 }
 
 .ride-card .points-section > .notice:not(.notice-empty) {
@@ -13580,7 +13584,6 @@ button.weather-lead.weather-lead-quiet {
 
 #ride-card-ways .loop-ways {
   display: flex;
-  flex-wrap: wrap;
   border-width: 1px 0 0;
   border-radius: 0;
 }
