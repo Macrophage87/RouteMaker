@@ -91,7 +91,7 @@ import {
 import { RestartStopsDialog } from "./RestartStopsDialog.tsx";
 import { RideStopCard } from "./RideStopCard.tsx";
 import { STOP_PIN_HINT } from "./rideStopPin.ts";
-import { STOP_DETAILS_REGION, firstLine, nextStopButtonName, skippedSaid, stopOfCount } from "./lib/rideStopSpot.ts";
+import { STOP_DETAILS_REGION, firstLine, nextStopButtonName, skippedSaid, stopOfCount, stopsSkippedSaid } from "./lib/rideStopSpot.ts";
 import { StartFirstDialog } from "./StartFirstDialog.tsx";
 import { SuddenClosureDialog, type SuddenAsk } from "./SuddenClosureDialog.tsx";
 import { REMIND_M, WATCH_MS, closedAheadSaid, closuresStamp, lineFromIndex, newWatchState, watchStep, watchedOf, type Watched } from "./lib/closureWatch.ts";
@@ -849,15 +849,10 @@ export function LiveRegion({ said, urgent }: { said: { text: string; count: numb
   );
 }
 
-
-/** The way back to the planned route, said: "The planned route is 300 feet to the left." */
-/** Said off a fixed route, before the way back: it is not re-routed (the review of #191). */
-export const FIXED_SAID = t("This route does not change unless you press Reroute.");
-/** Said with the new route a rider off a fixed one asked for. */
-const NOT_PLANNED_SAID = t("This is no longer the planned route.");
 /** Off a fixed route, the way back is said again after this far. Our default, unmeasured. */
 const BACK_AGAIN_M = 200;
 
+/** The way back to the planned route, said: "The planned route is 300 feet to the left." */
 function wayBackSaid(back: { metres: number; direction: string; street?: string | null }): string {
   const where = t("The planned route is {distance} to the {direction}.", { distance: spokenDistance(back.metres), direction: back.direction });
   // Its street where it has a name (backlog 2026-11-12, area 08 item 1), so a rider with no signal knows what to look for.
@@ -1707,8 +1702,10 @@ export function RideMode({
           return text;
         });
       announcer.current?.say(event.spoken, event.urgent, event.after, again, cueMark(event), !event.urgent && !!event.cue && isWarning(event.cue));
+      // Which way to walk is on no card: shown too.
+      if (event.kind === "way") showToast(event.spoken);
     }
-  }, [markedCue]);
+  }, [markedCue, showToast]);
   // A note about the ride itself (no GPS, the screen may sleep, paused): said once, politely, through the
   // rider's outputs, and through the polite region with "neither" chosen, since it changes what the rider
   // must do. Not with the voice as well: a screen reader on "voice" heard it twice (review RIDE-10).
@@ -2086,8 +2083,6 @@ export function RideMode({
         press.outcome = note === REPLAN_REJOIN ? "rejoin" : "found";
         if (press.outcome === "found" && !turned && sameLine(found.geometry.coordinates, press.before.geometry.coordinates)) note = EASE_SAME[press.which];
       }
-      // Asked for on a fixed route: the rider is on one of their own now, unless it only leads back.
-      if (fixedRef.current && note !== REPLAN_REJOIN && !rough) note = `${note} ${NOT_PLANNED_SAID}`;
       const model = modelOf(found, points);
       modelRef.current = model;
       // A route that rides a dirt trail is not the rider on one: that is set as they ride it (onFix, rodeDirt).
@@ -2537,9 +2532,7 @@ export function RideMode({
         restartOpen.current = false;
         restartAt.current = null;
         setRestart(null);
-        const skipped = restartList.current.filter((stop) => stop.passed);
-        // Too many to name: their number.
-        notify(skipped.length > 3 ? restartSaid(restartList.current) : skipped.map(skippedSaid).join(" "));
+        notify(stopsSkippedSaid(restartList.current.filter((stop) => stop.passed)));
       }
       const auto = !keepRef.current && !fixedRef.current && !restartOpen.current;
       // Walking to the dock, nothing is placed on the line or taken as off route (lib/rideTrip.ts).
@@ -2664,8 +2657,8 @@ export function RideMode({
       if (!fixedRef.current || !out.state.off) backAt.current = null;
       else if (out.events.some((e) => e.kind === "off-route")) {
         backAt.current = { point: fix.point, wrong: wrongWay(out.state) };
-        // The wrong way was said as such (step).
-        if (!backAt.current.wrong) announcer.current?.answer(`${FIXED_SAID} ${backSaid(modelRef.current, out.state)}`);
+        // After "Off the planned route." (say, above); the wrong way was said as such (step).
+        if (!backAt.current.wrong) announcer.current?.answer(backSaid(modelRef.current, out.state));
       } else if (backAt.current && prefsRef.current.verbosity === "full" && fix.accuracyM <= OFF_SURE_M) {
         const wrong = wrongWay(out.state);
         if (haversineM(backAt.current.point, fix.point) >= BACK_AGAIN_M || (wrong && !backAt.current.wrong)) {
@@ -5135,7 +5128,7 @@ export function RideMode({
           // next first; a list a screen reader reads as one, with no control of its own.
           <div className="cue-sheet">
             <p id={cueSheetId} className="cue-then">
-              {t("Turns from where GPS was last good:")}
+              {t("Turns after your last good GPS:")}
             </p>
             <ol className="cue-sheet-list" aria-labelledby={cueSheetId}>
               {/* Three short rows on screen (distance · turn · street, the UI review 2026-10-28); each row's whole

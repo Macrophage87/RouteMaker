@@ -1295,15 +1295,15 @@ export function rideModel(
     const card = { head: withoutFullStop(FOLLOW_MAP), rest: noDirections(formatDistance(toM - fromM)) };
     cues.push({ ...bare, index: 0, kind: "onto", atM: Math.max(fromM, Math.min(2, lengthM)), text: `${card.rest} ${FOLLOW_MAP}`, card: { ...card, said: `${card.rest} ${FOLLOW_MAP}` }, drawnM: toM - fromM, street: null, severity: null });
   }
-  // The hazards riders marked on the Mass Ride map (`mass_hazards`), said ahead as the road's own are.
+  // The hazards riders marked on the Mass Ride map (`mass_hazards`), said ahead as the road's own are, without the riders' reason.
   for (const span of route.mass_hazards ?? []) {
-    const road = /^an unnamed road$/i.test(span.road) ? t("an unnamed road") : span.road;
-    cues.push({ ...bare, index: 0, kind: "hazard", atM: toLine(span.from_m), text: t("Riders have had problems on {road}: {reason}", { road, reason: span.reason }), street: span.road, severity: span.level === "warning" ? "red" : "orange", source: "hazard" });
+    const text = /^an unnamed road$/i.test(span.road) ? t("Rider-marked hazard.") : t("Rider-marked hazard on {road}.", { road: span.road });
+    cues.push({ ...bare, index: 0, kind: "hazard", atM: toLine(span.from_m), text, street: span.road, severity: span.level === "warning" ? "red" : "orange", source: "hazard" });
   }
   // A file followed exactly against one-way traffic: the API names the streets, not where on each, so at the first of it.
   for (const { name } of route.follows_exactly ? (route.against_traffic ?? []) : []) {
     const atM = stretches.find((s) => name && s.street === name)?.fromM ?? 0;
-    cues.push({ ...bare, index: 0, kind: "hazard", atM: Math.max(atM, Math.min(2, lengthM)), text: t("Part of {street} is against one-way traffic. Take care.", { street: name ?? t("the route") }), street: name, severity: "red", source: "hazard" });
+    cues.push({ ...bare, index: 0, kind: "hazard", atM: Math.max(atM, Math.min(2, lengthM)), text: t("Part of {street} is one-way against you.", { street: name ?? t("the route") }), street: name, severity: "red", source: "hazard" });
   }
   // A crossing is inside its stretch, so an entry after the stretch (a junction, a walk) can come before it: the cues
   // in order along the line, which `step` reads them in.
@@ -2088,7 +2088,7 @@ export const OFF_ROUTE_SAID = t("Off the planned route. Finding a new way.");
 export const OFF_ROUTE_KEPT_SAID = t("Off the planned route.");
 export const BACK_ON_ROUTE_SAID = t("Back on the planned route.");
 /** Riding back along the route: said as such, with what to do where no new way is looked for. */
-export const WRONG_WAY_SAID = t("You are going the wrong way on this route.");
+export const WRONG_WAY_SAID = t("Wrong way on this route.");
 export const TURN_BACK = `${WRONG_WAY_SAID} ${t("Make a U-turn.")}`;
 
 /** Off the route by riding back along it, and still on its line. */
