@@ -3423,8 +3423,8 @@ and the swap again. It costs one of the job's retries and nothing else.
 killed when the budget ran out):
 
 - **Before the swap, and this attempt wrote at least one new checkpoint that builds on the
-  job's earlier work** (the classification checkpoint or a graph's: "Rebuild checkpoints",
-  below): the job is **retried**, and the retry resumes from what was written. Each attempt
+  job's earlier work** (a save point, the classification checkpoint or a graph's: "Rebuild
+  checkpoints", below): the job is **retried**, and the retry resumes from what was written. Each attempt
   gets the whole budget again, so a slow run's total time can grow past one budget
   (OWNER-DECISIONS 459a: "Yes, let it increase"). The log says
   `... so it is retried and resumes from them (timeout retry 1 of at most 2 for job N)`.
@@ -3436,7 +3436,7 @@ killed when the budget ran out):
   the third is abandoned with "This job's timeout retries are used up". So a job spends at
   most three budgets running out of time (24 hours at the default, 69 at the maximum).
 - **Before the swap, and this attempt wrote no new checkpoint** (it reused everything it
-  was given and still ran out, or ran out before the classification finished, or
+  was given and still ran out, or ran out before the first save point, or
   `REBUILD_CHECKPOINTS=0`): **abandoned**, as before. A retry would repeat the same work
   in the same budget. The alert says "This attempt wrote no new checkpoint".
 - **A command's own time limit** (the closure gate's two-minute `valhalla_service` read in
@@ -3862,8 +3862,10 @@ mechanism) and `pipeline.run` (the wiring).
 
 ```
 FETCH_EXTRACT  LOAD_REFERENCE_DATA  ELEVATION  CONFLATE_VOLUME  CLASSIFY_STRESS
-TAG_JURISDICTIONS  APPLY_OVERRIDES  INSERT_BORDER_NODES  INJECT_TAGS
-WRITE_SEGMENTS  VALIDATE_SEGMENTS   [classification checkpoint]
+TAG_JURISDICTIONS  APPLY_OVERRIDES  INSERT_BORDER_NODES   [overrides save point]
+INJECT_TAGS [facilities save point, before the variant extracts]
+WRITE_SEGMENTS [segments save point, then each derive step recorded as it ends]
+VALIDATE_SEGMENTS   [classification checkpoint]
 BUILD_TILES [a checkpoint after each graph]   VALIDATE_TILES
 SWAP  RECONCILE
 ```
@@ -3904,8 +3906,8 @@ street, the owner's stretches and `fixtures/known-roads`) that comes out at anot
 logged as `owner's call not met (listed for the raters)` and the build goes on (the owner,
 2026-11-14: "My calls were because the old metrics were way off. These aren't");
 `REBUILD_OWNER_CALLS_REFUSE=1` in `.env` refuses it instead. A stretch with no rows left
-refuses the build either way. A segment failure now costs the 2.5 hours up to INJECT_TAGS
-instead of that plus the whole tile stage: job 8023's calm-run failure, found after the
+refuses the build either way. A segment failure no longer costs the
+tile stage as well: job 8023's calm-run failure, found after the
 tiles in attempt 3, is found in attempt 1. An alert now says
 `rebuild failed at stage validate_segments` or `... validate_tiles`.
 
@@ -3978,6 +3980,27 @@ jurisdiction table`) and inserts no border nodes, as it always did there.
 
 ### What is kept
 
+- **Three save points before the classification** (the owner, 2026-12-24: "make sure that we
+  make these large builds spot capable, so we can redo if anything gets taken back"), each a
+  manifest `<DATA_ROOT>/rebuild/checkpoint/<name>.json` written last, with its own files in
+  `checkpoint/<name>/`:
+  - `overrides`, after INSERT_BORDER_NODES, and `facilities`, in INJECT_TAGS once the
+    facility classes are decided: the in-memory classification (`context.pickle.gz`,
+    `pipeline.context_store`) and the named places. They need no staging schema: a resume
+    makes it again.
+  - `segments`, in WRITE_SEGMENTS once the rows and indexes are in and the checks that read
+    memory have passed: the staging schema, the variant extracts, and `state.json` (what
+    the later steps and checks need of memory). Each of the nine SQL steps after it (trail
+    runs, calm runs, bikeshare corridors, the bike network and so on) commits its rows
+    together with its own row in the staging table `rebuild_step`, so a kill part way takes
+    the step's work back whole and a resume runs only the steps with no row. The table is
+    dropped at the swap.
+
+  Each one deletes the one before it, and the classification checkpoint deletes the last, so
+  at most two are on disk at once, and only the classification checkpoint while the graphs are
+  built. One is not
+  written if it would leave less free than the variant extracts still need (the source's size
+  nine times over). `rebuild.log` gives each one's size and seconds.
 - **The classification checkpoint**, `<DATA_ROOT>/rebuild/checkpoint/classification.json`,
   written when VALIDATE_SEGMENTS passes, last and atomically (temporary file, fsync, rename,
   fsync of the directory). It names the build id and the job id; the size and SHA-256 of the
@@ -3994,7 +4017,15 @@ jurisdiction table`) and inserts no border nodes, as it always did there.
   below, the size and SHA-256 of `tiles.tar`, `admin.sqlite`, `tz_world.sqlite`, `build.log`
   and `build-config.json`, the build's seconds and `hash_seconds`.
 
-The checkpoints are **best effort**. An error while measuring or writing one (a dangling
+Every manifest has a `files` map (path under `DATA_ROOT`, size, SHA-256, mtime) of what it
+needs besides the source and merged extracts, for a copy to another machine. Before a
+manifest that names the staging schema, the schema's token is committed with
+`synchronous_commit = on` whatever the server's setting, which makes every earlier commit
+durable: a manifest never describes rows a power cut took back.
+
+The checkpoints are **best effort**. A save point that cannot be written is logged
+(`the <name> save point was not written; the rebuild goes on`) and the later ones are still
+tried. Any other error while measuring or writing one (a dangling
 file under the reference data, a full disk while writing a manifest, a database hiccup in
 the jurisdiction digest) is logged as `checkpoint bookkeeping failed while <what>; this
 attempt goes on and writes no further checkpoint`, and the rebuild carries on exactly as it
@@ -4029,7 +4060,9 @@ resumes it. With `--fresh` as well, the checkpoints are deleted first and nothin
 resumed. The timeout-retry count stays per job: a refired job starts with its own.
 
 And only if everything it depends on is measured again and matches. The classification
-checkpoint is checked in this order, and the first failure means a fresh start, logged as
+checkpoint, and each save point, is checked in this order (a save point's own files are hashed
+at step 4, before any is read; `overrides` and `facilities` have no step 5). The first failure
+means an earlier save point still on disk or, usually, a fresh start, logged as
 `not resuming the classification checkpoint: <why>` and said on the run row:
 
 1. the manifest parses and is this format version, and its job id is this job's, or it
@@ -4045,7 +4078,7 @@ checkpoint is checked in this order, and the first failure means a fresh start, 
    (`COVERAGE_BBOX`, `COVERAGE_POLYGON`, `SEGMENT_SCHEMA_STAGING`, the four `MASS_RIDE_DC_*`,
    and the sentinel numbers of the checks that need the in-memory classification);
 4. each variant extract has its recorded size and SHA-256;
-5. the staging schema exists, carries the token and has the recorded row counts (a schema
+5. the staging schema exists (for `segments`, with its `rebuild_step` table), carries the token and has the recorded row counts (a schema
    dropped, recreated empty, or renamed in by a rollback fails here).
 
 What is **not** in the fingerprint, on purpose: `REBUILD_TILE_CONCURRENCY` (a thread count
@@ -4080,8 +4113,13 @@ points at, and it must not be a symlink. A refusal by a guard is terminal.
 
 ### What a resumed attempt does
 
-It logs `resumed job 8408 build 20261009T080000Z: classification from <time>`, skips the
-stages from LOAD_REFERENCE_DATA through WRITE_SEGMENTS (never loading the ways), runs in
+From a save point it logs `resumed job 8408 build 20261009T080000Z: facilities from <time>` and
+runs the stages after it: INJECT_TAGS on from `overrides`, the variant extracts on from
+`facilities`, the derive steps not recorded done and then VALIDATE_SEGMENTS from `segments`.
+Its disk gate adds the room of the extracts still to write.
+
+From the classification checkpoint it logs
+`resumed job 8408 build 20261009T080000Z: classification from <time>`, skips the stages from LOAD_REFERENCE_DATA through WRITE_SEGMENTS (never loading the ways), runs in
 VALIDATE_SEGMENTS only the checks that read the staging schema and only if their numbers
 changed, runs the disk gate and ELEVATION, builds **only the graphs without a valid manifest**, runs
 VALIDATE_TILES on all five, and goes on to the swap. Its disk gate asks only for the room of
@@ -4100,7 +4138,7 @@ job's failed build included) is deleted, so it is not counted against the gate.
 A **failed** attempt's run row ends with what it kept and what the next attempt will do:
 `Checkpoints: graphs reused: none; built: standard, no-trail; 3 written by this attempt; the
 next attempt of job 8408 (a retry, or an unwedge_job requeue) resumes build 20261009T080000Z
-if its inputs are unchanged ...`, or `no classification checkpoint is kept, so a retry starts
+if its inputs are unchanged ...`, or `no checkpoint is kept, so a retry starts
 fresh`. A failure that
 is not retried (an abandoned job: validation, a timeout at its retry cap, a failure after
 the swap) says `this failure is final, so the job is not retried and nothing resumes it`
@@ -4230,31 +4268,10 @@ it, and report the reason the line gives.
 
 ### Not done (version 2, and what 459c needs)
 
-Resuming across jobs (`run_rebuild_now --resume`), sharing graphs between build ids, and
-checkpointing VALIDATE_TILES. OWNER-DECISIONS 459c plans the production rebuild on an AWS
-on-demand or spot instance (FOLLOWUP-CLOUD-REBUILD); a reclaimed spot instance resuming on a
-new one needs, beyond resuming across jobs:
-
-- **Content-only fingerprints.** The classification fingerprint compares both extracts'
-  mtimes, and the elevation digest is names, sizes and mtimes; a restore from S3 or a
-  snapshot rewrites mtimes, so nothing would be reused.
-- **The staging schema off the instance.** The classification checkpoint is tied to the
-  staging schema in this PostgreSQL by its comment token and row counts; a spot box with a
-  local database loses it. It needs a `pg_dump` of staging in the checkpoint, or the
-  database on the durable volume.
-- **A run id that survives a new instance.** Both manifests key on the Procrastinate job id.
-- **An upload after each manifest**, outputs first and the manifest last, to S3 or EBS, so
-  "written last" holds remotely.
-- **A handler for the two-minute spot interruption notice** that stops cleanly between
-  graphs.
-- **A durable volume sized** for one checkpointed build plus scratch (the resume gate's
-  formula above).
-
-The mechanism for bullets 1, 3 and 4 (validation by content, a run key, and a durable store
-with a local-directory implementation and publish and restore that hash every file) is
-`pipeline.checkpoint_store`; it is not wired into the rebuild yet, so nothing above changes.
-The staging schema (bullet 2) is slice 2 of docs/CLOUD-REBUILD-PLAN.md, which has the rest and
-the questions for the owner.
+Resuming across jobs without a run key, sharing graphs between build ids, checkpointing
+VALIDATE_TILES, keeping the timeout-retry count across boxes, and acting on the two-minute spot
+notice (too short to make another save point); a run does move to another machine (OWNER-DECISIONS
+459c), by the cloud scripts ("A run moved to another box", under "Rebuilding on the cloud box").
 
 ## Map areas: turning on Southwest Florida
 
@@ -10736,9 +10753,10 @@ scripts/cloud/import-result.sh <-- out/  8 graphs, staging schema dump        <-
 ```
 
 `scripts/cloud/launch.sh` runs the three from here with one command ("The launcher",
-below); "A run" is the same thing by hand. There are no S3 checkpoints. A run stopped by a spot
-reclaim can be run again on the standing on-demand box ("Two boxes: spot and on-demand", below),
-and this host stays the last fallback (its weekly rebuild is paused during active development).
+below); "A run" is the same thing by hand. The run's progress is copied to its `progress/` folder
+as it is made, so a run stopped by a spot reclaim goes on on the same box when AWS gives it back,
+or on another ("A run moved to another box", below). This host stays the last fallback (its weekly
+rebuild is paused during active development).
 
 ### One-time setup (the owner, in the AWS console)
 
@@ -10917,8 +10935,8 @@ the defaults, so build those here.
    home with `aws s3 cp RUN_URL/failed/<name> - | gunzip | less`, without starting the
    box. Any other failure after the fire sends the same two files. To try again, start the box and run the same command with
    `--refire`. The new job is fired without `--fresh`, under the same run key, so it
-   resumes what the failed job checkpointed (the classification once VALIDATE_SEGMENTS had
-   passed, then each finished graph) wherever the rebuild measures every input it depends
+   resumes what the failed job checkpointed (the furthest save point, then each finished graph)
+   wherever the rebuild measures every input it depends
    on as unchanged, and starts fresh wherever not; a late failure such as VALIDATE_TILES
    then costs the checks and VALIDATE_TILES, not the whole rebuild. The box keeps its
    database and its unpacked inputs across a refire, which is what makes them match. A refire
@@ -10939,7 +10957,8 @@ the defaults, so build those here.
    `box-rebuild.sh`, which stops `launch.sh --refire --fresh` with `box-rebuild: unknown
    option --fresh`; there, plain `--refire` starts fresh anyway. A job still unfinished after `--deadline-hours` (24) is given up on the
    same way, so a stuck run does not keep the box running. Before the rebuild is fired, a
-   failure leaves the box running for you to fix it.
+   failure leaves the box running for you to fix it (but not one while picking up another
+   box's progress, below: that powers off).
 
    **The box's budget and database settings.** The box sets the rebuild's budget per
    attempt, `REBUILD_TIMEOUT_S`, to the whole `--deadline-hours` (24 hours unless given,
@@ -11317,9 +11336,30 @@ once, in the console:
    `ssm:SendCommand` resources (the permissions below take a list).
 
 A run on the spot box that stops with no result names the same run on the on-demand box
-too, when one is set. It starts the rebuild over there: the inputs are in the bucket
-already, but the progress is on the spot box's disk. Only one box at a time on a run:
-stop the other (and any loop that resumes it) first.
+too, when one is set. The inputs and the progress are in the bucket already, so it goes on from
+the last save point there ("A run moved to another box", next). Give it the same options as the
+first (the printed command has them): `--census` or not is part of what a save point is checked
+against.
+
+**A run moved to another box.** AWS starts a stopped spot box again only in its own Availability
+Zone and as the same instance type
+([AWS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/interruption-behavior.html)), so a
+run's progress is kept off its disk (`scripts/cloud/box_progress.py`):
+
+- *The copy.* Once a minute, each new save point ("Rebuild checkpoints"), finished graph and dump
+  of the staging schema goes to `RUN_URL/progress/`. A failed copy is one `WARNING: progress not
+  copied to the bucket`, tried again; the build never waits. Emptied once the result is up, and by
+  `--refire --fresh`.
+- *The takeover.* `launch.sh --no-send --box on-demand RUN_URL`, or `box-rebuild.sh RUN_URL` on any
+  box with the role: it checks every sha256, says `picked up <save point> of build ...` and resumes
+  as a refire does. Damaged progress is one line, `starting fresh: ...` (a damaged graph is only
+  built again). If S3, the disk or the database fails it, it stops before the fire and powers off,
+  the progress still in the bucket: run the same command again.
+- *One box at a time.* `RUN_URL/owner.txt` names the box that has the run, the last one launched. The
+  other drops its `@reboot` line and powers off, sending nothing. Launch on it to give the run back.
+- *Made again, not moved:* the extras (`--contours`, `--photon`), the notes and the after-build work.
+- *Cost.* $0.02 a GB between us-east-1 and us-west-2 (AWS's price list, 2026-12-16): about $0.45 for
+  the 2026-12-23 build's 21 GB, and as much again for a takeover.
 
 **The sign-in can run out during a run.** The wait is hours, longer than an `aws login`
 session may last. If a check fails while it waits, the launcher says so and keeps

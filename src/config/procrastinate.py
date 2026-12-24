@@ -572,7 +572,7 @@ def _checkpoint_note(context, failure: BaseException | None = None) -> str:
             "(no deploy and no newly approved override in between)"
         )
     else:
-        then = "no classification checkpoint is kept, so a retry starts fresh"
+        then = "no checkpoint is kept, so a retry starts fresh"
     summary = context.checkpoint_summary()
     written = getattr(context, "checkpoints_written", 0)
     return (
