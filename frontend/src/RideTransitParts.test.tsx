@@ -454,10 +454,15 @@ test("a missed stop is shown as well as said, and no route is asked for", async 
   const r = await rideTrip(WALKED, [at(0), at(4400, 400)]);
   try {
     for (const m of [0, 200, 400, 2400, 4350]) await r.fix(at(m), 60);
-    for (let m = 4600; m <= 6000; m += 200) await r.fix(at(m), 10);
-    const missed = /Metro Center seems to be past\. Get off and go back, or end this trip and plan again\./;
+    // The notes over the map, as they come: a later one (the walk's way back) takes this one's place.
+    const notes = new Set<string>();
+    for (let m = 4600; m <= 6000; m += 200) {
+      await r.fix(at(m), 10);
+      notes.add(r.screen.container.querySelector(".ride-toast")?.textContent ?? "");
+    }
+    const missed = /You may have passed Metro Center\. Get off and go back, or plan again\./;
     assert.equal(times(r.said, missed), 1, r.said.join("\n"));
-    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", missed);
+    assert.equal([...notes].filter((note) => missed.test(note)).length, 1, [...notes].join("\n"));
     assert.ok(!r.asked.some((url) => url.startsWith("/api/route")));
   } finally {
     r.done();

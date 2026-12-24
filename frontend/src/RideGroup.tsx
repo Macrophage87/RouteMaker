@@ -387,7 +387,7 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
     const leaderKey = followKey && got.leaderPath ? routeKeyOf(got.leaderPath.route) : "";
     if (leaderKey && leaderKey !== leaderRouteSeen.current) {
       leaderRouteSeen.current = leaderKey;
-      if (ridingRef.current && leavesLine(got.leaderPath!.route, line)) fresh.push(t("The leader changed the route. Their new route is on the map."));
+      if (ridingRef.current && leavesLine(got.leaderPath!.route, line)) fresh.push(t("The leader changed route. It is on the map."));
     }
     if (fresh.length) {
       // Essentials: said at once, whatever the announcement level, and felt. Riding, through the ride's own outputs.

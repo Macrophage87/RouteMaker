@@ -512,6 +512,7 @@ its own points, and Off brings back the route as loaded. Not on a shared group r
 <p>In Ride,
 a <strong>snowflake</strong> at the map's top left opens <strong>Report snow or ice</strong>: five levels, from "Some
 snow or ice, easy to ride around" to "Impassable", and, near an earlier report, "No snow or ice now", which clears it.
+Ride warns riders once as they come up to a reported spot.
 Reports from the last week show on the map as numbered snowflakes, larger and darker the worse they are; a press says
 the level and its age. In DC during a snow storm, the city's plow routes show on the map, with
 their stress colors still showing: a soft gray shadow under every street DC tracks, white snowflakes scattered along a
@@ -767,8 +768,8 @@ own, otherwise the map's transit color), along the line's track where the timeta
 stop otherwise, as for a bus, with a dot at each stop ahead and a larger filled one at yours. Trains and buses before
 the bike ride, as on walk, Metro, then Bikeshare, are followed the same way; at the dock it says to take a bike. While you wait for it or
 ride it, no "GPS is weak" notes are given. With no location for
-a while, underground, it follows the timetable and says so. If you seem to have gone past your stop, or to have got off
-before it, it says so once and what you can do; it plans no new route by itself. Off the train with your own bike, it
+a while, underground, it follows the timetable and says so. If you seem to have missed
+your stop, it says so once and what you can do. Off the train with your own bike, it
 says the way out, by the elevator, and about how long that takes. On Walk the button reads Start walk, and on Run, Start run.
 A Bikeshare + transit option that takes no bike (a walk, the train, a walk) is followed as Walk + transit is, and its
 button reads Start walk too. Reaching the station does not end the ride: the train, and any walk, are followed next,
@@ -792,9 +793,8 @@ closure within 10 mi [16 km] along the route (owner's choice) is said at once ("
 Police activity: streets closed near 15th St &amp; P St NW") and a pop-up offers <strong>Reroute around it</strong>
 (where the focus starts) or <strong>Keep going</strong>. One further away is said quietly, then asked about once it
 is within 10 mi [16 km]. Escape is Keep going, and the pop-up closes as Keep going once you pass the closure or
-ride about 650 ft [200 m] on. One left unanswered is said once more, about 500 ft [150 m] before it (our default).
-A closure Start ride showed you is not asked about again; one it did not show, on a saved route or before the
-closures loaded, is. A closure at a turn, or just past one, is told with the turn, which stays on the card.</li>
+ride about 650 ft [200 m] on. One left unanswered is said once more, about 500 ft [150 m] before it (our default, unmeasured).
+Closures shown at Start ride are not asked about again; any others are. A closure at a turn, or just past one, is told with the turn, which stays on the card.</li>
 <li><strong>Left alone.</strong> During a ride or Roam, if you have moved the map by hand, 30 seconds
 with no touch, wheel, key or focus move and nothing open puts it back on you, following at the ride's zoom (<strong>Where am
 I?</strong> does it at once). The same 30 seconds closes a map card (a stop, place, station, closure or climb), the
@@ -823,11 +823,12 @@ way, never a later one or a stop, and not on a Detour, Less traffic, Fewer hills
 way. <strong>Keep going</strong>
 stops that until you are back on it, and shows the way back instead. </li>
 <li><strong>Fixed route and weak GPS.</strong> On a fixed saved route, or a GPX file followed exactly, the ride never plans
-again on its own: off the line it says and shows the way back to it, again every 650 ft [200 m] or so (our default), and
-<strong>Reroute</strong> still plans again when you tap it. Ride any route backwards and it says "You are going the wrong
-way on this route." If the GPS stops altogether while you are moving, it says "GPS is weak", and then
-lists the turns from where it was last good. Far from the line while the GPS fixes are rough, the ride never plans again by itself; after about 15
-seconds it says "GPS is weak: turn cues paused." once and shows Reroute.</li>
+again on its own: off the line it says and shows the way back to it, again every 650 ft [200 m] or so (our default, unmeasured), and
+<strong>Reroute</strong> still plans again when you tap it. Ride any route backwards and it says "Wrong way on this
+route." If the GPS is rough or stops while you are moving, it says "GPS is weak: turn cues paused." once, then lists
+the turns from the last good place. Far from the line on rough GPS, it never plans again by itself, and shows Reroute.</li>
+<li><strong>Legs drawn by hand</strong> have no directions: follow the line on the map.</li>
+<li><strong>Hazards riders marked</strong> are said ahead on a Mass Ride.</li>
 <li><strong>Stops out of order:</strong> stay about 30 seconds at a later stop and it counts; the rest go in the
 quickest order. It counts within 165 ft [50 m] of the stop and off the route's line only (our default, unmeasured):
 not riding past it, a rest on the line (an interval's rest, a red light), or a stop on the next 0.3 mi [500 m] of the
@@ -1345,7 +1346,7 @@ not asked, on opening it or on Start ride.</li>
 <li>While the leader rides with the app open, their phone sends the route it is riding (dashed, so a
 re-route shows) and the path it has taken so far (solid), about every 2 minutes and whenever the route
 changes, so someone who opens the link late sees where the ride has been. When the leader's route leaves yours, your ride says
-"The leader changed the route. Their new route is on the map.", and your own directions stay as they were. The start of the path is left
+"The leader changed route. It is on the map.", and your own directions stay as they were. The start of the path is left
 out until it is 650 ft [200 m] from where it began, as rides often start at home.</li>
 <li>Moving or zooming the map stops following. Tap the riders count (on a ride with Share live, More, then Riders) and turn on <strong>Follow the
 leader</strong> to follow again. While you ride yourself, the map follows you instead.</li>

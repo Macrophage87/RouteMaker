@@ -188,6 +188,10 @@ export function useIceAhead(
   }, [spots, progress, speed, level, onFoot]);
   // Gone once passed, cleared or left off a new route.
   if (!now || progress === null || now.atM <= progress || !spots.some((s) => s.atM === now.atM)) return null;
-  const cue = iceCue(now.rank, onFoot);
-  return t("In {distance}, {cue}", { distance: formatDistanceOneUnit(now.atM - progress), cue: inSentence(cue, cue.text) });
+  const distance = formatDistanceOneUnit(now.atM - progress);
+  // One line, cut off at its end: what to do first.
+  if (now.rank === 2) return t("Impassable in {distance}: snow or ice.", { distance });
+  if (now.rank === 1 && !onFoot) return t("Walk the bike in {distance}: snow or ice.", { distance });
+  const cue = iceCue(0, onFoot);
+  return t("In {distance}, {cue}", { distance, cue: inSentence(cue, cue.text) });
 }

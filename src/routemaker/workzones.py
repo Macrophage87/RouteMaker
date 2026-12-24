@@ -1751,8 +1751,8 @@ def split_words(zone: Zone | None) -> str:
     """Where the route leaves the standard way for a closure it goes round (v0.8.2). It says
     the route goes around it, never "detour posted": no source says a detour is signed."""
     if zone is None or not zone.road:
-        return t("This route goes around a road marked closed.")
-    return t("{road} marked closed. This route goes around it.", road=zone.road)
+        return t("Going around a closed road.")
+    return t("Going around a closure on {road}.", road=zone.road)
 
 
 # The sources whose zones are DC's closures and blocked lanes, not work zones (v0.7.0).

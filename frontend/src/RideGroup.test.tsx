@@ -70,7 +70,7 @@ test("riding behind a leader who re-routes: said once, and not for the route bot
     leader.route = [LINE[0], [-77.045, 38.905], LINE[1]];
     await until(() => told.length > 0);
     await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 2500))));
-    assert.deepEqual(told, ["The leader changed the route. Their new route is on the map."]);
+    assert.deepEqual(told, ["The leader changed route. It is on the map."]);
   } finally {
     r.done();
   }

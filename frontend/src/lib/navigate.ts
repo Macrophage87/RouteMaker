@@ -1295,15 +1295,15 @@ export function rideModel(
     const card = { head: withoutFullStop(FOLLOW_MAP), rest: noDirections(formatDistance(toM - fromM)) };
     cues.push({ ...bare, index: 0, kind: "onto", atM: Math.max(fromM, Math.min(2, lengthM)), text: `${card.rest} ${FOLLOW_MAP}`, card: { ...card, said: `${card.rest} ${FOLLOW_MAP}` }, drawnM: toM - fromM, street: null, severity: null });
   }
-  // The hazards riders marked on the Mass Ride map (`mass_hazards`), said ahead as the road's own are.
+  // The hazards riders marked on the Mass Ride map (`mass_hazards`), said ahead as the road's own are, without the riders' reason.
   for (const span of route.mass_hazards ?? []) {
-    const road = /^an unnamed road$/i.test(span.road) ? t("an unnamed road") : span.road;
-    cues.push({ ...bare, index: 0, kind: "hazard", atM: toLine(span.from_m), text: t("Riders have had problems on {road}: {reason}", { road, reason: span.reason }), street: span.road, severity: span.level === "warning" ? "red" : "orange", source: "hazard" });
+    const text = /^an unnamed road$/i.test(span.road) ? t("Rider-marked hazard.") : t("Rider-marked hazard on {road}.", { road: span.road });
+    cues.push({ ...bare, index: 0, kind: "hazard", atM: toLine(span.from_m), text, street: span.road, severity: span.level === "warning" ? "red" : "orange", source: "hazard" });
   }
   // A file followed exactly against one-way traffic: the API names the streets, not where on each, so at the first of it.
   for (const { name } of route.follows_exactly ? (route.against_traffic ?? []) : []) {
     const atM = stretches.find((s) => name && s.street === name)?.fromM ?? 0;
-    cues.push({ ...bare, index: 0, kind: "hazard", atM: Math.max(atM, Math.min(2, lengthM)), text: t("Part of {street} is against one-way traffic. Take care.", { street: name ?? t("the route") }), street: name, severity: "red", source: "hazard" });
+    cues.push({ ...bare, index: 0, kind: "hazard", atM: Math.max(atM, Math.min(2, lengthM)), text: t("Part of {street} is one-way against you.", { street: name ?? t("the route") }), street: name, severity: "red", source: "hazard" });
   }
   // A crossing is inside its stretch, so an entry after the stretch (a junction, a walk) can come before it: the cues
   // in order along the line, which `step` reads them in.
@@ -1869,16 +1869,17 @@ function lowerFirst(text: string): string {
  * Whether a cue's words lead with the app's own template ("Left onto ...", "Busy road on ...", "Walk your bike ...",
  * "Busy crossing at ..."), so "In 500 feet, {cue}" may lower its first letter: decided by the cue's kind, never by
  * matching its text (D14: a street-led sentence came out "massachusetts Avenue", "uS 29"). A work zone's sentence can
- * lead with the road's own name ("Connecticut Avenue marked closed ahead."), so it keeps its capital where it names one.
+ * lead with the road's own name ("Connecticut Avenue marked closed ahead."), so it keeps its capital where it starts with
+ * it ("Going around a closure on Oak Street." does not).
  */
-function leadsWithTemplate(cue: Pick<Cue, "kind"> & Pick<Partial<Cue>, "source" | "street">): boolean {
-  if (cue.kind === "hazard") return cue.source !== "workzone" || cue.street === null;
+function leadsWithTemplate(cue: Pick<Cue, "kind"> & Pick<Partial<Cue>, "source" | "street">, text: string): boolean {
+  if (cue.kind === "hazard") return cue.source !== "workzone" || !cue.street || !text.startsWith(cue.street);
   return cue.kind === "turn" || cue.kind === "onto" || cue.kind === "crossing" || cue.kind === "busy" || cue.kind === "calmer" || cue.kind === "unpaved" || cue.kind === "laneEnds" || cue.kind === "walk" || cue.kind === "note";
 }
 
 /** A cue's words placed after "In 500 feet, ": the first letter lowered only where it is the app's template. */
 export function inSentence(cue: Pick<Cue, "kind"> & Pick<Partial<Cue>, "source" | "street">, text: string): string {
-  return leadsWithTemplate(cue) ? lowerFirst(text) : text;
+  return leadsWithTemplate(cue, text) ? lowerFirst(text) : text;
 }
 
 const METRIC_BRACKET = /\s\((?:about |unos )?[\d.,]+(?: (?:to|a) [\d.,]+)? (?:km|m|km\/h)\)/g;
@@ -2087,7 +2088,7 @@ export const OFF_ROUTE_SAID = t("Off the planned route. Finding a new way.");
 export const OFF_ROUTE_KEPT_SAID = t("Off the planned route.");
 export const BACK_ON_ROUTE_SAID = t("Back on the planned route.");
 /** Riding back along the route: said as such, with what to do where no new way is looked for. */
-export const WRONG_WAY_SAID = t("You are going the wrong way on this route.");
+export const WRONG_WAY_SAID = t("Wrong way on this route.");
 export const TURN_BACK = `${WRONG_WAY_SAID} ${t("Make a U-turn.")}`;
 
 /** Off the route by riding back along it, and still on its line. */

@@ -160,8 +160,8 @@ ES: dict[str, str] = {
     "Source: {source}, through {date}.": "Fuente: {source}, hasta el {date} inclusive.",
     "Source: {source}, at least through {date}.": "Fuente: {source}, por lo menos hasta el {date} inclusive.",
     "Source: {source}, until {date}.": "Fuente: {source}, hasta el {date}.",
-    "This route goes around a road marked closed.": "Esta ruta rodea una calle marcada como cerrada.",
-    "{road} marked closed. This route goes around it.": "Cierre en {road}. Esta ruta lo rodea.",
+    "Going around a closed road.": "Se rodea una calle cerrada.",
+    "Going around a closure on {road}.": "Se rodea un cierre en {road}.",
     # Hunt K1 (2026-11-08), a route through a road the rider marked closed. For native review.
     "The road you marked closed is on this route: no way round it was found.": (
         "La calle que marcó como cerrada está en esta ruta: no se encontró cómo rodearla."

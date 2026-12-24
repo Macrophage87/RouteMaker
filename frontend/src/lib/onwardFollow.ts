@@ -94,8 +94,8 @@ function missedStop(parts: readonly OnwardPart[], state: OnwardState, fix: RideF
 /** Said once of a stop missed: what the rider can do. Nothing is planned by itself (they may still be on the train). */
 function missedSaid(name: string, past: boolean): string {
   return past
-    ? t("{name} seems to be past. Get off and go back, or end this trip and plan again.", { name })
-    : t("You are not at {name} yet. Go on to it, or end this trip and plan again.", { name });
+    ? t("You may have passed {name}. Get off and go back, or plan again.", { name })
+    : t("{name} is still ahead. Go on, or plan again.", { name });
 }
 
 /**

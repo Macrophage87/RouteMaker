@@ -2837,6 +2837,7 @@ test("D14: a walk says how far, not 'here', in feet aloud and with the metric on
 test("D14: the first letter is lowered by the cue's kind, never a work zone's road name", () => {
   const zone = { index: 0, kind: "hazard", atM: 100, text: "Connecticut Avenue marked closed ahead.", movement: null, street: "Connecticut Avenue", severity: "red", tier: null, stop: null, source: "workzone" } as Cue;
   assert.equal(cueSpoken(zone, "advance", 150), "In 500 feet, Connecticut Avenue marked closed ahead.");
+  assert.equal(cueSpoken({ ...zone, text: "Going around a closure on Connecticut Avenue." }, "advance", 150), "In 500 feet, going around a closure on Connecticut Avenue.");
   const crossing = { ...zone, source: "junction", rideText: crossingWords("Georgia Avenue", "none") } as Cue;
   assert.equal(cueSpoken(crossing, "advance", 150), "In 500 feet, busy crossing at Georgia Avenue, no signal.");
   // An API sentence a hazard is still read from: its "(LTS 4)" is not said; the screen keeps it.
@@ -3771,8 +3772,10 @@ test("18 mph: the stop's sentence is shortened where the turn just after it woul
 
 test("a Mass Ride's marked hazards are said ahead, and a file's against-traffic streets where they start, on a file followed exactly alone", () => {
   const route = { ...lRoute(), against_traffic: [{ name: "B Street", distance_m: 80 }], mass_hazards: [{ road: "A Street", reason: "Trolley tracks", level: "warning", from_m: 600, to_m: 700, edges: 1 }] } as unknown as RouteResponse;
-  const hazards = (r: RouteResponse) => rideModel(r).cues.filter((c) => /problems on|one-way/.test(c.text)).map((c) => [Math.round(c.atM / 10) * 10, c.text, c.severity]);
-  const mass = [600, "Riders have had problems on A Street: Trolley tracks", "red"];
+  const hazards = (r: RouteResponse) => rideModel(r).cues.filter((c) => /azard|one-way/.test(c.text)).map((c) => [Math.round(c.atM / 10) * 10, c.text, c.severity]);
+  const mass = [600, "Rider-marked hazard on A Street.", "red"];
   assert.deepEqual(hazards(route), [mass]);
-  assert.deepEqual(hazards({ ...route, follows_exactly: true }), [mass, [1000, "Part of B Street is against one-way traffic. Take care.", "red"]]);
+  assert.deepEqual(hazards({ ...route, follows_exactly: true }), [mass, [1000, "Part of B Street is one-way against you.", "red"]]);
+  // A road with no name is left out.
+  assert.deepEqual(hazards({ ...route, mass_hazards: [{ ...route.mass_hazards![0], road: "an unnamed road" }] }), [[600, "Rider-marked hazard.", "red"]]);
 });

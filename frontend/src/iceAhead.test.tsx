@@ -183,6 +183,23 @@ test("levels 4 and 5 say so: walk the bike, impassable; the other levels do not"
   assert.deepEqual((await saidOf([report(900, 0, 3)])).ice, ["In 500 feet, snow or ice reported."]);
 });
 
+test("the card's small line says what to do first; the voice and the note over the map keep the whole sentence", async () => {
+  for (const [level, line, said] of [
+    [4, /^Walk the bike in \d+ ft: snow or ice\.$/, "Walk the bike."],
+    [5, /^Impassable in \d+ ft: snow or ice\.$/, "Impassable."],
+  ] as const) {
+    const r = await riding([report(900, 0, level)]);
+    try {
+      await r.ride(600, 780);
+      assert.match(r.more(), line);
+      assert.deepEqual(r.ice(), [`In 500 feet, snow or ice reported. ${said}`]);
+      assert.ok(r.screen.container.querySelector(".ride-toast")?.textContent?.endsWith(`snow or ice reported. ${said}`));
+    } finally {
+      await r.done();
+    }
+  }
+});
+
 test("a report over 130 ft off the line, or behind the rider, is not said; one just off the line is", async () => {
   assert.deepEqual((await saidOf([report(900, 60)])).ice, []);
   assert.equal((await saidOf([report(900, 25)])).ice.length, 1);
