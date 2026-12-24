@@ -1,6 +1,6 @@
 """Finish the draft from what is live now, drop any way that has changed, and write its undo.
 
-    python3 complete.py DRAFT.json expected-current-levels.json live-rows.jsonl live-levels.jsonl OUT_DIR
+    python3 complete.py DRAFT.json EXPECTED.json live-rows.jsonl live-levels.jsonl OUT_DIR
 
 live-rows.jsonl: the live approved stress rows of the draft's ways, one
 {"osm_way_id", "source", "value", "reason", "evidence"} a line. live-levels.jsonl: the level the map
