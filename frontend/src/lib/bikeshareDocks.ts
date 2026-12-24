@@ -32,7 +32,7 @@
  * Plain data in, plain data out, so node --test runs all of it.
  */
 import { CLIMB_FONT } from "./climbs.ts";
-import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
+import { arc, bikeGlyph, hexToRgb, inPolygon, nearPath, rasterise, signIcon, type Glyph, type Pt, type Raster, type Rgb } from "./stationIcons.ts";
 import { locale, t } from "./i18n.ts";
 import { unitsFirstDeep } from "./format.ts";
 import { ASK_TIME_LIMIT_MS, withTimeLimit } from "./api.ts";
@@ -478,82 +478,19 @@ export function docksLayers(operators: readonly OperatorInfo[] = KNOWN_OPERATORS
 
 // --- The signs, drawn pixel by pixel (lib/stationIcons.ts) ------------------------------------
 
-type Pt = [number, number];
-
-function nearSegment(x: number, y: number, a: Pt, b: Pt, width: number): boolean {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy)) <= width / 2;
-}
-
-function inPolygon(x: number, y: number, poly: readonly Pt[]): boolean {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
-    const [xi, yi] = poly[i];
-    const [xj, yj] = poly[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-/** A unit-square glyph test, x and y from 0 to 1. */
-export type Glyph = (x: number, y: number) => boolean;
-
-export const bikeGlyph: Glyph = (x, y) => {
-  const ring = (cx: number, cy: number) => {
-    const d = Math.hypot(x - cx, y - cy);
-    return d <= 0.19 && d >= 0.12;
-  };
-  const w = 0.08;
-  const rear: Pt = [0.27, 0.64];
-  const front: Pt = [0.73, 0.64];
-  const crank: Pt = [0.48, 0.64];
-  const seat: Pt = [0.4, 0.36];
-  const bar: Pt = [0.64, 0.33];
-  return (
-    ring(rear[0], rear[1]) ||
-    ring(front[0], front[1]) ||
-    nearSegment(x, y, rear, seat, w) ||
-    nearSegment(x, y, seat, crank, w) ||
-    nearSegment(x, y, rear, crank, w) ||
-    nearSegment(x, y, seat, [0.62, 0.4], w) ||
-    nearSegment(x, y, crank, [0.62, 0.4], w) ||
-    nearSegment(x, y, bar, front, w)
-  );
-};
-
 export const boltGlyph: Glyph = (x, y) =>
   inPolygon(x, y, [
-    [0.6, 0.1],
-    [0.26, 0.56],
-    [0.47, 0.56],
-    [0.38, 0.9],
-    [0.74, 0.42],
-    [0.53, 0.42],
+    [0.62, 0.08],
+    [0.22, 0.56],
+    [0.45, 0.56],
+    [0.37, 0.92],
+    [0.78, 0.42],
+    [0.55, 0.42],
   ]);
 
-export const spaceGlyph: Glyph = (x, y) => {
-  const stem = x >= 0.3 && x <= 0.43 && y >= 0.18 && y <= 0.82;
-  const d = Math.hypot((x - 0.5) / 1.05, y - 0.37);
-  const bowl = x >= 0.36 && d <= 0.2 && d >= 0.08;
-  const bars = x >= 0.3 && x <= 0.52 && ((y >= 0.17 && y <= 0.29) || (y >= 0.45 && y <= 0.57));
-  return stem || bowl || bars;
-};
-
-/** A rounded square in `fill` with the glyph in white. */
-export function signIcon(glyph: Glyph, fill: string, pixelRatio = 2, cssSize = DOCK_ICON_PX): Raster {
-  const size = Math.round(cssSize * pixelRatio);
-  const field = hexToRgb(fill);
-  const white = hexToRgb("#ffffff");
-  const radius = size * 0.22;
-  return rasterise(size, pixelRatio, (x, y): Rgb | null => {
-    const cx = Math.min(Math.max(x, radius), size - radius);
-    const cy = Math.min(Math.max(y, radius), size - radius);
-    if (Math.hypot(x - cx, y - cy) > radius) return null;
-    return glyph(x / size, y / size) ? white : field;
-  });
-}
+/** The parking "P". */
+const P_STROKE: readonly Pt[] = [[0.36, 0.79], [0.36, 0.21], ...arc(0.52, 0.375, 0.165, -90, 90), [0.36, 0.54]];
+export const spaceGlyph: Glyph = (x, y) => nearPath(x, y, 0.15, ...P_STROKE);
 
 /** A free e-bike: a circle in the operator's colour, white-edged, with a white bolt. */
 export function freeBikeIcon(colour: string, pixelRatio = 2, cssSize = FREE_ICON_PX): Raster {
@@ -595,9 +532,9 @@ export function bubbleIcon(pixelRatio = 2): Raster & { stretchX: Array<[number, 
 /** Every image the layers name, by id. */
 export function docksImages(operators: readonly OperatorInfo[], pixelRatio = 2): Array<[string, Raster & Partial<Pick<ReturnType<typeof bubbleIcon>, "stretchX" | "stretchY">>]> {
   return [
-    [BIKE_ICON, signIcon(bikeGlyph, SIGN_COLOURS.bike, pixelRatio)],
-    [BOLT_ICON, signIcon(boltGlyph, SIGN_COLOURS.bolt, pixelRatio)],
-    [SPACE_ICON, signIcon(spaceGlyph, SIGN_COLOURS.space, pixelRatio)],
+    [BIKE_ICON, signIcon(bikeGlyph, SIGN_COLOURS.bike, pixelRatio, DOCK_ICON_PX)],
+    [BOLT_ICON, signIcon(boltGlyph, SIGN_COLOURS.bolt, pixelRatio, DOCK_ICON_PX)],
+    [SPACE_ICON, signIcon(spaceGlyph, SIGN_COLOURS.space, pixelRatio, DOCK_ICON_PX)],
     [BUBBLE_ICON, bubbleIcon(pixelRatio)],
     ...operators.map((o): [string, Raster] => [`${FREE_ICON_PREFIX}${o.id}`, freeBikeIcon(o.colour, pixelRatio)]),
   ];

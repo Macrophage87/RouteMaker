@@ -159,41 +159,75 @@ export function closedStationIcon(shape: "circle" | "square", pixelRatio = 2, cs
   });
 }
 
-function insideTriangle(x: number, y: number, a: number[], b: number[], c: number[]): boolean {
-  const side = (p: number[], q: number[]) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
-  const s1 = side(a, b);
-  const s2 = side(b, c);
-  const s3 = side(c, a);
-  return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0);
+export type Pt = readonly [number, number];
+/** A unit-square glyph test, x and y from 0 to 1. */
+export type Glyph = (x: number, y: number) => boolean;
+
+/** On a round-ended stroke `width` wide along the points. */
+export function nearPath(x: number, y: number, width: number, ...points: readonly Pt[]): boolean {
+  return points.some((a, i) => {
+    const b = points[i + 1] ?? a;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    // Squared, not Math.hypot: run for every sample of a sign, several times over.
+    return (x - a[0] - t * dx) ** 2 + (y - a[1] - t * dy) ** 2 <= (width / 2) ** 2;
+  });
 }
+
+export function inPolygon(x: number, y: number, poly: readonly Pt[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i, i += 1) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Points along a circle, in degrees clockwise from three o'clock. */
+export const arc = (cx: number, cy: number, r: number, from: number, to: number): Pt[] =>
+  Array.from({ length: 19 }, (_, i) => {
+    const a = ((from + ((to - from) * i) / 18) * Math.PI) / 180;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+
+/** A sign: a square in `fill`, its corners `round` of its size, with the glyph in white and a white edge (CSS pixels); `over` is drawn on top, in raster pixels. */
+export function signIcon(glyph: Glyph, fill: string, pixelRatio = 2, cssSize = ELEVATOR_ICON_PX, edgePx = 0, round = 0.22, over?: (x: number, y: number) => Rgb | null): Raster {
+  const size = Math.round(cssSize * pixelRatio);
+  const edge = edgePx * pixelRatio;
+  const field = hexToRgb(fill);
+  const white = hexToRgb(SEPARATOR);
+  const radius = size * round;
+  return rasterise(size, pixelRatio, (x, y) => {
+    const top = over?.(x, y);
+    if (top) return top;
+    // How far outside the square that the corners' centers make: `radius` is the sign's edge.
+    const out = Math.hypot(...[x, y].map((v) => Math.max(radius - v, v - size + radius, 0)));
+    if (out > radius) return null;
+    const inner = Math.min(x, y, size - x, size - y) >= edge && out <= Math.max(radius - edge, 0);
+    return inner && !glyph(x / size, y / size) ? field : white;
+  });
+}
+
+/** A bicycle, side on: two wheels, the frame and the bars. No saddle: at 14 px it filled the gap between the wheels. */
+export const bikeGlyph: Glyph = (x, y) => {
+  const w = 0.09;
+  const seat: Pt = [0.38, 0.36];
+  const head: Pt = [0.66, 0.36];
+  return (
+    [0.24, 0.76].some((hub) => Math.abs(Math.hypot(x - hub, y - 0.64) - 0.17) <= w / 2) ||
+    nearPath(x, y, w, [0.24, 0.64], seat, [0.5, 0.64], head, [0.76, 0.64]) ||
+    nearPath(x, y, w, seat, head, [0.63, 0.25], [0.71, 0.25])
+  );
+};
+
+/** The lift sign's drawing: up and down arrows. No person beside them: at 14 to 16 px, blurred, that sign kept only about half its contrast (measured 2026-12-24). */
+const elevatorGlyph: Glyph = (x, y) => inPolygon(x, y, [[0.5, 0.13], [0.25, 0.45], [0.75, 0.45]]) || inPolygon(x, y, [[0.5, 0.87], [0.25, 0.55], [0.75, 0.55]]);
 
 /** An elevator: the lift sign, white up and down arrows on a near-black square with a white edge. */
 export function elevatorIcon(pixelRatio = 2, cssSize = ELEVATOR_ICON_PX): Raster {
-  const size = Math.round(cssSize * pixelRatio);
-  return rasterise(size, pixelRatio, elevatorAt(size, pixelRatio));
-}
-
-function elevatorAt(size: number, pixelRatio: number): (x: number, y: number) => Rgb {
-  const dark = hexToRgb(OUTLINE);
-  const white = hexToRgb(SEPARATOR);
-  const edge = 1 * pixelRatio;
-  const c = size / 2;
-  const w = size * 0.2;
-  const up = [
-    [c, size * 0.16],
-    [c - w, size * 0.44],
-    [c + w, size * 0.44],
-  ];
-  const down = [
-    [c, size * 0.84],
-    [c - w, size * 0.56],
-    [c + w, size * 0.56],
-  ];
-  return (x, y) => {
-    if (x < edge || y < edge || x > size - edge || y > size - edge) return white;
-    if (insideTriangle(x, y, up[0], up[1], up[2]) || insideTriangle(x, y, down[0], down[1], down[2])) return white;
-    return dark;
-  };
+  return signIcon(elevatorGlyph, OUTLINE, pixelRatio, cssSize, 1, 0);
 }
 
 /** The badges on a station with a WMATA alert or an elevator out (the owner, 2026-10-18), in CSS pixels. */
@@ -210,12 +244,12 @@ export function alertBadgeIcon(pixelRatio = 2, cssSize = BADGE_ICON_PX): Raster 
   const dark = hexToRgb(OUTLINE);
   const amber = hexToRgb(ALERT_FILL);
   const edge = 1.2 * pixelRatio;
-  const outer = [
+  const outer: Pt[] = [
     [size / 2, 0.5],
     [0.5, size - 0.5],
     [size - 0.5, size - 0.5],
   ];
-  const inner = [
+  const inner: Pt[] = [
     [size / 2, edge * 2.2],
     [edge * 1.3, size - edge],
     [size - edge * 1.3, size - edge],
@@ -223,8 +257,8 @@ export function alertBadgeIcon(pixelRatio = 2, cssSize = BADGE_ICON_PX): Raster 
   const c = size / 2;
   const bar = size * 0.07;
   return rasterise(size, pixelRatio, (x, y) => {
-    if (!insideTriangle(x, y, outer[0], outer[1], outer[2])) return null;
-    if (!insideTriangle(x, y, inner[0], inner[1], inner[2])) return dark;
+    if (!inPolygon(x, y, outer)) return null;
+    if (!inPolygon(x, y, inner)) return dark;
     if (Math.abs(x - c) <= bar && y >= size * 0.36 && y <= size * 0.68) return dark;
     if (Math.hypot(x - c, y - size * 0.8) <= bar * 1.2) return dark;
     return amber;
@@ -233,17 +267,13 @@ export function alertBadgeIcon(pixelRatio = 2, cssSize = BADGE_ICON_PX): Raster 
 
 /** An elevator out: the lift sign crossed out corner to corner in red, cased in white so it reads on the dark square. */
 export function elevatorOutIcon(pixelRatio = 2, cssSize = BADGE_ICON_PX + 1): Raster {
-  const size = Math.round(cssSize * pixelRatio);
-  const lift = elevatorAt(size, pixelRatio);
   const red = hexToRgb(OUT_STRIKE);
   const white = hexToRgb(SEPARATOR);
   const half = 1.1 * pixelRatio;
   const casing = half + 0.8 * pixelRatio;
-  return rasterise(size, pixelRatio, (x, y) => {
-    // From top left to bottom right, as a "no" sign's bar runs.
-    const across = Math.abs(x - y) / Math.SQRT2;
-    if (across <= half) return red;
-    if (across <= casing) return white;
-    return lift(x, y);
+  return signIcon(elevatorGlyph, OUTLINE, pixelRatio, cssSize, 1, 0, (x, y) => {
+    // From top right to bottom left, as a closed station's.
+    const across = Math.abs(x + y - cssSize * pixelRatio) / Math.SQRT2;
+    return across <= half ? red : across <= casing ? white : null;
   });
 }
