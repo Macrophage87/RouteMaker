@@ -397,6 +397,33 @@ def write_reference_data(
     return directory
 
 
+def build_split_street_extract(path: Path) -> None:
+    """A residential street drawn as two one-way ways (1 and 2), 13 m apart, and a main
+    road (3) to the north."""
+    Path(path).unlink(missing_ok=True)  # osmium refuses to overwrite
+    writer = osmium.SimpleWriter(str(path), header=extract_header())
+    lines = {1: (38.9, -77.020, -77.002), 2: (38.90012, -77.002, -77.020), 3: (38.91, -77.02, -77)}
+    try:
+        for way_id, (lat, *lons) in lines.items():
+            for end, lon in enumerate(lons):
+                writer.add_node(
+                    osmium.osm.mutable.Node(
+                        id=10 * way_id + end, location=(lon, lat), tags={}, version=1
+                    )
+                )
+        for way_id in lines:
+            tags = {"highway": "residential", "name": "Divided Drive", "oneway": "yes"}
+            if way_id == 3:
+                tags = {"highway": "primary", "name": "Main Street"}
+            writer.add_way(
+                osmium.osm.mutable.Way(
+                    id=way_id, nodes=[10 * way_id, 10 * way_id + 1], version=1, tags=tags
+                )
+            )
+    finally:
+        close_writer(writer)
+
+
 def build_parallel_extract(path: Path, *, road_id: int, trail_id: int) -> None:
     """A road and a shared-use path running alongside it, with one count line
     drawn between them and slightly nearer the path.

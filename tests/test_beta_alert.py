@@ -231,6 +231,55 @@ def test_an_alert_tags_everyone_and_a_clear_does_not(box: Box) -> None:
     assert "@everyone" not in clear["content"] and clear["allowed_mentions"] == {"parse": []}
 
 
+def test_an_operations_alert_tags_only_for_a_backup_at_risk(box: Box) -> None:
+    """The first alert after v0.48.0 tagged everyone for old failed jobs and a pause."""
+    box.hook()
+    (box.tmp / "ops-fails").write_text(
+        "paused: weekly_rebuild (WEEKLY_REBUILD_PAUSED; last paused tick none)\n"
+        "failed job: 141106 refresh_dc_closures on maintenance after 1 attempts\n"
+    )
+    box.run("watch")
+    box.run("watch")
+    (box.tmp / "ops-fails").write_text(
+        "wedged job: 142918 nightly_backup on maintenance has been running for 48214s\n"
+    )
+    box.run("watch")
+    quiet, loud = box.bodies()
+    assert quiet["content"] == (
+        "RouteMaker beta: check_operations reports:\n"
+        "failed job: 141106 refresh_dc_closures on maintenance after 1 attempts"
+    )
+    assert quiet["allowed_mentions"] == {"parse": []}
+    assert loud["content"].startswith("@everyone RouteMaker beta: check_operations reports:")
+
+
+@pytest.mark.parametrize(
+    ("said", "tags"),
+    [
+        ('service "worker" is not running', True),
+        (
+            "Error response from daemon: Container 4f2a is restarting, wait until the container"
+            " is running",
+            True,
+        ),
+        ("Error response from daemon: container 4f2a is not running", True),
+        ("Error response from daemon: No such exec instance", False),
+        ('service "api" is not running', False),
+        ("django.db.utils.OperationalError: connection refused", False),
+    ],
+)
+def test_an_operations_alert_tags_for_a_stopped_worker(box: Box, said: str, tags: bool) -> None:
+    """check_operations runs in the worker, so a stopped one gives Docker's error instead of
+    `stale: worker_heartbeat`; it makes no backups either."""
+    box.hook()
+    (box.tmp / "ops-fails").write_text(said + "\n")
+    box.run("watch")
+    box.run("watch")
+    (alert,) = box.bodies()
+    assert alert["content"].endswith(f"check_operations reports:\n{said}")
+    assert alert["content"].startswith("@everyone ") is tags
+
+
 def test_routine_posts_do_not_tag(box: Box) -> None:
     box.hook()
     box.run("send", "scorecard", "a", "what moved tonight")

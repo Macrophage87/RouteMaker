@@ -681,7 +681,8 @@ test("App: Go's controls are unchanged: no new button or field for any of it", (
   // Favorites popout's Edit, beside each place's Remove.
   // Reach (Stephen 2026-11-04): one more, behind Plan's Find chip, in Plan only (PlanMapChips lives in Go.tsx).
   // The intuitiveness review (2026-11-21): one more, Roam, behind More (it left Go's bar, where it was the biggest button).
-  assert.equal((go.match(/<button/g) ?? []).length, 45, "the same buttons as before, Roam behind More, Plan's Reach behind Find, the Home sheet's, the route card's, Go's bar, More's Metro and Saved routes, Plan's Find, Favorites' (Move up and Move down in Edit), Add a stop's and New destination");
+  // One X on the sheet (the owner, 2026-12-24): two fewer, the bar's big button and Clear; New destination is the X.
+  assert.equal((go.match(/<button/g) ?? []).length, 43, "the same buttons as before, with one X to leave a route");
   assert.equal((go.match(/<PlaceSearch/g) ?? []).length, 5, "the same search fields as before, the Home sheet's and Favorites'");
 });
 

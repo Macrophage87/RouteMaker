@@ -378,9 +378,27 @@ def test_the_compact_read_holds_the_values_a_plain_read_of_the_file_gives(tmp_pa
         assert type(way.node_ids) is list and way.node_ids == refs
         located = [i for i, ref in enumerate(refs) if ref in plain.locations]
         assert way.located == located
-        assert way.coordinates == [plain.locations[refs[i]] for i in located]
+        assert list(way.coordinates) == [plain.locations[refs[i]] for i in located]
         assert way.edited == stamp and way.edited.isoformat() == stamp.isoformat()
     assert ways[4].located == [0, 1, 2], "the clip-edge way lost its node indices"
+
+
+@pytest.mark.parametrize("at_start", [True, False])
+def test_a_beach_join_changes_only_its_own_way(tmp_path, at_start) -> None:
+    """Ways of one length share the list of which nodes have a location."""
+    from pipeline import beaches
+
+    source = tmp_path / "compact.osm.pbf"
+    _compact_fixture(source)
+    first, second, *_ = read_ways(source)
+    assert first.located is second.located
+    points = list(first.coordinates)
+    join = beaches.rules.Join(100, at_start, 5, -77.5, 38.5)
+    beaches.apply_joins({100: first}, [join])
+    new = (-77.5, 38.5)
+    assert list(first.coordinates) == ([new, *points] if at_start else [*points, new])
+    assert [i for i, _lon, _lat in first.located_points()] == [0, 1, 2]
+    assert second.located == [0, 1] and len(second.coordinates) == 2
 
 
 def test_ways_with_the_same_tags_share_strings_and_one_read_only_snapshot(tmp_path) -> None:

@@ -92,6 +92,10 @@ class TestInTheAnswer:
         for view in ("description", "description_overview"):
             stretches = [e for e in body[view] if e["kind"] == "stretch"]
             assert [(e["street"], e["blaze"]) for e in stretches] == [("Unnamed Trail", "blue")]
+        # And the whole ride is one blazed span, for the map's band beside the route line.
+        (span,) = body["trail_blazes"]
+        assert span["blaze"] == "blue" and span["from_m"] == 0
+        assert span["to_m"] == body["stress_spans"][-1]["to_m"]
 
     def test_the_route_is_described_stretch_by_stretch(self, client, router):
         router(named_world())

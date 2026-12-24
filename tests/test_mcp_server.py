@@ -1330,6 +1330,8 @@ def test_a_bare_name_may_mean_a_station_only_by_its_whole_name_or_first_part(sai
 class _Search:
     """A place search answering `rows` for every query."""
 
+    base = "https://maps.example"
+
     def __init__(self, rows):
         self.rows = rows
         self.asked = []
@@ -2175,3 +2177,27 @@ def test_a_loop_has_no_exact_end_of_its_own():
     """A loop's last point is a stop, as the app has it, so "end" names none there."""
     assert mcp.exact_indices(["start", "end"], 4, loop=True) == [0]
     assert mcp.exact_indices(["end"], 4) == [3]
+
+
+GO_LINK = (
+    "https://maps.example/?geo=geo%3A38.937557%2C-77.033091%3Fq%3D"
+    "38.937557%2C-77.033091%2528Tom%2520%2526%2520Ana%2527s%2520Tacos%2520Petworth%2529"
+)
+
+
+def test_find_place_gives_a_link_that_opens_the_place_in_go(tmp_path) -> None:
+    """Stephen, 2026-12-24: ask an AI for the best tacos and get the place in Go. The same link is
+    read by the app in frontend/src/lib/sharedLocation.test.ts."""
+    tacos = _row("Tom & Ana's Tacos (Petworth)", -77.033091, 38.937557)
+    server = mcp.Server(lambda: _Search([tacos]), STATIONS, out_dir=tmp_path)
+    row = server.find_place({"query": "tacos"}, None)["results"][0]
+    assert row["go_link"] == GO_LINK
+
+
+def test_a_go_link_goes_where_the_match_says_a_route_goes(tmp_path) -> None:
+    herndon = next(s for s in STATIONS if s.name == "Herndon")
+    found = _row("Herndon", herndon.lon, herndon.lat, osm_key="railway", osm_value="station")
+    server = mcp.Server(lambda: _Search([found]), STATIONS, out_dir=tmp_path)
+    row = server.find_place({"query": "Herndon station"}, None)["results"][0]
+    lon, lat = row["bike_entrance"]
+    assert f"geo%3A{lat:.6f}%2C{lon:.6f}%3F" in row["go_link"]

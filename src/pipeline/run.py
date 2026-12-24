@@ -2787,6 +2787,8 @@ def _calm_sidewalks_a_trail_needs(
     nodes_of: dict[int, Sequence[int]] = {}
     anchors: set[int] = set(keep)
     network: set[int] = set()
+    # Only a calm sidewalk is asked what touches it, so only their nodes are noted.
+    asked = {node for way in ways if way.osm_id in calm for node in way.node_ids}
     for way in ways:
         osm_id = way.osm_id
         trail = (
@@ -2807,9 +2809,11 @@ def _calm_sidewalks_a_trail_needs(
             network.add(osm_id)
         else:
             continue
-        nodes_of[osm_id] = way.node_ids
+        if osm_id in calm:
+            nodes_of[osm_id] = way.node_ids
         for node in way.node_ids:
-            by_node.setdefault(node, []).append(osm_id)
+            if node in asked:
+                by_node.setdefault(node, []).append(osm_id)
 
     def touching(osm_id: int) -> set[int]:
         return {
@@ -3769,7 +3773,7 @@ def build_handlers(
                 conflation.IMPLAUSIBLE_AADT,
             )
         context.aadt_by_way = dict(result.matched)
-        # A count reaches both carriageways of a divided road (FOLLOWUP-MDOT-AADT,
+        # A count reaches both sides of a road drawn as two (FOLLOWUP-MDOT-AADT,
         # OWNER-DECISIONS 429; `share_with_carriageways`): MD 185 north of Chevy
         # Chase Circle was the first case. Every agency's, not only MDOT SHA's:
         # with VDOT's and DDOT's on one side only, the two halves of one road
@@ -3779,7 +3783,7 @@ def build_handlers(
         if agencies:
             shared = conflation.share_with_carriageways(
                 result,
-                divided.carriageways(context.ways),
+                divided.count_sides(context.ways),
                 {way.osm_id: way.name for way in context.ways},
                 agencies,
             )
@@ -3878,6 +3882,20 @@ def build_handlers(
                 "its area "
                 '(docs/OPERATIONS.md, "Install the urban areas once, and again whenever the '
                 'coverage grows")'
+            )
+        # A count file cut to an older, smaller map loads without complaint and leaves the
+        # ground added since uncounted (VDOT's did): said out loud, not refused,
+        # because an agency may publish no counts there.
+        for state, squares in states.uncounted_squares(
+            context.ways, state_of, context.aadt_by_way
+        ).items():
+            logger.warning(
+                "no traffic count on any main road in %d map square(s) of %s, from %s: does its "
+                'count file cover the whole map? (docs/OPERATIONS.md, "Traffic counts must '
+                'cover the whole map")',
+                len(squares),
+                state,
+                ", ".join(f"{lat:g},{lon:g}" for lat, lon in squares[:10]),
             )
         # Each count the volume gates read is its street's median where the street
         # disagrees (OWNER-DECISIONS 285, 296), after the states are known
@@ -4301,7 +4319,7 @@ def build_handlers(
         # returns, per way and in order, exactly what `assign_way` did).
         lines = [way for way in context.ways if len(way.coordinates) >= 2]
         assigned = (
-            assign_ways(LineString(way.coordinates, srid=4326) for way in lines)
+            assign_ways(LineString(list(way.coordinates), srid=4326) for way in lines)
             if loaded
             else ([] for _ in lines)
         )
@@ -5207,8 +5225,10 @@ def build_handlers(
         """`dc-bike-bans.csv`, the ways in the District a bicycle is kept off, for
         Review's "DC no-bike ways" queue (`routemaker.bike_bans`; the owner, 2026-10-17)."""
         dc = bike_bans.dc_polygons()
+        # The park outlines are the slow test, so only the ways it can decide are asked.
+        ask = bike_bans.park_decides(context.ways, context.no_bicycle, dc)
         in_park = restricted_areas.ways_inside(
-            placed, parks, lambda tags: tags.get("highway") in bike_bans.CLASS_CLOSED_HIGHWAY
+            (row for row in placed if row[0] in ask), parks, lambda tags: True
         )
         listed = []
         for way in context.ways:

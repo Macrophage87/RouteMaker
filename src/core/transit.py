@@ -112,8 +112,9 @@ import logging
 import math
 import re
 import time
+from array import array
 from bisect import bisect_left
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache, partial
@@ -417,7 +418,7 @@ class System:
         return f"{self.name} {route}"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Stop:
     index: int
     name: str
@@ -441,15 +442,16 @@ class Stop:
     ids: tuple[str, ...] = ()
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Pattern:
     index: int
     system: int
     route: str  # "Red Line", "Penn Line", "B10"
     stops: tuple[int, ...]
-    runs: tuple[tuple[int, ...] | None, ...]  # per band, from the first stop, seconds
+    # Numbers held packed: arrays as `parse` reads them, plain tuples in Metro's typical timetable.
+    runs: tuple[Sequence[int] | None, ...]  # per band, from the first stop, seconds
     # service index -> departures from the first stop, minutes * 2 + 1 where a bike may board
-    trips: dict[int, tuple[int, ...]]
+    trips: Mapping[int, Sequence[int]]
     # The track (the feed's shapes.txt, rail only) through each stop, and each stop's index in it;
     # empty where the feed has none (scripts/build_transit_schedule.py shape_cuts).
     shape: tuple[tuple[float, float], ...] = ()
@@ -467,7 +469,7 @@ class Pattern:
         """Whether riders get off at place `pos`: never at the first stop."""
         return pos > 0 and pos not in self.no_alight
 
-    def runs_at(self, minute: float) -> tuple[int, ...]:
+    def runs_at(self, minute: float) -> Sequence[int]:
         """The run times of the band at `minute`, else the nearest band's."""
         index = band_index(minute)
         order = sorted(range(len(BANDS)), key=lambda i: abs(i - index) if index is not None else -i)
@@ -757,6 +759,12 @@ def parse(doc: dict) -> Schedule:
         )
         for i, s in enumerate(doc["systems"])
     ]
+    # One copy of each place: a bus stop's is its entrance too.
+    seen: dict = {}
+
+    def one(value):
+        return seen.setdefault(value, value)
+
     stops = [
         Stop(
             i,
@@ -765,16 +773,16 @@ def parse(doc: dict) -> Schedule:
                 if systems[int(s["system"])].mode == BUS
                 else station_name(s["name"], systems[int(s["system"])].name)
             ),
-            tuple(s["point"]),
-            tuple(s.get("bike_entrance") or s["point"]),
+            one(tuple(s["point"])),
+            one(tuple(s.get("bike_entrance") or s["point"])),
             # Every station takes a bike (`EVERY_STATION_TAKES_A_BIKE`); a bus stop, at the curb;
             # never a station its system's own rule leaves out (`no_bike`: the T's low platforms).
             not s.get("no_bike") and (bool(s["bike"]) or EVERY_STATION_TAKES_A_BIKE),
-            tuple(tuple(e) for e in s.get("entrances") or [s["point"]]),
+            one(tuple(one(tuple(e)) for e in s.get("entrances") or [s["point"]])),
             int(s["system"]),
             systems[int(s["system"])].mode != BUS,
             bool(s["bike"]),
-            bike_entrances=tuple(tuple(e) for e in s.get("bike_entrances") or ()),
+            bike_entrances=tuple(one(tuple(e)) for e in s.get("bike_entrances") or ()),
             ids=tuple(str(x) for x in s.get("ids") or ()),
         )
         for i, s in enumerate(doc["stops"])
@@ -788,10 +796,11 @@ def parse(doc: dict) -> Schedule:
         stops_of = tuple(int(s) for s in p["stops"])
         if any(not 0 <= s < len(stops) for s in stops_of):
             raise Unavailable("a pattern names a stop that is not listed")
-        runs = tuple(None if r is None else tuple(int(x) for x in r) for r in p["runs"])
+        stops_of = tuple(stops[s].index for s in stops_of)  # each number held once
+        runs = tuple(None if r is None else array("i", (int(x) for x in r)) for r in p["runs"])
         if len(runs) != len(BANDS) or any(r is not None and len(r) != len(stops_of) for r in runs):
             raise Unavailable("a pattern's run times do not match its stops")
-        trips = {int(k): tuple(int(d) for d in v) for k, v in p["trips"].items()}
+        trips = {int(k): array("i", (int(d) for d in v)) for k, v in p["trips"].items()}
         shape = tuple((float(x), float(y)) for x, y in p.get("shape") or ())
         cuts = tuple(int(c) for c in p.get("cuts") or ())
         # A track that does not fit its stops is left out (drawn stop to stop, as before).
@@ -998,9 +1007,51 @@ def _body(path: Path, key: tuple) -> tuple[tuple, bytes]:
     return ("stored", row[0]), row[1]
 
 
-def _read(path: Path) -> Schedule:
+_SPACE = re.compile(r"[\s,:]*")
+
+
+def _one_at_a_time(text: str) -> dict:
+    """The schedule's JSON, its stops and patterns decoded one by one as `parse` reads them, so the
+    whole document is never held as Python objects beside the schedule built from it. The build
+    and the merge write `stops`, then `patterns`, last (tests/test_transit_refresh.py)."""
+    decoder = json.JSONDecoder()
+    doc: dict = {}
+
+    def rows(at):
+        while text[at := _SPACE.match(text, at).end()] != "]":
+            row, at = decoder.raw_decode(text, at)
+            yield row
+
+    at = text.index("{") + 1
+    while text[at := _SPACE.match(text, at).end()] != "}":
+        key, at = decoder.raw_decode(text, at)
+        at = _SPACE.match(text, at).end()
+        if key == "stops":
+            # With the colon: a stop may be named "patterns".
+            doc[key], at = rows(at + 1), text.index('"patterns":', at)
+        elif key == "patterns":
+            doc[key] = rows(at + 1)
+            break  # written last
+        else:
+            doc[key], at = decoder.raw_decode(text, at)
+    return doc
+
+
+def parse_json(body: bytes, dates_only: bool = False) -> Schedule:
+    """`parse` of a schedule's JSON; with `dates_only`, without its stops and patterns, which are
+    then neither decoded nor checked."""
+    doc = _one_at_a_time(body.decode())
+    return parse({**doc, "stops": (), "patterns": ()} if dates_only else doc)
+
+
+def _read(path: Path, dates_only: bool = False) -> Schedule:
     """The latest built copy of the schedule that can be read (with typical Metro where it has no
-    WMATA rail GTFS), kept until there is a later one; `Unavailable` when none can be."""
+    WMATA rail GTFS), kept until there is a later one; `Unavailable` when none can be.
+
+    `dates_only` is `schedule_alert`'s: a stored copy not already held is read for its systems and
+    dates alone, and not kept. Its stops and patterns were read whole before it was stored
+    (scripts/merge_transit_schedule.py), so damage there is not alerted, only logged by the api that
+    meets it. An installed file, which nothing has checked, is still read whole."""
     global _loaded
     why = "none is installed"
     for key in _copies(path):
@@ -1011,11 +1062,15 @@ def _read(path: Path) -> Schedule:
             continue
         try:
             key, body = _body(path, key)
-            schedule = with_typical_metro(parse(json.loads(body)))
+            if dates_only and key[0] == "stored":
+                return parse_json(body, dates_only=True)
+            schedule = with_typical_metro(parse_json(body))
         except OSError as error:  # not read this time; the next request tries again
             why = str(error)
             continue
-        except (ValueError, KeyError, TypeError, IndexError, AttributeError, Unavailable) as error:
+        except (
+            ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError, Unavailable,
+        ) as error:  # fmt: skip
             why = str(error)
             _broken[key] = why
             logger.warning("the %s transit schedule could not be read: %s", key[0], why)
@@ -1237,7 +1292,7 @@ def schedule_alert(path: Path, today: date | None = None) -> str | None:
     if not _copies(path):
         return None
     try:
-        schedule = _read(path)
+        schedule = _read(path, dates_only=True)
     except Unavailable as error:
         return f"transit: {error} ({path})"
     today = today or datetime.now(ZONE).date()

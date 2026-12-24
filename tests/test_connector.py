@@ -1532,6 +1532,40 @@ class TestDraftsListed:
         assert stranger.get("/api/me/drafts", **addr()).json()["drafts"] == []
         assert Client().get("/api/me/drafts", **addr()).status_code in (401, 403)
 
+    def test_where_a_route_starts_and_ends_is_listed_to_its_rider_alone(self, planner) -> None:
+        """Load route folds a trip's versions by their ends, which are often a home: they are in
+        the rider's own lists, never in an assistant's answer or a link."""
+        user, tokens, _ = tokens_for()
+        token = tokens["access_token"]
+        draft = self.plan(token)
+        route_id = self.route_id(draft)
+        line = SharedRoute.objects.get(pk=route_id).line
+        ends = [[round(v, 4) for v in p[:2]] for p in (line[0], line[-1])]
+        browser, _user, _csrf = signed_in(user)
+        [listed] = browser.get("/api/me/drafts", **addr()).json()["drafts"]
+        assert listed["ends"] == ends
+        saved = call(token, "save_route", {"draft_id": draft["draft_id"], "name": "Kept"})
+        rid = saved["structuredContent"]["saved"]["id"]
+        [row] = browser.get("/api/me/routes", **addr()).json()["routes"]
+        assert row["figures"]["ends"] == ends
+        answers = [
+            saved,
+            call(token, "my_routes", {}),
+            call(token, "organize_route", {"route_id": rid, "add_tags": ["x"]}),
+            call(token, "my_drafts", {}),
+        ]
+        for answer in answers:
+            assert not answer["isError"]
+            text = json.dumps(answer)
+            assert '"ends"' not in text and "figures" not in text
+        assert str(ends[0][0]) not in json.dumps(answers[1:3])
+        # Anyone else with the link, and another rider's own lists.
+        given = Client().get(f"/api/shared-routes/{route_id}", **addr()).json()
+        assert "ends" not in given and "figures" not in given
+        stranger, _other, _ = signed_in()
+        assert stranger.get("/api/me/drafts", **addr()).json()["drafts"] == []
+        assert stranger.get("/api/me/routes", **addr()).json()["routes"] == []
+
     def test_saving_from_the_app_stops_listing_the_draft(self, planner) -> None:
         user, tokens, _ = tokens_for()
         draft = self.plan(tokens["access_token"])

@@ -18,7 +18,7 @@ async function sheet(noticeFirst: boolean, notice: string) {
   return render(
     <GoSheet size="half" onSize={noop} pointCount={2} geoGate={new GeoGate()} searchBias={() => undefined} searchOrigin={() => undefined} onPick={noop}
       places={places} rides={<p className="test-rides">Ride types</p>} notice={notice} noticeFirst={noticeFirst}
-      route={<section className="test-route">16 min, 3.0 mi</section>} startLine="Start: your current location" startMissing={false} onStartPick={noop} />,
+      route={<section className="test-route">16 min, 3.0 mi</section>} startLine="Start: your current location" startMissing={false} onLeave={() => {}} onStartPick={noop} />,
   );
 }
 

@@ -192,7 +192,7 @@ def test_runs_and_departures_by_pattern(schedule) -> None:
         for p in schedule.patterns
         if p.route == "Orange Line" and schedule.stops[p.stops[0]].name == "Eastern Market"
     )
-    assert orange.runs_at(8 * 60)[:3] == (0, 120, 240)
+    assert tuple(orange.runs_at(8 * 60)[:3]) == (0, 120, 240)
     # Red is frequencies.txt, expanded into its trips: every 6 minutes from 06:00.
     red = next(p for p in schedule.patterns if p.route == "Red Line")
     weekday = max(red.trips.values(), key=len)  # the weekday's, every 6 minutes

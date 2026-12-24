@@ -24,6 +24,7 @@ from pipeline import (
     trail_routes,
 )
 from pipeline.extract import close_writer
+from routemaker.compact import Line
 
 M = osmium.osm.mutable
 
@@ -169,8 +170,10 @@ def test_the_fixture_gives_every_reader_something_to_find(fixture_pbf) -> None:
     assert [w.osm_id for w in shared.ways] == [100, 101, 102, 108, 110]
     elm = shared.ways[0]
     assert elm.located == [0, 1, 2, 4]  # node 99 is outside the clip
-    # One tuple per node, shared by the ways through it, as the two-pass read shares it.
-    assert elm.coordinates[3] is shared.ways[1].coordinates[0]
+    # A node is the same place to every way through it, and the two-pass read's place.
+    assert elm.coordinates[3] == shared.ways[1].coordinates[0] == (-77.03, 38.9)
+    # Packed, 16 bytes a point: the ways are held for the whole rebuild.
+    assert all(isinstance(w.coordinates, Line) for w in shared.ways)
     assert buttons == {10} and gates == {12, 40}
     assert {p.name for p in places} == {
         "Elm Park",
