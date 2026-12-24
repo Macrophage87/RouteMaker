@@ -2081,6 +2081,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} · {minutes} min spare": "{system} {time} ({source}) · เหลือ {minutes} นาที",
   "{system} {time} {source} leaves in {minutes} minutes.": "{system} เวลา {time} ({source}) จะออกในอีก {minutes} นาที",
   "You may miss the {system} {time} {source}. Planning the next departure.": "คุณอาจไม่ทัน {system} เวลา {time} ({source}) กำลังวางแผนเที่ยวถัดไป",
+  "The {system} {time} {source} may have left.": "{system} เวลา {time} ({source}) อาจออกไปแล้ว",
   "{event} from {start} to {end}": "{event} ตั้งแต่ {start} ถึง {end}",
   "{event} from {start}": "{event} ตั้งแต่ {start}",
   "{event} until {end}": "{event} ถึง {end}",

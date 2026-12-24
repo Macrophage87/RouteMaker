@@ -2081,6 +2081,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} · {minutes} min spare": "{system} {time} ({source}) · ትርፍ {minutes} ደቂቃ",
   "{system} {time} {source} leaves in {minutes} minutes.": "የ{time} {system} ({source}) በ{minutes} ደቂቃ ውስጥ ይነሳል።",
   "You may miss the {system} {time} {source}. Planning the next departure.": "የ{time} {system} ({source}) ሊያመልጥዎ ይችላል። ቀጣዩን መነሻ በማቀድ ላይ።",
+  "The {system} {time} {source} may have left.": "የ{time} {system} ({source}) ሄዶ ሊሆን ይችላል።",
   "{event} from {start} to {end}": "{event} ከ{start} እስከ {end}",
   "{event} from {start}": "{event} ከ{start} ጀምሮ",
   "{event} until {end}": "{event} እስከ {end}",

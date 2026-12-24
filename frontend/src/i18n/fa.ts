@@ -2081,6 +2081,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "{system} {time} {source} · {minutes} min spare": "{system} {time} ({source}) · {minutes} دقیقه وقت اضافه",
   "{system} {time} {source} leaves in {minutes} minutes.": "{system} ساعت {time} ({source}) تا {minutes} دقیقه دیگر حرکت می‌کند.",
   "You may miss the {system} {time} {source}. Planning the next departure.": "ممکن است {system} ساعت {time} ({source}) را از دست بدهید. در حال برنامه‌ریزی حرکت بعدی.",
+  "The {system} {time} {source} may have left.": "ممکن است {system} ساعت {time} ({source}) رفته باشد.",
   "{event} from {start} to {end}": "{event} از {start} تا {end}",
   "{event} from {start}": "{event} از {start}",
   "{event} until {end}": "{event} تا {end}",

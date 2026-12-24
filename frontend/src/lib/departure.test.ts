@@ -12,6 +12,7 @@ import {
   mapLabel,
   milestone,
   milestoneSaid,
+  mayHaveLeftText,
   missedSaid,
   mmss,
   noteArrived,
@@ -106,6 +107,17 @@ test("the spare time counts down from the plan's moment; under 5 min is cutting 
   assert.equal(gone.missed, true);
   // Before the plan's moment nothing is spent.
   assert.equal(countdown(DEPARTURE, at("06:50:00")).spareS, 360);
+});
+
+test("riding, the time to the departure decides: on time at the stop is not missed, however long the way there took", () => {
+  // At the stop at 7:36, as planned: the 6 minutes to spare have gone on the way, the train leaves in 6.
+  const there = countdown(DEPARTURE, at("07:36:00"), true);
+  assert.equal(there.missed, false);
+  assert.equal(there.toDepartS, 360);
+  assert.equal(countdown(DEPARTURE, at("07:43:59"), true).missed, false, "not at once: a train may be late, and the rider on it");
+  assert.equal(countdown(DEPARTURE, at("07:44:00"), true).missed, true);
+  assert.equal(plain(mapLabel(DEPARTURE, at("07:37:00"), true)), "MARC 7:42 AM scheduled · in 05:00 · 05:00 spare");
+  assert.equal(plain(mayHaveLeftText(DEPARTURE)), "The MARC 7:42 AM scheduled may have left.");
 });
 
 test("TB-6: the countdown runs from when the answer arrived, so a wrong phone clock neither misses nor overstates", () => {
