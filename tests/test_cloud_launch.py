@@ -165,6 +165,7 @@ case "$1 $2" in
       */failed/rebuild-*) gzip -c "$FAKE_DIR/failed_log" ;;
       */failed/REASON.txt) cat "$FAKE_DIR/reason" 2>/dev/null || exit 1 ;;
       */status.txt) cat "$FAKE_DIR/status" 2>/dev/null || exit 1 ;;
+      */owner.txt) cat "$FAKE_DIR/owner" 2>/dev/null || exit 1 ;;
       */in/SHA256SUMS)
         [ ! -e "$FAKE_DIR/no_sums" ] || exit 1
         for f in db.tar extracts.tar MANIFEST.txt; do
@@ -784,6 +785,38 @@ def test_keep_resuming_leaves_a_failed_rebuild_for_a_person(fake) -> None:
     assert len(fake.called("start-instances")) == 1
 
 
+@pytest.mark.parametrize(
+    ("box", "claimed", "starts"),
+    [
+        ("i-0bbbbbbbbbbbbbbbb", 99999999999, 1),
+        ("i-0bbbbbbbbbbbbbbbb", 1, 2),
+        (None, 99999999999, 2),
+    ],
+    ids=["another-box-has-it", "an-older-claim", "its-own"],
+)
+def test_keep_resuming_leaves_a_run_that_moved_to_another_box(fake, box, claimed, starts) -> None:
+    (fake.dir / "states").write_text(
+        "stopped\nstopped\nrunning\nrunning\nstopped\nstopped\nstopped\nstopped\nrunning\nrunning\n"
+    )
+    (fake.dir / "result_after").write_text("5" if starts == 2 else "99")
+    (fake.dir / "owner").write_text(f"box={box or INSTANCE}\nclaimed={claimed}\n")
+
+    done = fake.run(URL, "--keep-resuming", "3", CLOUD_LAUNCH_RESUME_WAIT_S="0")
+
+    assert len(fake.called("start-instances")) == starts, done.stdout + done.stderr
+    assert (done.returncode == 0) is (starts == 2)
+    assert ("the run is on another box now" in done.stdout) is (starts == 1)
+
+
+def test_the_box_is_told_when_the_run_was_asked_for(fake) -> None:
+    before = int(time.time())
+    assert fake.run(URL).returncode == 0
+    ubuntu = fake.box_scripts()[1]
+    claim = int(re.search(r" claim=(\d+)", ubuntu).group(1))
+    assert before <= claim <= time.time()
+    assert "CLOUD_LAUNCHED=$claim scripts/cloud/box-rebuild.sh" in ubuntu
+
+
 def test_keep_resuming_carries_on_where_the_command_fails_as_the_box_stops(fake) -> None:
     """A reclaim often shows first as the command failing (exit 143); an old log is not ours."""
     (fake.dir / "states").write_text(
@@ -1330,7 +1363,7 @@ def test_an_on_demand_box_that_stops_keeps_its_box_in_the_resume_hint(fake) -> N
     done = fake.run(URL, "--box", "on-demand", "--on-demand-instance-id", ONDEMAND)
 
     assert done.returncode == 1
-    assert "spot reclaim" not in done.stderr and "on-demand box takes the run" not in done.stderr
+    assert "spot reclaim" not in done.stderr and "on the on-demand box" not in done.stderr
     assert (
         "scripts/cloud/launch.sh --no-send"
         f" --box on-demand --on-demand-instance-id {ONDEMAND} {URL}" in done.stderr
@@ -1359,7 +1392,7 @@ def test_a_spot_box_that_cannot_start_offers_the_on_demand_box(fake) -> None:
 
     assert done.returncode == 1
     assert "no spot room" in done.stderr
-    assert "--box on-demand" in done.stderr and "Stop the spot box" in done.stderr
+    assert "--box on-demand" in done.stderr and "stands down by itself" in done.stderr
 
 
 def test_a_box_already_running_names_attach_first(fake) -> None:

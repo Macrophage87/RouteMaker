@@ -6259,7 +6259,7 @@ export function App() {
     else if (action === "garmin") sendToGarminRoute(said);
     else sendToWahooRoute(said);
   };
-  const sharedFollow = sharedOpen?.ride === true && !!sharedOpen.lead && !sharedOpen.own && shown === sharedOpen.answer && !stale && rideableRoute(shown);
+  const sharedFollow = sharedOpen?.ride === true && !!sharedOpen.lead && !sharedOpen.own && shown === sharedOpen.answer && !stale && !oldRoute && rideableRoute(shown);
   const roamFollow = roamBroadcast !== null && !roamBroadcast.leading;
   useEffect(() => {
     const ready = sharedFollow || roamFollow;

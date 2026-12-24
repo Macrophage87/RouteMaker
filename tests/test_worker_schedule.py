@@ -3127,7 +3127,7 @@ def test_a_failed_attempts_run_row_says_what_it_kept_and_what_the_retry_does(
     build = builds_on_disk(root, "standard")[-1]
     detail = last_rebuild_detail()
     assert "Checkpoints: graphs reused: none; built: standard, no-trail, ebike, weekend" in detail
-    assert "5 written by this attempt" in detail
+    assert "8 written by this attempt" in detail
     assert "the next attempt of job 41" in detail and f"resumes build {build}" in detail
 
 
@@ -3140,12 +3140,10 @@ def test_a_failed_attempt_with_nothing_kept_says_the_retry_starts_fresh(
     def hiccup(*args, **kwargs):
         raise RuntimeError("server closed the connection unexpectedly")
 
-    monkeypatch.setattr("pipeline.run.writers.SegmentWriter.close", hiccup)
+    monkeypatch.setattr("pipeline.run.writers.write_border_crossings", hiccup)
     with pytest.raises(RebuildFailed):
         app.tasks["weekly_rebuild"].func(job_context(42), timestamp=0)
-    assert "no classification checkpoint is kept, so a retry starts fresh" in (
-        last_rebuild_detail()
-    )
+    assert "no checkpoint is kept, so a retry starts fresh" in (last_rebuild_detail())
 
 
 @pytest.mark.django_db(transaction=True)

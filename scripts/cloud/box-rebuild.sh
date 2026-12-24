@@ -64,9 +64,15 @@
 #   fire      migrate and the rebuild worker started, run_rebuild_now --run-key <run>:
 #             --fresh the first time (and with --refire --fresh); after --refire alone the
 #             new job resumes the failed job's checkpoints where every input they depend
-#             on is unchanged (the classification, then each finished graph), and builds
-#             the rest
-#   wait      until that job succeeds; a failed job stops here (and the box, see below).
+#             on is unchanged (the furthest save point, then each finished graph), and builds
+#             the rest. On a box that does not hold this run's progress while RUN_URL/progress/
+#             does (step progress, scripts/cloud/box_progress.py restore), that is put here first,
+#             every byte checked, and the first job resumes it. Progress that is damaged is one
+#             line, and the run starts fresh; one that cannot be picked up now (S3, the database,
+#             the disk) ends the run before the fire, the progress left in the bucket
+#   wait      until that job succeeds; beside it each new save point and finished graph is copied
+#             to RUN_URL/progress/ (box_progress.py push; a failure is one WARNING, tried again
+#             at a later poll), and removed once the result is uploaded; a failed job stops here (and the box, see below).
 #             A job left `doing` by a worker that died (a spot reclaim) is put back with
 #             unwedge_job, which changes nothing while the worker is alive: once per start of
 #             this script, a second time ends the run as failed. So do, at the next poll, an
@@ -153,7 +159,9 @@
 # by a mistake before the fire; a SIGTERM leaves it in place (a reclaim's shutdown, and
 # also a `kill` by hand), and is not read as a failed rebuild; nor is a step that fails while
 # AWS is taking the box back (Docker stopped under it). The box's own dead-man power-off
-# coming due ends the run as failed. To drop it by hand:
+# coming due ends the run as failed. One box at a time works on a run:
+# RUN_URL/owner.txt names it, and one whose @reboot line finds another there drops the line
+# and powers off. To drop it by hand:
 # crontab -l | grep -v '# rm-box-rebuild' | crontab -
 #
 # Run it so that it outlives the Session Manager window, e.g.
@@ -233,7 +241,10 @@
 # CLOUD_REPORT_S3 [s3://<bucket>/rebuild-checkpoints/cache/test-routes],
 # CLOUD_TOKEN_DIR [/dev/shm/routemaker-anthropic-<uid>], CLOUD_TOKEN_SCRIPT
 # [box-anthropic-token.sh beside this], CLOUD_DF [df], CLOUD_STATUS_S [600], CLOUD_RETRY_S [30],
-# CLOUD_UNWEDGE_S [600].
+# CLOUD_UNWEDGE_S [600], CLOUD_BOX_ID [the instance id, from its metadata], CLOUD_LAUNCHED [now:
+# when this run was asked for on this box, in Unix seconds; launch.sh passes it],
+# CLOUD_PROGRESS_S [60], CLOUD_PROGRESS_DUMP_S [1800, at least this long between two copies of the
+# staging schema for one save point], CLOUD_PROGRESS_FLOOR_GB [20, left free on the disk].
 set -Eeuo pipefail
 
 # shellcheck source=scripts/lib/script-format.sh
@@ -524,6 +535,12 @@ on_exit() {
 	if declare -F notes_token_drop >/dev/null; then notes_token_drop; fi
 	# The places files being made: a run that carries on starts them again.
 	if declare -F places_stop >/dev/null; then places_stop; fi
+	if declare -F progress_stop >/dev/null; then progress_stop; fi
+	# The run is another box's: no reason or log of this one's in its folder.
+	if [ "$stood_down" = 1 ]; then
+		power_off
+		return 0
+	fi
 	# A shutdown (a spot reclaim) is not the run's end: the @reboot line carries it on, from
 	# the step it was in (a step is marked done only once it has finished).
 	if [ "$signalled" = 1 ] && ! own_power_off_due; then return 0; fi
@@ -541,9 +558,89 @@ on_exit() {
 		power_off
 	fi
 }
-signalled=0 finished=0 failed_sent=0
+signalled=0 finished=0 failed_sent=0 stood_down=0
 trap on_exit EXIT
 trap 'signalled=1; exit 143' TERM
+
+# --- one box at a time on a run ----------------------------------------------------------
+# RUN_URL/owner.txt names the box that has the run (box=<instance id>) and when that was asked
+# for (claimed=). A command from home or by hand takes the run for this box; the @reboot line
+# never does, nor a command older than the last claim (SSM can run one again after a restart).
+# So a spot box that AWS starts again by itself after the run has moved stands down: its @reboot
+# line goes and it powers off. Asked at the start, before the fire, at every poll's copy of the
+# progress (box_progress.py) and before each upload.
+box_id=${CLOUD_BOX_ID:-}
+if [ -z "$box_id" ] && [ "$preflight_only" = 0 ]; then
+	imds=${CLOUD_IMDS:-http://169.254.169.254} box_id_file="${work%/*}/.box-id"
+	instance_id=$(token=$(curl -sf --connect-timeout 2 -m 5 -X PUT "$imds/latest/api/token" \
+		-H 'X-aws-ec2-metadata-token-ttl-seconds: 60' 2>/dev/null) &&
+		curl -sf --connect-timeout 2 -m 5 -H "X-aws-ec2-metadata-token: $token" \
+			"$imds/latest/meta-data/instance-id" 2>/dev/null) || instance_id=""
+	# The first name a box claims a run under stays its name, whatever the metadata says later:
+	# with another, it would take its own claim for another box's. An instance's id never changes,
+	# so one instance id recorded and another answering is a disk copied to another box.
+	box_id=$(cat "$box_id_file" 2>/dev/null) || box_id=""
+	if [ -z "$box_id" ] || { [[ "$box_id $instance_id" == i-*" i-"* ]] && [ "$box_id" != "$instance_id" ]; }; then
+		box_id=${instance_id:-box-$(od -An -N8 -tx8 /dev/urandom | tr -d ' ')}
+		echo "$box_id" >"$box_id_file"
+	fi
+fi
+owner_box="" owner_at=0
+# 0 read, 1 there is none, 2 S3 did not say or it names no box: unknown, never another's.
+read_owner() {
+	local rc=0
+	owner_box="" owner_at=0
+	if timeout 120 "$AWS" s3 cp "$url/owner.txt" "$tmp/owner.txt" --only-show-errors >/dev/null 2>&1; then
+		owner_box=$(sed -n 's/^box=//p' "$tmp/owner.txt" | tail -n1)
+		owner_at=$(sed -n 's/^claimed=//p' "$tmp/owner.txt" | tail -n1)
+		[[ "$owner_at" =~ ^[0-9]{1,12}$ ]] || owner_at=0
+		[ -n "$owner_box" ] || return 2
+		return 0
+	fi
+	timeout 120 "$AWS" s3 ls "$url/owner.txt" >/dev/null 2>&1 || rc=$?
+	[ "$rc" = 1 ] || return 2
+	return 1
+}
+claim_run() { # WHEN
+	{ printf 'box=%s\nclaimed=%s\n' "$box_id" "$1" >"$tmp/claim.txt" &&
+		timeout 120 "$AWS" s3 cp "$tmp/claim.txt" "$url/owner.txt" --only-show-errors >/dev/null 2>&1; } ||
+		note "WARNING: could not write $url/owner.txt; make sure no other box works on this run"
+}
+# Nothing is sent to RUN_URL: it is the other box's now.
+stand_down() {
+	stood_down=1
+	note "run $run is on another box now ($owner_box): this one drops its @reboot line and stops"
+	if declare -F progress_stop >/dev/null; then progress_stop; fi
+	drop_boot_line
+	if [ "$stop" = 0 ] && declare -F compose >/dev/null; then compose stop rebuild >/dev/null 2>&1 || true; fi
+	exit 3
+}
+# Before what only the run's own box may do. No answer from S3 is not another owner.
+still_ours() {
+	local rc=0
+	read_owner || rc=$?
+	if [ "$rc" = 0 ] && [ "$owner_box" != "$box_id" ]; then stand_down; fi
+}
+if [ "$preflight_only" = 0 ]; then
+	owner_rc=0 claim_at=${CLOUD_LAUNCHED:-$(date +%s)}
+	[[ "$claim_at" =~ ^[0-9]{1,12}$ ]] || claim_at=$(date +%s)
+	for ((try = 1; try <= 3; try++)); do
+		owner_rc=0
+		read_owner || owner_rc=$?
+		[ "$owner_rc" = 2 ] || break
+		[ "$try" = 3 ] || sleep "${CLOUD_RETRY_S:-30}"
+	done
+	[ "$owner_rc" != 2 ] || note "WARNING: cannot read $url/owner.txt now; asked again before anything is sent"
+	if [ "$owner_rc" = 0 ] && [ "$owner_box" != "$box_id" ] &&
+		{ [ "$from_boot" = 1 ] || [ "$claim_at" -le "$owner_at" ]; }; then
+		stand_down
+	fi
+	if [ "$from_boot" = 0 ]; then
+		if [ "$claim_at" -gt "$owner_at" ]; then claim_run "$claim_at"; fi
+	elif [ "$owner_rc" = 1 ]; then
+		claim_run 0 # a run begun before owner.txt existed
+	fi
+fi
 [ "$preflight_only" = 1 ] || set_boot_line
 # A reboot loses the launcher's dead-man power-off; set one again, the wait's own deadline
 # plus six hours for the steps before it. A deadline past a day re-arms it on every start
@@ -581,12 +678,47 @@ older_owner_file="${work%/*}/.box-rebuild.db"
 claim_data() { echo "$url" | $SUDO tee "$data_owner_file" >/dev/null && rm -f "$older_owner_file"; }
 data_owner=$(cat "$data_owner_file" 2>/dev/null || sed "s|^|${url%/*}/|" "$older_owner_file" 2>/dev/null || true)
 data_replaced=0
+# --- progress kept in the bucket (scripts/cloud/box_progress.py) ----------------------------
+progress_script=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/box_progress.py
+progress_dir="$work/progress" progress_pid="" progress_last=0 progress_warned=0
+# As root: the rebuild's files are its container's user's. Nice: the build comes first.
+progress_py() { # ACTION [OPTION...]
+	local action=$1
+	shift
+	mkdir -p "$progress_dir/tmp"
+	$SUDO env PATH="$PATH" AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-${AWS_REGION:-}}" \
+		nice -n 19 python3 -I "$progress_script" "$action" --run-url "$url" --data-root "$data_root" \
+		--box "$box_id" --aws "$AWS" --docker "$DOCKER" --build-dir "$build_dir" \
+		--record "$progress_dir/record.json" --scratch "$progress_dir/tmp" --pid-file "$progress_dir/pid" \
+		--retry-s "${CLOUD_RETRY_S:-30}" --min-free "$((${CLOUD_PROGRESS_FLOOR_GB:-20} * 1073741824))" "$@"
+}
 if [ -n "$data_owner" ] && [ "$data_owner" != "$url" ] && ! done_already export &&
 	{ done_already data || done_already restore || done_already fire; }; then
 	data_replaced=1
 fi
-if [ "$data_replaced" = 1 ] && [ "$preflight_only" = 0 ]; then
-	note "$data_root and its database hold another run's data ($data_owner); this run unpacks, restores and builds again from its own inputs"
+# Whether another box of this run got further than what this one holds: then this one unpacks and
+# restores as a new box does, and step fire picks that progress up. This box's own is as new when
+# no other box worked on the run since. Not once its build is done, nor after --refire --fresh.
+takeover=0
+if [ "$preflight_only" = 0 ] && ! done_already wait && ! done_already export && [ ! -e "$state/fresh-wanted" ]; then
+	holds=()
+	if [ "$data_replaced" = 0 ] && { done_already fire || [ -e "$state/fired-before" ]; }; then
+		holds=(--holds)
+	fi
+	if ! peeked=$(progress_py peek ${holds[@]+"${holds[@]}"} 2>&1); then
+		if [ "${#holds[@]}" = 0 ]; then
+			takeover=1 # firing without it would start fresh over it: step progress finds out
+		else
+			note "WARNING: cannot tell whether $url/progress/ is newer than this box's own progress ($(tail -n1 <<<"$peeked")); going on with its own"
+		fi
+	elif [ "$peeked" = take ]; then
+		takeover=1
+		note "$url/progress/ has progress of this run that this box does not hold; it is picked up before the fire"
+	fi
+fi
+if [ "$preflight_only" = 0 ] && { [ "$data_replaced" = 1 ] || [ "$takeover" = 1 ]; }; then
+	[ "$data_replaced" = 0 ] ||
+		note "$data_root and its database hold another run's data ($data_owner); this run unpacks, restores and builds again from its own inputs"
 	for x in data restore census fire wait after beta failed; do rm -f "$state/$x.done"; done
 	rm -f "$state/job" "$state/fired-before" "$state/fresh-wanted" "$state/failed-after-swap"
 	for f in reference.tar elevation.tar extracts.tar "$(manifest backup 2>/dev/null || true)"; do
@@ -1403,11 +1535,14 @@ if [ "$census_on" = 1 ] && ! done_already census; then
 	fi
 	mark census
 fi
-# Never an earlier run's file: what is there after the build is this rebuild's.
-if [ "$census_on" = 1 ] && ! done_already fire; then
+# Never an earlier run's file: what is there after the build is this rebuild's. Before a fresh
+# fire, and before the bucket's progress brings its own; never before a job that resumes a save
+# point, which lists it.
+census_drop() {
+	[ "$census_on" = 1 ] || return 0
 	$SUDO rm -f "$census_made" "$census_out/setting.json" ||
 		note "WARNING: could not delete an earlier $census_made"
-fi
+}
 
 # --- restore -----------------------------------------------------------------------------
 step restore
@@ -1497,22 +1632,67 @@ send_failed_logs() {
 			note "WARNING: could not upload the end of ~/cloud-rebuild.log"
 	fi
 }
+# Ended by its own pid (sudo runs it as root), asked again while it starts up; ten seconds at most.
+progress_stop() {
+	local pid try
+	for ((try = 0; try < 50; try++)); do
+		pid=$(cat "$progress_dir/pid" 2>/dev/null) || pid=""
+		if [[ "$pid" =~ ^[0-9]+$ ]] && [[ "$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)" == *box_progress* ]]; then
+			$SUDO kill -TERM "$pid" 2>/dev/null || true
+		elif [ -z "$progress_pid" ] || ! kill -0 "$progress_pid" 2>/dev/null; then
+			break
+		fi
+		sleep 0.2
+	done
+	progress_pid=""
+	$SUDO rm -rf "${progress_dir:?}/tmp" "$progress_dir/pid"
+}
+# The bucket's progress, PROGRESS.json (which names the rest) first, and this box's record of it.
+progress_clear() {
+	"$AWS" s3 rm "$url/progress/PROGRESS.json" --only-show-errors >/dev/null 2>&1 || true
+	"$AWS" s3 rm "$url/progress/" --recursive --only-show-errors >/dev/null 2>&1 || true
+	$SUDO rm -f "$progress_dir/record.json"
+}
 served_build() { psql_ "SELECT count(DISTINCT build_id) || ' ' || max(build_id) FROM valhalla_upstream"; }
 # --- fire --------------------------------------------------------------------------------
 step fire
 resumed=0
 if ! done_already fire; then
 	note "starting migrate and the rebuild worker, and firing the rebuild"
+	still_ours
 	compose up -d rebuild
+	# Another box's progress on this run, put here now that migrate has run: the files with their
+	# own times, the staging schema with its token. Once that is done, the job that follows is a
+	# refire of the run (fired-before). Only progress that is itself no good starts the run fresh.
+	if [ "$takeover" = 1 ]; then
+		step progress
+		census_drop
+		progress_rc=0
+		progress_py restore --pguser "$pguser" --pgdb "$pgdb" --jobs "$restore_jobs" --dump-dir "$work/in" \
+			2>&1 | tee "$progress_dir/restore.log" || progress_rc=$?
+		case "$progress_rc" in
+			0) touch "$state/fired-before" ;;
+			4) note "starting fresh: the progress in the bucket cannot be used ($(tail -n1 "$progress_dir/restore.log"))" ;;
+			*)
+				# Nobody watches a download of hours of work: the box powers off, not idles.
+				unattended=1
+				fail_hint="the progress is still in $url/progress/: run the same command again, here or on another box, to pick it up; with --refire --fresh the run starts over without it"
+				die "the progress in the bucket could not be picked up ($(tail -n1 "$progress_dir/restore.log")); nothing was fired" ;;
+		esac
+		step fire
+	fi
 	# The run's name is the run key every job of this run is queued with. The first job
 	# starts fresh; a refired one resumes the checkpoints an earlier job of the run left,
 	# where the rebuild measures every input they depend on as unchanged (it starts fresh
 	# where not), unless --fresh was asked for.
 	fire_args=(--run-key "$run")
-	if [ ! -e "$state/fired-before" ] || [ -e "$state/fresh-wanted" ]; then
+	if [ -e "$state/fresh-wanted" ]; then
+		fire_args=(--fresh "${fire_args[@]}")
+		progress_clear
+	elif [ ! -e "$state/fired-before" ]; then
 		fire_args=(--fresh "${fire_args[@]}")
 	else
-		note "refiring run $run: the new job resumes its checkpoints where their inputs are unchanged (--refire --fresh starts over)"
+		note "run $run goes on: the new job resumes its checkpoints where their inputs are unchanged (--refire --fresh starts over)"
 	fi
 	# A build commit older than run keys has no --run-key: it fires fresh, as it always did.
 	# Only a --help that ran and printed its options says so: one that failed (the
@@ -1542,6 +1722,7 @@ if ! done_already fire; then
 		1) die "$fail_reason; nothing was fired. Fix the inputs and send them again" ;;
 		*) sf_skip "this build has no rebuild_preflight" ;;
 	esac
+	[[ " ${fire_args[*]} " != *" --fresh "* ]] || census_drop
 	out=$(compose exec -T rebuild ./manage.py run_rebuild_now "${fire_args[@]}" </dev/null)
 	echo "$out"
 	job=$(sed -n 's/.*as job \([0-9][0-9]*\) .*/\1/p' <<<"$out" | head -n1)
@@ -1620,6 +1801,43 @@ places_tick() {
 	places_start places "$id"
 	note "making the places files beside the build; the log is $places_dir.log"
 }
+# --- progress copied off the box ------------------------------------------------------------
+# At each poll of the wait, unless the last copy is still going: whatever save point or finished
+# graph is new goes to RUN_URL/progress/ (box_progress.py), so another box can carry the run on
+# if AWS does not give this one back. Beside the build, never in its way: a failure is one
+# WARNING, and the next try is CLOUD_PROGRESS_S (60) seconds later.
+progress_tick() {
+	local rc=0 now
+	if [ -n "$progress_pid" ]; then
+		! kill -0 "$progress_pid" 2>/dev/null || return 0
+		wait "$progress_pid" || rc=$?
+		progress_pid=""
+		case "$rc" in
+			0) progress_warned=0 ;;
+			10)
+				progress_warned=0
+				note "progress kept in the bucket: $(tail -n1 "$progress_dir/push.log")" ;;
+			3)
+				read_owner || true
+				[ -z "$owner_box" ] || [ "$owner_box" = "$box_id" ] || stand_down ;;
+			*)
+				[ "$progress_warned" = 1 ] ||
+					note "WARNING: progress not copied to the bucket, trying again: $(tail -n1 "$progress_dir/push.log")"
+				progress_warned=1 ;;
+		esac
+	fi
+	now=$(date +%s)
+	[ $((now - progress_last)) -ge "${CLOUD_PROGRESS_S:-60}" ] || return 0
+	progress_last=$now
+	# A shell of this user's around it: kill -0 may not ask after a process of root's.
+	(
+		rc=0
+		progress_py push --pguser "$pguser" --pgdb "$pgdb" --elevation-tar "$work/in/elevation.tar" \
+			--dump-every-s "${CLOUD_PROGRESS_DUMP_S:-1800}" || rc=$?
+		exit "$rc"
+	) </dev/null >>"$progress_dir/push.log" 2>&1 9>&- &
+	progress_pid=$!
+}
 mem_hint="refire with more memory: the same command with --refire --rebuild-memory <more than $rebuild_memory> (the box has $box_mib MiB)"
 wait_fail() {
 	fail_reason=$1 fail_hint=$2
@@ -1646,6 +1864,8 @@ swapped_build() {
 }
 if ! done_already wait; then
 	step wait "job $job"
+	progress_stop # one that a killed copy of this script left
+	mkdir -p "$progress_dir"
 	note "waiting for rebuild job $job (hours; this checks every ${POLL_S}s)"
 	# On a resume the first `doing` is tried at once; after that every ten minutes, in
 	# case the rebuild container was killed and restarted while this script ran on.
@@ -1724,8 +1944,10 @@ if ! done_already wait; then
 			last_report=$now
 		fi
 		if [ "$status" = doing ]; then places_tick || true; fi
+		progress_tick || true
 		sleep "$POLL_S"
 	done
+	progress_stop
 	save_log
 	mark wait
 fi
@@ -2123,6 +2345,7 @@ upload_fail() {
 	die "could not upload $1 after 3 tries"
 }
 if ! done_already upload; then
+	still_ours
 	note "uploading to $url/out/ ($(du -sh "$work/out" | cut -f1))"
 	"$AWS" s3 rm "$url/out/SHA256SUMS" >/dev/null 2>&1 || true
 	# An earlier bundle's manifest goes before the result is up: launch.sh takes one for this run's.
@@ -2135,6 +2358,7 @@ if ! done_already upload; then
 	if done_already beta; then
 		# The stage holds links to the graphs; `aws s3 cp` follows them. Its manifest and
 		# checksums go last, so a bundle that stopped part way is one receive-data.sh refuses.
+		still_ours
 		note "uploading the beta's bundle to $url/beta/"
 		"$AWS" s3 rm "$url/beta/" --recursive --only-show-errors >/dev/null 2>&1 || true
 		retry3 "$AWS" s3 cp "$work/beta/" "$url/beta/" --recursive --exclude SHA256SUMS --exclude MANIFEST.txt --only-show-errors ||
@@ -2145,6 +2369,7 @@ if ! done_already upload; then
 			upload_fail "$url/beta/MANIFEST.txt"
 	fi
 	mark upload
+	progress_clear # the result is up: nothing is left to carry on
 fi
 step notes
 # --- notes -------------------------------------------------------------------------------
