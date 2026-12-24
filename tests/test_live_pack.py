@@ -343,3 +343,46 @@ def test_the_api_shares_its_readings_in_a_folder_of_its_own(tmp_path, monkeypatc
     with CLIENT._shared.feed(URL):
         (made,) = tmp_path.iterdir()
     assert made.name == f"routemaker-live-{os.getuid()}" and made.stat().st_mode & 0o777 == 0o700
+
+
+def test_a_worker_waits_for_a_fetch_rather_than_take_a_reading_too_old_to_show(folder) -> None:
+    now, started, go = [1000.0], threading.Event(), threading.Event()
+
+    def worker(fetch):
+        return live_arrivals.Feeds(
+            fetch, lambda: now[0], lambda: {"x": CONFIG}, lambda: NOW + now[0] - 1000,
+            live_pack.Shared(lambda: folder),
+        )  # fmt: skip
+
+    def slow(*_asked):
+        started.set()
+        assert go.wait(10)
+        return feed(trip("b2", stop("1001", SOON)), made=NOW + 600)
+
+    worker(Fetcher(FIRST)).reading(CONFIG)
+    now[0] += 600
+    first = threading.Thread(target=worker(slow).reading, args=(CONFIG,))
+    first.start()
+    assert started.wait(10)
+    release = threading.Timer(0.3, go.set)
+    release.start()
+    found = worker(pytest.fail).reading(CONFIG)
+    first.join(10)
+    assert found.timestamp == NOW + 600
+
+
+def test_a_new_reading_leaves_the_one_still_mapped_whole(worker, clock, folder) -> None:
+    held = worker(Fetcher(FIRST)).reading(CONFIG)
+    before, was = said(held), packs(folder)[0].stat().st_ino
+    clock.now += live_arrivals.CACHE_TTL_S + 1
+    shorter = feed(trip("b3", stop("1", SOON)))
+    assert said(worker(Fetcher(shorter)).reading(CONFIG)) != before
+    assert said(held) == before and packs(folder)[0].stat().st_ino != was
+
+
+def test_what_a_worker_killed_in_its_first_fetch_left_is_deleted(worker, folder) -> None:
+    (folder / "gone.tried").touch()
+    (folder / "gone.pack").write_bytes(b"x")
+    (folder / "gone.part").write_bytes(b"x")
+    worker(Fetcher(FIRST)).reading(CONFIG)
+    assert [p.name for p in folder.glob("gone.*")] == ["gone.tried"]

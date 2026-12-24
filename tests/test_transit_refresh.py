@@ -981,6 +981,11 @@ def test_a_stop_time_short_or_long_of_its_columns_is_read_as_blank_or_cut(tmp_pa
     found = build._columns(build.open_feed(tmp_path), "stop_times.txt", "c", "a", "d")
     assert list(found) == [("3", "1", None), (None, "1", None), ("7", "5", None)]
     assert list(build._columns(build.open_feed(tmp_path), "none.txt", "a", "b")) == []
+    # A column named twice: the last, as `_rows` takes it.
+    (tmp_path / "stop_times.txt").write_text("a,b,a\n1,2,3\n")
+    assert list(build._columns(build.open_feed(tmp_path), "stop_times.txt", "a", "b")) == [
+        ("3", "2")
+    ]
 
 
 def test_no_service_holidays_hold_every_year(tmp_path) -> None:

@@ -248,7 +248,8 @@ def _columns(feed, name: str, *columns: str) -> Iterable[tuple[str | None, ...]]
         rows = csv.reader(io.TextIOWrapper(raw, encoding="utf-8-sig"), skipinitialspace=True)
         head = next(rows, [])
         width = len(head)
-        kept = itemgetter(*(head.index(c) if c in head else width for c in columns))
+        place = {name: at for at, name in enumerate(head)}  # the last of a repeated one, as `_rows`
+        kept = itemgetter(*(place.get(c, width) for c in columns))
         for row in rows:
             if not row:
                 continue

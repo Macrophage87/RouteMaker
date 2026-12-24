@@ -210,7 +210,8 @@ class Shared:
         fetched stays."""
         with suppress(OSError):
             for path in self._folder().glob("*.tried"):
-                if path.stat().st_size == 0:
+                left = [path.with_suffix(end) for end in (".pack", ".part")]
+                if path.stat().st_size == 0 and not any(file.exists() for file in left):
                     continue
                 with SharedFeed(path) as feed:
                     if feed.lock() and not feed.tried_within(now, after_s):

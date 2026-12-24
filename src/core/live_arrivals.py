@@ -411,7 +411,8 @@ class Feeds:
         self, config: FeedConfig, shared: live_pack.SharedFeed, wait_s: float
     ) -> None:
         """The workers' last reading, where one of them fetched it lately; else fetch it for them
-        all, unless another is at it: then the last reading, waiting only where there is none."""
+        all, unless another is at it: then the last reading, waiting only where there is none new
+        enough to show."""
         url = config.url
         if self._take(url, shared):
             return
@@ -419,7 +420,10 @@ class Feeds:
             last = shared.reading()
             if last is not None:
                 self._good[url] = last
-            if url in self._good or not shared.lock(wait_s):
+            last = self._good.get(url)
+            if last is not None and not stale(last.timestamp, self._wall()):
+                return
+            if not shared.lock(wait_s):
                 return
         if self._take(url, shared):  # fetched while this one came to its turn
             return
