@@ -160,3 +160,41 @@ test("the next stop is the rider's: said, with one long buzz; none with the outp
     }
   }
 });
+
+test("Start ride pressed at the last station plans the ride from there; pressed at home or on the way, the trip begins as planned", async () => {
+  const last = await trainRide({ fresh: true });
+  try {
+    await last.fix(spot(0, 150));
+    await last.settle();
+    assert.deepEqual(last.rests, [spot(0, 150)]);
+    assert.ok(!last.said.some((line) => /not near the start|start of the ride/i.test(line)), last.said.join(" | "));
+  } finally {
+    await last.done();
+  }
+  for (const east of [-9500, -5000]) {
+    const r = await trainRide({ fresh: true });
+    try {
+      await r.fix(spot(east));
+      await r.settle();
+      assert.equal(r.rests.length, 0);
+    } finally {
+      await r.done();
+    }
+  }
+});
+
+test("Start ride at the last station with no signal: asked again as it returns, the button there meanwhile", async () => {
+  const r = await trainRide({ fresh: true, rest: [{ said: "Can't reach the planner.", retry: true }] });
+  try {
+    await r.fix(spot(0, 50));
+    await r.settle();
+    assert.ok(r.screen.button("Ride the rest"));
+    assert.equal(r.asked.length, 0, "no way back to the trip's start is looked for");
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    await r.fix(spot(0, 52));
+    await r.settle();
+    assert.equal(r.rests.length, 2);
+  } finally {
+    await r.done();
+  }
+});

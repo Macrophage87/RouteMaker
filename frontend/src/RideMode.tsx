@@ -323,7 +323,7 @@ import {
   legDials,
   shareBikeOf,
   rodeDirt,
-  restAutoReady,
+  restAutoReady, startsPastTrains,
   restFrom,
   restNear,
   restReadySaid,
@@ -2118,6 +2118,12 @@ export function RideMode({
   // the line. Not on a Bikeshare or transit trip (its walk to the dock comes first), on foot (Walk's turns are the planned
   // walk's own, lib/walkCues.ts), on a resumed ride or after Undo.
   const startChecked = useRef(!startFirst || !!trip?.approach || !!trip?.onFoot || resumeStats !== null || resumedPast !== null);
+  // Started at the last station, the trains already behind the rider (lib/rideTrip.ts startsPastTrains): the last leg is
+  // planned from there, and till it is in, fixes move the marker only. Asked at the first good fix, as the start is.
+  const lastLegChecked = useRef(!startFirst || !trip || resumeStats !== null || resumedPast !== null);
+  const lastLegAsking = useRef(false);
+  const [lastLeg, setLastLeg] = useState(false);
+  const lastLegRef = useRef<() => void>(() => undefined);
   // Go to the start or Join from here asked, or the way to the start under way: fixes move the marker only, so the
   // rider is not placed part way along meanwhile.
   const toStartAsking = useRef(false);
@@ -2450,6 +2456,32 @@ export function RideMode({
       checkCueSheet(lastFixAt.current);
       // Arrived: how long the rider has stayed within STAY_M, for the pause at the destination (checkStay).
       stay.current = rideRef.current.arrived ? stayStep(stay.current, fix) : null;
+      let pastTrains = false;
+      if (!lastLegChecked.current && fix.accuracyM <= POOR_FIX_M) {
+        lastLegChecked.current = true;
+        const from = startsPastTrains(trip, modelRef.current.coordinates[0], fix.point);
+        pastTrains = from === "line";
+        if (from === "rest") {
+          startChecked.current = true;
+          lastLegAsking.current = true;
+          setLastLeg(true);
+          tripRef.current.lastGood = { point: fix.point, at: fix.at };
+          lastLegRef.current();
+        }
+      }
+      if (lastLegAsking.current) {
+        // Away from that station with no plan yet (no signal, a closure): the trip as planned, from here on.
+        if (fix.accuracyM <= POOR_FIX_M && startsPastTrains(trip, modelRef.current.coordinates[0], fix.point) !== "rest") {
+          lastLegAsking.current = false;
+          setLastLeg(false);
+        } else {
+          if (fix.accuracyM <= POOR_FIX_M) tripRef.current.lastGood = { point: fix.point, at: fix.at };
+          const held = { ...rideRef.current, fix };
+          rideRef.current = held;
+          setRide(held);
+          return;
+        }
+      }
       // Away from the start at the first fix (lib/navigate.ts startsAway): Go to the start or Join from here
       // (StartFirstDialog). While it is asked, and until the way to the start is answered, the marker only moves.
       if (!startChecked.current && rideRef.current.progressM === null && fix.accuracyM <= POOR_FIX_M) {
@@ -2503,7 +2535,8 @@ export function RideMode({
       // Walking to the dock, nothing is placed on the line or taken as off route (lib/rideTrip.ts).
       const wasWalking = tripRef.current.walking;
       const before = partsBefore();
-      if (before) followOnward(fix);
+      if (pastTrains) tripRef.current.walking = false;
+      else if (before) followOnward(fix);
       // The steps before the line moved on at this fix (Ride started at the station): the walk to it is not said after them.
       if (before && (onwardRef.current?.index ?? 0) > 0) tripRef.current.walkSaid = true;
       tripRef.current.aboard = !!before && before[onwardRef.current?.index ?? 0]?.kind === "transit" && onwardRef.current?.board?.boardedAt != null;
@@ -3223,6 +3256,7 @@ export function RideMode({
       if (said && !ended.current && !(again && waits)) answer(said);
     });
   };
+  lastLegRef.current = () => rideTheRest();
   // "Start the next leg" (lib/tripStops.ts): one press at the stop; what went wrong is said.
   const nextLegBusy = useRef(false);
   const startNextLeg = () => {
@@ -4132,7 +4166,7 @@ export function RideMode({
   // Off it by a fresh fix at the stop or past it (restAutoReady): never on the timetable's clock alone, under ground.
   // The last good fix (a coarse one under ground is no sign of being up at the stop).
   // And never on a moving train: the fixes since the stop was reached say the rider is off it (lib/offTrain.ts).
-  const restReady = !!rest && offTrain && restAutoReady(rest, tripRef.current.lastGood ?? null, Date.now());
+  const restReady = !!rest && (offTrain || lastLeg) && restAutoReady(rest, tripRef.current.lastGood ?? null, Date.now());
   useEffect(() => {
     // Only after a train followed stop by stop: walks timed out back to back are no sign the rider is off it.
     if (!onwardDone || !restNext || !restReady || restAuto.current || ended.current) return;
@@ -4157,10 +4191,10 @@ export function RideMode({
   }, [restWaits]);
   useEffect(() => {
     // From where the rider is, so not before a fresh fix there.
-    if (!restWaits || !signalBack || !restReady || restBusy.current || ended.current) return;
+    if (!restWaits || !signalBack || !restReady || !(onwardDone || lastLeg) || restBusy.current || ended.current) return;
     setSignalBack(false);
     rideTheRest(true);
-  }, [restWaits, signalBack, restReady]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each return of the signal
+  }, [restWaits, signalBack, restReady, lastLeg]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each return of the signal
   // Off the train with no good fix there yet: after a while, "press Ride the rest" is said once, as off a plain ride.
   useEffect(() => {
     if (!onwardDone || !restNext || restReady || !rest || restAuto.current || restSaid.current) return;
@@ -4717,7 +4751,7 @@ export function RideMode({
   );
   const aheadShown = aheadAt !== null;
   // Off the train but no fresh fix there yet (under ground, or off at another stop): the button, for a press.
-  const restOffered = restShown || (onwardDone && restNext);
+  const restOffered = restShown || lastLeg || (onwardDone && restNext);
   const sheetShown = notesShown || restOffered || aheadShown || !!sim;
   // The map's scales and credits sit at the bottom of the screen in a ride (the owner, 2026-10-17: "on the bottom
   // of the page in a ride"), just above the bottom panel while it shows (styles.css --ride-sheet-h).
