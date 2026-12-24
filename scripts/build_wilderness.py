@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
@@ -46,6 +47,10 @@ CREDIT = "Wilderness Connect, University of Montana"
 # Degrees of simplification: about 5 m for the rule, 10 m for the picture. Our defaults.
 RULE_TOLERANCE = 0.00005
 MAP_TOLERANCE = 0.0001
+# The layer allows about 60 of these questions a minute, and says so with a 429 in the body:
+# wait and ask again. Our defaults.
+TRIES = 4
+BUSY_WAIT_S = 30
 
 
 def fetch(box) -> list[dict]:
@@ -64,8 +69,12 @@ def fetch(box) -> list[dict]:
         f"{LAYER}/query?{urllib.parse.urlencode(query)}",
         headers={"User-Agent": "wilderness-data-build/1.0"},
     )
-    with urllib.request.urlopen(ask, timeout=120) as answer:
-        doc = json.loads(answer.read())
+    for _ in range(TRIES):
+        with urllib.request.urlopen(ask, timeout=120) as answer:
+            doc = json.loads(answer.read())
+        if doc.get("error", {}).get("code") != 429:
+            break
+        time.sleep(BUSY_WAIT_S)
     if "features" not in doc:
         raise ValueError(f"the layer gave no features: {str(doc)[:200]}")
     if doc.get("exceededTransferLimit") or doc.get("properties", {}).get("exceededTransferLimit"):
