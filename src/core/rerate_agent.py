@@ -150,6 +150,21 @@ def _system(task: str) -> list[dict]:
     ]
 
 
+# How a road's words to the rater begin these two lines; `basis` reads them back.
+OLD_WHY = "Why it was given that level: "
+CHANGED = "What changed since it was rated: "
+
+
+def basis(asked: str) -> tuple[str, str]:
+    """(what changed since the road was rated, the old level's evidence) from the words its rater
+    was given (`RerateDraft.asked`); "" for a line it does not have."""
+    lines = asked.splitlines()
+    return tuple(
+        next((line.removeprefix(start) for line in lines if line.startswith(start)), "")
+        for start in (CHANGED, OLD_WHY)
+    )
+
+
 @dataclass
 class Road:
     """One road to rate again: a listing in the facts_changed queue or a survey spot."""
@@ -176,9 +191,9 @@ class Road:
         if self.old_step is not None:
             lines.append(f"Level now: {self.old_step:g}.")
         if self.old_why:
-            lines.append(f"Why it was given that level: {self.old_why}")
+            lines.append(OLD_WHY + " ".join(self.old_why.split()))
         if self.changed:
-            lines.append(f"What changed since it was rated: {self.changed}")
+            lines.append(CHANGED + self.changed)
         if self.facts:
             lines.append("The road's facts on the live map now:")
             lines += [f"- {fact_words(f)}" for f in self.facts]
@@ -487,14 +502,17 @@ def survey_roads(schema: str, today, done: set) -> list[Road]:
     return out
 
 
-def osm_edited(way: int, get_json) -> datetime | None:
-    """When the way's current OpenStreetMap version was made, or None where it cannot be read."""
+def osm_way(way: int, get_json) -> tuple[datetime | None, str]:
+    """When the way's current OpenStreetMap version was made (None where it cannot be read: the
+    road waits), and its name, else its route number ("MD 63"), else ""."""
     try:
-        found = get_json(OSM_WAY.format(way))
-        stamp = found["elements"][0]["timestamp"]
-        return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        found = get_json(OSM_WAY.format(way))["elements"][0]
+        edited = datetime.fromisoformat(found["timestamp"].replace("Z", "+00:00"))
+        tags = found.get("tags") or {}
+        refs = (ref.strip() for ref in tags.get("ref", "").split(";"))
+        return edited, tags.get("name", "").strip() or " / ".join(filter(None, refs))
     except Exception:  # noqa: BLE001 - unread: the road waits
-        return None
+        return None, ""
 
 
 # --- The run ------------------------------------------------------------------------------
@@ -614,13 +632,15 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
             if osm_reads:
                 sleep(OSM_GAP_S)
             osm_reads += 1
-            edited = osm_edited(road.way, get_json)
+            edited, osm_name = osm_way(road.way, get_json)
             if edited is None or edited > settle:
                 if edited is not None:
                     until[str(road.way)] = (edited + timedelta(days=SETTLE_DAYS)).isoformat()
                 waiting += 1
                 continue
             road.edited = edited.date().isoformat()
+            # The map's table names trails only, so the queue has no name for most roads.
+            road.name = road.name or osm_name
             road.old_why = _old_why(_pinned(road.way))
         road.facts = stress_review._facts_of(schema, road.way)
         asked += 1

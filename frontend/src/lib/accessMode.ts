@@ -7,7 +7,7 @@
  * by the map's zoom buttons, with Add point at map center and Road info at map center, for
  * riders on a keyboard or a screen reader. A switch (a button with aria-pressed), the page's
  * first stop and hidden until it has the focus, turns it on or off; the same switch is in Settings, Display and
- * under the Points heading's Info (UI-CLEANUP; it was "More tips"). The keyboard's
+ * in the tips: Plan's in the map's Help, Go's behind Edit route's Tips. The keyboard's
  * shortcuts (I, the arrows, + and -) work in either state.
  *
  * The hint texts that name Map tools take the state (mapToolsWays) so they stay right when
@@ -30,11 +30,11 @@ export const ACCESS_MODE_CLASS = "access-mode";
 /** The owner's sentence for turning the mode on (OWNER-DECISIONS 455a(4)). */
 export const ACCESS_SENTENCE = "For keyboard or screen reader use, turn on accessibility mode.";
 /**
- * The same, with where the switch is, for the hints shown outside Points' Info (the search lede and
+ * The same, with where the switch is, for the hints shown outside the tips (the search lede and
  * the lone-start hint), whose reader may be far below the page's first button.
  */
 export const ACCESS_SENTENCE_WHERE = ACCESS_SENTENCE.replace(/\.$/, " (the first button on the page, or in Settings).");
-/** The line beside the toggle in Points' Info and Settings: says where else the switch is. */
+/** The line by the toggle in the tips and Settings: says where else the switch is. */
 export const ACCESS_HELP = `${ACCESS_SENTENCE} It turns on high contrast, large text during a ride, and Map tools by the map's zoom buttons; it is kept on this device, and is also the first button on the page.`;
 /** Settings' extra line under it: the two switches below it, which a rider can set apart. */
 export const ACCESS_FINE_TUNE = "High contrast and Large text during a ride, below, can also be set on their own.";
@@ -55,7 +55,7 @@ export function accessModeSaid(on: boolean): string {
 /**
  * One press of either switch, from the state `on`: the state it goes to, what is said, and whether the
  * focus then moves to Map tools. Only the page's first button moves it, and only when turning the mode
- * on (455a(2)); the Info and Settings toggles and turning it off leave the focus where it is.
+ * on (455a(2)); the tips' and Settings' toggles and turning it off leave the focus where it is.
  */
 export function accessModeToggle(on: boolean, fromFirstStop: boolean): { next: boolean; said: string; focusTools: boolean } {
   const next = !on;
@@ -110,7 +110,7 @@ export function mapToolsWays(on: boolean, go = false): { addPoint: string; roadA
         roadAndAdd: `open Map tools (by the map's zoom buttons) for Road info at map center and ${add}`,
       }
     : {
-        // Shown only in Points' Info, whose own line (ACCESS_HELP) says where the switch is (the spec review's SF4).
+        // Shown only in the tips, whose own line (ACCESS_HELP) says where the switch is (the spec review's SF4).
         addPoint: `turn on accessibility mode, then use "${add}" in Map tools`,
         roadAndAdd: `turn on accessibility mode and open Map tools (by the map's zoom buttons) for Road info at map center and ${add}`,
       };

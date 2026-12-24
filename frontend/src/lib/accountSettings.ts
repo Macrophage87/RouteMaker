@@ -452,7 +452,7 @@ export async function saveUnitsUnsynced(
   return saved;
 }
 
-/** The Settings sheet's one line for a rider who can sign in (the plan, item 4). */
-export const SIGN_IN_LINE = "Sign in with Discord to save routes and sync settings across devices.";
+/** The Settings sheet's one line under the Sign in button (the plan, item 4). */
+export const SIGN_IN_WHY = t("Your routes and settings, on every device.");
 /** Said once the account's settings are in use on this device. */
 export const ACCOUNT_SETTINGS_USED = t("Your account's saved settings are in use on this device.");

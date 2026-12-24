@@ -1,10 +1,11 @@
 // Ride mode as the rider sees it, rendered (testSupport/render.ts) on a made-up route with no GPS fix yet.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { ROAD_CLOSED_NAME } from "./lib/roadClosed.ts";
-import { REPLAN_OFFLINE, REPLAN_REJOIN, REPLAN_REJOIN_AHEAD } from "./lib/navigate.ts";
+import { REPLAN_NO_SIGNAL, REPLAN_OFFLINE, REPLAN_REJOIN, REPLAN_REJOIN_AHEAD } from "./lib/navigate.ts";
 import { CORRIDOR_GRAPH_VERSION, GRAPH_DEG } from "./lib/offlineRouter.ts";
 import { VIA_MARKS } from "./lib/pointKinds.ts";
 import { leftRide, type LeftRide } from "./lib/rideResume.ts";
@@ -134,7 +135,7 @@ function easterly(from: LonLat, metres: number, viaM?: number): RouteResponse {
  * The planned ride: 4,000 m due east, a via point at 2,000 m. The fake planner's way through the via point reaches it
  * 420 s (7 minutes) later than the planned route would from the rider's place; its way without it goes straight on.
  */
-async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offline?: boolean; loop?: boolean; held?: Promise<void>; network?: boolean; left?: LeftRide } = {}) {
+async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offline?: boolean; loop?: boolean; held?: Promise<void>; network?: boolean | object; left?: LeftRide } = {}) {
   const points = over.left?.points ?? [along(0), VIA_MARKS.via(along(2000)), along(4000)];
   const planned = over.left?.route ?? { ...easterly(along(0), 4000, 2000), ...(over.offline ? { offline: true, phone_plan: true } : {}) };
   // Set while the phone has no signal.
@@ -143,7 +144,7 @@ async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offlin
   const bodies: { points: LonLat[]; left_line?: LonLat[]; ahead_only?: boolean }[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
-    if (over.network && String(url) === "/api/offline/network" && !signal.lost) return new Response(JSON.stringify(STREETS), { status: 200 });
+    if (over.network && String(url) === "/api/offline/network" && !signal.lost) return new Response(JSON.stringify(over.network === true ? STREETS : over.network), { status: 200 });
     if (String(url) !== "/api/route") return new Response("{}", { status: 404 });
     const body = JSON.parse(String(init?.body)) as { points: LonLat[]; left_line?: LonLat[] };
     asked.push(body.points);
@@ -162,7 +163,7 @@ async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offlin
   let send: ((position: unknown) => void) | null = null;
   const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
   const element = ride();
-  const screen = await render(<RideMode {...element.props} route={planned} points={points} loop={over.left?.loop ?? over.loop === true} replans={over.left?.replans ?? null} keepLeft={over.network} geoEnv={geo as never} />);
+  const screen = await render(<RideMode {...element.props} route={planned} points={points} loop={over.left?.loop ?? over.loop === true} replans={over.left?.replans ?? null} keepLeft={!!over.network} geoEnv={geo as never} />);
   // The phone's clock, moved on 3 s a fix, so the fixes' own times (rideWatch.ts fixTime) and the ride's clocks agree.
   const realNow = Date.now;
   let at = realNow();
@@ -199,11 +200,12 @@ async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offlin
     await settle();
     return asked[before];
   };
+  const loseSignal = () => void (signal.lost = true);
   const done = () => {
     globalThis.fetch = realFetch;
     Date.now = realNow;
   };
-  return { screen, asked, bodies, fix, rideEast, goNorth, roughBack, signalBack, settle, done, via: points[1] };
+  return { screen, asked, bodies, fix, rideEast, goNorth, roughBack, signalBack, loseSignal, settle, done, via: points[1] };
 }
 
 /** The streets kept with the route: A Street along the planned line, B Street 200 m north, joined every 200 m, all LTS 1. */
@@ -440,6 +442,60 @@ test("a loop planned on the phone and since planned by the server, on a rough wa
     r.done();
   }
 });
+
+// The map for no signal kept on the phone (lib/regionPack.ts), beside the network fetched with the route: whichever the
+// phone has finds the way back, and the kept map, the larger to hold, is read only once it is needed.
+const { level_factor: LEVEL_FACTOR, ...PACK } = { ...STREETS, shapes: Array.from({ length: STREETS.edges.length / 6 }, () => 0) };
+const packText = (edges = PACK.edges) => JSON.stringify({ v: PACK.v, nodes: PACK.nodes, edges, shapes: PACK.shapes, names: PACK.names });
+/** Keeps `text` as the phone's one kept map while `ride` runs, `reads.count` the times it is read from the database. */
+async function withPack(text: string | null, ride: (reads: { count: number }) => Promise<void>) {
+  const reads = { count: 0 };
+  const later = (request: { result?: unknown; onsuccess?: () => void }) => (setImmediate(() => request.onsuccess?.()), request);
+  const store = { get: () => ((reads.count += 1), later({ result: new Uint8Array(gzipSync(text ?? "")).buffer })) };
+  const db = { transaction: () => ({ objectStore: () => store }), close: () => {} };
+  const had = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+  Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: { open: () => later({ result: db }) } });
+  if (text) localStorage.setItem("routemaker.regionPacks", JSON.stringify([{ id: "dc-nova", name: "Washington", buildId: "b", bytes: 1, sha256: "s", levelFactor: LEVEL_FACTOR, key: "dc-nova" }]));
+  try {
+    await ride(reads);
+  } finally {
+    // The connection is held for the page's life (lib/keptDatabase.ts): lost, so the next test opens its own.
+    (db as { onclose?: () => void }).onclose?.();
+    localStorage.removeItem("routemaker.regionPacks");
+    if (had) Object.defineProperty(globalThis, "indexedDB", had);
+    else delete (globalThis as { indexedDB?: unknown }).indexedDB;
+  }
+}
+const elsewhere = { ...STREETS, nodes: STREETS.nodes.map((v, i) => (i % 2 ? v + 100_000 : v)) };
+for (const { has, network, pack, early, read, found } of [
+  { has: "only the network fetched with the route", network: true, pack: null, early: 0, read: 0, found: true },
+  { has: "only the kept map", network: false, pack: packText(), early: 1, read: 1, found: true },
+  { has: "only a kept map laid out another way", network: false, pack: JSON.stringify(PACK, null, 1), early: 1, read: 1, found: true },
+  { has: "both", network: true, pack: packText(), early: 0, read: 0, found: true },
+  { has: "both, the rider off the network fetched", network: elsewhere, pack: packText(), early: 0, read: 1, found: true },
+  { has: "neither", network: false, pack: null, early: 0, read: 0, found: false },
+]) {
+  test(`off the route with no signal, the phone holding ${has}: ${found ? "the way back is found" : "no signal is said"}, the kept map read ${read === 1 ? "once" : "never"}`, () =>
+    withPack(pack, async (reads) => {
+      const r = await viaRide({ network });
+      try {
+        await r.rideEast(0, 1000);
+        await act(async () => void window.dispatchEvent(new Event("offline")));
+        await r.settle();
+        assert.equal(reads.count, early, "as the signal goes");
+        if (found) await r.roughBack(1000);
+        else {
+          r.loseSignal();
+          await r.goNorth(1000);
+          assert.ok(r.screen.text().includes(REPLAN_NO_SIGNAL));
+        }
+        assert.equal(reads.count, read);
+      } finally {
+        r.done();
+        await r.screen.unmount();
+      }
+    }));
+}
 
 test("on a rough route as the signal returns, no route from the server: the ride goes on as it is, nothing said", async () => {
   const r = await viaRide({ offline: true, noRouteToEnd: true });

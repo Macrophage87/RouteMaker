@@ -12,7 +12,7 @@
  * a shared ride each other rider a dot.
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { RouteResponse } from "./lib/api.ts";
+import type { RouteResponse, TrailBlazeSpan } from "./lib/api.ts";
 import {
   AHEAD_GROUP,
   AHEAD_HEADING,
@@ -62,7 +62,7 @@ import { ROUTE_AVOID_MAGENTA } from "./lib/avoidColour.ts";
 import { GRADE_BAND_FILL } from "./lib/profileChart.ts";
 import { ACCESS_MODE_CLASS } from "./lib/accessMode.ts";
 import { units } from "./lib/units.ts";
-import { TRAIL_ROCK } from "./lib/trailRocks.ts";
+import { trailRock } from "./lib/trailRocks.ts";
 import type { NoteIcon } from "./lib/routeNotes.ts";
 import { useIconStyle } from "./app/iconArt.tsx";
 
@@ -128,7 +128,7 @@ const RIGHT = 8;
 
 interface Props {
   views: readonly AheadView[];
-  route: Pick<RouteResponse, "profile" | "stress_spans" | "trail_levels">;
+  route: Pick<RouteResponse, "profile" | "stress_spans" | "trail_levels" | "trail_blazes">;
   /** The ride's cues, for the turns strip. */
   cues: readonly Pick<Cue, "kind" | "atM" | "movement" | "severity" | "ratedLevel" | "joined" | "cross" | "source" | "stop" | "point">[];
   /** A stop cue's icon, where the planner gave the stop one (its number in a disc where not). */
@@ -356,7 +356,7 @@ export function AheadGraph({ views, route, cues, stopIcon, youM, lengthM, riders
             </pattern>
           </defs>
           {panels.turnsH > 0 && <Turns marks={drawnTurns} x={x} />}
-          {panels.ribbon.length > 0 && <Ribbon bars={panels.ribbon} rails={panels.rails} trails={panels.trails} x={x} top={panels.turnsH} turns={panels.turnsH > 0 ? drawnTurns : []} />}
+          {panels.ribbon.length > 0 && <Ribbon bars={panels.ribbon} rails={panels.rails} trails={panels.trails} blazes={route.trail_blazes ?? []} x={x} top={panels.turnsH} turns={panels.turnsH > 0 ? drawnTurns : []} />}
           {/* No room for the turns' strip: the turns on the ribbon, each on a halo of the panel. */}
           {panels.onRibbon && <Turns marks={drawnTurns} x={x} cy={RIBBON_BLOCK / 2 - 1} halo />}
           {panels.drawn.map(({ view, panel, drawn }) => (
@@ -478,6 +478,7 @@ function Ribbon({
   bars,
   rails,
   trails,
+  blazes,
   x,
   top,
   turns,
@@ -485,6 +486,7 @@ function Ribbon({
   bars: readonly StressBar[];
   rails: readonly FacilityStretch[];
   trails: readonly TrailLevelMark[];
+  blazes: readonly TrailBlazeSpan[];
   x: X;
   top: number;
   turns: readonly TurnMark[];
@@ -527,7 +529,7 @@ function Ribbon({
       )}
       {trails.map((trail) => {
         // A mountain-bike trail in its level's colour, not its stress (Stephen 2026-11-07: "Use the trail color in the
-        // ribbon and brown dots that look like rocks on the edges"), the rocks over the trail's rails.
+        // ribbon and brown dots that look like rocks on the edges"), the rocks (in its blaze's color, lib/trailRocks.ts) over the trail's rails.
         const left = x(trail.fromM);
         const width = x(trail.toM) - left;
         return (
@@ -537,9 +539,10 @@ function Ribbon({
             {railYs.map((y) => (
               <g key={y}>
                 <line className="ride-ahead-mtb-bed" x1={left} x2={left + width} y1={y} y2={y} strokeWidth={RAIL_H + 1.5} />
-                {rocks(left, width).map((rock, i) => (
-                  <ellipse key={i} cx={rock.cx} cy={y + rock.dy} rx={rock.rx} ry={rock.ry} fill={ROCK} stroke={ROCK_EDGE} strokeWidth={0.75} />
-                ))}
+                {rocks(left, width).map((rock, i) => {
+                  const { fill, edge } = trailRock(blazes, trail.fromM + ((rock.cx - left) / width) * (trail.toM - trail.fromM));
+                  return <ellipse key={i} cx={rock.cx} cy={y + rock.dy} rx={rock.rx} ry={rock.ry} fill={fill} stroke={edge} strokeWidth={0.75} />;
+                })}
               </g>
             ))}
           </g>
@@ -571,9 +574,6 @@ const SHORT_BUSY_M = 161;
  */
 const tall = (b: StressBar): boolean => b.level !== null && b.level > 3 && b.toM - b.fromM < SHORT_BUSY_M;
 
-/** The rocks on a mountain-bike trail's edges: a brown stone and its darker rim (lib/trailRocks.ts, as on the map). */
-const ROCK = TRAIL_ROCK.fill;
-const ROCK_EDGE = TRAIL_ROCK.edge;
 /** Stones along a stretch, about every 5 units, each a little different in size and set so they read as rocks, not a dotted line. */
 function rocks(left: number, width: number): { cx: number; dy: number; rx: number; ry: number }[] {
   const out = [];

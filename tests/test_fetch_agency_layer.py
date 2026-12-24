@@ -142,6 +142,8 @@ def test_every_page_is_fetched_and_the_features_stored_unedited(service, tmp_pat
     ]
     assert {q["orderByFields"] for q in Service.queries} == {"OBJECTID"}
     assert {q["outSR"] for q in Service.queries} == {"4326"}
+    # Positions as (x, y): WVDOH's layers otherwise come down as (x, y, z, m).
+    assert {(q["returnZ"], q["returnM"]) for q in Service.queries} == {("false", "false")}
     assert {q["f"] for q in Service.queries} == {"geojson"}
 
 
