@@ -1472,7 +1472,7 @@ if (mine(10)) {
   const said = await p.eval("window.__said");
   check("loop first: One way and Loop are each announced once", said.filter((t) => t.includes(FIRST_HINT)).length === 1 && said.filter((t) => t.includes("Loop off")).length === 1 && said.length === 2, JSON.stringify(said));
   check("loop first: choosing plans nothing, and the focus stays on Loop", p.routeRequests === 0 && (await p.eval(`document.activeElement === ${RADIOS}[1]`)), `${p.routeRequests} plans`);
-  check("loop first: the empty-plan words do not send the rider to the Ride line", !/Edit button|ride settings/.test(await p.eval("document.querySelector('.tips-body').textContent")), "");
+  check("loop first: the empty-plan words do not send the rider to the Ride line", !/Edit button|ride settings/.test(await p.eval("document.querySelector('.map-info-tips').textContent")), "");
   await p.close();
 }
 if (mine(1)) {
