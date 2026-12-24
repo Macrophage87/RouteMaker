@@ -4775,7 +4775,8 @@ class TransitOut(Schema):
         description=(
             "Each of `notes`' kind, in the same order: `idle` a line not running, or"
             " one that bars bikes and the trip does not take, `rule` a bike rule on board, `dock`"
-            " a dock counted now, `times` where the times are from, `warning` anything else. A note past the end of this list is a `warning`."
+            " a dock counted now, `times` where the times are from, `warning` anything else."
+            " A note past the end of this list is a `warning`."
         ),
     )
     day_type: Literal["weekday", "saturday", "sunday"]

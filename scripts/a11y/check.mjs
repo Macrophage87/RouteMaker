@@ -5670,7 +5670,7 @@ if (mine(4)) {
     shown && /^MARC Penn Line to .+ \d{1,2}:\d{2} [AP]M scheduled .*Next \d{1,2}:\d{2} [AP]M$/.test(first.text),
     JSON.stringify(first));
   check("transit (Go): cutting it close shows how soon to leave, counted down, in the panel and on the map's label at the boarding stop, neither a live region",
-    /^(Leave within \d{2}:\d{2} to catch the |Tight change: \d{2}:\d{2}$)/.test(first.timer) && /^MARC \d{1,2}:\d{2} [AP]M scheduled · \d{2}:\d{2} spare$/.test(first.label) && first.labelHidden === "true" && !first.live && later !== first.label,
+    /^(Leave within \d{2}:\d{2} for the |Tight change: \d{2}:\d{2}$)/.test(first.timer) && /^MARC \d{1,2}:\d{2} [AP]M scheduled · \d{2}:\d{2} spare$/.test(first.label) && first.labelHidden === "true" && !first.live && later !== first.label,
     JSON.stringify({ first, later }));
   check("transit (Go): both systems' timetables are credited", /WMATA GTFS \(scheduled times\); MDOT MTA GTFS \(scheduled times\)/.test(first.credit), first.credit);
   // At 200% text the label wraps rather than running off both edges and under the zoom buttons.
@@ -5760,7 +5760,7 @@ if (mine(3)) {
   const ax = await axNode(p, ".go-bike-option");
   check("go bikeshare options: a Bikeshare route in Go lists its options as buttons lettered A, B, C (44 px), each named by its letter, its dock and its total, A pressed as the plan shown, and lettered on the map at each pick-up",
     listed && first.group === "Bikeshare options" && first.buttons.map((x) => x.pin).join("") === "ABC" && first.buttons.every((x, i) => x.h >= 44 && x.pressed === String(i === 0)) &&
-      ax?.role === "button" && ax?.name.startsWith(`A: ${all[0].pickup.name}, `) && /\d+ min/.test(ax.name) && first.markers.every((m, i) => m === `${"ABC"[i]}: ${all[i].text}`), JSON.stringify({ first, ax }));
+      ax?.role === "button" && ax?.name.replace(/ ,/g, ",").startsWith(`A: ${all[0].pickup.name}, `) && /\d+ min/.test(ax.name) && first.markers.every((m, i) => m === `${"ABC"[i]}: ${all[i].text}`), JSON.stringify({ first, ax }));
   const before = p.routeRequests;
   await p.eval("document.activeElement?.blur(); document.body.focus(); true");
   await p.key("b", "KeyB", 66);

@@ -33,7 +33,7 @@ function colour(line: string): string {
 
 /** A station's name to compare: "Vienna/Fairfax-GMU", "vienna fairfax gmu" alike, and Largo and Mount Vernon Square by any of their names. */
 function nameKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^(?:downtown)?largo.*/, "largo").replace(/^mountvernon/, "mtvernon");
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^(?:downtown)?largo.*/, "largo").replace(/^(?:mt|mount)vernon.*/, "mtvernon");
 }
 
 /** Whether a train ending at `end` takes the rider from `board` to `alight`: it heads that way and goes at least that far. */
