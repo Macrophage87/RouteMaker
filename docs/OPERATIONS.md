@@ -9572,10 +9572,10 @@ line's gaps show the map, with no casing behind them). The green was the startin
 scrub; the review of slice 2 darkened it to #28702c (park 3.60:1, wood 3.75:1, light roads 5.11:1
 and up). The ticks are 10.24:1 or more. The legend has a row a level while the layer is on
 ("Level 2 (blue)", "Mountain-bike trail rated S2 or IMBA 2: blue short dashes crossed by dark ticks.
-Not used for routes."), in the Mass Ride legend too, and the road panel names the level: the Bikes
-line reads "Mountain-bike trail, level 2 (blue), not used for routes" (a levelled trail never adds
-"(Gravel and Mountain Goat may use it)", which only the unrated mountain-bike class, open on the
-off-road graph, says), and the Riding section has a "Mountain-bike difficulty" row ("Level 2 (blue):
+Not used for routes."), in the Mass Ride legend too, and the road panel names the level: its lines
+read "Difficulty: Level 2 (blue)" and "Routes: Mountain Bike only" (a green trail and the unrated
+mountain-bike class, open on the off-road graph, read "Routes: Mountain Bike, Gravel, Mountain Goat
+only"), and the Riding section has a "Mountain-bike difficulty" row ("Level 2 (blue):
 S2 or IMBA 2"), on a way the layer draws only. The switch's description is now "From zoom 14: levels 1 to 4 by colour and
 pattern, unrated as grey dots. Not used for routes; Gravel and Mountain Goat may use unrated ones."
 
@@ -9610,8 +9610,8 @@ collision, `text-padding` 8 and `symbol-spacing` 300 thin the labels, and `text-
 so a name still fits along curvy singletrack at z15-16. The text is in the line's own
 colour, each 4.5:1 or more against the halo (green 6.10:1, blue 5.75:1, black 17.49:1, red 5.62:1,
 the unrated grey 6.05:1, 7.85:1 with the accessibility switch); the base map's stock path-label grey (#91888b, about 3.5:1) would
-not be (the app now draws street names darker, stressStyle.js ROAD_LABEL). The road panel says the name: the Bikes line reads "Mountain-bike trail, level 2 (blue):
-Rosaryville Trail, not used for routes", and the panel's title and Name row fall back to it where
+not be (the app now draws street names darker, stressStyle.js ROAD_LABEL). The road panel says the name: a Trail line gives it
+where the panel is titled with another name, and the panel's title and Name row fall back to it where
 the router has no name. No name, no label and no name in the words.
 
 **Deploy order.** The front end and api may ship before the rebuild: on today's table there is no

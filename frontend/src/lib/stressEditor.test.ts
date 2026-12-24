@@ -89,8 +89,8 @@ test("where the level now comes from is said once above the slider", () => {
 test("a save is said in a sentence: what changed, when the routes catch up, and the undo", () => {
   const result: EditResult = { edit_id: 1, ways: [{ osm_way_id: 101, step: 4, changed: true }], generation: 1, undo_until: "x" };
   const said = savedSaid(result, STEPS, false);
-  assert.equal(said, `Changed to LTS 4, high stress: busy, fast traffic. ${AFTER_REBUILD} You can undo it for 30 minutes.`);
-  assert.match(AFTER_REBUILD, /^The map shows it now, and zoomed out within a few hours; routes fully use it after the next weekly data update\.$/);
+  assert.equal(said, `Changed to LTS 4, high stress: busy, fast traffic. ${AFTER_REBUILD} Undo within 30 minutes.`);
+  assert.match(AFTER_REBUILD, /^On the map now, zoomed out in a few hours\. Routes fully use it after the weekly data update\.$/);
   const same = savedSaid({ ...result, ways: [{ osm_way_id: 101, step: 3, changed: false }] }, STEPS, false);
   assert.match(same, /^Saved\. This road already had LTS 3.*nothing changed on the map\./);
   const floor = savedSaid({ ...result, ways: [{ osm_way_id: 101, step: 4, changed: false }] }, STEPS, true);

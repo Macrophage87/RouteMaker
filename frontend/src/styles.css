@@ -2235,7 +2235,23 @@ dialog.go-spot {
 }
 
 .road-info-line {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  gap: 8px;
   overflow-wrap: anywhere;
+}
+
+/* What stops or warns a rider, over the level. */
+.road-info-first {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--notice-bg);
+  color: var(--notice-text);
+  font-weight: 600;
+}
+
+.road-info-first .road-info-line {
+  grid-template-columns: auto 1fr;
 }
 
 .road-info-label {
@@ -2487,7 +2503,15 @@ dialog.go-spot {
   margin: 0;
 }
 
+.suggest-notes {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+}
+
 .road-info-notes {
+  list-style: none;
+  padding: 0;
   margin: 6px 0 0;
   font-size: 0.8125rem;
 }
@@ -12832,10 +12856,6 @@ button.route-note:focus-visible {
   margin-top: 8px;
 }
 
-.road-facts-plain {
-  margin: 0 0 6px;
-}
-
 .road-facts-evidence {
   display: flex;
   flex-wrap: wrap;
@@ -12892,6 +12912,35 @@ button.route-note:focus-visible {
 
 .road-facts-text {
   overflow-wrap: anywhere;
+}
+
+/* The road card's fact lines: label, value and the (i), the opened note under them. */
+.road-facts-card {
+  margin-top: 8px;
+  border-top: none;
+}
+
+.road-facts-card + .road-info-summary {
+  margin-top: 3px;
+}
+
+.road-facts-card:not(.road-facts-unmarked) + .road-info-summary {
+  padding-left: 22px;
+}
+
+.road-facts-card > .road-facts-row {
+  grid-template-columns: 14px 6.5em 1fr 36px;
+  padding: 3px 0;
+  border-bottom: none;
+}
+
+.road-facts-unmarked > .road-facts-row {
+  grid-template-columns: 6.5em 1fr 36px;
+}
+
+.road-facts-card .road-facts-detail {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
 }
 
 .road-facts-estimated {
@@ -12974,6 +13023,7 @@ button.route-note:focus-visible {
 
 .road-level-why {
   margin: 8px 0 0;
+  overflow-wrap: anywhere;
 }
 
 /* Check a route (CheckRoute.tsx): an opened file's busiest stretches, each with its calmer way and Use this way. */
