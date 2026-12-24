@@ -2645,8 +2645,8 @@ the build warns, and they drop out of plans on that day until fetched again.
 **Every bus agency, and bikes or not (2026-12-18, later).** The owner: "there's options that don't
 require bikes, like walk plus transit", "It's very rare to have transit not include bikes", and
 Hagerstown "prohibits it". A system whose agency bars bikes (`bike.vehicle` `none`: Washington County
-Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Own Bike + 🚆🚌 never boards it
-(`_Day.boards`), and its stops are on the map, their cards saying "No bikes". A bus agency whose own
+Transit) is in the file: walk + transit and Bikeshare + 🚶🚆🚌 ride it, Own Bike + 🚆🚌 takes it only with the
+bike parked at the stop, flagged, and its stops are on the map, their cards saying "No bikes". A bus agency whose own
 pages state no bike rule has `bike.unclear` (vehicle `all`): every ride type takes it, a plan with a
 bike says its rule ("Ask the driver about bikes."), and its cards say "Bike rule unclear".
 Rail keeps the bar of at least hourly through a weekday midday, so Amtrak stays out. Added:
@@ -2696,8 +2696,13 @@ schedule ends, the same way, where the days that schedule knew end.
 
 **Bike blackout dates** (Metro, special events): July 4 is built in. Add other dates by hand to
 `src/core/transitdata/metro-bike-blackouts.json` as WMATA announces them. On such a date Own Bike +
-🚆🚌 uses no Metro and says "Bikes aren't allowed on Metro today (July 4)."; Bikeshare + 🚶🚆🚌
-still rides Metro on foot.
+🚆🚌 takes no bike on Metro, says "Bikes aren't allowed on Metro today (July 4)." and may offer a
+Metro trip with the bike parked at the station; Bikeshare + 🚶🚆🚌 still rides Metro on foot.
+
+**Bike bans by day, hour and direction** (`bike.bans` in systems.json; the keys are in
+`src/core/transit_bans.py`): copy the agency's own rule, with its page as `source`. The build prints
+"a bike ban names X, not in the feed" where a station or route named is not in that system's feed.
+Rosh Hashanah Eve and Yom Kippur Eve are dated by year: add the next years' as the last passes.
 
 **Live Metro data (v0.7.0).** With `WMATA_API_KEY` set in the api container's environment (the
 server's `.env`; the owner sets it, nobody else handles it), the api reads WMATA's next trains,

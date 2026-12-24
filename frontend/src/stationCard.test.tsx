@@ -243,6 +243,12 @@ test("a stop where bikes may not board says No bikes; one whose agency states no
   assert.match(racked.screen.text(), /Public Square\s*Ride On/);
 });
 
+test("a station whose agency bars bikes at some hours says that rule on its card", async () => {
+  const rule = "No bikes weekdays into Center City 6–9:30 am or out 4–6:30 pm.";
+  const { screen } = await openCard(stopCard({ name: "Paoli", lon: -75.48, lat: 40.04, bus: false, system: "SEPTA Regional Rail", bike: "yes", rule }), TIMES("SEPTA Regional Rail", "rail", "Paoli/Thorndale Line", "Thorndale"));
+  assert.match(screen.text(), /Paoli\s*\(?SEPTA Regional Rail · No bikes weekdays into Center City 6–9:30 am or out 4–6:30 pm\)?/);
+});
+
 test("a stop's card says its agency's credit under the times, in small text; Metro's timetable adds none", async () => {
   const credit = "Fairfax Connector GTFS (scheduled times). Visit fairfaxconnector.com for more information";
   const times = TIMES("Fairfax Connector", "bus", "401", "Tysons");

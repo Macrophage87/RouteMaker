@@ -2565,6 +2565,7 @@ def summary(answer: dict) -> dict:
         out["transit"] = {k: transit.get(k) for k in ("summary", "comparison", "notes")}
         out["transit"]["options"] = [
             {k: o.get(k) for k in ("key", "label", "minutes", "chosen")}
+            | ({"parked_note": o["parked_note"]} if o.get("parked_note") else {})
             for o in transit.get("options") or []
         ]
         later = later_rides(answer)

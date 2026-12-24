@@ -2025,8 +2025,8 @@ docs/OPERATIONS.md, "Transit schedule". Systems, rules and sources are listed in
     four bikes a car. Metro may restrict bikes during special events or crowding.
   - Blackout dates: July 4 every year, plus dates added by hand in
     `src/core/transitdata/metro-bike-blackouts.json`. The owner: bikes are allowed "at all times
-    except" those days, so on them Own Bike + 🚆🚌 uses no Metro and says "Bikes aren't allowed
-    on Metro today (July 4)." Bikeshare + 🚶🚆🚌, on foot, still rides Metro.
+    except" those days, so on them Own Bike + 🚆🚌 takes no bike on Metro and says "Bikes aren't
+    allowed on Metro today (July 4)." Bikeshare + 🚶🚆🚌, on foot, still rides Metro.
   - Bike rules, Metrobus: <https://www.wmata.com/ride/guides/bikes/bikes-on-bus.html>. Each bus has
     a front rack for two bikes.
   - What a plan says, once per system it takes a bike on (systems.json `bike.rule`, one short
@@ -2125,7 +2125,7 @@ plan names its source. No key is needed for any of them.
 The owner, 2026-12-18: "there's options that don't require bikes, like walk plus transit" (and
 parking the bike and riding), "It's very rare to have transit not include bikes", "Try searching
 harder", and Hagerstown "prohibits it". So a system that bars bikes is in, for walk + transit and
-Bikeshare + 🚶🚆🚌 (`bike.vehicle` none; Own Bike + 🚆🚌 never boards it; its stop cards say "No
+Bikeshare + 🚶🚆🚌 (`bike.vehicle` none; Own Bike + 🚆🚌 takes it only with the bike parked at the stop; its stop cards say "No
 bikes"), and a bus agency whose own pages state no bike rule counts as a rack on every bus,
 flagged (`bike.unclear`; its cards say "Bike rule unclear", and a plan with a bike says "Ask the
 driver about bikes."). Rail still needs at least hourly midday service. Feeds were found

@@ -5316,9 +5316,10 @@ export function App() {
     const n = rideNow.current.start?.n;
     const stillOn = () => ridingNow.current && rideNow.current.start?.n === n;
     const points = nextLegPoints(left, riderAt);
+    // The last leg goes as a trip of two points, so it asks to keep the bike as the whole trip did.
     // A chosen pick-up station is the start's, not this stop's (Bikeshare, v0.22.0); a chosen drop-off is still the end's.
     const legDials = withStations(planDials, { dropoff: stationChoice.dropoff });
-    const result = await requestRoute(points, left.preset, { dials: rideNowDials(legDials) });
+    const result = await requestRoute(points, left.preset, { dials: rideNowDials(legDials), keepBike: true });
     if (!stillOn()) return null;
     if (!result.ok) return `${result.error.title}. ${result.error.message}`;
     if (!rideableRoute(result.route)) return rideTooLong(installState().ios);
@@ -5347,7 +5348,7 @@ export function App() {
     }
     if (verdict.kind !== "switch") {
       const told = checking.trip.arrivesAt;
-      checking.trip = { key: verdict.key, arrivesAt: told === null || verdict.kind === "late" ? verdict.arrivesAt : told };
+      checking.trip = { ...checking.trip, key: verdict.key, arrivesAt: told === null || verdict.kind === "late" ? verdict.arrivesAt : told };
       return verdict.kind === "late" ? lateSaid(verdict.arrivesAt) : null;
     }
     let route = result.route;

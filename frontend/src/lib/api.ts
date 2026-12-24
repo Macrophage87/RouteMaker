@@ -622,6 +622,8 @@ export interface TransitStep {
   /** Where a transit step's departure is from: "live" (WMATA's prediction, on a plan for now) or "scheduled". Null off transit. */
   source?: TimeSource | null;
   with_bike: boolean;
+  /** Your own bike is parked here and stays: a train or bus ahead takes none. Absent from an older API. */
+  parks_bike?: boolean;
   /**
    * A Metro step's next trains its way now, from WMATA: "Live: Red Line toward Shady Grove in 3 min, 11 min."; a
    * Metrobus step's next buses (v0.9.0): "Live: bus 52 in 4 min, 13 min."
@@ -678,6 +680,13 @@ export interface TransitOption {
    * unchanged (Stephen, 2026-10-21); the row shows the elevator icon. Absent from an older API.
    */
   elevator_out?: boolean;
+  /**
+   * The station your own bike is parked at because a train or bus on the way takes none (the owner, 2026-12-24: "not to
+   * outright remove things with the bike ban ... but should be flagged"), and that said: "No bikes on this train: park
+   * yours at Paoli." Null where the bike comes along; absent from an older API.
+   */
+  parked_at?: string | null;
+  parked_note?: string | null;
   /** Its legs compactly, for its row: "🚶 4 min · 🚲 12 min · 🔴 18 min" (lib/transitMarks.ts). */
   legs?: TripLeg[];
 }
@@ -1859,6 +1868,8 @@ export interface RouteRequestOptions {
   left?: readonly LonLat[] | null;
   /** With `rideReplan`: the rider pressed End mountain biking this ride (lib/mtbDone.ts), so the re-plan keeps off mountain-bike trails (`mtb_done`). */
   mtbDone?: boolean;
+  /** Own bike + transit: no trip that parks the bike (`keep_bike`), on the next leg of a trip with stops. */
+  keepBike?: boolean;
   /** Settings' Avoid stairs (lib/avoidStairs.ts); unset, as this device keeps it. Sent on Bikeshare and transit only. */
   avoidStairs?: boolean;
   /** Run's pace in mph (lib/runPace.ts); absent, the one kept on this device. */
@@ -1901,6 +1912,7 @@ export function routeRequestBody(points: readonly LonLat[], preset: PresetId, op
     ...(options.quick ? { quick: true } : {}),
     // A ride's re-plan takes the first route only, so the API does not look for others to choose from.
     ...(options.routeOnly ? { candidates: false } : {}),
+    ...(options.keepBike ? { keep_bike: true } : {}),
     // An opened file's line, followed rather than planned through its points.
     ...(options.follow && options.follow.length >= 2 && !twoPointsOnly(preset)
       ? { follow: encodePolyline6(options.follow), ...(options.followExact ? { follow_exact: true } : {}) }

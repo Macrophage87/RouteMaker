@@ -78,17 +78,19 @@ export interface MapStop {
   bus: boolean;
   /** Whether a bike boards here by the agency's rule (core.transit map_bike); absent from an older server: yes. */
   bike?: "yes" | "no" | "unclear";
+  /** The agency's bike rule in a line, where it bars bikes at some hours or on some days (core.transit MapStop.rule). */
+  rule?: string | null;
   /** A rail station's lines' colours, "#FB1303" (the feed's route_color); absent or empty where none. */
   colors?: string[];
   /** A commuter bus stop: rush hour only, or a commuter agency (core.transit MapStop.commuter); absent: not one. */
   commuter?: boolean;
 }
 
-/** The card's system line: the system's name, then its bike word where a bike may not board or the rule is unclear. */
-export function systemLabel(stop: Pick<MapStop, "system" | "bike">): string {
+/** The card's system line: the system's name, then its bike word where a bike may not board, only at some hours, or the rule is unclear. */
+export function systemLabel(stop: Pick<MapStop, "system" | "bike" | "rule">): string {
   if (stop.bike === "no") return `${stop.system} · ${t("No bikes")}`;
   if (stop.bike === "unclear") return `${stop.system} · ${t("Bike rule unclear")}`;
-  return stop.system;
+  return stop.rule ? `${stop.system} · ${stop.rule.replace(/\.$/, "")}` : stop.system;
 }
 
 /** The colours of a station's diamond that are drawn: valid "#rrggbb" only, each once. */
