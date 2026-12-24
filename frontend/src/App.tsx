@@ -1610,8 +1610,7 @@ export function App() {
           savedShown.current = saved.once ? null : saved;
           return { ok: true, route: saved.answer };
         }
-        // A fixed route's line is kept for Undo: it answers its own request alone.
-        if (fixedLine.current === null) savedShown.current = null;
+        savedShown.current = null;
         const replay = replayFor(firstAnswer.current, replayAsked.current, sentPlanKey(plan.points, plan.preset, plan.dials));
         replayAsked.current = null;
         if (replay) {
