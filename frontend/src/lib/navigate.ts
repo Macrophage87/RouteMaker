@@ -350,8 +350,11 @@ export const STOP_THEN_TURN_S = 6;
  * end, and be passed by then (the cue bench: Elgin Road, 13 ft past a left). Our default, unmeasured.
  */
 export const WARNING_WITH_TURN_M = 30;
-/** A held warning with less than this left before the turn's "now", which would cut it off, is not begun (our default, unmeasured). */
-const SAID_LATE_S = 1.5;
+/**
+ * A turn's warning this little before its "now", which would cut it off, is not begun: one held back is dropped, and a
+ * turn not yet spoken of (a re-route's first, 4 s ahead) gets its "now" at once, heard whole. Our default, unmeasured.
+ */
+const SAID_LATE_S = 2;
 /** A cue passed by more than this before it was said is dropped, not said late. */
 export const PASSED_M = 10;
 /** Arrival at a stop or the end: within this of it along the line (and the fix close to it). */
@@ -2438,14 +2441,15 @@ export function step(
     // The nearest phase whose threshold is reached; any farther one is then skipped, not said late.
     const reached = phases.filter((p) => distance <= p.withinM);
     if (!reached.length) break;
-    const phase = reached[reached.length - 1];
+    const nowPhase = cue.kind === "turn" ? phases.find((p) => p.phase === "now") : undefined;
+    const lateM = nowPhase ? nowPhase.withinM + SAID_LATE_S * next.speedMs : 0;
+    const early = !!nowPhase && !done.length && distance <= lateM && distance > nowPhase.withinM;
+    const phase = early ? nowPhase : reached[reached.length - 1];
     const urgent = phase.phase === "now" || phase.phase === "arrive";
     // The turn before seems missed: this one's warning waits until the rider is seen to have made it.
     if (!urgent && next.missed !== undefined && cue.index > next.missed) break;
     if (!done.includes(phase.phase)) {
       const first = done.length === 0;
-      // Said late (another sentence was being said), a turn's warning goes where its "now" is about due: that says it all.
-      const nowM = cue.kind === "turn" ? (phases.find((p) => p.phase === "now")?.withinM ?? 0) + SAID_LATE_S * next.speedMs : 0;
       const after = model.cues[cue.index + 1];
       const warned =
         cue.kind === "turn" && phase.phase === "now" && after && isWarning(after) && says(level, after) && !said[after.index]?.length && after.atM - cue.atM <= WARNING_WITH_TURN_M
@@ -2457,10 +2461,11 @@ export function step(
         spoken: warned ? `${cueSpoken(cue, phase.phase, distance, first)} ${cueWords(warned, true)}` : cueSpoken(cue, phase.phase, distance, first),
         urgent,
         ...(warned ? { warned } : {}),
-        // A jog's later turn, and reaching a stop, wait for the turn being said instead of cutting it off.
-        ...(cue.joined || phase.phase === "arrive" ? { after: true } : {}),
+        // A jog's later turn, a "now" given early at the turn before, and reaching a stop wait for the turn being said
+        // instead of cutting it off.
+        ...(cue.joined || phase.phase === "arrive" || (early && model.cues.some((c) => c.kind === "turn" && c.index < cue.index && c.atM > progress - PASSED_M)) ? { after: true } : {}),
         // A turn's or a hazard's "In 500 feet, ..." (a stop's is said on reaching it, with no distance).
-        ...(!urgent && cue.kind !== "stop" ? { respoken: (at: number) => (cue.atM - at > nowM ? cueSpoken(cue, phase.phase, cue.atM - at, first) : null) } : {}),
+        ...(!urgent && cue.kind !== "stop" ? { respoken: (at: number) => (cue.atM - at > lateM ? cueSpoken(cue, phase.phase, cue.atM - at, first) : null) } : {}),
         cue,
         phase: phase.phase,
       });

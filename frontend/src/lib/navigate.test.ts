@@ -3563,3 +3563,13 @@ test("a turn straight after a stop is said in the stop's sentence where there is
     assert.ok(events.some((e) => /^In \d+ feet, left onto B Street/.test(e.spoken)));
   }
 });
+
+test("a turn first spoken of 4 s before it gets its 'now' at once, heard whole; not over the turn before it", () => {
+  const model = rideModel(threeStreets());
+  // Placed 24 m short of B Street, as a re-route's answer may: not "In 80 feet" cut off by "Left now" a second later.
+  const r = rideThrough(model, [at(976, 0), at(1000, 0)], { ...startState(), speedMs: 5 }, { headingDeg: 90 });
+  assert.deepEqual(r.events.filter((e) => e.cue?.street === "B Street").map((e) => e.spoken), ["Left now onto B Street."]);
+  // Farther off, the warning and then the "now", as before.
+  const far = rideThrough(model, [at(950, 0), at(1000, 0)], { ...startState(), speedMs: 5 }, { headingDeg: 90 });
+  assert.equal(far.events.filter((e) => e.cue?.street === "B Street").length, 2);
+});

@@ -173,7 +173,7 @@
     0 s      0 m  #0 right Waverly St prepare: "In 80 feet, right onto Waverly Street." -> said, cut 0.7 s in
     1 s      8 m  #0 right Waverly St now (urgent): "Right now onto Waverly Street." -> said
     2 s     16 m  #1 right Montgomery Ave Cycletrack advance: "In 450 feet, right onto Montgomery Avenue Cycletrack." -> held 6.0 s, as "In 300 feet, right onto Montgomery Avenue Cycletrack."
-    9 s     72 m  #1 right Montgomery Ave Cycletrack prepare: "In 250 feet, right onto Montgomery Avenue Cycletrack." -> held 7.0 s, cut 0.7 s in, as "In 90 feet, right onto Montgomery Avenue Cycletrack."
+    9 s     72 m  #1 right Montgomery Ave Cycletrack prepare: "In 250 feet, right onto Montgomery Avenue Cycletrack." -> dropped
    17 s    137 m  #1 right Montgomery Ave Cycletrack now (urgent): "Right now onto Montgomery Avenue Cycletrack." -> said
    24 s    193 m  #2 crossing Wisconsin Ave prepare: "In 250 feet, cross Wisconsin Avenue." -> said
    33 s    266 m  #3 left Woodmont Ave Cycletrack advance: "In 700 feet, left onto Woodmont Avenue Cycletrack." -> said

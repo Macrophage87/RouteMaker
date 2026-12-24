@@ -102,3 +102,27 @@ test("the ride's end is said before the walk's first turn, and that turn is the 
   assert.match(spoken[turn], /right/);
   assert.match(r.card(), /Right/);
 });
+
+test("a turn ridden past stays on the card with no distance, and the turn after it comes only once off route is out of the way", async () => {
+  const turn = (movement: string, street: string) => ({ movement, onto: street, control: null, severity: null });
+  const stretch = (from_m: number, to_m: number, street: string, t: unknown = null) => ({ kind: "stretch", from_m, to_m, from_mi: 0, to_mi: 0, street, tier: 1, facility: null, text: t ? `${(t as { movement: string }).movement === "left" ? "Left" : "Right"} onto ${street}.` : `${street}.`, turn: t });
+  const route = routeOf(
+    [at(0, 0), at(300, 0), at(300, 140), at(900, 140)],
+    [stretch(0, 300, "A Street"), stretch(300, 440, "B Street", turn("left", "B Street")), stretch(440, 1040, "C Street", turn("right", "C Street"))],
+  );
+  // The turn made: the card goes on to the next.
+  const made = await riding(route);
+  for (let e = 200; e <= 300; e += 5) await made.go(at(e, 0), 5, 90);
+  for (let n = 5; n <= 25; n += 5) await made.go(at(300, n), 5, 0);
+  assert.match(made.card(), /C Street/);
+  await made.done();
+  await made.screen.unmount();
+  // Ridden past.
+  const missed = await riding(route);
+  for (let e = 200; e <= 345; e += 5) await missed.go(at(e, 0), 5, 90);
+  assert.match(missed.card(), /B Street/);
+  assert.doesNotMatch(missed.card(), /\d ft|C Street/);
+  assert.doesNotMatch(missed.screen.text(), /Off the planned route/, "not sooner than before: off route needs 8 s of sure fixes");
+  await missed.done();
+  assert.ok(!spoken.some((s) => /C Street/.test(s)), spoken.join(" | "));
+});

@@ -52,9 +52,8 @@
   ! late at 1075 m (#8): Left onto 7th Street Southeast. first said 7.3 s before the turn
 
 ## capitol-hill-stop at 12 mph, steady
-    0 s      0 m  #0 left 7th St SE prepare: "In 60 feet, left onto 7th Street Southeast." -> said, cut 0.7 s in
-    1 s      5 m  #0 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
-    2 s     11 m  #1 left A St SE advance: "In 450 feet, left onto A Street Southeast." -> held 6.0 s, as "In 400 feet, left onto A Street Southeast."
+    0 s      0 m  #0 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
+    1 s      5 m  #1 left A St SE advance: "In 500 feet, left onto A Street Southeast." -> held 2.0 s, as "In 450 feet, left onto A Street Southeast."
    19 s    102 m  #1 left A St SE prepare: "In 170 feet, left onto A Street Southeast." -> said
    26 s    139 m  #1 left A St SE now (urgent): "Left now onto A Street Southeast." -> said
    40 s    215 m  #2 right 9th St SE advance: "In 500 feet, right onto 9th Street Southeast, then immediately right onto North Carolina Avenue Southeast." -> said
@@ -86,12 +85,11 @@
   ! cut at 1052 m (#7): "You have reached stop 1, then left onto 7th Street Southeast." cut off 3.5 s in by #8's now
 
 ## capitol-hill-stop at 18 mph, steady
-    0 s      0 m  #0 left 7th St SE prepare: "In 60 feet, left onto 7th Street Southeast." -> said, cut 0.7 s in
-    1 s      8 m  #0 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
-    2 s     16 m  #1 left A St SE advance: "In 450 feet, left onto A Street Southeast." -> held 6.0 s, as "In 300 feet, left onto A Street Southeast."
-   10 s     80 m  #1 left A St SE prepare: "In 250 feet, left onto A Street Southeast." -> held 6.0 s, cut 1.7 s in, as "In 110 feet, left onto A Street Southeast."
+    0 s      0 m  #0 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
+    1 s      8 m  #1 left A St SE advance: "In 500 feet, left onto A Street Southeast." -> held 2.0 s, as "In 450 feet, left onto A Street Southeast."
+   10 s     80 m  #1 left A St SE prepare: "In 250 feet, left onto A Street Southeast." -> said
    18 s    145 m  #1 left A St SE now (urgent): "Left now onto A Street Southeast." -> said
-   19 s    153 m  #2 right 9th St SE advance: "In 700 feet, right onto 9th Street Southeast, then immediately right onto North Carolina Avenue Southeast." -> held 5.0 s, as "In 600 feet, right onto 9th Street Southeast, then immediately right onto North Carolina Avenue Southeast."
+   19 s    153 m  #2 right 9th St SE advance: "In 700 feet, right onto 9th Street Southeast, then immediately right onto North Carolina Avenue Southeast." -> held 1.9 s
    36 s    290 m  #2 right 9th St SE prepare: "In 250 feet, right, then immediately right." -> said
    44 s    354 m  #2 right 9th St SE now (urgent): "Right now onto 9th Street Southeast." -> said
    48 s    386 m  #3 right North Carolina Ave SE now (urgent): "Right now onto North Carolina Avenue Southeast." -> said
@@ -120,9 +118,8 @@
   ! cut at 1052 m (#7): "You have reached stop 1, then left onto 7th Street Southeast." cut off 1.5 s in by #8's now
 
 ## capitol-hill-stop at 12 mph, missed-turn
-    0 s      0 m  #0 left 7th St SE prepare: "In 60 feet, left onto 7th Street Southeast." -> said, cut 0.7 s in
-    1 s      5 m  #0 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
-    2 s     11 m  #1 left A St SE advance: "In 500 feet, left onto A Street Southeast." -> held 6.0 s, as "In 400 feet, left onto A Street Southeast."
+    0 s      0 m  #0 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
+    1 s      5 m  #1 left A St SE advance: "In 500 feet, left onto A Street Southeast." -> held 2.0 s, as "In 450 feet, left onto A Street Southeast."
    19 s    102 m  #1 left A St SE prepare: "In 170 feet, left onto A Street Southeast." -> said
    26 s    139 m  #1 left A St SE now (urgent): "Left now onto A Street Southeast." -> said
    40 s    215 m  #2 right 9th St SE advance: "In 500 feet, right onto 9th Street Southeast, then immediately right onto North Carolina Avenue Southeast." -> said
@@ -136,9 +133,8 @@
   off route said 78 m past the missed turn
 
 ## capitol-hill-stop at 12 mph, weak-gps
-    0 s      0 m  #0 left 7th St SE prepare: "In 60 feet, left onto 7th Street Southeast." -> said, cut 0.7 s in
-    1 s      5 m  #0 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
-    2 s     11 m  #1 left A St SE advance: "In 500 feet, left onto A Street Southeast." -> held 6.0 s, as "In 400 feet, left onto A Street Southeast."
+    0 s      0 m  #0 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
+    1 s      5 m  #1 left A St SE advance: "In 500 feet, left onto A Street Southeast." -> held 2.0 s, as "In 450 feet, left onto A Street Southeast."
    19 s    102 m  #1 left A St SE prepare: "In 170 feet, left onto A Street Southeast." -> said
    26 s    139 m  #1 left A St SE now (urgent): "Left now onto A Street Southeast." -> said
    40 s    215 m  #2 right 9th St SE advance: "In 500 feet, right onto 9th Street Southeast, then immediately right onto North Carolina Avenue Southeast." -> said
