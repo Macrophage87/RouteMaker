@@ -120,6 +120,11 @@ export function onwardStart(parts: readonly OnwardPart[], now: number): OnwardSt
   return begin(parts, 0, now);
 }
 
+/** A kept state followed again after a page closed: the train not seen boarded waits for a fix before the timetable (`resumedAt`). */
+export function onwardResumed(state: OnwardState | null, now: number): OnwardState | null {
+  return state?.board ? { ...state, board: { ...state.board, resumedAt: now } } : state;
+}
+
 /** Whether a part is still being followed (the ride screen keeps awake and never pauses at the end for it). */
 export function onwardActive(parts: readonly OnwardPart[], state: OnwardState | null): boolean {
   return !!state && state.index < parts.length;

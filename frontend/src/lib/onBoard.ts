@@ -82,6 +82,8 @@ export interface OnBoardState {
   fixAt: number | null;
   /** When a good fix last put the rider off this ride altogether (`offLeg`): the timetable moves nothing on meanwhile. */
   awayAt?: number | null;
+  /** When the ride was resumed: the timetable waits STALE_MS from then for a fix, as none came while the page was gone. */
+  resumedAt?: number;
   saidNext: boolean;
   saidOff: boolean;
   /** The stop to get off at is reached: the leg is done. */
@@ -229,7 +231,7 @@ export function onBoardStep(leg: OnBoardLeg, state: OnBoardState, now: number, f
     // First seen on board at a stop past the first: the train left the first that stop's run before now.
     if (boarding) next.boardedAt = now - leg.stops[Math.min(next.at, last)].after_s * 1000;
     next.pending = placed.sure ? null : { at: placed.at, left: placed.left, boarded: placed.boarded };
-  } else if (now - Math.max(next.fixAt ?? next.since, next.awayAt ?? 0) >= STALE_MS) {
+  } else if (now - Math.max(next.fixAt ?? next.since, next.awayAt ?? 0, next.boardedAt === null ? (next.resumedAt ?? 0) : 0) >= STALE_MS) {
     // No fix that places the rider for a while (underground with no Wi-Fi): the timetable, from the boarding seen,
     // else from the planned wait at the stop, or the last fix there if later (a train missed).
     const planned = next.since + leg.waitS * 1000;

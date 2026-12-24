@@ -29,11 +29,15 @@ export class ReplanGate {
   private lastAt: number | null = null;
   private failures = 0;
 
+  /** Whether a re-plan may start at `now`. */
+  ready(now: number): boolean {
+    const gap = this.failures >= 2 ? REPLAN_BACKOFF_MS : REPLAN_GAP_MS;
+    return !this.inFlight && (this.lastAt === null || now - this.lastAt >= gap);
+  }
+
   /** Whether a re-plan may start at `now`; if so it is now in flight. */
   begin(now: number): boolean {
-    if (this.inFlight) return false;
-    const gap = this.failures >= 2 ? REPLAN_BACKOFF_MS : REPLAN_GAP_MS;
-    if (this.lastAt !== null && now - this.lastAt < gap) return false;
+    if (!this.ready(now)) return false;
     this.inFlight = true;
     this.lastAt = now;
     return true;

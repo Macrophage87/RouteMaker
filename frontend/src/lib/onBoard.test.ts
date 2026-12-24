@@ -7,7 +7,7 @@ import type { TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { ARRIVED_SAID, pointAt, type RideFix } from "./navigate.ts";
 import { CARD_STOPS_AHEAD, DWELL_S, STALE_MS, boardingGroups, moreStopsText, onBoardCardRows, onBoardWhere, lineColour, onBoardFeatures, onBoardPath, onBoardSecondsLeft, onBoardSecondsTo, laterDepartureText, lineBadge, liveForBoarding, liveNextText, lowPowerOnBoard, nextDepartureText, offLeg, onBoardLeg, onBoardRows, onBoardStart, onBoardStep, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./onBoard.ts";
-import { gpsQuietHere, onwardOf, onwardStart, onwardStep, onwardWhere, walkLeft, type OnwardPart } from "./onward.ts";
+import { gpsQuietHere, onwardOf, onwardResumed, onwardStart, onwardStep, onwardWhere, walkLeft, type OnwardPart } from "./onward.ts";
 import { walkStart } from "./walkCues.ts";
 import { arrivalClock } from "./arrival.ts";
 import { englishOf, setCatalogForTest, setLanguageForTest } from "./i18n.ts";
@@ -852,4 +852,25 @@ test("waiting for the light at a walk's last crossing is not arriving, nor is on
   timed.go(0);
   timed.go(null, 0, 180 * 1.5 + 180);
   assert.ok(timed.over(), "its time");
+});
+
+test("resumed on the platform with the train late: a fix is waited for, then the timetable counts from the departure, not the resume", () => {
+  const leg = onBoardLeg(STEP)!;
+  const planned = leg.waitS * 1000;
+  // The page back 100 s after the planned departure, its last fix long before.
+  const back = planned + 100_000;
+  const past = { index: 0, since: 0, walk: null, board: onBoardStart(0) };
+  const resumed = onwardResumed(past, back)!.board!;
+  const late = onBoardStep(leg, onBoardStep(leg, resumed, back).state, back + 60_000).state;
+  assert.equal(late.boardedAt, null, "still waiting for a fix");
+  const there = onBoardStep(leg, late, back + 70_000, fix(leg.stops[0].point, 30, back + 70_000)).state;
+  assert.equal(onBoardStep(leg, there, back + STALE_MS + 1000).state.boardedAt, null, "seen on the platform");
+  // Really on board, no fix below ground: as if the page had never closed.
+  const none = onBoardStep(leg, late, back + STALE_MS).state;
+  const never = onBoardStep(leg, onBoardStart(0), back + STALE_MS).state;
+  assert.equal(none.boardedAt, planned);
+  assert.deepEqual([none.at, none.left], [never.at, never.left]);
+  // Boarding already seen: the timetable goes on at once.
+  const aboard = { ...past, board: { ...onBoardStart(0), boardedAt: planned } };
+  assert.equal(onBoardStep(leg, onwardResumed(aboard, back + 400_000)!.board!, back + 400_000).state.at, onBoardStep(leg, aboard.board, back + 400_000).state.at);
 });

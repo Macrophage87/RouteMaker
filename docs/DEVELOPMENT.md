@@ -10778,6 +10778,10 @@ added; every figure below is our default, unmeasured.
   `TURN_HELD_M` (5 m) past it, so the turn after it never shows for a moment before the miss is seen.
 - **A ride to a dock** (`Cue.dock`, set by RideMode on a share bike's ride): the line's end is said early, "In 500 feet,
   dock at Eastern Market Metro.", by the far-side destination's rule (60 m past the last turn, not within 45 m).
+- **"Finding a new way"** is said with off route only where a re-route is asked for at that fix (`ReplanGate.ready`); held
+  back by the gate, only "Off the planned route.", or on the way back along the line, "Make a U-turn."
+- **Resumed while waiting for a train** (`onwardResumed`): a train not seen boarded waits `STALE_MS` (90 s) from the resume for a fix, then
+  goes by the timetable from the planned departure.
 - **Closures and turns** (`navigate.ts` `closureAt`): a closure the route goes round (`Cue.parts`, a work zone with no
   length), or one starting within `CLOSED_AFTER_TURN_M` (150 m) past a turn, is said with that turn's first warning
   and shown on its small line, never in the turn's place.

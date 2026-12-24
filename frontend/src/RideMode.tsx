@@ -324,7 +324,7 @@ import {
   type RideTrip,
   walkLineTurns,
 } from "./lib/rideTrip.ts";
-import { gpsQuietHere, walkLeft, walkOverdue, onwardActive, type OnwardPart, onwardStart, onwardStep, onwardWhere, rideWhere, type OnwardState } from "./lib/onward.ts";
+import { gpsQuietHere, walkLeft, walkOverdue, onwardActive, onwardResumed, type OnwardPart, onwardStart, onwardStep, onwardWhere, rideWhere, type OnwardState } from "./lib/onward.ts";
 import { lowPowerOnBoard, onBoardPath, STALE_MS, type OnBoardPath } from "./lib/onBoard.ts";
 import { BOARDING_MS, TRIP_CHECK_MS } from "./lib/tripCheck.ts";
 import { nextWalkTurn, walkModel, walkTurnLine } from "./lib/walkCues.ts";
@@ -1269,7 +1269,8 @@ export function RideMode({
   // A train or bus before the line (rideTrip.ts `parts`): the steps to it, followed in the same way until the line begins.
   const partsBefore = useCallback((): readonly OnwardPart[] | null => (tripRef.current.walking ? (approach?.parts ?? null) : null), [approach]);
   // Where in them the rider is; of the parts before the line while it is walked to, then of those after it.
-  const onwardRef = useRef<OnwardState | null>(resumedBefore && !approach?.parts ? null : resumedPast);
+  const [resumedOnward] = useState(() => onwardResumed(resumedBefore && !approach?.parts ? null : resumedPast, Date.now()));
+  const onwardRef = useRef<OnwardState | null>(resumedOnward);
   // A train is followed after the line and a ride comes after it: that ride starts by itself once off (restAuto, below).
   const restNextRef = useRef(false);
   const [onward, setOnward] = useState<OnwardState | null>(onwardRef.current);
@@ -2546,8 +2547,10 @@ export function RideMode({
       // The steps before the line moved on at this fix (Ride started at the station): the walk to it is not said after them.
       if (before && (onwardRef.current?.index ?? 0) > 0) tripRef.current.walkSaid = true;
       tripRef.current.aboard = !!before && before[onwardRef.current?.index ?? 0]?.kind === "transit" && onwardRef.current?.board?.boardedAt != null;
-      // Held after "No route found ahead": off route says no "finding a new way", as none is looked for out loud.
-      const stepped = tripStep(modelRef.current, trip, { ...tripRef.current, ride: rideRef.current }, fix, prefsRef.current.verbosity, auto && !uturns.current.held);
+      // Off route says "finding a new way" only where one is asked for at this fix (below): not held after "No route found
+      // ahead", nor by the gate after a re-route ridden past.
+      const finds = auto && !uturns.current.held && gate.ready(Date.now()) && fix.accuracyM <= OFF_SURE_M && !replanHeld(replannedFrom.current, fix.point);
+      const stepped = tripStep(modelRef.current, trip, { ...tripRef.current, ride: rideRef.current }, fix, prefsRef.current.verbosity, finds);
       tripRef.current = stepped.state;
       // At a dock known to be out of bikes, that and not "Take a bike".
       for (const note of stepped.notes) notify((note === approach?.reached && pickupOut.current) || note);

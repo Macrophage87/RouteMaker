@@ -463,3 +463,18 @@ test("a missed stop is shown as well as said, and no route is asked for", async 
     r.done();
   }
 });
+
+test("resumed on the platform with the train late: still waiting to board, till no fix has come for a while", async () => {
+  const now = Date.parse("2026-12-24T17:15:00Z");
+  const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)], { index: 0, since: now - 250_000, walk: null, board: { since: now - 250_000, boardedAt: null, at: 0, fixAt: now - 240_000, saidNext: false, saidOff: false, done: false } });
+  try {
+    // Fixes too rough to place anyone, as below ground.
+    for (let i = 0; i < 6; i += 1) await r.fix(at(400), 10, 900);
+    assert.match(r.card(), /From\s*Eastern Market\s*Get off/);
+    assert.doesNotMatch(r.card(), /stops? left/);
+    for (let i = 0; i < 4; i += 1) await r.fix(at(400), 10, 900);
+    assert.match(r.card(), /1 stop left/);
+  } finally {
+    r.done();
+  }
+});

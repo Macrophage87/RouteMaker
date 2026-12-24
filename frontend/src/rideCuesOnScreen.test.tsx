@@ -289,3 +289,37 @@ test("a ride to a dock before a train: the dock is shown, said once on the way t
   assert.deepEqual(spoken.filter((s) => /dock at/i.test(s)), ["In 500 feet, dock at Eastern Market Metro.", there], spoken.join(" | "));
   assert.ok(!spoken.some((s) => /end of the route/.test(s)), spoken.join(" | "));
 });
+
+test("off a re-route just made, 'finding a new way' is said only when one is asked for", async () => {
+  const real = globalThis.fetch;
+  let asked = 0;
+  let from: LonLat = [0, 0];
+  // Each new route goes on west from the rider, who keeps riding north.
+  globalThis.fetch = (async (url: string) => {
+    if (String(url) !== "/api/route") return new Response("{}", { status: 503 });
+    asked += 1;
+    // Answered once the words before it were heard.
+    await new Promise((done) => setTimeout(done, 900));
+    return Response.json({ ...routeOf([from, [from[0] - 900 / KX, from[1]]]), leg_ends: [1], stress_m: {}, attribution: [], climb_m: 0, descent_m: 0 });
+  }) as typeof fetch;
+  const r = await riding(routeOf([at(0, 0), at(900, 0)]));
+  try {
+    for (let e = 0; e <= 300; e += 5) await r.go(at(e, 0), 5, 90);
+    const offs: { asked: number; finding: boolean }[] = [];
+    for (let n = 5, off = false; n <= 400 && asked < 2; n += 5) {
+      const before = spoken.length;
+      from = at(300, n);
+      await r.go(from, 5, 0);
+      const was = off;
+      off = /Off the planned route/.test(r.screen.text());
+      if (off && !was) await r.heard();
+      if (off && !was) await r.heard();
+      for (const s of spoken.slice(before)) if (/^Off the planned route/.test(s)) offs.push({ asked, finding: /Finding/.test(s) });
+    }
+    assert.equal(asked, 2, "asked again, no sooner than before");
+    assert.deepEqual(offs, [{ asked: 1, finding: true }, { asked: 1, finding: false }], spoken.join(" | "));
+  } finally {
+    await r.done();
+    globalThis.fetch = real;
+  }
+});
