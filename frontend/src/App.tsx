@@ -52,7 +52,6 @@ import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, with
 import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "./lib/wahooLink.ts";
 import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
-import { forgetPickedNames } from "./lib/pickedNames.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
 import { DC_CENTRE, keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
 import { RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
@@ -2375,10 +2374,7 @@ export function App() {
         if (found !== NO_ME) report311Log().signOut();
         // Signed out (or the account's copy is from before a sign-out): this device's My Go.
         // Not with no signal (NO_ME): the account's copy, Home and places, is what Go has then (Go with no signal).
-        if (forgetAccountCopies(found !== NO_ME)) {
-          setMyGo(readStartMyGo().myGo);
-          forgetPickedNames();
-        }
+        if (forgetAccountCopies(found !== NO_ME)) setMyGo(readStartMyGo().myGo);
         return;
       }
       stopSync = retryUntil(() => syncSettingsOnSignIn(origin, () => live), window);
@@ -4679,7 +4675,7 @@ export function App() {
     setKeepSpoken((s) => ({ text: KEEPING_SAID(), count: s.count + 1 }));
     void askPersist();
     const title = keptTitle();
-    const { outcome, removed } = await keepRoute({ plan, title, names: routedPoints.map((p) => fileNamed(p) ?? null), distanceM: shown.distance_m, answer: shown, line: shown.geometry.coordinates }, controller.signal).catch(() => ({ outcome: "failed" as const, removed: false }));
+    const { outcome, removed } = await keepRoute({ plan, title, distanceM: shown.distance_m, answer: shown, line: shown.geometry.coordinates }, controller.signal).catch(() => ({ outcome: "failed" as const, removed: false }));
     if (keepAbort.current === controller) keepAbort.current = null;
     setKeeping(false);
     setKeptVersion((v) => v + 1);
@@ -4697,7 +4693,6 @@ export function App() {
     showPlanner(true);
     // The kept plan carries its own Mass Ride ride size (keptPlanKey): the route was chosen for it.
     const hash = kept.plan;
-    decodePlan(hash).points.forEach((point, i) => kept.names?.[i] && namer.remember(point, kept.names[i]));
     if (window.location.hash !== hash) {
       forgetOpenRoute();
       ownHashOpen.current = true;
@@ -5912,8 +5907,6 @@ export function App() {
     // A trip's riding leg worked out again from the whole trip; past its line, the walk or train followed carries on.
     const leg = left.wholeTrip ? rideLegOf(left.route, left.points, left.loop) : null;
     const whole = { points: left.points, loop: left.loop, preset: left.preset, wholeTrip: true };
-    // Its destination keeps the name it had at Start ride, in a new tab too (the 0.49.1 try-out).
-    if (left.destination && !left.loop && left.points.length) namer.remember(left.points[left.points.length - 1], left.destination);
     // A Rebalance Ride's drop-off chosen before the reload: on to it, as Keep riding does (endRide), not the walk again.
     const docked = leg && left.docked ? left.docked : null;
     const legNow =

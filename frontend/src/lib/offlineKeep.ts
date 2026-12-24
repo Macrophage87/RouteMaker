@@ -27,7 +27,6 @@ import { fetchTile } from "./stressProtocol.ts";
 export interface KeepRequest<A> {
   plan: string;
   title: string;
-  names?: (string | null)[];
   distanceM: number;
   answer: A;
   line: readonly LonLat[];
@@ -222,7 +221,7 @@ async function keepRouteNow<A>(id: string, request: KeepRequest<A>, signal: Abor
   }
   if (!canKeep(existing, id)) return { outcome: "full" };
   const before = existing.find((r) => r.id === id);
-  const route = keptRecord({ id, plan: request.plan, title: request.title, names: request.names, distanceM: request.distanceM, answer: request.answer, lastRide: false }, before, Date.now());
+  const route = keptRecord({ id, plan: request.plan, title: request.title, distanceM: request.distanceM, answer: request.answer, lastRide: false }, before, Date.now());
   try {
     await store.putKept(route);
   } catch {

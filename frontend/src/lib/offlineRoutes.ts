@@ -37,8 +37,6 @@ export interface KeptRoute<Answer = unknown> {
   plan: string;
   /** "Union Station to Dupont Circle". */
   title: string;
-  /** Its points' names when it was kept (null: none), for an open with no signal; absent on the last ride and on one kept before v0.50.0. */
-  names?: (string | null)[];
   distanceM: number;
   /** When it was kept (ms since 1970): a time, never a place. */
   savedAt: number;
@@ -107,7 +105,7 @@ export function keptFor<T extends KeptRoute>(routes: readonly T[], plan: string)
  * never leaves what was kept before unnamed, and so unfreeable.
  */
 export function keptRecord<A>(
-  fields: { id: string; plan: string; title: string; names?: (string | null)[]; distanceM: number; answer: A; lastRide: boolean },
+  fields: { id: string; plan: string; title: string; distanceM: number; answer: A; lastRide: boolean },
   existing: KeptRoute<A> | undefined,
   now: number,
 ): KeptRoute<A> {
