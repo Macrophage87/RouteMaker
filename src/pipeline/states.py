@@ -90,6 +90,38 @@ def states_without_urban(
     return sorted(s for s, n in totals.items() if n >= min_ways and not urban.get(s))
 
 
+# A square of the map this many degrees a side (about 17 by 13 miles here), with at least
+# this many main road ways: `uncounted_squares`. Our defaults: on the 2026-12-23 map they
+# picked out 63 of 207 squares while Virginia's count file covered Northern Virginia only,
+# and 8, at the map's West Virginia edge, with the statewide one.
+COUNT_SQUARE_DEG = 0.25
+COUNT_SQUARE_MIN_WAYS = 20
+MAIN_ROADS = frozenset({"trunk", "primary", "secondary"})
+
+
+def uncounted_squares(ways, state_of: dict[int, str], counted) -> dict[str, tuple[int, int]]:
+    """By state, how many squares of the map have main roads and not one traffic count
+    (`counted`, way ids), and how many squares have main roads: an agency's count file that
+    does not reach all the ground the map does. States with no such square are left out."""
+    squares: dict[tuple, list[int]] = {}
+    for way in ways:
+        state = state_of.get(way.osm_id)
+        if state is None or way.tags.get("highway") not in MAIN_ROADS or not way.coordinates:
+            continue
+        lon, lat = way.coordinates[0]
+        key = (state, int(lat // COUNT_SQUARE_DEG), int(lon // COUNT_SQUARE_DEG))
+        found = squares.setdefault(key, [0, 0])
+        found[0] += 1
+        found[1] += way.osm_id in counted
+    total: Counter = Counter()
+    empty: Counter = Counter()
+    for (state, _lat, _lon), (roads, with_count) in squares.items():
+        if roads >= COUNT_SQUARE_MIN_WAYS:
+            total[state] += 1
+            empty[state] += not with_count
+    return {state: (empty[state], total[state]) for state in sorted(total) if empty[state]}
+
+
 def required_states(areas: Sequence[str] | None = None) -> tuple[str, ...]:
     """The states of the named map areas (the configured `COVERAGE_AREAS` and
     `COVERAGE_JOINED` when None). A joined area's states are required too: Pennsylvania's

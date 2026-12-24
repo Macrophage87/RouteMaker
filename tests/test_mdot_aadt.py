@@ -151,7 +151,7 @@ class TestBothCarriageways:
         result = conflate([(w.osm_id, w.coordinates, False) for w in ways], [count(agency)])
         added = share_with_carriageways(
             result,
-            divided.carriageways(ways),
+            divided.count_sides(ways),
             {w.osm_id: w.name for w in ways},
             agencies,
         )
@@ -197,7 +197,7 @@ class TestBothCarriageways:
             [(w.osm_id, w.coordinates, False) for w in ways], lines, along_agencies={"vdot"}
         )
         added = share_with_carriageways(
-            result, divided.carriageways(ways), {w.osm_id: w.name for w in ways}, {"vdot"}
+            result, divided.count_sides(ways), {w.osm_id: w.name for w in ways}, {"vdot"}
         )
         assert set(result.matched) | set(added) == {1, 2}
         (other,) = set(added)
@@ -207,6 +207,23 @@ class TestBothCarriageways:
         ways = [carriageway(1, WEST), carriageway(2, EAST)]
         _result, added = self.shared(ways, "vdot")
         assert added == {}
+
+    def test_both_sides_of_a_divided_residential_street_take_it(self) -> None:
+        # Eaglehead Drive and Girdwood Road, Maryland: residential, one side uncounted.
+        ways = [carriageway(i, line, highway="residential") for i, line in ((1, WEST), (2, EAST))]
+        assert divided.carriageways(ways) == set(), "still no divided road to the stress reading"
+        result, added = self.shared(ways, mdot_aadt.AGENCY)
+        assert set(result.matched) | set(added) == {1, 2}
+
+    def test_both_sides_of_a_short_split_round_an_island_take_it(self) -> None:
+        # About 60 m, joined at both ends: Merrimac Drive's and Spencer Road's shape.
+        south, north = (-77.07746, 38.9700), (-77.07746, 38.9706)
+        west = [south, (-77.07753, 38.9702), (-77.07753, 38.9704), north]
+        east = [north, (-77.07739, 38.9704), (-77.07739, 38.9702), south]
+        ways = [carriageway(1, west), carriageway(2, east)]
+        assert divided.carriageways(ways) == set()
+        result, added = self.shared(ways, mdot_aadt.AGENCY)
+        assert set(result.matched) | set(added) == {1, 2}
 
     def test_a_way_of_another_name_alongside_does_not_take_it(self) -> None:
         ways = [carriageway(1, WEST), carriageway(2, EAST, name="Service Drive")]

@@ -4656,6 +4656,9 @@ python scripts/install_reference_data.py --data-root "$DATA_ROOT" \
         --volume-source ddot --volume-year 2024 --aadt-property AADT
 ```
 
+Each count file must cover the whole map (docs/OPERATIONS.md, "Traffic counts must cover the
+whole map"): this Virginia one holds Northern Virginia only.
+
 Two agencies rather than one, because a single one is the case the conflation
 step has nothing to arbitrate — `--volume` and its two companions repeat and
 are matched up in order. And every input path is absolute: on the deployment

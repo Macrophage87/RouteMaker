@@ -187,6 +187,17 @@ def carriageways(ways: Iterable) -> set[int]:
     return _paired(ways, DIVIDED_HIGHWAY, lambda tags: street_name(tags["name"]), PAIR_M)
 
 
+def count_sides(ways: Iterable) -> set[int]:
+    """The ways that are one side of a road drawn as two one-way ways, for sharing the
+    road's traffic count (`pipeline.conflation.share_with_carriageways`): `carriageways`
+    with residential streets, and with the short splits round a traffic island that
+    `small_loops` leaves out. Neither is a divided road to the stress reading, but one
+    count is still the traffic of both sides."""
+    return _paired(
+        ways, C4_HIGHWAY, lambda tags: street_name(tags["name"]), PAIR_M, short_splits=True
+    )
+
+
 def carriageway_pairs(ways: Iterable, names: Iterable[str] | None = None) -> set[int]:
     """The ways that are one of a pair of opposite one-way carriageways of one
     street, read widely for the C4 guard (the module docstring): C4_HIGHWAY,
@@ -203,9 +214,11 @@ def carriageway_pairs(ways: Iterable, names: Iterable[str] | None = None) -> set
     return _paired(ways, C4_HIGHWAY, name_of, C4_PAIR_M)
 
 
-def _paired(ways: Iterable, highways, name_of, pair_m: float) -> set[int]:
+def _paired(
+    ways: Iterable, highways, name_of, pair_m: float, short_splits: bool = False
+) -> set[int]:
     candidates = [w for w in ways if len(w.coordinates) >= 2 and _candidate(w.tags, highways)]
-    loops = small_loops(candidates, name_of)
+    loops = set() if short_splits else small_loops(candidates, name_of)
     candidates = [w for w in candidates if w.osm_id not in loops]
     cells: dict[tuple, list] = defaultdict(list)
     for way in candidates:

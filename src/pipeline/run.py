@@ -3783,7 +3783,7 @@ def build_handlers(
         if agencies:
             shared = conflation.share_with_carriageways(
                 result,
-                divided.carriageways(context.ways),
+                divided.count_sides(context.ways),
                 {way.osm_id: way.name for way in context.ways},
                 agencies,
             )
@@ -3882,6 +3882,20 @@ def build_handlers(
                 "its area "
                 '(docs/OPERATIONS.md, "Install the urban areas once, and again whenever the '
                 'coverage grows")'
+            )
+        # A count file cut to an older, smaller map loads without complaint and leaves the
+        # ground added since uncounted (VDOT's did): said out loud, not refused,
+        # because an agency may publish no counts there.
+        for state, (empty, total) in states.uncounted_squares(
+            context.ways, state_of, context.aadt_by_way
+        ).items():
+            logger.warning(
+                "no traffic count on any main road in %d of %s's %d map squares: does its "
+                'count file cover the whole map? (docs/OPERATIONS.md, "Traffic counts must '
+                'cover the whole map")',
+                empty,
+                state,
+                total,
             )
         # Each count the volume gates read is its street's median where the street
         # disagrees (OWNER-DECISIONS 285, 296), after the states are known

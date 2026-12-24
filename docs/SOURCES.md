@@ -336,8 +336,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   portal (<https://www.virginiaroads.org/>), `vdot-aadt-2024.geojson`; the stress
   tiers' Virginia counts. Retrieved 2026-09-25; the file installed is 100,789,629 bytes,
   sha256 `aa298951bb3707c2c2dd4e640679fd1c348eb9935d1ffa2ef4b89a567bac5204`. The
-  dataset's own URL on the portal was not recorded at ingest; the next refresh records
-  it here.
+  dataset's own URL on the portal was not recorded at ingest. It is a cut to Northern
+  Virginia (38.13 to 39.32 N), not the state; the statewide 2025 layer replaces it:
+  <https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0> (126,011 sections; not yet installed).
 - Publisher: Virginia Department of Transportation.
 - Licence: open data, no restrictions stated (PLAN.md, "Licensing").
 - Records: docs/PLAYBOOK.md, "The three reference inputs"; docs/DEVELOPMENT.md,

@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
-from pipeline.states import states_without_urban
+from types import SimpleNamespace
+
+from pipeline.states import states_without_urban, uncounted_squares
 from routemaker.stress import Stress, classify, rural_floor, statutory_default_mph
 
 
@@ -176,3 +178,31 @@ class TestEdges:
         road = {"highway": "primary", "maxspeed": "55 mph", "lanes": "4", "expressway": "no"}
         result = classify(road, urban=True)
         assert (result.tier, result.half) == (Stress.LTS4, True)
+
+
+class TestUncountedSquares:
+    """A count file cut to an older, smaller map (VDOT's was) is said out loud."""
+
+    @staticmethod
+    def roads(first, lat, n=20, highway="secondary"):
+        return [
+            SimpleNamespace(
+                osm_id=first + i,
+                tags={"highway": highway},
+                coordinates=[(-78.4, lat), (-78.4, lat)],
+            )
+            for i in range(n)
+        ]
+
+    def test_a_square_of_main_roads_with_no_count_is_reported(self):
+        ways = self.roads(0, 38.9) + self.roads(100, 37.6)
+        state_of = {way.osm_id: "VA" for way in ways}
+        assert uncounted_squares(ways, state_of, {3}) == {"VA": (1, 2)}
+        assert uncounted_squares(ways, state_of, {3, 100}) == {}
+
+    def test_side_streets_few_roads_and_unplaced_ways_are_not(self):
+        ways = (
+            self.roads(0, 38.9, highway="residential") + self.roads(100, 37.6, n=19)
+            + self.roads(200, 36.7)
+        )  # fmt: skip
+        assert uncounted_squares(ways, dict.fromkeys(range(200), "VA"), set()) == {}
