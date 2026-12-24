@@ -1,7 +1,7 @@
 /**
  * Go's More ride types as cards (Stephen, 2026-10-15: "instead have a popout that has all these
  * options and explains things more"): each ride type a card with its name and one short sentence
- * (PresetOption.summary), the gist first; the longer description stays on Plan's dialog.
+ * (PresetOption.summary), the gist first; Plan's What each does shows the longer description.
  *
  * Each card is one button (with onFavorite, a star toggle beside it: lib/favoriteRides.ts FavoriteStar). Its name is the ride type's name (aria-labelledby, so the emoji of a
  * transit name are not read: PresetName); its sentence is its description (aria-describedby).
@@ -13,6 +13,7 @@ import { PRESETS, presetDescription, presetLabel, presetSaid, presetSummary, typ
 import { PresetName } from "./presetName.ts";
 import { FavoriteStar } from "./favoriteRides.ts";
 import { t } from "./i18n.ts";
+import { CARRYINGS } from "./dials.ts";
 import { ownSetup, type OwnRideType } from "./ownRideTypes.ts";
 import { makesSense, useRidePlaces } from "./ridePlaces.ts";
 import { sentences } from "./sentences.ts";
@@ -21,7 +22,7 @@ import { planScoped } from "../lib/planScope.ts";
 
 /**
  * Go's default, from the ride type list (the owner, 2026-11-21: "make a button in the ride type list that will make it
- * the default for go"; since 2026-12-12 one "Go starts on" select at the top, GoStartsOn). `key` is a ride type's id,
+ * the default for go"; since 2026-12-12 one "Go starts on" select, GoStartsOn). `key` is a ride type's id,
  * "default", or "own:<id>" for one of the rider's own; `current` is Go's now.
  */
 export interface GoDefault {
@@ -39,7 +40,7 @@ export function ownSummary(own: OwnRideType): string {
 export const takesGoDefault = (key: string) => key !== "mass-ride";
 
 /**
- * What Go starts on, once at the top of the ride type list (the owner, 2026-12-12: "The extra spot for make go's default
+ * What Go starts on, once for all ride types (the owner, 2026-12-12: "The extra spot for make go's default
  * is making things more spread out"): a labeled select, "Go starts on", in place of a button under every card. Default,
  * then each built-in ride type Go can take (not Mass Ride), then the rider's own under "My ride types".
  */
@@ -62,7 +63,7 @@ export const GoStartsOn = planScoped(function GoStartsOn({ go, own, id }: { go: 
   );
 });
 
-export function RideTypeCards({
+export const RideTypeCards = planScoped(function RideTypeCards({
   ids,
   preset,
   onPick,
@@ -70,6 +71,7 @@ export function RideTypeCards({
   favorites,
   onFavorite,
   full,
+  passengers,
 }: {
   ids: readonly PresetId[];
   preset: PresetId;
@@ -81,16 +83,19 @@ export function RideTypeCards({
   onFavorite?: (id: PresetId) => void;
   /** The whole description, a line each (Plan's What each does), in place of the few words. */
   full?: boolean;
+  /** Plan's: Cargo with passengers, a card of its own after Cargo. */
+  passengers?: { on: boolean; onPick: () => void };
 }): ReactElement {
+  const load = CARRYINGS.find((c) => c.id === "people")!;
   return h(
     "ul",
     { className: "ride-type-cards ride-sheet-cards" },
-    ids.map((id) => {
+    ids.flatMap((id) => {
       const option = PRESETS.find((p) => p.id === id);
       const current = id === preset;
       const nameId = `${idPrefix}-${id}-name`;
       const aboutId = `${idPrefix}-${id}-about`;
-      return h(
+      const card = h(
         "li",
         { key: id, className: `ride-type-card${current ? " current" : ""}${onFavorite ? " has-fav" : ""}` },
         h(
@@ -109,6 +114,20 @@ export function RideTypeCards({
         ),
         onFavorite ? h(FavoriteStar, { id, on: favorites?.includes(id) ?? false, onToggle: onFavorite }) : null,
       );
+      if (id !== "cargo" || !passengers) return [card];
+      return [
+        card,
+        h(
+          "li",
+          { key: "passengers", className: `ride-type-card${passengers.on ? " current" : ""}` },
+          h(
+            "button",
+            { type: "button", "aria-pressed": passengers.on, "aria-labelledby": `${idPrefix}-passengers-name`, "aria-describedby": `${idPrefix}-passengers-about`, onClick: passengers.onPick },
+            h("strong", { id: `${idPrefix}-passengers-name` }, load.label),
+            h("span", { id: `${idPrefix}-passengers-about`, className: "hint" }, load.hint),
+          ),
+        ),
+      ];
     }),
   );
-}
+});

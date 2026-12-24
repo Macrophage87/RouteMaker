@@ -13412,12 +13412,6 @@ button.route-note:focus-visible {
   box-sizing: border-box;
 }
 
-/* Create custom, first under My ride types. */
-.own-ride-create {
-  margin-top: 8px;
-  min-height: 44px;
-}
-
 /* The Ride settings popup, scaled down (the owner, 2026-11-21: "See if you can scale it down so less scrolling.
    expand, perhaps"): tighter rows, and on a wide screen twice as wide with the rows in two columns. */
 dialog.plan-ride-settings .dials .dial {

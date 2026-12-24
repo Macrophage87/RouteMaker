@@ -4707,8 +4707,8 @@ if (mine(16)) {
 // checks below are the same, for it.
 // Every ride type: 20 since Road Bike (#884), Walk and Walk + transit (#888), Run (#901) and Tandem (#1070), in the dialog's
 // three groups (lib/rideTypeGroups.ts: Transportation 10, Adventure 8, Group 2). Go's tiles since 2026-12-24
-// (RideTypePopup.tsx): What each does lists all 20 with their words.
-if (mine(10)) {
+// (RideTypePopup.tsx): What each does lists all 20 with their words, and Cargo with passengers.
+if (mine(11)) {
   const p = await open({ route: S_KIDS, hash: hashFor("default", 70) });
   await openRide(p);
   const kidsCard = "[...document.querySelectorAll('dialog.ride-types .ride-tile')].find((b) => b.textContent.trim() === 'Calm')";
@@ -4727,7 +4727,7 @@ if (mine(10)) {
   await sleep(300);
   check("kids: the ride-type dialog is modal with the ten commute tiles, Calm among them", offered.open && offered.modal && offered.tiles === 10 && offered.kids, JSON.stringify(offered));
   check("kids: What each does lists every ride type with its words, its title focused",
-    words.cards === 20 && /^Calm\s*For riders new to traffic\./.test(words.said ?? "") && words.title === "What each does", JSON.stringify(words));
+    words.cards === 21 && /^Calm\s*For riders new to traffic\./.test(words.said ?? "") && words.title === "What each does", JSON.stringify(words));
   check("kids: its card is a toggle button, not pressed while another ride type is in use", offered.pressed === "false", JSON.stringify(offered.pressed));
   await p.eval(`${kidsCard}.setAttribute('data-kids', ''); true`);
   const card = await axNode(p, "button[data-kids]");

@@ -43,7 +43,7 @@ interface Props {
 /** Go's tiles (RideTypePopup.tsx), with their pictures, loaded on first use: the first screen's size. */
 export const RideTypeTiles = later(() => import("./RideTypePopup.tsx").then((m) => m.RideTypePopup));
 
-const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), summary, [tabindex]:not([tabindex='-1'])";
+const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), summary, [tabindex]:not([tabindex='-1'])";
 
 export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials, onChoose, go, card }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);

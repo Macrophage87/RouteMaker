@@ -87,6 +87,9 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
   const mine = matchingOwn(own, preset, dials);
   const passengers = CARRYINGS.find((load) => load.id === "people")!;
   const inUse = mine ? `own:${mine.id}` : plan && dials.carrying === "people" ? PASSENGERS : preset;
+  // For the cards: the built-in type in use, if it is one, and passengers beside Cargo.
+  const pressed = inUse === preset ? preset : ("" as PresetId);
+  const withPassengers = plan && { on: inUse === PASSENGERS, onPick: plan.onPassengers };
   const scope = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const looking = more && searching;
@@ -167,7 +170,7 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
         list.length > 0 && (
           <section aria-labelledby={`ride-info-${name}`}>
             <h3 id={`ride-info-${name}`}>{heading}</h3>
-            <RideTypeCards ids={list} preset={mine ? ("" as PresetId) : preset} onPick={onPick} idPrefix="ride-info" full />
+            <RideTypeCards ids={list} preset={pressed} onPick={onPick} idPrefix="ride-info" full passengers={withPassengers} />
           </section>
         )
       );
@@ -238,7 +241,7 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
     <div ref={scope} className="ride-popup more">
       {looking && <RideTypeSearch id="ride-sheet-search" query={query} onQuery={setQuery} count={found.length} />}
       {query.trim() !== "" ? (
-        <RideTypeCards ids={found} preset={mine ? ("" as PresetId) : preset} onPick={onPick} idPrefix="ride-sheet" favorites={favorites} onFavorite={(id) => toggleFromPicker(id, scope.current)} />
+        <RideTypeCards ids={found} preset={pressed} onPick={onPick} idPrefix="ride-sheet" passengers={withPassengers} favorites={favorites} onFavorite={(id) => toggleFromPicker(id, scope.current)} />
       ) : (
         <>
           {section("favorites", t("Favorites"), starred)}

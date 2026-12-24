@@ -80,6 +80,22 @@ test("More rides has Cargo with passengers, which then shows on the first view",
   assert.equal(inUse.screen.button("Cargo").getAttribute("aria-pressed"), "false");
 });
 
+test("What each does and the search have Cargo with passengers beside Cargo, pressed only when in use", async () => {
+  const { screen, chosen, open } = await picker("cargo", startDials("cargo", "people"));
+  await open();
+  await click(screen.button("What each does"));
+  const card = screen.button("Cargo with passengers");
+  assert.equal(document.getElementById(card.getAttribute("aria-describedby")!)?.textContent, "People or pets aboard: paths and protected lanes first.");
+  assert.equal(card.getAttribute("aria-pressed"), "true");
+  assert.equal(screen.button("Cargo").getAttribute("aria-pressed"), "false");
+  await click(screen.button("Back to Ride type"));
+  await click(screen.button("More rides"));
+  await click(screen.button("Search ride types"));
+  await typeIn(screen.get("searchbox", "Search ride types") as HTMLInputElement, "passengers");
+  await click(screen.button("Cargo with passengers"));
+  assert.equal(chosen[0].dials.carrying, "people");
+});
+
 test("More rides has the search, and each opening starts at the tiles", async () => {
   const { screen, open } = await picker();
   await open();

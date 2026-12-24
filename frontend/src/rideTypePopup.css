@@ -273,15 +273,15 @@ dialog#sheet-ride:modal > .sheet-header,
 }
 
 .ride-popup-back,
-[dir="rtl"] .ride-popup-next {
+[dir="rtl"] .ride-popup-next:not([dir="ltr"] *) {
   transform: scaleX(-1);
 }
 
-[dir="rtl"] .ride-popup-back {
+[dir="rtl"] .ride-popup-back:not([dir="ltr"] *) {
   transform: none;
 }
 
-[dir="rtl"] .panel .ride-popup-foot button + button {
+[dir="rtl"] .panel .ride-popup-foot button + button:not([dir="ltr"] *) {
   background-position: right center;
 }
 
