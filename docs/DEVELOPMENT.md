@@ -9470,6 +9470,19 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     followed at the walk's end or its time over. A train's walk is over by its time within `STATION_QUIET_M` (250 m) of the station.
   - The pick-up dock's count (`lib/dockWatch.ts`) is asked at the first fix, each minute, and once more within
     `NEAR_DOCK_M` (100 m), and shown on the card.
+- **On a share bike** (`lib/tripRide.ts`, loaded with Ride). Walking, at the dock, riding are three states.
+  At the dock the "Take a bike" card stays, and the count is asked once: after that it falls as the riders take their own
+  bikes. Riding starts when ridden off: `RIDING_MS` over three fixes, off the dock at more than a walk, or
+  `GONE_FROM_DOCK_M` (250 m) from it, so a bike taken at another dock counts too. A fix over `TOO_FAST_MS` is a train's, and
+  no speed counts for `TOO_FAST_HOLD_MS` after it. The undocked clock starts at the last fix at the dock, or a bike from
+  elsewhere's first fast one; on a Rebalance Ride, on reaching the dock.
+  The state, that time and a changed drop-off are kept through a reload and "Keep riding" (`lib/rideResume.ts`).
+  The drop-off's count is asked from `DROPOFF_NEAR_M` (0.25 mi) out, and Dock stays on the card until walked off (`WALKED_OFF_M`),
+  when the kept bike is cleared (`off`, with a changed drop-off, whose walk is still to come).
+- **At a rail station** (`boardingStep`, `goneIn`): Start pressed there, another entrance, or GPS lost within
+  `GONE_IN_M` (150 m) once there was time to walk in, all bring the boarding card. A rider
+  last seen in one place for `STOOD_MS` (20 s) has not gone in. Buses and ferries need a fix.
+  A bike parked there: "Lock your bike at Paoli, then walk in."
 - **Bus stop names.** The feed writes "M St NW+31 St NW"; `core.transit.bus_stop_name` makes it
   "M St NW & 31st St NW" as the feed is loaded.
 - **Closed stations.** `GET /api/transit/closures` lists the rail stations with no service all day,

@@ -116,8 +116,9 @@ test("the plan's announcement says to park; the ride screen's boarding card says
   assert.ok(!transitSaid({ transit: plan(false) })!.includes("park"));
   const route = { geometry: { type: "LineString", coordinates: [[-75.5, 40.04], [-75.48, 40.04]] }, distance_m: 1700, preset: "bike-transit", transit: plan(true) } as unknown as RouteResponse;
   const trip = rideTripOf(route, [[-75.5, 40.04], [-75.17, 39.95]])!;
-  assert.equal(trip.boardingNote, PARK);
-  assert.ok(trip.finish!.shown.startsWith(PARK));
+  assert.equal(trip.boardingNote, "Lock your bike at Paoli, then walk in.");
+  assert.ok(trip.finish!.shown.startsWith("Lock your bike at Paoli, then walk in. Board the "));
+  assert.doesNotMatch(trip.finish!.shown, /Park your bike/, "said once");
   assert.equal(trip.rest, null, "no ride after the train");
 });
 
