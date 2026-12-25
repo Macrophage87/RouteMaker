@@ -283,7 +283,7 @@ def routes_of(handler: RouteMembers) -> Routes:
 # THE BLAZES (Stephen, 2026-12-21: "the trails have names and blazes ... Is there an easy way to
 # show the blaze color for navigation, but also keep difficulty shown", then "make the text of the
 # trail in the blaze color"). OSM records a trail's paint as its route relation's `osmc:symbol`
-# (the way color first: "red:white:red_bar" is red) or `colour`, and sometimes on the way itself
+# ("red:white:red_bar" is red, `osmc_blaze`) or `colour`, and sometimes on the way itself
 # (`trailblazed:colour`, `osmc:symbol`, `colour`). Each is brought to one of BLAZE_COLORS; a hex
 # value to the nearest, a grey or anything else to none. The map draws the trail's name in it.
 BLAZED_ROUTES = frozenset({"hiking", "foot", "walking", "bicycle", "mtb"})
@@ -340,18 +340,20 @@ def blaze_color(value: str | None) -> str | None:
 def osmc_blaze(symbol: str | None) -> str | None:
     """The paint an `osmc:symbol` ("way color:background:foreground") records. The way color is the
     line a hiking map draws, usually the paint's; where neither the sign's background nor its
-    foreground is that color, the foreground is the paint: "blue::white_stripe" is white, and so is
+    foreground is that color, the foreground is the paint (but a black one, most often a
+    pictogram): "blue::white_stripe" is white, and so is
     "gray:gray:white_stripe" (a white line hardly shows on a map, so mappers pick another)."""
     line, back, front = [*(symbol or "").split(":"), "", ""][:3]
     line_color = blaze_color(line)
-    front_color = blaze_color(front.strip().split("_", 1)[0])
-    if line_color is None or (front_color and line_color not in (front_color, blaze_color(back))):
+    back_color, front_color = (blaze_color(part.strip().split("_", 1)[0]) for part in (back, front))
+    if line_color is None:
         return front_color
-    return line_color
+    painted = front_color not in (None, "black") and line_color not in (front_color, back_color)
+    return front_color if painted else line_color
 
 
 def relation_blaze(tags) -> str | None:
-    """A route relation's blaze: its `osmc:symbol`'s way color, else its `colour`."""
+    """A route relation's blaze: its `osmc:symbol`'s paint, else its `colour`."""
     return osmc_blaze(tags.get("osmc:symbol")) or blaze_color(tags.get("colour"))
 
 
@@ -362,6 +364,17 @@ def own_blaze(tags: Mapping[str, str], named: bool = True) -> str | None:
     if color is None and named and tags.get("highway") in _WAY_COLOUR_HIGHWAYS:
         color = blaze_color(tags.get("colour"))
     return color
+
+
+# A color a trail's name says as its own: "White Loop", "Boundary Trail (blue)", "Blue-Red
+# Connector"; not a place's ("White Oak Trail"). Read by Python and by PostgreSQL, on lower case.
+_SAID_COLOR = (
+    "(^|[^a-z])({color})([)]|]|$| *[-/&]| +(trail|loop|path|connector|spur|route)([^a-z]|$))"
+)
+
+
+def _says(name: str, color: str) -> bool:
+    return re.search(_SAID_COLOR.format(color=color), name.lower()) is not None
 
 
 def _blaze_name_key(name: str | None) -> str:
@@ -403,7 +416,7 @@ def way_blaze(
     colors = {color for _, color in relations if color}
     # A name that says a color ("White Loop") takes no other from a trail of another name that
     # shares its way: the Orange Trail's, or a long trail's that runs over it.
-    said = set(re.findall(r"[a-z]+", (label or "").lower())) & set(BLAZE_COLORS)
+    said = {color for color in BLAZE_COLORS if _says(label or "", color)}
     if said:
         colors &= said
     return colors.pop() if len(colors) == 1 else None
@@ -462,14 +475,15 @@ WHERE s.id = runs.id
 # The blazes carried along (`derive_blazes`; Stephen, 2026-12-25: "It mixes blaze colors and
 # black"). OSM often records a trail's paint on some of its ways alone, so its name was in the
 # blaze's color on those and dark on the rest. A labeled trail way with no blaze takes that of the
-# connected ways of its name (chained as the runs are), where they record one color, on
-# BLAZE_CARRY_SHARE of the length or more: less is most often another trail that shares a stretch.
+# connected ways of exactly its name ("Cross Trail (white)" is not "(orange)"), where they record
+# one color, on BLAZE_CARRY_SHARE of the length or more: less is most often another trail that
+# shares a stretch. Never a color the name contradicts.
 BLAZE_CARRY_SHARE = 0.5  # our default (unmeasured)
 _DERIVE_BLAZES = """
 UPDATE {schema}.segment AS s
 SET {blaze} = trails.color
 FROM (
-    SELECT name_key, chain, min({blaze}) AS color, array_agg(id) AS ids
+    SELECT unnest(array_agg(id)) AS id, min({blaze}) AS color
     FROM (
         SELECT id, {blaze}, {key} AS name_key,
                ST_Length(geometry::geography) AS length_m,
@@ -482,8 +496,9 @@ FROM (
     GROUP BY name_key, chain
     HAVING count(DISTINCT {blaze}) = 1 AND count({blaze}) < count(*)
        AND sum(length_m) FILTER (WHERE {blaze} IS NOT NULL) >= {share} * sum(length_m)
+       AND (name_key !~ '{says_any}' OR {says_it})
 ) AS trails
-WHERE s.id = ANY (trails.ids) AND s.{blaze} IS NULL
+WHERE s.id = trails.id AND s.{blaze} IS NULL
 """
 
 
@@ -646,7 +661,13 @@ def blazes_sql(schema: str) -> str:
     return _DERIVE_BLAZES.format(
         schema=schema,
         blaze=TRAIL_BLAZE_COLUMN,
-        key=NAME_KEY.format(name=f"COALESCE({MTB_NAME_COLUMN}, {TRAIL_NAME_COLUMN})"),
+        key=f"lower(trim(COALESCE({MTB_NAME_COLUMN}, {TRAIL_NAME_COLUMN})))",
+        says_any=_SAID_COLOR.format(color="|".join(BLAZE_COLORS)),
+        says_it=" OR ".join(
+            f"(min({TRAIL_BLAZE_COLUMN}) = '{color}' "
+            f"AND name_key ~ '{_SAID_COLOR.format(color=color)}')"
+            for color in BLAZE_COLORS
+        ),
         mtb_only=MTB_ONLY_COLUMN,
         srid=RUN_PROJECTION_SRID,
         gap=TRAIL_RUN_GAP_M,

@@ -60,6 +60,10 @@ def test_osmc_symbol_gives_its_way_color() -> None:
     # The line's color wins where the sign shows it, and where the sign has no color.
     assert trail_routes.osmc_blaze("red:red:white_arrow") == "red"
     assert trail_routes.osmc_blaze("yellow:white:shell") == "yellow"
+    assert trail_routes.osmc_blaze("red:red_round:white_bar") == "red"
+    assert trail_routes.osmc_blaze("blue:blue_frame:white_dot") == "blue"
+    # A black mark is most often a pictogram.
+    assert trail_routes.osmc_blaze("red:white:black_arrow") == "red"
     assert trail_routes.osmc_blaze("") is trail_routes.osmc_blaze(None) is None
     assert trail_routes.relation_blaze({"osmc:symbol": "blue:white", "colour": "red"}) == "blue"
     assert trail_routes.relation_blaze({"colour": "#ff8c00"}) == "orange"
@@ -136,6 +140,10 @@ def test_a_name_that_says_a_color_takes_no_other_from_a_trail_sharing_its_way() 
     both = [("White Loop Trail", "white"), ("Orange Trail", "orange")]
     assert trail_routes.way_blaze({}, "White Loop", both) == "white"
     assert trail_routes.way_blaze({}, "Red Trail", [("Long Traverse", "white")]) is None
+    assert trail_routes.way_blaze({}, "Blue-Red Connector", [("Loop", "blue")]) == "blue"
+    # A place's color is not the trail's.
+    for name in ("White Oak Trail", "Green Ridge Trail", "Black Hill Trail"):
+        assert trail_routes.way_blaze({}, name, [("Long Traverse", "orange")]) == "orange"
     # The trail's own relation still settles it.
     assert trail_routes.way_blaze({}, "Red Trail", [("Red Trail", "white")]) == "white"
 

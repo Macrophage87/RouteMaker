@@ -19,7 +19,7 @@ function says(paint: Paint, property: "text-color" | "text-halo-color", properti
 /** A map with the base map's names over the tiles' features, and what was painted on it. */
 function fakeMap(tiles: Record<string, Props[]>, zoom = 18) {
   const paint: Paint = { ...(roadLabelPaint(false, false) as Paint) };
-  const heard: Record<string, ((event: object) => void)[]> = { idle: [], sourcedata: [] };
+  const heard: Record<string, ((event: object) => void)[]> = { idle: [], moveend: [], sourcedata: [] };
   let painted = 0;
   const map = {
     getZoom: () => zoom,
@@ -32,7 +32,7 @@ function fakeMap(tiles: Record<string, Props[]>, zoom = 18) {
     },
     querySourceFeatures: (_id: string, { sourceLayer, filter }: { sourceLayer: string; filter: unknown }) => {
       const { filter: takes } = spec.featureFilter(filter as never, "layers[0].filter" as never);
-      return (tiles[sourceLayer] ?? []).filter((properties) => takes({ zoom } as never, { properties, type: 2 } as never)).map((properties) => ({ properties }));
+      return (tiles[sourceLayer] ?? []).filter((properties) => takes({ zoom } as never, { properties, type: 2 } as never)).map((properties) => ({ properties, geometry: { type: "LineString", coordinates: [[-77, 39], [-77, 39 + Number(properties.m ?? 1) / 1000]] } }));
     },
     on: (event: string, listener: (event: object) => void) => void heard[event].push(listener),
     off: (event: string, listener: (event: object) => void) => void (heard[event] = heard[event].filter((l) => l !== listener)),
@@ -44,7 +44,7 @@ function fakeMap(tiles: Record<string, Props[]>, zoom = 18) {
     halo: (name: string) => says(paint, "text-halo-color", { kind: "path", name }),
     paint,
     painted: () => painted,
-    listeners: () => heard.idle.length + heard.sourcedata.length,
+    listeners: () => heard.idle.length + heard.moveend.length + heard.sourcedata.length,
   };
 }
 
@@ -55,7 +55,7 @@ test("the base map names paths from the zoom this starts at", () => {
 
 test("a blazed trail's base map name is in its blaze; other paths, and a street of that name, stay the street names' grey", () => {
   const m = fakeMap({
-    [STRESS_TILE_LAYER]: [{ name: "Orange Trail", blaze: "orange" }, { name: "Orange Trail" }, { name: "Plain Trail" }, { name: "Ridge Trail", blaze: "orange" }, { name: "Ridge Trail", blaze: "white" }],
+    [STRESS_TILE_LAYER]: [{ name: "Orange Trail", blaze: "orange" }, { name: "Orange Trail" }, { name: "Plain Trail" }, { name: "Valley Trail", blaze: "white", m: 1 }, { name: "Valley Trail", m: 9 }, { name: "Ridge Trail", blaze: "orange" }, { name: "Ridge Trail", blaze: "white" }],
     [TRAIL_NAME_TILE_LAYER]: [{ trail_name: "Long Trail", blaze: "white" }],
   });
   const stop = syncBlazeNames(m.map);
@@ -64,12 +64,13 @@ test("a blazed trail's base map name is in its blaze; other paths, and a street 
   assert.equal(m.color("Long Trail"), BLAZE_LABEL.light.white);
   assert.equal(m.halo("Long Trail"), BLAZE_LABEL.darkHalo);
   assert.equal(m.halo("Orange Trail"), ROAD_LABEL.halo);
-  // Two colors in view: which piece is which cannot be told by name.
-  for (const name of ["Plain Trail", "Ridge Trail", "Footpath"]) assert.equal(m.color(name), ROAD_LABEL.color, name);
+  // Two colors in view (which piece is which cannot be told by name), and a blaze on a tenth of the trail.
+  for (const name of ["Plain Trail", "Valley Trail", "Ridge Trail", "Footpath"]) assert.equal(m.color(name), ROAD_LABEL.color, name);
   assert.equal(m.color("Orange Trail", "minor_road"), ROAD_LABEL.color);
   assert.equal(says(m.paint, "text-color", { kind: "path" }), ROAD_LABEL.color, "a path with no name is no error");
   // The same names: nothing is painted, so the base map's tiles are not laid out again.
   const before = m.painted();
+  m.fire("moveend");
   m.fire("idle");
   assert.equal(m.painted(), before);
   stop();

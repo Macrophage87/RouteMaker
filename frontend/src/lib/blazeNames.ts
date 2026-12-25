@@ -21,23 +21,42 @@ export interface BlazeNamesMap {
   getLayer(id: string): unknown;
   getSource(id: string): unknown;
   setPaintProperty(id: string, name: string, value: never): unknown;
-  querySourceFeatures(id: string, options: never): Array<{ properties?: Record<string, unknown> | null }>;
-  on(event: "idle" | "sourcedata", listener: (event: DataEvent) => void): unknown;
-  off(event: "idle" | "sourcedata", listener: (event: DataEvent) => void): unknown;
+  querySourceFeatures(id: string, options: never): Array<{ properties?: Record<string, unknown> | null; geometry: Geometry }>;
+  on(event: "idle" | "moveend" | "sourcedata", listener: (event: DataEvent) => void): unknown;
+  off(event: "idle" | "moveend" | "sourcedata", listener: (event: DataEvent) => void): unknown;
 }
 
-/** The trails' names in the tiles loaded now, by the one blaze each has ({ orange: ["Orange Trail"] }), in a set order. */
+type Geometry = { type: string; coordinates: unknown };
+/** A line's length in degrees of latitude: enough to compare pieces of one trail. */
+function lineLength({ type, coordinates }: Geometry): number {
+  const lines = (type === "LineString" ? [coordinates] : type === "MultiLineString" ? coordinates : []) as [number, number][][];
+  let sum = 0;
+  for (const line of lines) for (let i = 1; i < line.length; i += 1) sum += Math.hypot((line[i][0] - line[i - 1][0]) * Math.cos((line[i][1] * Math.PI) / 180), line[i][1] - line[i - 1][1]);
+  return sum;
+}
+
+/**
+ * The trails' names in the tiles loaded now, by the one blaze each has ({ orange: ["Orange Trail"] }), in a set order.
+ * As in the rebuild (pipeline/trail_routes.py BLAZE_CARRY_SHARE), a blaze on under half of the trail there is most
+ * often another trail's that shares a stretch: the name stays dark.
+ */
 export function blazedNames(map: BlazeNamesMap): Record<string, string[]> {
-  const colors = new Map<string, Set<string>>();
+  const trails = new Map<string, { all: number; blazed: number; blazes: Set<string> }>();
   for (const [sourceLayer, property] of [[STRESS_TILE_LAYER, "name"], [TRAIL_NAME_TILE_LAYER, "trail_name"]]) {
-    for (const { properties } of map.querySourceFeatures(STRESS_SOURCE_ID, { sourceLayer, filter: ["all", ["has", "blaze"], ["has", property]] } as never)) {
+    for (const { properties, geometry } of map.querySourceFeatures(STRESS_SOURCE_ID, { sourceLayer, filter: ["has", property] } as never)) {
       const name = String(properties?.[property]);
-      colors.set(name, (colors.get(name) ?? new Set()).add(String(properties?.blaze)));
+      const trail = trails.get(name) ?? { all: 0, blazed: 0, blazes: new Set<string>() };
+      trails.set(name, trail);
+      const length = lineLength(geometry);
+      trail.all += length;
+      if (!properties?.blaze) continue;
+      trail.blazed += length;
+      trail.blazes.add(String(properties.blaze));
     }
   }
   const out: Record<string, string[]> = {};
   for (const blaze of Object.keys(BLAZE_LABEL.light)) {
-    const names = [...colors].filter(([, seen]) => seen.size === 1 && seen.has(blaze)).map(([name]) => name);
+    const names = [...trails].filter(([, t]) => t.blazes.size === 1 && t.blazes.has(blaze) && t.blazed >= t.all / 2).map(([name]) => name);
     if (names.length > 0) out[blaze] = names.sort();
   }
   return out;
@@ -47,8 +66,11 @@ export function blazedNames(map: BlazeNamesMap): Record<string, string[]> {
 export function syncBlazeNames(map: BlazeNamesMap): () => void {
   let applied = "{}";
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Looked at again only once a tile has loaded or the map has moved.
+  let dirty = true;
   const update = () => {
-    if (map.getZoom() < BASE_PATH_NAMES_MIN_ZOOM || !map.getLayer(BASE_PATH_NAMES_LAYER) || !map.getSource(STRESS_SOURCE_ID)) return;
+    if (!dirty || map.getZoom() < BASE_PATH_NAMES_MIN_ZOOM || !map.getLayer(BASE_PATH_NAMES_LAYER) || !map.getSource(STRESS_SOURCE_ID)) return;
+    dirty = false;
     const names = blazedNames(map);
     const next = JSON.stringify(names);
     if (next === applied) return;
@@ -58,18 +80,23 @@ export function syncBlazeNames(map: BlazeNamesMap): () => void {
     for (const property of ["text-color", "text-halo-color"] as const) map.setPaintProperty(BASE_PATH_NAMES_LAYER, property, paint[property] as never);
   };
   const onData = (event: DataEvent) => {
-    if (event.sourceId !== STRESS_SOURCE_ID || !event.tile || timer !== undefined) return;
+    if (event.sourceId !== STRESS_SOURCE_ID || !event.tile) return;
+    dirty = true;
+    if (timer !== undefined) return;
     timer = setTimeout(() => {
       timer = undefined;
       update();
     }, SETTLE_MS);
   };
+  const onMove = () => void (dirty = true);
   map.on("sourcedata", onData);
+  map.on("moveend", onMove);
   map.on("idle", update);
   return () => {
     clearTimeout(timer);
     setBlazedPaths({});
     map.off("sourcedata", onData);
+    map.off("moveend", onMove);
     map.off("idle", update);
   };
 }

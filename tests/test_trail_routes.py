@@ -287,6 +287,25 @@ class TestBlazesCarried:
         assert trail_routes.derive_blazes(staging) == 0
         assert blazes_of(staging) == {1: "white", 2: None, 3: "orange", 4: "white", 5: None}
 
+    def test_a_color_is_not_carried_to_another_trail_or_against_the_name(
+        self, segment_schemas
+    ) -> None:
+        _live, staging = segment_schemas
+        names = [
+            ("Cross Trail (orange)", "Cross Trail (white)", "orange"),
+            ("Red Trail", "Red Trail Connector", "red"),
+            ("White Loop", "White Loop", "blue"),
+            ("White Loop", "White Loop", "white"),
+            ("White Oak Trail", "White Oak Trail", "blue"),
+        ]
+        for i, (blazed, bare, color) in enumerate(names):
+            piece(staging, 10 * i + 1, blazed, 0, 700, lat=LAT + i / 10)
+            piece(staging, 10 * i + 2, bare, 700, 300, lat=LAT + i / 10)
+            paint(staging, {10 * i + 1: color})
+        trail_routes.derive_blazes(staging)
+        got = blazes_of(staging)
+        assert [got[10 * i + 2] for i in range(5)] == [None, None, None, "white", "blue"]
+
     def test_a_mountain_bike_trail_goes_by_its_own_name_and_a_street_is_left_out(
         self, segment_schemas
     ) -> None:

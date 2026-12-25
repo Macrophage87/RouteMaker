@@ -90,11 +90,12 @@ test("a blazed trail on the route is named in its blaze, readable on its halo; a
   }
 });
 
-test("a trail with its blaze on part of its way is one name in that color; two colors are two names", () => {
+test("a trail with its blaze on most of its way is one name in that color; two colors are two names", () => {
   const blazed = (from: number, to: number, street: string, blaze?: string, onto?: string) => ({ ...stretch(from, to, street, "path"), blaze, ...(onto ? { turn: { onto } } : {}) }) as DescriptionEntry;
   const names = (...entries: DescriptionEntry[]) => routeNameFeatures(route(entries)).features.map((f) => f.properties);
-  assert.deepEqual(names(blazed(0, 300, "Orange Trail"), blazed(300, 600, "Orange Trail", "orange"), blazed(600, 1000, "Orange Trail")), [{ name: "Orange Trail", path: true, blaze: "orange" }]);
+  assert.deepEqual(names(blazed(0, 200, "Orange Trail"), blazed(200, 800, "Orange Trail", "orange"), blazed(800, 1000, "Orange Trail")), [{ name: "Orange Trail", path: true, blaze: "orange" }]);
   assert.deepEqual(names(blazed(0, 500, "Ridge Trail", "orange"), blazed(500, 1000, "Ridge Trail", "white")).map((p) => p.blaze), ["orange", "white"]);
+  assert.deepEqual(names(blazed(0, 100, "Valley Trail", "white"), blazed(100, 1000, "Valley Trail")), [{ name: "Valley Trail", path: true }]);
   // The blaze is the turn's trail's, not this street's.
   assert.deepEqual(names(blazed(0, 1000, "Park Road", "red", "Red Trail")), [{ name: "Park Road", path: true }]);
 });

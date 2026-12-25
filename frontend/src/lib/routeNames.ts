@@ -35,7 +35,7 @@ export const ROUTE_NAME_MIN_ZOOM = 12;
 
 type NameRoute = Pick<RouteResponse, "geometry" | "distance_m" | "leg_ends" | "description">;
 
-type NamedStretch = { fromM: number; toM: number; name: string; path: boolean; blaze?: string };
+type NamedStretch = { fromM: number; toM: number; name: string; path: boolean; blaze?: string; blazedM: number };
 
 /** The route's named stretches in the line's own metres: [fromM, toM), the name, whether it is a path, and its blaze. */
 export function namedStretches(route: NameRoute | null | undefined): NamedStretch[] {
@@ -55,15 +55,16 @@ export function namedStretches(route: NameRoute | null | undefined): NamedStretc
     const shown = entry.turn?.onto ?? entry.street;
     const blaze = (shown === entry.street && entry.blaze) || undefined;
     const last = out[out.length - 1];
-    // A street that is a path for part of its way keeps the two parts apart. A trail with its blaze recorded on part
-    // of its way is one name, in that color; two colors are two.
+    // A street that is a path for part of its way keeps the two parts apart. A trail with its blaze recorded on half
+    // its way or more is one name in that color, on less one dark name (as lib/blazeNames.ts); two colors are two.
     const sameBlaze = !last?.blaze || !blaze || last.blaze === blaze;
     if (last && last.name === name && last.path === (entry.facility === "path") && sameBlaze && fromM - last.toM <= JOIN_GAP_M) {
       last.toM = toM;
       if (blaze) last.blaze = blaze;
+      if (blaze) last.blazedM += toM - fromM;
       continue;
     }
-    out.push({ fromM, toM, name, path: entry.facility === "path", ...(blaze ? { blaze } : {}) });
+    out.push({ fromM, toM, name, path: entry.facility === "path", ...(blaze ? { blaze } : {}), blazedM: blaze ? toM - fromM : 0 });
   }
   return out.filter((s) => s.toM - s.fromM >= ROUTE_NAME_MIN_M);
 }
@@ -93,7 +94,7 @@ export function routeNameFeatures(route: NameRoute | null | undefined) {
     type: "FeatureCollection" as const,
     features: stretches.map((s) => ({
       type: "Feature" as const,
-      properties: { name: s.name, path: s.path, ...(s.blaze ? { blaze: s.blaze } : {}) },
+      properties: { name: s.name, path: s.path, ...(s.blaze && s.blazedM >= (s.toM - s.fromM) / 2 ? { blaze: s.blaze } : {}) },
       geometry: { type: "LineString" as const, coordinates: sliceLine(coordinates, along, s.fromM, s.toM) },
     })),
   };

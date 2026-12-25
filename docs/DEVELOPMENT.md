@@ -788,7 +788,7 @@ alone. Shape comes first and colour second:
   map's own path names (z15+, kind `path`) take the same color
   (`roadLabelPaint`), the blaze found by the trail's name in the stress tiles on the map
   (`lib/blazeNames.ts`; Stephen, 2026-12-25: "It mixes blaze colors and black"; dark where that name has two
-  colors in view), and so do the route's own (`lib/routeNames.ts`). The rebuild carries a blaze recorded on
+  colors in view, or a blaze on under half of it), and so do the route's own (`lib/routeNames.ts`). The rebuild carries a blaze recorded on
   half or more of a connected trail along the rest of it (`trail_routes.derive_blazes`; half: our default,
   unmeasured). In a ride, or with the switch, the map's smaller labels go up by the same
   share, 20 / 15 (`lib/rideLabelSize.ts`): steep grades and trail mile
