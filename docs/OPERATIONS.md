@@ -11276,8 +11276,8 @@ the defaults, so build those here.
    By hand: start the box when AWS has room and run the command
    again. Either way it puts back the job the dead worker held
    (`unwedge_job`, which changes nothing while a worker is alive) and the rebuild resumes
-   from its checkpoints. It tries the same every ten minutes while the job is `doing`, in
-   case the rebuild container was killed under a running script. **A failed rebuild**
+   from its checkpoints. It tries twice, ten minutes apart, and again if Docker itself
+   restarts under a running script. **A failed rebuild**
    saves the rebuild's log to `~/cloud-runs/<run>/rebuild-<utc>.log.gz`, uploads it to
    `RUN_URL/failed/` with the last 400 lines of `~/cloud-rebuild.log`
    (`box-rebuild-<utc>.log.gz`), and powers off; no result is uploaded. Read the logs from
