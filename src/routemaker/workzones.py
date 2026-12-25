@@ -274,6 +274,8 @@ class Zone:
     # Its end is not the source's: an agent moves it on while the agency's alert stays up with
     # no last day (`core.reviewed_closures`), so it reads "at least through" (Stephen 2026-11-28).
     open_ended: bool = False
+    # Closed only because it is winter (`ReviewedClosure.winter`): the map's sign alone.
+    winter: bool = False
 
     @property
     def area(self) -> bool:
@@ -310,6 +312,7 @@ class Zone:
             "margin_m": self.margin_m,
             "core": [list(p) for p in self.core],
             "open_ended": self.open_ended,
+            "winter": self.winter,
         }
 
     @classmethod
@@ -337,6 +340,7 @@ class Zone:
             margin_m=_margin(row.get("margin_m")),
             core=_core(row.get("core")),
             open_ended=row.get("open_ended") is True,
+            winter=row.get("winter") is True,
         )
 
 

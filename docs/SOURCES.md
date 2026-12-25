@@ -548,6 +548,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   True in `agency_signals.LICENCE_CONFIRMED`; none of these is. New York's two layers (the New York
   State Terms of Use, a contract in which the user indemnifies the State) and the road layers of
   VTrans, NHDOT and MaineDOT (none stated) are refused without `--accept-terms`. The raw records stay private, as VDOT's do.
+- **For the raters only** (the owner, 2026-12-25: "Use state road data without a license as research
+  for rating not distribution"): those four states' records, and city, county and regional files, are
+  set beside the roads to rate by `manage.py rating_records` (docs/OPERATIONS.md). They never reach the map, its popups or the data release.
 
 ## NOAA tide predictions (the beach path)
 

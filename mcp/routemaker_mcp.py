@@ -4111,6 +4111,8 @@ def _closure_row(row: dict) -> dict:
     }
     if row.get("delay_s"):
         out["detour_minutes"] = round(row["delay_s"] / 60)
+    if row.get("winter"):
+        out["winter"] = True
     return {k: v for k, v in out.items() if v is not None}
 
 
@@ -7890,6 +7892,10 @@ TOOLS = [
                     "type": "boolean",
                     "description": "Closed on foot too (default true; false: sidewalk open).",
                 },
+                "winter": {
+                    "type": "boolean",
+                    "description": "Closed only because it is winter (default false).",
+                },
             },
             "required": ["reason", "url", "agent_key"],
         },
@@ -9703,6 +9709,8 @@ class Server:
             raise ToolError("agent_key is the alert this closure follows: give it")
         if "on_foot" in args:
             body["on_foot"] = args["on_foot"] is not False
+        if args.get("winter") is True:
+            body["winter"] = True
         return self.api.closure_write("/api/closures/reviewed", body)
 
     def extend_closure(self, args: dict, call: Call) -> dict:
@@ -9725,7 +9733,7 @@ class Server:
         raise ToolError(f"no agent closure {closure_id} in force (agent_closures lists them)")
 
     def agent_closures(self, args: dict, call: Call) -> dict:
-        keep = ("id", "agent_key", "road", "reason", "start", "end", "url", "when_text")
+        keep = ("id", "agent_key", "road", "reason", "start", "end", "url", "when_text", "winter")
         rows = [{k: r.get(k) for k in keep} for r in self.api.closure_list() if r.get("agent_key")]
         return {"closures": rows}
 
