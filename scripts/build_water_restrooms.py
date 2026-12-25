@@ -106,6 +106,20 @@ multipolygon relations, holes respected
 <https://wiki.openstreetmap.org/wiki/Tag:amenity%3Dprison>). The build prints
 how many it left out, by kind.
 
+Not on private land (the owner, 2026-12-25: "restrooms on private areas are now shown, such
+as golf courses"): water, a restroom or a repair stand is left out inside an area tagged
+access=private, no, residents or members, a gated neighborhood (residential=gated), a summer
+camp, or a golf course (`private_kind`), unless its own access tag says the public may use it.
+A golf course is private unless its tags or the park around it say otherwise
+(`shows_public_golf`): most are members' or players' only, and few say which, so unclear is
+closed. Left alone, because the tag does not say the restroom is closed: access on parking (who may
+park; many trailheads say customers), and access=customers or permit on grounds (a campground or
+a garden with a ticket). Bike shops, and the food and places files, do not take this rule: a
+clubhouse restaurant is often open to all.
+<https://wiki.openstreetmap.org/wiki/Tag:leisure%3Dgolf_course>,
+<https://wiki.openstreetmap.org/wiki/Tag:residential%3Dgated>,
+<https://wiki.openstreetmap.org/wiki/Tag:leisure%3Dsummer_camp>.
+
 One stop, not a restroom hidden by its fountain (owner report, 2026-11-27: "2 public
 flush restrooms weren't marked"): a drinking-water point within 50 ft (15 m) of a
 restroom is folded into the nearest one (merge_fountains), which then holds the drop.
@@ -154,6 +168,7 @@ import json
 import math
 import os
 import sys
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -242,6 +257,14 @@ MAX_HOURS = 255  # OSM's own limit: hours cut short lose days (frontend/src/lib/
 # Where the public cannot walk in; see the docstring.
 SECURED_AEROWAY = frozenset({"aerodrome", "terminal"})
 MILITARY_OPEN = frozenset({"no", "danger_area"})
+SECURED_KINDS = ("airport", "military", "prison")
+# Private land; see the docstring.
+PRIVATE_KINDS = ("camp", "gated", "golf", "private")
+PRIVATE_ACCESS = frozenset({"private", "no", "residents", "members"})
+# An area with none of these is neither secured, private nor a park.
+AREA_KEYS = (
+    "aeroway", "landuse", "military", "amenity", "access", "leisure", "residential", "boundary",
+)  # fmt: skip
 # A Throne unit is an OSM restroom this close, or this close to one tagged as a Throne.
 THRONE_SAME_M = 15.0  # 50 ft
 THRONE_TAGGED_M = 300.0  # 1,000 ft: the list's positions are street addresses
@@ -368,6 +391,45 @@ def secured_kind(tags: dict[str, str]) -> str | None:
     if tags.get("amenity") == "prison":
         return "prison"
     return None
+
+
+def private_kind(tags: dict[str, str]) -> str | None:
+    """'private', 'gated', 'camp' or 'golf' for grounds a passing rider may not use; else None."""
+    if "highway" in tags or tags.get("leisure") == "swimming_pool":
+        # A closed loop of road is not grounds; a pool's own water holds no restroom.
+        return None
+    if tags.get("amenity", "").startswith("parking") or tags.get("amenity") == "toilets":
+        # Who may park, or use that one restroom: not the ground around it.
+        return None
+    if tags.get("access") in PRIVATE_ACCESS:
+        return "private"
+    if tags.get("residential") == "gated":
+        return "gated"
+    if tags.get("leisure") == "summer_camp":
+        return "camp"
+    if tags.get("leisure") == "golf_course" and not (
+        tags.get("access") in PUBLIC_ACCESS or run_by_the_public(tags)
+    ):
+        return "golf"
+    return None
+
+
+def run_by_the_public(tags: dict[str, str]) -> bool:
+    return tags.get("operator:type") in ("public", "government")
+
+
+def shows_public_golf(tags: dict[str, str]) -> bool:
+    """A park around a golf course that makes it a public one: a leisure=park, or a reserve run by
+    a public body. A reserve that does not say who runs it can hold private land."""
+    if tags.get("access") in PRIVATE_ACCESS:
+        return False
+    return tags.get("leisure") == "park" or (
+        run_by_the_public(tags)
+        and (
+            tags.get("leisure") == "nature_reserve"
+            or tags.get("boundary") in ("protected_area", "national_park")
+        )
+    )
 
 
 def _text(value: str | None, limit: int = MAX_TEXT) -> str | None:
@@ -567,9 +629,9 @@ Ring = tuple[tuple[float, float], ...]
 
 @dataclass(frozen=True)
 class SecuredArea:
-    """One outer ring of an area the public cannot walk into, with its holes."""
+    """One outer ring of an area, with its holes."""
 
-    kind: str  # "airport", "military" or "prison"
+    kind: str  # one of SECURED_KINDS or PRIVATE_KINDS, or "park"
     outer: Ring
     holes: tuple[Ring, ...] = ()
 
@@ -603,6 +665,42 @@ def leave_out_secured(
         else:
             left_out[kind] += 1
     return kept, left_out
+
+
+def leave_out_private(
+    elements: list[Element], private: list[SecuredArea], parks: list[SecuredArea]
+) -> tuple[list[Element], Counter]:
+    """The elements a rider may use, and how many were left out on private land, by kind."""
+    kinds = _kinds_around(elements, private)
+    parked = _kinds_around(elements, parks)
+    kept: list[Element] = []
+    left_out: Counter = Counter()
+    for e in elements:
+        around = kinds.get(e.osm, set())
+        if e.osm in parked:
+            around = around - {"golf"}
+        # Its own tag is nearer the truth than the ground's; a shop is for its customers.
+        if not around or e.tags.get("access") in PUBLIC_ACCESS or is_bike_shop(e.tags):
+            kept.append(e)
+        else:
+            left_out[min(around)] += 1
+    return kept, left_out
+
+
+def _kinds_around(elements: list[Element], areas: list[SecuredArea]) -> dict[str, set[str]]:
+    """The kinds of area each element is in. There are tens of thousands of areas, so each looks
+    only at the elements in its own span of longitude."""
+    ordered = sorted(elements, key=lambda e: e.lon)
+    lons = [e.lon for e in ordered]
+    found: dict[str, set[str]] = {}
+    for a in areas:
+        if len(a.outer) < 3:
+            continue
+        w, s, east, n = a.box()
+        for e in ordered[bisect_left(lons, w) : bisect_right(lons, east)]:
+            if s <= e.lat <= n and a.holds(e.lon, e.lat):
+                found.setdefault(e.osm, set()).add(a.kind)
+    return found
 
 
 # --- Throne smart restrooms --------------------------------------------------
@@ -757,13 +855,16 @@ def from_document(doc: dict) -> list[Amenity]:
 
 
 def read_extract(path: Path) -> tuple[list[Amenity], Counter]:
-    """Public water and restrooms in the extract, and how many secured areas left out, by kind."""
+    """Public water and restrooms in the extract, and how many secured areas and private land
+    left out, by kind."""
     import osmium
 
     others: list[Element] = []
     toilet_nodes: list[Element] = []
     buildings: list[Element] = []
     secured: list[SecuredArea] = []
+    private: list[SecuredArea] = []
+    parks: list[SecuredArea] = []
 
     def wanted(tags: dict[str, str]) -> bool:
         return (
@@ -819,10 +920,19 @@ def read_extract(path: Path) -> tuple[list[Amenity], Counter]:
         def area(self, a):
             # Closed ways and multipolygon relations alike; osmium assembles both.
             t = a.tags
-            if not ("aeroway" in t or "landuse" in t or "military" in t or "amenity" in t):
+            if not any(k in t for k in AREA_KEYS):
                 return
-            kind = secured_kind(dict(t))
-            if kind is None:
+            tags = dict(t)
+            into = [
+                (kind, areas)
+                for kind, areas in (
+                    (secured_kind(tags), secured),
+                    (private_kind(tags), private),
+                    ("park" if shows_public_golf(tags) else None, parks),
+                )
+                if kind is not None
+            ]
+            if not into:
                 return
             try:
                 for outer in a.outer_rings():
@@ -830,7 +940,8 @@ def read_extract(path: Path) -> tuple[list[Amenity], Counter]:
                     holes = tuple(
                         tuple((n.lon, n.lat) for n in inner) for inner in a.inner_rings(outer)
                     )
-                    secured.append(SecuredArea(kind, ring, holes))
+                    for kind, areas in into:
+                        areas.append(SecuredArea(kind, ring, holes))
             except osmium.InvalidLocationError:
                 return
 
@@ -838,12 +949,13 @@ def read_extract(path: Path) -> tuple[list[Amenity], Counter]:
     elements, left_out = leave_out_secured(
         others + merge_restrooms(toilet_nodes, buildings), secured
     )
+    elements, on_private = leave_out_private(elements, private, parks)
     found: list[Amenity] = []
     for e in elements:
         a = classify(e.osm, e.tags, e.lon, e.lat)
         if a:
             found.append(a)
-    return merge_shops(found), left_out
+    return merge_shops(found), left_out + on_private
 
 
 def _sort_key(a: Amenity) -> tuple[int, str, int, str]:
@@ -951,11 +1063,13 @@ def main(argv: list[str] | None = None) -> int:
         f"{waiting} in the list not open or not confirmed, left off the map"
     )
     if not args.throne_only:
-        kinds = ", ".join(f"{k} {n}" for k, n in sorted(left_out.items())) or "none"
-        print(
-            f"left out inside airports, military sites and prisons: "
-            f"{sum(left_out.values())} ({kinds})"
-        )
+        for where, group in (
+            ("inside airports, military sites and prisons", SECURED_KINDS),
+            ("on private land", PRIVATE_KINDS),
+        ):
+            counts = {k: left_out[k] for k in group if left_out[k]}
+            kinds = ", ".join(f"{k} {n}" for k, n in counts.items()) or "none"
+            print(f"left out {where}: {sum(counts.values())} ({kinds})")
     return 0
 
 

@@ -470,6 +470,100 @@ def test_an_extract_leaves_out_airports_bases_and_prisons(tmp_path, capsys):
     )
 
 
+# --- Not on private land (the owner, 2026-12-25) -----------------------------
+
+
+@pytest.mark.parametrize(
+    "tags, kind",
+    [
+        ({"leisure": "golf_course"}, "golf"),
+        ({"leisure": "golf_course", "access": "customers"}, "golf"),
+        ({"leisure": "golf_course", "access": "private"}, "private"),
+        ({"leisure": "golf_course", "access": "yes"}, None),
+        ({"leisure": "golf_course", "operator:type": "government"}, None),
+        ({"leisure": "park", "access": "residents"}, "private"),
+        ({"landuse": "residential", "residential": "gated"}, "gated"),
+        ({"landuse": "residential"}, None),
+        ({"leisure": "summer_camp"}, "camp"),
+        ({"leisure": "park"}, None),
+        # Paying visitors, and who may park (many trailheads): not private land.
+        ({"tourism": "camp_site", "access": "customers"}, None),
+        ({"amenity": "parking", "access": "private"}, None),
+        # A closed loop of private road is not the ground inside it.
+        ({"highway": "residential", "access": "private"}, None),
+        ({"amenity": "toilets", "access": "private"}, None),
+    ],
+)
+def test_private_kind(tags, kind):
+    assert mod.private_kind(tags) == kind
+
+
+@pytest.mark.parametrize(
+    "tags, public",
+    [
+        ({"leisure": "park"}, True),
+        ({"leisure": "park", "access": "private"}, False),
+        ({"leisure": "nature_reserve", "operator:type": "public"}, True),
+        ({"boundary": "protected_area", "operator:type": "government"}, True),
+        # A reserve can hold private land: Rookery Bay's holds a club's course.
+        ({"boundary": "protected_area", "leisure": "nature_reserve"}, False),
+        ({"landuse": "residential"}, False),
+    ],
+)
+def test_a_park_around_a_golf_course_makes_it_public(tags, public):
+    assert mod.shows_public_golf(tags) is public
+
+
+def _square(kind, west, south, size=0.1):
+    e, n = west + size, south + size
+    return mod.SecuredArea(kind, ((west, south), (e, south), (e, n), (west, n)))
+
+
+def test_private_land_leaves_out_what_does_not_say_it_is_public():
+    def at(osm, lon, **tags):
+        return mod.Element(osm, tags, lon, 38.85)
+
+    toilet = {"amenity": "toilets"}
+    elements = [
+        at("n1", -77.05, **toilet),
+        at("n2", -77.05, amenity="drinking_water"),
+        at("n3", -77.05, amenity="bicycle_repair_station"),
+        at("n4", -77.05, **toilet, access="yes"),
+        at("n5", -77.05, shop="bicycle", name="Club Bikes"),
+        at("n6", -76.85, **toilet),  # a golf course in a park
+        at("n7", -76.65, **toilet),  # a members' camp in a park
+        at("n8", -76.45, **toilet),  # nothing around it
+    ]
+    private = [
+        _square("golf", -77.1, 38.8),
+        _square("golf", -76.9, 38.8),
+        _square("private", -76.7, 38.8),
+    ]
+    parks = [_square("park", -76.95, 38.75, 0.2), _square("park", -76.72, 38.75, 0.2)]
+    kept, left_out = mod.leave_out_private(elements, private, parks)
+    assert [e.osm for e in kept] == ["n4", "n5", "n6", "n8"]
+    assert left_out == {"golf": 3, "private": 1}
+
+
+def test_an_extract_leaves_out_a_golf_courses_restrooms(tmp_path, capsys):
+    pytest.importorskip("osmium")
+    src = tmp_path / "golf.osm"
+    # The base is a golf course now, and the prison a park with nothing private in it.
+    src.write_text(
+        SECURED_OSM.replace('k="landuse" v="military"', 'k="leisure" v="golf_course"').replace(
+            'k="amenity" v="prison"', 'k="leisure" v="park"'
+        )
+    )
+    found, left_out = mod.read_extract(src)
+    assert sorted(a.osm for a in found) == ["n102", "n104", "n105", "n106"]
+    assert left_out == {"airport": 1, "golf": 1}
+    empty = tmp_path / "throne.json"
+    empty.write_text('{"units": []}')
+    out = tmp_path / "out.json"
+    assert mod.main(["--pbf", str(src), "--out", str(out), "--throne", str(empty)]) == 0
+    assert "left out on private land: 1 (golf 1)" in capsys.readouterr().out
+
+
 # --- Throne smart restrooms (owner request, 2026-10-11) ----------------------
 
 

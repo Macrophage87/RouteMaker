@@ -5093,6 +5093,9 @@ README); the committed file was refreshed with both on 2026-10-11, for v0.4.0.
 Since 2026-10-11 (v0.5.0, RESTROOMS-FIX) it also leaves out points inside
 airports, military sites and prisons, and merges the open Throne smart
 restrooms from the cited hand list `frontend/src/amenity-data/throne-restrooms.json`.
+Since 2026-12-25 it leaves out private land too (golf courses, gated neighborhoods, members'
+grounds; the README has the rule), and the base map's own restroom and drinking-water icons are
+off (`NOT_OUR_KINDS` in `frontend/src/stressStyle.js`), as they show private ones.
 The committed file already has the Throne units (`--throne-only` needs no
 extract); the secured-site filter waits for the next refresh by hand on the
 build host, whose printed "left out inside airports, military sites and

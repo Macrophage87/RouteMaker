@@ -27,8 +27,8 @@ test("road names: both base map name layers are restyled, and only they, the pla
       if (layer.id !== "roads_labels_major") assert.deepEqual((layer as { filter?: unknown }).filter, (before[i] as { filter?: unknown }).filter);
     } else if (OTHER_LABEL_LAYER_IDS.includes(layer.id)) {
       assert.deepEqual(layer.layout?.["text-field"], before[i].layout?.["text-field"]);
-      // The places leave out the big parks, which their own layer names (PARK_NAME_FILTER).
-      const filter = layer.id === "pois" ? ["all", (before[i] as { filter?: unknown }).filter ?? true, ["!", PARK_NAME_FILTER]] : (before[i] as { filter?: unknown }).filter;
+      // The places leave out the big parks, which their own layer names (PARK_NAME_FILTER), and restrooms and water, which the Water and restrooms layer draws.
+      const filter = layer.id === "pois" ? ["all", (before[i] as { filter?: unknown }).filter ?? true, ["!", PARK_NAME_FILTER], ["!", ["in", ["get", "kind"], ["literal", ["toilets", "drinking_water"]]]]] : (before[i] as { filter?: unknown }).filter;
       if (layer.id !== "roads_shields") assert.deepEqual((layer as { filter?: unknown }).filter, filter);
     } else if (PLACE_LABEL_LAYER_IDS.includes(layer.id)) {
       // Only the face, size, case and spacing change: the name, placement and icon are the base map's. The filters are
@@ -442,6 +442,8 @@ test("park names: every named green place is named, over the neighbourhoods and 
   assert.ok(!drawn(pois, "park", 11, 13), "not named twice");
   assert.ok(!drawn(pois, "park", 14, 15), "not named twice");
   assert.ok(drawn(pois, "cafe", 14, 15));
+  // The Water and restrooms layer draws these, private ones left out (the owner, 2026-12-25).
+  for (const kind of ["toilets", "drinking_water"]) assert.ok(!drawn(pois, kind, 14, 17), kind);
   assert.equal(parks.paint?.["text-color"], PARK_NAME.color);
   const dark = withClearRoadLabels(protomapsLayers("protomaps", namedFlavor("dark"), { lang: "en" }), false, true) as Layer[];
   assert.equal(dark.find((l) => l.id === PARK_NAME_LAYER_ID)!.paint?.["text-color"], PARK_NAME.darkColor);
