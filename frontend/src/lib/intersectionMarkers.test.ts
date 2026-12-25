@@ -65,15 +65,14 @@ test("nothing is listed for a route with no junction list, an older API's includ
 
 test("the count names each colour, red first", () => {
   assert.deepEqual(junctionCounts([crossing, left, left]), { orange: 1, red: 2, total: 3 });
-  assert.equal(junctionHeadline({ orange: 1, red: 2, total: 3 }), "Watch for 2 very high stress (red) and 1 higher stress (orange) junctions");
-  assert.equal(junctionHeadline({ orange: 1, red: 0, total: 1 }), "Watch for 1 higher stress (orange) junction");
-  assert.equal(junctionHeadline({ orange: 0, red: 1, total: 1 }), "Watch for 1 very high stress (red) junction");
+  assert.equal(junctionHeadline({ orange: 1, red: 2, total: 3 }), "Junctions to watch: 2 very high stress, 1 higher stress");
+  assert.equal(junctionHeadline({ orange: 1, red: 0, total: 1 }), "Junctions to watch: 1 higher stress");
+  assert.equal(junctionHeadline({ orange: 0, red: 1, total: 1 }), "Junctions to watch: 1 very high stress");
   assert.equal(junctionHeadline({ orange: 0, red: 0, total: 0 }), "No stressful junctions on this route");
 });
 
-test("the hint says how to avoid a junction and that quiet stop signs are never marked", () => {
+test("the hint says how to avoid a junction", () => {
   assert.match(JUNCTION_HINT, /Drag the route away/);
-  assert.match(JUNCTION_HINT, /stop sign on a quiet street is never marked/);
 });
 
 test("the two colours are an orange and a red, and stay apart", () => {
@@ -219,7 +218,7 @@ test("a group's severity is its worst member's, in words", () => {
 
 test("every junction is still in the junction items, so the map and the headline count them all", () => {
   assert.equal(junctionItems(massRide).length, 5);
-  assert.equal(junctionHeadline(junctionCounts(junctionItems(massRide))), "Watch for 2 very high stress (red) and 3 higher stress (orange) junctions");
+  assert.equal(junctionHeadline(junctionCounts(junctionItems(massRide))), "Junctions to watch: 2 very high stress, 3 higher stress");
 });
 
 test("without groups, or from an older API, every junction is a row of its own", () => {
@@ -301,10 +300,10 @@ test("the ride time is said only where the API says it moved the cost", async ()
   assert.equal(junctionCostText(base), "Costs 0.74 calm mi (1.19 calm km)");
   assert.equal(junctionCostText({ ...base, time_band: null }), "Costs 0.74 calm mi (1.19 calm km)");
   assert.equal(junctionCostText({ ...base, time_band: "weekday_rush" }), "Costs 0.74 calm mi (1.19 calm km), more at rush hour");
-  assert.equal(junctionCostText({ ...base, time_band: "weekend" }), "Costs 0.74 calm mi (1.19 calm km), a little less at the weekend");
+  assert.equal(junctionCostText({ ...base, time_band: "weekend" }), "Costs 0.74 calm mi (1.19 calm km), a little less on weekends");
   // Night: x0.85 before the rebuild, x0.5 in town after it (469d, 469e), so no factor and no "half".
   const night = junctionCostText({ ...base, time_band: "night" });
-  assert.equal(night, "Costs 0.74 calm mi (1.19 calm km), less at night, when traffic is usually calmer");
+  assert.equal(night, "Costs 0.74 calm mi (1.19 calm km), less at night");
   assert.doesNotMatch(night, /half|town|city|x0|\d\.\d+x/);
 });
 

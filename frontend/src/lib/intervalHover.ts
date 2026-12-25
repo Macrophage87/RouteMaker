@@ -37,7 +37,7 @@ export function intervalHoverWords(p: Record<string, unknown>): HoverWords {
     one ? t("this way only (the arrows)") : t("either way"),
   ];
   if (bollards > 0) parts.push(bollards === 1 ? t("1 bollard to ride through") : t("{count} bollards to ride through", { count: bollards }));
-  return { key: `interval|${String(p.id)}`, title: name ?? INTERVAL_TITLE, detail: parts.join(", ") };
+  return { key: `interval|${String(p.id)}`, title: name ?? INTERVAL_TITLE, detail: parts.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("\n") };
 }
 
 /** GET /api/intervals/{id}/profile (core.api.IntervalProfileOut). */

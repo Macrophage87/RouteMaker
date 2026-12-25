@@ -100,8 +100,8 @@ test("the label signs the grade by direction", () => {
 test("the announcement counts them and names the steepest, and none says nothing", () => {
   assert.equal(steepGradesSaid({ steep_grades: [] }), null);
   assert.equal(steepGradesSaid({}), null);
-  assert.equal(steepGradesSaid({ steep_grades: [CLIMB] }), "This route has 1 steep grade past 5%: the steepest is 6% uphill. The map marks each.");
-  assert.equal(steepGradesSaid({ steep_grades: [CLIMB, DROP] }), "This route has 2 steep grades past 5%, 1 of them past 8%: the steepest is 11% downhill. The map marks each.");
+  assert.equal(steepGradesSaid({ steep_grades: [CLIMB] }), "1 steep grade past 5%. Steepest: 6% uphill.");
+  assert.equal(steepGradesSaid({ steep_grades: [CLIMB, DROP] }), "2 steep grades past 5%, 1 of them past 8%. Steepest: 11% downhill.");
 });
 
 test("the key says what each mark means, in words", () => {

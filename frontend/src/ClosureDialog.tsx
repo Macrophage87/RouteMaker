@@ -1,7 +1,7 @@
 /**
  * The major closure warning (v0.7.0 plan, "GPX export as close to identical as possible, closure warning
  * first", and its correction): a modal dialog, not a toast, when a kept route runs along closures in force now.
- * "This route goes through 2 closures", each named in one line, and three choices: Reroute around them ("it" for
+ * "This route goes through 2 closures", each named with its dates and miles, a line each, and three choices: Reroute around them ("it" for
  * one; the default), Ride it anyway (or Download or Save anyway), and Cancel. A run or walk has no Reroute (its
  * planner does not route round closures): Go anyway and Cancel only. The park-wide notices, which are not
  * closures on the route, wait behind "Park notices (N)" (P11). The platform's <dialog> opened with
@@ -9,8 +9,9 @@
  * Escape is Cancel; on close the focus goes back where it was.
  */
 import { useEffect, useId, useRef } from "react";
-import type { ClosureNotice } from "./lib/closureMap.ts";
-import { CANCEL_LABEL, anywayLabel, closureHeading, closureLead, parkNoticesSummary, rerouteLabel, type CheckFor, type Closure } from "./lib/closureCheck.ts";
+import { closedName, type ClosureNotice } from "./lib/closureMap.ts";
+import { CANCEL_LABEL, anywayLabel, closureHeading, parkNoticesSummary, rerouteLabel, type CheckFor, type Closure } from "./lib/closureCheck.ts";
+import { formatMileRange } from "./lib/format.ts";
 import { t } from "./lib/i18n.ts";
 
 export interface ClosureAsk {
@@ -31,8 +32,6 @@ export function ClosureDialog({ ask, onReroute, onAnyway, onCancel }: { ask: Clo
   const headingRef = useRef<HTMLHeadingElement>(null);
   const opener = useRef<Element | null>(null);
   const headingId = useId();
-  // The description is the lead line only (review F11); the list is read from the heading, where the focus starts.
-  const leadId = useId();
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -50,7 +49,6 @@ export function ClosureDialog({ ask, onReroute, onAnyway, onCancel }: { ask: Clo
       ref={dialogRef}
       className="closure-dialog"
       aria-labelledby={headingId}
-      aria-describedby={leadId}
       onCancel={(event) => {
         // Escape is Cancel; the page decides what closes it.
         event.preventDefault();
@@ -63,15 +61,23 @@ export function ClosureDialog({ ask, onReroute, onAnyway, onCancel }: { ask: Clo
             {closureHeading(ask.closures.length)}
           </h2>
           <div>
-            <p id={leadId}>{closureLead(ask.why, ask.onFoot)}</p>
             <ul role="list" className="closure-list">
               {ask.closures.map((c) => (
                 <li key={`${c.id}:${c.from_m}`}>
-                  {c.text}
+                  {c.title && c.when_text ? (
+                    <>
+                      <p>
+                        <strong>{closedName(c.title) || c.when_text}</strong>
+                      </p>
+                      {closedName(c.title) && <p>{c.when_text}</p>}
+                      <p>{t("{range} along the route", { range: formatMileRange(c.from_m, c.to_m) })}</p>
+                    </>
+                  ) : (
+                    c.text
+                  )}
                   {/* v0.7.0: the DC sources' closures name their source, linked, as the map's card does. */}
                   {c.source_name && (
-                    <>
-                      {" "}
+                    <p>
                       {c.url ? (
                         <a href={c.url} target="_blank" rel="noopener noreferrer">
                           {t("Source: {source}", { source: c.source_name })}
@@ -79,8 +85,7 @@ export function ClosureDialog({ ask, onReroute, onAnyway, onCancel }: { ask: Clo
                       ) : (
                         t("Source: {source}", { source: c.source_name })
                       )}
-                      .
-                    </>
+                    </p>
                   )}
                 </li>
               ))}
@@ -92,15 +97,20 @@ export function ClosureDialog({ ask, onReroute, onAnyway, onCancel }: { ask: Clo
                 <ul role="list" className="closure-list">
                   {ask.notices.map((n) => (
                     <li key={n.id}>
-                      {n.area_name ? `${n.area_name}: ` : ""}
-                      {n.title}.{" "}
-                      {n.url ? (
-                        <a href={n.url} target="_blank" rel="noopener noreferrer">
-                          {n.source_name}
-                        </a>
-                      ) : (
-                        n.source_name
-                      )}
+                      <p>
+                        {n.area_name ? `${n.area_name}: ` : ""}
+                        {n.title}
+                      </p>
+                      {n.when_text && <p>{n.when_text}</p>}
+                      <p>
+                        {n.url ? (
+                          <a href={n.url} target="_blank" rel="noopener noreferrer">
+                            {n.source_name}
+                          </a>
+                        ) : (
+                          n.source_name
+                        )}
+                      </p>
                     </li>
                   ))}
                 </ul>

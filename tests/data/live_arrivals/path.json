@@ -1,0 +1,109 @@
+{
+ "results": [
+  {
+   "consideredStation": "JSQ",
+   "destinations": [
+    {
+     "label": "ToNJ",
+     "messages": [
+      {
+       "target": "NWK",
+       "secondsToArrival": "0",
+       "arrivalTimeMessage": "0 min",
+       "lineColor": "D93A30",
+       "headSign": "Newark",
+       "lastUpdated": "2026-12-24T12:53:02.342945-05:00"
+      },
+      {
+       "target": "NWK",
+       "secondsToArrival": "1090",
+       "arrivalTimeMessage": "18 min",
+       "lineColor": "D93A30",
+       "headSign": "Newark",
+       "lastUpdated": "2026-12-24T12:53:02.342945-05:00"
+      }
+     ]
+    },
+    {
+     "label": "ToNY",
+     "messages": [
+      {
+       "target": "WTC",
+       "secondsToArrival": "0",
+       "arrivalTimeMessage": "0 min",
+       "lineColor": "D93A30",
+       "headSign": "World Trade Center",
+       "lastUpdated": "2026-12-24T12:53:26.995905-05:00"
+      },
+      {
+       "target": "33S",
+       "secondsToArrival": "393",
+       "arrivalTimeMessage": "7 min",
+       "lineColor": "FF9900",
+       "headSign": "33rd Street",
+       "lastUpdated": "2026-12-24T12:53:26.995905-05:00"
+      },
+      {
+       "target": "33S",
+       "secondsToArrival": "1113",
+       "arrivalTimeMessage": "19 min",
+       "lineColor": "FF9900",
+       "headSign": "33rd Street",
+       "lastUpdated": "2026-12-24T12:53:26.995905-05:00"
+      },
+      {
+       "target": "WTC",
+       "secondsToArrival": "1155",
+       "arrivalTimeMessage": "19 min",
+       "lineColor": "D93A30",
+       "headSign": "World Trade Center",
+       "lastUpdated": "2026-12-24T12:53:26.995905-05:00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "consideredStation": "HOB",
+   "destinations": [
+    {
+     "label": "ToNY",
+     "messages": [
+      {
+       "target": "33S",
+       "secondsToArrival": "313",
+       "arrivalTimeMessage": "5 min",
+       "lineColor": "4D92FB",
+       "headSign": "33rd Street",
+       "lastUpdated": "2026-12-24T12:52:47.194854-05:00"
+      },
+      {
+       "target": "WTC",
+       "secondsToArrival": "673",
+       "arrivalTimeMessage": "11 min",
+       "lineColor": "65C100",
+       "headSign": "World Trade Center",
+       "lastUpdated": "2026-12-24T12:52:47.194854-05:00"
+      },
+      {
+       "target": "33S",
+       "secondsToArrival": "1213",
+       "arrivalTimeMessage": "20 min",
+       "lineColor": "4D92FB",
+       "headSign": "33rd Street",
+       "lastUpdated": "2026-12-24T12:52:47.194854-05:00"
+      },
+      {
+       "target": "WTC",
+       "secondsToArrival": "1573",
+       "arrivalTimeMessage": "26 min",
+       "lineColor": "65C100",
+       "headSign": "World Trade Center",
+       "lastUpdated": "2026-12-24T12:52:47.194854-05:00"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

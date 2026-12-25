@@ -29,7 +29,7 @@ nothing):
    `--areas`: the home box `settings.COVERAGE_BBOX`, a joined area's boxes from
    `src/config/areas/<name>.json`, Southwest Florida's box), each checked against the
    bucket's Content-Length (3DEP publishes no checksum) and opened with `gdalinfo`; a cell
-   the bucket does not have (open water, such as the Gulf off Florida) is skipped;
+   the bucket's own listing proves it does not have (open sea) is skipped and named;
 2. for each box, mosaics its cells (`gdalbuildvrt`) and clips to the box (`gdal_translate`),
    one box at a time, so two areas far apart never make one huge empty raster;
 3. traces every 20 ft contour of each box with `gdal_contour`, at fixed levels given in metres
@@ -67,6 +67,7 @@ import argparse
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -83,10 +84,6 @@ BBOX = (-78.05, 38.2, -76.02, 39.72)
 # from its file in src/config/areas/, as the build reads them (settings.KNOWN_JOINED_AREAS).
 SOUTHWEST_FLORIDA_BBOX = (-82.75, 25.65, -80.70, 27.45)
 SEPARATE_AREAS = {"dc-baltimore": BBOX, "southwest-florida": SOUTHWEST_FLORIDA_BBOX}
-# Areas whose boxes reach over open sea, where 3DEP publishes no cell: only there may a cell be
-# missing. Anywhere else a missing cell (a refused or failed request) stops the run, so a
-# passing build never ships a hole where lines should be.
-OPEN_WATER_AREAS = frozenset({"southwest-florida"})
 # In the repository; in the container (docs/OPERATIONS.md, "Topo lines") it is mounted and
 # named with --areas-dir, since only the script is beside it there.
 _HERE = Path(__file__).resolve()
@@ -98,18 +95,24 @@ THREEDEP_13_URL = (
     "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/"
     "{cell}/USGS_13_{cell}.tif"
 )
+# The bucket's listing of one cell's folder: how a cell is proved absent (`proved_absent`).
+LISTING_URL = "https://prd-tnm.s3.amazonaws.com/?list-type=2&prefix={prefix}&max-keys=3"
+CELL_PREFIX = "StagedProducts/Elevation/13/TIFF/current/{cell}/"
+# Washington's cell, always published: were it not listed either, the folders have moved and an
+# empty listing proves nothing.
+KNOWN_CELL = "n39w078"
 
 FEET_PER_METRE = 1 / 0.3048
 METRES_PER_FOOT = 0.3048
 
 # The finest spacing traced, and the coarser ones the zooms draw (feet).
 BASE_INTERVAL_FT = 20
-# Lowest and highest line traced: tidewater to Mount Rogers VA (5,729 ft), the highest point
-# the map's areas reach (Spruce Knob WV is 4,863 ft); a level with no ground at it yields no
-# line. Zero is left out: it traces the shoreline of every tidal river, which the base map
-# already draws.
+# Lowest and highest line traced: tidewater to Mount Whitney CA (14,505 ft), the highest point
+# of the lower 48. A level with no ground at it yields no line and costs nothing measurable (a
+# 4,000 by 4,000 test DEM, GDAL 3.8.4: the same lines and time as with 5,800). Zero is left out:
+# it traces the shoreline of every tidal river, which the base map already draws.
 MIN_LEVEL_FT = 20
-MAX_LEVEL_FT = 5800
+MAX_LEVEL_FT = 14500
 
 
 @dataclass(frozen=True)
@@ -425,28 +428,53 @@ def _tiles_command(temporary: Path, bands: Path) -> list[str]:
 
 
 class MissingCell(Exception):
-    """The bucket has no such cell (open water: 3DEP publishes no all-sea cells)."""
+    """The bucket's listing proves it has no such cell (3DEP publishes no all-sea cells)."""
+
+
+def listed_empty(cell: str) -> bool | None:
+    """Whether the bucket lists nothing in a cell's folder; None where the answer is no such
+    listing. `pipeline.elevation` has a copy, since this script runs alone in its container."""
+    prefix = CELL_PREFIX.format(cell=cell)
+    with urllib.request.urlopen(LISTING_URL.format(prefix=prefix), timeout=60) as response:  # noqa: S310
+        body = response.read().decode("utf-8", "replace")
+        if response.status != 200 or f"<Prefix>{prefix}</Prefix>" not in body:
+            return None
+    count = re.search(r"<KeyCount>(\d+)</KeyCount>", body)
+    if count is None:
+        return None
+    return int(count.group(1)) == 0 and "<Contents>" not in body
+
+
+def proved_absent(cell: str) -> bool:
+    """Only the listing's own word that the folder is empty, while KNOWN_CELL's is not. A failed
+    or refused listing raises or is False: it proves nothing."""
+    return listed_empty(cell) is True and listed_empty(KNOWN_CELL) is False
 
 
 def remote_size(url: str) -> int | None:
     request = urllib.request.Request(url, method="HEAD")
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 (a fixed https URL)
-            length = response.headers.get("Content-Length")
-    except urllib.error.HTTPError as error:
-        if error.code in (403, 404):  # S3 answers 403 for a key that is not there
-            raise MissingCell(url) from error
-        raise
+    with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 (a fixed https URL)
+        length = response.headers.get("Content-Length")
     return int(length) if length else None
 
 
 def download(cell: str, into: Path) -> Path:
     """One cell, resumable only by starting again: a file whose size matches the bucket's
-    is kept; anything else is fetched afresh through a `.part` name."""
+    is kept; anything else is fetched afresh through a `.part` name. MissingCell only where the
+    cell is proved absent; a request refused or failed any other way stops the run, so a passing
+    build never ships a hole."""
     url = cell_url(cell)
     into.mkdir(parents=True, exist_ok=True)
     target = into / f"USGS_13_{cell}.tif"
-    size = remote_size(url)
+    try:
+        size = remote_size(url)
+    except urllib.error.HTTPError as error:
+        if error.code in (403, 404) and proved_absent(cell):
+            raise MissingCell(cell) from error
+        raise SystemExit(
+            f"{cell}: HTTP {error.code} for {url}, and the bucket's listing does not prove the"
+            " cell absent; try again later"
+        ) from error
     if target.exists() and size is not None and target.stat().st_size == size:
         print(f"  {cell}: have it ({size:,} bytes)")
         return target
@@ -546,29 +574,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     have: dict[str, Path | None] = {}
     skipped: list[str] = []
     per_box: list[tuple[tuple[float, float, float, float], list[Path]]] = []
-    for name, box in area_boxes:
+    for _, box in area_boxes:
         files: list[Path] = []
         for cell in cells(box):
             if cell not in have:
                 try:
                     path = download(cell, work / "src")
                 except MissingCell:
+                    print(f"  {cell}: not published (the bucket lists nothing), skipped")
                     have[cell] = None
+                    skipped.append(cell)
                 else:
                     subprocess.run(["gdalinfo", str(path)], check=True, capture_output=True)
                     have[cell] = path
             found = have[cell]
             if found is not None:
                 files.append(found)
-            elif name in OPEN_WATER_AREAS:
-                if cell not in skipped:
-                    print(f"  {cell}: not in the bucket (open water), skipped")
-                    skipped.append(cell)
-            else:
-                raise SystemExit(
-                    f"{cell} ({name}) is not in the bucket: only {sorted(OPEN_WATER_AREAS)}"
-                    " may lack cells (open sea); try again later"
-                )
         if files:
             per_box.append((box, files))
         else:
@@ -586,7 +607,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     temporary.replace(out / OUTPUT_NAME)
     print(f"wrote {out / OUTPUT_NAME} ({(out / OUTPUT_NAME).stat().st_size:,} bytes)")
     if skipped:
-        print(f"cells skipped as open water: {', '.join(skipped)}")
+        # Open sea, or land abroad that 3DEP does not cover: no lines there either way.
+        print(f"cells 3DEP does not publish, no lines there: {', '.join(skipped)}")
     if not args.keep_work:
         shutil.rmtree(work)
     return 0

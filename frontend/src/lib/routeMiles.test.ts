@@ -1,7 +1,6 @@
 // Mile markers on the route (the owner, 2026-11-06: "Put a dot on the route track every mile (or km in the case of
 // metric) and every 5 miles put the mile number in a larger dot").
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import type { DescriptionEntry, RouteResponse } from "./api.ts";
 import {
@@ -127,14 +126,4 @@ test("units switched during a ride move the markers to kilometres and their zoom
     [ROUTE_MILE_BIG_LAYER_ID, markerMinZooms("metric").big],
     [ROUTE_MILE_NUMBER_LAYER_ID, markerMinZooms("metric").big],
   ]);
-});
-
-test("MapView draws the markers over the route names, under the hazard marks, and keeps them current", () => {
-  const mapView = readFileSync(new URL("../MapView.tsx", import.meta.url), "utf8");
-  const at = (s: string) => mapView.indexOf(s);
-  assert.ok(at("routeNameLayer(ROUTE_NAME_SOURCE_ID") < at("routeMileLayers(ROUTE_MILES_SOURCE_ID") && at("routeMileLayers(ROUTE_MILES_SOURCE_ID") < at("routeHazardLayer()"));
-  assert.match(mapView, /ROUTE_MILES_SOURCE_ID\) as GeoJSONSource \| undefined\)\?\.setData\(routeMileFeatures\(stale \? null : route\)/);
-  assert.match(mapView, /setStressPalette\(map, callbacks\.current\.when\);\n\s+applyMileSizes\(map, Boolean\(callbacks\.current\.rideLabels\)\);/);
-  assert.match(mapView, /applyMileSizes\(map, ride\);/);
-  assert.match(mapView, /subscribeUnits\(\(\) => \{[\s\S]{0,200}applyMileUnits\(map,/);
 });

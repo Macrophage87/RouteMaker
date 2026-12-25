@@ -10,7 +10,7 @@ import { avoidMetres, breakdownParts, facilityRows, type BreakdownPart } from ".
 import type { RouteResponse } from "./lib/api.ts";
 import { routeWarning } from "./lib/dialsPanel.ts";
 import { useHighStressLanes, useStressStyle } from "./useStressStyle.ts";
-import { ROUTE_BAND, ROUTE_LANE_DASH, ROUTE_LANE_RAIL, ROUTE_SWATCH_BAND_WIDTH, ROUTE_SWATCH_CASING_WIDTH, ROUTE_SWATCH_HEIGHT, routeCasing, routeLegend, routeMarkDash, routeMarkWidth, type RouteLaneFacility } from "./lib/routeColours.ts";
+import { LANE_COLOURS, ROUTE_BAND, ROUTE_LANE_DASH, ROUTE_LANE_RAIL, ROUTE_SWATCH_BAND_WIDTH, ROUTE_SWATCH_CASING_WIDTH, ROUTE_SWATCH_HEIGHT, routeCasing, routeLegend, routeMarkDash, routeMarkWidth, type RouteLaneFacility } from "./lib/routeColours.ts";
 import { seekNote, tolerateNote, unratedNote } from "./lib/summary.ts";
 import { tripStressSpans } from "./lib/transit.ts";
 import { wholePercents } from "./lib/stressBar.ts";
@@ -126,7 +126,7 @@ export function FacilityBreakdown({ route, part = "all" }: { route: RouteRespons
       )}
       {notices && avoid > 0 && (
         <p className="notice avoid" role="note">
-          {t("{distance} of this route is on roads marked legal but best avoided, such as expressways and some bridge roadways. The planner uses them only where every other way is much longer.", { distance: formatDistance(avoid) })}
+          {t("Avoid: {distance} on roads that are legal but best avoided.", { distance: formatDistance(avoid) })}
         </p>
       )}
       {figures && rows.length > 0 && (
@@ -147,7 +147,8 @@ export function FacilityBreakdown({ route, part = "all" }: { route: RouteRespons
           <ul className="stress-list">
             {rows.map((r) => (
               <li key={r.key}>
-                {r.key === "protected" || r.key === "lane" ? (
+                {/* In the route's white band only the light map's colours show: the dark map's go in the bar's own swatch. */}
+                {(r.key === "protected" || r.key === "lane") && r.color === LANE_COLOURS[r.key] ? (
                   <RouteLaneSwatch facility={r.key} color={r.color} casing={casing} />
                 ) : (
                   <span className={`swatch facility-seg-${r.key}`} style={{ backgroundColor: r.color }} aria-hidden="true" />

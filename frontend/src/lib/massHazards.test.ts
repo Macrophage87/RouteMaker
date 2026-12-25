@@ -53,12 +53,12 @@ function fakeFetch(answer: { status: number; body: unknown }, seen: { url: strin
 }
 
 test("every level is said in words, the look too, never by the rail alone", () => {
-  assert.equal(hazardLegendText("caution"), "Caution: riders have had problems here; take care. Drawn as dotted black rails on both sides of the road.");
-  assert.equal(hazardLegendText("warning"), "Warning: riders have had serious problems here. Drawn as dash-dot black rails on both sides of the road.");
+  assert.equal(hazardLegendText("caution"), "Caution: riders had problems here. Dotted black rails.");
+  assert.equal(hazardLegendText("warning"), "Warning: riders had serious problems here. Dash-dot black rails.");
   const html = renderToStaticMarkup(createElement(HazardLegend));
   assert.match(html, /aria-label="Rider-marked hazards"/);
-  assert.match(html, /dotted black rails/);
-  assert.match(html, /dash-dot black rails/);
+  assert.match(html, /Dotted black rails/);
+  assert.match(html, /Dash-dot black rails/);
   // The swatches are hidden from a screen reader; the words are what is read.
   assert.equal((html.match(/<svg[^>]*aria-hidden="true"/g) ?? []).length, 2);
   assert.ok(html.includes(HAZARD_LEGEND_NOTE.replace(/'/g, "&#x27;")));
@@ -67,7 +67,7 @@ test("every level is said in words, the look too, never by the rail alone", () =
 test("the road panel finds the hazard on its way and says it with its reason", () => {
   const found = hazardForWay(LAYER, 101);
   assert.ok(found);
-  assert.equal(hazardPanelText(found!), "Warning: riders have had serious problems here. Riders' reason: Doors open into the lane.");
+  assert.equal(hazardPanelText(found!), "Warning: riders had serious problems here. Riders' reason: Doors open into the lane.");
   assert.equal(hazardSaid(found), "Rider-marked hazard: Warning.");
   assert.equal(hazardForWay(LAYER, 102), null);
   assert.equal(hazardForWay(null, 101), null);
@@ -92,8 +92,8 @@ test("the directions list the route's hazards in riding order, miles first and k
   const lines = hazardLines({ mass_hazards: SPANS });
   assert.deepEqual(lines, [
     "2 rider-marked hazards on this route, in riding order:",
-    "Warning on Oak Street, 0.6 to 0.8 mi (1.0 to 1.3 km): riders have had serious problems here. Riders' reason: Doors open into the lane.",
-    "Caution on Elm Street, 2.0 mi (3.2 km), for 100 ft (31 m): riders have had problems here; take care. Riders' reason: Potholes.",
+    "Warning on Oak Street, 0.6 to 0.8 mi (1.0 to 1.3 km): riders had serious problems here. Riders' reason: Doors open into the lane.",
+    "Caution on Elm Street, 2.0 mi (3.2 km), for 100 ft (31 m): riders had problems here. Riders' reason: Potholes.",
   ]);
   assert.deepEqual(hazardLines({ mass_hazards: [] }), []);
   assert.deepEqual(hazardLines({ mass_hazards: null }), []);
@@ -167,7 +167,7 @@ test("the admin's review lists the reports with the suggestions' three actions, 
     await reviewHazard("https://x.test", 3, action, "tok", fakeFetch({ status: 200, body: { message: "ok" } }, seen));
     assert.equal(seen.at(-1)!.url, `https://x.test/api/mass-hazards/3/${action}`);
   }
-  assert.equal(hazardReportLine(item), "Oak Street: mark as Warning (riders have had serious problems here)");
+  assert.equal(hazardReportLine(item), "Oak Street: mark as Warning (riders had serious problems here)");
   assert.equal(HAZARD_REVIEW.line(item), hazardReportLine(item));
   assert.equal(HAZARD_REVIEW.stress, false);
   assert.equal(STRESS_REVIEW.stress, true);

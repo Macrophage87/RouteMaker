@@ -18,13 +18,16 @@ export const SUGGEST_HEADING = "Suggest a traffic stress level";
 export const SUGGEST_LEVEL_LABEL = "The level you suggest";
 export const SUGGEST_REASON_LABEL = "Why (required)";
 export const SUGGEST_REASON_MAX = 500;
-export const SUGGEST_PRIVACY =
-  "An admin reviews every suggestion before anything changes. The road's location and your reason may be shared in a public poll to ask other riders, never your name or the spot you clicked.";
+export const SUGGEST_PRIVACY: readonly string[] = [
+  "An admin reviews it before anything changes.",
+  "A public poll may show the road's location and your reason.",
+  "Never shared: your name or the spot you clicked.",
+];
 export const SUGGEST_SEND = "Send suggestion";
 export const REVIEW_HEADING = "Rider suggestions";
 export const COPY_POST = "Copy post";
 export const COPIED = "Copied";
-export const COPY_FAILED = "Could not copy. Select the post and copy it yourself.";
+export const COPY_FAILED = "Could not copy. Select the post and copy it.";
 
 /** A step and its words, as the slider reads it: "2.5, Fine for most confident adults". */
 export function suggestValueText(step: number): string {
@@ -260,7 +263,7 @@ export function quickProblem(
   other: string,
 ): { field: "step" | "reasons" | "other"; message: string } | null {
   // "Closed" (v0.7.0 closures) is a closure report: the level may stay as it is.
-  if (step === current && !reasons.includes(QUICK_CLOSED)) return { field: "step", message: "Move the slider to the level you would give it." };
+  if (step === current && !reasons.includes(QUICK_CLOSED)) return { field: "step", message: "Move the slider to your level." };
   if (reasons.length === 0) return { field: "reasons", message: "Pick at least one reason." };
   if (reasons.includes("other") && !other.trim()) return { field: "other", message: "Say what else, in a few words." };
   if (other.trim().length > QUICK_OTHER_MAX) return { field: "other", message: `Other is at most ${QUICK_OTHER_MAX} characters.` };

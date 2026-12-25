@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { layers as protomapsLayers, namedFlavor } from "@protomaps/basemaps";
 import { featureFilter, validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
-import { BOUNDARY_LAYER_ID, BOUNDARY_LINE, ZOOMED_OUT_NEAR_ZOOM, contrastRatio, currentTiers, withClearRoadLabels, zoomedOutLine } from "./stressStyle.js";
+import { BOUNDARY_LAYER_ID, BOUNDARY_LINE, contrastRatio, stressLayers, withClearRoadLabels } from "./stressStyle.js";
+import { paintAt } from "./testSupport/paintAt.ts";
 
 type Layer = { id: string; type: string; filter?: unknown; paint?: Record<string, unknown> };
 const base = () => protomapsLayers("protomaps", namedFlavor("light"), { lang: "en" }) as Layer[];
@@ -32,8 +33,8 @@ test("boundaries: the base map's layer becomes its other lines, then county, the
   const at = base().findIndex((l) => l.id === BOUNDARY_LAYER_ID);
   assert.ok(at > 0, "the base map has a boundaries layer");
   assert.deepEqual(ids.slice(at, at + 3), [BOUNDARY_LAYER_ID, BOUNDARY_LINE.county.id, BOUNDARY_LINE.state.id]);
-  // Two more for the split, and one for the big parks' names (stressStyle.js PARK_NAME_LAYER_ID).
-  assert.equal(ids.length, base().length + 3);
+  // Two more for the split, one for the big parks' names and one for the spots nobody lives in (stressStyle.js PARK_NAME_LAYER_ID, SPOT_LAYER_ID).
+  assert.equal(ids.length, base().length + 4);
 });
 
 test("boundaries: each admin level is drawn by exactly one boundary layer: 4 a state line, 6 a county line", () => {
@@ -61,8 +62,7 @@ test("boundaries: a state line is darker and wider than a county line, and both 
     assert.ok(widthAt(county.width, zoom) > (original.paint!["line-width"] as number), `z${zoom}: county wider than before`);
   }
   // Subtle: narrower than LTS 1, the thinnest stress line drawn over it, at every zoom it is drawn, thinned at z10-11.
-  const lts1 = currentTiers()[0];
-  const lts1At = (zoom: number) => (zoom >= 12 ? lts1.width : zoomedOutLine(lts1, zoom < ZOOMED_OUT_NEAR_ZOOM ? 10 : ZOOMED_OUT_NEAR_ZOOM));
+  const lts1At = (zoom: number) => paintAt(stressLayers("s")[0], "line-width", { tier: 1 }, zoom) as number;
   for (const zoom of [10, 10.5, 10.75, 10.99, 11, 11.5, 12, 14, 17]) {
     assert.ok(widthAt(state.width, zoom) < lts1At(zoom), `z${zoom}: state line ${widthAt(state.width, zoom)} px under LTS 1's ${lts1At(zoom)} px`);
   }

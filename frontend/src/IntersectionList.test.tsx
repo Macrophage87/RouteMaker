@@ -35,5 +35,5 @@ test("a rated junction's row says its level and movement, and opens its card", a
 test("a row shows its cost after the reason, and none where there is none to say", async () => {
   const screen = await render(<IntersectionList route={route([{ ...base, calm_mi: 0.45, calm_km: 0.73, time_band: "weekday_rush" }])} onSelect={() => {}} />);
   assert.ok(screen.button(/stop sign \(rated LTS 4\)\. Costs 0\.45 calm mi \(0\.73 calm km\), more at rush hour$/));
-  assert.match(screen.text(), /Costs 0\.45 calm mi \(0\.73 calm km\), more at rush hour/);
+  assert.match(screen.text(), /Stop sign.*Costs 0\.45 calm mi \(0\.73 calm km\).*More at rush hour/s);
 });

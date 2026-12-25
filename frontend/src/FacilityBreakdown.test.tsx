@@ -24,20 +24,20 @@ const held = { candidates: 1, chosen: 0, extra_climb_m: 0, extra_distance_m: 0, 
 test("Mountain Goat on a plain loop says it is a loop, not that the ride has stops", async () => {
   const seek = { ...held, limited: "loop" } as unknown as RouteResponse["hills_seek"];
   const screen = await render(<FacilityBreakdown route={route({ hills_seek: seek })} part="notices" />);
-  assert.match(screen.text(), /on a loop, this is the fastest route/);
+  assert.match(screen.text(), /No climb search on a loop\. This is the fastest route/);
   assert.doesNotMatch(screen.text(), /has stops/);
 });
 
 test("Fine with hills on a loop says it is a loop", async () => {
   const tolerate = { ...held, weight: 1, discount_s: 0, limited: "loop" } as unknown as RouteResponse["hills_tolerate"];
   const screen = await render(<FacilityBreakdown route={route({ hills_tolerate: tolerate })} part="notices" />);
-  assert.match(screen.text(), /on a loop, this is the usual route/);
+  assert.match(screen.text(), /No hill comparison on a loop\. This is the usual route/);
   assert.doesNotMatch(screen.text(), /has stops/);
 });
 
 test("A route with legs the router would not read says so, and a fully read one says nothing", async () => {
   const unread = await render(<FacilityBreakdown route={route({ unrated_m: 160934 })} part="notices" />);
-  assert.match(unread.text(), /100\.0 mi \(160\.9 km\) of this route could not be read for traffic stress/);
+  assert.match(unread.text(), /100\.0 mi \(160\.9 km\) not rated: its traffic stress could not be read/);
   await unread.unmount();
   const read = await render(<FacilityBreakdown route={route({ unrated_m: 0 })} part="notices" />);
   assert.doesNotMatch(read.text(), /could not be read/);
