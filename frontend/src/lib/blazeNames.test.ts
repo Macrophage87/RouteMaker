@@ -21,8 +21,11 @@ function fakeMap(tiles: Record<string, Props[]>, zoom = 18) {
   const paint: Paint = { ...(roadLabelPaint(false, false) as Paint) };
   const heard: Record<string, ((event: object) => void)[]> = { idle: [], moveend: [], sourcedata: [] };
   let painted = 0;
+  let searched = 0;
+  let west = -77;
   const map = {
     getZoom: () => zoom,
+    getBounds: () => ({ getWest: () => west, getEast: () => west + 0.005, getSouth: () => 39, getNorth: () => 39.005 }),
     getLayer: (id: string) => id === BASE_PATH_NAMES_LAYER,
     getSource: () => true,
     setPaintProperty: (id: string, name: string, value: unknown) => {
@@ -31,6 +34,7 @@ function fakeMap(tiles: Record<string, Props[]>, zoom = 18) {
       paint[name] = value;
     },
     querySourceFeatures: (_id: string, { sourceLayer, filter }: { sourceLayer: string; filter: unknown }) => {
+      searched += 1;
       const { filter: takes } = spec.featureFilter(filter as never, "layers[0].filter" as never);
       return (tiles[sourceLayer] ?? []).filter((properties) => takes({ zoom } as never, { properties, type: 2 } as never)).map((properties) => ({ properties, geometry: { type: "LineString", coordinates: [[-77, 39], [-77, 39 + Number(properties.m ?? 1) / 1000]] } }));
     },
@@ -44,6 +48,8 @@ function fakeMap(tiles: Record<string, Props[]>, zoom = 18) {
     halo: (name: string) => says(paint, "text-halo-color", { kind: "path", name }),
     paint,
     painted: () => painted,
+    searched: () => searched,
+    pan: (degrees: number) => void (west += degrees),
     listeners: () => heard.idle.length + heard.moveend.length + heard.sourcedata.length,
   };
 }
@@ -105,4 +111,23 @@ test("a stress tile that loads is looked at before the map settles, other data a
   await new Promise((done) => setTimeout(done, 200));
   assert.equal(near.color("Orange Trail"), BLAZE_LABEL.light.orange);
   stops.forEach((stop) => stop());
+});
+
+test("a ride's small moves within the same tiles search nothing; a move onto other tiles does", () => {
+  const m = fakeMap({ [STRESS_TILE_LAYER]: [{ name: "Orange Trail", blaze: "orange" }] });
+  const stop = syncBlazeNames(m.map);
+  m.fire("idle");
+  const first = m.searched();
+  assert.ok(first > 0);
+  for (let i = 0; i < 5; i += 1) {
+    m.pan(0.00005);
+    m.fire("moveend");
+    m.fire("idle");
+  }
+  assert.equal(m.searched(), first);
+  m.pan(0.05);
+  m.fire("moveend");
+  m.fire("idle");
+  assert.equal(m.searched(), first * 2);
+  stop();
 });
