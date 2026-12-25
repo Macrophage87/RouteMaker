@@ -99,6 +99,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "The road": "सड़क",
   " on {road}": " {road} पर",
   "{road} marked closed ahead.": "आगे {road} बंद दर्ज है।",
+  "Walk through or choose another way.": "पैदल निकलें या दूसरा रास्ता चुनें।",
   "{road} has every lane closed ahead; bike access unclear.": "आगे {road} की सभी लेन बंद हैं; साइकिल जा सकती है या नहीं, साफ़ नहीं।",
   "Bike lane blocked ahead{on}.": "आगे{on} साइकिल लेन रुकी हुई है।",
   "Heads-up": "ध्यान दें",

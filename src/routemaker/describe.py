@@ -369,9 +369,12 @@ CONTROL_PHRASES = {
 
 # "MD 355", "US-29", "I 495", "VA 7", "US 1 Bus", "Route 7": a route number rather than
 # a street name; in any case, for the lower-case names a stretch keeps, and with any state's
-# or agency's letters, a state's bike route's too ("MDBR 190" is River Road's). `core` names a tapped road by it too, so the two agree.
+# or agency's letters, a state's bike route's too ("MDBR 190" is River Road's). `core` names
+# a tapped road by it too, so the two agree.
 ROUTE_NUMBER = re.compile(
-    r"^(?:[A-Z]{1,3}|[A-Z]{2}BR|Route|Rte|(?:State )?(?:Bike|Bicycle) Route)[ -]?\d+[A-Z]?(?: (?:Alt|Bus|Business|Truck))?$", re.IGNORECASE
+    r"^(?:[A-Z]{1,3}|[A-Z]{2}BR|Route|Rte|(?:State )?(?:Bike|Bicycle) Route)[ -]?\d+[A-Z]?"
+    r"(?: (?:Alt|Bus|Business|Truck))?$",
+    re.IGNORECASE,
 )
 # A route number in brackets after a street's name: "Old Georgetown Road (MDBR 187)".
 _ROUTE_IN_BRACKETS = re.compile(r"\s*\((?:[A-Z]{1,3}|[A-Z]{2}BR)[ -]?\d+[A-Z]?\)$")
@@ -3054,7 +3057,8 @@ def describe_both(
         # Only where the turn is said at its own corner: a few metres folded in at either side
         # put it at another.
         drawn = movement
-        if not before.folded_end and not run.folded_start:
+        read = run.first is not None and (run.first.turn is not None or _forks(run))
+        if read and not before.folded_end and not run.folded_start:
             movement = _as_the_line_bends(movement, line.bends(starts[i]))
         if same and movement == "straight" and drawn != "straight":
             # The line runs straight on along one way: nothing to say, any junction its own.

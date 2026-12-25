@@ -107,6 +107,7 @@ CATALOG: dict[str, str] = {
     "The road": "መንገዱ",
     " on {road}": " በ{road} ላይ",
     "{road} marked closed ahead.": "ከፊት {road} ዝግ ተብሎ ተመዝግቧል።",
+    "Walk through or choose another way.": "በእግር እለፉ ወይም ሌላ መንገድ ይምረጡ።",
     "{road} has every lane closed ahead; bike access unclear.": "ከፊት በ{road} ሁሉም መስመሮች ዝግ ናቸው፤ ብስክሌት ማለፍ መቻሉ ግልጽ አይደለም።",
     "Bike lane blocked ahead{on}.": "ከፊት{on} የብስክሌት መስመሩ ተዘግቷል።",
     "Heads-up": "ማሳሰቢያ",

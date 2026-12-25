@@ -2433,6 +2433,8 @@ test("service roads: a turn onto one says what it is and the road it runs beside
   assert.equal(turnWords("bear_left", "sidewalk beside East-West Highway"), "Bear left onto the sidewalk beside East-West Highway.");
   assert.equal(turnWords("left", "path beside East-West Highway"), "Left onto the path beside East-West Highway.");
   assert.equal(turnWords("right", "alley"), "Right onto the alley.");
+  // On foot, a flight with no name (core/walk_pricing.py way_word).
+  assert.equal(turnWords("left", "stairs"), "Left onto the stairs.");
   assert.equal(ontoWords("service road beside East-West Highway"), "Continue onto the service road beside East-West Highway.");
   assert.equal(wayWords("Spencer Road"), "Spencer Road");
   const cue = { index: 0, kind: "turn", atM: 100, text: "", movement: "left", street: "service road beside East-West Highway", severity: null, tier: 2, stop: null } as Cue;

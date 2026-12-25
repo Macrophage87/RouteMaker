@@ -134,7 +134,9 @@ class TestNames:
     def test_a_stub_is_named_by_the_way_after_it(self, use):
         a = street("Tampa Avenue", (400, 90))
         stub = way("", (8, 0), use=use, facility="none")
-        entries = d.describe([[*a, *begins(stub, fork="left", turn=-90.0), *way("Bay Trail", (600, 0))]])
+        entries = d.describe(
+            [[*a, *begins(stub, fork="left", turn=-90.0), *way("Bay Trail", (600, 0))]]
+        )
         assert moves(entries) == [(400, "left", "Bay Trail")]
 
     def test_a_longer_one_keeps_its_own_turn(self):

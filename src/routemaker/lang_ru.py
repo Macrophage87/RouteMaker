@@ -107,6 +107,7 @@ CATALOG: dict[str, str] = {
     "The road": "Дорога",
     " on {road}": ": {road}",
     "{road} marked closed ahead.": "{road}: впереди перекрыто.",
+    "Walk through or choose another way.": "Пройдите пешком или выберите другой путь.",
     "{road} has every lane closed ahead; bike access unclear.": "{road}: впереди перекрыты все полосы; неясно, можно ли проехать на велосипеде.",
     "Bike lane blocked ahead{on}.": "Впереди велополоса перекрыта{on}.",
     "Heads-up": "Внимание",

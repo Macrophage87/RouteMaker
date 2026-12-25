@@ -823,12 +823,18 @@ def plain_case(name: str) -> str:
     return " ".join(out)
 
 
+# The codes Maryland's bus feed ends a stop's name with, in small letters after a name in
+# capitals: the way the bus runs, and far side, near side, mid-block or opposite.
+_STOP_CODES = re.compile(r"(?:\s+(?:nb|sb|eb|wb|fs|ns|mb|opp))+$")
+
+
 def bus_stop_name(name: str) -> str:
     """A bus stop's name as it is said: WMATA's feed joins the two streets with a plus and writes
     them its own way ("M St NW+31 St NW", "Pennsylvania Av NW+22 St NW", "Friendship Heights+Bay
     C"): "M St NW & 31st St NW", "Pennsylvania Ave NW & 22nd St NW", "Friendship Heights, Bay C".
-    A name with no plus is as given (its capitals as `plain_case` has them)."""
-    name = plain_case(name)
+    A name with no plus is as given (its capitals as `plain_case` has them), less the codes it
+    ends with ("GAY ST & LOMBARD ST nb": "Gay St & Lombard St")."""
+    name = plain_case(_STOP_CODES.sub("", name) or name)
     if "+" not in name:
         return name
     name = re.sub(r"\s*\+\s*(?=Bay\b)", ", ", name)
@@ -1930,12 +1936,15 @@ def moments_of(when: datetime) -> list[Moment]:
 def clock(minute: float, service_day: date | None = None) -> str:
     """A service-day minute as a clock: "7:42 am". With its service day, the wall-clock time
     (as `_local`), so a daylight-saving night says the time the station clock shows; without
-    one, the minute read as a plain day (tests and day-free notes)."""
+    one, the minute read as a plain day (tests and day-free notes). The minute it is in, never
+    the next one: a 7:10:52 bus is the 7:10, as its sign and the app's card have it, and told
+    "7:11" a rider could miss it."""
+    minute = math.floor(minute + 1e-6)
     if service_day is not None:
-        at = (day_zero(service_day) + timedelta(minutes=round(minute))).astimezone(ZONE)
+        at = (day_zero(service_day) + timedelta(minutes=minute)).astimezone(ZONE)
         total = at.hour * 60 + at.minute
     else:
-        total = int(round(minute)) % 1440
+        total = minute % 1440
     hour, mins = divmod(total, 60)
     suffix = "am" if hour < 12 else "pm"
     return f"{(hour % 12) or 12}:{mins:02d} {suffix}"
@@ -2165,7 +2174,7 @@ class Leg:
         return t(
             "{head}: you arrive {time}, {spare} min spare; {after}. {ride}.",
             head=head,
-            time=clock(self.arrive, self.service_day),
+            time=clock(round(self.arrive), self.service_day),
             spare=round(self.wait_s / 60),
             after=self._after_words(),
             ride=ride[:1].upper() + ride[1:],
@@ -2616,6 +2625,11 @@ def _transit_leg(
     system = schedule.systems[hop.system]
     to = schedule.stops[hop.path[-1]]
     stops, toward = _stops_of(schedule, hop)
+    towards = _towards_of(schedule, hop)
+    if len({line for line, _end in towards}) > 1 and len({end for _line, end in towards}) > 1:
+        # Several lines make the ride, each signed to its own end: no one end is said for them
+        # all ("54 or 76 or 91 toward Mondawmin"). `towards` has each.
+        toward = None
     return Leg(
         system.mode,
         hop.ride_s + (TRANSFER_S if change else 0.0),
@@ -2636,7 +2650,7 @@ def _transit_leg(
         first=hop.first,
         stops=stops,
         toward=toward,
-        towards=_towards_of(schedule, hop),
+        towards=towards,
         penalty_s=BIKE_CHANGE_PENALTY_S if second and bike else 0.0,
         hop=hop,
     )

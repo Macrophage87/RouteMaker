@@ -107,6 +107,7 @@ CATALOG: dict[str, str] = {
     "The road": "Yol",
     " on {road}": ": {road}",
     "{road} marked closed ahead.": "{road} ileride kapalı olarak işaretli.",
+    "Walk through or choose another way.": "Yürüyerek geçin veya başka bir yol seçin.",
     "{road} has every lane closed ahead; bike access unclear.": "{road}: ileride tüm şeritler kapalı; bisikletle geçilip geçilemeyeceği belirsiz.",
     "Bike lane blocked ahead{on}.": "İleride bisiklet şeridi kapalı{on}.",
     "Heads-up": "Uyarı",

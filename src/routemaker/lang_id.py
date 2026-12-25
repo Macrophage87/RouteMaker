@@ -107,6 +107,7 @@ CATALOG: dict[str, str] = {
     "The road": "Jalan",
     " on {road}": " pada {road}",
     "{road} marked closed ahead.": "{road} ditandai ditutup di depan.",
+    "Walk through or choose another way.": "Lewati dengan berjalan kaki atau pilih jalan lain.",
     "{road} has every lane closed ahead; bike access unclear.": "{road}: semua lajur ditutup di depan; akses sepeda tidak jelas.",
     "Bike lane blocked ahead{on}.": "Jalur sepeda terhalang di depan{on}.",
     "Heads-up": "Perhatian",
