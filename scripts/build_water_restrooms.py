@@ -113,9 +113,26 @@ camp, grounds the scouts run or own, or a golf course (`private_kind`), unless i
 tag says the public may use it.
 A golf course is private unless its tags or the park around it say otherwise
 (`shows_public_golf`): most are members' or players' only, and few say which, so unclear is
-closed. Left alone, because the tag does not say the restroom is closed: access on parking (who may
-park; many trailheads say customers), and access=customers or permit on grounds (a campground or
-a garden with a ticket). Bike shops, and the food and places files, do not take this rule: a
+closed. Access on parking is left alone: it says who may park, and many trailheads say customers.
+
+Nor where a rider could not just stop (the owner, 2026-12-25: "if it's not something that you'd be
+likely able to just stop and use on a ride, hide it"; `stop_kind`). Which places those are is our
+reading of it:
+
+- ticket: a theme or water park, and a zoo, museum, garden or sight with fee=yes, unless it
+  is a reserve (Mount Vernon has restrooms outside its gate, at the trail's end). The
+  restroom's own access=yes does not help here: it means anyone inside the gate.
+- closed to passers-by: schools, hospitals, hotels, resorts, stadiums, cinemas, police stations,
+  churches, laboratories, industrial and building sites, and grounds with access=customers or
+  permit.
+- a campground, marina or zoo that is not free, publicly run, or in a park or reserve: its guests
+  only.
+- a college restroom or fountain tagged as indoors (indoor, level or room). The rest of a campus
+  is open.
+
+As above, a point's own public access tag wins, but for a ticket. Repair stands take only the
+ticket rule: they stand outdoors. Libraries, free museums, community and sports centers, shops and
+restaurants stay. Bike shops, and the food and places files, do not take this rule: a
 clubhouse restaurant is often open to all.
 <https://wiki.openstreetmap.org/wiki/Tag:leisure%3Dgolf_course>,
 <https://wiki.openstreetmap.org/wiki/Tag:residential%3Dgated>,
@@ -262,6 +279,28 @@ MILITARY_OPEN = frozenset({"no", "danger_area"})
 SECURED_KINDS = ("airport", "military", "prison")
 # Private land; see the docstring.
 PRIVATE_KINDS = ("camp", "gated", "golf", "private")
+# A public body, or a trail's club, as an operator.
+PUBLIC = re.compile(
+    r"\bnational (park|forest|preserve|seashore|recreation area|wildlife refuge)|park service|"
+    r"forest service|\busfs\b|\bfdacs\b|natural resources|department of|\bstate (park|forest)|"
+    r"\bcounty\b|\bparks\b|\bpark (authority|district)|recreation (&|and) parks|"
+    r"water management district|corps of engineers|conservancy|land (&|and) water trust|"
+    r"\btrail (club|council|conservancy|association)",
+    re.I,
+)
+# Where a rider could not just stop; see the docstring.
+STOP_KINDS = ("campus", "closed", "guests", "ticket")
+CLOSED_TO_PASSERS_BY = {
+    "amenity": {
+        "school", "kindergarten", "hospital", "clinic", "cinema", "police", "place_of_worship",
+        "research_institute",
+    },
+    "tourism": {"hotel", "motel"},
+    "leisure": {"resort", "stadium"},
+    "landuse": {"education", "industrial", "construction"},
+}  # fmt: skip
+GUESTS_ONLY = {"tourism": {"camp_site", "caravan_site", "zoo"}, "leisure": {"marina"}}
+TICKETED_SIGHTS = frozenset({"zoo", "aquarium", "museum", "attraction"})
 # BCMSR is Broad Creek Memorial Scout Reservation, as its own camps name it.
 SCOUTS = re.compile(r"\bscouts?\b|bsa\b|\bBCMSR\b|heart of virginia council", re.I)
 PRIVATE_ACCESS = frozenset({"private", "no", "residents", "members"})
@@ -420,6 +459,43 @@ def private_kind(tags: dict[str, str]) -> str | None:
     ):
         return "golf"
     return None
+
+
+def stop_kind(tags: dict[str, str]) -> str | None:
+    """'ticket', 'closed', 'guests' or 'campus' for a place a rider could not just stop at; else
+    None. A park or reserve is never one for its entry fee."""
+    if "highway" in tags or tags.get("amenity", "").startswith("parking"):
+        return None
+    if tags.get("tourism") == "theme_park" or tags.get("leisure") == "water_park":
+        return "ticket"
+    if (
+        tags.get("fee") == "yes"
+        and (
+            tags.get("tourism") in TICKETED_SIGHTS
+            or tags.get("leisure") == "garden"
+            or "garden:type" in tags
+        )
+        and not is_park(tags)
+    ):
+        return "ticket"
+    # A picnic site's permit books its tables.
+    if tags.get("access") in ("customers", "permit") and tags.get("tourism") != "picnic_site":
+        return "closed"
+    if any(tags.get(k) in values for k, values in CLOSED_TO_PASSERS_BY.items()):
+        return "closed"
+    if any(tags.get(k) in values for k, values in GUESTS_ONLY.items()):
+        free = tags.get("fee") == "no" or run_by_the_public(tags)
+        return None if free or PUBLIC.search(tags.get("operator", "")) else "guests"
+    if tags.get("amenity") in ("university", "college"):
+        return "campus"
+    return None
+
+
+def is_park(tags: dict[str, str]) -> bool:
+    return tags.get("leisure") in ("park", "nature_reserve") or tags.get("boundary") in (
+        "protected_area",
+        "national_park",
+    )
 
 
 def run_by_the_public(tags: dict[str, str]) -> bool:
@@ -639,7 +715,7 @@ Ring = tuple[tuple[float, float], ...]
 class SecuredArea:
     """One outer ring of an area, with its holes."""
 
-    kind: str  # one of SECURED_KINDS or PRIVATE_KINDS, or "park"
+    kind: str  # one of SECURED_KINDS, PRIVATE_KINDS or STOP_KINDS, or a park
     outer: Ring
     holes: tuple[Ring, ...] = ()
 
@@ -678,17 +754,26 @@ def leave_out_secured(
 def leave_out_private(
     elements: list[Element], private: list[SecuredArea], parks: list[SecuredArea]
 ) -> tuple[list[Element], Counter]:
-    """The elements a rider may use, and how many were left out on private land, by kind."""
+    """The elements a rider may use, and how many were left out on private land or
+    where a rider could not just stop, by kind."""
     kinds = _kinds_around(elements, private)
-    parked = _kinds_around(elements, parks)
+    parked = _kinds_around(elements, parks)  # "park" for any; "public park" makes golf public
     kept: list[Element] = []
     left_out: Counter = Counter()
     for e in elements:
         around = kinds.get(e.osm, set())
-        if e.osm in parked:
+        if "public park" in parked.get(e.osm, set()):
             around = around - {"golf"}
-        # Its own tag is nearer the truth than the ground's; a shop is for its customers.
-        if not around or e.tags.get("access") in PUBLIC_ACCESS or is_bike_shop(e.tags):
+        if e.osm in parked:
+            around = around - {"guests"}
+        if not any(e.tags.get(k, "no") != "no" for k in ("indoor", "level", "room")):
+            around = around - {"campus"}
+        # Its own tag is nearer the truth than the ground's, but for a place with a gate.
+        if e.tags.get("access") in PUBLIC_ACCESS:
+            around = around & {"ticket"}
+        if repair_of(e.tags) is not None:
+            around = around - {"campus", "closed", "guests"}
+        if not around or is_bike_shop(e.tags):  # a shop is for its customers
             kept.append(e)
         else:
             left_out[min(around)] += 1
@@ -864,7 +949,7 @@ def from_document(doc: dict) -> list[Amenity]:
 
 def read_extract(path: Path) -> tuple[list[Amenity], Counter]:
     """Public water and restrooms in the extract, and how many secured areas and private land
-    left out, by kind."""
+    and other places a rider could not just stop left out, by kind."""
     import osmium
 
     others: list[Element] = []
@@ -936,7 +1021,9 @@ def read_extract(path: Path) -> tuple[list[Amenity], Counter]:
                 for kind, areas in (
                     (secured_kind(tags), secured),
                     (private_kind(tags), private),
-                    ("park" if shows_public_golf(tags) else None, parks),
+                    (stop_kind(tags), private),
+                    ("park" if is_park(tags) else None, parks),
+                    ("public park" if shows_public_golf(tags) else None, parks),
                 )
                 if kind is not None
             ]
@@ -1074,6 +1161,7 @@ def main(argv: list[str] | None = None) -> int:
         for where, group in (
             ("inside airports, military sites and prisons", SECURED_KINDS),
             ("on private land", PRIVATE_KINDS),
+            ("where a rider could not just stop", STOP_KINDS),
         ):
             counts = {k: left_out[k] for k in group if left_out[k]}
             kinds = ", ".join(f"{k} {n}" for k, n in counts.items()) or "none"

@@ -174,14 +174,7 @@ BY_BOAT = re.compile(
     re.I,
 )
 # Land and trails open to the public, by who runs them or what they are called.
-PUBLIC = re.compile(
-    r"\bnational (park|forest|preserve|seashore|recreation area|wildlife refuge)|park service|"
-    r"forest service|\busfs\b|\bfdacs\b|natural resources|department of|\bstate (park|forest)|"
-    r"\bcounty\b|\bparks\b|\bpark (authority|district)|recreation (&|and) parks|"
-    r"water management district|corps of engineers|conservancy|land (&|and) water trust|"
-    r"\btrail (club|council|conservancy|association)",
-    re.I,
-)
+PUBLIC = water.PUBLIC
 PUBLIC_LAND = re.compile(
     r"\b(national|state|county|regional) (historical )?(park|forest|preserve|seashore|"
     r"recreation area|reserve|natural area)|wildlife management area",
