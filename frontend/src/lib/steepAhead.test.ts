@@ -24,6 +24,10 @@ test("a long hill, or one that eases for a moment, is one warning; a later one i
   assert.equal(found(profile([...flat(2), ...steep, ...flat(STEEP_AGAIN_M / 30 + 3), ...steep])).length, 2);
 });
 
+test("one the ride starts on is not said, nor the rest of that hill", () => {
+  assert.deepEqual(steepDownhills({ profile: profile([-12, -12, -12, -12, -12, -12, 0, 0]) } as never), []);
+});
+
 test("no heights, or a gap in them, says nothing", () => {
   assert.deepEqual(found(null), []);
   const gap = profile([-12, -12, -12, -12]);

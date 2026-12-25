@@ -10950,7 +10950,8 @@ added; every figure below is our default, unmeasured.
 - **Steep downhills** (`steepAhead.ts`, the owner, 2026-12-25: "Yes, steep downhills only"): "In 500 feet, steep downhill.",
   said once as a road hazard is, where the elevation chart drops 10% or more on average over 120 m. Within 300 m of the
   last one's end it is the same hill (our default, unmeasured). Never on foot, nor for a climb, nor on
-  a named trail of 3 km or more (`GRADED_TRAIL_M`, our default): the heights there are the hillside's. On the turn card it is the small line only.
+  a named trail of 3 km or more (`GRADED_TRAIL_M`, our default): the heights there are the hillside's. On the turn card it is the small line only;
+  courses and cue sheets leave it out. Over about 60 km the profile is thinned, and some hills are missed.
 - **A missed turn, and the way back to a re-route's start** (`navigate.ts`): `RideState.missed` is the last turn
   while a sure fix is over half the off-route distance from the line near it; the card and the lock-screen card stay
   on that turn, with no distance, and the next turn's warning waits. Not where the rider's heading is the line's own past the turn (a wide road drawn

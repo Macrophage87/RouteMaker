@@ -195,7 +195,7 @@ function fromRide(cue: Cue): { type: CourseCueType; name: string; priority: numb
       // An Avoid-rated junction or a work zone is a danger cue and kept; a flagged crossing can go before a turn,
       // so it is a note: a danger cue is never dropped (PLAN.md).
       const kept = cue.source === "avoid" || cue.source === "workzone";
-      const name = cue.steep ? "Steep down" : street ? abbreviateStreet(street) : "Caution";
+      const name = street ? abbreviateStreet(street) : "Caution";
       return kept ? { type: "danger", name, priority: PROTECTED } : { type: "note", name, priority: cue.severity === "red" ? 2 : 1 };
     }
     case "busy":
@@ -340,7 +340,8 @@ export function routeCues(route: CompiledRoute, vias: readonly number[] = [], na
   const model = rideModel(route as RouteResponse, vias, names, new Map(), notes);
   const all: RouteCue[] = [{ type: "start", name: "Start", text: "Start.", atM: 0, street: named(model.stretches[0]?.street ?? null), priority: PROTECTED, kind: "start" }];
   for (const cue of model.cues) {
-    const made = fromRide(cue);
+    // A steep downhill is Ride's alone.
+    const made = cue.steep ? null : fromRide(cue);
     if (!made) continue;
     const atM = cue.kind === "end" ? model.lengthM : cue.atM;
     all.push({

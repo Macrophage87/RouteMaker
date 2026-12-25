@@ -31,7 +31,8 @@ export function steepDownhills({ profile, description }: Pick<RouteResponse, "pr
     const drop = height.slice(i, j + 1).includes(null) ? 0 : height[i]! - height[j]!;
     if (drop * 100 < STEEP_DOWN_PCT * (m[j] - m[i])) continue;
     if (graded.some((e) => e.from_m <= m[i] && m[i] < e.to_m)) continue;
-    if (m[i] - endM > STEEP_AGAIN_M) starts.push(m[i]);
+    // Not one the ride starts on: the rider sees it.
+    if (m[i] > 0 && m[i] - endM > STEEP_AGAIN_M) starts.push(m[i]);
     endM = m[j];
   }
   return starts;
