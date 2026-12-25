@@ -364,9 +364,9 @@ ES: dict[str, str] = {
         "Caminando, puede perder el de las {time} {source} ({vehicle}) y no sale otro en la"
         " próxima hora: salga antes o planifique otra forma de ir."
     ),
-    "You would miss the {time} {source} ({vehicle}): planned on the {next} {source} instead.": (
+    "You would miss the {time} {source} ({vehicle}): planned on the {next} {next_source} instead.": (
         "Perdería el de las {time} {source} ({vehicle}): se planifica con el de las {next}"
-        " {source}."
+        " {next_source}."
     ),
     "Ride the whole way": "En bicicleta todo el camino",
     "Bikeshare the whole way": "En bicicleta compartida todo el camino",
@@ -381,6 +381,7 @@ ES: dict[str, str] = {
     "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "Feriado: el Metro, con su horario de {day}; los demás, con el de feriado.",
     "Holiday: each system on its holiday timetable.": "Feriado: cada sistema, con su horario de feriado.",
     "Holiday, but live trains show Metro on its weekday timetable.": "Feriado, pero los trenes en vivo muestran el Metro con su horario laborable.",
+    "You would miss that trip: the best one left is shown.": "Perdería ese viaje: se muestra el mejor de los que quedan.",
     "The trip chosen is no longer scheduled: the quickest is shown.": (
         "El viaje elegido ya no está programado: se muestra el más rápido."
     ),

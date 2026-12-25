@@ -2010,6 +2010,8 @@ route endpoint's validator enforces - with an hour's `Cache-Control`, limited
 to 60 a minute per address (`core.ratelimit.COVERAGE`). The map greys out
 everything outside it. Its `properties.ride_types` says where the bikeshare and transit
 ride types show (docs/DEVELOPMENT.md); a newly loaded timetable's stops count within the hour.
+`properties.atv_trails` is false while the Mountain Bike graph served is older than
+`core.routing.ATV_FIRST_BUILD`, and the answer is then kept 5 minutes, not an hour.
 Should the region become a drawn polygon, the validator
 and this endpoint change together (`core.api.coverage_ring`).
 
@@ -10041,7 +10043,10 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   (the Sanibel Causeway, Skyline Drive), which must stay open. The table is swapped before the
   routers restart, so on the first map that marks them, Mountain Bike rides keep off real toll
   roads until the routers restart; after a rollback to a map that marks none, the ATV trails are
-  not kept off until they do. Restart them at once.
+  not kept off until they do. Restart them at once. While the graph served is older than that,
+  the switch says "Starts with the next map update." (`GET /api/coverage`'s
+  `properties.atv_trails`); it goes by itself after the swap, within 5 minutes, the next time
+  Ride settings opens.
   With the switch on they may be ridden. A link with `atv=1` opened in Go plans with it on,
   though Go shows no switch; the hazard warning still shows. Loop shapes, Reach and the nearest
   places plan with it off. Every ATV-mapped path (`restricted_areas.atv_trail`) carries the

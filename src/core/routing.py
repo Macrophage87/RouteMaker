@@ -340,6 +340,24 @@ ATV_LOOK_S = 2.0
 ATV_FIRST_BUILD = "20261225T010000Z"
 
 
+def _too_old_for_atv(build: str) -> bool:
+    return build < ATV_FIRST_BUILD
+
+
+def atv_trails_ready() -> bool | None:
+    """Whether the Mountain Bike graph served is new enough for the "ATV trails" switch to do
+    anything (GET /api/coverage, for the line by the switch); None where it cannot be told."""
+    from core.models import ValhallaUpstream
+
+    try:
+        rows = ValhallaUpstream.objects.filter(variant=ATV_GRAPH)
+        build = rows.values_list("build_id", flat=True).first()
+    except Exception:  # noqa: BLE001 - the coverage answer must not fail over it
+        logger.warning("the Mountain Bike graph's build could not be read", exc_info=True)
+        return None
+    return not _too_old_for_atv(build) if build else None
+
+
 def _atv_marked() -> bool:
     """Whether the live map marks ATV trails, so that its Mountain Bike graph's toll edges are
     those trails and nothing else. The rebuild writes `bike_access_reason = 'atv'` from the same
@@ -376,7 +394,7 @@ def _read_atv_marked(schema: str) -> bool:
     if oid is None:
         return False
     # The served graph's own age settles it with no look at the table, which could run out of time.
-    if build and build < ATV_FIRST_BUILD:
+    if build and _too_old_for_atv(build):
         return False
     known = _atv_tables.get(schema)
     if known is not None and known[0] == oid:

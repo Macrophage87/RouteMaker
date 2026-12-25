@@ -2682,6 +2682,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
   "ATV trails": "เส้นทาง ATV",
   "Shared with ATVs and dirt bikes; a permit may be required.": "ใช้ร่วมกับรถ ATV และรถวิบาก อาจต้องมีใบอนุญาต",
+  "Starts with the next map update.": "เริ่มใช้เมื่ออัปเดตแผนที่ครั้งหน้า",
   "Cross them square on, a wheel can drop into the groove.": "ข้ามแบบตั้งฉาก ล้ออาจตกลงไปในร่อง",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "เครื่องหมายเส้นทางสีแดง",

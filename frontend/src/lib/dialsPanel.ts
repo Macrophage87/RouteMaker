@@ -241,6 +241,8 @@ export const ATV_TRAILS_LABEL = (): string => t("ATV trails");
 /** The (i) button's subject, in English: InfoButton words it in the page's language. */
 export const ATV_TRAILS_ABOUT = "ATV trails";
 export const ATV_TRAILS_INFO = (): string => t("Shared with ATVs and dirt bikes; a permit may be required.");
+/** By the switch, while the live map is too old for it (lib/atvTrails.ts). */
+export const ATV_TRAILS_WAIT = (): string => t("Starts with the next map update.");
 
 /** OWNER-DECISIONS 463b: checked is roads only. The link and API keep `trailsoff` / `trails_off`. */
 export const TRAILS_OFF_LABEL = (): string => t("Keep to roads, not trails");

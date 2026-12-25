@@ -3378,6 +3378,7 @@ export const ES: Readonly<Record<string, string>> = {
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
   "ATV trails": "Senderos para ATV",
   "Shared with ATVs and dirt bikes; a permit may be required.": "Compartidos con ATV y motos de tierra; puede requerirse un permiso.",
+  "Starts with the next map update.": "Empieza con la próxima actualización del mapa.",
   "Cross them square on, a wheel can drop into the groove.": "Crúcelos en ángulo recto, una rueda puede caer en la ranura.",
   // Trip options, legs, alerts and steps, a line each (BikeshareOptions.tsx, TransitSummary.tsx, TransitAlerts.tsx; 2026-12-24; needs a native check).
   "Planned": "Elegida",

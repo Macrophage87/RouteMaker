@@ -2682,6 +2682,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
   "ATV trails": "Đường mòn ATV",
   "Shared with ATVs and dirt bikes; a permit may be required.": "Dùng chung với xe ATV và xe máy địa hình; có thể cần giấy phép.",
+  "Starts with the next map update.": "Bắt đầu từ lần cập nhật bản đồ tới.",
   "Cross them square on, a wheel can drop into the groove.": "Băng qua vuông góc, bánh xe có thể lọt vào rãnh.",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "Dấu đường mòn màu đỏ",
