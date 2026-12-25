@@ -95,7 +95,7 @@ function answer(p: FullPlan): RouteResponse {
   return { preset: p.preset, distance_m: 9000, duration_s: 1800, climb_m: 50, descent_m: 50, attribution: [], geometry: { type: "LineString", coordinates: line }, dials } as unknown as RouteResponse;
 }
 const blank = Object.fromEntries(SETTINGS.map((k) => [k, undefined]));
-const NEXT: Partial<Record<PresetId, PresetId>> = { "mountain-bike": "gravel", cargo: "tandem", trailmaxxing: "default", "mass-ride": "group-ride", bikeshare: "rebalance", "bikeshare-transit": "bikeshare", rebalance: "bikeshare" };
+const NEXT: Partial<Record<PresetId, PresetId>> = { "mountain-bike": "gravel", cargo: "tandem", trailmaxxing: "default", "mass-ride": "group-ride", bikeshare: "rebalance", "bikeshare-transit": "bikeshare", "bike-transit": "default", rebalance: "bikeshare" };
 const reopened = (hash: string) => flat(savedOpening(hash).plan);
 
 const CARRIERS: Record<string, (p: FullPlan) => Kept | null | Promise<Kept>> = {

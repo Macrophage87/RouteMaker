@@ -32,7 +32,10 @@ export interface Dials {
   when: When | null;
   /** Cargo Bike only. */
   carrying: Carrying | null;
-  /** Cargo Bike only: electric assist (e-bike rules, a faster pace, the same hills start). */
+  /**
+   * Cargo Bike (e-bike rules, a faster pace, the same hills start) and Own bike + transit (its bike legs as the E-bike
+   * ride type's: 15 mph, its hills start): electric assist.
+   */
   assist: boolean;
   /**
    * "Keep to roads, not trails" (OWNER-DECISIONS 463, 463b; 2026-09-26, "Every type,
@@ -116,7 +119,7 @@ export interface Dials {
    * mtbPreferredOf), so an older link with only the hardest level plans as it did.
    */
   mtbPreferred?: number;
-  /** Bikeshare only: the bike. Absent is classic. */
+  /** The share-bike ride types only (`offersBike`): the bike. Absent is classic; Bikeshare + transit's is said only as an e-bike. */
   bike?: Bike;
   /**
    * Bikeshare e-bike only (OWNER-DECISIONS 244): end outside a dock, at the destination, where
@@ -250,7 +253,7 @@ interface Start {
   carrying?: Record<Carrying, number>;
   /** Mass Ride's traffic slider is locked at the most direct roadway (owner, 2026-09-27). */
   stressMax?: number;
-  /** Cargo Bike offers electric assist. */
+  /** An e-bike is offered: Cargo Bike's and Own bike + transit's electric assist, the share-bike types' bike choice. */
   assist?: boolean;
 }
 
@@ -305,8 +308,8 @@ export const STARTS: Record<PresetId, Start> = {
   // v0.7.0 Novice and Nervous: the top of the traffic slider, hills at Cargo's gentle -60 (core.presets NOVICE_HILLS).
   novice: { stress: 100, hills: -60, seek: true },
   // The transit ride types' bike legs start as Default's own bike and Bikeshare's classic (core.presets).
-  "bike-transit": { stress: 70, hills: 0, seek: true },
-  "bikeshare-transit": { stress: 80, hills: -60, seek: true },
+  "bike-transit": { stress: 70, hills: 0, seek: true, assist: true },
+  "bikeshare-transit": { stress: 80, hills: -60, seek: true, assist: true },
   // Walk and Walk + 🚆🚌 (2026-11-02) ride nothing: Bikeshare + 🚶🚆🚌's start, never used (core.presets ON_FOOT_PRESETS).
   walk: { stress: 80, hills: -60, seek: true },
   "walk-transit": { stress: 80, hills: -60, seek: true },
@@ -491,8 +494,13 @@ export function trailsAreOff(preset: PresetId, dials: Pick<Dials, "trailsOff">):
 }
 
 export function offersAssist(preset: PresetId): boolean {
-  // Bikeshare's assist is its bike choice, not Cargo Bike's toggle.
-  return STARTS[preset].assist === true && !usesBikeshare(preset);
+  // A share bike's assist is its bike choice, not Cargo Bike's toggle.
+  return STARTS[preset].assist === true && !offersBike(preset);
+}
+
+/** Own bike + transit's hills start with electric assist: the E-bike ride type's (core.presets transit_hills). */
+export function assistHills(preset: PresetId, assist: boolean): number {
+  return STARTS[assist && preset === "bike-transit" ? "ebike" : preset].hills;
 }
 
 /**
@@ -503,7 +511,7 @@ export function offersAssist(preset: PresetId): boolean {
 export const BIKESHARE_HILLS: Record<Bike, number> = { classic: -60, ebike: -20 };
 
 export function offersBike(preset: PresetId): boolean {
-  return usesBikeshare(preset);
+  return usesBikeshare(preset) || preset === "bikeshare-transit";
 }
 
 export function isBike(value: unknown): value is Bike {
@@ -583,11 +591,12 @@ export function startDials(
     // Electric assist does not soften the hills start: a heavy cargo bike's
     // motor rarely cancels a climb (the owner, 2026-09-27). Bikeshare's e-bike does:
     // hills barely count on it.
-    hills: chosen ? BIKESHARE_HILLS[chosen] : start.hills,
+    hills: chosen ? BIKESHARE_HILLS[chosen] : assistHills(preset, assist),
     when,
     carrying: load,
     assist: offersAssist(preset) && assist,
-    ...(chosen ? { bike: chosen } : {}),
+    // Bikeshare + transit names only an e-bike: its classic plan is asked for, linked and kept as it always was.
+    ...(chosen && !(chosen === "classic" && isTransit(preset)) ? { bike: chosen } : {}),
   };
 }
 
@@ -613,8 +622,8 @@ export function fitDials(preset: PresetId, dials: Partial<Dials>): Dials {
     carrying: start.carrying,
     assist: start.assist,
     ...(start.bike ? { bike: start.bike } : {}),
-    // Only an e-bike can end outside a dock, and never on Rebalance Ride (it ends where a bike is needed).
-    ...(start.bike === "ebike" && dials.ending === "outside_dock" && preset !== "rebalance" ? { ending: "outside_dock" as const } : {}),
+    // Only an e-bike can end outside a dock, and never on Rebalance Ride (it ends where a bike is needed) or beside transit.
+    ...(start.bike === "ebike" && dials.ending === "outside_dock" && preset === "bikeshare" ? { ending: "outside_dock" as const } : {}),
     ...(dials.trailsOff === true ? { trailsOff: true } : {}),
     // The Surface setting (lib/surface.ts): Paved only or Easy MTB trails, never both (Paved only wins).
     ...(offersPaved(preset) && dials.paved === true ? { paved: true } : {}),

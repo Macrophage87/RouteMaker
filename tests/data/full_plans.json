@@ -60,10 +60,18 @@
     {
       "preset": "bikeshare-transit",
       "points": [[-77.0317,38.9076],[-77.0402,38.9215]],
-      "dials": {"stress":60,"hills":0,"when":"weekend","carrying":null,"assist":false,"transitOption":"metro-a03>metro-a06","noviceLegs":true,"noviceHop":[[-77.035,38.91],[-77.038,38.918]],"party":3},
-      "link": "#q=jol2OwkvtHj1B82C&preset=bikeshare-transit&v=2&stress=60&hills=0&when=weekend&novice=1&party=3",
-      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215]],"preset":"bikeshare-transit","stress":60,"hills":0,"when":"weekend","transit_option":"metro-a03>metro-a06","novice_legs":true,"novice_hop":[[-77.035,38.91],[-77.038,38.918]],"party":3},
+      "dials": {"stress":60,"hills":0,"when":"weekend","carrying":null,"assist":false,"bike":"ebike","transitOption":"metro-a03>metro-a06","noviceLegs":true,"noviceHop":[[-77.035,38.91],[-77.038,38.918]],"party":3},
+      "link": "#q=jol2OwkvtHj1B82C&preset=bikeshare-transit&v=2&stress=60&hills=0&when=weekend&novice=1&bike=ebike&party=3",
+      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215]],"preset":"bikeshare-transit","stress":60,"hills":0,"when":"weekend","bike":"ebike","transit_option":"metro-a03>metro-a06","novice_legs":true,"novice_hop":[[-77.035,38.91],[-77.038,38.918]],"party":3},
       "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"default","stress":60,"hills":0,"when":"weekend","party":3}
+    },
+    {
+      "preset": "bike-transit",
+      "points": [[-77.0317,38.9076],[-77.0402,38.9215]],
+      "dials": {"stress":60,"hills":0,"when":"weekend","carrying":null,"assist":true},
+      "link": "#q=jol2OwkvtHj1B82C&preset=bike-transit&v=2&stress=60&hills=0&when=weekend&assist=1",
+      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215]],"preset":"bike-transit","stress":60,"hills":0,"when":"weekend","assist":true},
+      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"default","stress":60,"hills":0,"when":"weekend","assist":true}
     },
     {
       "preset": "rebalance",
