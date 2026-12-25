@@ -4062,6 +4062,8 @@ export function App() {
   const commitDials = (next: Dials) => {
     const said = loopChangeSaid({ preset, dials }, { preset, dials: next }, points.length);
     if (said) announce(said);
+    // Account settings that arrive after this leave the rider's sliders alone.
+    rideTouched.current = true;
     setDials(next);
     noteReplan(preset, null);
   };

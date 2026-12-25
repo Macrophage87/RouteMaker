@@ -2,8 +2,9 @@
 // sense at the trip's start left out; Settings, the climb figure and Start ride in reach. The place is never sent.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { act } from "react";
 import { openApp, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
-import { choose, click } from "./testSupport/render.ts";
+import { choose, click, type } from "./testSupport/render.ts";
 
 const BOX = { type: "Polygon", coordinates: [[[-80, 37], [-76, 37], [-76, 40], [-80, 40], [-80, 37]]] };
 /** Bikeshare and transit round DC alone. */
@@ -127,6 +128,30 @@ test("Go starts on an e-bike type and a starred one survive a reload; My Go keep
   // As stored before these types: the regular one, no motor.
   const old = await openApp({ mode: "go", stored: { "routemaker.my-go": '{"home":null,"ride":"bike-transit"}' }, answer: site() });
   await old.until(() => old.all("button", "Ride type Own bike plus train or bus")[0]);
+});
+
+test("a slider moved in Go stays where it is when the account's settings arrive late", async () => {
+  let reads = 0;
+  const answer = site((path, body) => {
+    if (path === "/api/me") return { signed_in: true };
+    if (path === "/api/me/go") return { home: null, ride: "gravel" };
+    if (path !== "/api/me/settings" || body) return undefined;
+    reads += 1;
+    return reads === 1 ? new Response("", { status: 503 }) : { settings: { v: 1, climbs: true } };
+  });
+  const page = await openApp({ answer });
+  await press(page, "Ride type Gravel");
+  await page.until(() => popup(page));
+  await click(page.container.querySelector("#sheet-ride .ride-popup-foot button:last-child")!);
+  const hills = await page.until(() => page.container.querySelector<HTMLInputElement>('[data-dial="hills"] input'));
+  const moved = "3";
+  await type(hills, moved);
+  await act(async () => void hills.dispatchEvent(new window.Event("pointerup", { bubbles: true }) as unknown as Event));
+  assert.equal(hills.value, moved);
+  window.dispatchEvent(new window.Event("focus"));
+  await page.until(() => reads > 1);
+  await page.wait(200);
+  assert.equal(page.container.querySelector<HTMLInputElement>('[data-dial="hills"] input')!.value, moved);
 });
 
 test("a star pressed is saved to the account", async () => {

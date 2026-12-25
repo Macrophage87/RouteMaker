@@ -6559,11 +6559,12 @@ puts it, at most two presses away.
   `EBIKE_RIDES`): `bike-transit:ebike`, `bikeshare:ebike`, `bikeshare-transit:ebike` and `rebalance:ebike` are the regular
   ride type with its motor on (`assist`, or `bike: "ebike"`), so requests, links, saved routes, GPX files and own ride types
   keep their formats, and the server knows none of these ids. `rideIdOf(preset, dials)` is the type in use, `partsOf(id)`
-  the way back, `lib/dials.ts` `rideStart(id)` its start. Every picker lists `RIDES`; Ride settings have no motor choice but
-  Cargo's Electric assist. Favorites keep these ids as they are (an older app skips one it does not know, and leaves it
-  out of the list it next saves). Go starts on one as My Go's regular `ride` plus the word `ebike` in the own ride
+  the way back, `lib/dials.ts` `rideStart(id)` its start. Every picker lists `RIDES`, but Add GPX's question, which
+  has the regular types only; Ride settings have no motor choice but
+  Cargo's Electric assist. Favorites keep these ids as they are (an older app skips one it does not know). Go starts on one as My Go's regular `ride` plus the word `ebike` in the own ride
   type's slot (`goOwn`, `lib/ownRideTypes.ts` `setGoRide`): an older app finds no own type by that name and starts on
-  the regular one. Load route's rows name them by the `ebike` field of `GET /api/me/routes` and `/api/me/drafts`.
+  the regular one. An older app open on the same account also saves its settings without them, which clears a starred e-bike type,
+  and Go's start on one, on every device. Load route's rows name them by the `ebike` field of `GET /api/me/routes` and `/api/me/drafts`.
 - **Go's start** (the owner, 2026-10-11: "in go, make the current location the starting
   location by default"; `lib/appMode.ts` `shouldAskGoStart`, `goStartLine`, `goRouteStart`):
   when Go opens with an empty plan, App asks for the location once (through Use my location's

@@ -2927,11 +2927,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No GPS signal: cues paused.": "Không có tín hiệu GPS: tạm dừng chỉ dẫn.",
   "Not logged: you are off the route.": "Chưa ghi: bạn đang ở ngoài lộ trình.",
   // ---- The e-bike ride types (2026-12-25; machine-drafted) ----
-  "My e-bike": "Xe điện của tôi",
+  "My e-bike": "Xe đạp điện của tôi",
   "My e-bike with transit": "Xe đạp điện của tôi cùng tàu, xe buýt",
   "Bikeshare e-bike": "Xe đạp điện chia sẻ",
   "Bikeshare e-bike with transit": "Xe đạp điện chia sẻ cùng tàu, xe buýt",
-  "Own E-bike + 🚆🚌": "Xe điện riêng + 🚆🚌",
+  "Own E-bike + 🚆🚌": "Xe đạp điện riêng + 🚆🚌",
   "Own e-bike plus train or bus": "Xe đạp điện riêng cùng tàu hoặc xe buýt",
   "Your e-bike plus a train or bus.": "Xe đạp điện của bạn cùng tàu hoặc xe buýt.",
   "Bikeshare e-bike plus walk, train or bus": "Xe đạp điện chia sẻ cùng đi bộ, tàu hoặc xe buýt",

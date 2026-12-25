@@ -4175,7 +4175,7 @@ const MARKER_CLASSES = [
   "spot-here", "spot-pin", "spot-pin spot-pin-named", "rated-map-dot",
 ];
 // ---- 23. Bikeshare (FOLLOWUP-BIKESHARE, OWNER-DECISIONS 243-245, 301) ----
-if (mine(17)) {
+if (mine(16)) {
   const link = (bike, ending = "") => `#p=-77.04000,38.91000;-77.01000,38.89000&preset=bikeshare&v=2&stress=80&hills=${bike === "ebike" ? -20 : -60}&bike=${bike}${ending}`;
   const p = await open({ route: S_BIKESHARE, hash: link("classic") });
   await openRide(p);
@@ -4771,9 +4771,9 @@ if (mine(11)) {
     return { cards: d.querySelectorAll('.ride-type-card > button:not(.ride-fav)').length, said: k?.textContent, title: document.activeElement?.textContent }; })()`);
   await p.eval("document.querySelector('dialog.ride-types [aria-label=\"Back to Ride type\"]').click(); true");
   await sleep(300);
-  check("kids: the ride-type dialog is modal with the ten commute tiles, Calm among them", offered.open && offered.modal && offered.tiles === 10 && offered.kids, JSON.stringify(offered));
+  check("kids: the ride-type dialog is modal with the thirteen commute tiles, Calm among them", offered.open && offered.modal && offered.tiles === 13 && offered.kids, JSON.stringify(offered));
   check("kids: What each does lists every ride type with its words, its title focused",
-    words.cards === 21 && /^Calm\s*For riders new to traffic\./.test(words.said ?? "") && words.title === "What each does", JSON.stringify(words));
+    words.cards === 25 && /^Calm\s*For riders new to traffic\./.test(words.said ?? "") && words.title === "What each does", JSON.stringify(words));
   check("kids: its card is a toggle button, not pressed while another ride type is in use", offered.pressed === "false", JSON.stringify(offered.pressed));
   await p.eval(`${kidsCard}.setAttribute('data-kids', ''); true`);
   const card = await axNode(p, "button[data-kids]");
@@ -5188,7 +5188,7 @@ if (mine(17)) {
   await sleep(400);
   const rideSheet = await p.eval(`(() => { const sheet = document.getElementById('sheet-ride'); const all = [...sheet.querySelectorAll('button')].filter((x) => x.getClientRects().length);
     const foot = sheet.querySelector('.ride-popup-foot').getBoundingClientRect();
-    return { shown: !sheet.hidden, tiles: [...sheet.querySelectorAll('.ride-tile')].map((x) => x.getAttribute('aria-label') ?? [...x.querySelectorAll('.ride-tile-name, .ride-tile-name :not([aria-hidden=true])')].at(-1).textContent.trim()), pressed: [...sheet.querySelectorAll('.ride-tile[aria-pressed=true]')].map((x) => x.textContent.trim()),
+    return { shown: !sheet.hidden, tiles: [...sheet.querySelectorAll('.ride-tile')].map((x) => x.getAttribute('aria-label') ?? (() => { const n = x.querySelector('.ride-tile-name').cloneNode(true); n.querySelectorAll('[aria-hidden=true]').forEach((e) => e.remove()); return n.textContent.trim(); })()), pressed: [...sheet.querySelectorAll('.ride-tile[aria-pressed=true]')].map((x) => x.textContent.trim()),
       small: all.filter((x) => x.getBoundingClientRect().height < 44 || x.getBoundingClientRect().width < 44).map((x) => x.textContent.trim()), onScreen: foot.bottom <= innerHeight, focus: document.activeElement?.tagName }; })()`);
   check("go: the ride type popup has the thirteen commute types on one screen, the one in use pressed, transit ones named in words, 44 px each, its heading focused",
     rideSheet.shown && JSON.stringify(rideSheet.tiles) === JSON.stringify(["Everyday", "Calm", "Direct", "E-bike", "Cargo", "Bikeshare", "Bikeshare e-bike", "Walk", "My bike with transit", "My e-bike with transit", "Bikeshare with transit", "Bikeshare e-bike with transit", "Walk with transit"]) &&
