@@ -155,13 +155,8 @@ export function anywayLabel(why: CheckFor): string {
   return why === "download" ? t("Download anyway") : why === "save" ? t("Save anyway") : t("Ride it anyway");
 }
 
-/** One sentence under the heading, by what the check was for. */
-export function closureLead(why: CheckFor, onFoot = false): string {
-  // No Reroute on a run or walk (Run release review S4): the lead does not offer one.
-  if (onFoot) return t("Closures on this route now.");
-  if (why === "download") return t("Closures in force now that the file's line runs along. Reroute first, or download it as it is.");
-  if (why === "save") return t("Closures in force now that this route runs along. Reroute first, or save it as it is.");
-  // At Start ride the route may have been planned a moment ago: it says what is so, not when it was planned (P11).
+/** A saved route's note where a closure is on it (App.tsx). */
+export function closureLead(_why: CheckFor): string {
   return t("Closures on this route now.");
 }
 
@@ -242,10 +237,10 @@ export function spliceDetours<V extends readonly number[]>(full: readonly V[], s
 
 /** Said once a reroute is done (the line is not drawn anew until then). `busy`: some were not answered, so not "no way". */
 export function reroutedSaid(count: number, failed: number, busy = false): string {
-  if (failed && busy) return failed === count ? "The planner is busy; the route is as it was. Try again soon." : `Rerouted around ${count - failed} of ${count} closures; the planner was busy for the rest.`;
-  if (failed === count) return "No way round the closures was found; the route is as it was.";
+  if (failed && busy) return failed === count ? "Planner busy. Route unchanged. Try again soon." : `Rerouted around ${count - failed} of ${count} closures. Planner busy for the rest.`;
+  if (failed === count) return "No way round the closures was found. Route unchanged.";
   const done = count - failed;
   return failed
-    ? `Rerouted around ${done} of ${count} closures; no way round the others was found.`
-    : `Rerouted around ${count === 1 ? "the closure" : `the ${count} closures`}; the rest of the route is unchanged.`;
+    ? `Rerouted around ${done} of ${count} closures. No way round the rest was found.`
+    : `Rerouted around ${count === 1 ? "the closure" : `the ${count} closures`}. The rest is unchanged.`;
 }

@@ -692,6 +692,15 @@ def agent_reads(area: str) -> bool:
     )
 
 
+def _agent_covers(area: str, points) -> bool:
+    """`agent_reads` for the ride: in the home area, whose joined areas have pages of their own,
+    for a part of it `points` are in. A new one has none until level 4 (docs/OPERATIONS.md)."""
+    if area != coverage.HOME:
+        return agent_reads(area)
+    parts = {coverage.joined_area_of(p[0], p[1]) or coverage.HOME for p in points}
+    return any(agent_reads(part) for part in parts)
+
+
 def _own_feed(area: str, points) -> bool:
     if area != coverage.HOME:
         return area in SOURCE_AREAS.values()
@@ -701,16 +710,16 @@ def _own_feed(area: str, points) -> bool:
 
 def unsourced(points) -> bool:
     """Whether the map area `points` are in has no closure source of its own, not even the
-    closure agent's pages (`agent_reads`)."""
+    closure agent's pages (`_agent_covers`)."""
     area = _area_of(points)
-    return area is not None and not _own_feed(area, points) and not agent_reads(area)
+    return area is not None and not _own_feed(area, points) and not _agent_covers(area, points)
 
 
 def pages_only(points) -> bool:
     """Whether the map area `points` are in has its closures from the closure agent's pages
-    alone (`agent_reads`), with no work-zone feed of its own."""
+    alone (`_agent_covers`), with no work-zone feed of its own."""
     area = _area_of(points)
-    return area is not None and not _own_feed(area, points) and agent_reads(area)
+    return area is not None and not _own_feed(area, points) and _agent_covers(area, points)
 
 
 def plan_zones(
@@ -1603,10 +1612,10 @@ AREA_EFFECT_TEXT = {
     # The card says "Road closed" once, in its heading (P11).
     rules.CLOSED: "Routes go round it.",
     rules.UNKNOWN: (
-        "Every lane closed; the agency does not say whether bicycles can pass. Routes go round it."
+        "Every lane closed. The agency does not say if bikes can pass. Routes go round it."
     ),
-    rules.LANE: "The bike lane is blocked here; the road stays open.",
-    rules.PENALTY: "Construction: still rideable, with care. Routes count it as slower.",
+    rules.LANE: "Bike lane blocked, road open.",
+    rules.PENALTY: "Still rideable, with care. Routes count it as slower.",
 }
 
 
@@ -1804,8 +1813,8 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
         _entry(p, scale, stale=plan.status.get(p.zone.source) == STALE, note=note(p.zone))
         for p in passages
     ]
-    # Where this route leaves the standard way for a closure it goes round (v0.8.2): "Oak
-    # Street marked closed. Detour posted.", a hazard Ride says as the two lines part.
+    # Where this route leaves the standard way for a closure it goes round (v0.8.2): "Going
+    # around a closure on Oak Street.", a hazard Ride says as the two lines part.
     if plan.through is not None and plan.affecting:
         standard = _trip_line(plan.through)
         on_standard = [

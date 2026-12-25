@@ -5,12 +5,14 @@
  * and the stop to get off are said through the ride's outputs, never by this card.
  */
 import { Fragment, useEffect, useState } from "react";
-import { boardingGroups, lineBadge, liveNextText, moreStopsText, type LiveTrain, onBoardCardRows, onBoardSecondsLeft, onBoardSecondsTo, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./lib/onBoard.ts";
+import { boardingGroups, lineBadge, moreStopsText, onBoardCardRows, onBoardSecondsLeft, onBoardSecondsTo, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./lib/onBoard.ts";
+import { liveNextText, type LiveTrain } from "./lib/liveBoarding.ts";
 import { arrivalClock } from "./lib/arrival.ts";
 import { formatDuration } from "./lib/format.ts";
 import { formatDurationSpoken } from "./lib/spokenFigures.ts";
 import { t } from "./lib/i18n.ts";
-import { requestStationTimes, TIMES_TTL_MS } from "./lib/stationTimes.ts";
+import { ridesHidden } from "./lib/nativeShell.ts";
+import { arrivalTrains, requestStationTimes, TIMES_TTL_MS } from "./lib/stationTimes.ts";
 import { boardingNext, type BoardingNext } from "./lib/transitCard.ts";
 
 export function OnBoardCard({ leg, state }: { leg: OnBoardLeg; state: OnBoardState }) {
@@ -102,24 +104,32 @@ export function BoardingCard({
   // The minutes to a timed departure, kept current.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!departure && leg.bus) return;
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(timer);
-  }, [departure, leg.bus]);
-  // WMATA's live next trains at the boarding station, read again every TIMES_TTL_MS while waiting (Stephen,
-  // 2026-11-03: "Show the next train though"); none for a bus or another system, which keep the plan's times.
+  }, []);
+  // The live next trains or buses at the boarding stop, read again every TIMES_TTL_MS while waiting (Stephen,
+  // 2026-11-03: "Show the next train though"): WMATA's at a Metro station, else the agency's live arrivals where it
+  // publishes them; the plan's times where there are none, and for a commuter train or a ferry.
   const [live, setLive] = useState<{ trains: readonly LiveTrain[]; asOf: string | null }>({ trains: [], asOf: null });
   const at = leg.stops[0]?.point;
   useEffect(() => {
-    if (leg.bus || !at) return;
+    if (leg.commuter || leg.ferry || !at) return;
+    const system = leg.system;
     let gone = false;
     // A failed read keeps the last good one, which counts down until it is too old (liveForBoarding).
-    const read = () =>
-      void requestStationTimes(at).then((times) => {
-        if (!gone && times?.live) setLive({ trains: times.live.trains, asOf: times.live.as_of });
+    const read = () => {
+      const asked = new Date().toISOString();
+      void requestStationTimes(at, { bus: leg.bus }).then((times) => {
+        if (gone || !times) return;
+        if (system && system !== "Metro") {
+          const trains = arrivalTrains(times, system, leg.bus);
+          if (trains.length > 0) setLive({ trains, asOf: asked });
+        } else if (!leg.bus && times.live) setLive({ trains: times.live.trains, asOf: times.live.as_of });
       });
-    // Not while the page is hidden (a phone in a pocket on the platform): nothing reads the answers till it shows.
-    const shown = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+    };
+    // Hidden, only in the phone app, whose lock screen shows the answer ("Can the lock screen card also show time till
+    // next train or bus", the owner, 2026-12-24); in a browser nothing shows it till the page does.
+    const shown = () => document.visibilityState !== "hidden" || ridesHidden();
     const readShown = () => {
       if (shown()) read();
     };
@@ -132,7 +142,7 @@ export function BoardingCard({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", readShown);
     };
-  }, [leg.bus, at?.[0], at?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps -- the station's place
+  }, [leg.bus, leg.commuter, leg.ferry, leg.system, at?.[0], at?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps -- the station's place
   const groups = boardingGroups(leg.trains?.length ? leg.trains : [{ line: leg.line, toward: leg.toward }], off);
   // The next two trains that make the ride, each named by its line; else the plan's times.
   const shown = boardingNext(leg, departure, live, now);
@@ -162,11 +172,14 @@ export function BoardingCard({
         ))}
       </ul>
       <dl className="boarding-rows">
+        {/* The stop or station to board at. */}
+        <dt>{t("From")}</dt>
+        <dd>{leg.stops[0].name}</dd>
         <dt>{t("Get off")}</dt>
         <dd>{off}</dd>
         {first ? (
           <>
-            <dt>{t("Next train")}</dt>
+            <dt>{leg.bus ? t("Next bus") : t("Next train")}</dt>
             <dd>
               <LiveTrainLine train={first} />
             </dd>
@@ -183,7 +196,7 @@ export function BoardingCard({
           <>
             {next && (
               <>
-                <dt>{leg.bus ? t("Next bus") : t("Next train")}</dt>
+                <dt>{leg.bus ? t("Next bus") : leg.ferry ? t("Next ferry") : t("Next train")}</dt>
                 <dd>{next}</dd>
               </>
             )}

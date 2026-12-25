@@ -320,15 +320,15 @@ transit) from a start and an end only {c("rm_mcp_server")}. Rebalance Ride takes
 <ul>
 <li>Systems: Metro and Metrobus {c("wmata")}, MARC, Light RailLink and Metro SubwayLink {c("mta")},
 VRE {c("vre")}, Pittsburgh's light rail and inclines, and the buses of about 50 more agencies,
-Baltimore to Richmond, Pittsburgh and Southwest Florida (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">the list</a>). Own Bike + transit skips systems that bar bikes; where an agency
-states no rule, the plan says "Ask the driver about bikes."</li>
+Baltimore to Richmond, Pittsburgh and Southwest Florida (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
+on a trip that parks yours first; where an agency states no rule, the plan says "Ask the driver about bikes."</li>
 <li>On a trip leaving now, each Metro step boards the next train WMATA predicts on its line and
 direction that you can reach the station in time for. Metrobus steps on the chosen trip board their
 next predicted bus. Those departures say "live"; the time on board stays the timetable's. A step with
 no prediction you can catch keeps its timetable time and says "scheduled". Every other system is
 always scheduled. The plan's total reads "Door-to-door time, with live departures".</li>
-<li>In Go, the trip's first screen names the first boarding, such as "Board the Red Line at 10:29 AM", with WMATA's
-next trains where it has them. How it compares with riding the whole way shows there only where riding is quicker.</li>
+<li>In Go, the trip's first screen has a row for each leg, such as "Red Line to Metro Center, every 6 min", the first
+train's with WMATA's next departures where it has them. How it compares with riding the whole way shows there only where riding is quicker.</li>
 <li>Live Metro data also changes which trips are offered and their order. With Own Bike + transit, a trip that takes your bike
 through a station WMATA reports closed is dropped, unless every trip would be. A street elevator out at a station with no working spare, or a platform elevator out,
 moves the trip down the list as if it took 15 minutes longer (owner's choice), without changing its time, and the trip
@@ -349,7 +349,10 @@ more is said with the new arrival time. The 2 and 3 minutes are our defaults, no
 counting against a trip, and ranked again once the chosen trip is routed. Each trip says how far you
 would ride on busy roads, which is why the list is not always in strict time order.</li>
 <li>Every Metro station takes a bike; steps say "by the elevator" only where an elevator is known.
-Metro is not used on days when bikes are not allowed on trains, such as July 4.</li>
+On days when bikes are not allowed on Metro, such as July 4, the bike is not taken on it.</li>
+<li>Where a train or bus takes no bike, one trip may park yours at the station, marked "No bikes on this train". You walk
+or take a bikeshare bike at the other end. It shows only when quicker than trips that take the bike, and ranks as if 10
+minutes longer.</li>
 <li>With a bike, a start, stop or end you put at a Metro or MARC station moves to the station's elevator, or where none is known its entrance,
 quickest to ride to from where that leg comes from, not the far side of the tracks. If that moves your
 point, the app says so, and Undo puts it back. An elevator you tap on the map stays where you put it.</li>
@@ -361,7 +364,7 @@ escalators are closed to bikes. An unnamed walkway that OpenStreetMap opens to b
 that reaches a rail platform in service is walked too, not ridden or drawn as a bike path:
 at Kensington's MARC station, the ramp to the platform, the crossing over the tracks and the walkways by the
 station building.</li>
-<li>Own Bike + transit never leaves the bike. Bikeshare + transit docks the shared bike before you
+<li>Own Bike + transit takes the bike all the way, unless a trip says to park it. Bikeshare + transit docks the shared bike before you
 board.</li>
 </ul>
 </div></details>
@@ -373,7 +376,8 @@ transit</strong> adds a train or bus between walks. Both take up to 3 stops and 
 <li><strong>Pace:</strong> 3 mph [4.8 km/h] on foot (our default, not measured).</li>
 <li><strong>Walk + transit</strong> walks at each end with Metro, MARC, VRE, Light RailLink, Metro SubwayLink,
 Pittsburgh's light rail, its inclines or a bus between, and walks the whole way where that is quickest or the
-trip is short. Walks are said turn by turn (<a href="/about/using.html#ride">Ride</a>).</li>
+trip is short. Walks are said turn by turn (<a href="/about/using.html#ride">Ride</a>).
+With a train or bus, it shows the door-to-door time, with no distance or stress bar.</li>
 <li>The traffic and hills sliders are for riding, so they are not shown.</li>
 <li><strong>Crossings:</strong> walks prefer a signal where they cross a busy road. An unsignaled crossing of a
 main road counts as 2 extra minutes, 4 on a highway, and a minute more with no crosswalk. An unsignaled slip lane
@@ -859,8 +863,10 @@ TRANSIT = f"""<h2 id="transit">Bikeshare</h2>
 </figure><h3>Bikeshare</h3>
 
 <p>Capital Bikeshare only. Choose a classic bike (slower, avoids hills) or an e-bike. Walking speed is
-3 mph [4.8 km/h]. Stations that have not reported for 30 minutes are ignored. A dock that adds less than
-165 ft [50 m] of riding counts as "on your way". The station lists always show the three best stations,
+3 mph [4.8 km/h]. Every Bikeshare time also counts 60 seconds to take the bike and 30 seconds to return it, the
+defaults of another trip planner, OpenTripPlanner, not measured here. Stations that have not reported for 30 minutes are ignored. A dock that adds less than
+165 ft [50 m] of riding counts as "on your way". Of docks within a minute of the quickest, the plan takes the ones with
+more bikes and free slots to spare (our default). The station lists always show the three best stations,
 with e-bike counts.</p>
 <p>Riding together: in Go, the party size (👥 and a number, with − and +; 1 to 8 people, 1 unless you change it)
 shows under <strong>Ride type</strong> on Bikeshare, Bikeshare + transit and Rebalance Ride, and each tap plans again. The plan then takes a bike only from a dock with one of

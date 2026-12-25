@@ -2,7 +2,7 @@
 end", the owner, 2026-10-20). Facts from mcp/README.md, mcp/routemaker_mcp.py and src/core/connector.py.
 """
 
-from common import Refs, page
+from common import Refs, next_map, page
 from figures import assistants as fig
 
 REFS = Refs([
@@ -104,7 +104,7 @@ miles from a Metro station."</li>
 <p>Every ride type the app has is available, bikeshare and bike plus transit included, with every setting:</p>
 <ul>
 <li>traffic stress, hills, target distance, ride time and departure time;</li>
-<li>trails, trail levels and Surface (Paved only, Paved and gravel, Easy MTB trails or MTB trails up to a level);</li>
+<li>trails, trail levels, ATV trails (Mountain Bike only{next_map("0.50.0", "; from the next map update", "")}) and Surface (Paved only, Paved and gravel, Easy MTB trails or MTB trails up to a level);</li>
 <li>rider weight, riding speed and cargo;</li>
 <li>the bikeshare bike and where to end.</li>
 </ul>

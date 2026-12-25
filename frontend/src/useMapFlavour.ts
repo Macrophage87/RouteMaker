@@ -73,7 +73,7 @@ export function useMapFlavour(
       window.clearTimeout(wake);
       if (!loaded.current) return;
       const now = Date.now();
-      // The sun is reckoned at the region's centre, as the page's theme is (lib/themeClock.ts), so the two turn together.
+      // The sun is reckoned where the page's theme reckons it (lib/themeClock.ts sunSpot), so the two turn together.
       const want = mapFlavourFor({ themeDark: themeIsDark(), onBike, now, tunnel: tunnel.dark, alwaysLight: currentThemeChoice() === "light" });
       const from = shown.current;
       applyMapFlavour(map, from, want, window.location.origin);

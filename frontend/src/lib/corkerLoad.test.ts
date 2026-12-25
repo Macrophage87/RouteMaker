@@ -320,15 +320,15 @@ test("the requirement's sentence: how much of the route is below it, and from wh
   assert.ok(Math.abs(below.metres - 600) <= 30, String(below.metres));
   assert.ok(below.known < 3 * MILE - 300 + 1);
   const words = needSentence(dip, need);
-  assert.match(words ?? "", /^At 500 riders, a road needs about 100 riders per minute for the group to pass a junction within 5 minutes \(the dashed line\)\. 0\.4 mi \(0\.6 km\) of the route, 13% of what has a figure, is below it, from mile 0\.9\.$/);
+  assert.match(words ?? "", /^Dashed line: 500 riders need about 100 riders per minute to pass a junction within 5 minutes\. 0\.4 mi \(0\.6 km\) of the route, 13% of what has a figure, is below it, from mile 0\.9\.$/);
   assert.match(needSentence(profile, need) ?? "", /No part of the route with a figure is below it\.$/);
   assert.match(needSentence(profile, rideNeed(2000)!) ?? "", /about 400 riders per minute .* All of the route with a figure is below it\.$/);
   assert.equal(needSentence({ ...profile, riders_per_min: profile.m.map(() => null) }, need), null);
   // In the summary and the scrub, only when a ride size is given; the one-chart summary is unchanged.
   const r = route();
-  assert.match(massSummaries(r, dip, null, 500).riders, /At 500 riders, a road needs about 100 riders per minute/);
-  assert.doesNotMatch(massSummaries(r, dip, null).riders, /a road needs/);
-  assert.doesNotMatch(summaryText(r, dip, "mass"), /a road needs/);
+  assert.match(massSummaries(r, dip, null, 500).riders, /500 riders need about 100 riders per minute/);
+  assert.doesNotMatch(massSummaries(r, dip, null).riders, /riders need/);
+  assert.doesNotMatch(summaryText(r, dip, "mass"), /riders need/);
   assert.match(massReadings(r, dip, null, 1800, 500).riders, /about 90 riders per minute \(tight, below the proposed 100 needed for 500 riders\)/);
   assert.doesNotMatch(massReadings(r, dip, null, 600, 500).riders, /below the/);
   assert.equal(massReadings(r, dip, null, 1800).riders, readingAt(r, dip, 1800, "mass").text);
@@ -365,7 +365,7 @@ test("where the list may be incomplete or part was not checked, the count may be
   assert.ok(load && corkersMayBeLow(load));
   assert.equal(corkerHeadline(load), "at least about 4");
   const words = corkerSentences(partial, load).join(" ");
-  assert.match(words, /At least about 4 corkers for the ride: the most held at once times 2, as corkers leapfrog to the junctions ahead; the count may be low, as only the higher or very high stress junctions were found\./);
+  assert.match(words, /At least about 4 corkers for the ride: 2 times the most held at once, so they can leapfrog ahead; the count may be low, as only the higher or very high stress junctions were found\./);
   assert.equal(corkerFigure(route(), partial, 500)?.text, "At least about 4 for 500 riders (may be low: only the higher or very high stress junctions were found)");
   const gap = profileWith([junction(1000)], { unchecked: [{ from_m: 3000, to_m: 3500 }] });
   const gapLoad = corkerLoad(gap, 3 * MILE, 500);
@@ -393,7 +393,7 @@ test("intersections not checked: no load at all (never a 0), and every word says
   const profile = profileWith(null);
   assert.equal(corkerLoad(profile, 3 * MILE, 500), null);
   assert.equal(corkerLoad(profileWith(undefined as unknown as null), 3 * MILE, 500), null);
-  assert.deepEqual(corkerSentences(profile, null), ["Major intersections were not checked for this route, so the corkers needed are not known."]);
+  assert.deepEqual(corkerSentences(profile, null), ["Corkers needed: not known. Major intersections were not checked."]);
   assert.equal(corkerReading(profile, null, 1000), "Mile 0.6: intersections not checked, so the corkers needed are not known.");
   assert.equal(corkerFigure(route(), profile, 500), null);
   const summaries = massSummaries(route(), profile, null);
@@ -407,21 +407,21 @@ test("the corker reading: the corkers and junctions held at once, the ride size 
   assert.match(corkerReading(profile, load, 1440), /^Mile 0\.9: 4 corkers holding 2 junctions at once \(500 riders, group about 1,560 ft \(475 m\) long\)\./);
   const words = corkerSentences(profile, load).join(" ");
   assert.match(words, /The most held at once is 4 corkers holding 2 junctions, with the head around mile 0\.9\./);
-  assert.match(words, /About 8 corkers for the ride: the most held at once times 2, as corkers leapfrog to the junctions ahead\./);
+  assert.match(words, /About 8 corkers for the ride: 2 times the most held at once, so they can leapfrog ahead\./);
   // How they are counted is in How these are worked out, not the summary (the 2026-10-28 audit, P6).
-  assert.doesNotMatch(words, /Each junction needing corkers takes/);
-  assert.match(CORKER_METHOD, /^Each junction needing corkers takes one for each approach lane of the busy road, or one an approach at a traffic signal, which already holds the cross traffic \(2 approaches, 1 where the road is one-way; 1 lane where the lanes are not known\)/);
+  assert.doesNotMatch(words, /for each approach lane/);
+  assert.match(CORKER_METHOD, /^1 corker for each approach lane of the busy road \(counted as 1 lane where not known\)\. At a traffic signal: 1 for each approach \(2 approaches, 1 on a one-way road\)\./);
   const charts = readFileSync(new URL("../MassRideCharts.tsx", import.meta.url), "utf8");
   const fold = charts.slice(charts.indexOf('<details className="pc-source-fold">'), charts.indexOf('<details className="pc-table-fold">'));
-  assert.match(fold, /\{HOLD_PROPOSAL\}/);
-  assert.match(fold, /\{CORKER_METHOD\}/);
+  assert.match(fold, /HOLD_PROPOSAL/);
+  assert.match(fold, /CORKER_METHOD/);
   assert.equal(HOLD_PROPOSAL, "The 5-minute hold is a proposal, not yet confirmed.");
   // Each chart leads with one sentence on screen; the rest is for a screen reader.
   const leads = massLeads(route(), profile, load, 500);
-  assert.equal(leads.corkers.lead, "About 8 corkers for the ride: the most held at once times 2, as corkers leapfrog to the junctions ahead.");
+  assert.equal(leads.corkers.lead, "About 8 corkers for the ride: 2 times the most held at once, so they can leapfrog ahead.");
   assert.match(leads.corkers.more, /^2 major intersections, 2 needing corkers\. At 500 riders the group is about/);
   assert.match(leads.riders.lead, /^Narrowest/);
-  assert.match(leads.elevation.lead, /^Over 3\.0 mi \(4\.8 km\), elevation runs from/);
+  assert.match(leads.elevation.lead, /^Elevation: /);
   assert.match(charts, /\{summaries\[c\.key\]\.lead\}\s*\{summaries\[c\.key\]\.more && <span className="visually-hidden"> \{summaries\[c\.key\]\.more\}<\/span>\}/);
   // A bigger ride: a longer group, and the reading says so.
   const big = corkerLoad(profile, 3 * MILE, 2000);
@@ -470,14 +470,14 @@ test("each chart's summary and reading is its own part; together they are the ol
   const profile = profileWith([junction(1000)], { climbs: [{ from_m: 1000, to_m: 1400, gain_m: 24, avg_grade_pct: 6, max_grade_pct: 7, tier: 2 }] });
   const load = corkerLoad(profile, 3 * MILE, 500);
   const s = massSummaries(r, profile, load);
-  assert.match(s.elevation, /^Over 3\.0 mi \(4\.8 km\), elevation runs from/);
+  assert.match(s.elevation, /^Elevation: /);
   assert.doesNotMatch(s.elevation, /riders|corker/);
   assert.match(s.riders, /riders per minute/);
   assert.match(s.corkers, /^1 major intersection, 1 needing corkers\. /);
   // The one-chart summary is the wording before the three charts, word for word (captured from b85e617).
   assert.equal(
     summaryText(r, profile, "mass"),
-    "Over 3.0 mi (4.8 km), elevation runs from 98 ft (30 m) to 114 ft (35 m). The route is close to level. 1 sustained climb, listed in the table. Narrowest with the hills: about 190 riders per minute (good), at mile 0.0, marked on the chart. Typical with the hills: about 190 riders per minute. 1 major intersection, 1 needing corkers.",
+    "Elevation: 98 ft (30 m) to 114 ft (35 m), over 3.0 mi (4.8 km). The route is close to level. 1 sustained climb, listed in the table. Narrowest with the hills: about 190 riders per minute (good), at mile 0.0. Typical with the hills: about 190 riders per minute. 1 major intersection, 1 needing corkers.",
   );
   assert.equal(summaryText(r, profile, "mass"), [s.elevation, s.riders, "1 major intersection, 1 needing corkers."].join(" "));
   const read = massReadings(r, profile, load, 1020);
@@ -529,7 +529,7 @@ test("the one-chart summary with an Avoid stretch, a partial list and an untrace
   const profile = profileWith([junction(1000, false)], { unchecked: [{ from_m: 3000, to_m: 3500 }], avoid: [{ from_m: 4000, to_m: 4200 }], crossings_complete: false });
   assert.equal(
     summaryText(route(), profile, "mass"),
-    "Over 3.0 mi (4.8 km), elevation runs from 98 ft (30 m) to 114 ft (35 m). The route is close to level. No sustained climbs. Narrowest with the hills: about 190 riders per minute (good), at mile 0.0, marked on the chart. Typical with the hills: about 190 riders per minute. One stretch is marked Avoid, no capacity given, from mile 2.5. Only the higher or very high stress junctions were found, so the list may be incomplete: 1 found, none needing corkers. Part of the route could not be traced, so its width and intersections are not known.",
+    "Elevation: 98 ft (30 m) to 114 ft (35 m), over 3.0 mi (4.8 km). The route is close to level. No sustained climbs. Narrowest with the hills: about 190 riders per minute (good), at mile 0.0. Typical with the hills: about 190 riders per minute. One stretch is marked Avoid, no capacity given, from mile 2.5. Only the higher or very high stress junctions were found, so the list may be incomplete: 1 found, none needing corkers. Part of the route could not be traced, so its width and intersections are not known.",
   );
   // The riders chart's own summary keeps the untraced stretch's width.
   assert.match(massSummaries(route(), profile, corkerLoad(profile, 3 * MILE, 500)).riders, /Part of the route could not be traced, so its width is not known\.$/);

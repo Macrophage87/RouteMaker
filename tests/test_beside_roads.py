@@ -629,3 +629,43 @@ class TestClassesOfTime:
         pieces = service_pieces(use="cycleway")
         assert beside_roads.classes_of(pieces, roadside(pieces)) == {}
         assert 77 not in beside_roads._class_cache
+
+
+# The ride simulation (2026-12-24): "Cross the road", with the road's name in the router.
+class TestCrossedNames:
+    @staticmethod
+    def pieces(heading=135.0):
+        lon, lat = -77.0580, 38.9925
+        return [
+            Piece(1, lon - 0.0002, lat + 0.0002, 30.0, use="cycleway", heading_in=heading),
+            Piece(2, lon, lat, 12.0, use="pedestrian_crossing", heading_in=heading),
+            Piece(3, lon + 0.0002, lat - 0.0002, 30.0, use="cycleway", heading_in=heading),
+        ]
+
+    def test_a_crosswalk_is_named_for_the_road_across_it(self, monkeypatch):
+        along = [(-77.0600, 38.9945), (-77.0560, 38.9905)]
+        edges = [
+            edge(8, ["Spencer Road"], cls="residential", shape=along, distance=1.0),
+            edge(5, ["MD 410", "East-West Highway"], distance=3.0),
+            edge(9, [], distance=0.0),
+        ]
+        asked = []
+        monkeypatch.setattr(
+            beside_roads, "_locate", lambda spots, t: asked.append(spots) or [edges]
+        )
+        assert beside_roads.crossed_names(self.pieces()) == {1: "East-West Highway"}
+        assert asked == [[(-77.0580, 38.9925)]]
+
+    def test_none_near_or_no_answer_or_no_crosswalk_names_nothing(self, monkeypatch):
+        far = [edge(5, ["East-West Highway"], distance=22.0)]
+        monkeypatch.setattr(beside_roads, "_locate", lambda spots, t: [far])
+        assert beside_roads.crossed_names(self.pieces()) == {}
+        monkeypatch.setattr(beside_roads, "_locate", lambda spots, t: [None])
+        assert beside_roads.crossed_names(self.pieces()) == {}
+
+        def down(*_args):
+            raise RouterTimedOut("slow")
+
+        monkeypatch.setattr(beside_roads, "_locate", down)
+        assert beside_roads.crossed_names(self.pieces()) == {}
+        assert beside_roads.crossed_names(self.pieces()[:1]) == {}

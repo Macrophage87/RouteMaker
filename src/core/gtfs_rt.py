@@ -9,12 +9,18 @@ protobuf library (and no generated code) is added to the images:
                   entity (2): FeedEntity { id (1), is_deleted (2), trip_update (3) }
     TripUpdate    trip (1): TripDescriptor { trip_id (1), start_date (3),
                                              schedule_relationship (4), route_id (5),
-                                             direction_id (6) }
+                                             direction_id (6),
+                                             NYCT's own (1001) { is_assigned (2) } }
                   stop_time_update (2): StopTimeUpdate { stop_sequence (1), arrival (2),
                                              departure (3), stop_id (4),
                                              schedule_relationship (5) }
                   timestamp (4)
     StopTimeEvent delay (1), time (2)
+
+MTA New York City Transit's extension (<https://api.mta.info/nyct-subway.proto.txt>,
+NyctTripDescriptor) says whether a train has been assigned to a trip: one with none is the
+timetable's time (`TripUpdate.assigned`). A feed without the extension says nothing of it, and its
+trips are all taken as assigned.
 
 Every other field is skipped by its wire type. A body that is not a FeedMessage raises
 `BadFeed`; the caller then shows the timetable's times.
@@ -22,6 +28,7 @@ Every other field is skipped by its wire type. A body that is not a FeedMessage 
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 
@@ -32,6 +39,9 @@ class BadFeed(Exception):
 # TripDescriptor.schedule_relationship and StopTimeUpdate.schedule_relationship values.
 TRIP_CANCELED = 3
 STOP_SKIPPED = 1
+# TripDescriptor's extension by NYCT (the subway and the Staten Island Railway).
+NYCT_TRIP = 1001
+NYCT_IS_ASSIGNED = 2
 
 
 @dataclass(frozen=True)
@@ -50,6 +60,8 @@ class TripUpdate:
     direction_id: int | None
     canceled: bool
     stops: tuple[StopTime, ...]
+    # False only where the feed carries NYCT's extension and it names no train for the trip yet.
+    assigned: bool = True
 
 
 @dataclass(frozen=True)
@@ -76,21 +88,29 @@ def _fields(buf: bytes):
     bytes for length-delimited ones."""
     pos, end = 0, len(buf)
     while pos < end:
-        key, pos = _varint(buf, pos)
+        # Most keys, sizes and numbers are one byte: those are read here, without a call.
+        key = buf[pos]
+        if key < 0x80:
+            pos += 1
+        else:
+            key, pos = _varint(buf, pos)
         number, wire = key >> 3, key & 7
         if number == 0:
             raise BadFeed("field number 0")
-        if wire == 0:
+        if wire == 2:
+            if pos < end and buf[pos] < 0x80:
+                size, pos = buf[pos], pos + 1
+            else:
+                size, pos = _varint(buf, pos)
+            if pos + size > end:
+                raise BadFeed("a field runs past the end")
+            value, pos = buf[pos : pos + size], pos + size
+        elif wire == 0:
             value, pos = _varint(buf, pos)
         elif wire == 1:
             if pos + 8 > end:
                 raise BadFeed("a fixed64 runs past the end")
             value, pos = int.from_bytes(buf[pos : pos + 8], "little"), pos + 8
-        elif wire == 2:
-            size, pos = _varint(buf, pos)
-            if pos + size > end:
-                raise BadFeed("a field runs past the end")
-            value, pos = buf[pos : pos + size], pos + size
         elif wire == 5:
             if pos + 4 > end:
                 raise BadFeed("a fixed32 runs past the end")
@@ -136,8 +156,13 @@ def _stop_time(buf: bytes) -> StopTime:
     return StopTime(stop_id, sequence, arrival, departure, relation == STOP_SKIPPED)
 
 
+def _assigned(buf: bytes) -> bool:
+    """NyctTripDescriptor.is_assigned: left out, it is false (proto2's default)."""
+    return any(n == NYCT_IS_ASSIGNED and w == 0 and v for n, w, v in _fields(buf))
+
+
 def _trip_update(buf: bytes) -> TripUpdate:
-    trip_id, route_id, direction, relation = "", "", None, 0
+    trip_id, route_id, direction, relation, assigned = "", "", None, 0, True
     stops: list[StopTime] = []
     for number, wire, value in _fields(buf):
         if number == 1 and wire == 2:
@@ -150,18 +175,22 @@ def _trip_update(buf: bytes) -> TripUpdate:
                     route_id = _text(v)
                 elif n == 6 and w == 0:
                     direction = v
+                elif n == NYCT_TRIP and w == 2:
+                    assigned = _assigned(v)
         elif number == 2 and wire == 2:
             stops.append(_stop_time(value))
-    return TripUpdate(trip_id, route_id, direction, relation == TRIP_CANCELED, tuple(stops))
+    canceled = relation == TRIP_CANCELED
+    return TripUpdate(trip_id, route_id, direction, canceled, tuple(stops), assigned)
 
 
-def parse(body: bytes) -> Feed:
-    """A TripUpdates feed's trips. Vehicle positions and alerts in the same message are skipped."""
+def read(body: bytes, take: Callable[[TripUpdate], None]) -> int | None:
+    """Give `take` each of a TripUpdates feed's trips, one at a time as it is read, so that they are
+    never all held; the feed's timestamp. Vehicle positions and alerts in the same message are
+    skipped. A `BadFeed` may come after some trips were given."""
     if not isinstance(body, bytes | bytearray):
         raise BadFeed("not bytes")
     body = bytes(body)
     timestamp = None
-    trips: list[TripUpdate] = []
     saw_header = False
     try:
         for number, wire, value in _fields(body):
@@ -179,12 +208,19 @@ def parse(body: bytes) -> Feed:
                     elif n == 3 and w == 2:
                         update = _trip_update(v)
                 if update is not None and not deleted:
-                    trips.append(update)
+                    take(update)
     except (BadFeed, RecursionError, UnicodeError) as error:
         raise BadFeed(str(error) or "unreadable") from None
     if not saw_header:
         # Every FeedMessage has its header (it is `required`): an HTML error page has none.
         raise BadFeed("no feed header")
+    return timestamp
+
+
+def parse(body: bytes) -> Feed:
+    """A whole feed at once, for the tests."""
+    trips: list[TripUpdate] = []
+    timestamp = read(body, trips.append)
     return Feed(timestamp, tuple(trips))
 
 
@@ -223,6 +259,8 @@ def encode(feed: Feed) -> bytes:
             descriptor += _put(5, trip.route_id)
         if trip.direction_id is not None:
             descriptor += _put(6, trip.direction_id)
+        if not trip.assigned:
+            descriptor += _put(NYCT_TRIP, _put(NYCT_IS_ASSIGNED, 0))
         body = _put(1, descriptor)
         for stop in trip.stops:
             update = b""

@@ -22,6 +22,7 @@ import {
   differenceLine,
   differsTooMuch,
   directionsLine,
+  withoutOldClosures,
   withTodaysDirections,
   gpxSave,
   planSave,
@@ -124,7 +125,6 @@ test("a fixed route: the Save form's box, never compared with today's map, and r
   assert.match(app, /if \(check\) void checkThen\("open", saved\.line, false, \(\) => \{\}, undefined, closedNote,/);
   assert.match(app, /\{"closed" in savedNote \? closureLead\("open"\) : differenceLine\(savedNote\.savedM, savedNote\.todayM\)\}/);
   // Ridden on that very line: fixed, never re-routed.
-  assert.match(app, /const onFixed = !rest && fixedLine\.current !== null && route\.geometry\.coordinates === fixedLine\.current;/);
   assert.match(app, /const fixed = fixedRide\(leg, opened \?\? \(onFixed \? \{ ride: true \} : null\), !!rest\);/);
   // Saved here or after a full account's Delete alike: the box's choice kept for the route on screen.
   assert.equal((app.match(/savedNow\(outcome\.route, /g) ?? []).length, 2);
@@ -270,13 +270,10 @@ test("the dialog names the closures and the choices fit what it was for", () => 
   assert.equal(anywayLabel("ride"), "Ride it anyway");
   assert.equal(anywayLabel("open"), "Ride it anyway");
   assert.equal(anywayLabel("download"), "Download anyway");
-  // P11: "it" for one closure; the lead says what is so at Start ride; park notices behind their count.
+  // P11: "it" for one closure; park notices behind their count.
   assert.equal(rerouteLabel(1), "Reroute around it");
   assert.equal(rerouteLabel(2), "Reroute around them");
-  assert.equal(closureLead("ride"), "Closures on this route now.");
   assert.equal(closureLead("open"), "Closures on this route now.");
-  // A run or walk has no Reroute, so its lead never offers one (Run release review).
-  assert.equal(closureLead("download", true), "Closures on this route now.");
   assert.equal(parkNoticesSummary(6), "Park notices (6)");
   const dialog = readFileSync(new URL("../ClosureDialog.tsx", import.meta.url), "utf8");
   assert.match(dialog, /<details className="closure-notices">\s*<summary className="closure-notices-heading">\{parkNoticesSummary\(ask\.notices\.length\)\}<\/summary>/);
@@ -389,8 +386,8 @@ test("Save's tag hints: the account's tags that begin with what is typed, none a
 
 test("a full account names the route unopened longest and asks before deleting it (the owner, 2026-11-07)", async () => {
   const propose = { id: 9, name: "Old loop", opened_at: "2026-09-02T12:00:00Z", created_at: "2026-08-01T12:00:00Z" };
-  assert.match(fullAsk(propose), /^You have 200 saved routes\. Delete "Old loop" to save this one\? You last opened it Sep 2, 2026\.$/);
-  assert.match(fullAsk({ ...propose, opened_at: null }), /It was saved Aug 1, 2026 and never opened\.$/);
+  assert.deepEqual(fullAsk(propose), ['Delete "Old loop" to save this one?', "Last opened Sep 2, 2026.", "An account holds 200 saved routes."]);
+  assert.equal(fullAsk({ ...propose, opened_at: null })[1], "Saved Aug 1, 2026, never opened.");
   const full = async () => new Response(JSON.stringify({ error: "You have 200 saved routes", code: "full", propose }), { status: 409 });
   const outcome = await saveRoute("", { name: "x", source: "plan", line: [], distance_m: 1, inputs: { hash: "", points: [], preset: "default", dials: {} } }, full, "t");
   assert.ok(!outcome.ok && outcome.full && outcome.propose?.id === 9);
@@ -446,4 +443,12 @@ test("the saved line is asked to be followed as it is, but not on a loop", () =>
   assert.deepEqual(line[0], route.geometry.coordinates[0].slice(0, 2));
   assert.deepEqual(line.at(-1), route.geometry.coordinates.at(-1)!.slice(0, 2));
   assert.equal(directionsLine(route, true), undefined);
+});
+
+test("a saved loop's directions, which cannot be asked for again, lose the closures of the day it was saved", () => {
+  const entry = (kind: string, severity: string | null) => ({ ...(takoma().description ?? [])[0], kind, severity, turn: null }) as NonNullable<RouteResponse["description"]>[number];
+  const saved = { ...takoma(), description: [...(takoma().description ?? []), entry("workzone", "red"), entry("workzone", "orange"), entry("workzone", null)], description_overview: null };
+  assert.deepEqual(withoutOldClosures(saved).description?.filter((e) => e.kind === "workzone").map((e) => e.severity), [null]);
+  assert.equal(withoutOldClosures(saved).description?.length, (takoma().description ?? []).length + 1);
+  assert.equal(withoutOldClosures(saved).geometry, saved.geometry);
 });

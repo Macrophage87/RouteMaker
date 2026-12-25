@@ -20,7 +20,6 @@ import {
   vehicleShown,
   type NextVehicleAsk,
 } from "./nextVehicle.ts";
-import { liveTimesText } from "./transit.ts";
 
 const SRC = new URL("../", import.meta.url);
 const src = (path: string) => readFileSync(new URL(path, SRC), "utf8");
@@ -141,25 +140,9 @@ test("the map's mark: its point, its name in words, its kind's badge", () => {
   assert.match(map, /setAttribute\("role", "img"\)/);
 });
 
-test("Ride mode shows it at the boarding, through the ride's polite outputs; no new control", () => {
-  const ride = src("RideMode.tsx");
-  // Until boarded (2026-11-02: the on-board stops take over from there).
-  assert.match(ride, /<NextVehicleLine ask=\{trip\?\.boarding \?\? null\} waiting=\{ride\.arrived && toBoard\} announce=\{notify\}/);
+test("the line is no new control nor live region (asked for at each boarding: RideTransitParts.test.tsx)", () => {
   const line = src("NextVehicleLine.tsx");
   assert.doesNotMatch(line, /<button|checkbox|aria-live|role="status"/);
   assert.match(line, /clearInterval/);
-  assert.match(src("lib/rideTrip.ts"), /askOf\(steps\[boardAt\]\)/);
   assert.match(src("App.tsx"), /nextVehicle=\{riding \? \(rideView\?\.vehicle \?\? null\) : null\}/);
-});
-
-test("a plan's footnote names what is live: trains, buses or both", () => {
-  const live = { warnings: [], alerts: [], credit: "Data: WMATA", as_of: "2026-10-18T08:00:00-04:00" };
-  const bus = { ...BUS, live: { text: "Live: bus 52 in 4 min, 13 min.", minutes: [4, 13], source: "live" as const } };
-  const metro = { ...METRO, live: { text: "Live: Red Line toward Glenmont in 3 min.", minutes: [3], source: "live" as const } };
-  assert.equal(liveTimesText({ live: null, steps: [bus] }), "Not live arrivals.");
-  assert.equal(liveTimesText({ live, steps: [bus] }), "Times marked live are WMATA's next buses.");
-  assert.equal(liveTimesText({ live, steps: [metro] }), "Times marked live are WMATA's next trains.");
-  assert.equal(liveTimesText({ live, steps: [bus, metro] }), "Times marked live are WMATA's next trains and buses.");
-  // A bus step's live line is shown as a Metro step's is, in the same span.
-  assert.match(src("TransitSummary.tsx"), /\{step\.live && <span className="transit-step-live"> \{step\.live\.text\}<\/span>\}/);
 });

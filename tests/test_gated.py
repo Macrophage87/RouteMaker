@@ -107,7 +107,7 @@ def test_a_street_behind_a_gate_is_closed_after_the_area_rules_and_worded_for_th
     from pipeline import trail_closures as tc
     from pipeline.extract import Way
 
-    assert tc.ORDER.index(gated.NO_BICYCLE) == tc.ORDER.index("track") + 1
+    assert tc.ORDER.index(gated.NO_BICYCLE) == tc.ORDER.index("atv") + 1
     line = [(-81.80, 26.30), (-81.79, 26.30)]
     ways = [
         Way(osm_id=i, tags={"highway": "residential"}, node_ids=[1, 2], coordinates=line)

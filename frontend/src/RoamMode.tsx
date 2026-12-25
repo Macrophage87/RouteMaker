@@ -30,7 +30,8 @@ import { Icon } from "./Icon.tsx";
 import { HIDDEN_STOP_MS, LiveRegion, SAID_311_MS, SlideToEnd, loggedSaid, rideVoice } from "./RideMode.tsx";
 import { PAUSE_CHECK_MS, PausedFixes, ROAM_RESUMED_SAID, movedFromPause, roamStayPausedSaid, stayStep, stayedLong, type Stay } from "./lib/ridePause.ts";
 import { REPORT_MAYBE_SENT, REPORT_SENT, report311Enabled, sendReport311, type ReportKind } from "./lib/report311.ts";
-import { entryText, report311Log } from "./lib/report311Log.ts";
+import { entryText } from "./lib/report311Checklist.ts";
+import { report311Log } from "./lib/report311Log.ts";
 import { RIDE_311_NAME, RIDE_311_TEXT, Ride311Menu } from "./lib/ride311.ts";
 import { currentTiers } from "./stressStyle.js";
 import { useStressStyle } from "./useStressStyle.ts";
@@ -97,7 +98,7 @@ import {
  * Roam's pauses (the owner, 2026-11-01: battery audit): not moving for 10 minutes (lib/ridePause.ts
  * roamStayPausedSaid), or hidden that long in a browser.
  */
-export const ROAM_HIDDEN_PAUSED = t("Roam paused while the page was in the background. Press Resume to continue.");
+export const ROAM_HIDDEN_PAUSED = t("Roam paused in the background. Press Resume.");
 
 /** No repair stands or place search given (a test's roam): those detours say they are unavailable. */
 const noPlaces = async () => null;
@@ -734,7 +735,7 @@ export function RoamMode({
     };
   }, []);
 
-  const slideHint = () => answer(t("Slide it to the right to end roam."));
+  const slideHint = () => answer(t("Slide right to end roam."));
   const on = roads?.on ?? null;
   // Outside the area the map covers (P11): its own head line, in place of a road and "Start riding".
   const outside = fix !== null && !insideCoverage(fix.point);

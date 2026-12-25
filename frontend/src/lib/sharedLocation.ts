@@ -311,8 +311,8 @@ export function sharedPlace(point: LonLat, name?: string, typed?: "coordinates" 
 }
 
 export const SHARED_OPENING = t("Opening the shared link…");
-export const SHARED_UNREADABLE = t("That link has no place RouteMaker can read. Type the place instead.");
-export const SHARED_FAILED = t("That link could not be opened just now; try again shortly.");
+export const SHARED_UNREADABLE = t("No place found in that link. Type it instead.");
+export const SHARED_FAILED = t("That link did not open. Try again shortly.");
 
 type FetchLike = (url: string, init: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 

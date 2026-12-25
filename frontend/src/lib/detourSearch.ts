@@ -312,6 +312,12 @@ function geocodeFailed(result: GeoResult): string {
   return t("The place search is unavailable for now; try again shortly.");
 }
 
+/** A list of places, null where it stalls: a time limit, as every request a rider waits on has, or a load that never
+ * ends would leave every later search waiting. */
+function inTime<T>(load: () => Promise<T | null>): Promise<T | null> {
+  return withTimeLimit(ASK_TIME_LIMIT_MS, load, () => null);
+}
+
 /** One detour search, start to end. */
 export async function findDetour(deps: DetourDeps, ask: DetourAsk): Promise<DetourOutcome> {
   const query = "query" in ask ? normalQuery(ask.query) : "";
@@ -326,7 +332,7 @@ export async function findDetour(deps: DetourDeps, ask: DetourAsk): Promise<Deto
       start: () => null,
       centre: () => null,
       inside: insideCoverage,
-      water: deps.water,
+      water: () => inTime(deps.water),
       stations: [],
       request: deps.request,
     });
@@ -335,18 +341,17 @@ export async function findDetour(deps: DetourDeps, ask: DetourAsk): Promise<Deto
       : { said: outcome.said };
   }
   if (kind === "food") {
-    const data = await deps.food(deps.here, "");
+    const data = await inTime(() => deps.food(deps.here, ""));
     if (!data) return { said: FOOD_NOT_READY };
     return rank(deps, "food", foodNearestPlaces(data));
   }
   if (kind === "repair") {
-    const data = await deps.repair();
+    const data = await inTime(deps.repair);
     if (!data) return { said: REPAIR_NOT_READY };
     return rank(deps, "repair", repairNearestPlaces(data, deps.now?.() ?? new Date()));
   }
   if (kind === "camp") {
-    // A time limit, as every request a rider waits on has: a stalled load would leave every later search waiting.
-    const places = await withTimeLimit(ASK_TIME_LIMIT_MS, () => deps.campsites(), () => null);
+    const places = await inTime(deps.campsites);
     if (!places) return { said: CAMPSITES_UNAVAILABLE };
     return rank(deps, "camp", places);
   }
@@ -354,7 +359,7 @@ export async function findDetour(deps: DetourDeps, ask: DetourAsk): Promise<Deto
   const terms = foodTerms(query);
   const [food, searched] = await Promise.all([
     // A word that means every place ("anything") is not a food search here: only the place search answers it.
-    terms.all ? null : deps.food(deps.here, query).catch(() => null),
+    terms.all ? null : inTime(() => deps.food(deps.here, query)).catch(() => null),
     deps.geocode(query, roundedBias(deps.here)).catch((): GeoResult => ({ ok: false, status: 0 })),
   ]);
   const foodMatches = food ? foodNearestPlaces(food.filter((p) => matchesFood(p, terms))) : [];

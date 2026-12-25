@@ -166,6 +166,8 @@ export function encodePlan(
     // 0 included: Mountain Bike with no mountain-bike trails (the Surface setting).
     if (typeof dials.mtbLevel === "number") params.set("level", String(dials.mtbLevel));
     if (dials.mtbPreferred) params.set("prefer", String(dials.mtbPreferred));
+    // Mountain Bike's "ATV trails" (2026-12-24); absent is off.
+    if (dials.atvTrails) params.set("atv", "1");
   }
   return `#${params.toString().replaceAll("%2C", ",").replaceAll("%3B", ";")}`;
 }
@@ -264,6 +266,7 @@ export function decodePlan(hash: string): Plan {
     party: numberOrUndefined(params.get("party")),
     mtbLevel: numberOrUndefined(params.get("level")),
     mtbPreferred: numberOrUndefined(params.get("prefer")),
+    atvTrails: params.get("atv") === "1",
   });
   return { points, vias: decodeVias(params.get("via"), points.length), drawn: decodeDrawn(params.get("line"), points.length), exact: decodeExact(params.get("ex"), points.length), names: decodeStopNames(params.getAll("sn"), points.length), icons: decodeStopIcons(params.getAll("si"), points.length), details: decodeStopDetails(params.getAll("sd"), points.length), notes: decodeNotes(params.getAll("nt")).filter((note) => isPlace(note.at)), preset, dials };
 }

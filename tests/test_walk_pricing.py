@@ -352,6 +352,22 @@ class TestCrossingTurns:
         # Nothing to say, nothing asked.
         assert walk_pricing.crossing_turns((), ask) == [] and len(asked) == 1
 
+    def test_a_road_crossed_is_said_by_its_name_not_its_route_number(self) -> None:
+        reading = walk_pricing.read(
+            trace(edge("footway", roads=[("trunk", "road")] * 2), edge("footway")), SPM
+        )
+        names = {"names": ["US 29", "K Street Northwest"]}
+        road = {"edge": {"classification": {"use": "road"}}, "edge_info": names}
+        [turn] = walk_pricing.crossing_turns(reading.crossings, lambda _a, _p: [{"edges": [road]}])
+        assert turn["street"] == "K Street Northwest"
+
+    def test_a_chosen_way_keeps_what_each_of_its_ways_is_for_its_turns(self) -> None:
+        shape = "".join(chr(63 + n) for n in (0, 0))
+        leg = {"shape": shape, "summary": {"time": 60.0, "length": 0.1}, "maneuvers": []}
+        traced = trace(edge("road", 0.05), edge("sidewalk", 0.03), edge("service_road", 0.02))
+        chosen = walk_pricing.choose({"trip": {"legs": [leg]}}, lambda _a, _p: traced)
+        assert chosen.leg["ways"] == ((50.0, None), (30.0, "sidewalk"), (20.0, "service road"))
+
     def test_a_crossing_unnamed_where_the_router_cannot_say(self) -> None:
         reading = walk_pricing.read(
             trace(edge("footway", roads=[("primary", "road")] * 2), edge("footway")), SPM

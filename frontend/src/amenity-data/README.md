@@ -16,6 +16,7 @@ the repository's `.gitignore` ignores every directory of that name.
 | `food.json` | places to eat (restaurants, fast food, cafes, ice cream, pubs, beer gardens, food courts, farm stands and markets) in the coverage box, for the planner's Find food search | OpenStreetMap, via the project's own extract, by `scripts/build_food.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)" |
 | `places.json` | places to see (museums, historic sites, lighthouses, gardens, viewpoints, markets, zoos, waterfalls and peaks, bridges, breweries and wineries) in the coverage box, for Plan's Places to see tab, Go's Sights and the Places to see layer | OpenStreetMap, via the project's own extract, by `scripts/build_places.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)" |
 | `campsites.json` | campsites a rider with a tent can use, each with its kind (hiker-biker, free, paid and first come, reservation required, details unknown), for the Campsites layer | OpenStreetMap, via the project's own extract; `ridb-campsites.json` (Recreation.gov) and `agency-campsites.json` (a hand list from the managing agencies' own pages, most on the C&O Canal, the Great Allegheny Passage and the Montour Trail); by `scripts/build_campsites.py` | **ODbL 1.0** (OSM); free with the credit (Recreation.gov); **public domain** (NPS); facts with sources (the other agencies) | the "© OpenStreetMap contributors (ODbL)", "Data Source: Recreation.gov", "National Park Service, C&O Canal" "Great Allegheny Passage Conservancy" and "Montour Trail Council" credits |
+| `wilderness.json` | federal Wilderness areas, where bikes are not allowed, drawn on the map (`src/app/WildernessOverlay.ts`) | Wilderness Connect, University of Montana, by `scripts/build_wilderness.py` | free for any use, credit requested | "Wilderness Connect, University of Montana" |
 | `trail-miles.json` | trail mile markers (posted figures, each with its named trail) and a line from mile 0 for each long trail whose mile 0 is known (its own posts, or a short table of known trails), for the 311 report, "Where am I?", the road panel and the markers on the map | OpenStreetMap, via the project's own extract, by `scripts/build_trail_miles.py` | **ODbL 1.0** (a produced work of the extract) | the map's existing "© OpenStreetMap contributors (ODbL)"; the tap card says "From OpenStreetMap." |
 | `throne-restrooms.json` | Throne smart restrooms (Throne Labs) in DC, Maryland and Virginia: a hand list, read by the build, not by the front end | city, county, parks and news pages, each unit with its URL and the date read; positions from the US Census Bureau geocoder (public domain) for the address each source gives | facts with sources; no third-party database copied (never Google Maps) | none needed; a list unit's card says "From Throne Labs and city sources" |
 
@@ -140,17 +141,17 @@ The file also has `"also"`, naming the Throne list as the second source.
 
 ## Status
 
-Latest refresh (2026-12-21, `scripts/refresh_places.py --cities`, from the 2026-12-18 extract of
-build 20261218T135804Z: DC-Baltimore, Virginia, western Maryland to Pittsburgh and Southwest
-Florida). The dated figures below each section are their first builds.
+Latest refresh (2026-12-23, `scripts/refresh_places.py` run on the cloud box by v0.47.0, from the 2026-12-23 extract of build 20261223T101817Z: DC-Baltimore, Virginia, western Maryland to Pittsburgh and Southwest Florida; DDOT's and BCDOT's racks kept from 2026-12-20). trail-miles.json, campsites.json and beaches.json were not in the run's `after-build.tar` and are kept as they were. The dated figures below each section are their first builds.
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
-| water-restrooms.json | 4,647 | 305,780 | `71c866f0aee77a3ac10b828310b3085d57ddfe47968e1c2fd8fa54451d06589c` |
-| food.json | 26,852 | 3,867,732 | `cd63288cab149e67a82881623277475f053d1fd5fc25d672e4424364e8ccefc9` |
-| places.json | 4,827 | 481,945 | `669c727ed56aa527e0f5341107017321c4ddd7bb03a23162fff5f582f24aaac2` |
+| water-restrooms.json | 4,658 | 306,464 | `85cfcd63303105cf558aa72ac82a6473036f32277bdb65881fe431d421c0fbf4` |
+| food.json | 26,856 | 3,868,926 | `3e5d0ccbbdc63685c665ffe1ee4f2e5814788816a1df8a88556f951d49545631` |
+| places.json | 4,830 | 482,323 | `11ccb99fabf3b8118a36ddc35a20c688721354aaa3900c9cf453cfe1ed50ea8a` |
 | trail-miles.json | 178 markers | 80,265 | `10a268e4160a5cb2085fa25f73ca328ac999ba93b5ad159e9dbf309a2d3b6dea` |
-| bike-parking.json | 7,956 | 422,081 | `02246659148e4270106d74e1ba77216580d276f34578e2efab1d5a98707cea91` |
+| bike-parking.json | 7,961 | 422,337 | `4fd3582bf401fe9eff0403763e60a434c42021cb5e8491410aba06f82ee3f7d0` |
+
+The refresh before it (2026-12-21, from the 2026-12-18 extract of build 20261218T135804Z) held 4,647, 26,852, 4,827 and 7,956.
 
 Generated on the build host on 2026-10-18 for v0.9.0, from the 2026-10-09 extract
 (`<DATA_ROOT>/extracts/source.osm.pbf`), with the rules above and the v0.7.0 stands

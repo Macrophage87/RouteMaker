@@ -2360,6 +2360,22 @@ class TestCrossings:
         assert entries[1]["turn"]["cross"] == "the road"
         assert "Cross the road," in entries[1]["text"]
 
+    def test_a_crosswalk_with_no_event_is_named_by_the_road_read_across_it(self):
+        # The ride simulation, 2026-12-24: "Cross the road" where the router has the name.
+        legs = [
+            flat(
+                road("Needwood Road bike lane", 1, 400, 0, 0, "path", "cycleway"),
+                [
+                    replace(atom, crossed="Redland Road")
+                    for atom in forked(
+                        road("", 1, 25, 30, 30, "none", "pedestrian_crossing"), "bear_right"
+                    )
+                ],
+                road("Redland Road bike lane", 1, 400, 290, 290, "path", "cycleway"),
+            )
+        ]
+        assert d.describe(legs, [])[1]["turn"]["cross"] == "Redland Road"
+
     def test_a_crosswalk_turned_onto_off_a_road_crosses_that_road_so_it_is_the_turns(self):
         # The owner, 2026-12-05, east on Arundel Road (Mount Rainier) onto the path on its
         # north side: "This is a left turn followed by an immediate right". It was "Cross
@@ -2853,6 +2869,10 @@ class TestFarSideTurns:
 
     def test_a_path_with_no_street_name_crosses_the_road(self):
         assert self.route(onto="Jones Falls Trail")[1]["turn"]["across"] == "the road"
+        # A track mapped with its street's name is on that street; a trail's name is no street.
+        track = self.route(onto="G Street Northwest Cycletrack")[1]["turn"]
+        assert track["across"] == "G Street Northwest"
+        assert self.route(onto="Anacostia Cycleway")[1]["turn"]["across"] == "the road"
 
     def test_a_path_on_the_near_side_is_the_plain_turn(self):
         # The road is met at the turn itself, not crossed before it.

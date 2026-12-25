@@ -4,8 +4,10 @@
 // of a circle, so it's not confused with intersections").
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { act } from "react";
 import { render } from "./testSupport/render.ts";
 import { RailStationsLegend } from "./RailStationsLegend.tsx";
+import { stopFeatures } from "./lib/transitStops.ts";
 
 test("the key keeps Metro, the Penn Line and bus stops, and drops the other rail row", async () => {
   const screen = await render(<RailStationsLegend />);
@@ -37,4 +39,12 @@ test("a commuter bus stop has its own row, the same bus on the commuter tile", a
   const swatch = row.querySelector("svg");
   assert.match(swatch?.querySelector("rect")?.getAttribute("style") ?? "", /var\(--commuter-tile\)/);
   assert.match(swatch?.querySelector("g")?.getAttribute("style") ?? "", /var\(--bg\)/);
+});
+
+test("a ferry dock has its row only once the map has drawn one", async () => {
+  const screen = await render(<RailStationsLegend />);
+  const labels = () => [...screen.get("list", "Rail stations legend").querySelectorAll("li")].map((li) => li.textContent?.trim());
+  assert.ok(!labels().includes("Ferry dock"));
+  await act(async () => void stopFeatures([{ system: "Harbor Ferry", name: "Pier 1", lon: -74, lat: 40.7, bus: false, ferry: true }], []));
+  assert.ok(labels().includes("Ferry dock"));
 });

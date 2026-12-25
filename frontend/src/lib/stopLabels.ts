@@ -6,13 +6,13 @@
  * Via points are ridden through and are no stops: they have no name here.
  */
 import type { LonLat } from "./geo.ts";
-import { ROAD_LABEL } from "../stressStyle.js";
+import { ROAD_LABEL, accessibilityOn } from "../stressStyle.js";
 
 export const STOP_LABEL_SOURCE = "stop-labels";
 export const STOP_LABEL_LAYER = "stop-labels";
 /** The longest name drawn, in characters, before it is cut with an ellipsis (our default, unmeasured: a short street's worth). */
 export const STOP_LABEL_MAX = 24;
-/** The names' size (px): a little over the street names' 15 in Plan and Go, and their 20 in a ride (ROAD_LABEL.rideSize). */
+/** The names' size (px): a little over the street names' 15 in Plan and Go, and their 20 in a ride or with the accessibility switch (ROAD_LABEL.rideSize). */
 export const STOP_LABEL_SIZE = 16;
 /** Dark text on a white halo; on the dark map (lib/darkPaint.ts) white on its dark halo. */
 export const STOP_LABEL_PAINT = { "text-color": "#0f172a", "text-halo-color": ROAD_LABEL.halo, "text-halo-width": 3, "text-halo-blur": 0 };
@@ -55,7 +55,7 @@ export function stopLabelLayer(ride: boolean) {
     layout: {
       "text-field": ["get", "name"],
       "text-font": [ROAD_LABEL.font],
-      "text-size": ride ? ROAD_LABEL.rideSize : STOP_LABEL_SIZE,
+      "text-size": ride || accessibilityOn() ? ROAD_LABEL.rideSize : STOP_LABEL_SIZE,
       "text-variable-anchor": ["left", "right", "top", "bottom"],
       "text-radial-offset": ride ? 1.1 : 1.3,
       "text-justify": "auto",
