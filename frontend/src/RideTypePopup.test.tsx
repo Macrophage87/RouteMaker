@@ -93,7 +93,16 @@ test("with no bikeshare its tiles are gone and the rest close up; only a bus nea
   assert.deepEqual(tiles(screen), ["Everyday*", "Calm", "Direct", "E-bike", "Cargo", "Walk", "My bike with transit", "My e-bike with transit", "Walk with transit"]);
   assert.deepEqual(heading(screen), ["With transit🚌"]);
   const shapes = [...screen.container.querySelectorAll("li")].map((li) => li.className.replace("ride-tile-at ", ""));
-  assert.deepEqual(shapes, ["third", "third", "third", ...Array(6).fill("third low")], "three rows of three");
+  assert.deepEqual(shapes, ["third", "third", "third", ...Array(6).fill("third")], "three rows of three");
+});
+
+test("a type and its e-bike are the same shape side by side, and every row takes the same share of the window", async () => {
+  there(true, true, true);
+  const { screen } = await popup();
+  const shape = (label: string) => screen.button(label).parentElement!.className;
+  for (const label of ["E-bike", "Cargo", "My bike with transit", "My e-bike with transit"]) assert.equal(shape(label), "ride-tile-at half", label);
+  const rows = [...screen.container.querySelectorAll<HTMLElement>(".ride-popup > ul, .ride-popup > section")].map((el) => el.style.getPropertyValue("--rows"));
+  assert.deepEqual(rows, ["3", "2"]);
 });
 
 test("with no transit its part is gone, heading and all", async () => {
