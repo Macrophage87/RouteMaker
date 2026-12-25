@@ -372,7 +372,11 @@ def test_the_answer_marks_the_parked_trip_and_its_steps(banned) -> None:
     row = next(o for o in out["options"] if o["chosen"])
     assert row["parked_at"] == "Baltimore Penn Station"
     assert row["parked_note"] == "No bikes on this train: park yours at Baltimore Penn Station."
-    assert [leg["mode"] for leg in row["legs"]] == ["ride", "rail", "walk"]
+    assert [leg["mode"] for leg in row["legs"]] == ["ride", "walk", "rail", "walk"]
+    # Parking and the way in are time on foot, not the ride's.
+    into = next(s for s in out["steps"] if s["parks_bike"])
+    assert row["legs"][1]["minutes"] == transit.minutes(into["seconds"])
+    assert row["legs"][0]["minutes"] == transit.minutes(out["steps"][0]["seconds"])
     assert [s["mode"] for s in out["steps"] if s["parks_bike"]] == ["enter"]
     assert not any(s["with_bike"] for s in out["steps"])
     # The rule for carrying one aboard is not said of a trip that does not.
@@ -422,6 +426,14 @@ def test_july_4_parks_the_bike_and_rides_metro_on_foot() -> None:
     # Riding there is as quick, so it stays first; and no word that no transit runs.
     assert plan.options[0].direct
     assert plan.notes[0] == "Bikes aren't allowed on Metro today (July 4)."
+    # Chosen, it says so once, with where the bike is left; the ban's own note stays with the rest.
+    chosen = transit.block(transit.choose(plan, parked.key), schedule)
+    (row,) = [o for o in chosen["options"] if o["parked_at"]]
+    assert row["parked_note"] == "No bikes on Metro today (July 4): park at Eastern Market."
+    assert chosen["bike_blackout"] and not any("Metro today" in n for n in chosen["notes"])
+    assert len(chosen["notes"]) == len(chosen["note_kinds"])
+    riding = transit.block(transit.choose(plan, "direct"), schedule)
+    assert riding["notes"][0] == plan.notes[0] and riding["note_kinds"][0] == "warning"
     assert not any("No Metro, train or bus" in note for note in plan.notes)
 
 
@@ -548,6 +560,36 @@ def test_the_far_end_is_planned_as_bikeshare_and_transit_plans_its_own(schedule)
     assert [leg.mode for leg in ends[triangle.index].legs] == ["exit", "take", "bikeshare", "walk"]
 
 
+def test_a_bikeshare_bike_after_parking_keeps_its_docks_and_the_time_at_them() -> None:
+    schedule = schedule_from(date(2026, 7, 1))
+    home = CAPITOL_HILL
+    metro_center = next(s for s in schedule.stops if s.name == "Metro Center")
+    place = metro_center.point
+    end = [place[0], place[1] + 0.012]
+    first = SHARE.stations[0]
+    near = replace(first, station_id="n", name="Near", lon=place[0], lat=place[1])
+    there = replace(first, station_id="t", name="There", lon=end[0], lat=end[1])
+    status = next(s for s in SHARE.status.values() if s.bikes > 1)
+    found = gbfs.Snapshot(fetched_at=0.0, stations=[near, there], status={"n": status, "t": status})
+    plan = transit.plan_bike(
+        schedule, home, end, at(2026, 7, 4, 10, 0), Straight(), 18.0, docks=lambda: found
+    )
+    (parked,) = parked_of(plan)
+    assert [leg.mode for leg in parked.legs][-4:] == ["exit", "take", "bikeshare", "walk"]
+    out = transit.block(transit.choose(plan, parked.key), schedule)
+    into, *_, exits, take, ride, _walk = out["steps"][1:]
+    assert into["parks_bike"] and into["seconds"] == transit.PARK_S + transit.ACCESS_WALK_S
+    assert exits["seconds"] == transit.ACCESS_WALK_S and exits["elevator"] is False
+    assert (take["to"], take["bike"], take["counted_now"]) == ("Near", "classic", True)
+    assert (parked.legs[-3].dock_s, parked.legs[-2].dock_s) == (60.0, 30.0)
+    assert take["seconds"] == round(parked.legs[-3].seconds + 60.0)
+    assert (ride["to"], ride["seconds"]) == ("There", round(parked.legs[-2].seconds + 30.0))
+    # The option's legs add up to its time, parking and the way in among the time on foot.
+    row = next(o for o in out["options"] if o["chosen"])
+    assert [leg["mode"] for leg in row["legs"]][:2] == ["ride", "walk"]
+    assert abs(sum(leg["minutes"] for leg in row["legs"]) - row["minutes"]) <= len(row["legs"])
+
+
 def test_the_later_trains_a_rider_may_miss_for_are_ones_that_take_the_bike(banned) -> None:
     # Boarded at Baltimore: due in Union Station by 10 am, no bike; the ones after take it.
     day = transit._Day(banned, transit.moment_of(at(2026, 9, 30, 8, 30)), bike=True)
@@ -586,7 +628,10 @@ class TestApi:
         trip = body["transit"]
         assert trip["bike_blackout"]
         (parked,) = [o for o in trip["options"] if o["parked_at"]]
-        assert parked["parked_note"] == "No bikes on this train: park yours at Eastern Market."
+        assert (
+            parked["parked_note"]
+            == "No bikes on Metro today (September 30): park at Eastern Market."
+        )
         again = post_transit(
             client, [CAPITOL_HILL, DOWNTOWN], depart_at=when, transit_option=parked["key"]
         )

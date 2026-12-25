@@ -444,6 +444,32 @@ test("a live train goes the ride's way by where WMATA says it ends, never by its
   assert.deepEqual(liveForBoarding(live, groups, stops), [{ line: "Orange Line", toward: "NewCrltn", minutes: 4 }]);
 });
 
+test("single tracking: a train signed to the line's other end is not the ride's, though it leaves from the same track", () => {
+  const groups = [{ lines: ["Orange Line"], toward: "Vienna/Fairfax-GMU" }];
+  const stops = [
+    { name: "Metro Center", point: [-77.0281, 38.8983] as [number, number] },
+    { name: "Clarendon", point: [-77.0954, 38.8867] as [number, number] },
+  ];
+  const live = [
+    { line: "Orange Line", toward: "New Carrollton", end: [-76.8718, 38.9478] as [number, number], track: "C01:1", minutes: [2] },
+    { line: "Orange Line", toward: "Vienna/Fairfax-GMU", end: [-77.2716, 38.8779] as [number, number], track: "C01:1", minutes: [9] },
+  ];
+  assert.deepEqual(liveForBoarding(live, groups, stops).map((train) => train.minutes), [9]);
+});
+
+test("Largo and Downtown Largo are one end, and Mt and Mount Vernon: such a train goes the ride's way", () => {
+  const largo = [{ name: "Metro Center" }, { name: "Eastern Market" }];
+  for (const [sign, toward] of [["Downtown Largo", "Largo"], ["Largo", "Downtown Largo"], ["Largo Town Center", "Downtown Largo"]]) {
+    const live = [
+      { line: "Silver Line", toward: sign, track: "C01:2", minutes: [4] },
+      { line: "Silver Line", toward: "Ashburn", track: "C01:2", minutes: [2] },
+    ];
+    assert.deepEqual(liveForBoarding(live, [{ lines: ["Silver Line"], toward }], largo).map((train) => train.minutes), [4], `${sign}, ${toward}`);
+  }
+  const yellow = [{ line: "Yellow Line", toward: "Mount Vernon Square", track: "F01:1", minutes: [3] }];
+  assert.equal(liveForBoarding(yellow, [{ lines: ["Yellow Line"], toward: "Mt Vernon Sq 7th St-Convention Center" }], [{ name: "Pentagon" }, { name: "Archives" }]).length, 1);
+});
+
 test("without WMATA's end, a train's line and name must belong together; names compare without punctuation", () => {
   const groups = [
     { lines: ["Orange Line"], toward: "Vienna/Fairfax-GMU" },
@@ -721,9 +747,9 @@ test("on a U-shaped line, a live train's track tells its way, not where it ends 
   assert.deepEqual(liveForBoarding([...noShady, { line: "Red Line", toward: "Train", track: "B01:2", minutes: [1] }], groups, stops), [
     { line: "Red Line", toward: "Grosvenor", minutes: 5 },
   ]);
-  // Before the fix: with no track, Glenmont's place passed for the ride's way.
+  // With no track, its sign names the line's other end (its place alone passed for the ride's way).
   const untracked = live.map(({ track: _track, ...train }) => train);
-  assert.ok(liveForBoarding(untracked, groups, stops).some((train) => train.toward === "Glenmont"));
+  assert.ok(!liveForBoarding(untracked, groups, stops).some((train) => train.toward === "Glenmont"));
 });
 
 test("weak GPS is not said in a station on the way to or from a train (Stephen, 2026-11-08)", () => {

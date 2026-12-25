@@ -262,3 +262,16 @@ def test_a_whole_number_coordinate_is_read_like_any_other(segment_schemas):
     other = ji.Way(id=1, nodes=[3], coords=[(LON, LAT)], tags={"highway": "primary"})
     je.live_pieces(schema, [(2, way, (-77, 39)), (3, other, (LON, LAT))])
     assert way.live[2]["level"] == 3.0
+
+
+def test_the_command_takes_several_areas_and_names_the_one_it_lacks(settings, tmp_path):
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+
+    pbf = tmp_path / "x.osm.pbf"
+    pbf.touch()
+    with pytest.raises(CommandError, match="no map area 'nowhere'"):
+        call_command(
+            "junction_export", "--pbf", str(pbf), "--out", str(tmp_path / "o"),
+            "--area", "dc-baltimore,nowhere",
+        )  # fmt: skip

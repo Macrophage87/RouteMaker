@@ -117,6 +117,7 @@ class TestBikeshareAnswer:
             "ride_s",
             "walk_m",
             "walk_s",
+            "dock_s",
             "total_s",
             "availability",
             "endings",
@@ -125,6 +126,8 @@ class TestBikeshareAnswer:
             "steps",
             "summary",
             "notes",
+            "note_kinds",
+            "walk_instead",
             "options",
             "credit",
             "later",
@@ -315,6 +318,8 @@ class TestBikeshareDegrades:
             plan["start"]["availability"] == "unknown" and plan["start"]["bikes_available"] is None
         )
         assert any("unknown" in n for n in plan["notes"])
+        kinds = dict(zip(plan["notes"], plan["note_kinds"], strict=True))
+        assert [k for n, k in kinds.items() if "unknown" in n] == ["counts"]
 
     def test_with_no_station_list_it_is_a_503_with_its_own_code(
         self, client, monkeypatch, segment_schemas

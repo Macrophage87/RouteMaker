@@ -24,7 +24,7 @@ import { isTransit, onFoot, usesBikeshare, type PresetId } from "./presets.ts";
 import { isBike, type Bike, type Dials } from "./dials.ts";
 import { ridesHidden } from "./nativeShell.ts";
 import { pointAlong } from "./lightTimes.ts";
-import { drawOf, transitOf } from "./transit.ts";
+import { byElevator, drawOf, transitOf } from "./transit.ts";
 import { englishOf, language, t } from "./i18n.ts";
 import { sourceWord, wallClockOf } from "./departure.ts";
 import { onwardOf, WALK_DONE_M, walkPart, type OnwardPart } from "./onward.ts";
@@ -301,11 +301,9 @@ export function stepText(step: TransitStep): string {
   // Parking the bike has no words of its own here: the server says it in the language.
   if (language() === "en" || language() === "es" || step.parks_bike) return step.text;
   const m = Math.max(1, Math.round(step.seconds / 60));
-  // The server words the step in the language too: read it back to its English to find the elevator.
-  const english = englishOf(step.text) ?? step.text;
-  const lift = /\bby the elevator\b/.test(english);
+  const lift = byElevator(step);
   // A ferry's dock (core.transit Leg.dock): no station to go into, and the server's words are short already.
-  if (english.startsWith("Allow ")) return step.text;
+  if ((englishOf(step.text) ?? step.text).startsWith("Allow ")) return step.text;
   switch (step.mode) {
     case "walk":
       return step.to ? t("Walk {m} min to {place}.", { m, place: step.to }) : t("Walk {m} min.", { m });

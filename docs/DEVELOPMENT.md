@@ -6608,9 +6608,11 @@ puts it, at most two presses away.
   end) and Add as stop with one (Go: where it is shortest; Plan: as a stop). Nothing while
   riding.
 - **Bikeshare options** (`lib/bikeshareOptions.ts`; #94's `bikeshare.options`): a Bikeshare route
-  in Go lists its pick-up and drop-off pairs as buttons lettered A, B, C, each named by the
-  option's own `text`, the one the shown plan rides pressed (aria-pressed and a "Planned" tag),
-  and letters them on the map at each pick-up station. A button, a marker or the letter's key
+  in Go lists its pick-up and drop-off pairs as buttons lettered A, B, C (`BikeshareOptions.tsx`): the dock and the total,
+  the walk with the bikes there, the ride's time and distance, and where the bike is returned (once, above, where it is one dock
+  for all). The one the shown plan rides is pressed (aria-pressed and a "Planned" tag) and has that plan's own routed
+  figures; another's are an "estimate". What changes the choice (`bikeshareNotes`: walking quicker, old or unknown counts, a
+  long walk, the operator's report) is a line each above them, never in the fold. Go letters them on the map at each pick-up station. A button, a marker or the letter's key
   sets that option's stations (the station pins) and ending, which re-plans it. A re-plan's
   answer lists only the pair asked for, so the first answer's list is kept for the same start
   and end; the order is the server's. A free-floating e-bike's option has no pick-up station id
@@ -9321,17 +9323,29 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
     its last leg, planned alone from the stop (`keep_bike`), and a ride with the bike under way
     never changes itself to a trip that parks it (`lib/tripCheck.ts`).
   - Bikeshare + 🚶🚆🚌 docks before boarding. Each end is a walk or a bikeshare ride, whichever is
-    quicker. It also offers walking the whole way (`transit.WALK_ONLY`) when walking is the
+    quicker. Its docks are picked as a Bikeshare plan's are (`bikeshare.docks_between`), with every
+    walk estimated so no router is asked, within 0.5 mi (800 m) of the start or end and 0.25 mi
+    (400 m) of a station. It also offers walking the whole way (`transit.WALK_ONLY`) when walking is the
     quickest option or the trip is under 1 mi (1.6 km) in a straight line (`WALK_ONLY_M`). The walk
     is routed with Valhalla's pedestrian costing, as the bikeshare planner's walks are, and is the
     answer's line itself (no bike route is asked for it).
   - Each option carries `legs`, its legs compactly (walks and rides with a station's way in or out,
-    a transit leg with its wait). A transit trip's row shows them as marks, "🚶 4 min · 🚲 12 min ·
-    🔴 18 min", and a screen reader hears "walk 4 minutes, bikeshare 12 minutes, Red Line 18
-    minutes". The marks live in one module, `lib/transitMarks.ts`, shared with the station popups:
-    🚶 walk, 🚲 bike, Metro by line colour (🔴🟠🔵🟢🟡⚪), a bus "🚌C53", MARC and VRE "🚆Penn",
-    "🚆Fredericksburg", Light RailLink 🚈, Metro SubwayLink 🚇, a ferry
-    "⛴️Rockaway" (the boat alone where the line has its system's name).
+    a transit leg with its wait), and `ride_m`, its rides' length. A trip's row (Go's Trips fold and Plan, 2026-12-24)
+    is its letter, its lines ("🔴 Red Line → 🚌 D80"; a screen reader hears the names) and its minutes, then the few
+    figures that tell it from the others (`optionFigures`: a share bike's ride, the time on foot, the busy roads or that
+    they are unknown), the parked bike's flag (`parked_note`) and "Elevator out" in words. Where the bike is parked,
+    `legs` has parking and the way in as a walk, never the ride's time, and the ride said is both bikes'. The marks live in one module, `lib/transitMarks.ts`, shared with the
+    station popups: Metro by line colour (🔴🟠🔵🟢🟡⚪), a bus "🚌C53", MARC and VRE "🚆Penn",
+    "🚆Fredericksburg", Light RailLink 🚈, Metro SubwayLink 🚇, a ferry "⛴️Rockaway" (the boat alone where the line has
+    its system's name).
+  - What may change the trip is above its legs, with nothing to open (`TransitAlerts.tsx`): the chosen trip's
+    `parked_note` (Go; Plan's list has it), elevators out, the notes of
+    kind `warning` (`note_kinds`, `transit.note_kind`), and each WMATA alert as a headline of its lines and kinds
+    (`live.alert_items`, `core/alert_words.py`: a short keyword list, else "service alert"). The agency's whole text is
+    one tap away and never reworded; a sentence that closes a station or line or cuts service stays in view, and an
+    alert whose kind is not sure, or that says service has resumed, shows whole. A line that bars bikes at this time
+    (`: no bikes on board`) is a warning only on a trip that takes it, else with the steps. "Check service alerts before
+    you go." shows only with no alert listed (`CheckAlerts`), under the stress bar in Go.
   - The rider's choice goes back as `transit_option`. A stale key falls back to the quickest, with
     a note.
 - **Calendars.** Each service's days come from `calendar.txt` and `calendar_dates.txt` for 45 days
@@ -9422,18 +9436,22 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
 - **Clock times.** A departure's clock ("1:30 am") is the wall time of its service day's minute,
   so a daylight-saving night says the time the station clock shows.
 - **Blackout dates.** Own Bike + 🚆🚌 takes no bike on Metro on them ("Bikes aren't allowed on
-  Metro today (July 4)."): a Metro trip that day parks the bike at the station. Bikeshare +
+  Metro today (July 4)."): a Metro trip that day parks the bike at the station, and chosen says it in
+  one line instead ("No bikes on Metro today (July 4): park at Eastern Market."). Bikeshare +
   🚶🚆🚌 still rides Metro on foot.
 - **Bans by day, hour and direction.** A system's `bike.bans` in systems.json (`core.transit_bans`,
   whose docstring has the keys; `tests/data/transit_bans.json` has nine agencies' real rules).
   Each trip is judged by its own times: "arriving" by when it reaches the first of the stations
   named, "leaving" by when it leaves the last. No system has bans yet.
 - **Departure in the app.**
-  - The panel shows the departure in words (`lib/departure.ts`). Under 5 min to spare it adds a
-    mm:ss countdown and the spare time (`DepartureTimer.tsx`).
+  - Plan's panel shows the departure in words (`lib/departure.ts`); in Go the train's own row has its
+    time. Where the plan leaves under 5 min to spare (`CLOSE_S`), or the clock has brought it there, both
+    add a mm:ss countdown to when the rider must leave, not to the departure: "Leave within 03:20 for the
+    Orange Line", or "Tight change: 03:20" for a train changed to on the way (`DepartureTimer.tsx`). At
+    peek Go shows one line, the map label's words.
   - The map shows a label at the boarding stop. It sits above the stop, or below when the start or
     end marker is near, and turns into the countdown when time is short.
-  - Neither is a live region. The milestones (10, 5 and 2 min) and a miss go through the page's
+  - None of these is a live region. The milestones (10, 5 and 2 min) and a miss go through the page's
     status line. A miss plans again; `core.transit.with_ride` moves to the next departure.
   - On the ride screen (`countdown`'s `riding`) the way to the stop has used up the spare time, so the
     time to the departure decides: the milestones at 5 and 2 min, then, `LEFT_AFTER_S` (2 min, our
@@ -9510,6 +9528,15 @@ availability, fee information and notes under `bikeshare` (`core.api.BikesharePl
   and only that pair is routed as a ride. The time, not the rule, picks the pair because it also
   credits a dock ahead for the riding it saves; by the rule alone about a quarter of trips came out
   slower (1 in 10 by 17 s or more, the worst by over 3 min) for almost no more docks on the way (a simulation in the review of PR #94). Walking is Valhalla pedestrian costing on the standard graph at 3 mph.
+  Of the pairs within `SPARE_WITHIN_S` (60 s) of the quickest, the plan uses the one with most to
+  spare (`best_pair`): the bikes and the free slots past the party's own, each dock's counted up to
+  `SPARE_ENOUGH` (3), the quicker on a tie. Both are our defaults, unmeasured. Where the quickest starts at a
+  loose e-bike it stays the start: it is offered only as the plan's own.
+  Taking a bike counts `TAKE_BIKE_S` (60 s) and returning it `RETURN_BIKE_S` (30 s), once each, in
+  the choice of docks, the comparison with walking and every total (`dock_s`: `total_s` is `walk_s` +
+  `dock_s` + `ride_s`); they are OpenTripPlanner's defaults, unmeasured here. In `core.transit` they
+  are part of the take step and the ride step (`Leg.dock_s`), so they come off the time to spare
+  before a train.
   The answer's `bikeshare.options` lists up to 3 pairs, best first, the first being the plan itself
   (below).
 - The ride leg is `routing.plan` on the `bikeshare` preset: stress 80 with the stress-averse
@@ -9596,12 +9623,13 @@ and the e-bike counts.
 
 Route options, for the Go screen ("pull out your phone, then select a destination ... offer the
 options for routing to it with stations"; Bikeshare only, the owner: "only if youre in bikeshare
-mode"): a Bikeshare `POST /api/route` answer carries `bikeshare.options`, up to 3 pairs, quickest
+mode"): a Bikeshare `POST /api/route` answer carries `bikeshare.options`, up to 3 pairs, the plan's own, then quickest
 first, from the docks the rule chose (`core.api.BikeshareOptionOut`): `rank`, `chosen` (the first, which is the plan the
 answer routed), `pickup` and `dropoff` (each a `BikeshareStopOut` plus `walk_m`, `walk_s`,
 `extra_m`, `on_the_way` and `way_text`), `pickup_station`, `dropoff_station` and `ending` (send
 them on `POST /api/route` to plan that option), `ride_m` and `total_s` (the routed figures for the
-chosen one, estimates by straight line and the detour factor otherwise, `estimated`), `cost_m` (both walks
+chosen one; otherwise estimates by straight line and the detour factor, scaled by how the chosen ride
+came out against its own estimate, `estimated`), `cost_m` (both walks
 plus the extra riding, the tie-break) and `text`, the option in plain words for a button: "Pick up at Ahead, 0.1 mi (0.2
 km) walk, on your way. Return at Before, 0.1 mi (0.2 km) walk, on your way. About 27 min in all."
 No extra routing is done for them: they reuse the walks the plan already asked for. An answer

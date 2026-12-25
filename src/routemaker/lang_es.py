@@ -328,6 +328,7 @@ ES: dict[str, str] = {
     "Bikes aren't allowed on Metro today ({day}).": (
         "Hoy no se permiten bicicletas en el Metro ({day})."
     ),
+    "No bikes on Metro today ({day}): park at {place}.": "Hoy no se permiten bicicletas en el Metro ({day}): déjela en {place}.",
     "The timetables installed run {first} to {last}: no transit is planned for this date.": (
         "Los horarios instalados van del {first} al {last}: no se planifica transporte público"
         " para esta fecha."
@@ -373,21 +374,10 @@ ES: dict[str, str] = {
     "bus {routes} to {place}": "autobús {routes} hasta {place}",
     "{system} to {place}": "{system} hasta {place}",
     "{system} to {place} ({routes})": "{system} hasta {place} ({routes})",
-    "Today is a federal holiday: each system's holiday timetable is used, as it publishes it.": (
-        "Hoy es feriado federal: se usa el horario de feriado de cada sistema, tal como lo publica."
-    ),
-    "Today is a federal holiday: Metro is planned on its {day} timetable.": (
-        "Hoy es feriado federal: el Metro se planifica con su horario de {day}."
-    ),
-    "Today is a federal holiday: Metro is planned on its {day} timetable; the others, their"
-    " holiday timetables.": (
-        "Hoy es feriado federal: el Metro se planifica con su horario de {day}; los demás, con sus"
-        " horarios de feriado."
-    ),
-    "Today is a federal holiday, but WMATA's live trains show Metro's weekday timetable running.": (
-        "Hoy es feriado federal, pero los trenes en vivo de WMATA muestran que el Metro funciona"
-        " con su horario de día laborable."
-    ),
+    "Holiday: Metro on its {day} timetable.": "Feriado: el Metro, con su horario de {day}.",
+    "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "Feriado: el Metro, con su horario de {day}; los demás, con el de feriado.",
+    "Holiday: each system on its holiday timetable.": "Feriado: cada sistema, con su horario de feriado.",
+    "Holiday, but live trains show Metro on its weekday timetable.": "Feriado, pero los trenes en vivo muestran el Metro con su horario laborable.",
     "The trip chosen is no longer scheduled: the quickest is shown.": (
         "El viaje elegido ya no está programado: se muestra el más rápido."
     ),

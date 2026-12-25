@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { render } from "./testSupport/render.ts";
-import type { StationTimes, TransitStep } from "./lib/api.ts";
+import type { StationTimes, TransitPlan, TransitStep } from "./lib/api.ts";
 import { onBoardLeg } from "./lib/onBoard.ts";
 import { onwardOf } from "./lib/onward.ts";
 import { routeUsesTransit } from "./lib/railClosures.ts";
@@ -11,10 +11,20 @@ import { hasTimetable, stationCardRows, timesLabel } from "./lib/stationTimes.ts
 import { fillTimetable, ferriesOnly, timetableLabel, timetableRows } from "./lib/stationTimetable.ts";
 import { waitingCard } from "./lib/transitCard.ts";
 import { drawOf, stepIcon } from "./lib/transit.ts";
-import { legsSaid, legsText, lineMark } from "./lib/transitMarks.ts";
+import { legName, lineMark } from "./lib/transitMarks.ts";
 import { BUS_ICON, DOCK_ICON, attachTransitStops, busIcon, diamondIcon, dockIcon, setStopsFlavour, stopFeatures, type MapStop } from "./lib/transitStops.ts";
 import { BoardingCard } from "./OnBoardCard.tsx";
+import { LegRows } from "./LegRows.tsx";
+import { TransitSummary } from "./TransitSummary.tsx";
+import { ICON_PATHS, type IconName } from "./lib/iconPaths.ts";
 import { RidePip } from "./RidePip.tsx";
+
+/** An icon's drawing as the browser reads it. */
+function svgOf(name: IconName): string {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.innerHTML = ICON_PATHS[name];
+  return svg.innerHTML;
+}
 
 const ALL_RAIL = { metro: true, marc: true };
 const step = (mode: TransitStep["mode"], more: Partial<TransitStep> = {}): TransitStep =>
@@ -35,16 +45,32 @@ const DOCK: MapStop = { system: "Harbor Ferry", name: "Pier 1", lon: -74, lat: 4
 test("a ferry's mark is a boat and its line, said with its system; a line named as its system shows the boat alone", () => {
   assert.deepEqual(lineMark("Harbor Ferry", "Point", "ferry"), { mark: "⛴️Point", spoken: "Harbor Ferry Point" });
   assert.deepEqual(lineMark("Staten Island Ferry", "Staten Island Ferry", "ferry"), { mark: "⛴️", spoken: "Staten Island Ferry" });
-  const legs = [{ mode: "ride", minutes: 5 }, { mode: "ferry", minutes: 10, system: "Harbor Ferry", lines: ["Point"] }];
-  assert.equal(legsText(legs), "🚲 5 min · ⛴️Point 10 min");
-  assert.equal(legsSaid(legs), "bike 5 minutes, Harbor Ferry Point 10 minutes");
+  assert.deepEqual(legName({ mode: "ferry", system: "Harbor Ferry", lines: ["Point"] }), { shown: "⛴️ Harbor Ferry Point", said: "Harbor Ferry Point" });
+  assert.deepEqual(legName({ mode: "ferry", system: "Staten Island Ferry", lines: ["Staten Island Ferry"] }), { shown: "⛴️ Staten Island Ferry", said: "Staten Island Ferry" });
 });
 
 test("a ferry's step and the time at its docks have the boat's icon, a train's keep the train's", () => {
   const trip = [step("walk"), step("enter"), BOAT, step("exit"), step("walk"), step("enter"), step("rail"), step("exit")];
-  assert.deepEqual(trip.map((_, i) => stepIcon(trip, i)), ["user", "ferry", "ferry", "ferry", "user", "train", "train", "train"]);
+  assert.deepEqual(trip.map((_, i) => stepIcon(trip, i)), ["walk", "ferry", "ferry", "ferry", "walk", "train", "train", "train"]);
   assert.equal(drawOf(BOAT), "transit");
   assert.equal(routeUsesTransit({ transit: { steps: [BOAT] } }), true);
+});
+
+test("Go: a ferry is a row of its own, an option by its name, and its docks are no station", async () => {
+  const trip = [step("ride", { to: "Harbor", seconds: 300 }), step("enter", { seconds: 120, elevator: false }), { ...BOAT, seconds: 1500, wait_s: 300, every_min: 10, source: "scheduled" as const }, step("exit", { seconds: 120, elevator: false }), step("ride", { seconds: 240 })];
+  const option = { key: "f", label: "f", total_s: 2580, minutes: 43, direct: false, chosen: true, busy_m: 0, legs: [{ mode: "ride", minutes: 7 }, { mode: "ferry", system: "Harbor Ferry", lines: ["Point"], minutes: 30 }, { mode: "ride", minutes: 6 }] };
+  const plan = { mode: "bike-transit", summary: "About 43 min door to door.", scheduled: true, steps: trip, options: [option, { ...option, key: "d", chosen: false, direct: true, label: "Ride the whole way", legs: [] }], notes: [], note_kinds: [], live: null, departure: null, credits: [] } as unknown as TransitPlan;
+  const words = (selector: string) => [...document.querySelectorAll(selector)].map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim());
+  const rows = await render(<LegRows route={{ transit: plan, distance_m: 1500 }} />);
+  assert.deepEqual(words(".leg-rows > li"), ["Ride to Harbor 5 min", "Harbor Ferry Point to Island every 10 min scheduled Toward Far Island", "Ride to your destination 4 min"]);
+  assert.equal(document.querySelectorAll(".leg-rows > li svg")[1].innerHTML, svgOf("ferry"));
+  await rows.unmount();
+  const sheet = await render(<TransitSummary plan={plan} preset="bike-transit" go />);
+  assert.deepEqual(words(".step-rows > li"), ["Ride 5 min", "Time to board 2 min", "Wait for the Harbor Ferry Point 5 min", "Harbor Ferry Point 25 min1 stopIsland · get off", "Time to get off 2 min", "Ride 4 min"]);
+  assert.equal(document.querySelector(".transit-option .fact")?.textContent, "⛴️ Harbor Ferry Point");
+  assert.match(sheet.text(), /Train, bus or ferry/);
+  assert.match(sheet.text(), /Waits are averages\./);
+  assert.doesNotMatch(sheet.text(), /station|elevator/i);
 });
 
 test("waiting for a ferry says Next ferry, with no train or rack words", async () => {
