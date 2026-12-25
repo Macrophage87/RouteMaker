@@ -136,6 +136,38 @@ def test_a_width_or_a_measured_speed_shows_as_a_range_and_splits_no_group(rate):
     ]
 
 
+def test_speeds_that_differ_are_listed_with_who_gives_them_and_how_old_each_source_is(rate):
+    known = {"path": False, "speed_mph": 30, "speed_source": "penndot", "count_source": "ddot"}
+    law = {"path": False, "speed_mph": 25, "speed_source": "legal default"}
+    tags = {"highway": "tertiary", "name": "Main Street", "maxspeed": "25 mph"}
+    _, groups, _ = rate(
+        [
+            way(1, east(0), facts=known, tags=tags),
+            way(2, east(5), "G0000002", facts=law),
+            way(3, east(9), "G0000003", facts=known),
+            way(4, east(13), "G0000004", facts=law, tags={**tags, "maxspeed": "50 km/h"}),
+        ],
+        [
+            {"source": "City", "line": east(0), "speed_mph": 25},
+            {"source": "City", "line": east(5), "speed_mph": 35},
+            {"source": "City", "line": east(9), "speed_mph": 30},
+            {"source": "City", "line": east(13), "speed_mph": 25},
+            {"source": "City", "dated": "signs surveyed 2024"},
+            {"source": "penndot", "dated": "2026"},
+            {"source": "OpenStreetMap", "dated": "edited any time"},
+            {"source": "Elsewhere", "dated": "2001"},
+        ],
+    )
+    differ, default, agree, metric = groups
+    assert metric["speeds_differ"] == {"25": ["City"], "31": ["OpenStreetMap"]}
+    assert differ["speeds_differ"] == {"25": ["City", "OpenStreetMap"], "30": ["penndot"]}
+    assert differ["dated"] == {
+        "City": "signs surveyed 2024", "OpenStreetMap": "edited any time", "penndot": "2026"
+    }  # fmt: skip
+    assert "speeds_differ" not in default and default["dated"] == {"City": "signs surveyed 2024"}
+    assert "speeds_differ" not in agree
+
+
 def test_a_count_at_a_point_goes_to_its_own_street(rate):
     cross = [[LON, LAT - 0.0005], [LON, LAT + 0.0005]]
     corner = [LON + 0.0001, LAT + 0.0001]
