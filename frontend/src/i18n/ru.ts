@@ -1345,12 +1345,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "Нет данных о пропускной способности",
   "cobblestones": "брусчатка",
   "rails in the road": "рельсы на проезжей части",
+  "shared with ATVs and dirt bikes": "общая с квадроциклами и кроссовыми мотоциклами",
   "{what} on {road}": "{what} на {road}",
   "This route rides 1 known hazard: {names}. The directions list it.": "Этот маршрут проходит через 1 известную опасность: {names}. Подсказки о ней предупредят.",
   "This route rides {n} known hazards: {names}. The directions list them.": "Этот маршрут проходит через известные опасности ({n}): {names}. Подсказки предупредят о каждой.",
   "Road hazard": "Опасность на дороге",
   "dark circle": "тёмный круг",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "Брусчатка или рельсы на дороге, отмечаются только на маршруте. Маршруты по возможности их объезжают, а подсказки называют каждую.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "Брусчатка, рельсы на дороге или тропы, общие с квадроциклами, отмечаются только на маршруте. Маршруты по возможности объезжают брусчатку и рельсы, а подсказки называют каждую.",
   "Route hazards key": "Легенда опасностей маршрута",
   "Place the starting point, then a stop or two along the way.": "Поставьте старт, затем одну-две остановки по пути.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "Эта поездка заканчивается там, где начинается, поэтому строится как петля: обратный путь избегает дорог, пройденных туда, если есть другой путь.",
@@ -2671,6 +2672,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "Обновить ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Неровно и скользко в сырую погоду.",
+  "A trail permit may be required.": "Может потребоваться разрешение на тропу.",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "Тропы для квадроциклов",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "Общие с квадроциклами и кроссовыми мотоциклами; может потребоваться разрешение.",
   "Cross them square on, a wheel can drop into the groove.": "Пересекайте их под прямым углом, колесо может застрять в желобе.",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "Красная метка",

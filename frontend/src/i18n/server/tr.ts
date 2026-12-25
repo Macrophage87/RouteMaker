@@ -79,6 +79,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "{where}: {road} boyunca kaldırımda bisikletinizi {distance} yürütün, yaklaşık {minutes} dk. Yol, bisikletle gitmek için fazla yoğun.",
   "Cobblestones": "Parke taşı",
   "Rails in the road": "Yoldaki raylar",
+  "Shared with ATVs and dirt bikes": "ATV ve arazi motosikletleriyle ortak",
+  "a trail permit may be required": "patika izni gerekebilir",
   "bumpy, and slippery when wet": "sarsıntılı ve ıslakken kaygan",
   "cross them square on, a wheel can drop into the groove": "rayları dik açıyla geçin, tekerlek oluğa düşebilir",
   "{what} on {road}, {where}: {why}.": "{what} ({road}), {where}: {why}.",

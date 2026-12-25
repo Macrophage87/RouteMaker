@@ -1345,12 +1345,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "ቁጽሪ ዓቕሚ የለን",
   "cobblestones": "ንጣፍ እምኒ",
   "rails in the road": "ኣብ መንገዲ ሓዲድ",
+  "shared with ATVs and dirt bikes": "ምስ ATVን ናይ ዓጨቓ ሞተር ሳይክላትን ዝካፈል",
   "{what} on {road}": "{what} ኣብ {road}",
   "This route rides 1 known hazard: {names}. The directions list it.": "እዚ መንገዲ 1 ዝፍለጥ ሓደጋ ይሓልፍ፦ {names}። መምርሒታት ብዛዕባኡ ክጥንቅቑ እዮም።",
   "This route rides {n} known hazards: {names}. The directions list them.": "እዚ መንገዲ {n} ዝፍለጡ ሓደጋታት ይሓልፍ፦ {names}። መምርሒታት ብዛዕባ ነፍሲ ወከፍ ክጥንቅቑ እዮም።",
   "Road hazard": "ሓደጋ መንገዲ",
   "dark circle": "ጸልማት ክቢ",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "ኣብ መንገዲ ንጣፍ እምኒ ወይ ሓዲድ፣ ኣብ መንገዲ ጥራይ ይምልከት። መንገድታት ክሳብ ዝከኣል የወግድዎም፣ መምርሒታት ድማ ነፍሲ ወከፍ ብስሙ ይጠቕሱ።",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "ንጣፍ እምኒ፣ ኣብ መንገዲ ሓዲድ ወይ ምስ ATV ዝካፈሉ መገድታት፣ ኣብ መንገዲ ጥራይ ይምልከቱ። መንገድታት ክሳብ ዝከኣል ንጣፍ እምንን ሓዲድን የወግዱ፣ መምርሒታት ድማ ነፍሲ ወከፍ ብስሙ ይጠቕሱ።",
   "Route hazards key": "መፍትሒ ሓደጋታት መንገዲ",
   "Place the starting point, then a stop or two along the way.": "መበገሲ ኣቐምጥ፣ ድሕሪኡ ኣብ መንገዲ ሓደ ወይ ክልተ መዕረፊ።",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "እዚ ጉዕዞ ኣብቲ ዝጀመረሉ ይውዳእ፣ ስለዚ ከም ዙርያ ይሕሰብ፦ መንገዲ ምምላስ ካልእ መንገዲ እንተሃልዩ ነቶም ብምኻድ ዝተጠቐምካሎም መንገድታት የወግድ።",
@@ -2671,6 +2672,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "ኣሐድስ ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "የንቀጥቅጥ፣ ምስ ጠልቀየ ድማ የንሸራትት።",
+  "A trail permit may be required.": "ፍቓድ መገዲ ከድሊ ይኽእል እዩ።",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "መገድታት ATV",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "ምስ ATVን ናይ ዓጨቓ ሞተር ሳይክላትን ዝካፈል፤ ፍቓድ ከድሊ ይኽእል እዩ።",
   "Cross them square on, a wheel can drop into the groove.": "ብቐጥ ኩርናዕ ስገርዎ፣ ጎማ ናብቲ ጎድጓድ ክኣቱ ይኽእል።",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "ቀይሕ ምልክት መንገዲ",

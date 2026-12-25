@@ -79,6 +79,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "ที่ {where}: จูงจักรยานเดินบนทางเท้าข้าง {road} ระยะ {distance} ประมาณ {minutes} นาที ถนนรถมากเกินกว่าจะปั่น",
   "Cobblestones": "พื้นหิน",
   "Rails in the road": "รางบนถนน",
+  "Shared with ATVs and dirt bikes": "ใช้ร่วมกับรถ ATV และรถวิบาก",
+  "a trail permit may be required": "อาจต้องมีใบอนุญาตใช้เส้นทาง",
   "bumpy, and slippery when wet": "ขรุขระ และลื่นเมื่อเปียก",
   "cross them square on, a wheel can drop into the groove": "ข้ามแบบตั้งฉาก ล้ออาจตกลงไปในร่อง",
   "{what} on {road}, {where}: {why}.": "{what}บน {road} {where}: {why}",

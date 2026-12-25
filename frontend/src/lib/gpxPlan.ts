@@ -29,7 +29,7 @@ import { haversineM, knownOutside, type LonLat } from "./geo.ts";
 import { PLAN_TYPE_PREFIX, parseDialsComment, type GpxFile, type GpxPoint, type GpxRoute } from "./gpx.ts";
 import { fitMtbLevel, isMtb } from "./mtbMode.ts";
 import { DEFAULT_PRESET, resolvePreset, type PresetId } from "./presets.ts";
-import { fitSharpTurnWeight, fitWaitWeight, isCarrying, isWhen, fitTrailLevel, offersBike, offersEasyMtb, offersPaved, offersStopsAndTurns, type Dials } from "./dials.ts";
+import { fitSharpTurnWeight, fitWaitWeight, isCarrying, isWhen, fitTrailLevel, offersAtvTrails, offersBike, offersEasyMtb, offersPaved, offersStopsAndTurns, type Dials } from "./dials.ts";
 import { cumulative, dedupe, fidelity, placesAlong, refineVias, significantIndexes, viaPoints, type Fidelity } from "./trackMatch.ts";
 
 /** On the map, or not yet known to be off it (a file opened before the site has said which areas it serves). */
@@ -326,6 +326,8 @@ function rideOf(route: GpxRoute | undefined, notes: ImportNote[]): Pick<Imported
   if (fields.level !== undefined && fitTrailLevel(id, { ...dials, mtbLevel: level }) !== undefined) dials.mtbLevel = level;
   const preferred = fitMtbLevel(Number(fields.prefer));
   if (isMtb(id) && preferred !== undefined) dials.mtbPreferred = preferred;
+  // Mountain Bike's "ATV trails", as a link's atv=1: without it the plan would reopen off them.
+  if (fields.atv === "1" && offersAtvTrails(id)) dials.atvTrails = true;
   if (fields.outback === "1") dials.outAndBack = true;
   // Plan's Fewer turns and wait weight (Ride settings popup), as a link's fewerturns=1 and waits=N.
   if (fields.fewerturns === "1" && offersStopsAndTurns(id)) dials.fewerTurns = true;

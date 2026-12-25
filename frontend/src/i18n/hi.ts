@@ -1345,12 +1345,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "क्षमता का आंकड़ा नहीं",
   "cobblestones": "पत्थर का फ़र्श",
   "rails in the road": "सड़क पर पटरियाँ",
+  "shared with ATVs and dirt bikes": "ATV और डर्ट बाइक के साथ साझा",
   "{what} on {road}": "{road} पर {what}",
   "This route rides 1 known hazard: {names}. The directions list it.": "यह रास्ता 1 जाने-माने ख़तरे से गुज़रता है: {names}। दिशा-निर्देश इसकी चेतावनी देंगे।",
   "This route rides {n} known hazards: {names}. The directions list them.": "यह रास्ता {n} जाने-माने ख़तरों से गुज़रता है: {names}। दिशा-निर्देश हर एक की चेतावनी देंगे।",
   "Road hazard": "सड़क का ख़तरा",
   "dark circle": "गहरा घेरा",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "सड़क पर पत्थर का फ़र्श या पटरियाँ, सिर्फ़ रास्ते पर चिह्नित। रास्ते जहाँ हो सके इनसे बचते हैं और दिशा-निर्देश हर एक का नाम लेते हैं।",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "पत्थर का फ़र्श, सड़क पर पटरियाँ या ATV के साथ साझा ट्रेल, सिर्फ़ रास्ते पर चिह्नित। रास्ते जहाँ हो सके पत्थर के फ़र्श और पटरियों से बचते हैं; दिशा-निर्देश हर एक का नाम लेते हैं।",
   "Route hazards key": "रास्ते के ख़तरों की कुंजी",
   "Place the starting point, then a stop or two along the way.": "शुरुआत रखें, फिर रास्ते में एक-दो पड़ाव।",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "यह सवारी वहीं ख़त्म होती है जहाँ शुरू होती है, इसलिए लूप की तरह निकाली जाती है: लौटने का रास्ता, अगर दूसरा रास्ता हो, जाते समय की सड़कों से बचता है।",
@@ -2671,6 +2672,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "अपडेट करें ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "ऊबड़-खाबड़, और गीला होने पर फिसलन भरा।",
+  "A trail permit may be required.": "ट्रेल परमिट की ज़रूरत हो सकती है।",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "ATV ट्रेल",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "ATV और डर्ट बाइक के साथ साझा; परमिट की ज़रूरत हो सकती है।",
   "Cross them square on, a wheel can drop into the groove.": "इन्हें सीधे समकोण पर पार करें, पहिया खाँचे में फँस सकता है।",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "लाल ट्रेल चिह्न",

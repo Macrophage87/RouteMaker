@@ -79,6 +79,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "На отметке {where}: ведите велосипед по тротуару вдоль дороги ({road}) {distance}, около {minutes} мин. Движение слишком интенсивное, чтобы ехать.",
   "Cobblestones": "Брусчатка",
   "Rails in the road": "Рельсы на дороге",
+  "Shared with ATVs and dirt bikes": "Общая с квадроциклами и кроссовыми мотоциклами",
+  "a trail permit may be required": "может потребоваться разрешение на тропу",
   "bumpy, and slippery when wet": "неровно и скользко в сырую погоду",
   "cross them square on, a wheel can drop into the groove": "пересекайте их под прямым углом, колесо может застрять в желобе",
   "{what} on {road}, {where}: {why}.": "{what} — {road}, {where}: {why}.",

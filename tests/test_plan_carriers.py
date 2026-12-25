@@ -45,6 +45,7 @@ DROPPED = {
         "the old ride type's own, as the page has it": "stress hills carrying assist bike ending"
         " mtb_preferred ride_size target_distance_m novice_legs transit_option",
         "Mountain Bike's own level": "mtb_level on mountain-bike",
+        "Mountain Bike's own ATV trails, off on any other": "atv_trails",
         "a bike of the rider's own has none": "party on bikeshare-transit",
     },
 }

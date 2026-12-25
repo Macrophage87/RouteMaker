@@ -79,6 +79,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "በ{where}፦ በ{road} አጠገብ ባለው የእግረኛ መንገድ ላይ ብስክሌትዎን እየገፉ ለ{distance} ይራመዱ፣ ወደ {minutes} ደቂቃ። መንገዱ ለመንዳት በጣም የተጨናነቀ ነው።",
   "Cobblestones": "የድንጋይ ንጣፍ",
   "Rails in the road": "በመንገድ ላይ ሀዲድ",
+  "Shared with ATVs and dirt bikes": "ከATV እና ከቆሻሻ መንገድ ሞተር ሳይክሎች ጋር የሚጋራ",
+  "a trail permit may be required": "የመንገድ ፈቃድ ሊያስፈልግ ይችላል",
   "bumpy, and slippery when wet": "ያንገጫግጫል፣ ሲረጥብም ያንሸራትታል",
   "cross them square on, a wheel can drop into the groove": "ቀጥ ብለው ያቋርጧቸው፣ ጎማ በሀዲዱ ጎድጓዳ ውስጥ ሊገባ ይችላል",
   "{what} on {road}, {where}: {why}.": "{what} በ{road} ላይ፣ {where}፦ {why}።",

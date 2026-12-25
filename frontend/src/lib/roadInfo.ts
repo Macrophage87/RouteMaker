@@ -141,6 +141,57 @@ export const TRAIL_LINK_SITES = [
   "https://www.williamsburgva.gov/",
   "https://www.winchesterva.gov/",
   "https://www.yorkcounty.gov/",
+  // Pennsylvania to Maine (src/core/geodata/land-managers-<area>.json).
+  "https://albanypinebush.org/",
+  "https://apps.web.maine.gov/",
+  "https://assets.montgomerycountypa.gov/",
+  "https://bangormaine.gov/",
+  "https://camdensnowbowl.com/",
+  "https://carrabassettvalley.gov/",
+  "https://co.hunterdon.nj.us/",
+  "https://ctparks.com/",
+  "https://dec.ny.gov/",
+  "https://hollistrails.org/",
+  "https://keenenh.gov/",
+  "https://lebanonnh.gov/",
+  "https://onondagacountyparks.com/",
+  "https://parks.ny.gov/",
+  "https://parks.westchestercountyny.gov/",
+  "https://pinehillpartnership.org/",
+  "https://portal.ct.gov/",
+  "https://recreation.queensburyny.gov/",
+  "https://riparks.ri.gov/",
+  "https://rules.sos.ri.gov/",
+  "https://www.amherstma.gov/",
+  "https://www.auburnmaine.gov/",
+  "https://www.buckscounty.gov/",
+  "https://www.chelmsfordma.gov/",
+  "https://www.co.ocean.nj.us/",
+  "https://www.exeternh.gov/",
+  "https://www.lackawannacounty.org/",
+  "https://www.lynnma.gov/",
+  "https://www.madisonct.org/",
+  "https://www.maltvt.org/",
+  "https://www.manchesternh.gov/",
+  "https://www.merrimackoutdoors.org/",
+  "https://www.miltonvt.gov/",
+  "https://www.monmouthcountyparks.com/",
+  "https://www.monroecounty.gov/",
+  "https://www.montgomerycountypa.gov/",
+  "https://www.nassaucountyny.gov/",
+  "https://www.nhstateparks.org/",
+  "https://www.northkingstownri.gov/",
+  "https://www.phila.gov/",
+  "https://www.topshammaine.com/",
+  "https://www.townoflibertyny.gov/",
+  "https://www.townofvictorny.gov/",
+  "https://www.treksturbridge.org/",
+  "https://www.trumbull-ct.gov/",
+  "https://www.twomilerun.net/",
+  "https://www.vtstateparks.com/",
+  "https://www.wildlandspa.org/",
+  "https://www3.erie.gov/",
+  "https://yorkcountypa.gov/",
 ];
 
 /**
@@ -184,7 +235,7 @@ export interface SegmentInfo {
    * Gravel, Mountain Goat and Mountain Bike (up to the rider's level); "mtb" Mountain Bike alone (a trail above
    * Gravel's level); null none. Absent from an older API.
    */
-  trail_open?: "offroad" | "mtb" | null;
+  trail_open?: "offroad" | "mtb" | "atv" | null;
   /** On a mountain-bike trail, the level (1-4) Mountain Bike's hardest-level choice reads it at. */
   trail_level?: number | null;
   sections: InfoSection[];
@@ -231,6 +282,8 @@ export const TRAIL_VIA_TEXT = t("Route through this trail");
 export interface TrailRider {
   rideType: string;
   mtbLevel: number | null;
+  /** Mountain Bike's "ATV trails" switch is on (a trail shared with ATVs is ridden only then). */
+  atvTrails?: boolean;
 }
 
 /**
@@ -242,6 +295,11 @@ export function trailNotRouted(info: SegmentInfo | null, rider: TrailRider): str
   if (info?.mtb_trail !== true) return null;
   const open = info.trail_open ?? null;
   if (open === null) return "No ride type's routes use this trail.";
+  if (open === "atv") {
+    // Shared with ATVs and dirt bikes (the owner, 2026-12-24): Mountain Bike with ATV trails on, at no level of its own.
+    if (rider.rideType === "mountain-bike") return rider.atvTrails === true ? null : "Mountain Bike routes skip this trail: ATV trails is off.";
+    return "Only Mountain Bike routes with ATV trails on use this trail.";
+  }
   if (rider.rideType === "mountain-bike") {
     const level = info.trail_level ?? null;
     return level !== null && rider.mtbLevel !== null && level > rider.mtbLevel

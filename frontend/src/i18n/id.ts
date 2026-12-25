@@ -1345,12 +1345,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "Tidak ada angka kapasitas",
   "cobblestones": "batu bulat",
   "rails in the road": "rel di jalan",
+  "shared with ATVs and dirt bikes": "dipakai bersama ATV dan motor trail",
   "{what} on {road}": "{what} di {road}",
   "This route rides 1 known hazard: {names}. The directions list it.": "Rute ini melewati 1 bahaya yang diketahui: {names}. Petunjuk arah menyebutkannya.",
   "This route rides {n} known hazards: {names}. The directions list them.": "Rute ini melewati {n} bahaya yang diketahui: {names}. Petunjuk arah menyebutkannya.",
   "Road hazard": "Bahaya jalan",
   "dark circle": "lingkaran gelap",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "Batu bulat atau rel di jalan, hanya ditandai pada rute. Rute menghindarinya bila bisa dan petunjuk arah menyebut masing-masing.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "Batu bulat, rel di jalan, atau jalur yang dipakai bersama ATV, hanya ditandai pada rute. Rute menghindari batu bulat dan rel bila bisa; petunjuk arah menyebut masing-masing.",
   "Route hazards key": "Keterangan bahaya rute",
   "Place the starting point, then a stop or two along the way.": "Pasang titik awal, lalu satu atau dua perhentian di sepanjang jalan.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "Perjalanan ini berakhir di tempat mulainya, jadi dihitung sebagai putaran: jalan pulang menghindari jalan yang dipakai saat pergi, jika ada jalan lain.",
@@ -2671,6 +2672,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "Perbarui ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Bergelombang, dan licin saat basah.",
+  "A trail permit may be required.": "Mungkin perlu izin jalur.",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "Jalur ATV",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "Dipakai bersama ATV dan motor trail; mungkin perlu izin.",
   "Cross them square on, a wheel can drop into the groove.": "Seberangi tegak lurus, roda bisa terperosok ke celah rel.",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "Tanda jalur merah",

@@ -15,12 +15,10 @@ import {
   WHERE_PENDING,
   archived,
   capLog,
-  entryText,
   isStale,
   lookUpWhere,
   mergeLogs,
   newEntry,
-  openGroups,
   whenWords,
   panelLoggedSaid,
   panelPlace,
@@ -28,6 +26,8 @@ import {
   type LogEntry,
   type Store,
 } from "./report311Log.ts";
+import { entryText, openGroups } from "./report311Checklist.ts";
+import { JURISDICTION_IDS } from "./report311Ids.ts";
 import { JURISDICTIONS } from "./report311Sites.ts";
 
 const DC_SPOT = { words: "on Georgia Avenue Northwest", point: [-77.0275, 38.9566] as [number, number] };
@@ -64,6 +64,10 @@ test("an entry: the problem, the place words, the GPS position to 5 places and t
   assert.equal(dc.reported, null);
   assert.equal(newEntry("tree", MOCO_SPOT, NOON).where, null, "outside DC: waits for the server's lookup");
   assert.notEqual(newEntry("pothole", DC_SPOT, NOON).id, dc.id);
+});
+
+test("the ids in the first load are the table's", () => {
+  assert.deepEqual([...JURISDICTION_IDS].sort(), Object.keys(JURISDICTIONS).sort());
 });
 
 test("the report to paste: what, where, the area, GPS and the day, then the note", () => {

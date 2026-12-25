@@ -1345,12 +1345,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "용량 수치 없음",
   "cobblestones": "돌길",
   "rails in the road": "노면 선로",
+  "shared with ATVs and dirt bikes": "ATV 및 오프로드 오토바이와 공용",
   "{what} on {road}": "{road}의 {what}",
   "This route rides 1 known hazard: {names}. The directions list it.": "이 경로는 알려진 위험 1곳을 지납니다: {names}. 안내에서 알려 드립니다.",
   "This route rides {n} known hazards: {names}. The directions list them.": "이 경로는 알려진 위험 {n}곳을 지납니다: {names}. 안내에서 하나씩 알려 드립니다.",
   "Road hazard": "도로 위험",
   "dark circle": "진한 원",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "도로의 돌길이나 선로로, 경로 위에만 표시됩니다. 경로는 가능하면 피하고 안내에서 이름을 알려 줍니다.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "돌길, 노면 선로 또는 ATV와 함께 쓰는 트레일로, 경로 위에만 표시됩니다. 경로는 가능하면 돌길과 선로를 피하고, 안내에서 각각 이름을 알려 줍니다.",
   "Route hazards key": "경로 위험 범례",
   "Place the starting point, then a stop or two along the way.": "출발지를 놓고 길 중간 경유지를 한두 곳 넣으세요.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "이 라이딩은 시작한 곳에서 끝나므로 순환으로 계산합니다: 다른 길이 있으면 돌아오는 길은 가는 길을 피합니다.",
@@ -2671,6 +2672,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "업데이트 ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "울퉁불퉁하고 젖으면 미끄러움.",
+  "A trail permit may be required.": "트레일 허가증이 필요할 수 있습니다.",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "ATV 트레일",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "ATV 및 오프로드 오토바이와 공용이며, 허가증이 필요할 수 있습니다.",
   "Cross them square on, a wheel can drop into the groove.": "직각으로 건너세요, 바퀴가 홈에 빠질 수 있음.",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "빨간색 트레일 표시",

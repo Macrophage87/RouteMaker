@@ -233,6 +233,15 @@ export const EASY_MTB_LOCKED_HINT = (): string => t("Not used while Keep to road
 export const EASY_MTB_HOW = (): string =>
   t("Uses the off-road map, as Gravel does. Allows mountain-bike trails rated 0, 1 or not rated. Rated 2 or harder: left out where there is a way round. If one is still used, the route says so. Dirt can be muddy after rain.");
 
+/**
+ * Mountain Bike's "ATV trails" (the owner, 2026-12-24: "Have a switch, by default off to add atv trails too"), in Plan
+ * alone so Go stays simple. API `atv_trails`, link `atv`. Off: no route uses them (core/routing.py atv_trails).
+ */
+export const ATV_TRAILS_LABEL = (): string => t("ATV trails");
+/** The (i) button's subject, in English: InfoButton words it in the page's language. */
+export const ATV_TRAILS_ABOUT = "ATV trails";
+export const ATV_TRAILS_INFO = (): string => t("Shared with ATVs and dirt bikes; a permit may be required.");
+
 /** OWNER-DECISIONS 463b: checked is roads only. The link and API keep `trailsoff` / `trails_off`. */
 export const TRAILS_OFF_LABEL = (): string => t("Keep to roads, not trails");
 /**

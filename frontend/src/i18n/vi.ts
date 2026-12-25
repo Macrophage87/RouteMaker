@@ -1345,12 +1345,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "Không có số sức chứa",
   "cobblestones": "đá lát",
   "rails in the road": "đường ray trên mặt đường",
+  "shared with ATVs and dirt bikes": "dùng chung với xe ATV và xe máy địa hình",
   "{what} on {road}": "{what} trên {road}",
   "This route rides 1 known hazard: {names}. The directions list it.": "Tuyến này đi qua 1 mối nguy đã biết: {names}. Chỉ đường sẽ nhắc đến.",
   "This route rides {n} known hazards: {names}. The directions list them.": "Tuyến này đi qua {n} mối nguy đã biết: {names}. Chỉ đường sẽ nhắc đến từng cái.",
   "Road hazard": "Mối nguy trên đường",
   "dark circle": "vòng tròn đậm",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "Đá lát hoặc đường ray trên đường, chỉ đánh dấu trên tuyến. Tuyến tránh chúng khi có thể và chỉ đường gọi tên từng cái.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "Đá lát, đường ray trên đường hoặc đường mòn dùng chung với xe ATV, chỉ đánh dấu trên tuyến. Tuyến tránh đá lát và đường ray khi có thể; chỉ đường gọi tên từng cái.",
   "Route hazards key": "Chú giải mối nguy trên tuyến",
   "Place the starting point, then a stop or two along the way.": "Đặt điểm bắt đầu, rồi một hai điểm dừng dọc đường.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "Chuyến này kết thúc tại nơi bắt đầu, nên được tính như một vòng: đường về tránh những con đường đã đi lượt đi nếu có lối khác.",
@@ -2671,6 +2672,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "Cập nhật ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Xóc, và trơn khi ướt.",
+  "A trail permit may be required.": "Có thể cần giấy phép đường mòn.",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "Đường mòn ATV",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "Dùng chung với xe ATV và xe máy địa hình; có thể cần giấy phép.",
   "Cross them square on, a wheel can drop into the groove.": "Băng qua vuông góc, bánh xe có thể lọt vào rãnh.",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "Dấu đường mòn màu đỏ",

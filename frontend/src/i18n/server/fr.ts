@@ -79,6 +79,8 @@ export const SERVER: Readonly<Record<string, string>> = {
   "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "{where} : marchez avec votre vélo sur le trottoir le long de {road} sur {distance}, environ {minutes} min. La route est trop chargée pour rouler.",
   "Cobblestones": "Pavés",
   "Rails in the road": "Rails dans la chaussée",
+  "Shared with ATVs and dirt bikes": "Partagé avec des quads et des motos tout-terrain",
+  "a trail permit may be required": "un permis de sentier peut être exigé",
   "bumpy, and slippery when wet": "cahoteux, et glissants quand ils sont mouillés",
   "cross them square on, a wheel can drop into the groove": "traversez-les bien perpendiculairement, une roue peut tomber dans la rainure",
   "{what} on {road}, {where}: {why}.": "{what} sur {road}, {where} : {why}.",

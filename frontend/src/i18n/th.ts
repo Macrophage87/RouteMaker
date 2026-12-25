@@ -1345,12 +1345,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "ไม่มีตัวเลขความจุ",
   "cobblestones": "พื้นหิน",
   "rails in the road": "รางบนถนน",
+  "shared with ATVs and dirt bikes": "ใช้ร่วมกับรถ ATV และรถวิบาก",
   "{what} on {road}": "{what} บน {road}",
   "This route rides 1 known hazard: {names}. The directions list it.": "เส้นทางนี้ผ่านอันตรายที่รู้จัก 1 จุด: {names} การนำทางจะเตือน",
   "This route rides {n} known hazards: {names}. The directions list them.": "เส้นทางนี้ผ่านอันตรายที่รู้จัก {n} จุด: {names} การนำทางจะเตือนทุกจุด",
   "Road hazard": "อันตรายบนถนน",
   "dark circle": "วงกลมสีเข้ม",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "พื้นหินหรือรางบนถนน แสดงเฉพาะบนเส้นทาง เส้นทางจะเลี่ยงเมื่อทำได้ และการนำทางบอกชื่อแต่ละจุด",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "พื้นหิน รางบนถนน หรือเส้นทางที่ใช้ร่วมกับรถ ATV แสดงเฉพาะบนเส้นทาง เส้นทางจะเลี่ยงพื้นหินและรางเมื่อทำได้ และการนำทางบอกชื่อแต่ละจุด",
   "Route hazards key": "คำอธิบายอันตรายบนเส้นทาง",
   "Place the starting point, then a stop or two along the way.": "วางจุดเริ่ม แล้วเพิ่มจุดแวะระหว่างทางหนึ่งสองจุด",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "การปั่นนี้จบที่จุดเริ่ม จึงคำนวณเป็นวงรอบ: ขากลับเลี่ยงถนนที่ใช้ขาไปถ้ามีทางอื่น",
@@ -2671,6 +2672,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "อัปเดต ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "ขรุขระ และลื่นเมื่อเปียก",
+  "A trail permit may be required.": "อาจต้องมีใบอนุญาตใช้เส้นทาง",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "เส้นทาง ATV",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "ใช้ร่วมกับรถ ATV และรถวิบาก อาจต้องมีใบอนุญาต",
   "Cross them square on, a wheel can drop into the groove.": "ข้ามแบบตั้งฉาก ล้ออาจตกลงไปในร่อง",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "เครื่องหมายเส้นทางสีแดง",

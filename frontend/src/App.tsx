@@ -4048,7 +4048,7 @@ export function App() {
     setRoutableMtb(routableLevel);
   }, [routableLevel]);
   // The road panel's Route through this trail: only where this ride type's router uses the trail (lib/roadInfo.ts).
-  const trailRider = useMemo<TrailRider>(() => ({ rideType: preset, mtbLevel: isMtb(preset) ? mtbLevelOf(dials) : null }), [preset, dials]);
+  const trailRider = useMemo<TrailRider>(() => ({ rideType: preset, mtbLevel: isMtb(preset) ? mtbLevelOf(dials) : null, atvTrails: dials.atvTrails === true }), [preset, dials]);
   // The Adjust panel's sliders and toggles. Turning the loop on or off renames
   // the points (OWNER-DECISIONS 374), which a screen reader would not hear.
   const commitDials = (next: Dials) => {
@@ -8121,6 +8121,8 @@ export function App() {
           hideTarget: mode === "plan" && showsBikeLoop(preset, points, dials.loop === true),
           // A day and start time, in Plan only (the owner, 2026-11-13: Go always plans from now).
           startTime: mode === "plan" && offersStartTime(preset),
+          // Mountain Bike's ATV trails switch, in Plan only (the owner's choice, 2026-12-24: Go stays simple).
+          atvTrails: mode === "plan",
           // Every ride setting in a popup (the owner, 2026-11-20: "Have it pop out to all ride parameters"), the same one
           // in Go (2026-11-21: "just have the same control popout for both"), so a link's waits, sharp turns and Fewer
           // turns are planned with, and seen, in Go too.
