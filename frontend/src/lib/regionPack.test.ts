@@ -27,14 +27,13 @@ import {
   stalePacks,
   storedAreas,
   mapDateText,
-  openPack,
   packFor,
   removeAll,
   removePack,
-  ridePacks,
   type PackList,
   type PackStore,
 } from "./regionPack.ts";
+import { openPack, ridePacks } from "./openPacks.ts";
 
 // localStorage, as a phone has it.
 const items = new Map<string, string>();
