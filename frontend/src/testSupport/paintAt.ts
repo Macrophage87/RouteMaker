@@ -26,3 +26,9 @@ export function hexIfColour(value: unknown): unknown {
   }
   return value;
 }
+
+/** A casing's whole width: a band's own, or a ring's (`line-gap-width`), its gap and an edge each side. */
+export function outerAt(layer: PaintLayer, properties: Record<string, unknown> = {}, zoom = 14): number {
+  const [width, gap] = ["line-width", "line-gap-width"].map((name) => (paintAt(layer, name, properties, zoom) as number | undefined) ?? 0);
+  return gap > 0 ? gap + 2 * width : width;
+}

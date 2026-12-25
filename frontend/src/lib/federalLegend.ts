@@ -7,6 +7,7 @@
  * The legend draws each kind with the map's own pattern and outline dash and
  * names the pattern in words, so no kind is told apart by colour alone.
  */
+import { Bullets } from "./bullets.ts";
 import { createElement as h, type ReactElement } from "react";
 import { t } from "./i18n.ts";
 import {
@@ -31,18 +32,16 @@ export const FEDERAL_HEADING = "Federal land";
  * hidden while the switch is off.
  */
 export const FEDERAL_HELP =
-  "Shading marks federal land by kind. Press I on the map, or tap or click an area, for its name and " +
-  "manager; the list under the switch names the areas your points are on.";
+  "Tap an area, or press I on the map, for its name and manager. The list under the switch names the areas your points are on.";
 export const FEDERAL_OWNERSHIP =
-  "Shading is where land is owned or kept by the federal government. Ownership is not police jurisdiction: in most " +
-  "cases the roads are still city roads. It matters most for stopping, and for the parkways.";
+  "Shaded: owned or kept by the federal government. That is not police jurisdiction: most roads there are still city roads. " +
+  "It matters most for stopping, and for the parkways.";
 /**
  * What the route's own warnings look like (item 239; lib/federalStops.ts): the badge on a marker
  * and in the points list, and the Directions' lines.
  */
 export const FEDERAL_BADGE =
-  "A point on federal land has a ! badge on its marker and in the points list. Directions names those stops " +
-  "and any National Park Service parkway the route rides on.";
+  "! marks your points on federal land. Directions names them, and any National Park Service parkway you ride.";
 export const FEDERAL_UNAVAILABLE = "Federal land shading is unavailable for now. The map and your route are not affected.";
 export const FEDERAL_LOADING = "Loading federal land…";
 
@@ -189,9 +188,9 @@ function FederalKey({ status }: { status: FederalStatus }): ReactElement {
     "div",
     { className: "federal-notes" },
     status !== "unavailable" && h(FederalLegend),
-    h("p", { className: "hint federal-badge" }, FEDERAL_BADGE),
-    h("p", { className: "hint" }, FEDERAL_HELP),
-    h("p", { className: "hint" }, FEDERAL_OWNERSHIP),
+    h(Bullets, { className: "hint federal-badge", text: FEDERAL_BADGE }),
+    h(Bullets, { className: "hint", text: FEDERAL_HELP }),
+    h(Bullets, { className: "hint", text: FEDERAL_OWNERSHIP }),
   );
 }
 

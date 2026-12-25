@@ -85,11 +85,12 @@ test("the facts: US units first, metric in brackets, the steepest once the profi
   const loading = climbFacts(climb(), { kind: "loading" });
   assert.deepEqual(
     loading.map((f) => `${f.label}: ${f.value}`),
-    ["Category: Category 4", "Length: 0.6 mi (1.0 km)", "Elevation gain: 240 ft (73 m)", "Average grade: 7.3%", "Steepest: loading…"],
+    ["Length: 0.6 mi (1.0 km)", "Elevation gain: 240 ft (73 m)", "Average grade: 7.3%", "Steepest: loading…"],
   );
   const ready = climbFacts(climb(), { kind: "ready", profile: PROFILE });
   assert.equal(ready[ready.length - 1].value, "9%");
-  assert.equal(climbFacts(climb(), { kind: "error" }).length, 4);
+  assert.equal(climbFacts(climb(), { kind: "error" }).length, 3);
+  assert.deepEqual(climbFacts(climb({ name: "Ridge Road" }), { kind: "error" })[0], { label: "Category", value: "4" }, "an unnamed climb's title says it");
   assert.equal(gradeText(9.04), "9%");
   assert.equal(gradeText(5.44), "5.4%");
 });
@@ -226,16 +227,15 @@ test("the card: name, facts, the map's shape with its meaning, one button", () =
 test("each shape's meaning, as the legend says it", () => {
   assert.deepEqual(SHAPE_STEEPNESS, { circle: "Gentle: under 4%", square: "Moderate: 4 to 7.9%", diamond: "Steep: 8% or more" });
   const legend = renderToStaticMarkup(createElement(ClimbsLegend));
-  assert.ok(legend.includes("the shape around it is its steepness"));
+  assert.ok(legend.includes("Shape: steepness"));
   for (const word of ["Gentle", "Moderate", "Steep"]) assert.ok(legend.includes(`${word}: `), word);
 });
 
 test("the profile chart is a picture with its text alternative", () => {
   const html = renderToStaticMarkup(createElement(ClimbCardView, { climb: climb({ lengthM: 1290 }), state: { kind: "ready", profile: PROFILE }, uid: "u", onRide: () => {} }));
-  // Named once: the picture's own label; the caption beside it is for the eye.
+  // The card's figures say it for the eye, so no caption repeats it.
   assert.ok(html.includes('role="img" aria-label="Climbs 240 ft (73 m) over 0.8 mi (1.3 km), steepest 9%. Runs west to east."'));
-  assert.ok(html.includes('id="u-profile-text" class="climb-profile-text" aria-hidden="true"'));
-  assert.ok(html.includes("Climbs 240 ft (73 m) over 0.8 mi (1.3 km), steepest 9%. Runs west to east."));
+  assert.ok(!html.includes("climb-profile-text"));
   assert.ok(html.includes('class="pc-line"'), "the route chart's line");
   // Which way it runs, a letter at each end (the owner, 2026-10-20).
   assert.match(html, /class="pc-compass-letter"[^>]*>W<\/text>[\s\S]*class="pc-compass-letter"[^>]*>E<\/text>/);

@@ -25,7 +25,7 @@ import { createElement as h, useId, useRef, useState, type ReactElement } from "
 import { t } from "./i18n.ts";
 import { installState } from "./installOffer.ts";
 
-export const BETA_BANNER_TEXT = t("Beta: routes may still use some paths where bikes aren't allowed until the next map update. If anything looks wrong, tell us on");
+export const BETA_BANNER_TEXT = t("Beta: until the next map update, routes may use some paths where bikes aren't allowed. Something wrong? Tell us on");
 
 export const BETA_DISCORD_TEXT = "Discord";
 

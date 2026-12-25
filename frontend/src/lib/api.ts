@@ -297,7 +297,7 @@ export interface DescriptionEntry {
    * penalty; or, at 0 with no severity, the work-zone disclaimer or the feeds not read. "climb": a
    * categorised climb the route rides uphill, from its foot to its summit, where Mountain Goat's hill
    * seek ran (FOLLOWUP-HILL-SEEK). "hazard": a known road hazard the route rides (v0.10.0;
-   * core/route_hazards.py): cobblestones or rails in the road.
+   * core/route_hazards.py): cobblestones or rails in the road, or a trail shared with ATVs and dirt bikes.
    */
   kind: "stretch" | "junction" | "via" | "walk" | "avoid" | "workzone" | "climb" | "hazard";
   from_m: number;
@@ -371,7 +371,7 @@ export interface DescriptionEntry {
    */
   text_lanes_hidden?: string | null;
   /** On a "hazard": what it is, so Ride words it itself; absent from an older API. */
-  kinds?: ("cobbles" | "rails")[] | null;
+  kinds?: ("cobbles" | "rails" | "atv")[] | null;
   /**
    * On a work zone or closure (v0.8.2): its source and until when, "Source: DDOT permits, until Nov 14.",
    * shown in small text under `text` and never read out (the owner, 2026-10-17). Absent from an older API.
@@ -605,8 +605,8 @@ export interface BikeshareEnding {
  */
 /** One step of a transit plan (core.transit, POST /api/route's `transit.steps`). */
 export interface TransitStep {
-  /** A transit leg's mode is its system's: `metro` (WMATA), `rail` (MARC), `light-rail`, `subway`, `bus`. */
-  mode: "ride" | "take" | "bikeshare" | "walk" | "enter" | "exit" | "metro" | "rail" | "light-rail" | "subway" | "bus";
+  /** A transit leg's mode is its system's: `metro` (WMATA), `rail` (MARC), `light-rail`, `subway`, `bus`, `ferry`. */
+  mode: "ride" | "take" | "bikeshare" | "walk" | "enter" | "exit" | "metro" | "rail" | "light-rail" | "subway" | "bus" | "ferry";
   /** The step in one sentence, US units first, as it is read aloud. */
   text: string;
   seconds: number;
@@ -622,6 +622,16 @@ export interface TransitStep {
   /** Where a transit step's departure is from: "live" (WMATA's prediction, on a plan for now) or "scheduled". Null off transit. */
   source?: TimeSource | null;
   with_bike: boolean;
+  /** A station's way in or out is by the elevator; null or absent: an older plan. */
+  elevator?: boolean | null;
+  /** Before the line opens: its first train, "5:12 am". */
+  first_train?: string | null;
+  /** Walking to a dock: the bike taken there. */
+  bike?: Bike | null;
+  /** Walking to a dock: its bikes are counted now, but taken later in the trip. */
+  counted_now?: boolean;
+  /** Your own bike is parked here and stays: a train or bus ahead takes none. Absent from an older API. */
+  parks_bike?: boolean;
   /**
    * A Metro step's next trains its way now, from WMATA: "Live: Red Line toward Shady Grove in 3 min, 11 min."; a
    * Metrobus step's next buses (v0.9.0): "Live: bus 52 in 4 min, 13 min."
@@ -673,11 +683,20 @@ export interface TransitOption {
    * 2026-10-21), so this is what explains a slower trip listed above a quicker one.
    */
   busy_m?: number | null;
+  /** Its rides' metres, an estimate where not routed. Absent from an older plan. */
+  ride_m?: number | null;
   /**
    * It takes the rider's own bike through a Metro station whose elevators are all out: ranked 15 min down, its time
    * unchanged (Stephen, 2026-10-21); the row shows the elevator icon. Absent from an older API.
    */
   elevator_out?: boolean;
+  /**
+   * The station your own bike is parked at because a train or bus on the way takes none (the owner, 2026-12-24: "not to
+   * outright remove things with the bike ban ... but should be flagged"), and that said: "No bikes on this train: park
+   * yours at Paoli." Null where the bike comes along; absent from an older API.
+   */
+  parked_at?: string | null;
+  parked_note?: string | null;
   /** Its legs compactly, for its row: "🚶 4 min · 🚲 12 min · 🔴 18 min" (lib/transitMarks.ts). */
   legs?: TripLeg[];
 }
@@ -829,6 +848,8 @@ export interface TransitPlan {
   riding_quicker: boolean;
   steps: TransitStep[];
   notes: string[];
+  /** Each note's kind, in order: idle, rule, dock, times or warning (core.transit note_kind). Absent from an older plan. */
+  note_kinds?: string[];
   day_type: "weekday" | "saturday" | "sunday";
   band: string | null;
   holiday: boolean;
@@ -865,9 +886,19 @@ export interface NextVehicle {
   as_of: string;
 }
 
+/** An incident for a headline: WMATA's text whole, the trip's lines it is about, its kinds, and the sentences always shown. */
+export interface TransitAlert {
+  text: string;
+  lines: string[];
+  kinds: string[];
+  keep: string[];
+}
+
 export interface TransitLive {
   warnings: string[];
   alerts: string[];
+  /** The same alerts, for a headline (core.alert_words). Absent from an older plan. */
+  alert_items?: TransitAlert[];
   credit: string;
   as_of: string;
 }
@@ -883,6 +914,8 @@ export interface BikesharePlan {
   ride_s: number;
   walk_m: number;
   walk_s: number;
+  /** Taking and returning the bike, counted in total_s; absent from an older plan, whose total leaves it out. */
+  dock_s?: number;
   total_s: number;
   availability: "live" | "stale" | "unknown";
   endings: BikeshareEnding[];
@@ -892,9 +925,13 @@ export interface BikesharePlan {
   /** The plan in plain words, US units first, for reading aloud. */
   summary: string;
   notes: string[];
+  /** Each note's kind, in order: counts, long_walk, walk_instead, operator or detail. Absent from an older plan. */
+  note_kinds?: string[];
+  /** Walking the whole way, where it is as quick or quicker. */
+  walk_instead?: { distance_m: number; duration_s: number } | null;
   /**
-   * Up to three pick-up and drop-off pairs, quickest first, from docks chosen by the walk plus the
-   * extra riding each adds (stations on the rider's way first; the owner, 2026-10-11). The first is this plan. To
+   * Up to three pick-up and drop-off pairs, from docks chosen by the walk plus the extra riding each adds (stations
+   * on the rider's way first; the owner, 2026-10-11): this plan's own, then the others, quickest first. To
    * plan another, send its `pickup_station`, `dropoff_station` and `ending`; that answer lists only
    * the pair asked for, so keep this list. Absent from an older server.
    */
@@ -913,7 +950,7 @@ export interface BikesharePlan {
    * absent: no stops.
    */
   later?: BikeshareLater[];
-  /** A trip with stops: every trip's walking and riding, without stops. Null or absent: none. */
+  /** A trip with stops: every trip's total_s together, without stops. Null or absent: none. */
   trip_total_s?: number | null;
   /** A trip with stops whose later trip could not be planned now: which one, planned again at that stop. Null: none. */
   later_note?: string | null;
@@ -1033,7 +1070,7 @@ export interface TrailBlazeSpan {
 export interface RoadHazardSpan {
   from_m: number;
   to_m: number;
-  kinds: ("cobbles" | "rails")[];
+  kinds: ("cobbles" | "rails" | "atv")[];
   road: string;
   /** One plain sentence, US units first with the metric once. */
   text: string;
@@ -1198,7 +1235,7 @@ export interface RouteResponse {
   against_traffic?: { name: string | null; distance_m: number }[] | null;
   /** A Mass Ride's rider-marked hazards it passes, in riding order (325); null or absent on other ride types. */
   mass_hazards?: MassHazardSpan[] | null;
-  /** The known hazards it rides (v0.10.0: cobblestones, rails in the road), in riding order; empty or absent where none. */
+  /** The known hazards it rides (v0.10.0: cobblestones, rails in the road, trails shared with ATVs), in riding order; empty or absent where none. */
   road_hazards?: RoadHazardSpan[] | null;
   /** The rated mountain-bike trails it rides (2026-11-07), for the ride's stress ribbon; empty or absent where none. */
   trail_levels?: TrailLevelSpan[] | null;
@@ -1329,6 +1366,8 @@ export interface RouteResponse {
     paved?: boolean;
     trails_off?: boolean;
     easy_mtb?: boolean;
+    /** Mountain Bike's "ATV trails" was on; absent from an older API. */
+    atv_trails?: boolean;
     /** The trail levels asked for (0: no MTB trails); null at the defaults. */
     mtb_level?: number | null;
     mtb_preferred?: number | null;
@@ -1423,7 +1462,7 @@ export interface RouteResponse {
   intersection_groups?: JunctionGroupSummary[] | null;
   /** The seconds the route waits at signals and stop signs (`routemaker.junction_delay`), inside `duration_s`; absent from an older API. */
   junction_delay_s?: number | null;
-  /** A ride's re-route on a busy road that turns round at the signal ahead: the metres along the line to it (lib/navigate.ts uturnStep). */
+  /** A ride's re-route on a busy road that turns round at the signal ahead: the metres along the line to it (lib/replanning.ts uturnStep). */
   turns_at_m?: number | null;
   /** The route in words, stretch by stretch; null where it could not be built, absent from an older API. */
   description?: DescriptionEntry[] | null;
@@ -1859,6 +1898,8 @@ export interface RouteRequestOptions {
   left?: readonly LonLat[] | null;
   /** With `rideReplan`: the rider pressed End mountain biking this ride (lib/mtbDone.ts), so the re-plan keeps off mountain-bike trails (`mtb_done`). */
   mtbDone?: boolean;
+  /** Own bike + transit: no trip that parks the bike (`keep_bike`), on the next leg of a trip with stops. */
+  keepBike?: boolean;
   /** Settings' Avoid stairs (lib/avoidStairs.ts); unset, as this device keeps it. Sent on Bikeshare and transit only. */
   avoidStairs?: boolean;
   /** Run's pace in mph (lib/runPace.ts); absent, the one kept on this device. */
@@ -1901,6 +1942,7 @@ export function routeRequestBody(points: readonly LonLat[], preset: PresetId, op
     ...(options.quick ? { quick: true } : {}),
     // A ride's re-plan takes the first route only, so the API does not look for others to choose from.
     ...(options.routeOnly ? { candidates: false } : {}),
+    ...(options.keepBike ? { keep_bike: true } : {}),
     // An opened file's line, followed rather than planned through its points.
     ...(options.follow && options.follow.length >= 2 && !twoPointsOnly(preset)
       ? { follow: encodePolyline6(options.follow), ...(options.followExact ? { follow_exact: true } : {}) }

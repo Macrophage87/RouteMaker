@@ -1,10 +1,11 @@
-// A later stop counted by lingering (navigate.ts lingerStep) only off the planned line, never one the route rides through
+// A later stop counted by lingering (nearStops.ts lingerStep) only off the planned line, never one the route rides through
 // next; and a re-route's new order (stopOrder.ts quickestOrder) keeps every stop and via point not reached.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DescriptionEntry, RouteResponse } from "./api.ts";
 import type { LonLat } from "./geo.ts";
-import { LINGER_MS, lingerStep, rideModel, type Linger, type RideFix } from "./navigate.ts";
+import { rideModel, type RideFix } from "./navigate.ts";
+import { LINGER_MS, lingerStep, type Linger } from "./nearStops.ts";
 import { quickestOrder, type StopOrderResult } from "./stopOrder.ts";
 
 const M_PER_DEG = 111_195;

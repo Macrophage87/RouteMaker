@@ -92,6 +92,11 @@ export function skippedSaid(stop: Pick<RideStopMark, "number" | "name">): string
   return stop.name ? t("Skipped {name}.", { name: stop.name }) : t("Skipped stop {number}.", { number: stop.number });
 }
 
+/** The stops left out by Already done? unanswered: one by its name, more by their number. */
+export function stopsSkippedSaid(stops: readonly Pick<RideStopMark, "number" | "name">[]): string {
+  return stops.length > 1 ? t("Skipped {n} stops.", { n: stops.length }) : stops.map(skippedSaid).join("");
+}
+
 /** A stop with no name, on the Next line's button: "Stop 1 of 3". */
 export function stopOfCount(number: number, count: number): string {
   return t("Stop {number} of {count}", { number, count: Math.max(number, count) });

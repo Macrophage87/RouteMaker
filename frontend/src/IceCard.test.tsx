@@ -78,7 +78,7 @@ test("a walk weighed for ice says adjusted and how strongly, with no count of wh
 });
 
 test("the card lists the readings behind it under the title (the owner: \"Add more description as to why that rating\")", async () => {
-  const why = ["3 in of snow fell in the last 24 hours.", "31°F with frost forming: black ice possible."];
+  const why = ["Snow in the last 24 hours: 3 in", "Black ice possible: 31°F with frost forming"];
   const screen = await render(<IceCard mode="full" route={spots(0, 0)} why={why} onMode={() => {}} />);
   const text = screen.text();
   for (const line of why) assert.ok(text.includes(line), line);

@@ -285,7 +285,7 @@ if (mine(11)) {
   await openRide(p);
   const slider = await axNode(p, ".dial input[type=range]");
   check("slider: its name is its label alone", slider?.name === "Traffic", JSON.stringify(slider?.name));
-  check("slider: the calm note is its description", /^Calmest: finds the least stressful route towards your target distance/.test(slider?.description ?? ""), (slider?.description ?? "").slice(0, 60));
+  check("slider: the calm note is its description", /^Calmest: the least stressful route, within a distance limit\./.test(slider?.description ?? ""), (slider?.description ?? "").slice(0, 60));
 
   // One plan and one announcement for a burst of keys.
   await p.eval(`window.__said = []; new MutationObserver(() => { const t = document.querySelector('.status-line').textContent.trim(); if (t) window.__said.push(t); })
@@ -309,14 +309,14 @@ if (mine(11)) {
 }
 
 // ---- 1b. Plan's bar at the top of the map (the owner, 2026-10-17): Route or Update route big while there is
-// something to route, else Save route with Start ride (2026-10-21); Undo, Redo, Manual mode (v0.9.1) and Clear small ----
+// something to route, else Save route with Start ride (2026-10-21), Simulate ride on a computer (2026-12-24); Undo, Redo, Manual mode (v0.9.1) and Clear small ----
 if (mine(6)) for (const [label, size] of [["phone", { width: 390, height: 844, mobile: true }], ["computer", { width: 1280, height: 900 }]]) {
   const p = await open({ ...size, ride: false });
   const bar = () => p.eval(`(() => { const g = document.querySelector('.plan-map-bar'); if (!g) return null; const r = g.getBoundingClientRect();
     return { r: [Math.round(r.top), Math.round(r.left), Math.round(r.right)], buttons: [...g.querySelectorAll('button')].map((b) => { const q = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label') || b.textContent.trim(), h: Math.round(q.height), w: Math.round(q.width), top: Math.round(q.top), right: Math.round(q.right) }; }) }; })()`);
   const upToDate = await bar();
-  check(`plan bar (${label}): with the route up to date the big ones are Save route and Start ride, then Manual mode and Clear (small, named, 44 px)`,
-    upToDate && JSON.stringify(upToDate.buttons.map((x) => x.name)) === JSON.stringify(["Save route", "Start ride", "Manual mode", "Clear the plan"]) && upToDate.buttons.every((x) => x.h >= 44 && x.w >= 44), JSON.stringify(upToDate));
+  check(`plan bar (${label}): with the route up to date the big ones are Save route and ${size.mobile ? "Start ride" : "Simulate ride"}, then Manual mode and Clear (small, named, 44 px)`,
+    upToDate && JSON.stringify(upToDate.buttons.map((x) => x.name)) === JSON.stringify(["Save route", size.mobile ? "Start ride" : "Simulate ride", "Manual mode", "Clear the plan"]) && upToDate.buttons.every((x) => x.h >= 44 && x.w >= 44), JSON.stringify(upToDate));
   const before = p.routeRequests;
   // A slider moved (set as a rider's drag would: the phone's sheet may have it out of view).
   await p.eval("(() => { const i = document.querySelector('.dial input[type=range]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = Number(i.step || 1) * 5; const v = Number(i.value); i.focus(); set.call(i, String(v - d >= Number(i.min) ? v - d : v + d)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); return true; })()");
@@ -415,8 +415,8 @@ if (mine(2)) {
   await sleep(400);
   const row = await wide.eval("[...document.querySelectorAll('.plan-map-bar button')].map((b) => { const r = b.getBoundingClientRect(); return { name: b.getAttribute('aria-label') || b.textContent.trim(), mid: Math.round(r.top + r.height / 2) }; })");
   const names = row.map((x) => x.name);
-  check("plan bar (1366 px): with Redo, Save route and Start ride in it, it is one row",
-    ["Redo", "Save route", "Start ride"].every((x) => names.includes(x)) && Math.max(...row.map((x) => x.mid)) - Math.min(...row.map((x) => x.mid)) <= 4, JSON.stringify(row));
+  check("plan bar (1366 px): with Redo, Save route and Simulate ride in it, it is one row",
+    ["Redo", "Save route", "Simulate ride"].every((x) => names.includes(x)) && Math.max(...row.map((x) => x.mid)) - Math.min(...row.map((x) => x.mid)) <= 4, JSON.stringify(row));
   await wide.close();
 }
 
@@ -450,7 +450,7 @@ if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, m
   const handed = await p.eval("document.activeElement === document.querySelector('.plan-map-bar .save-route-open')");
   check(`plan bar (${label}): pressing Update route hands the focus to Save route in its place`, handed, await p.eval("document.activeElement?.textContent?.trim() || document.activeElement?.tagName"));
   check(`plan bar (${label}): signed in, the route up to date shows Save route big in Update route's place; it opens the name form (focused, named, whole on the screen; GPX is the route row's since #1398), Escape and Cancel return to it, and a change brings Update route back in its place`,
-    JSON.stringify(upToDate) === JSON.stringify(["Save route", "Start ride", "Manual mode", "Clear the plan"]) && big?.h >= 52 && big.top <= 16 && big.expanded === "false" &&
+    JSON.stringify(upToDate) === JSON.stringify(["Save route", size.mobile ? "Start ride" : "Simulate ride", "Manual mode", "Clear the plan"]) && big?.h >= 52 && big.top <= 16 && big.expanded === "false" &&
       form.open && form.focused && !!form.name && form.expanded === "true" && JSON.stringify(form.buttons) === JSON.stringify(["About Fixed route", "Save", "Cancel"]) && back &&
       JSON.stringify(changed) === JSON.stringify(["Update route", "Manual mode", "Clear the plan"]),
     JSON.stringify({ upToDate, big, form, back, changed }));
@@ -472,10 +472,15 @@ if (mine(1)) {
   await p.close();
 }
 
-// ---- 1e. The bar's other buttons (the owner, 2026-10-21): signed out, Save keeps the route on this device (#1398); Start
-// ride on a computer asks first; an empty plan offers Load route; a route a link shared can be saved from Go ----
-if (mine(2)) {
-  const p = await open({ ride: false, signIn: true, computerAsks: true });
+// ---- 1e. The bar's other buttons (the owner, 2026-10-21): signed out, Save keeps the route on this device (#1398); on a
+// computer Simulate ride rides at once and Share live, which starts a real ride, asks first (2026-12-24); an empty plan offers Load route; a route a link shared can be saved from Go ----
+if (mine(3)) {
+  // A share sheet that takes the link, and a browser that opens no window, so the simulated ride is in this one
+  // (its own window, handed the route, is src/simulatedRideStart.test.tsx's).
+  const init = `window.__shared = []; window.__opened = 0; window.open = () => { window.__opened += 1; return null; };
+    Object.defineProperty(Navigator.prototype, "share", { configurable: true, value: (d) => { window.__shared.push(d.url); return Promise.resolve(); } });
+    Object.defineProperty(Navigator.prototype, "canShare", { configurable: true, value: () => true });`;
+  const p = await open({ ride: false, signIn: true, computerAsks: true, init });
   // Signed out, Save route keeps the route on this device, with Sign in to sync on the line that says so; no sign-in
   // form and no Download GPX in it (intuitiveness review, Plan, #1398).
   await p.eval("document.querySelector('.plan-map-bar .save-route-open').focus(); true");
@@ -484,22 +489,43 @@ if (mine(2)) {
   const kept = await p.eval("(() => { const s = document.querySelector('.plan-map-bar .save-route-said'); const a = s.querySelector('a.save-route-sync'); return { form: !!document.querySelector('.plan-map-bar .save-route-form'), status: s.getAttribute('role'), said: s.textContent.trim(), sync: a ? [a.textContent.trim(), a.getAttribute('href')] : null, focus: document.activeElement === document.querySelector('.plan-map-bar .save-route-open') }; })()");
   check("plan bar: signed out, Save keeps the route on this device, says so in its status line with Sign in to sync (to /auth/login), opens no form, and keeps the focus",
     !kept.form && kept.status === "status" && kept.said !== "" && JSON.stringify(kept.sync) === JSON.stringify(["Sign in to sync", "/auth/login"]) && kept.focus, JSON.stringify(kept));
-  await p.eval("document.querySelector('.plan-map-bar .plan-bar-start').focus(); true");
+  // Share live, under the route's Share: a real ride, so a computer asks first.
+  await p.eval("document.querySelector('.route-actions .share-menu-open[aria-expanded=false]')?.click(); true");
+  await sleep(300);
+  await p.eval("document.querySelector('.route-actions .share-choice-live').focus(); true");
   await p.enter();
   await sleep(500);
-  const asked = await p.eval("(() => { const d = document.querySelector('.start-computer-dialog'); return { open: !!d?.open, focus: document.activeElement?.textContent.trim(), riding: !!document.querySelector('section.ride') }; })()");
+  const asked = await p.eval("(() => { const d = document.querySelector('.start-computer-dialog'); return { open: !!d?.open, focus: document.activeElement?.textContent.trim(), shared: window.__shared.length, riding: !!document.querySelector('section.ride') }; })()");
   const dialog = await axNode(p, ".start-computer-dialog");
   await p.escape();
   await sleep(300);
-  const back = await p.eval("({ closed: !document.querySelector('.start-computer-dialog').open, focus: document.activeElement === document.querySelector('.plan-map-bar .plan-bar-start'), riding: !!document.querySelector('section.ride') })");
-  await p.eval("document.querySelector('.plan-map-bar .plan-bar-start').click(); true");
-  await sleep(400);
-  await p.eval("[...document.querySelectorAll('.start-computer-dialog button')].find((b) => b.textContent.trim() === 'Start anyway').click(); true");
-  // Start anyway goes on as Start ride does: straight to the ride.
-  const rode = await p.waitFor("!!document.querySelector('section.ride')", 8000);
-  check("start ride on a computer: a dialog named 'This looks like a computer' asks first, Go back focused; Escape goes back to Start ride, and Start anyway goes on to the ride",
-    asked.open && asked.focus === "Go back" && !asked.riding && dialog?.role === "dialog" && dialog?.name === "This looks like a computer" && back.closed && back.focus && !back.riding && rode,
-    JSON.stringify({ asked, dialog: [dialog?.role, dialog?.name], back, rode }));
+  const back = await p.eval("({ closed: !document.querySelector('.start-computer-dialog').open, focus: document.activeElement?.matches('.route-actions .share-menu-open') ?? false, shared: window.__shared.length, riding: !!document.querySelector('section.ride') })");
+  // Simulate ride asks nothing and rides at once, said to be simulated; ended, the focus is back on it.
+  await p.eval("document.querySelector('.plan-map-bar .plan-bar-start').focus(); true");
+  await p.enter();
+  const simulated = await p.waitFor("!!document.querySelector('section.ride .sim-bar')", 8000);
+  const sim = await p.eval("({ asked: document.querySelector('.start-computer-dialog').open, opened: window.__opened, bar: document.querySelector('.sim-bar')?.textContent })");
+  // End ride by its End key, as the ride's own check ends it below.
+  await p.eval("document.querySelector('.ride .ride-slide-range')?.focus(); true");
+  await p.key("End", "End", 35);
+  await p.waitFor("!document.querySelector('section.ride')", 5000);
+  await sleep(500);
+  const ended = await p.eval("!document.querySelector('section.ride') && document.activeElement === document.querySelector('.plan-map-bar .plan-bar-start')");
+  check("simulate ride on a computer: Enter on it asks nothing, tries a window of its own, and rides here where none opens, marked Simulated with Pause and Next turn; ended, the focus is back on Simulate ride",
+    simulated && !sim.asked && sim.opened === 1 && sim.bar === "SimulatedPauseNext turn" && ended, JSON.stringify({ simulated, sim, ended }));
+  await p.eval("document.querySelector('.route-actions .share-menu-open[aria-expanded=false]')?.click(); true");
+  await sleep(300);
+  await p.eval("document.querySelector('.route-actions .share-choice-live').focus(); true");
+  await p.enter();
+  await p.waitFor("document.querySelector('.start-computer-dialog').open", 5000);
+  await p.tab();
+  const anyway = await p.eval("document.activeElement?.textContent.trim()");
+  await p.enter();
+  const rode = await p.waitFor("!!document.querySelector('section.ride') && !document.querySelector('.sim-bar')", 8000);
+  const sent = await p.eval("window.__shared.length");
+  check("share live on a computer: a dialog named 'This looks like a computer' asks first, Go back focused; Escape sends nothing and goes back to Share, its choices closed, and Start anyway sends the link and goes on to a real ride",
+    asked.open && asked.focus === "Go back" && asked.shared === 0 && !asked.riding && dialog?.role === "dialog" && dialog?.name === "This looks like a computer" && back.closed && back.focus && back.shared === 0 && !back.riding && anyway === "Start anyway" && sent === 1 && rode,
+    JSON.stringify({ asked, dialog: [dialog?.role, dialog?.name], back, anyway, sent, rode }));
   await p.close();
 }
 if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, mobile: true }], ["computer", { width: 1280, height: 900 }]]) {
@@ -941,7 +967,7 @@ if (mine(12)) {
   await openRide(p);
   const target = await axNode(p, "input[placeholder=Default]");
   check("target distance: the field's name is its label, in miles", target?.role === "textbox" && target?.name === "Target distance (miles)", JSON.stringify(target?.name));
-  check("target distance: its description says what it does, miles first, in under 150 characters", /^Optional: the calmest route at or under this\./.test(target?.description ?? "") && /up to 1\.6 times/.test(target?.description ?? "") && (target?.description ?? "").length < 150, (target?.description ?? "").slice(0, 80));
+  check("target distance: its description says what it does, miles first, in under 150 characters", /^Optional: aims for the calmest route within this\./.test(target?.description ?? "") && /up to 1\.6 times/.test(target?.description ?? "") && (target?.description ?? "").length < 150, (target?.description ?? "").slice(0, 80));
   // P10: the detail is behind the row's one (i), in Settings' style, in place of its "How this works" disclosure.
   const how = await p.eval(DIAL_INFO("document.querySelector('input[placeholder=Default]').closest('.dial')"));
   check("target distance: the detail is behind its closed (i), \"About target distance\", not in the description", how?.name === "About target distance" && how.expanded === "false" && how.hidden === true && how.text.length > 0 && !(target?.description ?? "").includes(how.text.slice(0, 40)), JSON.stringify(how));
@@ -964,7 +990,7 @@ if (mine(12)) {
   check("target distance: the plan is in the address in miles", /targetmi=60\.0/.test(await p.eval("location.hash")), await p.eval("location.hash"));
   const set = await axNode(p, "input[placeholder=Default]");
   // Trailmaxxing's ceiling is 1.6 times the target (#1660, lib/dials.ts targetCeilingRatio): 96.0 mi for 60.
-  check("target distance: once set, its description gives the ceiling in miles first", /never past 96\.0 mi \(154\.5 km\)\./.test(set?.description ?? ""), (set?.description ?? "").slice(0, 200));
+  check("target distance: once set, its description gives the ceiling in miles first", /Never past 96\.0 mi \(154\.5 km\)\./.test(set?.description ?? ""), (set?.description ?? "").slice(0, 200));
   // A bad entry is said in words and marked invalid, and plans nothing.
   const again = p.routeRequests;
   // The rule's live region is in the page before any bad entry, and empty (the a11y review's SF3).
@@ -1046,7 +1072,7 @@ if (mine(2)) {
   check("target distance: the announcement says how far over the target the route is", /0\.7 mi \(1\.2 km\) over your target of 6\.2 mi \(10\.0 km\)\./.test(said), said);
   // UI-CLEANUP (the owner's choice 5): each note is one line with an icon, an item of the route's list of notes.
   const note = await p.eval("(() => { const e = document.querySelector('.summary .note-lines .calm-search'); return e ? { role: e.tagName === 'LI' && e.parentElement.getAttribute('role') === 'list' ? 'note' : null, text: e.textContent, icon: e.querySelector('svg')?.getAttribute('aria-hidden') } : null; })()");
-  check("target distance: the summary says it in a line of its own (an item of its notes, the icon hidden)", note?.role === "note" && note.icon === "true" && /It is 0\.7 mi \(1\.2 km\) over your target, to avoid busier roads\./.test(note?.text ?? ""), JSON.stringify(note));
+  check("target distance: the summary says it in a line of its own (an item of its notes, the icon hidden)", note?.role === "note" && note.icon === "true" && /^0\.7 mi \(1\.2 km\) over your target, to avoid busier roads\./.test(note?.text ?? ""), JSON.stringify(note));
   await p.close();
 }
 
@@ -1412,7 +1438,7 @@ if (mine(4)) {
   const said = await p.eval("window.__said");
   const still = said.filter((t) => /^Still planning\./.test(t));
   check("slow plan: nothing is said in the first seconds", early === 0, String(early));
-  check("slow plan: \"Still planning\" is said once, with why, then the route once", said.length === 2 && still.length === 1 && /^Still planning\. Calm routes at this setting can take up to half a minute\.$/.test(said[0]) && /^Route planned: /.test(said[1]), JSON.stringify(said));
+  check("slow plan: \"Still planning\" is said once, with why, then the route once", said.length === 2 && still.length === 1 && /^Still planning\. Calm routes can take up to 30 seconds\.$/.test(said[0]) && /^Route planned: /.test(said[1]), JSON.stringify(said));
   check("slow plan: the progress bar is gone with the route", await p.eval("!document.querySelector('progress.planning')"));
   await p.close();
 }
@@ -1904,8 +1930,8 @@ if (mine(27)) {
   const first = await axNode(p, ".pc-plot");
   check("chart: the picture is one slider, named for what it shows, its value text the spoken sentence (a path said as the map has it)", first?.role === "slider" && first.name === "Elevation and rolling stress along the route" && /^Mile 0\.0: elevation \d+ feet \(\d+ meters\), level, traffic-free path\. Mile around: 0\.6 calm miles per mile, LTS 1 to 2 level\. Next junction to watch: higher stress, mile 1\.2\.$/.test(first.valuetext ?? ""), JSON.stringify(first));
   // Plan streamline (2026-10-17): the summary and the keys are out of sight in Plan too, so both are its description.
-  check("chart: its description is the summary, then the key hint", /^Over 2\.9 mi/.test(first?.description ?? "") && /Arrow keys move along the route; Page Up and Page Down move further; Home and End go to the ends; C and Shift\+C/.test(first?.description ?? ""), (first?.description ?? "").slice(0, 200));
-  check("chart: the summary before it, in miles and feet first", /^Over 2\.9 mi \(4\.7 km\), elevation runs from 328 ft \(100 m\) to 408 ft \(124 m\)\./.test(await p.eval("document.querySelector('.pc-summary').textContent")));
+  check("chart: its description is the summary, then the key hint", /^Elevation: 328 ft/.test(first?.description ?? "") && /Arrow keys move along the route; Page Up and Page Down move further; Home and End go to the ends; C and Shift\+C/.test(first?.description ?? ""), (first?.description ?? "").slice(0, 200));
+  check("chart: the summary before it, in miles and feet first", /^Elevation: 328 ft \(100 m\) to 408 ft \(124 m\), over 2\.9 mi \(4\.7 km\)\./.test(await p.eval("document.querySelector('.pc-summary').textContent")));
   const shares = await p.eval("document.querySelector('.pc-summary').textContent");
   check("chart: the summary's stress shares say the 0-900 m path as the key does, never \"LTS 1\" (a11y re-review S1)", /Traffic stress along it: \d+% traffic-free path, \d+% LTS 2\./.test(shares) && !/LTS 1/.test(shares), shares);
   check("chart: no colour-only cue: the grade bands are named in words, and each has a pattern over the amber", await p.eval(`(() => { const l = [...document.querySelectorAll('.pc-legend li')].map((x) => x.textContent); return l.includes('Grade 5% to 8%') && l.includes('Grade 8% or more') && !!document.querySelector('.pc-svg pattern[id$="-hatch"]') && !!document.querySelector('.pc-svg pattern[id$="-dots"]') && !!document.querySelector('.pc-svg path.pc-band-1[fill$="-dots)"]') && !!document.querySelector('.pc-svg path[fill="#f59e0b"]'); })()`));
@@ -2011,10 +2037,10 @@ if (mine(24)) {
   // P6 (68c8c66d): one lead sentence first (the ride's corkers), the rest said after it; the method is in How these are worked out.
   const method = await p.eval("document.querySelector('.pc-source-fold .pc-source')?.textContent ?? ''");
   check("mass chart: the corker load's summary says the intersections, the group's length at the ride size, the most held at once, the ride's corkers and how they are counted",
-    corkerSummary === "About 8 corkers for the ride: the most held at once times 2, as corkers leapfrog to the junctions ahead. 7 major intersections, 7 needing corkers. At 500 riders the group is about 1,560 ft (475 m) long at cruise, on this route's typical width. The most held at once is 4 corkers holding 2 junctions, with the head from mile 1.3 to 1.4, and at 1 more place." && /takes one for each approach lane of the busy road, or one an approach at a traffic signal, which already holds the cross traffic \(2 approaches, 1 where the road is one-way; 1 lane where the lanes are not known\); it is held from when the group's head reaches it until its tail passes, and a tick marks each one\./.test(method), JSON.stringify({ corkerSummary, method }));
+    corkerSummary === "About 8 corkers for the ride: 2 times the most held at once, so they can leapfrog ahead. 7 major intersections, 7 needing corkers. At 500 riders the group is about 1,560 ft (475 m) long at cruise, on this route's typical width. The most held at once is 4 corkers holding 2 junctions, with the head from mile 1.3 to 1.4, and at 1 more place." && /1 corker for each approach lane of the busy road \(counted as 1 lane where not known\)\.\s*At a traffic signal: 1 for each approach \(2 approaches, 1 on a one-way road\)\.\s*Held from when the group's head arrives until its tail passes\./.test(method), JSON.stringify({ corkerSummary, method }));
   const corker = await p.eval(`(() => { const c = document.querySelector('.pc-chart-corkers'); const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return { area: !!c.querySelector('.pc-corker-area') && !!c.querySelector('.pc-corker-line'), ticks: c.querySelectorAll('.pc-svg .pc-corker-tick').length, side: [...c.querySelectorAll('.pc-svg .pc-axis-text tspan')].map((t) => t.textContent), legend: [...c.querySelectorAll('.pc-legend li')].map((x) => x.textContent), uniqueIds: ids.length === new Set(ids).size, sameAxis: [...document.querySelectorAll('.elevation-chart .pc-svg')].map((s) => s.getAttribute('viewBox').split(' ')[2]) }; })()`);
   check("mass chart: the corker load is a step area with a tick at each junction needing corkers, its side in corkers held at once, its key in words with the ride size, all three on one axis, and no id used twice",
-    corker.area && corker.ticks === 7 && JSON.stringify(corker.side) === JSON.stringify(["4", "corkers", "at once"]) && corker.legend.includes("Tick: a junction needing corkers") && corker.legend.includes("Corkers held at once with the group's head at each point (500 riders)") && corker.legend.includes("LTS 3 to 3.5 junction (triangle)") && corker.uniqueIds && JSON.stringify(corker.sameAxis) === JSON.stringify(["360", "360", "360"]), JSON.stringify(corker));
+    corker.area && corker.ticks === 7 && JSON.stringify(corker.side) === JSON.stringify(["4", "corkers", "at once"]) && corker.legend.includes("Tick: corkers needed") && corker.legend.includes("Corkers held at once (500 riders)") && corker.legend.includes("LTS 3 to 3.5 junction (triangle)") && corker.uniqueIds && JSON.stringify(corker.sameAxis) === JSON.stringify(["360", "360", "360"]), JSON.stringify(corker));
   const shape = await p.eval(`(() => ({
     strip: !!document.querySelector('.pc-strip-frame'),
     patterns: [...document.querySelectorAll('.pc-svg pattern[id*="-flow-"]')].map((x) => x.id.replace(/^.*-flow-/, '')).sort(),
@@ -2025,9 +2051,9 @@ if (mine(24)) {
     legend: [...document.querySelectorAll('.pc-legend li')].map((x) => x.textContent),
   }))()`);
   check("mass chart: no stress strip; the riders area is filled in the band colours, each with its own pattern", !shape.strip && JSON.stringify(shape.patterns) === JSON.stringify(["crosshatch", "diagonal", "dots", "horizontal"]) && shape.fills.every((f) => ["#d7191c", "#f28e2b", "#1a9850", "#6a3d9a"].includes(f)) && shape.fills.length >= 3, JSON.stringify(shape));
-  const need = await p.eval(`(() => { const c = document.querySelector('.pc-chart-riders'); const line = c?.querySelector('.pc-need-line'); return { line: !!line && !!c.querySelector('.pc-need-casing'), dash: line ? getComputedStyle(line).strokeDasharray : '', text: c?.querySelector('.pc-need-text')?.textContent, key: [...(c?.querySelectorAll('.pc-legend li') ?? [])].map((x) => x.textContent).find((t) => /^Dashed line/.test(t)), summary: c?.querySelector('.pc-summary')?.textContent ?? '' }; })()`);
+  const need = await p.eval(`(() => { const c = document.querySelector('.pc-chart-riders'); const line = c?.querySelector('.pc-need-line'); return { line: !!line && !!c.querySelector('.pc-need-casing'), dash: line ? getComputedStyle(line).strokeDasharray : '', text: c?.querySelector('.pc-need-text')?.textContent, key: [...(c?.querySelectorAll('.pc-legend li') ?? [])].map((x) => x.textContent).find((t) => /^Dashed/.test(t)), summary: c?.querySelector('.pc-summary')?.textContent ?? '' }; })()`);
   check("mass chart: the ride size's requirement is a cased dashed line with its words, in the key and the summary (128, 147)",
-    need.line && /7/.test(need.dash) && need.text === "100 needed for 500 riders" && need.key === "Dashed line (proposed): about 100 a minute, what 500 riders need to pass a junction within 5 minutes" && /At 500 riders, a road needs about 100 riders per minute for the group to pass a junction within 5 minutes \(the dashed line\)\. .* is below it, from mile 0\.0\./.test(need.summary) &&
+    need.line && /7/.test(need.dash) && need.text === "100 needed for 500 riders" && need.key === "Dashed (proposed): needed to clear a junction in 5 minutes" && /Dashed line: 500 riders need about 100 riders per minute to pass a junction within 5 minutes\. .* is below it, from mile 0\.0\./.test(need.summary) &&
       // The hold's proposal is in How these are worked out since P6, not in the summary.
       (await p.eval("/The 5-minute hold is a proposal, not yet confirmed\\./.test(document.querySelector('.pc-source-fold .pc-source')?.textContent ?? '')")), JSON.stringify(need));
   check("mass chart: the dotted guides are labelled 60, 120 and 200", JSON.stringify(shape.guides) === JSON.stringify(["60", "120", "200"]), JSON.stringify(shape.guides));
@@ -2037,7 +2063,7 @@ if (mine(24)) {
   check("mass chart: each guide line is 3:1 or more on the panel", guides.lines.length === 3 && guides.lines.every((s) => contrast(rgb(s), rgb(guides.bg)) >= 3), JSON.stringify(guides.lines.map((s) => contrast(rgb(s), rgb(guides.bg)).toFixed(2))));
   const marks = await p.eval(`(() => ({ caret: !!document.querySelector('.pc-narrowest path'), label: document.querySelector('.pc-narrowest-text')?.textContent, avoid: document.querySelectorAll('.pc-avoid').length, avoidText: document.querySelector('.pc-avoid-text')?.textContent, avoidFill: document.querySelector('.pc-avoid rect')?.getAttribute('fill'), avoidSize: parseFloat(getComputedStyle(document.querySelector('.pc-avoid-text')).fontSize), avoidInk: getComputedStyle(document.querySelector('.pc-avoid-text')).fill, avoidHatch: document.querySelector('.pc-svg pattern[id$="-avoid"] path')?.getAttribute('d'), bottleneckHatch: document.querySelector('.pc-svg pattern[id$="-flow-crosshatch"] path')?.getAttribute('d') }))()`);
   check("mass chart: the narrowest point is marked with a shape and its figure (147)", marks.caret && marks.label === "Narrowest 55", JSON.stringify(marks));
-  check("mass chart: a stretch marked Avoid is drawn as Avoid, with no figure (325)", marks.avoid === 1 && marks.avoidText === "AVOID" && shape.legend.includes("Marked Avoid (A where narrow): no capacity given") && shape.legend.includes("Narrowest with the hills (downward triangle)"), JSON.stringify({ marks, legend: shape.legend }));
+  check("mass chart: a stretch marked Avoid is drawn as Avoid, with no figure (325)", marks.avoid === 1 && marks.avoidText === "AVOID" && shape.legend.includes("Avoid (A where narrow): no capacity given") && shape.legend.includes("Narrowest with the hills (triangle)"), JSON.stringify({ marks, legend: shape.legend }));
   check("mass chart: Avoid is magenta with a white word at the chart's 11-unit type and a texture of its own, not the bottleneck's cross-hatch (397)", marks.avoidFill === "#d6008f" && marks.avoidSize === 11 && /255, 255, 255|#fff/i.test(marks.avoidInk) && !!marks.avoidHatch && marks.avoidHatch !== marks.bottleneckHatch, JSON.stringify(marks));
   check("mass chart: every major intersection (all need corkers here) has a tick on the corker load, the names are short and the ones that would collide are thinned", shape.ticks === 7 && shape.names.length >= 3 && shape.names.length < 7 && shape.names.every((n) => /^[0-9A-Z]/.test(n) && !/Street|Northwest/.test(n)), JSON.stringify({ ticks: shape.ticks, names: shape.names }));
   check("mass chart: the key names the bands, and the junction shapes beside their words", ["Under 60: bottleneck", "60 to 120: tight", "120 to 200: good", "200 and up: wide open"].every((t) => shape.legend.includes(t)) && shape.legend.some((t) => /triangle/.test(t)) && shape.legend.some((t) => /diamond/.test(t)), JSON.stringify(shape.legend));
@@ -2079,7 +2105,7 @@ if (mine(24)) {
   check("mass dials: the ride size slider is named with its unit and says riders, 100 to 2,000 in steps of 50, 500 by default",
     JSON.stringify(sizeAt) === JSON.stringify({ min: "100", max: "2000", step: "50", value: "500" }) && sizeAx?.role === "slider" && sizeAx.name === "Anticipated ride size (riders)" && sizeAx.valuetext === "500 riders", JSON.stringify({ sizeAt, sizeAx }));
   const headline = await p.eval("document.querySelector('.pc-chart-corkers .pc-summary')?.textContent ?? ''");
-  check("mass chart: the corker summary gives the ride's corkers, the most held at once times 2", headline.includes("About 8 corkers for the ride: the most held at once times 2, as corkers leapfrog to the junctions ahead."), headline);
+  check("mass chart: the corker summary gives the ride's corkers, the most held at once times 2", headline.includes("About 8 corkers for the ride: 2 times the most held at once, so they can leapfrog ahead."), headline);
   const plannedBefore = p.routeRequests;
   await p.eval("document.querySelector('input[data-probe=ride-size]').focus(); true");
   for (let i = 0; i < 10; i += 1) {
@@ -2106,7 +2132,7 @@ if (mine(1)) {
   const none = await p.eval(`(() => { const c = document.querySelector('.pc-chart-corkers'); return { plot: c?.querySelector('.pc-corker-none')?.textContent, area: !!c?.querySelector('.pc-corker-area'), legend: [...(c?.querySelectorAll('.pc-legend li') ?? [])].map((x) => x.textContent), summary: c?.querySelector('.pc-summary')?.textContent, figure: !!document.querySelector('.capacity-corkers') }; })()`);
   const noneAx = await axNode(p, ".pc-chart-corkers .pc-plot");
   check("mass chart, intersections not checked: the corker plot says so, draws no load, its summary, key and slider say the corkers are not known, and the route's figures give no corker count",
-    none.plot === "Intersections not checked" && !none.area && JSON.stringify(none.legend) === JSON.stringify(["Intersections were not checked, so there is no corker load to draw"]) && none.summary === "Major intersections were not checked for this route, so the corkers needed are not known." && !none.figure && noneAx?.valuetext === "Mile 0.0: intersections not checked, so the corkers needed are not known.",
+    none.plot === "Intersections not checked" && !none.area && JSON.stringify(none.legend) === JSON.stringify(["No corker load: intersections were not checked"]) && none.summary === "Corkers needed: not known. Major intersections were not checked." && !none.figure && noneAx?.valuetext === "Mile 0.0: intersections not checked, so the corkers needed are not known.",
     JSON.stringify({ none, valuetext: noneAx?.valuetext }));
   await p.close();
 }
@@ -2118,7 +2144,7 @@ if (mine(1)) {
   const p = await open({ route: gap, hash: hashFor("mass-ride", 0), junctions: false });
   const block = await p.eval(`(() => { const c = document.querySelector('.pc-chart-corkers'); return { blocks: [...c.querySelectorAll('.pc-unchecked .pc-unchecked-text')].map((x) => x.textContent), hatch: !!c.querySelector('.pc-unchecked rect[fill^="url(#"]'), legend: [...c.querySelectorAll('.pc-legend li')].map((x) => x.textContent), summary: c.querySelector('.pc-summary')?.textContent ?? '', figure: document.querySelector('.capacity-corkers')?.textContent ?? '' }; })()`);
   check("mass chart, a stretch not checked: a hatched NOT CHECKED block on the corker load, named in the key, and the ride's corkers given as at least, with the reason, in the summary and the route's figures",
-    JSON.stringify(block.blocks) === JSON.stringify(["NOT CHECKED"]) && block.hatch && block.legend.includes("Hatched grey: not checked for intersections (? where narrow)") && block.summary.includes("At least about 8 corkers for the ride") && block.figure === "CorkersAt least about 8 for 500 riders (may be low: part of the route was not checked for intersections)",
+    JSON.stringify(block.blocks) === JSON.stringify(["NOT CHECKED"]) && block.hatch && block.legend.includes("Hatched: not checked (? where narrow)") && block.summary.includes("At least about 8 corkers for the ride") && block.figure === "CorkersAt least about 8 for 500 riders (may be low: part of the route was not checked for intersections)",
     JSON.stringify(block));
   await p.close();
 }
@@ -2187,12 +2213,12 @@ if (mine(15)) {
   const axLegend = await axNode(p, ".mass-legend");
   check("capacity: the legend is a list a screen reader names", axLegend?.role === "list" && /^Riders per minute at 6 to 8 mph/.test(axLegend?.name ?? ""), JSON.stringify(axLegend));
   const notes = await p.eval("[...document.querySelectorAll('#sheet-layers .hint')].map((h) => h.textContent).join(' | ')");
-  check("capacity: it says what the map leaves out, and credits where the figures come from", /Trails, paths, protected bike lanes and bike lanes are not drawn on this map at any zoom/.test(notes) && /DC Open Data, Roadway Block \(CC BY 4\.0, adapted\)/.test(notes) && /© OpenStreetMap contributors/.test(notes), notes.slice(0, 200));
+  check("capacity: it says what the map leaves out, and credits where the figures come from", /Never drawn: trails, paths, bike lanes and alleys\./.test(notes) && /DC Open Data, Roadway Block \(CC BY 4\.0, adapted\)/.test(notes) && /© OpenStreetMap contributors/.test(notes), notes.slice(0, 200));
   // DC only for now (OWNER-DECISIONS 418), in words beside the gray mask, with the boundary's source.
   const dcOnly = await p.eval(`({ legend: document.querySelector('#sheet-layers .mass-dc-only')?.textContent ?? '', credit: document.querySelector('#sheet-layers .dc-boundary-source')?.textContent ?? '',
     planner: document.querySelector('#route-planner .mass-dc-only')?.textContent ?? '' })`);
   check("capacity: the legend says in words that Mass Ride planning covers DC only for now, and credits the District's boundary",
-    /^Mass Ride planning covers DC only for now\. Outside the District of Columbia the map is grayed out and no riders-per-minute figures are drawn\.$/.test(dcOnly.legend) && dcOnly.credit === "District of Columbia boundary: © OpenStreetMap contributors (ODbL).", JSON.stringify(dcOnly));
+    /^Mass Ride planning covers DC only for now\. Outside DC the map is gray, with no riders-per-minute figures\.$/.test(dcOnly.legend) && dcOnly.credit === "District of Columbia boundary: © OpenStreetMap contributors (ODbL).", JSON.stringify(dcOnly));
   check("capacity: the planner says DC only for now in words too, not by the gray map alone", dcOnly.planner === dcOnly.legend && dcOnly.planner !== "", JSON.stringify(dcOnly));
   // 417, 417a: no trail, protected lane or other stress-map layer at any zoom. Every one of them reads the stress
   // tiles and the capacity layers read their own. Until the map has seen a capacity the stress map draws (a table
@@ -2220,7 +2246,7 @@ if (mine(15)) {
   const bands = await p.eval(`(() => { const e = document.querySelector('${bandsLine}'); if (!e) return null; e.dataset.a11yMark = '1';
     return { role: e.getAttribute('role'), text: e.textContent }; })()`);
   check("capacity: the legend says in words which bands show at this zoom, in a status line",
-    bands?.role === "status" && /^At this zoom the map shows (only wide open roads|wide open and good roads|every road)/.test(bands.text), JSON.stringify(bands));
+    bands?.role === "status" && /^Showing (only wide open roads|wide open and good roads|every road)/.test(bands.text), JSON.stringify(bands));
   // The legend off screen: Layers closed by its Back button (Escape closes it only from inside).
   await p.eval("(() => { const s = document.querySelector('#sheet-layers'); if (s && !s.hidden) s.querySelector('.sheet-back')?.click(); return true; })()");
   await sleep(250);
@@ -2234,7 +2260,7 @@ if (mine(15)) {
     const app = [...document.querySelectorAll('.visually-hidden[role=status]')].map((x) => x.textContent).find((t) => /only wide open roads/.test(t)) ?? '';
     return { same: e?.dataset.a11yMark === '1', text: e?.textContent ?? '', app: app.trim() }; })()`);
   check("capacity: zoomed out to 10-11 the same status line says Wide open only, where it runs half a mile, and how to see the rest",
-    zoomedOut.same && /^At this zoom the map shows only wide open roads \(200 and up riders per minute\), and only where they run for 0\.5 mi \(0\.8 km\) or more\. Zoom in for good roads from zoom 12, and tight and bottleneck roads from zoom 14\.$/.test(zoomedOut.text), JSON.stringify(zoomedOut));
+    zoomedOut.same && /^Showing only wide open roads \(200 and up riders per minute\), 0\.5 mi \(0\.8 km\) or longer\. Zoom in for good roads \(zoom 12\), then tight and bottleneck roads \(zoom 14\)\.$/.test(zoomedOut.text), JSON.stringify(zoomedOut));
   check("capacity: with the legend off screen, the change of bands is said through the app's polite region",
     zoomedOut.app === zoomedOut.text && zoomedOut.app !== "", JSON.stringify(zoomedOut));
   await p.close();
@@ -2297,8 +2323,8 @@ if (mine(3)) {
   // 427: no figures for the parts outside DC, said in words in the route view; nothing greyed.
   const words = await p.eval(`(() => { const s = document.querySelector('.summary'); return { said: s?.querySelector('.capacity-stats ~ .capacity-outside-dc, .capacity-outside-dc')?.textContent ?? '',
     narrowest: [...(s?.querySelectorAll('.capacity-narrowest dd') ?? [])].map((d) => d.textContent) }; })()`);
-  check("outside DC: the route view says Mass Ride figures are not supported outside DC, and its narrowest figures are DC's (none at the start, none of 50)",
-    /^Mass Ride figures are not supported outside DC yet/.test(words.said) && words.narrowest.length > 0 && !words.narrowest.some((t) => /^50 riders|the start/.test(t)), JSON.stringify(words));
+  check("outside DC: the route view says there are no Mass Ride figures outside DC, and its narrowest figures are DC's (none at the start, none of 50)",
+    /^Part of this route is outside DC: no riders-per-minute figures there yet\./.test(words.said) && words.narrowest.length > 0 && !words.narrowest.some((t) => /^50 riders|the start/.test(t)), JSON.stringify(words));
   await p.close();
 }
 // ---- 21. The map's road panel (OWNER-DECISIONS 441, 441a, 441m): a right-click, the keyboard's I and button, a long press; compact, the details closed, the action row ----
@@ -2382,7 +2408,7 @@ if (mine(34)) {
   const first = await p.eval(`(() => { const d = document.querySelector('dialog.road-info'); const h = d?.querySelector('h2');
     return { modal: d?.matches(':modal') ?? false, focus: document.activeElement === h, where: document.getElementById(d?.getAttribute('aria-describedby') ?? '')?.textContent ?? '' }; })()`);
   check("road panel: a right-click on the map opens a modal dialog for the road there, the focus on its heading",
-    opened && first.modal && first.focus && first.where === "Main road, nearest the spot you picked", JSON.stringify(first));
+    opened && first.modal && first.focus && first.where === "Main road", JSON.stringify(first));
   const asked = p.infoRequests[0] ?? "";
   check("road panel: the API is asked once, for the spot right-clicked, its coordinates in the query only",
     p.infoRequests.length === 1 && /^\?lat=3\d\.\d{6}&lon=-7\d\.\d{6}$/.test(asked), JSON.stringify(p.infoRequests));
@@ -2405,7 +2431,7 @@ if (mine(34)) {
   check("road panel: the summary is a list of short lines in order, no source under each, and no Mass Ride line on another map",
     brief.tag === "UL" && !brief.sourcesInSummary && JSON.stringify(brief.lines) === JSON.stringify([
       "Traffic stress: LTS 3 · , For experienced cyclists", "Why: 30 mph, mixed traffic"]) && brief.moreName === "More about this road" &&
-      JSON.stringify(brief.more) === JSON.stringify(["Speed: 30 mph (48 km/h), posted", "Lanes: 2 each way", "Traffic: 18,400 a day (DDOT 2024)", "Bike lane: Painted", "Bikes: Allowed"]),
+      JSON.stringify(brief.more) === JSON.stringify(["Bikes: Allowed", "Speed: 30 mph (48 km/h), posted", "Lanes: 2 each way", "Traffic: 18,400 a day (DDOT 2024)", "Bike lane: Painted"]),
     JSON.stringify({ lines: brief.lines, more: brief.more, moreName: brief.moreName }));
   const sumAx = await axNode(p, "dialog.road-info details > summary");
   check("road panel: Details and sources is a native disclosure, closed at first, and says so",
@@ -2433,11 +2459,11 @@ if (mine(34)) {
   const sv = row.sv;
   check("road panel: Street View is Google's public link for the point on the road the panel describes (441o), in a new tab, with no opener or referrer, its privacy note its description",
     sv.href === "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=38.910000,-77.040000" && sv.target === "_blank" && /noopener/.test(sv.rel) && /noreferrer/.test(sv.rel) &&
-      sv.note === "Opens in a new tab; Google gets this spot only if you follow the link.", JSON.stringify(sv));
+      sv.note === "Opens in a new tab. Google gets this spot only if you open it.", JSON.stringify(sv));
   check("road panel: the bottom row is Street View then Edit in OSM (no Change LTS before the editor exists); Edit in OSM opens the way in OpenStreetMap's editor, with its note",
     JSON.stringify(row.names) === JSON.stringify(["Street View", "Edit in OSM"]) && row.last === "road-info-actions" &&
       row.osm.href === "https://www.openstreetmap.org/edit?way=101" && row.osm.target === "_blank" && /noopener/.test(row.osm.rel) && /noreferrer/.test(row.osm.rel) &&
-      row.osm.note === "Opens OpenStreetMap's editor for this way. Needs an OpenStreetMap account; don't copy from Google Street View.", JSON.stringify(row));
+      row.osm.note === "Needs an OpenStreetMap account. Don't copy from Google Street View.", JSON.stringify(row));
   const said = await saidInDialog(p, "Connecticut Avenue Northwest: LTS 3, for experienced cyclists.");
   check("road panel: the answer is said in one short sentence by a status region inside the dialog, in the accessibility tree (not the page's region the modal makes inert; S1)",
     said.found && said.dialog === "Connecticut Avenue Northwest", JSON.stringify(said));
@@ -2488,7 +2514,8 @@ if (mine(34)) {
       label: box?.closest('label')?.textContent, place: document.getElementById(box?.getAttribute('aria-describedby') ?? '')?.textContent, copy: g?.querySelector('.log311-copy')?.textContent,
       small: [...(s?.querySelectorAll('input[type=checkbox], a, button') ?? [])].filter((e) => e.closest('label, a, button').getBoundingClientRect().height < 43.5).length }; })()`);
   await p.eval("document.querySelector('#sheet-suggest .log311-group input[type=checkbox]').click(); true");
-  await sleep(300);
+  // Said 150 ms after the check at the soonest, later on a busy machine: wait for the words, not for a fixed time.
+  await p.waitFor("!!document.querySelector('#sheet-suggest .log311 [role=status]')?.textContent", 8000);
   const archived311 = await p.eval(`(() => { const s = document.querySelector('#sheet-suggest .log311'); return { groups: s.querySelectorAll('.log311-group').length, empty: [...s.querySelectorAll('p')].some((x) => x.textContent === 'Nothing to report yet.'), fold: s.querySelector('.log311-archived summary')?.textContent, reported: !!(${newest311})?.reported, focus: document.activeElement?.id, said: s.querySelector('[role=status]')?.textContent }; })()`);
   check("suggest: Your 311 checklist groups the logged pothole under Washington, DC with Open DC 311 (new tab), a checkbox named by the problem and day (no time of day) and described by its place; checking it archives it, the focus kept in the list (on its heading when none is left) and Pothole archived said",
     list311.heading === "Your 311 checklist" && list311.group === "Washington, DC" && list311.link?.href === "https://311.dc.gov/citizen/s/" && list311.link.target === "_blank" && /noopener/.test(list311.link.rel) && /\(new tab\)$/.test(list311.link.text) &&
@@ -2862,7 +2889,7 @@ if (mine(13)) {
       post.body.expected === "tok-0" && post.body.at_least === false && typeof post.body.category === "string" && post.headers["X-CSRFToken"] === "test-csrf-token" && /json/.test(post.headers["Content-Type"] ?? ""),
     JSON.stringify(post));
   check("stress editor: the result is said in the editor's polite status region, and it says the map shows it now, that routes use it after the next weekly update, and that it can be undone for 30 minutes",
-    said === "Changed to LTS 4, high stress: busy, fast traffic. The map shows it now, and zoomed out within a few hours; routes fully use it after the next weekly data update. You can undo it for 30 minutes.", said);
+    said === "Changed to LTS 4, high stress: busy, fast traffic. On the map now, zoomed out in a few hours. Routes fully use it after the weekly data update. Undo within 30 minutes.", said);
   await p.waitFor("document.querySelector('dialog.road-info .road-info-line-stress')?.textContent.includes('LTS 4')", 8000);
   const refreshed = await p.eval(`(() => { const d = document.querySelector('dialog.road-info'); return { line: d.querySelector('.road-info-line-stress')?.textContent ?? '', editor: !!d.querySelector('.stress-editor'),
     focus: document.activeElement === d.querySelector('.stress-editor h3'), open: d.open }; })()`);
@@ -3008,7 +3035,7 @@ if (mine(1)) {
   await p.tab(true);
   const before = await p.eval(`(() => { const e = document.activeElement; return { radio: e?.type === 'radio', inside: !!e?.closest('dialog.road-info') }; })()`);
   check("named stretch: a piece with no stretch beyond it goes back to This road piece, says why in the status line, keeps the focus on the radio now checked, and Shift+Tab leaves the group",
-    /this road piece is the whole stretch/.test(back.said) && back.piece && back.focus === "piece" && !before.radio && before.inside, JSON.stringify({ back, before }));
+    /This road piece is the whole stretch/.test(back.said) && back.piece && back.focus === "piece" && !before.radio && before.inside, JSON.stringify({ back, before }));
   await p.close();
 }
 if (mine(1)) {
@@ -3329,7 +3356,7 @@ if (mine(44)) {
   const slideTap = await p.eval(`(() => ({ riding: !!document.querySelector('section.ride'), value: document.querySelector('.ride-slide-range')?.value, toast: document.querySelector('.ride-toast')?.textContent ?? '' }))()`);
   const axSlide = await axNode(p, ".ride-top .ride-slide-range");
   check("ride: End ride is a slider named End ride; a tap at its end leaves the ride on, springs back and says to slide it",
-    slideTap.riding && slideTap.value === "0" && /^Slide it to the right to end the ride\.$/.test(slideTap.toast) && axSlide?.role === "slider" && axSlide?.name === "End ride: slide to end", JSON.stringify({ slideTap, axSlide }));
+    slideTap.riding && slideTap.value === "0" && /^Slide right to end the ride\.$/.test(slideTap.toast) && axSlide?.role === "slider" && axSlide?.name === "End ride: slide to end", JSON.stringify({ slideTap, axSlide }));
   // A real slide from the thumb to the end ends the ride (review: no check dragged it); Undo brings the ride back.
   const thumb = await p.eval(`(() => { const r = document.querySelector('.ride-top .ride-slide-range').getBoundingClientRect(); return { x0: r.left + 18, x1: r.right - 2, y: r.top + r.height / 2 }; })()`);
   await p.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: thumb.x0, y: thumb.y }] });
@@ -3757,7 +3784,7 @@ if (mine(10)) {
   // A rider the settings allow, on a Mass Ride whose route passes an approved Warning on the panel's road (way 101).
   const route = JSON.parse(JSON.stringify(S_MASS_CAPACITY));
   route.mass_hazards = [
-    { from_m: 300, to_m: 600, level: "warning", level_name: "Warning", words: "Warning: riders have had serious problems here", reason: "Drivers turn across the whole group at the light.", road: "Oak Street" },
+    { from_m: 300, to_m: 600, level: "warning", level_name: "Warning", words: "Warning: riders had serious problems here", reason: "Drivers turn across the whole group at the light.", road: "Oak Street" },
   ];
   const p = await open({ route, hash: hashFor("mass-ride", 0), stressTiles: "capacity", suggester: true, hazards: HAZARD_LAYER });
   const asked = await hazardsAsked(p);
@@ -3774,7 +3801,7 @@ if (mine(10)) {
       labelled: !!list && list.getAttribute('aria-labelledby') === box.querySelector('.hazard-route-heading').id }; })()`);
   check("hazards: the directions list them in riding order, each with its level, where in miles first (km in brackets) and the riders' reason",
     listed.heading === "1 rider-marked hazard on this route, in riding order:" && listed.labelled &&
-      listed.rows[0] === "Warning on Oak Street, 0.2 to 0.4 mi (0.3 to 0.6 km): riders have had serious problems here. Riders' reason: Drivers turn across the whole group at the light.",
+      listed.rows[0] === "Warning on Oak Street, 0.2 to 0.4 mi (0.3 to 0.6 km): riders had serious problems here. Riders' reason: Drivers turn across the whole group at the light.",
     JSON.stringify(listed));
 
   await openSheet(p, "Legend");
@@ -3785,9 +3812,9 @@ if (mine(10)) {
       note: document.querySelector('#sheet-layers .hazard-legend-note')?.textContent ?? '' }; })()`);
   const axList = await axNode(p, "#sheet-layers .hazard-legend");
   check("hazards: the Mass Ride legend names both rails in words, their look too, as a named list with hidden swatches",
-    legend?.rows.length === 2 && legend.rows[0] === "Caution: riders have had problems here; take care. Drawn as dotted black rails on both sides of the road." &&
-      legend.rows[1] === "Warning: riders have had serious problems here. Drawn as dash-dot black rails on both sides of the road." && legend.hidden &&
-      /Mass Ride map only/.test(legend.note) && axList?.role === "list" && axList?.name === "Rider-marked hazards",
+    legend?.rows.length === 2 && legend.rows[0] === "Caution: riders had problems here. Dotted black rails." &&
+      legend.rows[1] === "Warning: riders had serious problems here. Dash-dot black rails." && legend.hidden &&
+      /A road marked Avoid shows only Avoid/.test(legend.note) && axList?.role === "list" && axList?.name === "Rider-marked hazards",
     JSON.stringify({ legend, axList }));
   await p.eval("document.querySelector('#bar-plan').click(); true");
   await sleep(250);
@@ -3801,7 +3828,7 @@ if (mine(10)) {
   const panel = await p.eval(`(() => { const d = document.querySelector('dialog.road-info'); const b = [...d.querySelectorAll('ul.road-info-buttons li > *')].find((e) => e.textContent === 'Mark a hazard');
     return { line: d.querySelector('.road-info-hazard')?.textContent ?? '', said: d.querySelector('.road-info-said')?.textContent ?? '', button: b?.tagName, height: Math.round(b?.getBoundingClientRect().height ?? 0) }; })()`);
   check("hazards: the road panel names the road's hazard and its reason in words, and its status sentence says it with the road",
-    opened && panel.line === "Rider-marked hazard: Warning: riders have had serious problems here. Riders' reason: Drivers turn across the whole group at the light." &&
+    opened && panel.line === "Rider-marked hazard: Warning: riders had serious problems here. Riders' reason: Drivers turn across the whole group at the light." &&
       /Rider-marked hazard: Warning\./.test(panel.said), JSON.stringify(panel));
   check("hazards: a rider the settings allow gets a Mark a hazard button in the panel's row (behind Suggest a change… beside the road's), at least 44px tall", panel.button === "BUTTON" && panel.height >= 44, JSON.stringify(panel));
 
@@ -3814,7 +3841,7 @@ if (mine(10)) {
   const radio = await axNode(p, `${HAZARD_FORM} input[type=radio]`);
   check("hazards: the form opens in the same dialog, its heading focused, an empty status region, and two radios named by their words in a fieldset that asks how serious",
     form.heading === "Mark a hazard for Mass Rides" && form.focus && form.status === "" && form.legend === "How serious is it?" && form.rowGone &&
-      form.now === "Now: Warning: riders have had serious problems here." && radio?.role === "radio" && radio?.name === "Caution: riders have had problems here; take care",
+      form.now === "Now: Warning: riders had serious problems here." && radio?.role === "radio" && radio?.name === "Caution: riders had problems here",
     JSON.stringify({ form, radio }));
 
   await p.eval(`[...document.querySelectorAll('${HAZARD_FORM} button')].find((b) => b.textContent === 'Send hazard report').click(); true`);
@@ -3864,7 +3891,7 @@ if (mine(2)) {
       described: [...li.querySelectorAll('.stress-editor-buttons button')].every((b) => b.getAttribute('aria-describedby') === h.id), status: li.querySelector('.suggestion-status')?.textContent,
       reason: li.querySelector('.suggestion-reason')?.textContent, list: s.querySelector('ul')?.getAttribute('aria-label') }; })()`);
   check("hazards: the review lists the reports in their own section, each headed with its road and level in words, with Approve now, Send to Discord and Delete named for it",
-    item.section === "Mass Ride hazard reports" && item.heading === "Oak Street: mark as Warning (riders have had serious problems here)" &&
+    item.section === "Mass Ride hazard reports" && item.heading === "Oak Street: mark as Warning (riders had serious problems here)" &&
       JSON.stringify(item.buttons) === JSON.stringify(["Approve now", "Send to Discord", "Delete"]) && item.described && item.status === "Waiting for review." &&
       item.reason === "Rider's reason: Drivers turn across the whole group at the light." && item.list === "Hazard reports waiting", JSON.stringify(item));
   await p.eval("document.cookie = 'csrftoken=test-csrf-token; path=/'; true");
@@ -4140,8 +4167,15 @@ if (mine(2)) {
   await p.close();
 }
 
+// Every class the app gives a map marker (`new Marker({ element })`: MapView.tsx, app/spotPins.ts, lib/ratedMap.ts): add a new one here.
+const MARKER_CLASSES = [
+  "pin pin-start", "pin pin-via", "pin pin-via pin-through", "pin pin-end pin-federal", "ride-stop", "ride-stop ride-stop-next", "route-note route-note-caution",
+  "dock-marker dock-take", "dock-marker dock-return", "transit-marker", "light-marker", "departure-label", "junction-marker", "avoid-marker", "barrier-button",
+  "closure-marker", "next-vehicle-marker", "lettered-marker", "lettered-marker named-marker", "scrub-marker", "rider-marker", "rider-marker rider-marker-still",
+  "spot-here", "spot-pin", "spot-pin spot-pin-named", "rated-map-dot",
+];
 // ---- 23. Bikeshare (FOLLOWUP-BIKESHARE, OWNER-DECISIONS 243-245, 301) ----
-if (mine(15)) {
+if (mine(17)) {
   const link = (bike, ending = "") => `#p=-77.04000,38.91000;-77.01000,38.89000&preset=bikeshare&v=2&stress=80&hills=${bike === "ebike" ? -20 : -60}&bike=${bike}${ending}`;
   const p = await open({ route: S_BIKESHARE, hash: link("classic") });
   await openRide(p);
@@ -4151,8 +4185,8 @@ if (mine(15)) {
     heading: document.querySelector('.bikeshare h3')?.textContent,
     panelCredit: document.querySelector('.bikeshare-credit')?.textContent,
     routeCredit: document.querySelector('p.route-credit:not(.bikeshare-credit)')?.textContent,
-    legend: document.querySelector('.bikeshare-legend')?.textContent ?? '',
-    legendSvgHidden: document.querySelector('.bikeshare-legend svg')?.getAttribute('aria-hidden'),
+    legend: [...document.querySelectorAll('.bikeshare .trip-key > li')].map((e) => e.textContent.trim().replace(/\\s+/g, ' ')).join(', '),
+    legendSvgHidden: document.querySelector('.bikeshare .trip-key svg')?.getAttribute('aria-hidden'),
     notes: [...document.querySelectorAll('.bikeshare-notes li')].map((e) => e.textContent),
     ride: document.querySelector('.ride-type-current strong')?.textContent,
     bikes: [...document.querySelectorAll('fieldset.bikeshare-bike input[type=radio]')].map((e) => e.checked),
@@ -4165,14 +4199,29 @@ if (mine(15)) {
   const marker = await axNode(p, ".dock-marker");
   check("bikeshare: a marker's accessible name is its text equivalent", marker?.role === "image" && /^Step 1: take a classic bike/.test(marker?.name ?? ""), JSON.stringify(marker));
   check("bikeshare: the markers are told apart by their number, not colour", plan.markers.map((m) => m.badge).join() === "1,2");
-  check("bikeshare: the legend names the dotted walk line and the numbered markers", /dotted line is a walk/.test(plan.legend) && /numbered 1 and 2/.test(plan.legend) && plan.legendSvgHidden === "true", plan.legend);
-  check("bikeshare: the panel prints the source citation, plain", plan.panelCredit === "Capital Bikeshare.", plan.panelCredit);
+  check("bikeshare: the legend names the dotted walk line and the numbered markers", plan.legend === "Walk, 1 Take the bike, 2 Return the bike" && plan.legendSvgHidden === "true", plan.legend);
+  check("bikeshare: the panel prints the source citation, plain", plan.panelCredit === "Capital Bikeshare", plan.panelCredit);
   check("bikeshare: the route credits carry it too", /Route data: .*; Capital Bikeshare\./.test(plan.routeCredit ?? ""), plan.routeCredit);
   check("bikeshare: a note says why a nearer dock was passed over", plan.notes.length === 1 && /has no classic bikes right now/.test(plan.notes[0]), JSON.stringify(plan.notes));
   check("bikeshare: the ride type and controls say Bikeshare, and name no operator", /^Bikeshare, classic bike/.test(plan.ride ?? "") && !/Capital|Lyft/.test(plan.ride ?? "") && plan.legend2 === "Bike", `${plan.ride} / ${plan.legend2}`);
   check("bikeshare: the bike choice is a radio group with classic on", plan.bikes.length === 2 && plan.bikes[0] === true && plan.bikes[1] === false, JSON.stringify(plan.bikes));
   check("bikeshare: the announcement is the plan in words", /^Bikeshare plan: Bikeshare, classic bike: about 19 min in all\. Walk 430 ft \(130 m\)/.test(plan.said), plan.said.slice(0, 120));
   check("bikeshare: the route line is not offered for dragging (it runs dock to dock)", true);
+  // Every marker sits at its own spot: MapLibre moves it there from the map's corner, so a marker laid out anywhere else is
+  // drawn that far off (`position: relative` put each dock and rack below the ones before it, 2026-12-24).
+  const offCorner = "(m) => m.offsetTop !== 0 || m.offsetLeft !== 0";
+  const drawnOff = await p.eval(`({ all: document.querySelectorAll('.maplibregl-marker').length, off: [...document.querySelectorAll('.maplibregl-marker')].filter(${offCorner}).map((m) => m.className + ' ' + m.offsetLeft + ',' + m.offsetTop) })`);
+  check("markers: every marker on the map is at its own spot, the docks too", drawnOff.all >= 4 && drawnOff.off.length === 0, JSON.stringify(drawnOff));
+  const probed = await p.eval(`(() => {
+    const box = document.querySelector('.dock-marker').parentElement;
+    return ${JSON.stringify(MARKER_CLASSES)}.filter((name) => {
+      const two = [0, 1].map(() => { const e = document.createElement('div'); e.className = 'maplibregl-marker ' + name; e.innerHTML = '<span>x</span>'; box.append(e); return e; });
+      const off = two.some(${offCorner});
+      two.forEach((e) => e.remove());
+      return off;
+    });
+  })()`);
+  check("markers: and so is every other kind of marker the app draws, two of each", probed.length === 0, JSON.stringify(probed));
   const attribution = await p.eval("document.querySelector('.maplibregl-ctrl-attrib')?.textContent ?? ''");
   check("bikeshare: the map's attribution shows the citation while a plan is drawn", /Capital Bikeshare/.test(attribution), attribution.slice(-160));
   check("bikeshare: and the map's attribution carries no logo or image of the operator", await p.eval("document.querySelectorAll('.maplibregl-ctrl-attrib img').length === 0"));
@@ -4230,7 +4279,7 @@ if (mine(15)) {
     heading: s.querySelector('h3')?.textContent,
     labelled: document.getElementById(s.getAttribute('aria-labelledby'))?.tagName,
     list: s.querySelector('ul.station-list')?.tagName,
-    buttons: [...s.querySelectorAll('ul.station-list > li > button')].map((b) => ({ text: b.textContent, pressed: b.getAttribute('aria-pressed'), tag: b.tagName, type: b.type, h: Math.round(b.getBoundingClientRect().height) })),
+    buttons: [...s.querySelectorAll('ul.station-list > li > button')].map((b) => ({ text: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), tag: b.tagName, type: b.type, h: Math.round(b.getBoundingClientRect().height) })),
     status: s.querySelector('[role=status]')?.textContent,
     text: s.textContent,
   })))()`);
@@ -4242,7 +4291,7 @@ if (mine(15)) {
   const named = await axNode(p, ".station-choice");
   check("stations: a button's accessible name is that text and its role is button, not pressed", named?.role === "button" && named?.name === "Columbus Circle / Union Station, 82% full: 8 classic, 1 e-bike, 2 open docks, 0.2 mi (320 m), on your way", JSON.stringify(named));
   check("stations: nothing is chosen at first, and every button is at least 44 px tall", lists.every((l) => l.buttons.every((b) => b.pressed === "false" && b.h >= 44)), JSON.stringify(lists.map((l) => l.buttons.map((b) => b.h))));
-  check("stations: a polite status line says how many are listed", lists.every((l) => l.status === "3 nearby stations listed, on your way first."), JSON.stringify(lists.map((l) => l.status)));
+  check("stations: a polite status line says how many are listed", lists.every((l) => l.status === "3 stations, on your way first."), JSON.stringify(lists.map((l) => l.status)));
   check("stations: the words name no programme, no points and no operator", !/angel|points|lyft|capital/i.test(lists.map((l) => l.text).join(" ")), "");
   // Vite's dev server runs React's strict mode, which mounts every effect twice; the set of questions is what is held.
   const asked = [...new Set(p.stationRequests.map((r) => `${r.action} ${r.point} toward ${r.toward}`))];
@@ -4385,7 +4434,7 @@ if (mine(8)) {
     first: document.querySelector('.food-list li')?.textContent ?? '',
   }))()`);
   check("food: Enter searches; a polite status says how many match, where, the order and how many are shown", listed.status === "12 places match “crab” in the whole area, least detour first. Showing the first 4." && listed.items === 4, JSON.stringify(listed));
-  check("food: each result says its detour off the route, miles first with metric in brackets, and where to turn off", /^A\. Crab place \d+ Restaurant: seafood, crab\. (Detour about \+[\d.]+ mi \([\d.]+ km\) and \d+ min there and back, turning off at|On your route at) [\d.,]+ (mi|ft) \([\d.,]+ (km|m)\)/.test(listed.first), listed.first);
+  check("food: each result says its detour off the route, miles first with metric in brackets, and where to turn off", /^A\. Crab place \d+ Restaurant: seafood, crab\. (?:(?:Open now · closes|Closed now · opens) [^.]+\. )?(Detour about \+[\d.]+ mi \([\d.]+ km\), \d+ min round trip\. Turn off at|On your route at) [\d.,]+ (mi|ft) \([\d.,]+ (km|m)\)/.test(listed.first), listed.first);
   const sizes = await p.eval(`(() => [...document.querySelectorAll('.food button, .food-list a.food-web, .food-area')].map((e) => Math.round(e.getBoundingClientRect().height)))()`);
   // Each shown row's Show on map, Add as stop and website, then the search's own buttons and the chips.
   check("food: every button, link and choice in the panel is at least 44 px tall", sizes.length >= 3 * listed.items + 2 && sizes.every((h) => h >= 44), JSON.stringify(sizes));
@@ -4522,7 +4571,7 @@ if (mine(19)) {
   await p.enter();
   const kept = await p.waitFor("/^Kept for offline: /.test(document.querySelector('.plan-map-bar .save-route-said')?.textContent ?? '')", 90000);
   const keptSaid = await p.eval("document.querySelector('.plan-map-bar .save-route-said').textContent.trim()");
-  check("keep for offline: Enter keeps it and says so, naming the route and where to open it", kept && /Open it from Save & load when there is no signal\./.test(keptSaid), keptSaid);
+  check("keep for offline: Enter keeps it and says so, naming the route and where to open it", kept && /Open it from Save & load\./.test(keptSaid), keptSaid);
   const stored = await p.eval(`(async () => { const keys = await caches.keys(); const tiles = keys.includes('routemaker-offline-v1') ? (await (await caches.open('routemaker-offline-v1')).keys()).map((q) => new URL(q.url).pathname) : [];
     return { tiles: tiles.filter((t) => t.startsWith('/tiles/stress/')).length, positions: tiles.filter((t) => /lat=|lon=/.test(t)).length }; })()`);
   check("keep for offline: the stress tiles along the route are kept in the kept routes' bucket, and no URL with a position", stored.tiles > 0 && stored.positions === 0, JSON.stringify(stored));
@@ -4550,7 +4599,7 @@ if (mine(19)) {
   // version). Every one listed was taken offline by the loop above.
   check("offline: the installed app's shell opens with no network, from the worker", shell && workers.length >= 1, JSON.stringify({ shell, workers: workers.length }));
   check("offline: the top of the planner says so, and it is said once, politely",
-    off.online === false && /^You are offline\. RouteMaker still opens, and routes you kept for offline open from Save & load\.$/.test(off.bar ?? "") && off.said.filter((t) => t.startsWith("You are offline.")).length === 1, JSON.stringify(off));
+    off.online === false && /^You are offline\. Open routes you kept from Save & load\.$/.test(off.bar ?? "") && off.said.filter((t) => t.startsWith("You are offline.")).length === 1, JSON.stringify(off));
 
   // My routes lists the kept route (in Settings until v0.9.0; in Save & load until 2026-11-12, now its own popup from there,
   // Stephen: "Put the load rides in a popout"); Open (by keyboard) shows it with no signal, with the planner's notice.
@@ -4572,7 +4621,7 @@ if (mine(19)) {
   await sleep(1200);
   const opened = await p.eval("({ notice: document.querySelector('.notice')?.textContent, focus: document.activeElement?.tagName + ' ' + document.activeElement?.textContent, hash: location.hash, view: !document.querySelector('.planner-view').hidden })");
   check("kept routes: Open by keyboard shows the kept route with no signal, back in the planner with the focus on its heading", shown && opened.view && opened.hash.includes("preset=default") && opened.focus === "H1 RouteMaker", JSON.stringify(opened));
-  check("kept routes: the planner's notice says it is the kept route and may be out of date", /^No signal: this is the route you kept on [A-Z][a-z]{2} \d+\. It may be out of date; plan again when you have a signal\.$/.test(opened.notice ?? ""), opened.notice);
+  check("kept routes: the planner's notice says it is the kept route and may be out of date", /^No signal: your route kept on [A-Z][a-z]{2} \d+\. It may be out of date\. Plan again with a signal\.$/.test(opened.notice ?? ""), opened.notice);
   await p.shot(`${SHOTS}/kept_offline.png`);
 
   // Remove, by keyboard: said, and the focus goes to the heading when none is left.
@@ -4612,7 +4661,7 @@ if (mine(16)) {
   const ax = await axNode(p, ".avoid-marker");
   check("avoid: the marker's accessible name, as the browser computes it", ax?.name === "Avoid-rated junction: Main St and 1st Ave, no gap in fast traffic. Riding through it is a really bad idea. Please reconsider your route.", JSON.stringify(ax?.name));
   const row = await p.eval(`(() => { const l = document.querySelector('.avoid-list'); const li = l?.querySelector('li'); return li && { list: l.getAttribute('aria-label'), text: li.textContent, hidden: li.querySelector('.avoid-symbol')?.getAttribute('aria-hidden') === 'true' }; })()`);
-  check("avoid: the junction list leads with it, its name in words and its symbol hidden", row && row.list === "Avoid-rated junctions, in route order" && /Avoid-rated junction: Main St and 1st Ave, no gap in fast traffic, at 0\.7 mi \(1\.2 km\)/.test(row.text) && row.hidden, JSON.stringify(row));
+  check("avoid: the junction list leads with it, its name in words and its symbol hidden", row && row.list === "Avoid-rated junctions, in route order" && /Avoid-rated junction: Main St and 1st Ave, no gap in fast traffic\s*At 0\.7 mi \(1\.2 km\)/.test(row.text) && row.hidden, JSON.stringify(row));
   await openDirections(p);
   const said = await p.eval(`(() => { const li = document.querySelector('li.description-avoid'); return li && { text: li.textContent, hidden: li.querySelector('.avoid-symbol')?.getAttribute('aria-hidden') === 'true' }; })()`);
   check("avoid: the description says it ahead, US units first, its symbol hidden (307)", said && /Avoid-rated junction ahead at 0\.7 mi \(1\.2 km\): Main St and 1st Ave/.test(said.text) && said.hidden, JSON.stringify(said));
@@ -4706,20 +4755,28 @@ if (mine(16)) {
 // Calm takes its place since 9e50f609 (hills -60, the API's "novice"; an old "kids" link opens it): the
 // checks below are the same, for it.
 // Every ride type: 20 since Road Bike (#884), Walk and Walk + transit (#888), Run (#901) and Tandem (#1070), in the dialog's
-// three groups (lib/rideTypeGroups.ts: Transportation 10, Adventure 8, Group 2).
-if (mine(10)) {
+// three groups (lib/rideTypeGroups.ts: Transportation 10, Adventure 8, Group 2). Go's tiles since 2026-12-24
+// (RideTypePopup.tsx): What each does lists all 20 with their words, and Cargo with passengers.
+if (mine(11)) {
   const p = await open({ route: S_KIDS, hash: hashFor("default", 70) });
   await openRide(p);
-  const kidsCard = "[...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Calm')";
+  const kidsCard = "[...document.querySelectorAll('dialog.ride-types .ride-tile')].find((b) => b.textContent.trim() === 'Calm')";
+  const kidsWords = "[...document.querySelectorAll('.ride-info .ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Calm')";
   await p.eval("document.querySelector('.ride-type-current button').focus(); true");
   await p.enter();
   await sleep(300);
+  await p.waitFor("!!document.querySelector('dialog.ride-types .ride-tile')", 15000);
   const offered = await p.eval(`(() => { const d = document.querySelector('dialog.ride-types'); const k = ${kidsCard};
-    return { open: d.open, modal: d.matches(':modal'), cards: d.querySelectorAll('.ride-type-card > button:not(.ride-fav)').length,
-      kids: !!k, pressed: k?.getAttribute('aria-pressed'), hint: k?.querySelector('.hint')?.textContent, said: k?.querySelector('.visually-hidden')?.textContent }; })()`);
-  // Plan streamline (2026-10-17): each card shows its gist; the full sentence is said with it, and shown by What each does.
-  check("kids: the ride-type dialog is modal and offers Calm among every ride type, with its gist shown and its sentence said",
-    offered.open && offered.modal && offered.cards === 20 && offered.kids && offered.hint === "Busy streets avoided hard, for new riders." && /^For riders new to traffic: /.test(offered.said ?? ""), JSON.stringify(offered));
+    return { open: d.open, modal: d.matches(':modal'), tiles: d.querySelectorAll('.ride-tile').length, kids: !!k, pressed: k?.getAttribute('aria-pressed') }; })()`);
+  await p.eval("[...document.querySelectorAll('.ride-popup-foot button')].find((b) => b.textContent.trim() === 'What each does').click(); true");
+  await sleep(300);
+  const words = await p.eval(`(() => { const d = document.querySelector('dialog.ride-types'); const k = ${kidsWords};
+    return { cards: d.querySelectorAll('.ride-type-card > button:not(.ride-fav)').length, said: k?.textContent, title: document.activeElement?.textContent }; })()`);
+  await p.eval("document.querySelector('dialog.ride-types [aria-label=\"Back to Ride type\"]').click(); true");
+  await sleep(300);
+  check("kids: the ride-type dialog is modal with the ten commute tiles, Calm among them", offered.open && offered.modal && offered.tiles === 10 && offered.kids, JSON.stringify(offered));
+  check("kids: What each does lists every ride type with its words, its title focused",
+    words.cards === 21 && /^Calm\s*For riders new to traffic\./.test(words.said ?? "") && words.title === "What each does", JSON.stringify(words));
   check("kids: its card is a toggle button, not pressed while another ride type is in use", offered.pressed === "false", JSON.stringify(offered.pressed));
   await p.eval(`${kidsCard}.setAttribute('data-kids', ''); true`);
   const card = await axNode(p, "button[data-kids]");
@@ -4734,7 +4791,7 @@ if (mine(10)) {
   await pressRoute(p);
   await sleep(2500);
   check("kids: choosing it with Enter closes the dialog and gives the focus back to Change", !chosen.open && chosen.focus, JSON.stringify(chosen));
-  check("kids: the ride type line says Calm, with its gist, and its sentence to a screen reader", chosen.ride === "Calm" && chosen.hint === "Busy streets avoided hard, for new riders." && /For riders new to traffic: /.test(chosen.said ?? ""), JSON.stringify(chosen));
+  check("kids: the ride type line says Calm, with its gist, and its sentence to a screen reader", chosen.ride === "Calm" && chosen.hint === "Busy streets avoided hard, for new riders." && /For riders new to traffic\. /.test(chosen.said ?? ""), JSON.stringify(chosen));
   const sent = JSON.parse(p.routeBodies.at(-1) || "{}");
   const hash = await p.eval("location.hash");
   check("kids: it plans nothing until Route, which plans once, at the top of the traffic slider with hills toward avoid, and the link carries it",
@@ -4766,8 +4823,9 @@ if (mine(1)) {
   const p = await open({ route: S_KIDS, hash: hashFor("kids", 100, -80), width: 320, height: 800, mobile: true });
   const ride = await p.eval("document.querySelector('.ride-type-current strong')?.textContent");
   await p.eval("document.querySelector('.ride-type-current button').click(); true");
+  await p.waitFor("!!document.querySelector('dialog.ride-types .ride-tile')", 15000);
   await sleep(300);
-  const fit = await p.eval(`(() => { const k = [...document.querySelectorAll('.ride-type-card > button:not(.ride-fav)')].find((b) => b.querySelector('strong')?.textContent === 'Calm');
+  const fit = await p.eval(`(() => { const k = [...document.querySelectorAll('dialog.ride-types .ride-tile')].find((b) => b.textContent.trim() === 'Calm');
     return { client: k?.clientWidth, scroll: k?.scrollWidth, page: document.documentElement.scrollWidth, width: innerWidth }; })()`);
   check("kids at 320 px: an old \"kids\" link opens on Calm, and its card fits with nothing spilling sideways",
     ride === "Calm" && fit.scroll <= fit.client + 1 && fit.page <= fit.width, JSON.stringify({ ride, fit }));
@@ -5147,6 +5205,8 @@ const GO_OFF = "Location off. Type a start, or allow location in site settings."
 const COUNT_GEO = "window.__geo = 0; (() => { const g = navigator.geolocation; if (!g) return; const c = g.getCurrentPosition.bind(g); const w = g.watchPosition.bind(g); g.getCurrentPosition = (...a) => { window.__geo += 1; return c(...a); }; g.watchPosition = (...a) => { window.__geo += 1; return w(...a); }; })();";
 async function goWith(permission, { width = 390, height = 844, mobile = true, hash = "", init = "", route = S_DEFAULT, suggester = false } = {}) {
   const p = await newPage(b, { width, height, mobile });
+  // A finger as its pointer, or the app takes it for a computer, whose Start ride is Simulate ride (startOnComputer.ts).
+  if (mobile) await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await mock(p, typeof route === "function" ? (n) => route(n, p) : route, { suggester });
   await media(p, {});
   await b.send("Browser.setPermission", { permission: { name: "geolocation" }, setting: permission, origin: `http://127.0.0.1:${PORT}`, browserContextId: p.contextId });
@@ -5506,7 +5566,7 @@ if (mine(1)) {
 }
 
 // ---- TRANSIT-ASSIST: a transit ride type from Go, after the destination ----
-if (mine(8)) {
+if (mine(10)) {
   const p = await newPage(b, { width: 390, height: 844, mobile: true });
   await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   // The plan for the ride type asked for (not the request's number: the chip can be pressed before the plan to the
@@ -5538,22 +5598,22 @@ if (mine(8)) {
   await p.waitFor("!!document.querySelector('.status-line')?.textContent.trim()", 5000);
   // Go's trip on one screen (Stephen 2026-11-12, #1185): the steps and the other trips each start folded shut under a
   // summary; the rider opens them (a tap each), and the lists are checked open, as a rider and a screen reader meet them.
-  const folds = await p.eval(`(() => [...document.querySelectorAll('.go-summary .transit-go > details')].map((d) => ({ cls: d.className, open: d.open, summary: d.querySelector('summary')?.textContent.trim() })))()`);
+  const folds = await p.eval(`(() => [...document.querySelectorAll('.go-summary .transit-go > details')].map((d) => ({ open: d.open, summary: d.querySelector('summary')?.textContent.trim() })))()`);
   check("transit (Go): the steps and the other trips start folded shut, under named summaries, with no second total under the time",
-    JSON.stringify(folds) === JSON.stringify([{ cls: "transit-steps-fold", open: false, summary: "Steps, in order" }, { cls: "transit-options-fold", open: false, summary: "Trips, best first, counting busy roads" }]) &&
+    JSON.stringify(folds) === JSON.stringify([{ open: false, summary: "Trips 28 · 32 min" }, { open: false, summary: "All steps" }]) &&
       (await p.eval("!document.querySelector('.go-summary .transit-total') && !document.querySelector('.go-summary .transit-fold')")),
     JSON.stringify(folds));
   await p.eval("[...document.querySelectorAll('.go-summary .transit-go > details > summary')].forEach((s) => s.click()); true");
   await p.waitFor("[...document.querySelectorAll('.go-summary .transit-go > details')].every((d) => d.open)", 5000);
   const trip = await p.eval(`(() => ({
-    steps: [...document.querySelectorAll('ol.transit-steps > li')].map((e) => e.textContent.trim()),
+    steps: [...document.querySelectorAll('ol.transit-steps > li')].map((e) => e.textContent.trim().replace(/\\s+/g, ' ')),
     total: document.querySelector('.go-totals .total-time dd bdi')?.textContent,
     // The arrival clock beside it (#1185): shown, and said as an estimate for leaving now.
     arrive: document.querySelector('.go-totals .total-time .route-arrive [aria-hidden]')?.textContent,
     arriveSaid: document.querySelector('.go-totals .total-time .route-arrive .visually-hidden')?.textContent,
     totalName: document.querySelector('.go-totals .total-time dt')?.textContent,
     heading: document.querySelector('.transit h3')?.textContent,
-    compare: document.querySelector('.transit-compare')?.textContent,
+    compare: /Quicker to ride/.test(document.querySelector('.go-summary')?.textContent ?? ''),
     markers: [...document.querySelectorAll('.transit-marker')].map((e) => ({ role: e.getAttribute('role'), label: e.getAttribute('aria-label'), badge: e.textContent, hidden: e.firstElementChild?.getAttribute('aria-hidden') })),
     start: !!document.querySelector('.go-summary .start-button'),
     rest: (() => { const r = document.querySelector('.transit-rest button'); return r ? { name: r.textContent.trim(), hint: document.getElementById(r.getAttribute('aria-describedby') ?? '')?.textContent ?? '' } : null; })(),
@@ -5561,29 +5621,45 @@ if (mine(8)) {
     said: document.querySelector('.status-line')?.textContent ?? '',
     scroll: document.documentElement.scrollWidth > innerWidth }))()`);
   const list = await axNode(p, "ol.transit-steps");
+  const legs = await axNode(p, "ol.leg-rows");
+  const fits = await p.eval(`(async () => { const seen = []; for (const size of ['', '200%']) { document.documentElement.style.fontSize = size; await new Promise((r) => setTimeout(r, 300));
+    const b = document.querySelector('.go-summary .start-button').getBoundingClientRect(); seen.push(b.top >= 0 && b.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth); } document.documentElement.style.fontSize = ''; return seen; })()`);
+  check("transit (Go): the trip's legs are a list named Your trip, with Start on the screen and nothing off its sides, at 200% text too",
+    legs?.role === "list" && legs?.name === "Your trip" && fits.length === 2 && fits.every(Boolean), JSON.stringify({ legs, fits }));
   check("transit (Go): destination, then Ride type and My bike with transit, plans the trip (4 taps), the popup closed and the button naming it",
     planned && taps === 4 && trip.popup && /^Ride type Own Bike/.test(trip.way), JSON.stringify({ taps, trip }));
-  check("transit (Go): the steps are a list named Steps, in order, read in riding order: ride, into the station, board, out, ride",
-    list?.role === "list" && list?.name === "Steps, in order" && trip.steps.length === 5 &&
-      /* Go's steps are the steps alone, without each ride's stress shares (intuitiveness review, Go, #1395); Plan's keep them */
-      /^Ride 4 min to Eastern Market\.$/.test(trip.steps[0]) && /^Board the Orange Line \(every 10 min, scheduled; about 5 min wait\); ride 10 min to Federal Triangle\.$/.test(trip.steps[2]) && /to your destination\.$/.test(trip.steps[4]),
+  check("transit (Go): the steps are a list named All steps, a row each with its minutes: ride, into the station, wait, train, out, ride",
+    list?.role === "list" && list?.name === "All steps" && trip.steps.length === 6 &&
+      trip.steps[0] === "Ride 4 min" && /^Into the station by elevator \d+ min$/.test(trip.steps[1]) && trip.steps[2] === "Wait for the Orange Line 5 min" && /^Orange Line 10 min/.test(trip.steps[3]) && /^Out of the station by elevator/.test(trip.steps[4]) && /^Ride \d+ min$/.test(trip.steps[5]),
     JSON.stringify({ list, steps: trip.steps }));
   // "Riding the whole way" shows only where it is quicker (intuitiveness review, Go, #1395): here transit is quicker.
-  check("transit (Go): the time shown is the door-to-door total, 'about' and named scheduled for a screen reader, with its arrival clock, and no riding-the-whole-way line where transit is quicker",
-    trip.total === "about 28 min" && /^ · arrive \d{1,2}:\d{2}/.test(trip.arrive ?? "") && /^, arriving about \d{1,2}:\d{2}.* if you leave now$/.test(trip.arriveSaid ?? "") && trip.totalName === "Door-to-door time, scheduled" && trip.heading === "Own Bike + 🚆🚌: About 28 min door to door, scheduledOwn bike plus train or bus: About 28 min door to door, scheduled" && trip.compare === undefined,
+  check("transit (Go): the time shown is the door-to-door total, named scheduled for a screen reader, with its arrival clock, and no riding-the-whole-way line where transit is quicker",
+    trip.total === "28 min" && /^ · arrive \d{1,2}:\d{2}/.test(trip.arrive ?? "") && /^, arriving about \d{1,2}:\d{2}.* if you leave now$/.test(trip.arriveSaid ?? "") && trip.totalName === "Door-to-door time, scheduled" && trip.heading === "Own Bike + 🚆🚌: About 28 min door to door, scheduledOwn bike plus train or bus: About 28 min door to door, scheduled" && !trip.compare,
     JSON.stringify(trip));
   check("transit (Go): the Metro line has a text marker, an image named in words (not colour alone)",
     trip.markers.length === 1 && trip.markers[0].role === "img" && trip.markers[0].label === "Metro, Orange Line, to Federal Triangle" && trip.markers[0].badge === "Metro" && trip.markers[0].hidden === "true",
     JSON.stringify(trip.markers));
   // The owner, 2026-10-12: riding the whole way is always an option; the options are a named list of toggle buttons.
   const options = await p.eval(`(() => ({
-    buttons: [...document.querySelectorAll('ol.transit-options button')].map((x) => ({ text: x.querySelector('[aria-hidden]')?.textContent.trim(), said: x.querySelector('.visually-hidden')?.textContent.trim(), pressed: x.getAttribute('aria-pressed') })),
-    // The caution in full, said once (366a0a5a, lib/transit.ts TRACK_WORK).
-    track: /Scheduled service: check for track work and service alerts before you go\./.test(document.querySelector('.transit-scheduled')?.textContent ?? '') }))()`);
+    buttons: [...document.querySelectorAll('ol.transit-options button')].map((x) => ({ said: x.textContent.replace(/\\s+/g, ' ').trim(), pressed: x.getAttribute('aria-pressed') })),
+    // The caution is under the trip's legs and stress bar, with nothing to open.
+    track: /Check service alerts before you go\./.test(document.querySelector('.go-summary')?.textContent ?? '') }))()`);
   const optionList = await axNode(p, "ol.transit-options");
   check("transit (Go): the trips are a list named Trips, best first, lettered, the chosen one pressed, riding the whole way among them, and the track-work caution shown",
-    optionList?.role === "list" && optionList?.name === "Trips, best first, counting busy roads" && options.buttons.length === 2 && options.buttons[0].text === "A. Ride, Metro to Federal Triangle (Orange Line), ride: about 28 min" && options.buttons[0].pressed === "true" && options.buttons[1].text === "B. Ride the whole way: about 32 min" && options.buttons[1].pressed === "false" && options.track,
+    optionList?.role === "list" && optionList?.name === "Trips, best first, counting busy roads" && options.buttons.length === 2 && /^AA: Ride, Metro to Federal Triangle \(Orange Line\), ride, 28 min/.test(options.buttons[0].said) && options.buttons[0].pressed === "true" && /^BB: Ride the whole way, 32 min/.test(options.buttons[1].said) && options.buttons[1].pressed === "false" && options.track,
     JSON.stringify({ optionList, options }));
+  // A 320 px phone with 200% text: every trip's figures inside its row, no leg's word broken in two; and on a right-to-left
+  // page the time at the top is whole ("50 min", left to right in itself, lost its last letter).
+  await p.s("Emulation.setDeviceMetricsOverride", { width: 320, height: 844, deviceScaleFactor: 1, mobile: true });
+  const large = await p.eval(`(async () => { const root = document.documentElement; root.style.fontSize = '200%'; await new Promise((r) => setTimeout(r, 400));
+    const past = [...document.querySelectorAll('.transit-option')].flatMap((row) => { const r = row.getBoundingClientRect(); return [...row.querySelectorAll('strong, .fact')].filter((e) => !e.closest('.visually-hidden') && (e.getBoundingClientRect().right > r.right || e.getBoundingClientRect().left < r.left)).map((e) => e.textContent); });
+    const broken = [...document.querySelectorAll('.leg-rows strong')].flatMap((s) => [...s.firstChild.data.matchAll(/[^\\s-]+/g)].filter((m) => { const g = document.createRange(); g.setStart(s.firstChild, m.index); g.setEnd(s.firstChild, m.index + m[0].length); return new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((m) => m[0]));
+    root.style.fontSize = ''; const was = root.dir; root.dir = 'rtl'; await new Promise((r) => setTimeout(r, 300));
+    const box = document.querySelector('.go-head .total-time').getBoundingClientRect(), time = document.querySelector('.go-head .total-time dd > bdi').getBoundingClientRect();
+    root.dir = was; return { rows: document.querySelectorAll('.transit-option').length, past, broken, cut: Math.max(0, Math.round(time.right - box.right), Math.round(box.left - time.left)) }; })()`);
+  await p.s("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  check("transit (Go): at 320 px and 200% text each trip's minutes are inside its row and no leg's word is broken; right to left, the time is whole",
+    large.rows === 2 && !large.past.length && !large.broken.length && large.cut === 0, JSON.stringify(large));
   check("transit (Go): the day's closed stations are asked for, to strike through on the map", p.closureRequests >= 1, String(p.closureRequests));
   // Start ride follows the first ride, and Ride the rest the last one, after the Metro (Stephen, 2026-10-16:
   // "I can't start a bikeshare and transit ride. There's no button").
@@ -5594,7 +5670,7 @@ if (mine(8)) {
   await p.close();
 }
 // ---- TRANSIT-ASSIST: an infrequent departure, cutting it close (the owner, 2026-10-12) ----
-if (mine(3)) {
+if (mine(4)) {
   const p = await newPage(b, { width: 390, height: 844, mobile: true });
   await p.s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   // The plan for the ride type asked for (not the request's number: the chip can be pressed before the plan to the
@@ -5619,7 +5695,7 @@ if (mine(3)) {
   await p.eval("document.querySelector('#sheet-ride .ride-tile[aria-label=\"My bike with transit\"]').click(); true");
   const shown = await p.waitFor("!!document.querySelector('.departure-timer') && !!document.querySelector('.departure-label span')?.textContent", 20000);
   const first = await p.eval(`(() => ({
-    text: document.querySelector('.departure-text')?.textContent ?? '',
+    text: [...document.querySelectorAll('.leg-rows > li')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim()).find((e) => e.startsWith('MARC')) ?? '',
     timer: document.querySelector('.departure-timer')?.textContent ?? '',
     live: [...document.querySelectorAll('.departure, .departure *, .departure-label, .departure-label *')].some((e) => e.hasAttribute('aria-live') || ['status', 'timer', 'alert', 'log'].includes(e.getAttribute('role'))),
     label: document.querySelector('.departure-label span')?.textContent ?? '',
@@ -5628,13 +5704,19 @@ if (mine(3)) {
     credit: [...document.querySelectorAll('.route-credit')].map((e) => e.textContent).join(' | ') }))()`);
   await sleep(2100);
   const later = await p.eval("document.querySelector('.departure-label span')?.textContent ?? ''");
-  check("transit (Go): an infrequent departure is said plainly: the MARC, when, from where, when you arrive and the spare, and the one after",
-    shown && /^MARC Penn Line \d{1,2}:\d{2} [AP]M scheduled from Union Station\. You arrive \d{1,2}:\d{2} [AP]M \(3 min spare\)\. Next after that: \d{1,2}:\d{2} [AP]M scheduled\.$/.test(first.text),
+  check("transit (Go): an infrequent departure's row says it plainly: the MARC, where to, when, and the one after",
+    shown && /^MARC Penn Line to .+ \d{1,2}:\d{2} [AP]M scheduled .*Next \d{1,2}:\d{2} [AP]M$/.test(first.text),
     JSON.stringify(first));
-  check("transit (Go): cutting it close shows a mm:ss countdown and the spare, in the panel and on the map's label at the boarding stop, neither a live region",
-    /Cutting it close\. Departs in \d{2}:\d{2}, scheduled; time to spare \d{2}:\d{2}\./.test(first.timer) && /^MARC \d{1,2}:\d{2} [AP]M scheduled · in \d{2}:\d{2} · \d{2}:\d{2} spare$/.test(first.label) && first.labelHidden === "true" && !first.live && later !== first.label,
+  check("transit (Go): cutting it close shows how soon to leave, counted down, in the panel and on the map's label at the boarding stop, neither a live region",
+    /^(Leave within \d{2}:\d{2} for the |Tight change: \d{2}:\d{2}$)/.test(first.timer) && /^MARC \d{1,2}:\d{2} [AP]M scheduled · \d{2}:\d{2} spare$/.test(first.label) && first.labelHidden === "true" && !first.live && later !== first.label,
     JSON.stringify({ first, later }));
   check("transit (Go): both systems' timetables are credited", /WMATA GTFS \(scheduled times\); MDOT MTA GTFS \(scheduled times\)/.test(first.credit), first.credit);
+  // At 200% text the label wraps rather than running off both edges and under the zoom buttons.
+  await p.eval("document.documentElement.style.fontSize = '200%'; true");
+  await sleep(300);
+  const big = await p.eval("(() => { const e = document.querySelector('.departure-label span').getBoundingClientRect(); return { width: Math.round(e.width), of: innerWidth }; })()");
+  check("transit (Go): at 200% text the map's departure label takes no more than half the screen's width", big.width > 0 && big.width <= big.of / 2, JSON.stringify(big));
+  await p.eval("document.documentElement.style.fontSize = ''; true");
   await p.shot(`${SHOTS}/transit_departure.png`);
   await p.close();
 }
@@ -5714,9 +5796,9 @@ if (mine(3)) {
     markers: [...document.querySelectorAll('.lettered-marker')].map((m) => m.getAttribute('aria-label')).sort(), group: document.querySelector('.go-bike-options h3')?.textContent.trim() })`);
   const first = await state();
   const ax = await axNode(p, ".go-bike-option");
-  check("go bikeshare options: a Bikeshare route in Go lists its options as buttons lettered A, B, C (44 px), each named by its letter and the option's words, A pressed as the plan shown, and lettered on the map at each pick-up the same",
+  check("go bikeshare options: a Bikeshare route in Go lists its options as buttons lettered A, B, C (44 px), each named by its letter, its dock and its total, A pressed as the plan shown, and lettered on the map at each pick-up",
     listed && first.group === "Bikeshare options" && first.buttons.map((x) => x.pin).join("") === "ABC" && first.buttons.every((x, i) => x.h >= 44 && x.pressed === String(i === 0)) &&
-      ax?.role === "button" && ax?.name === `A: ${all[0].text}` && first.markers.every((m, i) => m === `${"ABC"[i]}: ${all[i].text}`), JSON.stringify({ first, ax }));
+      ax?.role === "button" && ax?.name.replace(/ ,/g, ",").startsWith(`A: ${all[0].pickup.name}, `) && /\d+ min/.test(ax.name) && first.markers.every((m, i) => m === `${"ABC"[i]}: ${all[i].text}`), JSON.stringify({ first, ax }));
   const before = p.routeRequests;
   await p.eval("document.activeElement?.blur(); document.body.focus(); true");
   await p.key("b", "KeyB", 66);
@@ -6235,6 +6317,34 @@ if (mine(9)) {
   check("ride graphs in forced colours: the graph's heading and 'You' are in the system's text colour, not the panel's",
     ink.name && ink.name === ink.you && ink.name !== ink.bg && ink.name !== "rgb(0, 0, 0)", JSON.stringify(ink));
   await forced.close();
+}
+
+// ---- Fits: Go's start row open on three routes, and the Scenic key ----
+if (mine(3)) {
+  const saved = [1, 2, 3].map((id) => ({ id, name: `Commute ${id}`, source: "plan", distance_m: 8000, preset: "default", created_at: "2026-12-01T12:00:00Z", updated_at: "2026-12-01T12:00:00Z", tags: [], archived_at: null }));
+  const init = `(() => { const real = window.fetch; const lists = { "/api/me/routes": { routes: ${JSON.stringify(saved)}, max: 200 }, "/api/me/drafts": { drafts: [] } };
+    window.fetch = (u, i) => { const list = lists[new URL(String(u?.url ?? u), location.href).pathname]; return list ? Promise.resolve(new Response(JSON.stringify(list), { headers: { "Content-Type": "application/json" } })) : real(u, i); };
+    Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (found) => found({ coords: { latitude: 38.9096, longitude: -77.0434, accuracy: 10 }, timestamp: Date.now() }), watchPosition: () => 0, clearWatch: () => {} } }); })();`;
+  // Where the ride type fits at 65% of the screen it does; on a shorter one the sheet leaves Locate its place.
+  for (const [width, height] of [[390, 844], [360, 640]]) {
+    const go = await bare({ width, height, suggester: true, init });
+    await go.waitFor("!!document.querySelector('.go-start-open')", 10000);
+    await go.eval("document.querySelector('.go-start-open').click(); true");
+    await go.waitFor("document.querySelectorAll('.go-start-route').length === 3", 10000);
+    await sleep(400);
+    const last = await go.eval("(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(); const l = box('.maplibregl-ctrl-top-right .go-locate'); return { ride: Math.round(box('.go-sheet .ride-type-way').bottom), screen: innerHeight, routes: document.querySelectorAll('.go-start-route').length, locate: !!document.elementFromPoint(l.left + l.width / 2, l.bottom - 6)?.closest('.go-locate') }; })()");
+    check(`go at ${width}x${height}: the start row open on three routes leaves ${height > 700 ? "the ride type whole on the screen, and " : ""}Locate uncovered`, last.routes === 3 && last.locate && (height <= 700 || last.ride <= last.screen), JSON.stringify(last));
+    await go.close();
+  }
+
+  const p = await open({ width: 390, height: 844, mobile: true, ride: false, init: "localStorage.setItem('routemaker.scenicLayer', 'on');" });
+  await openSheet(p);
+  await p.eval("document.querySelectorAll('#sheet-layers details').forEach((d) => { d.open = true; }); true");
+  await p.eval("document.querySelectorAll('#sheet-layers [aria-expanded=false]').forEach((x) => { if (!document.querySelector('.scenic-legend')?.getClientRects().length) x.click(); }); true");
+  await sleep(300);
+  const key = await p.eval("(() => { const row = document.querySelector('.scenic-legend li')?.getBoundingClientRect(); const words = document.querySelector('.scenic-legend .stress-label')?.getBoundingClientRect(); return row && { row: Math.round(row.width), words: Math.round(words.width) }; })()");
+  check("scenic: its key's words take the row's width beside the swatch", !!key && key.words > 0.8 * key.row, JSON.stringify(key));
+  await p.close();
 }
 
 // ---- My routes' popup, from Save & load (Stephen, 2026-11-12; the v0.26.0 a11y review) ----

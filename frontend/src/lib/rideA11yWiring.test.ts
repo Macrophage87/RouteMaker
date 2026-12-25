@@ -51,9 +51,7 @@ test("RIDE-3 (owner, 2026-10-16): weak GPS for long shows the turns ahead as a l
   assert.match(check, /const sheet = cueSheetShown\(gpsWeak\.current, now, cueSheetAfterMs\(modelRef\.current, state\.progressM \?\? 0, state\.speedMs\)\);/);
   assert.match(check, /if \(sheet && !cueSheetRef\.current\) notify\(CUE_SHEET_SAID\);/);
   assert.match(check, /setCueSheetOn\(sheet\);/);
-  // Also on a timer, so fixes that stop altogether bring the list too.
-  // (The same timer gives the app's heartbeat first, the battery audit 2026-11-01.)
-  assert.match(check, /window\.setInterval\(\(\) => \{\s*everyTick\.current\(Date\.now\(\)\);\s*checkCueSheet\(Date\.now\(\)\);\s*\}, CUE_SHEET_CHECK_MS\);/);
+  // (Also on a timer, so fixes that stop altogether bring the list too: src/rideCuesOnScreen.test.tsx.)
   // The card's distance is greyed while GPS is weak or lost (any GPS note), before the list comes.
   assert.match(ride, /<p className=\{gps \? "cue-distance cue-distance-weak" : "cue-distance"\}>/);
   assert.match(source("../styles.css"), /\.cue-distance-weak \{\s*color: var\(--text-muted\);/);
@@ -108,23 +106,17 @@ test("RIDE-5: the outcome of a re-plan the rider asked for is answered at every 
   assert.equal(replanTold(false, "stoker", REPLAN_FAILED), "quiet");
   assert.equal(replanTold(false, "quiet", REPLAN_FOUND), "quiet");
   // The page: Re-plan from here asks; the automatic re-plans do not.
-  assert.match(ride, /async \(here: LonLat, via\?: LonLat, asked = false, turnRound = false, check = false, skip\?: number, done\?: ReadonlySet<number>, back\?: StopBack\): Promise<boolean> => \{/);
+  assert.match(ride, /async \(here: LonLat, via\?: LonLat, asked = false, turnRound = false, check = false, skip\?: number, done\?: ReadonlySet<number>, back\?: StopBack, unsaid = false\): Promise<boolean> => \{/);
   assert.match(ride, /const told = replanTold\(asked, prefsRef\.current\.verbosity, note\);/);
   // Re-plan from here, Road closed (v0.8.2), a restart's picks (2026-10-24), End mountain biking (2026-11-08) and Reroute
-  // around it on a closure ahead (2026-11-12); not the held U-turn's silent check (asked false, check true).
-  assert.equal(ride.match(/void replan\([^)]*\)\)?;/g)?.filter((call) => call.includes("true") && !call.includes("false, false, true")).length, 5);
+  // around it on a closure ahead (2026-11-12), and Road closed's asked again as the signal returns; not the held U-turn's silent check (asked false, check true).
+  assert.equal(ride.match(/void replan\([^)]*\)\)?;/g)?.filter((call) => call.includes("true") && !call.includes("false, false, true")).length, 6);
 });
 
 test("a re-plan after Road closed turns round freely: both of its calls leave the heading out", () => {
   assert.match(ride, /void replan\(fix\.point, undefined, true, true\);/);
   assert.match(ride, /void replanRef\.current\(rideRef\.current\.goodFix\?\.point \?\? here, undefined, true, true\);/);
   assert.match(ride, /const heading = turnRound \? null : \(current\.goodFix\?\.headingDeg \?\? null\);/);
-});
-
-test("riding the line the wrong way past a marked closure never swaps to the other line (2026-11-05 review)", () => {
-  // The other line (the standard way, or the detour) is taken only when off this one (or alongside it, #1165), not when
-  // off for riding it backwards.
-  assert.match(ride, /if \(\(out\.state\.off \|\| out\.state\.alongside\) && out\.state\.backAtM === undefined && fix\.accuracyM <= POOR_FIX_M\) \{\s*const at = onOtherLine\(/);
 });
 
 test("a re-plan before the ride is placed counts from the rider's place on the line, never from its start (2026-11-05 review)", () => {

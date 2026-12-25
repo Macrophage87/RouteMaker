@@ -46,7 +46,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 SERVER_NAME = "routemaker"
-SERVER_VERSION = "0.49.1"
+SERVER_VERSION = "0.50.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 METRES_PER_MILE = 1609.344
@@ -165,6 +165,11 @@ WESTERN_MD_PITTSBURGH_ENVELOPE = (-80.53, 38.2, -78.05, 41.18)
 VIRGINIA_REST_ENVELOPE = (-83.7, 36.52, -75.22, 38.62)
 WEST_VIRGINIA_ENVELOPE = (-82.67, 37.18, -79.4, 40.66)
 MARYLAND_DELAWARE_ENVELOPE = (-76.6, 37.88, -75.03, 39.86)
+# Pennsylvania to Maine, four parts (src/config/areas/<name>.json), the same way.
+PENNSYLVANIA_SOUTH_JERSEY_ENVELOPE = (-80.54, 38.77, -74.29, 42.29)
+NEW_YORK_CITY_ENVELOPE = (-75.21, 39.48, -71.84, 41.55)
+NEW_ENGLAND_ENVELOPE = (-74.78, 40.96, -66.93, 47.46)
+UPSTATE_NEW_YORK_ENVELOPE = (-79.78, 40.4, -73.22, 45.02)
 COVERAGE_AREAS = (
     COVERAGE_BBOX,
     (-82.75, 25.65, -80.70, 27.45),
@@ -173,6 +178,10 @@ COVERAGE_AREAS = (
     VIRGINIA_REST_ENVELOPE,
     WEST_VIRGINIA_ENVELOPE,
     MARYLAND_DELAWARE_ENVELOPE,
+    PENNSYLVANIA_SOUTH_JERSEY_ENVELOPE,
+    NEW_YORK_CITY_ENVELOPE,
+    NEW_ENGLAND_ENVELOPE,
+    UPSTATE_NEW_YORK_ENVELOPE,
 )
 # A long ride's plan may take the site's whole long budget (core/routing.py LONG_PLAN_BUDGET_S,
 # 50 s, or LONG_CALM_RIDE_BUDGET_S, 90 s, at Trailmaxxing's top) after a wait for its one long
@@ -1814,6 +1823,9 @@ def plan_fragment(
         parts.append(f"level={sent['mtb_level']}")
     if sent.get("mtb_preferred"):
         parts.append(f"prefer={sent['mtb_preferred']}")
+    # Mountain Bike's "ATV trails" (planHash.ts `atv`; the owner, 2026-12-24), off by default.
+    if sent.get("atv_trails") and preset == "mountain-bike":
+        parts.append("atv=1")
     if preset == "mass-ride" and sent.get("ride_size"):
         parts.append(f"riders={sent['ride_size']}")
     if sent.get("party"):
@@ -1846,6 +1858,8 @@ def page_dials(dials: dict, sent: dict) -> dict:
         kept["paved"] = True
     if dials.get("fewer_turns") or sent.get("fewer_turns"):
         kept["fewerTurns"] = True
+    if dials.get("atv_trails") or sent.get("atv_trails"):
+        kept["atvTrails"] = True
     optional = {
         "targetDistanceM": dials.get("target_distance_m"),
         "noviceLegs": sent.get("novice_legs"),
@@ -2031,6 +2045,8 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
         "ending": "outside_dock" if one("ending") == "outside" else None,
         "mtb_level": number("level"),
         "mtb_preferred": number("prefer"),
+        # Mountain Bike's alone, as the page reads it (dials.ts offersAtvTrails).
+        "atv_trails": one("atv") == "1" and preset == "mountain-bike",
         "ride_size": (None if number("riders") is None else min(2000, max(100, number("riders")))),
     }
     # How many ride together on share bikes, 2 to 8, as the page reads it (dials.ts fitParty).
@@ -2565,6 +2581,7 @@ def summary(answer: dict) -> dict:
         out["transit"] = {k: transit.get(k) for k in ("summary", "comparison", "notes")}
         out["transit"]["options"] = [
             {k: o.get(k) for k in ("key", "label", "minutes", "chosen")}
+            | ({"parked_note": o["parked_note"]} if o.get("parked_note") else {})
             for o in transit.get("options") or []
         ]
         later = later_rides(answer)
@@ -4765,8 +4782,8 @@ def _grade_in(answer: dict, a: float, b: float) -> tuple[float | None, float | N
 
 
 def grades_and_hazards(answer: dict) -> dict:
-    """The steep and very steep grades the site marks (up or down) and the cobbles and rails the
-    route meets, with their miles."""
+    """The steep and very steep grades the site marks (up or down) and the cobbles, rails and ATV
+    trails the route meets, with their miles."""
     scale = _traced_scale(answer) / METRES_PER_MILE
     out: dict = {}
     steep = [
@@ -5804,6 +5821,16 @@ RIDE_OPTIONS = {
         "maximum": 4,
         "description": "Mountain Bike only: the trail level preferred.",
     },
+    "atv_trails": {
+        "type": "boolean",
+        "default": False,
+        "description": (
+            "Mountain Bike only, the app's ATV trails switch: the trails shared with ATVs and dirt"
+            " bikes (nearly all in southern West Virginia) may be ridden, and road_hazards lists"
+            " them (a trail permit may be required). Off by default: no ride uses them. Set it"
+            " only when the rider asks."
+        ),
+    },
     "bike": {
         "type": "string",
         "enum": ["classic", "ebike"],
@@ -6095,6 +6122,7 @@ PASSED_OPTIONS = (
     "easy_mtb",
     "mtb_level",
     "mtb_preferred",
+    "atv_trails",
     "ride_size",
     "corking",
     "bike",
@@ -7015,9 +7043,10 @@ TOOLS = [
             " The summary also gives unpaved miles and the minutes spent waiting at signals and"
             " stop signs; `legs` gives miles, minutes, climb and busy miles between stops (for"
             " food, water and overnight stops), and `steep_grades` and `road_hazards` (cobbles,"
-            " rails) say where. To optimize, read the route stretch by stretch with"
-            " route_segments, ask for `alternatives`, set the rider's pace_mph, `avoid` a"
-            " stretch, and compare revisions by revise_route's `changed_from_previous`. `why`"
+            " rails, trails shared with ATVs) say where. To optimize, read the route stretch by"
+            " stretch with route_segments, ask for `alternatives`, set the rider's pace_mph,"
+            " `avoid` a stretch, and compare revisions by revise_route's"
+            " `changed_from_previous`. `why`"
             " (bike rides up to 25 mi in straight lines) sets the route against the most direct"
             " one: miles and minutes more, busy miles fewer, and which busy roads it leaves for"
             " which; use it when the rider asks why it goes this way, or when it is much longer."

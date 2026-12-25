@@ -23,7 +23,7 @@ export const ANNOUNCE_LABEL: Record<AnnounceLevel, string> = {
   full: t("Full: also what the app is doing"),
 };
 
-export const ANNOUNCE_HINT = t("What screen readers are told. Unset, Go is brief and Plan is full. Routes, guidance and errors are always said.");
+export const ANNOUNCE_HINT = [t("Not set: brief in Go, full in Plan."), t("Routes, guidance and errors are always said.")];
 
 export function readAnnounceChoice(store: KeyValueStore | null = browserStore()): AnnounceChoice {
   try {

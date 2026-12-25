@@ -479,7 +479,7 @@ export type RouteLaneFacility = "protected" | "lane";
 export const ROUTE_LANE_RAIL = { protected: 2.5, lane: 1.5 } as const;
 /** The posts' and dots' `line-dasharray`, in rail widths: posts about 3 px on, 2 off; dots 1.6 on, 4 off. */
 export const ROUTE_LANE_DASH: Readonly<Record<RouteLaneFacility, readonly number[]>> = { protected: [1.2, 0.8], lane: [1.07, 2.67] };
-const LANE_COLOURS = Object.fromEntries(
+export const LANE_COLOURS = Object.fromEntries(
   FACILITIES.filter((f: { facility: string }) => f.facility === "protected" || f.facility === "lane").map((f: { facility: string; color: string }) => [f.facility, f.color]),
 ) as Record<RouteLaneFacility, string>;
 

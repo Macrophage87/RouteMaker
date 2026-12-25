@@ -224,15 +224,15 @@ test("the card's reasons: new snow in the last day, and why black ice is possibl
   const snowy = cell((h) => ({ temp_f: 31, dew_f: 30, snow_in: 3 }));
   snowy.snowfall_in = snowy.time.map((_, k) => (k - 24 >= -10 && k - 24 < -7 ? 1 : 0));
   const sheet = rideWeather(report(snowy), POINTS, START, PACE);
-  assert.equal(sheet.winterWhy[0], "3 in of snow fell in the last 24 hours.");
-  assert.ok(sheet.winterWhy.includes("31°F with frost forming: black ice possible."));
+  assert.equal(sheet.winterWhy[0], "Snow in the last 24 hours: 3 in");
+  assert.ok(sheet.winterWhy.includes("Black ice possible: 31°F with frost forming"));
   assert.ok(sheet.winterWhy.some((line) => /^Snow on the ground/.test(line)));
   // Rain this morning, now 33°F: the cause is the rain, and no snow is said.
   const wet = rideWeather(report(cell((h) => ({ temp_f: 33, dew_f: 25, rain_in: h === -6 ? 0.1 : 0 }))), POINTS, START, PACE);
-  assert.deepEqual(wet.winterWhy, ["33°F after rain in the last 24 hours: black ice possible."]);
+  assert.deepEqual(wet.winterWhy, ["Black ice possible: 33°F after rain in the last 24 hours"]);
   // Rain yesterday afternoon, 20 hours before a 33°F start, still counts (24 hours since the review of 2026-12-09).
   const refreeze = rideWeather(report(cell((h) => ({ temp_f: 33, dew_f: 25, rain_in: h === -20 ? 0.1 : 0 }))), POINTS, START, PACE);
-  assert.deepEqual(refreeze.winterWhy, ["33°F after rain in the last 24 hours: black ice possible."]);
+  assert.deepEqual(refreeze.winterWhy, ["Black ice possible: 33°F after rain in the last 24 hours"]);
   // A mild dry day: nothing to say.
   assert.deepEqual(rideWeather(report(cell(() => ({}))), POINTS, START, PACE).winterWhy, []);
 });
@@ -245,14 +245,14 @@ test("an NWS winter alert is named among the reasons", () => {
 test("an alert merged into the ice line is said once, by its cause and its name (review of #1555)", () => {
   const alerts = [{ id: "f", event: "Winter Weather Advisory", severity: "Moderate", headline: "f", onset: null, ends: null, url: "https://example.org/a" }] as unknown as Parameters<typeof rideWeather>[4];
   const sheet = rideWeather(report(cell((h) => ({ temp_f: 33, dew_f: 25, rain_in: h === -6 ? 0.1 : 0 }))), POINTS, START, PACE, alerts);
-  assert.deepEqual(sheet.winterWhy, ["33°F after rain in the last 24 hours: black ice possible. (Winter Weather Advisory)"]);
+  assert.deepEqual(sheet.winterWhy, ["Black ice possible: 33°F after rain in the last 24 hours (Winter Weather Advisory)"]);
 });
 
 test("snow forecast before a later start is not said to have fallen", () => {
   const snowy = cell(() => ({ temp_f: 40 }));
   snowy.snowfall_in = snowy.time.map((_, k) => (k - 24 >= 2 && k - 24 < 5 ? 1 : 0));
   const later = rideWeather(report(snowy), POINTS, START + 6 * H * 1000, PACE);
-  assert.equal(later.winterWhy[0], "3 in of snow in the 24 hours before the start.");
+  assert.equal(later.winterWhy[0], "Snow in the 24 hours before the start: 3 in");
 });
 
 test("rain in the day before leaving: standing water while it lies, soft dirt trails once the roads have dried (Stephen 2026-12-05)", () => {
@@ -262,7 +262,7 @@ test("rain in the day before leaving: standing water while it lies, soft dirt tr
   const line = sheet.issues.find((i) => i.kind === "wet");
   assert.ok(line && line.rank === 12, "before Start too");
   assert.match(line.text, /^Standing water likely: 0\.4 in of rain in the last day, ended 9:00 AM$/);
-  assert.match(line.about ?? "", /fenders/);
+  assert.match(line.about ?? "", /^Fenders/);
   assert.deepEqual(sheet.summary.find((r) => r.kind === "past"), { kind: "past", label: "Rain in the last day", value: "0.4 in, ended 9:00 AM" });
   // The same rain on a drying day (0.05 in an hour of ET0): little lies, the dirt stays soft.
   const dried = { ...wet, et_in: wet.time.map(() => 0.05) };
@@ -357,7 +357,7 @@ test("snow is called snow, never rain", () => {
   const c = cell(snowing);
   c.snowfall_in = c.time.map((_, k) => (k - 24 >= -3 ? 0.3 : 0));
   const sheet = rideWeather(report(c), POINTS, START, PACE);
-  assert.ok(sheet.issues.some((i) => i.text === "Snow from the start, at the start"));
+  assert.ok(sheet.issues.some((i) => i.text === "Snow from the start"));
   for (const text of [...sheet.issues.map((i) => i.text), ...sheet.winterWhy]) assert.doesNotMatch(text, /rain|water/i);
   assert.deepEqual(sheet.summary.find((r) => r.kind === "rain"), { kind: "rain", label: "Snow", value: "90% chance" });
   // Ice still leads and still sets the plan's winter level, by its real cause.

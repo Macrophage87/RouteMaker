@@ -9,12 +9,13 @@
  * cues move on at once along the line ridden now, which already goes on to the following stop: no re-route (Stephen,
  * the same day: "skip triggers a reroute and takes a while"); off the line, the ride's own off-route re-plan leaves it
  * out. A later stop's pin pressed offers Mark done, which counts it reached out of order as lingering by it does
- * (lib/navigate.ts lingerStep): marked at once, and the re-route with the rest in the quickest order comes in behind.
+ * (lib/nearStops.ts lingerStep): marked at once, and the re-route with the rest in the quickest order comes in behind.
  * Done took the place of Skip this stop in More, which left the stop out of the re-route in the same way.
  */
 import type { LonLat } from "./geo.ts";
 import { haversineM } from "./geo.ts";
-import { ARRIVE_M, NEAR_STOP_M, pointAt, type RideModel } from "./navigate.ts";
+import { ARRIVE_M, pointAt, type RideModel } from "./navigate.ts";
+import { NEAR_STOP_M } from "./nearStops.ts";
 import type { RideStopMark } from "./pointKinds.ts";
 import { t } from "./i18n.ts";
 
@@ -193,7 +194,7 @@ export interface RestartStop {
 }
 
 export const RESTART_HEADING = t("Already done?");
-export const RESTART_LEAD = t("Ticked stops are skipped. Untick one to go back to it.");
+export const RESTART_LEAD = t("Checked stops are skipped.");
 export const RESTART_CONTINUE = t("Continue");
 /**
  * Left unanswered while the rider rides this far (about 650 ft) from where it was asked, the question closes with the
@@ -201,7 +202,6 @@ export const RESTART_CONTINUE = t("Continue");
  * review).
  */
 export const RESTART_AUTO_M = 200;
-export const RESTART_AUTO_SAID = t("Continuing with the stops as marked.");
 
 /** Said as the question shows. */
 export function restartSaid(stops: readonly RestartStop[]): string {

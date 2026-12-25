@@ -15,6 +15,14 @@ designated for bicycles (paved ways are never judged)
 (`restricted_areas.nps_closures`, `rm:no_bicycle=nps_unpaved`); `closures` gives the
 ways it names that reason. A park whose own published rule is stricter still (every
 unpaved road, Shenandoah) and its designated routes are in `restricted_areas.NPS_PARK_RULES`.
+
+Federal wilderness: 16 U.S.C. 1133(c), federal law, closes every trail and track inside one
+(`restricted_areas.wilderness_closures`, `rm:no_bicycle=wilderness`).
+
+A business district's sidewalks, where the state's law bars riding there (Pennsylvania, 75
+Pa.C.S. 3508(b); `business_districts`, `rm:no_bicycle=business_sidewalk`), and every sidewalk where
+a state's or city's law bars riding on them all (`rm:no_bicycle=banned_sidewalk`): closed, but
+walked where a trail or a short link needs one to reach the street.
 """
 
 from __future__ import annotations
@@ -37,13 +45,17 @@ from routemaker import (
 )
 from routemaker.cbd import Polygon
 
+from .business_districts import NO_BICYCLE as BUSINESS_NO_BICYCLE
+from .business_districts import NO_RIDING, WALKABLE
 from .extract import Way
 from .restricted_areas import (
+    ATV_NO_BICYCLE,
     GOLF_NO_BICYCLE,
     MILITARY_NO_BICYCLE,
     NPS_NO_BICYCLE,
     SECURED_NO_BICYCLE,
     TRACK_NO_BICYCLE,
+    WILDERNESS_NO_BICYCLE,
     WORKS_NO_BICYCLE,
     Area,
     reopened_by_override,
@@ -65,20 +77,27 @@ PARK_RULES: Mapping[int, str] = {}
 # federal compound's (`restricted_areas.secured_closures`, owner report 2026-10-06) next,
 # and a working site's (`restricted_areas.works_closures`, owner report 2026-10-12), and a
 # golf course's (`restricted_areas.golf_closures`, owner report 2026-10-21), and a National
-# Park Service unit's (`restricted_areas.nps_closures`, 36 CFR 4.30), and a farm track's
-# (`restricted_areas.track_closures`, owner report 2026-10-21).
+# Park Service unit's (`restricted_areas.nps_closures`, 36 CFR 4.30), and a federal
+# wilderness's (`restricted_areas.wilderness_closures`, 16 U.S.C. 1133(c)), and a farm track's
+# (`restricted_areas.track_closures`, owner report 2026-10-21), and an ATV and off-road
+# motorcycle trail's (`restricted_areas.atv_closures`: shared with off-road vehicles, ridden by
+# the Mountain Bike ride type alone, the owner's choice of 2026-12-24).
 ORDER = (
     MILITARY_NO_BICYCLE,
     SECURED_NO_BICYCLE,
     WORKS_NO_BICYCLE,
     GOLF_NO_BICYCLE,
     NPS_NO_BICYCLE,
+    WILDERNESS_NO_BICYCLE,
     TRACK_NO_BICYCLE,
+    ATV_NO_BICYCLE,
     gated.NO_BICYCLE,
     "zoo",
     singletrack.NO_BICYCLE,
     cbd.NO_BICYCLE,
     *trailaccess.TAG_REASONS,
+    NO_RIDING,
+    BUSINESS_NO_BICYCLE,
 )
 
 # Reasons that only the standard graphs close: the off-road graph keeps them
@@ -86,8 +105,15 @@ ORDER = (
 # Gravel") it keeps the drawn singletrack open as well, as the Mountain Bike graph does
 # (`offroad_graph_keeps`).
 OFFROAD_KEEPS = frozenset({trailaccess.MTB})
-# Reasons whose ways the Mountain Bike ride type rides (`segment.mtb_only`).
-MTB_ONLY = frozenset({trailaccess.MTB, singletrack.NO_BICYCLE})
+# Reasons whose ways the Mountain Bike ride type rides (`segment.mtb_only`). An ATV and
+# off-road motorcycle trail is one, behind a switch (the owner, 2026-12-24: riding is legal,
+# but "Bikes and off road vehicles don't mix that well"; then "Have a switch, by default off to
+# add atv trails too"): the Mountain Bike graph alone keeps it open (`mtb_graph_keeps`), marked
+# `rm:atv` (`atv_switched`) so that a ride with the switch off never enters it (the router's
+# `exclude_tolls`, `core.routing.atv_trails`), and a route on it is warned
+# (`routemaker.hazards.ATV`). It has no difficulty level: the trails' colors rate them for
+# ATVs, not bikes (`mtb_level` reads singletrack alone).
+MTB_ONLY = frozenset({trailaccess.MTB, singletrack.NO_BICYCLE, ATV_NO_BICYCLE})
 # The Mountain Bike graph's own closure (`pipeline.variants.Variant.MTB`): a trail mapped
 # closed when wet (`routemaker.mtbmode.closed_when_wet`), closed on that graph alone.
 WET = "wet"
@@ -100,10 +126,22 @@ def mtb_graph_keeps(reason: str | None, osm_id: int, drawn_singletrack: Set[int]
     in their level's colour). A singletrack way that a tag rule would close without its rating
     (bicycle=no, a hiking-only footpath, private, a park rule, err closed) or a walk-your-bike
     way is not drawn, and so stays closed here too: bike-banned and hiking-only trails always
-    stay closed (the owner's defaults of 2026-10-11). Every other reason stays closed."""
-    if reason == trailaccess.MTB:
+    stay closed (the owner's defaults of 2026-10-11). An ATV and off-road motorcycle trail
+    (`ATV_NO_BICYCLE`) is kept open here alone (the owner, 2026-12-24). Every other reason
+    stays closed."""
+    if reason in (trailaccess.MTB, ATV_NO_BICYCLE):
         return True
     return reason == singletrack.NO_BICYCLE and osm_id in drawn_singletrack
+
+
+def atv_switched(variant: Variant, reason: str | None, on_graph: str | None) -> bool:
+    """Whether a way is an ATV trail this graph keeps open behind the rider's "ATV trails"
+    switch (the owner, 2026-12-24: "Have a switch, by default off to add atv trails too"): the
+    rebuild's `reason` is the ATV rule's and the graph's own (`graph_reason`) left it open, which
+    only the Mountain Bike graph does. The extract marks it `rm:atv=yes`; lua/graph.lua makes it
+    the graph's only toll edge, so the router's `exclude_tolls` keeps a ride with the switch off
+    off it, not even as a last resort (`core.routing.atv_trails`)."""
+    return variant is Variant.MTB and reason == ATV_NO_BICYCLE and on_graph is None
 
 
 def offroad_graph_keeps(reason: str | None, osm_id: int, offroad_singletrack: Set[int]) -> bool:
@@ -238,19 +276,27 @@ def closures(
     works: Collection[int] = frozenset(),
     golf: Collection[int] = frozenset(),
     tracks: Collection[int] = frozenset(),
+    atv: Collection[int] = frozenset(),
     behind_gates: Collection[int] = frozenset(),
     beach_paths: Collection[int] = frozenset(),
     nps: Collection[int] = frozenset(),
+    wilderness: Collection[int] = frozenset(),
+    business: Collection[int] = frozenset(),
+    banned: Collection[int] = frozenset(),
 ) -> TrailClosures:
     """Every NO-BIKE-PATHS closure, by way, and the ways `military` names (closed
     inside a military area, owner report 2026-10-05) and `secured` names (closed
     inside a secured federal compound, 2026-10-06) and `works` names (closed inside a
     quarry, a landfill or an industrial area, 2026-10-12) and `golf` names (a golf
     course's cart paths and drives, 2026-10-21) and `tracks` names (a farm or forest
-    track with no sign it is public, 2026-10-21) and `nps` names (unpaved or a trail in a
-    National Park Service unit, not designated for bicycles: 36 CFR 4.30) and
-    `behind_gates` names (a street
-    behind a closed gate, 2026-11-26, `routemaker.gated`) under their own reasons.
+    track with no sign it is public, 2026-10-21) and `atv` names (an ATV and off-road
+    motorcycle trail, shared with off-road vehicles: the Mountain Bike graph's alone) and `nps`
+    names (unpaved or a trail in a National Park Service unit, not designated for bicycles:
+    36 CFR 4.30) and `wilderness` names (a trail or track in a federal wilderness: 16 U.S.C.
+    1133(c)) and `behind_gates` names (a street
+    behind a closed gate, 2026-11-26, `routemaker.gated`) under their own reasons. `business`
+    names the sidewalks a state's law closes in a business district and `banned` those a law
+    closes everywhere (`business_districts`), where no other rule does.
 
     `reopened` are the ways an approved access override wrote a bicycle key on. A
     mountain-bike-class way whose override lets a bicycle through is open, and so
@@ -279,7 +325,9 @@ def closures(
             or osm_id in works
             or osm_id in golf
             or osm_id in tracks
+            or osm_id in atv
             or osm_id in nps
+            or osm_id in wilderness
             or osm_id in behind_gates
         ):
             # Open and destination-only: no rule closes it (and nothing but the
@@ -297,8 +345,12 @@ def closures(
             reason = GOLF_NO_BICYCLE
         elif osm_id in nps:
             reason = NPS_NO_BICYCLE
+        elif osm_id in wilderness:
+            reason = WILDERNESS_NO_BICYCLE
         elif osm_id in tracks:
             reason = TRACK_NO_BICYCLE
+        elif osm_id in atv:
+            reason = ATV_NO_BICYCLE
         elif osm_id in behind_gates:
             reason = gated.NO_BICYCLE
         elif zoo.closed_way(osm_id, tags, way.coordinates, zoo_polygon):
@@ -331,6 +383,10 @@ def closures(
                 reason = None
             if reason is None and osm_id in long_dismount:
                 reason = trailaccess.DISMOUNT
+            if reason is None and osm_id in banned:
+                reason = NO_RIDING
+            if reason is None and osm_id in business:
+                reason = BUSINESS_NO_BICYCLE
         if reason is not None:
             result.reasons[osm_id] = reason
         elif osm_id in kept:
@@ -346,6 +402,7 @@ def closures(
 # A National Park Service unit's (36 CFR 4.30) is lifted only on a link that touches a
 # trail, and always walked (`NPS_WALKED`): a bicycle walked is a pedestrian, which the law
 # allows, so a short walkway from a street to the Mount Vernon Trail still joins them.
+# Never a federal wilderness's: its rules bar possessing a bicycle, walked or ridden.
 SHORT_LINK_REOPENS = frozenset(
     {
         trailaccess.MTB,
@@ -407,7 +464,9 @@ def add_sidewalk_rides(result: TrailClosures, ways: Iterable[Way]) -> None:
     """Find the footways ridden as a last resort (`routemaker.sidewalks`) once every closure
     is in `result.reasons`, the agency prohibitions included, and the short informal
     connectors a link walks (`sidewalks.is_informal_connector`), opened as walk-your-bike
-    links (`walk_links`, `walk_bike`)."""
+    links (`walk_links`, `walk_bike`). A sidewalk the law bars riding on
+    (`business_districts`) takes part as any sidewalk does, but a link over one is walked, not
+    ridden: a rider on foot is a pedestrian."""
     ways = list(ways)
     # An informal connector closed only for being informal, by the trail rules
     # (`trailaccess.INFORMAL`) or by upstream (a footway with no bicycle tag): `links` may
@@ -422,7 +481,8 @@ def add_sidewalk_rides(result: TrailClosures, ways: Iterable[Way]) -> None:
             or (way.osm_id not in result.reasons and trailaccess.upstream_open(way.tags) is False)
         )
     }
-    closed = (set(result.reasons) - walkable) | result.destination_only
+    barred = barred_sidewalks(result, ways)
+    closed = (set(result.reasons) - walkable - barred) | result.destination_only
     placed = [
         (
             way.osm_id,
@@ -448,15 +508,31 @@ def add_sidewalk_rides(result: TrailClosures, ways: Iterable[Way]) -> None:
         locate=lambda index: node_coordinates(ways[index]),
         also_open=found,
     )
-    walked = found & walkable
+    walked = found & (walkable | barred)
+    walk(result, walked)
+    result.sidewalk_links = found - walked
+    result.sidewalk_rides = result.sidewalk_links | {
+        way.osm_id
+        for way in ways
+        if way.osm_id not in closed and way.osm_id not in barred and sidewalks.rideable(way.tags)
+    }
+
+
+def barred_sidewalks(result: TrailClosures, ways: Iterable[Way]) -> set[int]:
+    """The sidewalks closed only by a law against riding on them, which may be walked."""
+    return {
+        way.osm_id
+        for way in ways
+        if result.reasons.get(way.osm_id) in WALKABLE and sidewalks.rideable(way.tags)
+    }
+
+
+def walk(result: TrailClosures, walked: Set[int]) -> None:
+    """Open `walked` as walk-your-bike links, lifting their closures."""
     for osm_id in walked:
         result.reasons.pop(osm_id, None)
     result.walk_links |= walked
     result.walk_bike |= walked
-    result.sidewalk_links = found - walked
-    result.sidewalk_rides = result.sidewalk_links | {
-        way.osm_id for way in ways if way.osm_id not in closed and sidewalks.rideable(way.tags)
-    }
 
 
 def add_station_links(
@@ -465,7 +541,9 @@ def add_station_links(
     """Open the footways into Metro and MARC stations as walk-your-bike links
     (`routemaker.station_links`; the owner, 2026-10-20), after every closure is in
     `result.reasons` and the ridden sidewalks are found (`add_sidewalk_rides`), and flag
-    them `walk_bike`."""
+    them `walk_bike`. A sidewalk the law bars riding on may be part of one: it is walked."""
+    ways = list(ways)
+    barred = barred_sidewalks(result, ways)
     found = station_links.links(
         [
             (
@@ -477,10 +555,9 @@ def add_station_links(
             for way in ways
         ],
         ways_in,
-        closed=set(result.reasons) | result.destination_only,
+        closed=(set(result.reasons) - barred) | result.destination_only,
     )
-    result.walk_links |= set(found)
-    result.walk_bike |= set(found)
+    walk(result, set(found))
     # Walked, not ridden: a station's footway is no last-resort sidewalk.
     result.sidewalk_rides -= set(found)
     result.sidewalk_links -= set(found)

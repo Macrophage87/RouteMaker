@@ -105,10 +105,10 @@ test("heartbeat: none 60 s after a last real fix not known to be stopping, so a 
 });
 
 test("stay-put pause words: only the app promises riding off carries on; a browser asks for Resume", () => {
-  assert.equal(rideStayPausedSaid(true), "Ride paused at your destination to save battery. It starts again when you move, or press Resume.");
-  assert.equal(rideStayPausedSaid(false), "Ride paused at your destination to save battery. Press Resume to continue.");
-  assert.equal(roamStayPausedSaid(true), "Roam paused to save battery. It starts again when you move, or press Resume.");
-  assert.equal(roamStayPausedSaid(false), "Roam paused to save battery. Press Resume to continue.");
+  assert.equal(rideStayPausedSaid(true), "Ride paused to save battery. It starts again when you move.");
+  assert.equal(rideStayPausedSaid(false), "Ride paused to save battery. Press Resume.");
+  assert.equal(roamStayPausedSaid(true), "Roam paused to save battery. It starts again when you move.");
+  assert.equal(roamStayPausedSaid(false), "Roam paused to save battery. Press Resume.");
   assert.equal(ROAM_RESUMED_SAID, "Roam resumed.");
 });
 
@@ -118,7 +118,7 @@ const roam = readFileSync(new URL("../RoamMode.tsx", import.meta.url), "utf8");
 test("Ride: arrived and stayed put, the ride pauses the way a long hide does, in the browser and the app", () => {
   const tick = ride.slice(ride.indexOf("everyTick.current = (now: number) =>"), ride.indexOf("const resumeRef"));
   // Not behind ridesHidden(): the app pauses too.
-  assert.match(tick, /if \(!rideRef\.current\.arrived \|\| !stayedLong\(stay\.current, now\)\) return;/);
+  assert.match(tick, /if \(sim \|\| !rideRef\.current\.arrived \|\| !stayedLong\(stay\.current, now\)\) return;/);
   for (const step of [/pausedRef\.current = true;/, /setPaused\(true\);/, /void wake\.letGo\(\);/]) assert.match(tick, step);
   // The browser's watch stops; the app's runs on (below).
   assert.match(tick, /if \(!ridesHidden\(\)\) \{\s*stopWatch\.current\?\.\(\);\s*stopWatch\.current = null;\s*\}/);

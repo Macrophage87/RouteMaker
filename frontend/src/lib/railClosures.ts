@@ -139,9 +139,9 @@ export function railTapAsks(askedAt: number, now: number, maxAgeMs: number = RAI
   return askedAt === 0 || now - askedAt >= maxAgeMs;
 }
 
-/** Whether a route rides a train or bus (a transit plan's Metro, MARC, light rail, subway or bus step). */
+/** Whether a route rides a train or bus (a transit plan's Metro, MARC, light rail, subway, bus or ferry step). */
 export function routeUsesTransit(route: { transit?: { steps?: readonly { mode: string }[] } | null } | null | undefined): boolean {
-  const transitModes = new Set(["metro", "rail", "light-rail", "subway", "bus"]);
+  const transitModes = new Set(["metro", "rail", "light-rail", "subway", "bus", "ferry"]);
   return route?.transit?.steps?.some((step) => transitModes.has(step.mode)) === true;
 }
 

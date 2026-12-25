@@ -194,11 +194,13 @@ export const HALF_DASHED = new Set(["cvd"]);
  * The outline on a half step's dash where the dash is too close to its line (458b), by palette and the
  * half step's lower level: the default palette's 3.5 (LTS 4's orange dash on LTS 3's yellow, about
  * 1.5:1) gets a near-black outline, and the colour-blind palette's 4.5 (Avoid's blue-black dash on LTS
- * 4's dark red, about 1.6:1) a white one. Each is at least 3:1 from both the dash and the line
+ * 4's dark red, about 1.6:1) a white one. Its 2.5 has a navy one since 2026-12-24 (the owner's yes to the
+ * map look audit): LTS 3's dash on LTS 2's blue is about 1.5:1 in the weakest color vision. Each is at least 3:1
+ * from both the dash and the line
  * (halfSteps.test.ts; HALF_OUTLINE_MIN_CONTRAST). See `halfStepLayers`.
  */
 export const HALF_OUTLINES = {
-  cvd: { 4: "#ffffff" },
+  cvd: { 2: "#0a1a2f", 4: "#ffffff" },
 };
 
 /** The palette the map uses unless the address or the accessibility switch asks for another. */
@@ -370,18 +372,21 @@ export function tiersFor(palette, strong = false, dark = false) {
  * - `topSurface`: the dark flavour's lightest surface a line can lie over (its motorway grey), the worst case;
  * - `casing`: a tier whose line and casing are both under 3:1 on it (the default palette's LTS 4 red on its dark
  *   red casing; the colour-blind-friendly palette's LTS 3 orange on navy) is cased in white instead, as Avoid is;
+ * - `redCasing`: LTS 4 (and 4.5's ring) in a pale red instead (the owner, 2026-12-24: "I like all of these"): white
+ *   around red, and in its gaps, read as a closed road. The deepest that is still 3:1 from the line inside it;
  * - `edge`: a faint line's edge is light instead of near black, at the same opacity (FAINT).
  * The mountain-bike trails' white edge and their signs' white outline (MTB_SIGN) need no variant.
  */
-export const DARK_MAP = { topSurface: "#474747", casing: "#ffffff", edge: "#e7e5e4" };
+export const DARK_MAP = { topSurface: "#474747", casing: "#ffffff", redCasing: "#ffc4b8", edge: "#e7e5e4" };
 
 /** A tier as the dark map draws it: a white casing where neither its line nor its casing stands 3:1 off the dark map, and a light faint edge. */
 function onDarkMap(tier) {
   const unseen = (colour) => contrastRatio(colour, DARK_MAP.topSurface) < 3;
-  // Only the casing changes; the gaps keep what they showed (tier.gap was read before), as they sit inside the line.
+  const casing = tier.tier === 4 ? DARK_MAP.redCasing : DARK_MAP.casing;
+  // The gaps show the casing, so the key's do too; LTS 2 keeps its own gap line (gapLayers).
   // A half step the same way, by its ring where it has one (the default's 4.5: dark red on red in a near-black ring).
-  const half = tier.half && unseen(tier.half.color) && unseen(tier.half.casing) ? { ...tier.half, ...(tier.half.ring ? { ring: DARK_MAP.casing } : { casing: DARK_MAP.casing }) } : tier.half;
-  return { ...tier, darkMap: true, half, ...(unseen(tier.color) && unseen(tier.casing) ? { casing: DARK_MAP.casing } : {}) };
+  const half = tier.half && unseen(tier.half.color) && unseen(tier.half.casing) ? { ...tier.half, ...(tier.half.ring ? { ring: casing } : { casing }) } : tier.half;
+  return { ...tier, darkMap: true, half, ...(unseen(tier.color) && unseen(tier.casing) ? { casing, ...(hasGapLayer(tier.tier) ? {} : { gap: casing }) } : {}) };
 }
 
 /**
@@ -402,7 +407,10 @@ function onDarkMap(tier) {
  * gaps are close in lightness (1.06:1), so in greyscale its dashes are faint and
  * LTS 2 is told from LTS 1 by its width and edge more than by its dash.
  */
-/** Whether a tier has a gap colour of its own in some palette (only LTS 2, 356): only such a tier gets a gap layer. */
+/**
+ * Whether a tier has a gap colour of its own in some palette (only LTS 2, 356). Every dashed tier has a gap layer: a busy
+ * one's, in its casing's colour, fills the ring its casing is at every zoom (casingPaint).
+ */
 export function hasGapLayer(tier) {
   return [PALETTES, UNPAVED_PALETTES, GRAVEL_PALETTES].some((ps) => Object.values(ps).some((p) => p[tier].gap));
 }
@@ -410,7 +418,7 @@ export function hasGapLayer(tier) {
 export function gapLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = currentTiers()) {
   const filters = stressFilters(when);
   return tiers
-    .filter((tier) => tier.dash && hasGapLayer(tier.tier))
+    .filter((tier) => tier.dash)
     .map((tier) => {
       const busy = tier.tier >= BUSY_MIN_TIER;
       return {
@@ -418,12 +426,13 @@ export function gapLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = curr
         type: "line",
         source: sourceId,
         "source-layer": STRESS_TILE_LAYER,
+        ...(busy ? { minzoom: SOLID_MIN_ZOOM } : {}),
         filter: filters[`stress-gap-${tier.tier}`],
         paint: {
           // Solid, the line's width, under the dashes: what shows between them. Not drawn where the line is
           // faint (the casing is then a ring, FAINT), so a faint road is as it was.
           "line-color": byUnpaved(tier.unpavedGap, tier.gap, tier.gravelGap),
-          "line-width": byZoom(tier.width, tier.width * FAINT.widthScale, busy, 0, (zoom) => zoomedOutLine(tier, zoom)),
+          "line-width": lineWidth(tier),
           "line-opacity": byZoom(1, 0, busy),
         },
       };
@@ -781,8 +790,8 @@ export const BASEMAP = {
  * light grey (#938a8d, 3.4:1 on white) 12 px Regular with a 1 px halo, which a 5-6.5 px coloured line shows
  * through. Here they are 15 px (the owner, 2026-10-20: "a point or two up" on 13) in Atkinson Hyperlegible Next
  * SemiBold (the owner's pick, 2026-10-20; bundled, lib/mapGlyphs.ts), dark grey (9.1:1 on the white halo; near-black,
- * 17:1, with the accessibility switch) on a 3.5 px white halo (3.75 px with the switch, the most MapLibre draws at
- * 15 px), so each name sits on its own white band over any line. The names are on the canvas, out of a screen
+ * 17:1, with the accessibility switch) on a 3.5 px white halo (5 px with the switch, the most MapLibre draws at the
+ * 20 px the switch gives them, lib/rideLabelSize.ts), so each name sits on its own white band over any line. The names are on the canvas, out of a screen
  * reader's reach as before; the road panel says a road's name in words.
  *
  * On the dark map (lib/mapFlavour.ts; the owner, 2026-11-01: battery audit) the halo is the Protomaps dark flavour's
@@ -802,7 +811,7 @@ export const ROAD_LABEL = {
   strongColor: "#1c1a1b",
   halo: "#ffffff",
   haloWidth: 3.5,
-  strongHaloWidth: 3.75,
+  strongHaloWidth: 5,
   haloBlur: 0,
   /** On the dark map: Protomaps dark's roads_label halo, and light text on it. */
   darkHalo: "#1f1f1f",
@@ -810,7 +819,7 @@ export const ROAD_LABEL = {
   darkStrongColor: "#ffffff",
 };
 
-// A ride's street names shortened as on the cue card (lib/cueShown.ts, shortStreets): "R Street Northwest" as "R St NW"
+// The street names shortened, in a ride since 2026-10-20 and everywhere since 2026-12-24 (roadLabelField), as on the cue card (lib/cueShown.ts, shortStreets): "R Street Northwest" as "R St NW"
 // (the owner, 2026-10-20: fewer words, larger text). A style expression has no regex, so only a trailing quadrant and
 // the street type before it (or at the end) are shortened, as the cue card does; the name is the English one, else the
 // local one; a name in another script keeps the base map's own field.
@@ -863,6 +872,14 @@ export function rideRoadLabelField(base = null, name = ["coalesce", ["get", "nam
   return base === null ? short : ["case", ["all", ["!", ["has", "name:en"]], ["has", "script"]], base, short];
 }
 
+/**
+ * The street names in Plan and Go too: short (the owner, 2026-12-24), so more of them fit their block. A path's name
+ * stays as written, and one in another script the base map's own field, with its English name where it has one.
+ */
+export function roadLabelField(base) {
+  return ["case", ["any", ["==", ["get", "kind"], "path"], ["has", "script"]], base, rideRoadLabelField()];
+}
+
 /** The street names' paint, plain or with the accessibility switch on, on the light map or the dark. A path's name
  *  (the base map's `path` kind, named from zoom 15) is in the trail names' purple (TRAIL_LABEL), so a trail reads as
  *  one at every zoom. */
@@ -890,9 +907,11 @@ export function roadLabelPaint(strong = accessibilityOn(), dark = darkMapOn()) {
  * map's population_rank 9 or more: Silver Spring, Wheaton) 15 px at 8 and 17 px from 11, as the base map draws it
  * larger too. The sizes do not change in a ride (the
  * street names are what a rider reads there).
- * Only the style changes: the names, their filters and their placement are the base map's.
+ * Only the style changes: the names are the base map's, the spots nobody lives in apart (SPOT_NAME_MIN_ZOOM), and the
+ * towns are placed ahead of the water, restroom and repair icons (lib/rideLabelOrder.ts, raiseNames).
  */
-export const PLACE_LABEL_LAYER_IDS = ["places_subplace", "places_locality"];
+export const SPOT_LAYER_ID = "places_spots";
+export const PLACE_LABEL_LAYER_IDS = ["places_subplace", "places_locality", SPOT_LAYER_ID];
 export const PLACE_LABEL = {
   font: "Atkinson Hyperlegible Next ExtraBold",
   neighbourhood: {
@@ -914,13 +933,23 @@ export const PLACE_LABEL = {
   largeTownRank: 9,
   halo: "#ffffff",
   haloWidth: 2.5,
-  strongHaloWidth: 2.75,
+  /** With the switch the names are a third larger too (lib/rideLabelSize.ts); in a ride they are not, and MapLibre draws a quarter of 13 px. */
+  strongHaloWidth: 3.25,
   /**
    * On the dark map (the owner, 2026-11-01: battery audit): the street names' dark halo, the text light, a town lighter
    * than a neighbourhood as it is darker on the light map; white with the switch.
    */
   dark: { neighbourhood: "#bdbdbd", town: "#e5e5e5", strong: "#ffffff" },
 };
+
+/**
+ * A named spot or farm with no town (the tiles' kind_detail "locality" and "farm": "Elizabeths Delight", "Red Rock")
+ * looked like one, so it waits for this zoom (the owner, 2026-12-24; the zoom is our default, unmeasured), in a layer
+ * of its own under the landmarks (`pois`): "Capitol Hill" took the place of "United States Capitol".
+ */
+export const SPOT_NAME_MIN_ZOOM = 13;
+const isSpot = ["in", ["get", "kind_detail"], ["literal", ["locality", "farm"]]];
+const townFilter = (id) => ["all", ["==", ["get", "kind"], "locality"], id === SPOT_LAYER_ID ? isSpot : ["!", isSpot]];
 
 /**
  * A town's size: its ramp, or a large town's. MapLibre allows one zoom ramp, at the top, so the rank is a case at
@@ -942,7 +971,7 @@ export function townLabelSize(town, largeTownRank) {
 
 /** A place name layer's paint (PLACE_LABEL), plain or with the accessibility switch on, on the light map or the dark. */
 export function placeLabelPaint(id, strong = accessibilityOn(), dark = darkMapOn()) {
-  const town = id === "places_locality";
+  const town = id !== "places_subplace";
   const kind = town ? PLACE_LABEL.town : PLACE_LABEL.neighbourhood;
   const darkColor = strong ? PLACE_LABEL.dark.strong : town ? PLACE_LABEL.dark.town : PLACE_LABEL.dark.neighbourhood;
   return {
@@ -1011,14 +1040,11 @@ export const OTHER_LABEL = {
  */
 export const HIGHWAY_LABEL_MIN_ZOOM = 14;
 const notMotorwayYet = ["any", ["!=", ["get", "kind"], "highway"], [">=", ["zoom"], HIGHWAY_LABEL_MIN_ZOOM]];
+/** The base map writes some filters in the legacy form, ["in", "kind", ...], which cannot sit in an expression. */
+const asExpression = (filter) =>
+  Array.isArray(filter) && filter[0] === "in" && typeof filter[1] === "string" ? ["in", ["get", filter[1]], ["literal", filter.slice(2)]] : filter;
 /** A base map road-label layer's filter, its motorways left out below HIGHWAY_LABEL_MIN_ZOOM. */
-function laterMotorways(filter) {
-  // The base map writes roads_labels_major's in the legacy form, ["in", "kind", ...], which cannot sit in an expression.
-  const expression = Array.isArray(filter) && filter[0] === "in" && typeof filter[1] === "string"
-    ? ["in", ["get", filter[1]], ["literal", filter.slice(2)]]
-    : filter;
-  return ["all", expression, notMotorwayYet];
-}
+const laterMotorways = (filter) => ["all", asExpression(filter), notMotorwayYet];
 
 /**
  * THE ROUTE NUMBERS. The owner, 2026-11-04: "they aren't really that important. They are mostly roads we won't use";
@@ -1071,7 +1097,7 @@ function clearOtherLabel(layer, dark = false) {
  * city), so no tile is rebuilt. The base map drew all of them alike in one layer, 0.4 px of light grey (#adadad)
  * finely dashed, too faint to find. Here that layer is split in three: a state line is a darker, wider dash, a county line
  * a lighter, narrower one, and a town line keeps the base map's own look. All are grey, under the stress overlay
- * among the base map's roads and narrower than an LTS 1 street at every zoom (thinned zoomed out too, ZOOMED_OUT_SCALE),
+ * among the base map's roads and narrower than an LTS 1 street at every zoom (thinned zoomed out too, ZOOMED_OUT_WIDTHS),
  * so none competes with a stress line. Dashes are in line widths, as MapLibre draws them.
  */
 export const BOUNDARY_LAYER_ID = "boundaries";
@@ -1114,22 +1140,28 @@ export function boundaryLayers(layer) {
  */
 export function withClearRoadLabels(layers, strong = accessibilityOn(), dark = false) {
   const pois = layers.find((layer) => layer.id === "pois");
-  const drawn = layers.flatMap((layer) => {
+  const towns = layers.find((layer) => layer.id === "places_locality");
+  const withSpots = layers.flatMap((layer) => (layer === pois && towns ? [{ ...towns, id: SPOT_LAYER_ID, minzoom: SPOT_NAME_MIN_ZOOM }, layer] : layer));
+  const drawn = withSpots.flatMap((layer) => {
     if (layer.id === BOUNDARY_LAYER_ID) return boundaryLayers(layer);
+    // The one-way arrows, drawn from z16, grow with the lines under them (ZOOMED_OUT_WIDTHS).
+    if (layer.id === "roads_oneway") return { ...layer, layout: { ...layer.layout, "icon-size": ["interpolate", ["linear"], ["zoom"], 16, 1, 18, 1.44] } };
     if (ROAD_LABEL_LAYER_IDS.includes(layer.id)) {
       return {
         ...layer,
         ...(layer.id === "roads_labels_major" ? { filter: laterMotorways(layer.filter) } : {}),
-        layout: { ...layer.layout, "text-font": [ROAD_LABEL.font], "text-size": ROAD_LABEL.size },
+        layout: { ...layer.layout, "text-field": roadLabelField(layer.layout["text-field"]), "text-font": [ROAD_LABEL.font], "text-size": ROAD_LABEL.size },
         paint: { ...layer.paint, ...roadLabelPaint(strong, dark) },
       };
     }
     if (PLACE_LABEL_LAYER_IDS.includes(layer.id)) {
       const { town, neighbourhood, largeTownRank } = PLACE_LABEL;
-      const kind = layer.id === "places_locality" ? town : neighbourhood;
+      const kind = layer.id === "places_subplace" ? neighbourhood : town;
       const size = kind === town ? townLabelSize(town, largeTownRank) : neighbourhood.size;
       return {
         ...layer,
+        // As expressions, so lib/railLayer.ts can add its own to them.
+        filter: kind === town ? townFilter(layer.id) : asExpression(layer.filter),
         layout: { ...layer.layout, "text-font": [PLACE_LABEL.font], "text-size": size, "text-transform": kind.transform, "text-letter-spacing": kind.letterSpacing },
         paint: { ...layer.paint, ...placeLabelPaint(layer.id, strong, dark) },
       };
@@ -1402,8 +1434,14 @@ export const drawnAt = (when) => [
  * core/stress_tiles.py, SIDEWALK_RULE) is not drawn on the stress map at any level; a route that rides it draws it
  * in its own line, and routing keeps its level. The tiles never mark a sidewalk run that is the only link between two
  * trails (the St. Elizabeths side path, `facility.trail_link_sidewalks`, `trail_link`), so a trail does not stop dead.
+ * Nor is one that carries a trail's name left out (2026-12-24): Key Bridge's two had no line across the river.
  */
 export const hiddenSidewalk = ["==", ["get", "sidewalk"], true];
+
+/** The surfaces a path's rails are drawn on: not an unpaved way with no trail name, nor a trail of unknown surface. */
+const railSurface = ["all", ["any", ["!=", ["get", "unpaved"], true], ["has", "trail_name"]], ["!", surfaceUnknown]];
+/** Whether a feature has a path's rails in the ride time `when`. */
+const hasPathRails = (when) => ["all", ["any", carFreeNow(when), ["==", ["get", "facility"], "path"]], railSurface];
 
 /** Until the map knows the ride time; App gives it at once (lib/rideTime.ts). */
 export const DEFAULT_WHEN = "weekday_offpeak";
@@ -1430,37 +1468,46 @@ export const BESIDE_ROAD_MIN_ZOOM = 15;
 
 /**
  * THE ZOOMED-OUT WIDTHS (OWNER-DECISIONS 375, 2026-10-04: "Also zoomed out, can we
- * stick to mostly the longer trails, it's getting messy."). At z10 and z11 a path
- * was drawn at its full width (2.5 px, a 2 px casing, and path rails 2.5 px each
- * side: 9.5 px a line), which is what turned Columbia's pathways into solid
- * blobs. Below FULL_WIDTH_MIN_ZOOM (12, `STRESS_ZOOMS.quiet`, which a test holds
- * equal) the line and the rails are scaled, each by its own factor at z10 and at
- * z11, so a long trail reads as a line and not a ribbon (a path is 5.4 px at
- * z10, 6.9 px at z11). The casing's edge is not thinned (scale 1): it is a pixel
- * a side, a pixel and a half with the accessibility switch, because on a line
- * with no rails (an unpaved trail, a car-free road) it is the only thing 3:1
- * against the base map (accessibility review SF2 of ZOOMED-TRAILS; the
- * orchestrator's call, at a pixel more than the 4.4 px first drawn). The colours
- * are not touched: the two-tone palette and the brown unpaved ramp keep their
- * line and casing colours. What a low-vision rider sees stays: a line of 1.25 px
- * or more, a casing edge and a rail of a pixel or more, and an unpaved mark of a
- * pixel or more (ZOOMED_OUT_MIN_PX). The accessibility switch's extra width is
- * scaled with the line, so its line and edge stay wider than the default's at
- * every zoom. ZOOMED_OUT_NEAR_ZOOM is where the server's z11 level starts
- * (`core.stress_tiles.TRAILS_NEAR_MIN_ZOOM`, which a test holds equal).
+ * stick to mostly the longer trails, it's getting messy."). Since 2026-12-24 (the owner, of the map look audit:
+ * "I like all of these"; before it a path's color was 26% of its line, in steps that jumped at z12) the color takes
+ * more of the line, and every width grows smoothly to its full one at z14. A row is a zoom, the color's share of its
+ * full width, then px a side: a path's dark edge, and the path, protected and painted rails. Only a path's edge is
+ * slimmed: its solid rail, 3:1 on the ground too, carries on the edge. A protected lane's rail has gaps, a painted
+ * lane's is dots and other lines have none, so their edge stays a whole pixel (accessibility; the audit slimmed the
+ * protected lane's too). Below z10 a path's rail alone is that pixel, and the other rails are gone.
+ * The rails at z11 to z13 are a little heavier than the audit's: blurred as at 20/60, a path kept 1.7:1 with those, 2.7 before.
+ * The accessibility switch, which more contrast turns on, keeps the edges and rails it had (`railAt`), over the wider
+ * color. ZOOMED_OUT_NEAR_ZOOM is where the server's z11 level starts (`core.stress_tiles.TRAILS_NEAR_MIN_ZOOM`) and
+ * FULL_WIDTH_MIN_ZOOM where every color line is full width (`STRESS_ZOOMS.quiet`); tests hold both.
  */
 export const FULL_WIDTH_MIN_ZOOM = 12;
 export const ZOOMED_OUT_NEAR_ZOOM = 11;
-export const ZOOMED_OUT_SCALE = {
-  10: { line: 0.55, casing: 1, rail: 0.4 },
-  [ZOOMED_OUT_NEAR_ZOOM]: { line: 0.75, casing: 1, rail: 0.6 },
-};
-/** The narrowest an edge, a rail or the unpaved mark is drawn zoomed out. */
+export const ZOOMED_OUT_WIDTHS = [
+  [7, 0.7, 0, 1, 0, 0],
+  [8, 0.73, 0, 1, 0, 0],
+  [9, 0.77, 0, 1, 0, 0],
+  [10, 0.8, 0.5, 1, 1.25, 1],
+  [11, 0.9, 0.5, 1.5, 2, 1],
+  [12, 1, 0.75, 2, 2.75, 1],
+  [13, 1, 0.875, 2.25, 3.5, 1],
+  [14, 1, 1, 2.5, 4, 1],
+  [15, 1, 1, 2.5, 4, 1],
+  // Closer in all of it grows (the owner, 2026-12-24: "I like all of these"): the ground doubles a zoom, the lines did not.
+  [16, 1.25, 1.25, 3.125, 5, 1.25],
+  [17, 1.5, 1.5, 3.75, 6, 1.5],
+  [18, 1.8, 1.8, 4.5, 7.2, 1.8],
+];
+/** How much wider than at z15 a row draws everything. */
+const closeness = (row) => Math.max(1, row[1]);
+/** The narrowest a rail (with the switch) or the unpaved mark is drawn zoomed out. */
 export const ZOOMED_OUT_MIN_PX = 1;
-/** The zoom `step` stops for the zoomed-out grades, ahead of the full widths. */
-function zoomedOutStops(at) {
-  return [at(10), ZOOMED_OUT_NEAR_ZOOM, at(ZOOMED_OUT_NEAR_ZOOM), FULL_WIDTH_MIN_ZOOM];
-}
+/** A width by zoom, straight between the table's zooms: `at` gives it for a row. */
+const smoothWidth = (at, from = 0) => ["interpolate", ["linear"], ["zoom"], ...ZOOMED_OUT_WIDTHS.slice(from).flatMap((row) => [row[0], at(row)])];
+/**
+ * A width from z15 as the streets grow there: a number, or an expression without the zoom. The route's lines grow by it too.
+ * @returns {any}
+ */
+export const closeIn = (width) => smoothWidth((row) => (typeof width === "number" ? width * row[1] : ["*", width, row[1]]), 8);
 
 /**
  * `opacity` and `widthScale` keep the line faint, as the owner chose. A faint
@@ -1506,11 +1553,11 @@ export const ALLEY_MIN_ZOOM = 16;
 const alleyDrawn = ["any", ["!", isAlley], [">=", ["zoom"], ALLEY_MIN_ZOOM]];
 
 /**
- * A line's `full` value (opacity or width) by zoom: an alley not drawn below
+ * A line's `full` value (opacity or color) by zoom: an alley not drawn below
  * ALLEY_MIN_ZOOM and faint from it; a busy road faint, or not drawn, where the
  * rules above say; any other line as it is.
  */
-function byZoom(full, faint, busy, hidden = 0, zoomedOut = null) {
+function byZoom(full, faint, busy, hidden = 0) {
   const at = (zoom) => {
     const alley = zoom >= ALLEY_MIN_ZOOM ? faint : hidden;
     const road = !busy
@@ -1518,16 +1565,11 @@ function byZoom(full, faint, busy, hidden = 0, zoomedOut = null) {
       : ["case", besideBikeway, zoom >= BESIDE_ROAD_MIN_ZOOM ? faint : hidden, zoom >= SOLID_MIN_ZOOM ? full : faint];
     return ["case", isAlley, alley, road];
   };
-  // The zoomed-out grades (ZOOMED_OUT_SCALE): `zoomedOut(zoom)` is the value at
-  // z10 or z11, ahead of the full-width steps. Only for a line that is not a
-  // busy road, which the tiles do not carry there.
-  const out = zoomedOut && !busy ? zoomedOutStops(zoomedOut) : [];
   // In a city grid at z12 and z13 only the ways the city ladder has reached are drawn (CITY_LADDER).
   const ladder = (zoom) => ["case", cityShown(zoom, busy), at(zoom), hidden];
   return [
     "step",
     ["zoom"],
-    ...out,
     ladder(CITY_LADDER.major),
     CITY_LADDER.lane,
     ladder(CITY_LADDER.lane),
@@ -1538,6 +1580,19 @@ function byZoom(full, faint, busy, hidden = 0, zoomedOut = null) {
     ALLEY_MIN_ZOOM,
     at(ALLEY_MIN_ZOOM),
   ];
+}
+
+/**
+ * A line's width by zoom (ZOOMED_OUT_WIDTHS): a calm one's `at` its row, a busy one's faint until SOLID_MIN_ZOOM, and an
+ * alley's and a street's beside its cycle track faint at every zoom. Where a line is not drawn its opacity hides it.
+ */
+function widthByZoom(at, faint, busy, dead = null) {
+  return smoothWidth((row) => {
+    const thin = faint * closeness(row);
+    if (row[0] < SOLID_MIN_ZOOM) return busy ? thin : at(row);
+    const full = !busy && dead !== null && row[0] < DEAD_END_FULL_ZOOM ? ["case", isDeadEnd, dead, at(row)] : at(row);
+    return ["case", busy ? ["any", isAlley, besideBikeway] : isAlley, thin, full];
+  });
 }
 
 /**
@@ -1593,6 +1648,23 @@ const isJoin = ["all", ["match", overview, [1, 4], true, false], ["!", isLink]];
 const isOrphan = ["==", overview, 2];
 const isSpur = ["==", overview, 3];
 /**
+ * A calm dead end with nothing for a bicycle and no trail's name, slim at z14 and z15 (2026-12-24, the owner's yes to the
+ * map look audit: downtown was scattered with bright green sticks, driveways and parking entries): its color thinner and
+ * softer, no half step's color, its edge a whole pixel as dark as ever, so it is still 3:1 on the ground (accessibility; the audit
+ * faded the edge). As it was with the accessibility switch, which more contrast turns on. Sizes are our default (unmeasured).
+ */
+const isDeadEnd = ["all", isSpur, ["match", ["coalesce", ["get", "facility"], "none"], "none", true, false], ["!", ["any", ["has", "trail_name"], ["has", "popular"], ["has", "car_free"], ["has", "car_free_only"]]]];
+export const DEAD_END_FULL_ZOOM = 16;
+export const DEAD_END = { widthScale: 0.6, edgePx: 1, opacity: 0.6 };
+const deadEndLine = (tier) => (tier.strong ? null : tier.width * DEAD_END.widthScale);
+/** A calm line's opacity: 1, but `dead` on a dead end at z14 and z15 and `alley` on an alley. */
+const calmOpacity = (tier, dead, alley) => {
+  const full = byZoom(1, alley, false);
+  if (tier.strong) return full;
+  return full.map((v, i) => (full[i - 1] === SOLID_MIN_ZOOM || full[i - 1] === BESIDE_ROAD_MIN_ZOOM ? ["case", isDeadEnd, dead, v] : v));
+};
+
+/**
  * Whether a way is drawn at `zoom` (12 or 13) by the city ladder: always outside a city grid, but for a slip road. A busy road (LTS 3 and
  * above, `busy`) and its rails wait for z14 there unless it is a popular corridor (2026-10-21: "major cycling lanes,
  * metro stops, etc. beat more notice about high-speed roads we wouldn't use"). A join comes in at z12; an orphan, and
@@ -1613,24 +1685,28 @@ function ladderOpacity(busy = false) {
   return ["step", ["zoom"], at(CITY_LADDER.major), CITY_LADDER.lane, at(CITY_LADDER.lane), CITY_LADDER.street, 1];
 }
 
-/** The line width a tier is drawn at, z10 or z11 (ZOOMED_OUT_SCALE). */
-export function zoomedOutLine(tier, zoom) {
-  return tier.width * ZOOMED_OUT_SCALE[zoom].line;
-}
+/** A tier's color width at a row of ZOOMED_OUT_WIDTHS. */
+export const zoomedOutLine = (tier, row) => tier.width * row[1];
 
-/** The casing width at those zooms: the thinned line and the casing's extra. */
-export function zoomedOutCasing(tier, zoom) {
-  return zoomedOutLine(tier, zoom) + (tier.casingExtra ?? CASING_EXTRA_PX) * ZOOMED_OUT_SCALE[zoom].casing;
+/** A tier's dark edge there, px a side: a path's (`path`) slimmer, but with the accessibility switch. */
+const edgeAt = (tier, row, path = false) => (path && !tier.strong ? row[2] : ((tier.casingExtra ?? CASING_EXTRA_PX) / 2) * closeness(row));
+
+/** A facility's rail there, px a side; with the switch, the share of its full one it had before 2026-12-24. */
+function railAt(facility, tier, row) {
+  if (!tier.strong) return row[3 + FACILITIES.indexOf(facility)];
+  return Math.max(ZOOMED_OUT_MIN_PX, railWidth(facility, true) * (row[0] < ZOOMED_OUT_NEAR_ZOOM ? 0.4 : row[0] < FULL_WIDTH_MIN_ZOOM ? 0.6 : closeness(row)));
 }
 
 /** A line's paint, faint and late as byZoom says. */
-function linePaint(color, width, busy, zoomedOut = null) {
+function linePaint(color, tier) {
+  const busy = tier.tier >= BUSY_MIN_TIER;
   return {
     "line-color": color,
-    "line-width": byZoom(width, width * FAINT.widthScale, busy, 0, zoomedOut),
-    "line-opacity": byZoom(1, FAINT.opacity, busy),
+    "line-width": lineWidth(tier),
+    "line-opacity": busy ? byZoom(1, FAINT.opacity, true) : calmOpacity(tier, DEAD_END.opacity, FAINT.opacity),
   };
 }
+const lineWidth = (tier) => widthByZoom((row) => zoomedOutLine(tier, row), tier.width * FAINT.widthScale, tier.tier >= BUSY_MIN_TIER, deadEndLine(tier));
 
 /**
  * Whether the map is the Mass Ride's (OWNER-DECISIONS 325): set by App from the ride type. The
@@ -1726,11 +1802,10 @@ export const isMtbTrail = ["==", ["get", "mtb"], true];
  * edge every mountain-bike trail has (MTB_HALO), with a small brown ring for its sign (MTB_SIGN).
  * Until v0.6.0 this was a 1.5 px line of fine dots with no edge, which the owner could hardly
  * see (2026-10-12: "Mountain bike trails seem plotted but don't show up very well"); it is now as
- * wide as a level's line. #5f6368 is 3.5:1 or more from every surface of the light base map (the
- * lowest, scrub's green, 3.54:1; parks' 3.57:1; white roads 6.05:1; mtbTrail.test.ts holds 3:1)
- * and 6.05:1 on its white edge, and it is not a stress colour in any palette. With the
- * accessibility switch on (`strong`) the line is wider and darker (#4b5260, the panels' muted
- * text, 4.59:1 or more). The legend's swatch draws it on the base map's earth colour
+ * wide as a level's line. #7a5536 is 3.8:1 or more from every surface of the light base map (the
+ * lowest, water, 3.83:1; parks' 3.86:1; white roads 6.60:1; mtbTrail.test.ts holds 3:1)
+ * and 6.60:1 on its white edge, and it is not a stress colour in any palette. With the
+ * accessibility switch on (`strong`) the line is wider and darker (#5e3f26, 5.49:1 or more). The legend's swatch draws it on the base map's earth colour
  * (`legendGround`), so it reads as on the map in a dark panel too.
  */
 export const MTB_TRAIL = {
@@ -2156,17 +2231,25 @@ export function stressFilters(when = DEFAULT_WHEN, showHighLanes = highStressLan
  * (CITY_LADDER.major). Every way of another popular class (none, 1 or 3), an off-road path, a protected lane, a named
  * corridor and a road closed to cars at set times stays; a calm road or trail connector that is also such a street
  * waits with it. Front end only: the z11 tiles still carry those streets.
+ *
+ * Further out than LONG_TRAILS_MAX_ZOOM (2026-12-24, the owner's yes to the map look audit) only the named trails, the
+ * top popular class and the roads closed to cars at set times draw: the rest was hundreds of scraps under 40 px.
  */
 export const OPENING_MESH_MAX_ZOOM = 12;
+export const LONG_TRAILS_MAX_ZOOM = 10;
+// A road closed to cars at set times draws as a path in those times, as the city ladder keeps it (cityMajor).
+const longWays = [["has", "trail_name"], ["has", "car_free"], ["has", "car_free_only"]];
+const popularClass = ["to-number", ["get", "popular"], 0];
 export const openingViewKeeps = [
-  "any",
-  [">=", ["zoom"], OPENING_MESH_MAX_ZOOM],
-  ["!=", ["to-number", ["get", "popular"], 0], POPULAR_PRIORITY_MIN_CLASS],
-  ["match", ["coalesce", ["get", "facility"], "none"], ["path", "protected"], true, false],
-  ["has", "trail_name"],
-  // A road closed to cars at set times draws as a path in those times, as the city ladder keeps it (cityMajor).
-  ["has", "car_free"],
-  ["has", "car_free_only"],
+  "all",
+  [
+    "any",
+    [">=", ["zoom"], OPENING_MESH_MAX_ZOOM],
+    ["!=", popularClass, POPULAR_PRIORITY_MIN_CLASS],
+    ["match", ["coalesce", ["get", "facility"], "none"], ["path", "protected"], true, false],
+    ...longWays,
+  ],
+  ["any", [">=", ["zoom"], LONG_TRAILS_MAX_ZOOM], ["==", popularClass, 3], ...longWays],
 ];
 
 function stressFiltersOf(when, showHighLanes, routableMtb) {
@@ -2198,8 +2281,8 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
   // The major trails' names (2026-10-21): every way that carries one (never a mountain-bike trail, which the
   // tiles name as `name`; the cut is the routable layers' all the same).
   filters[TRAIL_LABEL_LAYER_ID] = ["all", drawnAt(when), ...hidden, ["has", "trail_name"]];
-  // A sidewalk is left to the route (hiddenSidewalk).
-  const notSidewalk = ["!", hiddenSidewalk];
+  // A sidewalk is left to the route, but for a named trail's (hiddenSidewalk).
+  const notSidewalk = ["any", ["!", hiddenSidewalk], ["has", "trail_name"]];
   for (const tier of TIER_SHAPES) {
     const filter = ["all", drawnAt(when), ...hidden, alleyDrawn, openingViewKeeps, notSidewalk, ["==", tierAt(when), tier.tier]];
     // LTS 1's line and edge leave the surface-unknown trails to their own layers.
@@ -2207,7 +2290,7 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
     filters[`stress-${tier.tier}`] = own;
     filters[`stress-casing-${tier.tier}`] = own;
     if (tier.tier === 1) filters["stress-unknown"] = filters["stress-unknown-casing"] = [...filter, surfaceUnknown];
-    if (tier.dash && hasGapLayer(tier.tier)) filters[`stress-gap-${tier.tier}`] = filter;
+    if (tier.dash) filters[`stress-gap-${tier.tier}`] = filter;
     if (hasRingLayer(tier.tier)) filters[`stress-ring-${tier.tier}`] = [...filter, ["!=", ["get", "unpaved"], true]];
     filters[`stress-unpaved-${tier.tier}`] = [...filter, ["==", ["get", "unpaved"], true]];
     if (tier.tier < 5) {
@@ -2231,7 +2314,9 @@ function stressFiltersOf(when, showHighLanes, routableMtb) {
     //
     // 376, A: a trail whose surface is not mapped has none either (surfaceUnknown): it may be
     // either, and drawn like a paved path it read as one.
-    if (facility.facility === "path") filter.push(["!=", ["get", "unpaved"], true], ["!", surfaceUnknown]);
+    // Since 2026-12-24 (the owner's yes to the map look audit) a named one has the rails, its brown or grey line
+    // and dots inside them: the C&O towpath was fainter than the farm roads beside it.
+    if (facility.facility === "path") filter.push(railSurface);
     // A painted lane is not drawn on LTS 4 and Avoid unless the rider asked
     // (a missing tier counts as 0, which draws it, as a rating-less road
     // has no stress to be high). The tile's own tier: a road closed to cars
@@ -2288,7 +2373,7 @@ export function stressLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = c
     "source-layer": STRESS_TILE_LAYER,
     filter: filters[`stress-${tier.tier}`],
     layout: { "line-sort-key": drawPriority(when) },
-    paint: { ...linePaint(byUnpaved(tier.unpavedColor, tier.color, tier.gravelColor), tier.width, tier.tier >= BUSY_MIN_TIER, (zoom) => zoomedOutLine(tier, zoom)), ...(tier.dash ? { "line-dasharray": tier.dash } : {}) },
+    paint: { ...linePaint(byUnpaved(tier.unpavedColor, tier.color, tier.gravelColor), tier), ...(tier.dash ? { "line-dasharray": tier.dash } : {}) },
   }));
 }
 
@@ -2296,24 +2381,17 @@ export function stressLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = c
  * The surface-unknown trails (OWNER-DECISIONS 376, A): LTS 1's line and edge, both dashed
  * (UNKNOWN_SURFACE_DASH) so the line does not read as a solid, paved path, with no rails and
  * no dark continuous edge: the edge is the dashes' own, so a gap shows the base map. The
- * edge's dash is the line's in its own width, which differs from the line's at z10-11, so it
- * follows the zoom (`unknownEdgeDash`). A tier other than 1 is drawn as it is (an
+ * edge's dash is the line's in its own width, which differs from the line's by zoom, so it
+ * follows the zoom (`unknownEdgeDashByZoom`). A tier other than 1 is drawn as it is (an
  * override on a trail), by its own layers.
  */
-function unknownEdgeDash(tier, zoom) {
-  const line = zoom === null ? tier.width : zoomedOutLine(tier, zoom);
-  const casing = zoom === null ? casingWidth(tier) : zoomedOutCasing(tier, zoom);
-  return UNKNOWN_SURFACE_DASH.map((d) => (d * line) / casing);
-}
-
-/** The edge's dash by zoom, for the map: one per zoomed-out grade, then the full widths' (a "step", as the widths are). */
+/** The edge's dash by zoom, for the map: a step a whole zoom, whose width MapLibre measures a dash in. */
 export function unknownEdgeDashByZoom(tier) {
-  return [
-    "step",
-    ["zoom"],
-    ...zoomedOutStops((zoom) => ["literal", unknownEdgeDash(tier, zoom)]),
-    ["literal", unknownEdgeDash(tier, null)],
-  ];
+  const steps = ZOOMED_OUT_WIDTHS.slice(0, 8).flatMap((row) => {
+    const line = zoomedOutLine(tier, row);
+    return [row[0], ["literal", UNKNOWN_SURFACE_DASH.map((d) => (d * line) / (line + 2 * edgeAt(tier, row)))]];
+  });
+  return ["step", ["zoom"], ...steps.slice(1)];
 }
 
 export function unknownSurfaceLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = currentTiers()) {
@@ -2326,7 +2404,7 @@ export function unknownSurfaceLayers(sourceId = "stress", when = DEFAULT_WHEN, t
       source: sourceId,
       "source-layer": STRESS_TILE_LAYER,
       filter: filters["stress-unknown-casing"],
-      paint: { ...casingPaint(tier), "line-dasharray": unknownEdgeDashByZoom(tier) },
+      paint: { ...casingPaint(tier, when), "line-dasharray": unknownEdgeDashByZoom(tier) },
     },
     {
       id: "stress-unknown",
@@ -2334,7 +2412,7 @@ export function unknownSurfaceLayers(sourceId = "stress", when = DEFAULT_WHEN, t
       source: sourceId,
       "source-layer": STRESS_TILE_LAYER,
       filter: filters["stress-unknown"],
-      paint: { ...linePaint(tier.color, tier.width, false, (zoom) => zoomedOutLine(tier, zoom)), "line-dasharray": UNKNOWN_SURFACE_DASH },
+      paint: { ...linePaint(tier.color, tier), "line-dasharray": UNKNOWN_SURFACE_DASH },
     },
   ];
 }
@@ -2356,18 +2434,12 @@ export function unpavedWidth(tier) {
 }
 
 /**
- * The unpaved mark's width at z10 or z11: three fifths of the thinned line, so it
- * stays inside it, but never under ZOOMED_OUT_MIN_PX (the mark is the cue that
- * does not depend on colour: accessibility review SF1 of ZOOMED-TRAILS) and never
- * wider than it is from z12, so it does not shrink as the map zooms in.
+ * The mark's width by zoom: three fifths of the thinned line, so it stays inside it, but never under
+ * ZOOMED_OUT_MIN_PX (the mark is the cue that does not depend on color: accessibility review SF1 of
+ * ZOOMED-TRAILS) nor over `unpavedWidth`.
  */
-export function zoomedOutUnpavedWidth(tier, zoom) {
-  return Math.min(unpavedWidth(tier), Math.max(ZOOMED_OUT_MIN_PX, zoomedOutLine(tier, zoom) * 0.6));
-}
-
-/** The mark's width by zoom: thinned below FULL_WIDTH_MIN_ZOOM, `unpavedWidth` from it. */
 function unpavedWidthByZoom(tier) {
-  return ["step", ["zoom"], ...zoomedOutStops((zoom) => zoomedOutUnpavedWidth(tier, zoom)), unpavedWidth(tier)];
+  return smoothWidth((row) => Math.min(unpavedWidth(tier) * closeness(row), Math.max(ZOOMED_OUT_MIN_PX, zoomedOutLine(tier, row) * 0.6)));
 }
 
 export function unpavedLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = currentTiers()) {
@@ -2392,14 +2464,25 @@ export function unpavedLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = 
  * A tier's casing paint: the band under the line at full strength; where the
  * line is faint, a thin dark ring around it (FAINT) as the second cue.
  */
-function casingPaint(tier) {
+function casingPaint(tier, when) {
   const busy = tier.tier >= BUSY_MIN_TIER;
   const edge = faintEdgeColour(tier);
   const full = byUnpaved(tier.unpavedCasing, tier.casing, tier.gravelCasing);
   return {
     "line-color": byZoom(full, edge, busy, full),
-    "line-width": byZoom(casingWidth(tier), FAINT.edgePx, busy, 0, (zoom) => zoomedOutCasing(tier, zoom)),
-    "line-gap-width": byZoom(0, tier.width * FAINT.widthScale, busy),
+    // A busy road's is a ring at every zoom, half a pixel under its line, so one width grows into the next: the map
+    // blends a street's widths from one whole zoom to the next, and a band under the line was a blot halfway to a ring.
+    "line-width": widthByZoom(
+      (row) => {
+        if (busy) return edgeAt(tier, row) + closeness(row) / 2;
+        const width = (path) => zoomedOutLine(tier, row) + 2 * edgeAt(tier, row, path);
+        return tier.strong ? width() : ["case", hasPathRails(when), width(true), width()];
+      },
+      FAINT.edgePx,
+      busy,
+      tier.strong ? null : deadEndLine(tier) + 2 * DEAD_END.edgePx,
+    ),
+    "line-gap-width": widthByZoom((row) => (busy ? (tier.width - 1) * closeness(row) : 0), tier.width * FAINT.widthScale, busy),
     "line-opacity": byZoom(1, FAINT.edgeOpacity, busy),
   };
 }
@@ -2414,7 +2497,7 @@ export function stressCasingLayers(sourceId = "stress", when = DEFAULT_WHEN, tie
     "source-layer": STRESS_TILE_LAYER,
     filter: filters[`stress-casing-${tier.tier}`],
     layout: { "line-sort-key": drawPriority(when) },
-    paint: casingPaint(tier),
+    paint: casingPaint(tier, when),
   }));
 }
 
@@ -2461,7 +2544,7 @@ export function ringLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = cur
       filter: filters[`stress-ring-${tier.tier}`],
       paint: {
         "line-color": tier.ring ?? "rgba(0, 0, 0, 0)",
-        "line-width": ringWidth(tier),
+        "line-width": closeIn(ringWidth(tier)),
         "line-opacity": byZoom(1, 0, tier.tier >= BUSY_MIN_TIER),
       },
     }));
@@ -2520,6 +2603,8 @@ export function halfStep(tier, tiers = currentTiers()) {
       step: tier + 0.5,
       solid: true,
       color: lower.half.color,
+      // What its dash's gaps show: the lower level's gap line where it has one (2.5), else its own edge.
+      gap: hasGapLayer(tier) ? lower.gap : lower.half.casing,
       line: lower.color,
       width: lower.width,
       dash: lower.dash ?? SOLID_DASH,
@@ -2573,7 +2658,7 @@ export function halfRingLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers =
         filter: filters[`stress-half-ring-${tier.tier}`],
         paint: {
           "line-color": ring,
-          "line-width": half.outlineWidth + 2,
+          "line-width": closeIn(half.outlineWidth + 2),
           "line-opacity": byZoom(1, 0, tier.tier >= BUSY_MIN_TIER),
         },
       };
@@ -2587,6 +2672,9 @@ export function halfStepLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers =
     const half = halfStep(tier.tier, tiers);
     const busy = tier.tier >= BUSY_MIN_TIER;
     const outlineWidth = half.outlineWidth;
+    const opacity = busy ? byZoom(1, 0, true) : calmOpacity(tier, 0, 0);
+    // 2.5's edge leaves its middle open, so LTS 2's gap line shows between its dashes, not near-black beads (2026-12-24).
+    const open = half.solid && hasGapLayer(tier.tier);
     // A half step in its own colours is paved only: an unpaved one keeps its level's brown or grey and dots.
     const paved = (colour) => (half.solid ? ["case", ["==", ["get", "unpaved"], true], "rgba(0, 0, 0, 0)", colour] : colour);
     layers.push({
@@ -2598,8 +2686,9 @@ export function halfStepLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers =
       filter: filters[`stress-half-outline-${tier.tier}`],
       paint: {
         "line-color": half.outline ? paved(half.outline) : "rgba(0, 0, 0, 0)",
-        "line-width": outlineWidth,
-        "line-opacity": byZoom(1, 0, busy),
+        "line-width": closeIn(open ? (outlineWidth - half.width) / 2 : outlineWidth),
+        "line-gap-width": closeIn(open ? half.width : 0),
+        "line-opacity": opacity,
         "line-dasharray": half.solid ? SOLID_DASH : scaledDash(half.dash, half.width, outlineWidth),
       },
     });
@@ -2612,8 +2701,8 @@ export function halfStepLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers =
       filter: filters[`stress-half-${tier.tier}`],
       paint: {
         "line-color": paved(half.color),
-        "line-width": half.width,
-        "line-opacity": byZoom(1, 0, busy),
+        "line-width": closeIn(half.width),
+        "line-opacity": opacity,
         "line-dasharray": half.dash,
       },
     });
@@ -2656,7 +2745,9 @@ export function casingWidth(tier) {
  * map's, bottom first.
  */
 export const FACILITIES = [
-  { facility: "path", short: "Path", label: "Off-road", color: "#4c1d95", rail: 2.5, dash: null },
+  // Its `darkColor` (2026-12-24): the deep violet was 1.1:1 on the dark map. A pale violet, 5.7:1 or more there and 8.8
+  // CIEDE2000 or more from the route's blue, the protected and painted rails, Avoid and LTS 1 under every vision; #a78bfa is the route's blue to a deuteranope (0.3).
+  { facility: "path", short: "Path", label: "Off-road", color: "#4c1d95", darkColor: "#e6bdff", rail: 2.5, dash: null },
   // A beta tester, 2026-12-15: the violet-magenta rail (#a21caf, [0.3, 0.3]) read like Avoid's magenta and its fine
   // dash as a fuzz. A dark teal (16.4 CIEDE2000 from Avoid under every vision; 5.5 before) in longer curb blocks,
   // the route's own lane marks' [1.2, 0.8]; drawn 60%, so a path's solid rail still has the more ink.
@@ -2672,7 +2763,7 @@ export const FACILITIES = [
 
 /**
  * A rail's dashes zoomed out (z10-11), in line widths. The dashes are measured in the rails' whole width, which
- * is thinned there (ZOOMED_OUT_SCALE), so the protected lane's short posts shrank to about a pixel and the rail
+ * is thinned there (ZOOMED_OUT_WIDTHS), so the protected lane's short posts shrank to about a pixel and the rail
  * read as a fuzz along the line (the owner, 2026-10-23: "protected bike lanes tend to get a strange 'feathered
  * look'"). Zoomed out its posts are longer, so they still read as posts; the painted lane's dots keep their own.
  */
@@ -2682,7 +2773,7 @@ export const ZOOMED_OUT_FACILITY_DASH = { protected: [2, 1] };
 export function facilityDashByZoom(facility) {
   const out = ZOOMED_OUT_FACILITY_DASH[facility.facility];
   if (!out) return facility.dash;
-  return ["step", ["zoom"], ...zoomedOutStops(() => ["literal", out]), ["literal", facility.dash]];
+  return ["step", ["zoom"], ["literal", out], FULL_WIDTH_MIN_ZOOM, ["literal", facility.dash]];
 }
 
 /** A rail's colour on the map in use: its `darkColor` on the dark map where it has one, else its colour. */
@@ -3045,23 +3136,9 @@ export function facilityWidth(facility, tierWidth, casingExtra = CASING_EXTRA_PX
  * entry for (one added later) is drawn at LTS 1's width.
  */
 export function facilityWidthAt(facility, when = DEFAULT_WHEN, tiers = currentTiers()) {
-  const byTier = tiers.flatMap((tier) => [tier.tier, facilityWidth(facility, tier.width, tier.casingExtra, tier.strong)]);
-  const full = ["match", tierAt(when), ...byTier, facilityWidth(facility, tiers[0].width, tiers[0].casingExtra, tiers[0].strong)];
-  const thinned = (zoom) => {
-    const byTierOut = tiers.flatMap((tier) => [tier.tier, zoomedOutFacilityWidth(facility, tier, zoom)]);
-    return ["match", tierAt(when), ...byTierOut, zoomedOutFacilityWidth(facility, tiers[0], zoom)];
-  };
-  return ["step", ["zoom"], ...zoomedOutStops(thinned), full];
-}
-
-/**
- * A facility's rails at z10 or z11: the casing, and the rail's own thinned width
- * each side (ZOOMED_OUT_SCALE), never under ZOOMED_OUT_MIN_PX (a painted rail would
- * otherwise be 0.4 px at z10).
- */
-export function zoomedOutFacilityWidth(facility, tier, zoom) {
-  const rail = Math.max(ZOOMED_OUT_MIN_PX, railWidth(facility, tier.strong) * ZOOMED_OUT_SCALE[zoom].rail);
-  return zoomedOutCasing(tier, zoom) + 2 * rail;
+  const path = facility.facility === "path";
+  const width = (tier, row) => zoomedOutLine(tier, row) + 2 * (edgeAt(tier, row, path) + railAt(facility, tier, row));
+  return smoothWidth((row) => ["match", tierAt(when), ...tiers.flatMap((tier) => [tier.tier, width(tier, row)]), width(tiers[0], row)]);
 }
 
 /**

@@ -86,6 +86,7 @@ is also kept for the reports and as a feature for the decimal stress model
 from __future__ import annotations
 
 import functools
+import gzip
 import json
 import re
 from collections import defaultdict
@@ -134,6 +135,17 @@ DELDOT_AGENCY = "deldot"
 # West Virginia DOH's linear referencing layers (`Publication_LRS` 63 speed limit, 74
 # through lanes, 70 surface type), for the West Virginia area: every state and county route.
 WVDOH_AGENCY = "wvdoh"
+# The states from Pennsylvania to Maine, read through one table (`routemaker.state_layers`):
+# each DOT's own layers, and what each state reports to the federal HPMS file.
+CTDOT_AGENCY = "ctdot"
+MAINEDOT_AGENCY = "mainedot"
+NYSDOT_AGENCY = "nysdot"
+VTRANS_AGENCY = "vtrans"
+HPMS_AGENCY = "hpms"
+# The speed label of a limit a state reported and nobody says is posted (HPMS): read only
+# where no agency layer gives the way a posted one, and only where OSM has none (`overlay`).
+# HPMS lanes are held to the same (`WayFacts.lanes_reported`).
+REPORTED = "reported"
 # PennDOT records 55, the statutory default, on a segment with no posted limit, so a 55 on an
 # in-town street that is not a through highway is no posted figure (South Main Street, Centre
 # Avenue, Beech Street in Pittsburgh). It is left out there and OSM's `maxspeed` or the state's
@@ -181,6 +193,11 @@ ADAPTERS: dict[str, Adapter] = {
         # classes as VDOT's are until a spot check against OSM says the streets match.
         Adapter(DELDOT_AGENCY, state_roads_only=True),
         Adapter(WVDOH_AGENCY, state_roads_only=True),
+        Adapter(CTDOT_AGENCY, state_roads_only=True),
+        Adapter(MAINEDOT_AGENCY, state_roads_only=True),
+        Adapter(NYSDOT_AGENCY, state_roads_only=True),
+        Adapter(VTRANS_AGENCY, state_roads_only=True),
+        Adapter(HPMS_AGENCY, state_roads_only=True),
         # Named streets, never a freeway: `classed` keeps a motorway or trunk way from
         # taking a differently named local road's record, and an unnamed way takes none.
         Adapter(PENNDOT_LOCAL_AGENCY, classed=True, name_required=True),
@@ -1346,9 +1363,12 @@ WVDOH_SURFACES = {
     10.0: "concrete",
     99.0: "dirt",  # primitive
 }
-# A `ROUTE_ID` ending in a direction is one carriageway of a divided road (US 119's
-# `01201190000NB` and `...SB`, two lanes each) or one street of a one-way pair; one ending
-# in `00` is the whole road.
+# A `ROUTE_ID` ending in a direction is one carriageway of a divided road or one street of
+# a one-way pair; one ending in `00` is the whole road. Both directions' records repeat the
+# road's own figures: the lanes are the road's total (every interstate's NB and SB records
+# say 4 where I-79 is two lanes each way, 6 through Charleston), and the counts are the
+# road's both ways (I-64's EB and WB records near Charleston carry 93,500 and 75,900, the
+# 2025 and 2020 counts of the one road), so neither is doubled.
 WVDOH_CARRIAGEWAY = re.compile(r"^(.{11})(NB|SB|EB|WB)$")
 
 
@@ -1382,9 +1402,10 @@ def parse_wvdoh(properties: Mapping) -> RoadFacts | None:
     """One record of a WVDOH `Publication_LRS` layer as `RoadFacts`.
 
     * Speed limit (63): `SPEED_LIMIT_MPH`.
-    * Through lanes (74): `NUM_THROUGH_LANES`, one carriageway's on a record whose route
-      ends in a direction (`wvdoh_carriageway`), as PennDOT's one-way records are; both
-      directions together otherwise.
+    * Through lanes (74): `NUM_THROUGH_LANES`, both directions together, on a carriageway's
+      record (`wvdoh_carriageway`) as on the whole road's: each direction's record repeats
+      the road's total. An odd total reads up to the next even one, the count as recorded
+      kept as `composite`, as VDOT's undivided roads are.
     * Surface type (70): `SURFACE_TYPE` (`WVDOH_SURFACES`).
 
     A replaced or unplaced record (`wvdoh_current`) is left out. The block key is the
@@ -1403,10 +1424,7 @@ def parse_wvdoh(properties: Mapping) -> RoadFacts | None:
         count = _through_lanes(properties.get("NUM_THROUGH_LANES"))
         if count is None:
             return None
-        if wvdoh_carriageway(properties):
-            lanes = {"total": count * 2}
-        else:
-            lanes = {"total": count + count % 2, "composite": count}
+        lanes = {"total": count + count % 2, "composite": count}
         return RoadFacts(agency=WVDOH_AGENCY, lanes=lanes, block_key=key)
     if layer == "surface":
         surface = WVDOH_SURFACES.get(_float(properties.get("SURFACE_TYPE")))
@@ -1416,22 +1434,45 @@ def parse_wvdoh(properties: Mapping) -> RoadFacts | None:
     return None
 
 
+def wvdoh_placeholder_count(properties: Mapping) -> bool:
+    """Whether a WVDOH AADT record is a county's stand-in rather than a count: dated 2021,
+    `REAL_ESTIMATE` an empty string (null on the counted records) and no `PREVIOUS_AADT`.
+    1,765 such records in the 2026-12-22 fetch, nearly all county routes, carry one figure
+    per county (all 92 in Harrison say 2,600, all 88 in Kanawha 4,200, all 161 in Preston
+    550) or 10 and 20, whatever the road."""
+    return (
+        str(properties.get("AADT_YEAR") or "").strip() == "2021"
+        and properties.get("REAL_ESTIMATE") == ""
+        and properties.get("PREVIOUS_AADT") in (None, "")
+    )
+
+
 def wvdoh_count(
-    properties: Mapping, opposite: float | None = None
+    properties: Mapping, opposite: tuple[int, int | None] | None = None
 ) -> tuple[int, int | None] | None:
-    """A WVDOH AADT record's daily count both ways and its year (`AADT`, `AADT_YEAR`). One
-    carriageway's record (`wvdoh_carriageway`) counts its own direction, as PennDOT's do
-    (`penndot_count`): added to `opposite`, the other carriageway's count beside it, or
-    taken twice where there is none. US 119's NB and SB records over one stretch carry
-    1,600 and 1,000. None without a count, or for a replaced or unplaced record."""
-    if not wvdoh_current(properties):
+    """A WVDOH AADT record's daily count both ways and its year (`AADT`, `AADT_YEAR`). A
+    carriageway's record (`wvdoh_carriageway`) holds the road's count both ways, as the
+    whole road's does: US 119's NB and SB records over one stretch carry 1,600 (2025) and
+    1,000 (2020). `opposite` is the other direction's record beside it (its count and
+    year); where that is newer, this one is an older count of the same road and takes the
+    newer count and year, its own line kept: Logan County's US 119 SB record of 98,000
+    (2020, a slip for about 9,800) lies under NB's 9,600 to 10,600 of 2025. None without a
+    count, for a county's stand-in (`wvdoh_placeholder_count`), or for a replaced or
+    unplaced record."""
+    if not wvdoh_current(properties) or wvdoh_placeholder_count(properties):
         return None
     count = _int(properties.get("AADT"))
     if not count or count <= 0:
         return None
-    if wvdoh_carriageway(properties):
-        count += round(opposite) if opposite is not None else count
-    return count, _int(properties.get("AADT_YEAR"))
+    year = _int(properties.get("AADT_YEAR"))
+    if (
+        opposite is not None
+        and opposite[1] is not None
+        and wvdoh_carriageway(properties)
+        and (year is None or opposite[1] > year)
+    ):
+        return int(opposite[0]), int(opposite[1])
+    return count, year
 
 
 def _feature_lines(geometry: Mapping | None) -> Iterator[list]:
@@ -1453,7 +1494,8 @@ def iter_features(path: str | Path, chunk_bytes: int = 1 << 22) -> Iterator[dict
     decoder = json.JSONDecoder()
     buffer = ""
     started = False
-    with open(path, encoding="utf-8") as handle:
+    opener = gzip.open if Path(path).suffix == ".gz" else open
+    with opener(path, "rt", encoding="utf-8") as handle:
         while True:
             data = handle.read(chunk_bytes)
             buffer += data
@@ -1466,16 +1508,16 @@ def iter_features(path: str | Path, chunk_bytes: int = 1 << 22) -> Iterator[dict
                     continue
                 buffer = buffer[at + 1 :]
                 started = True
+            at = 0
             while True:
-                buffer = buffer.lstrip(" \n\r\t,")
-                if not buffer:
-                    break
+                while at < len(buffer) and buffer[at] in " \n\r\t,":
+                    at += 1
                 try:
-                    feature, end = decoder.raw_decode(buffer)
+                    feature, at = decoder.raw_decode(buffer, at)
                 except ValueError:
                     break  # the feature continues in the next chunk
                 yield feature
-                buffer = buffer[end:]
+            buffer = buffer[at:]
             if not data:
                 return
 
@@ -1644,6 +1686,8 @@ class WayFacts:
     # The busiest direction's through lanes on any block, direction unknown.
     lanes_per_direction: int | None = None
     lanes_by_direction: dict[str, int] = field(default_factory=dict)
+    # The lanes are the federal file's only (HPMS), so they fill a gap in OSM's.
+    lanes_reported: bool = False
     # Through lanes in the way's own digitising direction and against it, where
     # the matcher knows which way the way runs along each block; None where it
     # does not or a block records no lanes for that direction.
@@ -1883,7 +1927,11 @@ def composite_lanes(facts: WayFacts) -> int | None:
     `composite`), as recorded; None where any block records lanes by direction,
     by carriageway, or none. On a way OSM maps one-way with no opposite
     carriageway beside it, the way is the whole road and this is its lanes."""
-    counts = [f.lanes.get("composite") for f in facts.block_facts]
+    counts = [
+        f.lanes.get("composite")
+        for f in facts.block_facts
+        if (f.agency == HPMS_AGENCY) == facts.lanes_reported
+    ]
     if not counts or not all(counts):
         return None
     return max(counts)
@@ -2031,6 +2079,15 @@ def aggregate(
         for label, mph in f.speed_mph.items():
             speeds[label] = max(speeds.get(label, 0), mph)
 
+    # A reported speed speaks only where nothing posted does.
+    posted = {label: mph for label, mph in speeds.items() if label != REPORTED} or speeds
+
+    # So do the federal file's lanes, only where no agency's own record has any.
+    reported = [f for f in facts if f.agency == HPMS_AGENCY]
+    lanes_reported = bool(reported) and not any(f.lanes for f in facts if f not in reported)
+    if reported and not lanes_reported:
+        facts = [replace(f, lanes={}) if f.agency == HPMS_AGENCY else f for f in facts]
+
     lanes: dict[str, int] = {}
     for f in facts:
         for label, count in f.lanes.items():
@@ -2119,14 +2176,16 @@ def aggregate(
     )
 
     return WayFacts(
-        agency=facts[0].agency,
+        # The federal file only where no agency's own record lies along the way.
+        agency=next((f.agency for f in facts if f.agency != HPMS_AGENCY), HPMS_AGENCY),
         blocks=tuple(entry[0] for entry in blocks),
         alongs=tuple(alongs),
-        speed_mph=max(speeds.values()) if speeds else None,
+        speed_mph=max(posted.values()) if posted else None,
         speed_withheld_mph=max(withheld_speeds) if withheld_speeds else None,
-        speed_by_direction=speeds,
+        speed_by_direction=posted,
         lanes_per_direction=per_direction,
         lanes_by_direction=lanes,
+        lanes_reported=lanes_reported,
         lanes_forward=max(forward) if direction_known and forward else None,
         lanes_backward=max(backward) if direction_known and backward else None,
         one_way=one_way,
@@ -2674,9 +2733,11 @@ def overlay(
     ):
         agency_speed = None
         disagreements.append("maxspeed: PennDOT 55 read as its unposted default")
-    if agency_speed is not None and not (agency in SPEED_FILLS_ONLY and osm_speed):
+    reported = set(facts.speed_by_direction) == {REPORTED}
+    fills_only = agency in SPEED_FILLS_ONLY or reported
+    if agency_speed is not None and not (fills_only and osm_speed):
         out["maxspeed"] = f"{agency_speed} mph"
-        sources["maxspeed"] = agency
+        sources["maxspeed"] = HPMS_AGENCY if reported else agency
     else:
         sources["maxspeed"] = SOURCE_OSM if osm_speed else SOURCE_DEFAULT
         if agency_speed is not None and osm_speed != f"{agency_speed} mph":
@@ -2702,7 +2763,17 @@ def overlay(
     )
     # A side lane is an OSM one-way that C4 leaves one-way.
     side = side_lane
-    if facts.lanes_per_direction and not is_link(tags) and not one_direction_only and not side:
+    # The federal file's lanes fill a gap only, as its speeds do.
+    osm_lanes = facts.lanes_reported and any(
+        key in out for key in ("lanes", "lanes:forward", "lanes:backward")
+    )
+    if (
+        facts.lanes_per_direction
+        and not is_link(tags)
+        and not one_direction_only
+        and not side
+        and not osm_lanes
+    ):
         per = facts.lanes_per_direction
         for key in ("lanes", "lanes:forward", "lanes:backward"):
             out.pop(key, None)
@@ -2715,7 +2786,7 @@ def overlay(
         else:
             out["lanes:forward"] = str(facts.lanes_forward or per)
             out["lanes:backward"] = str(facts.lanes_backward or per)
-        sources["lanes"] = agency
+        sources["lanes"] = HPMS_AGENCY if facts.lanes_reported else agency
     else:
         has_lanes = any(key in out for key in ("lanes", "lanes:forward", "lanes:backward"))
         sources["lanes"] = SOURCE_OSM if has_lanes else SOURCE_DEFAULT

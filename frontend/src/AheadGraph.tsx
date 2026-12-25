@@ -65,6 +65,7 @@ import { units } from "./lib/units.ts";
 import { trailRock } from "./lib/trailRocks.ts";
 import type { NoteIcon } from "./lib/routeNotes.ts";
 import { useIconStyle } from "./app/iconArt.tsx";
+import { useStressStyle } from "./useStressStyle.ts";
 
 /** The drawing's width, in viewBox units (about pixels on a phone), at the usual text size; larger text draws the same
  *  in a narrower box, so every word and mark grows with it (the v0.19.0 release review: the graph's text stayed 11 to
@@ -190,6 +191,8 @@ export function AheadGraph({ views, route, cues, stopIcon, youM, lengthM, riders
   }, []);
   // Read once per Large text change, not each render.
   const width = useMemo(() => Math.round(W / textZoom(large)), [large]);
+  // The ribbon's and rails' colours follow the palette and the dark map.
+  const style = useStressStyle();
   // Redrawn each 10 m, not each fix.
   const step = Math.floor(youM / 10) * 10;
   const ridersKey = ridersAlong.map((m) => Math.round(m / 10)).join(",");
@@ -318,7 +321,7 @@ export function AheadGraph({ views, route, cues, stopIcon, youM, lengthM, riders
       base: drawn.length ? at - GAP : strip,
     };
   // The units in use too: switched during a ride (lib/units.ts switchUnitsInRide), the heights and sentences follow.
-  }, [views, route, w, width, budget, unit, units()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [views, route, w, width, budget, unit, units(), style]); // eslint-disable-line react-hooks/exhaustive-deps
   const { base } = panels;
   const untold = !panels.note && panels.any ? panels.unseen.join(",") : "";
   // Told once it has held a few seconds: not for the moment a note in the panel (finding your place, a weak fix) takes
