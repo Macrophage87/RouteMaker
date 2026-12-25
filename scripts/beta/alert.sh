@@ -77,6 +77,7 @@
 # DATA_ROOT and RM_STATE), RM_ALERT_API_KILLS (3 api workers killed or timed out in an hour),
 # RM_ALERT_WATCH_MIN (30: the heartbeat pings only if a watch finished this recently),
 # RM_ALERT_DEPLOY_MIN (120: that limit while a deploy pass makes the watch stand aside),
+# RM_ALERT_LOCK_WAIT_S (60: how long a watch waits for the lock; our default, unmeasured),
 # RM_ALERT_DAILY_RUNS (100 watch runs in a day; fewer makes the daily post say ATTENTION).
 set -uo pipefail
 export LC_ALL=C
@@ -278,8 +279,10 @@ cmd_watch() {
 	# for the next timer tick).
 	if [ -f "$cd_dir/lock" ]; then
 		exec 9<"$cd_dir/lock"
-		# Noted, so the heartbeat can tell a watch that stood aside from one that stopped.
-		flock -n 9 || { note_event watch-skipped 1; echo "alert: a deploy pass is running; skipped"; return 0; }
+		# The router check (every 2 minutes) and an idle agent pass hold it for seconds: waited out.
+		# Only a longer hold, a deploy, is stood aside for, and noted, so the heartbeat can tell a
+		# watch that stood aside from one that stopped.
+		flock -w "${RM_ALERT_LOCK_WAIT_S:-60}" 9 || { note_event watch-skipped 1; echo "alert: a deploy pass is running; skipped"; return 0; }
 	fi
 	local trails=--trails
 	[ "${RM_ALERT_TRAILS:-1}" = 1 ] || trails=""
