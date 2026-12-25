@@ -144,6 +144,7 @@ VTRANS_AGENCY = "vtrans"
 HPMS_AGENCY = "hpms"
 # The speed label of a limit a state reported and nobody says is posted (HPMS): read only
 # where no agency layer gives the way a posted one, and only where OSM has none (`overlay`).
+# HPMS lanes are held to the same (`WayFacts.lanes_reported`).
 REPORTED = "reported"
 # PennDOT records 55, the statutory default, on a segment with no posted limit, so a 55 on an
 # in-town street that is not a through highway is no posted figure (South Main Street, Centre
@@ -1661,6 +1662,8 @@ class WayFacts:
     # The busiest direction's through lanes on any block, direction unknown.
     lanes_per_direction: int | None = None
     lanes_by_direction: dict[str, int] = field(default_factory=dict)
+    # The lanes are the federal file's only (HPMS), so they fill a gap in OSM's.
+    lanes_reported: bool = False
     # Through lanes in the way's own digitising direction and against it, where
     # the matcher knows which way the way runs along each block; None where it
     # does not or a block records no lanes for that direction.
@@ -1900,7 +1903,11 @@ def composite_lanes(facts: WayFacts) -> int | None:
     `composite`), as recorded; None where any block records lanes by direction,
     by carriageway, or none. On a way OSM maps one-way with no opposite
     carriageway beside it, the way is the whole road and this is its lanes."""
-    counts = [f.lanes.get("composite") for f in facts.block_facts]
+    counts = [
+        f.lanes.get("composite")
+        for f in facts.block_facts
+        if (f.agency == HPMS_AGENCY) == facts.lanes_reported
+    ]
     if not counts or not all(counts):
         return None
     return max(counts)
@@ -2051,6 +2058,12 @@ def aggregate(
     # A reported speed speaks only where nothing posted does.
     posted = {label: mph for label, mph in speeds.items() if label != REPORTED} or speeds
 
+    # So do the federal file's lanes, only where no agency's own record has any.
+    reported = [f for f in facts if f.agency == HPMS_AGENCY]
+    lanes_reported = bool(reported) and not any(f.lanes for f in facts if f not in reported)
+    if reported and not lanes_reported:
+        facts = [replace(f, lanes={}) if f.agency == HPMS_AGENCY else f for f in facts]
+
     lanes: dict[str, int] = {}
     for f in facts:
         for label, count in f.lanes.items():
@@ -2139,7 +2152,8 @@ def aggregate(
     )
 
     return WayFacts(
-        agency=facts[0].agency,
+        # The federal file only where no agency's own record lies along the way.
+        agency=next((f.agency for f in facts if f.agency != HPMS_AGENCY), HPMS_AGENCY),
         blocks=tuple(entry[0] for entry in blocks),
         alongs=tuple(alongs),
         speed_mph=max(posted.values()) if posted else None,
@@ -2147,6 +2161,7 @@ def aggregate(
         speed_by_direction=posted,
         lanes_per_direction=per_direction,
         lanes_by_direction=lanes,
+        lanes_reported=lanes_reported,
         lanes_forward=max(forward) if direction_known and forward else None,
         lanes_backward=max(backward) if direction_known and backward else None,
         one_way=one_way,
@@ -2724,7 +2739,17 @@ def overlay(
     )
     # A side lane is an OSM one-way that C4 leaves one-way.
     side = side_lane
-    if facts.lanes_per_direction and not is_link(tags) and not one_direction_only and not side:
+    # The federal file's lanes fill a gap only, as its speeds do.
+    osm_lanes = facts.lanes_reported and any(
+        key in out for key in ("lanes", "lanes:forward", "lanes:backward")
+    )
+    if (
+        facts.lanes_per_direction
+        and not is_link(tags)
+        and not one_direction_only
+        and not side
+        and not osm_lanes
+    ):
         per = facts.lanes_per_direction
         for key in ("lanes", "lanes:forward", "lanes:backward"):
             out.pop(key, None)
@@ -2737,7 +2762,7 @@ def overlay(
         else:
             out["lanes:forward"] = str(facts.lanes_forward or per)
             out["lanes:backward"] = str(facts.lanes_backward or per)
-        sources["lanes"] = agency
+        sources["lanes"] = HPMS_AGENCY if facts.lanes_reported else agency
     else:
         has_lanes = any(key in out for key in ("lanes", "lanes:forward", "lanes:backward"))
         sources["lanes"] = SOURCE_OSM if has_lanes else SOURCE_DEFAULT

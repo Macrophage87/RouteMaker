@@ -91,10 +91,10 @@ LICENCE_CONFIRMED = {
     # disclaimer only, as VDOT's traffic volume already read (the owner sent it,
     # 2026-10-19).
     "vdot": True,
-    # Connecticut's open data: "for informational purposes only", no warranty, no other rule.
-    "ctdot": True,
-    # No terms are stated for these (docs/SOURCES.md, "State road layers, Pennsylvania to
-    # Maine"): the owner to confirm each, then True.
+    # The owner to confirm each, then True (docs/SOURCES.md, "State road layers, Pennsylvania
+    # to Maine"). Connecticut's data is "for informational purposes only", at the user's own
+    # risk; no terms are stated for the other four.
+    "ctdot": False,
     "penndot": False,
     "penndot-2021": False,
     "vtrans": False,

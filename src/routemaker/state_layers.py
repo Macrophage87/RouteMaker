@@ -67,8 +67,19 @@ class Layer:
     # figure is: 2, one side's, taken twice; 1, the whole road's; 0, unknown, left unread.
     side: Callable[[Props], tuple[str, str] | None] | None = None
     alone: Callable[[Props], int] = lambda p: 2
+    # (the street, the record's road code): a street divided under two codes has a record a
+    # side that nothing else marks, so one with the other beside it is left unread. The two
+    # sides of a route are paired only on one street: on two, each is a one-way street.
+    street: Callable[[Props], tuple[str, str] | None] = lambda p: None
+    # The counter a figure is from. One on both sides of a road may be either side's half or
+    # the whole road's repeated, so neither is read.
+    station: str | None = None
     # Terms the owner has not accepted: installed only with `--accept-terms`.
     terms: str | None = None
+
+
+# The layer's own page states no terms.
+UNSTATED = "the agency states no terms for it, and the owner has not confirmed its use"
 
 
 def _text(value: object) -> str:
@@ -141,7 +152,9 @@ def _ny_lanes(properties: Props) -> dict[str, int]:
     return two_way(primary + reverse) if side == "0" and primary and reverse else {}
 
 
-# -- New Hampshire, Vermont and Maine: which side of a divided road a count is
+# -- New Hampshire, Vermont and Maine: which side of a divided road a count is. With no other
+# side beside it, only an interstate's is taken twice: on other roads a side alone is as often
+# the whole road's figure (the Spaulding Turnpike) or a one-way street's (Union St, Rockland).
 
 
 def _nh_side(properties: Props) -> tuple[str, str] | None:
@@ -151,6 +164,10 @@ def _nh_side(properties: Props) -> tuple[str, str] | None:
         return None
     route = _text(properties.get("route_id"))[:-1]
     return route, "S" if "Non-Inventory" in kind else "N"
+
+
+def _nh_alone(properties: Props) -> int:
+    return 2 if _text(properties.get("street")).startswith("Interstate") else 0
 
 
 def _vt_side(properties: Props) -> tuple[str, str] | None:
@@ -168,29 +185,43 @@ VT_ONE_WAY_STATION = re.compile(r"[-_][NSEW]B(-|$)")
 def _vt_alone(properties: Props) -> int:
     """The layer also holds a few whole-road figures (US 7 at Clarendon), told by a station that
     names no direction."""
+    route = _text(properties.get("ETE_ID"))
+    if route.startswith("I"):
+        return 2
     one_way = VT_ONE_WAY_STATION.search(_text(properties.get("ATRStation")))
-    return 2 if one_way or "-" in _text(properties.get("ETE_ID")) else 1
+    return 0 if one_way or "-" in route else 1
 
 
-def _me_other_side(properties: Props) -> bool:
-    """Whether a route code is the southbound or westbound side's: `0202S`, `0495W`."""
-    return _text(properties.get("prirtecode"))[-1:] in ("S", "W")
+def _me_side(properties: Props) -> tuple[str, str]:
+    """A route's other side has a direction at the end of its code: `0202S` beside `0202X`,
+    `025BE` beside `0025B`. Where both sides have one (`0195E`, `0195W`), east is the main."""
+    code = _text(properties.get("prirtecode"))
+    other = code[-1:] in ("N", "S", "E", "W") and _me_bound(properties) not in ("NB", "EB")
+    return code.rstrip("NSEWX").lstrip("0"), "S" if other else "N"
+
+
+def _me_bound(properties: Props) -> str:
+    """The direction a route's name gives one side of it (`US 202 SB`), or ""."""
+    last = _text(properties.get("prirtename"))[-3:]
+    return last[1:] if last in (" NB", " SB", " EB", " WB") else ""
 
 
 def _me_alone(properties: Props) -> int:
-    """`US 202 SB` is one side of a divided road; `ST RTE 22S` may be a one-way or a two-way
-    street; and a route in its main direction alone is a two-way road."""
-    if not _me_other_side(properties):
-        return 1
-    return 2 if _text(properties.get("prirtename"))[-3:] in (" SB", " WB") else 0
+    """`ST RTE 22S` may be a one-way or a two-way street; a route in its main direction alone is
+    a two-way road."""
+    if _text(properties.get("prirtename")).startswith("INT "):
+        return 2
+    return 0 if _me_bound(properties) or _me_side(properties)[1] == "S" else 1
 
 
-def _me_side(properties: Props) -> tuple[str, str] | None:
-    code = _text(properties.get("prirtecode"))
-    if code.isdigit():  # a town road's number: never divided
-        return None
-    route = (code[:-1] if code[-1:] in ("S", "W", "N", "E", "X") else code).lstrip("0")
-    return route, "S" if _me_other_side(properties) else "N"
+# What tells the sides of one street apart in its name: `N WASHINGTON ST`, `BROADWAY WB`.
+ME_STREET_SIDE = re.compile(r"^[NSEW] | [NSEW]B$")
+
+
+def _me_street(properties: Props) -> tuple[str, str] | None:
+    street = ME_STREET_SIDE.sub("", _text(properties.get("strtname")))
+    town = _text(properties.get("townname"))
+    return (f"{street}, {town}", _text(properties.get("prirtecode"))) if street else None
 
 
 ROADS: dict[str, Layer] = {
@@ -225,17 +256,22 @@ ROADS: dict[str, Layer] = {
         year="AADT_AADT_YEAR",
         counted=lambda p: p.get("AADT_IIT_X_SECT") == "COMB",
     ),
-    # Vermont. A school or seasonal zone is not the everyday limit. Status A is a count, E one
-    # grown from a count of the section in the last six years (its year not given); the others
-    # are averages of neighbors or class defaults.
+    # Vermont. A speed with no certificate is a filled default (each of the 3,012 equals
+    # `SPEED_LIMIT_DEFAULT`), and a school or seasonal zone is not the everyday limit. Status A
+    # is a count, E one grown from a count of the section in the last six years (its year not
+    # given); the others are averages of neighbors or class defaults.
     "vtrans-speed": Layer(
         VTRANS_AGENCY,
         speed="SPEED_LIMIT",
-        posted=lambda p: not _text(p.get("RECURRENT_SPEED_ZONE")),
+        posted=lambda p: bool(_text(p.get("CERT_NO"))) and not _text(p.get("RECURRENT_SPEED_ZONE")),
         key="TWN_LR",
+        terms=UNSTATED,
     ),
     "vtrans-aadt-other": Layer(
-        VTRANS_AGENCY, count="AADT", counted=lambda p: p.get("Status") in ("A", "E")
+        VTRANS_AGENCY,
+        count="AADT",
+        counted=lambda p: p.get("Status") in ("A", "E"),
+        terms=UNSTATED,
     ),
     "vtrans-aadt-limited": Layer(
         VTRANS_AGENCY,
@@ -243,6 +279,7 @@ ROADS: dict[str, Layer] = {
         counted=lambda p: p.get("Status") in ("A", "E"),
         side=_vt_side,
         alone=_vt_alone,
+        terms=UNSTATED,
     ),
     # New Hampshire: the estimates repeat (93 a day on 21,614 local segments). `aadt_curr_year`
     # is the year the figure was brought up to, not the year counted, so it is not read.
@@ -251,6 +288,9 @@ ROADS: dict[str, Layer] = {
         count="aadt",
         counted=lambda p: _text(p.get("aadt_source")).startswith("State or Local - Actual Count"),
         side=_nh_side,
+        alone=_nh_alone,
+        station="counter_id",
+        terms=UNSTATED,
     ),
     # Maine: an unposted road has no speed; `aadt_type` E is an estimate.
     "mainedot-roads": Layer(
@@ -262,6 +302,8 @@ ROADS: dict[str, Layer] = {
         counted=lambda p: p.get("aadt_type") == "A",
         side=_me_side,
         alone=_me_alone,
+        street=_me_street,
+        terms=UNSTATED,
     ),
     # The states' own reports to the federal government: lanes on the main roads, and speeds.
     **{f"hpms-{state}": Layer(HPMS_AGENCY) for state in "nj ny ct ri ma vt nh me".split()},
@@ -364,8 +406,8 @@ def _hpms_speed(state: str, section: Props) -> int | None:
 
 def hpms_facts(state: str, section: Props) -> RoadFacts | None:
     """One federal section as `RoadFacts`, or None. Local roads (class 7) are left out: their
-    lanes and speeds are figures filled in for a whole class. A speed is `REPORTED`: it fills
-    a gap in OSM's and never replaces a posted one."""
+    lanes and speeds are figures filled in for a whole class. Both only fill a gap: a speed is
+    `REPORTED`, and `agency_roads.aggregate` marks lanes that only these sections give."""
     kind = _text(section.get("facility_type"))
     if kind in hpms.FACILITY_TYPES_OUT:
         return None

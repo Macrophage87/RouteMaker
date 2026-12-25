@@ -863,6 +863,40 @@ def state_road_rows(path: Path):
 STATE_OTHER_SIDE_M = 200.0
 
 
+# How near two lines of one street under different road codes run to be its two sides. Our
+# default: Russell Street in Lewiston is 10 m apart, and 45 m takes in a planted median.
+STATE_SAME_STREET_M = 45.0
+
+
+def beside_same_street(features: Sequence, street) -> set[int]:
+    """The positions in `features` of the lines that run, for PENNDOT_PAIR_SHARE of their
+    length, beside a line of the same street under another code (`state_layers.Layer.street`)."""
+    from shapely import affinity
+
+    streets: dict[str, list[tuple[int, str, object]]] = {}
+    for number, (geometry, properties) in enumerate(features):
+        named = street(properties)
+        if named and not geometry.is_empty:
+            streets.setdefault(named[0], []).append((number, named[1], geometry))
+    found = set()
+    for lines in streets.values():
+        if len({code for _n, code, _g in lines}) < 2:
+            continue
+        scale = 111_320 * math.cos(math.radians(lines[0][2].centroid.y))
+        lines = [
+            (n, code, affinity.scale(g, scale, 110_574, origin=(0, 0))) for n, code, g in lines
+        ]
+        for number, code, line in lines:
+            beside = sum(
+                line.intersection(other.buffer(STATE_SAME_STREET_M, cap_style="flat")).length
+                for _n, other_code, other in lines
+                if other_code != code and line.distance(other) <= STATE_SAME_STREET_M
+            )
+            if beside >= PENNDOT_PAIR_SHARE * line.length:
+                found.add(number)
+    return found
+
+
 def state_volume_rows(path: Path) -> list[dict]:
     """`volume.json` rows from one state layer that holds counts: both directions together,
     real counts only (`routemaker.state_layers.both_ways`)."""
@@ -880,9 +914,19 @@ def state_volume_rows(path: Path) -> list[dict]:
 
     def carriageway(properties):
         side = layer.side(properties)
-        return (*side, float(state_layers.count_of(name, properties))) if side else None
+        if not side:
+            return None
+        named = layer.street(properties) if layer.alone(properties) != 2 else None
+        route = f"{side[0]} {named[0]}" if named else side[0]
+        return route, side[1], float(state_layers.count_of(name, properties))
 
     opposite = penndot_opposite_counts(features, carriageway) if layer.side else {}
+    divided = beside_same_street(features, layer.street)
+    counted_sides: dict[str, set] = {}
+    for _geometry, properties in features if layer.station else ():
+        side, station = layer.side(properties), properties.get(layer.station)
+        if side and station:
+            counted_sides.setdefault(station, set()).add(side[1])
     # The southbound and westbound lines by route, for a record in the main direction that has
     # none beside it: near one, it may still be one side.
     others: dict[str, list] = {}
@@ -909,6 +953,14 @@ def state_volume_rows(path: Path) -> list[dict]:
         # NHDOT's layer has no OBJECTID.
         object_id = properties.get("OBJECTID", properties.get("unique_id", number))
         known = opposite.get(number)
+        shared = (
+            layer.station
+            and layer.side(properties)
+            and len(counted_sides.get(properties.get(layer.station), ())) > 1
+        )
+        if shared or (known is None and number in divided):
+            skipped += 1
+            continue
         count = state_layers.both_ways(
             name,
             properties,
@@ -933,7 +985,7 @@ def state_volume_rows(path: Path) -> list[dict]:
                     "year": count[1],
                 }
             )
-    print(f"  {path}: {len(rows)} count lines; {skipped} figures not read (not a real count)")
+    print(f"  {path}: {len(rows)} count lines; {skipped} not read (no real count, or one side's)")
     return rows
 
 
@@ -1238,6 +1290,10 @@ def main(argv: list[str] | None = None) -> int:
             state_counts.append(path)
         if layer and (layer.speed or layer.parse or name.startswith("hpms-")):
             state_roads.append(path)
+    # Said before anything is written: a run with these names dozens of files.
+    missing = [p for p in (*inputs, *args.volume, *args.hpms) if p and not p.exists()]
+    if args.state_layer and missing:
+        parser.error("no such file: " + ", ".join(map(str, missing)))
     if len(set(slugs)) != len(slugs):
         parser.error("a --state-layer is given twice")
     if any(name.startswith("penndot-road") for name in slugs) and (

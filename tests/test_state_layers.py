@@ -25,6 +25,8 @@ ROAD = [[-72.0, 42.0], [-72.0, 42.01]]
 # The other side of a divided road, about 25 m west, and one about 125 m west.
 BESIDE = [[-72.0003, 42.0], [-72.0003, 42.01]]
 APART = [[-72.0015, 42.0], [-72.0015, 42.01]]
+# The road going on past its end.
+ON = [[-72.0, 42.01], [-72.0, 42.02]]
 
 
 def feature(line, kind="LineString", **properties) -> dict:
@@ -52,7 +54,8 @@ def installed(tmp_path, name: str) -> list[dict]:
 
 
 def counts(tmp_path, name: str, *features: dict) -> list[tuple[int, int | None]]:
-    done = install(tmp_path, "--state-layer", layer(tmp_path, name, *features))
+    accept = ["--accept-terms", name] if S.ROADS[name].terms else []
+    done = install(tmp_path, "--state-layer", layer(tmp_path, name, *features), *accept)
     assert "wrote" in done.stdout, done.stderr
     return [(row["aadt"], row["year"]) for row in installed(tmp_path, "volume.json")]
 
@@ -93,8 +96,13 @@ def test_a_speed_is_read_only_where_its_record_says_it_is_posted() -> None:
 
     assert speed("mainedot-roads", speed_lim=45, speedsrc="Posted") == 45
     assert speed("mainedot-roads", speed_lim=45, speedsrc="Unposted") is None
-    assert speed("vtrans-speed", SPEED_LIMIT=40) == 40
-    assert speed("vtrans-speed", SPEED_LIMIT=25, RECURRENT_SPEED_ZONE="School Zone") is None
+    signed = {"CERT_NO": "100729-04"}
+    assert speed("vtrans-speed", SPEED_LIMIT=40, **signed) == 40
+    # Without a speed certificate the limit is VTrans' own default, filled in.
+    assert speed("vtrans-speed", SPEED_LIMIT=50, SPEED_LIMIT_DEFAULT=50) is None
+    assert speed("vtrans-speed", SPEED_LIMIT=50, CERT_NO=" ") is None
+    zone = {"RECURRENT_SPEED_ZONE": "School Zone"}
+    assert speed("vtrans-speed", SPEED_LIMIT=25, **zone, **signed) is None
     assert speed("vtrans-speed", SPEED_LIMIT=None, SPEED_LIMIT_DEFAULT=50) is None
     assert speed("ctdot-speed", SpeedLimit=30) == 30
     town = {"Roadway_Type": "Road", "Functional_Class": "17-Urban Major Collector"}
@@ -144,7 +152,32 @@ def test_a_reported_speed_only_fills_a_gap_and_yields_to_a_posted_one() -> None:
     assert both.tags["maxspeed"] == "30 mph"
 
 
+def test_speed_and_lanes_are_each_credited_to_the_record_that_gave_them() -> None:
+    federal = S.hpms_facts("ct", section(speed_limit="45", through_lanes="4"))
+    posted = S.road_facts("ctdot-speed", {"SpeedLimit": 30})
+    for order in ((federal, posted), (posted, federal)):
+        found = overlaid(_Way(highway="secondary"), *order)
+        assert (found.tags["maxspeed"], found.sources["maxspeed"]) == ("30 mph", "ctdot")
+        assert (found.tags["lanes:forward"], found.sources["lanes"]) == ("2", "hpms")
+
+
 # -- lanes
+
+
+def test_federal_lanes_only_fill_a_gap_and_yield_to_a_states() -> None:
+    federal = S.hpms_facts("ny", section(through_lanes="6"))
+    record = {"Direction": "0", "Roadway_Type": "Route"}
+    record |= {"Travel_Lanes_Pr_Dir": 2, "Travel_Lanes_NonPr_Dir": 2}
+    state = S.road_facts("nysdot-roadway", record)
+    tagged = overlaid(_Way(highway="secondary", lanes="2"), federal)
+    assert (tagged.tags["lanes"], tagged.sources["lanes"]) == ("2", "osm")
+    assert "lanes:forward" not in tagged.tags
+    both = overlaid(_Way(highway="secondary", lanes="2"), federal, state)
+    assert (both.tags["lanes:forward"], both.sources["lanes"]) == ("2", "nysdot")
+    # A one-way street alone is the whole road, whoever gave its speed.
+    street = _Way(highway="secondary", oneway="yes")
+    posted = S.road_facts("ctdot-speed", {"SpeedLimit": 30})
+    assert overlaid(street, posted, S.hpms_facts("ct", section())).tags["lanes"] == "4"
 
 
 def test_lanes_are_read_by_side() -> None:
@@ -198,15 +231,24 @@ def test_vermonts_limited_access_sides_are_added(tmp_path) -> None:
         "vtrans-aadt-limited",
         side(ROAD, "I089", 1000, "I089-NB-1-1"),
         side(BESIDE, "I089-S", 1200, "I089-SB-1-1"),
-        side(ROAD, "I091", 500, "C026_NB"),  # alone: taken twice
+        side(ROAD, "I091", 500, "C026_NB"),  # an interstate's side alone: taken twice
+        side(ROAD, "V289", 600, "S6D061_NB"),  # another road's: unread
         side(ROAD, "U007", 9000, "31120757-S"),  # the whole road's
         side(ROAD, "U004", 700, "X", status="H"),  # an average of its neighbors
     ) == [(2200, None), (2200, None), (1000, None), (9000, None)]
 
 
 def test_maines_counts(tmp_path) -> None:
-    def road(line, code: str, name: str, count: int, kind: str = "A") -> dict:
-        return feature(line, prirtecode=code, prirtename=name, faadt=count, aadt_type=kind)
+    def road(line, code: str, name: str, count: int, kind: str = "A", street=None) -> dict:
+        return feature(
+            line,
+            prirtecode=code,
+            prirtename=name,
+            faadt=count,
+            aadt_type=kind,
+            strtname=street,
+            townname="Lewiston",
+        )
 
     assert counts(
         tmp_path,
@@ -218,16 +260,39 @@ def test_maines_counts(tmp_path) -> None:
         road(APART, "0003S", "ST RTE 3S", 100),
         road(ROAD, "0095S", "INT 95 SB", 5000),  # one side, its other not found
         road(ROAD, "0120271", "RD INV 01 20271", 45, kind="E"),  # an estimate
-    ) == [(7500, None), (7500, None), (4000, None), (10000, None)]
+        road(ROAD, "0025B", "ST RTE 25B", 5000),  # a lettered route's two sides
+        road(BESIDE, "025BE", "ST RTE 25BE", 5200),
+        # One side alone of anything but an interstate: unread.
+        road(ROAD, "0701X", "ST RTE 701 NB", 6000),
+        road(ROAD, "0201S", "US 201 SB", 6100),
+        road(ROAD, "0111E", "ST RTE 111E", 6200),
+        # A route on two one-way streets is not a divided road, however near they run.
+        road(ROAD, "0196X", "ST RTE 196", 6932, street="LISBON ST"),
+        road(BESIDE, "0196S", "ST RTE 196S", 7834, street="CANAL ST"),
+        # A town street with a number a side: unread, whichever side is an estimate.
+        road(ROAD, "0120510", "RD INV 01 20510", 12851, street="RUSSELL ST"),
+        road(BESIDE, "3202009", "RD INV 3202009", 12493, kind="E", street="RUSSELL ST"),
+        # The street going on under another number, and another street beside, change nothing.
+        road(ROAD, "0120380", "RD INV 01 20380", 800, street="OAK ST"),
+        road(ON, "0120381", "RD INV 01 20381", 900, street="OAK ST"),
+        road(BESIDE, "0120382", "RD INV 01 20382", 700, street="ELM ST"),
+    ) == [
+        (n, None) for n in (7500, 7500, 4000, 10000, 10200, 10200, 800, 900, 700)
+    ]  # fmt: skip
 
 
 def test_new_hampshires_counts(tmp_path) -> None:
     real, guess = "State or Local - Actual Count using TMG methods", "Estimated Count using"
     major = "Major DC, {}, 1-Way Counter"
+    other = major.format("Non-Inventory Direction")
 
-    def road(line, number: int, route: str, count: int, source: str, dual=None) -> dict:
+    def road(
+        line, number: int, route: str, count: int, source: str, dual=None, street=None, station=None
+    ):
         return feature(
             line,
+            counter_id=station,
+            street=street,
             unique_id=number,
             route_id=route,
             aadt=count,
@@ -239,10 +304,16 @@ def test_new_hampshires_counts(tmp_path) -> None:
         tmp_path,
         "nhdot-roads",
         road(ROAD, 1, "S0000101__", 9000, real, major.format("Inventory Direction")),
-        road(BESIDE, 2, "S0000101_W", 8000, real, major.format("Non-Inventory Direction")),
+        road(BESIDE, 2, "S0000101_W", 8000, real, other),
         road(ROAD, 3, "U0000003__", 7000, real, "Minor DC, Inventory Direction, 2-Way Counter"),
         road(ROAD, 4, "L1__", 93, guess),
-    ) == [(17000, None), (17000, None), (7000, None)]
+        # One side alone: an interstate's is taken twice, another road's left unread.
+        road(ROAD, 5, "I0000093_S", 20000, real, other, "Interstate 93 South"),
+        # One counter's figure on both sides may be half of the road or all of it: unread.
+        road(ROAD, 7, "S0000016__", 42474, real, major.format("Inventory Direction"), station="9"),
+        road(BESIDE, 8, "S0000016_S", 42474, real, other, station="9"),
+        road(ROAD, 6, "T00000SP_S", 42474, real, other, "Spaulding Tpke South"),
+    ) == [(17000, None), (17000, None), (7000, None), (40000, None)]
 
 
 @pytest.mark.parametrize(
@@ -284,6 +355,19 @@ def test_new_yorks_state_layer_waits_for_its_terms(tmp_path) -> None:
     assert [(r["aadt"], r["year"]) for r in installed(tmp_path, "volume.json")] == [(9000, 2022)]
 
 
+def test_a_road_layer_with_no_stated_terms_waits_for_the_owner(tmp_path) -> None:
+    for name in (
+        "vtrans-speed",
+        "vtrans-aadt-other",
+        "vtrans-aadt-limited",
+        "nhdot-roads",
+        "mainedot-roads",
+    ):
+        refused = install(tmp_path, "--state-layer", layer(tmp_path, name))
+        assert refused.returncode == 2, name
+        assert f"--accept-terms {name}" in refused.stderr
+
+
 # -- signals
 
 
@@ -323,12 +407,19 @@ def test_signals_are_read_once_and_by_what_they_are(tmp_path) -> None:
         ("mainedot:7", "mainedot", "signal"),
     ]
     assert (rows[2]["lon"], rows[2]["lat"]) == (-72.0, 42.005)
-    # A list with no stated terms is installed but not read until the owner confirms it.
-    read = agency_signals.load(tmp_path / "data" / "reference" / "signals.json")
-    assert {signal.source for signal in read} == {"ctdot"}
+    # None is read until the owner confirms its terms.
+    assert not agency_signals.load(tmp_path / "data" / "reference" / "signals.json")
 
 
 # -- the option
+
+
+def test_a_missing_file_is_named_before_anything_is_written(tmp_path) -> None:
+    held = layer(tmp_path, "ctdot-speed", feature(ROAD, SpeedLimit=30))
+    done = install(tmp_path, "--state-layer", held, "--hpms", tmp_path / "hpms-ct.jsonl.gz")
+    assert done.returncode == 2 and "no such file: " in done.stderr
+    assert "hpms-ct.jsonl.gz" in done.stderr and "ctdot-speed" not in done.stderr
+    assert not (tmp_path / "data" / "reference").exists()
 
 
 def test_a_file_is_known_by_its_layers_name(tmp_path) -> None:
