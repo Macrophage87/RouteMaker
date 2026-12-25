@@ -1605,7 +1605,7 @@ def test_the_minute_to_change_trains_is_counted_once_when_the_trip_is_timed_agai
     assert transit._total(again) == transit._total(legs) == 22 * 60
     # 12 s is not enough to change: the next train.
     again, notes = transit._retimed(480.0, trip(490.2, 0.0))
-    assert again[1].depart == 520.0 and "You would miss" in notes[0].text
+    assert again[1].depart == 520.0 and [m.leg.depart for m in notes] == [490.2]
     # When the rider gets to the change is said alike by the step and the countdown.
     frequent = transit.Leg(transit.METRO, 600.0, system="Metro", vehicle="the Red Line")
     option = transit.Option("x", (frequent, legs[1]))
@@ -1867,7 +1867,7 @@ MODES = [
     (presets.BIKESHARE_TRANSIT, transit.SHARE),
     (presets.WALK_TRANSIT, transit.WALK),
 ]
-MISSED = "You would miss the"
+MISSED = "You would miss th"
 
 
 def _said(plan: transit.Plan) -> list[str]:
@@ -1889,7 +1889,7 @@ def test_a_missed_departure_is_not_said_beside_a_trip_that_takes_it(mode, first)
     out = transit.block(timed)
     assert out["key"] == "quick" and out["steps"][1]["departs"] == "8:15 am"
     # The pick is still answered for, and a ride checking its trip is told it is gone.
-    assert _said(timed) == ["You would miss the trip chosen: the quickest is shown."]
+    assert _said(timed) == ["You would miss that trip: the best one left is shown."]
     assert not any("no longer scheduled" in n for n in out["notes"])
     assert out["asked_gone"] is True
     # A trip the rider never saw goes with no word: its train is on offer.
@@ -1931,6 +1931,57 @@ def test_planned_on_the_next_is_said_only_of_the_trip_it_was_planned_for(mode, f
     # As the first leg of a trip with stops, it is still that trip's.
     whole = transit.joined([kept, _picked(mode, transit.Option("w", (transit.Leg(first, 60.0),)))])
     assert _said(whole) == said
+
+
+@pytest.mark.parametrize(("mode", "first"), MODES)
+def test_a_trip_with_stops_says_what_each_leg_missed_as_that_leg_alone_does(mode, first) -> None:
+    """The way back rides the Orange Line too: the way out's note was judged against it."""
+    back = _picked(mode, _orange("back", first, 60.0))
+    whole = transit.Option("whole", (transit.Leg(first, 3000.0),))
+    pick = _picked(mode, _orange("slow", first, 300.0), whole)
+    for plan in (pick, replace(pick, picked=False)):
+        out = transit.with_ride(plan, 1000.0)
+        assert len(_said(out)) == 1 and "that trip is left out" in _said(out)[0]
+        trip = transit.block(transit.joined([out, back]))
+        assert [n for n in trip["notes"] if n.startswith(MISSED)] == _said(out)
+        assert trip["asked_gone"] is plan.picked
+        # Missed on the way back, with the line on the way out: said too.
+        trip = transit.block(transit.joined([back, out]))
+        assert [n for n in trip["notes"] if n.startswith(MISSED)] == _said(out)
+    # Another trip of the leg's own takes the 8:15: the pick is answered for, and gone.
+    out = transit.with_ride(
+        _picked(mode, _orange("slow", first, 300.0), _orange("quick", first, 400.0)), 1000.0
+    )
+    trip = transit.block(transit.joined([out, back]))
+    assert [n for n in trip["notes"] if n.startswith(MISSED)] == _said(out)
+    assert _said(out) == ["You would miss that trip: the best one left is shown."]
+    assert trip["asked_gone"] is True
+    # Nothing missed, the pick no longer scheduled: gone, and said, as on a trip with no stops.
+    trip = transit.block(transit.joined([transit.choose(back, "other"), back]))
+    assert trip["asked_gone"] is True and "no longer scheduled" in trip["notes"][0]
+
+
+@pytest.mark.parametrize("stops", [False, True])
+def test_planned_on_the_next_is_said_with_the_time_live_times_move_it_to(stops) -> None:
+    """The next bus, planned at 8:35, is predicted at 8:37: the note went."""
+    mode, first = presets.BIKE_TRANSIT, transit.RIDE
+    slow = _orange("slow", first, 300.0, later=(515.0, 535.0))
+    plan = transit.with_ride(_picked(mode, slow), 1000.0)
+    if stops:
+        # The way back's own train, later on the same line, is not the one planned instead.
+        plan = transit.joined([plan, _picked(mode, _orange("back", first, 60.0))])
+
+    def leaving(minute: float) -> list[str]:
+        legs = list(plan.legs)
+        legs[1] = replace(legs[1], depart=minute, live=True)
+        return _said(replace(plan, options=[replace(plan.option, legs=tuple(legs))]))
+
+    assert leaving(517.0) == [
+        "You would miss the 8:15 am scheduled (the Orange Line): planned on the 8:37 am live"
+        " instead."
+    ]
+    # The 8:15 itself, or one before it, is what it takes after all: nothing was missed.
+    assert leaving(495.0) == [] and leaving(494.0) == []
 
 
 def test_walk_transit_walks_a_short_trip_and_with_no_transit_walks_or_says_why(schedule) -> None:
@@ -3245,7 +3296,7 @@ class TestApi:
                 transit_option="bus-walk-6",
             ).json()["transit"]
             assert asked["key"] == "bus-walk-20" and asked["asked_gone"] is True
-            assert "You would miss the trip chosen: the quickest is shown." in asked["notes"]
+            assert "You would miss that trip: the best one left is shown." in asked["notes"]
             return
         assert trip["key"] == "share"
         assert [s["mode"] for s in trip["steps"]] == ["walk", "bikeshare"]

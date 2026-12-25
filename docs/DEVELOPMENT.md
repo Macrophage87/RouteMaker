@@ -9451,9 +9451,10 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   and says "As walked, you may miss the 8:06 am ..., and no later one leaves within the hour:
   leave earlier, or plan another way."
 - **Missed departures said** (`transit.Missed`, `_missed_said`): "planned on the 8:35 am instead"
-  only with the trip it is about. "That trip is left out" only where no trip offered takes that
-  line; a rider's own pick left out so says "You would miss the trip chosen: the quickest is
-  shown." instead, and either way answers `asked_gone`, as one no longer scheduled does.
+  only with the trip it is about, with the time it leaves now (live times can move it). "That trip
+  is left out" only where no trip offered takes that line; a rider's own pick left out so says "You
+  would miss that trip: the best one left is shown." instead, and either way answers `asked_gone`,
+  as one no longer scheduled does. With stops, each leg is judged by its own options (`joined`).
 - **The line's budget.** The answer's own line has the rest of the budget. If the router does not draw it in time (a
   timeout or the router down), the leg is drawn straight with the plan's estimated time and a note
   says so, as a short leg is. The api logs each plan's seconds in the search, the candidates' router
