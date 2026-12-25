@@ -73,17 +73,22 @@ def _zoo_extract(trail_tags=None, drop_spur=()):
 def test_the_rebuild_checks_the_zoo_rule_still_fits_the_extract():
     # Hunt A5 (2026-11-08): seven hand-listed spur ids and a tag test had no rebuild check,
     # unlike the military and secured rules; now `pipeline.run.assert_zoo_rule` fails on these.
-    assert zoo.check(*_zoo_extract()) == []
-    # A renumbered spur way.
-    problems = zoo.check(*_zoo_extract(drop_spur=(183192886,)))
+    assert zoo.check(*_zoo_extract(), []) == []
+    # A renumbered spur way is listed; the whole spur gone is a problem.
+    listed: list[int] = []
+    assert zoo.check(*_zoo_extract(drop_spur=(183192886,)), listed) == []
+    assert listed == [183192886]
+    problems = zoo.check(*_zoo_extract(drop_spur=zoo.spur_ways()), listed)
     assert len(problems) == 1 and "183192886" in problems[0]
+    assert listed == [183192886]
     # The Rock Creek Trail piece retagged past the rule (no name, no bicycle tag): closed,
     # so no piece of the trail is open and the open trail ways fall below the floor.
-    problems = zoo.check(*_zoo_extract(trail_tags={"highway": "path", "foot": "designated"}))
+    problems = zoo.check(*_zoo_extract(trail_tags={"highway": "path", "foot": "designated"}), [])
     assert any("Rock Creek Trail" in p for p in problems)
     assert any("floor" in p for p in problems)
     # An extract with nothing inside the Zoo (a test's, or another region's) is not checked.
-    assert zoo.check([(1, {"highway": "footway"}, line(*OUTSIDE))], {}) == []
+    assert zoo.check([(1, {"highway": "footway"}, line(*OUTSIDE))], {}, listed) == []
+    assert listed == [183192886]
 
 
 def test_assert_zoo_rule_fails_the_rebuild():

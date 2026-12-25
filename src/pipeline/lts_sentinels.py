@@ -18,8 +18,9 @@ North of it the owner's named corridor sets the 4, and it leaves a way already a
 the classifier's rule, so a count-only 4 there still counts.
 
 And the owner's rating rules read back over the whole table (review 2026-10-29), so a
-regression in the order the rating steps run is refused before promotion rather than left
-to the unit tests: no rural road open to cars at LTS 1 without an override (the rural
+regression in the order the rating steps run is refused before promotion. A few ways are put
+right before the table is written (`pipeline.spot_fixes`, up to 25 a rule); any this still finds
+refuse the build: no rural road open to cars at LTS 1 without an override (the rural
 floor), no Montgomery 5 at a level other than 4.5, and no road MDOT SHA bans left open
 for no listed reason.
 """

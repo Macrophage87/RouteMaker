@@ -1668,7 +1668,7 @@ def assert_calm_runs(
     path_sentinels: Sequence[int],
     street_sentinels: Sequence[int],
     floors: Sequence[int],
-    listed: list | None = None,
+    listed: list,
 ) -> None:
     """The z12-13 "where to ride" layer's runs came out of the rebuild: `calm_run_m`
     is written by this rebuild alone and the tiles filter on it silently, so a pass
@@ -1716,25 +1716,24 @@ def assert_calm_runs(
 
 
 def _sentinels_or_floors(
-    check: str, sentinels: int, gaps: Sequence[tuple], floors: Sequence[str], listed: list | None
+    check: str, sentinels: int, gaps: Sequence[tuple], floors: Sequence[str], listed: list
 ) -> None:
     """Refuse a layer below its floors, or with every one of its `sentinels` in `gaps` (way,
     what it is, the problem in words). Otherwise a gap is one road that moved or
     was re-rated (F06, F07 and F24 each cost a whole build): it goes in `listed`."""
     if floors or (gaps and len(gaps) >= sentinels):
         raise ValidationFailed("; ".join([*(words for *_, words in gaps), *floors]))
-    if listed is not None:
-        listed.extend(
-            spot_fixes.SpotFix(spot_fixes.LISTED, check, way, found, "not changed", words)
-            for way, found, words in gaps
-        )
+    listed.extend(
+        spot_fixes.SpotFix(spot_fixes.LISTED, check, way, found, "not changed", words)
+        for way, found, words in gaps
+    )
 
 
 def assert_long_trails(
     summary,
     sentinel_ways: Sequence[int],
     floors: Sequence[int],
-    listed: list | None = None,
+    listed: list,
 ) -> None:
     """The zoomed-out map's long trails came out of the rebuild (OWNER-DECISIONS
     375): the columns are written by this rebuild alone and the tiles filter on
@@ -2336,12 +2335,13 @@ def assert_zoo_rule(context: RebuildContext) -> None:
     rule closes whatever took their place, so nothing opens, and a route to the Zoo may end
     short of the racks until the fixture is refreshed. All of them gone fails it. Nothing is
     checked on an extract with no way inside the Zoo (a test's)."""
-    ways = [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
-    gone = zoo.spur_gone(ways)
-    if len(gone) < len(zoo.spur_ways()):
-        _list_gone(context, "Zoo spur", gone)
-        gone = []
-    problems = zoo.check(ways, getattr(context, "no_bicycle", None) or {}, gone)
+    gone: list[int] = []
+    problems = zoo.check(
+        ((way.osm_id, way.tags, way.coordinates) for way in context.ways),
+        getattr(context, "no_bicycle", None) or {},
+        gone,
+    )
+    _list_gone(context, "Zoo spur", gone)
     if problems:
         raise ValidationFailed("the Zoo rule no longer fits the extract: " + "; ".join(problems))
 
@@ -2364,8 +2364,8 @@ def _owner_calls_found(found: list[str], blocking: list[str]) -> None:
 def assert_known_roads(
     schema: str,
     path,
-    formula: Mapping[int, float] | None = None,
-    listed: list | None = None,
+    formula: Mapping[int, float] | None,
+    listed: list,
 ) -> list:
     """Each road the owner has called (`REBUILD_KNOWN_ROADS`, `pipeline.known_roads`) came
     out at his level, read back from the staging schema by where it is, not by way id, so
@@ -2408,13 +2408,12 @@ def assert_known_roads(
         or len(lost) > spot_fixes.MAX_LOST_ROADS
     )
     _owner_calls_found(gaps, [words for *_, words in lost] if refuse else [])
-    if listed is not None:
-        listed.extend(
-            spot_fixes.SpotFix(
-                spot_fixes.LISTED, spot_fixes.KNOWN_ROADS, name, before, "not changed", words
-            )
-            for name, before, words in lost
+    listed.extend(
+        spot_fixes.SpotFix(
+            spot_fixes.LISTED, spot_fixes.KNOWN_ROADS, name, before, "not changed", words
         )
+        for name, before, words in lost
+    )
     return read
 
 

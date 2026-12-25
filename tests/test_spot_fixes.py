@@ -227,12 +227,9 @@ def table(settings, way: int) -> tuple:
     return found
 
 
-def graph_tags(env, way: int) -> dict:  # noqa: F811
-    path = env.work / f"{Variant.STANDARD.value}.osm.pbf"
-    for found in osmium.FileProcessor(str(path), osmium.osm.WAY):
-        if found.id == way:
-            return dict(found.tags)
-    raise AssertionError(f"way {way} is not in the extract")
+def graph_tags(env, variant: Variant) -> dict[int, dict]:  # noqa: F811
+    path = env.work / f"{variant.value}.osm.pbf"
+    return {w.id: dict(w.tags) for w in osmium.FileProcessor(str(path), osmium.osm.WAY)}
 
 
 def report(env) -> list[dict]:  # noqa: F811
@@ -261,15 +258,16 @@ def test_a_few_bad_ways_are_fixed_in_the_table_and_in_the_extracts(broken, setti
     assert outcome.error is None, outcome.error
     for way in RURAL:
         assert table(settings, way)[:2] == (2, False)
-        assert graph_tags(broken, way)["rm:stress_tier"] == "2"
     assert table(settings, COUNTY)[:2] == (4, True)
-    tags = graph_tags(broken, COUNTY)
-    assert tags["rm:stress_tier"] == "4" and tags["rm:stress_half"]
     assert table(settings, BANNED)[2:] == ("barred", "mdot_prohibited")
-    assert graph_tags(broken, BANNED)["rm:no_bicycle"] == "mdot_prohibited"
     # The owner's row on a rural road stands, in both.
     assert table(settings, RATED)[0] == 1
-    assert graph_tags(broken, RATED)["rm:stress_tier"] == "1"
+    for variant in Variant:
+        tags = graph_tags(broken, variant)
+        levels = {w: tags[w]["rm:stress_tier"] for w in (*RURAL, COUNTY, RATED)}
+        assert levels == {**dict.fromkeys(RURAL, "2"), COUNTY: "4", RATED: "1"}, variant
+        assert tags[COUNTY]["rm:stress_half"], variant
+        assert tags[BANNED]["rm:no_bicycle"] == "mdot_prohibited", variant
     assert said(broken) == EXPECTED
     kept = checkpoint.read_classification(broken.work)["spot_fixes"]
     assert len(kept) == len(EXPECTED)

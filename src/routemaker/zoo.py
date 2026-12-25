@@ -143,44 +143,33 @@ def inside(coords: Sequence[tuple[float, float]]) -> bool:
     return contains(midpoint(coords))
 
 
-def spur_gone(
-    ways: Iterable[tuple[int, dict[str, str], Sequence[tuple[float, float]]]],
-) -> list[int]:
-    """The spur's ways the extract no longer has; none where it has no way inside the Zoo."""
-    gone = set(spur_ways())
-    any_inside = False
-    for osm_id, tags, coords in ways:
-        gone.discard(osm_id)
-        any_inside = any_inside or bool(tags.get("highway") and inside(coords))
-    return sorted(gone) if any_inside else []
-
-
 def check(
     ways: Iterable[tuple[int, dict[str, str], Sequence[tuple[float, float]]]],
     no_bicycle: Mapping[int, str],
-    gone: Sequence[int] | None = None,
+    listed: list[int],
 ) -> list[str]:
     """What is wrong with the Zoo rule on this extract, as sentences (empty when
     nothing is, or when the extract has no way inside the Zoo: a test's, or a
-    region without it). A spur way the extract no longer has (renumbered upstream,
-    so the route to the racks ends short or fails; `gone` names the ones to report where the
-    caller has already looked, `spur_gone`); no piece of the Rock Creek
+    region without it). The whole spur gone from the extract (renumbered upstream, so there is
+    no route to the racks; where only some of its ways are gone they go in `listed`, not a
+    problem); no piece of the Rock Creek
     Trail inside the outline open (renamed or retagged upstream past what
     `is_open_way` reads); fewer open trail-class ways inside it, the spur aside, than the fixture's
     `open_trail_floor` (the trail or the Zoo Loop Trail lost a piece the same way)."""
-    ways = list(ways)
-    if gone is None:
-        gone = spur_gone(ways)
+    gone = set(spur_ways())
     within = []
     for osm_id, tags, coords in ways:
+        gone.discard(osm_id)
         if tags.get("highway") and inside(coords):
             within.append((osm_id, tags))
     if not within:
         return []
     problems = []
-    if gone:
+    if gone < spur_ways():
+        listed.extend(sorted(gone))
+    else:
         problems.append(
-            f"Zoo spur ways {gone} are not in the extract (renumbered upstream?): refresh "
+            f"Zoo spur ways {sorted(gone)} are not in the extract (renumbered upstream?): refresh "
             "fixtures/zoo/zoo-access.json, or a route to the Zoo ends short of the racks"
         )
     trail = access()["open_trail"]
