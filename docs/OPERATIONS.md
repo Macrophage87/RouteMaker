@@ -2049,12 +2049,14 @@ asks for every tile again under `?rev=<generation>` (the server ignores the para
 
 **What is at once:** the stress tiles from z12 (z7-11 at the next hourly redraw), the road panel, the route description and RouteMaker's
 own ranking (all read the live table at route time). **What waits for the next rebuild:**
-Valhalla's edge costs (the Lua transform runs at graph build), the z12-13 ride layer
+Valhalla's edge costs (the Lua transform runs at graph build; or `spot_fix_routers`, "Give the
+routers a spot fix"), the z12-13 ride layer
 (`calm_run_m`) and the zoomed-out trail runs, and the Mass Ride capacity layers. The panel says
 so after a save, and, since 2026-11-08 (hunt finding X3), the road panel's Traffic stress section
 says it to anyone who opens the road while the edit waits: a "Routing" row, "Routes fully use this
 level after the next weekly data update" (`stress_edits.routing_pending`: an edit made after the
-live table's rebuild read the overrides, not undone back to the built level). Until then the router
+live table's rebuild read the overrides, not undone back to the built level, and not given to the
+routers since). Until then the router
 can still offer a route over a road just raised, or round one just lowered; the map, the route's
 colours and the ranking keep the edited level, so a road just rated Avoid is never drawn calm on a
 route that rides it, and the ranking prefers any route the router offers round it.
@@ -2206,12 +2208,45 @@ scripts/beta/beta-compose.sh exec -T worker ./manage.py spot_fix /data/backups/s
 - **How long it lasts, at home:** swaps and rollbacks apply it again, worked out for that map.
 - **On the beta:** until the next data update, which brings home's rows. Load the same file at home
   too. A map whose build began before that does not have it: run the fix again after the swap.
-- **Until the next build:** routes still price the road at its old level. Side paths, sidewalks,
-  zoomed-out marks, offline packs, climbs and intervals stay as built.
+- **The routers** price the road at its old level until "Give the routers a spot fix", below.
+- **Until the next build:** side paths, sidewalks, zoomed-out marks, offline packs, climbs and
+  intervals stay as built.
 - **Left alone, and said so:** sidewalks, ways not on the map, levels changed later, and floors
   over a level the map does not keep. Their rows are loaded for the next build.
 - **Refused:** opening or closing a road (use `load_overrides`), taking a row off with none in its
   place, and a road changed in the road panel (change it there).
+
+### Give the routers a spot fix
+
+`spot_fix_routers` copies every graph with the new levels in it and serves the copies, without a
+build. It takes every level changed since the map was built, by `spot_fix` or in the road panel. At
+home, in the rebuild service (it needs `valhalla_build_tiles`, the map's OSM extract and room for
+one more set of graphs, about 9 GB):
+
+```sh
+docker compose exec -T rebuild ./manage.py spot_fix_routers             # dry: what it would change
+docker compose exec -T rebuild ./manage.py spot_fix_routers --confirm
+docker compose exec -T rebuild ./manage.py spot_fix_routers --undo --confirm    # the graphs as built
+```
+
+Then restart the routers with the lines it prints, and run the closure probe as after a rebuild
+("Bicycle closures in the tiles").
+
+- **What it changes:** only the bits of a road's edges that hold its level: speed, lanes,
+  `use_sidepath`, and whether the speed was tagged. It reads every old and new graph whole and stops
+  if anything else differs, so what is closed stays closed.
+- **The new graphs** are `<build>-1`, `-2` and so on, beside the ones they were copied from, which
+  stay for the undo. `previous` still names the map before, so `rollback_rebuild` works as before.
+- **After another fix, or a fix undone:** run it again. It always starts from the graphs as built.
+- **Left for the next build, and said so:** roads going into or out of Avoid (that moves other
+  edges), roads whose pieces have different levels, and roads the graph holds something about that
+  their own tags do not explain (short turn lanes, access and surface rows).
+- **Sidewalks and side paths** beside a fixed road keep their old price until the next build. It
+  lists the ones a build might price differently.
+- **Refused:** while a rebuild or swap runs, or once the map's OSM extract was replaced.
+- **On the beta** it cannot run. The graphs, with their levels, come with the next data update.
+- **A new Valhalla:** it refuses to run until `pipeline.graph_patch.LAYOUT` names that version. Check
+  the tile layout, set it, and run `scripts/check_tile_build_access.sh`, which must pass.
 
 ## Rider suggestions (OWNER-DECISIONS 441h, 460.4, 460.5; HALF-STEP-EDITOR phase 4)
 

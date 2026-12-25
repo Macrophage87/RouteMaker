@@ -23,7 +23,8 @@ An instance admin's change applies at once. `apply` does all of this in ONE tran
    the cached tiles that cover the road, keeping the rest of the cache warm (a zoomed-out
    one stays until the hourly redraw, `core.far_tiles`).
 
-What waits for the next rebuild: Valhalla's edge costs, the z12-13 ride layer and the
+What waits for the next rebuild: Valhalla's edge costs (or `manage.py spot_fix_routers`,
+`core.router_fix`), the z12-13 ride layer and the
 Mass Ride capacity layers. RouteMaker's own ranking, the road panel and route
 descriptions read the live table at route time and have it at once.
 
@@ -58,7 +59,7 @@ from django.conf import settings
 from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.utils import timezone
 
-from pipeline import overrides, rematch
+from pipeline import overrides, rematch, tiles, variants
 from pipeline.schema import validate_schema_name
 from routemaker.stress import ADJUSTMENT_CATEGORIES, ADJUSTMENT_DISPLAYS
 
@@ -1020,12 +1021,19 @@ def _tier_of(state: dict, way_id: int) -> list:
     )
 
 
+def router_levels() -> dict[int, float]:
+    """{way: level} that a spot fix gave the graphs now promoted; {} where none did."""
+    record = tiles.spot_fix_of(tiles.current_dir(settings.TILES_DIR, variants.Variant.STANDARD))
+    return {int(way): step for way, step in record.get("levels", {}).items()}
+
+
 def routing_pending(way_id: int) -> bool:
     """Whether the way's traffic stress was changed since the live table's rebuild read the
     overrides (`LiveEditGeneration.overrides_read_at`), so the router's graph still prices it
     at the level it was built with (the module docstring's "What waits for the next
     rebuild"): the road panel says so. An edit undone since, back to the built level, waits
-    for nothing. Every edit counts where the table's rebuild never said when it read them."""
+    for nothing. Every edit counts where the table's rebuild never said when it read them.
+    Where `manage.py spot_fix_routers` gave the graph the way's level, that is what it holds."""
     oid = live_oid(live_schema())
     if oid is None:
         return False
@@ -1037,7 +1045,11 @@ def routing_pending(way_id: int) -> bool:
     edits = list(edits.order_by("id"))
     if not edits:
         return False
-    return _tier_of(edits[0].before, way_id) != _tier_of(edits[-1].after, way_id)
+    after = _tier_of(edits[-1].after, way_id)
+    given = router_levels().get(int(way_id))
+    if given is not None:
+        return any(tier + (0.5 if half else 0) != given for _key, tier, half in after)
+    return _tier_of(edits[0].before, way_id) != after
 
 
 def is_spot_fix(edit: StressEdit) -> bool:

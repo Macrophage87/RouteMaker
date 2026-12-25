@@ -578,6 +578,50 @@ def perform_swap(
     return outcome
 
 
+def swap_graphs(tiles_dir: Path, build_id: str, upstreams: Mapping[str, str]) -> None:
+    """Serve `build_id`'s graphs over the live table as it is (`core.router_fix`).
+
+    Only `current` and the rows' `build_id` move. `previous` and `previous_build_id` go on
+    naming the build that the retired schema is of, so `rollback` still finds one deployment
+    to go back to. Journal and undo are `perform_swap`'s; a journal naming the job of the
+    last whole swap is put back as it was, since `unwedge_job` reads it.
+    """
+    from core.models import ValhallaUpstream
+
+    if interrupted := interrupted_swap(tiles_dir):
+        raise RuntimeError(describe_interrupted_swap(interrupted))
+    for variant in Variant:
+        if not (tiles.build_dir(tiles_dir, variant, build_id) / "tiles.tar").is_file():
+            raise FileNotFoundError(f"{variant.value} has no {build_id}/tiles.tar")
+    last = read_swap_journal(tiles_dir)
+    links_before = {variant: tiles.links(tiles_dir, variant) for variant in Variant}
+    rows_before = upstream_states(upstreams)
+    _write_swap_journal(tiles_dir, build_id, None, links_before, rows_before)
+    try:
+        for variant, link in links_before.items():
+            tiles.restore_links(tiles_dir, variant, tiles.TileLinks(build_id, link.previous))
+        ValhallaUpstream.objects.filter(variant__in=[v.value for v in Variant]).update(
+            build_id=build_id, updated_at=timezone.now()
+        )
+    except Exception as error:
+        failures = restore_everything(tiles_dir, links_before, rows_before)
+        _note_undo_failures(error, failures, "the undo")
+        if failures:
+            raise SwapUndoIncomplete(
+                error, failures, describe_state(links_before, rows_before)
+            ) from error
+        _put_back_journal(tiles_dir, last)
+        raise
+    _put_back_journal(tiles_dir, last)
+
+
+def _put_back_journal(tiles_dir: Path, last: dict | None) -> None:
+    if last is None:
+        _discard_swap_journal(tiles_dir)
+    else:
+        checkpoint.atomic_write_json(swap_journal_path(tiles_dir), last)
+
+
 def _retired_holds_a_graph(retired: str) -> bool:
     """Whether the retired schema is a graph or the empty one a swap created.
 

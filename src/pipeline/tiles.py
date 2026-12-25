@@ -401,6 +401,16 @@ def promoted_build_id(tiles_dir: Path, variant: Variant, link: str = CURRENT) ->
     return os.readlink(path)
 
 
+def spot_fix_of(graph: Path) -> dict:
+    """What `manage.py spot_fix_routers` recorded in the graph directory it made
+    (`pipeline.graph_patch`): the build it copied (`from`) and the levels it put in. {} for a
+    graph as it was built, or none."""
+    try:
+        return json.loads((graph / "build-config.json").read_text()).get("spot_fix") or {}
+    except (OSError, ValueError):
+        return {}
+
+
 @dataclass(frozen=True)
 class TileLinks:
     """What a variant's two links said at one moment. `None` means no link."""

@@ -869,14 +869,17 @@ def run_step(schema: str, name: str, work: Callable[[], object]) -> str:
 
 
 def promoted_build_ids(tiles_dir: Path | str) -> set[str]:
-    """Every build id any variant's `current` or `previous` link names. The served
-    graph and the rollback target: nothing in this module may reuse or delete one."""
+    """Every build id any variant's `current` or `previous` link names, and the one a spot
+    fixed graph there was copied from. The served graph and the rollback target: nothing in
+    this module may reuse or delete one."""
     names = set()
     for variant in Variant:
         for link in (tiles.CURRENT, tiles.PREVIOUS):
             path = Path(tiles_dir) / variant.value / link
             if path.is_symlink():
                 names.add(os.path.basename(os.readlink(path)))
+                if copied_from := tiles.spot_fix_of(path).get("from"):
+                    names.add(copied_from)
     return names
 
 
