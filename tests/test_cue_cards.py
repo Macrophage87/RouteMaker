@@ -6,10 +6,13 @@ sure stops are listed"."""
 from __future__ import annotations
 
 import base64
+from itertools import pairwise
 
+import pytest
 from test_mcp_server import STATIONS, mcp, rpc, stand_in  # noqa: F401 - fixture
 
 from core import cue_cards
+from routemaker.geo import haversine_lonlat
 
 MI = 1609.344
 
@@ -126,6 +129,36 @@ def test_a_jog_is_one_row_and_one_arrow_through_its_turns() -> None:
     assert [r["turn"] for r in rows] == ["Start", "Right", "Left", "Finish"]
     assert rows[1]["then"] == "then bear left onto Q St NW"
     assert rows[1]["arrow"]["moves"] == ["right", "bear_left"]
+
+
+@pytest.mark.parametrize(
+    ("before", "movement", "then"),
+    [
+        # Coming south, the line turns right (west) to cross: that, the crossing and one turn.
+        ((-77.0, 38.901), "right", "then right onto A Trl"),
+        # Coming west, it goes straight over: two turns still fit after the crossing.
+        ((-76.999, 38.9), "right", "then right onto A Trl, then left onto B Trl"),
+        # The line bends the other way from the turn said: no turn onto the crossing.
+        ((-77.0, 38.901), "left", "then right onto A Trl, then left onto B Trl"),
+    ],
+)
+def test_a_crossing_the_line_turns_onto_is_a_move_of_its_own(before, movement, then) -> None:
+    line = [before, (-77.0, 38.9), (-77.0003, 38.9), (-77.0003, 38.9004), (-77.002, 38.9004)]
+    ats = [0.0]
+    for a, b in pairwise(line):
+        ats.append(ats[-1] + haversine_lonlat(a, b))
+
+    entries = [
+        _stretch(ats[0], "Side Path"),
+        _stretch(ats[1], "Crosswalk", movement, cross="Main Street"),
+        _stretch(ats[2], "A Trail", "right"),
+        _stretch(ats[3], "B Trail", "left"),
+    ]
+    entries[-1]["to_m"] = ats[-1]
+    rows = cue_cards.cue_rows(_answer(entries, ats[-1]) | {"geometry": {"coordinates": line}})
+    assert rows[1]["turn"] == "Cross" and rows[1]["then"] == then
+    # Nothing is lost: a turn there is no room for has its own row.
+    assert [r["turn"] for r in rows[2:]] == ([] if "B Trl" in then else ["Left"]) + ["Finish"]
 
 
 def test_every_picture_fits_its_box_and_points_its_way() -> None:

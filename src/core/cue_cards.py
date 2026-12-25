@@ -16,17 +16,20 @@ Dark on white. Drawn with the standard library only, in memory for each ask: not
 or kept.
 
 The rows follow Ride's cues (frontend/src/lib/navigate.ts) closely, not exactly: a turn, a jog of
-turns each within JOG_M of the one before (JOG_TURNS at most), a crossing between turns, a stop, a
-walk, and the cautions the strip keeps (an Avoid-rated junction, a work zone Ride warns of, a
-flagged crossing).
+turns each within JOG_M of the one before (JOG_TURNS at most, one of them the bend a crossing
+starts with), a crossing between turns, a stop, a walk, and the cautions the strip keeps (an
+Avoid-rated junction, a work zone Ride warns of, a flagged crossing).
 """
 
 from __future__ import annotations
 
 import math
+from bisect import bisect_left, bisect_right
+from itertools import pairwise
 
 from routemaker import unnamed
 from routemaker.describe import ordinal
+from routemaker.geo import bearing_lonlat, haversine_lonlat
 
 from . import (
     cue_glyphs_head,
@@ -55,6 +58,8 @@ TEXT_X = SIDE + COL_MILES + COL_ARROW
 METRES_PER_MILE = 1609.344
 JOG_M = 100.0
 JOG_TURNS = 3
+# A crossing the line bends this far or more to start is a turn too (navigate.ts CROSS_BEND_DEG).
+CROSS_BEND_DEG = 60.0
 TURN_WORDS = {
     "left": "Left",
     "right": "Right",
@@ -171,7 +176,7 @@ def cue_rows(
         elif kind == "stretch" and turn.get("cross"):
             rows.append(
                 _row(at, "Cross", abbreviate(_crossed(turn["cross"])), {"kind": "cross"})
-                | {"_cross": True}
+                | {"_cross": True, "_way": turn.get("movement") or ""}
             )
         elif kind == "stretch" and turn.get("movement") in TURN_WORDS:
             road = _named(turn.get("onto") or e.get("street"))
@@ -193,6 +198,7 @@ def cue_rows(
             # (navigate.ts cueKindOf).
             rows.append(_caution(at, "", e))
     rows.append(_row(length, "Finish", "", {"kind": "finish"}))
+    _bends(rows, answer)
     rows = _jogs(rows)
     for note in notes or []:
         caution = note["kind"] == "caution"
@@ -232,18 +238,85 @@ def _caution(at: float, reason: str, entry: dict) -> dict:
     }
 
 
+def _bends(rows: list[dict], answer: dict) -> None:
+    """Marks (`_bend`) each crossing the line turns onto, as Ride finds them (navigate.ts bends):
+    CROSS_BEND_DEG or more over 10 m each side, or half the way from the turn before or all of it
+    to the turn after where that is less, the way the server turns it."""
+    turns = [r for r in rows if "_move" in r or r.get("_cross")]
+    line = (answer.get("geometry") or {}).get("coordinates") or []
+    if len(line) < 2 or not any(r.get("_cross") for r in turns):
+        return
+    along = [0.0]
+    for a, b in pairwise(line):
+        along.append(along[-1] + haversine_lonlat(a, b))
+    to_line = _to_line(answer, along)
+    ats = [to_line(r["at_m"]) for r in turns]
+
+    def bend(at: float, d: float) -> float:
+        before, here, after = (_point_at(line, along, m) for m in (at - d, at, at + d))
+        turned = bearing_lonlat(here, after) - bearing_lonlat(before, here)
+        return (turned + 540.0) % 360.0 - 180.0
+
+    for i, (row, at) in enumerate(zip(turns, ats, strict=True)):
+        if not row.get("_cross") or row["_way"] == "uturn":
+            continue
+        near = min(
+            10.0,
+            (at - (ats[i - 1] if i else 0.0)) / 2,
+            ats[i + 1] - at if i + 1 < len(ats) else math.inf,
+        )
+        way = -1 if row["_way"] in ("left", "bear_left") else 1
+        row["_bend"] = near >= 4.0 and way * bend(at, near) >= CROSS_BEND_DEG
+
+
+def _to_line(answer: dict, along: list[float]):
+    """The description's metres as the line's own (navigate.ts measureMap): in step at the start,
+    each stop and the end."""
+    entries = answer.get("description") or []
+    ends = answer.get("leg_ends") or []
+    total = max((float(e.get("to_m") or 0.0) for e in entries), default=0.0)
+    total = total or float(answer.get("distance_m") or 0.0) or along[-1]
+    vias = [e for e in entries if e.get("kind") == "via"]
+    anchors = [(0.0, 0.0)]
+    if len(vias) == len(ends) - 1 and all(
+        (i if v.get("via") is None else v["via"]) == i and 0 <= end < len(along)
+        for i, (v, end) in enumerate(zip(vias, ends, strict=False), start=1)
+    ):
+        for v, end in zip(vias, ends, strict=False):
+            if float(v["from_m"]) > anchors[-1][0] and along[end] >= anchors[-1][1]:
+                anchors.append((float(v["from_m"]), along[end]))
+    anchors.append((max(total, anchors[-1][0] + 1e-6), along[-1]))
+
+    def to_line(m: float) -> float:
+        i = min(max(bisect_left(anchors, (m, -math.inf)), 1), len(anchors) - 1)
+        (m0, l0), (m1, l1) = anchors[i - 1], anchors[i]
+        return min(max(l0 + (m - m0) / (m1 - m0) * (l1 - l0), 0.0), along[-1])
+
+    return to_line
+
+
+def _point_at(line: list, along: list[float], m: float) -> tuple[float, float]:
+    """The place `m` metres along the line (navigate.ts pointAt)."""
+    i = min(max(bisect_right(along, m), 1), len(line) - 1)
+    a, b, span = line[i - 1], line[i], along[i] - along[i - 1]
+    f = min(max((m - along[i - 1]) / span, 0.0), 1.0) if span > 0 else 0.0
+    return a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])
+
+
 def _jogs(rows: list[dict]) -> list[dict]:
     """A turn's later turns each within JOG_M of the one before, JOG_TURNS at most, in its row
-    and its arrow (navigate.ts joinJogs): a crossing may lead one, a turn across a road never."""
+    and its arrow (navigate.ts joinJogs): a crossing may lead one, a turn across a road never. A
+    crossing the line turns onto (`_bends`) is two moves itself."""
     out: list[dict] = []
     i = 0
     while i < len(rows):
         first = rows[i]
         jog = [first]
         leads = "_move" in first and not first["arrow"].get("across") or first.get("_cross")
+        most = JOG_TURNS - (1 if first.get("_bend") else 0)
         if leads:
             for nxt in rows[i + 1 :]:
-                if len(jog) >= JOG_TURNS or "_move" not in nxt or nxt["arrow"].get("across"):
+                if len(jog) >= most or "_move" not in nxt or nxt["arrow"].get("across"):
                     break
                 if nxt["at_m"] - jog[-1]["at_m"] > JOG_M:
                     break
