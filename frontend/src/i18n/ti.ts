@@ -221,6 +221,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "the path": "እቲ ናይ እግሪ መገዲ",
   "the sidewalk": "እቲ መገዲ እግረኛ",
   "the service road": "እቲ መገዲ ኣገልግሎት",
+  "the stairs": "መሳልል",
   "the alley": "እታ ጸባብ መገዲ",
   "the parking aisle": "እቲ መሕለፊ መዕሸጊ መካይን",
   "the bike lane on {street}": "መስመር ብሽክለታ {street}",

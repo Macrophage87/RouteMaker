@@ -4280,6 +4280,28 @@ no extra router call, every preset, the schema), and
 `frontend/src/lib/routeDescription.test.ts`. The mutants are
 `scripts/mutants_describe.py` (each mutant against whole test files).
 
+What riding many planned routes in simulation showed said wrong (2026-12-25; the numbers are our
+defaults, unmeasured; `tests/test_describe_simulated_rides.py` unless named):
+
+- A turn is held against the line's own bend over 12 m each way (`_as_the_line_bends`): said on the
+  side it bends, as a full turn where a bear bends more than 65 degrees, and not at all where a full
+  turn is said and the line runs straight. A step aside with one corner said has both (`_other_halves`).
+- A small unnamed one-way circle ridden straight across is its street (`_circles_crossed`).
+- "To stay on" is said only where the name said is the same (`_said_alike`).
+- Under 15 m of unnamed way turned onto is named by the way after it (`_stub`).
+- A state bike route's number ("MDBR 190") gives way to the street's name, as a road's does.
+- A crossing with no name takes the plan's own crossing within 20 m (`_road_there`), and the junction
+  that names it is said with it once. A long crosswalk looks for its road as far as its own ends
+  (`beside_roads.crossed_reach`), and up to 40 crosswalks are asked about, in the same one `/locate`.
+- A walk's crossing is named by the nearest road across it, from the crosswalk's middle, never the
+  street it runs beside (`walk_pricing._road_name`); unnamed steps are "stairs", however short
+  (`tests/test_walk_pricing.py`, `tests/test_walk_turns.py`).
+- A departure is said in the minute it is in; several lines with different ends have no one "toward";
+  a bus stop's name loses Maryland's codes (`transit.clock`, `_transit_leg`, `bus_stop_name`).
+- A closure is named by its road or the street its description begins with, says to walk through
+  where the route runs on it, and is said where the route parts only within 500 m of it
+  (`workzones.said_road`, `on_it_words`, `closure_partings`).
+
 ### The contract
 
 `POST /api/route` answers three more fields (all additive; `core.api.RouteOut`):

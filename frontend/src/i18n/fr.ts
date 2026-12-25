@@ -221,6 +221,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "the path": "le sentier",
   "the sidewalk": "le trottoir",
   "the service road": "la voie de desserte",
+  "the stairs": "les escaliers",
   "the alley": "la ruelle",
   "the parking aisle": "l'allée du parking",
   "the bike lane on {street}": "la piste cyclable de {street}",

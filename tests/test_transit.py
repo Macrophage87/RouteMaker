@@ -3612,6 +3612,25 @@ def test_towards_lists_every_train_that_makes_the_ride_by_where_it_is_signed():
     assert transit._towards_of(schedule, hop((0, 0))) == ((route, "Delta"),)
 
 
+def test_several_lines_signed_to_different_ends_have_no_one_way_said(monkeypatch):
+    # "54 or 76 or 91 or CityLink YELLOW toward Mondawmin", where only the 91 goes there.
+    schedule = _branch_schedule()
+    route = schedule.patterns[0].route
+    hop = transit.Hop(
+        wait_s=0, ride_s=60, routes=(route, "Blue"), path=(1, 2), system=0, pattern=0, frequent=True
+    )
+    ends = ((route, "Delta"), ("Blue", "Charlie"))
+    for towards, said in (
+        (ends, None),
+        (((route, "Delta"), ("Blue", "Delta")), "Delta"),
+        (((route, "Delta"), (route, "Charlie")), "Delta"),
+    ):
+        monkeypatch.setattr(transit, "_towards_of", lambda *_a, found=towards: found)
+        leg = transit._transit_leg(schedule, hop, False, False)
+        assert (leg.toward, leg.towards) == (said, towards)
+    assert " toward " not in replace(leg, toward=None).words()
+
+
 # Stephen, 2026-11-04: "Can't you find the shape files for the routes?" A rail pattern's track
 # from shapes.txt, cut at its stops; a hop's line is the track between the stops it rides.
 def test_shape_cuts_runs_the_track_through_each_stop() -> None:

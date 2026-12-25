@@ -633,9 +633,10 @@ export function exitWords(exit: CircleExit, street: string | null): string {
 /**
  * The ways the API names by what they are (src/routemaker/describe.py SERVICE_WORDS and beside_words; the
  * owner, 2026-10-20: "When going on a service road, especially next to a major road, say so"): "service
- * road", "service road beside East-West Highway", "sidewalk beside ...", "path beside ...", "alley".
+ * road", "service road beside East-West Highway", "sidewalk beside ...", "path beside ...", "alley". On foot also "stairs"
+ * (src/core/walk_pricing.py way_word).
  */
-export const COMMON_WAY = /^(?:path|sidewalk|service road|alley|parking aisle)\b/;
+export const COMMON_WAY = /^(?:path|sidewalk|service road|alley|parking aisle|stairs)\b/;
 /** A service way: going onto one is always said, straight on too, so the rider leaves the main road for it. */
 const SERVICE_WAY = /^(?:service road|alley|parking aisle)\b/;
 
@@ -652,7 +653,7 @@ function wayWordsOther(street: string): string {
   if (street === "unnamed road") return t("an unnamed road");
   const lane = /^(.+) (protected )?bike lane$/.exec(street);
   if (lane) return t(lane[2] ? "the protected bike lane on {street}" : "the bike lane on {street}", { street: lane[1] });
-  const kind = /^(path|sidewalk|service road|alley|parking aisle)\b(?: beside (.+))?/.exec(street);
+  const kind = /^(path|sidewalk|service road|alley|parking aisle|stairs)\b(?: beside (.+))?/.exec(street);
   if (!kind) return SHOWN_UNNAMED.test(street) ? t(street) : street;
   const words = {
     path: t("the path"),
@@ -660,6 +661,7 @@ function wayWordsOther(street: string): string {
     "service road": t("the service road"),
     alley: t("the alley"),
     "parking aisle": t("the parking aisle"),
+    stairs: t("the stairs"),
   }[kind[1] as "path"];
   return kind[2] ? t("{way} beside {road}", { way: words, road: kind[2] }) : words;
 }
@@ -671,6 +673,7 @@ const WAY_ES: readonly [RegExp, string][] = [
   [/^service road\b/, "la vía de servicio"],
   [/^alley\b/, "el callejón"],
   [/^parking aisle\b/, "el pasillo del estacionamiento"],
+  [/^stairs\b/, "las escaleras"],
   [/^unnamed road\b/, "una calle sin nombre"],
   [/^Unnamed Trail$/, "el sendero sin nombre"],
   [/^Unnamed Path$/, "el camino sin nombre"],
