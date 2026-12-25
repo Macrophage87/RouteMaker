@@ -230,6 +230,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "假期：Metro行{day}時間表，其他行假期時間表。",
   "Holiday: each system on its holiday timetable.": "假期：各系統行假期時間表。",
   "Holiday, but live trains show Metro on its weekday timetable.": "假期，但實時列車顯示Metro行平日時間表。",
+  "You would miss the trip chosen: the quickest is shown.": "你會趕唔切揀咗嘅行程：顯示最快嘅。",
   "The trip chosen is no longer scheduled: the quickest is shown.": "揀咗嘅行程已經冇咗班次：顯示最快嘅。",
   "Bikes at {dock} are counted now; check on arrival.": "{dock}嘅單車數係而家嘅；到咗再睇下。",
   "Riding": "踩車",

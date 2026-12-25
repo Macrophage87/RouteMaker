@@ -230,6 +230,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "Tatil: Metro {day} tarifesinde, diğerleri tatil tarifesinde.",
   "Holiday: each system on its holiday timetable.": "Tatil: her sistem kendi tatil tarifesinde.",
   "Holiday, but live trains show Metro on its weekday timetable.": "Tatil, ancak canlı trenler Metro'nun hafta içi tarifesinde olduğunu gösteriyor.",
+  "You would miss the trip chosen: the quickest is shown.": "Seçilen yolculuğu kaçırırsınız: en hızlısı gösteriliyor.",
   "The trip chosen is no longer scheduled: the quickest is shown.": "Seçilen yolculuk artık tarifede yok: en hızlısı gösteriliyor.",
   "Bikes at {dock} are counted now; check on arrival.": "{dock} istasyonundaki bisiklet sayısı şu ana ait; varınca kontrol edin.",
   "Riding": "bisikletle",

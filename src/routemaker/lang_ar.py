@@ -238,6 +238,7 @@ CATALOG: dict[str, str] = {
     "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "عطلة: Metro حسب جدول يوم {day}، والأنظمة الأخرى حسب جداول العطلات.",
     "Holiday: each system on its holiday timetable.": "عطلة: كل نظام حسب جدول العطلات الخاص به.",
     "Holiday, but live trains show Metro on its weekday timetable.": "عطلة، لكن القطارات المباشرة تُظهر أن Metro يعمل بجدول أيام العمل.",
+    "You would miss the trip chosen: the quickest is shown.": "ستفوتك الرحلة المختارة: تُعرض الأسرع.",
     "The trip chosen is no longer scheduled: the quickest is shown.": "الرحلة المختارة لم تعد مجدولة: تُعرض الأسرع.",
     "Bikes at {dock} are counted now; check on arrival.": "الدراجات في {dock} محسوبة الآن؛ تحقّق عند الوصول.",
     "Riding": "ركوب الدراجة",

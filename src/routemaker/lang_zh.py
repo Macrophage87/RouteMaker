@@ -238,6 +238,7 @@ CATALOG: dict[str, str] = {
     "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "假日：Metro按{day}时刻表运行，其他系统按假日时刻表。",
     "Holiday: each system on its holiday timetable.": "假日：各系统按假日时刻表运行。",
     "Holiday, but live trains show Metro on its weekday timetable.": "假日，但实时列车显示Metro按工作日时刻表运行。",
+    "You would miss the trip chosen: the quickest is shown.": "你会错过所选行程：显示最快的行程。",
     "The trip chosen is no longer scheduled: the quickest is shown.": "所选行程已不在时刻表上：显示最快的行程。",
     "Bikes at {dock} are counted now; check on arrival.": "{dock}的车辆数是现在的数据；到达时请再确认。",
     "Riding": "骑行",

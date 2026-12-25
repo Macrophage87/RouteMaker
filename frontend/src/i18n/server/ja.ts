@@ -230,6 +230,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "祝日：Metroは{day}ダイヤ、ほかは祝日ダイヤです。",
   "Holiday: each system on its holiday timetable.": "祝日：各社とも祝日ダイヤです。",
   "Holiday, but live trains show Metro on its weekday timetable.": "祝日ですが、実際の運行ではMetroは平日ダイヤです。",
+  "You would miss the trip chosen: the quickest is shown.": "選んだ便には間に合いません：最も速い便を表示します。",
   "The trip chosen is no longer scheduled: the quickest is shown.": "選んだ便はもう運行予定がありません：最も速い便を表示します。",
   "Bikes at {dock} are counted now; check on arrival.": "{dock}の自転車の台数は現時点のものです。着いたら確認してください。",
   "Riding": "自転車で",

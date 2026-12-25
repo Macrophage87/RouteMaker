@@ -230,6 +230,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "Jour férié : Metro à l'horaire du {day}, les autres à leur horaire de jour férié.",
   "Holiday: each system on its holiday timetable.": "Jour férié : chaque réseau à son horaire de jour férié.",
   "Holiday, but live trains show Metro on its weekday timetable.": "Jour férié, mais les trains en direct montrent le Metro à son horaire de semaine.",
+  "You would miss the trip chosen: the quickest is shown.": "Vous rateriez le trajet choisi : le plus rapide est affiché.",
   "The trip chosen is no longer scheduled: the quickest is shown.": "Le trajet choisi n'est plus prévu : le plus rapide est affiché.",
   "Bikes at {dock} are counted now; check on arrival.": "Les vélos à {dock} sont comptés maintenant ; vérifiez à l'arrivée.",
   "Riding": "À vélo",

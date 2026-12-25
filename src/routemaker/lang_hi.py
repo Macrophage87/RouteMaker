@@ -238,6 +238,7 @@ CATALOG: dict[str, str] = {
     "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "छुट्टी: Metro अपनी {day} वाली समय-सारणी पर, बाक़ी अपनी छुट्टी वाली पर।",
     "Holiday: each system on its holiday timetable.": "छुट्टी: हर सिस्टम अपनी छुट्टी वाली समय-सारणी पर।",
     "Holiday, but live trains show Metro on its weekday timetable.": "छुट्टी है, पर लाइव ट्रेनें Metro को कार्यदिवस की समय-सारणी पर दिखाती हैं।",
+    "You would miss the trip chosen: the quickest is shown.": "आपसे चुनी गई यात्रा छूट जाएगी: सबसे तेज़ यात्रा दिखाई गई है।",
     "The trip chosen is no longer scheduled: the quickest is shown.": "चुनी गई यात्रा अब समय-सारणी में नहीं है: सबसे तेज़ यात्रा दिखाई गई है।",
     "Bikes at {dock} are counted now; check on arrival.": "{dock} पर साइकिलों की गिनती अभी की है; पहुँचकर जाँच लें।",
     "Riding": "साइकिल से",

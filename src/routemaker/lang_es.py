@@ -381,6 +381,7 @@ ES: dict[str, str] = {
     "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "Feriado: el Metro, con su horario de {day}; los demás, con el de feriado.",
     "Holiday: each system on its holiday timetable.": "Feriado: cada sistema, con su horario de feriado.",
     "Holiday, but live trains show Metro on its weekday timetable.": "Feriado, pero los trenes en vivo muestran el Metro con su horario laborable.",
+    "You would miss the trip chosen: the quickest is shown.": "Perdería el viaje elegido: se muestra el más rápido.",
     "The trip chosen is no longer scheduled: the quickest is shown.": (
         "El viaje elegido ya no está programado: se muestra el más rápido."
     ),

@@ -339,7 +339,7 @@ def test_a_trip_whose_every_departure_is_missed_is_left_out_not_totalled(schedul
     late = transit.with_ride(plan, plan.legs[0].seconds + 4 * 3600)
     assert chosen not in {o.key for o in late.options}
     assert late.option.key != chosen
-    assert any("no later one leaves within the hour" in n for n in late.notes)
+    assert ["no later one leaves within the hour" in m.text for m in late.missed] == [True]
 
 
 def test_the_service_day_runs_to_3_am_and_a_holiday_is_flagged() -> None:
@@ -1605,7 +1605,7 @@ def test_the_minute_to_change_trains_is_counted_once_when_the_trip_is_timed_agai
     assert transit._total(again) == transit._total(legs) == 22 * 60
     # 12 s is not enough to change: the next train.
     again, notes = transit._retimed(480.0, trip(490.2, 0.0))
-    assert again[1].depart == 520.0 and "You would miss" in notes[0]
+    assert again[1].depart == 520.0 and "You would miss" in notes[0].text
     # When the rider gets to the change is said alike by the step and the countdown.
     frequent = transit.Leg(transit.METRO, 600.0, system="Metro", vehicle="the Red Line")
     option = transit.Option("x", (frequent, legs[1]))
@@ -1821,7 +1821,8 @@ def test_a_walk_drawn_that_misses_its_departure_drops_the_trip() -> None:
     drawn = transit.drawn(plan, SlowWalks())
     # The trip goes, as `with_rides` drops one; the best left is chosen for the caller to plan.
     assert [o.key for o in drawn.options] == ["share"] and drawn.option.key == "share"
-    assert any("no later one leaves within the hour" in n for n in drawn.notes), drawn.notes
+    notes = transit.block(drawn)["notes"]
+    assert any("no later one leaves within the hour" in n for n in notes), notes
 
 
 def test_a_walk_drawn_that_misses_the_only_trips_departure_says_so() -> None:
@@ -1832,11 +1833,104 @@ def test_a_walk_drawn_that_misses_the_only_trips_departure_says_so() -> None:
     drawn = transit.drawn(plan, SlowWalks())
     assert drawn.option.key == "bus-share"
     assert drawn.legs[0].seconds == 900.0
-    assert drawn.notes == [
+    assert transit.block(drawn)["notes"][0] == (
         f"As walked, you may miss the {transit.clock(moment.minute + 6, moment.service_day)}"
         " scheduled (bus X9), and no later one leaves within the hour: leave earlier, or plan"
         " another way."
+    )
+
+
+# --- A missed departure is said only where it is true of the trip shown (try-out of v0.50.0) ----
+
+
+def _orange(key: str, first: str, reach_s: float, later: tuple[float, ...] = ()) -> transit.Option:
+    """A trip to the Orange Line's 8:15 (more than an hour apart, so timed), its first leg
+    (`first`: walked, ridden, or on a share bike) reaching it in `reach_s`."""
+    line = transit.Leg(first, reach_s, (tuple(CAPITOL_HILL), STOP_A), "Eastern Market")
+    train = transit.Leg(
+        transit.METRO,
+        600.0,
+        to="Federal Triangle",
+        system="Metro",
+        lines=("Orange Line",),
+        vehicle="the Orange Line",
+        depart=495.0,
+        later=later,
+        wait_s=900.0 - reach_s,
+        service_day=date(2026, 9, 30),
+    )
+    return transit.Option(key, (line, train))
+
+
+MODES = [
+    (presets.BIKE_TRANSIT, transit.RIDE),
+    (presets.BIKESHARE_TRANSIT, transit.SHARE),
+    (presets.WALK_TRANSIT, transit.WALK),
+]
+MISSED = "You would miss the"
+
+
+def _said(plan: transit.Plan) -> list[str]:
+    return [n for n in transit.block(plan)["notes"] if n.startswith(MISSED)]
+
+
+def _picked(mode: str, *options: transit.Option) -> transit.Plan:
+    """The options at 8:00, the first the rider's own pick."""
+    moment = transit.moments_of(at(2026, 9, 30, 8, 0))[0]
+    return transit.choose(transit.Plan(mode, list(options), moment, []), options[0].key)
+
+
+@pytest.mark.parametrize(("mode", "first"), MODES)
+def test_a_missed_departure_is_not_said_beside_a_trip_that_takes_it(mode, first) -> None:
+    """The rider's pick would miss the 8:15 and goes; the trip shown is on that 8:15. "You would
+    miss the 8:15 am ... that trip is left out" was said beside it."""
+    plan = _picked(mode, _orange("slow", first, 300.0), _orange("quick", first, 400.0))
+    timed = transit.with_ride(plan, 1000.0)
+    out = transit.block(timed)
+    assert out["key"] == "quick" and out["steps"][1]["departs"] == "8:15 am"
+    # The pick is still answered for, and a ride checking its trip is told it is gone.
+    assert _said(timed) == ["You would miss the trip chosen: the quickest is shown."]
+    assert not any("no longer scheduled" in n for n in out["notes"])
+    assert out["asked_gone"] is True
+    # A trip the rider never saw goes with no word: its train is on offer.
+    unasked = transit.with_ride(replace(plan, picked=False), 1000.0)
+    assert _said(unasked) == [] and transit.block(unasked)["asked_gone"] is False
+
+
+@pytest.mark.parametrize(("mode", "first"), MODES)
+def test_a_missed_departure_no_trip_offers_is_still_explained(mode, first) -> None:
+    other = transit.Option("whole", (transit.Leg(first, 3000.0),))
+    plan = _picked(mode, _orange("slow", first, 300.0), other)
+    said = [
+        "You would miss the 8:15 am scheduled (the Orange Line) and no later one leaves within"
+        " the hour: that trip is left out."
     ]
+    assert _said(transit.with_ride(plan, 1000.0)) == said
+    assert _said(transit.with_ride(replace(plan, picked=False), 1000.0)) == said
+    # Alone, it is why there is no plan.
+    with pytest.raises(transit.NoTransit, match="no later one leaves within the hour"):
+        transit.with_ride(replace(plan, options=plan.options[:1]), 1000.0)
+
+
+@pytest.mark.parametrize(("mode", "first"), MODES)
+def test_planned_on_the_next_is_said_only_of_the_trip_it_was_planned_for(mode, first) -> None:
+    slow = _orange("slow", first, 300.0, later=(515.0, 535.0))
+    plan = _picked(mode, slow, _orange("quick", first, 400.0))
+    said = [
+        "You would miss the 8:15 am scheduled (the Orange Line): planned on the 8:35 am"
+        " scheduled instead."
+    ]
+    kept = transit.with_ride(plan, 1000.0)
+    assert kept.option.key == "slow" and _said(kept) == said
+    # The rider chose none: the trip on the 8:15 is now the best, and shown.
+    best = transit.with_rides(plan, {0: 1000.0}, keep=False)
+    assert best.option.key == "quick" and _said(best) == []
+    # Missed again (its walk, drawn): only the departure it is on now is said.
+    again = _said(transit.with_ride(kept, 2200.0))
+    assert len(again) == 1 and "planned on the 8:55 am" in again[0]
+    # As the first leg of a trip with stops, it is still that trip's.
+    whole = transit.joined([kept, _picked(mode, transit.Option("w", (transit.Leg(first, 60.0),)))])
+    assert _said(whole) == said
 
 
 def test_walk_transit_walks_a_short_trip_and_with_no_transit_walks_or_says_why(schedule) -> None:
@@ -3132,13 +3226,26 @@ class TestApi:
         )
         assert response.status_code == 200, response.content
         trip = response.json()["transit"]
-        assert any("no later one leaves within the hour" in n for n in trip["notes"])
+        gone = any("no later one leaves within the hour" in n for n in trip["notes"])
+        # "later": not said beside the same bus, 14 min on.
+        assert gone is (line != "later")
         if line == "later":
             # The 8:20 bus, its walk as walked (15 min) and its wait from it (5 min).
             assert trip["key"] == "bus-walk-20"
             assert [o["key"] for o in trip["options"]] == ["bus-walk-20", "share"]
             walk, bus = trip["steps"][:2]
             assert walk["seconds"] == pytest.approx(900, abs=1) and bus["wait_s"] == 300
+            assert trip["asked_gone"] is False
+            # The rider's own pick, missed: answered for, and gone for a ride checking it.
+            asked = post_transit(
+                client,
+                [CAPITOL_HILL, DOWNTOWN],
+                presets.BIKESHARE_TRANSIT,
+                depart_at="2026-09-30T08:00:00-04:00",
+                transit_option="bus-walk-6",
+            ).json()["transit"]
+            assert asked["key"] == "bus-walk-20" and asked["asked_gone"] is True
+            assert "You would miss the trip chosen: the quickest is shown." in asked["notes"]
             return
         assert trip["key"] == "share"
         assert [s["mode"] for s in trip["steps"]] == ["walk", "bikeshare"]

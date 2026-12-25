@@ -238,6 +238,7 @@ CATALOG: dict[str, str] = {
     "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "Hari libur: Metro memakai jadwal {day}, yang lain memakai jadwal hari libur.",
     "Holiday: each system on its holiday timetable.": "Hari libur: setiap sistem memakai jadwal hari liburnya.",
     "Holiday, but live trains show Metro on its weekday timetable.": "Hari libur, tetapi kereta langsung menunjukkan Metro memakai jadwal hari kerja.",
+    "You would miss the trip chosen: the quickest is shown.": "Anda akan ketinggalan perjalanan yang dipilih: yang tercepat ditampilkan.",
     "The trip chosen is no longer scheduled: the quickest is shown.": "Perjalanan yang dipilih tidak lagi terjadwal: yang tercepat ditampilkan.",
     "Bikes at {dock} are counted now; check on arrival.": "Jumlah sepeda di {dock} dihitung sekarang; periksa saat tiba.",
     "Riding": "Bersepeda",

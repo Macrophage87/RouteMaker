@@ -3478,6 +3478,18 @@ def _idle(day: _Day, stops) -> list[str]:
     return notes
 
 
+@dataclass(frozen=True)
+class Missed:
+    """A departure a trip can no longer catch (`_retimed`), said only while true of the answer
+    shown (`_missed_said`): the trip chosen, or the options, can change after it is found."""
+
+    text: str
+    trip: str  # the trip's key
+    leg: Leg  # its step: as planned now, or with the departure missed where `left_out`
+    left_out: bool = False  # the trip went
+    picked: bool = False  # and it was the rider's own pick
+
+
 @dataclass
 class Plan:
     """A transit ride type's options, ranked quickest first, and the one chosen (the first,
@@ -3490,6 +3502,8 @@ class Plan:
     credits: dict[str, str] = field(default_factory=dict)  # system name -> credit
     chosen: int = 0
     asked: str | None = None  # the key the rider asked for, when it is no longer an option
+    picked: bool = False  # the option chosen is the rider's own pick
+    missed: tuple[Missed, ...] = ()
 
     @property
     def option(self) -> Option:
@@ -3531,17 +3545,17 @@ def choose(
         quickest = min(others, default=float("inf"))
         for index, option in enumerate(plan.options):
             if option.hop and option.total_s <= quickest + HOP_SLACK_S:
-                return replace(plan, chosen=index, asked=None)
+                return replace(plan, chosen=index, asked=None, picked=False)
     if key is None:
         return plan
     for index, option in enumerate(plan.options):
         if option.key == key:
-            return replace(plan, chosen=index, asked=None)
+            return replace(plan, chosen=index, asked=None, picked=True)
     if schedule is not None:
         for index, option in enumerate(plan.options):
             if same_trip(schedule, key, option.key):
-                return replace(plan, chosen=index, asked=None)
-    return replace(plan, chosen=0, asked=key)
+                return replace(plan, chosen=index, asked=None, picked=True)
+    return replace(plan, chosen=0, asked=key, picked=False)
 
 
 def _key_parts(schedule: Schedule, key: str) -> tuple | None:
@@ -4371,11 +4385,18 @@ def joined(plans: list[Plan]) -> Plan:
         stops_at=tuple(stops_at),
     )
     notes: list[str] = []
+    missed: list[Missed] = []
     credits: dict[str, str] = {}
     for plan in plans:
         notes.extend(note for note in plan.notes if note not in notes)
+        # A leg's own trip is now part of this one.
+        missed.extend(
+            m if m.left_out else replace(m, trip=option.key)
+            for m in plan.missed
+            if m.left_out or m.trip == plan.option.key
+        )
         credits.update(plan.credits)
-    return Plan(first.mode, [option], first.moment, notes, credits)
+    return Plan(first.mode, [option], first.moment, notes, credits, missed=tuple(missed))
 
 
 def plan_walk(schedule, start, end, when: datetime, services: Services) -> Plan:
@@ -4422,18 +4443,32 @@ def with_rides(
         changed = True
     if not changed:
         return plan
-    legs, notes = _retimed(plan.when.minute, legs)
-    options = list(plan.options)
+    legs, missed = _retimed(plan.when.minute, legs, option.key)
     if legs is None:
         # No departure this trip could catch within the hour: the option goes, and is never
         # totalled as caught. The quickest that is left is planned instead.
-        del options[plan.chosen]
-        if not options:
-            raise NoTransit(" ".join(notes))
-        return replace(plan, options=options, chosen=0, notes=plan.notes + notes)
+        if len(plan.options) == 1:
+            raise NoTransit(" ".join(m.text for m in missed))
+        return _left_out(plan, missed)
+    options = list(plan.options)
     options[plan.chosen] = replace(option, legs=tuple(legs))
-    ranked = resorted(replace(plan, options=options, notes=plan.notes + notes))
+    ranked = resorted(replace(plan, options=options, missed=(*plan.missed, *missed)))
     return ranked if keep else replace(ranked, chosen=0)
+
+
+def _left_out(plan: Plan, missed: list[Missed]) -> Plan:
+    """The plan without its chosen trip, whose departure is `missed`: the best left is chosen.
+    A rider's own pick is then `asked` for and gone, as one no longer scheduled is."""
+    options = list(plan.options)
+    gone = options.pop(plan.chosen)
+    return replace(
+        plan,
+        options=options,
+        chosen=0,
+        asked=gone.key if plan.picked else plan.asked,
+        picked=False,
+        missed=(*plan.missed, *(replace(m, picked=plan.picked) for m in missed)),
+    )
 
 
 def resorted(plan: Plan) -> Plan:
@@ -4497,39 +4532,38 @@ def drawn(plan: Plan, services: Services, skip: Iterable[int] = ()) -> Plan:
         changed = True
     if not changed:
         return plan
-    notes: list[str] = []
-    options = list(plan.options)
+    missed: list[Missed] = []
     if timed:
         # The waits again from the walks as walked. Only the walks to and from the nearest
         # stations are walked in the search: a walk to a bus stop or a farther station, a
         # transfer, a dock's, or a later trip's with stops is first walked here, and those are
         # the infrequent departures' legs (hunt 4, X4-1 review: a 15 min walk to an 8:06 bus
         # from 8:00, said with no word).
-        again, notes = _retimed(plan.when.minute, legs)
+        again, missed = _retimed(plan.when.minute, legs, option.key)
         if again is not None:
             legs = again
-        elif len(options) > 1 and not option.stops_at:
+        elif len(plan.options) > 1 and not option.stops_at:
             # No departure seen can be caught now: the trip goes, never totalled as caught,
             # and the best left is chosen; the caller plans its line (`with_rides`).
-            del options[plan.chosen]
-            return replace(plan, options=options, chosen=0, notes=plan.notes + notes)
+            return _left_out(plan, missed)
         else:
             # The only trip (one of a trip with stops, joined): it stays, its walks as walked
             # and its waits as planned, and the departure that may be missed said plainly.
-            _, notes = _retimed(plan.when.minute, legs, kept=True)
+            _, missed = _retimed(plan.when.minute, legs, option.key, kept=True)
+    options = list(plan.options)
     options[plan.chosen] = replace(option, legs=tuple(legs))
-    return resorted(replace(plan, options=options, notes=plan.notes + notes))
+    return resorted(replace(plan, options=options, missed=(*plan.missed, *missed)))
 
 
 def _retimed(
-    minute: float, legs: list[Leg], kept: bool = False
-) -> tuple[list[Leg] | None, list[str]]:
+    minute: float, legs: list[Leg], trip: str = "", kept: bool = False
+) -> tuple[list[Leg] | None, list[Missed]]:
     """The infrequent departures' waits again from when the rider now reaches each stop; one
     the rider would miss is said plainly and the next catchable one taken, with the one after
-    it (the owner, 2026-10-12). None when no departure seen can be caught; with `kept`, the trip
-    is kept all the same (`drawn`, the only trip), and the note says so rather than that it is
-    left out."""
-    notes = []
+    it (the owner, 2026-10-12), each for `trip`, the trip's key. None when no departure seen can
+    be caught; with `kept`, the trip is kept all the same (`drawn`, the only trip), and the note
+    says so rather than that it is left out."""
+    found: list[Missed] = []
     at = minute
     out = []
     for leg in legs:
@@ -4555,43 +4589,56 @@ def _retimed(
                     continue
                 if not catchable or catchable[0] - arrive > MAX_WAIT_MIN:
                     if kept:
-                        notes.append(
+                        found.append(
+                            Missed(
+                                t(
+                                    "As walked, you may miss the {time} {source} ({vehicle}), and"
+                                    " no later one leaves within the hour: leave earlier, or plan"
+                                    " another way.",
+                                    time=clock(missed, leg.service_day),
+                                    source=leg._source_said(),
+                                    vehicle=leg._vehicle_said(),
+                                ),
+                                trip,
+                                leg,
+                            )
+                        )
+                        return None, found
+                    found.append(
+                        Missed(
                             t(
-                                "As walked, you may miss the {time} {source} ({vehicle}), and"
-                                " no later one leaves within the hour: leave earlier, or plan"
-                                " another way.",
+                                "You would miss the {time} {source} ({vehicle}) and no later one"
+                                " leaves within the hour: that trip is left out.",
                                 time=clock(missed, leg.service_day),
                                 source=leg._source_said(),
                                 vehicle=leg._vehicle_said(),
-                            )
+                            ),
+                            trip,
+                            leg,
+                            left_out=True,
                         )
-                        return None, notes
-                    notes.append(
+                    )
+                    return None, found
+                rest = tuple(t for t in leg.later if t > catchable[0])
+                leg = replace(leg, depart=catchable[0], after=rest[0] if rest else None, later=rest)
+                found.append(
+                    Missed(
                         t(
-                            "You would miss the {time} {source} ({vehicle}) and no later one"
-                            " leaves within the hour: that trip is left out.",
+                            "You would miss the {time} {source} ({vehicle}): planned on the {next}"
+                            " {source} instead.",
                             time=clock(missed, leg.service_day),
                             source=leg._source_said(),
                             vehicle=leg._vehicle_said(),
-                        )
-                    )
-                    return None, notes
-                rest = tuple(t for t in leg.later if t > catchable[0])
-                leg = replace(leg, depart=catchable[0], after=rest[0] if rest else None, later=rest)
-                notes.append(
-                    t(
-                        "You would miss the {time} {source} ({vehicle}): planned on the {next}"
-                        " {source} instead.",
-                        time=clock(missed, leg.service_day),
-                        source=leg._source_said(),
-                        vehicle=leg._vehicle_said(),
-                        next=clock(leg.depart, leg.service_day),
+                            next=clock(leg.depart, leg.service_day),
+                        ),
+                        trip,
+                        leg,
                     )
                 )
             leg = replace(leg, wait_s=max(0.0, (leg.depart - arrive) * 60.0))
         out.append(leg)
         at += leg.total_s / 60.0
-    return out, notes
+    return out, found
 
 
 # Less time than this to spare for an infrequent departure is "cutting it close" (the owner,
@@ -4769,10 +4816,39 @@ def ebike_notes(plan: Plan, schedule: Schedule | None) -> list[str]:
     return [f"{name}: {t(said[name])}" for name in aboard if name in said]
 
 
+def _same_line(a: Leg, b: Leg) -> bool:
+    return a.system == b.system and (a.vehicle == b.vehicle or not set(a.lines).isdisjoint(b.lines))
+
+
+def _missed_said(plan: Plan) -> list[str]:
+    """The missed departures (`Missed`) to say with the trip shown. One a trip was moved off is
+    said only of that trip, while it takes the departure it was moved to. One that left its trip
+    out says why its line is not offered, so not where a trip offered takes that line (the
+    try-out of v0.50.0: "You would miss the 6:53 am" beside the trip on the 6:53). The rider's
+    own pick is always answered for."""
+    offered = [leg for option in plan.options for leg in option.legs if leg.transit]
+    said = []
+    for m in plan.missed:
+        if not m.left_out:
+            about = m.trip == plan.option.key and any(
+                leg.depart == m.leg.depart and _same_line(leg, m.leg)
+                for leg in plan.legs
+                if leg.transit
+            )
+            text = m.text if about else None
+        elif any(_same_line(leg, m.leg) for leg in offered):
+            text = t("You would miss the trip chosen: the quickest is shown.") if m.picked else None
+        else:
+            text = m.text
+        if text and text not in said:
+            said.append(text)
+    return said
+
+
 def _notes(plan: Plan, rules: dict[str, str], later: bool = False) -> list[str]:
     legs = plan.legs
-    notes = list(plan.notes)
-    if plan.asked is not None:
+    notes = [*plan.notes, *_missed_said(plan)]
+    if plan.asked is not None and not any(m.picked for m in plan.missed):
         notes.insert(0, t("The trip chosen is no longer scheduled: the quickest is shown."))
     for leg in legs:
         rule = rules.get(leg.system)

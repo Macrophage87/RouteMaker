@@ -230,6 +230,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "تعطیل: Metro با جدول زمانی {day}، بقیه با جدول تعطیلی خودشان.",
   "Holiday: each system on its holiday timetable.": "تعطیل: هر سامانه با جدول زمانی تعطیلی خود.",
   "Holiday, but live trains show Metro on its weekday timetable.": "تعطیل است، ولی قطارهای زنده Metro را با جدول روز کاری نشان می‌دهند.",
+  "You would miss the trip chosen: the quickest is shown.": "به سفر انتخاب‌شده نمی‌رسید: سریع‌ترین نشان داده می‌شود.",
   "The trip chosen is no longer scheduled: the quickest is shown.": "سفر انتخاب‌شده دیگر در برنامه نیست: سریع‌ترین نشان داده می‌شود.",
   "Bikes at {dock} are counted now; check on arrival.": "دوچرخه‌های {dock} همین حالا شمرده شده‌اند؛ هنگام رسیدن بررسی کنید.",
   "Riding": "سواری",

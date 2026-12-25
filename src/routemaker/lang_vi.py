@@ -238,6 +238,7 @@ CATALOG: dict[str, str] = {
     "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "Ngày lễ: Metro chạy theo lịch {day}, các hệ thống khác theo lịch ngày lễ.",
     "Holiday: each system on its holiday timetable.": "Ngày lễ: mỗi hệ thống chạy theo lịch ngày lễ.",
     "Holiday, but live trains show Metro on its weekday timetable.": "Ngày lễ, nhưng tàu trực tiếp cho thấy Metro chạy theo lịch ngày thường.",
+    "You would miss the trip chosen: the quickest is shown.": "Bạn sẽ lỡ chuyến đã chọn: hiển thị chuyến nhanh nhất.",
     "The trip chosen is no longer scheduled: the quickest is shown.": "Chuyến đã chọn không còn trong lịch: hiển thị chuyến nhanh nhất.",
     "Bikes at {dock} are counted now; check on arrival.": "Số xe tại {dock} là số hiện tại; hãy kiểm tra khi đến.",
     "Riding": "Đạp xe",

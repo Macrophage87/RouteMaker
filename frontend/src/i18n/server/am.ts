@@ -230,6 +230,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "በዓል፦ Metro በ{day} መርሐ ግብሩ፣ ሌሎቹ በበዓል መርሐ ግብራቸው።",
   "Holiday: each system on its holiday timetable.": "በዓል፦ እያንዳንዱ ሥርዓት በበዓል መርሐ ግብሩ።",
   "Holiday, but live trains show Metro on its weekday timetable.": "በዓል ነው፣ ግን ቀጥታ ባቡሮች Metro በሥራ ቀን መርሐ ግብሩ መሆኑን ያሳያሉ።",
+  "You would miss the trip chosen: the quickest is shown.": "የተመረጠው ጉዞ ያመልጥዎታል፦ ፈጣኑ ይታያል።",
   "The trip chosen is no longer scheduled: the quickest is shown.": "የተመረጠው ጉዞ ከአሁን በኋላ በመርሐ ግብር ላይ የለም፦ ፈጣኑ ይታያል።",
   "Bikes at {dock} are counted now; check on arrival.": "በ{dock} ያሉት ብስክሌቶች አሁን የተቆጠሩ ናቸው፤ ሲደርሱ ያረጋግጡ።",
   "Riding": "በብስክሌት መሄድ",

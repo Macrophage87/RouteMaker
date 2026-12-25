@@ -230,6 +230,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "공휴일: Metro는 {day} 시간표, 나머지는 공휴일 시간표로 운행.",
   "Holiday: each system on its holiday timetable.": "공휴일: 각 교통편이 공휴일 시간표로 운행.",
   "Holiday, but live trains show Metro on its weekday timetable.": "공휴일이지만 실시간 열차로는 Metro가 평일 시간표로 운행 중.",
+  "You would miss the trip chosen: the quickest is shown.": "고른 여정을 놓치게 됩니다: 가장 빠른 여정을 표시합니다.",
   "The trip chosen is no longer scheduled: the quickest is shown.": "고른 여정이 더 이상 운행하지 않습니다: 가장 빠른 여정을 표시합니다.",
   "Bikes at {dock} are counted now; check on arrival.": "{dock}의 자전거 수는 지금 기준입니다. 도착하면 확인하세요.",
   "Riding": "자전거로",

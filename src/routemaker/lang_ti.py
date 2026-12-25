@@ -238,6 +238,7 @@ CATALOG: dict[str, str] = {
     "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "በዓል፦ Metro ብመደብ ሰዓት {day}፣ እቶም ካልኦት ብመደብ በዓል።",
     "Holiday: each system on its holiday timetable.": "በዓል፦ ነፍሲ ወከፍ ስርዓት ብመደብ ሰዓት በዓሉ።",
     "Holiday, but live trains show Metro on its weekday timetable.": "በዓል እዩ፣ ግን ቀጥታ ባቡራት Metro ብመደብ መዓልቲ ስራሕ ከም ዘሎ የርእዩ።",
+    "You would miss the trip chosen: the quickest is shown.": "ነቲ ዝተመርጸ ጉዕዞ ምሰሓትኩምዎ፦ እቲ ዝቐልጠፈ ይርአ ኣሎ።",
     "The trip chosen is no longer scheduled: the quickest is shown.": "እቲ ዝተመርጸ ጉዕዞ ድሕሪ ሕጂ ኣብ መደብ የለን፦ እቲ ዝቐልጠፈ ይርአ ኣሎ።",
     "Bikes at {dock} are counted now; check on arrival.": "ኣብ {dock} ዘለዋ ብሽክለታታት ሕጂ እየን ተቖጺረን፤ ምስ በጻሕኩም ኣረጋግጹ።",
     "Riding": "ብብሽክለታ",
