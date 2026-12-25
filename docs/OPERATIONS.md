@@ -11834,8 +11834,10 @@ python manage.py rating_records --to-rate <the run's out/> --records <file.jsonl
 
 Rate from `<folder>`, not `out/`: groups whose records differ are split, so ids change.
 `core/rating_records.py` has the file format. Keep the records and the ratings' working folders
-private. Before adding a city's or county's speeds, compare them with the state's posted ones: many
-are 911 driving speeds, not limits (on 2026-12-25 the files kept agreed on 70% or more).
+private. Many city and county speeds are 911 driving speeds or one default per road class, so check
+a file before adding it. Don't assume the state is right: compare both with surveyed signs or OSM's
+`maxspeed`. On 2026-12-25, where the two differed, OSM matched Philadelphia's file on 1,003 ways and
+the state's on 106; Montgomery County, Pennsylvania's on 182 and the state's on 1,273.
 
 ### Topo lines and place search on the box
 
