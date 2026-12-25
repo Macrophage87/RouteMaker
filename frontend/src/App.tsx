@@ -5560,6 +5560,8 @@ export function App() {
       if (!fresh) return;
       savedShown.current = { ...shown, answer: fresh };
       setRoute(fresh);
+      // A link shared as a ride is still that ride: only its directions are new.
+      setSharedOpen((open) => (open?.answer === unitsFirstDeep(answer) ? { ...open, answer: unitsFirstDeep(fresh) } : open));
     };
     // Today's map, asked quietly: more than 5% apart in distance offers Update route; nothing changes without it. A
     // fixed route is never compared: its line is the route. With the same via points.
@@ -5627,7 +5629,8 @@ export function App() {
         // A broadcast's follower is not asked about closures (Stephen 2026-10-26: "The closure part should be leader
         // only. In general many of these closures aren't always real").
         openSaved(shared, SHARED_OPENED(shared.name), !(SHARED_RIDE && SHARED_LEAD && shared.answer));
-        if (shared.answer) setSharedOpen({ answer: unitsFirstDeep(shared.answer), ride: SHARED_RIDE, id: SHARED_ID, lead: SHARED_LEAD, secret: SHARED_SECRET, name: shared.name });
+        // The answer openSaved shows (a loop's is a copy, without its old closures), as the shared ride is known by it.
+        if (shared.answer) setSharedOpen({ answer: unitsFirstDeep(savedShown.current?.answer ?? shared.answer), ride: SHARED_RIDE, id: SHARED_ID, lead: SHARED_LEAD, secret: SHARED_SECRET, name: shared.name });
       } else if (!plansAnything(decodePlan(window.location.hash))) {
         // Nothing to plan again (a link without its plan, as an assistant's link pasted short): said in the route's
         // place, never an empty Go.
