@@ -4727,9 +4727,9 @@ fetch per box. Measured on them that day; the older areas' files come on top.
      installer refuses both together: `--penndot` (all four: `roadwaysegments`, `roadwayadmin`,
      `roadwayshoulder`, `pennsylvanialocalroads`), and
      `--volume /data/reference/inputs/penndot-roadwaytraffic.geojson` with its `--volume-source penndot`, `--aadt-property CUR_AADT` and `--volume-year`.
-   - Left out until the owner accepts their terms (docs/SOURCES.md): `vtrans-speed`,
+   - Left out, since the owner has them for the raters only (docs/SOURCES.md): `vtrans-speed`,
      `vtrans-aadt-other`, `vtrans-aadt-limited`, `nhdot-roads`, `mainedot-roads`, and New York's
-     `nysdot-roadway` and `nysdot-signals`. For each one accepted, add its folder to step 1, its
+     `nysdot-roadway` and `nysdot-signals`. If one's terms are accepted later, add its folder to step 1, its
      file under `--state-layer`, and `--accept-terms <name>` before that option. The signal lists
      are installed but not read until their terms are (`agency_signals.LICENCE_CONFIRMED`).
 3. Check what it prints. The new states alone give `roadway.json` 924,050 blocks (557 MB),
@@ -11823,6 +11823,20 @@ and `junctions-to-rate.jsonl.gz` with `junction-nodes.tsv` (`junction_export --u
 is a warning, on the box and again here at the end with the missing files named, and the map still
 arrives; until another run uses the box, the roads can be written there again by hand with
 `--schema staging`.
+
+**Records only the raters see.** Agency files whose terms keep them off the map (the owner,
+2026-12-25: "research for rating not distribution") are set beside the roads after the run, on any
+machine with the two lists. No database is needed, and nothing goes back to the map:
+
+```sh
+python manage.py rating_records --to-rate <the run's out/> --records <file.jsonl.gz> --out <folder>
+```
+
+Rate from `<folder>`: a group whose ways have different records is split there, so its ids are not
+those in `out/`. `core/rating_records.py` gives the file's format and how a record finds its road.
+The records files and the ratings' working folders stay private. Before a city's or county's speeds
+go in, compare them with the state's posted ones on the same roads: many are the driving speeds its
+911 center uses, not limits (of 45 files on 2026-12-25, 18 agreed on 70% or more and were kept).
 
 ### Topo lines and place search on the box
 

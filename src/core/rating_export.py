@@ -6,7 +6,8 @@ has no rating of ours yet, with the facts docs/stress/briefs/RATER-BRIEF-LEAN.md
 the table, those of the way's longest piece, and its tags from the extract the map was built
 from. The two are read side by side in way order, so memory holds the groups and never the map.
 
-- `ways-to-rate.jsonl.gz`: one way a line, with the group it is rated in.
+- `ways-to-rate.jsonl.gz`: one way a line, with the group it is rated in and the `line` of its
+  longest piece (an encoded polyline), for `core.rating_records` to set agency records beside.
 - `groups-to-rate.jsonl.gz`: one group a line, the ways that share a name, a class, the tags and
   every fact within a tenth of a degree (0.03 without a name), as the 2026-12-24 sweep grouped
   them. Counts and estimates go in bands (`band`); a group says its counts' least, middle and
@@ -87,7 +88,8 @@ def _pieces(schema: str, boxes: Sequence[coverage.Box]) -> Iterator[dict]:
     # A way's every piece, one that has left the areas too: where it starts says whose it is.
     sql = f"""
         SELECT osm_way_id, {columns}, ST_Length(geometry::geography) AS length_m,
-               ST_X(ST_StartPoint(geometry)) AS lon, ST_Y(ST_StartPoint(geometry)) AS lat
+               ST_X(ST_StartPoint(geometry)) AS lon, ST_Y(ST_StartPoint(geometry)) AS lat,
+               ST_AsEncodedPolyline(ST_Simplify(geometry, 0.00003, true)) AS line
         FROM {schema}.segment
         WHERE osm_way_id IN (SELECT osm_way_id FROM {schema}.segment WHERE {inside})
         ORDER BY osm_way_id, ordinal
@@ -167,11 +169,49 @@ def _area(row: dict) -> str | None:
 class _Group:
     __slots__ = ("id", "lon", "lat", "ways", "longest", "metres", "counts", "homes", "jobs", "est")
 
-    def __init__(self, number: int, lon: float, lat: float) -> None:
-        self.id, self.lon, self.lat = f"G{number:07d}", lon, lat
+    def __init__(self, name: str, lon: float, lat: float) -> None:
+        self.id, self.lon, self.lat = name, lon, lat
         self.ways, self.metres, self.longest = 0, 0.0, (0.0, 0)
         self.counts, self.homes, self.jobs = array("i"), array("i"), array("i")
         self.est: dict | None = None
+
+    def add(self, way: int, metres: float, count, estimate, homes, jobs) -> None:
+        self.ways += 1
+        self.metres += metres
+        self.longest = max(self.longest, (metres, way))
+        if count is not None:
+            self.counts.append(count)
+        elif estimate and self.est is None:
+            self.est = estimate
+        if homes is not None:
+            self.homes.append(homes)
+        if jobs is not None:
+            self.jobs.append(jobs)
+
+    def line(self, area: str, known: dict, tags: dict) -> dict:
+        """The group as a line of `groups-to-rate.jsonl.gz`."""
+        found = {
+            "group": self.id,
+            "area": area,
+            "lon": round(self.lon, 6),
+            "lat": round(self.lat, 6),
+            "ways": self.ways,
+            "miles": round(self.metres / METRES_PER_MILE, 2),
+            "longest_way_id": self.longest[1],
+            "facts": known,
+            "tags": tags,
+            "count_per_day": {
+                "min": min(self.counts),
+                "median": _middle(self.counts),
+                "max": max(self.counts),
+            }
+            if self.counts
+            else None,
+            "count_estimate": self.est,
+            "homes_per_sq_mi": _middle(self.homes),
+            "jobs_per_sq_mi": _middle(self.jobs),
+        }
+        return {k: v for k, v in found.items() if v is not None}
 
 
 def _middle(values: array) -> int | None:
@@ -233,21 +273,11 @@ def export(
                 key = _dump([shared, cell, band(row["volume_aadt"]), band(guess)])
                 group = groups.get(key)
                 if group is None:
-                    group = groups[key] = _Group(len(groups) + 1, lon, lat)
+                    group = groups[key] = _Group(f"G{len(groups) + 1:07d}", lon, lat)
                     count["groups"] += 1
                 length = sum(float(p["length_m"] or 0.0) for p in pieces)
                 homes, jobs = _per_sq_mi(row, "setting_homes"), _per_sq_mi(row, "setting_jobs")
-                group.ways += 1
-                group.metres += length
-                group.longest = max(group.longest, (length, way))
-                if row["volume_aadt"] is not None:
-                    group.counts.append(row["volume_aadt"])
-                elif estimate and group.est is None:
-                    group.est = estimate
-                if homes is not None:
-                    group.homes.append(homes)
-                if jobs is not None:
-                    group.jobs.append(jobs)
+                group.add(way, length, row["volume_aadt"], estimate, homes, jobs)
                 line = {
                     "osm_way_id": way,
                     "group": group.id,
@@ -262,6 +292,7 @@ def export(
                     "count_estimate": estimate,
                     "homes_per_sq_mi": homes,
                     "jobs_per_sq_mi": jobs,
+                    "line": row["line"],
                 }
                 lines.write(_dump({k: v for k, v in line.items() if v is not None}) + "\n")
                 count["to_rate"] += 1
@@ -277,28 +308,7 @@ def export(
         with gzip.open(parts[GROUPS], "wt", encoding="utf-8") as lines:
             for key, group in groups.items():
                 area, known, mine = json.loads(json.loads(key)[0])
-                line = {
-                    "group": group.id,
-                    "area": area,
-                    "lon": round(group.lon, 6),
-                    "lat": round(group.lat, 6),
-                    "ways": group.ways,
-                    "miles": round(group.metres / METRES_PER_MILE, 2),
-                    "longest_way_id": group.longest[1],
-                    "facts": known,
-                    "tags": mine,
-                    "count_per_day": {
-                        "min": min(group.counts),
-                        "median": _middle(group.counts),
-                        "max": max(group.counts),
-                    }
-                    if group.counts
-                    else None,
-                    "count_estimate": group.est,
-                    "homes_per_sq_mi": _middle(group.homes),
-                    "jobs_per_sq_mi": _middle(group.jobs),
-                }
-                lines.write(_dump({k: v for k, v in line.items() if v is not None}) + "\n")
+                lines.write(_dump(group.line(area, known, mine)) + "\n")
         summary = {
             "areas": {
                 a: dict(count) | {"miles": round(metres[a] / METRES_PER_MILE, 1)}
