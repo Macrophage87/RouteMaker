@@ -178,6 +178,18 @@ test("opened with no signal, where no tile comes, the map still loads and shows 
   assert.equal(screen.all("img", /First Dock/).length, 1);
 });
 
+test("a failure on a loaded map asks for a frame, as the map says it is idle only from one; a failure of drawing asks for none", async () => {
+  await render(<MapView {...propsWith({})} />);
+  const map = maps[maps.length - 1];
+  await act(async () => map.fire("load"));
+  let frames = 0;
+  map.triggerRepaint = () => (frames += 1);
+  await act(async () => map.fire("error", { sourceId: "protomaps", error: new Error("no signal") }));
+  assert.equal(frames, 1);
+  await act(async () => map.fire("error", { error: new Error("could not draw") }));
+  assert.equal(frames, 1);
+});
+
 test("the base map lost with the signal is asked for again once it is back, and a map that lost nothing asks for nothing", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   await render(<MapView {...propsWith({})} />);
