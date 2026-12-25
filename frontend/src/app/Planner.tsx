@@ -527,7 +527,7 @@ const PointBoxes = planScoped(function PointBoxes(props: PointBoxesProps) {
       {showAdd && (
         <div className="add-stop-row">
           {/* A full plan: the reason in place of the box, whose pick could add nothing (Best order still works). */}
-          {full ? <p className="hint">{t("The route has as many points as it can take, so no stop can be added.")}</p> : search("add")}
+          {full ? <p className="hint">{t("The route is full. Remove a point to add a stop.")}</p> : search("add")}
           {/* Best order (OWNER-DECISIONS 449), beside Add a stop (Stephen 2026-10-17), with two or more stops to order;
               aria-disabled while the order is found (the focus stays on it, a press says it is still working),
               with the same label, so the row does not reflow under a finger. */}
@@ -568,6 +568,8 @@ export interface RideSectionProps {
   hideTarget?: boolean;
   /** Offer Leave at, a day and start time (lib/startTime.ts): Plan only. */
   startTime?: boolean;
+  /** Offer Mountain Bike's ATV trails switch (the owner, 2026-12-24): Plan only, so Go stays simple. */
+  atvTrails?: boolean;
   /**
    * Plan and Go (the owner, 2026-11-20: "Have it pop out to all ride parameters"; 2026-11-21: "just have the same control
    * popout for both"): Adjust opens every ride setting in a popup, with Waiting at lights and stops, Sharp turns and Fewer
@@ -597,7 +599,7 @@ export interface RideSectionProps {
  * (OWNER-DECISIONS 312; edit-route redesign, Stephen 2026-10-18: one press to the ride types, not Edit then Change).
  */
 export const RideSection = planScoped(function RideSection(props: RideSectionProps) {
-  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, popout, shown, go, onDone, onSaid, ask, end, onUpdate, card } = props;
+  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, atvTrails, popout, shown, go, onDone, onSaid, ask, end, onUpdate, card } = props;
   const ownList = useOwnRideTypes().list;
   // The rider's own ride type this is, if any (lib/ownRideTypes.ts): the popup is named for it.
   const matching = matchingOwn(ownList, preset, dials);
@@ -615,10 +617,11 @@ export const RideSection = planScoped(function RideSection(props: RideSectionPro
         ridingSpeed={ridingSpeed}
         hideTarget={hideTarget}
         startTime={startTime}
+        atvTrails={atvTrails}
         stopsAndTurns={popout}
         advanced={popout ? <ShareSettings preset={preset} dials={dials} matching={matching} onLoad={choosePreset} /> : undefined}
       />
-      {/* Go's settings (the owner's pick, 2026-12-23); in Plan it tops the ride type dialog. */}
+      {/* Go's settings (the owner's pick, 2026-12-23); in Plan it ends the ride type dialog's More rides. */}
       {ask && go && <GoStartsOn go={go} own={ownList} id="ride-settings-go" />}
       {popout && <SaveOwnRideType preset={preset} dials={dials} matching={matching} />}
     </RideSettings>

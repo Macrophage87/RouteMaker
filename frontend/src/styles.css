@@ -35,6 +35,7 @@
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
   --rail-ring: #1f2937; /* the station icons' ring, in the legend */
   --commuter-tile: #7e22ce; /* a commuter bus stop's tile, in the legend (transitStops.ts COMMUTER_TILE); 7.0:1 on --bg */
+  --dock-tile: #0f766e; /* a ferry dock's tile, in the legend (transitStops.ts DOCK_TILE) */
   /* The focus ring on the map (its markers, controls, credits and canvas): the
      map is the light Protomaps flavour in both themes, so this ring is the same
      in both, dark outside with a white ring inside, never --focus (amber in the
@@ -68,6 +69,7 @@
   --shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
   --rail-ring: #e5e7eb;
   --commuter-tile: #a78bfa; /* COMMUTER_TILE_DARK_MAP; 6.1:1 on --bg */
+  --dock-tile: #5eead4; /* DOCK_TILE_DARK_MAP */
 }
 
 /* The accessibility switch is on (OWNER-DECISIONS 211): stronger panel borders
@@ -621,6 +623,11 @@ progress.planning {
   background-image: repeating-linear-gradient(90deg, transparent 0 4px, rgba(255, 255, 255, 0.55) 4px 8px);
 }
 
+/* The dark map's cyan is too light for white blocks. */
+:root.theme-dark .facility-seg-protected {
+  background-image: repeating-linear-gradient(90deg, transparent 0 4px, var(--bg) 4px 8px);
+}
+
 .facility-seg-lane {
   background-image: radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 1px, transparent 1.2px);
   background-size: 6px 6px;
@@ -758,6 +765,7 @@ progress.planning {
 
 .feature-hover-detail {
   margin: 4px 0 0;
+  white-space: pre-line;
 }
 
 .feature-hover-profile:empty {
@@ -1293,12 +1301,19 @@ button.secondary {
   cursor: default;
 }
 
+/* 3:1 or more on every light ground (#15803d was 2.9:1; 2026-12-24), and 10 CIEDE2000 from the end's red in any color vision. */
 .pin-start {
-  background: #15803d;
+  background: #157338;
 }
 
 .pin-end {
   background: #b91c1c;
+}
+
+/* The route's ends over a closure's sign (z-index 3), which hid them (the owner, 2026-12-24). */
+.pin-start,
+.pin-end {
+  z-index: 4;
 }
 
 /* A stop ("pin-via" is its older name) is a numbered stop on the way, not an end: smaller than the ends, filled
@@ -1680,11 +1695,6 @@ dialog.ride-types::backdrop {
   margin: 8px 0 0;
 }
 
-.ride-type-group h3 {
-  margin: 16px 0 0;
-  font-size: 1rem;
-}
-
 .ride-type-cards {
   list-style: none;
   margin: 12px 0 0;
@@ -1756,21 +1766,6 @@ dialog.ride-types::backdrop {
   color: var(--accent);
 }
 
-.ride-type-loads {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.ride-type-loads button {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  text-align: start;
-  min-height: 44px;
-}
-
 .dials .dial {
   margin: 12px 0;
 }
@@ -1810,6 +1805,19 @@ dialog.ride-types::backdrop {
 }
 .info-bullets li + li {
   margin-top: 2px;
+}
+.hint-lines > span {
+  display: block;
+}
+.hint-lines > span + span {
+  margin-top: 5px;
+}
+.info-bullets.notice {
+  padding-left: 26px;
+}
+.gpx-import,
+.gpx-facts {
+  margin-top: 8px;
 }
 
 .dial-now {
@@ -2083,7 +2091,6 @@ dialog.go-spot {
    names, in a bubble of the page's background (the owner, 2026-10-28: "Put them in bubbles") so it stands apart
    from the map's own labels, in both themes. */
 .spot-pin {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2119,7 +2126,7 @@ dialog.go-spot {
 }
 
 .spot-pin-restroom .spot-pin-dot {
-  background: #374151;
+  background: #6d28d9;
 }
 
 .spot-pin-repair .spot-pin-dot {
@@ -2223,7 +2230,23 @@ dialog.go-spot {
 }
 
 .road-info-line {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  gap: 8px;
   overflow-wrap: anywhere;
+}
+
+/* What stops or warns a rider, over the level. */
+.road-info-first {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--notice-bg);
+  color: var(--notice-text);
+  font-weight: 600;
+}
+
+.road-info-first .road-info-line {
+  grid-template-columns: auto 1fr;
 }
 
 .road-info-label {
@@ -2475,7 +2498,15 @@ dialog.go-spot {
   margin: 0;
 }
 
+.suggest-notes {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+}
+
 .road-info-notes {
+  list-style: none;
+  padding: 0;
   margin: 6px 0 0;
   font-size: 0.8125rem;
 }
@@ -2795,6 +2826,27 @@ ul.station-links {
   list-style: none;
   margin: 6px 0 0;
   padding: 0;
+}
+/* A movement to a row: its name, its level, its wait. */
+.junction-card-moves li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+.junction-move-mine {
+  flex-basis: 100%;
+  font-size: 0.85em;
+}
+.junction-move-label {
+  flex: 1 1 8em;
+}
+.junction-move-level {
+  min-width: 3.8em;
+}
+.junction-move-wait {
+  min-width: 5.4em;
 }
 .junction-card-yours {
   font-weight: 700;
@@ -3444,20 +3496,6 @@ button.secondary,
 
 .ride-types .ride-type-card > button:not(.ride-fav) {
   padding: 10px 12px;
-}
-
-/* Cargo Bike's two choices (Stephen 2026-10-25, "Fill this space"): the card takes two rows of the grid, its
-   own card in the first and the choices in the second, so the next ride type moves up beside the choices
-   instead of leaving that cell empty. Reading and Tab order stay as listed. */
-.ride-types .ride-type-card.with-loads {
-  grid-row: span 2;
-  display: grid;
-  grid-template-rows: subgrid;
-  row-gap: 8px;
-}
-
-.ride-types .ride-type-card.with-loads .ride-type-loads {
-  margin-top: 0;
 }
 
 .ride-types .ride-type-card.has-fav > button:first-child {
@@ -4492,12 +4530,13 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
 /* Public water and restrooms (lib/waterLegend.ts, waterInteraction.ts). The
    swatch is the map's own icon; the popup shares the rail cards' look. */
 .water-legend li {
-  grid-template-columns: 20px 1fr;
+  grid-template-columns: 34px 1fr;
   align-items: center;
 }
 
 .water-swatch {
   display: block;
+  justify-self: center;
 }
 
 .water-along ul {
@@ -4559,7 +4598,8 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
 
 /* The Climbs layer (lib/climbsLegend.ts, climbInteraction.ts): the swatch is the map's own marker
    shape with its number; the list and the popup as the water layer's. */
-.climbs-legend li {
+.climbs-legend li,
+.scenic-legend li {
   grid-template-columns: 24px 1fr;
   align-items: center;
 }
@@ -4781,6 +4821,11 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   flex: 1 1 14em;
 }
 
+/* A place row's facts, one a line. */
+.row-line {
+  display: block;
+}
+
 /* Find food (lib/foodFinder.ts): the search row as the place search's; the list as the nearest list's. */
 .food .food-search input[type="search"] {
   box-sizing: border-box;
@@ -4871,6 +4916,8 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   min-height: 0;
   max-height: 50%;
   overflow-y: auto;
+  /* Words hidden in it stay in it: hanging out below, they made the page scroll, and the map went off the screen. */
+  position: relative;
 }
 
 .ride-controls {
@@ -6075,7 +6122,7 @@ dialog.plan-ride-settings h2:focus {
 }
 
 /* The side an end or a stop is on (RideMode's SideWords; Stephen, 2026-12-16: "don't truncate"): a few words and a
-   bold arrow, never clamped or cut; the slot grows rather than cut them. */
+   bold arrow, never clamped or cut; the slot grows rather than cut them. The bikes left at the dock too (.cue-more-side). */
 .ride .cue-next .cue-text.cue-text-side {
   height: auto;
   min-height: 3.75rem;
@@ -6673,9 +6720,9 @@ dialog.plan-ride-settings h2:focus {
 /* Bikeshare (FOLLOWUP-BIKESHARE): the dock markers on the map, the plan in the route
    panel, and the bike choice. Text and shape carry the meaning; no operator mark or
    brand colour is used (OWNER-DECISIONS 300, 301). */
-/* The white bubble (the owner, 2026-10-19: "so they pop out"), as on the map's other docks. */
+/* The white bubble (the owner, 2026-10-19: "so they pop out"), as on the map's other docks. No `position` of its own on this or
+   any other marker: MapLibre's `absolute` puts it at its spot (scripts/a11y/check.mjs MARKER_CLASSES), and holds the badge. */
 .dock-marker {
-  position: relative;
   width: 26px;
   height: 26px;
   line-height: 0;
@@ -6758,9 +6805,8 @@ dialog.plan-ride-settings h2:focus {
   margin-inline-end: 6px;
   vertical-align: -2px;
 }
-.transit-notes {
+.transit-note {
   margin: 6px 0;
-  padding-inline-start: 1.2em;
 }
 .bikeshare h3 {
   margin: 0 0 6px;
@@ -6777,13 +6823,53 @@ dialog.plan-ride-settings h2:focus {
 .bikeshare-steps li {
   margin: 0 0 4px;
 }
-.bikeshare-legend svg {
-  vertical-align: middle;
-}
+/* What changes the choice, a line each (BikeshareOptions.tsx): beside the options, never in a fold. */
 .bikeshare-notes {
   margin: 0 0 8px;
-  padding-left: 1.2em;
-  font-size: 0.88rem;
+  padding: 0;
+  list-style: none;
+}
+/* The map's lines and dock marks, a row each; the numbers as the markers' badges, one round and one square-cornered. */
+.trip-key {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.trip-key li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+.key-badge {
+  justify-self: center;
+  width: 1.5em;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+.key-return {
+  border-radius: 3px;
+}
+.bikeshare-facts {
+  margin: 0;
+}
+.bikeshare-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  padding: 2px 0;
+}
+.bikeshare-facts dt {
+  flex: 0 1 11em;
+}
+.bikeshare-facts dd {
+  margin: 0;
+  font-weight: 600;
 }
 .bikeshare-endings,
 .bikeshare-bike {
@@ -6863,6 +6949,16 @@ dialog.plan-ride-settings h2:focus {
   color: var(--text);
   border: 1px solid var(--border);
   white-space: normal;
+}
+.station-choice-name {
+  display: block;
+  font-weight: 700;
+}
+/* Its facts, one a cell, two across. */
+.station-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
+  gap: 0 12px;
 }
 .station-choice.chosen,
 .station-choice[aria-pressed="true"] {
@@ -7066,6 +7162,9 @@ dialog.plan-ride-settings h2:focus {
 }
 .junction-avoid {
   padding: 4px 0;
+}
+.junction-avoid p {
+  margin: 2px 0 0;
 }
 
 /* The road panel on an Avoid-rated junction (the owner, 2026-10-10): a strong warning first. */
@@ -7455,6 +7554,15 @@ dialog.plan-ride-settings h2:focus {
 
   .panel.go-panel.go-half {
     max-height: 56%;
+  }
+
+  /* The start row open on its three routes: the ride type under them whole too. Only from 740px tall (360px
+     wide or more): on a shorter screen it does not fit at 65% either, and the sheet would cover Locate (our
+     default, unmeasured on a real phone). */
+  @media (min-height: 740px) {
+    .panel.go-panel.go-half:has(.go-start-open[aria-expanded="true"]) {
+      max-height: 65%;
+    }
   }
 
   .panel.go-panel.go-full {
@@ -7894,6 +8002,13 @@ details.fold > summary .icon {
 .go-head .total-time dd > * {
   position: relative;
   margin-inline-start: 14px;
+}
+
+/* "50 min" in Latin letters runs left to right in itself, so its own inline start is the page's end: it hung past the
+   edge and was cut to "50 mi". */
+[dir="rtl"] .go-head .total-time dd > bdi {
+  margin-inline: 0;
+  margin-right: 14px;
 }
 
 .go-head .route-arrive-dot {
@@ -8791,11 +8906,12 @@ details.fold > summary .icon {
 /*
  * Accessibility mode on (lib/accessMode.ts ACCESS_MODE_CLASS, the one shared mode): Go's small text is 15 px at
  * least. The place chips (14 px) and the stress line (12.75 px), Settings' section headings
- * (12.75 px) and the map's scale (10 px) come up to 1rem; the chips wrap where a row no longer fits. So do the charts'
+ * (12.75 px), the map's scale (10 px) and its key (13.2 px) come up to 1rem; the chips wrap where a row no longer fits. So do the charts'
  * key, tiers and source lines and their data tables, the charts' text alternative (12 px; the 2026-10-29 a11y review).
  */
 :root.access-mode .go-tiles,
 :root.access-mode .stress-key,
+:root.access-mode .legend,
 :root.access-mode #sheet-settings :is(.settings-group, .install-offer) h3,
 :root.access-mode .maplibregl-ctrl-scale,
 :root.access-mode :is(.pc-table, .pc-legend, .pc-tiers, .pc-keys, .pc-source) {
@@ -9220,10 +9336,39 @@ details.fold > summary .icon {
   padding: 4px 6px;
 }
 
-.go-bike-option[aria-pressed="true"]::after {
-  content: "Planned" / "";
-  flex: none;
-  margin-inline-start: auto;
+.go-bike-options > p {
+  margin: 0 0 2px;
+}
+
+.go-bike-options > p + ul {
+  margin-top: 6px;
+}
+
+/* The name and total on the first row, then Walk and Ride with their figures in columns; a narrow sheet or large text
+   (measured in letters, not pixels) gives the lines the whole width, then lets their figures wrap. */
+.bike-facts {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  container-type: inline-size;
+}
+
+.bike-name {
+  overflow-wrap: anywhere;
+}
+
+.bike-total {
+  grid-row: 1 / span 3;
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.planned {
   padding: 0 6px;
   border: 1px solid currentColor;
   border-radius: 999px;
@@ -9231,8 +9376,38 @@ details.fold > summary .icon {
   font-weight: 600;
 }
 
-.go-bike-option-text {
-  flex: 1 1 10em;
+.bike-line {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: minmax(2.6em, max-content) 4em 1fr;
+  gap: 0 0.6em;
+}
+
+.bike-end {
+  grid-column: 1 / -1;
+}
+
+@container (max-width: 17em) {
+  .bike-total {
+    grid-row: 1;
+  }
+  .bike-line {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 12em) {
+  .bike-total {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 8px;
+  }
+  .bike-line {
+    display: flex;
+    flex-wrap: wrap;
+  }
 }
 
 /* TRANSIT-ASSIST options and an infrequent departure (lib/departure.ts). The options are a list of
@@ -9256,9 +9431,31 @@ details.fold > summary .icon {
   border-radius: 6px;
   cursor: pointer;
 }
+.transit-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 8px;
+  align-items: baseline;
+  align-content: center;
+}
 .transit-option.chosen {
-  font-weight: 700;
   border: 2px solid var(--accent);
+}
+.transit-option.chosen > span:nth-child(3) {
+  font-weight: 700;
+}
+.transit-option strong {
+  white-space: nowrap;
+}
+.option-line {
+  grid-column: 2 / -1;
+  font-size: 0.9rem;
+}
+.option-out {
+  font-weight: 600;
+}
+.option-out svg {
+  vertical-align: -3px;
 }
 .transit-option[aria-disabled="true"] {
   cursor: progress;
@@ -9305,7 +9502,10 @@ details.fold > summary .icon {
   font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.3;
-  white-space: nowrap;
+  /* Two short lines, not one long one that ran under the zoom buttons and, at 200% text, off both edges of a
+     phone; never over about half its width. Our defaults, unmeasured. */
+  max-width: min(14em, 48vw);
+  text-align: center;
   font-variant-numeric: tabular-nums;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
 }
@@ -9405,6 +9605,11 @@ details.fold > summary .icon {
 }
 .app.roaming .ride-group {
   max-height: calc(100dvh - var(--roam-card-bottom, 64px) - 16px);
+}
+.ride-riders-said {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
 }
 .ride-alert-panel,
 .ride-riders-panel,
@@ -9677,6 +9882,12 @@ details.fold > summary .icon {
 }
 .closure-list {
   padding-left: 1.2em;
+}
+.closure-list li + li {
+  margin-top: 10px;
+}
+.closure-list p {
+  margin: 2px 0 0;
 }
 
 /* Share as image (ShareCardDialog): the choices, the preview at the dialog's width, then the buttons. */
@@ -10028,6 +10239,23 @@ details.fold > summary .icon {
   font-weight: 700;
   line-height: 18px;
   text-align: center;
+}
+/* The accessibility switch (MapView.tsx sets strong-marks): a 44 px target round the 28 px sign (signs nearer than that are one), and a larger count. */
+.strong-marks .closure-marker::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+.strong-marks .closure-bypassed::before {
+  inset: -13px;
+}
+.strong-marks .closure-count {
+  min-width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  font-size: 15px;
+  line-height: 22px;
 }
 .closure-card-list {
   list-style: none;
@@ -10862,7 +11090,8 @@ summary.closure-notices-heading {
   }
 }
 
-.plan-map-bar .plan-bar-route[aria-disabled="true"] {
+/* While it plans. Start ride is dimmed as any other button is, busy or not available. */
+.plan-map-bar .plan-bar-route[aria-disabled="true"]:not(.secondary) {
   opacity: 0.85;
   cursor: progress;
 }
@@ -11326,6 +11555,7 @@ summary.closure-notices-heading {
 }
 
 .log311-place {
+  white-space: pre-line;
   margin: 0 0 4px 32px;
   overflow-wrap: anywhere;
 }
@@ -11562,7 +11792,7 @@ summary.closure-notices-heading {
 }
 
 :root.theme-dark .stress-main .stress-bar.calm-ways {
-  --calm-path: #b9a3ff; /* 7.8:1 on --bg */
+  --calm-path: #e6bdff; /* the dark map's rail (2026-12-24) */
   --calm-protected: #22b8cf; /* 7.0:1 on --bg; the dark map's rail (2026-12-15) */
 }
 
@@ -12702,20 +12932,146 @@ button.route-note:focus-visible {
   font-size: 14px;
 }
 
-/* Go's transit trip on one screen (Stephen 2026-11-12): the chosen trip's legs as one strip, then the next departure;
-   the steps and the other trips each behind a fold, tall enough to tap. */
-.transit-go .transit-legs {
-  margin: 4px 0;
+/* A trip's legs in Go, a row each (LegRows.tsx): icon, where to, time; the small line under where to. */
+.leg-rows,
+.step-rows {
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.leg-rows > li,
+.step-rows > li {
+  display: grid;
+  grid-template-columns: 24px 1fr fit-content(40%);
+  gap: 0 8px;
+  padding: 6px 0;
+}
+.leg-rows > li + li,
+.step-rows > li + li {
+  border-top: 1px solid var(--border);
+}
+.leg-rows strong,
+.leg-hint {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.leg-hint {
+  grid-column: 2;
+  margin: 2px 0 0;
+}
+/* "busy roads unknown" alone. */
+.leg-hint::first-letter {
+  text-transform: uppercase;
+}
+/* A trip of two or more bike rides: each ride's stress bar and words, the row's width. */
+.leg-rows .stress-main {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+}
+.leg-time {
+  grid-row: span 2;
   font-weight: 600;
+  text-align: end;
+}
+.step-rows > li {
+  margin: 0;
+}
+.step-rows .leg-time {
+  grid-row: auto;
+}
+.step-rows details {
+  grid-column: 2 / -1;
+}
+.leg-time .hint {
+  display: block;
+  font-weight: 400;
+}
+/* Large text on a narrow phone (measured in letters): the time goes under where to, which has the row's width, so no
+   word is broken to fit beside it. */
+.leg-rows {
+  container-type: inline-size;
+}
+@container (max-width: 14em) {
+  .leg-rows > li {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+  .leg-rows .leg-time {
+    grid-row: auto;
+    grid-column: 2;
+    text-align: start;
+  }
+  .leg-rows .leg-time .hint {
+    display: inline;
+  }
 }
 
-.transit-go > details > summary {
-  /* 44 px, padded rather than flex, so it keeps its triangle (as .route-credit-fold's). */
-  box-sizing: border-box;
+/* Go's transit trip on one screen (Stephen 2026-11-12): the other trips and the steps each behind a fold, tall enough to
+   tap. Its chevron is drawn: a flex summary has no marker. */
+.transit-go > details {
+  border-top: 1px solid var(--border);
+}
+.transit-go > details > summary,
+.service-alerts summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-height: 44px;
-  padding-block: 10px;
   font-weight: 600;
   cursor: pointer;
+}
+.fold-note {
+  font-weight: 400;
+}
+.transit-go > details > summary::after,
+.service-alerts summary::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: -4px 4px 0;
+  margin-inline-start: auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.transit-go > details[open] > summary::after,
+.service-alerts [open] > summary::after {
+  margin-block-start: 4px;
+  transform: rotate(225deg);
+}
+
+/* What may change the trip, under its time (TransitAlerts.tsx): a warning in the notice box, an alert a line with
+   WMATA's whole text behind it. */
+.transit-warnings,
+.service-alerts {
+  margin: 4px 0 6px;
+  padding-inline-start: 10px;
+  list-style: none;
+}
+.service-alerts {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+}
+.service-alerts > li {
+  padding: 0 10px;
+  border-inline-start: 4px solid #b45309;
+  border-radius: 4px;
+  background: var(--bg-soft);
+}
+.service-alerts summary {
+  padding-block: 8px;
+  font-weight: 400;
+}
+.service-alerts p {
+  margin: 0 0 8px;
+}
+.service-alerts > li > p:first-child {
+  padding-top: 8px;
+}
+/* Opened, the whole text has the sentence. */
+.service-alerts [open] ~ .alert-kept {
+  display: none;
 }
 
 /* Loop by distance (BikeLoopPicker.tsx): one row to ask, then the shapes as a radio list. */
@@ -12800,10 +13156,6 @@ button.route-note:focus-visible {
   margin-top: 8px;
 }
 
-.road-facts-plain {
-  margin: 0 0 6px;
-}
-
 .road-facts-evidence {
   display: flex;
   flex-wrap: wrap;
@@ -12860,6 +13212,35 @@ button.route-note:focus-visible {
 
 .road-facts-text {
   overflow-wrap: anywhere;
+}
+
+/* The road card's fact lines: label, value and the (i), the opened note under them. */
+.road-facts-card {
+  margin-top: 8px;
+  border-top: none;
+}
+
+.road-facts-card + .road-info-summary {
+  margin-top: 3px;
+}
+
+.road-facts-card:not(.road-facts-unmarked) + .road-info-summary {
+  padding-left: 22px;
+}
+
+.road-facts-card > .road-facts-row {
+  grid-template-columns: 14px 6.5em 1fr 36px;
+  padding: 3px 0;
+  border-bottom: none;
+}
+
+.road-facts-unmarked > .road-facts-row {
+  grid-template-columns: 6.5em 1fr 36px;
+}
+
+.road-facts-card .road-facts-detail {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
 }
 
 .road-facts-estimated {
@@ -12942,6 +13323,7 @@ button.route-note:focus-visible {
 
 .road-level-why {
   margin: 8px 0 0;
+  overflow-wrap: anywhere;
 }
 
 /* Check a route (CheckRoute.tsx): an opened file's busiest stretches, each with its calmer way and Use this way. */
@@ -13182,11 +13564,13 @@ button.route-note:focus-visible {
 /* The Intervals key (lib/intervals.ts): a short swatch and its words, never the stress key's three columns, which
    squeezed the words into the 52 px figure column (the owner's screenshot, 2026-11-18). Its minute bands take the
    dark map's brighter pinks in the dark theme (lib/darkPaint.ts). */
-.legend.intervals-legend li {
+.legend.intervals-legend li,
+.legend.scenic-legend li {
   grid-template-columns: 24px 1fr;
 }
 
-.legend.intervals-legend li > .stress-label {
+.legend.intervals-legend li > .stress-label,
+.legend.scenic-legend li > .stress-label {
   grid-column: 2;
 }
 :root.theme-dark .intervals-swatch-0 {
@@ -13286,12 +13670,6 @@ button.route-note:focus-visible {
   font-size: 0.9rem;
   width: 100%;
   box-sizing: border-box;
-}
-
-/* Create custom, first under My ride types. */
-.own-ride-create {
-  margin-top: 8px;
-  min-height: 44px;
 }
 
 /* The Ride settings popup, scaled down (the owner, 2026-11-21: "See if you can scale it down so less scrolling.
@@ -13441,6 +13819,35 @@ dialog.plan-ride-settings .dial-ends {
   align-items: center;
   gap: 4px 8px;
   margin: 6px 0 0;
+}
+
+/* A narrow box (large text, a small phone): a row's words go under its name, and a word too long for its line breaks,
+   so none runs past the box (2026-12-24). In em, which a phone's own text size grows. */
+.legend-group,
+.go-map-key {
+  container-type: inline-size;
+}
+
+@container (max-width: 19em) {
+  .legend {
+    overflow-wrap: anywhere;
+  }
+
+  .legend-group .legend,
+  .legend-group .legend li.legend-toggle-row {
+    grid-template-columns: 68px 1fr;
+  }
+
+  .legend-group .legend li.legend-toggle-row > .stress-label {
+    grid-column: 2;
+  }
+
+  /* The room a 44 px target leaves goes above the name, so its words stay by it. */
+  @media (pointer: coarse) {
+    .legend-group .legend li.legend-toggle-row > .legend-toggle {
+      padding-top: max(2px, 42px - 1lh);
+    }
+  }
 }
 
 /* Each filter group in its own edged box under its heading (the owner, 2026-12-16): --swatch-border is 3:1 or more on

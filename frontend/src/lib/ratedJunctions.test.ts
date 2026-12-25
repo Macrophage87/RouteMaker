@@ -75,9 +75,9 @@ test("a rated route marker is the route's movement in that movement's colour: a 
 
 test("the panel has a line for each movement that can be made, this route's marked", () => {
   assert.deepEqual(ratedLines(rated), [
-    { text: "Crossing: LTS 4, about 40 s", yours: true },
-    { text: "Turning left: Avoid", yours: false },
-    { text: "Riding along: LTS 1.5, about 3 s", yours: false },
+    { move: "cross", label: "Crossing", level: "LTS 4", wait: "about 40 s", yours: true },
+    { move: "left", label: "Turning left", level: "Avoid", wait: "", yours: false },
+    { move: "along", label: "Riding along", level: "LTS 1.5", wait: "about 3 s", yours: false },
   ]);
 });
 

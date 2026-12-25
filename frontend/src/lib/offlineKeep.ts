@@ -18,7 +18,7 @@
 import { FetchSource, PMTiles } from "pmtiles";
 import { BASEMAP } from "../stressStyle.js";
 import { ByteBudget, CorridorSource, prefetchCorridor, type KeptRange, type PrefetchResult, type RangeStore, type TileJob } from "./corridor.ts";
-import { corridorStress, keepSquares, styleExtraUrls, stressTileUrl, type CorridorSnapshot } from "./corridorStore.ts";
+import { AskAgainCache, corridorStress, keepSquares, styleExtraUrls, stressTileUrl, type CorridorSnapshot } from "./corridorStore.ts";
 import type { LonLat } from "./geo.ts";
 import { LAST_RIDE_ID, canKeep, keptFor, keptId, keptRecord, orphans, progressSaver, unreferenced, type KeepOutcome, type KeptRoute } from "./offlineRoutes.ts";
 import * as idb from "./offlineRouteStore.ts";
@@ -150,7 +150,7 @@ const SAVE_EVERY_MS = 2000;
 const corridorWalk: MapWalk = (line, keeping, signal) => {
   const source = new CorridorSource(new FetchSource(BASEMAP.path), keeping.ranges, keeping.budget);
   source.keeping = true;
-  const archive = new PMTiles(source);
+  const archive = new PMTiles(source, new AskAgainCache());
   const fetchJob = async (job: TileJob, jobSignal: AbortSignal): Promise<boolean> => {
     if (job.kind === "base") {
       await archive.getZxy(job.z, job.x, job.y, jobSignal);

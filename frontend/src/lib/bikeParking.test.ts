@@ -18,6 +18,7 @@ import {
   rackPlaceName,
   rackTitle,
   rackWords,
+  parksBike,
   racksNear,
   nextRackText,
   otherRacks,
@@ -213,4 +214,10 @@ test("the ride's Next rack says the new rack's line as well as showing it", () =
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   const press = ride.slice(ride.indexOf("const showNextRack = () => {"), ride.indexOf("const destinationName ="));
   assert.match(press, /notify\(rideNextRackLine\(haversineM\(rackFrom, at\), compassWord\(rackFrom, at\)\)\)/);
+});
+
+test("a bike is locked at the end of a ride on your own bike or a share e-bike; not on foot or on a share bike left at a dock", () => {
+  for (const preset of ["default", "ebike", "bike-transit", "mass-ride"] as const) assert.equal(parksBike(preset, "classic"), true, preset);
+  for (const preset of ["walk", "walk-transit", "run", "bikeshare", "rebalance", "bikeshare-transit"] as const) assert.equal(parksBike(preset, "classic"), false, preset);
+  assert.equal(parksBike("bikeshare", "ebike"), true);
 });

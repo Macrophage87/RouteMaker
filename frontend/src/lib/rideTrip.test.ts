@@ -12,15 +12,13 @@ import { RIDE_MAX_M, pointAt, rideModel, startState, step, type RideEvent, type 
 import {
   REST_ANYWAY_MS,
   REST_FIX_MAX_AGE_MS,
-  approachReached,
   approachStartSaid,
   approachWords,
   fixedRide,
+  keepsLine,
   restClosedSaid,
   restAutoReady,
   restFrom,
-  tripRideStart,
-  tripStep,
   restNear,
   restOffered,
   rideMaxM,
@@ -40,6 +38,7 @@ import {
   withoutSpare,
   type RideTrip,
 } from "./rideTrip.ts";
+import { approachReached, tripRideStart, tripStep } from "./tripRide.ts";
 
 // Spanish's catalog is fetched on choosing it (lib/i18n.ts loadLanguage), as the app does before it starts.
 await loadLanguage("es");
@@ -100,9 +99,9 @@ const BIKESHARE = line({ bikeshare: SHARE });
 const DESTINATION = at(1000, 300);
 
 let clock = 0;
-function fix(point: LonLat): RideFix {
+function fix(point: LonLat, speedMs = 1.4): RideFix {
   clock += 3000;
-  return { point, accuracyM: 5, speedMs: 1.4, headingDeg: null, at: clock };
+  return { point, accuracyM: 5, speedMs, headingDeg: null, at: clock };
 }
 
 test("Start ride is offered on a Bikeshare plan and on a transit plan's riding leg, not on a walk; the bike computer rule is the leg's", () => {
@@ -128,7 +127,7 @@ test("Start ride is offered on a Bikeshare plan and on a transit plan's riding l
   assert.match(panel, /const rideable = rideableRoute\(route\);/);
 });
 
-test("an option with no ride says which option rides, in Start's place, with no stress bar (P10)", () => {
+test("an option with no ride says which option rides (P10; in Start's place, with no stress bar: tripFigures.test.tsx)", () => {
   const option = (o: Partial<TransitOption>): TransitOption => ({ key: "k", label: "", total_s: 0, minutes: 30, direct: false, chosen: false, ...o });
   const walkLeg = { mode: "walk", minutes: 4 };
   const metro = { mode: "metro", minutes: 25, system: "Metro", lines: ["Red Line"] };
@@ -146,9 +145,6 @@ test("an option with no ride says which option rides, in Start's place, with no 
   // An option that rides, and a route that is not a transit trip, have no such line.
   assert.equal(noBikeLine(line({ transit: { ...PLAN, options } })), null);
   assert.equal(noBikeLine(BIKESHARE), null);
-  const panel = readFileSync(new URL("../app/RoutePanel.tsx", import.meta.url), "utf8");
-  assert.match(panel, /const segments = capacity \|\| noBike \? \[\] : stressSegments\(route\.stress_m, route\.stress_spans\);/);
-  assert.match(panel, /\) : noBike \? \(\s*<p className="hint no-bike-line">\{noBike\}<\/p>/);
 });
 
 test("the phone app offers Start ride at any length; a browser stops at RIDE_MAX_M (Stephen, 2026-10-18: a 37 mi saved route)", () => {
@@ -198,10 +194,10 @@ test("walking to the first dock is never off route; reaching it starts the cues"
   }
   assert.equal(walking, true);
   assert.equal(events.length, 0);
-  // Without the gate, the same walk is taken as off route.
+  // Without the gate, a walk that far from the line is taken as off route.
   let raw = startState();
   const rawEvents: RideEvent[] = [];
-  for (const point of walk) {
+  for (const point of [at(0, -400), at(0, -350), at(0, -300), at(0, -250), at(0, -200)]) {
     const out = step(model, raw, fix(point), "full");
     raw = out.state;
     rawEvents.push(...out.events);
@@ -312,7 +308,7 @@ test("Ride the rest: the last riding leg after the transit, offered near or past
   assert.deepEqual(rest.alight, at(5000, 4000));
   assert.equal(rest.alightName, "Federal Triangle");
   assert.equal(rest.preset, "bikeshare");
-  assert.equal(restReadySaid(rest), "Near Federal Triangle. Ride the rest plans the ride to your destination.");
+  assert.equal(restReadySaid(rest), "Near Federal Triangle. Press Ride the rest when you are ready.");
   // Near the stop where the transit ends; past it only once the first ride is done; never at the start.
   assert.equal(restNear(rest, at(5100, 4100), false), true);
   assert.equal(restNear(rest, at(0, -400), true), false);
@@ -351,13 +347,10 @@ test("Ride the rest: the last riding leg after the transit, offered near or past
 
 test("the ride screen and the trip panel wire Ride the rest and the walk through the ride's outputs", () => {
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
-  assert.match(ride, /const stepped = tripStep\(modelRef\.current, trip, \{ \.\.\.tripRef\.current, ride: rideRef\.current \}, fix,/);
-  assert.match(ride, /for \(const note of stepped\.notes\) notify\(note\);/);
   assert.match(ride, /void onRideRest\(restFrom\(tripRef\.current\.lastGood, Date\.now\(\)\)\)/);
   // Re-plan from here while walking repeats the walk.
   assert.match(ride, /const walk = walkFirst\(\);\n\s*if \(walk\) \{\n\s*answer\(walk\);/);
   assert.match(ride, /notify\(restReadySaid\(rest\)\);/);
-  assert.match(ride, /<button type="button" onClick=\{rideTheRest\} aria-describedby=/);
   const summary = readFileSync(new URL("../TransitSummary.tsx", import.meta.url), "utf8");
   assert.match(summary, /onClick=\{onRideRest\} aria-describedby=\{`\$\{id\}-rest`\}/);
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
@@ -397,12 +390,12 @@ test("tripStep: walking to the dock is never off route; the walk is said at the 
   for (const north of [-400, -300, -200, -100, -60]) feed(at(0, north));
   assert.equal(s.walking, true);
   assert.deepEqual(notes, ["Walk to 4th & E St NW, 0.2 miles. 5 classic bikes available."]);
-  assert.deepEqual(events, [], "no off route while walking");
+  assert.deepEqual(events.map((e) => e.spoken), ["Head north."], "no off route while walking");
   assert.equal(s.ride.progressM, null);
   assert.deepEqual(s.ride.fix?.point, at(0, -60), "the marker moves");
   feed(at(0, -20));
   assert.equal(s.walking, false);
-  assert.equal(notes[notes.length - 1], "At 4th & E St NW. Take a bike and ride.");
+  assert.equal(notes[notes.length - 1], "At 4th & E St NW. Take a classic bike.");
   assert.ok(s.ride.progressM !== null && s.ride.progressM < 30);
   for (let m = 10; m <= 1000; m += 10) feed(pointAt(model, m));
   assert.equal(s.ride.arrived, true);
@@ -414,7 +407,7 @@ test("tripStep: a first good fix already at the dock skips the walk line", () =>
   const model = rideModel(BIKESHARE);
   const trip = rideTripOf(BIKESHARE, [])!;
   const out = tripStep(model, trip, tripRideStart(trip), fix(at(0, -10)), "full");
-  assert.deepEqual(out.notes, ["At 4th & E St NW. Take a bike and ride."]);
+  assert.deepEqual(out.notes, ["At 4th & E St NW. Take a classic bike."]);
   assert.equal(out.state.walking, false);
 });
 
@@ -484,12 +477,12 @@ test("Spanish: the walk, dock and hand-off lines are Spanish, the names as they 
     const words = approachWords(trip.approach!, null);
     assert.equal(words.shown, "Camine hasta 4th & E St NW, 0.2 mi (0.4 km). 5 bicicletas clásicas disponibles.");
     assert.equal(words.spoken, "Camine hasta 4th & E St NW, 0.2 millas. 5 bicicletas clásicas disponibles.");
-    assert.equal(trip.approach!.reached, "Ha llegado a 4th & E St NW. Tome una bicicleta y pedalee.");
+    assert.equal(trip.approach!.reached, "Ha llegado a 4th & E St NW. Tome una bicicleta clásica.");
     assert.equal(trip.finish!.spoken, "Devuelva la bicicleta en Union Station. Camine 0.2 millas hasta el final.");
     const free = rideTripOf(line({ bikeshare: { ...SHARE, bike: "ebike", start: { ...SHARE.start, kind: "free_bike" } } as BikesharePlan }), [])!;
     assert.equal(approachWords(free.approach!, null).shown, "Camine hasta la bicicleta eléctrica estacionada fuera de una estación, 0.2 mi (0.4 km).");
     assert.equal(free.approach!.reached, "Ha llegado a la bicicleta eléctrica. Tómela y pedalee.");
-    assert.equal(restReadySaid({ alightName: "Federal Triangle" }), "Cerca de Federal Triangle. Recorrer el resto planea el recorrido hasta su destino.");
+    assert.equal(restReadySaid({ alightName: "Federal Triangle" }), "Cerca de Federal Triangle. Presione Recorrer el resto cuando esté listo.");
     assert.equal(restClosedSaid(["K Street"]), "Cerrado en el camino: K Street. Presione Recorrer el resto otra vez para ir de todos modos.");
     const walk = (m: number) => ({ geometry: { type: "LineString" as const, coordinates: [at(500, 0), at(500, m)] }, distance_m: m, duration_s: m, to: "" });
     const walkIn = { preset: "commute", geometry: { type: "LineString", coordinates: [at(0, 0), at(500, 0)] }, walk_in: { start: walk(40), end: walk(90) } } as unknown as RouteResponse;
@@ -535,6 +528,48 @@ test("the walk to the first dock is said turn by turn, and the walk from the las
   assert.ok(said.some((w) => /right onto E St NW|Right now onto E St NW/i.test(w)), said.join(" | "));
 });
 
+test("a walk to the dock round a corner ends at the dock, not a block early, and nothing is off route till the rider moves off from it", () => {
+  // The dock is 45 m from the corner as the crow flies, with 85 m of the walk still to go.
+  const walkStart = {
+    geometry: { type: "LineString", coordinates: [at(-45, -200), at(-45, 20), at(0, 20), at(0, 0)] },
+    distance_m: 285,
+    duration_s: 210,
+    to: "4th & E St NW",
+    turns: [{ movement: "right", street: "F St NW", point: at(-45, 20) }],
+  };
+  const route = line({ bikeshare: { ...SHARE, walk_start: walkStart } as unknown as BikesharePlan });
+  const trip = rideTripOf(route, [at(-45, -200), DESTINATION])!;
+  const model = rideModel(route);
+  let s = tripRideStart(trip);
+  const notes: string[] = [];
+  const events: RideEvent[] = [];
+  const feed = (point: LonLat, speed?: number) => {
+    const out = tripStep(model, trip, s, fix(point, speed), "full");
+    s = out.state;
+    notes.push(...out.notes);
+    events.push(...out.events);
+  };
+  for (const n of [-200, -100, -50, 0, 20]) feed(at(-45, n));
+  assert.equal(s.walking, true, "at the corner, still walking");
+  feed(at(0, 20));
+  assert.equal(s.walking, false);
+  assert.equal(notes[notes.length - 1], "At 4th & E St NW. Take a classic bike.");
+  // The bikes are behind the line's start: about the dock for a while, then off the wrong way.
+  for (let i = 0; i < 12; i += 1) feed(at(-10, 40));
+  assert.equal(s.ride.off, false);
+  assert.ok(!events.some((e) => e.kind === "off-route"));
+  for (let i = 0; i < 12; i += 1) feed(at(-10, 60 + 15 * i), 5);
+  assert.equal(s.ride.off, true);
+  assert.ok(events.some((e) => e.kind === "off-route"));
+});
+
+test("the line's end on the card is the station, stop or dock it goes to; a ride to the destination has none", () => {
+  assert.equal(rideTripOf(BIKESHARE, [])!.ends, "Dock at Union Station.");
+  assert.equal(rideTripOf(TRANSIT_ROUTE, [at(0, 0), TRIP_END])!.ends?.startsWith("Dock at "), true);
+  const own = { ...PLAN, mode: "bike-transit", steps: [step_({ mode: "ride", text: "Ride 5 min to Eastern Market.", to: "Eastern Market", route_line: true }), ...PLAN.steps.slice(-3)] } as TransitPlan;
+  assert.equal(rideTripOf(line({ transit: own }), [at(0, 0), TRIP_END])!.ends, "Ride to Eastern Market.");
+});
+
 test("Walk and Walk + 🚆🚌 (2026-11-02): the line is a walk, started as one, followed turn by turn, never off route", () => {
   const turn = { movement: "left" as const, street: "B Street", point: at(500, 0) };
   const walkPlan: TransitPlan = {
@@ -571,7 +606,16 @@ test("Walk and Walk + 🚆🚌 (2026-11-02): the line is a walk, started as one,
     said.push(...out.events);
   }
   assert.equal(state.ride.off, false);
-  assert.ok(said.every((e) => e.kind === "cue"), JSON.stringify(said));
+  assert.ok(said.every((e) => e.kind === "cue" || e.kind === "way"), JSON.stringify(said));
+  // Along beside the line a block over, the walker heard "Off the planned route." again and again (2026-12-24).
+  state = tripRideStart(trip);
+  const beside: RideEvent[] = [];
+  for (let east = 0; east <= 900; east += 10) {
+    const out = tripStep(model, trip, state, fix(at(east, east < 100 ? 0 : 90)), "full");
+    state = out.state;
+    beside.push(...out.events);
+  }
+  assert.ok(beside.every((e) => e.kind === "cue" || e.kind === "way"), JSON.stringify(beside));
 });
 
 test("Run (2026-11-02): a re-plan or Save keeps the run's stops and loop; a loop from the start alone keeps its shape", () => {
@@ -598,19 +642,16 @@ test("at the station the trip goes on (Stephen, 2026-11-03): no Done while a tra
   const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
   // A transit trip's line end with parts still to follow, or the ride after the train still to start, is not the end;
   // a plain ride's walk on (walkInTrip) is, as before, and a failed automatic start brings Done back.
+  // What is said and offered meanwhile: RideTransitParts.test.tsx.
   assert.match(ride, /const goesOnPast = !!rest \|\| onwardParts\.some\(\(p\) => p\.kind === "transit"\);/);
   assert.match(ride, /const tripGoesOn = ride\.arrived && goesOnPast && \(\(onwardParts\.length > 0 && !onwardDone\) \|\| \(onwardDone && restNext && !restFailed\)\);/);
-  assert.match(ride, /\{ride\.arrived && !tripGoesOn \? \(\s*<button type="button" className="primary ride-end ride-done" onClick=\{end\}>/);
   assert.match(ride, /restBusy\.current = false;\s*setRestFailed\(!!said\);/);
   // Off a train followed stop by stop: Ride the rest, once, with no press, and no "press Ride the rest" or arrival said first.
   assert.match(ride, /const restNext = !!rest && !!onRideRest && onwardParts\.some\(\(p\) => p\.kind === "transit"\);/);
   assert.match(ride, /if \(!onwardDone \|\| !restNext \|\| !restReady \|\| restAuto\.current \|\| ended\.current\) return;\s*restAuto\.current = true;\s*rideTheRest\(\);/);
-  assert.match(ride, /const restReady = !!rest && restAutoReady\(rest, tripRef\.current\.lastGood \?\? null, Date\.now\(\)\);/);
   assert.match(ride, /if \(!restShown \|\| !rest \|\| restSaid\.current \|\| restNext\) return;/);
-  assert.match(ride, /if \(!\(restNextRef\.current && line === t\(ARRIVED_SAID\)\)\) notify\(line\);/);
-  // No bike rack offered at a station the bike goes on from; a ride's walk on keeps it. No next leg beside the ride to go.
+  // No bike rack offered at a station the bike goes on from; a ride's walk on keeps it.
   assert.match(ride, /if \(!ride\.arrived \|\| plan\.current\.loop \|\| !racks \|\| !!trip\?\.rest \|\| onwardParts\.some\(\(p\) => p\.kind === "transit"\)\) return;/);
-  assert.match(ride, /\{onNextLeg && !rest && \(onwardParts\.length === 0 \|\| onwardDone\) && \(/);
 });
 
 test("Ride the rest starts by itself only on a fresh fix at the stop off the train or past it, never under ground on the clock", () => {
@@ -652,4 +693,11 @@ test("the hand-off from the bike to the train is in the rider's language, worded
   } finally {
     setLanguageForTest("en");
   }
+});
+
+test("a file followed exactly keeps its line on the ride, as a fixed saved route does; any other plan does not", () => {
+  const coordinates = [[0, 0], [1, 1]];
+  assert.equal(keepsLine({ geometry: { coordinates }, follows_exactly: true }, null), true);
+  assert.equal(keepsLine({ geometry: { coordinates } }, coordinates), true);
+  assert.equal(keepsLine({ geometry: { coordinates } }, null), false);
 });

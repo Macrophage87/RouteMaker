@@ -5,6 +5,7 @@
 // pure functions, tested here, and the parts in lib/sidebarParts.ts are rendered.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { sentences } from "./sentences.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -432,8 +433,7 @@ test("the stress bar is one image with each share in its name (no text line unde
   assert.equal(stressBarKey(segments), "LTS 1: 61%, LTS 2: 30%, LTS 4: 9%");
   // Avoid is not read "Avoid, legal, but best avoided" (recheck N-new-1).
   assert.equal(stressBarLabel([{ key: "5", short: "Avoid", label: "Legal, but best avoided", percent: 2 }]), "Avoid, roads best avoided: 2 percent");
-  assert.match(app, /<figure className="stress stress-main" aria-labelledby="stress-figure-caption">/);
-  assert.match(app, /<div className="stress-bar" role="img" aria-label=\{stressBarLabel\(segments\)\}>/);
+  // The figure around it, with its caption: rendered in app/StressFigure.test.tsx.
   // No text line under Plan's bar since the intuitiveness review: rendered in IntuitivePlan.test.tsx.
 });
 
@@ -879,7 +879,7 @@ test("the zoom explanations are behind 'What each zoom level shows'; the zoom no
   assert.ok(folded.startsWith(`<p class="notice" role="status">${stressZoomNotice(11, true)}</p>`), folded.slice(0, 120));
   assert.match(folded, new RegExp(`<details class="fold zoom-notes"><summary>${ZOOM_LEVELS_LINK}</summary>`));
   assert.ok(folded.indexOf("<details") < folded.indexOf("The map is at zoom 11."), "the long text is inside the disclosure");
-  assert.ok(folded.includes(CAR_FREE_NOTE));
+  for (const line of sentences(CAR_FREE_NOTE)) assert.ok(folded.includes(`<li>${line}</li>`), line);
   // Unfolded, as before: no disclosure.
   assert.doesNotMatch(renderToStaticMarkup(createElement(StressZoomNotes, { zoom: 11, shown: true })), /<details/);
 });

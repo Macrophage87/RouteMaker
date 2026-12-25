@@ -49,7 +49,7 @@ export const CLEAR_HOME_TEXT = t("Clear Home");
 
 /** Said once Home is set, whichever way. */
 export function homeSetSaid(home: Home): string {
-  return `Home set to ${homeName(home)}.`;
+  return t("Home set to {name}.", { name: homeName(home) });
 }
 export const HOME_CLEARED = t("Home cleared.");
 

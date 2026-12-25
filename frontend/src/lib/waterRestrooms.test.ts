@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { expression } from "@maplibre/maplibre-gl-style-spec";
 import { parseRepair } from "./repair.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -11,7 +12,7 @@ import {
   ALONG_ROUTE_M,
   APPROXIMATE_DETAIL,
   THRONE_CAUTION,
-  THRONE_DETAIL,
+  THRONE_DETAILS,
   WATER_CAUTION,
   ALONG_ROUTE_TEXT,
   WATER_ICONS,
@@ -19,6 +20,7 @@ import {
   waterLayerBefore,
   WATER_PREFS_DEFAULT,
   WATER_PREFS_KEY,
+  RESTROOM_SIGN_PX,
   WATER_SOURCE_ID,
   addWaterRestrooms,
   loadWaterRestrooms,
@@ -28,13 +30,14 @@ import {
   setWaterPrefs,
   waterAlongCount,
   waterAlongRoute,
-  waterAlongText,
+  waterAlongLines,
   waterCard,
   waterDetails,
   waterFilter,
   waterGeoJson,
   waterIcon,
   waterIconId,
+  waterIconSize,
   waterIconImage,
   waterIconOf,
   waterKindLabel,
@@ -168,23 +171,28 @@ const whitePixels = (icon: WaterIcon) => {
 test("icons: each kind is told apart by shape, not colour alone", () => {
   for (const icon of WATER_ICONS) {
     const r = waterIcon(icon, 1);
-    assert.equal(r.width, 18);
-    assert.equal(r.data.length, 18 * 18 * 4);
+    // The restroom sign is 20 px, wider with a drop beside its figures; a drop and the green box 18.
+    const sign = icon.startsWith("t-f") || icon.startsWith("t-u");
+    assert.deepEqual([r.width, r.height], sign ? [icon.endsWith("-w") ? 26 : 20, 20] : [18, 18], icon);
+    assert.equal(r.data.length, r.width * r.height * 4);
   }
-  // Water is a drop, a flush restroom a diamond, a basic toilet a box: three outlines.
+  // Water is a drop, a flush restroom a tile, a basic toilet a box: three outlines.
   assert.equal(new Set([outline("w-p"), outline("t-f"), outline("t-b")]).size, 3);
   // Untreated water: the drop's outline, struck through in white.
   assert.equal(outline("w-n"), outline("w-p"));
   assert.ok(whitePixels("w-n") > whitePixels("w-p") + 8);
-  // Unmapped: the diamond's outline, open (white) inside.
+  // Unmapped: the sign's outline, inside out (purple figures on white).
   assert.equal(outline("t-u"), outline("t-f"));
-  assert.ok(whitePixels("t-u") > whitePixels("t-f") + 30);
-  // With drinking water: the same outline and a drop inside.
-  for (const t of ["f", "b"] as const) {
-    assert.equal(outline(`t-${t}-w`), outline(`t-${t}`));
-    assert.ok(whitePixels(`t-${t}-w`) > whitePixels(`t-${t}`) + 10, t);
-  }
-  assert.ok(whitePixels("t-u-w") < whitePixels("t-u") - 10, "a blue drop in the open diamond");
+  // With drinking water: a drop, inside the green box and beside the sign's figures.
+  assert.equal(outline("t-b-w"), outline("t-b"));
+  assert.ok(whitePixels("t-b-w") > whitePixels("t-b") + 10);
+  const at = (icon: WaterIcon, x: number, y: number) => {
+    const r = waterIcon(icon, 1);
+    return [...r.data.slice((y * r.width + x) * 4, (y * r.width + x) * 4 + 3)];
+  };
+  assert.deepEqual([at("t-f", 10, 15), at("t-u", 10, 15)], [[0x6d, 0x28, 0xd9], [255, 255, 255]]);
+  assert.deepEqual(at("t-u-w", 20, 12), [0x07, 0x5e, 0xa8], "a blue drop on the open sign");
+  assert.deepEqual(at("t-f-w", 20, 12), [255, 255, 255], "a white one on the solid sign");
   // The drop's tip is up: more ink in the bottom half than the top.
   const w = waterIcon("w-p", 1);
   const ink = (y0: number, y1: number) => {
@@ -193,6 +201,34 @@ test("icons: each kind is told apart by shape, not colour alone", () => {
     return n;
   };
   assert.ok(ink(9, 18) > ink(0, 9));
+});
+
+test("a restroom is the standard sign (2026-12-24): a man and a woman, light on dark or the reverse, not a diamond", () => {
+  for (const [icon, figures] of [["t-f", 1], ["t-u", 0]] as const) {
+    const r = waterIcon(icon, 10);
+    const white = (x: number, y: number) => Number(r.data[(y * 10 * r.width + x * 10) * 4] > 200);
+    const width = (y: number, from: number, to: number) => {
+      let n = 0;
+      for (let x = from * 10; x < to * 10; x++) if (Number(r.data[(y * 10 * r.width + x) * 4] > 200) === figures) n++;
+      return n / 10;
+    };
+    // Heads, and clear tile between the two figures' legs.
+    assert.deepEqual([white(6.3, 4.3), white(13.6, 4.3), white(10, 15)], [figures, figures, 1 - figures], icon);
+    // The man's shoulders are the wider, the woman's hem is.
+    assert.ok(width(8, 3, 10) > width(8, 10, 17.5) && width(12, 10, 17.5) > width(12, 3, 10) + 1, icon);
+    // A tile: ink near its corners, where a diamond has none.
+    assert.equal(r.data[(20 * r.width + 20) * 4 + 3], 255);
+  }
+  // Bigger with the accessibility switch, and 18 px or more from the first zoom it shows at.
+  const px = (zoom: number, strong: boolean) => {
+    const size = expression.createExpression(waterIconSize(strong) as never, { type: "number", "property-type": "data-driven", expression: { interpolated: true, parameters: ["zoom", "feature"] } } as never);
+    assert.equal(size.result, "success");
+    return (size.value as { evaluate(g: object, f: object): number }).evaluate({ zoom }, { type: 1, properties: { t: "f" } }) * RESTROOM_SIGN_PX;
+  };
+  for (const zoom of [12, 13, 15, 18]) {
+    assert.ok(px(zoom, false) >= 18, `zoom ${zoom}`);
+    assert.ok(px(zoom, true) >= 1.2 * px(zoom, false), `zoom ${zoom}`);
+  }
 });
 
 test("which icon a point gets", () => {
@@ -327,14 +363,14 @@ test("an out-and-back keeps the nearer pass", () => {
 
 test("in words: US units first, metric in brackets, every detail said", () => {
   const p: WaterPoint = { id: "w1", lon: 0, lat: 0, toilet: "f", water: "p", name: "Peirce Mill", fee: "no", wheelchair: "yes", seasonal: "summer", hours: "06:00-22:00" };
-  assert.equal(
-    waterAlongText({ point: p, alongM: 1609.344 * 4.2, offM: 61 }, false, new Date("2026-10-14T12:00:00-04:00")),
-    "At 4.2 mi (6.8 km): Flush restroom, with drinking water, Peirce Mill, 200 ft (61 m) off the route. Free. Wheelchair accessible. Seasonal: summer. Open now · closes 10 PM.",
+  assert.deepEqual(
+    waterAlongLines({ point: p, alongM: 1609.344 * 4.2, offM: 61 }, false, new Date("2026-10-14T12:00:00-04:00")),
+    ["Flush restroom, with drinking water, Peirce Mill.", "At 4.2 mi (6.8 km), 200 ft (61 m) off the route.", "Free.", "Wheelchair accessible.", "Seasonal: summer.", "Open now · closes 10 PM."],
   );
-  assert.equal(waterAlongText({ point: POINT, alongM: 50, offM: 3 }), "At 160 ft (50 m): Drinking water, on the route.");
-  assert.equal(
-    waterAlongText({ point: { id: "n2", lon: 0, lat: 0, water: "n" }, alongM: 50, offM: 3 }),
-    "At 160 ft (50 m): Untreated water, filter or treat it first, on the route.",
+  assert.deepEqual(waterAlongLines({ point: POINT, alongM: 50, offM: 3 }), ["Drinking water.", "At 160 ft (50 m), on the route."]);
+  assert.deepEqual(
+    waterAlongLines({ point: { id: "n2", lon: 0, lat: 0, water: "n" }, alongM: 50, offM: 3 }),
+    ["Untreated water, filter or treat it first.", "At 160 ft (50 m), on the route."],
   );
   assert.equal(waterKindLabel({ id: "n", lon: 0, lat: 0, toilet: "b" }), "Portable, pit or composting toilet");
   assert.equal(waterKindLabel({ id: "n", lon: 0, lat: 0, toilet: "u", water: "n" }), "Restroom, type not mapped, with untreated water");
@@ -370,10 +406,10 @@ test("the section: one row, its switch the layer's, one status line; the kinds a
   // The key and its help are inside (the owner, 2026-10-19: "include the legend within the accordion settings in
   // layers"), the key once the layer is ready; the list along the route stays the route's fold.
   const ready = html("ready");
-  assert.ok(ready.includes("water-legend") && ready.includes(WATER_HELP));
+  assert.ok(ready.includes("water-legend") && ready.includes(WATER_HELP[0]));
   assert.ok(!loading.includes("water-legend"));
   assert.ok(!ready.includes(WATER_ALONG_NO_ROUTE));
-  assert.ok(!html("ready", { ...ALL, on: false }).includes(WATER_HELP), "off: no key or help");
+  assert.ok(!html("ready", { ...ALL, on: false }).includes(WATER_HELP[0]), "off: no key or help");
   assert.ok(html("unavailable").includes(WATER_UNAVAILABLE));
   // Off: the status line stays in the page, empty, so the next words are read.
   const off = html("loading", { ...ALL, on: false });
@@ -385,12 +421,12 @@ test("the section: one row, its switch the layer's, one status line; the kinds a
 test("the section's water key: the legend by kind, then the help, and the untreated note while untreated water shows", () => {
   const legend = renderToStaticMarkup(createElement(WaterLegend, { prefs: ALL }));
   assert.ok(legend.includes('aria-label="Water and restrooms legend"'));
-  for (const row of WATER_LEGEND) assert.ok(legend.includes(`${row.label}: ${row.shape}`), row.icon);
+  for (const row of WATER_LEGEND) assert.ok(legend.includes(`>${row.shape ? `${row.label}: ${row.shape}` : row.label}<`), row.icon);
   // A kind switched off leaves the legend too.
   const flushOnly = renderToStaticMarkup(createElement(WaterLegend, { prefs: { on: true, basic: false, untreated: false } }));
   assert.ok(!flushOnly.includes("green upright box") && !flushOnly.includes("struck through"));
   const notes = (prefs: WaterPrefs) => renderToStaticMarkup(createElement(WaterLegendNotes, { prefs }));
-  assert.ok(notes(ALL).includes(WATER_HELP) && notes(ALL).includes(WATER_UNTREATED_HELP));
+  assert.ok(notes(ALL).includes(WATER_HELP[0]) && notes(ALL).includes(WATER_UNTREATED_HELP));
   assert.ok(!notes({ ...ALL, untreated: false }).includes(WATER_UNTREATED_HELP));
 });
 
@@ -399,7 +435,7 @@ test("the list: a heading it is labelled by, one item per point, an Add as stop 
   const html = renderToStaticMarkup(createElement(WaterAlongList, { items, onAddStop: () => {}, headingId: "h", level: "h3" }));
   assert.match(html, /<h3 id="h">Water and restrooms along your route<\/h3>/);
   assert.match(html, /<ul aria-labelledby="h">/);
-  assert.ok(html.includes("At 4.0 mi (6.4 km): Drinking water, Mile 4, on the route."));
+  assert.ok(html.includes('<strong>Drinking water, Mile 4.</strong> <span class="row-line">At 4.0 mi (6.4 km), on the route. </span>'));
   assert.ok(html.includes('aria-label="Add as stop: Drinking water, Mile 4 at 4.0 mi (6.4 km)"'));
   assert.ok(html.includes(">Add as stop</button>"));
   // Empty, or with no route yet: still the heading, then why there is nothing.
@@ -422,8 +458,8 @@ test("the list: the first three, then Show all N; a Throne's how-to once under i
   assert.ok(html.includes("Open with the Throne app or text THRONE to 202-751-3694."));
   const three = renderToStaticMarkup(createElement(WaterAlongList, { items: items.slice(0, 3), headingId: "h" }));
   assert.ok(!three.includes("Show all"), "three or fewer: no button");
-  assert.ok(waterAlongText(items[0]).includes(THRONE_DETAIL), "said in full outside a list");
-  assert.ok(!waterAlongText(items[0], true).includes(THRONE_DETAIL));
+  assert.ok(waterAlongLines(items[0]).includes(THRONE_DETAILS[0]), "said in full outside a list");
+  assert.ok(!waterAlongLines(items[0], true).includes(THRONE_DETAILS[0]));
 });
 
 // --- As MapLibre itself reads the layer ------------------------------------
@@ -502,7 +538,7 @@ test("the card says the kind, the name, the details and the caution", () => {
     kind: "Drinking water",
     name: "Mile 4",
     details: ["Bottle filler.", "Free."],
-    caution: "From OpenStreetMap: check it is working before you count on it.",
+    caution: "Check before you go. From OpenStreetMap.",
   });
   assert.equal(waterCard({ id: "n2", lon: 0, lat: 0, toilet: "b" }).name, null);
 });
@@ -523,17 +559,17 @@ test("a Throne smart restroom: how to open it first, and a list unit says it is 
   assert.deepEqual(waterCard(listed), {
     kind: "Flush restroom",
     name: "Throne, Dupont Circle",
-    details: [THRONE_DETAIL, APPROXIMATE_DETAIL, "Free.", "Wheelchair accessible."],
+    details: [...THRONE_DETAILS, APPROXIMATE_DETAIL, "Wheelchair accessible."],
     caution: THRONE_CAUTION,
   });
   // An OSM restroom marked as a Throne keeps the OSM caution.
   assert.equal(waterCard(osm).caution, WATER_CAUTION);
-  assert.equal(waterCard(osm).details[0], THRONE_DETAIL);
+  assert.equal(waterCard(osm).details[0], THRONE_DETAILS[0]);
   // An OSM point sits where it was mapped: no approximate note.
   assert.equal(osm.approximate, undefined);
   assert.ok(!waterCard(osm).details.includes(APPROXIMATE_DETAIL));
-  assert.match(THRONE_DETAIL, /free/i);
-  assert.match(THRONE_DETAIL, /202-751-3694/);
+  assert.match(THRONE_DETAILS[0], /free/i);
+  assert.match(THRONE_DETAILS[2], /202-751-3694/);
 });
 
 test("the bundled file has the open Throne units, each a flush restroom", () => {

@@ -93,6 +93,8 @@ export interface ExportDials {
   mtbLevel?: number;
   /** Mountain Bike's preferred trail level, as the link carries it (prefer=N). */
   mtbPreferred?: number;
+  /** Mountain Bike's "ATV trails", as the link carries it (atv=1). */
+  atvTrails?: boolean;
   /** A loop that comes back the same way, as the link carries it (outback=1). */
   outAndBack?: boolean;
   /** Fewer turns, as the link carries it (fewerturns=1). */
@@ -114,6 +116,7 @@ export function dialsComment(dials: ExportDials): string {
   if (dials.paved) parts.push("paved=1");
   if (typeof dials.mtbLevel === "number") parts.push(`level=${dials.mtbLevel}`);
   if (dials.mtbPreferred) parts.push(`prefer=${dials.mtbPreferred}`);
+  if (dials.atvTrails) parts.push("atv=1");
   if (dials.outAndBack) parts.push("outback=1");
   if (dials.fewerTurns) parts.push("fewerturns=1");
   if (dials.waitWeight) parts.push(`waits=${dials.waitWeight}`);

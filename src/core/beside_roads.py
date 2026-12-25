@@ -275,6 +275,74 @@ def names_of(pieces: list, named: dict[int, str] | None = None) -> dict[int, str
     return found
 
 
+# --- The road a crosswalk crosses ----------------------------------------------------
+#
+# A crosswalk between two turns is said "Cross the road" where no junction event names the
+# road: only busy roads have events, and the trace names no way but the route's own. So the
+# road is read here, as a walk's crossing is (`walk_pricing.crossing_turns`), from `/locate`
+# at the middle of the crosswalk.
+# How far from a crosswalk's middle the centreline of the road crossed may be: half a wide
+# road's carriageways. Our default, unmeasured.
+CROSSED_M = 15.0
+
+
+def road_crossed(edges: list[dict], heading: float, at: tuple[float, float]) -> str | None:
+    """The name of the nearest road among `edges` (a `/locate` answer's), not a ramp, a
+    driveway or a parking aisle, within CROSSED_M of `at` and more across `heading` than
+    along it; None where there is none."""
+    from .routing import decode_polyline6
+
+    best: tuple[float, str] | None = None
+    for edge in edges:
+        info = edge.get("edge_info") or {}
+        classification = (edge.get("edge") or {}).get("classification") or {}
+        if classification.get("link") or classification.get("use") not in (None, "road"):
+            continue
+        name = describe.street_label([n for n in info.get("names") or [] if isinstance(n, str)])
+        try:
+            distance = float(edge.get("distance") or 0.0)
+            road = _alongside(decode_polyline6(str(info.get("shape") or "")), *at)
+        except (TypeError, ValueError):
+            continue
+        if not name or road is None or distance > CROSSED_M:
+            continue
+        angle = bearing_delta(heading, road)
+        if min(angle, 180.0 - angle) >= 45.0 and (best is None or distance < best[0]):
+            best = (distance, describe.readable(name))
+    return best[1] if best else None
+
+
+def crossed_names(pieces: list) -> dict[int, str]:
+    """The road each crosswalk of the route crosses (`road_crossed`), by the index in
+    `pieces` of the crosswalk's middle piece. At most MAX_WAYS of them, in one `/locate`,
+    within `_time_left`; a crosswalk not answered is left out."""
+    asked: list[tuple[int, float, float, float]] = []
+    i = 0
+    while i < len(pieces) and len(asked) < MAX_WAYS:
+        first = i
+        while i < len(pieces) and pieces[i].use == describe.CROSSING_USE:
+            i += 1
+        if i > first:
+            spot = _spot(pieces, list(range(first, i)))
+            if spot is not None:
+                asked.append(((first + i - 1) // 2, *spot))
+        i = max(i, first + 1)
+    left = _time_left()
+    if not asked or left <= 0.05:
+        return {}
+    try:
+        answers = _locate([(lon, lat) for _i, lon, lat, _h in asked], left)
+    except Exception as error:  # noqa: BLE001 - the crossing is just "the road"
+        logger.info("the roads the route's crosswalks cross could not be read", exc_info=True)
+        _not_kept_if_down(error)
+        return {}
+    found = {
+        index: road_crossed(edges or [], heading, (lon, lat))
+        for (index, lon, lat, heading), edges in zip(asked, answers, strict=True)
+    }
+    return {index: road for index, road in found.items() if road}
+
+
 # --- The road a roadside path's junctions take their priority from -------------------
 #
 # A path beside a road, a separately mapped cycle track included, takes the priority of the

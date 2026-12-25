@@ -4,7 +4,7 @@
 // the base map's own fills and the layers as the map would draw them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LIGHT } from "@protomaps/basemaps";
+import { LIGHT } from "./testSupport/lightColours.ts";
 import {
   DEFAULT_PALETTE,
   PALETTES,

@@ -9,6 +9,8 @@
  */
 import { browserStore, type KeyValueStore } from "./accessMode.ts";
 import { addKeptRings, insideCoverage, type LonLat } from "./geo.ts";
+import { LAST_SPOT_KEY, keptSpot } from "./lastSpot.ts";
+import { sunSpotMoved } from "./themeClock.ts";
 
 export const AREAS_KEY = "routemaker.mapAreas";
 
@@ -60,23 +62,14 @@ export function keepAreas(rings: readonly (readonly number[])[][], store: KeyVal
   }
 }
 
-export const LAST_SPOT_KEY = "routemaker.lastSpot";
-
 /** Two decimals of a degree: about 1 km (0.6 mi), enough to open the map nearby and no closer. */
 export function roundSpot(point: LonLat): LonLat {
   return [Math.round(point[0] * 100) / 100, Math.round(point[1] * 100) / 100];
 }
 
 export function readLastSpot(store: KeyValueStore | null = browserStore()): LonLat | null {
-  try {
-    const raw = store?.getItem(LAST_SPOT_KEY);
-    if (!raw) return null;
-    const [lon, lat] = raw.split(",").map(Number);
-    const point: LonLat = [lon, lat];
-    return Number.isFinite(lon) && Number.isFinite(lat) && insideCoverage(point) ? point : null;
-  } catch {
-    return null;
-  }
+  const point = keptSpot(store);
+  return point && insideCoverage(point) ? point : null;
 }
 
 /** Keeps the rider's location, rounded, when it is on the map; a spot off the map is not kept. */
@@ -86,7 +79,10 @@ export function writeLastSpot(point: LonLat, store: KeyValueStore | null = brows
   if (!insideCoverage([lon, lat])) return;
   try {
     const value = `${lon},${lat}`;
-    if (store?.getItem(LAST_SPOT_KEY) !== value) store?.setItem(LAST_SPOT_KEY, value);
+    if (!store || store.getItem(LAST_SPOT_KEY) === value) return;
+    store.setItem(LAST_SPOT_KEY, value);
+    // The page's sunrise and sunset are this spot's.
+    sunSpotMoved();
   } catch {
     // Blocked site data: the map opens on DC next time.
   }

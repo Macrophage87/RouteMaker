@@ -444,6 +444,18 @@ class RouteIn(Schema):
             " always rides this way, whatever is sent."
         ),
     )
+    atv_trails: StrictBool = Field(
+        default=False,
+        description=(
+            'Mountain Bike\'s "ATV trails" switch (the owner, 2026-12-24: "Have a switch, by'
+            ' default off to add atv trails too"): the trails shared with ATVs and dirt bikes'
+            " (nearly all the Hatfield-McCoy trails in southern West Virginia) may be ridden, and"
+            " a route on one is warned in `road_hazards` (kind `atv`; a trail permit may be"
+            " required). Off, the default, no ride is routed onto them, not even as a last"
+            " resort. Mountain Bike alone: every other ride type never rides them, whatever is"
+            " sent."
+        ),
+    )
     easy_mtb: StrictBool = Field(
         default=False,
         description=(
@@ -800,6 +812,14 @@ class RouteIn(Schema):
         ),
     )
 
+    keep_bike: StrictBool = Field(
+        default=False,
+        description=(
+            "Own Bike + 🚆🚌 only: offer no trip that parks the bike (`parked_at`). The app sends"
+            " it for the last leg of a trip with stops, planned from the stop: the ride may end"
+            " where it began. A plan with stops never parks it."
+        ),
+    )
     novice_legs: StrictBool = Field(
         default=False,
         description=(
@@ -1274,6 +1294,9 @@ class DialsOut(Schema):
     avoid_gravel: bool = False
     fewer_turns: bool = Field(default=False, description='Whether "Fewer turns" was on.')
     paved: bool = Field(default=False, description='Whether "All paved" was on.')
+    atv_trails: bool = Field(
+        default=False, description='Whether Mountain Bike\'s "ATV trails" was on.'
+    )
     wait_weight: float = Field(
         default=1.0,
         description=(
@@ -2201,7 +2224,8 @@ class DescriptionEntryOut(Schema):
     0 with no severity, the work-zone disclaimer or the feeds that could not be read;
     a `climb` is a categorised climb the route rides uphill where the hill seek ran
     (FOLLOWUP-HILL-SEEK, 205), from its foot to its summit; a `hazard` is a known road
-    hazard the route rides (v0.10.0: cobblestones, rails in the road; `core.route_hazards`).
+    hazard the route rides (v0.10.0: cobblestones, rails in the road; a trail shared with ATVs
+    and dirt bikes, 2026-12-24; `core.route_hazards`).
     Distances are along the route, scaled to `distance_m`. `text` is one plain
     sentence, US units first with the metric once, for reading aloud; the other
     fields are the same facts for a client that words them itself. Additive:
@@ -2315,7 +2339,7 @@ class DescriptionEntryOut(Schema):
             "(OWNER-DECISIONS 275); null where that is `text`."
         ),
     )
-    kinds: list[Literal["cobbles", "rails"]] | None = Field(
+    kinds: list[Literal["cobbles", "rails", "atv"]] | None = Field(
         default=None,
         description='On a "hazard": what it is, for the ride to word itself; null elsewhere.',
     )
@@ -2634,7 +2658,8 @@ class WalkTurnOut(Schema):
 
     movement: Literal["left", "right", "bear_left", "bear_right", "uturn", "cross"]
     street: str | None = Field(
-        description="The street turned onto, or crossed; null: a path or sidewalk, or no name."
+        description="The street turned onto, or crossed; for a turn onto a way with no name what "
+        'it is ("path", "sidewalk"); null: not known.'
     )
     point: list[float] = Field(description="[lon, lat] of the turn.")
     # A crossing's (`movement` "cross"; `core.walk_pricing`, 2026-11-02).
@@ -2726,7 +2751,7 @@ class BikeshareOptionEndOut(BikeshareStopOut):
 
 
 class BikeshareOptionOut(Schema):
-    """One way to make the trip, a pick-up and a drop-off, quickest first, from docks chosen
+    """One way to make the trip, a pick-up and a drop-off, the plan's own first, from docks chosen
     by the walk plus the extra riding each adds (stations on your way first; the owner,
     2026-10-11)."""
 
@@ -2741,8 +2766,17 @@ class BikeshareOptionOut(Schema):
         description="Send as `dropoff_station` (null with the `outside_dock` ending)."
     )
     ending: EndingName
-    ride_m: float = Field(description="The routed ride when chosen; otherwise an estimate.")
-    total_s: float = Field(description="Walking and riding; an estimate unless chosen.")
+    ride_m: float = Field(
+        description=(
+            "The routed ride when chosen; otherwise an estimate, scaled by how the chosen ride"
+            " came out against its own (`total_s` too)."
+        )
+    )
+    total_s: float = Field(
+        description=(
+            "Walking, riding, and taking and returning the bike; an estimate unless chosen."
+        )
+    )
     estimated: bool
     cost_m: float = Field(
         description="Both walks plus the extra riding (the station lists' rule); breaks ties."
@@ -2759,9 +2793,16 @@ class BikeshareLaterOut(Schema):
     end: BikeshareStopOut
     ride_m: float
     walk_m: float
-    total_s: float = Field(description="Walking and riding, without stops.")
+    total_s: float = Field(
+        description="Walking, riding, and taking and returning the bike, without stops."
+    )
     steps: list[BikeshareStepOut]
     summary: str = Field(description="The trip in plain words, US units first, for reading aloud.")
+
+
+class BikeshareWalkInsteadOut(Schema):
+    distance_m: float
+    duration_s: float
 
 
 class BikesharePlanOut(Schema):
@@ -2786,7 +2827,16 @@ class BikesharePlanOut(Schema):
     ride_s: float
     walk_m: float
     walk_s: float
-    total_s: float = Field(description="Walking and riding, without stops.")
+    dock_s: float = Field(
+        default=0.0,
+        description=(
+            "Taking the bike (60 s) and returning it (30 s): OpenTripPlanner's defaults,"
+            " unmeasured here. `total_s` is `walk_s`, `dock_s` and `ride_s` together."
+        ),
+    )
+    total_s: float = Field(
+        description="Walking, riding, and taking and returning the bike, without stops."
+    )
     availability: Literal["live", "stale", "unknown"] = Field(
         description="`unknown`: the operator's availability feed could not be read."
     )
@@ -2798,10 +2848,22 @@ class BikesharePlanOut(Schema):
     steps: list[BikeshareStepOut]
     summary: str = Field(description="The plan in plain words, US units first, for reading aloud.")
     notes: list[str]
+    note_kinds: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Each of `notes`' kind, in the same order: `counts` unknown or old (`availability` says"
+            " which), `long_walk`, `walk_instead`, `operator` the operator's alert, `detail` why"
+            " the plan is as it is. Empty: an older plan."
+        ),
+    )
+    walk_instead: BikeshareWalkInsteadOut | None = Field(
+        default=None, description="Walking the whole way, where it is as quick; else null."
+    )
     options: list[BikeshareOptionOut] = Field(
         default_factory=list,
         description=(
-            "Up to three pick-up and drop-off pairs, quickest first; the first is this plan."
+            "Up to three pick-up and drop-off pairs: this plan's own (the quickest, or one within"
+            " a minute of it with more bikes and slots to spare), then the others, quickest first."
             " Bikeshare plans only. Another is planned by sending its `pickup_station`,"
             " `dropoff_station` and `ending`; that answer lists only the pair asked for, so keep"
             " this list."
@@ -2820,7 +2882,7 @@ class BikesharePlanOut(Schema):
     trip_total_s: float | None = Field(
         default=None,
         description=(
-            "A trip with stops: every trip's walking and riding, without stops. Null: none, or"
+            "A trip with stops: every trip's `total_s` together, without stops. Null: none, or"
             " a later trip could not be planned now (`later_note`)."
         ),
     )
@@ -2887,11 +2949,12 @@ class MassHazardSpanOut(Schema):
 
 class RoadHazardSpanOut(Schema):
     """A known hazard the route rides (v0.10.0; `core.route_hazards`): cobblestones or rails
-    in the road, in whole metres along the traced route as `stress_spans` are measured."""
+    in the road, or a trail shared with ATVs and dirt bikes (`atv`), in whole metres along the
+    traced route as `stress_spans` are measured."""
 
     from_m: int
     to_m: int
-    kinds: list[Literal["cobbles", "rails"]]
+    kinds: list[Literal["cobbles", "rails", "atv"]]
     road: str
     text: str = Field(description="One plain sentence, US units first with the metric once.")
 
@@ -3677,8 +3740,8 @@ class RouteBody(Schema):
     # A Mass Ride's road capacity for its ride size and its corkers. Additive: null on every
     # other ride type.
     mass_capacity: MassCapacityOut | None = None
-    # The known hazards it rides (v0.10.0; cobbles, rails), in riding order. Additive: empty
-    # where it rides none or the table predates them.
+    # The known hazards it rides (v0.10.0; cobbles, rails, ATV trails), in riding order.
+    # Additive: empty where it rides none or the table predates them.
     road_hazards: list[RoadHazardSpanOut] | None = None
     # The scenic designations it rides (v0.12.3; rustic roads, byways, the East Coast
     # Greenway, US Bicycle Routes), in riding order. Additive: empty where it rides none.
@@ -4401,12 +4464,31 @@ class TransitStepLiveOut(Schema):
     source: Literal["live"] = "live"
 
 
+class TransitAlertOut(Schema):
+    """An incident for a one-line headline ("Red Line: single tracking, delays"), its text one tap
+    away (core.alert_words)."""
+
+    text: str = Field(description="WMATA's own words, whole.")
+    lines: list[str] = Field(description='The trip\'s lines it is about: ["Red Line"].')
+    kinds: list[str] = Field(
+        description="What it is about: `no_service`, `closed`, `shuttle_buses`, `single_tracking`,"
+        " `delays`. Empty: not sure, and `keep` is the whole text."
+    )
+    keep: list[str] = Field(
+        description="WMATA's sentences to show without a tap, as written: a closure or a cut in"
+        " service, or one whose meaning is not sure."
+    )
+
+
 class TransitLiveOut(Schema):
     warnings: list[str] = Field(
         description='Elevators out where your bike needs one: "Elevator out at X: carry your'
         ' bike on the stairs."'
     )
     alerts: list[str] = Field(description="WMATA's rail incidents on the lines used.")
+    alert_items: list[TransitAlertOut] = Field(
+        default_factory=list, description="The same incidents, in `alerts`' order, for a headline."
+    )
     credit: str = Field(description='"Data: WMATA".')
     as_of: str = Field(description="When WMATA was read, local ISO time.")
 
@@ -4438,11 +4520,13 @@ class TransitStepOut(Schema):
         "light-rail",
         "subway",
         "bus",
+        "ferry",
     ] = Field(
         description=(
             "`ride` your own bike; `take` walk to a bikeshare dock and take a bike; `bikeshare`"
-            " ride it and dock it; `walk`; `enter` and `exit` a station; and a transit leg by"
-            " its system's mode: `metro` (WMATA), `rail` (MARC), `light-rail`, `subway`, `bus`."
+            " ride it and dock it; `walk`; `enter` and `exit` a station or a ferry; and a transit"
+            " leg by its system's mode: `metro` (WMATA), `rail` (MARC), `light-rail`, `subway`,"
+            " `bus`, `ferry`."
         )
     )
     system: str | None = Field(
@@ -4473,6 +4557,25 @@ class TransitStepOut(Schema):
     to: str | None = Field(description="Where the step ends, by name; null: no name.")
     lines: list[str] = Field(description="Metro lines or bus routes that run it.")
     with_bike: bool = Field(description="Your own bike goes too (the elevator, the rack).")
+    elevator: bool | None = Field(
+        default=None, description="`enter` and `exit`: by the elevator. Null: an older plan."
+    )
+    first_train: str | None = Field(
+        default=None,
+        description='Before the line opens: its first train, "5:12 am". Null otherwise.',
+    )
+    bike: BikeName | None = Field(default=None, description="`take`: the bike taken.")
+    counted_now: bool = Field(
+        default=False,
+        description="`take`: the dock's bikes are counted now, but taken later in the trip.",
+    )
+    parks_bike: bool = Field(
+        default=False,
+        description=(
+            "Your own bike is locked up here, at the station or stop: a train or bus on the way"
+            " takes none (`parked_note` of the option). The steps after it are without it."
+        ),
+    )
     route_line: bool = Field(
         description="This step is the answer's route line (its geometry is the body's)."
     )
@@ -4547,7 +4650,9 @@ class TransitStepOut(Schema):
 
 
 class TransitOptionLegOut(Schema):
-    mode: Literal["walk", "ride", "bikeshare", "metro", "rail", "light-rail", "subway", "bus"]
+    mode: Literal[
+        "walk", "ride", "bikeshare", "metro", "rail", "light-rail", "subway", "bus", "ferry"
+    ]
     system: str | None = Field(default=None, description='A transit leg\'s system: "Metro".')
     lines: list[str] = Field(description='Its lines or routes: ["Red Line"], ["C53"].')
     minutes: int
@@ -4585,6 +4690,10 @@ class TransitOptionOut(Schema):
             " list need not be in order of time. Null where a ride's roads are not known."
         ),
     )
+    ride_m: float | None = Field(
+        default=None,
+        description="Its rides' metres, an estimate where not routed. Null: an older plan.",
+    )
     elevator_out: bool = Field(
         default=False,
         description=(
@@ -4592,6 +4701,19 @@ class TransitOptionOut(Schema):
             " ranked 15 min down, its time unchanged; the row shows the outage (Stephen,"
             " 2026-10-21)."
         ),
+    )
+    parked_at: str | None = Field(
+        default=None,
+        description=(
+            "Own Bike + 🚆🚌, where a train or bus on the way takes no bike (a ban by day or hour,"
+            " a bus with no rack): the station or stop the bike is left at, by name; the rest is"
+            " on foot, and by bikeshare where that is quicker. At most one option; ranked 10 min"
+            " down, its time unchanged. Null: the bike goes the whole way."
+        ),
+    )
+    parked_note: str | None = Field(
+        default=None,
+        description='Its flag, to show with it: "No bikes on this train: park yours at Paoli."',
     )
     legs: list[TransitOptionLegOut] = Field(
         default_factory=list,
@@ -4665,13 +4787,23 @@ class TransitOut(Schema):
     )
     steps: list[TransitStepOut]
     notes: list[str]
+    note_kinds: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Each of `notes`' kind, in the same order: `idle` a line not running, or"
+            " one that bars bikes and the trip does not take, `rule` a bike rule on board, `dock`"
+            " a dock counted now, `times` where the times are from, `warning` anything else."
+            " A note past the end of this list is a `warning`."
+        ),
+    )
     day_type: Literal["weekday", "saturday", "sunday"]
     band: str | None
     holiday: bool
     bike_blackout: bool = Field(
         description=(
             "Own Bike + 🚆🚌 on a Metro blackout date: no option takes the bike on Metro, and"
-            " the notes say so."
+            " the notes say so; one may park it at a station (`parked_at`), whose own"
+            " `parked_note` says it when it is chosen."
         )
     )
     scheduled: bool
@@ -6821,6 +6953,15 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     # where they can say (hunt 2, T9: `transit_live.holiday_day_type`); Sunday's otherwise.
     schedule = transit_live.with_holiday_service(schedule, live)
 
+    def docks() -> gbfs.Snapshot | None:
+        # Asked for only once a trip on foot is found that a bike is barred from
+        # (`transit._parked`): other plans never wait for this feed.
+        try:
+            return gbfs.client.snapshot()
+        except gbfs.Unavailable as error:
+            logger.warning("bikeshare feeds unavailable for a parked bike's trip: %s", error)
+            return None
+
     def search(
         a: list[float], b: list[float], at: datetime, services=services, schedule=schedule
     ) -> transit.Plan:
@@ -6855,7 +6996,19 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
                 schedule,
                 [(station.lon, station.lat) for station in blocked],
             )
-            plan = transit.plan_bike(bike_schedule, a, b, at, services, speed, hop=body.novice_hop)
+            # Never parked on a trip with stops: a round trip would end at home without the bike,
+            # and such a trip has no other option to choose (`transit.joined`).
+            plan = transit.plan_bike(
+                bike_schedule,
+                a,
+                b,
+                at,
+                services,
+                speed,
+                hop=body.novice_hop,
+                docks=docks,
+                park=len(body.points) == 2 and not body.keep_bike,
+            )
         return plan
 
     searched = routing.clock()
@@ -6969,7 +7122,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             # routed or walked, and drawn in turn. Each pass drops one trip, so this ends.
             return answered(*best_left(again))
         plan = again
-        block = _transit_block(plan, schedule, live, buses)
+        block = _transit_block(plan, schedule, live, buses, later=when > timezone.now())
         answer["transit"] = _with_leg_lines(block, lines)
         # The trip's other walks: each closure along one said, and one a walk goes through (no
         # way round it) no longer counted as routed round.
@@ -7150,6 +7303,9 @@ def _later_rides(
     off (ROUTER_PARALLEL_CALLS=1), kept to run in turn after the line (`_collected`), so the
     line is never kept waiting behind them."""
     option = plan.option
+    if option.parked_at is not None:
+        # The only later ride is a bikeshare bike's, at its pace, not the rider's own.
+        dials = dataclasses.replace(dials, cycling_speed_kmh=presets.BIKESHARE_CLASSIC_SPEED_KMH)
     later: dict[int, Future | Callable[[], dict | None]] = {}
     for index, leg in enumerate(option.legs):
         if index == option.ride or leg.mode not in (transit.RIDE, transit.SHARE):
@@ -7226,9 +7382,10 @@ def _with_leg_lines(block: dict, lines: dict[int, dict]) -> dict:
     return block
 
 
-def _transit_block(plan: transit.Plan, schedule, live, buses=None) -> dict:
-    """The answer's `transit` block, with WMATA's live values where there are any."""
-    return transit_live.annotate(transit.block(plan, schedule), plan, live, buses)
+def _transit_block(plan: transit.Plan, schedule, live, buses=None, later: bool = False) -> dict:
+    """The answer's `transit` block, with WMATA's live values where there are any. `later`: the
+    trip leaves later than now."""
+    return transit_live.annotate(transit.block(plan, schedule, later), plan, live, buses)
 
 
 # Two threads for the plans' bus questions (core.wmata_bus.lives, which asks its stops at once).
@@ -7412,6 +7569,10 @@ class StationTimesIn(Schema):
         default=False,
         description="A bus stop's card (GET /api/transit/stops): its buses, not trains.",
     )
+    ferry: bool = Field(
+        default=False,
+        description="A ferry dock's card: its ferries, not trains. Ignored with `bus`.",
+    )
     all: bool = Field(
         default=False,
         description=(
@@ -7571,12 +7732,17 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
     moment = transit.moment_of(when)
     timetable = params.all and not params.bus
     found = transit.station_times(
-        schedule, (params.lon, params.lat), when, bus=params.bus, timetable=timetable
+        schedule,
+        (params.lon, params.lat),
+        when,
+        bus=params.bus,
+        timetable=timetable,
+        ferry=params.ferry,
     )
     # Live values only for now: a time asked for (`at`) is the timetable's alone.
     live = (
         None
-        if params.at or params.bus
+        if params.at or params.bus or params.ferry
         else transit_live.station((params.lon, params.lat), wmata_live.client.snapshot())
     )
     # The agencies' live arrivals at this stop (the owner, 2026-12-20: "When pressing the bus
@@ -7585,7 +7751,9 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
     arrivals = (
         []
         if params.at or params.all
-        else live_arrivals.arrivals(schedule, (params.lon, params.lat), params.bus, now)
+        else live_arrivals.arrivals(
+            schedule, (params.lon, params.lat), params.bus, now, ferry=params.ferry
+        )
     )
     # Live arrivals are kept 15 s (the page's own cache matches, lib/stationTimes.ts), so with the
     # feed's own 30 s a prediction is at most about a minute old; the minutes are counted on the
@@ -7624,7 +7792,7 @@ class MapStopOut(Schema):
     name: str
     lon: float
     lat: float
-    bus: bool = Field(description="A bus stop; else a rail station.")
+    bus: bool = Field(description="A bus stop; else a rail station or a ferry dock.")
     bike: Literal["yes", "no", "unclear"] = Field(
         default="yes",
         description=(
@@ -7639,12 +7807,23 @@ class MapStopOut(Schema):
             " feed's GTFS `route_color`); empty for a bus stop or lines with none."
         ),
     )
+    rule: str | None = Field(
+        default=None,
+        description=(
+            "The agency's bike rule in a few words, where it bars bikes at some hours or on some"
+            ' days: "No bikes weekdays 6:30-9:30 am or 3:30-6:30 pm."; null otherwise.'
+        ),
+    )
     commuter: bool = Field(
         default=False,
         description=(
             "A commuter bus stop: served only at rush hour, or by a commuter bus agency. The map"
             " shows it only fully zoomed in."
         ),
+    )
+    ferry: bool = Field(
+        default=False,
+        description="A ferry dock, shown from a station's zooms; no other stop has it.",
     )
 
 
@@ -7657,6 +7836,7 @@ class TransitStopsOut(Schema):
     "/transit/stops",
     response={200: TransitStopsOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut, 503: BusyOut},
     summary="The transit stations and bus stops inside a box, for the map's transit layer",
+    exclude_unset=True,  # `ferry` is said of a dock alone
 )
 @decorate_view(ratelimit.rate_limited(ratelimit.TRANSIT_STOPS), errors_as_json)
 def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse):
@@ -7692,7 +7872,9 @@ def transit_stops(request, params: Query[TransitStopsIn], response: HttpResponse
                 "bus": stop.bus,
                 "bike": stop.bike,
                 "colors": list(stop.colors),
+                "rule": stop.rule or None,
                 "commuter": stop.commuter,
+                **({"ferry": True} if stop.ferry else {}),
             }
             for stop in found
         ],
@@ -7969,8 +8151,21 @@ def _later_asked(request, body: RouteIn) -> bool:
     )
 
 
+def _atv_open(body: RouteIn) -> bool:
+    """Mountain Bike's "ATV trails" switch, as asked: on for that ride type alone
+    (`routing.atv_trails`). Off on every other, whatever is sent."""
+    return bool(body.atv_trails) and body.preset == presets.MOUNTAIN_BIKE
+
+
 @route_cache.reads_approvals_once
-def _planned(
+def _planned(body: RouteIn, dials, started: float | None, *args, **kwargs) -> dict:
+    """`_planned_here` with the rider's "ATV trails" switch (`_atv_open`; the owner, 2026-12-24:
+    "Have a switch, by default off to add atv trails too")."""
+    with routing.atv_trails(_atv_open(body)):
+        return _planned_here(body, dials, started, *args, **kwargs)
+
+
+def _planned_here(
     body: RouteIn,
     dials,
     started: float | None,
@@ -9188,7 +9383,9 @@ class SegmentInfoOut(Schema):
         description=(
             "On a mountain-bike trail: 'offroad' where the Gravel, Mountain Goat and"
             " Mountain Bike ride types may route through it (Mountain Bike up to the"
-            " rider's level), 'mtb' where only Mountain Bike may, null where none may."
+            " rider's level), 'mtb' where only Mountain Bike may, 'atv' where only Mountain"
+            " Bike with its ATV trails switch on may (a trail shared with ATVs and dirt"
+            " bikes), null where none may."
         ),
     )
     trail_level: int | None = Field(

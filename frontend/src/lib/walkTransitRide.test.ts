@@ -1,4 +1,4 @@
-/** The ride screen's walks and stations (Stephen, 2026-11-08, a walk and Metro ride): arrows on walks, the exit said. */
+/** The ride screen's walks and stations (Stephen, 2026-11-08, a walk and Metro ride): arrows on walks. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,8 +11,4 @@ test("a walk's next turn shows with its arrow, as a ride's: before the line and 
   assert.match(ride, /<WalkTurnCard model=\{onwardPart\.model\} state=\{onward\?\.walk \?\? null\} weak=\{!!gps\} \/>/);
 });
 
-test("off a train, the exit is said once and shown till the walk is under way", () => {
-  assert.match(ride, /part\.kind === "walk" && isRailPart\(onwardParts\[i - 1\]\) \? exitAt\(METRO_EXITS, part\.model\.coordinates\[0\]\)/);
-  assert.match(ride, /const exit = out\.state\.index !== state\.index \? onwardExits\[out\.state\.index\] : null;\s*if \(exit\) notify\(exit\);/);
-  assert.match(ride, /\{exitShown && <p className="cue-text">\{onwardExit\}<\/p>\}/);
-});
+// The way out of the station, said once and shown till the walk is under way: RideTransitParts.test.tsx.

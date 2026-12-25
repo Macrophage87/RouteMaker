@@ -25,6 +25,15 @@ for (const key of Object.getOwnPropertyNames(window)) {
     // A getter happy-dom does not let be read from outside: no component here needs it.
   }
 }
+// A phone by its size, and by its main pointer: a finger (on a computer Start ride simulates the ride:
+// lib/startOnComputer.ts).
+let finger = true;
+/** Makes the page a computer's, its main pointer a mouse, or a phone's again. */
+export function onComputer(yes = true): void {
+  finger = !yes;
+}
+const media = window.matchMedia.bind(window);
+window.matchMedia = ((query: string) => (query === "(pointer: coarse)" ? { media: query, matches: finger, addEventListener() {}, removeEventListener() {} } : media(query))) as typeof window.matchMedia;
 // The DOM's own events, not Node's, so a component's `new Event(...)` dispatches on happy-dom's nodes.
 for (const key of ["Event", "CustomEvent", "KeyboardEvent", "MouseEvent", "FocusEvent", "InputEvent", "PointerEvent", "window", "document", "navigator", "localStorage", "sessionStorage", "location", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia"]) {
   const value = key === "window" ? window : (window as unknown as Record<string, unknown>)[key];

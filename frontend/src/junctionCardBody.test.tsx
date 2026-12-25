@@ -31,38 +31,46 @@ const lines = (junction: JunctionWarning, more: Record<string, unknown> = {}) =>
 test("a junction's card says what it is, why, its cost and how to plan around it", () => {
   assert.deepEqual(lines(base), [
     "Very high stress",
-    "Crossing a 4-lane 40 mph (64 km/h) road, stop sign",
-    "Costs 0.76 calm mi (1.22 calm km).",
-    "At 1.0 mi (1.6 km). Drag the route away to plan around it.",
+    "Crossing a 4-lane 40 mph (64 km/h) road",
+    "Stop sign",
+    "At 1.0 mi (1.6 km)",
+    "Costs 0.76 calm mi (1.22 calm km)",
+    "Drag the route away to avoid it.",
   ]);
 });
 
-test("a rated junction's card lists each movement that can be made, this route's marked", () => {
+test("a rated junction's card lists each movement that can be made, this route's first", () => {
   const rated: JunctionWarning = {
     ...base,
+    // The title says the level, so the reason does not again.
+    reason: `${base.reason} (rated LTS 4)`,
     rated: {
       move: "cross",
       level: 4,
       moves: [
-        { move: "cross", level: 4, wait_s: 41 },
         { move: "along", level: 1.5, wait_s: null },
+        { move: "cross", level: 4, wait_s: 41 },
       ],
     },
   };
   assert.deepEqual(lines(rated), [
     "Rated LTS 4 crossing",
-    "Crossing a 4-lane 40 mph (64 km/h) road, stop sign",
-    "Crossing: LTS 4, about 40 s (this route)",
-    "Riding along: LTS 1.5",
-    "Costs 0.76 calm mi (1.22 calm km).",
-    "At 1.0 mi (1.6 km). Drag the route away to plan around it.",
+    "Crossing a 4-lane 40 mph (64 km/h) road",
+    "Stop sign",
+    "At 1.0 mi (1.6 km)",
+    "Your route Crossing LTS 4 about 40 s",
+    "Riding along LTS 1.5",
+    "Costs 0.76 calm mi (1.22 calm km)",
+    "Drag the route away to avoid it.",
   ]);
 });
 
 test("a Mass Ride's junction with nothing to say about corkers has no cost line", () => {
   assert.deepEqual(lines(base, { preset: "mass-ride" }), [
     "Very high stress",
-    "Crossing a 4-lane 40 mph (64 km/h) road, stop sign",
-    "At 1.0 mi (1.6 km). Drag the route away to plan around it.",
+    "Crossing a 4-lane 40 mph (64 km/h) road",
+    "Stop sign",
+    "At 1.0 mi (1.6 km)",
+    "Drag the route away to avoid it.",
   ]);
 });

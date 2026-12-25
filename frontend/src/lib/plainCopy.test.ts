@@ -10,7 +10,6 @@ import { ES } from "../i18n/es.ts";
 import { LANGUAGES } from "./i18n.ts";
 import { CUE_SHEET_SAID, OFF_ROUTE_SAID, REPLAN_FAILED, REPLAN_REJOIN, START_REACHED_SAID } from "./navigate.ts";
 import { rideStayPausedSaid, roamStayPausedSaid } from "./ridePause.ts";
-import { RESTART_AUTO_SAID } from "./rideStops.ts";
 import { WAKE_LOST, WAKE_UNAVAILABLE } from "./rideOutput.ts";
 import { DETOUR_HELP } from "./nearest.ts";
 import { LEADING_SAID } from "./rideGroup.ts";
@@ -20,12 +19,11 @@ import { COMPUTER_LEAD } from "./startOnComputer.ts";
 
 /** Before -> after, as said or shown. */
 const REWORDED: readonly (readonly [string, string, string])[] = [
-  ["Ride paused at your destination to save battery. It carries on when you ride off, or press Resume.", "Ride paused at your destination to save battery. It starts again when you move, or press Resume.", rideStayPausedSaid(true)],
-  ["Ride paused at your destination to save battery. Press Resume to carry on.", "Ride paused at your destination to save battery. Press Resume to continue.", rideStayPausedSaid(false)],
-  ["Roam paused to save battery. It carries on when you ride off, or press Resume.", "Roam paused to save battery. It starts again when you move, or press Resume.", roamStayPausedSaid(true)],
-  ["Roam paused to save battery. Press Resume to carry on.", "Roam paused to save battery. Press Resume to continue.", roamStayPausedSaid(false)],
+  ["Ride paused at your destination to save battery. It carries on when you ride off, or press Resume.", "Ride paused to save battery. It starts again when you move.", rideStayPausedSaid(true)],
+  ["Ride paused at your destination to save battery. Press Resume to carry on.", "Ride paused to save battery. Press Resume.", rideStayPausedSaid(false)],
+  ["Roam paused to save battery. It carries on when you ride off, or press Resume.", "Roam paused to save battery. It starts again when you move.", roamStayPausedSaid(true)],
+  ["Roam paused to save battery. Press Resume to carry on.", "Roam paused to save battery. Press Resume.", roamStayPausedSaid(false)],
   ["At the start of the ride. Ride on.", "You are at the start of the ride.", START_REACHED_SAID],
-  ["Riding on with the stops as marked.", "Continuing with the stops as marked.", RESTART_AUTO_SAID],
   ["Off the planned route; finding a new way.", "Off the planned route. Finding a new way.", OFF_ROUTE_SAID],
   ["No new route was found; the planned route is still shown.", "No new route found. The planned route is still shown.", REPLAN_FAILED],
   ["No new route was found; follow the way back to the planned route.", "No new route found. Go back to the planned route.", REPLAN_REJOIN],
@@ -59,15 +57,15 @@ const REWORDED: readonly (readonly [string, string, string])[] = [
   ["My Go was not saved to your account; try again shortly. It still applies here.", "My Go was not saved to your account. Try again soon. It still works on this device.", MY_GO_NOT_SAVED],
   [
     "Start ride gives turn-by-turn directions as you ride, for a phone on your bike. On a computer it may not make sense.",
-    "Start ride gives turn-by-turn directions as you ride. It is made for a phone on your bike, not a computer.",
+    "Share live starts a real ride. Use it on your phone.",
     COMPUTER_LEAD,
   ],
 ];
 
 /** Shown from .tsx screens (read as source: the test runner does not load JSX) and from a built ride trip. */
 const IN_SOURCE: readonly (readonly [string, string, string])[] = [
-  ["../RideMode.tsx", "Ride paused while the page was in the background. Press Resume to carry on.", "Ride paused while the page was in the background. Press Resume to continue."],
-  ["../RoamMode.tsx", "Roam paused while the page was in the background. Press Resume to carry on.", "Roam paused while the page was in the background. Press Resume to continue."],
+  ["../RideMode.tsx", "Ride paused while the page was in the background. Press Resume to carry on.", "Ride paused in the background. Press Resume."],
+  ["../RoamMode.tsx", "Roam paused while the page was in the background. Press Resume to carry on.", "Roam paused in the background. Press Resume."],
   ["./rideTrip.ts", "At the start of the ride. Ride on.", "You are at the start of the ride."],
 ];
 
