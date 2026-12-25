@@ -10032,6 +10032,13 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   its points with `search_filter.exclude_toll` (`core.routing._atv_closed`), so no ride enters
   one, not even as a last resort, and no point is snapped onto one (3.9.1 checks
   `exclude_tolls` only on a move onto a toll edge, so a point on one could otherwise follow it).
+  Neither is sent while the live segment table has no row with `bike_access_reason = 'atv'`
+  (`core.routing._atv_marked`, kept by the table's oid, so a swap needs no restart of the api): a
+  map built before v0.50.0 marks no ATV trail, and its toll edges are OpenStreetMap's real tolls
+  (the Sanibel Causeway, Skyline Drive), which must stay open. The table is swapped before the
+  routers restart, so on the first map that marks them, Mountain Bike rides keep off real toll
+  roads until the routers restart; after a rollback to a map that marks none, the ATV trails are
+  not kept off until they do. Restart them at once.
   With the switch on they may be ridden. A link with `atv=1` opened in Go plans with it on,
   though Go shows no switch; the hazard warning still shows. Loop shapes, Reach and the nearest
   places plan with it off. Every ATV-mapped path (`restricted_areas.atv_trail`) carries the
