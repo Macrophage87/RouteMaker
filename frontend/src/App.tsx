@@ -361,7 +361,7 @@ import { nativeBridge, nativeShareNavigator, rideGeoEnv } from "./lib/nativeShel
 import { AVOID_STAIRS_EVENT, readAvoidStairs } from "./lib/avoidStairs.ts";
 import { firstTripOf, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf, type StopsLeft } from "./lib/tripStops.ts";
 import { leftRideBike } from "./lib/rideResume.ts";
-import { backOnBike, movedPickup, pickupChangedSaid, type LeftBike, type WatchedDock } from "./lib/dockWatch.ts";
+import { backOnBike, movedPickup, nextDockSaid, pickupChangedSaid, type LeftBike, type WatchedDock } from "./lib/dockWatch.ts";
 import { TRIP_GONE_SAID, checkedTripOf, lateSaid, switchSaid, switchTo, tripChecked, tripVerdict, type CheckedTrip } from "./lib/tripCheck.ts";
 import { REST_ANYWAY_MS, RIDE_REST_FINDING, fixedRide, keepsLine, legDials, restClosedSaid, restRequest, rideLegOf, rideNowDials, shareBikeOf, rideTripOf, rideable as rideableRoute, walksLine, type RestAnswer, type RideTrip } from "./lib/rideTrip.ts";
 import { rideTooLong } from "./lib/navigate.ts";
@@ -4622,6 +4622,8 @@ export function App() {
   const oldRouteNow = useRef(false);
   const rideLatest = useRef<{ begin: typeof beginRide; resume: typeof resumeLeft } | null>(null);
   const afterRideCode = useMemo(() => rideCodeWaiter<"start" | "resume">(() => RideMode.load(), { waiting: setRideOpening, announce, failed: RIDE_NEEDS_SIGNAL }), [announce]);
+  // The docks the rider found not working on this ride (newPickup), by id.
+  const brokenDocks = useRef<string[]>([]);
   const beginRide = (prefs: RidePrefs, unlocked = false, rest?: { route: RouteResponse; points: LonLat[]; roam?: boolean; station?: FromStation | null }) => {
     const asked = rest?.route ?? shown;
     // Nor from a press on a route since replaced: its closure check can outlast the new route's planning.
@@ -4636,6 +4638,7 @@ export function App() {
     const left = asked.transit || asked.bikeshare ? stopsLeftOf(asked, askedPoints, (asked.transit?.mode ?? asked.preset) as PresetId) : null;
     if (left) tripStopsLeft.current = left;
     else if (!rest || rest.roam) tripStopsLeft.current = null;
+    if (!rest || rest.roam) brokenDocks.current = [];
     const route = left ? firstTripOf(asked) : asked;
     const ridePoints = left ? askedPoints.slice(0, 2) : askedPoints;
     // Ride mode's code not in yet (a Start soon after the first open): the press unlocks the voice silently, as before
@@ -5466,7 +5469,9 @@ export function App() {
   // core/transit.py same_trip, which leaves its docks free), the drop-off pin kept as Ride the rest keeps it. Another
   // start found: that ride begins, the change said as it starts. True then; false where nothing changed.
   // `open`: the ride screen still walks to that dock (the bike not taken meanwhile), asked again at the answer.
-  const newPickup = async (riderAt: LonLat, was: WatchedDock, bike: Bike, open: () => boolean, left = 0): Promise<boolean> => {
+  // `broken`: the rider says the dock is not working, by its id: it is used no more on this ride.
+  const newPickup = async (riderAt: LonLat, was: WatchedDock, bike: Bike, open: () => boolean, left = 0, broken?: string): Promise<boolean> => {
+    if (broken && !brokenDocks.current.includes(broken)) brokenDocks.current = [...brokenDocks.current, broken].slice(-10);
     const start = rideNow.current.start;
     const whole = start?.whole;
     if (!start || !whole?.wholeTrip || whole.points.length < 2) return false;
@@ -5477,14 +5482,15 @@ export function App() {
     const offTrain = !!start.trip?.approach?.parts;
     const tripPreset = offTrain && !start.trip?.onward?.some((p) => p.kind === "transit") ? "bikeshare" : ((start.route.transit?.mode ?? start.route.preset) as PresetId);
     const checking = !offTrain && tripCheck.current?.route === start.route ? tripCheck.current : null;
-    const nowDials = rideNowDials(withStations(planDials, { dropoff: stationChoice.dropoff }));
+    // The ride's own kind of bike: after Resume, Plan's settings may be another plan's.
+    const nowDials = { ...rideNowDials(withStations(planDials, { dropoff: stationChoice.dropoff })), bike, avoidStations: brokenDocks.current };
     const dials = offTrain ? legDials(nowDials, tripPreset) : nowDials;
     const result = await requestRoute([riderAt, to], tripPreset, { dials: checking ? { ...dials, transitOption: checking.trip.key } : dials });
     if (!stillOn() || !result.ok || !rideableRoute(result.route)) return false;
     const points = [riderAt, to];
     const place = movedPickup(was, rideTripOf(result.route, points)?.approach);
     if (!place) return false;
-    rideNote.current = pickupChangedSaid(was.name, bike, place, left);
+    rideNote.current = broken ? nextDockSaid(place) : pickupChangedSaid(was.name, bike, place, left);
     beginRide(ridePrefs, true, { route: result.route, points });
     return true;
   };

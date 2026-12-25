@@ -133,7 +133,7 @@ export function watchPath(dock: WatchedDock): string | null {
 /**
  * One look at the planned dock: when it is short now for the `party` (dockOut) and not told of before (`told`, which
  * this adds it to), what is left there (0 for none); null otherwise, a failed look included. `counted`: given what is
- * there at each good look, told of or not (the card's count).
+ * there at each good look, told of or not (the card's count). `seen`: given the feed's own dock (its app's link, its id).
  */
 export async function dockRunOut(
   leg: DockLeg,
@@ -143,17 +143,19 @@ export async function dockRunOut(
   docks: (path: string) => Promise<DocksAnswer | null>,
   party = 1,
   counted?: (n: number) => void,
+  seen?: (found: DockInfo) => void,
 ): Promise<number | null> {
   const key = dockKey(leg, dock);
   if (told.has(key) && !counted) return null;
   const path = watchPath(dock);
   const answer = path ? await docks(path).catch(() => null) : null;
+  const there = answer ? findWatched(dock, answer.docks) : null;
+  if (there) seen?.(there);
   // Only live counts: a stale feed's (the operator's last word is old) could send the rider away from a dock that has bikes.
   if (!answer || answer.availability !== "live") return null;
-  const found = findWatched(dock, answer.docks);
-  const n = dockCount(found, leg, bike);
+  const n = dockCount(there, leg, bike);
   if (n !== null) counted?.(n);
-  if (told.has(key) || !dockOut(found, leg, bike, party)) return null;
+  if (told.has(key) || !dockOut(there, leg, bike, party)) return null;
   told.add(key);
   return n;
 }
@@ -170,6 +172,11 @@ export function pickupOutSaid(dock: string, bike: Bike, left = 0): string {
   if (left > 0) return t("Only {count} at {dock} now.", { count: leftWords(left, bike, "pickup"), dock });
   return bike === "ebike" ? t("No e-bikes at {dock} now.", { dock }) : t("No classic bikes at {dock} now.", { dock });
 }
+
+/** The rider says a dock is not working (Stephen, 2026-12-25): the next closest looked for, and what came of it. */
+export const NEXT_DOCK_FINDING = t("Finding the next closest dock.");
+export const NEXT_DOCK_NONE = t("No other dock found. Try again shortly.");
+export const nextDockSaid = (place: string): string => t("Changed to {place}.", { place });
 
 /** One sentence, as the ride's start note's toast shows only the first: "No classic bikes at X now: changed to Y." */
 export function pickupChangedSaid(dock: string, bike: Bike, place: string, left = 0): string {

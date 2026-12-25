@@ -35,7 +35,8 @@ const SETTINGS = Object.keys({
   outAndBack: 1, mtbLevel: 1, mtbPreferred: 1, atvTrails: 1, bike: 1, ending: 1, pickupStation: 1, dropoffStation: 1,
   transitOption: 1, closureBypass: 1, barrierAvoid: 1, closuresNow: 1, ice: 1, noviceLegs: 1, noviceHop: 1, rideSize: 1,
   party: 1,
-} satisfies Record<keyof Dials, 1>);
+  // Not avoidStations: the docks found broken on a ride under way, sent by its re-plan alone (App.tsx newPickup).
+} satisfies Record<Exclude<keyof Dials, "avoidStations">, 1>);
 
 /** Set for one trip or kept on the device: in the route request, never in a link or a file (each one's own comment in lib/dials.ts). */
 const TRIP_KEYS = ["startAt", "systemWeightKg", "ridingSpeedKmh", "closureBypass", "closuresNow", "barrierAvoid", "ice", "pickupStation", "dropoffStation", "transitOption", "noviceHop"];

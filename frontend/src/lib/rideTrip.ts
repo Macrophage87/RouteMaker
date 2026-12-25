@@ -624,6 +624,7 @@ export function legDials(dials: Dials, preset: PresetId, shareBike: Bike | null 
     out.ending = undefined;
     out.pickupStation = undefined;
     out.dropoffStation = undefined;
+    if (!transit) out.avoidStations = undefined;
   }
   if (!novice) {
     out.noviceLegs = undefined;

@@ -3351,6 +3351,13 @@ export const ES: Readonly<Record<string, string>> = {
   "One fewer person": "Una persona menos",
   "Only {count} at {dock} now.": "Solo {count} en {dock} ahora.",
   "Only {count} at {dock} now: changed to {place}.": "Solo {count} en {dock} ahora: cambiado a {place}.",
+  // At a share bike's dock (RideDockActions.tsx)
+  "{service} App": "App de {service}",
+  "Dock not working": "La estación no funciona",
+  "Got the bike": "Ya tengo la bici",
+  "Finding the next closest dock.": "Buscando la siguiente estación más cercana.",
+  "No other dock found. Try again shortly.": "No se encontró otra estación. Intente de nuevo en un momento.",
+  "Changed to {place}.": "Cambiado a {place}.",
   // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
   "Get off in {time}": "Bájese dentro de {time}",
   "Get off at next stop": "Bájese en la próxima parada",

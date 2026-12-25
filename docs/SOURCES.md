@@ -1118,7 +1118,8 @@ No credit: nothing from these is used.
   system alerts, from the operator's official GBFS 1.1 feed (discovery feed
   <https://gbfs.capitalbikeshare.com/gbfs/gbfs.json>, which lists the feeds on `gbfs.lyft.com`);
   the Bikeshare ride type's docks and bike counts and its lists of the nearest stations
-  (`core.gbfs`, `core.bikeshare`); and, from v0.7.0, the docks and free e-bikes drawn on the map
+  (`core.gbfs`, `core.bikeshare`); from v0.51.0, each station's link into the operator's app
+  (`rental_uris`), opened as given when a rider at the dock presses the button named for the service; and, from v0.7.0, the docks and free e-bikes drawn on the map
   while their Layers switch is on (by default in the bikeshare ride types only), for the rider's map view only (`core.micromobility`, GET
   /api/bikeshare/docks: a bounded view, capped counts, no bike ids, nothing kept), a live
   display and not the data handed on as a dataset. Read live while a rider plans, about once a minute for the whole

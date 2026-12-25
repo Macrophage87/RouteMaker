@@ -23,7 +23,7 @@ export type Bike = "classic" | "ebike";
 export type Ending = "dock" | "outside_dock";
 
 /** A trip's own dials, not the ride's: left out where the ride type and sliders are kept (account settings, own ride types). */
-export const TRIP_DIALS: readonly (keyof Dials)[] = ["pickupStation", "dropoffStation", "transitOption", "targetDistanceM", "systemWeightKg", "ridingSpeedKmh", "loop", "outAndBack", "party"];
+export const TRIP_DIALS: readonly (keyof Dials)[] = ["pickupStation", "dropoffStation", "avoidStations", "transitOption", "targetDistanceM", "systemWeightKg", "ridingSpeedKmh", "loop", "outAndBack", "party"];
 
 export interface Dials {
   stress: number;
@@ -140,6 +140,8 @@ export interface Dials {
    */
   pickupStation?: string;
   dropoffStation?: string;
+  /** Docks the rider found not working on this ride (Stephen, 2026-12-25), by id: the plan uses none of them. As session only as the stations. */
+  avoidStations?: readonly string[];
   /**
    * The transit ride types only (TRANSIT-ASSIST): the option the rider chose from the answer's
    * list, by its key (`transit.options[].key`). Session only, like the stations: added to a
@@ -678,8 +680,8 @@ export function fitDials(preset: PresetId, dials: Partial<Dials>): Dials {
 }
 
 /** The request's dial fields. `when` is left out when the API is to work it out. */
-export function dialFields(dials: Dials): Record<string, string | number | boolean | LonLat[]> {
-  const fields: Record<string, string | number | boolean | LonLat[]> = { stress: dials.stress, hills: dials.hills };
+export function dialFields(dials: Dials): Record<string, string | number | boolean | LonLat[] | string[]> {
+  const fields: Record<string, string | number | boolean | LonLat[] | string[]> = { stress: dials.stress, hills: dials.hills };
   if (dials.when) fields.when = dials.when;
   if (dials.carrying) fields.carrying = dials.carrying;
   if (dials.assist) fields.assist = true;
@@ -721,6 +723,7 @@ export function dialFields(dials: Dials): Record<string, string | number | boole
   if (dials.bike && dials.dropoffStation && dials.ending !== "outside_dock") {
     fields.dropoff_station = dials.dropoffStation;
   }
+  if (dials.bike && dials.avoidStations?.length) fields.avoid_stations = [...dials.avoidStations];
   if (dials.transitOption) fields.transit_option = dials.transitOption;
   if (dials.noviceLegs) fields.novice_legs = true;
   if (dials.noviceLegs && dials.noviceHop) fields.novice_hop = dials.noviceHop;

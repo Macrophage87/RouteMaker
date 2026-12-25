@@ -768,6 +768,15 @@ class RouteIn(Schema):
             " Not with the `outside_dock` ending. Absent: the nearest docks are tried."
         ),
     )
+    avoid_stations: list[StationId] | None = Field(
+        default=None,
+        max_length=10,
+        description=(
+            "Bikeshare, Rebalance Ride and Bikeshare + transit only: the ids of stations the rider"
+            " found not working. No bike is taken from or returned to one, and a Bikeshare plan"
+            " starts at the nearest other dock with a bike."
+        ),
+    )
     depart_at: datetime | None = Field(
         default=None,
         description=(
@@ -1078,6 +1087,12 @@ class RouteIn(Schema):
                 "bike, ending, pickup_station and dropoff_station apply to Bikeshare and"
                 " Rebalance Ride only (bike to Bikeshare + transit too)"
             )
+        if (
+            self.avoid_stations
+            and self.preset not in presets.BIKESHARE_PRESETS
+            and self.preset != presets.BIKESHARE_TRANSIT
+        ):
+            raise ValueError("avoid_stations applies to the bikeshare ride types only")
         return self
 
     @field_validator("depart_at")
@@ -6258,6 +6273,9 @@ class DockOut(Schema):
     ebikes: int | None = Field(description="E-bikes; null when availability is unknown.")
     docks: int | None = Field(description="Empty docks; null when availability is unknown.")
     closed: bool = Field(description="Out of service, or silent for 30 minutes.")
+    app_links: dict[str, str] = Field(
+        description="https links into the operator's app, from its feed: android, ios, web."
+    )
 
 
 class FreeBikeOut(Schema):
@@ -6435,7 +6453,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
     deadline = routing.Deadline(
         started + routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S, routing.ROUTER_TIMEOUT_S
     )
-    snapshot = gbfs.client.snapshot()
+    snapshot = gbfs.without_stations(gbfs.client.snapshot(), body.avoid_stations)
     services = bikeshare.RoutingServices(
         deadline,
         lambda points: routing.plan(
@@ -6473,6 +6491,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             profile.speed_kmh,
             pickup_station=body.pickup_station if number == 0 else None,
             dropoff_station=body.dropoff_station if number == last else None,
+            closest_start=number == 0 and bool(body.avoid_stations),
             party=body.party or 1,
         )
 
@@ -6869,7 +6888,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     share_snapshot = share_note = None
     if body.preset == presets.BIKESHARE_TRANSIT:
         try:
-            share_snapshot = gbfs.client.snapshot()
+            share_snapshot = gbfs.without_stations(gbfs.client.snapshot(), body.avoid_stations)
         except gbfs.Unavailable as error:
             logger.warning("bikeshare feeds unavailable for a transit plan: %s", error)
             share_snapshot = gbfs.Snapshot(fetched_at=0.0, stations=[], status={})

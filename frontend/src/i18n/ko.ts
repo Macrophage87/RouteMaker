@@ -2665,6 +2665,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "One fewer person": "한 명 빼기",
   "Only {count} at {dock} now.": "지금 {dock}에 {count}뿐입니다.",
   "Only {count} at {dock} now: changed to {place}.": "지금 {dock}에 {count}뿐입니다: {place}(으)로 바꿨습니다.",
+  // At a share bike's dock (RideDockActions.tsx)
+  "{service} App": "{service} 앱",
+  "Dock not working": "대여소 고장",
+  "Got the bike": "자전거 빌림",
+  "Finding the next closest dock.": "다음으로 가까운 대여소를 찾는 중입니다.",
+  "No other dock found. Try again shortly.": "다른 대여소를 찾지 못했습니다. 잠시 후 다시 시도하세요.",
+  "Changed to {place}.": "{place}(으)로 변경했습니다.",
   // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
   "Get off in {time}": "{time} 후에 내리세요",
   "Get off at next stop": "다음 정류장에서 내리세요",

@@ -9536,6 +9536,16 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   The state, that time and a changed drop-off are kept through a reload and "Keep riding" (`lib/rideResume.ts`).
   The drop-off's count is asked from `DROPOFF_NEAR_M` (0.25 mi) out, and Dock stays on the card until walked off (`WALKED_OFF_M`),
   when the kept bike is cleared (`off`, with a changed drop-off, whose walk is still to come).
+- **Buttons at the dock** (`RideDockActions.tsx`; Stephen, 2026-12-25), in the top card from `NEAR_DOCK_M` (100 m) before the
+  pick-up until off with the bike, and at the drop-off until walked off (no Got the bike there).
+  - "Capital Bikeshare App" (the service's name on its map color, no logo) is the station's own link from the feed (GBFS `rental_uris`; `core.gbfs.app_links`, `lib/dockApp.ts`): https
+    only, checked on both sides, nothing added. Checked 2026-12-25: Capital Bikeshare, Citi Bike and Bluebikes give an
+    Android app link (their `assetlinks.json` names the app) that goes to the operator's website without the app. Indego's
+    now goes to its operator's web page. POGOH, Stony Brook and Reddy give none, so no button.
+  - Dock not working, at the pick-up, plans the trip again with `avoid_stations` (POST /api/route): a Bikeshare trip starts at
+    the nearest other dock with a bike, a transit trip at the best other one. At the drop-off, it is the dock button's
+    closest dock with room. Such a dock is not used again on that ride, unless the ride is resumed after a reload.
+  - Got the bike ends the walk and the wait at the dock at once; riding off does the same.
 - **At a rail station** (`boardingStep`, `goneIn`): Start pressed there, another entrance, or GPS lost within
   `GONE_IN_M` (150 m) once there was time to walk in, all bring the boarding card. A rider
   last seen in one place for `STOOD_MS` (20 s) more than `AT_DOOR_M` (60 m) from the line's end is given 5 min more. Buses and ferries need a fix.
