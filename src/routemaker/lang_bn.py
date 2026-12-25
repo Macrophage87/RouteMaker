@@ -87,6 +87,8 @@ CATALOG: dict[str, str] = {
     "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "{where}: {road}-এর পাশে ফুটপাথে সাইকেল হাঁটিয়ে নিন, {distance}, প্রায় {minutes} মিনিট। রাস্তাটি চালানোর জন্য খুব ব্যস্ত।",
     "Cobblestones": "পাথরের মেঝে",
     "Rails in the road": "রাস্তায় রেললাইন",
+    "Shared with ATVs and dirt bikes": "ATV ও ডার্ট বাইকের সাথে ভাগ করা",
+    "a trail permit may be required": "ট্রেইলের অনুমতিপত্র লাগতে পারে",
     "bumpy, and slippery when wet": "এবড়োখেবড়ো, আর ভেজা থাকলে পিছল",
     "cross them square on, a wheel can drop into the groove": "সোজা আড়াআড়ি পার হন, চাকা খাঁজে পড়ে যেতে পারে",
     "{what} on {road}, {where}: {why}.": "{road}-এ {what}, {where}: {why}।",

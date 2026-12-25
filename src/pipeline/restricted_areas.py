@@ -123,9 +123,10 @@ in the rebuild's `track-closures.csv`.
 
 And one by tags: a `highway=path` mapped for ATVs and off-road motorcycles (`atv` and
 `motorcycle` yes or designated) with no bicycle tag that opens it. Nearly all are in southern
-West Virginia, almost certainly the Hatfield-McCoy trails, a permit area (W. Va. Code
-20-14-8(a)) whose permits list no bicycle. Bike access is unclear, so under "err closed on bike
-access" (OWNER-DECISIONS 330) it closes on every graph (`atv_closures`, `rm:no_bicycle=atv`),
+West Virginia, almost certainly the Hatfield-McCoy trails, which list mountain biking among
+their uses. Riding is legal, but they are shared with off-road vehicles, so by the owner's
+choice (2026-12-24) only the Mountain Bike ride type rides them, with a warning: closed on
+every other graph (`atv_closures`, `rm:no_bicycle=atv`; `pipeline.trail_closures.MTB_ONLY`),
 unless its own bicycle tag opens it or it is in a bicycle route relation; an owner's override
 reopens one. Listed in the rebuild's `atv-closures.csv`.
 
@@ -1821,24 +1822,26 @@ def track_closures(
     return out
 
 
-# --- ATV and off-road motorcycle trails: access unclear, a permit area ----------------
+# --- ATV and off-road motorcycle trails: shared with off-road vehicles ----------------
 #
 # A `highway=path` mapped for ATVs and off-road motorcycles (`atv` and `motorcycle` yes or
 # designated) with no bicycle tag that opens it. On the 2026-12-24 trial map: 508 ways, 853
 # mi, nearly all in southern West Virginia and almost certainly the Hatfield-McCoy trail
-# system, where nobody may enter or remain without a valid user permit (W. Va. Code
-# 20-14-8(a), https://code.wvlegislature.gov/20-14-8/) and the permits list no bicycle type
-# (https://trailsheaven.com/trail-permit/). No rule found says bikes are allowed or banned,
-# so the reason is "access unclear", not "bikes banned"; the owner's standing rule is that
-# unclear bike access is closed ("err closed on bike access", OWNER-DECISIONS 330). `atv`
-# alone is not enough: a community's golf-cart paths in Caroline County, Maryland, carry
-# `atv=yes` with no motorcycle tag and stay open. Only `highway=path`: a track, service road
-# or street with ATV tags is left to the other rules (Virginia's ATV tracks are
-# `bicycle=designated`).
+# system, which lists mountain biking, hiking and horseback riding among its uses beside ATVs
+# (American Trails, https://www.americantrails.org/resources/hatfield-mccoy-regional-recreation-area-west-virginia).
+# So riding is legal; the owner, 2026-12-24: "Bikes and off road vehicles don't mix that
+# well", then "So maybe we could include them with a warning". They are open to the Mountain
+# Bike ride type alone (`pipeline.trail_closures.mtb_graph_keeps`), closed on every other
+# graph, and a route on one is warned "Shared with ATVs and dirt bikes. A trail permit may be
+# required." (`routemaker.hazards.ATV`): W. Va. Code 20-14-8(a) says "a person" needs a permit,
+# and whether a cyclist does is unconfirmed. `atv` alone is not enough: a community's golf-cart
+# paths in Caroline County, Maryland, carry `atv=yes` with no motorcycle tag and stay open.
+# Only `highway=path`: a track, service road or street with ATV tags is left to the other
+# rules (Virginia's ATV tracks are `bicycle=designated`).
 
 # The `rm:no_bicycle` reason of an ATV and off-road motorcycle trail.
 ATV_NO_BICYCLE = "atv"
-WHY_ATV = "closed: an ATV and off-road motorcycle trail; bike access unclear (permit area)"
+WHY_ATV = "closed but to Mountain Bike rides: shared with off-road vehicles (the owner's choice)"
 WHY_ATV_ROUTE = "open: part of a bicycle route relation"
 # The `atv` / `motorcycle` values that mark a path built for them.
 ATV_MOTOR_VALUES = frozenset({"yes", "designated"})
@@ -1871,8 +1874,8 @@ def atv_closures(
     bicycle_routes: Collection[int] = frozenset(),
 ) -> list[MilitaryWay]:
     """Every ATV and off-road motorcycle trail (`atv_trail`) the tag rules leave open,
-    closed or (with the reason) left open: bike access is unclear, likely a permit area
-    (W. Va. Code 20-14-8(a)), and unclear is closed (OWNER-DECISIONS 330). Open: an
+    closed to all but the Mountain Bike ride type or (with the reason) left open: shared with
+    off-road vehicles, the owner's choice of 2026-12-24. Open: an
     override's bicycle permission, a bicycle tag that opens it
     (`bicycle=yes|designated|permissive`), and a way in a bicycle route relation
     (`bicycle_routes`). A trail whose own `access`, `vehicle` or `bicycle` already keeps

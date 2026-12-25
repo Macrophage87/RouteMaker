@@ -87,6 +87,8 @@ CATALOG: dict[str, str] = {
     "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "{where}：{road}沿いの歩道を自転車を押して{distance}歩いてください（約{minutes}分）。交通量が多すぎて走れません。",
     "Cobblestones": "石畳",
     "Rails in the road": "路面のレール",
+    "Shared with ATVs and dirt bikes": "ATVやオフロードバイクと共用",
+    "a trail permit may be required": "トレイルの許可証が必要な場合があります",
     "bumpy, and slippery when wet": "でこぼこで、濡れると滑りやすい",
     "cross them square on, a wheel can drop into the groove": "直角に渡ってください。車輪が溝に落ちることがあります",
     "{what} on {road}, {where}: {why}.": "{road}の{what}、{where}：{why}。",

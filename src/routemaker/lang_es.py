@@ -109,6 +109,8 @@ ES: dict[str, str] = {
     # ---- Road hazards (core.route_hazards) ----
     "Cobblestones": "Adoquines",
     "Rails in the road": "Rieles en la calle",
+    "Shared with ATVs and dirt bikes": "Compartido con ATV y motos de tierra",
+    "a trail permit may be required": "puede requerirse un permiso para el sendero",
     "bumpy, and slippery when wet": "irregulares y resbaladizos cuando están mojados",
     "cross them square on, a wheel can drop into the groove": (
         "crúcelos en ángulo recto, una rueda puede caer en la ranura"

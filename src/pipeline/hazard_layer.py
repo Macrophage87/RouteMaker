@@ -206,11 +206,15 @@ def piece_hazard(
     on_rails: bool,
     listed: Sequence[tuple[Stretch | None, tuple[str, ...]]],
     piece: Sequence[tuple[float, float]],
+    atv: bool = False,
 ) -> str | None:
-    """`segment.hazard` for one piece of a way."""
+    """`segment.hazard` for one piece of a way; `atv` a trail shared with ATVs and dirt bikes
+    (`restricted_areas.atv_trail`), never priced (`way_has_hazard` leaves it out)."""
     osm = hazards.way_kinds(tags)
     if on_rails:
         osm.add(hazards.RAILS)
+    if atv:
+        osm.add(hazards.ATV)
     hand: set[str] = set()
     for stretch, kinds in listed:
         if stretch is None:

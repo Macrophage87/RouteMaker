@@ -1344,12 +1344,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "冇容量數字",
   "cobblestones": "石仔路",
   "rails in the road": "路面路軌",
+  "shared with ATVs and dirt bikes": "同沙灘車同越野電單車共用",
   "{what} on {road}": "{road} 上嘅{what}",
   "This route rides 1 known hazard: {names}. The directions list it.": "呢條路線經過 1 個已知危險：{names}。指示會提你。",
   "This route rides {n} known hazards: {names}. The directions list them.": "呢條路線經過 {n} 個已知危險：{names}。指示會逐個提你。",
   "Road hazard": "道路危險",
   "dark circle": "深色圓圈",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "路上嘅石仔路或者路軌，只喺路線上標示。路線會盡量避開，指示會講出每一個嘅名。",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "石仔路、路面路軌或者同沙灘車共用嘅徑道，只喺路線上標示。路線會盡量避開石仔路同路軌，指示會講出每一個嘅名。",
   "Route hazards key": "路線危險圖例",
   "Place the starting point, then a stop or two along the way.": "先擺起點，再喺路上加一兩個中途站。",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "呢程喺起點完，所以當環線計：有其他路嘅話，回程避開去程行過嘅路。",
@@ -2669,6 +2670,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "更新（{size}）",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "凹凸不平，濕咗會滑。",
+  "A trail permit may be required.": "可能需要徑道許可證。",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "沙灘車徑",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "同沙灘車同越野電單車共用；可能需要許可證。",
   "Cross them square on, a wheel can drop into the groove.": "要打直橫過，車轆可能跌落坑度。",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "紅色路徑標記",

@@ -1344,12 +1344,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "容量の数値はありません",
   "cobblestones": "石畳",
   "rails in the road": "路面の線路",
+  "shared with ATVs and dirt bikes": "ATVやオフロードバイクと共用",
   "{what} on {road}": "{road} の{what}",
   "This route rides 1 known hazard: {names}. The directions list it.": "このルートは既知の危険 1 か所を通ります：{names}。案内で注意を促します。",
   "This route rides {n} known hazards: {names}. The directions list them.": "このルートは既知の危険 {n} か所を通ります：{names}。案内でそれぞれ注意を促します。",
   "Road hazard": "道路の危険",
   "dark circle": "濃い色の丸",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "路面の石畳や線路。ルート上だけに表示します。ルートはできるだけ避け、案内では名前で知らせます。",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "石畳、路面の線路、ATVと共用のトレイル。ルート上だけに表示します。石畳と線路はできるだけ避け、案内では名前で知らせます。",
   "Route hazards key": "ルートの危険の凡例",
   "Place the starting point, then a stop or two along the way.": "出発地を置いてから、途中の立ち寄り先を 1〜2 か所。",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "このライドは出発地で終わるので、周回として計算します：ほかに道があれば、帰りは行きの道を避けます。",
@@ -2669,6 +2670,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "更新（{size}）",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "でこぼこで、濡れると滑りやすい。",
+  "A trail permit may be required.": "トレイルの許可証が必要な場合があります。",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "ATVトレイル",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "ATVやオフロードバイクと共用。許可証が必要な場合があります。",
   "Cross them square on, a wheel can drop into the groove.": "直角に渡ってください。車輪が溝に落ちることがあります。",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "赤の道しるべ",

@@ -73,6 +73,12 @@ export interface Dials {
    */
   easyMtb?: boolean;
   /**
+   * "ATV trails" (the owner, 2026-12-24: "Have a switch, by default off to add atv trails too"), Mountain Bike only
+   * (`offersAtvTrails`): the trails shared with ATVs and dirt bikes may be ridden, and a route on one is warned. Absent
+   * is off: no ride uses them. Set in Plan alone. In the link (atv=1) and a saved route; dropped on other ride types.
+   */
+  atvTrails?: boolean;
+  /**
    * "Target distance" (OWNER-DECISIONS 256, 271), in metres: a soft goal. The planner
    * finds the least stressful route at or under it, and goes past it only where the
    * extra miles avoid enough stress, never past `TARGET_CEILING_RATIO` times it.
@@ -410,6 +416,11 @@ export function ownWaitWeight(preset: PresetId): number {
   return WAIT_WEIGHTS[preset] ?? 1;
 }
 
+/** Whether the ride type offers "ATV trails": Mountain Bike alone, the one graph that keeps them (core/routing.py atv_trails). */
+export function offersAtvTrails(preset: PresetId): boolean {
+  return preset === "mountain-bike";
+}
+
 /** Whether the ride type takes "Paved only" (the API's `paved`): a bike of the rider's own, except Road Bike, always paved. */
 export function offersPaved(preset: PresetId): boolean {
   return offersStopsAndTurns(preset) && preset !== "road-bike";
@@ -619,6 +630,7 @@ export function fitDials(preset: PresetId, dials: Partial<Dials>): Dials {
     // The Surface setting (lib/surface.ts): Paved only or Easy MTB trails, never both (Paved only wins).
     ...(offersPaved(preset) && dials.paved === true ? { paved: true } : {}),
     ...(offersEasyMtb(preset) && dials.easyMtb === true && !(offersPaved(preset) && dials.paved === true) ? { easyMtb: true } : {}),
+    ...(offersAtvTrails(preset) && dials.atvTrails === true ? { atvTrails: true } : {}),
     // Fewer turns and the rider's wait weight (2026-11-20), on a ride type that takes them.
     ...(offersStopsAndTurns(preset) && dials.fewerTurns === true ? { fewerTurns: true } : {}),
     ...(fitWaitWeight(preset, dials.waitWeight) !== undefined ? { waitWeight: fitWaitWeight(preset, dials.waitWeight) } : {}),
@@ -664,6 +676,8 @@ export function dialFields(dials: Dials): Record<string, string | number | boole
   }
   // "Easy MTB trails" (fitDials keeps it on Default and Trailmaxxing alone); absent is off.
   if (dials.easyMtb) fields.easy_mtb = true;
+  // "ATV trails" (fitDials keeps it on Mountain Bike alone); absent is off.
+  if (dials.atvTrails) fields.atv_trails = true;
   const target = fitTarget(dials.targetDistanceM);
   if (target !== undefined) fields.target_distance_m = target;
   const weight = fitWeight(dials.systemWeightKg);
