@@ -1351,12 +1351,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "Sem número de capacidade",
   "cobblestones": "paralelepípedos",
   "rails in the road": "trilhos na rua",
+  "shared with ATVs and dirt bikes": "compartilhada com quadriciclos e motos de trilha",
   "{what} on {road}": "{what} em {road}",
   "This route rides 1 known hazard: {names}. The directions list it.": "Esta rota passa por 1 perigo conhecido: {names}. As instruções o indicam.",
   "This route rides {n} known hazards: {names}. The directions list them.": "Esta rota passa por {n} perigos conhecidos: {names}. As instruções os indicam.",
   "Road hazard": "Perigo na rua",
   "dark circle": "círculo escuro",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "Paralelepípedos ou trilhos na rua, marcados só em uma rota. As rotas os evitam quando podem e as instruções nomeiam cada um.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "Paralelepípedos, trilhos na rua ou trilhas compartilhadas com quadriciclos, marcados só em uma rota. As rotas evitam paralelepípedos e trilhos quando podem; as instruções nomeiam cada um.",
   "Route hazards key": "Legenda dos perigos da rota",
   "Place the starting point, then a stop or two along the way.": "Marque o ponto de partida e depois uma ou duas paradas pelo caminho.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "Este pedal termina onde começa, então é calculado como volta: o caminho de volta evita as ruas da ida, onde houver outro caminho.",
@@ -2676,6 +2677,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "Atualizar ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Trepidantes e escorregadios quando molhados.",
+  "A trail permit may be required.": "Pode ser exigida uma licença para a trilha.",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "Trilhas de quadriciclo",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "Compartilhadas com quadriciclos e motos de trilha; pode ser exigida uma licença.",
   "Cross them square on, a wheel can drop into the groove.": "Atravesse-os em ângulo reto, a roda pode cair no vão.",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "Marca vermelha",

@@ -299,6 +299,65 @@ def corridor_options(asked: bool) -> Iterator[None]:
         _corridor_options.reset(token)
 
 
+# The rider's "ATV trails" switch (the owner, 2026-12-24: "Have a switch, by default off to add
+# atv trails too"). The Mountain Bike graph keeps the trails shared with ATVs and dirt bikes open
+# as its only toll edges (`pipeline.trail_closures.atv_switched`, lua/graph.lua); every other
+# graph closes them. Off, the default, every path search on that graph asks the router's hard
+# `exclude_tolls` and keeps its points off them (`_atv_closed`), so no ride enters one, not even
+# as a last resort; on, they may be ridden, and a route on one is warned
+# (`routemaker.hazards.ATV`). Set for a plan by `atv_trails`; anything planned outside one has
+# it off.
+_atv_trails: contextvars.ContextVar[bool] = contextvars.ContextVar("atv_trails", default=False)
+# The graph that keeps them, and the router calls that search for a path on it (not a trace,
+# which follows a line it is given, nor a locate).
+ATV_GRAPH = "mtb"
+ATV_SEARCHES = frozenset({"route", "optimized_route", "sources_to_targets", "isochrone"})
+
+
+@contextmanager
+def atv_trails(on: bool) -> Iterator[None]:
+    """Plans made inside may ride the trails shared with ATVs where `on` (`_atv_trails`)."""
+    token = _atv_trails.set(bool(on))
+    try:
+        yield
+    finally:
+        _atv_trails.reset(token)
+
+
+# The request's point lists that the router snaps to the graph.
+_ATV_POINT_LISTS = ("locations", "sources", "targets")
+
+
+def _atv_closed(variant: str, endpoint: str, payload: dict) -> dict:
+    """The router call as sent: on the Mountain Bike graph with "ATV trails" off, a path search
+    that never enters a trail shared with ATVs (`_atv_trails`). Two holds, both needed:
+    Valhalla's `exclude_tolls` on the request's costing, which 3.9.1 checks only on a move from
+    a toll-free edge onto a toll edge (`CheckExclusions`), and `search_filter.exclude_toll` on
+    every point, so no start, stop or end is snapped onto one and follows it from there. Every
+    other call is sent as it is."""
+    if variant != ATV_GRAPH or endpoint not in ATV_SEARCHES or _atv_trails.get():
+        return payload
+    costing = payload.get("costing")
+    if not isinstance(costing, str):
+        return payload
+    options = dict(payload.get("costing_options") or {})
+    options[costing] = {**(options.get(costing) or {}), "exclude_tolls": True}
+    sent = {**payload, "costing_options": options}
+    for key in _ATV_POINT_LISTS:
+        points = payload.get(key)
+        if isinstance(points, list):
+            sent[key] = [_off_atv(point) for point in points]
+    return sent
+
+
+def _off_atv(point):
+    """A point of a path search kept from snapping onto a trail shared with ATVs
+    (`_atv_closed`), with any search filter it already has."""
+    if not isinstance(point, dict):
+        return point
+    return {**point, "search_filter": {**(point.get("search_filter") or {}), "exclude_toll": True}}
+
+
 @dataclass
 class _LongSlot:
     """The long slot a request holds (`api._route_answered`): given back once, and only by the
@@ -757,6 +816,7 @@ def _skipped_for_time() -> None:
 def _call(variant: str, endpoint: str, payload: dict, deadline: Deadline) -> dict:
     """One router call inside the request's budget."""
     url = f"{settings.VALHALLA_UPSTREAMS[variant]}/{endpoint}"
+    payload = _atv_closed(variant, endpoint, payload)
     began = timing.now()
     failed = True
     try:
@@ -13212,6 +13272,8 @@ def _plan(
                 "avoid_gravel": avoid_gravel,
                 "fewer_turns": dials.fewer_turns,
                 "paved": dials.paved,
+                # "ATV trails" (`atv_trails`): on only where asked, on Mountain Bike.
+                "atv_trails": _atv_trails.get(),
                 "wait_weight": presets.wait_weight_for(preset_name, dials.wait_weight),
                 "sharp_turn_weight": presets.sharp_turn_weight_for(
                     preset_name, dials.sharp_turn_weight

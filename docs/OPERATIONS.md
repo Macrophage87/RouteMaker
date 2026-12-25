@@ -4568,7 +4568,9 @@ and install them with the layers already in use:
 
 DelDOT's and WVDOH's lanes and speeds are held to the state road classes, as VDOT's are
 (`agency_roads.STATE_ROAD_AGENCIES`), though both inventory county and subdivision streets too.
-Spot-check a few divided roads' lanes against OSM before the first build. North Carolina,
+Spot-check a few divided roads' lanes against OSM before the first build: WVDOH's
+`NUM_THROUGH_LANES` is the road's total on each direction's record (I-79 says 4 on NB and
+SB), so a four-lane divided road reads two lanes each way, not four. North Carolina,
 Tennessee, Kentucky and Ohio are left out, river towns too (Bristol TN, Ashland KY across from
 Huntington).
 
@@ -10006,21 +10008,43 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   `bicycle` already closes it (private, no, agricultural, forestry ...) is left to the tag rules
   and not listed. The rebuild log counts the named tracks it left open, for the owner to check. Every judged track is in `<DATA_ROOT>/rebuild/reports/track-closures.csv`; its
   closed ones join the same Review list, where Reopen writes a `bicycle=yes` access override.
-- ATV and off-road motorcycle trails (v0.50.0; "unclear bike access = closed", OWNER-DECISIONS
-  330). A `highway=path` with `atv` and `motorcycle` both `yes|designated` and no `bicycle`
-  tag that opens it. On the 2026-12-24 trial map that is 508 ways, 853 mi, nearly all in
-  southern West Virginia and almost certainly the Hatfield-McCoy trails: nobody may enter or
-  remain there without a valid user permit (W. Va. Code 20-14-8(a),
-  <https://code.wvlegislature.gov/20-14-8/>), and the permits list no bicycle type
-  (<https://trailsheaven.com/trail-permit/>). No rule found says bikes are allowed or banned,
-  so the reason is "access unclear, permit area", not "bikes banned". From the next rebuild
-  such a path is closed on every graph (`restricted_areas.atv_closures`, `rm:no_bicycle=atv`,
-  the road panel's "ATV trail, bike access unclear"). Open: an owner's override, a path whose
-  own `bicycle` tag is `yes|designated|permissive`, and a path in a bicycle route relation.
-  `atv=yes` alone does not close a path (a community's golf-cart paths in Caroline County, MD,
-  carry it with no motorcycle tag), and a track, service road or street with ATV tags is left
-  to the other rules (Virginia's ATV tracks are `bicycle=designated`). A path whose own tags
-  already close it is left to the tag rules and not listed. Every judged path is in
+- ATV and off-road motorcycle trails (v0.50.0): Mountain Bike rides only, behind a switch that is
+  off by default, with a warning (the owner, 2026-12-24: riding is legal, but "Bikes and off road
+  vehicles don't mix that well"; then "Have a switch, by default off to add atv trails too"). A `highway=path` with `atv` and `motorcycle` both
+  `yes|designated` and no `bicycle` tag that opens it. On the 2026-12-24 trial map that is 508
+  ways, 853 mi, nearly all in southern West Virginia and almost certainly the Hatfield-McCoy
+  trails, which list mountain biking, hiking and horseback riding among their uses (American
+  Trails, <https://www.americantrails.org/resources/hatfield-mccoy-regional-recreation-area-west-virginia>).
+  The reason is the shared use, the owner's choice, never "access unclear" or "banned". From the
+  next rebuild such a path is closed on every graph but the Mountain Bike one
+  (`restricted_areas.atv_closures`, `rm:no_bicycle=atv`; `trail_closures.MTB_ONLY` and
+  `mtb_graph_keeps`), drawn as a mountain-bike trail with no level of its own (it counts as
+  level 2; the trails' colors rate them for ATVs, not bikes), and the road panel says "shared
+  with ATVs and dirt bikes". On the Mountain Bike graph it carries `rm:atv=yes`
+  (`trail_closures.atv_switched`), which lua/graph.lua turns into the graph's only toll edge
+  (every other way is written toll-free; bicycle costing reads the flag for nothing else).
+  Shipping it takes the rebuild, a hand ship (it changes `lua/graph.lua`) and a restart of every
+  router for `valhalla/*.json`'s `allow_hard_exclusions` (docs/DEPLOYMENT.md, "A release that
+  changes `valhalla/*.json`"). The rider's **ATV trails** switch (Plan's Ride settings,
+  Mountain Bike only, not in Go; API `atv_trails`, link `atv=1`, the connector's `atv_trails`)
+  is off by default: then every path search on that graph (`route`, `optimized_route`,
+  `sources_to_targets`, `isochrone`) is sent with Valhalla's hard `exclude_tolls` and each of
+  its points with `search_filter.exclude_toll` (`core.routing._atv_closed`), so no ride enters
+  one, not even as a last resort, and no point is snapped onto one (3.9.1 checks
+  `exclude_tolls` only on a move onto a toll edge, so a point on one could otherwise follow it).
+  With the switch on they may be ridden. A link with `atv=1` opened in Go plans with it on,
+  though Go shows no switch; the hazard warning still shows. Loop shapes, Reach and the nearest
+  places plan with it off. Every ATV-mapped path (`restricted_areas.atv_trail`) carries the
+  hazard kind `atv` (`routemaker.hazards.ATV`, `segment.hazard`, never priced), so a route on one
+  is marked on the map, named in the directions and Ride, and listed in the connector's
+  `road_hazards`: "Shared with ATVs and dirt bikes ...: a trail permit may be required." (W. Va.
+  Code 20-14-8(a) says "a person" needs a permit; whether a cyclist does is unconfirmed: the
+  trail authority, 1-800-592-2217.) Open on every graph: an owner's override, a path whose own
+  `bicycle` tag is `yes|designated|permissive`, and a path in a bicycle route relation.
+  `atv=yes` alone does not count (a community's golf-cart paths in Caroline County, MD, carry it
+  with no motorcycle tag), and a track, service road or street with ATV tags is left to the
+  other rules (Virginia's ATV tracks are `bicycle=designated`). A path whose own tags already
+  close it is left to the tag rules and not listed. Every judged path is in
   `<DATA_ROOT>/rebuild/reports/atv-closures.csv`; its closed ones join Review's "Industrial,
   golf and track closures" list, where Reopen writes a `bicycle=yes` access override.
 - National Park Service units (v0.40.0): federal law, not a choice of ours. 36 CFR 4.30

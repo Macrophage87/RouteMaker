@@ -3,7 +3,7 @@ import { climbKnown } from "./climbKnown.ts";
 import type { RouteProfile, RouteResponse } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
-import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, hillsWords, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
+import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, hillsWords, offersAtvTrails, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
 import type { ExportDials, GpxExport } from "./gpx.ts";
 import { JOIN_GAP_M, type ImportNote, type ImportedPlan } from "./gpxPlan.ts";
 import { isMtb } from "./mtbMode.ts";
@@ -133,6 +133,8 @@ export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop =
         ...(route.dials.paved === true && offersPaved(route.preset as PresetId) ? { paved: true } : {}),
         ...(level !== undefined ? { mtbLevel: level } : {}),
         ...(isMtb(route.preset as PresetId) && route.dials.mtb_preferred ? { mtbPreferred: route.dials.mtb_preferred } : {}),
+        // Mountain Bike's ATV trails, as the link carries it (atv=1).
+        ...(route.dials.atv_trails === true && offersAtvTrails(route.preset as PresetId) ? { atvTrails: true } : {}),
         ...(route.dials.out_and_back === true ? { outAndBack: true } : {}),
         // Plan's Fewer turns and wait weight, as the link carries them (fewerturns=1, waits=N).
         ...(route.dials.fewer_turns === true && offersStopsAndTurns(route.preset as PresetId) ? { fewerTurns: true } : {}),

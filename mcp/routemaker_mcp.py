@@ -1823,6 +1823,9 @@ def plan_fragment(
         parts.append(f"level={sent['mtb_level']}")
     if sent.get("mtb_preferred"):
         parts.append(f"prefer={sent['mtb_preferred']}")
+    # Mountain Bike's "ATV trails" (planHash.ts `atv`; the owner, 2026-12-24), off by default.
+    if sent.get("atv_trails") and preset == "mountain-bike":
+        parts.append("atv=1")
     if preset == "mass-ride" and sent.get("ride_size"):
         parts.append(f"riders={sent['ride_size']}")
     if sent.get("party"):
@@ -1855,6 +1858,8 @@ def page_dials(dials: dict, sent: dict) -> dict:
         kept["paved"] = True
     if dials.get("fewer_turns") or sent.get("fewer_turns"):
         kept["fewerTurns"] = True
+    if dials.get("atv_trails") or sent.get("atv_trails"):
+        kept["atvTrails"] = True
     optional = {
         "targetDistanceM": dials.get("target_distance_m"),
         "noviceLegs": sent.get("novice_legs"),
@@ -2040,6 +2045,8 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
         "ending": "outside_dock" if one("ending") == "outside" else None,
         "mtb_level": number("level"),
         "mtb_preferred": number("prefer"),
+        # Mountain Bike's alone, as the page reads it (dials.ts offersAtvTrails).
+        "atv_trails": one("atv") == "1" and preset == "mountain-bike",
         "ride_size": (None if number("riders") is None else min(2000, max(100, number("riders")))),
     }
     # How many ride together on share bikes, 2 to 8, as the page reads it (dials.ts fitParty).
@@ -4775,8 +4782,8 @@ def _grade_in(answer: dict, a: float, b: float) -> tuple[float | None, float | N
 
 
 def grades_and_hazards(answer: dict) -> dict:
-    """The steep and very steep grades the site marks (up or down) and the cobbles and rails the
-    route meets, with their miles."""
+    """The steep and very steep grades the site marks (up or down) and the cobbles, rails and ATV
+    trails the route meets, with their miles."""
     scale = _traced_scale(answer) / METRES_PER_MILE
     out: dict = {}
     steep = [
@@ -5814,6 +5821,16 @@ RIDE_OPTIONS = {
         "maximum": 4,
         "description": "Mountain Bike only: the trail level preferred.",
     },
+    "atv_trails": {
+        "type": "boolean",
+        "default": False,
+        "description": (
+            "Mountain Bike only, the app's ATV trails switch: the trails shared with ATVs and dirt"
+            " bikes (nearly all in southern West Virginia) may be ridden, and road_hazards lists"
+            " them (a trail permit may be required). Off by default: no ride uses them. Set it"
+            " only when the rider asks."
+        ),
+    },
     "bike": {
         "type": "string",
         "enum": ["classic", "ebike"],
@@ -6105,6 +6122,7 @@ PASSED_OPTIONS = (
     "easy_mtb",
     "mtb_level",
     "mtb_preferred",
+    "atv_trails",
     "ride_size",
     "corking",
     "bike",
@@ -7025,9 +7043,10 @@ TOOLS = [
             " The summary also gives unpaved miles and the minutes spent waiting at signals and"
             " stop signs; `legs` gives miles, minutes, climb and busy miles between stops (for"
             " food, water and overnight stops), and `steep_grades` and `road_hazards` (cobbles,"
-            " rails) say where. To optimize, read the route stretch by stretch with"
-            " route_segments, ask for `alternatives`, set the rider's pace_mph, `avoid` a"
-            " stretch, and compare revisions by revise_route's `changed_from_previous`. `why`"
+            " rails, trails shared with ATVs) say where. To optimize, read the route stretch by"
+            " stretch with route_segments, ask for `alternatives`, set the rider's pace_mph,"
+            " `avoid` a stretch, and compare revisions by revise_route's"
+            " `changed_from_previous`. `why`"
             " (bike rides up to 25 mi in straight lines) sets the route against the most direct"
             " one: miles and minutes more, busy miles fewer, and which busy roads it leaves for"
             " which; use it when the rider asks why it goes this way, or when it is much longer."

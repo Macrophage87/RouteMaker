@@ -1351,12 +1351,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "لا رقم للسعة",
   "cobblestones": "حجارة رصف",
   "rails in the road": "قضبان في الطريق",
+  "shared with ATVs and dirt bikes": "مشترك مع مركبات ATV والدراجات النارية للطرق الوعرة",
   "{what} on {road}": "{what} على {road}",
   "This route rides 1 known hazard: {names}. The directions list it.": "يمر هذا المسار بخطر معروف واحد: {names}. ستنبّه التوجيهات إليه.",
   "This route rides {n} known hazards: {names}. The directions list them.": "يمر هذا المسار بـ {n} مخاطر معروفة: {names}. ستنبّه التوجيهات إلى كل منها.",
   "Road hazard": "خطر في الطريق",
   "dark circle": "دائرة داكنة",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "حجارة رصف أو قضبان في الطريق، تُعلَّم على المسار فقط. تتجنبها المسارات حين يمكن، وتسمّي التوجيهات كل واحد منها.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "حجارة رصف أو قضبان في الطريق أو مسارات مشتركة مع مركبات ATV، تُعلَّم على المسار فقط. تتجنب المسارات حجارة الرصف والقضبان حين يمكن، وتسمّي التوجيهات كل واحد منها.",
   "Route hazards key": "مفتاح مخاطر المسار",
   "Place the starting point, then a stop or two along the way.": "ضع البداية، ثم توقفًا أو اثنين على الطريق.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "هذه الرحلة تنتهي حيث تبدأ، لذا تُحسب كحلقة: طريق العودة يتجنب الطرق المستخدمة في الذهاب إن وُجد طريق آخر.",
@@ -2676,6 +2677,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "تحديث ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "وعرة، وزلقة عند البلل.",
+  "A trail permit may be required.": "قد يلزم تصريح لاستخدام المسار.",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "مسارات ATV",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "مشترك مع مركبات ATV والدراجات النارية للطرق الوعرة؛ قد يلزم تصريح.",
   "Cross them square on, a wheel can drop into the groove.": "اعبرها بزاوية قائمة، فقد تسقط العجلة في الأخدود.",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "علامة مسار حمراء",

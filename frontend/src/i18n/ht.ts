@@ -1351,12 +1351,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No capacity figure": "Pa gen chif kapasite",
   "cobblestones": "pave",
   "rails in the road": "ray nan wout la",
+  "shared with ATVs and dirt bikes": "pataje ak ATV ak moto tè",
   "{what} on {road}": "{what} sou {road}",
   "This route rides 1 known hazard: {names}. The directions list it.": "Wout sa a pase sou 1 danje nou konnen: {names}. Direksyon yo make l.",
   "This route rides {n} known hazards: {names}. The directions list them.": "Wout sa a pase sou {n} danje nou konnen: {names}. Direksyon yo make yo.",
   "Road hazard": "Danje sou wout",
   "dark circle": "wonn fonse",
-  "Cobblestones or rails in the road, marked on a route only. Routes avoid them where they can and the directions name each.": "Pave oswa ray nan wout la, make sou yon wout sèlman. Wout yo evite yo lè yo kapab epi direksyon yo nonmen chak.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "Pave, ray nan wout la oswa chemen pataje ak ATV, make sou yon wout sèlman. Wout yo evite pave ak ray lè yo kapab; direksyon yo nonmen chak.",
   "Route hazards key": "Kle danje wout",
   "Place the starting point, then a stop or two along the way.": "Mete pwen depa a, epi youn oswa de arè sou wout la.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "Woulib sa a fini kote li kòmanse, kidonk li kalkile kòm yon bouk: retou a evite wout ale a te pran, lè gen yon lòt chemen.",
@@ -2676,6 +2677,10 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Update ({size})": "Mete ajou ({size})",
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Yo sekwe, epi yo glise lè yo mouye.",
+  "A trail permit may be required.": "Yo ka mande yon pèmi pou chemen an.",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "Chemen ATV",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "Pataje ak ATV ak moto tè; yo ka mande yon pèmi.",
   "Cross them square on, a wheel can drop into the groove.": "Travèse yo an ang dwat, yon wou ka tonbe nan fant lan.",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "Mak santye wouj",

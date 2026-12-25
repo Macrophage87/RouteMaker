@@ -489,10 +489,14 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Layers read by the rebuild (`--wvdoh`, `--volume --volume-source wvdoh`;
   `routemaker.agency_roads.parse_wvdoh`, `wvdoh_count`), each fetched with `RH_TO_DATE IS NULL`
   (the layers keep every event's history) and read only where `LocError` is "NO ERROR": 63
-  "Speed Limit" (`SPEED_LIMIT_MPH`), 74 "Through Lanes" (`NUM_THROUGH_LANES`; a `ROUTE_ID`
-  ending NB, SB, EB or WB is one carriageway's), 70 "Surface Type" (`SURFACE_TYPE`, by the
-  layer's own domain) and 2 "AADT" (`AADT`, `AADT_YEAR`; a carriageway's count is its
-  direction's, added to the other carriageway's beside it, as PennDOT's). Speed and lanes win
+  "Speed Limit" (`SPEED_LIMIT_MPH`), 74 "Through Lanes" (`NUM_THROUGH_LANES`, the road's
+  total both ways, also on a `ROUTE_ID` ending NB, SB, EB or WB: each direction's record
+  repeats it, every interstate's NB and SB records saying 4 where I-79 is two lanes each
+  way), 70 "Surface Type" (`SURFACE_TYPE`, by the layer's own domain) and 2 "AADT" (`AADT`,
+  `AADT_YEAR`; both ways, on a carriageway's record too: I-64's EB and WB records near
+  Charleston carry 93,500 for 2025 and 75,900 for 2020; where the other direction's record
+  beside it is newer, the older keeps its own line and takes the newer count and year; the 2021 records with an empty `REAL_ESTIMATE`
+  and no `PREVIOUS_AADT` are one stand-in figure per county and are not read). Speed and lanes win
   over OSM's on the state road classes only; the surface fills what OSM leaves unsaid.
 - License: WVDOT's disclaimer only (<https://transportation.wv.gov/disclaimers>; general
   information, no warranty). Treated as VDOT's are: used and cited, the raw record kept private,

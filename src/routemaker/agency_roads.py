@@ -1363,9 +1363,12 @@ WVDOH_SURFACES = {
     10.0: "concrete",
     99.0: "dirt",  # primitive
 }
-# A `ROUTE_ID` ending in a direction is one carriageway of a divided road (US 119's
-# `01201190000NB` and `...SB`, two lanes each) or one street of a one-way pair; one ending
-# in `00` is the whole road.
+# A `ROUTE_ID` ending in a direction is one carriageway of a divided road or one street of
+# a one-way pair; one ending in `00` is the whole road. Both directions' records repeat the
+# road's own figures: the lanes are the road's total (every interstate's NB and SB records
+# say 4 where I-79 is two lanes each way, 6 through Charleston), and the counts are the
+# road's both ways (I-64's EB and WB records near Charleston carry 93,500 and 75,900, the
+# 2025 and 2020 counts of the one road), so neither is doubled.
 WVDOH_CARRIAGEWAY = re.compile(r"^(.{11})(NB|SB|EB|WB)$")
 
 
@@ -1399,9 +1402,10 @@ def parse_wvdoh(properties: Mapping) -> RoadFacts | None:
     """One record of a WVDOH `Publication_LRS` layer as `RoadFacts`.
 
     * Speed limit (63): `SPEED_LIMIT_MPH`.
-    * Through lanes (74): `NUM_THROUGH_LANES`, one carriageway's on a record whose route
-      ends in a direction (`wvdoh_carriageway`), as PennDOT's one-way records are; both
-      directions together otherwise.
+    * Through lanes (74): `NUM_THROUGH_LANES`, both directions together, on a carriageway's
+      record (`wvdoh_carriageway`) as on the whole road's: each direction's record repeats
+      the road's total. An odd total reads up to the next even one, the count as recorded
+      kept as `composite`, as VDOT's undivided roads are.
     * Surface type (70): `SURFACE_TYPE` (`WVDOH_SURFACES`).
 
     A replaced or unplaced record (`wvdoh_current`) is left out. The block key is the
@@ -1420,10 +1424,7 @@ def parse_wvdoh(properties: Mapping) -> RoadFacts | None:
         count = _through_lanes(properties.get("NUM_THROUGH_LANES"))
         if count is None:
             return None
-        if wvdoh_carriageway(properties):
-            lanes = {"total": count * 2}
-        else:
-            lanes = {"total": count + count % 2, "composite": count}
+        lanes = {"total": count + count % 2, "composite": count}
         return RoadFacts(agency=WVDOH_AGENCY, lanes=lanes, block_key=key)
     if layer == "surface":
         surface = WVDOH_SURFACES.get(_float(properties.get("SURFACE_TYPE")))
@@ -1433,22 +1434,45 @@ def parse_wvdoh(properties: Mapping) -> RoadFacts | None:
     return None
 
 
+def wvdoh_placeholder_count(properties: Mapping) -> bool:
+    """Whether a WVDOH AADT record is a county's stand-in rather than a count: dated 2021,
+    `REAL_ESTIMATE` an empty string (null on the counted records) and no `PREVIOUS_AADT`.
+    1,765 such records in the 2026-12-22 fetch, nearly all county routes, carry one figure
+    per county (all 92 in Harrison say 2,600, all 88 in Kanawha 4,200, all 161 in Preston
+    550) or 10 and 20, whatever the road."""
+    return (
+        str(properties.get("AADT_YEAR") or "").strip() == "2021"
+        and properties.get("REAL_ESTIMATE") == ""
+        and properties.get("PREVIOUS_AADT") in (None, "")
+    )
+
+
 def wvdoh_count(
-    properties: Mapping, opposite: float | None = None
+    properties: Mapping, opposite: tuple[int, int | None] | None = None
 ) -> tuple[int, int | None] | None:
-    """A WVDOH AADT record's daily count both ways and its year (`AADT`, `AADT_YEAR`). One
-    carriageway's record (`wvdoh_carriageway`) counts its own direction, as PennDOT's do
-    (`penndot_count`): added to `opposite`, the other carriageway's count beside it, or
-    taken twice where there is none. US 119's NB and SB records over one stretch carry
-    1,600 and 1,000. None without a count, or for a replaced or unplaced record."""
-    if not wvdoh_current(properties):
+    """A WVDOH AADT record's daily count both ways and its year (`AADT`, `AADT_YEAR`). A
+    carriageway's record (`wvdoh_carriageway`) holds the road's count both ways, as the
+    whole road's does: US 119's NB and SB records over one stretch carry 1,600 (2025) and
+    1,000 (2020). `opposite` is the other direction's record beside it (its count and
+    year); where that is newer, this one is an older count of the same road and takes the
+    newer count and year, its own line kept: Logan County's US 119 SB record of 98,000
+    (2020, a slip for about 9,800) lies under NB's 9,600 to 10,600 of 2025. None without a
+    count, for a county's stand-in (`wvdoh_placeholder_count`), or for a replaced or
+    unplaced record."""
+    if not wvdoh_current(properties) or wvdoh_placeholder_count(properties):
         return None
     count = _int(properties.get("AADT"))
     if not count or count <= 0:
         return None
-    if wvdoh_carriageway(properties):
-        count += round(opposite) if opposite is not None else count
-    return count, _int(properties.get("AADT_YEAR"))
+    year = _int(properties.get("AADT_YEAR"))
+    if (
+        opposite is not None
+        and opposite[1] is not None
+        and wvdoh_carriageway(properties)
+        and (year is None or opposite[1] > year)
+    ):
+        return int(opposite[0]), int(opposite[1])
+    return count, year
 
 
 def _feature_lines(geometry: Mapping | None) -> Iterator[list]:
