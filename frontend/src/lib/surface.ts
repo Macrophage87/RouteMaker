@@ -25,7 +25,7 @@ export const PAVED_LABEL = (): string => t("Paved only");
 export const PAVED_HINT = (): string => t("Avoids gravel and dirt wherever pavement runs near.");
 export const GRAVEL_LABEL = (): string => t("Paved and gravel");
 export const GRAVEL_HINT = (): string => t("As this ride type plans them.");
-/** On Mountain Bike: its roads and paths with none of the mountain-bike trails, as after End mountain biking. */
+/** On Mountain Bike: its roads and paths with none of the mountain-bike trails, as after End MTB. */
 export const MTB_GRAVEL_HINT = (): string => t("No mountain-bike trails.");
 
 /** Whether the ride type has the Surface picker: a bike of the rider's own, but Road Bike. */

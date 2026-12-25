@@ -36,7 +36,8 @@ ratings</a>.</p>
 {fig.GLANCE_RIDE_TYPES}
 <ul>
 <li><strong>Transportation:</strong> Everyday, Calm, E-bike, Cargo, Bikeshare, Rebalance
-Ride, Own Bike + transit, Bikeshare + transit, Walk, Walk + transit.</li>
+Ride, Own Bike + transit, Bikeshare + transit, Walk, Walk + transit. Bikeshare, Rebalance Ride, Own Bike + transit and
+Bikeshare + transit each have an e-bike ride type beside them.</li>
 <li><strong>Adventure:</strong> Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike, Run.</li>
 <li><strong>Group:</strong> Group Ride and Mass Ride.</li>
 <li>In Go, <strong>Ride type</strong> opens the common ones on one screen; <strong>More rides</strong> has the rest, and
@@ -212,10 +213,10 @@ COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <tr><th scope="row">Gravel</th><td>70</td><td>8%</td><td>Unpaved costs nothing extra</td><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails</td><td>Off-road</td></tr>
 <tr><th scope="row">Mountain Goat</th><td>40</td><td>Seeks climbs</td><td>Gravel is fine</td><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails</td><td>Off-road</td></tr>
 <tr><th scope="row">Mountain Bike</th><td>80</td><td>12%</td><td>Unpaved costs nothing extra</td><td>9.9 mph [16 km/h]; 6.2 mph [10 km/h] on singletrack</td><td>Mountain-bike trails</td></tr>
-<tr><th scope="row">Bikeshare</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard</td></tr>
-<tr><th scope="row">Rebalance Ride</th><td>80</td><td>4%</td><td>Avoids rough surfaces</td><td>As Bikeshare</td><td>Standard</td></tr>
-<tr><th scope="row">Own Bike + transit</th><td>70</td><td>8%</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]</td><td>Standard</td></tr>
-<tr><th scope="row">Bikeshare + transit</th><td>80</td><td>4%</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h]</td><td>Standard</td></tr>
+<tr><th scope="row">Bikeshare</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard (e-bike for an e-bike)</td></tr>
+<tr><th scope="row">Rebalance Ride</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>As Bikeshare</td><td>Standard (e-bike for an e-bike)</td></tr>
+<tr><th scope="row">Own Bike + transit</th><td>70</td><td>8%; 12% on an e-bike</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]; e-bike 15 mph [24 km/h]</td><td>Standard (e-bike for an e-bike)</td></tr>
+<tr><th scope="row">Bikeshare + transit</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard (e-bike for an e-bike)</td></tr>
 <tr><th scope="row">Walk</th><td>Not used</td><td>Not used</td><td>Sidewalks, paths and crosswalks</td><td>3 mph [4.8 km/h], walking</td><td>Standard (on foot)</td></tr>
 <tr><th scope="row">Walk + transit</th><td>Not used</td><td>Not used</td><td>Sidewalks, paths and crosswalks</td><td>3 mph [4.8 km/h], walking</td><td>Standard (on foot)</td></tr>
 <tr><th scope="row">Run</th><td>Not used</td><td>Middle (does not mind hills)</td><td>Packed gravel and dirt are fine</td><td>6 mph [9.7 km/h], running; you set 4 to 10 mph [6.4 to 16 km/h]</td><td>Standard (on foot)</td></tr>
@@ -241,6 +242,9 @@ BIKE_TRANSIT = f"""<h2 id="bike-transit">Bike + transit</h2>
 <p>Two ride types mix a bike with trains and buses. <strong>Own Bike + transit</strong> takes your bike on
 board; <strong>Bikeshare + transit</strong> docks a shared bike first. Each plan compares riding the whole way
 with the quickest transit trips.</p>
+<p>On an e-bike, pick its own ride type: under <strong>With transit</strong>, <strong>My e-bike</strong>, or
+<strong>Bikeshare e-bike</strong>, which picks docks with e-bikes and always ends at a dock. Where an
+agency's own page bans or limits e-bikes aboard, the trip stays and says so.</p>
 <p>Walk, transit and Bikeshare trips can stop at up to 3 places on the way. Each part is planned when you
 reach its stop, with the trains and bikes there then.</p>
 <figure id="fig-transit" class="has-narrow">
@@ -859,10 +863,11 @@ TRANSIT = f"""<h2 id="transit">Bikeshare</h2>
 <text class="ts" x="10" y="412" text-anchor="start">riding, from live availability.</text>
 </svg>
 </div>
-<figcaption>Capital Bikeshare's live station feed {c("cabi_gbfs")}. The e-bike option can end outside a dock where that is allowed.</figcaption>
+<figcaption>Capital Bikeshare's live station feed {c("cabi_gbfs")}. Bikeshare e-bike can end outside a dock where that is allowed.</figcaption>
 </figure><h3>Bikeshare</h3>
 
-<p>Capital Bikeshare only. Choose a classic bike (slower, avoids hills) or an e-bike. Walking speed is
+<p>Capital Bikeshare only. <strong>Bikeshare</strong> is a classic bike (slower, avoids hills);
+<strong>Bikeshare e-bike</strong>, beside it, is an e-bike. Walking speed is
 3 mph [4.8 km/h]. Every Bikeshare time also counts 60 seconds to take the bike and 30 seconds to return it, the
 defaults of another trip planner, OpenTripPlanner, not measured here. Stations that have not reported for 30 minutes are ignored. A dock that adds less than
 165 ft [50 m] of riding counts as "on your way". Of docks within a minute of the quickest, the plan takes the ones with

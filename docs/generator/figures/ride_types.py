@@ -4,7 +4,7 @@ GLANCE_RIDE_TYPES = """<figure id="fig-glance-ride-types" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 222" role="img" aria-labelledby="fig-glance-ride-types-t fig-glance-ride-types-d" focusable="false" style="min-width:547px">
 <title id="fig-glance-ride-types-t">Ride types at a glance</title>
-<desc id="fig-glance-ride-types-d">Twenty ride types in three groups. Transportation: Everyday, Calm, E-bike, Cargo, Bikeshare, Rebalance Ride, Own Bike + transit, Bikeshare + transit, Walk and Walk + transit. Adventure: Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike and Run. Group: Group Ride and Mass Ride. All use the same stress ratings; each sets how much a calmer road is worth, how it treats hills and surfaces, and the pace.</desc>
+<desc id="fig-glance-ride-types-d">Twenty ride types in three groups; Bikeshare, Rebalance Ride, Own Bike + transit and Bikeshare + transit also have an e-bike type. Transportation: Everyday, Calm, E-bike, Cargo, Bikeshare, Rebalance Ride, Own Bike + transit, Bikeshare + transit, Walk and Walk + transit. Adventure: Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike and Run. Group: Group Ride and Mass Ride. All use the same stress ratings; each sets how much a calmer road is worth, how it treats hills and surfaces, and the pace.</desc>
 <defs><marker id="ah-glance-ride-types" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="14" width="236" height="40" rx="6"/>
 <text class="tb" x="128.0" y="38.5" text-anchor="middle">Transportation</text>
@@ -33,7 +33,7 @@ GLANCE_RIDE_TYPES = """<figure id="fig-glance-ride-types" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 530" role="img" aria-labelledby="fig-glance-ride-types-n-t fig-glance-ride-types-n-d" focusable="false">
 <title id="fig-glance-ride-types-n-t">Ride types at a glance</title>
-<desc id="fig-glance-ride-types-n-d">Twenty ride types in three groups. Transportation: Everyday, Calm, E-bike, Cargo, Bikeshare, Rebalance Ride, Own Bike + transit, Bikeshare + transit, Walk and Walk + transit. Adventure: Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike and Run. Group: Group Ride and Mass Ride. All use the same stress ratings; each sets how much a calmer road is worth, how it treats hills and surfaces, and the pace.</desc>
+<desc id="fig-glance-ride-types-n-d">Twenty ride types in three groups; Bikeshare, Rebalance Ride, Own Bike + transit and Bikeshare + transit also have an e-bike type. Transportation: Everyday, Calm, E-bike, Cargo, Bikeshare, Rebalance Ride, Own Bike + transit, Bikeshare + transit, Walk and Walk + transit. Adventure: Direct, Road Bike, Tandem, Trailmaxxing, Gravel, Mountain Goat, Mountain Bike and Run. Group: Group Ride and Mass Ride. All use the same stress ratings; each sets how much a calmer road is worth, how it treats hills and surfaces, and the pace.</desc>
 <defs><marker id="ah-glance-ride-types-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="300" height="36" rx="6"/>
 <text class="tb" x="160.0" y="31.5" text-anchor="middle">Transportation</text>

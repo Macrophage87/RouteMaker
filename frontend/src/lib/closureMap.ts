@@ -36,6 +36,8 @@ export interface ClosureItem {
   /** "penalty" (v0.12.0): a work zone that can be ridden through; on the map with no route only (orange). */
   kind: "closed" | "unknown" | "lane" | "penalty";
   severity: "red" | "amber";
+  /** Closed only because it is winter (v0.51.0): its own sign, and off the map until zoomed in (`drawnAtZoom`). */
+  winter?: boolean;
   title: string;
   road: string | null;
   when_text: string;
@@ -89,6 +91,15 @@ export function closuresOf(route: WithClosures | null | undefined, permits = fal
 // messsy". A route's own closures are drawn at every zoom all the same (closuresOf).
 export const AREA_MIN_ZOOM = 12;
 export const AREA_POLL_MS = 5 * 60_000;
+/**
+ * Winter closures show from here only. Stephen, 2026-12-25: "The ones that close just because it's winter should be
+ * marked, but might not need to be seen from a higher zoom". Our default (unmeasured), and a whole number: a layer's
+ * zoom filter steps at whole zooms, so the line and its sign come together.
+ */
+export const WINTER_MIN_ZOOM = 14;
+/** A winter closure the route does not meet waits for WINTER_MIN_ZOOM; one that changes the route shows at every zoom. */
+const zoomedInOnly = (item: ClosureItem): boolean => !!item.winter && item.effect === "none";
+export const drawnAtZoom = (item: ClosureItem, zoom: number): boolean => zoom >= WINTER_MIN_ZOOM || !zoomedInOnly(item);
 /** The largest view the server answers (core.workzones.AREA_MAX_*), a hair under. */
 export const AREA_MAX_LON = 0.399;
 export const AREA_MAX_LAT = 0.299;
@@ -129,7 +140,7 @@ export function viewInside(view: View, box: View | null): boolean {
 
 /** What tells two answers apart for the map: the same ids, ends and wording draw the same, so the map is left alone. */
 export function closuresKey(items: readonly ClosureItem[]): string {
-  return items.map((i) => `${i.id}|${i.end ?? ""}|${i.when_text}|${i.severity}`).join("\n");
+  return items.map((i) => `${i.id}|${i.end ?? ""}|${i.when_text}|${i.severity}|${i.winter ? 1 : 0}`).join("\n");
 }
 
 /** The answer's closures, each checked; [] when it is not the answer's shape. */
@@ -213,6 +224,8 @@ export function parkNoticesOf(route: WithClosures | null | undefined): ClosureNo
 /** Line colours: the route's own red and an amber that both hold 3:1 against the basemap's light and dark greys. */
 export const CLOSED_RED = "#c62828";
 export const LANE_AMBER = "#b26a00";
+/** The winter closure's sign: no color of a closure in force or of a rider's snow report (lib/winterMarks.ts). */
+export const WINTER_SLATE = "#334155";
 
 /** The closed stretches' line layers (MapView.tsx), bottom first: the white casing, then the solid and dashed lines. */
 export const CLOSURE_LINE_LAYERS = ["closure-casing", "closure-line", "closure-line-maybe"] as const;
@@ -254,11 +267,13 @@ export function closureFeatures(items: readonly ClosureItem[]) {
       .filter((item) => item.line.length >= 2 && !item.bypassed)
       .map((item) => ({
         type: "Feature" as const,
-        properties: { id: item.id, severity: item.severity, maybe: item.effect === "may_still_apply" || item.effect === "possible" ? 1 : 0 },
+        properties: { id: item.id, severity: item.severity, maybe: item.effect === "may_still_apply" || item.effect === "possible" ? 1 : 0, near: zoomedInOnly(item) ? 1 : 0 },
         geometry: { type: "LineString" as const, coordinates: item.line },
       })),
   };
 }
+
+const WINTER_HEADING = "Closed for winter";
 
 /** What the marker is called, to a screen reader: "Road closed: G St NW (permit PA261001). Detour adds about 4 min". */
 export function closureMarkerName(item: ClosureItem): string {
@@ -270,10 +285,10 @@ export function closureMarkerName(item: ClosureItem): string {
         ? "Bike lane blocked"
         : item.kind === "penalty"
           ? "Construction"
-          : "Road closed";
+          : item.winter ? WINTER_HEADING : "Road closed";
   // "Closed" once (P11), as the card says it.
   const name = closedName(item.title);
-  if (lead === "Road closed") return `${name ? `${lead}: ${name}` : lead}. ${item.effect_text.replace(/^Closed to bikes: r/, "R").replace(/\.$/, "")}`;
+  if (lead === "Road closed" || lead === WINTER_HEADING) return `${name ? `${lead}: ${name}` : lead}. ${item.effect_text.replace(/^Closed to bikes: r/, "R").replace(/\.$/, "")}`;
   return `${lead}: ${item.title}. ${item.effect_text.replace(/\.$/, "")}`;
 }
 
@@ -314,14 +329,14 @@ export function closureCard(item: ClosureItem): ClosureCard {
         ? "Bike lane blocked"
         : item.kind === "penalty"
           ? "Construction"
-          : "Road closed";
+          : item.winter ? WINTER_HEADING : "Road closed";
   let action: ClosureCard["action"] = null;
   if (item.bypassed) action = { label: UNDO_BYPASS_LABEL, bypass: false };
   else if (item.can_bypass && (item.effect === "routed_round" || item.effect === "may_still_apply" || item.effect === "on_route"))
     action = { label: ROUTE_THROUGH_LABEL, bypass: true };
   // "Closed" once (P11): a road closed says when in its heading ("Road closed through Aug 31, 2027"), its title
   // without its ": closed", and its effect without "Closed to bikes:" (an older answer's words).
-  const closedFor = heading === "Road closed" && /^Closed /.test(item.when_text) ? item.when_text.slice("Closed ".length) : null;
+  const closedFor = (heading === "Road closed" || heading === WINTER_HEADING) && /^Closed /.test(item.when_text) ? item.when_text.slice("Closed ".length) : null;
   return {
     heading: closedFor ? `${heading} ${closedFor}` : heading,
     what: closedFor || !closedName(item.title) ? closedName(item.title) : item.title,
@@ -371,8 +386,8 @@ export const CLOSURE_JOIN_STRONG_PX = 44;
 /** The signs are grouped again once the zoom has changed this much, so a small zoom moves none of them. */
 export const CLOSURE_REGROUP_ZOOM = 0.25;
 
-/** The worst first: closed, blocked in part, a permit's perhaps, one routed through. */
-const closureRank = (i: ClosureItem) => (i.bypassed ? 3 : i.effect === "possible" ? 2 : i.severity === "red" ? 0 : 1);
+/** The worst first: closed, closed for winter, blocked in part, a permit's perhaps, one routed through. */
+const closureRank = (i: ClosureItem) => (i.bypassed ? 4 : i.effect === "possible" ? 3 : i.severity === "amber" ? 2 : i.winter ? 1 : 0);
 
 /**
  * The closures one sign stands for at this zoom, each group's worst first: the sign stands on that one. Each group

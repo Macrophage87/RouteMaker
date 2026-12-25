@@ -6,7 +6,7 @@
  * createElement component, so a test renders it (node's runner reads .ts, not .tsx).
  */
 import { Fragment, createElement as h, type ReactElement } from "react";
-import { PRESETS, presetLabel, type PresetId } from "./presets.ts";
+import { presetLabel, rideOption, type RideId } from "./presets.ts";
 import { t } from "./i18n.ts";
 import { planScoped } from "../lib/planScope.ts";
 
@@ -14,11 +14,11 @@ export const PresetName = planScoped(function PresetName({
   id,
   suffix = "",
 }: {
-  id: PresetId;
+  id: RideId;
   /** Words after the name, shown and said alike: " trip". */
   suffix?: string;
 }): ReactElement {
-  const option = PRESETS.find((p) => p.id === id);
+  const option = rideOption(id);
   if (!option?.spoken) return h(Fragment, null, `${presetLabel(id)}${suffix}`);
   return h(
     Fragment,

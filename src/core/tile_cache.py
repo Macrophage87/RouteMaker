@@ -185,12 +185,12 @@ def covering_tiles(
 
 
 def rekey_after_edit(
-    bbox: tuple[float, float, float, float] | None,
+    boxes: list[tuple[float, float, float, float]],
     versions: dict[str, str],
     keep_far: str | None = None,
 ) -> int:
-    """After a road-panel edit: delete the cached tiles that cover `bbox` under each old
-    version, and re-key every other cached tile of it to the new one, so the cache stays
+    """After a road-panel edit: delete the cached tiles that cover `boxes` (one a way) under each
+    old version, and re-key every other cached tile of it to the new one, so the cache stays
     warm and only the tiles the edit can have changed are drawn again. `versions` maps an
     old tag to its new tag (the stress tiles' and the Mass Ride tiles'). Returns how many
     tiles were deleted.
@@ -200,7 +200,7 @@ def rekey_after_edit(
     every one over DC, 148 edits after the pre-draw)."""
     from .stress_tiles import QUIET_STREETS_MIN_ZOOM
 
-    covering = covering_tiles(bbox) if bbox is not None else []
+    covering = list({tile for box in boxes for tile in covering_tiles(box)})
     zs = [t[0] for t in covering]
     xs = [t[1] for t in covering]
     ys = [t[2] for t in covering]

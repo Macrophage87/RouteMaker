@@ -48,8 +48,9 @@ def caddy_redirects() -> dict[str, tuple[list[str], str, str]]:
 
 
 def frontend_preset_ids() -> list[str]:
-    """The ids in `PRESETS = [...]`, and the same set in the `PresetId` union."""
-    options = re.findall(r'^\s{4}id: "([^"]+)",$', FRONTEND_PRESETS, re.M)
+    """The ids in `PRESETS = [...]`, and the same set in the `PresetId` union.
+    An e-bike type ("bikeshare:ebike") is the regular one with its motor on: no address."""
+    options = re.findall(r'^\s{4}id: "([^":]+)",$', FRONTEND_PRESETS, re.M)
     union = re.search(r"export type PresetId =((?:\s*\|\s*\"[^\"]+\")+);", FRONTEND_PRESETS)
     assert union, "the PresetId union was not found"
     assert sorted(re.findall(r'"([^"]+)"', union.group(1))) == sorted(options)

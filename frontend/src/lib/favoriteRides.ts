@@ -12,7 +12,7 @@
  */
 import { createElement as h, useSyncExternalStore, type ReactElement } from "react";
 import { ICON_PATHS } from "./iconPaths.ts";
-import { presetSaid, resolvePreset, type PresetId } from "./presets.ts";
+import { presetSaid, resolveRide, type RideId } from "./presets.ts";
 import { planScoped } from "../lib/planScope.ts";
 
 export const FAVORITES_KEY = "routemaker.favorite-rides";
@@ -31,18 +31,18 @@ function local(): Store | null {
 }
 
 /** The ride types a stored or answered list names, each once, in order; anything else is left out. */
-export function parseFavorites(raw: unknown): PresetId[] {
+export function parseFavorites(raw: unknown): RideId[] {
   if (!Array.isArray(raw)) return [];
-  const out: PresetId[] = [];
+  const out: RideId[] = [];
   for (const value of raw) {
-    const id = resolvePreset(value);
+    const id = resolveRide(value);
     if (id && !out.includes(id)) out.push(id);
   }
   return out;
 }
 
 /** This device's favorites. */
-export function readFavorites(store: Store | null = local()): PresetId[] {
+export function readFavorites(store: Store | null = local()): RideId[] {
   try {
     const raw = store?.getItem(FAVORITES_KEY);
     return raw ? parseFavorites(JSON.parse(raw)) : [];
@@ -52,20 +52,20 @@ export function readFavorites(store: Store | null = local()): PresetId[] {
 }
 
 /** The list with a ride type starred (added last) or unstarred. */
-export function toggled(favorites: readonly PresetId[], id: PresetId): PresetId[] {
+export function toggled(favorites: readonly RideId[], id: RideId): RideId[] {
   return favorites.includes(id) ? favorites.filter((f) => f !== id) : [...favorites, id];
 }
 
-let current: PresetId[] | null = null;
+let current: RideId[] | null = null;
 const listeners = new Set<() => void>();
 
-function snapshot(): PresetId[] {
+function snapshot(): RideId[] {
   if (current === null) current = readFavorites();
   return current;
 }
 
 /** Keep a new list on this device and tell every picker. */
-export function setFavorites(favorites: readonly PresetId[], store: Store | null = local()): void {
+export function setFavorites(favorites: readonly RideId[], store: Store | null = local()): void {
   current = parseFavorites(favorites);
   try {
     store?.setItem(FAVORITES_KEY, JSON.stringify(current));
@@ -76,7 +76,7 @@ export function setFavorites(favorites: readonly PresetId[], store: Store | null
 }
 
 /** Star or unstar one ride type. */
-export function toggleFavorite(id: PresetId): void {
+export function toggleFavorite(id: RideId): void {
   setFavorites(toggled(snapshot(), id));
 }
 
@@ -100,15 +100,15 @@ export const subscribe = (listener: () => void) => {
   };
 };
 
-const EMPTY: PresetId[] = [];
+const EMPTY: RideId[] = [];
 
 /** The favorites, kept current. */
-export function useFavoriteRides(): PresetId[] {
+export function useFavoriteRides(): RideId[] {
   return useSyncExternalStore(subscribe, snapshot, () => EMPTY);
 }
 
 /** The star's spoken name: "Favorite Cargo"; pressed when it is one. */
-export function favoriteLabel(id: PresetId): string {
+export function favoriteLabel(id: RideId): string {
   return `Favorite ${presetSaid(id)}`;
 }
 
@@ -122,7 +122,7 @@ interface Scope {
  * the focus follows its star to where it now is in `scope`, rather than being lost. The star's own
  * name and pressed state say the change; nothing else is announced, so it is heard once.
  */
-export function toggleFromPicker(id: PresetId, scope: Scope | null, frame: (run: () => void) => void = defaultFrame): void {
+export function toggleFromPicker(id: RideId, scope: Scope | null, frame: (run: () => void) => void = defaultFrame): void {
   toggleFavorite(id);
   frame(() => {
     const star = scope?.querySelector(`.ride-fav[data-fav="${id}"]`);
@@ -141,7 +141,7 @@ function defaultFrame(run: () => void): void {
  * The star: a toggle button beside a ride type's card. Its name is the ride type's ("Favorite Cargo
  * Bike") and its pressed state says whether it is one. A createElement component, so a test renders it.
  */
-export const FavoriteStar = planScoped(function FavoriteStar({ id, on, onToggle }: { id: PresetId; on: boolean; onToggle: (id: PresetId) => void }): ReactElement {
+export const FavoriteStar = planScoped(function FavoriteStar({ id, on, onToggle }: { id: RideId; on: boolean; onToggle: (id: RideId) => void }): ReactElement {
   return h(
     "button",
     {
