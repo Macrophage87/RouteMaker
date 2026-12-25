@@ -747,7 +747,7 @@ others of its kind, from half to twice (our default, unmeasured): their raw seco
 ones, such as 30 seconds against 13.5 crossing at a signal, so the measured figures set the level and the ratings
 rank junctions within it.</p>
 <p>A big road is a trunk or primary road, or one with 4 or more lanes or a speed limit of 40 mph [64 km/h] or
-more. The city limits come from the Census Bureau's county boundaries. When routes are compared, a signal counts
+more. The city limits come from the Census Bureau's 2023 boundaries, and DC's from OpenStreetMap. When routes are compared, a signal counts
 the wait at a red instead, also measured on the owner's rides {c("rm_junctions")}: in the cities 29, 21 or 20 seconds crossing or
 turning onto a big, secondary or other road and 25, 20 or 20 riding along it, by the same ride-time factors; outside them 45 seconds crossing or turning onto a big road and 30 at any other, counted
 twice, because a long light is a pain (the owner's choice). A light where you may need to press a button is ranked
@@ -1116,7 +1116,7 @@ roadwork there can be missing until someone reports it.</p>
 <tbody>
 <tr><th scope="row">DC to Baltimore, Virginia, western Maryland</th><td>Maryland's and Virginia's work-zone feeds {c("md_wzdx")} (Virginia's where an access key is set up); Maryland's Road Closure Reporter {c("mdclosures")}; Montgomery County's copy, every 15 minutes; AlertDC, every minute; DDOT planned work {c("protrack")}, every 6 hours</td><td>about 35 agency and park pages, and the alerts of about 50 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
 <tr><th scope="row">Pennsylvania and West Virginia</th><td>none</td><td>the agency and park pages for the area, every hour</td></tr>
-<tr><th scope="row">Southwest Florida</th><td>none</td><td>FDOT District One's RoadWatch for Sarasota, Manatee, Charlotte, Lee and Collier counties {c("fdot_roadwatch")}, the South Florida Water Management District, Charlotte County and Sanibel, and the alerts of 2 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
+<tr><th scope="row">Southwest Florida</th><td>none</td><td>FDOT District One's RoadWatch for Sarasota, Manatee, Charlotte, Lee and Collier counties {c("fdot_roadwatch")}, the South Florida Water Management District, Charlotte County and Sanibel, and the alerts of 3 National Park Service units, every hour {c("rm_closure_agent")}</td></tr>
 <tr><th scope="row">Everywhere</th><td>closures a RouteMaker reviewer entered or confirmed</td><td>-</td></tr>
 </tbody>
 </table>
@@ -1243,7 +1243,7 @@ base or a secured federal compound, such as Joint Base Anacostia-Bolling, the Pe
 training center, is closed and
 left off the map. Numbered public roads through a base stay open, such as US 1 through Fort Belvoir and
 MD 198 at Fort Meade, as do ways signed for bikes and the Pentagon's public streets and walkways.
-Prison grounds close too, except named public streets.
+{next_map("0.50.0", "From the next map update, prison grounds close too", "Prison grounds close too")}, except named public streets.
 Quarries, landfills and the service roads of industrial sites close the same way, and so
 do an airport's airfield roads; public streets and the trails past them stay open. The
 streets of a gated community behind a closed gate, and its private paths, close on every ride type

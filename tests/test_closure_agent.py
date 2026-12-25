@@ -1421,7 +1421,7 @@ def test_more_alerts_than_a_page_are_read_on(monkeypatch) -> None:
 
 @db
 def test_a_new_unit_is_screened_and_asked_and_a_quiet_one_costs_nothing(
-    monkeypatch, every_area
+    monkeypatch, every_area, midday
 ) -> None:
     monkeypatch.setattr(agent, "SOURCES", tuple(agent.BY_KEY[c] for c in UNITS))
     monkeypatch.setenv("NPS_API_KEY", "test-key")
@@ -1437,7 +1437,7 @@ def test_a_new_unit_is_screened_and_asked_and_a_quiet_one_costs_nothing(
     assert len(claude.asks) == 3 and asked_about == [False, False, True], line
     assert "never read" not in line, line
 
-    # The next day Colonial's alert changes: Haiku screens it, then Opus reads it.
+    # An hour later Colonial's alert has changed: Haiku screens it, then Opus reads it.
     data = json.loads(NPS_UNITS)
     for alert in data["data"]:
         if alert["parkCode"] == "colo":

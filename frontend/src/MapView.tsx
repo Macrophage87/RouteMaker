@@ -2050,9 +2050,11 @@ export function MapView(props: Props) {
       // if it answers, ask for the tiles again (stressProbe's reload).
       if (failedStress.add(event as TileErrorEvent)) stressCheck.later(5_000);
       failedBase.add(event as TileErrorEvent);
-      // MapLibre says "load" only as it draws, and a failed tile asks for no drawing: with no signal the map waited, no
-      // route on it, until the rider moved it.
-      if (!loaded.current) map.triggerRepaint();
+      // MapLibre says "load" and "idle" only as it draws, and a failure asks for no drawing: with no signal the map
+      // waited, no route on it, until the rider moved it, and Mass Ride's capacities waited for a base map asked for
+      // again in vain (lib/mapGlue.ts watchForCapacity). A source's failure alone, once loaded: one of drawing itself
+      // would come again with each frame.
+      if (!loaded.current || (event as TileErrorEvent).sourceId) map.triggerRepaint();
     });
 
     return () => {

@@ -12,6 +12,8 @@ golf-cart paths in Caroline County, Maryland, carry it and stay open.
 from __future__ import annotations
 
 import pytest
+from django.db import DatabaseError, connection
+from django.test.utils import CaptureQueriesContext
 
 from pipeline import restricted_areas as ra
 from pipeline import trail_closures as tc
@@ -214,6 +216,14 @@ def test_the_mountain_bike_graph_alone_marks_them_for_the_switch():
     assert not tc.atv_switched(Variant.MTB, None, None)
 
 
+@pytest.fixture
+def marked_map(monkeypatch):
+    """A live map that marks ATV trails."""
+    from core import routing
+
+    monkeypatch.setattr(routing, "_atv_marked", lambda: True)
+
+
 def _sent(monkeypatch, variant, endpoint, payload):
     from core import router_memo, routing
 
@@ -236,7 +246,7 @@ ASKED = {
 }
 
 
-def test_off_every_path_search_on_the_mountain_bike_graph_keeps_off_them(monkeypatch):
+def test_off_every_path_search_on_the_mountain_bike_graph_keeps_off_them(monkeypatch, marked_map):
     from core import routing
 
     for endpoint in sorted(routing.ATV_SEARCHES):
@@ -250,7 +260,7 @@ def test_off_every_path_search_on_the_mountain_bike_graph_keeps_off_them(monkeyp
     assert walk["costing_options"]["pedestrian"] == {"exclude_tolls": True}
 
 
-def test_off_no_point_is_snapped_onto_one(monkeypatch):
+def test_off_no_point_is_snapped_onto_one(monkeypatch, marked_map):
     """Valhalla 3.9.1 checks `exclude_tolls` only on a move onto a toll edge from a toll-free
     one, so a point snapped onto an ATV trail could follow it: every point of a path search is
     kept off them (`search_filter.exclude_toll`), with any filter it already has."""
@@ -283,7 +293,7 @@ def test_off_no_point_is_snapped_onto_one(monkeypatch):
     assert "search_filter" not in _sent(monkeypatch, "standard", "route", ASKED)["locations"][0]
 
 
-def test_on_or_elsewhere_the_call_is_sent_as_asked(monkeypatch):
+def test_on_or_elsewhere_the_call_is_sent_as_asked(monkeypatch, marked_map):
     from core import routing
 
     with routing.atv_trails(True):
@@ -316,3 +326,147 @@ def test_the_switch_is_mountain_bike_s_alone_and_off_by_default(monkeypatch):
     assert seen == [True, False, False]
     assert routing._atv_trails.get() is False
     assert "atv_trails" in api.DialsOut.model_fields
+
+
+# --- Only on a map that marks them: an older map's toll edges are OpenStreetMap's real tolls (the
+# Sanibel Causeway, Skyline Drive) ----------------------------------------------------------------
+
+
+@pytest.fixture
+def live_map(segment_schemas, monkeypatch):
+    from core import routing
+
+    monkeypatch.setattr(routing, "_atv_tables", {})
+    live, _staging = segment_schemas
+    _add(live, 1, None)
+    # Open by its own bicycle tag: a trail with ATVs, and no toll edge.
+    _add(live, 2, "mtb", hazard="atv")
+    return live
+
+
+def _add(schema, way, reason, hazard=None):
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"INSERT INTO {schema}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+            "stress_rule, mtb_only, bike_access_reason, hazard) VALUES (%s, 0, "
+            "ST_GeomFromText('LINESTRING(-81.95 37.62, -81.94 37.62)', 4326), 2, 'test', "
+            "%s, %s, %s)",
+            [way, reason is not None, reason, hazard],
+        )
+
+
+def _swap_in(live, *reasons):
+    """Another table under the live name, as a map swap leaves it."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT %s::regclass::oid", [f"{live}.segment"])
+        older = f"segment_{cursor.fetchone()[0]}"
+        cursor.execute(f"ALTER TABLE {live}.segment RENAME TO {older}")
+        cursor.execute(f"CREATE TABLE {live}.segment (LIKE {live}.{older} INCLUDING DEFAULTS)")
+    for way, reason in enumerate(reasons):
+        _add(live, way, reason)
+
+
+@pytest.mark.django_db
+def test_on_a_map_that_marks_none_every_search_is_sent_as_asked(live_map, monkeypatch):
+    from core import routing
+
+    for endpoint in sorted(routing.ATV_SEARCHES):
+        assert _sent(monkeypatch, "mtb", endpoint, ASKED) == ASKED
+        with routing.atv_trails(True):
+            assert _sent(monkeypatch, "mtb", endpoint, ASKED) == ASKED
+
+
+@pytest.mark.django_db
+def test_a_swap_and_a_rollback_are_followed_and_the_rows_read_once_a_table(live_map, monkeypatch):
+    from core import routing
+
+    assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+    _swap_in(live_map, None, "atv")
+    with CaptureQueriesContext(connection) as queries:
+        for _ in range(5):
+            sent = _sent(monkeypatch, "mtb", "route", ASKED)
+            assert sent["costing_options"]["bicycle"]["exclude_tolls"] is True
+            assert all(p["search_filter"] == {"exclude_toll": True} for p in sent["locations"])
+    assert len([q for q in queries if "'atv'" in q["sql"]]) == 1
+    with routing.atv_trails(True):
+        assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+    _swap_in(live_map, None, "mtb")
+    assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+
+
+@pytest.mark.django_db
+def test_a_graph_too_old_to_mark_them_is_known_by_its_build_with_no_look(live_map, monkeypatch):
+    """The look can run out of time on a cold table, and then keeps off toll edges: on a graph
+    whose toll edges are real tolls, that would shut Sanibel."""
+    from core import routing
+    from core.models import ValhallaUpstream
+
+    _swap_in(live_map, "atv")
+    monkeypatch.setattr(routing, "ATV_LOOK_S", 0.0)
+    row = ValhallaUpstream.objects.create(variant="mtb", build_id="20261223T101817Z")
+    with CaptureQueriesContext(connection) as queries:
+        assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+    assert len(queries) == 1
+    monkeypatch.undo()
+    monkeypatch.setattr(routing, "_atv_tables", {})
+    row.build_id = "20261228T100000Z"
+    row.save()
+    assert _sent(monkeypatch, "mtb", "route", ASKED) != ASKED
+
+
+@pytest.mark.django_db
+def test_no_table_or_no_column_marks_none(live_map, monkeypatch):
+    _swap_in(live_map, "atv")
+    with connection.cursor() as cursor:
+        cursor.execute(f"ALTER TABLE {live_map}.segment DROP COLUMN bike_access_reason")
+    assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+    with connection.cursor() as cursor:
+        cursor.execute(f"DROP TABLE {live_map}.segment CASCADE")
+    assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+
+
+@pytest.mark.django_db
+def test_a_failed_read_takes_the_last_answer_or_else_keeps_off_them(live_map, monkeypatch):
+    from core import routing, timing
+
+    def broken(schema):
+        raise DatabaseError("gone")
+
+    real = routing._read_atv_marked
+    monkeypatch.setattr(routing, "_read_atv_marked", broken)
+    recorder = timing.Timings()
+    token = timing.start(recorder)
+    try:
+        assert _sent(monkeypatch, "mtb", "route", ASKED) != ASKED
+    finally:
+        timing.stop(token)
+    # Counted, so that the answer is not kept (`route_cache.keepable`).
+    assert recorder.failures == 1
+    monkeypatch.setattr(routing, "_read_atv_marked", real)
+    assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+    monkeypatch.setattr(routing, "_read_atv_marked", broken)
+    assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+
+
+@pytest.mark.django_db
+def test_a_plan_reads_it_once_before_its_calls_and_leaves_nothing_behind(live_map, monkeypatch):
+    from core import parallel, routing
+
+    seen = []
+
+    def planned(*args):
+        # A router call on the pool has no database of its own to ask.
+        with CaptureQueriesContext(connection) as queries:
+            _sent(monkeypatch, "mtb", "route", ASKED)
+        seen.append((routing._plan_atv_marked.get(), len(queries)))
+        seen.append(parallel.submit(routing._plan_atv_marked.get).result())
+        return {}
+
+    monkeypatch.setattr(routing, "_plan_with_memo", planned)
+    _swap_in(live_map, "atv")
+    points = [[-81.95, 37.62], [-81.94, 37.62]]
+    routing.plan(points, "mountain-bike")
+    # A ride on the Mountain Bike graph by its trail level.
+    routing.plan(points, "trailmaxxing", dials=routing.Dials(easy_mtb=True, mtb_level=3))
+    assert seen == [(True, 0), True] * 2
+    assert routing._plan_atv_marked.get() is None
