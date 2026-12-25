@@ -11,7 +11,7 @@ import type { RouteResponse } from "../lib/api.ts";
 import type { LonLat } from "../lib/geo.ts";
 import { maxPointsFor } from "../lib/tripStops.ts";
 import { YOUR_LOCATION } from "../lib/appMode.ts";
-import { presetLabel, type PresetId } from "../lib/presets.ts";
+import { presetLabel, rideIdOf, type PresetId } from "../lib/presets.ts";
 import { DialsPanel } from "../DialsPanel.tsx";
 import { loopWay, loopWays, withLoopWay, type LoopView } from "../lib/loop.ts";
 import { BEST_ORDER_LABEL } from "../lib/stopOrder.ts";
@@ -606,7 +606,7 @@ export const RideSection = planScoped(function RideSection(props: RideSectionPro
   const creates = useCreateRequests();
   const presetsSection = typeCard ? <RideTypePicker key="presets" preset={preset} dials={dials} onChoose={choosePreset} go={go} card={card} /> : null;
   return (
-    <RideSettings key="presets" summary={settingsSummary(preset, dials)} spoken={settingsSummarySpoken(preset, dials)} typeCard={presetsSection} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(preset) }), shown, openSignal: creates, onDone, ask, end, onUpdate, short: card ? settingsShort(preset, dials) : undefined } : undefined}>
+    <RideSettings key="presets" summary={settingsSummary(preset, dials)} spoken={settingsSummarySpoken(preset, dials)} typeCard={presetsSection} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(rideIdOf(preset, dials)) }), shown, openSignal: creates, onDone, ask, end, onUpdate, short: card ? settingsShort(preset, dials) : undefined } : undefined}>
       {/* Create custom's name first, then the settings it names (intuitiveness review, Stephen 2026-11-21). */}
       {popout && <SaveOwnRideType preset={preset} dials={dials} matching={matching} create onSaid={onSaid} />}
       <DialsPanel

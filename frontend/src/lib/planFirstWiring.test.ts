@@ -65,7 +65,7 @@ test("in Plan a station or a transit option is an edit like any other: it marks 
   // Avoid stairs too (2026-11-02), where the ride type sends it.
   // Run's pace too (2026-11-02), on a run.
   assert.match(app, /const \{ closuresNow: _now, ice: _ice, \.\.\.keyed \} = planDials;\s*const run = runs\(preset\);\s*return JSON\.stringify\(\{ \.\.\.keyed, stairs: \(twoPointsOnly\(preset\) \|\| run\) && avoidStairs, \.\.\.\(run \? \{ pace: runPace \} : \{\}\) \}\);/);
-  assert.match(app, /pins: stationPins, transitPick \}/);
+  assert.match(app, /pins: stationPins, transitPick, iceMode \}/);
   // No exception lets them route at once: only the Route button, or going back to the drawn plan.
   assert.doesNotMatch(app, /if \(planFirst && !pressed[^\n]*samePlan/);
   assert.match(app, /const backToDrawn = answer === null && drawnRef\.current !== null && !planChanged\(drawnRef\.current, points, preset, planKey\);/);

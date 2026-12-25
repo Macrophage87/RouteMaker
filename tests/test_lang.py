@@ -16,6 +16,7 @@ from core import (
     route_hazards,
     routing,
     trail_words,
+    transit,
     workzones,
 )
 from routemaker import avoid_junctions, hazards, lang, steep_grades
@@ -88,6 +89,7 @@ def built_keys() -> set[str]:
     keys |= set(steep_grades._STEEP_WORDS.values())
     keys |= {f"{avoid_junctions.NOUN} ahead at {{where}}", avoid_junctions.PLEA}
     keys.add(routing.NOT_PUBLIC_NOTE)
+    keys |= set(transit.ebike_rules().values())
     keys |= set(routing.RESTRICTED_NOTES.values())
     keys.add(mass_rails.RAIL_STREET_NOTE)
     keys.add(fit_round.UNMAPPED_WORDS)

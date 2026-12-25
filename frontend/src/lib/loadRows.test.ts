@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { ImportNote } from "./gpxPlan.ts";
+import type { PresetId } from "./presets.ts";
 import { archivedLink, dateFact, findRows, foldTrips, gpxRideTypes, gpxStartRide, hideTrip, keptFacts, loadRows, moreOfTrip, withTag, type Fact } from "./loadRows.ts";
 import { LANGUAGES, loadLanguage, setLanguageForTest, type Language } from "./i18n.ts";
 import type { KeptRoute } from "./offlineRoutes.ts";
@@ -26,6 +28,8 @@ test("a row's facts: the ride type unless Everyday, and GPX and Fixed as words",
   const facts = (more: Partial<SavedSummary>) => loadRows([{ ...saved, ...more }], [], false, [], NOW)[0].facts.slice(1, -1);
   assert.deepEqual(facts({ figures: { sketch: null, climb_m: 100, quiet_pct: 91 } as never }), [{ shown: "↑328 ft", said: "328 ft climb" }, { shown: "91% quiet" }]);
   assert.equal(line(facts({ preset: "gravel" })), "Gravel");
+  assert.equal(line(facts({ preset: "bikeshare", ebike: true })), "Bikeshare e-bike");
+  assert.equal(line(facts({ preset: "cargo", ebike: true })), "Cargo", "it has no e-bike type of its own");
   assert.equal(line(facts({ source: "gpx", fixed: true })), "GPX · Fixed");
 });
 
@@ -157,6 +161,14 @@ test("Open GPX file offers every ride type but the transit ones, starting on the
   assert.ok(!ids.includes("bike-transit") && !ids.includes("bikeshare-transit"));
   assert.equal(gpxStartRide("trailmaxxing"), "trailmaxxing");
   assert.equal(gpxStartRide("bike-transit"), "default");
+  const file = (preset: PresetId | null, dials: object = {}, notes: ImportNote[] = []) => ({ preset, dials, notes });
+  assert.equal(gpxStartRide("trailmaxxing", [file(null), file(null)]), "trailmaxxing", "files from elsewhere");
+  assert.equal(gpxStartRide("trailmaxxing", [file("cargo"), file("cargo")]), "cargo");
+  assert.equal(gpxStartRide("trailmaxxing", [file("cargo"), file(null)]), "trailmaxxing", "not one ride type for them all");
+  // On these the file's own line is not followed: planned from the points, or for Rebalance the start alone.
+  for (const id of ["rebalance", "bikeshare", "bike-transit", "bikeshare-transit"] as const) assert.equal(gpxStartRide("trailmaxxing", [file(id)]), "trailmaxxing", id);
+  assert.equal(gpxStartRide("trailmaxxing", [file("cargo", { loop: true })]), "trailmaxxing", "a loop");
+  assert.equal(gpxStartRide("trailmaxxing", [file("default", {}, [{ kind: "preset-gone", id: "rocket" }])]), "trailmaxxing", "no longer offered");
 });
 
 // ---- Tags and archive (the owner, 2026-11-07: "Put an 'archive' button on the view") ----

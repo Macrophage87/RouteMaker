@@ -2,20 +2,17 @@
 // "instead have a popout that has all these options and explains things more").
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PRESETS, type PresetId } from "./presets.ts";
+import { RIDES, type RideId } from "./presets.ts";
 import { RideTypeCards } from "./rideTypeCards.ts";
 import { filterRideGroups } from "./rideTypeGroups.ts";
 
-const src = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
-
-const render = (ids: readonly PresetId[], preset: PresetId) =>
+const render = (ids: readonly RideId[], preset: RideId) =>
   renderToStaticMarkup(createElement(RideTypeCards, { ids, preset, onPick: () => {}, idPrefix: "t" }));
 
 test("every ride type has one short plain sentence, shorter than its full description", () => {
-  for (const option of PRESETS) {
+  for (const option of RIDES) {
     const summary = option.summary;
     assert.ok(summary.length > 0 && summary.length <= 50, `${option.id}: ${summary.length} characters`);
     assert.match(summary, /^[A-Z][^.!?;()]*\.$/, `${option.id}: one sentence, no asides`);
@@ -56,5 +53,4 @@ test("a name with emoji is said by its spoken name, with no drawn icon beside it
 test("the search finds a ride type by the words its card shows", () => {
   const found = filterRideGroups("parade pace").flatMap((g) => g.ids);
   assert.ok(found.includes("mass-ride"));
-  assert.match(src("./rideTypeGroups.ts"), /\$\{option\.summary\}/);
 });

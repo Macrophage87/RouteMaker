@@ -1,8 +1,8 @@
 # trolley-trail-north: Bethesda Trolley Trail north: a crossing then a right onto the trail, forks that keep to it
 
 ## The cues Ride made
-    38 m  #0 right Woodmont Ave: Right onto Woodmont Avenue, then immediately left onto Saint Elmo Avenue.
-    55 m  #1 left Saint Elmo Ave (joined): Left onto Saint Elmo Avenue.
+    38 m  #0 right Woodmont Ave: Right onto Woodmont Avenue, then immediately sharp left onto Saint Elmo Avenue.
+    55 m  #1 left Saint Elmo Ave (joined): Sharp left onto Saint Elmo Avenue.
    182 m  #2 right Norfolk Ave: Right onto Norfolk Avenue.
    509 m  #3 left unnamed Rd: Cross the road, then right onto Bethesda Trolley Trail.
    517 m  #4 right Bethesda Trolley Trl (joined): Right onto Bethesda Trolley Trail.
@@ -22,7 +22,7 @@
   4017 m  #18 end: The end of the route.
 
 ## trolley-trail-north at 8 mph, steady
-    0 s      0 m  #0 right Woodmont Ave prepare: "In 120 feet, right onto Woodmont Avenue, then immediately left onto Saint Elmo Avenue." -> said
+    0 s      0 m  #0 right Woodmont Ave prepare: "In 120 feet, right onto Woodmont Avenue, then immediately sharp left onto Saint Elmo Avenue." -> said, cut 6.7 s in
     7 s     25 m  #0 right Woodmont Ave now (urgent): "Right now onto Woodmont Avenue." -> said
    11 s     39 m  #1 left Saint Elmo Ave now (urgent): "Left now onto Saint Elmo Avenue." -> said
    12 s     43 m  #2 right Norfolk Ave advance: "In 450 feet, right onto Norfolk Avenue." -> held 1.8 s
@@ -61,10 +61,10 @@
  1080 s   3862 m  #17 right Balfour Ct advance: "In 500 feet, right onto Balfour Court." -> said
  1109 s   3966 m  #17 right Balfour Ct prepare: "In 140 feet, right onto Balfour Court." -> said
  1117 s   3995 m  #17 right Balfour Ct now (urgent): "Right now onto Balfour Court." -> said
- 1118 s   3998 m  #18 end arrive (urgent): "You have arrived at the end of the route." -> held 1.6 s
+ 1122 s   4013 m  #18 end arrive (urgent): "You have arrived at the end of the route." -> said
 
 ## trolley-trail-north at 12 mph, steady
-    0 s      0 m  #0 right Woodmont Ave prepare: "In 120 feet, right onto Woodmont Avenue, then immediately left onto Saint Elmo Avenue." -> said, cut 4.7 s in
+    0 s      0 m  #0 right Woodmont Ave prepare: "In 120 feet, right onto Woodmont Avenue, then immediately sharp left onto Saint Elmo Avenue." -> said, cut 4.7 s in
     5 s     27 m  #0 right Woodmont Ave now (urgent): "Right now onto Woodmont Avenue." -> said
     8 s     43 m  #1 left Saint Elmo Ave now (urgent): "Left now onto Saint Elmo Avenue." -> said
     9 s     48 m  #2 right Norfolk Ave advance: "In 450 feet, right onto Norfolk Avenue." -> held 1.8 s, as "In 400 feet, right onto Norfolk Avenue."
@@ -103,10 +103,10 @@
   720 s   3862 m  #17 right Balfour Ct advance: "In 500 feet, right onto Balfour Court." -> said
   738 s   3959 m  #17 right Balfour Ct prepare: "In 170 feet, right onto Balfour Court." -> said
   745 s   3997 m  #17 right Balfour Ct now (urgent): "Right now onto Balfour Court." -> said
-  746 s   4002 m  #18 end arrive (urgent): "You have arrived at the end of the route." -> held 1.6 s
+  748 s   4013 m  #18 end arrive (urgent): "You have arrived at the end of the route." -> said
 
 ## trolley-trail-north at 18 mph, steady
-    0 s      0 m  #0 right Woodmont Ave prepare: "In 120 feet, right onto Woodmont Avenue, then immediately left onto Saint Elmo Avenue." -> said, cut 2.7 s in
+    0 s      0 m  #0 right Woodmont Ave prepare: "In 120 feet, right onto Woodmont Avenue, then immediately sharp left onto Saint Elmo Avenue." -> said, cut 2.7 s in
     3 s     24 m  #0 right Woodmont Ave now (urgent): "Right now onto Woodmont Avenue." -> said
     7 s     56 m  #1 left Saint Elmo Ave now (urgent): "Left now onto Saint Elmo Avenue." -> said
     8 s     64 m  #2 right Norfolk Ave advance: "In 400 feet, right onto Norfolk Avenue." -> held 1.8 s, as "In 350 feet, right onto Norfolk Avenue."
@@ -145,10 +145,10 @@
   477 s   3838 m  #17 right Balfour Ct advance: "In 600 feet, right onto Balfour Court." -> held 1.6 s, as "In 500 feet, right onto Balfour Court."
   489 s   3935 m  #17 right Balfour Ct prepare: "In 250 feet, right onto Balfour Court." -> said
   497 s   3999 m  #17 right Balfour Ct now (urgent): "Right now onto Balfour Court." -> said
-  498 s   4007 m  #18 end arrive (urgent): "You have arrived at the end of the route." -> held 1.6 s
+  499 s   4015 m  #18 end arrive (urgent): "You have arrived at the end of the route." -> held 0.6 s
 
 ## trolley-trail-north at 12 mph, missed-turn
-    0 s      0 m  #0 right Woodmont Ave prepare: "In 120 feet, right onto Woodmont Avenue, then immediately left onto Saint Elmo Avenue." -> said, cut 4.7 s in
+    0 s      0 m  #0 right Woodmont Ave prepare: "In 120 feet, right onto Woodmont Avenue, then immediately sharp left onto Saint Elmo Avenue." -> said, cut 4.7 s in
     5 s     27 m  #0 right Woodmont Ave now (urgent): "Right now onto Woodmont Avenue." -> said
     8 s     43 m  #1 left Saint Elmo Ave now (urgent): "Left now onto Saint Elmo Avenue." -> said
     9 s     48 m  #2 right Norfolk Ave advance: "In 450 feet, right onto Norfolk Avenue." -> held 1.8 s, as "In 400 feet, right onto Norfolk Avenue."
@@ -174,7 +174,7 @@
   off route said 232 m past the missed turn
 
 ## trolley-trail-north at 12 mph, weak-gps
-    0 s      0 m  #0 right Woodmont Ave prepare: "In 120 feet, right onto Woodmont Avenue, then immediately left onto Saint Elmo Avenue." -> said, cut 4.7 s in
+    0 s      0 m  #0 right Woodmont Ave prepare: "In 120 feet, right onto Woodmont Avenue, then immediately sharp left onto Saint Elmo Avenue." -> said, cut 4.7 s in
     5 s     27 m  #0 right Woodmont Ave now (urgent): "Right now onto Woodmont Avenue." -> said
     8 s     43 m  #1 left Saint Elmo Ave now (urgent): "Left now onto Saint Elmo Avenue." -> said
     9 s     48 m  #2 right Norfolk Ave advance: "In 450 feet, right onto Norfolk Avenue." -> held 1.8 s, as "In 400 feet, right onto Norfolk Avenue."
@@ -213,4 +213,4 @@
   720 s   3862 m  #17 right Balfour Ct advance: "In 500 feet, right onto Balfour Court." -> said
   738 s   3959 m  #17 right Balfour Ct prepare: "In 170 feet, right onto Balfour Court." -> said
   745 s   3997 m  #17 right Balfour Ct now (urgent): "Right now onto Balfour Court." -> said
-  746 s   4002 m  #18 end arrive (urgent): "You have arrived at the end of the route." -> held 1.6 s
+  748 s   4013 m  #18 end arrive (urgent): "You have arrived at the end of the route." -> said

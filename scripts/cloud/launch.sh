@@ -956,7 +956,8 @@ else
 			die "box-rebuild.sh already runs on the box $instance: another run is using it. Wait for it, or follow it with --attach" ;;
 		*)
 			why=$(grep -m1 ' FAIL' <<<"$out" | sed 's/^[A-Za-z]*[[:space:]]*//' || true)
-			said=$(grep '^box-rebuild: \|^box-preflight-failed' <<<"$out" | tail -n1 || true)
+			said=$(grep '^box-rebuild: ' <<<"$out" | tail -n1 || true)
+			[ -n "$said" ] || said=$(grep -m1 '^box-preflight-failed' <<<"$out" || true)
 			die "the box's own checks failed: ${why:-${out%%$'\n'*}}${said:+; $said}. Nothing was started there. Fix that, then: $(resume)" ;;
 	esac
 fi
@@ -1209,7 +1210,7 @@ stop_box
 unrated=""
 if [ "$rate" = 1 ]; then
 	if sums=$(net aws_s3 cp "$url/out/SHA256SUMS" - 2>/dev/null); then
-		for f in ways-to-rate.jsonl.gz groups-to-rate.jsonl.gz to-rate-summary.json \
+		for f in ways-to-rate.jsonl.gz other-roads.jsonl.gz groups-to-rate.jsonl.gz to-rate-summary.json \
 			junctions-to-rate.jsonl.gz junction-nodes.tsv; do
 			grep -q " $f\$" <<<"$sums" || unrated+=" $f"
 		done

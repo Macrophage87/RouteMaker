@@ -109,7 +109,7 @@ test("at the stop, one press plans the rest from where the rider is and rides it
   assert.match(app, /onNextLeg=\{tripStopsLeft\.current \? nextLeg : undefined\}/);
   assert.match(app, /const points = nextLegPoints\(left, riderAt\);/);
   // Bikeshare: the start's chosen pick-up is not the stop's; the end's chosen drop-off stays (v0.22.0).
-  assert.match(app, /const legDials = withStations\(planDials, \{ dropoff: stationChoice\.dropoff \}\);\s*const result = await requestRoute\(points, left\.preset, \{ dials: rideNowDials\(legDials\), keepBike: true \}\);/);
+  assert.match(app, /const legDials = withStations\(planDials, \{ dropoff: stationChoice\.dropoff \}\);\s*const result = await requestRoute\(points, left\.preset, \{ dials: \{ \.\.\.rideNowDials\(legDials\), avoidStations: brokenDocks\.current \}, keepBike: true \}\);/);
   assert.match(app, /tripStopsLeft\.current = null;\s*beginRide\(ridePrefs, false, \{ route: result\.route, points \}\);/);
   // Shown once the trip to the stop is done, every walk and train followed: RideTransitParts.test.tsx.
 });

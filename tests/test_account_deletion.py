@@ -266,6 +266,11 @@ NOT_A_RIDERS_OWN = {
     "closure_reject",
     "closure_end",
     "closure_extend",
+    # manage.py spot_fix, run by the owner on the server (core/spot_fix.py)
+    "spot_fix",
+    "spot_fix_undo",
+    "change",
+    "delete",
     # signed out: the row names no account
     "stress_suggest_signed_out",
 }

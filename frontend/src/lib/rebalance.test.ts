@@ -31,12 +31,8 @@ test("it is a Transportation ride type (P3), and the search finds it by its desc
   const transportation = RIDE_GROUPS.find((g) => g.id === "transportation");
   assert.ok(transportation?.ids.includes("rebalance"));
   assert.ok(!RIDE_GROUPS.find((g) => g.id === "adventure")?.ids.includes("rebalance"));
-  for (const query of ["rebalance", "crowded", "reward points"]) {
-    assert.deepEqual(
-      filterRideGroups(query).map((g) => [g.id, [...g.ids]]),
-      [["transportation", ["rebalance"]]],
-      query,
-    );
+  for (const [query, found] of [["rebalance", ["rebalance", "rebalance:ebike"]], ["crowded", ["rebalance"]], ["reward points", ["rebalance"]]] as const) {
+    assert.deepEqual(filterRideGroups(query).map((g) => [g.id, [...g.ids]]), [["transportation", [...found]]], query);
   }
 });
 

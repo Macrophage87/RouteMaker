@@ -537,7 +537,7 @@ def test_write_segments_writes_the_access_reason_and_side_path_name(tmp_path, mo
             return len(written)
 
     monkeypatch.setattr(run_module.writers, "SegmentWriter", Recorder)
-    for name in ("derive_trail_runs", "derive_calm_runs", "derive_roadside"):
+    for name in ("derive_trail_runs", "derive_blazes", "derive_calm_runs", "derive_roadside"):
         monkeypatch.setattr(run_module.trail_routes, name, lambda schema: None)
     monkeypatch.setattr(run_module.trail_routes, "mtb_level_counts", lambda schema: {})
     monkeypatch.setattr(run_module.trail_routes, "mtb_name_counts", lambda schema: (0, 0))

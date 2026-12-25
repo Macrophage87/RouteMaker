@@ -880,14 +880,22 @@ export function roadLabelField(base) {
   return ["case", ["any", ["==", ["get", "kind"], "path"], ["has", "script"]], base, rideRoadLabelField()];
 }
 
-/** The street names' paint, plain or with the accessibility switch on, on the light map or the dark. A path's name
- *  (the base map's `path` kind, named from zoom 15) is in the trail names' purple (TRAIL_LABEL), so a trail reads as
- *  one at every zoom. */
+/** The blazed trails the tiles on the map name, each color's names ({ orange: ["Orange Trail"] }; lib/blazeNames.ts). */
+let blazedPaths = {};
+export const setBlazedPaths = (names) => void (blazedPaths = names);
+/** The blaze of a base map path, whose own tiles have none, by its name; "" for none. */
+const pathBlaze = () => ["match", ["case", ["==", ["get", "kind"], "path"], ["coalesce", ["get", "name"], ""], ""], ...Object.entries(blazedPaths).flatMap(([blaze, names]) => [names, blaze]), ""];
+
+/** The street names' paint, plain or with the accessibility switch on, on the light map or the dark. The base map names
+ *  every path too from zoom 15 (its `path` kind): a blazed trail's in its blaze, as our own trail names are, so a trail
+ *  reads as one (Stephen, 2026-12-25: "It mixes blaze colors and black"). */
 export function roadLabelPaint(strong = accessibilityOn(), dark = darkMapOn()) {
   const street = dark ? (strong ? ROAD_LABEL.darkStrongColor : ROAD_LABEL.darkColor) : strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color;
+  const halo = dark ? ROAD_LABEL.darkHalo : ROAD_LABEL.halo;
+  const blazed = Object.keys(blazedPaths).length > 0;
   return {
-    "text-color": ["case", ["==", ["get", "kind"], "path"], trailLabelColor(strong, dark), street],
-    "text-halo-color": dark ? ROAD_LABEL.darkHalo : ROAD_LABEL.halo,
+    "text-color": blazed ? blazeTextColor(street, dark, pathBlaze()) : street,
+    "text-halo-color": blazed ? blazeHaloColor(halo, dark, pathBlaze()) : halo,
     "text-halo-width": strong ? ROAD_LABEL.strongHaloWidth : ROAD_LABEL.haloWidth,
     "text-halo-blur": ROAD_LABEL.haloBlur,
   };
@@ -968,6 +976,12 @@ export function townLabelSize(town, largeTownRank) {
   const isLarge = [">=", ["coalesce", ["get", "population_rank"], 0], largeTownRank];
   return ["interpolate", ["linear"], ["zoom"], ...zooms.flatMap((zoom) => [zoom, ["case", isLarge, at(large, zoom), at(small, zoom)]])];
 }
+
+/**
+ * Restrooms and drinking water come only from the Water and restrooms layer (lib/waterRestrooms.ts), which leaves out
+ * private ones (the owner, 2026-12-25). The base map draws every one mapped, golf clubs' too, with that layer off or on.
+ */
+const NOT_OUR_KINDS = ["!", ["in", ["get", "kind"], ["literal", ["toilets", "drinking_water"]]]];
 
 /** A place name layer's paint (PLACE_LABEL), plain or with the accessibility switch on, on the light map or the dark. */
 export function placeLabelPaint(id, strong = accessibilityOn(), dark = darkMapOn()) {
@@ -1166,7 +1180,7 @@ export function withClearRoadLabels(layers, strong = accessibilityOn(), dark = f
         paint: { ...layer.paint, ...placeLabelPaint(layer.id, strong, dark) },
       };
     }
-    if (layer.id === "pois") return clearOtherLabel({ ...layer, filter: ["all", layer.filter ?? true, ["!", PARK_NAME_FILTER]] }, dark);
+    if (layer.id === "pois") return clearOtherLabel({ ...layer, filter: ["all", layer.filter ?? true, ["!", PARK_NAME_FILTER], NOT_OUR_KINDS] }, dark);
     if (OTHER_LABEL_LAYER_IDS.includes(layer.id)) return clearOtherLabel(layer, dark);
     return layer;
   });
@@ -1254,9 +1268,9 @@ export function parkNameLayer(source, dark = false) {
  * the owner's "and the major corridors" (2026-10-23), a way of the top popular class carries its corridor's name
  * (Q Street, the 15th Street lane) in the same field, drawn the same way. The name is
  * drawn along the line from TRAIL_LABEL_MIN_ZOOM (zoom 10 since the owner's "label the long ones"), in the
- * street names' face, size and white halo (ROAD_LABEL; 20 px and shortened in a ride, as they are) but in the
- * purple of the off-road path's rails (FACILITIES, `path`): 10.9:1 on the halo, near-black purple (15.2:1) with the
- * accessibility switch. From zoom 15 the base map names every path too, in the same purple (roadLabelPaint). The
+ * street names' face, size and white halo (ROAD_LABEL; 20 px and shortened in a ride, as they are), in the trail's
+ * blaze color or the street names' own (TRAIL_LABEL). From zoom 15 the base map names every path too, in the
+ * same colors (roadLabelPaint). The
  * name is on the canvas, out of a screen reader's reach; the road panel says it.
  *
  * MORE OF THEM. The owner, 2026-11-04, of the route numbers: "they aren't really that important. They are mostly roads
@@ -1341,16 +1355,16 @@ export const BLAZE_LABEL = {
   lightHalo: "#d6d3d1",
 };
 
-/** A name's color: its blaze's shade (BLAZE_LABEL), else `fallback`, the name's own color or expression. */
-export function blazeTextColor(fallback, dark = false) {
+/** A name's color: its `blaze`'s shade (BLAZE_LABEL), else `fallback`, the name's own color or expression. */
+export function blazeTextColor(fallback, dark = false, blaze = ["get", "blaze"]) {
   const shades = dark ? BLAZE_LABEL.dark : BLAZE_LABEL.light;
-  return ["match", ["get", "blaze"], ...Object.entries(shades).flat(), fallback];
+  return ["match", blaze, ...Object.entries(shades).flat(), fallback];
 }
 
 /** A name's halo: `halo`, the dark one under a light blaze on the light map, the light one under black on the dark. */
-export function blazeHaloColor(halo, dark = false) {
-  if (dark) return ["match", ["get", "blaze"], "black", BLAZE_LABEL.lightHalo, halo];
-  return ["match", ["get", "blaze"], BLAZE_LABEL.lightBlazes, BLAZE_LABEL.darkHalo, halo];
+export function blazeHaloColor(halo, dark = false, blaze = ["get", "blaze"]) {
+  if (dark) return ["match", blaze, "black", BLAZE_LABEL.lightHalo, halo];
+  return ["match", blaze, BLAZE_LABEL.lightBlazes, BLAZE_LABEL.darkHalo, halo];
 }
 
 /** The trail names' paint, plain or with the accessibility switch on, on the street names' halo for the map. */

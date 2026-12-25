@@ -1310,19 +1310,27 @@ def parting_points(line, standard) -> list[float]:
     return [start for start, _end, _p in parting_spans(line, standard)]
 
 
+# How far on along the standard way a closure may begin and still be said where the route
+# parts from it. Further, the rider sees no closure there and the words only puzzle: a route
+# that left the standard way 4 km short of one said so at a corner with nothing closed. The
+# plan's list of closures has it either way. Our default, unmeasured.
+PARTING_NEAR_M = 500.0
+
+
 def closure_partings(line, standard, passages) -> list[tuple[float, rules.Zone]]:
     """Where `line` (the detour) leaves `standard` for a closure it goes round, and that
     closure: each stretch of the standard way off the detour that runs along one of
     `passages` (the closures on the standard way), placed on the detour where the two
     part. A stretch with no closure on it (a route that differs for another reason) has
-    none."""
+    none, nor one whose closure begins more than PARTING_NEAR_M on."""
     if len(line) < 2 or len(standard) < 2:
         return []
     lat0 = line[0][1]
     grid = _cells(_walk(line, lat0))
     out = []
     for start, end, point in parting_spans(standard, line, lat0):
-        zone = next((p.zone for p in passages if p.from_m < end and p.to_m > start), None)
+        near = min(end, start + PARTING_NEAR_M)
+        zone = next((p.zone for p in passages if p.from_m < near and p.to_m > start), None)
         if zone is None:
             continue
         found = _nearest(grid, point, PARTED_M + _STEP_M)
@@ -1342,22 +1350,23 @@ def _entry(
     note: str = "",
     at_m: float | None = None,
     zone: rules.Zone | None = None,
+    said: str | None = None,
 ) -> dict:
     """A description entry (`routemaker.describe`'s shape), kind "workzone": a zone on
     the route at its metres scaled to the router's length, or, with no passage, a line
     at the start (the feeds that could not be read, a notice to check), or at `at_m`
     with `text`: where the route leaves the standard way for a closure, `zone` (v0.8.2).
     A zone's sentence is short, as Ride says it; its source and until when are its
-    `citation`, shown in small text and never read out (the owner, 2026-10-17)."""
+    `citation`, shown in small text and never read out (the owner, 2026-10-17). `said` is its
+    sentence where it is not `rules.heads_up`'s."""
     at = (at_m or 0.0) if passage is None else passage.from_m * scale
     to = at if passage is None else passage.to_m * scale
     if passage is not None:
         zone = passage.zone
-    said = text
     cited = None
     if zone is not None:
         if passage is not None:
-            said = rules.heads_up(zone)
+            text = said or rules.heads_up(zone)
         cited = rules.citation(zone) + (t(note) if note else "")
         cited += stale_note(zone.source) if stale else ""
     return {
@@ -1366,7 +1375,7 @@ def _entry(
         "to_m": round(to),
         "from_mi": round(at / 1609.344, 2),
         "to_mi": round(to / 1609.344, 2),
-        "street": None if zone is None else zone.road,
+        "street": None if zone is None else rules.said_road(zone),
         "tier": None,
         "facility": None,
         "turn": None,
@@ -1374,7 +1383,7 @@ def _entry(
         "via": None,
         "group": None,
         "surface": None,
-        "text": said,
+        "text": text,
         "text_lanes_hidden": None,
         "citation": cited,
     }
@@ -1571,6 +1580,7 @@ def closure_row(
         "url": zone.url or rules.SOURCE_LINKS.get(zone.source),
         "kind": zone.kind,
         "severity": "amber" if zone.kind == rules.LANE else "red",
+        "winter": zone.winter,
         "title": _possible_title(zone) if effect == rules.POSSIBLE else zone.title or _title(zone),
         "road": zone.road,
         "when_text": rules.when_text(zone, now, future, possible=effect == rules.POSSIBLE),
@@ -1601,8 +1611,8 @@ def closure_row(
 
 # The kinds drawn with no route: the route map's, and a rideable work zone (orange).
 AREA_KINDS = (*MAP_KINDS, rules.PENALTY)
-# At most this many in one view (each is a marker a keyboard reaches): red first, then
-# nearest the view's middle.
+# At most this many in one view (each is a marker a keyboard reaches): red first, winter
+# closures after the rest in force, then nearest the view's middle.
 AREA_MOST = 60
 # The largest view asked about, degrees (about 21 by 21 mi here).
 AREA_MAX_LON = 0.4
@@ -1685,6 +1695,7 @@ def area_rows(box, permits: bool = False, now: datetime | None = None) -> list[d
     rows.sort(
         key=lambda r: (
             r["effect"] == rules.POSSIBLE,
+            r["winter"],  # last of those in force, as the map hides them zoomed out
             r["severity"] != "red",
             (r["point"][0] - cx) ** 2 + (r["point"][1] - cy) ** 2,
             r["id"],
@@ -1809,8 +1820,19 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
             return MAY_APPLY_NOTE
         return ""
 
+    def words(zone: rules.Zone) -> str:
+        if zone.zone_id in bypassed or zone.zone_id in uncertain:
+            return rules.heads_up(zone)
+        return rules.on_it_words(zone, plan.on_foot)
+
     added = [
-        _entry(p, scale, stale=plan.status.get(p.zone.source) == STALE, note=note(p.zone))
+        _entry(
+            p,
+            scale,
+            stale=plan.status.get(p.zone.source) == STALE,
+            note=note(p.zone),
+            said=words(p.zone),
+        )
         for p in passages
     ]
     # Where this route leaves the standard way for a closure it goes round (v0.8.2): "Going
