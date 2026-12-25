@@ -8151,13 +8151,13 @@ def _later_asked(request, body: RouteIn) -> bool:
     )
 
 
-@route_cache.reads_approvals_once
 def _atv_open(body: RouteIn) -> bool:
     """Mountain Bike's "ATV trails" switch, as asked: on for that ride type alone
     (`routing.atv_trails`). Off on every other, whatever is sent."""
     return bool(body.atv_trails) and body.preset == presets.MOUNTAIN_BIKE
 
 
+@route_cache.reads_approvals_once
 def _planned(body: RouteIn, dials, started: float | None, *args, **kwargs) -> dict:
     """`_planned_here` with the rider's "ATV trails" switch (`_atv_open`; the owner, 2026-12-24:
     "Have a switch, by default off to add atv trails too")."""

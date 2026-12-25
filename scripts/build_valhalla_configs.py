@@ -133,7 +133,7 @@ OVERRIDES: dict = {
         # The "ATV trails" switch (the owner, 2026-12-24: "Have a switch, by default off to add
         # atv trails too"): with it off, a Mountain Bike ride asks `exclude_tolls`
         # (`core.routing.atv_trails`), and lua/graph.lua makes an ATV trail the graph's only toll
-        # edge. Valhalla 3.9.1 honours that hard exclusion only where this allows it (loki warns
+        # edge. Valhalla 3.9.1 honors that hard exclusion only where this allows it (loki warns
         # 208 and is meant to drop it otherwise).
         "allow_hard_exclusions": True,
         # The default caps total perimeter at 10 km and rejects the whole request

@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "Esta rota passa por {n} perigos conhecidos: {names}. As instruções os indicam.",
   "Road hazard": "Perigo na rua",
   "dark circle": "círculo escuro",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "Paralelepípedos, trilhos na rua ou trilhas compartilhadas com quadriciclos, marcados só em uma rota. As instruções nomeiam cada um.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "Paralelepípedos, trilhos na rua ou trilhas compartilhadas com quadriciclos, marcados só em uma rota. As rotas evitam paralelepípedos e trilhos quando podem; as instruções nomeiam cada um.",
   "Route hazards key": "Legenda dos perigos da rota",
   "Place the starting point, then a stop or two along the way.": "Marque o ponto de partida e depois uma ou duas paradas pelo caminho.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "Este pedal termina onde começa, então é calculado como volta: o caminho de volta evita as ruas da ida, onde houver outro caminho.",

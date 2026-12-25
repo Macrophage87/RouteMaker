@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "이 경로는 알려진 위험 {n}곳을 지납니다: {names}. 안내에서 하나씩 알려 드립니다.",
   "Road hazard": "도로 위험",
   "dark circle": "진한 원",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "돌길, 노면 선로 또는 ATV와 함께 쓰는 트레일로, 경로 위에만 표시됩니다. 안내에서 각각 이름을 알려 줍니다.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "돌길, 노면 선로 또는 ATV와 함께 쓰는 트레일로, 경로 위에만 표시됩니다. 경로는 가능하면 돌길과 선로를 피하고, 안내에서 각각 이름을 알려 줍니다.",
   "Route hazards key": "경로 위험 범례",
   "Place the starting point, then a stop or two along the way.": "출발지를 놓고 길 중간 경유지를 한두 곳 넣으세요.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "이 라이딩은 시작한 곳에서 끝나므로 순환으로 계산합니다: 다른 길이 있으면 돌아오는 길은 가는 길을 피합니다.",

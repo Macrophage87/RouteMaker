@@ -111,7 +111,7 @@ OFFROAD_KEEPS = frozenset({trailaccess.MTB})
 # add atv trails too"): the Mountain Bike graph alone keeps it open (`mtb_graph_keeps`), marked
 # `rm:atv` (`atv_switched`) so that a ride with the switch off never enters it (the router's
 # `exclude_tolls`, `core.routing.atv_trails`), and a route on it is warned
-# (`routemaker.hazards.ATV`). It has no difficulty level: the trails' colours rate them for
+# (`routemaker.hazards.ATV`). It has no difficulty level: the trails' colors rate them for
 # ATVs, not bikes (`mtb_level` reads singletrack alone).
 MTB_ONLY = frozenset({trailaccess.MTB, singletrack.NO_BICYCLE, ATV_NO_BICYCLE})
 # The Mountain Bike graph's own closure (`pipeline.variants.Variant.MTB`): a trail mapped

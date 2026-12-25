@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "Rute ini melewati {n} bahaya yang diketahui: {names}. Petunjuk arah menyebutkannya.",
   "Road hazard": "Bahaya jalan",
   "dark circle": "lingkaran gelap",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "Batu bulat, rel di jalan, atau jalur yang dipakai bersama ATV, hanya ditandai pada rute. Petunjuk arah menyebut masing-masing.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "Batu bulat, rel di jalan, atau jalur yang dipakai bersama ATV, hanya ditandai pada rute. Rute menghindari batu bulat dan rel bila bisa; petunjuk arah menyebut masing-masing.",
   "Route hazards key": "Keterangan bahaya rute",
   "Place the starting point, then a stop or two along the way.": "Pasang titik awal, lalu satu atau dua perhentian di sepanjang jalan.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "Perjalanan ini berakhir di tempat mulainya, jadi dihitung sebagai putaran: jalan pulang menghindari jalan yang dipakai saat pergi, jika ada jalan lain.",

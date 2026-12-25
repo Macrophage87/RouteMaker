@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "این مسیر از {n} خطر شناخته‌شده می‌گذرد: {names}. راهنما درباره هر کدام هشدار می‌دهد.",
   "Road hazard": "خطر جاده",
   "dark circle": "دایره تیره",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "سنگفرش، ریل در جاده یا مسیرهای مشترک با موتورهای چهارچرخ، فقط روی مسیر علامت می‌خورد. راهنما نام هر کدام را می‌گوید.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "سنگفرش، ریل در جاده یا مسیرهای مشترک با موتورهای چهارچرخ، فقط روی مسیر علامت می‌خورد. مسیرها در صورت امکان از سنگفرش و ریل دوری می‌کنند و راهنما نام هر کدام را می‌گوید.",
   "Route hazards key": "راهنمای خطرهای مسیر",
   "Place the starting point, then a stop or two along the way.": "شروع را بگذارید، سپس یکی دو توقف در راه.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "این سواری همان‌جا که شروع شده تمام می‌شود، پس به‌صورت حلقه محاسبه می‌شود: راه برگشت، اگر راه دیگری باشد، از جاده‌های رفت دوری می‌کند.",

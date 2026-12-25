@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "Tuyến này đi qua {n} mối nguy đã biết: {names}. Chỉ đường sẽ nhắc đến từng cái.",
   "Road hazard": "Mối nguy trên đường",
   "dark circle": "vòng tròn đậm",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "Đá lát, đường ray trên đường hoặc đường mòn dùng chung với xe ATV, chỉ đánh dấu trên tuyến. Chỉ đường gọi tên từng cái.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "Đá lát, đường ray trên đường hoặc đường mòn dùng chung với xe ATV, chỉ đánh dấu trên tuyến. Tuyến tránh đá lát và đường ray khi có thể; chỉ đường gọi tên từng cái.",
   "Route hazards key": "Chú giải mối nguy trên tuyến",
   "Place the starting point, then a stop or two along the way.": "Đặt điểm bắt đầu, rồi một hai điểm dừng dọc đường.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "Chuyến này kết thúc tại nơi bắt đầu, nên được tính như một vòng: đường về tránh những con đường đã đi lượt đi nếu có lối khác.",

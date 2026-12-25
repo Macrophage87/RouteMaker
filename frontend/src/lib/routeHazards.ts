@@ -145,7 +145,7 @@ export function roadHazardsSaid(route: Partial<Pick<RouteResponse, "road_hazards
 export const ROUTE_HAZARD_KEY_NAME = t("Road hazard");
 export const ROUTE_HAZARD_KEY_SHAPE = t("dark circle");
 export const ROUTE_HAZARD_KEY_TEXT =
-  t("Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.");
+  t("Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.");
 
 /** The mark as a small inline picture: the key's swatch and the directions' symbol. Seen, not heard. */
 export function RouteHazardSwatch({ size = 16 }: { size?: number }): ReactElement {

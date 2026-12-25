@@ -118,7 +118,7 @@ def test_the_atv_reason_comes_after_the_track_rule_and_opens_on_the_mountain_bik
     # Closed when wet is still closed on the Mountain Bike graph.
     assert tc.graph_reason(Variant.MTB, ra.ATV_NO_BICYCLE, 2, set(), {2}) == tc.WET
     # A Mountain Bike trail: drawn on the trail layer, no difficulty level (the trails'
-    # colours rate them for ATVs, not bikes).
+    # colors rate them for ATVs, not bikes).
     assert nobike.mtb_only() == {2}
     assert tc.mtb_level(ra.ATV_NO_BICYCLE, {**HATFIELD_MCCOY, "mtb:scale": "2"}) is None
 
@@ -248,6 +248,39 @@ def test_off_every_path_search_on_the_mountain_bike_graph_keeps_off_them(monkeyp
     # Another costing (a walk) is held to it too.
     walk = _sent(monkeypatch, "mtb", "route", {**ASKED, "costing": "pedestrian"})
     assert walk["costing_options"]["pedestrian"] == {"exclude_tolls": True}
+
+
+def test_off_no_point_is_snapped_onto_one(monkeypatch):
+    """Valhalla 3.9.1 checks `exclude_tolls` only on a move onto a toll edge from a toll-free
+    one, so a point snapped onto an ATV trail could follow it: every point of a path search is
+    kept off them (`search_filter.exclude_toll`), with any filter it already has."""
+    from core import routing
+
+    asked = {
+        **ASKED,
+        "locations": [
+            {"lon": -81.95, "lat": 37.62, "search_filter": {"exclude_tunnel": True}},
+            {"lon": -81.94, "lat": 37.62},
+        ],
+    }
+    sent = _sent(monkeypatch, "mtb", "route", asked)
+    assert [p["search_filter"] for p in sent["locations"]] == [
+        {"exclude_tunnel": True, "exclude_toll": True},
+        {"exclude_toll": True},
+    ]
+    assert asked["locations"][0]["search_filter"] == {"exclude_tunnel": True}
+    assert "search_filter" not in asked["locations"][1]
+    matrix = {
+        "sources": [{"lon": -81.95, "lat": 37.62}],
+        "targets": [{"lon": -81.94, "lat": 37.62}],
+        "costing": "bicycle",
+    }
+    sent = _sent(monkeypatch, "mtb", "sources_to_targets", matrix)
+    for key in ("sources", "targets"):
+        assert sent[key] == [{**matrix[key][0], "search_filter": {"exclude_toll": True}}]
+    with routing.atv_trails(True):
+        assert "search_filter" not in _sent(monkeypatch, "mtb", "route", ASKED)["locations"][0]
+    assert "search_filter" not in _sent(monkeypatch, "standard", "route", ASKED)["locations"][0]
 
 
 def test_on_or_elsewhere_the_call_is_sent_as_asked(monkeypatch):

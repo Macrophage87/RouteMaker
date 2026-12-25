@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "Wout sa a pase sou {n} danje nou konnen: {names}. Direksyon yo make yo.",
   "Road hazard": "Danje sou wout",
   "dark circle": "wonn fonse",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "Pave, ray nan wout la oswa chemen pataje ak ATV, make sou yon wout sèlman. Direksyon yo nonmen chak.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "Pave, ray nan wout la oswa chemen pataje ak ATV, make sou yon wout sèlman. Wout yo evite pave ak ray lè yo kapab; direksyon yo nonmen chak.",
   "Route hazards key": "Kle danje wout",
   "Place the starting point, then a stop or two along the way.": "Mete pwen depa a, epi youn oswa de arè sou wout la.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "Woulib sa a fini kote li kòmanse, kidonk li kalkile kòm yon bouk: retou a evite wout ale a te pran, lè gen yon lòt chemen.",

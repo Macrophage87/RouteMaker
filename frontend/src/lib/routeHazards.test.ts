@@ -161,7 +161,7 @@ test("a trail shared with ATVs is marked, announced, keyed and said ahead, in ev
     "This route rides 1 known hazard: shared with ATVs and dirt bikes on Trail 12. The directions list it.",
   );
   const key = renderToStaticMarkup(createElement(RouteHazardKey));
-  assert.ok(key.includes("Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each."));
+  assert.ok(key.includes("Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each."));
   assert.equal(roadHazardWords(atv.text), "Shared with ATVs and dirt bikes on Trail 12. A trail permit may be required.");
   const entry = { kind: "hazard", from_m: 400, to_m: 900, from_mi: 0.25, to_mi: 0.56, street: "Trail 12", tier: null, facility: null, turn: null, text: "0.4 mi", kinds: ["atv"] } as DescriptionEntry;
   const said = () => rideModel(route({ description: [entry], duration_s: 300, leg_ends: [2] })).cues.find((c) => c.source === "hazard")?.rideText ?? "";

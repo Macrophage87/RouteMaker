@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "Этот маршрут проходит через известные опасности ({n}): {names}. Подсказки предупредят о каждой.",
   "Road hazard": "Опасность на дороге",
   "dark circle": "тёмный круг",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "Брусчатка, рельсы на дороге или тропы, общие с квадроциклами, отмечаются только на маршруте. Подсказки называют каждую.",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "Брусчатка, рельсы на дороге или тропы, общие с квадроциклами, отмечаются только на маршруте. Маршруты по возможности объезжают брусчатку и рельсы, а подсказки называют каждую.",
   "Route hazards key": "Легенда опасностей маршрута",
   "Place the starting point, then a stop or two along the way.": "Поставьте старт, затем одну-две остановки по пути.",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "Эта поездка заканчивается там, где начинается, поэтому строится как петля: обратный путь избегает дорог, пройденных туда, если есть другой путь.",

@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "此路线经过 {n} 处已知危险：{names}。导航会逐一提醒。",
   "Road hazard": "道路危险",
   "dark circle": "深色圆圈",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "石板路、路面轨道或与全地形车共用的步道，只在路线上标出。导航会说出每一处的名字。",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "石板路、路面轨道或与全地形车共用的步道，只在路线上标出。路线尽量避开石板路和轨道，导航会说出每一处的名字。",
   "Route hazards key": "路线危险图例",
   "Place the starting point, then a stop or two along the way.": "先放起点，再在途中加一两个途经点。",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "这次骑行在起点结束，因此按环线计算：如有别的路，回程避开去程走过的道路。",

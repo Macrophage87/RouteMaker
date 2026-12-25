@@ -9846,14 +9846,19 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   level 2; the trails' colors rate them for ATVs, not bikes), and the road panel says "shared
   with ATVs and dirt bikes". On the Mountain Bike graph it carries `rm:atv=yes`
   (`trail_closures.atv_switched`), which lua/graph.lua turns into the graph's only toll edge
-  (every other way is written toll-free; bicycle costing reads the flag for nothing else). The
-  rider's **ATV trails** switch (Plan's Ride settings, Mountain Bike only, not in Go; API
-  `atv_trails`, link `atv=1`, the connector's `atv_trails`) is off by default: then every path
-  search on that graph (`route`, `sources_to_targets`, `isochrone`) is sent with Valhalla's hard
-  `exclude_tolls` (`core.routing._atv_closed`; the routers' `allow_hard_exclusions` is on), so
-  no ride enters one, not even as a last resort. A point placed on one may still start or end
-  there: the router's snapping does not read exclusions. With the switch on they may be ridden.
-  Loop shapes, Reach and the nearest places plan with it off. Every ATV-mapped path (`restricted_areas.atv_trail`) carries the
+  (every other way is written toll-free; bicycle costing reads the flag for nothing else).
+  Shipping it takes the rebuild, a hand ship (it changes `lua/graph.lua`) and a restart of every
+  router for `valhalla/*.json`'s `allow_hard_exclusions` (docs/DEPLOYMENT.md, "A release that
+  changes `valhalla/*.json`"). The rider's **ATV trails** switch (Plan's Ride settings,
+  Mountain Bike only, not in Go; API `atv_trails`, link `atv=1`, the connector's `atv_trails`)
+  is off by default: then every path search on that graph (`route`, `optimized_route`,
+  `sources_to_targets`, `isochrone`) is sent with Valhalla's hard `exclude_tolls` and each of
+  its points with `search_filter.exclude_toll` (`core.routing._atv_closed`), so no ride enters
+  one, not even as a last resort, and no point is snapped onto one (3.9.1 checks
+  `exclude_tolls` only on a move onto a toll edge, so a point on one could otherwise follow it).
+  With the switch on they may be ridden. A link with `atv=1` opened in Go plans with it on,
+  though Go shows no switch; the hazard warning still shows. Loop shapes, Reach and the nearest
+  places plan with it off. Every ATV-mapped path (`restricted_areas.atv_trail`) carries the
   hazard kind `atv` (`routemaker.hazards.ATV`, `segment.hazard`, never priced), so a route on one
   is marked on the map, named in the directions and Ride, and listed in the connector's
   `road_hazards`: "Shared with ATVs and dirt bikes ...: a trail permit may be required." (W. Va.

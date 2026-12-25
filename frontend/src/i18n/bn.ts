@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "এই পথ {n}টি জানা বিপদের পাশ দিয়ে যায়: {names}। দিকনির্দেশ প্রতিটি নিয়ে সতর্ক করবে।",
   "Road hazard": "রাস্তার বিপদ",
   "dark circle": "গাঢ় বৃত্ত",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "পাথরের মেঝে, রাস্তায় রেললাইন বা ATV-র সাথে ভাগ করা ট্রেইল, শুধু পথে চিহ্নিত। দিকনির্দেশ প্রতিটির নাম বলে।",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "পাথরের মেঝে, রাস্তায় রেললাইন বা ATV-র সাথে ভাগ করা ট্রেইল, শুধু পথে চিহ্নিত। পথ যতটা সম্ভব পাথরের মেঝে আর রেললাইন এড়ায়; দিকনির্দেশ প্রতিটির নাম বলে।",
   "Route hazards key": "পথের বিপদের চাবি",
   "Place the starting point, then a stop or two along the way.": "শুরু রাখুন, তারপর পথে এক-দুটি থামার জায়গা।",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "এই সফর যেখানে শুরু সেখানেই শেষ, তাই লুপ হিসেবে হিসাব হয়: অন্য পথ থাকলে ফেরার পথ যাওয়ার রাস্তাগুলো এড়ায়।",

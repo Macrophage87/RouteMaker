@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "ይህ መንገድ {n} የሚታወቁ አደጋዎችን ያልፋል፦ {names}። አቅጣጫዎቹ ስለ እያንዳንዱ ያስጠነቅቃሉ።",
   "Road hazard": "የመንገድ አደጋ",
   "dark circle": "ጨለማ ክብ",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "የድንጋይ ንጣፍ፣ በመንገድ ላይ ሀዲድ ወይም ከATV ጋር የሚጋሩ መንገዶች፣ በመንገድ ላይ ብቻ ይመዘገባሉ። አቅጣጫዎች እያንዳንዱን በስም ይጠራሉ።",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "የድንጋይ ንጣፍ፣ በመንገድ ላይ ሀዲድ ወይም ከATV ጋር የሚጋሩ መንገዶች፣ በመንገድ ላይ ብቻ ይመዘገባሉ። መንገዶች ሲቻል የድንጋይ ንጣፍንና ሀዲድን ያስቀራሉ፣ አቅጣጫዎችም እያንዳንዱን በስም ይጠራሉ።",
   "Route hazards key": "የመንገድ አደጋዎች መፍቻ",
   "Place the starting point, then a stop or two along the way.": "መነሻውን ያስቀምጡ፣ ከዚያ በመንገዱ ላይ አንድ ወይም ሁለት ማቆሚያ።",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "ይህ ጉዞ በጀመረበት ያልቃል፣ ስለዚህ እንደ ዙር ይሰላል፦ የመመለሻው መንገድ ሌላ መንገድ ካለ በመሄጃው የተጠቀሙባቸውን መንገዶች ያስቀራል።",

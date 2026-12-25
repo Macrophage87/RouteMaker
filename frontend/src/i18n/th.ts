@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "เส้นทางนี้ผ่านอันตรายที่รู้จัก {n} จุด: {names} การนำทางจะเตือนทุกจุด",
   "Road hazard": "อันตรายบนถนน",
   "dark circle": "วงกลมสีเข้ม",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "พื้นหิน รางบนถนน หรือเส้นทางที่ใช้ร่วมกับรถ ATV แสดงเฉพาะบนเส้นทาง และการนำทางบอกชื่อแต่ละจุด",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "พื้นหิน รางบนถนน หรือเส้นทางที่ใช้ร่วมกับรถ ATV แสดงเฉพาะบนเส้นทาง เส้นทางจะเลี่ยงพื้นหินและรางเมื่อทำได้ และการนำทางบอกชื่อแต่ละจุด",
   "Route hazards key": "คำอธิบายอันตรายบนเส้นทาง",
   "Place the starting point, then a stop or two along the way.": "วางจุดเริ่ม แล้วเพิ่มจุดแวะระหว่างทางหนึ่งสองจุด",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "การปั่นนี้จบที่จุดเริ่ม จึงคำนวณเป็นวงรอบ: ขากลับเลี่ยงถนนที่ใช้ขาไปถ้ามีทางอื่น",

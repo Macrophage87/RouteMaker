@@ -1346,7 +1346,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "This route rides {n} known hazards: {names}. The directions list them.": "このルートは既知の危険 {n} か所を通ります：{names}。案内でそれぞれ注意を促します。",
   "Road hazard": "道路の危険",
   "dark circle": "濃い色の丸",
-  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. The directions name each.": "石畳、路面の線路、ATVと共用のトレイル。ルート上だけに表示し、案内では名前で知らせます。",
+  "Cobblestones, rails in the road or trails shared with ATVs, marked on a route only. Routes avoid cobblestones and rails where they can; the directions name each.": "石畳、路面の線路、ATVと共用のトレイル。ルート上だけに表示します。石畳と線路はできるだけ避け、案内では名前で知らせます。",
   "Route hazards key": "ルートの危険の凡例",
   "Place the starting point, then a stop or two along the way.": "出発地を置いてから、途中の立ち寄り先を 1〜2 か所。",
   "This ride ends where it starts, so it is planned as a loop: the way back avoids the roads the way out used, where there is another way.": "このライドは出発地で終わるので、周回として計算します：ほかに道があれば、帰りは行きの道を避けます。",
