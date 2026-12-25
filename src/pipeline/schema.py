@@ -942,9 +942,9 @@ CREATE TABLE {schema}.offline_way (
 );
 
 -- The named places a phone searches with no signal (`pipeline.offline_places`; Go with no signal,
--- Stephen, 2026-12-03): each place's name, kind (offline_places.KINDS) and point, carried in each
--- region pack. Created whole on every rebuild; a live schema built before it has none, and the
--- packs then carry no places.
+-- Stephen, 2026-12-03): each place's name, kind (offline_places.KINDS) and point, carried in the
+-- no-signal squares. Created whole on every rebuild; a live schema built before it has none, and
+-- the squares then carry no places.
 CREATE TABLE {schema}.offline_place (
     name            text        NOT NULL,
     kind            text        NOT NULL,

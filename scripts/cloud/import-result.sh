@@ -725,7 +725,7 @@ read_manifest() {
 	[[ "$build" =~ ^[0-9]{8}T[0-9]{6}Z(-[0-9]+)?$ ]] || die "MANIFEST.txt names no build id"
 	[[ "$read_at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die "MANIFEST.txt names no read_at"
 	if [ "$(manifest job_status)" = failed-after-swap ]; then
-		note "WARNING: build $build is whole, but its job failed after its swap, so what comes after it (the drift report, the offline packs) may be missing: $(manifest job_reason)"
+		note "WARNING: build $build is whole, but its job failed after its swap, so what comes after it (the drift report, the maps for no signal) may be missing: $(manifest job_reason)"
 	fi
 }
 import_cmd() {

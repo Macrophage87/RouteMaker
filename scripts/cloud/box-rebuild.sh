@@ -870,7 +870,7 @@ prune_box_bulk() {
 # them. Left, the last run's set (17.5 GB on 2026-12-18) stayed through this whole run as
 # `current` and then `previous`. Never once this run has fired (a --refire resumes the graphs it
 # finished) or restored. Only the graph folders: tiles/transit/ and tiles/offline-packs/ are what
-# the beta step (ship-data.sh) stages the schedule and the region packs from.
+# the beta step (ship-data.sh) stages the schedule and the maps for no signal from.
 graphs_go() {
 	[ ! -e "$state/fired-before" ] && ! done_already fire && ! done_already restore
 }

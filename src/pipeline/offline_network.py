@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 from routemaker import sidewalks, trailaccess
@@ -230,30 +230,31 @@ def length_m(points: Sequence[tuple[float, float]]) -> float:
     return total
 
 
+def way_edges(way: OfflineWay, is_junction: Callable[[int], bool]) -> Iterator[OfflineEdge]:
+    """One way cut at the junctions along it; its own ends always cut. A one-way edge runs the
+    way it may be ridden (its `a_node` first)."""
+    last = len(way.node_ids) - 1
+    flags = way.flags | (EDGE_ONEWAY if way.direction else 0)
+    start = 0
+    for i in range(1, last + 1):
+        if i != last and not is_junction(way.node_ids[i]):
+            continue
+        points = way.coordinates[start : i + 1]
+        a, b = way.node_ids[start], way.node_ids[i]
+        if way.direction < 0:
+            points = tuple(reversed(points))
+            a, b = b, a
+        if a != b or len(points) > 2:
+            yield OfflineEdge(a, b, tuple(points), length_m(points), way.level2, flags, way.name)
+        start = i
+
+
 def split_edges(ways: Iterable[OfflineWay]) -> list[OfflineEdge]:
     """Every way cut at its junctions: a node that two or more ways share, or that a way
-    passes twice, and each way's ends. A one-way edge runs the way it may be ridden (its `a_node`
-    first)."""
+    passes twice, and each way's ends (`way_edges`). The no-signal squares cut the whole table by
+    the same rule (`pipeline.offline_squares`)."""
     ways = list(ways)
     uses: Counter[int] = Counter()
     for way in ways:
         uses.update(way.node_ids)
-    edges: list[OfflineEdge] = []
-    for way in ways:
-        last = len(way.node_ids) - 1
-        start = 0
-        for i in range(1, last + 1):
-            if i != last and uses[way.node_ids[i]] < 2:
-                continue
-            points = way.coordinates[start : i + 1]
-            a, b = way.node_ids[start], way.node_ids[i]
-            flags = way.flags | (EDGE_ONEWAY if way.direction else 0)
-            if way.direction < 0:
-                points = tuple(reversed(points))
-                a, b = b, a
-            if a != b or len(points) > 2:
-                edges.append(
-                    OfflineEdge(a, b, tuple(points), length_m(points), way.level2, flags, way.name)
-                )
-            start = i
-    return edges
+    return [edge for way in ways for edge in way_edges(way, lambda node: uses[node] > 1)]
