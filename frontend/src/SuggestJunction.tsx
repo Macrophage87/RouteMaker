@@ -117,7 +117,7 @@ export function SuggestJunction({ origin, junction, shown, onClose }: Props) {
           <p className="stress-editor-extent">
             <span className="road-info-label">{t("This junction:")}</span> {junction.name}
           </p>
-          <p className="stress-editor-now">{t("Now:")}{" "}{shown ? SHOWN_WORDS[shown] : t("not marked")}.</p>
+          <p className="stress-editor-now">{t("Now:")}{" "}{shown ? SHOWN_WORDS[shown] : t("not marked")}</p>
           <fieldset
             id={id("level")}
             className="stress-editor-field suggest-junction-group"
@@ -170,9 +170,12 @@ export function SuggestJunction({ origin, junction, shown, onClose }: Props) {
               aria-describedby={`${id("reason-help")}${error?.field === "reason" ? ` ${id("error")}` : ""}`}
               onChange={(event) => setReason(event.target.value)}
             />
-            <p id={id("reason-help")} className="hint">
-              {JUNCTION_PRIVACY} {countText(reason.trim(), JUNCTION_REASON_MAX)}.
-            </p>
+            <ul id={id("reason-help")} className="hint suggest-notes">
+              {JUNCTION_PRIVACY.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+              <li>{countText(reason.trim(), JUNCTION_REASON_MAX)}</li>
+            </ul>
           </div>
           <div className="stress-editor-buttons">
             <button type="submit" aria-disabled={sending ? true : undefined}>

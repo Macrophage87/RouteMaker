@@ -1,10 +1,13 @@
 """Each state's speed law, in one place: what the classifier and the junction model read an
-unposted way at, and which state a point on a shared boundary goes to.
+unposted way at, and which state a point on a shared boundary goes to. A city whose law sets
+its own default speed, or bars riding on its sidewalks, has a `PLACE_LAW` entry, read in its
+state's place inside its outline.
 
 A new state is one `StateLaw` entry here, its extract in the map area that holds it
 (`pipeline.source.AREA_STATES`, `GEOFABRIK_REGION`), and its data adapters
 (`routemaker.agency_roads.ADAPTERS`); no rating rule names a state.
-Every figure is the state's own statute, cited on its entry. The classifier's urban table
+Every figure is the state's own statute, cited on its entry, but the town figure of a state
+whose law sets none (`NO_TOWN_LAW_URBAN_MPH`), which is our default. The classifier's urban table
 (`urban_default_mph`) is the one place a state may read a class below its statute, and only
 where its own agency imputes the lower figure (MDOT's LTS method, OWNER-DECISIONS 112).
 
@@ -16,7 +19,7 @@ logged).
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 # The District's statutory default (OWNER-DECISIONS 108: "the default speed
 # limit in DC on all streets and highways is 20 mph, or 15 mph in alleys";
@@ -90,6 +93,14 @@ PA_URBAN_DEFAULT_MPH = {
     "tertiary": 35.0,
     "tertiary_link": 35.0,
 }
+# OUR DEFAULT, NOT LAW, for a town street in New York, Connecticut and Vermont (the
+# coordinator's call, 2026-12-24, not the owner's). Their law sets one figure for every road
+# with no other limit, in town or out (55, 55 and 50), and leaves lower ones to each city, town
+# and village, which nearly always sets one: read by the letter, every unposted village street
+# would rate as an open-country road. So town streets read Maryland's table by street size (25
+# residential, 30 minor, 35 major), and the one figure a law entry needs (the junction model's,
+# and the boundary rank's) is 30, that table's middle. A posted figure outranks both.
+NO_TOWN_LAW_URBAN_MPH = (30.0, 30.0)
 # The classes read as a residence district's local street where a state's law sets a figure
 # of its own there (`StateLaw.residence_mph`), unless the way carries a route number.
 RESIDENCE_HIGHWAYS = frozenset({"residential", "unclassified", "living_street"})
@@ -114,6 +125,18 @@ class StateLaw:
     unlaned row (`stress.QUIET_RESIDENTIAL_RULE`). It takes effect only where the
     statute's town figure is within that row's band, so an entry cannot turn it on where
     the law sets a higher default (`stress.quiet_residential_applies`).
+
+    `no_riding_business_sidewalks`: the law bars riding a bicycle on a sidewalk in a business
+    district, so the rebuild closes those sidewalks (`pipeline.business_districts`, which
+    measures a district as Pennsylvania's 75 Pa.C.S. 102 defines it).
+
+    `no_riding_sidewalks`: the law bars an adult from riding on any sidewalk, so the rebuild
+    closes them all (`pipeline.business_districts.banned`).
+
+    `stop_as_yield`: the law lets a rider take a stop sign as a yield sign, at least where the
+    road crossed has two lanes or fewer (`core.routing.stop_as_yield`).
+
+    `place_in` is set on a city's entry only (`PLACE_LAW`): the state it lies in.
     """
 
     code: str
@@ -127,6 +150,10 @@ class StateLaw:
     residence_mph: float | None = None
     urban_default_mph: Mapping[str, float] = field(default_factory=dict)
     quiet_residential: bool = False
+    no_riding_business_sidewalks: bool = False
+    no_riding_sidewalks: bool = False
+    stop_as_yield: bool = False
+    place_in: str | None = None
 
 
 # Maryland, Transportation 21-801.1 (MDOT SHA,
@@ -145,13 +172,30 @@ class StateLaw:
 # urban district, 25 in a residence district on a local road, 55 elsewhere (see
 # PA_URBAN_DEFAULT_MPH for the posting rule and how an unposted town street is read).
 #
+# The northeastern states (read 2026-12-24, on each legislature's own site; docs/SOURCES.md has
+# the pages), each at (undivided, divided). What an entry does not hold:
+# - New Jersey: a third tier, 35 in a suburban business or residence district (homes or shops on
+#   over 660 ft of a quarter mile of road). Its town figure is read there; the town table's 35 on
+#   secondary and primary roads is the closest this comes.
+# - Rhode Island: 45 at night outside a district.
+# - Massachusetts: 25 in the districts of the towns that voted it (M.G.L. c.90 s.17C), but for
+#   Boston (`PLACE_LAW`).
+# - Vermont: 35 to 50 on a town's gravel roads where the town votes it, which is no default.
+# - New Hampshire: 35 in a rural residence district and on a town-maintained (class V) road
+#   outside a town's compact part. OSM does not say who maintains a road, so the junction model
+#   reads such a road at 55, as it does Virginia's and West Virginia's.
+# Outside town the classifier reads its own rural tables whatever the state's figure, so none of
+# these raises a gravel or quiet country road (the owner, 2026-10-13: "We shouldn't overrate
+# sparsely used rural roads").
+#
 # The quiet-residential rule is on in the District only: the 2026-11-01 card kept the
 # District's uncounted residential streets at 1, and the 2026-11-09 card kept Maryland's
 # and Virginia's uncounted urban streets at 2 (reports/methodology-audit, rating history:
 # "Not resolved across states"). Maryland's and Florida's statutes (30 in town) are outside
 # the rule's band; Virginia's and West Virginia's (25) are inside it, so turning it on there
 # is the owner's call, one field each. Pennsylvania's town figure (35) keeps it off there too,
-# though its residential streets read at the residence district's 25: also the owner's call.
+# though its residential streets read at the residence district's 25: also the owner's call. It
+# is off in the northeastern states and cities too, until he says otherwise.
 STATE_LAW: dict[str, StateLaw] = {
     law.code: law
     for law in (
@@ -164,6 +208,7 @@ STATE_LAW: dict[str, StateLaw] = {
             alley_mph=DC_ALLEY_MPH,
             quiet_residential=True,
             source="DDOT, https://ddot.dc.gov/page/speeding-laws-fines-and-safety-tips",
+            stop_as_yield=True,  # D.C. Law 24-214
         ),
         StateLaw(
             "MD",
@@ -206,6 +251,7 @@ STATE_LAW: dict[str, StateLaw] = {
             residence_mph=25.0,
             urban_default_mph=PA_URBAN_DEFAULT_MPH,
             source="75 Pa.C.S. 3362(a)",
+            no_riding_business_sidewalks=True,  # 75 Pa.C.S. 3508(b)
         ),
         StateLaw(
             "DE",
@@ -214,11 +260,136 @@ STATE_LAW: dict[str, StateLaw] = {
             statutory_other_mph=(50.0, 55.0),
             urban_default_mph=VA_WV_URBAN_DEFAULT_MPH,
             source="21 Del. C. 4169(a)",
+            stop_as_yield=True,  # 21 Del. C. 4196A(c)
+        ),
+        StateLaw(
+            "NJ",
+            "New Jersey",
+            statutory_urban_mph=(25.0, 25.0),
+            statutory_other_mph=(50.0, 50.0),
+            urban_default_mph=VA_WV_URBAN_DEFAULT_MPH,
+            source="N.J.S.A. 39:4-98",
+        ),
+        StateLaw(
+            "NY",
+            "New York",
+            statutory_urban_mph=NO_TOWN_LAW_URBAN_MPH,  # our default, not law
+            statutory_other_mph=(55.0, 55.0),
+            urban_default_mph=MD_URBAN_DEFAULT_MPH,  # our default, not law
+            source="N.Y. Veh. & Traf. Law 1180(b) (55 everywhere; no town figure)",
+        ),
+        StateLaw(
+            "CT",
+            "Connecticut",
+            statutory_urban_mph=NO_TOWN_LAW_URBAN_MPH,  # our default, not law
+            statutory_other_mph=(55.0, 55.0),
+            urban_default_mph=MD_URBAN_DEFAULT_MPH,  # our default, not law
+            source="C.G.S. 14-219(a) (55 everywhere; no town figure)",
+        ),
+        StateLaw(
+            "RI",
+            "Rhode Island",
+            statutory_urban_mph=(25.0, 25.0),
+            statutory_other_mph=(50.0, 50.0),
+            urban_default_mph=VA_WV_URBAN_DEFAULT_MPH,
+            source="R.I.G.L. 31-14-2",
+        ),
+        StateLaw(
+            "MA",
+            "Massachusetts",
+            statutory_urban_mph=(30.0, 30.0),
+            statutory_other_mph=(40.0, 50.0),
+            urban_default_mph=FL_URBAN_DEFAULT_MPH,
+            source="M.G.L. c.90 s.17",
+        ),
+        StateLaw(
+            "VT",
+            "Vermont",
+            statutory_urban_mph=NO_TOWN_LAW_URBAN_MPH,  # our default, not law
+            statutory_other_mph=(50.0, 50.0),
+            urban_default_mph=MD_URBAN_DEFAULT_MPH,  # our default, not law
+            source="23 V.S.A. 1081 (50 everywhere; no town figure)",
+        ),
+        StateLaw(
+            "NH",
+            "New Hampshire",
+            statutory_urban_mph=(30.0, 30.0),
+            statutory_other_mph=(55.0, 55.0),
+            urban_default_mph=FL_URBAN_DEFAULT_MPH,
+            source="N.H. RSA 265:60",
+            # Our reading of RSA 265:26-a (no vehicle on a sidewalk) and 265:143 (a rider has a
+            # driver's duties); neither names bicycles on sidewalks (docs/SOURCES.md).
+            no_riding_sidewalks=True,
+        ),
+        StateLaw(
+            "ME",
+            "Maine",
+            statutory_urban_mph=(25.0, 25.0),
+            statutory_other_mph=(45.0, 45.0),
+            urban_default_mph=VA_WV_URBAN_DEFAULT_MPH,
+            source="29-A M.R.S. 2074",
         ),
     )
 }
 
-# A state with no entry here (Ohio, Kentucky, Tennessee, North Carolina, New Jersey: neighbors
+# Cities whose law sets a default speed or a sidewalk ban of their own, by a code that starts with
+# the state's: read in place of the state's inside the city's outline (`pipeline.states.way_places`;
+# `core/geodata/place-outlines.geojson`, US Census places). The law's figures, not a rating
+# choice. New York City: 25 on every street where nothing else is posted; a driveway,
+# alley or track keeps the generic table's lower figure, as in every state. Boston: 25 since
+# 2017-01-09 on any way in a thickly settled or business district that is not a state highway; OSM
+# does not say which are, so a trunk road keeps the generic table's figure. Philadelphia
+# and Baltimore: the state's speeds. Both, and New York City, bar riding on sidewalks (the owner
+# chose to follow Baltimore's ban, 2026-12-24).
+# A new city is an entry here and its outline in that file.
+PLACE_LAW: dict[str, StateLaw] = {
+    law.code: law
+    for law in (
+        StateLaw(
+            "NY-NYC",
+            "New York City",
+            place_in="NY",
+            statutory_urban_mph=(25.0, 25.0),
+            statutory_other_mph=(25.0, 25.0),
+            urban_default_mph=dict.fromkeys((*MD_URBAN_DEFAULT_MPH, "trunk", "trunk_link"), 25.0),
+            source="N.Y. Veh. & Traf. Law 1642; "
+            "https://portal.311.nyc.gov/article/?kanumber=KA-01368",
+            no_riding_sidewalks=True,  # 34 RCNY 4-07(c)(3); NYC Admin. Code 19-176
+        ),
+        StateLaw(
+            "MA-BOS",
+            "Boston",
+            place_in="MA",
+            statutory_urban_mph=(25.0, 25.0),
+            statutory_other_mph=(40.0, 50.0),
+            urban_default_mph=dict.fromkeys(MD_URBAN_DEFAULT_MPH, 25.0),
+            source="M.G.L. c.90 s.17C; https://www.boston.gov/departments/transportation/25-boston",
+        ),
+        replace(
+            STATE_LAW["PA"],
+            code="PA-PHL",
+            name="Philadelphia",
+            place_in="PA",
+            no_riding_sidewalks=True,  # Phila. Code 12-808
+        ),
+        replace(
+            STATE_LAW["MD"],
+            code="MD-BAL",
+            name="Baltimore",
+            place_in="MD",
+            no_riding_sidewalks=True,  # Baltimore City Code, Art. 31, 18-8
+        ),
+    )
+}
+
+# Every state's postal code and the District's, for reading a road number ("NJ 29") wherever it
+# is met (`pipeline.restricted_areas.PUBLIC_REF`, `hpms`, `core.ratings_set`), speed law or not.
+US_STATE_CODES = frozenset(
+    "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH "
+    "NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split()
+)
+
+# A state with no entry here (Ohio, Kentucky, Tennessee, North Carolina: neighbors
 # whose relations reach the merge only in part) is read at the classifier's generic tables: 30
 # mph in town for a class it does not know. That figure ranks it on a boundary (`boundary_rank`).
 UNKNOWN_STATE_URBAN_MPH = 30.0
@@ -232,8 +403,8 @@ RURAL_ZONES = frozenset({"rural"})
 
 
 def law(state: str | None) -> StateLaw | None:
-    """The state's law, or None where there is no entry."""
-    return STATE_LAW.get(state or "")
+    """The state's law, or a city's (`PLACE_LAW`), or None where there is no entry."""
+    return STATE_LAW.get(state or "") or PLACE_LAW.get(state or "")
 
 
 def boundary_rank(state: str) -> tuple[float, bool, str]:

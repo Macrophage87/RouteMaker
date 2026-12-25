@@ -1253,6 +1253,14 @@ class TestWhatIsSentToTheRouter:
     def test_every_call_goes_to_the_presets_variant(self, name, client, segments, router) -> None:
         """PLAN, Stats source: the trace goes to the same variant and costing
         as the route that produced the shape."""
+        with connection.cursor() as cursor:
+            # A map that marks ATV trails (`routing._atv_marked`), away from the ride.
+            cursor.execute(
+                f"INSERT INTO {segments}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+                "stress_rule, mtb_only, bike_access_reason) VALUES (909, 0, "
+                "ST_GeomFromText('LINESTRING(-81.95 37.62, -81.94 37.62)', 4326), 2, 'test', "
+                "true, 'atv')"
+            )
         fake = router(standard_router())
         assert post(client, good_body(name)).status_code == 200
         base = settings.VALHALLA_UPSTREAMS[presets.variant_for_ride(name, routing.default_when())]
@@ -1317,6 +1325,12 @@ class TestWhatIsSentToTheRouter:
         # past a short busy stretch; every other call is the ride type's own.
         on_foot = [p for _, p in fake.calls if p["costing"] == "pedestrian"]
         assert not on_foot or name == "novice"
+        if name == "mountain-bike":
+            # "ATV trails" off, the default (the owner, 2026-12-24): every path search keeps off
+            # the trails shared with ATVs, a trace follows its line (`routing._atv_closed`).
+            for url, p in fake.calls:
+                bicycle = p["costing_options"]["bicycle"]
+                assert bicycle.pop("exclude_tolls", False) is url.endswith("/route"), url
         ridden = [p for _, p in fake.calls if p["costing"] != "pedestrian"]
         direct = presets.costing(name, presets.STRESS_MIN, 0) if name == "fast" else middle
         if name == "mountain-goat":

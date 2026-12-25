@@ -98,7 +98,7 @@ slices (2-6) wait for bikeshare.
      comes only with a new table). The front end draws each level in its colour (the starting
      values, the green darkened to #28702c), each with its own dash pattern (long dashes, short
      dashes, dash-dot, dash-dot-dot) and the shared dark cross-ticks; legend rows per level while the layer is on (Mass Ride legend too); the road panel's
-     Bikes line reads "Mountain-bike trail, level 2 (blue), not used for routes" and its Riding
+     lines read "Difficulty: Level 2 (blue)" and "Routes: Mountain Bike only", and its Riding
      section has a "Mountain-bike difficulty" row. The rebuild log gives the ways and miles per level
      (drawn and not) that slice 3 is to be shown with.
    - Default picked: **a rating of 0 is no level** (null), on either scale, unless the other scale
@@ -136,8 +136,7 @@ slices (2-6) wait for bikeshare.
      `name`, else `mtb:name`, else `ref`, on the mountain-bike-only ways; tile property `name`
      (left out when none), ETag letter `n`; labels along the line on the mountain-bike layer only,
      from zoom 15, in the line's colour on a white halo (each 4.5:1 or more), thinned by MapLibre's
-     collision; the road panel's Bikes line names the trail ("Mountain-bike trail, level 2 (blue):
-     Rosaryville Trail, not used for routes"); the rebuild log counts the named ways.
+     collision; the road panel is titled with the name, or has a Trail line for it; the rebuild log counts the named ways.
    - Default picked: names come from the way's own tags only, not from a route relation's name, so
      a way is never labelled with the name of a long route it merely shares.
    - Default picked: the switch's description names the levels ("From zoom 14: levels 1 to 4 by

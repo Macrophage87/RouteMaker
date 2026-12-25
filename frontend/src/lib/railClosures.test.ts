@@ -233,8 +233,8 @@ test("the alert badge is an amber triangle with a dark '!'; the elevator-out bad
   assert.deepEqual(at(alert, 4, 9).slice(0, 3), hexToRgb(ALERT_FILL));
   assert.equal(at(alert, 0, 0)[3], 0); // outside the triangle
   const out = elevatorOutIcon(1, 14);
-  assert.deepEqual(at(out, 7, 7).slice(0, 3), hexToRgb(OUT_STRIKE));
-  assert.deepEqual(at(out, 2, 2).slice(0, 3), hexToRgb(OUT_STRIKE));
+  assert.deepEqual(at(out, 7, 6).slice(0, 3), hexToRgb(OUT_STRIKE));
+  assert.deepEqual(at(out, 11, 2).slice(0, 3), hexToRgb(OUT_STRIKE));
 });
 
 test("Metro closed at a station MARC still serves: not struck through, but badged", () => {

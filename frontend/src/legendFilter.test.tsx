@@ -12,14 +12,22 @@ import { GO_KEY_HINT, GoMapKey, HOLD_MS, MTB_MAP_KEY_HINT, MtbMapKey, MtbTrailLe
 import { RIDE_BUSY_FADE, fadedOpacity, setRideFocus, setStressFade } from "./lib/mapGlue.ts";
 import { ROUTE_OVERLAY_FADE } from "./lib/routeColours.ts";
 import {
+  FACILITIES,
   FADED_OPACITY,
+  HALF_STEP_MIN_ZOOM,
   MTB_LABEL_LAYER_ID,
   MTB_SIGN_LAYER_ID,
   opacityProperty,
   MTB_UNRATED_KEY,
   TRAIL_LABEL_LAYER_ID,
+  contrastRatio,
+  currentTiers,
+  facilityColour,
   fadeOverlayLayer,
+  halfStep,
   mapLevelFilter,
+  setAccessibility,
+  setDarkMap,
   setFacilityShown,
   setLevelShown,
   setMtbLevelShown,
@@ -116,10 +124,77 @@ test("Go's key: a level whose half step alone is faded (in Plan) shows as faded,
   assert.equal(pressed(screen.button("Fine for most adults")), "true");
 });
 
+/** A row's swatch lines: each one's color, width, ends and dash. */
+const swatchLines = (row: Element | null | undefined) =>
+  [...(row?.querySelectorAll("svg line") ?? [])].map((l) => ({ stroke: l.getAttribute("stroke"), width: Number(l.getAttribute("stroke-width")), x1: Number(l.getAttribute("x1")), x2: Number(l.getAttribute("x2")), dash: l.getAttribute("stroke-dasharray") }));
+
+test("Go's key: from the zoom the map draws half steps, a level's swatch shows its half step on the right, in every palette and theme; further out it does not (2026-12-24)", async () => {
+  for (const accessible of [false, true]) {
+    for (const dark of [false, true]) {
+      setAccessibility(accessible, { remember: false });
+      setDarkMap(dark);
+      try {
+        const near = await render(<GoMapKey stations={false} stationColours={[]} zoom={HALF_STEP_MIN_ZOOM} />);
+        for (const [i, name] of GO_LEVELS.slice(0, 4).entries()) {
+          const lines = swatchLines(near.button(name));
+          const half = halfStep(i + 1)!;
+          const middle = 34;
+          assert.ok(lines.every((l) => l.x2 < middle || l.x1 > middle), `${name}: two halves with a space between`);
+          assert.ok(lines.some((l) => l.x2 < middle && l.stroke === currentTiers()[i].color), `${name}: its level on the left`);
+          assert.ok(lines.some((l) => l.x1 > middle && l.stroke === half.color), `${name}: its half step on the right`);
+        }
+        assert.equal(near.button("Best avoided").querySelector(".split-step"), null, "nothing is above Avoid");
+        await near.unmount();
+        for (const zoom of [HALF_STEP_MIN_ZOOM - 0.01, null]) {
+          const far = await render(<GoMapKey stations={false} stationColours={[]} zoom={zoom} />);
+          assert.equal(far.container.querySelectorAll(".split-step").length, 0, `zoom ${zoom}`);
+          await far.unmount();
+        }
+      } finally {
+        setAccessibility(false, { remember: false });
+        setDarkMap(false);
+      }
+    }
+  }
+});
+
+test("Go's key: a path's and the bike lanes' edges, each in words and in the map's own color and pattern, 3:1 or more on the panel (2026-12-24)", async () => {
+  const names = { path: "Off-road path", protected: "Protected bike lane", lane: "Painted bike lane" } as Record<string, string>;
+  for (const accessible of [false, true]) {
+    for (const dark of [false, true]) {
+      setAccessibility(accessible, { remember: false });
+      setDarkMap(dark);
+      try {
+        const screen = await render(<GoMapKey stations={false} stationColours={[]} />);
+        for (const facility of FACILITIES) {
+          const row = [...screen.container.querySelectorAll("li")].find((li) => li.textContent === names[facility.facility]);
+          assert.ok(row, facility.facility);
+          assert.equal(row.querySelector("button"), null, "a row to read, not to press");
+          assert.equal(row.querySelector("svg")?.getAttribute("aria-hidden"), "true", "a screen reader hears its words alone");
+          const [rail, casing] = swatchLines(row);
+          assert.equal(rail.stroke, facilityColour(facility));
+          assert.ok(contrastRatio(rail.stroke!, dark ? "#1b1e25" : "#ffffff") >= 3, `${facility.facility}: seen on the panel`);
+          assert.ok((rail.width - casing.width) / 2 >= 1.4, `${facility.facility}: an edge wide enough to see`);
+          if (!facility.dash) assert.equal(rail.dash, null, "a path's edge is solid");
+          else {
+            const [on, off] = rail.dash!.split(" ").map(Number);
+            assert.ok(on >= 1.2 && on + off <= rail.x2 - rail.x1, `${facility.facility}: a whole dash shows`);
+          }
+        }
+        await screen.unmount();
+      } finally {
+        setAccessibility(false, { remember: false });
+        setDarkMap(false);
+      }
+    }
+  }
+});
+
 test("Go's key with the stress layer off has no toggles and no hint", async () => {
   const screen = await render(<GoMapKey levels={false} stations stationColours={["#e51636"]} />);
   assert.equal(screen.all("button").length, 0);
   assert.doesNotMatch(screen.text(), /Tap to fade/);
+  assert.doesNotMatch(screen.text(), /path|bike lane/, "no edges either: the map draws none");
 });
 
 test("Plan's legend: each level and each half step is a toggle of its own; Avoid, the surfaces and the bike facilities toggle too", async () => {

@@ -170,7 +170,7 @@ test("where the cues the course must keep pass the budget alone, nothing is drop
   assert.equal(course.cues.length, 8);
   assert.equal(course.trim.protectedCues, 4);
   assert.equal(course.trim.protectedOver, true);
-  assert.equal(courseLine(course), "TCX course for Tiny: 4 of its cues must be kept, more than the 3 the device shows; download the course instead, which comes in parts.");
+  assert.equal(courseLine(course), "TCX course for Tiny: needs 4 cues, but the device shows 3. Download the course instead: it comes in parts.");
 });
 
 test("a course whose kept cues pass the budget comes in parts that each fit, cut at the stop, losing no cue it must keep", () => {
@@ -213,7 +213,7 @@ test("a course whose kept cues pass the budget comes in parts that each fit, cut
   // A course that fits is one part, itself.
   const fits = compileCourse(sampleRoute(), GENERIC, "fit");
   assert.deepEqual(courseParts(fits), [fits]);
-  assert.equal(partsLine(parts), `FIT course for Three: 4 of its cues must be kept, more than the 3 the device shows, so it comes in ${parts.length} parts, a file each.`);
+  assert.equal(partsLine(parts), `FIT course for Three: needs 4 cues, but the device shows 3. Saved as ${parts.length} parts, a file each.`);
   assert.equal(courseFileName(sampleRoute(), "fit", 2).endsWith("-part-2.fit"), true);
 });
 

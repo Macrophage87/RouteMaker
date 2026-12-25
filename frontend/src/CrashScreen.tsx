@@ -81,7 +81,7 @@ export function CrashScreen({ report }: { report: string }) {
       <h1 ref={heading} tabIndex={-1}>
         {t("Something went wrong")}
       </h1>
-      <p>{t("RouteMaker hit an error. Reload to carry on: your route comes back with the page.")}</p>
+      <p>{t("Reload to carry on. Your route comes back with the page.")}</p>
       <div className="crash-actions">
         <button type="button" onClick={() => window.location.reload()}>
           {t("Reload")}

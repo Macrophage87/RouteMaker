@@ -163,6 +163,8 @@ export interface DockDeps {
   request: (from: LonLat, places: readonly NearestPlace[]) => Promise<NearestResult>;
   /** The free slots wanted: one for each of the party (lib/dials.ts partyOf). Absent: 1. */
   room?: number;
+  /** The planned drop-off dock found full (lib/dockWatch.ts): the closest dock is the one nearest it, not the rider, and never itself. */
+  full?: { at: LonLat; name: string };
 }
 
 export type DockOutcome = { ok: true; dock: Nearby; said: string } | { ok: false; said: string };
@@ -181,14 +183,15 @@ export function dockShown(dock: Nearby): string {
   return t("Riding to {dock}, {far}.", { dock: dock.place.title, far: formatDistance(dock.distanceM) });
 }
 
-/** The docks with room in the box around the rider: the near box first, then a wider one; null when unanswered. */
-async function docksNear(deps: Pick<DockDeps, "here" | "docks" | "room">, wide: boolean): Promise<NearestPlace[] | null> {
+/** The docks with room in the box around the rider (or the full drop-off dock): the near box first, then a wider one; null when unanswered. */
+async function docksNear(deps: Pick<DockDeps, "here" | "docks" | "room" | "full">, wide: boolean): Promise<NearestPlace[] | null> {
+  const { full } = deps;
   let places: NearestPlace[] | null = null;
   for (const span of wide ? [WIDE_SPAN] : [NEAR_SPAN, WIDE_SPAN]) {
-    const path = docksPath(around(deps.here, span), ZOOM, ["cabi"]);
+    const path = docksPath(around(full?.at ?? deps.here, span), ZOOM, ["cabi"]);
     const answer = path ? await deps.docks(path) : null;
     if (!answer || answer.availability === "unavailable") continue;
-    places = docksWithRoom(answer.docks, deps.room);
+    places = docksWithRoom(answer.docks, deps.room).filter((place) => !full || (place.title !== full.name && haversineM(place.point, full.at) > DOCKED_M));
     if (places.length > 0) break;
   }
   return places;
@@ -228,10 +231,12 @@ export async function findDock(deps: DockDeps, way: DockWay = "closest"): Promis
   const places = way === "detour" && notEnd.length > 0 ? notEnd : near;
   const straight = (place: NearestPlace): Nearby => ({ place, distanceM: haversineM(deps.here, place.point), timeS: null, byBike: false });
   if (way === "closest") {
-    const candidates = nearestInStraightLine(deps.here, places);
+    const candidates = nearestInStraightLine(deps.full?.at ?? deps.here, places);
     const result = await deps.request(deps.here, candidates);
     // No riding distances: the nearest in a straight line, said as such.
-    const ranked = result.ok ? rankNearest(candidates, result.answer, 1) : [straight(candidates[0])];
+    const ranked = result.ok ? rankNearest(candidates, result.answer, deps.full ? candidates.length : 1) : [straight(candidates[0])];
+    // In place of a full dock, the nearest to it that can be ridden to, however far it is from the rider.
+    if (deps.full) ranked.sort((a, b) => candidates.indexOf(a.place) - candidates.indexOf(b.place));
     if (ranked.length === 0) return { ok: false, said: DOCK_NONE };
     return { ok: true, dock: ranked[0], said: dockSaid(ranked[0]) };
   }

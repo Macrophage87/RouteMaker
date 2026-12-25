@@ -93,7 +93,7 @@ test("a change dims the old figures and says so beside Reset; Update route folds
   const button = await update(page);
   assert.equal(button.textContent, "Update route");
   assert.ok(page.container.querySelector(".totals-edited") && page.container.querySelector(".sheet-time.totals-old"));
-  assert.equal(page.text().split("These figures are from before your change.").length, 2, "once");
+  assert.equal(page.text().split("Figures from before your change.").length, 2, "once");
   assert.ok(page.button(/^Reset/));
   assert.equal(row(page)!.getAttribute("aria-expanded"), "true", "still open while its points change");
   const scroller = page.container.querySelector<HTMLElement>(".panel-scroll")!;
@@ -113,7 +113,7 @@ test("Reset brings the drawn plan back and its figures", async () => {
   await update(page);
   await press(page, /^Reset/);
   await drawn(page);
-  assert.ok(!page.text().includes("These figures are from before your change."));
+  assert.ok(!page.text().includes("Figures from before your change."));
   await openPoints(page);
   assert.ok(page.all("button", "Remove Stop 1")[0]);
 });
@@ -202,4 +202,21 @@ test("the dawn and sunset line is under the card; a storm warning stays over it"
   } finally {
     mock.timers.reset();
   }
+});
+
+test("Remove on the End, which takes the route and the card's folds away, keeps the focus in view", async (t) => {
+  const page = await openApp({ mode: "plan", hash: TWO, answer: site() });
+  await drawn(page);
+  await openPoints(page);
+  const end = page.button("Remove End");
+  end.focus();
+  const seen: Element[] = [];
+  t.mock.method(Element.prototype, "scrollIntoView", function (this: Element) {
+    seen.push(this);
+  });
+  await click(end);
+  await page.until(() => row(page) === null);
+  await page.wait(100);
+  assert.equal(document.activeElement, page.button(/^Remove Start/));
+  assert.ok(seen.at(-1) === document.activeElement, "scrolled to, once the sheet has moved");
 });

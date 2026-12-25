@@ -7,7 +7,8 @@ A worker holding more than GUNICORN_RECYCLE_OWN_MB of memory of its own (USS: no
 shares with the master) is retired after its request and a fresh one forked; `--max-requests`
 (the entrypoint) is the backstop. Not while a later look for a calmer route (core.calmer_later)
 runs in it, a daemon thread its exit would cut off: the look calls `retire_after_look` as it
-ends.
+ends. A worker that leaves skips the interpreter's own teardown (`worker_exit`), which would
+copy the pages it shares.
 
 Nothing here imports Django at import time: the arbiter loads this module before the app.
 With the app preloaded, a HUP does not load new code; a deploy recreates the container.
@@ -15,6 +16,7 @@ With the app preloaded, a HUP does not load new code; a deploy recreates the con
 
 from __future__ import annotations
 
+import atexit
 import gc
 import importlib
 import os
@@ -29,11 +31,12 @@ RECYCLE_OWN_MB_DEFAULT = 250
 preload_app = True
 
 # What a worker would otherwise read for itself on first need, each kept for the process: loaded
-# once in the master. All but the last are committed files (lru_cache, or keyed by the file's
+# once in the master. All but the last two are committed files (lru_cache, or keyed by the file's
 # mtime, which the image never changes). The medians are read from the database (`when_ready`
 # closes the connection before the first fork); each call still checks the table's version, so a
 # worker reads them again after a ratings load. Rows edited in place would not change it: no code
-# does that.
+# does that. The transit timetable, installed or from the database, is not kept in the master: it
+# is packed into a file there, which each worker maps, and a worker packs a later one itself.
 SHARED_LOADS = (
     ("routemaker.restricted_sites", "sites"),  # every plan
     ("core.barriers", "snapshot"),  # every plan
@@ -43,6 +46,7 @@ SHARED_LOADS = (
     ("core.survey_spots", "spots"),
     ("routemaker.deer_closures", "areas"),  # and ways()
     ("core.junction_raters", "medians"),  # every plan: three medians over the whole table
+    ("core.transit", "preload"),  # packed into a file the workers map: the master keeps none
 )
 
 # The name core.calmer_later gives a look's thread (core.calmer_later.LOOK_THREAD).
@@ -188,3 +192,21 @@ def retire_after_look() -> None:
         os.write(worker.PIPE[1], b"1")  # wakes its select, as gunicorn's reloader does
     except (AttributeError, OSError):
         pass
+
+
+def worker_exit(server, worker) -> None:
+    """A worker that leaves normally ends here: its threads joined, its `atexit` calls made and its
+    output flushed, as Python does, but without freeing every object first. That writes to each page
+    shared with the master, so a leaving worker held about 100 MB more for a moment (measured
+    locally), and all six at once when the api stops. gunicorn calls this in the master too, for a
+    worker already gone. Any other exit (a worker that could not start) goes on as before."""
+    leaving = sys.exc_info()[1]
+    if os.getpid() != worker.pid or not isinstance(leaving, SystemExit) or leaving.code:
+        return
+    try:
+        threading._shutdown()  # as multiprocessing's own children do before os._exit
+        atexit._run_exitfuncs()
+        sys.stdout.flush()
+        sys.stderr.flush()
+    finally:
+        os._exit(0)

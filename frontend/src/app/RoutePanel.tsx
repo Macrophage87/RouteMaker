@@ -7,7 +7,6 @@
 import { choiceColours, choicesShownFor } from "../lib/routeChoice.ts";
 import { useId, useMemo, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { GROUP_RIDE_NO_TRAILS, routeErrorShown, type BikeshareOption, type RouteError, type RouteResponse } from "../lib/api.ts";
-import { placeLetter } from "../lib/letteredPlaces.ts";
 import type { LonLat } from "../lib/geo.ts";
 import { climbKnown } from "../lib/climbKnown.ts";
 import { formatClimb, formatDistance, formatDuration, unbroken } from "../lib/format.ts";
@@ -42,17 +41,20 @@ import { avoidItems, avoidNoticeFor } from "../lib/avoidJunctions.ts";
 import { ElevationChart, type ChartTools } from "../ElevationChart.tsx";
 import { chartStops } from "../lib/chartStops.ts";
 import { VIA_MARKS } from "../lib/pointKinds.ts";
-import { tripRoute } from "../lib/tripRides.ts";
+import { rideStresses, ridesTogether, tripRoute, type StressOf } from "../lib/tripRides.ts";
 import { chartKind, corkerFigure, corkerShort, foldName, usableProfile } from "../lib/profileChart.ts";
 import { IPHONE_RIDE_LINE, rideTooLong } from "../lib/navigate.ts";
 import { installState } from "../lib/installOffer.ts";
 import { ridesHidden } from "../lib/nativeShell.ts";
 import { noBikeLine, restOffered, rideTripOf, rideable as rideableRoute, ridesLine, walksLine } from "../lib/rideTrip.ts";
+import { BikeshareNotes, BikeshareOptions } from "../BikeshareOptions.tsx";
 import { BikeshareSummary } from "../BikeshareSummary.tsx";
+import { LegRows } from "../LegRows.tsx";
+import { CheckAlerts } from "../TransitAlerts.tsx";
 import { TransitSummary } from "../TransitSummary.tsx";
 import { DepartureTimer } from "../DepartureTimer.tsx";
-import { transitOf, transitTime, transitTimeName } from "../lib/transit.ts";
-import { bikeshareOf, routeCredits } from "../lib/bikeshare.ts";
+import { LITTLE_M, drawOf, transitOf, transitTime, transitTimeName, walkToTransit } from "../lib/transit.ts";
+import { bikeshareOf, doorToDoor, routeCredits } from "../lib/bikeshare.ts";
 import { rideSizeOf, type Dials, type Ending } from "../lib/dials.ts";
 import { CAPACITY_FOLD_TITLE, capacitySummary } from "../lib/massCapacity.ts";
 import { CapacityFigures, CapacityShort, CapacityStats } from "../lib/massLegend.ts";
@@ -62,6 +64,7 @@ import { SEND_LINK_LABEL, ShareMenu, type ShareChoice } from "./ShareMenu.tsx";
 import { SAVE_SHORT } from "../lib/savedRoutes.ts";
 import { Fold, QuickFigures } from "../Sidebar.tsx";
 import { ROUTE_FOLDS, ROUTE_FOLD_GROUP, chartFoldOpen } from "../lib/sidebar.ts";
+import { SIMULATE_BIKE_ONLY, SIMULATE_HINT, SIMULATE_RIDE, cannotSimulate, simulatesRides } from "../lib/startOnComputer.ts";
 import { BROADCAST_ABOUT, BROADCAST_LABEL, SHARE_LABEL, SHARE_LIVE_HINT, SHARE_RIDE_HINT, SHARE_RIDE_LABEL } from "../lib/share.ts";
 import { BROADCAST_HOLD_HINT } from "../lib/broadcastQr.ts";
 import { useHold } from "../lib/useHold.ts";
@@ -136,10 +139,10 @@ export type Status =
 
 /**
  * Start's words, its first and the rest: "Start ride"; "Start walk" on Walk and Walk + transit, "Start run" on Run
- * (2026-11-02).
+ * (2026-11-02). "Simulate ride" on a computer (lib/startOnComputer.ts).
  */
 export function startWords(route: RouteResponse): [string, string] {
-  return firstWordAndRest(route.preset === "run" ? t("Start run") : walksLine(route) ? t("Start walk") : t("Start ride"));
+  return firstWordAndRest(simulatesRides() ? SIMULATE_RIDE : route.preset === "run" ? t("Start run") : walksLine(route) ? t("Start walk") : t("Start ride"));
 }
 
 /** Plan's row under the route: Download GPX, Share (its choices: ShareMenu), Compare and Keep for offline (signed in). */
@@ -298,35 +301,6 @@ const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
     </div>
   );
 });
-
-/** Go's Bikeshare options: one button each, lettered as on the map, named by the option's own words. */
-function GoBikeOptions({ options }: { options: NonNullable<GoRouteControls["options"]> }) {
-  const headingId = useId();
-  return (
-    <div className="go-bike-options" role="group" aria-labelledby={headingId}>
-      <h3 id={headingId} className="go-bike-options-title">
-        <Icon name="bikeshare" size={18} />
-        {t("Bikeshare options")}
-      </h3>
-      <ul role="list" className="go-bike-option-list">
-        {options.list.map((option, index) => {
-          const letter = placeLetter(index);
-          return (
-            <li key={`${option.pickup_station}>${option.dropoff_station}>${option.ending}`} className="lettered-row">
-              <button type="button" className="go-bike-option" aria-pressed={index === options.picked} onClick={() => options.onPick(index)}>
-                <span className="place-letter" aria-hidden="true">
-                  <span>{letter}</span>
-                </span>
-                <span className="visually-hidden">{`${letter}: `}</span>
-                <span className="go-bike-option-text">{option.text}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
 
 /** A route error: what went wrong and what to do (lib/api.ts routeErrorShown), with one Try again where it can help. */
 const RouteErrorBox = planScoped(function RouteErrorBox({ error, errorRef, retry, goPlace, offline, onGroupRide }: { error: RouteError; errorRef: RefObject<HTMLDivElement | null>; retry: () => void; goPlace: string | null; offline: boolean; onGroupRide: () => void }) {
@@ -873,19 +847,22 @@ const RouteAlerts = planScoped(function RouteAlerts({ route, answer, choice, aro
  * protected lanes · busy road for 0.2 mi, worst on K Street"), and a tap on the bar flies the map to that worst stretch
  * (the 2026-11-12 backlog, Go item 9; the colour key is in Layers). Plan (`route`) shows the bar and the same plain
  * words. A screen reader still hears every share: the bar's name, and the strip's. `line` takes the key's place, or the plain words', where the ride
- * type says it its own way (Group Ride, lib/quickFigures.ts groupRideLine; the audit's P6).
+ * type says it its own way (Group Ride, lib/quickFigures.ts groupRideLine; the audit's P6). `ride`: the figure is one
+ * ride's of a trip with more (Go's rows, LegRows.tsx), named for it. `worstOn`: the ride a tap goes to, where `route` is
+ * every ride together (peek).
  */
-export const StressFigure = planScoped(function StressFigure({ segments, go, line = null, route = go?.route, short }: { segments: StressSegment[]; line?: string | null; short?: { open: boolean; button: ReactNode }; route?: RouteResponse; go?: { route: RouteResponse; peek: boolean; onWorst?: (line: LonLat[]) => void } }) {
+export const StressFigure = planScoped(function StressFigure({ segments, go, line = null, route = go?.route, short, ride, worstOn = route }: { segments: StressSegment[]; line?: string | null; short?: { open: boolean; button: ReactNode }; route?: StressOf; ride?: string; worstOn?: StressOf; go?: { route: StressOf; peek: boolean; onWorst?: (line: LonLat[]) => void } }) {
   const keyHintId = useId();
+  const captionId = useId();
   // A street's own name only: "worst on path" (an unnamed way's description) said nothing (intuitiveness review).
   const namedStreet = (street: string | null | undefined) => (street && /^\p{Lu}|^\d/u.test(street) ? street : null);
-  const worst = useMemo(() => (route ? (worstStretches(route, 1)[0] ?? null) : null), [route]);
+  const worst = useMemo(() => (worstOn ? (worstStretches(worstOn, 1)[0] ?? null) : null), [worstOn]);
   // Plan on a phone: a short line; Details opens the whole of it, which a screen reader always has.
   const brief = short && !short.open && route ? stressShortParts(route, line) : null;
   const parts = !route ? [] : line ? [line, ...surfaceGlanceParts(route.stress_spans)] : stressPlainParts(route, namedStreet(worst?.street));
   // One image to a screen reader, named with each share; the line under it says the same in text.
   const bar = (
-    <div className="stress-bar" role="img" aria-label={stressBarLabel(segments)}>
+    <div className="stress-bar" role="img" aria-label={ride ? `${ride}: ${stressBarLabel(segments)}` : stressBarLabel(segments)}>
       {segments
         .filter((s) => s.fraction > 0)
         .map((s) => (
@@ -932,12 +909,12 @@ export const StressFigure = planScoped(function StressFigure({ segments, go, lin
     ) : null;
   const onWorst = worst && go.onWorst;
   return (
-    <figure className="stress stress-main stress-go" aria-labelledby="stress-figure-caption">
-      <figcaption id="stress-figure-caption" className="visually-hidden">
-        {t("Traffic stress along the route")}
+    <figure className="stress stress-main stress-go" aria-labelledby={captionId}>
+      <figcaption id={captionId} className="visually-hidden">
+        {ride ? `${ride}, ${t("Traffic stress")}` : t("Traffic stress along the route")}
       </figcaption>
       {onWorst ? (
-        <button type="button" className="stress-key-button" aria-describedby={keyHintId} onClick={() => onWorst(stretchEnds(go.route, worst).line)}>
+        <button type="button" className="stress-key-button" aria-describedby={keyHintId} onClick={() => onWorst(stretchEnds(worstOn ?? go.route, worst).line)}>
           {bar}
           {strip}
         </button>
@@ -965,7 +942,8 @@ export const StressFigure = planScoped(function StressFigure({ segments, go, lin
 
 const routeTime = (route: RouteResponse) => {
   const transit = transitOf(route);
-  return transit ? transitTime(transit) : formatDuration(route.duration_s);
+  const bikeshare = bikeshareOf(route);
+  return transit ? transitTime(transit) : formatDuration(bikeshare ? doorToDoor(bikeshare).seconds : route.duration_s);
 };
 
 /**
@@ -1109,8 +1087,20 @@ export const RouteSummary = planScoped(function RouteSummary({
   // A transit option with no ride (P10): no stress bar (it was 100% not rated) and no distance ridden; a line says
   // which option rides instead.
   const noBike = noBikeLine(route);
+  // A walk to the train, the train and more walks: the line is the first walk alone, so its length ("220 ft") and stress
+  // are not the trip's, and are left out as well (2026-12-24).
+  const noLine = noBike !== null || walkToTransit(route);
   // From the route's sections where it has them, so a half step is its own colour here as on the line.
-  const segments = capacity || noBike ? [] : stressSegments(route.stress_m, route.stress_spans);
+  const segments = capacity || noLine ? [] : stressSegments(route.stress_m, route.stress_spans);
+  // Go: a trip of two or more rides has each one's bar in its own row; at peek, with no rows, one bar of them all.
+  const rides = useMemo(() => (mode === "go" ? rideStresses(route) : null), [mode, route]);
+  const together = useMemo(() => (rides && go.peek ? ridesTogether(rides) : null), [rides, go.peek]);
+  const rideBar = rides
+    ? (step: number, name: string) => {
+        const own = rides.get(step);
+        return own === undefined ? undefined : own ? <StressFigure segments={stressSegments(own.stress_m, own.stress_spans)} ride={name} go={{ route: own, peek: false, onWorst: go.onWorst }} /> : null;
+      }
+    : undefined;
   // Group Ride: quiet roads and its turns, in place of the shares (the 2026-10-28 audit, P6).
   const groupLine = preset === "group-ride" ? groupRideLine(route) : null;
   // Use it takes the calmer route (said once, by the app's route region: "Calmer route shown."). Its line and button
@@ -1135,8 +1125,11 @@ export const RouteSummary = planScoped(function RouteSummary({
   const bikeshare = bikeshareOf(route);
   // A transit ride type (lib/transit.ts): the line is the first ride; the trip, its total and its steps are `transit`.
   const transit = transitOf(route);
-  const timeName = transit ? transitTimeName(transit) : t("Moving time");
-  const timeText = routeTime(route);
+  const timeName = transit ? transitTimeName(transit) : !bikeshare ? t("Moving time") : doorToDoor(bikeshare).whole ? t("Door-to-door time") : t("To stop 1, not counting breaks");
+  // Go's is short: its name still says scheduled or live, and so does each train's row.
+  const timeText = transit && mode === "go" ? t("{min} min", { min: transit.minutes }) : routeTime(route);
+  // A trip that rides across a street to the train has no ride to speak of: its length is in its row (LegRows.tsx).
+  const littleRide = transit !== null && !walksLine(route) && trip.distance_m < LITTLE_M;
   const timeShown = (
     <>
       {/* <bdi>: "31 min" keeps its order on a right-to-left page (DC's languages, 2026-10-28). */}
@@ -1150,6 +1143,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   // and the boarding are said around it); the bike computer rule is that leg's. One Start: Go's in the sheet, Plan's in
   // the bar at the top of the map.
   const rideable = rideableRoute(route);
+  const simulates = simulatesRides();
+  const noSim = cannotSimulate(route);
   const goMode = mode === "go";
   const [startWord, rideWord] = startWords(route);
   // "Elevation and climbs" (the mockup); a Mass Ride's three charts keep their own name.
@@ -1160,7 +1155,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   const start = rideable ? (
     <>
       {/* Not marked busy where the ride opening is on one of Go's option Starts: its own is (NeighbourStarts). */}
-      <button type="button" className={goMode ? "start-button" : "start-button bar-away"} ref={goMode ? ride.startRef : undefined} onClick={() => { if (!ride.waits) ride.onStart(); }} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour))) || undefined} aria-disabled={ride.busy || ride.waits !== undefined || undefined} aria-describedby={ride.waits ? undefined : "start-ride-hint"}>
+      <button type="button" className={goMode ? "start-button" : "start-button bar-away"} ref={goMode ? ride.startRef : undefined} onClick={() => { if (!ride.waits) ride.onStart(); }} aria-busy={(ride.busy && (go.peek || !isStartOption(route.neighbour))) || undefined} aria-disabled={ride.busy || noSim || ride.waits !== undefined || undefined} aria-describedby={ride.waits ? undefined : "start-ride-hint"}>
         {ride.waits === "planning" ? (
           `${t("Planning the route")}…`
         ) : (
@@ -1186,7 +1181,15 @@ export const RouteSummary = planScoped(function RouteSummary({
   // locks: said in one shown line (under Start in Go), with the long-ride answer (backlog 2026-11-12, ride item 14).
   const iphone = !ridesHidden() && installState().ios;
   const startHint = rideable ? (
-    iphone ? (
+    noSim ? (
+      <p id="start-ride-hint" className="hint start-ride-hint">
+        {SIMULATE_BIKE_ONLY}
+      </p>
+    ) : simulates ? (
+      <p id="start-ride-hint" className="visually-hidden start-ride-hint">
+        {SIMULATE_HINT}
+      </p>
+    ) : iphone ? (
       // Shown on iPhone, and said with Start as the hint is elsewhere.
       <p id="start-ride-hint" className="hint start-ride-hint iphone-ride-line">
         <span className="visually-hidden">{t("Turn-by-turn directions on this phone, said as you chose.")} </span>
@@ -1245,8 +1248,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     <div id={infoId} className="route-info" hidden={!info}>
       {/* Go's Mass Ride: the four capacity figures, under the one line the sheet shows (P6); Plan shows them as they were. */}
       {goMode && <CapacityStats route={route} corkers={corkerFigure(route, profile, rideSize)} />}
-      {bikeshare && <p className="hint">{part ? t("These figures are for the ride between the docks. The walks are in the Bikeshare plan.") : t("These figures are for the ride between the docks. The walks are above.")}</p>}
-      {transit && transit.scheduled && (
+      {(bikeshare || (transit?.scheduled && !noLine && !(rides && trip.ridePieces))) && (
         <p className="hint">{t("The distance, climb and stress are for the first ride, the line on the map. The whole trip is in its steps.")}</p>
       )}
       {chosenRow && (
@@ -1321,7 +1323,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     // The bikeshare plan, as a fold kept open in Plan (the mockup's table: "Same: a fold, open"). Go keeps it
     // closed under the trip time: the answer first, the stations behind a tap.
     <Fold title={t("Bikeshare plan")} open={!goMode} className="bikeshare-fold" icon="bikeshare">
-      <BikeshareSummary plan={bikeshare} onEnding={onEnding} />
+      <BikeshareSummary plan={bikeshare} onEnding={onEnding} go={goMode} />
     </Fold>
   ) : null;
 
@@ -1338,6 +1340,8 @@ export const RouteSummary = planScoped(function RouteSummary({
       announce={transitControls?.announce}
       onMissed={transitControls?.onMissed}
       onRideRest={restOffered(rideTripOf(route, points)) ? transitControls?.onRideRest : undefined}
+      // A ride not routed in time has no length to add: the list's estimate then.
+      rideM={transit.steps.every((step) => drawOf(step) !== "ride" || step.route_line || step.distance_m != null) ? trip.distance_m : null}
       go={goMode}
     />
   ) : null;
@@ -1368,7 +1372,7 @@ export const RouteSummary = planScoped(function RouteSummary({
           </dl>
           {!go.peek && infoButton}
           <dl className="stats totals go-totals">
-            {!noBike && (
+            {!noLine && !littleRide && (
               <div className="stat-distance">
                 <dt className="visually-hidden">{transit && !walksLine(route) ? t("Distance ridden") : t("Distance")}</dt>
                 <dd>
@@ -1384,7 +1388,7 @@ export const RouteSummary = planScoped(function RouteSummary({
                   {alertCount === 1 ? t("1 alert") : t("{count} alerts", { count: alertCount })}
                 </dd>
               </div>
-            ) : noBike || !climbKnown(trip) ? null : (
+            ) : noLine || littleRide || !climbKnown(trip) ? null : (
               // Walk, and a route planned on the phone, know no heights: no climb, rather than a wrong 0 ft.
               <div className="total-climb">
                 <dt className="visually-hidden">{t("Climb")}</dt>
@@ -1409,6 +1413,9 @@ export const RouteSummary = planScoped(function RouteSummary({
             )}
           </dl>
         </div>
+        {/* Only where riding the whole way is quicker: "Transit saves about 112 min" told a rider who chose transit what
+            the time above already says (intuitiveness review, 2026-11-21). */}
+        {!go.peek && transit?.riding_quicker && !transit.direct && transit.bike_only_s !== null && <p className="go-quicker">{t("Quicker to ride: {time}", { time: formatDuration(transit.bike_only_s) })}</p>}
         {go.peek && calmerAtPeek}
         {/* An NWS alert, one line under the totals (the owner's P1: it sat after the ride types), red for Severe or
             Extreme; its notice behind the link. At peek the totals count it. */}
@@ -1424,10 +1431,15 @@ export const RouteSummary = planScoped(function RouteSummary({
             onMissed={transitControls?.onMissed}
           />
         )}
-        {segments.length > 0 && <StressFigure segments={segments} line={groupLine} go={{ route, peek: go.peek, onWorst: go.onWorst }} />}
+        {/* A trip of more than one leg, a row a leg, right under its time: what the rider does, in order. */}
+        {!go.peek && <LegRows route={route} announce={transitControls?.announce} onMissed={transitControls?.onMissed} rideBar={rideBar} />}
+        {together && <StressFigure segments={stressSegments(together.all.stress_m, together.all.stress_spans)} worstOn={together.worst} go={{ route: together.all, peek: true, onWorst: go.onWorst }} />}
+        {!rides && segments.length > 0 && <StressFigure segments={segments} line={groupLine} go={{ route, peek: go.peek, onWorst: go.onWorst }} />}
+        {!go.peek && transit && <CheckAlerts plan={transit} />}
         {/* The station options and the trip's steps after the time, distance and stress bar (the 2026-10-29 review:
             above them, they pushed the trip time off a half sheet). */}
-        {!go.peek && go.options && <GoBikeOptions options={go.options} />}
+        {!go.peek && bikeshare && <BikeshareNotes plan={bikeshare} />}
+        {!go.peek && go.options && bikeshare && <BikeshareOptions options={go.options} plan={bikeshare} />}
         {!go.peek && bikeshareFold}
         {!go.peek && transitFold}
         {!go.peek && <CapacityShort route={route} corkers={corkerShort(route, profile, rideSize)} />}
@@ -1471,7 +1483,7 @@ export const RouteSummary = planScoped(function RouteSummary({
         <div className="actions start-ride go-start">
           {/* Go's two option Starts, above Start ride: they come in after the route, and above
               it Start ride stays where it is, at the sheet's bottom edge (the 2026-12-14 review, B3). */}
-          {!go.peek && start && ride.onStartChoice && (
+          {!go.peek && start && !noSim && ride.onStartChoice && (
             <NeighbourStarts
               answer={answer}
               onStart={ride.onStartChoice}
@@ -1527,7 +1539,7 @@ export const RouteSummary = planScoped(function RouteSummary({
           <dd>{timeShown}</dd>
         </div>
         {/* No distance ridden or climb on a transit option with no ride (P10): "No bike on this option" says why. */}
-        {!noBike && (
+        {!noLine && (
           <>
             <div className="stat-distance">
               <dt className="visually-hidden">{transit && !walksLine(route) ? t("Distance ridden") : t("Distance")}</dt>
@@ -1627,7 +1639,7 @@ export const RouteSummary = planScoped(function RouteSummary({
         <div className="actions start-ride">
           <RouteActions {...actions} start={start} live={live} compare={compare} />
           {/* Plan streamline (Stephen 2026-10-17): the how-to is Start's description, out of sight; the too-long line shows. */}
-          {rideable && !iphone ? <div className="visually-hidden">{startHint}</div> : !(part && noBike) && startHint}
+          {rideable && !iphone && !noSim ? <div className="visually-hidden">{startHint}</div> : !(part && noBike) && startHint}
         </div>
       )}
       {/* The kept route beside this one, after this one's own numbers. */}
@@ -1660,7 +1672,7 @@ export const RouteSummary = planScoped(function RouteSummary({
           heading={ROUTE_FOLDS.facilities.title}
           open={ROUTE_FOLDS.facilities.open}
           icon="road"
-          count={calm === null || noBike ? null : t("{percent}% quiet", { percent: calm })}
+          count={calm === null || noLine ? null : t("{percent}% quiet", { percent: calm })}
           className="facilities-fold"
           name={ROUTE_FOLD_GROUP}
         >

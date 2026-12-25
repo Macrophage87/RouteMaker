@@ -6,7 +6,8 @@ import {
   ROUTE_BLAZE_SOURCE, ROUTE_TRAIL_SOURCE, ROUTE_BAND_LAYER_ID, addRouteBand, addRouteTrails, setRouteTrails,
   routeBlazeFeatures, routeBlazeLayers, routeTrailFeatures, routeTrailLayers,
 } from "./routeTrailLayers.ts";
-import { BLAZE_LABEL, MTB_SIGN, contrastRatio, mtbSignImage, setAccessibility } from "../stressStyle.js";
+import { BLAZE_LABEL, MTB_SIGN, closeIn, contrastRatio, mtbSignImage, setAccessibility } from "../stressStyle.js";
+import { paintAt } from "../testSupport/paintAt.ts";
 import { ROUTE_BAND_WIDTH, ROUTE_LINE_WIDTH } from "./routeColours.ts";
 import { setRouteSections } from "./mapGlue.ts";
 import { focusedOpacity } from "./legFocus.ts";
@@ -42,10 +43,10 @@ test("each trail stretch is a line along the route in its trail's color, unrated
 test("a trail is a solid line in its color with the map's own signs along it, and no stones", () => {
   const [edge, line, signs, ...rest] = routeTrailLayers() as { id: string; type: string; layout: Record<string, unknown>; paint: Record<string, unknown> }[];
   assert.deepEqual([edge!.id, line!.id, signs!.id, rest.length], [...ROUTE_TRAIL_LAYER_IDS, 0]);
-  assert.deepEqual([line!.paint["line-color"], line!.paint["line-width"], line!.paint["line-dasharray"]], [["get", "color"], ROUTE_LINE_WIDTH, undefined]);
+  assert.deepEqual([line!.paint["line-color"], line!.paint["line-width"], line!.paint["line-dasharray"]], [["get", "color"], closeIn(ROUTE_LINE_WIDTH), undefined]);
   // Its white edge shows past it on both sides, so a red trail with a red blaze still reads.
   assert.equal(edge!.paint["line-color"], "#ffffff");
-  assert.ok(Number(edge!.paint["line-width"]) >= ROUTE_LINE_WIDTH + 2);
+  for (const zoom of [14, 18]) assert.ok((paintAt(edge as never, "line-width", {}, zoom) as number) >= (paintAt(line as never, "line-width", {}, zoom) as number) + 2);
   assert.equal(signs!.type, "symbol");
   assert.deepEqual(signs!.layout["icon-image"], mtbSignImage());
   assert.deepEqual(signs!.layout["symbol-spacing"], MTB_SIGN.spacing);

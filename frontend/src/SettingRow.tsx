@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useState, type HTMLAttributes, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
 import { t } from "./lib/i18n.ts";
 import { planScoped } from "./lib/planScope.ts";
+
+const isLines = (info: ReactNode | readonly string[]): info is readonly string[] => Array.isArray(info) && info.every((line) => typeof line === "string");
 
 /**
  * One setting on one line (Settings tidy, Stephen 2026-10-17: "picker inputs and the like and put info
@@ -9,7 +11,7 @@ import { planScoped } from "./lib/planScope.ts";
  * explanation under the line. The explanation stays in the page while hidden, so a control that points
  * `aria-describedby` at `infoId` still has it read as its description.
  */
-export const SettingRow = planScoped(function SettingRow({ infoId, about, info, children, className }: { infoId: string; about: string; info?: ReactNode; children: ReactNode; className?: string }) {
+export const SettingRow = planScoped(function SettingRow({ infoId, about, info, children, className }: { infoId: string; about: string; info?: ReactNode | readonly string[]; children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={className ? `setting-row ${className}` : "setting-row"}>
@@ -19,12 +21,23 @@ export const SettingRow = planScoped(function SettingRow({ infoId, about, info, 
       </div>
       {info && (
         <div id={infoId} className="hint setting-info" hidden={!open}>
-          {info}
+          {isLines(info) ? <InfoLines lines={info} /> : info}
         </div>
       )}
     </div>
   );
 });
+
+/** An explanation as short lines, one fact each. */
+export function InfoLines({ lines, className = "hint info-bullets", ...rest }: { lines: readonly string[] } & HTMLAttributes<HTMLUListElement>) {
+  return (
+    <ul className={className} {...rest}>
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
+}
 
 /** The (i) button on its own, where the explanation it opens is laid out by its caller. */
 export const InfoButton = planScoped(function InfoButton({ open, onToggle, controls, about }: { open: boolean; onToggle: () => void; controls: string; about: string }) {

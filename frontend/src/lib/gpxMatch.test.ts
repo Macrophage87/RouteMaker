@@ -65,7 +65,7 @@ test("a refusal, too little matched, or no router is a sentence, and the file's 
     throw new TypeError("offline");
   }) as unknown as typeof fetch);
   assert.ok(!down.ok);
-  assert.match(matchFailedSaid("Why."), /^The track was not snapped\. Why\. The plan still follows the file's own track\.$/);
+  assert.match(matchFailedSaid("Why."), /^Not snapped\. Why\. The plan still follows the file\.$/);
 });
 
 test("the snapped plan follows the snapped line and keeps the file as it came", () => {
@@ -82,11 +82,11 @@ test("the snapped plan follows the snapped line and keeps the file as it came", 
   assert.deepEqual(rideAfterImport(named, { preset: "gravel", dials: startDials("gravel") }), { preset: "gravel", dials: startDials("gravel") });
   assert.ok(next.points.length >= 2 && next.points.every((p) => snapped.some((q) => q[0] === p[0] && q[1] === p[1])));
   // US units first, metric in brackets.
-  assert.match(matchedSaid(next.matched!), /^Snapped 96% of the track to the map's streets and paths, [\d.]+ mi \([\d.]+ km\) in all;/);
+  assert.match(matchedSaid(next.matched!), /^Snapped 96% of the track to streets and paths: [\d.]+ mi \([\d.]+ km\)\. The file itself is unchanged\.$/);
 });
 
 test("named waypoints are said by name, the first eight and a count", () => {
-  assert.equal(waypointsShownText(["Coffee"]), "Its named waypoint is marked on the map: Coffee.");
+  assert.equal(waypointsShownText(["Coffee"]), "1 waypoint on the map: Coffee.");
   const names = Array.from({ length: 10 }, (_, i) => `W${i}`);
-  assert.equal(waypointsShownText(names), "Its 10 named waypoints are marked on the map: W0, W1, W2, W3, W4, W5, W6, W7, and 2 more.");
+  assert.equal(waypointsShownText(names), "10 waypoints on the map: W0, W1, W2, W3, W4, W5, W6, W7, and 2 more.");
 });

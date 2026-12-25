@@ -42,7 +42,6 @@ test("Save route before the map has drawn keeps the app for offline too", async 
 test("a ride started before the map has drawn keeps the app for offline too", async () => {
   const { page, seen } = await firstVisit("go");
   await press(page, "Start ride");
-  await press(page, "Start anyway");
   await page.until(() => seen.registered === 1);
   await page.unmount();
 });

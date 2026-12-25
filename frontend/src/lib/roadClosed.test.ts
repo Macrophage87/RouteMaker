@@ -5,7 +5,7 @@ import type { DescriptionEntry, RouteResponse } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { haversineM } from "./geo.ts";
 import { rideModel } from "./navigate.ts";
-import { CLOSED_FROM_M, CLOSED_LENGTH_M, CLOSED_MOST, closedAhead, onOtherLine, withClosed } from "./roadClosed.ts";
+import { CLOSED_FROM_M, CLOSED_LENGTH_M, CLOSED_MOST, closedAhead, closedUntil, onOtherLine, withClosed } from "./roadClosed.ts";
 import { routeRequestBody } from "./api.ts";
 
 const M_PER_DEG = 111_195;
@@ -32,6 +32,13 @@ test("on the route, the road ahead from just ahead of the rider, through the nex
   assert.ok(haversineM(found.line[2], at(1000, 80)) < 1);
 });
 
+test("a way back joins the line past a closed road it runs along; one it only crosses, or far on, holds nothing back", () => {
+  // Marked off the line, on the way back to it: 900 to 1,050 m along.
+  assert.equal(closedUntil(MAIN, [[at(900, 5), at(1000, 5), at(1005, 50)]], 700), 1060);
+  assert.equal(closedUntil(MAIN, [[at(800, -75), at(800, 75)]], 700), -Infinity);
+  assert.equal(closedUntil(MAIN, [[at(1000, 500), at(1000, 650)]], 100), -Infinity);
+});
+
 test("off the route, straight ahead along the heading; with neither, nothing", () => {
   const north = closedAhead(MAIN, 300, true, at(300, 100), 0);
   assert.ok(north && north.untilM === null);
@@ -52,9 +59,19 @@ test("a ride keeps its latest stretches, as many as the API takes", () => {
 test("on the other line: followed there; off both: not", () => {
   // The standard way: straight east past the corner.
   const standard = rideModel(route([at(0, 0), at(2000, 0)]));
-  assert.ok(Math.abs((onOtherLine(standard, at(1400, 5), 5) ?? 0) - 1400) < 1);
-  assert.equal(onOtherLine(standard, at(1400, 300), 5), null);
-  assert.equal(onOtherLine(null, at(1400, 5), 5), null);
+  assert.ok(Math.abs((onOtherLine(standard, MAIN, at(1400, 5), 5) ?? 0) - 1400) < 1);
+  assert.equal(onOtherLine(standard, MAIN, at(1400, 300), 5), null);
+  assert.equal(onOtherLine(null, MAIN, at(1400, 5), 5), null);
+});
+
+test("on a street both lines share, the rider has not taken the other one", () => {
+  const standard = rideModel(route([at(0, 0), at(2000, 0)]));
+  assert.equal(onOtherLine(standard, MAIN, at(700, 5), 5), null);
+  assert.equal(onOtherLine(standard, MAIN, at(1020, 5), 5), null, "still by the corner where they part");
+  assert.ok(onOtherLine(standard, MAIN, at(1040, 5), 5) !== null, "past it, on the other");
+  // Past the shared corner of both and coming back to it, a little nearer the one than the other.
+  const north = rideModel(route([at(0, 0), at(1002, 0), at(1002, 2000)]));
+  assert.equal(onOtherLine(north, MAIN, at(1031, 0), 5), null);
 });
 
 test("the ride's closed roads go in its re-plans' requests", () => {
@@ -81,6 +98,7 @@ test("a curvy stretch is sent as a few points, never one per vertex", () => {
 test("on a line that passes the same place twice, the pass near the rider's progress", () => {
   // Out 1,000 m east and back the same way.
   const outAndBack = rideModel(route([at(0, 0), at(1000, 0), at(0, 0)]));
-  assert.ok(Math.abs((onOtherLine(outAndBack, at(400, 3), 5, 400) ?? 0) - 400) < 1);
-  assert.ok(Math.abs((onOtherLine(outAndBack, at(400, 3), 5, 1600) ?? 0) - 1600) < 1);
+  const aside = rideModel(route([at(0, 500), at(1000, 500)]));
+  assert.ok(Math.abs((onOtherLine(outAndBack, aside, at(400, 3), 5, 400) ?? 0) - 400) < 1);
+  assert.ok(Math.abs((onOtherLine(outAndBack, aside, at(400, 3), 5, 1600) ?? 0) - 1600) < 1);
 });

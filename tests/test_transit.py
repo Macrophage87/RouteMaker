@@ -37,7 +37,7 @@ from pathlib import Path
 import pytest
 from test_route_api import CONTRACT_KEYS, router, segments, standard_router
 
-from core import api, gbfs, presets, routing, transit
+from core import api, bikeshare, gbfs, presets, routing, transit
 from routemaker.ridetime import ZONE
 
 # The API tests take these two of test_route_api's fixtures by name.
@@ -698,13 +698,18 @@ def _leg_ends(leg) -> tuple[str, ...]:
     return (leg.stops[0][0], leg.stops[-1][0]) if leg.stops else ()
 
 
+def _carried_ends(plan) -> set[str]:
+    """The stops the trips that carry the bike use: one parked first may use any."""
+    return _ends(replace(plan, options=[o for o in plan.options if not o.parked_at]))
+
+
 def test_a_bike_plan_never_boards_or_alights_where_a_bike_may_not(schedule) -> None:
     # A stop a bike may not use (a low platform, a barred bus) is for walk + transit only: a plan
     # carrying the bike neither gets on nor off there, though its train may pass through.
     when = at(2026, 9, 30, 8, 0)
     tried = 0
     for start, end in ((LINCOLN_PARK, DOWNTOWN), (NOMA, MALL), (NOMA, BALTIMORE)):
-        for name in sorted(_ends(plan_bike(schedule, start, end, when))):
+        for name in sorted(_carried_ends(plan_bike(schedule, start, end, when))):
             barred = transit.Schedule(
                 schedule.systems,
                 [replace(s, bike=False) if s.name == name else s for s in schedule.stops],
@@ -713,7 +718,7 @@ def test_a_bike_plan_never_boards_or_alights_where_a_bike_may_not(schedule) -> N
                 schedule.start,
                 schedule.days,
             )
-            assert name not in _ends(plan_bike(barred, start, end, when)), name
+            assert name not in _carried_ends(plan_bike(barred, start, end, when)), name
             tried += 1
     assert tried >= 4
 
@@ -778,6 +783,10 @@ def test_dc_to_baltimore_takes_marc_with_the_bike(schedule) -> None:
     assert out["credits"] == ["MDOT MTA GTFS (scheduled times)"]
     assert any(n == "MARC: ride in the car marked for bikes." for n in out["notes"])
     assert transit.SCHEDULED_WORDS in out["notes"]
+    # Each note's kind, so the app never reads a sentence to know what it is about.
+    kinds = dict(zip(out["notes"], out["note_kinds"], strict=True))
+    assert kinds["MARC: ride in the car marked for bikes."] == "rule"
+    assert kinds[transit.SCHEDULED_WORDS] == "times"
     # Each rule is said once, however many legs ride that system.
     assert len(out["notes"]) == len(set(out["notes"]))
     # Light RailLink takes a bike in the weekday rush too (the owner, 2026-10-12: "you can use
@@ -906,6 +915,14 @@ def test_a_vre_station_says_its_next_train_each_way_and_none_at_weekends(vre_sch
 def test_a_line_that_does_not_run_at_weekends_drops_out_and_is_said_plainly(schedule) -> None:
     saturday = plan_bike(schedule, NOMA, BALTIMORE, at(2026, 10, 3, 10, 0))
     assert "MARC Camden Line: no weekend service." in saturday.notes
+    assert transit.note_kind("MARC Camden Line: no weekend service.", saturday, {}) == "idle"
+    # No bikes on a train that runs is a warning only on a trip that takes that line.
+    no_bikes = "MARC Penn Line: no bikes on board at this time."
+    penn = next(o for o in saturday.options if any("Penn Line" in g.lines for g in o.legs))
+    assert transit.note_kind(no_bikes, transit.choose(saturday, penn.key), {}) == "warning"
+    assert transit.note_kind(no_bikes, transit.choose(saturday, "direct"), {}) == "idle"
+    camden = "MARC Camden Line: no bikes on board at this time."
+    assert transit.note_kind(camden, transit.choose(saturday, penn.key), {}) == "idle"
     assert not any("Camden Line" in leg.lines for o in saturday.options for leg in o.legs)
     # On a weekday the Camden Line runs, but from Washington only in the evening.
     weekday = plan_bike(schedule, NOMA, BALTIMORE, at(2026, 9, 30, 12, 0))
@@ -1398,19 +1415,26 @@ def test_the_planner_and_the_station_card_time_a_train_alike_across_a_band_edge(
             assert hop.depart + hop.ride_s / 60.0 == times[trip], (minute, later)
 
 
+def _carried_on(plan, system: str) -> bool:
+    return any(leg.system == system for o in plan.options for leg in o.legs if leg.bike)
+
+
 def test_no_bike_on_metro_on_a_blackout_date_said_plainly_and_metro_on_foot_still_fine() -> None:
     schedule = schedule_from(date(2026, 7, 1))
     plan = plan_bike(schedule, CAPITOL_HILL, DOWNTOWN, at(2026, 7, 4, 10, 0))
-    # Bikes are allowed on Metro "at all times except" these days: no option takes Metro.
-    assert not any(leg.system == "Metro" for o in plan.options for leg in o.legs if leg.transit)
+    # Bikes are allowed on Metro "at all times except" these days: only a trip that parks the bike
+    # at the station takes it.
+    assert not _carried_on(plan, "Metro")
+    assert [o.parked_at for o in plan.options if not o.direct] == ["Eastern Market"]
     assert plan.notes[0] == "Bikes aren't allowed on Metro today (July 4)."
+    assert transit.note_kind(plan.notes[0], plan, {}) == "warning"
     out = transit.block(transit.choose(plan, "direct"), schedule)
     assert (
         out["notes"][0] == "Bikes aren't allowed on Metro today (July 4)." and out["bike_blackout"]
     )
     # Half past midnight is still July 4's service day (review TB-4).
     late = plan_bike(schedule, CAPITOL_HILL, DOWNTOWN, at(2026, 7, 5, 0, 30))
-    assert not any(leg.system == "Metro" for o in late.options for leg in o.legs if leg.transit)
+    assert not _carried_on(late, "Metro")
     assert late.notes[0] == "Bikes aren't allowed on Metro today (July 4)."
     assert transit.block(late, schedule)["bike_blackout"]
     # The day before, Metro takes the bike as usual.
@@ -1429,12 +1453,13 @@ def test_a_day_metro_bars_bikes_still_plans_the_other_trains(schedule, monkeypat
     when = at(2026, 9, 30, 7, 0)
     monkeypatch.setattr(transit, "bike_blackout", lambda day, *_path: day == when.date())
     plan = plan_bike(schedule, NOMA, BALTIMORE, when)
-    systems = {leg.system for o in plan.options for leg in o.legs if leg.transit}
-    assert "MARC" in systems and "Metro" not in systems
+    assert _carried_on(plan, "MARC") and not _carried_on(plan, "Metro")
     assert plan.notes[0] == "Bikes aren't allowed on Metro today (September 30)."
-    # A trip only Metro makes: the ride, and no word that Metro is not running.
+    # A trip only Metro makes: the ride, the one that parks the bike, and no word that Metro is
+    # not running.
     metro_only = plan_bike(schedule, CAPITOL_HILL, DOWNTOWN, when)
-    assert not any(leg.system == "Metro" for o in metro_only.options for leg in o.legs)
+    assert not _carried_on(metro_only, "Metro")
+    assert [bool(o.parked_at) for o in metro_only.options] == [False, True]
     assert not any("No Metro, train or bus" in note for note in metro_only.notes)
 
 
@@ -1515,13 +1540,78 @@ def test_bikeshare_walks_where_walking_is_quicker_and_names_the_docks_where_it_r
     direct = plan.direct
     assert direct is not None
     assert [leg.mode for leg in direct.legs] == ["take", "bikeshare", "walk"]
-    assert direct.legs[0].words().startswith("Walk 2 min to the bikeshare dock at 8th & D St SE")
+    assert direct.legs[0].words().startswith("Walk 3 min to the bikeshare dock at 8th & D St SE")
     assert direct.legs[1].words().endswith("and dock it at 14th & F St NW.")
     metro = next(o for o in plan.options if not o.direct)
     # Eastern Market is a short walk: walking beats taking a bike there and docking it.
     assert [leg.mode for leg in metro.legs][:3] == ["walk", "enter", "metro"]
     assert not any(leg.bike for leg in metro.legs)
     assert transit.label(metro, presets.BIKESHARE_TRANSIT).startswith("Walk, Metro to")
+
+
+def test_taking_and_returning_a_share_bike_is_in_the_steps_and_the_time_to_spare(schedule):
+    """The two actions at the docks are part of their steps, kept when the ride is timed as
+    routed, and come off the time to spare before a train."""
+    legs = transit._share_legs(
+        CAPITOL_HILL,
+        DOWNTOWN,
+        bikeshare.Pick("dock", "A", -76.9945, 38.8836),
+        bikeshare.Pick("dock", "B", -77.0310, 38.8968),
+        None,
+    )
+    take, ride, walk = legs
+    assert (take.dock_s, ride.dock_s, walk.dock_s) == (60.0, 30.0, 0.0)
+    train = transit.Leg(
+        transit.RAIL, 600.0, depart=600.0, later=(660.0,), system="MARC", vehicle="the MARC train"
+    )
+    start = 600.0 - transit._total(legs) / 60 - 2  # two minutes to spare, bike taken and docked
+    again, _notes = transit._retimed(start, [*legs, train])
+    assert again[-1].wait_s == pytest.approx(120, abs=1)
+    option = transit.Option("x", tuple(legs), direct=True)
+    plan = transit.Plan(
+        presets.BIKESHARE_TRANSIT, [option], transit.moment_of(at(2026, 9, 30, 8)), []
+    )
+    timed = transit.with_rides(plan, {0: 100.0, 1: 700.0, 2: 50.0})
+    assert timed.option.total_s == 100 + 60 + 700 + 30 + 50
+    block = transit.block(timed)
+    assert [s["seconds"] for s in block["steps"]] == [160, 730, 50]
+    assert sum(s["seconds"] + s["wait_s"] for s in block["steps"]) == block["total_s"]
+    assert "Ride the bikeshare bike 12 min and dock it" in block["steps"][1]["text"]
+    assert [leg["minutes"] for leg in block["options"][0]["legs"]] == [3, 12, 1]
+
+
+def test_the_minute_to_change_trains_is_counted_once_when_the_trip_is_timed_again(schedule):
+    """Timing a trip again counted the change's minute in the wait and in the ride, so it got
+    there a minute late, and took a train leaving 12 s after the last one came in."""
+
+    def trip(departs: float, wait_s: float) -> list:
+        first = transit.Leg(
+            transit.RAIL, 600.0, depart=480.0, later=(), system="MARC", vehicle="the MARC train"
+        )
+        change = replace(
+            first,
+            seconds=600.0 + transit.TRANSFER_S,
+            wait_s=wait_s,
+            change=True,
+            depart=departs,
+            later=(departs, 520.0),
+        )
+        return [first, change]
+
+    # In at 490.0, a minute to change, a minute to spare: there at 502.0, as searched.
+    legs = trip(492.0, 60.0)
+    again, notes = transit._retimed(480.0, legs)
+    assert notes == [] and [leg.wait_s for leg in again] == [0.0, 60.0]
+    assert transit._total(again) == transit._total(legs) == 22 * 60
+    # 12 s is not enough to change: the next train.
+    again, notes = transit._retimed(480.0, trip(490.2, 0.0))
+    assert again[1].depart == 520.0 and "You would miss" in notes[0]
+    # When the rider gets to the change is said alike by the step and the countdown.
+    frequent = transit.Leg(transit.METRO, 600.0, system="Metro", vehicle="the Red Line")
+    option = transit.Option("x", (frequent, legs[1]))
+    moment = replace(transit.moment_of(at(2026, 9, 30, 8)), minute=480.0)
+    leaves = transit.departure(transit.Plan(presets.BIKE_TRANSIT, [option], moment, []))
+    assert leaves["spare_s"] == 60 and leaves["arrive_at"].endswith("T08:11:00-04:00")
 
 
 def test_a_bike_taken_after_the_train_is_said_to_be_counted_now(schedule) -> None:
@@ -2106,7 +2196,7 @@ def test_a_holiday_on_typical_metro_says_its_sunday_timetable() -> None:
     metro = next(o for o in plan.options if o.scheduled)
     assert {leg.system for leg in transit_legs(metro)} == {"Metro"}
     notes = transit.block(transit.choose(plan, metro.key), typical)["notes"]
-    assert "Today is a federal holiday: Metro is planned on its Sunday timetable." in notes
+    assert "Holiday: Metro on its Sunday timetable." in notes
     assert transit.HOLIDAY_WORDS not in notes
 
 
@@ -2334,25 +2424,36 @@ def test_a_system_whose_feed_ends_inside_the_window_is_left_out_after_it_not_clo
     assert transit.schedule_alert(path, date(2026, 9, 30)) is None
 
 
+def test_a_second_search_of_a_day_is_not_given_the_firsts_answers(schedule) -> None:
+    """The answers were kept by the id of the stops wanted, which a new set can have once the
+    first is let go: a plan past a busy stretch, which searches twice, then failed now and then."""
+    moment = transit.moment_of(at(2026, 9, 30, 8, 0))
+    everywhere = transit._Day(schedule, moment, bike=False).reach(0, moment.minute)
+    one, other = list(everywhere)[:2]
+    day = transit._Day(schedule, moment, bike=False)
+    for stop in (one, one, other) * 50:
+        # Let go at once, so the next has its place in memory, and its id, sooner or later.
+        assert set(day.reach(0, moment.minute, None, frozenset({stop}))) == {stop}
+
+
 def test_a_refreshed_schedule_lets_the_old_ones_copies_go(tmp_path) -> None:
     # Each trimmed copy and map-stop list holds a schedule: a refresh must not keep the old one.
     doc, _report = build.build(_feeds_with_marc_ending(tmp_path, "20261020"), date(2026, 9, 28))
     path = tmp_path / "transit-schedule.json"
     path.write_text(json.dumps(doc))
     old = transit.load(path, date(2026, 10, 21))
-    transit.map_stops(old, (-180, -90, 180, 90), 16)
     assert any(v[1] is old for v in transit._trimmed.values())
-    assert id(old) in transit._map_stops
 
     path.write_text(json.dumps(doc))
     os.utime(path, (1_900_000_000, 1_900_000_000))
     new = transit.load(path, date(2026, 10, 21))
     assert new is not old
     assert not any(v[1] is old for v in transit._trimmed.values())
-    assert id(old) not in transit._map_stops
     for day in range(21, 31):
-        transit.map_stops(transit.load(path, date(2026, 10, day)), (-180, -90, 180, 90), 16)
+        transit.load(path, date(2026, 10, day))
     assert len(transit._trimmed) <= transit.TRIMMED_KEPT
+    for _ in range(transit.MAP_STOPS_KEPT + 1):
+        transit.map_stops(transit.parse(doc), (-180, -90, 180, 90), 16)
     assert len(transit._map_stops) <= transit.MAP_STOPS_KEPT
 
 
@@ -2887,6 +2988,28 @@ class TestApi:
         assert chosen["departure"] is None and "typical service" in chosen["credits"][0]
         closures = client.get("/api/transit/closures", {"at": "2026-10-04T12:00:00"})
         assert closures.status_code == 200 and closures.json()["stations"] == []
+
+    def test_a_share_bike_planned_for_later_says_its_docks_are_counted_now(
+        self, client, segments, router, installed, monkeypatch
+    ) -> None:
+        router(standard_router())
+        monkeypatch.setattr(gbfs.client, "snapshot", lambda: SHARE)
+        said = transit.far_dock_words("8th & D St SE")
+        for leaves, noted in (
+            ({}, False),
+            ({"depart_at": "2026-10-01T08:00:00-04:00"}, True),
+        ):
+            response = post_transit(
+                client,
+                [CAPITOL_HILL, DOWNTOWN],
+                presets.BIKESHARE_TRANSIT,
+                transit_option=transit.DIRECT,
+                **leaves,
+            )
+            assert response.status_code == 200, response.content
+            trip = response.json()["transit"]
+            assert trip["steps"][0]["mode"] == "take" and trip["steps"][0]["to"] == "8th & D St SE"
+            assert (said in trip["notes"]) is noted
 
     def test_walking_the_whole_way_is_the_walk_itself_on_the_map(
         self, client, segments, router, installed, monkeypatch

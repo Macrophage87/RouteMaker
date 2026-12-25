@@ -322,7 +322,7 @@ export function usedSaid(street: string | null): string {
   return t("The route now takes the calmer way round {street}.", { street: street ?? t("an unnamed way") });
 }
 export const CHECK_ABOUT = t(
-  "The file's busiest stretches by our ratings, worst first: busier and longer counts more. Each calmer way is planned on your ride type at the calmest traffic setting, between points just outside the stretch. Use this way puts it into the route, and a download is then the route with it. Undo takes it out; press Update route after.",
+  "The file's busiest stretches by our ratings, worst first. Busier and longer counts more. Calmer ways use your ride type at the calmest Traffic setting. Use this way adds it to the route, and to a download. Undo takes it out. Then press Update route.",
 );
 
 /** "Georgia Avenue Northwest: 0.6 mi, LTS 4 at worst". */
