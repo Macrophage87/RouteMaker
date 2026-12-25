@@ -977,6 +977,12 @@ export function townLabelSize(town, largeTownRank) {
   return ["interpolate", ["linear"], ["zoom"], ...zooms.flatMap((zoom) => [zoom, ["case", isLarge, at(large, zoom), at(small, zoom)]])];
 }
 
+/**
+ * Restrooms and drinking water come only from the Water and restrooms layer (lib/waterRestrooms.ts), which leaves out
+ * private ones (the owner, 2026-12-25). The base map draws every one mapped, golf clubs' too, with that layer off or on.
+ */
+const NOT_OUR_KINDS = ["!", ["in", ["get", "kind"], ["literal", ["toilets", "drinking_water"]]]];
+
 /** A place name layer's paint (PLACE_LABEL), plain or with the accessibility switch on, on the light map or the dark. */
 export function placeLabelPaint(id, strong = accessibilityOn(), dark = darkMapOn()) {
   const town = id !== "places_subplace";
@@ -1174,7 +1180,7 @@ export function withClearRoadLabels(layers, strong = accessibilityOn(), dark = f
         paint: { ...layer.paint, ...placeLabelPaint(layer.id, strong, dark) },
       };
     }
-    if (layer.id === "pois") return clearOtherLabel({ ...layer, filter: ["all", layer.filter ?? true, ["!", PARK_NAME_FILTER]] }, dark);
+    if (layer.id === "pois") return clearOtherLabel({ ...layer, filter: ["all", layer.filter ?? true, ["!", PARK_NAME_FILTER], NOT_OUR_KINDS] }, dark);
     if (OTHER_LABEL_LAYER_IDS.includes(layer.id)) return clearOtherLabel(layer, dark);
     return layer;
   });
