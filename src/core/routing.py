@@ -6633,7 +6633,8 @@ def sidepath_names_of(pieces: list[Piece]) -> dict[int, str]:
     (`trail_run_m`) longer than RELATION_NAME_MIN_RUN_M and never a national or
     international route's (`describe.NATIONAL_ROUTE_NAME`): the table keeps no network
     per way, and an East Coast Greenway connector is not "onto East Coast Greenway";
-    such a way keeps its street-side name. Empty where the live
+    nor one that is only a route number ("MDBR 190", Maryland's bike route on River Road:
+    `describe.ROUTE_NUMBER`); such a way keeps its street-side name. Empty where the live
     table has neither column yet (a table built before it) or the query fails: those
     ways are then just "path"."""
     ids = sorted({p.way_id for p in pieces if not p.names and p.way_id})
@@ -6659,8 +6660,13 @@ def sidepath_names_of(pieces: list[Piece]) -> dict[int, str]:
             )
             names: dict[int, str] = {}
             for way, side_name, trail_name in cursor.fetchall():
-                if trail_name and not describe.NATIONAL_ROUTE_NAME.search(str(trail_name)):
-                    names[int(way)] = describe.RelationName(str(trail_name))
+                own = describe.without_route(str(trail_name or ""))
+                if (
+                    own
+                    and not describe.NATIONAL_ROUTE_NAME.search(own)
+                    and not describe.ROUTE_NUMBER.match(own)
+                ):
+                    names[int(way)] = describe.RelationName(own)
                 elif side_name:
                     names[int(way)] = str(side_name)
             return names

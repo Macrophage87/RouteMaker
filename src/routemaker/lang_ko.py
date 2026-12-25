@@ -109,6 +109,7 @@ CATALOG: dict[str, str] = {
     "The road": "도로",
     " on {road}": " ({road})",
     "{road} marked closed ahead.": "앞쪽 {road} 통제.",
+    "Walk through or choose another way.": "걸어서 지나가거나 다른 길을 선택하세요.",
     "{road} has every lane closed ahead; bike access unclear.": "앞쪽 {road} 전 차로 통제. 자전거 통행 여부 불확실.",
     "Bike lane blocked ahead{on}.": "앞쪽 자전거 차로 막힘{on}.",
     "Heads-up": "주의",

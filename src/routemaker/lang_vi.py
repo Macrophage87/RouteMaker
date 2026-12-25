@@ -109,6 +109,7 @@ CATALOG: dict[str, str] = {
     "The road": "Con đường",
     " on {road}": " trên {road}",
     "{road} marked closed ahead.": "{road} phía trước bị đóng.",
+    "Walk through or choose another way.": "Dắt xe đi bộ qua hoặc chọn đường khác.",
     "{road} has every lane closed ahead; bike access unclear.": "{road} phía trước đóng mọi làn; chưa rõ xe đạp có qua được không.",
     "Bike lane blocked ahead{on}.": "Làn xe đạp phía trước bị chặn{on}.",
     "Heads-up": "Lưu ý",

@@ -5,7 +5,8 @@ import { LATER_LEG_OPACITY, focusFeatures, focusedOpacity, focusSortKey } from "
 import { ROUTE_STRESS_SOURCE_ID, setRouteSections } from "./mapGlue.ts";
 import { sectionFeatures, routeSections } from "./routeColours.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { legFocusOf, nextStopShown, rideModel, toGo, type RideModel } from "./navigate.ts";
+import { legFocusOf } from "./nearStops.ts";
+import { nextStopShown, rideModel, toGo, type RideModel } from "./navigate.ts";
 import { LINGER_MS, lingerStep } from "./nearStops.ts";
 import type { RouteResponse } from "./api.ts";
 import { quickestOrder, type StopOrderResult } from "./stopOrder.ts";

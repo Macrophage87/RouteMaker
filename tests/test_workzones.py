@@ -641,6 +641,45 @@ class TestTheWords:
         assert wz.split_words(zone) == f"Going around a closure on {zone.road}."
         assert wz.split_words(None) == "Going around a closed road."
 
+    @staticmethod
+    def unnamed(description, on_foot=None):
+        return wz.Zone(
+            "reviewer-1", "reviewer", wz.CLOSED, 0, (), None, description, None, None,
+            on_foot=on_foot,
+        )  # fmt: skip
+
+    def test_a_closure_with_no_road_is_named_by_the_street_its_description_begins_with(self):
+        zone = self.unnamed("Elm Avenue NW closed: a market at Oak Circle")
+        assert wz.heads_up(zone) == "Elm Avenue NW marked closed ahead."
+        assert wz.split_words(zone) == "Going around a closure on Elm Avenue NW."
+        block = self.unnamed("Elm Ave NW, Oak Circle to Q St: closed to traffic")
+        assert wz.said_road(block) == "Elm Ave NW"
+
+    def test_a_street_named_further_in_is_not_taken_for_it(self):
+        for said in ("Closed between Oak Street and Elm Avenue", "Market at Oak Street", None):
+            assert wz.said_road(self.unnamed(said)) is None
+            assert wz.heads_up(self.unnamed(said)) == "The road marked closed ahead."
+
+    def test_a_closed_road_the_route_runs_on_says_to_walk_through(self):
+        zone = self.unnamed("Elm Avenue closed")
+        walk = "Elm Avenue marked closed ahead. Walk through or choose another way."
+        assert wz.on_it_words(zone) == walk
+        # Not to someone on foot, nor where it is closed on foot too.
+        closed = "Elm Avenue marked closed ahead."
+        assert wz.on_it_words(zone, on_foot=True) == closed
+        shut = self.unnamed("Elm Avenue closed", True)
+        assert wz.on_it_words(shut) == wz.on_it_words(shut, on_foot=True) == closed
+
+    def test_a_description_s_own_words_are_not_a_street(self):
+        for said in (
+            "Emergency Road work at Elm Street",
+            "Full Closure Main Street",
+            "Northbound Connecticut Avenue closed",
+            "Elm Road Work",
+        ):
+            assert wz.said_road(self.unnamed(said)) is None, said
+        assert wz.said_road(self.unnamed("West Street closed")) == "West Street"
+
     def test_a_closure_is_red_and_a_penalty_orange(self) -> None:
         z = zones()
         assert wz.severity(z["md-wz-closed-bikes"]) == "red"

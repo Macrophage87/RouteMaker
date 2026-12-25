@@ -109,6 +109,7 @@ CATALOG: dict[str, str] = {
     "The road": "这条路",
     " on {road}": "{road}的",
     "{road} marked closed ahead.": "前方{road}标为封闭。",
+    "Walk through or choose another way.": "步行通过或选择其他路线。",
     "{road} has every lane closed ahead; bike access unclear.": "前方{road}所有车道封闭；不清楚自行车能否通行。",
     "Bike lane blocked ahead{on}.": "前方{on}自行车道被阻断。",
     "Heads-up": "提醒",

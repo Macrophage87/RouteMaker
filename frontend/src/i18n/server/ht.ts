@@ -101,6 +101,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "The road": "Wout la",
   " on {road}": " sou {road}",
   "{road} marked closed ahead.": "{road} make fèmen devan.",
+  "Walk through or choose another way.": "Pase apye oswa chwazi yon lòt wout.",
   "{road} has every lane closed ahead; bike access unclear.": "Tout liy {road} fèmen devan; nou pa konnen si bisiklèt ka pase.",
   "Bike lane blocked ahead{on}.": "Liy bisiklèt bloke devan{on}.",
   "Heads-up": "Atansyon",

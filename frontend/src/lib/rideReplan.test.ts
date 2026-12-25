@@ -9,7 +9,8 @@ import type { DescriptionEntry, RouteResponse, RouteResult, StressSpan } from ".
 import { routeRequestBody } from "./api.ts";
 import { dialFields, startDials } from "./dials.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { LOOP_SHAPE_MIN_M, endsOnStart, loopShapePoint, onHalfStep, rideModel, shapesHome, viaOnLine } from "./navigate.ts";
+import { LOOP_SHAPE_MIN_M, endsOnStart, onHalfStep, rideModel, } from "./navigate.ts";
+import { loopShapePoint, shapesHome, viaOnLine } from "./replanning.ts";
 import { leftNearStop, nearStopsStep } from "./nearStops.ts";
 import { isRoundTrip } from "./loop.ts";
 import { ViaMarks, VIA_MARKS, stopsOnly, withVias, withViasOnLegs } from "./pointKinds.ts";

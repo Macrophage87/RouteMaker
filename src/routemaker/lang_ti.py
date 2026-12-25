@@ -109,6 +109,7 @@ CATALOG: dict[str, str] = {
     "The road": "እቲ መገዲ",
     " on {road}": " ኣብ {road}",
     "{road} marked closed ahead.": "ኣብ ቅድሚኹም {road} ዕጹው ተባሂሉ ተመልኪቱ ኣሎ።",
+    "Walk through or choose another way.": "ብእግርኹም ሕለፉ ወይ ካልእ መገዲ ምረጹ።",
     "{road} has every lane closed ahead; bike access unclear.": "ኣብ ቅድሚኹም ኩሉ መስመራት {road} ዕጹው እዩ፤ ብሽክለታ ክሓልፍ ይኽእል እንተኾይኑ ኣይንጹርን።",
     "Bike lane blocked ahead{on}.": "ኣብ ቅድሚኹም{on} መስመር ብሽክለታ ተዓጊቱ ኣሎ።",
     "Heads-up": "ኣስተውዕሉ",

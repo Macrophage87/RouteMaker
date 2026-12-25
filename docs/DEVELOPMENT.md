@@ -4281,6 +4281,28 @@ no extra router call, every preset, the schema), and
 `frontend/src/lib/routeDescription.test.ts`. The mutants are
 `scripts/mutants_describe.py` (each mutant against whole test files).
 
+What riding many planned routes in simulation showed said wrong (2026-12-25; the numbers are our
+defaults, unmeasured; `tests/test_describe_simulated_rides.py` unless named):
+
+- A turn is held against the line's own bend over 12 m each way (`_as_the_line_bends`): said on the
+  side it bends, as a full turn where a bear bends more than 65 degrees, and not at all where a full
+  turn is said and the line runs straight. A step aside with one corner said has both (`_other_halves`).
+- A small unnamed one-way circle ridden straight across is its street (`_circles_crossed`).
+- "To stay on" is said only where the name said is the same (`_said_alike`).
+- Under 15 m of unnamed way turned onto is named by the way after it (`_stub`).
+- A state bike route's number ("MDBR 190") gives way to the street's name, as a road's does.
+- A crossing with no name takes the plan's own crossing within 20 m (`_road_there`), and the junction
+  that names it is said with it once. A long crosswalk looks for its road as far as its own ends
+  (`beside_roads.crossed_reach`), and up to 40 crosswalks are asked about, in the same one `/locate`.
+- A walk's crossing is named by the nearest road across it, from the crosswalk's middle, never the
+  street it runs beside (`walk_pricing._road_name`); unnamed steps are "stairs", however short
+  (`tests/test_walk_pricing.py`, `tests/test_walk_turns.py`).
+- A departure is said in the minute it is in; several lines with different ends have no one "toward";
+  a bus stop's name loses Maryland's codes (`transit.clock`, `_transit_leg`, `bus_stop_name`).
+- A closure is named by its road or the street its description begins with, says to walk through
+  where the route runs on it, and is said where the route parts only within 500 m of it
+  (`workzones.said_road`, `on_it_words`, `closure_partings`).
+
 ### The contract
 
 `POST /api/route` answers three more fields (all additive; `core.api.RouteOut`):
@@ -7508,7 +7530,7 @@ Avoid-junction swap still leave a loop's route as made (266).
 **A loop in Ride** (2026-11-08 hunt, V1): a re-plan runs from the rider to the start, which the API
 does not plan as a loop, so an automatic re-route on a loop tries the way back to the loop ahead first
 (`lib/rejoin.ts` `rejoinsFirst`, as on a chosen route). With only the start left ahead, the plan to it
-goes through the middle of the planned way home (`navigate.ts` `loopShapePoint`, a mile or more left),
+goes through the middle of the planned way home (`replanning.ts` `loopShapePoint`, a mile or more left),
 a via point the ride made itself (`ViaMarks.shape`): never said when left out, kept as the ride's own
 through Resume, and left out of the plan End ride leaves. None is sent where the end ends a leg drawn by
 hand (`navigate.ts` `shapesHome`; a leg is drawn by its end's mark, so the drawn leg would have run
@@ -10905,6 +10927,21 @@ added; every figure below is our default, unmeasured.
   it only once past. One within 30 m past a turn is said with the turn's "now" (`WARNING_WITH_TURN_M`), a
   flagged junction there by its junction alone (`junctionText`). The cue
   bench's `warning` rule lists one that was never said.
+- **Kept until said** (`rideCues.ts` `keptUntilSaid`): besides the warnings, a busy road a path crosses, and a stop or the
+  end reached, which waits for the turn being said and is said after the next one's "now", before a turn's warning.
+- **Walk your bike** (`rideCues.ts` `walkBeside`): the turn leads the card where a walk starts within 40 m of it
+  (`NOTE_AT_TURN_M`), the walk on the small line until its end. Its words, lost or late, are said inside it with what is left
+  ("Walk your bike for 200 feet."), to 10 m from its end; so is a walk the ride starts in.
+- **The card in the last metre** before a corner keeps the turn (`nextAction`), as for 5 m past it.
+- **Not arrived with a turn or a busy road ahead** (`RideState.endHeldAt`): within 20 m of the end the arrival waits until it
+  is made (3 m past it; a road crossed, 10 m past its near side), at most 45 s (`END_HELD_MS`), on rough fixes or none too; not for one
+  in the last 5 m. Our defaults, unmeasured.
+- **On foot** (`walkCues.ts`), a turn and a crossing within 10 m (`WITH_CROSSING_M`) are one cue: "Right, then cross M
+  Street at the signal." A walk after the line never cuts off the dock's or the stop's sentence. Off a bus, its cues wait
+  for walking pace at the stop, or 20 s at that pace (`OFF_BUS_MS`). Our defaults, unmeasured.
+- **End mountain biking** counts no trail piece the route walks (`mtbDone.ts`).
+- **The first timed train or bus** is a line on the card on the way to it ("Red Line 11:47 PM"), with "No later one within the
+  hour." where the plan has none.
 - **Snow or ice reported ahead** (`iceAhead.ts`, the owner, 2026-12-24): a rider's current report within 40 m of the
   line (`ICE_NEAR_M`, the server's `NEAR_M`) is said once, as a road hazard is, and the cold alone never; the reports are
   asked by the whole route's box, whatever the weather, at the start, every 5 min and after the rider's own report.
@@ -10953,3 +10990,19 @@ added; every figure below is our default, unmeasured.
 - **Short busy stretches** (`navigate.ts` `BUSY_MIN_M`, 50 m, our default, unmeasured): one at LTS 3 with no flag, over
   about when it is heard, is not said, nor the "calmer riding" after it. LTS 4, Avoid, and a flagged road, junction or
   crossing always are.
+- **What a cue's words carry** (the simulated rides, round two; `navigate.ts`, every figure our default, unmeasured):
+  - A turn's first warning adds "Busy road.", "Heavy traffic." or "Unpaved surface." where the way it takes becomes that (`turnFlag`);
+    at a flagged junction "Busy junction." stands for "Busy road.", and "Heavy traffic." for "Busy junction.". Never traffic on a path, which is rated by its road or as a walk.
+  - A road crossed says "Busy crossing." where it is LTS 4 or flagged; so does a nameless LTS 4 piece under 50 m between two paths (`crossesAt`).
+  - A crossing that begins with a bend of 60 degrees says it: "Right, then cross Light Street." (`CROSS_BEND_DEG`).
+  - A road crossed within 30 m after a turn is in the turn's sentence, not a cue of its own (`joinCrossings`).
+  - ", then immediately" is for a turn under 40 m on (`JOG_AT_ONCE_M`), ", then" for the rest of a jog.
+  - A circle with a name says its exit on the way in, not "bear left to stay"; the exit itself is "Exit now onto ..." (`circleEntries`).
+  - A flagged junction turned at is a busy junction, one ridden across a busy crossing.
+  - "Calmer riding" waits until the crossings and junctions before it are passed (`step`).
+  - A stop turned back at is said ahead: "In 500 feet, stop 1, then make a U-turn."
+  - "Continue on ... for 6.4 miles." also follows a new name straight on, a flagged junction ridden through and a stop turned back at.
+    A trail left there for a named street is said again where it resumes. A trail is not the road it is named after (`sameStem`).
+  - A ride that ends where it began: its last stop adds "Now back to the start, 9.3 miles.", its end is "You are back at the start."
+  - "Sharp right" is a turn of 120 degrees or more, by the server's junction shape, else by the line over 8, 15 and 25 m (`SHARP_DEG`).
+  - "Where am I?" is in `whereAmI.ts`, and what a re-route and End ride send in `replanning.ts`, to keep them out of the first load.
