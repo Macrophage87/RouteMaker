@@ -1198,7 +1198,8 @@ are never routed round, as for a ride.</li>
 <li><strong>On the map</strong>, from zoom 12, the closures in force now show even with no route (a
 route's own closures show at any zoom): red where a way is closed, orange where a bike lane is blocked or a work zone can be ridden past. Signs
 within 32 px of each other on the screen (44 px with High contrast; our defaults) join into one with a count. Each
-leaves the map once past its end.</li>
+leaves the map once past its end. A way closed only because it is winter, such as a tunnel shut until spring, has a snowflake
+sign instead and shows from zoom 14 (our default, unmeasured), or at any zoom where it changes your route. Routes go round it all the same.</li>
 <li><strong>DDOT TOPS permits</strong> {c("tops")} are permission to occupy a street some time in the
 coming month. They never move a route, in Go, Plan or anywhere else, and they raise no warnings. Plan
 has a Potential closures layer, off by default, for anyone who wants to look. A permit that allows closing the road

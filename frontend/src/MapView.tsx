@@ -200,10 +200,13 @@ import { stopCards } from "./app/mapOverlay.ts";
 import { avoidMarkerSvg } from "./lib/avoidIcon.ts";
 import {
   CLOSED_RED,
+  WINTER_SLATE,
   CLOSURE_CARD_CLOSE,
   LANE_AMBER,
   closureCard,
   closureFeatures,
+  drawnAtZoom,
+  WINTER_MIN_ZOOM,
   closuresOf,
   closuresUnderNames,
   areaClosuresAsk,
@@ -601,6 +604,8 @@ function riderOffset(container: HTMLElement, at: number): number {
 }
 /** The closures in force at the ride (v0.7.0, lib/closureMap.ts). */
 const CLOSURE_SOURCE = "closures";
+/** The lines drawn: all but the winter closures, which wait for their zoom as their signs do (`drawnAtZoom`). */
+const CLOSURE_SHOWN: maplibregl.ExpressionFilterSpecification = ["any", ["==", ["get", "near"], 0], [">=", ["zoom"], WINTER_MIN_ZOOM]];
 /** The lowest of the street and trail names (the trails' are over the base map's labels since 2026-11-04): the climbs go under it. */
 const lowestName = (map: maplibregl.Map) => map.getStyle().layers.map((layer) => layer.id).find(isNameLayer) ?? TRAIL_LABEL_LAYER_ID;
 /** The names the closed stretches' lines go under: the major trails' and the streets'. */
@@ -1797,6 +1802,7 @@ export function MapView(props: Props) {
         id: "closure-casing",
         type: "line",
         source: CLOSURE_SOURCE,
+        filter: CLOSURE_SHOWN,
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": "#ffffff", "line-width": closeIn(9) },
       });
@@ -1804,7 +1810,7 @@ export function MapView(props: Props) {
         id: "closure-line",
         type: "line",
         source: CLOSURE_SOURCE,
-        filter: ["==", ["get", "maybe"], 0],
+        filter: ["all", CLOSURE_SHOWN, ["==", ["get", "maybe"], 0]],
         layout: { "line-join": "round", "line-cap": "round" },
         paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, CLOSED_RED], "line-width": closeIn(5) },
       });
@@ -3071,7 +3077,7 @@ export function MapView(props: Props) {
       const strong = accessibilityOn();
       map.getContainer().classList.toggle("strong-marks", strong);
       const groups = new Map(
-        closureGroups(shownItems, drawnAt, strong ? CLOSURE_JOIN_STRONG_PX : CLOSURE_JOIN_PX).map((group) => [group.map((i) => i.id).join("\n"), group]),
+        closureGroups(shownItems.filter((item) => drawnAtZoom(item, drawnAt)), drawnAt, strong ? CLOSURE_JOIN_STRONG_PX : CLOSURE_JOIN_PX).map((group) => [group.map((i) => i.id).join("\n"), group]),
       );
       let focused = "";
       for (const [key, marker] of signs) {
@@ -3086,9 +3092,9 @@ export function MapView(props: Props) {
         const item = group[0];
         const possible = item.effect === "possible";
         const element = button(
-          `closure-marker closure-${item.bypassed ? "bypassed" : item.severity}${possible ? " closure-possible" : ""}`,
+          `closure-marker closure-${item.bypassed ? "bypassed" : item.severity}${possible ? " closure-possible" : item.winter ? " closure-winter" : ""}`,
           closuresMarkerName(group),
-          item.bypassed ? bypassedMarkSvg() : possible ? possibleBarrierSvg(item.severity) : barrierSvg(item.severity),
+          item.bypassed ? bypassedMarkSvg() : possible ? possibleBarrierSvg(item.severity) : item.winter ? winterClosedSvg() : barrierSvg(item.severity),
           group.length,
         );
         element.addEventListener("click", (event) => {
@@ -3099,10 +3105,12 @@ export function MapView(props: Props) {
         signs.set(key, new maplibregl.Marker({ element, anchor: "center" }).setLngLat(item.point).addTo(map));
       }
       // A keyboard rider on a sign that joined or parted goes on from the one that has its closure now.
-      if (focused) signOf(focused)?.focus();
+      // One zoomed out of sight (a winter closure) leaves the focus on the map.
+      if (focused) (signOf(focused) ?? map.getCanvas()).focus();
     };
     const onZoom = () => {
-      if (!(Math.abs(map.getZoom() - drawnAt) < CLOSURE_REGROUP_ZOOM)) drawSigns();
+      const zoom = map.getZoom();
+      if (!(Math.abs(zoom - drawnAt) < CLOSURE_REGROUP_ZOOM) || zoom >= WINTER_MIN_ZOOM !== drawnAt >= WINTER_MIN_ZOOM) drawSigns();
     };
     drawSigns();
     map.on("zoom", onZoom);
@@ -3946,6 +3954,21 @@ function barrierSvg(severity: "red" | "amber"): string {
     `<rect x="5" y="9" width="18" height="7" rx="1" fill="${colour}"/>` +
     '<path d="M8 9l-3 7M13 9l-3 7M18 9l-3 7M23 9l-3 7" stroke="#ffffff" stroke-width="2"/>' +
     `<path d="M8 16v6M20 16v6" stroke="${colour}" stroke-width="2"/>` +
+    "</svg>"
+  );
+}
+
+/** Closed for winter: a snowflake over the barrier's board, in slate, so its shape and not only its color tells it apart. */
+function winterClosedSvg(): string {
+  const arm = '<path d="M0 0V-7M-2.2 -6L0 -4L2.2 -6"/>';
+  return (
+    '<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">' +
+    `<circle cx="14" cy="14" r="13" fill="#ffffff" stroke="${WINTER_SLATE}" stroke-width="2"/>` +
+    `<g transform="translate(14 10.8)" stroke="${WINTER_SLATE}" stroke-width="1.6" stroke-linecap="round" fill="none">` +
+    [0, 60, 120, 180, 240, 300].map((deg) => `<g transform="rotate(${deg})">${arm}</g>`).join("") +
+    "</g>" +
+    `<rect x="7" y="19.4" width="14" height="4" rx="1" fill="${WINTER_SLATE}"/>` +
+    '<path d="M11 19.4l-2 4M15 19.4l-2 4M19 19.4l-2 4" stroke="#ffffff" stroke-width="1.4"/>' +
     "</svg>"
   );
 }

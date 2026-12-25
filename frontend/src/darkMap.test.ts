@@ -441,8 +441,7 @@ test("closures on the dark map need no colour of their own: the white casing mee
     assert.ok(under(colour).length > 0, `the premise: ${colour} alone is under 3:1 there`);
     assert.ok(casedWorst(colour, 1, "#ffffff", 1) >= FLOOR, colour);
   }
-  const mapView = readFileSync(new URL("./MapView.tsx", import.meta.url), "utf8");
-  assert.match(mapView, /id: "closure-casing",\s*type: "line",\s*source: CLOSURE_SOURCE,\s*layout: \{[^}]*\},\s*paint: \{ "line-color": "#ffffff", "line-width": closeIn\(9\) \}/);
+  // The white casing under every line drawn is checked on the rendered map (MapView.test.tsx).
 });
 
 test("a closed station's grey ring is a light grey on the dark map, 3:1 on every dark surface; the light map's stays", () => {
