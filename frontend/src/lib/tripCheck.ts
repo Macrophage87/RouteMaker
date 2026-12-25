@@ -90,6 +90,20 @@ export function tripVerdict(trip: CheckedTrip, fresh: Pick<TransitPlan, "options
   return { kind: late ? "late" : "same", arrivesAt, key: mine.key };
 }
 
+/**
+ * What the trip a switch asked for by its key (`second`, chosen there) makes of it: planned as routed, it can be gone
+ * too (`asked_gone`), and the answer is then another trip. A quicker trip that is gone was no offer: null, the ride goes
+ * on. Where the rider's own trip is gone, the ride changes to the trip the answer holds, or is said gone where that is
+ * none to change to (as in `tripVerdict`). The trip named is always the one answered: its key can be new.
+ */
+export function switchTo(trip: CheckedTrip, verdict: Extract<TripVerdict, { kind: "switch" }>, second: Pick<TransitPlan, "options" | "asked_gone">): Extract<TripVerdict, { kind: "switch" | "gone" }> | null {
+  const got = chosenOf(second);
+  const fits = !!got && !got.direct && !got.walk && (!!trip.parks || !got.parked_at);
+  if (verdict.savedS !== null && (second.asked_gone || !fits)) return null;
+  // The rider's own trip answered again, by its estimate: just found gone, it is not one to change to.
+  return fits && got.key !== trip.key ? { ...verdict, key: got.key, label: got.label } : { kind: "gone" };
+}
+
 /** Said as the ride changes to the quicker trip. */
 export function switchSaid(verdict: Extract<TripVerdict, { kind: "switch" }>): string {
   // What it changed to first: the toast shows the first sentence only (the release review's N3).

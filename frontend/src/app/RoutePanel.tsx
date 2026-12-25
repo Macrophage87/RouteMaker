@@ -12,7 +12,7 @@ import { climbKnown } from "../lib/climbKnown.ts";
 import { formatClimb, formatDistance, formatDuration, unbroken } from "../lib/format.ts";
 import { leaveNowArrival } from "../lib/arrival.ts";
 import { startMs } from "../lib/startTime.ts";
-import { presetLabel, presetSaid, type PresetId } from "../lib/presets.ts";
+import { presetLabel, presetSaid, rideIdOf, type PresetId } from "../lib/presets.ts";
 import { firstWordAndRest, t } from "../lib/i18n.ts";
 import { heldBusyText } from "../lib/heldBusy.ts";
 import { NOVICE_TRANSIT_CHOICES, noviceBusyFlagged, noviceFlagDetail, noviceOfferText, noviceStretchLines, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
@@ -1329,12 +1329,12 @@ export const RouteSummary = planScoped(function RouteSummary({
 
   // The trip's own ride type, not the chip last pressed: offline, a kept transit plan stands in for whatever
   // was asked (seen live: "Default trip" over a transit plan; backlog 2026-11-12).
-  const tripPreset = route.preset ?? preset;
+  const tripRide = rideIdOf(route.preset ?? preset, route.dials);
   const transitSummary = transit ? (
     <TransitSummary
       plan={transit}
       lineSpans={route.stress_spans}
-      preset={tripPreset}
+      preset={tripRide}
       onPick={transitControls?.onPick}
       busy={transitControls?.busy}
       announce={transitControls?.announce}
@@ -1349,7 +1349,7 @@ export const RouteSummary = planScoped(function RouteSummary({
   // trip on the sheet itself, its steps folded inside it (Stephen 2026-11-12), with no fold title repeating the ride type.
   const transitFold =
     transit && !goMode ? (
-      <Fold title={t("{ride} trip", { ride: presetLabel(tripPreset) })} said={t("{ride} trip", { ride: presetSaid(tripPreset) })} open className="transit-fold" icon="train">
+      <Fold title={t("{ride} trip", { ride: presetLabel(tripRide) })} said={t("{ride} trip", { ride: presetSaid(tripRide) })} open className="transit-fold" icon="train">
         {transitSummary}
       </Fold>
     ) : (

@@ -971,7 +971,7 @@ class TestTheRidesOwnSettings:
 
     def test_the_riders_choices_are_priced_as_the_plan_prices_them(self, monkeypatch) -> None:
         """Review 2026-12-02, R2: "All paved", "Fewer turns" and Mountain Bike's price after
-        "End mountain biking" were left out of Best order, Nearest, Reach and Loop shapes."""
+        "End MTB" were left out of Best order, Nearest, Reach and Loop shapes."""
         monkeypatch.setattr(routing, "_twin_down", lambda variant: True)
         dials = routing.Dials(paved=True, fewer_turns=True)
         _, costing = stoporder.ride_graph("default", dials)

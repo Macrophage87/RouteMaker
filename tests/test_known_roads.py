@@ -42,7 +42,7 @@ def test_the_test_suite_turns_the_check_off() -> None:
 
     assert settings.REBUILD_KNOWN_ROADS == ""
     assert known_roads.load("") == []
-    assert run.assert_known_roads("x", "") == []
+    assert run.assert_known_roads("x", "", None, []) == []
 
 
 def test_a_level_must_be_a_half_step_and_a_line_two_points() -> None:
@@ -139,14 +139,14 @@ def test_a_gap_is_listed_and_a_lost_stretch_refuses(monkeypatch, settings, caplo
     )
     settings.REBUILD_OWNER_CALLS_REFUSE = False
     with caplog.at_level("WARNING", logger="pipeline.run"):
-        assert len(run.assert_known_roads("x", "p")) == 1
+        assert len(run.assert_known_roads("x", "p", None, [])) == 1
     assert any("owner's call not met" in r.getMessage() for r in caplog.records)
     settings.REBUILD_OWNER_CALLS_REFUSE = True
     with pytest.raises(run.ValidationFailed, match="OWNER-DECISIONS 999"):
-        run.assert_known_roads("x", "p")
+        run.assert_known_roads("x", "p", None, [])
     settings.REBUILD_OWNER_CALLS_REFUSE = False
     monkeypatch.setattr(
         known_roads, "read", lambda schema, r: KnownRoadTiers(r, 100.0, 100.0, 1000.0)
     )
     with pytest.raises(run.ValidationFailed, match="could not be checked"):
-        run.assert_known_roads("x", "p")
+        run.assert_known_roads("x", "p", None, [])

@@ -165,6 +165,8 @@ export interface DockDeps {
   room?: number;
   /** The planned drop-off dock found full (lib/dockWatch.ts): the closest dock is the one nearest it, not the rider, and never itself. */
   full?: { at: LonLat; name: string };
+  /** Docks the rider found not working: never sent back to one. */
+  broken?: ReadonlyArray<{ at: LonLat; name: string }>;
 }
 
 export type DockOutcome = { ok: true; dock: Nearby; said: string } | { ok: false; said: string };
@@ -184,14 +186,15 @@ export function dockShown(dock: Nearby): string {
 }
 
 /** The docks with room in the box around the rider (or the full drop-off dock): the near box first, then a wider one; null when unanswered. */
-async function docksNear(deps: Pick<DockDeps, "here" | "docks" | "room" | "full">, wide: boolean): Promise<NearestPlace[] | null> {
+async function docksNear(deps: Pick<DockDeps, "here" | "docks" | "room" | "full" | "broken">, wide: boolean): Promise<NearestPlace[] | null> {
   const { full } = deps;
+  const out = [...(full ? [full] : []), ...(deps.broken ?? [])];
   let places: NearestPlace[] | null = null;
   for (const span of wide ? [WIDE_SPAN] : [NEAR_SPAN, WIDE_SPAN]) {
     const path = docksPath(around(full?.at ?? deps.here, span), ZOOM, ["cabi"]);
     const answer = path ? await deps.docks(path) : null;
     if (!answer || answer.availability === "unavailable") continue;
-    places = docksWithRoom(answer.docks, deps.room).filter((place) => !full || (place.title !== full.name && haversineM(place.point, full.at) > DOCKED_M));
+    places = docksWithRoom(answer.docks, deps.room).filter((place) => out.every((dock) => place.title !== dock.name && haversineM(place.point, dock.at) > DOCKED_M));
     if (places.length > 0) break;
   }
   return places;

@@ -24,7 +24,7 @@ import { formatClimb, formatDistance } from "./format.ts";
 import type { LonLat } from "./geo.ts";
 import { encodePlan } from "./planHash.ts";
 import { VIA_MARKS, viaIndices } from "./pointKinds.ts";
-import { PRESET_ALIASES, presetSaid, type PresetId } from "./presets.ts";
+import { PRESET_ALIASES, presetSaid, withMotor, type PresetId } from "./presets.ts";
 import type { ClosureAlert } from "./closureReview.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
 
@@ -68,6 +68,8 @@ export interface SavedSummary {
   fixed?: boolean;
   distance_m: number;
   preset: string;
+  /** On an e-bike (lib/presets.ts EbikeId, or an assisted Cargo); absent from an older server. */
+  ebike?: boolean;
   created_at: string;
   updated_at: string;
   /** The closures in force along the line, as the server last checked (v0.7.0 closures); absent from an older server. */
@@ -324,12 +326,12 @@ export function figuresLine(route: Pick<SavedSummary, "distance_m" | "figures">)
  * The ride type a plan was saved with is named (backlog 2026-11-12, Plan); a file's is not, since a file is the line
  * it holds whatever the type.
  */
-export function rowDetails(route: Pick<SavedSummary, "distance_m" | "created_at" | "source" | "fixed" | "figures"> & { preset?: string }): string {
+export function rowDetails(route: Pick<SavedSummary, "distance_m" | "created_at" | "source" | "fixed" | "figures" | "ebike"> & { preset?: string }): string {
   const date = new Date(route.created_at);
   const when = Number.isNaN(date.getTime()) ? "" : ` · ${t("Saved {date}", { date: date.toLocaleDateString(locale(), { month: "short", day: "numeric", year: "numeric" }) })}`;
   // A ride type saved under an older name (Riding with kids) is named as it is called now.
   const preset = route.preset ? (PRESET_ALIASES[route.preset] ?? route.preset) : "";
-  const ride = route.source !== "gpx" && preset ? ` · ${presetSaid(preset as PresetId)}` : "";
+  const ride = route.source !== "gpx" && preset ? ` · ${presetSaid(withMotor(preset as PresetId, route.ebike === true))}` : "";
   const kind = `${ride}${route.source === "gpx" ? " · GPX file" : ""}${route.fixed ? ` · ${t("Fixed")}` : ""}`;
   return `${figuresLine(route)}${kind}${when}`;
 }

@@ -274,6 +274,8 @@ class Zone:
     # Its end is not the source's: an agent moves it on while the agency's alert stays up with
     # no last day (`core.reviewed_closures`), so it reads "at least through" (Stephen 2026-11-28).
     open_ended: bool = False
+    # Closed only because it is winter (`ReviewedClosure.winter`): the map's sign alone.
+    winter: bool = False
 
     @property
     def area(self) -> bool:
@@ -310,6 +312,7 @@ class Zone:
             "margin_m": self.margin_m,
             "core": [list(p) for p in self.core],
             "open_ended": self.open_ended,
+            "winter": self.winter,
         }
 
     @classmethod
@@ -337,6 +340,7 @@ class Zone:
             margin_m=_margin(row.get("margin_m")),
             core=_core(row.get("core")),
             open_ended=row.get("open_ended") is True,
+            winter=row.get("winter") is True,
         )
 
 
@@ -1703,13 +1707,51 @@ def for_plan(
 # --- The words -----------------------------------------------------------------
 
 
+# A street's name as an agency writes it: "New Hampshire Avenue NW", "Quince Orchard Rd".
+_STREET = re.compile(
+    # Not a description's own first words: "Emergency Road work", "Full Closure Main Street".
+    r"(?!(?:Emergency|Full|Partial|Total|Temporary|Closures?|Closed|Road|Street|Lane|Bridge|Trail"
+    r"|Ramp|Work|Utility|Construction|Maintenance|Repairs?|Detour|All|Both|Right|Left)\b"
+    r"|(?:North|South|East|West)bound\b)"
+    r"(?:(?:[A-Z0-9][\w.'-]*)\s+){1,4}?"
+    r"(?:Street|St|Avenue|Ave|Road|Rd|Drive|Dr|Boulevard|Blvd|Parkway|Pkwy|Lane|Ln|Place|Pl"
+    r"|Highway|Hwy|Pike|Way|Terrace|Ter|Court|Ct|Circle|Bridge|Trail)\b"
+    r"(?:\s+(?:NW|NE|SW|SE|Northwest|Northeast|Southwest|Southeast)\b)?"
+    r"(?!\s+(?:[Ww]ork|[Cc]losures?)\b)"
+)
+
+
+def said_road(zone: Zone) -> str | None:
+    """The road a closure is said by: its own, else the street its title or description begins
+    with ("New Hampshire Avenue NW closed: ..."). A street named further in may be only where it
+    begins or ends, so it is not taken; None where neither says."""
+    if zone.road:
+        return zone.road
+    for text in (zone.title, zone.description, zone.reason):
+        found = _STREET.match((text or "").strip())
+        if found:
+            return found.group(0)
+    return None
+
+
+def on_it_words(zone: Zone, on_foot: bool = False) -> str:
+    """`heads_up`, and for a closed road the route runs along what to do there: no way round it
+    was found, which the plan's card says and Ride did not. Not where it is closed on foot too, nor
+    on a run or a walk (`on_foot`), which it may let through."""
+    said = heads_up(zone)
+    if zone.kind != CLOSED or on_foot or zone.on_foot:
+        return said
+    return f"{said} {t('Walk through or choose another way.')}"
+
+
 def heads_up(zone: Zone) -> str:
     """The description's sentence for a zone on the route: short, as Ride says it on the
     move (the owner, 2026-10-17: "the statement is way too verbose. We can cite our sources
     without all that extra noise"). Where it is, the source and until when are the
     entry's `citation`, shown in small text and not read out."""
-    name = zone.road or t("The road")
-    on = t(" on {road}", road=zone.road) if zone.road else ""
+    road = said_road(zone)
+    name = road or t("The road")
+    on = t(" on {road}", road=road) if road else ""
     if zone.kind == CLOSED:
         return t("{road} marked closed ahead.", road=name)
     if zone.kind == UNKNOWN:
@@ -1750,9 +1792,10 @@ def citation(zone: Zone) -> str:
 def split_words(zone: Zone | None) -> str:
     """Where the route leaves the standard way for a closure it goes round (v0.8.2). It says
     the route goes around it, never "detour posted": no source says a detour is signed."""
-    if zone is None or not zone.road:
+    road = said_road(zone) if zone is not None else None
+    if road is None:
         return t("Going around a closed road.")
-    return t("Going around a closure on {road}.", road=zone.road)
+    return t("Going around a closure on {road}.", road=road)
 
 
 # The sources whose zones are DC's closures and blocked lanes, not work zones (v0.7.0).

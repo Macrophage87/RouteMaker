@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from "react";
 import "./rideTypeArt.css";
-import { onFoot, runs, type PresetId } from "./lib/presets.ts";
+import { onFoot, partsOf, runs, type RideId } from "./lib/presets.ts";
 
 /** Tires, saddle and bars: dark on light, light on dark (rideTypeArt.css). */
 const INK = "var(--ride-ink)";
@@ -36,7 +36,55 @@ function Bike({ color, box = "1 0 62 44", under, over }: { color: string; box?: 
 
 const BLUE = "var(--ride-blue)";
 
-const DRAWN: Partial<Record<PresetId, () => ReactNode>> = {
+/** The mark of a motor: a bolt, its top's middle at `x`, `y`. */
+const Bolt = ({ x = 58, y = 0 }: { x?: number; y?: number }) => (
+  <path d="M58 0 47.5 14H55L51.5 25 64 9.5H56.5Z" transform={`translate(${x - 58} ${y})`} fill="#facc15" stroke="#7a5200" strokeWidth="1.6" />
+);
+
+/** A share bike at its dock. */
+const ShareBike = ({ over }: { over?: ReactNode }) => (
+  <Bike
+    color="var(--ride-red)"
+    box="1 0 78 44"
+    over={
+      <>
+        <g stroke="var(--ride-post)">
+          <path d="M61 41H77" strokeWidth="4" />
+          <path d="M69 40V12" strokeWidth="6" />
+          <rect x="62" y="3" width="14" height="14" rx="3" fill="#fbbf24" strokeWidth="2.5" />
+        </g>
+        {over}
+      </>
+    }
+  />
+);
+
+/** A share bike taken from one dock to another (the owner, 2026-12-23: a van "doesn't really look like it should it's for
+ * bikeshares"). */
+const Rebalance = ({ over }: { over?: ReactNode }) => (
+  <Bike
+    color="var(--ride-red)"
+    box="-19 -14 110 58"
+    under={
+      <g stroke="var(--ride-post)">
+        <path d="M-13 41H-1M65 41H77" strokeWidth="4" />
+        <path d="M-7 40V12M71 40V12" strokeWidth="6" />
+        <g fill="#fbbf24" strokeWidth="2.5">
+          <rect x="-14" y="3" width="14" height="14" rx="3" />
+          <rect x="64" y="3" width="14" height="14" rx="3" />
+        </g>
+      </g>
+    }
+    over={
+      <>
+        <path d="M-7 -4C12 -13 46 -13 66 -5M58 -12 67 -4.5 56 0" stroke={INK} strokeWidth="4" />
+        {over}
+      </>
+    }
+  />
+);
+
+const DRAWN: Partial<Record<RideId, () => ReactNode>> = {
   default: () => <Bike color={BLUE} />,
   novice: () => (
     <Bike
@@ -55,9 +103,7 @@ const DRAWN: Partial<Record<PresetId, () => ReactNode>> = {
     />
   ),
   fast: () => <Bike color="var(--ride-orange)" box="-17 0 80 44" under={<path d="M-14 13H8M-9 22H1M-14 31H-2" stroke="#f59e0b" strokeWidth="4" />} />,
-  ebike: () => (
-    <Bike color="var(--ride-teal)" box="1 0 65 44" over={<path d="M58 0 47.5 14H55L51.5 25 64 9.5H56.5Z" fill="#facc15" stroke="#7a5200" strokeWidth="1.6" />} />
-  ),
+  ebike: () => <Bike color="var(--ride-teal)" box="1 0 65 44" over={<Bolt />} />,
   cargo: () => (
     <Drawing box="-1 0 78 44">
       <Wheel x={12} />
@@ -67,38 +113,10 @@ const DRAWN: Partial<Record<PresetId, () => ReactNode>> = {
       <path d="M39 13H62L59 28H41Z" fill="#d99a4e" stroke="#8a5a2b" strokeWidth="2.5" />
     </Drawing>
   ),
-  bikeshare: () => (
-    <Bike
-      color="var(--ride-red)"
-      box="1 0 78 44"
-      over={
-        <g stroke="var(--ride-post)">
-          <path d="M61 41H77" strokeWidth="4" />
-          <path d="M69 40V12" strokeWidth="6" />
-          <rect x="62" y="3" width="14" height="14" rx="3" fill="#fbbf24" strokeWidth="2.5" />
-        </g>
-      }
-    />
-  ),
-  // A share bike taken from one dock to another (the owner, 2026-12-23: a van "doesn't really look like it should it's
-  // for bikeshares").
-  rebalance: () => (
-    <Bike
-      color="var(--ride-red)"
-      box="-19 -14 110 58"
-      under={
-        <g stroke="var(--ride-post)">
-          <path d="M-13 41H-1M65 41H77" strokeWidth="4" />
-          <path d="M-7 40V12M71 40V12" strokeWidth="6" />
-          <g fill="#fbbf24" strokeWidth="2.5">
-            <rect x="-14" y="3" width="14" height="14" rx="3" />
-            <rect x="64" y="3" width="14" height="14" rx="3" />
-          </g>
-        </g>
-      }
-      over={<path d="M-7 -4C12 -13 46 -13 66 -5M58 -12 67 -4.5 56 0" stroke={INK} strokeWidth="4" />}
-    />
-  ),
+  bikeshare: () => <ShareBike />,
+  "bikeshare:ebike": () => <ShareBike over={<Bolt x={12} />} />,
+  rebalance: () => <Rebalance />,
+  "rebalance:ebike": () => <Rebalance over={<Bolt />} />,
   "road-bike": () => <Bike color="var(--ride-pink)" over={<path d="M43 9H50c5 0 5 7 0 7" stroke={INK} strokeWidth="3.5" />} />,
   tandem: () => (
     <Drawing box="0 0 84 44">
@@ -127,9 +145,11 @@ const DRAWN: Partial<Record<PresetId, () => ReactNode>> = {
 };
 // The transit types ride (or walk) as their own kind does; the row they are in says "With transit".
 DRAWN["bike-transit"] = DRAWN.default;
+DRAWN["bike-transit:ebike"] = DRAWN.ebike;
 DRAWN["bikeshare-transit"] = DRAWN.bikeshare;
+DRAWN["bikeshare-transit:ebike"] = DRAWN["bikeshare:ebike"];
 
-const EMOJI: Partial<Record<PresetId, readonly string[]>> = {
+const EMOJI: Partial<Record<RideId, readonly string[]>> = {
   walk: ["🚶"],
   "walk-transit": ["🚶"],
   run: ["🏃"],
@@ -141,12 +161,12 @@ const EMOJI: Partial<Record<PresetId, readonly string[]>> = {
 };
 
 /** A ride type's picture; `mine` is one of the rider's own on it, a bike with a star (a walk or a run stays itself). */
-export function RideArt({ id, mine = false }: { id: PresetId; mine?: boolean }) {
+export function RideArt({ id, mine = false }: { id: RideId; mine?: boolean }) {
   const star = <path d="M53 1l3 6 6.5.9-4.7 4.6 1.1 6.5-5.9-3.1-5.9 3.1 1.1-6.5L43.5 7.9 50 7z" fill="#f5b301" stroke="var(--bg-soft)" strokeWidth="1.5" />;
   const drawn = DRAWN[id];
   return (
     <span className="ride-art" aria-hidden="true">
-      {mine && !onFoot(id) && !runs(id) ? <Bike color={BLUE} box="1 0 63 44" over={star} /> : drawn ? drawn() : EMOJI[id]?.map((e, i) => <i key={i}>{e}</i>)}
+      {mine && !onFoot(partsOf(id).preset) && !runs(partsOf(id).preset) ? <Bike color={BLUE} box="1 0 63 44" over={star} /> : drawn ? drawn() : EMOJI[id]?.map((e, i) => <i key={i}>{e}</i>)}
     </span>
   );
 }

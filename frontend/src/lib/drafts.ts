@@ -21,6 +21,8 @@ export interface DraftSummary {
   source: SavedSource;
   distance_m: number;
   preset: string;
+  /** As a saved route's. */
+  ebike?: boolean;
   created_at: string;
   opened_at?: string;
   expires_at: string;

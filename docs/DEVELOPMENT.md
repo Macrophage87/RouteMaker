@@ -786,7 +786,11 @@ alone. Shape comes first and colour second:
   under the station names; MapView sets 20 px and the shortened field
   (`rideTrailLabelField`) in a ride or with the accessibility switch and puts the climbs under it. The base
   map's own path names (z15+, kind `path`) take the same color
-  (`roadLabelPaint`). In a ride, or with the switch, the map's smaller labels go up by the same
+  (`roadLabelPaint`), the blaze found by the trail's name in the stress tiles on the map
+  (`lib/blazeNames.ts`; Stephen, 2026-12-25: "It mixes blaze colors and black"; dark where that name has two
+  colors in view, or a blaze on under half of it), and so do the route's own (`lib/routeNames.ts`). The rebuild carries a blaze recorded on
+  half or more of a connected trail along the rest of it (`trail_routes.derive_blazes`; half: our default,
+  unmeasured). In a ride, or with the switch, the map's smaller labels go up by the same
   share, 20 / 15 (`lib/rideLabelSize.ts`): steep grades and trail mile
   markers 13 to 17 px, mountain-bike trail names 15 to 20 px, climb numbers
   9-11 to 12-15 px; each goes back to its own size after. On the cue card a
@@ -1664,7 +1668,8 @@ curl -s -X POST http://localhost:8000/api/route -H 'Content-Type: application/js
   A condition it cannot read - a month range, `sunset` - closes nothing.
 - `carrying`: `cargo` or `people` ("Cargo with passengers", item 241), Cargo only
   (400 elsewhere); it sets the stress slider's start (70, Default's, or 80).
-- `assist`: boolean, Cargo only (400 elsewhere): electric assist. The ride
+- `assist`: boolean, Cargo and Own bike + transit only (400 elsewhere; on the second, "Transit
+  assist", E-bikes, below): electric assist. A Cargo ride
   routes on the e-bike graph (e-bike legality) at 18 km/h rather than 14; the
   hills slider keeps Cargo's start, since a heavy bike's motor rarely
   cancels a climb (the owner, 2026-09-27).
@@ -4280,6 +4285,28 @@ no extra router call, every preset, the schema), and
 `frontend/src/lib/routeDescription.test.ts`. The mutants are
 `scripts/mutants_describe.py` (each mutant against whole test files).
 
+What riding many planned routes in simulation showed said wrong (2026-12-25; the numbers are our
+defaults, unmeasured; `tests/test_describe_simulated_rides.py` unless named):
+
+- A turn is held against the line's own bend over 12 m each way (`_as_the_line_bends`): said on the
+  side it bends, as a full turn where a bear bends more than 65 degrees, and not at all where a full
+  turn is said and the line runs straight. A step aside with one corner said has both (`_other_halves`).
+- A small unnamed one-way circle ridden straight across is its street (`_circles_crossed`).
+- "To stay on" is said only where the name said is the same (`_said_alike`).
+- Under 15 m of unnamed way turned onto is named by the way after it (`_stub`).
+- A state bike route's number ("MDBR 190") gives way to the street's name, as a road's does.
+- A crossing with no name takes the plan's own crossing within 20 m (`_road_there`), and the junction
+  that names it is said with it once. A long crosswalk looks for its road as far as its own ends
+  (`beside_roads.crossed_reach`), and up to 40 crosswalks are asked about, in the same one `/locate`.
+- A walk's crossing is named by the nearest road across it, from the crosswalk's middle, never the
+  street it runs beside (`walk_pricing._road_name`); unnamed steps are "stairs", however short
+  (`tests/test_walk_pricing.py`, `tests/test_walk_turns.py`).
+- A departure is said in the minute it is in; several lines with different ends have no one "toward";
+  a bus stop's name loses Maryland's codes (`transit.clock`, `_transit_leg`, `bus_stop_name`).
+- A closure is named by its road or the street its description begins with, says to walk through
+  where the route runs on it, and is said where the route parts only within 500 m of it
+  (`workzones.said_road`, `on_it_words`, `closure_partings`).
+
 ### The contract
 
 `POST /api/route` answers three more fields (all additive; `core.api.RouteOut`):
@@ -5450,7 +5477,7 @@ on every bike of the rider's own but Road Bike (always paved), made of dials the
 | MTB trails up to level 2-4 | `mtb_level` 2-4 (2 the default) | `easy_mtb`, `mtb_level` 2-4 |
 
 E-bike and Mass Ride (graphs of their own), and Gravel and Mountain Goat (whose off-road graph has the trails already), get Paved only and Gravel. Mountain Bike's level 0
-plans as after Ride's End mountain biking (`api._no_mtb_trails` sets `Dials.mtb_done`: the
+plans as after Ride's End MTB (`api._no_mtb_trails` sets `Dials.mtb_done`: the
 standard graph, Default's `use_roads`), with no preferred level. On the other ride types a level
 of 2 to 4 rides the Mountain Bike graph, where every level is open, with the ride type's own
 costing, and `core.easy_mtb.settle` holds it to that level (`max_level`) as it holds Easy MTB
@@ -5589,7 +5616,8 @@ which takes the no-trail graph alone, as before). `routing.plan` plans such a ri
 (`_plan_twice`) only where `routing.weekend_closure_near` finds a way whose
 `segment.car_free_when` holds `weekend` in the box round the ride's start, stops and end, padded
 by `WEEKEND_CLOSURE_BUFFER_M` (3 km; Claude's default, not measured). The weekend graph differs
-from the standard one only on those ways, so a ride with none near gains nothing from it. The
+from the standard one only on those ways, so a ride with none near gains nothing from it.
+A transit trip's candidate rides on an e-bike are priced on the e-bike graph alone; only the drawn line is planned twice. The
 check is one `EXISTS` read of the live segment table through its ride-layer index
 (`RIDE_INDEX_PREDICATE` holds every timed closure); not the first route's corridor, as the
 weekend route can go somewhere else. Where the table cannot be read, both plans are made. Where
@@ -6528,9 +6556,20 @@ puts it, at most two presses away.
   pictures and styles, in `app/Sheets.tsx` `RideSheet`): the commute types on one screen, More rides
   (Favorites, Mine, Fun and training, Groups and work, search) and Settings (the Ride settings
   screen, with Go starts on). A pick closes it. The type in use, Go's own and starred ones that are
-  not commute types get one extra row. Ride types that make no sense where the trip starts are left
+  not commute types get rows of two. On a phone the popup is the whole window and its rows share the height (`--rows`),
+  every tile as tall, for gloved hands (the owner, 2026-12-25). Ride types that make no sense where the trip starts are left
   out here, in Plan's dialog, in the lists of what Go starts on and in Calm's transit offer (`lib/ridePlaces.ts`, from
   `GET /api/coverage`); the one in use never is.
+- **E-bike ride types** (the owner, 2026-12-25: "Those should be separate settings and icons in go"; `lib/presets.ts`
+  `EBIKE_RIDES`): `bike-transit:ebike`, `bikeshare:ebike`, `bikeshare-transit:ebike` and `rebalance:ebike` are the regular
+  ride type with its motor on (`assist`, or `bike: "ebike"`), so requests, links, saved routes, GPX files and own ride types
+  keep their formats, and the server knows none of these ids. `rideIdOf(preset, dials)` is the type in use, `partsOf(id)`
+  the way back, `lib/dials.ts` `rideStart(id)` its start. Every picker lists `RIDES`, but Add GPX's question, which
+  has the regular types only; Ride settings have no motor choice but
+  Cargo's Electric assist. Favorites keep these ids as they are (an older app skips one it does not know). Go starts on one as My Go's regular `ride` plus the word `ebike` in the own ride
+  type's slot (`goOwn`, `lib/ownRideTypes.ts` `setGoRide`): an older app finds no own type by that name and starts on
+  the regular one. An older app open on the same account also saves its settings without them, which clears a starred e-bike type,
+  and Go's start on one, on every device. Load route's rows name them by the `ebike` field of `GET /api/me/routes` and `/api/me/drafts`.
 - **Go's start** (the owner, 2026-10-11: "in go, make the current location the starting
   location by default"; `lib/appMode.ts` `shouldAskGoStart`, `goStartLine`, `goRouteStart`):
   when Go opens with an empty plan, App asks for the location once (through Use my location's
@@ -7506,7 +7545,7 @@ Avoid-junction swap still leave a loop's route as made (266).
 **A loop in Ride** (2026-11-08 hunt, V1): a re-plan runs from the rider to the start, which the API
 does not plan as a loop, so an automatic re-route on a loop tries the way back to the loop ahead first
 (`lib/rejoin.ts` `rejoinsFirst`, as on a chosen route). With only the start left ahead, the plan to it
-goes through the middle of the planned way home (`navigate.ts` `loopShapePoint`, a mile or more left),
+goes through the middle of the planned way home (`replanning.ts` `loopShapePoint`, a mile or more left),
 a via point the ride made itself (`ViaMarks.shape`): never said when left out, kept as the ride's own
 through Resume, and left out of the plan End ride leaves. None is sent where the end ends a leg drawn by
 hand (`navigate.ts` `shapesHome`; a leg is drawn by its end's mark, so the drawn leg would have run
@@ -8303,8 +8342,11 @@ to cars, a separated track); no row a Montgomery 5 set (the agency rule or a `mo
 row) at anything but 4 with `stress_half`, less a way our own formula puts at Avoid (which
 keeps Avoid, `agency_lts.apply` and `overrides.stress_adjustment`); no row with an MDOT SHA 5 in `stress_ratings`
 still drawn with no `bike_access_reason`, less the ways `prohibited_closures` listed as
-left open. Not run on a resumed attempt, which has no ways. Tests: the rating-rule cases in
-`tests/test_lts_sentinels.py`.
+left open. Not run on a resumed attempt, which has no ways. Before the table is written,
+INJECT_TAGS puts up to 25 ways a rule right (`pipeline.spot_fixes`, listed in
+`spot-fixes.csv`), so this refuses what is left. `fix_county_five` raises only the county's own
+5 (its `moco-lts5-*` rows, or its rating where the way has no row), never an owner's row. Tests:
+the rating-rule cases in `tests/test_lts_sentinels.py`, and `tests/test_spot_fixes.py`.
 
 ## Arterial calibration and the override re-match (2026-10-04)
 
@@ -8450,7 +8492,7 @@ by the military rule.
   so this check cannot refuse a build yet; it guards an open reason added later.
 - **VALIDATE_SEGMENTS** (`run.assert_secured_closures`): the Rowley sentinel ways
   (`REBUILD_SENTINEL_SECURED_CLOSED_WAYS`, closed where the extract has them; a missing one
-  is warned about) and a floor per compound (`REBUILD_SENTINEL_SECURED_MIN_CLOSED`, by its
+  is listed in `spot-fixes.csv`) and a floor per compound (`REBUILD_SENTINEL_SECURED_MIN_CLOSED`, by its
   `SECURED_AREAS` name, or OSM's for Goddard), about three quarters of the 2026-10-03
   count, so an outline lost or renumbered upstream fails the build instead of reopening the
   compound.
@@ -9415,7 +9457,12 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   with stops, joined) cannot be dropped: it keeps its walks as walked and the waits as planned,
   and says "As walked, you may miss the 8:06 am ..., and no later one leaves within the hour:
   leave earlier, or plan another way."
-  The answer's own line has the rest of the budget. If the router does not draw it in time (a
+- **Missed departures said** (`transit.Missed`, `_missed_said`): "planned on the 8:35 am instead"
+  only with the trip it is about, with the time it leaves now (live times can move it). "That trip
+  is left out" only where no trip offered takes that line; a rider's own pick left out so says "You
+  would miss that trip: the best one left is shown." instead, and either way answers `asked_gone`,
+  as one no longer scheduled does. With stops, each leg is judged by its own options (`joined`).
+- **The line's budget.** The answer's own line has the rest of the budget. If the router does not draw it in time (a
   timeout or the router down), the leg is drawn straight with the plan's estimated time and a note
   says so, as a short leg is. The api logs each plan's seconds in the search, the candidates' router
   calls and the line, at info level.
@@ -9433,6 +9480,19 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   `NOVICE_HILLS`), whatever the request sends: the page and the MCP tool send the transit ride
   type's starting dials (70 or 80, hills 0), which priced the "Novice" legs with Default's
   traffic tolerance and no calm search.
+- **E-bikes** (the owner, 2026-12-25). Bikeshare + 🚶🚆🚌 takes `bike` (absent: classic, today's plan
+  exactly) and Own Bike + 🚆🚌 takes `assist`, set by choosing the e-bike ride type (above, "E-bike ride types"). The candidates and the line are priced alike: Bikeshare's e-bike
+  (`presets.BIKESHARE_BIKES`: 12 mph (20 km/h), its hills start) or the E-bike ride type's pace and
+  hills start (`presets.transit_hills`), on the graph `presets.variant_for_ride` gives with assist, so
+  "Keep to roads" and the weekend and winter graphs follow its rules. A dock counts bikes of the kind
+  (`bikeshare.docks_between`), every ride is dock to dock, and the step that takes one says which
+  (`bike`, "take an e-bike"). Calm's options keep Novice's graph and pricing at the e-bike's pace. The
+  share bike taken after an own bike is parked is a classic. In Ride, a leg re-plans as the E-bike ride
+  type and the docks are watched for the kind (`lib/rideTrip.ts` `rideLegOf`, `shareBikeOf`).
+- **E-bikes aboard.** An agency's own page that bans or limits e-bikes is `bike.ebike` in systems.json,
+  with its source: with `assist` on, a trip that takes the bike on it stays and says the rule in one
+  `warning` note first ("Ride On: No motorized bikes.", `transit.ebike_notes`). Read from the committed
+  file, so a new rule needs no schedule build. Nothing stated, nothing said.
 - **Clock times.** A departure's clock ("1:30 am") is the wall time of its service day's minute,
   so a daylight-saving night says the time the station clock shows.
 - **Blackout dates.** Own Bike + 🚆🚌 takes no bike on Metro on them ("Bikes aren't allowed on
@@ -9479,6 +9539,15 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   The state, that time and a changed drop-off are kept through a reload and "Keep riding" (`lib/rideResume.ts`).
   The drop-off's count is asked from `DROPOFF_NEAR_M` (0.25 mi) out, and Dock stays on the card until walked off (`WALKED_OFF_M`),
   when the kept bike is cleared (`off`, with a changed drop-off, whose walk is still to come).
+- **Buttons at the dock** (`RideDockActions.tsx`; Stephen, 2026-12-25), in the top card from `NEAR_DOCK_M` (100 m) before the
+  pick-up until off with the bike, and at the drop-off until walked off (no Got the bike there).
+  - "Capital Bikeshare App" (the service's name on its map color, no logo) is the station's own link from the feed (GBFS `rental_uris`; `core.gbfs.app_links`, `lib/dockApp.ts`): https
+    only, no port or sign-in, checked on both sides, nothing added. Checked 2026-12-25: Capital Bikeshare's opens its Android app
+    (its `assetlinks.json` names it), or its website without the app. POGOH's feed gives none, so no button.
+  - Dock not working, at the pick-up, plans the trip again with `avoid_stations` (POST /api/route): a Bikeshare trip starts at
+    the nearest other dock with a bike, a transit trip at the best other one. At the drop-off, it is the dock button's
+    closest dock with room. Such a dock is not used again on that ride, unless the ride is resumed after a reload.
+  - Got the bike, from `START_M` (50 m), ends the walk and the wait at the dock at once; riding off does the same.
 - **At a rail station** (`boardingStep`, `goneIn`): Start pressed there, another entrance, or GPS lost within
   `GONE_IN_M` (150 m) once there was time to walk in, all bring the boarding card. A rider
   last seen in one place for `STOOD_MS` (20 s) more than `AT_DOOR_M` (60 m) from the line's end is given 5 min more. Buses and ferries need a fix.
@@ -10889,11 +10958,31 @@ added; every figure below is our default, unmeasured.
   it only once past. One within 30 m past a turn is said with the turn's "now" (`WARNING_WITH_TURN_M`), a
   flagged junction there by its junction alone (`junctionText`). The cue
   bench's `warning` rule lists one that was never said.
+- **Kept until said** (`rideCues.ts` `keptUntilSaid`): besides the warnings, a busy road a path crosses, and a stop or the
+  end reached, which waits for the turn being said and is said after the next one's "now", before a turn's warning.
+- **Walk your bike** (`rideCues.ts` `walkBeside`): the turn leads the card where a walk starts within 40 m of it
+  (`NOTE_AT_TURN_M`), the walk on the small line until its end. Its words, lost or late, are said inside it with what is left
+  ("Walk your bike for 200 feet."), to 10 m from its end; so is a walk the ride starts in.
+- **The card in the last metre** before a corner keeps the turn (`nextAction`), as for 5 m past it.
+- **Not arrived with a turn or a busy road ahead** (`RideState.endHeldAt`): within 20 m of the end the arrival waits until it
+  is made (3 m past it; a road crossed, 10 m past its near side), at most 45 s (`END_HELD_MS`), on rough fixes or none too; not for one
+  in the last 5 m. Our defaults, unmeasured.
+- **On foot** (`walkCues.ts`), a turn and a crossing within 10 m (`WITH_CROSSING_M`) are one cue: "Right, then cross M
+  Street at the signal." A walk after the line never cuts off the dock's or the stop's sentence. Off a bus, its cues wait
+  for walking pace at the stop, or 20 s at that pace (`OFF_BUS_MS`). Our defaults, unmeasured.
+- **End MTB** counts no trail piece the route walks (`mtbDone.ts`).
+- **The first timed train or bus** is a line on the card on the way to it ("Red Line 11:47 PM"), with "No later one within the
+  hour." where the plan has none.
 - **Snow or ice reported ahead** (`iceAhead.ts`, the owner, 2026-12-24): a rider's current report within 40 m of the
   line (`ICE_NEAR_M`, the server's `NEAR_M`) is said once, as a road hazard is, and the cold alone never; the reports are
   asked by the whole route's box, whatever the weather, at the start, every 5 min and after the rider's own report.
   Reports within 150 m of one said (`ICE_CLUSTER_M`) are not said again unless worse. The turn card's small line leads
   with what to do: "Walk the bike in 450 ft: snow or ice."
+- **Steep downhills** (`steepAhead.ts`, the owner, 2026-12-25: "Yes, steep downhills only"): "In 500 feet, steep downhill.",
+  said once as a road hazard is, where the elevation chart drops 10% or more on average over 120 m. Within 300 m of the
+  last one's end it is the same hill (our default, unmeasured). Never on foot, nor for a climb, nor on
+  a named trail of 3 km or more (`GRADED_TRAIL_M`, our default): the heights there are the hillside's. On the turn card it is the small line only;
+  courses and cue sheets leave it out. Over about 60 km the profile is thinned, and some hills are missed.
 - **A missed turn, and the way back to a re-route's start** (`navigate.ts`): `RideState.missed` is the last turn
   while a sure fix is over half the off-route distance from the line near it; the card and the lock-screen card stay
   on that turn, with no distance, and the next turn's warning waits. Not where the rider's heading is the line's own past the turn (a wide road drawn
@@ -10937,3 +11026,19 @@ added; every figure below is our default, unmeasured.
 - **Short busy stretches** (`navigate.ts` `BUSY_MIN_M`, 50 m, our default, unmeasured): one at LTS 3 with no flag, over
   about when it is heard, is not said, nor the "calmer riding" after it. LTS 4, Avoid, and a flagged road, junction or
   crossing always are.
+- **What a cue's words carry** (the simulated rides, round two; `navigate.ts`, every figure our default, unmeasured):
+  - A turn's first warning adds "Busy road.", "Heavy traffic." or "Unpaved surface." where the way it takes becomes that (`turnFlag`);
+    at a flagged junction "Busy junction." stands for "Busy road.", and "Heavy traffic." for "Busy junction.". Never traffic on a path, which is rated by its road or as a walk.
+  - A road crossed says "Busy crossing." where it is LTS 4 or flagged; so does a nameless LTS 4 piece under 50 m between two paths (`crossesAt`).
+  - A crossing that begins with a bend of 60 degrees says it: "Right, then cross Light Street." (`CROSS_BEND_DEG`).
+  - A road crossed within 30 m after a turn is in the turn's sentence, not a cue of its own (`joinCrossings`).
+  - ", then immediately" is for a turn under 40 m on (`JOG_AT_ONCE_M`), ", then" for the rest of a jog.
+  - A circle with a name says its exit on the way in, not "bear left to stay"; the exit itself is "Exit now onto ..." (`circleEntries`).
+  - A flagged junction turned at is a busy junction, one ridden across a busy crossing.
+  - "Calmer riding" waits until the crossings and junctions before it are passed (`step`).
+  - A stop turned back at is said ahead: "In 500 feet, stop 1, then make a U-turn."
+  - "Continue on ... for 6.4 miles." also follows a new name straight on, a flagged junction ridden through and a stop turned back at.
+    A trail left there for a named street is said again where it resumes. A trail is not the road it is named after (`sameStem`).
+  - A ride that ends where it began: its last stop adds "Now back to the start, 9.3 miles.", its end is "You are back at the start."
+  - "Sharp right" is a turn of 120 degrees or more, by the server's junction shape, else by the line over 8, 15 and 25 m (`SHARP_DEG`).
+  - "Where am I?" is in `whereAmI.ts`, and what a re-route and End ride send in `replanning.ts`, to keep them out of the first load.

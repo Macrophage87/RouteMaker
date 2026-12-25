@@ -900,18 +900,20 @@ REBUILD_SENTINEL_STRETCHES = (
 # Roads the owner has called (`pipeline.known_roads`; backlog 2026-11-12, stress item 5):
 # VALIDATE_SEGMENTS reads each stretch in this file back by its line rather than by way id
 # and lists any that no longer carries the owner's level (`REBUILD_OWNER_CALLS_REFUSE` below);
-# a stretch with no rows left refuses the build. An empty path turns it off.
+# up to three stretches with no rows left are listed in spot-fixes.csv and more refuse the
+# build. An empty path turns it off.
 REBUILD_KNOWN_ROADS = str(BASE_DIR / "fixtures" / "known-roads" / "known-roads.json")
 # Whether a road the owner called (the known roads above, the reference LTS 4 street and the
 # owner's stretches) coming out at another level refuses the build. 1 or true refuses it.
 # Unset, the default: the gap is logged for the raters (the owner, 2026-11-14: "These are
 # reasonable estimates. I'll go with them. My calls were because the old metrics were way off").
-# A stretch that cannot be read at all refuses the build either way.
+# The reference street or an owner's stretch that cannot be read at all refuses the build either
+# way, and so do more than three known roads with no rows left (fewer are listed).
 REBUILD_OWNER_CALLS_REFUSE = env_true(os.environ.get("REBUILD_OWNER_CALLS_REFUSE"))
 # Ways inside Joint Base Anacostia-Bolling that VALIDATE_SEGMENTS requires closed to bicycles
 # (`pipeline.run.assert_military_closures`; the owner's report of a route through the
 # base, 2026-10-05): two sidewalks and a service road with no access tag of their own,
-# in the 2026-10-03 extract. One the extract no longer has is warned about.
+# in the 2026-10-03 extract. One the extract no longer has is listed in spot-fixes.csv.
 REBUILD_SENTINEL_MILITARY_CLOSED_WAYS = (193043941, 97677540, 99419868)
 # The fewest ways VALIDATE_SEGMENTS accepts closed in each large installation (by its OSM name),
 # about three quarters of the 2026-10-03 extract's count under OWNER-DECISIONS 437: an
@@ -936,14 +938,15 @@ REBUILD_SENTINEL_MILITARY_MIN_CLOSED = {
 # requires closed to bicycles (`pipeline.run.assert_secured_closures`; the owner's
 # report, 2026-10-06: "a secure secret service compound is also showing trails"): a
 # footway, a track and a service road with no access tag of their own, in the
-# 2026-10-03 extract. One the extract no longer has is warned about.
+# 2026-10-03 extract. One the extract no longer has is listed in spot-fixes.csv.
 REBUILD_SENTINEL_SECURED_CLOSED_WAYS = (902479602, 1276271654, 6084740)
 # The Travilah quarry's haul roads (Rockville Crushed Stone, Montgomery County MD), which
 # VALIDATE_SEGMENTS requires closed to bicycles (`pipeline.run.assert_works_closures`; the
 # owner's report, 2026-10-12: "A marked climb appears to be a quarry, which isn't likely
 # open to the public."): nine ways tagged only `highway=track`, inside `landuse=quarry`,
 # with OSM ids from 1379220522 to 1379220572. Every highway way in that range the extract
-# has must carry `rm:no_bicycle=works`; fewer than nine present is warned about.
+# has must carry `rm:no_bicycle=works`; fewer than nine present is listed
+# in spot-fixes.csv.
 REBUILD_SENTINEL_WORKS_CLOSED_RANGE = (1379220522, 1379220572)
 REBUILD_SENTINEL_WORKS_MIN_IN_RANGE = 9
 # The fewest ways VALIDATE_SEGMENTS accepts closed in each secured federal compound (by the

@@ -676,3 +676,20 @@ test("Announcer: a safety warning is not held for the gap, and the turn waiting 
   timers.forEach((fn) => fn());
   assert.equal(out.at(-1)?.text, "In 200 feet, left.");
 });
+
+test("Voice: a stop reached waits for the turn being said, outlasts the next turn's 'now', and goes before a turn's warning that waits", () => {
+  const { voice, spoken, end } = endedByHand();
+  let words = "You have reached stop 5, then right onto 2nd Street.";
+  voice.speak("Right now onto the path.", true);
+  voice.speak(words, true, true, undefined, () => words, true);
+  voice.speak("Right now onto 2nd Street.", true);
+  words = "You have reached stop 5.";
+  voice.speak("In 300 feet, cross the road.", false, false, "turn");
+  assert.equal(spoken.at(-1), "Right now onto 2nd Street.");
+  end();
+  assert.equal(spoken.at(-1), "You have reached stop 5.");
+  end();
+  assert.equal(spoken.at(-1), "In 300 feet, cross the road.");
+  end();
+  assert.equal(spoken.length, 4);
+});
