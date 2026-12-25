@@ -130,13 +130,14 @@ def test_the_map_panel_words_the_reason():
     assert facility.bike_access_reason(HATFIELD_MCCOY, no_bicycle="atv") == "atv"
     is_open, words = segment_info.ACCESS_WORDS["atv"]
     assert not is_open and "shared with ATVs and dirt bikes" in words
-    assert "Mountain Bike" in words and "permit may be required" in words
+    assert "Mountain Bike" in words and "ATV trails on" in words
+    assert "permit may be required" in words
     assert "unclear" not in words and "banned" not in words
     assert segment_info.ACCESS_SHORT["atv"] == "shared with ATVs and dirt bikes"
-    # The panel's Route through this trail: the Mountain Bike ride type alone, at no level of
-    # its own.
+    # The panel's Route through this trail: the Mountain Bike ride type alone, with its ATV
+    # trails switch on, at no level of its own.
     row = {"bike_access_reason": "atv", "mtb_only": True, "map_class": "road"}
-    assert segment_info.trail_routing(row)["trail_open"] == "mtb"
+    assert segment_info.trail_routing(row)["trail_open"] == "atv"
 
 
 def test_a_route_on_one_is_warned():
@@ -197,3 +198,88 @@ def test_atv_path_open_to_the_public_stays_open():
         )
     ]
     assert all(w.status != CLOSED for w in atv_closures(ways))
+
+
+# --- The rider's "ATV trails" switch (the owner, 2026-12-24: "Have a switch, by default off to
+# add atv trails too") --------------------------------------------------------------------------
+
+
+def test_the_mountain_bike_graph_alone_marks_them_for_the_switch():
+    for variant in Variant:
+        on_graph = tc.graph_reason(variant, ra.ATV_NO_BICYCLE, 2, set(), set())
+        assert tc.atv_switched(variant, ra.ATV_NO_BICYCLE, on_graph) is (variant is Variant.MTB)
+    # Closed when wet is closed whatever the switch says; another reason is no ATV trail.
+    assert not tc.atv_switched(Variant.MTB, ra.ATV_NO_BICYCLE, tc.WET)
+    assert not tc.atv_switched(Variant.MTB, "mtb", None)
+    assert not tc.atv_switched(Variant.MTB, None, None)
+
+
+def _sent(monkeypatch, variant, endpoint, payload):
+    from core import router_memo, routing
+
+    sent = []
+
+    def transport(url, asked, timeout):
+        sent.append(asked)
+        return {"trip": {"legs": []}}
+
+    monkeypatch.setattr(routing, "_transport", transport)
+    monkeypatch.setattr(router_memo, "get", lambda key: None)
+    routing._call(variant, endpoint, payload, routing.Deadline(routing.clock() + 30, 30))
+    return sent[0]
+
+
+ASKED = {
+    "locations": [{"lon": -81.95, "lat": 37.62}, {"lon": -81.94, "lat": 37.62}],
+    "costing": "bicycle",
+    "costing_options": {"bicycle": {"bicycle_type": "Mountain", "use_roads": 0.2}},
+}
+
+
+def test_off_every_path_search_on_the_mountain_bike_graph_keeps_off_them(monkeypatch):
+    from core import routing
+
+    for endpoint in sorted(routing.ATV_SEARCHES):
+        sent = _sent(monkeypatch, "mtb", endpoint, ASKED)
+        bicycle = sent["costing_options"]["bicycle"]
+        assert bicycle == {"bicycle_type": "Mountain", "use_roads": 0.2, "exclude_tolls": True}
+    # The caller's request is not changed in place.
+    assert "exclude_tolls" not in ASKED["costing_options"]["bicycle"]
+    # Another costing (a walk) is held to it too.
+    walk = _sent(monkeypatch, "mtb", "route", {**ASKED, "costing": "pedestrian"})
+    assert walk["costing_options"]["pedestrian"] == {"exclude_tolls": True}
+
+
+def test_on_or_elsewhere_the_call_is_sent_as_asked(monkeypatch):
+    from core import routing
+
+    with routing.atv_trails(True):
+        assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+    # Every other graph closes them outright; a trace follows the line it is given.
+    assert _sent(monkeypatch, "offroad", "route", ASKED) == ASKED
+    assert _sent(monkeypatch, "standard", "route", ASKED) == ASKED
+    assert _sent(monkeypatch, "mtb", "trace_attributes", ASKED) == ASKED
+    # And off again once the plan is done.
+    assert _sent(monkeypatch, "mtb", "route", ASKED) != ASKED
+
+
+def test_the_switch_is_mountain_bike_s_alone_and_off_by_default(monkeypatch):
+    from core import api, routing
+
+    def body(**kw):
+        return api.RouteIn(points=[[-77.03, 38.90], [-77.02, 38.91]], **kw)
+
+    assert body(preset="mountain-bike").atv_trails is False
+    assert api._atv_open(body(preset="mountain-bike", atv_trails=True))
+    assert not api._atv_open(body(preset="mountain-bike"))
+    assert not api._atv_open(body(preset="gravel", atv_trails=True))
+    seen = []
+    monkeypatch.setattr(
+        api, "_planned_here", lambda *a, **k: seen.append(routing._atv_trails.get()) or {}
+    )
+    api._planned(body(preset="mountain-bike", atv_trails=True), None, None, False, False)
+    api._planned(body(preset="gravel", atv_trails=True), None, None, False, False)
+    api._planned(body(preset="mountain-bike"), None, None, False, False)
+    assert seen == [True, False, False]
+    assert routing._atv_trails.get() is False
+    assert "atv_trails" in api.DialsOut.model_fields

@@ -6055,6 +6055,11 @@ def build_handlers(
                 )
                 if reason is not None:
                     derived["no_bicycle"] = reason
+                # An ATV trail kept open behind the rider's "ATV trails" switch, off by
+                # default (the owner, 2026-12-24): lua/graph.lua makes it a toll edge, which
+                # the router's `exclude_tolls` keeps a ride off (`trail_closures.atv_switched`).
+                if trail_closures.atv_switched(variant, context.no_bicycle.get(way.osm_id), reason):
+                    derived["atv"] = True
                 if way.osm_id in context.destination_only:
                     derived["destination_only"] = zoo.DESTINATION_ONLY
                 # A footway into a rail station (`routemaker.station_links`):

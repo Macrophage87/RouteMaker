@@ -1366,6 +1366,8 @@ export interface RouteResponse {
     paved?: boolean;
     trails_off?: boolean;
     easy_mtb?: boolean;
+    /** Mountain Bike's "ATV trails" was on; absent from an older API. */
+    atv_trails?: boolean;
     /** The trail levels asked for (0: no MTB trails); null at the defaults. */
     mtb_level?: number | null;
     mtb_preferred?: number | null;

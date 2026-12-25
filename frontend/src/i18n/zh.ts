@@ -2667,6 +2667,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "颠簸，湿时易滑。",
   "A trail permit may be required.": "可能需要步道许可证。",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "全地形车步道",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "与全地形车和越野摩托车共用；可能需要许可证。",
   "Cross them square on, a wheel can drop into the groove.": "请垂直穿过，车轮可能卡进轨道槽。",
   // A trail's painted blaze beside its name, named for screen readers (BlazeChip.tsx; needs a native check).
   "Red blaze": "红色步道标记",

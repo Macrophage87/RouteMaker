@@ -9832,9 +9832,9 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   `bicycle` already closes it (private, no, agricultural, forestry ...) is left to the tag rules
   and not listed. The rebuild log counts the named tracks it left open, for the owner to check. Every judged track is in `<DATA_ROOT>/rebuild/reports/track-closures.csv`; its
   closed ones join the same Review list, where Reopen writes a `bicycle=yes` access override.
-- ATV and off-road motorcycle trails (v0.50.0): Mountain Bike rides only, with a warning (the
-  owner, 2026-12-24: riding is legal, but "Bikes and off road vehicles don't mix that well", "So
-  maybe we could include them with a warning"). A `highway=path` with `atv` and `motorcycle` both
+- ATV and off-road motorcycle trails (v0.50.0): Mountain Bike rides only, behind a switch that is
+  off by default, with a warning (the owner, 2026-12-24: riding is legal, but "Bikes and off road
+  vehicles don't mix that well"; then "Have a switch, by default off to add atv trails too"). A `highway=path` with `atv` and `motorcycle` both
   `yes|designated` and no `bicycle` tag that opens it. On the 2026-12-24 trial map that is 508
   ways, 853 mi, nearly all in southern West Virginia and almost certainly the Hatfield-McCoy
   trails, which list mountain biking, hiking and horseback riding among their uses (American
@@ -9844,7 +9844,16 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   (`restricted_areas.atv_closures`, `rm:no_bicycle=atv`; `trail_closures.MTB_ONLY` and
   `mtb_graph_keeps`), drawn as a mountain-bike trail with no level of its own (it counts as
   level 2; the trails' colors rate them for ATVs, not bikes), and the road panel says "shared
-  with ATVs and dirt bikes". Every ATV-mapped path (`restricted_areas.atv_trail`) carries the
+  with ATVs and dirt bikes". On the Mountain Bike graph it carries `rm:atv=yes`
+  (`trail_closures.atv_switched`), which lua/graph.lua turns into the graph's only toll edge
+  (every other way is written toll-free; bicycle costing reads the flag for nothing else). The
+  rider's **ATV trails** switch (Plan's Ride settings, Mountain Bike only, not in Go; API
+  `atv_trails`, link `atv=1`, the connector's `atv_trails`) is off by default: then every path
+  search on that graph (`route`, `sources_to_targets`, `isochrone`) is sent with Valhalla's hard
+  `exclude_tolls` (`core.routing._atv_closed`; the routers' `allow_hard_exclusions` is on), so
+  no ride enters one, not even as a last resort. A point placed on one may still start or end
+  there: the router's snapping does not read exclusions. With the switch on they may be ridden.
+  Loop shapes, Reach and the nearest places plan with it off. Every ATV-mapped path (`restricted_areas.atv_trail`) carries the
   hazard kind `atv` (`routemaker.hazards.ATV`, `segment.hazard`, never priced), so a route on one
   is marked on the map, named in the directions and Ride, and listed in the connector's
   `road_hazards`: "Shared with ATVs and dirt bikes ...: a trail permit may be required." (W. Va.

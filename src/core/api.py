@@ -444,6 +444,18 @@ class RouteIn(Schema):
             " always rides this way, whatever is sent."
         ),
     )
+    atv_trails: StrictBool = Field(
+        default=False,
+        description=(
+            'Mountain Bike\'s "ATV trails" switch (the owner, 2026-12-24: "Have a switch, by'
+            ' default off to add atv trails too"): the trails shared with ATVs and dirt bikes'
+            " (nearly all the Hatfield-McCoy trails in southern West Virginia) may be ridden, and"
+            " a route on one is warned in `road_hazards` (kind `atv`; a trail permit may be"
+            " required). Off, the default, no ride is routed onto them, not even as a last"
+            " resort. Mountain Bike alone: every other ride type never rides them, whatever is"
+            " sent."
+        ),
+    )
     easy_mtb: StrictBool = Field(
         default=False,
         description=(
@@ -1282,6 +1294,9 @@ class DialsOut(Schema):
     avoid_gravel: bool = False
     fewer_turns: bool = Field(default=False, description='Whether "Fewer turns" was on.')
     paved: bool = Field(default=False, description='Whether "All paved" was on.')
+    atv_trails: bool = Field(
+        default=False, description='Whether Mountain Bike\'s "ATV trails" was on.'
+    )
     wait_weight: float = Field(
         default=1.0,
         description=(
@@ -8137,7 +8152,20 @@ def _later_asked(request, body: RouteIn) -> bool:
 
 
 @route_cache.reads_approvals_once
-def _planned(
+def _atv_open(body: RouteIn) -> bool:
+    """Mountain Bike's "ATV trails" switch, as asked: on for that ride type alone
+    (`routing.atv_trails`). Off on every other, whatever is sent."""
+    return bool(body.atv_trails) and body.preset == presets.MOUNTAIN_BIKE
+
+
+def _planned(body: RouteIn, dials, started: float | None, *args, **kwargs) -> dict:
+    """`_planned_here` with the rider's "ATV trails" switch (`_atv_open`; the owner, 2026-12-24:
+    "Have a switch, by default off to add atv trails too")."""
+    with routing.atv_trails(_atv_open(body)):
+        return _planned_here(body, dials, started, *args, **kwargs)
+
+
+def _planned_here(
     body: RouteIn,
     dials,
     started: float | None,
@@ -9355,7 +9383,9 @@ class SegmentInfoOut(Schema):
         description=(
             "On a mountain-bike trail: 'offroad' where the Gravel, Mountain Goat and"
             " Mountain Bike ride types may route through it (Mountain Bike up to the"
-            " rider's level), 'mtb' where only Mountain Bike may, null where none may."
+            " rider's level), 'mtb' where only Mountain Bike may, 'atv' where only Mountain"
+            " Bike with its ATV trails switch on may (a trail shared with ATVs and dirt"
+            " bikes), null where none may."
         ),
     )
     trail_level: int | None = Field(

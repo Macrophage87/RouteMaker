@@ -568,6 +568,8 @@ export interface RideSectionProps {
   hideTarget?: boolean;
   /** Offer Leave at, a day and start time (lib/startTime.ts): Plan only. */
   startTime?: boolean;
+  /** Offer Mountain Bike's ATV trails switch (the owner, 2026-12-24): Plan only, so Go stays simple. */
+  atvTrails?: boolean;
   /**
    * Plan and Go (the owner, 2026-11-20: "Have it pop out to all ride parameters"; 2026-11-21: "just have the same control
    * popout for both"): Adjust opens every ride setting in a popup, with Waiting at lights and stops, Sharp turns and Fewer
@@ -597,7 +599,7 @@ export interface RideSectionProps {
  * (OWNER-DECISIONS 312; edit-route redesign, Stephen 2026-10-18: one press to the ride types, not Edit then Change).
  */
 export const RideSection = planScoped(function RideSection(props: RideSectionProps) {
-  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, popout, shown, go, onDone, onSaid, ask, end, onUpdate, card } = props;
+  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, atvTrails, popout, shown, go, onDone, onSaid, ask, end, onUpdate, card } = props;
   const ownList = useOwnRideTypes().list;
   // The rider's own ride type this is, if any (lib/ownRideTypes.ts): the popup is named for it.
   const matching = matchingOwn(ownList, preset, dials);
@@ -615,6 +617,7 @@ export const RideSection = planScoped(function RideSection(props: RideSectionPro
         ridingSpeed={ridingSpeed}
         hideTarget={hideTarget}
         startTime={startTime}
+        atvTrails={atvTrails}
         stopsAndTurns={popout}
         advanced={popout ? <ShareSettings preset={preset} dials={dials} matching={matching} onLoad={choosePreset} /> : undefined}
       />

@@ -184,7 +184,7 @@ export interface SegmentInfo {
    * Gravel, Mountain Goat and Mountain Bike (up to the rider's level); "mtb" Mountain Bike alone (a trail above
    * Gravel's level); null none. Absent from an older API.
    */
-  trail_open?: "offroad" | "mtb" | null;
+  trail_open?: "offroad" | "mtb" | "atv" | null;
   /** On a mountain-bike trail, the level (1-4) Mountain Bike's hardest-level choice reads it at. */
   trail_level?: number | null;
   sections: InfoSection[];
@@ -231,6 +231,8 @@ export const TRAIL_VIA_TEXT = t("Route through this trail");
 export interface TrailRider {
   rideType: string;
   mtbLevel: number | null;
+  /** Mountain Bike's "ATV trails" switch is on (a trail shared with ATVs is ridden only then). */
+  atvTrails?: boolean;
 }
 
 /**
@@ -242,6 +244,11 @@ export function trailNotRouted(info: SegmentInfo | null, rider: TrailRider): str
   if (info?.mtb_trail !== true) return null;
   const open = info.trail_open ?? null;
   if (open === null) return "No ride type's routes use this trail.";
+  if (open === "atv") {
+    // Shared with ATVs and dirt bikes (the owner, 2026-12-24): Mountain Bike with ATV trails on, at no level of its own.
+    if (rider.rideType === "mountain-bike") return rider.atvTrails === true ? null : "Mountain Bike routes skip this trail: ATV trails is off.";
+    return "Only Mountain Bike routes with ATV trails on use this trail.";
+  }
   if (rider.rideType === "mountain-bike") {
     const level = info.trail_level ?? null;
     return level !== null && rider.mtbLevel !== null && level > rider.mtbLevel

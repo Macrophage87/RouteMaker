@@ -3364,6 +3364,9 @@ export const ES: Readonly<Record<string, string>> = {
   // What to do at rails or cobblestones ahead, after their name (lib/navigate.ts hazardWords); as the server words it.
   "Bumpy, and slippery when wet.": "Irregulares y resbaladizos cuando están mojados.",
   "A trail permit may be required.": "Puede requerirse un permiso para el sendero.",
+  // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "ATV trails": "Senderos para ATV",
+  "Shared with ATVs and dirt bikes; a permit may be required.": "Compartidos con ATV y motos de tierra; puede requerirse un permiso.",
   "Cross them square on, a wheel can drop into the groove.": "Crúcelos en ángulo recto, una rueda puede caer en la ranura.",
   // Trip options, legs, alerts and steps, a line each (BikeshareOptions.tsx, TransitSummary.tsx, TransitAlerts.tsx; 2026-12-24; needs a native check).
   "Planned": "Elegida",

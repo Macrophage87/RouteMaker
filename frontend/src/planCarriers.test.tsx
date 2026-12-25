@@ -32,7 +32,7 @@ import { requestStopOrder } from "./lib/stopOrder.ts";
 const SETTINGS = Object.keys({
   stress: 1, hills: 1, when: 1, carrying: 1, assist: 1, trailsOff: 1, fewerTurns: 1, paved: 1, waitWeight: 1,
   sharpTurnWeight: 1, easyMtb: 1, targetDistanceM: 1, startAt: 1, systemWeightKg: 1, ridingSpeedKmh: 1, loop: 1,
-  outAndBack: 1, mtbLevel: 1, mtbPreferred: 1, bike: 1, ending: 1, pickupStation: 1, dropoffStation: 1,
+  outAndBack: 1, mtbLevel: 1, mtbPreferred: 1, atvTrails: 1, bike: 1, ending: 1, pickupStation: 1, dropoffStation: 1,
   transitOption: 1, closureBypass: 1, barrierAvoid: 1, closuresNow: 1, ice: 1, noviceLegs: 1, noviceHop: 1, rideSize: 1,
   party: 1,
 } satisfies Record<keyof Dials, 1>);
@@ -59,13 +59,13 @@ const DROPPED: Record<string, Record<string, string[]>> = {
     "the loop goes with them (an owner's decision)": ["loop", "outAndBack"],
   },
   "new ride type": {
-    "the old ride type's own (lib/rideTypeDialog.ts choose)": ["stress", "hills", "carrying", "assist", "targetDistanceM", "mtbLevel on mountain-bike", "mtbPreferred", "ending", "noviceLegs", "rideSize"],
+    "the old ride type's own (lib/rideTypeDialog.ts choose)": ["stress", "hills", "carrying", "assist", "targetDistanceM", "mtbLevel on mountain-bike", "mtbPreferred", "atvTrails", "ending", "noviceLegs", "rideSize"],
     "kept outside the page's dials": TRIP_KEYS.filter((k) => k !== "startAt"),
   },
   "alternatives request": { "never asked for with drawn legs (App neighboursAfter)": ["drawn"] },
   "stop order request": { ...ROUTE_ONLY, ...FOR_NOW, "it orders the stops alone": ["vias", "drawn", "exact"] },
   "nearest request": { ...ROUTE_ONLY, ...FOR_NOW, "each place is a ride of its own": ["loop", "targetDistanceM", "vias", "drawn", "exact"], "ridden as Default, no docks or transit": ["bike", "ending", "pickupStation", "dropoffStation", "transitOption", "noviceLegs", "noviceHop"] },
-  "loop request": { ...ROUTE_ONLY, "it makes the points and the length": ["loop", "outAndBack", "targetDistanceM", "vias", "drawn", "exact"], "the API's loop search takes none of them": ["waitWeight", "sharpTurnWeight", "mtbPreferred"] },
+  "loop request": { ...ROUTE_ONLY, "it makes the points and the length": ["loop", "outAndBack", "targetDistanceM", "vias", "drawn", "exact"], "the API's loop search takes none of them": ["waitWeight", "sharpTurnWeight", "mtbPreferred", "atvTrails"] },
 };
 /** Losses nobody decided on. Fixed, a row has to go (the test fails until it does); decided, it moves to DROPPED. */
 const KNOWN: Record<string, Record<string, string[]>> = {};
