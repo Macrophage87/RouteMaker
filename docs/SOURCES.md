@@ -550,7 +550,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   VTrans, NHDOT and MaineDOT (none stated) are refused without `--accept-terms`. The raw records stay private, as VDOT's do.
 - **For the raters only** (the owner, 2026-12-25: "Use state road data without a license as research
   for rating not distribution"): those four states' records, and city, county and regional files, are
-  set beside the roads to rate by `manage.py rating_records` (docs/OPERATIONS.md). They never reach the map, its popups or the data release.
+  set beside the roads to rate by the `rating_records` command (docs/OPERATIONS.md). They never reach the map, its popups or the data release.
 
 ## NOAA tide predictions (the beach path)
 
