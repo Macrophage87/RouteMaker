@@ -202,6 +202,16 @@ def test_wv_lanes_are_the_road_s_total_on_a_carriageway_s_record_too() -> None:
     assert A.parse_wvdoh(wv(NUM_THROUGH_LANES=0)) is None
 
 
+def test_a_wv_divided_bridge_reads_two_lanes_each_way_not_four() -> None:
+    """New River Gorge Bridge (US 19, Fayette County): two one-way carriageways, OSM
+    lanes=2 on each, WVDOH's NB and SB records 4 each. Each carriageway reads two through
+    lanes its way (the build read 4 each way)."""
+    for direction in ("NB", "SB"):
+        bridge = A.parse_wvdoh(wv(f"10000190000{direction}", NUM_THROUGH_LANES=4))
+        assert bridge.lanes == {"total": 4, "composite": 4}
+        assert A.lanes_per_direction(bridge) == 2
+
+
 def test_wv_surfaces_follow_the_layer_s_domain() -> None:
     def surface(code: float) -> str | None:
         facts = A.parse_wvdoh(wv(SURFACE_TYPE=code))
@@ -214,16 +224,23 @@ def test_wv_surfaces_follow_the_layer_s_domain() -> None:
     assert surface(11.0) is None  # other
 
 
-def test_a_wv_carriageway_count_is_the_road_s_and_the_newer_one_is_kept(tmp_path) -> None:
+def test_a_wv_carriageway_count_is_the_road_s_and_takes_the_newer_one(tmp_path) -> None:
     """Each direction's record holds the road's count both ways: US 119's NB (2025) and SB
     (2020) records over one stretch carry 1,600 and 1,000, and Logan County's SB record
     of 98,000 (2020) lay under NB's 10,600 (2025) and was installed as 108,211. Where the
-    other direction's record beside it is newer, the older one is left out; neither is
-    doubled or added to the other. A replaced record is not installed."""
+    other direction's record beside it is newer, the older one takes its count and year on
+    its own line; neither is doubled or added to the other. A replaced record is not
+    installed."""
     assert A.wvdoh_count(wv(AADT=1600, AADT_YEAR="2025")) == (1600, 2025)
-    assert A.wvdoh_count(wv(AADT=1600, AADT_YEAR="2025"), 2020.0) == (1600, 2025)
-    assert A.wvdoh_count(wv("01201190000SB", AADT=1000, AADT_YEAR="2020"), 2025.0) is None
-    assert A.wvdoh_count(wv("02000640000", AADT=5000, AADT_YEAR="2024")) == (5000, 2024)
+    assert A.wvdoh_count(wv(AADT=1600, AADT_YEAR="2025"), (1000, 2020)) == (1600, 2025)
+    older = wv("01201190000SB", AADT=1000, AADT_YEAR="2020")
+    assert A.wvdoh_count(older, (1600, 2025)) == (1600, 2025)
+    assert A.wvdoh_count(older, (1600, None)) == (1000, 2020)
+    # The whole road's record has no other direction to take from.
+    assert A.wvdoh_count(wv("02000640000", AADT=5000, AADT_YEAR="2024"), (9, 2025)) == (
+        5000,
+        2024,
+    )
     path = tmp_path / "wvdoh-aadt-1.geojson"
     write(
         path,
@@ -235,7 +252,44 @@ def test_a_wv_carriageway_count_is_the_road_s_and_the_newer_one_is_kept(tmp_path
         ],
     )
     rows = script().volume_rows(path, "wvdoh", None, "AADT")
-    assert sorted((row["aadt"], row["year"]) for row in rows) == [(5000, 2024), (10600, 2025)]
+    by_line = {row["coordinates"][0][0]: (row["aadt"], row["year"]) for row in rows}
+    # Both carriageways keep a line, the SB one carrying NB's 2025 count, not 98,000.
+    assert by_line == {-81.6: (10600, 2025), -81.6006: (10600, 2025), -81.7: (5000, 2024)}
+
+
+def test_a_wv_carriageway_partly_beside_the_newer_one_keeps_its_whole_line(tmp_path) -> None:
+    """SB's 2020 record runs on 2.2 km past the end of NB's two records (2025 and 2024),
+    which run beside 60% of it, enough to pair: SB's whole line is installed with the
+    newest NB count and year, so the stretch with no NB record beside it keeps a count,
+    and the year is NB's 2025, not a blend."""
+    sb = [[-81.6006, 38.3000], [-81.6006, 38.3500]]
+    nb_on = [[-81.6000, 38.3200], [-81.6000, 38.3300]]
+    path = tmp_path / "wvdoh-aadt-1.geojson"
+    write(
+        path,
+        [
+            feature(1, US119_NB, **wv("23201190000NB", AADT=10600, AADT_YEAR="2025")),
+            feature(2, nb_on, **wv("23201190000NB", AADT=12000, AADT_YEAR="2024")),
+            feature(3, sb, **wv("23201190000SB", AADT=9800, AADT_YEAR="2020")),
+        ],
+    )
+    module = script()
+    rows = module.volume_rows(path, "wvdoh", None, "AADT")
+    (south,) = [row for row in rows if row["coordinates"][0][0] == -81.6006]
+    assert south["coordinates"] == sb
+    assert (south["aadt"], south["year"]) == (10600, 2025)
+    assert all(isinstance(row["year"], int) for row in rows)
+    # NB beside a fifth of it, less than half: SB keeps its own count.
+    far = [[-81.6006, 38.3000], [-81.6006, 38.4000]]
+    write(
+        path,
+        [
+            feature(1, US119_NB, **wv("23201190000NB", AADT=10600, AADT_YEAR="2025")),
+            feature(3, far, **wv("23201190000SB", AADT=9800, AADT_YEAR="2020")),
+        ],
+    )
+    rows = module.volume_rows(path, "wvdoh", None, "AADT")
+    assert sorted((row["aadt"], row["year"]) for row in rows) == [(9800, 2020), (10600, 2025)]
 
 
 def test_a_wv_county_stand_in_count_is_not_installed() -> None:

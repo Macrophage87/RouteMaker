@@ -492,7 +492,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   way), 70 "Surface Type" (`SURFACE_TYPE`, by the layer's own domain) and 2 "AADT" (`AADT`,
   `AADT_YEAR`; both ways, on a carriageway's record too: I-64's EB and WB records near
   Charleston carry 93,500 for 2025 and 75,900 for 2020; where the other direction's record
-  beside it is newer, the older is left out; the 2021 records with an empty `REAL_ESTIMATE`
+  beside it is newer, the older keeps its own line and takes the newer count and year; the 2021 records with an empty `REAL_ESTIMATE`
   and no `PREVIOUS_AADT` are one stand-in figure per county and are not read). Speed and lanes win
   over OSM's on the state road classes only; the surface fills what OSM leaves unsaid.
 - License: WVDOT's disclaimer only (<https://transportation.wv.gov/disclaimers>; general

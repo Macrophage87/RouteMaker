@@ -1431,17 +1431,17 @@ def wvdoh_placeholder_count(properties: Mapping) -> bool:
 
 
 def wvdoh_count(
-    properties: Mapping, opposite_year: float | None = None
+    properties: Mapping, opposite: tuple[int, int | None] | None = None
 ) -> tuple[int, int | None] | None:
     """A WVDOH AADT record's daily count both ways and its year (`AADT`, `AADT_YEAR`). A
     carriageway's record (`wvdoh_carriageway`) holds the road's count both ways, as the
     whole road's does: US 119's NB and SB records over one stretch carry 1,600 (2025) and
-    1,000 (2020). Where the other direction's record beside it (`opposite_year`, its year,
-    weighted by how much of this one it runs beside) is newer, this one is an older count
-    of the same road and is left out: Logan County's US 119 SB record of 98,000 (2020, a
-    slip for about 9,800) lies under NB's 9,600 to 10,600 of 2025. None without a count,
-    for a county's stand-in (`wvdoh_placeholder_count`), or for a replaced or unplaced
-    record."""
+    1,000 (2020). `opposite` is the other direction's record beside it (its count and
+    year); where that is newer, this one is an older count of the same road and takes the
+    newer count and year, its own line kept: Logan County's US 119 SB record of 98,000
+    (2020, a slip for about 9,800) lies under NB's 9,600 to 10,600 of 2025. None without a
+    count, for a county's stand-in (`wvdoh_placeholder_count`), or for a replaced or
+    unplaced record."""
     if not wvdoh_current(properties) or wvdoh_placeholder_count(properties):
         return None
     count = _int(properties.get("AADT"))
@@ -1449,11 +1449,12 @@ def wvdoh_count(
         return None
     year = _int(properties.get("AADT_YEAR"))
     if (
-        opposite_year is not None
+        opposite is not None
+        and opposite[1] is not None
         and wvdoh_carriageway(properties)
-        and (year is None or opposite_year > year)
+        and (year is None or opposite[1] > year)
     ):
-        return None
+        return int(opposite[0]), int(opposite[1])
     return count, year
 
 
