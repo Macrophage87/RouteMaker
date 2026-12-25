@@ -335,6 +335,9 @@ _plan_atv_marked: contextvars.ContextVar[bool | None] = contextvars.ContextVar(
 )
 # The longest the look for one may take, once a table: our default.
 ATV_LOOK_S = 2.0
+# No graph built before this can mark them (`pipeline.run.new_build_id`): lua/graph.lua's toll
+# edges came in just after (#2004).
+ATV_FIRST_BUILD = "20261225T010000Z"
 
 
 def _atv_marked() -> bool:
@@ -364,9 +367,16 @@ def _atv_marked() -> bool:
 
 def _read_atv_marked(schema: str) -> bool:
     with connection.cursor() as cursor:
-        cursor.execute("SELECT to_regclass(%s)::oid", [f"{schema}.segment"])
-        oid = cursor.fetchone()[0]
+        cursor.execute(
+            "SELECT to_regclass(%s)::oid, "
+            "(SELECT build_id FROM valhalla_upstream WHERE variant = %s)",
+            [f"{schema}.segment", ATV_GRAPH],
+        )
+        oid, build = cursor.fetchone()
     if oid is None:
+        return False
+    # The served graph's own age settles it with no look at the table, which could run out of time.
+    if build and build < ATV_FIRST_BUILD:
         return False
     known = _atv_tables.get(schema)
     if known is not None and known[0] == oid:

@@ -395,6 +395,26 @@ def test_a_swap_and_a_rollback_are_followed_and_the_rows_read_once_a_table(live_
 
 
 @pytest.mark.django_db
+def test_a_graph_too_old_to_mark_them_is_known_by_its_build_with_no_look(live_map, monkeypatch):
+    """The look can run out of time on a cold table, and then keeps off toll edges: on a graph
+    whose toll edges are real tolls, that would shut Sanibel."""
+    from core import routing
+    from core.models import ValhallaUpstream
+
+    _swap_in(live_map, "atv")
+    monkeypatch.setattr(routing, "ATV_LOOK_S", 0.0)
+    row = ValhallaUpstream.objects.create(variant="mtb", build_id="20261223T101817Z")
+    with CaptureQueriesContext(connection) as queries:
+        assert _sent(monkeypatch, "mtb", "route", ASKED) == ASKED
+    assert len(queries) == 1
+    monkeypatch.undo()
+    monkeypatch.setattr(routing, "_atv_tables", {})
+    row.build_id = "20261228T100000Z"
+    row.save()
+    assert _sent(monkeypatch, "mtb", "route", ASKED) != ASKED
+
+
+@pytest.mark.django_db
 def test_no_table_or_no_column_marks_none(live_map, monkeypatch):
     _swap_in(live_map, "atv")
     with connection.cursor() as cursor:
