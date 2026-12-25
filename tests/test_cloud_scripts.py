@@ -434,7 +434,8 @@ case "$1" in
           echo j2 | gzip >"$d/junctions/items.jsonl.gz"
           echo "junction	node" >"$d/junctions/junction-nodes.tsv"
         else
-          echo w1 | gzip >"$d/ways-to-rate.jsonl.gz"; echo g1 | gzip >"$d/groups-to-rate.jsonl.gz"
+          echo w1 | gzip >"$d/ways-to-rate.jsonl.gz"; echo o1 | gzip >"$d/other-roads.jsonl.gz"
+          echo g1 | gzip >"$d/groups-to-rate.jsonl.gz"
           echo '{"ways": 1}' >"$d/to-rate-summary.json"
         fi ;;
       *"manage.py build_climbs"* | *"manage.py build_intervals"*)
@@ -6885,6 +6886,7 @@ def test_the_box_takes_a_limit_as_a_whole_number_only(fake, home, option) -> Non
 
 TO_RATE = {
     "ways-to-rate.jsonl.gz",
+    "other-roads.jsonl.gz",
     "groups-to-rate.jsonl.gz",
     "to-rate-summary.json",
     "junctions-to-rate.jsonl.gz",

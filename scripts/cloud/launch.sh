@@ -1209,7 +1209,7 @@ stop_box
 unrated=""
 if [ "$rate" = 1 ]; then
 	if sums=$(net aws_s3 cp "$url/out/SHA256SUMS" - 2>/dev/null); then
-		for f in ways-to-rate.jsonl.gz groups-to-rate.jsonl.gz to-rate-summary.json \
+		for f in ways-to-rate.jsonl.gz other-roads.jsonl.gz groups-to-rate.jsonl.gz to-rate-summary.json \
 			junctions-to-rate.jsonl.gz junction-nodes.tsv; do
 			grep -q " $f\$" <<<"$sums" || unrated+=" $f"
 		done
