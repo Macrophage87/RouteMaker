@@ -11136,6 +11136,10 @@ rebuild is paused during active development).
   The box never holds anything that can write this deployment's database.
 - **The bucket:** a lifecycle rule scoped to the prefix `rebuild-checkpoints/` (never the
   whole bucket) expiring objects after 14 days, and a monthly budget alarm.
+- **A new box's first start:** before stopping it, wait until `cloud-init status --wait` (Session
+  Manager) says done, or its user data may not finish and Docker is missing (2026-12-25). To put it in
+  afterwards, on the box: `sudo apt-get update && sudo apt-get install -y docker.io
+  docker-compose-v2 git rsync && sudo usermod -aG docker ubuntu`.
 - **On the box, once:** `sudo snap install aws-cli --classic`, then
   `git clone https://github.com/Macrophage87/RouteMaker.git ~/RouteMaker`. The launcher
   does both itself when they are missing.
