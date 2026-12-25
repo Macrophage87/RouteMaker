@@ -79,11 +79,13 @@ GLANCE_ARCH = """<figure id="fig-glance-arch" class="has-narrow">
 <figcaption>Data in, one server, three ways to use it.</figcaption>
 </figure>"""
 
+# Map build 20261223T101817Z, from its stage-timings.json: up to inject_tags, then segments written and
+# checked; the third part is what is left of the 6 h 49 min total.
 TIME = """<figure id="fig-time" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 860 95" role="img" aria-labelledby="fig-time-t fig-time-d" focusable="false" style="min-width:600px">
 <title id="fig-time-t">How long a rebuild takes</title>
-<desc id="fig-time-d">A stacked bar of about 6.8 hours: 2 hours 6 minutes preparing data and rating roads, 2 hours 46 minutes writing and checking road segments, 1 hour 57 minutes building router tiles and uploading.</desc>
+<desc id="fig-time-d">A stacked bar of about 6.8 hours: 2 hours 6 minutes preparing data and rating roads, 2 hours 46 minutes writing and checking road segments, 1 hour 57 minutes building router tiles, refreshing places and uploading.</desc>
 <defs><marker id="ah-time" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="20.0" y="20" width="252.6" height="40"/>
 <text class="tb" x="146.3" y="45" text-anchor="middle">2 h 6 min</text>
@@ -93,13 +95,13 @@ TIME = """<figure id="fig-time" class="has-narrow">
 <text class="ts" x="276.6" y="80" text-anchor="start">Writing and checking road segments</text>
 <rect class="bx" x="605.4" y="20" width="234.6" height="40"/>
 <text class="tb" x="722.7" y="45" text-anchor="middle">1 h 57 min</text>
-<text class="ts" x="609.4" y="80" text-anchor="start">Router tiles and upload</text>
+<text class="ts" x="609.4" y="80" text-anchor="start">Router tiles, places and upload</text>
 </svg>
 </div>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 206" role="img" aria-labelledby="fig-time-n-t fig-time-n-d" focusable="false">
 <title id="fig-time-n-t">How long a rebuild takes</title>
-<desc id="fig-time-n-d">A stacked bar of about 6.8 hours: 2 hours 6 minutes preparing data and rating roads, 2 hours 46 minutes writing and checking road segments, 1 hour 57 minutes building router tiles and uploading.</desc>
+<desc id="fig-time-n-d">A stacked bar of about 6.8 hours: 2 hours 6 minutes preparing data and rating roads, 2 hours 46 minutes writing and checking road segments, 1 hour 57 minutes building router tiles, refreshing places and uploading.</desc>
 <defs><marker id="ah-time-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10.0" y="8" width="92.4" height="40"/>
 <text class="tb" x="56.2" y="34" text-anchor="middle">1</text>
@@ -112,7 +114,7 @@ TIME = """<figure id="fig-time" class="has-narrow">
 <text class="tb" x="10" y="128" text-anchor="start">2. 2 h 46 min</text>
 <text class="ts" x="28" y="147" text-anchor="start">Writing and checking road segments</text>
 <text class="tb" x="10" y="176" text-anchor="start">3. 1 h 57 min</text>
-<text class="ts" x="28" y="195" text-anchor="start">Router tiles and upload</text>
+<text class="ts" x="28" y="195" text-anchor="start">Router tiles, places and upload</text>
 </svg>
 </div>
 <figcaption>About 2.74 million road segments on 2.7 million OpenStreetMap ways (the December 23, 2026 map, a 6 h 49 min
