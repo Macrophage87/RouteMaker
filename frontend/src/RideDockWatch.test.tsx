@@ -351,3 +351,121 @@ test("still walking to the pick-up dock: Dock and Detour answer with the walk, a
     r.done();
   }
 });
+
+// The dock's own buttons (RideDockActions.tsx; Stephen, 2026-12-25), in the ride's top card.
+const LINK = "https://dc.lft.to/lastmile_qr_scan";
+const linked = (docks: Parameters<typeof docksAnswer>[0], app_links: unknown = { android: LINK, ios: LINK, web: LINK }) => {
+  const answer = docksAnswer(docks);
+  return { ...answer, docks: answer.docks.map((d) => ({ ...d, operator: "cabi", app_links })) };
+};
+const actions = (r: { screen: { container: HTMLElement } }) => [...r.screen.container.querySelectorAll(".cue-card .ride-dock-action")].map((b) => b.textContent);
+const toPickup = async (r: Awaited<ReturnType<typeof shareRide>>, metres = [-300, -200, -90, -40, -20, 0]) => {
+  for (const m of metres) await r.fix(along(0, m), 0, 1.4);
+  await r.wait(20);
+};
+
+test("near the pick-up dock: the app's link, not working and got the bike; none of them further off, or once off with the bike", async () => {
+  const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(linked([{ dock: PICKUP, classic: 4, docks: 9 }])) : json({}, 404)), async () => false);
+  try {
+    await toPickup(r, [-300, -200]);
+    assert.deepEqual(actions(r), []);
+    await toPickup(r, [-90]);
+    assert.deepEqual(actions(r), ["Capital Bikeshare App", "Dock not working"], "too far off for the turns to start");
+    await toPickup(r, [-40, -20, 0]);
+    assert.deepEqual(actions(r), ["Capital Bikeshare App", "Dock not working", "Got the bike"]);
+    const link = r.screen.container.querySelector<HTMLAnchorElement>("a.ride-dock-action")!;
+    assert.equal(link.getAttribute("href"), LINK, "exactly the feed's: nothing of the rider's added");
+    assert.equal(link.rel, "noopener noreferrer");
+    // Not pressed: riding off starts the turns by itself, and a focus left on a button stays in the ride screen.
+    link.focus();
+    for (let m = 0; m <= 300; m += 15) await r.fix(along(m), 90);
+    assert.deepEqual(actions(r), []);
+    assert.doesNotMatch(card(r), /Take a bike/);
+    assert.notEqual(document.activeElement, document.body);
+  } finally {
+    r.done();
+  }
+});
+
+for (const { where, metres } of [
+  { where: "at the dock", metres: undefined },
+  { where: "still walking up to it", metres: [-300, -200, -90, -45] },
+]) {
+  test(`Got the bike ${where}: the turns and the undocked time start at once, with no need to ride off first`, async () => {
+    const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(linked([{ dock: PICKUP, classic: 4, docks: 9 }])) : json({}, 404)), async () => false);
+    try {
+      await toPickup(r, metres);
+      await click(r.screen.button("Got the bike"));
+      assert.deepEqual(actions(r), []);
+      assert.doesNotMatch(card(r), /Take a bike|Walk to/);
+      assert.ok(r.screen.button(/^Ride to the nearest dock\. Undocked about 0 minutes\.$/));
+      // Still where it was pressed: the turns are there already.
+      await r.fix(along(metres?.at(-1) ?? 0), 0, 0);
+      assert.doesNotMatch(card(r), /Finding your place/);
+      assert.deepEqual(actions(r), []);
+      assert.match(card(r), /Dock at Union Station/);
+    } finally {
+      r.done();
+    }
+  });
+}
+
+test("Dock not working at the pick-up: the trip planned again from here without that dock, by its id; with none found, said", async () => {
+  const asked: unknown[][] = [];
+  const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(linked([{ dock: PICKUP, classic: 4, docks: 9 }])) : json({}, 404)), (async (...args: unknown[]) => (asked.push(args), false)) as never);
+  try {
+    await toPickup(r);
+    assert.equal(asked.length, 0);
+    await click(r.screen.button("Dock not working"));
+    await r.wait(20);
+    assert.equal(asked.length, 1);
+    assert.equal((asked[0][1] as WatchedDock).name, PICKUP.name);
+    assert.equal(asked[0][5], PICKUP.name, "the feed's id for it");
+    assert.match(r.screen.container.querySelector(".ride-toast")?.textContent ?? "", /^No other dock found\.$/);
+    assert.equal(actions(r).length, 3, "still at the dock");
+  } finally {
+    r.done();
+  }
+});
+
+test("Dock not working at the drop-off: on to the closest dock with room, and from that one never back to the first", async () => {
+  const all = [{ dock: DROPOFF, classic: 9, docks: 5 }, { dock: ROOM, classic: 2, docks: 6 }, { dock: BY_RIDER, classic: 2, docks: 9 }];
+  const r = await shareRide(shareRoute(false), (url, body) => {
+    if (url.startsWith("/api/bikeshare/docks")) return json(linked(all));
+    if (url === "/api/route" && body?.points) {
+      const [from, to] = body.points;
+      if (body.preset === "walk") return json(lineRoute(from, to, "walk", { transit: { mode: "walk", key: "w", options: [], steps: [{ mode: "walk", text: "Walk.", seconds: 300, wait_s: 0, to: null, lines: [], with_bike: false, route_line: true, coordinates: [], turns: [] }], departure: null, credits: [], notes: [] } as never }));
+      return json(lineRoute(from, to, "default"));
+    }
+    return json({}, 404);
+  });
+  try {
+    for (let m = 0; m <= 2000; m += 40) await r.fix(along(m), 90);
+    await r.wait(20);
+    assert.deepEqual(actions(r), ["Capital Bikeshare App", "Dock not working"]);
+    await click(r.screen.button("Dock not working"));
+    await r.until(() => r.asked.some((a) => a.preset !== "walk"));
+    await r.wait(40);
+    assert.deepEqual(r.asked.filter((a) => a.preset !== "walk").at(-1)!.points[1], ROOM.at);
+    assert.deepEqual(actions(r), [], "riding again");
+    for (let i = 1; i <= 24; i += 1) await r.fix([along(2000)[0] + ((ROOM.at[0] - along(2000)[0]) * i) / 24, 38.9 + ((ROOM.at[1] - 38.9) * i) / 24], 280);
+    await r.wait(20);
+    await click(r.screen.button("Dock not working"));
+    await r.until(() => r.asked.filter((a) => a.preset !== "walk").length > 1);
+    assert.deepEqual(r.asked.filter((a) => a.preset !== "walk").at(-1)!.points[1], BY_RIDER.at);
+  } finally {
+    r.done();
+  }
+});
+
+test("a feed with no app link, or one that is not https: no app button, the other buttons as they are", async () => {
+  for (const links of [null, {}, { android: "javascript:alert(1)", web: "http://example.com" }]) {
+    const r = await shareRide(shareRoute(true), (url) => (url.startsWith("/api/bikeshare/docks") ? json(linked([{ dock: PICKUP, classic: 4, docks: 9 }], links)) : json({}, 404)), async () => false);
+    try {
+      await toPickup(r);
+      assert.deepEqual(actions(r), ["Dock not working", "Got the bike"]);
+    } finally {
+      r.done();
+    }
+  }
+});

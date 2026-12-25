@@ -153,6 +153,7 @@ import {
   START_ASK_HEADING,
   START_ASK_LEAD,
   START_FIRST_SAID,
+  START_M,
   START_NEAR_M,
   START_REACHED_SAID,
   stopsAhead,
@@ -290,7 +291,7 @@ import {
   type Still,
 } from "./lib/rideDock.ts";
 import { keepLeftRideBike } from "./lib/rideResume.ts";
-import { DOCK_WATCH_MS, DROPOFF_NEAR_M, askWalkOn, dockKey, dockRunOut, dropoffFullSaid, leftWords, NEAR_DOCK_M, pickupOutSaid, tripDockedAt, walkOnFrom, walkOnTo, watchedLeg, type WatchedDock } from "./lib/dockWatch.ts";
+import { DOCK_WATCH_MS, DROPOFF_NEAR_M, askWalkOn, dockKey, dockRunOut, dropoffFullSaid, findWatched, leftWords, NEAR_DOCK_M, NEXT_DOCK_FINDING, NEXT_DOCK_NONE, pickupOutSaid, tripDockedAt, walkOnFrom, walkOnTo, watchedLeg, watchPath, type WatchedDock } from "./lib/dockWatch.ts";
 import { Icon } from "./Icon.tsx";
 import { TOPO_LINES_LABEL, setTopoLines, topoArchive, useTopoLines } from "./lib/topoLines.ts";
 import { TOPO_LINES_ROW_UNAVAILABLE } from "./lib/terrainSection.ts";
@@ -385,6 +386,8 @@ export {
   type RideView,
 };
 import { ContrastRow, ThemeSetting, UnitsSetting } from "./DisplaySettings.tsx";
+import type { DockInfo } from "./lib/bikeshareDocks.ts";
+import { RideDockActions } from "./RideDockActions.tsx";
 import { RebalanceDockCard, type DockAsk } from "./RebalanceDockCard.tsx";
 import { DOCK_AWAY_M, DOCK_CHOOSE_LEDE, DOCK_FINDING, DOCK_NONE_NEEDS, DOCK_ROUTE_FAILED, dockChoices, dockChosenSaid, dockReachedSaid, dockRouting, type DockChoice, type RebalanceDocked } from "./lib/rebalanceDock.ts";
 import { showAllOnMap } from "./stressStyle.js";
@@ -1052,7 +1055,7 @@ export function RideMode({
    * true where a ride from another start has begun (it says the news itself), false where nothing changed. `open`: the
    * ride screen still walks to that dock (not paused, not ended, the bike not taken meanwhile), asked again at the answer.
    */
-  onNewPickup?: (here: LonLat, was: WatchedDock, bike: Bike, open: () => boolean, left?: number) => Promise<boolean>;
+  onNewPickup?: (here: LonLat, was: WatchedDock, bike: Bike, open: () => boolean, left?: number, broken?: string) => Promise<boolean>;
   /**
    * A trip with stops (lib/tripStops.ts): at the stop, once this trip is done, plans the rest from `here`, leaving now,
    * and rides its first trip; else the words to say why not. Absent: no stops left.
@@ -1291,6 +1294,15 @@ export function RideMode({
   // Near the station the ride came from, or carried past it (lib/stationQuiet.ts): never "off route", nor a new route by
   // itself. `raw`: the ride as each fix left it, off its line or not, behind the quiet one shown (`shown`).
   const stationQuiet = useRef(stationQuietStart(fromStation));
+  // The steps before the line are over (its dock reached, or the bike taken).
+  const leaveBefore = (before: readonly OnwardPart[], at: number) => {
+    onwardRef.current = null;
+    setOnward(null);
+    keepLeftRidePast(null);
+    const station = stationOfParts(before, at);
+    if (station && keepLeft) keepLeftRideStation(station);
+    stationQuiet.current = stationQuietStart(station);
+  };
   const quietRide = useRef<{ raw: RideState; shown: RideState } | null>(null);
   const [quietAway, setQuietAway] = useState(false);
   // The one new route made as the quiet ends, under way: quiet till it is in.
@@ -2693,14 +2705,7 @@ export function RideMode({
       for (const note of stepped.notes) notify((note === approach?.reached && pickupOut.current) || note);
       if (wasWalking && !stepped.state.walking) {
         setWalking(false);
-        if (before) {
-          onwardRef.current = null;
-          setOnward(null);
-          keepLeftRidePast(null);
-          const station = stationOfParts(before, fix.at);
-          if (station && keepLeft) keepLeftRideStation(station);
-          stationQuiet.current = stationQuietStart(station);
-        }
+        if (before) leaveBefore(before, fix.at);
         // At the dock; or, a bike taken elsewhere and the line joined along it, from there.
         if (rebalance && approach) askDocksRef.current(haversineM(fix.point, approach.at) > DOCK_AWAY_M ? fix.point : approach.at);
       }
@@ -4116,6 +4121,7 @@ export function RideMode({
           // A slot for each of the party (lib/dials.ts).
           room: partyOf(dialsRef.current),
           full: full?.dock,
+          broken: brokenDocks.current,
         },
         way,
       );
@@ -4141,6 +4147,53 @@ export function RideMode({
     } finally {
       dockBusy.current = false;
     }
+  };
+  // The dock's own buttons (RideDockActions.tsx; Stephen, 2026-12-25), at the pick-up and at the drop-off.
+  // Not working: at the drop-off, the closest dock with room, as the dock button finds; at the pick-up, the trip planned
+  // again from here to the next closest with a bike (App.tsx newPickup).
+  const brokenDocks = useRef<WatchedDock[]>([]);
+  const swapping = useRef(false);
+  const dockNotWorking = async () => {
+    const { pickup, dropoff, bike } = trip?.shareDocks ?? {};
+    if (rideRef.current.arrived) {
+      if (dropoff && !dockBusy.current) brokenDocks.current.push(dropoff);
+      await rideToDock("closest");
+      return;
+    }
+    const here = dockHere();
+    if (!pickup || !bike || !here) return;
+    if (swapping.current) {
+      sayDetour(STILL_SEARCHING);
+      return;
+    }
+    swapping.current = true;
+    sayDetour(NEXT_DOCK_FINDING);
+    const open = () => !ended.current && dockLegRef.current === "pickup";
+    try {
+      const path = watchPath(pickup);
+      const id = dockSeen[dockKey("pickup", pickup)]?.id ?? findWatched(pickup, (path ? await fetchDocks(path) : null)?.docks ?? [])?.id;
+      const changed = !!id && !!onNewPickup && (await onNewPickup(here, pickup, bike, open, 0, id));
+      if (!changed && open()) sayDetour(NEXT_DOCK_NONE);
+    } catch {
+      if (open()) sayDetour(NEXT_DOCK_NONE);
+    } finally {
+      swapping.current = false;
+    }
+  };
+  // Got the bike: the turns from here at once, not once the rider's pace shows it (tripStep `atDock`). Optional: riding off does the same.
+  const gotBike = () => {
+    const before = partsBefore();
+    tripRef.current = { ...tripRef.current, walking: false, atDock: false, left: null, pace: null };
+    setWalking(false);
+    if (before) leaveBefore(before, Date.now());
+    setAtDock(false);
+    setUndockAt(Date.now());
+    whereRef.current?.focus();
+    // Said, not shown: the card has it. Still on the walk, the next fix says its turn.
+    if (rideRef.current.progressM === null) return;
+    const { spoken } = lineWhere(rideRef.current);
+    announcer.current?.answer(spoken);
+    if (prefsRef.current.output === "neither") setPolite((s) => ({ text: spoken, count: s.count + 1 }));
   };
   // The planned drop-off full (lib/dockWatch.ts): the line from here ends at `place`, and the walk after the dock is
   // planned again from it (a Walk answer), so the rider docks there and walks on, never riding on to the full dock.
@@ -4495,6 +4548,8 @@ export function RideMode({
   dockLegRef.current = dockLeg;
   const toldDocks = useRef(new Set<string>());
   const askedAtDock = useRef(false);
+  // Each planned dock as the feed last had it (its id, its app's link), by its key.
+  const [dockSeen, setDockSeen] = useState<Record<string, DockInfo>>({});
   const dockWatchRef = useRef({ rideToDock, onNewPickup });
   dockWatchRef.current = { rideToDock, onNewPickup };
   // The pick-up is looked at at once, with a first place for the rider, again near it and at it: the minute's looks
@@ -4502,6 +4557,18 @@ export function RideMode({
   const pickupAt = dockLeg === "pickup" ? shareDocks?.pickup?.at : null;
   const dockHere = () => (tripRef.current.atDock ? (tripRef.current.lastGood?.point ?? null) : restFrom(tripRef.current.lastGood, Date.now()));
   const goodAt = pickupAt ? dockHere() : null;
+  const nearPickup = !!dockCard || (dockLeg === "pickup" && walking && !!goodAt && !!pickupAt && haversineM(goodAt, pickupAt) <= NEAR_DOCK_M);
+  // Got the bike from START_M on, where the line's turns can start; from further off there would be none to give.
+  const canTakeBike = nearPickup && (!!dockCard || (!!goodAt && !!pickupAt && haversineM(goodAt, pickupAt) <= START_M));
+  // The dock whose buttons show (RideDockActions.tsx).
+  const actionDock = nearPickup ? shareDocks?.pickup : ride.arrived && dockStays ? shareDocks?.dropoff : null;
+  const dockActionsShown = !!actionDock;
+  // The buttons go by themselves, riding or walking off: a focus one held goes to Where am I?
+  useEffect(() => {
+    if (dockActionsShown) return;
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected) whereRef.current?.focus({ preventScroll: true });
+  }, [dockActionsShown, canTakeBike]);
   const nearDropoff = dockLeg === "dropoff" && ride.progressM !== null && !ride.off && model.lengthM - ride.progressM <= DROPOFF_NEAR_M;
   const dockLook = nearDropoff ? 4 : !pickupAt || !goodAt ? 0 : atDock ? 3 : haversineM(goodAt, pickupAt) > NEAR_DOCK_M ? 1 : 2;
   useEffect(() => {
@@ -4526,7 +4593,7 @@ export function RideMode({
         pickupOut.current = n < partyOf(dialsRef.current) ? pickupOutSaid(dock.name, shareDocks.bike, n) : null;
       };
       // Short for the party too: fewer bikes or slots than riders (lib/dials.ts partyOf).
-      void dockRunOut(dockLeg, dock, shareDocks.bike, toldDocks.current, fetchDocks, partyOf(dialsRef.current), dockLeg === "pickup" ? counted : undefined)
+      void dockRunOut(dockLeg, dock, shareDocks.bike, toldDocks.current, fetchDocks, partyOf(dialsRef.current), dockLeg === "pickup" ? counted : undefined, (found) => setDockSeen((was) => ({ ...was, [dockKey(dockLeg, dock)]: found })))
         .then(async (left) => {
           if (left === null || !on()) return;
           if (dockLeg === "dropoff") {
@@ -5458,6 +5525,15 @@ export function RideMode({
             <p className="cue-text">{gps || t("Finding your place on the route.")}</p>
             <IosLocationHelp notice={gps} />
           </>
+        )}
+        {/* A share bike's dock (Stephen, 2026-12-25: "in the top white space, so the map still shows"): from near the
+            pick-up until off with the bike, and from the drop-off until walked off. */}
+        {actionDock && (
+          <RideDockActions
+            dock={dockSeen[dockKey(nearPickup ? "pickup" : "dropoff", actionDock)]}
+            onNotWorking={!nearPickup || onNewPickup ? () => void dockNotWorking() : undefined}
+            onGotBike={canTakeBike ? gotBike : undefined}
+          />
         )}
         {/* Choosing where to dock, the line drawn is only the plan's guess: no distance to its end. */}
         {/* One unit shown, the rider's first, so each row stays one line (Stephen 2026-11-30: the top panel ran over

@@ -2665,6 +2665,13 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "One fewer person": "На одного меньше",
   "Only {count} at {dock} now.": "Сейчас на {dock} только {count}.",
   "Only {count} at {dock} now: changed to {place}.": "Сейчас на {dock} только {count}: заменено на {place}.",
+  // At a share bike's dock (RideDockActions.tsx)
+  "{service} App": "Приложение {service}",
+  "Dock not working": "Станция не работает",
+  "Got the bike": "Велосипед у меня",
+  "Finding another dock.": "Ищем другую станцию.",
+  "No other dock found.": "Другая станция не найдена.",
+  "Changed to {place}.": "Новая станция: {place}.",
   // The lock screen's card and the corner window on transit (lib/transitCard.ts; Stephen 2026-12-14).
   "Get off in {time}": "Выходите через {time}",
   "Get off at next stop": "Выходите на следующей остановке",

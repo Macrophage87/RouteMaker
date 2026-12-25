@@ -193,6 +193,7 @@ async function sendNearest(
                 ending: undefined,
                 pickupStation: undefined,
                 dropoffStation: undefined,
+                avoidStations: undefined,
                 transitOption: undefined,
                 noviceLegs: undefined,
                 noviceHop: undefined,
