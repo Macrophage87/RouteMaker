@@ -5473,7 +5473,7 @@ on every bike of the rider's own but Road Bike (always paved), made of dials the
 | MTB trails up to level 2-4 | `mtb_level` 2-4 (2 the default) | `easy_mtb`, `mtb_level` 2-4 |
 
 E-bike and Mass Ride (graphs of their own), and Gravel and Mountain Goat (whose off-road graph has the trails already), get Paved only and Gravel. Mountain Bike's level 0
-plans as after Ride's End mountain biking (`api._no_mtb_trails` sets `Dials.mtb_done`: the
+plans as after Ride's End MTB (`api._no_mtb_trails` sets `Dials.mtb_done`: the
 standard graph, Default's `use_roads`), with no preferred level. On the other ride types a level
 of 2 to 4 rides the Mountain Bike graph, where every level is open, with the ride type's own
 costing, and `core.easy_mtb.settle` holds it to that level (`max_level`) as it holds Easy MTB
@@ -10949,7 +10949,7 @@ added; every figure below is our default, unmeasured.
 - **On foot** (`walkCues.ts`), a turn and a crossing within 10 m (`WITH_CROSSING_M`) are one cue: "Right, then cross M
   Street at the signal." A walk after the line never cuts off the dock's or the stop's sentence. Off a bus, its cues wait
   for walking pace at the stop, or 20 s at that pace (`OFF_BUS_MS`). Our defaults, unmeasured.
-- **End mountain biking** counts no trail piece the route walks (`mtbDone.ts`).
+- **End MTB** counts no trail piece the route walks (`mtbDone.ts`).
 - **The first timed train or bus** is a line on the card on the way to it ("Red Line 11:47 PM"), with "No later one within the
   hour." where the plan has none.
 - **Snow or ice reported ahead** (`iceAhead.ts`, the owner, 2026-12-24): a rider's current report within 40 m of the

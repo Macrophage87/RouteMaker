@@ -982,3 +982,16 @@ test("starting a ride brings back every level, surface, bike facility and trail 
   assert.deepEqual(mapLevelFilter(), { levels: [], surfaces: [], facilities: [], mtb: [] });
   await screen.unmount();
 });
+
+// End MTB in the top row (Stephen, 2026-12-25: on a row of its own "it takes up too much room").
+test("End MTB sits in the top row after Go round while a mountain-bike trail is ahead, and is not there without one", async () => {
+  const onTrail = { ...ROUTE, trail_levels: [{ from_m: 0, to_m: 2000, level: 2 }] } as unknown as RouteResponse;
+  const base = ride();
+  const screen = await render(<RideMode {...base.props} route={onTrail} />);
+  const button = screen.button("End MTB: route off mountain-bike trails");
+  assert.equal(button.textContent, "End MTB");
+  assert.equal(button.previousElementSibling?.getAttribute("aria-label"), ROAD_CLOSED_NAME);
+  await screen.unmount();
+  const plain = await render(base);
+  assert.equal(plain.all("button", /^End MTB/).length, 0);
+});

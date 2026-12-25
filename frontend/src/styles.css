@@ -5524,6 +5524,7 @@ dialog.plan-ride-settings h2:focus {
 
 /* Larger than the panel's buttons, at every text size (the owner, 2026-10-20: "End ride and road closed could have larger font in general"). */
 .ride .ride-road-closed,
+.ride .ride-mtb-done,
 .ride .ride-end {
   flex: none;
   min-height: 52px;
@@ -5556,35 +5557,21 @@ dialog.plan-ride-settings h2:focus {
   font-weight: 700;
 }
 
-/* End mountain biking (lib/mtbDone.ts): just under Go round, at its end of the row, as big as it is. */
-.ride-mtb-done-row {
-  display: flex;
-  justify-content: flex-end;
-  margin: 0 0 6px;
-}
-
+/* End MTB (lib/mtbDone.ts): beside Go round, no icon, its words on two lines, so all three share the one row. */
 .ride .ride-mtb-done {
-  min-height: 52px;
-  padding: 6px 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 1.2rem;
-  font-weight: 700;
-}
-
-.ride .ride-mtb-done > svg {
-  flex-shrink: 0;
+  min-width: 52px;
+  padding: 6px 8px;
+  line-height: 1.15;
 }
 
 /* On the narrowest phones (320 px) the two keep one line at a slightly smaller size; the slide's text stays clear of its thumb. */
 @media (max-width: 359px) {
-  .ride .ride-off-button,
-  .ride .ride-mtb-done {
+  .ride .ride-off-button {
     font-size: 1rem;
   }
 
   .ride .ride-road-closed,
+  .ride .ride-mtb-done,
   .ride .ride-end {
     font-size: calc(1rem * var(--ride-top-fit, 1));
   }
