@@ -956,7 +956,8 @@ else
 			die "box-rebuild.sh already runs on the box $instance: another run is using it. Wait for it, or follow it with --attach" ;;
 		*)
 			why=$(grep -m1 ' FAIL' <<<"$out" | sed 's/^[A-Za-z]*[[:space:]]*//' || true)
-			said=$(grep '^box-rebuild: \|^box-preflight-failed' <<<"$out" | tail -n1 || true)
+			said=$(grep '^box-rebuild: ' <<<"$out" | tail -n1 || true)
+			[ -n "$said" ] || said=$(grep -m1 '^box-preflight-failed' <<<"$out" || true)
 			die "the box's own checks failed: ${why:-${out%%$'\n'*}}${said:+; $said}. Nothing was started there. Fix that, then: $(resume)" ;;
 	esac
 fi

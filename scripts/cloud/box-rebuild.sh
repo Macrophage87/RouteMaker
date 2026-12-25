@@ -966,7 +966,9 @@ sf_pass
 # One database serves every run on the box, and each restore replaces it. So a run that is to
 # restore (a new one, or one whose data a later run replaced) stops while another's build may be
 # only here.
-sf_test "the box's database is free for this run"
+sf_test "Docker is there, and the box's database is free for this run"
+"$DOCKER" compose version >/dev/null 2>&1 ||
+	die "Docker or its Compose is not installed: the box was probably first stopped before its user data had finished. Install it (docs/OPERATIONS.md, \"One-time setup\"), then run this again"
 if [ "$data_replaced" = 1 ] || ! done_already restore; then
 	for other in "${work%/*}"/*/; do
 		other=$(basename "$other")
