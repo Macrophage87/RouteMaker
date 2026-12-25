@@ -28,7 +28,7 @@ export const JURISDICTION_IDS: ReadonlySet<string> = new Set(
     concord-nh burlington-vt south-burlington portland-me lewiston bangor poughkeepsie buffalo syracuse albany
     schenectady utica troy-ny niagara-falls ithaca kingston-ny amherst-ny cheektowaga allentown bethlehem scranton
     wilkes-barre state-college erie-county-ny monroe-county-ny onondaga-county-ny rensselaer-county-ny
-    saratoga-county-ny luzerne-county fl sarasota-county manatee-county charlotte-county lee-county collier-county
+    saratoga-county-ny fl sarasota-county manatee-county charlotte-county lee-county collier-county
     hendry-county glades-county miami-dade sarasota-city venice north-port longboat-key cape-coral fort-myers
     bonita-springs estero fort-myers-beach naples marco-island clewiston south-bay punta-gorda sanibel
   `.trim().split(/\s+/),

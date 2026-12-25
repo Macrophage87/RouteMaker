@@ -98,7 +98,7 @@ def today(areas):
     said = " ".join(
         f"Level {level}: {_names(areas, level)}." for level in (4, 3, 2, 1) if _names(areas, level)
     )
-    desc = f"Two maps, the mid-Atlantic and Southwest Florida. On the map now: {said} At level 0: {_soon(areas)}"
+    desc = f"Two maps, the mid-Atlantic and Southwest Florida. On the map now: {said} {_soon(areas)}"
     fid = "today"
     wide = "\n".join([
         _hatch(fid, 1),
@@ -138,7 +138,7 @@ def long_term(areas, pieces):
     flat = [{**a, "level": 3 if a["level"] else 0} for a in areas]
     desc = (
         f"The lower 48 states divided into {len(pieces)} numbered pieces. Solid: on the map now, {now}. "
-        f"Striped: {_soon(areas)} The pieces are listed by number under More, below."
+        f"{_soon(areas)} The pieces are listed by number under More, below."
     )
     fid = "pieces"
 

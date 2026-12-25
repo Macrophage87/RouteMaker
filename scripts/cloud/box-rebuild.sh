@@ -1030,7 +1030,7 @@ else
 	extract_now=$(tar -tvf "$work/in/extracts.tar" 2>/dev/null | awk '$NF ~ /source\.osm\.pbf$/ { print $3; exit }') ||
 		true # none fetched yet: the estimate stands
 	source_est=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$src_dir" python3 -c \
-		'import sys; from pipeline.source import estimated_bytes as b, geofabrik_extracts as g; print(b(g(sys.argv[1].split(","))))' "$areas")
+		'import sys; from pipeline.source import estimated_bytes as b, geofabrik_extracts as g; print(b(g([a.strip() for a in sys.argv[1].split(",")])))' "$areas")
 	set_now=$(tiles_py set-bytes "$data_root/tiles" 2>/dev/null) || set_now=0
 	set_gone=$(cat "$data_root/tiles/deleted-set-bytes" 2>/dev/null) || set_gone=0
 	[[ "$set_gone" =~ ^[0-9]+$ ]] && [ "$set_gone" -gt "$set_now" ] && set_now=$set_gone

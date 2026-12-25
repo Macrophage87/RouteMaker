@@ -54,8 +54,7 @@ PARTS = {
     ),
 }
 # Open water between the state waters: Cape May to Lewes; the sound round Block Island, west to
-# Montauk;
-# Boston to Provincetown.
+# Montauk; Boston to Provincetown.
 FERRIES = {
     "pennsylvania-south-jersey": [(-75.12, 38.77, -74.95, 38.98)],
     "new-england": [(-71.9, 41.05, -71.0, 41.36), (-70.7, 42.1, -70.4, 42.3)],

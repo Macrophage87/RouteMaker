@@ -2465,9 +2465,9 @@ jurisdiction's own page that links it:
 - Maryland's numbered state roads, and Calvert County, which has no online form: MDOT SHA
   Customer Care (roads.maryland.gov, "Contact Us").
 
-Pennsylvania to Maine (four areas, off until built): eight more states and 97 places, the largest
-first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. MassDOT, NHDOT,
-MaineDOT and Buffalo refuse automated reading (403), so their pages were not opened; they and their
+Pennsylvania to Maine (four areas, off until built): eight more states and 96 places, the largest
+first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
+NHDOT, Hartford, Syracuse and Buffalo refuse automated reading (403), so their pages were not opened; they and their
 numbers are from a web search of 2026-12: open them by hand before their area goes on. The
 SeeClickFix portals were not opened either: each address is the one the city's own site links.
 Everywhere else goes to the state's page.

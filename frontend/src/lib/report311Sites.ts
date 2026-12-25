@@ -10,6 +10,7 @@ export interface Jurisdiction {
 }
 
 const BY_PHONE = "Phone only; number on the page.";
+const BY_CONTACT = "Contact details on the page.";
 
 /**
  * The websites, each read 2026-10-20 (the county's or city's own page linking it: DC ouc.dc.gov/page/311-about;
@@ -155,22 +156,22 @@ export const JURISDICTIONS = {
   beckley: { name: "Beckley", site: "Public Works", url: "https://beckley.gov/public-works/", note: BY_PHONE },
   "dover-de": { name: "Dover", site: "Streets", url: "https://www.cityofdover.gov/streets", note: BY_PHONE },
   "somerset-county-md": { name: "Somerset County", site: "Citizen Request Center", url: "https://www.somersetmd.us/citizen_request_center/index.php", note: null },
-  // Pennsylvania to Maine (read 2026-12-24): the states, then each area. Not opened, as their sites refuse scripts: ma, nh,
-  // me and buffalo, taken from their pages' search text; the SeeClickFix addresses are linked from each city's own site.
+  // Pennsylvania to Maine (read 2026-12-24): the states, then each area. Not opened, as their sites refuse scripts: nj,
+  // ma, nh, hartford, syracuse and buffalo, taken from their pages' search text; the SeeClickFix addresses are linked from each city's own site.
   nj: { name: "New Jersey state roads", site: "NJDOT", url: "https://www.njdotproblemreporting.nj.gov/", note: "Local roads go to the town or county." },
   ny: { name: "New York state roads", site: "NYSDOT", url: "https://dot.ny.gov/divisions/operations/maintenance/potholes", note: "Phone 1-800-768-4653. Local roads go to the town or county." },
   ct: { name: "Connecticut state roads", site: "CTDOT Customer Care", url: "https://customercare.dot.ct.gov/", note: "Local roads go to the town." },
-  ri: { name: "Rhode Island state roads", site: "RIDOT", url: "https://www.dot.ri.gov/travel/potholes.php", note: "Local roads go to the town." },
+  ri: { name: "Rhode Island state roads", site: "RIDOT", url: "https://www.dot.ri.gov/travel/potholes.php", note: "Call 511. Local roads go to the town." },
   ma: { name: "Massachusetts state roads", site: "MassDOT", url: "https://www.mass.gov/orgs/highway-division", note: "Or call 857-368-4636. Local roads go to the town." },
   vt: { name: "Vermont state roads", site: "VTrans", url: "https://vtrans.vermont.gov/about-us/contact", note: "Local roads go to the town." },
   nh: { name: "New Hampshire state roads", site: "NHDOT", url: "https://www.dot.nh.gov/about-nh-dot/contact-us", note: "Local roads go to the town." },
-  me: { name: "Maine state roads", site: "MaineDOT", url: "https://www.maine.gov/mdot/contact/", note: "Or call 207-624-3600. Local roads go to the town." },
+  me: { name: "Maine state roads", site: "MaineDOT", url: "https://www.maine.gov/dot/about/contact", note: "Or call 207-624-3000. Local roads go to the town." },
   // Pennsylvania and South Jersey
   philadelphia: { name: "Philadelphia", site: "Philly311", url: "https://www.phila.gov/departments/philly311/", note: null },
   reading: { name: "Reading", site: "Reading 311", url: "https://www.readingpa.gov/contact-city-hall", note: "By its Reading 311 app or phone." },
   "erie-pa": { name: "Erie", site: "Citizen Response Center", url: "https://www.erie.pa.us/citizen_response_center.php", note: null },
-  "upper-darby": { name: "Upper Darby", site: "One Center", url: "https://www.upperdarby.org/231/One-Center-Request-Line", note: BY_PHONE },
-  bensalem: { name: "Bensalem", site: "Public Works", url: "https://bensalempa.gov/departments/public-works/", note: BY_PHONE },
+  "upper-darby": { name: "Upper Darby", site: "One Center", url: "https://www.upperdarby.org/231/One-Center-Request-Line", note: BY_CONTACT },
+  bensalem: { name: "Bensalem", site: "Public Works", url: "https://bensalempa.gov/departments/public-works/", note: BY_CONTACT },
   abington: { name: "Abington", site: "Report an Issue", url: "https://www.abingtonpa.gov/servicerequest", note: null },
   "lancaster-pa": { name: "Lancaster", site: "Fix It! Lancaster", url: "https://fixit.cityoflancasterpa.gov/", note: null },
   "bristol-township": { name: "Bristol Township", site: "Report a Concern", url: "https://www.bristoltwppa.gov/496/Report-a-Concern-through-SeeClickFix", note: null },
@@ -210,7 +211,7 @@ export const JURISDICTIONS = {
   "nassau-county-ny": { name: "Nassau County", site: "Public Works", url: "https://www.nassaucountyny.gov/1865/Public-Works", note: BY_PHONE },
   "suffolk-county-ny": { name: "Suffolk County", site: "Suffolk 311", url: "https://suffolk.my.site.com/public/s/", note: "For county-owned roads." },
   "westchester-county-ny": { name: "Westchester County", site: "Complaint Form", url: "https://publicworks.westchestercountyny.gov/about-us/information-and-complaint-form", note: "For county-owned roads." },
-  "bergen-county-nj": { name: "Bergen County", site: "Public Works", url: "https://bergencountynj.gov/bergen-county-department-of-public-works/", note: BY_PHONE },
+  "bergen-county-nj": { name: "Bergen County", site: "Public Works", url: "https://bergencountynj.gov/bergen-county-department-of-public-works/", note: BY_CONTACT },
   "essex-county-nj": { name: "Essex County", site: "Service Request", url: "https://www.ecdpw.org/online_service_request.php", note: "For county-owned roads." },
   "hudson-county-nj": { name: "Hudson County", site: "Pothole form", url: "https://fs4.formsite.com/cGgrlU/wmusi6ebjk/index.html", note: "For county-owned roads." },
   "monmouth-county-nj": { name: "Monmouth County", site: "Report a Pothole", url: "https://www.co.monmouth.nj.us/page.aspx?ID=4469", note: BY_PHONE },
@@ -253,19 +254,18 @@ export const JURISDICTIONS = {
   "niagara-falls": { name: "Niagara Falls", site: "Submit a Ticket", url: "https://www.niagarafallsny.gov/residents/community/submit_ticket.php", note: null },
   ithaca: { name: "Ithaca", site: "Request Tracker", url: "https://www.cityofithacany.gov/requesttracker.aspx", note: null },
   "kingston-ny": { name: "Kingston", site: "Kingston 311", url: "https://www.kingston-ny.gov/311/request/add", note: null },
-  "amherst-ny": { name: "Town of Amherst", site: "Pothole Information", url: "https://www.amherst.ny.us/content/departments.php?dept_id=dept_11&div_id=div_16&menu_id=menu_14", note: BY_PHONE },
+  "amherst-ny": { name: "Town of Amherst", site: "Pothole Information", url: "https://www.amherst.ny.us/content/departments.php?dept_id=dept_11&div_id=div_16&menu_id=menu_14", note: BY_CONTACT },
   cheektowaga: { name: "Town of Cheektowaga", site: "Highway Concerns", url: "https://tocny.org/departments/highway/highway-concerns-request/", note: null },
   allentown: { name: "Allentown", site: "Allentown 311", url: "https://www.allentownpa.gov/en-us/311", note: null },
   bethlehem: { name: "Bethlehem", site: "Service Center", url: "https://www.bethlehem-pa.gov/Online-Services/Bethlehem-Service-Center", note: null },
   scranton: { name: "Scranton", site: "Scranton311", url: "https://scranton311-scrantonplanning.hub.arcgis.com/", note: null },
   "wilkes-barre": { name: "Wilkes-Barre", site: "Report an Issue", url: "https://www.wilkes-barre.city/FormCenter/Report-an-Issue-6/Report-an-Issue-47", note: null },
   "state-college": { name: "State College", site: "Service requests", url: "https://www.statecollegepa.us/forms-and-request-for-service-seeclickfix", note: null },
-  "erie-county-ny": { name: "Erie County", site: "Highway Complaints", url: "https://www3.erie.gov/dpw/public-complaints", note: "For county-owned roads." },
+  "erie-county-ny": { name: "Erie County", site: "Highway Complaints", url: "https://www3.erie.gov/dpw/public-complaints", note: BY_CONTACT },
   "monroe-county-ny": { name: "Monroe County", site: "Report a Concern", url: "https://www.monroecounty.gov/dot-pothole", note: "For county-owned roads." },
   "onondaga-county-ny": { name: "Onondaga County", site: "County DOT", url: "https://onondaga.gov/dot/", note: BY_PHONE },
   "rensselaer-county-ny": { name: "Rensselaer County", site: "Report a Pothole", url: "https://www.renscony.gov/FormCenter/Highway-Department-5/Report-a-Pothole-74", note: "For county-owned roads." },
   "saratoga-county-ny": { name: "Saratoga County", site: "Road Condition Report", url: "https://www.saratogacountyny.gov/departments/office-of-emergency-management/report-hazardous-road-condition/", note: "For county-owned roads." },
-  "luzerne-county": { name: "Luzerne County", site: "Road & Bridge", url: "https://www.luzernecounty.org/1020/How-to-Report-a-Pothole", note: "For county-owned roads." },
   // Florida
   fl: { name: "Florida state roads", site: "FDOT", url: "https://www.fdot.gov/info/ects/general-inquiry", note: "District 1; Monroe 6; Broward, Palm Beach 4." },
   "sarasota-county": { name: "Sarasota County", site: "Sarasota County 311", url: "https://sarasotacountyfl.qscend.com/311/request/add", note: null },

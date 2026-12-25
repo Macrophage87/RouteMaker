@@ -102,7 +102,7 @@ COUNTIES = {
         "henrico": "henrico",
     },
     # Only the counties that keep roads and take reports: elsewhere the state's.
-    "PA": {"allegheny": "allegheny-county", "luzerne": "luzerne-county"},
+    "PA": {"allegheny": "allegheny-county"},
     "NJ": {
         "burlington": "burlington-county-nj",
         "camden": "camden-county-nj",
