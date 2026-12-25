@@ -8,8 +8,8 @@
   3717 m  #4 left Old Mill Rd: Left onto Old Mill Road.
   3953 m  #5 right Gateshead Rd: Right onto Gateshead Road.
   5724 m  #6 onto Sky View Dr: Continue onto Sky View Drive.
-  6211 m  #7 bear_right Path: Bear right onto the path, then immediately bear right to stay on the path, then immediately bear right to stay on the path.
-  6218 m  #8 bear_right Path (joined): Bear right to stay on the path, then immediately bear right to stay on the path.
+  6211 m  #7 bear_right Path: Bear right onto the path, then immediately bear right to stay on the path, then bear right to stay on the path.
+  6218 m  #8 bear_right Path (joined): Bear right to stay on the path, then bear right to stay on the path.
   6261 m  #9 bear_right Path (joined): Bear right to stay on the path.
   6390 m  #10 right Pole Rd: Right onto Pole Road, then immediately left onto Keeler Street.
   6398 m  #11 left Keeler St (joined): Left onto Keeler Street.
@@ -23,6 +23,7 @@
     6 s     21 m  #0 left Svc Rd prepare: "In 150 feet, left to stay on the service road beside Mount Vernon Memorial Highway." -> held 2.0 s, as "In 130 feet, left to stay on the service road beside Mount Vernon Memorial Highway."
    15 s     54 m  #0 left Svc Rd now (urgent): "Left now." -> said
    16 s     57 m  #1 onto Path advance: "In 200 feet, continue onto the path beside Mount Vernon Memorial Highway." -> held 0.2 s
+   52 s    186 m  #1 onto Path undefined: "Continue on the path beside Mount Vernon Memorial Highway for 1.7 miles." -> said
   787 s   2815 m  #2 left Southwood Dr advance: "In 500 feet, left onto Southwood Drive." -> said
   816 s   2918 m  #2 left Southwood Dr prepare: "In 150 feet, left onto Southwood Drive." -> said
   825 s   2950 m  #2 left Southwood Dr now (urgent): "Left now onto Southwood Drive." -> said
@@ -36,12 +37,12 @@
  1093 s   3909 m  #5 right Gateshead Rd prepare: "In 150 feet, right onto Gateshead Road." -> said
  1102 s   3941 m  #5 right Gateshead Rd now (urgent): "Right now onto Gateshead Road." -> said
  1559 s   5575 m  #6 onto Sky View Dr advance: "In 500 feet, continue onto Sky View Drive." -> said
- 1695 s   6062 m  #7 bear_right Path advance: "In 500 feet, bear right onto the path, then immediately bear right to stay on the path, then immediately bear right to stay on the path." -> said
- 1725 s   6169 m  #7 bear_right Path prepare: "In 140 feet, bear right, then immediately bear right, then immediately bear right." -> said
+ 1695 s   6062 m  #7 bear_right Path advance: "In 500 feet, bear right onto the path, then immediately bear right to stay on the path, then bear right to stay on the path." -> said
+ 1725 s   6169 m  #7 bear_right Path prepare: "In 140 feet, bear right, then immediately bear right, then bear right." -> said
  1733 s   6198 m  #7 bear_right Path now (urgent): "Bear right now onto the path." -> said
  1737 s   6212 m  #8 bear_right Path now (urgent): "Keep right now." -> said
  1747 s   6248 m  #9 bear_right Path now (urgent): "Keep right now." -> said
- 1748 s   6251 m  #10 right Pole Rd advance: "In 450 feet, right onto Pole Road, then immediately left onto Keeler Street." -> held 0.6 s
+ 1748 s   6251 m  #10 right Pole Rd advance: "In 450 feet, right onto Pole Road, then immediately left onto Keeler Street. Heavy traffic." -> held 0.6 s
  1775 s   6348 m  #10 right Pole Rd prepare: "In 140 feet, right, then immediately left." -> said
  1783 s   6377 m  #10 right Pole Rd now (urgent): "Right now onto Pole Road." -> said
  1787 s   6391 m  #11 left Keeler St now (urgent): "Left now onto Keeler Street." -> said
@@ -62,6 +63,7 @@
     4 s     21 m  #0 left Svc Rd prepare: "In 150 feet, left to stay on the service road beside Mount Vernon Memorial Highway." -> held 4.0 s, cut 1.7 s in, as "In 90 feet, left to stay on the service road beside Mount Vernon Memorial Highway."
    10 s     54 m  #0 left Svc Rd now (urgent): "Left now." -> said
    11 s     59 m  #1 onto Path advance: "In 200 feet, continue onto the path beside Mount Vernon Memorial Highway." -> held 5.0 s, as "In 140 feet, continue onto the path beside Mount Vernon Memorial Highway."
+   35 s    188 m  #1 onto Path undefined: "Continue on the path beside Mount Vernon Memorial Highway for 1.7 miles." -> said
   525 s   2816 m  #2 left Southwood Dr advance: "In 500 feet, left onto Southwood Drive." -> said
   543 s   2913 m  #2 left Southwood Dr prepare: "In 160 feet, left onto Southwood Drive." -> said
   550 s   2950 m  #2 left Southwood Dr now (urgent): "Left now onto Southwood Drive." -> said
@@ -75,12 +77,12 @@
   727 s   3900 m  #5 right Gateshead Rd prepare: "In 180 feet, right onto Gateshead Road." -> said
   735 s   3943 m  #5 right Gateshead Rd now (urgent): "Right now onto Gateshead Road." -> said
  1040 s   5579 m  #6 onto Sky View Dr advance: "In 500 feet, continue onto Sky View Drive." -> said
- 1130 s   6062 m  #7 bear_right Path advance: "In 500 feet, bear right onto the path, then immediately bear right to stay on the path, then immediately bear right to stay on the path." -> said
- 1148 s   6158 m  #7 bear_right Path prepare: "In 170 feet, bear right, then immediately bear right, then immediately bear right." -> said
+ 1130 s   6062 m  #7 bear_right Path advance: "In 500 feet, bear right onto the path, then immediately bear right to stay on the path, then bear right to stay on the path." -> said
+ 1148 s   6158 m  #7 bear_right Path prepare: "In 170 feet, bear right, then immediately bear right, then bear right." -> said
  1156 s   6201 m  #7 bear_right Path now (urgent): "Bear right now onto the path." -> said
  1158 s   6212 m  #8 bear_right Path now (urgent): "Keep right now." -> held 0.6 s
  1165 s   6250 m  #9 bear_right Path now (urgent): "Keep right now." -> said
- 1166 s   6255 m  #10 right Pole Rd advance: "In 450 feet, right onto Pole Road, then immediately left onto Keeler Street." -> held 0.6 s
+ 1166 s   6255 m  #10 right Pole Rd advance: "In 450 feet, right onto Pole Road, then immediately left onto Keeler Street. Heavy traffic." -> held 0.6 s
  1182 s   6341 m  #10 right Pole Rd prepare: "In 160 feet, right, then immediately left." -> said
  1189 s   6378 m  #10 right Pole Rd now (urgent): "Right now onto Pole Road." -> said
  1192 s   6394 m  #11 left Keeler St now (urgent): "Left now onto Keeler Street." -> said
@@ -101,6 +103,7 @@
     2 s     16 m  #0 left Svc Rd prepare: "In 160 feet, left to stay on the service road beside Mount Vernon Memorial Highway." -> dropped
     7 s     56 m  #0 left Svc Rd now (urgent): "Left now." -> said
     8 s     64 m  #1 onto Path advance: "In 190 feet, continue onto the path beside Mount Vernon Memorial Highway." -> held 0.2 s
+   23 s    185 m  #1 onto Path undefined: "Continue on the path beside Mount Vernon Memorial Highway for 1.7 miles." -> said
   342 s   2752 m  #2 left Southwood Dr advance: "In 700 feet, left onto Southwood Drive." -> said
   359 s   2889 m  #2 left Southwood Dr prepare: "In 250 feet, left onto Southwood Drive." -> said
   367 s   2953 m  #2 left Southwood Dr now (urgent): "Left now onto Southwood Drive." -> said
@@ -114,12 +117,12 @@
   482 s   3879 m  #5 right Gateshead Rd prepare: "In 250 feet, right onto Gateshead Road." -> said
   490 s   3943 m  #5 right Gateshead Rd now (urgent): "Right now onto Gateshead Road." -> said
   685 s   5512 m  #6 onto Sky View Dr advance: "In 700 feet, continue onto Sky View Drive." -> said
-  745 s   5995 m  #7 bear_right Path advance: "In 700 feet, bear right onto the path, then immediately bear right to stay on the path, then immediately bear right to stay on the path." -> said
-  762 s   6132 m  #7 bear_right Path prepare: "In 250 feet, bear right, then immediately bear right, then immediately bear right." -> said
+  745 s   5995 m  #7 bear_right Path advance: "In 700 feet, bear right onto the path, then immediately bear right to stay on the path, then bear right to stay on the path." -> said
+  762 s   6132 m  #7 bear_right Path prepare: "In 250 feet, bear right, then immediately bear right, then bear right." -> said
   770 s   6196 m  #7 bear_right Path now (urgent): "Bear right now onto the path." -> said
   772 s   6212 m  #8 bear_right Path now (urgent): "Keep right now." -> held 0.6 s
   777 s   6252 m  #9 bear_right Path now (urgent): "Keep right now." -> said
-  778 s   6260 m  #10 right Pole Rd advance: "In 450 feet, right onto Pole Road, then immediately left onto Keeler Street." -> held 0.6 s
+  778 s   6260 m  #10 right Pole Rd advance: "In 450 feet, right onto Pole Road, then immediately left onto Keeler Street. Heavy traffic." -> held 0.6 s
   785 s   6317 m  #10 right Pole Rd prepare: "In 250 feet, right, then immediately left." -> held 1.0 s
   793 s   6381 m  #10 right Pole Rd now (urgent): "Right now onto Pole Road." -> said
   795 s   6397 m  #11 left Keeler St now (urgent): "Left now onto Keeler Street." -> held 0.3 s
@@ -140,6 +143,7 @@
     4 s     21 m  #0 left Svc Rd prepare: "In 150 feet, left to stay on the service road beside Mount Vernon Memorial Highway." -> held 4.0 s, cut 1.7 s in, as "In 90 feet, left to stay on the service road beside Mount Vernon Memorial Highway."
    10 s     54 m  #0 left Svc Rd now (urgent): "Left now." -> said
    11 s     59 m  #1 onto Path advance: "In 200 feet, continue onto the path beside Mount Vernon Memorial Highway." -> held 5.0 s, as "In 140 feet, continue onto the path beside Mount Vernon Memorial Highway."
+   35 s    188 m  #1 onto Path undefined: "Continue on the path beside Mount Vernon Memorial Highway for 1.7 miles." -> said
   525 s   2816 m  #2 left Southwood Dr advance: "In 500 feet, left onto Southwood Drive." -> said
   543 s   2913 m  #2 left Southwood Dr prepare: "In 160 feet, left onto Southwood Drive." -> said
   550 s   2950 m  #2 left Southwood Dr now (urgent): "Left now onto Southwood Drive." -> said
@@ -151,6 +155,7 @@
     4 s     21 m  #0 left Svc Rd prepare: "In 150 feet, left to stay on the service road beside Mount Vernon Memorial Highway." -> held 4.0 s, cut 1.7 s in, as "In 90 feet, left to stay on the service road beside Mount Vernon Memorial Highway."
    10 s     54 m  #0 left Svc Rd now (urgent): "Left now." -> said
    11 s     59 m  #1 onto Path advance: "In 200 feet, continue onto the path beside Mount Vernon Memorial Highway." -> held 5.0 s, as "In 140 feet, continue onto the path beside Mount Vernon Memorial Highway."
+   35 s    188 m  #1 onto Path undefined: "Continue on the path beside Mount Vernon Memorial Highway for 1.7 miles." -> said
   525 s   2816 m  #2 left Southwood Dr advance: "In 500 feet, left onto Southwood Drive." -> said
   543 s   2913 m  #2 left Southwood Dr prepare: "In 160 feet, left onto Southwood Drive." -> said
   550 s   2950 m  #2 left Southwood Dr now (urgent): "Left now onto Southwood Drive." -> said
@@ -164,12 +169,12 @@
   727 s   3900 m  #5 right Gateshead Rd prepare: "In 180 feet, right onto Gateshead Road." -> said
   735 s   3943 m  #5 right Gateshead Rd now (urgent): "Right now onto Gateshead Road." -> said
  1040 s   5579 m  #6 onto Sky View Dr advance: "In 500 feet, continue onto Sky View Drive." -> said
- 1130 s   6062 m  #7 bear_right Path advance: "In 500 feet, bear right onto the path, then immediately bear right to stay on the path, then immediately bear right to stay on the path." -> said
- 1148 s   6158 m  #7 bear_right Path prepare: "In 170 feet, bear right, then immediately bear right, then immediately bear right." -> said
+ 1130 s   6062 m  #7 bear_right Path advance: "In 500 feet, bear right onto the path, then immediately bear right to stay on the path, then bear right to stay on the path." -> said
+ 1148 s   6158 m  #7 bear_right Path prepare: "In 170 feet, bear right, then immediately bear right, then bear right." -> said
  1156 s   6201 m  #7 bear_right Path now (urgent): "Bear right now onto the path." -> said
  1158 s   6212 m  #8 bear_right Path now (urgent): "Keep right now." -> held 0.6 s
  1165 s   6250 m  #9 bear_right Path now (urgent): "Keep right now." -> said
- 1166 s   6255 m  #10 right Pole Rd advance: "In 450 feet, right onto Pole Road, then immediately left onto Keeler Street." -> held 0.6 s
+ 1166 s   6255 m  #10 right Pole Rd advance: "In 450 feet, right onto Pole Road, then immediately left onto Keeler Street. Heavy traffic." -> held 0.6 s
  1182 s   6341 m  #10 right Pole Rd prepare: "In 160 feet, right, then immediately left." -> said
  1189 s   6378 m  #10 right Pole Rd now (urgent): "Right now onto Pole Road." -> said
  1192 s   6394 m  #11 left Keeler St now (urgent): "Left now onto Keeler Street." -> said

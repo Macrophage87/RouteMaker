@@ -105,7 +105,7 @@ miles from a Metro station."</li>
 <ul>
 <li>traffic stress, hills, target distance, ride time and departure time;</li>
 <li>trails, trail levels, ATV trails (Mountain Bike only{next_map("0.50.0", "; from the next map update", "")}) and Surface (Paved only, Paved and gravel, Easy MTB trails or MTB trails up to a level);</li>
-<li>rider weight, riding speed and cargo;</li>
+<li>rider weight, riding speed, cargo and electric assist (Cargo, and Own Bike + transit);</li>
 <li>the bikeshare bike and where to end.</li>
 </ul>
 <p>On the traffic slider, 70 is the app's Everyday and 80 keeps to low-stress ways unless avoiding them takes much

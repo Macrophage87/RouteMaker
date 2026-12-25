@@ -735,7 +735,7 @@ AVOID = f"""  <section>
 <tbody>
 <tr><th scope="row">Avoid road (legal, but no place to send anyone)</th><td>Avoid, with a charge on entry</td><td>Used only where there is no reasonable other way</td></tr>
 <tr><th scope="row">Closed to bikes, or access unclear</th><td>Not routed</td><td>Reopened only with evidence that bikes may use it</td></tr>
-<tr><th scope="row">Sidewalk with no bike tag, beside a 4.5 or Avoid road</th><td>LTS 3</td><td>Last resort; not on Road Bike, E-bike or Mass Ride</td></tr>
+<tr><th scope="row">Sidewalk with no bike tag, beside a 4.5 or Avoid road</th><td>LTS 3</td><td>Last resort; not on Road Bike, any e-bike ride or Mass Ride</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag, beside a calmer road</th><td>LTS 4</td><td>Only where nothing else connects</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag in a Pennsylvania business district</th><td>{next_map("0.50.0", "Closed from the next map update", "Closed")}</td><td>State law; walked where a trail needs it (below)</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag in Baltimore City</th><td>{next_map("0.50.0", "Closed from the next map update", "Closed")}</td><td>City law; walked where a trail needs it (below)</td></tr>
@@ -788,7 +788,7 @@ AVOID = f"""  <section>
     connects. That holds where a rating calls the sidewalk a side path; where the map lets bikes use it,
     it is priced as a sidewalk, and the calm road still wins.</p>
     <p>Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep a link's price, not
-    the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the street,
+    the last resort's. Road Bike and e-bike rides (Cargo with electric assist too) ride no sidewalk: where a trail ends on one, they walk it to the street,
     and they walk a connector. A route's time on a sidewalk is figured at 6 mph [10 km/h], and every ride type on a bike counts that time
     when choosing a route: a stretch of sidewalk longer than about 330 ft [100 m] costs the minutes it takes at 6 mph
     [10 km/h],

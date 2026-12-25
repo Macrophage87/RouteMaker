@@ -448,7 +448,8 @@ where you set one, else now or the ride time you chose. Those hours are our own 
 Walkers don't change a path's traffic stress or its color on the map.</li>
 </ul>
 <p>Without a Riding speed, Cargo's Electric assist switch times the trip at 11.2 mph
-[18 km/h]; on Bikeshare, choosing an e-bike times it at 12.4 mph [20 km/h]. Your weight in Settings and
+[18 km/h]; My e-bike with transit is timed at 15 mph [24 km/h], and the Bikeshare e-bike ride types
+at 12.4 mph [20 km/h]. Your weight in Settings and
 the Hills slider change which route is chosen, never the time shown: the climbing time in
 <a href="#hills">Hills</a> is used only to compare routes. On a ride, the time to go starts from this,
 with each climb and junction wait counted where it is along the route, and then follows your own pace (<a href="/about/using.html#ride">On the ride screen</a>).</p>
@@ -1288,12 +1289,12 @@ is kept. Every ride type starts the slider somewhere, and you can move it:</p>
 <thead><tr><th scope="col">Starts at</th><th scope="col">Ride types</th></tr></thead>
 <tbody>
 <tr><th scope="row">1%</th><td>Mass Ride</td></tr>
-<tr><th scope="row">4%</th><td>Bikeshare (classic bike), Bikeshare + transit, Cargo, Calm, Rebalance Ride</td></tr>
+<tr><th scope="row">4%</th><td>Bikeshare, Bikeshare + transit and Rebalance Ride (classic bike), Cargo, Calm</td></tr>
 <tr><th scope="row">5%</th><td>Group Ride, Tandem</td></tr>
-<tr><th scope="row">7%</th><td>Bikeshare (e-bike)</td></tr>
-<tr><th scope="row">8%, the middle</th><td>Everyday, Own Bike + transit, Trailmaxxing, Gravel, Road Bike</td></tr>
+<tr><th scope="row">7%</th><td>Bikeshare, Bikeshare + transit and Rebalance Ride (e-bike)</td></tr>
+<tr><th scope="row">8%, the middle</th><td>Everyday, Own Bike + transit (no motor), Trailmaxxing, Gravel, Road Bike</td></tr>
 <tr><th scope="row">11%</th><td>Direct</td></tr>
-<tr><th scope="row">12%</th><td>E-bike, Mountain Bike</td></tr>
+<tr><th scope="row">12%</th><td>E-bike, Own Bike + transit (e-bike), Mountain Bike</td></tr>
 <tr><th scope="row">The far right, Seeks hills</th><td>Mountain Goat</td></tr>
 </tbody>
 </table>
@@ -1621,7 +1622,8 @@ are never routed round, as for a ride.</li>
 <li><strong>On the map</strong>, from zoom 12, the closures in force now show even with no route (a
 route's own closures show at any zoom): red where a way is closed, orange where a bike lane is blocked or a work zone can be ridden past. Signs
 within 32 px of each other on the screen (44 px with High contrast; our defaults) join into one with a count. Each
-leaves the map once past its end.</li>
+leaves the map once past its end. A way closed only for winter has a snowflake sign and
+shows from zoom 14 (our default, unmeasured), or at any zoom if it changes your route. Routes still go round it.</li>
 <li><strong>DDOT TOPS permits</strong> <span class="cite">(<a href="#ref-28" aria-label="Source 28">28</a>)</span> are permission to occupy a street some time in the
 coming month. They never move a route, in Go, Plan or anywhere else, and they raise no warnings. Plan
 has a Potential closures layer, off by default, for anyone who wants to look. A permit that allows closing the road
@@ -1911,9 +1913,13 @@ Avenue, on your left."</li>
 back within about 500 ft [150 m], is said at <strong>Full</strong>: "Bike lane ends on Connecticut Avenue Northwest." A turn onto an unnamed
 path that leads to a named one names it: "Right onto the path to Rock Creek Trail".</li>
 <li><strong>Long stretches and U-turns.</strong> At <strong>Full</strong>, just
-past a turn onto a stretch that runs on for a mile [1.6 km] or more, the ride says how far: "Continue on Washington
+past a turn, a change of name, a busy junction or a stop you turn back at, where the way runs on for a mile [1.6 km] or
+more, the ride says how far: "Continue on Washington
 and Old Dominion Trail for 2 miles." A route that turns back on the same way, at a dead end or past a via point on
 a spur, says so: "Make a U-turn on" the street in the directions, and "Make a U-turn" in the ride.</li>
+<li><strong>Steep downhills.</strong> On a bike, Ride says once, "In 500 feet, steep downhill.", where the route drops 10% or
+more on average over about 400 ft [120 m] (the owner's choice). Not at Quiet, nor on a named trail of 1.9 mi [3 km] or
+more (our default, unmeasured). On routes over about 40 mi [60 km] it misses some.</li>
 <li><strong>Crossings.</strong> Where you turn just past a busy road crossed straight over on a path, whatever the way turned onto, the
 cue says the crossing first: "Cross Saint Paul Street, then right onto Saint Paul Street bike lane"; the
 directions also name the crossing's control, such as "at a signal". A busy road a path crosses straight over with
@@ -1926,7 +1932,8 @@ up to more than 60 degrees, is said as one. A sideways step along one trail, rig
 [15 to 40 m], is said as its two turns even where no other way meets it (the Metropolitan Branch Trail at Aspen
 Street). It needs a straight step between the two corners and the trail running on beside where it was, so a tight
 S-bend is not said. Turns in quick succession, each within 330 ft [100 m] of the one before, are said together early,
-up to three of them: "Right onto 6th Street, then immediately bear left onto Rhode Island Avenue". Each turn
+up to three of them: "Right onto 6th Street, then immediately bear left onto Rhode Island Avenue" (just
+"then" from 130 ft [40 m] apart). Each turn
 still gets its own "now", said once you are past the turn before.</li>
 <li><strong>Trail names.</strong> A stretch of a long trail (longer than 0.25 mi [400 m]; not a
 national route such as the East Coast Greenway) that the map leaves unnamed is called by the trail's name, as the map labels it, before the name of the street it runs beside: the Metropolitan Branch
@@ -2195,7 +2202,7 @@ after a quiet spell is priced without it. The 95%, two days and one day are our 
 <ol class="refs">
   <li id="ref-1">Valhalla contributors. <a href="https://github.com/valhalla/valhalla">Valhalla routing engine</a> (3.9.1). Also: <a href="https://valhalla.github.io/valhalla/">documentation</a>. <a href="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options">Bicycle costing options</a>. MIT.</li>
   <li id="ref-2">Valhalla contributors. <a href="https://github.com/valhalla/valhalla/blob/3.9.1/src/sif/bicyclecost.cc">src/sif/bicyclecost.cc</a> (3.9.1). MIT.</li>
-  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.50.0).</li>
+  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.51.0).</li>
   <li id="ref-4">District Department of Transportation. <a href="https://rh.dcgis.dc.gov/dcgis/rest/services/DDOT/PavementConditionIndex/FeatureServer/5">Pavement Condition Index</a> (FY 2025, 2025). DC GIS map service.</li>
   <li id="ref-5">Oregon Department of Transportation. <a href="https://www.oregon.gov/odot/Planning/Documents/APMv2_Ch14.pdf">Analysis Procedures Manual, chapter 14</a> (version 2).</li>
   <li id="ref-6">Mekuria, Furth and Nixon. <a href="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf">Low-Stress Bicycling and Network Connectivity</a> (Report 11-19, 2012). Mineta Transportation Institute.</li>
@@ -2210,7 +2217,7 @@ after a quiet spell is priced without it. The 95%, two days and one day are our 
   <li id="ref-15">State of Delaware. <a href="https://delcode.delaware.gov/title21/c041/sc12/index.html">21 Del. C. 4196A, Bicycle approaching or entering intersection</a>. Delaware Code Online.</li>
   <li id="ref-16">Transportation Research Board. <a href="https://www.trb.org/Main/Blurbs/175169.aspx">Highway Capacity Manual, Exhibit 20-2</a> (6th edition, 2016).</li>
   <li id="ref-17">Martin, Milliken, Cobb, McCole and Coggan. <a href="https://doi.org/10.1123/jab.14.3.276">Validation of a mathematical model for road cycling power</a> (Journal of Applied Biomechanics 14, 1998).</li>
-  <li id="ref-18">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/routemaker/effort.py">Hill costs</a> (src/routemaker/effort.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/routemaker/climbs.py">climbs.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/routemaker/grade_stress.py">grade_stress.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/routemaker/hill_cost.py">hill_cost.py</a> (v0.50.0).</li>
+  <li id="ref-18">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/routemaker/effort.py">Hill costs</a> (src/routemaker/effort.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/routemaker/climbs.py">climbs.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/routemaker/grade_stress.py">grade_stress.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/routemaker/hill_cost.py">hill_cost.py</a> (v0.51.0).</li>
   <li id="ref-19">U.S. Geological Survey. <a href="https://www.usgs.gov/3d-elevation-program">3D Elevation Program (3DEP)</a>. U.S. public domain.</li>
   <li id="ref-20">Allen, Coggan and McGregor. <a href="https://books.google.com/books?vid=ISBN9781948006101">Training and Racing with a Power Meter</a> (3rd edition, ISBN 978-1-948006-10-1, 2019). VeloPress.</li>
   <li id="ref-21">American Council on Exercise. <a href="https://acefitness.org/certifiednewsarticle/888/ace-sponsored-research-validating-the-talk-test-as-a-measure-of-exercise-intensity">Validating the talk test as a measure of exercise intensity</a>.</li>
@@ -2231,21 +2238,21 @@ after a quiet spell is priced without it. The 95%, two days and one day are our 
   <li id="ref-36">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
   <li id="ref-37">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
   <li id="ref-38">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
-  <li id="ref-39">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/core/refine.py">refine.py</a> (v0.50.0).</li>
-  <li id="ref-40">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.50.0).</li>
+  <li id="ref-39">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/refine.py">refine.py</a> (v0.51.0).</li>
+  <li id="ref-40">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.51.0).</li>
   <li id="ref-41">U.S. National Park Service. <a href="https://www.law.cornell.edu/cfr/text/36/4.30">36 CFR 4.30, Bicycles</a>. Legal Information Institute, Cornell Law School. U.S. public domain.</li>
   <li id="ref-42">U.S. Congress. <a href="https://www.law.cornell.edu/uscode/text/16/1133">16 U.S.C. 1133, Use of wilderness areas (Wilderness Act)</a>. Legal Information Institute, Cornell Law School. U.S. public domain.</li>
   <li id="ref-43">NOAA Center for Operational Oceanographic Products and Services. <a href="https://api.tidesandcurrents.noaa.gov/api/prod/">CO-OPS Data Retrieval API (tide predictions)</a>. U.S. public domain.</li>
   <li id="ref-44">DC Department of Public Works. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DPW/SnowDashboardProduction/FeatureServer">Snow dashboard: storm events and plow route completion (SnowDashboardProduction)</a>. DC GIS map service. District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/SnowData/FeatureServer">Snow and ice condition assessments (SnowData)</a>. DC GIS map service.</li>
   <li id="ref-45">Florida Department of Transportation, District One. <a href="https://www.swflroads.com/roadwatch/County/Sarasota">RoadWatch: lane and road closures by county</a>. SWFLRoads.</li>
-  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.50.0).</li>
-  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/routemaker/ice_spots.py">Ice and snow prices</a> (src/routemaker/ice_spots.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/routemaker/plowed.py">plowed.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/frontend/src/lib/winterRoute.ts">winterRoute.ts</a> (v0.50.0).</li>
-  <li id="ref-48">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.50.0).</li>
+  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.51.0).</li>
+  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/routemaker/ice_spots.py">Ice and snow prices</a> (src/routemaker/ice_spots.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/routemaker/plowed.py">plowed.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/frontend/src/lib/winterRoute.ts">winterRoute.ts</a> (v0.51.0).</li>
+  <li id="ref-48">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.51.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.50.0. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.51.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

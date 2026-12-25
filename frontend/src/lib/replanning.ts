@@ -5,7 +5,7 @@
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
-import { OFF_MAX_M, REPLAN_AHEAD, REPLAN_FOUND, REPLAN_NO_AHEAD, REPLAN_OFFLINE, REPLAN_REJOIN, REPLAN_REJOIN_AHEAD, REPLAN_UTURN, UTURN_SAID, bearingDeg, bearingGap, pointAt, secondsAt, secondsBetween, snap, type Cue, type RideModel } from "./navigate.ts";
+import { END_PART_WAY_M, LOOP_SHAPE_MIN_M, OFF_MAX_M, REPLAN_AHEAD, REPLAN_FOUND, REPLAN_NO_AHEAD, REPLAN_OFFLINE, REPLAN_REJOIN, REPLAN_REJOIN_AHEAD, REPLAN_UTURN, UTURN_SAID, bearingDeg, bearingGap, pointAt, replanPoints, secondsAt, secondsBetween, snap, type Cue, type RideModel, type RideState } from "./navigate.ts";
 
 /** The pacing of automatic re-plans: one in flight, 30 s apart, 2 min after two failures in a row. */
 export const REPLAN_GAP_MS = 30_000;
@@ -247,4 +247,87 @@ export function viaSkipWorth(planned: RideModel, progressM: number, viaAtM: numb
   const pass = fresh.passes?.find((p) => p.point === freshPoint);
   const after = pass ? secondsAt(fresh, pass.atM) : null;
   return before !== null && after !== null && after - before > limitS;
+}
+
+// ---- What a re-route and End ride send ----
+
+/**
+ * Points closer than this (metres) to the planned line's place for a via point are sent as they are (`viaOnLine`):
+ * on the line already, so nothing changes. Our default, unmeasured.
+ */
+export const VIA_ON_LINE_M = 1;
+
+/**
+ * The plan's points for a re-route (by the same index), each via point where the planned line passes it (`passes`) rather than where it was put:
+ * the API matches a via point to the way it sits on alone (routing.VIA_RADIUS_M, 0 m), so a via put on a parkway beside
+ * its side path held every re-route on the parkway, while the planned route (made when a via matched the cheapest way
+ * near it, or from a saved line) rode the path (Stephen, 2026-11-17: a re-route on Piney Branch "refused to have me go
+ * on the trail"). The planned line is the way the rider chose through the point, so a re-route keeps it. A stop, the
+ * end, and a point the line does not place are sent as they are; the marks (via, drawn leg) are kept (`moved`).
+ */
+export function viaOnLine(
+  model: Pick<RideModel, "coordinates" | "along" | "passes">,
+  points: readonly LonLat[],
+  marks: { isVia: (p: LonLat) => boolean; moved: (from: LonLat, to: LonLat) => LonLat },
+): LonLat[] {
+  return points.map((point, i) => {
+    const pass = marks.isVia(point) ? model.passes?.find((p) => p.point === i) : undefined;
+    if (!pass || model.coordinates.length < 2) return point;
+    const on = pointAt(model, pass.atM);
+    return haversineM(on, point) < VIA_ON_LINE_M ? point : marks.moved(point, [on[0], on[1]]);
+  });
+}
+
+/**
+ * Whether a loop's re-route is sent through a shape point (`loopShapePoint`): only the end left ahead, not for a detour or
+ * a restart, and not where the end ends a leg drawn by hand (lib/pointKinds.ts: a leg is drawn by its end's mark). Put
+ * before such an end, the shape point made the drawn leg run from it, so half the rest of the loop was sent as one
+ * straight line across whatever lay between (the hunt, round 2, R2-8); the drawn leg is then ridden as drawn.
+ */
+export function shapesHome(ride: { loopRide: boolean; detour: boolean; restart: boolean; keptPoints: number; endDrawn: boolean }): boolean {
+  return ride.loopRide && !ride.detour && !ride.restart && ride.keptPoints === 1 && !ride.endDrawn;
+}
+
+/**
+ * Where a loop's re-route is sent through to keep it a loop (the hunt, 2026-11-08, V1): the point halfway along the
+ * planned line between `fromM` (the rider's place on it) and its end, the start. A loop's re-plan is planned from the
+ * rider to the start, which the API does not see as a loop (its first point is not its last), so neither the loop's
+ * search nor its check on the way out runs, and the router's best way home is usually the way out: the rest of the
+ * loop became an out-and-back. Sent as a via point (it shapes the route, no stop), and only where nothing else is left
+ * ahead but the end and the way home is LOOP_SHAPE_MIN_M or more. Null otherwise.
+ */
+export function loopShapePoint(model: Pick<RideModel, "coordinates" | "along" | "lengthM">, fromM: number): { atM: number; point: LonLat } | null {
+  const rest = model.lengthM - fromM;
+  if (!(rest >= LOOP_SHAPE_MIN_M)) return null;
+  const atM = fromM + rest / 2;
+  return { atM, point: pointAt(model, atM) };
+}
+
+/** The last good fix is where the rider is at End ride for this long (a minute); older, the plan keeps its start. */
+export const END_FIX_MAX_AGE_MS = 60_000;
+/** Less left than this (about a quarter mile), or than END_LEFT_MIN_SHARE of the route: the plan as it was (a loop never shrinks to a stub). */
+export const END_LEFT_MIN_M = 400;
+export const END_LEFT_MIN_SHARE = 0.1;
+
+/**
+ * The plan End ride leaves (the owner, 2026-10-16: "If you went part way it changes your start location"):
+ * part way along, from the last good fix through the stops not yet passed to the end (`replanPoints`; a
+ * loop's finish stays its start); "no-fix" part way with no recent good fix, so the plan keeps its start
+ * and the rider is told; null at or near the start, with little left (END_LEFT_MIN_M, END_LEFT_MIN_SHARE),
+ * or after arrival: the plan as it was.
+ */
+export function planAfterEnd(
+  model: RideModel,
+  state: Pick<RideState, "progressM" | "goodFix" | "arrived">,
+  points: readonly LonLat[],
+  loop: boolean,
+  now: number,
+): { points: LonLat[] } | "no-fix" | null {
+  const progress = state.progressM;
+  if (state.arrived || progress === null || progress < END_PART_WAY_M) return null;
+  const left = model.lengthM - progress;
+  if (left < END_LEFT_MIN_M || left < END_LEFT_MIN_SHARE * model.lengthM) return null;
+  const fix = state.goodFix;
+  if (!fix || now - fix.at > END_FIX_MAX_AGE_MS) return "no-fix";
+  return { points: replanPoints(model, progress, fix.point, points, loop) };
 }

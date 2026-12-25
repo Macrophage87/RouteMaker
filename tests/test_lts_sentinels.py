@@ -537,7 +537,7 @@ def test_owner_calls_the_formula_misses_are_one_summary_line(monkeypatch, caplog
         lambda schema, roads: ([], [known_roads.KnownRoadTiers(road, 100.0, 100.0, 100.0)]),
     )
     with caplog.at_level("INFO"):
-        run.assert_known_roads("x", "p", {1: 3.0})
+        run.assert_known_roads("x", "p", {1: 3.0}, [])
     lines = [r for r in caplog.records if "formula alone" in r.getMessage()]
     assert len(lines) == 1 and lines[0].levelname == "INFO"
     assert "1 of 1 (Aspen Street NW)" in lines[0].getMessage()
