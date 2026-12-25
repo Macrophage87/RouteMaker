@@ -3125,17 +3125,22 @@ export function App() {
       root.style.removeProperty("--go-sheet-h");
     };
   }, []);
-  // A location found before the map is ready is centred once it is (onReady).
-  const centreWhenReady = useRef<LonLat | null>(null);
+  // A location found before the map is ready is centred once it is (onReady): `asked`, by a press of the rider's.
+  const centreWhenReady = useRef<{ point: LonLat; asked: boolean } | null>(null);
   // `jump`: there at once, no flight (the map's first move to the rider: a flight from far away only costs time).
   const flyToInView = (point: LonLat, zoom: number, jump = false) => {
     const map = mapRef.current;
-    centreWhenReady.current = map ? null : point;
+    centreWhenReady.current = map ? null : { point, asked: !jump };
     if (!map) return;
     const bar = document.querySelector(".go-top")?.getBoundingClientRect().bottom ?? 0;
     const panel = panelRef.current?.getBoundingClientRect() ?? null;
     const offset = visibleCentreOffset(map.getContainer().getBoundingClientRect(), bar, panel, window.matchMedia(NARROW).matches);
     moveMap(map, { center: point, zoom: Math.max(map.getZoom(), zoom), offset }, jump);
+  };
+  // The map's own first move to the rider, which nobody pressed for: not where there is already something to look at, a
+  // plan (a short link's comes after the location) or a spot link's place. Locate still goes to the rider.
+  const openOnRider = (point: LonLat) => {
+    if (pointsRef.current.length === 0 && !(OPEN_AT && !knownOutside(OPEN_AT))) flyToInView(point, 15, true);
   };
   // A list's Show on map (Find food, Water, Restroom, Metro, Sights, Repair): the place in the part of the map the
   // sheet leaves (it was under a phone's sheet: Stephen 2026-10-29, "you should see a marker for the location"), its
@@ -3202,7 +3207,7 @@ export function App() {
         routeGoRef.current(result.fix.point, true, pending.dest, pending.name, !!pending.pressed && !pending.said, pending.vias);
       } else {
         // Go opens on the rider (the owner, 2026-10-17): the location, centred above the sheet, at once.
-        flyToInView(result.fix.point, 15, true);
+        openOnRider(result.fix.point);
         // A rough fix says how rough: the circle's edge is off the screen at this zoom (a11y review, finding 4).
         announce(goStartSaid(result.fix.accuracyM));
       }
@@ -3221,7 +3226,7 @@ export function App() {
     setHere(fix);
     setGoStart(goHereStart(fix.point));
     setNotice((now) => (now === LOCATION_OUTSIDE ? null : now));
-    flyToInView(fix.point, 15, true);
+    openOnRider(fix.point);
     announce(goStartSaid(fix.accuracyM));
     return true;
   };
@@ -8393,7 +8398,10 @@ export function App() {
           mapRef.current = map;
           setMapReady(true);
           setStopCardFrame({ padding: framePadding, instant: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches });
-          if (centreWhenReady.current) flyToInView(centreWhenReady.current, 15, true);
+          const found = centreWhenReady.current;
+          centreWhenReady.current = null;
+          if (found?.asked) flyToInView(found.point, 15, true);
+          else if (found) openOnRider(found.point);
           void fetchCoverage(window.location.origin).then((coverage) => {
             // Look-ups waiting on the answer go on once this has run.
             settleCoverage();
@@ -8417,7 +8425,10 @@ export function App() {
                 [e + MAX_BOUNDS_PAD, n + MAX_BOUNDS_PAD],
               ]);
               // A spot link's place, now known to be off this map: the map opens as usual.
-              if (OPEN_AT && knownOutside(OPEN_AT)) map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
+              if (OPEN_AT && knownOutside(OPEN_AT)) {
+                map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
+                if (goStartRef.current.kind === "here") openOnRider(goStartRef.current.point);
+              }
               if (addCoverageMask(map, coverage)) setCoverageShown(true);
               judgeAgain();
             }
