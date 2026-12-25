@@ -1,18 +1,25 @@
 // Settings' maps for no signal, the popout (RegionPackSetting.tsx opens it, loaded on first use).
 import { useEffect, useId, useRef, useState } from "react";
+import type { LonLat } from "./lib/geo.ts";
+import { Icon } from "./Icon.tsx";
 import { language } from "./lib/i18n.ts";
 import { askPersist } from "./lib/offlineRouteStore.ts";
 import { sizeText } from "./lib/offlineRoutes.ts";
+import { rideSpot } from "./lib/ridePlaces.ts";
 import {
+  PACK_ALL_HERE,
   PACK_CLOSE,
+  PACK_CORRIDORS,
   PACK_DELETE,
   PACK_DELETE_ALL,
   PACK_DOWNLOAD,
   PACK_DOWNLOADING,
   PACK_FAILED,
+  PACK_HERE,
   PACK_KEPT,
   PACK_LABEL,
   PACK_MAP_LABEL,
+  PACK_MORE_AREAS,
   PACK_NO_LIST,
   PACK_NO_ROOM,
   PACK_NONE_KEPT,
@@ -21,31 +28,35 @@ import {
   PACK_UPDATE,
   PACK_WAITING,
   areaName,
-  covers,
+  bytesToGet,
   deleteName,
-  downloadAllText,
   downloadName,
   downloadPack,
   downloads,
+  keptBytes,
   mapDateText,
+  mapHolds,
+  moreText,
   onDownloads,
   onPhoneText,
   removeAll,
   removePack,
+  squaresArea,
   stalePacks,
   storedAreas,
   updateAllText,
   updateName,
   updatesFor,
-  type Areas,
   type DownloadOutcome,
   type KeptPack,
+  type PackArea,
   type PackInfo,
   type PackList,
   type PackStore,
 } from "./lib/regionPack.ts";
 
-const totalBytes = (packs: readonly { bytes: number }[]) => packs.reduce((sum, k) => sum + k.bytes, 0);
+/** At most this many maps are listed first as covering where the rider is. Our default. */
+const HERE_ROWS = 5;
 
 const OUTCOME_SAID: Record<DownloadOutcome, string> = {
   kept: PACK_KEPT,
@@ -54,12 +65,20 @@ const OUTCOME_SAID: Record<DownloadOutcome, string> = {
   cancelled: "",
 };
 
+interface Row {
+  id: string;
+  name: string;
+  bytes: number;
+}
+
 /**
- * The popout: what is on this phone, the map of the areas, each area's Download or Delete, and all of them at once (each
- * area, one after another). A kept area whose map was rebuilt says "older map" and has Update beside its Delete (the
- * owner, 2026-12-20: "Is there a way to also allow for it to remove from the cache or force a refresh?"), and while any
- * is, the first button is Update all in place of Download all; the one kept stays until the new one is in. The areas on the map are numbered as their rows; one far off it (Southwest Florida) is
- * listed with no number, as is a pack kept from an earlier map until the packs that stand for it are in.
+ * The popout: what is on this phone, a small map of it, and the maps to download or delete. Those kept come first, then
+ * those that cover where the rider is (or the map's middle), then the long routes, then the rest behind More areas; the
+ * order stands while it is open, so a button never moves from under a finger or the focus. Maps may overlap: each says
+ * what it would add ("31 MB more"). A kept map that was rebuilt says "older map" and has Update beside its Delete (the
+ * owner, 2026-12-20: "Is there a way to also allow for it to remove from the cache or force a refresh?"), and Update all
+ * while any is; the one kept stays until the new one is in. The map of areas shows the kept ground and the row pressed or
+ * focused. An earlier server's whole packs are listed in one group.
  */
 export function RegionPackDialog({
   open,
@@ -69,6 +88,7 @@ export function RegionPackDialog({
   onKept,
   fetcher = fetch,
   store,
+  spot = rideSpot,
 }: {
   open: boolean;
   onClose: () => void;
@@ -79,20 +99,25 @@ export function RegionPackDialog({
   /** Where the packs come from and go: the network and IndexedDB, stand-ins in tests. */
   fetcher?: typeof fetch;
   store?: PackStore;
+  /** Where the rider is, or the map's middle: read as the popout opens, never sent. */
+  spot?: () => LonLat | null;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
   const headingId = useId();
+  // As it opened: what was kept, and where the rider was.
+  const [first, setFirst] = useState(() => ({ kept: new Set(kept.map((k) => k.id)), here: spot() }));
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [onMap, setOnMap] = useState<string | null>(null);
   const [queue, setQueue] = useState(() => downloads());
   // Empty at first, so a screen reader hears each change of the live line.
   const [said, setSaid] = useState("");
-  // Where the focus goes when the button pressed goes away once its downloads are in (a row's Update, Update all or
-  // Download all with nothing left): that area's Delete, or Delete all; never left on the page behind the popout.
+  // Where the focus goes when the button pressed goes away once its downloads are in (a row's Update, or Update all): that area's Delete, or Delete all; never left on the page behind the popout.
   const refocus = useRef<string | null>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!refocus.current || !dialog || dialog.contains(document.activeElement)) return;
-    // Where that one is missing too (with no signal there is no Download all or Update all): Delete all, else Close.
+    // Where that one is missing too (nothing to update): Delete all, else Close.
     const target = [refocus.current, "*all", "*close"]
       .map((key) => dialog.querySelector<HTMLElement>(`[data-focus="${CSS.escape(key)}"]`))
       .find((el) => el);
@@ -101,10 +126,15 @@ export function RegionPackDialog({
   });
 
   useEffect(() => onDownloads(() => setQueue(downloads())), []);
+  const openedAs = useRef({ kept, spot });
+  openedAs.current = { kept, spot };
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) {
+      setFirst({ kept: new Set(openedAs.current.kept.map((k) => k.id)), here: openedAs.current.spot() });
+      setMoreOpen(false);
+      setOnMap(null);
       opener.current = document.activeElement;
       setQueue(downloads());
       dialog.showModal?.();
@@ -117,24 +147,25 @@ export function RegionPackDialog({
     }
   }, [open]);
 
-  // The areas: as listed, then any kept from an earlier map; with no signal, the ones kept.
-  const listed = new Set(list?.packs.map((p) => p.id) ?? []);
-  const rows = [
+  // The maps: as listed, then any kept that are not (a route's own, one from an earlier map); with no signal, the ones kept.
+  const listed = new Map(list?.packs.map((p) => [p.id, p]) ?? []);
+  const rows: Row[] = [
     ...(list?.packs ?? []).map((p) => ({ id: p.id, name: areaName(p.id, p.name), bytes: p.bytes })),
     ...kept.filter((k) => !listed.has(k.id)).map((k) => ({ id: k.id, name: areaName(k.id, k.name), bytes: k.bytes })),
   ];
-  const areas: Areas | null = list ? areasOf(list) : storedAreas();
-  // Numbered: the areas drawn on the map, in the rows' order.
-  const drawn = rows.filter((r) => areas?.areas[r.id] && !areas.areas[r.id].far && !areas.areas[r.id].old).map((r) => r.id);
-  const number = (id: string) => drawn.indexOf(id) + 1;
+  const keptRows = rows.filter((r) => first.kept.has(r.id) || !listed.has(r.id));
+  const others = rows.filter((r) => !keptRows.includes(r));
+  const hereRows = list?.squares && first.here ? others.filter((r) => mapHolds(listed.get(r.id)!, first.here!)).slice(0, HERE_ROWS) : [];
+  const corridors = others.filter((r) => listed.get(r.id)?.kind === "corridor" && !hereRows.includes(r));
+  const rest = others.filter((r) => !hereRows.includes(r) && !corridors.includes(r));
+  // Behind More areas only where something is before it; an earlier server's few packs never are.
+  const folded = !!list?.squares && hereRows.length > 0;
   const busy = (id: string) =>
     queue.active === id || queue.waiting.includes(id);
   const keptIds = new Set(kept.map((k) => k.id));
-  const missing = (list?.packs ?? []).filter((p) => !keptIds.has(p.id));
-  // While a kept area is of an older map, the first button brings them all up to date; Download all comes after.
+  // While a kept map is of an older one, the first button brings them all up to date.
   const outdated = list ? stalePacks(kept, list) : [];
-  const bulk = outdated.length ? outdated : missing;
-  const bulkBusy = bulk.length > 0 && bulk.every((p) => busy(p.id));
+  const updatingAll = outdated.length > 0 && outdated.every((p) => busy(p.id));
   const updates = (id: string) => (list ? updatesFor(id, kept, list) : []);
 
   const get = (packs: PackInfo[], focusAfter: string | null = null) => {
@@ -153,13 +184,13 @@ export function RegionPackDialog({
     });
   };
   const drop = (id: string) => {
-    // A row that goes with its pack (one kept from an earlier map): the focus to the first button, never the page.
-    if (!listed.has(id)) refocus.current = "*bulk";
+    // A row that goes with its pack (one kept from an earlier map): the focus to Delete all or Close, never the page.
+    if (!listed.has(id)) refocus.current = "*all";
     void removePack(id, store).then(onKept);
     setSaid("");
   };
   const dropAll = () => {
-    refocus.current = "*bulk";
+    refocus.current = "*all";
     void removeAll(store).then(onKept);
     setSaid("");
   };
@@ -173,6 +204,69 @@ export function RegionPackDialog({
         language(),
       )
     : "";
+
+  const sizeLine = (row: Row, has: boolean, older: boolean) => {
+    if (queue.active === row.id) return PACK_DOWNLOADING;
+    if (queue.waiting.includes(row.id)) return PACK_WAITING;
+    if (has) return older ? PACK_OLDER_MAP : `${PACK_ON_PHONE} · ${sizeText(row.bytes)}`;
+    const add = bytesToGet([listed.get(row.id)!], kept);
+    return add === 0 ? PACK_ALL_HERE : add < row.bytes ? moreText(sizeText(add)) : sizeText(row.bytes);
+  };
+  const rowOf = (row: Row) => {
+    const has = keptIds.has(row.id);
+    const newer = has ? updates(row.id) : [];
+    const updating = newer.length > 0 && newer.every((p) => busy(p.id));
+    const hintId = `${headingId}-${row.id.replace(/\W/g, "-")}`;
+    return (
+      // Pressed anywhere, or its button focused: shown on the map above.
+      <li key={row.id} className={onMap === row.id ? "region-pack-area on-map" : "region-pack-area"} onClick={() => setOnMap(row.id)} onFocus={() => setOnMap(row.id)}>
+        <span className="region-pack-words">
+          <strong>{row.name}</strong>
+          <span className="hint" id={hintId}>
+            {sizeLine(row, has, newer.length > 0)}
+          </span>
+        </span>
+        {newer.length > 0 && (
+          <button
+            type="button"
+            className="secondary"
+            aria-label={updateName(row.name, sizeText(bytesToGet(newer, kept)))}
+            aria-disabled={updating}
+            onClick={() => {
+              if (!updating) get(newer, newer[0].id);
+            }}
+          >
+            {PACK_UPDATE}
+          </button>
+        )}
+        {(has || listed.has(row.id)) && (
+          // One button that changes between Download and Delete (and is only marked unavailable while this
+          // map downloads), so the focus stays on it.
+          <button
+            type="button"
+            className={has ? "secondary danger" : "secondary"}
+            aria-label={has ? deleteName(row.name) : downloadName(row.name)}
+            aria-describedby={hintId}
+            aria-disabled={!has && busy(row.id)}
+            data-focus={row.id}
+            onClick={() => {
+              if (has) drop(row.id);
+              else if (!busy(row.id)) get(list?.packs.filter((p) => p.id === row.id) ?? []);
+            }}
+          >
+            {has ? PACK_DELETE : PACK_DOWNLOAD}
+          </button>
+        )}
+      </li>
+    );
+  };
+  const group = (heading: string, of: Row[]) =>
+    of.length > 0 && (
+      <>
+        {heading && <h3 className="region-pack-group">{heading}</h3>}
+        <ul className="region-pack-list">{of.map(rowOf)}</ul>
+      </>
+    );
   return (
     <dialog
       ref={dialogRef}
@@ -191,7 +285,7 @@ export function RegionPackDialog({
           <p className="region-pack-onphone">
             <strong>
               {kept.length
-                ? onPhoneText(sizeText(totalBytes(kept)))
+                ? onPhoneText(sizeText(keptBytes(kept)))
                 : PACK_NONE_KEPT}
             </strong>
             {date && (
@@ -201,90 +295,35 @@ export function RegionPackDialog({
               </>
             )}
           </p>
-          {areas && (
-            <AreaMap areas={areas} order={drawn} kept={keptIds} />
+          <AreaMap list={list ?? null} kept={kept} shown={onMap} here={first.here} />
+          {group(list ? PACK_ON_PHONE : "", keptRows)}
+          {group(PACK_HERE, hereRows)}
+          {group(PACK_CORRIDORS, corridors)}
+          {rest.length > 0 && folded && (
+            <button type="button" className="secondary region-pack-more" aria-expanded={moreOpen} aria-controls={`${headingId}-more`} onClick={() => setMoreOpen(!moreOpen)}>
+              {PACK_MORE_AREAS}
+              <Icon name={moreOpen ? "up" : "down"} size={22} />
+            </button>
           )}
-          <ol className="region-pack-list">
-            {rows.map((row) => {
-              const has = keptIds.has(row.id);
-              const n = number(row.id);
-              const newer = has ? updates(row.id) : [];
-              const updating = newer.length > 0 && newer.every((p) => busy(p.id));
-              return (
-                <li key={row.id} className="region-pack-area">
-                  <span
-                    className={n ? `region-pack-badge area-${n}` : "region-pack-badge"}
-                    aria-hidden="true"
-                  >
-                    {n || ""}
-                  </span>
-                  <span className="region-pack-words">
-                    <strong>{row.name}</strong>
-                    <span className="hint">
-                      {queue.active === row.id
-                          ? PACK_DOWNLOADING
-                          : queue.waiting.includes(row.id)
-                            ? PACK_WAITING
-                            : has
-                              ? newer.length ? PACK_OLDER_MAP : `${PACK_ON_PHONE} · ${sizeText(row.bytes)}`
-                              : sizeText(row.bytes)}
-                    </span>
-                  </span>
-                  {newer.length > 0 && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      aria-label={updateName(row.name, sizeText(totalBytes(newer)))}
-                      aria-disabled={updating}
-                      onClick={() => {
-                        if (!updating) get(newer, newer[0].id);
-                      }}
-                    >
-                      {PACK_UPDATE}
-                    </button>
-                  )}
-                  {(has || listed.has(row.id)) && (
-                    // One button that changes between Download and Delete (and is only marked unavailable while this
-                    // area downloads), so the focus stays on it.
-                    <button
-                      type="button"
-                      className={has ? "secondary danger" : "secondary"}
-                      aria-label={
-                        has ? deleteName(row.name) : downloadName(row.name)
-                      }
-                      aria-disabled={!has && busy(row.id)}
-                      data-focus={row.id}
-                      onClick={() => {
-                        if (has) drop(row.id);
-                        else if (!busy(row.id)) get(list?.packs.filter((p) => p.id === row.id) ?? []);
-                      }}
-                    >
-                      {has ? PACK_DELETE : PACK_DOWNLOAD}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+          <div id={`${headingId}-more`} hidden={folded && !moreOpen}>
+            {group(!folded && keptRows.length + corridors.length > 0 ? PACK_MORE_AREAS : "", rest)}
+          </div>
           <p className="hint region-pack-status" role="status">
             {said || (list === null ? PACK_NO_LIST : "")}
           </p>
           <div className="closure-choices">
-            {bulk.length > 0 && (
+            {outdated.length > 0 && (
               <button
                 type="button"
                 className="primary"
-                data-focus="*bulk"
                 // Marked unavailable, not disabled, so the focus stays on it once it starts.
-                aria-disabled={bulkBusy}
+                aria-disabled={updatingAll}
                 onClick={() => {
-                  // Each area, one after another (downloads wait their turn).
-                  if (!bulkBusy) get(bulk, "*all");
+                  // Each map, one after another (downloads wait their turn).
+                  if (!updatingAll) get(outdated, "*all");
                 }}
               >
-                {bulkBusy
-                  ? PACK_DOWNLOADING
-                  : (outdated.length ? updateAllText : downloadAllText)(sizeText(totalBytes(bulk)))}
+                {updatingAll ? PACK_DOWNLOADING : updateAllText(sizeText(bytesToGet(outdated, kept)))}
               </button>
             )}
             {kept.length > 0 && (
@@ -307,149 +346,92 @@ export function RegionPackDialog({
   );
 }
 
-function areasOf(list: PackList): Areas | null {
-  const areas: Areas["areas"] = {};
-  for (const p of list.packs) if (p.area) areas[p.id] = p.area;
-  return Object.keys(areas).length ? { box: list.box, areas } : null;
-}
-
-// Towns for finding one's way on the map: names on every map, so not translated. The second set only on a map of the
-// home box alone, where there is room for them.
+// Towns for finding one's way on the map: names on every map, so not translated; one whose name would lie on an earlier
+// one's is left out, so a wide map has the larger towns only.
 const TOWNS: readonly [string, number, number][] = [
   ["Washington", -77.037, 38.907],
-  ["Baltimore", -76.612, 39.29],
-  ["Frederick", -77.41, 39.414],
+  ["New York", -74.006, 40.713],
+  ["Boston", -71.059, 42.36],
   ["Pittsburgh", -79.996, 40.44],
-  ["Cumberland", -78.763, 39.652],
   ["Richmond", -77.436, 37.541],
+  ["Philadelphia", -75.165, 39.953],
+  ["Buffalo", -78.878, 42.886],
+  ["Portland", -70.257, 43.661],
+  ["Baltimore", -76.612, 39.29],
+  ["Roanoke", -79.941, 37.271],
+  ["Norfolk", -76.286, 36.851],
+  ["Albany", -73.756, 42.653],
+  ["Charleston", -81.633, 38.35],
+  ["Cumberland", -78.763, 39.652],
+  ["Burlington", -73.212, 44.476],
+  ["Bangor", -68.777, 44.801],
+  ["Frederick", -77.41, 39.414],
   ["Charlottesville", -78.477, 38.03],
-  ["Harrisonburg", -78.869, 38.45],
-];
-const NEAR_TOWNS: readonly [string, number, number][] = [
   ["Annapolis", -76.492, 38.978],
-  ["Leesburg", -77.564, 39.116],
   ["Fredericksburg", -77.461, 38.303],
-  ["Martinsburg", -77.964, 39.456],
-  ["Waldorf", -76.939, 38.624],
+  ["Leesburg", -77.564, 39.116],
 ];
 
 /**
- * The areas on a small map (Stephen, 2026-11-15: "Perhaps show a map of what covers what"), numbered as their rows are,
- * the kept ones filled darker; drawn from the areas' shapes with a few towns, so it shows with no signal too, and framed
- * to hold every area drawn (DC to Pittsburgh and Richmond, where those are served).
+ * A small map (Stephen, 2026-11-15: "Perhaps show a map of what covers what"): the ground there is a map for, the ground
+ * on this phone darker, the row pressed or focused outlined, and where the rider is; with a few towns, and drawn from the
+ * maps' squares, so it shows with no signal too. Maps overlap, so none has a color or number of its own. One far off
+ * (Southwest Florida) is not drawn.
  */
-function AreaMap({
-  areas,
-  order,
-  kept,
-}: {
-  areas: Areas;
-  order: string[];
-  kept: ReadonlySet<string>;
-}) {
-  const shown = order.filter((id) => areas.areas[id]).map((id) => [id, areas.areas[id]] as const);
-  const points = shown.flatMap(([, a]) => a.shape.flatMap((polygon) => polygon[0]));
+function AreaMap({ list, kept, shown, here }: { list: PackList | null; kept: readonly KeptPack[]; shown: string | null; here: LonLat | null }) {
+  const old = list?.squares && !kept.some((k) => !k.squares) ? null : storedAreas();
+  const areaOf = (map: PackInfo | KeptPack | undefined): PackArea | null => {
+    const listed = map && list?.packs.find((p) => p.id === map.id);
+    const area = !map ? null : map.squares ? squaresArea(Object.keys(map.squares)) : ((map as PackInfo).area ?? old?.areas[map.id] ?? null);
+    return area && !(listed?.area?.far ?? area.far) ? area : null;
+  };
+  const shapes = (maps: readonly (PackInfo | KeptPack)[]) => {
+    const drawn = maps.filter((map) => areaOf(map));
+    const squares = new Set(drawn.flatMap((map) => Object.keys(map.squares ?? {})));
+    return [...squaresArea(squares).shape, ...drawn.filter((map) => !map.squares).flatMap((map) => areaOf(map)!.shape)];
+  };
+  const onPhone = shapes(kept);
+  const all = [...shapes(list?.packs ?? []), ...onPhone];
+  const points = all.flatMap((polygon) => polygon[0]);
+  if (!points.length) return null;
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
   const [w, s, e, n] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-  if (![w, s, e, n].every(Number.isFinite)) return null;
   const k = Math.cos((((s + n) / 2) * Math.PI) / 180);
   const W = 320;
   const scale = W / ((e - w) * k);
   const H = Math.round((n - s) * scale);
-  const xy = ([lon, lat]: readonly [number, number]) =>
-    [((lon - w) * k * scale).toFixed(1), ((n - lat) * scale).toFixed(1)].join(
-      ",",
-    );
-  const path = (shape: readonly (readonly (readonly [number, number])[])[][]) =>
-    shape.map((polygon) => polygon.map((ring) => `M${ring.map(xy).join("L")}Z`).join("")).join("");
-  const number = (id: string) => order.indexOf(id) + 1;
-  // A map wider than about two degrees (the joined areas) has room only for the larger towns.
-  const towns = ((e - w) * k < 2.5 ? [...TOWNS, ...NEAR_TOWNS] : TOWNS).filter(
-    ([, lon, lat]) => lon > w && lon < e && lat > s && lat < n,
-  );
-  const px = ([lon, lat]: readonly [number, number]) => [(lon - w) * k * scale, (n - lat) * scale];
-  // Whether a number's circle there would sit on a town's dot or name (written right of the dot, left near the edge).
-  const onTown = (at: [number, number]) => {
-    const [x, y] = px(at);
-    return towns.some(([, lon, lat]) => {
-      const [tx, ty] = px([lon, lat]);
-      const left = tx > W - 80;
-      const dx = x - tx;
-      return Math.abs(y - ty) < 16 && (left ? dx > -84 && dx < 14 : dx > -14 && dx < 84);
-    });
-  };
-  // Where an area's number goes: the middle of the points of a grid that fall inside it, so a long or bitten area
-  // still gets its number inside.
-  const labelAt = (id: string): [number, number] | null => {
-    const inside: [number, number][] = [];
-    for (let i = 1; i < 40; i++)
-      for (let j = 1; j < 40; j++) {
-        const at: [number, number] = [
-          w + ((e - w) * i) / 40,
-          s + ((n - s) * j) / 40,
-        ];
-        if (covers(id, at, areas)) inside.push(at);
-      }
-    if (!inside.length) return null;
-    const clear = inside.filter((at) => !onTown(at));
-    if (clear.length) inside.splice(0, inside.length, ...clear);
-    const mean = [
-      inside.reduce((t, p) => t + p[0], 0) / inside.length,
-      inside.reduce((t, p) => t + p[1], 0) / inside.length,
-    ];
-    return inside.reduce((best, p) =>
-      Math.hypot(p[0] - mean[0], p[1] - mean[1]) <
-      Math.hypot(best[0] - mean[0], best[1] - mean[1])
-        ? p
-        : best,
-    );
-  };
+  const xy = ([lon, lat]: readonly [number, number]) => [(lon - w) * k * scale, (n - lat) * scale] as const;
+  const path = (shape: readonly LonLat[][][]) =>
+    shape.map((polygon) => polygon.map((ring) => `M${ring.map((p) => xy(p).map((v) => v.toFixed(1)).join(",")).join("L")}Z`).join("")).join("");
+  const row = areaOf(list?.packs.find((p) => p.id === shown) ?? kept.find((one) => one.id === shown));
+  const inside = ([lon, lat]: readonly [number, number]) => lon > w && lon < e && lat > s && lat < n;
+  const named: { x: number; y: number; from: number; to: number; left: boolean; name: string }[] = [];
+  for (const [name, lon, lat] of TOWNS) {
+    if (!inside([lon, lat])) continue;
+    const [x, y] = xy([lon, lat]);
+    // A town near the right edge has its name on its left.
+    const left = x > W - 80;
+    const wide = name.length * 5.5 + 8;
+    const town = { x, y, from: left ? x - wide : x - 4, to: left ? x + 4 : x + wide, left, name };
+    if (!named.some((other) => Math.abs(other.y - y) < 12 && other.from < town.to && town.from < other.to)) named.push(town);
+  }
   return (
-    <svg
-      className="region-pack-map"
-      viewBox={`0 0 ${W} ${H}`}
-      role="img"
-      aria-label={PACK_MAP_LABEL}
-    >
-      {shown.map(([id, a]) => (
-        <path
-          key={id}
-          d={path(a.shape)}
-          fillRule="evenodd"
-          className={`area-${number(id)}${kept.has(id) ? " kept" : ""}`}
-        />
+    <svg className="region-pack-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={PACK_MAP_LABEL}>
+      {/* Its edge alone: the outline, then its inside painted over. */}
+      {row && <path d={path(row.shape)} className="shown" />}
+      {row && <path d={path(row.shape)} className="shown-inside" />}
+      <path d={path(all)} className="ground" />
+      <path d={path(onPhone)} className="kept" />
+      {named.map(({ x, y, left, name }) => (
+        <g key={name} className="region-pack-town" aria-hidden="true">
+          <circle cx={x} cy={y} r="2.5" />
+          <text x={left ? x - 4 : x + 4} y={y + 4} textAnchor={left ? "end" : "start"}>
+            {name}
+          </text>
+        </g>
       ))}
-      {towns.map(([name, lon, lat]) => {
-        const [x, y] = xy([lon, lat]).split(",").map(Number);
-        // A town near the right edge has its name on its left.
-        const left = x > W - 80;
-        return (
-          <g key={name} className="region-pack-town" aria-hidden="true">
-            <circle cx={x} cy={y} r="2.5" />
-            <text x={left ? x - 4 : x + 4} y={y + 4} textAnchor={left ? "end" : "start"}>
-              {name}
-            </text>
-          </g>
-        );
-      })}
-      {shown.map(([id]) => {
-        const at = labelAt(id);
-        if (!at) return null;
-        const [x, y] = xy(at).split(",").map(Number);
-        return (
-          <g
-            key={`n-${id}`}
-            className={`region-pack-number area-${number(id)}`}
-            aria-hidden="true"
-          >
-            <circle cx={x} cy={y} r="10" />
-            <text x={x} y={y + 4.5} textAnchor="middle">
-              {number(id)}
-            </text>
-          </g>
-        );
-      })}
+      {here && inside(here) && <circle className="region-pack-here" cx={xy(here)[0]} cy={xy(here)[1]} r="5" />}
     </svg>
   );
 }

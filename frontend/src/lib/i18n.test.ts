@@ -346,6 +346,8 @@ const GO_RIDE_ALSO = [
   "lib/avoidStairs.ts",
   // Settings' map for no signal (off-grid riding, v0.27.0).
   "RegionPackSetting.tsx",
+  "RegionPackDialog.tsx",
+  "RouteMapOffer.tsx",
   "lib/regionPack.ts",
   "AvoidNotice.tsx",
   // The blaze beside a trail's name on Ride's turn card, read by screen readers.
