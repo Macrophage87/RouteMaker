@@ -315,24 +315,22 @@ def _record_restored(actor, label: str, rows_now: list[dict], before: list[dict]
         if old == new:
             continue
         if new is None:
-            action, what = "delete", f"taken off; {json.dumps(old['value'])}"
+            what = f"taken off; {json.dumps(old['value'])}"
         elif old is None:
-            action, what = "change", f"put back; {json.dumps(new['value'])}"
+            what = f"put back; {json.dumps(new['value'])}"
         else:
-            action = "change"
             what = (
                 f"value, reason, evidence; {json.dumps(old['value'])} -> "
                 f"{json.dumps(new['value'])}; "
                 f"{level_change(old['value'], new['value']) or LEVEL_UNCHANGED}"
             )
-        audit.record(
-            actor,
-            action,
-            "override",
-            pk,
-            AuditLogEntry.Outcome.ALLOWED,
-            detail=f"way {(new or old)['osm_way_id']}; {what}; spot_fix undo of {label}",
-        )
+        detail = f"way {(new or old)['osm_way_id']}; {what}; spot_fix undo of {label}"
+        allowed = AuditLogEntry.Outcome.ALLOWED
+        # Each action by name: account deletion sorts them (test_account_deletion.py).
+        if new is None:
+            audit.record(actor, "delete", "override", pk, allowed, detail=detail)
+        else:
+            audit.record(actor, "change", "override", pk, allowed, detail=detail)
 
 
 # --- Reading the file and the live table ---------------------------------------------
