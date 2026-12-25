@@ -7,11 +7,12 @@ name: Release
 # does nothing. By hand, the version given must be the one pyproject.toml carries at main.
 # It checks the commit and its CI (run on the release branch: ci.yml), then builds the api image
 # from that commit in the `release` environment (no required reviewer), publishes it, and makes
-# the annotated release tag, which names the image by digest, and carries "ship: code-first"
+# the annotated release tag, which names the image by digest, and the image that carries the front
+# end it tested and built beside it (so the beta builds neither), and carries "ship: code-first"
 # when the release pull request has the `code-first` label (or the run's input says so): the
 # beta's agent then ships a release held only for lua/ or valhalla/vendor/ without the owner's paste.
-# The beta's release agent (scripts/beta/auto-release.sh) deploys the tag, pulling that exact
-# image. Last, it makes the phone app's store build of the tag (android.yml) when mobile/ changed.
+# The beta's release agent (scripts/beta/auto-release.sh) deploys the tag, pulling those exact
+# images. Last, it makes the phone app's store build of the tag (android.yml) when mobile/ changed.
 # Nothing here touches the beta. One-time setup: docs/BETA-RUNBOOK.md, "The release
 # workflow".
 on:
@@ -204,10 +205,109 @@ jobs:
           # has logged out of ghcr.io (v0.27.2's first run failed "No credentials found for registry").
           push-to-registry: false
 
-  # Runs only after the image job: the annotated tag on the checked commit, naming the
-  # image by digest. The beta's agent reads that line (scripts/beta/cd_logic.py, tag-image).
+  # The front end, tested, type-checked and built as every beta path does it (frontend-build.sh),
+  # so the beta takes these files instead of running the same tests again (45 minutes for v0.50.0).
+  # A job of its own, with no right to publish: npm's packages run here.
+  frontend:
+    needs: check
+    if: needs.check.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      report_url: ${{ steps.build.outputs.report_url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
+      # No npm cache: a release's packages come from the registry, checked against the lockfile.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - id: build
+        name: Test and build the front end from the release commit
+        env:
+          SHA: ${{ needs.check.outputs.sha }}
+          # The beta notice's own report link (`auto-release.sh set-report-url` on the server): none
+          # today. If the owner sets one, the repository variable BETA_REPORT_URL must say the same,
+          # or the beta builds the front end itself.
+          REPORT_URL: ${{ vars.BETA_REPORT_URL }}
+        run: |
+          set -euo pipefail
+          [ "$(git rev-parse HEAD)" = "$SHA" ]
+          [[ -z "$REPORT_URL" || "$REPORT_URL" =~ ^https://[^[:space:]]+$ ]] || { echo "::error::BETA_REPORT_URL is not an https:// address"; exit 1; }
+          (cd frontend && npm ci)
+          docker pull --quiet "$(scripts/beta/frontend-build.sh --print-image)"
+          scripts/beta/frontend-build.sh "$PWD" "$PWD/frontend/node_modules" "$RUNNER_TEMP/frontend" "$REPORT_URL"
+          # The record the agent compares, line for line, before it installs these files.
+          printf 'VITE_BETA=1\nVITE_BETA_REPORT_URL=%s\ngit=%s\n' "$REPORT_URL" "$SHA" >"$RUNNER_TEMP/frontend/beta-build.txt"
+          echo "report_url=${REPORT_URL:-none}" >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend
+          path: ${{ runner.temp }}/frontend
+          include-hidden-files: true
+          overwrite: true # a re-run of this job replaces its first try's files
+          if-no-files-found: error
+          retention-days: 7
+
+  # Those files in an image that holds nothing else and is never run, published and attested like
+  # the api image. In the api image's own package, as frontend-<commit>: a new package would start
+  # private, and the beta pulls without a token.
+  frontend-image:
+    needs: [check, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: frontend
+          path: frontend
+      - id: push
+        name: Publish it and read its digest
+        env:
+          SHA: ${{ needs.check.outputs.sha }}
+          ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -f frontend/index.html ] && grep -qx "git=$SHA" frontend/beta-build.txt
+          image="ghcr.io/macrophage87/routemaker-api:frontend-${SHA:0:12}"
+          printf 'FROM scratch\nCOPY . /frontend/\n' | docker build -f - -t "$image" frontend
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          # Tried again as the api image's push is.
+          for try in 1 2 3 4 5; do
+            docker push "$image" && break
+            [ "$try" -lt 5 ] || exit 1
+            echo "::warning::push $try of 5 failed; trying again in $((try * 15)) s"
+            sleep $((try * 15))
+          done
+          docker logout ghcr.io
+          digest=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$image" | grep '^ghcr.io/macrophage87/routemaker-api@sha256:' | head -n 1)
+          [[ $digest =~ ^ghcr\.io/macrophage87/routemaker-api@sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest for $image"; exit 1; }
+          echo "digest=$digest" >>"$GITHUB_OUTPUT"
+          echo "sha256=${digest#*@}" >>"$GITHUB_OUTPUT"
+          echo "Front end: \`$digest\`" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
+        with:
+          subject-name: ghcr.io/macrophage87/routemaker-api
+          subject-digest: ${{ steps.push.outputs.sha256 }}
+          push-to-registry: false
+
+  # Runs only after both images: the annotated tag on the checked commit, naming them by digest.
+  # The beta's agent reads those lines (scripts/beta/cd_logic.py, tag-image and tag-frontend).
   tag:
-    needs: [check, image]
+    needs: [check, image, frontend, frontend-image]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -219,14 +319,18 @@ jobs:
           CODE_FIRST: ${{ needs.check.outputs.code_first }}
           SHA: ${{ needs.check.outputs.sha }}
           DIGEST: ${{ needs.image.outputs.digest }}
+          FRONTEND: ${{ needs.frontend-image.outputs.digest }}
+          REPORT_URL: ${{ needs.frontend.outputs.report_url }}
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ $DIGEST =~ ^ghcr\.io/macrophage87/routemaker-api@sha256:[0-9a-f]{64}$ ]] || { echo "::error::bad digest"; exit 1; }
+          for digest in "$DIGEST" "$FRONTEND"; do
+            [[ $digest =~ ^ghcr\.io/macrophage87/routemaker-api@sha256:[0-9a-f]{64}$ ]] || { echo "::error::bad digest"; exit 1; }
+          done
           ship=""; [ "$CODE_FIRST" != true ] || ship=$'\nship: code-first\n'
-          message=$(printf 'Release %s\n\napi-image: %s\n%s\nMade by the release workflow, from the merge the owner gave the go for: %s\n' "$VERSION" "$DIGEST" "$ship" "$RUN_URL")
+          message=$(printf 'Release %s\n\napi-image: %s\nfrontend-image: %s\nfrontend-report-url: %s\n%s\nMade by the release workflow, from the merge the owner gave the go for: %s\n' "$VERSION" "$DIGEST" "$FRONTEND" "$REPORT_URL" "$ship" "$RUN_URL")
           object=$(gh api "repos/$REPO/git/tags" -f tag="$VERSION" -f message="$message" -f object="$SHA" -f type=commit --jq .sha)
           gh api "repos/$REPO/git/refs" -f ref="refs/tags/$VERSION" -f sha="$object" >/dev/null
           echo "Tagged \`$VERSION\` on \`$SHA\`. The beta's release agent deploys it on its next pass." >>"$GITHUB_STEP_SUMMARY"

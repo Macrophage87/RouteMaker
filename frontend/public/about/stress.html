@@ -1338,7 +1338,7 @@ street, as set out under Table B.</figcaption>
 <tbody>
 <tr><th scope="row">Avoid road (legal, but no place to send anyone)</th><td>Avoid, with a charge on entry</td><td>Used only where there is no reasonable other way</td></tr>
 <tr><th scope="row">Closed to bikes, or access unclear</th><td>Not routed</td><td>Reopened only with evidence that bikes may use it</td></tr>
-<tr><th scope="row">Sidewalk with no bike tag, beside a 4.5 or Avoid road</th><td>LTS 3</td><td>Last resort; not on Road Bike, E-bike or Mass Ride</td></tr>
+<tr><th scope="row">Sidewalk with no bike tag, beside a 4.5 or Avoid road</th><td>LTS 3</td><td>Last resort; not on Road Bike, any e-bike ride or Mass Ride</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag, beside a calmer road</th><td>LTS 4</td><td>Only where nothing else connects</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag in a Pennsylvania business district</th><td>Closed from the next map update</td><td>State law; walked where a trail needs it (below)</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag in Baltimore City</th><td>Closed from the next map update</td><td>City law; walked where a trail needs it (below)</td></tr>
@@ -1391,7 +1391,7 @@ street, as set out under Table B.</figcaption>
     connects. That holds where a rating calls the sidewalk a side path; where the map lets bikes use it,
     it is priced as a sidewalk, and the calm road still wins.</p>
     <p>Connectors, such as a walk between two cul-de-sacs or where a trail meets a sidewalk, keep a link's price, not
-    the last resort's. Road Bike and E-bike ride no sidewalk: where a trail ends on one, they walk it to the street,
+    the last resort's. Road Bike and e-bike rides (Cargo with electric assist too) ride no sidewalk: where a trail ends on one, they walk it to the street,
     and they walk a connector. A route's time on a sidewalk is figured at 6 mph [10 km/h], and every ride type on a bike counts that time
     when choosing a route: a stretch of sidewalk longer than about 330 ft [100 m] costs the minutes it takes at 6 mph
     [10 km/h],
@@ -2095,7 +2095,7 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
 </table>
 </div>
     <p>The full list, with a link to each source and the reason for each difference, is in
-    <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/docs/stress/literature.md">Traffic stress: our sources and where we differ</a> (on GitHub).</p>
+    <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/docs/stress/literature.md">Traffic stress: our sources and where we differ</a> (on GitHub).</p>
 
 </div></details>
 
@@ -2156,8 +2156,8 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
   <li id="ref-31">Zimmermann, Mai and Frejinger. <a href="https://doi.org/10.1016/j.trc.2016.12.009">Bike route choice modeling using GPS data without choice sets of paths</a> (Transportation Research Part C 75, 2017).</li>
   <li id="ref-32">Skov-Petersen, Barkow, Lundhede and Jacobsen. <a href="https://repository.up.ac.za/bitstream/handle/2263/65159/SkovPetersen_How_2018.pdf?sequence=1">How do cyclists make their way? A GPS-based revealed preference study in Copenhagen</a> (International Journal of Geographical Information Science, 2018).</li>
   <li id="ref-33">Caviedes and Figliozzi. <a href="https://doi.org/10.1016/j.trf.2018.06.032">Modeling the impact of traffic conditions and bicycle facilities on cyclists' on-road stress levels</a> (Transportation Research Part F 58, 2018).</li>
-  <li id="ref-34">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.50.0).</li>
-  <li id="ref-35">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/routemaker/flow.py">Mass Ride model</a> (src/routemaker/flow.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/src/routemaker/massflow.py">Mass Ride flow engine</a> (src/routemaker/massflow.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.50.0/docs/SOURCES.md#the-mass-ride-flow-model-literature-checked-video-check-pending-followup-flow-calibration">DC Bike Party rider counts from video</a> (docs/SOURCES.md, the Mass Ride flow model) (v0.50.0).</li>
+  <li id="ref-34">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.51.0).</li>
+  <li id="ref-35">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/routemaker/flow.py">Mass Ride model</a> (src/routemaker/flow.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/src/routemaker/massflow.py">Mass Ride flow engine</a> (src/routemaker/massflow.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.51.0/docs/SOURCES.md#the-mass-ride-flow-model-literature-checked-video-check-pending-followup-flow-calibration">DC Bike Party rider counts from video</a> (docs/SOURCES.md, the Mass Ride flow model) (v0.51.0).</li>
   <li id="ref-36">Arlington County, BikeArlington. <a href="https://www.bikearlington.com/wp-content/uploads/2024/12/bikearlington-bicycle-comfort-level-map-methodolgy-2024.pdf">Bicycle Comfort Level Map methodology</a> (2024).</li>
   <li id="ref-37">District Department of Transportation. <a href="https://www.arcgis.com/home/item.html?id=d6fda75b60964b36b3363f3a5858d6d5">Bus Lanes</a> (item d6fda75b60964b36b3363f3a5858d6d5). DC GIS. No license stated on the layer; used under the District's open data terms, pending confirmation. Also: <a href="https://buspriority.ddot.dc.gov/pages/buslanes">bus lane rules</a>.</li>
   <li id="ref-38">Federal Highway Administration. <a href="https://data.transportation.gov/d/42um-tgh5">Highway Performance Monitoring System (HPMS), Spatial All Sections</a> (dataset 42um-tgh5, 2024). data.transportation.gov. U.S. government work, public domain.</li>
@@ -2168,7 +2168,7 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
 <p class="next">Next: <a href="/about/routing.html">Routing</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.50.0.</p>
+  <p>Part of RouteMaker's documentation. It describes version 0.51.0.</p>
   <p><a href="/">Back to the map</a></p>
 </footer>
 </body>

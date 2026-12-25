@@ -9,7 +9,7 @@ import { t } from "./lib/i18n.ts";
 import { OWN_MAX, OWN_NAME_MAX, freeName, ownFull, ownName, ownNow, ownPlan, readShareJson, saveOwn, shareJson, useCreateRequests, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { copyText, selectionCopy } from "./lib/sidebar.ts";
 import { startDials, type Dials } from "./lib/dials.ts";
-import { presetLabel, type PresetId } from "./lib/presets.ts";
+import { presetLabel, rideIdOf, type PresetId } from "./lib/presets.ts";
 import { CloseRideSettings } from "./lib/sidebarParts.ts";
 import { planScoped } from "./lib/planScope.ts";
 
@@ -37,7 +37,7 @@ export const ShareSettings = planScoped(function ShareSettings({ preset, dials, 
   const [said, setSaid] = useState("");
   const id = useId();
   const copy = async () => {
-    const done = await copyText(shareJson(matching?.name ?? presetLabel(preset), preset, dials), navigator.clipboard, selectionCopy);
+    const done = await copyText(shareJson(matching?.name ?? presetLabel(rideIdOf(preset, dials)), preset, dials), navigator.clipboard, selectionCopy);
     setSaid(done ? t("Copied. Whoever you send it to pastes it here and presses Load.") : t("Could not copy."));
   };
   const load = () => {
@@ -100,7 +100,7 @@ const SaveButton = planScoped(function SaveButton({ preset, dials, matching, cre
     if (creates === createsAtMount.current) return;
     createsAtMount.current = creates;
     if (!create) return;
-    setName(t("My {ride}", { ride: presetLabel(preset) }));
+    setName(t("My {ride}", { ride: presetLabel(rideIdOf(preset, dials)) }));
     setNaming(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new press opens it
   }, [creates]);
@@ -174,7 +174,7 @@ const SaveButton = planScoped(function SaveButton({ preset, dials, matching, cre
               ref={openRef}
               className="secondary"
               onClick={() => {
-                setName(t("My {ride}", { ride: presetLabel(preset) }));
+                setName(t("My {ride}", { ride: presetLabel(rideIdOf(preset, dials)) }));
                 setNaming(true);
               }}
             >

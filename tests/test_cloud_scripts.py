@@ -235,6 +235,13 @@ if [ "$1" = run ]; then
   exit 0
 fi
 # The rebuild container's restarts and whether it was OOM-killed (FAKE_DIR/inspect).
+if [ "$1" = inspect ] && [[ "$*" == *StartedAt* ]]; then
+  # One line of FAKE_DIR/started per question, the last one for good.
+  [ -s "$FAKE_DIR/started" ] || exit 0
+  head -n1 "$FAKE_DIR/started"
+  [ "$(wc -l <"$FAKE_DIR/started")" -le 1 ] || sed -i 1d "$FAKE_DIR/started"
+  exit 0
+fi
 if [ "$1" = inspect ]; then cat "$FAKE_DIR/inspect" 2>/dev/null || echo "0 false"; exit 0; fi
 # FAKE_DIR/rm_hang: Docker never answers a request to remove the places' container.
 [ "$*" = "rm -f rm-box-places" ] && [ -e "$FAKE_DIR/rm_hang" ] && sleep 60
@@ -434,7 +441,8 @@ case "$1" in
           echo j2 | gzip >"$d/junctions/items.jsonl.gz"
           echo "junction	node" >"$d/junctions/junction-nodes.tsv"
         else
-          echo w1 | gzip >"$d/ways-to-rate.jsonl.gz"; echo g1 | gzip >"$d/groups-to-rate.jsonl.gz"
+          echo w1 | gzip >"$d/ways-to-rate.jsonl.gz"; echo o1 | gzip >"$d/other-roads.jsonl.gz"
+          echo g1 | gzip >"$d/groups-to-rate.jsonl.gz"
           echo '{"ways": 1}' >"$d/to-rate-summary.json"
         fi ;;
       *"manage.py build_climbs"* | *"manage.py build_intervals"*)
@@ -466,7 +474,10 @@ case "$1" in
           fi
         fi
         echo "queued weekly_rebuild as job 7 on the rebuild queue. The rebuild service runs it." ;;
-      *unwedge_job*) echo "requeued" ;;
+      *unwedge_job*)
+        # FAKE_DIR/unwedge_refuses: the first try is refused (the heartbeat is still fresh).
+        ! rm "$FAKE_DIR/unwedge_refuses" 2>/dev/null || exit 1
+        echo "requeued" ;;
       *pg_restore*) cat >/dev/null; exit "$(cat "$FAKE_DIR/restore_rc" 2>/dev/null || echo 0)" ;;
       *pg_dump*) echo "DUMP of $all" ;;
       *import_cloud_build*) echo "import_cloud_build $all" ;;
@@ -1523,7 +1534,7 @@ def test_a_memory_cap_that_leaves_postgis_no_room_is_refused_before_anything(fak
     assert "Test 7 of 9: the rebuild's memory cap (44G) leaves PostGIS its 4G" in done.stderr
     assert "--rebuild-memory" in done.stderr and "31250 MiB" in done.stderr
     # "docker compose", not "compose": a logged PATH may name a folder such as PHP's composer.
-    calls = fake.calls()
+    calls = fake.calls().replace("docker compose version", "")  # only asks whether it is there
     assert "--recursive" not in calls and "docker compose" not in calls, "nothing done"
 
 
@@ -1623,10 +1634,10 @@ def test_a_run_under_way_carries_itself_on_after_a_reboot_and_the_line_goes_at_i
         assert "--fresh" not in line
         # The box shuts down under the script (a spot reclaim): the line stays.
         proc.send_signal(signal.SIGTERM)
-        proc.wait(timeout=30)
+        said = "\n".join(proc.communicate(timeout=30))
     finally:
         proc.kill()
-    assert boot_lines(fake), "a shutdown is not the run's end"
+    assert boot_lines(fake), f"a shutdown is not the run's end: {said[-3000:]}"
     assert "@daily something-else" in (fake.dir / "crontab").read_text()
     assert "poweroff" not in fake.calls() and not fake.in_bucket("failed").exists()
 
@@ -2121,6 +2132,15 @@ def test_an_older_failed_run_keeps_its_dump_and_fetches_its_tars_again(fake, hom
     assert done.stdout.index(f"{old_box}/in/reference.tar") < done.stdout.index("fetching")
 
 
+def test_a_box_without_docker_fails_its_own_checks(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+
+    done, _ = box(fake, "--preflight-only", CLOUD_DOCKER=str(fake.root / "no-docker"))
+
+    assert done.returncode != 0
+    assert "box-rebuild: Docker or its Compose is not installed" in done.stderr
+
+
 def built_not_uploaded(fake, *steps: str) -> Path:
     """An earlier run on the box whose build finished and whose result is not in S3."""
     old_box = fake.root / "home" / "cloud-runs" / "cloud-20261002"
@@ -2145,7 +2165,10 @@ def test_a_new_run_stops_while_another_is_built_but_not_uploaded(fake, home, ste
     done, _ = box(fake, *args)
 
     assert done.returncode != 0
-    assert "Test 4 of 9: the box's database is free for this run ... FAIL" in done.stderr
+    assert (
+        "Test 4 of 9: Docker is there, and the box's database is free for this run ... FAIL"
+        in done.stderr
+    )
     assert re.search(r"box-rebuild\.sh s3://\S+/cloud-20261002\. To give it up", done.stderr)
     for name in ("in/reference.tar", "out/tiles-standard.tar", "state/fetch.done"):
         assert (old_box / name).exists(), name
@@ -2276,7 +2299,7 @@ def test_a_box_run_ends_passed_with_its_log(fake, home) -> None:
             "no other box-rebuild.sh is running on this box",
             "the run's inputs in the bucket are whole, and the same as the box's copy",
             "MANIFEST.txt's commit is the one this run started with",
-            "the box's database is free for this run",
+            "Docker is there, and the box's database is free for this run",
             "room on the box's disk for this run",
             "the rebuild's disk gate will pass",
             "the rebuild's memory cap (44G) leaves PostGIS its 4G and the system 2G",
@@ -2645,13 +2668,32 @@ def test_a_job_whose_retries_are_spent_ends_the_run(fake, home) -> None:
     assert "failed 2 times" in reason
 
 
-def test_a_worker_lost_twice_ends_the_run(fake, home) -> None:
-    (fake.dir / "job_status").write_text("doing\n" * 100)
+def test_a_first_start_never_requeues_the_job(fake, home) -> None:
+    """A worker whose heartbeat stopped can still be building: on 2026-12-25 the job was put
+    back on the queue under a running rebuild."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("doing\n" * 5 + "succeeded\n")
+    built_tiles(fake.root / "box" / "data")
 
-    done, reason = _failed_fast(fake, home, CLOUD_UNWEDGE_S="0")
+    done, _ = box(fake, CLOUD_UNWEDGE_S="0")
 
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "unwedge_job" not in fake.calls()
+
+
+def test_docker_restarting_under_the_build_requeues_the_job(fake, home) -> None:
+    """The first try is refused, as for a worker whose last heartbeat is still fresh."""
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("doing\n" * 6 + "succeeded\n")
+    (fake.dir / "started").write_text("10:00\n10:00\n12:00\n")
+    (fake.dir / "unwedge_refuses").touch()
+    built_tiles(fake.root / "box" / "data")
+
+    done, _ = box(fake, CLOUD_UNWEDGE_S="0")
+
+    assert done.returncode == 0, done.stdout + done.stderr
     assert fake.calls().count("unwedge_job 7") == 2
-    assert "lost its worker a second time" in reason
+    assert "had lost its worker" in done.stdout
 
 
 def test_the_box_keeps_a_one_line_report_of_its_step_in_the_bucket(fake, home) -> None:
@@ -6885,6 +6927,7 @@ def test_the_box_takes_a_limit_as_a_whole_number_only(fake, home, option) -> Non
 
 TO_RATE = {
     "ways-to-rate.jsonl.gz",
+    "other-roads.jsonl.gz",
     "groups-to-rate.jsonl.gz",
     "to-rate-summary.json",
     "junctions-to-rate.jsonl.gz",

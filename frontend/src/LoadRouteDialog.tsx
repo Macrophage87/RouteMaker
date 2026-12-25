@@ -548,9 +548,11 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
       setNotes(bad);
       return;
     }
-    const choice = { preset: gpxStartRide(preset), exact: false };
+    // Signed out one file is opened: the first.
+    const taken = signedIn ? reads : reads.slice(0, 1);
+    const choice = { preset: gpxStartRide(preset, taken.map((read) => read.plan)), exact: false };
     if (!signedIn) {
-      setAsked({ reads: reads.slice(0, 1), choice, notes: [], failed: [], canSave: false, like: "" });
+      setAsked({ reads: taken, choice, notes: [], failed: [], canSave: false, like: "" });
       return;
     }
     const sorted = sortFiles(reads, saved ?? [], choice);

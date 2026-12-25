@@ -8,8 +8,14 @@
  {
   "turn": "Cross",
   "road": "Ohio Dr SW",
-  "then": "then right onto Path, then bear left onto Path",
-  "arrow": "turn across right,bear_left"
+  "then": "then right onto Path",
+  "arrow": "turn across right"
+ },
+ {
+  "turn": "Bear left",
+  "road": "Path",
+  "then": "",
+  "arrow": "turn bear_left"
  },
  {
   "turn": "Finish",

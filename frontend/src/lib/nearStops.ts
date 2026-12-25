@@ -4,7 +4,7 @@
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import { VIA_MARKS } from "./pointKinds.ts";
-import { WINDOW_BEHIND_M, replanKept, snap, type RideFix, type RideModel } from "./navigate.ts";
+import { WINDOW_BEHIND_M, nextStop, replanKept, snap, type Cue, type RideFix, type RideModel } from "./navigate.ts";
 
 /**
  * A stop or via point the rider came this close to (about 165 ft) and then rode away from, off the planned line, is
@@ -165,4 +165,18 @@ export function lingerStep(
   const by = kept.point;
   const before = stops.slice(0, stops.indexOf(by));
   return { linger: null, reached: by, jumped: before.some((p) => !near.has(p)) };
+}
+
+/** The leg in focus moves on in steps this long, so the map is drawn again every so often, not at every fix. */
+export const LEG_FOCUS_STEP_M = 25;
+
+/**
+ * The leg ridden now on a ride with stops (lib/legFocus.ts; Stephen: "Ideally we should focus mainly on the next point
+ * and put the other routes as lower alpha"): from the rider's place on the line (in LEG_FOCUS_STEP_M steps) to the next
+ * stop not `reached`. Null with no stop ahead, so a ride to one place, and the last leg to the end, are drawn as before.
+ */
+export function legFocusOf(model: RideModel, progressM: number, reached?: (cue: Cue) => boolean): { fromM: number; toM: number } | null {
+  const stop = nextStop(model, progressM, reached);
+  if (!stop) return null;
+  return { fromM: Math.floor(Math.max(0, progressM) / LEG_FOCUS_STEP_M) * LEG_FOCUS_STEP_M, toM: stop.atM };
 }

@@ -366,8 +366,9 @@ class RouteIn(Schema):
     assist: StrictBool = Field(
         default=False,
         description=(
-            "Cargo only: electric assist. Routes under e-bike rules at a somewhat faster"
-            " pace; the hills slider keeps Cargo's start."
+            "Cargo and Own bike + transit only: electric assist, under e-bike rules. On Cargo a"
+            " somewhat faster pace, the hills slider keeping its start; on Own bike + transit the"
+            " bike legs ride as the E-bike ride type (15 mph, its hills start)."
         ),
     )
     avoid_gravel: StrictBool = Field(
@@ -735,8 +736,10 @@ class RouteIn(Schema):
     bike: BikeName | None = Field(
         default=None,
         description=(
-            "Bikeshare only (OWNER-DECISIONS 243): `classic` (a few gears, heavier and slower,"
-            " hill-averse) or `ebike` (hills barely count, assisted pace). Absent: classic."
+            "Bikeshare, Rebalance Ride and Bikeshare + transit only (OWNER-DECISIONS 243):"
+            " `classic` (a few gears, heavier and slower, hill-averse) or `ebike` (hills barely"
+            " count, assisted pace). On Bikeshare + transit every ride is dock to dock. Absent:"
+            " classic."
         ),
     )
     ending: EndingName | None = Field(
@@ -763,6 +766,15 @@ class RouteIn(Schema):
             "Bikeshare only (OWNER-DECISIONS 466a): the id of the station the rider chose to"
             " return the bike to. The plan ends there, with the same refusal as `pickup_station`."
             " Not with the `outside_dock` ending. Absent: the nearest docks are tried."
+        ),
+    )
+    avoid_stations: list[StationId] | None = Field(
+        default=None,
+        max_length=10,
+        description=(
+            "Bikeshare, Rebalance Ride and Bikeshare + transit only: the ids of stations the rider"
+            " found not working. No bike is taken from or returned to one, and a Bikeshare plan"
+            " starts at the nearest other dock with a bike."
         ),
     )
     depart_at: datetime | None = Field(
@@ -1026,9 +1038,11 @@ class RouteIn(Schema):
                 " steered onto side streets, so the traffic slider stays at its lowest"
             )
         if self.assist and (
-            preset.assist_speed_kmh is None or self.preset in presets.BIKESHARE_PRESETS
+            preset.assist_speed_kmh is None
+            or self.preset in presets.BIKESHARE_PRESETS
+            or self.preset == presets.BIKESHARE_TRANSIT
         ):
-            raise ValueError("assist applies to the Cargo ride type only")
+            raise ValueError("assist applies to the Cargo ride type and Own bike + transit only")
         if self.preset in presets.TRANSIT_PRESETS:
             # A start, stops and an end (Stephen, 2026-11-03: each stop starts a new trip):
             # each leg is planned from its two points, so none is a via.
@@ -1064,15 +1078,21 @@ class RouteIn(Schema):
             if self.preset == presets.REBALANCE and self.ending == bikeshare.ENDING_OUTSIDE:
                 raise ValueError("Rebalance Ride ends at a station that needs bikes, a dock")
         elif (
-            self.bike is not None
+            (self.bike is not None and self.preset != presets.BIKESHARE_TRANSIT)
             or self.ending is not None
             or self.pickup_station is not None
             or self.dropoff_station is not None
         ):
             raise ValueError(
                 "bike, ending, pickup_station and dropoff_station apply to Bikeshare and"
-                " Rebalance Ride only"
+                " Rebalance Ride only (bike to Bikeshare + transit too)"
             )
+        if (
+            self.avoid_stations
+            and self.preset not in presets.BIKESHARE_PRESETS
+            and self.preset != presets.BIKESHARE_TRANSIT
+        ):
+            raise ValueError("avoid_stations applies to the bikeshare ride types only")
         return self
 
     @field_validator("depart_at")
@@ -3431,6 +3451,7 @@ class ClosureOut(Schema):
             " construction that can be ridden through."
         )
     )
+    winter: bool = Field(default=False, description="Closed only because it is winter.")
     title: str = Field(
         description='What is closed: "Constitution Avenue NW closed, 14th St to 18th St".'
     )
@@ -6252,6 +6273,9 @@ class DockOut(Schema):
     ebikes: int | None = Field(description="E-bikes; null when availability is unknown.")
     docks: int | None = Field(description="Empty docks; null when availability is unknown.")
     closed: bool = Field(description="Out of service, or silent for 30 minutes.")
+    app_links: dict[str, str] = Field(
+        description="https links into the operator's app, from its feed: android, ios, web."
+    )
 
 
 class FreeBikeOut(Schema):
@@ -6429,7 +6453,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
     deadline = routing.Deadline(
         started + routing.PLAN_BUDGET_S - routing.ANSWER_RESERVE_S, routing.ROUTER_TIMEOUT_S
     )
-    snapshot = gbfs.client.snapshot()
+    snapshot = gbfs.without_stations(gbfs.client.snapshot(), body.avoid_stations)
     services = bikeshare.RoutingServices(
         deadline,
         lambda points: routing.plan(
@@ -6467,6 +6491,7 @@ def _bikeshare_body(body: RouteIn, started: float | None) -> dict:
             profile.speed_kmh,
             pickup_station=body.pickup_station if number == 0 else None,
             dropoff_station=body.dropoff_station if number == last else None,
+            closest_start=number == 0 and bool(body.avoid_stations),
             party=body.party or 1,
         )
 
@@ -6579,7 +6604,7 @@ def _unrouted_line(
             "hills": preset.hills if dials.hills is None else dials.hills,
             "when": dials.when or routing.default_when(),
             "carrying": None,
-            "assist": False,
+            "assist": bool(dials.assist),
         },
         "hills_seek": None,
         "hills_avoid": None,
@@ -6852,13 +6877,18 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     schedule = transit.load(settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(when).service_day)
     # The bike legs, junction waits and closures at the trip's own ride time (`_ride_when`).
     ride_when = _ride_when(body, when)
+    # The bike ridden: the operator's classic or e-bike, or the rider's own, with a motor or not.
+    share = body.preset == presets.BIKESHARE_TRANSIT
+    bike = (body.bike or presets.BIKE_CLASSIC) if share else presets.BIKE_CLASSIC
+    share_profile = presets.BIKESHARE_BIKES[bike]
+    motor = share_profile.assist if share else bool(body.assist)
     # The docks first, and the candidates' clock after them (TB-8): a slow feed read must not
     # spend the candidates' budget. Feeds that cannot be read are no docks, with a note, not a
     # refusal (TB-2): the trip walks at both ends.
     share_snapshot = share_note = None
     if body.preset == presets.BIKESHARE_TRANSIT:
         try:
-            share_snapshot = gbfs.client.snapshot()
+            share_snapshot = gbfs.without_stations(gbfs.client.snapshot(), body.avoid_stations)
         except gbfs.Unavailable as error:
             logger.warning("bikeshare feeds unavailable for a transit plan: %s", error)
             share_snapshot = gbfs.Snapshot(fetched_at=0.0, stations=[], status={})
@@ -6880,10 +6910,12 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     # trip was chosen at Novice's own pricing but drawn and timed at 80 (hunt 2, C1).
     leg_stress = presets.stress_start(presets.NOVICE) if body.novice_legs else body.stress
     leg_hills = presets.PRESETS[presets.NOVICE].hills if body.novice_legs else body.hills
+    if leg_hills is None and motor:
+        leg_hills = presets.transit_hills(body.preset, bike, assist=motor)
     leg_costing = None
-    if body.novice_legs and body.preset == presets.BIKESHARE_TRANSIT:
+    if body.novice_legs and share:
         leg_costing = presets.costing(presets.NOVICE)
-        leg_costing["bicycle"]["cycling_speed"] = presets.BIKESHARE_CLASSIC_SPEED_KMH
+        leg_costing["bicycle"]["cycling_speed"] = share_profile.speed_kmh
     candidate_costing = leg_costing
     if candidate_costing is None:
         # The candidates priced at the rider's own traffic and hills sliders, as the answer's
@@ -6892,9 +6924,12 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         stress = leg_stress
         if stress is None:
             stress = presets.stress_start(leg_preset, body.carrying)
-        candidate_costing = presets.costing(leg_preset, stress, leg_hills)
+        candidate_costing = presets.costing(leg_preset, stress, leg_hills, assist=motor)
     # The rider's own pace (Settings' Riding speed), so the trips are ranked as they are timed.
     own_speed = presets.rider_speed(body.preset, body.cycling_speed_kmh)
+    if own_speed is None and body.novice_legs and motor and not share:
+        # Novice has no motor of its own: its legs ride at the e-bike's pace all the same.
+        own_speed = presets.PRESETS[body.preset].assist_speed_kmh
     if own_speed is not None:
         candidate_costing["bicycle"]["cycling_speed"] = own_speed
     # Every trip's walks (Walk's and Walk + transit's, and those to and from the bike or the
@@ -6921,7 +6956,13 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         # with the weekend router down or not promoted, every candidate ride was refused and
         # timed from the straight line, and the trips were ranked on those (hunt 3, T3-3).
         ride_variant = routing._served_variant(
-            presets.variant_for_ride(leg_preset, ride_when, trails_off=body.trails_off)
+            # Novice's legs keep Novice's graph: it takes no motor (`routing.plan`).
+            presets.variant_for_ride(
+                leg_preset,
+                ride_when,
+                assist=motor and not body.novice_legs,
+                trails_off=body.trails_off,
+            )
         )
         ride_zones, ride_exclude = work_zones.foot_zones(
             body.points,
@@ -6979,11 +7020,12 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
                 share_snapshot,
                 hop=body.novice_hop,
                 party=body.party or 1,
+                bike=bike,
             )
             if share_note is not None:
                 plan.notes.insert(0, share_note)
         else:
-            options = presets.costing(body.preset)["bicycle"]
+            options = presets.costing(body.preset, assist=motor)["bicycle"]
             speed = presets.rider_speed(body.preset, body.cycling_speed_kmh) or options.get(
                 "cycling_speed",
                 presets.VALHALLA_DEFAULT_SPEED_KMH[options.get("bicycle_type", "Hybrid")],
@@ -7023,7 +7065,10 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         blocked=_blocked(body),
         avoid_gravel=body.avoid_gravel,
         trails_off=body.trails_off,
-        system_weight_kg=body.system_weight_kg,
+        assist=motor,
+        # A share e-bike weighs what Bikeshare's does; the classic as it always has here.
+        system_weight_kg=body.system_weight_kg
+        or (share_profile.system_weight_kg if share and motor else None),
         # The lines are priced as the candidates were (`leg_costing`): a share bike priced as
         # Novice keeps the share bike's pace, so the trip is timed again (retime) at it.
         cycling_speed_kmh=(
@@ -7122,7 +7167,10 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             # routed or walked, and drawn in turn. Each pass drops one trip, so this ends.
             return answered(*best_left(again))
         plan = again
-        block = _transit_block(plan, schedule, live, buses, later=when > timezone.now())
+        # An own e-bike taken aboard is flagged where the system bans or limits them.
+        block = _transit_block(
+            plan, schedule, live, buses, later=when > timezone.now(), assist=bool(body.assist)
+        )
         answer["transit"] = _with_leg_lines(block, lines)
         # The trip's other walks: each closure along one said, and one a walk goes through (no
         # way round it) no longer counted as routed round.
@@ -7145,6 +7193,8 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             # The ride type asked for, whichever ride type priced its bike leg.
             answered["preset"] = body.preset
             answered["novice"] = None
+            # Novice prices its bike leg without a motor: the bike ridden still has one.
+            answered["dials"]["assist"] = motor
             return answered
         except (routing.RouterUnavailable, routing.DeadlineExceeded) as error:
             logger.warning("transit plan: the answer's line was not routed: %s", error)
@@ -7304,8 +7354,15 @@ def _later_rides(
     line is never kept waiting behind them."""
     option = plan.option
     if option.parked_at is not None:
-        # The only later ride is a bikeshare bike's, at its pace, not the rider's own.
-        dials = dataclasses.replace(dials, cycling_speed_kmh=presets.BIKESHARE_CLASSIC_SPEED_KMH)
+        # The only later ride is a bikeshare bike's, at its pace, not the rider's own; and a
+        # classic (`transit._parked`), so without the motor or the hills start of an own e-bike.
+        classic = presets.BIKESHARE_BIKES[presets.BIKE_CLASSIC]
+        dials = dataclasses.replace(
+            dials,
+            cycling_speed_kmh=classic.speed_kmh,
+            assist=False,
+            hills=classic.hills if dials.assist else dials.hills,
+        )
     later: dict[int, Future | Callable[[], dict | None]] = {}
     for index, leg in enumerate(option.legs):
         if index == option.ride or leg.mode not in (transit.RIDE, transit.SHARE):
@@ -7382,10 +7439,13 @@ def _with_leg_lines(block: dict, lines: dict[int, dict]) -> dict:
     return block
 
 
-def _transit_block(plan: transit.Plan, schedule, live, buses=None, later: bool = False) -> dict:
+def _transit_block(
+    plan: transit.Plan, schedule, live, buses=None, later: bool = False, assist: bool = False
+) -> dict:
     """The answer's `transit` block, with WMATA's live values where there are any. `later`: the
-    trip leaves later than now."""
-    return transit_live.annotate(transit.block(plan, schedule, later), plan, live, buses)
+    trip leaves later than now. `assist`: the rider's own bike is an e-bike."""
+    block = transit.block(plan, schedule, later, assist)
+    return transit_live.annotate(block, plan, live, buses)
 
 
 # Two threads for the plans' bus questions (core.wmata_bus.lives, which asks its stops at once).
@@ -9008,6 +9068,8 @@ class CoverageOut(Schema):
 # How long a client may keep the coverage area. It changes only with the
 # settings, which is a deploy.
 COVERAGE_MAX_AGE_S = 3600
+# And while it says the map is too old for ATV trails, which the next map swap changes: our default.
+COVERAGE_MAX_AGE_OLD_MAP_S = 300
 
 
 def coverage_ring() -> list[list[float]]:
@@ -9043,7 +9105,9 @@ def coverage_geometry() -> dict:
 )
 @decorate_view(ratelimit.rate_limited(ratelimit.COVERAGE), errors_as_json)
 def coverage(request, response: HttpResponse):
-    response["Cache-Control"] = f"public, max-age={COVERAGE_MAX_AGE_S}"
+    atv_ready = routing.atv_trails_ready()
+    max_age = COVERAGE_MAX_AGE_OLD_MAP_S if atv_ready is False else COVERAGE_MAX_AGE_S
+    response["Cache-Control"] = f"public, max-age={max_age}"
     built = map_data_date()
     return {
         "type": "Feature",
@@ -9052,6 +9116,9 @@ def coverage(request, response: HttpResponse):
         # "Data that says how old it is", 2026-11-13). Left out before a first build.
         "properties": {
             **({"map_data": built.isoformat()} if built else {}),
+            # Whether the live map is new enough for the ATV trails switch, which says so while it
+            # is not. Left out where that is not known.
+            **({} if atv_ready is None else {"atv_trails": atv_ready}),
             # Where the bikeshare and transit ride types are offered (the owner, 2026-12-23).
             "ride_types": ride_places.described(
                 settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(timezone.now()).service_day
@@ -10694,6 +10761,13 @@ def report311_log_save(request):
     return _private(JsonResponse(_report_log_out(row, request.user)))
 
 
+def _on_ebike(inputs) -> bool:
+    """Whether a kept plan was made on an e-bike, by its dials: an own bike's assist, or a share
+    bike's kind. A list names its ride type by it (frontend lib/presets.ts EbikeId)."""
+    dials = (inputs or {}).get("dials")
+    return isinstance(dials, dict) and (dials.get("assist") is True or dials.get("bike") == "ebike")
+
+
 def _route_summary(row) -> dict:
     return {
         "id": row.pk,
@@ -10703,6 +10777,7 @@ def _route_summary(row) -> dict:
         "fixed": row.fixed,
         "distance_m": row.distance_m,
         "preset": (row.inputs or {}).get("preset", ""),
+        "ebike": _on_ebike(row.inputs),
         "created_at": row.created_at.isoformat(),
         "updated_at": row.updated_at.isoformat(),
         # v0.7.0 closures (core.saved_route_alerts): the closures in force along the line, as
@@ -11866,6 +11941,7 @@ def my_drafts(request):
                 "source": link.source,
                 "distance_m": link.distance_m,
                 "preset": (link.inputs or {}).get("preset", ""),
+                "ebike": _on_ebike(link.inputs),
                 "created_at": draft.created_at.isoformat(),
                 # Its link's last open (written at most once a day), for the list's order.
                 "opened_at": max(link.last_opened_at, draft.created_at).isoformat(),
@@ -13933,6 +14009,7 @@ class ReviewedClosureIn(Schema):
         description="An agent's closure only: the agency alert it follows. With no `end`, it"
         " lasts one day until extended (core.reviewed_closures, Agent closures).",
     )
+    winter: bool = Field(default=False, description="Closed only because it is winter.")
 
 
 class ClosureExtendIn(Schema):
@@ -13974,6 +14051,7 @@ class ReviewedClosureOut(Schema):
     from_report: bool
     point: list[float] | None
     agent_key: str | None = None
+    winter: bool = False
 
 
 class ClosureReportOut(Schema):
@@ -14084,6 +14162,7 @@ def reviewed_closure_create(request, body: ReviewedClosureIn, response: HttpResp
             line=body.line,
             on_foot=body.on_foot,
             agent_key=body.agent_key,
+            winter=body.winter,
         )
     except stress_edits.EditRefused as refused:
         return _edit_refusal(request, refused)

@@ -361,6 +361,48 @@ class TestCrossingTurns:
         [turn] = walk_pricing.crossing_turns(reading.crossings, lambda _a, _p: [{"edges": [road]}])
         assert turn["street"] == "K Street Northwest"
 
+    @staticmethod
+    def corner(crosswalk=True):
+        """East along Grace Street's sidewalk and over 8th Street, whose centerline is 22 m
+        into a 43 m crosswalk; Grace Street itself 4 m to the north, the nearer."""
+        use = "pedestrian_crossing" if crosswalk else "footway"
+        first = {**edge("sidewalk", roads=[("primary", "road")] * 2), "end_heading": 90}
+        reading = walk_pricing.read(trace(first, edge(use), edge("sidewalk")), SPM)
+
+        def road(name, a, b, distance):
+            return {
+                "distance": distance,
+                "edge": {"classification": {"use": "road", "classification": "primary"}},
+                "edge_info": {"names": [name], "shape": encode_polyline6([a, b])},
+            }
+
+        lon = -76.99925 if crosswalk else -76.9995
+        grace = road("Grace Street", (-77.01, 38.90004), (-76.99, 38.90004), 4.0)
+        eighth = road("8th Street", (lon, 38.89), (lon, 38.91), 6.0)
+        return reading, grace, eighth
+
+    def test_a_crossing_is_named_by_the_road_across_the_walk_not_the_nearer_beside_it(self) -> None:
+        for crosswalk in (True, False):
+            reading, grace, eighth = self.corner(crosswalk)
+            asked = []
+
+            def ask(_action, payload, asked=asked, edges=(grace, eighth)):
+                asked.append(payload["locations"][0])
+                return [{"edges": list(edges)}]
+
+            [turn] = walk_pricing.crossing_turns(reading.crossings[:1], ask)
+            assert turn["street"] == "8th Street"
+            # Asked at the middle of the crosswalk, not at its kerb.
+            lon = -76.99925 if crosswalk else -76.9995
+            assert abs(asked[0]["lon"] - lon) < 1e-6
+
+    def test_only_the_road_walked_beside_there_names_nothing(self) -> None:
+        reading, grace, _eighth = self.corner()
+        [turn] = walk_pricing.crossing_turns(
+            reading.crossings[:1], lambda _a, _p: [{"edges": [grace]}]
+        )
+        assert turn["street"] is None
+
     def test_a_chosen_way_keeps_what_each_of_its_ways_is_for_its_turns(self) -> None:
         shape = "".join(chr(63 + n) for n in (0, 0))
         leg = {"shape": shape, "summary": {"time": 60.0, "length": 0.1}, "maneuvers": []}

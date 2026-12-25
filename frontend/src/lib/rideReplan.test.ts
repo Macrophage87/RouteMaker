@@ -9,7 +9,8 @@ import type { DescriptionEntry, RouteResponse, RouteResult, StressSpan } from ".
 import { routeRequestBody } from "./api.ts";
 import { dialFields, startDials } from "./dials.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { LOOP_SHAPE_MIN_M, endsOnStart, loopShapePoint, onHalfStep, rideModel, shapesHome, viaOnLine } from "./navigate.ts";
+import { LOOP_SHAPE_MIN_M, endsOnStart, onHalfStep, rideModel, } from "./navigate.ts";
+import { loopShapePoint, shapesHome, viaOnLine } from "./replanning.ts";
 import { leftNearStop, nearStopsStep } from "./nearStops.ts";
 import { isRoundTrip } from "./loop.ts";
 import { ViaMarks, VIA_MARKS, stopsOnly, withVias, withViasOnLegs } from "./pointKinds.ts";
@@ -129,8 +130,8 @@ test("the next leg at a stop, the transit trip's check and Roam's Detour are pla
   assert.equal(dials.closuresNow, true);
   assert.equal(plan.when, "weekend");
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.ok(app.includes("{ dials: rideNowDials(legDials), keepBike: true }"), "nextLeg goes through rideNowDials");
-  assert.ok(app.includes("{ dials: { ...rideNowDials(planDials), transitOption: key } }"), "checkTrip goes through rideNowDials");
+  assert.ok(app.includes("{ dials: { ...rideNowDials(legDials), avoidStations: brokenDocks.current }, keepBike: true }"), "nextLeg goes through rideNowDials");
+  assert.ok(app.includes("{ dials: { ...rideNowDials(planDials), avoidStations: brokenDocks.current, transitOption: key } }"), "checkTrip goes through rideNowDials");
   assert.ok(app.includes(": rideNowDials(planDials);"), "Roam's Detour goes through rideNowDials");
   // The one ride request left that builds its own one-way dials goes through legDials, which drops `when` too.
   assert.equal(app.split("loop: false, closuresNow: true").length - 1, 1, "no other ride request builds its own dials");
