@@ -283,8 +283,8 @@ case "$1" in
     # refresh_places.py in the worktree mounted at /work: it changes two of the tree's files
     # and writes the census into HOME (/after). FAKE_DIR/places_fails: it fails;
     # places_fails_once: this once; places_replace: this once the rebuild replaces the extract
-    # under it; places_hang: it goes on for a minute; places_fails_late: the first fails after
-    # that many seconds and the next hangs.
+    # under it; places_hang: it goes on for a minute, or the seconds in it; places_fails_late: the
+    # first fails after that many seconds and the next hangs.
     while [ $# -gt 0 ]; do
       [ "$1" = -v ] && case "$2" in
         *:/work) tree=${2%:/work} ;;
@@ -304,7 +304,7 @@ case "$1" in
       mv "$root/extracts/new" "$root/extracts/source.osm.pbf"
       sleep 60
     fi
-    [ ! -e "$FAKE_DIR/places_hang" ] || sleep 60
+    if [ -e "$FAKE_DIR/places_hang" ]; then n=$(cat "$FAKE_DIR/places_hang"); sleep "${n:-60}"; fi
     echo new >"$tree/frontend/src/amenity-data/food.json"
     echo new >"$tree/src/core/geodata/barriers.json"
     echo census >"$after/barrier-census-2026-12-01.md"
@@ -425,6 +425,18 @@ case "$1" in
         echo '{"adjustment_id": "x"}' | gzip >"$root/rebuild/noteless/noteless-ratings.jsonl.gz"
         echo '{"stretches": 1}' >"$root/rebuild/noteless/noteless-ratings-summary.json"
         echo '{"adjustment_id": "y"}' | gzip >"$root/rebuild/noteless/unshown-notes.jsonl.gz" ;;
+      # What there is to rate (--rate-areas). FAKE_DIR/rating_export_fails, junction_export_fails.
+      *"manage.py rating_export"* | *"manage.py junction_export"*)
+        what=${all#*manage.py }; what=${what%% *}
+        [ -e "$FAKE_DIR/${what}_fails" ] && { echo "$what: no road" >&2; exit 1; }
+        d="$root/rebuild/to-rate"; mkdir -p "$d/junctions"
+        if [ "$what" = junction_export ]; then
+          echo j2 | gzip >"$d/junctions/items.jsonl.gz"
+          echo "junction	node" >"$d/junctions/junction-nodes.tsv"
+        else
+          echo w1 | gzip >"$d/ways-to-rate.jsonl.gz"; echo g1 | gzip >"$d/groups-to-rate.jsonl.gz"
+          echo '{"ways": 1}' >"$d/to-rate-summary.json"
+        fi ;;
       *"manage.py build_climbs"* | *"manage.py build_intervals"*)
         # FAKE_DIR/<what>_fails: that builder fails.
         what=${all#*manage.py build_}; what=${what%% *}
@@ -6834,3 +6846,127 @@ def test_a_resumed_run_keeps_a_finished_change_report(fake, home) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     assert fake.calls().count("manage.py change_report") == asked, "not made again"
     assert (fake.in_bucket("out") / "change-report.html").read_text() == made
+
+
+def test_a_runs_own_limits_are_its_options(fake, home) -> None:
+    places_beside(fake, home, "doing\nsucceeded\n")
+    (fake.dir / "places_hang").write_text("4")  # still going when the build is done
+
+    done, _ = box(
+        fake, "--places-limit-min", "240", "--report-wait-min", "90", CLOUD_POLL_S="1",
+        CLOUD_PLACES_LIMIT_S="1",
+    )  # fmt: skip
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "waiting for the places files started beside the build, 14400 s at most" in done.stdout
+    assert "WARNING: no places" not in done.stdout
+
+
+def test_a_box_without_the_disk_the_launch_names_refuses_before_fetching(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "df").write_text(f"{300 * GIB} {60 * GIB} {240 * GIB}\n")
+
+    done, _ = box(fake, "--disk-gb", "260", "--preflight-only")
+
+    assert done.returncode == 2
+    assert "240 GB free" in done.stderr and "with 260 GB (--disk-gb)" in done.stderr
+    (fake.dir / "df").write_text(f"{400 * GIB} {20 * GIB} {380 * GIB}\n")
+    done, _ = box(fake, "--disk-gb", "260", "--preflight-only")
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("option", ["--places-limit-min", "--report-wait-min", "--disk-gb"])
+def test_the_box_takes_a_limit_as_a_whole_number_only(fake, home, option) -> None:
+    done, _ = box(fake, option, "0")
+    assert done.returncode == 2 and f"{option} must be a whole number" in done.stderr
+
+
+TO_RATE = {
+    "ways-to-rate.jsonl.gz",
+    "groups-to-rate.jsonl.gz",
+    "to-rate-summary.json",
+    "junctions-to-rate.jsonl.gz",
+    "junction-nodes.tsv",
+}
+
+
+def to_rate_sent(fake) -> set[str]:
+    """The files to rate in out/, each on MANIFEST.txt's extras= line and in SHA256SUMS."""
+    out = fake.in_bucket("out")
+    found = {p.name for p in out.iterdir()} & TO_RATE
+    extras = re.search(r"^extras=(.*)$", (out / "MANIFEST.txt").read_text(), re.M).group(1)
+    assert found == set(extras.split()) & TO_RATE
+    assert all(f" {name}\n" in (out / "SHA256SUMS").read_text() for name in found)
+    return found
+
+
+def test_the_box_writes_what_there_is_to_rate_in_the_areas_named(fake, home) -> None:
+    done, _ = box_run_with_extract(fake, home, "--rate-areas", "dc-baltimore")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert to_rate_sent(fake) == TO_RATE
+    calls = fake.calls()
+    assert (
+        "rating_export --schema live --areas dc-baltimore --pbf /data/extracts/source.osm.pbf"
+        in calls
+    )
+    assert "junction_export --unrated --area dc-baltimore" in calls
+    assert calls.index("rating_export") < calls.index("ALTER SCHEMA live RENAME TO staging")
+
+
+def test_nothing_is_written_to_rate_unless_asked(fake, home) -> None:
+    done, _ = box_run_with_extract(fake, home)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert to_rate_sent(fake) == set()
+    assert "rating_export" not in fake.calls() and "junction_export" not in fake.calls()
+
+
+@pytest.mark.parametrize(
+    "failing, left",
+    [("rating_export", {n for n in TO_RATE if "junction" in n}),
+     ("junction_export", {n for n in TO_RATE if "junction" not in n})],
+)  # fmt: skip
+def test_a_list_to_rate_that_fails_is_said_and_the_map_still_goes_home(
+    fake, home, failing, left
+) -> None:
+    (fake.dir / f"{failing}_fails").touch()
+
+    done, _ = box_run_with_extract(fake, home, "--rate-areas", "dc-baltimore")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    what = "roads" if failing == "rating_export" else "junctions"
+    assert f"WARNING: no {what} to rate from this run" in done.stdout
+    assert to_rate_sent(fake) == left
+
+
+def test_a_reclaim_during_the_after_step_has_it_done_again_on_return(
+    fake, home, spot_notice
+) -> None:
+    """AWS takes the box back: Docker stops first, so the lists to rate fail as warnings."""
+    failing = [fake.dir / "rating_export_fails", fake.dir / "junction_export_fails"]
+    for flag in failing:
+        flag.touch()
+    rate = ("--rate-areas", "dc-baltimore")
+
+    cut, _ = box_run_with_extract(fake, home, *rate, CLOUD_IMDS=spot_notice)
+
+    assert cut.returncode != 0 and "AWS is taking the box back" in cut.stderr
+    state = fake.root / "home" / "cloud-runs" / "cloud-20261011" / "state"
+    assert (state / "wait.done").exists() and not (state / "after.done").exists()
+    assert boot_lines(fake) and not fake.in_bucket("failed").exists()
+
+    for flag in failing:
+        flag.unlink()
+    done, _ = box(fake, "--from-boot")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert to_rate_sent(fake) == TO_RATE
+
+
+def test_an_area_to_rate_that_is_not_built_is_refused_at_the_start(fake, home) -> None:
+    assert send(fake, home).returncode == 0
+
+    done, _ = box(fake, "--rate-areas", "west-virginia", "--preflight-only")
+
+    assert done.returncode == 2
+    assert "--rate-areas names west-virginia, which this run does not build" in done.stderr
