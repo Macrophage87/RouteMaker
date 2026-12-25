@@ -4169,7 +4169,7 @@ From the classification checkpoint it logs
 `resumed job 8408 build 20261009T080000Z: classification from <time>`, skips the stages from LOAD_REFERENCE_DATA through WRITE_SEGMENTS (never loading the ways), runs in
 VALIDATE_SEGMENTS only the checks that read the staging schema and only if their numbers
 changed, runs the disk gate and ELEVATION, builds **only the graphs without a valid manifest**, runs
-VALIDATE_TILES on all five, and goes on to the swap. Its disk gate asks only for the room of
+VALIDATE_TILES on all eight, and goes on to the swap. Its disk gate asks only for the room of
 the graphs still to build plus the source once for scratch (each sized as its variant's
 served graph): the variant extracts and the finished graphs are on the volume already. The
 run row says what was kept:
