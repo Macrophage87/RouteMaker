@@ -1,0 +1,48 @@
+/* The simulated ride's row (sim/simRide.tsx), at the foot of Ride's bottom panel: held there, so the ride is always seen
+   to be simulated while a long panel scrolls behind it. Wraps rather than cut at 320 px, 200% zoom or in a long language. */
+.sim-bar {
+  position: sticky;
+  /* Over the panel's own padding (styles.css .ride-controls). */
+  bottom: -10px;
+  z-index: 1;
+  margin: 0 -14px -10px;
+  padding: 6px 14px 10px;
+  background: var(--bg);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* What takes the focus in the panel is scrolled clear of the row. */
+.ride-controls:has(.sim-bar) {
+  scroll-padding-bottom: 76px;
+}
+
+/* A small window: the words alone, so the row takes less of the map. */
+@media (max-width: 380px) {
+  .sim-bar .icon {
+    display: none;
+  }
+}
+
+.sim-bar strong {
+  margin-inline-end: auto;
+  font-size: 1.1rem;
+}
+
+.sim-bar strong:focus {
+  outline: none;
+}
+
+.sim-bar button {
+  min-height: 52px;
+  max-width: 100%;
+  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}

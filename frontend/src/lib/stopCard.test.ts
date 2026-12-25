@@ -46,7 +46,7 @@ test("a repair stand's kit and fee, and a nearest place's details and distance",
   const stand = repairWords({ id: "n3", kind: "stand", lon: -77, lat: 38.9, kit: "pt", fee: "no" }, NOON);
   assert.equal(stand.title, "Repair stand");
   assert.ok(stand.lines.includes("Free."));
-  assert.equal(stand.lines.at(-1), "From OpenStreetMap: check it is working before you count on it.", "the repair card keeps its caution");
+  assert.equal(stand.lines.at(-1), "Check before you go. From OpenStreetMap.", "the repair card keeps its caution");
   const water = nearbyWords({ place: { id: "n4", kind: "water", point: [-77, 38.9], title: "Drinking water", details: ["Bottle filler."] }, distanceM: 1000, timeS: null, byBike: false });
   assert.deepEqual(water.lines, ["Bottle filler.", "0.6 mi (1.0 km) in a straight line."]);
 });

@@ -9,7 +9,7 @@ import pathlib
 from common import NARROW_W, figure, text
 
 MAPS = json.loads((pathlib.Path(__file__).resolve().parents[1] / "coverage-map.json").read_text(encoding="utf-8"))
-SHORT = {4: "4: live updates", 3: "3: rated junctions", 2: "2: transit", 1: "1: roads, trails", 0: "0: next"}
+SHORT = {4: "4: live updates", 3: "3: rated junctions", 2: "2: transit", 1: "1: roads, trails", 0: "0: next, planned"}
 # Where an area's number goes, off its middle where a city's name or a small area is in the way.
 MOVED = {"dc-baltimore": (-22, -8), "virginia": (-18, -22), "western-md-pittsburgh": (6, 18),
          "virginia-rest": (-60, 4), "maryland-delaware": (4, -6), "west-virginia": (-6, -26),
@@ -26,7 +26,7 @@ def _fill(level, fid):
 
 
 def _hatch(fid, k):
-    """The stripes of an area next: one pattern for the legend, one for the map's own units."""
+    """The stripes of an area next or planned: one pattern for the legend, one for the map's own units."""
     grown = MAPS["us"]["scale"] / k
     return "<defs>" + "".join(
         f'<pattern id="next-{i}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45){t}">'
@@ -84,13 +84,21 @@ def _names(areas, level):
     return "; ".join(a["name"] for a in areas if a["level"] == level)
 
 
+def _soon(areas):
+    """The areas at level 0 in words: those next, then those planned."""
+    next_ = _names([a for a in areas if not a.get("planned")], 0)
+    planned = _names([a for a in areas if a.get("planned")], 0)
+    return " ".join(f"{word}: {names}." for word, names in (("Next", next_), ("Planned", planned)) if names)
+
+
 def today(areas):
     """The areas on the map and those next, by level: the mid-Atlantic, and Southwest Florida beside it."""
     region, florida = MAPS["region"], MAPS["florida"]
+    areas = [a for a in areas if a["key"] in region["areas"] or a["key"] in florida["areas"]]
     said = " ".join(
         f"Level {level}: {_names(areas, level)}." for level in (4, 3, 2, 1) if _names(areas, level)
     )
-    desc = f"Two maps, the mid-Atlantic and Southwest Florida. On the map now: {said} Next, at level 0: {_names(areas, 0)}."
+    desc = f"Two maps, the mid-Atlantic and Southwest Florida. On the map now: {said} {_soon(areas)}"
     fid = "today"
     wide = "\n".join([
         _hatch(fid, 1),
@@ -117,7 +125,7 @@ def today(areas):
     ])
     return figure(
         fid, "The map's areas and their levels", desc, 760, region["height"] + 4, wide,
-        "Each area's number is its level. Striped areas are next.",
+        "Each area's number is its level. Striped areas are next or planned.",
         narrow=(top + round(florida["height"] * small) + 10, narrow),
     )
 
@@ -130,7 +138,7 @@ def long_term(areas, pieces):
     flat = [{**a, "level": 3 if a["level"] else 0} for a in areas]
     desc = (
         f"The lower 48 states divided into {len(pieces)} numbered pieces. Solid: on the map now, {now}. "
-        f"Striped: next, {_names(areas, 0)}. The pieces are listed by number under More, below."
+        f"{_soon(areas)} The pieces are listed by number under More, below."
     )
     fid = "pieces"
 
@@ -162,6 +170,6 @@ def long_term(areas, pieces):
     ])
     return figure(
         fid, "The long-term map: the lower 48 in planned pieces", desc, 760, us["height"] + 4, wide,
-        "Solid: on the map today. Striped: next. Numbers are pieces, not levels; their names are under More.",
+        "Solid: on the map today. Striped: next or planned. Numbers are pieces, not levels; their names are under More.",
         narrow=(2 * tall + 56, narrow),
     )

@@ -94,3 +94,69 @@ def test_a_walk_carries_at_most_40_turns() -> None:
     turns = walk_turns.turns_of(leg, SHAPE)
     assert len(turns) == 40
     assert turns[-1]["street"] == "39 St"
+
+
+# The ride simulation (2026-12-24): "Cross US 29 at the signal" and "Left onto US 50" beside an
+# exit "at K Street NW". Valhalla lists a trunk road's ref before its name (mjolnir osmway.cc,
+# OSMWay::GetNames).
+def test_a_street_is_said_by_its_name_not_its_route_number() -> None:
+    leg = _leg(
+        {
+            "type": 15,
+            "begin_shape_index": 1,
+            "length": 0.1,
+            "street_names": ["US 50", "Constitution Avenue Northwest"],
+        },
+        # Along two streets that share only the number: the name it begins on.
+        {
+            "type": 10,
+            "begin_shape_index": 2,
+            "length": 0.1,
+            "street_names": ["US 29"],
+            "begin_street_names": ["US 29", "K Street Northwest"],
+        },
+        {"type": 15, "begin_shape_index": 3, "length": 0.1, "street_names": ["I 395"]},
+    )
+    assert [t["street"] for t in walk_turns.turns_of(leg, SHAPE)] == [
+        "Constitution Avenue Northwest",
+        "K Street Northwest",
+        "I 395",
+    ]
+
+
+def test_an_unnamed_turn_says_what_kind_of_way_it_is_onto() -> None:
+    # A bare "Left": 111 m on a street, then a crosswalk and a path, then a sidewalk.
+    leg = _leg(
+        {"type": 14, "begin_shape_index": 1, "length": 0.087},
+        {"type": 10, "begin_shape_index": 2, "length": 0.109},
+    )
+    traced = {
+        **leg,
+        "ways": ((111.0, None), (20.0, "pedestrian_crossing"), (66.0, "path"), (109.0, "sidewalk")),
+    }
+    assert [t["street"] for t in walk_turns.turns_of(traced, SHAPE)] == ["path", "sidewalk"]
+    # Not traced: nothing is claimed.
+    assert [t["street"] for t in walk_turns.turns_of(leg, SHAPE)] == [None, None]
+
+
+def test_a_loop_out_and_back_by_one_stem_keeps_its_turns_in_order() -> None:
+    # The run loop (2026-12-24): right off the stem's corner on the way out, left at it on the way
+    # back. Sorted by the nearest vertex the two were said at one corner, and only the last.
+    corner, stem = (-77.0, 38.901), (-77.0, 38.9)
+    east, south = (-76.999, 38.901), (-76.999, 38.9005)
+    line = [stem, corner, east, south, east, corner, stem]
+    leg = _leg(
+        {"type": 10, "begin_shape_index": 1, "length": 0.087, "street_names": ["F St"]},
+        {"type": 12, "begin_shape_index": 3, "length": 0.055, "street_names": ["2nd St"]},
+        {"type": 15, "begin_shape_index": 5, "length": 0.111, "street_names": ["1st St"]},
+    )
+    # The road by the corner crossed on the way back only, by its own metres.
+    crossing = {"movement": "cross", "street": "G St", "point": [-77.0, 38.901], "m": 391.0}
+    turns = walk_turns.turns_of(leg, line, [crossing])
+    assert [(t["movement"], t["street"]) for t in turns] == [
+        ("right", "F St"),
+        ("uturn", "2nd St"),
+        ("left", "1st St"),
+        ("cross", "G St"),
+    ]
+    assert "m" not in turns[-1]

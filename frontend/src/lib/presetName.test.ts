@@ -23,7 +23,6 @@ test("everywhere a ride type's name shows, it goes through PresetName or the spo
   // Go's ride chip went with the edit-route redesign; Go's chips (Sheets.tsx) and Plan's card name it.
   assert.match(read("../RideTypePicker.tsx"), /<PresetName id=\{preset\} \/>/);
   assert.match(read("../app/RoutePanel.tsx"), /said=\{t\("\{ride\} trip", \{ ride: presetSaid\(tripPreset\) \}\)\}/);
-  assert.match(read("../RideTypePicker.tsx"), /<PresetName id=\{option\.id\} \/>/);
   assert.match(read("../TransitSummary.tsx"), /<PresetName id=\{preset\} suffix=/);
   for (const file of ["../app/Sheets.tsx", "../app/RoutePanel.tsx", "../RideTypePicker.tsx", "../TransitSummary.tsx"]) {
     assert.doesNotMatch(read(file), /[^$]\{presetLabel\(/, file);

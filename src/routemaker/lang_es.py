@@ -109,6 +109,8 @@ ES: dict[str, str] = {
     # ---- Road hazards (core.route_hazards) ----
     "Cobblestones": "Adoquines",
     "Rails in the road": "Rieles en la calle",
+    "Shared with ATVs and dirt bikes": "Compartido con ATV y motos de tierra",
+    "a trail permit may be required": "puede requerirse un permiso para el sendero",
     "bumpy, and slippery when wet": "irregulares y resbaladizos cuando están mojados",
     "cross them square on, a wheel can drop into the groove": (
         "crúcelos en ángulo recto, una rueda puede caer en la ranura"
@@ -160,8 +162,8 @@ ES: dict[str, str] = {
     "Source: {source}, through {date}.": "Fuente: {source}, hasta el {date} inclusive.",
     "Source: {source}, at least through {date}.": "Fuente: {source}, por lo menos hasta el {date} inclusive.",
     "Source: {source}, until {date}.": "Fuente: {source}, hasta el {date}.",
-    "The road ahead": "La calle más adelante",
-    "{road} marked closed. Detour posted.": "Cierre en {road}. Desvío señalizado.",
+    "Going around a closed road.": "Se rodea una calle cerrada.",
+    "Going around a closure on {road}.": "Se rodea un cierre en {road}.",
     # Hunt K1 (2026-11-08), a route through a road the rider marked closed. For native review.
     "The road you marked closed is on this route: no way round it was found.": (
         "La calle que marcó como cerrada está en esta ruta: no se encontró cómo rodearla."
@@ -211,19 +213,29 @@ ES: dict[str, str] = {
     "About {m} min into the station by the elevator.": (
         "Unos {m} min para entrar a la estación, por el ascensor."
     ),
+    "No bikes on this train: park yours at {place}.": "No se permiten bicicletas en este tren: deje la suya en {place}.",
+    "No bikes on this bus: park yours at {place}.": "No se permiten bicicletas en este autobús: deje la suya en {place}.",
+    "No bikes on this ferry: park yours at {place}.": "No se permiten bicicletas en este ferry: deje la suya en {place}.",
+    "No bikes on part of this trip: park yours at {place}.": "No se permiten bicicletas en parte de este viaje: deje la suya en {place}.",
+    "Park your bike and go in: about {m} min.": "Deje su bicicleta y entre: unos {m} min.",
+    "Park your bike: about {m} min.": "Deje su bicicleta: unos {m} min.",
     "About {m} min into the station.": "Unos {m} min para entrar a la estación.",
     "About {m} min out of the station by the elevator.": (
         "Unos {m} min para salir de la estación, por el ascensor."
     ),
     "About {m} min out of the station.": "Unos {m} min para salir de la estación.",
+    "Allow {m} min to board.": "Calcule {m} min para embarcar.",
+    "Allow {m} min to get off.": "Calcule {m} min para desembarcar.",
     " or ": " o ",
     "bus {name}": "autobús {name}",
     "train {name}": "tren {name}",
+    "ferry {name}": "ferry {name}",
     "Put your bike on the front rack of {vehicle}": (
         "Ponga su bicicleta en el portabicicletas delantero del {vehicle}"
     ),
     "Change to {vehicle}": "Cambie al {vehicle}",
     "Board {vehicle}": "Suba al {vehicle}",
+    "Take {vehicle}": "Tome el {vehicle}",
     # Stop-by-stop transit (2026-11-02): the way the line runs, by its last stop.
     "{vehicle} toward {place}": "{vehicle} en dirección a {place}",
     "ride {m} min to {place}": "viaje {m} min hasta {place}",
@@ -247,8 +259,10 @@ ES: dict[str, str] = {
     ),
     "no later bus within the hour": "no hay otro autobús en la próxima hora",
     "no later train within the hour": "no hay otro tren en la próxima hora",
+    "no later ferry within the hour": "no hay otro ferry en la próxima hora",
     "next bus after that: {time} {source}": "siguiente autobús: {time} {source}",
     "next train after that: {time} {source}": "siguiente tren: {time} {source}",
+    "next ferry after that: {time} {source}": "siguiente ferry: {time} {source}",
     # ---- A Bikeshare plan's steps and summary (core.bikeshare; routing audit D30) ----
     "Walk {distance} to an e-bike parked outside a dock, and unlock it with the operator's app.": (
         "Camine {distance} hasta una bicicleta eléctrica estacionada fuera de una estación y"
@@ -316,6 +330,7 @@ ES: dict[str, str] = {
     "Bikes aren't allowed on Metro today ({day}).": (
         "Hoy no se permiten bicicletas en el Metro ({day})."
     ),
+    "No bikes on Metro today ({day}): park at {place}.": "Hoy no se permiten bicicletas en el Metro ({day}): déjela en {place}.",
     "The timetables installed run {first} to {last}: no transit is planned for this date.": (
         "Los horarios instalados van del {first} al {last}: no se planifica transporte público"
         " para esta fecha."
@@ -361,21 +376,10 @@ ES: dict[str, str] = {
     "bus {routes} to {place}": "autobús {routes} hasta {place}",
     "{system} to {place}": "{system} hasta {place}",
     "{system} to {place} ({routes})": "{system} hasta {place} ({routes})",
-    "Today is a federal holiday: each system's holiday timetable is used, as it publishes it.": (
-        "Hoy es feriado federal: se usa el horario de feriado de cada sistema, tal como lo publica."
-    ),
-    "Today is a federal holiday: Metro is planned on its {day} timetable.": (
-        "Hoy es feriado federal: el Metro se planifica con su horario de {day}."
-    ),
-    "Today is a federal holiday: Metro is planned on its {day} timetable; the others, their"
-    " holiday timetables.": (
-        "Hoy es feriado federal: el Metro se planifica con su horario de {day}; los demás, con sus"
-        " horarios de feriado."
-    ),
-    "Today is a federal holiday, but WMATA's live trains show Metro's weekday timetable running.": (
-        "Hoy es feriado federal, pero los trenes en vivo de WMATA muestran que el Metro funciona"
-        " con su horario de día laborable."
-    ),
+    "Holiday: Metro on its {day} timetable.": "Feriado: el Metro, con su horario de {day}.",
+    "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "Feriado: el Metro, con su horario de {day}; los demás, con el de feriado.",
+    "Holiday: each system on its holiday timetable.": "Feriado: cada sistema, con su horario de feriado.",
+    "Holiday, but live trains show Metro on its weekday timetable.": "Feriado, pero los trenes en vivo muestran el Metro con su horario laborable.",
     "The trip chosen is no longer scheduled: the quickest is shown.": (
         "El viaje elegido ya no está programado: se muestra el más rápido."
     ),

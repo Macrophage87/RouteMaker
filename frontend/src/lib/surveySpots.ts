@@ -13,7 +13,7 @@
  */
 import { t } from "./i18n.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
-import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
+import { arc, hexToRgb, nearPath, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 
 const LABEL = "Survey spots";
 const HINT = "Roads we are unsure about. Tap a blue ? to tell us what it is like there.";
@@ -239,27 +239,20 @@ export function surveyGeoJson(spots: readonly SurveySpot[]): { type: "FeatureCol
   };
 }
 
-/** The "?" drawn into a square: a hook (most of a ring, open at its lower left) over a short stem and a round dot,
- * blue inside a dark rim. */
+const HOOK = [...arc(0.5, 0.34, 0.2, 175, 410), [0.5, 0.57], [0.5, 0.61]] as const;
+
+/** The "?" drawn into a square: one stroke that hooks over and curls in to a short stem, and a round dot, blue inside
+ * a dark rim. */
 export function surveyIcon(pixelRatio = 2, cssSize = SURVEY_ICON_PX): Raster {
   const size = Math.round(cssSize * pixelRatio);
-  const rim = 1.6 * pixelRatio;
+  const rim = (1.6 * pixelRatio) / size;
   const fill = hexToRgb(SURVEY_COLOUR);
   const dark = hexToRgb(SURVEY_RIM);
-  const c = size / 2;
-  const hookY = size * 0.33;
-  const radius = size * 0.19;
-  const half = size * 0.075;
-  const stemEnd = size * 0.64;
-  const dotY = size * 0.855;
-  const inMark = (x: number, y: number, grow: number) => {
-    if (Math.hypot(x - c, y - dotY) <= size * 0.08 + grow) return true;
-    if (Math.abs(x - c) <= half + grow && y >= hookY + radius - grow && y <= stemEnd + grow) return true;
-    const deg = (Math.atan2(y - hookY, x - c) * 180) / Math.PI;
-    if (deg > 90 && deg < 160) return false;
-    return Math.abs(Math.hypot(x - c, y - hookY) - radius) <= half + grow;
-  };
-  return rasterise(size, pixelRatio, (x, y): Rgb | null => (inMark(x, y, 0) ? fill : inMark(x, y, rim) ? dark : null));
+  const inMark = (x: number, y: number, grow: number) =>
+    nearPath(x, y, 0.15 + 2 * grow, ...HOOK) || Math.hypot(x - 0.5, y - 0.85) <= 0.088 + grow;
+  return rasterise(size, pixelRatio, (x, y): Rgb | null =>
+    inMark(x / size, y / size, 0) ? fill : inMark(x / size, y / size, rim) ? dark : null,
+  );
 }
 
 /** A "?" per spot, bigger as the map zooms in, drawn over the roads; crowded ones thin out until zoomed in. */

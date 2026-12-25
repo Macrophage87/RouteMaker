@@ -1430,7 +1430,8 @@ class BikeshareFeedCache(models.Model):
     shipment, and refills itself.
 
     The saved-route closure check keeps its state here too (key `SAVED_ALERTS`,
-    core.saved_route_alerts): a hash and a place reached, nothing personal.
+    core.saved_route_alerts): a hash and a place reached, nothing personal. So do NJ TRANSIT's
+    two services (core.njt_token): the day's token, sealed, and the times of its logins.
 
     It holds one more row of the same kind: the live work zones (FOLLOWUP-WORKZONES,
     key `WORKZONES`, written by `core.workzones.refresh` every five minutes), the

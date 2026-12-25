@@ -35,6 +35,11 @@ function departs(departure: Pick<TransitDeparture, "system" | "departs_at" | "so
 
 /** Less than this to spare is cutting it close: the countdown shows (core.transit.CLOSE_S). */
 export const CLOSE_S = 300;
+/**
+ * On the ride screen, a departure this far past may have left without the rider: as long as the boarding card says "Now"
+ * (lib/onBoard.ts timeAndMinutes), and time for a rider on board to be seen moving. Our default, unmeasured.
+ */
+export const LEFT_AFTER_S = 120;
 /** Said once each, as the departure comes nearer: 10, 5 and 2 minutes. */
 export const MILESTONES_S = [600, 300, 120] as const;
 
@@ -60,14 +65,18 @@ export function noteArrived(departure: object, atMs: number): void {
  * clock that is wrong does not mark a fresh plan missed nor show spare time for a train gone (review
  * TB-6); the departure is that far after the plan's moment, as the server's clock says. A departure
  * with no arrival noted (one kept from before) is counted against the plan's moment, as before.
+ *
+ * `riding`: on the ride screen the way to the stop has been spent travelling, not waiting, so the spare time is the time
+ * to the departure, and it is missed only LEFT_AFTER_S past it.
  */
-export function countdown(departure: Pick<TransitDeparture, "departs_at" | "planned_at" | "spare_s">, nowMs: number): Countdown {
+export function countdown(departure: Pick<TransitDeparture, "departs_at" | "planned_at" | "spare_s">, nowMs: number, riding = false): Countdown {
   const departs = Date.parse(departure.departs_at);
   const planned = Date.parse(departure.planned_at);
   const arrived = arrivedAt.get(departure);
   const elapsed = Math.max(0, (nowMs - (arrived ?? planned)) / 1000);
   const spareS = departure.spare_s - elapsed;
   const toDepartS = arrived === undefined ? (departs - nowMs) / 1000 : (departs - planned) / 1000 - elapsed;
+  if (riding) return { toDepartS, spareS: toDepartS, close: toDepartS <= CLOSE_S, missed: toDepartS <= -LEFT_AFTER_S };
   return { toDepartS, spareS, close: spareS < CLOSE_S, missed: spareS < 0 };
 }
 
@@ -102,17 +111,37 @@ export function clockOf(iso: string, locale: string | undefined = clockLocale())
 
 const WALL_CLOCKS = new Map<string, Intl.DateTimeFormat>();
 
+/** The hour (0 to 23) and minute of a time the API wrote in words ("7:42 am"); null for anything else. */
+function wallTime(text: string): { hour: number; minute: number } | null {
+  const m = /^(\d{1,2}):(\d{2})\s*([ap])\.?m\.?$/i.exec(text.trim());
+  if (!m) return null;
+  const hour12 = Number(m[1]);
+  const minute = Number(m[2]);
+  if (hour12 < 1 || hour12 > 12 || minute > 59) return null;
+  return { hour: (hour12 % 12) + (m[3].toLowerCase() === "p" ? 12 : 0), minute };
+}
+
+/**
+ * The time (ms) a clock time in the API's words ("7:42 am", the station's clock) stands for: the one nearest `nowMs`, as
+ * the words carry no date. Null for anything else.
+ */
+export function wallClockAt(text: string, nowMs: number): number | null {
+  const wall = wallTime(text);
+  if (!wall) return null;
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(nowMs);
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const day = 24 * 60;
+  const ahead = (wall.hour * 60 + wall.minute - part("hour") * 60 - part("minute") + day) % day;
+  return nowMs - (nowMs % 60_000) + (ahead > day / 2 ? ahead - day : ahead) * 60_000;
+}
+
 /**
  * A time the API wrote in English words ("7:42 am", "12:05 pm": core.transit clock, where a step has no ISO time) on
  * the phone's own clock, as clockOf shows one: "7:42 AM", "19:42". Anything else comes back as it was.
  */
 export function wallClockOf(text: string, locale: string | undefined = clockLocale()): string {
-  const m = /^(\d{1,2}):(\d{2})\s*([ap])\.?m\.?$/i.exec(text.trim());
-  if (!m) return text;
-  const hour12 = Number(m[1]);
-  const minute = Number(m[2]);
-  if (hour12 < 1 || hour12 > 12 || minute > 59) return text;
-  const hour = (hour12 % 12) + (m[3].toLowerCase() === "p" ? 12 : 0);
+  const wall = wallTime(text);
+  if (!wall) return text;
   const key = locale ?? "";
   let format = WALL_CLOCKS.get(key);
   if (!format) {
@@ -120,7 +149,7 @@ export function wallClockOf(text: string, locale: string | undefined = clockLoca
     format = new Intl.DateTimeFormat(locale, { timeZone: "UTC", hour: "numeric", minute: "2-digit" });
     WALL_CLOCKS.set(key, format);
   }
-  return format.format(Date.UTC(2000, 0, 1, hour, minute));
+  return format.format(Date.UTC(2000, 0, 1, wall.hour, wall.minute));
 }
 
 /**
@@ -151,17 +180,23 @@ export function departureText(departure: TransitDeparture): string {
   const first = departure.board_at
     ? t("{vehicle} {time} {source} from {stop}. You arrive {arrival} ({minutes} min spare).", words)
     : t("{vehicle} {time} {source}. You arrive {arrival} ({minutes} min spare).", words);
-  const next = departure.next_at
-    ? t("Next after that: {time} {source}.", { time: clockOf(departure.next_at), source: sourceWord(departure) })
-    : t("No later one within the hour.");
-  return `${first} ${next}`;
+  return `${first} ${nextAfterText(departure)}`;
 }
 
-/** The map's label at the boarding stop: the departure and its time to spare, or when cutting it close the countdown to it and the time to spare. */
-export function mapLabel(departure: TransitDeparture, nowMs: number): string {
-  const now = countdown(departure, nowMs);
+/** "Next after that: 8:15 AM scheduled." */
+export function nextAfterText(departure: Pick<TransitDeparture, "next_at" | "source">): string {
+  return departure.next_at
+    ? t("Next after that: {time} {source}.", { time: clockOf(departure.next_at), source: sourceWord(departure) })
+    : t("No later one within the hour.");
+}
+
+/** The map's label at the boarding stop: the departure and its time to spare, counted down when cutting it close. */
+export function mapLabel(departure: TransitDeparture, nowMs: number, riding = false): string {
+  const now = countdown(departure, nowMs, riding);
+  // Riding, its time alone: the boarding card counts down to it, and the time to spare was the way there's.
+  if (riding) return `${departure.system} ${clockOf(departure.departs_at)} ${sourceWord(departure)}`;
   if (now.missed) return t("{system} {time} {source} · missed", departs(departure));
-  if (now.close) return t("{system} {time} {source} · in {count} · {spare} spare", { ...departs(departure), count: mmss(now.toDepartS), spare: mmss(now.spareS) });
+  if (now.close) return t("{system} {time} {source} · {spare} spare", { ...departs(departure), spare: mmss(now.spareS) });
   return t("{system} {time} {source} · {minutes} min spare", { ...departs(departure), minutes: Math.round(departure.spare_s / 60) });
 }
 
@@ -198,4 +233,9 @@ export function milestoneSaid(departure: Pick<TransitDeparture, "system" | "depa
 
 export function missedSaid(departure: Pick<TransitDeparture, "system" | "departs_at" | "source">): string {
   return t("You may miss the {system} {time} {source}. Planning the next departure.", departs(departure));
+}
+
+/** The ride screen's words for a departure gone by (`countdown` with `riding`): nothing is planned there, so none is said to be. */
+export function mayHaveLeftText(departure: Pick<TransitDeparture, "system" | "departs_at" | "source">): string {
+  return t("The {system} {time} {source} may have left.", departs(departure));
 }

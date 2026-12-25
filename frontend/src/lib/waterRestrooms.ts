@@ -26,6 +26,7 @@ import { formatDistance, formatFeet } from "./format.ts";
 import type { LonLat } from "./geo.ts";
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 import { t } from "./i18n.ts";
+import { accessibilityOn } from "../stressStyle.js";
 import { hoursText } from "./openingHours.ts";
 
 /** "p" drinking water; "n" untreated, to filter or treat first. */
@@ -183,7 +184,7 @@ export function waterKindLabel(p: WaterPoint): string {
 /** The point's details, each a short sentence: what the map's card and the list say after the kind. */
 export function waterDetails(p: WaterPoint, at: Date = new Date()): string[] {
   const out: string[] = [];
-  if (p.operator === "Throne") out.push(THRONE_DETAIL);
+  if (p.operator === "Throne") out.push(...THRONE_DETAILS);
   if (p.approximate) out.push(APPROXIMATE_DETAIL);
   if (p.bottle) out.push(t("Bottle filler."));
   if (p.fee === "no") out.push(t("Free."));
@@ -204,44 +205,48 @@ export function waterTitle(p: WaterPoint): string {
 
 /** What the map's card says: the kind, the name, the details and the caution (waterInteraction.ts draws it). */
 export function waterCard(p: WaterPoint): { kind: string; name: string | null; details: string[]; caution: string } {
-  return { kind: waterKindLabel(p), name: p.name ?? null, details: waterDetails(p), caution: waterCaution(p) };
+  // A Throne's own line says it is free.
+  const details = waterDetails(p).filter((d) => p.operator !== "Throne" || d !== t("Free."));
+  return { kind: waterKindLabel(p), name: p.name ?? null, details, caution: waterCaution(p) };
 }
 
 /** The standing caution: OSM is volunteers' mapping, and taps get shut off. */
-export const WATER_CAUTION = t("From OpenStreetMap: check it is working before you count on it.");
+export const WATER_CAUTION = t("Check before you go. From OpenStreetMap.");
 
 /**
  * How a Throne smart restroom opens, from Throne's own page (https://thronelabs.co/how-it-works,
  * read 2026-10-11): free, unlocked by the app, a text or a free entry card, 10 minutes a visit.
  */
-export const THRONE_DETAIL =
-  t("Throne smart restroom, free: open the door with the Throne app, by texting THRONE to 202-751-3694 and then the unit number shown by the door, or with a free Throne entry card. 10-minute limit.");
+export const THRONE_DETAILS = [
+  t("Free Throne restroom, 10-minute limit."),
+  t("Open with the Throne app or a free entry card."),
+  t("Or text THRONE to 202-751-3694, then the door's unit number."),
+];
 
 /** For a point placed from the site's street address (the Throne list's units): the pin is the site, not the door. */
-export const APPROXIMATE_DETAIL =
-  t("Approximate location: placed from the site's street address, so the unit may be a block or so from the pin.");
+export const APPROXIMATE_DETAIL = t("Pin is approximate: maybe a block off.");
 
 /**
  * A list's Throne and approximate-pin notes, once under the list and short (the 2026-10-28 audit, P7: "the Throne
- * restroom paragraph repeats on every Throne entry"); a place's own card keeps the full sentences.
+ * restroom paragraph repeats on every Throne entry"); a place's own card keeps the whole of it.
  */
 export const THRONE_SHORT = t("Open with the Throne app or text THRONE to 202-751-3694.");
 export const APPROXIMATE_SHORT = t("Pin is approximate.");
 
-/** Whether a detail is one of the notes a list says once (THRONE_DETAIL, APPROXIMATE_DETAIL), not on each row. */
-export const sheetNoteDetail = (detail: string): boolean => detail === THRONE_DETAIL || detail === APPROXIMATE_DETAIL;
+/** Whether a detail is one of the notes a list says once (THRONE_DETAILS, APPROXIMATE_DETAIL), not on each row. */
+export const sheetNoteDetail = (detail: string): boolean => THRONE_DETAILS.includes(detail) || detail === APPROXIMATE_DETAIL;
 
 /** The notes a list says once, for the details of its rows: each with its short words and its full sentence. */
 export function sheetNotes(details: ReadonlyArray<readonly string[]>): Array<{ short: string; full: string }> {
   const all = details.flat();
   return [
-    ...(all.includes(THRONE_DETAIL) ? [{ short: THRONE_SHORT, full: THRONE_DETAIL }] : []),
+    ...(all.includes(THRONE_DETAILS[0]) ? [{ short: THRONE_SHORT, full: THRONE_DETAILS.join(" ") }] : []),
     ...(all.includes(APPROXIMATE_DETAIL) ? [{ short: APPROXIMATE_SHORT, full: APPROXIMATE_DETAIL }] : []),
   ];
 }
 
 /** The caution for a unit from the Throne hand list, which is not in OpenStreetMap. */
-export const THRONE_CAUTION = t("From Throne Labs and city sources, not OpenStreetMap: check the Throne app before you count on it.");
+export const THRONE_CAUTION = t("Check the Throne app before you go. From Throne Labs and city sources.");
 
 /** The caution a point's card ends with. */
 export function waterCaution(p: WaterPoint): string {
@@ -324,14 +329,14 @@ export function waterAlongRoute(line: readonly LonLat[], points: readonly WaterP
 export const ON_ROUTE_M = 15;
 
 /**
- * One line of the list, everything in words:
- * "At 4.2 mi (6.8 km): Drinking water, Mile 4 fountain, 200 ft (61 m) off the route. Bottle filler. Free."
+ * One place of the list, a fact a line: "Drinking water, Mile 4 fountain.", "At 4.2 mi (6.8 km), 200 ft (61 m) off the
+ * route.", "Bottle filler.", "Free."
  */
-export function waterAlongText(item: WaterAlong, listed = false, at: Date = new Date()): string {
+export function waterAlongLines(item: WaterAlong, listed = false, at: Date = new Date()): string[] {
   const off = item.offM < ON_ROUTE_M ? t("on the route") : t("{distance} off the route", { distance: formatDistance(item.offM) });
   // In a list (`listed`), a Throne's how-to and an approximate pin are said once under it (sheetNotes), not here.
   const details = waterDetails(item.point, at).filter((d) => !(listed && sheetNoteDetail(d)));
-  return [t("At {distance}: {place}, {off}.", { distance: formatDistance(item.alongM), place: waterTitle(item.point), off }), ...details].join(" ");
+  return [`${waterTitle(item.point)}.`, t("At {distance}, {off}.", { distance: formatDistance(item.alongM), off }), ...details];
 }
 
 /** The list's count line: "3 along your route: 1 with drinking water, 1 untreated water source, 2 restrooms." */
@@ -370,6 +375,19 @@ export const WATER_ICON_PADDING_ZOOM = 14;
 /** The icon padding by zoom, for the water, restroom and repair layers. */
 export const WATER_ICON_PADDING = ["step", ["zoom"], WATER_ICON_CITY_PADDING_PX, WATER_ICON_PADDING_ZOOM, WATER_ICON_PADDING_PX];
 export const WATER_ICON_PX = 18;
+/** The restroom sign's height, and its width with a drop beside the figures. */
+export const RESTROOM_SIGN_PX = 20;
+export const RESTROOM_SIGN_WIDE_PX = 26;
+/**
+ * The icons' scale by zoom: a restroom's 0.9 at zoom 12 (18 px, so its two figures still read on a phone), a drop's 0.7
+ * as before; every restroom a quarter larger with the accessibility switch. Our default (unmeasured).
+ */
+export const RESTROOM_STRONG_SCALE = 1.25;
+export const restroomScale = (strong = accessibilityOn()) => (strong ? RESTROOM_STRONG_SCALE : 1);
+export function waterIconSize(strong = accessibilityOn()): unknown[] {
+  const at = (toilet: number, water: number) => ["case", ["has", "t"], toilet * restroomScale(strong), water];
+  return ["interpolate", ["linear"], ["zoom"], WATER_MIN_ZOOM, at(0.9, 0.7), 15, at(1, 1), 18, at(1.2, 1.2)];
+}
 
 /** One icon per kind the map draws: water alone by source, a restroom by type, with a drop when it has drinking water. */
 export type WaterIcon = "w-p" | "w-n" | "t-f" | "t-b" | "t-u" | "t-f-w" | "t-b-w" | "t-u-w";
@@ -398,11 +416,21 @@ function inDrop(x: number, y: number, cx: number, top: number, cy: number, r: nu
   return Math.abs(x - cx) <= (y - top) * Math.tan(half);
 }
 
+/** Whether a point `dx` from a figure's middle, `y` down the 20-high sign, is on it: the restroom sign's man or woman (iconPaths.ts "wc", the same forms). */
+function inFigure(dx: number, y: number, woman: boolean): boolean {
+  const x = Math.abs(dx);
+  if (Math.hypot(x, y - 4.3) <= 1.6) return true;
+  if (y < 6.3 || y > 17) return false;
+  if (y > (woman ? 12.7 : 11.7)) return x >= 0.3 && x <= (woman ? 1.5 : 1.7);
+  return x <= (woman ? 1.1 + (y - 6.3) * 0.34 : Math.min(2.6, 1.8 + y - 6.3));
+}
+
 /**
- * The icon: drinking water a blue drop; untreated water a brown drop struck through; a flush restroom a
- * purple diamond; a portable or pit toilet a green upright box (a port-a-potty's shape); a restroom of
- * unmapped type a white diamond ringed in purple. A restroom with drinking water holds a drop. Each has
- * a white edge for the base map.
+ * The icon: drinking water a blue drop; untreated water a brown drop struck through; a restroom the standard
+ * sign, a man and a woman on a rounded tile (Stephen, 2026-12-24: "Let's just use the standard symbol for a
+ * restroom"; the diamond before it "is also becoming problematic now that it's also a transit symbol"), white on
+ * purple where it flushes, purple on white where its type is not mapped, wider with a drop beside them where it has
+ * drinking water; a portable or pit toilet a green upright box (a port-a-potty's shape), a drop inside likewise.
  */
 export function waterIcon(icon: WaterIcon, pixelRatio = 2, cssSize = WATER_ICON_PX): Raster {
   const size = Math.round(cssSize * pixelRatio);
@@ -443,19 +471,24 @@ export function waterIcon(icon: WaterIcon, pixelRatio = 2, cssSize = WATER_ICON_
       return green;
     });
   }
-  const half = size / 2;
-  return rasterise(size, pixelRatio, (x, y): Rgb | null => {
-    const d = Math.abs(x - c) + Math.abs(y - c);
-    if (d > half) return null;
-    if (d > half - edge * 1.4) return white;
-    const drop = withWater && inDrop(x, y, c, size * 0.24, size * 0.58, size * 0.15);
-    if (type === "u") {
-      // Unmapped: a ring, white inside (a blue drop when it has drinking water).
-      if (d > half - edge * 1.4 - 2.2 * pixelRatio) return purple;
-      return drop ? blue : white;
-    }
-    return drop ? white : purple;
-  });
+  const wide = withWater ? RESTROOM_SIGN_WIDE_PX : RESTROOM_SIGN_PX;
+  const [ink, tile, rim] = type === "u" ? [purple, white, 1.6] : [white, purple, 1.2];
+  // Inside the tile's rounded corner, `inset` in from its edge.
+  const inTile = (x: number, y: number, inset: number) =>
+    Math.hypot(Math.max(4 - x, x - wide + 4, 0), Math.max(4 - y, y - RESTROOM_SIGN_PX + 4, 0)) <= 4 - inset;
+  return rasterise(
+    Math.round(wide * pixelRatio),
+    pixelRatio,
+    (px, py): Rgb | null => {
+      const x = px / pixelRatio;
+      const y = py / pixelRatio;
+      if (!inTile(x, y, 0)) return null;
+      if (!inTile(x, y, rim) || inFigure(x - 6.3, y, false) || inFigure(x - 13.6, y, true)) return ink;
+      if (withWater && inDrop(x, y, 21, 6.2, 12.6, 2.7)) return type === "u" ? blue : white;
+      return tile;
+    },
+    Math.round(RESTROOM_SIGN_PX * pixelRatio),
+  );
 }
 
 export interface WaterFeature {
@@ -502,7 +535,7 @@ export function waterLayer(prefs: WaterPrefs = WATER_PREFS_DEFAULT, sourceId = W
     filter: waterFilter(prefs),
     layout: {
       "icon-image": waterIconImage(prefs),
-      "icon-size": ["interpolate", ["linear"], ["zoom"], WATER_MIN_ZOOM, 0.7, 15, 1, 18, 1.2],
+      "icon-size": waterIconSize(),
       // Thinned where crowded (WATER_ICON_PADDING_PX), never where sparse: each icon takes its room in the
       // collision index, so two crowding icons keep one; a name over one wins its spot.
       "icon-allow-overlap": false,
@@ -560,10 +593,11 @@ export function addWaterRestrooms(
   return true;
 }
 
-/** Bring the layer in line with the switches. */
+/** Bring the layer in line with the switches, the accessibility switch's larger restrooms too. */
 export function setWaterPrefs(map: WaterMap, prefs: WaterPrefs): void {
   if (!map.getLayer(WATER_LAYER)) return;
   map.setLayoutProperty(WATER_LAYER, "visibility", prefs.on ? "visible" : "none");
   map.setFilter(WATER_LAYER, waterFilter(prefs));
   map.setLayoutProperty(WATER_LAYER, "icon-image", waterIconImage(prefs));
+  map.setLayoutProperty(WATER_LAYER, "icon-size", waterIconSize());
 }

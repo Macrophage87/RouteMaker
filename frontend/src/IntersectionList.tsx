@@ -24,10 +24,11 @@ import {
   junctionItems,
   junctionRows,
   rowName,
+  textLines,
   warningIconSvg,
 } from "./lib/intersectionMarkers.ts";
 import { chevron } from "./lib/routeDescription.ts";
-import { AVOID_SYMBOL, avoidItems, avoidRowName } from "./lib/avoidJunctions.ts";
+import { AVOID_PLEA, AVOID_SYMBOL, avoidItems } from "./lib/avoidJunctions.ts";
 
 interface Props {
   route: RouteResponse;
@@ -46,8 +47,17 @@ function JunctionButton({ item, onSelect }: { item: JunctionItem; onSelect: (ind
       <span className="junction-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: junctionIconSvg(item, 18) }} />
       <span className="junction-severity">{item.severityText}</span>
       <span className="junction-where">{item.where}</span>
-      <span className="junction-reason">{item.reason}</span>
-      {item.costText && <span className="junction-cost">{item.costText}</span>}
+      {textLines(item.reason).map((line) => (
+        <span key={line} className="junction-reason">
+          {line}
+        </span>
+      ))}
+      {item.costText &&
+        textLines(item.costText).map((line) => (
+          <span key={line} className="junction-cost">
+            {line}
+          </span>
+        ))}
     </button>
   );
 }
@@ -100,8 +110,9 @@ export function AvoidJunctionList({ route }: { route: RouteResponse }) {
           <span className="avoid-symbol" aria-hidden="true">
             {AVOID_SYMBOL}
           </span>{" "}
-          {/* One string, read as written: the rating, the junction, the reason, where. */}
-          <span className="junction-reason">{avoidRowName(item)}</span>
+          <strong>{item.label}</strong>
+          <p>{item.where}</p>
+          <p>{t(AVOID_PLEA)}</p>
         </li>
       ))}
     </ul>

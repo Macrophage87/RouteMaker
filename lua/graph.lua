@@ -164,10 +164,21 @@ end
 -- is our default (unmeasured).
 local LIT_UNLESS_TAGGED = { residential = true, living_street = true }
 
+-- An ATV trail behind the rider's "ATV trails" switch (`rm:atv`, the Mountain Bike graph's alone;
+-- the owner, 2026-12-24: "Have a switch, by default off to add atv trails too") is the graph's
+-- one toll edge, and every other way is written toll-free. The router's `exclude_tolls`, sent
+-- with the switch off (core.routing.atv_trails), then never enters it, not even as a last
+-- resort. Bicycle costing reads the flag for nothing else (it disables toll booth costs), and
+-- nothing of ours reads an OSM toll, so a real toll bridge or ferry loses nothing.
+local function atv_toll(out, atv)
+  out.toll = atv and "true" or "false"
+end
+
 function ways_proc(kv, nokeys)
   -- Before the remap, so that it and upstream both read the narrowed value
   -- (remap.narrow_access_lists: an access list is its most restrictive part).
   remap.narrow_access_lists(kv)
+  local atv = kv["rm:atv"] == "yes"
   apply(kv, remap.remap_way(kv, derived_from(kv)))
   strip_namespace(kv)
   -- A residential street with no `lit` tag at all is read as lit (LIT_UNLESS_TAGGED). After
@@ -181,6 +192,7 @@ function ways_proc(kv, nokeys)
   -- by its own `bike_forward` / `bike_backward` (remap.strip_ratings_if_closed).
   if filter == 0 and type(out) == "table" then
     remap.strip_ratings_if_closed(out)
+    atv_toll(out, atv)
   end
   return filter, out, polygon, extra
 end

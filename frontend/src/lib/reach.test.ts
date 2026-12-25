@@ -221,7 +221,7 @@ test("Reach's refusals are in the page's language: the server's English is never
 test("Reach's empty state says how to put a point from the sheet, and the greyed Share says why", () => {
   const sheet = readFileSync(new URL("../ReachSheet.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(sheet, /search for a place or tap the map/);
-  assert.match(sheet, /t\("Tap the map to put a point, or go back to the planner to search for a place\./);
+  assert.match(sheet, /t\("Tap the map to add a point\./);
   assert.match(sheet, /disabled=\{!answer\} aria-describedby=\{answer \? undefined : "reach-share-hint"\}/);
 });
 

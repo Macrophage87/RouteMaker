@@ -27,10 +27,14 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    huge"). The docs lens is several reviewers, the 14 help pages split among them, each saving a report
    (docs/releases/README.md, "The documentation check"). The release pull request names them.
    The tests and a11y reviewers run `npm run build` and the browser check when `frontend/src`
-   changed. A fix is re-checked by the reviewer that asked for it, on the fix's diff only. Give
+   changed; the tests reviewer also runs the made-up rides, `node scripts/rides/rideTest.mjs`
+   (scripts/rides/README.md; `--live` only as a report). A fix is re-checked by the reviewer that asked for it, on the fix's diff only. Give
    the reviewers the known-deferred list so they don't report it again. The ops reviewer has any
    new or changed job, cache or data format run at the beta's memory and data size before the
    merge, and reports the peak.
+   **Card check**, part of the simplicity lens (the owner, 2026-12-24: "Have this also be a release
+   check for simplicity and clarity"). Read every card, sheet, popup and dialog on a 390 px phone,
+   not only the changed ones, against "Text on cards" below. Each miss gets the shorter wording.
    **Bug screen** (the owner, 2026-12-23: "also do a bug test screen on each release"). About six
    agents split the code changed since the last tag by area, and read each changed file whole with
    its callers. Each proves a bug by running the real code (a script, a rendered page, a fake
@@ -124,3 +128,19 @@ copyable box.
 - The image provenance check: only an image the Release workflow built from the tagged commit runs.
 - `test` and `a11y` green on the exact tree: it is the one full test of the release.
 - One reviewer on every pull request into the release branch, and the merge script.
+
+## Text on cards
+
+What a card, sheet, popup or dialog says to a rider (the owner, 2026-12-24: "People prefer brevity
+and not giant walls of text. Ordered lines over paragraphs like numbers too"):
+
+1. The fact that changes what the rider does comes first.
+2. One fact a line. Numbers are a label and a value, never several in a sentence; steps are numbered.
+3. About 8 words a line and 5 lines before anything folded.
+4. Nothing repeats the heading, a button, the picture or another line.
+5. Explanations sit behind the card's (i) or Details. No new control just to hold text.
+6. Never cut or folded: closed, no bikes, walk your bike, elevator out, ice, storms, Avoid, dates,
+   live or scheduled, counted or estimated. Privacy and license lines keep their exact meaning.
+7. A screen reader hears everything the screen shows.
+8. A changed Go or Ride phrase is changed in all 20 languages.
+9. An agency's notice and a rater's reason are quoted, never reworded.

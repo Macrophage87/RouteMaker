@@ -133,7 +133,7 @@ test("the web bundle imports no Capacitor package; frontend/package.json depends
   assert.match(ride, /import \{ rideBuzz, rideGeoEnv, rideWake, ridesHidden, showTurnCard, speaksAloud \} from "\.\/lib\/nativeShell\.ts";/);
   assert.match(ride, /new ScreenWake\(rideWake\(\)\)/);
   assert.match(ride, /geoEnv \?\? rideGeoEnv\(\)/);
-  assert.match(ride, /if \(ridesHidden\(\)\) return;\s*timer = window\.setTimeout/);
+  assert.match(ride, /if \(ridesHidden\(\) \|\| sim\) return;\s*timer = window\.setTimeout/);
   assert.doesNotMatch(ride, /Capacitor/);
 });
 

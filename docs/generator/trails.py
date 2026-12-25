@@ -110,6 +110,10 @@ and the 160 ft are our defaults, not measured. See
 <ul>
 <li><strong>Loop:</strong> plans a loop from your start, unless you turn the loop off.</li>
 <li><strong>Unrated trails</strong> count as level 2.</li>
+<li><strong>ATV trails</strong> (Plan's Ride settings, off unless you turn it on):
+{next_map("0.50.0", "from the next map update, trails", "trails")} shared with ATVs and dirt bikes are used only by
+Mountain Bike routes with this switch on, at level 2 (owner's choice). A route on one warns you: "Shared with ATVs and
+dirt bikes. A trail permit may be required."</li>
 <li><strong>Wet trails:</strong> a trail mapped as closed when wet {c("osm_conditional")} is never used. RouteMaker
 cannot know today's ground, so the trail panel links to the trail's page: MORE's {c("more")} in the
 DC-Baltimore area, and elsewhere the land manager's own page (such as CREW Land &amp; Water Trust or Allegheny County
@@ -591,7 +595,9 @@ bikes are allowed is closed. The panel shows both, where mapped {c("osm_trail_ke
 <li>dirt paths with no rating and no sign that bikes may use them. When it is unclear whether bikes
 are allowed, RouteMaker treats the way as closed.</li>
 <li>unpaved trails and ways in a National Park Service park that the park does not designate for bikes (see
-<a href="/about/routing.html#nps-bikes">Routing</a>).</li>
+<a href="/about/routing.html#nps-bikes">Routing</a>);</li>
+<li>{next_map("0.50.0", "from the next map update, trails", "trails")} and tracks mostly inside a federal wilderness (see
+<a href="/about/routing.html#wilderness-bikes">Routing</a>).</li>
 </ul>
 <p>A path open to bikes with nothing mapped about its surface, smoothness, grade, width or difficulty,
 inside a park or nature reserve or on a hiking route, is an unrated mountain-bike trail, not a calm path: open to
@@ -799,18 +805,18 @@ the same color. Summit symbols show from zoom 9.</li>
 roads and, where it has one, the named hill or gap it climbs.</p>
 <ul>
 <li><strong>Roads:</strong> any named road (or route number, such as MD 77) that carries at least a
-quarter of the climb, in the order you ride them, at most two: "Snider Lane", "Hollow Road and Ridge
-Road".</li>
+quarter of the climb, in the order you ride them, at most two: "Snider Lane", "Hoover Hollow Road and
+Pinnacle Road".</li>
 <li><strong>The hill:</strong> a named gap, peak, hill or ridge the climb runs up, when its top is near
 the climb and the climb gets at least half way up to it. A gap wins over a peak, and a peak over a
 ridge.</li>
-<li><strong>Put together:</strong> "Foxville Road up Catoctin Mountain", or "Gapland Road to Crampton
+<li><strong>Put together:</strong> "Park Central Road up Catoctin Mountain", or "Gapland Road to Crampton
 Gap" for a gap. The hill is left off when the road's name already says it.</li>
-<li><strong>Without a road name:</strong> "Sugarloaf Mountain climb", else "Climb near Thurmont" for
+<li><strong>Without a road name:</strong> "Sugarloaf Mountain climb", else "Climb near Catoctin Furnace" for
 the nearest town within 3 mi [5 km], else just its category, such as "Category 4 climb".</li>
 </ul>
 <h3 id="climb-counts">How many there are, with examples</h3>
-<p>The climbs data built on December 18, 2026 has 23,968 climbs, from Pittsburgh and western
+<p>The climbs data built on December 23, 2026 has 23,977 climbs, from Pittsburgh and western
 Maryland to Richmond and the Shenandoah Valley. Southwest Florida has none: nothing there is long or
 steep enough for Category 5. Most are small: seven in ten are Category 5. Three reach
 Category 1, on both sides of the Virginia and West Virginia line; nothing reaches HC. Climbs on ways the National Park Service's bike rule closes (see
@@ -824,10 +830,10 @@ Category 1, on both sides of the Virginia and West Virginia line; nothing reache
 <tr><th scope="row">1</th><td class="num">3</td><td>Smith Creek Road and Robs Road up Kile Knob, Pendleton County, WV:
 8.7 mi [14.1 km] at 5.6%, 2,589 ft [789 m]; Maple Springs Trail up
 Dundore Mountain, Virginia, unpaved: 4.8 mi [7.7 km] at 8.8%, 2,224 ft [678 m]</td></tr>
-<tr><th scope="row">2</th><td class="num">192</td><td>Taylor Mountain Road, Blue Ridge: 2.40 mi [3.86 km] at 12.1%, 1,532 ft [467 m]; from Thurmont up Catoctin Mountain: 7.5 mi [12.1 km] at 3.0%, 1,207 ft [368 m] gained</td></tr>
+<tr><th scope="row">2</th><td class="num">191</td><td>Taylor Mountain Road, Blue Ridge: 2.40 mi [3.86 km] at 12.1%, 1,532 ft [467 m]; from Thurmont up Catoctin Mountain: 7.5 mi [12.1 km] at 3.0%, 1,207 ft [368 m] gained</td></tr>
 <tr><th scope="row">3</th><td class="num">985</td><td>Middlepoint Road, Catoctin Mountain: 1.45 mi [2.34 km] at 9.9%, 758 ft [231 m]; Morgans Mill Road up the Blue Ridge, Loudoun County, a gravel climb: 2.46 mi [3.96 km] at 7.6%, 988 ft [301 m]</td></tr>
-<tr><th scope="row">4</th><td class="num">5,573</td><td>Ilchester Road out of the Patapsco valley: 1.08 mi [1.74 km] at 6.8%, 390 ft [119 m]; Porter Street NW out of Rock Creek, DC: 1.23 mi [1.98 km] at 5.0%, 322 ft [98 m]</td></tr>
-<tr><th scope="row">5</th><td class="num">17,215</td><td>Most climbs out of Rock Creek Park in DC: typically 0.5 to 1.3 mi [0.8 to 2.1 km], gaining 130 to 260 ft [40 to 80 m]</td></tr>
+<tr><th scope="row">4</th><td class="num">5,577</td><td>Ilchester Road out of the Patapsco valley: 1.08 mi [1.74 km] at 6.8%, 390 ft [119 m]; Porter Street NW out of Rock Creek, DC: 1.23 mi [1.98 km] at 5.0%, 322 ft [98 m]</td></tr>
+<tr><th scope="row">5</th><td class="num">17,221</td><td>Most climbs out of Rock Creek Park in DC: typically 0.5 to 1.3 mi [0.8 to 2.1 km], gaining 130 to 260 ft [40 to 80 m]</td></tr>
 </tbody>
 </table>
 </div>
@@ -993,7 +999,7 @@ show at every zoom. The spacing follows the zoom:</p>
 <li>every 40 ft [12 m] at zoom 13;</li>
 <li>every 20 ft [6 m] from zoom 14.</li>
 </ul>
-<p>Every fifth line is a heavier index line, labeled in feet with meters in brackets, or meters first with Units set to Kilometers and meters. The brown look follows
+<p>Every fifth line (every 1,000 ft [305 m] at zooms 7 and 8) is a heavier index line, labeled in feet with meters in brackets, or meters first with Units set to Kilometers and meters. The brown look follows
 OpenTopoMap {c("opentopomap")}.</p>
 
 """

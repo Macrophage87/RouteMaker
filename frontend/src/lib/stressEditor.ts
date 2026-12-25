@@ -110,12 +110,12 @@ export type Extent = "piece" | "stretch";
 
 export const EXTENT_LEGEND = "What to change";
 export const STRETCH_HELP =
-  "A named stretch is the pieces of this road, end to end, up to a busy crossing.";
-export const STRETCH_CAPPED = "It goes on further; one change takes at most 40 pieces.";
+  "The stretch ends at a busy crossing.";
+export const STRETCH_CAPPED = "It goes on: one change takes 40 pieces at most.";
 export const STRETCH_FINDING = "Finding the whole named stretch…";
 export const STRETCH_ALONE =
-  "Nothing else of this name joins this piece before a busy crossing, so this road piece is the whole stretch.";
-export const STRETCH_WAIT = "Wait until the whole named stretch is found, or choose this road piece.";
+  "This road piece is the whole stretch.";
+export const STRETCH_WAIT = "Wait for the stretch, or choose this road piece.";
 
 /** The stretch as the extent choice holds it: asked only when the admin chooses it. */
 export type StretchLoad =
@@ -219,7 +219,7 @@ export const LEVEL_LABEL = "Traffic stress level";
 export const RAISE_ONLY_LABEL = "Only raise it";
 export const RAISE_ONLY_HELP = "Keep the current level if it is already higher.";
 export const RAISE_ONLY_UNAVAILABLE =
-  "Not available here: an earlier override hides the level the classifier gave this road. Set an exact level instead.";
+  "Not available here: an earlier override set this road. Set an exact level.";
 export const CATEGORY_LABEL = "Reason category";
 export const REASON_LABEL = "Private reason (never shown to riders)";
 export const NOTE_LABEL = "Public note (optional)";
@@ -233,11 +233,11 @@ export const UNDO_MINUTES = 30;
 /** The slider's help, by whether half steps are offered. */
 export function sliderHelp(halfSteps: boolean): string {
   return halfSteps
-    ? "1 is the calmest, 5 is Avoid. The arrow keys move half a step; Home goes to 1 and End to 5."
-    : "1 is the calmest, 5 is Avoid. Use the arrow keys to change the level; Home goes to 1 and End to 5.";
+    ? "1 is calmest, 5 is Avoid. Arrow keys move half a step."
+    : "1 is calmest, 5 is Avoid.";
 }
 export const HALF_STEP_HELP =
-  "Half steps (1.5, 2.5, 3.5, 4.5) look like the level below on the map, with a dash of the next level's color from street level. Routes count them halfway between the two levels.";
+  "On the map a half step looks like the level below, with a dash of the next color up close.";
 export const HALF_STEPS_LATER = "Half steps arrive with the next data update.";
 
 /** The slider's step: half a level where the data can hold it, else a whole level. */
@@ -250,7 +250,7 @@ export function stepLabel(step: number): string {
   return Number.isInteger(step) ? String(step) : step.toFixed(1);
 }
 export const AFTER_REBUILD =
-  "The map shows it now, and zoomed out within a few hours; routes fully use it after the next weekly data update.";
+  "On the map now, zoomed out in a few hours. Routes fully use it after the weekly data update.";
 
 /** The slider's value as it is read out: "3, For experienced cyclists". */
 export function stepValueText(step: number, steps: readonly EditorStep[]): string {
@@ -298,7 +298,7 @@ export function shortDate(iso: string): string {
 /** The sentence after a save. */
 export function savedSaid(result: EditResult, steps: readonly EditorStep[], floorOnly: boolean): string {
   const way = result.ways[0];
-  const undo = `You can undo it for ${UNDO_MINUTES} minutes.`;
+  const undo = `Undo within ${UNDO_MINUTES} minutes.`;
   if (!way) return `Saved. ${undo}`;
   if (result.ways.length > 1) {
     const n = result.ways.length;

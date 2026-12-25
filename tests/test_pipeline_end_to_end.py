@@ -763,6 +763,66 @@ def test_a_downtown_sidewalk_is_barred_to_bicycles_in_every_graph(
     assert drawn[CBD_CYCLE_TRACK_ID] == "road"
 
 
+def test_a_business_district_sidewalk_is_barred_where_the_state_law_says_so(
+    tmp_path, segment_schemas, states, monkeypatch
+) -> None:
+    """The rule wired through the rebuild (`pipeline.business_districts`): in
+    Pennsylvania a sidewalk past business land is closed on every graph and left off the
+    stress map."""
+    from pipeline import business_districts
+    from pipeline import states as state_places
+    from pipeline.extract import read_ways
+
+    placed = state_places.way_states
+    monkeypatch.setattr(
+        state_places,
+        "way_states",
+        lambda *args, **kwargs: {**placed(*args, **kwargs), SUBURBAN_SIDEWALK_ID: "PA"},
+    )
+
+    def business_land_along(frontages, _pbf) -> None:
+        (lon1, lat1), (lon2, lat2) = frontages.sidewalks[SUBURBAN_SIDEWALK_ID]
+        west, east = min(lon1, lon2) - 0.005, max(lon1, lon2) + 0.005
+        south, north = min(lat1, lat2) - 0.005, max(lat1, lat2) + 0.005
+        frontages.outlines.append(
+            [(west, south), (east, south), (east, north), (west, north), (west, south)]
+        )
+
+    monkeypatch.setattr(business_districts.Frontages, "read_points", business_land_along)
+    context, _stored = run_dials_extract(tmp_path)
+    assert context.no_bicycle[SUBURBAN_SIDEWALK_ID] == "business_sidewalk"
+    assert context.no_bicycle[CBD_SIDEWALK_ID] == "cbd_sidewalk", "the District's own rule first"
+    assert SUBURBAN_SIDEWALK_ID not in context.sidewalk_rides
+    for variant in Variant:
+        tags = {w.osm_id: w.tags for w in read_ways(context.variant_pbf(variant))}
+        if SUBURBAN_SIDEWALK_ID in tags:
+            assert tags[SUBURBAN_SIDEWALK_ID].get("rm:no_bicycle") == "business_sidewalk"
+            assert tags[SUBURBAN_SIDEWALK_ID].get("rm:sidewalk") is None, variant.value
+    assert stored_map_class(context)[SUBURBAN_SIDEWALK_ID] == "barred"
+
+
+def test_a_sidewalk_is_barred_where_the_law_bars_riding_on_them_all(
+    tmp_path, segment_schemas, states, monkeypatch
+) -> None:
+    from pipeline import states as state_places
+    from pipeline.extract import read_ways
+
+    placed = state_places.way_states
+    monkeypatch.setattr(
+        state_places,
+        "way_states",
+        lambda *args, **kwargs: {**placed(*args, **kwargs), SUBURBAN_SIDEWALK_ID: "NH"},
+    )
+    context, _stored = run_dials_extract(tmp_path)
+    assert context.no_bicycle[SUBURBAN_SIDEWALK_ID] == "banned_sidewalk"
+    assert SUBURBAN_SIDEWALK_ID not in context.sidewalk_rides
+    for variant in Variant:
+        tags = {w.osm_id: w.tags for w in read_ways(context.variant_pbf(variant))}
+        if SUBURBAN_SIDEWALK_ID in tags:
+            assert tags[SUBURBAN_SIDEWALK_ID].get("rm:no_bicycle") == "banned_sidewalk"
+    assert stored_map_class(context)[SUBURBAN_SIDEWALK_ID] == "barred"
+
+
 def test_a_footway_opened_to_its_destination_stays_in_the_no_signal_map(
     tmp_path, segment_schemas, states, monkeypatch
 ) -> None:
@@ -1104,6 +1164,48 @@ def test_a_farm_track_closes_through_the_rebuild(tmp_path, segment_schemas, stat
     drawn = stored_map_class(context)
     assert drawn[TRACK_NO_SURFACE_ID] == "hidden"
     assert drawn[BARE_PATH_ID] == "road"
+
+
+def test_a_wilderness_closes_its_trails_through_the_rebuild(
+    tmp_path, segment_schemas, states, monkeypatch
+) -> None:
+    """The wilderness rule wired through the rebuild (16 U.S.C. 1133(c)): a track inside one is
+    this rule's and not the track rule's, and a path closes though its tag says `bicycle=yes`,
+    on every graph; the track outside stays the track rule's."""
+    from pipeline import restricted_areas
+    from pipeline.extract import read_ways
+    from pipeline.run import DISCREPANCY_REPORT_DIR, WILDERNESS_REPORT_NAME
+
+    def wild(west, south, east, north):
+        ring = [(west, south), (east, south), (east, north), (west, north)]
+        area = restricted_areas.named_area(((west, south, east, north), [ring], []), "Test Wild")
+        area.agency = "FS"
+        return area
+
+    areas = [wild(-77.021, 38.919, -77.009, 38.921), wild(-77.096, 38.899, -77.089, 38.901)]
+    monkeypatch.setattr(restricted_areas, "wilderness_areas", lambda: areas)
+    source = install_source_extract(tmp_path, build=build_long_trails_extract)
+    context, report = run_pipeline(source, tmp_path, skip=NOT_SWAPPED)
+
+    assert report.completed
+    inside = {TRACK_NO_SURFACE_ID, BARE_PATH_ID}
+    assert {m.way_id for m in context.wilderness_ways if m.closed} == inside
+    assert [m.way_id for m in context.track_ways] == [TRACK_GRADE1_ID]
+    for way_id in inside:
+        assert context.no_bicycle[way_id] == restricted_areas.WILDERNESS_NO_BICYCLE
+    for variant in Variant:
+        for way in read_ways(context.variant_pbf(variant)):
+            if way.osm_id in inside:
+                assert way.tags.get("rm:no_bicycle") == "wilderness", variant.value
+    rows = list(
+        csv.DictReader((context.work_dir / DISCREPANCY_REPORT_DIR / WILDERNESS_REPORT_NAME).open())
+    )
+    assert {(int(r["way_id"]), r["area"], r["status"]) for r in rows} == {
+        (way_id, "Test Wild", "closed") for way_id in inside
+    }
+    drawn = stored_map_class(context)
+    assert drawn[TRACK_NO_SURFACE_ID] == "hidden"
+    assert drawn[BARE_PATH_ID] == "barred"
 
 
 DIALS_IDS = (
@@ -5283,6 +5385,21 @@ def test_an_unposted_road_stores_its_statutory_default_and_urban_flag(states) ->
     road = _one_road("secondary", name="Test Road", maxspeed="35 mph")
     rural, _ = run_pipeline(road, road.parent, urban=(), skip=NOT_SWAPPED)
     assert _segment_cost_columns(rural.staging_schema)[100] == (None, False)
+
+
+def test_an_unposted_road_in_a_city_with_its_own_default_reads_the_citys(
+    states, monkeypatch
+) -> None:
+    """`state_law.PLACE_LAW`: the way keeps its state for everything else."""
+    from pipeline import states as states_module
+
+    road = _one_road("secondary", name="Test Road")
+    context, _ = run_pipeline(road, road.parent, skip=NOT_SWAPPED)
+    assert "35 mph" in context.stress_by_way[100].rule
+    monkeypatch.setattr(states_module, "way_places", lambda ways, state_of: {100: "NY-NYC"})
+    placed, _ = run_pipeline(road, road.parent, skip=NOT_SWAPPED)
+    assert "25 mph" in placed.stress_by_way[100].rule
+    assert placed.state_by_way[100] == context.state_by_way[100]
 
 
 def test_a_car_free_agency_way_keeps_its_provenance_and_every_block_to_the_cap(states) -> None:

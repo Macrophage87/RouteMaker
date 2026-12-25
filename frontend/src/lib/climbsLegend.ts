@@ -8,6 +8,7 @@
  * words: each climb's category, length and average grade ("Category 3 climb, 2.1 miles (3.4 km) at
  * 4.6%"), where on the route it starts and what it gains, without the map.
  */
+import { Bullets } from "./bullets.ts";
 import { createElement as h, useSyncExternalStore, type ReactElement } from "react";
 import { t } from "./i18n.ts";
 import { formatDistance } from "./format.ts";
@@ -38,13 +39,12 @@ export const CLIMBS_LABEL = t("Climbs");
 export const CLIMBS_HINT = t("From zoom {zoom}. Changes no route.", { zoom: CLIMBS_MIN_ZOOM });
 export const CLIMBS_LOADING = "Loading climbs…";
 export const CLIMBS_UNAVAILABLE = "Climbs are unavailable for now. The map and your route are not affected.";
-export const CLIMBS_EMPTY = "No climbs yet: the climbs are measured on the build server, and this map has not had them added.";
+export const CLIMBS_EMPTY = "No climbs on this map yet.";
 export const CLIMBS_HELP =
-  `A climb is at least ${formatDistance(500)} long at 1% or more on average, scored as its length in metres times its ` +
-  "average grade in percent (Garmin's scale, which works out to 100 times the height gained): Category 5 over " +
-  "4,000, 4 over 8,000, 3 over 16,000, 2 over 32,000, 1 over 64,000, and HC (hors catégorie, beyond category) " +
-  "over 80,000. Short dips and flats count as breaks inside a climb, so it is scored on its net gain. With a " +
-  "route planned, the climbs it rides are listed in riding order. Your choice is kept on this device.";
+  `A climb is at least ${formatDistance(500)} long, at 1% or more on average. ` +
+  "Category: meters long times average grade in percent (Garmin's scale). 5: over 4,000. 4: over 8,000. " +
+  "3: over 16,000. 2: over 32,000. 1: over 64,000. HC (hors catégorie): over 80,000. " +
+  "Short dips count as part of a climb. Your choice is kept on this device.";
 export const CLIMBS_ALONG_HEADING = "Climbs on your route";
 export const CLIMBS_ALONG_NONE = "Your route rides none of the climbs on the map.";
 export const CLIMBS_ALONG_NO_ROUTE = "Plan a route to list the climbs it rides.";
@@ -88,7 +88,7 @@ export function ClimbsLegend(): ReactElement {
       "li",
       { key: "number" },
       h(ClimbSwatch, { shape: "circle", number: "3" }),
-      h("span", { className: "stress-label" }, "The number at a climb's top is its category, 5 (smallest) to 1, then HC (the biggest); the shape around it is its steepness"),
+      h("span", { className: "stress-label" }, "Number: category, 5 (smallest) to 1, then HC (biggest). Shape: steepness"),
     ),
     ...CLIMB_LEGEND.map(({ shape, label }) =>
       h("li", { key: shape }, h(ClimbSwatch, { shape }), h("span", { className: "stress-label" }, `${label}: ${SHAPE_WORDS[shape]}`)),
@@ -101,11 +101,11 @@ export function ClimbsLegend(): ReactElement {
         { width: 24, height: 12, "aria-hidden": "true", className: "climb-swatch", viewBox: "0 0 24 12" },
         h("line", { x1: 1, y1: 6, x2: 23, y2: 6, stroke: CLIMB_COLOUR, strokeWidth: 4, strokeDasharray: "4 4" }),
       ),
-      h("span", { className: "stress-label" }, `The climb itself, from zoom ${CLIMBS_LINE_MIN_ZOOM}: a dashed line from its start to the top`),
+      h("span", { className: "stress-label" }, `Dashed line, from zoom ${CLIMBS_LINE_MIN_ZOOM}: the climb, start to top`),
     ),
     // The colour is what most of the climb is ridden on (the owner, 2026-10-19), said in words here.
     ...CLIMB_SURFACES.map(({ surface, label }) =>
-      h("li", { key: `surface-${surface}` }, h(ClimbSwatch, { shape: "square", surface }), h("span", { className: "stress-label" }, `Colour: ${label}`)),
+      h("li", { key: `surface-${surface}` }, h(ClimbSwatch, { shape: "square", surface }), h("span", { className: "stress-label" }, `Color: ${label}`)),
     ),
   );
 }
@@ -282,7 +282,7 @@ export function ClimbsLayerControls({ on, onChange, status, items, from, onFromC
     on && from !== undefined && onFromChange && h(ClimbsHideBusySwitch, null),
     h("p", { className: "hint climbs-status", role: "status" }, climbsStatusText(on, status)),
     ready && legend && h(ClimbsLegend, null),
-    on && legend && h("p", { className: "hint climbs-help" }, CLIMBS_HELP),
+    on && legend && h(Bullets, { className: "hint climbs-help", text: CLIMBS_HELP }),
     ready && along && h(ClimbsAlongList, { items, headingId: "climbs-along-layers-heading" }),
   );
 }

@@ -20,7 +20,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { onFoot, runs, type PresetId } from "./lib/presets.ts";
 import { AvoidStairsSwitch } from "./AvoidStairsSwitch.tsx";
 import { RunPaceSelect } from "./RunPaceSelect.tsx";
-import { BIKESHARE_HILLS, RIDE_SIZE_DEFAULT, WHENS, fitRideSize, fitSharpTurnWeight, fitWaitWeight, offersBike, rideSizeOf, sharpTurnWeightOf, waitWeightOf, type Bike, type Dials, type When } from "./lib/dials.ts";
+import { BIKESHARE_HILLS, RIDE_SIZE_DEFAULT, WHENS, fitRideSize, fitSharpTurnWeight, fitWaitWeight, offersAtvTrails, offersBike, rideSizeOf, sharpTurnWeightOf, waitWeightOf, type Bike, type Dials, type When } from "./lib/dials.ts";
 import { BIKES } from "./lib/bikeshare.ts";
 import {
   MTB_LEVEL_OPTIONS,
@@ -31,16 +31,16 @@ import {
   mtbPreferredOf,
   withMtbPreferred,
 } from "./lib/mtbMode.ts";
-import { RIDE_SIZE_LABEL, SHARP_TURNS_LABEL, WAITS_LABEL, panelView, parseRunTarget, parseTarget, runHillsView, type SliderView } from "./lib/dialsPanel.ts";
+import { ATV_TRAILS_ABOUT, ATV_TRAILS_INFO, ATV_TRAILS_LABEL, RIDE_SIZE_LABEL, SHARP_TURNS_LABEL, WAITS_LABEL, panelView, parseRunTarget, parseTarget, runHillsView, type SliderView } from "./lib/dialsPanel.ts";
 import { Debounce, KEY_SETTLE_MS } from "./lib/settle.ts";
 import { SURFACE_ABOUT, SURFACE_LABEL, withSurface } from "./lib/surface.ts";
 import { t } from "./lib/i18n.ts";
 import { defaultStart, fitStart, startBounds } from "./lib/startTime.ts";
-import { sentences } from "./lib/sentences.ts";
+import { Bullets } from "./lib/bullets.ts";
 import { planScoped } from "./lib/planScope.ts";
 
 /** Walk and Walk + 🚆🚌 in the sliders' place: a walk is planned on foot, not by traffic or hills. */
-export const ON_FOOT_DIALS_NOTE = (): string => t("Walks keep to sidewalks, paths and crosswalks: the traffic and hills settings are for riding.");
+export const ON_FOOT_DIALS_NOTE = (): string => t("Walks keep to sidewalks, paths and crosswalks.");
 
 interface Props {
   preset: PresetId;
@@ -60,6 +60,8 @@ interface Props {
   stopsAndTurns?: boolean;
   /** At the foot of the Advanced fold (stopsAndTurns only): sharing ride settings (SaveOwnRideType.tsx). */
   advanced?: ReactNode;
+  /** Offer Mountain Bike's ATV trails switch (the owner, 2026-12-24): Plan only, so Go stays simple. */
+  atvTrails?: boolean;
 }
 
 /**
@@ -175,22 +177,6 @@ const SpeedSlider = planScoped(function SpeedSlider({ speed }: { speed: RidingSp
 });
 
 /**
- * A note behind an (i) as short bullets, one sentence each (P8), or one line where it is one sentence. The words
- * are the note's own; `id` is what a description points at, so a screen reader still hears the note in full.
- */
-const Bullets = planScoped(function Bullets({ text, id }: { text: string; id?: string }) {
-  const lines = sentences(text);
-  if (lines.length < 2) return <p id={id}>{text}</p>;
-  return (
-    <ul id={id} className="info-bullets">
-      {lines.map((line) => (
-        <li key={line}>{line}</li>
-      ))}
-    </ul>
-  );
-});
-
-/**
  * What a row's (i) opens (P10: one (i) per row, in Settings' style, in place of each detail disclosure): the
  * detail a description would be too long for (the a11y review's N1), read when opened, not on every focus. It
  * stays in the page while hidden, so a description that points into it is still read.
@@ -288,10 +274,10 @@ const NumberDial = planScoped(function NumberDial(props: {
 
 /** What When changes, in full, behind its (i). */
 const WHEN_HOW = (): string =>
-  t("On weekends, roads closed to cars then, such as Beach Drive in Montgomery County and Sligo Creek Parkway, are planned as traffic-free paths. With e-bike rules, on roads only, or on a mass ride, they count only as paths in the breakdown. Night runs from 9 PM to 7 AM on every day, weekends included, and off-hours end at 9 PM. Crossing a busy road counts for more at rush hour, and for less on weekends and at night, when traffic is usually calmer. Each junction warning says when the time changed it.");
+  t("On weekends, roads closed to cars, such as Beach Drive in Montgomery County and Sligo Creek Parkway, plan as paths. With e-bike rules, on roads only, or on a mass ride, they count as paths in the breakdown only. Crossing a busy road counts more at rush hour, less on weekends and at night. Night is 9 PM to 7 AM, every day. Junction warnings say when the time changed them.");
 
 /** Leave at, behind the same (i), in Plan only. */
-const START_HOW = (): string => t("Leave at plans for that day and time: its closures, transit times and daylight.");
+const START_HOW = (): string => t("Leave at: plans with that day's closures, transit times and daylight.");
 
 function whenLabel(when: When): string {
   return WHENS.find((option) => option.id === when)?.label ?? when;
@@ -331,6 +317,14 @@ function withFewerTurns(dials: Dials, on: boolean): Dials {
   return next;
 }
 
+/** The dials with ATV trails on, or taken off the object when off (absent is off). */
+function withAtvTrails(dials: Dials, on: boolean): Dials {
+  const next: Dials = { ...dials };
+  if (on) next.atvTrails = true;
+  else delete next.atvTrails;
+  return next;
+}
+
 /** The dials with a ride size, the default taken off the object (so the link stays as it was). */
 function withRideSize(dials: Dials, riders: number): Dials {
   const next: Dials = { ...dials };
@@ -347,7 +341,7 @@ function withBike(dials: Dials, bike: Bike): Dials {
   return next;
 }
 
-export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed, hideTarget, startTime, stopsAndTurns, advanced }: Props) {
+export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed, hideTarget, startTime, stopsAndTurns, advanced, atvTrails }: Props) {
   const [draft, setDraft] = useState(dials);
   useEffect(() => setDraft(dials), [dials]);
   // The latest of each, for a release that runs after the keys rest.
@@ -381,6 +375,8 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
   const fewerTurnsInfoId = useId();
   const [fewerTurnsInfo, setFewerTurnsInfo] = useState(false);
   const surfaceInfoId = useId();
+  const atvInfoId = useId();
+  const [atvInfo, setAtvInfo] = useState(false);
   // Mountain Bike's trails are in use: not with no trails (Surface's Gravel or Paved only) or Keep to roads on.
   const mtbTrails = isMtb(preset) && dials.mtbLevel !== 0 && dials.paved !== true && !dials.trailsOff;
   // What lowering the hardest trail level did to the preferred one, said politely (never a silent clamp),
@@ -431,7 +427,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
               </span>
             </label>
           ))}
-          <p className="hint">{t("Choosing a bike moves the hills slider to where it starts for that bike.")}</p>
+          <p className="hint">{t("Your choice also resets the Hills slider.")}</p>
         </fieldset>
       )}
       {view.assistToggle && (
@@ -445,9 +441,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
         </label>
       )}
       {view.assistNote && (
-        <p className="hint">
-          {t("Follows e-bike rules and plans at a little more speed. Hills still count; with a strong motor, move the hills slider toward Fastest yourself.")}
-        </p>
+        <Bullets className="hint" text={t("E-bike rules, a little faster. Hills still count. With a strong motor, move Hills toward Fastest.")} />
       )}
       {/* Walk and Walk + 🚆🚌 (2026-11-02) ride nothing: no traffic or hills to set, said once in their place. Run
           (2026-11-02) has no traffic either: its hills, its pace and Avoid stairs. */}
@@ -568,12 +562,33 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
             </label>
           ))}
           <p className="hint" id={mtbPreferredHintId}>
-            {t("Routes with trails at this level come first, then a level easier or harder; trails further from it count as any other trail. It can't be harder than your hardest level: raise that to prefer a harder one.")}
+            {t("This level comes first, then a level easier or harder. It can't be above your hardest level.")}
           </p>
           <p className="hint mtb-preferred-said" role="status">
             {mtbClampSaid}
           </p>
         </fieldset>
+      )}
+      {/* ATV trails (the owner, 2026-12-24: "Have a switch, by default off to add atv trails too"): Mountain Bike's
+          alone, in Plan alone, while its trails are in use. One line behind its (i). */}
+      {atvTrails && offersAtvTrails(preset) && mtbTrails && (
+        <div className="dial atv-trails">
+          <div className="dial-head">
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={dials.atvTrails === true}
+                aria-describedby={atvInfoId}
+                onChange={(event) => onCommit(withAtvTrails(dials, event.target.checked))}
+              />
+              {ATV_TRAILS_LABEL()}
+            </label>
+            <InfoButton open={atvInfo} onToggle={() => setAtvInfo(!atvInfo)} controls={atvInfoId} about={ATV_TRAILS_ABOUT} />
+          </div>
+          <DialInfo id={atvInfoId} open={atvInfo}>
+            {ATV_TRAILS_INFO()}
+          </DialInfo>
+        </div>
       )}
       <fieldset className="when">
         {/* A dropdown (the owner, 2026-11-21: "When is better as a dropdown"): one line, not six radio buttons. No
@@ -646,7 +661,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
         {/* One line, the rest behind its (i) (Plan streamline, Stephen 2026-10-17; P10, one (i) per row). */}
         <div className="dial-head">
           {/* About riding: not said on foot (Walk keeps When for Walk + transit's timetable). */}
-          {!onFoot(preset) && !runs(preset) && <p className="hint">{t("Weekend car-free roads, such as Beach Drive and Sligo Creek Parkway, count as paths.")}</p>}
+          {!onFoot(preset) && !runs(preset) && <p className="hint">{t("On weekends, roads closed to cars count as paths.")}</p>}
           <InfoButton open={whenInfo} onToggle={() => setWhenInfo(!whenInfo)} controls={whenInfoId} about="when" />
         </div>
         <DialInfo id={whenInfoId} open={whenInfo}>

@@ -11,25 +11,24 @@ asked for here.
   on as data (docs/SOURCES.md, "Capital Bikeshare").
 - `transit`: the squares, `STEP` degrees a side, near enough to a stop the planner has: `rail` and
   `bus` by bike (`BIKE_REACH_M` of a station, `transit.RIDE_TO_STOP_M` of a bus stop), `walk` to
-  either on foot (`transit.WALK_TO_STATION_M`, `transit.WALK_TO_STOP_M`). Each is rows of
+  either on foot (`transit.WALK_TO_STATION_M`, `transit.WALK_TO_STOP_M`). A ferry dock counts
+  as a station. Each is rows of
   squares as runs: {"1945": [-3853, 12]} is twelve squares from x -3853, y 1945 (a point's square
   is its degrees over `step`, rounded down).
 
-The schedule is 9 MB of JSON and most of a worker's memory once `transit.load` has it, so a page's
-first GET must not load it: only its systems and stops are read here, a stop at a time, once per
-copy of the schedule and worker, and the squares alone are kept.
+Reading a new schedule whole takes seconds (`transit.load`), so a page's first GET must not wait for
+it: only its systems and stops are read here, a stop at a time, once per copy of the schedule and
+worker, and the squares alone are kept.
 """
 
 from __future__ import annotations
 
-import json
 import logging
 import math
-import re
 from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
-from typing import NamedTuple
+from typing import BinaryIO, NamedTuple
 
 from core import micromobility, transit
 
@@ -43,41 +42,10 @@ STEP = 0.02
 BIKE_REACH_M = 2 * transit.BIKE_TO_STATION_M
 
 Cell = tuple[int, int]
-_SPACE = re.compile(r"[\s,:]*")
 
 
 def cell(point) -> Cell:
     return math.floor(point[0] / STEP), math.floor(point[1] / STEP)
-
-
-def _systems_and_stops(text: str) -> tuple[list[dict], list[tuple[Cell, int]], date, int]:
-    """The schedule's systems, its stops as (square, system), its first day and its days. It
-    is walked key by key (scripts/build_transit_schedule.py writes `patterns`, nearly all of
-    it, last), so what follows the stops is never parsed."""
-    decoder = json.JSONDecoder()
-    found: dict = {}
-    at = text.index("{") + 1
-    while not {"systems", "start", "days"} <= found.keys() or "stops" not in found:
-        at = _SPACE.match(text, at).end()
-        key, at = decoder.raw_decode(text, at)
-        at = _SPACE.match(text, at).end()
-        if key != "stops":
-            found[key], at = decoder.raw_decode(text, at)
-            continue
-        stops: list[tuple[Cell, int]] = []
-        at = _SPACE.match(text, at + 1).end()
-        while text[at] != "]":
-            stop, at = decoder.raw_decode(text, at)
-            stops.append((cell(stop["point"]), int(stop["system"])))
-            at = _SPACE.match(text, at).end()
-        found["stops"] = stops
-        at += 1
-    return (
-        found["systems"],
-        found["stops"],
-        date.fromisoformat(found["start"]),
-        int(found["days"]),
-    )
 
 
 class _Read(NamedTuple):
@@ -85,6 +53,16 @@ class _Read(NamedTuple):
     squares: list[set[Cell]]  # each system's stops', in the order of `systems`
     start: date
     days: int
+
+
+def _squares(file: BinaryIO) -> _Read:
+    """The schedule's systems, the squares of their stops, its first day and its days. What follows
+    the stops, nearly all of it, is never read."""
+    found = transit.one_at_a_time(file)
+    squares: list[set[Cell]] = [set() for _ in found["systems"]]
+    for stop in found["stops"]:
+        squares[int(stop["system"])].add(cell(stop["point"]))
+    return _Read(found["systems"], squares, date.fromisoformat(found["start"]), int(found["days"]))
 
 
 _kept: tuple[tuple, _Read] | None = None
@@ -103,18 +81,16 @@ def _read(path: Path) -> tuple[tuple, _Read] | None:
         if key in _broken:
             continue
         try:
-            key, body = transit._body(path, key)
-            systems, stops, start, days = _systems_and_stops(body.decode())
-            squares: list[set[Cell]] = [set() for _ in systems]
-            for square, system in stops:
-                squares[system].add(square)
+            key, file = transit._opened(path, key)
+            with file:
+                read = _squares(file)
         except OSError:  # not read this time; the next request tries again
             continue
         except (ValueError, KeyError, TypeError, IndexError, AttributeError):
             _broken.add(key)
             logger.warning("the %s transit schedule's stops could not be read", key[0])
             continue
-        _kept = (key, _Read(systems, squares, start, days))
+        _kept = (key, read)
         return _kept
     if keys:
         raise transit.Unavailable("no copy of the transit schedule could be read")

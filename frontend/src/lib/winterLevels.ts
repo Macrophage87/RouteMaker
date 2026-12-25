@@ -11,5 +11,8 @@ export const WINTER_LEVELS: readonly { level: WinterLevel; label: string }[] = [
   { level: 5, label: "Impassable" },
 ];
 
-/** Said on the window when a report (or a clearing) has been sent, so the map's marks are asked again. */
+/** Said on the window when a report (or a clearing) has been sent, its spot and level the detail: the reports are asked again. */
 export const WINTER_SENT_EVENT = "routemaker:winter-report";
+
+/** How often the current reports are asked again, for the map's marks and a ride's warnings, milliseconds. Our default, unmeasured. */
+export const WINTER_MARKS_EVERY_MS = 5 * 60_000;

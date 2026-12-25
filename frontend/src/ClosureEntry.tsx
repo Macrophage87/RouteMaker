@@ -195,7 +195,11 @@ export function ClosureEntry({ origin, wayId, title, report, onClose, onDone }: 
             <label htmlFor={id("url")}>{CLOSURE_URL_LABEL}</label>
             <input id={id("url")} type="url" inputMode="url" value={url} aria-invalid={error?.field === "url" ? true : undefined} onChange={(event) => setUrl(event.target.value)} />
           </div>
-          <p className="hint">{CLOSURE_NOTE}</p>
+          <ul className="hint info-bullets">
+            {CLOSURE_NOTE.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
           <div className="stress-editor-buttons">
             <button type="submit" aria-disabled={sending ? true : undefined}>
               {sending ? "Sending…" : CLOSURE_SEND}

@@ -268,7 +268,7 @@ def notice_when_text(notice: Notice, now: datetime | None, future: bool) -> str:
     posted = (
         f"Posted {wz.date_text(notice.published, now)}" if notice.published else "No dates given"
     )
-    return f"{posted}; it may still apply on your ride day" if future else posted
+    return f"{posted}; may still apply on your ride day" if future else posted
 
 
 # --- DDOT's TOPS occupancy permits --------------------------------------------------
