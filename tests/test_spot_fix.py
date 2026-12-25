@@ -7,6 +7,7 @@ import io
 import json
 
 import pytest
+from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
@@ -28,10 +29,11 @@ from test_stress_edits import (  # noqa: F401  (`_columns` and `live` are fixtur
     seed_cache,
 )
 
-from core import spot_fix, stress_edits, stress_tiles, tile_cache
+from core import audit, segment_info, spot_fix, stress_edits, stress_tiles, tile_cache
 from core.management.commands import import_cloud_build
 from core.models import AuditLogEntry, Override, StressEdit
 from pipeline import overrides, writers
+from pipeline.schema import create_segment_schema, drop_segment_schema
 from routemaker import agency_lts, sidewalks
 from routemaker.stress import BESIDE_BUSY_ROAD_RULE, Stress, StressResult
 
@@ -320,15 +322,87 @@ def test_an_undo_file_from_before_a_new_map_is_refused(fix) -> None:
         fix(fix.undo_file.read_text(), undo=True)
 
 
-def test_a_cloud_build_made_before_the_fix_can_still_be_swapped_in(fix) -> None:
-    first = document(row(value=value(2, "old")))
-    fix(first, name="first.json")
-    read_at = timezone.now()
-    old = {"kind": "stress", "osm_way_id": WAY, "value": value(2, "old"), "reason": "wrong"}
-    fix(document(row(tier=4), retire=[old]))
+def not_in_a_build_from(read_at) -> list[int]:
+    """The override rows `import_cloud_build` says a build copied at `read_at` lacks."""
     later = import_cloud_build.later_overrides(read_at, panel_reapplied=True)
-    assert later == []
-    assert import_cloud_build.withdrawn_overrides(read_at, later) == []
+    return sorted(later + import_cloud_build.withdrawn_overrides(read_at, later))
+
+
+def retire(stored, way=WAY) -> list[dict]:
+    return [{"kind": "stress", "osm_way_id": way, "value": stored, "reason": "wrong"}]
+
+
+def delete_in_the_admin(fix) -> int:
+    row = Override.objects.get()
+    pk = row.pk
+    row.delete()
+    audit.record(fix.admin, "delete", "override", pk, AuditLogEntry.Outcome.ALLOWED)
+    return pk
+
+
+def test_a_cloud_build_made_before_the_fixes_can_still_be_swapped_in(fix) -> None:
+    fix(document(row(value=value(2, "old"))), name="first.json")
+    read_at = timezone.now()
+    fix(document(row(tier=4), retire=retire(value(2, "old"))))
+    assert not_in_a_build_from(read_at) == []
+    fix(document(row(value=value(5, "new")), retire=retire(value(4))), name="third.json")
+    assert not_in_a_build_from(read_at) == []
+
+
+def test_a_fixed_row_deleted_since_is_not_in_a_cloud_build(fix) -> None:
+    fix(document(row(tier=4)), name="first.json")
+    read_at = timezone.now()
+    fix(document(row(tier=4, half=True)))
+    assert not_in_a_build_from(read_at) == []
+    deleted = delete_in_the_admin(fix)
+    assert not_in_a_build_from(read_at) == [deleted]
+
+
+def test_a_row_a_fix_retired_is_told_of_once_the_fixs_own_is_deleted(fix) -> None:
+    fix(document(row(value=value(2, "old"))), name="first.json")
+    retired = Override.objects.get().pk
+    read_at = timezone.now()
+    fix(document(row(tier=4), retire=retire(value(2, "old"))))
+    delete_in_the_admin(fix)
+    assert not_in_a_build_from(read_at) == [retired]
+
+
+def test_an_undo_tells_a_cloud_build_of_the_rows_of_ways_it_left(fix) -> None:
+    """A sidewalk's row is loaded and its live level left, so no edit replays the undo."""
+    make_segment(fix.schema, 77, 1, rule=sidewalks.LAST_RESORT_RULE)
+    old = Override.objects.create(
+        kind="stress",
+        osm_way_id=77,
+        value=value(2, "old"),
+        reason="old",
+        evidence="old",
+        approved=True,
+        approved_at=timezone.now(),
+    )
+    fix(document(row(), row(77, value=value(3, "side")), retire=retire(value(2, "old"), 77)))
+    loaded = Override.objects.get(osm_way_id=77).pk
+    read_at = timezone.now()
+    fix(fix.undo_file.read_text(), undo=True)
+    assert not_in_a_build_from(read_at) == sorted([old.pk, loaded])
+
+
+def test_a_map_swapped_in_while_the_fix_waits_for_its_locks_is_the_one_fixed(
+    fix, monkeypatch
+) -> None:
+    lock = stress_edits._lock_ways
+    swaps = [True]
+
+    def swapped(ways) -> None:
+        lock(ways)
+        if swaps.pop() if swaps else False:
+            rebuild_without_the_edit(fix.schema)
+
+    monkeypatch.setattr(stress_edits, "_lock_ways", swapped)
+    fix(document(row(tier=4)))
+    assert StressEdit.objects.get().applied_to == stress_edits.live_oid(fix.schema)
+    swaps.append(True)
+    with pytest.raises(CommandError, match="new map"):
+        fix(fix.undo_file.read_text(), undo=True)
 
 
 RATING = agency_lts.AgencyRating("mdot-sha", 4)
@@ -344,6 +418,15 @@ BASES = {
         formula_rule=RULE,
     ),
     "avoid": StressResult(Stress.AVOID, "legal but avoid"),
+    "rated 5": StressResult(
+        Stress.LTS4,
+        "Montgomery County",
+        half=True,
+        agency_ratings=(agency_lts.AgencyRating("moco", 5.0), RATING),
+        formula_tier=Stress.LTS2,
+        formula_rule="another rule",
+        formula_half=True,
+    ),
 }
 VALUES = {
     "up": value(5),
@@ -382,3 +465,164 @@ def test_a_fixed_row_is_the_row_the_build_writes(fix, segment_schemas, base, cha
     for each in (built, fixed):
         each.pop("id"), each.pop("osm_way_id")
     assert fixed == built
+
+
+LINE = [(LON, LAT), (LON + 0.002, LAT)]
+
+
+def with_row(base: StressResult, stored: dict | None) -> StressResult:
+    held = {60: base}
+    if stored is not None:
+        overrides.apply_stress(held, [overrides.Override("stress", 60, stored)])
+    return held[60]
+
+
+def swap_in(schema, result: StressResult, pieces: int = 1) -> None:
+    """The live map replaced by another, with way 60 as the build writes `result`."""
+    staging = settings.SEGMENT_SCHEMA_STAGING
+    for each in (schema, staging):
+        drop_segment_schema(each)
+        create_segment_schema(each)
+    segment_info.forget_columns()
+    writers.write_segments(
+        staging, [writers.segment_row(60, n, LINE, result) for n in range(pieces)]
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(f"INSERT INTO {schema}.segment SELECT * FROM {staging}.segment")
+
+
+def on_the_map(schema) -> list[dict]:
+    columns = [c for c in segment_info.live_columns(schema) if c not in ("id", "osm_way_id")]
+    return list(stress_edits.read_rows(schema, sorted(columns), [60]).values())
+
+
+@pytest.mark.parametrize("base", BASES)
+@pytest.mark.parametrize("changed", VALUES)
+def test_a_fix_replayed_on_another_map_is_the_row_that_map_would_have(fix, base, changed) -> None:
+    """The new map's own agencies, formula and level stand under the row, not the old map's."""
+    if changed == "floor met":  # on no live row, so no edit to replay
+        old = StressResult(Stress.LTS1, RULE)
+        stored = value(1, half=True, at_least=True)
+    else:
+        old, stored = BASES["plain"], VALUES[changed]
+    swap_in(fix.schema, old)
+    fix(document(row(60, value=stored)))
+    assert StressEdit.objects.exists()
+    new = BASES[base]
+    swap_in(fix.schema, with_row(new, stored), pieces=2)
+    wanted = on_the_map(fix.schema)
+    swap_in(fix.schema, new, pieces=2)
+    stress_edits.reapply_since(None)
+    assert on_the_map(fix.schema) == wanted
+    assert stress_edits.reapply_since(None) == 0
+
+
+@pytest.mark.parametrize("base", BASES)
+@pytest.mark.parametrize("before", [None, "down", "hidden"])
+@pytest.mark.parametrize("built", ["before", "between"])
+def test_an_undo_replayed_on_another_map_is_the_row_that_map_would_have(
+    fix, base, before, built
+) -> None:
+    new, fixed = BASES[base], value(4, half=True, at_least=base == "plain")
+    first = VALUES.get(before)
+    swap_in(fix.schema, with_row(new, first))
+    if first:
+        Override.objects.create(
+            kind="stress",
+            osm_way_id=60,
+            value=first,
+            reason="old",
+            evidence="old",
+            approved=True,
+            approved_at=timezone.now(),
+        )
+    if first == VALUES["hidden"]:
+        fixed = value(4, half=True)
+    text = document(row(60, value=fixed), **({"retire": retire(first, 60)} if first else {}))
+    fix(text)
+    if not StressEdit.objects.exists():
+        pytest.skip("the fix changed nothing here")
+    fix(fix.undo_file.read_text(), undo=True)
+    swap_in(fix.schema, with_row(new, first))
+    wanted = on_the_map(fix.schema)
+    if built == "between":
+        swap_in(fix.schema, with_row(new, fixed))
+    stress_edits.reapply_since(None)
+    assert on_the_map(fix.schema) == wanted
+
+
+def test_a_rollback_to_the_map_a_fix_was_made_on_puts_it_back_exactly(fix) -> None:
+    swap_in(fix.schema, BASES["rated"])
+    fix(document(row(60, value=VALUES["down"])))
+    fixed = on_the_map(fix.schema)
+    made = StressEdit.objects.get()
+    stress_edits.write_rows(fix.schema, made.before)
+    assert on_the_map(fix.schema) != fixed
+    stress_edits.after_rollback()
+    assert on_the_map(fix.schema) == fixed
+
+
+@pytest.mark.parametrize(("level", "after"), [(2, 4), (5, 5)])
+def test_a_floor_a_new_map_cannot_work_out_only_ever_raises(fix, caplog, level, after) -> None:
+    """The new map set the level by a step the build takes after the override rows."""
+    swap_in(fix.schema, BASES["plain"])
+    fix(document(row(60, value=value(4, at_least=True))))
+    swap_in(
+        fix.schema, StressResult(Stress(level), BESIDE_BUSY_ROAD_RULE, agency_ratings=(RATING,))
+    )
+    stress_edits.reapply_since(None)
+    (found,) = on_the_map(fix.schema)
+    assert found["stress_tier"] == after
+    assert json.loads(found["stress_ratings"])["agencies"][0]["level"] == 4
+    assert "later step of the build" in caplog.text
+
+
+def test_an_undo_never_lowers_a_map_that_was_built_without_the_fix(fix) -> None:
+    floor = value(3, "old", at_least=True)
+    swap_in(fix.schema, StressResult(Stress.LTS3, RULE))
+    Override.objects.create(
+        kind="stress",
+        osm_way_id=60,
+        value=floor,
+        reason="old",
+        evidence="old",
+        approved=True,
+        approved_at=timezone.now(),
+    )
+    fix(document(row(60), retire=retire(floor, 60)))
+    fix(fix.undo_file.read_text(), undo=True)
+    swap_in(fix.schema, StressResult(Stress.AVOID, BESIDE_BUSY_ROAD_RULE))
+    built = on_the_map(fix.schema)
+    stress_edits.reapply_since(None)
+    assert on_the_map(fix.schema) == built
+
+
+def test_an_undone_hidden_floor_goes_back_to_the_old_level(fix) -> None:
+    hidden = value(4, at_least=True, visibility="hidden")
+    swap_in(fix.schema, BASES["plain"])
+    fix(document(row(60, value=hidden)))
+    fix(fix.undo_file.read_text(), undo=True)
+    swap_in(fix.schema, with_row(BASES["plain"], hidden))
+    stress_edits.reapply_since(None)
+    (found,) = on_the_map(fix.schema)
+    assert (found["stress_tier"], found["stress_adjustment_id"]) == (3, None)
+
+
+def test_a_row_edited_past_reading_does_not_stop_the_other_replays(fix) -> None:
+    fix(document(row(tier=4), row(OTHER_WAY, tier=4)))
+    Override.objects.filter(osm_way_id=WAY).update(value={"tier": 9})
+    rebuild_without_the_edit(fix.schema)
+    assert stress_edits.reapply_since(None) == 2
+    assert live_row(fix.schema, OTHER_WAY)["stress_tier"] == 4
+
+
+def test_the_panels_undo_over_a_fix_replays_the_fix_as_the_new_map_has_it(fix) -> None:
+    floor = value(4, at_least=True)
+    fix(document(row(value=floor)))
+    made = edit(fix.schema, fix.admin, 2).edit
+    stress_edits.undo(fix.admin, made.pk)
+    rebuild_without_the_edit(fix.schema)
+    with connection.cursor() as cursor:
+        cursor.execute(f"UPDATE {fix.schema}.segment SET stress_tier = 5 WHERE osm_way_id = {WAY}")
+    stress_edits.reapply_since(None)
+    assert live_row(fix.schema)["stress_tier"] == 5

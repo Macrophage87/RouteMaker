@@ -1,7 +1,8 @@
 """`manage.py spot_fix` - correct the levels of some roads on the live map from an override file,
 without a build (`core.spot_fix`; docs/OPERATIONS.md, "A mistake found in a finished map").
 
-Dry unless --confirm. Run it in the rebuild service, which has the directory the undo file goes in:
+Dry unless --confirm. At home, in the rebuild service, which has the undo file's folder (on the
+beta, in the worker with --undo-file; the docs give the command):
 
     docker compose exec -T rebuild ./manage.py spot_fix - --actor <discord user id> < FILE.json
     docker compose exec -T rebuild ./manage.py spot_fix - --actor <id> --confirm < FILE.json

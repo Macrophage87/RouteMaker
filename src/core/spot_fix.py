@@ -1,23 +1,14 @@
-"""Correct the levels of some roads on the finished, live map from an override file.
-
-`manage.py spot_fix FILE` takes a file `load_overrides` takes, loads its rows as that command
-does, and gives the live rows of just those ways what the next build would give them, by the
-build's own code (`pipeline.overrides.apply_stress`, then `pipeline.writers`' columns). One
-transaction holds the override rows, the live rows, one `StressEdit` (which a later promotion or
-rollback replays, `stress_edits.reapply_since`), the audit entries and the tile refresh.
-
-The dry run is the same work rolled back, so what it prints is what would happen.
-
-What it does not touch, and docs/OPERATIONS.md says: the routers' graphs (they price the roads as
-they were built), other ways whose level the build takes from these, the ride layer and
-zoomed-out marks, the phone's offline network, who may ride a way, and traffic counts.
+"""Correct the levels of some roads on the live map from an override file (`manage.py spot_fix`),
+by the build's own code, in one transaction with an undo file. What it does, leaves and refuses:
+docs/OPERATIONS.md, "A mistake found in a finished map: stop, or spot fix".
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from io import StringIO
 from pathlib import Path
@@ -34,6 +25,8 @@ from routemaker.stress import BESIDE_BUSY_ROAD_RULE, Stress, StressResult
 from . import audit, segment_info, stress_edits
 from .models import AuditLogEntry, Override, StressEdit
 
+logger = logging.getLogger(__name__)
+
 # More ways than this is a build to stop, not to fix. Our default, unmeasured.
 MAX_WAYS = 500
 METRES_PER_MILE = 1609.344
@@ -43,6 +36,8 @@ UNDO_KIND = "spot_fix undo"
 SIDEWALK_RULES = (sidewalks.RULE, sidewalks.LAST_RESORT_RULE)
 SIDEWALK_COLUMNS = ("sidepath_name", "is_trail_class", "map_class")
 AFTER_ROWS_RULES = (BESIDE_BUSY_ROAD_RULE, "closed to motor traffic: an off-road path")
+# The rule of a way whose override row was taken off, where no map at hand says it.
+UNKNOWN_RULE = "classifier (its rule is written by the next map build)"
 
 
 class Refused(Exception):
@@ -90,6 +85,9 @@ def state_of(row: dict, value: dict) -> dict | str:
     """The columns the build gives this live row under an override row's `value`, or why the
     live map cannot say (`Report.left`)."""
     way = 0  # any key: one way at a time
+    problem = overrides.stress_value_problem(value)
+    if problem:
+        return f"its override row was changed by hand and cannot be read: {problem}"
     rule = str(row[stress_edits.RULE_COLUMN] or "")
     if (
         rule in SIDEWALK_RULES
@@ -104,6 +102,8 @@ def state_of(row: dict, value: dict) -> dict | str:
     level = agency_lts.row_level(value["adjustment_id"], raw)
     held = _held(row)
     formula = held.get("formula")
+    if value.get("half") and stress_edits.HALF_COLUMN not in row:
+        return "the live map has no half steps yet (add_stress_half_column)"
     if base is None:
         if (
             row.get("stress_adjustment_id") == value["adjustment_id"]
@@ -115,26 +115,41 @@ def state_of(row: dict, value: dict) -> dict | str:
     if floor and not adjusted and rule.startswith(AFTER_ROWS_RULES):
         return "its level was set by a later step of the build, which a floor comes before"
     before = value["tier"] if base is None else base
-    results = {
-        way: StressResult(
-            tier=Stress(int(before)),
-            half=before != int(before),
-            rule=stress_edits.FLOOR_MET_RULE if adjusted else rule,
-            unsmoothed_tier=row.get("stress_unsmoothed_tier"),
-            formula_tier=None if formula is None else Stress(formula),
-            formula_rule=held.get("formula_rule"),
-            formula_half=held.get("formula_half") is True,
-            agency_ratings=tuple(
-                agency_lts.AgencyRating(r["agency"], r["level"], r.get("read_as"), r.get("note"))
-                for r in held.get("agencies", ())
-            ),
-        )
-    }
+    results = {way: _result(row, before, stress_edits.FLOOR_MET_RULE if adjusted else rule)}
     value = value if floor or not value.get("at_least") else {**value, "at_least": False}
     overrides.apply_stress(results, [overrides.Override("stress", way, value)])
-    result = results[way]
+    state = _columns_of(results[way])
+    if base is None:
+        # What the hidden row replaced is not known, so nothing is said of it.
+        for column in ("stress_computed_tier", "stress_computed_half"):
+            state[column] = None
+        state["stress_adjustment_direction"] = None
+    return {column: v for column, v in state.items() if column in row}
+
+
+def _result(row: dict, step: float, rule: str) -> StressResult:
+    """The way as the build held it with no override row: at `step`, with the row's ratings."""
+    held = _held(row)
+    formula = held.get("formula")
+    return StressResult(
+        tier=Stress(int(step)),
+        half=step != int(step),
+        rule=rule,
+        unsmoothed_tier=row.get("stress_unsmoothed_tier"),
+        formula_tier=None if formula is None else Stress(formula),
+        formula_rule=held.get("formula_rule"),
+        formula_half=held.get("formula_half") is True,
+        agency_ratings=tuple(
+            agency_lts.AgencyRating(r["agency"], r["level"], r.get("read_as"), r.get("note"))
+            for r in held.get("agencies", ())
+        ),
+    )
+
+
+def _columns_of(result: StressResult) -> dict:
+    """The columns the build writes for `result`."""
     names = [c for c in stress_edits.ADJUSTMENT_COLUMNS if c != "stress_computed_half"]
-    state = {
+    return {
         stress_edits.TIER_COLUMN: int(result.tier),
         stress_edits.RULE_COLUMN: result.rule,
         stress_edits.HALF_COLUMN: writers._half(result),
@@ -144,12 +159,93 @@ def state_of(row: dict, value: dict) -> dict | str:
         "stress_ratings": writers._ratings_json(result),
         "walkers": writers._walkers(result),
     }
+
+
+# --- The same on a map swapped in since ----------------------------------------------
+
+
+def _live_row(way: int) -> Override | None:
+    return next(iter(stress_edits._live_overrides([way])), None)
+
+
+def stands(edit: StressEdit, way: int) -> bool:
+    """Whether the way's live override row, or its having none, is what the edit left."""
+    row = _live_row(way)
+    return (row and row.pk) == next(p["override"] for p in edit.override_rows if p["way"] == way)
+
+
+def _piece(states: dict, way: int, key: str) -> dict:
+    """The way's piece `key`, or its first where another map cut it into fewer."""
+    return states.get(key) or next(v for k, v in states.items() if k.startswith(f"{way}:"))
+
+
+def replay(schema: str, edit: StressEdit, way: int) -> dict:
+    """{"way:ordinal": state} that gives the way what a build with its live override row writes,
+    on a map a spot fix (or its undo) was not made on (`stress_edits.reapply_since`)."""
+    live = stress_edits.read_rows(schema, _read_columns(schema), [way], lock=True)
+    pinned = _live_row(way)
+    states = {}
+    for key, row in live.items():
+        made = _piece(edit.after, way, key)
+        state = state_of(row, pinned.value) if pinned else _without_row(row, made)
+        if isinstance(state, str):
+            # As it was made on the old map, but only where that raises the road, or takes off
+            # an undone fix's row that this map was built with.
+            if edit.action == StressEdit.Action.UNDO:
+                fixed = _piece(edit.before, way, key).get("stress_adjustment_id")
+                carry = fixed is not None and row.get("stress_adjustment_id") == fixed
+            else:
+                carry = stress_edits.current_step(made) > stress_edits.current_step(row)
+            logger.warning(
+                "spot fix %s on way %s, on a new map: %s; %s",
+                edit.pk,
+                way,
+                state,
+                "its level is the old map's" if carry else "left as the map has it",
+            )
+            if not carry:
+                continue
+            state = _carried(row, made)
+        states[key] = state
+    return states
+
+
+def _without_row(row: dict, made: dict) -> dict | str:
+    """The columns of a way whose override row an undo took off."""
+    if not stress_edits.is_adjusted(row):
+        return {"walkers": None} if "walkers" in row else {}
+    base = stress_edits.classifier_step(row)
     if base is None:
-        # What the hidden row replaced is not known, so nothing is said of it.
-        for column in ("stress_computed_tier", "stress_computed_half"):
-            state[column] = None
-        state["stress_adjustment_direction"] = None
-    return {column: v for column, v in state.items() if column in row}
+        return "the row taken off hides the level the road had before it"
+    same = base == stress_edits.current_step(made)
+    result = _result(row, base, made[stress_edits.RULE_COLUMN] if same else UNKNOWN_RULE)
+    if same:
+        result = replace(result, unsmoothed_tier=made.get("stress_unsmoothed_tier"))
+    return {column: v for column, v in _columns_of(result).items() if column in row}
+
+
+def _carried(row: dict, made: dict) -> dict:
+    """`made` on another map's row, which keeps its own agencies' and formula's ratings."""
+    state = {c: v for c, v in made.items() if c in row and c != "stress_ratings"}
+    held = _held(row)
+    if held:
+        held.pop("override", None)
+        adjustment = made.get("stress_adjustment_id")
+        if adjustment is None:
+            held["used"] = _held(made).get("used", agency_lts.FORMULA_USED)
+        else:
+            used = agency_lts.adjustment_source(adjustment)
+            level = stress_edits.current_step(made)
+            held |= {
+                "used": used,
+                "override": {
+                    "source": used,
+                    "name": agency_lts.source_name(used),
+                    "level": level,
+                },
+            }
+        state["stress_ratings"] = json.dumps(held)
+    return state
 
 
 # --- The override rows, for the undo file --------------------------------------------
@@ -197,6 +293,39 @@ def _restore(before: list[dict], after: list[dict], links: list[list]) -> None:
         apps.get_model(label).objects.filter(pk=pk).update(**{attname: target})
 
 
+def _record_restored(actor, label: str, rows_now: list[dict], before: list[dict]) -> None:
+    """An audit entry for each override row the undo took off or put back, as every other change
+    of one has: a cloud build that copied the rows between the fix and its undo is told by them
+    (`import_cloud_build.withdrawn_overrides`, which takes `add` for a row no copy held, so a
+    row put back is a `change`)."""
+    from .management.commands.load_access_overrides import LEVEL_UNCHANGED, level_change
+
+    was, back = {r["id"]: r for r in rows_now}, {r["id"]: r for r in before}
+    for pk in sorted(was.keys() | back.keys()):
+        old, new = was.get(pk), back.get(pk)
+        if old == new:
+            continue
+        if new is None:
+            action, what = "delete", f"taken off; {json.dumps(old['value'])}"
+        elif old is None:
+            action, what = "change", f"put back; {json.dumps(new['value'])}"
+        else:
+            action = "change"
+            what = (
+                f"value, reason, evidence; {json.dumps(old['value'])} -> "
+                f"{json.dumps(new['value'])}; "
+                f"{level_change(old['value'], new['value']) or LEVEL_UNCHANGED}"
+            )
+        audit.record(
+            actor,
+            action,
+            "override",
+            pk,
+            AuditLogEntry.Outcome.ALLOWED,
+            detail=f"way {(new or old)['osm_way_id']}; {what}; spot_fix undo of {label}",
+        )
+
+
 # --- Reading the file and the live table ---------------------------------------------
 
 
@@ -228,7 +357,14 @@ def _parsed(label: str, text: str) -> list[dict]:
     return rows
 
 
+def _read_columns(schema: str) -> list[str]:
+    have = segment_info.live_columns(schema)
+    columns = stress_edits.spot_fix_columns(schema)
+    return [*columns, *(c for c in SIDEWALK_COLUMNS if c in have)]
+
+
 def _live() -> tuple[str, int, list[str]]:
+    """The live map now: read it once the ways are locked, or a swap can come between."""
     schema = stress_edits.live_schema()
     oid = stress_edits.live_oid(schema)
     columns = stress_edits.spot_fix_columns(schema)
@@ -247,6 +383,17 @@ def _miles(schema: str, ways: list[int]) -> dict[int, float]:
         return {int(way): metres / METRES_PER_MILE for way, metres in cursor.fetchall()}
 
 
+def _roads(schema: str, ways: list[int], old: dict, new: dict) -> list[Road]:
+    """Each way with its highest piece's level in `old` and, for the same pieces, in `new`."""
+    miles = _miles(schema, ways)
+    roads = []
+    for way in ways:
+        keys = [k for k in old if k.startswith(f"{way}:")]
+        levels = (max(stress_edits.current_step(rows[k]) for k in keys) for rows in (old, new))
+        roads.append(Road(way, miles[way], *levels))
+    return roads
+
+
 def _asked_for(live: dict, row: dict) -> bool:
     """Whether the way's live override row is the one the file asks for."""
     from .management.commands.load_access_overrides import same_value
@@ -256,7 +403,7 @@ def _asked_for(live: dict, row: dict) -> bool:
     return same_value(live, row["value"])
 
 
-def _new_states(rows: list[dict], live: dict, columns: list[str], report: Report) -> dict:
+def _new_states(rows: list[dict], live: dict, report: Report) -> dict:
     """{"way:ordinal": state} of the live rows that differ from what the build would give."""
     way_rows: dict[int, dict] = {}
     for key, row in live.items():
@@ -275,12 +422,6 @@ def _new_states(rows: list[dict], live: dict, columns: list[str], report: Report
             continue
         states = {k: state_of(r, pinned[way].value) for k, r in way_rows[way].items()}
         why = next((s for s in states.values() if isinstance(s, str)), None)
-        if (
-            why is None
-            and pinned[way].value.get("half")
-            and stress_edits.HALF_COLUMN not in columns
-        ):
-            why = "the live map has no half steps yet (add_stress_half_column)"
         if why is not None:
             report.left[way] = why
             continue
@@ -295,8 +436,9 @@ def default_undo_file(now: datetime) -> Path:
     work = Path(settings.REBUILD_WORK_DIR)
     if not work.is_dir():
         raise Refused(
-            f"there is no {work} in this container to keep the undo file in: run it in the "
-            "rebuild service, or give --undo-file"
+            f"there is no {work} here to keep the undo file in. At home, run it in the rebuild "
+            "service; on the beta, in the worker with --undo-file "
+            "/data/backups/spot-fix-<date>.json (never in the api, whose folder is on the web)"
         )
     return work / "spot-fix" / f"{now.astimezone(UTC):%Y%m%dT%H%M%S%fZ}.json"
 
@@ -324,36 +466,25 @@ def run(
 
     rows = _parsed(label, text)
     actor = resolve_actor(actor_id, attempt=confirm)
-    schema, oid, columns = _live()
-    have = segment_info.live_columns(schema)
-    read = [*columns, *(c for c in SIDEWALK_COLUMNS if c in have)]
     ways = sorted(row["osm_way_id"] for row in rows)
     report = Report()
     written: Path | None = None
     try:
         with transaction.atomic():
             stress_edits._lock_ways(ways)
+            schema, oid, _columns = _live()
+            read = _read_columns(schema)
             rows_before = _snapshot(ways)
             links = _links(rows_before)
             live = stress_edits.read_rows(schema, read, ways, lock=True)
             Loader(stdout=StringIO()).load(label, text, actor_id, True)
             rows_after = _snapshot(ways)
             report.rows_changed = rows_after != rows_before
-            after = _new_states(rows, live, columns, report)
+            after = _new_states(rows, live, report)
             stress_edits.write_rows(schema, after)
             now_live = stress_edits.read_rows(schema, read, ways)
             changed = sorted({int(k.split(":")[0]) for k in after if now_live[k] != live[k]})
-            miles = _miles(schema, changed)
-            for way in changed:
-                keys = [k for k in after if k.startswith(f"{way}:")]
-                report.roads.append(
-                    Road(
-                        way,
-                        miles[way],
-                        max(stress_edits.current_step(live[k]) for k in keys),
-                        max(stress_edits.current_step(now_live[k]) for k in keys),
-                    )
-                )
+            report.roads = _roads(schema, changed, {k: live[k] for k in after}, now_live)
             if not confirm or report.nothing:
                 raise _Rollback
             mine = [k for k in after if int(k.split(":")[0]) in set(changed)]
@@ -435,37 +566,27 @@ def undo(text: str, actor_id: int, *, confirm: bool) -> Report:
     if not isinstance(saved, dict) or saved.get("kind") != UNDO_KIND or saved.get("version") != 1:
         raise Refused("that is not an undo file")
     actor = resolve_actor(actor_id, attempt=confirm)
-    schema, oid, columns = _live()
-    if oid != saved["table"]:
-        raise Refused(
-            "a new map was swapped in since, built from the file's rows or with them applied "
-            "again: make a new file with the levels you want"
-        )
     ways = [int(w) for w in saved["ways"]]
     before, after = saved["live_before"], saved["live_after"]
     report = Report(rows_changed=True)
     try:
         with transaction.atomic():
             stress_edits._lock_ways(ways)
+            schema, oid, columns = _live()
+            if oid != saved["table"]:
+                raise Refused(
+                    "a new map was swapped in since: make a new file with the levels you want"
+                )
             live = stress_edits.read_rows(schema, columns, ways, lock=True)
             held = {k: {c: live.get(k, {}).get(c) for c in after[k]} for k in after}
             rows_now = _snapshot(ways)
             if held != after or rows_now != saved["overrides_after"]:
                 raise Refused("some of these roads were changed since, so nothing was undone")
             _restore(saved["overrides_before"], rows_now, saved["links"])
+            _record_restored(actor, saved["file"], rows_now, saved["overrides_before"])
             stress_edits.write_rows(schema, before)
             changed = sorted({int(k.split(":")[0]) for k in before})
-            miles = _miles(schema, changed)
-            for way in changed:
-                keys = [k for k in before if k.startswith(f"{way}:")]
-                report.roads.append(
-                    Road(
-                        way,
-                        miles[way],
-                        max(stress_edits.current_step(after[k]) for k in keys),
-                        max(stress_edits.current_step(before[k]) for k in keys),
-                    )
-                )
+            report.roads = _roads(schema, changed, after, before)
             if not confirm:
                 raise _Rollback
             if changed:

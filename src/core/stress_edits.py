@@ -1253,9 +1253,14 @@ def reapply_since(since: datetime | None) -> int:
     In order, from each edit's `after`, so a change and a later undo of it both replay and the
     way ends where it should. Only the ways whose override row is still live are replayed
     (`replayable_ways`): an edit whose row was since deleted or replaced is not brought back.
+    A spot fix is worked out again for a table it was not made on (`spot_fix.replay`), from the
+    way's live override row, and the way's other edits are then left out: each holds that way
+    as an older map had it.
     Idempotent: a row already in the edit's state is left alone, so running it twice does
     nothing the second time. Returns the number of rows it changed.
     """
+    from . import spot_fix  # it imports this module
+
     schema = live_schema()
     oid = live_oid(schema)
     if oid is None or not edit_columns(schema):
@@ -1263,19 +1268,33 @@ def reapply_since(since: datetime | None) -> int:
     edits = StressEdit.objects.all() if since is None else StressEdit.objects.filter(at__gt=since)
     changed_ways: set[int] = set()
     total = 0
+    spot_fixes: dict[int, StressEdit] = {}  # by way, the last one
+    others: list[tuple[StressEdit, set[int]]] = []
+
+    def write(edit: StressEdit, ways: set[int], state: dict) -> None:
+        nonlocal total
+        changed = write_rows(schema, state) if state else 0
+        if changed:
+            total += changed
+            changed_ways.update(ways)
+            if oid not in edit.reapplied_to and oid != edit.applied_to:
+                edit.reapplied_to = [*edit.reapplied_to, oid]
+                edit.save(update_fields=["reapplied_to"])
+
     with transaction.atomic():
         for edit in edits.order_by("id"):
             _lock_ways([int(w) for w in edit.osm_way_ids])
             live = replayable_ways(edit)
-            state = {k: v for k, v in edit.after.items() if int(k.split(":")[0]) in live}
-            changed = write_rows(schema, state) if state else 0
-            if changed:
-                total += changed
-                changed_ways.update(live)
-                if oid not in edit.reapplied_to and oid != edit.applied_to:
-                    StressEdit.objects.filter(pk=edit.pk).update(
-                        reapplied_to=[*edit.reapplied_to, oid]
-                    )
+            if is_spot_fix(edit) and edit.applied_to != oid:
+                spot_fixes.update(dict.fromkeys(live, edit))
+            else:
+                others.append((edit, live))
+        spot_fixes = {w: edit for w, edit in spot_fixes.items() if spot_fix.stands(edit, w)}
+        for edit, live in others:
+            ways = live - spot_fixes.keys()
+            write(edit, ways, {k: v for k, v in edit.after.items() if int(k.split(":")[0]) in ways})
+        for way, edit in sorted(spot_fixes.items()):
+            write(edit, {way}, spot_fix.replay(schema, edit, way))
         if changed_ways:
             bump_generation(schema, sorted(changed_ways))
     return total
