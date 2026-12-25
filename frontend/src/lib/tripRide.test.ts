@@ -34,3 +34,22 @@ test("a bike taken elsewhere, ridden along the line, still ends the walk", () =>
   for (let s = 0; s < 30; s += 1) state = tripStep(model, trip, state, { point: at(300 + s * 4.5), accuracyM: 6, at: s * 1000 } as RideFix, "full").state;
   assert.ok(!state.walking);
 });
+
+test("a slow rider who skipped the dock (6.3 mph, under a riding pace) ends the walk within half a minute", () => {
+  const route = bikeshareRoute();
+  const trip = rideTripOf(route, [at(0, -80), at(2000, -300)])!;
+  const model = rideModel(route);
+  let state = tripRideStart(trip);
+  let s = 0;
+  for (; s < 60 && state.walking; s += 1) state = tripStep(model, trip, state, { point: at(300 + s * 2.8), accuracyM: 6, at: s * 1000 } as RideFix, "full").state;
+  assert.ok(!state.walking && s <= 30, `${s} s`);
+});
+
+test("walking on along the line past the dock, not riding, stays a walk", () => {
+  const route = bikeshareRoute();
+  const trip = rideTripOf(route, [at(0, -80), at(2000, -300)])!;
+  const model = rideModel(route);
+  let state = tripRideStart(trip);
+  for (let s = 0; s < 120; s += 1) state = tripStep(model, trip, state, { point: at(300 + s * 1.4), accuracyM: 6, at: s * 1000 } as RideFix, "full").state;
+  assert.ok(state.walking);
+});

@@ -136,7 +136,12 @@ export interface TripRide {
   trainAhead?: boolean;
   /** While aboard: the first of the good fixes in a row at the line's start or along the line (`offBoard`). */
   reachedFrom?: { point: LonLat; at: number } | null;
+  /** Walking to a share bike's dock, on the line well past it: where along it and when, taken afresh every SLOW_MS. */
+  slowFrom?: { m: number; at: number } | null;
 }
+/** A slow rider who skipped the dock: on along the line for SLOW_RIDE_MS at OFF_DOCK_MS on average. Our defaults, unmeasured. */
+const SLOW_RIDE_MS = 25_000;
+const SLOW_MS = 60_000;
 
 /**
  * Off a train still counted as ridden (its last stop never seen: an exit away from it, or off a stop early): stayed at
@@ -192,7 +197,10 @@ export function tripStep(
     // Walking to a share bike's dock, the new line may pass the rider first: only a riding pace is a bike taken elsewhere.
     const walked = s.walk?.progressM ?? null;
     const toDock = share && !!trip?.shareDocks && !s.trainAhead;
-    const reached = riding || (toDock ? good && atStart(approach, fix, walked) : approachReached(model, approach, fix, walked));
+    const onM = toDock && good && !onTrain(pace) ? alongLine(model, fix) : null;
+    const slowFrom = !good ? (s.slowFrom ?? null) : onM === null || onM < WINDOW_AHEAD_M ? null : s.slowFrom && fix.at - s.slowFrom.at <= SLOW_MS ? s.slowFrom : { m: onM, at: fix.at };
+    const slow = !!slowFrom && onM !== null && fix.at - slowFrom.at >= SLOW_RIDE_MS && onM - slowFrom.m >= (OFF_DOCK_MS * (fix.at - slowFrom.at)) / 1000;
+    const reached = riding || slow || (toDock ? good && atStart(approach, fix, walked) : approachReached(model, approach, fix, walked));
     const reachedFrom = !s.aboard || (good && !reached) ? null : (s.reachedFrom ?? (reached ? { point: fix.point, at: fix.at } : null));
     if (!reached || (s.aboard && !(reachedFrom && offBoard(approach, reachedFrom, fix)))) {
       if (good && !walkSaid) {
@@ -202,7 +210,7 @@ export function tripStep(
       const ride = { ...s.ride, fix, goodFix: good ? fix : s.ride.goodFix };
       // The walk's turns, said as a ride's are (lib/walkCues.ts), where the plan routed it.
       const turns = approach.walk ? walkStep(approach.walk, s.walk ?? walkStart(), fix, level) : null;
-      return { state: { ride, walking: true, walkSaid, lastGood, walk: turns?.state ?? s.walk ?? null, reachedFrom, pace }, events: turns?.events ?? [], notes };
+      return { state: { ride, walking: true, walkSaid, lastGood, walk: turns?.state ?? s.walk ?? null, reachedFrom, slowFrom, pace }, events: turns?.events ?? [], notes };
     }
     const here = !riding && atStart(approach, fix, walked);
     if (here || !share) notes.push(approach.reached);
