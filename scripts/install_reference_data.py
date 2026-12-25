@@ -457,12 +457,16 @@ def _penndot_carriageway(properties) -> tuple[str, str, float] | None:
 
 
 def _wvdoh_carriageway(properties) -> tuple[str, str, float] | None:
+    """A WVDOH carriageway count's route, direction and year: both directions' records hold
+    the road's count both ways, so what the other one tells `wvdoh_count` is whether it is
+    the newer count of the road."""
     from routemaker import agency_roads
 
     route = agency_roads.wvdoh_carriageway(properties)
-    if route is None or not agency_roads.wvdoh_count(properties):
+    counted = agency_roads.wvdoh_count(properties)
+    if route is None or not counted or counted[1] is None:
         return None
-    return route[0], route[1], float(properties["AADT"])
+    return route[0], route[1], float(counted[1])
 
 
 def penndot_opposite_counts(
@@ -568,9 +572,11 @@ def volume_rows(
             if line != [(x, y) for x, y, *_ in g.coords]
         )
         print(f"  {volume}: {shortened} Maryland sections cut at a busy junction")
-    # Agencies whose rows carry their own count and year (`agency_roads`): PennDOT's and
-    # WVDOH's a carriageway's one direction, added to the other carriageway's (found by
-    # `penndot_opposite_counts`); DelDOT's both ways already, grown from the year last counted.
+    # Agencies whose rows carry their own count and year (`agency_roads`): PennDOT's a
+    # carriageway's one direction, added to the other carriageway's (found by
+    # `penndot_opposite_counts`); WVDOH's both ways already, a carriageway's left out where
+    # the other direction's record beside it is newer (the same pairing, by year); DelDOT's
+    # both ways already, grown from the year last counted.
     counted = {
         "penndot": (agency_roads.penndot_count, _penndot_carriageway),
         "wvdoh": (agency_roads.wvdoh_count, _wvdoh_carriageway),
