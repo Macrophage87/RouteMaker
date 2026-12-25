@@ -145,19 +145,25 @@ def test_speeds_that_differ_are_listed_with_who_gives_them_and_how_old_each_sour
             way(1, east(0), facts=known, tags=tags),
             way(2, east(5), "G0000002", facts=law),
             way(3, east(9), "G0000003", facts=known),
+            way(4, east(13), "G0000004", facts=law, tags={**tags, "maxspeed": "50 km/h"}),
         ],
         [
             {"source": "City", "line": east(0), "speed_mph": 25},
             {"source": "City", "line": east(5), "speed_mph": 35},
             {"source": "City", "line": east(9), "speed_mph": 30},
+            {"source": "City", "line": east(13), "speed_mph": 25},
             {"source": "City", "dated": "signs surveyed 2024"},
             {"source": "penndot", "dated": "2026"},
+            {"source": "OpenStreetMap", "dated": "edited any time"},
             {"source": "Elsewhere", "dated": "2001"},
         ],
     )
-    differ, default, agree = groups
+    differ, default, agree, metric = groups
+    assert metric["speeds_differ"] == {"25": ["City"], "31": ["OpenStreetMap"]}
     assert differ["speeds_differ"] == {"25": ["City", "OpenStreetMap"], "30": ["penndot"]}
-    assert differ["dated"] == {"City": "signs surveyed 2024", "penndot": "2026"}
+    assert differ["dated"] == {
+        "City": "signs surveyed 2024", "OpenStreetMap": "edited any time", "penndot": "2026"
+    }  # fmt: skip
     assert "speeds_differ" not in default and default["dated"] == {"City": "signs surveyed 2024"}
     assert "speeds_differ" not in agree
 

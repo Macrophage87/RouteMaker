@@ -28,7 +28,7 @@ the road fits, and use a half step when it sits between two.
 Travel speed, traffic volume, through lanes each way, bike facility, shoulder, and town or country.
 Prefer what was measured on this road, then dated project records, agency data fields, map tags, the
 legal default speed, and last inference from class, surroundings and a web check of what the road
-serves. Posted and statutory speeds are legal limits, not how fast traffic moves.
+serves (where posted speeds differ, see `speeds_differ` below). Posted and statutory speeds are legal limits, not how fast traffic moves.
 
 ## What counts as a miss
 
@@ -176,9 +176,9 @@ the load is added (docs/stress/overrides.md, `walkers`).
   this road's means the record may be another road's. `on_ways`: how many of the group's ways have it.
   `width_ft` is curb to curb, parking and bike lanes included; `speed_85th_mph` is the measured speed
   85% of drivers keep under.
-- `speeds_differ` lists who gives each posted speed. No source is right by default, the state's
-  included: weigh which fits the road and is newer, and say in `why` that sources differ. `dated` is
-  how old each source is; a file's edit date is not when the limits were checked.
+- `speeds_differ` lists who gives each posted speed. Here no source is right by default, not even the
+  state's: weigh which fits the road and is newer. Say in `why` that sources differ, without the
+  figures. `dated` is how old each source is; a file's edit date is not when the limits were checked.
 - With no speed given, do not assume the legal maximum in the country. Judge from the road's shape
   and role.
 - The town or country flag can be wrong. Go with what is on the ground when speed, homes and

@@ -32,6 +32,8 @@ from pathlib import Path
 import numpy as np
 import shapely
 
+from routemaker.tags import parse_maxspeed_mph, posted_maxspeed
+
 from .rating_export import GROUPS, OTHERS, WAYS, Refused, _dump, _Group, band
 
 LINE_M, POINT_M, CLOSER_M, TURN_DEG = 15.0, 25.0, 5.0, 25.0
@@ -204,15 +206,14 @@ def _summed(said: dict[str, set[int]], ways: int) -> list[dict]:
 def _speeds(group: dict) -> dict[str, list[str]]:
     """Who gives each posted speed; the law's default is no one's record."""
     facts, said = group.get("facts", {}), defaultdict(set)
-    if "speed_mph" in facts and facts.get("speed_source") != "legal default":
-        source = facts.get("speed_source", "posted")
-        said[facts["speed_mph"]].add("OpenStreetMap" if source == "posted" else source)
-    if tagged := re.fullmatch(r"(\d+) mph", group.get("tags", {}).get("maxspeed", "")):
-        said[int(tagged[1])].add("OpenStreetMap")
+    if (source := facts.get("speed_source")) not in (None, "posted", "legal default"):
+        said[round(facts["speed_mph"])].add(source)
+    if tagged := parse_maxspeed_mph(posted_maxspeed(group.get("tags", {}))):
+        said[round(tagged)].add("OpenStreetMap")
     for record in group.get("agency_records", ()):
         if "speed_mph" in record:
-            said[record["speed_mph"]].add(record["source"])
-    return {f"{mph:g}": sorted(who) for mph, who in sorted(said.items())}
+            said[round(record["speed_mph"])].add(record["source"])
+    return {str(mph): sorted(who) for mph, who in sorted(said.items())}
 
 
 def _checked(group: dict, dated: dict[str, str]) -> dict:
@@ -223,6 +224,7 @@ def _checked(group: dict, dated: dict[str, str]) -> dict:
     facts = group.get("facts", {})
     names = {facts.get("speed_source"), facts.get("count_source")}
     names |= {record["source"] for record in group.get("agency_records", ())}
+    names |= set().union(*speeds.values())
     if known := {name: dated[name] for name in sorted(names & dated.keys())}:
         group["dated"] = known
     return group
