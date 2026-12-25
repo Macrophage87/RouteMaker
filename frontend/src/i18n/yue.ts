@@ -2611,6 +2611,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "已清除呢度嘅報告。",
   "It could not be sent. Try again.": "傳送唔到，請再試。",
   "On the path or road itself. Snow on the grass beside it does not count.": "喺條路或者徑上面。旁邊草地嘅雪唔計。",
+  "Steep downhill.": "陡落斜。",
   "Snow or ice reported.": "有人報告有雪或冰。",
   "Impassable in {distance}: snow or ice.": "過唔到，{distance}後：雪或冰。",
   "Walk the bike in {distance}: snow or ice.": "要推車行，{distance}後：雪或冰。",

@@ -195,7 +195,7 @@ function fromRide(cue: Cue): { type: CourseCueType; name: string; priority: numb
       // An Avoid-rated junction or a work zone is a danger cue and kept; a flagged crossing can go before a turn,
       // so it is a note: a danger cue is never dropped (PLAN.md).
       const kept = cue.source === "avoid" || cue.source === "workzone";
-      const name = street ? abbreviateStreet(street) : "Caution";
+      const name = cue.steep ? "Steep down" : street ? abbreviateStreet(street) : "Caution";
       return kept ? { type: "danger", name, priority: PROTECTED } : { type: "note", name, priority: cue.severity === "red" ? 2 : 1 };
     }
     case "busy":

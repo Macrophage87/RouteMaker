@@ -2611,6 +2611,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "यहाँ की सूचना हटा दी गई।",
   "It could not be sent. Try again.": "भेजा नहीं जा सका। फिर कोशिश करें।",
   "On the path or road itself. Snow on the grass beside it does not count.": "रास्ते या सड़क पर ही। बगल की घास पर बर्फ़ नहीं गिनी जाती।",
+  "Steep downhill.": "खड़ी उतराई।",
   "Snow or ice reported.": "बर्फ़ होने की सूचना है।",
   "Impassable in {distance}: snow or ice.": "पार नहीं हो सकता, {distance} में: बर्फ़।",
   "Walk the bike in {distance}: snow or ice.": "साइकिल पैदल ले जाएँ, {distance} में: बर्फ़।",

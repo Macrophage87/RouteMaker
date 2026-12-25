@@ -417,6 +417,22 @@ test("walk your bike: with the turn on the card, then till its end", async () =>
   await r.screen.unmount();
 });
 
+test("a steep downhill is said and on the small line near it, never in the next turn's place", async () => {
+  const m = Array.from({ length: 21 }, (_, i) => i * 30);
+  const profile = { interval_m: 30, m, elevation_m: m.map((at) => 100 - 0.12 * Math.min(Math.max(at - 210, 0), 120)), grade_pct: m.map(() => 0), climbs: [] };
+  const r = await riding({ ...routeOf([at(0, 0), at(600, 0)]), profile } as never);
+  await r.go(at(5, 0), 5, 90);
+  assert.doesNotMatch(r.card(), /steep/i);
+  for (let e = 10; e <= 100; e += 5) await r.go(at(e, 0), 5, 90);
+  assert.match(r.card(), /In \d+ ft.*steep downhill\./);
+  await r.heard();
+  assert.equal(spoken.filter((s) => /steep downhill/.test(s)).length, 1, spoken.join(" | "));
+  for (let e = 105; e <= 350; e += 5) await r.go(at(e, 0), 5, 90);
+  assert.doesNotMatch(r.card(), /steep/i);
+  await r.done();
+  await r.screen.unmount();
+});
+
 test("the dock's sentence is not cut off by the walk's first turn", async () => {
   const synth = window.speechSynthesis as unknown as { speaking: boolean; speak: (u: { text: string }) => void; cancel: () => void };
   const real = { speak: synth.speak, cancel: synth.cancel };

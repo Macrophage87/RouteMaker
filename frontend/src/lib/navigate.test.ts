@@ -3992,6 +3992,19 @@ test("a ride that ends where it began: the last stop says the way back, the end 
 });
 const oneWayRoute = () => straightRoute([stretch(0, 2000, "a", { street: "A Street" })]);
 
+test("a steep downhill is warned of once, 500 feet ahead; a climb never", () => {
+  const model = (dropM: number) =>
+    rideModel({
+      ...oneWayRoute(),
+      profile: { m: Array.from({ length: 67 }, (_, i) => i * 30), elevation_m: Array.from({ length: 67 }, (_, i) => 100 - dropM * Math.min(Math.max(i - 30, 0), 10)) },
+    } as unknown as RouteResponse);
+  const said = (m: RideModel, level: Verbosity) => ride(m, level, 0, 1900).events.map((e) => e.spoken).filter((s) => /steep/i.test(s));
+  assert.deepEqual(said(model(3.6), "full"), ["In 500 feet, steep downhill."]);
+  assert.equal(said(model(3.6), "stoker").length, 1);
+  assert.deepEqual(said(model(3.6), "quiet"), []);
+  assert.deepEqual(said(model(-3.6), "full"), []);
+});
+
 test("a turn back on itself is sharp, by the junction's own picture or the line; a square one is not", () => {
   const turn = (end: LonLat, out?: number) =>
     rideModel(
