@@ -144,6 +144,30 @@ test("still on a late train, fast between its stops and slow at them: not riding
   }
 });
 
+test("a late train passing the dock is not the bike ridden off", async () => {
+  const r = await shareRide(bikeshareRoute());
+  try {
+    for (let north = 900; north > 0; north -= 15) await r.fix(at(0, north), 15);
+    for (let north = 0; north > -900; north -= 15) await r.fix(at(0, north), 15);
+    assert.equal(r.dockButton(), "Ride to the nearest dock.");
+    assert.doesNotMatch(r.heard(), /Off the planned route/);
+  } finally {
+    r.done();
+  }
+});
+
+test("one jump of GPS at a full drop-off: riding on to another dock is still riding, and the Dock button stays", async () => {
+  const r = await shareRide(bikeshareRoute(), { docks: () => [{ name: DROPOFF, at: at(2000), docks: 0 }] });
+  try {
+    await toTheDropoff(r);
+    await r.fix(at(2000, 14), 13);
+    await r.go([at(2000), at(2000, 160)], 5);
+    assert.ok(r.dockButton());
+  } finally {
+    r.done();
+  }
+});
+
 test("an e-bike plan says to take an e-bike", async () => {
   const r = await shareRide(bikeshareRoute("ebike"));
   try {

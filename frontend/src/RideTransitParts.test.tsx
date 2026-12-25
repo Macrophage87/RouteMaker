@@ -239,6 +239,23 @@ test("GPS gone near the station: a rider last seen standing (a coffee) has not g
   }
 });
 
+test("GPS gone after standing near the station: soon at the door (an elevator wait), and in the end farther out too", async () => {
+  for (const [short, waits] of [[30, 2], [100, 4]] as const) {
+    const r = await rideTrip(CHANGE, [at(0), at(4400, 4400)]);
+    try {
+      for (const m of [0, 100, 200, 300]) await r.fix(at(m), 30);
+      for (let i = 0; i <= 6; i += 1) await r.fix(at(400 - short), 5, 8, 0);
+      for (let i = 0; i < waits - 1; i += 1) await r.wait(short === 30 ? 60 : 130);
+      assert.doesNotMatch(r.card(), /Get off/, `${short} m short, too soon`);
+      await r.wait(130);
+      assert.match(r.card(), /Get off\s*Metro Center/, `${short} m short`);
+    } finally {
+      await r.screen.unmount();
+      r.done();
+    }
+  }
+});
+
 /** A walk to a bus stop across a road, its near curb 15 m short of the stop. */
 const ACROSS = tripRoute("bikeshare-transit", at(0), at(400), [
   step("walk", "Walk 5 min to the stop at 16th St.", { route_line: true, turns: [{ movement: "cross", street: "16th Street", control: "signal", busy: false, slip: false, point: at(385) }] as never }),

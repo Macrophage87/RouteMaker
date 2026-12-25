@@ -49,9 +49,9 @@ const RIDING_FIXES = 3;
 const RIDING_HOLD_MS = 5_000;
 export const OFF_DOCK_M = 50;
 const OFF_DOCK_MS = 2;
-/** This far from the dock, any way, the bike is ridden however slowly: a red light by the dock keeps the average low. Our default, unmeasured. */
+/** This far from the dock, any way, the bike is ridden however slowly: a red light by the dock keeps the average low (not on a train passing it, `onTrain`). Our default, unmeasured. */
 const GONE_FROM_DOCK_M = 250;
-/** Faster than this (27 mph) is a train or a car, and so is any speed for TOO_FAST_HOLD_MS after it: a train slows and starts at a bike's. Our defaults, unmeasured. */
+/** Faster than this (27 mph) at two fixes in a row, as one jumps, is a train or a car, and so is any speed for TOO_FAST_HOLD_MS after it: a train slows and starts at a bike's. Our defaults, unmeasured. */
 const TOO_FAST_MS = 12;
 const TOO_FAST_HOLD_MS = 120_000;
 /** Fixes further apart than this are not in a row. */
@@ -63,18 +63,24 @@ export interface RidingPace {
   at: number;
   from: { point: LonLat; at: number } | null;
   fixes: number;
-  /** The last fix faster than a bike (TOO_FAST_MS). */
+  /** The last good fix was faster than a bike (TOO_FAST_MS). */
+  fast?: boolean;
+  /** The last fix faster than a bike, and the one before it too. */
   tooFastAt?: number;
 }
+
+/** Too fast for a bike lately. */
+const onTrain = (pace: Pick<RidingPace, "at" | "tooFastAt"> | null): boolean => pace?.tooFastAt !== undefined && pace.at - pace.tooFastAt < TOO_FAST_HOLD_MS;
 
 /** A good fix into the pace: its own speed, or the ground covered since the last where the phone gives none. */
 export function ridingStep(pace: RidingPace | null, fix: RideFix): RidingPace {
   const ms = pace ? fix.at - pace.at : Infinity;
   const known = ms > 0 && ms <= RIDING_GAP_MS;
   const speed = fix.speedMs !== null && fix.speedMs >= 0 ? fix.speedMs : pace && known ? haversineM(pace.point, fix.point) / (ms / 1000) : 0;
-  const tooFastAt = speed > TOO_FAST_MS ? fix.at : pace?.tooFastAt;
-  const here = { point: fix.point, at: fix.at, ...(tooFastAt === undefined ? {} : { tooFastAt }) };
-  if (speed < RIDING_MS || (tooFastAt !== undefined && fix.at - tooFastAt < TOO_FAST_HOLD_MS)) return { ...here, from: null, fixes: 0 };
+  const fast = speed > TOO_FAST_MS;
+  const tooFastAt = fast && known && pace?.fast ? fix.at : pace?.tooFastAt;
+  const here = { point: fix.point, at: fix.at, ...(fast ? { fast } : {}), ...(tooFastAt === undefined ? {} : { tooFastAt }) };
+  if (fast || speed < RIDING_MS || onTrain({ at: fix.at, tooFastAt })) return { ...here, from: null, fixes: 0 };
   return pace?.from && known ? { ...here, from: pace.from, fixes: pace.fixes + 1 } : { ...here, from: { point: fix.point, at: fix.at }, fixes: 1 };
 }
 
@@ -207,7 +213,7 @@ export function tripStep(
     if (here) dockAt = fix.at;
     left = here ? null : (left ?? { point: fix.point, at: fix.at });
     const mps = left && fix.at > left.at ? haversineM(left.point, fix.point) / ((fix.at - left.at) / 1000) : 0;
-    atDock = !riding && haversineM(fix.point, approach.at) < GONE_FROM_DOCK_M && !(mps >= OFF_DOCK_MS && (alongLine(model, fix) ?? 0) >= OFF_DOCK_M);
+    atDock = !riding && (haversineM(fix.point, approach.at) < GONE_FROM_DOCK_M || onTrain(pace)) && !(mps >= OFF_DOCK_MS && (alongLine(model, fix) ?? 0) >= OFF_DOCK_M);
   }
   if (atDock) {
     const out = step(model, from, fix, level, false);
@@ -245,9 +251,14 @@ const CROSSING_HOLD_MS = 120_000;
 const GONE_IN_M = 150;
 const GONE_IN_MS = 60_000;
 const WALK_MPS = 1.35;
-/** Within this of one place for this long, up to the last good fix, is standing (a coffee by the station), not walking in. Our defaults, unmeasured. */
+/**
+ * Within this of one place for this long, up to the last good fix, is standing: farther than AT_DOOR_M from the line's
+ * end maybe a coffee, so STOOD_WAIT_MS more is waited; nearer, a wait for the elevator. Our defaults, unmeasured.
+ */
 const STOOD_M = 15;
 const STOOD_MS = 20_000;
+const AT_DOOR_M = 60;
+const STOOD_WAIT_MS = 300_000;
 
 /** Whether a crossing of the line walked is still ahead; off the line, one on its last stretch. */
 function crossingAhead(model: RideModel, ride: RideState): boolean {
@@ -293,16 +304,16 @@ function boardingStep(model: RideModel, trip: RideTrip | null, ride: RideState, 
 
 /**
  * GPS gone near the station the line ends at, `goodAt` when it was last good: in the station by now, so the train is
- * followed. Null: not (yet), a bus or ferry, a crossing still ahead on foot, or a rider last seen farther out or standing.
+ * followed. Null: not (yet), a bus or ferry, a crossing still ahead on foot, or a rider last seen farther out, or standing farther out until lately.
  */
 export function goneIn(model: RideModel, trip: RideTrip | null, s: TripRide, goodAt: number, now: number): { ride: RideState; events: RideEvent[] } | null {
   const first = trip?.onward?.[0];
   if (first?.kind !== "transit" || first.leg.bus || first.leg.ferry || s.walking || s.atDock || s.ride.arrived || !s.lastGood) return null;
   const { ride } = s;
-  // Not ridePause.ts stoppedAt: a walk in is under its 4.5 mph.
-  if (s.lastGood.stood && s.lastGood.at - s.lastGood.stood.at >= STOOD_MS) return null;
   const m = Math.max(haversineM(s.lastGood.point, endOf(model)), ride.off || ride.progressM === null ? 0 : model.lengthM - ride.progressM);
-  if (m > GONE_IN_M || now - Math.max(goodAt, s.lastGood.at) < GONE_IN_MS + (m / WALK_MPS) * 1000 || crossingAhead(model, ride)) return null;
+  // Not ridePause.ts stoppedAt: a walk in is under its 4.5 mph.
+  const stood = m > AT_DOOR_M && !!s.lastGood.stood && s.lastGood.at - s.lastGood.stood.at >= STOOD_MS;
+  if (m > GONE_IN_M || now - Math.max(goodAt, s.lastGood.at) < GONE_IN_MS + (m / WALK_MPS) * 1000 + (stood ? STOOD_WAIT_MS : 0) || crossingAhead(model, ride)) return null;
   const there = arrivedAt(model, ride);
   return { ride: there.ride, events: withFinish(there.events, trip?.finish ?? null) };
 }
