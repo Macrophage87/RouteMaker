@@ -405,3 +405,23 @@ def test_a_maryland_section_in_two_box_files_is_installed_once(tmp_path) -> None
     assert first == alone and len(first) == 3
     assert second == []
     assert home and shore
+
+
+def test_a_wv_carriageway_does_not_take_the_next_stretch_s_count(tmp_path) -> None:
+    """NB (2020) lies beside SB's 5,200 (2020) for all but its last 20 m or so, where the next
+    SB record, 24,000 (2025), begins: NB keeps its own 5,000."""
+    nb = [[-81.6000, 38.3000], [-81.6000, 38.3900]]
+    beside = [[-81.6006, 38.3000], [-81.6006, 38.3898]]
+    onward = [[-81.6006, 38.3898], [-81.6006, 38.4300]]
+    path = tmp_path / "wvdoh-aadt-1.geojson"
+    write(
+        path,
+        [
+            feature(1, nb, **wv("23201190000NB", AADT=5000, AADT_YEAR="2020")),
+            feature(2, beside, **wv("23201190000SB", AADT=5200, AADT_YEAR="2020")),
+            feature(3, onward, **wv("23201190000SB", AADT=24000, AADT_YEAR="2025")),
+        ],
+    )
+    rows = script().volume_rows(path, "wvdoh", None, "AADT")
+    (north,) = [row for row in rows if row["coordinates"][0][0] == -81.6]
+    assert (north["aadt"], north["year"]) == (5000, 2020)

@@ -698,8 +698,8 @@ to do everything. Thousands of automated tests guard each release.</p>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA {c("wcag22")} for everything outside the
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests</strong> (counted on this release's code): about 15,600 Python tests, run against a real PostGIS
-database, and about 6,000 front-end tests in some 550 files, run in Node. A browser check drives the app in Chromium
+<li><strong>Tests</strong> (counted on this release's code): about 15,700 Python tests, run against a real PostGIS
+database, and about 6,100 front-end tests in some 560 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run {c("rm_scorecard")}. It reports;

@@ -1246,8 +1246,8 @@ server's user, paths and `RM_SSH_HOST` stay in `vars.sh` here. The local live st
 part of it.
 
 **How a release flows.** The change is reviewed and merged to `main`; CI's `test` and `a11y` checks go
-green on that commit; the owner says go; the owner (and only the owner, or someone on the owner's word)
-pushes an **annotated** tag on that commit (a lightweight one, as GitHub's release page makes, is
+green on that commit; the owner says go; the release pull request is merged into `main`, and the Release workflow
+makes the **annotated** tag on that commit (a lightweight one, as GitHub's release page makes, is
 taken too when the commit's subject is "Release vX.Y.Z", the release procedure's last commit). Before the tag, at home, on that commit (a tag goes
 live within about 10 minutes, and nothing after it checks what a screen reader hears):
 
@@ -1269,7 +1269,7 @@ live within about 10 minutes, and nothing after it checks what a screen reader h
   riders see, by Plan's heading, in the tab's title and in the map's Help panel.
 
 ```sh
-# at home, on the owner's go:
+# only if the Release workflow cannot run (the server then builds the images itself), on the owner's go:
 git tag -a v0.2.0 -m "RouteMaker 0.2.0" <the main commit>
 git push origin v0.2.0
 # about 15 minutes later, what the server made of it (deployed, waiting, held or failed):
@@ -1320,7 +1320,8 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    release changes `frontend/`, the agent checks and pulls that image exactly as it does the api's
    (no matching provenance holds the tag, never a build here instead; silence waits), so nothing is
    built on the server. A tag without those lines, or a report link other than the recorded one, has
-   its front end tested and built here as before (45 minutes for v0.50.0). Workflow tags are not
+   its front end tested and built here as before (45 minutes for v0.50.0), and so has v0.51.0
+   itself: the agent that installs it is v0.50.0's, which does not read those lines. Workflow tags are not
    signed, so `RM_CD_REQUIRE_SIGNED_TAGS=1` holds every one of them.
 5. The gate, over `git diff <deployed>..<new>` (only a code release deploys by itself):
 
@@ -1759,7 +1760,8 @@ What is posted, each as one short message starting "RouteMaker beta:":
 
   Every number here is our default, unmeasured until beta carries a dozen riders; each can be set
   in `vars.sh`: `RM_ALERT_CERT_DAYS`, `RM_ALERT_5XX`, `RM_ALERT_SLOW_S`, `RM_ALERT_SLOW_N`,
-  `RM_ALERT_MEM_MIB`, `RM_ALERT_DISK_MIB`, `RM_ALERT_API_KILLS`, `RM_ALERT_WATCH_MIN`. Each deploy re-runs `alert.sh install` where
+  `RM_ALERT_MEM_MIB`, `RM_ALERT_DISK_MIB`, `RM_ALERT_API_KILLS`, `RM_ALERT_WATCH_MIN`,
+  `RM_ALERT_LOCK_WAIT_S`, `RM_ALERT_DEPLOY_MIN`. Each deploy re-runs `alert.sh install` where
   alerts are installed, so new or moved timers come with the release.
 - **The daily post**, 12:00 UTC, even when all is well: OK or ATTENTION, the last 24 h's memory
   kills, the newest backup, free disk, certificate days and watch runs (under 100 is ATTENTION).

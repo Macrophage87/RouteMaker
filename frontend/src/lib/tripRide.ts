@@ -189,7 +189,10 @@ export function tripStep(
   let dockAt = s.dockAt;
   let from = s.ride;
   if (s.walking && approach) {
-    const reached = riding || approachReached(model, approach, fix, s.walk?.progressM ?? null);
+    // Walking to a share bike's dock, the new line may pass the rider first: only a riding pace is a bike taken elsewhere.
+    const walked = s.walk?.progressM ?? null;
+    const toDock = share && !!trip?.shareDocks && !s.trainAhead;
+    const reached = riding || (toDock ? good && atStart(approach, fix, walked) : approachReached(model, approach, fix, walked));
     const reachedFrom = !s.aboard || (good && !reached) ? null : (s.reachedFrom ?? (reached ? { point: fix.point, at: fix.at } : null));
     if (!reached || (s.aboard && !(reachedFrom && offBoard(approach, reachedFrom, fix)))) {
       if (good && !walkSaid) {
@@ -198,10 +201,10 @@ export function tripStep(
       }
       const ride = { ...s.ride, fix, goodFix: good ? fix : s.ride.goodFix };
       // The walk's turns, said as a ride's are (lib/walkCues.ts), where the plan routed it.
-      const walked = approach.walk ? walkStep(approach.walk, s.walk ?? walkStart(), fix, level) : null;
-      return { state: { ride, walking: true, walkSaid, lastGood, walk: walked?.state ?? s.walk ?? null, reachedFrom, pace }, events: walked?.events ?? [], notes };
+      const turns = approach.walk ? walkStep(approach.walk, s.walk ?? walkStart(), fix, level) : null;
+      return { state: { ride, walking: true, walkSaid, lastGood, walk: turns?.state ?? s.walk ?? null, reachedFrom, pace }, events: turns?.events ?? [], notes };
     }
-    const here = !riding && atStart(approach, fix, s.walk?.progressM ?? null);
+    const here = !riding && atStart(approach, fix, walked);
     if (here || !share) notes.push(approach.reached);
     // A Rebalance Ride (no docks watched) asks where to dock there, and rides on from its answer.
     atDock = here && share && !!trip?.shareDocks;

@@ -433,6 +433,20 @@ test("a steep downhill is said and on the small line near it, never in the next 
   await r.screen.unmount();
 });
 
+test("stopped just short of a last turn with no fix since (the app sends none standing still): the ride still arrives", async () => {
+  await withTicks(async (silent) => {
+    const left = { movement: "left", onto: "B Street", control: null, severity: null };
+    const stretch = (from_m: number, to_m: number, street: string, turn: unknown, text: string) => ({ kind: "stretch", from_m, to_m, from_mi: 0, to_mi: 0, street, tier: 1, facility: null, text, turn });
+    const r = await riding(routeOf([at(0, 0), at(300, 0), at(300, 12)], [stretch(0, 300, "A Street", null, "A Street."), stretch(300, 312, "B Street", left, "Left onto B Street.")]));
+    for (let e = 200; e < 299; e += 5) await r.go(at(e, 0), 5, 90);
+    await r.go(at(299, 0), 0, 90);
+    await silent(r, 90);
+    await r.done();
+    assert.ok(spoken.some((s) => /arrived/i.test(s)), spoken.join(" | "));
+    await r.screen.unmount();
+  });
+});
+
 test("the dock's sentence is not cut off by the walk's first turn", async () => {
   const synth = window.speechSynthesis as unknown as { speaking: boolean; speak: (u: { text: string }) => void; cancel: () => void };
   const real = { speak: synth.speak, cancel: synth.cancel };
