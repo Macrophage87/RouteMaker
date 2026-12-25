@@ -86,6 +86,7 @@ is also kept for the reports and as a feature for the decimal stress model
 from __future__ import annotations
 
 import functools
+import gzip
 import json
 import re
 from collections import defaultdict
@@ -134,6 +135,16 @@ DELDOT_AGENCY = "deldot"
 # West Virginia DOH's linear referencing layers (`Publication_LRS` 63 speed limit, 74
 # through lanes, 70 surface type), for the West Virginia area: every state and county route.
 WVDOH_AGENCY = "wvdoh"
+# The states from Pennsylvania to Maine, read through one table (`routemaker.state_layers`):
+# each DOT's own layers, and what each state reports to the federal HPMS file.
+CTDOT_AGENCY = "ctdot"
+MAINEDOT_AGENCY = "mainedot"
+NYSDOT_AGENCY = "nysdot"
+VTRANS_AGENCY = "vtrans"
+HPMS_AGENCY = "hpms"
+# The speed label of a limit a state reported and nobody says is posted (HPMS): read only
+# where no agency layer gives the way a posted one, and only where OSM has none (`overlay`).
+REPORTED = "reported"
 # PennDOT records 55, the statutory default, on a segment with no posted limit, so a 55 on an
 # in-town street that is not a through highway is no posted figure (South Main Street, Centre
 # Avenue, Beech Street in Pittsburgh). It is left out there and OSM's `maxspeed` or the state's
@@ -181,6 +192,11 @@ ADAPTERS: dict[str, Adapter] = {
         # classes as VDOT's are until a spot check against OSM says the streets match.
         Adapter(DELDOT_AGENCY, state_roads_only=True),
         Adapter(WVDOH_AGENCY, state_roads_only=True),
+        Adapter(CTDOT_AGENCY, state_roads_only=True),
+        Adapter(MAINEDOT_AGENCY, state_roads_only=True),
+        Adapter(NYSDOT_AGENCY, state_roads_only=True),
+        Adapter(VTRANS_AGENCY, state_roads_only=True),
+        Adapter(HPMS_AGENCY, state_roads_only=True),
         # Named streets, never a freeway: `classed` keeps a motorway or trunk way from
         # taking a differently named local road's record, and an unnamed way takes none.
         Adapter(PENNDOT_LOCAL_AGENCY, classed=True, name_required=True),
@@ -1453,7 +1469,8 @@ def iter_features(path: str | Path, chunk_bytes: int = 1 << 22) -> Iterator[dict
     decoder = json.JSONDecoder()
     buffer = ""
     started = False
-    with open(path, encoding="utf-8") as handle:
+    opener = gzip.open if Path(path).suffix == ".gz" else open
+    with opener(path, "rt", encoding="utf-8") as handle:
         while True:
             data = handle.read(chunk_bytes)
             buffer += data
@@ -1466,16 +1483,16 @@ def iter_features(path: str | Path, chunk_bytes: int = 1 << 22) -> Iterator[dict
                     continue
                 buffer = buffer[at + 1 :]
                 started = True
+            at = 0
             while True:
-                buffer = buffer.lstrip(" \n\r\t,")
-                if not buffer:
-                    break
+                while at < len(buffer) and buffer[at] in " \n\r\t,":
+                    at += 1
                 try:
-                    feature, end = decoder.raw_decode(buffer)
+                    feature, at = decoder.raw_decode(buffer, at)
                 except ValueError:
                     break  # the feature continues in the next chunk
                 yield feature
-                buffer = buffer[end:]
+            buffer = buffer[at:]
             if not data:
                 return
 
@@ -2031,6 +2048,9 @@ def aggregate(
         for label, mph in f.speed_mph.items():
             speeds[label] = max(speeds.get(label, 0), mph)
 
+    # A reported speed speaks only where nothing posted does.
+    posted = {label: mph for label, mph in speeds.items() if label != REPORTED} or speeds
+
     lanes: dict[str, int] = {}
     for f in facts:
         for label, count in f.lanes.items():
@@ -2122,9 +2142,9 @@ def aggregate(
         agency=facts[0].agency,
         blocks=tuple(entry[0] for entry in blocks),
         alongs=tuple(alongs),
-        speed_mph=max(speeds.values()) if speeds else None,
+        speed_mph=max(posted.values()) if posted else None,
         speed_withheld_mph=max(withheld_speeds) if withheld_speeds else None,
-        speed_by_direction=speeds,
+        speed_by_direction=posted,
         lanes_per_direction=per_direction,
         lanes_by_direction=lanes,
         lanes_forward=max(forward) if direction_known and forward else None,
@@ -2674,9 +2694,11 @@ def overlay(
     ):
         agency_speed = None
         disagreements.append("maxspeed: PennDOT 55 read as its unposted default")
-    if agency_speed is not None and not (agency in SPEED_FILLS_ONLY and osm_speed):
+    reported = set(facts.speed_by_direction) == {REPORTED}
+    fills_only = agency in SPEED_FILLS_ONLY or reported
+    if agency_speed is not None and not (fills_only and osm_speed):
         out["maxspeed"] = f"{agency_speed} mph"
-        sources["maxspeed"] = agency
+        sources["maxspeed"] = HPMS_AGENCY if reported else agency
     else:
         sources["maxspeed"] = SOURCE_OSM if osm_speed else SOURCE_DEFAULT
         if agency_speed is not None and osm_speed != f"{agency_speed} mph":
