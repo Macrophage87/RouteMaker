@@ -6,7 +6,7 @@
    364 m  #2 right 9th St SE: Right onto 9th Street Southeast, then immediately right onto North Carolina Avenue Southeast.
    397 m  #3 right North Carolina Ave SE (joined): Right onto North Carolina Avenue Southeast.
    636 m  #4 left 7th St SE: Left onto 7th Street Southeast.
-  1029 m  #5 left unnamed Rd: Cross the road, then left to stay on the path.
+  1029 m  #5 left unnamed Rd: Left, then cross the road, then left to stay on the path.
   1035 m  #6 left Path (joined): Left to stay on the path.
   1052 m  #7 stop: Stop 1. Destination on your right. Make a U-turn.
   1075 m  #8 left 7th St SE: Left onto 7th Street Southeast.
@@ -29,9 +29,9 @@
   136 s    486 m  #4 left 7th St SE advance: "In 500 feet, left onto 7th Street Southeast." -> said
   166 s    594 m  #4 left 7th St SE prepare: "In 140 feet, left onto 7th Street Southeast." -> said
   174 s    622 m  #4 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
-  246 s    880 m  #5 left unnamed Rd advance: "In 500 feet, cross the road, then left to stay on the path. Busy junction." -> said
-  276 s    987 m  #5 left unnamed Rd prepare: "In 140 feet, cross the road, then left." -> said
-  284 s   1016 m  #5 left unnamed Rd now (urgent): "Cross the road now." -> said
+  246 s    880 m  #5 left unnamed Rd advance: "In 500 feet, left, then cross the road, then left to stay on the path. Busy crossing." -> said
+  276 s    987 m  #5 left unnamed Rd prepare: "In 140 feet, left, then cross the road, then left." -> said
+  284 s   1016 m  #5 left unnamed Rd now (urgent): "Left now, then cross the road." -> said
   288 s   1030 m  #6 left Path now (urgent): "Left now." -> said
   289 s   1034 m  #7 stop arrive (urgent): "Stop 1, then make a U-turn, then left." -> held 0.2 s
   297 s   1062 m  #8 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
@@ -61,9 +61,9 @@
    91 s    488 m  #4 left 7th St SE advance: "In 500 feet, left onto 7th Street Southeast." -> said
   109 s    585 m  #4 left 7th St SE prepare: "In 170 feet, left onto 7th Street Southeast." -> said
   116 s    622 m  #4 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
-  164 s    880 m  #5 left unnamed Rd advance: "In 500 feet, cross the road, then left to stay on the path. Busy junction." -> said
-  182 s    976 m  #5 left unnamed Rd prepare: "In 170 feet, cross the road, then left." -> said
-  190 s   1019 m  #5 left unnamed Rd now (urgent): "Cross the road now." -> said
+  164 s    880 m  #5 left unnamed Rd advance: "In 500 feet, left, then cross the road, then left to stay on the path. Busy crossing." -> said
+  182 s    976 m  #5 left unnamed Rd prepare: "In 170 feet, left, then cross the road, then left." -> said
+  190 s   1019 m  #5 left unnamed Rd now (urgent): "Left now, then cross the road." -> said
   193 s   1035 m  #6 left Path now (urgent): "Left now." -> said
   194 s   1041 m  #7 stop arrive (urgent): "Stop 1, then make a U-turn, then left." -> held 0.2 s
   198 s   1062 m  #8 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
@@ -93,9 +93,9 @@
    53 s    426 m  #4 left 7th St SE advance: "In 700 feet, left onto 7th Street Southeast." -> said
    70 s    563 m  #4 left 7th St SE prepare: "In 250 feet, left onto 7th Street Southeast." -> said
    78 s    628 m  #4 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
-  101 s    813 m  #5 left unnamed Rd advance: "In 700 feet, cross the road, then left to stay on the path. Busy junction." -> said
-  118 s    950 m  #5 left unnamed Rd prepare: "In 250 feet, cross the road, then left." -> said
-  126 s   1014 m  #5 left unnamed Rd now (urgent): "Cross the road now." -> said
+  101 s    813 m  #5 left unnamed Rd advance: "In 700 feet, left, then cross the road, then left to stay on the path. Busy crossing." -> said
+  118 s    950 m  #5 left unnamed Rd prepare: "In 250 feet, left, then cross the road, then left." -> said
+  126 s   1014 m  #5 left unnamed Rd now (urgent): "Left now, then cross the road." -> said
   129 s   1038 m  #6 left Path now (urgent): "Left now." -> said
   130 s   1046 m  #7 stop arrive (urgent): "Stop 1, then make a U-turn." -> held 0.2 s, cut 1.5 s in
   132 s   1062 m  #8 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
@@ -141,11 +141,11 @@
    91 s    488 m  #4 left 7th St SE advance: "In 500 feet, left onto 7th Street Southeast." -> said
   109 s    585 m  #4 left 7th St SE prepare: "In 170 feet, left onto 7th Street Southeast." -> said
   116 s    622 m  #4 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
-  164 s    880 m  #5 left unnamed Rd advance: "In 500 feet, cross the road, then left to stay on the path. Busy junction." -> said
-  182 s    976 m  #5 left unnamed Rd prepare: "In 170 feet, cross the road, then left." -> said
-  190 s   1019 m  #5 left unnamed Rd now (urgent): "Cross the road now." -> said
-  192 s   1030 m  #6 left Path now (urgent): "Left now." -> said
-  193 s   1035 m  #7 stop arrive (urgent): "Stop 1, then make a U-turn, then left." -> held 0.2 s
+  164 s    880 m  #5 left unnamed Rd advance: "In 500 feet, left, then cross the road, then left to stay on the path. Busy crossing." -> said
+  182 s    976 m  #5 left unnamed Rd prepare: "In 170 feet, left, then cross the road, then left." -> said
+  190 s   1019 m  #5 left unnamed Rd now (urgent): "Left now, then cross the road." -> said
+  192 s   1030 m  #6 left Path now (urgent): "Left now." -> held 0.7 s
+  193 s   1035 m  #7 stop arrive (urgent): "Stop 1, then make a U-turn, then left." -> held 0.6 s
   198 s   1062 m  #8 left 7th St SE now (urgent): "Left now onto 7th Street Southeast." -> said
   257 s           note: "GPS is weak: turn cues paused."
   304 s   1631 m  #9 right L St SE advance: "In 500 feet, right onto L Street Southeast." -> said

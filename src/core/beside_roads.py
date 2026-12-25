@@ -284,12 +284,29 @@ def names_of(pieces: list, named: dict[int, str] | None = None) -> dict[int, str
 # How far from a crosswalk's middle the centreline of the road crossed may be: half a wide
 # road's carriageways. Our default, unmeasured.
 CROSSED_M = 15.0
+# A longer crosswalk crosses a wider road, whose carriageways lie further from its middle: as
+# far as its own ends and this much more (`crossed_reach`). Our default, unmeasured.
+CROSSED_PAST_END_M = 3.0
+# The most crosswalks asked about for one route, all in one `/locate` like the ways above: a
+# trip along a side path passes one at every corner. Our default, unmeasured.
+MAX_CROSSWALKS = 40
 
 
-def road_crossed(edges: list[dict], heading: float, at: tuple[float, float]) -> str | None:
+def crossed_reach(metres: float) -> float:
+    """How far from the middle of a crosswalk `metres` long the road it crosses may be."""
+    return min(max(CROSSED_M, metres / 2 + CROSSED_PAST_END_M), float(BESIDE_M))
+
+
+def road_crossed(
+    edges: list[dict],
+    heading: float,
+    at: tuple[float, float],
+    reach_m: float = CROSSED_M,
+    own: frozenset[str] = frozenset(),
+) -> str | None:
     """The name of the nearest road among `edges` (a `/locate` answer's), not a ramp, a
-    driveway or a parking aisle, within CROSSED_M of `at` and more across `heading` than
-    along it; None where there is none."""
+    driveway or a parking aisle, nor one of the names in `own` (the ways either side), within
+    `reach_m` of `at` and more across `heading` than along it; None where there is none."""
     from .routing import decode_polyline6
 
     best: tuple[float, str] | None = None
@@ -298,13 +315,16 @@ def road_crossed(edges: list[dict], heading: float, at: tuple[float, float]) -> 
         classification = (edge.get("edge") or {}).get("classification") or {}
         if classification.get("link") or classification.get("use") not in (None, "road"):
             continue
-        name = describe.street_label([n for n in info.get("names") or [] if isinstance(n, str)])
+        names = [n for n in info.get("names") or [] if isinstance(n, str)]
+        if own.intersection(names):
+            continue
+        name = describe.street_label(names)
         try:
             distance = float(edge.get("distance") or 0.0)
             road = _alongside(decode_polyline6(str(info.get("shape") or "")), *at)
         except (TypeError, ValueError):
             continue
-        if not name or road is None or distance > CROSSED_M:
+        if not name or road is None or distance > reach_m:
             continue
         angle = bearing_delta(heading, road)
         if min(angle, 180.0 - angle) >= 45.0 and (best is None or distance < best[0]):
@@ -314,31 +334,32 @@ def road_crossed(edges: list[dict], heading: float, at: tuple[float, float]) -> 
 
 def crossed_names(pieces: list) -> dict[int, str]:
     """The road each crosswalk of the route crosses (`road_crossed`), by the index in
-    `pieces` of the crosswalk's middle piece. At most MAX_WAYS of them, in one `/locate`,
+    `pieces` of the crosswalk's middle piece. At most MAX_CROSSWALKS of them, in one `/locate`,
     within `_time_left`; a crosswalk not answered is left out."""
-    asked: list[tuple[int, float, float, float]] = []
+    asked: list[tuple[int, float, float, float, float]] = []
     i = 0
-    while i < len(pieces) and len(asked) < MAX_WAYS:
+    while i < len(pieces) and len(asked) < MAX_CROSSWALKS:
         first = i
         while i < len(pieces) and pieces[i].use == describe.CROSSING_USE:
             i += 1
         if i > first:
             spot = _spot(pieces, list(range(first, i)))
             if spot is not None:
-                asked.append(((first + i - 1) // 2, *spot))
+                reach = crossed_reach(sum(pieces[k].metres for k in range(first, i)))
+                asked.append(((first + i - 1) // 2, *spot, reach))
         i = max(i, first + 1)
     left = _time_left()
     if not asked or left <= 0.05:
         return {}
     try:
-        answers = _locate([(lon, lat) for _i, lon, lat, _h in asked], left)
+        answers = _locate([(lon, lat) for _i, lon, lat, _h, _r in asked], left)
     except Exception as error:  # noqa: BLE001 - the crossing is just "the road"
         logger.info("the roads the route's crosswalks cross could not be read", exc_info=True)
         _not_kept_if_down(error)
         return {}
     found = {
-        index: road_crossed(edges or [], heading, (lon, lat))
-        for (index, lon, lat, heading), edges in zip(asked, answers, strict=True)
+        index: road_crossed(edges or [], heading, (lon, lat), reach)
+        for (index, lon, lat, heading, reach), edges in zip(asked, answers, strict=True)
     }
     return {index: road for index, road in found.items() if road}
 

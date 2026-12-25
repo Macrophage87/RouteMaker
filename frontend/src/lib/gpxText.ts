@@ -7,7 +7,7 @@ import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight,
 import type { ExportDials, GpxExport } from "./gpx.ts";
 import { JOIN_GAP_M, type ImportNote, type ImportedPlan } from "./gpxPlan.ts";
 import { isMtb } from "./mtbMode.ts";
-import { presetSaid, type PresetId } from "./presets.ts";
+import { presetSaid, rideIdOf, type PresetId } from "./presets.ts";
 import { gpxDescriptionText } from "./routeDescription.ts";
 import { FIDELITY_WITHIN_M, type Fidelity } from "./trackMatch.ts";
 import { formatClimb, formatDistance, milesFigure } from "./format.ts";
@@ -28,22 +28,22 @@ export const milesText = formatDistance;
 /** "266 ft (81 m)". */
 export const feetText = formatClimb;
 
-export function exportName(route: Pick<RouteResponse, "preset" | "distance_m">): string {
-  return `${presetSaid(route.preset)} route, ${milesText(route.distance_m)}`;
+export function exportName(route: Pick<RouteResponse, "preset" | "distance_m" | "dials">): string {
+  return `${presetSaid(rideIdOf(route.preset, route.dials))} route, ${milesText(route.distance_m)}`;
 }
 
 export function exportFileName(route: Pick<RouteResponse, "preset" | "distance_m">): string {
   return `routemaker-${route.preset}-${mi(route.distance_m).replace(".", "_")}mi.gpx`;
 }
 
-export function exportDescription(route: Pick<RouteResponse, "preset" | "distance_m" | "climb_m" | "descent_m"> & Partial<Pick<RouteResponse, "profile" | "offline">>): string {
+export function exportDescription(route: Pick<RouteResponse, "preset" | "distance_m" | "climb_m" | "descent_m"> & Partial<Pick<RouteResponse, "dials" | "profile" | "offline">>): string {
   const climb = climbKnown(route) ? `, climb ${feetText(route.climb_m)}, descent ${feetText(route.descent_m)}` : "";
-  return `${presetSaid(route.preset)}. ${milesText(route.distance_m)}${climb}. Planned with RouteMaker.`;
+  return `${presetSaid(rideIdOf(route.preset, route.dials))}. ${milesText(route.distance_m)}${climb}. Planned with RouteMaker.`;
 }
 
 /** The ride type and the sliders the route was planned with, in words (rte/desc). */
 export function rideText(route: Pick<RouteResponse, "preset"> & Partial<Pick<RouteResponse, "dials">>): string {
-  const head = t("Ride type: {type}.", { type: presetSaid(route.preset) });
+  const head = t("Ride type: {type}.", { type: presetSaid(rideIdOf(route.preset, route.dials)) });
   const d = route.dials;
   if (!d) return head;
   const when = WHENS.find((w) => w.id === d.when)?.label;
@@ -52,7 +52,7 @@ export function rideText(route: Pick<RouteResponse, "preset"> & Partial<Pick<Rou
     t("hills slider {value} ({words})", { value: d.hills, words: hillsWords(d.hills, seeksClimbs(route.preset)) }) +
     (when ? `; ${t("ride time {when}", { when: whenInSentence(when) })}` : "") +
     (d.carrying ? `; ${carryingWords(d.carrying)}` : "") +
-    (d.assist ? `; ${t("electric assist")}` : "") +
+    (d.assist && rideIdOf(route.preset, d) === route.preset ? `; ${t("electric assist")}` : "") +
     // "Keep to roads, not trails" (OWNER-DECISIONS 463); Mass Ride always keeps to roads, so it is not said there.
     (d.trails_off === true && route.preset !== "mass-ride" ? `; ${t("roads only, no trails")}` : "") +
     "."
@@ -214,7 +214,7 @@ export function importSentences(plan: ImportedPlan): string[] {
       ? // No count: fitting adds points after this is said (GpxPanel), and the list shows them.
         `${named}: a ${milesText(plan.referenceM)} track.`
       : plan.source === "route"
-        ? `${named}: ${count} route points${plan.preset ? `, as ${presetSaid(plan.preset)}` : ""}.`
+        ? `${named}: ${count} route points${plan.preset ? `, as ${presetSaid(rideIdOf(plan.preset, plan.dials))}` : ""}.`
         : `${named}: no track or route. Its ${count} waypoints are the plan, in order.`;
   return [head, ...plan.notes.filter((note) => note.kind !== "preset-gone").map(noteText)];
 }

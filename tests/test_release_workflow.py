@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -177,3 +178,57 @@ def test_a_by_hand_release_must_name_the_version_main_carries(origin: dict) -> N
     assert done.returncode == 1
     assert "pyproject.toml says v0.2.0, not v0.3.0" in done.stdout
     assert "gh reached" not in done.stderr
+
+
+# --- the tag the workflow writes, read back by the beta's agent ---
+
+
+@pytest.mark.parametrize("link, first", [("none", "false"), ("https://example.org/r", "true")])
+def test_the_tag_s_message_names_both_images_as_the_agent_reads_them(
+    tmp_path: Path, link: str, first: str
+) -> None:
+    sys.path.insert(0, str(REPO / "scripts" / "beta"))
+    import cd_logic
+
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    said = tmp_path / "message"
+    (stub / "gh").write_text(
+        '#!/bin/sh\nfor a in "$@"; do case "$a" in '
+        'message=*) printf \'%s\' "${a#message=}" > "$SAID" ;; esac; done\necho abc\n'
+    )
+    (stub / "gh").chmod(0o755)
+    image = "ghcr.io/macrophage87/routemaker-api@sha256:"
+    env = {
+        **os.environ,
+        "PATH": f"{stub}:{os.environ['PATH']}",
+        "SAID": str(said),
+        "VERSION": "v0.51.0",
+        "CODE_FIRST": first,
+        "SHA": "a" * 40,
+        "DIGEST": image + "ab" * 32,
+        "FRONTEND": image + "fe" * 32,
+        "REPORT_URL": link,
+        "REPO": "o/r",
+        "RUN_URL": "https://github.com/o/r/actions/runs/1",
+        "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
+    }
+    script = _workflow("release.yml")["jobs"]["tag"]["steps"][0]["run"]
+    subprocess.run(["bash", "-c", script], env=env, check=True, capture_output=True)
+    message = said.read_text()
+    assert cd_logic.tag_image(message) == env["DIGEST"]
+    assert cd_logic.tag_frontend(message) == (env["FRONTEND"], link)
+    assert (cd_logic.tag_ship(message) == "code-first") == (first == "true")
+    bad = subprocess.run(["bash", "-c", script], env={**env, "FRONTEND": ""}, capture_output=True)
+    assert bad.returncode == 1
+
+
+def test_the_build_record_the_workflow_writes_is_the_one_the_agent_expects() -> None:
+    build = next(
+        st
+        for st in _workflow("release.yml")["jobs"]["frontend"]["steps"]
+        if st.get("id") == "build"
+    )
+    record = "printf 'VITE_BETA=1\\nVITE_BETA_REPORT_URL=%s\\ngit=%s\\n'"
+    agent = (REPO / "scripts" / "beta" / "auto-release.sh").read_text()
+    assert record in build["run"] and agent.count(record) == 1

@@ -370,12 +370,12 @@ def docks_between(
     end_within_m: float,
     speed_kmh: float,
     party: int = 1,
+    bike: str = presets.BIKE_CLASSIC,
 ) -> tuple[Pick, Pick] | None:
-    """The docks to take a classic bike from and return it to between two points of a transit
+    """The docks to take a `bike` from and return it to between two points of a transit
     trip, picked as `plan` picks its own (the few best at each end by `station_cost_m`, then the
     quickest pair, or one about as quick with more to spare), with the walks estimated from the
     straight line, so no router is asked. None where there is nothing to ride."""
-    bike = presets.BIKE_CLASSIC
 
     def near(point: LonLat, other: LonLat, within_m: float, usable, count: int) -> list[Pick]:
         # The nearest within reach, in the rule's order.
@@ -973,6 +973,7 @@ def plan(
     dropoff_station: str | None = None,
     rebalance: bool = False,
     party: int = 1,
+    closest_start: bool = False,
 ) -> dict:
     """The route API's body for a bikeshare plan: the ride leg's own body, with the
     walks, docks, availability, fee and notes under `bikeshare`. A chosen `pickup_station`
@@ -980,6 +981,9 @@ def plan(
     `rebalance`: Rebalance Ride, from a crowded station to one that needs bikes (the module's
     docstring); always a dock at each end. `party`: how many ride together, each on a bike of
     the kind (the module's docstring). `dest` is None there: the ride ends at the dock.
+    `closest_start`: the rider is at a dock that is not working (left out of `snapshot`), so the
+    ride starts at the nearest one with a bike, not the best on the way (Stephen, 2026-12-25:
+    "route to the closest next one").
 
     Raises NoBikeshare where there is no dock to start or end at, no way on foot, or
     nothing to ride; routing's own errors pass through from the ride.
@@ -1014,6 +1018,8 @@ def plan(
         docks, free = rebalance_starts(origin, None, bike, snapshot, party), []
     else:
         docks, free, nearest_start = start_candidates(origin, bike, snapshot, notes, dest, party)
+        if closest_start and nearest_start:
+            docks, free = [nearest_start], []
     ebike = bike == presets.BIKE_EBIKE
     if rebalance and not docks:
         raise NoBikeshare(

@@ -1246,8 +1246,8 @@ server's user, paths and `RM_SSH_HOST` stay in `vars.sh` here. The local live st
 part of it.
 
 **How a release flows.** The change is reviewed and merged to `main`; CI's `test` and `a11y` checks go
-green on that commit; the owner says go; the owner (and only the owner, or someone on the owner's word)
-pushes an **annotated** tag on that commit (a lightweight one, as GitHub's release page makes, is
+green on that commit; the owner says go; the release pull request is merged into `main`, and the Release workflow
+makes the **annotated** tag on that commit (a lightweight one, as GitHub's release page makes, is
 taken too when the commit's subject is "Release vX.Y.Z", the release procedure's last commit). Before the tag, at home, on that commit (a tag goes
 live within about 10 minutes, and nothing after it checks what a screen reader hears):
 
@@ -1269,7 +1269,7 @@ live within about 10 minutes, and nothing after it checks what a screen reader h
   riders see, by Plan's heading, in the tab's title and in the map's Help panel.
 
 ```sh
-# at home, on the owner's go:
+# at home, only if the Release workflow cannot run (the server then builds the images itself), on the owner's go:
 git tag -a v0.2.0 -m "RouteMaker 0.2.0" <the main commit>
 git push origin v0.2.0
 # about 15 minutes later, what the server made of it (deployed, waiting, held or failed):
@@ -1314,7 +1314,14 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    build provenance for that digest, which must name this repository's release workflow on `main`
    and the tag's own commit, in both the statement and its signing certificate (if not, the tag is
    held), then pulls the image and tags it with the release's `TAG` instead of
-   building one (GitHub or the registry not answering waits for the next pass). Workflow tags are not
+   building one (GitHub or the registry not answering waits for the next pass). From v0.51.0 the
+   message also names the front end the workflow tested and built (`frontend-image: ...@sha256:...`)
+   and the report link compiled into it (`frontend-report-url: none`, or the link). When the
+   release changes `frontend/`, the agent checks and pulls that image exactly as it does the api's
+   (no matching provenance holds the tag, never a build here instead; silence waits), so nothing is
+   built on the server. A tag without those lines, or a report link other than the recorded one, has
+   its front end tested and built here as before (45 minutes for v0.50.0), and so has v0.51.0
+   itself: the agent that installs it is v0.50.0's, which does not read those lines. Workflow tags are not
    signed, so `RM_CD_REQUIRE_SIGNED_TAGS=1` holds every one of them.
 5. The gate, over `git diff <deployed>..<new>` (only a code release deploys by itself):
 
@@ -1346,7 +1353,8 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    `$RM_STATE/cd/build`, then the builds while the beta still runs: the api image (`docker build`
    of that tree, tried 3 times a minute apart, since pip needs the network; skipped if
    `ghcr.io/macrophage87/routemaker-api:<TAG>` is already on the host because the owner loaded it
-   from home) and, if `frontend/` changed, the front end (`--memory 1536m` and
+   from home) and, if `frontend/` changed, the front end: copied out of the workflow's image, which
+   is never run and must carry this release's own `beta-build.txt`, or, for a tag that names none, built here (`--memory 1536m` and
    `--oom-score-adj 1000`, so a host short of memory kills it first; the api build runs in the
    daemon and is not capped). A build that fails leaves the running release alone and marks the
    tag failed (`retry <tag>`). **A release with no migration file** (most of them) then skips the
@@ -1405,7 +1413,7 @@ What it never does: touch nginx, use sudo, receive or install a data bundle, tou
 the routing graphs, write outside the checkout, `$RM_DATA/frontend` and `$RM_STATE`, or remove the
 running or the previous release's api image (that one stays for rollback C).
 
-After each deploy it prunes (never failing the pass): api image tags of releases before the
+After each deploy it prunes (never failing the pass): api and front-end image tags of releases before the
 previous one (only commits the deployed one descends from, so an image loaded for a later release
 stays), Docker's build cache over a week old (`docker builder prune --filter until=168h`), and
 `node_modules` copies for neither the deployed nor the previous lockfile that are over 30 days old.
@@ -1457,8 +1465,9 @@ Optional settings, appended to `vars.sh` like any later decision (never a secret
 | `export RM_CD_WAIT_ALERT_MIN=60` | `30` | minutes a release may wait for the same reason (CI not finished, no node_modules, no node image, a failed fetch) before it is posted to the owner (Alerts) |
 | `export RM_CD_GITHUB_REPO=owner/name` | `Macrophage87/RouteMaker` | where the check runs are read |
 
-**Front-end releases need two things on the server**, neither of which the agent ever downloads
-(OWNER-DECISIONS 436). While either is missing, a release that changes `frontend/` waits (status says which):
+**A front end built on the server needs two things there**, neither of which the agent ever downloads
+(OWNER-DECISIONS 436). Only a tag that does not name the workflow's front end, or one built with another
+report link, needs them (step 4). While either is missing, such a release waits (status says which):
 
 - the pinned node image, `docker.io/library/node@sha256:363e1587494626837fa7f9a23bdb453d13b0ff3c67c705c2805cfc69c2d2fad7`
   (the one `ship-data.sh --build-frontend` uses at home). Once, from home, under a tag: `docker save` of the
@@ -1537,7 +1546,7 @@ changes the agent's files, rerun `install` after `mark-deployed`.
 
 **Disk.** `status` shows the free space on Docker's root and `$RM_STATE`, the number of api
 images, the `<db>_before_<time>` databases restores left, and the `node_modules` copies.
-Each deploy prunes old api images, build cache and `node_modules` copies (step 6), and the agent
+Each deploy prunes old api and front-end images, build cache and `node_modules` copies (step 6), and the agent
 keeps `RM_CD_KEEP` snapshots. Every pass (not a dry run; paused and BROKEN included) drops each
 `<db>_before_<time>` database more than 6½ days old, whether an automatic rollback or a restore by
 hand made it, as the privacy page promises for copies taken before an update; it reads the age from
@@ -1557,7 +1566,8 @@ removes the agent, its logs and its snapshots (owner's say-so: they hold databas
 
 **`rollback`** puts the release before the deployed one (`$RM_STATE/cd/previous-tag`; `mark-deployed`
 records it for a hand ship too) back on through the agent's own deploy: the api image (kept on the
-host for this), the front end rebuilt from that tag, photon and the routers if compose or a router
+host for this), that tag's front end (from the workflow's image, kept on the host too; built here if
+the tag names none, or if the image is gone and GitHub or the registry does not answer), photon and the routers if compose or a router
 setting changed, `/healthz`, the smoke tests. A failure puts the deployed release back by itself.
 The undone tag is held, so no pass deploys it again; a later tag is the way forward (or `retry
 <tag>`). If the release being undone carried a migration it asks which way the database goes:
@@ -1624,6 +1634,15 @@ the `code-first` label (or the run's input asks): the agent then ships a release
 the graph builders (`lua/`, `valhalla/vendor/`) by itself, as `ship-held --no-map` would, and the map follows by hand. The agent deploys
 the tag on its next pass as above, pulling that exact image. A tag pushed from the PC carries no
 image, so the agent builds the image itself and holds a change to the image's own files.
+
+It also tests and builds the front end, with the same `frontend-build.sh` the agent uses, in a job
+that can publish nothing (npm's packages run there). A second job puts the files, and nothing else,
+in an image, records its provenance and publishes it as
+`ghcr.io/macrophage87/routemaker-api:frontend-<the commit's first 12>`. A front-end test that fails
+there stops the tag: re-run the failed jobs, or fix it. The image is public, and so is any report
+link in it. If you set a report link on the server (`set-report-url`), set the repository variable
+`BETA_REPORT_URL` to the same link (Settings, Secrets and variables, Actions, Variables); until the
+two match, the server builds each front end itself.
 
 Once, by the owner, before the first run:
 
@@ -1711,8 +1730,9 @@ What is posted, each as one short message starting "RouteMaker beta:":
   tile; `export RM_ALERT_TRAILS=0` in `vars.sh` drops `--trails` on a host without trail routers) and `manage.py check_operations` in the worker (backups,
   failed or wedged jobs, disk). A failure seen twice in a row is
   posted with its FAIL lines or the check's report; the same failure is posted again only once a
-  day while it lasts, and "working again" when it clears. No check runs while a deploy pass holds
-  the agent's lock (a deploy stops the api on purpose). The weekly rebuild's waiting job is
+  day while it lasts, and "working again" when it clears. A check waits up to a minute for the
+  agent's lock (`RM_ALERT_LOCK_WAIT_S`, our default, unmeasured), then stands aside: a deploy, a map
+  swap or router restarts hold it longer, and a deploy may stop the api on purpose. The weekly rebuild's waiting job is
   reported as paused, not stale (above), so it never posts.
 - **A transit timetable about to run out:** posted at the first check that sees it, without
   @everyone, and again once a week while it lasts (docs/OPERATIONS.md, "Transit schedule").
@@ -1740,7 +1760,8 @@ What is posted, each as one short message starting "RouteMaker beta:":
 
   Every number here is our default, unmeasured until beta carries a dozen riders; each can be set
   in `vars.sh`: `RM_ALERT_CERT_DAYS`, `RM_ALERT_5XX`, `RM_ALERT_SLOW_S`, `RM_ALERT_SLOW_N`,
-  `RM_ALERT_MEM_MIB`, `RM_ALERT_DISK_MIB`, `RM_ALERT_API_KILLS`, `RM_ALERT_WATCH_MIN`. Each deploy re-runs `alert.sh install` where
+  `RM_ALERT_MEM_MIB`, `RM_ALERT_DISK_MIB`, `RM_ALERT_API_KILLS`, `RM_ALERT_WATCH_MIN`,
+  `RM_ALERT_LOCK_WAIT_S`, `RM_ALERT_DEPLOY_MIN`. Each deploy re-runs `alert.sh install` where
   alerts are installed, so new or moved timers come with the release.
 - **The daily post**, 12:00 UTC, even when all is well: OK or ATTENTION, the last 24 h's memory
   kills, the newest backup, free disk, certificate days and watch runs (under 100 is ATTENTION).
@@ -1862,7 +1883,8 @@ while a webhook is set, and nothing once `alert-webhook` is removed.
 post when the whole server is down, so a second user timer, `routemaker-beta-heartbeat`, installed
 by the same `alert.sh install`, pings a Healthchecks.io check every 5 minutes, and Healthchecks.io
 tells the owner when the pings stop. It pings only while the api's own `/healthz` on 127.0.0.1
-answers `ok` and a watch finished in the last 30 minutes, so a dead api, database or Docker, or a
+answers `ok` and a watch finished in the last 30 minutes (or, while a deploy pass makes the watch
+stand aside, in the last 2 hours: `RM_ALERT_DEPLOY_MIN`, our default, unmeasured), so a dead api, database or Docker, or a
 watch that stopped (its timer, a deploy lock held too long), stops the pings just like a dead host
 or network. It runs during a deploy pass too, so a deploy's planned downtime (usually under 5
 minutes, longer when a step is retried) also stops the pings: give the check a grace time well
@@ -1936,7 +1958,8 @@ secret like the webhooks: never in chat, the repo or a command line.
   for a slot, up to about 50 seconds. That is a consequence of the memory budget, not a fault. `compose.beta.yaml` explains
   the arithmetic.
 - **Overrides:** the beta's `override` table comes from home. `db --update-data` replaces it with home's, so an
-  override made on the beta does not survive a data update (the `pre-update` dump keeps it). Curate overrides at home;
+  override made on the beta does not survive a data update (the `pre-update` dump keeps it). Nor does a `spot_fix`: load its file at home too
+  (OPERATIONS.md, "A mistake found in a finished map"). Curate overrides at home;
   the re-rate agent's changes are exported to home before each rebuild (step 0 above).
 - **Review is home's only:** its lists are never shipped and the beta has no rebuild reports to compute them (only the
   nightly facts check's "Facts changed" list, for the re-rate agent), and a

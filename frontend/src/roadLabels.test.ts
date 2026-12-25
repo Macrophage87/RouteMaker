@@ -27,8 +27,8 @@ test("road names: both base map name layers are restyled, and only they, the pla
       if (layer.id !== "roads_labels_major") assert.deepEqual((layer as { filter?: unknown }).filter, (before[i] as { filter?: unknown }).filter);
     } else if (OTHER_LABEL_LAYER_IDS.includes(layer.id)) {
       assert.deepEqual(layer.layout?.["text-field"], before[i].layout?.["text-field"]);
-      // The places leave out the big parks, which their own layer names (PARK_NAME_FILTER).
-      const filter = layer.id === "pois" ? ["all", (before[i] as { filter?: unknown }).filter ?? true, ["!", PARK_NAME_FILTER]] : (before[i] as { filter?: unknown }).filter;
+      // The places leave out the big parks, which their own layer names (PARK_NAME_FILTER), and restrooms and water, which the Water and restrooms layer draws.
+      const filter = layer.id === "pois" ? ["all", (before[i] as { filter?: unknown }).filter ?? true, ["!", PARK_NAME_FILTER], ["!", ["in", ["get", "kind"], ["literal", ["toilets", "drinking_water"]]]]] : (before[i] as { filter?: unknown }).filter;
       if (layer.id !== "roads_shields") assert.deepEqual((layer as { filter?: unknown }).filter, filter);
     } else if (PLACE_LABEL_LAYER_IDS.includes(layer.id)) {
       // Only the face, size, case and spacing change: the name, placement and icon are the base map's. The filters are
@@ -97,15 +97,10 @@ test("road names: dark text on a white halo wide enough to cover a stress line, 
   for (const strong of [false, true]) {
     const paint = roadLabelPaint(strong);
     assert.equal(paint["text-halo-color"], "#ffffff");
-    // A street's colour, and a path's in the trail names' purple (2026-10-21).
-    const [, isPath, path, street] = paint["text-color"] as [string, unknown, string, string];
-    assert.deepEqual(isPath, ["==", ["get", "kind"], "path"]);
-    assert.equal(path, strong ? TRAIL_LABEL.strongColor : TRAIL_LABEL.color);
-    assert.equal(street, strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color);
-    for (const colour of [street, path]) {
-      const ratio = contrastRatio(colour, paint["text-halo-color"]);
-      assert.ok(ratio >= (strong ? 15 : 7), `${strong ? "strong" : "plain"} text ${ratio.toFixed(2)}:1 on its halo`);
-    }
+    // A street's color, and a path's with no blaze (a blazed one's: lib/blazeNames.test.ts).
+    assert.equal(paint["text-color"], strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color);
+    const ratio = contrastRatio(paint["text-color"] as string, paint["text-halo-color"] as string);
+    assert.ok(ratio >= (strong ? 15 : 7), `${strong ? "strong" : "plain"} text ${ratio.toFixed(2)}:1 on its halo`);
     // MapLibre draws a halo up to a quarter of the text size: the ride's size with the switch (2026-12-24, lib/rideLabelSize.ts).
     assert.ok(paint["text-halo-width"] >= 2 && paint["text-halo-width"] <= (strong ? ROAD_LABEL.rideSize : ROAD_LABEL.size) / 4);
     for (const layer of shipped(strong).filter((l) => ROAD_LABEL_LAYER_IDS.includes(l.id))) assert.deepEqual({ ...layer.paint, ...paint }, layer.paint);
@@ -442,6 +437,8 @@ test("park names: every named green place is named, over the neighbourhoods and 
   assert.ok(!drawn(pois, "park", 11, 13), "not named twice");
   assert.ok(!drawn(pois, "park", 14, 15), "not named twice");
   assert.ok(drawn(pois, "cafe", 14, 15));
+  // The Water and restrooms layer draws these, private ones left out (the owner, 2026-12-25).
+  for (const kind of ["toilets", "drinking_water"]) assert.ok(!drawn(pois, kind, 14, 17), kind);
   assert.equal(parks.paint?.["text-color"], PARK_NAME.color);
   const dark = withClearRoadLabels(protomapsLayers("protomaps", namedFlavor("dark"), { lang: "en" }), false, true) as Layer[];
   assert.equal(dark.find((l) => l.id === PARK_NAME_LAYER_ID)!.paint?.["text-color"], PARK_NAME.darkColor);

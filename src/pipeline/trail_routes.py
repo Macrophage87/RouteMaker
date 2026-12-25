@@ -17,13 +17,14 @@ writes what that rule reads, beside the rest of a segment's row:
   `derive_calm_runs`); and
 - `roadside`, whether a drawn trail lies beside a road, so that one with no surface
   mapped keeps the paved path's look (OWNER-DECISIONS 403; `derive_roadside`).
-- `trail_blaze`, the blaze color a trail's label is drawn in (`way_blaze`).
+- `trail_blaze`, the blaze color a trail's label is drawn in (`way_blaze`; `derive_blazes`).
 
 The relations are OSM's, cited as the rest of the map's data is.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 from typing import NamedTuple
@@ -52,6 +53,7 @@ from .schema import (
     ROUTE_ANY_BICYCLE,
     ROUTE_LONG_BICYCLE,
     ROUTE_LONG_WALK,
+    TRAIL_BLAZE_COLUMN,
     TRAIL_BRIDGE_COLUMN,
     TRAIL_BRIDGE_MAX_M,
     TRAIL_FACILITY,
@@ -281,7 +283,7 @@ def routes_of(handler: RouteMembers) -> Routes:
 # THE BLAZES (Stephen, 2026-12-21: "the trails have names and blazes ... Is there an easy way to
 # show the blaze color for navigation, but also keep difficulty shown", then "make the text of the
 # trail in the blaze color"). OSM records a trail's paint as its route relation's `osmc:symbol`
-# (the way color first: "red:white:red_bar" is red) or `colour`, and sometimes on the way itself
+# ("red:white:red_bar" is red, `osmc_blaze`) or `colour`, and sometimes on the way itself
 # (`trailblazed:colour`, `osmc:symbol`, `colour`). Each is brought to one of BLAZE_COLORS; a hex
 # value to the nearest, a grey or anything else to none. The map draws the trail's name in it.
 BLAZED_ROUTES = frozenset({"hiking", "foot", "walking", "bicycle", "mtb"})
@@ -336,12 +338,22 @@ def blaze_color(value: str | None) -> str | None:
 
 
 def osmc_blaze(symbol: str | None) -> str | None:
-    """The way color of an `osmc:symbol` (its first field, "red:white:red_bar" is red)."""
-    return blaze_color((symbol or "").split(":", 1)[0])
+    """The paint an `osmc:symbol` ("way color:background:foreground") records. The way color is the
+    line a hiking map draws, usually the paint's; where neither the sign's background nor its
+    foreground is that color, the foreground is the paint (but a black one, most often a
+    pictogram): "blue::white_stripe" is white, and so is
+    "gray:gray:white_stripe" (a white line hardly shows on a map, so mappers pick another)."""
+    line, back, front = [*(symbol or "").split(":"), "", ""][:3]
+    line_color = blaze_color(line)
+    back_color, front_color = (blaze_color(part.strip().split("_", 1)[0]) for part in (back, front))
+    if line_color is None:
+        return front_color
+    painted = front_color not in (None, "black") and line_color not in (front_color, back_color)
+    return front_color if painted else line_color
 
 
 def relation_blaze(tags) -> str | None:
-    """A route relation's blaze: its `osmc:symbol`'s way color, else its `colour`."""
+    """A route relation's blaze: its `osmc:symbol`'s paint, else its `colour`."""
     return osmc_blaze(tags.get("osmc:symbol")) or blaze_color(tags.get("colour"))
 
 
@@ -352,6 +364,17 @@ def own_blaze(tags: Mapping[str, str], named: bool = True) -> str | None:
     if color is None and named and tags.get("highway") in _WAY_COLOUR_HIGHWAYS:
         color = blaze_color(tags.get("colour"))
     return color
+
+
+# A color a trail's name says as its own: "White Loop", "Boundary Trail (blue)", "Blue-Red
+# Connector"; not a place's ("White Oak Trail"). Read by Python and by PostgreSQL, on lower case.
+_SAID_COLOR = (
+    "(^|[^a-z])({color})([)]|]|$| *[-/&]| +(trail|loop|path|connector|spur|route)([^a-z]|$))"
+)
+
+
+def _says(name: str, color: str) -> bool:
+    return re.search(_SAID_COLOR.format(color=color), name.lower()) is not None
 
 
 def _blaze_name_key(name: str | None) -> str:
@@ -369,7 +392,8 @@ def way_blaze(
 ) -> str | None:
     """The blaze color a labeled way's name (`label`) is drawn in, or None. The way's own tags win.
     Else its route relations': those named as the label is, if any is (and only where they
-    agree, and record one); else the one color all of them record. Where they disagree, none.
+    agree, and record one); else the one color all of them record, and only a color the label
+    says where it says one ("White Loop"). Where they disagree, none.
 
     With no `label`: None on a way that has a name (one the map does not label), else the same,
     and the way is shown as "Unnamed Trail" (`routemaker.unnamed`). But its own `colour` is not
@@ -390,6 +414,11 @@ def way_blaze(
         # none or two such relations disagree.
         return (named.pop() or None) if len(named) == 1 else None
     colors = {color for _, color in relations if color}
+    # A name that says a color ("White Loop") takes no other from a trail of another name that
+    # shares its way: the Orange Trail's, or a long trail's that runs over it.
+    said = {color for color in BLAZE_COLORS if _says(label or "", color)}
+    if said:
+        colors &= said
     return colors.pop() if len(colors) == 1 else None
 
 
@@ -440,6 +469,36 @@ FROM (
     ) AS chained
 ) AS runs
 WHERE s.id = runs.id
+"""
+
+
+# The blazes carried along (`derive_blazes`; Stephen, 2026-12-25: "It mixes blaze colors and
+# black"). OSM often records a trail's paint on some of its ways alone, so its name was in the
+# blaze's color on those and dark on the rest. A labeled trail way with no blaze takes that of the
+# connected ways of exactly its name ("Cross Trail (white)" is not "(orange)"), where they record
+# one color, on BLAZE_CARRY_SHARE of the length or more: less is most often another trail that
+# shares a stretch. Never a color the name contradicts.
+BLAZE_CARRY_SHARE = 0.5  # our default (unmeasured)
+_DERIVE_BLAZES = """
+UPDATE {schema}.segment AS s
+SET {blaze} = trails.color
+FROM (
+    SELECT unnest(array_agg(id)) AS id, min({blaze}) AS color
+    FROM (
+        SELECT id, {blaze}, {key} AS name_key,
+               ST_Length(geometry::geography) AS length_m,
+               ST_ClusterDBSCAN(
+                   ST_Transform(geometry, {srid}), eps := {gap}, minpoints := 1
+               ) OVER (PARTITION BY {key}) AS chain
+        FROM {schema}.segment
+        WHERE {key} IS NOT NULL AND (is_trail_class OR {mtb_only})
+    ) AS chained
+    GROUP BY name_key, chain
+    HAVING count(DISTINCT {blaze}) = 1 AND count({blaze}) < count(*)
+       AND sum(length_m) FILTER (WHERE {blaze} IS NOT NULL) >= {share} * sum(length_m)
+       AND (name_key !~ '{says_any}' OR {says_it})
+) AS trails
+WHERE s.id = trails.id AND s.{blaze} IS NULL
 """
 
 
@@ -596,6 +655,26 @@ def runs_sql(schema: str) -> str:
     )
 
 
+def blazes_sql(schema: str) -> str:
+    """The UPDATE that carries a trail's blaze along its unrecorded ways (`derive_blazes`)."""
+    validate_schema_name(schema)
+    return _DERIVE_BLAZES.format(
+        schema=schema,
+        blaze=TRAIL_BLAZE_COLUMN,
+        key=f"lower(trim(COALESCE({MTB_NAME_COLUMN}, {TRAIL_NAME_COLUMN})))",
+        says_any=_SAID_COLOR.format(color="|".join(BLAZE_COLORS)),
+        says_it=" OR ".join(
+            f"(min({TRAIL_BLAZE_COLUMN}) = '{color}' "
+            f"AND name_key ~ '{_SAID_COLOR.format(color=color)}')"
+            for color in BLAZE_COLORS
+        ),
+        mtb_only=MTB_ONLY_COLUMN,
+        srid=RUN_PROJECTION_SRID,
+        gap=TRAIL_RUN_GAP_M,
+        share=BLAZE_CARRY_SHARE,
+    )
+
+
 def calm_paths_sql(schema: str) -> str:
     """The UPDATE that sets the paths' calm runs (`derive_calm_runs`)."""
     validate_schema_name(schema)
@@ -672,6 +751,17 @@ def derive_trail_runs(schema: str) -> int:
         set_runs = cursor.rowcount
     judge_bridges(schema)
     return set_runs
+
+
+@stage_timing.step
+def derive_blazes(schema: str) -> int:
+    """Give a labeled trail's ways with no blaze recorded the color the rest of it records
+    (`_DERIVE_BLAZES`). Returns the number of rows set."""
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute(blazes_sql(schema))
+        return cursor.rowcount
 
 
 @stage_timing.step

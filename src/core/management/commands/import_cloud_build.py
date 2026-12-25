@@ -183,8 +183,9 @@ def withdrawn_overrides(read_at: datetime, later: list[int]) -> list[int]:
     `approved_at` as it was, and a deletion leaves no row): the build still has them as they
     were. Not those in `later`, already listed, nor a row added after the copy and deleted
     again, which the build never had, nor one whose note or walkers alone a file changed."""
+    from core import stress_edits
     from core.management.commands.load_access_overrides import LEVEL_UNCHANGED
-    from core.models import AuditLogEntry
+    from core.models import AuditLogEntry, StressEdit
 
     since = AuditLogEntry.objects.filter(
         model="override", at__gt=read_at, outcome=AuditLogEntry.Outcome.ALLOWED
@@ -195,7 +196,21 @@ def withdrawn_overrides(read_at: datetime, later: list[int]) -> list[int]:
         .exclude(action="change", detail__contains=f"; {LEVEL_UNCHANGED}; ")
         .values_list("object_id", flat=True)
     )
-    return sorted({int(pk) for pk in touched if pk.isdigit() and pk not in added} - set(later))
+    # A spot fix's (`core.spot_fix`) are re-applied by the swap, as the road panel's edits are,
+    # but only on a way where a change made since still stands.
+    edits = list(StressEdit.objects.filter(at__gt=read_at))
+    fixes = [edit for edit in edits if stress_edits.is_spot_fix(edit)]
+    ways = set().union(*(stress_edits.replayable_ways(edit) for edit in edits)) if fixes else set()
+    replayed = {
+        pair.get(key)
+        for edit in fixes
+        for pair in edit.override_rows
+        if pair["way"] in ways
+        for key in ("override", "replaced")
+    }
+    return sorted(
+        {int(pk) for pk in touched if pk.isdigit() and pk not in added} - set(later) - replayed
+    )
 
 
 def kinds_of(ids: list[int]) -> str:

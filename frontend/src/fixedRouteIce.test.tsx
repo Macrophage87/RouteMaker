@@ -107,3 +107,117 @@ test("a route adjusted for ice, X and Undo, the signal lost, then Off: not the a
     Reflect.deleteProperty(navigator, "onLine");
   }
 });
+
+/** Go on an icy day with a route adjusted for ice, whose signal can go: `lose` and `back`. */
+const iced = async (answer: (path: string, body: any) => unknown = icy) => {
+  let signal = true;
+  const page = await openApp({
+    mode: "go",
+    hash: HASH,
+    answer: (path, body: any) => {
+      if (!signal) throw new TypeError("Failed to fetch");
+      return answer(path, body);
+    },
+  });
+  const set = async (on: boolean) => {
+    signal = on;
+    if (on) Reflect.deleteProperty(navigator, "onLine");
+    else Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    await act(async () => void window.dispatchEvent(new Event(on ? "online" : "offline")));
+  };
+  return { page, lose: () => set(false), back: () => set(true) };
+};
+const xThenUndo = async (page: Page) => {
+  await tap(page, "New destination");
+  await page.until(() => page.all("button", "Undo")[0]);
+  await page.wait(300);
+  await tap(page, "Undo");
+  await page.wait(1000);
+};
+
+test("a route adjusted for ice, X and Undo: asked for at its own level at once, and shown with no signal", async () => {
+  const { page, lose, back } = await iced();
+  try {
+    await page.until(() => plans(page).at(-1)?.body.ice);
+    await page.wait(500);
+    const before = plans(page).length;
+    await xThenUndo(page);
+    assert.deepEqual(plans(page).slice(before).map((r) => r.body.ice), ["likely"], "planned once, as it was");
+    await lose();
+    for (let i = 0; i < 2; i += 1) {
+      await xThenUndo(page);
+      assert.ok(page.all("button", "Start ride")[0], "the route is back");
+      assert.equal(page.container.querySelector('[role="group"][aria-label="Adjust for ice and snow"] [aria-pressed="true"]')?.textContent, "Full");
+    }
+  } finally {
+    await back();
+  }
+});
+
+test("the signal lost before the plan for ice came: X and Undo bring back the route shown, planned for ice when the signal is back", async () => {
+  // The planner cannot be reached for the plan for ice: the route as first planned stays on the screen.
+  let reached = false;
+  const { page, lose, back } = await iced((path, body) => {
+    if (path === "/api/route" && body.ice && !reached) return new Promise(() => {});
+    return icy(path, body);
+  });
+  try {
+    await page.until(() => plans(page).at(-1)?.body.ice);
+    await lose();
+    await xThenUndo(page);
+    assert.ok(page.all("button", "Start ride")[0], "the route is back");
+    reached = true;
+    const before = plans(page).length;
+    await back();
+    await page.until(() => plans(page).length > before);
+    assert.equal(plans(page).at(-1)!.body.ice, "likely");
+  } finally {
+    await back();
+  }
+});
+
+test("the ice setting changed with no signal, then X and Undo: the route of the old setting is not shown for it", async () => {
+  const { page, lose, back } = await iced();
+  try {
+    await page.until(() => plans(page).at(-1)?.body.ice);
+    await page.wait(500);
+    await lose();
+    await tap(page, "Off");
+    await page.wait(500);
+    await xThenUndo(page);
+    assert.equal(page.all("button", "Start ride").length, 0);
+    const before = plans(page).length;
+    await back();
+    await page.until(() => plans(page).length > before);
+    assert.equal(plans(page).at(-1)!.body.ice, undefined);
+  } finally {
+    await back();
+  }
+});
+
+test("a long trip planned on Plan it, the signal lost before its plan for ice: X and Undo bring it back", async () => {
+  const long = () => new Response(JSON.stringify({ error: "confirm_long", code: "confirm_long", span_km: 160 }), { status: 409 });
+  // Asked twice: the second Plan it sends its own request alone, as nothing else has changed.
+  let asks = 2;
+  const { page, lose, back } = await iced((path, body) => {
+    if (path === "/api/route" && asks > 0) {
+      asks -= 1;
+      return long();
+    }
+    if (path === "/api/route" && body.ice) return new Promise(() => {});
+    return icy(path, body);
+  });
+  try {
+    await tap(page, "Plan it");
+    await page.until(() => asks === 0);
+    await page.wait(300);
+    await tap(page, "Plan it");
+    await page.until(() => plans(page).at(-1)?.body.ice);
+    await page.wait(300);
+    await lose();
+    await xThenUndo(page);
+    assert.ok(page.all("button", "Start ride")[0], "the route is back");
+  } finally {
+    await back();
+  }
+});
