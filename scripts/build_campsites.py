@@ -154,7 +154,7 @@ HIKER_BIKER = re.compile(
     r"\b(hiker|hike)[\s/&-]*(and )?bik|\bbik(e|er|ers|ing)[\s-](in|camp)", re.I
 )
 NO_TENTS = re.compile(r"\bRV\b|\bcabins?\b", re.I)
-SCOUTS = re.compile(r"\bscouts?\b|bsa\b|\bBCMSR\b|heart of virginia council", re.I)
+SCOUTS = water.SCOUTS
 STAFF = re.compile(r"\bstaff\b", re.I)
 HORSES = re.compile(r"\b(horses?|equestrian)\b", re.I)
 # Whose camp it is, by name, operator or website: not the public's.

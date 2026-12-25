@@ -62,14 +62,6 @@ plan):
   left out, water as well as restrooms. Areas are closed ways and multipolygon
   relations; a point in a hole of the area stays. The build prints how many it
   left out, by kind.
-- Not on private land (the owner, 2026-12-25: "restrooms on private areas are now
-  shown, such as golf courses"). Water, restrooms and repair stands are left out
-  inside an area tagged `access=private`, `no`, `residents` or `members`, a gated
-  neighborhood, a summer camp or a golf course, unless their own `access` tag says the
-  public may use them. A golf course counts as public only when its tags say so or it
-  lies in a `leisure=park` or a publicly run reserve; the rest are left out, as unclear
-  access is closed. Access on a parking lot (who may park) and `customers` or `permit`
-  on grounds (a campground, a ticketed garden) do not hide a restroom.
 - Throne smart restrooms. The owner: "missing some restrooms that were
   established by Throne Labs, which are often along major biking routes";
   "They are in Maryland and Virginia too". OSM has few of them and no DC open
@@ -91,6 +83,13 @@ plan):
   list marks it `"exact": true` (placed from OSM or imagery), and its card says
   the location is approximate: placed from the site's street address, so the
   unit may be a block or so from the pin.
+
+One from the owner's report of 2026-12-25 ("restrooms on private areas are now shown, such
+as golf courses"):
+
+- Not on private land: areas tagged `access=private`, `no`, `residents` or `members`, gated
+  neighborhoods, summer and scout camps, and golf courses not shown to be public. A point's
+  own public `access` tag wins. Details: the script's docstring.
 
 The list found 17 of the 18 units the owner's Throne app shows (sweep of
 2026-10-11):
@@ -153,15 +152,15 @@ Latest refresh (2026-12-23, `scripts/refresh_places.py` run on the cloud box by 
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
-| water-restrooms.json | 4,506 | 297,621 | `2af25871400f9563d32acc2d17a4205c325a842f95680d5404c21404359b2b35` |
+| water-restrooms.json | 4,440 | 293,551 | `4cc7508bc1e209d8a482644bfb5fd27e0cbc06f2d0d2aad41d506f6731fb01c0` |
 | food.json | 26,856 | 3,868,926 | `3e5d0ccbbdc63685c665ffe1ee4f2e5814788816a1df8a88556f951d49545631` |
 | places.json | 4,830 | 482,323 | `11ccb99fabf3b8118a36ddc35a20c688721354aaa3900c9cf453cfe1ed50ea8a` |
 | trail-miles.json | 178 markers | 80,265 | `10a268e4160a5cb2085fa25f73ca328ac999ba93b5ad159e9dbf309a2d3b6dea` |
 | bike-parking.json | 7,961 | 422,337 | `4fd3582bf401fe9eff0403763e60a434c42021cb5e8491410aba06f82ee3f7d0` |
 
-On 2026-12-25 the private-land rule took 152 points out of water-restrooms.json (4,658 before): those
+On 2026-12-25 the private-land rule took 218 points out of water-restrooms.json (4,658 before): those
 `build_water_restrooms.py` newly leaves out of the 2026-12-25 OpenStreetMap extracts, removed by id.
-131 are restrooms, 93 of them in Southwest Florida. The next refresh applies the rule itself.
+169 are restrooms, 93 of them in Southwest Florida. The next refresh applies the rule itself.
 
 The refresh before it (2026-12-21, from the 2026-12-18 extract of build 20261218T135804Z) held 4,647, 26,852, 4,827 and 7,956.
 

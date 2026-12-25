@@ -109,7 +109,8 @@ how many it left out, by kind.
 Not on private land (the owner, 2026-12-25: "restrooms on private areas are now shown, such
 as golf courses"): water, a restroom or a repair stand is left out inside an area tagged
 access=private, no, residents or members, a gated neighborhood (residential=gated), a summer
-camp, or a golf course (`private_kind`), unless its own access tag says the public may use it.
+camp, grounds the scouts run or own, or a golf course (`private_kind`), unless its own access
+tag says the public may use it.
 A golf course is private unless its tags or the park around it say otherwise
 (`shows_public_golf`): most are members' or players' only, and few say which, so unclear is
 closed. Left alone, because the tag does not say the restroom is closed: access on parking (who may
@@ -167,6 +168,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 from bisect import bisect_left, bisect_right
 from collections import Counter
@@ -260,10 +262,13 @@ MILITARY_OPEN = frozenset({"no", "danger_area"})
 SECURED_KINDS = ("airport", "military", "prison")
 # Private land; see the docstring.
 PRIVATE_KINDS = ("camp", "gated", "golf", "private")
+# BCMSR is Broad Creek Memorial Scout Reservation, as its own camps name it.
+SCOUTS = re.compile(r"\bscouts?\b|bsa\b|\bBCMSR\b|heart of virginia council", re.I)
 PRIVATE_ACCESS = frozenset({"private", "no", "residents", "members"})
 # An area with none of these is neither secured, private nor a park.
 AREA_KEYS = (
     "aeroway", "landuse", "military", "amenity", "access", "leisure", "residential", "boundary",
+    "tourism",
 )  # fmt: skip
 # A Throne unit is an OSM restroom this close, or this close to one tagged as a Throne.
 THRONE_SAME_M = 15.0  # 50 ft
@@ -405,7 +410,10 @@ def private_kind(tags: dict[str, str]) -> str | None:
         return "private"
     if tags.get("residential") == "gated":
         return "gated"
-    if tags.get("leisure") == "summer_camp":
+    if tags.get("leisure") == "summer_camp" or (
+        ("leisure" in tags or "boundary" in tags or tags.get("tourism") == "camp_site")
+        and SCOUTS.search(f"{tags.get('operator', '')} {tags.get('owner', '')}")
+    ):
         return "camp"
     if tags.get("leisure") == "golf_course" and not (
         tags.get("access") in PUBLIC_ACCESS or run_by_the_public(tags)
