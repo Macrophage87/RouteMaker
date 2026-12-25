@@ -3295,6 +3295,7 @@ export const ES: Readonly<Record<string, string>> = {
   "The report here was cleared.": "Se borró el aviso de aquí.",
   "It could not be sent. Try again.": "No se pudo enviar. Inténtalo de nuevo.",
   "On the path or road itself. Snow on the grass beside it does not count.": "En el propio camino o calzada. La nieve en la hierba de al lado no cuenta.",
+  "Steep downhill.": "Bajada empinada.",
   "Snow or ice reported.": "Aviso de nieve o hielo.",
   "Impassable in {distance}: snow or ice.": "Intransitable en {distance}: nieve o hielo.",
   "Walk the bike in {distance}: snow or ice.": "A pie con la bici en {distance}: nieve o hielo.",

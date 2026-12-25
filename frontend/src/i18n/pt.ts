@@ -2611,6 +2611,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "O aviso daqui foi apagado.",
   "It could not be sent. Try again.": "Não foi possível enviar. Tente de novo.",
   "On the path or road itself. Snow on the grass beside it does not count.": "No próprio caminho ou estrada. A neve na grama ao lado não conta.",
+  "Steep downhill.": "Descida íngreme.",
   "Snow or ice reported.": "Aviso de neve ou gelo.",
   "Impassable in {distance}: snow or ice.": "Intransitável em {distance}: neve ou gelo.",
   "Walk the bike in {distance}: snow or ice.": "A pé com a bicicleta em {distance}: neve ou gelo.",

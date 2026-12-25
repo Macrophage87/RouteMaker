@@ -27,6 +27,7 @@
  */
 import { METRES_PER_MILE, formatDistance, formatRoughDistance, spokenDistance, unitsFirst } from "./format.ts";
 import { fullStop, language, t } from "./i18n.ts";
+import { steepDownhills } from "./steepAhead.ts";
 import { metricFirst } from "./units.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { AVOID_PLEA } from "./avoidJunctions.ts";
@@ -504,6 +505,8 @@ export interface Cue {
   sharp?: boolean;
   /** With `cross`: the line bends this way as it starts across (CROSS_BEND_DEG): "Right, then cross Light Street." */
   crossTurn?: "left" | "right";
+  /** A steep downhill (steepAhead.ts): said, and on the card's small line, never in a turn's place. */
+  steep?: true;
   /** The road crossed just after the turn, in the turn's own sentence (joinCrossings): "Cross Light Street." */
   thenCross?: string;
   /** What joinCrossings adds to the turn's reminder, streets left out as in a jog's (jogShortWords). */
@@ -1414,8 +1417,15 @@ export function rideModel(
     const at = cues.find((c) => (c.kind === "turn" || c.kind === "stop") && Math.abs(c.atM - note.atM) <= NOTE_AT_TURN_M);
     if (at) note.atM = Math.max(Math.min(2, lengthM), at.atM - 1);
   }
-  if (noted.length) {
-    cues.push(...noted);
+  // After the jogs and crossings are joined. One that starts between two moves said together goes just past the
+  // second: said with its "now", never holding it back.
+  const steep = steepDownhills(route).map((m): Cue => ({ ...bare, index: 0, kind: "hazard", atM: Math.max(toLine(m), Math.min(2, lengthM)), text: t("Steep downhill."), street: null, severity: null, source: "hazard", steep: true }));
+  for (const hill of steep) {
+    const move = cues.find((c) => c.atM >= hill.atM);
+    if (move?.joined) hill.atM = Math.min(move.atM + 1, lengthM);
+  }
+  if (noted.length || steep.length) {
+    cues.push(...noted, ...steep);
     cues.sort((a, b) => a.atM - b.atM);
     cues.forEach((cue, i) => (cue.index = i));
   }
@@ -2801,14 +2811,14 @@ export function step(
         ...(cue.joined || phase.phase === "arrive" || (early && model.cues.some((c) => c.kind === "turn" && c.index < cue.index && c.atM > progress - PASSED_M)) ? { after: true } : {}),
         // A turn's or a hazard's "In 500 feet, ..." (a stop's own is said on reaching it, with no distance).
         ...(phase.phase === "arrive" && cue.kind === "stop" ? { respoken: (at: number) => stopRespoken(cue, at) } : {}),
-        ...(!urgent && !(phase.phase === "arrive" && cue.kind === "stop") ? { respoken: (at: number) => (cue.atM - at > lateM ? `${cueSpoken(cue, phase.phase, cue.atM - at, first)}${warned ? ` ${cueWords(warned, true)}` : ""}` : warned && warned.atM > at ? cueWords(warned, true) : cue.walkM !== undefined && walkLeftM(cue, at) >= PASSED_M ? walkWords(walkLeftM(cue, at), true) : null) } : {}),
+        ...(!urgent && !(phase.phase === "arrive" && cue.kind === "stop") ? { respoken: (at: number) => (cue.atM - at > lateM ? `${cueSpoken(cue, phase.phase, cue.atM - at, first)}${warned ? ` ${cueWords(warned, true)}` : ""}` : warned && warned.atM > at ? cueWords(warned, true) : cue.steep && at - cue.atM < PASSED_M ? cueWords(cue, true) : cue.walkM !== undefined && walkLeftM(cue, at) >= PASSED_M ? walkWords(walkLeftM(cue, at), true) : null) } : {}),
         cue,
         phase: phase.phase,
       });
     }
     said[cue.index] = phases.slice(0, phases.indexOf(phase) + 1).map((p) => p.phase);
     // A turn straight after the stop, the stop's sentence taking the time its own warning would.
-    const onward = cue.kind === "stop" ? model.cues[cue.index + 1] : undefined;
+    const onward = cue.kind === "stop" ? cueAfter(model, cue) : undefined;
     const event = events[events.length - 1];
     if (onward?.kind === "turn" && onward.movement && event?.cue === cue && event.phase === "arrive") {
       const steps = phasesFor(level, onward, next.speedMs, model.onFoot).filter((p) => p.phase !== "now");
@@ -2917,6 +2927,11 @@ function reassurance(model: RideModel, progressM: number, said: number | undefin
 
 // ---- What the screen shows and "Where am I?" says ---------------------------------------------------
 
+/** The next cue to act on: a steep downhill takes no turn's place. */
+function cueAfter(model: RideModel, cue: Cue): Cue | undefined {
+  return model.cues.find((c) => c.index > cue.index && !c.steep);
+}
+
 /**
  * Whether a cue is still ahead of the rider: past its point by less than a metre, or a re-route's U-turn (at the
  * line's start, so never ahead) until the rider is PASSED_M along the new way, turned round (the owner, 2026-10-20:
@@ -2925,7 +2940,7 @@ function reassurance(model: RideModel, progressM: number, said: number | undefin
 export function ahead(model: RideModel, cue: Cue, progressM: number): boolean {
   if (cue.atM > progressM + 1) return true;
   // A next cue close to the start takes over halfway to it, as the voice turns to it.
-  const then = model.cues[cue.index + 1]?.atM ?? Infinity;
+  const then = cueAfter(model, cue)?.atM ?? Infinity;
   return isStartUTurn(cue) && progressM < Math.min(PASSED_M, then / 2);
 }
 
@@ -2950,9 +2965,9 @@ export function nextAction(model: RideModel, progressM: number, reached?: (cue: 
   // A turn just passed stays up until the rider has moved on from it: one ridden straight past is seen as missed only
   // some seconds later, and the card would show the turn after it meanwhile.
   const at = model.cues.filter((c) => c.kind === "turn" && !!c.movement && c.atM <= progressM + 1 && !isStartUTurn(c)).pop();
-  if (at && !model.onFoot && progressM - at.atM <= TURN_HELD_M && (model.cues[at.index + 1]?.atM ?? Infinity) - at.atM > 2 * TURN_HELD_M) return at;
+  if (at && !model.onFoot && progressM - at.atM <= TURN_HELD_M && (cueAfter(model, at)?.atM ?? Infinity) - at.atM > 2 * TURN_HELD_M) return at;
   const turnAfter = (c: Cue) => model.cues.some((o) => (o.kind === "turn" || o.kind === "stop" || o.kind === "end") && o.atM >= c.atM && o.atM - c.atM <= NOTE_AT_TURN_M);
-  return model.cues.find((c) => ahead(model, c, progressM) && !(state.turned && isStartUTurn(c)) && (c.kind === "turn" || c.kind === "onto" || (c.kind === "hazard" && !(c.parts && closureTurn(model, c))) || (c.kind === "note" && c.note?.kind === "caution" && !turnAfter(c)) || (c.kind === "crossing" && c.atM - progressM <= CROSSING_SHOWN_M) || (c.kind === "walk" && !turnAfter(c)) || (c.kind === "stop" && !reached?.(c)) || c.kind === "end")) ?? null;
+  return model.cues.find((c) => ahead(model, c, progressM) && !(state.turned && isStartUTurn(c)) && (c.kind === "turn" || c.kind === "onto" || (c.kind === "hazard" && !c.steep && !(c.parts && closureTurn(model, c))) || (c.kind === "note" && c.note?.kind === "caution" && !turnAfter(c)) || (c.kind === "crossing" && c.atM - progressM <= CROSSING_SHOWN_M) || (c.kind === "walk" && !turnAfter(c)) || (c.kind === "stop" && !reached?.(c)) || c.kind === "end")) ?? null;
 }
 
 /** The stretch the rider is on: its street as the API names it, or null. */

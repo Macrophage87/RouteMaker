@@ -3992,6 +3992,39 @@ test("a ride that ends where it began: the last stop says the way back, the end 
 });
 const oneWayRoute = () => straightRoute([stretch(0, 2000, "a", { street: "A Street" })]);
 
+test("a steep downhill is warned of once, 500 feet ahead; a climb never", () => {
+  const model = (dropM: number) =>
+    rideModel({
+      ...oneWayRoute(),
+      profile: { m: Array.from({ length: 67 }, (_, i) => i * 30), elevation_m: Array.from({ length: 67 }, (_, i) => 100 - dropM * Math.min(Math.max(i - 30, 0), 10)) },
+    } as unknown as RouteResponse);
+  const said = (m: RideModel, level: Verbosity) => ride(m, level, 0, 1900).events.map((e) => e.spoken).filter((s) => /steep/i.test(s));
+  assert.deepEqual(said(model(3.6), "full"), ["In 500 feet, steep downhill."]);
+  assert.equal(said(model(3.6), "stoker").length, 1);
+  assert.deepEqual(said(model(3.6), "quiet"), []);
+  assert.deepEqual(said(model(-3.6), "full"), []);
+});
+
+test("a steep downhill takes no turn's place: between two turns said together, or just past a turn or a stop", () => {
+  const ending = (startM: number, entries: DescriptionEntry[]) => {
+    const m = Array.from({ length: 401 }, (_, i) => i * 5);
+    return rideModel({ ...straightRoute(entries), profile: { m, elevation_m: m.map((at) => 100 - 0.12 * Math.min(Math.max(at - startM, 0), 300)) } } as unknown as RouteResponse);
+  };
+  const onto = (from: number, to: number, side: "left" | "right", street: string) => stretch(from, to, street, { street, turn: turning(side, street) });
+  const a = stretch(0, 1000, "A Street.", { street: "A Street" });
+  const jog = ending(1025, [a, onto(1000, 1030, "left", "B Street"), onto(1030, 2000, "right", "C Street")]);
+  const said = ride(jog, "full", 0, 1200).events.map((e) => e.spoken);
+  assert.ok(said.includes("Left now onto B Street."), said.join(" | "));
+  assert.ok(said.includes("Right now onto C Street. Steep downhill."), said.join(" | "));
+  assert.equal(said.filter((s) => /steep/i.test(s)).length, 1);
+  const past = ending(1010, [a, onto(1000, 2000, "left", "B Street")]);
+  assert.equal(nextAction(past, 1003)?.street, "B Street");
+  const withStop = (startM: number) => ride(ending(startM, [a, { ...stretch(1000, 1000, "Stop 1."), kind: "via", via: 1 }, stretch(1000, 1025, "A Street.", { street: "A Street" }), onto(1025, 2000, "left", "B Street")]), "full", 0, 1100).events.map((e) => e.spoken);
+  // As with no hill near.
+  assert.equal(withStop(1010).find((s) => /top 1/.test(s)), withStop(1700).find((s) => /top 1/.test(s)));
+  assert.match(withStop(1010).join(" | "), /Stop 1, then left/);
+});
+
 test("a turn back on itself is sharp, by the junction's own picture or the line; a square one is not", () => {
   const turn = (end: LonLat, out?: number) =>
     rideModel(

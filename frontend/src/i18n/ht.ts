@@ -2611,6 +2611,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "Rapò ki la a efase.",
   "It could not be sent. Try again.": "Li pa t ka voye. Eseye ankò.",
   "On the path or road itself. Snow on the grass beside it does not count.": "Sou chemen an oswa wout la menm. Nèj sou zèb bò kote a pa konte.",
+  "Steep downhill.": "Desant apik.",
   "Snow or ice reported.": "Yo rapòte nèj oswa glas.",
   "Impassable in {distance}: snow or ice.": "Pa ka pase nan {distance}: nèj oswa glas.",
   "Walk the bike in {distance}: snow or ice.": "Mache ak bisiklèt la nan {distance}: nèj oswa glas.",
