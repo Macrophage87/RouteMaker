@@ -82,6 +82,7 @@ async function shareRide(
   output: CueOutput = readRidePrefs(null).output,
   water: LonLat | null = null,
   watchMs = 40,
+  party = 1,
 ) {
   const asked: Array<{ points: LonLat[]; preset: string }> = [];
   const looked: string[] = [];
@@ -106,7 +107,7 @@ async function shareRide(
       points={[along(0), along(2000)]}
       loop={false}
       preset="default"
-      dials={startDials("bikeshare")}
+      dials={{ ...startDials("bikeshare"), party }}
       trip={rideTripOf(route, points)}
       prefs={{ ...readRidePrefs(null), output }}
       onPrefs={() => {}}
@@ -123,10 +124,10 @@ async function shareRide(
       water={water ? async () => [{ id: "n1", lon: water[0], lat: water[1], water: "p" as const, name: "Fountain" }] : undefined}
     />,
   );
-  const fix = async (point: LonLat, heading: number) => {
+  const fix = async (point: LonLat, heading: number, speed = 5) => {
     at += 3_000;
     await act(async () => {
-      send?.({ coords: { longitude: point[0], latitude: point[1], accuracy: 5, heading, speed: 5 }, timestamp: at });
+      send?.({ coords: { longitude: point[0], latitude: point[1], accuracy: 5, heading, speed }, timestamp: at });
       await new Promise((resolve) => setTimeout(resolve, 5));
     });
   };
@@ -234,17 +235,17 @@ test("a pick-up dock already empty: looked at with the first fix, before the min
   try {
     assert.match(card(r), /5 classic bikes available\./);
     assert.equal(r.looked.length, 0);
-    await r.fix(along(0, -300), 0);
+    await r.fix(along(0, -300), 0, 1.4);
     await r.wait(20);
     assert.equal(r.looked.length, 1);
     assert.match(card(r), /0 classic bikes available\./);
     // And again near it.
-    for (const m of [-200, -90]) await r.fix(along(0, m), 0);
+    for (const m of [-200, -90]) await r.fix(along(0, m), 0, 1.4);
     await r.wait(20);
     assert.equal(r.looked.length, 2);
     const heard: string[] = [];
     for (const m of [-40, -20, 0]) {
-      await r.fix(along(0, m), 0);
+      await r.fix(along(0, m), 0, 1.4);
       heard.push(...r.screen.all("status").map((s) => s.textContent ?? ""));
     }
     assert.ok(heard.some((s) => /^No classic bikes at 4th & E St NW now\.$/.test(s)), heard.join("|"));
@@ -253,6 +254,47 @@ test("a pick-up dock already empty: looked at with the first fix, before the min
     r.done();
   }
 });
+
+for (const { who, party, had, left } of [
+  { who: "a party of 3", party: 3, had: 3, left: 1 },
+  { who: "one rider taking the last bike", party: 1, had: 1, left: 0 },
+]) {
+  test(`${who} at the dock: their own bikes leaving is not the dock running out`, async () => {
+    let classic = had;
+    let asked = 0;
+    const r = await shareRide(
+      shareRoute(true),
+      (url) => (url.startsWith("/api/bikeshare/docks") ? json(docksAnswer([{ dock: PICKUP, classic, docks: 9 }])) : json({}, 404)),
+      async () => ((asked += 1), false),
+      "neither",
+      null,
+      40,
+      party,
+    );
+    try {
+      const heard: string[] = [];
+      const hear = () => heard.push(...r.screen.all("status").map((s) => s.textContent ?? ""));
+      for (const m of [-300, -200, -90, -40, -20, 0]) {
+        await r.fix(along(0, m), 0, 1.4);
+        hear();
+      }
+      await r.wait(20);
+      assert.ok(heard.some((s) => /Take a classic bike/.test(s)), heard.join("|"));
+      classic = left;
+      for (let i = 0; i < 8; i += 1) {
+        await r.wait(60);
+        await r.fix(along(i % 2), 0, 0);
+        hear();
+      }
+      assert.equal(asked, 0, "no other dock looked for");
+      assert.doesNotMatch(heard.join("|"), /Only \d|No classic bikes/);
+      assert.match(card(r), /Take a bike\s*4th & E St NW/);
+      assert.doesNotMatch(card(r), /Only \d|No classic bikes|0 classic/);
+    } finally {
+      r.done();
+    }
+  });
+}
 
 test("a pick-up dock with bikes, or a docks feed that fails: nothing said, the trip not asked again", async () => {
   for (const serve of [
