@@ -187,7 +187,10 @@ def replay(schema: str, edit: StressEdit, way: int) -> dict:
     states = {}
     for key, row in live.items():
         made = _piece(edit.after, way, key)
-        state = state_of(row, pinned.value) if pinned else _without_row(row, made)
+        if pinned:
+            state = state_of(row, pinned.value)
+        else:
+            state = _without_row(row, made, _piece(edit.before, way, key))
         if isinstance(state, str):
             # As it was made on the old map, but only where that raises the road, or takes off
             # an undone fix's row that this map was built with.
@@ -210,13 +213,19 @@ def replay(schema: str, edit: StressEdit, way: int) -> dict:
     return states
 
 
-def _without_row(row: dict, made: dict) -> dict | str:
-    """The columns of a way whose override row an undo took off."""
+def _without_row(row: dict, made: dict, fixed: dict) -> dict | str:
+    """The columns of a way whose override row an undo took off: `made` is what the undo left,
+    `fixed` what the row it took off had given."""
     if not stress_edits.is_adjusted(row):
         return {"walkers": None} if "walkers" in row else {}
+    if row["stress_adjustment_id"] != fixed.get("stress_adjustment_id"):
+        return {}  # another way's row, which the build moved here when OSM split that way
     base = stress_edits.classifier_step(row)
     if base is None:
         return "the row taken off hides the level the road had before it"
+    if stress_edits.is_adjusted(made) or base < stress_edits.current_step(made):
+        # A later step of the build raised it, or another row had it: not known from this map.
+        return "the level under the row taken off is lower than the road had before the fix"
     same = base == stress_edits.current_step(made)
     result = _result(row, base, made[stress_edits.RULE_COLUMN] if same else UNKNOWN_RULE)
     if same:

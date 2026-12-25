@@ -626,3 +626,58 @@ def test_the_panels_undo_over_a_fix_replays_the_fix_as_the_new_map_has_it(fix) -
         cursor.execute(f"UPDATE {fix.schema}.segment SET stress_tier = 5 WHERE osm_way_id = {WAY}")
     stress_edits.reapply_since(None)
     assert live_row(fix.schema)["stress_tier"] == 5
+
+
+def undone(fix, *rows) -> None:
+    fix(document(*rows))
+    fix(fix.undo_file.read_text(), undo=True)
+
+
+@pytest.mark.parametrize("built", ["before", "between"])
+def test_an_undo_keeps_a_row_the_build_moved_here_from_another_way(fix, built) -> None:
+    """OSM split a way: its row is on this one's segment, with no override row of its own."""
+    moved, fixed = value(4, "moved"), value(5, "ours")
+    base = StressResult(Stress.LTS2, RULE, half=True)
+    swap_in(fix.schema, with_row(base, moved))
+    undone(fix, row(60, value=fixed))
+    swap_in(fix.schema, with_row(base, moved if built == "before" else fixed))
+    stress_edits.reapply_since(None)
+    (found,) = on_the_map(fix.schema)
+    assert (found["stress_tier"], found["stress_adjustment_id"]) == (4, "moved")
+
+
+def test_an_undo_beside_a_busy_road_is_not_calmer_than_before_the_fix(fix) -> None:
+    """The build raises such a path after the override rows, and not where a row holds it."""
+    fixed = value(4, half=True)
+    swap_in(fix.schema, StressResult(Stress.LTS2, BESIDE_BUSY_ROAD_RULE))
+    undone(fix, row(60, value=fixed))
+    swap_in(fix.schema, with_row(StressResult(Stress.LTS1, RULE), fixed))
+    stress_edits.reapply_since(None)
+    (found,) = on_the_map(fix.schema)
+    assert (found["stress_tier"], found["stress_half"]) == (2, False)
+    assert found["stress_adjustment_id"] is None
+
+
+def test_one_road_that_fails_does_not_cost_the_others_their_replay(fix, monkeypatch) -> None:
+    fix(document(row(tier=4), row(OTHER_WAY, tier=4)))
+    rebuild_without_the_edit(fix.schema)
+    replay = spot_fix.replay
+
+    def failing(schema, made, way):
+        if way == WAY:
+            raise ZeroDivisionError
+        return replay(schema, made, way)
+
+    monkeypatch.setattr(spot_fix, "replay", failing)
+    stress_edits.reapply_since(None)
+    assert live_row(fix.schema)["stress_tier"] == 3
+    assert live_row(fix.schema, OTHER_WAY)["stress_tier"] == 4
+
+
+def test_a_fixed_row_the_panel_replaced_does_not_hold_a_cloud_build(fix) -> None:
+    fix(document(row(tier=4)), name="first.json")
+    read_at = timezone.now()
+    fix(document(row(tier=4, half=True)))
+    edit(fix.schema, fix.admin, 5)
+    later = import_cloud_build.later_overrides(read_at, panel_reapplied=True)
+    assert import_cloud_build.withdrawn_overrides(read_at, later) == []

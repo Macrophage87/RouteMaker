@@ -1294,7 +1294,11 @@ def reapply_since(since: datetime | None) -> int:
             ways = live - spot_fixes.keys()
             write(edit, ways, {k: v for k, v in edit.after.items() if int(k.split(":")[0]) in ways})
         for way, edit in sorted(spot_fixes.items()):
-            write(edit, {way}, spot_fix.replay(schema, edit, way))
+            try:
+                with transaction.atomic():
+                    write(edit, {way}, spot_fix.replay(schema, edit, way))
+            except Exception:  # noqa: BLE001 - one road must not cost the others' replays
+                logger.exception("spot fix %s was not put on way %s again", edit.pk, way)
         if changed_ways:
             bump_generation(schema, sorted(changed_ways))
     return total

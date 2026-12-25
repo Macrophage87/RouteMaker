@@ -197,11 +197,10 @@ def withdrawn_overrides(read_at: datetime, later: list[int]) -> list[int]:
         .values_list("object_id", flat=True)
     )
     # A spot fix's (`core.spot_fix`) are re-applied by the swap, as the road panel's edits are,
-    # but only on a way whose row still stands.
-    fixes = list(
-        StressEdit.objects.filter(at__gt=read_at, override_rows__contains=[{"spot_fix": True}])
-    )
-    ways = set().union(*(stress_edits.replayable_ways(edit) for edit in fixes))
+    # but only on a way where a change made since still stands.
+    edits = list(StressEdit.objects.filter(at__gt=read_at))
+    fixes = [edit for edit in edits if stress_edits.is_spot_fix(edit)]
+    ways = set().union(*(stress_edits.replayable_ways(edit) for edit in edits)) if fixes else set()
     replayed = {
         pair.get(key)
         for edit in fixes
