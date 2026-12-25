@@ -10,6 +10,10 @@
  *   The bike leg then ends there (`tripDockedAt`), the walk on planned again from it; where that cannot be had, the
  *   dock is a stop on the way, as the dock button's is.
  *
+ * Also looked at as the walk to the pick-up starts, near it (NEAR_DOCK_M) and once at it, where the riders' own bikes then leave, and once near the drop-off
+ * (DROPOFF_NEAR_M): a count is at most two minutes old at either. After arriving, the dock button stays until the
+ * rider has walked off (tripRide.ts dockLeaveStep).
+ *
  * A party (Stephen, 2026-12-12; lib/dials.ts `party`) wants a bike and a slot for each: a pick-up dock with fewer bikes of
  * the kind than the party, or a drop-off with fewer free slots, is as short as an empty or full one ("Only 2 classic
  * bikes available at X now.").
@@ -37,6 +41,8 @@ import { transitOf } from "./transit.ts";
 export const DOCK_WATCH_MS = 60_000;
 /** The pick-up dock is looked at once more this near it, so a count just gone is not missed. Our default (unmeasured). */
 export const NEAR_DOCK_M = 100;
+/** The drop-off looked at once more with this much of the ride left (0.25 mi): our default (unmeasured). */
+export const DROPOFF_NEAR_M = 400;
 /** A dock of the same name this near the planned point is the planned dock: our default (unmeasured). */
 export const SAME_NAME_M = 150;
 /** With no dock of that name, the nearest this near is: a dock's own point and the line's end differ by a snap. Our default (unmeasured). */
@@ -53,6 +59,22 @@ export interface ShareDocks {
   bike: Bike;
   pickup: WatchedDock | null;
   dropoff: WatchedDock | null;
+}
+
+/** The drop-off changed on the way: the dock, the ride to it and the walk on from it. */
+export interface NewDropoff {
+  to: WatchedDock;
+  route: RouteResponse;
+  points: LonLat[];
+  walk: { part: OnwardPart; metres: number } | null;
+}
+
+/** A trip's share bike under way, kept on the device with the ride left going (lib/rideResume.ts). */
+export interface LeftBike {
+  undockAt: number;
+  dock?: NewDropoff;
+  /** Docked at the changed drop-off and walked away from: kept for the walk on from it. */
+  off?: true;
 }
 
 export type DockLeg = "pickup" | "dropoff";
@@ -218,4 +240,17 @@ export function tripDockedAt(trip: RideTrip, was: WatchedDock, dock: WatchedDock
   const after = walk ? [walk.part, ...(onward[0]?.kind === "walk" ? onward.slice(1) : onward)] : onward;
   const shareDocks = trip.shareDocks ? { ...trip.shareDocks, dropoff: dock } : trip.shareDocks;
   return { ...trip, finish, onward: after, shareDocks, boardingNote: trip.boardingNote === before ? now : trip.boardingNote, ends: trip.ends === before ? now : trip.ends };
+}
+
+/**
+ * A trip taken up again on its share bike (Resume, Keep riding): no walk to the pick-up dock, the time since it was
+ * undocked (null once docked again), and the ride to the changed drop-off where there is one. `route` and `points` are the leg's own.
+ */
+export function backOnBike(leg: { route: RouteResponse; points: LonLat[]; trip: RideTrip }, bike: LeftBike): { route: RouteResponse; points: LonLat[]; trip: RideTrip; undockedAt: number | null } {
+  const { dock } = bike;
+  const undockedAt = bike.off ? null : bike.undockAt;
+  const trip = { ...leg.trip, approach: null };
+  const was = trip.shareDocks?.dropoff;
+  if (!dock || !was) return { route: leg.route, points: leg.points, trip, undockedAt };
+  return { route: dock.route, points: dock.points, trip: tripDockedAt(trip, was, dock.to, dock.walk, !!trip.sharePlan), undockedAt };
 }

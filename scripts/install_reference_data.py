@@ -61,6 +61,15 @@ volume-conflation stage (OWNER-DECISIONS 151, 159; PLAN.md item 183):
     --wvdoh wvdoh-speed-1.geojson --wvdoh wvdoh-lanes-1.geojson --wvdoh wvdoh-surface-1.geojson
                                                       WVDOH Publication_LRS, per box; repeat
 
+The states from Pennsylvania to Maine go through one option, for roads, counts and signals
+alike, each file known by its layer's name (`routemaker.state_layers.ROADS`,
+`pipeline.agency_signals.STATE_SIGNALS`; docs/OPERATIONS.md, "Road data, Virginia to Maine"):
+
+    --state-layer ctdot-speed.geojson ctdot-aadt.geojson ctdot-intersections.geojson \\
+        hpms-ct.jsonl.gz ...                          whole states, .gz or not
+
+A layer whose terms the owner has not accepted is refused without `--accept-terms SLUG`.
+
 FDOT's daily counts install as a --volume: `--volume fdot-aadt.geojson --volume-source fdot
 --aadt-property AADT` (the `Annual_Average_Daily_Traffic_TDA` layer), and PennDOT's as
 `--volume penndot-roadwaytraffic.geojson --volume-source penndot --aadt-property CUR_AADT`
@@ -199,6 +208,12 @@ SOURCE_TIERS = {
     "deldot": "state",
     "wvdoh": "state",
     "mdot-sha": "state",
+    "njdot": "state",
+    "nysdot": "state",
+    "ctdot": "state",
+    "vtrans": "state",
+    "nhdot": "state",
+    "mainedot": "state",
     # Derived from OSM's own tagging rather than surveyed by anyone.
     "osm": "osm",
 }
@@ -849,6 +864,177 @@ def roadway_rows(
     return rows
 
 
+def state_road_rows(path: Path):
+    """`roadway.json` rows from one state layer (`routemaker.state_layers`), one at a time."""
+    from routemaker import agency_roads, state_layers
+
+    name = state_layers.slug(path)
+    if name.startswith("hpms-"):
+        yield from state_layers.hpms_blocks(name, state_layers.hpms_sections(path))
+        return
+    for number, feature in enumerate(agency_roads.iter_features(path)):
+        properties = feature.get("properties") or {}
+        facts = state_layers.road_facts(name, properties)
+        if facts is None:
+            continue
+        for part, line in enumerate(agency_roads._feature_lines(feature.get("geometry"))):
+            if len(line) >= 2:
+                yield {
+                    "id": f"{name}-{properties.get('OBJECTID', number)}-{part}",
+                    "coordinates": [[round(x, 7), round(y, 7)] for x, y, *_ in line],
+                    "facts": facts.to_json(),
+                    "layer": state_layers.contest(name, properties, facts),
+                }
+
+
+# How near the other side of a divided road runs for a record that does not say which side it
+# is to be left unread (`state_layers.both_ways`): wider than most medians. Our default,
+# unmeasured.
+STATE_OTHER_SIDE_M = 200.0
+
+
+# How near two lines of one street under different road codes run to be its two sides. Our
+# default: Russell Street in Lewiston is 10 m apart, and 45 m takes in a planted median.
+STATE_SAME_STREET_M = 45.0
+
+
+def beside_same_street(features: Sequence, street) -> set[int]:
+    """The positions in `features` of the lines that run, for PENNDOT_PAIR_SHARE of their
+    length, beside a line of the same street under another code (`state_layers.Layer.street`)."""
+    from shapely import affinity
+
+    streets: dict[str, list[tuple[int, str, object]]] = {}
+    for number, (geometry, properties) in enumerate(features):
+        named = street(properties)
+        if named and not geometry.is_empty:
+            streets.setdefault(named[0], []).append((number, named[1], geometry))
+    found = set()
+    for lines in streets.values():
+        if len({code for _n, code, _g in lines}) < 2:
+            continue
+        scale = 111_320 * math.cos(math.radians(lines[0][2].centroid.y))
+        lines = [
+            (n, code, affinity.scale(g, scale, 110_574, origin=(0, 0))) for n, code, g in lines
+        ]
+        for number, code, line in lines:
+            beside = sum(
+                line.intersection(other.buffer(STATE_SAME_STREET_M, cap_style="flat")).length
+                for _n, other_code, other in lines
+                if other_code != code and line.distance(other) <= STATE_SAME_STREET_M
+            )
+            if beside >= PENNDOT_PAIR_SHARE * line.length:
+                found.add(number)
+    return found
+
+
+def state_volume_rows(path: Path) -> list[dict]:
+    """`volume.json` rows from one state layer that holds counts: both directions together,
+    real counts only (`routemaker.state_layers.both_ways`)."""
+    from shapely.geometry import shape
+
+    from routemaker import agency_roads, state_layers
+
+    name = state_layers.slug(path)
+    layer = state_layers.ROADS[name]
+    features = [
+        (shape(flat_geometry(feature["geometry"])), feature["properties"])
+        for feature in agency_roads.iter_features(path)
+        if feature.get("geometry") and state_layers.count_of(name, feature["properties"])
+    ]
+
+    def carriageway(properties):
+        side = layer.side(properties)
+        if not side:
+            return None
+        named = layer.street(properties) if layer.alone(properties) != 2 else None
+        route = f"{side[0]} {named[0]}" if named else side[0]
+        return route, side[1], float(state_layers.count_of(name, properties))
+
+    opposite = penndot_opposite_counts(features, carriageway) if layer.side else {}
+    divided = beside_same_street(features, layer.street)
+    counted_sides: dict[str, set] = {}
+    for _geometry, properties in features if layer.station else ():
+        side, station = layer.side(properties), properties.get(layer.station)
+        if side and station:
+            counted_sides.setdefault(station, set()).add(side[1])
+    # The southbound and westbound lines by route, for a record in the main direction that has
+    # none beside it: near one, it may still be one side.
+    others: dict[str, list] = {}
+    for geometry, properties in features if layer.side else ():
+        side = layer.side(properties)
+        if side and side[1] != "N" and not geometry.is_empty:
+            others.setdefault(side[0], []).append(geometry)
+
+    def near_other(geometry, properties) -> bool:
+        line = max(getattr(geometry, "geoms", [geometry]), key=lambda part: part.length)
+        middle = line.interpolate(0.5, normalized=True)
+        here = agency_roads.Point(lat=middle.y, lon=middle.x)
+        for other in others.get(layer.side(properties)[0], ()):
+            if other.distance(middle) > 0.01:  # degrees: far past STATE_OTHER_SIDE_M
+                continue
+            near = other.interpolate(other.project(middle))
+            there = agency_roads.Point(lat=near.y, lon=near.x)
+            if agency_roads.haversine(here, there) <= STATE_OTHER_SIDE_M:
+                return True
+        return False
+
+    rows, skipped = [], 0
+    for number, (geometry, properties) in enumerate(features):
+        # NHDOT's layer has no OBJECTID.
+        object_id = properties.get("OBJECTID", properties.get("unique_id", number))
+        known = opposite.get(number)
+        shared = (
+            layer.station
+            and layer.side(properties)
+            and len(counted_sides.get(properties.get(layer.station), ())) > 1
+        )
+        if shared or (known is None and number in divided):
+            skipped += 1
+            continue
+        count = state_layers.both_ways(
+            name,
+            properties,
+            known,
+            near_other=known is None
+            and layer.side is not None
+            and layer.side(properties) is not None
+            and layer.alone(properties) == 1
+            and near_other(geometry, properties),
+        )
+        if count is None:
+            skipped += 1
+            continue
+        for part, line in enumerate(getattr(geometry, "geoms", [geometry])):
+            rows.append(
+                {
+                    "id": f"{name}-{object_id}-{part}",
+                    "coordinates": [[x, y] for x, y, *_ in line.coords],
+                    "aadt": count[0],
+                    "source": source_tier(layer.agency),
+                    "agency": layer.agency,
+                    "year": count[1],
+                }
+            )
+    print(f"  {path}: {len(rows)} count lines; {skipped} not read (no real count, or one side's)")
+    return rows
+
+
+def write_rows(target: Path, rows) -> int:
+    """`rows` as one JSON array, written as they come: a state's blocks are never all held."""
+    part = target.with_name(target.name + ".part")
+    seen: set[str] = set()
+    with open(part, "w", encoding="utf-8") as out:
+        out.write("[")
+        for row in rows:
+            if row["id"] in seen:
+                raise ValueError(f"two rows share the id {row['id']}")
+            out.write("," * bool(seen) + json.dumps(row, separators=(",", ":")))
+            seen.add(row["id"])
+        out.write("]")
+    part.replace(target)
+    return len(seen)
+
+
 def source_tier(source: str) -> str:
     """The precedence tier an agency's counts rank at.
 
@@ -978,6 +1164,25 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument(
+        "--state-layer",
+        type=Path,
+        action="extend",
+        nargs="+",
+        default=[],
+        metavar="FILE",
+        help=(
+            "a layer of a state from Pennsylvania to Maine, as fetched and named "
+            "(routemaker.state_layers, pipeline.agency_signals.STATE_SIGNALS); repeats"
+        ),
+    )
+    parser.add_argument(
+        "--accept-terms",
+        action="append",
+        default=[],
+        metavar="SLUG",
+        help="the owner has accepted this --state-layer's terms (routemaker.state_layers)",
+    )
+    parser.add_argument(
         "--alexandria-streets",
         type=Path,
         help="City of Alexandria Transport Streets (CC0), GeoJSON as fetched",
@@ -1060,7 +1265,7 @@ def main(argv: list[str] | None = None) -> int:
     # OWNER-DECISIONS 155) is never a rebuild input. Refused before anything is
     # written (review r2: the crossings fixture was installed first, so a refused
     # run still changed the data root).
-    from routemaker.agency_roads import InternalOnlySource, refuse_internal_only
+    from routemaker.agency_roads import InternalOnlySource, iter_features, refuse_internal_only
 
     inputs = (
         args.extract,
@@ -1074,6 +1279,7 @@ def main(argv: list[str] | None = None) -> int:
         *args.penndot,
         *args.deldot,
         *args.wvdoh,
+        *args.state_layer,
         args.dc_pci,
         args.ddot_bus_lanes,
         args.rustic_roads,
@@ -1094,6 +1300,36 @@ def main(argv: list[str] | None = None) -> int:
             refuse_internal_only(path)
         except InternalOnlySource as refused:
             parser.error(str(refused))
+
+    from pipeline import agency_signals
+    from routemaker import state_layers
+
+    state_roads, state_counts, state_signals = [], [], []
+    slugs = [state_layers.slug(path) for path in args.state_layer]
+    for name, path in zip(slugs, args.state_layer, strict=True):
+        layer = state_layers.ROADS.get(name)
+        if layer is None and name not in agency_signals.STATE_SIGNALS:
+            known = ", ".join([*state_layers.ROADS, *agency_signals.STATE_SIGNALS])
+            parser.error(f"--state-layer {path}: no layer is named {name}. Known: {known}")
+        terms = layer.terms if layer else agency_signals.STATE_SIGNALS[name].terms
+        if terms and name not in args.accept_terms:
+            parser.error(f"--state-layer {path} needs --accept-terms {name}: {terms}")
+        if layer is None:
+            state_signals.append(path)
+        elif layer.count:
+            state_counts.append(path)
+        if layer and (layer.speed or layer.parse or name.startswith("hpms-")):
+            state_roads.append(path)
+    # Said before anything is written: a run with these names dozens of files.
+    missing = [p for p in (*inputs, *args.volume, *args.hpms) if p and not p.exists()]
+    if args.state_layer and missing:
+        parser.error("no such file: " + ", ".join(map(str, missing)))
+    if len(set(slugs)) != len(slugs):
+        parser.error("a --state-layer is given twice")
+    if any(name.startswith("penndot-road") for name in slugs) and (
+        args.penndot or "penndot" in map(canonical_agency, args.volume_source)
+    ):
+        parser.error("PennDOT's whole-state --state-layer files replace --penndot and its --volume")
 
     reference = args.data_root / "reference"
     reference.mkdir(parents=True, exist_ok=True)
@@ -1124,7 +1360,7 @@ def main(argv: list[str] | None = None) -> int:
         counted = install_setting(args.extract, args.census_blocks, args.lodes_wac, target)
         print(f"wrote {target}: people, homes and jobs around {counted} ways")
 
-    if args.volume:
+    if args.volume or state_counts:
         # Refused rather than defaulted, for the reason `source_tier` refuses an
         # agency it does not know: the agency name decides the precedence tier,
         # and the precedence tier decides which of two agencies wins on a road
@@ -1133,7 +1369,7 @@ def main(argv: list[str] | None = None) -> int:
         # installed without the flag was filed as state-tier counts and lost the
         # arbitration to VDOT on every District road, which is the exact
         # inversion the locality tier exists to prevent.
-        if not args.volume_source:
+        if args.volume and not args.volume_source:
             parser.error(
                 "--volume needs --volume-source: the agency decides the precedence tier, "
                 f"and there is no safe default. Known agencies: {', '.join(sorted(SOURCE_TIERS))}"
@@ -1149,6 +1385,8 @@ def main(argv: list[str] | None = None) -> int:
             produced = volume_rows(path, source, year, aadt_property, maryland_seen)
             print(f"  {path}: {len(produced)} count lines from {source} ({source_tier(source)})")
             rows.extend(produced)
+        for path in state_counts:
+            rows.extend(state_volume_rows(path))
         if len({row["id"] for row in rows}) != len(rows):
             # The id is built to be unique, so this is a backstop rather than a
             # rule: it fires if the same file is given twice, which produces two
@@ -1171,7 +1409,7 @@ def main(argv: list[str] | None = None) -> int:
         *args.deldot,
         *args.wvdoh,
     )
-    if any(street_layers):
+    if any(street_layers) or state_roads:
         try:
             blocks = roadway_rows(
                 args.roadway_block,
@@ -1186,10 +1424,21 @@ def main(argv: list[str] | None = None) -> int:
             )
         except InternalOnlySource as refused:
             parser.error(str(refused))
-        if len({row["id"] for row in blocks}) != len(blocks):
-            parser.error("two street blocks share an id")
-        (reference / "roadway.json").write_text(json.dumps(blocks, separators=(",", ":")))
-        print(f"wrote {reference / 'roadway.json'}: {len(blocks)} street blocks")
+
+        def road_blocks():
+            yield from blocks
+            for path in state_roads:
+                kept = 0
+                for row in state_road_rows(path):
+                    kept += 1
+                    yield row
+                print(f"  {path}: {kept} street blocks ({state_layers.slug(path)})")
+
+        try:
+            written = write_rows(reference / "roadway.json", road_blocks())
+        except ValueError as repeated:
+            parser.error(f"two street blocks share an id: {repeated}")
+        print(f"wrote {reference / 'roadway.json'}: {written} street blocks")
 
     if args.dc_pci:
         from routemaker import pavement
@@ -1301,9 +1550,7 @@ def main(argv: list[str] | None = None) -> int:
         (args.alexandria_signals, "alexandria_rows", {}),
         (args.alexandria_hawks, "alexandria_rows", {"kind": "hawk"}),
     )
-    if any(path for path, _parse, _options in signal_inputs):
-        from pipeline import agency_signals
-
+    if state_signals or any(path for path, _parse, _options in signal_inputs):
         rows = []
         for path, parse, options in signal_inputs:
             if path is None:
@@ -1315,6 +1562,19 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {path}: {count} records left out ({reason})")
             print(f"  {path}: {len(produced)} signals")
             rows.extend(produced)
+        # In the table's order, a signal in two of an agency's lists read from the first.
+        seen = {row["id"] for row in rows}
+        order = list(agency_signals.STATE_SIGNALS)
+        for path in sorted(state_signals, key=lambda p: order.index(state_layers.slug(p))):
+            produced, dropped = agency_signals.STATE_SIGNALS[state_layers.slug(path)].rows(
+                {"features": iter_features(path)}
+            )
+            for reason, count in sorted(dropped.items()):
+                print(f"  {path}: {count} records left out ({reason})")
+            new = [row for row in produced if row["id"] not in seen]
+            seen.update(row["id"] for row in new)
+            print(f"  {path}: {len(new)} signals, {len(produced) - len(new)} listed already")
+            rows.extend(new)
         if len({row["id"] for row in rows}) != len(rows):
             parser.error("two signals share an id; was a signal file given twice?")
         hawks = sum(1 for row in rows if row["kind"] == "hawk")

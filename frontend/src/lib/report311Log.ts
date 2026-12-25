@@ -17,7 +17,7 @@
  * (core/report_log.py dated, migration 0052). Two changes to one entry on the same day are told apart by `rev`,
  * a count of its changes.
  *
- * The log's list (Report311Log.tsx, in Reports) is a checklist by website: each site's open entries
+ * The log's list (Report311Log.tsx with lib/report311Checklist.ts, in Reports, loaded on first use) is a checklist by website: each site's open entries
  * under its name, with "Copy and open" for each; checking an entry archives it (Archived, folded).
  *
  * Signed out, kept on this device (localStorage). Signed in, the account's log (GET and POST
@@ -35,8 +35,9 @@
 import { useSyncExternalStore } from "react";
 import { inDc } from "./dcBoundary.ts";
 import type { LonLat } from "./geo.ts";
-import { REPORT_KINDS, gpsWords, isUnnamed, type ReportKind, type ReportPlace } from "./report311.ts";
-import { JURISDICTIONS, STATE_SITES, type Jurisdiction, type WhereId } from "./report311Sites.ts";
+import { REPORT_KINDS, isUnnamed, type ReportKind, type ReportPlace } from "./report311.ts";
+import { JURISDICTION_IDS } from "./report311Ids.ts";
+import type { WhereId } from "./report311Sites.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
 import { t } from "./i18n.ts";
 
@@ -79,7 +80,7 @@ export interface LogEntry {
 }
 
 const KINDS = new Set<string>(REPORT_KINDS.map((k) => k.kind));
-const WHERE_IDS = new Set<string>([...Object.keys(JURISDICTIONS), "none"]);
+const WHERE_IDS = new Set<string>([...JURISDICTION_IDS, "none"]);
 
 export function kindLabel(kind: ReportKind): string {
   return REPORT_KINDS.find((k) => k.kind === kind)?.label ?? "Something else";
@@ -224,24 +225,6 @@ export function entryPoint(entry: LogEntry): LonLat {
   return [entry.lon, entry.lat];
 }
 
-/** The site's name for an entry's heading and its "Open" button, or null when none is known yet. */
-export function jurisdictionOf(entry: LogEntry): Jurisdiction | null {
-  return entry.where && entry.where !== "none" ? JURISDICTIONS[entry.where] : null;
-}
-
-/**
- * The report to paste into the site: what, where (the words, the area, the GPS position), the day, and the
- * note. "Pothole. Location: on Georgia Avenue Northwest, Washington, DC. GPS 38.95660, -77.02750. Seen Oct 20."
- */
-export function entryText(entry: LogEntry): string {
-  const area = jurisdictionOf(entry);
-  const areaName = entry.where === "dc" ? "Washington, DC" : area && !STATE_SITES.has(entry.where ?? "") ? area.name : null;
-  const where = [entry.place, areaName].filter(Boolean).join(", ");
-  const note = entry.note.replace(/\s+/g, " ").trim();
-  const seen = `Seen ${whenWords(entry.at)}.`;
-  return `${kindLabel(entry.kind)}. Location: ${where ? `${where}. ` : ""}${gpsWords(entryPoint(entry))}. ${seen}${note ? ` ${/[.!?]$/.test(note) ? note : `${note}.`}` : ""}`;
-}
-
 // A day is read as midnight UTC (Date.parse of "2026-10-20"), so it is said in UTC, which keeps it the same day.
 const WHEN = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
 
@@ -249,14 +232,6 @@ const WHEN = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short",
 export function whenWords(day: string): string {
   const at = new Date(dayOf(day));
   return Number.isNaN(at.getTime()) ? "" : WHEN.format(at);
-}
-
-/** The checklist's groups: the open entries by website (in the JURISDICTIONS order, then not looked up, then none), newest first in each. */
-export interface LogGroup {
-  where: WhereId | null;
-  heading: string;
-  site: Jurisdiction | null;
-  entries: LogEntry[];
 }
 
 /**
@@ -286,18 +261,6 @@ export function isStale(entry: LogEntry, now = new Date()): boolean {
 /** When an entry went to Archived: when it was reported, or when it went stale. */
 export function archivedAt(entry: LogEntry): number {
   return entry.reported !== null ? Date.parse(entry.reported) : Date.parse(entry.at) + STALE_DAYS * DAY_MS;
-}
-
-export function openGroups(entries: LogEntry[], now = new Date()): LogGroup[] {
-  const order: (WhereId | null)[] = [...(Object.keys(JURISDICTIONS) as WhereId[]), null, "none"];
-  const groups: LogGroup[] = [];
-  for (const where of order) {
-    const these = entries.filter((e) => e.reported === null && !isStale(e, now) && e.where === where).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-    if (these.length === 0) continue;
-    const site = where && where !== "none" ? JURISDICTIONS[where] : null;
-    groups.push({ where, heading: site ? site.name : where === null ? WHERE_PENDING : WHERE_NONE, site, entries: these });
-  }
-  return groups;
 }
 
 /** How many problems are still to report: the checklist's open entries (stale ones are archived). */

@@ -6122,7 +6122,7 @@ dialog.plan-ride-settings h2:focus {
 }
 
 /* The side an end or a stop is on (RideMode's SideWords; Stephen, 2026-12-16: "don't truncate"): a few words and a
-   bold arrow, never clamped or cut; the slot grows rather than cut them. */
+   bold arrow, never clamped or cut; the slot grows rather than cut them. The bikes left at the dock too (.cue-more-side). */
 .ride .cue-next .cue-text.cue-text-side {
   height: auto;
   min-height: 3.75rem;
