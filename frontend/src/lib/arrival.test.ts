@@ -155,7 +155,7 @@ test("before a ride, the route's time ends with when it arrives leaving now, in 
   }
 });
 
-test("the arrival leaving now: a ride, a Mass Ride too, at the time now; not a transit or bikeshare plan, nor another ride time", () => {
+test("the arrival leaving now: a ride, a Mass Ride too, at the time now; a transit or Bikeshare plan's door to door; not another ride time", () => {
   // Tuesday 2026-10-27, noon in DC (16:00 UTC): a weekday off-peak.
   const now = Date.UTC(2026, 9, 27, 16, 0, 0);
   assert.equal(whenAt(new Date(now)), "weekday_offpeak");
@@ -169,7 +169,11 @@ test("the arrival leaving now: a ride, a Mass Ride too, at the time now; not a t
   assert.equal(leaveNowArriveMs({ ...ride, transit: { total_s: 2400 } }, now, null), now + 2400 * 1000);
   const planned = new Date(now - 3 * 60_000).toISOString();
   assert.equal(leaveNowArriveMs({ ...ride, transit: { total_s: 2400, departure: { planned_at: planned } } }, now, null), Date.parse(planned) + 2400 * 1000);
-  assert.equal(leaveNowArriveMs({ ...ride, bikeshare: {} }, now, null), null);
+  // A Bikeshare plan's: its walks too, and every trip of one with stops; none where a later trip is not planned yet.
+  const share = (over: object) => leaveNowArriveMs({ ...ride, bikeshare: { total_s: 2913, ...over } }, now, null);
+  assert.equal(share({}), now + 2913 * 1000);
+  assert.equal(share({ later: [{}], trip_total_s: 5000 }), now + 5000 * 1000);
+  assert.equal(share({ later: [], later_note: "Stop 2 is planned there.", trip_total_s: null }), null);
   // A Mass Ride's arrival shows as any other ride type's (the 2026-10-28 audit, P6).
   assert.equal(leaveNowArriveMs({ ...ride, preset: "mass-ride" }, now, null), now + ride.duration_s * 1000);
   assert.equal(leaveNowArriveMs(null, now, null), null);

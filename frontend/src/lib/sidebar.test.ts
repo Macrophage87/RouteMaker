@@ -433,8 +433,7 @@ test("the stress bar is one image with each share in its name (no text line unde
   assert.equal(stressBarKey(segments), "LTS 1: 61%, LTS 2: 30%, LTS 4: 9%");
   // Avoid is not read "Avoid, legal, but best avoided" (recheck N-new-1).
   assert.equal(stressBarLabel([{ key: "5", short: "Avoid", label: "Legal, but best avoided", percent: 2 }]), "Avoid, roads best avoided: 2 percent");
-  assert.match(app, /<figure className="stress stress-main" aria-labelledby="stress-figure-caption">/);
-  assert.match(app, /<div className="stress-bar" role="img" aria-label=\{stressBarLabel\(segments\)\}>/);
+  // The figure around it, with its caption: rendered in app/StressFigure.test.tsx.
   // No text line under Plan's bar since the intuitiveness review: rendered in IntuitivePlan.test.tsx.
 });
 

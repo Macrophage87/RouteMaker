@@ -216,11 +216,20 @@ WALK_ONLY_M = 1609.0
 # At most this many transit legs, with a transfer between (the owner, 2026-10-12).
 MAX_LEGS = 2
 
+# From a station's entrance to its platform, or back, on foot. Our default, checked against two
+# agencies' own published walking times (GTFS pathways, read 2026-12-24; not timed riders, and none
+# was found for Metrorail): Baltimore Metro's middle station 120 s, 90th percentile 155 s
+# (https://feeds.mta.maryland.gov/gtfs/metro); Boston's 47 s and 113 s, low because its stairs and
+# gates have no time (https://cdn.mbta.com/MBTA_GTFS.zip).
 ACCESS_WALK_S = 120.0
+# The same with a bike, by the elevator. Our default, on the safe side of the same files without
+# stairs or escalators: Baltimore 140 s, 90th percentile 175 s; Boston 93 s and 179 s.
 ACCESS_BIKE_S = 240.0
 # Onto a ferry from the street end of its dock, or off it: a dock is at street level, with a gangway
 # and a line to board, on foot or with a bike. 2 min is our default (unmeasured).
 ACCESS_DOCK_S = 120.0
+# To change at one stop. Our default, unmeasured. OpenTripPlanner's is 120 s on top of the walk
+# (https://docs.opentripplanner.org/en/latest/RouteRequest/).
 TRANSFER_S = 60.0
 # With your own bike, each change of vehicle costs this much more in the ranking only (the
 # times shown stay the times): the bike off one rack or car, an elevator or a street between,
@@ -282,6 +291,7 @@ EVERY_STATION_TAKES_A_BIKE = True
 SYSTEMS_PATH = Path(__file__).resolve().parent / "transitdata" / "systems.json"
 BLACKOUTS_PATH = Path(__file__).resolve().parent / "transitdata" / "metro-bike-blackouts.json"
 METRO_SYSTEM = "wmata-rail"
+METRO_NAME = "Metro"  # its name in systems.json, which a leg carries
 TYPICAL_PATH = Path(__file__).resolve().parent / "transitdata" / "metro-typical.json"
 
 
@@ -323,12 +333,15 @@ def blackout_words(day: date) -> str:
     return t("Bikes aren't allowed on Metro today ({day}).", day=day_said(day))
 
 
+def blackout_parked_words(day: date, place: str) -> str:
+    """The same on a trip that parks the bike for it, in one line with where."""
+    return t("No bikes on Metro today ({day}): park at {place}.", day=day_said(day), place=place)
+
+
 # The holiday note in English (`holiday_words` says it in the language in force). Metro on its
 # typical timetable has no holiday timetable: a holiday runs the typical file's `holiday` day
 # type (Sunday), and the note says that instead.
-HOLIDAY_WORDS = (
-    "Today is a federal holiday: each system's holiday timetable is used, as it publishes it."
-)
+HOLIDAY_WORDS = "Holiday: each system on its holiday timetable."
 # Said in English whatever the language: the app finds these two among the notes by their words
 # and says them itself, translated (frontend/src/lib/transit.ts SAID_IN_TIMES).
 SCHEDULED_WORDS = "Scheduled service: check for track work and service alerts before you go."
@@ -1999,10 +2012,18 @@ class Leg:
     # A transit leg's ride in the schedule; and whether it is one that had the bike parked.
     hop: Hop | None = None
     no_bike: bool = False
+    # Taking a share bike (`TAKE`) or returning it (`SHARE`), on top of the way there, so timing
+    # the way as routed keeps it (`bikeshare.TAKE_BIKE_S`).
+    dock_s: float = 0.0
+
+    @property
+    def step_s(self) -> float:
+        """The step's own time, all but its wait."""
+        return self.seconds + self.dock_s
 
     @property
     def total_s(self) -> float:
-        return self.seconds + self.wait_s
+        return self.step_s + self.wait_s
 
     @property
     def source(self) -> str:
@@ -2054,7 +2075,7 @@ class Leg:
     def words(self, last: bool = False) -> str:
         """The step as one sentence, in the language in force (`routemaker.lang`; routing
         audit D30). English is as it always was."""
-        m = minutes(self.seconds)
+        m = minutes(self.step_s)
         to = self.to or (t("your destination") if last else None)
         if self.mode == RIDE:
             return t("Ride {m} min to {place}.", m=m, place=to) if to else t("Ride {m} min.", m=m)
@@ -3046,41 +3067,29 @@ def _walk_from(
     return _End(stop.index, legs, f"e{stop.index}")
 
 
-def _dock_ok(pick: bikeshare.Pick, snapshot: gbfs.Snapshot, taking: bool, party: int = 1) -> bool:
-    """A classic bike for each of the `party` to take, or a free slot for each to return to."""
-    if taking:
-        return bikeshare._can_start(pick, presets.BIKE_CLASSIC, snapshot, party)
-    return bikeshare._can_end(pick, snapshot, party)
-
-
-def _nearest_dock(snapshot: gbfs.Snapshot, point, limit_m: float, taking: bool, party: int = 1):
-    near = sorted(
-        (
-            (_distance(point, [s.lon, s.lat]), s)
-            for s in snapshot.stations
-            if abs(s.lat - point[1]) < 0.02 and abs(s.lon - point[0]) < 0.03
-        ),
-        key=lambda t: (t[0], t[1].name),
-    )
-    for distance, station in near:
-        if distance > limit_m:
-            break
-        pick = bikeshare._dock_pick(station, snapshot)
-        if not pick.stale and _dock_ok(pick, snapshot, taking, party):
-            return pick
-    return None
+def _docks(a, b, snapshot: gbfs.Snapshot, from_a_m: float, from_b_m: float, party: int):
+    """The docks of a share-bike ride from `a` to `b`, within reach of each, as Bikeshare picks
+    its own (`bikeshare.docks_between`); None where there is no ride to make."""
+    return bikeshare.docks_between(a, b, snapshot, from_a_m, from_b_m, BIKESHARE_SPEED_KMH, party)
 
 
 def _share_legs(before, after, pickup, dropoff, to_name: str | None) -> list[Leg]:
     pick_xy, drop_xy = tuple(pickup.point), tuple(dropoff.point)
     return [
-        Leg(TAKE, walk_s(before, pick_xy), (tuple(before), pick_xy), pickup.name),
+        Leg(
+            TAKE,
+            walk_s(before, pick_xy),
+            (tuple(before), pick_xy),
+            pickup.name,
+            dock_s=bikeshare.TAKE_BIKE_S,
+        ),
         Leg(
             SHARE,
             ride_s(pick_xy, drop_xy, BIKESHARE_SPEED_KMH),
             (pick_xy, drop_xy),
             dropoff.name,
             estimated=True,
+            dock_s=bikeshare.RETURN_BIKE_S,
         ),
         # Docked before boarding (the owner, 2026-10-12): the walk on from the dock counts.
         Leg(WALK, walk_s(drop_xy, after), (drop_xy, tuple(after)), to_name),
@@ -3092,11 +3101,10 @@ def _share_to(
 ) -> _End | None:
     """Walk to a dock with a classic bike, ride to a dock beside the station, walk in."""
     entrance = _nearest_entrance(stop, start)
-    pickup = _nearest_dock(snapshot, start, DOCK_NEAR_M, taking=True, party=party)
-    dropoff = _nearest_dock(snapshot, entrance, DOCK_AT_STATION_M, taking=False, party=party)
-    if pickup is None or dropoff is None or pickup.station_id == dropoff.station_id:
+    docks = _docks(start, entrance, snapshot, DOCK_NEAR_M, DOCK_AT_STATION_M, party)
+    if docks is None:
         return None
-    legs = _share_legs(start, entrance, pickup, dropoff, schedule.place(stop))
+    legs = _share_legs(start, entrance, *docks, schedule.place(stop))
     if stop.rail:
         legs.append(_access_leg(schedule, ENTER, stop, False))
     return _End(stop.index, legs, f"a{stop.index}")
@@ -3107,14 +3115,11 @@ def _share_from(
 ) -> _End | None:
     """Out of the station, a new bike from a dock beside it to a dock near the destination."""
     entrance = _nearest_entrance(stop, end)
-    pickup = _nearest_dock(snapshot, entrance, DOCK_AT_STATION_M, taking=True, party=party)
-    dropoff = _nearest_dock(snapshot, end, DOCK_NEAR_M, taking=False, party=party)
-    if pickup is None or dropoff is None or pickup.station_id == dropoff.station_id:
+    docks = _docks(entrance, end, snapshot, DOCK_AT_STATION_M, DOCK_NEAR_M, party)
+    if docks is None:
         return None
     legs = [_access_leg(schedule, EXIT, stop, False)] if stop.rail else []
-    return _End(
-        stop.index, legs + _share_legs(entrance, end, pickup, dropoff, None), f"e{stop.index}"
-    )
+    return _End(stop.index, legs + _share_legs(entrance, end, *docks, None), f"e{stop.index}")
 
 
 def _foot_ends(
@@ -3229,6 +3234,13 @@ def line_m(leg: Leg) -> float:
     if len(leg.coordinates) < 2:
         return 0.0
     return _distance(leg.coordinates[0], leg.coordinates[-1])
+
+
+def line_length(leg: Leg) -> float:
+    """A leg's length along its line; one still drawn straight, with the usual detour."""
+    points = leg.coordinates
+    along = sum(_distance(a, b) for a, b in zip(points, points[1:], strict=False))
+    return along if len(points) > 2 else along * DETOUR
 
 
 def _transfer(day: _Day, a: Stop, b: Stop, speed: float) -> tuple[list[Leg], float]:
@@ -4091,10 +4103,10 @@ def _barred(option: Option, day: _Day, minute: float) -> Option:
 def _share_direct(start, end, services: Services, snapshot, party: int = 1) -> Option | None:
     """Bikeshare the whole way: walk to a dock with a classic bike, ride it to a dock near the
     destination, walk on."""
-    pickup = _nearest_dock(snapshot, start, DOCK_NEAR_M, taking=True, party=party)
-    dropoff = _nearest_dock(snapshot, end, DOCK_NEAR_M, taking=False, party=party)
-    if pickup is None or dropoff is None or pickup.station_id == dropoff.station_id:
+    docks = _docks(start, end, snapshot, DOCK_NEAR_M, DOCK_NEAR_M, party)
+    if docks is None:
         return None
+    pickup, dropoff = docks
     legs = _share_legs(start, end, pickup, dropoff, None)
     ride = services.ride(list(pickup.point), list(dropoff.point))
     if ride is not None:
@@ -4459,7 +4471,8 @@ def _retimed(
     out = []
     for leg in legs:
         if leg.depart is not None:
-            arrive = at
+            # A change in the station takes TRANSFER_S, which is in the leg's own time.
+            arrive = at + (TRANSFER_S / 60.0 if leg.change else 0.0)
             if leg.depart < arrive - 1e-6:
                 missed = leg.depart
                 catchable = [t for t in leg.later if t >= arrive - 1e-6]
@@ -4539,6 +4552,8 @@ def departure(plan: Plan) -> dict | None:
         if not leg.transit or leg.depart is None or (leg.live and leg.every is not None):
             continue
         reach = plan.when.minute + _total(legs[:index]) / 60.0
+        if leg.change:
+            reach += TRANSFER_S / 60.0  # as the step says it (`Leg.arrive`)
         return {
             "step": index,
             "system": leg.system,
@@ -4613,11 +4628,12 @@ def option_legs(option: Option) -> list[dict]:
     page draws the marks, frontend/src/lib/transitMarks.ts): one entry per walk, ride or
     transit leg in order, with its minutes. Walking into and out of a station counts with the
     walk or ride beside it, two walks or rides in a row are one, and a transit leg's minutes
-    include its wait, so the legs add up to about the option's total."""
+    include its wait, so the legs add up to about the option's total. Parking your own bike and
+    the way in after it (`Leg.parks`) are time on foot, a walk of their own."""
     out: list[dict] = []
     carry = 0.0  # a station's way out, held for the walk or ride after it
     for leg in option.legs:
-        if leg.mode in (ENTER, EXIT):
+        if leg.mode in (ENTER, EXIT) and not leg.parks:
             if leg.mode == ENTER and out and out[-1]["mode"] in _LEG_KIND.values():
                 out[-1]["seconds"] += leg.seconds
             else:
@@ -4631,8 +4647,8 @@ def option_legs(option: Option) -> list[dict]:
                 "seconds": leg.total_s,
             }
         else:
-            kind = _LEG_KIND[leg.mode]
-            entry = {"mode": kind, "system": None, "lines": [], "seconds": leg.seconds + carry}
+            kind = WALK if leg.parks else _LEG_KIND[leg.mode]
+            entry = {"mode": kind, "system": None, "lines": [], "seconds": leg.step_s + carry}
             carry = 0.0
         if out and not leg.transit and out[-1]["mode"] == entry["mode"]:
             out[-1]["seconds"] += entry["seconds"]
@@ -4655,28 +4671,18 @@ def holiday_words(
     typical = {s.name for s in schedule.systems if s.typical} if schedule is not None else set()
     used = {leg.system for leg in option.legs if leg.transit}
     if not used & typical:
-        return t(
-            "Today is a federal holiday: each system's holiday timetable is used, as it publishes"
-            " it."
-        )
+        return t("Holiday: each system on its holiday timetable.")
     kind = _typical_doc()["holiday"]
     said = schedule.metro_day if schedule is not None else None
     if said is not None and said[0] == service_day and said[1] != kind:
-        return t(
-            "Today is a federal holiday, but WMATA's live trains show Metro's weekday timetable"
-            " running."
-        )
+        return t("Holiday, but live trains show Metro on its weekday timetable.")
     day = {"sunday": t("Sunday"), "saturday": t("Saturday")}.get(kind, kind.capitalize())
     if used <= typical:
-        return t("Today is a federal holiday: Metro is planned on its {day} timetable.", day=day)
-    return t(
-        "Today is a federal holiday: Metro is planned on its {day} timetable; the others, their"
-        " holiday timetables.",
-        day=day,
-    )
+        return t("Holiday: Metro on its {day} timetable.", day=day)
+    return t("Holiday: Metro on its {day} timetable, the others on their holiday ones.", day=day)
 
 
-def _notes(plan: Plan, rules: dict[str, str]) -> list[str]:
+def _notes(plan: Plan, rules: dict[str, str], later: bool = False) -> list[str]:
     legs = plan.legs
     notes = list(plan.notes)
     if plan.asked is not None:
@@ -4687,8 +4693,9 @@ def _notes(plan: Plan, rules: dict[str, str]) -> list[str]:
             said = f"{leg.system}: {rule[0].lower()}{rule[1:]}"
             if said not in notes:
                 notes.append(said)
-    # A bike taken at the far end is counted now, not when the rider gets there (TB-9).
-    ridden = False
+    # A bike taken at the far end is counted now, not when the rider gets there (TB-9); on a trip
+    # that leaves `later`, so is the first one.
+    ridden = later
     for leg in legs:
         ridden = ridden or leg.transit
         if ridden and leg.mode == TAKE and leg.to:
@@ -4702,11 +4709,19 @@ def _notes(plan: Plan, rules: dict[str, str]) -> list[str]:
     return notes
 
 
-def parked_words(option: Option) -> str | None:
-    """The flag on a trip that parks the rider's own bike, in one short sentence; else None."""
+def parked_for_metro_ban(option: Option, day: date | None) -> bool:
+    """Whether a trip parks the bike because of Metro's ban on the blackout date `day`."""
+    return day is not None and any(leg.no_bike and leg.system == METRO_NAME for leg in option.legs)
+
+
+def parked_words(option: Option, blackout: date | None = None) -> str | None:
+    """The flag on a trip that parks the rider's own bike, in one short sentence; else None.
+    `blackout`: the plan's blackout date, said in it where it is why."""
     place = option.parked_at
     if place is None:
         return None
+    if blackout is not None and parked_for_metro_ban(option, blackout):
+        return blackout_parked_words(blackout, place)
     at = next(i for i, leg in enumerate(option.legs) if leg.parks)
     first = next(leg for leg in option.legs[at:] if leg.transit)
     if not first.no_bike:
@@ -4722,12 +4737,45 @@ def far_dock_words(dock: str) -> str:
     return t("Bikes at {dock} are counted now; check on arrival.", dock=dock)
 
 
-def block(plan: Plan, schedule: Schedule | None = None) -> dict:
+# A line's service note (`_idle`), always English: "VRE Manassas Line: no service at this time."
+_IDLE_NOTE = re.compile(r": no (?:weekend |holiday )?service\b")
+# Its trains run with no bike aboard: of the trip only where it takes that line.
+_NO_BIKES_NOTE = re.compile(r"^(.+): no bikes on board at this time\.$")
+
+
+def note_kind(note: str, plan: Plan, rules: dict[str, str]) -> str:
+    """What a note is about, so the app need not read its sentence: `idle` a line not running, or
+    one that bars bikes and that the trip does not take,
+    `rule` a system's bike rule, `dock` a dock counted now, `times` where the times are from (the
+    app says these four elsewhere, or out of the way); else `warning`, always shown."""
+    if note in (LIVE_WORDS, SCHEDULED_WORDS):
+        return "times"
+    if _IDLE_NOTE.search(note):
+        return "idle"
+    no_bikes = _NO_BIKES_NOTE.match(note)
+    if no_bikes:
+        line = no_bikes[1].lower()
+        used = (name.lower() for leg in plan.legs if leg.transit for name in leg.lines)
+        return "warning" if any(line.endswith(name) for name in used) else "idle"
+    if any(leg.mode == TAKE and leg.to and note == far_dock_words(leg.to) for leg in plan.legs):
+        return "dock"
+    if any(r and note == f"{name}: {r[0].lower()}{r[1:]}" for name, r in rules.items()):
+        return "rule"
+    return "warning"
+
+
+def block(plan: Plan, schedule: Schedule | None = None, later: bool = False) -> dict:
     """The route answer's `transit` object: the options, and the chosen one's steps, total
-    and comparison with riding the whole way."""
+    and comparison with riding the whole way. `later`: the trip leaves later than now."""
     option = plan.option
     total = option.total_s
     rules = {s.name: s.rule for s in schedule.systems} if schedule is not None else {}
+    notes = _notes(plan, rules, later)
+    # Own Bike + 🚆🚌 on a blackout date: no option takes a bike on Metro, and it is said, in the
+    # trip's own flag where it parks the bike for it (`parked_words`).
+    blackout = blackout_day(plan.moment) if plan.mode == presets.BIKE_TRANSIT else None
+    if parked_for_metro_ban(option, blackout):
+        notes = [note for note in notes if note != blackout_words(blackout)]
     steps = []
     last_index = len(option.legs) - 1
     for index, leg in enumerate(option.legs):
@@ -4735,7 +4783,7 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
             {
                 "mode": leg.mode,
                 "text": leg.words(last=index == last_index),
-                "seconds": round(leg.seconds),
+                "seconds": round(leg.step_s),
                 "wait_s": round(leg.wait_s),
                 "to": leg.to,
                 "lines": list(leg.lines),
@@ -4745,7 +4793,11 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
                 # Where a transit step's times are from: "scheduled", or "live" where WMATA's
                 # predictions time its departure (core.transit_live).
                 "source": leg.source if leg.transit else None,
+                "first_train": None if leg.first is None else clock(leg.first, leg.service_day),
                 "with_bike": leg.bike,
+                "elevator": leg.mode in (ENTER, EXIT) and leg.bike and leg.elevator,
+                "bike": presets.BIKE_CLASSIC if leg.mode == TAKE else None,
+                "counted_now": leg.mode == TAKE and far_dock_words(leg.to or "") in notes,
                 "parks_bike": leg.parks,
                 # The route's own line is this step's: the map draws the rest from here.
                 "route_line": index == option.ride,
@@ -4781,7 +4833,6 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
     else:
         summary = t("About {m} min door to door, scheduled.", m=total_min)
     used = list(dict.fromkeys(leg.system for leg in option.legs if leg.transit))
-    notes = _notes(plan, rules)
     out = {
         "mode": plan.mode,
         "key": option.key,
@@ -4798,6 +4849,7 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
         "bike_only_s": None if plan.bike_only_s is None else round(plan.bike_only_s),
         "comparison": None,
         "riding_quicker": False,
+        "note_kinds": [note_kind(n, plan, rules) for n in notes],
         "options": [
             {
                 "key": o.key,
@@ -4809,9 +4861,10 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
                 "hop": o.hop,
                 "chosen": index == plan.chosen,
                 "busy_m": None if o.busy_m is None else round(o.busy_m),
+                "ride_m": round(sum(line_length(g) for g in o.legs if g.mode in (RIDE, SHARE))),
                 "elevator_out": any(leg.elevator_out for leg in o.legs),
                 "parked_at": o.parked_at,
-                "parked_note": parked_words(o),
+                "parked_note": parked_words(o, blackout),
                 "legs": option_legs(o),
             }
             for index, o in enumerate(plan.options)
@@ -4821,9 +4874,7 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
         "day_type": plan.when.day_type,
         "band": None,
         "holiday": plan.when.holiday,
-        # Own Bike + 🚆🚌 on a blackout date: no option takes a bike on Metro, and it is said.
-        "bike_blackout": plan.mode == presets.BIKE_TRANSIT
-        and blackout_day(plan.moment) is not None,
+        "bike_blackout": blackout is not None,
         "scheduled": option.scheduled,
         # A departure on the chosen trip is WMATA's prediction (its step says "live").
         "live_times": live_times,
@@ -4835,6 +4886,7 @@ def block(plan: Plan, schedule: Schedule | None = None) -> dict:
         out["band"] = BANDS[band][2]
     if plan.when.holiday and option.scheduled:
         out["notes"].append(holiday_words(option, schedule, plan.when.service_day))
+        out["note_kinds"].append("warning")
     transit = [o for o in plan.options if o.scheduled]
     if option.direct and transit:
         best = min(o.total_s for o in transit)

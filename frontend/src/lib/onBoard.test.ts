@@ -444,6 +444,32 @@ test("a live train goes the ride's way by where WMATA says it ends, never by its
   assert.deepEqual(liveForBoarding(live, groups, stops), [{ line: "Orange Line", toward: "NewCrltn", minutes: 4 }]);
 });
 
+test("single tracking: a train signed to the line's other end is not the ride's, though it leaves from the same track", () => {
+  const groups = [{ lines: ["Orange Line"], toward: "Vienna/Fairfax-GMU" }];
+  const stops = [
+    { name: "Metro Center", point: [-77.0281, 38.8983] as [number, number] },
+    { name: "Clarendon", point: [-77.0954, 38.8867] as [number, number] },
+  ];
+  const live = [
+    { line: "Orange Line", toward: "New Carrollton", end: [-76.8718, 38.9478] as [number, number], track: "C01:1", minutes: [2] },
+    { line: "Orange Line", toward: "Vienna/Fairfax-GMU", end: [-77.2716, 38.8779] as [number, number], track: "C01:1", minutes: [9] },
+  ];
+  assert.deepEqual(liveForBoarding(live, groups, stops).map((train) => train.minutes), [9]);
+});
+
+test("Largo and Downtown Largo are one end, and Mt and Mount Vernon: such a train goes the ride's way", () => {
+  const largo = [{ name: "Metro Center" }, { name: "Eastern Market" }];
+  for (const [sign, toward] of [["Downtown Largo", "Largo"], ["Largo", "Downtown Largo"], ["Largo Town Center", "Downtown Largo"]]) {
+    const live = [
+      { line: "Silver Line", toward: sign, track: "C01:2", minutes: [4] },
+      { line: "Silver Line", toward: "Ashburn", track: "C01:2", minutes: [2] },
+    ];
+    assert.deepEqual(liveForBoarding(live, [{ lines: ["Silver Line"], toward }], largo).map((train) => train.minutes), [4], `${sign}, ${toward}`);
+  }
+  const yellow = [{ line: "Yellow Line", toward: "Mount Vernon Square", track: "F01:1", minutes: [3] }];
+  assert.equal(liveForBoarding(yellow, [{ lines: ["Yellow Line"], toward: "Mt Vernon Sq 7th St-Convention Center" }], [{ name: "Pentagon" }, { name: "Archives" }]).length, 1);
+});
+
 test("without WMATA's end, a train's line and name must belong together; names compare without punctuation", () => {
   const groups = [
     { lines: ["Orange Line"], toward: "Vienna/Fairfax-GMU" },
@@ -721,9 +747,9 @@ test("on a U-shaped line, a live train's track tells its way, not where it ends 
   assert.deepEqual(liveForBoarding([...noShady, { line: "Red Line", toward: "Train", track: "B01:2", minutes: [1] }], groups, stops), [
     { line: "Red Line", toward: "Grosvenor", minutes: 5 },
   ]);
-  // Before the fix: with no track, Glenmont's place passed for the ride's way.
+  // With no track, its sign names the line's other end (its place alone passed for the ride's way).
   const untracked = live.map(({ track: _track, ...train }) => train);
-  assert.ok(liveForBoarding(untracked, groups, stops).some((train) => train.toward === "Glenmont"));
+  assert.ok(!liveForBoarding(untracked, groups, stops).some((train) => train.toward === "Glenmont"));
 });
 
 test("weak GPS is not said in a station on the way to or from a train (Stephen, 2026-11-08)", () => {
@@ -919,4 +945,32 @@ test("resumed on the platform with the train late: a fix is waited for, then the
   // Boarding already seen: the timetable goes on at once.
   const aboard = { ...past, board: { ...onBoardStart(0), boardedAt: planned } };
   assert.equal(onBoardStep(leg, onwardResumed(aboard, back + 400_000)!.board!, back + 400_000).state.at, onBoardStep(leg, aboard.board, back + 400_000).state.at);
+});
+
+test("off a train to a bus: the walk between them waits till the train slows, then is followed as any walk", () => {
+  // The way out runs along the track, from 140 m short of the stop to 10 m short of it, a turn on the way.
+  const bus = { ...LEG, bus: true, line: "D80", stops: [{ name: "Curb", point: north(5990), after_s: 0 }, { name: "Far", point: north(9000), after_s: 600 }] };
+  const walk = walkPart({ coordinates: [north(5860), north(5930), north(5990)], turns: [{ movement: "left", street: "F St", point: north(5930) }], to: null } as unknown as Parameters<typeof walkPart>[0], 60)!;
+  const parts: OnwardPart[] = [{ kind: "transit", leg: LEG, step: 0 }, walk, { kind: "transit", leg: bus, step: 2, said: "Board the D80." }] as unknown as OnwardPart[];
+  let s = onwardStart(parts, 0);
+  let now = 0;
+  const go = (from: number, to: number, speedMs: number) => {
+    const said: string[] = [];
+    for (let m = from; m <= to; m += speedMs) {
+      const out = onwardStep(parts, s, (now += 1000), { point: north(m), accuracyM: 8, speedMs, headingDeg: 0, at: now }, "full");
+      s = out.state;
+      said.push(...out.said, ...out.events.map((e) => e.spoken));
+    }
+    return said;
+  };
+  const riding = go(0, 5985, 15);
+  assert.equal(riding.at(-1), "Get off here: Union Station.", riding.slice(-3).join(" | "));
+  assert.equal(s.index, 1, "the walk, not yet the bus");
+  // Carried past, then no fix: the walk's time (1.5 times the plan and 3 minutes) counts from the last of the moving train.
+  const carried = go(6000, 9000, 15);
+  assert.ok(!carried.some((line) => /Board/.test(line)), carried.join(" | "));
+  assert.equal(onwardStep(parts, s, now + 200_000, null, "full").state.index, 1);
+  const walking = go(5862, 5990, 1.4);
+  assert.equal(walking.at(-1), "Board the D80.");
+  assert.equal(s.index, 2);
 });

@@ -20,7 +20,7 @@ export class Map {
   on(type, layer, run) { (this.heard[type] ??= []).push(run ?? layer); return this; }
   once(type, run) { const first = (event) => { this.off(type, first); run(event); }; return this.on(type, first); }
   off(type, layer, run) { this.heard[type] = (this.heard[type] ?? []).filter((h) => h !== (run ?? layer)); return this; }
-  fire(type) { for (const run of [...(this.heard[type] ?? [])]) run({ type, target: this }); }
+  fire(type, event) { for (const run of [...(this.heard[type] ?? [])]) run({ type, target: this, ...event }); }
   addControl(control) { this.box.append(control.onAdd(this)); }
   getContainer() { return this.box; }
   getCanvas() { return this.canvas; }
@@ -77,7 +77,9 @@ interface StandIn {
   zoom?: number;
   layers: { id: string; layout?: Record<string, unknown> }[];
   getLayoutProperty(id: string, name: string): unknown;
-  fire(type: string): void;
+  fire(type: string, event?: object): void;
+  sources: Record<string, unknown>;
+  triggerRepaint?: () => void;
   getSource(id: string): { draws: number; data: { features: { geometry: { coordinates: number[][][] } }[] } };
 }
 
@@ -119,6 +121,81 @@ test("a route that comes before the map is ready gets its docks, transit steps, 
   assert.equal(screen.all("img", /Union Station/).length, 1);
   assert.equal(screen.container.querySelectorAll(".light-marker").length, 1);
   assert.match(screen.container.querySelector(".departure-label")?.textContent ?? "", /MARC/);
+});
+
+/** The map with a transit trip of these steps, drawn: its page and its sources. */
+async function tripMap(steps: object[]) {
+  const route = { ...ROUTE, bikeshare: null, transit: { ...ROUTE.transit, departure: null, steps } };
+  const screen = await render(<MapView {...propsWith({ points: [LINE[0], LINE[2]], route })} />);
+  const map = maps[maps.length - 1];
+  await act(async () => map.fire("load"));
+  return { screen, drawn: (id: string) => { const data = map.getSource(id).data as unknown as { type: string; features?: { properties: { draw?: string }; geometry: { coordinates: number[][] } }[] }; return data.type === "Feature" ? [data as never] : (data.features ?? []); } };
+}
+const RAIL = { mode: "metro", system: "Metro", lines: ["Red Line"], to: "Metro Center", coordinates: [LINE[0], LINE[1]] };
+
+test("Bikeshare + transit marks the docks its share bike is taken from and returned to, in order", async () => {
+  const { screen } = await tripMap([
+    RAIL,
+    { mode: "take", lines: [], to: "Dock One", text: "Walk 1 min to the bikeshare dock at Dock One and take a classic bike.", seconds: 60, coordinates: [LINE[1], [-77.012, 38.912]] },
+    { mode: "bikeshare", lines: [], to: "Dock Two", text: "Ride the bikeshare bike 13 min and dock it at Dock Two.", seconds: 780, route_line: true, coordinates: [] },
+  ]);
+  const docks = [...screen.container.querySelectorAll(".dock-marker")];
+  assert.deepEqual(docks.map((d) => [d.querySelector(".dock-badge")?.textContent, d.classList.contains("dock-take")]), [["1", true], ["2", false]]);
+  assert.match(screen.get("img", /Dock One/).getAttribute("aria-label")!, /take a classic bike/);
+  assert.ok(screen.get("img", /dock it at Dock Two/));
+});
+
+test("the walk to a trip's first train is dotted as its other walks are; a ride's line, and a walk the whole way, stay solid", async () => {
+  const first = (mode: string) => ({ mode, lines: [], to: "Brookland-CUA", text: "", seconds: 60, route_line: true, coordinates: [] });
+  const walk = await tripMap([first("walk"), RAIL]);
+  assert.deepEqual(walk.drawn("transit-trip").filter((f) => f.properties.draw === "walk").map((f) => f.geometry.coordinates), [LINE]);
+  assert.equal(walk.drawn("route").length, 0);
+  for (const steps of [[first("ride"), RAIL], [first("walk")]]) {
+    const other = await tripMap(steps);
+    assert.equal(other.drawn("transit-trip").filter((f) => f.properties.draw === "walk").length, 0);
+    assert.equal(other.drawn("route").length, 1);
+  }
+});
+
+/** A base map tile that did not come, as MapLibre says it. */
+const lostTile = (x: number) => ({ sourceId: "protomaps", tile: { tileID: { canonical: { z: 11, x, y: 783 } } }, error: new Error("no signal") });
+
+test("opened with no signal, where no tile comes, the map still loads and shows a kept route", async () => {
+  const screen = await render(<MapView {...propsWith({})} />);
+  const map = maps[maps.length - 1];
+  // MapLibre says "load" only from a frame it draws, once every tile has come or failed; a failed tile asks for no frame.
+  let toCome = 2, drawing = false;
+  map.triggerRepaint = () => (drawing = true);
+  const lose = async (x: number) => {
+    toCome -= 1;
+    await act(async () => map.fire("error", lostTile(x)));
+    if (drawing && toCome === 0) await act(async () => map.fire("load"));
+    drawing = false;
+  };
+  await lose(585);
+  await lose(586);
+  await screen.rerender(<MapView {...propsWith({ points: [LINE[0], LINE[2]], route: ROUTE })} />);
+  assert.equal(screen.all("img", /First Dock/).length, 1);
+});
+
+test("the base map lost with the signal is asked for again once it is back, and a map that lost nothing asks for nothing", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  await render(<MapView {...propsWith({})} />);
+  const map = maps[maps.length - 1];
+  const asked: string[] = [];
+  map.sources.protomaps = { url: "pmtiles:///basemap/region.pmtiles", setUrl: (url: string) => asked.push(url) };
+  (map as any).refreshTiles = (source: string, tiles: { x: number }[]) => asked.push(`${source} ${tiles.map((tile) => tile.x)}`);
+  await act(async () => map.fire("load"));
+  const online = () => act(async () => { window.dispatchEvent(new Event("online")); t.mock.timers.tick(1); });
+  await online();
+  assert.deepEqual(asked, []);
+  // The file itself, as the page opened.
+  await act(async () => map.fire("error", { sourceId: "protomaps", error: new Error("no signal") }));
+  await online();
+  assert.deepEqual(asked, ["pmtiles:///basemap/region.pmtiles"]);
+  await act(async () => map.fire("error", lostTile(585)));
+  await act(async () => t.mock.timers.tick(60_000));
+  assert.deepEqual(asked.slice(1), ["protomaps 585"]);
 });
 
 test("the background downloads wait for the map's first idle, not only its load", async () => {

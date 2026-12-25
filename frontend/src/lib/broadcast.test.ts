@@ -130,8 +130,8 @@ test("the riders line names the ride leader first, with or without the rider's o
     { lon: -77.01, lat: 38.9, age_s: 5, role: "lead", leader: true },
     { lon: -77.035, lat: 38.9, age_s: 5 },
   ]);
-  assert.match(ridersSaid(shown, 0), /^2 riders on the route\. Ride leader, [\d.]+ mi \([\d.]+ km\) ahead, seen just now\. Nearest rider ahead/);
-  assert.match(ridersSaid(shown, null), /^2 riders on the route\. Ride leader, [\d.]+ mi \([\d.]+ km\) along the route, seen just now\.$/);
+  assert.match(ridersSaid(shown, 0).join(" "), /^2 riders on the route\. Ride leader, [\d.]+ mi \([\d.]+ km\) ahead, seen just now\. Nearest rider ahead/);
+  assert.match(ridersSaid(shown, null).join(" "), /^2 riders on the route\. Ride leader, [\d.]+ mi \([\d.]+ km\) along the route, seen just now\.$/);
 });
 
 test("the leader's path: a reading 5 m or more from the last is added, and the path is capped", () => {
@@ -278,13 +278,13 @@ test("Broadcast's own share-sheet failure: the ride did not start, with no Copy 
 
 test("the ride leader is said once: not again as the nearest rider or as its role (review S4)", () => {
   const leaderOnly = shownDots(LINE, [{ lon: -77.03, lat: 38.9, age_s: 5, role: "lead", leader: true }]);
-  assert.match(ridersSaid(leaderOnly, 0), /^1 rider on the route\. Ride leader, [\d.]+ mi \([\d.]+ km\) ahead, seen just now\.$/);
+  assert.match(ridersSaid(leaderOnly, 0).join(" "), /^1 rider on the route\. Ride leader, [\d.]+ mi \([\d.]+ km\) ahead, seen just now\.$/);
   const withSweep = shownDots(LINE, [
     { lon: -77.03, lat: 38.9, age_s: 5, role: "lead", leader: true },
     { lon: -77.02, lat: 38.9, age_s: 5, role: "lead" },
     { lon: -77.035, lat: 38.9, age_s: 5, role: "sweep" },
   ]);
-  const said = ridersSaid(withSweep, 0);
+  const said = ridersSaid(withSweep, 0).join(" ");
   assert.equal((said.match(/Ride leader/g) ?? []).length, 1);
   // The nearest other rider ahead is the sweep, not the leader; the other Lead line rider is still said.
   assert.match(said, /^3 riders on the route\. Ride leader, [\d.]+ mi \([\d.]+ km\) ahead, seen just now\. Nearest rider ahead, [\d.]+ mi \([\d.]+ km\), seen just now\. Lead line, [\d.]+ mi \([\d.]+ km\) ahead\. Sweep, /);

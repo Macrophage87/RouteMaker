@@ -46,7 +46,6 @@ import {
   CONSENT_NO,
   CONSENT_NOTE,
   CONSENT_QUESTION,
-  CONSENT_SHORT,
   CONSENT_YES,
   DEFAULT_ROLE,
   FOLLOW_LEADER,
@@ -214,7 +213,7 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
   const [fix, setFix] = useState<LonLat | null>(null);
   const [shareOn, setShareOn] = useState(false);
   const [ridersOpen, setRidersOpen] = useState(false);
-  const [ridersSaidText, setRidersSaidText] = useState("");
+  const [ridersSaidText, setRidersSaidText] = useState<string[]>([]);
   const [alertOpen, setAlertOpen] = useState(false);
   const [confirming, setConfirming] = useState<AlertKind | null>(null);
   const [otherText, setOtherText] = useState("");
@@ -691,7 +690,7 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
     }
     const at = me ?? (await currentPosition());
     if (!at) {
-      const why = t("Your location is needed to send an alert; allow it and try again.");
+      const why = t("Not sent. Allow your location to send alerts.");
       setSendError(why);
       say(why);
       return;
@@ -799,7 +798,13 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
             {t("Close")}
           </button>
         )}
-        <p role="status">{ridersSaidText}</p>
+        <div role="status">
+          <ul role="list" className="ride-riders-said">
+            {ridersSaidText.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
         {dotInfo && <p className="hint">{dotInfo}</p>}
         {followKey && (
           <button
@@ -966,7 +971,7 @@ export function RideGroup({ type, line, getMap, here, livePoint = null, broadcas
  * The one question, as the ride starts (the 2026-10-28 audit, P6): the platform's modal <dialog>, so it never stays
  * open over the ride's buttons. Yes and No look alike (neither is pressed for the rider); Close, Escape, a tap
  * outside it and the ride's 30 s untouched (lib/idleRecentre.ts) are all No. The leader is offered the roles; one who
- * follows another's link is a Participant, changed in Riders. Shown short; the full note for a screen reader.
+ * follows another's link is a Participant, changed in Riders. What a Yes shows is a line each.
  */
 function ConsentDialog({
   open,
@@ -979,7 +984,7 @@ function ConsentDialog({
 }: {
   open: boolean;
   leads: boolean;
-  note: string;
+  note: readonly string[];
   role: RideRole;
   onRole: (role: RideRole) => void;
   onAnswer: (yes: boolean) => void;
@@ -1064,12 +1069,11 @@ function ConsentDialog({
               </h3>
             </>
           )}
-          <p className="hint">
-            <span aria-hidden="true">{t(CONSENT_SHORT)}</span>
-            <span id={`${id}-note`} className="visually-hidden">
-              {t(note)}
-            </span>
-          </p>
+          <ul id={`${id}-note`} className="hint setting-info-list">
+            {note.map((line) => (
+              <li key={line}>{t(line)}</li>
+            ))}
+          </ul>
           {/* The leader's only (one labelled list, Participant chosen); the riders panel has the radio buttons. */}
           {leads && (
             <label className="ride-role-select">

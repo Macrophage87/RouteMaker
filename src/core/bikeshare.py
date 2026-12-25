@@ -48,11 +48,14 @@ The plan
    picking the pair by the rule alone made about a quarter of simulated
    trips slower (the worst by over 3 minutes) for almost no gain in docks on
    the way (review of PR #94, 2026-10-11). A dock behind still lengthens
-   the ride, so the time counts it against. Only the winner is routed as a
-   ride (`routing.plan`, so the leg has the stress order, the presets' hills
-   and everything else a ride has).
-   The answer's `options` are the quickest pairs, up to `OPTION_COUNT`, the
-   first being the plan's own.
+   the ride, so the time counts it against. Of the pairs within a minute of the
+   quickest, the one with more bikes and slots to spare is used (`best_pair`).
+   Only the winner is routed as a ride (`routing.plan`, so the leg has the
+   stress order, the presets' hills and everything else a ride has).
+   `core.transit` picks the docks of its share-bike rides the same way, with
+   every walk estimated (`docks_between`).
+   The answer's `options` are the plan's own pair, then the quickest others, up
+   to `OPTION_COUNT`.
 4. Fallback: a nearer dock that has no such bike, or no free slot, is passed
    over with a note. With no availability feed every dock counts and the
    notes say availability is unknown.
@@ -85,6 +88,9 @@ with at least `party` free slots; the same for a dock the rider chose and for Re
 free-floating e-bike is one bike, so a party of two or more starts at a dock; ending outside a dock
 needs no slot and is offered as for one rider.
 
+Time at the docks: taking a bike counts `TAKE_BIKE_S` and returning it `RETURN_BIKE_S`, in every
+total and in the comparison with walking.
+
 Pace and walking: a rider on foot is planned at `WALK_SPEED_KMH`, 3 mph, an
 unhurried pace with a bike to collect, rather than Valhalla's 5.1 km/h.
 
@@ -96,6 +102,7 @@ same words.
 from __future__ import annotations
 
 import copy
+import itertools
 import math
 from dataclasses import dataclass
 from typing import Protocol
@@ -124,15 +131,29 @@ END_DOCKS = 3
 SEARCH_RADIUS_M = 3000.0
 # A walk past this is said to be long (1.0 mi).
 LONG_WALK_M = 1609.0
+# Docks closer together than this are no ride, in a straight line: 165 ft.
+MIN_RIDE_M = 50.0
 # The ride from straight line: a street route is about this much longer.
 RIDE_DETOUR = 1.3
 # 3 mph. Valhalla's default is 5.1 km/h.
 WALK_SPEED_KMH = 4.8
+# At the docks: seconds to take a share bike (unlock it, set the seat) and to return it (dock it,
+# wait for the light). OpenTripPlanner's defaults, unmeasured here
+# (https://docs.opentripplanner.org/en/latest/RouteRequest/, `rental`). Counted once each per
+# share-bike ride, here and in `core.transit`; an e-bike left outside a dock is locked too.
+TAKE_BIKE_S = 60.0
+RETURN_BIKE_S = 30.0
+DOCK_S = TAKE_BIKE_S + RETURN_BIKE_S
 # A walk this short is "at the dock".
 AT_DOCK_M = 25.0
 # A station that adds less riding than this is "on your way": 165 ft (50 m), so a dock
 # a little to one side of a long trip still counts.
 ON_THE_WAY_M = 50.0
+# Of pairs of docks about as quick as the quickest, the one with more bikes and free slots to
+# spare is used: the last bike or slot may be gone on arrival. Within this many seconds, each dock's
+# spare counted up to this many. Both our defaults, unmeasured.
+SPARE_WITHIN_S = 60.0
+SPARE_ENOUGH = 3
 # How many route options a plan offers (start dock and end dock pairs).
 OPTION_COUNT = 3
 # The most riders in a party (the module's docstring): our default (unmeasured), a family or a
@@ -309,6 +330,82 @@ def _can_end(pick: Pick, snapshot: gbfs.Snapshot, party: int = 1) -> bool:
         and pick.status.can_return
         and pick.status.docks >= max(1, party)
     )
+
+
+def spare(pick: Pick, bike: str, starting: bool, party: int = 1) -> int:
+    """The bikes (`starting`) or free slots at `pick` past the party's own, up to `SPARE_ENOUGH`:
+    none at a free-floating e-bike, enough where no slot is needed, none where unknown."""
+    if pick.kind == "outside_dock":
+        return SPARE_ENOUGH
+    if pick.status is None:
+        return 0
+    count = pick.status.bikes_of(bike) if starting else pick.status.docks
+    return min(max(0, count - max(1, party)), SPARE_ENOUGH)
+
+
+def best_pair(pairs: list, bike: str, party: int = 1) -> int:
+    """The index of the pair to use, of `pairs` as (seconds, start, end) quickest first: of those
+    within `SPARE_WITHIN_S` of the quickest, the one with most to spare, both ends together; the
+    quicker on a tie. A free-floating e-bike that is the quickest start stays the start: it is
+    offered only as the plan's own (`_options`), and it is there or not, with none to spare."""
+    first = pairs[0][1]
+
+    def to_spare(index: int) -> int:
+        _, start, end = pairs[index]
+        return spare(start, bike, True, party) + spare(end, bike, False, party)
+
+    near = [
+        i
+        for i, p in enumerate(pairs)
+        if p[0] <= pairs[0][0] + SPARE_WITHIN_S and (first.kind != "free_bike" or p[1] is first)
+    ]
+    return max(near, key=to_spare)
+
+
+def docks_between(
+    start: LonLat,
+    end: LonLat,
+    snapshot: gbfs.Snapshot,
+    start_within_m: float,
+    end_within_m: float,
+    speed_kmh: float,
+    party: int = 1,
+) -> tuple[Pick, Pick] | None:
+    """The docks to take a classic bike from and return it to between two points of a transit
+    trip, picked as `plan` picks its own (the few best at each end by `station_cost_m`, then the
+    quickest pair, or one about as quick with more to spare), with the walks estimated from the
+    straight line, so no router is asked. None where there is nothing to ride."""
+    bike = presets.BIKE_CLASSIC
+
+    def near(point: LonLat, other: LonLat, within_m: float, usable, count: int) -> list[Pick]:
+        # The nearest within reach, in the rule's order.
+        found = [(d, s) for d, s in _nearest(snapshot, point) if d <= within_m]
+        picks = (_dock_pick(station, snapshot) for _, station in _ranked(found, point, other))
+        return list(itertools.islice((p for p in picks if usable(p)), count))
+
+    starts = near(
+        start, end, start_within_m, lambda p: _can_start(p, bike, snapshot, party), START_DOCKS
+    )
+    ends = near(end, start, end_within_m, lambda p: _can_end(p, snapshot, party), END_DOCKS)
+    pairs = sorted(
+        (
+            (
+                _ride_s(start, s.point, WALK_SPEED_KMH)
+                + _ride_s(s.point, e.point, speed_kmh)
+                + _ride_s(e.point, end, WALK_SPEED_KMH),
+                s,
+                e,
+            )
+            for s in starts
+            for e in ends
+            if s.station_id != e.station_id and _distance(s.point, e.point) >= MIN_RIDE_M
+        ),
+        key=lambda p: p[0],
+    )
+    if not pairs:
+        return None
+    _, pickup, dropoff = pairs[best_pair(pairs, bike, party)]
+    return pickup, dropoff
 
 
 # Why a dock cannot start or end a ride: in English in a note on the plan, and worded in the
@@ -1057,7 +1154,7 @@ def plan(
         for e_pick, e_walk in ends_near[index] if rebalance else finishes:
             if s_pick.station_id is not None and s_pick.station_id == e_pick.station_id:
                 continue
-            if _distance(s_pick.point, e_pick.point) < 50.0:
+            if _distance(s_pick.point, e_pick.point) < MIN_RIDE_M:
                 continue
             e_extra = (
                 0.0
@@ -1067,6 +1164,7 @@ def plan(
             cost = s_walk.distance_m + s_extra + (e_walk.distance_m if e_walk else 0.0) + e_extra
             total = (
                 s_walk.duration_s
+                + DOCK_S
                 + _ride_s(s_pick.point, e_pick.point, speed_kmh)
                 + (e_walk.duration_s if e_walk else 0.0)
             )
@@ -1090,6 +1188,9 @@ def plan(
         pairs.sort(key=lambda p: (p[3].duration_s, _distance(p[2].point, p[5].point)))
     else:
         pairs.sort(key=lambda p: (p[1], p[0]))
+    quickest = pairs[0]
+    if not rebalance:
+        pairs.insert(0, pairs.pop(best_pair([(p[1], p[2], p[5]) for p in pairs], bike, party)))
     _, _, start, walk_start, start_extra, end, walk_end, end_extra = pairs[0]
 
     # What was passed over, said once the choice is made.
@@ -1105,7 +1206,12 @@ def plan(
         )
         notes.append(
             _passed_words(
-                lead, extra_riding_m(near_pick.point, origin, dest), "starts at", start, start_extra
+                lead,
+                extra_riding_m(near_pick.point, origin, dest),
+                "starts at",
+                start,
+                start_extra,
+                _why_passed(start is quickest[2], start, near_pick, bike, True, party),
             )
         )
     if start.kind == "free_bike":
@@ -1128,14 +1234,22 @@ def plan(
         )
         notes.append(
             _passed_words(
-                lead, extra_riding_m(near_pick.point, dest, origin), "ends at", end, end_extra
+                lead,
+                extra_riding_m(near_pick.point, dest, origin),
+                "ends at",
+                end,
+                end_extra,
+                _why_passed(end is quickest[5], end, near_pick, bike, False, party),
             )
         )
     options = _options(pairs, bike, use_outside, snapshot, no_destination=dest is None)
 
     ride = services.ride(start.point, end.point)
 
-    # Availability and data notes.
+    # Availability and data notes. `kinds`: the ones the app shows by themselves, by what they
+    # are about (`note_kinds`); the rest say why the plan is as it is.
+    kinds: dict[str, str] = {}
+    said = len(notes)
     if snapshot.status is None:
         notes.append(
             "The operator's availability data could not be read, so whether a dock has a bike "
@@ -1146,16 +1260,21 @@ def plan(
             "The operator's feeds did not answer just now; availability is from a minute or two "
             "ago and may have changed."
         )
+    kinds.update(dict.fromkeys(notes[said:], "counts"))
     if bike == presets.BIKE_EBIKE and snapshot.free_bikes is None:
         notes.append("Free-floating e-bikes could not be checked, so only docks were considered.")
+    said = len(notes)
     for alert in (snapshot.alerts or [])[:2]:
         notes.append(f"The operator reports: {alert}")
+    kinds.update(dict.fromkeys(notes[said:], "operator"))
+    said = len(notes)
     for leg, label in ((walk_start, "start"), (walk_end, "destination")):
         if leg is not None and leg.distance_m > LONG_WALK_M:
             notes.append(
                 f"The walk {'from the start' if label == 'start' else 'to the destination'} is "
                 f"long, {miles(leg.distance_m)}."
             )
+    kinds.update(dict.fromkeys(notes[said:], "long_walk"))
 
     ride_m = float(ride.get("distance_m", 0.0))
     ride_s = float(ride.get("duration_s", 0.0))
@@ -1169,9 +1288,11 @@ def plan(
     # Is the whole walk about as quick? One more pedestrian route says so.
     # Not on a Rebalance Ride, which has no destination to walk to.
     direct = None if dest is None else services.walk(origin, dest)
-    walk_note = _walk_note(direct, walk_s + ride_s)
+    total_s = round(walk_s + DOCK_S + ride_s, 1)
+    walk_note = _walk_note(direct, total_s)
     if walk_note:
         notes.append(walk_note)
+        kinds[walk_note] = "walk_instead"
 
     steps = [{"kind": "walk", "text": _start_step(start, bike, walk_start, snapshot, rebalance)}]
     steps.append({"kind": "ride", "text": _end_step(end, ride_m, bike, rebalance)})
@@ -1185,7 +1306,6 @@ def plan(
                 ),
             }
         )
-    total_s = walk_s + ride_s
     title = "Rebalance Ride" if rebalance else "Bikeshare"
     kind_said = t("e-bike") if bike == presets.BIKE_EBIKE else t("classic bike")
     about = t("about {time} in all", time=minutes(total_s))
@@ -1256,7 +1376,8 @@ def plan(
         "ride_s": round(ride_s, 1),
         "walk_m": round(walk_m, 1),
         "walk_s": round(walk_s, 1),
-        "total_s": round(total_s, 1),
+        "dock_s": DOCK_S,
+        "total_s": total_s,
         "availability": availability,
         "endings": endings,
         "pricing": pricing,
@@ -1264,15 +1385,22 @@ def plan(
         "steps": steps,
         "summary": summary,
         "notes": notes,
+        "note_kinds": [kinds.get(note, "detail") for note in notes],
+        "walk_instead": _walk_instead(direct, total_s),
         "options": options,
         "credit": gbfs.CREDIT,
     }
-    # The chosen option carries the routed ride's own figures, not the estimate.
+    # The chosen option carries the routed ride's own figures, not the estimate; the others'
+    # rides are scaled by how its own came out against its estimate.
     if options:
+        estimate_s = _ride_s(start.point, end.point, speed_kmh)
+        _scale_rides(options, ride_s / estimate_s, ride_m / options[0]["ride_m"])
         options[0]["ride_m"] = round(ride_m, 1)
-        options[0]["total_s"] = round(total_s, 1)
+        options[0]["total_s"] = total_s
         options[0]["estimated"] = False
         options[0]["text"] = _option_text(options[0])
+        if not rebalance:
+            _rank_rest(options)
     body["attribution"] = [*ride.get("attribution", []), gbfs.CREDIT]
     # The standard way through a closure (v0.8.2) is a bike plan's: a share bike's ride
     # leg sits between walks it does not carry.
@@ -1288,18 +1416,28 @@ def plan(
     return body
 
 
+def _why_passed(
+    quickest: bool, chosen: Pick, near: Pick, bike: str, starting: bool, party: int
+) -> str:
+    """Why `chosen` is used rather than `near`, the nearer dock: `quickest`, it is in the
+    quickest pair; else it was taken for what it has to spare (`best_pair`)."""
+    if quickest:
+        return "the walk plus the ride is quicker"
+    if spare(chosen, bike, starting, party) > spare(near, bike, starting, party):
+        what = "bikes" if starting else "free slots"
+        return f"it has more {what} to spare and is about as quick"
+    return "the walk plus the ride is about as quick"
+
+
 def _passed_words(
-    lead: str, near_extra: float, verb: str, chosen: Pick, chosen_extra: float
+    lead: str, near_extra: float, verb: str, chosen: Pick, chosen_extra: float, why: str
 ) -> str:
     """The note for a nearer dock passed over: why the chosen one is used instead."""
     if on_the_way(near_extra):
-        return (
-            f"{lead} in a straight line; this plan {verb} {chosen.name} because the walk plus "
-            "the ride is quicker."
-        )
+        return f"{lead} in a straight line; this plan {verb} {chosen.name} because {why}."
     return (
         f"{lead}, but {way_words(near_extra)}; this plan {verb} {chosen.name}, "
-        f"{way_words(chosen_extra)}, because the walk plus the ride is quicker."
+        f"{way_words(chosen_extra)}, because {why}."
     )
 
 
@@ -1340,7 +1478,7 @@ def _options(
     snapshot: gbfs.Snapshot,
     no_destination: bool = False,
 ) -> list[dict]:
-    """Up to `OPTION_COUNT` start-and-end pairs, quickest first (the first is the plan's own); a
+    """Up to `OPTION_COUNT` start-and-end pairs, the plan's own, then quickest first; a
     Rebalance Ride's in its own order, the nearest crowded station by the walk, then the nearest
     that needs bikes to it.
     An option can be asked for again with its `pickup_station` and `dropoff_station` (and
@@ -1380,15 +1518,52 @@ def _options(
     return out
 
 
+def _scale_rides(options: list[dict], time_ratio: float, length_ratio: float) -> None:
+    """The options not chosen, their estimated rides scaled as the chosen one's changed: they
+    share most of its trip, so its waits and winding streets are theirs too. Without it the
+    chosen option, the only one routed, was shown slower than the rest."""
+    if time_ratio <= 0 or length_ratio <= 0:
+        return
+    for option in options:
+        if option["chosen"]:
+            continue
+        rest_s = option["pickup"]["walk_s"] + option["dropoff"]["walk_s"] + DOCK_S
+        option["total_s"] = round(rest_s + (option["total_s"] - rest_s) * time_ratio, 1)
+        option["ride_m"] = round(option["ride_m"] * length_ratio, 1)
+        option["text"] = _option_text(option)
+
+
+def _rank_rest(options: list[dict]) -> None:
+    """The options after the plan's own, quickest first again once their rides are scaled."""
+    options[1:] = sorted(options[1:], key=lambda o: o["total_s"])
+    for rank, option in enumerate(options, start=1):
+        option["rank"] = rank
+
+
 def _walk_note(direct: WalkLeg | None, total_s: float) -> str | None:
-    """The note that walking the whole way is as quick, where it is (`direct`, the
-    pedestrian route from the start to the destination, against the plan's `total_s`)."""
+    """The note that walking the whole way is as quick or quicker, and by how much, where it is
+    (`direct`, the pedestrian route from the start to the destination, against the plan's
+    `total_s`)."""
     if direct is None or direct.duration_s > total_s:
         return None
+    # The minutes as both are shown, so the difference is the one a rider can work out.
+    saved = max(1, round(total_s / 60)) - max(1, round(direct.duration_s / 60))
+    if saved > 0:
+        return (
+            f"Walking the whole way, {miles(direct.distance_m)}, takes about "
+            f"{minutes(direct.duration_s)}, {saved} min less than this plan."
+        )
     return (
         f"Walking the whole way, {miles(direct.distance_m)} in about "
         f"{minutes(direct.duration_s)}, is as quick as this plan."
     )
+
+
+def _walk_instead(direct: WalkLeg | None, total_s: float) -> dict | None:
+    """The figures of `_walk_note`, where it is said."""
+    if direct is None or direct.duration_s > total_s:
+        return None
+    return {"distance_m": round(direct.distance_m, 1), "duration_s": round(direct.duration_s, 1)}
 
 
 def alternate_block(block: dict, around: dict, direct: WalkLeg | None = None) -> dict:
@@ -1398,18 +1573,23 @@ def alternate_block(block: dict, around: dict, direct: WalkLeg | None = None) ->
     way (`direct`) is as quick is asked again against the way round's own total."""
     out = copy.deepcopy(block)
     old_ride_m = float(block.get("ride_m") or 0.0)
+    old_ride_s = float(block.get("ride_s") or 0.0)
     old_total_s = float(block.get("total_s") or 0.0)
     ride_m = float(around.get("distance_m") or 0.0)
     ride_s = float(around.get("duration_s") or 0.0)
-    total_s = float(block.get("walk_s") or 0.0) + ride_s
+    total_s = float(block.get("walk_s") or 0.0) + float(block.get("dock_s") or 0.0) + ride_s
     out["ride_m"] = round(ride_m, 1)
     out["ride_s"] = round(ride_s, 1)
     out["total_s"] = round(total_s, 1)
+    kinds = dict(zip(out.get("notes") or [], out.get("note_kinds") or [], strict=False))
     notes = [n for n in out.get("notes") or [] if n != _walk_note(direct, old_total_s)]
     walk_note = _walk_note(direct, total_s)
     if walk_note:
         notes.append(walk_note)
+        kinds[walk_note] = "walk_instead"
     out["notes"] = notes
+    out["note_kinds"] = [kinds.get(note, "detail") for note in notes]
+    out["walk_instead"] = _walk_instead(direct, total_s)
     summary = str(out.get("summary") or "")
     # The words as the plan wrote them, in the request's language (routing audit D30).
     summary = summary.replace(
@@ -1425,11 +1605,15 @@ def alternate_block(block: dict, around: dict, direct: WalkLeg | None = None) ->
         step["text"] = before.replace(miles(old_ride_m), miles(ride_m), 1)
         summary = summary.replace(before, step["text"], 1)
     out["summary"] = summary
+    if old_ride_s > 0 and old_ride_m > 0:
+        _scale_rides(out.get("options") or [], ride_s / old_ride_s, ride_m / old_ride_m)
     for option in out.get("options") or []:
         if option.get("chosen"):
             option["ride_m"] = round(ride_m, 1)
             option["total_s"] = round(total_s, 1)
             option["text"] = _option_text(option)
+    if out.get("options") and not out.get("rebalance"):
+        _rank_rest(out["options"])
     return out
 
 

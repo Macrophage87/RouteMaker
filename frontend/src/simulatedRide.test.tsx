@@ -176,8 +176,12 @@ test("Pause holds the rider where they are, Next turn goes to 300 ft before the 
   const { page } = await simulated();
   await press(page, "Pause");
   assert.ok(page.all("button", "Play")[0]);
-  // Not the arrival time, which the clock moves on.
-  const card = () => page.container.querySelector(".cue-card")?.textContent?.replace(/arriving about .*/, "");
+  // Not the arrival time, nor the minutes to sunset (the top row's, or the line under it), which the clock moves on.
+  const card = () => {
+    const now = page.container.querySelector(".cue-card")!.cloneNode(true) as Element;
+    for (const light of now.querySelectorAll(".ride-top, .ride-light-below")) light.remove();
+    return now.textContent!.replace(/arriving about .*/, "");
+  };
   await page.wait(1100);
   const at = card();
   await page.wait(2200);

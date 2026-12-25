@@ -138,7 +138,7 @@ only.</li>
 opens the points. In Go the line and pins stay put on the map until it is open, so a stray drag or tap
 changes nothing; a tap on a pin then says "Route locked. Open Edit route to change it." <strong>+ Stop</strong> beside it puts a place where it adds the least distance,
 and <strong>Best order</strong> appears with two or more stops. Undo takes a stop back out. With a route to
-a place, the three nearest bike racks within 500 ft [152 m] of its end are pins. For a destination you picked or pressed in Go,
+a place, the three nearest bike racks within 500 ft [152 m] of its end are pins. (Not on foot, nor on a share bike you leave at a dock.) For a destination you picked or pressed in Go,
 <strong>End at the bike rack</strong> under the card moves the end to the nearest in one change, so Undo puts it back; <strong>Ride here</strong> on a rack's card
 does the same. When the end is already at a rack, the button reads <strong>Rack full? Next one</strong> instead,
 with how far that rack is from the first: each press moves the end to the nearest rack not yet tried, within 1,000 ft
@@ -163,8 +163,8 @@ Other routes; Go's routes chip lists the routes planned at the top of the traffi
 options. All the thresholds here are our defaults, unmeasured.</li>
 <li><strong>Arrival time:</strong> beside the route's time, Go's route sheet and Plan's totals give when
 you would arrive if you left now, such as "1 h 48 min · arrive 8:27 AM" (in the app's language, with your device's 12- or 24-hour clock when the device is set to that language), kept up to date each minute. A screen
-reader hears "arriving about 8:27 AM if you leave now". In Go a transit trip shows it too, door to door with the waits, from when the trip was planned. It isn't
-shown for a bikeshare trip, or when the <strong>When</strong> chosen isn't the time it is now, such as Weekend on a Tuesday
+reader hears "arriving about 8:27 AM if you leave now". In Go a transit trip shows it too, door to door with the waits, from when the trip was planned. A
+Bikeshare trip's time and arrival are door to door, its walks included. The arrival isn't shown when the <strong>When</strong> chosen isn't the time it is now, such as Weekend on a Tuesday
 (<strong>Now</strong> always is). With Plan's <strong>Leave at</strong> it is for leaving then, and a screen reader
 hears that day and time too.</li>
 <li><strong>The route sheet</strong> ends with <strong>Start ride</strong>, <strong>Save</strong> and <strong>Share</strong>
@@ -177,10 +177,11 @@ route rides, such as "Mostly calm · 1.1 mi on paths and protected lanes · busy
 and dirt miles added where it has 0.05 mi [80 m] or more of unpaved riding (Plan's line too), over a bar of its
 stress levels, half steps ridden in their own colors, and a slim strip for its traffic-free paths and protected lanes; a tap on the bar flies the map to the
 route's worst stretch (LTS 3 or more), and the line names its street, as in "busy road for 0.2 mi, worst on K
-Street". The color key is in Layers. A screen reader hears every level's share, half steps included.</li>
+Street". A trip with two bike rides, before and after a train, has a bar and a line in each ride's row. The color key is in Layers. A screen reader hears every level's share, half steps included.</li>
 <li><strong>Under the totals:</strong> a National Weather Service alert {c("nws_api")} is one line under
 the totals, red for a Severe or Extreme one. <strong>Details</strong> has the rest, with the sources behind
-<strong>Data sources</strong>. The time, distance and stress bar come first, before any Bikeshare stations; Go's
+<strong>Data sources</strong>. The time and distance come first, then a Bikeshare trip's rows (the walk to the dock,
+the ride, the walk after) and the stress bar, before any Bikeshare stations; Go's
 Bikeshare fold and its routes list start closed (the routes chip opens it), so the half sheet fits one phone screen.</li>
 <li><strong>A later, calmer look:</strong> if the calmer-route search runs out of time, or the trip is over
 about 19 mi [30 km] (our default), it keeps looking after the route shows, at low priority (not on Direct); a calmer route found
@@ -193,13 +194,20 @@ calmer way is too far past your target distance. Where the route has more than o
 their length in all and how many there are, and in Plan the tap lists each by its road, level and length, the
 worst first. A stretch no longer than a crossing, about 260 ft [80 m], is not listed, unless some of it is heavy
 traffic ridden on the road itself rather than across it; that is listed at any length.</li>
-<li><strong>A transit trip in Go</strong> fits one screen: when you would arrive, the trip's legs as one strip of
-icons and minutes (the words in the app's language; a Metro line keeps its own name, such as "Red Line", beside its
-colored dot, so color is never the only cue), the next departure, and any live alerts or elevator warnings. <strong>Steps, in order</strong>
-and the other trips are folded shut. Plan shows everything open.</li>
+<li><strong>A transit trip in Go</strong> shows when you would arrive, then a row for each leg: its icon, where it takes
+you, such as "Red Line to Metro Center", and its minutes, how often it runs or when it leaves. Parking your bike at the
+station, where the train takes none, is a row too.</li>
+<li><strong>What may change a transit trip</strong> is above its rows: an elevator out, no bikes on the train, a departure
+you are cutting close, and live alerts. An alert is one line, such as "Red Line: single tracking"; tap it for the agency's
+whole text. A sentence that says a station is closed or service is cut always shows.</li>
+<li><strong>The rest of a transit trip in Go</strong> is folded shut: <strong>Trips</strong> (the other ways, with their
+lines and minutes) and <strong>All steps</strong> (the waits, stops and turns). Plan shows them open.</li>
+<li><strong>Bikeshare options in Go</strong> are the docks to start from, lettered as on the map: each has its total time,
+the walk with the bikes there now, and the ride's time and distance. "Estimate" marks one not yet routed; tap it to
+plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
-sliders and <strong>Go starts on</strong>. Bikeshare and transit types show only when you start near bikeshare or transit.
+sliders and <strong>Go starts on</strong>. Plan has the same tiles, and <strong>What each does</strong> lists every type in words. Bikeshare and transit types show only when you start near bikeshare or transit.
 The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
@@ -376,14 +384,13 @@ route</strong> and plans the route too. Escape closes the screen alone. When is 
 <strong>Riding speed</strong> a slider from the ride type's own speed to 30 mph [48 km/h], starting at 6 mph [10 km/h]
 for the slowest cargo bikes.</li>
 <li><strong>My ride types</strong>: <strong>Save as my own ride type</strong> at the foot of Ride settings, once a
-slider is moved, keeps the ride type and every slider under a name you give; <strong>Create custom</strong> in Plan's
-ride type list, or <strong>Create</strong> in Go's More rides, opens Ride settings with the name box first, its name selected to type over, and the settings under it;
-its one <strong>Save</strong> keeps it and goes back to the route. Your own are listed after Favorites in Plan's ride type list and under Mine in Go's More rides;
+slider is moved, keeps the ride type and every slider under a name you give; <strong>Create</strong>, under More rides, opens Ride settings with the name box first, its name selected to type over, and the settings under it;
+its one <strong>Save</strong> keeps it and goes back to the route. Your own are listed under Mine in More rides;
 picking one sets its ride type and every slider, and its bin removes it (Undo brings it back). Saving under a name you
 used replaces that one; up to 20 are kept, and a full list says so rather than dropping one. They are kept on this device, and in your account when signed in. <strong>Share ride settings</strong>, at the foot of Advanced, copies
 the settings as a short JSON text to send to someone, and loads one pasted in: only a ride type and its sliders,
 never a place or a route.</li>
-<li><strong>Go starts on</strong>, at the top of Plan's ride type list and in Go's Ride settings, picks what Go starts on: Everyday, a ride
+<li><strong>Go starts on</strong>, at the end of Plan's More rides and in Go's Ride settings, picks what Go starts on: Everyday, a ride
 type, or one of your own. The ride summary offers <strong>Make Go's default</strong> too, for the ride type you rode,
 where it is not Go's already. It is the same choice as Settings' Primary Go method.</li>
 <li><strong>Waiting at lights and stops</strong>, <strong>Sharp turns</strong> and <strong>Fewer turns</strong>, in the Ride settings, on every
@@ -745,9 +752,9 @@ if you rode toward it and are still away from it and off the line, otherwise joi
 on the line part way along, or on a Bikeshare or transit trip, Walk, a resumed ride, after Undo, on Ride the rest or
 on a Roam detour.</li>
 <li><strong>Already done?</strong> If the ride finds you already past one of its stops, as when you
-start again part way along or resume a ride, it lists the route's stops with the ones behind you ticked ("Ticked stops
-are skipped. Untick one to go back to it."). <strong>Continue</strong> rides the rest. Untick a stop and the ride plans
-a way back to it; tick one ahead to skip it. Escape is Continue with the ticks as they are. It is not asked after Keep riding
+start again part way along or resume a ride, it lists the route's stops with the ones behind you checked ("Checked stops
+are skipped."). <strong>Continue</strong> rides the rest. Uncheck a stop and the ride plans
+a way back to it; check one ahead to skip it. Escape is Continue with the checks as they are. It is not asked after Keep riding
 on the ride summary, on a Bikeshare or transit leg, or on a ride resumed within 2 hours of the app being put away.</li>
 <li><strong>Resume your ride?</strong> Start ride keeps the ride's route and stops on this device only, never on the
 server: no track, only what was planned and, once the app is put away mid-ride, the ride's distance, time and climb so far. Each new plan during the ride replaces it, and End ride
@@ -1127,7 +1134,7 @@ Drafts an assistant made only to test the app are left out. A draft is marked "D
 Delete hides it at once, with <strong>Undo</strong> for 8 seconds. A ride on a draft you have not changed ends with
 <strong>Save route</strong> on the summary card.
 Once there are more than six, a search box finds a route by name, tag, ride type, distance ("20 mi" is within
-10%, our default), the month or year it was saved or opened, "GPX", or a street or trail on it (not for a draft or a
+10%, our default), the day ("Dec 20"), month or year it was saved or opened, "GPX", or a street or trail on it (not for a draft or a
 file saved with Add GPX). A row of
 tag chips (All, then each tag in use) filters the list in one tap. Each saved route has <strong>Archive</strong>, which
 leaves <strong>Undo</strong> in its place for 8 seconds; <strong>Archived (n)</strong> under the list opens the archived

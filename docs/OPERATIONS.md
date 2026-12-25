@@ -9832,6 +9832,23 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   `bicycle` already closes it (private, no, agricultural, forestry ...) is left to the tag rules
   and not listed. The rebuild log counts the named tracks it left open, for the owner to check. Every judged track is in `<DATA_ROOT>/rebuild/reports/track-closures.csv`; its
   closed ones join the same Review list, where Reopen writes a `bicycle=yes` access override.
+- ATV and off-road motorcycle trails (v0.50.0; "unclear bike access = closed", OWNER-DECISIONS
+  330). A `highway=path` with `atv` and `motorcycle` both `yes|designated` and no `bicycle`
+  tag that opens it. On the 2026-12-24 trial map that is 508 ways, 853 mi, nearly all in
+  southern West Virginia and almost certainly the Hatfield-McCoy trails: nobody may enter or
+  remain there without a valid user permit (W. Va. Code 20-14-8(a),
+  <https://code.wvlegislature.gov/20-14-8/>), and the permits list no bicycle type
+  (<https://trailsheaven.com/trail-permit/>). No rule found says bikes are allowed or banned,
+  so the reason is "access unclear, permit area", not "bikes banned". From the next rebuild
+  such a path is closed on every graph (`restricted_areas.atv_closures`, `rm:no_bicycle=atv`,
+  the road panel's "ATV trail, bike access unclear"). Open: an owner's override, a path whose
+  own `bicycle` tag is `yes|designated|permissive`, and a path in a bicycle route relation.
+  `atv=yes` alone does not close a path (a community's golf-cart paths in Caroline County, MD,
+  carry it with no motorcycle tag), and a track, service road or street with ATV tags is left
+  to the other rules (Virginia's ATV tracks are `bicycle=designated`). A path whose own tags
+  already close it is left to the tag rules and not listed. Every judged path is in
+  `<DATA_ROOT>/rebuild/reports/atv-closures.csv`; its closed ones join Review's "Industrial,
+  golf and track closures" list, where Reopen writes a `bicycle=yes` access override.
 - National Park Service units (v0.40.0): federal law, not a choice of ours. 36 CFR 4.30
   (<https://www.ecfr.gov/current/title-36/chapter-I/part-4/section-4.30>) allows bicycles in a
   park of the National Park System only on park roads and in parking areas open to the public's
