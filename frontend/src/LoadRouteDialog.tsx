@@ -550,7 +550,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
     }
     // Signed out one file is opened: the first.
     const taken = signedIn ? reads : reads.slice(0, 1);
-    const choice = { preset: gpxStartRide(preset, taken.map((read) => read.plan.preset)), exact: false };
+    const choice = { preset: gpxStartRide(preset, taken.map((read) => read.plan)), exact: false };
     if (!signedIn) {
       setAsked({ reads: taken, choice, notes: [], failed: [], canSave: false, like: "" });
       return;

@@ -92,6 +92,20 @@ test("a file RouteMaker wrote opens on its own ride type and settings; another r
   assert.ok(!picked.paved);
 });
 
+test("a file whose own ride type would not follow its line opens on the page's, its line followed", async () => {
+  const at: [number, number][] = [[-77.05, 38.9], [-77.03, 38.9]];
+  const line: [number, number][] = [at[0], [-77.04, 38.91], at[1]];
+  for (const [preset, loop] of [["rebalance", false], ["bikeshare", false], ["cargo", true], ["rocket", false]] as const) {
+    const text = writeGpx({ name: "Groceries", description: "", attribution: [], preset, dials: { stress: 70, hills: 0 }, loop, planPoints: at, geometry: line });
+    const { page, select } = await openFile(new File([text], "groceries.gpx"));
+    assert.equal(select.value, "default", preset);
+    await press(page, "Open without saving");
+    const body = await routed(page);
+    assert.deepEqual([body.preset, body.points.length, typeof body.follow], ["default", 2, "string"], preset);
+    await page.unmount();
+  }
+});
+
 test("settings a file has no business naming are left out or held to their limits", async () => {
   const { page } = await openFile(cargoFile("routemaker:stress=1e9;hills=NaN;when=x;carrying=y;level=99;waits=-5;sharpturns=1e9"));
   await press(page, "Open without saving");
