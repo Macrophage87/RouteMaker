@@ -13,6 +13,10 @@ curb), `calming` (words), `count` (a day), `year`, `one_direction` and `street`.
 - A `point` belongs to the nearest road within `POINT_M`, by its street's name where it has one.
   Without one it is dropped if two streets are that near: a count at a corner could be either's.
 
+A line of only `source` and `dated` (words: "signs surveyed 2024") says how old a source is, the
+map's own sources included (`penndot`); it shows as the group's `dated`. Where posted speeds differ,
+`speeds_differ` lists each with who gives it.
+
 A group whose ways have different line records is split, since a rater gives a group one level.
 """
 
@@ -102,11 +106,15 @@ class Records:
         shapes: dict[str, list] = {"line": [], "point": []}
         says: dict[str, list[int]] = {"line": [], "point": []}
         self.streets: list[str | None] = []
+        self.dated: dict[str, str] = {}
         for path in files:
             opener = gzip.open if path.suffix == ".gz" else open
             with opener(path, "rt", encoding="utf-8") as lines:
                 for number, text in enumerate(lines, 1):
                     row = {k: v for k, v in json.loads(text).items() if v is not None}
+                    if row.keys() == {"source", "dated"}:
+                        self.dated[row["source"]] = row["dated"]
+                        continue
                     kind = "line" if "line" in row else "point"
                     where, street = row.pop(kind, None), row.get("street")
                     if not where or "source" not in row or (kind == "line" and len(where) < 2):
@@ -191,6 +199,33 @@ def _summed(said: dict[str, set[int]], ways: int) -> list[dict]:
             row["on_ways"] = having
         found.append(row)
     return found
+
+
+def _speeds(group: dict) -> dict[str, list[str]]:
+    """Who gives each posted speed; the law's default is no one's record."""
+    facts, said = group.get("facts", {}), defaultdict(set)
+    if "speed_mph" in facts and facts.get("speed_source") != "legal default":
+        source = facts.get("speed_source", "posted")
+        said[facts["speed_mph"]].add("OpenStreetMap" if source == "posted" else source)
+    if tagged := re.fullmatch(r"(\d+) mph", group.get("tags", {}).get("maxspeed", "")):
+        said[int(tagged[1])].add("OpenStreetMap")
+    for record in group.get("agency_records", ()):
+        if "speed_mph" in record:
+            said[record["speed_mph"]].add(record["source"])
+    return {f"{mph:g}": sorted(who) for mph, who in sorted(said.items())}
+
+
+def _checked(group: dict, dated: dict[str, str]) -> dict:
+    """What a rater needs to weigh a group's sources: where speeds differ, and their dates."""
+    speeds = _speeds(group)
+    if len(speeds) > 1:
+        group["speeds_differ"] = speeds
+    facts = group.get("facts", {})
+    names = {facts.get("speed_source"), facts.get("count_source")}
+    names |= {record["source"] for record in group.get("agency_records", ())}
+    if known := {name: dated[name] for name in sorted(names & dated.keys())}:
+        group["dated"] = known
+    return group
 
 
 def add(folder: Path, files: Sequence[Path], out: Path, say: Callable[[str], None] = print) -> dict:
@@ -291,7 +326,7 @@ def add(folder: Path, files: Sequence[Path], out: Path, say: Callable[[str], Non
                     line = new.line(row["area"], row["facts"], row["tags"])
                     if said:
                         line["agency_records"] = _summed(said, new.ways)
-                    lines.write(_dump(line) + "\n")
+                    lines.write(_dump(_checked(line, records.dated)) + "\n")
         for name, part in parts.items():
             part.replace(out / name)
     finally:
