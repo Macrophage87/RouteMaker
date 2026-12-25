@@ -710,16 +710,13 @@ case "$*" in
   "ps -q --status running valhalla-paved") [ -n "${STUB_PAVED_UP:-}" ] && echo paved1 ;;
   # STUB_ROUTERS_UP=1: every other router is running
   "ps -q --status running valhalla-"*) [ -n "${STUB_ROUTERS_UP:-}" ] && echo router1 ;;
-  # a router's container id: old-NAME, and new-NAME once `up -d NAME` has run for each router named
-  # in STUB_RECREATED (the ones whose compose settings changed)
+  # a router's container id: old-NAME, and new-NAME once `up -d photon ...` has run for each
+  # router named in STUB_RECREATED (the ones whose compose settings changed)
   "ps -q valhalla-"*) r=${*##* }
-    if grep -q "^up -d $r\\$" "$STUB_LOG"; then
+    if grep -q "^up -d photon" "$STUB_LOG"; then
       case " ${STUB_RECREATED:-} " in *" $r "*) echo "new-$r"; exit 0 ;; esac
     fi
     echo "old-$r" ;;
-  # STUB_SILENT: the routers that never answer /status after a restart
-  *"python3 -c"*"/status") r=${*##*http://}
-    case " ${STUB_SILENT:-} " in *" ${r%%:*} "*) exit 1 ;; esac ;;
   # STUB_LIVE_OLD=1: the last map update left live_old
   *"from pg_namespace where nspname = 'live_old'"*) echo "${STUB_LIVE_OLD:-0}" ;;
   # STUB_JUNCTION_OLD: the mark on the rated junctions the last switch set aside
@@ -1917,10 +1914,6 @@ def test_the_runbook_documents_continuous_deployment() -> None:
 # --- revision 3: routers, gates, the front end, interruptions, pause, settings ---
 
 
-def _each(command: str, routers: str) -> list[str]:
-    return [f"{command} {router}" for router in routers.split()]
-
-
 def _restarts(calls: str) -> list[str]:
     return [line for line in calls.splitlines() if line.startswith("restart ")]
 
@@ -1931,62 +1924,9 @@ def test_a_valhalla_runtime_change_restarts_exactly_the_four_routers(beta: Beta)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
     calls = beta.calls()
-    assert _restarts(calls) == _each("restart", ROUTERS)
+    assert _restarts(calls) == [f"restart {ROUTERS}"]
     assert "offroad" not in calls
-    # one at a time: each answers its /status before the next goes
-    steps = []
-    for router in ROUTERS.split():
-        steps += [f"restart {router}\n", f"http://{router}:8002/status"]
-    _order(calls, "up -d api worker", *steps, "smoke --local")
-
-
-def test_a_router_that_never_answers_is_reported_and_the_smoke_tests_judge(beta: Beta) -> None:
-    beta.release("v0.2.0", {"valhalla/valhalla-standard.json": _vjson(logging__color=True)})
-    silent = {"STUB_SILENT": "valhalla-no-trail", "RM_CD_ROUTER_WAIT_S": "0"}
-    done = beta.agent("run", **UP, **silent)
-    assert done.returncode == 0, done.stdout + done.stderr
-    assert "deployed: v0.2.0" in beta.status()
-    assert done.stdout.count("WARNING: valhalla-no-trail did not answer within") == 1
-    assert "valhalla-standard did not answer" not in done.stdout
-    assert _restarts(beta.calls()) == _each("restart", ROUTERS)
-
-
-def test_silent_routers_hold_a_deploy_no_longer_than_the_pass_limit(beta: Beta) -> None:
-    beta.release("v0.2.0", {"valhalla/valhalla-standard.json": _vjson(logging__color=True)})
-    started = time.monotonic()
-    done = beta.agent("run", **UP, STUB_SILENT=ROUTERS, RM_CD_ROUTER_PASS_S="2")
-    assert time.monotonic() - started < 60  # one wait alone may take 120 s
-    assert done.stdout.count("did not answer within") == 4, done.stdout
-    assert "deployed: v0.2.0" in beta.status()
-
-
-def test_a_router_recreated_for_compose_is_not_restarted_again(beta: Beta) -> None:
-    beta.release(
-        "v0.2.0",
-        {
-            "valhalla/valhalla-standard.json": _vjson(logging__color=True),
-            "compose.beta.yaml": "services: {}\n",
-            "scripts/beta/warm-routers.sh": STUB_WARM,
-        },
-    )
-    done = beta.agent("run", **UP, STUB_RECREATED="valhalla-ebike")
-    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
-    calls = beta.calls()
-    others = "valhalla-standard valhalla-no-trail valhalla-weekend"
-    assert _restarts(calls) == _each("restart", others)
-    # all four came up on the new settings, so all four are warmed
-    assert f"warm --data {beta.data} {ROUTERS}\n" in calls
-
-
-def test_an_api_that_does_not_come_up_rolls_back_before_any_router_pauses(beta: Beta) -> None:
-    beta.release("v0.2.0", {"valhalla/valhalla-standard.json": _vjson(logging__color=True)})
-    curl = beta.bin / "curl"
-    curl.write_text(STUB_CURL.replace("printf 200 ;;\nesac", "printf 503 ;;\nesac"))
-    (beta.bin / "sleep").write_text("#!/bin/sh\nexit 0\n")
-    (beta.bin / "sleep").chmod(0o755)
-    done = beta.agent("run", **UP)
-    assert "/healthz did not answer 200" in done.stdout
-    assert _restarts(beta.calls()) == []
+    _order(calls, "up -d api worker", f"restart {ROUTERS}", "smoke --local")
 
 
 # A stand-in for scripts/beta/warm-routers.sh in the release: logs its call, then exits with
@@ -2013,7 +1953,7 @@ def test_restarted_routers_are_warmed_before_the_smoke_tests_and_never_fail_it(
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
     calls = beta.calls()
-    _order(calls, *_each("restart", ROUTERS), f"warm --data {beta.data} {ROUTERS}", "smoke --local")
+    _order(calls, f"restart {ROUTERS}", f"warm --data {beta.data} {ROUTERS}", "smoke --local")
     # its warnings are notes in the report, never a failure
     assert "note: warm-routers: WARNING: stub warning" in done.stdout
 
@@ -2030,18 +1970,7 @@ def test_a_compose_change_warms_only_the_routers_it_recreated(beta: Beta) -> Non
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
     calls = beta.calls()
-    _order(
-        calls,
-        "up -d photon\n",
-        *_each("up -d", ROUTERS),
-        f"warm --data {beta.data} valhalla-ebike\n",
-    )
-    # only the one with a new container is waited for: the others never paused
-    assert (
-        [line for line in calls.splitlines() if "/status" in line]
-        == [line for line in calls.splitlines() if "http://valhalla-ebike:8002/status" in line]
-        != []
-    )
+    _order(calls, f"up -d photon {ROUTERS}", f"warm --data {beta.data} valhalla-ebike\n")
     assert [line for line in calls.splitlines() if line.startswith("warm ")] == [
         f"warm --data {beta.data} valhalla-ebike"
     ]
@@ -2078,11 +2007,11 @@ def test_a_trail_router_without_its_tiles_is_never_named(beta: Beta) -> None:
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    assert _restarts(beta.calls()) == _each("restart", ROUTERS)
+    assert _restarts(beta.calls()) == [f"restart {ROUTERS}"]
     assert "valhalla-offroad" not in beta.calls() and "valhalla-mtb" not in beta.calls()
 
 
-def test_a_trail_router_just_started_is_not_restarted_beside_the_four(beta: Beta) -> None:
+def test_a_trail_router_with_its_tiles_restarts_beside_the_four(beta: Beta) -> None:
     # A promoted build on the host (`tiles/<variant>/current`) is what lets a trail router run.
     (beta.data / "tiles" / "offroad" / "b1").mkdir(parents=True)
     (beta.data / "tiles" / "offroad" / "current").symlink_to("b1")
@@ -2090,18 +2019,7 @@ def test_a_trail_router_just_started_is_not_restarted_beside_the_four(beta: Beta
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    # it was not running, so this deploy started it, on the new file already
-    assert "up -d valhalla-offroad" in beta.calls()
-    assert _restarts(beta.calls()) == _each("restart", ROUTERS)
-
-
-def test_a_running_trail_router_restarts_beside_the_four(beta: Beta) -> None:
-    (beta.data / "tiles" / "offroad" / "b1").mkdir(parents=True)
-    (beta.data / "tiles" / "offroad" / "current").symlink_to("b1")
-    beta.release("v0.2.0", {"valhalla/valhalla-offroad.json": _vjson(logging__color=True)})
-    done = beta.agent("run", **UP, STUB_ROUTERS_UP="1")
-    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
-    assert _restarts(beta.calls()) == _each("restart", f"{ROUTERS} valhalla-offroad")
+    assert _restarts(beta.calls()) == [f"restart {ROUTERS} valhalla-offroad"]
     assert "valhalla-mtb" not in beta.calls()
 
 
@@ -2230,7 +2148,7 @@ def test_a_compose_change_on_a_short_host_recreates_the_routers_but_not_road_bik
     beta.release("v0.2.0", {"compose.beta.yaml": "services: {}\n"})
     done = beta.agent("run", **_paved_host(beta, 1000))
     assert "deployed: v0.2.0" in beta.status(), done.stdout
-    _order(beta.calls(), "up -d photon\n", *(f"{line}\n" for line in _each("up -d", ROUTERS)))
+    assert f"up -d photon {ROUTERS}\n" in beta.calls()
     assert not _paved_started(beta.calls())
 
 
@@ -2240,7 +2158,7 @@ def test_a_router_config_change_on_a_short_host_never_restarts_a_stopped_road_bi
     beta.release("v0.2.0", {"valhalla/valhalla-standard.json": _vjson(logging__color=True)})
     done = beta.agent("run", **_paved_host(beta, 1000))
     assert done.returncode == 0, done.stdout + done.stderr
-    assert _restarts(beta.calls()) == _each("restart", ROUTERS)
+    assert _restarts(beta.calls()) == [f"restart {ROUTERS}"]
 
 
 def test_a_running_road_bike_router_is_restarted_with_the_others_and_never_measured(
@@ -2250,7 +2168,7 @@ def test_a_running_road_bike_router_is_restarted_with_the_others_and_never_measu
     done = beta.agent("run", **_paved_host(beta, 1000, STUB_PAVED_UP="1"))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "left stopped" not in done.stdout
-    assert _restarts(beta.calls()) == _each("restart", f"{ROUTERS} valhalla-paved")
+    assert _restarts(beta.calls()) == [f"restart {ROUTERS} valhalla-paved"]
     assert "docker stats" not in beta.calls()
 
 
@@ -2293,7 +2211,7 @@ def test_a_rollback_after_a_router_restart_restarts_the_same_four(beta: Beta) ->
     beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
     assert "rolled-back" in beta.status()
     # no trail router has tiles here or runs: the rollback asks, and names none
-    assert _restarts(beta.calls()) == _each("restart", ROUTERS) * 2
+    assert _restarts(beta.calls()) == [f"restart {ROUTERS}", f"restart {ROUTERS}"]
     assert "up -d valhalla-offroad" not in beta.calls()
 
 
@@ -2315,27 +2233,15 @@ def test_a_rollback_restarts_every_router_the_deploy_restarted(beta: Beta) -> No
     assert "rolled-back" in beta.status()
     every = f"{ROUTERS} valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend"
     restarts = _restarts(beta.calls())
-    assert restarts == _each("restart", f"{ROUTERS} valhalla-offroad valhalla-mtb {every}")
-
-
-def test_a_rollback_recreates_the_routers_one_at_a_time_and_once(beta: Beta) -> None:
-    beta.release(
-        "v0.2.0",
-        {"compose.beta.yaml": "services: {}\n", "scripts/beta/smoke-test.sh": STUB_SMOKE_FAILS},
-    )
-    beta.agent("run", **UP)
-    assert "rolled-back" in beta.status()
-    calls = beta.calls()
-    ups = [line for line in calls.splitlines() if line.startswith("up -d valhalla-")]
-    assert ups == _each("up -d", ROUTERS) * 2
-    _order(calls[calls.index("smoke-new") :], "up -d photon\n", *_each("up -d", ROUTERS))
+    assert restarts[0] == f"restart {ROUTERS} valhalla-offroad valhalla-mtb"
+    assert restarts[1] == f"restart {every}"
 
 
 def test_a_compose_change_recreates_photon_and_the_four_routers(beta: Beta) -> None:
     beta.release("v0.2.0", {"compose.beta.yaml": "services: {}\n"})
     done = beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis")
     assert "deployed: v0.2.0" in beta.status(), done.stdout
-    _order(beta.calls(), "up -d photon\n", *(f"{line}\n" for line in _each("up -d", ROUTERS)))
+    assert f"up -d photon {ROUTERS}\n" in beta.calls()
     assert "offroad" not in beta.calls()
 
 

@@ -206,7 +206,7 @@ jobs:
           push-to-registry: false
 
   # The front end, tested, type-checked and built as every beta path does it (frontend-build.sh),
-  # so the beta takes these files instead of running the same tests again for about half an hour.
+  # so the beta takes these files instead of running the same tests again (45 minutes for v0.50.0).
   # A job of its own, with no right to publish: npm's packages run here.
   frontend:
     needs: check

@@ -79,12 +79,11 @@
 #      other release keeps them running and `up -d` swaps them onto the new image. The front end's top-level files
 #      (index.html, beta-build.txt) are saved, the checkout moves to the tag, TAG is set in .env,
 #      the compose gate runs, migrations run (only after the snapshot), the front end is installed
-#      (index.html last), the api and worker start, /healthz is waited for, photon and the routers
-#      are recreated if a compose file changed, the routers restart if a valhalla/*.json changed (the routers: the
+#      (index.html last), the api and worker start, photon and the routers are recreated if a
+#      compose file changed, the routers restart if a valhalla/*.json changed (the routers: the
 #      four, and valhalla-offroad, valhalla-mtb, valhalla-paved and valhalla-paved-weekend once their tiles
 #      are on the host; a stopped valhalla-paved or valhalla-paved-weekend only with the memory for it,
-#      RM_CD_PAVED_MIN_MIB), one router at a time, each answering before the next goes, so one ride
-#      type pauses at a time, the routers recreated, started or restarted
+#      RM_CD_PAVED_MIN_MIB), /healthz is waited for, the routers recreated, started or restarted
 #      are warmed (scripts/beta/warm-routers.sh: their tiles.tar read on the host and one short
 #      route each; never a reason to fail or roll back),
 #      `migrate --check` and collectstatic run in the api, and the local smoke tests run. The
@@ -121,9 +120,6 @@
 #   RM_CD_PAVED_MIN_MIB          MiB of available memory plus what this project's running containers
 #                                hold, below which a stopped valhalla-paved or valhalla-paved-weekend
 #                                is left stopped [11004]
-#   RM_CD_ROUTER_WAIT_S          the longest wait for a restarted router to answer before the next one
-#                                goes [120, our default, unmeasured]
-#   RM_CD_ROUTER_PASS_S          after this long, the rest go without a wait [600, our default, unmeasured]
 #   RM_CD_HOST                   Host header for the local health check [RM_BETA_HOST from the
 #                                checkout's .env; one of the two is required]
 # DOCKER and CURL name the docker and curl binaries [docker, curl] (the tests use stubs).
@@ -185,10 +181,6 @@ load_vars() {
 	# and left it stopped on a host with room (2026-11-03: 5759 available + 3258 held = 9017).
 	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-11004}
 	case "$paved_min_mib" in '' | *[!0-9]*) die "RM_CD_PAVED_MIN_MIB must be a whole number of MiB" ;; esac
-	router_wait=${RM_CD_ROUTER_WAIT_S:-120}
-	case "$router_wait" in '' | *[!0-9]*) die "RM_CD_ROUTER_WAIT_S must be a whole number of seconds" ;; esac
-	router_pass=${RM_CD_ROUTER_PASS_S:-600}
-	case "$router_pass" in '' | *[!0-9]*) die "RM_CD_ROUTER_PASS_S must be a whole number of seconds" ;; esac
 	progress="$cd_dir/in-progress"
 	# The agent's own files: the installed copy, so a release cannot change the agent under a pass.
 	logic="$cd_dir/bin/cd_logic.py"
@@ -639,13 +631,13 @@ prebuilt_frontend() { # tag
 	annotated "$1" || return 0
 	line=$(gitc for-each-ref --format='%(contents)' "refs/tags/$1" | "$py" "$logic" tag-frontend)
 	if [ -z "$line" ]; then
-		say "note: $1 names no front end built by the release workflow, so it is tested and built here (about half an hour)"
+		say "note: $1 names no front end built by the release workflow, so it is tested and built here (about 45 minutes)"
 		return 0
 	fi
 	link=${line#* }; [ "$link" != none ] || link=""
 	want=$(report_url)
 	if [ ! -f "$cd_dir/report-url" ] || [ "$link" != "$want" ]; then
-		say "note: $1's front end was built with the report link ${link:-none}, not this server's ($([ -f "$cd_dir/report-url" ] && echo "${want:-none}" || echo 'not recorded')), so it is tested and built here (about half an hour)"
+		say "note: $1's front end was built with the report link ${link:-none}, not this server's ($([ -f "$cd_dir/report-url" ] && echo "${want:-none}" || echo 'not recorded')), so it is tested and built here (about 45 minutes)"
 		return 0
 	fi
 	fe_image=${line%% *}
@@ -796,39 +788,6 @@ recreated() {
 		[ -z "$now" ] || [ "$now" = "$id" ] || printf '%s ' "$r"
 	done <<<"$1"
 }
-# One router recreated (if its compose settings changed) or restarted, then waited for, so its
-# callers' loops pause one ride type at a time. Fails only when compose does. Those with a new
-# container or a restart are added to `fresh`; one `up -d` left alone is not waited for.
-fresh=()
-router_deadline=0 # when a loop stops waiting (its caller sets it: SECONDS + RM_CD_ROUTER_PASS_S)
-cycle_router() { # up|restart router
-	local before
-	if [ "$1" = restart ]; then
-		step "restart $2" bc restart "$2" </dev/null || return 1
-	else
-		before=$(router_ids "$2")
-		step "recreate $2" bc up -d "$2" </dev/null || return 1
-		[ -n "$(recreated "$before")" ] || return 0
-	fi
-	fresh+=("$2")
-	wait_router "$2"
-	return 0
-}
-# Until the router answers /status, asked from the api's container on the compose network, at most
-# RM_CD_ROUTER_WAIT_S. One that does not is reported and left to the smoke tests. The same wait as
-# restart-routers.sh's wait_answer, kept here too: an installed agent copies only the files it
-# knows, so a shared one would be missing on the first deploy.
-wait_router() { # router
-	local start=$SECONDS
-	# shellcheck disable=SC2016 # python's, not the shell's
-	until timeout 30 "$RM_SRC/scripts/beta/beta-compose.sh" exec -T api python3 -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=3)' "http://$1:8002/status" </dev/null >/dev/null 2>&1; do
-		if [ $((SECONDS - start)) -ge "$router_wait" ] || [ "$SECONDS" -ge "$router_deadline" ]; then
-			say "WARNING: $1 did not answer within $((SECONDS - start)) s; going on (the smoke tests judge the release)"
-			return 0
-		fi
-		sleep 1
-	done
-}
 predraw() { # the step 8 pre-draw, waited for here (a systemd pass ends by killing what it started)
 	say "pre-drawing the stress tiles (the step 8 pre-draw; log: $RM_STATE/predraw.log)"
 	# predraw.sh raises the worker's memory cap for the pre-draw and puts it back (the first
@@ -948,9 +907,8 @@ on_signal() { # signal-name exit-code
 }
 
 rollback() { # old-sha old-short
-	local old=$1 old_short=$2 action ok=1 dump r
-	local -a now_running=()
-	fresh=()
+	local old=$1 old_short=$2 action ok=1 dump before
+	local -a fresh=()
 	say "rolling back (steps done: ${done_steps:-none})"
 	local plan
 	plan=$("$py" "$logic" rollback --done "$done_steps") || { say "the rollback plan failed"; return 1; }
@@ -980,19 +938,15 @@ rollback() { # old-sha old-short
 			# nothing here stops them either, that is done by hand (docs/BETA-RUNBOOK.md, rollback A).
 			# Warmed: those `up -d` recreated or started (a new container id), not the rest.
 			recreate-services)
-				step "recreate photon" bc up -d photon </dev/null || ok=0
-				router_deadline=$((SECONDS + router_pass))
-				for r in $ROUTERS; do cycle_router up "$r" || ok=0; done
+				# shellcheck disable=SC2086 # one argument per router
+				before=$(router_ids $ROUTERS)
+				step "recreate photon and the routers" bc up -d photon $ROUTERS </dev/null || ok=0
+				read -ra fresh <<<"$(recreated "$before")"
 				[ "${#fresh[@]}" = 0 ] || warm_routers "${fresh[@]}" ;;
 			# Restarted: every router running now, as the deploy restarted them, so none keeps the undone
-			# release's config, one at a time; not those just recreated, which read the old one again. A
-			# restart keeps a container's cap, and a stopped one is not named.
+			# release's config. A restart keeps a container's cap, and a stopped one is not named.
 			restart-routers) read -ra now_running <<<"$(running_routers)"
-				router_deadline=$((SECONDS + router_pass))
-				for r in "${now_running[@]}"; do
-					case " ${fresh[*]} " in *" $r "*) continue ;; esac
-					cycle_router restart "$r" || ok=0
-				done
+				step "restart the routers" bc restart "${now_running[@]}" </dev/null || ok=0
 				warm_routers "${now_running[@]}" ;;
 			# A missing pre-draw only means tiles are drawn on request (OWNER-DECISIONS 436): a warning.
 			predraw) predraw || say "WARNING: the pre-draw after the restore did not finish cleanly (see $RM_STATE/predraw.log); tiles not yet drawn are drawn on request" ;;
@@ -1164,12 +1118,8 @@ deploy() { # tag new-sha gate-file
 	# Road Bike's router is the one a short host leaves stopped (BETA-RUNBOOK.md, the memory
 	# threshold): a stopped one without room for its startup peak is dropped from the list, so
 	# no step below (recreate, start, restart) starts it. A running one stays in.
-	# The api first: a router's answer is asked from its container, and a release whose api does not
-	# come up rolls back before any router pauses.
-	wait_healthy || { say "FAILED: /healthz did not answer 200 (60 tries, 3 s apart)"; return 1; }
 	local -a running=() all warm=()
 	local router room
-	fresh=()
 	read -ra all <<<"$(routers)"
 	for router in "${all[@]}"; do
 		if { [ "$router" = valhalla-paved ] || [ "$router" = valhalla-paved-weekend ]; } &&
@@ -1186,13 +1136,13 @@ deploy() { # tag new-sha gate-file
 		running+=("$router")
 	done
 	if [ "$(kv compose_changed "$gate_file")" = 1 ]; then
-		mark services "recreate photon, then the routers whose compose settings changed, one at a time" || return 1
-		step "recreate photon" bc up -d photon </dev/null || return 1
-		router_deadline=$((SECONDS + router_pass))
-		for router in "${running[@]}"; do cycle_router up "$router" || return 1; done
+		mark services "recreate photon and the routers whose compose settings changed" || return 1
+		local before
+		before=$(router_ids "${running[@]}")
+		step "recreate photon and the routers" bc up -d photon "${running[@]}" </dev/null || return 1
 		# Warmed: only those `up -d` recreated or started (a new container id); one whose
 		# settings did not change keeps its container, and its tiles stay as they were.
-		warm=("${fresh[@]}")
+		read -ra warm <<<"$(recreated "$before")"
 	fi
 	# A trail router whose tiles are here but which is not running (never started, or stopped) is
 	# started on every deploy: only a compose change recreated them before, so a beta whose trail
@@ -1213,15 +1163,11 @@ deploy() { # tag new-sha gate-file
 			say "WARNING: a trail router did not start (see the run log); Mountain Bike, Gravel and Mountain Goat are planned on the standard graph"
 	fi
 	if [ "$(kv routers_restart "$gate_file")" = 1 ]; then
-		mark routers "restart the routers, one at a time (a valhalla/*.json they read changed)" || return 1
-		# Not those just recreated or started: they read the new file when they came up.
-		router_deadline=$((SECONDS + router_pass))
-		for router in "${running[@]}"; do
-			case " ${warm[*]} " in *" $router "*) continue ;; esac
-			cycle_router restart "$router" || return 1
-		done
+		mark routers "restart the routers (a valhalla/*.json they read changed)" || return 1
+		step "restart the routers" bc restart "${running[@]}" </dev/null || return 1
 		warm=("${running[@]}")
 	fi
+	wait_healthy || { say "FAILED: /healthz did not answer 200 (60 tries, 3 s apart)"; return 1; }
 	sync_rows
 	# Before the smoke tests, which then plan on warm routers. warm-routers.sh skips a name twice.
 	[ "${#warm[@]}" = 0 ] || warm_routers "${warm[@]}"
@@ -1994,7 +1940,7 @@ rollback_pass() { # dry-run keep-db restore-db force
 				0) ;;
 				1) rm -f "$gate_file"; finish error "$prev's front end was not built by the release workflow on main from its commit (no matching attestation); nothing was changed"; return 1 ;;
 				# Unlike a new release, a rollback does not wait for GitHub: it is built here if it can be.
-				*) say "note: $prev's front end could not be checked or pulled, so it is tested and built here (about half an hour)"; fe_image="" ;;
+				*) say "note: $prev's front end could not be checked or pulled, so it is tested and built here (about 45 minutes)"; fe_image="" ;;
 			esac
 		fi
 		[ -n "$fe_image" ] || why=$(frontend_ready "$prev_sha") || { rm -f "$gate_file"; finish error "$prev's front end cannot be rebuilt here: $why"; return 1; }
@@ -2197,14 +2143,14 @@ rollback_map_pass() { # dry-run graphs-only keep-ratings
 	map_moved=""
 	sync_rows
 	# One router at a time, as the routers' own restart hook does: a few seconds of errors for one ride type at a time.
-	fresh=()
-	router_deadline=$((SECONDS + router_pass))
+	local -a restarted=()
 	for r in $(routers); do
 		[ -n "$(bc ps -q --status running "$r" </dev/null 2>/dev/null)" ] || continue
-		cycle_router restart "$r" || ok=0
+		step "restart $r onto the previous graph" bc restart "$r" </dev/null || ok=0
+		restarted+=("$r")
 	done
 	# Warmed: the routers this pass restarted, and only those.
-	[ "${#fresh[@]}" = 0 ] || warm_routers "${fresh[@]}"
+	[ "${#restarted[@]}" = 0 ] || warm_routers "${restarted[@]}"
 	if [ "$tables" = 1 ]; then predraw || say "WARNING: the pre-draw did not finish cleanly; tiles not yet drawn are drawn on request"; fi
 	{ wait_healthy && smoke; } || ok=0
 	if [ "$ok" = 1 ]; then

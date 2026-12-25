@@ -60,7 +60,7 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    push that bumps the version, so if that run fails, run it by hand (Actions, Release, Run
    workflow, on main).
 6. **Beta.** The agent deploys the tag on its next pass (about 10 minutes): it pulls what the
-   workflow built, and restarts the routers one at a time when the release needs it. The release notes
+   workflow built. The release notes
    post to Discord by themselves. If it holds the tag, its report names the one line to send the
    owner: `auto-release.sh ship-held vX.Y.Z` with `--map RUN_URL`, `--no-map` or `--accept` as it
    says. No dry run first: ship-held makes every check before it changes anything. No tmux

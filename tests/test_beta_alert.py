@@ -660,6 +660,63 @@ def test_a_watch_run_is_what_keeps_the_heartbeat_pinging(box: Box) -> None:
     assert pings(box) == f'url = "{PING}"\n'
 
 
+def _events(box: Box, **minutes_ago: int) -> None:
+    """The events file: each kind (watch, watch_skipped) noted that many minutes ago."""
+    (box.state / "alerts").mkdir(exist_ok=True)
+    (box.state / "alerts" / "events").write_text(
+        "".join(
+            f"{int(time.time()) - ago * 60} {kind.replace('_', '-')} 1\n"
+            for kind, ago in sorted(minutes_ago.items(), key=lambda item: -item[1])
+        )
+    )
+
+
+def test_a_long_install_keeps_the_heartbeat_pinging(box: Box) -> None:
+    """v0.50.0's 49-minute install was mailed as a 50-minute outage (2026-12-25)."""
+    heartbeat_box(box, f"RM_BETA_HOST=beta.example\nHEALTHCHECK_PING_URL={PING}\n", 50 * 60)
+    (box.tmp / "healthz").write_text("ok\n")
+    beat(box)
+    assert pings(box) == "", "nothing says a deploy is why no watch finished"
+    lock, release = box.state / "cd" / "lock", box.tmp / "release"
+    lock.parent.mkdir(exist_ok=True)
+    lock.write_text("")
+    holder = _hold_lock(lock, release)
+    try:
+        assert "a deploy pass is running; skipped" in box.run("watch").stdout
+        beat(box)
+    finally:
+        release.touch()
+        holder.wait(timeout=30)
+    assert pings(box) == f'url = "{PING}"\n'
+    # the api going down during the install still stops the pings
+    (box.tmp / "healthz").unlink()
+    assert "did not answer ok; not pinged" in beat(box).stdout
+    assert pings(box) == f'url = "{PING}"\n'
+
+
+@pytest.mark.parametrize(
+    ("events", "pinged"),
+    [
+        # the install has ended and the next watch has not finished yet
+        ({"watch": 60, "watch_skipped": 9}, True),
+        # a lock stuck for hours: the watch still stands aside, past the bound
+        ({"watch": 121, "watch_skipped": 1}, False),
+        # the watch's timer stopped, or no watch finishes, since a deploy's last skip
+        ({"watch": 60, "watch_skipped": 31}, False),
+        # no watch ever finished
+        ({"watch_skipped": 1}, False),
+    ],
+)
+def test_a_skipped_watch_excuses_the_heartbeat_only_briefly(
+    box: Box, events: dict[str, int], pinged: bool
+) -> None:
+    heartbeat_box(box, f"RM_BETA_HOST=beta.example\nHEALTHCHECK_PING_URL={PING}\n", None)
+    _events(box, **events)
+    (box.tmp / "healthz").write_text("ok\n")
+    done = beat(box)
+    assert (pings(box) != "") is pinged, done.stdout
+
+
 def test_without_a_ping_address_the_heartbeat_does_nothing(box: Box) -> None:
     heartbeat_box(
         box, "RM_BETA_HOST=beta.example\n#HEALTHCHECK_PING_URL=https://hc-ping.example/x\n"

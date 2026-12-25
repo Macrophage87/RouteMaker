@@ -1320,7 +1320,7 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    release changes `frontend/`, the agent checks and pulls that image exactly as it does the api's
    (no matching provenance holds the tag, never a build here instead; silence waits), so nothing is
    built on the server. A tag without those lines, or a report link other than the recorded one, has
-   its front end tested and built here as before, about half an hour. Workflow tags are not
+   its front end tested and built here as before (45 minutes for v0.50.0). Workflow tags are not
    signed, so `RM_CD_REQUIRE_SIGNED_TAGS=1` holds every one of them.
 5. The gate, over `git diff <deployed>..<new>` (only a code release deploys by itself):
 
@@ -1329,8 +1329,8 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
 | docs, reports, `*.md`, `.github/`, fixtures | nothing on the server | ignored |
 | `src/` (not the items below), `frontend/`, `scripts/` | a code release | deploys |
 | `src/*/migrations/` | a migration | deploys; migrate runs after the pre-release snapshot |
-| `valhalla/*.json`, only keys a router reads at start (`logging`, `loki`, `thor`, `service_limits`, `httpd`, `odin`, `meili`, `statsd`, mjolnir's cache keys) | a router setting | deploys, then restarts the routers one at a time, each answering before the next goes: the four, and valhalla-offroad and valhalla-mtb once their tiles (`$RM_DATA/tiles/<variant>/current`) are on the host |
-| compose files, other than the lines below | a stack setting | deploys if the compose gate passes, then `up -d` photon, and the routers one at a time (recreates only those whose settings changed) |
+| `valhalla/*.json`, only keys a router reads at start (`logging`, `loki`, `thor`, `service_limits`, `httpd`, `odin`, `meili`, `statsd`, mjolnir's cache keys) | a router setting | deploys, then restarts the routers: the four, and valhalla-offroad and valhalla-mtb once their tiles (`$RM_DATA/tiles/<variant>/current`) are on the host |
+| compose files, other than the lines below | a stack setting | deploys if the compose gate passes, then `up -d` photon and the routers (recreates only those whose settings changed) |
 | `deploy/beta/env.beta.template` | settings `.env` may want (nothing reads the template after `make-env.sh`) | deploys, with a note in the report: compare `.env` with it |
 | `deploy/`, anything else (the nginx template, the 401 and 502 pages) | owner steps with sudo | **stops** |
 | `scripts/prepare_data_root.sh`, a compose line adding a `DATA_ROOT` path | a data directory with sudo | **stops** |
@@ -1376,13 +1376,10 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    compose gate (`check_beta_compose.py --env-file .env`); migrate in the migrate container, only if
    `migrate --check` says something is pending; install the front end (hashed files first, `index.html`
    last by rename, as the uid that owns `$RM_DATA/frontend`'s files, in the postgis image already on
-   the host, no network); `up -d api worker`; `/healthz`; photon and the routers if the gate said so;
+   the host, no network); `up -d api worker`; photon and the routers if the gate said so; `/healthz`;
    `migrate --check` and `collectstatic` in the api; `smoke-test.sh --local` (retried once after a
    minute; with `--local` a stress tile answered 503, cold after a tile format change, is drawn
-   by the worker and asked again once). The routers go **one at a time**: the agent recreates or
-   restarts one, waits until it answers `/status`, and only then takes the next, so one ride type
-   pauses at a time. It waits at most `RM_CD_ROUTER_WAIT_S` for each and `RM_CD_ROUTER_PASS_S` for all of
-   them; a router that does not answer is a WARNING in the report, and the smoke tests decide. The release is then recorded as deployed (`$RM_STATE/cd/deployed-tag`). If the gate saw a tile `FORMAT_VERSION` change (`core.stress_tiles` or `core.mass_tiles`), the
+   by the worker and asked again once). The release is then recorded as deployed (`$RM_STATE/cd/deployed-tag`). If the gate saw a tile `FORMAT_VERSION` change (`core.stress_tiles` or `core.mass_tiles`), the
    step 8 pre-draw (`predraw_stress_tiles`, both tile sets) then runs and the pass waits for it (log:
    `$RM_STATE/predraw.log`); the release is already live by then, so a pre-draw that fails or runs out
    of its budget is a WARNING in the report and not a rollback. Every log line is a step name, a commit id or a PASS/FAIL line; `.env` is never printed.
@@ -1390,8 +1387,8 @@ A tag is never moved or reused: a fix is the next patch number. The agent's scri
    api and worker, check out the previous release, `TAG` back, the compose gate; the database from
    the pre-release snapshot **only if a migration ran** (`restore-dump`, which keeps the database as
    it was beside it as `routemaker_before_<time>`, dropped by a later pass at 6½ days); `index.html` and `beta-build.txt` back only if
-   the new front end was installed; start the api and worker; the routers again, one at a time, if they were
-   recreated or restarted; the step 8 pre-draw after a database restore (a failure there is a warning); the smoke tests. The tag is then marked
+   the new front end was installed; start the api and worker; the routers again if they were
+   restarted; the step 8 pre-draw after a database restore (a failure there is a warning); the smoke tests. The tag is then marked
    failed (`$RM_STATE/cd/failed/<tag>`) and not tried again until `retry <tag>`. A failure before the
    stop (exporting the tag's tree, or a build) changes nothing and marks the tag failed the same way. If the rollback itself fails,
    the agent marks itself BROKEN, stops making passes, and waits for the owner.
@@ -1465,8 +1462,6 @@ Optional settings, appended to `vars.sh` like any later decision (never a secret
 | `export RM_CD_REQUIRE_SIGNED_TAGS=1` | `0` | also require a good tag signature |
 | `export RM_CD_KEEP=5` | `3` | release snapshots kept in `$RM_STATE/cd/backups` (each about 200 MB, on `$HOME`'s disk) |
 | `export RM_CD_WAIT_ALERT_MIN=60` | `30` | minutes a release may wait for the same reason (CI not finished, no node_modules, no node image, a failed fetch) before it is posted to the owner (Alerts) |
-| `export RM_CD_ROUTER_WAIT_S=180` | `120` | seconds the agent waits for a recreated or restarted router to answer before it takes the next (our default, unmeasured) |
-| `export RM_CD_ROUTER_PASS_S=900` | `600` | seconds after which the rest go without a wait (our default, unmeasured) |
 | `export RM_CD_GITHUB_REPO=owner/name` | `Macrophage87/RouteMaker` | where the check runs are read |
 
 **A front end built on the server needs two things there**, neither of which the agent ever downloads
@@ -1885,7 +1880,8 @@ while a webhook is set, and nothing once `alert-webhook` is removed.
 post when the whole server is down, so a second user timer, `routemaker-beta-heartbeat`, installed
 by the same `alert.sh install`, pings a Healthchecks.io check every 5 minutes, and Healthchecks.io
 tells the owner when the pings stop. It pings only while the api's own `/healthz` on 127.0.0.1
-answers `ok` and a watch finished in the last 30 minutes, so a dead api, database or Docker, or a
+answers `ok` and a watch finished in the last 30 minutes (or, while a deploy pass makes the watch
+stand aside, in the last 2 hours: `RM_ALERT_DEPLOY_MIN`, our default, unmeasured), so a dead api, database or Docker, or a
 watch that stopped (its timer, a deploy lock held too long), stops the pings just like a dead host
 or network. It runs during a deploy pass too, so a deploy's planned downtime (usually under 5
 minutes, longer when a step is retried) also stops the pings: give the check a grace time well
