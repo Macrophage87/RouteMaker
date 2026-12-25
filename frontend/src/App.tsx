@@ -1501,7 +1501,7 @@ export function App() {
     const map = mapRef.current;
     if (!crosshairShown || !map) return;
     return watchCentre(map, setCrosshairAt);
-  }, [crosshairShown]);
+  }, [crosshairShown, mapReady]);
   const panelRef = useRef<HTMLElement>(null);
   const panelBodyRef = useRef<HTMLDivElement>(null);
   const removeRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -6805,7 +6805,7 @@ export function App() {
     return () => {
       map.off("movestart", onMove);
     };
-  }, [view, panelOpen, foodPinsKept]);
+  }, [view, panelOpen, foodPinsKept, mapReady]);
   const searchFoodArea = () => {
     setFoodScope("view");
     void searchFoodNow(undefined, "view");
@@ -7181,7 +7181,7 @@ export function App() {
     const words = row.words(t("{distance} from where the route ends.", { distance: formatDistance(row.metres) }), new Date());
     openStopCard(map, row.point, words, rackActionFor(row.point, words.title), focus);
   };
-  useRackPins(getMap, endRackRows, pickEndRack);
+  useRackPins(getMap, mapReady, endRackRows, pickEndRack);
   // The ride's arrival line's rack (RideMode: "Rack full? Next one"), pinned while shown; its pin opens the rack's card.
   const [rideRack, setRideRack] = useState<RackNear | null>(null);
   const showRideRack = useCallback((near: RackNear | null) => setRideRack(near), []);
@@ -7192,7 +7192,7 @@ export function App() {
     if (!row || !map || !rideRack) return;
     openStopCard(map, row.point, rackWords(rideRack.rack), null, focus);
   };
-  useRackPins(getMap, rideRackRows, pickRideRack);
+  useRackPins(getMap, mapReady, rideRackRows, pickRideRack);
   // A pin or a row of the folded list: the place's card (lib/stopCard.ts), never a route by itself; the spot's card
   // stays open under it. Its Route here plans the route, which closes the spot's card (below).
   const pickSpot = (index: number, focus: boolean) => {
