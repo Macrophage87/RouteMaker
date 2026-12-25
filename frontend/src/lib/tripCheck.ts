@@ -100,7 +100,8 @@ export function switchTo(trip: CheckedTrip, verdict: Extract<TripVerdict, { kind
   const got = chosenOf(second);
   const fits = !!got && !got.direct && !got.walk && (!!trip.parks || !got.parked_at);
   if (verdict.savedS !== null && (second.asked_gone || !fits)) return null;
-  return fits ? { ...verdict, key: got.key, label: got.label } : { kind: "gone" };
+  // The rider's own trip answered again, by its estimate: just found gone, it is not one to change to.
+  return fits && got.key !== trip.key ? { ...verdict, key: got.key, label: got.label } : { kind: "gone" };
 }
 
 /** Said as the ride changes to the quicker trip. */

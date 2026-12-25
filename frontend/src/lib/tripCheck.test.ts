@@ -129,6 +129,8 @@ test("the rider's trip gone, and the one asked for in its place gone too: the tr
   // Riding the whole way, or leaving the bike at a station, is not a trip to change to.
   assert.deepEqual(switchTo(riding, verdict, { options: [opt(RIDE, 2400, true)], asked_gone: true }), { kind: "gone" });
   assert.deepEqual(switchTo(riding, verdict, { options: [PARKED(2400, true)], asked_gone: true }), { kind: "gone" });
+  // Nor is the trip just found gone, offered again by its estimate.
+  assert.deepEqual(switchTo({ key: KEYED(BLUE), arrivesAt: null }, verdict, { options: [opt(BLUE, 2400, true)], asked_gone: true }), { kind: "gone" });
   assert.equal(switchTo({ ...riding, parks: true }, verdict, { options: [PARKED(2400, true)], asked_gone: true })?.kind, "switch");
 });
 
