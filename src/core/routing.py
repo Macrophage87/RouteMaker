@@ -89,6 +89,7 @@ from pipeline.schema import (
     HAZARD_COLUMN,
     MASS_WIDTH_COLUMN,
     MTB_NAME_COLUMN,
+    MTB_ONLY_COLUMN,
     ROADSIDE_COLUMN,
     ROUGH_COLUMN,
     SCENIC_COLUMN,
@@ -306,7 +307,8 @@ def corridor_options(asked: bool) -> Iterator[None]:
 # `exclude_tolls` and keeps its points off them (`_atv_closed`), so no ride enters one, not even
 # as a last resort; on, they may be ridden, and a route on one is warned
 # (`routemaker.hazards.ATV`). Set for a plan by `atv_trails`; anything planned outside one has
-# it off.
+# it off. On a map with no such trail marked, every search is sent as asked (`_atv_marked`): a
+# graph built before v0.50.0 marks none, and its toll edges are OpenStreetMap's real tolls.
 _atv_trails: contextvars.ContextVar[bool] = contextvars.ContextVar("atv_trails", default=False)
 # The graph that keeps them, and the router calls that search for a path on it (not a trace,
 # which follows a line it is given, nor a locate).
@@ -324,6 +326,74 @@ def atv_trails(on: bool) -> Iterator[None]:
         _atv_trails.reset(token)
 
 
+# By schema: the live segment table's oid, and whether it has an ATV trail.
+_atv_tables: dict[str, tuple[int, bool]] = {}
+# The plan's own answer (`plan`), which its router calls on the pool read in place of the
+# database; None outside a plan.
+_plan_atv_marked: contextvars.ContextVar[bool | None] = contextvars.ContextVar(
+    "plan_atv_marked", default=None
+)
+# The longest the look for one may take, once a table: our default.
+ATV_LOOK_S = 2.0
+# No graph built before this can mark them (`pipeline.run.new_build_id`): lua/graph.lua's toll
+# edges came in just after (#2004).
+ATV_FIRST_BUILD = "20261225T010000Z"
+
+
+def _atv_marked() -> bool:
+    """Whether the live map marks ATV trails, so that its Mountain Bike graph's toll edges are
+    those trails and nothing else. The rebuild writes `bike_access_reason = 'atv'` from the same
+    closure that marks the way `rm:atv` for the graph (`trail_closures.atv_switched`), so a map
+    without such a row has no trail to keep off. Kept by the table's oid, which a swap or a
+    rollback changes.
+
+    The table is swapped before the routers restart: until they do, a new map's holds are sent
+    to the old graph.
+
+    Where the table cannot be read, the last answer for it, or else True: a detour round a toll
+    road is safer than an ATV trail the rider left off. Such a plan is not kept."""
+    schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
+    try:
+        # In a context of its own: this is read before the plan's time and cancel watch are set.
+        return contextvars.Context().run(_read_atv_marked, schema)
+    except Exception:  # noqa: BLE001 - planned all the same
+        logger.warning("whether the map marks ATV trails could not be read", exc_info=True)
+        known = _atv_tables.get(schema)
+        if known is not None:
+            return known[1]
+        _skipped_for_time()
+        return True
+
+
+def _read_atv_marked(schema: str) -> bool:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT to_regclass(%s)::oid, "
+            "(SELECT build_id FROM valhalla_upstream WHERE variant = %s)",
+            [f"{schema}.segment", ATV_GRAPH],
+        )
+        oid, build = cursor.fetchone()
+    if oid is None:
+        return False
+    # The served graph's own age settles it with no look at the table, which could run out of time.
+    if build and build < ATV_FIRST_BUILD:
+        return False
+    known = _atv_tables.get(schema)
+    if known is not None and known[0] == oid:
+        return known[1]
+    marked = False
+    if segment_info.has_columns(schema, MTB_ONLY_COLUMN, "bike_access_reason"):
+        with plan_cursor(ATV_LOOK_S) as cursor:
+            # Every ATV trail is `mtb_only`, which the ride layer's partial index holds.
+            cursor.execute(
+                f"SELECT EXISTS (SELECT 1 FROM {schema}.segment "
+                f"WHERE {MTB_ONLY_COLUMN} AND bike_access_reason = 'atv')"
+            )
+            marked = bool(cursor.fetchone()[0])
+    _atv_tables[schema] = (oid, marked)
+    return marked
+
+
 # The request's point lists that the router snaps to the graph.
 _ATV_POINT_LISTS = ("locations", "sources", "targets")
 
@@ -334,11 +404,14 @@ def _atv_closed(variant: str, endpoint: str, payload: dict) -> dict:
     Valhalla's `exclude_tolls` on the request's costing, which 3.9.1 checks only on a move from
     a toll-free edge onto a toll edge (`CheckExclusions`), and `search_filter.exclude_toll` on
     every point, so no start, stop or end is snapped onto one and follows it from there. Every
-    other call is sent as it is."""
+    other call, and every call on a map that marks none (`_atv_marked`), is sent as it is."""
     if variant != ATV_GRAPH or endpoint not in ATV_SEARCHES or _atv_trails.get():
         return payload
     costing = payload.get("costing")
     if not isinstance(costing, str):
+        return payload
+    marked = _plan_atv_marked.get()
+    if not (_atv_marked() if marked is None else marked):
         return payload
     options = dict(payload.get("costing_options") or {})
     options[costing] = {**(options.get(costing) or {}), "exclude_tolls": True}
@@ -9971,6 +10044,9 @@ def plan(
     # (`core.router_memo`): read once, here, on the plan's own thread, and put back when the
     # plan ends, so a later `/route` call on this thread outside a plan keeps nothing.
     memo_token = router_memo.begin_plan()
+    # Read here for the same reason; `_own_context` ends it with the plan.
+    if preset_name == mtb.PRESET or ride_variant(preset_name, dials) == ATV_GRAPH:
+        _plan_atv_marked.set(_atv_marked())
     try:
         return _plan_with_memo(points, preset_name, long_ride, started, dials, quick, candidates)
     finally:

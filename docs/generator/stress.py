@@ -360,7 +360,8 @@ WHICH_RATING = f"""  <section>
     the matching change, these are the roads checked first: a wide gap is either a real difference in
     method, which the table explains, or a sign that two different roads were matched. Only 5.6 mi
     [9.0 km] of road differ by three levels (Maryland 2, the county 5), and most of that is matching,
-    not method. Neither agency's level is used on the map; the road panel shows both.</p>
+    not method. Neither agency's level is used on the map; the road panel shows both.
+    The checks below date from when the county's level was used.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="The widest disagreements, kept as test cases">
 <table>
 <caption>The widest disagreements, kept as test cases</caption>
@@ -761,8 +762,8 @@ AVOID = f"""  <section>
     1,500 mi [2,500 km] of tracks, no longer drawn in stress colors. Golf course cart paths, walks and drives are
     closed, as is a mapped cart path anywhere. Public streets, their sidewalks, numbered roads, ways on
     a bike route or tagged open to bikes, and trails that run on beyond the course stay open.
-    Trails mapped for ATVs and dirt bikes, with no tag that opens them to bikes, are used only by Mountain Bike
-    routes with the ATV trails switch on: about 850 mi [1,370 km], nearly all in West Virginia and likely the
+    {next_map("0.50.0", "From the next map update, trails", "Trails")} shared with ATVs and dirt bikes, with no tag that opens them to bikes, are used only by
+    Mountain Bike routes with the ATV trails switch on. Most are in southern West Virginia{next_map("0.50.0", ", outside today's map", "")}, and are likely the
     Hatfield-McCoy trails, which list mountain biking among their uses. Riding there is legal, but they are shared
     with off-road vehicles, so the switch is off unless you turn it on, and every other ride type stays off them
     (owner's choice). A route on one warns you: "Shared with ATVs and dirt bikes. A trail permit may be required."
@@ -839,7 +840,7 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
 
 """
 
-HAZARDS = """  <section>
+HAZARDS = f"""  <section>
     <h2 id="hazards">Cobblestones and rails in the road</h2>
 <p>Some roads have cobblestones or old rails set in the road, such as Georgetown's O and P Streets NW
     or H Street NE. Routes price them like a busy LTS 4 road, so they use one only when the way around is as
@@ -863,7 +864,7 @@ HAZARDS = """  <section>
     the directions name it, and Ride warns you ahead. The rest of the map does not show
     them. Hazards come from OpenStreetMap, plus a short reviewed list for ones it
     misses.</p>
-    <p>A trail shared with ATVs and dirt bikes is marked and named the same way, with "A trail permit may be
+    <p>{next_map("0.50.0", "From the next map update, a trail", "A trail")} shared with ATVs and dirt bikes is marked and named the same way, with "A trail permit may be
     required." Only Mountain Bike routes with ATV trails on use one, and it is not priced: see
     <a href="#avoid">roads closed to bikes</a>.</p>
   

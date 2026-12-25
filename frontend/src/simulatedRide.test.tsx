@@ -1,114 +1,12 @@
-/** Start ride on a computer simulates the ride (lib/startOnComputer.ts, sim/simRide.tsx); on a phone it rides. */
+/** A simulated ride on a computer (sim/simRide.tsx): what it does, and what it leaves behind. Its button: simulatedRideStart.test.tsx. */
 import "./testSupport/browserStorage.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openApp, plannedRoute, type Page } from "./testSupport/openApp.ts";
-import { click, onComputer, press as pressKey, type } from "./testSupport/render.ts";
+import { plannedRoute } from "./testSupport/openApp.ts";
 import { RIDE_RESUME_KEY } from "./lib/rideResume.ts";
 import { NEXT_TURN_M, SimRider, nextTurnM } from "./sim/simRide.tsx";
 import type { RideModel } from "./lib/navigate.ts";
-
-const START = [-77.05, 38.9];
-const CORNER = [-77.05, 38.91];
-const END = [-77.03, 38.91];
-const stretch = (from_m: number, to_m: number, street: string, movement: string | null) => ({ kind: "stretch", from_m, to_m, from_mi: from_m / 1609, to_mi: to_m / 1609, street, tier: 1, facility: "none", turn: movement && { movement, onto: street, control: null, severity: null }, severity: null, text: `${street}.` });
-/** North, then right onto Second Street, with the turn 1,112 m along. */
-const turning = () =>
-  plannedRoute([START, CORNER, END], {
-    distance_m: 2843,
-    stress_spans: [{ from_m: 0, to_m: 2843, tier: 1, facility: null }],
-    stress_m: { "1": 2843 },
-    facility_m: { none: 2843 },
-    description: [stretch(0, 1112, "First Street", null), stretch(1112, 2843, "Second Street", "right")],
-  });
-
-const dom = window as unknown as { open: typeof open; routemakerSim?: SimRider };
-let located = 0;
-const geolocation = { watchPosition: () => ++located, clearWatch() {}, getCurrentPosition: () => void ++located };
-
-/** A computer or a phone, with a location of its own that is counted as it is read. */
-function device(computer: boolean) {
-  onComputer(computer);
-  Object.defineProperty(navigator, "geolocation", { configurable: true, value: geolocation });
-  Object.assign(window, { isSecureContext: true });
-  located = 0;
-}
-
-const press = async (page: Page, name: string | RegExp) => click(await page.until(() => page.all("button", name)[0]));
-/** End ride slid to its end, as on a real ride: no button ends it before the arrival. */
-async function slideToEnd(page: Page) {
-  assert.equal(page.all("button", /^(End ride|Done)/).length, 0, "nothing one tap ends");
-  const slide = await page.until(() => page.container.querySelector<HTMLInputElement>("input[aria-label='End ride: slide to end']"));
-  for (const to of ["25", "50", "75", "100"]) await type(slide, to);
-  // The ride is over: the planner is back, and the page has its own location.
-  await page.until(() => page.all("button", "Simulate ride")[0]);
-  assert.equal(navigator.geolocation, geolocation);
-}
-const kept = () => JSON.stringify(Object.entries({ ...localStorage }).sort());
-const key = (name: string) => pressKey(document.body, name);
-const says = (page: Page, words: RegExp) => page.until(() => words.test(page.container.textContent ?? ""));
-
-async function planned(mode: "go" | "plan", stored: Record<string, string> = {}, answer = (path: string): unknown => (path === "/api/route" ? turning() : null)) {
-  const page = await openApp({ mode, stored, hash: `#p=${START.join(",")};${END.join(",")}&preset=default&v=2`, answer });
-  await page.until(() => page.all("button", /^(Start|Simulate) ride/)[0]);
-  await page.wait(300);
-  return page;
-}
-
-/** Simulate ride pressed where the browser opens no window: the ride in this one. */
-async function simulated(answer?: (path: string) => unknown, stored?: Record<string, string>) {
-  device(true);
-  dom.open = () => null;
-  const page = await planned("plan", stored, answer);
-  const before = kept();
-  const asked = page.asked.length;
-  located = 0;
-  await press(page, "Simulate ride");
-  await page.until(() => page.all("button", "Next turn")[0]);
-  await says(page, /Second Street/);
-  return { page, before, sent: () => page.asked.slice(asked).map(({ path }) => path) };
-}
-
-for (const mode of ["go", "plan"] as const) {
-  test(`${mode}: the button says Simulate ride on a computer and Start ride on a phone`, async () => {
-    device(true);
-    const computer = await planned(mode);
-    assert.ok(computer.all("button", "Simulate ride").length);
-    assert.equal(computer.all("button", "Start ride").length, 0);
-    await computer.unmount();
-    device(false);
-    const phone = await planned(mode);
-    assert.ok(phone.all("button", "Start ride").length);
-    assert.equal(phone.all("button", "Simulate ride").length, 0);
-    await phone.unmount();
-  });
-}
-
-test("on a computer the press opens a phone-size window and hands it the route, once; this page stays as it was", async () => {
-  device(true);
-  const opened: unknown[][] = [];
-  dom.open = ((...how: unknown[]) => (opened.push(how), {})) as typeof open;
-  const page = await planned("plan");
-  const before = kept();
-  await press(page, "Simulate ride");
-  assert.equal(opened.length, 1);
-  assert.equal(opened[0][0], "/", "no route in the address");
-  assert.match(String(opened[0][2]), /popup,width=\d+,height=\d+/);
-  assert.equal(page.all("button", "Start anyway").length, 0);
-  assert.ok(page.all("button", "Simulate ride").length, "still planning");
-  assert.equal(kept(), before);
-
-  const { takeSimRide } = await import("./lib/simWindow.ts");
-  assert.equal(takeSimRide(), null, "not in the planner's own window");
-  const held = Object.getOwnPropertyDescriptor(window, "opener");
-  Object.defineProperty(window, "opener", { configurable: true, value: window });
-  window.name = String(opened[0][1]);
-  assert.match(takeSimRide() ?? "", /Second Street/);
-  assert.equal(takeSimRide(), null, "a reload finds none");
-  assert.equal(window.name, "", "the ordinary app again: Simulate ride there opens a window, not over itself");
-  if (held) Object.defineProperty(window, "opener", held);
-  await page.unmount();
-});
+import { START, CORNER, END, stretch, turning, dom, located, geolocation, device, press, slideToEnd, kept, key, says, planned, simulated } from "./testSupport/simulatedRide.ts";
 
 test("a phone's Start ride is a real ride, from the phone's own location", async () => {
   device(false);
@@ -330,40 +228,4 @@ test("the rider goes at 12 mph by the clock, however late the page's timers, and
   passes(1000);
   near(5.36 * 9.5);
   rider.stop();
-});
-
-test("a walk cannot be simulated, nor a trip by train or share bike: the button says so and opens nothing", async () => {
-  device(true);
-  dom.open = () => assert.fail("no window");
-  const steps = [{ mode: "walk", text: "Walk.", seconds: 300, wait_s: 0, to: null, lines: [], with_bike: false, route_line: true, coordinates: [], turns: [] }];
-  const walk = { mode: "walk", key: "w", options: [], steps, total_s: 300, minutes: 5, summary: "Walk.", bike_only_s: null, departure: null, credits: [], notes: [] };
-  const train = { ...walk, mode: "bike-transit", steps: [{ ...steps[0], mode: "ride" }] };
-  for (const mode of ["go", "plan"] as const) {
-    for (const route of [{ transit: walk, preset: "walk" }, { preset: "run" }, { transit: train, preset: "bike-transit" }]) {
-      const page = await planned(mode, {}, (path) => (path === "/api/route" ? { ...turning(), ...route } : null));
-      const about = `${mode} ${route.preset}`;
-      const button = await page.until(() => page.all("button", "Simulate ride")[0]);
-      assert.equal(button.getAttribute("aria-disabled"), "true", about);
-      const why = document.getElementById(button.getAttribute("aria-describedby") ?? "");
-      assert.equal(why?.textContent, "Bike routes only.", about);
-      assert.equal(why?.closest(".visually-hidden"), null, `${about}: seen, not only said`);
-      await click(button);
-      await page.wait(300);
-      assert.equal(page.all("button", "Next turn").length, 0);
-      await page.unmount();
-    }
-  }
-});
-
-test("Own bike + transit's Ride the whole way is a bike route: it is simulated", async () => {
-  device(true);
-  let opened = 0;
-  dom.open = (() => ({ n: ++opened })) as unknown as typeof open;
-  const whole = { mode: "bike-transit", key: "ride", direct: true, options: [], steps: [{ mode: "ride", text: "Ride 20 min to your destination.", seconds: 1200, wait_s: 0, to: null, lines: [], with_bike: true, route_line: false, coordinates: [], turns: [] }], total_s: 1200, minutes: 20, summary: "About 20 min.", bike_only_s: 1200, departure: null, credits: [], notes: [] };
-  const page = await planned("plan", {}, (path) => (path === "/api/route" ? { ...turning(), preset: "bike-transit", transit: whole } : null));
-  const button = await page.until(() => page.all("button", "Simulate ride")[0]);
-  assert.equal(button.getAttribute("aria-disabled"), null);
-  await click(button);
-  assert.equal(opened, 1);
-  await page.unmount();
 });
