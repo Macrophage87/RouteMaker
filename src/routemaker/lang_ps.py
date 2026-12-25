@@ -276,6 +276,13 @@ CATALOG: dict[str, str] = {
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "د شریک بایسکل د سټېشنونو معلومات اوس نشته، نو هېڅ سټېشن نه شي ټاکل کېدای. لږ وروسته بیا هڅه وکړئ.",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "د پیل سره نږدې هېڅ سټېشن چې عادي بایسکل لري د منزل سره نږدې خالي ځای نه لري، او په دواړو سرونو کې پلې یا په شریک بایسکل د رسېدو وړ عامه ترانسپورت نشته.",
+    "No dock with an e-bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "د پیل سره نږدې هېڅ سټېشن چې برېښنايي بایسکل لري د منزل سره نږدې خالي ځای نه لري، او په دواړو سرونو کې پلې یا په شریک بایسکل د رسېدو وړ عامه ترانسپورت نشته.",
+    "Walk {m} min to the bikeshare dock at {place} and take an e-bike.": "{m} دقیقې د {place} د شریک بایسکل سټېشن ته پلي لاړ شئ او برېښنايي بایسکل واخلئ.",
+    "No e-bikes.": "برېښنايي بایسکل ته اجازه نشته.",
+    "No motorized bikes.": "موټر لرونکي بایسکل ته اجازه نشته.",
+    "E-bikes up to 50 lb (23 kg) only.": "یوازې تر 50 lb (23 kg) پورې برېښنايي بایسکل.",
+    "E-bikes up to 50 lb (23 kg) only, in the last car.": "یوازې تر 50 lb (23 kg) پورې برېښنايي بایسکل، په وروستي واګون کې.",
+    "E-bikes up to 55 lb (25 kg) only.": "یوازې تر 55 lb (25 kg) پورې برېښنايي بایسکل.",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "له منزل څخه په {distance} کې هېڅ سټېشن اوس خالي ځای نه لري. منزل بدل کړئ.",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "له منزل څخه په {distance} کې هېڅ سټېشن نشته. منزل بدل کړئ.",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "له پیل څخه په {distance} کې هېڅ سټېشن اوس عادي بایسکل نه لري. بل ډول بایسکل وازمویئ، یا پیل بدل کړئ.",

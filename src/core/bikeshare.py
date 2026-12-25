@@ -370,12 +370,12 @@ def docks_between(
     end_within_m: float,
     speed_kmh: float,
     party: int = 1,
+    bike: str = presets.BIKE_CLASSIC,
 ) -> tuple[Pick, Pick] | None:
-    """The docks to take a classic bike from and return it to between two points of a transit
+    """The docks to take a `bike` from and return it to between two points of a transit
     trip, picked as `plan` picks its own (the few best at each end by `station_cost_m`, then the
     quickest pair, or one about as quick with more to spare), with the walks estimated from the
     straight line, so no router is asked. None where there is nothing to ride."""
-    bike = presets.BIKE_CLASSIC
 
     def near(point: LonLat, other: LonLat, within_m: float, usable, count: int) -> list[Pick]:
         # The nearest within reach, in the rule's order.

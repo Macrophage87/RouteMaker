@@ -2074,6 +2074,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride {m} min to {place}.": "Roulez {m} min jusqu'à {place}.",
   "Ride {m} min.": "Roulez {m} min.",
   "Walk {m} min to the bikeshare dock at {place} and take a classic bike.": "Marchez {m} min jusqu'à la station de vélos en libre-service {place} et prenez un vélo classique.",
+  "Walk {m} min to the bikeshare dock at {place} and take an e-bike.": "Marchez {m} min jusqu'à la station de vélos en libre-service {place} et prenez un vélo électrique.",
   "Ride the bikeshare bike {m} min and dock it at {place}.": "Roulez {m} min avec le vélo en libre-service et déposez-le à {place}.",
   "About {m} min into the station.": "Environ {m} min pour entrer dans la station.",
   "About {m} min into the station by the elevator.": "Environ {m} min pour entrer dans la station par l'ascenseur.",

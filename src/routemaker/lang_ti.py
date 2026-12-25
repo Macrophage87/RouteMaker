@@ -276,6 +276,13 @@ CATALOG: dict[str, str] = {
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "ሓበሬታ ናይ ሓባር ብሽክለታ መዕረፊታት ሕጂ ኣይርከብን፣ ስለዚ መዕረፊ ክምረጽ ኣይከኣልን። ቁሩብ ጸኒሕኩም እንደገና ፈትኑ።",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "ኣብ ጥቓ መበገሲ ልሙድ ብሽክለታ ዘለዎ ዝኾነ መዕረፊ ኣብ ጥቓ መዕለቢ ባዶ ቦታ የብሉን፣ ኣብ ክልቲኡ ጫፋት ብእግሪ ወይ ብናይ ሓባር ብሽክለታ ዝብጻሕ ህዝባዊ መጓዓዝያ እውን የለን።",
+    "No dock with an e-bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "ኣብ ጥቓ መበገሲ ኤሌክትሪካዊ ብሽክለታ ዘለዎ ዝኾነ መዕረፊ ኣብ ጥቓ መዕለቢ ባዶ ቦታ የብሉን፣ ኣብ ክልቲኡ ጫፋት ብእግሪ ወይ ብናይ ሓባር ብሽክለታ ዝብጻሕ ህዝባዊ መጓዓዝያ እውን የለን።",
+    "Walk {m} min to the bikeshare dock at {place} and take an e-bike.": "ናብ {place} ናይ ሓባር ብሽክለታ መዕረፊ {m} ደቒቕ ብእግሪ ኪዱን ኤሌክትሪካዊ ብሽክለታ ውሰዱን።",
+    "No e-bikes.": "ኤሌክትሪካዊ ብሽክለታ ኣይፍቀድን።",
+    "No motorized bikes.": "ሞተር ዘለዎ ብሽክለታ ኣይፍቀድን።",
+    "E-bikes up to 50 lb (23 kg) only.": "ክሳብ 50 lb (23 kg) ዝምዘን ኤሌክትሪካዊ ብሽክለታ ጥራይ።",
+    "E-bikes up to 50 lb (23 kg) only, in the last car.": "ክሳብ 50 lb (23 kg) ዝምዘን ኤሌክትሪካዊ ብሽክለታ ጥራይ፣ ኣብ መወዳእታ ፉርጎ።",
+    "E-bikes up to 55 lb (25 kg) only.": "ክሳብ 55 lb (25 kg) ዝምዘን ኤሌክትሪካዊ ብሽክለታ ጥራይ።",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "ካብ መዕለቢ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ ሕጂ ባዶ ቦታ የብሉን። መዕለቢ ኣግዕዙ።",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "ካብ መዕለቢ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ የለን። መዕለቢ ኣግዕዙ።",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "ካብ መበገሲ ኣብ ውሽጢ {distance} ዝኾነ መዕረፊ ሕጂ ልሙድ ብሽክለታ የብሉን። ካልእ ዓይነት ብሽክለታ ፈትኑ፣ ወይ መበገሲ ኣግዕዙ።",

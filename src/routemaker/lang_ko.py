@@ -276,6 +276,13 @@ CATALOG: dict[str, str] = {
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "공유자전거 대여소 정보를 지금 받을 수 없어 대여소를 고를 수 없습니다. 잠시 후 다시 시도하세요.",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "출발지 근처의 일반 자전거가 있는 대여소 중 도착지 근처에 빈 거치대가 있는 곳이 없고, 양쪽 끝 모두 걷거나 공유자전거로 갈 수 있는 대중교통도 없습니다.",
+    "No dock with an e-bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "출발지 근처의 전기자전거가 있는 대여소 중 도착지 근처에 빈 거치대가 있는 곳이 없고, 양쪽 끝 모두 걷거나 공유자전거로 갈 수 있는 대중교통도 없습니다.",
+    "Walk {m} min to the bikeshare dock at {place} and take an e-bike.": "{place} 공공자전거 대여소까지 {m}분 걸어가서 전기자전거를 빌리세요.",
+    "No e-bikes.": "전기자전거는 실을 수 없습니다.",
+    "No motorized bikes.": "모터가 달린 자전거는 실을 수 없습니다.",
+    "E-bikes up to 50 lb (23 kg) only.": "전기자전거는 50 lb (23 kg)까지만 됩니다.",
+    "E-bikes up to 50 lb (23 kg) only, in the last car.": "전기자전거는 50 lb (23 kg)까지만, 마지막 칸에서만 됩니다.",
+    "E-bikes up to 55 lb (25 kg) only.": "전기자전거는 55 lb (25 kg)까지만 됩니다.",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "도착지 {distance} 안에 지금 빈 거치대가 있는 대여소가 없습니다. 도착지를 옮기세요.",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "도착지 {distance} 안에 대여소가 없습니다. 도착지를 옮기세요.",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "출발지 {distance} 안에 지금 일반 자전거가 있는 대여소가 없습니다. 다른 자전거 종류를 시도하거나 출발지를 옮기세요.",

@@ -2585,6 +2585,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Ride {m} min to {place}.": "Pedalee {m} min hasta {place}.",
   "Ride {m} min.": "Pedalee {m} min.",
   "Walk {m} min to the bikeshare dock at {place} and take a classic bike.": "Camine {m} min hasta la estación de bicicletas compartidas de {place} y tome una bicicleta clásica.",
+  "Walk {m} min to the bikeshare dock at {place} and take an e-bike.": "Camine {m} min hasta la estación de bicicletas compartidas de {place} y tome una bicicleta eléctrica.",
   "Ride the bikeshare bike {m} min and dock it at {place}.": "Pedalee la bicicleta compartida {m} min y devuélvala en {place}.",
   "About {m} min into the station.": "Unos {m} min para entrar a la estación.",
   "About {m} min into the station by the elevator.": "Unos {m} min para entrar a la estación por el ascensor.",

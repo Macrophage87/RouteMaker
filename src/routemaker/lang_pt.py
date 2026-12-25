@@ -276,6 +276,13 @@ CATALOG: dict[str, str] = {
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "Os dados das estações de bicicleta compartilhada não estão disponíveis agora, então nenhuma estação pode ser escolhida. Tente de novo em instantes.",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "Nenhuma estação com bicicleta clássica perto do início tem vaga livre perto do destino, e não há transporte público ao alcance a pé ou de bicicleta compartilhada nas duas pontas.",
+    "No dock with an e-bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "Nenhuma estação com bicicleta elétrica perto do início tem vaga livre perto do destino, e não há transporte público ao alcance a pé ou de bicicleta compartilhada nas duas pontas.",
+    "Walk {m} min to the bikeshare dock at {place} and take an e-bike.": "Caminhe {m} min até a estação de bicicletas compartilhadas em {place} e pegue uma bicicleta elétrica.",
+    "No e-bikes.": "Não são permitidas bicicletas elétricas.",
+    "No motorized bikes.": "Não são permitidas bicicletas motorizadas.",
+    "E-bikes up to 50 lb (23 kg) only.": "Só bicicletas elétricas de até 50 lb (23 kg).",
+    "E-bikes up to 50 lb (23 kg) only, in the last car.": "Só bicicletas elétricas de até 50 lb (23 kg), no último vagão.",
+    "E-bikes up to 55 lb (25 kg) only.": "Só bicicletas elétricas de até 55 lb (25 kg).",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "Nenhuma estação a menos de {distance} do destino tem vaga livre agora. Mude o destino.",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "Nenhuma estação a menos de {distance} do destino. Mude o destino.",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "Nenhuma estação a menos de {distance} do início tem bicicleta clássica agora. Tente o outro tipo de bicicleta, ou mude o início.",

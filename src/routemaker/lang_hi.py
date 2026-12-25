@@ -276,6 +276,13 @@ CATALOG: dict[str, str] = {
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "बाइकशेयर स्टेशनों का डेटा अभी उपलब्ध नहीं है, इसलिए कोई डॉक नहीं चुना जा सकता। थोड़ी देर में फिर कोशिश करें।",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "शुरुआत के पास साधारण साइकिल वाले किसी डॉक के लिए मंज़िल के पास खाली जगह नहीं है, और दोनों सिरों पर पैदल या बाइकशेयर से पहुँचने लायक सार्वजनिक परिवहन नहीं है।",
+    "No dock with an e-bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "शुरुआत के पास ई-बाइक वाले किसी डॉक के लिए मंज़िल के पास खाली जगह नहीं है, और दोनों सिरों पर पैदल या बाइकशेयर से पहुँचने लायक सार्वजनिक परिवहन नहीं है।",
+    "Walk {m} min to the bikeshare dock at {place} and take an e-bike.": "{place} के बाइकशेयर डॉक तक {m} मिनट पैदल जाएँ और ई-बाइक लें।",
+    "No e-bikes.": "ई-बाइक की अनुमति नहीं है।",
+    "No motorized bikes.": "मोटर वाली साइकिल की अनुमति नहीं है।",
+    "E-bikes up to 50 lb (23 kg) only.": "केवल 50 lb (23 kg) तक की ई-बाइक।",
+    "E-bikes up to 50 lb (23 kg) only, in the last car.": "केवल 50 lb (23 kg) तक की ई-बाइक, आख़िरी डिब्बे में।",
+    "E-bikes up to 55 lb (25 kg) only.": "केवल 55 lb (25 kg) तक की ई-बाइक।",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "मंज़िल से {distance} के भीतर किसी डॉक में अभी खाली जगह नहीं है। मंज़िल हटाएँ।",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "मंज़िल से {distance} के भीतर कोई डॉक नहीं है। मंज़िल हटाएँ।",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "शुरुआत से {distance} के भीतर किसी डॉक में अभी साधारण साइकिल नहीं है। दूसरी तरह की साइकिल आज़माएँ, या शुरुआत हटाएँ।",
