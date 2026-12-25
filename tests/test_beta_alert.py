@@ -414,11 +414,37 @@ def test_watch_stands_aside_while_a_deploy_pass_holds_the_lock(box: Box) -> None
             if subprocess.run(["flock", "-n", str(lock), "true"], check=False).returncode:
                 break
         for _ in range(3):
-            assert "deploy pass is running" in box.run("watch").stdout
+            assert "deploy pass is running" in box.run("watch", RM_ALERT_LOCK_WAIT_S="0").stdout
     finally:
         holder.kill()
         holder.wait()
     assert box.posts() == []
+
+
+def test_watch_waits_out_a_short_hold_of_the_lock(box: Box) -> None:
+    """The router check holds it for seconds: skipping for that left beta unchecked for up to
+    an hour and a half (2026-12-24)."""
+    cd = box.state / "cd"
+    cd.mkdir()
+    (cd / "lock").touch()
+    release = box.tmp / "release"
+    holder = _hold_lock(cd / "lock", release)
+    timer = threading.Timer(1.5, release.touch)
+    timer.start()
+    try:
+        done = box.run("watch")
+    finally:
+        timer.join()
+        holder.wait(timeout=30)
+    assert "skipped" not in done.stdout
+    events = (box.state / "alerts" / "events").read_text().split()
+    assert "watch" in events and "watch-waited" in events and "watch-skipped" not in events
+
+
+def test_a_mistyped_lock_wait_does_not_stop_the_checks(box: Box) -> None:
+    (box.state / "cd").mkdir()
+    (box.state / "cd" / "lock").touch()
+    assert "skipped" not in box.run("watch", RM_ALERT_LOCK_WAIT_S="60s").stdout
 
 
 def test_a_long_message_is_cut_to_what_discord_takes(box: Box) -> None:
@@ -682,7 +708,8 @@ def test_a_long_install_keeps_the_heartbeat_pinging(box: Box) -> None:
     lock.write_text("")
     holder = _hold_lock(lock, release)
     try:
-        assert "a deploy pass is running; skipped" in box.run("watch").stdout
+        stood_aside = box.run("watch", RM_ALERT_LOCK_WAIT_S="0")
+        assert "a deploy pass is running; skipped" in stood_aside.stdout
         beat(box)
     finally:
         release.touch()

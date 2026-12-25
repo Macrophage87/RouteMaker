@@ -1729,8 +1729,9 @@ What is posted, each as one short message starting "RouteMaker beta:":
   tile; `export RM_ALERT_TRAILS=0` in `vars.sh` drops `--trails` on a host without trail routers) and `manage.py check_operations` in the worker (backups,
   failed or wedged jobs, disk). A failure seen twice in a row is
   posted with its FAIL lines or the check's report; the same failure is posted again only once a
-  day while it lasts, and "working again" when it clears. No check runs while a deploy pass holds
-  the agent's lock (a deploy stops the api on purpose). The weekly rebuild's waiting job is
+  day while it lasts, and "working again" when it clears. A check waits up to a minute for the
+  agent's lock (`RM_ALERT_LOCK_WAIT_S`, our default, unmeasured), then stands aside: a deploy, a map
+  swap or router restarts hold it longer, and a deploy may stop the api on purpose. The weekly rebuild's waiting job is
   reported as paused, not stale (above), so it never posts.
 - **A transit timetable about to run out:** posted at the first check that sees it, without
   @everyone, and again once a week while it lasts (docs/OPERATIONS.md, "Transit schedule").

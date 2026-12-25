@@ -77,6 +77,7 @@
 # DATA_ROOT and RM_STATE), RM_ALERT_API_KILLS (3 api workers killed or timed out in an hour),
 # RM_ALERT_WATCH_MIN (30: the heartbeat pings only if a watch finished this recently),
 # RM_ALERT_DEPLOY_MIN (120: that limit while a deploy pass makes the watch stand aside),
+# RM_ALERT_LOCK_WAIT_S (60: how long a watch waits for the lock; our default, unmeasured),
 # RM_ALERT_DAILY_RUNS (100 watch runs in a day; fewer makes the daily post say ATTENTION).
 set -uo pipefail
 export LC_ALL=C
@@ -272,14 +273,19 @@ failing() { # key id message
 }
 
 cmd_watch() {
-	local out rc fails backup transit ran=""
+	local out rc fails backup transit ran="" asked wait_s=${RM_ALERT_LOCK_WAIT_S:-60}
 	# A deploy stops the api on purpose: no alert for that (the agent reports its own result).
 	# The lock is held for the whole check, so a deploy cannot start under it (its pass waits
 	# for the next timer tick).
 	if [ -f "$cd_dir/lock" ]; then
 		exec 9<"$cd_dir/lock"
-		# Noted, so the heartbeat can tell a watch that stood aside from one that stopped.
-		flock -n 9 || { note_event watch-skipped 1; echo "alert: a deploy pass is running; skipped"; return 0; }
+		# The router check (every 2 minutes) and an idle agent pass usually hold it for seconds:
+		# waited out, and the seconds noted. A longer hold (a deploy, a map swap, router restarts)
+		# is stood aside for, and noted, so the heartbeat can tell that from a watch that stopped.
+		case "$wait_s" in *[!0-9]*) wait_s=60 ;; esac # flock would fail on it, as if held
+		asked=$SECONDS
+		flock -w "$wait_s" 9 || { note_event watch-skipped 1; echo "alert: a deploy pass is running; skipped"; return 0; }
+		note_event watch-waited $((SECONDS - asked))
 	fi
 	local trails=--trails
 	[ "${RM_ALERT_TRAILS:-1}" = 1 ] || trails=""
