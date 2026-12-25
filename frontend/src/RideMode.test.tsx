@@ -135,13 +135,14 @@ function easterly(from: LonLat, metres: number, viaM?: number): RouteResponse {
  * The planned ride: 4,000 m due east, a via point at 2,000 m. The fake planner's way through the via point reaches it
  * 420 s (7 minutes) later than the planned route would from the rider's place; its way without it goes straight on.
  */
-async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offline?: boolean; loop?: boolean; held?: Promise<void>; network?: boolean | object; left?: LeftRide; closures?: object[]; known?: string[] } = {}) {
+async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offline?: boolean; loop?: boolean; held?: Promise<void>; network?: boolean | object; left?: LeftRide; closures?: object[]; known?: string[]; trails?: boolean; fixed?: boolean } = {}) {
   const points = over.left?.points ?? [along(0), VIA_MARKS.via(along(2000)), along(4000)];
   const planned = over.left?.route ?? { ...easterly(along(0), 4000, 2000), ...(over.offline ? { offline: true, phone_plan: true } : {}) };
+  if (over.trails) planned.trail_levels = [{ from_m: 0, to_m: 3000, level: 2 }];
   // Set while the phone has no signal.
   const signal = { lost: false };
   const asked: LonLat[][] = [];
-  const bodies: { points: LonLat[]; left_line?: LonLat[]; ahead_only?: boolean }[] = [];
+  const bodies: { points: LonLat[]; left_line?: LonLat[]; ahead_only?: boolean; mtb_done?: boolean; blocked?: unknown }[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     if (over.network && String(url) === "/api/offline/network" && !signal.lost) return new Response(JSON.stringify(over.network === true ? STREETS : over.network), { status: 200 });
@@ -165,7 +166,7 @@ async function viaRide(over: { noRouteToEnd?: boolean; turnsAtM?: number; offlin
   let send: ((position: unknown) => void) | null = null;
   const geo = { isSecureContext: true, geolocation: { watchPosition: (ok: (p: unknown) => void) => ((send = ok), 1), clearWatch: () => {}, getCurrentPosition: () => {} } };
   const element = ride();
-  const screen = await render(<RideMode {...element.props} route={planned} points={points} loop={over.left?.loop ?? over.loop === true} replans={over.left?.replans ?? null} keepLeft={!!over.network} knownClosures={over.known} geoEnv={geo as never} />);
+  const screen = await render(<RideMode {...element.props} route={planned} points={points} loop={over.left?.loop ?? over.loop === true} replans={over.left?.replans ?? null} fixed={over.fixed} keepLeft={!!over.network} knownClosures={over.known} geoEnv={geo as never} />);
   // The phone's clock, moved on 3 s a fix, so the fixes' own times (rideWatch.ts fixTime) and the ride's clocks agree.
   const realNow = Date.now;
   let at = realNow();
@@ -981,4 +982,54 @@ test("starting a ride brings back every level, surface, bike facility and trail 
   const screen = await render(ride());
   assert.deepEqual(mapLevelFilter(), { levels: [], surfaces: [], facilities: [], mtb: [] });
   await screen.unmount();
+});
+
+// End MTB in the top row (Stephen, 2026-12-25: on a row of its own "it takes up too much room").
+test("End MTB sits in the top row after Go round while a mountain-bike trail is ahead, and is not there without one", async () => {
+  const onTrail = { ...ROUTE, trail_levels: [{ from_m: 0, to_m: 2000, level: 2 }] } as unknown as RouteResponse;
+  const base = ride();
+  const screen = await render(<RideMode {...base.props} route={onTrail} />);
+  const button = screen.button("End MTB: route off mountain-bike trails");
+  assert.equal(button.textContent, "End MTB");
+  assert.equal(button.previousElementSibling?.getAttribute("aria-label"), ROAD_CLOSED_NAME);
+  await screen.unmount();
+  const plain = await render(base);
+  assert.equal(plain.all("button", /^End MTB/).length, 0);
+});
+
+test("End MTB re-plans off the trails and goes; a double tap that lands on Go round closes nothing", async () => {
+  const r = await viaRide({ trails: true });
+  try {
+    await click(r.screen.button(/^End MTB/));
+    assert.equal(r.screen.all("button", /^End MTB/).length, 1, "no fix yet: it stays, to press again");
+    assert.equal(r.asked.length, 0);
+    await r.rideEast(0, 1000);
+    r.screen.button(/^End MTB/).focus();
+    await click(r.screen.button(/^End MTB/));
+    assert.equal(r.screen.all("button", /^End MTB/).length, 0);
+    assert.ok(document.activeElement === r.screen.button("Where am I?"), "the focus goes to Where am I?");
+    await click(r.screen.button(ROAD_CLOSED_NAME));
+    await r.settle();
+    assert.doesNotMatch(r.screen.text(), /Road closed\. Finding/);
+    const first = r.bodies.length;
+    assert.ok(first > 0);
+    assert.ok(r.bodies.every((b) => b.mtb_done === true));
+    await r.fix(along(1015), 90);
+    await click(r.screen.button(ROAD_CLOSED_NAME));
+    await r.settle();
+    assert.ok(r.bodies.length > first, "later, Go round works");
+    assert.ok(r.bodies.every((b) => b.mtb_done === true), "and keeps off the trails");
+  } finally {
+    r.done();
+  }
+});
+
+test("no End MTB on a fixed route", async () => {
+  const r = await viaRide({ trails: true, fixed: true });
+  try {
+    await r.rideEast(0, 100);
+    assert.equal(r.screen.all("button", /^End MTB/).length, 0);
+  } finally {
+    r.done();
+  }
 });

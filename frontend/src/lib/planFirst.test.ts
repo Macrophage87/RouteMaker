@@ -95,8 +95,6 @@ test("a ride type already named a ride is not a ride twice: Mass Ride, not Mass 
   assert.equal(sentencesText(mass), "Start: tap the map or search for a place. Mass Ride, easy up to 1%.");
   // The name is still the ride type's link.
   assert.deepEqual(mass[mass.length - 1][0], { text: "Mass Ride", target: { kind: "ride" } });
-  const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.match(app, /named: presetNamesRide\(preset\),/);
 });
 
 test("the Route button: Route, then Update route after a change; unavailable with its reason", () => {

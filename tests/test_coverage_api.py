@@ -133,3 +133,37 @@ class TestMapDate:
         row.build_id = "manual"
         row.save()
         assert "map_data" not in client.get(PATH).json()["properties"]
+
+
+@db
+class TestAtvTrails:
+    """Whether the live map is new enough for the ATV trails switch, which says so while it is
+    not (try-out of v0.50.0)."""
+
+    def test_the_mountain_bike_graphs_build_says_and_a_swap_soon_shows(self, client) -> None:
+        from core.models import ValhallaUpstream
+
+        def answer():
+            response = client.get(PATH)
+            age = int(response["Cache-Control"].rpartition("=")[2])
+            return response.json()["properties"].get("atv_trails"), age
+
+        assert answer() == (None, 3600)
+        ValhallaUpstream.objects.create(variant="standard", url="u", build_id="20261223T101817Z")
+        assert answer() == (None, 3600)
+        row = ValhallaUpstream.objects.create(variant="mtb", url="u", build_id="20261223T101817Z")
+        assert answer() == (False, 300)
+        row.build_id = "20261228T100000Z"
+        row.save()
+        assert answer() == (True, 3600)
+
+    def test_unknown_where_the_build_cannot_be_read(self, client, monkeypatch) -> None:
+        from core.models import ValhallaUpstream
+
+        def broken(*_args, **_kwargs):
+            raise RuntimeError("gone")
+
+        monkeypatch.setattr(ValhallaUpstream.objects, "filter", broken)
+        response = client.get(PATH)
+        assert response.status_code == 200
+        assert "atv_trails" not in response.json()["properties"]

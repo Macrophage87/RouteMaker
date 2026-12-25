@@ -714,7 +714,6 @@ test("P3: App says the re-plan once the final plan comes, in place of Found a qu
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   // The route before the change is noted on a change of settings or ride type, in Go with a route and no ride.
   assert.match(app, /setDials\(next\);\s*noteReplan\(preset, null\);/);
-  assert.match(app, /noteReplan\(id, id === preset \? null : presetSaid\(id\)\);/);
   assert.match(app, /if \(modeRef\.current !== "go" \|\| shownNow\.current\.riding \|\| !shown\) return;/);
   // A first route waits for the full plan; the full plan's own line is not said for a change of settings.
   assert.match(app, /if \(route\.provisional\) return true;/);

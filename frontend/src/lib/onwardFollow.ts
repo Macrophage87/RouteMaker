@@ -7,7 +7,7 @@ import { t } from "./i18n.ts";
 import { ARRIVED_SAID, inSentence, offThreshold, POOR_FIX_M, snap, type RideEvent, type RideFix, type Verbosity } from "./navigate.ts";
 import { beyondLeg, offLeg, onBoardStart, pastBoarding, onBoardStep, onBoardWhere, AT_STOP_M, ROUGH_FIX_M, STALE_MS } from "./onBoard.ts";
 import { TRAIN_SPEED_MS } from "./offTrain.ts";
-import { nextWalkTurn, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
+import { nextWalkTurn, walkAhead, walkStart, walkStep, walkTurnLine } from "./walkCues.ts";
 import { formatDistance, spokenDistance } from "./format.ts";
 import { arrivalClock } from "./arrival.ts";
 import { STATION_QUIET_M, WALK_DONE_M, type OnwardPart, type OnwardState } from "./onward.ts";
@@ -31,6 +31,13 @@ export const MISSED_MS = 15_000;
  */
 export const WALK_STILL_MS = 30_000;
 export const WALK_STILL_M = 10;
+/**
+ * Off a bus, its walk begins at walking pace (WALK_PACE_MS) within OFF_BUS_M of the stop, or after OFF_BUS_MS at that pace
+ * (put down elsewhere): not on a bus held at a light before its stop. Our defaults, unmeasured.
+ */
+export const WALK_PACE_MS = 2.5;
+export const OFF_BUS_M = 15;
+export const OFF_BUS_MS = 20_000;
 /**
  * A walk not seen to end (its GPS lost on the way down to a platform, a door off its line) is taken as walked once its
  * planned time has gone this many times over, plus WALK_SLACK_S: the train after it is then followed, or the ride may
@@ -139,6 +146,12 @@ function followPart(
     // Off a train or bus, not before it slows: "Get off here" comes 150 m before the stop, and the walk's line may run beside the track.
     // Its time counts from then too: carried past, it is not over by the clock on a train still going.
     if (parts[state.index - 1]?.kind === "transit" && !state.walk?.goodFix && (fix?.speedMs ?? 0) > TRAIN_SPEED_MS) return { state: { ...state, since: now }, events: [], said: [] };
+    const last = parts[state.index - 1];
+    if (last?.kind === "transit" && last.leg.bus && !state.walk?.goodFix && fix && fix.accuracyM <= POOR_FIX_M) {
+      const slowAt = (fix.speedMs ?? 0) <= WALK_PACE_MS ? (state.slowAt ?? now) : null;
+      const atStop = haversineM(fix.point, last.leg.stops[last.leg.stops.length - 1].point) <= Math.max(OFF_BUS_M, fix.accuracyM);
+      if (slowAt === null || (!atStop && now - slowAt < OFF_BUS_MS)) return { state: { ...state, since: slowAt === null ? now : state.since, slowAt }, events: [], said: [] };
+    }
     // Followed on past the line's own arrival, 20 m short of its end: a crossing there is still to be seen made.
     const out = fix ? walkStep(part.model, { ...(state.walk ?? walkStart()), arrived: false }, fix, level) : { state: state.walk ?? walkStart(), events: [] };
     const following = parts[state.index + 1];
@@ -150,9 +163,9 @@ function followPart(
     // Nor over while one is still ahead (the ride test, 2026-12-24: "Board bus D80" on the near curb), but by its time.
     const at = out.state.progressM;
     const leftM = part.model.lengthM - (at ?? 0);
-    const ahead = at === null ? undefined : part.model.cues.find((c) => c.kind === "turn" && c.atM > at);
+    const ahead = at === null ? null : walkAhead(part.model, at);
     // A turn a few steps from the end, said at a fix before this one, is as good as made; a crossing never is.
-    const made = !!ahead?.movement && leftM <= WALK_TURN_DONE_M && !!state.walk?.said[ahead.index]?.includes("now");
+    const made = !!ahead && !ahead.crossing && leftM <= WALK_TURN_DONE_M && !!state.walk?.said[ahead.cue.index]?.includes("now");
     const toGo = !!ahead && !made;
     const held = toGo && !!out.state.goodFix && now - out.state.goodFix.at < WALK_ROUGH_MS;
     // Not over while good fixes put the rider somewhere else, by its time or by the point of its line nearest them.
@@ -179,7 +192,7 @@ function followPart(
     const reachM = Math.max(AT_STOP_M, accuracy);
     const unplaced = at === null && following?.kind === "transit" && following.leg.bus && nextWalkTurn(part.model, { ...out.state, progressM: 0 }) !== null && haversineM(part.model.coordinates[0], end) <= reachM;
     const done =
-      (still !== null && !(ahead && !ahead.movement) && now - still.at >= WALK_STILL_MS) ||
+      (still !== null && !ahead?.crossing && now - still.at >= WALK_STILL_MS) ||
       (timedOut && atStation) ||
       (!elsewhere && (timedOut || (!toGo && at !== null && leftM <= doneM))) ||
       (!!fix && !held && !unplaced && !placed && !turnsLeft && accuracy <= AT_STOP_M && haversineM(fix.point, end) <= WALK_END_M) ||

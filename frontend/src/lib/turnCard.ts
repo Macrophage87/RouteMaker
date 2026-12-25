@@ -90,7 +90,7 @@ export function turnCard(model: RideModel, progressM: number | null): TurnCard |
  */
 export function cardAtM(model: RideModel, progressM: number | null, estM: number | undefined): number | null {
   if (progressM === null || estM === undefined) return progressM;
-  const next = model.cues.find((c) => c.atM > progressM + 1);
+  const next = model.cues.find((c) => c.atM > progressM + 1 && !c.steep);
   const limit = next ? next.atM - 2 : model.lengthM;
   return Math.max(progressM, Math.min(estM, limit));
 }
