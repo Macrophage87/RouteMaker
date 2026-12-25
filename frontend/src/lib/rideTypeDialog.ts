@@ -62,10 +62,11 @@ export function tripKept(preset: PresetId, current: Dials): Partial<Dials> {
  * Keep to roads stays, and so does Make it a loop (OWNER-DECISIONS 374): every
  * point after the start was placed as a loop's stop. Mass Ride has no loop
  * (loop.loopStops), so there the flag is kept unused, and the next ride type
- * brings the loop back.
+ * brings the loop back. From the E-bike ride type (`from`), Own bike + transit starts with electric assist on: the
+ * rider's bike is the same one.
  */
-export function choose(preset: PresetId, carrying: Carrying | null, current: Dials): Dials {
-  const start = startDials(preset, carrying, current.when, current.assist, current.bike ?? null);
+export function choose(preset: PresetId, carrying: Carrying | null, current: Dials, from: PresetId | null = null): Dials {
+  const start = startDials(preset, carrying, current.when, current.assist || (from === "ebike" && preset === "bike-transit"), current.bike ?? null);
   return {
     ...start,
     ...tripKept(preset, current),

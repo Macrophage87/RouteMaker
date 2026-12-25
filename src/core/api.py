@@ -366,8 +366,9 @@ class RouteIn(Schema):
     assist: StrictBool = Field(
         default=False,
         description=(
-            "Cargo only: electric assist. Routes under e-bike rules at a somewhat faster"
-            " pace; the hills slider keeps Cargo's start."
+            "Cargo and Own bike + transit only: electric assist, under e-bike rules. On Cargo a"
+            " somewhat faster pace, the hills slider keeping its start; on Own bike + transit the"
+            " bike legs ride as the E-bike ride type (15 mph, its hills start)."
         ),
     )
     avoid_gravel: StrictBool = Field(
@@ -735,8 +736,10 @@ class RouteIn(Schema):
     bike: BikeName | None = Field(
         default=None,
         description=(
-            "Bikeshare only (OWNER-DECISIONS 243): `classic` (a few gears, heavier and slower,"
-            " hill-averse) or `ebike` (hills barely count, assisted pace). Absent: classic."
+            "Bikeshare, Rebalance Ride and Bikeshare + transit only (OWNER-DECISIONS 243):"
+            " `classic` (a few gears, heavier and slower, hill-averse) or `ebike` (hills barely"
+            " count, assisted pace). On Bikeshare + transit every ride is dock to dock. Absent:"
+            " classic."
         ),
     )
     ending: EndingName | None = Field(
@@ -1026,9 +1029,11 @@ class RouteIn(Schema):
                 " steered onto side streets, so the traffic slider stays at its lowest"
             )
         if self.assist and (
-            preset.assist_speed_kmh is None or self.preset in presets.BIKESHARE_PRESETS
+            preset.assist_speed_kmh is None
+            or self.preset in presets.BIKESHARE_PRESETS
+            or self.preset == presets.BIKESHARE_TRANSIT
         ):
-            raise ValueError("assist applies to the Cargo ride type only")
+            raise ValueError("assist applies to the Cargo ride type and Own bike + transit only")
         if self.preset in presets.TRANSIT_PRESETS:
             # A start, stops and an end (Stephen, 2026-11-03: each stop starts a new trip):
             # each leg is planned from its two points, so none is a via.
@@ -1064,14 +1069,14 @@ class RouteIn(Schema):
             if self.preset == presets.REBALANCE and self.ending == bikeshare.ENDING_OUTSIDE:
                 raise ValueError("Rebalance Ride ends at a station that needs bikes, a dock")
         elif (
-            self.bike is not None
+            (self.bike is not None and self.preset != presets.BIKESHARE_TRANSIT)
             or self.ending is not None
             or self.pickup_station is not None
             or self.dropoff_station is not None
         ):
             raise ValueError(
                 "bike, ending, pickup_station and dropoff_station apply to Bikeshare and"
-                " Rebalance Ride only"
+                " Rebalance Ride only (bike to Bikeshare + transit too)"
             )
         return self
 
@@ -6579,7 +6584,7 @@ def _unrouted_line(
             "hills": preset.hills if dials.hills is None else dials.hills,
             "when": dials.when or routing.default_when(),
             "carrying": None,
-            "assist": False,
+            "assist": bool(dials.assist),
         },
         "hills_seek": None,
         "hills_avoid": None,
@@ -6852,6 +6857,11 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     schedule = transit.load(settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(when).service_day)
     # The bike legs, junction waits and closures at the trip's own ride time (`_ride_when`).
     ride_when = _ride_when(body, when)
+    # The bike ridden: the operator's classic or e-bike, or the rider's own, with a motor or not.
+    share = body.preset == presets.BIKESHARE_TRANSIT
+    bike = (body.bike or presets.BIKE_CLASSIC) if share else presets.BIKE_CLASSIC
+    share_profile = presets.BIKESHARE_BIKES[bike]
+    motor = share_profile.assist if share else bool(body.assist)
     # The docks first, and the candidates' clock after them (TB-8): a slow feed read must not
     # spend the candidates' budget. Feeds that cannot be read are no docks, with a note, not a
     # refusal (TB-2): the trip walks at both ends.
@@ -6880,10 +6890,12 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
     # trip was chosen at Novice's own pricing but drawn and timed at 80 (hunt 2, C1).
     leg_stress = presets.stress_start(presets.NOVICE) if body.novice_legs else body.stress
     leg_hills = presets.PRESETS[presets.NOVICE].hills if body.novice_legs else body.hills
+    if leg_hills is None and motor:
+        leg_hills = presets.transit_hills(body.preset, bike, assist=motor)
     leg_costing = None
-    if body.novice_legs and body.preset == presets.BIKESHARE_TRANSIT:
+    if body.novice_legs and share:
         leg_costing = presets.costing(presets.NOVICE)
-        leg_costing["bicycle"]["cycling_speed"] = presets.BIKESHARE_CLASSIC_SPEED_KMH
+        leg_costing["bicycle"]["cycling_speed"] = share_profile.speed_kmh
     candidate_costing = leg_costing
     if candidate_costing is None:
         # The candidates priced at the rider's own traffic and hills sliders, as the answer's
@@ -6892,9 +6904,12 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         stress = leg_stress
         if stress is None:
             stress = presets.stress_start(leg_preset, body.carrying)
-        candidate_costing = presets.costing(leg_preset, stress, leg_hills)
+        candidate_costing = presets.costing(leg_preset, stress, leg_hills, assist=motor)
     # The rider's own pace (Settings' Riding speed), so the trips are ranked as they are timed.
     own_speed = presets.rider_speed(body.preset, body.cycling_speed_kmh)
+    if own_speed is None and body.novice_legs and motor and not share:
+        # Novice has no motor of its own: its legs ride at the e-bike's pace all the same.
+        own_speed = presets.PRESETS[body.preset].assist_speed_kmh
     if own_speed is not None:
         candidate_costing["bicycle"]["cycling_speed"] = own_speed
     # Every trip's walks (Walk's and Walk + transit's, and those to and from the bike or the
@@ -6921,7 +6936,13 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         # with the weekend router down or not promoted, every candidate ride was refused and
         # timed from the straight line, and the trips were ranked on those (hunt 3, T3-3).
         ride_variant = routing._served_variant(
-            presets.variant_for_ride(leg_preset, ride_when, trails_off=body.trails_off)
+            # Novice's legs keep Novice's graph: it takes no motor (`routing.plan`).
+            presets.variant_for_ride(
+                leg_preset,
+                ride_when,
+                assist=motor and not body.novice_legs,
+                trails_off=body.trails_off,
+            )
         )
         ride_zones, ride_exclude = work_zones.foot_zones(
             body.points,
@@ -6979,11 +7000,12 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
                 share_snapshot,
                 hop=body.novice_hop,
                 party=body.party or 1,
+                bike=bike,
             )
             if share_note is not None:
                 plan.notes.insert(0, share_note)
         else:
-            options = presets.costing(body.preset)["bicycle"]
+            options = presets.costing(body.preset, assist=motor)["bicycle"]
             speed = presets.rider_speed(body.preset, body.cycling_speed_kmh) or options.get(
                 "cycling_speed",
                 presets.VALHALLA_DEFAULT_SPEED_KMH[options.get("bicycle_type", "Hybrid")],
@@ -7023,7 +7045,10 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         blocked=_blocked(body),
         avoid_gravel=body.avoid_gravel,
         trails_off=body.trails_off,
-        system_weight_kg=body.system_weight_kg,
+        assist=motor,
+        # A share e-bike weighs what Bikeshare's does; the classic as it always has here.
+        system_weight_kg=body.system_weight_kg
+        or (share_profile.system_weight_kg if share and motor else None),
         # The lines are priced as the candidates were (`leg_costing`): a share bike priced as
         # Novice keeps the share bike's pace, so the trip is timed again (retime) at it.
         cycling_speed_kmh=(
@@ -7122,7 +7147,10 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             # routed or walked, and drawn in turn. Each pass drops one trip, so this ends.
             return answered(*best_left(again))
         plan = again
-        block = _transit_block(plan, schedule, live, buses, later=when > timezone.now())
+        # An own e-bike taken aboard is flagged where the system bans or limits them.
+        block = _transit_block(
+            plan, schedule, live, buses, later=when > timezone.now(), assist=bool(body.assist)
+        )
         answer["transit"] = _with_leg_lines(block, lines)
         # The trip's other walks: each closure along one said, and one a walk goes through (no
         # way round it) no longer counted as routed round.
@@ -7145,6 +7173,8 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
             # The ride type asked for, whichever ride type priced its bike leg.
             answered["preset"] = body.preset
             answered["novice"] = None
+            # Novice prices its bike leg without a motor: the bike ridden still has one.
+            answered["dials"]["assist"] = motor
             return answered
         except (routing.RouterUnavailable, routing.DeadlineExceeded) as error:
             logger.warning("transit plan: the answer's line was not routed: %s", error)
@@ -7304,8 +7334,15 @@ def _later_rides(
     line is never kept waiting behind them."""
     option = plan.option
     if option.parked_at is not None:
-        # The only later ride is a bikeshare bike's, at its pace, not the rider's own.
-        dials = dataclasses.replace(dials, cycling_speed_kmh=presets.BIKESHARE_CLASSIC_SPEED_KMH)
+        # The only later ride is a bikeshare bike's, at its pace, not the rider's own; and a
+        # classic (`transit._parked`), so without the motor or the hills start of an own e-bike.
+        classic = presets.BIKESHARE_BIKES[presets.BIKE_CLASSIC]
+        dials = dataclasses.replace(
+            dials,
+            cycling_speed_kmh=classic.speed_kmh,
+            assist=False,
+            hills=classic.hills if dials.assist else dials.hills,
+        )
     later: dict[int, Future | Callable[[], dict | None]] = {}
     for index, leg in enumerate(option.legs):
         if index == option.ride or leg.mode not in (transit.RIDE, transit.SHARE):
@@ -7382,10 +7419,13 @@ def _with_leg_lines(block: dict, lines: dict[int, dict]) -> dict:
     return block
 
 
-def _transit_block(plan: transit.Plan, schedule, live, buses=None, later: bool = False) -> dict:
+def _transit_block(
+    plan: transit.Plan, schedule, live, buses=None, later: bool = False, assist: bool = False
+) -> dict:
     """The answer's `transit` block, with WMATA's live values where there are any. `later`: the
-    trip leaves later than now."""
-    return transit_live.annotate(transit.block(plan, schedule, later), plan, live, buses)
+    trip leaves later than now. `assist`: the rider's own bike is an e-bike."""
+    block = transit.block(plan, schedule, later, assist)
+    return transit_live.annotate(block, plan, live, buses)
 
 
 # Two threads for the plans' bus questions (core.wmata_bus.lives, which asks its stops at once).

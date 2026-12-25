@@ -20,8 +20,8 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { onFoot, runs, type PresetId } from "./lib/presets.ts";
 import { AvoidStairsSwitch } from "./AvoidStairsSwitch.tsx";
 import { RunPaceSelect } from "./RunPaceSelect.tsx";
-import { BIKESHARE_HILLS, RIDE_SIZE_DEFAULT, WHENS, fitRideSize, fitSharpTurnWeight, fitWaitWeight, offersAtvTrails, offersBike, rideSizeOf, sharpTurnWeightOf, waitWeightOf, type Bike, type Dials, type When } from "./lib/dials.ts";
-import { BIKES } from "./lib/bikeshare.ts";
+import { BIKESHARE_HILLS, RIDE_SIZE_DEFAULT, WHENS, fitRideSize, fitSharpTurnWeight, fitWaitWeight, assistHills, offersAtvTrails, offersBike, rideSizeOf, sharpTurnWeightOf, startDials, waitWeightOf, type Bike, type Dials, type When } from "./lib/dials.ts";
+import { BIKES, ebikeDockHint } from "./lib/bikeshare.ts";
 import {
   MTB_LEVEL_OPTIONS,
   MTB_PREFERRED_LEGEND,
@@ -335,8 +335,10 @@ function withRideSize(dials: Dials, riders: number): Dials {
 }
 
 /** The dials with the bike chosen: its hills start, and no ending outside a dock for a classic. */
-function withBike(dials: Dials, bike: Bike): Dials {
+function withBike(preset: PresetId, dials: Dials, bike: Bike): Dials {
   const next: Dials = { ...dials, bike, hills: BIKESHARE_HILLS[bike] };
+  // A classic is not named where it never was (Bikeshare + transit, lib/dials.ts startDials).
+  if (!startDials(preset, null, null, false, bike).bike) delete next.bike;
   if (bike === "classic") delete next.ending;
   return next;
 }
@@ -419,11 +421,11 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
                 name="bikeshare-bike"
                 value={option.id}
                 checked={(dials.bike ?? "classic") === option.id}
-                onChange={() => onCommit(withBike(dials, option.id))}
+                onChange={() => onCommit(withBike(preset, dials, option.id))}
               />
               <span>
                 {option.label}
-                <span className="hint">{option.hint}</span>
+                <span className="hint">{preset === "bikeshare-transit" && option.id === "ebike" ? ebikeDockHint() : option.hint}</span>
               </span>
             </label>
           ))}
@@ -435,12 +437,17 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
           <input
             type="checkbox"
             checked={dials.assist}
-            onChange={(event) => onCommit({ ...dials, assist: event.target.checked })}
+            onChange={(event) => {
+              const assist = event.target.checked;
+              // Own bike + transit: the hills start goes with the motor, as a share bike's does. Cargo's stays put.
+              onCommit({ ...dials, assist, ...(preset === "bike-transit" ? { hills: assistHills(preset, assist) } : {}) });
+            }}
           />
           {t("Electric assist")}
         </label>
       )}
-      {view.assistNote && (
+      {view.assistToggle && preset === "bike-transit" && <p className="hint">{t("Your choice also resets the Hills slider.")}</p>}
+      {view.assistNote && preset !== "bike-transit" && (
         <Bullets className="hint" text={t("E-bike rules, a little faster. Hills still count. With a strong motor, move Hills toward Fastest.")} />
       )}
       {/* Walk and Walk + 🚆🚌 (2026-11-02) ride nothing: no traffic or hills to set, said once in their place. Run

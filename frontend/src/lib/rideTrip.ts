@@ -21,7 +21,7 @@ import { formatDistance, spokenDistance } from "./format.ts";
 import { haversineM, pathLengthM, type LonLat } from "./geo.ts";
 import { RIDE_MAX_M, type RideEvent, type RideModel } from "./navigate.ts";
 import { isTransit, onFoot, usesBikeshare, type PresetId } from "./presets.ts";
-import { isBike, type Bike, type Dials } from "./dials.ts";
+import { BIKESHARE_HILLS, isBike, offersAssist, offersBike, type Bike, type Dials } from "./dials.ts";
 import { ridesHidden } from "./nativeShell.ts";
 import { pointAlong } from "./lightTimes.ts";
 import { byElevator, drawOf, transitOf } from "./transit.ts";
@@ -317,7 +317,9 @@ export function stepText(step: TransitStep): string {
     case "walk":
       return step.to ? t("Walk {m} min to {place}.", { m, place: step.to }) : t("Walk {m} min.", { m });
     case "take":
-      return t("Walk {m} min to the bikeshare dock at {place} and take a classic bike.", { m, place: step.to ?? "" });
+      return step.bike === "ebike"
+        ? t("Walk {m} min to the bikeshare dock at {place} and take an e-bike.", { m, place: step.to ?? "" })
+        : t("Walk {m} min to the bikeshare dock at {place} and take a classic bike.", { m, place: step.to ?? "" });
     case "bikeshare":
       return t("Ride the bikeshare bike {m} min and dock it at {place}.", { m, place: step.to ?? "" });
     case "ride":
@@ -341,6 +343,15 @@ export function stepText(step: TransitStep): string {
     }
   }
 }
+
+/** The share bike a step takes: the plan's word, a classic where an older plan has none. */
+const bikeOf = (step: Pick<TransitStep, "bike">): Bike => (step.bike === "ebike" ? "ebike" : "classic");
+
+/** An own bike ridden with electric assist (Own bike + transit's switch): its legs re-plan as the E-bike ride type's. */
+const ownEbike = (route: Pick<RouteResponse, "dials">): boolean => route.dials?.assist === true;
+
+/** The share bike a transit plan rides: one kind for the whole trip. */
+const planShareBike = (plan: Pick<TransitPlan, "steps">): Bike => (plan.steps.some((step) => bikeOf(step) === "ebike") ? "ebike" : "classic");
 
 function same(text: string): TripWords {
   return { shown: text, spoken: text };
@@ -366,7 +377,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
     if (lock && parts?.[0].kind === "transit") parts[0] = { ...parts[0], said: `${lock} ${parts[0].said ?? ""}`.trim() };
     if (take && take.to) {
       const metres = take.coordinates.length >= 2 ? pathLengthM(take.coordinates) : null;
-      approach = { at, name: take.to, metres, extra: "", first: "", reached: takeSaid(take.to, "classic"), walk: walkOf(take) };
+      approach = { at, name: take.to, metres, extra: "", first: "", reached: takeSaid(take.to, bikeOf(take)), walk: walkOf(take) };
     } else {
       // Followed as parts, only the way out of the last station is left to say (none: the ride itself).
       const left = parts ? before.slice(before.map(isTransitStep).lastIndexOf(true) + 1) : before;
@@ -374,7 +385,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
       // A first walk is said turn by turn (as the first part, where they are followed).
       const walk = !parts && (before[0].mode === "walk" || before[0].mode === "take") ? walkOf(before[0]) : null;
       const last = before[before.length - 1];
-      const reached = last.mode === "take" && last.to ? takeSaid(last.to, "classic") : t("At the start of the ride.");
+      const reached = last.mode === "take" && last.to ? takeSaid(last.to, bikeOf(last)) : t("At the start of the ride.");
       approach = { at, name: null, metres: null, extra, first: parts?.[0].said ?? planWords(before[0]), reached, walk, ...(parts ? { parts } : {}), ...(lock ? { lock } : {}) };
     }
   }
@@ -416,13 +427,13 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
       ...(off.mode === "bus" || off.mode === "ferry" ? {} : { rail: true }),
       from: step.coordinates[0] ?? alight,
       to,
-      preset: moreTransit ? (plan.mode as PresetId) : step.mode === "bikeshare" ? "bikeshare" : "default",
+      preset: moreTransit ? (plan.mode as PresetId) : step.mode === "bikeshare" ? "bikeshare" : ownEbike(route) ? "ebike" : "default",
       // The trip again is its own transit plan: only its line is ridden, whatever the length to the destination.
       metres: moreTransit ? null : step.coordinates.length >= 2 ? pathLengthM(step.coordinates) : null,
     };
   }
   const onFoot = walksLine(route) ? { turns: lineStep.turns ?? [] } : undefined;
-  // A share bike's docks (always docks, and a classic bike: core/transit.py _share_to): the take step's end, the line's end.
+  // A share bike's docks (always docks: core/transit.py _share_to): the take step's end, the line's end.
   let shareDocks: RideTrip["shareDocks"] = null;
   if (lineStep.mode === "bikeshare") {
     // After a train too, where the steps before the line are followed: watched from its exit on (RideMode).
@@ -430,7 +441,7 @@ function transitTrip(route: RouteResponse, destination: LonLat | null): RideTrip
     const take = last?.mode === "take" && last.to && (before.length === 1 || approach?.parts) ? last : null;
     const lineEnd = route.geometry.coordinates[route.geometry.coordinates.length - 1] as LonLat | undefined;
     shareDocks = {
-      bike: "classic",
+      bike: planShareBike(plan),
       pickup: take && at ? { at: take.coordinates[take.coordinates.length - 1] ?? at, name: take.to as string } : null,
       dropoff: lineStep.to && lineEnd ? { at: lineEnd, name: lineStep.to } : null,
     };
@@ -545,8 +556,8 @@ export function rideLegOf(
   if (route.preset === "run") return { points: points.length === 1 && loop ? runLoopStops(line) : points, loop, preset: "run", trip };
   // On foot: a re-plan the rider asks for (Detour, Road closed, Re-plan from here) walks, to the walk's own end.
   if (trip.onFoot) return { points: [line[0], line[line.length - 1]], loop: false, preset: "walk", trip };
-  // Bikeshare + transit's share bike is a classic one ("take a classic bike").
-  const ebike = bikeshareOf(route)?.bike === "ebike";
+  const plan = transitOf(route);
+  const ebike = plan ? (trip.shareBike ? planShareBike(plan) === "ebike" : ownEbike(route)) : bikeshareOf(route)?.bike === "ebike";
   return { points: [line[0], line[line.length - 1]], loop: false, preset: ebike ? "ebike" : "default", trip };
 }
 
@@ -562,13 +573,14 @@ export const SHARE_BIKE: Readonly<Record<Bike, { speedKmh: number; weightKg: num
 
 /**
  * The share bike a ride's leg is on, or null on the rider's own bike: the plan's `bike` dial (Bikeshare, Rebalance
- * Ride), else the plan's bikeshare answer's, else Bikeshare + transit's classic bike ("take a classic bike").
+ * Ride), else the plan's bikeshare answer's, else the bike Bikeshare + transit's steps take.
  */
 export function shareBikeOf(route: Pick<RouteResponse, "preset" | "bikeshare" | "transit">, dials: Pick<Dials, "bike">): Bike | null {
   if (isBike(dials.bike)) return dials.bike;
   const planned = bikeshareOf(route)?.bike;
   if (isBike(planned)) return planned;
-  return route.preset === "bikeshare-transit" || route.transit?.mode === "bikeshare-transit" ? "classic" : null;
+  if (route.preset !== "bikeshare-transit" && route.transit?.mode !== "bikeshare-transit") return null;
+  return route.transit ? planShareBike(route.transit) : "classic";
 }
 
 /**
@@ -585,8 +597,8 @@ export function rideNowDials(dials: Dials): Dials {
 /**
  * The dials a ride's own request (a re-plan, a detour, the way to the start, Ride the rest) sends on the leg's ride type
  * (`rideLegOf`), which is a plain one for a Bikeshare or transit plan's leg. The plan's fields that the API takes on its
- * own ride types alone are left out, as Roam's detour leaves them out (App.tsx roamDetour): `bike`, `ending` and the
- * stations on Bikeshare and Rebalance Ride only, `novice_legs` on the transit ride types with a bike only,
+ * own ride types alone are left out, as Roam's detour leaves them out (App.tsx roamDetour): `ending` and the
+ * stations on Bikeshare and Rebalance Ride only, `bike` on those and Bikeshare + transit, `novice_legs` on the transit ride types with a bike only,
  * `transit_option` on the transit ride types only (core/api.py RouteIn). The hunt (2026-11-08, R3): every re-route of a
  * share-bike ride came back 422, as did a transit ride's after the Novice offer was taken. A share bike ridden on a plain
  * ride type keeps its own pace and weight (`SHARE_BIKE`), which the API takes on any riding ride type as the rider's
@@ -607,8 +619,8 @@ export function legDials(dials: Dials, preset: PresetId, shareBike: Bike | null 
   const novice = preset === "bike-transit" || preset === "bikeshare-transit";
   // Plan's start time goes too (lib/startTime.ts): a ride's own requests are for now.
   const out: Dials = { ...dials, when: null, startAt: undefined };
+  if (!offersBike(preset)) out.bike = undefined;
   if (!share) {
-    out.bike = undefined;
     out.ending = undefined;
     out.pickupStation = undefined;
     out.dropoffStation = undefined;
@@ -618,6 +630,12 @@ export function legDials(dials: Dials, preset: PresetId, shareBike: Bike | null 
     out.noviceHop = undefined;
   }
   if (!transit) out.transitOption = undefined;
+  // Own bike + transit's motor is its leg's ride type (E-bike), not a switch on it.
+  if (out.assist && !offersAssist(preset)) {
+    out.assist = false;
+    // Left at a station, and a share bike taken: a classic, at its own hills start (core/api.py _later_rides).
+    if (share) out.hills = BIKESHARE_HILLS.classic;
+  }
   // A party rides share bikes: not on a leg of its own ride (a walk, a ride from a dock) planned on another ride type.
   if (!share && preset !== "bikeshare-transit") out.party = undefined;
   if (shareBike && !share && !transit && !onFoot(preset) && preset !== "run") {

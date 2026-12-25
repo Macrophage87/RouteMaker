@@ -1788,7 +1788,8 @@ def plan_fragment(
         parts.append(f"when={sent['when']}")
     if dials.get("carrying"):
         parts.append(f"carrying={dials['carrying']}")
-    if dials.get("assist"):
+    # A share e-bike is its `bike`, below, never the assist box, which its ride types refuse.
+    if dials.get("assist") and preset not in PARTY_PRESETS:
         parts.append("assist=1")
     if dials.get("trails_off"):
         parts.append("trailsoff=1")
@@ -2028,7 +2029,7 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
         if one("when") in ("weekend", "weekday_rush", "weekday_offpeak", "night")
         else None,
         "carrying": one("carrying") if one("carrying") in ("cargo", "people") else None,
-        "assist": one("assist") == "1",
+        "assist": one("assist") == "1" and preset not in PARTY_PRESETS,
         "trails_off": one("trailsoff") == "1",
         # Default and Trailmaxxing only, as the page reads it (dials.ts fitDials).
         "easy_mtb": one("easymtb") == "1" and preset in EASY_MTB_PRESETS,
@@ -5802,7 +5803,14 @@ RIDE_OPTIONS = {
         ),
     },
     "carrying": {"type": "string", "enum": ["cargo", "people"], "description": "Cargo only."},
-    "assist": {"type": "boolean", "description": "Cargo only: electric assist."},
+    "assist": {
+        "type": "boolean",
+        "description": (
+            "Cargo and bike-transit: electric assist. On bike-transit the bike legs ride as the"
+            " ebike ride type (15 mph), and the answer's notes flag an agency that bans or limits"
+            " e-bikes aboard."
+        ),
+    },
     "mtb_level": {
         "type": "integer",
         "minimum": 0,
@@ -5834,7 +5842,7 @@ RIDE_OPTIONS = {
     "bike": {
         "type": "string",
         "enum": ["classic", "ebike"],
-        "description": "Bikeshare and Rebalance only.",
+        "description": "bikeshare, rebalance, bikeshare-transit: the share bike. Absent: classic.",
     },
     "ride_size": {
         "type": "integer",

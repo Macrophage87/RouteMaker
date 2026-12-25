@@ -60,6 +60,9 @@ export const BIKES: readonly { id: Bike; label: string; hint: string }[] = [
   },
 ];
 
+/** The e-bike's words where every ride is dock to dock (Bikeshare + transit). */
+export const ebikeDockHint = (): string => t("Assisted: hills barely count and the pace is faster.");
+
 export function bikeLabel(bike: Bike): string {
   return BIKES.find((b) => b.id === bike)?.label ?? bike;
 }

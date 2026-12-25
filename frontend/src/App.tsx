@@ -150,7 +150,7 @@ import type { RideStats } from "./lib/rideStats.ts";
 import { readHeadingUp, readRidePrefs, readRideText, writeHeadingUp, writeRidePrefs, writeRideText, type RidePrefs, type RideTextSize } from "./lib/rideOutput.ts";
 import { activePins, chosenSaid, withStations, type NearbyStation, type Pins, type StationAction } from "./lib/stations.ts";
 import { bikeshareOf } from "./lib/bikeshare.ts";
-import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
+import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, plainPreset, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
 import { PartySize } from "./PartySize.tsx";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
 import { readSpeed, withSpeed, writeSpeed } from "./lib/ridingSpeed.ts";
@@ -3689,7 +3689,7 @@ export function App() {
   const pickRide = (id: PresetId) => {
     // One of the rider's own in use: a press on the ride type it is made from is that ride type as it comes.
     if (id === preset && !ownInUse) return;
-    choosePreset(id, mtbChosen(preset, id, chooseRideType(id, carries(id) ? "cargo" : null, dials)));
+    choosePreset(id, mtbChosen(preset, id, chooseRideType(id, carries(id) ? "cargo" : null, dials, preset)));
     announceExtra(`${presetSaid(id)}.`);
     // Go's sheet back to its totals, where the new ride type's time shows (P3; Mass Ride's was off-screen).
     if (modeRef.current === "go" && viewNow.current === "planner") scrollPanelToTop();
@@ -6183,9 +6183,9 @@ export function App() {
     // never a dock or a train to a water fountain.
     const plain = twoPointsOnly(preset);
     const detourDials: Dials = plain
-      ? rideNowDials({ ...planDials, bike: undefined, ending: undefined, pickupStation: undefined, dropoffStation: undefined })
+      ? rideNowDials(legDials(planDials, plainPreset(planDials, preset)))
       : rideNowDials(planDials);
-    const result = await requestRoute(asked, plain ? "default" : preset, { dials: detourDials, routeOnly: true });
+    const result = await requestRoute(asked, plain ? plainPreset(planDials, preset) : preset, { dials: detourDials, routeOnly: true });
     if (!roamingNow.current) return null;
     if (!result.ok) return `${result.error.title}. ${result.error.message}`;
     if (!rideableRoute(result.route)) return rideTooLong(installState().ios);

@@ -22,7 +22,7 @@
  * lib/nearestFinder.ts.
  */
 import { ASK_TIME_LIMIT_MS, describeError, withTimeLimit } from "./api.ts";
-import { closureFields, dialFields, type Dials } from "./dials.ts";
+import { closureFields, dialFields, plainPreset, type Dials } from "./dials.ts";
 import { detourOf, projector, type RouteForDetour } from "./food.ts";
 import { formatDistance, formatDuration, formatExtra, milesFigure, unitsFirstDeep } from "./format.ts";
 import { MAX_POINTS, haversineM, type LonLat } from "./geo.ts";
@@ -182,12 +182,13 @@ async function sendNearest(
       body: JSON.stringify({
         points: [from, ...places.map((place) => place.point)],
         // A Bikeshare or transit plan takes exactly two points (and Bikeshare its own bike fields); the way to the
-        // nearest place is ridden like the default ride type (no dock walk, no bike choice).
+        // nearest place is ridden like the default ride type (no dock walk, no bike choice), or E-bike on an own e-bike.
         ...(twoPointsOnly(preset)
           ? {
-              preset: "default",
+              preset: plainPreset(dials, preset),
               ...dialFields({
                 ...dials,
+                assist: false,
                 bike: undefined,
                 ending: undefined,
                 pickupStation: undefined,

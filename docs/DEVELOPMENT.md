@@ -1664,7 +1664,8 @@ curl -s -X POST http://localhost:8000/api/route -H 'Content-Type: application/js
   A condition it cannot read - a month range, `sunset` - closes nothing.
 - `carrying`: `cargo` or `people` ("Cargo with passengers", item 241), Cargo only
   (400 elsewhere); it sets the stress slider's start (70, Default's, or 80).
-- `assist`: boolean, Cargo only (400 elsewhere): electric assist. The ride
+- `assist`: boolean, Cargo and Own bike + transit only (400 elsewhere; on the second, "Transit
+  assist", E-bikes, below): electric assist. A Cargo ride
   routes on the e-bike graph (e-bike legality) at 18 km/h rather than 14; the
   hills slider keeps Cargo's start, since a heavy bike's motor rarely
   cancels a climb (the owner, 2026-09-27).
@@ -5589,7 +5590,8 @@ which takes the no-trail graph alone, as before). `routing.plan` plans such a ri
 (`_plan_twice`) only where `routing.weekend_closure_near` finds a way whose
 `segment.car_free_when` holds `weekend` in the box round the ride's start, stops and end, padded
 by `WEEKEND_CLOSURE_BUFFER_M` (3 km; Claude's default, not measured). The weekend graph differs
-from the standard one only on those ways, so a ride with none near gains nothing from it. The
+from the standard one only on those ways, so a ride with none near gains nothing from it.
+A transit trip's candidate rides on an e-bike are priced on the e-bike graph alone; only the drawn line is planned twice. The
 check is one `EXISTS` read of the live segment table through its ride-layer index
 (`RIDE_INDEX_PREDICATE` holds every timed closure); not the first route's corridor, as the
 weekend route can go somewhere else. Where the table cannot be read, both plans are made. Where
@@ -9433,6 +9435,20 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   `NOVICE_HILLS`), whatever the request sends: the page and the MCP tool send the transit ride
   type's starting dials (70 or 80, hills 0), which priced the "Novice" legs with Default's
   traffic tolerance and no calm search.
+- **E-bikes** (the owner, 2026-12-25). Bikeshare + 🚶🚆🚌 takes `bike` (absent: classic, today's plan
+  exactly) and Own Bike + 🚆🚌 takes `assist`, both set in Ride settings by the controls Bikeshare and
+  Cargo have; Go's sheet has none. The candidates and the line are priced alike: Bikeshare's e-bike
+  (`presets.BIKESHARE_BIKES`: 12 mph (20 km/h), its hills start) or the E-bike ride type's pace and
+  hills start (`presets.transit_hills`), on the graph `presets.variant_for_ride` gives with assist, so
+  "Keep to roads" and the weekend and winter graphs follow its rules. A dock counts bikes of the kind
+  (`bikeshare.docks_between`), every ride is dock to dock, and the step that takes one says which
+  (`bike`, "take an e-bike"). Calm's options keep Novice's graph and pricing at the e-bike's pace. The
+  share bike taken after an own bike is parked is a classic. In Ride, a leg re-plans as the E-bike ride
+  type and the docks are watched for the kind (`lib/rideTrip.ts` `rideLegOf`, `shareBikeOf`).
+- **E-bikes aboard.** An agency's own page that bans or limits e-bikes is `bike.ebike` in systems.json,
+  with its source: with `assist` on, a trip that takes the bike on it stays and says the rule in one
+  `warning` note first ("Ride On: No motorized bikes.", `transit.ebike_notes`). Read from the committed
+  file, so a new rule needs no schedule build. Nothing stated, nothing said.
 - **Clock times.** A departure's clock ("1:30 am") is the wall time of its service day's minute,
   so a daylight-saving night says the time the station clock shows.
 - **Blackout dates.** Own Bike + 🚆🚌 takes no bike on Metro on them ("Bikes aren't allowed on

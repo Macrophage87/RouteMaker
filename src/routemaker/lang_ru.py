@@ -278,6 +278,13 @@ CATALOG: dict[str, str] = {
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "Данные о станциях велопроката сейчас недоступны, поэтому станцию выбрать нельзя. Попробуйте ещё раз чуть позже.",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "Ни у одной станции с обычным велосипедом рядом со стартом нет свободного места рядом с пунктом назначения, и общественного транспорта нет в пешей доступности или на велопрокате на обоих концах.",
+    "No dock with an e-bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "Ни у одной станции с электровелосипедом рядом со стартом нет свободного места рядом с пунктом назначения, и общественного транспорта нет в пешей доступности или на велопрокате на обоих концах.",
+    "Walk {m} min to the bikeshare dock at {place} and take an e-bike.": "Пешком {m} мин до станции велопроката {place}; возьмите электровелосипед.",
+    "No e-bikes.": "С электровелосипедом нельзя.",
+    "No motorized bikes.": "С мотовелосипедом нельзя.",
+    "E-bikes up to 50 lb (23 kg) only.": "Электровелосипеды только до 50 lb (23 kg).",
+    "E-bikes up to 50 lb (23 kg) only, in the last car.": "Электровелосипеды только до 50 lb (23 kg), в последнем вагоне.",
+    "E-bikes up to 55 lb (25 kg) only.": "Электровелосипеды только до 55 lb (25 kg).",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "Ни на одной станции в пределах {distance} от пункта назначения сейчас нет свободного места. Переместите пункт назначения.",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "В пределах {distance} от пункта назначения нет станций. Переместите пункт назначения.",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "Ни на одной станции в пределах {distance} от старта сейчас нет обычного велосипеда. Попробуйте другой тип велосипеда или переместите старт.",

@@ -849,7 +849,10 @@ BIKESHARE_EBIKE_SPEED_KMH = 20.0
 # bike legs, Metro and bus, scheduled. The answer's route line is the first ride leg, and
 # that leg is planned on these presets, which are Default's own bike and Bikeshare's
 # classic bike under other names, so the stress order, the hills and the pace are those
-# ride types' (the implementation's choice, for the owner to confirm).
+# ride types' (the implementation's choice, for the owner to confirm). An e-bike is the rider's
+# choice on both (the owner, 2026-12-25): `bike` on Bikeshare + transit, Bikeshare's own e-bike
+# (`BIKESHARE_BIKES`), and `assist` on Own bike + transit, the E-bike ride type's pace, hills
+# start and graph.
 # Rebalance Ride (REBALANCE-RIDE; Stephen, 2026-10-12: an Adventure ride type, named so as not
 # to use the operator's programme name): a bikeshare plan that picks up at a crowded station
 # near the start and returns to one that needs bikes near the destination (`core.bikeshare`,
@@ -1649,6 +1652,8 @@ PRESETS: MappingProxyType = MappingProxyType(
                 # Default's own bike (above): the ride to the station or the bus stop.
                 stress=DEFAULT_STRESS,
                 hills=0,
+                # With `assist`, the E-bike ride type's pace and graph (`transit_hills` its hills).
+                assist_speed_kmh=EBIKE_PLANNING_SPEED_KMH,
                 bicycle_type="Hybrid",
                 avoid_bad_surfaces=_SURFACE_AVOIDANCE,
                 use_living_streets=_LIVING_STREETS,
@@ -1663,6 +1668,8 @@ PRESETS: MappingProxyType = MappingProxyType(
                 stress=BIKESHARE_STRESS,
                 hills=BIKESHARE_BIKES[BIKE_CLASSIC].hills,
                 exposure=EXPOSURE_STRESS_AVERSE,
+                # The e-bike (`bike`) takes the e-bike graph and its own pace, as Bikeshare's.
+                assist_speed_kmh=BIKESHARE_EBIKE_SPEED_KMH,
                 bicycle_type="Hybrid",
                 avoid_bad_surfaces=CARGO_SURFACE_AVOIDANCE,
                 use_living_streets=_LIVING_STREETS,
@@ -1971,6 +1978,14 @@ def rider_speed(name: str, kmh: float | None) -> float | None:
     ):
         return None
     return min(RIDER_SPEED_MAX_KMH, max(RIDER_SPEED_MIN_KMH, float(kmh)))
+
+
+def transit_hills(name: str, bike: str = BIKE_CLASSIC, assist: bool = False) -> int:
+    """Where the hills slider starts on a transit ride type, for the bike ridden: a share bike's
+    own (`BIKESHARE_BIKES`), and the E-bike ride type's with electric assist."""
+    if name == BIKESHARE_TRANSIT:
+        return BIKESHARE_BIKES[bike].hills
+    return EBIKE_HILLS if name == BIKE_TRANSIT and assist else PRESETS[name].hills
 
 
 def costing(

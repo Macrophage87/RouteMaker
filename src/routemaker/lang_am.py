@@ -278,6 +278,13 @@ CATALOG: dict[str, str] = {
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "የጋራ ብስክሌት ጣቢያዎች መረጃ አሁን አይገኝም፣ ስለዚህ ጣቢያ መምረጥ አይቻልም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "በመነሻው አቅራቢያ ተራ ብስክሌት ያለው የትኛውም ጣቢያ በመድረሻው አቅራቢያ ባዶ ቦታ የለውም፣ በሁለቱም ጫፎች በእግር ወይም በጋራ ብስክሌት የሚደረስ የሕዝብ ትራንስፖርትም የለም።",
+    "No dock with an e-bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "በመነሻው አቅራቢያ ኤሌክትሪክ ብስክሌት ያለው የትኛውም ጣቢያ በመድረሻው አቅራቢያ ባዶ ቦታ የለውም፣ በሁለቱም ጫፎች በእግር ወይም በጋራ ብስክሌት የሚደረስ የሕዝብ ትራንስፖርትም የለም።",
+    "Walk {m} min to the bikeshare dock at {place} and take an e-bike.": "ወደ {place} የጋራ ብስክሌት ማቆሚያ {m} ደቂቃ በእግር ይሂዱና ኤሌክትሪክ ብስክሌት ይውሰዱ።",
+    "No e-bikes.": "ኤሌክትሪክ ብስክሌት አይፈቀድም።",
+    "No motorized bikes.": "ሞተር ያለው ብስክሌት አይፈቀድም።",
+    "E-bikes up to 50 lb (23 kg) only.": "እስከ 50 lb (23 kg) የሚመዝን ኤሌክትሪክ ብስክሌት ብቻ።",
+    "E-bikes up to 50 lb (23 kg) only, in the last car.": "እስከ 50 lb (23 kg) የሚመዝን ኤሌክትሪክ ብስክሌት ብቻ፣ በመጨረሻው ፉርጎ።",
+    "E-bikes up to 55 lb (25 kg) only.": "እስከ 55 lb (25 kg) የሚመዝን ኤሌክትሪክ ብስክሌት ብቻ።",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "ከመድረሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን ባዶ ቦታ የለውም። መድረሻውን ያንቀሳቅሱ።",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "ከመድረሻው በ{distance} ውስጥ ምንም ጣቢያ የለም። መድረሻውን ያንቀሳቅሱ።",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "ከመነሻው በ{distance} ውስጥ ያለ ምንም ጣቢያ አሁን ተራ ብስክሌት የለውም። ሌላውን የብስክሌት አይነት ይሞክሩ፣ ወይም መነሻውን ያንቀሳቅሱ።",
