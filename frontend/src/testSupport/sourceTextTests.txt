@@ -73,7 +73,6 @@ lib/mapGlue.test.ts
 lib/mapGlyphs.test.ts
 lib/mapInfo.test.ts
 lib/massCapacity.test.ts
-lib/mtbDone.test.ts
 lib/mtbMode.test.ts
 lib/mtbTrailsLayer.test.ts
 lib/nativeShell.test.ts

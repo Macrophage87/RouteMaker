@@ -1,5 +1,5 @@
 /**
- * Ride's "End MTB", first "End mountain biking" (the owner, 2026-11-08: "On MTB trails ... make a button under the trail closure for 'i don't
+ * Ride's "End MTB" (the owner, 2026-11-08: "On MTB trails ... make a button under the trail closure for 'i don't
  * want to mountain bike anymore', but make it concise. Basically that will route you off mtb trails and onto something
  * easier").
  *
@@ -14,8 +14,7 @@
 import type { RouteResponse } from "./api.ts";
 import { t } from "./i18n.ts";
 
-/** Its shown words, short so it fits beside Slide to end and Go round (Stephen, 2026-12-25: on a row of its own "it takes up
- * too much room"). */
+/** Its shown words, short to fit beside Slide to end and Go round. */
 export const MTB_DONE_TEXT = t("End MTB");
 /** Its name for screen readers and its tooltip: the shown words first (WCAG 2.5.3), then what it does. */
 export const MTB_DONE_NAME = t("End MTB: route off mountain-bike trails");

@@ -401,6 +401,8 @@ const AHEAD_MAX_W = 520;
 
 /** The top row's words made smaller a step at a time where a word does not fit (the owner, 2026-10-31), to at most half size. */
 const TOP_FIT_STEP = 0.05;
+/** How long after End MTB a tap on Go round, now in its place, is taken as the same press (our default, unmeasured). */
+const DOUBLE_TAP_MS = 1000;
 const TOP_FIT_MIN = 0.5;
 /** The smallest the top row's words go to keep each button on one line, before they take two at full size (our default, unmeasured). */
 const TOP_ONE_LINE_MIN = 0.8;
@@ -1155,6 +1157,8 @@ export function RideMode({
   // End MTB pressed while a re-plan was under way: that one is voided and this one made once it settles, with
   // the rider's heading (unlike Road closed's, turning round is not the point).
   const mtbDonePending = useRef(false);
+  // When it was pressed: Go round widens into its place, so a second tap must not close the road ahead (roadClosed).
+  const mtbDoneAt = useRef(-Infinity);
   // Reroute around it pressed on a closure ahead (SuddenClosureDialog) while a re-plan was under way.
   const suddenPending = useRef(false);
   routeRef.current = route;
@@ -3556,6 +3560,7 @@ export function RideMode({
   // Road closed (lib/roadClosed.ts): one press, no menu. The road ahead is marked closed for this ride and the ride
   // planned again round it; the standard way beside a marked closure goes too, as it may run along it.
   const roadClosed = () => {
+    if (Date.now() - mtbDoneAt.current < DOUBLE_TAP_MS) return;
     const state = rideRef.current;
     const fix = state.goodFix ?? state.fix;
     const stretch = fix ? closedAhead(modelRef.current, state.progressM, state.off, fix.point, fix.headingDeg) : null;
@@ -3593,6 +3598,7 @@ export function RideMode({
       return;
     }
     mtbDone.current = true;
+    mtbDoneAt.current = Date.now();
     setMtbDonePressed(true);
     if (!trip && keepLeft) keepLeftRideReplans(rideReplans(loopRide, blockedRef.current, dirtRidden.current, dirtClosed.current, true));
     sayDetour(MTB_DONE_FINDING);
@@ -4886,13 +4892,13 @@ export function RideMode({
     gate.online();
     void replan(fix.point, undefined, true);
   };
-  // "Ride mode" is for screen readers only and the two buttons fill the row (the owner, 2026-10-20: "People know it's
+  // "Ride mode" is for screen readers only and the buttons fill the row (the owner, 2026-10-20: "People know it's
   // ride mode anyway"). Near dawn or dusk the light times take the corner while they fit beside the buttons on one
   // line, measured, as a phone's own text size can be larger than the page knows; else they go just under the row.
   const topRef = useRef<HTMLDivElement>(null);
   const mtbDoneShown = !walking && !ride.arrived && !mtbDonePressed && !trip && !fixedRef.current && mtbTrailAhead(route, ride.off ? null : ride.progressM);
   const [cornerFits, setCornerFits] = useState(true);
-  // End ride and Go round share one line, their words on two lines inside each where need be (the owner, 2026-10-31:
+  // The buttons share one line, their words on two lines inside each where need be (the owner, 2026-10-31:
   // "end ride and go around should share a line"), and smaller where a single word is wider than the room it would
   // have; one goes under the other only where even half size does not fit, so no word is ever cut.
   const [stacked, setStacked] = useState(false);
@@ -5246,8 +5252,8 @@ export function RideMode({
                 <span className="ride-top-label">{ROAD_CLOSED_TEXT}</span>
               </button>
             )}
-            {/* End MTB (lib/mtbDone.ts), while a mountain-bike trail is ahead and until pressed: beside the other two, its
-                words on two lines (Stephen, 2026-12-25: "on the side, of the top part. it takes up too much room"). */}
+            {/* End MTB (lib/mtbDone.ts), while a mountain-bike trail is ahead and until pressed (Stephen, 2026-12-25:
+                "on the side, of the top part"). */}
             {mtbDoneShown && (
               <button type="button" className="secondary ride-mtb-done" onClick={mtbDonePress} aria-label={MTB_DONE_NAME} title={MTB_DONE_NAME}>
                 {MTB_DONE_TEXT}
