@@ -115,6 +115,23 @@ def test_a_group_is_split_where_the_records_differ_and_keeps_its_ways_without_on
     assert "1 groups are now 2" in said
 
 
+def test_a_width_or_a_measured_speed_shows_as_a_range_and_splits_no_group(rate):
+    _, groups, _ = rate(
+        [way(n, east(n)) for n in range(3)],
+        [
+            {"source": "City", "line": east(0), "width_ft": 26, "speed_85th_mph": 31},
+            {"source": "City", "line": east(1), "width_ft": 34, "speed_85th_mph": 31},
+            {"source": "City", "point": [LON + STEP / 2, LAT], "calming": "speed hump"},
+        ],
+    )
+    assert [g["agency_records"] for g in groups] == [
+        [
+            {"source": "City", "calming": "speed hump", "on_ways": 1},
+            {"source": "City", "width_ft": [26, 34], "speed_85th_mph": 31, "on_ways": 2},
+        ]
+    ]
+
+
 def test_a_count_at_a_point_goes_to_its_own_street(rate):
     cross = [[LON, LAT - 0.0005], [LON, LAT + 0.0005]]
     corner = [LON + 0.0001, LAT + 0.0001]
