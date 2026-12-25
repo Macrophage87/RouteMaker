@@ -1222,6 +1222,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride here": "دلته وچلوئ",
   "Classic bike": "عادي بایسکل",
   "A few gears and heavy: slower, and hills count against a route.": "لږ ګیرونه او دروند: ورو، او غونډۍ د لارې پر ضد ډېرې شمېرل کېږي.",
+  "Assisted: hills barely count and the pace is faster.": "برېښنايي مرسته: غونډۍ نږدې نه شمېرل کېږي او سرعت ډېر دی.",
   "Assisted: hills barely count and the pace is faster. It may also start from an e-bike left outside a dock.": "برېښنايي مرسته: غونډۍ نږدې نه شمېرل کېږي او سرعت ډېر دی. کولی شي له سټېشن بهر پرېښودل شوي برېښنايي بایسکل سره پیل شي.",
   "availability unknown": "حالت نامعلوم",
   "1 e-bike available": "۱ برېښنايي بایسکل شته",

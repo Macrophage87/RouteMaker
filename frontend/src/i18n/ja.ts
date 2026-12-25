@@ -1222,6 +1222,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride here": "ここへ走る",
   "Classic bike": "通常の自転車",
   "A few gears and heavy: slower, and hills count against a route.": "ギアが少なく重い：遅めで、坂がルート選びで重く数えられます。",
+  "Assisted: hills barely count and the pace is faster.": "電動アシスト：坂はほとんど数えず、ペースも速め。",
   "Assisted: hills barely count and the pace is faster. It may also start from an e-bike left outside a dock.": "電動アシスト：坂はほとんど数えず、ペースも速め。ステーション外の電動自転車から始めることもあります。",
   "availability unknown": "状況不明",
   "1 e-bike available": "電動自転車 1 台",

@@ -993,6 +993,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Adventure": "Aventura",
   "Also show": "Mostrar también",
   "Anticipated ride size (riders)": "Tamaño previsto del grupo (ciclistas)",
+  "Assisted: hills barely count and the pace is faster.": "Con asistencia: las cuestas casi no cuentan y el ritmo es más rápido.",
   "Assisted: hills barely count and the pace is faster. It may also start from an e-bike left outside a dock.": "Con asistencia: las cuestas casi no cuentan y el ritmo es más rápido. También puede empezar desde una bici eléctrica dejada fuera de una estación.",
   "At {distance}, {off}.": "A {distance}, {off}.",
   "Avoid hills": "Evitar cuestas",

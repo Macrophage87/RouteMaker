@@ -1222,6 +1222,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride here": "Ale la a bisiklèt",
   "Classic bike": "Bisiklèt klasik",
   "A few gears and heavy: slower, and hills count against a route.": "Kèk vitès epi lou: pi dousman, epi mòn yo konte kont yon wout.",
+  "Assisted: hills barely count and the pace is faster.": "Avèk asistans: mòn yo prèske pa konte epi vitès la pi rapid.",
   "Assisted: hills barely count and the pace is faster. It may also start from an e-bike left outside a dock.": "Avèk asistans: mòn yo prèske pa konte epi vitès la pi rapid. Li ka kòmanse tou ak yon bisiklèt elektrik ki rete deyò yon estasyon.",
   "availability unknown": "disponiblite pa konnen",
   "1 e-bike available": "1 bisiklèt elektrik disponib",

@@ -40,6 +40,7 @@ test("Bikeshare + transit: classic to start, as always asked for; E-bike moves H
   assert.equal((screen.get("radio", /^Classic/) as HTMLInputElement).checked, true);
   assert.equal(screen.all("checkbox", "Electric assist").length, 0, "one control for the motor");
   assert.equal(asked("bikeshare-transit", now()).bike, undefined, "the request an older app sends");
+  assert.doesNotMatch(screen.text(), /outside a dock/, "every ride is dock to dock here");
   await press("radio", /^E-bike/);
   assert.equal((screen.get("radio", /^E-bike/) as HTMLInputElement).checked, true);
   const sent = asked("bikeshare-transit", now());

@@ -1222,6 +1222,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride here": "ናብዚ ጉዓዝ",
   "Classic bike": "ልሙድ ብሽክለታ",
   "A few gears and heavy: slower, and hills count against a route.": "ውሑድ ማርሽን ከቢድን፦ ዝሕል፣ ጎቦታት ድማ ኣብ ልዕሊ መንገዲ ዝያዳ ይቑጸሩ።",
+  "Assisted: hills barely count and the pace is faster.": "ብኤሌክትሪክ ዝሕገዝ፦ ጎቦታት ኣዝዮም ውሑድ ይቑጸሩ ፍጥነት ድማ ይውስኽ።",
   "Assisted: hills barely count and the pace is faster. It may also start from an e-bike left outside a dock.": "ብኤሌክትሪክ ዝሕገዝ፦ ጎቦታት ኣዝዮም ውሑድ ይቑጸሩ ፍጥነት ድማ ይውስኽ። ካብ መደበር ወጻኢ ብዝተገደፈ ኢ-ብሽክለታ ክጅምር ይኽእል።",
   "availability unknown": "ኩነታት ኣይፍለጥን",
   "1 e-bike available": "1 ኢ-ብሽክለታ ኣሎ",

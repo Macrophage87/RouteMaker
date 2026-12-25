@@ -1222,6 +1222,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Ride here": "骑到这里",
   "Classic bike": "普通自行车",
   "A few gears and heavy: slower, and hills count against a route.": "档位少、车身重：较慢，选路时坡更不利。",
+  "Assisted: hills barely count and the pace is faster.": "电助力：几乎不计坡度，速度更快。",
   "Assisted: hills barely count and the pace is faster. It may also start from an e-bike left outside a dock.": "电助力：几乎不计坡度，速度更快。可从停在站外的电动自行车开始。",
   "availability unknown": "状态未知",
   "1 e-bike available": "有 1 辆电动自行车",
