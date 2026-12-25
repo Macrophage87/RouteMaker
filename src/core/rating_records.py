@@ -5,8 +5,8 @@ carry them. The raters may still read them as research, so they are joined to `r
 output: files in, files out, no table.
 
 A records file is one JSON object a line: `source`, where it is (`line`, [[lon, lat], ...], or
-`point`), and any of `speed_mph`, `lanes` (words), `count` (a day), `year`, `one_direction` and
-`street`.
+`point`), and any of `speed_mph`, `speed_85th_mph` (measured), `lanes` (words), `width_ft` (curb to
+curb), `calming` (words), `count` (a day), `year`, `one_direction` and `street`.
 
 - A `line` is a way's record where it runs along the way's middle, unless another road is
   `CLOSER_M` nearer to it there (a highway beside its frontage road).
@@ -32,6 +32,12 @@ from .rating_export import GROUPS, OTHERS, WAYS, Refused, _dump, _Group, band
 
 LINE_M, POINT_M, CLOSER_M, TURN_DEG = 15.0, 25.0, 5.0, 25.0
 CHUNK = 200_000
+FACTS = ("count", "speed_mph", "speed_85th_mph", "lanes", "width_ft", "calming")
+# Figures that differ from block to block: a group shows their range, and is not split by them.
+RANGES = {
+    "count": "count_per_day", "year": "years", "width_ft": "width_ft",
+    "speed_85th_mph": "speed_85th_mph",
+}  # fmt: skip
 # Not the roadway itself: a record of the street is not theirs.
 NOT_ROADS = frozenset(
     "footway cycleway path steps pedestrian bridleway track service corridor".split()
@@ -146,7 +152,7 @@ class Records:
                 continue
             says = self.line_says[r[k]]
             row = self.said[says]
-            what = (row["source"], "count" in row, "speed_mph" in row, "lanes" in row)
+            what = (row["source"], *(fact in row for fact in FACTS))
             if what not in best[w[k]] or (near[k], says) < best[w[k]][what]:
                 best[w[k]][what] = (near[k], says)
         return [tuple(sorted(s for _, s in found.values())) for found in best]
@@ -158,21 +164,25 @@ def _read(path: Path) -> Iterator[dict]:
 
 
 def _alike(row: dict) -> str:
-    """What of a statement splits a group: a count's year and last digits do not, nor a name."""
-    row = {k: v for k, v in row.items() if k not in ("year", "street")}
-    return _dump(row | {"count": band(row["count"])} if "count" in row else row)
+    """What of a statement splits a group: of the `RANGES` only a count's band, and no name.
+    Empty where nothing does."""
+    kept = {k: v for k, v in row.items() if k not in RANGES and k != "street"}
+    if "count" in row:
+        kept["count"] = band(row["count"])
+    return _dump(kept) if len(kept) > 1 else ""
 
 
 def _summed(said: dict[str, set[int]], ways: int) -> list[dict]:
     """A group's statements, one a source: `on_ways` where only some of its ways have them."""
-    by_source: dict[str, list[str]] = defaultdict(list)
+    by_source: dict[tuple[str, ...], list[str]] = defaultdict(list)
     for text in said:
         row = json.loads(text)
-        by_source[_dump({k: v for k, v in row.items() if k not in ("count", "year")})].append(text)
+        shared = _dump({k: v for k, v in row.items() if k not in RANGES})
+        by_source[shared, *(k for k in FACTS if k in row)].append(text)
     found = []
-    for shared, texts in sorted(by_source.items()):
+    for (shared, *_), texts in sorted(by_source.items()):
         row, rows = json.loads(shared), [json.loads(text) for text in texts]
-        for name, key in (("count_per_day", "count"), ("years", "year")):
+        for key, name in RANGES.items():
             values = sorted(r[key] for r in rows if key in r)
             if values:
                 row[name] = [values[0], values[-1]] if values[0] < values[-1] else values[0]
@@ -237,10 +247,11 @@ def add(folder: Path, files: Sequence[Path], out: Path, say: Callable[[str], Non
 
     # A group is split by what the lines say; its ways with none stay with the most common.
     says = [_alike(row) for row in records.said]
+    splits = {w: tuple(sorted(says[s] for s in mine if says[s])) for w, mine in found.items()}
     kinds: dict[str, Counter] = defaultdict(Counter)
     for row in _read(folder / WAYS):
-        if row["osm_way_id"] in found:
-            kinds[row["group"]][tuple(sorted(says[s] for s in found[row["osm_way_id"]]))] += 1
+        if key := splits.get(row["osm_way_id"]):
+            kinds[row["group"]][key] += 1
     order = {g: [k for k, _ in kind.most_common()] for g, kind in kinds.items()}
 
     out.mkdir(parents=True, exist_ok=True)
@@ -253,7 +264,8 @@ def add(folder: Path, files: Sequence[Path], out: Path, say: Callable[[str], Non
                 way, group = row["osm_way_id"], row["group"]
                 kind = order.get(group, [])
                 mine = found.get(way, ())
-                n = kind.index(tuple(sorted(says[s] for s in mine))) if mine else 0
+                key = splits.get(way)
+                n = kind.index(key) if key else 0
                 name = f"{group}.{n + 1}" if len(kind) > 1 else group
                 if name not in split:
                     split[name] = (_Group(name, row["lon"], row["lat"]), defaultdict(set))
