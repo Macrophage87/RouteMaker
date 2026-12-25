@@ -176,9 +176,11 @@ the load is added (docs/stress/overrides.md, `walkers`).
   this road's means the record may be another road's. `on_ways`: how many of the group's ways have it.
   `width_ft` is curb to curb, parking and bike lanes included; `speed_85th_mph` is the measured speed
   85% of drivers keep under.
-- `speeds_differ` lists who gives each posted speed. Here no source is right by default, not even the
-  state's: weigh which fits the road and is newer. Say in `why` that sources differ, without the
-  figures. `dated` is how old each source is; a file's edit date is not when the limits were checked.
+- `speeds_differ` lists who gives each posted speed. A surveyed sign on this road ("signs" in the
+  source's name) comes first, for the ways it covers (`on_ways`); where signs differ, weigh them.
+  Among the rest none is right by default, state or county: weigh which fits the road and is newer.
+  Say in `why` that sources differ, without the figures. `dated` is how old each source is; a file's
+  edit date is not when the limits were checked.
 - With no speed given, do not assume the legal maximum in the country. Judge from the road's shape
   and role.
 - The town or country flag can be wrong. Go with what is on the ground when speed, homes and
