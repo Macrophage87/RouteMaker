@@ -4,7 +4,7 @@
    103 m  #0 hazard Shoreham Dr NW: Busy crossing at Shoreham Drive Northwest, no signal.
    511 m  #1 left Zoo Loop Trl: Left onto Zoo Loop Trail.
   1306 m  #2 onto Rock Creek Trl: Continue onto Rock Creek Trail.
-  2500 m  #3 right Rock Creek Trl: Right to stay on Rock Creek Trail, then immediately left onto the path, then immediately right to stay on the path.
+  2500 m  #3 right Rock Creek Trl: Right to stay on Rock Creek Trail, then left onto the path, then immediately right to stay on the path.
   2594 m  #4 left Path (joined): Left onto the path, then immediately right to stay on the path.
   2630 m  #5 right Path (joined): Right to stay on the path.
   2763 m  #6 bear_left Path: Bear left onto the path beside Beach Drive Northwest.
@@ -12,7 +12,7 @@
   3573 m  #8 bear_right Western Ridge Trl: Bear right onto Western Ridge Trail.
   3899 m  #9 bear_right Western Ridge Trl: Bear right to stay on Western Ridge Trail.
   4263 m  #10 bear_right Western Ridge Trl: Bear right to stay on Western Ridge Trail.
-  4280 m  #11 left Western Ridge Trl: Cross Broad Branch Road Northwest, then bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest.
+  4280 m  #11 left Western Ridge Trl: Left, then cross Broad Branch Road Northwest, then bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest.
   4299 m  #12 bear_right Rock Creek Trl (joined): Bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest.
   4333 m  #13 right Beach Dr NW (joined): Right onto Beach Drive Northwest.
   4517 m  #14 end: The end of the route. Destination on your right.
@@ -23,8 +23,8 @@
   131 s    468 m  #1 left Zoo Loop Trl prepare: "In 140 feet, left onto Zoo Loop Trail." -> said
   139 s    497 m  #1 left Zoo Loop Trl now (urgent): "Left now onto Zoo Loop Trail." -> said
   324 s   1159 m  #2 onto Rock Creek Trl advance: "In 500 feet, continue onto Rock Creek Trail." -> said
-  658 s   2353 m  #3 right Rock Creek Trl advance: "In 500 feet, right to stay on Rock Creek Trail, then immediately left onto the path, then immediately right to stay on the path." -> said
-  687 s   2457 m  #3 right Rock Creek Trl prepare: "In 140 feet, right, then immediately left, then immediately right." -> said
+  658 s   2353 m  #3 right Rock Creek Trl advance: "In 500 feet, right to stay on Rock Creek Trail, then left onto the path, then immediately right to stay on the path." -> said
+  687 s   2457 m  #3 right Rock Creek Trl prepare: "In 140 feet, right, then left, then immediately right." -> said
   695 s   2486 m  #3 right Rock Creek Trl now (urgent): "Right now." -> said
   722 s   2582 m  #4 left Path now (urgent): "Left now onto the path." -> said
   732 s   2618 m  #5 right Path now (urgent): "Right now." -> said
@@ -41,8 +41,8 @@
  1150 s   4113 m  #10 bear_right Western Ridge Trl advance: "In 500 feet, bear right to stay on Western Ridge Trail." -> said
  1180 s   4220 m  #10 bear_right Western Ridge Trl prepare: "In 140 feet, bear right to stay on Western Ridge Trail." -> said
  1188 s   4249 m  #10 bear_right Western Ridge Trl now (urgent): "Keep right now." -> said
- 1189 s   4252 m  #11 left Western Ridge Trl prepare: "In 90 feet, cross Broad Branch Road Northwest, then bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest." -> held 0.6 s, cut 3.1 s in
- 1193 s   4267 m  #11 left Western Ridge Trl now (urgent): "Cross Broad Branch Road Northwest now." -> said
+ 1189 s   4252 m  #11 left Western Ridge Trl prepare: "In 90 feet, left, then cross Broad Branch Road Northwest, then bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest." -> held 0.6 s, cut 3.1 s in
+ 1193 s   4267 m  #11 left Western Ridge Trl now (urgent): "Left now, then cross Broad Branch Road Northwest." -> said
  1199 s   4288 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> said
  1208 s   4320 m  #13 right Beach Dr NW now (urgent): "Right now onto Beach Drive Northwest." -> said
  1258 s   4499 m  #14 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
@@ -54,8 +54,8 @@
    86 s    461 m  #1 left Zoo Loop Trl prepare: "In 160 feet, left onto Zoo Loop Trail." -> said
    93 s    499 m  #1 left Zoo Loop Trl now (urgent): "Left now onto Zoo Loop Trail." -> said
   216 s   1159 m  #2 onto Rock Creek Trl advance: "In 500 feet, continue onto Rock Creek Trail." -> said
-  439 s   2355 m  #3 right Rock Creek Trl advance: "In 450 feet, right to stay on Rock Creek Trail, then immediately left onto the path, then immediately right to stay on the path." -> said
-  456 s   2446 m  #3 right Rock Creek Trl prepare: "In 180 feet, right, then immediately left, then immediately right." -> said
+  439 s   2355 m  #3 right Rock Creek Trl advance: "In 450 feet, right to stay on Rock Creek Trail, then left onto the path, then immediately right to stay on the path." -> said
+  456 s   2446 m  #3 right Rock Creek Trl prepare: "In 180 feet, right, then left, then immediately right." -> said
   464 s   2489 m  #3 right Rock Creek Trl now (urgent): "Right now." -> said
   481 s   2580 m  #4 left Path now (urgent): "Left now onto the path." -> said
   488 s   2618 m  #5 right Path now (urgent): "Right now." -> said
@@ -72,9 +72,9 @@
   767 s   4115 m  #10 bear_right Western Ridge Trl advance: "In 500 feet, bear right to stay on Western Ridge Trail." -> said
   785 s   4211 m  #10 bear_right Western Ridge Trl prepare: "In 170 feet, bear right to stay on Western Ridge Trail." -> said
   792 s   4249 m  #10 bear_right Western Ridge Trl now (urgent): "Keep right now." -> said
-  793 s   4254 m  #11 left Western Ridge Trl prepare: "In 90 feet, cross Broad Branch Road Northwest, then bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest." -> held 0.6 s, cut 2.1 s in
-  796 s   4270 m  #11 left Western Ridge Trl now (urgent): "Cross Broad Branch Road Northwest now." -> said
-  799 s   4286 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> held 0.2 s
+  793 s   4254 m  #11 left Western Ridge Trl prepare: "In 90 feet, left, then cross Broad Branch Road Northwest, then bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest." -> held 0.6 s, cut 2.1 s in
+  796 s   4270 m  #11 left Western Ridge Trl now (urgent): "Left now, then cross Broad Branch Road Northwest." -> said
+  799 s   4286 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> held 1.0 s
   806 s   4324 m  #13 right Beach Dr NW now (urgent): "Right now onto Beach Drive Northwest." -> said
   839 s   4501 m  #14 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
   ! bend at 906 m: the line bends right 63 degrees with no cue within 40 m
@@ -85,8 +85,8 @@
    54 s    435 m  #1 left Zoo Loop Trl prepare: "In 250 feet, left onto Zoo Loop Trail." -> said
    62 s    499 m  #1 left Zoo Loop Trl now (urgent): "Left now onto Zoo Loop Trail." -> said
   136 s   1094 m  #2 onto Rock Creek Trl advance: "In 700 feet, continue onto Rock Creek Trail." -> said
-  284 s   2285 m  #3 right Rock Creek Trl advance: "In 700 feet, right to stay on Rock Creek Trail, then immediately left onto the path, then immediately right to stay on the path." -> said
-  301 s   2422 m  #3 right Rock Creek Trl prepare: "In 250 feet, right, then immediately left, then immediately right." -> said
+  284 s   2285 m  #3 right Rock Creek Trl advance: "In 700 feet, right to stay on Rock Creek Trail, then left onto the path, then immediately right to stay on the path." -> said
+  301 s   2422 m  #3 right Rock Creek Trl prepare: "In 250 feet, right, then left, then immediately right." -> said
   309 s   2486 m  #3 right Rock Creek Trl now (urgent): "Right now." -> said
   321 s   2583 m  #4 left Path now (urgent): "Left now onto the path." -> said
   325 s   2615 m  #5 right Path now (urgent): "Right now." -> said
@@ -103,8 +103,8 @@
   503 s   4048 m  #10 bear_right Western Ridge Trl advance: "In 700 feet, bear right to stay on Western Ridge Trail." -> said
   520 s   4184 m  #10 bear_right Western Ridge Trl prepare: "In 250 feet, bear right to stay on Western Ridge Trail." -> said
   528 s   4249 m  #10 bear_right Western Ridge Trl now (urgent): "Keep right now." -> said
-  529 s   4257 m  #11 left Western Ridge Trl now (urgent): "Cross Broad Branch Road Northwest now." -> held 0.6 s
-  533 s   4289 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> said
+  529 s   4257 m  #11 left Western Ridge Trl now (urgent): "Left now, then cross Broad Branch Road Northwest." -> held 0.6 s
+  533 s   4289 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> held 0.4 s
   537 s   4321 m  #13 right Beach Dr NW now (urgent): "Right now onto Beach Drive Northwest." -> said
   559 s   4498 m  #14 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said
   ! bend at 906 m: the line bends right 63 degrees with no cue within 40 m
@@ -123,9 +123,9 @@
    86 s    461 m  #1 left Zoo Loop Trl prepare: "In 160 feet, left onto Zoo Loop Trail." -> said
    93 s    499 m  #1 left Zoo Loop Trl now (urgent): "Left now onto Zoo Loop Trail." -> said
   216 s   1159 m  #2 onto Rock Creek Trl advance: "In 500 feet, continue onto Rock Creek Trail." -> said
-  439 s   2355 m  #3 right Rock Creek Trl advance: "In about 500 feet, right to stay on Rock Creek Trail, then immediately left onto the path, then immediately right to stay on the path." -> said
+  439 s   2355 m  #3 right Rock Creek Trl advance: "In about 500 feet, right to stay on Rock Creek Trail, then left onto the path, then immediately right to stay on the path." -> said
   451 s           note: "GPS is weak: turn cues paused."
-  456 s   2446 m  #3 right Rock Creek Trl prepare: "In 180 feet, right, then immediately left, then immediately right." -> said
+  456 s   2446 m  #3 right Rock Creek Trl prepare: "In 180 feet, right, then left, then immediately right." -> said
   464 s   2489 m  #3 right Rock Creek Trl now (urgent): "Right now." -> said
   481 s   2580 m  #4 left Path now (urgent): "Left now onto the path." -> said
   488 s   2618 m  #5 right Path now (urgent): "Right now." -> said
@@ -142,8 +142,8 @@
   767 s   4115 m  #10 bear_right Western Ridge Trl advance: "In 500 feet, bear right to stay on Western Ridge Trail." -> said
   785 s   4211 m  #10 bear_right Western Ridge Trl prepare: "In 170 feet, bear right to stay on Western Ridge Trail." -> said
   792 s   4249 m  #10 bear_right Western Ridge Trl now (urgent): "Keep right now." -> said
-  793 s   4254 m  #11 left Western Ridge Trl prepare: "In 90 feet, cross Broad Branch Road Northwest, then bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest." -> held 0.6 s, cut 2.1 s in
-  796 s   4270 m  #11 left Western Ridge Trl now (urgent): "Cross Broad Branch Road Northwest now." -> said
-  799 s   4286 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> held 0.2 s
+  793 s   4254 m  #11 left Western Ridge Trl prepare: "In 90 feet, left, then cross Broad Branch Road Northwest, then bear right onto Rock Creek Trail, then immediately right onto Beach Drive Northwest." -> held 0.6 s, cut 2.1 s in
+  796 s   4270 m  #11 left Western Ridge Trl now (urgent): "Left now, then cross Broad Branch Road Northwest." -> said
+  799 s   4286 m  #12 bear_right Rock Creek Trl now (urgent): "Bear right now onto Rock Creek Trail." -> held 1.0 s
   806 s   4324 m  #13 right Beach Dr NW now (urgent): "Right now onto Beach Drive Northwest." -> said
   839 s   4501 m  #14 end arrive (urgent): "You have arrived at the end of the route. Destination on your right." -> said

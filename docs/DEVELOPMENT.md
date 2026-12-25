@@ -7506,7 +7506,7 @@ Avoid-junction swap still leave a loop's route as made (266).
 **A loop in Ride** (2026-11-08 hunt, V1): a re-plan runs from the rider to the start, which the API
 does not plan as a loop, so an automatic re-route on a loop tries the way back to the loop ahead first
 (`lib/rejoin.ts` `rejoinsFirst`, as on a chosen route). With only the start left ahead, the plan to it
-goes through the middle of the planned way home (`navigate.ts` `loopShapePoint`, a mile or more left),
+goes through the middle of the planned way home (`replanning.ts` `loopShapePoint`, a mile or more left),
 a via point the ride made itself (`ViaMarks.shape`): never said when left out, kept as the ride's own
 through Resume, and left out of the plan End ride leaves. None is sent where the end ends a leg drawn by
 hand (`navigate.ts` `shapesHome`; a leg is drawn by its end's mark, so the drawn leg would have run
@@ -10924,3 +10924,19 @@ added; every figure below is our default, unmeasured.
 - **Short busy stretches** (`navigate.ts` `BUSY_MIN_M`, 50 m, our default, unmeasured): one at LTS 3 with no flag, over
   about when it is heard, is not said, nor the "calmer riding" after it. LTS 4, Avoid, and a flagged road, junction or
   crossing always are.
+- **What a cue's words carry** (the simulated rides, round two; `navigate.ts`, every figure our default, unmeasured):
+  - A turn's first warning adds "Busy road.", "Heavy traffic." or "Unpaved surface." where the way it takes becomes that (`turnFlag`);
+    at a flagged junction "Busy junction." stands for "Busy road.". Never traffic on a path, which is rated by its road or as a walk.
+  - A road crossed says "Busy crossing." where it is LTS 4 or flagged; so does a nameless LTS 4 piece under 50 m between two paths (`crossesAt`).
+  - A crossing that begins with a bend of 60 degrees says it: "Right, then cross Light Street." (`CROSS_BEND_DEG`).
+  - A road crossed within 30 m after a turn is in the turn's sentence, not a cue of its own (`joinCrossings`).
+  - ", then immediately" is for a turn under 40 m on (`JOG_AT_ONCE_M`), ", then" for the rest of a jog.
+  - A circle with a name says its exit on the way in, not "bear left to stay"; the exit itself is "Exit now onto ..." (`circleEntries`).
+  - A flagged junction turned at is a busy junction, one ridden across a busy crossing.
+  - "Calmer riding" waits until the crossings and junctions before it are passed (`step`).
+  - A stop turned back at is said ahead: "In 500 feet, stop 1, then make a U-turn."
+  - "Continue on ... for 6.4 miles." also follows a new name straight on, a flagged junction ridden through and a stop turned back at.
+    A trail left there for a named street is said again where it resumes. A trail is not the road it is named after (`sameStem`).
+  - A ride that ends where it began: its last stop adds "Now back to the start, 9.3 miles.", its end is "You are back at the start."
+  - "Sharp right" is a turn of 120 degrees or more, by the server's junction shape, else by the line over 8, 15 and 25 m (`SHARP_DEG`).
+  - "Where am I?" is in `whereAmI.ts`, and what a re-route and End ride send in `replanning.ts`, to keep them out of the first load.

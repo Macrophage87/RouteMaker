@@ -27,7 +27,7 @@
   420 s   1502 m  #5 right Cattail Rd prepare: "In 140 feet, right onto Cattail Road." -> said
   428 s   1531 m  #5 right Cattail Rd now (urgent): "Right now onto Cattail Road." -> said
   449 s   1606 m  #5 right Cattail Rd undefined: "Continue on Cattail Road for 1.7 miles." -> said
- 1170 s   4184 m  #6 left Darnestown Rd advance: "In 500 feet, left onto Darnestown Road. Busy junction." -> said
+ 1170 s   4184 m  #6 left Darnestown Rd advance: "In 500 feet, left onto Darnestown Road. Busy junction. Heavy traffic." -> said
  1200 s   4292 m  #6 left Darnestown Rd prepare: "In 140 feet, left onto Darnestown Road." -> said
  1208 s   4320 m  #6 left Darnestown Rd now (urgent): "Left now onto Darnestown Road." -> said
  1284 s   4592 m  #7 right Peach Tree Rd advance: "In 500 feet, right onto Peach Tree Road." -> said
@@ -56,7 +56,7 @@
   278 s   1491 m  #5 right Cattail Rd prepare: "In 170 feet, right onto Cattail Road." -> said
   286 s   1534 m  #5 right Cattail Rd now (urgent): "Right now onto Cattail Road." -> said
   299 s   1604 m  #5 right Cattail Rd undefined: "Continue on Cattail Road for 1.7 miles." -> said
-  780 s   4184 m  #6 left Darnestown Rd advance: "In 500 feet, left onto Darnestown Road. Busy junction." -> said
+  780 s   4184 m  #6 left Darnestown Rd advance: "In 500 feet, left onto Darnestown Road. Busy junction. Heavy traffic." -> said
   798 s   4281 m  #6 left Darnestown Rd prepare: "In 170 feet, left onto Darnestown Road." -> said
   805 s   4318 m  #6 left Darnestown Rd now (urgent): "Left now onto Darnestown Road." -> said
   856 s   4592 m  #7 right Peach Tree Rd advance: "In 500 feet, right onto Peach Tree Road." -> said
@@ -85,7 +85,7 @@
   182 s   1465 m  #5 right Cattail Rd prepare: "In 250 feet, right onto Cattail Road." -> said
   190 s   1529 m  #5 right Cattail Rd now (urgent): "Right now onto Cattail Road." -> said
   200 s   1609 m  #5 right Cattail Rd undefined: "Continue on Cattail Road for 1.7 miles." -> said
-  512 s   4120 m  #6 left Darnestown Rd advance: "In 700 feet, left onto Darnestown Road. Busy junction." -> said
+  512 s   4120 m  #6 left Darnestown Rd advance: "In 700 feet, left onto Darnestown Road. Busy junction. Heavy traffic." -> said
   529 s   4257 m  #6 left Darnestown Rd prepare: "In 250 feet, left onto Darnestown Road." -> said
   537 s   4321 m  #6 left Darnestown Rd now (urgent): "Left now onto Darnestown Road." -> said
   563 s   4530 m  #7 right Peach Tree Rd advance: "In 700 feet, right onto Peach Tree Road." -> said
@@ -127,7 +127,7 @@
   278 s   1491 m  #5 right Cattail Rd prepare: "In 170 feet, right onto Cattail Road." -> said
   286 s   1534 m  #5 right Cattail Rd now (urgent): "Right now onto Cattail Road." -> said
   299 s   1604 m  #5 right Cattail Rd undefined: "Continue on Cattail Road for 1.7 miles." -> said
-  780 s   4184 m  #6 left Darnestown Rd advance: "In 500 feet, left onto Darnestown Road. Busy junction." -> said
+  780 s   4184 m  #6 left Darnestown Rd advance: "In 500 feet, left onto Darnestown Road. Busy junction. Heavy traffic." -> said
   798 s   4281 m  #6 left Darnestown Rd prepare: "In 170 feet, left onto Darnestown Road." -> said
   805 s   4318 m  #6 left Darnestown Rd now (urgent): "About here: Left now onto Darnestown Road." -> said
   829 s           note: "GPS is weak: turn cues paused."

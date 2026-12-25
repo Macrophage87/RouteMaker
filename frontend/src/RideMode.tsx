@@ -140,13 +140,8 @@ import {
   REPLAN_STILL_WAITING,
   crossArrow,
   nextAction,
-  planAfterEnd,
   replanKept,
-  loopShapePoint,
-  shapesHome,
   endsOnStart,
-  viaOnLine,
-  legFocusOf,
   nextStopShown,
   ADVANCE_MIN_M,
   viaSkippedNote,
@@ -171,9 +166,7 @@ import {
   TURN_BACK,
   wayRidden,
   compassWord,
-  whereAmI,
   withoutFullStop,
-  whereAmIShown,
   arrivedShown,
   snap,
   heldProgressM,
@@ -188,8 +181,10 @@ import {
   ARRIVED_SAID,
   OFF_ROUTE_KEPT_SAID,
 } from "./lib/navigate.ts";
+import { planAfterEnd, loopShapePoint, shapesHome, viaOnLine } from "./lib/replanning.ts";
+import { whereAmI, whereAmIShown } from "./lib/whereAmI.ts";
 import { type EstimateGround, estimateStep, weakNoteAfterMs } from "./lib/estimate.ts";
-import { leftNearStop, lingerStep, nearStopsStep, type Linger } from "./lib/nearStops.ts";
+import { legFocusOf, leftNearStop, lingerStep, nearStopsStep, type Linger } from "./lib/nearStops.ts";
 import { replanFromM, skippableVia, viaSkipLimitS, viaSkipWorth, UTURN_START, type UTurnState, uturnAheadOnly, uturnStep, setsOffBack, withUTurn, ReplanGate, replanHeld } from "./lib/replanning.ts";
 import { IconArt, useIconStyle } from "./app/iconArt.tsx";
 import { statsPause, statsStart, statsStep, withClosedStretch, type RideStats } from "./lib/rideStats.ts";
@@ -974,7 +969,7 @@ export function RideMode({
   onView: (view: RideView) => void;
   /** A Detour row's Show on map: the map frames the place and the rider (following is off until Where am I? or 30 s idle). */
   onShowPlace?: (point: LonLat) => void;
-  /** End ride: with the plan the ride leaves (part way, from here; lib/navigate.ts planAfterEnd) and the ride's figures. */
+  /** End ride: with the plan the ride leaves (part way, from here; lib/replanning.ts planAfterEnd) and the ride's figures. */
   /**
    * `docked`: a Rebalance Ride's drop-off, chosen at the pick-up dock (lib/rebalanceDock.ts), with the ride to it as it
    * stands, so Keep riding carries on to it.
@@ -1163,7 +1158,7 @@ export function RideMode({
   // every request of the ride on the leg's plain ride type (rideTrip.ts legDials).
   const legBike = useRef(shareBikeOf(plannedRoute, dials)).current;
   // The ride is a loop (Make it a loop, or points that end on the start), and stays one through its re-plans, whose
-  // points end on the start but begin at the rider (lib/navigate.ts loopShapePoint; lib/rejoin.ts rejoinsFirst).
+  // points end on the start but begin at the rider (lib/replanning.ts loopShapePoint; lib/rejoin.ts rejoinsFirst).
   // Resumed after a re-plan, the kept points no longer end where they begin: the kept flag says it (the hunt, round 2, R2-4).
   const loopRide = useRef(plannedLoop || endsOnStart(plannedPoints) || replans?.loopRide === true).current;
   // A Calmer or Flatter press under way: its re-plan's ticket, the route before it, and how it came out.
@@ -1199,9 +1194,9 @@ export function RideMode({
     if (onFoot) return onFoot;
     // A stop's own name (2026-10-24) is said and shown with its number, the plan's number after a re-route too.
     // The route's notes (lib/routeNotes.ts), said and shown as the rider reaches them (Stephen 2026-11-10).
-    const built = rideModel(r, viaIndices(points, VIA_MARKS.isVia), stopNames(points, VIA_MARKS.nameOf, VIA_MARKS.isVia, plan.current.loop), stopNumbers(points), PAGE_NOTES.list);
+    const built = rideModel(r, viaIndices(points, VIA_MARKS.isVia), stopNames(points, VIA_MARKS.nameOf, VIA_MARKS.isVia, plan.current.loop), stopNumbers(points), PAGE_NOTES.list, loopRide && !trip);
     // The line ends at a dock, a station or a stop, not the destination: its card says which.
-    if (trip?.ends) built.cues = built.cues.map((c) => (c.kind === "end" ? { ...c, text: trip.ends!, side: undefined, card: undefined, ...(trip.shareBike ? { farSide: undefined, dock: true } : {}) } : c));
+    if (trip?.ends) built.cues = built.cues.map((c) => (c.kind === "end" ? { ...c, text: trip.ends!, side: undefined, card: undefined, home: undefined, ...(trip.shareBike ? { farSide: undefined, dock: true } : {}) } : c));
     return r === uturnRoute.current ? withUTurn(built) : built;
   };
   const model = useMemo(() => modelOf(route, plan.current.points), [route]);
@@ -1235,6 +1230,7 @@ export function RideMode({
             stopNames(plan.current.points, VIA_MARKS.nameOf, VIA_MARKS.isVia, plan.current.loop),
             stopNumbers(plan.current.points),
             PAGE_NOTES.list,
+            loopRide && !trip,
           )
         : null,
     [other],
@@ -1826,7 +1822,7 @@ export function RideMode({
       // Make next's order, or Undo's (orderDue): the points it holds in its sequence. Not for a restart (its own picks).
       const order = done ? null : orderDue.current;
       const keptLeft = order ? inOrder(keptBack, order) : keptBack;
-      // A loop's way home keeps to the loop (lib/navigate.ts loopShapePoint): through the middle of what was planned for
+      // A loop's way home keeps to the loop (lib/replanning.ts loopShapePoint): through the middle of what was planned for
       // it, a via point, so the re-plan to the start is not the way out again. Only the end left ahead, and not for a
       // detour or a restart; left out again as a via point is, where it costs more than VIA_SKIP_EXTRA_S (below).
       // Not before an end that ends a drawn leg: that leg would run straight from the shape point (shapesHome, R2-8).
