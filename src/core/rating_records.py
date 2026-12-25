@@ -2,17 +2,18 @@
 
 Cities, counties and some states publish speeds, lanes and counts whose terms do not let the map
 carry them. The raters may still read them as research, so they are joined to `rating_export`'s
-output, away from the map: nothing here is written to a table, a popup or the data release.
+output: files in, files out, no table.
 
 A records file is one JSON object a line: `source`, where it is (`line`, [[lon, lat], ...], or
 `point`), and any of `speed_mph`, `lanes` (words), `count` (a day), `year`, `one_direction` and
 `street`.
 
-- A `line` is a way's record where it runs along the way's middle.
+- A `line` is a way's record where it runs along the way's middle, unless another road is
+  `CLOSER_M` nearer to it there (a highway beside its frontage road).
 - A `point` belongs to the nearest road within `POINT_M`, by its street's name where it has one.
   Without one it is dropped if two streets are that near: a count at a corner could be either's.
 
-A group whose ways have different records is split, since a rater gives a group one level.
+A group whose ways have different line records is split, since a rater gives a group one level.
 """
 
 from __future__ import annotations
@@ -27,9 +28,9 @@ from pathlib import Path
 import numpy as np
 import shapely
 
-from .rating_export import GROUPS, WAYS, Refused, _dump, _Group, band
+from .rating_export import GROUPS, OTHERS, WAYS, Refused, _dump, _Group, band
 
-LINE_M, POINT_M, TURN_DEG = 15.0, 25.0, 25.0
+LINE_M, POINT_M, CLOSER_M, TURN_DEG = 15.0, 25.0, 5.0, 25.0
 CHUNK = 200_000
 # Not the roadway itself: a record of the street is not theirs.
 NOT_ROADS = frozenset(
@@ -39,9 +40,10 @@ _KIND = {
     "STREET": "ST", "AVENUE": "AVE", "AV": "AVE", "ROAD": "RD", "DRIVE": "DR", "LANE": "LN",
     "BOULEVARD": "BLVD", "PLACE": "PL", "COURT": "CT", "PARKWAY": "PKWY", "HIGHWAY": "HWY",
     "PIKE": "PIKE", "TURNPIKE": "TPKE", "TERRACE": "TER", "CIRCLE": "CIR", "NORTH": "N",
-    "SOUTH": "S", "EAST": "E", "WEST": "W", "SAINT": "ST",
+    "SOUTH": "S", "EAST": "E", "WEST": "W", "NORTHEAST": "NE", "NORTHWEST": "NW", "SOUTHEAST": "SE",
+    "SOUTHWEST": "SW", "SAINT": "ST", "MOUNT": "MT", "FORT": "FT",
 }  # fmt: skip
-_PLAIN = frozenset(_KIND.values()) | {"WAY"}
+_PLAIN = (frozenset(_KIND.values()) | {"WAY"}) - {"MT", "FT"}
 
 
 def _words(name: str) -> frozenset[str]:
@@ -82,6 +84,11 @@ def _bearing(lines: np.ndarray, at: np.ndarray) -> np.ndarray:
     return np.degrees(np.arctan2(dy, dx)) % 180
 
 
+def _turn(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    turn = np.abs(a - b)
+    return np.minimum(turn, 180 - turn)
+
+
 class Records:
     def __init__(self, files: Sequence[Path]) -> None:
         self.said: list[dict] = []  # each different statement once
@@ -92,10 +99,12 @@ class Records:
         for path in files:
             opener = gzip.open if path.suffix == ".gz" else open
             with opener(path, "rt", encoding="utf-8") as lines:
-                for text in lines:
-                    row = json.loads(text)
+                for number, text in enumerate(lines, 1):
+                    row = {k: v for k, v in json.loads(text).items() if v is not None}
                     kind = "line" if "line" in row else "point"
-                    where, street = row.pop(kind), row.pop("street", None)
+                    where, street = row.pop(kind, None), row.get("street")
+                    if not where or "source" not in row or (kind == "line" and len(where) < 2):
+                        raise Refused(f"{path}, line {number}: no source, or no line or point")
                     if kind == "point":
                         shapes[kind].append(shapely.Point(_metres([where])[0]))
                         self.streets.append(street)
@@ -113,22 +122,33 @@ class Records:
         self.line_tree = shapely.STRtree(self.lines)
         self.point_tree = shapely.STRtree(self.points)
 
-    def along(self, ways: np.ndarray) -> list[tuple[int, ...]]:
+    def along(self, ways: np.ndarray, roads: shapely.STRtree) -> list[tuple[int, ...]]:
         """For each way, the statements of the lines along its middle: the nearest of each
-        source and kind of fact."""
+        source and kind of fact, where no other road is plainly nearer to the line."""
         half = shapely.length(ways) / 2
         middle = shapely.line_interpolate_point(ways, half)
         w, r = self.line_tree.query(middle, predicate="dwithin", distance=LINE_M)
         there = shapely.line_locate_point(self.lines[r], middle[w])
-        turn = np.abs(_bearing(ways[w], half[w]) - _bearing(self.lines[r], there))
+        heading = _bearing(self.lines[r], there)
+        along = _turn(_bearing(ways[w], half[w]), heading) <= TURN_DEG
+        w, r, there, heading = w[along], r[along], there[along], heading[along]
         near = shapely.distance(self.lines[r], middle[w])
+        at = shapely.line_interpolate_point(self.lines[r], there)
+        i, o = roads.query(at, predicate="dwithin", distance=LINE_M)
+        other = roads.geometries[o]
+        nearer = shapely.distance(other, at[i]) < near[i] - CLOSER_M
+        i, other = i[nearer], other[nearer]
+        theirs = _bearing(other, shapely.line_locate_point(other, at[i]))
+        lost = set(i[_turn(theirs, heading[i]) <= TURN_DEG].tolist())
         best: list[dict] = [{} for _ in ways]
-        for i in np.flatnonzero(np.minimum(turn, 180 - turn) <= TURN_DEG):
-            says = self.line_says[r[i]]
+        for k in range(len(w)):
+            if k in lost:
+                continue
+            says = self.line_says[r[k]]
             row = self.said[says]
             what = (row["source"], "count" in row, "speed_mph" in row, "lanes" in row)
-            if what not in best[w[i]] or (near[i], says) < best[w[i]][what]:
-                best[w[i]][what] = (near[i], says)
+            if what not in best[w[k]] or (near[k], says) < best[w[k]][what]:
+                best[w[k]][what] = (near[k], says)
         return [tuple(sorted(s for _, s in found.values())) for found in best]
 
 
@@ -138,29 +158,25 @@ def _read(path: Path) -> Iterator[dict]:
 
 
 def _alike(row: dict) -> str:
-    """What of a statement splits a group: a count's year and last digits do not."""
-    row = {k: v for k, v in row.items() if k != "year"}
+    """What of a statement splits a group: a count's year and last digits do not, nor a name."""
+    row = {k: v for k, v in row.items() if k not in ("year", "street")}
     return _dump(row | {"count": band(row["count"])} if "count" in row else row)
 
 
-def _summed(rows: Counter[str], ways: int) -> list[dict]:
-    """A group's statements, one a source: `ways` where only some of its ways have them."""
-    found = []
-    by_source: dict[str, list[tuple[dict, int]]] = defaultdict(list)
-    for text, n in rows.items():
+def _summed(said: dict[str, set[int]], ways: int) -> list[dict]:
+    """A group's statements, one a source: `on_ways` where only some of its ways have them."""
+    by_source: dict[str, list[str]] = defaultdict(list)
+    for text in said:
         row = json.loads(text)
-        by_source[_dump({k: v for k, v in row.items() if k not in ("count", "year")})].append(
-            (row, n)
-        )
-    for shared, said in sorted(by_source.items()):
-        row = json.loads(shared)
-        counts = sorted(r["count"] for r, _ in said if "count" in r)
-        years = sorted(r["year"] for r, _ in said if "year" in r)
-        if counts:
-            row["count_per_day"] = [counts[0], counts[-1]] if counts[0] < counts[-1] else counts[0]
-        if years:
-            row["years"] = [years[0], years[-1]] if years[0] < years[-1] else years[0]
-        having = sum(n for _, n in said)
+        by_source[_dump({k: v for k, v in row.items() if k not in ("count", "year")})].append(text)
+    found = []
+    for shared, texts in sorted(by_source.items()):
+        row, rows = json.loads(shared), [json.loads(text) for text in texts]
+        for name, key in (("count_per_day", "count"), ("years", "year")):
+            values = sorted(r[key] for r in rows if key in r)
+            if values:
+                row[name] = [values[0], values[-1]] if values[0] < values[-1] else values[0]
+        having = len(set().union(*(said[text] for text in texts)))
         if having < ways:
             row["on_ways"] = having
         found.append(row)
@@ -173,48 +189,51 @@ def add(folder: Path, files: Sequence[Path], out: Path, say: Callable[[str], Non
         raise Refused("write to another folder: these two lists are the map's own")
     records = Records(files)
     say(f"  {len(records.lines):,} lines and {len(records.points):,} points read")
-    found: dict[int, tuple[int, ...]] = {}  # way -> statements
-    near: dict[int, list] = defaultdict(list)  # point -> (metres, way, its street's words)
-    chunk: list[tuple[int, object, str]] = []
-
-    def match() -> None:
-        lines = np.array([line for _, line, _ in chunk])
-        for (way, _, _), says in zip(chunk, records.along(lines), strict=True):
-            if says:
-                found[way] = says
-        i, p = records.point_tree.query(lines, predicate="dwithin", distance=POINT_M)
-        for k, point, metres in zip(
-            i, p, shapely.distance(lines[i], records.points[p]), strict=True
-        ):
-            near[int(point)].append((float(metres), chunk[k][0], chunk[k][2]))
-        chunk.clear()
-
+    others = folder / OTHERS
+    if not others.is_file():
+        raise Refused(f"no {others}: made by an older rating_export")
+    # Every road, those not to rate too: a record is theirs where they are nearer to it.
+    ids: list[int | None] = []
+    names: list[frozenset[frozenset[str]]] = []
+    shapes = []
     seen = 0
-    for row in _read(folder / WAYS):
-        seen += 1
-        if row["facts"].get("path") or row["tags"].get("highway") in NOT_ROADS:
-            continue
-        if "line" not in row:
-            raise Refused(f"{folder / WAYS} has no lines: made by an older rating_export")
-        points = decode(row["line"])
-        if len(points) > 1:
-            names = "|".join(row["tags"][k] for k in ("name", "ref") if k in row["tags"])
-            chunk.append((row["osm_way_id"], shapely.LineString(_metres(points)), names))
-        if len(chunk) >= CHUNK:
-            match()
-    if chunk:
-        match()
+    for name in (WAYS, OTHERS):
+        for row in _read(folder / name):
+            seen += name == WAYS
+            tags = row["tags"]
+            if row.get("facts", {}).get("path") or tags.get("highway") in NOT_ROADS:
+                continue
+            points = decode(row["line"])
+            if len(points) > 1:
+                ids.append(row.get("osm_way_id"))
+                called = f"{tags.get('name', '')};{tags.get('ref', '')}".split(";")
+                names.append(frozenset(_words(n) for n in called if n.strip()))
+                shapes.append(shapely.LineString(_metres(points)))
+    lines, roads = np.array(shapes), shapely.STRtree(shapes)
+    to_rate = sum(way is not None for way in ids)  # they come first
+    found: dict[int, tuple[int, ...]] = {}  # way -> statements
+    for start in range(0, to_rate, CHUNK):
+        chunk = lines[start : min(start + CHUNK, to_rate)]
+        for n, says in enumerate(records.along(chunk, roads), start):
+            if says:
+                found[ids[n]] = says
 
+    near: dict[int, list[tuple[float, int]]] = defaultdict(list)  # point -> (metres, road)
+    if len(records.points):
+        p, n = roads.query(records.points, predicate="dwithin", distance=POINT_M)
+        away = shapely.distance(records.points[p], lines[n])
+        for point, road, metres in zip(p.tolist(), n.tolist(), away.tolist(), strict=True):
+            near[point].append((metres, road))
     at_points: dict[int, list[int]] = defaultdict(list)
-    for point, roads in near.items():
+    for point, there in near.items():
         street = records.streets[point]
-        named = [(m, way, {_words(n) for n in names.split("|") if n}) for m, way, names in roads]
         if street:
-            named = [r for r in named if _words(street) in r[2]]
-        elif len({frozenset(r[2]) for r in named}) > 1:
+            there = [(m, n) for m, n in there if _words(street) in names[n]]
+        elif len({names[n] for _, n in there}) > 1:
             continue
-        if named:
-            at_points[min(named, key=lambda r: r[:2])[1]].append(records.point_says[point])
+        way = ids[min(there)[1]] if there else None
+        if way is not None:
+            at_points[way].append(records.point_says[point])
 
     # A group is split by what the lines say; its ways with none stay with the most common.
     says = [_alike(row) for row in records.said]
@@ -226,7 +245,7 @@ def add(folder: Path, files: Sequence[Path], out: Path, say: Callable[[str], Non
 
     out.mkdir(parents=True, exist_ok=True)
     parts = {name: out / f"{name}.part" for name in (WAYS, GROUPS)}
-    split: dict[str, tuple[_Group, Counter]] = {}
+    split: dict[str, tuple[_Group, dict[str, set[int]]]] = {}
     with_records = 0
     try:
         with gzip.open(parts[WAYS], "wt", encoding="utf-8") as lines:
@@ -237,14 +256,15 @@ def add(folder: Path, files: Sequence[Path], out: Path, say: Callable[[str], Non
                 n = kind.index(tuple(sorted(says[s] for s in mine))) if mine else 0
                 name = f"{group}.{n + 1}" if len(kind) > 1 else group
                 if name not in split:
-                    split[name] = (_Group(name, row["lon"], row["lat"]), Counter())
+                    split[name] = (_Group(name, row["lon"], row["lat"]), defaultdict(set))
                 new, said = split[name]
                 new.add(
                     way, row["length_m"], row.get("count"), row.get("count_estimate"),
                     row.get("homes_per_sq_mi"), row.get("jobs_per_sq_mi"),
                 )  # fmt: skip
                 mine = [records.said[s] for s in (*mine, *at_points.get(way, ()))]
-                said.update(_dump(r) for r in mine)
+                for statement in mine:
+                    said[_dump(statement)].add(way)
                 with_records += bool(mine)
                 row = row | {"group": name}
                 if mine:

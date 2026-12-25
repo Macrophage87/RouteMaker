@@ -100,6 +100,10 @@ def test_the_roads_to_rate_are_grouped_with_their_facts_and_the_rest_counted(new
     ways = {w["osm_way_id"]: w for w in lines(tmp_path / "out" / "ways-to-rate.jsonl.gz")}
     groups = {g["group"]: g for g in lines(tmp_path / "out" / "groups-to-rate.jsonl.gz")}
     assert sorted(ways) == [10, 11, 12, 13, 14]
+    others = lines(tmp_path / "out" / "other-roads.jsonl.gz")
+    assert [o["tags"] for o in others] == [{"highway": "service"}] * 2, (
+        "the ways left out, 20 and 21"
+    )
     assert ways[10]["group"] == ways[11]["group"], "one road, alike, near each other"
     assert len({w["group"] for w in ways.values()}) == 4 == len(groups)
     assert ways[10]["pieces"] == 2 and 118 < ways[10]["length_m"] < 122
@@ -129,7 +133,7 @@ def test_the_roads_to_rate_are_grouped_with_their_facts_and_the_rest_counted(new
 def test_a_rater_is_never_told_a_level_or_a_rating(new_area, tmp_path):
     run(*new_area, tmp_path / "out")
 
-    for name in ("ways-to-rate.jsonl.gz", "groups-to-rate.jsonl.gz"):
+    for name in ("ways-to-rate.jsonl.gz", "other-roads.jsonl.gz", "groups-to-rate.jsonl.gz"):
         text = gzip.open(tmp_path / "out" / name, "rt").read()
         assert "SECRET" not in text
         for word in ("stress", "tier", "level", "rating", "adjustment"):

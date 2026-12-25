@@ -3,14 +3,14 @@
     python manage.py rating_records --to-rate <rating_export's folder> \\
         --records <file.jsonl.gz> [--records ...] --out <another folder>
 
-For records whose terms keep them off the map (`core.rating_records` says how they are matched).
-Reads files and writes files: no database, and nothing reaches the map or the data release.
+For records whose terms keep them off the map. `core.rating_records` says how they are matched.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from core import rating_export, rating_records
@@ -29,6 +29,8 @@ class Command(BaseCommand):
         for path in wanted:
             if not path.is_file():
                 raise CommandError(f"no such file: {path}")
+        if out.resolve().is_relative_to(Path(settings.BASE_DIR).resolve()):
+            raise CommandError(f"{out} is in the repository, which is public: write elsewhere")
         try:
             n = rating_records.add(to_rate, records, out, say=self.stdout.write)
         except rating_export.Refused as error:

@@ -11818,25 +11818,24 @@ the carry-on commands it prints.
 
 **To rate** (`--rate-areas`), in `out/`: `groups-to-rate.jsonl.gz` and `ways-to-rate.jsonl.gz`, the
 roads with the facts the raters' brief asks for and no level (`rating_export`;
-`src/core/rating_export.py` says what is in them), `to-rate-summary.json` (count the areas there),
+`src/core/rating_export.py` says what is in them), `other-roads.jsonl.gz` (the roads left out), `to-rate-summary.json` (count the areas there),
 and `junctions-to-rate.jsonl.gz` with `junction-nodes.tsv` (`junction_export --unrated`). A failure
 is a warning, on the box and again here at the end with the missing files named, and the map still
 arrives; until another run uses the box, the roads can be written there again by hand with
 `--schema staging`.
 
 **Records only the raters see.** Agency files whose terms keep them off the map (the owner,
-2026-12-25: "research for rating not distribution") are set beside the roads after the run, on any
-machine with the two lists. No database is needed, and nothing goes back to the map:
+2026-12-25: "research for rating not distribution") are joined to the lists after the run. Files
+only, no database:
 
 ```sh
 python manage.py rating_records --to-rate <the run's out/> --records <file.jsonl.gz> --out <folder>
 ```
 
-Rate from `<folder>`: a group whose ways have different records is split there, so its ids are not
-those in `out/`. `core/rating_records.py` gives the file's format and how a record finds its road.
-The records files and the ratings' working folders stay private. Before a city's or county's speeds
-go in, compare them with the state's posted ones on the same roads: many are the driving speeds its
-911 center uses, not limits (of 45 files on 2026-12-25, 18 agreed on 70% or more and were kept).
+Rate from `<folder>`, not `out/`: groups whose records differ are split, so ids change.
+`core/rating_records.py` has the file format. Keep the records and the ratings' working folders
+private. Before adding a city's or county's speeds, compare them with the state's posted ones: many
+are 911 driving speeds, not limits (on 2026-12-25 the files kept agreed on 70% or more).
 
 ### Topo lines and place search on the box
 

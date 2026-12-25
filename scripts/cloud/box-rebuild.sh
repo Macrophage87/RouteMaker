@@ -2053,7 +2053,7 @@ after_to_rate() {
 	compose exec -T rebuild ./manage.py junction_export --unrated --area "$rate_areas" \
 		--pbf /data/extracts/source.osm.pbf --out /data/rebuild/to-rate/junctions </dev/null ||
 		{ $SUDO rm -rf "$data_root/rebuild/to-rate/junctions"; after_warn "junctions to rate" "junction_export failed (its message is above)"; }
-	for f in ways-to-rate.jsonl.gz groups-to-rate.jsonl.gz to-rate-summary.json \
+	for f in ways-to-rate.jsonl.gz other-roads.jsonl.gz groups-to-rate.jsonl.gz to-rate-summary.json \
 		junctions/items.jsonl.gz junctions/junction-nodes.tsv; do
 		$SUDO test -s "$data_root/rebuild/to-rate/$f" || continue
 		case "$f" in

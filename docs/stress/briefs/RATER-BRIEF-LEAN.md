@@ -169,11 +169,11 @@ the load is added (docs/stress/overrides.md, `walkers`).
   rated from the section above; never copy the road's level onto it.
 - A lane figure in agency data is usually per direction and a map `lanes` tag is usually the total.
   A count is the whole road, both directions, including on a divided road.
-- `agency_records` are a state's, county's or city's own figures that the map may not carry. Weigh
-  them like other agency data, and name the agency in `evidence`. In `why`, which the public reads,
-  say what they mean in words ("steady traffic by the city's own count") and leave their figures
-  out. On small streets their speed is often just the legal default, and their counts can be old
-  (`years`) or of one direction only. `on_ways` says how many of the group's ways have the record.
+- `agency_records` are an agency's own figures that may not be published. Weigh them like other
+  agency data, but never write their figures in any output field: name the agency in `evidence`, and
+  in `why` use words ("steady traffic by the city's count"). On small streets their speed is often
+  the legal default; counts can be old (`years`) or of one direction only. A `street` that is not
+  this road's means the record may be another road's. `on_ways`: how many of the group's ways have it.
 - With no speed given, do not assume the legal maximum in the country. Judge from the road's shape
   and role.
 - The town or country flag can be wrong. Go with what is on the ground when speed, homes and

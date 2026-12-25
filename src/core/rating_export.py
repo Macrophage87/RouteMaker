@@ -8,6 +8,8 @@ from. The two are read side by side in way order, so memory holds the groups and
 
 - `ways-to-rate.jsonl.gz`: one way a line, with the group it is rated in and the `line` of its
   longest piece (an encoded polyline), for `core.rating_records` to set agency records beside.
+- `other-roads.jsonl.gz`: the `line` and names of the ways left out (closed to bikes, rated), so
+  that a highway's record is not taken for the street's beside it.
 - `groups-to-rate.jsonl.gz`: one group a line, the ways that share a name, a class, the tags and
   every fact within a tenth of a degree (0.03 without a name), as the 2026-12-24 sweep grouped
   them. Counts and estimates go in bands (`band`); a group says its counts' least, middle and
@@ -37,6 +39,7 @@ from routemaker import coverage
 from . import segment_info as si
 
 WAYS, GROUPS, SUMMARY = "ways-to-rate.jsonl.gz", "groups-to-rate.jsonl.gz", "to-rate-summary.json"
+OTHERS = "other-roads.jsonl.gz"
 METRES_PER_MILE = 1609.344
 
 # The tags the raters were given in the region sweep (2026-11), and later sweeps' additions.
@@ -235,13 +238,14 @@ def export(
     metres: Counter[str] = Counter()
     groups: dict[str, _Group] = {}
     untagged = 0
-    parts = {name: out / f"{name}.part" for name in (WAYS, GROUPS, SUMMARY)}
+    parts = {name: out / f"{name}.part" for name in (WAYS, OTHERS, GROUPS, SUMMARY)}
     tagged = _tagged(pbf)
     at, tags = 0, {}
     try:
         with (
             contextlib.closing(_pieces(schema, boxes)) as rows,
             gzip.open(parts[WAYS], "wt", encoding="utf-8") as lines,
+            gzip.open(parts[OTHERS], "wt", encoding="utf-8") as others,
         ):
             for seen, pieces in enumerate(_ways(rows), 1):
                 if seen % 1_000_000 == 0:
@@ -251,16 +255,16 @@ def export(
                     continue
                 count = counts[area]
                 count["on_map"] += 1
-                if any(p["stress_adjustment_id"] for p in pieces):
-                    count["already_rated"] += 1
-                    continue
                 row = max(pieces, key=lambda p: float(p["length_m"] or 0.0))
-                if row["map_class"] == "barred":
-                    count["closed_to_bikes"] += 1
-                    continue
                 while at < way:
                     at, tags = next(tagged, (1 << 63, {}))
                 mine = tags if at == way else {}
+                rated = any(p["stress_adjustment_id"] for p in pieces)
+                if rated or row["map_class"] == "barred":
+                    count["already_rated" if rated else "closed_to_bikes"] += 1
+                    names = {k: v for k, v in mine.items() if k in ("highway", "name", "ref")}
+                    others.write(_dump({"tags": names, "line": row["line"]}) + "\n")
+                    continue
                 untagged += at != way
                 known = facts(row, mine)
                 name = mine.get("name") or mine.get("ref")

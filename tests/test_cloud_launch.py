@@ -2253,6 +2253,7 @@ def test_no_import_leaves_the_result_in_the_bucket(fake) -> None:
 
 TO_RATE = (
     "ways-to-rate.jsonl.gz",
+    "other-roads.jsonl.gz",
     "groups-to-rate.jsonl.gz",
     "to-rate-summary.json",
     "junctions-to-rate.jsonl.gz",

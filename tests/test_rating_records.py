@@ -6,11 +6,13 @@ from __future__ import annotations
 import gzip
 import json
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
+REPO = Path(__file__).resolve().parents[1]
 LON, LAT = -74.0, 40.7
 STEP = 0.001  # about 84 m east
 
@@ -45,7 +47,7 @@ def way(number, line, group="G0000001", name="Main Street", highway="tertiary", 
 
 @pytest.fixture
 def rate(tmp_path):
-    def run(ways: list[dict], records: list[dict], out="out"):
+    def run(ways: list[dict], records: list[dict], out="out", others=()):
         folder = tmp_path / "to-rate"
         folder.mkdir(exist_ok=True)
         groups = {}
@@ -53,6 +55,7 @@ def rate(tmp_path):
             groups.setdefault(w["group"], {k: w[k] for k in ("group", "area", "facts", "tags")})
         write(folder / "ways-to-rate.jsonl.gz", ways)
         write(folder / "groups-to-rate.jsonl.gz", groups.values())
+        write(folder / "other-roads.jsonl.gz", others)
         write(tmp_path / "records.jsonl.gz", records)
         said = StringIO()
         call_command(
@@ -129,6 +132,48 @@ def test_a_count_at_a_point_goes_to_its_own_street(rate):
     assert [r["source"] for r in ways[2]["agency_records"]] == ["B"]
 
 
+def test_a_highways_record_is_not_the_streets_beside_it(rate):
+    highway = {"tags": {"highway": "motorway", "ref": "I 278"}, "line": encoded(east(0, 0.0001))}
+    ways, _, _ = rate(
+        [way(1, east(0), name="3rd Avenue"), way(2, east(3))],
+        [
+            {"source": "State", "line": east(0, 0.0001), "count": 150_000},
+            {"source": "City", "point": [LON + STEP / 2, LAT + 0.0002], "count": 150_000},
+            {"source": "State", "line": east(0, 0.00002), "count": 9000, "street": "3 AVE"},
+        ],
+        others=[highway],
+    )
+    assert ways[1]["agency_records"] == [{"source": "State", "count": 9000, "street": "3 AVE"}]
+
+
+def test_on_ways_counts_ways_and_not_their_counts(rate):
+    at = [[LON + STEP * x, LAT] for x in (0.3, 0.5, 0.7)]
+    _, groups, _ = rate(
+        [way(n, east(n)) for n in range(3)],
+        [{"source": "C", "point": p, "count": 300 + n} for n, p in enumerate(at)],
+    )
+    assert groups[0]["agency_records"] == [
+        {"source": "C", "count_per_day": [300, 302], "on_ways": 1}
+    ]
+
+
+@pytest.mark.parametrize(
+    "ours, theirs",
+    [("14th Street Northwest", "14TH ST NW"), ("Mount Vernon Avenue", "MT VERNON AV")],
+)
+def test_a_street_is_known_by_its_agencys_spelling(rate, ours, theirs):
+    record = {"source": "City", "point": east(0)[0], "street": theirs, "count": 500}
+    ways, _, _ = rate([way(1, east(0), name=ours)], [record])
+    assert ways[1]["agency_records"]
+
+
+def test_a_road_of_two_numbers_is_known_by_either(rate):
+    row = way(1, east(0))
+    row["tags"]["ref"] = "US 1;US 9"
+    record = {"source": "City", "point": east(0)[0], "street": "US 9", "count": 500}
+    assert rate([row], [record])[0][1]["agency_records"]
+
+
 def test_counts_near_alike_are_one_statement_with_their_range(rate):
     _, groups, _ = rate(
         [way(1, east(0)), way(2, east(1))],
@@ -144,11 +189,15 @@ def test_counts_near_alike_are_one_statement_with_their_range(rate):
 
 
 @pytest.mark.parametrize(
-    "change, out, why",
-    [({"line": None}, "out", "no lines"), ({}, "to-rate", "another folder")],
+    "line, out, why",
+    [
+        (east(0), "to-rate", "another folder"),
+        (east(0), REPO / "rated", "which is public"),
+        (east(0)[:1], "out", "line 1: no source, or no line"),
+    ],
 )
-def test_it_refuses_and_leaves_nothing(rate, tmp_path, change, out, why):
-    row = {k: v for k, v in (way(1, east(0)) | change).items() if v is not None}
+def test_it_refuses_and_leaves_nothing(rate, tmp_path, line, out, why):
     with pytest.raises(CommandError, match=why):
-        rate([row], [{"source": "City", "line": east(0), "speed_mph": 25}], out)
+        rate([way(1, east(0))], [{"source": "City", "line": line, "speed_mph": 25}], out)
+    assert not (REPO / "rated").exists()
     assert not list(tmp_path.glob("**/*.part")) and not list(tmp_path.glob("out/*"))
