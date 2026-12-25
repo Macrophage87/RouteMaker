@@ -213,9 +213,9 @@ COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <tr><th scope="row">Gravel</th><td>70</td><td>8%</td><td>Unpaved costs nothing extra</td><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails</td><td>Off-road</td></tr>
 <tr><th scope="row">Mountain Goat</th><td>40</td><td>Seeks climbs</td><td>Gravel is fine</td><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails</td><td>Off-road</td></tr>
 <tr><th scope="row">Mountain Bike</th><td>80</td><td>12%</td><td>Unpaved costs nothing extra</td><td>9.9 mph [16 km/h]; 6.2 mph [10 km/h] on singletrack</td><td>Mountain-bike trails</td></tr>
-<tr><th scope="row">Bikeshare</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard</td></tr>
-<tr><th scope="row">Rebalance Ride</th><td>80</td><td>4%</td><td>Avoids rough surfaces</td><td>As Bikeshare</td><td>Standard</td></tr>
-<tr><th scope="row">Own Bike + transit</th><td>70</td><td>8%; 12% with assist</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]; assist 15 mph [24 km/h]</td><td>Standard (e-bike with assist)</td></tr>
+<tr><th scope="row">Bikeshare</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard (e-bike for an e-bike)</td></tr>
+<tr><th scope="row">Rebalance Ride</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>As Bikeshare</td><td>Standard (e-bike for an e-bike)</td></tr>
+<tr><th scope="row">Own Bike + transit</th><td>70</td><td>8%; 12% on an e-bike</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]; e-bike 15 mph [24 km/h]</td><td>Standard (e-bike for an e-bike)</td></tr>
 <tr><th scope="row">Bikeshare + transit</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard (e-bike for an e-bike)</td></tr>
 <tr><th scope="row">Walk</th><td>Not used</td><td>Not used</td><td>Sidewalks, paths and crosswalks</td><td>3 mph [4.8 km/h], walking</td><td>Standard (on foot)</td></tr>
 <tr><th scope="row">Walk + transit</th><td>Not used</td><td>Not used</td><td>Sidewalks, paths and crosswalks</td><td>3 mph [4.8 km/h], walking</td><td>Standard (on foot)</td></tr>

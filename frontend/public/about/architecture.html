@@ -522,8 +522,9 @@ copying it. On test data shaped like the rebuild's, two steps' extra memory fell
 of every approved rating, hashed row by row and then in blocks of 10,000, is compared with the one taken when the
 inputs were sent, so a rating changed at home in between is not lost.</li>
 <li><strong>Checks that stop it.</strong> Before the swap, automatic checks fail the build if a reference busy
-street no longer rates LTS 4, if roads closed to the public (military, secured, works) open, if a rating rule is
-broken, or if the router tiles cannot be read back. Then a report of every rating that changed, totaled by county,
+street no longer rates LTS 4, if roads closed to the public (military, secured, works) open, if the router tiles
+cannot be read back, or if a rating rule is broken on more than a few roads. A few are put right by the same rule
+and listed in the build's report. Then a report of every rating that changed, totaled by county,
 is read by a person; that report has no automatic threshold.</li>
 <li><strong>Rollback.</strong> Two full map sets are kept: the live one and the one before it (our default), so a
 bad build can be put back.</li>
@@ -1246,8 +1247,8 @@ to do everything. Thousands of automated tests guard each release.</p>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA <span class="cite">(<a href="#ref-17" aria-label="Source 17">17</a>)</span> for everything outside the
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests</strong> (counted on this release's code): about 15,600 Python tests, run against a real PostGIS
-database, and about 6,000 front-end tests in some 550 files, run in Node. A browser check drives the app in Chromium
+<li><strong>Tests</strong> (counted on this release's code): about 15,700 Python tests, run against a real PostGIS
+database, and about 6,100 front-end tests in some 560 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a>)</span>. It reports;

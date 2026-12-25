@@ -18,6 +18,7 @@ type DataEvent = { sourceId?: string; tile?: unknown };
 /** The parts of a MapLibre map this uses. */
 export interface BlazeNamesMap {
   getZoom(): number;
+  getBounds(): { getWest(): number; getSouth(): number; getEast(): number; getNorth(): number };
   getLayer(id: string): unknown;
   getSource(id: string): unknown;
   setPaintProperty(id: string, name: string, value: never): unknown;
@@ -62,15 +63,26 @@ export function blazedNames(map: BlazeNamesMap): Record<string, string[]> {
   return out;
 }
 
+/** The stress tiles in view (their closest zoom, 14), as a key: a ride's map moves at every fix, mostly within the same ones. */
+function tilesInView(map: BlazeNamesMap): string {
+  const n = 2 ** 14;
+  const x = (lon: number) => Math.floor(((lon + 180) / 360) * n);
+  const y = (lat: number) => Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n);
+  const b = map.getBounds();
+  return [x(b.getWest()), y(b.getNorth()), x(b.getEast()), y(b.getSouth())].join();
+}
+
 /** Keep the base map's trail names in the blazes of the tiles on the map. Returns its stop. */
 export function syncBlazeNames(map: BlazeNamesMap): () => void {
   let applied = "{}";
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // Looked at again only once a tile has loaded or the map has moved.
+  // Looked at again only once a tile has loaded or the map has moved onto other tiles.
   let dirty = true;
+  let seen = "";
   const update = () => {
     if (!dirty || map.getZoom() < BASE_PATH_NAMES_MIN_ZOOM || !map.getLayer(BASE_PATH_NAMES_LAYER) || !map.getSource(STRESS_SOURCE_ID)) return;
     dirty = false;
+    seen = tilesInView(map);
     const names = blazedNames(map);
     const next = JSON.stringify(names);
     if (next === applied) return;
@@ -88,7 +100,7 @@ export function syncBlazeNames(map: BlazeNamesMap): () => void {
       update();
     }, SETTLE_MS);
   };
-  const onMove = () => void (dirty = true);
+  const onMove = () => void (dirty ||= tilesInView(map) !== seen);
   map.on("sourcedata", onData);
   map.on("moveend", onMove);
   map.on("idle", update);

@@ -136,7 +136,8 @@ this road or it's near one, then rate it higher." And: "Put the evidence in the 
 - **Undo**: `approved` is read-only in the admin, so a loaded row is deleted (audited),
   and a deliberate removal also takes the row out of the file in a reviewed commit, or
   the next load recreates it.
-- Rows take effect at the **next rebuild**. The routers keep what they were built with
+- Rows take effect at the **next rebuild**; `manage.py spot_fix` also puts a file's levels on the
+  live map at once (docs/OPERATIONS.md, "A mistake found in a finished map"). The routers keep what they were built with
   until then. Some files depend on others and must be loaded in order (the crossings
   install first, then the east-of-the-Anacostia file before the military reopenings);
   docs/OPERATIONS.md, "A deploy that changes the crossings fixture or loads access

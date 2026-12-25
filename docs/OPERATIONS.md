@@ -18,6 +18,7 @@ Contents:
 - [Intersection costs and the calm search: what to watch](#intersection-costs-and-the-calm-search-what-to-watch)
 - [The stress tiles](#the-stress-tiles)
 - [Change LTS: an instance admin's stress edits (OWNER-DECISIONS 441g, 441h, 460)](#change-lts-an-instance-admins-stress-edits-owner-decisions-441g-441h-460)
+- [A mistake found in a finished map: stop, or spot fix](#a-mistake-found-in-a-finished-map-stop-or-spot-fix)
 - [Rider suggestions (OWNER-DECISIONS 441h, 460.4, 460.5; HALF-STEP-EDITOR phase 4)](#rider-suggestions-owner-decisions-441h-4604-4605-half-step-editor-phase-4)
 - [Mass Ride hazards (FOLLOWUP-MASSRIDE-MAP part 3, OWNER-DECISIONS 325-327)](#mass-ride-hazards-followup-massride-map-part-3-owner-decisions-325-327)
 - [My Go (UI-CLEANUP, v0.5.0)](#my-go-ui-cleanup-v050)
@@ -1231,8 +1232,9 @@ route in a run of 8 mi (12.9 km) or more; at least
 `settings.REBUILD_LONG_TRAIL_FLOORS` rows, 6,000 and 2,200,
 must be on a long route and in a run of 2.5 mi (4.0 km) or more (about half
 of the 2026-10-03 build's 12,503 and 4,402); and no bridge may be
-left unjudged. If a later extract splits or replaces a sentinel way, move the
-sentinel; don't drop it.
+left unjudged. One sentinel off its mark while the other and the floors hold is listed in
+`spot-fixes.csv` and the build goes on ("Spot fixes" below). If a later extract splits or
+replaces a sentinel way, move the sentinel; don't drop it.
 
 Until a rebuild has promoted the columns the tiles keep every path and trail
 at z10-11, as before: the rule applies only to a live table that has all of
@@ -1410,7 +1412,8 @@ before that, until Montgomery Planning's LTS 4 for that road was accepted, 2026-
 be in a calm run of 2 mi or more; and at least `settings.REBUILD_CALM_RUN_FLOORS`
 rows, 15,000 path rows in a run of 0.25 mi and 1,200 road rows in a calm run of 2 mi
 (about half of the copy's 31,712 and 2,398), must exist. As with the long
-trails, if a later extract splits or replaces a sentinel way, move the sentinel;
+trails, a sentinel off its mark is listed, not refused, unless all three are off or a floor
+fails; and as there, if a later extract splits or replaces a sentinel way, move the sentinel;
 don't drop it.
 
 **Tiles, ETag and fallback.** `core.stress_tiles.level_for(z, optional)` returns
@@ -2059,13 +2062,14 @@ route that rides it, and the ranking prefers any route the router offers round i
 **Undo.** `POST /api/stress-edits/{id}/undo` puts the edit's `before` state back and reinstates
 the superseded row, for any instance admin, for 30 minutes (`stress_edits.UNDO_WINDOW`), and only
 while no later edit has touched the road and the table still holds the edit's `after` state. After
-that, make a new change. The full history is the **Stress edits** page of the admin (read only).
+that, make a new change. A spot fix is undone only with its undo file ("A mistake found in a
+finished map"). The full history is the **Stress edits** page of the admin (read only).
 
 **A rebuild or rollback that overlaps an edit.** The rebuild reads the approved, non-superseded
 override rows near its start and records the time (`RebuildContext.overrides_read_at`). Right
 after the swap, `promotion.perform_swap` calls `stress_edits.after_promotion`, which records that
 time for the new table and replays, in order, every edit made after it (from each edit's `after`
-state; idempotent), then bumps the generation. `promotion.rollback` calls `after_rollback`, which
+state, a spot fix worked out again for the new map; idempotent), then bumps the generation. `promotion.rollback` calls `after_rollback`, which
 replays every edit made after the older table read its overrides (every edit where it recorded
 none). Both log and never raise: a failure leaves the promotion standing, and the approved
 override rows are read by the next rebuild anyway. To do it by hand, or to look first:
@@ -2169,6 +2173,46 @@ piece's row has been replaced since. The API takes the stretch only as the edito
 `osm_way_ids` must be exactly a named stretch (else 400), with the stretch's own token from the
 stretch endpoint (`stretch.expected`; a change to any piece in between is a 409). A single piece's
 token and request are as before.
+
+## A mistake found in a finished map: stop, or spot fix
+
+| What is wrong | Do |
+|---|---|
+| Closed or private land open to bikes; a layer or area missing; graphs, elevation or Lua broken; rows absent; wrong levels on more than 500 ways (our default, unmeasured) | **Stop.** Keep the old map and build again |
+| Wrong levels on fewer ways | **Swap, then spot fix** on the machine serving the map |
+| Wrong names or traffic counts | **Swap.** They wait for the next build; spot fix a level a count made wrong |
+
+`spot_fix` loads an override file as `load_overrides` does and puts its levels on the live map.
+Run it dry first: it prints each road's old and new level and counts the ones that get CALMER.
+
+At home:
+
+```sh
+docker compose exec -T rebuild ./manage.py spot_fix - --actor <id> < FILE.json
+docker compose exec -T rebuild ./manage.py spot_fix - --actor <id> --confirm < FILE.json
+docker compose exec -T rebuild ./manage.py spot_fix /data/rebuild/spot-fix/<time>.json --undo --actor <id> --confirm
+```
+
+On the beta, in the worker (never the api, whose writable folder is served to the web):
+
+```sh
+scripts/beta/beta-compose.sh exec -T worker ./manage.py spot_fix - --actor <id> < FILE.json
+scripts/beta/beta-compose.sh exec -T worker ./manage.py spot_fix - --actor <id> --undo-file /data/backups/spot-fix-<date>.json --confirm < FILE.json
+scripts/beta/beta-compose.sh exec -T worker ./manage.py spot_fix /data/backups/spot-fix-<date>.json --undo --actor <id> --confirm
+```
+
+- **A road that already has a rating row:** add its old row under `retire` (docs/stress/overrides.md).
+- **Undo file:** it holds private reasons. Keep it out of the repository and delete it by hand
+  once the fix is settled. It is refused after a new map, or once one of its roads changed again.
+- **How long it lasts, at home:** swaps and rollbacks apply it again, worked out for that map.
+- **On the beta:** until the next data update, which brings home's rows. Load the same file at home
+  too. A map whose build began before that does not have it: run the fix again after the swap.
+- **Until the next build:** routes still price the road at its old level. Side paths, sidewalks,
+  zoomed-out marks, offline packs, climbs and intervals stay as built.
+- **Left alone, and said so:** sidewalks, ways not on the map, levels changed later, and floors
+  over a level the map does not keep. Their rows are loaded for the next build.
+- **Refused:** opening or closing a road (use `load_overrides`), taking a row off with none in its
+  place, and a road changed in the road panel (change it there).
 
 ## Rider suggestions (OWNER-DECISIONS 441h, 460.4, 460.5; HALF-STEP-EDITOR phase 4)
 
@@ -3954,11 +3998,29 @@ bicycle-closure read-back). Since v0.27.0 a road the owner called (the reference
 street, the owner's stretches and `fixtures/known-roads`) that comes out at another level is
 logged as `owner's call not met (listed for the raters)` and the build goes on (the owner,
 2026-11-14: "My calls were because the old metrics were way off. These aren't");
-`REBUILD_OWNER_CALLS_REFUSE=1` in `.env` refuses it instead. A stretch with no rows left
-refuses the build either way. A segment failure no longer costs the
+`REBUILD_OWNER_CALLS_REFUSE=1` in `.env` refuses it instead. Up to three known roads with no
+rows left are listed in `spot-fixes.csv`; more, or an owner's stretch or the reference street
+with none, refuse the build either way. A segment failure no longer costs the
 tile stage as well: job 8023's calm-run failure, found after the
 tiles in attempt 3, is found in attempt 1. An alert now says
 `rebuild failed at stage validate_segments` or `... validate_tiles`.
+
+**Spot fixes** (`pipeline.spot_fixes`; the owner, 2026-12-25). A build fixes or lists a minor
+discrepancy in `<DATA_ROOT>/rebuild/reports/spot-fixes.csv`. After a cloud build it is at home in
+`<DATA_ROOT>/rebuild/cloud-reports/<build>/reports/spot-fixes.csv`.
+
+| Check | A few | Still stops the build |
+| --- | --- | --- |
+| Rural road at LTS 1, no override row | fixed to LTS 2 | more than 25 ways |
+| Montgomery 5 below 4.5 (the county's own level or `moco-lts5` row, never the owner's row) | fixed to 4.5 | more than 25 ways, or any above 4.5 |
+| MDOT SHA ban the closure missed | closed | more than 25 ways, or a ban reopened later |
+| Long-trail and calm-run sentinels | listed | all of a layer's off, or a floor |
+| Known roads with no rows left | listed | more than 3, or all |
+| Zoo spur ways gone from the extract | listed | all gone, or the Rock Creek Trail closed |
+| Military, secured and works check ways gone | listed | a floor, or a present way open |
+
+A fix runs the classifier's own rule before the extracts and the table are written, and never
+lowers a level or opens a way. The 25 and the 3 are our defaults, unmeasured.
 
 Once VALIDATE_SEGMENTS has passed, the worker drops the classification's in-memory data
 (the ways and everything keyed by them), so the tile build has that memory on a small host;
@@ -4056,7 +4118,7 @@ jurisdiction table`) and inserts no border nodes, as it always did there.
   five variant extracts (`<DATA_ROOT>/rebuild/<variant>.osm.pbf`); the staging schema's
   segment and border-crossing row counts and a token that is also stored as a comment on
   the staging schema; the closure-probe list and the singletrack ways (so VALIDATE_TILES
-  never needs the 2.9 million ways in memory); the override report's text; and
+  never needs the 2.9 million ways in memory); the override report's text; the spot fixes; and
   `hash_seconds`.
 - **A per-graph checkpoint**, in each graph's own directory
   `<DATA_ROOT>/tiles/<variant>/<build id>/`: `build.log` (the captured log, which
@@ -7569,7 +7631,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   and a failed screen counts as a change. Then Claude Opus 5.5 (low effort, structured output
   `closure_agent.SCHEMA`) lists the closures that close one named way between two named places,
   or one bridge, boardwalk, underpass or ford on a trail at one named place (v0.33.1), with the
-  page's days. At most `CALLS_PER_DAY` (120) Opus asks a day, all pages together, about
+  page's days and whether winter is the whole reason (`winter`, v0.51.0). At most `CALLS_PER_DAY` (120) Opus asks a day, all pages together, about
   $0.04 each (estimated, unmeasured): our default, sized inside the owner's $200 a month of
   credits. The pages' last texts are kept in the agent's row for the screen's comparison.
 - **Placing.** `routemaker.osm_place.between` (shared with `scripts/park_alerts.py between`):
@@ -7588,8 +7650,8 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   not drawn. Its label names the structure ("Pimmit View Park bridge closed"). Known gaps, left
   out rather than guessed: a ford mapped as a node, an underpass where only the road above is
   tagged a bridge, and a structure far from the one search hit of a large park or long road.
-  Each page is read afresh once from v0.33.1 (`READ_AFRESH_FROM`), so notices read under the
-  old prompt are asked again; a page with more than `NEW_PER_PAGE` new closures then holds the
+  Each page is read afresh once from the release in `READ_AFRESH_FROM` (v0.51.0), so notices read under
+  an older prompt are asked again; a page with more than `NEW_PER_PAGE` new closures then holds the
   rest as the brake does. A stretch with no two places ("portions of the trails along
   Pimmit Run", a map link) is still left out. A map answer is read whole up to `OSM_READ_MAX` (24 MB) and
   fails plainly past it; an agency page is cut at `PAGE_READ_MAX` (4 MB).
@@ -8261,7 +8323,8 @@ VALIDATE_SEGMENTS also checks the rating rules over the whole built table
 floor); a road Montgomery rates 5 is at any level but 4.5 (or Avoid where our own formula says
 Avoid); or a road MDOT SHA bans is still
 drawn with no access reason and is not listed as left open in `agency-prohibited.csv`.
-A refusal means a rating step ran out of order or did not run; look at the way in the
+Up to 25 ways a rule are put right before the table is written ("Spot fixes"), so a
+refusal means a rating step ran out of order or did not run; look at the way in the
 build's reports before retrying.
 
 DDOT's level field is not recorded in this repository: the script prints `ddot: level read
@@ -9380,8 +9443,9 @@ destination-only (`rm:destination_only`; `bicycle=destination` and
 answer's `moved_points` says so. Inside the outline a cycleway or path signed for
 bicycles stays open, and so does a trail-class way named Rock Creek Trail or Zoo Loop
 Trail that its own tags do not bar bicycles from (hunt A5, 2026-11-08). VALIDATE_SEGMENTS
-fails the rebuild (`assert_zoo_rule`, `zoo.check`) when a spur way is missing from the
-extract, no Rock Creek Trail piece inside the Zoo is open, or fewer than
+lists a spur way missing from the extract in `spot-fixes.csv` (a route to the Zoo may then end
+short of the racks) and fails the rebuild (`assert_zoo_rule`, `zoo.check`) when all of them
+are, no Rock Creek Trail piece inside the Zoo is open, or fewer than
 `open_trail_floor` (4) trail ways there are open: refresh `fixtures/zoo/zoo-access.json`
 from the current OSM ways rather than letting the trail close at the Zoo.
 
@@ -9979,7 +10043,7 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   keeps it to destinations, customers or deliveries. Every way the rule looked at is in
   `<DATA_ROOT>/rebuild/reports/works-closures.csv`. VALIDATE_SEGMENTS fails the build if any
   highway way with an id in `REBUILD_SENTINEL_WORKS_CLOSED_RANGE` (the Travilah quarry's nine,
-  1379220522 to 1379220572) is not closed as `works`, and warns if fewer than nine are in the
+  1379220522 to 1379220572) is not closed as `works`, and lists it in `spot-fixes.csv` if fewer than nine are in the
   extract. The climbs file then loses such climbs when it
   is written again after that rebuild.
 - Golf courses (owner report 2026-10-21, Woodmont Country Club in Rockville: "Still showing
@@ -11276,8 +11340,8 @@ the defaults, so build those here.
    By hand: start the box when AWS has room and run the command
    again. Either way it puts back the job the dead worker held
    (`unwedge_job`, which changes nothing while a worker is alive) and the rebuild resumes
-   from its checkpoints. It tries the same every ten minutes while the job is `doing`, in
-   case the rebuild container was killed under a running script. **A failed rebuild**
+   from its checkpoints. It tries twice, ten minutes apart, and again if Docker itself
+   restarts under a running script. **A failed rebuild**
    saves the rebuild's log to `~/cloud-runs/<run>/rebuild-<utc>.log.gz`, uploads it to
    `RUN_URL/failed/` with the last 400 lines of `~/cloud-rebuild.log`
    (`box-rebuild-<utc>.log.gz`), and powers off; no result is uploaded. Read the logs from
@@ -11950,7 +12014,8 @@ to beta", below).
 
 - **What it shows:** a verdict from plain checks with the abnormal ones first, miles by stress
   level, the biggest changes by road name with a map link, the test routes, and the home PC's own
-  county report, folded. Miles found in only one map are shown on their own. Every limit is our
+  county report, folded. One line counts the build's spot fixes ("3 roads spot fixed, 1 check road
+  to look at"). Miles found in only one map are shown on their own. Every limit is our
   default, unmeasured (`src/routemaker/change_report.py`).
 - **Not fully checked:** a part that was not finished (the comparison, a test route not reached or
   answered as busy, a route with no old one beside it) is named, and the page is then never worded
@@ -11976,8 +12041,8 @@ to beta", below).
   after it (`box-report.sh --clean <build folder>` does the same by hand). A failure is only a
   WARNING with the end of `~/cloud-runs/<run>/report/report.log`, and that log says how long each
   half took. A command run again while its report is still being made keeps that report.
-- **Private:** it reads the two segment schemas and `reference/counties.geojson`, never riders'
-  suggestions, pending agencies' ratings, overrides or accounts (`tests/test_change_report.py`).
+- **Private:** it reads the two segment schemas, `reference/counties.geojson` and the row counts of
+  `spot-fixes.csv`, never riders' suggestions, pending agencies' ratings, overrides or accounts (`tests/test_change_report.py`).
 
 ### Notes for the noteless ratings on the box
 

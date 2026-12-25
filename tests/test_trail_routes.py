@@ -707,24 +707,24 @@ class TestValidation:
         got = self.summary(staging)
         assert (got.on_long_route, got.in_long_run, got.unjudged_bridges) == (1, 1, 0)
         assert got.sentinels[7][0] == 3 and got.sentinels[7][1] == pytest.approx(14_000, abs=100)
-        assert_long_trails(got, (7,), (1, 1))
+        assert_long_trails(got, (7,), (1, 1), [])
 
     def test_a_sentinel_off_its_route_or_short_is_refused(self, segment_schemas) -> None:
         _live, staging = segment_schemas
         piece(staging, 7, "Sentinel Trail", 0, 14_000)
         trail_routes.derive_trail_runs(staging)
         with pytest.raises(ValidationFailed, match="route level 0"):
-            assert_long_trails(self.summary(staging), (7,), (0, 0))
+            assert_long_trails(self.summary(staging), (7,), (0, 0), [])
         set_trail(staging, 7, 3)
         with connection.cursor() as cursor:
             cursor.execute(f"UPDATE {staging}.segment SET trail_run_m = 12000")
         with pytest.raises(ValidationFailed, match="a run of 12000 m"):
-            assert_long_trails(self.summary(staging), (7,), (0, 0))
+            assert_long_trails(self.summary(staging), (7,), (0, 0), [])
 
     def test_a_missing_sentinel_is_refused(self, segment_schemas) -> None:
         _live, staging = segment_schemas
         with pytest.raises(ValidationFailed, match="not in the segment table"):
-            assert_long_trails(self.summary(staging), (7,), (0, 0))
+            assert_long_trails(self.summary(staging), (7,), (0, 0), [])
 
     def test_too_few_rows_are_refused(self, segment_schemas) -> None:
         _live, staging = segment_schemas
@@ -732,15 +732,15 @@ class TestValidation:
         set_trail(staging, 7, 3)
         trail_routes.derive_trail_runs(staging)
         with pytest.raises(ValidationFailed, match="under the floors"):
-            assert_long_trails(self.summary(staging), (7,), (2, 0))
+            assert_long_trails(self.summary(staging), (7,), (2, 0), [])
         with pytest.raises(ValidationFailed, match="under the floors"):
-            assert_long_trails(self.summary(staging), (7,), (0, 2))
+            assert_long_trails(self.summary(staging), (7,), (0, 2), [])
 
     def test_an_unjudged_bridge_is_refused(self, segment_schemas) -> None:
         _live, staging = segment_schemas
         bridge(staging, 1, "Lone Bridge", 0, 50)
         with pytest.raises(ValidationFailed, match="trail_bridge 3"):
-            assert_long_trails(self.summary(staging, ()), (), (0, 0))
+            assert_long_trails(self.summary(staging, ()), (), (0, 0), [])
 
 
 # ---- THE CALM RUNS (OWNER-DECISIONS 391, 402, 402a) ----------------------------------------
@@ -1180,7 +1180,7 @@ class TestAssertCalmRuns:
         trail_routes.derive_calm_runs(staging)
         got = self.summary(staging, (7, 8))
         assert (got.path_rows, got.street_rows, got.unset_named) == (1, 1, 0)
-        assert_calm_runs(got, (7,), (8,), (1, 1))
+        assert_calm_runs(got, (7,), (8,), (1, 1), [])
 
     def test_a_sentinel_that_is_missing_or_short_stops_the_build(self, segment_schemas) -> None:
         _live, staging = segment_schemas
@@ -1189,22 +1189,22 @@ class TestAssertCalmRuns:
         trail_routes.derive_calm_runs(staging)
         got = self.summary(staging, (7, 8, 9))
         with pytest.raises(ValidationFailed, match="path sentinel way 9 is not in"):
-            assert_calm_runs(got, (9,), (), (0, 0))
+            assert_calm_runs(got, (9,), (), (0, 0), [])
         with pytest.raises(ValidationFailed, match="path sentinel way 7 came out"):
-            assert_calm_runs(got, (7,), (), (0, 0))  # 1 km, not the 8 mi a trail sentinel is
+            assert_calm_runs(got, (7,), (), (0, 0), [])  # 1 km, not the 8 mi a trail sentinel is
         with pytest.raises(ValidationFailed, match="road sentinel way 8 came out"):
-            assert_calm_runs(got, (), (8,), (0, 0))  # 3 km, under the 2 mi (3.2 km) bar
+            assert_calm_runs(got, (), (8,), (0, 0), [])  # 3 km, under the 2 mi (3.2 km) bar
 
     def test_the_floors_stop_the_build(self, segment_schemas) -> None:
         _live, staging = segment_schemas
         calm_piece(staging, 7, "Alpha Trail", 0, 1000, path=True)
         trail_routes.derive_calm_runs(staging)
         got = self.summary(staging, (), 400, 800)
-        assert_calm_runs(got, (), (), (1, 0))
+        assert_calm_runs(got, (), (), (1, 0), [])
         with pytest.raises(ValidationFailed, match="floors of 2 and 0"):
-            assert_calm_runs(got, (), (), (2, 0))
+            assert_calm_runs(got, (), (), (2, 0), [])
         with pytest.raises(ValidationFailed, match="floors of 1 and 1"):
-            assert_calm_runs(got, (), (), (1, 1))
+            assert_calm_runs(got, (), (), (1, 1), [])
 
     def test_a_derive_that_did_not_run_stops_the_build(self, segment_schemas) -> None:
         _live, staging = segment_schemas
@@ -1212,7 +1212,7 @@ class TestAssertCalmRuns:
         got = self.summary(staging)
         assert got.unset_named == 1
         with pytest.raises(ValidationFailed, match="did not run to the end"):
-            assert_calm_runs(got, (), (), (0, 0))
+            assert_calm_runs(got, (), (), (0, 0), [])
 
 
 # ---- TRAILS BESIDE A ROAD (OWNER-DECISIONS 403) ----------------------------------------------

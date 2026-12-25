@@ -30,9 +30,9 @@ one OSM way each for hundreds of metres, and a way cannot be opened in part.
 The rebuild checks the rule against the extract (`check`, run by
 `pipeline.run.assert_zoo_rule` in VALIDATE_SEGMENTS): every spur way is still
 there, a piece of the Rock Creek Trail inside the outline is open, and at least
-`open_trail_floor` trail ways inside it are. A renumbered spur way or a retagged
-or renamed trail fails the rebuild rather than silently ending "route to the Zoo"
-short of the racks or cutting the Rock Creek Trail.
+`open_trail_floor` trail ways inside it are. A retagged or renamed trail
+fails the rebuild rather than cutting the Rock Creek Trail, and so does losing the whole
+spur; one renumbered spur way is listed in the build's spot-fixes.csv.
 
 The policy itself, that the Zoo bars bicycles on its grounds, is the owner's
 decision as stated; the Smithsonian's visitor rules were not fetched, and no
@@ -146,27 +146,30 @@ def inside(coords: Sequence[tuple[float, float]]) -> bool:
 def check(
     ways: Iterable[tuple[int, dict[str, str], Sequence[tuple[float, float]]]],
     no_bicycle: Mapping[int, str],
+    listed: list[int],
 ) -> list[str]:
     """What is wrong with the Zoo rule on this extract, as sentences (empty when
     nothing is, or when the extract has no way inside the Zoo: a test's, or a
-    region without it). A spur way the extract no longer has (renumbered upstream,
-    so the route to the racks ends short or fails); no piece of the Rock Creek
+    region without it). The whole spur gone from the extract (renumbered upstream, so there is
+    no route to the racks; where only some of its ways are gone they go in `listed`, not a
+    problem); no piece of the Rock Creek
     Trail inside the outline open (renamed or retagged upstream past what
     `is_open_way` reads); fewer open trail-class ways inside it, the spur aside, than the fixture's
     `open_trail_floor` (the trail or the Zoo Loop Trail lost a piece the same way)."""
-    present: set[int] = set()
+    gone = set(spur_ways())
     within = []
     for osm_id, tags, coords in ways:
-        present.add(osm_id)
+        gone.discard(osm_id)
         if tags.get("highway") and inside(coords):
             within.append((osm_id, tags))
     if not within:
         return []
     problems = []
-    gone = sorted(spur_ways() - present)
-    if gone:
+    if gone < spur_ways():
+        listed.extend(sorted(gone))
+    else:
         problems.append(
-            f"Zoo spur ways {gone} are not in the extract (renumbered upstream?): refresh "
+            f"Zoo spur ways {sorted(gone)} are not in the extract (renumbered upstream?): refresh "
             "fixtures/zoo/zoo-access.json, or a route to the Zoo ends short of the racks"
         )
     trail = access()["open_trail"]
