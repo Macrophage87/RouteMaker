@@ -89,4 +89,4 @@ class Command(BaseCommand):
                 "spot_fix_routers at home (on the beta they come with the next data update)"
             )
         elif report.roads:
-            say("the routers already have these levels")
+            say("the routers' graphs already have these levels (a router has them once restarted)")

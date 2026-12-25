@@ -9,12 +9,22 @@ fix"). At home, in the rebuild service. Dry unless --confirm:
 
 from __future__ import annotations
 
+import subprocess
+
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.db import DatabaseError
 
 from core import router_fix
 from core.management.commands.spot_fix import level
-from pipeline import promotion
-from pipeline.variants import RESTART_OFFROAD_WHERE_IT_RUNS, RESTART_ROUTERS
+from pipeline import promotion, run, tiles
+from pipeline.variants import RESTART_OFFROAD_WHERE_IT_RUNS, RESTART_ROUTERS, Variant
+
+RESTART = f"{RESTART_ROUTERS}; {RESTART_OFFROAD_WHERE_IT_RUNS}"
+
+
+def serving() -> str | None:
+    return tiles.promoted_build_id(settings.TILES_DIR, Variant.STANDARD)
 
 
 class Command(BaseCommand):
@@ -29,18 +39,29 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options) -> None:
         confirm = options["confirm"]
+        before = serving()
         try:
             report = (router_fix.undo if options["undo"] else router_fix.fix)(confirm=confirm)
         except promotion.SwapUndoIncomplete as error:
             raise CommandError(str(error)) from error
         except router_fix.Refused as refused:
             raise CommandError(f"nothing changed: {refused}") from refused
+        except (OSError, DatabaseError, subprocess.SubprocessError, run.CommandFailed) as error:
+            now = serving()
+            if now == before:
+                raise CommandError(f"nothing served was changed: {error}") from error
+            raise CommandError(
+                f"the graphs are now {now}, but a later step failed: {error}. Restart the "
+                f"routers: {RESTART}"
+            ) from error
         self.show(report, confirm)
 
     def show(self, report: router_fix.Report, confirm: bool) -> None:
         say = self.stdout.write
         for way in sorted(report.changed & report.levels.keys()):
-            say(f"way {way}: the routers take {level(report.levels[way])}")
+            say(f"way {way}: the routers take {level(report.levels[way])} once restarted")
+        for way in sorted(report.same):
+            say(f"way {way}: {level(report.levels[way])}, which the routers price as its old level")
         for way, why in sorted(report.left.items()):
             say(f"way {way}: left for the next build: {why}")
         if report.beside:
@@ -48,10 +69,14 @@ class Command(BaseCommand):
             more = len(report.beside) - router_fix.BESIDE_SHOWN
             say(
                 f"{len(report.beside)} sidewalks and side paths beside these roads keep their old "
-                f"price until the next build: {shown}{f' and {more} more' if more > 0 else ''}"
+                f"price until the next build: {shown}{f' and {more} more' if more > 0 else ''}. "
+                "Others farther along may too"
             )
         if report.build is None:
-            say(f"nothing to change: the routers' graphs ({report.serving}) are up to date")
+            say(
+                f"nothing to change: the routers' graphs ({report.serving}) are up to date "
+                "(a router has them once restarted)"
+            )
             return
         say(f"{len(report.changed)} ways changed, {len(report.left)} left; access is untouched")
         say(f"graphs: {report.serving} -> {report.build}")
@@ -60,5 +85,5 @@ class Command(BaseCommand):
             return
         say(
             "The routers keep the graphs they started with, so finish on the deploy host: "
-            f"{RESTART_ROUTERS}; {RESTART_OFFROAD_WHERE_IT_RUNS}"
+            + RESTART
         )

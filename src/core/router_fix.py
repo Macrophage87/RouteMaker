@@ -12,13 +12,12 @@ from __future__ import annotations
 import bisect
 import fcntl
 import functools
-import logging
+import re
 import shutil
 import tempfile
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 
 from django.conf import settings
@@ -31,10 +30,9 @@ from routemaker import sidewalks
 from routemaker.stress import BESIDE_BUSY_ROAD_RULE
 
 from . import audit, segment_info, spot_fix, stress_edits
-from .models import AuditLogEntry, LiveEditGeneration, StressEdit
+from .models import AuditLogEntry, LiveEditGeneration, Override, ScheduledRun, StressEdit
 
-logger = logging.getLogger(__name__)
-
+ACTION = "spot_fix_routers"  # in the audit log; an undo's is this and "_undo"
 FACTS = ("facility", "car_free_when", "hazard", "pavement_pci")
 # A small graph builds in seconds. Our default, unmeasured.
 MODEL_TIMEOUT_S = 600
@@ -49,10 +47,11 @@ class Report:
     """What a run changed in the graphs, or would."""
 
     serving: str
-    base: str  # the graphs as they were built
     build: str | None = None  # what the routers are to load; None where nothing changes
     levels: dict[int, float] = field(default_factory=dict)
     changed: set[int] = field(default_factory=set)
+    # Of `levels`, those whose price is the one the graphs were built with.
+    same: set[int] = field(default_factory=set)
     left: dict[int, str] = field(default_factory=dict)
     # Sidewalks and side paths beside a road whose change might have changed them in a build.
     beside: list[int] = field(default_factory=list)
@@ -82,15 +81,31 @@ def _graph(build: str, variant: Variant = Variant.STANDARD) -> Path:
     return tiles.build_dir(settings.TILES_DIR, variant, build)
 
 
+def _graphs(build: str) -> dict[Variant, Path]:
+    """A build's eight graphs; Refused where one is gone."""
+    paths = {v: _graph(build, v) / "tiles.tar" for v in Variant}
+    if absent := [v.value for v, path in paths.items() if not path.is_file()]:
+        raise Refused(f"build {build}'s graphs are gone for {', '.join(absent)}")
+    return paths
+
+
 def _source(base: str) -> Path:
-    """The extract the graphs were built from."""
+    """The extract the graphs were built from: a cloud build's own, or, for a build made here,
+    this computer's where no later download replaced it."""
     cloud = Path(settings.REBUILD_WORK_DIR) / "cloud-extracts" / base / "source.osm.pbf"
     if cloud.is_file():
         return cloud
+    if not ScheduledRun.objects.filter(
+        task="weekly_rebuild", detail__startswith=f"build {base}:"
+    ).exists():
+        raise Refused(
+            f"build {base} has no {cloud}, and no finished rebuild on this computer made it, so "
+            "its OSM extract is not known"
+        )
     home = Path(settings.REBUILD_SOURCE_PBF)
     built = _graph(base) / "build-config.json"
     if not home.is_file() or not built.is_file() or home.stat().st_mtime > built.stat().st_mtime:
-        raise Refused(f"the OSM extract that build {base} was made from is not here any more")
+        raise Refused(f"the OSM extract that build {base} was made from was replaced since")
     return home
 
 
@@ -103,49 +118,80 @@ def _edits(oid: int) -> list[StressEdit]:
     return list(edits)
 
 
-def _ways(schema: str, edits: list[StressEdit], left: dict[int, str]) -> list[graph_patch.Way]:
-    """Every way those changes touched, as it is now."""
-    wanted = sorted({int(w) for edit in edits for w in edit.osm_way_ids})
+def _ways(
+    schema: str, oid: int, edits: list[StressEdit], left: dict[int, str]
+) -> list[graph_patch.Way]:
+    """Every way those changes left at another level than its graphs were built with. One this
+    cannot say for is in `left`."""
+    first: dict[int, StressEdit] = {}
+    for edit in edits:
+        for way in edit.osm_way_ids:
+            first.setdefault(int(way), edit)
     columns = [*stress_edits.edit_columns(schema), *FACTS]
     if missing := set(FACTS) - set(segment_info.live_columns(schema)):
         raise Refused(f"the live map was built without {', '.join(sorted(missing))}")
-    pieces: dict[int, list[dict]] = {}
-    for key, row in stress_edits.read_rows(schema, columns, wanted).items():
-        pieces.setdefault(int(key.split(":")[0]), []).append(row)
+    pieces: dict[int, dict[str, dict]] = {}
+    for key, row in stress_edits.read_rows(schema, columns, sorted(first)).items():
+        pieces.setdefault(int(key.split(":")[0]), {})[key] = row
+    # The graphs hold the row's access and the table does not say so. Any row, in force or not:
+    # it may have been when they were built.
+    access = set(
+        Override.objects.filter(kind=Override.Kind.ACCESS, osm_way_id__in=first).values_list(
+            "osm_way_id", flat=True
+        )
+    )
     ways = []
-    for way in wanted:
+    for way, edit in sorted(first.items()):
         rows = pieces.get(way)
         if not rows:
-            continue  # gone from this map, so from its graphs
-        steps = {stress_edits.current_step(row) for row in rows}
-        if len(steps) != 1:
-            left[way] = "its pieces have more than one level, and the routers hold one a way"
+            left[way] = "it is not on the live map"
             continue
-        ways.append(
-            graph_patch.Way(
-                way,
-                steps.pop(),
-                facility=rows[0]["facility"],
-                car_free=frozenset(rows[0]["car_free_when"] or ()),
-                hazard=bool(rows[0]["hazard"]),
-                surveyed=rows[0]["pavement_pci"] is not None,
+        if edit.applied_to != oid:
+            left[way] = "it was first changed on another map, so its built level here is unknown"
+            continue
+        now = {key: stress_edits.current_step(row) for key, row in rows.items()}
+        was = {
+            key: stress_edits.current_step(row)
+            for key, row in edit.before.items()
+            if int(key.split(":")[0]) == way
+        }
+        if now == was:
+            continue
+        facts = {
+            (r["facility"], frozenset(r["car_free_when"] or ()), bool(r["hazard"]))
+            for r in rows.values()
+        }
+        if len(set(now.values())) != 1 or len(set(was.values())) != 1:
+            left[way] = "its pieces have more than one level, and the routers hold one a way"
+        elif len(facts) != 1:
+            left[way] = "only part of it has a hazard, and the routers price the whole way for one"
+        elif way in access:
+            left[way] = "an override changes who may ride it, which its own tags do not say"
+        else:
+            facility, car_free, hazard = facts.pop()
+            ways.append(
+                graph_patch.Way(
+                    way,
+                    next(iter(was.values())),
+                    next(iter(now.values())),
+                    facility=facility,
+                    car_free=car_free,
+                    hazard=hazard,
+                    surveyed=any(r["pavement_pci"] is not None for r in rows.values()),
+                )
             )
-        )
     return ways
 
 
-def _beside(schema: str, edits: list[StressEdit], ways: dict[int, float]) -> list[int]:
+def _beside(schema: str, ways: list[graph_patch.Way]) -> list[int]:
     """Sidewalks and side paths within reach of a changed road that crossed a level at which
-    the build decides on them: the graphs keep their old price."""
+    the build decides on them: the graphs keep their old price. Not all of them: a build may
+    carry a decision on along further sidewalks (`run.calm_road_sidewalks`)."""
 
     def band(step: float) -> int:
         return bisect.bisect_right(SIDEWALK_STEPS, step)
 
-    built: dict[int, float] = {}
-    for edit in edits:
-        for key, state in edit.before.items():
-            built.setdefault(int(key.split(":")[0]), stress_edits.current_step(state))
-    crossed = [way for way, step in ways.items() if band(built[way]) != band(step)]
+    crossed = [way.way for way in ways if band(way.built) != band(way.step)]
     if not crossed:
         return []
     with connection.cursor() as cursor:
@@ -153,11 +199,12 @@ def _beside(schema: str, edits: list[StressEdit], ways: dict[int, float]) -> lis
             f"SELECT DISTINCT p.osm_way_id FROM {schema}.segment r JOIN {schema}.segment p "
             "ON ST_DWithin(p.geometry, r.geometry, %s) "
             "AND ST_DWithin(p.geometry::geography, r.geometry::geography, %s) "
-            "WHERE r.osm_way_id = ANY(%s) AND p.is_trail_class AND (p.sidepath_name IS NOT NULL "
-            "OR p.map_class = 'hidden' OR p.stress_rule = ANY(%s) OR p.stress_rule LIKE %s) "
+            "WHERE r.osm_way_id = ANY(%s) AND NOT r.is_trail_class AND p.is_trail_class "
+            "AND (p.sidepath_name IS NOT NULL OR p.facility = 'none' OR p.map_class = 'hidden' "
+            "OR p.stress_rule = ANY(%s) OR p.stress_rule LIKE %s) "
             "ORDER BY 1",
             [
-                sidewalks.BESIDE_M / 80_000,  # degrees: no fewer metres than that up to 44 N
+                sidewalks.BESIDE_M / 80_000,  # degrees: no fewer meters than that up to 44 N
                 sidewalks.BESIDE_M,
                 crossed,
                 list(spot_fix.SIDEWALK_RULES),
@@ -183,10 +230,27 @@ def _leftovers(serving: str) -> list[Path]:
     return found
 
 
+def _next_id(base: str) -> str:
+    """The first free `<build>-N` after every one used, removed ones too: a router may still run
+    on one, so an id never names two sets of graphs."""
+    stem = base.split("-")[0]
+    names = retention.taken_build_ids(settings.TILES_DIR)
+    names |= {
+        name
+        for variant in Variant
+        for name in tiles.builds_in_use(Path(settings.TILES_DIR) / variant.value)
+    }
+    names.update(
+        AuditLogEntry.objects.filter(action__startswith=ACTION).values_list("detail", flat=True)
+    )
+    used = (int(n) for name in names for n in re.findall(rf"\b{stem}-(\d+)", name))
+    return f"{stem}-{max(used, default=0) + 1}"
+
+
 def _room(base: str, leftovers: list[Path]) -> None:
     disk = shutil.disk_usage(settings.TILES_DIR)
     freed = sum(tiles.directory_bytes(path) for path in leftovers)
-    needed = sum((_graph(base, v) / "tiles.tar").stat().st_size for v in Variant)
+    needed = sum(path.stat().st_size for path in _graphs(base).values())
     try:
         tiles.disk_gate(
             total=disk.total,
@@ -234,47 +298,41 @@ def fix(*, confirm: bool, runner: Callable | None = None) -> Report:
 
 
 def _fix(serving: str, confirm: bool, runner: Callable | None) -> Report:
-    base = tiles.spot_fix_of(_graph(serving)).get("from", serving)
-    report = Report(serving=serving, base=base)
+    base = tiles.built_as(_graph(serving))
+    report = Report(serving=serving)
     schema, oid, _columns = spot_fix._live()
-    edits = _edits(oid)
-    ways = _ways(schema, edits, report.left)
+    ways = _ways(schema, oid, _edits(oid), report.left)
     current = stress_edits.router_levels()
+    graphs = _graphs(base)
     source = _source(base)
-    if absent := [v.value for v in Variant if not (_graph(base, v) / "tiles.tar").is_file()]:
-        raise Refused(f"build {base}'s graphs are gone for {', '.join(absent)}")
     if runner is None and shutil.which("valhalla_build_tiles") is None:
         raise Refused("valhalla_build_tiles is not here: run it in the rebuild service")
     runner = runner or functools.partial(run._run_command, timeout=MODEL_TIMEOUT_S)
     with tempfile.TemporaryDirectory(dir=settings.REBUILD_WORK_DIR) as work:
         plan = graph_patch.plan(
-            {v: _graph(base, v) / "tiles.tar" for v in Variant},
-            ways,
-            source,
-            Path(work),
-            settings.VALHALLA_CONFIG_DIR,
-            runner,
+            graphs, ways, source, Path(work), settings.VALHALLA_CONFIG_DIR, runner
         )
     report.left |= plan.left
-    report.changed = plan.changed
-    report.levels = {w.way: w.step for w in ways if w.way not in report.left}
+    for way in report.left.keys() & current.keys():
+        report.left[way] += "; the routers go back to the level it was built with"
+    report.changed, report.same = plan.changed, plan.same
+    report.levels = {w.way: w.step for w in ways if w.way in plan.changed | plan.same}
+    report.beside = _beside(schema, [w for w in ways if w.way in report.levels])
     if plan.changed:
-        report.beside = _beside(schema, edits, {w: report.levels[w] for w in plan.changed})
         if current == report.levels:
             return report
     elif serving == base:
         return report
     else:
-        # Every level is what the build gave, so its own graphs are the ones to serve.
+        # No way's price is other than the build's, so its own graphs are the ones to serve.
         report.build = base
         if confirm:
-            _serve(report, "spot_fix_routers")
+            _serve(report, ACTION)
         return report
 
     leftovers = _leftovers(serving)
     _room(base, leftovers)
-    stem = datetime.strptime(base.split("-")[0], retention.BUILD_ID_FORMAT)
-    report.build = retention.unique_build_id(stem, retention.taken_build_ids(settings.TILES_DIR))
+    report.build = _next_id(base)
     if not confirm:
         return report
     for path in leftovers:
@@ -287,7 +345,7 @@ def _fix(serving: str, confirm: bool, runner: Callable | None) -> Report:
             graph_patch.write_graph(_graph(base, variant), made[-1], plan.writes[variant], record)
         if stress_edits.live_oid(schema) != oid:
             raise Refused("a new map was swapped in while this ran: run it again")
-        _serve(report, "spot_fix_routers")
+        _serve(report, ACTION)
     except promotion.SwapUndoIncomplete:
         raise  # a link may still name the new graphs
     except BaseException:
@@ -305,13 +363,10 @@ def undo(*, confirm: bool) -> Report:
     record = tiles.spot_fix_of(_graph(serving))
     if not record:
         raise Refused(f"the graphs are {serving}'s as it was built: no spot fix to undo")
-    report = Report(serving=serving, base=record["from"], build=record["from"])
+    report = Report(serving=serving, build=record["from"])
     report.changed = {int(way) for way in record["levels"]}
-    if absent := [
-        v.value for v in Variant if not (_graph(report.build, v) / "tiles.tar").is_file()
-    ]:
-        raise Refused(f"build {report.build}'s graphs are gone for {', '.join(absent)}")
+    _graphs(report.build)
     if confirm:
         with _alone():
-            _serve(report, "spot_fix_routers_undo")
+            _serve(report, f"{ACTION}_undo")
     return report

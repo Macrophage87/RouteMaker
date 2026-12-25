@@ -1033,7 +1033,8 @@ def routing_pending(way_id: int) -> bool:
     at the level it was built with (the module docstring's "What waits for the next
     rebuild"): the road panel says so. An edit undone since, back to the built level, waits
     for nothing. Every edit counts where the table's rebuild never said when it read them.
-    Where `manage.py spot_fix_routers` gave the graph the way's level, that is what it holds."""
+    Where `manage.py spot_fix_routers` gave the graph the way's level, that is what it holds
+    (a router reads it once restarted)."""
     oid = live_oid(live_schema())
     if oid is None:
         return False

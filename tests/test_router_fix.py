@@ -29,8 +29,16 @@ from test_stress_edits import (  # noqa: F401  (`_columns` and `live` are fixtur
 )
 
 from core import router_fix, stress_edits
-from core.models import AuditLogEntry, StressEdit, ValhallaUpstream
+from core.models import (
+    AuditLogEntry,
+    LiveEditGeneration,
+    Override,
+    ScheduledRun,
+    StressEdit,
+    ValhallaUpstream,
+)
 from pipeline import checkpoint, graph_patch, promotion, tiles
+from pipeline import run as pipeline_run
 from pipeline.schema import create_segment_schema, drop_segment_schema
 from pipeline.variants import Variant
 
@@ -50,6 +58,9 @@ def host(live, tmp_path, settings, monkeypatch):  # noqa: F811
     settings.REBUILD_SOURCE_PBF = tmp_path / "source.osm.pbf"
     settings.REBUILD_SOURCE_PBF.write_bytes(b"osm")
     os.utime(settings.REBUILD_SOURCE_PBF, (1, 1))
+    ScheduledRun.objects.create(
+        task="weekly_rebuild", started_at=timezone.now(), detail=f"build {BUILT}: 13 stages"
+    )
     settings.DISK_GATE_FRACTION = 1.0
     for variant in Variant:
         for build in (OLD, BUILT):
@@ -77,7 +88,8 @@ def host(live, tmp_path, settings, monkeypatch):  # noqa: F811
         assert {path.parent.name for path in graphs.values()} == {BUILT}
         changed = {w.way for w in ways if w.step != 3}
         words = {AT: (int.from_bytes(TAR[:8], "little") ^ 1, 0xFF)} if changed else {}
-        return graph_patch.Plan({v: dict(words) for v in graphs}, {}, changed)
+        same = {w.way for w in ways} - changed
+        return graph_patch.Plan({v: dict(words) for v in graphs}, {}, changed, same)
 
     monkeypatch.setattr(graph_patch, "plan", plan)
     monkeypatch.setattr(router_fix.shutil, "which", lambda name: name)
@@ -111,10 +123,10 @@ def test_a_dry_run_changes_nothing(fix, host) -> None:  # noqa: F811
     assert "run spot_fix_routers" in fix(document(row(tier=4)))
     before = state()
     out = run()
-    assert f"way {WAY}: the routers take LTS 4" in out
+    assert f"way {WAY}: the routers take LTS 4 once restarted" in out
     assert f"graphs: {BUILT} -> {FIXED}" in out and "dry run" in out
     assert state() == before
-    assert host[0] == [graph_patch.Way(WAY, 4)]
+    assert host[0] == [graph_patch.Way(WAY, 3, 4)]
     assert not list(Path(django_settings.REBUILD_WORK_DIR).iterdir())
 
 
@@ -152,10 +164,11 @@ def test_a_later_fix_starts_again_from_the_built_graphs(fix, host) -> None:  # n
     run("--confirm")
     assert stress_edits.router_levels() == {WAY: 4, OTHER_WAY: 4}
     assert tiles.promoted_build_id(django_settings.TILES_DIR, Variant.MTB) == f"{BUILT}-2"
-    # A third removes the first copy, which nothing serves.
+    # A third removes the first copy, which nothing serves, and takes no id used before.
     fix(fix.undo_file.read_text(), undo=True)
     run("--confirm")
-    assert stress_edits.router_levels() == {WAY: 3, OTHER_WAY: 4}
+    assert stress_edits.router_levels() == {OTHER_WAY: 4}
+    assert graph(f"{BUILT}-3").exists()
     assert not graph(FIXED).exists() and graph(f"{BUILT}-2").exists() and graph(BUILT).exists()
 
 
@@ -206,7 +219,7 @@ def test_a_failure_leaves_everything_as_it_was(fix, host, monkeypatch, step) -> 
         monkeypatch.setattr(tiles, "_replace_symlink", fail_on(3, tiles._replace_symlink))
     else:
         monkeypatch.setattr(promotion.timezone, "now", fail_on(2, timezone.now))
-    with pytest.raises(OSError, match="the disk said no"):
+    with pytest.raises(CommandError, match="nothing served was changed: the disk said no"):
         run("--confirm")
     assert len(calls) >= 2 and state() == before
 
@@ -218,7 +231,7 @@ def test_graphs_already_served_are_never_removed(fix, host, monkeypatch) -> None
         raise OSError("no audit row")
 
     monkeypatch.setattr(router_fix.audit, "record", broken)
-    with pytest.raises(OSError, match="no audit row"):
+    with pytest.raises(CommandError, match=f"now {FIXED}, but a later step failed: no audit row"):
         run("--confirm")
     assert (tiles.current_dir(django_settings.TILES_DIR, Variant.MTB) / "tiles.tar").is_file()
     assert not stress_edits.routing_pending(WAY)
@@ -288,41 +301,206 @@ def test_what_it_refuses(fix, host, settings, monkeypatch) -> None:  # noqa: F81
         refused("another spot_fix_routers is running")
     os.utime(settings.REBUILD_SOURCE_PBF)
     os.utime(graph(BUILT) / "build-config.json", (5, 5))
-    refused("not here any more")
+    refused("was replaced since")
+    # The build is another computer's, so the extract here is not known to be its own.
+    os.utime(settings.REBUILD_SOURCE_PBF, (1, 1))
+    ScheduledRun.objects.all().delete()
+    refused("its OSM extract is not known")
     # A cloud build's own extract is kept by its build id.
     cloud = settings.REBUILD_WORK_DIR / "cloud-extracts" / BUILT
     cloud.mkdir(parents=True)
     (cloud / "source.osm.pbf").write_bytes(b"osm")
     run()
+    moved = graph(BUILT, Variant.MTB) / "tiles.tar"
+    moved.rename(moved.with_name("gone"))
+    refused("graphs are gone for mtb")
     tiles._replace_symlink(settings.TILES_DIR / "mtb" / "current", OLD)
     with pytest.raises(CommandError, match="not all on one build"):
         run()
 
 
-def test_a_road_with_two_levels_is_left_and_sidewalks_beside_are_listed(fix, host) -> None:  # noqa: F811
-    make_segment(fix.schema, 555, lon=LON, lat=LAT + 0.0001)
+def columns(schema, way: int, **values) -> None:
     with connection.cursor() as cursor:
         cursor.execute(
-            f"UPDATE {fix.schema}.segment SET is_trail_class = true, map_class = 'hidden' "
-            "WHERE osm_way_id = 555"
+            f"UPDATE {schema}.segment SET {', '.join(f'{c} = %s' for c in values)} "
+            "WHERE osm_way_id = %s",
+            [*values.values(), way],
         )
-    fix(document(row(tier=4)))
-    out = run()
-    assert "1 sidewalks and side paths beside these roads keep their old price" in out
-    assert "next build: 555" in out
-    fix(document(row(tier=2, adjustment="same-kind", way=OTHER_WAY)), name="b.json")
 
-    make_segment(fix.schema, WAY, 1, ordinal=1)
+
+FACTS = {"facility": "lane", "hazard": "osm:rails", "car_free_when": ["weekend"]}
+
+
+@pytest.mark.parametrize(
+    ("case", "taken"),
+    [
+        ("facts", {**dict(facility="lane", hazard=True), "car_free": frozenset(["weekend"])}),
+        ("pavement", {"surveyed": True}),
+        ("hazard on one piece", "only part of it has a hazard"),
+        ("levels", "more than one level"),
+        ("access row", "who may ride it"),
+        ("another map", "changed on another map"),
+        ("gone", "not on the live map"),
+        ("undone", None),
+    ],
+)
+def test_how_a_changed_road_is_taken(fix, host, case, taken) -> None:  # noqa: F811
+    """As a way to fix with what the table says of it, left for the build, or not at all."""
+    if case in ("hazard on one piece", "levels"):
+        make_segment(fix.schema, WAY, 3, ordinal=1)
+    fix(document(row(tier=4)))
+    if case == "facts":
+        columns(fix.schema, WAY, **FACTS)
+    elif case == "pavement":
+        columns(fix.schema, WAY, pavement_pci=50)
+    elif case == "hazard on one piece":
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {fix.schema}.segment SET hazard = 'osm:rails' WHERE osm_way_id = %s "
+                "AND ordinal = 1",
+                [WAY],
+            )
+    elif case == "levels":
+        with connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {fix.schema}.segment SET stress_tier = 2 WHERE ordinal = 1")
+    elif case == "access row":
+        # In force or not: it may have been when the graphs were built.
+        Override.objects.create(kind="access", osm_way_id=WAY, value={"bicycle": "yes"})
+    elif case == "another map":
+        StressEdit.objects.update(applied_to=1)
+    elif case == "gone":
+        with connection.cursor() as cursor:
+            cursor.execute(f"DELETE FROM {fix.schema}.segment WHERE osm_way_id = %s", [WAY])
+    elif case == "undone":
+        fix(fix.undo_file.read_text(), undo=True)
     out = run()
-    assert f"way {WAY}: left for the next build: its pieces have more than one level" in out
+    if isinstance(taken, dict):
+        assert host == [[graph_patch.Way(WAY, 3, 4, **taken)]]
+    else:
+        assert host == [[]] and "up to date" in out
+        assert (f"way {WAY}: left for the next build" in out) == bool(taken)
+        assert (taken or "") in out
+
+
+def test_a_road_left_after_an_earlier_fix_is_said_to_go_back(fix, host) -> None:  # noqa: F811
+    fix(document(row(tier=4)))
+    run("--confirm")
+    Override.objects.create(kind="access", osm_way_id=WAY, value={"bicycle": "yes"})
+    assert "the routers go back to the level it was built with" in run()
+
+
+@pytest.mark.parametrize(
+    ("built", "now", "listed"),
+    [
+        ((3, False), (4, False), True),
+        ((3, False), (3, True), False),
+        ((1, False), (2, False), False),
+        ((3, False), (2, True), True),
+        ((4, False), (4, True), True),
+    ],
+)
+def test_the_sidewalks_a_build_might_price_anew_are_listed(
+    fix,  # noqa: F811
+    host,
+    built,
+    now,
+    listed,
+) -> None:
+    """Only beside a road that crossed a level the build decides on them at."""
+    beside = {
+        555: {"map_class": "hidden"},
+        556: {"facility": "none"},  # bicycle=yes and segregated=no, say
+        557: {"facility": "protected", "sidepath_name": "Side path along X"},
+        558: {"facility": "path"},  # a trail
+    }
+    for way, values in beside.items():
+        values = {"facility": "path", "is_trail_class": True, **values}
+        make_segment(fix.schema, way, 1, lat=LAT + 0.0001, **values)
+    make_segment(fix.schema, 559, 1, lat=LAT + 0.01, is_trail_class=True, facility="none")
+    make_segment(fix.schema, 560, 1, lat=LAT + 0.0001, facility="none")
+    columns(fix.schema, WAY, stress_tier=built[0], stress_half=built[1])
+    fix(document(row(tier=now[0], **({"half": True} if now[1] else {}))))
+    out = run()
+    assert ("next build: 555, 556, 557. Others farther along may too" in out) == listed
+    assert ("sidewalks and side paths" in out) == listed
+    # Nothing is decided on a trail's level.
+    columns(fix.schema, WAY, is_trail_class=True)
+    assert "sidewalks and side paths" not in run()
+
+
+@pytest.mark.parametrize("case", ["new map", "graphs swapped"])
+def test_a_map_that_moves_while_it_runs_stops_it(fix, host, monkeypatch, case) -> None:  # noqa: F811
+    fix(document(row(tier=4)))
+    real = graph_patch.write_graph
+
+    def write(*args):
+        real(*args)
+        if case == "new map":
+            monkeypatch.setattr(stress_edits, "live_oid", lambda schema: 1)
+        else:
+            for variant in Variant:
+                tiles._replace_symlink(
+                    django_settings.TILES_DIR / variant.value / tiles.CURRENT, OLD
+                )
+
+    monkeypatch.setattr(graph_patch, "write_graph", write)
+    with pytest.raises(CommandError, match="nothing changed: .*swapped.* while this ran"):
+        run("--confirm")
+    assert not graph(FIXED).exists()
+
+
+def test_an_id_is_never_used_twice(fix, host) -> None:  # noqa: F811
+    """A router not restarted since may still run on the graphs that had it."""
+    fix(document(row(tier=4)))
+    run("--confirm")
+    run("--undo", "--confirm")
+    for variant in Variant:
+        shutil.rmtree(graph(FIXED, variant))
+    assert f"{BUILT} -> {BUILT}-2" in run()
+    AuditLogEntry.objects.all().delete()
+    for variant in Variant:  # a link to a folder that is gone counts too
+        tiles._replace_symlink(
+            django_settings.TILES_DIR / variant.value / tiles.PREVIOUS, f"{BUILT}-6"
+        )
+    assert f"{BUILT} -> {BUILT}-7" in run()
+
+
+def test_a_journal_that_cannot_be_put_back_is_explained(fix, host, monkeypatch, caplog) -> None:  # noqa: F811
+    fix(document(row(tier=4)))
+    last = {"format": 1, "state": promotion.SWAPPED, "build_id": BUILT, "job_id": 77}
+    checkpoint.atomic_write_json(promotion.swap_journal_path(django_settings.TILES_DIR), last)
+    real = checkpoint.atomic_write_json
+
+    def write(path, payload):
+        if payload == last:
+            raise OSError("the disk said no")
+        real(path, payload)
+
+    monkeypatch.setattr(checkpoint, "atomic_write_json", write)
+    assert f"{BUILT} -> {FIXED}" in run("--confirm")
+    assert tiles.promoted_build_id(django_settings.TILES_DIR, Variant.MTB) == FIXED
+    assert "every graph link and settings row is in place" in caplog.text
+    assert '"job_id": 77' in caplog.text
+
+
+def test_a_model_graph_that_does_not_build_changes_nothing(fix, host, monkeypatch) -> None:  # noqa: F811
+    fix(document(row(tier=4)))
+    before = state()
+
+    def broken(*args):
+        output = tiles.CommandOutput("", "out of memory")
+        raise pipeline_run.CommandFailed(["valhalla_build_tiles"], 137, output)
+
+    monkeypatch.setattr(graph_patch, "plan", broken)
+    with pytest.raises(CommandError, match="(?s)nothing served was changed: .*out of memory"):
+        run("--confirm")
+    assert state() == before
 
 
 def test_every_change_of_level_since_the_build_is_taken(fix, host) -> None:  # noqa: F811
     """The road panel's as well, but none from before the table's build read the rows."""
     fix(document(row(tier=4)))
     StressEdit.objects.update(at=timezone.now() - timezone.timedelta(days=9))
-    from core.models import LiveEditGeneration
-
     LiveEditGeneration.objects.update(overrides_read_at=timezone.now())
     assert "up to date" in run("--confirm")
     assert host == [[]]
@@ -341,3 +519,32 @@ def test_a_bit_outside_the_levels_is_refused(tmp_path) -> None:
     for allowed in ({}, {16: 0x01}, {8: 0xFF}):
         with pytest.raises(graph_patch.Refused, match="outside the levels' bits"):
             graph_patch.differences(old, new, allowed)
+
+
+CALM, BUSY, OTHER = 25, 140, 60  # speeds, the first byte of an edge's word 2
+
+
+@pytest.mark.parametrize(
+    ("built", "new", "found"),
+    [
+        ({None: CALM}, {None: BUSY}, BUSY),
+        ({None: BUSY}, {None: BUSY}, "do not explain"),
+        ({None: CALM | 1 << 40}, {None: BUSY}, "do not explain"),
+        ({None: None}, {None: BUSY}, "do not explain"),
+        ({None: CALM}, {None: BUSY | 1 << 40}, "Avoid"),
+        ({None: CALM, "poor": CALM}, {None: BUSY, "poor": BUSY}, BUSY),
+        ({None: CALM, "poor": CALM}, {None: BUSY, "poor": OTHER}, "two ways"),
+        ({None: CALM, "poor": BUSY}, {None: BUSY, "poor": OTHER}, BUSY),
+    ],
+)
+def test_an_edge_is_changed_only_from_the_copy_it_equals(built, new, found) -> None:
+    def words(second):
+        return None if second is None else (0, 0, second, 0, 0, 0)
+
+    made = graph_patch._new_words(
+        graph_patch.Edge(WAY, 0, words(CALM), False),
+        lambda step, band: words((built if step == 2 else new)[band]),
+        list(built),
+        graph_patch.Way(WAY, 2, 4),
+    )
+    assert found in made if isinstance(found, str) else made == words(found)

@@ -4,13 +4,15 @@ routers a spot fix").
 
 The Lua turns a level into four edge fields: speed, lane count, `use_sidepath` and whether the
 speed was tagged (`LEVEL`). Their values are not worked out here. A small model graph is built
-with the same Lua and binary from copies of the fixed ways, one at every level, and an edge is
-changed only where it equals a copy: in what must not change (`SAME`) and in the level's own
-fields. Avoid also changes an edge's use, which moves shortcuts and so edge ids, so a way going
-into or out of it is refused. Nothing else in a tile is written, access included, and
-`differences` reads both files whole to prove it.
+with the same Lua and binary from copies of the fixed ways, at their built and new levels, and
+an edge is changed only where it equals the copy at its built level: in what must not change
+(`SAME`) and in the level's own fields. Where the new level changes nothing, the way is left for
+the next build, unless the Lua prices the two levels alike (`SAME_PRICE`). Avoid also changes an
+edge's use, which moves shortcuts and so edge ids, so a way going into or out of it is refused.
+Nothing else in a tile is written, access included, and `differences` reads both files whole to
+prove it.
 
-Shortcut edges keep the old values: only driving uses them, never a bicycle.
+Shortcut edges name no way, so they keep the old values: only driving uses them, never a bicycle.
 """
 
 from __future__ import annotations
@@ -39,15 +41,23 @@ HEADER, NODE, TRANSITION, EDGE = 272, 32, 8, 48  # bytes
 EDGE_WORDS = EDGE // 8
 FORWARD = 1 << 61  # word 0
 EDGEINFO = (1 << 25) - 1  # word 1
-SHORTCUT = 1 << 60  # word 5
 BICYCLE = 1 << 2 | 1 << 14  # word 3: forward and reverse access
+DISMOUNT = 1 << 41  # word 3
+DESTINATION_ONLY = 1 << 62  # word 1
 # {word: bits}. speed and lanecount; use_sidepath; speed_type.
 LEVEL = {2: 0xFF | 0xF << 46, 3: 1 << 40, 5: 1 << 61}
-# use, road class, surface and roundabout; bicycle access and cycle lane; link.
-SAME = {2: 0x3F << 40 | 0x3F << 54 | 1 << 61, 3: BICYCLE | 0x3 << 37, 5: 1 << 63}
+# destination only; use, road class, surface and roundabout; every mode's access, cycle lane and
+# dismount; link.
+SAME = {
+    1: DESTINATION_ONLY,
+    2: 0x3F << 40 | 0x3F << 54 | 1 << 61,
+    3: 0xFFFFFF | 0x3 << 37 | DISMOUNT,
+    5: 1 << 63,
+}
 URBAN = 8  # speed_assigner.h, kMaxRuralDensity: an untagged speed is lower above it
 
-STEPS = (1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5)
+# The levels lua/routemaker_remap.lua writes nothing different for.
+SAME_PRICE = ({1, 1.5, 2}, {4, 4.5})
 PCI_BANDS = (None, "fair", "poor")
 
 
@@ -57,9 +67,11 @@ class Refused(Exception):
 
 @dataclass(frozen=True)
 class Way:
-    """A way to fix: its level, and what the live table says of it that its graph tags hold."""
+    """A way to fix: the level its graphs were built with, its level now, and what the live table
+    says of it that its graph tags hold."""
 
     way: int
+    built: float
     step: float
     facility: str = "none"
     car_free: frozenset[str] = frozenset()
@@ -77,18 +89,21 @@ class Edge:
 
 @dataclass
 class Plan:
-    """{variant: {byte offset: (word, the bits that may differ)}}, and the ways left alone."""
+    """{variant: {byte offset: (word, the bits that may differ)}}. Every way asked for is in one
+    of `changed`, `same` (nothing to write: its price does not depend on the change) and
+    `left`."""
 
     writes: dict[variants.Variant, dict[int, tuple[int, int]]]
     left: dict[int, str] = field(default_factory=dict)
     changed: set[int] = field(default_factory=set)
+    same: set[int] = field(default_factory=set)
 
 
 # --- Reading tiles ---------------------------------------------------------------------
 
 
 def edges(data, start: int, size: int, ways: frozenset[int] | set[int]) -> Iterator[Edge]:
-    """The edges of `ways` in the tile at `start`, shortcuts left out."""
+    """The edges of `ways` in the tile at `start`."""
     version = bytes(data[start + 16 : start + 32]).split(b"\0")[0].decode("ascii", "replace")
     if version != LAYOUT:
         raise Refused(f"the graph is Valhalla {version}'s, and this reads {LAYOUT}'s tiles")
@@ -108,8 +123,6 @@ def edges(data, start: int, size: int, ways: frozenset[int] | set[int]) -> Itera
     starts: list[int] = []
     for index in found:
         edge = tuple(words[index * EDGE_WORDS : (index + 1) * EDGE_WORDS])
-        if edge[5] & SHORTCUT:
-            continue
         if not starts:
             second = memoryview(data)[nodes : nodes + NODE * node_count].cast("Q")[1 :: NODE // 8]
             starts = [word & 0x1FFFFF for word in second]
@@ -153,8 +166,8 @@ def model_tags(
     variant: variants.Variant, tags: Mapping[str, str], way: Way, step: float, pci: str | None
 ) -> dict[str, str] | None:
     """A way's tags in a variant's extract at a level, as `run.inject_tags` writes them, or None
-    where the variant drops it. What the live table does not say (an access override, a
-    reviewer's surface) is left out: the edge then equals no copy, and the way is left alone."""
+    where the variant drops it. What the live table does not say (a closure, a reviewer's
+    surface) is left out: the edge then differs from its copy, and the way is left alone."""
     injected = variants.inject(variant, dict(tags))
     if injected is None:
         return None
@@ -254,22 +267,16 @@ def _agree(a: Sequence[int], b: Sequence[int], masks: Mapping[int, int]) -> bool
     return all(not (a[word] ^ b[word]) & mask for word, mask in masks.items())
 
 
-def _new_words(edge: Edge, copies: Callable, bands: Sequence[str | None], step: float):
-    """The edge's words at `step`, or why they cannot be known. `copies(step, band)` is the
-    model's edge."""
-    fits = [
-        band
-        for band in bands
-        if any(
-            (words := copies(was, band)) is not None
-            and _agree(words, edge.words, SAME)
-            and _agree(words, edge.words, LEVEL)
-            for was in STEPS
-        )
-    ]
-    if not fits:
-        return "the routers hold something about it that its own tags do not explain"
-    wanted = {copies(step, band) for band in fits}
+def _new_words(edge: Edge, copies: Callable, bands: Sequence[str | None], way: Way):
+    """The edge's words at the way's new level, or why they cannot be known.
+    `copies(step, band)` is the model's edge."""
+
+    def fits(words) -> bool:
+        return words and _agree(words, edge.words, SAME) and _agree(words, edge.words, LEVEL)
+
+    wanted = {copies(way.step, band) for band in bands if fits(copies(way.built, band))}
+    if not wanted or None in wanted:
+        return "the routers hold something about it that its own tags and level do not explain"
     if any(not _agree(words, edge.words, SAME) for words in wanted):
         return "a change into or out of Avoid moves other edges of the graph"
     new = {
@@ -299,8 +306,21 @@ def plan(
     tags_of = {o.id: dict(o.tags) for o in found}
     for way in by_id.keys() - tags_of.keys():
         result.left[way] = "it is not in the extract the map was built from"
-    # A trail's own level is no part of its edges.
-    roads = {w: t for w, t in tags_of.items() if not variants.is_trail_class(t)}
+    roads = {}
+    for way, tags in tags_of.items():
+        if variants.is_trail_class(tags):
+            # The Lua reads no trail's level, but the build picks the sidewalks it prices as
+            # paths by theirs (`run.rated_sidepath_sidewalks`).
+            if tags.get("footway") == "sidewalk":
+                result.left[way] = "it is a sidewalk, which a build prices with the roads beside it"
+            else:
+                result.same.add(way)
+        elif any({by_id[way].built, by_id[way].step} <= alike for alike in SAME_PRICE):
+            result.same.add(way)
+        else:
+            roads[way] = tags
+    if not roads:
+        return result
 
     model = Model()
 
@@ -310,12 +330,10 @@ def plan(
     for way, tags in roads.items():
         for variant in graphs:
             for band in bands(way):
-                for step in STEPS:
+                for step in (by_id[way].built, by_id[way].step):
                     copy = model_tags(variant, tags, by_id[way], step, band)
                     if copy is not None:
                         model.add(copy)
-    if not roads:
-        return result
     model.build(work, config_dir, runner)
 
     writes: dict[int, list] = {way: [] for way in roads}
@@ -331,7 +349,7 @@ def plan(
                 tags = model_tags(variant, roads[edge.way], way, step, band)
                 return None if tags is None else model.edge(tags, edge)
 
-            new = _new_words(edge, copies, bands(edge.way), way.step)
+            new = _new_words(edge, copies, bands(edge.way), way)
             if isinstance(new, str):
                 result.left[edge.way] = new
                 continue
@@ -343,7 +361,10 @@ def plan(
     for way in roads.keys() - seen:
         result.left[way] = "it is in none of the graphs"
     for way, rows in writes.items():
-        if way in result.left or not rows:
+        if way in result.left:
+            continue
+        if not rows:
+            result.left[way] = "the routers would not price it at its new level (access or hazard)"
             continue
         result.changed.add(way)
         for variant, at, word, bits in rows:
