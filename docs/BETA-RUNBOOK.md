@@ -1269,7 +1269,7 @@ live within about 10 minutes, and nothing after it checks what a screen reader h
   riders see, by Plan's heading, in the tab's title and in the map's Help panel.
 
 ```sh
-# only if the Release workflow cannot run (the server then builds the images itself), on the owner's go:
+# at home, only if the Release workflow cannot run (the server then builds the images itself), on the owner's go:
 git tag -a v0.2.0 -m "RouteMaker 0.2.0" <the main commit>
 git push origin v0.2.0
 # about 15 minutes later, what the server made of it (deployed, waiting, held or failed):
