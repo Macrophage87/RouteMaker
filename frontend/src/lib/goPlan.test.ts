@@ -462,7 +462,7 @@ test("go tap: a press on the map in Go is the destination, routed as a picked on
   assert.match(locatePath, /if \(result === null\) \{[\s\S]*?if \(pressed\) sayLocating\(\);\s*goAwaiting\.current = true;\s*return;\s*\}\s*settleGoWaiting\(result\);/);
   // The gate busy: the look-up under way settles the destination when it answers, whoever asked for it (review after
   // #127: Go's Locate, Use my location and the nearest finder left a press told "Finding…" and never routed it).
-  assert.match(appFile, /const goLocate = async \(\) => \{\s*const result = await locateForGo\(\);\s*if \(result === null\) return;\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(goWaiting\(\)\) \{\s*settleGoWaiting\(result, true\);\s*return;\s*\}/);
+  assert.match(appFile, /const goLocate = async \(\) => \{\s*locatePressed\.current = true;\s*const result = await locateForGo\(\);\s*if \(result === null\) return;\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(goWaiting\(\)\) \{\s*settleGoWaiting\(result, true\);\s*return;\s*\}/);
   assert.match(appFile, /if \(!gate\.finish\(press\)\) return;\s*setLocating\(false\);\s*\/\/[^\n]*\n\s*if \(goWaitingRef\.current\(\)\) \{\s*goSettleRef\.current\(result\);\s*return;\s*\}/, "Use my location");
   assert.match(appFile, /gate\.finish\(press\);\s*setLocating\(false\);\s*\/\/[^\n]*\n\s*if \(goWaitingRef\.current\(\)\) goSettleRef\.current\(result\);\s*return result;/, "the nearest finder");
   assert.match(appFile, /const goWaiting = \(\) => goAwaiting\.current && goPending\.current !== null && modeRef\.current === "go";/);
@@ -619,7 +619,7 @@ test("go start: Go looks a stale start up again when the page comes back into vi
   assert.match(rough, /if \(document\.visibilityState !== "visible" \|\| !inGo\(\) \|\| roughBusy\.current\) return;/);
   assert.match(rough, /if \(!inGo\(\) \|\| goStartRef\.current !== was\) return;/);
   assert.match(rough, /if \(goRough\(result\.fix\.accuracyM\) && result\.fix\.accuracyM >= before\) return;/);
-  assert.match(rough, /if \(mapRef\.current\?\.getBounds\(\)\.contains\(was\.point\)\) flyToInView\(result\.fix\.point, 15\);/);
+  assert.match(rough, /if \(!staysOnSpot\(\) && mapRef\.current\?\.getBounds\(\)\.contains\(was\.point\)\) flyToInView\(result\.fix\.point, 15\);/);
   assert.doesNotMatch(app, /setGoStart\(\{ kind: "here"/, "every found start is stamped (goHereStart)");
 });
 
