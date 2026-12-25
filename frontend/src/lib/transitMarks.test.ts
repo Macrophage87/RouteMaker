@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { legMark, legsSaid, legsText, lineMark, linesMark } from "./transitMarks.ts";
+import { legName, lineMark, linesMark } from "./transitMarks.ts";
 
 test("Metro's lines are colour dots, said by name (colour is never the only cue)", () => {
   assert.deepEqual(lineMark("Metro", "Red Line"), { mark: "🔴", spoken: "Red Line" });
@@ -23,14 +23,9 @@ test("a bus by its route, MARC and VRE by their line, Baltimore's light rail and
   assert.deepEqual(lineMark("Metro SubwayLink", "Metro SubwayLink", "subway"), { mark: "🚇", spoken: "Metro SubwayLink" });
 });
 
-test("a trip's legs: emoji and minutes to see, words to hear", () => {
-  const legs = [
-    { mode: "walk", minutes: 4 },
-    { mode: "bikeshare", minutes: 12 },
-    { mode: "metro", minutes: 18, system: "Metro", lines: ["Red Line"] },
-    { mode: "ride", minutes: 1 },
-  ];
-  assert.equal(legsText(legs), "🚶 4 min · 🚲 12 min · 🔴 Red Line 18 min · 🚲 1 min");
-  assert.equal(legsSaid(legs), "walk 4 minutes, bikeshare 12 minutes, Red Line 18 minutes, bike 1 minute");
-  assert.equal(legMark({ mode: "bus", minutes: 9, system: "Metrobus", lines: ["C53"] }).mark, "🚌C53");
+test("a leg in a trip's row: its mark and its name to see, its name to hear", () => {
+  assert.deepEqual(legName({ mode: "metro", system: "Metro", lines: ["Red Line"] }), { shown: "🔴 Red Line", said: "Red Line" });
+  assert.deepEqual(legName({ mode: "metro", system: "Metro", lines: ["Orange Line", "Silver Line"] }), { shown: "🟠⚪ Orange Line or Silver Line", said: "Orange Line or Silver Line" });
+  assert.deepEqual(legName({ mode: "bus", system: "Metrobus", lines: ["C51", "C53"] }), { shown: "🚌 C51/C53", said: "bus C51 or C53" });
+  assert.deepEqual(legName({ mode: "rail", system: "MARC", lines: ["Penn Line"] }), { shown: "🚆 MARC Penn Line", said: "MARC Penn Line" });
 });

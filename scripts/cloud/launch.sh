@@ -107,6 +107,13 @@
 #   --rebuild-memory SIZE  passed to box-rebuild.sh: the rebuild container's memory cap (44G)
 #   --deadline-hours N   passed to box-rebuild.sh: give up on the job after N hours; under
 #                        --timeout-hours
+#   --places-limit-min N, --report-wait-min N, --disk-gb N
+#                        passed to box-rebuild.sh: a large map's limits (OPERATIONS.md, "A map too
+#                        large for this PC")
+#   --rate-areas LIST    passed to box-rebuild.sh: also write the roads and junctions there are to
+#                        rate in these areas of the build to RUN_URL/out/
+#   --no-import          leave the result in RUN_URL/out/: no import-result.sh here, now or from
+#                        a carry-on command. For a trial map this PC has no room for
 #   --census             passed to box-rebuild.sh: also make the Census setting file (people,
 #                        homes and jobs near each road; downloads the Census files of the
 #                        build's states before it, which the build counts against its own roads;
@@ -163,6 +170,7 @@ repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
 fresh=0 contours=0 photon=0 census=0 notes=0
+limits=() no_import=0 rate=0
 rebuild_memory="" deadline_hours="" allow_commit="" allow_mismatch=0 areas=""
 given=("$@")
 while [ $# -gt 0 ]; do
@@ -183,6 +191,13 @@ while [ $# -gt 0 ]; do
 		--resumed) resumed=1; shift ;; # internal: a --keep-resuming re-run of this run
 		--rebuild-memory) [ $# -ge 2 ] || die "$1 needs a value"; rebuild_memory=$2; shift 2 ;;
 		--deadline-hours) [ $# -ge 2 ] || die "$1 needs a value"; deadline_hours=$2; shift 2 ;;
+		--places-limit-min | --report-wait-min | --disk-gb)
+			[[ "${2:-}" =~ ^[1-9][0-9]{0,3}$ ]] || die "$1 must be a whole number from 1 to 9999"
+			limits+=("$1" "$2"); shift 2 ;;
+		--rate-areas)
+			[[ "${2:-}" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || die "$1 takes area names, comma-separated"
+			limits+=("$1" "$2"); rate=1; shift 2 ;;
+		--no-import) no_import=1; shift ;;
 		--allow-commit) [ $# -ge 2 ] || die "$1 needs a value"; allow_commit=$2; shift 2 ;;
 		--allow-sha-mismatch) allow_mismatch=1; shift ;;
 		--allow-dirty) allow_dirty=1; shift ;;
@@ -259,6 +274,7 @@ if [ -n "$deadline_hours" ]; then
 	[[ "$deadline_hours" =~ ^[1-9][0-9]?$ ]] && [ "$deadline_hours" -lt "$timeout_hours" ] ||
 		die "--deadline-hours must be a whole number under --timeout-hours ($timeout_hours), or the launcher stops waiting first"
 fi
+[ "$no_import" = 0 ] || [ "$swap" = 0 ] || die "--swap serves what the import installed; it does not go with --no-import"
 [ -z "$allow_commit" ] || [[ "$allow_commit" =~ ^[0-9a-f]{40}$ ]] ||
 	die "--allow-commit takes the whole 40-character commit, not $allow_commit"
 [ -z "$allow_commit" ] || [ "$send" = 0 ] ||
@@ -344,7 +360,8 @@ while [ "$i" -lt "${#given[@]}" ]; do
 		--no-send | --dry-run | --resumed) i=$((i + 1)) ;;
 		--attach | --keep-resuming) i=$((i + 2)) ;;
 		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours | \
-			--rebuild-memory | --deadline-hours | --allow-commit | --areas)
+			--rebuild-memory | --deadline-hours | --allow-commit | --areas | \
+			--places-limit-min | --report-wait-min | --disk-gb | --rate-areas)
 			kept+=("$a" "${given[$((i + 1))]}"); i=$((i + 2)) ;;
 		-*) kept+=("$a"); i=$((i + 1)) ;;
 		*) i=$((i + 1)) ;; # RUN_URL
@@ -440,6 +457,7 @@ box_args=()
 [ "$census" = 0 ] || box_args+=(--census)
 [ -z "$rebuild_memory" ] || box_args+=(--rebuild-memory "$rebuild_memory")
 [ -z "$deadline_hours" ] || box_args+=(--deadline-hours "$deadline_hours")
+box_args+=(${limits[@]+"${limits[@]}"})
 if [ "$notes" = 1 ]; then
 	box_args+=(--notes)
 	for pair in "--notes-rule:${CLOUD_NOTES_RULE_ID:-}" "--notes-org:${CLOUD_NOTES_ORG_ID:-}" \
@@ -710,8 +728,12 @@ if [ "$attach" = 1 ]; then
 	fi
 	sf_pass
 	sf_test "sudo, for the install at the end"
-	sf_sudo_first "the install at the end (import-result.sh)" || die "sudo was not given; nothing was waited for"
-	sf_pass
+	if [ "$no_import" = 1 ]; then
+		sf_skip "nothing is installed (--no-import)"
+	else
+		sf_sudo_first "the install at the end (import-result.sh)" || die "sudo was not given; nothing was waited for"
+		sf_pass
+	fi
 	note "--attach: waiting for the run already on the box; nothing is sent or started"
 elif [ "$dry_run" = 1 ]; then
 	box_state
@@ -767,9 +789,13 @@ else
 	done
 	sf_pass
 	sf_test "sudo, for the inputs now and the install at the end"
-	sf_sudo_first "the inputs (send-inputs.sh) and the install at the end (import-result.sh)" ||
-		die "sudo was not given; nothing was sent or started"
-	sf_pass
+	if [ "$send$no_import" = 01 ]; then
+		sf_skip "nothing is sent or installed here (--no-send, --no-import)"
+	else
+		sf_sudo_first "the inputs (send-inputs.sh) and the install at the end (import-result.sh)" ||
+			die "sudo was not given; nothing was sent or started"
+		sf_pass
+	fi
 	# No cost (--dry-run): AWS answers DryRunOperation when the key may, UnauthorizedOperation
 	# when its policy lacks this box.
 	sf_test "the sign-in may start and stop the box $instance"
@@ -959,7 +985,7 @@ if [ "$dry_run" = 1 ]; then
 		echo "  (every ${POLL_S}s, for at most $((NOTES_WAIT_S / 60)) minutes, or until the box powers off)"
 	fi
 	aws_box ec2 stop-instances --instance-ids "$instance"
-	script "$IMPORT" "${import_args[@]}" "$url"
+	[ "$no_import" = 1 ] || script "$IMPORT" "${import_args[@]}" "$url"
 	[ "$swap" = 0 ] || script "$IMPORT" "${import_args[@]}" --swap "$url"
 	exit 0
 fi
@@ -1179,6 +1205,24 @@ fi
 # An attached run's box is this run's, now done: stopped as a started one is.
 [ "$attach" = 0 ] || started=1
 stop_box
+# The lists to rate are a warning on the box, which nobody here sees: looked for by name.
+unrated=""
+if [ "$rate" = 1 ]; then
+	if sums=$(net aws_s3 cp "$url/out/SHA256SUMS" - 2>/dev/null); then
+		for f in ways-to-rate.jsonl.gz groups-to-rate.jsonl.gz to-rate-summary.json \
+			junctions-to-rate.jsonl.gz junction-nodes.tsv; do
+			grep -q " $f\$" <<<"$sums" || unrated+=" $f"
+		done
+		[ -z "$unrated" ] ||
+			note "WARNING: no$unrated in $url/out/ (--rate-areas): ~/cloud-rebuild.log on the box says why. Before another run uses the box, see OPERATIONS.md, \"A map too large for this PC\", \"To rate\""
+	else
+		note "WARNING: could not read $url/out/SHA256SUMS, so look in $url/out/ for the files to rate"
+	fi
+fi
+if [ "$no_import" = 1 ]; then
+	note "done${unrated:+, but without all the files to rate (named above)}: the result stays at $url/out/ (--no-import); nothing was installed here"
+	exit 0
+fi
 note "installing the result here (import-result.sh, then its dry run; nothing served changes)"
 # Its output is read as well as shown: "done: installed as staging" is said only when the
 # real install ran, which ends with its own "import-result: installed." line (cloud-20261016b

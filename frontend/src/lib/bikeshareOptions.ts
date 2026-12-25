@@ -9,7 +9,9 @@
  * answer's list is kept for the same start and end. The ranking is the server's, unchanged.
  */
 import type { BikeshareOption, BikesharePlan } from "./api.ts";
+import { formatDistance, formatDuration } from "./format.ts";
 import type { LonLat } from "./geo.ts";
+import { t } from "./i18n.ts";
 import type { Pins } from "./stations.ts";
 
 /** The options kept for one trip: its start, end and ride type (`key`). */
@@ -71,7 +73,58 @@ export function optionPins(option: BikeshareOption, points: readonly LonLat[]): 
   return pins;
 }
 
-/** A lettered option's name, shown and read alike: "B: <the option's text>". */
+/** An option's few facts (Go's rows). The picked one's are its plan's own, routed; another's ride is an estimate. */
+export interface OptionFacts {
+  name: string;
+  total: string;
+  walk: string | null;
+  bikes: string | null;
+  ride: string;
+  distance: string;
+  estimated: boolean;
+  /** Where the bike is left, and how far that is from the destination: a line each. */
+  end: string[];
+}
+
+function bikesWords(count: number | null, ebike: boolean): string {
+  if (count === null) return t("Bikes unknown");
+  if (count === 1) return t("1 bike");
+  return ebike ? t("{n} e-bikes", { n: count }) : t("{n} bikes", { n: count });
+}
+
+/** `plan`: the plan shown, for its bike and its time at the docks; `picked`: it is this option's own. */
+export function optionFacts(option: BikeshareOption, plan: BikesharePlan, picked: boolean): OptionFacts {
+  const { pickup, dropoff } = option;
+  const docks = plan.dock_s ?? 0;
+  const loose = pickup.kind === "free_bike";
+  const start = picked ? plan.start : pickup;
+  const walkS = picked ? (plan.walk_start?.duration_s ?? 0) : pickup.walk_s;
+  const endM = picked ? (plan.walk_end?.distance_m ?? 0) : dropoff.walk_m;
+  // The words for a loose e-bike start a line here ("Walk to the e-bike parked outside a dock" has them within one).
+  const looseName = t("the e-bike parked outside a dock").replace(/^the /, "");
+  // A trip with stops ends its first ride at stop 1, and a Rebalance Ride at its dock.
+  const onward = !plan.rebalance && !plan.later?.length && !plan.later_note && dropoff.kind === "dock" && endM > 0;
+  return {
+    name: loose ? looseName.charAt(0).toUpperCase() + looseName.slice(1) : pickup.name,
+    total: formatDuration(picked ? plan.total_s : option.total_s),
+    walk: walkS > 0 ? formatDuration(walkS) : null,
+    bikes: loose ? null : bikesWords(start.availability === "unknown" ? null : (start.bikes_available ?? null), plan.bike === "ebike"),
+    ride: formatDuration(picked ? plan.ride_s : Math.max(0, option.total_s - pickup.walk_s - dropoff.walk_s - docks)),
+    distance: formatDistance(picked ? plan.ride_m : option.ride_m),
+    estimated: !picked && option.estimated,
+    end: [
+      dropoff.kind === "dock" ? t("Return at {dock}", { dock: dropoff.name }) : t("Leave at your destination"),
+      ...(onward ? [t("{distance} to your destination", { distance: formatDistance(endM) })] : []),
+    ],
+  };
+}
+
+/** Every option leaves the bike at one place: said once, above them. */
+export function sameEnd(options: readonly BikeshareOption[]): boolean {
+  return options.every((o) => o.ending === options[0].ending && o.dropoff_station === options[0].dropoff_station);
+}
+
+/** A lettered option's name, as the map's pin says it: "B: <the option's text>". */
 export function optionName(letter: string, option: BikeshareOption): string {
   return `${letter}: ${option.text}`;
 }

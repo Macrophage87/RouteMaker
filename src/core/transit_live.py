@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 import time
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -38,7 +39,7 @@ from functools import lru_cache
 
 from routemaker.lang import t
 
-from . import presets, transit, wmata_bus, wmata_live, wmata_trains
+from . import alert_words, presets, transit, wmata_bus, wmata_live, wmata_trains
 
 logger = logging.getLogger(__name__)
 
@@ -407,13 +408,33 @@ def _place(station: wmata_live.Station, order) -> int | None:
     return best[1] if best and best[0] <= STREET_MATCH_M else None
 
 
+def _end(train: wmata_live.Train, live: wmata_live.Snapshot) -> wmata_live.Station | None:
+    """A train's last stop: by its code, else, where WMATA gives a sign and no code ("New Crlton",
+    seen 2026-12-24 while the Orange Line was single tracking), the one station of its line whose
+    name the sign shortens (its letters in order, from the start of a word)."""
+    end = live.stations.get(train.destination_code or "")
+    sign = re.sub(r"[^a-z]", "", train.destination.lower())
+    if end is not None or len(sign) < 4:
+        return end
+    found = {}
+    for station in live.stations.values():
+        if not any(wmata_live.same_line(train.line, line) for line in station.lines):
+            continue
+        words = re.findall(r"[a-z]+", station.name.lower())
+        for i in range(len(words)):
+            letters = iter("".join(words[i:]))
+            if words[i][0] == sign[0] and all(c in letters for c in sign):
+                found.setdefault(station.name, station)
+    return next(iter(found.values())) if len(found) == 1 else None
+
+
 def _toward(train: wmata_live.Train, board, alight, live: wmata_live.Snapshot) -> bool | None:
     """Whether a train at the boarding station goes the step's way, by stop order along its line:
     its last stop lies past the boarding station on the alighting station's side, at or beyond
     the alighting station. None where no service of its line holds all three. Not by distance:
     the Red Line is a U, and Glenmont is nearer Shady Grove than Union Station is (Stephen,
     2026-12-08)."""
-    end = live.stations.get(train.destination_code or "")
+    end = _end(train, live)
     if end is None or alight is None:
         return None
     for line, order in _line_orders():
@@ -434,7 +455,8 @@ def _when(trains: list[wmata_live.Train]) -> str:
 def _coming(leg: transit.Leg, live: wmata_live.Snapshot) -> list[wmata_live.Train]:
     """A Metro step's next trains at its boarding station, its line and its way, soonest first.
     Its way is the trains signed to a stop ahead (`_toward`), and a train whose last stop no line
-    order places, on their track (WMATA's `Group`, one per way at a platform)."""
+    order places, on their track (WMATA's `Group`, one per way at a platform), unless trains the
+    other way use that track too (single tracking)."""
     board, alight = _metro_ends(leg, live)
     if board is None:
         return []
@@ -447,6 +469,7 @@ def _coming(leg: transit.Leg, live: wmata_live.Snapshot) -> list[wmata_live.Trai
     ]
     ways = [(t, _toward(t, board, alight, live)) for t in trains]
     tracks = {(t.station, t.group) for t, ours in ways if ours and t.group}
+    tracks -= {(t.station, t.group) for t, ours in ways if ours is False}
     way = [
         t
         for t, ours in ways
@@ -623,7 +646,8 @@ def annotate(
     if live is None and not bus_steps:
         return block
     warnings: list[str] = []
-    alerts: list[str] = []
+    alerts: list[wmata_live.Incident] = []
+    used: list[str] = []
     if live is not None:
         option = plan.option
         # The outages and incidents that hold when the trip leaves (`holding`).
@@ -633,12 +657,11 @@ def annotate(
             wmata_live.spare_elevator_words(name)
             for name in _outage_stations(option, live, blocked=False)
         ]
-        used: list[str] = []
         for index, leg in enumerate(option.legs):
             if index < len(steps) and leg.transit and leg.system == METRO:
                 steps[index]["live"] = step_live(leg, live)
                 used += [line for line in leg.lines if line not in used]
-        alerts = [i.text for i in live.incidents_on(used)]
+        alerts = list({i.text: i for i in live.incidents_on(used)}.values())
     shown = warnings or alerts or any(s.get("live") for s in steps)
     if not shown:
         return block
@@ -648,7 +671,8 @@ def annotate(
         as_of = wmata_live.wall_iso(buses.as_of if buses and buses.as_of else time.time())
     block["live"] = {
         "warnings": warnings,
-        "alerts": list(dict.fromkeys(alerts)),
+        "alerts": [i.text for i in alerts],
+        "alert_items": [alert_words.item(i, used) for i in alerts],
         "credit": wmata_live.CREDIT,
         "as_of": as_of,
     }
