@@ -97,15 +97,10 @@ test("road names: dark text on a white halo wide enough to cover a stress line, 
   for (const strong of [false, true]) {
     const paint = roadLabelPaint(strong);
     assert.equal(paint["text-halo-color"], "#ffffff");
-    // A street's colour, and a path's in the trail names' purple (2026-10-21).
-    const [, isPath, path, street] = paint["text-color"] as [string, unknown, string, string];
-    assert.deepEqual(isPath, ["==", ["get", "kind"], "path"]);
-    assert.equal(path, strong ? TRAIL_LABEL.strongColor : TRAIL_LABEL.color);
-    assert.equal(street, strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color);
-    for (const colour of [street, path]) {
-      const ratio = contrastRatio(colour, paint["text-halo-color"]);
-      assert.ok(ratio >= (strong ? 15 : 7), `${strong ? "strong" : "plain"} text ${ratio.toFixed(2)}:1 on its halo`);
-    }
+    // A street's color, and a path's with no blaze (a blazed one's: lib/blazeNames.test.ts).
+    assert.equal(paint["text-color"], strong ? ROAD_LABEL.strongColor : ROAD_LABEL.color);
+    const ratio = contrastRatio(paint["text-color"] as string, paint["text-halo-color"] as string);
+    assert.ok(ratio >= (strong ? 15 : 7), `${strong ? "strong" : "plain"} text ${ratio.toFixed(2)}:1 on its halo`);
     // MapLibre draws a halo up to a quarter of the text size: the ride's size with the switch (2026-12-24, lib/rideLabelSize.ts).
     assert.ok(paint["text-halo-width"] >= 2 && paint["text-halo-width"] <= (strong ? ROAD_LABEL.rideSize : ROAD_LABEL.size) / 4);
     for (const layer of shipped(strong).filter((l) => ROAD_LABEL_LAYER_IDS.includes(l.id))) assert.deepEqual({ ...layer.paint, ...paint }, layer.paint);

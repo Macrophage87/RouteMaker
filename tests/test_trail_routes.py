@@ -244,6 +244,92 @@ class TestRuns:
         assert TRAIL_RUN_GAP_M == 400
 
 
+def paint(schema, blazes) -> None:
+    with connection.cursor() as cursor:
+        for way, blaze in blazes.items():
+            cursor.execute(
+                f"UPDATE {schema}.segment SET trail_blaze = %s WHERE osm_way_id = %s", [blaze, way]
+            )
+
+
+def blazes_of(schema) -> dict:
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT osm_way_id, trail_blaze FROM {schema}.segment ORDER BY 1")
+        return dict(cursor.fetchall())
+
+
+@db
+class TestBlazesCarried:
+    """Stephen, 2026-12-25: "It mixes blaze colors and black"."""
+
+    def test_a_trail_mostly_recorded_in_one_color_is_that_color_throughout(
+        self, segment_schemas
+    ) -> None:
+        _live, staging = segment_schemas
+        piece(staging, 1, "Orange Trail", 0, 700)
+        piece(staging, 2, "Orange Trail", 700, 300)
+        # Another park's trail of the name, and another trail beside this one.
+        piece(staging, 3, "Orange Trail", 0, 500, lat=LAT + 0.2)
+        piece(staging, 4, "Ridge Trail", 1000, 500)
+        paint(staging, {1: "orange"})
+        assert trail_routes.derive_blazes(staging) == 1
+        assert blazes_of(staging) == {1: "orange", 2: "orange", 3: None, 4: None}
+
+    def test_a_short_shared_stretch_does_not_color_a_trail_nor_do_two_colors(
+        self, segment_schemas
+    ) -> None:
+        _live, staging = segment_schemas
+        piece(staging, 1, "Valley Trail", 0, 100)
+        piece(staging, 2, "Valley Trail", 100, 900)
+        for way, start in ((3, 0), (4, 400), (5, 800)):
+            piece(staging, way, "Ridge Trail", start, 400, lat=LAT + 0.1)
+        paint(staging, {1: "white", 3: "orange", 4: "white"})
+        assert trail_routes.derive_blazes(staging) == 0
+        assert blazes_of(staging) == {1: "white", 2: None, 3: "orange", 4: "white", 5: None}
+
+    def test_a_color_is_not_carried_to_another_trail_or_against_the_name(
+        self, segment_schemas
+    ) -> None:
+        _live, staging = segment_schemas
+        names = [
+            ("Cross Trail (orange)", "Cross Trail (white)", "orange"),
+            ("Red Trail", "Red Trail Connector", "red"),
+            ("White Loop", "White Loop", "blue"),
+            ("White Loop", "White Loop", "white"),
+            ("White Oak Trail", "White Oak Trail", "blue"),
+        ]
+        for i, (blazed, bare, color) in enumerate(names):
+            piece(staging, 10 * i + 1, blazed, 0, 700, lat=LAT + i / 10)
+            piece(staging, 10 * i + 2, bare, 700, 300, lat=LAT + i / 10)
+            paint(staging, {10 * i + 1: color})
+        trail_routes.derive_blazes(staging)
+        got = blazes_of(staging)
+        assert [got[10 * i + 2] for i in range(5)] == [None, None, None, "white", "blue"]
+
+    def test_a_mountain_bike_trail_goes_by_its_own_name_and_a_street_is_left_out(
+        self, segment_schemas
+    ) -> None:
+        _live, staging = segment_schemas
+        for way, start in ((1, 0), (2, 600)):
+            piece(staging, way, None, start, 600 - 2 * way)
+        piece(staging, 3, "Pine Loop", 1200, 100, facility="none")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {staging}.segment SET mtb_only = true, mtb_name = 'Pine Loop' "
+                "WHERE osm_way_id < 3"
+            )
+            cursor.execute(
+                f"UPDATE {staging}.segment SET is_trail_class = false WHERE osm_way_id = 3"
+            )
+        paint(staging, {1: "yellow"})
+        assert trail_routes.derive_blazes(staging) == 1
+        assert blazes_of(staging) == {1: "yellow", 2: "yellow", 3: None}
+
+    def test_a_schema_name_is_validated(self) -> None:
+        with pytest.raises(ValueError):
+            trail_routes.derive_blazes("live; DROP SCHEMA public")
+
+
 @db
 class TestColumns:
     def test_the_writer_carries_the_name_and_the_route_level(self, segment_schemas) -> None:

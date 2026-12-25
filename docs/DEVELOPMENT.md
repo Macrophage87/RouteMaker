@@ -786,7 +786,11 @@ alone. Shape comes first and colour second:
   under the station names; MapView sets 20 px and the shortened field
   (`rideTrailLabelField`) in a ride or with the accessibility switch and puts the climbs under it. The base
   map's own path names (z15+, kind `path`) take the same color
-  (`roadLabelPaint`). In a ride, or with the switch, the map's smaller labels go up by the same
+  (`roadLabelPaint`), the blaze found by the trail's name in the stress tiles on the map
+  (`lib/blazeNames.ts`; Stephen, 2026-12-25: "It mixes blaze colors and black"; dark where that name has two
+  colors in view, or a blaze on under half of it), and so do the route's own (`lib/routeNames.ts`). The rebuild carries a blaze recorded on
+  half or more of a connected trail along the rest of it (`trail_routes.derive_blazes`; half: our default,
+  unmeasured). In a ride, or with the switch, the map's smaller labels go up by the same
   share, 20 / 15 (`lib/rideLabelSize.ts`): steep grades and trail mile
   markers 13 to 17 px, mountain-bike trail names 15 to 20 px, climb numbers
   9-11 to 12-15 px; each goes back to its own size after. On the cue card a
