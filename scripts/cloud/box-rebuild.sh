@@ -2251,6 +2251,7 @@ if ! done_already export && [ "${#on[@]}" -gt 0 ]; then
 fi
 if ! done_already report && ! done_already export; then
 	report_finish || note "WARNING: the change report's step stopped"
+	! going_down || exit 1 # as before "mark after"
 	mark report
 fi
 
