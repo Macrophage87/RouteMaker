@@ -151,7 +151,12 @@ dialog#sheet-ride:modal > .sheet-header,
   overflow-wrap: anywhere;
 }
 
-.panel .short .ride-tile {
+.ride-tile-word {
+  white-space: nowrap;
+}
+
+.panel .short .ride-tile,
+.panel .low .ride-tile {
   --ride-art: 40px;
   gap: 6px;
   min-height: 88px;
@@ -161,7 +166,7 @@ dialog#sheet-ride:modal > .sheet-header,
   --ride-art: 34px;
   flex-direction: row;
   justify-content: flex-start;
-  gap: 10px;
+  gap: 8px;
   min-height: 58px;
   padding: 6px 12px;
   text-align: start;
@@ -198,6 +203,13 @@ dialog#sheet-ride:modal > .sheet-header,
 
 .ride-tile-tick svg {
   stroke-width: 3.2;
+}
+
+/* The name or the picture reaches near it there. */
+.flat .ride-tile-tick,
+.low .ride-tile-tick {
+  top: 3px;
+  inset-inline-end: 3px;
 }
 
 /* A star or Remove is in that corner: the tick to the other. */
@@ -290,7 +302,8 @@ dialog#sheet-ride:modal > .sheet-header,
     min-height: 96px;
   }
 
-  .panel .short .ride-tile {
+  .panel .short .ride-tile,
+  .panel .low .ride-tile {
     min-height: 84px;
   }
 

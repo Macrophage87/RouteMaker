@@ -18,7 +18,7 @@ import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favorite
 import { t } from "./lib/i18n.ts";
 import { forgetRemovedOwn, matchingOwn, ownSetup, removeOwn, requestCreate, undoRemoveOwn, useOwnRideTypes, useRemovedOwn, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { PresetName } from "./lib/presetName.ts";
-import { PRESETS, presetSummary, type PresetId } from "./lib/presets.ts";
+import { presetLabel, presetSummary, rideIdOf, rideOption, type PresetId, type RideId } from "./lib/presets.ts";
 import { offered, useRidePlaces } from "./lib/ridePlaces.ts";
 import { filterRideGroups, RideTypeSearch } from "./lib/rideTypeGroups.ts";
 import { planScoped } from "./lib/planScope.ts";
@@ -26,24 +26,36 @@ import { GoStartsOn, ownSummary, RideTypeCards, type GoDefault } from "./lib/rid
 import "./rideTypePopup.css";
 
 const BIG: readonly PresetId[] = ["default", "novice", "fast"];
-const SMALL: readonly PresetId[] = ["ebike", "cargo", "bikeshare", "walk"];
-const TRANSIT: readonly PresetId[] = ["bike-transit", "bikeshare-transit", "walk-transit"];
-export const COMMUTE_RIDES: readonly PresetId[] = [...BIG, ...SMALL, ...TRANSIT];
+const SMALL: readonly RideId[] = ["ebike", "cargo", "bikeshare", "bikeshare:ebike", "walk"];
+const TRANSIT: readonly RideId[] = ["bike-transit", "bike-transit:ebike", "bikeshare-transit", "bikeshare-transit:ebike", "walk-transit"];
+export const COMMUTE_RIDES: readonly RideId[] = [...BIG, ...SMALL, ...TRANSIT];
 export const FUN_RIDES: readonly PresetId[] = ["road-bike", "gravel", "mountain-bike", "mountain-goat", "trailmaxxing", "tandem", "run"];
-export const GROUP_RIDES: readonly PresetId[] = ["group-ride", "mass-ride", "rebalance"];
+export const GROUP_RIDES: readonly RideId[] = ["group-ride", "mass-ride", "rebalance", "rebalance:ebike"];
 
 /** Under "With transit", what carries the rider there: its short name, and the whole of it for a screen reader. */
-const withTransit = (id: PresetId): { name: string; said: string } =>
-  id === "bike-transit"
-    ? { name: t("My bike"), said: t("My bike with transit") }
-    : id === "bikeshare-transit"
-      ? { name: t("Bikeshare"), said: t("Bikeshare with transit") }
-      : { name: t("Walk"), said: t("Walk with transit") };
+const WITH_TRANSIT: Partial<Record<RideId, () => { name: string; said: string }>> = {
+  "bike-transit": () => ({ name: t("My bike"), said: t("My bike with transit") }),
+  "bike-transit:ebike": () => ({ name: t("My e-bike"), said: t("My e-bike with transit") }),
+  "bikeshare-transit": () => ({ name: t("Bikeshare"), said: t("Bikeshare with transit") }),
+  "bikeshare-transit:ebike": () => ({ name: t("Bikeshare e-bike"), said: t("Bikeshare e-bike with transit") }),
+  "walk-transit": () => ({ name: t("Walk"), said: t("Walk with transit") }),
+};
+
+/** A tile's name, a word such as "e-bike" kept whole at a line's end. */
+const whole = (name: string): ReactNode => name.split(/(\S+-\S+)/).map((part, i) => (i % 2 === 1 ? <span key={i} className="ride-tile-word">{part}</span> : part));
 
 /** Cargo with passengers: a tile of its own in Plan. */
 const PASSENGERS = "cargo:people";
-type Choice = { id: PresetId; own?: undefined; people?: boolean } | { own: OwnRideType; id: PresetId; people?: undefined };
+type Choice = { id: RideId; own?: undefined; people?: boolean } | { own: OwnRideType; id: PresetId; people?: undefined };
 const keyOf = (choice: Choice) => (choice.own ? `own:${choice.own.id}` : choice.people ? PASSENGERS : choice.id);
+
+/** The first view's smaller tiles: a row or two of two first, each with its name beside its picture, so a bike and its
+ * e-bike sit side by side; then three across, the name under it. */
+function firstShape(i: number, n: number): string {
+  if (n === 1) return "flat whole";
+  const halves = n % 3 === 0 ? 0 : n % 3 === 2 ? 2 : 4;
+  return i < halves ? "flat" : "third low";
+}
 
 /** Three across; what is left over makes the last one or two rows two across, and one alone takes its row. */
 function shapeOf(i: number, n: number): string {
@@ -55,9 +67,9 @@ function shapeOf(i: number, n: number): string {
 export interface RideTypePopupProps {
   preset: PresetId;
   dials: Dials;
-  onPick: (id: PresetId) => void;
+  onPick: (id: RideId) => void;
   onPickOwn: (own: OwnRideType) => void;
-  /** What Go starts on: a ride type's id or "own:<id>" (lib/rideTypeCards.ts GoDefault). */
+  /** What Go starts on: a ride type's id (an e-bike one's too) or "own:<id>" (lib/rideTypeCards.ts GoDefault). */
   goStartsOn: string;
   open: boolean;
   /** More rides shows, in place of the first view. */
@@ -85,10 +97,11 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
   const favorites = useFavoriteRides();
   const own = useOwnRideTypes().list;
   const mine = matchingOwn(own, preset, dials);
+  const ride = rideIdOf(preset, dials);
   const passengers = CARRYINGS.find((load) => load.id === "people")!;
-  const inUse = mine ? `own:${mine.id}` : plan && dials.carrying === "people" ? PASSENGERS : preset;
+  const inUse = mine ? `own:${mine.id}` : plan && dials.carrying === "people" ? PASSENGERS : ride;
   // For the cards: the built-in type in use, if it is one, and passengers beside Cargo.
-  const pressed = inUse === preset ? preset : ("" as PresetId);
+  const pressed = inUse === ride ? ride : ("" as RideId);
   const withPassengers = plan && { on: inUse === PASSENGERS, onPick: plan.onPassengers };
   const scope = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
@@ -117,7 +130,7 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
           onClick={() => (choice.own ? onPickOwn(choice.own) : choice.people ? plan?.onPassengers() : onPick(choice.id))}
         >
           <RideArt id={choice.id} mine={!!choice.own} />
-          <span className="ride-tile-name">{choice.own ? choice.own.name : choice.people ? passengers.label : (words?.name ?? <PresetName id={choice.id} />)}</span>
+          <span className="ride-tile-name">{choice.own ? choice.own.name : choice.people ? passengers.label : words ? whole(words.name) : rideOption(choice.id)?.spoken ? <PresetName id={choice.id} /> : whole(presetLabel(choice.id))}</span>
           {on && (
             <span className="ride-tile-tick" aria-hidden="true">
               <Icon name="check" size={14} />
@@ -164,8 +177,8 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
   );
 
   if (plan?.info) {
-    const about = (name: string, heading: string, ids: readonly PresetId[]) => {
-      const list = offered(ids, here, preset);
+    const about = (name: string, heading: string, ids: readonly RideId[]) => {
+      const list = offered(ids, here, ride);
       return (
         list.length > 0 && (
           <section aria-labelledby={`ride-info-${name}`}>
@@ -193,7 +206,7 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
     const extra: Choice[] = [];
     for (const key of [inUse, goStartsOn, ...favorites]) {
       const ownOne = own.find((o) => `own:${o.id}` === key);
-      const choice: Choice | null = ownOne ? { own: ownOne, id: ownSetup(ownOne).preset } : key.startsWith("own:") ? null : key === PASSENGERS ? { id: "cargo", people: true } : { id: key as PresetId };
+      const choice: Choice | null = ownOne ? { own: ownOne, id: ownSetup(ownOne).preset } : key.startsWith("own:") ? null : key === PASSENGERS ? { id: "cargo", people: true } : { id: key as RideId };
       if (!choice || shown.has(key)) continue;
       if (key !== inUse && offered([choice.id], here).length === 0) continue;
       shown.add(key);
@@ -203,7 +216,7 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
       <div ref={scope} className="ride-popup">
         <ul className="ride-tiles">
           {BIG.map((id) => tile({ id }, "third"))}
-          {small.map((id) => tile({ id }, small.length % 3 === 0 ? "third" : "flat"))}
+          {small.map((id, i) => tile({ id }, firstShape(i, small.length)))}
           {extra.map((choice, i) => tile(choice, extra.length % 2 === 1 && i === extra.length - 1 ? "flat whole" : "flat"))}
         </ul>
         {transit.length > 0 && (
@@ -215,7 +228,7 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
                 {here.bus && <i>🚌</i>}
               </span>
             </h3>
-            <ul className="ride-tiles short">{transit.map((id) => tile({ id }, transit.length === 3 ? "third" : "half", withTransit(id)))}</ul>
+            <ul className="ride-tiles">{transit.map((id, i) => tile({ id }, firstShape(i, transit.length), WITH_TRANSIT[id]?.()))}</ul>
           </section>
         )}
         {foot}
@@ -223,20 +236,20 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
     );
   }
 
-  const star = (id: PresetId) => <FavoriteStar id={id} on={favorites.includes(id)} onToggle={(which) => toggleFromPicker(which, scope.current)} />;
-  const section = (name: string, heading: string, ids: readonly PresetId[], last?: Choice) =>
+  const star = (id: RideId) => <FavoriteStar id={id} on={favorites.includes(id)} onToggle={(which) => toggleFromPicker(which, scope.current)} />;
+  const section = (name: string, heading: string, ids: readonly RideId[], last?: Choice) =>
     ids.length > 0 && (
       <section aria-labelledby={`ride-popup-${name}`}>
         <h3 id={`ride-popup-${name}`}>{heading}</h3>
         <ul className="ride-tiles short">
-          {ids.map((id, i) => tile({ id }, shapeOf(i, ids.length + (last ? 1 : 0)), undefined, star(id), presetSummary(PRESETS.find((p) => p.id === id)!)))}
+          {ids.map((id, i) => tile({ id }, shapeOf(i, ids.length + (last ? 1 : 0)), undefined, star(id), presetSummary(rideOption(id)!)))}
           {last && tile(last, shapeOf(ids.length, ids.length + 1), undefined, undefined, passengers.hint)}
         </ul>
       </section>
     );
-  const starred = offered(favorites.filter((id) => !COMMUTE_RIDES.includes(id)), here, preset);
-  const rest = (ids: readonly PresetId[]) => offered(ids, here, preset).filter((id) => !starred.includes(id));
-  const found = offered(filterRideGroups(query).flatMap((group) => group.ids), here, preset);
+  const starred = offered(favorites.filter((id) => !COMMUTE_RIDES.includes(id)), here, ride);
+  const rest = (ids: readonly RideId[]) => offered(ids, here, ride).filter((id) => !starred.includes(id));
+  const found = offered(filterRideGroups(query).flatMap((group) => group.ids), here, ride);
   return (
     <div ref={scope} className="ride-popup more">
       {looking && <RideTypeSearch id="ride-sheet-search" query={query} onQuery={setQuery} count={found.length} />}

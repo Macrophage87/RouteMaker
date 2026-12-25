@@ -207,7 +207,7 @@ the walk with the bikes there now, and the ride's time and distance. "Estimate" 
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
-sliders and <strong>Go starts on</strong>. Plan has the same tiles, and <strong>What each does</strong> lists every type in words. Bikeshare and transit types show only when you start near bikeshare or transit.
+sliders and <strong>Go starts on</strong>. Plan has the same tiles, and <strong>What each does</strong> lists every type in words. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike. Bikeshare and transit types show only when you start near bikeshare or transit.
 The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
@@ -1071,7 +1071,7 @@ lettered pins, which stay until another sheet opens. In Eat, Water, Repair and P
 button is a filled <strong>Ride here</strong>, then <strong>Show on map</strong>, which opens the place's card.</li>
 <li><strong>Reach</strong>, the last of Plan's Find buttons, draws rings on the map of where you can get to in 15, 30,
 45 and 60 minutes (our defaults) from the plan's points, by the plan's ride type and Ride settings (Walk and Run on foot; Bikeshare on the share bike, the classic at 8 mph
-[13 km/h] or the e-bike where you chose it; the transit ride types have no rings yet). With the Traffic slider at Calm or Calmest the rings
+[13 km/h] or, on Bikeshare e-bike, the e-bike; the transit ride types have no rings yet). With the Traffic slider at Calm or Calmest the rings
 are drawn at Low-stress, since they show where low-stress ways reach in the time, not a calm route's long detours.
 Mountain Bike's rings take trails of every level, and say so; a plan keeps to yours. A point off the ride type's map
 is left out, with a note. Choose <strong>From the point</strong> or <strong>To the point</strong>, and

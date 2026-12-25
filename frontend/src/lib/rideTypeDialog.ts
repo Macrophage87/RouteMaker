@@ -6,9 +6,9 @@
  * dialog instead of a radio button. Selecting a preset will change the
  * sliders."
  */
-import { runs, type PresetId } from "./presets.ts";
+import { partsOf, runs, type PresetId, type RideId } from "./presets.ts";
 import { offersStartTime } from "./startTime.ts";
-import { fitParty, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, offersEasyMtb, offersPaved, offersStopsAndTurns, startDials, type Carrying, type Dials } from "./dials.ts";
+import { carries, fitParty, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, offersEasyMtb, offersPaved, offersStopsAndTurns, startDials, type Carrying, type Dials } from "./dials.ts";
 
 /** A focusable element as the Tab trap sees it: a radio has a type, a group name and a state. */
 export type TabCandidate = { type?: string; name?: string; checked?: boolean };
@@ -62,11 +62,13 @@ export function tripKept(preset: PresetId, current: Dials): Partial<Dials> {
  * Keep to roads stays, and so does Make it a loop (OWNER-DECISIONS 374): every
  * point after the start was placed as a loop's stop. Mass Ride has no loop
  * (loop.loopStops), so there the flag is kept unused, and the next ride type
- * brings the loop back. From the E-bike ride type (`from`), Own bike + transit starts with electric assist on: the
- * rider's bike is the same one.
+ * brings the loop back. An e-bike type starts with its motor on, its regular one with it off; Cargo's Electric assist
+ * stays between its two loads.
  */
-export function choose(preset: PresetId, carrying: Carrying | null, current: Dials, from: PresetId | null = null): Dials {
-  const start = startDials(preset, carrying, current.when, current.assist || (from === "ebike" && preset === "bike-transit"), current.bike ?? null);
+export function choose(id: RideId, carrying: Carrying | null, current: Dials): Dials {
+  const { preset, ebike } = partsOf(id);
+  const assist = ebike || (carries(preset) && current.carrying !== null && current.assist);
+  const start = startDials(preset, carrying, current.when, assist, ebike ? "ebike" : null);
   return {
     ...start,
     ...tripKept(preset, current),

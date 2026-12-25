@@ -55,8 +55,20 @@ export type PresetId =
   | "run"
   | "rebalance";
 
-export interface PresetOption {
-  id: PresetId;
+/**
+ * The e-bike ride types (the owner, 2026-12-25: "Those should be separate settings and icons in go"): each is another
+ * ride type with its motor on, a tile, name and picture of its own. What is asked for, linked and saved stays that ride
+ * type and its dial, `assist` on the rider's own bike and `bike` on a share bike, so nothing older than them is broken:
+ * `partsOf` takes one apart and `rideIdOf` finds the one a ride type and its dials are. Cargo's Electric assist is a
+ * switch in its Ride settings, not a ride type.
+ */
+export type EbikeId = "bike-transit:ebike" | "bikeshare:ebike" | "bikeshare-transit:ebike" | "rebalance:ebike";
+
+/** A ride type as the rider picks, stars and names it. */
+export type RideId = PresetId | EbikeId;
+
+export interface PresetOption<Id extends RideId = PresetId> {
+  id: Id;
   /** The name as it shows; it may carry emoji (the transit types), which are never read out. */
   label: string;
   /** The name a screen reader says, where the label has emoji: "Bikeshare plus walk, train or bus". */
@@ -227,6 +239,61 @@ export const PRESETS: readonly PresetOption[] = [
   },
 ];
 
+const EBIKE_RIDES: readonly PresetOption<EbikeId>[] = [
+  {
+    id: "bike-transit:ebike",
+    label: "Own E-bike + 🚆🚌",
+    spoken: "Own e-bike plus train or bus",
+    keywords: "transit metro marc vre light raillink subwaylink bus rack elevator electric assist",
+    description: "Your own e-bike, so hills matter less. Only stations a bike can get into. Scheduled times; live WMATA if leaving now.",
+    summary: "Your e-bike plus a train or bus.",
+  },
+  {
+    id: "bikeshare:ebike",
+    label: "Bikeshare e-bike",
+    keywords: "electric assist",
+    description: "Assisted: hills barely count and the pace is faster. It may also start from an e-bike left outside a dock.",
+    summary: "A shared e-bike, so hills barely count.",
+  },
+  {
+    id: "bikeshare-transit:ebike",
+    label: "Bikeshare e-bike + 🚶🚆🚌",
+    spoken: "Bikeshare e-bike plus walk, train or bus",
+    keywords: "transit metro marc vre light raillink subwaylink dock electric assist",
+    description: "E-bikes only, from dock to dock. Bikes or walks the whole way if quicker. Scheduled times; live WMATA if leaving now.",
+    summary: "A shared e-bike or walking plus a train or bus.",
+  },
+  {
+    id: "rebalance:ebike",
+    label: "Rebalance e-bike",
+    keywords: "ride electric assist",
+    description: "A Rebalance Ride on an e-bike. Assisted: hills barely count and the pace is faster.",
+    summary: "Move a shared e-bike where bikes are needed.",
+  },
+];
+
+/** Every ride type the rider can pick, an e-bike one after the regular one. */
+export const RIDES: readonly PresetOption<RideId>[] = PRESETS.flatMap((p) => [p, ...EBIKE_RIDES.filter((e) => e.id === `${p.id}:ebike`)]);
+
+export function rideOption(id: RideId): PresetOption<RideId> | undefined {
+  return RIDES.find((r) => r.id === id);
+}
+
+/** A ride type with its motor on or off: its e-bike type where it has one, else itself. */
+export function withMotor(preset: PresetId, on: boolean): RideId {
+  return (on && EBIKE_RIDES.find((e) => e.id === `${preset}:ebike`)?.id) || preset;
+}
+
+export function partsOf(id: RideId): { preset: PresetId; ebike: boolean } {
+  const [preset, motor] = id.split(":");
+  return { preset: preset as PresetId, ebike: motor !== undefined };
+}
+
+/** The ride type in use, by the plan's own ride type and its dials (or a route's: `assist` there is any motor). */
+export function rideIdOf(preset: PresetId, dials: { assist?: boolean | null; bike?: string | null } | null | undefined): RideId {
+  return withMotor(preset, dials?.assist === true || dials?.bike === "ebike");
+}
+
 /** The transit ride types (lib/transit.ts): a start and an end, no loop, the trip in steps. */
 export const TRANSIT_PRESETS: readonly PresetId[] = ["bike-transit", "bikeshare-transit", "walk", "walk-transit"];
 
@@ -262,34 +329,39 @@ export function resolvePreset(value: unknown): PresetId | null {
   return null;
 }
 
+/** As resolvePreset, and an e-bike type's own id (a favorite's). */
+export function resolveRide(value: unknown): RideId | null {
+  return RIDES.find((r) => r.id === value)?.id ?? resolvePreset(value);
+}
+
 export function parsePreset(value: unknown): PresetId {
   return resolvePreset(value) ?? DEFAULT_PRESET;
 }
 
 /** The name as it shows (it may carry emoji: show it with PresetName, which hides them from a screen reader). */
-export function presetLabel(id: PresetId): string {
-  const label = PRESETS.find((p) => p.id === id)?.label;
+export function presetLabel(id: RideId): string {
+  const label = rideOption(id)?.label;
   return label ? t(label) : id;
 }
 
 /** The gist as it shows, in the page's language. */
-export function presetSummary(option: PresetOption): string {
+export function presetSummary(option: PresetOption<RideId>): string {
   return t(option.summary);
 }
 
 /** What the ride type does, in the page's language. */
-export function presetDescription(option: PresetOption): string {
+export function presetDescription(option: PresetOption<RideId>): string {
   return t(option.description);
 }
 
 /** Whether the ride type's own name is already a ride's (Mass Ride, Group Ride, Rebalance Ride): "Mass Ride", not "Mass Ride ride". */
-export function presetNamesRide(id: PresetId): boolean {
-  return /\bRide$/.test(PRESETS.find((p) => p.id === id)?.label ?? "");
+export function presetNamesRide(id: RideId): boolean {
+  return /\bRide$/.test(rideOption(id)?.label ?? "");
 }
 
 /** The name in words, for anything said or written as plain text (announcements, shared text, aria-labels). */
-export function presetSaid(id: PresetId): string {
-  const option = PRESETS.find((p) => p.id === id);
+export function presetSaid(id: RideId): string {
+  const option = rideOption(id);
   const said = option?.spoken ?? option?.label;
   return said ? t(said) : id;
 }

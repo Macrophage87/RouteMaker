@@ -15,7 +15,7 @@ import {
   formatPerMile,
   formatRoughDistance,
 } from "./format.ts";
-import { runs, type PresetId } from "./presets.ts";
+import { runs, withMotor, type PresetId } from "./presets.ts";
 import { t } from "./i18n.ts";
 import { metricFirst } from "./units.ts";
 import { GRAVEL_HINT, GRAVEL_LABEL, MTB_GRAVEL_HINT, PAVED_HINT, PAVED_LABEL, offersSurface, offersTrails, surfaceOf, type Surface } from "./surface.ts";
@@ -450,8 +450,8 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
   else if (draft.hills > 0) hillsNote = draft.stress >= STRESS_MAX ? TOLERATE_CALM_NOTE() : TOLERATE_NOTE();
   else if (draft.hills < 0) hillsNote = AVOID_NOTE();
   return {
-    assistToggle: offersAssist(preset),
-    assistNote: offersAssist(preset) && dials.assist,
+    assistToggle: offersAssist(preset) && withMotor(preset, true) === preset,
+    assistNote: offersAssist(preset) && dials.assist && withMotor(preset, true) === preset,
     traffic: {
       min: STRESS_MIN,
       // A locked slider still spans the whole range, so its thumb sits at the

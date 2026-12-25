@@ -6555,6 +6555,15 @@ puts it, at most two presses away.
   not commute types get one extra row. Ride types that make no sense where the trip starts are left
   out here, in Plan's dialog, in the lists of what Go starts on and in Calm's transit offer (`lib/ridePlaces.ts`, from
   `GET /api/coverage`); the one in use never is.
+- **E-bike ride types** (the owner, 2026-12-25: "Those should be separate settings and icons in go"; `lib/presets.ts`
+  `EBIKE_RIDES`): `bike-transit:ebike`, `bikeshare:ebike`, `bikeshare-transit:ebike` and `rebalance:ebike` are the regular
+  ride type with its motor on (`assist`, or `bike: "ebike"`), so requests, links, saved routes, GPX files and own ride types
+  keep their formats, and the server knows none of these ids. `rideIdOf(preset, dials)` is the type in use, `partsOf(id)`
+  the way back, `lib/dials.ts` `rideStart(id)` its start. Every picker lists `RIDES`; Ride settings have no motor choice but
+  Cargo's Electric assist. Favorites keep these ids as they are (an older app skips one it does not know, and leaves it
+  out of the list it next saves). Go starts on one as My Go's regular `ride` plus the word `ebike` in the own ride
+  type's slot (`goOwn`, `lib/ownRideTypes.ts` `setGoRide`): an older app finds no own type by that name and starts on
+  the regular one. Load route's rows name them by the `ebike` field of `GET /api/me/routes` and `/api/me/drafts`.
 - **Go's start** (the owner, 2026-10-11: "in go, make the current location the starting
   location by default"; `lib/appMode.ts` `shouldAskGoStart`, `goStartLine`, `goRouteStart`):
   when Go opens with an empty plan, App asks for the location once (through Use my location's
@@ -9458,8 +9467,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   type's starting dials (70 or 80, hills 0), which priced the "Novice" legs with Default's
   traffic tolerance and no calm search.
 - **E-bikes** (the owner, 2026-12-25). Bikeshare + 🚶🚆🚌 takes `bike` (absent: classic, today's plan
-  exactly) and Own Bike + 🚆🚌 takes `assist`, both set in Ride settings by the controls Bikeshare and
-  Cargo have; Go's sheet has none. The candidates and the line are priced alike: Bikeshare's e-bike
+  exactly) and Own Bike + 🚆🚌 takes `assist`, set by choosing the e-bike ride type (above, "E-bike ride types"). The candidates and the line are priced alike: Bikeshare's e-bike
   (`presets.BIKESHARE_BIKES`: 12 mph (20 km/h), its hills start) or the E-bike ride type's pace and
   hills start (`presets.transit_hills`), on the graph `presets.variant_for_ride` gives with assist, so
   "Keep to roads" and the weekend and winter graphs follow its rules. A dock counts bikes of the kind

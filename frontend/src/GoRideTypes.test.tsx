@@ -1,6 +1,6 @@
 // Go's ride types in the whole App (the owner's pick, 2026-12-23): one button, one popup, two taps; what makes no
 // sense at the trip's start left out; Settings, the climb figure and Start ride in reach. The place is never sent.
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { openApp, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
 import { choose, click } from "./testSupport/render.ts";
@@ -80,4 +80,84 @@ test("a trip that cannot be planned still has the ride type button under it", as
   await page.until(() => page.all("alert")[0]);
   await press(page, "Ride type Everyday");
   await page.until(() => popup(page));
+});
+
+// The e-bike ride types (the owner, 2026-12-25: "Those should be separate settings and icons in go"): tiles of their own,
+// planned, linked and kept as the regular type with its motor on.
+const EBIKE_TRIP = IN_DC.replace("preset=default", "preset=bike-transit") + "&stress=70&hills=50&assist=1";
+const dials = () => Object.fromEntries([...new URLSearchParams(window.location.hash.slice(1))].filter(([key]) => ["preset", "assist", "bike", "hills"].includes(key)));
+const kept = () => Object.fromEntries(Object.keys(localStorage).map((key) => [key, localStorage.getItem(key)!]));
+const planned = (page: Page) => page.asked.filter((r) => r.path === "/api/route").at(-1)!.body;
+
+test("an older link with the motor on opens as the e-bike type; the tiles beside it turn the motor off and on", async () => {
+  const page = await openApp({ mode: "go", hash: EBIKE_TRIP, answer: site() });
+  await press(page, "Ride type Own e-bike plus train or bus");
+  await page.until(() => popup(page));
+  assert.equal(page.button("My e-bike with transit").getAttribute("aria-pressed"), "true");
+  assert.equal(page.button("My bike with transit").getAttribute("aria-pressed"), "false");
+  await press(page, "My bike with transit");
+  await page.until(() => page.all("button", "Ride type Own bike plus train or bus")[0]);
+  await page.until(() => dials().assist === undefined);
+  await page.until(() => planned(page).preset === "bike-transit" && !planned(page).assist);
+  await press(page, "Ride type Own bike plus train or bus");
+  await page.until(() => popup(page));
+  await press(page, "Bikeshare e-bike with transit");
+  await page.until(() => dials().preset === "bikeshare-transit" && dials().bike === "ebike");
+  await page.until(() => planned(page).bike === "ebike");
+  assert.deepEqual([planned(page).preset, planned(page).hills], ["bikeshare-transit", -20]);
+});
+
+test("Go starts on an e-bike type and a starred one survive a reload; My Go keeps the ride type an older app knows", async () => {
+  const page = await openApp({ mode: "go", hash: IN_DC, stored: { "routemaker.favorite-rides": '["rebalance:ebike"]' }, answer: site() });
+  await press(page, "Ride type Everyday");
+  await page.until(() => popup(page));
+  assert.ok(tileNames().includes("Rebalance e-bike"), "a starred type is on the first view");
+  await click(page.container.querySelector("#sheet-ride .ride-popup-foot button:last-child")!);
+  await page.until(() => page.all("dialog", "Ride settings: Everyday")[0]);
+  await choose(page.get("combobox", "Go starts on"), "bike-transit:ebike");
+  const stored = kept();
+  assert.equal(JSON.parse(stored["routemaker.my-go"]).ride, "bike-transit");
+  await page.unmount();
+  const again = await openApp({ mode: "go", stored, answer: site() });
+  await press(again, "Ride type Own e-bike plus train or bus");
+  await again.until(() => popup(again));
+  assert.equal(again.button("My e-bike with transit").getAttribute("aria-pressed"), "true");
+  assert.ok(tileNames().includes("Rebalance e-bike"));
+  await again.unmount();
+  // As stored before these types: the regular one, no motor.
+  const old = await openApp({ mode: "go", stored: { "routemaker.my-go": '{"home":null,"ride":"bike-transit"}' }, answer: site() });
+  await old.until(() => old.all("button", "Ride type Own bike plus train or bus")[0]);
+});
+
+test("a star pressed is saved to the account", async () => {
+  const page = await openApp({ mode: "go", hash: IN_DC, answer: site((path) => (path === "/api/me" ? { signed_in: true } : path === "/api/me/settings" ? { settings: null } : path === "/api/me/go" ? { home: null, ride: null } : undefined)) });
+  await press(page, "Ride type Everyday");
+  await page.until(() => popup(page));
+  await press(page, "More rides");
+  await press(page, "Favorite Rebalance e-bike");
+  await page.until(() => page.asked.some((r) => r.path === "/api/me/settings" && JSON.stringify(r.body ?? "").includes('"favorites":["rebalance:ebike"]')));
+});
+
+test("the e-bike type is named when a change re-plans the trip and when its link is shared", async (t: TestContext) => {
+  const sent: string[] = [];
+  Object.defineProperty(navigator, "share", { configurable: true, value: async ({ text }: { text: string }) => void sent.push(text) });
+  t.after(() => delete (navigator as any).share);
+  const page = await openApp({ mode: "go", hash: IN_DC, answer: site() });
+  await page.until(() => page.all("button", /Start ride/)[0]);
+  await press(page, "Ride type Everyday");
+  await page.until(() => popup(page));
+  await press(page, "Bikeshare e-bike");
+  await page.until(() => /Re-planned for Bikeshare e-bike/.test(page.text()));
+  await page.unmount();
+  const plan = await openApp({ mode: "plan", hash: IN_DC.replace("preset=default", "preset=bikeshare") + "&stress=80&hills=-20&bike=ebike", answer: site() });
+  await press(plan, "Share");
+  await press(plan, "Share route");
+  await plan.until(() => sent.length > 0);
+  assert.match(sent[0], /Ride type: Bikeshare e-bike\./);
+});
+
+test("Plan's sentence names a type that is a ride already once", async () => {
+  const page = await openApp({ mode: "plan", hash: IN_DC.replace("default", "mass-ride"), answer: site() });
+  await page.until(() => /Mass Ride,/.test(page.text()));
+  assert.doesNotMatch(page.text(), /Mass Ride ride/);
 });

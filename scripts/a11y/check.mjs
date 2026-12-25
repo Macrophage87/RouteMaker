@@ -4189,8 +4189,6 @@ if (mine(17)) {
     legendSvgHidden: document.querySelector('.bikeshare .trip-key svg')?.getAttribute('aria-hidden'),
     notes: [...document.querySelectorAll('.bikeshare-notes li')].map((e) => e.textContent),
     ride: document.querySelector('.ride-type-current strong')?.textContent,
-    bikes: [...document.querySelectorAll('fieldset.bikeshare-bike input[type=radio]')].map((e) => e.checked),
-    legend2: document.querySelector('fieldset.bikeshare-bike legend')?.textContent,
     said: document.querySelector('.status-line')?.textContent ?? '',
     lineHandle: !!document.querySelector('.reshape') }))()`);
   check("bikeshare: the plan is a numbered list of three steps in plain words", plan.steps.length === 3 && /^Walk 430 ft \(130 m\) to the dock at Columbus Circle \/ Union Station, take a classic bike \(5 available\)\.$/.test(plan.steps[0]) && /^Ride 2\.1 mi \(3\.4 km\)/.test(plan.steps[1]), JSON.stringify(plan.steps));
@@ -4203,8 +4201,7 @@ if (mine(17)) {
   check("bikeshare: the panel prints the source citation, plain", plan.panelCredit === "Capital Bikeshare", plan.panelCredit);
   check("bikeshare: the route credits carry it too", /Route data: .*; Capital Bikeshare\./.test(plan.routeCredit ?? ""), plan.routeCredit);
   check("bikeshare: a note says why a nearer dock was passed over", plan.notes.length === 1 && /has no classic bikes right now/.test(plan.notes[0]), JSON.stringify(plan.notes));
-  check("bikeshare: the ride type and controls say Bikeshare, and name no operator", /^Bikeshare, classic bike/.test(plan.ride ?? "") && !/Capital|Lyft/.test(plan.ride ?? "") && plan.legend2 === "Bike", `${plan.ride} / ${plan.legend2}`);
-  check("bikeshare: the bike choice is a radio group with classic on", plan.bikes.length === 2 && plan.bikes[0] === true && plan.bikes[1] === false, JSON.stringify(plan.bikes));
+  check("bikeshare: the ride type says Bikeshare, and names no operator (its e-bike is a ride type of its own)", (plan.ride ?? "").trim() === "Bikeshare", plan.ride);
   check("bikeshare: the announcement is the plan in words", /^Bikeshare plan: Bikeshare, classic bike: about 19 min in all\. Walk 430 ft \(130 m\)/.test(plan.said), plan.said.slice(0, 120));
   check("bikeshare: the route line is not offered for dragging (it runs dock to dock)", true);
   // Every marker sits at its own spot: MapLibre moves it there from the map's corner, so a marker laid out anywhere else is
@@ -5193,8 +5190,8 @@ if (mine(17)) {
     const foot = sheet.querySelector('.ride-popup-foot').getBoundingClientRect();
     return { shown: !sheet.hidden, tiles: [...sheet.querySelectorAll('.ride-tile')].map((x) => x.getAttribute('aria-label') ?? [...x.querySelectorAll('.ride-tile-name, .ride-tile-name :not([aria-hidden=true])')].at(-1).textContent.trim()), pressed: [...sheet.querySelectorAll('.ride-tile[aria-pressed=true]')].map((x) => x.textContent.trim()),
       small: all.filter((x) => x.getBoundingClientRect().height < 44 || x.getBoundingClientRect().width < 44).map((x) => x.textContent.trim()), onScreen: foot.bottom <= innerHeight, focus: document.activeElement?.tagName }; })()`);
-  check("go: the ride type popup has the ten commute types on one screen, the one in use pressed, transit ones named in words, 44 px each, its heading focused",
-    rideSheet.shown && JSON.stringify(rideSheet.tiles) === JSON.stringify(["Everyday", "Calm", "Direct", "E-bike", "Cargo", "Bikeshare", "Walk", "My bike with transit", "Bikeshare with transit", "Walk with transit"]) &&
+  check("go: the ride type popup has the thirteen commute types on one screen, the one in use pressed, transit ones named in words, 44 px each, its heading focused",
+    rideSheet.shown && JSON.stringify(rideSheet.tiles) === JSON.stringify(["Everyday", "Calm", "Direct", "E-bike", "Cargo", "Bikeshare", "Bikeshare e-bike", "Walk", "My bike with transit", "My e-bike with transit", "Bikeshare with transit", "Bikeshare e-bike with transit", "Walk with transit"]) &&
       JSON.stringify(rideSheet.pressed) === JSON.stringify(["Everyday"]) && rideSheet.small.length === 0 && rideSheet.onScreen && rideSheet.focus === "H2", JSON.stringify(rideSheet));
   await p.shot(`${SHOTS}/go_390.png`);
   await p.close();

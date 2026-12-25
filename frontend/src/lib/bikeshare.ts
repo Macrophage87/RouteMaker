@@ -39,32 +39,8 @@ export function linkParts(text: string): { text: string; href?: string }[] {
   return parts;
 }
 
-export const BIKES: readonly { id: Bike; label: string; hint: string }[] = [
-  {
-    id: "classic",
-    get label() {
-      return t("Classic bike");
-    },
-    get hint() {
-      return t("A few gears and heavy: slower, and hills count against a route.");
-    },
-  },
-  {
-    id: "ebike",
-    get label() {
-      return t("E-bike");
-    },
-    get hint() {
-      return t("Assisted: hills barely count and the pace is faster. It may also start from an e-bike left outside a dock.");
-    },
-  },
-];
-
-/** The e-bike's words where every ride is dock to dock (Bikeshare + transit). */
-export const ebikeDockHint = (): string => t("Assisted: hills barely count and the pace is faster.");
-
 export function bikeLabel(bike: Bike): string {
-  return BIKES.find((b) => b.id === bike)?.label ?? bike;
+  return bike === "ebike" ? t("E-bike") : t("Classic bike");
 }
 
 /** The plan's heading: "Bikeshare plan: classic bike", or on a Rebalance Ride "Rebalance Ride: classic bike". */

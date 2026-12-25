@@ -1,4 +1,4 @@
-// An e-bike on a transit trip (the owner, 2026-12-25): Ride settings' two controls, what is asked for and linked, the
+// An e-bike on a transit trip (the owner, 2026-12-25): what each e-bike ride type asks for and links, the
 // trip's rows, and the ride itself, as the rider sees and hears them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +6,7 @@ import { DialsPanel } from "./DialsPanel.tsx";
 import { LegRows } from "./LegRows.tsx";
 import type { DockInfo, DocksAnswer } from "./lib/bikeshareDocks.ts";
 import type { RouteResponse, TransitPlan, TransitStep } from "./lib/api.ts";
-import { dialFields, plainPreset, startDials, type Bike, type Dials } from "./lib/dials.ts";
+import { dialFields, plainPreset, rideStart, startDials, type Bike, type Dials } from "./lib/dials.ts";
 import { dockRunOut, pickupOutSaid } from "./lib/dockWatch.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { ownPlan } from "./lib/ownRideTypes.ts";
@@ -16,7 +16,7 @@ import { planFromGpx } from "./lib/gpxPlan.ts";
 import { exportOf } from "./lib/gpxText.ts";
 import { requestNearest } from "./lib/nearest.ts";
 import { decodePlan, encodePlan } from "./lib/planHash.ts";
-import type { PresetId } from "./lib/presets.ts";
+import { partsOf, rideIdOf, type EbikeId, type PresetId } from "./lib/presets.ts";
 import { approachWords, legDials, rideLegOf, rideNowDials, rideTripOf, shareBikeOf } from "./lib/rideTrip.ts";
 import { choose } from "./lib/rideTypeDialog.ts";
 import { click, render } from "./testSupport/render.ts";
@@ -40,40 +40,46 @@ const asked = (preset: PresetId, dials: Dials) => {
   return { bike, assist, hills, linked: decodePlan(encodePlan(ENDS, preset, dials)).dials };
 };
 
-test("Bikeshare + transit: classic to start, as always asked for; E-bike moves Hills, is sent and comes back from the link", async () => {
-  const { screen, press, now } = await panel("bikeshare-transit");
-  assert.equal((screen.get("radio", /^Classic/) as HTMLInputElement).checked, true);
-  assert.equal(screen.all("checkbox", "Electric assist").length, 0, "one control for the motor");
-  assert.equal(asked("bikeshare-transit", now()).bike, undefined, "the request an older app sends");
-  assert.doesNotMatch(screen.text(), /outside a dock/, "every ride is dock to dock here");
-  await press("radio", /^E-bike/);
-  assert.equal((screen.get("radio", /^E-bike/) as HTMLInputElement).checked, true);
-  const sent = asked("bikeshare-transit", now());
-  assert.deepEqual([sent.bike, sent.hills, sent.linked.bike, sent.linked.ending], ["ebike", -20, "ebike", undefined]);
-  await press("radio", /^Classic/);
-  assert.deepEqual(now(), startDials("bikeshare-transit"), "back to the plan it always was");
+test("Ride settings hold no choice of a motor on a bikeshare bike or a transit trip: the ride type is that choice", async () => {
+  for (const id of Object.keys(EBIKES) as EbikeId[]) {
+    for (const on of [false, true]) {
+      const { screen } = await panel(partsOf(id).preset, rideStart(on ? id : partsOf(id).preset));
+      assert.equal(screen.all("radio", /bike/i).length, 0, id);
+      assert.equal(screen.all("checkbox", "Electric assist").length, 0, id);
+      await screen.unmount();
+    }
+  }
+  const { screen } = await panel("cargo");
+  assert.equal(screen.all("checkbox", "Electric assist").length, 1, "Cargo's stays");
 });
 
-test("Own bike + transit: Electric assist off to start; on, it moves Hills, is sent and comes back from the link", async () => {
-  const { screen, press, now } = await panel("bike-transit");
-  assert.equal(screen.all("radio", /^E-bike/).length, 0);
-  assert.equal(asked("bike-transit", now()).assist, undefined);
-  assert.match(screen.text(), /resets the Hills slider/, "said before it is pressed");
-  await press("checkbox", "Electric assist");
-  assert.equal((screen.get("checkbox", "Electric assist") as HTMLInputElement).checked, true);
-  assert.match(screen.text(), /Your choice also resets the Hills slider\./);
-  const sent = asked("bike-transit", now());
-  assert.deepEqual([sent.assist, sent.hills, sent.linked.assist], [true, startDials("ebike").hills, true]);
-  await press("checkbox", "Electric assist");
-  assert.deepEqual(now(), startDials("bike-transit"));
+/** What each e-bike ride type asks the server for: the regular type and the field it always had. */
+const EBIKES: Record<EbikeId, { bike?: Bike; assist?: boolean }> = {
+  "bike-transit:ebike": { assist: true },
+  "bikeshare:ebike": { bike: "ebike" },
+  "bikeshare-transit:ebike": { bike: "ebike" },
+  "rebalance:ebike": { bike: "ebike" },
+};
+
+test("each e-bike ride type asks for the regular one with its motor on, and a link brings it back; the regular one turns it off", () => {
+  for (const [id, motor] of Object.entries(EBIKES) as [EbikeId, (typeof EBIKES)[EbikeId]][]) {
+    const { preset } = partsOf(id);
+    const on = choose(id, null, startDials(preset));
+    const sent = asked(preset, on);
+    assert.deepEqual([sent.bike, sent.assist], [motor.bike, motor.assist], id);
+    assert.equal(sent.hills, motor.assist ? startDials("ebike").hills : -20, `${id}: that bike's own hills`);
+    assert.equal(rideIdOf(preset, sent.linked), id, "an old link too");
+    const off = choose(preset, null, on);
+    assert.deepEqual(off, startDials(preset), `${preset}: the plan it always was`);
+    assert.equal(rideIdOf(preset, off), preset);
+    const plain = asked(preset, off);
+    assert.ok(plain.bike !== "ebike" && plain.assist === undefined, "the request an older app sends");
+  }
 });
 
-test("from E-bike or an assisted Cargo, Own bike + transit starts with the motor on; from any other ride type, off", () => {
-  const on = startDials("bike-transit", null, null, true);
-  assert.deepEqual(choose("bike-transit", null, startDials("ebike"), "ebike"), on);
-  assert.deepEqual(choose("bike-transit", null, startDials("cargo", "cargo", null, true), "cargo"), on);
-  assert.deepEqual(choose("bike-transit", null, startDials("default"), "default"), startDials("bike-transit"));
-  assert.equal(choose("bikeshare-transit", null, startDials("ebike"), "ebike").bike, undefined, "a share bike is not theirs");
+test("Own bike + transit starts with no motor, whatever ride type was in use", () => {
+  assert.deepEqual(choose("bike-transit", null, startDials("ebike")), startDials("bike-transit"));
+  assert.deepEqual(choose("bike-transit", null, startDials("cargo", "cargo", null, true)), startDials("bike-transit"));
 });
 
 test("a detour from a transit trip rides as E-bike on an own e-bike, else as Everyday", () => {
@@ -87,12 +93,8 @@ test("Cargo's Electric assist still leaves its Hills where they are", async () =
   assert.deepEqual([now().assist, now().hills], [true, 15]);
 });
 
-test("changing ride type keeps the e-bike where the new one has it, and the rider's own ride type keeps it apart", () => {
-  const ebike = startDials("bikeshare", null, null, false, "ebike");
-  assert.equal(choose("bikeshare-transit", null, ebike).bike, "ebike");
-  assert.equal(choose("bike-transit", null, ebike).bike, undefined);
-  const plain = startDials("bikeshare-transit");
-  assert.notEqual(ownPlan("bikeshare-transit", { ...plain, bike: "ebike" }), ownPlan("bikeshare-transit", plain));
+test("the rider's own ride type keeps an e-bike apart from a classic", () => {
+  assert.notEqual(ownPlan("bikeshare-transit", rideStart("bikeshare-transit:ebike")), ownPlan("bikeshare-transit", startDials("bikeshare-transit")));
 });
 
 // --- The trip -------------------------------------------------------------------------------------------------------

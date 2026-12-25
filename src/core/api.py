@@ -10734,6 +10734,13 @@ def report311_log_save(request):
     return _private(JsonResponse(_report_log_out(row, request.user)))
 
 
+def _on_ebike(inputs) -> bool:
+    """Whether a kept plan was made on an e-bike, by its dials: an own bike's assist, or a share
+    bike's kind. A list names its ride type by it (frontend lib/presets.ts EbikeId)."""
+    dials = (inputs or {}).get("dials")
+    return isinstance(dials, dict) and (dials.get("assist") is True or dials.get("bike") == "ebike")
+
+
 def _route_summary(row) -> dict:
     return {
         "id": row.pk,
@@ -10743,6 +10750,7 @@ def _route_summary(row) -> dict:
         "fixed": row.fixed,
         "distance_m": row.distance_m,
         "preset": (row.inputs or {}).get("preset", ""),
+        "ebike": _on_ebike(row.inputs),
         "created_at": row.created_at.isoformat(),
         "updated_at": row.updated_at.isoformat(),
         # v0.7.0 closures (core.saved_route_alerts): the closures in force along the line, as
@@ -11906,6 +11914,7 @@ def my_drafts(request):
                 "source": link.source,
                 "distance_m": link.distance_m,
                 "preset": (link.inputs or {}).get("preset", ""),
+                "ebike": _on_ebike(link.inputs),
                 "created_at": draft.created_at.isoformat(),
                 # Its link's last open (written at most once a day), for the list's order.
                 "opened_at": max(link.last_opened_at, draft.created_at).isoformat(),
