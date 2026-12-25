@@ -19,15 +19,15 @@
   4602 m  #15 left Rock Creek Trl (joined): Left to stay on Rock Creek Trail.
   4934 m  #16 bear_left Beach Dr: Bear left onto Beach Drive.
   5914 m  #17 bear_left West Beach Dr NW: Bear left onto West Beach Drive Northwest.
-  6219 m  #18 right Kalmia Rd NW: Right onto Kalmia Road Northwest, then immediately left onto East Beach Drive Northwest, then immediately bear right onto Portal Drive Northwest.
-  6282 m  #19 left East Beach Dr NW (joined): Left onto East Beach Drive Northwest, then immediately bear right onto Portal Drive Northwest.
+  6219 m  #18 right Kalmia Rd NW: Right onto Kalmia Road Northwest, then left onto East Beach Drive Northwest, then bear right onto Portal Drive Northwest.
+  6282 m  #19 left East Beach Dr NW (joined): Left onto East Beach Drive Northwest, then bear right onto Portal Drive Northwest.
   6368 m  #20 bear_right Portal Dr NW (joined): Bear right onto Portal Drive Northwest.
   7266 m  #21 right High Park Ln: Right onto High Park Lane.
   7517 m  #22 bear_right High Park Ln: Bear right to stay on High Park Lane, then immediately left onto Blair Mill Road.
   7550 m  #23 left Blair Mill Rd (joined): Left onto Blair Mill Road.
-  7668 m  #24 left Svc Rd: Left onto the service road, then immediately bear left to stay on the service road.
+  7668 m  #24 left Svc Rd: Left onto the service road, then bear left to stay on the service road.
   7725 m  #25 bear_left Svc Rd (joined): Bear left to stay on the service road.
-  7859 m  #26 left Svc Rd: Left to stay on the service road, then immediately bear left to stay on the service road.
+  7859 m  #26 left Svc Rd: Left to stay on the service road, then bear left to stay on the service road.
   7930 m  #27 bear_left Svc Rd (joined): Bear left to stay on the service road.
   8099 m  #28 right Svc Rd: Right to stay on the service road, then immediately right onto the parking aisle.
   8135 m  #29 right parking aisle (joined): Right onto the parking aisle.
@@ -74,8 +74,8 @@
  1612 s   5765 m  #17 bear_left West Beach Dr NW advance: "In 500 feet, bear left onto West Beach Drive Northwest." -> said
  1641 s   5869 m  #17 bear_left West Beach Dr NW prepare: "In 150 feet, bear left onto West Beach Drive Northwest." -> said
  1650 s   5901 m  #17 bear_left West Beach Dr NW now (urgent): "Bear left now onto West Beach Drive Northwest." -> said
- 1698 s   6073 m  #18 right Kalmia Rd NW advance: "In 500 feet, right onto Kalmia Road Northwest, then immediately left onto East Beach Drive Northwest, then immediately bear right onto Portal Drive Northwest." -> said
- 1727 s   6176 m  #18 right Kalmia Rd NW prepare: "In 140 feet, right, then immediately left, then immediately bear right." -> said
+ 1698 s   6073 m  #18 right Kalmia Rd NW advance: "In 500 feet, right onto Kalmia Road Northwest, then left onto East Beach Drive Northwest, then bear right onto Portal Drive Northwest." -> said
+ 1727 s   6176 m  #18 right Kalmia Rd NW prepare: "In 140 feet, right, then left, then bear right." -> said
  1735 s   6205 m  #18 right Kalmia Rd NW now (urgent): "Right now onto Kalmia Road Northwest." -> said
  1753 s   6269 m  #19 left East Beach Dr NW now (urgent): "Left now onto East Beach Drive Northwest." -> said
  1777 s   6355 m  #20 bear_right Portal Dr NW now (urgent): "Bear right now onto Portal Drive Northwest." -> said
@@ -86,12 +86,12 @@
  2090 s   7475 m  #22 bear_right High Park Ln prepare: "In 140 feet, bear right, then immediately left." -> said
  2098 s   7503 m  #22 bear_right High Park Ln now (urgent): "Keep right now." -> said
  2107 s   7535 m  #23 left Blair Mill Rd now (urgent): "Left now onto Blair Mill Road." -> said
- 2108 s   7539 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then immediately bear left to stay on the service road." -> held 1.7 s
- 2132 s   7625 m  #24 left Svc Rd prepare: "In 140 feet, left, then immediately bear left." -> said
+ 2108 s   7539 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then bear left to stay on the service road." -> held 1.7 s
+ 2132 s   7625 m  #24 left Svc Rd prepare: "In 140 feet, left, then bear left." -> said
  2140 s   7653 m  #24 left Svc Rd now (urgent): "Left now onto the service road." -> said
  2156 s   7711 m  #25 bear_left Svc Rd now (urgent): "Keep left now." -> said
- 2157 s   7714 m  #26 left Svc Rd advance: "In 450 feet, left to stay on the service road, then immediately bear left to stay on the service road." -> held 0.5 s
- 2185 s   7814 m  #26 left Svc Rd prepare: "In 150 feet, left, then immediately bear left." -> said
+ 2157 s   7714 m  #26 left Svc Rd advance: "In 450 feet, left to stay on the service road, then bear left to stay on the service road." -> held 0.5 s
+ 2185 s   7814 m  #26 left Svc Rd prepare: "In 150 feet, left, then bear left." -> said
  2194 s   7846 m  #26 left Svc Rd now (urgent): "Left now." -> said
  2214 s   7918 m  #27 bear_left Svc Rd now (urgent): "Keep left now." -> said
  2223 s   7950 m  #28 right Svc Rd advance: "In 500 feet, right to stay on the service road, then immediately right onto the parking aisle." -> said
@@ -142,8 +142,8 @@
  1075 s   5767 m  #17 bear_left West Beach Dr NW advance: "In 500 feet, bear left onto West Beach Drive Northwest." -> said
  1093 s   5863 m  #17 bear_left West Beach Dr NW prepare: "In 170 feet, bear left onto West Beach Drive Northwest." -> said
  1100 s   5901 m  #17 bear_left West Beach Dr NW now (urgent): "Bear left now onto West Beach Drive Northwest." -> said
- 1132 s   6073 m  #18 right Kalmia Rd NW advance: "In 500 feet, right onto Kalmia Road Northwest, then immediately left onto East Beach Drive Northwest, then immediately bear right onto Portal Drive Northwest." -> said
- 1150 s   6169 m  #18 right Kalmia Rd NW prepare: "In 160 feet, right, then immediately left, then immediately bear right." -> said
+ 1132 s   6073 m  #18 right Kalmia Rd NW advance: "In 500 feet, right onto Kalmia Road Northwest, then left onto East Beach Drive Northwest, then bear right onto Portal Drive Northwest." -> said
+ 1150 s   6169 m  #18 right Kalmia Rd NW prepare: "In 160 feet, right, then left, then bear right." -> said
  1157 s   6207 m  #18 right Kalmia Rd NW now (urgent): "Right now onto Kalmia Road Northwest." -> said
  1169 s   6271 m  #19 left East Beach Dr NW now (urgent): "Left now onto East Beach Drive Northwest." -> said
  1185 s   6357 m  #20 bear_right Portal Dr NW now (urgent): "Bear right now onto Portal Drive Northwest." -> said
@@ -154,12 +154,12 @@
  1392 s   7467 m  #22 bear_right High Park Ln prepare: "In 160 feet, bear right, then immediately left." -> said
  1399 s   7505 m  #22 bear_right High Park Ln now (urgent): "Keep right now." -> said
  1405 s   7537 m  #23 left Blair Mill Rd now (urgent): "Left now onto Blair Mill Road." -> said
- 1406 s   7542 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then immediately bear left to stay on the service road." -> held 1.7 s
- 1420 s   7618 m  #24 left Svc Rd prepare: "In 160 feet, left, then immediately bear left." -> said
+ 1406 s   7542 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then bear left to stay on the service road." -> held 1.7 s
+ 1420 s   7618 m  #24 left Svc Rd prepare: "In 160 feet, left, then bear left." -> said
  1427 s   7655 m  #24 left Svc Rd now (urgent): "Left now onto the service road." -> said
  1438 s   7714 m  #25 bear_left Svc Rd now (urgent): "Keep left now." -> said
- 1439 s   7719 m  #26 left Svc Rd advance: "In 450 feet, left to stay on the service road, then immediately bear left to stay on the service road." -> held 0.5 s
- 1455 s   7805 m  #26 left Svc Rd prepare: "In 170 feet, left, then immediately bear left." -> said
+ 1439 s   7719 m  #26 left Svc Rd advance: "In 450 feet, left to stay on the service road, then bear left to stay on the service road." -> held 0.5 s
+ 1455 s   7805 m  #26 left Svc Rd prepare: "In 170 feet, left, then bear left." -> said
  1463 s   7848 m  #26 left Svc Rd now (urgent): "Left now." -> said
  1476 s   7918 m  #27 bear_left Svc Rd now (urgent): "Keep left now." -> said
  1482 s   7950 m  #28 right Svc Rd advance: "In 500 feet, right to stay on the service road, then immediately right onto the parking aisle." -> said
@@ -183,7 +183,7 @@
    86 s    692 m  #4 bear_left Georgetown Branch Trl prepare: "In 250 feet, bear left onto Georgetown Branch Trail." -> said
    94 s    756 m  #4 bear_left Georgetown Branch Trl now (urgent): "Bear left now onto Georgetown Branch Trail." -> said
   108 s    869 m  #6 onto Willow Ln advance: "In 700 feet, continue onto Willow Lane." -> said
-  111 s    893 m  #5 crossing Wisconsin Ave prepare: "In 250 feet, cross Wisconsin Avenue." -> held 5.0 s, as "In 150 feet, cross Wisconsin Avenue."
+  111 s    893 m  #5 crossing Wisconsin Ave prepare: "In 250 feet, cross Wisconsin Avenue." -> held 0.1 s
   166 s   1336 m  #7 right Oakridge Ave advance: "In 700 feet, right onto Oakridge Avenue, then immediately left onto Leland Street." -> said
   183 s   1473 m  #7 right Oakridge Ave prepare: "In 250 feet, right, then immediately left." -> said
   191 s   1537 m  #7 right Oakridge Ave now (urgent): "Right now onto Oakridge Avenue." -> said
@@ -210,8 +210,8 @@
   708 s   5697 m  #17 bear_left West Beach Dr NW advance: "In 700 feet, bear left onto West Beach Drive Northwest." -> said
   725 s   5834 m  #17 bear_left West Beach Dr NW prepare: "In 250 feet, bear left onto West Beach Drive Northwest." -> said
   733 s   5898 m  #17 bear_left West Beach Dr NW now (urgent): "Bear left now onto West Beach Drive Northwest." -> said
-  746 s   6003 m  #18 right Kalmia Rd NW advance: "In 700 feet, right onto Kalmia Road Northwest, then immediately left onto East Beach Drive Northwest, then immediately bear right onto Portal Drive Northwest." -> said
-  763 s   6140 m  #18 right Kalmia Rd NW prepare: "In 250 feet, right, then immediately left, then immediately bear right." -> said
+  746 s   6003 m  #18 right Kalmia Rd NW advance: "In 700 feet, right onto Kalmia Road Northwest, then left onto East Beach Drive Northwest, then bear right onto Portal Drive Northwest." -> said
+  763 s   6140 m  #18 right Kalmia Rd NW prepare: "In 250 feet, right, then left, then bear right." -> said
   771 s   6204 m  #18 right Kalmia Rd NW now (urgent): "Right now onto Kalmia Road Northwest." -> said
   779 s   6268 m  #19 left East Beach Dr NW now (urgent): "Left now onto East Beach Drive Northwest." -> said
   790 s   6357 m  #20 bear_right Portal Dr NW now (urgent): "Bear right now onto Portal Drive Northwest." -> said
@@ -222,12 +222,12 @@
   925 s   7443 m  #22 bear_right High Park Ln prepare: "In 250 feet, bear right, then immediately left." -> said
   933 s   7508 m  #22 bear_right High Park Ln now (urgent): "Keep right now." -> said
   937 s   7540 m  #23 left Blair Mill Rd now (urgent): "Left now onto Blair Mill Road." -> said
-  938 s   7548 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then immediately bear left to stay on the service road." -> held 1.7 s, as "In 350 feet, left onto the service road, then immediately bear left to stay on the service road."
-  943 s   7588 m  #24 left Svc Rd prepare: "In 250 feet, left, then immediately bear left." -> held 4.0 s, as "In 160 feet, left, then immediately bear left."
+  938 s   7548 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then bear left to stay on the service road." -> held 1.7 s, as "In 350 feet, left onto the service road, then bear left to stay on the service road."
+  943 s   7588 m  #24 left Svc Rd prepare: "In 250 feet, left, then bear left." -> held 3.2 s, as "In 180 feet, left, then bear left."
   951 s   7652 m  #24 left Svc Rd now (urgent): "Left now onto the service road." -> said
   958 s   7709 m  #25 bear_left Svc Rd now (urgent): "Keep left now." -> said
-  959 s   7717 m  #26 left Svc Rd advance: "In 450 feet, left to stay on the service road, then immediately bear left to stay on the service road." -> held 0.5 s
-  967 s   7781 m  #26 left Svc Rd prepare: "In 250 feet, left, then immediately bear left." -> held 0.3 s
+  959 s   7717 m  #26 left Svc Rd advance: "In 450 feet, left to stay on the service road, then bear left to stay on the service road." -> held 0.5 s
+  967 s   7781 m  #26 left Svc Rd prepare: "In 250 feet, left, then bear left." -> said
   975 s   7846 m  #26 left Svc Rd now (urgent): "Left now." -> said
   984 s   7918 m  #27 bear_left Svc Rd now (urgent): "Keep left now." -> said
   985 s   7926 m  #28 right Svc Rd advance: "In 600 feet, right to stay on the service road, then immediately right onto the parking aisle." -> held 0.5 s
@@ -291,8 +291,8 @@
  1075 s   5767 m  #17 bear_left West Beach Dr NW advance: "In 500 feet, bear left onto West Beach Drive Northwest." -> said
  1093 s   5863 m  #17 bear_left West Beach Dr NW prepare: "In 170 feet, bear left onto West Beach Drive Northwest." -> said
  1100 s   5901 m  #17 bear_left West Beach Dr NW now (urgent): "Bear left now onto West Beach Drive Northwest." -> said
- 1132 s   6073 m  #18 right Kalmia Rd NW advance: "In 500 feet, right onto Kalmia Road Northwest, then immediately left onto East Beach Drive Northwest, then immediately bear right onto Portal Drive Northwest." -> said
- 1150 s   6169 m  #18 right Kalmia Rd NW prepare: "In 160 feet, right, then immediately left, then immediately bear right." -> said
+ 1132 s   6073 m  #18 right Kalmia Rd NW advance: "In 500 feet, right onto Kalmia Road Northwest, then left onto East Beach Drive Northwest, then bear right onto Portal Drive Northwest." -> said
+ 1150 s   6169 m  #18 right Kalmia Rd NW prepare: "In 160 feet, right, then left, then bear right." -> said
  1157 s   6207 m  #18 right Kalmia Rd NW now (urgent): "Right now onto Kalmia Road Northwest." -> said
  1169 s   6271 m  #19 left East Beach Dr NW now (urgent): "Left now onto East Beach Drive Northwest." -> said
  1185 s   6357 m  #20 bear_right Portal Dr NW now (urgent): "Bear right now onto Portal Drive Northwest." -> said
@@ -303,12 +303,12 @@
  1392 s   7467 m  #22 bear_right High Park Ln prepare: "In 160 feet, bear right, then immediately left." -> said
  1399 s   7505 m  #22 bear_right High Park Ln now (urgent): "Keep right now." -> said
  1405 s   7537 m  #23 left Blair Mill Rd now (urgent): "Left now onto Blair Mill Road." -> said
- 1406 s   7542 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then immediately bear left to stay on the service road." -> held 1.7 s
- 1420 s   7618 m  #24 left Svc Rd prepare: "In 160 feet, left, then immediately bear left." -> said
+ 1406 s   7542 m  #24 left Svc Rd advance: "In 400 feet, left onto the service road, then bear left to stay on the service road." -> held 1.7 s
+ 1420 s   7618 m  #24 left Svc Rd prepare: "In 160 feet, left, then bear left." -> said
  1427 s   7655 m  #24 left Svc Rd now (urgent): "Left now onto the service road." -> said
  1438 s   7714 m  #25 bear_left Svc Rd now (urgent): "Keep left now." -> said
- 1439 s   7719 m  #26 left Svc Rd advance: "In 450 feet, left to stay on the service road, then immediately bear left to stay on the service road." -> held 0.5 s
- 1455 s   7805 m  #26 left Svc Rd prepare: "In 170 feet, left, then immediately bear left." -> said
+ 1439 s   7719 m  #26 left Svc Rd advance: "In 450 feet, left to stay on the service road, then bear left to stay on the service road." -> held 0.5 s
+ 1455 s   7805 m  #26 left Svc Rd prepare: "In 170 feet, left, then bear left." -> said
  1463 s   7848 m  #26 left Svc Rd now (urgent): "Left now." -> said
  1476 s   7918 m  #27 bear_left Svc Rd now (urgent): "Keep left now." -> said
  1482 s   7950 m  #28 right Svc Rd advance: "In 500 feet, right to stay on the service road, then immediately right onto the parking aisle." -> said

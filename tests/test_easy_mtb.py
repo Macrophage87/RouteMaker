@@ -121,7 +121,7 @@ def test_the_api_takes_a_harder_level_with_it_and_mountain_bike_level_0() -> Non
         api.RouteIn(points=points, preset="fast", mtb_level=3)
     with pytest.raises(ValueError):
         api.RouteIn(points=points, preset="fast", easy_mtb=True, mtb_level=0)
-    # Mountain Bike's 0 is no mountain-bike trails, planned as after End mountain biking.
+    # Mountain Bike's 0 is no mountain-bike trails, planned as after End MTB.
     none = api.RouteIn(points=points, preset="mountain-bike", mtb_level=0)
     assert api._no_mtb_trails(none)
     dials = api._bike_dials(none)

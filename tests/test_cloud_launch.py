@@ -1789,6 +1789,7 @@ def test_the_box_preflight_runs_before_the_rebuild_and_a_failure_stops_the_box(f
         done.stderr
     )
     assert "the run's state matches MANIFEST.txt ... FAIL: state is commit abc" in done.stderr
+    assert "box-rebuild: the state is from another commit. Nothing was started" in done.stderr
     assert not fake.called("--comment RouteMaker rebuild")
     assert len(fake.called("stop-instances")) == 1, "the box it started is stopped"
     assert "You can walk away" not in done.stdout
@@ -2253,6 +2254,7 @@ def test_no_import_leaves_the_result_in_the_bucket(fake) -> None:
 
 TO_RATE = (
     "ways-to-rate.jsonl.gz",
+    "other-roads.jsonl.gz",
     "groups-to-rate.jsonl.gz",
     "to-rate-summary.json",
     "junctions-to-rate.jsonl.gz",

@@ -196,6 +196,7 @@ def test_the_endpoint_answers_the_view(client, feeds):
         "ebikes",
         "docks",
         "closed",
+        "app_links",
     }
     assert {d["operator"] for d in data["docks"]} == {"cabi"}
     assert all("bike_id" not in b and b["operator"] == "cabi" for b in data["free_bikes"])
@@ -209,6 +210,52 @@ def test_the_endpoint_answers_the_view(client, feeds):
         "cabi": ("Capital Bikeshare", "C", "#c8102e"),
         "pogoh": ("POGOH", "P", "#00416b"),
     }
+
+
+def test_a_docks_app_link_comes_from_its_feed(feeds, client, monkeypatch):
+    link = "https://dc.lft.to/lastmile_qr_scan"
+    first = client.get(DOCKS, {"bbox": VIEW}).json()["docks"][0]["id"]
+
+    def linked(url: str, timeout: float) -> bytes:
+        body = json.loads(feeds(url, timeout))
+        for station in body["data"].get("stations", []):
+            if station["station_id"] == first and "lat" in station:
+                station["rental_uris"] = {"android": link, "ios": "bcycle://dock"}
+        return json.dumps(body).encode()
+
+    monkeypatch.setattr(gbfs, "client", gbfs.Gbfs(linked, Clock(), wall=feed_wall))
+    answer = client.get(DOCKS, {"bbox": VIEW}).json()
+    links = {d["id"]: d["app_links"] for d in answer["docks"]}
+    assert links.pop(first) == {"android": link}
+    assert links and not any(links.values())
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "http://dc.lft.to/x",
+        "javascript:alert(1)",
+        "intent://scan/#Intent;scheme=x;end",
+        "https://user:pass@dc.lft.to/x",
+        "https://dc.lft.to:8443/x",
+        "https://dc.lft.to:99999/x",
+        "https://dc.lft.to\\@example.com/",
+        "https://dc.lft.to/a b",
+        "https://localhost/x",
+        "https:///x",
+        "https://dc.lft.to/" + "a" * 500,
+        7,
+    ],
+)
+def test_an_app_link_that_is_not_plain_https_is_dropped(bad):
+    assert gbfs.app_links({"android": bad, "web": "https://example.com/a?b=c"}) == {
+        "web": "https://example.com/a?b=c"
+    }
+
+
+@pytest.mark.parametrize("value", [None, "https://example.com", [], {}])
+def test_a_feed_with_no_app_links_has_none(value):
+    assert gbfs.app_links(value) == {}
 
 
 @pytest.mark.parametrize(

@@ -545,7 +545,10 @@ def wvdoh_opposite_counts(features: Sequence) -> dict[int, tuple[int, int]]:
     the one running beside the most of it. `wvdoh_count` gives it to this record where it
     is newer, this record's own line kept, so no stretch of the road loses its count."""
     return {
-        number: max(beside, key=lambda pair: (pair[1][1], pair[0]))[1]
+        number: max(
+            (pair for pair in beside if pair[0] >= max(share for share, _c in beside) / 2),
+            key=lambda pair: (pair[1][1], pair[0]),
+        )[1]
         for number, beside in _opposite_beside(features, _wvdoh_carriageway).items()
     }
 

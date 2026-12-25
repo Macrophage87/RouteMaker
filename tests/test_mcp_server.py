@@ -445,7 +445,8 @@ def test_the_page_reads_the_link_as_the_plan_it_was(tmp_path, preset, dials, sen
         ("bike-transit", {"noviceLegs": True}),
         ("bikeshare", {"bike": "ebike", "ending": "outside_dock", "party": 3}),
         ("rebalance", {"bike": "classic", "party": 2}),
-        ("bikeshare-transit", {"party": 4}),
+        ("bikeshare-transit", {"party": 4, "bike": "ebike"}),
+        ("bike-transit", {"assist": True}),
     ],
 )
 def test_every_setting_the_apps_link_carries_comes_back_in_the_connectors(

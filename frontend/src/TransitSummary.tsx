@@ -9,7 +9,7 @@
 import { Fragment, useId } from "react";
 import type { StressSpan, TransitOption, TransitPlan, TransitStep } from "./lib/api.ts";
 import { WALK_CASING, WALK_COLOUR, WALK_DASH, WALK_LINE_WIDTH } from "./lib/bikeshare.ts";
-import type { PresetId } from "./lib/presets.ts";
+import type { RideId } from "./lib/presets.ts";
 import { PresetName } from "./lib/presetName.ts";
 import { usableSpans } from "./lib/routeColours.ts";
 import {
@@ -242,7 +242,7 @@ export function TransitSummary({
   /** The route's own stress sections: its line is the first ride's, said in that step's words. */
   lineSpans?: readonly StressSpan[];
   /** The ride type, for the heading: its name (emoji kept from a screen reader) and the total. */
-  preset: PresetId;
+  preset: RideId;
   /** Plan another option, by its key; absent, the options are listed but not pressable. */
   onPick?: (key: string) => void;
   /** A plan is on its way: the buttons wait. */

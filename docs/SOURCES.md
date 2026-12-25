@@ -548,6 +548,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   True in `agency_signals.LICENCE_CONFIRMED`; none of these is. New York's two layers (the New York
   State Terms of Use, a contract in which the user indemnifies the State) and the road layers of
   VTrans, NHDOT and MaineDOT (none stated) are refused without `--accept-terms`. The raw records stay private, as VDOT's do.
+- **For the raters only** (the owner, 2026-12-25: "Use state road data without a license as research
+  for rating not distribution"): those four states' records, and city, county and regional files, are
+  set beside the roads to rate by `rating_records` (docs/OPERATIONS.md). They never reach the map, its popups or the data release.
 
 ## NOAA tide predictions (the beach path)
 
@@ -1115,7 +1118,8 @@ No credit: nothing from these is used.
   system alerts, from the operator's official GBFS 1.1 feed (discovery feed
   <https://gbfs.capitalbikeshare.com/gbfs/gbfs.json>, which lists the feeds on `gbfs.lyft.com`);
   the Bikeshare ride type's docks and bike counts and its lists of the nearest stations
-  (`core.gbfs`, `core.bikeshare`); and, from v0.7.0, the docks and free e-bikes drawn on the map
+  (`core.gbfs`, `core.bikeshare`); from v0.51.0, each station's link into the operator's app
+  (`rental_uris`), opened as given when a rider at the dock presses the button named for the service; and, from v0.7.0, the docks and free e-bikes drawn on the map
   while their Layers switch is on (by default in the bikeshare ride types only), for the rider's map view only (`core.micromobility`, GET
   /api/bikeshare/docks: a bounded view, capped counts, no bike ids, nothing kept), a live
   display and not the data handed on as a dataset. Read live while a rider plans, about once a minute for the whole
@@ -2265,6 +2269,27 @@ vendor's) address; every rule and page below was read 2026-12-18.
 
 The avail/rideralerts feeds mark every trip `bikes_allowed` 0, which GTFS defines as "no
 information"; it is not read (only `trip` systems read it).
+
+**E-bikes aboard** (read 2026-12-25). Where the agency's own page bans or limits them, systems.json
+has it (`bike.ebike`) and a trip that takes the rider's own e-bike aboard says it. Ride On and St.
+Mary's name "motorized bikes", not e-bikes, and are said in those words. Everywhere else nothing is
+stated, or e-bikes are allowed (Metrobus, PRT, GRTC, MCAT and CAT say so), and nothing is said.
+
+| System | Said | From |
+| --- | --- | --- |
+| Light RailLink | E-bikes up to 50 lb (23 kg) only, in the last car. | <https://www.mta.maryland.gov/bike> |
+| Metro SubwayLink | E-bikes up to 50 lb (23 kg) only. | <https://www.mta.maryland.gov/bike> |
+| LocalLink | E-bikes up to 50 lb (23 kg) only. | <https://www.mta.maryland.gov/bike> |
+| MARC | E-bikes up to 50 lb (23 kg) only. | <https://www.mta.maryland.gov/bike>, which names MARC; MARC's own page, <https://www.mta.maryland.gov/MARCbikes>, takes e-bikes on every train and gives no weight |
+| Ride On | No motorized bikes. | <https://montgomerycountymd.gov/DOT-Transit/routesandschedules/brochures/bike_program.html> |
+| Fairfax Connector | E-bikes up to 50 lb (23 kg) only. | <https://www.fairfaxcounty.gov/connector/new-rider> |
+| DASH | E-bikes up to 55 lb (25 kg) only. | <https://www.dashbus.com/bike/> |
+| Mountain Line | E-bikes up to 55 lb (25 kg) only. | <https://www.busride.org/bicycles> |
+| Harford Transit LINK | No e-bikes. | <https://www.harfordcountymd.gov/DocumentCenter/View/26384/Ride-Guide---July-2024> |
+| STS | No motorized bikes. | <https://www.stmaryscountymd.gov/DPW/OurRiders/> |
+| BTA | No e-bikes. | <https://www.butlertransitauthority.com/Files/Admin/PDFs/Micromobility-Policy.pdf> |
+| IndiGO | No e-bikes. | <https://www.indigobus.com/bike-n-ride> |
+| CamTran | No e-bikes. | <https://www.camtranbus.com/services/rider-services/> |
 
 - **Not added.** Prince George's GoPGC (formerly TheBus): MDOT MTA's list still points at a
   Trillium address that is now empty, and no other feed was found (the county's pages refused the

@@ -532,7 +532,9 @@ def test_no_way_round_a_closure_plans_through_it_with_a_red_warning(client, monk
     assert zone["kind"] == "closed" and zone["warning"]
     assert body["work_zones"]["routed_round"] == 0
     red = [e for e in body["description"] if e["kind"] == "workzone" and e["severity"] == "red"]
-    assert red and red[0]["text"] == "Main Road marked closed ahead."
+    assert red and red[0]["text"] == (
+        "Main Road marked closed ahead. Walk through or choose another way."
+    )
     assert red[0]["citation"].startswith("Source: Maryland DOT SHA work zones")
 
 

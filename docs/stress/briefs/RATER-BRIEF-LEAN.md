@@ -28,7 +28,7 @@ the road fits, and use a half step when it sits between two.
 Travel speed, traffic volume, through lanes each way, bike facility, shoulder, and town or country.
 Prefer what was measured on this road, then dated project records, agency data fields, map tags, the
 legal default speed, and last inference from class, surroundings and a web check of what the road
-serves. Posted and statutory speeds are legal limits, not how fast traffic moves.
+serves (where posted speeds differ, see `speeds_differ` below). Posted and statutory speeds are legal limits, not how fast traffic moves.
 
 ## What counts as a miss
 
@@ -169,6 +169,18 @@ the load is added (docs/stress/overrides.md, `walkers`).
   rated from the section above; never copy the road's level onto it.
 - A lane figure in agency data is usually per direction and a map `lanes` tag is usually the total.
   A count is the whole road, both directions, including on a divided road.
+- `agency_records` are an agency's own figures that may not be published. Weigh them like other
+  agency data, but never write their figures in any output field: name the agency in `evidence`, and
+  in `why` use words ("steady traffic by the city's count"). On small streets their speed is often
+  the legal default; counts can be old (`years`) or of one direction only. A `street` that is not
+  this road's means the record may be another road's. `on_ways`: how many of the group's ways have it.
+  `width_ft` is curb to curb, parking and bike lanes included; `speed_85th_mph` is the measured speed
+  85% of drivers keep under.
+- `speeds_differ` lists who gives each posted speed. A surveyed sign on this road ("signs" in the
+  source's name) comes first, for the ways it covers (`on_ways`); where signs differ, weigh them.
+  Among the rest none is right by default, state or county: weigh which fits the road and is newer.
+  Say in `why` that sources differ, without the figures. `dated` is how old each source is; a file's
+  edit date is not when the limits were checked.
 - With no speed given, do not assume the legal maximum in the country. Judge from the road's shape
   and role.
 - The town or country flag can be wrong. Go with what is on the ground when speed, homes and

@@ -1896,7 +1896,7 @@ export interface RouteRequestOptions {
   dirtClosed?: boolean;
   /** With `rideReplan`, an automatic re-route: the stretch of the planned line the rider just left (lib/rejoin.ts leftStretch; `left_line`). */
   left?: readonly LonLat[] | null;
-  /** With `rideReplan`: the rider pressed End mountain biking this ride (lib/mtbDone.ts), so the re-plan keeps off mountain-bike trails (`mtb_done`). */
+  /** With `rideReplan`: the rider pressed End MTB this ride (lib/mtbDone.ts), so the re-plan keeps off mountain-bike trails (`mtb_done`). */
   mtbDone?: boolean;
   /** Own bike + transit: no trip that parks the bike (`keep_bike`), on the next leg of a trip with stops. */
   keepBike?: boolean;

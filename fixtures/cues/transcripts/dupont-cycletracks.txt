@@ -30,7 +30,7 @@
   205 s    733 m  #3 left L St NW prepare: "In 140 feet, cross 20th Street Northwest, then left onto L Street Northwest." -> said
   213 s    762 m  #3 left L St NW now (urgent): "Cross 20th Street Northwest now, then left onto L Street Northwest." -> said
   239 s    855 m  #5 hazard advance: "In 500 feet, busy crossing, no signal." -> said
-  241 s    862 m  #4 crossing 19th St NW prepare: "In 150 feet, cross 19th Street Northwest." -> held 6.0 s, as "In 90 feet, cross 19th Street Northwest."
+  241 s    862 m  #4 crossing 19th St NW prepare: "In 150 feet, cross 19th Street Northwest." -> held 1.0 s, as "In 130 feet, cross 19th Street Northwest."
   284 s   1016 m  #6 crossing 18th St NW prepare: "In 140 feet, cross 18th Street Northwest." -> said
   322 s   1152 m  #7 crossing Connecticut Ave NW prepare: "In 140 feet, cross Connecticut Avenue Northwest." -> said
   334 s   1194 m  #8 left 17th St NW bike Ln advance: "In 500 feet, cross 17th Street Northwest, then left onto 17th Street Northwest bike lane." -> said
@@ -94,7 +94,7 @@
    87 s    700 m  #3 left L St NW prepare: "In 250 feet, cross 20th Street Northwest, then left onto L Street Northwest." -> said
    95 s    764 m  #3 left L St NW now (urgent): "Cross 20th Street Northwest now, then left onto L Street Northwest." -> said
    98 s    789 m  #5 hazard advance: "In 700 feet, busy crossing, no signal." -> held 2.3 s
-  103 s    829 m  #4 crossing 19th St NW prepare: "In 250 feet, cross 19th Street Northwest." -> held 3.0 s, as "In 200 feet, cross 19th Street Northwest."
+  103 s    829 m  #4 crossing 19th St NW prepare: "In 250 feet, cross 19th Street Northwest." -> held 0.3 s
   122 s    982 m  #6 crossing 18th St NW prepare: "In 250 feet, cross 18th Street Northwest." -> said
   139 s   1118 m  #7 crossing Connecticut Ave NW prepare: "In 250 feet, cross Connecticut Avenue Northwest." -> said
   140 s   1127 m  #8 left 17th St NW bike Ln advance: "In 700 feet, cross 17th Street Northwest, then left onto 17th Street Northwest bike lane." -> held 2.7 s

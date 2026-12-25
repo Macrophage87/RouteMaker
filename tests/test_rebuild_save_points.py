@@ -103,6 +103,8 @@ def build_city_extract(path: Path) -> None:
         tags = {"highway": "cycleway", "surface": "asphalt", "name": "Grid Trail"}
         if i == 2:
             tags["bridge"] = "yes"
+        else:
+            tags["osmc:symbol"] = "blue:white:blue_bar"  # the bridge takes it (derive_blazes)
         ways[5000 + i] = (trail[i : i + 2], tags)
     # A short unnamed path off by itself, a sidewalk, a footway, and a mountain-bike trail.
     for i in range(8):
@@ -275,6 +277,7 @@ def _derive_steps() -> list[tuple[object, str]]:
 
     return [
         (trail_routes, "derive_trail_runs"),
+        (trail_routes, "derive_blazes"),
         (trail_routes, "derive_calm_runs"),
         (trail_routes, "derive_roadside"),
         (major_corridors, "apply"),

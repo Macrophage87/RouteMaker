@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";
 import type { RideFix } from "./navigate.ts";
 import { cueSpoken } from "./navigate.ts";
-import { nextWalkTurn, walkCrossingWords, walkModel, walkStart, walkStep, walkTurnLine, walkTurnTexts } from "./walkCues.ts";
+import { nextWalkTurn, walkAhead, walkCrossingWords, walkModel, walkStart, walkStep, walkTurnLine, walkTurnTexts } from "./walkCues.ts";
 
 const M_PER_DEG = 111_195;
 const LAT = 38.9;
@@ -229,4 +229,25 @@ test("a turn onto a way with no name says what it is; one of no known kind is th
     "Left onto the path.",
     "Right onto the sidewalk.",
   ]);
+});
+
+test("a turn and a crossing within 10 m are one cue, on the card until the crossing is made", () => {
+  const cross = (north: number) => ({ movement: "cross" as const, street: "M Street", point: at(0, north), control: "signal" as const, busy: true, slip: false });
+  const path = (turns: object[]) => ({ coordinates: [at(0, 0), at(0, 200), at(-40, 200)], turns, to: null }) as never;
+  const right = { movement: "right" as const, street: null, point: at(0, 92) };
+  const model = walkModel(path([right, cross(100)]))!;
+  assert.deepEqual(model.cues.map((c) => c.text), ["Right, then cross M Street at the signal.", ""]);
+  let state = walkStart();
+  const said: string[] = [];
+  for (let north = 60; north <= 98; north += 2) {
+    const out = walkStep(model, state, fix(at(0, north)), "full");
+    state = out.state;
+    said.push(...out.events.filter((e) => e.phase === "now").map((e) => e.spoken));
+  }
+  assert.deepEqual(said, ["Right now, then cross M Street at the signal."]);
+  assert.equal(walkAhead(model, 95)?.crossing, true);
+  assert.ok(nextWalkTurn(model, state));
+  // The crossing first; and farther apart, two cues.
+  assert.equal(walkModel(path([cross(84), right]))!.cues[0].text, "Cross M Street at the signal, then right.");
+  assert.equal(walkModel(path([right, cross(110)]))!.cues.length, 3);
 });
