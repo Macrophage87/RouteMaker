@@ -1580,6 +1580,7 @@ def closure_row(
         "url": zone.url or rules.SOURCE_LINKS.get(zone.source),
         "kind": zone.kind,
         "severity": "amber" if zone.kind == rules.LANE else "red",
+        "winter": zone.winter,
         "title": _possible_title(zone) if effect == rules.POSSIBLE else zone.title or _title(zone),
         "road": zone.road,
         "when_text": rules.when_text(zone, now, future, possible=effect == rules.POSSIBLE),
@@ -1610,8 +1611,8 @@ def closure_row(
 
 # The kinds drawn with no route: the route map's, and a rideable work zone (orange).
 AREA_KINDS = (*MAP_KINDS, rules.PENALTY)
-# At most this many in one view (each is a marker a keyboard reaches): red first, then
-# nearest the view's middle.
+# At most this many in one view (each is a marker a keyboard reaches): red first, winter
+# closures after the rest in force, then nearest the view's middle.
 AREA_MOST = 60
 # The largest view asked about, degrees (about 21 by 21 mi here).
 AREA_MAX_LON = 0.4
@@ -1694,6 +1695,7 @@ def area_rows(box, permits: bool = False, now: datetime | None = None) -> list[d
     rows.sort(
         key=lambda r: (
             r["effect"] == rules.POSSIBLE,
+            r["winter"],  # last of those in force, as the map hides them zoomed out
             r["severity"] != "red",
             (r["point"][0] - cx) ** 2 + (r["point"][1] - cy) ** 2,
             r["id"],

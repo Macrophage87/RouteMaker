@@ -3436,6 +3436,7 @@ class ClosureOut(Schema):
             " construction that can be ridden through."
         )
     )
+    winter: bool = Field(default=False, description="Closed only because it is winter.")
     title: str = Field(
         description='What is closed: "Constitution Avenue NW closed, 14th St to 18th St".'
     )
@@ -13973,6 +13974,7 @@ class ReviewedClosureIn(Schema):
         description="An agent's closure only: the agency alert it follows. With no `end`, it"
         " lasts one day until extended (core.reviewed_closures, Agent closures).",
     )
+    winter: bool = Field(default=False, description="Closed only because it is winter.")
 
 
 class ClosureExtendIn(Schema):
@@ -14014,6 +14016,7 @@ class ReviewedClosureOut(Schema):
     from_report: bool
     point: list[float] | None
     agent_key: str | None = None
+    winter: bool = False
 
 
 class ClosureReportOut(Schema):
@@ -14124,6 +14127,7 @@ def reviewed_closure_create(request, body: ReviewedClosureIn, response: HttpResp
             line=body.line,
             on_foot=body.on_foot,
             agent_key=body.agent_key,
+            winter=body.winter,
         )
     except stress_edits.EditRefused as refused:
         return _edit_refusal(request, refused)
