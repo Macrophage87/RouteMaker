@@ -244,6 +244,92 @@ class TestRuns:
         assert TRAIL_RUN_GAP_M == 400
 
 
+def paint(schema, blazes) -> None:
+    with connection.cursor() as cursor:
+        for way, blaze in blazes.items():
+            cursor.execute(
+                f"UPDATE {schema}.segment SET trail_blaze = %s WHERE osm_way_id = %s", [blaze, way]
+            )
+
+
+def blazes_of(schema) -> dict:
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT osm_way_id, trail_blaze FROM {schema}.segment ORDER BY 1")
+        return dict(cursor.fetchall())
+
+
+@db
+class TestBlazesCarried:
+    """Stephen, 2026-12-25: "It mixes blaze colors and black"."""
+
+    def test_a_trail_mostly_recorded_in_one_color_is_that_color_throughout(
+        self, segment_schemas
+    ) -> None:
+        _live, staging = segment_schemas
+        piece(staging, 1, "Orange Trail", 0, 700)
+        piece(staging, 2, "Orange Trail", 700, 300)
+        # Another park's trail of the name, and another trail beside this one.
+        piece(staging, 3, "Orange Trail", 0, 500, lat=LAT + 0.2)
+        piece(staging, 4, "Ridge Trail", 1000, 500)
+        paint(staging, {1: "orange"})
+        assert trail_routes.derive_blazes(staging) == 1
+        assert blazes_of(staging) == {1: "orange", 2: "orange", 3: None, 4: None}
+
+    def test_a_short_shared_stretch_does_not_color_a_trail_nor_do_two_colors(
+        self, segment_schemas
+    ) -> None:
+        _live, staging = segment_schemas
+        piece(staging, 1, "Valley Trail", 0, 100)
+        piece(staging, 2, "Valley Trail", 100, 900)
+        for way, start in ((3, 0), (4, 400), (5, 800)):
+            piece(staging, way, "Ridge Trail", start, 400, lat=LAT + 0.1)
+        paint(staging, {1: "white", 3: "orange", 4: "white"})
+        assert trail_routes.derive_blazes(staging) == 0
+        assert blazes_of(staging) == {1: "white", 2: None, 3: "orange", 4: "white", 5: None}
+
+    def test_a_color_is_not_carried_to_another_trail_or_against_the_name(
+        self, segment_schemas
+    ) -> None:
+        _live, staging = segment_schemas
+        names = [
+            ("Cross Trail (orange)", "Cross Trail (white)", "orange"),
+            ("Red Trail", "Red Trail Connector", "red"),
+            ("White Loop", "White Loop", "blue"),
+            ("White Loop", "White Loop", "white"),
+            ("White Oak Trail", "White Oak Trail", "blue"),
+        ]
+        for i, (blazed, bare, color) in enumerate(names):
+            piece(staging, 10 * i + 1, blazed, 0, 700, lat=LAT + i / 10)
+            piece(staging, 10 * i + 2, bare, 700, 300, lat=LAT + i / 10)
+            paint(staging, {10 * i + 1: color})
+        trail_routes.derive_blazes(staging)
+        got = blazes_of(staging)
+        assert [got[10 * i + 2] for i in range(5)] == [None, None, None, "white", "blue"]
+
+    def test_a_mountain_bike_trail_goes_by_its_own_name_and_a_street_is_left_out(
+        self, segment_schemas
+    ) -> None:
+        _live, staging = segment_schemas
+        for way, start in ((1, 0), (2, 600)):
+            piece(staging, way, None, start, 600 - 2 * way)
+        piece(staging, 3, "Pine Loop", 1200, 100, facility="none")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {staging}.segment SET mtb_only = true, mtb_name = 'Pine Loop' "
+                "WHERE osm_way_id < 3"
+            )
+            cursor.execute(
+                f"UPDATE {staging}.segment SET is_trail_class = false WHERE osm_way_id = 3"
+            )
+        paint(staging, {1: "yellow"})
+        assert trail_routes.derive_blazes(staging) == 1
+        assert blazes_of(staging) == {1: "yellow", 2: "yellow", 3: None}
+
+    def test_a_schema_name_is_validated(self) -> None:
+        with pytest.raises(ValueError):
+            trail_routes.derive_blazes("live; DROP SCHEMA public")
+
+
 @db
 class TestColumns:
     def test_the_writer_carries_the_name_and_the_route_level(self, segment_schemas) -> None:
@@ -621,24 +707,24 @@ class TestValidation:
         got = self.summary(staging)
         assert (got.on_long_route, got.in_long_run, got.unjudged_bridges) == (1, 1, 0)
         assert got.sentinels[7][0] == 3 and got.sentinels[7][1] == pytest.approx(14_000, abs=100)
-        assert_long_trails(got, (7,), (1, 1))
+        assert_long_trails(got, (7,), (1, 1), [])
 
     def test_a_sentinel_off_its_route_or_short_is_refused(self, segment_schemas) -> None:
         _live, staging = segment_schemas
         piece(staging, 7, "Sentinel Trail", 0, 14_000)
         trail_routes.derive_trail_runs(staging)
         with pytest.raises(ValidationFailed, match="route level 0"):
-            assert_long_trails(self.summary(staging), (7,), (0, 0))
+            assert_long_trails(self.summary(staging), (7,), (0, 0), [])
         set_trail(staging, 7, 3)
         with connection.cursor() as cursor:
             cursor.execute(f"UPDATE {staging}.segment SET trail_run_m = 12000")
         with pytest.raises(ValidationFailed, match="a run of 12000 m"):
-            assert_long_trails(self.summary(staging), (7,), (0, 0))
+            assert_long_trails(self.summary(staging), (7,), (0, 0), [])
 
     def test_a_missing_sentinel_is_refused(self, segment_schemas) -> None:
         _live, staging = segment_schemas
         with pytest.raises(ValidationFailed, match="not in the segment table"):
-            assert_long_trails(self.summary(staging), (7,), (0, 0))
+            assert_long_trails(self.summary(staging), (7,), (0, 0), [])
 
     def test_too_few_rows_are_refused(self, segment_schemas) -> None:
         _live, staging = segment_schemas
@@ -646,15 +732,15 @@ class TestValidation:
         set_trail(staging, 7, 3)
         trail_routes.derive_trail_runs(staging)
         with pytest.raises(ValidationFailed, match="under the floors"):
-            assert_long_trails(self.summary(staging), (7,), (2, 0))
+            assert_long_trails(self.summary(staging), (7,), (2, 0), [])
         with pytest.raises(ValidationFailed, match="under the floors"):
-            assert_long_trails(self.summary(staging), (7,), (0, 2))
+            assert_long_trails(self.summary(staging), (7,), (0, 2), [])
 
     def test_an_unjudged_bridge_is_refused(self, segment_schemas) -> None:
         _live, staging = segment_schemas
         bridge(staging, 1, "Lone Bridge", 0, 50)
         with pytest.raises(ValidationFailed, match="trail_bridge 3"):
-            assert_long_trails(self.summary(staging, ()), (), (0, 0))
+            assert_long_trails(self.summary(staging, ()), (), (0, 0), [])
 
 
 # ---- THE CALM RUNS (OWNER-DECISIONS 391, 402, 402a) ----------------------------------------
@@ -1094,7 +1180,7 @@ class TestAssertCalmRuns:
         trail_routes.derive_calm_runs(staging)
         got = self.summary(staging, (7, 8))
         assert (got.path_rows, got.street_rows, got.unset_named) == (1, 1, 0)
-        assert_calm_runs(got, (7,), (8,), (1, 1))
+        assert_calm_runs(got, (7,), (8,), (1, 1), [])
 
     def test_a_sentinel_that_is_missing_or_short_stops_the_build(self, segment_schemas) -> None:
         _live, staging = segment_schemas
@@ -1103,22 +1189,22 @@ class TestAssertCalmRuns:
         trail_routes.derive_calm_runs(staging)
         got = self.summary(staging, (7, 8, 9))
         with pytest.raises(ValidationFailed, match="path sentinel way 9 is not in"):
-            assert_calm_runs(got, (9,), (), (0, 0))
+            assert_calm_runs(got, (9,), (), (0, 0), [])
         with pytest.raises(ValidationFailed, match="path sentinel way 7 came out"):
-            assert_calm_runs(got, (7,), (), (0, 0))  # 1 km, not the 8 mi a trail sentinel is
+            assert_calm_runs(got, (7,), (), (0, 0), [])  # 1 km, not the 8 mi a trail sentinel is
         with pytest.raises(ValidationFailed, match="road sentinel way 8 came out"):
-            assert_calm_runs(got, (), (8,), (0, 0))  # 3 km, under the 2 mi (3.2 km) bar
+            assert_calm_runs(got, (), (8,), (0, 0), [])  # 3 km, under the 2 mi (3.2 km) bar
 
     def test_the_floors_stop_the_build(self, segment_schemas) -> None:
         _live, staging = segment_schemas
         calm_piece(staging, 7, "Alpha Trail", 0, 1000, path=True)
         trail_routes.derive_calm_runs(staging)
         got = self.summary(staging, (), 400, 800)
-        assert_calm_runs(got, (), (), (1, 0))
+        assert_calm_runs(got, (), (), (1, 0), [])
         with pytest.raises(ValidationFailed, match="floors of 2 and 0"):
-            assert_calm_runs(got, (), (), (2, 0))
+            assert_calm_runs(got, (), (), (2, 0), [])
         with pytest.raises(ValidationFailed, match="floors of 1 and 1"):
-            assert_calm_runs(got, (), (), (1, 1))
+            assert_calm_runs(got, (), (), (1, 1), [])
 
     def test_a_derive_that_did_not_run_stops_the_build(self, segment_schemas) -> None:
         _live, staging = segment_schemas
@@ -1126,7 +1212,7 @@ class TestAssertCalmRuns:
         got = self.summary(staging)
         assert got.unset_named == 1
         with pytest.raises(ValidationFailed, match="did not run to the end"):
-            assert_calm_runs(got, (), (), (0, 0))
+            assert_calm_runs(got, (), (), (0, 0), [])
 
 
 # ---- TRAILS BESIDE A ROAD (OWNER-DECISIONS 403) ----------------------------------------------

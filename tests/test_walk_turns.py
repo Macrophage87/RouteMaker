@@ -2,7 +2,7 @@
 
 import pytest
 
-from core import walk_turns
+from core import walk_pricing, walk_turns
 
 SHAPE = [(-77.0, 38.9), (-77.0, 38.901), (-77.001, 38.901), (-77.001, 38.9012), (-77.002, 38.9012)]
 
@@ -160,3 +160,14 @@ def test_a_loop_out_and_back_by_one_stem_keeps_its_turns_in_order() -> None:
         ("cross", "G St"),
     ]
     assert "m" not in turns[-1]
+
+
+def test_unnamed_stairs_are_said_however_short() -> None:
+    leg = _leg(
+        {"type": 15, "begin_shape_index": 1, "length": 0.012},
+        {"type": 10, "begin_shape_index": 2, "length": 0.012},
+    )
+    traced = {**leg, "ways": ((111.0, "sidewalk"), (87.0, "stairs"), (109.0, "path"))}
+    # The flight is said, and the few metres of path past it are still a jog.
+    assert [t["street"] for t in walk_turns.turns_of(traced, SHAPE)] == ["stairs"]
+    assert walk_pricing.way_word("steps") == "stairs"

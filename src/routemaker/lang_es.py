@@ -151,6 +151,7 @@ ES: dict[str, str] = {
     "The road": "La calle",
     " on {road}": " en {road}",
     "{road} marked closed ahead.": "Cierre más adelante en {road}.",
+    "Walk through or choose another way.": "Cruza a pie o elige otro camino.",
     "{road} has every lane closed ahead; bike access unclear.": (
         "{road} tiene todos los carriles cerrados más adelante; no está claro si pueden pasar"
         " bicicletas."
@@ -363,9 +364,9 @@ ES: dict[str, str] = {
         "Caminando, puede perder el de las {time} {source} ({vehicle}) y no sale otro en la"
         " próxima hora: salga antes o planifique otra forma de ir."
     ),
-    "You would miss the {time} {source} ({vehicle}): planned on the {next} {source} instead.": (
+    "You would miss the {time} {source} ({vehicle}): planned on the {next} {next_source} instead.": (
         "Perdería el de las {time} {source} ({vehicle}): se planifica con el de las {next}"
-        " {source}."
+        " {next_source}."
     ),
     "Ride the whole way": "En bicicleta todo el camino",
     "Bikeshare the whole way": "En bicicleta compartida todo el camino",
@@ -380,6 +381,7 @@ ES: dict[str, str] = {
     "Holiday: Metro on its {day} timetable, the others on their holiday ones.": "Feriado: el Metro, con su horario de {day}; los demás, con el de feriado.",
     "Holiday: each system on its holiday timetable.": "Feriado: cada sistema, con su horario de feriado.",
     "Holiday, but live trains show Metro on its weekday timetable.": "Feriado, pero los trenes en vivo muestran el Metro con su horario laborable.",
+    "You would miss that trip: the best one left is shown.": "Perdería ese viaje: se muestra el mejor de los que quedan.",
     "The trip chosen is no longer scheduled: the quickest is shown.": (
         "El viaje elegido ya no está programado: se muestra el más rápido."
     ),
@@ -457,6 +459,13 @@ ES: dict[str, str] = {
     # Bikeshare and transit refusals (the 2026-12-02 review, A4).
     "Bikeshare station data is not available right now, so no dock can be chosen. Try again shortly.": "Los datos de las estaciones de bicicleta compartida no están disponibles ahora, así que no se puede elegir ninguna estación. Vuelva a intentarlo en un momento.",
     "No dock with a classic bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "Ninguna estación con bicicleta clásica cerca del inicio tiene un anclaje libre cerca del destino, y no hay transporte público al alcance a pie ni en bicicleta compartida en ambos extremos.",
+    "No dock with an e-bike near the start has a free dock near the destination, and no transit is in reach on foot or by bikeshare at both ends.": "Ninguna estación con bicicleta eléctrica cerca del inicio tiene un anclaje libre cerca del destino, y no hay transporte público al alcance a pie ni en bicicleta compartida en ambos extremos.",
+    "Walk {m} min to the bikeshare dock at {place} and take an e-bike.": "Camine {m} min hasta la estación de bicicletas compartidas {place} y tome una bicicleta eléctrica.",
+    "No e-bikes.": "No se permiten bicicletas eléctricas.",
+    "No motorized bikes.": "No se permiten bicicletas con motor.",
+    "E-bikes up to 50 lb (23 kg) only.": "Solo bicicletas eléctricas de hasta 50 lb (23 kg).",
+    "E-bikes up to 50 lb (23 kg) only, in the last car.": "Solo bicicletas eléctricas de hasta 50 lb (23 kg), en el último vagón.",
+    "E-bikes up to 55 lb (25 kg) only.": "Solo bicicletas eléctricas de hasta 55 lb (25 kg).",
     "No dock within {distance} of the destination has a free slot right now. Move the destination.": "Ninguna estación a menos de {distance} del destino tiene un espacio libre ahora. Mueva el destino.",
     "No bikeshare dock is within {distance} of the destination. Move the destination.": "No hay ninguna estación a menos de {distance} del destino. Mueva el destino.",
     "No dock within {distance} of the start has a classic bike right now. Try the other bike type, or move the start.": "Ninguna estación a menos de {distance} del inicio tiene una bicicleta clásica ahora. Pruebe el otro tipo de bicicleta, o mueva el inicio.",

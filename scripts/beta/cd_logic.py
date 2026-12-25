@@ -14,6 +14,7 @@ functions the tests call directly (tests/test_beta_cd.py):
               by itself, or needs the owner (data from home, sudo, nginx); and which optional
               steps the deploy needs (front end, router restart, services to recreate)
   tag-image   the api image a release tag's message names by digest (the release workflow's)
+  tag-frontend  the front end's image a release tag names by digest, and its report link
   tag-ship    whether a release tag says "ship: code-first" (the owner's go said ship the code now
               and the map later), so the agent ships a release held only for its map by itself
   provenance  whether GitHub's attestations tie that image to the release workflow on main and
@@ -33,6 +34,7 @@ check-run JSON.
   cd_logic.py lock-hash < frontend/package-lock.json      # 64 hex
   cd_logic.py gate --repo DIR --old SHA --new SHA [--ci-image]  # KEY=VALUE lines
   cd_logic.py tag-image < tag-message.txt                 # the image@sha256:..., or nothing
+  cd_logic.py tag-frontend < tag-message.txt              # "<image@sha256:...> <link|none>", or nothing
   cd_logic.py tag-ship < tag-message.txt                  # code-first, or nothing
   cd_logic.py rollback --done stopped,snapshot,...        # one undo action per line
 """
@@ -258,6 +260,15 @@ MAP_PREFIXES = (
 TAG_IMAGE = re.compile(
     r"(?m)^api-image: (ghcr\.io/macrophage87/routemaker-api@sha256:[0-9a-f]{64})\s*$"
 )
+# The lines it writes for the front end it built (tested, type-checked and built by
+# scripts/beta/frontend-build.sh): the image that carries the files, by digest, in the api image's
+# own package (under a `frontend-` tag: a new package would start private), and the beta notice's
+# report link they were built with (VITE_BETA_REPORT_URL), `none` for no link. An agent from
+# before these lines reads neither, and builds the front end itself.
+TAG_FRONTEND = re.compile(
+    r"(?m)^frontend-image: (ghcr\.io/macrophage87/routemaker-api@sha256:[0-9a-f]{64})\s*$"
+)
+TAG_FRONTEND_LINK = re.compile(r"(?m)^frontend-report-url: (none|https://\S+)\s*$")
 # The line it writes when the owner's go said "code first" (the release pull request's
 # `code-first` label, or the run's input): a release held only for its map ships its code by
 # itself, and the map follows (the owner, 2026-11-28, "Build all seven").
@@ -374,6 +385,13 @@ def tag_image(message: str) -> Optional[str]:
     or None. Exactly one such line, or none counts: two are refused (None)."""
     found = TAG_IMAGE.findall(message)
     return found[0] if len(found) == 1 else None
+
+
+def tag_frontend(message: str) -> Optional[tuple]:
+    """(image, report link) for the front end a release tag names, the link "none" for no link;
+    None unless the message has exactly one of each line. None means a build on the server."""
+    images, links = TAG_FRONTEND.findall(message), TAG_FRONTEND_LINK.findall(message)
+    return (images[0], links[0]) if len(images) == 1 and len(links) == 1 else None
 
 
 RELEASE_WORKFLOW = ".github/workflows/release.yml"
@@ -769,6 +787,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     g.add_argument("--new", required=True)
     g.add_argument("--ci-image", action="store_true")
     sub.add_parser("tag-image")
+    sub.add_parser("tag-frontend")
     sub.add_parser("tag-ship")
     pv = sub.add_parser("provenance")
     pv.add_argument("--digest", required=True)
@@ -838,6 +857,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         image = tag_image(sys.stdin.read())
         if image:
             print(image)
+        return 0
+    if args.command == "tag-frontend":
+        built = tag_frontend(sys.stdin.read())
+        if built:
+            print(f"{built[0]} {built[1]}")
         return 0
     if args.command == "tag-ship":
         ship = tag_ship(sys.stdin.read())

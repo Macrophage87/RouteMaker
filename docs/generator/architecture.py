@@ -224,7 +224,7 @@ leave the server.</li>
 <tbody>
 <tr><th scope="row">Standard</th><td>Every legal way, with stress written in</td><td>Most ride types</td></tr>
 <tr><th scope="row">Roads only</th><td>No trails or paths</td><td>Mass Ride; Keep to roads, not trails</td></tr>
-<tr><th scope="row">E-bike</th><td>Leaves out ways closed to e-bikes</td><td>E-bike; Cargo and Bikeshare with assist</td></tr>
+<tr><th scope="row">E-bike</th><td>Leaves out ways closed to e-bikes</td><td>E-bike; Cargo and Own Bike + transit with assist; share e-bikes</td></tr>
 <tr><th scope="row">Weekend</th><td>Roads closed to cars at weekends count as paths</td><td>Weekend rides on the standard graph; weekend Gravel, Mountain Goat, Mountain Bike, Easy MTB trails and e-bike rides near a road closed to cars at weekends are planned on it too, and the better route is kept</td></tr>
 <tr><th scope="row">Off-road</th><td>Unpaved roads and trails open</td><td>Gravel, Mountain Goat; Everyday and similar ride types when a point is on a dirt trail; Everyday and the other bikes of your own with Surface's Easy MTB trails</td></tr>
 <tr><th scope="row">Mountain bike</th><td>Rated mountain-bike trails open by level</td><td>Mountain Bike; Surface's MTB trails up to Level 2, 3 or 4 on the other bikes of your own</td></tr>
@@ -356,8 +356,9 @@ copying it. On test data shaped like the rebuild's, two steps' extra memory fell
 of every approved rating, hashed row by row and then in blocks of 10,000, is compared with the one taken when the
 inputs were sent, so a rating changed at home in between is not lost.</li>
 <li><strong>Checks that stop it.</strong> Before the swap, automatic checks fail the build if a reference busy
-street no longer rates LTS 4, if roads closed to the public (military, secured, works) open, if a rating rule is
-broken, or if the router tiles cannot be read back. Then a report of every rating that changed, totaled by county,
+street no longer rates LTS 4, if roads closed to the public (military, secured, works) open, if the router tiles
+cannot be read back, or if a rating rule is broken on more than a few roads. A few are put right by the same rule
+and listed in the build's report. Then a report of every rating that changed, totaled by county,
 is read by a person; that report has no automatic threshold.</li>
 <li><strong>Rollback.</strong> Two full map sets are kept: the live one and the one before it (our default), so a
 bad build can be put back.</li>
@@ -697,8 +698,8 @@ to do everything. Thousands of automated tests guard each release.</p>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA {c("wcag22")} for everything outside the
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests</strong> (counted on this release's code): about 15,600 Python tests, run against a real PostGIS
-database, and about 6,000 front-end tests in some 550 files, run in Node. A browser check drives the app in Chromium
+<li><strong>Tests</strong> (counted on this release's code): about 15,700 Python tests, run against a real PostGIS
+database, and about 6,100 front-end tests in some 560 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run {c("rm_scorecard")}. It reports;

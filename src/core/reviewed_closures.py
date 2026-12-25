@@ -295,7 +295,17 @@ def _check(user, worker=True) -> None:
 
 
 def _make(
-    user, way_ids, line, reason, start, end, url, report=None, on_foot=True, agent_key=""
+    user,
+    way_ids,
+    line,
+    reason,
+    start,
+    end,
+    url,
+    report=None,
+    on_foot=True,
+    agent_key="",
+    winter=False,
 ) -> ReviewedClosure:
     # on_foot=True: closed on foot unless the reviewer says otherwise - Claude's default, not
     # measured (C4-1). `create` and `confirm_report` pass the same default on.
@@ -369,6 +379,7 @@ def _make(
             on_foot=bool(on_foot),
             agent_key=agent_key,
             open_ended=open_ended,
+            winter=bool(winter),
         )
 
 
@@ -382,11 +393,21 @@ def create(
     line=None,
     on_foot=True,
     agent_key="",
+    winter=False,
 ) -> ReviewedClosure:
     """A closure a reviewer enters (an agent's with `agent_key`). Raises EditRefused."""
     _check(user)
     closure = _make(
-        user, way_ids, line, reason, start, end, url, on_foot=on_foot, agent_key=agent_key
+        user,
+        way_ids,
+        line,
+        reason,
+        start,
+        end,
+        url,
+        on_foot=on_foot,
+        agent_key=agent_key,
+        winter=winter,
     )
     audit.record(
         _account(user), "closure_enter", "reviewed_closure", closure.pk,
@@ -476,13 +497,16 @@ def end_now(user, closure_id: int) -> ReviewedClosure:
     return closure
 
 
-def extend(user, closure_id: int, end_day=None, start_day=None) -> ReviewedClosure:
+def extend(
+    user, closure_id: int, end_day=None, start_day=None, winter: bool | None = None
+) -> ReviewedClosure:
     """Move a closure's last day on to `end_day`, the region's tomorrow where none is given (an
     agent's, while its alert is still up). A closure that lasts to that day already is left as
     it is, so the agent may ask at every check; to end one sooner, `end_now`. An open-ended one
     given a last day takes that day, even a sooner one, and reads "through" it from then on.
     The worker's takes the days its agency's page gives, sooner or later: the last (`end_day`),
-    and the first (`start_day`, the worker's alone)."""
+    and the first (`start_day`, the worker's alone). `winter`, where given, is whether the page
+    now says it is closed only for the winter."""
     _check(user)
     today = timezone.now().astimezone(_zone_info()).date()
     first = _day(start_day, "start") if user is WORKER else None
@@ -498,7 +522,9 @@ def extend(user, closure_id: int, end_day=None, start_day=None) -> ReviewedClosu
         if far:
             last = today + timedelta(AGENT_AHEAD_DAYS)
         begins, ends = window(first and first.isoformat(), last.isoformat())
-        before = (closure.start, closure.end, closure.open_ended)
+        before = (closure.start, closure.end, closure.open_ended, closure.winter)
+        if winter is not None:
+            closure.winter = winter
         if first:
             closure.start = begins
         if far:
@@ -510,12 +536,12 @@ def extend(user, closure_id: int, end_day=None, start_day=None) -> ReviewedClosu
             closure.end, closure.open_ended = ends, False
         elif closure.end is not None and ends > closure.end:
             closure.end = ends  # never past: `window` refuses a last day already gone
-        if (closure.start, closure.end, closure.open_ended) == before:
+        if (closure.start, closure.end, closure.open_ended, closure.winter) == before:
             return closure  # it has those days already: nothing to write
         if closure.end is not None and closure.end <= closure.start:
             raise stress_edits.Invalid("The last day is before the first.", "end")
         closure.extended_at = now
-        closure.save(update_fields=["start", "end", "open_ended", "extended_at"])
+        closure.save(update_fields=["start", "end", "open_ended", "winter", "extended_at"])
     audit.record(
         _account(user), "closure_extend", "reviewed_closure", closure.pk,
         AuditLogEntry.Outcome.ALLOWED, detail=f"to {last.isoformat()}",
@@ -565,6 +591,7 @@ def zones_of(closure: ReviewedClosure) -> list[rules.Zone]:
                 published=closure.created_at,
                 on_foot=on_foot,
                 open_ended=bool(closure.open_ended),
+                winter=bool(closure.winter),
             )
         )
     return out
@@ -602,6 +629,7 @@ def summary(closure: ReviewedClosure, now: datetime | None = None) -> dict:
         "when_text": rules.when_text(shown[0], now, False) if shown else "",
         "from_report": closure.report_id is not None,
         "agent_key": closure.agent_key or None,
+        "winter": bool(closure.winter),
         "point": None if not shown else list(shown[0].line[len(shown[0].line) // 2]),
     }
 
