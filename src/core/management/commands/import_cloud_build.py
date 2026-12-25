@@ -357,7 +357,11 @@ class Command(BaseCommand):
         for variant in Variant:
             if not (tiles_dir / variant.value / build_id / "tiles.tar").is_file():
                 problems.append(f"{variant.value} has no {variant.value}/{build_id}/tiles.tar")
-            elif tiles.promoted_build_id(tiles_dir, variant) == build_id:
+            elif build_id in (
+                tiles.promoted_build_id(tiles_dir, variant),
+                # A spot fixed copy of it (`manage.py spot_fix_routers`).
+                tiles.built_as(tiles_dir / variant.value / tiles.CURRENT),
+            ):
                 problems.append(f"{variant.value} is already serving {build_id}")
         staging = settings.SEGMENT_SCHEMA_STAGING
         segments = staging_segments(staging)

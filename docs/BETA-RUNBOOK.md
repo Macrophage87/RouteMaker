@@ -1958,8 +1958,8 @@ secret like the webhooks: never in chat, the repo or a command line.
   for a slot, up to about 50 seconds. That is a consequence of the memory budget, not a fault. `compose.beta.yaml` explains
   the arithmetic.
 - **Overrides:** the beta's `override` table comes from home. `db --update-data` replaces it with home's, so an
-  override made on the beta does not survive a data update (the `pre-update` dump keeps it). Nor does a `spot_fix`: load its file at home too
-  (OPERATIONS.md, "A mistake found in a finished map"). Curate overrides at home;
+  override made on the beta does not survive a data update (the `pre-update` dump keeps it). Nor does a `spot_fix`: load its file at home too,
+  and run `spot_fix_routers` there so the update brings the routers' graphs (OPERATIONS.md, "A mistake found in a finished map"). Curate overrides at home;
   the re-rate agent's changes are exported to home before each rebuild (step 0 above).
 - **Review is home's only:** its lists are never shipped and the beta has no rebuild reports to compute them (only the
   nightly facts check's "Facts changed" list, for the re-rate agent), and a

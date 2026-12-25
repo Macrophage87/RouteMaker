@@ -3313,10 +3313,11 @@ def test_the_import_refuses_when_a_staging_schema_is_waiting(fake, result) -> No
     assert_nothing_installed(fake, result[1])
 
 
-def test_the_import_refuses_a_build_a_link_already_names(fake, result) -> None:
+@pytest.mark.parametrize("named", [BUILD, f"{BUILD}-1"])  # -1: a spot fixed copy of it
+def test_the_import_refuses_a_build_a_link_already_names(fake, result, named) -> None:
     _, data = result
-    (data / "tiles" / "ebike" / BUILD).mkdir(parents=True)
-    (data / "tiles" / "ebike" / "previous").symlink_to(BUILD)
+    (data / "tiles" / "ebike" / named).mkdir(parents=True)
+    (data / "tiles" / "ebike" / "previous").symlink_to(named)
 
     done = importing(fake, result)
 
@@ -4683,16 +4684,22 @@ def test_an_extract_without_its_record_is_still_sent(fake, home) -> None:
     assert listed == ["source.osm.pbf"]
 
 
-def test_an_import_keeps_only_this_builds_extract(fake, result) -> None:
+@pytest.mark.parametrize("served", ["20261002T000000Z", "20261002T000000Z-1"])
+def test_an_import_keeps_only_its_own_and_the_served_builds_extracts(fake, result, served) -> None:
+    """The served one is what spot_fix_routers reads until the swap."""
     _, data = result
-    older = data / "rebuild" / "cloud-extracts" / "20261001T000000Z"
-    older.mkdir(parents=True)
-    (older / "source.osm.pbf").write_text("old")
+    extracts = data / "rebuild" / "cloud-extracts"
+    for build in ("20261001T000000Z", "20261002T000000Z", BUILD):
+        (extracts / build).mkdir(parents=True)
+        (extracts / build / "source.osm.pbf").write_text("old")
+    (data / "tiles" / "standard").mkdir()
+    (data / "tiles" / "standard" / "current").symlink_to(served)
 
     done = importing(fake, result)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert not (data / "rebuild" / "cloud-extracts").exists(), "an old run sent no extract"
+    # An old run sent no extract, so there is none of its own.
+    assert [p.name for p in extracts.iterdir()] == ["20261002T000000Z"]
 
 
 # --- the after-build files and new elevation tiles ------------------------------------

@@ -298,7 +298,7 @@ declining every week with "grow the volume" as the only remedy.
 
 | What | Kept | Where |
 | --- | --- | --- |
-| Dated tile build directories | Whatever `current` and `previous` point at, plus the build of the run that is in progress | `pipeline.retention.prune_builds`, run by the rebuild task before the disk gate and again on its way out |
+| Dated tile build directories | Whatever `current` and `previous` point at, the build a spot fixed `current` was copied from (about 9 GB more), plus the build of the run that is in progress | `pipeline.retention.prune_builds`, run by the rebuild task before the disk gate and again on its way out |
 | Database dumps | 7 (`BACKUP_KEEP`), and none older than 6½ days (`BACKUP_MAX_AGE`) except the newest, so deleted accounts leave them within the week the privacy page promises; plain `.dump` files from before encryption go once a newer `.dump.age` exists | `pipeline.retention.prune_backups`, run by the backup task every night, whether or not that night's dump succeeded |
 | Pre-update dumps (`pre-<label>-<UTC instant>.dump`, plain) | 3 of each label (`RECEIVE_DATA_KEEP`, `RM_CD_KEEP`), and none older than 6½ days, newest included; the nightly sweep drops them at 6 days (`SNAPSHOT_MAX_AGE`), since it runs once a day and they are taken at any hour, so none passes a week | `scripts/beta/receive-data.sh` when it takes one; `pipeline.retention.prune_snapshots` nightly in `<DATA_ROOT>/backups`; `scripts/beta/auto-release.sh` on every pass in its own folder |
 | `scheduled_run` rows | 30 days, plus the newest row and the newest successful row per task | `core.runs.prune_run_rows`, run nightly |
@@ -2049,12 +2049,14 @@ asks for every tile again under `?rev=<generation>` (the server ignores the para
 
 **What is at once:** the stress tiles from z12 (z7-11 at the next hourly redraw), the road panel, the route description and RouteMaker's
 own ranking (all read the live table at route time). **What waits for the next rebuild:**
-Valhalla's edge costs (the Lua transform runs at graph build), the z12-13 ride layer
+Valhalla's edge costs (the Lua transform runs at graph build; or `spot_fix_routers`, "Give the
+routers a spot fix"), the z12-13 ride layer
 (`calm_run_m`) and the zoomed-out trail runs, and the Mass Ride capacity layers. The panel says
 so after a save, and, since 2026-11-08 (hunt finding X3), the road panel's Traffic stress section
 says it to anyone who opens the road while the edit waits: a "Routing" row, "Routes fully use this
 level after the next weekly data update" (`stress_edits.routing_pending`: an edit made after the
-live table's rebuild read the overrides, not undone back to the built level). Until then the router
+live table's rebuild read the overrides, not undone back to the built level, and not given to the
+routers since, which have it once restarted). Until then the router
 can still offer a route over a road just raised, or round one just lowered; the map, the route's
 colours and the ranking keep the edited level, so a road just rated Avoid is never drawn calm on a
 route that rides it, and the ranking prefers any route the router offers round it.
@@ -2207,12 +2209,60 @@ scripts/beta/beta-compose.sh exec -T worker ./manage.py spot_fix /data/backups/s
 - **How long it lasts, at home:** swaps and rollbacks apply it again, worked out for that map.
 - **On the beta:** until the next data update, which brings home's rows. Load the same file at home
   too. A map whose build began before that does not have it: run the fix again after the swap.
-- **Until the next build:** routes still price the road at its old level. Side paths, sidewalks,
-  zoomed-out marks, offline packs, climbs and intervals stay as built.
+- **The routers** price the road at its old level until "Give the routers a spot fix", below.
+- **Until the next build:** side paths, sidewalks, zoomed-out marks, offline packs, climbs and
+  intervals stay as built.
 - **Left alone, and said so:** sidewalks, ways not on the map, levels changed later, and floors
   over a level the map does not keep. Their rows are loaded for the next build.
 - **Refused:** opening or closing a road (use `load_overrides`), taking a row off with none in its
   place, and a road changed in the road panel (change it there).
+
+### Give the routers a spot fix
+
+`spot_fix_routers` copies every graph with the new levels in it and serves the copies, without a
+build. It takes every level changed since the map was built, by `spot_fix` or in the road panel. At
+home, in the rebuild service. It needs `valhalla_build_tiles`, room for one more set of graphs
+(about 9 GB) and the map's OSM extract: a cloud build's own in `rebuild/cloud-extracts/<build>`, or
+for a map built here this computer's, unless a later download replaced it. Without it, it refuses.
+
+```sh
+docker compose exec -T rebuild ./manage.py spot_fix_routers             # dry: what it would change
+docker compose exec -T rebuild ./manage.py spot_fix_routers --confirm
+docker compose exec -T rebuild ./manage.py spot_fix_routers --undo --confirm    # the graphs as built
+```
+
+The routers have the new levels once restarted: use the lines it prints. Then run the closure
+probe as after a rebuild ("Bicycle closures in the tiles").
+
+- **What it changes:** only the bits of a road's edges that hold its level: speed, lanes,
+  `use_sidepath`, and whether the speed was tagged. It reads every old and new graph whole and stops
+  if anything else differs, so what is closed stays closed.
+- **The new graphs** are `<build>-1`, `-2` and so on (a number is never used twice), beside the ones
+  they were copied from, which stay for the undo. `previous` still names the map before, so
+  `rollback_rebuild` works as before.
+- **Disk:** the graphs as built (about 9 GB) stay while a copy is served, so the next rebuild's disk
+  gate finds that much less room. If it refuses a rebuild, `--undo --confirm` and a router restart
+  let the next try remove the copy. `--undo` leaves the copy, about 9 GB, until the next fix or
+  rebuild removes it.
+- **A new map ends the undo** for the old one: the next rebuild removes the graphs its copy was
+  made from. After a rollback to that copy, `--undo` and another fix refuse.
+- **After another fix, or a fix undone:** run it again. It always starts from the graphs as built.
+- **Left for the next build, and said so:** roads going into or out of Avoid (that moves other
+  edges), roads whose pieces have different levels or hazards, roads with an access override,
+  sidewalks, roads changed while their map was being built, and roads the graph holds something about
+  that their own tags do not explain (short turn lanes, surface rows). One an earlier run had given a
+  level goes back to the level it was built with, and it says so.
+- **No change needed:** the routers price LTS 1, 1.5 and 2 alike, and 4 and 4.5, and no trail by its
+  level. It says so and counts these as done.
+- **Sidewalks and side paths** beside a fixed road keep their old price until the next build. It
+  lists the ones a build might price differently. The list may be incomplete: a build can carry a
+  change along to sidewalks farther on.
+- **Refused:** while a rebuild or swap runs, or without the map's OSM extract (above).
+- **If it fails,** it says whether the graphs served changed. If it was killed while moving the
+  links, see "A `SwapUndoIncomplete` alert or an interrupted swap".
+- **On the beta** it cannot run. The graphs, with their levels, come with the next data update.
+- **A new Valhalla:** it refuses to run until `pipeline.graph_patch.LAYOUT` names that version. Check
+  the tile layout, set it, and run `scripts/check_tile_build_access.sh`, which must pass.
 
 ## Rider suggestions (OWNER-DECISIONS 441h, 460.4, 460.5; HALF-STEP-EDITOR phase 4)
 
@@ -6704,7 +6754,8 @@ docker compose exec -T rebuild python3 scripts/probe_bicycle_closures.py locate
 ```
 
 It reads the serving build's own list: after a cloud build,
-`<DATA_ROOT>/rebuild/cloud-reports/<build id>/reports/`, which `import-result.sh` unpacks
+`<DATA_ROOT>/rebuild/cloud-reports/<build id>/reports/` (for a spot fixed copy, `<build>-1`, the id
+without its `-1`), which `import-result.sh` unpacks
 (the `reports/` folder keeps the last local rebuild's list, which names ways a newer build may
 not have); it prints the file it read. The gate's probes against the four **serving** routers, one pedestrian locate
 each, and against `valhalla-offroad` and `valhalla-mtb` where they run (each says "not
@@ -6716,7 +6767,7 @@ trails usually means it was not restarted onto the new build. Then two trips,
 planned through the api as the planner plans them and map-matched on the router
 that served them. `--host` is the first name in the deployment's
 `DJANGO_ALLOWED_HOSTS`, and `$REPORTS` is the folder of the file `locate` printed (inside the
-container: `/data/rebuild/cloud-reports/<build id>/reports` after a cloud build, else
+container: `/data/rebuild/cloud-reports/<build id>/reports`, no `-1`, after a cloud build, else
 `/data/rebuild/reports`):
 
 ```sh
@@ -7828,7 +7879,7 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   after it while time is left), at most `APPLY_PER_NIGHT` (150, our default, unmeasured), as a
   stress edit with no person: the override row's source is `agent`, and the edit is in the
   admin's **Stress edits** history and the audit log. The map, route colors and ranking have it
-  at once; the router's costs after the next rebuild. A draft waits while the road's facts have
+  at once; the router's costs after the next rebuild or `spot_fix_routers`. A draft waits while the road's facts have
   moved since it was rated, and is `replaced` when any of its ways holds another level than when
   it was rated. To reverse one, set the level in the road panel (the 30-minute undo is past by
   morning). The run line ends "applied N to the map" and, when any were held, "; held M (why)";
@@ -8525,7 +8576,7 @@ home in `extract.tar`, and `scripts/cloud/import-result.sh` unpacks it to
 `<DATA_ROOT>/rebuild/cloud-extracts/<build>/source.osm.pbf` (the tar keeps the file's day). Use
 that path for `--pbf` here and for `build_intervals`, so the after-build files match the map. A run
 from before 2026-12-01 sent none; download and clip a fresh extract instead. Each import keeps
-only its own build's extract there. A cloud run does this on the box: copy from
+only its own build's extract there, and the served build's (for `spot_fix_routers`). A cloud run does this on the box: copy from
 `<stage>/after-build/places/` instead ("Rebuilding on the cloud box", step 3).
 
 Add `--cities` to fetch DDOT's and BCDOT's racks again (network); without it the cities' racks
@@ -8910,7 +8961,9 @@ finished nor undid itself", and the same sentence from the next rebuild, which
 refuses to start, and from `unwedge_job`, which refuses to requeue. Both come
 from the **swap journal**, `swap-journal.json` at the root of the tiles
 directory: the swap writes what it found there before it moves anything, and
-marks it finished once the rename commits, so the record survives a kill. The
+marks it finished once the rename commits, so the record survives a kill.
+`spot_fix_routers` writes it too, with no job: one killed while it moved the links is
+repaired the same way (it moves only `current` and `build_id`, never a schema). The
 state is the one described below; a killed swap's message lists nothing as
 "still to put back", so check every variant against "As the swap found it". It
 is terminal on purpose: nothing retries it, because a

@@ -34,7 +34,8 @@
 #      box's reports.tar, unpacked (again on every run) under
 #      DATA_ROOT/rebuild/cloud-reports/<build>; with none, those queues say the build had none.
 #      The build's clipped OSM extract (extract.tar, when the box sent one) is unpacked under
-#      DATA_ROOT/rebuild/cloud-extracts/<build>, for the after-build steps. New elevation
+#      DATA_ROOT/rebuild/cloud-extracts/<build>, for the after-build steps (the served build's
+#      stays there too). New elevation
 #      tiles (elevation-new.tar) are added under DATA_ROOT/elevation, never over a tile here,
 #      and the files built on the box (after-build.tar: climbs, intervals, places) are unpacked
 #      to --stage/after-build, with the cp lines for the data PR. A place search index built
@@ -851,8 +852,10 @@ else
 		die "a staging schema already exists here (left by a rebuild that did not swap, or an install that stopped). If you are sure nothing needs it: docker compose exec -T postgis psql -U $pguser -d $pgdb -c 'DROP SCHEMA staging CASCADE', then run this again"
 	for variant in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
 		for link in current previous; do
-			[ "$($SUDO readlink "$data_root/tiles/$variant/$link" 2>/dev/null)" != "$build" ] ||
-				die "$variant's $link link already names $build; it was swapped in before"
+			named=$($SUDO readlink "$data_root/tiles/$variant/$link" 2>/dev/null) || named=
+			# <build>-1 is a spot fixed copy of it (manage.py spot_fix_routers).
+			[ "$named" != "$build" ] && [ "${named%-*}" != "$build" ] ||
+				die "$variant's $link link already names $named; $build was swapped in before"
 		done
 	done
 fi
@@ -1007,8 +1010,12 @@ if [ -f "$stage/reports.tar" ]; then
 fi
 # The build's own clipped OSM extract, for the after-build steps (OPERATIONS.md, "After a
 # rebuild"): DATA_ROOT/rebuild/cloud-extracts/<build>/source.osm.pbf. Older runs sent none.
-# Only this build's copy is kept: earlier builds' extracts are removed.
-$SUDO rm -rf "${data_root:?}/rebuild/cloud-extracts"
+# Kept: this build's copy, and the served build's, which spot_fix_routers reads until the swap.
+served=$($SUDO readlink "$data_root/tiles/standard/current" 2>/dev/null) || served=
+for old in $($SUDO ls "$data_root/rebuild/cloud-extracts" 2>/dev/null); do
+	[ "$old" != "$build" ] && { [ "$old" = "$served" ] || [ "$old" = "${served%-*}" ]; } ||
+		$SUDO rm -rf "${data_root:?}/rebuild/cloud-extracts/$old"
+done
 if [ -f "$stage/extract.tar" ]; then
 	$SUDO mkdir -p "$data_root/rebuild/cloud-extracts/$build"
 	$SUDO tar -C "$data_root/rebuild/cloud-extracts/$build" --numeric-owner -xf "$stage/extract.tar"
