@@ -2,7 +2,6 @@
 # a file converted to tests of behaviour comes off it, and no new file goes on.
 a11yStyleRules.test.ts
 appSplit.test.ts
-cargoLoadsGrid.test.ts
 darkMap.test.ts
 lib/accessMode.test.ts
 lib/accessibilitySwitch.test.ts

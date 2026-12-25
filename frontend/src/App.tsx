@@ -275,7 +275,7 @@ import { foodWords, nearbyWords, repairWords, sightWords } from "./lib/stopWords
 import { foodSpotPlaces, metroSpotPlaces, rackSpotRows, repairSpotPlaces, sightSpotPlaces, SPOT_NEAR_M, spotFarLine, spotNearby, waterSpotPlaces, type SpotRow } from "./lib/spotNearby.ts";
 import { useSpotPins } from "./app/spotPins.ts";
 import { RacksOverlay, useRackPins } from "./app/rackOverlay.ts";
-import { RACK_AT_M, endAtRackSaid, endAtRackText, endWasPicked, nextRack, nextRackText, pickedAfterMove, pickedAfterPick, rackAt, rackRunAfter, rackWords, type RackRun, loadBikeParking, rackOffer, rackPlaceName, rackPoint, racksNear, rideToRackText, type BikeRack, type RackNear } from "./lib/bikeParking.ts";
+import { RACK_AT_M, endAtRackSaid, endAtRackText, endWasPicked, nextRack, nextRackText, parksBike, pickedAfterMove, pickedAfterPick, rackAt, rackRunAfter, rackWords, type RackRun, loadBikeParking, rackOffer, rackPlaceName, rackPoint, racksNear, rideToRackText, type BikeRack, type RackNear } from "./lib/bikeParking.ts";
 import bikeParkingUrl from "./amenity-data/bike-parking.json?url&no-inline";
 import { useSeeEveryone } from "./app/useSeeEveryone.ts";
 import { ScenicOverlay } from "./app/ScenicOverlay.tsx";
@@ -407,7 +407,7 @@ import { NoteDialog, noteSaid, noteTooLongSaid, notesFullSaid, type NoteAsk } fr
 import { KIND_ICON, MAX_NOTES, PAGE_NOTES, noteIcon, notesFit, type NoteIcon, type NoteKind, type RouteNote } from "./lib/routeNotes.ts";
 import { StopNameDialog, type StopNameAsk } from "./StopNameDialog.tsx";
 import { editStop } from "./lib/stopEdit.ts";
-import { LOAD_ROUTE, keptChoice, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
+import { LOAD_ROUTE, keptChoice, withFollow, withGpxChoice, type GpxChoice } from "./lib/loadRoute.ts";
 import { SIMULATE_BIKE_ONLY, SIMULATE_RIDE, askBeforeStart, cannotSimulate, looksLikePhone, rememberStartAnyway, simulatesRides } from "./lib/startOnComputer.ts";
 import { openSimWindow, simNow, type SimRide } from "./lib/simWindow.ts";
 import type { ShareCardSource } from "./ShareCardDialog.tsx";
@@ -1544,6 +1544,13 @@ export function App() {
   // its key does not cover (a station, the riding speed) is planned afresh.
   // Matched by the request the plan makes (lib/standIn.ts), so any change it carries plans again.
   const savedShown = useRef<StandIn<RouteResponse> | null>(null);
+  // A fixed saved route's line while an edit of it is planned, so Undo brings that very line back. Only while the route
+  // is still the fixed one (fixedLine): not once Update route, the ice card or another route has let its line go.
+  const fixedStand = useRef<StandIn<RouteResponse> | null>(null);
+  // The route on screen with the plan it answers: a ride type or ice level changed since with no signal is not in it.
+  const routedStand = useRef<StandIn<RouteResponse> | null>(null);
+  // The route a clear took away, for its Undo with no signal: answers its own plan, until any plan is answered.
+  const leftStand = useRef<StandIn<RouteResponse> | null>(null);
   // A saved route's quiet requests (today's directions, today's map; App's openSaved), for the scheduler's `after` once
   // its line answers the plan opened (`key`).
   const savedFollow = useRef<{ key: string; run: () => Promise<void> } | null>(null);
@@ -1558,12 +1565,12 @@ export function App() {
   // Go's first route, then a better one (v0.7.0, "Faster routing"; lib/progressive.ts): what the full plan reads when
   // it comes (the route shown, and whether the rider has pressed Start), and the route sentence held while a full
   // plan replaces its first route, so the swap is said once, by its own line.
-  const shownNow = useRef<{ answer: RouteResponse | null; riding: boolean; choice: number }>({
+  const shownNow = useRef<{ answer: RouteResponse | null; riding: boolean; choice: number; route?: RouteResponse | null }>({
     answer: null,
     riding: false,
     choice: 0,
   });
-  shownNow.current = { answer, riding, choice };
+  shownNow.current = { answer, riding, choice, route };
   // Go's route before the rider changed its ride settings or ride type (P3): the final plan that follows is compared
   // with it, in the toast ("Re-planned: flatter, 3 min less."), and Go's own "Found a quicker route" is not said for
   // it. The ride type's name where it changed; the first route of a run of changes is kept; a minute and it lapses.
@@ -1614,17 +1621,20 @@ export function App() {
         if (sharedRevoked && (revokedPlan ??= sentPlanKey(plan.points, plan.preset, plan.dials)) === sentPlanKey(plan.points, plan.preset, plan.dials))
           return { ok: false, error: SHARED_REVOKED_ERROR };
         const planVias = viaIndices(plan.points, VIA_MARKS.isVia);
-        const saved = standingIn(
-          savedShown.current,
-          keptPlanKey(plan.points, plan.preset, plan.dials, planVias),
-          askedKey(plan.points, plan.preset, plan.dials, planVias, drawnLegs(plan.points)),
-          plan.dials.startAt,
-        );
+        const standing = (stand: StandIn<RouteResponse> | null) =>
+          stand?.ice !== undefined && stand.ice !== (plan.dials.ice ?? null) ? null : standingIn(stand, keptPlanKey(plan.points, plan.preset, plan.dials, planVias), askedKey(plan.points, plan.preset, plan.dials, planVias, drawnLegs(plan.points)), plan.dials.startAt);
+        const fixed = fixedStand.current?.answer.geometry.coordinates === fixedLine.current ? fixedStand.current : null;
+        const saved = standing(savedShown.current) ?? standing(fixed);
         if (saved) {
+          fixedStand.current = null;
           keptShown.current = null;
           savedShown.current = saved.once ? null : saved;
           return { ok: true, route: saved.answer };
         }
+        // Opened, or saved as fixed just now. The same plan asked again (Reroute round a closure) is to be planned afresh.
+        const on = shownNow.current.route;
+        const was = savedShown.current ?? (on && routedStand.current && { ...routedStand.current, answer: on });
+        if (was && was.answer.geometry.coordinates === fixedLine.current && !standing(was)) fixedStand.current = was;
         savedShown.current = null;
         const replay = replayFor(firstAnswer.current, replayAsked.current, sentPlanKey(plan.points, plan.preset, plan.dials));
         replayAsked.current = null;
@@ -1667,6 +1677,8 @@ export function App() {
         keptShown.current = null;
         // A kept route is keyed by the plan alone, not the manual mode: none stands in for one followed exactly.
         if (result.ok || result.error.kind !== "network" || followExact) return result;
+        const back = standing(leftStand.current);
+        if (back) return { ok: true, route: back.answer };
         const kept = await keptAnswerFor<RouteResponse>(keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia))).catch(() => undefined);
         if (!kept) {
           // Go with no signal (lib/offlinePlan.ts; Stephen, 2026-12-03): the phone plans it over the kept map for no
@@ -1711,7 +1723,10 @@ export function App() {
           setRoutedPoints(plan.points);
           setRoutedLoop(loopStops(plan.preset, plan.dials.loop));
           replanned(plan, result.route);
-          routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, viaIndices(plan.points, VIA_MARKS.isVia));
+          const vias = viaIndices(plan.points, VIA_MARKS.isVia);
+          routedKey.current = keptPlanKey(plan.points, plan.preset, plan.dials, vias);
+          routedStand.current = { key: routedKey.current, answer: result.route, asked: askedKey(plan.points, plan.preset, plan.dials, vias, drawnLegs(plan.points)), ice: plan.dials.ice ?? null };
+          leftStand.current = null;
           setStatus({ kind: "ok" });
           setOfflineKept(false);
           // The planner answered: the kept map for no signal is let go (a phone with a signal never holds one).
@@ -3942,6 +3957,9 @@ export function App() {
     const ride = rideRef.current;
     // Cleared, the next save is a new saved route.
     openSavedRoute.current = null;
+    // Not a file's, which may be followed another way after Undo, nor one kept on this device: that is read again,
+    // with its "may be out of date".
+    if (shown && routedStand.current && !ride.imported && !keptShown.current) leftStand.current = { ...routedStand.current, answer: shown };
     // In Plan the cleared plan starts as a loop again (planStartDials), in the same edit, so Undo puts back the loop
     // state the points had.
     const startDials = modeRef.current === "plan" ? planStartDials(ride.preset, ride.dials) : ride.dials;
@@ -4565,7 +4583,11 @@ export function App() {
   const beginRide = (prefs: RidePrefs, unlocked = false, rest?: { route: RouteResponse; points: LonLat[]; roam?: boolean; station?: FromStation | null }) => {
     const asked = rest?.route ?? shown;
     // Nor from a press on a route since replaced: its closure check can outlast the new route's planning.
-    if (!asked || (!rest && (oldRouteNow.current || points !== pointsRef.current || preset !== rideRef.current.preset))) return;
+    if (!asked || (!rest && (oldRouteNow.current || points !== pointsRef.current || preset !== rideRef.current.preset))) {
+      // A followed ride's own start, Ride's code in while its route was still settling: it starts once the route has.
+      if (Date.now() < autoStartBy.current) autoRode.current = false;
+      return;
+    }
     // A trip with stops (lib/tripStops.ts, Stephen 2026-11-03): its first trip is ridden, to the first stop; the stops
     // left are kept for "Start the next leg" there. A trip check's change or Ride the rest keeps them; a new ride drops them.
     const askedPoints = rest?.points ?? routedPoints;
@@ -4637,6 +4659,7 @@ export function App() {
     }
     setFollow(true);
     setRideView(null);
+    if (autoStartBy.current) autoStartBy.current = 1;
     setRiding(true);
   };
   // Keep for offline (P3): the plan, its answer and the map along it; the press asks the browser to
@@ -4733,6 +4756,7 @@ export function App() {
     // A saved or shared file's line stands for its own mode only: the other is planned.
     savedShown.current = null;
     setRouteAsk((n) => n + 1);
+    fixedStand.current = null;
     iceUndo.current = null;
   };
   const fileName = () => imported?.name || keptTitle();
@@ -4784,6 +4808,8 @@ export function App() {
           ? planSave(name, shown, routedPoints, preset, dials)
           : null;
     if (!body) return SAVE_FAILED();
+    // With no route kept to say how the file is followed, its link does, as for a file added in Load route.
+    if (body.source === "gpx" && !body.answer) body.inputs.hash = withFollow(body.inputs.hash, (iceUndo.current ?? importBase.current)?.exact === true);
     // A planned route only as the plan stands (PL-04): else what to do first is the line said.
     let why = "";
     if (!(verbatim && !importEdited) && !writeOut(onScreen(), (line) => (why = line))) return why;
@@ -4842,6 +4868,7 @@ export function App() {
     // At the plan's ride time (its When or Leave at; Start ride is now), with the closures it routes through anyway (v0.7.0).
     // Go, and Start ride from either view, check only the closures known to be on (v0.9.1, lib/dials.ts closuresNow).
     const nowOnly = !!planDials.closuresNow || why === "ride";
+    const cleared = notesCleared.current;
     const found = await checkClosures(origin, line, fetch, { when: planDials.when, startAt: why === "ride" ? undefined : planDials.startAt, bypass: planDials.closureBypass, nowOnly }).finally(() => {
       if (pressed) closureChecking.current = false;
     });
@@ -4849,6 +4876,9 @@ export function App() {
       proceed();
       return;
     }
+    // Its route was left meanwhile (X or Clear), and no Undo has brought it back.
+    const left = notesCleared.current;
+    if (!pressed && left !== cleared && left?.points !== pointsRef.current) return;
     onAsk?.();
     closurePending.current = { line: line.map((v) => [...v]), index: found.index, closures: found.closures, gpx, nowOnly, proceed, afterGpx };
     setClosureAsk({ why, closures: found.closures, unchecked: found.unchecked, notices: found.notices, onFoot });
@@ -6254,6 +6284,9 @@ export function App() {
   // once, when the link is first ready: a ride already going or the Resume question then, and it never starts later.
   // Started without a press, so the voice is unlocked by the first tap after (iOS), unless it is already speaking.
   const autoRode = useRef(false);
+  /** Until when a followed ride may still start by itself (30 s from its first try, our default, unmeasured): 0 before
+   *  that, 1 once a ride has begun, so it never starts later under a rider who has moved on. */
+  const autoStartBy = useRef(0);
   // Joining a broadcast (lib/broadcastJoin.ts, Stephen 2026-10-28): once its link has started the ride, one big sheet
   // offers its route as a GPX file, and to Garmin and Wahoo where connected. Once per joined ride, kept on this device;
   // shown only while that ride goes.
@@ -6317,6 +6350,7 @@ export function App() {
     const ready = sharedFollow || roamFollow;
     if (!ready || autoRode.current) return;
     autoRode.current = true;
+    if (autoStartBy.current && Date.now() >= autoStartBy.current) return;
     // A link without its ride key (an old v0.14 link, or one a chat app cut short) never shows the leader: said in
     // place of Following the leader live, and RideGroup asks no dot question (lib/rideGroup.ts followsWithoutKey).
     const keyless = followsWithoutKey(sharedFollow ? (sharedOpen ? { leading: false, secret: sharedOpen.secret } : null) : roamBroadcast);
@@ -6327,6 +6361,7 @@ export function App() {
       }
       return;
     }
+    if (sharedFollow) autoStartBy.current ||= Date.now() + 30_000;
     unlockVoiceOnTap.current();
     if (sharedFollow) {
       startRideNoted(keyless ? BROADCAST_NO_KEY : BROADCAST_FOLLOWING);
@@ -7074,8 +7109,9 @@ export function App() {
     void goToRef.current(VIA_MARKS.picked(rackPoint(near.rack)), name, true);
   };
   // Go's route to a place, picked or pressed (Stephen, 2026-11-01: "by map press or by selecting a location"): the
-  // racks near its end are pins, and "End at the bike rack" under the route card moves the end to the nearest.
-  const goEnd = mode === "go" && !onBike && !riding && points.length >= 2 && !loopVias ? points[points.length - 1] : null;
+  // racks near its end are pins, and "End at the bike rack" under the route card moves the end to the nearest. Only on a
+  // trip that ends with a bike to lock (parksBike).
+  const goEnd = mode === "go" && parksBike(shown?.preset ?? preset, dials.bike) && !onBike && !riding && points.length >= 2 && !loopVias ? points[points.length - 1] : null;
   // At a rack already, the offer is the next one, for a full rack (Stephen, 2026-11-01: "In DC often the problem is
   // that Bike racks are full. So maybe a way to find other ones"): each press tries the nearest not yet tried.
   const endAtRackNow = goEnd && racks ? rackAt(goEnd, racks) : null;
@@ -7317,6 +7353,8 @@ export function App() {
   useLayoutEffect(() => {
     const now = document.activeElement;
     if (cardFolds && focusBeforeRender.current?.closest("#points-body[hidden]") && (!now || now === document.body || now.closest("[hidden]"))) routeHeadingRef.current?.focus({ preventScroll: true });
+    // And where the route going moved the sheet under it (Remove on the End): back in view.
+    else if (!cardFolds && now?.closest("#points-body")) now.scrollIntoView?.({ block: "nearest" });
   }, [cardFolds, cardOpen]);
   // A phone turned (720 px) takes away the ride card's own buttons and the numbers above it: the focus goes to their section's heading.
   useLayoutEffect(() => {

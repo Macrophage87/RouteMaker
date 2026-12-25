@@ -331,6 +331,11 @@ const GO_RIDE_ALSO = [
   // The simulated ride's bar over Ride (2026-12-24).
   "sim/simRide.tsx",
   "TransitSummary.tsx",
+  // The trip options, the alerts and the short lines around them (2026-12-24).
+  "TransitAlerts.tsx",
+  "BikeshareOptions.tsx",
+  "BikeshareSummary.tsx",
+  "lib/bikeshareOptions.ts",
   // A trip's legs (the v0.26.0 release review): their words come through lib/transit.ts legWords.
   "lib/transitMarks.ts",
   "lib/transit.ts",
@@ -535,7 +540,7 @@ test("no language swaps left and right: each turn sentence keyed left says its l
   // Turns, keep-left and keep-right, the side the destination is on, and the end-ride slide (laid out left to right).
   const sided = Object.keys(ES).filter(
     (p) =>
-      /^(Left|Right|Bear (left|right)|Keep (left|right))(?![-\w])|on your (left|right)|^Slide it to the right/.test(p) &&
+      /^(Left|Right|Bear (left|right)|Keep (left|right))(?![-\w])|on your (left|right)|^Slide right/.test(p) &&
       /\bleft\b/i.test(p) !== /\bright\b/i.test(p),
   );
   assert.ok(sided.length >= 25, `${sided.length} sided phrases`);

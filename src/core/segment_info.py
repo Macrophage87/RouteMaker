@@ -290,6 +290,12 @@ ACCESS_WORDS = {
         "Closed: a farm or forest track, likely private"
         " (closed unless there is evidence bikes are allowed)",
     ),
+    # `restricted_areas.atv_closures`: no rule found says bikes may use them.
+    "atv": (
+        False,
+        "Closed: an ATV and dirt-bike trail; bike access is unclear"
+        " (closed unless there is evidence bikes are allowed)",
+    ),
     # Federal law, 36 CFR 4.30 (`restricted_areas.nps_closures`).
     "nps_unpaved": (
         False,
@@ -1532,7 +1538,7 @@ def access_rows(row: dict, bicycle: bool | None) -> tuple[bool | None, list[dict
             else (
                 CLASSIFIER
                 if reason
-                in ("military", "secured", "works", "golf", "track", "gated", "err_closed")
+                in ("military", "secured", "works", "golf", "track", "atv", "gated", "err_closed")
                 else OSM
             )
         )
@@ -1603,6 +1609,7 @@ ACCESS_SHORT = {
     "works": "quarry, landfill or industrial site",
     "golf": "golf course",
     "track": "private farm track",
+    "atv": "ATV trail, bike access unclear",
     "nps_unpaved": "national park trail or unpaved way (36 CFR 4.30)",
     "wilderness": "federal wilderness trail (Wilderness Act)",
     "gated": "gated community",

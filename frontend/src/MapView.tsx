@@ -37,6 +37,7 @@ import { AT_ZOOM } from "./lib/planHash.ts";
 import { accuracyRing } from "./lib/geolocation.ts";
 import { openingCentre } from "./lib/openingView.ts";
 import {
+  BASEMAP_SOURCE_ID,
   MAP_ATTRIBUTION,
   MASS_SOURCE_ID,
   OPENING_ZOOM,
@@ -48,6 +49,7 @@ import { mapDrawn } from "./lib/mapDrawn.ts";
 import { bundledFace } from "./lib/mapGlyphs.ts";
 import { mapGlyphRequest } from "./lib/mapGlyphAssets.ts";
 import { fontStacks } from "./lib/corridor.ts";
+import { baseMapRetry } from "./lib/baseMapRetry.ts";
 import { basemapArchive, setCorridorStyle, sweepCorridor } from "./lib/corridorStore.ts";
 import type { RouteResponse } from "./lib/api.ts";
 import {
@@ -163,7 +165,9 @@ import {
   transitAttribution,
   transitMarkers,
   transitOf,
+  walkToTransit,
 } from "./lib/transit.ts";
+import { transitDocks } from "./lib/transitDocks.ts";
 import { countdown, labelSide, mapLabel } from "./lib/departure.ts";
 import { lightMarkerLabel, lightMarkerText, underControls, type LightMark } from "./lib/lightTimes.ts";
 import {
@@ -1518,11 +1522,14 @@ export function MapView(props: Props) {
       disposed: () => disposed,
     });
     // Back in view or online (a phone that slept or changed networks): check now if tiles failed.
-    const wakeStress = () => {
-      if (document.visibilityState !== "hidden") stressCheck.wake();
+    const failedBase = baseMapRetry(map, BASEMAP_SOURCE_ID);
+    const wakeTiles = () => {
+      if (document.visibilityState === "hidden") return;
+      stressCheck.wake();
+      failedBase.wake();
     };
-    document.addEventListener("visibilitychange", wakeStress);
-    window.addEventListener("online", wakeStress);
+    document.addEventListener("visibilitychange", wakeTiles);
+    window.addEventListener("online", wakeTiles);
     /** The closed sites' feed (lib/restrictedFeed.ts), once the map and it have loaded. */
     let restrictedFeed: { dispose(): void } | null = null;
 
@@ -2042,6 +2049,10 @@ export function MapView(props: Props) {
       // endpoint again rather than trusting one tile's failure either way, and
       // if it answers, ask for the tiles again (stressProbe's reload).
       if (failedStress.add(event as TileErrorEvent)) stressCheck.later(5_000);
+      failedBase.add(event as TileErrorEvent);
+      // MapLibre says "load" only as it draws, and a failed tile asks for no drawing: with no signal the map waited, no
+      // route on it, until the rider moved it.
+      if (!loaded.current) map.triggerRepaint();
     });
 
     return () => {
@@ -2060,8 +2071,9 @@ export function MapView(props: Props) {
       climbsSync.current = null;
       climbCardOpener.current = null;
       stressCheck.cancel();
-      document.removeEventListener("visibilitychange", wakeStress);
-      window.removeEventListener("online", wakeStress);
+      failedBase.stop();
+      document.removeEventListener("visibilitychange", wakeTiles);
+      window.removeEventListener("online", wakeTiles);
       restrictedFeed?.dispose();
       if (hoverFrame) cancelAnimationFrame(hoverFrame);
       gesture.cancel();
@@ -2390,14 +2402,14 @@ export function MapView(props: Props) {
     (map.getSource(WAY_BACK_SOURCE) as GeoJSONSource | undefined)?.setData(wayBackData(wayBackRider, props.wayBackTo) as never);
   }, [wayBackRider, props.wayBackTo]);
 
-  // A bikeshare plan's walk legs and the docks it uses. The markers are not buttons, since they
+  // A bikeshare plan's walk legs and the docks it uses (and a transit trip's share bike's docks). The markers are not buttons, since they
   // do nothing when pressed: each is an image with its whole text equivalent as its name, and
   // the route panel lists the same steps.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded.current) return;
     syncBikeshare(map, props.route);
-    const drawn = dockMarkers(bikeshareOf(props.route)).map((dock) => {
+    const drawn = [...dockMarkers(bikeshareOf(props.route)), ...transitDocks(props.route)].map((dock) => {
       const element = document.createElement("div");
       element.className = `dock-marker dock-${dock.role}`;
       element.setAttribute("role", "img");
@@ -4007,7 +4019,7 @@ function syncTransit(map: MapLibreMap, route: RouteResponse | null): void {
   // The systems this trip uses, cited while its lines show (OWNER-DECISIONS 301); the control
   // reads a source's attribution when the style changes, which the visibility below does.
   (source as unknown as { attribution?: string }).attribution = transitAttribution(plan);
-  source.setData(transitFeatures(plan));
+  source.setData(transitFeatures(plan, walkToTransit(route) ? (route?.geometry.coordinates as LonLat[]) : null));
   const visibility = plan ? "visible" : "none";
   for (const id of TRANSIT_LAYERS) {
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visibility);

@@ -810,7 +810,9 @@ def test_a_bikeshare_way_round_keeps_the_walks_docks_and_the_operators_credit() 
     assert block["start"] == plan["start"] and block["end"] == plan["end"]
     assert block["walk_s"] == plan["walk_s"]
     assert block["ride_m"] == pytest.approx(plan["ride_m"] + 1000.0, abs=0.2)
-    assert block["total_s"] == pytest.approx(block["walk_s"] + block["ride_s"], abs=0.2)
+    assert block["total_s"] == pytest.approx(
+        block["walk_s"] + block["dock_s"] + block["ride_s"], abs=0.2
+    )
     ride_step = [s for s in block["steps"] if s["kind"] == "ride"][0]["text"]
     assert ride_step != [s for s in plan["steps"] if s["kind"] == "ride"][0]["text"]
     assert ride_step in block["summary"]
@@ -923,6 +925,9 @@ def test_a_bikeshare_way_round_asks_again_whether_walking_is_as_quick() -> None:
     # Slower than the plan, but as quick as the way round: said for the way round only.
     out = bikeshare.alternate_block(block, around, walk)
     assert out["notes"] == [block["notes"][0], note]
+    # Its kind and figures, for the app's own short line, go with it.
+    assert out["note_kinds"][-1] == "walk_instead"
+    assert out["walk_instead"] == {"distance_m": 2400.0, "duration_s": 1700.0}
     assert bikeshare._walk_note(walk, block["total_s"]) is None
     # As quick as the plan but not as the (faster) way round: dropped from it.
     quicker = {"distance_m": 2500.0, "duration_s": 600.0}  # 900 s in all
@@ -932,7 +937,7 @@ def test_a_bikeshare_way_round_asks_again_whether_walking_is_as_quick() -> None:
     out = bikeshare.alternate_block(
         planned, quicker, bikeshare.WalkLeg([[0.0, 0.0], [1.0, 0.0]], 1500.0, 1000.0)
     )
-    assert out["notes"] == [block["notes"][0]]
+    assert out["notes"] == [block["notes"][0]] and out["walk_instead"] is None
     # No pedestrian route: no note either way.
     assert bikeshare.alternate_block(block, around, None)["notes"] == block["notes"]
 

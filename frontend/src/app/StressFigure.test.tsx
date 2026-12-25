@@ -62,3 +62,11 @@ test("a calm route's bar is not a button: there is no busy stretch to show", asy
   assert.equal(screen.all("button").length, 0);
   assert.doesNotMatch(screen.text(), /worst on/);
 });
+
+test("Plan's bar is one image named with each share, in a figure its caption names", async () => {
+  const r = route(BUSY);
+  const screen = await render(<StressFigure segments={stressSegments(r.stress_m ?? {})} route={r} />);
+  const caption = document.querySelector("figure")!.getAttribute("aria-labelledby") ?? "";
+  assert.equal(document.getElementById(caption)?.textContent, "Traffic stress along the route");
+  assert.match(screen.get("img", /^LTS 2/).getAttribute("aria-label") ?? "", /77 percent; LTS 4, .*: 23 percent$/);
+});
