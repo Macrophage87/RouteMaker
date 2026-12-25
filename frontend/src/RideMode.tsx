@@ -109,7 +109,7 @@ import { formatDistance, formatDistanceOneUnit, formatDuration, spokenDistance, 
 import { subscribeUnits, units } from "./lib/units.ts";
 import { arrivalClock, atPace, paceFactor, paceStart, paceStep, type PaceTrack } from "./lib/arrival.ts";
 import { cueParts, shortStreets } from "./lib/cueShown.ts";
-import { keptUntilSaid, walkBeside } from "./lib/rideCues.ts";
+import { keptUntilSaid, steepBeside, walkBeside } from "./lib/rideCues.ts";
 import { blazeName, withBlaze } from "./BlazeChip.tsx";
 import { jogArrowPath } from "./lib/jogArrow.ts";
 import { rideLightCorner } from "./lib/lightTimes.ts";
@@ -4270,6 +4270,8 @@ export function RideMode({
     showToast(shown);
   });
   if (iceAhead) cueShown.rest ||= iceAhead;
+  const steep = progress !== null && !ride.off ? steepBeside(model, progress, ADVANCE_MIN_M) : null;
+  if (steep) cueShown.rest ||= steep;
   // A detour row's place ahead on the route or behind the rider, where the rider is on it (detourRowShown). Where each
   // place falls along the route is worked out once a list (or route), not each fix; only the rider's side of it moves.
   const detourAlong = useMemo(() => (detourList?.items ?? []).map((item) => snap(model, item.place.point)?.alongM ?? null), [detourList, model]);
@@ -5435,6 +5437,7 @@ export function RideMode({
                 {closureHere && <span className="visually-hidden"> {closureHere.text}</span>}
                 {walkHere && <span className="visually-hidden"> {walkHere.text}</span>}
                 {iceAhead && <span className="visually-hidden"> {iceAhead}</span>}
+                {steep && <span className="visually-hidden"> {steep}</span>}
                 {/* The blaze painted beside the trail's name (BlazeChip.tsx), named: the line above is shown only. */}
                 {cue.blaze && blazeName(cue.blaze) && <span className="visually-hidden"> {blazeName(cue.blaze)}.</span>}
                 {/* The border's colour in words: the level the raters gave this move. */}

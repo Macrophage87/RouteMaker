@@ -2611,6 +2611,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "Đã xóa báo cáo ở đây.",
   "It could not be sent. Try again.": "Không gửi được. Hãy thử lại.",
   "On the path or road itself. Snow on the grass beside it does not count.": "Ngay trên lối đi hoặc mặt đường. Tuyết trên cỏ bên cạnh không tính.",
+  "Steep downhill.": "Xuống dốc gắt.",
   "Snow or ice reported.": "Có người báo tuyết hoặc băng.",
   "Impassable in {distance}: snow or ice.": "Không qua được sau {distance}: tuyết hoặc băng.",
   "Walk the bike in {distance}: snow or ice.": "Phải dắt xe sau {distance}: tuyết hoặc băng.",

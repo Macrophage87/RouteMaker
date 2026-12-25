@@ -2611,6 +2611,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "The report here was cleared.": "تم مسح البلاغ هنا.",
   "It could not be sent. Try again.": "تعذّر الإرسال. حاول مرة أخرى.",
   "On the path or road itself. Snow on the grass beside it does not count.": "على المسار أو الطريق نفسه. الثلج على العشب بجانبه لا يُحتسب.",
+  "Steep downhill.": "نزول حاد.",
   "Snow or ice reported.": "أُبلغ عن ثلج أو جليد.",
   "Impassable in {distance}: snow or ice.": "غير سالك بعد {distance}: ثلج أو جليد.",
   "Walk the bike in {distance}: snow or ice.": "امشِ بالدراجة بعد {distance}: ثلج أو جليد.",
