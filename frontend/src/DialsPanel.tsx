@@ -20,8 +20,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { onFoot, runs, type PresetId } from "./lib/presets.ts";
 import { AvoidStairsSwitch } from "./AvoidStairsSwitch.tsx";
 import { RunPaceSelect } from "./RunPaceSelect.tsx";
-import { BIKESHARE_HILLS, RIDE_SIZE_DEFAULT, WHENS, fitRideSize, fitSharpTurnWeight, fitWaitWeight, offersAtvTrails, offersBike, rideSizeOf, sharpTurnWeightOf, waitWeightOf, type Bike, type Dials, type When } from "./lib/dials.ts";
-import { BIKES } from "./lib/bikeshare.ts";
+import { RIDE_SIZE_DEFAULT, WHENS, fitRideSize, fitSharpTurnWeight, fitWaitWeight, offersAtvTrails, rideSizeOf, sharpTurnWeightOf, waitWeightOf, type Dials, type When } from "./lib/dials.ts";
 import {
   MTB_LEVEL_OPTIONS,
   MTB_PREFERRED_LEGEND,
@@ -31,8 +30,10 @@ import {
   mtbPreferredOf,
   withMtbPreferred,
 } from "./lib/mtbMode.ts";
-import { ATV_TRAILS_ABOUT, ATV_TRAILS_INFO, ATV_TRAILS_LABEL, RIDE_SIZE_LABEL, SHARP_TURNS_LABEL, WAITS_LABEL, panelView, parseRunTarget, parseTarget, runHillsView, type SliderView } from "./lib/dialsPanel.ts";
+import { ATV_TRAILS_ABOUT, ATV_TRAILS_INFO, ATV_TRAILS_LABEL, ATV_TRAILS_WAIT, RIDE_SIZE_LABEL, SHARP_TURNS_LABEL, WAITS_LABEL, panelView, parseRunTarget, parseTarget, runHillsView, type SliderView } from "./lib/dialsPanel.ts";
+import { useAtvTrailsWait } from "./lib/atvTrails.ts";
 import { Debounce, KEY_SETTLE_MS } from "./lib/settle.ts";
+import { RideSettingsOpen } from "./lib/sidebarParts.ts";
 import { SURFACE_ABOUT, SURFACE_LABEL, withSurface } from "./lib/surface.ts";
 import { t } from "./lib/i18n.ts";
 import { defaultStart, fitStart, startBounds } from "./lib/startTime.ts";
@@ -334,13 +335,6 @@ function withRideSize(dials: Dials, riders: number): Dials {
   return next;
 }
 
-/** The dials with the bike chosen: its hills start, and no ending outside a dock for a classic. */
-function withBike(dials: Dials, bike: Bike): Dials {
-  const next: Dials = { ...dials, bike, hills: BIKESHARE_HILLS[bike] };
-  if (bike === "classic") delete next.ending;
-  return next;
-}
-
 export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed, hideTarget, startTime, stopsAndTurns, advanced, atvTrails }: Props) {
   const [draft, setDraft] = useState(dials);
   useEffect(() => setDraft(dials), [dials]);
@@ -379,6 +373,10 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
   const [atvInfo, setAtvInfo] = useState(false);
   // Mountain Bike's trails are in use: not with no trails (Surface's Gravel or Paved only) or Keep to roads on.
   const mtbTrails = isMtb(preset) && dials.mtbLevel !== 0 && dials.paved !== true && !dials.trailsOff;
+  const atvShown = atvTrails === true && offersAtvTrails(preset) && mtbTrails;
+  const settingsOpen = useContext(RideSettingsOpen);
+  const atvWaitId = useId();
+  const atvWait = useAtvTrailsWait(atvShown && settingsOpen);
   // What lowering the hardest trail level did to the preferred one, said politely (never a silent clamp),
   // with the ride type and levels it was said of: a change from outside the panel (a link, a ride type, a
   // reset) clears it, so it never speaks of levels no longer shown.
@@ -409,27 +407,6 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
       <h3 id="dials-heading" className="visually-hidden">
         {t("Ride settings")}
       </h3>
-      {offersBike(preset) && (
-        <fieldset className="bikeshare-bike">
-          <legend>{t("Bike")}</legend>
-          {BIKES.map((option) => (
-            <label key={option.id} className="toggle">
-              <input
-                type="radio"
-                name="bikeshare-bike"
-                value={option.id}
-                checked={(dials.bike ?? "classic") === option.id}
-                onChange={() => onCommit(withBike(dials, option.id))}
-              />
-              <span>
-                {option.label}
-                <span className="hint">{option.hint}</span>
-              </span>
-            </label>
-          ))}
-          <p className="hint">{t("Your choice also resets the Hills slider.")}</p>
-        </fieldset>
-      )}
       {view.assistToggle && (
         <label className="toggle">
           <input
@@ -571,20 +548,25 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
       )}
       {/* ATV trails (the owner, 2026-12-24: "Have a switch, by default off to add atv trails too"): Mountain Bike's
           alone, in Plan alone, while its trails are in use. One line behind its (i). */}
-      {atvTrails && offersAtvTrails(preset) && mtbTrails && (
+      {atvShown && (
         <div className="dial atv-trails">
           <div className="dial-head">
             <label className="toggle">
               <input
                 type="checkbox"
                 checked={dials.atvTrails === true}
-                aria-describedby={atvInfoId}
+                aria-describedby={atvWait ? `${atvWaitId} ${atvInfoId}` : atvInfoId}
                 onChange={(event) => onCommit(withAtvTrails(dials, event.target.checked))}
               />
               {ATV_TRAILS_LABEL()}
             </label>
             <InfoButton open={atvInfo} onToggle={() => setAtvInfo(!atvInfo)} controls={atvInfoId} about={ATV_TRAILS_ABOUT} />
           </div>
+          {atvWait && (
+            <p className="hint" id={atvWaitId}>
+              {ATV_TRAILS_WAIT()}
+            </p>
+          )}
           <DialInfo id={atvInfoId} open={atvInfo}>
             {ATV_TRAILS_INFO()}
           </DialInfo>

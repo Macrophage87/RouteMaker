@@ -9,7 +9,7 @@
  */
 import { t } from "./i18n.ts";
 import { createElement as h, type ChangeEvent, type ReactElement } from "react";
-import { PRESETS, presetDescription, presetSummary, type PresetId, type PresetOption } from "./presets.ts";
+import { RIDES, presetDescription, presetSummary, type PresetOption, type RideId } from "./presets.ts";
 import { planScoped } from "../lib/planScope.ts";
 
 export type RideGroupId = "favorites" | "common" | "transportation" | "adventure" | "group";
@@ -17,7 +17,7 @@ export type RideGroupId = "favorites" | "common" | "transportation" | "adventure
 export interface RideGroup {
   id: RideGroupId;
   label: string;
-  ids: readonly PresetId[];
+  ids: readonly RideId[];
 }
 
 /** Every ride type in exactly one group, in the order the picker shows them. */
@@ -28,7 +28,7 @@ export const RIDE_GROUPS: readonly RideGroup[] = [
       return t("Transportation");
     },
     // Rebalance Ride is here, not in Adventure (P3): a working ride from dock to dock.
-    ids: ["default", "bike-transit", "bikeshare-transit", "walk-transit", "walk", "bikeshare", "cargo", "ebike", "novice", "rebalance"],
+    ids: ["default", "bike-transit", "bike-transit:ebike", "bikeshare-transit", "bikeshare-transit:ebike", "walk-transit", "walk", "bikeshare", "bikeshare:ebike", "cargo", "ebike", "novice", "rebalance", "rebalance:ebike"],
   },
   {
     id: "adventure",
@@ -54,7 +54,7 @@ function fold(text: string): string {
 }
 
 /** Whether a ride type matches the search: every word of it is in the name (shown or spoken), its keywords, summary or description. */
-export function matchesRideType(option: PresetOption, query: string): boolean {
+export function matchesRideType(option: PresetOption<RideId>, query: string): boolean {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
   // The English words and, on a Spanish page, the shown ones, so either finds it.
@@ -64,7 +64,7 @@ export function matchesRideType(option: PresetOption, query: string): boolean {
 }
 
 /** The groups with the ride types that match, in order; a group with none left out. */
-export function filterRideGroups(query: string, presets: readonly PresetOption[] = PRESETS): RideGroup[] {
+export function filterRideGroups(query: string, presets: readonly PresetOption<RideId>[] = RIDES): RideGroup[] {
   const byId = new Map(presets.map((p) => [p.id, p]));
   return RIDE_GROUPS.map((group) => ({
     ...group,
@@ -80,7 +80,7 @@ export function filterRideGroups(query: string, presets: readonly PresetOption[]
  * starred, and taken out of the groups they belong to, so each ride type shows once. Only the
  * favorites the groups hold (a search's matches) are kept.
  */
-export function withFavorites(groups: readonly RideGroup[], favorites: readonly PresetId[]): RideGroup[] {
+export function withFavorites(groups: readonly RideGroup[], favorites: readonly RideId[]): RideGroup[] {
   const shown = new Set(groups.flatMap((g) => g.ids));
   const ids = favorites.filter((id) => shown.has(id));
   if (ids.length === 0) return [...groups];
@@ -91,7 +91,7 @@ export function withFavorites(groups: readonly RideGroup[], favorites: readonly 
 }
 
 /** The ride types most riders pick: Go's More ride types shows them first, the groups folded under (review F9). */
-export const COMMON_RIDE_TYPES: readonly PresetId[] = ["default", "novice", "bikeshare", "bike-transit"];
+export const COMMON_RIDE_TYPES: readonly RideId[] = ["default", "novice", "bikeshare", "bike-transit"];
 
 /**
  * Go's More ride types: the rider's favorites, then the common ones (less the favorites), then the
@@ -99,14 +99,14 @@ export const COMMON_RIDE_TYPES: readonly PresetId[] = ["default", "novice", "bik
  */
 export function rideSections(
   query: string,
-  presets: readonly PresetOption[] = PRESETS,
-  favorites: readonly PresetId[] = [],
-): { favorites: PresetId[]; common: PresetId[]; groups: RideGroup[]; folded: boolean } {
+  presets: readonly PresetOption<RideId>[] = RIDES,
+  favorites: readonly RideId[] = [],
+): { favorites: RideId[]; common: RideId[]; groups: RideGroup[]; folded: boolean } {
   const known = new Set(presets.map((p) => p.id));
   const all = filterRideGroups(query, presets);
   const shown = new Set(all.flatMap((g) => g.ids));
   const favs = favorites.filter((id) => known.has(id) && shown.has(id));
-  const rest = (ids: readonly PresetId[], out: readonly PresetId[]) => ids.filter((id) => !out.includes(id));
+  const rest = (ids: readonly RideId[], out: readonly RideId[]) => ids.filter((id) => !out.includes(id));
   if (query.trim() !== "") {
     return { favorites: favs, common: [], groups: all.map((g) => ({ ...g, ids: rest(g.ids, favs) })).filter((g) => g.ids.length > 0), folded: false };
   }
@@ -125,7 +125,7 @@ export function rideSections(
  * heading: the favorites (where there are any), Common, then Transportation, Adventure and Group less those.
  * Settings' Primary Go method shows them as the select's option groups (no favorites).
  */
-export function rideTypeSections(query = "", favorites: readonly PresetId[] = [], presets: readonly PresetOption[] = PRESETS): RideGroup[] {
+export function rideTypeSections(query = "", favorites: readonly RideId[] = [], presets: readonly PresetOption<RideId>[] = RIDES): RideGroup[] {
   const sections = rideSections(query, presets, favorites);
   return [
     ...(sections.favorites.length > 0 ? [{ id: "favorites" as const, label: t("Favorites"), ids: sections.favorites }] : []),

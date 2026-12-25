@@ -6,6 +6,7 @@
 // The tracks are synthetic: points along the planned line at a steady speed with a little seeded noise, never a
 // rider's GPS. The routes are fixtures/cues/*.json (scripts/cue_bench_capture.py), made-up trips round junctions.
 // Transcripts are kept in fixtures/cues/transcripts/; a change to them in a pull request shows every cue it touched.
+import { keptUntilSaid } from "./rideCues.ts";
 import type { RouteResponse } from "./api.ts";
 import { abbreviateStreet } from "./course.ts";
 import { cueRows } from "./cueSheetPdf.ts";
@@ -350,7 +351,7 @@ export function benchRun(fixture: CueFixture, mph: number, variant: Variant = "s
           }
           return text;
         });
-      announcer.say(event.spoken, event.urgent, event.after, again, cueMark(event), !event.urgent && !!event.cue && (isWarning(event.cue) || !!event.warned));
+      announcer.say(event.spoken, event.urgent, event.after, again, cueMark(event), keptUntilSaid(event));
     }
     if (variant === "missed-turn" && state.off) {
       // Off route found: the re-plan would take over from here.

@@ -55,6 +55,9 @@ function openDialog(dialog: HTMLDialogElement): void {
 /** Closes Ride settings as Done does, and plans nothing: for a save from the name box in it (SaveOwnRideType.tsx). */
 export const CloseRideSettings = createContext<() => void>(() => {});
 
+/** Whether Ride settings is open: its controls stay in the page while it is closed. */
+export const RideSettingsOpen = createContext(false);
+
 export const RideSettings = planScoped(function RideSettings({
   summary,
   spoken,
@@ -208,7 +211,7 @@ export const RideSettings = planScoped(function RideSettings({
           "div",
           { className: "plan-ride-settings-body" },
           h("h2", { id: titleId, tabIndex: -1 }, popout.title),
-          h(CloseRideSettings.Provider, { value: done }, children),
+          h(CloseRideSettings.Provider, { value: done }, h(RideSettingsOpen.Provider, { value: open }, children)),
           popout.end ?? null,
           // Done closes the screen, and in Go the Ride sheet behind it (the tap-count review: Done, then Close), so one
           // press is back on the route. A save from the name box closes it the same way (CloseRideSettings).
@@ -263,7 +266,7 @@ export const RideSettings = planScoped(function RideSettings({
           : h("span", { className: "ride-line-action" }, ` ${RIDE_ACTION_SPOKEN()}`),
       ),
     ),
-    h("div", { id: bodyId, className: "ride-settings-body", hidden: !open }, children),
+    h("div", { id: bodyId, className: "ride-settings-body", hidden: !open }, h(RideSettingsOpen.Provider, { value: open }, children)),
   );
 });
 

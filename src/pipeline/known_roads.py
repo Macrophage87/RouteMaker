@@ -9,8 +9,9 @@ formula's level again: Peach Tree Rd went from 2 to 4 that way. This check reads
 called road back from the built table by where it is, not by way id, so a road that no
 longer carries the owner's level is listed before the build is promoted, as the Connecticut
 Ave sentinel's is (`pipeline.lts_sentinels`). Since 2026-11-13 a gap is listed for the raters,
-not refused (`REBUILD_OWNER_CALLS_REFUSE`; the owner: "Ignore my own calls"); a stretch whose
-rows are gone still refuses the build.
+not refused (`REBUILD_OWNER_CALLS_REFUSE`; the owner: "Ignore my own calls"). Up to
+`spot_fixes.MAX_LOST_ROADS` stretches whose rows are gone are listed in the build's
+spot-fixes.csv; more, or all of them, still refuse the build.
 
 The roads are in `fixtures/known-roads/known-roads.json`, one entry per stretch:
 
@@ -173,7 +174,8 @@ def read(schema: str, road: KnownRoad) -> KnownRoadTiers:
 
 def unread(tiers: KnownRoadTiers) -> bool:
     """Too few road rows lie along the stretch's line to check it at all: the road moved,
-    was renamed or lost its rows. Refuses the build whatever `REBUILD_OWNER_CALLS_REFUSE`."""
+    was renamed or lost its rows. Listed for a few roads; more refuse the build
+    (`run.assert_known_roads`)."""
     return tiers.total_m < FOUND_SHARE * tiers.line_m
 
 

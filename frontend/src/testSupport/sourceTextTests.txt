@@ -39,7 +39,6 @@ lib/departure.test.ts
 lib/detourSearch.test.ts
 lib/farmFood.test.ts
 lib/favoritePlaces.test.ts
-lib/favoriteRides.test.ts
 lib/federalLand.test.ts
 lib/federalStops.test.ts
 lib/follow.test.ts
@@ -74,7 +73,6 @@ lib/mapGlue.test.ts
 lib/mapGlyphs.test.ts
 lib/mapInfo.test.ts
 lib/massCapacity.test.ts
-lib/mtbDone.test.ts
 lib/mtbMode.test.ts
 lib/mtbTrailsLayer.test.ts
 lib/nativeShell.test.ts
@@ -98,7 +96,6 @@ lib/planLegs.test.ts
 lib/planSheet.test.ts
 lib/pointMover.test.ts
 lib/popupFit.test.ts
-lib/presetName.test.ts
 lib/profileChart.test.ts
 lib/progressive.test.ts
 lib/railClosures.test.ts
@@ -127,8 +124,6 @@ lib/rideScreen.test.ts
 lib/rideSeal.test.ts
 lib/rideTime.test.ts
 lib/rideTrip.test.ts
-lib/rideTypeCards.test.ts
-lib/rideTypeGroups.test.ts
 lib/rideWatch.test.ts
 lib/roam.test.ts
 lib/routeChoice.test.ts

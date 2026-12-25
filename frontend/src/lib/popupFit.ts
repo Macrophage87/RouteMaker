@@ -30,14 +30,54 @@ interface PannableMap {
   panBy(offset: [number, number], options?: { duration?: number }): unknown;
 }
 
-/** Pan `map` so the open card `element` is clear of the panel; `padding` is the map's framing (App's framePadding). */
+/** A card is never held under this height for want of room, in pixels: its name and its buttons. Our default. */
+const CARD_MIN = 120;
+/** The buttons stay at a held card's foot only where they leave this much over them, in pixels: another button (34) and
+ * its focus ring. Our default. */
+const OVER_ROW = 38;
+
+/**
+ * Hold a card taller than the room to it (Plan's sheet at half height leaves little map): its words scroll, under its X,
+ * and its buttons stay in view at its foot (styles.css .card-held). Measured afresh each time, as its words change.
+ */
+function holdHeight(element: HTMLElement, roomHeight: number) {
+  const body = element.querySelector<HTMLElement>(".maplibregl-popup-content > :first-child");
+  if (!body) return;
+  const scrolled = body.scrollTop;
+  body.style.maxHeight = "";
+  body.style.scrollPaddingBottom = "";
+  const row = body.querySelector<HTMLElement>(":scope > .station-actions");
+  if (row) row.style.position = "";
+  body.classList.remove("card-held");
+  if (element.getBoundingClientRect().height <= roomHeight) return;
+  // Measured again: held, its words are narrower, so it is taller.
+  body.classList.add("card-held");
+  const over = element.getBoundingClientRect().height - roomHeight;
+  const held = Math.max(CARD_MIN, Math.floor(body.getBoundingClientRect().height - over));
+  body.style.maxHeight = `${held}px`;
+  if (row) {
+    // What the keyboard goes to is scrolled clear of the buttons (WCAG 2.4.11), a row two or three lines high with
+    // larger text. Too high for the card to show anything over it, the row scrolls with the words instead.
+    const rowHeight = Math.ceil(row.getBoundingClientRect().height);
+    if (held - rowHeight < OVER_ROW) row.style.position = "static";
+    else body.style.scrollPaddingBottom = `${rowHeight}px`;
+  }
+  body.scrollTop = scrolled;
+}
+
+/** Pan `map` so the open card `element` is clear of the panel, held to the room there is where it is taller; `padding` is
+ * the map's framing (App's framePadding). */
 export function fitPopup(map: PannableMap, element: HTMLElement, padding: { top: number; left: number; bottom: number; right: number }, instant: boolean) {
   const frame = map.getContainer().getBoundingClientRect();
-  const rect = element.getBoundingClientRect();
-  const card = { top: rect.top - frame.top, left: rect.left - frame.left, bottom: rect.bottom - frame.top, right: rect.right - frame.left };
   // Below the top buttons (Menu, Go/Plan, Layers); a smaller margin than a route's framing above the panel, so a card
   // may cover the attribution.
   const room = { top: padding.top + 24, left: Math.max(padding.left - 32, 8), right: frame.width - 8, bottom: frame.height - Math.max(padding.bottom - 60, 8) };
+  holdHeight(element, room.bottom - room.top);
+  const rect = element.getBoundingClientRect();
+  // Less room than the least a card is held to (larger text on a small phone): up beside the top buttons, not down under
+  // the sheet, which would cover what the keyboard goes to in it.
+  room.top = Math.min(room.top, Math.max(8, room.bottom - rect.height));
+  const card = { top: rect.top - frame.top, left: rect.left - frame.left, bottom: rect.bottom - frame.top, right: rect.right - frame.left };
   const [x, y] = popupPan(card, room);
   if (Math.abs(x) >= 1 || Math.abs(y) >= 1) map.panBy([x, y], { duration: instant ? 0 : 250 });
 }

@@ -11,7 +11,8 @@ import { haversineM } from "./geo.ts";
 import type { Ends, SavedFigures, SavedSummary } from "./savedRoutes.ts";
 import { draftLeft, type DraftSummary } from "./drafts.ts";
 import type { KeptRoute } from "./offlineRoutes.ts";
-import { DEFAULT_PRESET, PRESETS, PRESET_ALIASES, isTransit, presetSaid, type PresetId } from "./presets.ts";
+import type { ImportedPlan } from "./gpxPlan.ts";
+import { DEFAULT_PRESET, PRESETS, PRESET_ALIASES, isTransit, presetSaid, twoPointsOnly, withMotor, type PresetId, type RideId } from "./presets.ts";
 import { fold } from "./routeSearch.ts";
 import { locale, t } from "./i18n.ts";
 import { metricFirst } from "./units.ts";
@@ -119,7 +120,7 @@ export function dateFact(r: { created_at: string; opened_at?: string | null }, n
 const climbOneUnit = (metres: number): string => formatClimb(metres).replace(/ \(.*\)$/, "");
 
 /** The ride type a route is on, named as it is called now (Riding with kids is Novice and Nervous). */
-const rideOf = (preset: string | undefined): PresetId | null => (preset ? ((PRESET_ALIASES[preset] ?? preset) as PresetId) : null);
+const rideOf = ({ preset, ebike }: { preset?: string; ebike?: boolean }): RideId | null => (preset ? withMotor((PRESET_ALIASES[preset] ?? preset) as PresetId, ebike === true) : null);
 
 /** The facts: one unit system; the ride type only when it is not Everyday; GPX and Fixed as words; the date last. */
 function savedFacts(r: SavedSummary, now: number): Fact[] {
@@ -130,7 +131,7 @@ function savedFacts(r: SavedSummary, now: number): Fact[] {
     facts.push({ shown: `↑${climb}`, said: t("{climb} climb", { climb }) });
   }
   if (typeof r.figures?.quiet_pct === "number") facts.push({ shown: t("{percent}% quiet", { percent: r.figures.quiet_pct }) });
-  const ride = rideOf(r.preset);
+  const ride = rideOf(r);
   if (ride && ride !== DEFAULT_PRESET) facts.push({ shown: presetSaid(ride) });
   if (r.source === "gpx") facts.push({ shown: "GPX" });
   if (r.fixed) facts.push({ shown: t("Fixed") });
@@ -152,7 +153,7 @@ export function loadRows(saved: readonly SavedSummary[], kept: readonly KeptRout
   const dated: { at: number; row: LoadRow }[] = saved
     .filter((r) => Boolean(r.archived_at) === archived)
     .map((r) => {
-      const ride = rideOf(r.preset);
+      const ride = rideOf(r);
       const closure = (r.closure_alerts ?? []).length > 0;
       return {
         at: lastUsed(r),
@@ -178,7 +179,7 @@ export function loadRows(saved: readonly SavedSummary[], kept: readonly KeptRout
   if (archived) return dated.map((d) => d.row);
   for (const d of drafts) {
     const left = draftLeft(d.expires_at, now);
-    const ride = rideOf(d.preset);
+    const ride = rideOf(d);
     dated.push({
       at: lastUsed(d),
       row: {
@@ -404,7 +405,18 @@ export function gpxRideTypes(): { id: PresetId; name: string }[] {
   return PRESETS.filter((p) => !isTransit(p.id)).map((p) => ({ id: p.id, name: presetSaid(p.id) }));
 }
 
-/** The ride type offered first: the page's own, or Default on a transit one. */
-export function gpxStartRide(now: PresetId): PresetId {
-  return isTransit(now) ? DEFAULT_PRESET : now;
+/** The ride type a file RouteMaker wrote names, where opening on it still follows the file's line. Null for a loop, a
+ * share-bike or transit ride (planned through their points: App's `follow`, lib/gpxMatch.ts followLine), a ride type no
+ * longer offered, and a file from elsewhere. */
+function fileRide({ preset, dials, notes }: Pick<ImportedPlan, "preset" | "dials" | "notes">): PresetId | null {
+  if (preset === null || twoPointsOnly(preset) || dials?.loop || notes.some((n) => n.kind === "preset-gone")) return null;
+  return preset;
+}
+
+/** The ride type offered first: the files' own (fileRide; its settings go with it, lib/loadRoute.ts withGpxChoice), where
+ * they all name the same one; else the page's. Default for a transit one. */
+export function gpxStartRide(now: PresetId, files: readonly Pick<ImportedPlan, "preset" | "dials" | "notes">[] = []): PresetId {
+  const [first = null, ...rest] = files.map(fileRide);
+  const ride = first !== null && rest.every((id) => id === first) ? first : now;
+  return isTransit(ride) ? DEFAULT_PRESET : ride;
 }

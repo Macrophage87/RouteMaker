@@ -207,7 +207,7 @@ the walk with the bikes there now, and the ride's time and distance. "Estimate" 
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
-sliders and <strong>Go starts on</strong>. Plan has the same tiles, and <strong>What each does</strong> lists every type in words. Bikeshare and transit types show only when you start near bikeshare or transit.
+sliders and <strong>Go starts on</strong>. Plan has the same tiles, and <strong>What each does</strong> lists every type in words. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
 The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
@@ -684,7 +684,7 @@ lists has <strong>Instead of stop 2</strong> (with that stop's number) to go the
 hears the button as Detour with "or change stop 2" at the end.</li>
 <li><strong>Go round</strong> (a screen reader hears "Go round: road closed ahead") plans a way round from where you are: "Road closed. Finding a way
 round."</li>
-<li><strong>End mountain biking</strong> shows under Go round while a mountain-bike trail is on the route ahead,
+<li><strong>End MTB</strong> shows beside Go round while a mountain-bike trail is on the route ahead,
 except on a fixed route. It plans the rest of the ride again off mountain-bike trails, with Easy MTB trails off:
 "Finding a way off the mountain-bike trails." If you are on a trail, the way off may ride that trail or an easier or
 shorter one joined to it, never a harder one. To ride the trails again, plan a new ride.</li>
@@ -852,6 +852,9 @@ again on its own: off the line it says and shows the way back to it, again every
 route." If the GPS is rough or stops while you are moving, it says "GPS is weak: turn cues paused." once, then lists
 the turns from the last good place. Far from the line on rough GPS, it never plans again by itself, and shows Reroute.</li>
 <li><strong>Legs drawn by hand</strong> have no directions: follow the line on the map.</li>
+<li><strong>Steep downhills</strong> are said once ahead on a bike ride, "In 500 feet, steep downhill.", where the
+route drops 10% or more over about 400 ft [120 m] (owner's choice). Not with Quiet, on long named trails, or on an
+offline route; routes over about 40 mi [60 km] can miss some.</li>
 <li><strong>Hazards riders marked</strong> are said ahead on a Mass Ride.</li>
 <li><strong>Stops out of order:</strong> stay about 30 seconds at a later stop and it counts; the rest go in the
 quickest order. It counts within 165 ft [50 m] of the stop and off the route's line only (our default, unmeasured):
@@ -894,7 +897,9 @@ count again. At the last dock the button stays until you have walked about
 set off and near each dock. On the walk to the first
 dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
 last dock, if it fills up, the ride ends at the dock with room nearest to that one instead and the walk on starts from there.
-Each is said and shown once.</li>
+Each is said and shown once.
+Near the first dock, the top card has a button for the bikeshare's app, <strong>Dock not working</strong> (finds another dock with a bike) and
+<strong>Got the bike</strong> (starts the turns; optional). The last dock has the first two.</li>
 <li><strong>Waiting for a train or bus</strong>, the turn card becomes a short boarding card. First come the
 trains or buses that will do, one row per end station, each line as a badge in its own color (Metro's lines and
 MARC's Penn Line) before the station's name: Orange and Silver badges, then New Carrollton, on one row, and Blue
@@ -989,7 +994,7 @@ OpenStreetMap's. OpenStreetMap's bike lockers and bike rooms are kept everywhere
 count as one place, with their racks added up. A rack's card says how many racks or spaces it has, whether it is
 covered, that lockers may need a key, a card or a rental, and whose list it is from. Where they would crowd each other, as downtown, some wait until you zoom in. A drinking fountain
 within 50 ft [15 m] of a restroom shows as part of that restroom, unless it has its own season or hours, and water
-and restroom icons draw just over the route's line. The route's
+and restroom icons draw just over the route's line. Ones you couldn't just stop and use, as at schools or golf courses, are left out. The route's
 list names all the water and restrooms near your route, and Repair, in Go's More, lists the nearest
 stands.</li>
 <li><strong>Rail stations</strong>: Metro, MARC, the other rail systems' stations from zoom 10 and bus stops from zoom 16, with closed stations struck through and elevator
@@ -1040,7 +1045,7 @@ delays", "Open, with delays" or "Fully closed"); an admin confirms a "Fully clos
 <li><strong>Closures</strong> in force now show on the map from zoom 12 even with no route (a route's own
 closures show at any zoom): red where a road or path is closed, orange where a bike lane is blocked or construction can be ridden past. Signs that would
 overlap join into one with a count, the most serious on top; tap it for the list, or zoom in to part them. Each leaves the map
-once it ends. DDOT's (the District Department of Transportation's) permits and planned work by DDOT, DC Water and WSSC Water
+once it ends. A snowflake marks one closed only for winter; zoom in to see it. DDOT's (the District Department of Transportation's) permits and planned work by DDOT, DC Water and WSSC Water
 (the Washington Suburban Sanitary Commission) {c("protrack")} show only with
 Potential closures on, as a dashed line marked by a barrier on a dashed ring with a question mark. More:
 <a href="/about/routing.html#closures">Closures</a>.</li>
@@ -1071,7 +1076,7 @@ lettered pins, which stay until another sheet opens. In Eat, Water, Repair and P
 button is a filled <strong>Ride here</strong>, then <strong>Show on map</strong>, which opens the place's card.</li>
 <li><strong>Reach</strong>, the last of Plan's Find buttons, draws rings on the map of where you can get to in 15, 30,
 45 and 60 minutes (our defaults) from the plan's points, by the plan's ride type and Ride settings (Walk and Run on foot; Bikeshare on the share bike, the classic at 8 mph
-[13 km/h] or the e-bike where you chose it; the transit ride types have no rings yet). With the Traffic slider at Calm or Calmest the rings
+[13 km/h] or, on Bikeshare e-bike, the e-bike; the transit ride types have no rings yet). With the Traffic slider at Calm or Calmest the rings
 are drawn at Low-stress, since they show where low-stress ways reach in the time, not a calm route's long detours.
 Mountain Bike's rings take trails of every level, and say so; a plan keeps to yours. A point off the ride type's map
 is left out, with a note. Choose <strong>From the point</strong> or <strong>To the point</strong>, and
@@ -1154,7 +1159,7 @@ leaves <strong>Undo</strong> in its place for 8 seconds; <strong>Archived (n)</s
 ones, each with <strong>Restore</strong>.</li>
 <li><strong>Add GPX</strong>, in Load route, picks one or more files and asks the ride type and, in Plan,
 <strong>Snap to roads</strong> (the default) or <strong>Exactly as drawn</strong>. <strong>Save</strong> lists each by
-its track's name, or the file's; it is planned when opened. Likely duplicates among several files are skipped, and if
+its track's name, or the file's; it is planned when opened. A RouteMaker file starts with its own ride type and settings, unless it is a loop or uses bikeshare or transit. Likely duplicates among several files are skipped, and if
 they do not all fit, none is saved. One file can be opened without saving; signed out, <strong>Open GPX file</strong>
 does that.</li>
 <li><strong>Keep for offline</strong> (signed in; signed out, Save does it) keeps a planned route on this

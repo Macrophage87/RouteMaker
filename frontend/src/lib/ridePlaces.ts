@@ -12,7 +12,7 @@
  */
 import { useRef, useSyncExternalStore } from "react";
 import type { LonLat } from "./geo.ts";
-import type { PresetId } from "./presets.ts";
+import { partsOf, type RideId } from "./presets.ts";
 
 /** Rows of squares as runs: {"1945": [-3853, 12]} is twelve squares from x -3853 in row 1945. */
 type Rows = Readonly<Record<string, readonly number[]>>;
@@ -68,7 +68,8 @@ export function whatIsAt(places: RidePlaces | null, at: LonLat | null): Here {
 }
 
 /** Whether a ride type makes sense there. */
-export function makesSense(id: PresetId, here: Here): boolean {
+export function makesSense(ride: RideId, here: Here): boolean {
+  const id = partsOf(ride).preset;
   if (id === "bikeshare" || id === "rebalance") return here.bikeshare;
   if (id === "bike-transit") return here.rail || here.bus;
   if (id === "walk-transit") return here.walkTransit;
@@ -76,7 +77,7 @@ export function makesSense(id: PresetId, here: Here): boolean {
 }
 
 /** The ride types of a list that make sense there; the one in use (`keep`) always. */
-export function offered(ids: readonly PresetId[], here: Here, keep?: PresetId | string | null): PresetId[] {
+export function offered<Id extends RideId>(ids: readonly Id[], here: Here, keep?: RideId | string | null): Id[] {
   return ids.filter((id) => id === keep || makesSense(id, here));
 }
 

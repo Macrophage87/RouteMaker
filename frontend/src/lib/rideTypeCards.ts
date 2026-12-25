@@ -9,7 +9,7 @@
  * createElement component, so a test renders it (node's runner reads .ts, not .tsx).
  */
 import { createElement as h, type ReactElement } from "react";
-import { PRESETS, presetDescription, presetLabel, presetSaid, presetSummary, type PresetId } from "./presets.ts";
+import { RIDES, presetDescription, presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, type RideId } from "./presets.ts";
 import { PresetName } from "./presetName.ts";
 import { FavoriteStar } from "./favoriteRides.ts";
 import { t } from "./i18n.ts";
@@ -33,7 +33,7 @@ export interface GoDefault {
 /** One of the rider's own in a line: its ride type, then what its sliders set ("Direct · balanced traffic · waits count 3x"). */
 export function ownSummary(own: OwnRideType): string {
   const { preset, dials } = ownSetup(own);
-  return [presetLabel(preset), ...rideSummaryParts(preset, dials).slice(1).filter((part) => part !== t("now"))].join(" · ");
+  return [presetLabel(rideIdOf(preset, dials)), ...rideSummaryParts(preset, dials).slice(1).filter((part) => part !== t("now"))].join(" · ");
 }
 
 /** Mass Ride is never Go's (Settings' Primary Go method leaves it out too). */
@@ -57,7 +57,7 @@ export const GoStartsOn = planScoped(function GoStartsOn({ go, own, id }: { go: 
       "select",
       { id, value: go.current, onChange: (event: { currentTarget: HTMLSelectElement }) => go.onSet(event.currentTarget.value) },
       option("default", presetSaid("default")),
-      PRESETS.filter((p) => p.id !== "default" && takesGoDefault(p.id) && (p.id === go.current || makesSense(p.id, here))).map((p) => option(p.id, presetSaid(p.id))),
+      RIDES.filter((p) => p.id !== "default" && takesGoDefault(p.id) && (p.id === go.current || makesSense(p.id, here))).map((p) => option(p.id, presetSaid(p.id))),
       mine.length > 0 ? h("optgroup", { label: t("My ride types") }, mine.map((o) => option(`own:${o.id}`, o.name))) : null,
     ),
   );
@@ -73,14 +73,14 @@ export const RideTypeCards = planScoped(function RideTypeCards({
   full,
   passengers,
 }: {
-  ids: readonly PresetId[];
-  preset: PresetId;
-  onPick: (id: PresetId) => void;
+  ids: readonly RideId[];
+  preset: RideId;
+  onPick: (id: RideId) => void;
   /** Makes the name and sentence ids unique in the page. */
   idPrefix: string;
   /** The rider's favorites: with onFavorite, each card has its star (lib/favoriteRides.ts). */
-  favorites?: readonly PresetId[];
-  onFavorite?: (id: PresetId) => void;
+  favorites?: readonly RideId[];
+  onFavorite?: (id: RideId) => void;
   /** The whole description, a line each (Plan's What each does), in place of the few words. */
   full?: boolean;
   /** Plan's: Cargo with passengers, a card of its own after Cargo. */
@@ -91,7 +91,7 @@ export const RideTypeCards = planScoped(function RideTypeCards({
     "ul",
     { className: "ride-type-cards ride-sheet-cards" },
     ids.flatMap((id) => {
-      const option = PRESETS.find((p) => p.id === id);
+      const option = rideOption(id);
       const current = id === preset;
       const nameId = `${idPrefix}-${id}-name`;
       const aboutId = `${idPrefix}-${id}-about`;

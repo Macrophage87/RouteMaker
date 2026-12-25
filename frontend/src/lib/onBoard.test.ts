@@ -974,3 +974,20 @@ test("off a train to a bus: the walk between them waits till the train slows, th
   assert.equal(walking.at(-1), "Board the D80.");
   assert.equal(s.index, 2);
 });
+
+test("off a bus, the walk's cues wait for walking pace at the stop, or a while at that pace anywhere", () => {
+  const parts = onwardOf([stepOf("walk", { route_line: true }), BUS, stepOf("walk", { coordinates: [north(7200), north(7300)], turns: [{ movement: "left", street: "K Street", point: north(7215) }] as never })], 0);
+  const go = (track: [number, number][]) => {
+    let s = { ...onwardStart(parts, 0), index: 1, walk: walkStart() };
+    return track.map(([m, speedMs], i) => {
+      const out = onwardStep(parts, s, (i + 1) * 5000, { ...fix(north(m), 5, (i + 1) * 5000), speedMs }, "full");
+      s = out.state as typeof s;
+      return !!s.walk?.goodFix;
+    });
+  };
+  // Slowing, held at a light 40 m short, on to the stop, then on foot.
+  assert.deepEqual(go([[7100, 6], [7160, 0], [7160, 0], [7185, 5], [7198, 4]]), [false, false, false, false, false]);
+  assert.equal(go([[7160, 0], [7185, 5], [7201, 1]]).at(-1), true);
+  // Put down short of it.
+  assert.deepEqual(go([[7160, 0], [7161, 1], [7162, 1], [7163, 1], [7164, 1], [7165, 1]]), [false, false, false, false, true, true]);
+});

@@ -17,7 +17,7 @@ reconsidered and why.
 
 ## Status
 
-Release 0.50.0. The planner (the map, the ride types, transit and bikeshare
+Release 0.51.0. The planner (the map, the ride types, transit and bikeshare
 trips, saved and shared routes, sign-in with Discord, Google or Apple) runs as an
 open beta: anyone can sign up from the app, and no account is needed to plan or ride.
 It works from Pittsburgh and Baltimore to Richmond and the Shenandoah Valley, and in

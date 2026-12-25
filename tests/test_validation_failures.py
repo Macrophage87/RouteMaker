@@ -45,7 +45,7 @@ def test_other_errors_are_not_swallowed() -> None:
 def test_the_calm_runs_name_every_short_sentinel_and_the_floors() -> None:
     summary = SimpleNamespace(unset_named=0, sentinels={8: 0}, path_rows=0, street_rows=0)
     with pytest.raises(ValidationFailed) as raised:
-        assert_calm_runs(summary, (9,), (8,), (1, 1))
+        assert_calm_runs(summary, (9,), (8,), (1, 1), [])
     message = str(raised.value)
     assert "path sentinel way 9 is not in the segment table" in message
     assert "road sentinel way 8 came out at a run of 0 m" in message
@@ -65,7 +65,7 @@ def test_the_long_trails_name_every_short_sentinel_and_the_floors() -> None:
         unjudged_bridges=0, sentinels={7: (0, 0)}, on_long_route=0, in_long_run=0
     )
     with pytest.raises(ValidationFailed) as raised:
-        assert_long_trails(summary, (9, 7), (1, 1))
+        assert_long_trails(summary, (9, 7), (1, 1), [])
     message = str(raised.value)
     assert "long-trail sentinel way 9 is not in the segment table" in message
     assert "long-trail sentinel way 7 came out at route level 0" in message
