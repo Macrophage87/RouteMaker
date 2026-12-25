@@ -119,15 +119,19 @@ def test_a_width_or_a_measured_speed_shows_as_a_range_and_splits_no_group(rate):
     _, groups, _ = rate(
         [way(n, east(n)) for n in range(3)],
         [
-            {"source": "City", "line": east(0), "width_ft": 26, "speed_85th_mph": 31},
-            {"source": "City", "line": east(1), "width_ft": 34, "speed_85th_mph": 31},
+            *({"source": "City", "line": east(n), "speed_mph": 25} for n in (1, 2)),
+            {"source": "City", "line": east(0), "width_ft": 26},
+            {"source": "City", "line": east(1), "width_ft": 34},
+            {"source": "City", "line": east(1), "speed_85th_mph": 31},
             {"source": "City", "point": [LON + STEP / 2, LAT], "calming": "speed hump"},
         ],
     )
     assert [g["agency_records"] for g in groups] == [
         [
             {"source": "City", "calming": "speed hump", "on_ways": 1},
-            {"source": "City", "width_ft": [26, 34], "speed_85th_mph": 31, "on_ways": 2},
+            {"source": "City", "speed_mph": 25, "on_ways": 2},
+            {"source": "City", "speed_85th_mph": 31, "on_ways": 1},
+            {"source": "City", "width_ft": [26, 34], "on_ways": 2},
         ]
     ]
 

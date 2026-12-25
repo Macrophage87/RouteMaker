@@ -174,8 +174,8 @@ the load is added (docs/stress/overrides.md, `walkers`).
   in `why` use words ("steady traffic by the city's count"). On small streets their speed is often
   the legal default; counts can be old (`years`) or of one direction only. A `street` that is not
   this road's means the record may be another road's. `on_ways`: how many of the group's ways have it.
-  `width_ft` is curb to curb, parking and bike lanes included. `speed_85th_mph` is measured: 85% of
-  drivers go no faster.
+  `width_ft` is curb to curb, parking and bike lanes included; `speed_85th_mph` is the measured speed
+  85% of drivers keep under.
 - With no speed given, do not assume the legal maximum in the country. Judge from the road's shape
   and role.
 - The town or country flag can be wrong. Go with what is on the ground when speed, homes and
