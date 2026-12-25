@@ -104,10 +104,10 @@ test("the words follow the position being dragged", () => {
   assert.equal(view.hills.words, "Easy up to 2%");
 });
 
-test("electric assist is offered on Cargo Bike and Own bike + transit alone, with its note while it is on", () => {
+test("electric assist is offered on Cargo Bike alone (the e-bike ride types are their own), with its note while it is on", () => {
   for (const preset of PRESETS) {
     const view = panelView(preset.id, startDials(preset.id));
-    assert.equal(view.assistToggle, ["cargo", "bike-transit"].includes(preset.id), preset.id);
+    assert.equal(view.assistToggle, preset.id === "cargo", preset.id);
     assert.equal(view.assistNote, false, preset.id);
   }
   assert.equal(panelView("cargo", startDials("cargo", "cargo", null, true)).assistNote, true);

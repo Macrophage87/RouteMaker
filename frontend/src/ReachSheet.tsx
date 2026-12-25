@@ -11,7 +11,7 @@ import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import { Icon } from "./Icon.tsx";
 import type { Dials } from "./lib/dials.ts";
 import type { LonLat } from "./lib/geo.ts";
-import { presetLabel, type PresetId } from "./lib/presets.ts";
+import { presetLabel, rideIdOf, type PresetId } from "./lib/presets.ts";
 import { ROUTE_BOTTOM_LAYER } from "./lib/railLayer.ts";
 import {
   REACH_CALM_COLOUR,
@@ -269,7 +269,7 @@ export function ReachSheet({ open, getMap, mapReady, points, loop, preset, dials
       )}
 
       <p className="reach-ride">
-        {t("{rideType}, with your Ride settings.", { rideType: presetLabel(preset) })}{" "}
+        {t("{rideType}, with your Ride settings.", { rideType: presetLabel(rideIdOf(preset, dials)) })}{" "}
         <button type="button" className="link" onClick={(e) => onRideSettings(e.currentTarget)}>
           {t("Change")}
         </button>

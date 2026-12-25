@@ -59,6 +59,7 @@ const DROPPED: Record<string, Record<string, string[]>> = {
     "the loop goes with them (an owner's decision)": ["loop", "outAndBack"],
   },
   "new ride type": {
+    "the ride type says which bike (lib/presets.ts EbikeId)": ["bike"],
     "the old ride type's own (lib/rideTypeDialog.ts choose)": ["stress", "hills", "carrying", "assist", "targetDistanceM", "mtbLevel on mountain-bike", "mtbPreferred", "atvTrails", "ending", "noviceLegs", "rideSize"],
     "kept outside the page's dials": TRIP_KEYS.filter((k) => k !== "startAt"),
   },

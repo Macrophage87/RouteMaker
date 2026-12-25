@@ -6,10 +6,10 @@ import { act } from "react";
 import { click, render, type as typeIn, type Screen } from "./testSupport/render.ts";
 import { RideTypePopup, COMMUTE_RIDES, FUN_RIDES, GROUP_RIDES, type RideTypePopupProps } from "./RideTypePopup.tsx";
 import { RideTypeButton } from "./app/Sheets.tsx";
-import { startDials } from "./lib/dials.ts";
+import { rideStart, startDials } from "./lib/dials.ts";
 import { reloadFavorites } from "./lib/favoriteRides.ts";
 import { OWN_KEY, ownPlan, reloadOwn } from "./lib/ownRideTypes.ts";
-import { PRESETS, type PresetId } from "./lib/presets.ts";
+import { RIDES, partsOf, type EbikeId, type PresetId, type RideId } from "./lib/presets.ts";
 import { setRidePlaces, setRideSpot } from "./lib/ridePlaces.ts";
 
 const WALKS: [number, number] = [-77.03, 38.91];
@@ -28,7 +28,7 @@ beforeEach(() => {
   setRideSpot(() => null);
 });
 
-const starred = (...ids: PresetId[]) => {
+const starred = (...ids: RideId[]) => {
   localStorage.setItem("routemaker.favorite-rides", JSON.stringify(ids));
   reloadFavorites();
 };
@@ -68,7 +68,7 @@ const name = (b: Element) => {
 };
 const heading = (screen: Screen) => [...screen.container.querySelectorAll("h3")].map((h) => h.textContent);
 
-const FIRST = ["Everyday*", "Calm", "Direct", "E-bike", "Cargo", "Bikeshare", "Walk", "My bike with transit", "Bikeshare with transit", "Walk with transit"];
+const FIRST = ["Everyday*", "Calm", "Direct", "E-bike", "Cargo", "Bikeshare", "Bikeshare e-bike", "Walk", "My bike with transit", "My e-bike with transit", "Bikeshare with transit", "Bikeshare e-bike with transit", "Walk with transit"];
 
 test("in DC every commute type is on the first view, the one in use chosen, the transit ones said in words", async () => {
   there(true, true, true);
@@ -90,16 +90,16 @@ test("nothing known yet, or no place to judge by: every type shows", async () =>
 test("with no bikeshare its tiles are gone and the rest close up; only a bus near shows only the bus", async () => {
   there(false, false, true);
   const { screen } = await popup();
-  assert.deepEqual(tiles(screen), ["Everyday*", "Calm", "Direct", "E-bike", "Cargo", "Walk", "My bike with transit", "Walk with transit"]);
+  assert.deepEqual(tiles(screen), ["Everyday*", "Calm", "Direct", "E-bike", "Cargo", "Walk", "My bike with transit", "My e-bike with transit", "Walk with transit"]);
   assert.deepEqual(heading(screen), ["With transit🚌"]);
   const shapes = [...screen.container.querySelectorAll("li")].map((li) => li.className.replace("ride-tile-at ", ""));
-  assert.deepEqual(shapes, ["third", "third", "third", "third", "third", "third", "half", "half"], "two rows of three, then one of two");
+  assert.deepEqual(shapes, ["third", "third", "third", ...Array(6).fill("third low")], "three rows of three");
 });
 
 test("with no transit its part is gone, heading and all", async () => {
   there(true, false, false);
   const { screen } = await popup();
-  assert.deepEqual(tiles(screen), FIRST.slice(0, 7));
+  assert.deepEqual(tiles(screen), FIRST.slice(0, 8));
   assert.deepEqual(heading(screen), []);
 });
 
@@ -118,7 +118,7 @@ test("tiles keep their place while the popup is open, and what Go starts on and 
   there(true, true, true);
   starred("gravel", "cargo", "run");
   const { screen } = await popup({ goStartsOn: "road-bike" });
-  assert.deepEqual(tiles(screen).slice(7, 10), ["Road Bike", "Gravel", "Run"], "every starred type, Cargo once");
+  assert.deepEqual(tiles(screen).slice(8, 11), ["Road Bike", "Gravel", "Run"], "every starred type, Cargo once");
   await act(async () => there(false, false, false));
   assert.ok(tiles(screen).includes("Bikeshare"), "open: nothing moves under the finger");
 });
@@ -138,7 +138,7 @@ test("More rides: favorites, the rider's own, and every other type in its group,
   withOwn();
   const { screen, picked } = await popup({ more: true });
   assert.deepEqual(heading(screen), ["Favorites", "Mine", "Fun and training", "Groups and work"]);
-  assert.deepEqual(tiles(screen), ["Gravel", "School run", "Road Bike", "Mountain Bike", "Mountain Goat", "Trailmaxxing", "Tandem", "Run", "Group Ride", "Mass Ride", "Rebalance Ride"]);
+  assert.deepEqual(tiles(screen), ["Gravel", "School run", "Road Bike", "Mountain Bike", "Mountain Goat", "Trailmaxxing", "Tandem", "Run", "Group Ride", "Mass Ride", "Rebalance Ride", "Rebalance e-bike"]);
   await click(screen.button("School run"));
   await click(screen.button("Commute"));
   assert.deepEqual(picked, ["own:a1", "Commute"]);
@@ -151,7 +151,35 @@ test("More rides: favorites, the rider's own, and every other type in its group,
 
 test("with no bikeshare, More rides has no Rebalance Ride", async () => {
   there(false, true, true);
-  assert.ok(!tiles((await popup({ more: true })).screen).includes("Rebalance Ride"));
+  assert.ok(!tiles((await popup({ more: true })).screen).some((t) => t.startsWith("Rebalance")));
+});
+
+test("each e-bike type is its own tile, chosen when it is the one in use, with a picture of its own", async () => {
+  there(true, true, true);
+  const inUse = (id: EbikeId) => ({ preset: partsOf(id).preset, dials: rideStart(id) });
+  for (const [id, said, plain] of [
+    ["bikeshare:ebike", "Bikeshare e-bike", "Bikeshare"],
+    ["bike-transit:ebike", "My e-bike with transit", "My bike with transit"],
+    ["bikeshare-transit:ebike", "Bikeshare e-bike with transit", "Bikeshare with transit"],
+  ] as const) {
+    const { screen, picked } = await popup(inUse(id));
+    assert.deepEqual(tiles(screen).filter((t) => t.endsWith("*")), [`${said}*`]);
+    const picture = (name: string) => screen.button(name).querySelector(".ride-art")!.innerHTML;
+    assert.notEqual(picture(said), picture(plain), id);
+    await click(screen.button(said));
+    await click(screen.button(plain));
+    assert.deepEqual(picked, [id, partsOf(id).preset]);
+    await screen.unmount();
+  }
+  assert.ok(tiles((await popup(inUse("rebalance:ebike"))).screen).includes("Rebalance e-bike*"));
+});
+
+test("a starred e-bike type has its own star, apart from the regular one's", async () => {
+  there(true, true, true);
+  starred("rebalance:ebike");
+  const { screen } = await popup({ more: true });
+  assert.equal(screen.button("Favorite Rebalance e-bike").getAttribute("aria-pressed"), "true");
+  assert.equal(screen.button("Favorite Rebalance Ride").getAttribute("aria-pressed"), "false");
 });
 
 test("Remove takes one of the rider's own away, and Undo puts it back", async () => {
@@ -181,19 +209,19 @@ test("the search finds a type by its name or its old one, and hides what is not 
 });
 
 test("every ride type is in the popup, once", () => {
-  assert.deepEqual([...COMMUTE_RIDES, ...FUN_RIDES, ...GROUP_RIDES].sort(), PRESETS.map((p) => p.id).sort());
+  assert.deepEqual([...COMMUTE_RIDES, ...FUN_RIDES, ...GROUP_RIDES].sort(), RIDES.map((p) => p.id).sort());
 });
 
 test("Go's button says the ride type in use, the rider's own name for it, or that its sliders were moved", async () => {
   const opened: HTMLElement[] = [];
-  const screen = await render(<RideTypeButton preset="default" mine={null} changed={false} onOpen={(el) => opened.push(el)} />);
+  const screen = await render(<RideTypeButton ride="default" mine={null} changed={false} onOpen={(el) => opened.push(el)} />);
   const button = screen.button("Ride type Everyday");
   assert.equal(button.getAttribute("aria-haspopup"), "dialog");
   await click(button);
   assert.deepEqual(opened, [button]);
-  await screen.rerender(<RideTypeButton preset="bike-transit" mine={null} changed onOpen={() => {}} />);
+  await screen.rerender(<RideTypeButton ride="bike-transit" mine={null} changed onOpen={() => {}} />);
   assert.match(screen.text(), /\(changed\)/);
   screen.button("Ride type Own bike plus train or bus, settings changed from this ride type's start");
-  await screen.rerender(<RideTypeButton preset="novice" mine="School run" changed onOpen={() => {}} />);
+  await screen.rerender(<RideTypeButton ride="novice" mine="School run" changed onOpen={() => {}} />);
   screen.button("Ride type School run");
 });

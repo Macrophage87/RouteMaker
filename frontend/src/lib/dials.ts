@@ -10,7 +10,7 @@
  * tests/test_presets.py reads STARTS and holds it equal to the API's table.
  */
 import type { LonLat } from "./geo.ts";
-import { isTransit, onFoot, runs, usesBikeshare, type PresetId } from "./presets.ts";
+import { isTransit, onFoot, partsOf, runs, usesBikeshare, type PresetId, type RideId } from "./presets.ts";
 import { DEFAULT_MTB_LEVEL, defaultMtbPreferred, fitMtbLevel, mtbLevelOf, mtbPreferredOf } from "./mtbMode.ts";
 import { t } from "./i18n.ts";
 import { offersStartTime } from "./startTime.ts";
@@ -618,6 +618,12 @@ export function startDials(
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+/** Where the sliders start on a ride type as the rider picks it: an e-bike type with its motor on, a regular one with it off. */
+export function rideStart(id: RideId, when: When | null = null): Dials {
+  const { preset, ebike } = partsOf(id);
+  return startDials(preset, null, when, ebike, ebike ? "ebike" : null);
 }
 
 /** A position the API will take for this ride type, whatever a link said. */

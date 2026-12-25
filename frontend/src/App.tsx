@@ -50,7 +50,7 @@ import { formatDistance, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
 import { RETURN_PARAM as GARMIN_RETURN_PARAM, garminReturnFrom, readGarmin, withoutReturn } from "./lib/garminLink.ts";
 import { RETURN_PARAM as WAHOO_RETURN_PARAM, readWahoo, wahooReturnFrom } from "./lib/wahooLink.ts";
-import { endsOnFoot, layersTurnedOn, presetNamesRide, presetSaid, runs, twoPointsOnly, usesBikeshare, type PresetId } from "./lib/presets.ts";
+import { endsOnFoot, layersTurnedOn, partsOf, presetNamesRide, presetSaid, rideIdOf, runs, twoPointsOnly, usesBikeshare, type PresetId, type RideId } from "./lib/presets.ts";
 import { RUN_PACE_EVENT, paceKmh, paceOf, readRunPace } from "./lib/runPace.ts";
 import { AT_ZOOM, atFromHash, decodePlan, encodePlan, hashAction } from "./lib/planHash.ts";
 import { DC_CENTRE, keepAreas, moveMap, readLastSpot, restoreAreas, writeLastSpot } from "./lib/openingView.ts";
@@ -150,7 +150,7 @@ import type { RideStats } from "./lib/rideStats.ts";
 import { readHeadingUp, readRidePrefs, readRideText, writeHeadingUp, writeRidePrefs, writeRideText, type RidePrefs, type RideTextSize } from "./lib/rideOutput.ts";
 import { activePins, chosenSaid, withStations, type NearbyStation, type Pins, type StationAction } from "./lib/stations.ts";
 import { bikeshareOf } from "./lib/bikeshare.ts";
-import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, plainPreset, seeksClimbs, startDials, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
+import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, plainPreset, rideStart, seeksClimbs, stressMax, stressWords, trailsAreOff, type Bike, type Dials } from "./lib/dials.ts";
 import { PartySize } from "./PartySize.tsx";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
 import { readSpeed, withSpeed, writeSpeed } from "./lib/ridingSpeed.ts";
@@ -369,7 +369,7 @@ import { installState } from "./lib/installOffer.ts";
 import { fetchMe, NO_ME, type Me } from "./lib/stressEditor.ts";
 import { reloadFavorites, useFavoriteRides } from "./lib/favoriteRides.ts";
 import { parseRidePlaces, setRidePlaces, setRideSpot } from "./lib/ridePlaces.ts";
-import { matchingOwn, ownNow, ownSetup, reloadOwn, setGoOwn, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
+import { goRide, matchingOwn, ownNow, ownSetup, reloadOwn, setGoOwn, setGoRide, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { takesGoDefault, type GoDefault } from "./lib/rideTypeCards.ts";
 import { ACCOUNT_SETTINGS_USED, applyToDevice, deviceSettings, fetchSettings, planFromSetting, retryUntil, sameSettings, saveSettings, saveUnitsUnsynced, SAVE_SETTLE_MS, setUnitsPending, signInLate, unitsPending, type SettingsDoc } from "./lib/accountSettings.ts";
 import { HOME_KEPT, HOME_MOVED, answerHomeOffer, deviceHome, homeOffer, type HomeOffer } from "./lib/homeMove.ts";
@@ -515,18 +515,18 @@ const GO_EARLY_SETTLE_MS = 400;
 const MOVED_M = 25;
 const PLAN_LINK = hasPlanLink(window.location.hash) || initialPlan.points.length > 0;
 const OPENING = openingMode({ tab: readTabMode(), planLink: PLAN_LINK, wide: !window.matchMedia(NARROW).matches });
-// Go with nothing linked starts on My Go's ride type (the rider's saved settings, used as they are).
-const GO_START_RIDE = OPENING.mode === "go" && !PLAN_LINK && START_MY_GO.myGo.ride ? START_MY_GO.myGo.ride : null;
-// Or one of the rider's own ride types (lib/ownRideTypes.ts), made Go's from the ride type list: its ride type and
-// every slider.
-const GO_START_OWN = ((): { preset: PresetId; dials: Dials } | null => {
-  if (OPENING.mode !== "go" || PLAN_LINK) return null;
-  const { list, goOwn } = ownNow();
+// Go with nothing linked starts on My Go's ride type (the rider's saved settings, used as they are), or one of the
+// rider's own ride types (lib/ownRideTypes.ts), made Go's from the ride type list: its ride type and every slider.
+function goStartsWith(ride: PresetId | null): { preset: PresetId; dials: Dials } | null {
+  const { list, goOwn, goEbike } = ownNow();
   const own = list.find((o) => o.id === goOwn);
-  if (!own) return null;
   // Its own ride type, even where My Go's ride is another (it was saved again on another base since).
-  return ownSetup(own);
-})();
+  if (own) return ownSetup(own);
+  if (!ride) return null;
+  const id = goRide(ride, goEbike);
+  return { preset: partsOf(id).preset, dials: rideStart(id) };
+}
+const GO_START = OPENING.mode === "go" && !PLAN_LINK ? goStartsWith(START_MY_GO.myGo.ride) : null;
 // A spot link (`#at=lon,lat`, a rider suggestion's Discord post): the map opens there.
 const OPEN_AT = atFromHash(window.location.hash);
 // Without a spot in the link, the map opens near the rider's last location (lib/openingView.ts), with last visit's
@@ -618,8 +618,9 @@ export function App() {
     void RoadInfoDialog.load().catch(() => undefined);
   }, []);
   const [points, setPoints] = useState<LonLat[]>(initialPlan.points);
-  const [preset, setPreset] = useState<PresetId>(GO_START_OWN?.preset ?? GO_START_RIDE ?? initialPlan.preset);
-  const [dials, setDials] = useState<Dials>(() => GO_START_OWN?.dials ?? (GO_START_RIDE ? startDials(GO_START_RIDE) : initialPlan.dials));
+  const [preset, setPreset] = useState<PresetId>(GO_START?.preset ?? initialPlan.preset);
+  const [dials, setDials] = useState<Dials>(() => GO_START?.dials ?? initialPlan.dials);
+  const rideInUse = rideIdOf(preset, dials);
   // Go or Plan (lib/appMode.ts), and why it opened so (a later account My Go may still move it).
   const [mode, setModeState] = useState<AppMode>(OPENING.mode);
   const modeSwitched = useRef(false);
@@ -2293,6 +2294,14 @@ export function App() {
   // what was changed here since (lib/accountSettings.ts signInLate).
   const settingsAtLoad = useRef<SettingsDoc | null>(null);
   if (settingsAtLoad.current === null) settingsAtLoad.current = deviceSettings({ preset, dials }, undefined, weightStore.current?.setting());
+  // The account's My Go, or which of the rider's own Go starts on, read after the page opened: Go's ride type follows.
+  const startGoOn = (ride: PresetId | null) => {
+    if (!laterMyGoApplies(OPENING.by, modeSwitched.current) || OPENING.mode !== "go" || PLAN_LINK || rideTouched.current || pointsRef.current.length > 0) return;
+    const start = goStartsWith(ride);
+    if (!start) return;
+    setPreset(start.preset);
+    setDials(start.dials);
+  };
   // True once the account's settings were read (whether this page then took them or not); false to try again
   // (retryUntil: a few times, then on the next focus or back online).
   const syncSettingsOnSignIn = async (origin: string, live: () => boolean): Promise<boolean> => {
@@ -2316,6 +2325,7 @@ export function App() {
       applyToDevice(step.doc);
       reloadFavorites();
       reloadOwn();
+      if (accountMyGoRead.current) startGoOn(myGoRef.current.ride);
       // The account's weight, or cleared when it was cleared elsewhere; an account from before it kept one
       // leaves this device's, which the save below then puts in the account.
       if (step.doc.weight === null) {
@@ -2392,10 +2402,7 @@ export function App() {
       // A Home kept on this device while signed out: offered to the account, never merged silently.
       setHomeAsk(homeOffer(deviceHome(), account.home));
       // The view stays the screen's; Go still takes the account's ride type if nothing has been touched.
-      if (laterMyGoApplies(OPENING.by, modeSwitched.current) && OPENING.mode === "go" && account.ride && !PLAN_LINK && !rideTouched.current && pointsRef.current.length === 0) {
-        setPreset(account.ride);
-        setDials(startDials(account.ride));
-      }
+      startGoOn(account.ride);
     });
     return () => {
       live = false;
@@ -3686,16 +3693,17 @@ export function App() {
     flyToInView(result.fix.point, 15);
   };
   // A ride type from Go's popup: as the ride type dialog picks one.
-  const pickRide = (id: PresetId) => {
+  const pickRide = (id: RideId) => {
     // One of the rider's own in use: a press on the ride type it is made from is that ride type as it comes.
-    if (id === preset && !ownInUse) return;
-    choosePreset(id, mtbChosen(preset, id, chooseRideType(id, carries(id) ? "cargo" : null, dials, preset)));
+    if (id === rideInUse && !ownInUse) return;
+    const to = partsOf(id).preset;
+    choosePreset(to, mtbChosen(preset, to, chooseRideType(id, carries(to) ? "cargo" : null, dials)));
     announceExtra(`${presetSaid(id)}.`);
     // Go's sheet back to its totals, where the new ride type's time shows (P3; Mass Ride's was off-screen).
     if (modeRef.current === "go" && viewNow.current === "planner") scrollPanelToTop();
   };
   // The Ride sheet's ride types: a pick closes the sheet; closing it scrolls Go's sheet to the totals (the view effect).
-  const pickRideAndClose = (id: PresetId) => {
+  const pickRideAndClose = (id: RideId) => {
     pickRide(id);
     if (modeRef.current === "go" && viewNow.current === "ride") backToPlanner();
   };
@@ -4056,6 +4064,8 @@ export function App() {
     if (said) announce(said);
     setDials(next);
     noteReplan(preset, null);
+    // Account settings that arrive after this leave the rider's sliders alone.
+    rideTouched.current = true;
   };
   // A change of Go's ride settings or ride type with a route shown: the route to compare the new plan with (P3).
   const noteReplan = (next: PresetId, ride: string | null) => {
@@ -4073,7 +4083,8 @@ export function App() {
     const next = mode === "plan" && points.length === 0 ? planStartDials(id, chosen) : chosen;
     const loopSaid = loopChangeSaid({ preset, dials }, { preset: id, dials: next }, points.length);
     rideTouched.current = true;
-    noteReplan(id, id === preset ? null : presetSaid(id));
+    const ride = rideIdOf(id, next);
+    noteReplan(id, ride === rideInUse ? null : presetSaid(ride));
     // Mountain Bike and Gravel turn the mountain-bike trails and contour layers on, Mountain Goat the contours
     // and climbs (lib/presets.ts layersTurnedOn; the owner, 2026-10-19), not remembered as the rider's own
     // choice; Mountain Bike's loop is on in `next` (mtbChosen).
@@ -4501,9 +4512,10 @@ export function App() {
     // A ride link carries its own leader's secret, never the plan's (a Group Ride's): one without a leader carries none.
     const link = again ? again.link : ride && kept ? (lead ? withSecret(asRideLink(now!.link, lead.key), lead.secret) : withoutSecret(asRideLink(now!.link))) : now!.link;
     const file = exact?.file ? gpxShareFile(exact.file.text, exact.file.fileName) : null;
+    const rideName = presetSaid(ownRide ? rideIdOf(ownRide.preset, ownRide.route.dials) : rideInUse);
     // A ride's link goes alone (2026-10-31, phone Chrome: "could not open the share sheet"): Chrome on Android shares
     // only some file types and may refuse the sheet over a GPX file; those who open it are offered the GPX there.
-    const content = ride ? shareContent(link, distanceM, presetSaid(ownRide?.preset ?? preset)) : withGpxFile(nav, shareContent(link, distanceM, presetSaid(ownRide?.preset ?? preset)), file);
+    const content = ride ? shareContent(link, distanceM, rideName) : withGpxFile(nav, shareContent(link, distanceM, rideName), file);
     const outcome = shareLink(nav, content);
     let said: string;
     try {
@@ -5210,7 +5222,7 @@ export function App() {
   const followedNoKey = () => followedLink() !== null && followsWithoutKey({ leading: false, secret: sharedOpenNow.current?.secret });
   // Answers whether it went, and what to say.
   const passOn = async (link: string, nav: ShareNavigator | undefined): Promise<{ sent: boolean; said: string }> => {
-    const done = await shareLink(nav, shareContent(link, null, presetSaid(preset)));
+    const done = await shareLink(nav, shareContent(link, null, presetSaid(rideInUse)));
     if (done !== "shared") return { sent: false, said: done === "failed" && !canShare ? BROADCAST_RIDE_COPY_FAILED : shareSaidFor(done) };
     return { sent: true, said: broadcastSaid("") };
   };
@@ -7393,7 +7405,7 @@ export function App() {
 
   const announcement =
     status.kind === "loading"
-      ? planningSaid(presetSaid(preset))
+      ? planningSaid(presetSaid(rideInUse))
       : status.kind === "waiting"
         ? waitingSaid(status.seconds, status.queued === true)
         : status.kind === "ok" && route
@@ -7749,10 +7761,10 @@ export function App() {
     <PlanPanel
       key="plan"
       sentences={planSentences(points, VIA_MARKS.isVia, loopVias, (p) => namer.name(p)?.name, {
-        ride: presetSaid(preset),
+        ride: presetSaid(rideInUse),
         traffic: stressMax(preset) > 0 ? stressWords(dials.stress) : null,
         hills: hillsWords(dials.hills, seeksClimbs(preset)),
-        named: presetNamesRide(preset),
+        named: presetNamesRide(rideInUse),
       })}
       button={routeNow}
       onRoute={pressRoute}
@@ -7922,26 +7934,26 @@ export function App() {
   // Go's ride types: before a route under the place chips, with one under the route card (edit-route redesign).
   // P3: the ride type in use first, pressed, then the rider's own and starred ones, in one row that scrolls sideways.
   // Go's default from the ride type list (the owner, 2026-11-21): a built-in ride type is My Go's ride; one of the
-  // rider's own is My Go's ride set to its ride type, and Go starts on its sliders too (GO_START_OWN).
+  // rider's own is My Go's ride set to its ride type, and Go starts on its sliders too (GO_START).
   const goDefault: GoDefault = {
-    current: ownRides.goOwn ? `own:${ownRides.goOwn}` : (myGo.ride ?? "default"),
+    current: ownRides.goOwn ? `own:${ownRides.goOwn}` : goRide(myGo.ride, ownRides.goEbike),
     onSet: (key) => {
       const own = key.startsWith("own:") ? ownRides.list.find((o) => `own:${o.id}` === key) : undefined;
-      const ride: PresetId = own ? ownSetup(own).preset : (key as PresetId);
-      setGoOwn(own ? own.id : null);
-      saveMyGoNow({ ...myGoRef.current, ride: ride === "default" ? null : ride });
-      announceExtra(t("Go starts on {ride}.", { ride: own ? own.name : presetSaid(ride) }));
+      if (own) setGoOwn(own.id);
+      const base = own && ownSetup(own).preset;
+      saveMyGoNow({ ...myGoRef.current, ride: base ? (base === "default" ? null : base) : setGoRide(key as RideId) });
+      announceExtra(t("Go starts on {ride}.", { ride: own ? own.name : presetSaid(key as RideId) }));
     },
   };
   const ownInUse = matchingOwn(ownRides.list, preset, dials);
   // After a ride (the owner, 2026-11-21: "have the 'save as default' be an option after the ride is finished"): the ride
   // type ridden, a built-in one or one of the rider's own, where it is not already what Go starts on. A changed ride
   // type that is not one of the rider's own is not offered: it has no name to start on.
-  const endedGoKey = ownInUse ? `own:${ownInUse.id}` : isCustom(preset, dials) ? null : preset;
+  const endedGoKey = ownInUse ? `own:${ownInUse.id}` : isCustom(preset, dials) ? null : rideInUse;
   const endedGoDefault =
     rideEnded && endedGoKey && takesGoDefault(preset) && (goDefaultSetAfter === rideEnded.n || goDefault.current !== endedGoKey)
       ? {
-          name: ownInUse ? ownInUse.name : presetSaid(preset),
+          name: ownInUse ? ownInUse.name : presetSaid(rideInUse),
           set: goDefaultSetAfter === rideEnded.n,
           onSet: () => {
             goDefault.onSet(endedGoKey);
@@ -7950,7 +7962,7 @@ export function App() {
         }
       : null;
   const rideTypeButton = (
-    <RideTypeButton preset={preset} mine={ownInUse?.name ?? null} changed={isCustom(preset, dials)} onOpen={(opener) => openView("ride", opener)} />
+    <RideTypeButton ride={rideInUse} mine={ownInUse?.name ?? null} changed={isCustom(preset, dials)} onOpen={(opener) => openView("ride", opener)} />
   );
   // The party on the share-bike ride types (PartySize.tsx; Stephen, 2026-12-12), under the ride type button.
   const goRides = offersParty(preset) ? (

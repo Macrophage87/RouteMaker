@@ -6871,19 +6871,16 @@ dialog.plan-ride-settings h2:focus {
   margin: 0;
   font-weight: 600;
 }
-.bikeshare-endings,
-.bikeshare-bike {
+.bikeshare-endings {
   margin: 8px 0;
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
 }
-.bikeshare-endings .toggle,
-.bikeshare-bike .toggle {
+.bikeshare-endings .toggle {
   align-items: flex-start;
 }
-.bikeshare-endings .hint,
-.bikeshare-bike .hint {
+.bikeshare-endings .hint {
   display: block;
 }
 

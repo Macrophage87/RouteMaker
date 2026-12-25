@@ -11,7 +11,7 @@ import { haversineM } from "./geo.ts";
 import type { Ends, SavedFigures, SavedSummary } from "./savedRoutes.ts";
 import { draftLeft, type DraftSummary } from "./drafts.ts";
 import type { KeptRoute } from "./offlineRoutes.ts";
-import { DEFAULT_PRESET, PRESETS, PRESET_ALIASES, isTransit, presetSaid, type PresetId } from "./presets.ts";
+import { DEFAULT_PRESET, PRESETS, PRESET_ALIASES, isTransit, presetSaid, withMotor, type PresetId, type RideId } from "./presets.ts";
 import { fold } from "./routeSearch.ts";
 import { locale, t } from "./i18n.ts";
 import { metricFirst } from "./units.ts";
@@ -119,7 +119,7 @@ export function dateFact(r: { created_at: string; opened_at?: string | null }, n
 const climbOneUnit = (metres: number): string => formatClimb(metres).replace(/ \(.*\)$/, "");
 
 /** The ride type a route is on, named as it is called now (Riding with kids is Novice and Nervous). */
-const rideOf = (preset: string | undefined): PresetId | null => (preset ? ((PRESET_ALIASES[preset] ?? preset) as PresetId) : null);
+const rideOf = ({ preset, ebike }: { preset?: string; ebike?: boolean }): RideId | null => (preset ? withMotor((PRESET_ALIASES[preset] ?? preset) as PresetId, ebike === true) : null);
 
 /** The facts: one unit system; the ride type only when it is not Everyday; GPX and Fixed as words; the date last. */
 function savedFacts(r: SavedSummary, now: number): Fact[] {
@@ -130,7 +130,7 @@ function savedFacts(r: SavedSummary, now: number): Fact[] {
     facts.push({ shown: `↑${climb}`, said: t("{climb} climb", { climb }) });
   }
   if (typeof r.figures?.quiet_pct === "number") facts.push({ shown: t("{percent}% quiet", { percent: r.figures.quiet_pct }) });
-  const ride = rideOf(r.preset);
+  const ride = rideOf(r);
   if (ride && ride !== DEFAULT_PRESET) facts.push({ shown: presetSaid(ride) });
   if (r.source === "gpx") facts.push({ shown: "GPX" });
   if (r.fixed) facts.push({ shown: t("Fixed") });
@@ -152,7 +152,7 @@ export function loadRows(saved: readonly SavedSummary[], kept: readonly KeptRout
   const dated: { at: number; row: LoadRow }[] = saved
     .filter((r) => Boolean(r.archived_at) === archived)
     .map((r) => {
-      const ride = rideOf(r.preset);
+      const ride = rideOf(r);
       const closure = (r.closure_alerts ?? []).length > 0;
       return {
         at: lastUsed(r),
@@ -178,7 +178,7 @@ export function loadRows(saved: readonly SavedSummary[], kept: readonly KeptRout
   if (archived) return dated.map((d) => d.row);
   for (const d of drafts) {
     const left = draftLeft(d.expires_at, now);
-    const ride = rideOf(d.preset);
+    const ride = rideOf(d);
     dated.push({
       at: lastUsed(d),
       row: {

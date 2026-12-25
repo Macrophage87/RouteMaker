@@ -26,6 +26,8 @@ test("a row's facts: the ride type unless Everyday, and GPX and Fixed as words",
   const facts = (more: Partial<SavedSummary>) => loadRows([{ ...saved, ...more }], [], false, [], NOW)[0].facts.slice(1, -1);
   assert.deepEqual(facts({ figures: { sketch: null, climb_m: 100, quiet_pct: 91 } as never }), [{ shown: "↑328 ft", said: "328 ft climb" }, { shown: "91% quiet" }]);
   assert.equal(line(facts({ preset: "gravel" })), "Gravel");
+  assert.equal(line(facts({ preset: "bikeshare", ebike: true })), "Bikeshare e-bike");
+  assert.equal(line(facts({ preset: "cargo", ebike: true })), "Cargo", "it has no e-bike type of its own");
   assert.equal(line(facts({ source: "gpx", fixed: true })), "GPX · Fixed");
 });
 

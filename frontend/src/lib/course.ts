@@ -31,7 +31,7 @@ import { elevationsAlong, exportFileName, exportName } from "./gpxText.ts";
 import { writeFit } from "./fit.ts";
 import { writeTcx } from "./tcx.ts";
 import { CROSS_UNNAMED, crossWords, rideModel, saysNothing, turnWords, type Cue, type TurnMovement } from "./navigate.ts";
-import { presetSaid } from "./presets.ts";
+import { presetSaid, rideIdOf } from "./presets.ts";
 import { PAGE_NOTES, type NoteKind, type RouteNote } from "./routeNotes.ts";
 
 export type CourseFormat = "fit" | "tcx";
@@ -276,8 +276,8 @@ export function thin(line: readonly LonLat[], toleranceM: number, keep: Readonly
  * The course's name: for FIT, the longest wording that fits with the credit after it; otherwise (and for TCX) the
  * longest wording that fits alone.
  */
-export function courseName(route: Pick<RouteResponse, "preset" | "distance_m">, chars: number, format: CourseFormat): string {
-  const ride = presetSaid(route.preset);
+export function courseName(route: Pick<RouteResponse, "preset" | "distance_m" | "dials">, chars: number, format: CourseFormat): string {
+  const ride = presetSaid(rideIdOf(route.preset, route.dials));
   const miles = formatMilesCapped(route.distance_m);
   const options = [exportName(route), `${ride} ${formatDistance(route.distance_m)}`, `${ride} ${miles}`, formatDistance(route.distance_m), `${miles} route`];
   const fits = (text: string) => Array.from(text).length <= chars;
