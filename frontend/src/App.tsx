@@ -442,6 +442,7 @@ import { language, planLanguageAttributes } from "./lib/i18n.ts";
 import { PlanEnglish } from "./lib/planScope.ts";
 import { feedbackDetails } from "./lib/feedback.ts";
 import { mapDataDay } from "./lib/dataAge.ts";
+import { setAtvTrailsReady } from "./lib/atvTrails.ts";
 import { FeedbackBox } from "./FeedbackBox.tsx";
 import { findShell } from "./lib/nativeShell.ts";
 import { project as projectOnRoute, SAME_RIDE_EDITED_LEAD, editedFromNext, wasRideSent, BROADCAST_FOLLOWING, BROADCAST_NO_KEY, consentFor, followsWithoutKey, asksSameRide, forgetAnsweredHere, isOwnSecret, isRideLink, isRideLinkType, markOwnSecret, markRideSent, newRide, planSecrets, presetSecret, rideLeadFor, ridePlanKey, rideSecretOf, leadConsent, leaderKey, newToken, opensIntoRide, rideOf, sharedAfterRide, type PlanSecrets, type RideLinkType } from "./lib/rideGroup.ts";
@@ -8379,6 +8380,7 @@ export function App() {
             settleCoverage();
             if (coverage) {
               setMapDay(mapDataDay(coverage.properties));
+              setAtvTrailsReady(coverage.properties);
               // Where the bikeshare and transit ride types make sense, judged here on the device (the owner, 2026-12-23).
               setRidePlaces(parseRidePlaces(coverage.properties));
             }

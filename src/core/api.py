@@ -9049,6 +9049,8 @@ class CoverageOut(Schema):
 # How long a client may keep the coverage area. It changes only with the
 # settings, which is a deploy.
 COVERAGE_MAX_AGE_S = 3600
+# And while it says the map is too old for ATV trails, which the next map swap changes: our default.
+COVERAGE_MAX_AGE_OLD_MAP_S = 300
 
 
 def coverage_ring() -> list[list[float]]:
@@ -9084,7 +9086,9 @@ def coverage_geometry() -> dict:
 )
 @decorate_view(ratelimit.rate_limited(ratelimit.COVERAGE), errors_as_json)
 def coverage(request, response: HttpResponse):
-    response["Cache-Control"] = f"public, max-age={COVERAGE_MAX_AGE_S}"
+    atv_ready = routing.atv_trails_ready()
+    max_age = COVERAGE_MAX_AGE_OLD_MAP_S if atv_ready is False else COVERAGE_MAX_AGE_S
+    response["Cache-Control"] = f"public, max-age={max_age}"
     built = map_data_date()
     return {
         "type": "Feature",
@@ -9093,6 +9097,9 @@ def coverage(request, response: HttpResponse):
         # "Data that says how old it is", 2026-11-13). Left out before a first build.
         "properties": {
             **({"map_data": built.isoformat()} if built else {}),
+            # Whether the live map is new enough for the ATV trails switch, which says so while it
+            # is not. Left out where that is not known.
+            **({} if atv_ready is None else {"atv_trails": atv_ready}),
             # Where the bikeshare and transit ride types are offered (the owner, 2026-12-23).
             "ride_types": ride_places.described(
                 settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(timezone.now()).service_day
