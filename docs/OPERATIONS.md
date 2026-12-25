@@ -4568,7 +4568,9 @@ and install them with the layers already in use:
 
 DelDOT's and WVDOH's lanes and speeds are held to the state road classes, as VDOT's are
 (`agency_roads.STATE_ROAD_AGENCIES`), though both inventory county and subdivision streets too.
-Spot-check a few divided roads' lanes against OSM before the first build. North Carolina,
+Spot-check a few divided roads' lanes against OSM before the first build: WVDOH's
+`NUM_THROUGH_LANES` is the road's total on each direction's record (I-79 says 4 on NB and
+SB), so a four-lane divided road reads two lanes each way, not four. North Carolina,
 Tennessee, Kentucky and Ohio are left out, river towns too (Bristol TN, Ashland KY across from
 Huntington).
 
