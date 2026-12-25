@@ -3,7 +3,7 @@
 // bytes every time, and a well-formed tagged PDF (header, xref, trailer, structure tree, text layer).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { DescriptionEntry } from "./api.ts";
+import type { DescriptionEntry, RouteResponse } from "./api.ts";
 import { routeCues } from "./course.ts";
 import { cueSheetDocument, cueSheetPdf } from "./cueSheetDocument.ts";
 import { cueRows, cueSheetFileName, cueSheetLine, cueSheetTitle, rowDistance, sheetWarnings, summaryLine } from "./cueSheetPdf.ts";
@@ -301,6 +301,22 @@ test("a crossing between two turns is a Cross row with its road and the turn aft
     assert.equal(cross.then, "then right onto Rock Creek Trl");
     assert.deepEqual(cross.arrow, { kind: "turn", moves: ["right"], across: true });
     assert.equal(rows.find((r) => r.arrow.kind === "turn" && (r.arrow as { moves: string[] }).moves[0] === "uturn")?.turn, "U-turn", kind);
+  }
+});
+
+test("a crossing Ride says in the turn before it keeps its row, and so does the turn after it", () => {
+  const stretch = (from_m: number, to_m: number, street: string, turn: object | null = null) => ({ kind: "stretch", from_m, to_m, street, text: `${street}.`, facility: null, tier: 1, severity: null, turn });
+  const description = [
+    stretch(0, 222, "First Street"),
+    stretch(222, 240, "A Trail", { movement: "right", onto: "A Trail" }),
+    stretch(240, 249, "Crosswalk", { movement: "right", cross: "Main Street" }),
+    stretch(249, 471, "C Trail", { movement: "left", onto: "C Trail" }),
+  ] as unknown as RouteResponse["description"];
+  const line = [[-77, 38.9], [-77, 38.902], [-76.9998, 38.902], [-76.9997, 38.902], [-76.9997, 38.904]];
+  const route = sampleRoute({ geometry: { type: "LineString", coordinates: line }, distance_m: 471, description } as Partial<RouteResponse>);
+  for (const kind of ["sheet", "strip"] as const) {
+    const rows = cueRows(route, kind).map((r) => [r.turn, r.road, r.then]);
+    assert.deepEqual(rows.slice(1, -1), [["Right", "A Trail", ""], ["Cross", "Main Street", "then left onto C Trl"]], kind);
   }
 });
 

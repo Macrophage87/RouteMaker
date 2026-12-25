@@ -19,10 +19,9 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { later } from "./app/later.tsx";
 import { Icon } from "./Icon.tsx";
 import { t } from "./lib/i18n.ts";
-import { PRESETS, presetDescription, presetSummary, type PresetId } from "./lib/presets.ts";
+import { partsOf, presetDescription, presetSummary, rideIdOf, rideOption, type PresetId, type RideId } from "./lib/presets.ts";
 import { PresetName } from "./lib/presetName.ts";
 import { CARRYINGS, carries, type Carrying, type Dials } from "./lib/dials.ts";
-import { bikeLabel } from "./lib/bikeshare.ts";
 import { choose, closesDialog, isCustom, nextFocus } from "./lib/rideTypeDialog.ts";
 import { mtbChosen } from "./lib/mtbMode.ts";
 import { matchingOwn, ownSetup, requestCreate, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
@@ -60,7 +59,8 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     titleRef.current?.focus();
     titleRef.current?.scrollIntoView?.({ block: "end" });
   };
-  const current = PRESETS.find((p) => p.id === preset);
+  const ride = rideIdOf(preset, dials);
+  const current = rideOption(ride);
   const carrying = CARRYINGS.find((c) => c.id === dials.carrying);
   // The rider's own ride types (lib/ownRideTypes.ts), first; the one in use names the button.
   const own = useOwnRideTypes();
@@ -90,9 +90,10 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     return () => dialog.removeEventListener("close", onClose);
   }, []);
 
-  const pick = (id: PresetId, load: Carrying | null) => {
+  const pick = (id: RideId, load: Carrying | null) => {
+    const to = partsOf(id).preset;
     // Mountain Bike starts as a loop from the start (slice 6; lib/mtbMode.ts mtbChosen).
-    onChoose(id, mtbChosen(preset, id, choose(id, load, dials)));
+    onChoose(to, mtbChosen(preset, to, choose(id, load, dials)));
     close();
   };
 
@@ -135,16 +136,15 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                 mine.name
               ) : custom ? (
                 <>
-                  {t("Custom (based on")} <PresetName id={preset} />)
+                  {t("Custom (based on")} <PresetName id={ride} />)
                 </>
               ) : dials.carrying === "people" ? (
                 carrying?.label
               ) : (
-                <PresetName id={preset} />
+                <PresetName id={ride} />
               )}
               {carrying && (mine || custom || dials.carrying !== "people") ? `, ${carrying.label.toLowerCase()}` : ""}
-              {dials.assist ? t(", electric assist") : ""}
-              {dials.bike ? `, ${bikeLabel(dials.bike).toLowerCase()}` : ""}
+              {dials.assist && ride === preset ? t(", electric assist") : ""}
             </strong>
             {!card && (
               <span className="hint" aria-hidden="true">
@@ -196,7 +196,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
             <RideTypeTiles
               preset={preset}
               dials={dials}
-              onPick={(id) => pick(id, carries(id) ? "cargo" : null)}
+              onPick={(id) => pick(id, carries(partsOf(id).preset) ? "cargo" : null)}
               onPickOwn={pickOwn}
               goStartsOn={go?.current ?? "default"}
               open

@@ -405,12 +405,13 @@ class TestAgentClosures:
                 "reason": "Downed trees on power lines",
                 "url": "https://example.org/closings",
                 "agent_key": self.KEY,
+                "winter": True,
             },
         )
         assert not out["isError"], out
         closure_id = out["structuredContent"]["id"]
         (row,) = call(token, "agent_closures", {})["structuredContent"]["closures"]
-        assert (row["id"], row["agent_key"]) == (closure_id, self.KEY)
+        assert (row["id"], row["agent_key"], row["winter"]) == (closure_id, self.KEY, True)
         out = call(token, "extend_closure", {"closure_id": closure_id})
         assert not out["isError"], out
         assert out["structuredContent"]["message"] == f"Closed at least through {days(1)}."
@@ -680,6 +681,21 @@ class TestAreaClosures:
         assert (
             workzones.area_rows((LON - 0.01, LAT - 0.01, LON + 0.01, LAT + 0.01), now=later) == []
         )
+
+    def test_a_winter_closure_says_so_and_is_routed_round_as_any(self, live) -> None:
+        reviewed_closures.create(make_user(), [WAY], "Closed for winter", end=days(10), winter=True)
+        reviewed_closures.create(make_user(), line=ALONG[4:9], reason="Bridge out", end=days(10))
+        box = f"{LON - 0.01},{LAT - 0.01},{LON + 0.01},{LAT + 0.01}"
+        rows = Client().get(f"/api/closures/map?bbox={box}", **addr()).json()["closures"]
+        # After the others in force, so the most a view draws is not spent on them.
+        assert [r["winter"] for r in rows] == [False, True]
+        assert (rows[1]["severity"], rows[1]["effect_text"]) == ("red", "Routes go round it.")
+        from routemaker import ridetime
+
+        plan = workzones.plan_zones([ALONG[0], ALONG[-1]], ridetime.when_at(timezone.now()))
+        assert {z.winter for z in plan.excluded} == {True, False}
+        zone = next(z for z in plan.excluded if z.winter)
+        assert wz.Zone.from_json(zone.to_json()).winter
 
     def test_construction_is_orange_and_permits_only_when_asked(self, monkeypatch) -> None:
         from datetime import UTC, datetime

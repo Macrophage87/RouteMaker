@@ -42,9 +42,13 @@ import logging
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 
 from routemaker import calm, describe, ice_spots
+from routemaker.geo import Point, bearing, haversine
 from routemaker.trace_junctions import CROSSING_USE, NOT_A_ROAD_USES, SLIP_LANE_USE
+
+from . import beside_roads
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +106,8 @@ TRAIL_USES = frozenset(
 WAYS_KEY = "ways"
 # Valhalla's `mean_elevation` where the graph has no elevation there.
 NO_ELEVATION_BELOW_M = -1000.0
+# What a flight of steps with no name is called (the app has the word in each language).
+STAIRS = "stairs"
 
 QUIET, MEDIUM, BUSY, SEVERE = 0, 1, 2, 3
 SEVERE_CLASSES = frozenset({"motorway", "trunk"})
@@ -185,6 +191,12 @@ class Crossing:
     slip: bool
     # The names of the ways the walk is on either side of it: never the road crossed.
     own: frozenset[str] = frozenset()
+    # Where its road is looked up: a crosswalk's middle (`point` may be its kerb, nearer the
+    # street it runs beside), the way the walk heads there, and the crosswalk's length.
+    # `heading` is None where the trace did not say.
+    middle: tuple[float, float] | None = None
+    heading: float | None = None
+    metres: float = 0.0
 
     @property
     def penalty_s(self) -> float:
@@ -282,12 +294,45 @@ def _signal(edge: dict) -> bool:
 
 def way_word(use: str) -> str | None:
     """What a way with no name is called, as a ride's description calls it: "sidewalk", "path"
-    (`TRAIL_USES`), "service road", "alley"; CROSSING_USE for a crosswalk; None for any other."""
+    (`TRAIL_USES`), "service road", "alley", "stairs"; CROSSING_USE for a crosswalk; None for
+    any other."""
     if use in ("sidewalk", CROSSING_USE):
         return use
+    if use == "steps":
+        return STAIRS
     if use in TRAIL_USES:
         return describe.UNNAMED_PATH
     return describe.SERVICE_WORDS.get(use)
+
+
+def _degrees(value) -> float | None:
+    return float(value) if isinstance(value, (int, float)) else None
+
+
+def _middle(shape: Sequence[tuple[float, float]], first: dict, last: dict) -> dict:
+    """A crosswalk's `Crossing.middle`, `heading` and `metres`, from its first edge to its
+    last; empty where the trace has no line for it."""
+    a, b = first.get("begin_shape_index"), last.get("end_shape_index")
+    if not (isinstance(a, int) and isinstance(b, int) and 0 <= a < b < len(shape)):
+        return {}
+    line = [Point(*p) for p in shape[a : b + 1]]
+    steps = [haversine(p, q) for p, q in pairwise(line)]
+    total = sum(steps)
+    if total <= 0:
+        return {}
+    gone = 0.0
+    middle = line[0]
+    for p, q, step in zip(line, line[1:], steps, strict=False):
+        if step > 0 and gone + step >= total / 2:
+            f = (total / 2 - gone) / step
+            middle = Point(p.lon + (q.lon - p.lon) * f, p.lat + (q.lat - p.lat) * f)
+            break
+        gone += step
+    return {
+        "middle": (middle.lon, middle.lat),
+        "heading": bearing(line[0], line[-1]),
+        "metres": total,
+    }
 
 
 def _walkway(edge: dict) -> bool:
@@ -356,6 +401,7 @@ def read(trace: dict, seconds_per_m: float) -> Reading:
                 marked=True,
                 slip=any(r.get("use") == SLIP_LANE_USE for r in roads),
                 own=_names(edges[max(first - 1, 0) : last + 2]),
+                **_middle(shape, edges[first], edges[last]),
             )
         )
     for n in range(len(edges) - 1):
@@ -386,6 +432,8 @@ def read(trace: dict, seconds_per_m: float) -> Reading:
                 marked=False,
                 slip=any(r.get("use") == SLIP_LANE_USE for r in roads),
                 own=_names([here, there]),
+                middle=point,
+                heading=_degrees(here.get("end_heading")),
             )
         )
     crossings.sort(key=lambda c: c.m)
@@ -569,6 +617,9 @@ def _merged(crossings: list[Crossing]) -> list[Crossing]:
                 marked=last.marked or crossing.marked,
                 slip=last.slip,
                 own=last.own | crossing.own,
+                middle=busier.middle,
+                heading=busier.heading,
+                metres=busier.metres,
             )
             continue
         out.append(crossing)
@@ -695,14 +746,21 @@ def crossing_turns(crossings: Sequence[Crossing], ask: Ask) -> list[dict]:
     answer = ask(
         "locate",
         {
-            "locations": [{"lon": c.point[0], "lat": c.point[1], "radius": 12} for c in said],
+            "locations": [
+                {
+                    "lon": (c.middle or c.point)[0],
+                    "lat": (c.middle or c.point)[1],
+                    "radius": round(beside_roads.crossed_reach(c.metres)),
+                }
+                for c in said
+            ],
             "costing": "auto",
             "verbose": True,
         },
     )
     if isinstance(answer, list):
         for i, found in enumerate(answer[: len(said)]):
-            names[i] = _road_name(found, said[i].own)
+            names[i] = _road_name(found, said[i])
     return [
         {
             "movement": "cross",
@@ -717,13 +775,24 @@ def crossing_turns(crossings: Sequence[Crossing], ask: Ask) -> list[dict]:
     ]
 
 
-def _road_name(found, own: frozenset[str] = frozenset()) -> str | None:
-    """The name of the nearest road in one `/locate` answer that is not one the walk is on
-    (`own`): the road crossed. Its street name before its route number
-    (`describe.street_label`)."""
+def _road_name(found, crossing: Crossing) -> str | None:
+    """The name of the road crossed, from one `/locate` answer: the nearest that runs more
+    across the walk than along it (`beside_roads.road_crossed`), not one the walk is on
+    (`Crossing.own`). At a corner the street walked beside is often the nearer (a walk along
+    Grace Street over 8th Street was told "Cross Grace Street"). Where neither the walk's
+    heading nor any road's line is known, just the nearest. Its street name before its route
+    number (`describe.street_label`)."""
     if not isinstance(found, dict):
         return None
     edges = [e for e in found.get("edges") or [] if isinstance(e, dict)]
+    if crossing.heading is not None and any((e.get("edge_info") or {}).get("shape") for e in edges):
+        return beside_roads.road_crossed(
+            edges,
+            crossing.heading,
+            crossing.middle or crossing.point,
+            beside_roads.crossed_reach(crossing.metres),
+            crossing.own,
+        )
     edges.sort(key=lambda e: float(e.get("distance") or 0.0))
     for entry in edges:
         classification = (entry.get("edge") or {}).get("classification") or {}
@@ -732,6 +801,6 @@ def _road_name(found, own: frozenset[str] = frozenset()) -> str | None:
         names = [
             n for n in (entry.get("edge_info") or {}).get("names") or [] if isinstance(n, str) and n
         ]
-        if names and not own.intersection(names):
+        if names and not crossing.own.intersection(names):
             return describe.street_label(names)
     return None

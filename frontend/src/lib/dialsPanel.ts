@@ -15,7 +15,7 @@ import {
   formatPerMile,
   formatRoughDistance,
 } from "./format.ts";
-import { runs, type PresetId } from "./presets.ts";
+import { runs, withMotor, type PresetId } from "./presets.ts";
 import { t } from "./i18n.ts";
 import { metricFirst } from "./units.ts";
 import { GRAVEL_HINT, GRAVEL_LABEL, MTB_GRAVEL_HINT, PAVED_HINT, PAVED_LABEL, offersSurface, offersTrails, surfaceOf, type Surface } from "./surface.ts";
@@ -241,6 +241,8 @@ export const ATV_TRAILS_LABEL = (): string => t("ATV trails");
 /** The (i) button's subject, in English: InfoButton words it in the page's language. */
 export const ATV_TRAILS_ABOUT = "ATV trails";
 export const ATV_TRAILS_INFO = (): string => t("Shared with ATVs and dirt bikes; a permit may be required.");
+/** By the switch, while the live map is too old for it (lib/atvTrails.ts). */
+export const ATV_TRAILS_WAIT = (): string => t("Starts with the next map update.");
 
 /** OWNER-DECISIONS 463b: checked is roads only. The link and API keep `trailsoff` / `trails_off`. */
 export const TRAILS_OFF_LABEL = (): string => t("Keep to roads, not trails");
@@ -450,8 +452,8 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
   else if (draft.hills > 0) hillsNote = draft.stress >= STRESS_MAX ? TOLERATE_CALM_NOTE() : TOLERATE_NOTE();
   else if (draft.hills < 0) hillsNote = AVOID_NOTE();
   return {
-    assistToggle: offersAssist(preset),
-    assistNote: offersAssist(preset) && dials.assist,
+    assistToggle: offersAssist(preset) && withMotor(preset, true) === preset,
+    assistNote: offersAssist(preset) && dials.assist && withMotor(preset, true) === preset,
     traffic: {
       min: STRESS_MIN,
       // A locked slider still spans the whole range, so its thumb sits at the

@@ -74,8 +74,8 @@
 #             to RUN_URL/progress/ (box_progress.py push; a failure is one WARNING, tried again
 #             at a later poll), and removed once the result is uploaded; a failed job stops here (and the box, see below).
 #             A job left `doing` by a worker that died (a spot reclaim) is put back with
-#             unwedge_job, which changes nothing while the worker is alive: once per start of
-#             this script, a second time ends the run as failed. So do, at the next poll, an
+#             unwedge_job, which changes nothing while the worker is alive: tried only when
+#             this script resumes, twice. These end the run as failed at the next poll: an
 #             out-of-memory kill in the rebuild container (its memory.events), a restart of that
 #             container, and a job that failed twice (each attempt REBUILD_MAX_ATTEMPTS=2 allows).
 #             A job that failed after its swap (its swap journal closed, one build named, its eight
@@ -966,7 +966,9 @@ sf_pass
 # One database serves every run on the box, and each restore replaces it. So a run that is to
 # restore (a new one, or one whose data a later run replaced) stops while another's build may be
 # only here.
-sf_test "the box's database is free for this run"
+sf_test "Docker is there, and the box's database is free for this run"
+"$DOCKER" compose version >/dev/null 2>&1 ||
+	die "Docker or its Compose is not installed: the box was probably first stopped before its user data had finished. Install it (docs/OPERATIONS.md, \"One-time setup\"), then run this again"
 if [ "$data_replaced" = 1 ] || ! done_already restore; then
 	for other in "${work%/*}"/*/; do
 		other=$(basename "$other")
@@ -1783,7 +1785,7 @@ job=$(cat "$state/job")
 # --- wait --------------------------------------------------------------------------------
 # Fails fast, at the next poll, rather than at the deadline: an out-of-memory kill in the
 # rebuild container (its cgroup's memory.events), a restart of that container (its worker died),
-# a job that failed its two attempts, or a worker lost twice in one start of this script.
+# or a job that failed its two attempts.
 rebuild_oom_kills() {
 	compose exec -T rebuild cat /sys/fs/cgroup/memory.events </dev/null 2>/dev/null |
 		awk '$1 == "oom_kill" { print $2 }'
@@ -1793,6 +1795,11 @@ rebuild_restarts() {
 	id=$(compose ps -q rebuild 2>/dev/null | head -n1)
 	[ -n "$id" ] || return 0
 	"$DOCKER" inspect -f '{{.RestartCount}} {{.State.OOMKilled}}' "$id" 2>/dev/null || true
+}
+rebuild_started() { # when the container last started: a restarted Docker leaves RestartCount as it was
+	local id
+	id=$(compose ps -q rebuild 2>/dev/null | head -n1)
+	[ -z "$id" ] || "$DOCKER" inspect -f '{{.State.StartedAt}}' "$id" 2>/dev/null || true
 }
 # --- places beside the build --------------------------------------------------------------
 # refresh_places.py reads only the clipped extract, so it runs beside the build (box-places.sh)
@@ -1909,13 +1916,16 @@ if ! done_already wait; then
 	progress_stop # one that a killed copy of this script left
 	mkdir -p "$progress_dir"
 	note "waiting for rebuild job $job (hours; this checks every ${POLL_S}s)"
-	# On a resume the first `doing` is tried at once; after that every ten minutes, in
-	# case the rebuild container was killed and restarted while this script ran on.
-	if [ "$resumed" = 1 ]; then last_unwedge=0; else last_unwedge=$(date +%s); fi
+	# On a resume the first `doing` is tried at once, and once more after ten minutes, in case
+	# the dead worker's last heartbeat was still fresh. Never on a first start: a worker whose
+	# heartbeat stopped can still be building (2026-12-25), and one that dies restarts its
+	# container, which ends the run below. Docker itself restarting is tried like a resume.
+	unwedges_left=0 last_unwedge=0
+	[ "$resumed" != 1 ] || unwedges_left=2
 	deadline=$(($(date +%s) + ${CLOUD_DEADLINE_S:-$((deadline_hours * 3600))}))
-	last_report=0 requeues=0 retry_noted=0 attempts=""
+	last_report=0 retry_noted=0 attempts=""
 	oom_base=$(rebuild_oom_kills) restart_base=$(rebuild_restarts)
-	restart_base=${restart_base%% *}
+	restart_base=${restart_base%% *} started_base=$(rebuild_started)
 	while :; do
 		# A database still starting after a reboot is not an answer; ask again.
 		status=$(psql_ "SELECT status FROM procrastinate_jobs WHERE id = $job" 2>/dev/null) ||
@@ -1940,15 +1950,12 @@ if ! done_already wait; then
 				# Back from a spot reclaim: the worker that held the job died with the box,
 				# so the row says `doing` with nothing behind it. unwedge_job puts it back
 				# to `todo` and the rebuild resumes from its checkpoints; it refuses, and
-				# changes nothing, when the worker is alive. Once per start of this script:
-				# a worker lost again is one that keeps dying.
-				if [ $(($(date +%s) - last_unwedge)) -ge "${CLOUD_UNWEDGE_S:-600}" ]; then
+				# changes nothing, when the worker is alive.
+				if [ "$unwedges_left" -gt 0 ] && [ $(($(date +%s) - last_unwedge)) -ge "${CLOUD_UNWEDGE_S:-600}" ]; then
 					[ "$last_unwedge" != 0 ] || sleep "$POLL_S"
-					last_unwedge=$(date +%s)
+					last_unwedge=$(date +%s) unwedges_left=$((unwedges_left - 1))
 					if compose exec -T rebuild ./manage.py unwedge_job "$job" </dev/null >/dev/null 2>&1; then
-						requeues=$((requeues + 1))
-						[ "$requeues" -le 1 ] ||
-							wait_fail "lost its worker a second time (out of memory, or a crash)" "$mem_hint"
+						unwedges_left=0
 						note "job $job had lost its worker; it is queued again and resumes from its checkpoints"
 					fi
 				fi ;;
@@ -1974,6 +1981,10 @@ if ! done_already wait; then
 				wait_fail "ran out of memory: the rebuild container was OOM-killed (cap $rebuild_memory) and restarted" "$mem_hint"
 			fi
 			wait_fail "the rebuild container restarted (its worker died)" "$mem_hint"
+		fi
+		started=$(rebuild_started)
+		if [ -n "$started" ] && [ "$started" != "$started_base" ]; then
+			started_base=$started unwedges_left=2 last_unwedge=0
 		fi
 		now=$(date +%s)
 		if [ "$now" -ge "$deadline" ]; then
@@ -2053,7 +2064,7 @@ after_to_rate() {
 	compose exec -T rebuild ./manage.py junction_export --unrated --area "$rate_areas" \
 		--pbf /data/extracts/source.osm.pbf --out /data/rebuild/to-rate/junctions </dev/null ||
 		{ $SUDO rm -rf "$data_root/rebuild/to-rate/junctions"; after_warn "junctions to rate" "junction_export failed (its message is above)"; }
-	for f in ways-to-rate.jsonl.gz groups-to-rate.jsonl.gz to-rate-summary.json \
+	for f in ways-to-rate.jsonl.gz other-roads.jsonl.gz groups-to-rate.jsonl.gz to-rate-summary.json \
 		junctions/items.jsonl.gz junctions/junction-nodes.tsv; do
 		$SUDO test -s "$data_root/rebuild/to-rate/$f" || continue
 		case "$f" in

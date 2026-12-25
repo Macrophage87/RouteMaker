@@ -12,7 +12,7 @@
  */
 import { CARRYINGS, WHENS, easyMtbOn, fitSharpTurnWeight, fitTrailLevel, offersAtvTrails, offersPaved, fitTarget, fitWaitWeight, offersStopsAndTurns, waitWeightOf, hillsGradePosition, seeksClimbs, stressMax, trailsOffLocked, whenInSentence, type Dials } from "./dials.ts";
 import { formatDistance } from "./format.ts";
-import { onFoot, presetLabel, presetSaid, runs, type PresetId } from "./presets.ts";
+import { onFoot, presetLabel, presetSaid, rideIdOf, runs, type PresetId, type RideId } from "./presets.ts";
 import { isCustom } from "./rideTypeDialog.ts";
 import { t } from "./i18n.ts";
 import { MTB_LEVEL_OPTIONS } from "./mtbMode.ts";
@@ -49,15 +49,16 @@ export function whenShort(when: Dials["when"], startAt?: string): string {
 }
 
 /** The ride type as the summary names it: "Everyday", "Custom (based on Everyday)", with its load and assist. */
-export function rideTypeShort(preset: PresetId, dials: Dials, name: (id: PresetId) => string = presetLabel): string {
+export function rideTypeShort(preset: PresetId, dials: Dials, name: (id: RideId) => string = presetLabel): string {
   const carrying = CARRYINGS.find((c) => c.id === dials.carrying);
   const custom = isCustom(preset, dials);
+  const ride = rideIdOf(preset, dials);
   // "Cargo with passengers", not "Cargo, cargo with passengers".
   const whole = carrying?.id === "people" && !custom;
   return (
-    (custom ? t("Custom (based on {type})", { type: name(preset) }) : whole ? carrying.label : name(preset)) +
+    (custom ? t("Custom (based on {type})", { type: name(ride) }) : whole ? carrying.label : name(ride)) +
     (carrying && !whole ? `, ${carrying.label.toLowerCase()}` : "") +
-    (dials.assist ? t(", electric assist") : "")
+    (dials.assist && ride === preset ? t(", electric assist") : "")
   );
 }
 
@@ -68,7 +69,7 @@ export function targetShort(metres: Dials["targetDistanceM"]): string | null {
 }
 
 /** The summary's parts, in order (312's: ride type, traffic and hills, when, target distance, loop, roads only, gravel). */
-export function rideSummaryParts(preset: PresetId, dials: Dials, name: (id: PresetId) => string = presetLabel): string[] {
+export function rideSummaryParts(preset: PresetId, dials: Dials, name: (id: RideId) => string = presetLabel): string[] {
   const locked = stressMax(preset) === 0;
   const target = targetShort(dials.targetDistanceM);
   // Walk and Walk + 🚆🚌 (2026-11-02): no traffic or hills to say, only when.

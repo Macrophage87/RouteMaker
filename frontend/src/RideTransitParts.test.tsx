@@ -638,3 +638,18 @@ test("resumed on the platform with the train late: still waiting to board, till 
     r.done();
   }
 });
+
+test("on the way to a timed train, its line and time are on the card from the start, and that none follows soon", async () => {
+  const route = (next_at: string | null) => tripRoute("bike-transit", at(0), at(400), CHANGE.transit!.steps, { step: 1, system: "Metro", vehicle: "the Red Line", board_at: "Eastern Market", departs: "11:47 pm", departs_at: "2026-12-24T23:47:00-05:00", arrive_at: "2026-12-24T23:40:00-05:00", next: null, next_at, spare_s: 400, close: false, planned_at: "2026-12-24T17:15:00Z", point: at(400), label: "" });
+  for (const next of [null, "2026-12-24T23:59:00-05:00"]) {
+    const r = await rideTrip(route(next), [at(0), at(4400, 4400)]);
+    try {
+      for (const m of [0, 50]) await r.fix(at(m));
+      assert.match(r.card(), /Red Line 11:47\sPM/);
+      assert.equal(/No later one within the hour\./.test(r.card()), next === null);
+    } finally {
+      r.done();
+      await r.screen.unmount();
+    }
+  }
+});

@@ -84,6 +84,17 @@ plan):
   the location is approximate: placed from the site's street address, so the
   unit may be a block or so from the pin.
 
+One from the owner's report of 2026-12-25 ("restrooms on private areas are now shown, such
+as golf courses"):
+
+- Not on private land: areas tagged `access=private`, `no`, `residents` or `members`, gated
+  neighborhoods, summer and scout camps, and golf courses not shown to be public. A point's
+  own public `access` tag wins. Details: the script's docstring.
+- Only where a rider could stop (the owner, the same day: "if it's not something that you'd be
+  likely able to just stop and use on a ride, hide it"): not at theme parks and other ticketed
+  sights, motorway rest areas, schools, hospitals, hotels, industrial sites, campgrounds and marinas for guests only,
+  or indoors on a campus. Details: the same docstring (`stop_kind`).
+
 The list found 17 of the 18 units the owner's Throne app shows (sweep of
 2026-10-11):
 
@@ -145,11 +156,16 @@ Latest refresh (2026-12-23, `scripts/refresh_places.py` run on the cloud box by 
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
-| water-restrooms.json | 4,658 | 306,464 | `85cfcd63303105cf558aa72ac82a6473036f32277bdb65881fe431d421c0fbf4` |
+| water-restrooms.json | 4,121 | 274,077 | `90380e88b32aa2056d1773b36f31edff2d9956bfb8d340fa81560e484afee88e` |
 | food.json | 26,856 | 3,868,926 | `3e5d0ccbbdc63685c665ffe1ee4f2e5814788816a1df8a88556f951d49545631` |
 | places.json | 4,830 | 482,323 | `11ccb99fabf3b8118a36ddc35a20c688721354aaa3900c9cf453cfe1ed50ea8a` |
 | trail-miles.json | 178 markers | 80,265 | `10a268e4160a5cb2085fa25f73ca328ac999ba93b5ad159e9dbf309a2d3b6dea` |
 | bike-parking.json | 7,961 | 422,337 | `4fd3582bf401fe9eff0403763e60a434c42021cb5e8491410aba06f82ee3f7d0` |
+
+On 2026-12-25 the private-land rule took 218 points out of water-restrooms.json (4,658 before): those
+`build_water_restrooms.py` newly leaves out of the 2026-12-25 OpenStreetMap extracts, removed by id.
+169 are restrooms, 93 of them in Southwest Florida. The rule for where a rider could stop then took 319 more
+(263 restrooms, 17 of them in Southwest Florida). The next refresh applies both itself.
 
 The refresh before it (2026-12-21, from the 2026-12-18 extract of build 20261218T135804Z) held 4,647, 26,852, 4,827 and 7,956.
 

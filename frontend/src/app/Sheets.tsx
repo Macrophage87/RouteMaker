@@ -10,10 +10,10 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import type { StressAvailability } from "../MapView.tsx";
 import type { RouteResponse } from "../lib/api.ts";
 import type { LonLat } from "../lib/geo.ts";
-import { PRESETS, presetSaid, type PresetId } from "../lib/presets.ts";
+import { RIDES, presetSaid, type PresetId, type RideId } from "../lib/presets.ts";
 import { PresetName } from "../lib/presetName.ts";
 import { rideTypeSections } from "../lib/rideTypeGroups.ts";
-import { setGoOwn } from "../lib/ownRideTypes.ts";
+import { goRide, setGoRide, useOwnRideTypes } from "../lib/ownRideTypes.ts";
 import { makesSense, useRidePlaces } from "../lib/ridePlaces.ts";
 import type { RideTypePopupProps } from "../RideTypePopup.tsx";
 import { DELETE_ACCOUNT_PAGE, PRIVACY_PAGE, isPlainClick, rememberPlanForPage, rememberPlanForSignIn, signInLabel, tabSession } from "../lib/signIn.ts";
@@ -414,6 +414,7 @@ function MyGoSection({ controls, open }: { controls: MyGoControls; open: boolean
   const { myGo, signedIn, save, setHome, said, geoGate, searchBias } = controls;
   const [infoOpen, setInfoOpen] = useState(false);
   const near = useRidePlaces(open);
+  const ride = goRide(myGo.ride, useOwnRideTypes().goEbike);
   // A Home set is one line with Change (Settings scrolling, Stephen 2026-10-22: "still a lot of scrolling"); the search
   // and Clear Home open under Change, and stay open while no Home is set.
   const [changing, setChanging] = useState(false);
@@ -488,14 +489,11 @@ function MyGoSection({ controls, open }: { controls: MyGoControls; open: boolean
         {/* Named for what it is, and grouped as Go's Ride sheet and Plan's dialog group the ride types (P3). */}
         <SettingSelect
           label={t("Primary Go method")}
-          value={myGo.ride ?? "default"}
-          options={PRESETS.filter((p) => p.id !== "mass-ride" && (p.id === (myGo.ride ?? "default") || makesSense(p.id, near))).map((p) => [p.id, presetSaid(p.id)] as const)}
+          value={ride}
+          options={RIDES.filter((p) => p.id !== "mass-ride" && (p.id === ride || makesSense(p.id, near))).map((p) => [p.id, presetSaid(p.id)] as const)}
           groups={rideTypeSections()}
-          onChange={(ride) => {
-            // A built-in ride type picked here: Go no longer starts on one of the rider's own.
-            setGoOwn(null);
-            save({ ...myGo, ride: ride === "default" ? null : ride });
-          }}
+          // A built-in ride type picked here: Go no longer starts on one of the rider's own.
+          onChange={(id) => save({ ...myGo, ride: setGoRide(id) })}
         />
       </SettingRow>
       <p className="hint my-go-said" role="status">
@@ -1024,15 +1022,15 @@ export function RideSheet({ nav, children, ...rides }: { nav: SheetNav; children
  * own name for it. Where the sliders are not where the ride type starts them it says so: "(changed)" shown, the whole
  * of it heard. It opens the popup (RideSheet).
  */
-export function RideTypeButton({ preset, mine, changed, onOpen }: { preset: PresetId; mine: string | null; changed: boolean; onOpen: (opener: HTMLElement) => void }) {
+export function RideTypeButton({ ride, mine, changed, onOpen }: { ride: RideId; mine: string | null; changed: boolean; onOpen: (opener: HTMLElement) => void }) {
   return (
     <button type="button" className="ride-type-way" aria-haspopup="dialog" onClick={(event) => onOpen(event.currentTarget)}>
       <span className="ride-type-way-art">
-        <RideArt id={preset} mine={mine !== null} />
+        <RideArt id={ride} mine={mine !== null} />
       </span>
       <span className="ride-type-way-text">
         <span className="ride-type-way-label">{t("Ride type")}</span>{" "}
-        <strong>{mine ?? <PresetName id={preset} />}</strong>
+        <strong>{mine ?? <PresetName id={ride} />}</strong>
         {changed && mine === null && (
           <>
             <span className="ride-changed" aria-hidden="true">

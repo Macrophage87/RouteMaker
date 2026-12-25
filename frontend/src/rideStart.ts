@@ -12,7 +12,7 @@ import type { LonLat } from "./lib/geo.ts";
 import type { LetteredPlace } from "./lib/letteredPlaces.ts";
 import type { VehicleMark } from "./lib/nextVehicle.ts";
 import type { OnBoardPath } from "./lib/onBoard.ts";
-import type { planAfterEnd } from "./lib/navigate.ts";
+import type { planAfterEnd } from "./lib/replanning.ts";
 import type { LegFocus } from "./lib/legFocus.ts";
 import { Voice, toVoice, type RidePrefs } from "./lib/rideOutput.ts";
 import { askCompass } from "./lib/compassHeading.ts";
@@ -36,7 +36,7 @@ export const RUN_STARTED = t("Run started.");
 /** How long after the start its note (startNote) is said: after "Ride started.". */
 export const START_NOTE_MS = 1_500;
 
-/** What End ride leaves behind (lib/navigate.ts planAfterEnd): the plan from here, or as it was. */
+/** What End ride leaves behind (lib/replanning.ts planAfterEnd): the plan from here, or as it was. */
 export type EndedPlan = ReturnType<typeof planAfterEnd>;
 /** The ride as it stood at End ride, after its re-plans (RideMode `onEnd`): what Keep riding carries on with. */
 export interface EndedRiding {
@@ -48,7 +48,7 @@ export interface EndedRiding {
 }
 /** Said as the ride ends, by the voice and the page's polite region; the figures are on the summary card. */
 export const RIDE_ENDED_SAID = t("Ride ended.");
-/** Shown and said with the ride's summary in Plan where End ride came part way (lib/navigate.ts planAfterEnd): the plan now starts where the rider is. */
+/** Shown and said with the ride's summary in Plan where End ride came part way (lib/replanning.ts planAfterEnd): the plan now starts where the rider is. */
 export const RIDE_ENDED_FROM_HERE_NOTE = t("The route now starts where you are.");
 /** Part way in Plan with no recent location: the plan keeps its start, and the rider is told. */
 export const RIDE_ENDED_NO_FIX_NOTE = t("Route start unchanged.");
