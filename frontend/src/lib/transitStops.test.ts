@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {
   BUS_ICON,
   BUS_STOPS,
+  BUS_UNDER,
   COMMUTER_BUS_ICON,
   COMMUTER_STOPS,
   COMMUTER_TILE,
@@ -41,9 +42,11 @@ const BUS_AT_UNION: MapStop = { system: "Metrobus", name: "Union Station", lon: 
 test("rail stations from mid zoom and bus stops close in, the box snapped so a pan back is the browser's cache", () => {
   assert.equal(stopsBox(-80.1, 40.3, -79.9, 40.5, 9.9), null);
   assert.equal(stopsBox(-80.1, 40.3, -79.9, 40.5, 12), "w=-81&s=40&e=-79&n=41&zoom=10");
-  assert.equal(stopsBox(-80.012, 40.431, -79.998, 40.441, 15.5), "w=-80.05&s=40.4&e=-79.95&n=40.45&zoom=15");
+  assert.equal(stopsBox(-80.012, 40.431, -79.998, 40.441, 16.5), "w=-80.05&s=40.4&e=-79.95&n=40.45&zoom=16");
   // Moved a little: the same box.
-  assert.equal(stopsBox(-80.011, 40.432, -79.999, 40.44, 16), stopsBox(-80.012, 40.431, -79.998, 40.441, 15.5));
+  assert.equal(stopsBox(-80.011, 40.432, -79.999, 40.44, 16), stopsBox(-80.012, 40.431, -79.998, 40.441, 16.5));
+  // No bus stops before 16 (the owner, 2026-12-24; 15 until then).
+  assert.match(stopsBox(-80.012, 40.431, -79.998, 40.441, 15.9)!, /zoom=10$/);
 });
 
 test("a view wider than the server answers (a wide screen, a pitched map) asks for the widest box, centred on it", () => {
@@ -54,9 +57,9 @@ test("a view wider than the server answers (a wide screen, a pitched map) asks f
   // Rail: 9 degrees wide at zoom 10 is capped at 6, round the view's middle.
   assert.equal(stopsBox(-84.5, 38.2, -75.5, 39.8, 10), "w=-83&s=38&e=-77&n=40&zoom=10");
   // Bus: a pitched view reaching far off, capped at 0.3 each way.
-  const bus = stopsBox(-77.4, 38.7, -76.6, 39.1, 15)!;
+  const bus = stopsBox(-77.4, 38.7, -76.6, 39.1, 16)!;
   assert.deepEqual(spans(bus), [0.3, 0.3]);
-  assert.equal(bus, "w=-77.15&s=38.75&e=-76.85&n=39.05&zoom=15");
+  assert.equal(bus, "w=-77.15&s=38.75&e=-76.85&n=39.05&zoom=16");
 });
 
 test("a station the map already draws keeps its own card; a bus stop beside it is still drawn", () => {
@@ -175,7 +178,18 @@ test("the layer asks for its box, draws the answer, and opens a stop's card by i
   map.bounds = [-80.01, 40.43, -80.0, 40.44];
   stops.sync();
   await settle();
-  assert.equal(asked[1], "/api/transit/stops?w=-80.05&s=40.4&e=-80&n=40.45&zoom=15");
+  assert.equal(asked[1], "/api/transit/stops?w=-80.05&s=40.4&e=-80&n=40.45&zoom=16");
+});
+
+test("the bus signs go under the base map's names, the stations under the route", () => {
+  // The owner, 2026-12-24: a bus sign no longer covers a street's or a park's name.
+  const { map } = standIn(16, [-80.01, 40.43, -80.0, 40.44]);
+  for (const id of [BUS_UNDER, "route-casing"]) map.addLayer({ id });
+  const under = new Map<string, string | undefined>();
+  const add = map.addLayer;
+  map.addLayer = (layer: { id: string }, before?: string) => (under.set(layer.id, before), add(layer));
+  attachTransitStops(map, { rail: () => ({ metro: true, marc: true }), stations: [], pixelRatio: 1, fetchImpl: async () => new Response("{}", { status: 503 }) });
+  assert.deepEqual([...under], [[BUS_STOPS, BUS_UNDER], [COMMUTER_STOPS, BUS_UNDER], [RAIL_STOPS, "route-casing"], [STOP_NAMES, "route-casing"]]);
 });
 
 test("a T station's lines' colours draw its diamond, made once, and its card has them; the map flipped dark redraws it", async () => {
@@ -388,7 +402,10 @@ test("a commuter bus stop is its own colour and shows, with its name, only fully
   const commuter: MapStop = { system: "Commuter Bus", name: "Park and Ride", lon: -76.8, lat: 39.0, bus: true, commuter: true, bike: "no" };
   const [localP, commuterP] = stopFeatures([local, commuter], []).data.features.map((f) => f.properties);
   // The plain bus from street zoom; the commuter one only at the map's closest zoom, faded as any stop a bike may not board.
-  assert.equal(await kept(BUS_STOPS, localP, 15), true);
+  assert.equal(await kept(BUS_STOPS, localP, 15.9), false);
+  assert.equal(await kept(BUS_STOPS, localP, 16), true);
+  // No smaller at 16 than it was there before.
+  assert.ok(Number(await evaluated(BUS_STOPS, "layout", "icon-size", localP, 16)) > 0.93);
   assert.equal(await kept(BUS_STOPS, commuterP, MAP_MAX_ZOOM), false);
   assert.equal(await kept(COMMUTER_STOPS, commuterP, MAP_MAX_ZOOM - 0.5), false);
   assert.equal(await kept(COMMUTER_STOPS, commuterP, MAP_MAX_ZOOM), true);

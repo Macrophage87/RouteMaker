@@ -10,20 +10,14 @@ import {
   REPLAN_FAILED,
   REPLAN_FOUND,
   REPLAN_UTURN,
-  REPLAN_REACH_FACTOR,
-  VIA_SKIP_EXTRA_S,
   cueSpoken,
-  replanFromM,
   replanKept,
   replanTold,
   rideModel,
-  skippableVia,
-  VIA_SKIP_AUTO_EXTRA_S,
-  viaSkipLimitS,
   stopsAhead,
-  viaSkipWorth,
   viaSkippedNote,
 } from "./navigate.ts";
+import { REPLAN_REACH_FACTOR, VIA_SKIP_EXTRA_S, replanFromM, skippableVia, VIA_SKIP_AUTO_EXTRA_S, viaSkipLimitS, viaSkipWorth } from "./replanning.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
 import { keptPlanKey } from "./offlineRoutes.ts";
 import { startDials } from "./dials.ts";
@@ -44,8 +38,6 @@ import {
   stopNames,
 } from "./pointKinds.ts";
 import {
-  RESTART_AUTO_M,
-  RESTART_AUTO_SAID,
   detourButtonName,
   insteadName,
   markDoneJumps,
@@ -340,7 +332,7 @@ test("a stop added by search keeps the place's name; a loop's last stop keeps it
   assert.match(app, /if \(choice === "via"\) VIA_MARKS\.named\(p, name\);/);
   const panel = src("../GpxPanel.tsx");
   assert.match(panel, /stopNames\(routedPoints, VIA_MARKS\.nameOf, VIA_MARKS\.isVia, loop\)/);
-  assert.equal(panel.match(/VIA_MARKS\.isVia, route\.loop != null\)/g)?.length, 3);
+  // The courses and cue sheets name them too: rendered in src/GpxPanel.test.tsx.
   const ride = src("../RideMode.tsx");
   assert.equal(ride.match(/VIA_MARKS\.isVia, plan\.current\.loop\)/g)?.length, 2);
   // A route everyone shares offers no Skip or Instead, so its Detour button does not name them.
@@ -376,19 +368,6 @@ test("restarting part way lists every stop, the ones behind ticked; none behind 
   assert.equal(restartUnchanged(stops!, new Set()), false);
   assert.equal(restartReplanSaid(stops!, new Set()), "Finding a route back to Stop 1, Union Market.");
   assert.equal(restartReplanSaid(stops!, new Set([1, 3])), "Finding a new route for the stops left.");
-});
-
-test("Already done? left unanswered closes with the stops as marked once the rider has ridden 200 m on, and says so", () => {
-  assert.equal(RESTART_AUTO_M, 200);
-  assert.equal(RESTART_AUTO_SAID, "Continuing with the stops as marked.");
-  const ride = src("../RideMode.tsx");
-  assert.match(ride, /restartOpen\.current = true;\s*restartAt\.current = fix\.point;\s*setRestart\(named\);/);
-  // Checked before re-routing is weighed on the same fix, so re-routing runs again at once.
-  const onFix = ride.slice(ride.indexOf("const onFix = useCallback("));
-  assert.match(
-    onFix,
-    /if \(restartOpen\.current && askedAt && fix\.accuracyM <= POOR_FIX_M && haversineM\(fix\.point, askedAt\) >= RESTART_AUTO_M\) \{\s*restartOpen\.current = false;\s*restartAt\.current = null;\s*setRestart\(null\);\s*notify\(RESTART_AUTO_SAID\);\s*\}\s*const auto = /,
-  );
 });
 
 test("a restart's re-plan keeps the unticked stops, behind or not, and only the via points ahead", () => {

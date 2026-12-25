@@ -134,11 +134,18 @@ def test_union_station_to_dupont_circle_on_a_classic_bike() -> None:
     assert plan["start"]["bikes_available"] == 12 and plan["start"]["availability"] == "known"
     assert plan["end"]["kind"] == "dock" and plan["end"]["docks_available"] > 0
     assert plan["walk_start"] and plan["walk_end"]
-    # Walk + ride + walk, and the ride is the one planned dock to dock.
+    # Walk, take the bike, ride, return it, walk; and the ride is the one planned dock to dock.
     assert services.rides == [
         ([COLUMBUS.lon, COLUMBUS.lat], [plan["end"]["lon"], plan["end"]["lat"]])
     ]
-    assert plan["total_s"] == pytest.approx(plan["walk_s"] + plan["ride_s"], abs=0.2)
+    assert plan["total_s"] == pytest.approx(plan["walk_s"] + 90 + plan["ride_s"], abs=0.2)
+    assert plan["dock_s"] == bikeshare.TAKE_BIKE_S + bikeshare.RETURN_BIKE_S == 90
+    # The estimated options count it too: each is its walks, the ride and the docks.
+    assert len(plan["options"]) > 1
+    for option in plan["options"][1:]:
+        ride_s = option["ride_m"] / (presets.BIKESHARE_BIKES["classic"].speed_kmh / 3.6)
+        walks = option["pickup"]["walk_s"] + option["dropoff"]["walk_s"]
+        assert option["total_s"] == pytest.approx(walks + 90 + ride_s, abs=1)
     assert [s["kind"] for s in plan["steps"]] == ["walk", "ride", "walk"]
     assert plan["availability"] == "live"
 
@@ -357,15 +364,37 @@ def test_the_same_dock_at_both_ends_is_nothing_to_ride() -> None:
         run([COLUMBUS.lon + 0.0005, COLUMBUS.lat], [COLUMBUS.lon, COLUMBUS.lat + 0.0005], snap=snap)
 
 
-def test_walking_is_said_to_be_as_quick_when_it_is() -> None:
+def test_walking_is_said_to_be_as_quick_when_it_is_and_by_how_much_when_it_is_quicker() -> None:
+    walk = WalkLeg([UNION, DUPONT], 400.0, 300.0)
+    assert bikeshare._walk_note(walk, 1680.0) == (
+        "Walking the whole way, 0.2 mi (0.4 km), takes about 5 min, 23 min less than this plan."
+    )
+    assert bikeshare._walk_note(walk, 310.0) == (
+        "Walking the whole way, 0.2 mi (0.4 km) in about 5 min, is as quick as this plan."
+    )
+    assert bikeshare._walk_note(walk, 290.0) is None
     dest = [-77.0090, 38.8990]
     plan = run(UNION, dest)[0]["bikeshare"]
     assert any(
-        n.startswith("Walking the whole way,") and "is as quick as this plan" in n
+        n.startswith("Walking the whole way,") and n.endswith(" min less than this plan.")
         for n in plan["notes"]
     )
     long_plan = run(UNION, DUPONT)[0]["bikeshare"]
     assert not any(n.startswith("Walking the whole way") for n in long_plan["notes"])
+
+
+def test_the_time_at_the_docks_counts_against_walking() -> None:
+    """A ride a minute quicker than walking on paper is not, with the bike taken and returned."""
+    direct = WalkLeg([UNION, DUPONT], 1000.0, 660.0)
+    assert bikeshare._walk_note(direct, 600.0) is None
+    dest = [-77.0123, 38.8973]
+    services = FakeServices()
+    services.ride = lambda a, b: {"distance_m": 300.0, "duration_s": 260.0}
+    plan = run(UNION, dest, services=services)[0]["bikeshare"]
+    whole = services.walk(UNION, dest).duration_s
+    # Between the two: quicker without the docks' time, slower with it.
+    assert plan["walk_s"] + plan["ride_s"] < whole <= plan["total_s"]
+    assert any(n.startswith("Walking the whole way") for n in plan["notes"])
 
 
 # --- Candidates are limited and real walks are asked only for a few ---------------------------

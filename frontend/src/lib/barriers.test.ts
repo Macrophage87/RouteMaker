@@ -206,7 +206,7 @@ test("a mark's card offers Go around, except where the barrier is planned round 
   const bollard = item("bollard", { width_mapped: false });
   assert.deepEqual(barrierCard(bollard, false, true), {
     heading: "bollard (width not mapped)",
-    text: "Width not mapped: it may be too narrow for your bike.",
+    text: "It may be too narrow for your bike.",
     action: { label: "Go around", avoid: true },
   });
   assert.equal(barrierCard(item("gate"), false, true).text, "Check it fits your bike.");

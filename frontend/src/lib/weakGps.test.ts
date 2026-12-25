@@ -3,21 +3,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ESTIMATE_AFTER_MS,
-  ESTIMATE_MS,
   GPS_WEAK_MS,
-  estimateStep,
   pointAt,
   rideModel,
   startState,
   step,
-  weakNoteAfterMs,
   weighFix,
   type LonLat,
   type RideFix,
   type RideModel,
   type RideState,
 } from "./navigate.ts";
+import { ESTIMATE_AFTER_MS, ESTIMATE_MS, estimateStep, weakNoteAfterMs } from "./estimate.ts";
 import { setUnitsForTest } from "./units.ts";
 import type { DescriptionEntry, RouteResponse } from "./api.ts";
 
@@ -185,4 +182,32 @@ test("a reckoned place does not linger once nothing is reckoned", () => {
   assert.notEqual(reckoned.estM, undefined);
   assert.equal(estimateStep(model, reckoned, ESTIMATE_MS + 1_000, "full", weak).state.estM, undefined, "past the window");
   assert.equal(estimateStep(model, reckoned, 10_000, "full", { ...weak, lastSpeedMs: 0.5 }).state.estM, undefined, "slowed to a stop");
+});
+
+/** `lRoute` with B Street only 40 m long, then right (east) onto C Street: two turns said as one. */
+function jogRoute(): RouteResponse {
+  const route = lRoute();
+  route.geometry.coordinates = [at(0, 0), at(1000, 0), at(1000, 40), at(2000, 40)];
+  route.distance_m = 2040;
+  route.leg_ends = [3];
+  route.description = [
+    route.description[0],
+    { ...route.description[1], to_m: 1040 },
+    stretch(1040, 2040, "Right onto C Street.", { street: "C Street", turn: { movement: "right", onto: "C Street", control: null, severity: null } }),
+  ];
+  return route;
+}
+
+test("weak GPS through two quick turns: the second is said too, once reckoned past the first", () => {
+  const model = rideModel(jogRoute());
+  for (const lostAt of [960, 990]) {
+    let state = rideTo(model, lostAt);
+    const heard: string[] = [];
+    for (let s = 5; s <= 24; s += 1) {
+      const out = estimateStep(model, state, s * 1000, "full", weak);
+      state = out.state;
+      for (const e of out.events) heard.push(`${(state.estM ?? 0) >= 1000 ? "past" : "before"}: ${e.spoken}`);
+    }
+    assert.deepEqual(heard.filter((line) => /onto C Street/.test(line)), ["past: About here: Right now onto C Street."], `lost at ${lostAt} m: ${heard.join(" | ")}`);
+  }
 });

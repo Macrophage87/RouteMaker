@@ -25,7 +25,7 @@ resumed across that (`--resume`).
 | A DNS name | Pointing at the host **before** the first `up`, so Caddy can get a certificate. Without one, use the `:80` posture (§3) and know that Discord sign-in over plain HTTP works only on `localhost`. | §3 |
 | A Discord application | Created in the Discord Developer Portal by whoever will own it: its client id and secret, and its OAuth2 redirect set to `https://<your name>/auth/callback`. Phase 1 needs the `identify` scope only and **no bot**; the two bot variables in `.env` get generated placeholders. | §2 |
 | Your own Discord user id | The account that becomes the first instance admin. In Discord: Settings → Advanced → Developer Mode, then right-click your name → Copy User ID. | §3 |
-| The three reference inputs | `tl_2024_us_uac20.geojson` (Census TIGER/Line urban areas, converted with `ogr2ogr -f GeoJSON -t_srs EPSG:4326`), `vdot-aadt-2024.geojson` (VDOT's traffic-volume export from the Virginia Roads portal, cut to Northern Virginia: for a larger map see `docs/OPERATIONS.md`, "Traffic counts must cover the whole map") and `ddot-aadt-2024.geojson` (DDOT's AADT layer from the District's open-data portal). `docs/DEVELOPMENT.md` "Reference data" says how the counts are normalised. **Maryland is not installed in phase 1.** | §6 |
+| The three reference inputs | `tl_2024_us_uac20.geojson` (Census TIGER/Line urban areas, converted with `ogr2ogr -f GeoJSON -t_srs EPSG:4326`), `vdot-aadt-2025.geojson` (VDOT's statewide traffic counts: `docs/OPERATIONS.md`, "Traffic counts must cover the whole map", has the fetch command) and `ddot-aadt-2024.geojson` (DDOT's AADT layer from the District's open-data portal). `docs/DEVELOPMENT.md` "Reference data" says how the counts are normalised. **Maryland is not installed in phase 1.** | §6 |
 
 ## 0b. Running it on a local computer first
 
@@ -233,8 +233,8 @@ On a fresh host this is the runbook's two-phase first rebuild, and the script fo
   docker compose exec -T rebuild python3 scripts/install_reference_data.py \
       --data-root /data --extract /data/extracts/source.osm.pbf \
       --urban-areas /data/reference/inputs/tl_2024_us_uac20.geojson \
-      --volume /data/reference/inputs/vdot-aadt-2024.geojson \
-          --volume-source vdot --volume-year 2024 --aadt-property ADT \
+      --volume /data/reference/inputs/vdot-aadt-2025.geojson \
+          --volume-source vdot --volume-year 2025 --aadt-property ADT \
       --volume /data/reference/inputs/ddot-aadt-2024.geojson \
           --volume-source ddot --volume-year 2024 --aadt-property AADT
   ```

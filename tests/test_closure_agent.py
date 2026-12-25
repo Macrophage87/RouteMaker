@@ -5,6 +5,7 @@ says. Claude, the pages and the map are stand-ins here: nothing leaves the test.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -105,6 +106,43 @@ def _one_source(monkeypatch):
 def test_the_pages_words_without_its_scripts() -> None:
     html = "<div><script>x()</script><nav>Menu</nav><h2>B&amp;A Trail</h2><p>Closed  today</p>"
     assert agent.page_text(html) == "B&A Trail\nClosed today"
+
+
+def test_a_notice_commented_out_of_a_page_is_not_read() -> None:
+    # A Minnesota DNR trail page kept past closures this way (2026-12-24).
+    html = (
+        "<h2>Trail</h2><script>s = '<!--'</script><p>Open</p>"
+        "<!-- <header><p>Bridge closed until August</p> --><p>Paved</p>"
+        "<template><p>Closed: example</p></template>"
+    )
+    assert agent.page_text(html) == "Trail\nOpen\nPaved"
+
+
+@pytest.mark.parametrize(
+    ("page", "words"),
+    [
+        ("Open<!-->Bridge closed<!-- x -->", "Open Bridge closed"),  # an empty comment
+        ("Open<!--->Bridge closed<!-- x -->", "Open Bridge closed"),
+        ("Open<!-- Closed --!>Paved", "Open Paved"),
+        ("<!--[if !IE]><!-->Bridge closed<!--<![endif]-->", "Bridge closed"),
+        ("Open<!-- Closed in 2023", "Open"),  # never ended: hidden to the page's end
+    ],
+)
+def test_a_comment_ends_where_a_browser_ends_it(page: str, words: str) -> None:
+    assert agent.page_text(page) == words
+
+
+def test_an_agencys_own_reader_skips_commented_out_notices() -> None:
+    entry = (
+        '<div class="zn-alert-list-entry"><h3 class="zn-title">{}</h3>'
+        '<div class="zn-body">{}</div></div>'
+    )
+    page = entry.format("B&amp;A Trail", "Closed at Mile 5")
+    page += f"<!-- {entry.format('South Shore Trail', 'Closed in 2023')} -->"
+    source = replace(SOURCE, key="aacounty")
+    text = agent._read(source, lambda url: page, None, lambda: 0.0)
+    assert "Closed at Mile 5" in text
+    assert "South Shore" not in text
 
 
 def test_the_same_closure_keeps_its_key_whatever_the_words_round_it() -> None:
@@ -1383,7 +1421,7 @@ def test_more_alerts_than_a_page_are_read_on(monkeypatch) -> None:
 
 @db
 def test_a_new_unit_is_screened_and_asked_and_a_quiet_one_costs_nothing(
-    monkeypatch, every_area
+    monkeypatch, every_area, midday
 ) -> None:
     monkeypatch.setattr(agent, "SOURCES", tuple(agent.BY_KEY[c] for c in UNITS))
     monkeypatch.setenv("NPS_API_KEY", "test-key")
@@ -1399,7 +1437,7 @@ def test_a_new_unit_is_screened_and_asked_and_a_quiet_one_costs_nothing(
     assert len(claude.asks) == 3 and asked_about == [False, False, True], line
     assert "never read" not in line, line
 
-    # The next day Colonial's alert changes: Haiku screens it, then Opus reads it.
+    # An hour later Colonial's alert has changed: Haiku screens it, then Opus reads it.
     data = json.loads(NPS_UNITS)
     for alert in data["data"]:
         if alert["parkCode"] == "colo":

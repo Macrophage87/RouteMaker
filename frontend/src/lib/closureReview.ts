@@ -18,12 +18,15 @@ export const CLOSURE_EXTENT_LEGEND = "What is closed";
 export const CLOSURE_REASON_LABEL = "Why it is closed";
 export const CLOSURE_START_LABEL = "First day";
 export const CLOSURE_END_LABEL = "Last day";
-export const CLOSURE_END_HELP = "Leave it empty if no end is known: it then stays until a reviewer ends it.";
+export const CLOSURE_END_HELP = "Not known? Leave it empty: closed until a reviewer ends it.";
 export const CLOSURE_URL_LABEL = "Source link (optional)";
 export const CLOSURE_SEND = "Confirm closure";
 export const CLOSURE_REASON_MAX = 500;
-export const CLOSURE_NOTE =
-  "Riders see the reason on their routes, credited to the source link’s site, or “Confirmed by a RouteMaker reviewer” without one. New plans route round it within a minute.";
+export const CLOSURE_NOTE: readonly string[] = [
+  "Riders see the reason and the source link’s site.",
+  "With no link: “Confirmed by a RouteMaker reviewer”.",
+  "New plans go round it within a minute.",
+];
 export const CLOSURES_HEADING = "Closures";
 
 export interface ReviewedClosure {

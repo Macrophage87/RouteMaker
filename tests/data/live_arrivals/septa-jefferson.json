@@ -1,0 +1,114 @@
+{
+ "Jefferson Station Departures: December 24, 2026, 5:54 pm": [
+  {
+   "Northbound": [
+    {
+     "direction": "N",
+     "path": "R2N",
+     "train_id": "3218",
+     "origin": "Suburban Station",
+     "destination": "Norristown",
+     "line": "Manayunk/Norristown",
+     "status": "1 min",
+     "service_type": "LOCAL",
+     "next_station": "Suburban Station",
+     "sched_time": "2026-12-24 13:01:00.000",
+     "depart_time": "2026-12-24 13:02:00.000",
+     "track": "1",
+     "track_change": null,
+     "platform": "A",
+     "platform_change": null
+    },
+    {
+     "direction": "N",
+     "path": "R4N",
+     "train_id": "432",
+     "origin": "Penn Medical Station",
+     "destination": "Warminster",
+     "line": "Warminster",
+     "status": "3 min",
+     "service_type": "LOCAL",
+     "next_station": "Penn Medical Station",
+     "sched_time": "2026-12-24 13:09:00.000",
+     "depart_time": "2026-12-24 13:10:00.000",
+     "track": "2",
+     "track_change": null,
+     "platform": "A",
+     "platform_change": null
+    },
+    {
+     "direction": "N",
+     "path": "R3/5N",
+     "train_id": "3532",
+     "origin": "Gladstone",
+     "destination": "Doylestown",
+     "line": "Media/Wawa",
+     "status": "1 min",
+     "service_type": "LOCAL",
+     "next_station": "Gladstone",
+     "sched_time": "2026-12-24 13:22:00.000",
+     "depart_time": "2026-12-24 13:23:00.000",
+     "track": "1",
+     "track_change": null,
+     "platform": "B",
+     "platform_change": null
+    },
+    {
+     "direction": "N",
+     "path": "R3N",
+     "train_id": "6324",
+     "origin": "Gray 30th Street",
+     "destination": "West Trenton",
+     "line": "West Trenton",
+     "status": "On Time",
+     "service_type": "LOCAL",
+     "next_station": null,
+     "sched_time": "2026-12-24 13:32:00.000",
+     "depart_time": "2026-12-24 13:33:00.000",
+     "track": "2",
+     "track_change": null,
+     "platform": "A",
+     "platform_change": null
+    }
+   ]
+  },
+  {
+   "Southbound": [
+    {
+     "direction": "S",
+     "path": "R2S",
+     "train_id": "2393",
+     "origin": "Elm St",
+     "destination": "Penn Medicine",
+     "line": "Manayunk/Norristown",
+     "status": "6 min",
+     "service_type": "LOCAL",
+     "next_station": "East Falls",
+     "sched_time": "2026-12-24 13:03:00.000",
+     "depart_time": "2026-12-24 13:04:00.000",
+     "track": "4",
+     "track_change": null,
+     "platform": "A",
+     "platform_change": null
+    },
+    {
+     "direction": "S",
+     "path": "R3/2S",
+     "train_id": "3291",
+     "origin": "West Trenton",
+     "destination": "Marcus Hook",
+     "line": "West Trenton",
+     "status": "2 min",
+     "service_type": "LOCAL",
+     "next_station": "Melrose Park",
+     "sched_time": "2026-12-24 13:12:00.000",
+     "depart_time": "2026-12-24 13:13:00.000",
+     "track": "3",
+     "track_change": null,
+     "platform": "A",
+     "platform_change": null
+    }
+   ]
+  }
+ ]
+}

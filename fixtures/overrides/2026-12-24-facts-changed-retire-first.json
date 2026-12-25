@@ -1,0 +1,1027 @@
+{
+ "version": 1,
+ "decided": "2026-12-24",
+ "decided_by": "the deployment owner",
+ "status": "For a fresh host only: load before 2026-12-24-facts-changed-rerate.json. Withdraws 70 rows, adds none. Not needed on the PC.",
+ "annotations": "On these 70 ways the PC's database held a different older row from the one the earlier files here leave on a fresh host. The re-rate file, made from the PC's rows, retires the PC's. This file retires the other one, so the loader does not refuse the re-rate. The loader takes one retire per way per file, so it has its own file.",
+ "rows": [],
+ "retire": [
+  {
+   "kind": "stress",
+   "osm_way_id": 15449008,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-va-r21470-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Rural secondary (SR 607), posted 55, 1,400 to 1,600 cars a day, no bike lane or shoulder data: fast traffic at modest volume.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15492732,
+   "value": {
+    "tier": 1,
+    "half": true,
+    "adjustment_id": "rerate-va-r30786-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Albrough Boulevard, residential, 1.3 mi, about 200 homes per sq mi, no count or speed. area street.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15492753,
+   "value": {
+    "tier": 1,
+    "half": true,
+    "adjustment_id": "rerate-va-f05899-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "21 rural residential streets (3.1 mi, e.g. Brooks Drive), no speed or count: quiet.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15493044,
+   "value": {
+    "tier": 1,
+    "half": true,
+    "adjustment_id": "rerate-va-f05901-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "35 rural residential streets (6.8 mi, e.g. Shorewood Drive), no speed or count: quiet.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 15493236,
+   "value": {
+    "tier": 1,
+    "half": true,
+    "adjustment_id": "rerate-va-r30829-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Forest Grove Road, 1.0 mi residential in the country, 260 cars a day, no shoulder noted. Low traffic, unknown speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19953761,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-va-r10360-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "SR 761 rural secondary, 4.3 miles, no count or speed; sparse homes nearby but a classified through road.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19953828,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-r10383-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Residential-tagged SR 660 section, 1.6 mi, no count, 26 homes/sq mi: country road probably carrying light traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19954026,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-r10359-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "SR 617 Old Chapel Rd, 2.2 mi country tertiary, no count; adjoining part of the route counts only about 40 a day.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19954834,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r10398-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Tertiary SR 652, 1 mi, no count or speed: collector-class country road, moderate traffic expected.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19955148,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r10371-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "SR 620 Pyletown Rd, 3.1 mi country collector, no count or speed; some through traffic at country speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19955161,
+   "value": {
+    "tier": 1,
+    "half": true,
+    "adjustment_id": "rerate-va-r10308-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "SR 659 residential-tagged road, very low home density, no count; light rural traffic expected.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19956322,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-r10353-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "SR 626 Nelson Rd, 1.7 mi country unclassified road, no count; minor traffic at country speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19956410,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-va-r10385-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Secondary SR 657, 6 mi, no count or speed, link between towns and routes in the country: expected steady, fast traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19967778,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r10702-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Rural collector SR 629 Settle School Road, 3.5 miles, no count or speed, homes on large lots: likely light traffic at rural speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19968260,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-r10765-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Rural SR 736 Willis Ford Road, one lane each way, unlit, no count or speed: minor country road with light traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19968347,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r10484-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Cherry Hill Road (SR 638), 2.2 mi country collector, no count or speed; the same route carries about 1,200 a day elsewhere.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19968354,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-f04095-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "148 rural residential roads (31 mi) incl. Clair Manor Drive, low density, no count: farm and subdivision lanes.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19968471,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r10724-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Rural collector SR 633 Stonehouse Mountain Road, 2.5 miles, one lane each way, no count or speed: light through traffic at rural speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19968651,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-va-r10676-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Rural secondary SR 615, 5.8 miles, one lane each way (tag says 2), no count or speed, no sidewalk: likely moderate through traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19969030,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r10656-1",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Same SR 692 with no speed or count, country, low density: moderate guess, likely like the posted-45 stretch.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19969748,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-f04095-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "148 rural residential roads (31 mi) incl. Clair Manor Drive, low density, no count: farm and subdivision lanes.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19969904,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r10565-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Homeland Road (SR 627), 2 mi country collector, one lane each way, no count or speed, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19971468,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-va-r10575-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "US 15 rural primary, 7.69 mi, posted 55, one lane each way, no count or shoulder info, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19971657,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-r10556-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Gravel SR 628, 2.75 mi, no count, low home density, loose surface; likely light traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19972998,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-f04095-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "148 rural residential roads (31 mi) incl. Clair Manor Drive, low density, no count: farm and subdivision lanes.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 19973065,
+   "value": {
+    "tier": 1,
+    "half": true,
+    "adjustment_id": "rerate-va-r10740-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Rural SR 647, 5.2 miles, only about 50 cars a day, unlit and no sidewalk: very quiet country road.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20001447,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-va-r30766-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Two-lane SR 638 tertiary posted 45 mph, no count, no shoulder noted. Country collector with fast traffic and no bike space.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20002601,
+   "value": {
+    "tier": 1,
+    "half": true,
+    "adjustment_id": "rerate-va-r20485-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Gravel SR 726, 4.5 miles, no count and sparse homes: likely quiet but unpaved.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20033700,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r21181-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "SR 672 rural collector 3.3 mi, no count; judged from tertiary class as modest traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20036828,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-r21183-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Unpaved SR 668 country road, no count; gravel, judged quiet.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20040537,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-r21184-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "SR 667 country residential road 2.3 mi, no count; judged quiet but it may link roads.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20202248,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-r10618-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Rural SR 652, 3.46 mi, about 310 cars a day, no facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20202350,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r10762-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Rural collector SR 603 White Shop Road, 3.3 miles, no count, speed or shoulder data: light through traffic at rural speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20202673,
+   "value": {
+    "tier": 4,
+    "half": true,
+    "adjustment_id": "rerate-va-r10577-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "James Monroe Highway (US 29), divided expressway, posted 60, 2 lanes each way, no count but a main through route.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20391175,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r24244-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Brick Church Road (SR 631), 2.3 mi rural collector, no count or shoulder: likely a few hundred to a thousand cars a day.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20392418,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r24302-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Mt Sharon Road (SR 600), 3 mi rural collector, no count, trucks to destinations only: light to moderate traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20393071,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-f05204-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "362 Orange County country residential roads, 108 mi, no speed or count; mostly dead-end lanes, a few State Route links.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20398575,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r24282-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Lahore Road (SR 629), 8 mi two-lane rural collector, no count, no shoulder: likely light-moderate traffic at country speeds.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20439823,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r27624-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Battle Mountain Road (SR 640), 3.7 mi paved rural collector, no count or speed, no shoulder data: light but fast country traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20443011,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-r27626-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Grimsley Road (SR 638), 2.5 mi of gravel in the country, no count: slow surface, very light traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20443672,
+   "value": {
+    "tier": 1,
+    "half": true,
+    "adjustment_id": "rerate-va-f05547-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "94 rural residential lanes, 27.13 mi, Lost Acres Road and Quail Call Lane, density 100 or less; mostly dead-end driveways, no count or speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20443887,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-va-r27639-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Rural state-route secondary (SR 642), 2 lanes, no count, speed or shoulder data. Likely links villages with moderate through traffic but rural volumes.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20444057,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-f05551-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Forest Grove Road and Jericho Road, three roads, 1.1 mi, rural unclassified, no speed, count or density; may link places, so I start at 2.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20523426,
+   "value": {
+    "tier": 1,
+    "adjustment_id": "rerate-va-f05650-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "60 streets, 10 mi incl. Sunlight Mountain Road, Mulberry Drive; posted 25 mph, one lane each way, no count; area streets and courts.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20529005,
+   "value": {
+    "tier": 1,
+    "adjustment_id": "rerate-va-f05711-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "South Oaks Avenue, Wilmore Lane, Selby Court: seven streets, 1.14 mi, no speed or count; minor streets.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20530070,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r28692-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Rural tertiary SR 649 posted 35 mph, 1.7 mi with no count; sibling stretch carries 780 a day, so judged as a quiet country collector.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20531446,
+   "value": {
+    "tier": 1,
+    "half": true,
+    "adjustment_id": "rerate-va-r28298-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Lancaster Ring Road, 1.8 mi residential loop, posted 25 mph, about 710 cars a day, one lane each way: light traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 20555633,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r30762-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Blue Mountain Rd (SR 638), 5 mi winding mountain road posted 35, no count; serves a hillside area.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 88910117,
+   "value": {
+    "tier": 1,
+    "adjustment_id": "rerate-va-r28747-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Residential drive posted 25 mph, 980 cars a day, one lane each way, no bike lane.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 195774483,
+   "value": {
+    "tier": 4,
+    "half": true,
+    "adjustment_id": "rerate-va-r10316-1",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Same VA 7 expressway, posted 55 mph, two lanes each way, no count here but the same road carries 26,000 a day nearby.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 201183349,
+   "value": {
+    "tier": 4,
+    "half": true,
+    "adjustment_id": "rerate-va-r28294-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Lake Anna Parkway (VA 208), expressway-tagged divided road, 2 lanes each way, posted 50 mph, no count, no bike facility: rural expressway.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 244609883,
+   "value": {
+    "tier": 4,
+    "half": true,
+    "adjustment_id": "rerate-va-r10326-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "US 17/50 rural expressway, posted 55 mph, two lanes each way, no count on this stretch; busy sections nearby run 18,000 a day.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 244610337,
+   "value": {
+    "tier": 4,
+    "half": true,
+    "adjustment_id": "rerate-va-r10326-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "US 17/50 rural expressway, posted 55 mph, two lanes each way, no count on this stretch; busy sections nearby run 18,000 a day.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 244619622,
+   "value": {
+    "tier": 3,
+    "half": true,
+    "adjustment_id": "rerate-va-r10341-2",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Short piece of US 340, posted 45 mph, no count; takes the level of the adjoining 11,000-a-day section.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 296125996,
+   "value": {
+    "tier": 4,
+    "half": true,
+    "adjustment_id": "rerate-va-r10316-1",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Same VA 7 expressway, posted 55 mph, two lanes each way, no count here but the same road carries 26,000 a day nearby.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 317877637,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-va-r10717-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "US 522 rural primary, two lanes, 55 mph posted, no count or shoulder data: fast through traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 463816475,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-f04095-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "148 rural residential roads (31 mi) incl. Clair Manor Drive, low density, no count: farm and subdivision lanes.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 664839818,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-va-r27625-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Crest Hill Road (SR 647) rural secondary, 3.5 miles, no count; between collector and secondary traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 684520943,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-f04098-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "43 unpaved rural residential lanes (11.6 mi), very low density, no count: gravel, slow, little traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 829977948,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r30768-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Howellsville Rd (SR 638), 0.6 mi country collector, no count or speed; rural through road.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 833375876,
+   "value": {
+    "tier": 4,
+    "half": true,
+    "adjustment_id": "rerate-va-r10577-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "James Monroe Highway (US 29), divided expressway, posted 60, 2 lanes each way, no count but a main through route.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 833375877,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r10624-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Country collector SR 719 Mountain Run Lake Road, no count or speed, two-lane, reaches a lake park: likely light but fast-moving rural traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 888015103,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-va-r10246-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "VA 2 primary in the country, posted 55 mph, two lanes total, no shoulder tagged, no count: fast through road with trucks likely.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 894483441,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-r27631-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "North Poes Road (SR 637), 4.9 mi unpaved country road, no count: slow surface, little traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 925792324,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-va-r10374-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Secondary SR 624 in sparse country (20 homes/sq mi), 1.8 mi, no count or speed: a through road, but likely modest traffic.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 925792325,
+   "value": {
+    "tier": 2,
+    "adjustment_id": "rerate-va-f04064-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "269 rural residential lanes (56 mi) in Clarke County, very low density, no count: mostly dead-end lanes serving farms and homes.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1020639516,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r10541-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Gibson Mill Road (SR 641), 2.2 mi country collector, no count or speed, two lanes, no bike facility.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1203926567,
+   "value": {
+    "tier": 2,
+    "half": true,
+    "adjustment_id": "rerate-va-r10345-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "SR 723 Millwood Rd, 3.9 mi country collector linking Millwood and nearby villages, trucks barred, no count or speed.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1313805750,
+   "value": {
+    "tier": 3,
+    "adjustment_id": "rerate-va-r10522-0",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "SR 729 rural secondary, 8.6 miles, no count, no bike lane. Secondary class suggests through traffic, but the country setting may mean modest volume.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  },
+  {
+   "kind": "stress",
+   "osm_way_id": 1561868703,
+   "value": {
+    "tier": 4,
+    "adjustment_id": "rerate-md-r03027-2",
+    "category": "other",
+    "annotation_status": "approved",
+    "public_note": "Harford Rd (MD 147), one-way single lane, posted 30, no count; neighbors carry 12,000 to 25,000.",
+    "visibility": "public",
+    "display": "map"
+   },
+   "reason": "Rated again in 2026-12-24-facts-changed-rerate.json."
+  }
+ ]
+}

@@ -37,6 +37,6 @@ test("one of each in Plan: Undo and Redo on the bar, Clear the bar's trash, Rout
   assert.match(app, /data-history="undo" onClick=\{undo\} aria-label=\{t\("Undo"\)\} title=\{t\("Undo"\)\} aria-keyshortcuts="Control\+Z Meta\+Z"/);
   assert.match(app, /historyHere: !narrow && !planFirst,/);
   assert.doesNotMatch(app, /onClear=\{clearPlan\}/);
-  assert.match(app, /className="secondary plan-bar-route plan-bar-start" onClick=\{startRideChecked\}/);
+  assert.match(app, /className="secondary plan-bar-route plan-bar-start" onClick=\{pressStart\}/);
   assert.doesNotMatch(read("../RouteDescription.tsx"), /rideAction/);
 });

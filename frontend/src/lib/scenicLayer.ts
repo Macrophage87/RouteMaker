@@ -19,14 +19,14 @@
  * changes a route or a stress rating. Written with createElement so a test renders it.
  */
 import { createElement as h, type ReactElement } from "react";
-import { FACILITIES, STRESS_TILE_LAYER, accessibilityOn, casingWidth, currentTiers, railWidth } from "../stressStyle.js";
+import { FACILITIES, STRESS_TILE_LAYER, accessibilityOn, casingWidth, closeIn, currentTiers, railWidth } from "../stressStyle.js";
 import { LayerSection } from "./layerSection.ts";
 import { withDarkPaint } from "./darkPaint.ts";
 import type { SightPlace } from "./places.ts";
 
 export const SCENIC_LABEL = "Scenic";
 /** Read on every focus, so one short line. */
-export const SCENIC_HINT = "Rustic roads, scenic byways, the East Coast Greenway, US Bicycle Routes, covered bridges and viewpoints. Tap a road for its name.";
+export const SCENIC_HINT = "Scenic roads, long bike routes, covered bridges and viewpoints. Tap a road for its name.";
 export const SCENIC_NO_STRESS = "Scenic roads need the stress map, unavailable for now.";
 export const SCENIC_NO_PLACES = "Covered bridges and viewpoints are unavailable for now.";
 /** Places to see's file ships empty until the build host fills it (amenity-data/README.md), as PLACES_NONE says. */
@@ -36,7 +36,7 @@ export const SCENIC_PREF_KEY = "routemaker.scenicLayer";
 /**
  * The casing's teal: not a stress colour in any palette, not a facility rail's violet, not the route's blue nor a
  * mountain-bike level's colour (scenicLayer.test.ts). 5.47:1 on the base map's white roads and the bridges' label
- * halo, and 3:1 or more on every surface of the light base map (the lowest, scrub's green, 3.20:1; park 3.23:1).
+ * halo, and 3:1 or more on every surface of the light base map (the lowest, the water, 3.20:1; park 3.31:1).
  */
 export const SCENIC_COLOUR = "#0f766e";
 export const SCENIC_LINE_PX = 1.5;
@@ -66,7 +66,7 @@ export function scenicCasingLayer(sourceId = "stress", tiers = currentTiers(), s
     "source-layer": STRESS_TILE_LAYER,
     filter: SCENIC_FILTER,
     layout: { "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": SCENIC_COLOUR, "line-width": strong ? SCENIC_STRONG_LINE_PX : SCENIC_LINE_PX, "line-gap-width": scenicGap(tiers, strong) },
+    paint: { "line-color": SCENIC_COLOUR, "line-width": strong ? SCENIC_STRONG_LINE_PX : SCENIC_LINE_PX, "line-gap-width": closeIn(scenicGap(tiers, strong)) },
   });
 }
 
@@ -196,26 +196,29 @@ export function ScenicSection({ on, onChange, status = "", drawn = on }: { on: b
   );
 }
 
-export const SCENIC_LEGEND_TEXT =
-  "Scenic: thin teal lines either side of a rustic road, a scenic byway, the East Coast Greenway or a US Bicycle Route " +
-  "(the stress color stays inside); solid teal dots for covered bridges, named, and teal rings for viewpoints. The road panel names each.";
+export const SCENIC_LEGEND = ["Rustic road, scenic byway, East Coast Greenway or US Bicycle Route", "Covered bridge", "Viewpoint"] as const;
 
-/** The legend's one entry: the casing round a road's line, and the words. */
+/** The legend: the casing round a road's line, the bridges' dot and the viewpoints' ring. */
 export function ScenicLegend(): ReactElement {
+  const pictures = [
+    [
+      h("line", { key: 1, x1: 1, y1: 2, x2: 23, y2: 2, stroke: SCENIC_COLOUR, strokeWidth: SCENIC_LINE_PX }),
+      h("line", { key: 2, x1: 1, y1: 6, x2: 23, y2: 6, stroke: "#9aa0a6", strokeWidth: 4 }),
+      h("line", { key: 3, x1: 1, y1: 10, x2: 23, y2: 10, stroke: SCENIC_COLOUR, strokeWidth: SCENIC_LINE_PX }),
+    ],
+    h("circle", { cx: 12, cy: 6, r: 5, fill: SCENIC_COLOUR }),
+    h("circle", { cx: 12, cy: 6, r: 4, fill: "#ffffff", stroke: SCENIC_COLOUR, strokeWidth: 2 }),
+  ];
   return h(
     "ul",
     { className: "legend scenic-legend", "aria-label": "Scenic legend" },
-    h(
-      "li",
-      { key: "scenic" },
+    ...SCENIC_LEGEND.map((words, i) =>
       h(
-        "svg",
-        { width: 24, height: 12, "aria-hidden": "true", className: "scenic-swatch", viewBox: "0 0 24 12" },
-        h("line", { x1: 1, y1: 2, x2: 23, y2: 2, stroke: SCENIC_COLOUR, strokeWidth: SCENIC_LINE_PX }),
-        h("line", { x1: 1, y1: 6, x2: 23, y2: 6, stroke: "#9aa0a6", strokeWidth: 4 }),
-        h("line", { x1: 1, y1: 10, x2: 23, y2: 10, stroke: SCENIC_COLOUR, strokeWidth: SCENIC_LINE_PX }),
+        "li",
+        { key: words },
+        h("svg", { width: 24, height: 12, "aria-hidden": "true", className: "scenic-swatch", viewBox: "0 0 24 12" }, pictures[i]),
+        h("span", { className: "stress-label" }, words),
       ),
-      h("span", { className: "stress-label" }, SCENIC_LEGEND_TEXT),
     ),
   );
 }

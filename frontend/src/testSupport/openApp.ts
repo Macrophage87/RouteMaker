@@ -20,6 +20,8 @@ export interface Page extends Screen {
   asked: { path: string; body: any }[];
   /** The map made (fakeMap.mjs). */
   map: any;
+  /** The map has loaded: done as the page opens, unless opened with `mapLate`. */
+  loadMap(): Promise<void>;
   /** Lets the page run for a while: its requests are answered and its timers fire. */
   wait(ms?: number): Promise<void>;
   /** Lets it run until `look` finds something, and returns that; fails after 10 seconds. */
@@ -46,8 +48,11 @@ HTMLAnchorElement.prototype.click = function () {
 
 let opened = 0;
 
-/** `stored`: what an earlier visit kept on the device. `mode`: the tab's own view, Go or Plan (else the page chooses). */
-export async function openApp({ hash = "", stored = {}, mode, answer }: { hash?: string; stored?: Record<string, string>; mode?: "go" | "plan"; answer: Answer }): Promise<Page> {
+/**
+ * `stored`: what an earlier visit kept on the device. `mode`: the tab's own view, Go or Plan (else the page chooses).
+ * `mapLate`: a map slow to load, there only at `loadMap`.
+ */
+export async function openApp({ hash = "", stored = {}, mode, mapLate = false, answer }: { hash?: string; stored?: Record<string, string>; mode?: "go" | "plan"; mapLate?: boolean; answer: Answer }): Promise<Page> {
   const { act } = await import("react");
   localStorage.clear();
   sessionStorage.clear();
@@ -70,8 +75,11 @@ export async function openApp({ hash = "", stored = {}, mode, answer }: { hash?:
   const { maps } = await import("./fakeMap.mjs" as string);
   const map = maps[maps.length - 1];
   const wait = (ms = 50) => act(async () => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  await act(async () => map.fire("load"));
-  await wait();
+  const loadMap = async () => {
+    await act(async () => map.fire("load"));
+    await wait();
+  };
+  if (!mapLate) await loadMap();
   const until: Page["until"] = async (look) => {
     for (let waited = 0; waited < 10_000; waited += 50) {
       const found = await look();
@@ -91,7 +99,7 @@ export async function openApp({ hash = "", stored = {}, mode, answer }: { hash?:
       for (const key of Object.keys(el)) if (key.startsWith("__react")) delete (el as any)[key];
     }
   };
-  return Object.assign(screen, { asked, map, wait, until, unmount });
+  return Object.assign(screen, { asked, map, loadMap, wait, until, unmount });
 }
 
 /** Plan on a phone with a route drawn: opens the points on the ride card (app/RideCard.tsx) where they are folded. */

@@ -30,7 +30,7 @@ export const STOPPED_SAID = t("Stopped comparing.");
 export const SAME_AS_KEPT = t("Route kept. Change the plan to compare.");
 
 /** The plan changed with a route kept: the kept one is dashed on the map until the plan is routed. */
-export const EDITED_KEPT_HINT = t("Update the route to compare it with the kept one (dashed).");
+export const EDITED_KEPT_HINT = t("Update route to compare with the dashed one.");
 
 /** Below this a length reads as 0.0 mi, and below this a wait is not worth a row (as candidates.ts). */
 const SAID_M = 80;

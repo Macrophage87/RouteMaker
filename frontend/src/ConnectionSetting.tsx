@@ -5,6 +5,7 @@
  * itself and says what happened.
  */
 import { useEffect, useState } from "react";
+import { InfoLines } from "./SettingRow.tsx";
 import * as garminLink from "./lib/garminLink.ts";
 import * as wahooLink from "./lib/wahooLink.ts";
 import { t } from "./lib/i18n.ts";
@@ -12,7 +13,7 @@ import { t } from "./lib/i18n.ts";
 /** What one service's line needs: its words, where Connect goes, and its two requests. */
 interface Service {
   label: string;
-  help: string;
+  help: readonly string[];
   connectPath: string;
   disconnectAsk: string;
   disconnected: string;
@@ -105,7 +106,7 @@ function ConnectionSetting({ service, origin = window.location.origin, returned 
           {garminLink.garminSummary(state)}
         </span>
       </summary>
-      <p className="hint">{service.help}</p>
+      <InfoLines lines={service.help} />
       {state?.connected ? (
         <div className="assistant-key-actions">
           <button type="button" className="secondary" disabled={busy} onClick={() => void disconnect()}>

@@ -20,7 +20,6 @@ import {
   shownRoute,
   avoidNoAlternate,
   avoidOffer,
-  avoidRowName,
   nestedGlyph,
 } from "./avoidJunctions.ts";
 import { ICON_PX } from "./intersectionMarkers.ts";
@@ -96,12 +95,6 @@ test("the names are the rating and the reason, never the glyph's name (309)", ()
   assert.equal(AVOID_SYMBOL, "☠");
   const [item] = avoidItems({ avoid_junctions: [PASS] });
   assert.equal(item.where, "At 0.7 mi (1.1 km)");
-  const name = avoidRowName(item);
-  assert.equal(
-    name,
-    "Avoid-rated junction: Main St and 1st Ave, no gap in fast traffic, at 0.7 mi (1.1 km). Riding through it is a really bad idea. Please reconsider your route.",
-  );
-  assert.doesNotMatch(name, /skull/i);
   assert.equal(
     avoidMarkerName(item),
     "Avoid-rated junction: Main St and 1st Ave, no gap in fast traffic. Riding through it is a really bad idea. Please reconsider your route.",

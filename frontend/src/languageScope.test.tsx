@@ -15,6 +15,7 @@ const { LoadRouteDialog } = await import("./LoadRouteDialog.tsx");
 const { startDials } = await import("./lib/dials.ts");
 const { PlanEnglish } = await import("./lib/planScope.ts");
 const { PRESETS } = await import("./lib/presets.ts");
+const { RideTypePicker, RideTypeTiles } = await import("./RideTypePicker.tsx");
 const { DialsPanel } = await import("./DialsPanel.tsx");
 const { SaveRoute } = await import("./SaveRoute.tsx");
 const { MyRoutes } = await import("./MyRoutes.tsx");
@@ -140,4 +141,25 @@ test("Plan's riding speed, Leave at, the map bar's Save route, My routes and Sha
   const go = [...(await shown(dials, false)), ...(await shown(<SaveRoute bar defaultName={() => "A to B"} onSave={async () => "Saved."} />, false))];
   assert.ok(go.some((w) => w.includes("سرعة")), "Go's riding speed is in Arabic");
   assert.ok(!go.some((w) => w.includes("Save route")), "Go's Save route is in Arabic");
+});
+
+test("Plan's ride types are all English in Arabic, What each does and the search included", async () => {
+  await RideTypeTiles.load();
+  const screen = await render(
+    <PlanEnglish value={true}>
+      <RideTypePicker preset="default" dials={startDials("default")} onChoose={() => {}} />
+    </PlanEnglish>,
+  );
+  const english = (where: string) => assert.deepEqual(words(document.body).filter((text) => ARABIC.test(text)), [], where);
+  await click(screen.button(/Change$/));
+  english("the tiles");
+  await click(screen.button("What each does"));
+  english("What each does");
+  await click(screen.button("Back to Ride type"));
+  await click(screen.button("More rides"));
+  english("More rides");
+  await click(screen.button("Search ride types"));
+  const { type } = await import("./testSupport/render.ts");
+  await type(screen.get("searchbox", "Search ride types") as HTMLInputElement, "goat");
+  english("the search");
 });

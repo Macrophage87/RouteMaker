@@ -9,10 +9,12 @@ real 3DEP window is recorded in docs/OPERATIONS.md, "Topo lines".
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import re
 import sqlite3
 import sys
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -83,7 +85,7 @@ def test_levels_are_whole_feet_every_20_ft_from_20() -> None:
     feet = mod.levels_ft()
     assert (
         feet[0] == 20
-        and feet[-1] == 5800
+        and feet[-1] == 14500
         and all(b - a == 20 for a, b in zip(feet, feet[1:], strict=False))
     )
     for ft, m in zip(feet, mod.levels_m(feet), strict=True):
@@ -221,22 +223,80 @@ def test_print_plan_needs_no_network(
     monkeypatch.delenv("RM_COVERAGE_AREAS", raising=False)
     assert mod.main(["--print-plan"]) == 0
     out = capsys.readouterr().out
-    assert "n39w078" in out and "290 levels" in out and "n27w082" not in out
+    assert "n39w078" in out and "725 levels" in out and "n27w082" not in out
     assert mod.main(["--print-plan", "--areas", "dc-baltimore,virginia,southwest-florida"]) == 0
     out = capsys.readouterr().out
     assert "n38w079" in out and "n27w082" in out
 
 
-def test_a_cell_the_bucket_lacks_is_missing_not_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """3DEP has no all-sea cells (the Gulf off Florida): S3 answers 403 or 404 for them."""
-    import urllib.error
+def listing(cell: str, keys: int) -> bytes:
+    prefix = mod.CELL_PREFIX.format(cell=cell)
+    return (
+        f"<ListBucketResult><Prefix>{prefix}</Prefix><KeyCount>{keys}</KeyCount>"
+        + "<Contents></Contents>" * keys
+        + "</ListBucketResult>"
+    ).encode()
 
-    def refuse(request: object, timeout: int = 0) -> None:
-        raise urllib.error.HTTPError(mod.cell_url("n26w083"), 403, "Forbidden", {}, None)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(mod.urllib.request, "urlopen", refuse)
+def bucket(monkeypatch: pytest.MonkeyPatch, lists, head: int = 404) -> None:
+    """A bucket that answers every cell's file with `head`, and a listing as `lists(cell)` says:
+    a key count, a body, or an error to raise."""
+
+    def urlopen(request, timeout: int = 0):
+        url = request if isinstance(request, str) else request.full_url
+        if "list-type" not in url:
+            raise urllib.error.HTTPError(url, head, "refused", {}, None)  # type: ignore[arg-type]
+        cell = re.search(r"/current/(\w+)/", url).group(1)  # type: ignore[union-attr]
+        answer = lists(cell)
+        if isinstance(answer, Exception):
+            raise answer
+        response = io.BytesIO(answer if isinstance(answer, bytes) else listing(cell, answer))
+        response.status = 200  # type: ignore[attr-defined]
+        return response
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", urlopen)
+
+
+def only_known(cell: str) -> int:
+    return 3 if cell == mod.KNOWN_CELL else 0
+
+
+@pytest.mark.parametrize("head", [403, 404])
+def test_a_cell_the_listing_proves_absent_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, head: int
+) -> None:
+    """3DEP has no all-sea cells, off any area's coast."""
+    bucket(monkeypatch, only_known, head)
     with pytest.raises(mod.MissingCell):
-        mod.remote_size(mod.cell_url("n26w083"))
+        mod.download("n40w072", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "lists",
+    [
+        lambda cell: 3,  # the cell is there: its file was refused
+        lambda cell: 0,  # nothing is listed anywhere: the folders have moved
+        lambda cell: b"<html>sign in</html>",
+        lambda cell: listing("n01w001", 0),  # some other folder's answer
+    ],
+)
+def test_a_refused_cell_not_proved_absent_stops_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lists
+) -> None:
+    bucket(monkeypatch, lists)
+    with pytest.raises(SystemExit, match="does not prove"):
+        mod.download("n40w072", tmp_path)
+
+
+def test_a_failed_listing_or_a_server_error_stops_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bucket(monkeypatch, lambda cell: urllib.error.URLError("no route"))
+    with pytest.raises(urllib.error.URLError):
+        mod.download("n40w072", tmp_path)
+    bucket(monkeypatch, only_known, head=503)
+    with pytest.raises(SystemExit, match="HTTP 503"):
+        mod.download("n40w072", tmp_path)
 
 
 def test_the_work_directory_may_not_be_the_output_or_above_it(tmp_path: Path) -> None:
@@ -249,24 +309,39 @@ def test_the_work_directory_may_not_be_the_output_or_above_it(tmp_path: Path) ->
     assert not out.exists(), "refused before anything is made"
 
 
-def test_only_an_open_water_area_may_lack_a_cell(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_missing_cell_is_skipped_in_any_area_and_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A refused cell in the home area or Virginia stops the run (never a hole in a passing
-    build); in Southwest Florida it is skipped as open sea."""
+    """The rest of the box is still drawn, and the run ends by naming what it left out."""
+
+    def download(cell: str, into: Path) -> Path:
+        if cell == "n39w077":
+            raise mod.MissingCell(cell)
+        return into / f"{cell}.tif"
+
+    traced = []
+
+    def commands(work: Path, out: Path, per_box) -> list:
+        traced.extend(f.stem for _, files in per_box for f in files)
+        (out / f".{mod.OUTPUT_NAME}.part").write_bytes(b"x")
+        return []
+
+    monkeypatch.setattr(mod, "check_gdal", lambda: None)
+    monkeypatch.setattr(mod.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(mod, "download", download)
+    monkeypatch.setattr(mod, "commands", commands)
+    # `main` clears a stale .part before it asks for the commands, so the one above stays.
+    argv = ["--out", str(tmp_path / "out"), "--work", str(tmp_path / "w"), "--areas"]
+    assert mod.main([*argv, "dc-baltimore"]) == 0
+    assert traced == ["n40w079", "n40w078", "n40w077", "n39w079", "n39w078"]
+    assert "does not publish, no lines there: n39w077" in capsys.readouterr().out
 
     def missing(cell: str, into: Path) -> Path:
         raise mod.MissingCell(cell)
 
-    monkeypatch.setattr(mod, "check_gdal", lambda: None)
     monkeypatch.setattr(mod, "download", missing)
-    out = tmp_path / "out"
-    for area in ("dc-baltimore", "virginia"):
-        with pytest.raises(SystemExit, match="not in the bucket"):
-            mod.main(["--out", str(out), "--work", str(tmp_path / "w"), "--areas", area])
-    # Every Florida cell missing: skipped one by one, then nothing is left to draw.
     with pytest.raises(SystemExit, match="no 3DEP cells"):
-        mod.main(["--out", str(out), "--work", str(tmp_path / "w"), "--areas", "southwest-florida"])
+        mod.main([*argv, "dc-baltimore"])
 
 
 def test_no_ground_is_traced_twice() -> None:

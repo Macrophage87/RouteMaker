@@ -86,7 +86,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Also: **the outlines of Pennsylvania, West Virginia, Delaware and Virginia** (OSM relations 162109,
   162068, 162110 and 224042, ODbL), simplified together to about 0.001 degrees, read from
   polygons.openstreetmap.fr on 2026-12-23, in `src/core/geodata/state-outlines.geojson`: a ride is
-  told only of the closure sources of the states it enters (`core.workzones.SOURCE_STATES`).
+  told only of the closure sources of the states it enters (`core.workzones.SOURCE_STATES`). The
+  outlines of New Jersey, New York and the six New England states beside them are not OSM's: US Census
+  Bureau TIGER/Line 2023 states, public domain, to about 0.002 degrees, read 2026-12-24, by
+  `scripts/build_state_outlines.py`.
 - Also: **the Washington Monument grounds and Constitution Gardens** (v0.12.4,
   `src/routemaker/mallgrounds.py`): the grounds' two outlines and the six walk-only places
   (the Monument's plaza, the Vietnam Veterans Memorial, the Three Soldiers, the Vietnam Women's
@@ -334,10 +337,12 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Credit: `VDOT`
 - Dataset: VDOT's annual traffic volume (AADT) export, Virginia Roads open data
   portal (<https://www.virginiaroads.org/>), `vdot-aadt-2024.geojson`; the stress
-  tiers' Virginia counts. Retrieved 2026-09-25; the file installed is 100,789,629 bytes,
+  tiers' Virginia counts up to the 2026-12-23 map. Retrieved 2026-09-25; the file installed is 100,789,629 bytes,
   sha256 `aa298951bb3707c2c2dd4e640679fd1c348eb9935d1ffa2ef4b89a567bac5204`. The
   dataset's own URL on the portal was not recorded at ingest. It is a cut to Northern
-  Virginia (38.13 to 39.32 N), not the state; the statewide 2025 layer is to replace it:
+  Virginia (38.13 to 39.32 N), not the state. The statewide 2025 layer replaced it on
+  2026-12-24, for the next map (`vdot-aadt-2025.geojson`, 417,407,834 bytes,
+  sha256 `732290d10d4dffbc9b5887565fbac693dadbe0acb969b814e267b90993679926`):
   <https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0> (item `558fde82244b440294d831a3f815338f`; 126,011 sections, 129 with
   no line). Its terms are VDOT's disclaimer, which also says the files "are for use in performing
   the official business of the Commonwealth of Virginia".
@@ -484,14 +489,65 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Layers read by the rebuild (`--wvdoh`, `--volume --volume-source wvdoh`;
   `routemaker.agency_roads.parse_wvdoh`, `wvdoh_count`), each fetched with `RH_TO_DATE IS NULL`
   (the layers keep every event's history) and read only where `LocError` is "NO ERROR": 63
-  "Speed Limit" (`SPEED_LIMIT_MPH`), 74 "Through Lanes" (`NUM_THROUGH_LANES`; a `ROUTE_ID`
-  ending NB, SB, EB or WB is one carriageway's), 70 "Surface Type" (`SURFACE_TYPE`, by the
-  layer's own domain) and 2 "AADT" (`AADT`, `AADT_YEAR`; a carriageway's count is its
-  direction's, added to the other carriageway's beside it, as PennDOT's). Speed and lanes win
+  "Speed Limit" (`SPEED_LIMIT_MPH`), 74 "Through Lanes" (`NUM_THROUGH_LANES`, the road's
+  total both ways, also on a `ROUTE_ID` ending NB, SB, EB or WB: each direction's record
+  repeats it, every interstate's NB and SB records saying 4 where I-79 is two lanes each
+  way), 70 "Surface Type" (`SURFACE_TYPE`, by the layer's own domain) and 2 "AADT" (`AADT`,
+  `AADT_YEAR`; both ways, on a carriageway's record too: I-64's EB and WB records near
+  Charleston carry 93,500 for 2025 and 75,900 for 2020; where the other direction's record
+  beside it is newer, the older keeps its own line and takes the newer count and year; the 2021 records with an empty `REAL_ESTIMATE`
+  and no `PREVIOUS_AADT` are one stand-in figure per county and are not read). Speed and lanes win
   over OSM's on the state road classes only; the surface fills what OSM leaves unsaid.
 - License: WVDOT's disclaimer only (<https://transportation.wv.gov/disclaimers>; general
   information, no warranty). Treated as VDOT's are: used and cited, the raw record kept private,
   a link only in the public data release. The owner to confirm.
+
+## State road layers, Pennsylvania to Maine
+
+- Credit: each agency and FHWA HPMS, added to the map's credits (`frontend/src/lib/credits.json`)
+  and the Acknowledgements page with the areas' first map; not used before then.
+- Whole-state files fetched 2026-12-24, read through one table (`routemaker.state_layers.ROADS`,
+  `pipeline.agency_signals.STATE_SIGNALS`) by `scripts/install_reference_data.py --state-layer`.
+  Speeds and lanes are held to the state road classes (`agency_roads.STATE_ROAD_HIGHWAYS`).
+
+| Agency | Speed | Lanes | Count | Signals | Terms |
+| --- | --- | --- | --- | --- | --- |
+| PennDOT | `roadwayadmin`, `JURIS` 1, 2 and 5 only | `roadwaysegments` | `roadwaytraffic` | live list, DVRPC's, not read yet; the 2021 export only reported | none stated |
+| NJDOT | federal | federal | `njdot-aadt` | none | no liability |
+| NYSDOT | its roadway layer | the same | the same, where a year was counted | three-color signals in use | **not accepted** |
+| CTDOT | `ctdot-speed`, and federal | federal | `ctdot-aadt`, `COMB` rows | `ctdot-intersections`, not read yet | information only, no warranty, own risk |
+| RIDOT, MassDOT | federal | federal | none | none | |
+| VTrans | `vtrans-speed`, with a certificate, no school or seasonal zone; and federal | federal | both layers, status A or E | state and town, not read yet | none stated: **not accepted** |
+| NHDOT | federal | federal | `nhdot-roads`, actual counts only | none | none stated: **not accepted** |
+| MaineDOT | `mainedot-roads`, posted only | federal | the same, actual counts only | signals, not beacons; not read yet | none stated: **not accepted** |
+
+- **Federal** is each state's own report to FHWA (HPMS 2024, "HPMS traffic figures" above), main
+  roads only (classes 1 to 6). Its speeds and its lanes only fill a road OSM has none for, and
+  yield to an agency's own (`agency_roads.REPORTED`, `WayFacts.lanes_reported`): nothing says the
+  speeds are posted, and a lane count is for a whole section, not each street of it. Left out as likely
+  defaults: Maine's speeds (it reports 25 or 45 on 212 unposted miles), Rhode Island's 25 on town roads (9
+  in 10 are 25), and New York's 55 in town off the principal roads.
+- **PennDOT's 25**: all 168,293 local records (`JURIS` 4) and all but 21 of `JURIS` 3 say 25, a
+  filled default. `--state-layer` leaves them out; the older `--penndot` still reads them.
+- **VTrans' speeds**: every record with no certificate (`CERT_NO`) holds `SPEED_LIMIT_DEFAULT`, a
+  filled default, so only the 1,279 with one (and no special zone) are read.
+- **Counts** are both directions together. One side's figure is added to the other side's beside
+  it, for PennDOT, VTrans' limited-access layer, NHDOT and MaineDOT. With no other side beside it,
+  PennDOT's and an interstate's are taken twice and any other is left out. Also left out: in
+  Maine, a street with a second road number within 45 m (Russell Street, Lewiston), and a route's
+  two directions on two streets (Rockland); in New Hampshire, one counter's figure on both sides
+  (the Spaulding Turnpike, where it is the whole road's; elsewhere it is half). NHDOT's
+  `aggregate_aadt` is not used: on some roads it is one side's again. A Vermont E is grown from a
+  count in the last six years
+  (<https://vtrans.vermont.gov/sites/aot/files/documents/ROUTELOGAADT2023.pdf>). Counts whose year
+  the layer does not give (VTrans, NHDOT, MaineDOT) carry none.
+- **Not read**: New Jersey's centerline speeds (one figure per road class, two counties), MassGIS's roads
+  (counts from 2016 or before; its terms have users hold the State harmless), Connecticut's modeled
+  counts, shoulders outside Pennsylvania, and one-way flags.
+- **Terms**: the owner to confirm each. A signal list is installed but not read until its source is
+  True in `agency_signals.LICENCE_CONFIRMED`; none of these is. New York's two layers (the New York
+  State Terms of Use, a contract in which the user indemnifies the State) and the road layers of
+  VTrans, NHDOT and MaineDOT (none stated) are refused without `--accept-terms`. The raw records stay private, as VDOT's do.
 
 ## NOAA tide predictions (the beach path)
 
@@ -644,6 +700,55 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   is unchanged. It does not change the open-to-cars-or-designated test, but designations may
   change: recheck it before each release (docs/OPERATIONS.md) and add new designations to the
   park table.
+
+## Federal wilderness boundaries (Wilderness Connect) and the bicycle rules
+
+- Credit: `Wilderness Connect, University of Montana`
+- Dataset: **Wilderness Areas in the United States**, ArcGIS item
+  `52c7896cdfab4660a595e6f6a7ef0e4d`, redrawn yearly from the agencies' own boundaries. Fetched
+  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas, simplified
+  to about 5 m in `src/core/geodata/wilderness.geojson` (the rebuild's rule,
+  `restricted_areas.wilderness_closures`; its `boxes` are the map boxes asked for) and about 10 m in
+  `frontend/src/amenity-data/wilderness.json` (the map).
+- Licence: "This data is available for public use of any kind. Crediting Wilderness Connect is
+  requested."
+- The rules, facts and law, no credit, read on ecfr.gov and law.cornell.edu 2026-12-24: the
+  Wilderness Act, 16 U.S.C. 1133(c) (<https://www.law.cornell.edu/uscode/text/16/1133>): "no other
+  form of mechanical transport"; 36 CFR 261.18(b)
+  (<https://www.law.cornell.edu/cfr/text/36/261.18>), national forests: "Possessing or using a
+  hang glider or bicycle" is prohibited; 36 CFR 4.30(h)(2)
+  (<https://www.law.cornell.edu/cfr/text/36/4.30>), parks: "Possessing a bicycle in a wilderness
+  area established by Federal statute" is prohibited; 50 CFR 35.5
+  (<https://www.law.cornell.edu/cfr/text/50/35.5>), wildlife refuges: "no other form of mechanized
+  transport".
+
+## Pennsylvania's sidewalk law (75 Pa.C.S. 3508 and 102)
+
+- No credit: law. Read 2026-12-24 on the General Assembly's site. Section 3508(b)
+  (<https://www.legis.state.pa.us/WU01/LI/LI/CT/HTM/75/00.035.008.000..HTM>) bars riding a
+  bicycle on a sidewalk in a business district "unless permitted by official traffic-control
+  devices"; section 102
+  (<https://www.legis.state.pa.us/WU01/LI/LI/CT/HTM/75/00.001.002.000..HTM>) defines the
+  district by its frontage. The rebuild measures it from OpenStreetMap
+  (`pipeline.business_districts`); no other data taken.
+
+## Places that bar riding on every sidewalk
+
+- No credit: law. Read 2026-12-24; the rebuild closes the sidewalks (`pipeline.business_districts`).
+- Baltimore City Code, Article 31, section 18-8
+  (<https://codes.baltimorecity.gov/us/md/cities/baltimore/code/31/18-8>): "It is unlawful for any
+  person to ride a bicycle on any sidewalk or footway of this City"; walking one is allowed. State
+  law leaves the choice to each city. The owner chose to follow it, 2026-12-24.
+- Philadelphia Code 12-808, as the city's 2022 bicycle map states it
+  (<https://www.phila.gov/media/20220511131100/Bicycle-Map_2022.pdf>): "If you are over the age of
+  12, sidewalk riding is illegal". The code itself was not read.
+- New York City, 34 RCNY 4-07(c)(3) and Administrative Code 19-176, in the city's rules summary
+  (<https://www.nyc.gov/html/dot/downloads/pdf/bicyclerules-english.pdf>): no riding on
+  sidewalks "unless sign allows", or unless the rider is 12 or younger on wheels under 26 inches.
+- New Hampshire, RSA 265:26-a (<https://gc.nh.gov/rsa/html/XXI/265/265-26-a.htm>): "No person
+  shall drive any vehicle upon a sidewalk"; RSA 265:143 gives a rider a driver's duties. The
+  statute does not name bicycles; the state's 2009 rider brochure cites it for "don't ride on
+  sidewalks" (seen in a search summary, not opened).
 
 ## Maryland traffic counts (MDOT SHA)
 
@@ -887,7 +992,8 @@ No credit: nothing from these is used.
   fetched from `prd-tnm.s3.amazonaws.com` by the rebuild's ELEVATION stage); the
   climb, the effort model and the Hills slider. Retrieved by each rebuild's ELEVATION
   stage, which records the tiles and their dates in its run's log; never fetched on the
-  development host (docs/OPERATIONS.md says why).
+  development host (docs/OPERATIONS.md says why). A cell USGS does not publish (open sea) is
+  written as sea level, 0 m.
 - Dataset: 3DEP 1/3 arc-second DEM (about 33 ft (10 m) a pixel), the one-degree cells over every box
   of the areas a deployment serves (the home box first took n40w078, n40w077, n39w078, n39w077; the
   plan lists them all, `scripts/build_contours.py --print-plan`) at
@@ -924,14 +1030,35 @@ No credit: nothing from these is used.
 - Publisher: U.S. Census Bureau (<https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html>).
 - Licence: U.S. public domain.
 - Records: docs/PLAYBOOK.md, "The three reference inputs".
-- Dataset: **2023 cartographic boundary file, counties, 1:500,000** (`cb_2023_us_county_500k`):
-  GEOIDs 24510, 51510 and 51013, the three major cities besides the District that
-  `core.city_limits` names (this page names no county's comparison layer, `tests/test_credits.py`),
-  simplified to 0.0001 degrees with the topology kept and snapped to 1e-5 degrees, in
-  `src/core/geodata/city-boundaries.geojson` (6,379 bytes, sha256
-  `fe0264c2fde80c178bb6003e8203043f24d0d7c83260a4e097b5423e5a72c30b`): the major cities whose
-  signals take the cities' shorter waits (`core.city_limits`, `routemaker.junction_delay`; the
-  owner, 2026-11-08). Retrieved 2026-11-08: `cb_2023_us_county_500k.zip`, 11,630,077 bytes,
+- Dataset: **TIGER/Line 2024 Places** (`tl_2024_36_place`, `tl_2024_25_place`, `tl_2024_42_place`,
+  `tl_2024_24_place`): New York City (GEOID 3651000), Boston (2507000), Philadelphia (4260000) and
+  Baltimore (2404000), the cities whose own
+  default speed limit or sidewalk ban is read inside their limits (`state_law.PLACE_LAW`, `pipeline.states.way_places`), in
+  `src/core/geodata/place-outlines.geojson` (26,320 bytes, sha256
+  `e2275d30ce167860ecf19b2123570f7d99759a6deb7e89c9377e59e698b5c059`). The TIGER/Line file, not the
+  cartographic one, because its limits run over the water, so a bridge is inside. Made with
+  `ogr2ogr -t_srs EPSG:4326 -where "GEOID='3651000'" -simplify 0.0001 -lco COORDINATE_PRECISION=5`, one
+  feature per city with its `PLACE_LAW` code. Retrieved 2026-12-24 from
+  <https://www2.census.gov/geo/tiger/TIGER2024/PLACE/>: `tl_2024_36_place.zip`, 3,379,741 bytes, sha256
+  `2dbe5718443425dc454034ada84cec7ef936beed286289a5110c99c31d634424`; `tl_2024_25_place.zip`, 1,190,711
+  bytes, sha256 `79c5b9084a3e5cd123331ec76529a21735e74f9e89b72f3413e1857f21eb6ca3`;
+  `tl_2024_42_place.zip`, 4,571,180 bytes, sha256
+  `d6312bfcbffadeb20ac1843cf3ca3246a4e106a8e0fa9b3ac992a07beebf8350`;
+  `tl_2024_24_place.zip`, 2,713,494 bytes, sha256
+  `5622093f62dbb5b3b6433ff9680dab796bfb9d473cdd33d60fb4af7bb5fe564c`.
+- Dataset: **2023 cartographic boundary files, places and counties, 1:500,000**, with the 2020
+  population base of the city estimates (`sub-est2023.csv`, 6,714,548 bytes, sha256
+  `493161c5f342e587b10fcbfbfca6768f8b828c80ff9ac2283ef16225ccd653e9`, from
+  <https://www2.census.gov/programs-surveys/popest/datasets/2020-2023/cities/totals/>): the 43
+  major cities besides the District from Virginia to Maine and in Florida, those of 100,000
+  people or more and 3,500 or more a square mile (`core.city_limits`), whose signals take the
+  cities' shorter waits (`routemaker.junction_delay`; the owner, 2026-11-08). Written by
+  `scripts/build_city_boundaries.py`, simplified to 0.0001 degrees with the topology kept and
+  snapped to 1e-5 degrees, in `src/core/geodata/city-boundaries.geojson` (120,488 bytes, sha256
+  `e80039644aac1d1810fda83306c43a8785129164eae32d4dd4eb892091e7aeea`). Retrieved 2026-12-24:
+  `cb_2023_us_place_500k.zip`, 22,856,787 bytes, sha256
+  `27562072c8e7890cafa6b3ac7a44e5e394b34da210501b48500052bc56b8a18d`, and
+  `cb_2023_us_county_500k.zip`, 11,630,077 bytes,
   sha256 `99d6597b1fc7767deef62e01d28d8b5dcbd578e151855f7dc0d173cbf5bf0868`, from
   <https://www2.census.gov/geo/tiger/GENZ2023/shp/>. The District is OpenStreetMap's boundary
   (above). The same 2023 cartographic boundary files give the joined areas' road clips, buffered 2 km
@@ -941,14 +1068,18 @@ No credit: nothing from these is used.
   Washington and Westmoreland PA; Monongalia WV; v0.37.0, off until built), and the state file
   again for the rest of Virginia, the rest of West Virginia, and Delaware with the rest of Maryland
   (`virginia-rest`, `west-virginia`, `maryland-delaware`; v0.47.0, off until built; drawn by
-  `scripts/areas/draw_outlines.py`). Pennsylvania's
+  `scripts/areas/draw_outlines.py`). The four areas from Pennsylvania to Maine take the TIGER/Line
+  2023 counties and states instead (`tl_2023_us_county.zip`, `tl_2023_us_state.zip`, public domain,
+  from <https://www2.census.gov/geo/tiger/TIGER2023/>, read 2026-12-24), which run out over the water
+  and hold the Canadian line (`scripts/areas/draw_north_outlines.py`). Pennsylvania's
   OpenStreetMap extract comes from Geofabrik like the others when that area is on.
   The whole county file, simplified, also draws the maps on the help page Where it works
   (`docs/generator/coverage-map.json`, by `scripts/areas/draw_coverage_map.py`; 2026-12-23).
 - Dataset: **2023 cartographic boundary files, 1:500,000**: places for Delaware, Florida, Maryland,
   Virginia and West Virginia (`cb_2023_<10, 12, 24, 51, 54>_place_500k`; Delaware's added
   2026-12-22), county subdivisions for Pennsylvania
-  (`cb_2023_42_cousub_500k`). The outlines of the cities and towns with a 311 website of their own,
+  (`cb_2023_42_cousub_500k`), and, retrieved 2026-12-24, for New Jersey, New York and New England
+  (`cb_2023_<09, 23, 25, 33, 34, 36, 44, 50>_cousub_500k` and `cb_2023_36_place_500k`). The outlines of the cities and towns with a 311 website of their own,
   for the 311 log (`core.report_log.town`), in `src/core/geodata/report311-towns.geojson`, by
   `scripts/build_report311_towns.py`. Retrieved 2026-12-21 from
   <https://www2.census.gov/geo/tiger/GENZ2023/shp/>. The websites themselves are listed in
@@ -1237,7 +1368,8 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
     - Charlotte County news, <https://www.charlottecountyfl.gov/news/> (`charco`)
     - City of Sanibel news flash, <https://www.mysanibel.com/CivicAlerts.aspx> (`sanibel`)
   - Western Maryland, Pittsburgh and West Virginia (`western-md-pittsburgh`, not read until served):
-    - Garrett County Roads, <https://www.garrettcountymd.gov/public-works/roads> (`garrett`)
+    - Left out: Garrett County Roads, <https://www.garrettcountymd.gov/public-works/roads>. Its
+      robots.txt bars Claude-User (removed 2026-12-24).
     - Great Allegheny Passage Conservancy, Updates, <https://gaptrail.org/updates/> (`gap`)
     - Montour Trail Council, Trail Alerts, <https://montourtrail.org/trail-alerts/> (`montour`)
     - WV511, Possible Travel Delays, <https://wv511.org/TravelConditions/TravelDelay.aspx> (`wv511`)
@@ -1547,10 +1679,10 @@ map's credits (301 is about data sources). It is credited where the font is, in 
 
 ## The Mass Ride flow model (literature checked; video check pending: FOLLOWUP-FLOW-CALIBRATION)
 
-- Credit: on the chart's source line, "Riders per minute: estimated from road widths (in
-  DC, DC Open Data, Roadway Block, CC BY 4.0, adapted; elsewhere OpenStreetMap) and DC
-  Bike Party counts; indicative (level roads about ±25%; hill adjustment not yet
-  checked)." The chart reads the segment's usable width (`mass_usable_width_m`), which in
+- Credit: on the chart's source line, "Riders per minute: estimated from road widths and
+  DC Bike Party counts. Widths in DC: DC Open Data, Roadway Block (CC BY
+  4.0, adapted). Elsewhere: OpenStreetMap. Level roads: about ±25%. Hill adjustment: not yet
+  checked." The chart reads the segment's usable width (`mass_usable_width_m`), which in
   DC is the District Department of Transportation's Roadway Block (above) and elsewhere
   OpenStreetMap's lanes and widths; the DC Bike Party counts are the owner's (PLAN item 173).
 - What: `routemaker.flow`, the riders-a-minute figure of the Mass Ride route chart
@@ -1774,7 +1906,7 @@ timetable times, "scheduled". Predictions are matched by GTFS stop id: the stati
 system is built from (above) uses the same stop ids as its realtime feed for every feed checked
 on 2026-12-20 (PRT, HRT, GRTC, Fairfax Connector, ART, Breeze, WATA, Anne Arundel, MMVTA, FACT,
 IndiGO, CamTran, MCAT, MARC: all or nearly all stop ids matched). Each feed is read at most every
-30 s per worker, only while a card is open; nothing about the stop asked for is kept or logged.
+30 s for all the api's workers, only while a card is open; nothing about the stop asked for is kept or logged.
 Found by the Mobility Database catalog (<https://mobilitydatabase.org>) and Transitland's atlas,
 then each URL checked against the agency's own page where it has one.
 
@@ -1843,6 +1975,42 @@ app; where no terms are published, the agency publishes the feed openly for apps
 - **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
   no key (the same TripSpark host as its static GTFS).
 
+**Ready, but used by no system until its area joins the map** (2026-12-24): New York's buses and
+NJ TRANSIT. The code and the server's variables exist; nothing is fetched until a system in
+systems.json carries one of the `live` blocks below. Both agencies' terms ask an app to say so when
+its data may be more than a minute old, so each credit ends "may not be real time". No request has
+been made with an account yet: try each once by hand when its account exists.
+
+- **MTA buses (BusTime):** one feed for all six bus systems (five boroughs and MTA Bus), fetched
+  once for all; a trip is shown for the system whose GTFS has its route id (to check against each
+  system's static GTFS). Key `MTA_BUS_API_KEY`, free from <https://register.developer.obanyc.com/>.
+  The MTA documents the key only as an address parameter, so this one feed sends it there
+  (`key_param`), over HTTPS; it is still never logged, shown or kept with the address. Terms,
+  <https://www.mta.info/developers/terms-and-conditions>: riders are served from our server, never
+  the MTA's; no claim that the data is accurate, complete or timely; no logos or maps without a
+  license.
+
+```
+"live": {"url": "https://gtfsrt.prod.obanyc.com/tripUpdates", "key_env": "MTA_BUS_API_KEY", "key_param": "key", "credit": "Data: MTA, may not be real time", "terms": "https://www.mta.info/developers/terms-and-conditions"}
+```
+
+- **NJ TRANSIT:** two services, rail and bus, each asked by POST with a daily token
+  (`core.njt_token`; a login to `https://raildata.njtransit.com/api/GTFSRT/getToken` or
+  `https://pcsdata.njtransit.com/api/GTFSG2/authenticateUser`). One free account, assumed to serve
+  both: `NJTRANSIT_USERNAME` and `NJTRANSIT_PASSWORD`, from
+  <https://developer.njtransit.com/registration>. The exact JSON of the login's answer is not
+  verified. Limits: 10 rail logins a day (we send at most 8 to each service in any 24 hours) and
+  commonly 40,000 data calls a day (each feed every 30 s in six workers is at most 17,280, both
+  34,560).
+  Terms, <https://developer.njtransit.com/terms/>: riders are served from our server, never NJ
+  TRANSIT's; not to be relied on for commercial purposes; never implied accurate, complete or
+  licensed by NJ TRANSIT.
+
+```
+"live": {"url": "https://raildata.njtransit.com/api/GTFSRT/getTripUpdates", "login": "njt-rail", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
+"live": {"url": "https://pcsdata.njtransit.com/api/GTFSG2/getTripUpdates", "login": "njt-bus", "credit": "Data: NJ TRANSIT, may not be real time", "terms": "https://developer.njtransit.com/terms/"}
+```
+
 No feed found (scheduled times only): Ride On (realtime only through its own app and a
 third-party aggregator), DASH (its feed is given out by request:
 <https://www.dashbus.com/tracker-data>), CUE, Loudoun County Transit, OmniRide, Annapolis
@@ -1851,6 +2019,31 @@ PanTran, FXBGO, WinTran, VRT, PAT, FAB, Mountain Line, LeeTran, the PRT inclines
 not used: GRTC (`http://grtcbustracker.com/gtfsrt/trips`, plain HTTP only) and CAT
 Charlottesville (`https://s3.amazonaws.com/etatransit.gtfs/catpublic.etaspot.net/trip_updates.pb`,
 a vendor's bucket whose stop ids could not be checked against the city's static GTFS).
+
+**Read by the code, used by no system yet** (`src/core/live_readers.py`, `live.kind` and
+`live.urls`): the readers for three agencies outside today's map, each to be put in systems.json
+when its area is added. Checked against the real feeds and timetables on 2026-12-24:
+
+- **SEPTA Regional Rail** (`kind` `septa-rail`):
+  `https://www3.septa.org/api/Arrivals/index.php?station=NAME&results=N`, no key; the station's
+  name is sent to SEPTA. What its answers mean is in `core/live_readers.py`. Terms,
+  <https://www3.septa.org/developer/>: a "non-exclusive, limited and revocable right to use,
+  reproduce and redistribute the Trip Planning Data", no commercial use of SEPTA's trademarks;
+  written for the timetable, with the live answers not named. Credit "Data: SEPTA".
+- **PATH** (`kind` `path`): `https://www.panynj.gov/bin/portauthority/ridepath.json`. What PATH's
+  own site reads; undocumented, and no terms found for it or the timetable. Ask before using it.
+  Credit "Data: PATH".
+- **New York City Subway and Staten Island Railway (MTA)** (GTFS-realtime, no key): the subway's
+  `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs` as `url`, and the same
+  address ending `-ace`, `-bdfm`, `-g`, `-jz`, `-l` and `-nqrw` as `urls`; the railway's `-si`. Its
+  extension (<https://api.mta.info/nyct-subway.proto.txt>, `is_assigned`) says which trips have a
+  train; the others are not shown live, and a line with one before its live times keeps its
+  timetable row. Terms, <https://www.mta.info/developers/terms-and-conditions>: serve riders from
+  our own server, never imply the times are accurate, complete or timely, no MTA logos, maps or
+  symbols without a license, and tell riders when the data is more than a minute old. **Still owed
+  before the subway is added:** we show a feed as live until it is 3 minutes old, and nothing on the
+  card says so by itself. The `credit` of the MTA's buses above answers the same terms, so give
+  both systems that line, "Data: MTA, may not be real time", not a bare "Data: MTA".
 
 ### Metro's typical timetable (until WMATA's rail GTFS is built)
 
@@ -1928,8 +2121,8 @@ docs/OPERATIONS.md, "Transit schedule". Systems, rules and sources are listed in
     four bikes a car. Metro may restrict bikes during special events or crowding.
   - Blackout dates: July 4 every year, plus dates added by hand in
     `src/core/transitdata/metro-bike-blackouts.json`. The owner: bikes are allowed "at all times
-    except" those days, so on them Own Bike + 🚆🚌 uses no Metro and says "Bikes aren't allowed
-    on Metro today (July 4)." Bikeshare + 🚶🚆🚌, on foot, still rides Metro.
+    except" those days, so on them Own Bike + 🚆🚌 takes no bike on Metro and says "Bikes aren't
+    allowed on Metro today (July 4)." Bikeshare + 🚶🚆🚌, on foot, still rides Metro.
   - Bike rules, Metrobus: <https://www.wmata.com/ride/guides/bikes/bikes-on-bus.html>. Each bus has
     a front rack for two bikes.
   - What a plan says, once per system it takes a bike on (systems.json `bike.rule`, one short
@@ -2021,14 +2214,15 @@ plan names its source. No key is needed for any of them.
   fee on each train, and Amtrak's own feed (`https://content.amtrak.com/content/gtfs/GTFS.zip`,
   a January 2027 weekday) has the Floridian (the old Capitol Limited's route) twice a day at
   Cumberland and Harpers Ferry, the Pennsylvanian and Floridian six times a day at Pittsburgh,
-  and Charlottesville, Manassas and Fredericksburg below hourly at midday. HRT's ferry: not a mode
-  the planner has. DC Streetcar: service ended March 31, 2026 (DDOT).
+  and Charlottesville, Manassas and Fredericksburg below hourly at midday. HRT's ferry: none is
+  installed yet, though the planner has a `ferry` mode (docs/OPERATIONS.md, "Ferries"). DC
+  Streetcar: service ended March 31, 2026 (DDOT).
 ### Added 2026-12-18, later: every bus agency, bikes or not
 
 The owner, 2026-12-18: "there's options that don't require bikes, like walk plus transit" (and
 parking the bike and riding), "It's very rare to have transit not include bikes", "Try searching
 harder", and Hagerstown "prohibits it". So a system that bars bikes is in, for walk + transit and
-Bikeshare + 🚶🚆🚌 (`bike.vehicle` none; Own Bike + 🚆🚌 never boards it; its stop cards say "No
+Bikeshare + 🚶🚆🚌 (`bike.vehicle` none; Own Bike + 🚆🚌 takes it only with the bike parked at the stop; its stop cards say "No
 bikes"), and a bus agency whose own pages state no bike rule counts as a rack on every bus,
 flagged (`bike.unclear`; its cards say "Bike rule unclear", and a plan with a bike says "Ask the
 driver about bikes."). Rail still needs at least hourly midday service. Feeds were found
@@ -2077,9 +2271,9 @@ information"; it is not read (only `trip` systems read it).
   cloud); racks were going on in 2015 (the owner's Washington Post link), no county rule was
   found: unclear, so it goes in once a feed turns up. Queen Anne's County Ride: its feed holds 10
   trips and ends 2026-12-31. Fairmont (FMCTA): no feed and no rule found. Demand-response services
-  (Charlotte County, Garrett, Jaunt's, CORTRAN) are not timetabled. HRT's ferry: not a mode the
-  planner has. Cecil, Shore and Ocean City are east of the map, and Miami-Dade's buses do not
-  reach it.
+  (Charlotte County, Garrett, Jaunt's, CORTRAN) are not timetabled. HRT's ferry: none is
+  installed yet (docs/OPERATIONS.md, "Ferries"). Cecil, Shore and Ocean City are east of the map,
+  and Miami-Dade's buses do not  reach it.
 - **Outside the map.** Norfolk's Tide, Roanoke's Valley Metro, Blacksburg Transit and Lynchburg's
   GLTC have no stop in the map's areas, so they are left out until their area is built.
   IndiGO and CamTran stay: each has stops inside (Blairsville, Windber).
@@ -2237,11 +2431,11 @@ aren't sharing their data verbatim, just referencing. Keep them").
 
 Where no limit is posted, junction cost reads the state's own law
 (`routemaker.stress.statutory_default_mph`). The rating reads DC's figures directly; in
-Maryland, Virginia, West Virginia, Florida and Pennsylvania towns it reads figures by road class
+the states' towns it reads figures by road class
 (`MD_URBAN_DEFAULT_MPH`, `VA_WV_URBAN_DEFAULT_MPH`, `FL_URBAN_DEFAULT_MPH`,
 `PA_URBAN_DEFAULT_MPH`) drawn from these laws:
 
-Each law's page was read 2026-12-16.
+Each law's page was read 2026-12-16; the northeastern states' and cities' 2026-12-24.
 
 - DC: 20 mph on all streets, 15 in alleys (DDOT, "Speeding laws, fines and safety tips",
   <https://ddot.dc.gov/page/speeding-laws-fines-and-safety-tips>).
@@ -2264,6 +2458,32 @@ Each law's page was read 2026-12-16.
   read at them (the owner, 2026-12-10: "Let's go with the statute speeds";
   `PA_URBAN_DEFAULT_MPH`, `StateLaw.residence_mph`, `src/routemaker/state_law.py`). Sidewalk
   riding (3508, 3511) is in the rater brief's law table.
+- New Jersey: N.J.S.A. 39:4-98 (<https://pub.njleg.state.nj.us/statutes/>): 25 in a business or
+  residential district, 35 in a suburban one (not held), 50 elsewhere.
+- New York: Veh. & Traf. Law 1180(b) (<https://www.nysenate.gov/legislation/laws/VAT/1180>): 55 where no
+  other limit is set, in town or out.
+- Connecticut: C.G.S. 14-219 (<https://www.cga.ct.gov/2026/sup/chap_248.htm>): 55, in town or out.
+- Rhode Island: R.I.G.L. 31-14-2 (<https://webserver.rilegislature.gov/Statutes/TITLE31/31-14/31-14-2.htm>):
+  25 in a business or residence district, 50 elsewhere by day (45 at night, not held).
+- Massachusetts: M.G.L. c.90 s.17
+  (<https://malegislature.gov/Laws/GeneralLaws/PartI/TitleXIV/Chapter90/Section17>): 30 in a thickly settled
+  or business district; elsewhere 40, or 50 divided. 25 in the districts of towns that voted it
+  (s.17C), held for Boston only.
+- Vermont: 23 V.S.A. 1081 (<https://legislature.vermont.gov/statutes/section/23/013/01081>): 50, in
+  town or out.
+- New Hampshire: RSA 265:60 (<https://gc.nh.gov/rsa/html/XXI/265/265-60.htm>): 30 in a business or urban
+  residence district, 55 elsewhere (35 in a rural residence district and on town-maintained roads
+  outside the compact part, not held).
+- Maine: 29-A M.R.S. 2074 (<https://legislature.maine.gov/statutes/29-A/title29-Asec2074.html>): 25 in a
+  business or residential district or built-up portion, 45 elsewhere.
+- New York, Connecticut and Vermont set no town figure. RouteMaker reads an unposted town street
+  there by its size, 25, 30 or 35, and 30 for junctions: our default, not law
+  (`NO_TOWN_LAW_URBAN_MPH`).
+- New York City: 25 on every street unless posted (Veh. & Traf. Law 1642,
+  <https://www.nysenate.gov/legislation/laws/VAT/1642>; NYC311,
+  <https://portal.311.nyc.gov/article/?kanumber=KA-01368>). Boston: 25 since 2017-01-09 (M.G.L. c.90 s.17C;
+  <https://www.boston.gov/departments/transportation/25-boston>). Both are `PLACE_LAW` entries, read inside
+  the outlines under "U.S. Census Bureau" above.
 
 ## 311 websites (the 311 checklist; facts, no credit)
 
@@ -2295,6 +2515,13 @@ jurisdiction's own page that links it:
   their roads (fairfaxcounty.gov/transportation/roads-conditions-maintenance, loudoun.gov/3919).
 - Maryland's numbered state roads, and Calvert County, which has no online form: MDOT SHA
   Customer Care (roads.maryland.gov, "Contact Us").
+
+Pennsylvania to Maine (four areas, off until built): eight more states and 96 places, the largest
+first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
+NHDOT, Hartford, Syracuse and Buffalo refuse automated reading (403), so their pages were not opened; they and their
+numbers are from a web search of 2026-12: open them by hand before their area goes on. The
+SeeClickFix portals were not opened either: each address is the one the city's own site links.
+Everywhere else goes to the state's page.
 
 Which applies to a spot: inside DC from DC's boundary (core/geodata/dc-boundary.geojson); elsewhere
 from the county or city the self-hosted Photon names for the spot (OpenStreetMap's administrative
@@ -2399,3 +2626,12 @@ boundaries; core/report_log.py).
   <https://dnr.maryland.gov/publiclands/Pages/eastern/tuckahoe.aspx>) for `maryland-delaware`,
   each read 2026-12-22 and placed by name; `LAND_MANAGERS` in `src/routemaker/more_links.py`.
   Links only.
+- **Pennsylvania to Maine trail land managers** (off until built): 285 entries in four areas (44
+  in `pennsylvania-south-jersey`, 24 in `new-york-city`, 104 in `new-england`, 113 in
+  `upstate-new-york`; a place on a border is in both), each linked to its manager's own page (state
+  parks and forests, NYS DEC, the National Park Service, counties, towns and land trusts), read
+  2026-12-24 and placed by OpenStreetMap outlines read the same day;
+  `src/core/geodata/land-managers-<area>.json`, written by `scripts/build_land_managers.py`. Not
+  listed, their pages refusing automated reading: Massachusetts DCR's parks, New Jersey's state
+  parks, the Allegheny, White Mountain and Green Mountain National Forests, Raystown Lake and New
+  York City's parks. Trails there get no link. Links only.

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import errno
 import gzip
 import importlib.util
 import io
@@ -324,6 +325,32 @@ def test_a_night_with_nothing_fetched_keeps_everything_and_is_tried_again(
 
 
 @db
+def test_the_feeds_a_refresh_had_no_time_for_go_first_in_the_next(
+    agencies, monkeypatch, settings
+) -> None:
+    monkeypatch.setattr(transit_refresh, "FETCHES_AT_ONCE", 1)
+    held = {"mcat": feed(date(2026, 1, 1), date(2027, 6, 1))}
+    install(settings.TRANSIT_SCHEDULE_PATH, held, TODAY)
+    on(monkeypatch, TODAY)
+    with monkeypatch.context() as patch:
+        patch.setattr(transit_refresh, "BUDGET_S", -1)
+        with pytest.raises(transit_refresh.NothingFetched):
+            transit_refresh.refresh()
+    assert not agencies.given and outcome("mcat")["from"] == "held"
+    # As if the last refresh had reached all but two.
+    row = BikeshareFeedCache.objects.get(key=transit_refresh.STATUS_KEY)
+    for system, was in row.payload["feeds"].items():
+        assert was["why"] in (transit_refresh.NOT_REACHED, "no WMATA_API_KEY")
+        if system not in ("mcat", "breeze"):
+            was["why"] = "HTTP 403"
+    row.save()
+    with pytest.raises(transit_refresh.NothingFetched):
+        transit_refresh.refresh()
+    assert set(list(agencies.given)[:2]) == {"mcat", "breeze"}
+    assert len(agencies.given) > 40
+
+
+@db
 def test_wmatas_key_goes_to_its_own_fetch_and_nowhere_else(
     agencies, monkeypatch, caplog, tmp_path
 ) -> None:
@@ -425,17 +452,21 @@ def test_a_request_asks_the_database_one_small_question_a_minute(
 
 
 def stored_body() -> bytes:
-    return transit_refresh.stored()[1]
+    return transit_refresh.stored()[1].read()
 
 
 def store(body: bytes, monkeypatch) -> None:
     """`body` in the stored row, and nothing known of the one before it."""
-    BikeshareFeedCache.objects.filter(key=transit_refresh.SCHEDULE_KEY).update(
-        payload={"gzip": base64.b64encode(gzip.compress(body)).decode()}, fetched_at=timezone.now()
-    )
+    store_gzip(gzip.compress(body))
     monkeypatch.setattr(transit, "_stored_seen", None)
     monkeypatch.setattr(transit, "_loaded", None)
     monkeypatch.setattr(transit, "_broken", {})
+
+
+def store_gzip(zipped: bytes) -> None:
+    BikeshareFeedCache.objects.filter(key=transit_refresh.SCHEDULE_KEY).update(
+        payload={"gzip": base64.b64encode(zipped).decode()}, fetched_at=timezone.now()
+    )
 
 
 @db
@@ -447,7 +478,7 @@ def test_the_build_and_the_merge_write_stops_then_patterns_last(both) -> None:
 
 
 @db
-def test_a_schedule_is_read_the_same_a_row_at_a_time_as_whole(both) -> None:
+def test_a_schedule_is_read_the_same_a_row_at_a_time_as_whole(both, monkeypatch) -> None:
     doc = json.loads(stored_body())
     assert len(doc["stops"]) == 2 and doc["patterns"]
     doc["stops"][0]["name"] = "patterns"
@@ -457,7 +488,9 @@ def test_a_schedule_is_read_the_same_a_row_at_a_time_as_whole(both) -> None:
         json.dumps(doc, separators=(",", ":")),
         json.dumps(doc, indent=1),
     ):
-        assert transit.parse_json(written.encode()) == transit.parse(doc)
+        for piece in (7, 256 * 1024):
+            monkeypatch.setattr(transit, "_PIECE", piece)
+            assert transit.parse_json(io.BytesIO(written.encode())) == transit.parse(doc)
 
 
 @db
@@ -511,7 +544,8 @@ def test_a_schedule_the_api_could_not_read_is_never_stored(both, monkeypatch, tm
     joined = merge.joined
 
     def bad(*args):
-        return json.loads(damaged(json.dumps(joined(*args)).encode()))
+        doc = json.loads(json.dumps(joined(*args)))
+        return json.loads(damaged(json.dumps(doc).encode())) if doc["patterns"] else doc
 
     (tmp_path / "mcat.json").write_bytes(kept)
     args = [str(tmp_path), "--date", TODAY.isoformat()]
@@ -580,16 +614,80 @@ def test_a_held_schedule_that_is_no_schedule_is_said(three, monkeypatch) -> None
     assert outcome("marc")["from"] == "feed" and outcome("vre")["from"] == "none"
 
 
-@pytest.mark.parametrize("name", ["read", "read_by_the_api"])
-def test_a_merge_out_of_memory_fails_and_drops_no_agency(tmp_path, monkeypatch, name) -> None:
+@pytest.mark.parametrize(
+    "error",
+    [MemoryError(), OSError(errno.ENOSPC, "No space left on device")],
+    ids=["memory", "disk"],
+)
+@pytest.mark.parametrize("name", ["read", "transit.parse", "spread", "gathered"])
+def test_a_merge_out_of_memory_fails_and_drops_no_agency(
+    tmp_path, monkeypatch, name, error
+) -> None:
     install(tmp_path / "held.json", {"mcat": GOOD}, TODAY)
 
     def full(*args):
-        raise MemoryError
+        raise error
 
-    monkeypatch.setattr(merge, name, full)
-    with pytest.raises(MemoryError):
-        merge.merge(tmp_path, TODAY, datetime.now(UTC))
+    monkeypatch.setattr(f"merge_transit_schedule.{name}", full)
+    with pytest.raises(type(error)):
+        merge.main([str(tmp_path), "--date", TODAY.isoformat()])
+    assert not (tmp_path / "schedule.json.gz").exists()
+
+
+@db
+def test_a_damaged_gzip_held_gives_way_to_the_older_copy(three, monkeypatch, caplog) -> None:
+    """Damage in what is held is no failure of the run, though gzip's error for it is an OSError."""
+    install(three, {"mcat": GOOD}, TODAY, built="2026-12-01T00:00:00-05:00")
+    whole = gzip.compress(stored_body())
+    for damaged in (b"PK" + whole[2:], whole[:-8] + bytes(8), whole[: len(whole) // 2]):
+        store_gzip(damaged)
+        monkeypatch.setattr(transit, "_stored_seen", None)
+        caplog.clear()
+        transit_refresh.refresh()
+        assert "the stored transit schedule is broken" in caplog.text
+        assert outcome("mcat")["from"] == "held" and outcome("marc")["from"] == "feed"
+
+
+def test_a_held_file_that_is_still_zipped_is_said_and_the_others_are_kept(tmp_path) -> None:
+    install(tmp_path / "held-older.json", {"mcat": GOOD}, TODAY)
+    (tmp_path / "held.json").write_bytes(gzip.compress(b"{}"))
+    assert merge.main([str(tmp_path), "--date", TODAY.isoformat()]) == 0
+    said = json.loads((tmp_path / "outcome.json").read_text())
+    assert said["feeds"]["mcat"]["from"] == "held"
+    assert said["unread"][0].startswith("held.json could not be read for every agency: ")
+
+
+def test_a_schedule_written_an_agency_at_a_time_is_the_whole_one(tmp_path) -> None:
+    feeds = {"mcat": GOOD, "vre": feed(date(2026, 1, 1), date(2027, 1, 20), "V", trips=7)}
+    pieces = []
+    for system in feeds:
+        install(tmp_path / f"{system}.json", {system: feeds[system]}, TODAY)
+        pieces += [p for _id, p in merge.read(tmp_path / f"{system}.json", TODAY, tmp_path)]
+    built = datetime.now(UTC)
+    new = merge.Schedule(tmp_path, TODAY, built)
+    for piece in pieces:
+        new.add({**piece, "patterns": [dict(p) for p in piece["patterns"]]})
+    new.finish(tmp_path / "new.gz")
+    new.close()
+    whole = json.dumps(merge.joined(pieces, TODAY, built), separators=(",", ":"))
+    assert gzip.decompress((tmp_path / "new.gz").read_bytes()).decode() == whole
+    assert len(json.loads(whole)["systems"]) == 2
+
+
+@db
+def test_a_stored_schedule_cut_short_is_not_used(both, monkeypatch) -> None:
+    whole = gzip.compress(stored_body())
+    # One whose rows end well before the file does, so its end is read for its sum alone.
+    long = gzip.compress(stored_body() + b" " * 4 * transit._PIECE)
+    install(both, {"mcat": GOOD}, TODAY, built="2026-12-01T00:00:00-05:00")
+    # Cut in its rows, and in the sum at its end alone; and with another sum.
+    for cut in (whole[: len(whole) // 2], whole[:-6], long[:-6], long[:-8] + bytes(8)):
+        store(b"", monkeypatch)
+        store_gzip(cut)
+        monkeypatch.setattr(transit, "_loaded", None)
+        monkeypatch.setattr(transit, "_stored_seen", None)
+        assert transit._read(both) is not None
+        assert transit._loaded[0][0] == "file"
 
 
 def system_ids(schedule) -> list[str]:
@@ -876,6 +974,18 @@ def test_the_alert_names_the_agency_its_end_and_why(agencies, monkeypatch, setti
 
 
 # --- holidays the feed gets wrong ------------------------------------------------------------
+
+
+def test_a_stop_time_short_or_long_of_its_columns_is_read_as_blank_or_cut(tmp_path) -> None:
+    (tmp_path / "stop_times.txt").write_text("a,b,c\n1,2,3,4\n\n1\n 5, 6,7\n")
+    found = build._columns(build.open_feed(tmp_path), "stop_times.txt", "c", "a", "d")
+    assert list(found) == [("3", "1", None), (None, "1", None), ("7", "5", None)]
+    assert list(build._columns(build.open_feed(tmp_path), "none.txt", "a", "b")) == []
+    # A column named twice: the last, as `_rows` takes it.
+    (tmp_path / "stop_times.txt").write_text("a,b,a\n1,2,3\n")
+    assert list(build._columns(build.open_feed(tmp_path), "stop_times.txt", "a", "b")) == [
+        ("3", "2")
+    ]
 
 
 def test_no_service_holidays_hold_every_year(tmp_path) -> None:

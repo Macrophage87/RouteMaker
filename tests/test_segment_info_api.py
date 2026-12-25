@@ -106,7 +106,7 @@ def summary(body) -> list[str]:
 
 
 def facts(body) -> list[str]:
-    """The facts behind the level, as read: "Traffic: 18,400 vehicles a day", an estimate
+    """The facts behind the level, as read: "Vehicles a day: 18,400", an estimate
     with ", estimated", then its source and date."""
     return [
         f"{f['label']}: {f['value']}"
@@ -188,18 +188,13 @@ class TestAnswer:
             f"Room for: About {riders:,} riders a minute",
         ]
         assert facts(body) == [
-            "Speed limit: 30 mph (48 km/h), posted (DDOT street record)",
-            "Traffic: 18,400 vehicles a day (DDOT count, 2024)",
-            "Through lanes: 2 each way (OpenStreetMap)",
+            "Speed limit: 30 mph (48 km/h) (DDOT street record)",
+            "Vehicles a day: 18,400 (DDOT count, 2024)",
+            "Lanes: 2 each way (OpenStreetMap)",
             "Bike lane: Painted (OpenStreetMap)",
         ]
         assert body["evidence"]["words"] == "Strong evidence: 4 of 4 from records"
-        # The narrative says the lanes, speed and traffic, so the plain sentence is left out.
-        assert body["narrative"] == (
-            "Bikes share the lane with two lanes of traffic each way at 30 mph and about "
-            "18,400 vehicles a day."
-        )
-        assert body["plain"] is None
+        assert body["narrative"] == "Shared lane with cars."
         assert [r["id"] for r in body["summary"]][-1] == "mass"
         # Street View opens on the way itself (OWNER-DECISIONS 441o): the spot is on it here.
         assert body["on_way"] == [round(SPOT[0], 6), round(SPOT[1], 6)]
@@ -396,7 +391,7 @@ class TestAnswer:
         insert(live, 121, [SPOT, east(SPOT, 80)], road_lanes=3, road_oneway=True)
         router.answers = {"bicycle": [edge(121, "9th Street Northwest")]}
         body = get(client).json()
-        assert "Through lanes: 3 in this direction (OpenStreetMap)" in facts(body)
+        assert "Lanes: 3 in this direction (OpenStreetMap)" in facts(body)
         assert section(body, "traffic")["Lanes"]["value"] == (
             "3 in this direction (a one-way street, or one side of a divided road)"
         )
@@ -406,7 +401,7 @@ class TestAnswer:
         insert(live, 122, [SPOT, east(SPOT, 80)], road_lanes=2, road_oneway=False)
         router.answers = {"bicycle": [edge(122, "16th Street Northwest")]}
         body = get(client).json()
-        assert "Through lanes: 2 each way (OpenStreetMap)" in facts(body)
+        assert "Lanes: 2 each way (OpenStreetMap)" in facts(body)
         assert section(body, "traffic")["Lanes"]["value"] == "2 each way"
 
     def test_assumed_lanes_on_a_one_way_street(self, client, segment_schemas, router) -> None:
@@ -414,7 +409,7 @@ class TestAnswer:
         insert(live, 123, [SPOT, east(SPOT, 80)], stress_assumed=["lanes"], road_oneway=True)
         router.answers = {"bicycle": [edge(123, "Corcoran Street Northwest")]}
         body = get(client).json()
-        assert "Through lanes: 1 in this direction, estimated (Not mapped)" in facts(body)
+        assert "Lanes: 1 in this direction, estimated (Not mapped)" in facts(body)
         assert (
             section(body, "traffic")["Lanes"]["value"] == "Not mapped; assumed 1 in this direction"
         )
@@ -446,13 +441,10 @@ class TestAnswer:
         ]
         assert facts(body) == [
             "Speed limit: 20 mph (32 km/h), estimated (Nothing posted; read from the road's type)",
-            "Traffic: Not counted, estimated (Read from the road's type)",
-            "Through lanes: 1 each way, estimated (Not mapped)",
+            "Vehicles a day: Not counted, estimated (Read from the road's type)",
+            "Lanes: 1 each way, estimated (Not mapped)",
         ]
         assert body["evidence"]["words"] == "Thin evidence: 0 of 3 from records"
-        assert body["plain"] == (
-            "Nothing is posted or counted here, so speed and traffic are estimates."
-        )
 
     def test_a_closed_way_says_why(self, client, segment_schemas, router) -> None:
         live, _ = segment_schemas
@@ -464,7 +456,7 @@ class TestAnswer:
         access = section(body, "access")["Bike access"]
         assert access["value"].startswith("Closed: inside a military area")
         assert access["source"] == "RouteMaker classifier"
-        assert summary(body)[-1] == "Bikes: Not allowed — military area"
+        assert summary(body)[-1] == "Bikes: Not allowed, military area"
 
     def test_a_mountain_bike_trail_says_not_used_for_routes(
         self, client, segment_schemas, router
@@ -486,10 +478,10 @@ class TestAnswer:
         router.answers = {"bicycle": [], "pedestrian": [edge(120, "Wakefield Loop", use="path")]}
         body = get(client).json()
         assert body["open"] is False and body["osm_way_id"] == 120
-        assert summary(body)[-1] == (
-            "Bikes: Mountain-bike trail, not rated, not used for routes (Mountain Bike, Gravel and"
-            " Mountain Goat may use it)"
-        )
+        assert summary(body)[-2:] == [
+            "Difficulty: Not rated",
+            "Routes: Mountain Bike, Gravel, Mountain Goat only",
+        ]
         access = section(body, "access")["Bike access"]
         assert access["value"] == (
             "Closed: a mountain-bike trail, not used for routes except by the Mountain Bike,"
@@ -503,10 +495,10 @@ class TestAnswer:
         # Closed on the standard graph, as the class is.
         router.answers = {"bicycle": [], "pedestrian": [edge(121, use="path")]}
         body = get(client).json()
-        assert summary(body)[-1] == (
-            "Bikes: Mountain-bike trail, not rated, not used for routes (Mountain Bike, Gravel and"
-            " Mountain Goat may use it)"
-        )
+        assert summary(body)[-2:] == [
+            "Difficulty: Not rated",
+            "Routes: Mountain Bike, Gravel, Mountain Goat only",
+        ]
 
     @pytest.mark.parametrize(
         ("level", "words", "scale"),
@@ -538,10 +530,11 @@ class TestAnswer:
         router.answers = {"bicycle": [], "pedestrian": [edge(124, "Lake Loop", use="path")]}
         body = get(client).json()
         # Green: Gravel and Mountain Goat ride it too (the owner's choice of 2026-10-19).
-        who = "Mountain Bike, Gravel and Mountain Goat" if level == 1 else "Mountain Bike"
-        assert summary(body)[-1] == (
-            f"Bikes: Mountain-bike trail, {words}, not used for routes ({who} may use it)"
-        )
+        who = "Mountain Bike, Gravel, Mountain Goat" if level == 1 else "Mountain Bike"
+        assert summary(body)[-2:] == [
+            f"Difficulty: {words[0].upper()}{words[1:]}",
+            f"Routes: {who} only",
+        ]
         difficulty = section(body, "riding")["Mountain-bike difficulty"]
         assert difficulty["value"] == (f"{words[0].upper()}{words[1:]}: {scale}")
         assert "mtb:" not in difficulty["value"], "no raw OSM key names"
@@ -610,10 +603,10 @@ class TestAnswer:
             mtb_level=2,
         )
         router.answers = {"bicycle": [], "pedestrian": [edge(125, use="path")]}
-        assert summary(get(client).json())[-1] == (
-            "Bikes: Mountain-bike trail, level 2 (blue), not used for routes (Mountain Bike may"
-            " use it)"
-        )
+        assert summary(get(client).json())[-2:] == [
+            "Difficulty: Level 2 (blue)",
+            "Routes: Mountain Bike only",
+        ]
 
     def test_a_hidden_way_never_names_a_colour(self, client, segment_schemas, router) -> None:
         live, _ = segment_schemas
@@ -632,9 +625,7 @@ class TestAnswer:
         assert "Mountain-bike difficulty" not in section(body, "riding")
         assert "black" not in " ".join(summary(body))
 
-    def test_a_named_trail_is_named_on_the_bikes_line_and_as_the_title(
-        self, client, segment_schemas, router
-    ) -> None:
+    def test_a_named_trail_is_named_as_the_title(self, client, segment_schemas, router) -> None:
         """The owner, 2026-10-10: "Also, for mountain bikes, try to make sure trail names are
         added in if they are available." The name the router has not got is the table's."""
         live, _ = segment_schemas
@@ -650,10 +641,11 @@ class TestAnswer:
         )
         router.answers = {"bicycle": [], "pedestrian": [edge(127, use="path")]}
         body = get(client).json()
-        assert summary(body)[-1] == (
-            "Bikes: Mountain-bike trail, level 2 (blue): Rosaryville Trail, not used for routes"
-            " (Mountain Bike may use it)"
-        )
+        # The title says the name, so no line repeats it.
+        assert summary(body)[-2:] == [
+            "Difficulty: Level 2 (blue)",
+            "Routes: Mountain Bike only",
+        ]
         assert body["title"] == "Rosaryville Trail"
         # One MORE link for the trail's system (slice 6), a real link in the panel.
         assert body["more"] == {
@@ -680,14 +672,15 @@ class TestAnswer:
 
     def test_a_named_unrated_trail(self) -> None:
         row = {"bike_access_reason": "mtb", "mtb_only": True, "mtb_name": "Loop 3"}
-        assert segment_info.mtb_summary(row) == (
-            "Mountain-bike trail, not rated: Loop 3, not used for routes (Mountain Bike, Gravel"
-            " and Mountain Goat may use it)"
-        )
-        assert segment_info.mtb_summary({**row, "mtb_name": "  "}) == (
-            "Mountain-bike trail, not rated, not used for routes (Mountain Bike, Gravel and"
-            " Mountain Goat may use it)"
-        )
+        lines = [
+            ("difficulty", "Difficulty", "Not rated"),
+            ("bikes", "Routes", "Mountain Bike, Gravel, Mountain Goat only"),
+        ]
+        assert segment_info.mtb_lines(row) == lines
+        # Titled with another name, the trail's own has a line.
+        named = segment_info.mtb_lines(row, "Wakefield Park trail")
+        assert named == [lines[0], ("trail_name", "Trail", "Loop 3"), lines[1]]
+        assert segment_info.mtb_lines({**row, "mtb_name": "  "}, "Wakefield Park trail") == lines
 
     def test_a_green_trail_on_a_table_built_before_v0_10_0(self) -> None:
         """A table without `trail_tags` was built (with its graphs) before the off-road graph
@@ -699,14 +692,15 @@ class TestAnswer:
             "trail_tags": None,
         }
         assert segment_info.trail_routing(green)["trail_open"] == "offroad"
-        assert "Gravel" in segment_info.mtb_summary(green)
+        assert "Gravel" in segment_info.mtb_lines(green)[-1][2]
         _, rows = segment_info.access_rows(green, False)
         assert "green trail" in rows[0]["value"]
         old = {k: v for k, v in green.items() if k != "trail_tags"}
         assert segment_info.trail_routing(old)["trail_open"] == "mtb"
-        assert segment_info.mtb_summary(old) == (
-            "Mountain-bike trail, level 1 (green), not used for routes (Mountain Bike may use it)"
-        )
+        assert segment_info.mtb_lines(old) == [
+            ("difficulty", "Difficulty", "Level 1 (green)"),
+            ("bikes", "Routes", "Mountain Bike only"),
+        ]
         _, rows = segment_info.access_rows(old, False)
         assert rows[0]["value"] == segment_info.SINGLETRACK_BEFORE_GREEN_WORDS
 
@@ -719,7 +713,7 @@ class TestAnswer:
         body = get(client).json()
         difficulty = section(body, "riding")["Mountain-bike difficulty"]
         assert difficulty["value"] == segment_info.UNRATED_WORDS
-        assert "level" not in summary(body)[-1] and "not rated" in summary(body)[-1]
+        assert any("ot rated" in line for line in summary(body)), summary(body)
 
     def test_the_level_words_match_the_front_end(self) -> None:
         """frontend/src/stressStyle.js MTB_LEVELS holds the same colours by name."""
@@ -953,6 +947,8 @@ class TestWords:
         ]
 
     def test_every_reason_the_rebuild_writes_has_words(self) -> None:
+        from pipeline.business_districts import NO_BICYCLE as BUSINESS_NO_BICYCLE
+        from pipeline.business_districts import NO_RIDING
         from pipeline.restricted_areas import MILITARY_NO_BICYCLE, SECURED_NO_BICYCLE
         from routemaker import agency_lts, cbd, singletrack, station_links, trailaccess, zoo
 
@@ -961,6 +957,8 @@ class TestWords:
             MILITARY_NO_BICYCLE,
             SECURED_NO_BICYCLE,
             cbd.NO_BICYCLE,
+            BUSINESS_NO_BICYCLE,
+            NO_RIDING,
             singletrack.NO_BICYCLE,
             zoo.NO_BICYCLE,
             station_links.ESCALATOR,
@@ -1330,7 +1328,7 @@ def test_a_route_only_note_is_the_road_panels_why_line_and_narrative() -> None:
     rows = {r["label"]: r for r in segment_info.stress_rows(row)}
     assert rows["Why"]["value"] == row["stress_adjustment_note"]
     assert "Note" not in rows
-    assert segment_info.narrative(row, [], None) == row["stress_adjustment_note"]
+    assert segment_info.narrative(row, []) == row["stress_adjustment_note"]
 
 
 def test_a_row_with_no_note_or_no_display_says_what_the_rating_rests_on() -> None:
@@ -1368,7 +1366,7 @@ def test_a_noteless_rural_row_says_rural_and_what_is_missing() -> None:
     router = {"classification": "unclassified"}
     summary = {r["id"]: r for r in segment_info._summary_rows(row, router, None)}
     assert summary["why"]["value"] == words
-    assert segment_info.narrative(row, [], None, "Minor road") == words + "."
+    assert segment_info.narrative(row, [], "Minor road") == words + "."
 
 
 def test_a_noteless_row_says_its_census_band_not_its_people_and_jobs() -> None:
@@ -1430,7 +1428,7 @@ def test_a_public_note_still_wins_over_the_roads_facts() -> None:
     assert rows["Why"]["value"] == "Quiet farm road with long sightlines."
     summary = {r["id"]: r for r in segment_info._summary_rows(row, {}, None)}
     assert summary["why"]["value"] == "Quiet farm road with long sightlines."
-    assert segment_info.narrative(row, [], None) == "Quiet farm road with long sightlines."
+    assert segment_info.narrative(row, []) == "Quiet farm road with long sightlines."
 
 
 def test_montgomery_countys_five_keeps_its_own_words() -> None:
@@ -1710,7 +1708,7 @@ def test_a_last_resort_sidewalk_says_so_in_place_of_a_level() -> None:
         rows = {r["label"]: r for r in segment_info.stress_rows(row)}
         assert rows["Level"]["value"] == "Last resort: sidewalk"
         assert "LTS 4:" not in rows["Level"]["value"]
-        assert rows["Why"]["value"].startswith("A sidewalk")
+        assert rows["Why"]["value"].startswith("Sidewalk")
     # A rated way, and a sidewalk a rating row covers, keep their level.
     road = {"stress_tier": 4, "stress_half": False, "stress_rule": "mixed traffic, 35 mph"}
     assert not segment_info.is_last_resort(road)

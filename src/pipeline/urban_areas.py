@@ -195,14 +195,16 @@ def clipped(polygons: Sequence, boxes: Sequence[Sequence[float]]) -> list:
     return kept
 
 
-def write(polygons: Sequence, target: Path) -> None:
-    """The polygons as a GeoJSON FeatureCollection, for `load`."""
+def write(polygons: Sequence, target: Path, boxes: Sequence[Sequence[float]]) -> None:
+    """The polygons as a GeoJSON FeatureCollection, for `load`, with the map areas' `boxes`
+    they were cut to (`clipped`), for `installed_boxes`."""
     from shapely.geometry import mapping
 
     target.write_text(
         json.dumps(
             {
                 "type": "FeatureCollection",
+                "area_boxes": [list(box) for box in boxes],
                 "features": [
                     {"type": "Feature", "properties": {}, "geometry": mapping(polygon)}
                     for polygon in polygons
@@ -218,3 +220,10 @@ def load(path: Path) -> list:
 
     document = json.loads(path.read_text())
     return [shape(f["geometry"]) for f in document["features"] if f.get("geometry")]
+
+
+def installed_boxes(path: Path) -> list[tuple[float, ...]] | None:
+    """The map areas' boxes the installed polygons were cut to, or None in a file written
+    before they were recorded (2026-12-24)."""
+    boxes = json.loads(path.read_text()).get("area_boxes")
+    return None if boxes is None else [tuple(box) for box in boxes]

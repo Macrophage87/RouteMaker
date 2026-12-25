@@ -6,6 +6,7 @@
  * against the same three conditions FacilityBreakdown shows them on.
  */
 import type { RouteResponse } from "./api.ts";
+import { t } from "./i18n.ts";
 import { avoidMetres } from "./facilityBar.ts";
 import { routeWarning } from "./dialsPanel.ts";
 import { seekNote, tolerateNote, unratedNote } from "./summary.ts";
@@ -22,6 +23,6 @@ export function facilityNoticeCount(route: Pick<RouteResponse, "preset" | "dials
 
 /** The button that shows them: "1 more warning" beside an Avoid notice, else "2 warnings". */
 export function warningsLabel(count: number, afterAvoid: boolean): string {
-  const noun = count === 1 ? "warning" : "warnings";
-  return afterAvoid ? `${count} more ${noun}` : `${count} ${noun}`;
+  if (afterAvoid) return count === 1 ? t("1 more warning") : t("{n} more warnings", { n: count });
+  return count === 1 ? t("1 warning") : t("{n} warnings", { n: count });
 }

@@ -5,8 +5,8 @@
  * color (TRAIL_LABEL), so the road each part of the route uses can be read off the line in Plan, Go and a ride.
  *
  * The layer sits over the route (MapView), so the base map's name for another street gives way to the route's own; in
- * a ride it goes up with the street names (lib/rideLabelOrder.ts), on top of them, at the ride's 20 px and shortened
- * as they are ("R St NW"). An unnamed way ("unnamed path", "this part of the route") is not named. Not drawn while the
+ * a ride it goes up with the street names (lib/rideLabelOrder.ts), on top of them, at the ride's 20 px. A street is
+ * shortened as they are ("R St NW"). An unnamed way ("unnamed path", "this part of the route") is not named. Not drawn while the
  * route is greyed for a new plan. The names are on the canvas, out of a screen reader's reach; the route description
  * says every one in words.
  */
@@ -91,9 +91,10 @@ export function routeNameFeatures(route: NameRoute | null | undefined) {
   };
 }
 
-/** The names' text: as written in Plan and Go, shortened in a ride as the street names are ("R St NW"). */
+/** The names' text: shortened as the street names are ("R St NW"), a path's as written but in a ride. */
 export function routeNameField(ride: boolean): unknown {
-  return ride ? rideRoadLabelField(null, ["get", "name"]) : ["get", "name"];
+  const short = rideRoadLabelField(null, ["get", "name"]);
+  return ride ? short : ["case", ["get", "path"], ["get", "name"], short];
 }
 
 /** The names' paint: the street names' grey, a path's in the trail names' color; darker with the accessibility switch. */
@@ -118,7 +119,7 @@ export function routeNameLayer(sourceId: string = ROUTE_NAME_SOURCE_ID, ride = f
       "symbol-spacing": ROUTE_NAME_SPACING,
       "text-field": routeNameField(ride),
       "text-font": [ROAD_LABEL.font],
-      "text-size": ride ? ROAD_LABEL.rideSize : ROAD_LABEL.size,
+      "text-size": ride || strong ? ROAD_LABEL.rideSize : ROAD_LABEL.size,
       "text-max-angle": TRAIL_LABEL.maxAngle,
       "text-padding": TRAIL_LABEL.padding,
     },

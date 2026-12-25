@@ -16,7 +16,7 @@
  */
 import { placeLetter, SHOW_ALL_ON_MAP } from "./letteredPlaces.ts";
 import { createElement as h, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { FOOD_DETOUR_METHOD, FOOD_DETOUR_NOTE, foodHoursText, foodHowFar, foodKindText, FOOD_PAGE, isFarmFood, type FoodResult } from "./food.ts";
+import { FOOD_DETOUR_METHOD, FOOD_DETOUR_NOTE, foodHoursText, foodHowFarLines, foodKindText, FOOD_PAGE, isFarmFood, type FoodResult } from "./food.ts";
 import { ICON_PATHS } from "./iconPaths.ts";
 import { t } from "./i18n.ts";
 
@@ -170,8 +170,10 @@ export function FoodFinder(props: FoodFinderProps): ReactElement {
                       focusable: "false",
                       dangerouslySetInnerHTML: { __html: ICON_PATHS.apple },
                     }),
-                  ` ${foodKindText(r.place)}. ${foodHowFar(r)}`,
-                  foodHoursText(r.place, at) ? ` ${foodHoursText(r.place, at)}` : "",
+                  " ",
+                  ...[`${foodKindText(r.place)}.`, foodHoursText(r.place, at), ...foodHowFarLines(r)]
+                    .filter(Boolean)
+                    .map((line) => h("span", { key: line, className: "row-line" }, line, " ")),
                 ),
                 h(
                   "span",
@@ -234,7 +236,7 @@ export function FoodFinder(props: FoodFinderProps): ReactElement {
                 ),
           anyDetour
             ? h("p", { className: "hint" }, h("span", { "aria-hidden": "true" }, FOOD_DETOUR_NOTE), h("span", { className: "visually-hidden" }, FOOD_DETOUR_METHOD))
-            : h("p", { className: "hint" }, t("From OpenStreetMap: check the hours before you count on them. No ratings.")),
+            : h("p", { className: "hint" }, t("Check the hours before you go. From OpenStreetMap.")),
         ),
       h("p", { className: "visually-hidden", id: "food-help" }, FOOD_HELP, h("span", null, ` ${FOOD_HELP_MORE}`)),
     ),

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PRESETS } from "./presets.ts";
 import { startDials } from "./dials.ts";
-import { choose, closesDialog, initialCard, isCustom, nextFocus } from "./rideTypeDialog.ts";
+import { choose, closesDialog, isCustom, nextFocus } from "./rideTypeDialog.ts";
 import { loopStops } from "./loop.ts";
 import { loopChangeSaid, loopToggledSaid } from "./pointText.ts";
 
@@ -20,10 +20,6 @@ test("Tab and Shift+Tab wrap inside the dialog", () => {
 test("Escape closes the dialog; other keys do not", () => {
   assert.ok(closesDialog("Escape"));
   for (const key of ["Enter", " ", "Tab", "q"]) assert.equal(closesDialog(key), false, key);
-});
-
-test("the dialog opens on the ride type in use", () => {
-  PRESETS.forEach((preset, index) => assert.equal(initialCard(preset.id), index));
 });
 
 test("choosing a ride type moves the sliders to its start and keeps the ride time", () => {
@@ -56,10 +52,9 @@ test("choosing Cargo Bike keeps electric assist; assist is not a custom setting"
   assert.equal(isCustom("cargo", assisted), false);
 });
 
-test("the old browsers' Esc closes the dialog too, and an unknown ride type opens on the first card", () => {
+test("the old browsers' Esc closes the dialog too", () => {
   // Mutation review r1, FE19 and FE20.
   assert.ok(closesDialog("Esc"));
-  assert.equal(initialCard("no-such-ride" as (typeof PRESETS)[number]["id"]), 0);
 });
 
 test("choosing another ride type keeps Make it a loop, through a Mass Ride and back (OWNER-DECISIONS 374)", () => {

@@ -53,7 +53,7 @@ import { METRO_LINES } from "../lib/railStations.ts";
 import { GpxPanel, type FileFormat, type GpxPanelProps, type Said } from "../GpxPanel.tsx";
 import type { DeviceProfileId } from "../lib/deviceProfiles.ts";
 import { JunctionLegend, SheetFrame } from "../Sidebar.tsx";
-import { MASS_RIDE_LAYERS_NOTE, SAVE_LOAD, SHEET_TITLES, STRESS_CHECKING, STRESS_UNAVAILABLE, suggestHint, type PanelView } from "../lib/sidebar.ts";
+import { MASS_RIDE_LAYERS_NOTE, SAVE_LOAD, SHEET_TITLES, STRESS_CHECKING, STRESS_UNAVAILABLE, suggestSteps, SUGGEST_REVIEWED, type PanelView } from "../lib/sidebar.ts";
 import { looksLikePhone } from "../lib/startOnComputer.ts";
 import type { ImportedPlan } from "../lib/gpxPlan.ts";
 import type { WaterPrefs, WaterStatus } from "../lib/waterRestrooms.ts";
@@ -71,7 +71,6 @@ import { FeedbackBox } from "../FeedbackBox.tsx";
 import type { FeedbackDetails } from "../lib/feedback.ts";
 import type { Split, StoredWeight } from "../lib/weight.ts";
 import { WeightSetting } from "../lib/weightDialog.ts";
-import { Report311Log } from "../Report311Log.tsx";
 import type { AppMode } from "../lib/appMode.ts";
 import type { Home, MyGo } from "../lib/myGo.ts";
 import { homeFromPlace, homeName } from "../lib/homeSet.ts";
@@ -90,6 +89,8 @@ import { t } from "../lib/i18n.ts";
 import { LanguageSetting } from "./LanguageSetting.tsx";
 import { later } from "./later.tsx";
 
+// The 311 checklist, with every 311 website, on first use (the first-load budget).
+const Report311Log = later(() => import("../Report311Log.tsx").then((m) => m.Report311Log));
 // Settings' maps for no signal row loads on first use (app/later.tsx), so it stays out of the first load's size budget.
 const RegionPackSetting = later(() => import("../RegionPackSetting.tsx").then((m) => m.RegionPackSetting));
 
@@ -173,7 +174,7 @@ export function LayersSheet(props: LayersSheetProps) {
     >
       {/* Go: what the colours and dots are, in plain words, before any switch (intuitiveness review, 2026-11-21). */}
       {goKey === true && !massMap && (
-        <GoMapKey levels={stress === "available" && stressVisible} stations={rail.metro} stationColours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
+        <GoMapKey zoom={zoom} levels={stress === "available" && stressVisible} stations={rail.metro} stationColours={[METRO_LINES.red.color, METRO_LINES.blue.color, METRO_LINES.orange.color]} />
       )}
       {/* The mockup's order: the stress map, lanes on busy roads, federal land (Mass Ride's alone), water and
           restrooms, Metro and MARC, then trails and terrain. High contrast is in Settings. Each section is one
@@ -785,14 +786,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
           about="screen-reader detail"
           className="announce-level"
           info={
-            <>
-              <ul className="setting-info-list">
-                {(["brief", "full"] as const).map((level) => (
-                  <li key={level}>{ANNOUNCE_LABEL[level]}</li>
-                ))}
-              </ul>
-              {ANNOUNCE_HINT}
-            </>
+            [ANNOUNCE_LABEL.brief, ANNOUNCE_LABEL.full, ...ANNOUNCE_HINT]
           }
         >
           <SettingSelect
@@ -902,9 +896,12 @@ export function SuggestSheet({ nav, roadInfoAtCentre, onReview }: SuggestSheetPr
       <Report311Log />
       <section aria-labelledby="suggest-map-heading" className="settings-group">
         <h3 id="suggest-map-heading">{t("A road or a junction")}</h3>
-        <p className="hint">
-          {suggestHint(looksLikePhone())}
-        </p>
+        <ol className="hint info-bullets">
+          {suggestSteps(looksLikePhone()).map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <p className="hint">{SUGGEST_REVIEWED}</p>
         <button type="button" className="secondary suggest-at-centre" onClick={roadInfoAtCentre}>
           <Icon name="road" />
           {t("The road at the map's center")}
@@ -913,7 +910,7 @@ export function SuggestSheet({ nav, roadInfoAtCentre, onReview }: SuggestSheetPr
       {onReview && (
         <section aria-labelledby="suggest-review-heading" className="settings-group">
           <h3 id="suggest-review-heading">{t("Review")}</h3>
-          <p className="hint">{t("Riders' suggestions, Mass Ride hazard reports and closure reports are in Review, beside Go and Plan.")}</p>
+          <p className="hint">{t("Riders' suggestions, Mass Ride hazards and closures.")}</p>
           <button type="button" className="secondary open-review" onClick={(event) => onReview(event.currentTarget)}>
             <Icon name="shield" />
             {t("Review suggestions")}

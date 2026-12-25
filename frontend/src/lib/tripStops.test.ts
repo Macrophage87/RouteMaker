@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { RouteResponse, TransitPlan, TransitStep } from "./api.ts";
+import { routeRequestBody } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { MAX_TRIP_STOPS, NEXT_LEG, firstTripOf, hasStops, maxPointsFor, nextLegPoints, stopsAsTrips, stopsLeftOf } from "./tripStops.ts";
 import { MAX_POINTS } from "./geo.ts";
@@ -93,9 +94,8 @@ test("the stops left are the first stop on to the end; the next leg leaves from 
   assert.equal(stopsLeftOf(joined, [A, STOP, END], "default"), null);
 });
 
-// The wiring (App.tsx, RideMode.tsx), read as source.
+// The wiring (App.tsx), read as source.
 const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-const ride = readFileSync(new URL("../RideMode.tsx", import.meta.url), "utf8");
 
 test("a ride on a trip with stops rides its first trip, to the first stop, and keeps the stops left", () => {
   assert.match(app, /const left = asked\.transit \|\| asked\.bikeshare \? stopsLeftOf\(asked, askedPoints, \(asked\.transit\?\.mode \?\? asked\.preset\) as PresetId\) : null;/);
@@ -109,11 +109,14 @@ test("at the stop, one press plans the rest from where the rider is and rides it
   assert.match(app, /onNextLeg=\{tripStopsLeft\.current \? nextLeg : undefined\}/);
   assert.match(app, /const points = nextLegPoints\(left, riderAt\);/);
   // Bikeshare: the start's chosen pick-up is not the stop's; the end's chosen drop-off stays (v0.22.0).
-  assert.match(app, /const legDials = withStations\(planDials, \{ dropoff: stationChoice\.dropoff \}\);\s*const result = await requestRoute\(points, left\.preset, \{ dials: rideNowDials\(legDials\) \}\);/);
+  assert.match(app, /const legDials = withStations\(planDials, \{ dropoff: stationChoice\.dropoff \}\);\s*const result = await requestRoute\(points, left\.preset, \{ dials: rideNowDials\(legDials\), keepBike: true \}\);/);
   assert.match(app, /tripStopsLeft\.current = null;\s*beginRide\(ridePrefs, false, \{ route: result\.route, points \}\);/);
-  // Shown once the trip to the stop is done: arrived, and every walk and train after the line followed.
-  // Not beside the ride after a train (Ride the rest's, started by itself), still to go to the stop.
-  assert.match(ride, /\{onNextLeg && !rest && \(onwardParts\.length === 0 \|\| onwardDone\) && \(/);
+  // Shown once the trip to the stop is done, every walk and train followed: RideTransitParts.test.tsx.
+});
+
+test("the next leg asks for a trip that keeps the bike: a round trip never leaves it at a station", () => {
+  assert.equal(JSON.parse(routeRequestBody([STOP, A], "bike-transit", { keepBike: true })).keep_bike, true);
+  assert.equal("keep_bike" in JSON.parse(routeRequestBody([STOP, A], "bike-transit")), false);
 });
 
 test("Go's Add a stop takes stops on Walk, the transit types, Bikeshare and Rebalance Ride", () => {

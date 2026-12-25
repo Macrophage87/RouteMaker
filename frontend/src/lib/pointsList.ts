@@ -8,13 +8,14 @@
  * role belongs passed every test).
  */
 import { createElement as h, Fragment, type ReactElement } from "react";
+import { t } from "./i18n.ts";
 import { placeArea, type PointRow } from "./geocode.ts";
 import { ICON_PATHS } from "./iconPaths.ts";
 import { rowShift, type PointMover } from "./pointMover.ts";
 import { ExactSpot } from "../ExactSpot.tsx";
 
 /** The grip's description, read after its name (lib/pointMover.ts says the three ways). */
-export const MOVE_HINT = "Drag, or press for Up and Down.";
+export const MOVE_HINT = t("Drag, or press for Up and Down.");
 
 export interface PointsListProps {
   rows: readonly PointRow[];
@@ -94,7 +95,7 @@ export function PointsList({ rows, warnings, onRemove, removeRef, onChange, chan
             {
               type: "button",
               className: "point-grip",
-              "aria-label": `Move ${role}`,
+              "aria-label": t("Move {name}", { name: role }),
               "aria-describedby": "point-move-hint",
               "aria-expanded": grips.moving === slot,
               ...grips.grip(slot),
@@ -111,12 +112,12 @@ export function PointsList({ rows, warnings, onRemove, removeRef, onChange, chan
               "span",
               { className: "point-steps" },
               slot > 0
-                ? h("button", { type: "button", className: "link", ref: (b: HTMLButtonElement | null) => grips.stepRef(slot, -1, b), onClick: () => grips.step(slot, -1), "aria-label": `Move ${role} up` }, "Up")
+                ? h("button", { type: "button", className: "link", ref: (b: HTMLButtonElement | null) => grips.stepRef(slot, -1, b), onClick: () => grips.step(slot, -1), "aria-label": t("Move {name} up", { name: role }) }, t("Up"))
                 : null,
               slot < slots.length - 1
-                ? h("button", { type: "button", className: "link", ref: (b: HTMLButtonElement | null) => grips.stepRef(slot, 1, b), onClick: () => grips.step(slot, 1), "aria-label": `Move ${role} down` }, "Down")
+                ? h("button", { type: "button", className: "link", ref: (b: HTMLButtonElement | null) => grips.stepRef(slot, 1, b), onClick: () => grips.step(slot, 1), "aria-label": t("Move {name} down", { name: role }) }, t("Down"))
                 : null,
-              h("button", { type: "button", className: "link", onClick: () => grips.done(slot) }, "Done"),
+              h("button", { type: "button", className: "link", onClick: () => grips.done(slot) }, t("Done")),
             )
           : null;
       return h(
@@ -127,7 +128,7 @@ export function PointsList({ rows, warnings, onRemove, removeRef, onChange, chan
         change
           ? h(
               "button",
-              { type: "button", className: "point-change", onClick: () => onChange(index), "aria-label": `Change ${role}: ${place ? place.name : coords}` },
+              { type: "button", className: "point-change", onClick: () => onChange(index), "aria-label": t("Change {name}: {place}", { name: role, place: place ? place.name : coords }) },
               shown,
             )
           : shown,
@@ -142,9 +143,9 @@ export function PointsList({ rows, warnings, onRemove, removeRef, onChange, chan
             className: "link",
             ref: (button: HTMLButtonElement | null) => removeRef(index, button),
             onClick: () => onRemove(index),
-            "aria-label": `Remove ${role}`,
+            "aria-label": t("Remove {name}", { name: role }),
           },
-          "Remove",
+          t("Remove"),
         ),
         // On a line of its own under the point, after Remove so the Tab order is the order shown.
         exactBox,

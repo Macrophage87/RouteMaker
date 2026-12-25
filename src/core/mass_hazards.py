@@ -46,8 +46,8 @@ LEVELS = tuple(MassHazard.Level.values)
 # The words a rider reads for each level (the legend, the road panel and the description say
 # the same; frontend/src/lib/massHazards.ts HAZARD_LEVELS).
 LEVEL_WORDS = {
-    "caution": "Caution: riders have had problems here; take care",
-    "warning": "Warning: riders have had serious problems here",
+    "caution": "Caution: riders had problems here",
+    "warning": "Warning: riders had serious problems here",
 }
 _OPEN = (MassHazard.Status.PENDING, MassHazard.Status.SENT)
 
