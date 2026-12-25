@@ -10,6 +10,10 @@ import { dialFields, startDials, type Bike, type Dials } from "./lib/dials.ts";
 import { dockRunOut, pickupOutSaid } from "./lib/dockWatch.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { ownPlan } from "./lib/ownRideTypes.ts";
+import { writeGpx } from "./lib/gpx.ts";
+import { parseGpx } from "./lib/gpxParse.ts";
+import { planFromGpx } from "./lib/gpxPlan.ts";
+import { exportOf } from "./lib/gpxText.ts";
 import { decodePlan, encodePlan } from "./lib/planHash.ts";
 import type { PresetId } from "./lib/presets.ts";
 import { approachWords, legDials, rideLegOf, rideNowDials, rideTripOf, shareBikeOf } from "./lib/rideTrip.ts";
@@ -169,4 +173,11 @@ test("an own e-bike's legs are the E-bike ride type's, and a share bike after pa
   assert.deepEqual([plain.preset, plain.trip!.rest!.preset], ["default", "default"]);
   const after = legDials(dials, "bikeshare");
   assert.deepEqual([after.assist, after.bike, after.hills], [false, undefined, startDials("bikeshare").hills]);
+});
+
+test("a GPX file of an e-bike trip opens on the e-bike again", () => {
+  const answered = { stress: 80, hills: -20, when: null, carrying: null, assist: true };
+  const opened = (preset: PresetId) => planFromGpx(parseGpx(writeGpx(exportOf({ ...route(preset, [], true), climb_m: 0, descent_m: 0, attribution: [], dials: answered } as never, ENDS)))).dials;
+  assert.deepEqual([opened("bikeshare-transit")?.bike, opened("bikeshare-transit")?.assist], ["ebike", undefined]);
+  assert.deepEqual([opened("bike-transit")?.bike, opened("bike-transit")?.assist], [undefined, true]);
 });
