@@ -476,7 +476,7 @@ if (mine(1)) {
 // computer Simulate ride rides at once and Share live, which starts a real ride, asks first (2026-12-24); an empty plan offers Load route; a route a link shared can be saved from Go ----
 if (mine(3)) {
   // A share sheet that takes the link, and a browser that opens no window, so the simulated ride is in this one
-  // (its own window, handed the route, is src/simulatedRide.test.tsx's).
+  // (its own window, handed the route, is src/simulatedRideStart.test.tsx's).
   const init = `window.__shared = []; window.__opened = 0; window.open = () => { window.__opened += 1; return null; };
     Object.defineProperty(Navigator.prototype, "share", { configurable: true, value: (d) => { window.__shared.push(d.url); return Promise.resolve(); } });
     Object.defineProperty(Navigator.prototype, "canShare", { configurable: true, value: () => true });`;
