@@ -543,7 +543,7 @@ def test_private_land_leaves_out_what_does_not_say_it_is_public():
         _square("golf", -76.9, 38.8),
         _square("private", -76.7, 38.8),
     ]
-    parks = [_square("park", -76.95, 38.75, 0.2), _square("park", -76.72, 38.75, 0.2)]
+    parks = [_square("public park", -76.95, 38.75, 0.2), _square("park", -76.72, 38.75, 0.2)]
     kept, left_out = mod.leave_out_private(elements, private, parks)
     assert [e.osm for e in kept] == ["n4", "n5", "n6", "n8"]
     assert left_out == {"golf": 3, "private": 1}
@@ -572,6 +572,101 @@ def test_an_extract_reads_the_ground_around_a_golf_course_and_other_private_area
     assert read(golf, members) == ["n102", "n105", "n106"]
     assert read(golf, gated, park) == ["n102", "n103", "n105", "n106"]
     assert read(scouts, reserve) == ["n102", "n105", "n106"]
+
+
+@pytest.mark.parametrize(
+    "tags, kind",
+    [
+        ({"tourism": "theme_park"}, "ticket"),
+        ({"tourism": "zoo", "fee": "yes"}, "ticket"),
+        ({"garden:type": "botanical", "fee": "yes"}, "ticket"),
+        # Mount Vernon: restrooms outside the gate, at the end of its trail.
+        ({"tourism": "attraction", "fee": "yes", "boundary": "protected_area"}, None),
+        ({"leisure": "park", "fee": "yes"}, None),
+        ({"tourism": "museum"}, None),
+        ({"leisure": "water_park"}, "ticket"),
+        ({"leisure": "garden", "fee": "yes"}, "ticket"),
+        ({"leisure": "nature_reserve", "tourism": "attraction", "fee": "yes"}, None),
+        ({"highway": "rest_area"}, "motorway"),
+        ({"highway": "services"}, "motorway"),
+        ({"amenity": "hospital"}, "closed"),
+        ({"tourism": "hotel"}, "closed"),
+        ({"leisure": "stadium"}, "closed"),
+        ({"amenity": "place_of_worship"}, "closed"),
+        ({"landuse": "construction"}, "closed"),
+        ({"leisure": "pitch", "access": "permit"}, "closed"),
+        # Prince William Forest Park's campgrounds: the park around them keeps them.
+        ({"tourism": "camp_site", "access": "permit"}, "guests"),
+        ({"tourism": "camp_site", "access": "customers", "operator:type": "public"}, None),
+        ({"tourism": "zoo", "operator:type": "government"}, None),
+        ({"amenity": "college"}, "campus"),
+        ({"amenity": "school"}, "closed"),
+        ({"landuse": "industrial"}, "closed"),
+        ({"leisure": "sports_centre", "access": "customers"}, "closed"),
+        ({"tourism": "picnic_site", "access": "permit"}, None),
+        ({"amenity": "parking", "access": "customers"}, None),
+        ({"highway": "service", "access": "customers"}, None),
+        ({"tourism": "camp_site"}, "guests"),
+        ({"tourism": "camp_site", "fee": "no"}, None),
+        ({"tourism": "camp_site", "operator": "U.S. Army Corps of Engineers"}, None),
+        ({"leisure": "marina"}, "guests"),
+        ({"amenity": "university"}, "campus"),
+        ({"amenity": "library"}, None),
+        ({"amenity": "restaurant"}, None),
+    ],
+)
+def test_stop_kind(tags, kind):
+    """The owner, 2026-12-25: "if it's not something that you'd be likely able to just stop and
+    use on a ride, hide it"."""
+    assert mod.stop_kind(tags) == kind
+
+
+@pytest.mark.parametrize(
+    "ground, tags, park, shown",
+    [
+        ("ticket", {}, False, False),
+        # Anyone inside the gate, not anyone passing.
+        ("ticket", {"access": "yes"}, False, False),
+        ("motorway", {"access": "yes"}, False, False),
+        # A reserve does not make a golf course public; only a "public park" does.
+        ("golf", {}, True, False),
+        ("campus", {"room": "12"}, False, False),
+        ("closed", {}, True, False),
+        ("closed", {"access": "yes"}, False, True),
+        ("guests", {}, False, False),
+        ("guests", {}, True, True),
+        ("campus", {}, False, True),
+        ("campus", {"level": "2"}, False, False),
+        ("campus", {"indoor": "yes", "access": "yes"}, False, True),
+    ],
+)
+def test_where_a_rider_could_not_just_stop(ground, tags, park, shown):
+    e = mod.Element("n1", {"amenity": "toilets", **tags}, -77.05, 38.85)
+    parks = [_square("park", -77.1, 38.8)] if park else []
+    kept, left_out = mod.leave_out_private([e], [_square(ground, -77.1, 38.8)], parks)
+    assert bool(kept) is shown
+    assert left_out == ({} if shown else {ground: 1})
+
+
+def test_a_repair_stand_at_a_school_stays():
+    stand = mod.Element("n1", {"amenity": "bicycle_repair_station"}, -77.05, 38.85)
+    assert mod.leave_out_private([stand], [_square("closed", -77.1, 38.8)], [])[0] == [stand]
+
+
+def test_an_extract_reads_schools_and_campgrounds(tmp_path):
+    pytest.importorskip("osmium")
+    src = tmp_path / "stop.osm"
+    park = (
+        '<way id="3001" version="1"><nd ref="11"/><nd ref="12"/><nd ref="13"/><nd ref="14"/>'
+        '<nd ref="11"/><tag k="boundary" v="national_park"/></way></osm>'
+    )
+    text = SECURED_OSM.replace('k="landuse" v="military"', 'k="tourism" v="camp_site"').replace(
+        'k="amenity" v="prison"', 'k="amenity" v="school"'
+    )
+    src.write_text(text)
+    assert mod.read_extract(src)[1] == {"airport": 1, "guests": 1, "closed": 1}
+    src.write_text(text.replace("</osm>", park))
+    assert mod.read_extract(src)[1] == {"airport": 1, "closed": 1}
 
 
 def test_an_extract_leaves_out_a_golf_courses_restrooms(tmp_path, capsys):
