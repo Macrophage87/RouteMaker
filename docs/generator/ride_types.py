@@ -214,8 +214,8 @@ COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <tr><th scope="row">Mountain Bike</th><td>80</td><td>12%</td><td>Unpaved costs nothing extra</td><td>9.9 mph [16 km/h]; 6.2 mph [10 km/h] on singletrack</td><td>Mountain-bike trails</td></tr>
 <tr><th scope="row">Bikeshare</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard</td></tr>
 <tr><th scope="row">Rebalance Ride</th><td>80</td><td>4%</td><td>Avoids rough surfaces</td><td>As Bikeshare</td><td>Standard</td></tr>
-<tr><th scope="row">Own Bike + transit</th><td>70</td><td>8%</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]</td><td>Standard</td></tr>
-<tr><th scope="row">Bikeshare + transit</th><td>80</td><td>4%</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h]</td><td>Standard</td></tr>
+<tr><th scope="row">Own Bike + transit</th><td>70</td><td>8%; 12% with assist</td><td>Prefers pavement a little</td><td>11.2 mph [18 km/h]; assist 15 mph [24 km/h]</td><td>Standard (e-bike with assist)</td></tr>
+<tr><th scope="row">Bikeshare + transit</th><td>80</td><td>4% classic bike, 7% e-bike</td><td>Avoids rough surfaces</td><td>8.1 mph [13 km/h] classic; 12.4 mph [20 km/h] e-bike</td><td>Standard (e-bike for an e-bike)</td></tr>
 <tr><th scope="row">Walk</th><td>Not used</td><td>Not used</td><td>Sidewalks, paths and crosswalks</td><td>3 mph [4.8 km/h], walking</td><td>Standard (on foot)</td></tr>
 <tr><th scope="row">Walk + transit</th><td>Not used</td><td>Not used</td><td>Sidewalks, paths and crosswalks</td><td>3 mph [4.8 km/h], walking</td><td>Standard (on foot)</td></tr>
 <tr><th scope="row">Run</th><td>Not used</td><td>Middle (does not mind hills)</td><td>Packed gravel and dirt are fine</td><td>6 mph [9.7 km/h], running; you set 4 to 10 mph [6.4 to 16 km/h]</td><td>Standard (on foot)</td></tr>
@@ -241,6 +241,9 @@ BIKE_TRANSIT = f"""<h2 id="bike-transit">Bike + transit</h2>
 <p>Two ride types mix a bike with trains and buses. <strong>Own Bike + transit</strong> takes your bike on
 board; <strong>Bikeshare + transit</strong> docks a shared bike first. Each plan compares riding the whole way
 with the quickest transit trips.</p>
+<p>On an e-bike, say so in Ride settings: <strong>Electric assist</strong> on Own Bike + transit, or
+<strong>E-bike</strong> on Bikeshare + transit, which picks docks with e-bikes and always ends at a dock. Where an
+agency's own page bans or limits e-bikes aboard, the trip stays and says so.</p>
 <p>Walk, transit and Bikeshare trips can stop at up to 3 places on the way. Each part is planned when you
 reach its stop, with the trains and bikes there then.</p>
 <figure id="fig-transit" class="has-narrow">
